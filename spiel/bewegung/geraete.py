@@ -225,4 +225,77 @@ def geraete():
             if not korb:
                 w.rund(p + 0.018 * Y, [0.096, 0.013, 0.096], (199, 147, 55))
         w.fertig()
+    for name in ZUSATZ:
+        w = Werk(d,name)
+        ausruestung(w)
+        w.fertig()
     d.schreiben("geraete.glb")
+
+MESSING=(197,139,58)
+ZUSATZ={"schwert":"+Y Spitze, Schneiden ±X", "schild":"+Z Außenseite, +Y oben",
+        "keule":"+Y Kopf","spiess":"+Y Spitze","schmiedehammer":"+Y Stiel, +Z Bahn",
+        "zange":"+Z Backen","nudelholz":"+X zweiter Griff bei 0,396 m","eimer":"-Y Gefäß, Griff in X"}
+
+def ausruestung(w):
+    name=w.name
+    if name=="schwert":
+        w.stab(-.128*Y,.108*Y,.021,RINDE)
+        for i in range(10):
+            w.stab((i*.022-.117)*Y,(i*.022-.114)*Y,.0225,HOLZ)
+        w.rund(-.145*Y,[.035,.035,.023],MESSING,8)
+        w.brett(.111*Y,[.233,.026,.043],MESSING)
+        for s in (-1,1):
+            w.stab(.098*s*X+.111*Y,.137*s*X+.086*Y,.018,MESSING,n=7)
+            w.flaeche([.11*Y+.009*s*Z,.11*Y+.034*s*X,.77*Y+.021*s*X,.84*Y+.005*s*Z],STAHL)
+            w.flaeche([.11*Y-.034*s*X,.11*Y+.009*s*Z,.84*Y+.005*s*Z,.77*Y-.021*s*X],(135,154,168))
+            for q in (-1,1):
+                w.flaeche([.77*Y+q*.021*X,.84*Y+.005*s*Z,.92*Y],STAHL)
+    elif name=="schild":
+        w.stab(-.107*Y,.107*Y,.019,RINDE)
+        for s in (-1,1):
+            w.stab(s*.102*Y,s*.102*Y+.072*Z,.017,EISEN)
+        w.stab(.061*Z,.094*Z,.281,HOLZ,n=28)
+        w.stab(.065*Z,.101*Z,.294,EISEN,n=28,schnitt=RINDE)
+        w.stab(.101*Z,.109*Z,.271,(46,92,102),n=28)
+        w.brett(.111*Z,[.54,.063,.008],(224,175,89))
+        w.brett(.111*Z,[.062,.54,.009],(224,175,89))
+        w.stab(.115*Z,.144*Z,.085,MESSING,.062)
+        w.stab(.144*Z,.179*Z,.063,EISEN,.025)
+        for i in range(12):
+            p=.248*(cos(i*tau/12)*X+sin(i*tau/12)*Y)
+            w.stab(p+.109*Z,p+.119*Z,.011,MESSING,n=6)
+    elif name=="keule":
+        w.stab(-.114*Y,.57*Y,.024,HOLZ,.053)
+        w.stab(.421*Y,.666*Y,.056,RINDE,.083)
+        for h in (.442,.626):
+            w.stab(h*Y,(h+.024)*Y,.061 if h<.5 else .084,EISEN)
+    elif name=="spiess":
+        w.stab(-.63*Y,1.18*Y,.018,HOLZ,.015)
+        w.stab(1.13*Y,1.236*Y,.024,EISEN)
+        w.stab(1.228*Y,1.478*Y,.044,STAHL,.001,4)
+        w.stab(1.07*Y,1.139*Y,.02,(150,49,29))
+    elif name=="schmiedehammer":
+        w.stab(-.12*Y,.442*Y,.023,HOLZ,.018)
+        w.brett(.42*Y,[.096,.096,.2],EISEN)
+        w.stab(.42*Y+.09*Z,.42*Y+.135*Z,.065,STAHL,.056,8)
+        w.stab(.42*Y-.09*Z,.42*Y-.151*Z,.048,EISEN,.028,8)
+        w.stab(.436*Y,.48*Y,.022,HELL)
+    elif name=="zange":
+        for s in [-1,1]:
+            w.stab(.032*s*X-.094*Z,-s*.014*X+.286*Z,.013,EISEN)
+            w.stab(-s*.014*X+.272*Z,-s*.042*X+.359*Z,.014,EISEN)
+            w.stab(-s*.042*X+.359*Z,-s*.019*X+.447*Z,.014,STAHL)
+        w.stab(-.023*Y+.176*Z,.023*Y+.176*Z,.026,MESSING)
+    elif name=="nudelholz":
+        w.stab(-.044*X,.44*X,.016,HOLZ)
+        w.stab(.054*X,.342*X,.052,HELL,n=18)
+        for h in (.055,.33):
+            w.stab(h*X,(h+.011)*X,.053,HOLZ,n=18)
+    elif name=="eimer":
+        w.stab(-.109*X,.109*X,.016,HOLZ)
+        for s in (-1,1):
+            w.stab(.108*s*X,.163*s*X-.174*Y,.009,EISEN)
+        w.stab(-.451*Y,-.169*Y,.128,HOLZ,.166,16,False)
+        w.stab(-.45*Y,-.427*Y,.129,RINDE,n=16)
+        for h,r in [(-.42,.138),(-.21,.167)]:
+            w.stab(h*Y,(h+.026)*Y,r,EISEN,n=16,schnitt=False)

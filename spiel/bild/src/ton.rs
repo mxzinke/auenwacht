@@ -186,7 +186,13 @@ impl Ton {
                     "crickets" => 0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * [0.4, 1., 0.45, 0.][j] * (1. - wetter.regen),
                     "rain" => 0.16 * wetter.regen.powf(0.8),
                     "lake" => 0.1 * wasser * (1. - 0.6 * hoch),
-                    _ => if markt { 0.12 * (1. - hoch) } else { 0. },
+                    _ => {
+                        if markt {
+                            0.12 * (1. - hoch)
+                        } else {
+                            0.
+                        }
+                    }
                 };
             *ist += (soll - *ist) * (dt * 0.9).min(1.);
             let hoerbar = *ist > 0.002;
@@ -205,7 +211,13 @@ impl Ton {
             let (w, r) = (self.zufall() * 6.28, 22. + 20. * self.zufall());
             let ort = Vector3::new(b.x + r * w.sin(), 9., b.z + r * w.cos());
             let ruf = if nacht > 0.7 {
-                if j == 0 && z < 0.4 { "nightingale" } else if j == 3 && z < 0.2 { "howl" } else { "owl" }
+                if j == 0 && z < 0.4 {
+                    "nightingale"
+                } else if j == 3 && z < 0.2 {
+                    "howl"
+                } else {
+                    "owl"
+                }
             } else if frueh > 0.2 && z < 0.4 {
                 "rooster"
             } else {

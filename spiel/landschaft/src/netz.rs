@@ -1,4 +1,7 @@
-use godot::classes::{ArrayMesh, ShaderMaterial, mesh::{ArrayType as A,PrimitiveType}};
+use godot::classes::{
+    ArrayMesh, ShaderMaterial,
+    mesh::{ArrayType as A, PrimitiveType},
+};
 use godot::prelude::*;
 
 #[derive(Default)]
@@ -10,26 +13,34 @@ pub struct Netz {
     kanten: Vec<i32>,
 }
 impl Netz {
-    pub fn punkt(&mut self,p:Vector3,n:Vector3,c:Color,uv:Vector2) -> i32 {
-        self.orte.push(p); self.normalen.push(n); self.farben.push(c); self.uv.push(uv);
-        self.orte.len() as i32-1
+    pub fn punkt(&mut self, p: Vector3, n: Vector3, c: Color, uv: Vector2) -> i32 {
+        self.orte.push(p);
+        self.normalen.push(n);
+        self.farben.push(c);
+        self.uv.push(uv);
+        self.orte.len() as i32 - 1
     }
-    pub fn viereck(&mut self,a:i32,b:i32,c:i32,d:i32) {
-        self.kanten.extend([a,b,c,a,c,d]);
+    pub fn dreieck(&mut self, a: i32, b: i32, c: i32) {
+        self.kanten.extend([a, b, c]);
     }
-    pub fn fertig(self,stoff:&Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
+    pub fn viereck(&mut self, a: i32, b: i32, c: i32, d: i32) {
+        self.kanten.extend([a, b, c, a, c, d]);
+    }
+    pub fn fertig(self, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
         let mut daten = VarArray::new();
         daten.resize(A::MAX.ord() as usize, &Variant::nil());
-        for (art,werte) in [
-            (A::VERTEX,PackedVector3Array::from(self.orte.as_slice()).to_variant()),
-            (A::NORMAL,PackedVector3Array::from(self.normalen.as_slice()).to_variant()),
-            (A::COLOR,PackedColorArray::from(self.farben.as_slice()).to_variant()),
-            (A::TEX_UV,PackedVector2Array::from(self.uv.as_slice()).to_variant()),
-            (A::INDEX,PackedInt32Array::from(self.kanten.as_slice()).to_variant()),
-        ] { daten.set(art.ord() as usize,&werte); }
+        for (art, werte) in [
+            (A::VERTEX, PackedVector3Array::from(self.orte.as_slice()).to_variant()),
+            (A::NORMAL, PackedVector3Array::from(self.normalen.as_slice()).to_variant()),
+            (A::COLOR, PackedColorArray::from(self.farben.as_slice()).to_variant()),
+            (A::TEX_UV, PackedVector2Array::from(self.uv.as_slice()).to_variant()),
+            (A::INDEX, PackedInt32Array::from(self.kanten.as_slice()).to_variant()),
+        ] {
+            daten.set(art.ord() as usize, &werte);
+        }
         let mut m = ArrayMesh::new_gd();
-        m.add_surface_from_arrays(PrimitiveType::TRIANGLES,&daten);
-        m.surface_set_material(0,stoff);
+        m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &daten);
+        m.surface_set_material(0, stoff);
         m
     }
 }

@@ -1,9 +1,13 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod burg;
 mod dach;
+mod dorf;
 mod fachwerk;
+mod gewerbe;
 mod haus;
 mod hof;
+mod land;
+mod wehr;
 mod werk;
 use Art::*;
 use Stoff::*;
@@ -25,6 +29,29 @@ pub enum Stoff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Art {
+    Tor,
+    Mauer,
+    Vorposten,
+    Gaestekammer,
+    Keller,
+    Karrenschuppen,
+    Braukeller,
+    Schmiede,
+    Backstube,
+    Stollen,
+    Steinbruch,
+    Ochsenstall,
+    Weide,
+    Acker,
+    Salzerei,
+    Foerster,
+    Wachturm,
+    Taverne,
+    Marktplatz,
+    Handwerkerhaus,
+    Muehle,
+    Berghuette,
+    Bauernhof,
     Wohnhaus,
     Lager,
     Forsthuette,
@@ -33,6 +60,41 @@ pub enum Art {
     Uferhaus,
     Fischer,
     Burg,
+}
+impl Art {
+    pub const ALLE: [Art; 31] = [
+        Tor,
+        Mauer,
+        Vorposten,
+        Gaestekammer,
+        Keller,
+        Karrenschuppen,
+        Braukeller,
+        Schmiede,
+        Backstube,
+        Stollen,
+        Steinbruch,
+        Ochsenstall,
+        Weide,
+        Acker,
+        Salzerei,
+        Foerster,
+        Wachturm,
+        Taverne,
+        Marktplatz,
+        Handwerkerhaus,
+        Muehle,
+        Berghuette,
+        Bauernhof,
+        Wohnhaus,
+        Lager,
+        Forsthuette,
+        Holzfaeller,
+        Saege,
+        Uferhaus,
+        Fischer,
+        Burg,
+    ];
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Netz {
@@ -53,7 +115,14 @@ pub struct Platz {
     pub blick: f32,
 }
 #[derive(Clone, Debug, PartialEq)]
+pub struct Dreh {
+    pub netz: Vec<Netz>,
+    pub ort: [f32; 3],
+    pub achse: [f32; 3],
+}
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bau {
+    pub dreht: Vec<Dreh>,
     pub nah: Vec<Netz>,
     pub fern: Vec<Netz>,
     pub mass: [f32; 2],
@@ -68,6 +137,29 @@ pub struct Bau {
 pub fn baue(art: Art, saat: u64) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
+        Tor => (5f32, 2.4f32),
+        Mauer => (4f32, 1.2f32),
+        Vorposten => (5f32, 5f32),
+        Gaestekammer => (5f32, 6f32),
+        Keller => (5f32, 5f32),
+        Karrenschuppen => (6f32, 6f32),
+        Braukeller => (5f32, 6f32),
+        Schmiede => (5f32, 6f32),
+        Backstube => (5f32, 5f32),
+        Stollen => (7f32, 8f32),
+        Steinbruch => (9f32, 9f32),
+        Ochsenstall => (5f32, 7f32),
+        Weide => (14f32, 14f32),
+        Acker => (12f32, 16f32),
+        Salzerei => (4f32, 5f32),
+        Foerster => (4f32, 4f32),
+        Wachturm => (5f32, 5f32),
+        Taverne => (10f32, 12f32),
+        Marktplatz => (18f32, 18f32),
+        Handwerkerhaus => (8f32, 10f32),
+        Muehle => (8f32, 8f32),
+        Berghuette => (7f32, 8f32),
+        Bauernhof => (9f32, 13f32),
         Wohnhaus => (zufall.zw(6.1, 6.9), zufall.zw(8.1, 8.9)),
         Lager => (8., 9.),
         Forsthuette => (zufall.zw(5.9, 6.3), zufall.zw(5.95, 6.35)),
@@ -77,8 +169,25 @@ pub fn baue(art: Art, saat: u64) -> Bau {
         Fischer => (3., 7.),
         Burg => (26., 26.),
     };
+    modell([b, t], zufall, |w, bau| {
+        if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Tor) {
+            w.block(0.02, Erde, BODEN, V(0., -0.395, 0.), V(b - 0.06, 0.81, t - 0.06));
+        }
+        match art {
+            Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
+            Burg => burg::burg(w, bau),
+            Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
+            Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
+            Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Keller | Vorposten | Mauer | Tor => wehr::baue(w, bau, art),
+            _ => dorf::baue(w, bau, art),
+        }
+    })
+}
+fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) -> Bau {
     let fertige = |nah| {
         let mut bau = Bau {
+            dreht: vec![],
             nah: vec![],
             fern: vec![],
             mass: [b, t],
@@ -99,95 +208,41 @@ pub fn baue(art: Art, saat: u64) -> Bau {
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk {
-            netze: vec![],
-            nah,
-            los: zufall,
-            ursprung: X * 0.,
-            achse: X,
-        };
-        if art != Burg && art != Fischer {
-            w.block(
-                0.02,
-                Erde,
-                BODEN,
-                V(0., -0.395, 0.),
-                V(b - 0.06, 0.81, t - 0.06),
-            );
-        }
-        match art {
-            Wohnhaus | Forsthuette | Uferhaus => haus::haus(&mut w, &mut bau, art),
-            Burg => burg::burg(&mut w, &mut bau),
-            _ => hof::hof(&mut w, &mut bau, art),
-        }
+        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X };
+        bauen(&mut w, &mut bau);
         bau.nah = w.netze;
         bau
     };
     let mut bau = fertige(true);
     bau.fern = fertige(false).nah;
-    bau.hoehe = bau
-        .nah
-        .iter()
-        .flat_map(|n| &n.ort)
-        .map(|p| p[1])
-        .fold(0., f32::max);
+    bau.hoehe = bau.nah.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
     bau
 }
 impl Bau {
     fn platz(&mut self, name: &'static str, ort: V, blick: f32) {
-        self.plaetze.push(Platz {
-            name,
-            ort: ort.ort(),
-            blick,
-        });
+        self.plaetze.push(Platz { name, ort: ort.ort(), blick });
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ARTEN: [Art; 8] = [
-        Wohnhaus,
-        Lager,
-        Forsthuette,
-        Holzfaeller,
-        Saege,
-        Uferhaus,
-        Fischer,
-        Burg,
-    ];
     fn punkt([x, y, z]: [f32; 3]) -> V {
         V(x, y, z)
     }
     #[test]
     fn netze() {
-        for art in ARTEN {
+        for art in Art::ALLE {
             for saat in [0, 1, 42, 99, u64::MAX] {
                 let bau = baue(art, saat);
                 for lod in [&bau.nah, &bau.fern] {
                     let mut ende = 0f32;
                     for n in lod {
                         for &[x, y, z] in &n.ort {
-                            assert!(
-                                x.abs() <= bau.mass[0] / 2. + 1.0
-                                    && z.abs() <= bau.mass[1] / 2. + 2.1
-                                    && (-0.801..=bau.hoehe + 0.01).contains(&y),
-                                "{art:?} {x} {y} {z}"
-                            );
+                            assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + 2.1 && (-0.801..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
-                        assert_eq!(
-                            [n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()],
-                            [len; 4]
-                        );
-                        assert!(
-                            n.ort
-                                .iter()
-                                .flatten()
-                                .chain(n.normale.iter().flatten())
-                                .chain(n.uv.iter().flatten())
-                                .chain(n.farbe.iter().flatten())
-                                .all(|x| x.is_finite())
-                        );
+                        assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
+                        assert!(n.ort.iter().flatten().chain(n.normale.iter().flatten()).chain(n.uv.iter().flatten()).chain(n.farbe.iter().flatten()).all(|x| x.is_finite()));
                         assert!(n.farbe.iter().all(|c| (0.0..=1.0).contains(&c[3])));
                         assert_eq!(n.index.len() % 3, 0);
                         for e in n.index.as_chunks::<3>().0 {
@@ -195,11 +250,7 @@ mod tests {
                             let normal = (b - a).kreuz(c - a).eins();
                             for &i in e {
                                 let j = i as usize;
-                                assert!(
-                                    normal.punkt(punkt(n.normale[j])) > 0.999,
-                                    "{art:?} {:?} {a:?} {b:?} {c:?}",
-                                    n.stoff
-                                );
+                                assert!(normal.punkt(punkt(n.normale[j])) > 0.999, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
                                 let f = n.folge[j];
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);
@@ -218,23 +269,18 @@ mod tests {
     #[test]
     fn lod() {
         let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-        for art in ARTEN {
+        for art in Art::ALLE {
             for saat in 0..24 {
                 let bau = baue(art, saat);
                 let (n, f) = (zahl(&bau.nah), zahl(&bau.fern));
                 assert!(5 * f <= n, "{art:?} {saat} {n} {f}");
                 for achse in [X, -X, Y, -Y, Z, -Z] {
-                    let rand = |lod: &[Netz]| {
-                        lod.iter()
-                            .flat_map(|netz| &netz.ort)
-                            .map(|&p| punkt(p).punkt(achse))
-                            .fold(f32::MIN, f32::max)
-                    };
+                    let rand = |lod: &[Netz]| lod.iter().flat_map(|netz| &netz.ort).map(|&p| punkt(p).punkt(achse)).fold(f32::MIN, f32::max);
                     let abweichung = (rand(&bau.nah) - rand(&bau.fern)).abs();
                     assert!(abweichung < 0.15, "{art:?} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 12000);
+                    assert!(n <= 12000, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 60000);
@@ -244,24 +290,15 @@ mod tests {
     }
     #[test]
     fn dach_folgt_dem_dachstuhl() {
-        for art in ARTEN {
+        for art in Art::ALLE {
             let bau = baue(art, 42);
             for lod in [&bau.nah, &bau.fern] {
-                let deckung = lod
-                    .iter()
-                    .filter(|n| matches!(n.stoff, Ziegel | Schindel))
-                    .flat_map(|n| n.folge.iter().copied())
-                    .reduce(f32::min);
-                if art == Fischer {
-                    assert!(deckung.is_none());
+                let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
+                if deckung.is_none() {
+                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer));
                     continue;
                 }
-                let tragwerk = lod
-                    .iter()
-                    .filter(|n| matches!(n.stoff, Balken | Brett))
-                    .flat_map(|n| n.folge.iter().copied())
-                    .filter(|f| (0.44..0.57).contains(f))
-                    .reduce(f32::max);
+                let tragwerk = lod.iter().filter(|n| matches!(n.stoff, Balken | Brett)).flat_map(|n| n.folge.iter().copied()).filter(|f| (0.44..0.57).contains(f)).reduce(f32::max);
                 assert!(tragwerk.unwrap() < deckung.unwrap());
             }
         }
@@ -287,7 +324,7 @@ mod tests {
 
     #[test]
     fn gleiche_saat() {
-        for art in ARTEN {
+        for art in Art::ALLE {
             assert!(baue(art, 42) == baue(art, 42));
         }
     }

@@ -1,0 +1,292 @@
+use super::*;
+use fachwerk::{TRAUFE, Wand};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
+pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
+    match art {
+        Marktplatz => markt(w, bau),
+        Muehle => muehle(w, bau),
+        Bauernhof | Berghuette | Handwerkerhaus | Taverne => langhaus(w, bau, art),
+        _ => unreachable!(),
+    }
+}
+
+fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
+    let [b, t] = bau.mass;
+    let (s, c, k, sockel) = match art {
+        Bauernhof => (Schindel, STROH, 0.835, 0.),
+        Berghuette => (Schindel, GRAUHOLZ, 0.659, 0.862),
+        Taverne => (Ziegel, ROT, 0.922, 2.794),
+        _ => (Schindel, SCHIEFER, 0.746, 0.),
+    };
+    let k = k * w.los.zw(0.94, 1.05);
+    let z = t / 2.;
+    let h = TRAUFE + sockel;
+    w.block(0.106, Bruchstein, STEIN, Y * ((sockel - 0.34) * 0.5), V(b, sockel + 1.26, t));
+    if art == Taverne {
+        for (u, _, d) in [(X, b, t), (-X, b, t), (Z, t, b), (-Z, t, b)] {
+            w.lokal(u.kreuz(Y) * (d / 2.), u, |w| {
+                for j in -2..=2 {
+                    let p = X * (j as f32 * 1.72);
+                    if j == 0 {
+                        burg::bogen(w, p + Y * 0.04, 0.816, 1.944, true);
+                    } else {
+                        burg::bogen(w, p + Y * 1.088, 0.478, 1.145, false);
+                    }
+                }
+            });
+        }
+    }
+    let mut tuer = 0.;
+    for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
+        let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
+        let wand = Wand::neu(l, i + if art == Taverne { 4 } else { 0 }, true);
+        if let Some(x) = wand.tuer() {
+            tuer = x;
+        }
+        w.lokal(Y * sockel + u.kreuz(Y) * (d / 2. - 0.14), u, |w| {
+            let (s, c) = if art == Berghuette { (Brett, HOLZ) } else { (Putz, KALK) };
+            wand.stelle(w, i % 2 == 0, k, s, c, i == 0);
+        });
+    }
+    w.lokal(Y * sockel, X, |w| dach::dach(w, b, t, TRAUFE, k, s, c));
+    if art != Taverne {
+        let n = if art == Berghuette { 7 } else { 3 };
+        for j in 1..=n {
+            let y = (sockel + 0.63) * j as f32 / n as f32;
+            w.block(0.167, Bruchstein, STEIN, V(tuer, y / 2., z + (n - j) as f32 * 0.291 + 0.132), V(1.46, y, 0.292));
+        }
+    }
+    bau.tuer = [tuer, z + if art == Berghuette { 2.25 } else { 1.15 }];
+    lampe(w, bau, V(tuer - 0.92, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));
+    let schlot = V(-1.154, h + b * k * 0.5 + 0.791, -z * 0.57);
+    kamin(w, bau, schlot, 0.681);
+    match art {
+        Bauernhof => {
+            for r in [-1., 1.] {
+                let p = V(r * 2.351, h + 1.433, z + 0.026);
+                w.block(0.69, Brett, HOLZ, p, V(1.104, 1.346, 0.095));
+                for j in [-1., 1.] {
+                    w.block(0.961, Balken, EICHE, p + Y * j * 0.479 + Z * 0.067, V(1.11, 0.114, 0.081));
+                }
+            }
+            for j in 0..5 {
+                let p = V(-b / 2. + 0.123, h + 0.44 + j as f32 * 0.64, 0.);
+                for r in [-1., 1.] {
+                    let q = V(r * (-p.0 - j as f32 * 0.738), p.1, 0.);
+                    w.brett(0.919, HOLZ, q - Z * (z + 0.52), q + Z * (z + 0.52), 0.116);
+                }
+            }
+            heuhaufen(w, V(-0.74, 0., z + 0.91), 0.971);
+            bau.platz("korn", V(-2.893, 0., z + 0.74), 0.);
+            bau.platz("wolle", V(1., 0., z + 0.66), 0.);
+        }
+        Berghuette => {
+            w.lokal(Y * sockel, X, |w| haus::vordach(w, tuer, z, false));
+            for i in 0..6 {
+                let m = V(-2.64 + (i % 3) as f32 * 0.712, 0.329 + (i / 3) as f32 * 0.551, z + 0.446);
+                w.kranz(0.968, Bruchstein, STEIN * 0.63, m, &[(0.38, -0.292), (0.512, 0.056), (0.284, 0.297), (0., 0.388)], if w.nah { 8 } else { 4 });
+            }
+            bau.platz("stein", V(-1.371, 0., z + 1.325), 0.);
+            bau.platz("eisen", V(-0.35, 0., z + 0.83), 0.);
+        }
+        Handwerkerhaus => {
+            markise(w, V(-1.42, 3.124, z), 4.675, 1.612, BLAU);
+            tisch(w, V(-1.42, 0., z + 0.971), 3.051);
+            for (j, name) in ["werkzeug", "eisen", "tuch"].into_iter().enumerate() {
+                bau.platz(name, V(-2.36 + j as f32, 0.935, z + 0.977), 0.);
+            }
+        }
+        _ => {
+            for r in [-1., 1.] {
+                w.lokal(Y * sockel, X, |w| haus::gaube(w, b, k, r, s, c));
+                let p = V(3.128 * r, 0., z + 0.918);
+                tisch(w, p, 2.17);
+                for j in [-1., 1.] {
+                    bank(w, p + Z * (j * 0.802), 2.245);
+                }
+            }
+            haus::vordach(w, 0., z, false);
+            let p = V(1.523, 3.778, z + 1.029);
+            w.brett(0.932, EICHE, p - Z * 1.1, p + Z * 0.508, 0.146);
+            w.rund(0.967, Brett, STROH, p - Y * 0.682 - X * 0.094, p - Y * 0.682 + X * 0.094, 0.528);
+            w.pfahl(0.954, p - Y * 0.372, 0.372, 0.059);
+            bau.platz("bier", V(3.14, 0.935, z + 0.993), 0.);
+            bau.platz("wein", V(-3.14, 0.935, z + 0.993), 0.);
+        }
+    }
+}
+
+pub fn lampe(w: &mut Werk, bau: &mut Bau, p: V) {
+    w.block(0.955, Eisen, METALL, p + V(0., 0.218, -0.157), V(0.142, 0.073, 0.573));
+    for r in [-1., 1.] {
+        w.block(0.966, Eisen, METALL, p + Y * (r * 0.182), V(0.278, 0.062, 0.278));
+    }
+    if w.nah {
+        for x in [-1., 1.] {
+            for z in [-1., 1.] {
+                w.block(0.975, Eisen, METALL, p + V(x, 0., z) * 0.11, V(0.031, 0.36, 0.031));
+            }
+        }
+    }
+    w.block(1., Glas, STROH, p, V(0.211, 0.326, 0.211));
+    bau.lichter.push((p + Z * 0.123).ort());
+}
+pub fn kamin(w: &mut Werk, bau: &mut Bau, p: V, b: f32) {
+    w.block(0.56, Bruchstein, STEIN, p - Y * 1.625, V(b, 3.25, b));
+    w.block(0.913, Ziegel, ROT, p, V(b + 0.185, 0.165, b + 0.185));
+    w.block(0.923, Eisen, METALL, p + Y * 0.081, V(b * 0.788, 0.012, b * 0.788));
+    bau.rauch.push((p + Y * 0.139).ort());
+}
+pub fn tisch(w: &mut Werk, p: V, b: f32) {
+    for r in [-1., 1.] {
+        for j in [-1., 1.] {
+            w.pfahl(0.943, p + V(r * (b / 2. - 0.199), 0., j * 0.302), 0.84, 0.115);
+        }
+    }
+    w.block(0.949, Brett, HOLZ, p + Y * 0.886, V(b, 0.098, 0.853));
+}
+pub fn bank(w: &mut Werk, p: V, b: f32) {
+    for r in [-1., 1.] {
+        w.block(0.944, Balken, EICHE, p + V(r * (b / 2. - 0.182), 0.218, 0.), V(0.141, 0.436, 0.398));
+    }
+    w.block(0.956, Brett, HOLZ, p + Y * 0.471, V(b, 0.085, 0.467));
+}
+pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
+    w.kranz(f, Schindel, STROH, p, &[(0.786, 0.), (0.848, 0.34), (0.75, 0.551), (0.76, 0.611), (0.52, 1.168), (0.34, 1.406), (0., 1.63)], if w.nah { 16 } else { 8 });
+    if w.nah {
+        for j in 0..45 {
+            let r = kreis(j as f32 * 2.4);
+            let h = w.los.zw(0.341, 0.584);
+            w.brett(f, STROH * 1.26, p + r * 0.876, p + r * 0.734 + Y * h, 0.029);
+        }
+    }
+}
+
+pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V) {
+    for r in [-1., 1.] {
+        let a = p + X * (r * (b / 2. - 0.118));
+        let e = a + Z * t - Y * 0.622;
+        w.pfahl(0.294, e - Y * e.1, e.1, 0.121);
+        w.brett(0.52, EICHE, a, e, 0.105);
+    }
+    let n = if w.nah { 6 } else { 1 };
+    for i in 0..9 {
+        let x = (i as f32 - 4.) * b / 9.;
+        let farbe = if i % 2 == 0 { c } else { LEINEN };
+        let punkt = |j: i32| {
+            let u = j as f32 / n as f32;
+            p + V(x, -0.622 * u - 0.151 * (PI * u).sin(), u * t) + Y * 0.064
+        };
+        for j in 0..n {
+            let a = punkt(j);
+            let e = punkt(j + 1);
+            w.tafel(0.784, Tuch, farbe, (a + e) * 0.5, (e - a) * 0.5, X * (b / 18.));
+            if w.nah {
+                w.tafel(0.784, Tuch, farbe * 0.789, (a + e) * 0.5 - Y * 0.014, X * (b / 18.), (e - a) * 0.5);
+            }
+        }
+        if !w.nah {
+            continue;
+        }
+        let q = punkt(n);
+        let d = X * (b / 18.);
+        w.flaeche(0.817, Tuch, farbe, &[q - d, q - d - Y * 0.188, q - Y * 0.279, q + d - Y * 0.188, q + d]);
+    }
+}
+pub fn stand(w: &mut Werk, c: V) {
+    for r in [-1., 1.] {
+        w.pfahl(0.274, V(r * 1.395, 0., -0.891), 2.826, 0.137);
+    }
+    w.block(0.361, Balken, EICHE, V(0., 2.846, -0.891), V(3.14, 0.136, 0.128));
+    markise(w, V(0., 2.837, -0.89), 3.081, 1.865, c);
+    w.block(0.622, Brett, HOLZ, V(0., 0.436, 0.501), V(2.843, 0.872, 0.739));
+    if w.nah {
+        for j in 0..16 {
+            let p = V((j as f32 - 7.5) * 0.172, 0.456, 0.881);
+            w.block(0.673, Brett, HOLZ * (0.78 + 0.24 * (j as f32).sin()), p, V(0.168, 0.883, 0.062));
+        }
+    }
+    if w.nah {
+        for j in -2..=2 {
+            let p = V(j as f32 * 0.531, 0.973, 0.49);
+            for r in [-1., 1.] {
+                w.block(0.977, Brett, HOLZ, p + X * (0.243 * r), V(0.03, 0.172, 0.63));
+                w.block(0.978, Brett, HOLZ, p + Z * (0.302 * r), V(0.496, 0.15, 0.031));
+            }
+        }
+        w.block(0.991, Balken, EICHE, V(0., 0.88, 0.5), V(2.919, 0.094, 0.816));
+    }
+}
+pub fn brunnen(w: &mut Werk) {
+    let n = if w.nah { 18 } else { 8 };
+    w.kranz(0.137, Bruchstein, STEIN, X * 0., &[(1.18, -0.8), (1.18, 0.83), (0.836, 0.83), (0.836, 0.12), (0., 0.12)], n);
+    w.kranz(0.179, Bruchstein, KALK * 0.658, X * 0., &[(1.242, 0.802), (1.242, 0.998), (0.814, 0.998), (0.814, 0.802)], n);
+    for r in [-1., 1.] {
+        w.pfahl(0.275, X * (r * 1.049) + Y * 0.974, 1.743, 0.156);
+    }
+    w.rund(0.401, Balken, HOLZ, V(-1.164, 1.942, 0.), V(1.264, 1.942, 0.), 0.103);
+    w.brett(0.429, EICHE, V(1.213, 1.942, 0.), V(1.213, 1.587, 0.), 0.085);
+    dach::dach(w, 2.344, 1.64, 2.733, 0.693, Ziegel, ROT);
+    w.brett(0.977, HOLZ, Y * 0.924, Y * 1.9, 0.028);
+    w.rund(1., Brett, HOLZ, Y * 0.617, Y * 0.975, 0.224);
+}
+fn markt(w: &mut Werk, bau: &mut Bau) {
+    w.block(0.051, Bruchstein, STEIN, -Y * 0.378, V(18., 0.844, 18.));
+    brunnen(w);
+    for (i, (x, z, a, c)) in [(-5.4, -7.2, 0., OXID), (1., -7.2, 0., BLAU), (7., -1., -FRAC_PI_2, STROH), (5., 7., PI, GRUEN), (-7., 3., FRAC_PI_2, OXID)].into_iter().enumerate() {
+        let p = V(x, 0.044, z);
+        w.lokal(p, kreis(a + FRAC_PI_2), |w| stand(w, c));
+        for j in [-1., 1.] {
+            bau.platz(["brot", "fisch", "tuch", "kohl", "wein"][i], p + Y * 0.93 + kreis(a) * 0.5 + kreis(a + FRAC_PI_2) * j * 0.655, a);
+        }
+    }
+    lampe(w, bau, V(1.031, 2.252, 0.36));
+}
+fn muehle(w: &mut Werk, bau: &mut Bau) {
+    let n = 8;
+    w.kranz(0.118, Bruchstein, STEIN, X * 0., &[(3.42, -0.8), (3.42, 0.57), (3.205, 0.57), (2.81, 4.216), (0., 4.216)], n);
+    w.kranz(0.642, Putz, KALK, Y * 4.216, &[(2.814, 0.), (2.283, 4.175), (0., 4.175)], n);
+    w.kranz(0.362, Brett, HOLZ, Y * 4.122, &[(0., 0.), (3.951, 0.), (3.951, 0.211), (0., 0.211)], n);
+    for j in 0..n {
+        let r = kreis(TAU * j as f32 / n as f32);
+        let s = kreis(TAU * (j + 1) as f32 / n as f32);
+        w.brett(0.264, EICHE, r * 2.787 + Y * 4.186, r * 2.276 + Y * 8.393, 0.171);
+        if w.nah {
+            w.brett(0.37, EICHE, r * 2.851 + Y * 2.982, r * 3.857 + Y * 4.176, 0.173);
+        }
+        w.brett(0.932, EICHE, r * 3.876 + Y * 5.214, s * 3.876 + Y * 5.214, 0.108);
+        for k in 0..if w.nah { 5 } else { 1 } {
+            w.pfahl(0.93, (r + (s - r) * (k as f32 / 5.)) * 3.876 + Y * 4.319, 0.899, 0.074);
+        }
+        if j % 2 == 0 && j != 0 {
+            w.lokal(r * 2.702, Y.kreuz(r), |w| burg::bogen(w, Y * 5.36 - Z * 0.236, 0.317, 0.81, false));
+        }
+    }
+    burg::bogen(w, Z * 3.042 + Y * 0.082, 0.821, 2.019, true);
+    w.haube(Y * 8.367, 2.929, 2.854, Ziegel, ROT, n);
+    let p = V(0., 7.381, 4.387);
+    w.rund(0.541, Balken, EICHE, p - Z * 2.51, p + Z * 0.138, 0.259);
+    if w.nah {
+        let mut rad = Werk { netze: vec![], los: w.los, nah: true, ursprung: X * 0., achse: X };
+        rad.rund(0.936, Balken, HOLZ, -Z * 0.156, Z * 0.222, 0.381);
+        for i in 0..4 {
+            let a = kreis(PI * 0.25 + i as f32 * FRAC_PI_2);
+            let u = V(a.0, a.2, 0.);
+            let v = Z.kreuz(u);
+            rad.brett(0.942, EICHE, u * 0.26, u * 6.488, 0.154);
+            rad.brett(0.949, HOLZ, u * 1.594 + v * 1.271, u * 6.463 + v * 1.271, 0.09);
+            for j in 0..=10 {
+                let q = u * (1.59 + j as f32 * 0.487);
+                rad.brett(0.955, HOLZ, q, q + v * 1.346, 0.073);
+                if j < 10 {
+                    rad.tafel(0.977, Tuch, LEINEN, q + u * 0.244 + v * 0.648 - Z * 0.052, v * 0.614, u * 0.244);
+                    rad.tafel(0.977, Tuch, LEINEN, q + u * 0.244 + v * 0.648 - Z * 0.051, u * 0.244, v * 0.614);
+                }
+            }
+        }
+        bau.dreht.push(Dreh { netz: rad.netze, ort: p.ort(), achse: Z.ort() });
+    }
+    bau.platz("korn", V(-1.565, 0., 2.981), 0.);
+    bau.platz("mehl", V(1.565, 0., 2.981), 0.);
+    lampe(w, bau, V(1.036, 2.277, 3.179));
+}

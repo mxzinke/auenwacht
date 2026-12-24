@@ -31,11 +31,7 @@ impl Mul<f32> for V {
 }
 impl V {
     pub fn kreuz(self, b: V) -> V {
-        V(
-            self.1 * b.2 - self.2 * b.1,
-            self.2 * b.0 - self.0 * b.2,
-            self.0 * b.1 - self.1 * b.0,
-        )
+        V(self.1 * b.2 - self.2 * b.1, self.2 * b.0 - self.0 * b.2, self.0 * b.1 - self.1 * b.0)
     }
     pub fn punkt(self, b: V) -> f32 {
         self.0 * b.0 + self.1 * b.1 + self.2 * b.2
@@ -52,17 +48,15 @@ impl V {
 }
 pub const EICHE: V = V(0.49, 0.232, 0.119);
 pub const KALK: V = V(2.65, 2.1, 1.35);
-pub const ROT: V = V(1.41, 0.427, 0.178);
+pub const ROT: V = V(0.279, 0.084, 0.048);
+pub const GRAUHOLZ: V = V(0.212, 0.154, 0.11);
 pub const STEIN: V = V(1.26, 1.1, 0.95);
 pub const BODEN: V = V(0.72, 0.49, 0.31);
 #[derive(Clone, Copy)]
 pub struct Los(pub u64);
 impl Los {
     pub fn zw(&mut self, a: f32, b: f32) -> f32 {
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         a + (b - a) * ((self.0 >> 40) as f32 / 16777216.)
     }
 }
@@ -75,22 +69,10 @@ pub struct Werk {
 }
 impl Werk {
     pub fn flaeche(&mut self, f: f32, s: Stoff, c: V, p: &[V]) {
-        let i = self
-            .netze
-            .iter()
-            .position(|n| n.stoff == s)
-            .unwrap_or_else(|| {
-                self.netze.push(Netz {
-                    stoff: s,
-                    ort: vec![],
-                    normale: vec![],
-                    uv: vec![],
-                    farbe: vec![],
-                    folge: vec![],
-                    index: vec![],
-                });
-                self.netze.len() - 1
-            });
+        let i = self.netze.iter().position(|n| n.stoff == s).unwrap_or_else(|| {
+            self.netze.push(Netz { stoff: s, ort: vec![], normale: vec![], uv: vec![], farbe: vec![], folge: vec![], index: vec![] });
+            self.netze.len() - 1
+        });
         let n = &mut self.netze[i];
         let start = n.ort.len() as u32;
         let u = (p[1] - p[0]).eins();
@@ -99,9 +81,7 @@ impl Werk {
         for &q in p {
             let ort = self.ursprung + self.achse * q.0 + Y * q.1 + self.achse.kreuz(Y) * q.2;
             n.ort.push(ort.ort());
-            n.normale.push(
-                (self.achse * normal.0 + Y * normal.1 + self.achse.kreuz(Y) * normal.2).ort(),
-            );
+            n.normale.push((self.achse * normal.0 + Y * normal.1 + self.achse.kreuz(Y) * normal.2).ort());
             // Do not rotate plaster or masonry with the tessellation.
             n.uv.push(match s {
                 Putz => [q.0, q.1],
@@ -110,11 +90,7 @@ impl Werk {
                 _ => [q.punkt(u), q.punkt(v)],
             });
             let boden = (0.68 + ort.1 * 0.24).clamp(0.52, 1.);
-            let schatten = if s == Putz || s == Brett {
-                1. - 0.21 * ((q.1 - 2.67) / 0.82).clamp(0., 1.)
-            } else {
-                1.
-            };
+            let schatten = if s == Putz || s == Brett { 1. - 0.21 * ((q.1 - 2.67) / 0.82).clamp(0., 1.) } else { 1. };
             n.farbe.push([c.0, c.1, c.2, boden * schatten]);
             n.folge.push(f);
         }
@@ -133,15 +109,7 @@ impl Werk {
         }
     }
     pub fn block(&mut self, f: f32, s: Stoff, c: V, m: V, d: V) {
-        self.kasten(
-            f,
-            s,
-            c,
-            m,
-            X * (d.0 * 0.5),
-            Y * (d.1 * 0.5),
-            Z * (d.2 * 0.5),
-        );
+        self.kasten(f, s, c, m, X * (d.0 * 0.5), Y * (d.1 * 0.5), Z * (d.2 * 0.5));
     }
     #[allow(clippy::too_many_arguments)]
     pub fn balken(&mut self, f: f32, s: Stoff, c: V, a: V, b: V, h: f32, t: f32) {
@@ -181,11 +149,78 @@ impl Werk {
         }
         let kopf = if s == Balken { HOLZ } else { c };
         self.flaeche(f, s, kopf, &ring.iter().map(|&v| b + v).collect::<Vec<_>>());
-        self.flaeche(
-            f,
-            s,
-            kopf,
-            &ring.iter().rev().map(|&v| a + v).collect::<Vec<_>>(),
-        );
+        self.flaeche(f, s, kopf, &ring.iter().rev().map(|&v| a + v).collect::<Vec<_>>());
+    }
+}
+pub const STROH: V = V(1.43, 0.788, 0.24);
+pub const LEINEN: V = V(2.42, 2.1, 1.58);
+pub const GRUEN: V = V(0.159, 0.392, 0.063);
+pub const OXID: V = V(0.842, 0.093, 0.033);
+pub fn kreis(a: f32) -> V {
+    V(a.sin(), 0., a.cos())
+}
+impl Werk {
+    pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
+        let (m, u) = (self.ursprung, self.achse);
+        self.ursprung = m + u * ort.0 + Y * ort.1 + u.kreuz(Y) * ort.2;
+        self.achse = u * achse.0 + u.kreuz(Y) * achse.2;
+        bauen(self);
+        (self.ursprung, self.achse) = (m, u);
+    }
+    pub fn pfahl(&mut self, f: f32, m: V, h: f32, d: f32) {
+        self.brett(f, EICHE, m, m + Y * h, d);
+    }
+    pub fn kranz(&mut self, f: f32, s: Stoff, c: V, m: V, profil: &[(f32, f32)], n: usize) {
+        let schritt = std::f32::consts::TAU / n as f32;
+        for j in 0..n {
+            let a = kreis(schritt * (j as f32 - 0.5));
+            let b = kreis(schritt * (j as f32 + 0.5));
+            for paar in profil.windows(2) {
+                let ((r, y), (t, h)) = (paar[0], paar[1]);
+                let o = m + Y * y;
+                let p = m + Y * h;
+                let farbe = c * (1. + 0.058 * (j as f32 * 5.2).sin());
+                if t == 0. {
+                    self.flaeche(f, s, farbe, &[o + a * r, o + b * r, p]);
+                } else if r == 0. {
+                    self.flaeche(f, s, farbe, &[o, p + b * t, p + a * t]);
+                } else {
+                    self.flaeche(f, s, farbe, &[o + a * r, o + b * r, p + b * t, p + a * t]);
+                }
+            }
+        }
+    }
+    pub fn haube(&mut self, m: V, r: f32, h: f32, s: Stoff, c: V, n: usize) {
+        let schritte = if self.nah { (h / 0.29).ceil() as usize } else { 1 };
+        for j in 0..n {
+            let a = kreis((j as f32 - 0.5) * std::f32::consts::TAU / n as f32);
+            let b = kreis((j as f32 + 0.5) * std::f32::consts::TAU / n as f32);
+            self.brett(0.536, EICHE, m + a * r, m + Y * h, 0.112);
+            let streifen = if self.nah { ((b - a).lang() * r / 0.337).ceil() as usize } else { 1 };
+            for i in 0..schritte {
+                let t = i as f32 / schritte as f32;
+                let u = (i + 1) as f32 / schritte as f32;
+                let unten = m + Y * (t * h + 0.072);
+                let oben = m + Y * (u * h + 0.072);
+                let f = 0.726 + 0.177 * t;
+                for k in 0..streifen {
+                    let d = a + (b - a) * (k as f32 / streifen as f32);
+                    let e = a + (b - a) * ((k + 1) as f32 / streifen as f32);
+                    let r1 = r * (1. - t) + 0.054;
+                    let r2 = r * (1. - u);
+                    let farbe = c * self.los.zw(0.76, 1.23);
+                    let p = unten + d * r1;
+                    let q = unten + e * r1;
+                    if self.nah {
+                        self.flaeche(f, s, farbe * 0.52, &[p - d * 0.054, q - e * 0.054, q, p]);
+                    }
+                    if i + 1 == schritte {
+                        self.flaeche(f, s, farbe, &[p, q, oben]);
+                    } else {
+                        self.flaeche(f, s, farbe, &[p, q, oben + e * r2, oben + d * r2]);
+                    }
+                }
+            }
+        }
     }
 }

@@ -3,12 +3,14 @@ set -eu
 cd "$(dirname "$0")/schau"
 [ "$#" -gt 0 ] || set -- mann_gehen
 mkdir -p ausgabe
+mkdir -p ausgabe/daten
+cp -u ../../godot/leute/*.{png,glb,json} ausgabe/daten/
 if [ -n "${FIGUR:-}" ]; then
-  [[ "$FIGUR" =~ ^[0-3]_[0-2]$ ]] || exit 2
+  [[ "$FIGUR" =~ ^([0-3]|_wache|_haendler|_raeuber)_[0-2]$ ]] || exit 2
   mkdir -p "ausgabe/$FIGUR"
 fi
 for clip in "$@"; do
-  [[ "$clip" =~ ^(mann|frau|kind)_[a-z_]+$ ]] || exit 2
+  [[ "$clip" =~ ^(mann|frau|kind)_[a-z_2]+$ ]] || exit 2
   rm -f "ausgabe/${FIGUR:+$FIGUR/}$clip/"[0-9][0-9][0-9][0-9].jpg
 done
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}

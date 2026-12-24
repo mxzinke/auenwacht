@@ -6,19 +6,33 @@ use crate::{Ort, Ware, Welt, abstand};
 
 #[derive(Clone, Debug)]
 pub enum Befehl {
-    Bau { art: Art, ort: Ort, dreh: f32 },
+    Bau {
+        art: Art,
+        ort: Ort,
+        dreh: f32,
+    },
     /// Walls and ways along a drawn line.
-    Reihe { art: Art, punkte: Vec<Ort> },
+    Reihe {
+        art: Art,
+        punkte: Vec<Ort>,
+    },
     Abriss(u32),
     /// Lets a site or a demolition rest or goes back on it.
     Betrieb(u32, Betrieb),
     Revier(u32, Ort),
     Waffen(u32, bool),
-    Umsetzen { mensch: u32, bau: Option<u32> },
+    Umsetzen {
+        mensch: u32,
+        bau: Option<u32>,
+    },
     Versprich(u32),
     Ablehnen(u32),
     Kerbe(Ware, Option<u16>),
-    Kaufe { haendler: u32, ware: Ware, menge: u16 },
+    Kaufe {
+        haendler: u32,
+        ware: Ware,
+        menge: u16,
+    },
     Schuerfen(u32),
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),

@@ -9,6 +9,15 @@ use std::collections::BinaryHeap;
 pub struct Karte {
     pub kosten: Vec<u8>,
 }
+#[derive(Default)]
+struct Tafel {
+    gut: Vec<u32>,
+    her: Vec<u32>,
+    lauf: Vec<u32>,
+    haufen: BinaryHeap<Reverse<(u32, usize)>>,
+    nr: u32,
+}
+thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::default());
 impl Karte {
     pub fn neu(land: &Land, wand: &[bool]) -> Self {
         let mut kosten = vec![0u8; N * N];
@@ -78,16 +87,32 @@ impl Karte {
             let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
             (dx.max(dy) * 10 + dx.min(dy) * 4) * 7 / 10
         };
-        let mut her = vec![u32::MAX; N * N];
-        let mut gut = vec![u32::MAX; N * N];
-        let mut haufen = BinaryHeap::new();
+        // The slate is wiped by counting up, not by writing 65,000 fields.
+        TAFEL.with_borrow_mut(|t| self.finde(t, von, start, ziel, ende, schaetze))
+    }
+    fn finde(&self, t: &mut Tafel, von: Ort, start: usize, ziel: usize, ende: Ort, schaetze: impl Fn(usize) -> u32) -> Option<Vec<Ort>> {
+        if t.lauf.is_empty() {
+            (t.gut, t.her, t.lauf) = (vec![0; N * N], vec![0; N * N], vec![0; N * N]);
+        }
+        t.nr = t.nr.wrapping_add(1);
+        if t.nr == 0 {
+            t.lauf.fill(0);
+            t.nr = 1;
+        }
+        let Tafel { gut, her, lauf, haufen, nr } = t;
+        let nr = *nr;
+        haufen.clear();
+        lauf[start] = nr;
         gut[start] = 0;
         haufen.push(Reverse((schaetze(start), start)));
-        while let Some(Reverse((_, f))) = haufen.pop() {
+        while let Some(Reverse((wert, f))) = haufen.pop() {
             if f == ziel {
                 break;
             }
             let g = gut[f];
+            if wert > g + schaetze(f) {
+                continue;
+            }
             let (i, j) = ((f % N) as i32, (f / N) as i32);
             for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
                 let (a, b) = (i + di, j + dj);
@@ -101,13 +126,14 @@ impl Karte {
                     continue;
                 }
                 let neu = g + if di != 0 && dj != 0 { k * 14 / 10 } else { k };
-                if neu < gut[h] {
+                if lauf[h] != nr || neu < gut[h] {
+                    lauf[h] = nr;
                     (gut[h], her[h]) = (neu, f as u32);
                     haufen.push(Reverse((neu + schaetze(h), h)));
                 }
             }
         }
-        if gut[ziel] == u32::MAX {
+        if lauf[ziel] != nr {
             return None;
         }
         let mut felder = vec![ziel];

@@ -171,20 +171,134 @@ pub struct Geschichte {
     pub gewerk_seit: f64,
 }
 pub const NAMEN_M: [&str; 40] = [
-    "Konrad", "Heinrich", "Ulrich", "Bertold", "Dietrich", "Gerold", "Hartmut", "Kuno", "Lambert", "Markwart", "Ortwin", "Ruprecht", "Sigbert", "Volkmar",
-    "Wenzel", "Eckart", "Gunther", "Hannes", "Jost", "Klaus", "Lorenz", "Matthes", "Niklas", "Peter", "Rudolf", "Stoffel", "Till", "Veit", "Wolfram", "Albrecht",
-    "Balthasar", "Clemens", "Diepold", "Emmerich", "Fritz", "Gottfried", "Hilmar", "Jakob", "Kaspar", "Leonhard",
+    "Konrad",
+    "Heinrich",
+    "Ulrich",
+    "Bertold",
+    "Dietrich",
+    "Gerold",
+    "Hartmut",
+    "Kuno",
+    "Lambert",
+    "Markwart",
+    "Ortwin",
+    "Ruprecht",
+    "Sigbert",
+    "Volkmar",
+    "Wenzel",
+    "Eckart",
+    "Gunther",
+    "Hannes",
+    "Jost",
+    "Klaus",
+    "Lorenz",
+    "Matthes",
+    "Niklas",
+    "Peter",
+    "Rudolf",
+    "Stoffel",
+    "Till",
+    "Veit",
+    "Wolfram",
+    "Albrecht",
+    "Balthasar",
+    "Clemens",
+    "Diepold",
+    "Emmerich",
+    "Fritz",
+    "Gottfried",
+    "Hilmar",
+    "Jakob",
+    "Kaspar",
+    "Leonhard",
 ];
 pub const NAMEN_F: [&str; 40] = [
-    "Adelheid", "Berta", "Cäcilie", "Dorothea", "Elsbeth", "Frieda", "Gertrud", "Hedwig", "Irmgard", "Jutta", "Kunigunde", "Lisbeth", "Mechthild", "Notburga",
-    "Ottilie", "Richilde", "Sophia", "Trude", "Ursula", "Walburga", "Agnes", "Barbara", "Christina", "Demut", "Engel", "Gisela", "Hildegard", "Ida",
-    "Katharina", "Luitgard", "Margarete", "Neidhild", "Petronella", "Roswitha", "Swanhild", "Thekla", "Uta", "Veronika", "Wiltrud", "Apollonia",
+    "Adelheid",
+    "Berta",
+    "Cäcilie",
+    "Dorothea",
+    "Elsbeth",
+    "Frieda",
+    "Gertrud",
+    "Hedwig",
+    "Irmgard",
+    "Jutta",
+    "Kunigunde",
+    "Lisbeth",
+    "Mechthild",
+    "Notburga",
+    "Ottilie",
+    "Richilde",
+    "Sophia",
+    "Trude",
+    "Ursula",
+    "Walburga",
+    "Agnes",
+    "Barbara",
+    "Christina",
+    "Demut",
+    "Engel",
+    "Gisela",
+    "Hildegard",
+    "Ida",
+    "Katharina",
+    "Luitgard",
+    "Margarete",
+    "Neidhild",
+    "Petronella",
+    "Roswitha",
+    "Swanhild",
+    "Thekla",
+    "Uta",
+    "Veronika",
+    "Wiltrud",
+    "Apollonia",
 ];
 pub const FAMILIEN: [&str; 44] = [
-    "Rabe", "Haberkorn", "Stoltz", "Birnbaum", "Kesselring", "Fuchs", "Wiesner", "Ziegler", "Moosbach", "Holzapfel", "Kranich", "Dachs", "Lindner", "Quast",
-    "Rübsam", "Schimmel", "Tannhäuser", "Unkraut", "Vogel", "Wackernagel", "Ackermann", "Bärlauch", "Distel", "Eberle", "Feldhase", "Gansler", "Hopfer",
-    "Igel", "Jungblut", "Krautwurst", "Löffler", "Mühlbach", "Nussbaum", "Ochsner", "Pfefferle", "Rauch", "Specht", "Trautwein", "Ulmer", "Veilchen",
-    "Weidlich", "Zapf", "Kuckuck", "Hirschmann",
+    "Rabe",
+    "Haberkorn",
+    "Stoltz",
+    "Birnbaum",
+    "Kesselring",
+    "Fuchs",
+    "Wiesner",
+    "Ziegler",
+    "Moosbach",
+    "Holzapfel",
+    "Kranich",
+    "Dachs",
+    "Lindner",
+    "Quast",
+    "Rübsam",
+    "Schimmel",
+    "Tannhäuser",
+    "Unkraut",
+    "Vogel",
+    "Wackernagel",
+    "Ackermann",
+    "Bärlauch",
+    "Distel",
+    "Eberle",
+    "Feldhase",
+    "Gansler",
+    "Hopfer",
+    "Igel",
+    "Jungblut",
+    "Krautwurst",
+    "Löffler",
+    "Mühlbach",
+    "Nussbaum",
+    "Ochsner",
+    "Pfefferle",
+    "Rauch",
+    "Specht",
+    "Trautwein",
+    "Ulmer",
+    "Veilchen",
+    "Weidlich",
+    "Zapf",
+    "Kuckuck",
+    "Hirschmann",
 ];
 impl Welt {
     pub fn neu(saat: u64) -> Self {
@@ -221,8 +335,8 @@ impl Welt {
         };
         w.adern_verteilen();
         w.setze(Burg, BURG, 0.12, None, true);
-        let lager = w.setze(Lager, [15., -16.], -1.25, None, true);
-        for (ort, dreh) in [([-19., -4.], 1.15), ([-12., 12.], 2.3), ([6., 16.], 3.35), ([21., 3.], -1.9)] {
+        let lager = w.setze(Lager, [15., -17.], -1.2, None, true);
+        for (ort, dreh) in [([-15., -13.], 1.0), ([-16., 3.], 1.75), ([-3., 13.], 2.95), ([13., 3.], -1.8)] {
             w.setze(Wohnhaus, ort, dreh, None, true);
         }
         w.roden_ringsum();
@@ -241,7 +355,39 @@ impl Welt {
             w.buch.rein[ware as usize] += n as i64;
         }
         w.nach_dem_laden();
+        w.austreten();
         w
+    }
+    /// The village has stood for years: its ways are worn already.
+    fn austreten(&mut self) {
+        let mitte = [-1., -5.];
+        let mut wege: Vec<(Ort, Ort, f32)> = self.bauten.iter().map(|b| (b.tuer(), mitte, if b.art == Wohnhaus { 0.8 } else { 1.25 })).collect();
+        wege.push((self.bauten[0].tuer(), self.bauten[1].tuer(), 1.));
+        wege.push((mitte, self.eingang(), 1.));
+        for (a, b, breit) in wege {
+            let Some(p) = self.karte.suche(a, b) else {
+                continue;
+            };
+            for q in p.windows(2) {
+                let l = abstand(q[0], q[1]);
+                for k in 0..(l * 2.) as usize {
+                    let t = k as f32 / (l * 2.);
+                    let o = [q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t];
+                    for (dx, dz) in [(0., 0.), (1., 0.), (-1., 0.), (0., 1.), (0., -1.)] {
+                        self.land.tritt([o[0] + dx * breit, o[1] + dz * breit], 0.24);
+                    }
+                }
+            }
+        }
+        for f in 0..crate::land::N * crate::land::N {
+            let o = Land::ort(f);
+            let r = abstand(o, mitte);
+            if r < 5.5 {
+                self.land.tritt(o, 0.75 * (1. - r / 6.5));
+            }
+        }
+        self.gelaende_neu = true;
+        self.karte_pruefen();
     }
     fn roden_ringsum(&mut self) {
         let bauten = std::mem::take(&mut self.bauten);
@@ -414,11 +560,7 @@ impl Welt {
     }
     /// The nearest place that has the good and may give it away.
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
-        let bauten = self
-            .bauten
-            .iter()
-            .filter(|b| Some(b.id) != ausser && self.abgabe(b, w))
-            .map(|b| (Stelle::Bau(b.id), b.tuer(), self.uebrig(b, w)));
+        let bauten = self.bauten.iter().filter(|b| Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), b.tuer(), self.uebrig(b, w)));
         let dinge = self.dinge.iter().filter(|d| d.ware == w).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }
@@ -429,7 +571,13 @@ impl Welt {
             .filter(|b| b.fertig() && b.art.lager() && b.frei() >= n + self.kommt_alles(b.id))
             .map(|b| {
                 // The cellar keeps food cool and is asked for it first.
-                let naeher = if b.art == Keller && w.essbar() { 0.3 } else if b.art == Burg { 1.35 } else { 1. };
+                let naeher = if b.art == Keller && w.essbar() {
+                    0.3
+                } else if b.art == Burg {
+                    1.35
+                } else {
+                    1.
+                };
                 (b.id, b.tuer(), abstand(b.tuer(), von) * naeher)
             })
             .min_by(|a, b| a.2.total_cmp(&b.2))
@@ -446,10 +594,7 @@ impl Welt {
         let id = self.naechste;
         let name = {
             let start = self.zufall.unter(FAMILIEN.len());
-            (0..FAMILIEN.len())
-                .map(|k| FAMILIEN[(start + k) % FAMILIEN.len()])
-                .find(|n| !self.haushalte.iter().any(|h| h.name == *n))
-                .unwrap_or(FAMILIEN[start])
+            (0..FAMILIEN.len()).map(|k| FAMILIEN[(start + k) % FAMILIEN.len()]).find(|n| !self.haushalte.iter().any(|h| h.name == *n)).unwrap_or(FAMILIEN[start])
         };
         self.haushalte.push(Haushalt {
             id,

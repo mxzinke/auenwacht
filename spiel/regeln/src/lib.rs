@@ -51,14 +51,30 @@ pub enum Ware {
 }
 use Ware::*;
 impl Ware {
-    pub const ALLE: [Ware; WAREN] =
-        [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle];
+    pub const ALLE: [Ware; WAREN] = [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle];
     /// What goes on the table first: what spoils first.
     pub const ESSEN: [Ware; 4] = [Fisch, Brot, Kohl, Salzfisch];
     pub fn name(self) -> &'static str {
         [
-            "Stamm", "Brennholz", "Bretter", "Stein", "Korn", "Mehl", "Brot", "Kohl", "Fisch", "Salzfisch", "Bier", "Wolle", "Eisen", "Werkzeug",
-            "Waffen", "Salz", "Tuch", "Wein", "Kohle",
+            "Stamm",
+            "Brennholz",
+            "Bretter",
+            "Stein",
+            "Korn",
+            "Mehl",
+            "Brot",
+            "Kohl",
+            "Fisch",
+            "Salzfisch",
+            "Bier",
+            "Wolle",
+            "Eisen",
+            "Werkzeug",
+            "Waffen",
+            "Salz",
+            "Tuch",
+            "Wein",
+            "Kohle",
         ][self as usize]
     }
     pub fn essbar(self) -> bool {

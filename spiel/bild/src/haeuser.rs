@@ -19,11 +19,14 @@ pub struct Haus {
     licht: f32,
     lampen: Vec<Gd<OmniLight3D>>,
     rauch: Vec<Gd<GpuParticles3D>>,
+    raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
+    schwung: f32,
 }
 pub struct Form {
     pub bau: zimmerei::Bau,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
+    dreht: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
 }
 pub struct Haeuser {
     wurzel: Gd<Node3D>,
@@ -40,14 +43,29 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
     // Until every house has its own shape, a relative stands in for it.
     Some(match a {
         Art::Burg => Z::Burg,
-        Art::Lager | Art::Karrenschuppen | Art::Marktplatz => Z::Lager,
-        Art::Wohnhaus | Art::Bauernhof | Art::Taverne | Art::Handwerkerhaus | Art::Muehle => Z::Wohnhaus,
-        Art::Forsthuette | Art::Berghuette | Art::Vorposten | Art::Wachturm => Z::Forsthuette,
+        Art::Lager => Z::Lager,
+        Art::Wohnhaus => Z::Wohnhaus,
+        Art::Forsthuette => Z::Forsthuette,
         Art::Uferhaus => Z::Uferhaus,
+        Art::Bauernhof => Z::Bauernhof,
+        Art::Berghuette => Z::Berghuette,
+        Art::Muehle => Z::Muehle,
+        Art::Handwerkerhaus => Z::Handwerkerhaus,
+        Art::Marktplatz => Z::Marktplatz,
+        Art::Taverne => Z::Taverne,
+        Art::Wachturm => Z::Wachturm,
+        Art::Holzfaeller => Z::Holzfaeller,
+        Art::Saege => Z::Saege,
+        Art::Foerster => Z::Foerster,
         Art::Fischer => Z::Fischer,
-        Art::Holzfaeller | Art::Foerster | Art::Backstube | Art::Steinbruch | Art::Stollen | Art::Schmiede | Art::Keller => Z::Holzfaeller,
-        Art::Saege | Art::Salzerei | Art::Ochsenstall | Art::Braukeller | Art::Gaestekammer => Z::Saege,
-        Art::Acker | Art::Weide | Art::Mauer | Art::Tor | Art::Weg => return None,
+        Art::Salzerei => Z::Salzerei,
+        Art::Acker => Z::Acker,
+        Art::Weide => Z::Weide,
+        Art::Ochsenstall => Z::Ochsenstall,
+        Art::Vorposten => Z::Forsthuette,
+        Art::Backstube | Art::Steinbruch | Art::Stollen | Art::Schmiede | Art::Keller => Z::Holzfaeller,
+        Art::Braukeller | Art::Gaestekammer | Art::Karrenschuppen => Z::Saege,
+        Art::Mauer | Art::Tor | Art::Weg => return None,
     })
 }
 /// The ground under a house: high enough that no grass grows through the floor.
@@ -66,6 +84,14 @@ pub fn boden(welt: &Welt, art: Art, ort: [f32; 2], dreh: f32) -> f32 {
     hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
 }
 impl Haeuser {
+    /// Height of the roof over a place, 0 where the sky is free.
+    pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
+        welt.bauten
+            .iter()
+            .filter(|b| b.art != Art::Burg && b.fortschritt > 0.5 && b.drin(p, 0.4))
+            .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
+            .fold(0., f32::max)
+    }
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Haeuser");
@@ -76,16 +102,7 @@ impl Haeuser {
         r.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
         r.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
         r.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
-        Self {
-            waren: Waren::neu(&mut wurzel),
-            wurzel,
-            stoffe: Stoffe::neu(),
-            formen: HashMap::new(),
-            alle: HashMap::new(),
-            rauchstoff: r,
-            vorschau: None,
-            takt: 0.,
-        }
+        Self { waren: Waren::neu(&mut wurzel), wurzel, stoffe: Stoffe::neu(), formen: HashMap::new(), alle: HashMap::new(), rauchstoff: r, vorschau: None, takt: 0. }
     }
     fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
         let z = zart(art)?;
@@ -94,11 +111,13 @@ impl Haeuser {
             return Some(f.clone());
         }
         let bau = zimmerei::baue(z, saat * 7919 + art as u64);
-        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), bau });
+        let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
+        let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
+        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), dreht, bau });
         self.formen.insert((art, saat), f.clone());
         Some(f)
     }
-    pub fn zeige(&mut self, welt: &Welt, abend: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let da: Vec<u32> = welt.bauten.iter().map(|b| b.id).collect();
         self.alle.retain(|id, h| {
             let bleibt = da.contains(id);
@@ -122,6 +141,19 @@ impl Haeuser {
                     k.add_child(&m);
                     teile.push(m);
                 }
+                let raeder: Vec<_> = f
+                    .dreht
+                    .iter()
+                    .map(|(mesh, ort, achse)| {
+                        let mut m = MeshInstance3D::new_alloc();
+                        m.set_mesh(mesh);
+                        m.set_position(*ort);
+                        sicht(&m, 0., 190.);
+                        k.add_child(&m);
+                        teile.push(m.clone());
+                        (m, *achse)
+                    })
+                    .collect();
                 let lampen = f
                     .bau
                     .lichter
@@ -140,7 +172,7 @@ impl Haeuser {
                     .collect();
                 let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
                 self.wurzel.add_child(&k);
-                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch });
+                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0. });
             }
             let h = self.alle.get_mut(&b.id).unwrap();
             if h.fortschritt != b.fortschritt {
@@ -165,6 +197,14 @@ impl Haeuser {
                 for l in &mut h.lampen {
                     l.set_visible(licht > 0.03);
                     l.set_param(light_3d::Param::ENERGY, 1.6 * licht);
+                }
+            }
+            // Sails and wheels gather way slowly and run down slowly.
+            if !h.raeder.is_empty() {
+                let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
+                h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
+                for (m, achse) in &mut h.raeder {
+                    m.rotate_object_local(*achse, h.schwung * dt * tempo);
                 }
             }
             let qualmt = b.fertig()
@@ -295,10 +335,14 @@ pub fn warenbild(w: Ware) -> &'static str {
         Ware::Kohle => "kohle",
     }
 }
+thread_local!(static GERAETE: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
+/// Godot wants everything back before it ends.
+pub fn vergiss() {
+    GERAETE.with(|g| g.borrow_mut().clear());
+}
 /// The shapes of tools and goods by name, with a basket for what is missing.
 pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
-    thread_local!(static G: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
-    G.with(|g| {
+    GERAETE.with(|g| {
         let mut g = g.borrow_mut();
         if g.is_empty() {
             for datei in ["geraete", "waren"] {
@@ -421,7 +465,13 @@ fn in_reihe(w: Ware, i: usize) -> Transform3D {
     let schief = ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12;
     let (x, y, z) = match w {
         Ware::Stamm => {
-            let (r, k) = if i < 3 { (0, i) } else if i < 5 { (1, i - 3) } else { (2, 0) };
+            let (r, k) = if i < 3 {
+                (0, i)
+            } else if i < 5 {
+                (1, i - 3)
+            } else {
+                (2, 0)
+            };
             (0., 0.14 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),

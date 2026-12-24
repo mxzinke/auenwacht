@@ -12,7 +12,7 @@ void fragment() {
     vec2 p=ort.xz;
     float t=TIME;
     vec4 a=texture(windbild,p*.042-wind*t*.016);
-    vec4 b=texture(windbild,p*vec2(.073,.092)+t*.008);
+    vec4 b=texture(windbild,p*vec2(.047,.14)+t*.008);
     float tiefe=-UV.x;
     float band=tiefe+.23*(b.r-.5);
     float eis=schnee*(1.-smoothstep(.21,1.08,band));
@@ -30,12 +30,12 @@ void fragment() {
     float licht=max(0.,dot(spiegel,sonnenlicht));
     float glanz=pow(licht,133.)*1.3+pow(licht,785.)*4.;
     glanz+=smoothstep(.38,.57,falte.y)*.65;
-    vec3 c=mix(vec3(.052,.227,.157),vec3(.006,.068,.134),smoothstep(.03,2.5,band));
+    vec3 c=mix(vec3(.042,.23,.166),vec3(.004,.052,.091),smoothstep(.03,2.5,band));
     float himmel=pow(1.-clamp(dot(n,auge),0.,1.),3.);
-    c=mix(c,vec3(.34,.64,.84),.29*himmel);
+    c=mix(c,vec3(.34,.64,.84),.18*himmel);
     c*=.63+.26*a.g+.15*b.r+.68*falte.y;
     float saum=1.-smoothstep(.005,.072,abs(band-.065+.045*a.b));
-    c+=vec3(.52,.79,.78)*(saum*.58+ring*.42);
+    c+=vec3(.52,.79,.78)*(saum*(.16+.42*b.g)+ring*.42);
     ALBEDO=mix(c,vec3(.44,.67,.8)*(.74+.23*b.a+.33*a.r),eis);
     EMISSION=mix(vec3(.17,.47,.86),vec3(1.,.92,.74),tageslicht)*glanz*(1.-eis)*(.25+.75*tageslicht);
     NORMAL=mat3(VIEW_MATRIX)*n;

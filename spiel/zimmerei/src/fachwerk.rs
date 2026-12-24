@@ -27,12 +27,7 @@ impl Fach {
     fn strebe(self, r: f32) -> [V; 4] {
         let (l, h) = (self.links, self.rechts);
         let (a, b) = if r > 0. { (l, h - 0.17) } else { (h - 0.17, l) };
-        [
-            V(a + 0.17, UNTEN, 0.),
-            V(b + 0.17, OBEN, 0.),
-            V(b, OBEN, 0.),
-            V(a, UNTEN, 0.),
-        ]
+        [V(a + 0.17, UNTEN, 0.), V(b + 0.17, OBEN, 0.), V(b, OBEN, 0.), V(a, UNTEN, 0.)]
     }
 }
 pub struct Wand {
@@ -44,11 +39,7 @@ impl Wand {
         let rand = l / 2. - 0.14;
         let n = (rand * 2. / 1.2).round() as i32;
         let d = 2. * rand / n as f32;
-        let tuer = if seite == 0 {
-            if variante { n - 2 } else { 1 }
-        } else {
-            -1
-        };
+        let tuer = if seite == 0 { if variante { n - 2 } else { 1 } } else { -1 };
         let felder = (0..n)
             .map(|j| {
                 let art = if j == 0 {
@@ -57,29 +48,19 @@ impl Wand {
                     Feld::Strebe(-1.)
                 } else if j == tuer {
                     Feld::Tuer
-                } else if (seite == 0 && (j == 1 && variante || j == n - 2 && !variante))
-                    || (seite != 0 && (j == 1 || j == n - 2 && n >= 5))
-                    || (n >= 7 && j == 3 && variante)
-                {
+                } else if (seite == 0 && (j == 1 && variante || j == n - 2 && !variante)) || (seite != 0 && (j == 1 || j == n - 2 && n >= 5)) || (n >= 7 && j == 3 && variante) {
                     Feld::Fenster
                 } else {
                     Feld::Wand
                 };
                 let x = -rand + j as f32 * d;
-                Fach {
-                    links: x + 0.09,
-                    rechts: x + d - 0.09,
-                    art,
-                }
+                Fach { links: x + 0.09, rechts: x + d - 0.09, art }
             })
             .collect();
         Self { rand, felder }
     }
     pub fn tuer(&self) -> Option<f32> {
-        self.felder
-            .iter()
-            .find(|f| f.art == Feld::Tuer)
-            .map(|f| f.mitte())
+        self.felder.iter().find(|f| f.art == Feld::Tuer).map(|f| f.mitte())
     }
     pub fn stelle(&self, w: &mut Werk, giebel: bool, k: f32, s: Stoff, c: V, blumen: bool) {
         let a = self.rand;
@@ -88,11 +69,7 @@ impl Wand {
             holz(w, f, -ende, ende, y, y + 0.18, false);
         }
         for (j, fach) in self.felder.iter().enumerate() {
-            let Fach {
-                links: l,
-                rechts: r,
-                art,
-            } = *fach;
+            let Fach { links: l, rechts: r, art } = *fach;
             let f = j as f32 / self.felder.len() as f32;
             if j != 0 || giebel {
                 holz(w, 0.24 + f * 0.09, l - 0.18, l, UNTEN, OBEN, true);
@@ -116,34 +93,23 @@ impl Wand {
                     } else {
                         holz(w, 0.395, l, r, BRUST - 0.14, BRUST, false);
                         fuellung(w, UNTEN, BRUST - 0.14);
-                        fenster(
-                            w,
-                            fach.mitte(),
-                            BRUST,
-                            STURZ,
-                            r - l,
-                            self.felder.len() > 4,
-                            blumen && (j == 1 || self.tuer().is_some()),
-                        );
+                        fenster(w, fach.mitte(), BRUST, STURZ, r - l, self.felder.len() > 4, blumen && (j == 1 || self.tuer().is_some()));
                     }
                 }
             }
         }
         if !giebel && !w.nah {
             for r in [-1., 1.] {
-                w.tafel(
-                    0.325,
-                    Balken,
-                    EICHE,
-                    V(r * a, (TRAUFE + SOHLE) / 2., 0.09),
-                    Y * ((TRAUFE - SOHLE) / 2.),
-                    -X * 0.09,
-                );
+                w.tafel(0.325, Balken, EICHE, V(r * a, (TRAUFE + SOHLE) / 2., 0.09), Y * ((TRAUFE - SOHLE) / 2.), -X * 0.09);
             }
         }
         if giebel {
             holz(w, 0.325, a - 0.09, a + 0.09, UNTEN, OBEN, true);
-            giebelwand(w, a, k, s, c);
+            if s == Bruchstein {
+                giebelwand(w, a, k, Putz, KALK)
+            } else {
+                giebelwand(w, a, k, s, c);
+            }
         }
     }
 }
@@ -184,12 +150,7 @@ fn kantholz(w: &mut Werk, f: f32, p: [V; 4]) {
     w.flaeche(f, Balken, c, &[r - z, l - z, u - z, o - z]);
     for (i, j) in [(1, 2), (3, 0)] {
         let (x, y) = (p[i], p[j]);
-        w.flaeche(
-            f,
-            Balken,
-            c,
-            &[x - z, y - z, y + e, front[j], front[i], x + e],
-        );
+        w.flaeche(f, Balken, c, &[x - z, y - z, y + e, front[j], front[i], x + e]);
     }
 }
 #[allow(clippy::too_many_arguments)]
@@ -198,6 +159,24 @@ fn gefach(w: &mut Werk, f: f32, s: Stoff, c: V, l: f32, r: f32, b: f32, h: f32) 
     let m = V((l + r) * 0.5, (b + h) * 0.5, 0.065);
     let x = X * ((r - l) * 0.5);
     let y = Y * ((h - b) * 0.5);
+    if s == Bruchstein {
+        w.tafel(f, s, KALK * 0.53, m - Z * 0.012, x, y);
+        if w.nah {
+            let n = ((h - b) / 0.158).ceil() as i32;
+            let d = (h - b) / n as f32;
+            for i in 0..n {
+                for j in 0..4 + i % 2 {
+                    let a = (j as f32 - (i % 2) as f32 * 0.5).max(0.);
+                    let e = (j as f32 + 1. - (i % 2) as f32 * 0.5).min(4.);
+                    let ton = c * w.los.zw(0.63, 1.34);
+                    w.tafel(f, Putz, ton, V(l + (r - l) * (a + e) / 8., b + d * (i as f32 + 0.5), 0.066), X * ((r - l) * (e - a) / 8. - 0.006), Y * (d / 2. - 0.006));
+                }
+            }
+        } else {
+            w.tafel(f, Putz, c, m, x, y);
+        }
+        return;
+    }
     if !w.nah || s == Brett {
         w.tafel(f, s, c, m, y, -x);
         return;
@@ -221,47 +200,17 @@ fn giebelwand(w: &mut Werk, a: f32, k: f32, s: Stoff, c: V) {
     let basis = a + 0.14;
     let p = |x, y| V(x, y, 0.061);
     for r in [-1., 1.] {
-        let mut seite = [
-            p(br * r, h),
-            p(basis * r, h),
-            p(e * r, kehl),
-            p(br * r, kehl),
-        ];
+        let mut seite = [p(br * r, h), p(basis * r, h), p(e * r, kehl), p(br * r, kehl)];
         if r < 0. {
             seite.reverse();
         }
         w.flaeche(0.684, s, c, &seite);
-        holz(
-            w,
-            0.484,
-            br * r + 0.07 * r - 0.07,
-            br * r + 0.07 * r + 0.07,
-            h,
-            kehl,
-            true,
-        );
+        holz(w, 0.484, br * r + 0.07 * r - 0.07, br * r + 0.07 * r + 0.07, h, kehl, true);
     }
     w.flaeche(0.685, s, c, &[p(-e, kehl), p(e, kehl), p(0., spitze)]);
     let breite = e - 0.14 / k;
-    kantholz(
-        w,
-        0.49,
-        [
-            V(-e, kehl, 0.),
-            V(e, kehl, 0.),
-            V(breite, kehl + 0.14, 0.),
-            V(-breite, kehl + 0.14, 0.),
-        ],
-    );
-    holz(
-        w,
-        0.493,
-        -0.076,
-        0.076,
-        kehl + 0.14,
-        spitze - 0.076 * k,
-        true,
-    );
+    kantholz(w, 0.49, [V(-e, kehl, 0.), V(e, kehl, 0.), V(breite, kehl + 0.14, 0.), V(-breite, kehl + 0.14, 0.)]);
+    holz(w, 0.493, -0.076, 0.076, kehl + 0.14, spitze - 0.076 * k, true);
     holz(w, 0.484, -br, br, h + 0.21, h + 0.34, false);
     gefach(w, 0.645, s, c, -br, br, h, h + 0.21);
     fenster(w, 0., h + 0.34, kehl, br * 2., false, false);
@@ -276,31 +225,12 @@ fn tuer(w: &mut Werk, x: f32, b: f32) {
     }
     for r in [-1., 1.] {
         let p = m + Y * (y - 0.23) * r;
-        w.block(
-            0.954,
-            Balken,
-            EICHE,
-            p + Z * 0.035,
-            V(b - 0.02, 0.145, 0.067),
-        );
-        w.block(
-            0.96,
-            Eisen,
-            METALL,
-            p + Z * 0.08 - X * (b * 0.31),
-            V(b * 0.49, 0.053, 0.026),
-        );
+        w.block(0.954, Balken, EICHE, p + Z * 0.035, V(b - 0.02, 0.145, 0.067));
+        w.block(0.96, Eisen, METALL, p + Z * 0.08 - X * (b * 0.31), V(b * 0.49, 0.053, 0.026));
     }
-    w.rund(
-        0.961,
-        Eisen,
-        METALL,
-        m + X * (b / 2. - 0.12),
-        m + X * (b / 2. - 0.12) + Z * 0.108,
-        0.059,
-    );
+    w.rund(0.961, Eisen, METALL, m + X * (b / 2. - 0.12), m + X * (b / 2. - 0.12) + Z * 0.108, 0.059);
 }
-fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: bool, blumen: bool) {
+pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: bool, blumen: bool) {
     let m = V(x, (b + h) / 2., 0.018);
     let dx = breite / 2.;
     let dy = (h - b) / 2.;
@@ -312,28 +242,10 @@ fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: bool, blume
     if w.nah {
         for r in [-1., 0., 1.] {
             let d = if r == 0. { 0.043 } else { 0.067 };
-            w.block(
-                0.944,
-                Balken,
-                HOLZ,
-                m + X * ((dx - 0.033) * r) + Z * 0.036,
-                V(d, h - b, 0.08),
-            );
-            w.block(
-                0.945,
-                Balken,
-                HOLZ,
-                m + Y * ((dy - 0.033) * r) + Z * 0.024,
-                V(breite - 0.13, d, 0.064),
-            );
+            w.block(0.944, Balken, HOLZ, m + X * ((dx - 0.033) * r) + Z * 0.036, V(d, h - b, 0.08));
+            w.block(0.945, Balken, HOLZ, m + Y * ((dy - 0.033) * r) + Z * 0.024, V(breite - 0.13, d, 0.064));
         }
-        w.block(
-            0.95,
-            Brett,
-            HOLZ,
-            V(x, b - 0.022, 0.14),
-            V(breite + 0.21, 0.075, 0.23),
-        );
+        w.block(0.95, Brett, HOLZ, V(x, b - 0.022, 0.14), V(breite + 0.21, 0.075, 0.23));
     }
     if laden {
         for r in [-1., 1.] {
@@ -345,50 +257,22 @@ fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: bool, blume
             w.kasten(0.956, Brett, BLAU, p, Y * dy, -X * (dx * 0.48), Z * 0.034);
             for j in [-1., 1.] {
                 let scharnier = p + Y * ((dy - 0.135) * j) - X * (r * dx * 0.37);
-                w.block(
-                    0.962,
-                    Eisen,
-                    METALL,
-                    scharnier + Z * 0.085,
-                    V(0.168, 0.038, 0.022),
-                );
-                w.block(
-                    0.961,
-                    Balken,
-                    BLAU * 1.36,
-                    p + Y * ((dy - 0.135) * j) + Z * 0.056,
-                    V(dx, 0.093, 0.044),
-                );
+                w.block(0.962, Eisen, METALL, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
+                w.block(0.961, Balken, BLAU * 1.36, p + Y * ((dy - 0.135) * j) + Z * 0.056, V(dx, 0.093, 0.044));
             }
         }
     }
     if blumen && w.nah {
         let p = V(x, b - 0.082, 0.286);
         w.block(0.971, Brett, EICHE * 1.42, p, V(breite + 0.17, 0.194, 0.25));
-        w.block(
-            0.975,
-            Balken,
-            HOLZ,
-            p + Y * 0.077,
-            V(breite + 0.204, 0.043, 0.28),
-        );
+        w.block(0.975, Balken, HOLZ, p + Y * 0.077, V(breite + 0.204, 0.043, 0.28));
         for j in 0..15 {
-            let a =
-                p + X * (breite * (j as f32 / 14. - 0.5)) + Y * 0.1 + Z * w.los.zw(-0.08, 0.095);
+            let a = p + X * (breite * (j as f32 / 14. - 0.5)) + Y * 0.1 + Z * w.los.zw(-0.08, 0.095);
             let b = a + Y * w.los.zw(0.045, 0.23) + Z * w.los.zw(0.03, 0.14);
             let gruen = V(0.137, 0.297, 0.024) * w.los.zw(0.55, 1.34);
             w.laub(a, b, gruen, 0.094);
             if j % 3 != 0 {
-                w.laub(
-                    b - Y * 0.033,
-                    b + Y * 0.054,
-                    if j % 4 == 0 {
-                        V(1., 0.64, 0.04)
-                    } else {
-                        V(0.98, 0.095, 0.027)
-                    },
-                    0.056,
-                );
+                w.laub(b - Y * 0.033, b + Y * 0.054, if j % 4 == 0 { V(1., 0.64, 0.04) } else { V(0.98, 0.095, 0.027) }, 0.056);
             }
         }
     }
@@ -421,19 +305,12 @@ fn streben_sind_eingepasst() {
                     assert_eq!([p[0].1, p[3].1], [UNTEN; 2]);
                     assert_eq!([p[1].1, p[2].1], [OBEN; 2]);
                     for v in p {
-                        assert!(
-                            v.0 >= fach.links - 1e-5
-                                && v.0 <= fach.rechts + 1e-5
-                                && v.0.abs() <= wand.rand
-                        );
+                        assert!(v.0 >= fach.links - 1e-5 && v.0 <= fach.rechts + 1e-5 && v.0.abs() <= wand.rand);
                         assert!((UNTEN..=OBEN).contains(&v.1));
                     }
                     for offen in &wand.felder {
                         if matches!(offen.art, Feld::Fenster | Feld::Tuer) {
-                            assert!(
-                                p.iter().all(|v| v.0 < offen.links)
-                                    || p.iter().all(|v| v.0 > offen.rechts)
-                            );
+                            assert!(p.iter().all(|v| v.0 < offen.links) || p.iter().all(|v| v.0 > offen.rechts));
                         }
                     }
                 }

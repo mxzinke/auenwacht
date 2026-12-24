@@ -76,9 +76,38 @@ pub struct Plan {
 }
 impl Art {
     pub const ALLE: [Art; 32] = [
-        Burg, Lager, Wohnhaus, Forsthuette, Uferhaus, Bauernhof, Berghuette, Muehle, Handwerkerhaus, Marktplatz, Taverne, Wachturm, Holzfaeller, Saege,
-        Foerster, Fischer, Salzerei, Acker, Weide, Ochsenstall, Steinbruch, Stollen, Backstube, Schmiede, Braukeller, Karrenschuppen, Keller,
-        Gaestekammer, Vorposten, Mauer, Tor, Weg,
+        Burg,
+        Lager,
+        Wohnhaus,
+        Forsthuette,
+        Uferhaus,
+        Bauernhof,
+        Berghuette,
+        Muehle,
+        Handwerkerhaus,
+        Marktplatz,
+        Taverne,
+        Wachturm,
+        Holzfaeller,
+        Saege,
+        Foerster,
+        Fischer,
+        Salzerei,
+        Acker,
+        Weide,
+        Ochsenstall,
+        Steinbruch,
+        Stollen,
+        Backstube,
+        Schmiede,
+        Braukeller,
+        Karrenschuppen,
+        Keller,
+        Gaestekammer,
+        Vorposten,
+        Mauer,
+        Tor,
+        Weg,
     ];
     pub fn plan(self) -> Plan {
         let p = |name, mass, preis, muehe, haende, weise, an: &'static [Art], weit| Plan { name, mass, preis, muehe, haende, weise, an, weit };
@@ -107,8 +136,12 @@ impl Art {
             Steinbruch => p("Steinbruch", [9., 9.], &[(Stamm, 3)], 120., 2, W::Bruch, &[Berghuette], 40.),
             Stollen => p("Stollen", [7., 8.], &[(Stamm, 6), (Bretter, 6)], 320., 2, W::Stollen, &[Berghuette], 40.),
             Backstube => p("Backstube", [5., 5.], &[(Stein, 4), (Stamm, 2), (Bretter, 2)], 180., 1, W::Werk(52., &[(Mehl, 1)], &[(Brot, 2)]), &[Muehle, Handwerkerhaus], 11.),
-            Schmiede => p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 220., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.),
-            Braukeller => p("Braukeller", [5., 6.], &[(Stein, 6), (Bretter, 4)], 220., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.),
+            Schmiede => {
+                p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 220., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.)
+            }
+            Braukeller => {
+                p("Braukeller", [5., 6.], &[(Stein, 6), (Bretter, 4)], 220., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.)
+            }
             Karrenschuppen => p("Karrenschuppen", [6., 6.], &[(Stamm, 3), (Bretter, 6)], 180., 2, W::Fuhre, &[Lager, Burg], 26.),
             Keller => p("Keller", [5., 5.], &[(Stein, 8), (Bretter, 2)], 200., 0, W::Keine, &[Lager, Taverne], 12.),
             Gaestekammer => p("Gästekammer", [5., 6.], &[(Stein, 3), (Stamm, 3), (Bretter, 6)], 240., 0, W::Keine, &[Taverne], 12.),
@@ -205,6 +238,9 @@ pub struct Bau {
     pub schatz: Option<Ware>,
     /// The smith makes weapons instead of tools.
     pub waffen: bool,
+    /// The guard has empty hands: weapons first, whatever the switch says.
+    #[serde(default)]
+    pub eilig: bool,
     pub abriss: bool,
     /// Seconds since somebody last worked here.
     pub ruhe: f32,
@@ -339,6 +375,10 @@ impl Welt {
         if art == Uferhaus && !(0..16).any(|k| self.land.nass([ort[0] + 13. * (k as f32 * 0.393).sin(), ort[1] + 13. * (k as f32 * 0.393).cos()])) {
             return Err(Nein::KeinWasser);
         }
+        // A mountain hut without a mountain helps nobody.
+        if art == Berghuette && !self.fels_nah(ort, 26.) {
+            return Err(Nein::KeinFels);
+        }
         let zuviel = match art {
             Acker | Weide => 4.2,
             Steinbruch | Stollen | Fischer => 9.,
@@ -366,6 +406,36 @@ impl Welt {
         }
         Err(nein)
     }
+    fn fels_nah(&self, ort: Ort, weit: f32) -> bool {
+        (0..160).any(|k| {
+            let (r, a) = (weit * ((k + 1) as f32 / 160.).sqrt(), k as f32 * 2.399);
+            let p = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
+            Land::feld(p).is_some() && self.land.ist_fels(p) && self.land.gebiete[self.land.gebiet(p)].eigen
+        })
+    }
+    /// The nearest places in a growing circle, never two on one spot.
+    fn ringsum(&self, art: Art, b: &Bau, anzahl: usize, aus: &mut Vec<(Ort, f32)>) {
+        let abst = art.plan().mass[0].max(art.plan().mass[1]) + 1.;
+        for k in 0..700 {
+            let (r, a) = (6. + (k as f32 / 700.).sqrt() * (art.plan().weit - 4.), k as f32 * 2.399);
+            let o = [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()];
+            if aus.iter().any(|p| abstand(p.0, o) < abst) {
+                continue;
+            }
+            // Quarry and mine open downhill, fields lie along the slope.
+            let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
+            let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+            for d in if matches!(art, Steinbruch | Stollen) { [hang, hang + 0.6] } else { [b.dreh, hang] } {
+                if self.pruefe(art, o, d) == Ok(Some(b.id)) {
+                    aus.push((o, d));
+                    break;
+                }
+            }
+            if aus.len() >= anzahl {
+                return;
+            }
+        }
+    }
     /// Places around a house where this could lean: the picture lights them up.
     pub fn anbauplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
         let plan = art.plan();
@@ -384,6 +454,11 @@ impl Welt {
                     (self.pruefe(art, o, dreh) == Ok(Some(b.id))).then_some((o, dreh))
                 });
                 aus.extend(gut);
+                continue;
+            }
+            if matches!(art, Steinbruch | Stollen | Acker | Weide) {
+                let n = aus.len() + 3;
+                self.ringsum(art, b, n, &mut aus);
                 continue;
             }
             for k in 0..4 {
@@ -420,6 +495,7 @@ impl Welt {
             reif: 0,
             schatz: None,
             waffen: false,
+            eilig: false,
             abriss: false,
             ruhe: 999.,
         }
@@ -482,23 +558,24 @@ impl Welt {
     pub fn ziel(&self, w: Ware) -> u32 {
         let h = self.haushalte.len() as u32;
         let winterlich = matches!(self.jahreszeit(), 2 | 3);
-        self.kerben[w as usize].unwrap_or(0) as u32 + match w {
-            Stamm => 8 + h / 2,
-            Brennholz => h * if winterlich { 8 } else { 4 },
-            Bretter => 12 + h,
-            Stein => 14 + h / 2,
-            Korn => h * 12,
-            Mehl => 4 + h / 2,
-            Brot => 4 + h * 3 / 2,
-            Kohl => h * 8,
-            Fisch => 4 + h * 2,
-            Salzfisch => h * 4,
-            Bier => 4 + h,
-            Werkzeug => 4 + h / 3,
-            Waffen => 4,
-            Eisen | Kohle => 20,
-            _ => 30,
-        }
+        self.kerben[w as usize].unwrap_or(0) as u32
+            + match w {
+                Stamm => 8 + h / 2,
+                Brennholz => h * if winterlich { 8 } else { 4 },
+                Bretter => 12 + h,
+                Stein => 14 + h / 2,
+                Korn => h * 12,
+                Mehl => 4 + h / 2,
+                Brot => 4 + h * 3 / 2,
+                Kohl => h * 8,
+                Fisch => 4 + h * 2,
+                Salzfisch => h * 4,
+                Bier => 4 + h,
+                Werkzeug => 4 + h / 3,
+                Waffen => 4,
+                Eisen | Kohle => 20,
+                _ => 30,
+            }
     }
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
@@ -552,7 +629,7 @@ impl Welt {
 pub type Rezept = (f32, &'static [(Ware, u16)], &'static [(Ware, u16)]);
 impl Bau {
     pub fn rezept(&self) -> Option<Rezept> {
-        if self.art == Schmiede && self.waffen {
+        if self.art == Schmiede && (self.waffen || self.eilig) {
             return Some((140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]));
         }
         match self.art.weise() {

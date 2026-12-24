@@ -1,140 +1,163 @@
-use crate::{Belag,Flaeche,netz::Netz,stoff};
-use godot::classes::{Image,ImageTexture,MeshInstance3D,ShaderMaterial,image::Format,geometry_instance_3d::ShadowCastingSetting};
+use crate::{Belag, Flaeche, netz::Netz, stoff};
+use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
-use regeln::{Land,N};
+use regeln::{Land, N};
 
-const R:usize = 4;
-const B:usize = N*R;
+const R: usize = 4;
+const B: usize = N * R;
 pub struct Boden {
-    stand:u32,
-    schatten:Vec<u8>,
-    daten:Vec<u8>,
-    wege:Gd<ImageTexture>,
-    grund:Gd<ImageTexture>,
+    stand: u32,
+    schatten: Vec<u8>,
+    daten: Vec<u8>,
+    wege: Gd<ImageTexture>,
+    grund: Gd<ImageTexture>,
 }
-fn bild(b:usize,daten:&[u8])->Gd<Image>{
-    Image::create_from_data(b as i32,b as i32,false,Format::RGBA8,&PackedByteArray::from(daten)).unwrap()
+fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
+    Image::create_from_data(b as i32, b as i32, false, Format::RGBA8, &PackedByteArray::from(daten)).unwrap()
 }
 
 impl Boden {
-    pub fn neu(eltern:&mut Gd<Node3D>,land:&Land)->Self {
-        let daten=vec![0;N*N*4];
-        let wege=ImageTexture::create_from_image(&bild(N,&daten)).unwrap();
-        let grund=ImageTexture::create_from_image(&bild(B,&vec![0;B*B*4])).unwrap();
-        let mut s=Self {stand:0,schatten:vec![0;B*B*4],daten,wege,grund};
-        s.zeige(land,true);
-        let mut erde=stoff("boden",&["wiese","erde","kies","pflaster","windbild"]);
+    pub fn neu(eltern: &mut Gd<Node3D>, land: &Land) -> Self {
+        let daten = vec![0; N * N * 4];
+        let wege = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
+        let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
+        let mut s = Self { stand: 0, schatten: vec![0; B * B * 4], daten, wege, grund };
+        s.zeige(land, true);
+        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "windbild"]);
         s.binde(&mut erde);
-        let see=stoff("wasser",&["windbild"]);
+        let see = stoff("wasser", &["windbild"]);
         for j in (0..N).step_by(16) {
             for i in (0..N).step_by(16) {
-                let mut boden=Netz::default();
-                let mut wasser=Netz::default();
-                let mut ufer=false;
-                for z in j..=j+16 {
-                    for x in i..=i+16 {
-                        let (u,v)=(x as f32-128.,z as f32-128.);
-                        let h=land.hoehe[z*(N+1)+x];
-                        let n=Vector3::new(land.y([u-1.,v])-land.y([u+1.,v]),2.,land.y([u,v-1.])-land.y([u,v+1.])).normalized();
-                        let uv=Vector2::new(u,v);
-                        let a=boden.punkt(Vector3::new(u,h,v),n,Color::WHITE,uv);
-                        wasser.punkt(Vector3::new(u,0.,v),Vector3::UP,Color::WHITE,Vector2::new(h,0.));
-                        ufer |= h<0.;
-                        if x>i && z>j {
-                            boden.viereck(a-18,a-17,a,a-1);
-                            wasser.viereck(a-18,a-17,a,a-1);
+                let mut boden = Netz::default();
+                let mut wasser = Netz::default();
+                let mut ufer = false;
+                for z in j..=j + 16 {
+                    for x in i..=i + 16 {
+                        let (u, v) = (x as f32 - 128., z as f32 - 128.);
+                        let h = land.hoehe[z * (N + 1) + x];
+                        let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
+                        let uv = Vector2::new(u, v);
+                        let a = boden.punkt(Vector3::new(u, h, v), n, Color::WHITE, uv);
+                        wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, Color::WHITE, Vector2::new(h, 0.));
+                        ufer |= h < 0.;
+                        if x > i && z > j {
+                            boden.viereck(a - 18, a - 17, a, a - 1);
+                            wasser.viereck(a - 18, a - 17, a, a - 1);
                         }
                     }
                 }
-                let mut setze=|netz:Netz,m:&Gd<ShaderMaterial>|{
-                    let mut k=MeshInstance3D::new_alloc();
+                let mut setze = |netz: Netz, m: &Gd<ShaderMaterial>| {
+                    let mut k = MeshInstance3D::new_alloc();
                     k.set_mesh(&netz.fertig(m));
                     k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
                     eltern.add_child(&k);
                 };
-                setze(boden,&erde);
-                if ufer {setze(wasser,&see);}
+                setze(boden, &erde);
+                if ufer {
+                    setze(wasser, &see);
+                }
             }
         }
         s
     }
-    pub fn binde(&self,m:&mut Gd<ShaderMaterial>) {
-        m.set_shader_parameter("wege",&self.wege.to_variant());
-        m.set_shader_parameter("grund",&self.grund.to_variant());
+    pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
+        m.set_shader_parameter("wege", &self.wege.to_variant());
+        m.set_shader_parameter("grund", &self.grund.to_variant());
     }
-    pub fn zeige(&mut self,land:&Land,gerodet:bool) {
-        if land.stand==self.stand && !gerodet {return}
-        self.stand=land.stand;
-        for (i,p) in self.daten.chunks_exact_mut(4).enumerate() {
+    pub fn zeige(&mut self, land: &Land, gerodet: bool) {
+        if land.stand == self.stand && !gerodet {
+            return;
+        }
+        self.stand = land.stand;
+        for (i, p) in self.daten.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             // A softer transverse profile leaves room for the two wheel ruts.
-            let mut tritt=land.pfad[i];
-            if i>=N && i+N<N*N && i%N>0 && i%N<N-1 {
-                tritt=tritt*0.52+(land.pfad[i-1]+land.pfad[i+1]+land.pfad[i-N]+land.pfad[i+N])*0.12;
+            let mut tritt = land.pfad[i];
+            if i >= N && i + N < N * N && i % N > 0 && i % N < N - 1 {
+                tritt = tritt * 0.52 + (land.pfad[i - 1] + land.pfad[i + 1] + land.pfad[i - N] + land.pfad[i + N]) * 0.12;
             }
-            p[0]=(255.*tritt) as u8;
-            p[1]=if land.belag[i]{255}else{0};
+            p[0] = (255. * tritt) as u8;
+            p[1] = if land.belag[i] { 255 } else { 0 };
             if gerodet {
-                p[2]=0;
-                p[3]=if land.fels[i]{255}else{0};
+                p[2] = 0;
+                p[3] = if land.fels[i] { 255 } else { 0 };
             }
         }
         if gerodet {
             for b in &land.baeume {
-                let r=if b.gefaellt.is_some(){0.9}else{1.3+b.wuchs*2.7};
-                let [x,z]=b.ort.map(|v|v+127.5);
-                for j in ((z-r) as usize)..=((z+r) as usize).min(N-1) {
-                    for i in ((x-r) as usize)..=((x+r) as usize).min(N-1) {
-                        let d=(i as f32-x).hypot(j as f32-z);
-                        let a=&mut self.daten[(j*N+i)*4+2];
-                        *a=(*a).max((255.*(1.-d/r)) as u8);
+                let r = if b.gefaellt.is_some() { 0.9 } else { 1.3 + b.wuchs * 2.7 };
+                let [x, z] = b.ort.map(|v| v + 127.5);
+                for j in ((z - r) as usize)..=((z + r) as usize).min(N - 1) {
+                    for i in ((x - r) as usize)..=((x + r) as usize).min(N - 1) {
+                        let d = (i as f32 - x).hypot(j as f32 - z);
+                        let a = &mut self.daten[(j * N + i) * 4 + 2];
+                        *a = (*a).max((255. * (1. - d / r)) as u8);
                     }
                 }
             }
         }
-        self.wege.update(&bild(N,&self.daten));
+        self.wege.update(&bild(N, &self.daten));
     }
     // The alpha channel holds contact shade outside the cultivated beds.
-    pub fn abdunkeln(&mut self,ort:Vector3,radius:f32,kraft:f32) {
-        let x=(ort.x+128.)*R as f32-0.5;
-        let z=(ort.z+128.)*R as f32-0.5;
-        let r=radius*R as f32;
-        for j in (z-r) as usize..=((z+r) as usize).min(B-1) {
-            for i in (x-r) as usize..=((x+r) as usize).min(B-1) {
-                let t=1.-((x-i as f32).powi(2)+(z-j as f32).powi(2))/(r*r);
-                let a=&mut self.schatten[(j*B+i)*4+3];
-                *a=(*a).max((t*kraft*255.) as u8);
+    pub fn abdunkeln(&mut self, ort: Vector3, radius: f32, kraft: f32) {
+        let x = (ort.x + 128.) * R as f32 - 0.5;
+        let z = (ort.z + 128.) * R as f32 - 0.5;
+        let r = radius * R as f32;
+        for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
+            for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
+                let t = 1. - ((x - i as f32).powi(2) + (z - j as f32).powi(2)) / (r * r);
+                let a = &mut self.schatten[(j * B + i) * 4 + 3];
+                *a = (*a).max((t * kraft * 255.) as u8);
             }
         }
     }
-    pub fn flaechen(&mut self,liste:&[Flaeche]){
-        let mut d=self.schatten.clone();
-        for f in liste {
-            let (s,c)=f.dreh.sin_cos();
-            let [x,z]=f.ort.map(|v| (v+128.)*R as f32-0.5);
-            let r=(f.mass[0].hypot(f.mass[1])*0.5+1.)*R as f32;
-            for j in (z-r) as usize..=((z+r) as usize).min(B-1) {
-                for i in (x-r) as usize..=((x+r) as usize).min(B-1) {
-                    let (u,v)=((i as f32-x)/R as f32,(j as f32-z)/R as f32);
-                    let a=u*c-v*s;
-                    let abstand=(a.abs()-f.mass[0]*0.5).max((v*c+u*s).abs()-f.mass[1]*0.5);
-                    let p=&mut d[(j*B+i)*4..][..4];
-                    let decke=((0.45-abstand)*340.) as u8;
-                    if decke <= p[0] { continue; }
-                    let (beet,kies)=match f.art {
-                        Belag::Acker{..}|Belag::Beet{..}=>(255,0),
-                        Belag::Bruch=>(0,255),
-                        Belag::Weide=>(0,0),
-                        Belag::Markt=>(0,75),
-                        Belag::Hof=>(0,0),
+    pub fn flaechen(&mut self, liste: &[Flaeche], stege: &[Flaeche]) {
+        let mut d = self.schatten.clone();
+        for (nr, f) in liste.iter().chain(stege).enumerate() {
+            let (s, c) = f.dreh.sin_cos();
+            let [x, z] = f.ort.map(|v| (v + 128.) * R as f32 - 0.5);
+            let r = (f.mass[0].hypot(f.mass[1]) * 0.5 + 1.) * R as f32;
+            for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
+                for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
+                    let (u, v) = ((i as f32 - x) / R as f32, (j as f32 - z) / R as f32);
+                    let a = u * c - v * s;
+                    let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
+                    let abstand = if nr >= liste.len() {
+                        dx.max(dz) - 0.25
+                    } else if f.art == Belag::Hof {
+                        let ecke = f.mass[0].min(f.mass[1]) * 0.37;
+                        let (x, z) = (dx + ecke, dz + ecke);
+                        let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
+                        x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke + rand * 0.71
+                    } else {
+                        dx.max(dz)
                     };
-                    let rille=if beet>0 {((0.5+0.5*(a*std::f32::consts::TAU/0.65).cos())*255.) as u8}
-                    else if f.art==Belag::Hof {((1.-abstand.abs()*1.62)*168.) as u8} else {0};
-                    if f.art==Belag::Weide {
-                        p[2]=decke.min(40);
-                    } else {p.copy_from_slice(&[decke,beet,kies,rille]);}
+                    let p = &mut d[(j * B + i) * 4..][..4];
+                    let decke = ((0.45 - abstand) * 340.) as u8;
+                    if decke <= p[0] {
+                        continue;
+                    }
+                    let (beet, kies) = match f.art {
+                        Belag::Acker { .. } | Belag::Beet { .. } => (255, 0),
+                        Belag::Bruch => (0, 255),
+                        Belag::Weide => (0, 0),
+                        Belag::Markt => (0, 75),
+                        Belag::Hof => (0, 0),
+                    };
+                    let rille = if beet > 0 {
+                        ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
+                    } else if f.art == Belag::Hof {
+                        ((1. - abstand.abs() * 1.62) * 168.) as u8
+                    } else {
+                        0
+                    };
+                    if f.art == Belag::Weide {
+                        p[2] = decke.min(40);
+                    } else {
+                        p.copy_from_slice(&[decke, beet, kies, rille]);
+                    }
                 }
             }
         }
-        self.grund.update(&bild(B,&d));
+        self.grund.update(&bild(B, &d));
     }
 }

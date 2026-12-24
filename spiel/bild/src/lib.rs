@@ -6,6 +6,7 @@ mod formen;
 mod haeuser;
 mod kamera;
 mod leute;
+mod spur;
 mod tafel;
 mod texte;
 mod ton;
@@ -55,6 +56,7 @@ struct Spiel {
     modus: Modus,
     blatt: Option<Blatt>,
     bodenschau: bool,
+    gruppe: Option<usize>,
     maus: Vector2,
     unter: Option<Vector3>,
     /// The point of the house in the hand while the button is down.
@@ -67,6 +69,8 @@ struct Spiel {
     sicherung: u32,
     bilder: Option<Bild>,
     uhr: f32,
+    los_ms: u64,
+    spur: Option<spur::Spur>,
 }
 struct Bild {
     aus: String,
@@ -142,6 +146,7 @@ impl INode3D for Spiel {
             modus: Modus::Schau,
             blatt: Some(Blatt::Titel),
             bodenschau: false,
+            gruppe: None,
             maus: Vector2::ZERO,
             unter: None,
             gedrueckt: None,
@@ -153,6 +158,8 @@ impl INode3D for Spiel {
             sicherung: 0,
             bilder: None,
             uhr: 0.,
+            los_ms: 0,
+            spur: None,
         }
     }
     fn ready(&mut self) {
@@ -181,6 +188,8 @@ impl INode3D for Spiel {
         }
         // At most one finished picture waits; clicks answer in the next one.
         self.buehne();
+        self.los_ms = Time::singleton().get_ticks_msec();
+        self.spur = nach("--spur").and_then(|p| spur::Spur::neu(&p));
         if let Some(aus) = nach("--bild") {
             self.blatt = None;
             let t = self.teile.as_mut().unwrap();
@@ -204,6 +213,7 @@ impl INode3D for Spiel {
                 (_, Some(i)) => self.welt.leute.get(i as usize).map_or(Wahl::Nichts, |m| Wahl::Mensch(m.id)),
                 _ => Wahl::Nichts,
             };
+            self.gruppe = zahl("--gruppe").map(|g| g as usize);
             self.blatt = nach("--blatt").and_then(|b| {
                 Some(match b.as_str() {
                     "regal" => Blatt::Regal,
@@ -224,7 +234,13 @@ impl INode3D for Spiel {
         self.wuensche();
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt == Some(Blatt::Laden) && self.tempo < 0.;
         let steht = matches!(self.blatt, Some(Blatt::Menue | Blatt::Laden)) && !titel;
-        let tempo = if titel { 1. } else if steht { 0. } else { self.tempo.max(0.) };
+        let tempo = if titel {
+            1.
+        } else if steht {
+            0.
+        } else {
+            self.tempo.max(0.)
+        };
         let Some(mut t) = self.teile.take() else { return };
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
@@ -243,18 +259,20 @@ impl INode3D for Spiel {
         }
         let frei = self.bilder.is_none() && !titel && self.blatt.is_none();
         let maus = frei.then_some(self.maus);
-        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())));
+        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p));
         self.unter = t.kamera.boden(&self.welt, self.maus);
         self.flaechen(&mut t);
         t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
         let (auf, ab) = self.welt.sonne();
         let h = self.welt.stunde();
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
-        t.haeuser.zeige(&self.welt, abend, dt);
+        t.haeuser.zeige(&self.welt, abend, tempo, dt);
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), tempo, dt);
         self.zeichne(&mut t);
-        let stand = tafel::Stand2 { wahl: self.wahl, modus: self.modus, blatt: self.blatt, tempo: self.tempo, bodenschau: self.bodenschau, ton: t.ton.laut, musik: t.ton.musik_laut };
+        let stand =
+            tafel::Stand2 { wahl: self.wahl, modus: self.modus, blatt: self.blatt, tempo: self.tempo, bodenschau: self.bodenschau, gruppe: self.gruppe, ton: t.ton.laut, musik: t.ton.musik_laut };
         t.tafel.zeige(&self.welt, stand, dt);
+        t.tafel.blick(t.kamera.ist);
         let wo = match self.wahl {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
             _ => None,
@@ -271,6 +289,11 @@ impl INode3D for Spiel {
             self.speichern(0);
         }
         self.knipsen();
+        self.spielen();
+    }
+    fn exit_tree(&mut self) {
+        self.teile = None;
+        haeuser::vergiss();
     }
     fn unhandled_input(&mut self, e: Gd<InputEvent>) {
         self.eingabe(e);
@@ -285,6 +308,7 @@ impl Spiel {
     /// Builds the whole picture anew, for a new or loaded village.
     fn buehne(&mut self) {
         self.teile = None;
+        haeuser::vergiss();
         for mut k in self.base().get_children().iter_shared() {
             k.queue_free();
         }
@@ -350,7 +374,13 @@ impl Spiel {
             match w {
                 Wunsch::Tu(b) => {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
-                    laut = if self.welt.befehl(b).is_err() { "clunk" } else if handel { "coins" } else { "knock" };
+                    laut = if self.welt.befehl(b).is_err() {
+                        "clunk"
+                    } else if handel {
+                        "coins"
+                    } else {
+                        "knock"
+                    };
                 }
                 Wunsch::Modus(m) => {
                     self.modus = m;
@@ -389,6 +419,12 @@ impl Spiel {
                     laut = "leaf";
                 }
                 Wunsch::Tempo(v) => self.tempo = v,
+                Wunsch::Schwenk(o) => {
+                    if let Some(t) = &mut self.teile {
+                        t.kamera.springe(o[0], o[1]);
+                    }
+                    continue;
+                }
                 Wunsch::Hin(o) => {
                     self.blatt = None;
                     if let Some(t) = &mut self.teile {
@@ -411,7 +447,11 @@ impl Spiel {
                 Wunsch::Neu => self.beginne(Welt::neu(Time::singleton().get_unix_time_from_system() as u64)),
                 Wunsch::Ton(v) | Wunsch::Musik(v) => {
                     if let Some(t) = &mut self.teile {
-                        if matches!(w, Wunsch::Ton(_)) { t.ton.laut = v } else { t.ton.musik_laut = v }
+                        if matches!(w, Wunsch::Ton(_)) {
+                            t.ton.laut = v
+                        } else {
+                            t.ton.musik_laut = v
+                        }
                         t.ton.regeln();
                         let mut c = ConfigFile::new_gd();
                         c.set_value("ton", "klang", &t.ton.laut.to_variant());
@@ -429,6 +469,7 @@ impl Spiel {
                 Wunsch::Ende => {
                     self.base().get_tree().quit();
                 }
+                Wunsch::Gruppe(g) => self.gruppe = g,
                 Wunsch::Bodenschau => self.bodenschau = !self.bodenschau,
                 Wunsch::Gelesen => {
                     if let Some(t) = &mut self.teile {
@@ -485,6 +526,8 @@ impl Spiel {
                 Art::Fischer | Art::Mauer | Art::Weg => continue,
                 _ => Belag::Hof,
             };
+            // The castle stands on its own round court.
+            let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
             if b.art == Art::Wohnhaus && b.fertig() {
                 let wuchs = [0.35, 0.8, 1., 0.1][self.welt.jahreszeit() as usize];
@@ -663,7 +706,11 @@ impl Spiel {
                     }
                     (Modus::Abriss | Modus::Versetzen(_), _) => self.klick("clunk"),
                     (_, w) => {
-                        self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) { Wahl::Nichts } else { w };
+                        self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
+                            Wahl::Nichts
+                        } else {
+                            w
+                        };
                         self.klick(match w {
                             Wahl::Mensch(_) => "babble",
                             Wahl::Bau(_) => "knock",
@@ -836,6 +883,47 @@ impl Spiel {
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
     }
+    /// The next order of a recorded game.
+    fn spielen(&mut self) {
+        let Some(l) = self.spur.as_mut().and_then(|s| s.naechste()) else { return };
+        let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
+        let rest = l[1..].join(" ");
+        let Some(t) = &self.teile else { return };
+        let ort = match l[0].as_str() {
+            "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),
+            "platz" => self.plaetze.first().map(|p| t.kamera.knoten.unproject_position(Vector3::new(p.0[0], self.welt.land.y(p.0), p.0[1]))),
+            "haus" => self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest).map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
+            "knopf" => spur::finde(&t.tafel.wurzel, &rest),
+            "hin" => {
+                self.post.borrow_mut().push(Wunsch::Hin([z(1), z(2)]));
+                return;
+            }
+            "bild" => {
+                if let Some(b) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()) {
+                    b.save_png(&rest);
+                }
+                return;
+            }
+            // Time passes unseen, as if one had waited.
+            "lauf" => {
+                for _ in 0..(z(1) / SCHRITT) as usize {
+                    self.welt.schritt();
+                }
+                return;
+            }
+            "ende" => {
+                self.base().get_tree().quit();
+                return;
+            }
+            _ => None,
+        };
+        match ort {
+            Some(p) => self.spur.as_mut().unwrap().klick(p, MouseButton::LEFT),
+            None => godot_print!("SPUR nicht gefunden: {}", l.join(" ")),
+        }
+        let b: Vec<String> = self.welt.bauten.iter().skip(6).map(|b| format!("{} {:.2}", b.art.name(), b.fortschritt)).collect();
+        godot_print!("SPUR {} -> {:?} {:?} {:?} {} | {}", l.join(" "), self.modus, self.wahl, self.blatt, self.welt.offen, b.join(", "));
+    }
     fn knipsen(&mut self) {
         let Some(sicht) = self.base().get_viewport() else { return };
         let Some(b) = &mut self.bilder else { return };
@@ -855,6 +943,7 @@ impl Spiel {
         z.sort_by(f64::total_cmp);
         let zeichnungen = rs.get_rendering_info(rendering_server::RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME);
         let ecken = rs.get_rendering_info(rendering_server::RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME);
+        godot_print!("Start {} ms, {} Bilder je Sekunde", self.los_ms, Engine::singleton().get_frames_per_second());
         godot_print!("{} GPU {:.1} ms, {zeichnungen} Aufrufe, {ecken} Dreiecke", b.aus, z[z.len() / 2]);
         self.base().get_tree().quit();
     }

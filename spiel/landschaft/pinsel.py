@@ -28,32 +28,29 @@ def blatt(x,y,a,l,b,c):
 
 
 def zweig():
-    for _ in range(32):
-        a=r(0,tau)
-        x=257+cos(a)*r(40,181)
-        y=248+sin(a)*r(15,162)
-        stift.line([(236,435),(233,295),(x,y)],(106,71,41),4)
-    for i in range(75):
-        a=r(0,tau)
-        d=r(0.35,1)**0.5
-        x=256+cos(a)*d*172
-        y=252+sin(a)*d*169
-        k=r(.59,1.17)*(.68+(1-y/500)*.58)
-        for j in range(46):
+    # Dense centre and sprays of separate leaves near the outline.
+    stift.ellipse((87,87,425,425),(109,157,72))
+    for i in range(135):
+        a=i*2.4
+        d=(1-i/135)**0.5
+        x=256+cos(a)*d*179
+        y=256+sin(a)*d*179
+        k=r(.76,1.13)*(1.08-.19*d)
+        for j in range(42):
             t=r(0,tau)
-            s=r(2,56)
-            c=ton((209,232,144),k*r(.58,1.25)*(.8+.24*j/45))
-            blatt(x+s*cos(t),y+s*sin(t)*.84,t+r(-.71,.71),r(15,34),r(5,11),c)
+            s=r(2,51)
+            c=ton((209,232,144),k*r(.58,1.18)*(.72+.38*j/41))
+            blatt(x+s*cos(t),y+s*sin(t)*.84,t+r(-.71,.71),r(15,29),r(5,11),c)
 
 
 def tanne():
     for seite in [-1,1]:
         for j in range(15):
             f=j/15
-            x=256+seite*r(140,184)*(1-f*.41)
+            x=256+seite*r(155,191)*(1-f*.41)
             y=435-f*323
             p=(254,22+293*(1-f))
-            stift.line([p,(x,y)],(105,79,49),6)
+            stift.line([p,(x,y)],(84,123,71),6)
             for i in range(15):
                 q=i/14
                 xx=p[0]+(x-p[0])*q
@@ -66,16 +63,16 @@ def tanne():
                     h=yy+z*l*(.7+.23*sin(q*8))
                     a=r(-.35,2.4)
                     c=ton((158,205,172),r(.63,1.14)*k*(1.12-.43*z))
-                    blatt(b,h,a if seite>0 else pi-a,r(17,30),r(2,5),c)
+                    blatt(b,h,a if seite>0 else pi-a,r(18,33),r(3,6),c)
 
 
 def gras(n):
     weizen=n==3
     for _ in range([85,39,0,42,38,0,0,32][n]):
-        x=r(62,194) if not weizen else r(26,230)
+        x=r(81,175) if not weizen else r(26,230)
         y=r(220,252)
-        h=r(90,212)
-        a=(x-128)*r(.25,.85)+r(-34,34)
+        h=r(56,213) if n==0 else r(90,212)
+        a=(x-128)*r(.63,1.2)+r(-58,58)
         k=r(.49,1.14)
         c=(246,204,97) if weizen else (188,211,85)
         if weizen: a*=.24
@@ -83,7 +80,7 @@ def gras(n):
             f=i/8
             def punkt(t):
                 return (x+t**1.65*a,y-h*t)
-            stift.line([punkt(f),punkt(f+.125)],ton(c,k*(.36+.72*f)),max(1,int((1-f)*9)) if not weizen else 3)
+            stift.line([punkt(f),punkt(f+.125)],ton(c,k*(.36+.72*f)),max(1,int((1-f)*7)) if not weizen else 3)
         if weizen:
             x,y=punkt(1)
             for j in range(10):
@@ -164,10 +161,10 @@ def pinsel(d,p,c):
 
 
 fein=wolke(192)*.074+wolke(466)*.056+wolke(1024)*.06
-fleck=wolke(8)*.16+wolke(27)*.11+wolke(63)*.095
+fleck=wolke(8)*.066+wolke(27)*.077+wolke(63)*.095
 h=wolke(11)*.5+wolke(26)*.23+wolke(65)*.16+wolke(177)*.09
 bild(np.dstack([.51+h,.5+.46*wolke(8)+.17*wolke(26),.5+.23*wolke(24,62)+.22*wolke(45,99)+.18*wolke(82,181),.5+.32*wolke(95)+fein*1.6])*255).save(ordner/"windbild.png")
-for art,c,anz in [("wiese",(119,148,49),43800),("erde",(206,158,99),8500),("kies",(153,139,112),28600)]:
+for art,c,anz in [("wiese",(112,143,51),58500),("erde",(206,158,99),8500),("kies",(153,139,112),28600)]:
     k=1+fleck+fein
     b=rgb(c,k)
     stift=ImageDraw.Draw(b)
@@ -187,6 +184,18 @@ for art,c,anz in [("wiese",(119,148,49),43800),("erde",(206,158,99),8500),("kies
             pinsel(stift,[(x,y+2) for x,y in p],ton(c1,.48))
             pinsel(stift,p,c1)
             pinsel(stift,p[:3],ton(c1,1.34))
+    if art=="wiese":
+        for _ in range(215):
+            xx,yy=r(0,N),r(0,N)
+            for _ in range(9):
+                a=r(0,tau)
+                u=(xx+cos(a)*r(1,28))%N
+                v=(yy+sin(a)*r(1,26))%N
+                for j in range(3):
+                    t=a+j*tau/3
+                    q=u+cos(t)*4
+                    h=v+sin(t)*4
+                    pinsel(stift,[(u,v),(q+sin(t)*2,h-cos(t)*2),(q+cos(t),h+sin(t)),(q-sin(t)*2,h+cos(t)*2)],ton((122,173,66),r(.63,1.2)))
     b.save(ordner/(art+".png"))
 
 u=x+5*wolke(21)+1.4*wolke(65)

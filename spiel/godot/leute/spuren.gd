@@ -1,0 +1,15 @@
+@tool
+extends EditorScenePostImport
+
+# Godot adds tracks for all skeletons while normalizing clip sets.
+func _post_import(szene: Node) -> Object:
+  for spieler in szene.find_children("*", "AnimationPlayer", true, false):
+    for name in spieler.get_animation_list():
+      if name == "RESET":
+        continue
+      var art := String(name).get_slice("_", 0)
+      var clip: Animation = spieler.get_animation(name)
+      for i in range(clip.get_track_count() - 1, -1, -1):
+        if clip.track_get_path(i).get_name(0) != art:
+          clip.remove_track(i)
+  return szene

@@ -14,7 +14,12 @@ pub use licht::Wetter;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {
-    Hof, Acker { wuchs: f32, reif: bool }, Beet { wuchs: f32 }, Weide, Markt, Bruch,
+    Hof,
+    Acker { wuchs: f32, reif: bool },
+    Beet { wuchs: f32 },
+    Weide,
+    Markt,
+    Bruch,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Flaeche {
@@ -31,6 +36,7 @@ pub struct Landschaft {
     wald: wald::Wald,
     kraut: kraut::Kraut,
     flaechen: Vec<Flaeche>,
+    stege: Vec<Flaeche>,
     neu: bool,
     belegung: bool,
 }
@@ -40,33 +46,48 @@ impl Landschaft {
         let mut boden = boden::Boden::neu(eltern, &welt.land);
         let wald = wald::Wald::neu(eltern, &welt.land);
         let kraut = kraut::Kraut::neu(eltern, &welt.land, &mut boden);
-        Self { luft:luft::Luft::neu(eltern), licht, boden, wald, kraut, flaechen: vec![], neu: false, belegung:false }
+        Self { luft: luft::Luft::neu(eltern), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
         self.licht.zeige(welt);
-        self.luft.zeige(welt,kamera.get_global_position(),self.licht.niederschlag);
+        self.luft.zeige(welt, kamera.get_global_position(), self.licht.niederschlag);
+        let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche {
+            ort: b.ort,
+            mass: b.art.plan().mass,
+            dreh: b.dreh,
+            art: Belag::Hof,
+        });
+        if !self.stege.iter().copied().eq(stege.clone()) {
+            self.stege.clear();
+            self.stege.extend(stege);
+            self.belegung = true;
+        }
+        if self.belegung {
+            self.boden.flaechen(&self.flaechen, &self.stege);
+            self.belegung = false;
+        }
         if self.neu {
-            if self.belegung {
-                self.boden.flaechen(&self.flaechen);
-                self.belegung=false;
-            }
             self.kraut.felder(&welt.land, &self.flaechen);
             self.neu = false;
         }
-        let gerodet = self.wald.zeige(&welt.land, kamera, dt,welt.jahresgang());
+        let gerodet = self.wald.zeige(&welt.land, kamera, dt, welt.jahresgang(), &self.licht);
         self.boden.zeige(&welt.land, gerodet);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
-            self.belegung |= self.flaechen.len()!=flaechen.len() || self.flaechen.iter().zip(flaechen).any(|(a,b)| {
-                a.ort!=b.ort || a.mass!=b.mass || a.dreh!=b.dreh || std::mem::discriminant(&a.art)!=std::mem::discriminant(&b.art)
-            });
+            self.belegung |=
+                self.flaechen.len() != flaechen.len()
+                    || self.flaechen.iter().zip(flaechen).any(|(a, b)| {
+                        a.ort != b.ort || a.mass != b.mass || a.dreh != b.dreh || std::mem::discriminant(&a.art) != std::mem::discriminant(&b.art)
+                    });
             self.flaechen.clear();
             self.flaechen.extend_from_slice(flaechen);
             self.neu = true;
         }
     }
-    pub fn wetter(&self) -> Wetter { self.licht.wetter }
+    pub fn wetter(&self) -> Wetter {
+        self.licht.wetter
+    }
 }
 
 fn stoff(name: &str, bilder: &[&str]) -> Gd<ShaderMaterial> {

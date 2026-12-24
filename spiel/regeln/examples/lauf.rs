@@ -1,5 +1,4 @@
 //! Plays years without a picture: cargo run --release --example lauf -- [days] [seed] [quiet]
-use regeln::bauen::Betrieb;
 use regeln::*;
 
 /// A player without much cleverness, to see whether the numbers hold.
@@ -14,15 +13,37 @@ fn spiele(w: &mut Welt) {
     let mut wunsch: Vec<Art> = vec![];
     let h = w.haushalte.len();
     for (art, soll) in [
-        (Forsthuette, 1 + (leute > 70) as usize), (Holzfaeller, 1 + (leute > 45) as usize + (leute > 90) as usize), (Saege, 1 + (leute > 70) as usize), (Uferhaus, 1 + (leute > 60) as usize), (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize),
-        (Berghuette, 1), (Steinbruch, 1), (Bauernhof, 1 + (leute > 60) as usize), (Acker, (leute / 14).min(6)), (Muehle, 1), (Handwerkerhaus, 1), (Backstube, 1 + (leute > 70) as usize), (Schmiede, 1),
-        (Foerster, 1), (Marktplatz, 1), (Lager, 1 + leute / 45), (Taverne, 1), (Karrenschuppen, 1), (Braukeller, 1), (Wachturm, 1), (Salzerei, 1), (Keller, 1), (Weide, 1), (Ochsenstall, 1), (Stollen, 1),
+        (Forsthuette, 1 + (leute > 70) as usize),
+        (Holzfaeller, 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize),
+        (Saege, 1 + (leute > 70) as usize),
+        (Uferhaus, 1 + (leute > 60) as usize),
+        (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize),
+        (Berghuette, 1),
+        (Steinbruch, 1),
+        (Bauernhof, 1 + (leute > 60) as usize),
+        (Acker, (leute / 14).min(6)),
+        (Muehle, 1),
+        (Handwerkerhaus, 1),
+        (Backstube, 1 + (leute > 70) as usize),
+        (Schmiede, 1),
+        (Foerster, 1),
+        (Marktplatz, 1),
+        (Lager, 1 + leute / 45),
+        (Taverne, 1),
+        (Karrenschuppen, 1),
+        (Braukeller, 1),
+        (Wachturm, 1),
+        (Salzerei, 1),
+        (Keller, 1),
+        (Weide, 1),
+        (Ochsenstall, 1),
+        (Stollen, 1),
     ] {
         if zahl(art) < soll && w.erlaubt(art) {
             wunsch.push(art);
         }
     }
-    if w.erlaubt(Wohnhaus) && zahl(Wohnhaus) <= h {
+    if w.erlaubt(Wohnhaus) && zahl(Wohnhaus) <= h + 1 {
         wunsch.insert(wunsch.len().min(1), Wohnhaus);
     }
     for art in wunsch {
@@ -95,10 +116,20 @@ fn main() {
             let v: Vec<String> = Ware::ALLE.iter().filter(|&&x| w.bestand(x) > 0).map(|&x| format!("{} {}", x.name(), w.bestand(x))).collect();
             println!(
                 "Tag {:>3} J{} {:?} Leute {} Haush. {} froh {:.0}% Hunger {:.1} Kalt {:.1} Taler {} Bauten {} | {}",
-                tag, w.jahreszeit(), w.rang, w.dorf().count(), w.haushalte.len(), w.frohe() * 100., w.haushalte.iter().map(|h| h.hunger).fold(0., f32::max),
-                w.haushalte.iter().map(|h| h.kalt).fold(0., f32::max), w.taler, w.bauten.len(), v.join(", ")
+                tag,
+                w.jahreszeit(),
+                w.rang,
+                w.dorf().count(),
+                w.haushalte.len(),
+                w.frohe() * 100.,
+                w.haushalte.iter().map(|h| h.hunger).fold(0., f32::max),
+                w.haushalte.iter().map(|h| h.kalt).fold(0., f32::max),
+                w.taler,
+                w.bauten.len(),
+                v.join(", ")
             );
-            let g: Vec<String> = Ware::ALLE.iter().filter(|&&x| w.geschichte.gemacht[x as usize] > 0).map(|&x| format!("{} {}", x.name(), w.geschichte.gemacht[x as usize])).collect();
+            let g: Vec<String> =
+                Ware::ALLE.iter().filter(|&&x| w.geschichte.gemacht[x as usize] > 0).map(|&x| format!("{} {}", x.name(), w.geschichte.gemacht[x as usize])).collect();
             let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
             println!("        gemacht {} | frei {frei}, Krank {}, müßig {:.0}%", g.join(", "), w.dorf().filter(|m| m.krank).count(), mus * 100. / alle.max(1.));
             (mus, alle) = (0., 0.);
@@ -117,6 +148,12 @@ fn main() {
             }
         }
     }
-    let _ = Betrieb::Immer;
+    // STAND=file keeps the village for a look in the picture.
+    if let Ok(p) = std::env::var("STAND") {
+        while w.stunde() < 10. {
+            w.schritt();
+        }
+        std::fs::write(p, w.speichern()).unwrap();
+    }
     println!("{:.1} s, Spielstand {} kB", uhr.elapsed().as_secs_f32(), w.speichern().len() / 1000);
 }

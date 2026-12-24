@@ -95,6 +95,8 @@ func _ready():
   grund.position.y=0.007
   add_child(grund)
   var arten=OS.get_cmdline_user_args()
+  var probe=arten.has("--probe")
+  if probe: arten.remove_at(arten.find("--probe"))
   var nur_fern=arten.has("--fern")
   if nur_fern: arten.remove_at(arten.find("--fern"))
   if arten.is_empty(): arten=["Wohnhaus","Lager","Forsthuette","Holzfaeller","Saege","Uferhaus","Fischer","Burg"]
@@ -103,6 +105,24 @@ func _ready():
     if not modell:
       get_tree().quit(1)
       return
+    if probe:
+      var kasten=AABB()
+      for teil in [modell]+modell.find_children("*","MeshInstance3D",true,false):
+        if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil):
+          kasten=kasten.merge(teil.get_aabb())
+      var mass=kasten.size
+      ort=kasten.get_center()
+      ort.y=kasten.end.y*0.43
+      abstand=max(max(mass.x,mass.z)*1.78,mass.y*1.86)+min(mass.y,mass.z)*0.37
+      kamera.near=min(0.1,abstand*0.05)
+      var v=Vector3(0.56,0.65,1.0)
+      await bild(art+"-v",v)
+      await bild(art+"-l",Vector3(-1.,0.38,0.57))
+      await bild(art+"-r",Vector3(0.36,0.7,-1.))
+      for f in [30,60,90]: await bild(art+"-"+str(f),v,f/100.)
+      modell.queue_free()
+      await get_tree().process_frame
+      continue
     var burg=art.begins_with("Burg")
     var klein=art in ["Holzfaeller","Saege","Fischer"]
     ort=Vector3.UP*(7.1 if burg else (1.45 if klein else 2.71))
@@ -131,7 +151,7 @@ func _ready():
     await bild(art+"-wand",Vector3(0.42,0.085,1.))
     modell.queue_free()
     await get_tree().process_frame
-  if not nur_fern and "Forsthuette" in arten:
+  if not probe and not nur_fern and "Forsthuette" in arten:
     grund.material_override.albedo_color=Color("baab77")
     var haus=laden("Forsthuette")
     var links=laden("Saege")
@@ -145,7 +165,7 @@ func _ready():
     links.queue_free()
     rechts.queue_free()
     await get_tree().process_frame
-  if not nur_fern and "Uferhaus" in arten:
+  if not probe and not nur_fern and "Uferhaus" in arten:
     var haus=laden("Uferhaus")
     haus.rotation.y=PI
     var steg=laden("Fischer")

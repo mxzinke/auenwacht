@@ -18,6 +18,8 @@ pub struct Bande {
 /// Seconds from the start of a blow until it lands; the picture swings in time.
 pub const TREFFER: f32 = 0.55;
 pub const HIEB: f32 = 1.5;
+/// Whose turn it is not.
+const WARTET: f32 = -9.;
 
 impl Welt {
     fn feinde(&self) -> impl Iterator<Item = &Mensch> {
@@ -29,6 +31,11 @@ impl Welt {
         wert as f32 + self.taler as f32 * 1.5
     }
     pub(crate) fn gefahr_stunde(&mut self, h: u32) {
+        let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32 > self.bestand(Waffen) + self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.lager[Waffen] as u32).sum::<u32>();
+        let eilig = fehlt && self.bestand(Werkzeug) >= 2;
+        for b in self.bauten.iter_mut().filter(|b| b.art == Schmiede) {
+            b.eilig = eilig;
+        }
         // Camps in land that is not ours.
         for g in 0..self.land.gebiete.len() {
             let Some(ort) = self.land.gebiete[g].lager else { continue };
@@ -123,7 +130,8 @@ impl Welt {
         }
         let mitte = m.posten.unwrap_or(turm.ort);
         let blick = if m.posten.is_some() { 16. } else { 60. };
-        let feind = self.feinde().filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
+        let feind =
+            self.feinde().filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         if let Some(f) = feind {
             let d = abstand(f, m.ort).max(0.1);
             // Short runs, so that the aim follows the enemy.
@@ -187,7 +195,12 @@ impl Welt {
             .collect();
         let mut paare = vec![];
         for &(i, a, _) in frei.iter().filter(|x| !x.2) {
-            let g = frei.iter().filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0)).map(|x| (abstand(a, x.1), x.0)).filter(|x| x.0 < 2.2).min_by(|x, y| x.0.total_cmp(&y.0));
+            let g = frei
+                .iter()
+                .filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
+                .map(|x| (abstand(a, x.1), x.0))
+                .filter(|x| x.0 < 2.2)
+                .min_by(|x, y| x.0.total_cmp(&y.0));
             if let Some((_, j)) = g {
                 paare.push((i, j));
             }
@@ -200,10 +213,10 @@ impl Welt {
                 let m = &mut self.leute[x];
                 m.pfad.clear();
                 m.gegner = Some(gid);
-                m.schlag = if x == i { 0. } else { HIEB * 0.5 };
+                m.schlag = if x == i { -0.5 } else { WARTET };
                 m.blick = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
                 m.tempo = 0.;
-                (m.haltung, m.seit) = (Haltung::Abwehr, 0.);
+                (m.haltung, m.seit) = (Haltung::Stehen, 0.);
             }
         }
         let mut tote = vec![];
@@ -215,31 +228,45 @@ impl Welt {
                 continue;
             };
             let kraft = self.staerke(&self.leute[i]);
-            let m = &mut self.leute[i];
-            m.seit += dt;
-            let vorher = m.schlag;
-            m.schlag += dt;
-            if vorher < HIEB && m.schlag >= HIEB {
-                (m.haltung, m.seit) = (Haltung::Schlag, 0.);
+            self.leute[i].seit += dt;
+            if self.leute[i].schlag <= WARTET {
+                continue;
             }
-            if vorher < HIEB + TREFFER && m.schlag >= HIEB + TREFFER {
+            // One strikes, the other parries or is hit; then perhaps they change.
+            let vorher = self.leute[i].schlag;
+            let jetzt = vorher + dt;
+            self.leute[i].schlag = jetzt;
+            if vorher < 0. && jetzt >= 0. {
+                let sitzt = self.zufall.zahl() < 0.52;
+                let m = &mut self.leute[i];
+                (m.haltung, m.seit, m.sitzt) = (Haltung::Schlag, 0., sitzt);
+                if !sitzt {
+                    let z = &mut self.leute[j];
+                    (z.haltung, z.seit) = (Haltung::Abwehr, 0.);
+                }
+            }
+            if vorher < TREFFER && jetzt >= TREFFER && self.leute[i].sitzt {
                 let glueck = self.zufall.zahl();
-                let ziel = &mut self.leute[j];
-                if glueck < 0.58 {
-                    ziel.leben -= 0.34 * kraft * (0.7 + 0.6 * glueck);
-                    (ziel.haltung, ziel.seit) = (Haltung::Getroffen, 0.);
-                    ziel.schlag = ziel.schlag.min(HIEB * 0.7);
-                } else {
-                    (ziel.haltung, ziel.seit) = (Haltung::Abwehr, 0.);
-                }
-                if ziel.leben <= 0. {
-                    tote.push(ziel.id);
+                let z = &mut self.leute[j];
+                z.leben -= 0.32 * kraft * (0.7 + 0.6 * glueck);
+                (z.haltung, z.seit) = (Haltung::Getroffen, 0.);
+                if z.leben <= 0. {
+                    tote.push(z.id);
                 }
             }
-            let m = &mut self.leute[i];
-            if m.schlag >= HIEB + 1.1 {
-                m.schlag = self.zufall.zwischen(-0.4, 0.5);
-                (m.haltung, m.seit) = (Haltung::Abwehr, 0.);
+            if vorher < HIEB && jetzt >= HIEB {
+                let wechsel = self.zufall.zahl() < 0.62;
+                let pause = -self.zufall.zwischen(0.25, 1.1);
+                let m = &mut self.leute[i];
+                (m.haltung, m.seit) = (Haltung::Stehen, 0.);
+                m.schlag = if wechsel { WARTET } else { pause };
+                let z = &mut self.leute[j];
+                if z.haltung != Haltung::Getroffen || z.seit > 1.2 {
+                    (z.haltung, z.seit) = (Haltung::Stehen, 0.);
+                }
+                if wechsel {
+                    z.schlag = pause;
+                }
             }
         }
         for t in tote {

@@ -41,7 +41,9 @@ impl Welt {
         }
     }
     pub fn ader_bei(&self, ort: Ort) -> Option<usize> {
-        (0..self.adern.len()).filter(|&i| self.adern[i].menge > 0 && abstand(self.adern[i].ort, ort) < 9.).min_by(|&a, &b| abstand(self.adern[a].ort, ort).total_cmp(&abstand(self.adern[b].ort, ort)))
+        (0..self.adern.len())
+            .filter(|&i| self.adern[i].menge > 0 && abstand(self.adern[i].ort, ort) < 9.)
+            .min_by(|&a, &b| abstand(self.adern[a].ort, ort).total_cmp(&abstand(self.adern[b].ort, ort)))
     }
     pub(crate) fn ader_leeren(&mut self, bau: u32) {
         let Some(b) = self.bau(bau).filter(|b| b.schatz.is_some()) else { return };

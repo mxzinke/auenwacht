@@ -5,6 +5,7 @@ import struct
 from math import degrees
 
 import numpy as np
+from folgen import Folge
 from scipy.spatial.transform import Rotation, Slerp
 
 
@@ -37,7 +38,7 @@ def pruefen(pfad, infos, figuren, griff):
         art, tat = name.split("_", 1)
         f = figuren[art]
         c = infos[name]
-        zeit = lesen(a["samplers"][0]["input"])[:, 0]
+        zeit = max((lesen(s["input"])[:,0] for s in a["samplers"]),key=len)
         assert abs(zeit[-1] - c["dauer"]) < 1e-5 and (np.diff(zeit) > 0).all()
         assert all(0 <= t <= c["dauer"] for t in c["treffer"])
         t = np.linspace(0, c["dauer"], (len(zeit) - 1) * 4 + 1)
@@ -45,7 +46,10 @@ def pruefen(pfad, infos, figuren, griff):
         r = np.empty((*p.shape, 3))
         for kanal in a["channels"]:
             i = kanal["target"]["node"] - f.start
-            daten = lesen(a["samplers"][kanal["sampler"]]["output"])
+            assert 0<=i<len(f.vater), name
+            sampler = a["samplers"][kanal["sampler"]]
+            zeit = lesen(sampler["input"])[:,0]
+            daten = lesen(sampler["output"])
             if kanal["target"]["path"] == "translation":
                 p[:, i] = np.column_stack([np.interp(t, zeit, spalte) for spalte in daten.T])
             else:
@@ -62,7 +66,7 @@ def pruefen(pfad, infos, figuren, griff):
         fuss = hand = 0.0
         if c["tempo"]:
             weg = c["tempo"] * c["dauer"]
-            stand = 0.36 if tat == "rennen" else 0.59
+            stand = 0.36 if tat in ("rennen","fangen") else 0.59
             for s, i in [(1, 23), (-1, 27)]:
                 phase = (t / c["dauer"] + (0.5 if s == -1 else 0)) % 1
                 # Check the heel, flat sole and toe against their planted positions.
@@ -81,6 +85,15 @@ def pruefen(pfad, infos, figuren, griff):
                         weg * stand * 0.5 + np.cos(0.074) * punkt[2],
                     ]
                     fuss = max(fuss, laenge(x).max())
+        elif tat in ("tanzen","tanzen_2","schlag","schlag_2","getroffen","huepfen","sturz","sturz_2"):
+            folgen = [Folge(tat,ti,ti/c["dauer"],f.mass) for ti in t]
+            for s,i in [(1,23),(-1,27)]:
+                ziel = np.array([v.fuss[s]+[s*v.stand[0],0,s*v.stand[1]] for v in folgen])*f.mass
+                stand = ziel[:,1] < .00001
+                ziel[:,1] += f.sohle
+                if tat.startswith("sturz"):
+                    stand &= np.array([abs(v.fall)<.01 for v in folgen])
+                fuss = max(fuss,laenge(p[stand,i]-ziel[stand]).max())
         elif tat not in ("liegen", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
         if c["geraet"]:
@@ -88,6 +101,8 @@ def pruefen(pfad, infos, figuren, griff):
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
             hand = laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - ort).max()
+            if tat=="kneten":
+                hand = max(hand,laenge(p[:,10]+r[:,10]@griff(f,10)[0]-ort-.396*rot[:,:,0]).max())
             if tat == "saegen":
                 druck = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
                 hand = max(hand, laenge(druck - druck[0]).max())

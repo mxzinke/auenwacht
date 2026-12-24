@@ -314,7 +314,8 @@ impl Welt {
         }
     }
     pub(crate) fn zuzug(&mut self) {
-        if !self.markttag() {
+        // Word travels with the traders and once in between.
+        if self.tag() % 2 == 0 {
             return;
         }
         let frei = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count();
@@ -357,7 +358,10 @@ impl Welt {
         if !(17. ..21.6).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 {
             return false;
         }
-        let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) else { return false };
+        let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
+        else {
+            return false;
+        };
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
         if m.drin != Some(id) {
             p.push_back(Tun::Geh(tuer));

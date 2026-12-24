@@ -2,11 +2,10 @@
 use crate::formen::{lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
 use godot::classes::animation::LoopMode;
-use godot::classes::base_material_3d as bm;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::leute::{Haltung, Mensch, Rolle, Wer};
+use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Wer};
 use regeln::{Art, Ware, Welt};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -26,6 +25,16 @@ struct Clip {
     ort: [f32; 3],
     #[serde(default)]
     drehung: [f32; 4],
+    /// What the other hand holds: a shield, tongs.
+    #[serde(default)]
+    zusatz: Option<Griff>,
+}
+#[derive(Deserialize, Clone, Default)]
+struct Griff {
+    geraet: String,
+    knochen: String,
+    ort: [f32; 3],
+    drehung: [f32; 4],
 }
 #[derive(Deserialize, Default)]
 struct Buch {
@@ -37,6 +46,9 @@ struct Figur {
     gestell: Gd<Skeleton3D>,
     hand: Gd<BoneAttachment3D>,
     ding: Gd<MeshInstance3D>,
+    hand2: Gd<BoneAttachment3D>,
+    ding2: Gd<MeshInstance3D>,
+    tracht: String,
     clip: String,
     haelt: String,
     vorher: Vector3,
@@ -53,17 +65,148 @@ pub struct Schlag {
 }
 pub struct Leute {
     wurzel: Gd<Node3D>,
-    vorlage: Option<Gd<PackedScene>>,
+    vorlagen: HashMap<&'static str, Gd<Node3D>>,
     buch: Buch,
-    stoffe: HashMap<&'static str, Gd<StandardMaterial3D>>,
     figuren: HashMap<u32, Figur>,
     pub schlaege: Vec<Schlag>,
+}
+/// One figure each of man, woman and child, with only its own movements.
+fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
+    let mut aus = HashMap::new();
+    let Some(szene) = lade::<PackedScene>("res://leute/leute.glb") else {
+        return aus;
+    };
+    for art in ["mann", "frau", "kind"] {
+        let k = szene.instantiate_as::<Node3D>();
+        for x in ["mann", "frau", "kind"] {
+            if x != art {
+                if let Some(n) = k.try_get_node_as::<Node>(x) {
+                    n.free();
+                }
+            }
+        }
+        for sp in k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared() {
+            let mut sp = sp.cast::<AnimationPlayer>();
+            let Some(alt) = sp.get_animation_library("") else {
+                continue;
+            };
+            let mut neu = AnimationLibrary::new_gd();
+            for n in alt.get_animation_list().iter_shared().filter(|n| n.to_string().starts_with(art)) {
+                let Some(mut a) = alt.get_animation(&n).and_then(|a| a.duplicate_resource().try_cast::<Animation>().ok()) else {
+                    continue;
+                };
+                for t in (0..a.get_track_count()).rev() {
+                    if !a.track_get_path(t).to_string().starts_with(art) {
+                        a.remove_track(t);
+                    }
+                }
+                neu.add_animation(&n, &a);
+            }
+            sp.remove_animation_library("");
+            sp.add_animation_library("", &neu);
+        }
+        aus.insert(art, k);
+    }
+    aus
+}
+impl Drop for Leute {
+    fn drop(&mut self) {
+        for (_, k) in self.vorlagen.drain() {
+            k.free();
+        }
+    }
 }
 fn sorte(m: &Mensch) -> &'static str {
     match m.wer {
         Wer::Mann => "mann",
         Wer::Frau => "frau",
         Wer::Kind => "kind",
+    }
+}
+/// Paints the small heads for the panels from the figures themselves:
+/// godot --path godot --resolution 256x256 res://gesichter.tscn -- DIR
+#[derive(GodotClass)]
+#[class(base=Node3D, init)]
+struct Gesichter {
+    base: Base<Node3D>,
+    leute: Option<Leute>,
+    reihe: Vec<(String, Mensch)>,
+    figur: Option<Figur>,
+    bild: i32,
+    aus: String,
+}
+#[godot_api]
+impl INode3D for Gesichter {
+    fn ready(&mut self) {
+        self.aus = Os::singleton().get_cmdline_user_args().get(0).map_or("/tmp".into(), |a| a.to_string());
+        let mut b = Node3D::new_alloc();
+        self.base_mut().add_child(&b);
+        let mut l = DirectionalLight3D::new_alloc();
+        l.set_rotation_degrees(Vector3::new(-32., 38., 0.));
+        l.set_color(Color::from_rgb(1., 0.94, 0.82));
+        l.set_param(light_3d::Param::ENERGY, 1.5);
+        b.add_child(&l);
+        let mut u = Environment::new_gd();
+        u.set_background(environment::BgMode::COLOR);
+        u.set_bg_color(Color::from_rgb(0.80, 0.68, 0.47));
+        u.set_ambient_source(environment::AmbientSource::COLOR);
+        u.set_ambient_light_color(Color::from_rgb(0.75, 0.8, 0.95));
+        u.set_ambient_light_energy(0.75);
+        let mut w = WorldEnvironment::new_alloc();
+        w.set_environment(&u);
+        b.add_child(&w);
+        let mut k = Camera3D::new_alloc();
+        k.set_fov(20.);
+        b.add_child(&k);
+        k.make_current();
+        self.leute = Some(Leute::neu(&mut b));
+        for (wer, n, name) in [(Wer::Mann, 4, "mann"), (Wer::Frau, 4, "frau"), (Wer::Kind, 2, "kind")] {
+            for g in 0..n {
+                self.reihe.push((format!("{name}{g}"), Mensch { wer, gesicht: g, ..Default::default() }));
+            }
+        }
+        for (g, wer, name) in [(50, Wer::Mann, "wache"), (100, Wer::Mann, "raeuber"), (150, Wer::Mann, "haendler"), (151, Wer::Frau, "haendlerin")] {
+            self.reihe.push((name.into(), Mensch { wer, gesicht: g, ..Default::default() }));
+        }
+    }
+    fn exit_tree(&mut self) {
+        self.figur = None;
+        self.leute = None;
+    }
+    fn process(&mut self, _: f64) {
+        let Some(l) = &mut self.leute else { return };
+        self.bild += 1;
+        if self.bild % 16 == 1 {
+            if let Some(mut f) = self.figur.take() {
+                f.knoten.set_visible(false);
+                f.knoten.queue_free();
+            }
+            let Some((_, m)) = self.reihe.last() else {
+                self.base().get_tree().quit();
+                return;
+            };
+            let mut f = l.figur(m, ["", "wache", "raeuber", "haendler"][(m.gesicht / 50) as usize]).unwrap();
+            let art = sorte(m);
+            f.spieler.play_ex().name(&format!("{art}_stehen")).done();
+            f.ding.set_visible(false);
+            f.knoten.set_rotation(Vector3::new(0., 0.35, 0.));
+            self.figur = Some(f);
+        }
+        let Some(f) = &self.figur else { return };
+        let art = sorte(&self.reihe.last().unwrap().1);
+        let i = f.gestell.find_bone(&format!("{art}_head"));
+        let kopf = if i >= 0 { (f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i)).origin } else { Vector3::new(0., 1.6, 0.) };
+        let Some(v) = self.base().get_viewport() else { return };
+        if let Some(mut k) = v.get_camera_3d() {
+            let z = Vector3::new(0.02, kopf.y - 0.115, 0.);
+            k.look_at_from_position(z + Vector3::new(0., 0.06, 1.3), z);
+        }
+        if self.bild % 16 == 0 {
+            let (name, _) = self.reihe.pop().unwrap();
+            if let Some(b) = v.get_texture().and_then(|t| t.get_image()) {
+                b.save_png(&format!("{}/{name}.png", self.aus));
+            }
+        }
     }
 }
 impl Leute {
@@ -73,34 +216,11 @@ impl Leute {
         eltern.add_child(&wurzel);
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
-        let mut stoffe = HashMap::new();
-        for n in ["mann", "frau"] {
-            let mut m = StandardMaterial3D::new_gd();
-            if let Some(t) = lade::<Texture2D>(&format!("res://leute/{n}.png")) {
-                m.set_texture(bm::TextureParam::ALBEDO, &t);
-            }
-            if let Some(t) = lade::<Texture2D>(&format!("res://leute/{n}_n.png")) {
-                m.set_feature(bm::Feature::NORMAL_MAPPING, true);
-                m.set_texture(bm::TextureParam::NORMAL, &t);
-            }
-            m.set_flag(bm::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-            m.set_roughness(0.85);
-            m.set_specular(0.2);
-            m.set_cull_mode(bm::CullMode::DISABLED);
-            stoffe.insert(n, m);
-        }
-        Self { wurzel, vorlage: lade("res://leute/leute.glb"), buch, stoffe, figuren: HashMap::new(), schlaege: vec![] }
+        Self { wurzel, vorlagen: vorlagen(), buch, figuren: HashMap::new(), schlaege: vec![] }
     }
-    fn figur(&mut self, m: &Mensch) -> Option<Figur> {
+    fn figur(&mut self, m: &Mensch, tracht: &str) -> Option<Figur> {
         let art = sorte(m);
-        let k = self.vorlage.as_ref()?.instantiate_as::<Node3D>();
-        for x in ["mann", "frau", "kind"] {
-            if x != art {
-                if let Some(n) = k.try_get_node_as::<Node>(x) {
-                    n.free();
-                }
-            }
-        }
+        let k = self.vorlagen.get(art)?.duplicate_node();
         let mut arten: Vec<String> = vec![];
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let n = x.get_name().to_string();
@@ -108,18 +228,21 @@ impl Leute {
                 arten.push(s.into());
             }
         }
+        // Guards, robbers and traders wear their own clothes, nobody else does.
+        const TRACHTEN: [&str; 3] = ["wache", "raeuber", "haendler"];
+        if arten.iter().any(|a| !tracht.is_empty() && a.contains(tracht)) {
+            arten.retain(|a| a.contains(tracht));
+        } else {
+            arten.retain(|a| !TRACHTEN.iter().any(|t| a.contains(t)));
+        }
         arten.sort();
         let meine = format!("{}_", arten.get(m.gesicht as usize % arten.len().max(1))?);
-        let stoff = self.stoffe[if art == "frau" || art == "kind" && m.gesicht % 2 == 1 { "frau" } else { "mann" }].clone();
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let mut x = x.cast::<MeshInstance3D>();
             let Some(l) = x.get_name().to_string().strip_prefix(&meine).and_then(|l| l.parse::<usize>().ok()) else {
                 x.free();
                 continue;
             };
-            if art != "kind" {
-                x.set_surface_override_material(0, &stoff);
-            }
             let (von, bis) = [(0., 11.), (11., 40.), (40., 170.)][l.min(2)];
             sicht(&x, von, bis);
             if l == 0 {
@@ -133,9 +256,31 @@ impl Leute {
         let mut ding = MeshInstance3D::new_alloc();
         sicht(&ding, 0., 90.);
         hand.add_child(&ding);
+        let mut hand2 = BoneAttachment3D::new_alloc();
+        gestell.add_child(&hand2);
+        let mut ding2 = MeshInstance3D::new_alloc();
+        sicht(&ding2, 0., 60.);
+        ding2.set_visible(false);
+        hand2.add_child(&ding2);
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
-        Some(Figur { knoten: k, spieler, gestell, hand, ding, clip: String::new(), haelt: String::new(), vorher: p, jetzt: p, blick: [m.blick; 2], seit: 0., sichtbar: true })
+        Some(Figur {
+            knoten: k,
+            spieler,
+            gestell,
+            hand,
+            ding,
+            hand2,
+            ding2,
+            tracht: tracht.into(),
+            clip: String::new(),
+            haelt: String::new(),
+            vorher: p,
+            jetzt: p,
+            blick: [m.blick; 2],
+            seit: 0.,
+            sichtbar: true,
+        })
     }
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
@@ -161,8 +306,18 @@ impl Leute {
             bleibt
         });
         for m in &welt.leute {
+            let tracht = match m.rolle {
+                Rolle::Raeuber(_) => "raeuber",
+                Rolle::Haendler(_) => "haendler",
+                Rolle::Dorf if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm) => "wache",
+                _ => "",
+            };
+            // Whoever becomes a guard changes clothes, out of sight if possible.
+            if self.figuren.get(&m.id).is_some_and(|f| f.tracht != tracht) {
+                self.figuren.remove(&m.id).unwrap().knoten.queue_free();
+            }
             if !self.figuren.contains_key(&m.id) {
-                let Some(mut f) = self.figur(m) else { continue };
+                let Some(mut f) = self.figur(m, tracht) else { continue };
                 f.jetzt.y = hoehe(welt, haeuser, m);
                 f.vorher = f.jetzt;
                 self.figuren.insert(m.id, f);
@@ -172,7 +327,7 @@ impl Leute {
             if sichtbar != f.sichtbar {
                 f.sichtbar = sichtbar;
                 f.knoten.set_visible(sichtbar);
-                if sichtbar {
+                if sichtbar && !f.clip.is_empty() {
                     f.spieler.play();
                 } else {
                     f.spieler.pause();
@@ -186,7 +341,8 @@ impl Leute {
             f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.blick[0] + d * anteil), p));
             let art = sorte(m);
             let (clip, haelt) = bewegung(m, art, &self.buch);
-            if clip != f.clip {
+            let clip_neu = clip != f.clip;
+            if clip_neu {
                 if let Some(c) = self.buch.clips.get(&clip) {
                     if let Some(mut a) = f.spieler.get_animation(&clip) {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
@@ -214,6 +370,16 @@ impl Leute {
                     }
                 }
             }
+            if clip_neu {
+                f.ding2.set_visible(c.zusatz.is_some());
+                if let Some(z) = &c.zusatz {
+                    f.hand2.set_bone_name(&z.knochen);
+                    if let Some(x) = geraet(&z.geraet) {
+                        f.ding2.set_mesh(&x);
+                    }
+                    f.ding2.set_transform(griff(z.ort, z.drehung));
+                }
+            }
             if haelt != f.haelt {
                 f.haelt = haelt.clone();
                 let mesh = (!haelt.is_empty()).then(|| geraet(&haelt)).flatten();
@@ -226,14 +392,16 @@ impl Leute {
                 }
             }
             if !haelt.is_empty() && !c.knochen.is_empty() {
-                let q = c.drehung;
-                f.ding.set_transform(Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(c.ort[0], c.ort[1], c.ort[2])));
+                f.ding.set_transform(griff(c.ort, c.drehung));
             }
         }
     }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.knoten.get_position())
     }
+}
+fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
+    Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(o[0], o[1], o[2]))
 }
 fn laut(h: Haltung) -> &'static str {
     match h {
@@ -264,55 +432,66 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
 fn bewegung(m: &Mensch, art: &str, buch: &Buch) -> (String, String) {
     use Haltung::*;
     let schwer = m.traegt.is_some_and(|(w, _)| w == Ware::Stamm);
-    let last = m.traegt.map(|(w, _)| warenbild(w).to_string());
-    let wache = matches!(m.rolle, Rolle::Raeuber(_));
+    let last = m.traegt.map(|(w, _)| warenbild(w).to_string()).unwrap_or_default();
+    let kaempft = m.gegner.is_some();
+    // Two who do the same do it differently.
+    let zwei = m.id % 2 == 1;
     let name = match m.haltung {
+        Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
+        Gehen | Rennen if m.fuhre == Fuhre::Ochse => "fuehren",
         Gehen if m.krank => "krank",
         Gehen if schwer => "gehen_schulter",
         Gehen | Rennen if m.traegt.is_some() => "gehen_arme",
         Gehen => "gehen",
         Rennen => "rennen",
-        Stehen | Winken if m.traegt.is_some() => "gehen_arme",
-        Stehen => "stehen",
-        Reden | Winken => "reden",
-        Tanzen => "tanzen",
+        Stehen if kaempft => "kampf_stehen",
+        Stehen if m.traegt.is_some() && m.fuhre == Fuhre::Hand => "halten",
+        Stehen => ["stehen", "stehen_2"][zwei as usize],
+        Reden => ["reden", "reden_2"][zwei as usize],
+        Winken => "winken",
+        Tanzen => ["tanzen", "tanzen_2"][zwei as usize],
         Faellen => "faellen",
         Hacken => "hacken",
         Saegen => "saegen",
-        Haemmern | Schmieden => "haemmern",
+        Haemmern => "haemmern",
+        Schmieden => "schmieden",
         Graben => "graben",
         Angeln => "angeln",
         Heben => "heben",
         Ablegen => "ablegen",
-        Jaeten | Kneten => "jaeten",
+        Jaeten => "jaeten",
+        Kneten => "kneten",
         Sitzen => "sitzen",
         Essen => "essen",
         Liegen => "liegen",
         Frieren => "frieren",
-        Spielen => "spielen",
-        Schlag => "schlag",
+        Spielen => [["spielen", "huepfen"][zwei as usize], "fangen"][(m.id % 3 == 0) as usize],
+        Schlag => ["schlag", "schlag_2"][(m.seit * 7. + m.id as f32) as usize % 2],
         Abwehr => "abwehr",
         Getroffen => "getroffen",
-        Tot => "sturz",
+        Tot => ["sturz", "sturz_2"][zwei as usize],
     };
-    let mut clip = format!("{art}_{name}");
-    if !buch.clips.contains_key(&clip) {
-        let ersatz = match name {
-            "tanzen" => "spielen",
-            "schlag" | "abwehr" => "haemmern",
-            "sturz" => "liegen",
-            "getroffen" => "frieren",
-            "krank" | "gehen_arme" | "gehen_schulter" => "gehen",
-            "reden" | "frieren" => "stehen",
-            _ => "stehen",
-        };
-        clip = format!("{art}_{ersatz}");
-    }
-    let c = buch.clips.get(&clip);
-    let haelt = match m.haltung {
-        Gehen | Rennen | Stehen | Winken | Heben | Ablegen => last.unwrap_or_default(),
-        Schlag | Abwehr => if wache { "axt".into() } else { "schwert".into() },
-        _ => c.map(|c| c.geraet.clone()).unwrap_or_default(),
+    let ersatz = match name {
+        "tanzen_2" => "tanzen",
+        "schlag_2" => "schlag",
+        "sturz_2" => "sturz",
+        "huepfen" | "fangen" | "tanzen" => "spielen",
+        "schieben" | "fuehren" | "krank" | "gehen_schulter" => "gehen",
+        "schmieden" => "haemmern",
+        "kneten" => "jaeten",
+        _ => "stehen",
+    };
+    let clip = [name, ersatz, "stehen"].into_iter().map(|n| format!("{art}_{n}")).find(|c| buch.clips.contains_key(c)).unwrap_or_default();
+    let eigen = buch.clips.get(&clip).map(|c| c.geraet.clone()).unwrap_or_default();
+    // On a cart the load rides, it does not hang in the hands.
+    let haelt = if m.fuhre != Fuhre::Hand && matches!(m.haltung, Gehen | Rennen | Stehen) {
+        String::new()
+    } else if !last.is_empty() && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
+        last
+    } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
+        ["keule", "axt", "spiess"][m.id as usize % 3].into()
+    } else {
+        eigen
     };
     (clip, haelt)
 }

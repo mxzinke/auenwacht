@@ -1,0 +1,94 @@
+//! Plays back mouse work from a file, for tests: one order a line.
+//!   warte N | klick X Y | rechts X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
+//!   welt X Z (click on a spot of the valley) | haus NAME | knopf TEXT | bild FILE | tempo V | sage | ende
+use godot::classes::*;
+use godot::global::{MouseButton, MouseButtonMask};
+use godot::prelude::*;
+use std::collections::VecDeque;
+
+pub struct Spur {
+    pub zeilen: VecDeque<Vec<String>>,
+    pub warte: i32,
+    ereignisse: VecDeque<Gd<InputEvent>>,
+}
+impl Spur {
+    pub fn neu(pfad: &str) -> Option<Self> {
+        let t = std::fs::read_to_string(pfad).ok()?;
+        let zeilen = t.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|l| !l.is_empty() && !l[0].starts_with('#')).collect();
+        Some(Self { zeilen, warte: 20, ereignisse: VecDeque::new() })
+    }
+    /// The next order, once the last one has had its effect.
+    pub fn naechste(&mut self) -> Option<Vec<String>> {
+        if let Some(e) = self.ereignisse.pop_front() {
+            Input::singleton().parse_input_event(&e);
+            return None;
+        }
+        self.warte -= 1;
+        if self.warte > 0 {
+            return None;
+        }
+        self.warte = 4;
+        let l = self.zeilen.pop_front()?;
+        let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
+        let p = Vector2::new(z(1), z(2));
+        match l[0].as_str() {
+            "warte" => self.warte = z(1) as i32,
+            "klick" => self.klick(p, MouseButton::LEFT),
+            "rechts" => self.klick(p, MouseButton::RIGHT),
+            "zieh" | "dreh" => {
+                let (knopf, maske) = if l[0] == "zieh" { (MouseButton::LEFT, MouseButtonMask::LEFT) } else { (MouseButton::RIGHT, MouseButtonMask::RIGHT) };
+                let q = Vector2::new(z(3), z(4));
+                self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
+                self.taste(p, knopf, true);
+                for k in 1..=8 {
+                    self.bewege(p.lerp(q, k as f32 / 8.), (q - p) / 8., maske);
+                }
+                self.taste(q, knopf, false);
+            }
+            "rad" => {
+                let q = Vector2::new(z(2), z(3));
+                self.bewege(q, Vector2::ZERO, MouseButtonMask::default());
+                for _ in 0..z(1).abs() as i32 {
+                    self.taste(q, if z(1) > 0. { MouseButton::WHEEL_UP } else { MouseButton::WHEEL_DOWN }, true);
+                }
+            }
+            _ => return Some(l),
+        }
+        None
+    }
+    pub fn klick(&mut self, p: Vector2, b: MouseButton) {
+        self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
+        self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
+        self.taste(p, b, true);
+        self.taste(p, b, false);
+    }
+    fn bewege(&mut self, p: Vector2, d: Vector2, maske: MouseButtonMask) {
+        let mut e = InputEventMouseMotion::new_gd();
+        e.set_position(p);
+        e.set_global_position(p);
+        e.set_relative(d);
+        e.set_button_mask(maske);
+        self.ereignisse.push_back(e.upcast());
+    }
+    fn taste(&mut self, p: Vector2, b: MouseButton, an: bool) {
+        let mut e = InputEventMouseButton::new_gd();
+        e.set_position(p);
+        e.set_global_position(p);
+        e.set_button_index(b);
+        e.set_pressed(an);
+        e.set_factor(1.);
+        self.ereignisse.push_back(e.upcast());
+    }
+}
+/// The middle of the button whose text or hint starts with these words.
+pub fn finde(wurzel: &Gd<Control>, text: &str) -> Option<Vector2> {
+    let text = text.to_lowercase();
+    wurzel.find_children_ex("*").type_("BaseButton").owned(false).done().iter_shared().find_map(|n| {
+        let k = n.cast::<Control>();
+        let wort = n_text(&k).to_lowercase();
+        (k.is_visible_in_tree() && (wort.starts_with(&text) || k.get_tooltip_text().to_string().to_lowercase().starts_with(&text))).then(|| k.get_global_rect().center())
+    })
+}
+fn n_text(k: &Gd<Control>) -> String {
+    k.clone().try_cast::<Button>().map_or(String::new(), |b| b.get_text().to_string())
+}

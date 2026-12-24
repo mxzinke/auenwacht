@@ -5,6 +5,8 @@ import struct
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation
+from gelenke import E
 
 HIER = Path(__file__).resolve().parent
 VORLAGE = HIER / "vorlage"
@@ -141,7 +143,9 @@ class Figur:
         for nummer, tracht in enumerate(json.loads((VORLAGE / "tracht.json").read_text())[art]):
             maske = sum(1 << daten["parts"].index(t) for t in tracht["teile"])
             for stufe, lod in enumerate(daten["lods"]):
-                name = f"{art}{nummer}_{stufe}"
+                rolle = tracht.get("rolle")
+                typ = "_"+rolle if rolle else str(nummer)
+                name = f"{art}{typ}_{stufe}"
                 n = lod["vertices"]
                 offset = anfang + lod["offset"]
 
@@ -172,6 +176,23 @@ class Figur:
                     0.6,
                 )
                 p -= normal * (0.006 * verdeckt * tiefe)[:, None]
+                if {"cap","straw","helm","felt"}.intersection(tracht["teile"]):
+                    haar = teil == 9
+                    p[haar,1] -= np.clip((p[haar,1]-alt[6,1]-.029)*.41,0,.026)
+                    p[haar,0] *= .955
+                if art=="frau":
+                    # Close the seam under the belt, also in bent poses.
+                    taille=(teil==3)
+                    p[taille,1] -= .009
+                    p[taille,1] += (p[taille,1]-p[taille,1].mean())*1.35
+                    p[taille,2]*=1.054
+                    taille=(teil==0)&(abs(p[:,1]-p[teil==3,1].mean())<.043)
+                    p[taille,2]*=.84
+                    p[taille,0]*=.88
+                if rolle=="raeuber":
+                    rand=teil==23
+                    x,y,z=p[rand].T
+                    p[rand,1]+=np.clip((.372-y)*1.12,0,.044)*(.54+.44*np.sin(11*np.arctan2(x,z)))
                 index = np.frombuffer(b, "<u4" if lod["index32"] else "<u2", lod["indices"], offset).reshape(
                     -1, 3
                 )
@@ -191,7 +212,7 @@ class Figur:
                 if art == "frau":
                     # The long skirt spans the knees. Transfer most of the thigh
                     # weight to continuous front/back panels near the hem.
-                    stoff = np.isin(teil[ids], [4, 19]) & (pos[:, 1] < 0.77)
+                    stoff = np.isin(teil[ids], [4, 19, 20]) & (pos[:, 1] < 0.77)
                     z = pos[stoff, 2]
                     anteil = np.clip((0.77 - pos[stoff, 1]) / 0.53, 0, 1)
                     anteil = anteil * anteil * (3 - 2 * anteil)
@@ -204,6 +225,7 @@ class Figur:
                     rand = stoff & (pos[:, 1] < 0.225)
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
+                farben[teil[ids]==21]=[.27,.352,.422]
                 mesh = datei.netz(
                     name,
                     int(quelle == "frau"),
@@ -252,3 +274,32 @@ def leute():
             )
         )
     return datei
+
+
+def animation(datei,f,name,zeiten,bilder,verschieben):
+    a = dict(name=f.art + "_" + name, channels=[], samplers=[])
+    datei.d.setdefault("animations", []).append(a)
+    eingang = datei.feld(zeiten)
+
+    grenzen = datei.feld(zeiten[[0,-1]])
+    def spur(i, pfad, daten):
+        quelle = eingang
+        if np.max(np.abs(daten-daten[0]))<1e-7:
+            daten = daten[[0,-1]]
+            quelle = grenzen
+        a["channels"].append(dict(sampler=len(a["samplers"]), target=dict(node=f.start + i, path=pfad)))
+        a["samplers"].append(dict(input=quelle, output=datei.feld(daten)))
+
+    p = np.array([b.p for b in bilder])
+    r = np.array([b.r for b in bilder])
+    for i, v in enumerate(f.vater):
+        lokal = r[:, v].transpose(0, 2, 1) if i else E
+        q = Rotation.from_matrix(lokal @ r[:, i]).as_quat()
+        for k in range(1, len(q)):
+            if q[k] @ q[k - 1] < 0:
+                q[k] *= -1
+        spur(i, "rotation", q)
+        if i in verschieben:
+            spur(i, "translation", p[:, 0] if not i else (lokal @ (p[:, i] - p[:, v])[..., None])[..., 0])
+
+

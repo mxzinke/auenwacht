@@ -6,8 +6,9 @@ from math import atan2, cos, pi, sin, sqrt, tau
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from geraete import X, Y, Z, geraete
-from glb import ZIEL, Figur, leute
+from geraete import X, Y, Z, geraete, ZUSATZ
+from glb import ZIEL, Figur, leute, animation
+from waren import waren
 from pruefen import pruefen
 
 # Duration, speed, prop, mounting point, contacts in seconds.
@@ -35,61 +36,16 @@ CLIPS = {
     "spielen": (1.6, 0),
 }
 KIND = {"gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "spielen"}
-E = np.eye(3)
-
-
-def norm(v):
-    return sqrt(v @ v)
-
-
-def einheit(v):
-    return v / norm(v)
-
-
-def rahmen(v, p):
-    z = einheit(v)
-    y = einheit(p - z * (z @ p))
-    a, b, c = z
-    d, e, f = y
-    return np.column_stack(([e * c - f * b, f * a - d * c, d * b - e * a], y, z))
-
-
-def rx(t):
-    c, s = cos(t), sin(t)
-    return np.array([[1.0, 0, 0], [0, c, -s], [0, s, c]])
-
-
-def ry(t):
-    c, s = cos(t), sin(t)
-    return np.array([[c, 0, s], [0, 1.0, 0], [-s, 0, c]])
-
-
-def rz(t):
-    c, s = cos(t), sin(t)
-    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
-
-
-def weich(t):
-    t = min(1, max(0, t))
-    return t * t * (3 - 2 * t)
-
-
-def kurve(t, *punkte):
-    for (a, x), (b, y) in zip(punkte, punkte[1:]):
-        if t <= b:
-            return x + (y - x) * weich((t - a) / (b - a))
-    return punkte[-1][1]
-
-
-def griff(f, h):
-    s = 1 if h == 10 else -1
-    basis = rahmen(f.lokal[h + 1], np.array([0.0, 0.74, 0.66]))
-    ort = basis @ np.array([-0.019 * s, 0.0, 0.109]) * norm(f.lokal[h + 1]) / 0.156
-    return ort, basis
+from gelenke import E, norm, einheit, rahmen, rx, ry, rz, weich, kurve, griff
+from folgen import NEU, AUCH_KIND, EINMAL, KAMPF, Folge
+CLIPS.update(NEU)
+KIND.update(AUCH_KIND)
 
 
 def anschluss(f, name):
     if name not in KIND and f.art == "kind":
+        return
+    if name in ("huepfen","fangen") and f.art!="kind":
         return
     dauer, tempo, *last = CLIPS[name]
     if tempo:
@@ -102,6 +58,9 @@ def anschluss(f, name):
     winkel = {"faellen": -0.41, "hacken": -1.22, "graben": 2.22, "haemmern": -0.37, "angeln": -0.97}.get(
         name, 0.0
     )
+    winkel = {"schmieden":-.91,"schlag":-1.39,"schlag_2":-1.39,
+              "kampf_stehen":-1.39,"getroffen":-1.39,"abwehr":-1.39,
+              "kneten":.67,"schoepfen":.79}.get(name,winkel)
     drehung = rx(winkel) @ basis.T
     if name == "gehen_schulter":
         drehung = rx(-1.32) @ ry(1.12) @ basis.T
@@ -111,9 +70,9 @@ def anschluss(f, name):
         drehung = rx(0.93) @ basis.T
     if not geraet:
         ort, drehung = np.zeros(3), E
-    return dict(
+    clip = dict(
         dauer=dauer,
-        schleife=name not in ("heben", "ablegen"),
+        schleife=name not in EINMAL,
         tempo=tempo,
         treffer=treffer,
         geraet=geraet,
@@ -122,6 +81,12 @@ def anschluss(f, name):
         ort=ort.tolist(),
         drehung=Rotation.from_matrix(drehung.T).as_quat().tolist(),
     )
+
+    if name in KAMPF or name=="schmieden":
+        ort,basis=griff(f,10)
+        clip["zusatz"]=dict(geraet="zange" if name=="schmieden" else "schild",hand="links",
+            knochen=f.art+"_hand_l",ort=ort.tolist(),drehung=Rotation.from_matrix(basis).as_quat().tolist())
+    return clip
 
 
 class Pose:
@@ -147,7 +112,7 @@ class Pose:
         schritt = clip["tempo"] * clip["dauer"]
         sitzen = name in ("essen", "sitzen")
         last = name in ("gehen_arme", "heben", "ablegen")
-        laufen = name == "rennen"
+        laufen = name in ("rennen","fangen")
         schwer = name == "gehen_schulter"
         krank = name == "krank"
         if schritt:
@@ -251,6 +216,20 @@ class Pose:
             x, y, z = 0, 0.91, 0
             beuge, blick, nick = 0.021 + 0.014 * sin(a), 0.63, 0.085
             dreh, roll, huefte = -0.08, 0, 0
+        folge = Folge(name,t,u,m) if name in NEU else None
+        if folge:
+            if not schritt:
+                x,y,z = folge.becken
+                if f.art=="kind": y-=.047
+                huefte,roll,beuge,dreh,neige = folge.rumpf
+                blick,nick = folge.kopf
+                breit,versatz = folge.stand
+                self.r[0]=rx(folge.fall)
+                self.p[0]=np.array([0,y,z])*m-self.r[0]@(np.array([0,y,z])*m)
+            elif name=="schieben":
+                beuge, dreh, nick = .215+.012*sin(2*a),.046*cos(a),.21
+            elif name=="fangen":
+                beuge, dreh, nick = .28,.18*cos(a),-.05+.05*sin(2*a)
         self.p[1] = self.p[0] + self.r[0] @ (np.array([x, y, z]) * m)
         self.r[1] = self.r[0] @ ry(huefte) @ rz(roll)
         for i in [2, 3, 4]:
@@ -283,12 +262,17 @@ class Pose:
                     ort[2] += 0.405
                 if name == "spielen":
                     ort[1] += 0.194 * sprung
+                if folge:
+                    ort += folge.fuss[s]
                 ziel = ort * m + Y * f.sohle
                 r = ry(s * 0.12)
+                if folge and folge.fall:
+                    r = rx(folge.fall) @ ry(s*.12)
+                    ziel[1] = f.sohle*cos(folge.fall)+m*(.195 if folge.fall>0 else .082)*abs(sin(folge.fall))
                 if name == "liegen":
                     ziel = self.p[0] + self.r[0] @ (ort * X * m + Y * 0.077 * m - Z * 0.077 * m)
                     r = self.r[0] @ rz(-s * 0.37) @ rx(0.44)
-            self.ik(b, ziel, np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0]), True)
+            self.ik(b, ziel, self.r[0] @ np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0]), True)
             self.r[b + 2] = r
             self.fk(b + 3, rx(-max(0, atan2(r[1, 2] * -1, r[1, 1])) * 0.62) if schritt else E)
             v = self.r[0].T @ (self.p[b + 1] - self.p[b])
@@ -395,6 +379,8 @@ class Pose:
                 ziel = np.array([s * 0.421, y + 0.28 + 0.43 * sprung, 0.162])
             if name == "liegen":
                 ziel = np.array([s * 0.254, 0.868, -0.063])
+            if folge and s in folge.hand:
+                ziel,r = folge.hand[s]
             ziel = self.p[0] + self.r[0] @ (ziel * m)
             self.arm(b, s, ziel, r, clip)
 
@@ -422,12 +408,18 @@ class Pose:
         if r is not None:
             hand = r @ Rotation.from_quat(clip["drehung"]).as_matrix().T
             if s > 0 and clip["hand"] != "links":
-                if self.name == "saegen":
+                if "zusatz" in clip:
+                    hand=r@basis.T
+                elif self.name=="kneten":
+                    hand=rx(.67)@basis.T
+                elif self.name=="saegen":
                     hand = rx(0.34) @ rz(-1.28) @ basis.T
                 elif clip["geraet"] in ("axt", "spaten"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 else:
                     hand = rx(0.93 if self.name in ("heben", "ablegen") else 0.0) @ basis.T
+            if not clip["geraet"]:
+                hand = r @ basis.T
             ende = ziel - hand @ ort
             pol = np.array([s * 0.82, -1.0, -0.45])
             if self.name == "graben":
@@ -437,15 +429,21 @@ class Pose:
         else:
             ende = ziel
             pol = self.r[0] @ np.array([s * 0.37, -0.49, -1.0])
+            if self.name in NEU:
+                pol = self.r[0] @ np.array([s*.87,-.86,-.55])
+            if self.name.startswith("sturz"):
+                pol = self.r[0] @ np.array([s*1.17,-1.23,-.17])
             if self.name in ("essen", "reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
         self.ik(b, ende, pol)
         if r is None:
             hand = self.r[h - 1]
         elif norm(self.p[h] + hand @ ort - ziel) > 0.02:
-            raise ValueError(f"{self.f.art}_{self.name}: Griffziel außerhalb der Reichweite")
+            raise ValueError(f"{self.f.art}_{self.name} {s}: Griffziel außerhalb der Reichweite {norm(self.p[h]+hand@ort-ziel):.4f}")
         self.r[h] = hand
         curl = 1.4 if r is not None else 0.49
+        if self.name in ("winken","fangen","tanzen","tanzen_2","sturz","sturz_2"):
+            curl=.16
         self.fk(h + 1, basis @ ry(-s * curl) @ basis.T)
         self.fk(h + 2, basis @ ry(-s * curl * 0.92) @ basis.T)
         self.fk(h + 3, basis @ rx(0.62 if r is not None else 0.16) @ basis.T)
@@ -479,30 +477,13 @@ def backen(datei, f, name, clip):
     for t in clip["treffer"]:
         zeiten[np.argmin(abs(zeiten - t))] = t
     bilder = [Pose(f, name, clip, t) for t in zeiten]
-    a = dict(name=f.art + "_" + name, channels=[], samplers=[])
-    datei.d.setdefault("animations", []).append(a)
-    eingang = datei.feld(zeiten)
-
-    def spur(i, pfad, daten):
-        a["channels"].append(dict(sampler=len(a["samplers"]), target=dict(node=f.start + i, path=pfad)))
-        a["samplers"].append(dict(input=eingang, output=datei.feld(daten)))
-
-    p = np.array([b.p for b in bilder])
-    r = np.array([b.r for b in bilder])
-    for i, v in enumerate(f.vater):
-        lokal = r[:, v].transpose(0, 2, 1) if i else E
-        q = Rotation.from_matrix(lokal @ r[:, i]).as_quat()
-        for k in range(1, len(q)):
-            if q[k] @ q[k - 1] < 0:
-                q[k] *= -1
-        spur(i, "rotation", q)
-        if i < 2 or (i >= 29 and f.art == "frau"):
-            spur(i, "translation", p[:, 0] if not i else (lokal @ (p[:, i] - p[:, v])[..., None])[..., 0])
+    animation(datei, f, name, zeiten, bilder, [0,1,29,30] if f.art=="frau" else [0,1])
 
 
 def bauen():
     ZIEL.mkdir(parents=True, exist_ok=True)
     geraete()
+    waren()
     datei = leute()
     clips = {}
     figuren = {}
@@ -517,7 +498,7 @@ def bauen():
     datei.schreiben("leute.glb", lambda pfad: pruefen(pfad, clips, figuren, griff))
     info = dict(
         achsen="Meter, +Y oben, +Z vorwärts, +X links. ort und drehung (xyzw) lokal am Knochen.",
-        geraete={
+        geraete={**ZUSATZ,
             "axt": "+Y Stiel, +Z Schneide",
             "hammer": "+Y Stiel, +Z Bahn",
             "saege": "+Y Griff, +Z Blatt, -Y Zähne",

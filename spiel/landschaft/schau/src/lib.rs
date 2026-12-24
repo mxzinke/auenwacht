@@ -1,6 +1,9 @@
-use godot::{classes::{Camera3D,DisplayServer,Os,RenderingServer,display_server::VSyncMode,rendering_server::RenderingInfo},prelude::*};
-use landschaft::{Belag,Flaeche,Landschaft};
-use regeln::{Land,Welt};
+use godot::{
+    classes::{Camera3D, DisplayServer, Os, RenderingServer, display_server::VSyncMode, rendering_server::RenderingInfo},
+    prelude::*,
+};
+use landschaft::{Belag, Flaeche, Landschaft};
+use regeln::{Land, Welt};
 
 struct Natur;
 #[gdextension]
@@ -9,91 +12,106 @@ unsafe impl ExtensionLibrary for Natur {}
 #[derive(GodotClass)]
 #[class(base=Node3D)]
 struct Schau {
-    base:Base<Node3D>, szene:Option<(Welt,Landschaft,Gd<Camera3D>)>,
-    ziel:String, bild:usize, ende:usize, zeiten:Vec<f64>,
+    base: Base<Node3D>,
+    szene: Option<(Welt, Landschaft, Gd<Camera3D>)>,
+    ziel: String,
+    bild: usize,
+    ende: usize,
+    zeiten: Vec<f64>,
 }
 
 #[godot_api]
 impl INode3D for Schau {
-    fn init(base: Base<Node3D>)->Self {
-        Self{base,szene:None,ziel:String::new(),bild:0,ende:0,zeiten:vec![]}
+    fn init(base: Base<Node3D>) -> Self {
+        Self { base, szene: None, ziel: String::new(), bild: 0, ende: 0, zeiten: vec![] }
     }
-    fn ready(&mut self){
-        let args=Os::singleton().get_cmdline_user_args();
-        let zahl=|i:usize,d:f32| args.as_slice().get(i).map_or(d,|a|a.to_string().parse().expect("Zahl erwartet"));
-        let name=args.as_slice().first().map(|s|s.to_string()).unwrap_or("wiese".into());
-        self.ziel=format!("res://bilder/{name}.png");
-        self.ende=zahl(9,60.) as usize+35;
+    fn ready(&mut self) {
+        let args = Os::singleton().get_cmdline_user_args();
+        let zahl = |i: usize, d: f32| args.as_slice().get(i).map_or(d, |a| a.to_string().parse().expect("Zahl erwartet"));
+        let name = args.as_slice().first().map(|s| s.to_string()).unwrap_or("wiese".into());
+        self.ziel = format!("res://bilder/{name}.png");
+        self.ende = (zahl(9, 90.) as usize).max(1) + 35;
         if let Ok(zahl) = std::env::var("MSAA") {
             use godot::classes::viewport::Msaa;
-            self.base().get_viewport().unwrap().set_msaa_3d(match zahl.as_str() {"0"=>Msaa::DISABLED, "2"=>Msaa::MSAA_2X, _=>Msaa::MSAA_4X});
+            self.base().get_viewport().unwrap().set_msaa_3d(match zahl.as_str() {
+                "0" => Msaa::DISABLED,
+                "2" => Msaa::MSAA_2X,
+                _ => Msaa::MSAA_4X,
+            });
         }
-        let mut welt=Welt::neu(zahl(8,42.) as u64);
-        welt.zeit=(zahl(7,4.)+zahl(6,13.)/24.) as f64*regeln::TAG as f64;
-        let (x,z,weit,dreh,neig)=(zahl(1,17.),zahl(2,20.),zahl(3,39.),zahl(4,-2.5),zahl(5,0.64));
-        let land=&mut welt.land;
-        for i in 0..land.pfad.len(){
-            let [u,v]=Land::ort(i);
-            let d=(u-13.-4.*(v*0.17).cos()).abs();
-            let b=(v-20.+2.*(u*0.31).sin()).abs();
-            if u.abs()<38. && v.abs()<46. {
-                land.pfad[i]=(1.95-d.min(b)).clamp(0.,1.);
-                land.belag[i]=v<8. && d<1.6;
+        let mut welt = Welt::neu(zahl(8, 42.) as u64);
+        welt.zeit = (zahl(7, 4.) + zahl(6, 13.) / 24.) as f64 * regeln::TAG as f64;
+        let (x, z, weit, dreh, neig) = (zahl(1, 17.), zahl(2, 20.), zahl(3, 39.), zahl(4, -2.5), zahl(5, 0.64));
+        let land = &mut welt.land;
+        for i in 0..land.pfad.len() {
+            let [u, v] = Land::ort(i);
+            let d = (u - 13. - 4. * (v * 0.17).cos()).abs();
+            let b = (v - 20. + 2. * (u * 0.31).sin()).abs();
+            if u.abs() < 38. && v.abs() < 46. {
+                land.pfad[i] = (1.95 - d.min(b)).clamp(0., 1.);
+                land.belag[i] = v < 8. && d < 1.6;
             }
         }
-        let t=zahl(10,-1.);
-        if t>=0. {
-            let b=land.baeume.iter_mut().min_by(|a,b|regeln::abstand(a.ort,[x,z]).total_cmp(&regeln::abstand(b.ort,[x,z]))).unwrap();
-            b.gefaellt=Some(t); b.sturz=1.5;
-            godot_print!("Fall bei {:?}",b.ort);
+        let t = zahl(10, -1.);
+        if t >= 0. {
+            let b = land.baeume.iter_mut().min_by(|a, b| regeln::abstand(a.ort, [x, z]).total_cmp(&regeln::abstand(b.ort, [x, z]))).unwrap();
+            b.gefaellt = Some(t);
+            b.sturz = 1.5;
+            godot_print!("Fall bei {:?}", b.ort);
         }
-        let ziel=Vector3::new(x,land.y([x,z]).max(0.)+0.6,z);
-        let mut ort=ziel+Vector3::new(dreh.sin()*neig.cos(),neig.sin(),dreh.cos()*neig.cos())*weit;
-        ort.y=ort.y.max(land.y([ort.x,ort.z])+0.5);
-        let mut kamera=Camera3D::new_alloc();
+        let ziel = Vector3::new(x, land.y([x, z]).max(0.) + 0.6, z);
+        let mut ort = ziel + Vector3::new(dreh.sin() * neig.cos(), neig.sin(), dreh.cos() * neig.cos()) * weit;
+        ort.y = ort.y.max(land.y([ort.x, ort.z]) + 0.5);
+        let mut kamera = Camera3D::new_alloc();
         kamera.set_fov(36.);
         kamera.set_near(0.13);
         kamera.set_far(340.);
         self.base_mut().add_child(&kamera);
-        kamera.look_at_from_position(ort,ziel);
+        kamera.look_at_from_position(ort, ziel);
         kamera.make_current();
-        let mut natur=Landschaft::neu(&mut self.to_gd().upcast(),&welt);
+        let mut natur = Landschaft::neu(&mut self.to_gd().upcast(), &welt);
         if std::env::var_os("OHNE_SCHATTEN").is_some() {
             for k in self.base().get_children().iter_shared() {
-                if let Ok(mut l)=k.try_cast::<godot::classes::DirectionalLight3D>() { l.set_shadow(false); }
-            }
-        }
-        if std::env::var_os("LEER").is_some() {
-            for k in self.base().get_children().iter_shared() {
-                if let Ok(mut l)=k.try_cast::<Node3D>() { if l.instance_id()!=kamera.instance_id() {l.set_visible(false);} }
+                if let Ok(mut l) = k.try_cast::<godot::classes::DirectionalLight3D>() {
+                    l.set_shadow(false);
+                }
             }
         }
         natur.flaechen(&[
-            Flaeche{ort:[20.,13.],dreh:0.16,mass:[10.,8.],art:Belag::Acker{wuchs:1.,reif:true}},
-            Flaeche{ort:[17.,27.],dreh:0.16,mass:[6.,5.],art:Belag::Beet{wuchs:0.94}},
-            Flaeche{ort:[6.,13.],dreh:0.16,mass:[6.,7.],art:Belag::Hof},
+            Flaeche { ort: [20., 13.], dreh: 0.16, mass: [10., 8.], art: Belag::Acker { wuchs: 1., reif: true } },
+            Flaeche { ort: [17., 27.], dreh: 0.16, mass: [6., 5.], art: Belag::Beet { wuchs: 0.94 } },
+            Flaeche { ort: [6., 13.], dreh: 0.16, mass: [6., 7.], art: Belag::Hof },
         ]);
-        godot_print!("Tag {} {:.2} Uhr, {:?}",welt.tag(),welt.stunde(),natur.wetter());
-        self.szene=Some((welt,natur,kamera));
+        godot_print!("Tag {} {:.2} Uhr, {:?}", welt.tag(), welt.stunde(), natur.wetter());
+        self.szene = Some((welt, natur, kamera));
         DisplayServer::singleton().window_set_vsync_mode(VSyncMode::DISABLED);
-        let sicht=self.base().get_viewport().unwrap().get_viewport_rid();
-        RenderingServer::singleton().viewport_set_measure_render_time(sicht,true);
+        let sicht = self.base().get_viewport().unwrap().get_viewport_rid();
+        RenderingServer::singleton().viewport_set_measure_render_time(sicht, true);
     }
-    fn process(&mut self,dt:f64) {
-        let (welt,natur,k)=self.szene.as_mut().unwrap();
-        natur.zeige(welt,k,dt as f32);
-        self.bild+=1;
-        let sicht=self.base().get_viewport().unwrap();
-        let rs=RenderingServer::singleton();
-        if self.bild>=35 { self.zeiten.push(rs.viewport_get_measured_render_time_gpu(sicht.get_viewport_rid())); }
-        if self.bild>=self.ende {
+    fn process(&mut self, dt: f64) {
+        let (welt, natur, k) = self.szene.as_mut().unwrap();
+        natur.zeige(welt, k, dt as f32);
+        self.bild += 1;
+        let sicht = self.base().get_viewport().unwrap();
+        let rs = RenderingServer::singleton();
+        if self.bild > 35 {
+            self.zeiten.push(rs.viewport_get_measured_render_time_gpu(sicht.get_viewport_rid()));
+        }
+        if self.bild >= self.ende {
             self.zeiten.sort_by(f64::total_cmp);
-            let n=self.zeiten.len();
-            godot_print!("{} | {} | {} Bilder | GPU p50 {:.2} ms p95 {:.2} ms | {} Aufrufe, {} Dreiecke",
-                self.ziel,rs.get_video_adapter_name(),n,self.zeiten[n/2],self.zeiten[n*95/100],
-                rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME),rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME));
-            let bild=sicht.get_texture().unwrap().get_image().unwrap();
-            assert_eq!(bild.save_png(&self.ziel),godot::global::Error::OK);
+            let n = self.zeiten.len();
+            godot_print!(
+                "{} | {} | {} Bilder | GPU p50 {:.2} ms p95 {:.2} ms | {} Aufrufe, {} Dreiecke",
+                self.ziel,
+                rs.get_video_adapter_name(),
+                n,
+                self.zeiten[n / 2],
+                self.zeiten[n * 95 / 100],
+                rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME),
+                rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME)
+            );
+            let bild = sicht.get_texture().unwrap().get_image().unwrap();
+            assert_eq!(bild.save_png(&self.ziel), godot::global::Error::OK);
             self.base().get_tree().quit();
         }
     }

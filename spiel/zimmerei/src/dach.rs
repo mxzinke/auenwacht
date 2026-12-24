@@ -9,15 +9,7 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
         // The plate carries the rafter at the post centre line.
         let auflager = 0.136 + k * 0.14 - 0.0815 * (1. + k * k).sqrt();
         let pfette = V(r * (b / 2. - 0.14), h + auflager * 0.5, 0.);
-        w.kasten(
-            0.452,
-            Balken,
-            EICHE,
-            pfette,
-            Z * (t / 2. + 0.201),
-            Y * (auflager / 2.),
-            -X * 0.09,
-        );
+        w.kasten(0.452, Balken, EICHE, pfette, Z * (t / 2. + 0.201), Y * (auflager / 2.), -X * 0.09);
         let a = mitte + Y * 0.136;
         let e = V(r * (b / 2. + 0.49), h - 0.49 * k + 0.136, 0.);
         for j in 0..=n {
@@ -25,40 +17,18 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
                 continue;
             }
             let z = Z * ((t - 0.28) * (j as f32 / n as f32 - 0.5));
-            w.brett(
-                0.497 + j as f32 / n as f32 * 0.053,
-                EICHE,
-                a + z,
-                e + z,
-                0.163,
-            );
+            w.brett(0.497 + j as f32 / n as f32 * 0.053, EICHE, a + z, e + z, 0.163);
         }
         let u = (e - a).eins();
         let v = Z * (-r);
         let normal = u.kreuz(v);
         let fuss = e + normal * 0.08;
         let kopf = a + normal * 0.08;
-        w.kasten(
-            0.56,
-            Brett,
-            EICHE * 1.25,
-            (kopf + fuss) * 0.5,
-            (fuss - kopf) * 0.5,
-            v * tiefe,
-            normal * 0.033,
-        );
+        w.kasten(0.56, Brett, EICHE * 1.25, (kopf + fuss) * 0.5, (fuss - kopf) * 0.5, v * tiefe, normal * 0.033);
         if w.nah {
             for z in [-1., 1.] {
                 let d = Z * (z * (tiefe - 0.045)) + normal * 0.035;
-                w.balken(
-                    0.563,
-                    Balken,
-                    EICHE * 1.36,
-                    a + d,
-                    e + d + u * 0.095,
-                    0.211,
-                    0.104,
-                );
+                w.balken(0.563, Balken, EICHE * 1.36, a + d, e + d + u * 0.095, 0.211, 0.104);
             }
         }
         let start = kopf + normal * 0.066;
@@ -72,55 +42,33 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
                 let f = 0.72 + 0.19 * (1. - (i + 1) as f32 / anzahl);
                 let a = start + schritt * i as f32;
                 let b = a + schritt + normal * 0.031;
-                let farbe = c * w.los.zw(0.916, 1.067);
+                let farbe = c * w.los.zw(0.885, 1.09) * if i + 1 == anzahl as i32 { 0.64 } else { 1. };
                 let d = v * tiefe;
                 w.flaeche(f, s, farbe, &[a - d, b - d, b + d, a + d]);
-                w.flaeche(
-                    f,
-                    s,
-                    farbe * 0.58,
-                    &[b - d, b - d - normal * 0.042, b + d - normal * 0.042, b + d],
-                );
+                w.flaeche(f, s, farbe * 0.58, &[b - d, b - d - normal * 0.042, b + d - normal * 0.042, b + d]);
             }
         } else {
-            w.kasten(
-                0.805,
-                s,
-                c,
-                start + (fuss - kopf) * 0.5,
-                (fuss - kopf) * 0.5,
-                v * tiefe,
-                normal * 0.039,
-            );
+            w.kasten(0.805, s, c, start + (fuss - kopf) * 0.5, (fuss - kopf) * 0.5, v * tiefe, normal * 0.039);
         }
     }
     let p = mitte + Y * (0.184 + 0.028 * k);
     let n = if w.nah { (tiefe * 5.).ceil() as i32 } else { 1 };
     for j in 0..n {
-        let a = p + Z * (tiefe * (2. * j as f32 / n as f32 - 1.));
+        let punkt = |j: i32| {
+            let t = 2. * j as f32 / n as f32 - 1.;
+            p + Z * (tiefe * t) - Y * (0.059 * (1. - t * t) * (1. + 0.26 * (t * 7.).sin()))
+        };
+        let a = punkt(j);
         let farbe = c * w.los.zw(1.09, 1.42);
-        let ende = a + Z * (tiefe * 2. / n as f32);
+        let ende = punkt(j + 1);
         let r = 0.163;
-        let profil = [
-            -X * r - Y * 0.058,
-            X * r - Y * 0.058,
-            X * r,
-            X * 0.105 + Y * 0.129,
-            Y * 0.163,
-            -X * 0.105 + Y * 0.129,
-            -X * r,
-        ];
+        let profil = [-X * r - Y * 0.058, X * r - Y * 0.058, X * r, X * 0.105 + Y * 0.129, Y * 0.163, -X * 0.105 + Y * 0.129, -X * r];
         for i in 0..profil.len() {
             let (p, q) = (profil[i], profil[(i + 1) % profil.len()]);
             w.flaeche(0.918, s, farbe, &[a + q, ende + q, ende + p, a + p]);
         }
         if j == 0 {
-            w.flaeche(
-                0.918,
-                s,
-                farbe,
-                &profil.map(|v| a + v).into_iter().rev().collect::<Vec<_>>(),
-            );
+            w.flaeche(0.918, s, farbe, &profil.map(|v| a + v).into_iter().rev().collect::<Vec<_>>());
         }
         if j == n - 1 {
             w.flaeche(0.918, s, farbe, &profil.map(|v| ende + v));
@@ -138,37 +86,43 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
     for i in 0..n {
         let f = 0.72 + 0.19 * (1. - (i + 1) as f32 / n as f32);
         let r = a + schritt * i as f32 - quer;
-        let reihe = c * w.los.zw(0.92, 1.08);
+        let reihe = c
+            * w.los.zw(0.92, 1.08)
+            * if i == n - 1 {
+                0.61
+            } else if i == n - 2 {
+                0.82
+            } else {
+                1.
+            };
         for j in 0..m + i % 2 {
             let x = j as f32 - (i % 2) as f32 * 0.5;
             let l = r + breite * x.max(0.);
             let h = r + breite * (x + 1.).min(m as f32);
             let unten = schritt * w.los.zw(1.025, 1.092) + normal * w.los.zw(0.021, 0.041);
             let oben = normal * (-0.017);
-            let farbe = reihe * w.los.zw(0.76, 1.23);
+            let mut farbe = reihe * w.los.zw(0.63, 1.38);
+            let fleck = ((i as f32 * 0.81 + x * 0.43).cos() + (x * 0.86 - i as f32 * 0.35).sin() + w.los.zw(-0.54, 0.54) - 1.44).clamp(0., 1.);
+            if s == Ziegel || (s == Schindel && c.0 > c.2) {
+                farbe = farbe * (1. - fleck * 0.49) + V(0.093, 0.126, 0.031) * (fleck * 0.49);
+                if fleck > 0.71 {
+                    let richtung = unten - oben;
+                    for k in 0..3 {
+                        let m = l + (h - l) * (0.18 + 0.29 * k as f32) + oben + richtung * (0.39 + 0.18 * (x + k as f32 * 3.).sin()) + normal * 0.003;
+                        let u = richtung * 0.165;
+                        let v = (h - l) * 0.231;
+                        w.flaeche(f, Pflanze, V(0.122, 0.166, 0.025), &[m - u, m - v, m + u * 1.41, m + v]);
+                    }
+                }
+            }
             w.flaeche(f, s, farbe, &[l + oben, l + unten, h + unten, h + oben]);
             let d = normal * 0.052;
-            w.flaeche(
-                f,
-                s,
-                farbe * 0.61,
-                &[l + unten, l + unten - d, h + unten - d, h + unten],
-            );
+            w.flaeche(f, s, farbe * 0.386, &[l + unten, l + unten - d, h + unten - d, h + unten]);
             if j == 0 {
-                w.flaeche(
-                    f,
-                    s,
-                    farbe * 0.85,
-                    &[l + oben, l + oben - d, l + unten - d, l + unten],
-                );
+                w.flaeche(f, s, farbe * 0.85, &[l + oben, l + oben - d, l + unten - d, l + unten]);
             }
             if j == m + i % 2 - 1 {
-                w.flaeche(
-                    f,
-                    s,
-                    farbe * 0.85,
-                    &[h + unten, h + unten - d, h + oben - d, h + oben],
-                );
+                w.flaeche(f, s, farbe * 0.85, &[h + unten, h + unten - d, h + oben - d, h + oben]);
             }
         }
     }

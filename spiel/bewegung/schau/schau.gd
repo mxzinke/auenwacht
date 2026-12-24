@@ -1,6 +1,6 @@
 extends SceneTree
 
-var pfad := ProjectSettings.globalize_path("res://../../godot/leute/")
+var pfad := ProjectSettings.globalize_path("res://ausgabe/daten/")
 var aus := ProjectSettings.globalize_path("res://ausgabe/")
 var kamera := Camera3D.new()
 var leute: Node
@@ -77,6 +77,10 @@ func zeigen(name: String) -> void:
   if "angeln" in name: groesse=3.75
   if "liegen" in name: groesse=2.33
   if "saegen" in name: groesse=2.23
+  if "sturz" in name: groesse=2.53
+  if clip.geraet=="schwert": groesse=2.92
+  if "schmieden" in name: groesse=2.58
+  if "winken" in name or "tanzen" in name: groesse*=1.08
   kamera.size = groesse
   kamera.position.y = (.73 if "liegen" in name else groesse*.47+.35)
   var varianten: Array = []
@@ -89,6 +93,8 @@ func zeigen(name: String) -> void:
     if seite:
       achse.rotation.y=PI/2
       if "angeln" in name: achse.position.x -= .98
+      elif "sturz" in name: achse.position.x += .64 if name.ends_with("_2") else -.64
+      elif clip.geraet=="schwert" or "schmieden" in name: achse.position.x -= .49
       elif "saegen" in name: achse.position.x -= .46
       elif "schulter" in name: achse.position.x += .025
       elif "liegen" not in name and "schulter" not in name: achse.position.x -= .215
@@ -107,16 +113,17 @@ func zeigen(name: String) -> void:
     var spieler: AnimationPlayer = szene.find_children("*","AnimationPlayer",true,false)[0]
     spieler.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
     spieler.play(name)
-    var geraet: Node3D
-    var index := -1
-    if clip.geraet:
-      geraet = werkzeug.find_child(clip.geraet,true,false).duplicate()
+    var geraete := []
+    for teil in [clip,clip.get("zusatz")]:
+      if not teil or not teil.geraet: continue
+      var geraet: Node3D = werkzeug.find_child(teil.geraet,true,false).duplicate()
       achse.add_child(geraet)
-      index = skelett.find_bone(clip.knochen)
-    varianten.append([spieler,skelett,geraet,index])
-  var ort: Array = clip.ort
-  var q: Array = clip.drehung
-  var lage := Transform3D(Basis(Quaternion(q[0],q[1],q[2],q[3])),Vector3(ort[0],ort[1],ort[2]))
+      var index := skelett.find_bone(teil.knochen)
+      var ort: Array = teil.ort
+      var q: Array = teil.drehung
+      var lage := Transform3D(Basis(Quaternion(q[0],q[1],q[2],q[3])),Vector3(ort[0],ort[1],ort[2]))
+      geraete.append([geraet,index,lage])
+    varianten.append([spieler,skelett,geraete])
   var bilder := 10 if OS.get_environment("BOGEN")=="1" else roundi(clip.dauer*30)
   DirAccess.make_dir_recursive_absolute(aus + name)
   for i in bilder:
@@ -125,8 +132,8 @@ func zeigen(name: String) -> void:
       if roundi(treffer/clip.dauer*bilder)==i: zeit=treffer
     for v in varianten:
       v[0].seek(zeit,true)
-      if v[2]:
-        v[2].transform = v[1].get_bone_global_pose(v[3])*lage
+      for g in v[2]:
+        g[0].transform = v[1].get_bone_global_pose(g[1])*g[2]
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_jpg(aus+name+"/%04d.jpg"%i,.96)
   aufnahme.free()
@@ -171,3 +178,12 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
   if "liegen" in name:
     holz(achse,Vector3(0,.018,0)*m,Vector3(.78,.036,1.93)*m)
     holz(achse,Vector3(0,.057,-.666)*m,Vector3(.44,.082,.347)*m)
+  if "schieben" in name:
+    for s in [-1,1]:
+      holz(achse,Vector3(s*.245,.9,.418*m+.23),Vector3(.04,.04,.68))
+  if "kneten" in name:
+    holz(achse,Vector3(0,.82,.5*m),Vector3(.84,.06,.58))
+    holz(achse,Vector3(0,.868,.47*m),Vector3(.135,.032,0),true).scale.z=1.33
+  if "schmieden" in name:
+    holz(achse,Vector3(0,.318,1),Vector3(.215,.636,0),true)
+    holz(achse,Vector3(0,.693,1),Vector3(.47,.114,.217)).material_override.albedo_color=Color(.28,.29,.29)

@@ -117,6 +117,9 @@ pub struct Mensch {
     pub leben: f32,
     pub gegner: Option<u32>,
     pub schlag: f32,
+    /// This blow gets through.
+    #[serde(default)]
+    pub sitzt: bool,
     /// Where the guard was sent.
     pub posten: Option<Ort>,
     /// Seconds since death.
@@ -587,14 +590,21 @@ impl Welt {
                 return true;
             }
         }
-        let zaeh = if b.geschirr <= 0. && self.geschichte.gemacht[Werkzeug as usize] > 0 { 1.6 } else { 1. } * if self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.) { 1.5 } else { 1. };
+        let zaeh = if b.geschirr <= 0. && self.geschichte.gemacht[Werkzeug as usize] > 0 { 1.6 } else { 1. }
+            * if self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.) { 1.5 } else { 1. };
         let platz = |q: Ort| b.welt(q);
         if matches!(b.art.weise(), Weise::Fuhre) {
             return self.fuhrwerk(m, b, p);
         }
         // Full shelves go to the store first.
         let voll = b.art.platz() / 2;
-        if let Some((w, n)) = Ware::ALLE.into_iter().filter(|&w| w != Werkzeug || b.art == Schmiede).filter(|&w| self.abgabe(b, w)).map(|w| (w, self.uebrig(b, w))).find(|x| x.1 >= voll.max(x.0.last())) {
+        if let Some((w, n)) = Ware::ALLE
+            .into_iter()
+            .filter(|&w| w != Werkzeug || b.art == Schmiede)
+            .filter(|&w| self.abgabe(b, w))
+            .map(|w| (w, self.uebrig(b, w)))
+            .find(|x| x.1 >= voll.max(x.0.last()))
+        {
             if let Some((z, _)) = self.senke(b.ort, w, w.last()) {
                 self.hole(p, Stelle::Bau(id), b.tuer(), w, n.min(w.last()));
                 self.bringe(p, z, w, n.min(w.last()));
@@ -668,7 +678,13 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Faellen, 26. * zaeh, Wirkung::Baum(i as u32)));
             }
             Weise::Pflanzen => {
-                let ziel = self.land.baeume.iter().filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER).map(|t| t.ort).min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
+                let ziel = self
+                    .land
+                    .baeume
+                    .iter()
+                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER)
+                    .map(|t| t.ort)
+                    .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
                 let ort = match ziel {
                     Some(o) => o,
                     None => {
@@ -722,9 +738,7 @@ impl Welt {
             .baeume
             .iter()
             .enumerate()
-            .filter(|(i, b)| {
-                b.reif() && abstand(b.ort, mitte) < crate::bauen::REVIER && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(*i as u32)
-            })
+            .filter(|(i, b)| b.reif() && abstand(b.ort, mitte) < crate::bauen::REVIER && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(*i as u32))
             .min_by(|x, y| abstand(x.1.ort, von).total_cmp(&abstand(y.1.ort, von)))
             .map(|p| p.0)
     }
@@ -938,7 +952,11 @@ impl Welt {
         }
         let heim = self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer());
         // Children follow whatever is going on: another child, a site, the stage at the lake.
-        let anderes = self.dorf().filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none()).map(|x| x.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
+        let anderes = self
+            .dorf()
+            .filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none())
+            .map(|x| x.ort)
+            .min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         let baustelle = self.bauten.iter().find(|b| !b.fertig()).map(|b| b.welt([b.art.plan().mass[0] / 2. + 3.5, 2.]));
         let mitte = match (self.zufall.unter(4), anderes, baustelle) {
             (0 | 1, Some(o), _) => o,

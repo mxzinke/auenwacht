@@ -48,7 +48,9 @@ pub fn wozu(a: Art) -> &'static str {
 pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
-        Forsthuette => "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick in den Wald, dort soll die Forsthütte hin.",
+        Forsthuette => {
+            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick in den Wald, dort soll die Forsthütte hin."
+        }
         Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. An der Hütte leuchten die Plätze, such einen aus.",
         Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
         Uferhaus => "Seit drei Tagen gibt es Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
@@ -134,7 +136,11 @@ pub fn bitte(a: Anliegen) -> &'static str {
 pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
     let w = |x: &[&'static str]| x[nr as usize % x.len()];
     match a {
-        Anliegen::Dach => w(&["In der Halle schnarcht einer wie ein Ochse. Ein Haus, bitte.", "Meine Frau sagt, ein Haus oder sie zieht zu ihrer Mutter.", "Vier in einem Bett. Und zwei davon treten."]),
+        Anliegen::Dach => w(&[
+            "In der Halle schnarcht einer wie ein Ochse. Ein Haus, bitte.",
+            "Meine Frau sagt, ein Haus oder sie zieht zu ihrer Mutter.",
+            "Vier in einem Bett. Und zwei davon treten.",
+        ]),
         Anliegen::Holz => w(&["Bei uns friert die Suppe im Topf.", "Gestern haben wir den Schemel verheizt. Er war noch gut."]),
         Anliegen::Essen => w(&["Der Hund guckt mich schon so an.", "Wir hatten heute Wasser. Mit nichts.", "Mein Magen redet lauter als meine Schwiegermutter."]),
         Anliegen::Speise(Ware::Brot) => w(&["Kohl. Kohl. Kohl. Einmal Brot, bitte!", "Ein Stück Brot, und ich sage nie wieder Kohlkopf zu dir."]),
@@ -180,22 +186,36 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
         Was::Koffer(n) => schlecht("grund", "koffer", format!("Familie {n} packt")),
         Was::Krank(n) => schlecht("grund", "krank", format!("{n} ist krank")),
-        Was::Tot(n, t) => schlecht("grund", "trauer", format!("{n} ist {}", match t {
-            Tod::Hunger => "verhungert",
-            Tod::Kaelte => "erfroren",
-            Tod::Kampf => "gefallen",
-        })),
+        Was::Tot(n, t) => schlecht(
+            "grund",
+            "trauer",
+            format!(
+                "{n} ist {}",
+                match t {
+                    Tod::Hunger => "verhungert",
+                    Tod::Kaelte => "erfroren",
+                    Tod::Kampf => "gefallen",
+                }
+            ),
+        ),
         Was::Mangel(x) => schlecht("ware", &s(x.name()), format!("{} fehlt", x.name())),
         Was::Bitte(n) => gut("knopf", "leute", format!("{n} wartet am Burgtor")),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
-        Was::Rang(r) => gut("rang", &s(r.name()), format!("Auenwacht ist jetzt {}!", match *r {
-            regeln::wunsch::Rang::Stadt => "eine Stadt",
-            regeln::wunsch::Rang::Marktflecken => "ein Marktflecken",
-            regeln::wunsch::Rang::Dorf => "ein Dorf",
-            regeln::wunsch::Rang::Hofdorf => "ein Hofdorf",
-            regeln::wunsch::Rang::Weiler => "ein Weiler",
-        })),
+        Was::Rang(r) => gut(
+            "rang",
+            &s(r.name()),
+            format!(
+                "Auenwacht ist jetzt {}!",
+                match *r {
+                    regeln::wunsch::Rang::Stadt => "eine Stadt",
+                    regeln::wunsch::Rang::Marktflecken => "ein Marktflecken",
+                    regeln::wunsch::Rang::Dorf => "ein Dorf",
+                    regeln::wunsch::Rang::Hofdorf => "ein Hofdorf",
+                    regeln::wunsch::Rang::Weiler => "ein Weiler",
+                }
+            ),
+        ),
         Was::Haendler(n) => gut("knopf", "markt", format!("{n} kommt")),
         Was::HaendlerWeg(_) => None,
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),

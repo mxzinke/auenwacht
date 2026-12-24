@@ -10,25 +10,15 @@ struct Datei {
     stoffe: Vec<String>,
 }
 impl Datei {
-    fn feld(
-        &mut self,
-        bytes: impl Iterator<Item = u8>,
-        typ: &str,
-        n: usize,
-        grenzen: &str,
-    ) -> usize {
+    fn feld(&mut self, bytes: impl Iterator<Item = u8>, typ: &str, n: usize, grenzen: &str) -> usize {
         let id = self.zugriffe.len();
         let anfang = self.daten.len();
         self.daten.extend(bytes);
         let format = if typ == "SCALAR" { 5125 } else { 5126 };
         let laenge = self.daten.len() - anfang;
         let ziel = if typ == "SCALAR" { 34963 } else { 34962 };
-        self.bereiche.push(format!(
-            r#"{{"buffer":0,"byteOffset":{anfang},"byteLength":{laenge},"target":{ziel}}}"#
-        ));
-        self.zugriffe.push(format!(
-            r#"{{"bufferView":{id},"componentType":{format},"count":{n},"type":"{typ}"{grenzen}}}"#
-        ));
+        self.bereiche.push(format!(r#"{{"buffer":0,"byteOffset":{anfang},"byteLength":{laenge},"target":{ziel}}}"#));
+        self.zugriffe.push(format!(r#"{{"bufferView":{id},"componentType":{format},"count":{n},"type":"{typ}"{grenzen}}}"#));
         id
     }
     fn netz(&mut self, n: &Netz) {
@@ -41,53 +31,16 @@ impl Datei {
             }
         }
         let a = n.ort.len();
-        let ort = self.feld(
-            n.ort.iter().flatten().flat_map(|x| x.to_le_bytes()),
-            "VEC3",
-            a,
-            &format!(r#","min":{min:?},"max":{max:?}"#),
-        );
-        let normal = self.feld(
-            n.normale.iter().flatten().flat_map(|x| x.to_le_bytes()),
-            "VEC3",
-            a,
-            "",
-        );
-        let uv = self.feld(
-            n.uv.iter()
-                .flat_map(|&[u, v]| [u, -v])
-                .flat_map(f32::to_le_bytes),
-            "VEC2",
-            a,
-            "",
-        );
-        let farbe = self.feld(
-            n.farbe
-                .iter()
-                .flat_map(|&[r, g, b, a]| [r / 3., g / 3., b / 3., a])
-                .flat_map(f32::to_le_bytes),
-            "VEC4",
-            a,
-            "",
-        );
-        let folge = self.feld(
-            n.folge
-                .iter()
-                .flat_map(|&f| [f, 0.])
-                .flat_map(f32::to_le_bytes),
-            "VEC2",
-            a,
-            "",
-        );
-        let index = self.feld(
-            n.index.iter().flat_map(|x| x.to_le_bytes()),
-            "SCALAR",
-            n.index.len(),
-            "",
-        );
+        let ort = self.feld(n.ort.iter().flatten().flat_map(|x| x.to_le_bytes()), "VEC3", a, &format!(r#","min":{min:?},"max":{max:?}"#));
+        let normal = self.feld(n.normale.iter().flatten().flat_map(|x| x.to_le_bytes()), "VEC3", a, "");
+        let uv = self.feld(n.uv.iter().flat_map(|&[u, v]| [u, -v]).flat_map(f32::to_le_bytes), "VEC2", a, "");
+        let farbe = self.feld(n.farbe.iter().flat_map(|&[r, g, b, a]| [r / 3., g / 3., b / 3., a]).flat_map(f32::to_le_bytes), "VEC4", a, "");
+        let folge = self.feld(n.folge.iter().flat_map(|&f| [f, 0.]).flat_map(f32::to_le_bytes), "VEC2", a, "");
+        let index = self.feld(n.index.iter().flat_map(|x| x.to_le_bytes()), "SCALAR", n.index.len(), "");
         let id = self.stoffe.len();
         self.stoffe.push(format!(r#"{{"name":"{:?}"}}"#, n.stoff));
-        self.teile.push(format!(r#"{{"attributes":{{"POSITION":{ort},"NORMAL":{normal},"TEXCOORD_0":{uv},"TEXCOORD_1":{folge},"COLOR_0":{farbe}}},"indices":{index},"material":{id}}}"#));
+        self.teile
+            .push(format!(r#"{{"attributes":{{"POSITION":{ort},"NORMAL":{normal},"TEXCOORD_0":{uv},"TEXCOORD_1":{folge},"COLOR_0":{farbe}}},"indices":{index},"material":{id}}}"#));
     }
     fn schreibe(self, name: &str) -> io::Result<()> {
         let mut json = String::new();
@@ -97,13 +50,7 @@ impl Datei {
             json.push(' ');
         }
         let mut aus = Vec::new();
-        for x in [
-            0x46546c67u32,
-            2,
-            (28 + json.len() + n) as u32,
-            json.len() as u32,
-            0x4e4f534a,
-        ] {
+        for x in [0x46546c67u32, 2, (28 + json.len() + n) as u32, json.len() as u32, 0x4e4f534a] {
             aus.extend(x.to_le_bytes());
         }
         aus.extend(json.as_bytes());
@@ -116,43 +63,40 @@ impl Datei {
 fn main() -> io::Result<()> {
     std::env::set_current_dir(env!("CARGO_MANIFEST_DIR"))?;
     fs::create_dir_all("schau/aus")?;
-    let saat = std::env::args()
-        .nth(1)
-        .map(|s| s.parse().unwrap())
-        .unwrap_or(42);
-    for art in [
-        Wohnhaus,
-        Lager,
-        Forsthuette,
-        Holzfaeller,
-        Saege,
-        Uferhaus,
-        Fischer,
-        Burg,
-    ] {
-        let bau = baue(art, saat);
-        let plaetze = bau
-            .plaetze
-            .iter()
-            .map(|p| format!(r#"["{}",{:?}]"#, p.name, p.ort))
-            .collect::<Vec<_>>()
-            .join(",");
-        fs::write(
-            format!("schau/aus/{art:?}.json"),
-            format!(r#"{{"plaetze":[{plaetze}],"lichter":{:?}}}"#, bau.lichter),
-        )?;
-        let mut werte = vec![];
-        for (anhang, netze) in [("", bau.nah), ("-fern", bau.fern)] {
-            let mut datei = Datei::default();
-            let mut zahl = 0;
-            for n in netze {
-                zahl += n.index.len() / 3;
-                datei.netz(&n);
-            }
-            werte.push(zahl);
-            datei.schreibe(&format!("{art:?}{anhang}"))?;
-        }
-        println!("{art:?} {werte:?}, {:.2} m", bau.hoehe);
+    let saat = std::env::args().nth(1).map(|s| s.parse().unwrap()).unwrap_or(42);
+    for art in Art::ALLE {
+        ausgabe(&format!("{art:?}"), baue(art, saat))?;
     }
+    for i in 0..8 {
+        ausgabe(&format!("Saat{i}"), baue(Wohnhaus, i))?;
+    }
+    Ok(())
+}
+fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
+    for d in bau.dreht {
+        for mut n in d.netz {
+            for p in &mut n.ort {
+                for (x, v) in p.iter_mut().zip(d.ort) {
+                    *x += v;
+                }
+            }
+            bau.fern.push(n.clone());
+            bau.nah.push(n);
+        }
+    }
+    let plaetze = bau.plaetze.iter().map(|p| format!(r#"["{}",{:?}]"#, p.name, p.ort)).collect::<Vec<_>>().join(",");
+    fs::write(format!("schau/aus/{art}.json"), format!(r#"{{"plaetze":[{plaetze}],"lichter":{:?}}}"#, bau.lichter))?;
+    let mut werte = vec![];
+    for (anhang, netze) in [("", bau.nah), ("-fern", bau.fern)] {
+        let mut datei = Datei::default();
+        let mut zahl = 0;
+        for n in netze {
+            zahl += n.index.len() / 3;
+            datei.netz(&n);
+        }
+        werte.push(zahl);
+        datei.schreibe(&format!("{art}{anhang}"))?;
+    }
+    println!("{art} {werte:?}, {:.2} m", bau.hoehe);
     Ok(())
 }

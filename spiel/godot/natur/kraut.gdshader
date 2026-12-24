@@ -21,6 +21,9 @@ void vertex(){
     bool feld=kohl || aehre;
     if (aehre) { COLOR.rgb*=vec3(.91,.56,.27); }
     float h=max(0.,VERTEX.y-fuss.y);
+    if (UV.y>.5 && UV.y<.75 && UV.x<.5) {
+        VERTEX.y+=h*(.67*smoothstep(.04,.3,weg.b)+.74*smoothstep(.025,.19,hof.r));
+    }
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     bool stein=UV.x<0.;
     if (!feld && ((hof.b>.02 && (stein || UV.y<.5)) || hof.r>.22 || weg.r>.21+wurf*.23 || weg.g>.18)) {

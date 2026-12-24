@@ -2,7 +2,7 @@
 use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
 use godot::prelude::*;
-use regeln::Welt;
+use regeln::{Ort, Welt};
 
 #[derive(Clone, Copy)]
 pub struct Blick {
@@ -19,6 +19,7 @@ pub struct Kamera {
     /// Metres the mouse has gone since the button went down.
     gezogen: f32,
     pub zieht: bool,
+    hebt: f32,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -29,7 +30,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -10., weit: 46., dreh: 0.35, neig: 0.62 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0. }
     }
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
@@ -91,11 +92,19 @@ impl Kamera {
             self.zoomen(1. / g.get_factor().max(0.2), unter);
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>) {
+    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32) {
         // The edge of the picture pushes.
         if let Some(m) = maus {
             let g = self.knoten.get_viewport().unwrap().get_visible_rect().size;
-            let rand = |a: f32, l: f32| if a < 3. { 1. } else if a > l - 4. { -1. } else { 0. };
+            let rand = |a: f32, l: f32| {
+                if a < 3. {
+                    1.
+                } else if a > l - 4. {
+                    -1.
+                } else {
+                    0.
+                }
+            };
             let (dx, dy) = (rand(m.x, g.x), rand(m.y, g.y));
             if (dx != 0. || dy != 0.) && m.x >= 0. && m.y >= 0. && m.x <= g.x && m.y <= g.y {
                 self.schiebe(dx * 620. * dt, dy * 620. * dt);
@@ -107,14 +116,32 @@ impl Kamera {
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
+        // Over the roofs, never through them.
+        let ort = self.ort(welt);
+        let hoch = (0..9).map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * 2.2 }).map(|p| dach([p.x, p.z])).fold(0., f32::max);
+        // And high enough to see the spot one looks at.
+        let ziel = self.ziel(welt);
+        let frei = (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {
+            let p = ort.lerp(ziel, t);
+            let d = dach([p.x, p.z]);
+            if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
+        });
+        let fehlt = (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.);
+        self.hebt += (fehlt - self.hebt) * (1. - (-9. * dt).exp());
         self.stelle(welt);
     }
-    pub fn stelle(&mut self, welt: &Welt) {
+    fn ort(&self, welt: &Welt) -> Vector3 {
         let b = self.ist;
-        let ziel = Vector3::new(b.x, welt.land.y([b.x, b.z]).max(0.) + 0.9, b.z);
         let r = Vector3::new(b.dreh.sin() * b.neig.cos(), b.neig.sin(), b.dreh.cos() * b.neig.cos());
-        let mut ort = ziel + r * b.weit;
-        ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2);
+        self.ziel(welt) + r * b.weit
+    }
+    fn ziel(&self, welt: &Welt) -> Vector3 {
+        Vector3::new(self.ist.x, welt.land.y([self.ist.x, self.ist.z]).max(0.) + 0.9, self.ist.z)
+    }
+    pub fn stelle(&mut self, welt: &Welt) {
+        let mut ort = self.ort(welt);
+        ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2) + self.hebt;
+        let ziel = self.ziel(welt);
         self.knoten.look_at_from_position(ort, ziel);
     }
     /// Where the mouse touches the ground.
