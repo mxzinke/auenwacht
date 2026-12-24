@@ -3,6 +3,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_
 #include "wiese.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
+uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 varying vec3 ton;
@@ -14,6 +15,9 @@ void vertex(){
     vec2 p=fuss.xz/256.+.5;
     vec4 weg=textureLod(wege,p,0.);
     vec4 hof=textureLod(grund,p,0.);
+    vec4 bau=textureLod(strassen,p,0.);
+    // Metres inside of a road; under a bridge nothing big grows either.
+    float strasse=(max(bau.r,max(bau.g,bau.b))-.5)*5.;
     vec4 g=textureLod(garten,p,0.);
     vec2 zelle=floor(UV*4.);
     float nr=zelle.x+4.*zelle.y;
@@ -27,7 +31,7 @@ void vertex(){
         float grenze=.04+wurf*.16;
         k=1.-smoothstep(grenze,grenze+.10,max(weg.r,hof.r*.55));
         k*=1.-smoothstep(.0,.2,max(ader.x,ader.y)-wurf*.7);
-        if (hof.b>.02) k=0.;
+        if (hof.b>.02 || strasse>(art==3 ? -1.1 : -.1) || (art==3 && bau.a>.1)) k=0.;
         if (nr>=8. && nr<=12.) {
             // Flowers wither, tall grass stays short between the houses.
             k*=1.-.45*g.g;

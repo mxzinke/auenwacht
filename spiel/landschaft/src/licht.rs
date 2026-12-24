@@ -3,7 +3,7 @@ use godot::classes::{
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
-use regeln::Welt;
+use regeln::{Welt, wetter};
 use std::f32::consts::PI;
 
 #[derive(Debug, Default, Copy, Clone, PartialEq)]
@@ -30,16 +30,8 @@ fn stufe(a: f32, b: f32, x: f32) -> f32 {
 }
 
 fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
-    // Smooth fronts, also across midnight and on reload.
-    let front = |h: f32| stufe(0.53, 0.94, (0.157 * h - 1.).sin() * 0.62 + (0.37 * h + 1.).cos() * 0.31 + (h * 0.888).sin() * 0.22);
-    let regen = front(t);
-    // Keep a smooth drying envelope without storing weather in the save.
-    let nass = (1..=16).fold(regen, |film, i| {
-        let vor = i as f32 * 0.25;
-        film.max(front(t - vor) * stufe(4., 0., vor))
-    });
-    // The great market still stands under coloured leaves, the first night of winter brings the snow.
-    let winter = stufe(0.742, 0.8, jahr) * stufe(1., 0.94, jahr);
+    // The rules know the weather too: mud slows people down.
+    let (regen, nass, winter) = (wetter::front(t), wetter::feucht(t), wetter::winter(jahr));
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
     let kraft = 0.6 + 0.24 * (t * 0.63).sin() + 1.4 * regen;
     let (z, x) = (t * 0.069).sin_cos();

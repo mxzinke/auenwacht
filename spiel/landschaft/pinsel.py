@@ -426,18 +426,45 @@ def boden_kies():
 
 
 def boden_pflaster():
-    n = 8
-    d, wer = steine(n, .20, 31)
-    z = np.random.default_rng(32)
-    fuge = stufe(.045, .16, d + .012 * feld(30, 160))
-    kuppe = stufe(.05, .62, d)
-    h = fuge * .75 + kuppe * .25 + .012 * feld(16, 90)
-    farben = np.array([(206, 180, 136), (196, 172, 134), (218, 194, 150), (188, 168, 140), (202, 184, 154), (212, 182, 132)])[z.integers(0, 6, n * n)]
-    k = z.uniform(.90, 1.08, n * n)
-    farbe = farben[wer] * k[wer][..., None] * (1 + .045 * feld(8, 60) + .02 * feld(60, 300, .5))[..., None]
-    farbe *= (.80 + .24 * kuppe)[..., None] * relief(h, .85)[..., None]
-    farbe = np.array((118, 98, 66)) * (1 - fuge[..., None]) + farbe * fuge[..., None]
-    bild(np.dstack([farbe, 255 * np.clip(h, 0, 1)])).save(ordner / "pflaster.png")
+    """Broad flagstones, cut by hand and laid close. pflaster: alpha is the height, low in the joints.
+    pflasterlage: red and green lead to the middle of the stone (±1 cell), blue is its number, alpha the way to the joint."""
+    n = 9
+    z = np.random.default_rng(57)
+    p = z.uniform(-.31, .31, (n, n, 2)) + .5
+    p[1::2, :, 0] += .5
+    p[:, :, 0] += .18 * np.sin(np.arange(n) * 2.4)[:, None]
+    # Straight cuts: only a hair of a tremble.
+    u, v = x * n / N + .014 * feld(8, 40), y * n / N + .014 * feld(8, 40)
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    ziele = []
+    for dj in range(-2, 3):
+        for di in range(-2, 3):
+            q, s = (i + di) % n, (j + dj) % n
+            ziele.append((i + di + p[s, q, 0] - u, j + dj + p[s, q, 1] - v, s * n + q))
+    dx, dy, nr = (np.stack(k) for k in zip(*ziele))
+    w = dx ** 2 + dy ** 2
+    k = np.argmin(w, 0)[None]
+    mx, my, wer = (np.take_along_axis(q, k, 0)[0] for q in (dx, dy, nr))
+    # The way to each neighbour's border; a soft minimum rounds the corners.
+    weit = np.hypot(dx - mx, dy - my)
+    rand = np.where(weit > .01, (w - (mx ** 2 + my ** 2)) / (2 * np.maximum(weit, .01)), 9.)
+    d = -np.log(np.exp(-rand * 34).sum(0)) / 34
+    breite = z.uniform(.010, .030, n * n)[wer]
+    fuge = stufe(breite - .010, breite + .024, d + .004 * feld(30, 120))
+    # Worn flat, each a little askew, chipped at the edge.
+    schief = z.normal(0, 1, (n * n, 2))
+    kipp = schief[wer, 0] * mx + schief[wer, 1] * my
+    kuppe = stufe(.01, .13, d)
+    platt = feld(5, 40, 1.4)
+    h = fuge * .62 + .24 * kuppe + .05 * kipp + .020 * platt + .012 * feld(30, 200, 1.)
+    farben = np.array([(214, 188, 140), (201, 179, 139), (226, 203, 158), (190, 168, 128), (207, 180, 128), (196, 166, 118), (184, 170, 134), (219, 180, 128)])
+    farbe = farben[z.integers(0, 8, n * n)] * z.uniform(.86, 1.10, n * n)[:, None]
+    farbe = farbe[wer] * (1 + .055 * platt + .035 * feld(16, 120, 1.) + .02 * feld(80, 300, .5))[..., None]
+    farbe = farbe * np.where(feld(3, 14)[..., None] > .7, (.95, .99, .92), 1.)
+    farbe *= (.70 + .32 * kuppe)[..., None] * relief(h, .95)[..., None]
+    farbe = np.array((84, 68, 42)) * (1 - fuge[..., None]) + farbe * fuge[..., None]
+    bild(np.dstack([farbe, 255 * np.clip(fuge * (.62 + .38 * kuppe), 0, 1)])).save(ordner / "pflaster.png")
+    bild(np.dstack([127.5 + 127.5 * np.clip(mx, -1, 1), 127.5 + 127.5 * np.clip(my, -1, 1), 255 * z.uniform(0, 1, n * n)[wer], 255 * np.clip(d * 2, 0, 1)])).save(ordner / "pflasterlage.png")
 
 
 def rinde():

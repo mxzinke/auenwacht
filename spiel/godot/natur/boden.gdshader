@@ -10,6 +10,9 @@ uniform sampler2D wiese : source_color, filter_linear_mipmap_anisotropic,repeat_
 uniform sampler2D erde : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D kies : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D pflaster : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D pflasterlage : filter_linear_mipmap,repeat_enable;
+// Metres inside of paving, gravel and a dug bed; alpha: here a way crosses a brook.
+uniform sampler2D strassen : repeat_disable, filter_linear;
 uniform sampler2D gestein : repeat_enable,filter_linear_mipmap;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
 uniform sampler2D wellen : repeat_enable,filter_linear_mipmap;
@@ -67,6 +70,8 @@ void fragment(){
     }
     vec3 c=gruen;
     float trampel=0.;
+    float fest=0.;
+    float nassstein=0.;
     vec3 sand=textureGrad(erde,UV*.21,du*.21,dv*.21).rgb;
     vec4 schotter=textureGrad(kies,UV*.23,du*.23,dv*.23);
     // Forest floor: moss and needles in soft patches.
@@ -93,7 +98,8 @@ void fragment(){
         c*=1.-.44*(1.-smoothstep(.05,.30,hoehe+rand*.05));
     }
     float band=weg.r;
-    if (max(band,hof.r)>.008) {
+    vec4 bau=texture(strassen,ort);
+    if (max(band,hof.r)>.008 || max(bau.r,max(bau.g,bau.b))>.35) {
         float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
         float platz=smoothstep(.24,.72,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
         c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
@@ -105,15 +111,38 @@ void fragment(){
         vec3 lehm=sand*vec3(.60,.57,.52)*(.92+.2*fleck.g);
         c=mix(c,mix(lehm,c,.16*step(.62,halme.a)),platz*.90);
         c=mix(c,wegfarbe,trampel);
-        if (weg.g>.02) {
-            vec4 platte=textureGrad(pflaster,UV*.205,du*.205,dv*.205);
-            // The outer stones sink into the grass one after the other.
-            float liegt=smoothstep(.40,.60,weg.g+rand*.07+(platte.a-.62)*.42);
-            float fuge=1.-smoothstep(.28,.62,platte.a);
-            vec3 stein=platte.rgb*vec3(.68,.68,.70)*(.92+.24*(fleck.g-.5));
-            c=mix(c,mix(stein,mix(staub,gruen*.85,smoothstep(.42,.6,korn.g)),fuge*.85),liegt);
-            trampel=max(trampel,liegt);
+        if (max(bau.r,max(bau.g,bau.b))>.35) {
+            // Where they work the turf is off and sand lies raked.
+            float bett=smoothstep(-.10,.22,(bau.b-.5)*5.+rand*.10);
+            c=mix(c,sand*vec3(.92,.88,.78)*(.84+.22*korn.a+.10*sin((UV.x+UV.y*.6)*19.+fleck.r*9.)),bett);
+            float k=(bau.g-.5)*5.+rand*.16+(schotter.a-.5)*.42;
+            float streu_=smoothstep(-.34,.20,k);
+            vec3 grob=mix(sand*.92,schotter.rgb*vec3(1.16,1.06,.90),smoothstep(.16,.52,schotter.a+.24*(korn.g-.5)))*(.88+.26*fleck.r);
+            // Wheels keep two lanes clear, the loose stones gather beside them.
+            grob*=1.-.13*(1.-smoothstep(.06,.24,abs((bau.g-.5)*5.-.62+rand*.08)));
+            c=mix(c,grob,streu_);
+            vec2 pu=UV*.156;
+            vec4 lage=textureGrad(pflasterlage,pu,du*.156,dv*.156);
+            // Each stone lies whole or not at all, so the edge runs ragged into the grass.
+            float s=(texture(strassen,(UV+(lage.rg-.5)*1.424)/256.+.5).r-.5)*5.;
+            float da=smoothstep(-.02,.05,s-mix(-.34,.20,lage.b));
+            vec4 platte=textureGrad(pflaster,pu,du*.156,dv*.156);
+            float innen=(bau.r-.5)*5.;
+            // Sand in the middle, where people walk, grass and moss in the joints towards the edge.
+            vec3 fuge=mix(staub*.95,mix(vec3(.066,.088,.022),gruen*.62,korn.g),smoothstep(.95,.25,innen+rand*.55));
+            vec3 stein=platte.rgb*vec3(.72,.60,.485)*(.90+.26*(fleck.g-.5));
+            stein=mix(stein,stein*vec3(.80,.92,.62),.42*smoothstep(.55,.0,innen+rand*.4));
+            float liegt=smoothstep(.22,.56,platte.a);
+            vec3 weite=mix(fuge,stein,liegt);
+            // Bare earth shows between the last stones.
+            c=mix(c,staub,smoothstep(-.42,.0,innen+rand*.2)*(1.-da)*.75);
+            c=mix(c,weite,da);
+            fest=max(streu_*.55,da);
+            nassstein=da*liegt;
+            trampel=max(trampel,max(max(bett,streu_),da));
         }
+        // The brook runs on under the bridge and through the ford.
+        trampel=min(trampel,1.-bau.a);
         c=mix(c,schotter.rgb*.95,platz*hof.b);
         // Dark crumbly soil in clear furrows.
         vec3 acker=vec3(.120,.078,.048)*(.50+.86*hof.a)*(.72+.56*korn.a)*(.86+.3*fleck.g);
@@ -165,7 +194,7 @@ void fragment(){
                 sohle=textureGrad(streu,tritt*.125+vec2(0.,.5),du*.125,dv*.125).a;
                 sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx));
             }
-            float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*weg.g+.30*sohle));
+            float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*fest+.30*sohle));
             // Tufts and stones look out where the cover is thin.
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
             vec3 flocke=mix(vec3(.46,.53,.66),vec3(.62,.68,.78),weich)*(.90+.20*fleck.g);
@@ -181,9 +210,14 @@ void fragment(){
     ALBEDO = mond(c);
     if (tageslicht < 1.) EMISSION = vec3(1.,.44,.125)*texture(lichtkarte,ort).r*(c+.030)*1.55*(1.-smoothstep(.97,1.,tageslicht));
     // Small puddles stay in the ruts after a shower.
-    if (nass>.12 && band>.30 && hof.g<.2) {
+    if (nass*nassstein>.02) {
+        vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
+        float glanz=pow(1.-max(auge.y,0.),3.);
+        EMISSION+=nass*nassstein*(.35+.65*korn.r)*glanz*mix(vec3(.030,.055,.125),vec3(.34,.42,.48),tageslicht)*.5;
+    }
+    if (nass>.12 && band>.30 && hof.g<.2 && fest<.95) {
         float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
-        float wasser=smoothstep(.70,.80,.62*korn.r+.24*fleck.g+.13*rinne+.09*nass)*smoothstep(.40,.62,band)*smoothstep(.10,.49,nass);
+        float wasser=smoothstep(.70,.80,.62*korn.r+.24*fleck.g+.13*rinne+.09*nass)*smoothstep(.40,.62,band)*smoothstep(.10,.49,nass)*(1.-fest);
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         vec2 ring=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
         vec3 n=normalize(vec3(ring.x*(.05+regen*.3),1.,ring.y*(.05+regen*.3)));
