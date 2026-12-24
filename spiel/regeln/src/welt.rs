@@ -703,7 +703,8 @@ impl Welt {
         }
         match b.art {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
-            Marktplatz => !self.fuer_den_markt(w),
+            // What lies on a stall is sold there, not cleared back into the store.
+            Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {

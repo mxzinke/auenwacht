@@ -1585,7 +1585,8 @@ impl Welt {
                             .chain([m])
                             .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
                 }
-                _ => w.essbar() && essen < 3 * viele,
+                // On market day people buy what is not on the shelf at home, not only for want.
+                _ => w.essbar() && (essen < 3 * viele || essen < 8 * viele && heim.lager[w] + self.kommt(id, w) < 2),
             }
         };
         let mut buden: Vec<_> = self
