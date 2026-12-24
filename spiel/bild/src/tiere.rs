@@ -31,7 +31,125 @@ impl Sorte {
         [(0.49452, 1.7), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105)][self as usize]
     }
 }
+#[derive(Clone, Copy)]
+struct Futter {
+    stand: Ort,
+    blick: f32,
+    ding: Option<(&'static str, Ort)>,
+}
+
+struct Hunger {
+    wert: f32,
+    platz: Option<Futter>,
+    weg: Vec<Ort>,
+    pause: f32,
+}
+impl Hunger {
+    fn neu(sorte: Sorte, heim: u32, nr: u32) -> Self {
+        // Stagger the first meal without disturbing the flock's random stream.
+        let teil = (heim.wrapping_mul(337).wrapping_add(nr * 593 + sorte as u32 * 157)) % 997;
+        Self { wert: teil as f32 * 0.00081, platz: None, weg: vec![], pause: 0. }
+    }
+    fn zeit(&mut self, sorte: Sorte, dt: f32) {
+        let mahlzeiten = match sorte {
+            Sorte::Hund | Sorte::Katze => 3.,
+            Sorte::Schaf | Sorte::Reh | Sorte::Huhn => 9.,
+            _ => 5.,
+        };
+        self.wert = (self.wert + dt * 0.65 * mahlzeiten / regeln::TAG).min(1.);
+        self.pause = (self.pause - dt).max(0.);
+    }
+    fn friss(&mut self, sorte: Sorte, dt: f32) {
+        let dauer = match sorte {
+            Sorte::Schaf | Sorte::Reh | Sorte::Ochse => 19.,
+            Sorte::Huhn | Sorte::Kraehe => 9.,
+            _ => 12.,
+        };
+        self.wert = (self.wert - dt * 0.65 / dauer).max(0.);
+        if self.wert <= 0.10 {
+            self.platz = None;
+            self.weg.clear();
+        }
+    }
+}
+
+// Stand behind the muzzle. Both pigs share a trough.
+fn am_haus(sorte: Sorte, b: &regeln::Bau, nr: u32, groesse: f32) -> Option<Futter> {
+    let vorn = b.art.plan().mass[1] * 0.5;
+    let (ding, x, z, weite) = match sorte {
+        Sorte::Schwein => ("futtertrog", 2.96, vorn + 1.26, 0.655),
+        Sorte::Hund => ("napf", if b.art == Art::Bauernhof { -3.34 } else { -1.51 }, vorn + 1.53, 0.367),
+        Sorte::Katze => ("fischrest", 1.45, vorn + 1.38, 0.168),
+        Sorte::Ochse => return Some(Futter { stand: b.welt([-0.53, -0.21]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
+        _ => return None,
+    };
+    let seite = if sorte == Sorte::Schwein { nr as f32 * 0.92 - 0.46 } else { 0. };
+    Some(Futter { stand: b.welt([x + seite, z + weite * groesse]), blick: b.dreh + std::f32::consts::PI, ding: (nr == 0).then(|| (ding, b.welt([x, z]))) })
+}
+
+fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
+    let ort = t.ort;
+    let platz = |stand| Some(Futter { stand, blick: t.blick, ding: None });
+    match t.sorte {
+        Sorte::Schaf => {
+            let b = welt.bau(t.heim)?;
+            platz(if b.drin(ort, -0.45) { ort } else { b.welt([2., -2.]) })
+        }
+        Sorte::Huhn => {
+            let b = welt.bau(t.heim)?;
+            let z = b.art.plan().mass[1] * 0.5;
+            (0..10).map(|i| b.welt([((t.nr + i) % 5) as f32 * 0.91 - 1.82, z + 2.35 + (i / 5) as f32])).find(|&p| welt.karte_frei(p)).and_then(platz)
+        }
+        Sorte::Reh => (welt.karte_frei(ort) && welt.bauten.iter().all(|b| abstand(b.ort, ort) > 20.)).then(|| platz(ort)).flatten(),
+        Sorte::Kraehe => {
+            let feld = welt.bauten.iter().filter(|b| b.art == Art::Acker && b.fertig()).min_by(|a, b| abstand(ort, a.ort).total_cmp(&abstand(ort, b.ort)));
+            platz(feld.map_or(ort, |b| b.welt([((t.nr * 3) % 7) as f32 - 3., (t.nr % 5) as f32 - 2.])))
+        }
+        _ => am_haus(t.sorte, welt.bau(t.heim)?, t.nr, t.groesse),
+    }
+}
+
+// Only look for a detour when the direct return is blocked.
+fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<Ort> {
+    let n = (abstand(von, ziel) * 3.).ceil() as usize;
+    if (1..=n).all(|i| {
+        let q = i as f32 / n as f32;
+        frei([von[0] + (ziel[0] - von[0]) * q, von[1] + (ziel[1] - von[1]) * q])
+    }) {
+        return vec![ziel];
+    }
+    let (Some(start), Some(ende)) = (regeln::Land::feld(von), regeln::Land::feld(ziel)) else { return vec![] };
+    let mut her = HashMap::from([(start, start)]);
+    let mut offen = std::collections::VecDeque::from([start]);
+    while let Some(i) = offen.pop_front() {
+        if i == ende {
+            let mut weg = vec![ziel];
+            let mut j = her[&i];
+            while j != start {
+                weg.push(regeln::Land::ort(j));
+                j = her[&j];
+            }
+            return weg;
+        }
+        if her.len() > 4096 {
+            break;
+        }
+        let [x, z] = regeln::Land::ort(i);
+        for p in [[x + 1., z], [x - 1., z], [x, z + 1.], [x, z - 1.]] {
+            let Some(j) = regeln::Land::feld(p) else { continue };
+            if !her.contains_key(&j) && frei(p) {
+                her.insert(j, i);
+                offen.push_back(j);
+            }
+        }
+    }
+    vec![]
+}
+
 struct Tier {
+    hunger: Hunger,
+    napf: Option<Gd<MeshInstance3D>>,
+    flug: f32,
     sorte: Sorte,
     /// The house it belongs to, 0 for the wild ones.
     heim: u32,
@@ -170,6 +288,9 @@ impl Tiere {
         let groesse = if sorte == Sorte::Ochse { 1. } else { g };
         self.wurzel.add_child(&k);
         Some(Tier {
+            hunger: Hunger::neu(sorte, heim, nr),
+            napf: None,
+            flug: 0.,
             sorte,
             heim,
             knoten: k,
@@ -195,6 +316,9 @@ impl Tiere {
         self.herde.retain(|t| {
             let bleibt = t.heim == 0 || v.iter().any(|(h, s, n)| *h == t.heim && *s == t.sorte && *n == t.nr);
             if !bleibt {
+                if let Some(mut ding) = t.napf.clone() {
+                    ding.queue_free();
+                }
                 t.knoten.clone().queue_free();
             }
             bleibt
@@ -212,7 +336,19 @@ impl Tiere {
                 let p = b.tuer();
                 [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.]
             };
-            if let Some(t) = self.tier(s, heim, n, p) {
+            let p = if s == Sorte::Ochse { b.welt([0., 4.8]) } else { p };
+            if let Some(mut t) = self.tier(s, heim, n, p) {
+                if let Some((name, ort)) = am_haus(s, b, n, t.groesse).and_then(|f| f.ding) {
+                    if let Some(mesh) = crate::haeuser::geraet(name) {
+                        let mut ding = MeshInstance3D::new_alloc();
+                        ding.set_mesh(&mesh);
+                        ding.set_position(Vector3::new(ort[0], welt.land.y(ort), ort[1]));
+                        ding.set_rotation(Vector3::UP * b.dreh);
+                        sicht(&ding, 0., 45.);
+                        self.wurzel.add_child(&ding);
+                        t.napf = Some(ding);
+                    }
+                }
                 self.herde.push(t);
             }
         }
@@ -259,8 +395,14 @@ impl Tiere {
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
             let von = t.ort;
+            t.hunger.zeit(t.sorte, zeit);
+            if !nacht && t.noch > 100. {
+                t.noch = 0.;
+            }
             let schur = (t.sorte == Sorte::Schaf).then(|| welt.bau(t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
             if let Some(b) = schur {
+                t.hunger.platz = None;
+                t.hunger.weg.clear();
                 let (_, ziel) = b.werk().unwrap();
                 let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == regeln::Haltung::Scheren && m.traegt.is_none());
                 if schert || abstand(t.ort, ziel) < 0.14 || t.lage.is_none() {
@@ -272,10 +414,10 @@ impl Tiere {
                     self.stelle(t, clip);
                 } else {
                     t.ziel = Some(ziel);
-                    self.lebe(t, welt, &leute, nacht, zeit, schlaege);
+                    self.lebe(t, welt, &leute, nacht, zeit, schlaege, true);
                 }
             } else {
-                self.lebe(t, welt, &leute, nacht, zeit, schlaege);
+                self.lebe(t, welt, &leute, nacht, zeit, schlaege, false);
             }
             if !t.sichtbar {
                 continue;
@@ -308,7 +450,64 @@ impl Tiere {
         self.herde = herde;
         self.gespanne(welt, tempo, dt);
     }
-    fn lebe(&mut self, t: &mut Tier, welt: &Welt, leute: &[(Ort, f32, Wer, u32, bool)], nacht: bool, dt: f32, schlaege: &mut Vec<Schlag>) {
+    fn mahlzeit(&mut self, t: &mut Tier, welt: &Welt, dt: f32) -> bool {
+        if t.hunger.platz.is_none() {
+            if t.hunger.wert < 0.75 || t.hunger.pause > 0. {
+                return false;
+            }
+            let Some(platz) = futterplatz(welt, t) else {
+                t.hunger.pause = 3.;
+                return false;
+            };
+            t.hunger.platz = Some(platz);
+            t.ziel = None;
+            t.eilig = false;
+            t.noch = 0.;
+        }
+        let futter = t.hunger.platz.unwrap();
+        if abstand(t.ort, futter.stand) > 0.105 || t.hoch > 0. {
+            if t.ziel.is_none() {
+                if t.hunger.weg.is_empty() {
+                    t.hunger.weg = match t.sorte {
+                        Sorte::Kraehe | Sorte::Schaf | Sorte::Ochse => vec![futter.stand],
+                        _ => futterweg(t.ort, futter.stand, |p| welt.karte_frei(p)),
+                    };
+                }
+                t.ziel = t.hunger.weg.pop();
+                if t.ziel.is_none() {
+                    t.hunger.platz = None;
+                    t.hunger.pause = 6.;
+                    return false;
+                }
+                t.eilig = t.sorte == Sorte::Hund && abstand(t.ort, futter.stand) > 5.;
+            }
+            return false;
+        }
+        t.ziel = None;
+        t.eilig = false;
+        let dreh = (futter.blick - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        t.blick += dreh.clamp(-3.2 * dt, 3.2 * dt);
+        if dreh.abs() > 0.12 {
+            self.stelle(
+                t,
+                match t.sorte {
+                    Sorte::Katze | Sorte::Kraehe => "sitzen",
+                    _ => "stehen",
+                },
+            );
+            return true;
+        }
+        let clip = match t.sorte {
+            Sorte::Hund | Sorte::Katze | Sorte::Schwein => "fressen",
+            Sorte::Huhn | Sorte::Kraehe => "picken",
+            Sorte::Reh => "aesen",
+            Sorte::Schaf | Sorte::Ochse => "grasen",
+        };
+        self.stelle(t, clip);
+        t.hunger.friss(t.sorte, dt);
+        true
+    }
+    fn lebe(&mut self, t: &mut Tier, welt: &Welt, leute: &[(Ort, f32, Wer, u32, bool)], nacht: bool, dt: f32, schlaege: &mut Vec<Schlag>, schur: bool) {
         if dt <= 0. {
             return;
         }
@@ -336,6 +535,8 @@ impl Tiere {
                     _ => 1.6,
                 };
                 t.ziel = Some([(t.ort[0] + r * w.sin()).clamp(-112., 112.), (t.ort[1] + r * w.cos()).clamp(-112., 112.)]);
+                t.hunger.platz = None;
+                t.hunger.weg.clear();
                 t.eilig = true;
                 t.schreck = if t.sorte == Sorte::Huhn { 1.4 } else { 5. };
                 if t.sorte == Sorte::Huhn && self.z() < 0.4 {
@@ -343,11 +544,22 @@ impl Tiere {
                 }
             }
         }
+        if nacht && t.hunger.platz.take().is_some() {
+            t.hunger.weg.clear();
+            t.ziel = None;
+            t.eilig = false;
+        }
+        if !nacht && !schur && t.schreck <= 0. && self.mahlzeit(t, welt, dt) {
+            return;
+        }
         if let Some(z) = t.ziel {
             let d = [z[0] - t.ort[0], z[1] - t.ort[1]];
             let l = d[0].hypot(d[1]);
             let (geh, renn) = t.sorte.tempo();
-            let start = t.sorte == Sorte::Kraehe && t.clip != "fliegen" && (t.clip != "auffliegen" || t.spieler.get_current_animation_position() < 1.14);
+            if t.sorte == Sorte::Kraehe {
+                t.flug += dt;
+            }
+            let start = t.sorte == Sorte::Kraehe && t.flug < 1.15;
             let v = if start {
                 geh
             } else if t.eilig || t.sorte == Sorte::Kraehe {
@@ -360,7 +572,12 @@ impl Tiere {
                 let soll = (l * 0.47 - 0.716 * t.groesse).min(5.8);
                 t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
             }
-            if l < v * dt + 0.08 {
+            let futter = t.hunger.platz.is_some();
+            if l < v * dt + if futter { 0.005 } else { 0.08 } {
+                if futter {
+                    t.ort = z;
+                }
+                t.flug = 0.;
                 (t.ziel, t.eilig, t.hoch) = (None, false, 0.);
                 t.noch = 0.;
             } else {
@@ -370,10 +587,15 @@ impl Tiere {
                 t.blick += dreh.clamp(-flink * dt, flink * dt);
                 let v = v * (1. - dreh.abs() * 0.45).max(0.1);
                 let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
-                let gast = t.sorte == Sorte::Schaf || t.sorte == Sorte::Kraehe;
+                let gast = matches!(t.sorte, Sorte::Schaf | Sorte::Kraehe | Sorte::Ochse);
                 if gast || welt.karte_frei(n) || !welt.karte_frei(t.ort) {
                     t.ort = n;
                 } else {
+                    if futter {
+                        t.hunger.weg.clear();
+                        t.hunger.platz = None;
+                        t.hunger.pause = 2.;
+                    }
                     (t.ziel, t.noch) = (None, 0.3 + self.z());
                 }
             }
@@ -415,7 +637,7 @@ impl Tiere {
                     t.ziel = if abstand(kurz, [cx, cz]) < 9. && self.z() < 0.8 && welt.karte_frei(kurz) { Some(kurz) } else { um(self, 4., 7.5) };
                     t.noch = 0.5;
                 } else {
-                    self.stelle(t, if z < 0.86 { "picken" } else { "stehen" });
+                    self.stelle(t, "stehen");
                     t.noch = rast(2., 5.);
                 }
             }
@@ -496,7 +718,7 @@ impl Tiere {
                         }
                     }
                 } else {
-                    self.stelle(t, if nacht || z > 0.88 { "stehen" } else { "grasen" });
+                    self.stelle(t, "stehen");
                     t.noch = rast(5., 9.);
                 }
             }
@@ -510,13 +732,12 @@ impl Tiere {
             }
             Sorte::Ochse => {
                 if let Some(b) = heim {
-                    let p = b.welt([1.2, b.art.plan().mass[1] / 2. + 1.6]);
+                    let p = b.welt([0., 4.8]);
                     if abstand(p, t.ort) > 0.7 {
-                        t.ort = p;
-                        t.blick = b.dreh;
+                        t.ziel = Some(p);
                     }
                 }
-                self.stelle(t, if z < 0.6 { "grasen" } else { "stehen" });
+                self.stelle(t, "stehen");
                 t.noch = rast(6., 9.);
             }
             Sorte::Reh => {
@@ -527,7 +748,7 @@ impl Tiere {
                     }
                     t.noch = 1.;
                 } else {
-                    self.stelle(t, if z < 0.72 { "aesen" } else { "aufmerken" });
+                    self.stelle(t, if z < 0.72 { "stehen" } else { "aufmerken" });
                     t.noch = rast(3., 6.);
                 }
             }

@@ -13,14 +13,14 @@ from tierbau import Haltung, Tier
 from voegel import Flug, Vogel
 
 ARTEN = {
-    "hund": ("klein", dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2)),
-    "katze": ("klein", dict(sitzen=3.5, gehen=0.78, liegen=4.3)),
+    "hund": ("klein", dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2, fressen=3.41)),
+    "katze": ("klein", dict(sitzen=3.5, gehen=0.78, liegen=4.3, fressen=3.21)),
     "schaf": ("hof", dict(grasen=4.5, gehen=1.08, stehen=4.1, geschoren_werden=3.47)),
     "ochse": ("hof", dict(stehen=5.1, gehen=1.45, grasen=4.85)),
-    "schwein": ("hof", dict(stehen=3.41, gehen=0.89, wuehlen=2.86, grasen=3.3)),
+    "schwein": ("hof", dict(stehen=3.41, gehen=0.89, wuehlen=2.86, grasen=3.3, fressen=3.76)),
     "reh": ("wild", dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82)),
     "huhn": ("", dict(stehen=2.7, picken=1.71, gehen=0.73, flattern=1.42)),
-    "kraehe": ("", dict(sitzen=3.14, auffliegen=1.15, fliegen=0.57)),
+    "kraehe": ("", dict(sitzen=3.14, picken=2.21, auffliegen=1.15, fliegen=0.57)),
 }
 
 
@@ -35,7 +35,7 @@ class Vierbeiner(Tier):
         self.h = self.ort[14, 1]
         self.bogen = 0
         self.tief = 0
-        if art in ("schwein", "schaf", "ochse", "reh"):
+        if "nase" in self.daten:
 
             def hoehe(x):
                 p = self.ort[4] - 0.164 * self.h * Y
@@ -81,11 +81,14 @@ class Gang(Haltung):
         sitzt = name == "sitzen"
         liegt = name == "liegen"
         katze = f.art == "katze"
-        grast = name in ("grasen", "aesen", "wuehlen")
+        grast = name in ("grasen", "aesen", "wuehlen","fressen")
         senken = weich(u / 0.235) * weich((1 - u) / 0.211) if grast else 0.0
         weide = senken * (0.98 + 0.019 * sin(4 * a) - 0.108 * max(0, sin(2 * a + 0.41)) ** 6)
         if name == "wuehlen":
             weide = senken * (0.91 + 0.079 * sin(3 * a + 0.26))
+        if name=="fressen":
+            weide = senken*(.944+.023*sin(5*a)-.074*max(0,sin(2*a+.63))**6)
+            if f.art=="schwein": weide*=.684
         ruhen = sin(pi * u) ** 2 if liegt else 0.0
         atem = sin(a + 0.28 * sin(a))
         ruf = (
