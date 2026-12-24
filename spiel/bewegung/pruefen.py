@@ -7,8 +7,9 @@ from math import degrees
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
+from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
-from geraete import Werk, ausruestung
+from geraete import LOECHER, Werk, ausruestung
 
 
 def laenge(a):
@@ -55,6 +56,7 @@ def pruefen(pfad, infos, figuren, griff=None):
     ergebnis = {}
     treffer = {}
     paar = {}
+    dieb = {}
     assert set(infos) == {a["name"] for a in d["animations"]}
     for a in d["animations"]:
         name = a["name"]
@@ -88,20 +90,44 @@ def pruefen(pfad, infos, figuren, griff=None):
         if c["schleife"]:
             luecke = max(laenge(p[-1] - p[0]).max(), laenge(r[-1] - r[0]).max())
         if griff is None:
+            if tat == "fliehen":
+                for i in (14, 18, 23, 28):
+                    v = f.vater[i]
+                    assert laenge(p[:, i] - p[:, v] - r[:, v] @ f.lokal[i]).max() < 0.001
             ergebnis[name] = [tierfuss(f, tat, c, t, p), luecke]
             continue
         fuss = hand = 0.0
-        if c["tempo"]:
+        if tat in LEITER:
+            vorzeichen = -1 if tat == "absteigen" else 1
+            wurzel = vorzeichen * t * c["tempo"]
+            assert abs(wurzel[-1] * vorzeichen - 0.60) < 1e-6
+
+            def abstand(i, versatz, phase):
+                q = (wurzel / 0.60 + phase) % 1
+                welt = p[:, i] + r[:, i] @ versatz + wurzel[:, None] * HOLM
+                welt[:, 0] = 0
+                ziel = np.round((welt @ HOLM) / 0.30)[:, None] * 0.30 * HOLM
+                return laenge(welt - ziel)[q <= 0.58].max()
+
+            for phase, i, j in [(0, 23, 10), (0.5, 27, 17)]:
+                fuss = max(fuss, abstand(i, [0, -f.sohle - 0.018, 0.117 * f.mass], phase))
+                hand = max(hand, abstand(j, griff(f, j)[0], phase + 0.5))
+            print(name, "Sprossen Fuß/Hand [mm]", round(1000 * fuss, 2), round(1000 * hand, 2))
+        elif c["tempo"]:
             weg = c["tempo"] * c["dauer"]
             stand = 0.36 if tat in ("rennen", "fangen") else 0.59
             for s, i in [(1, 23), (-1, 27)]:
                 phase = (t / c["dauer"] + (0.5 if s == -1 else 0)) % 1
                 # Check the heel, flat sole and toe against their planted positions.
-                for a0, a1, z in [
-                    (0, 0.094, -0.046),
-                    (0.094, stand - 0.126, 0.0),
-                    (stand - 0.126, stand, 0.142),
-                ]:
+                for a0, a1, z in (
+                    [(0, stand, 0.142)]
+                    if tat.startswith("schleichen")
+                    else [
+                        (0, 0.094, -0.046),
+                        (0.094, stand - 0.126, 0.0),
+                        (stand - 0.126, stand, 0.142),
+                    ]
+                ):
                     k = (phase >= a0) & (phase <= a1)
                     punkt = np.array([0.0, -f.sohle, z * f.mass])
                     x = p[k, i] + r[k, i] @ punkt
@@ -135,12 +161,29 @@ def pruefen(pfad, infos, figuren, griff=None):
                 if tat.startswith("sturz"):
                     stand &= np.array([abs(v.fall) < 0.01 for v in folgen])
                 fuss = max(fuss, laenge(p[stand, i] - ziel[stand]).max())
+        elif tat == "erwischt":
+            stand = ((t > 0.205) & (t < 0.27)) | ((t > 0.736) & (t < 0.865))
+            for s, i in [(1, 23), (-1, 27)]:
+                fuss = max(fuss, laenge(p[stand, i] - [s * 0.104, f.sohle, s * 0.211]).max())
         elif tat not in ("liegen", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
         if tat == "kind_an_hand":
             j = 17 if art == "kind" else 10
             paar[art] = p[:, j] + r[:, j] @ griff(f, j)[0]
-        if c["geraet"]:
+        if name in ("mann_rennen", "mann_schleichen_last", "mann_erwischt"):
+            dieb[tat] = (p[[0, -1]], r[[0, -1]])
+        if c["geraet"] == "sack":
+            k = t <= 0.35 if tat == "erwischt" else slice(None)
+            hand = laenge(p[k, 17] + r[k, 17] @ griff(f, 17)[0] - p[k, 37]).max()
+            if tat == "erwischt":
+                from dieb import MITTE
+
+                mitte = p[:, 37] + r[:, 37] @ MITTE
+                sack = Werk(None, "sack")
+                ausruestung(sack)
+                boden = (r[:, 37, 1] @ np.array(sack.p).T).min(axis=1) + p[:, 37, 1]
+                assert boden.min() > -0.004 and abs(boden[-1]) < 0.003 and mitte[-1, 2] < -0.75
+        elif c["geraet"] and tat not in LEITER:
             h = 10 if c["hand"] == "links" else 17
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
@@ -149,11 +192,40 @@ def pruefen(pfad, infos, figuren, griff=None):
             hand = laenge(punkt - ziel).max()
             if tat == "wache_stehen":
                 assert np.max(np.abs(ort[:, 1] - 0.63 * rot[:, 1, 1])) < 0.001
-            if tat == "decken":
+            if tat == "musizieren":
+                mesh = next(x for x in d["meshes"] if x["name"] == art + "0_0")["primitives"][0]
+                v, j, w = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
+                for h, gruppe in [(10, LOECHER[4:]), (17, LOECHER[:4])]:
+                    k = ((j == h + 1) * w + (j == h + 2) * w).sum(axis=1) > 0.38
+                    lokal = v[k, None] - f.ort[j[k]]
+                    for a in range(0, len(t), 20):
+                        haut = (w[k, :, None] * (p[a, j[k]] + (r[a, j[k]] @ lokal[..., None])[..., 0])).sum(
+                            axis=1
+                        )
+                        for loch in gruppe:
+                            assert laenge(haut - ort[a] - rot[a] @ [0, loch, 0.022]).min() < 0.012
+            if tat == "tragen_eimer":
+                for i, x in [(34, -0.32), (35, 0.94)]:
+                    assert laenge(p[:, i] - ort - rot @ [x, 0, -0.127]).max() < 0.002
+                    assert np.ptp(r[:, i, 2, 1]) > 0.13
+            if tat in DACH:
+                for i in [22, 26]:
+                    assert np.abs(p[:, i] @ NORMAL - 0.08 * f.mass).max() < 0.001
+                    assert laenge(p[:, i] - p[0, i]).max() < 0.001
+                if tat == "decken_2":
+                    k = t < 0.88 * c["dauer"]
+                    hand = max(hand, laenge(p[k, 10] + r[k, 10] @ griff(f, 10)[0] - p[k, 36]).max())
                 for zeitpunkt in c["treffer"]:
                     k = np.searchsorted(t, zeitpunkt)
-                    ecke = ort[k] + rot[k] @ [0, 0.3485, 0.0655]
-                    assert abs(ecke[1] - 0.05 * f.mass) < 0.001
+                    bahn = ort[k] + rot[k] @ [0, 0.31, 0.093]
+                    assert abs(bahn @ NORMAL - 0.019) < 0.001
+                    if tat == "decken_2":
+                        lokal = r[k, 36].T @ (bahn - p[k, 36])
+                        assert (
+                            -0.178 < lokal[0] < 0.018
+                            and abs(lokal[1] + 0.019) < 0.001
+                            and abs(lokal[2]) < 0.143
+                        )
             if tat in ("schuss", "bogen_stehen"):
                 bogen = p[:, 10] + r[:, 10] @ c["zusatz"]["ort"]
                 # Nock and shaft stay next to the grip until release.
@@ -219,7 +291,14 @@ def pruefen(pfad, infos, figuren, griff=None):
         gelenk = max(beugung(10), beugung(17))
         spruenge = Rotation.from_matrix((r[1:] @ r[:-1].transpose(0, 1, 3, 2)).reshape(-1, 3, 3)).magnitude()
         sprung = degrees(spruenge.max())
+        if tat.startswith("schleich") or tat == "erwischt":
+            print(name, "Fuß/Griff [mm]", round(1000 * fuss, 2), round(1000 * hand, 2))
         ergebnis[name] = [fuss, hand, luecke, knie, ellen, gelenk, sprung]
+    if "erwischt" in dieb:
+        for index, ziel in [(0, "schleichen_last"), (1, "rennen")]:
+            if ziel in dieb:
+                for a, vergleich in zip(dieb["erwischt"], dieb[ziel]):
+                    assert np.allclose(a[index, :31], vergleich[0, :31], atol=1e-5)
     if paar:
         for art in ("mann", "frau"):
             abstand = laenge(paar[art] - paar["kind"] - [0.585, 0, 0]).max()

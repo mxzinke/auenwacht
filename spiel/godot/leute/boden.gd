@@ -2,7 +2,7 @@ extends SkeletonModifier3D
 
 # During the 280 ms crossfade, transfer support one foot at a time.
 const DAUER := .28
-const BERUFE := ["stehen","stehen_2","faellen","hacken","saegen","haemmern","schmieden","graben","angeln","heben","ablegen","jaeten","kneten","schoepfen","saeen","sicheln","fegen","verkaufen","decken","strecken","anstossen","musizieren","jonglieren"]
+const BERUFE := ["stehen","stehen_2","faellen","hacken","saegen","haemmern","schmieden","graben","angeln","heben","ablegen","jaeten","kneten","schoepfen","saeen","sicheln","fegen","verkaufen","strecken","anstossen","musizieren","jonglieren"]
 var spieler: AnimationPlayer
 var art: String
 var clip := ""

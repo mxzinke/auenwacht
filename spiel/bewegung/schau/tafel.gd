@@ -47,7 +47,12 @@ func reihe() -> void:
     stand.add_child(ding)
     ding.position=auswahl[name]
     ding.rotation.y=-.36 if name!="horn" else 1.24
-    if name=="wasserjoch": ding.scale=Vector3.ONE*.57
+    if name=="wasserjoch":
+      ding.scale=Vector3.ONE*.57
+      for x in [-.32,.94]:
+        var eimer:=werkzeug.find_child("haengeeimer",true,false).duplicate() as Node3D
+        ding.add_child(eimer)
+        eimer.position=Vector3(x,0,-.127)
   await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_jpg(aus+"ausruestung.jpg",.97)
   stand.free()

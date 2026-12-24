@@ -13,6 +13,7 @@ EISEN = (91, 101, 110)
 STAHL = (186, 196, 201)
 SEIL = (193, 149, 91)
 X, Y, Z = np.eye(3)
+LOECHER = (-0.038, -0.019, 0, 0.019, 0.123, 0.143, 0.167)
 
 
 class Werk:
@@ -243,7 +244,12 @@ ZUSATZ = {
     "ball_rot": "Mittelpunkt",
     "ball_blau": "Mittelpunkt",
     "ball_gelb": "Mittelpunkt",
+    "sack": "Knoten am Griff, -Z zum Bauch",
     "wasserjoch": "+X quer, zweiter Griff bei +0,62 m",
+    "haengeeimer": "Drehpunkt am Joch, -Y Seil",
+    "schindel": "Griff am rechten Rand, +Z zum First, +Y Oberseite",
+    "schindelbund": "Quer über der rechten Schulter, +Y Oberseite",
+    "beutel": "Gürteltasche, +Y Öffnung",
     "bogen": "+Y Wurfarm, Sehnenkerben (0, ±0.67, -0.193)",
     "pfeil": "+Z Spitze, Ursprung an der Nocke",
     "krug": "+X Gefäß, +Y Öffnung",
@@ -338,9 +344,9 @@ def ausruestung(w):
         w.stab(-0.112 * Y, 0.321 * Y, 0.016, HOLZ, 0.023)
         for h in [-0.108, 0.085, 0.299]:
             w.stab(h * Y, (h + 0.016) * Y, 0.023, MESSING)
-        for i in range(7):
-            p = (-0.05 + 0.037 * i) * Y
-            w.stab(p, p + 0.021 * Z, 0.005, (56, 36, 23), n=7)
+        for h in LOECHER:
+            p = h * Y
+            w.stab(p, p + 0.022 * Z, 0.005, (56, 36, 23), n=7)
         w.stab(0.319 * Y, 0.344 * Y, 0.026, HELL, 0.009)
     elif name == "apfel":
         w.rund(0.051 * Y, [0.054, 0.05, 0.052], (180, 51, 26))
@@ -356,6 +362,49 @@ def ausruestung(w):
             10,
         )
         w.stab(-0.006 * Y, 0.006 * Y, 0.055, HELL, n=14)
+    elif name == "sack":
+        # Uneven linen folds, tied neck and stitched side.
+        leinen = (150, 113, 68)
+        ringe = [
+            (0.073, 0.012, 0.059),
+            (0.026, 0.002, 0.033),
+            (-0.012, 0, 0.026),
+            (-0.047, 0.005, 0.033),
+            (-0.109, 0.011, 0.061),
+            (-0.203, -0.006, 0.076),
+            (-0.258, -0.022, 0.068),
+            (-0.325, -0.05, 0.136),
+            (-0.405, -0.086, 0.178),
+            (-0.521, -0.097, 0.19),
+            (-0.634, -0.099, 0.185),
+            (-0.694, -0.104, 0.146),
+            (-0.704, -0.104, 0.003),
+        ]
+
+        def falte(i, j):
+            z, y, r = ringe[i]
+            a = tau * j / 24
+            stoff = 1 + (0.173 if i < 7 else 0.048) * sin(7 * a + 0.47 * i) + 0.043 * cos(3 * a - 0.297 * i)
+            return np.array(
+                [1.051 * r * stoff * cos(a), y + 0.929 * r * stoff * sin(a), z + 0.009 * sin(3 * a + i)]
+            )
+
+        w.flaeche([falte(0, j) for j in range(24)], RINDE)
+        for i in range(len(ringe) - 1):
+            for j in range(24):
+                w.flaeche(
+                    [falte(i, j), falte(i + 1, j), falte(i + 1, j + 1), falte(i, j + 1)],
+                    leinen,
+                    0.95 + 0.095 * sin(j * 1.94 + i * 0.459),
+                )
+            if i >= 6:
+                for j in [0, 12]:
+                    w.stab(falte(i, j), falte(i + 1, j), 0.005, RINDE, n=5)
+        for i in range(4):
+            z = -0.227 - 0.013 * i
+            w.stab(z * Z - 0.016 * Y, (z - 0.012) * Z - 0.017 * Y, 0.079 - 0.002 * i, SEIL, n=16)
+        w.stab(-0.246 * Z - 0.089 * Y, -0.348 * Z - 0.201 * Y, 0.011, SEIL)
+        w.stab(-0.246 * Z - 0.089 * Y, -0.267 * Z - 0.174 * Y, 0.01, SEIL)
     elif name == "wasserjoch":
         mitte = 0.31 * X - 0.127 * Z
         # The middle of the yoke follows the nape, behind the neck.
@@ -365,18 +414,41 @@ def ausruestung(w):
                 return mitte + j * 0.065 * X - 0.239 * max(0, 1 - (j / 4) ** 2) ** 1.5 * Z
 
             w.stab(bogen(i), bogen(i + 1), 0.033, HOLZ)
-        eimer = Werk(None, "eimer")
-        ausruestung(eimer)
         for s in [-1, 1]:
             p = mitte + s * 0.63 * X
-            w.stab(p, p - 0.415 * Y, 0.013, SEIL)
             w.stab(p, p - 0.064 * Y, 0.023, RINDE)
             w.stab(p, p - s * 0.32 * X + 0.127 * Z, 0.023, HOLZ)
             w.stab(p - s * 0.32 * X + 0.127 * Z, p - s * 0.32 * X, 0.018, RINDE)
-            w.i.extend(np.array(eimer.i) + len(w.p))
-            w.p.extend(np.array(eimer.p) + p - 0.415 * Y)
-            w.c.extend(eimer.c)
-            w.n.extend(eimer.n)
+    elif name == "haengeeimer":
+        eimer = Werk(None, "eimer")
+        ausruestung(eimer)
+        w.stab(0 * Y, -0.415 * Y, 0.013, SEIL)
+        w.i.extend(np.array(eimer.i) + len(w.p))
+        w.p.extend(np.array(eimer.p) - 0.415 * Y)
+        w.c.extend(eimer.c)
+        w.n.extend(eimer.n)
+    elif name == "schindel":
+        w.brett(-0.08 * X - 0.0285 * Y, [0.196, 0.019, 0.286], HELL)
+        for x in [-0.123, -0.071, -0.042]:
+            w.stab(x * X - 0.019 * Y - 0.137 * Z, x * X - 0.019 * Y + 0.102 * Z, 0.0015, HOLZ)
+    elif name == "beutel":
+        w.rund(-0.044 * Y, [0.132, 0.124, 0.119], RINDE)
+        w.stab(0.043 * Y, 0.072 * Y, 0.116, HOLZ, 0.127)
+        w.stab(0.072 * Y, 0.074 * Y, 0.114, (58, 36, 21))
+        w.stab(0.021 * Y, 0.033 * Y, 0.118, SEIL)
+    elif name == "schindelbund":
+        for i in range(7):
+            w.brett(
+                (i - 3) * 0.024 * Y + 0.014 * sin(4 * i) * Z, [0.207, 0.023, 0.386], HELL if i % 2 else HOLZ
+            )
+        for z in (-0.11, 0.106):
+            for s in (-1, 1):
+                w.stab(z * Z + s * 0.084 * Y - 0.108 * X, z * Z + s * 0.084 * Y + 0.108 * X, 0.009, SEIL)
+                w.stab(z * Z + s * 0.106 * X - 0.084 * Y, z * Z + s * 0.106 * X + 0.084 * Y, 0.009, SEIL)
+        for x in (-0.065, 0.069):
+            w.stab(x * X - 0.071 * Y + 0.124 * Z, x * X - 0.045 * Y + 0.386 * Z, 0.017, RINDE)
+            w.stab(x * X - 0.045 * Y + 0.386 * Z, x * X - 0.354 * Y + 0.339 * Z, 0.017, RINDE)
+            w.stab(x * X - 0.354 * Y + 0.339 * Z, x * X - 0.139 * Y + 0.014 * Z, 0.017, RINDE)
     elif name == "bogen":
         w.stab(-0.096 * Y, 0.096 * Y, 0.022, RINDE)
         for s in (-1, 1):

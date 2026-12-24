@@ -5,11 +5,16 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from alltag import ALLTAG, leben
+from bau import DACH, LEITER, bauen
+from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
 from kampf import KAMPF, gefecht, sturz
 
 NEU = {
     **ALLTAG,
+    **LEITER,
+    **DIEB,
+    **DACH,
     "kneten": (2.42, 0, "nudelholz", "arme"),
     "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
     "winken": (2.45, 0),
@@ -62,7 +67,16 @@ AUCH_KIND = {
     "huepfen",
     "fangen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | {"heben", "ablegen", "aufstehen", "hinsetzen", "sturz", "sturz_2"}
+EINMAL = KAMPF - {"kampf_stehen"} | {
+    "erwischt",
+    "lachen",
+    "heben",
+    "ablegen",
+    "aufstehen",
+    "hinsetzen",
+    "sturz",
+    "sturz_2",
+}
 
 
 class Folge:
@@ -79,6 +93,12 @@ class Folge:
         def hand(s, x, y, z, r=None):
             self.hand[s] = (np.array([x, y, z]), r)
 
+        if name in DIEB:
+            dieb(self, name, t, u, hand)
+            return
+        if name in LEITER or name in DACH:
+            bauen(self, name, t, u, m, hand)
+            return
         if name == "bogen_stehen":
             gefecht(self, "schuss", 0.0, 0.0, m, hand)
             self.kopf = (-0.098 + 0.211 * sin(a), 0.204 + 0.051 * sin(2 * a))

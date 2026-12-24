@@ -195,3 +195,44 @@ Alle 31 Tierclips wurden mit `DREI=1` auf der Vulkan-GPU neu aufgenommen. Es gib
 Größter Versatz der Stützpunkte beim Laufen **6,66 mm** bei 20 mm Grenze. Die Schleifenlücke bleibt unter 0,00001. Beim ersten Importtest sackte die vordere Pfote vom Gehen ins Liegen bis 74,38 mm unter den Boden. `tierboden.gd` korrigiert solche Fälle über die beiden vorgelagerten Gelenke. Godot sortiert Teile des Tiergestells beim Import um. Deshalb sucht der Modifikator die Knochen über ihre Namen. Eine erste Fassung mit den Indizes der Quelldatei hob beim Ochsen den Hals an und wurde verworfen.
 
 `schau/tierwechsel.gd` prüft 136 Übergänge an 2.584 Zeitpunkten mit 0,30 s Überblendung im importierten AnimationPlayer. Das tiefste Zehengelenk lag 12,50 mm über der Bodenebene. Kein geprüftes Gelenk lag unter der Ebene. Die Probe prüft die Gelenkhöhe, weder die Felloberfläche noch den horizontalen Schlupf bei einem Richtungswechsel. Zusätzlich als Bildfolge geprüft wurden Hund vom Gehen zum Liegen und vom Liegen zum Sitzen, Katze vom Sitzen zum Liegen, Schaf vom Stand zum Grasen, Ochse vom Grasen zum Stand und Reh vom Gehen zum Äsen.
+
+## Fünfte Runde · Leiter, Dach und Dorf
+
+Die Nahprobe zeigt zehn Bewegungsphasen je Clip in zwei Blickrichtungen auf der Intel HD Graphics P530 mit Vulkan und Godot 4.8. Bei Leiter und Dach blickt die erste Kamera schräg von hinten auf die Arbeit. Das Profil zeigt die Lage zur Arbeitsfläche. Beim Reh beträgt der Kameraabstand drei Meter. Die Sichtprüfung bezieht sich auf die Kontaktbögen und ausgewählte größere Einzelbilder. Die Messung im GLB erfasst auch Zwischenbilder.
+
+| Clip | Figuren | Einsatz und Ergebnis |
+|---|---|---|
+| `steigen` | M F | Baustelle. Wechselseitiges Umgreifen und Abheben über die nächste Sprosse sichtbar. Kontaktprüfung bestanden. Die Knie weichen bei hohem Tritt weit nach außen aus. |
+| `absteigen` | M F | Rückweg vom Dach. Die Person schaut über die rechte Schulter nach unten. Hände bleiben beim Absenken an den Sprossen. Kontaktprüfung bestanden. |
+| `steigen_last` | M F | Schindeltransport. Der Bund liegt mit zwei Schlaufen über der rechten Schulter. Der Oberkörper lehnt weiter vor, beide Hände bleiben frei für die Leiter. Sprossenprüfung bestanden. Die Schlaufen sind starr. |
+| `decken` | M F | Dach mit 45° Neigung. Drei Schläge. Beide Knie stützen, die Schienbeine folgen dem Dach. In der ersten Probe ragte der Rock durch die Fläche. Nach Korrektur der beiden Stoffbahnen ist der Saum im Profil über dem Dach. Der Hammer trifft mit der Bahn. |
+| `decken_2` | M F | Die linke Hand holt die Schindel aus der Tasche, legt sie an und korrigiert die Lage. Zwei Schläge auf die Oberseite. Das Handgelenk folgt jetzt dem Unterarm. Nach dem Lösen verschwindet die Schindel in der Dachfläche und wird im Beutel zurückgesetzt. Der Clip baut keine dauerhafte Dachhaut. |
+| `sitzen_trinken` | M F | Schankbank. Der Krug kippt zum Mund, der Kopf folgt dem Schluck, die zweite Hand bleibt am Knie. Die genaue Berührung der Lippen wurde nicht gemessen. |
+| `sitzen_reden` | M F | Bank. Blick, Schulter und offene Hand wenden sich dem Nachbarn links zu. Die Füße bleiben stehen. |
+| `lachen` | M F | Stehende Gäste. Erst Kopf zurück, dann mehrmals zusammenziehen und die Hände zum Bauch führen. Einmalig. Die Gesichter haben keine eigene Mimik. |
+| `zeigen` | M F | Wegauskunft. Blick vor der Hand zum Ziel und kurz zurück. Arm in die Ferne gestreckt. Die Geste nutzt die ganze Hand, da die vier Finger eine gemeinsame Kette bilden. |
+| `tragen_eimer` | M F | Brunnenweg. Die Eimer pendeln versetzt unter den beiden Aufhängungen. Der Erzeuger prüft beide Drehpunkte mit 2 mm Toleranz. Joch und Eimer haben getrennte Anbauten. |
+| `musizieren` | M F | Bühne. Fingergruppen um die Flöte gelegt, sieben Löcher unter den Fingerflächen. Der Test sucht an jedem Loch den nächsten gewichteten Hautpunkt der zugehörigen Fingergruppe am ersten Modell der höchsten Detailstufe. Höchstens 12 mm bei den geprüften Stichproben. Kein unabhängiges Greifen einzelner Töne. |
+| `reh_fliehen` | Reh | Wald. Der tiefere Rumpf, das kürzere Sprungmaß und die geänderte Vorderfußstellung beheben das Überstrecken. Schulter- und Hüftursprünge bleiben im Flug und im Stand unter 1 mm von der Bindeposition relativ zum Elternknochen. 0,526 s bei 4,55907 m/s. |
+
+### Kontakte
+
+Die Leiterprobe mit 0,30 m Sprossenabstand bei 72° bewegt die Leiter unter der ortsfesten Figur. In der Stützphase wird der Schuhpunkt unter dem Ballen bzw. die Griffmitte mit der nächstgelegenen Sprossenachse verglichen. Im GLB beträgt die größte Abweichung am Fuß **0,61 mm**, an der Hand **0,94 mm**. In der Probe nach dem Godot-Import liegt sie über alle sechs Clips bei **3,94 mm** für Hand und Fuß zusammen. Der Grenzwert ist jeweils 20 mm. Die Probe erfasst keine vollständige Kollision mit den Holmen.
+
+Für beide Dachclips werden die ortsfesten Kniezentren und die Hammerbahn gegen die 45°-Ebene geprüft. Grenzwert 1 mm. Die Zentren liegen im Abstand von 80 mm beim Mann und 71,2 mm bei der Frau über der Ebene. Bei `decken_2` müssen die Treffer auch innerhalb der beweglichen Schindel liegen. Die Arbeitsfläche wurde mit einfachen Prüfbrettern aufgebaut.
+
+### Diebe
+
+| Clip | Einsatz und Ergebnis |
+|---|---|
+| `mann_schleichen` | Geduckter Gang auf den Ballen. Gegensinniger Armschwung vor dem Körper und seitlicher Blickwechsel. Größter Versatz des belasteten Ballens 1,74 mm. |
+| `mann_schleichen_last` | Derselbe Gang mit Beute über der rechten Schulter und kleinerer Kopfdrehung. 1,74 mm am Ballen und 0,05 mm am Griff. |
+| `mann_erwischt` | Zusammenfahren, Sprung, Loslassen bei 0,35 s und Landung vor dem Davonlaufen. Der Sack fällt hinter die Figur und federt einmal nach. Der Test prüft die Unterkante am tatsächlichen Sacknetz sowie alle 31 Körperknochen beim Anschluss an die Anfangsposen von `mann_schleichen_last` und `mann_rennen`. Größter Griffversatz bis zum Loslassen 5,05 mm. Der Standtest in den beiden Zeitfenstern vor und nach dem Sprung ergibt 5,38 mm. |
+
+Die Nahprobe der drei Diebesclips wurde mit der Räubertracht und der ersten Männertracht wiederholt. In der ersten Fassung blieb die rechte Hand beim Sprung zu tief. Jetzt folgen beide Arme dem Sprung nach oben. Der Sack bekam Falten, eine längere Naht und eine abgebundene Öffnung. Er bleibt nach dem Aufprall formstabil. Am gebeugten Räuber war unter dem Gürtel helles Hemd sichtbar. Die Korrektur betrifft nur den Stoff unter dem Gürtel.
+
+### Import und Filme
+
+Der separate Test in Godot 4.8 hat 169 Personenclips und 31 Tierclips geladen. 3.572 Personenwechsel an 62.980 Messpunkten bestanden, einschließlich der Wechsel zwischen den beiden Dachclips und zwischen den Bankhaltungen. Der größte gemessene Fußversatz lag bei 13,13 mm von `mann_sitzen_trinken` zu `mann_sitzen`. Der kleinste Abstand der Armachse zum Rumpfprüfkörper lag bei 4,03 mm. Der vorherige ebene Berufswechsel zwischen Gehen und Dacharbeit ist entfallen. Die Probe verifiziert keine durchgehende Bewegung vom obersten Leitertritt auf das Dach.
+
+Die 136 Tierwechsel an 2.584 Messpunkten bestanden. Der niedrigste Zehenknochen lag 12,50 mm über dem Boden. Als Bildfolgen wurden außerdem `frau_sitzen_zu_sitzen_reden`, `mann_sitzen_reden_zu_sitzen_trinken` und `mann_erwischt_zu_rennen` geprüft. Die Wechselprobe blendet das neue Gerät beim Wechsel ein. Der Krug erscheint dabei direkt an der Hand. Alle 200 Kontaktbögen und 15.456 Einzelbilder der Grundauswahl liegen unter `schau/ausgabe/`. Alle 200 MP4-Dateien wurden mit ffmpeg fehlerfrei dekodiert.

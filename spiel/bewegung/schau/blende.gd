@@ -15,6 +15,7 @@ var dt := 1./60.
 var messung := false
 var gesehen := 0
 var start: Vector3
+var sprossenfehler:=0.
 var handweg := 0.
 var letzte: Array[Vector3]
 var eng := 10.
@@ -42,6 +43,8 @@ func messen():
     s=figur.get_node(art).find_children("*","Skeleton3D",true,false)[0]
     s.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
     var m=s.get_node("Standbein")
+    if typ!="kind":
+      for name in ["steigen","absteigen","steigen_last"]: sprossen(name)
     m.modification_processed.connect(lesen)
     for ziel in m.BERUFE:
       if art+"_"+ziel not in daten: continue
@@ -55,6 +58,11 @@ func messen():
       test("stehen","kind_an_hand",phase)
       test("kind_an_hand","stehen",phase)
       if art!="kind":
+        for sitz in ["sitzen_trinken","sitzen_reden"]:
+          test("sitzen",sitz,phase)
+          test(sitz,"sitzen",phase)
+        test("decken","decken_2",phase)
+        test("decken_2","decken",phase)
         test("bogen_stehen","schuss",phase)
         for halt in ["wache_stehen","bogen_stehen"]:
           test(halt,"wachgang",phase)
@@ -74,7 +82,8 @@ func messen():
     m.modification_processed.disconnect(lesen)
   print("Übergänge ",testzahl," Messpunkte ",gesehen," Fuß ",maximum," ",schlimm," Rumpf ",eng," ",tief)
   print("Bogen, größter Handweg pro Bild ",handweg)
-  quit(1 if handweg>.02 or gesehen!=erwartet or erwartet==0 or maximum>.02 or eng<0 else 0)
+  print("Größter Abstand zur Sprosse [mm] ",sprossenfehler*1000.)
+  quit(1 if sprossenfehler>.02 or handweg>.02 or gesehen!=erwartet or erwartet==0 or maximum>.02 or eng<0 else 0)
 
 func test(a:String,b:String,phase:float,tempo:=1.):
   von=a
@@ -150,3 +159,25 @@ func lesen():
     for k in range(-3,6):
       var p:=a.lerp(b,k*.2) if k>=0 else a.lerp(c,-k/6.)
       abstand=minf(abstand,p.distance_to(Geometry3D.get_closest_point_to_segment(p,unten,oben))-.145*mass)
+
+func sprossen(name: String) -> void:
+  var clip:=art+"_"+name
+  var holm:=Vector3(0,sin(deg_to_rad(72.)),cos(deg_to_rad(72.)))
+  var sohle:=Vector3(0,-.08672-.018,.117) if art=="mann" else Vector3(0,-.08062-.018,.117*.89)
+  sp.play(clip,0.)
+  for i in 241:
+    var t:float=daten[clip].dauer*i/240.
+    var weg:float=t*daten[clip].tempo*(-1 if name=="absteigen" else 1)
+    sp.seek(t,true)
+    for seite in ["l","r"]:
+      var griff:Array=daten[art+("_essen" if seite=="l" else "_haemmern")].ort
+      for bein in [false,true]:
+        var phase:=fposmod(weg/.6+(.5 if (seite=="l")!=bein else 0.),1.)
+        if phase>.58: continue
+        var k:=s.find_bone(art+("_foot_" if bein else "_hand_")+seite)
+        var ort:=sohle if bein else Vector3(griff[0],griff[1],griff[2])
+        var punkt:=s.get_bone_global_pose(k)*ort+holm*weg
+        punkt.x=0.
+        var ziel:=holm*roundf(punkt.dot(holm)/.30)*.30
+        sprossenfehler=maxf(sprossenfehler,punkt.distance_to(ziel))
+  sp.stop()

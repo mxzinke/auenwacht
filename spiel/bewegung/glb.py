@@ -105,9 +105,10 @@ class Figur:
         self.vater = np.array([self.namen.index(k["parent"]) if i else -1 for i, k in enumerate(knochen)])
         alt = np.array([k["head"] for k in knochen])
         if art != "kind":
-            self.namen.extend(["ball_rot", "ball_blau", "ball_gelb"])
-            self.vater = np.r_[self.vater, [0, 0, 0]]
-            alt = np.vstack([alt, np.zeros((3, 3))])
+            zusatz = ["ball_rot", "ball_blau", "ball_gelb", "eimer_r", "eimer_l", "schindel", "beute"]
+            self.namen.extend(zusatz)
+            self.vater = np.r_[self.vater, np.zeros(len(zusatz), dtype=int)]
+            alt = np.vstack([alt, np.zeros((len(zusatz), 3))])
         mass = np.full_like(alt, 2.0)
         # Shorter legs, narrower shoulders and proportionally larger cranium.
         if art == "kind":
@@ -195,6 +196,11 @@ class Figur:
                     p[taille, 2] *= 0.84
                     p[taille, 0] *= 0.88
                 if rolle == "raeuber":
+                    # Tuck the shirt under the belt when the hips fold.
+                    taille = (teil == 1) & (p[:, 1] < 0.505) & (abs(p[:, 0]) < 0.092)
+                    p[taille, 0] *= 0.82
+                    p[taille, 2] *= 0.74
+                    p[teil == 3, 2] *= 1.062
                     rand = teil == 23
                     x, y, z = p[rand].T
                     p[rand, 1] += np.clip((0.372 - y) * 1.12, 0, 0.044) * (
@@ -241,6 +247,8 @@ class Figur:
                     rand = stoff & (pos[:, 1] < 0.225)
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
+                if rolle == "raeuber":
+                    farben[taille[ids]] = [0.26, 0.159, 0.098]
                 farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
                 mesh = datei.netz(
                     name,

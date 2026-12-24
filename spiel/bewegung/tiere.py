@@ -66,7 +66,7 @@ class Vierbeiner(Tier):
         return index, dict(POSITION=d["p"][ids], NORMAL=n, TEXCOORD_0=uv, JOINTS_0=d["j"][ids], WEIGHTS_0=w)
 
     def weg(self, name):
-        return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "rennen": 3.35, "fliehen": 3.84}.get(
+        return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "rennen": 3.35, "fliehen": 2.85}.get(
             name, 0
         )
 
@@ -99,6 +99,8 @@ class Gang(Haltung):
         if weg:
             senk += h * (-0.065 * sin(a) if schnell else 0.019 * cos(2 * a - 0.52))
             neig += 0.118 * sin(a + 1.02) if schnell else 0.018 * sin(2 * a)
+        if name == "fliehen":
+            senk += h * 0.104
         if liegt or sitzt:
             neig -= 0.029 * atem
         self.p[0] = -senk * Y
@@ -183,6 +185,8 @@ class Gang(Haltung):
             self.fk(i)
             ziel = f.ort[i + 3] + dz * Z + (0.32 if schnell else 0.135) * hub * h * Y
             knick = (1.02 if vorn else -0.56) * hub - 0.39 * dz / h
+            if name == "fliehen" and vorn:
+                knick -= 0.37 * dz / h
             zehe = (0.544 if vorn else 0.46) * hub * (1 + 0.76 * cos(pi * q))
             if grast and vorn:
                 tritt = weich((u - (0.028 if s > 0 else 0.114)) / 0.103) * weich(

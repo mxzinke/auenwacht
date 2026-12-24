@@ -19,7 +19,10 @@ ALLTAG = {
     "strecken": (3.72, 0),
     "kind_an_hand": (1.03, 1.02),
     "tragen_eimer": (1.32, 0.81, "wasserjoch", "schulter"),
-    "decken": (2.21, 0, "hammer", "rechts", [0.69, 1.21, 1.85]),
+    "sitzen_trinken": (3.51, 0, "krug", "rechts", [1.54, 2.01]),
+    "sitzen_reden": (4.17, 0),
+    "lachen": (1.84, 0),
+    "zeigen": (3.26, 0),
 }
 
 
@@ -163,26 +166,50 @@ def leben(f, name, t, u, m, hand):
         p = np.array([0.032 * sin(a - 0.19), 1.432 - 0.022 * cos(2 * a - 0.55), 0.146])
         for s in (-1, 1):
             hand(s, *(p + r @ np.array([s * 0.31, 0, 0.127]) / m), r)
-    elif name == "decken":
-        dt = min(((t - h + 1.105) % 2.21 - 1.105 for h in ALLTAG[name][4]), key=abs)
-        schlag = kurve(
-            dt, (-0.267, 0.038), (-0.088, 0.307), (0, 1), (0.062, 0.841), (0.119, 0.892), (0.255, 0.038)
-        )
-        f.stand = 0.173, 0.359
-        x, y, z = 0.029, 0.461 - 0.037 * schlag, -0.032
-        beuge, nick = 1.006 + 0.219 * schlag, 1.166 + 0.154 * schlag
-        dreh = -0.295 + 0.249 * schlag
-        # Lowest corner of the hammer head meets the shingle.
-        winkel = 2.551
-        tiefe = (-0.3485 * cos(winkel) + 0.0655 * sin(winkel)) / m
-        hand(
-            -1,
-            -0.123,
-            0.759 + (0.05 + tiefe - 0.759) * schlag,
-            0.537 + 0.141 * schlag,
-            rx(1.021 + 1.53 * schlag),
-        )
-        hand(1, 0.217, 0.254, 0.677)
+    elif name in ("sitzen_reden", "sitzen_trinken"):
+        f.stand = 0.139, 0.048
+        y, z = 0.556 + 0.005 * sin(a), -0.063
+        if name == "sitzen_trinken":
+            hebe = kurve(u, (0, 0), (0.17, 0.067), (0.411, 1), (0.612, 1), (0.85, 0.093), (1, 0))
+            zug = sin(5 * a) * hebe**4
+            blick, nick, beuge = -0.135, 0.19 - 0.39 * hebe + 0.025 * zug, 0.152 - 0.116 * hebe
+            hand(
+                -1,
+                -0.211 + 0.109 * hebe,
+                0.817 + 0.345 * hebe + 0.012 * zug,
+                0.324 - 0.156 * hebe,
+                rx(-0.82 * hebe + 0.038 * zug),
+            )
+        else:
+            hin = 0.5 - 0.5 * cos(a)
+            dreh, blick, nick = (
+                0.235 + 0.29 * hin,
+                0.66 + 0.472 * hin,
+                0.064 + 0.13 * sin(3 * a) + 0.049 * sin(5 * a),
+            )
+            beuge = 0.144 - 0.077 * sin(2 * a)
+            hand(1, 0.256 + 0.182 * hin, 0.717 + 0.287 * hin + 0.089 * sin(3 * a), 0.26 - 0.133 * hin)
+            hand(-1, -0.17 + 0.102 * hin, 0.69 + 0.145 * hin, 0.273 + 0.042 * sin(2 * a))
+    elif name == "lachen":
+        lachen = sin(pi * u) ** 2
+        stoss = lachen * (0.51 + 0.49 * sin(4 * a + 0.48 * sin(a)))
+        beuge = 0.067 - 0.214 * lachen + 0.262 * stoss
+        nick = 0.094 - 0.427 * lachen + 0.35 * stoss
+        y -= 0.053 * stoss
+        neige = 0.134 * lachen
+        for s in (-1, 1):
+            hand(
+                s,
+                s * (0.243 - 0.175 * lachen),
+                0.839 + 0.245 * lachen + 0.064 * stoss + s * 0.054 * lachen,
+                0.085 + 0.15 * lachen,
+            )
+    elif name == "zeigen":
+        hin = kurve(u, (0, 0), (0.156, 0.18), (0.351, 1), (0.708, 0.961), (0.797, 0.84), (1, 0))
+        blick = -0.67 * kurve(u, (0, 0), (0.25, 1), (0.52, 0.96), (0.672, 0.14), (0.797, 0.61), (1, 0))
+        nick = 0.084 - 0.267 * hin
+        dreh = -0.233 * hin
+        hand(-1, -0.24 - 0.196 * hin, 0.822 + 0.693 * hin, 0.091 + 0.287 * hin + 0.137 * sin(pi * hin))
     f.becken = x, y, z
     f.rumpf = huefte, roll, beuge, dreh, neige
     f.kopf = blick, nick

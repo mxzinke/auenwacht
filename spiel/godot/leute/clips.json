@@ -10,7 +10,12 @@
     "ball_rot": "Mittelpunkt",
     "ball_blau": "Mittelpunkt",
     "ball_gelb": "Mittelpunkt",
+    "sack": "Knoten am Griff, -Z zum Bauch",
     "wasserjoch": "+X quer, zweiter Griff bei +0,62 m",
+    "haengeeimer": "Drehpunkt am Joch, -Y Seil",
+    "schindel": "Griff am rechten Rand, +Z zum First, +Y Oberseite",
+    "schindelbund": "Quer über der rechten Schulter, +Y Oberseite",
+    "beutel": "Gürteltasche, +Y Öffnung",
     "bogen": "+Y Wurfarm, Sehnenkerben (0, ±0.67, -0.193)",
     "pfeil": "+Z Spitze, Ursprung an der Nocke",
     "krug": "+X Gefäß, +Y Öffnung",
@@ -807,6 +812,241 @@
         -0.10706757424806682,
         -0.0049529852241853595,
         0.7717851636798875
+      ],
+      "zusatz": {
+        "geraet": "haengeeimer",
+        "knochen": "mann_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "haengeeimer",
+        "knochen": "mann_eimer_l",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_sitzen_trinken": {
+      "dauer": 3.51,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.54,
+        2.01
+      ],
+      "geraet": "krug",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.5712693327553259,
+        -0.1064589398964511,
+        -0.012429466365058308,
+        0.8137342022646514
+      ]
+    },
+    "mann_sitzen_reden": {
+      "dauer": 4.17,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_lachen": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_zeigen": {
+      "dauer": 3.26,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_steigen": {
+      "dauer": 1.3333333333333333,
+      "schleife": true,
+      "tempo": 0.45,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_absteigen": {
+      "dauer": 1.3333333333333333,
+      "schleife": true,
+      "tempo": 0.45,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_steigen_last": {
+      "dauer": 1.6,
+      "schleife": true,
+      "tempo": 0.375,
+      "treffer": [],
+      "geraet": "schindelbund",
+      "hand": "schulter",
+      "knochen": "mann_chest",
+      "ort": [
+        -0.148,
+        0.219,
+        -0.146
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mann_schleichen": {
+      "dauer": 1.22,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_schleichen_last": {
+      "dauer": 1.22,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "sack",
+      "hand": "schulter",
+      "knochen": "mann_beute",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mann_erwischt": {
+      "dauer": 1.2,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        0.35
+      ],
+      "geraet": "sack",
+      "hand": "schulter",
+      "knochen": "mann_beute",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
       ]
     },
     "mann_decken": {
@@ -827,11 +1067,64 @@
         0.08400726702769339
       ],
       "drehung": [
-        0.9585612725647833,
-        -0.09001785065249134,
-        0.058178897221433046,
-        0.263955089401563
+        0.11614963591626618,
+        -0.08777614605939968,
+        -0.061508907492778916,
+        0.9874316505756348
       ]
+    },
+    "mann_decken_2": {
+      "dauer": 3.68,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        2.41,
+        3.04
+      ],
+      "geraet": "hammer",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.11614963591626618,
+        -0.08777614605939968,
+        -0.061508907492778916,
+        0.9874316505756348
+      ],
+      "zusatz": {
+        "geraet": "schindel",
+        "knochen": "mann_schindel",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "beutel",
+        "knochen": "mann_pelvis",
+        "ort": [
+          0.262,
+          0.004,
+          0.103
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_kneten": {
       "dauer": 2.42,
@@ -2350,6 +2643,179 @@
         -0.0999923487495412,
         -0.001028907598667323,
         0.7493298454815606
+      ],
+      "zusatz": {
+        "geraet": "haengeeimer",
+        "knochen": "frau_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "haengeeimer",
+        "knochen": "frau_eimer_l",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_sitzen_trinken": {
+      "dauer": 3.51,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.54,
+        2.01
+      ],
+      "geraet": "krug",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.6005897413736111,
+        -0.09967550278568157,
+        -0.008020137387729283,
+        0.7932795434759945
+      ]
+    },
+    "frau_sitzen_reden": {
+      "dauer": 4.17,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_lachen": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_zeigen": {
+      "dauer": 3.26,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_steigen": {
+      "dauer": 1.3333333333333333,
+      "schleife": true,
+      "tempo": 0.45,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_absteigen": {
+      "dauer": 1.3333333333333333,
+      "schleife": true,
+      "tempo": 0.45,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_steigen_last": {
+      "dauer": 1.6,
+      "schleife": true,
+      "tempo": 0.375,
+      "treffer": [],
+      "geraet": "schindelbund",
+      "hand": "schulter",
+      "knochen": "frau_chest",
+      "ort": [
+        -0.13172,
+        0.19491,
+        -0.12994
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
       ]
     },
     "frau_decken": {
@@ -2370,11 +2836,64 @@
         0.06315029554326532
       ],
       "drehung": [
-        0.9681543700010792,
-        -0.08197944997010817,
-        0.05726166467974016,
-        0.22951598503920598
+        0.1516672884005284,
+        -0.08390150448187826,
+        -0.054406488629333824,
+        0.9833603129931239
       ]
+    },
+    "frau_decken_2": {
+      "dauer": 3.68,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        2.41,
+        3.04
+      ],
+      "geraet": "hammer",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.1516672884005284,
+        -0.08390150448187826,
+        -0.054406488629333824,
+        0.9833603129931239
+      ],
+      "zusatz": {
+        "geraet": "schindel",
+        "knochen": "frau_schindel",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "beutel",
+        "knochen": "frau_pelvis",
+        "ort": [
+          0.23318000000000003,
+          0.0035600000000000002,
+          0.09167
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_kneten": {
       "dauer": 2.42,

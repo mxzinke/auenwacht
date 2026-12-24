@@ -2,6 +2,8 @@ extends SceneTree
 
 var pfad := ProjectSettings.globalize_path("res://ausgabe/daten/")
 var aus := ProjectSettings.globalize_path("res://ausgabe/")
+var boden := MeshInstance3D.new()
+var leitern: Array[Node3D] = []
 var kamera := Camera3D.new()
 var leute: Node
 var tiere: Node
@@ -46,7 +48,6 @@ func _initialize() -> void:
   kamera.environment = welt
   licht(Vector3(3,5,4),1.95,Color(1,.87,.7),true)
   licht(Vector3(-2,3,-3),1.55,Color(1,.91,.7),false)
-  var boden := MeshInstance3D.new()
   boden.mesh = PlaneMesh.new()
   boden.mesh.size = Vector2(200,200)
   boden.material_override = StandardMaterial3D.new()
@@ -78,6 +79,7 @@ func zeigen(titel: String) -> void:
   var ziel := art + typ
   var groesse := 2.04
   if art=="kind": groesse = 1.53
+  if "erwischt" in name: groesse=2.53
   if "hacken" in name: groesse=2.91
   if "schulter" in name: groesse=2.91
   if "faellen" in name: groesse=2.54
@@ -99,8 +101,14 @@ func zeigen(titel: String) -> void:
   if tier:
     groesse = {"hund":1.55,"katze":1.08,"schaf":1.90,"schwein":1.84,"ochse":3.64,"reh":2.36,"huhn":.82,"kraehe":1.27}[art]
     if "auffliegen" in name: groesse=1.48
+  leitern.clear()
+  boden.visible = "steigen" not in name and "decken" not in name
+  if "steigen" in name: groesse=2.39
+  if "decken" in name: groesse=1.99
   kamera.size = groesse
   kamera.position.y = (.73 if "liegen" in name else groesse*.47+.35)
+  if "steigen" in name: kamera.position.y=.99
+  if "decken" in name: kamera.position.y=.794
   if tier:
     kamera.position.y = groesse*(.45 if "flieg" in name else .30)+.35
     if name=="kraehe_fliegen": kamera.position.y = 1.31
@@ -119,9 +127,11 @@ func zeigen(titel: String) -> void:
     if seite:
       achse.rotation.y=PI/2
       if "angeln" in name: achse.position.x -= .98
+      elif "erwischt" in name: achse.position.x+=.174
       elif "sturz" in name: achse.position.x += .64 if name.ends_with("_2") else -.64
       elif clip.geraet=="schwert" or "schmieden" in name: achse.position.x -= .49
       elif "stoss" in name: achse.position.x-=.55
+      elif "steigen" in name or "decken" in name: achse.position.x-=.03
       elif "saegen" in name: achse.position.x -= .46
       elif "schulter" in name: achse.position.x += .025
       elif "liegen" not in name and "schulter" not in name: achse.position.x -= .215
@@ -158,6 +168,8 @@ func zeigen(titel: String) -> void:
     var zeit: float = clip.dauer*i/(bilder if clip.schleife else bilder-1)
     for treffer in clip.treffer:
       if roundi(treffer/clip.dauer*bilder)==i: zeit=treffer
+    for leiter in leitern:
+      leiter.position = leiter.basis.y*zeit*clip.tempo*(1 if "absteigen" in name else -1)
     for v in varianten:
       v[0].seek(minf(zeit,v[0].current_animation_length),true)
       for g in v[2]:
@@ -214,7 +226,20 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
     for x in [-.29,.29]:
       holz(achse,Vector3(x,.41,.553)*m,Vector3(.066,.81,.113)*m)
   if "decken" in name:
-    for i in 5: holz(achse,Vector3(-.44+.211*i,.024,.72)*m,Vector3(.203,.051,.48)*m)
+    var dach:=Node3D.new()
+    achse.add_child(dach)
+    dach.rotation.x=-PI/4
+    for i in 5: holz(dach,Vector3(-.42+.21*i,-.023,0),Vector3(.205,.046,2.4))
+    if not name.ends_with("_2"): holz(dach,Vector3(0,.0095,.725*m),Vector3(.196,.019,.286))
+    if not seite: achse.rotation.y=2.62
+  if "steigen" in name:
+    var leiter:=Node3D.new()
+    achse.add_child(leiter)
+    leitern.append(leiter)
+    leiter.rotation.x=PI/10
+    for x in [-.282,.282]: holz(leiter,Vector3(x,.3,0),Vector3(.046,5.6,.062))
+    for i in range(-8,11): holz(leiter,Vector3(0,.30*i,0),Vector3(.018,.58,0),true).rotation.z=PI/2
+    if not seite: achse.rotation.y=2.77
   if "sitzen" in name or "essen" in name or "hinsetzen" in name or "aufstehen" in name:
     holz(achse, Vector3(0,.416,-.086)*m,Vector3(.68,.084,.35)*m)
     for x in [-.24,.24]:
