@@ -3,7 +3,7 @@ extends SceneTree
 const PAARE := {
   "hund":[["stehen","gehen"],["sitzen","liegen"],["stehen","liegen"],["gehen","liegen"]],
   "katze":[["gehen","liegen"],["sitzen","liegen"]],
-  "schaf":[["stehen","grasen"],["gehen","grasen"]],
+  "schaf":[["stehen","geschoren_werden"],["gehen","geschoren_werden"],["stehen","grasen"],["gehen","grasen"]],
   "schwein":[["stehen","wuehlen"],["gehen","grasen"]],
   "ochse":[["stehen","grasen"],["gehen","grasen"]],
   "reh":[["stehen","aesen"],["gehen","aesen"]],

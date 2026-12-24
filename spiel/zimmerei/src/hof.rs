@@ -86,9 +86,9 @@ fn lager(w: &mut Werk, bau: &mut Bau) {
 }
 
 fn holzfaeller(w: &mut Werk, bau: &mut Bau) {
-    let p = V(-0.54, 0.04, 0.91);
+    let p = V(0.3, 0.04, -0.455);
     w.rund(0.951, Balken, EICHE, p, p + Y * 0.57, 0.406);
-    w.rund(0.953, Balken, HOLZ, p + Y * 0.57, p + Y * 0.601, 0.383);
+    w.rund(1., Balken, HOLZ, p + Y * 0.57, p + Y * 0.601, 0.383);
     bau.platz("klotz", p + Y * 0.601, 0.);
     let m = V(0., 0.04, -1.23);
     for r in [-1., 1.] {
@@ -99,16 +99,9 @@ fn holzfaeller(w: &mut Werk, bau: &mut Bau) {
         }
     }
     bau.platz("stapel", m + Y * 0.164, 0.);
-    if !w.nah {
-        w.block(1., Eisen, METALL, p + Y * 0.66, V(0.158, 0.127, 0.071));
-        return;
-    }
-    let griff = p + V(0.164, 0.724, 0.046);
-    w.brett(1., HOLZ, griff, griff + V(0.707, 0.338, 0.), 0.057);
-    w.block(1., Eisen, METALL, griff - Y * 0.056, V(0.158, 0.207, 0.071));
 }
 fn saege(w: &mut Werk, bau: &mut Bau) {
-    let m = V(0., 0.04, 0.94);
+    let m = V(0., 0.04, -0.48);
     for r in [-1., 1.] {
         let p = m + X * (r * 0.93);
         for s in [-1., 1.] {
@@ -119,7 +112,7 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
         if w.nah {
             w.rund(0.944, Eisen, METALL, q - X * 0.168, q + X * 0.168, 0.048);
         }
-        w.brett(0.942, EICHE, m + V(-1.11, 0.245, 0.378 * r), m + V(1.11, 0.245, 0.378 * r), 0.123);
+        w.brett(1., EICHE, m + V(-1.11, 0.245, 0.378 * r), m + V(1.11, 0.245, 0.378 * r), 0.123);
     }
     bau.platz("bock", m + Y * 0.866, 0.);
     for r in [-1., 1.] {
@@ -128,21 +121,6 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
     }
     bau.platz("stamm", V(0., 0.188, -1.728), 0.);
     bau.platz("bretter", V(0., 0.188, -0.996), 0.);
-    let p = V(0., 0.678, 1.424);
-    if !w.nah {
-        w.block(1., Eisen, METALL, p - Z * 0.45, V(2., 0.176, 0.052));
-        return;
-    }
-    for r in [-1., 1.] {
-        let q = p + X * (0.902 * r) + Y * 0.126;
-        w.balken(0.975, Eisen, METALL, q - Z * 0.574, q + Z * 0.077, 0.048, 0.048);
-        w.block(0.978, Eisen, METALL, q + Z * 0.074 + Y * 0.037, V(0.05, 0.126, 0.042));
-    }
-    w.block(0.997, Eisen, V(0.35, 0.31, 0.248), p, V(1.948, 0.124, 0.026));
-    for r in [-1., 1.] {
-        w.block(0.993, Balken, HOLZ, p + X * r, V(0.074, 0.537, 0.058));
-    }
-    w.block(1., Balken, EICHE, p + Y * 0.183, V(2., 0.069, 0.058));
 }
 
 fn steg(w: &mut Werk, bau: &mut Bau) {

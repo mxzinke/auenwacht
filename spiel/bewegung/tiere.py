@@ -15,7 +15,7 @@ from voegel import Flug, Vogel
 ARTEN = {
     "hund": ("klein", dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2)),
     "katze": ("klein", dict(sitzen=3.5, gehen=0.78, liegen=4.3)),
-    "schaf": ("hof", dict(grasen=4.5, gehen=1.08, stehen=4.1)),
+    "schaf": ("hof", dict(grasen=4.5, gehen=1.08, stehen=4.1, geschoren_werden=3.47)),
     "ochse": ("hof", dict(stehen=5.1, gehen=1.45, grasen=4.85)),
     "schwein": ("hof", dict(stehen=3.41, gehen=0.89, wuehlen=2.86, grasen=3.3)),
     "reh": ("wild", dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82)),
@@ -102,7 +102,7 @@ class Gang(Haltung):
         if name == "fliehen":
             senk += h * 0.104
         if liegt or sitzt:
-            neig -= 0.029 * atem
+            neig -= (0.049 if sitzt else 0.029) * atem
         self.p[0] = -senk * Y
         if weg:
             self.p[0, 0] = 0.025 * h * sin(a - 0.37)
@@ -112,7 +112,7 @@ class Gang(Haltung):
             self.p[1] = f.ort[14] * [0, 0.316, 1] + 0.05 * h * Z - self.r[1] @ (f.ort[14] - f.ort[1])
             self.p[1, 0] = 0
         bogen = 0.316 if katze and (sitzt or liegt) else 0.118 * sitzt
-        flex = 0.116 * sin(a) * schnell
+        flex = (0.207 * sin(a - 0.12) if f.art == "hund" else 0.116 * sin(a)) * schnell
         self.fk(2, rx(-flex - 0.451 * sitzt - 0.32 * (liegt and katze)))
         if liegt and not katze:
             self.p[2] -= 0.057 * h * Y
@@ -130,6 +130,9 @@ class Gang(Haltung):
         if liegt:
             nick += (0.48 if katze else 0.784) * ruhen
             blick += 0.31 * ruhen * (-1 if katze else 1)
+        if name == "geschoren_werden":
+            blick = 0.368 + 0.112 * sin(a) + 0.045 * sin(3 * a)
+            nick = 0.268 + 0.045 * sin(a + 0.341)
         if name == "wuehlen":
             nick += 0.09 * sin(4 * a) * senken
             blick += 0.31 * sin(3 * a) * senken
@@ -156,6 +159,7 @@ class Gang(Haltung):
                 dy = np.clip(0.063 * h - self.p[i, 1], -0.88 * norm(v), 0.7 * norm(v))
                 richtung = ry(
                     (1.02 if katze else 0.34) * (i - 10)
+                    + (0.413 * sin(2 * a - 0.22) if katze and i == 13 else 0)
                     + (0.31 if katze else 0.16) * sin(a - 0.54 * (i - 11))
                 ) @ (-Z)
                 self.r[i] = rahmen(richtung * sqrt(norm(v) ** 2 - dy * dy) + dy * Y, Y) @ rahmen(v, Y).T
@@ -200,7 +204,9 @@ class Gang(Haltung):
                 if not vorn:
                     knick, zehe = (-1.115 if katze else -1.25), 0.116
             if liegt:
-                ziel[2] += h * (0.178 if vorn and katze else 0.435 if vorn else (0.523 if katze else 0.209))
+                ziel[2] += h * (
+                    (0.324 + 0.062 * s) if vorn and katze else 0.435 if vorn else (0.523 if katze else 0.296)
+                )
                 if not vorn:
                     ziel[0] *= 1.53
                 knick, zehe = (-1.14, 0.09) if vorn and katze else (-1.12 if katze else -1.218, 0.114)

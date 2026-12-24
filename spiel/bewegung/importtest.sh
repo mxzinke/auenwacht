@@ -12,7 +12,7 @@ rm -f "$ziel"/.godot/imported/*.glb-*.{md5,scn} "$ziel"/.godot/editor/filesystem
 if grep -E 'ERROR:|SCRIPT ERROR:' "$ziel/import.log"; then exit 1; fi
 timeout 30 "$g" --headless --path "$ziel" --script importtest.gd
 cp schau/blende.gd "$ziel/"
-timeout 45 "$g" --headless --path "$ziel" --script blende.gd
+timeout 120 "$g" --headless --path "$ziel" --script blende.gd
 cp schau/tierwechsel.gd "$ziel/"
 timeout 30 "$g" --headless --path "$ziel" --script tierwechsel.gd
 if [ "$#" -gt 0 ]; then

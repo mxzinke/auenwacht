@@ -96,11 +96,11 @@ class Vogel(Tier):
             a = self.ort[i]
             w.rund(a + 0.225 * s * l * X - 0.044 * Z, [0.291 * l, 0.030, 0.091], rost, n)
             ende(i)
-            for j in range(7 - stufe * 2):
-                q = j / (6 - stufe * 2)
+            for j in range(10 - stufe * 3):
+                q = j / (9 - stufe * 3)
                 a = self.ort[i + 1] + (0.024 - 0.122 * q) * Z
                 b = a + (0.611 - 0.287 * q * q) * s * l * X - 0.066 * q * Z
-                feder(a - 0.025 * s * X, b, 0.031 if stufe < 2 else 0.052, schwarz if j % 2 else ocker)
+                feder(a - 0.025 * s * X, b, 0.023 + 0.011 * stufe, schwarz if j % 2 else ocker)
             ende(i + 1)
         for i in [9, 12]:
             w.stab(self.ort[i], self.ort[i + 1], 0.028, rost, 0.013, 6)
@@ -151,7 +151,7 @@ class Flug(Haltung):
         self.fk(3, rx(-0.573 * schluck - 0.195 * offen) @ ry(0.211 * sin(2 * a + 0.13) * (1 - schluck)))
         self.fk(4, rx(0.099 * sin(a) - 0.24 * schluck))
         if name == "flattern":
-            schlag = sin(5 * a + 0.28 * sin(2 * a))
+            schlag = sin(5 * a + 0.58 * sin(2 * a) + 0.33 * sin(a))
         for i, s in [(5, 1), (7, -1)]:
             self.fk(
                 i,
@@ -183,6 +183,6 @@ class Flug(Haltung):
                     hub = 0.051 * sin(pi * v) ** 1.4
             ziel = f.ort[i + 2] + hub * Y + z * Z
             if not f.huhn:
-                ziel += max(0, sprung) * Y + offen * (-0.147 * Z + 0.145 * Y)
+                ziel += max(0, sprung) * Y + offen * (-0.135 * Z + 0.183 * Y)
             self.bein(i, ziel, -Z)
-            self.r[i + 2] = rx(2.71 * offen if not f.huhn else (hub * 6.2 if tritt else 0))
+            self.r[i + 2] = rx(3.03 * offen if not f.huhn else (hub * 6.2 if tritt else 0))

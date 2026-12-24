@@ -2,7 +2,8 @@ extends SkeletonModifier3D
 
 # During the 280 ms crossfade, transfer support one foot at a time.
 const DAUER := .28
-const BERUFE := ["stehen","stehen_2","faellen","hacken","saegen","haemmern","schmieden","graben","angeln","heben","ablegen","jaeten","kneten","schoepfen","saeen","sicheln","fegen","verkaufen","strecken","anstossen","musizieren","jonglieren"]
+const GEHEN := ["gehen","wachgang","tragen_eimer","kind_an_hand","gehen_schulter","gehen_bretter","gehen_arme","fuehren"]
+const BERUFE := ["halten","halten_schulter","halten_bretter","heben_schulter","ablegen_schulter","heben_bretter","ablegen_bretter","stehen","stehen_2","faellen","hacken","saegen","haemmern","schmieden","graben","angeln","heben","ablegen","jaeten","kneten","schoepfen","saeen","sicheln","fegen","verkaufen","strecken","anstossen","musizieren","jonglieren"]
 var spieler: AnimationPlayer
 var art: String
 var clip := ""
@@ -28,10 +29,10 @@ func _process_modification_with_delta(delta: float) -> void:
   var name := spieler.current_animation.trim_prefix(art+"_")
   var welt := s.global_transform
   if name!=clip:
-    schritt = name in ["gehen","wachgang","tragen_eimer","kind_an_hand"]
-    var laufen := (schritt and clip in BERUFE) or (clip in ["gehen","wachgang","tragen_eimer","kind_an_hand"] and name in BERUFE)
+    schritt = name in GEHEN
+    var laufen := (schritt and clip in BERUFE) or (clip in GEHEN and name in BERUFE)
     laufen = laufen or (clip=="wachgang" and name in ["wache_stehen","bogen_stehen"]) or (name=="wachgang" and clip in ["wache_stehen","bogen_stehen"])
-    var kampf := (name=="kampf_stehen" and clip in ["abwehr","schlag","schlag_2","getroffen","getroffen_2"]) or (clip.begins_with("getroffen") and name.begins_with("sturz"))
+    var kampf := (name=="kampf_stehen" and clip in ["abwehr","schlag","schlag_2","stoss","getroffen","getroffen_2"]) or (clip.begins_with("getroffen") and name.begins_with("sturz"))
     zeit = DAUER
     if (laufen or kampf) and stand.size()==2 and vorher.origin.distance_to(welt.origin)<.25:
       zeit = 0.

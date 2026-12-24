@@ -75,7 +75,7 @@ def leben(f, name, t, u, m, hand):
         reich = kurve(u, (0, 0), (0.16, 0.3), (0.28, 0.64), (0.5, 0.71), (0.706, 1), (0.812, 0.942), (1, 0))
         wiege = sin(2 * a - 2.46) * sin(pi * u) ** 2
         y -= 0.053 * (1 - reich)
-        z = 0.096 * reich
+        z = 0.132 * reich
         beuge = 0.41 - 0.183 * reich
         dreh = 0.24 * reich - 0.11
         blick, nick = -0.18 + 0.31 * reich, 0.56 - 0.434 * reich + 0.117 * wiege
@@ -83,7 +83,7 @@ def leben(f, name, t, u, m, hand):
             -1,
             -0.234 + 0.173 * reich,
             1.001 + 0.277 * reich + 0.079 * wiege,
-            0.354 + 0.264 * reich,
+            0.354 + 0.404 * reich,
             rx(0.09 * wiege),
         )
         hand(1, 0.215 + 0.118 * reich, 1.028 + 0.133 * reich, 0.394 + 0.013 * cos(a))
@@ -149,7 +149,7 @@ def leben(f, name, t, u, m, hand):
             hand(
                 s,
                 s * (0.26 + 0.345 * sin(pi * hoch)) - 0.144 * neige,
-                0.842 + 1.123 * hoch + 0.038 * hoch * s * sin(2 * a),
+                0.842 + 1.123 * hoch + 0.124 * hoch * s * sin(2 * a) + 0.104 * s * sin(pi * hoch),
                 0.081 + 0.221 * sin(pi * hoch),
             )
     elif name == "kind_an_hand":

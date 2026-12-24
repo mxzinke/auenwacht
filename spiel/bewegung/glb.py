@@ -105,7 +105,16 @@ class Figur:
         self.vater = np.array([self.namen.index(k["parent"]) if i else -1 for i, k in enumerate(knochen)])
         alt = np.array([k["head"] for k in knochen])
         if art != "kind":
-            zusatz = ["ball_rot", "ball_blau", "ball_gelb", "eimer_r", "eimer_l", "schindel", "beute"]
+            zusatz = [
+                "ball_rot",
+                "ball_blau",
+                "ball_gelb",
+                "eimer_r",
+                "eimer_l",
+                "schindel",
+                "beute",
+                "ladung",
+            ]
             self.namen.extend(zusatz)
             self.vater = np.r_[self.vater, np.zeros(len(zusatz), dtype=int)]
             alt = np.vstack([alt, np.zeros((len(zusatz), 3))])

@@ -235,6 +235,16 @@ def geraete():
 
 MESSING = (197, 139, 58)
 ZUSATZ = {
+    "saegestamm": "+X quer auf den Böcken",
+    "scheit": "+Y stehend auf dem Klotz",
+    "knoten": "Griff am Führstrick",
+    "strick": "+Y ein Meter vom Anfang zum Ende",
+    "schere": "+Y Schneide, Gelenk bei +94 mm",
+    "scherenblatt": "+Y bewegliche Schneide",
+    "vlies": "Wolle in der Hand",
+    "kinderkrug": "+X kleines Gefäß, +Y Öffnung",
+    "tragbrett": "+Z längs, Oberseite am Griff",
+    "tragbretter": "+Z längs, zwei Bretter unter dem Griff",
     "schild_alt": "+Z Außenseite, gleicher Griff wie schild",
     "laterne": "Ring oben, Licht bei (0,-0.28,0)",
     "koecher": "+Y Öffnung",
@@ -362,6 +372,58 @@ def ausruestung(w):
             10,
         )
         w.stab(-0.006 * Y, 0.006 * Y, 0.055, HELL, n=14)
+    elif name == "saegestamm":
+        w.stab(-1.22 * X, 1.22 * X, 0.121, RINDE, 0.119, 24, HELL)
+        for i in range(24):
+            p = 0.117 * (sin(i * tau / 24) * Y + cos(i * tau / 24) * Z)
+            w.stab(p - 1.218 * X, p + 1.218 * X, 0.008, HOLZ if i % 3 == 0 else RINDE, n=5)
+    elif name == "scheit":
+        w.stab(Y * 0, Y * 0.127, 0.143, RINDE, 0.139, 15, HELL)
+        w.brett([0, 0.126, 0], [0.008, 0.005, 0.258], HOLZ)
+    elif name == "knoten":
+        w.stab(-0.058 * Y, 0.069 * Y, 0.012, SEIL)
+        w.stab(0.051 * Y, 0.078 * Y, 0.023, SEIL, n=8)
+    elif name == "strick":
+        w.stab(0 * Y, Y, 0.009, SEIL, n=6)
+    elif name == "schere":
+        w.stab(-0.066 * Y, 0.093 * Y, 0.013, HOLZ)
+        w.stab(0.094 * Y - 0.017 * Z, 0.094 * Y + 0.017 * Z, 0.014, MESSING)
+        w.brett(0.171 * Y, [0.026, 0.167, 0.008], STAHL)
+        w.stab(-0.064 * Y, -0.078 * Y - 0.029 * X, 0.009, EISEN)
+        w.stab(-0.078 * Y - 0.029 * X, -0.057 * Y - 0.055 * X, 0.009, EISEN)
+    elif name == "scherenblatt":
+        w.brett(0.076 * Y - 0.009 * Z, [0.024, 0.16, 0.008], STAHL)
+        w.stab(-0.009 * Z, -0.155 * Y - 0.009 * Z, 0.012, EISEN)
+    elif name == "vlies":
+        for i in range(13):
+            w.rund(
+                [0.072 * sin(i * 1.52), 0.048 * cos(i * 2.7), 0.051 * cos(i * 1.13)],
+                [0.066, 0.049, 0.048],
+                (219, 213, 181) if i % 2 else (228, 221, 192),
+                7,
+            )
+    elif name == "kinderkrug":
+        kern = Werk(None, "krug")
+        ausruestung(kern)
+        kern.p = np.array(kern.p) * 0.673
+        w.i.extend(np.array(kern.i) + len(w.p))
+        w.p.extend(kern.p)
+        w.c.extend(kern.c)
+        w.n.extend(kern.n)
+    elif name in ("tragbrett", "tragbretter"):
+        n = 1 if name == "tragbrett" else 2
+        for i in range(n):
+            mitte = np.array([0.007 * i, -0.05 if n == 1 else -0.075 + 0.05 * i, -0.235 + 0.035 * i])
+            w.brett(mitte, [0.172, 0.098 if n == 1 else 0.048, 1.94], HELL if i else (176, 114, 64))
+            for j in range(5):
+                x = 0.029 * (j - 2)
+                p = mitte + x * X + (0.049 if n == 1 else 0.024) * Y
+                w.stab(p - 0.93 * Z, p + (0.79 + 0.12 * cos(j)) * Z, 0.0014, HOLZ, n=4)
+        if n == 2:
+            for z in (-0.744, 0.329):
+                for s in (-1, 1):
+                    w.brett([s * 0.091, -0.05, z], [0.009, 0.111, 0.023], SEIL)
+                    w.brett([0, -0.05 + s * 0.052, z], [0.191, 0.009, 0.023], SEIL)
     elif name == "sack":
         # Uneven linen folds, tied neck and stitched side.
         leinen = (150, 113, 68)

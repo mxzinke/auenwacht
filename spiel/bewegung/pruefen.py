@@ -10,6 +10,7 @@ from scipy.spatial.transform import Rotation, Slerp
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, Werk, ausruestung
+from tragen import ARME, LANG, TRAGEN, WECHSEL, kante
 
 
 def laenge(a):
@@ -172,7 +173,35 @@ def pruefen(pfad, infos, figuren, griff=None):
             paar[art] = p[:, j] + r[:, j] @ griff(f, j)[0]
         if name in ("mann_rennen", "mann_schleichen_last", "mann_erwischt"):
             dieb[tat] = (p[[0, -1]], r[[0, -1]])
-        if c["geraet"] == "sack":
+        if tat in TRAGEN:
+            q = t / c["dauer"] if tat.startswith("heben") else 1 - t / c["dauer"]
+            k = q >= 0.26 if tat in WECHSEL else slice(None)
+            for i in [17, 10] if tat in ARME else [17]:
+                punkt = p[:, i] + r[:, i] @ griff(f, i)[0]
+                ziel = p[:, 38] + r[:, 38] @ (
+                    kante(tat) if tat in LANG else [0.36 if i == 10 else 0.0, 0.0, 0.0]
+                )
+                abstand = laenge(punkt - ziel)
+                hand = max(hand, abstand[k].max())
+                if tat in WECHSEL:
+                    frei = q < 0.12
+                    assert abstand[frei].min() > 0.085
+                    assert laenge(p[frei, 38] - p[frei, 38][0]).max() < 0.001
+            if tat in LANG and tat not in WECHSEL:
+                brett = tat.endswith("bretter")
+                kopf = (r[:, 38].transpose(0, 2, 1) @ (p[:, 6] - p[:, 38])[..., None])[..., 0]
+                assert np.min(kopf[:, 0]) > (0.206 if brett else 0.249), (name, kopf[:, 0].min())
+                handwurzel = (r[:, 38].transpose(0, 2, 1) @ (p[:, 17] - p[:, 38])[..., None])[..., 0]
+                if brett:
+                    assert r[:, 38, 1, 2].max() < -0.065
+                    assert handwurzel[:, 0].max() < -0.119
+                else:
+                    assert laenge(handwurzel[:, :2] + [0.015, 0.118]).min() > 0.149
+        elif tat == "schoepfen":
+            for i, j in [(17, 34), (10, 35)]:
+                hand = max(hand, laenge(p[:, i] + r[:, i] @ griff(f, i)[0] - p[:, j]).max())
+            assert p[:, 38, 1].min() < 0.67 and p[:, 38, 2].min() > 0.99
+        elif c["geraet"] == "sack":
             k = t <= 0.35 if tat == "erwischt" else slice(None)
             hand = laenge(p[k, 17] + r[k, 17] @ griff(f, 17)[0] - p[k, 37]).max()
             if tat == "erwischt":
@@ -189,7 +218,18 @@ def pruefen(pfad, infos, figuren, griff=None):
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
             punkt = p[:, h] + r[:, h] @ griff(f, h)[0]
             ziel = ort + 0.49 * rot[:, :, 1] if tat in ("wachgang", "wache_stehen") else ort
+            if tat == "stoss":
+                ziel = ort + (0.7435 if art == "mann" else 0.6757) * rot[:, :, 1]
             hand = laenge(punkt - ziel).max()
+            if tat == "fang":
+                k = t > 1.5
+                hand = max(hand, laenge(p[k, 10] + r[k, 10] @ griff(f, 10)[0] - p[k, 38]).max())
+                k = t < 1.91
+                assert laenge(p[k, 38] + 0.244 * r[k, 38, :, 0] - p[k, 34]).max() < 0.004
+            if tat == "scheren":
+                assert laenge(ort + 0.094 * rot[:, :, 1] - p[:, 34]).max() < 0.002
+                for i in [22, 26]:
+                    assert np.ptp(p[:, i, 1]) < 0.001 and p[0, i, 1] < 0.084
             if tat == "wache_stehen":
                 assert np.max(np.abs(ort[:, 1] - 0.63 * rot[:, 1, 1])) < 0.001
             if tat == "musizieren":
@@ -244,7 +284,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             if tat in ("musizieren", "tragen_eimer"):
                 v = [0.62, 0, 0] if tat == "tragen_eimer" else [0, 0.151, 0]
                 hand = max(hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - rot @ v).max())
-            if tat in ("schlag", "schlag_2", "abwehr", "getroffen", "getroffen_2"):
+            if tat in ("schlag", "schlag_2", "abwehr", "getroffen", "getroffen_2", "stoss"):
                 assert c["treffer"] == [0.55]
                 k = np.searchsorted(t, 0.55)
                 if tat.startswith("getroffen"):
@@ -259,7 +299,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                     treffer[name] = (ort[k], rot[k, :, 1])
             if tat in ("fegen", "stoss"):
                 laenge_griff = 0.233 if tat == "fegen" else 0.284
-                delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort
+                delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - laenge_griff * rot[:, :, 1]).max())
             if tat == "schmieden":
                 bahn = ort + 0.42 * rot[:, :, 1] + 0.135 * rot[:, :, 2]
@@ -367,3 +407,8 @@ def trefferprobe(figur, art, d, lesen, treffer):
         abstand = np.array([rumpf, *(schnitt(schild, griff, richtung) for schild in schilde)])
         print(art, n, "Differenz Klinge zu Rumpf/Schild/Holzschild [mm]", np.round(abstand * 1000, 2))
         assert np.max(np.abs(abstand)) < 0.005
+    if art + "_stoss" in treffer:
+        griff, richtung = treffer[art + "_stoss"]
+        abstand = schnitt(koerper, griff, richtung) + 0.59 - 1.478
+        print(art, "Abstand Spieß zum Rumpf [mm]", round(1000 * abstand, 2))
+        assert abs(abstand) < 0.005
