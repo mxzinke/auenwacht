@@ -955,10 +955,17 @@ impl Welt {
         let stall = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by_key(|b| (m.arbeit != Some(b.id), abstand(b.ort, m.ort) as i32));
         let mut p = Plan::new();
         if let Some(b) = stall {
-            p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort)]);
+            let [vor, hier, blick] = self.stellplatz(b);
+            p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
         }
         p.push_back(Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Karre(Fuhre::Hand)));
         p
+    }
+    /// Beside the door of the shed, handles outwards: the approach, the spot, the way one looks there.
+    pub fn stellplatz(&self, b: &Bau) -> [Ort; 3] {
+        let [x, z] = b.art.plan().mass.map(|d| d / 2.);
+        let platz = |q: f32| [b.welt([q, z + 4.6]), b.welt([q, z + 2.2]), b.welt([q, 0.])];
+        [x - 0.7, 0.7 - x].map(platz).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.frei(p[1])).unwrap_or(platz(0.))
     }
     /// With a cart one comes straight up to a door and stops before the step: the cart fits in between, the ox stands clear of porch and benches.
     fn zufahrt(&self, m: &Mensch, p: &mut Plan) {
@@ -1520,8 +1527,8 @@ impl Welt {
         // Nobody harnesses an ox to stand about with it.
         let da = self.ladung(m, ochse, &mut Plan::new());
         if da {
-            p.push_back(Tun::Geh(b.tuer()));
-            p.push_back(Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Karre(soll)));
+            let [_, hier, blick] = self.stellplatz(b);
+            p.extend([Tun::Geh(hier), Tun::Schau(blick), Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Karre(soll))]);
         }
         da
     }

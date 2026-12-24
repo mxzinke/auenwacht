@@ -32,6 +32,8 @@ struct Karren {
     ort: Ort,
     blick: f32,
     zier: Zier,
+    /// On its way from the shed to the yoke.
+    rollt: bool,
 }
 pub struct Hoefe {
     wurzel: Gd<Node3D>,
@@ -42,6 +44,8 @@ pub struct Hoefe {
     takt: f32,
     alle: HashMap<u32, Hof>,
     karren: HashMap<u32, Karren>,
+    /// Carts at rest, by shed.
+    geparkt: HashMap<u32, Karren>,
     /// The pot in the ground and who dug it up.
     fund: Option<(u32, Gd<Node3D>)>,
     graeber: Option<(usize, Gd<MeshInstance3D>)>,
@@ -97,7 +101,7 @@ impl Hoefe {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Hoefe");
         eltern.add_child(&wurzel);
-        Self { wurzel, bau: HashMap::new(), spuren: HashMap::new(), schau: vec![], takt: 0., alle: HashMap::new(), karren: HashMap::new(), graeber: None, fund: None, stand: (0, 0, 0) }
+        Self { wurzel, bau: HashMap::new(), spuren: HashMap::new(), schau: vec![], takt: 0., alle: HashMap::new(), karren: HashMap::new(), geparkt: HashMap::new(), graeber: None, fund: None, stand: (0, 0, 0) }
     }
     fn stueck(&mut self, z: Zier, saat: u64) -> &zimmerei::Bau {
         self.bau.entry((z, saat % 3)).or_insert_with(|| ziere(z, saat % 3))
@@ -294,15 +298,75 @@ impl Hoefe {
     fn rest(&mut self, s: Spur, saat: u64) -> &zimmerei::Bau {
         self.spuren.entry((s, saat % 3)).or_insert_with(|| spur(s, saat % 3))
     }
+    fn karren_bauen(&mut self, art: Zier, id: u32, stoffe: &Stoffe, start: (Ort, f32)) -> Karren {
+        let bau = self.stueck(art, id as u64);
+        let (nah, fern) = (bau.nah.clone(), bau.fern.clone());
+        let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), Vector3::from_array(d.achse).normalized())).collect();
+        let mut k = Node3D::new_alloc();
+        self.paar(&mut k, &nah, &fern, stoffe);
+        let raeder = dreht
+            .into_iter()
+            .map(|(n, ort, achse)| {
+                let mut r = MeshInstance3D::new_alloc();
+                r.set_mesh(&netz(&n, stoffe));
+                r.set_position(ort);
+                sicht(&r, 0., 150.);
+                k.add_child(&r);
+                (r, achse, ort.y.max(0.2))
+            })
+            .collect();
+        let mut mm = MultiMesh::new_gd();
+        mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+        let mut mk = MultiMeshInstance3D::new_alloc();
+        mk.set_multimesh(&mm);
+        sicht(&mk, 0., 110.);
+        k.add_child(&mk);
+        self.wurzel.add_child(&k);
+        Karren { knoten: k, ladung: mm, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
+    }
     /// Carts: pushed by hand, or drawn behind an ox.
-    fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, _dt: f32) {
-        self.karren.retain(|id, k| {
-            let da = welt.wer(*id).is_some_and(|m| m.fuhre != Fuhre::Hand && (k.zier == Zier::Handkarren) == (m.fuhre == Fuhre::Karre));
+    fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
+        // Unhitched at the shed the cart stays there until it is wanted again.
+        let schuppen = |z: Zier| if z == Zier::Handkarren { Art::Karrenschuppen } else { Art::Ochsenstall };
+        let weg: Vec<u32> = self
+            .karren
+            .iter()
+            .filter(|(id, k)| !welt.wer(**id).is_some_and(|m| m.fuhre != Fuhre::Hand && (k.zier == Zier::Handkarren) == (m.fuhre == Fuhre::Karre)))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in weg {
+            let mut k = self.karren.remove(&id).unwrap();
+            let stall = welt.bauten.iter().find(|b| b.fertig() && b.art == schuppen(k.zier) && abstand(b.ort, k.ort) < 16. && !self.geparkt.contains_key(&b.id));
+            match stall.filter(|_| k.zier != Zier::Haendlerwagen) {
+                Some(b) => {
+                    k.ladung.set_instance_count(0);
+                    k.geladen = None;
+                    self.geparkt.insert(b.id, k);
+                }
+                None => k.knoten.queue_free(),
+            }
+        }
+        self.geparkt.retain(|id, k| {
+            let da = welt.bau(*id).is_some_and(|b| b.fertig());
             if !da {
                 k.knoten.queue_free();
             }
             da
         });
+        // After loading, a shed whose carter has the day off shows its cart as well.
+        for b in welt.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Art::Karrenschuppen | Art::Ochsenstall)) {
+            if self.geparkt.contains_key(&b.id) || welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre != Fuhre::Hand) {
+                continue;
+            }
+            let art = if b.art == Art::Karrenschuppen { Zier::Handkarren } else { Zier::Ochsenkarren };
+            let [_, o, z] = welt.stellplatz(b);
+            let w = (z[0] - o[0]).atan2(z[1] - o[1]);
+            // The hand cart stands in front of its pusher, the wagon behind the ox.
+            let ort = if art == Zier::Handkarren { [o[0] + 1.19 * w.sin(), o[1] + 1.19 * w.cos()] } else { [o[0] - 3.6 * w.sin(), o[1] - 3.6 * w.cos()] };
+            let mut k = self.karren_bauen(art, b.id, stoffe, (ort, w));
+            k.knoten.set_transform(lage(ort, welt.land.y(ort), if art == Zier::Handkarren { w + std::f32::consts::PI } else { w }));
+            self.geparkt.insert(b.id, k);
+        }
         for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand) {
             let art = match (m.fuhre, m.rolle) {
                 (Fuhre::Karre, _) => Zier::Handkarren,
@@ -311,31 +375,15 @@ impl Hoefe {
             };
             let ochse = tiere.ochse(m.id);
             if !self.karren.contains_key(&m.id) {
-                let bau = self.stueck(art, m.id as u64);
-                let (nah, fern) = (bau.nah.clone(), bau.fern.clone());
-                let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), Vector3::from_array(d.achse).normalized())).collect();
-                let mut k = Node3D::new_alloc();
-                self.paar(&mut k, &nah, &fern, stoffe);
-                let raeder = dreht
-                    .into_iter()
-                    .map(|(n, ort, achse)| {
-                        let mut r = MeshInstance3D::new_alloc();
-                        r.set_mesh(&netz(&n, stoffe));
-                        r.set_position(ort);
-                        sicht(&r, 0., 150.);
-                        k.add_child(&r);
-                        (r, achse, ort.y.max(0.2))
-                    })
-                    .collect();
-                let mut mm = MultiMesh::new_gd();
-                mm.set_transform_format(TransformFormat::TRANSFORM_3D);
-                let mut mk = MultiMeshInstance3D::new_alloc();
-                mk.set_multimesh(&mm);
-                sicht(&mk, 0., 110.);
-                k.add_child(&mk);
-                self.wurzel.add_child(&k);
-                let start = ochse.map_or(([m.ort[0] - 2.3 * m.blick.sin(), m.ort[1] - 2.3 * m.blick.cos()], m.blick), |(o, b)| ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b));
-                self.karren.insert(m.id, Karren { knoten: k, ladung: mm, raeder, geladen: None, ort: start.0, blick: start.1, zier: art });
+                let nah = |k: &Karren| k.zier == art && abstand(k.ort, m.ort) < 9.;
+                let k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
+                    Some(id) => Karren { rollt: true, ..self.geparkt.remove(&id).unwrap() },
+                    None => {
+                        let start = ochse.map_or(([m.ort[0] - 2.3 * m.blick.sin(), m.ort[1] - 2.3 * m.blick.cos()], m.blick), |(o, b)| ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b));
+                        self.karren_bauen(art, m.id, stoffe, start)
+                    }
+                };
+                self.karren.insert(m.id, k);
             }
             let k = self.karren.get_mut(&m.id).unwrap();
             let alt = k.ort;
@@ -348,7 +396,10 @@ impl Hoefe {
                     let l = d[0].hypot(d[1]).max(0.01);
                     let w = d[0].atan2(d[1]);
                     k.blick = w;
-                    k.ort = [joch[0] - d[0] / l * 1.474, joch[1] - d[1] / l * 1.474];
+                    // Fresh from the shed it rolls up to the yoke.
+                    let r = if k.rollt && l < 9. { (l - 3. * dt).max(1.474) } else { 1.474 };
+                    k.rollt &= r > 1.474;
+                    k.ort = [joch[0] - d[0] / l * r, joch[1] - d[1] / l * r];
                     let (s, c) = k.blick.sin_cos();
                     let (v, h) = (grund([k.ort[0] - 0.27 * s, k.ort[1] - 0.27 * c]), grund([k.ort[0] - 1.44 * s, k.ort[1] - 1.44 * c]));
                     let mut t = lage(k.ort, v + (v - h) * 0.23, k.blick);
