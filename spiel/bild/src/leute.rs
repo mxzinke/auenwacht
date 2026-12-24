@@ -396,6 +396,10 @@ impl Leute {
                 sicht(&x, von, bis + 0.3);
                 gestell.add_child(&x);
                 x.set_skeleton_path("..");
+                x.set_instance_shader_parameter("person", &((m.id % 97) as f32).to_variant());
+                if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_o") {
+                    x.add_to_group("kopf");
+                }
                 if i == 0 && t.arm {
                     x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
                 }
@@ -513,7 +517,8 @@ impl Leute {
                 let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;
                 f.blick = [f.blick[1], if traege { f.blick[1] + d * 0.45 } else { m.blick }];
                 f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
-                if (f.jetzt - f.vorher).length_squared() > 4. {
+                // Out of the door: nobody saw where they were before.
+                if (f.jetzt - f.vorher).length_squared() > 4. || !f.sichtbar {
                     f.vorher = f.jetzt;
                 }
             }
@@ -819,6 +824,11 @@ impl Leute {
                 }
                 if clip.ends_with("_fuehren") {
                     f.ding.add_to_group(&format!("strick_{}", m.id));
+                }
+                // Lips move only while there is something to say.
+                let redet = ["_reden", "_reden_2", "_sitzen_reden", "_rufen", "_verkaufen", "_kaufen", "_lachen", "_jubeln", "_musizieren"].iter().any(|x| clip.ends_with(x));
+                for mut x in f.gestell.get_children().iter_shared().filter(|x| x.is_in_group("kopf")).filter_map(|x| x.try_cast::<MeshInstance3D>().ok()) {
+                    x.set_instance_shader_parameter("spricht", &(redet as u8 as f32).to_variant());
                 }
                 f.clip = clip;
             }
@@ -1198,6 +1208,11 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32)
         }
         ziel.basis *= mass;
     }
+    if let ("stamm", Some((mass, mitte, hoch))) = (c.geraet.as_str(), auf_der_schulter(haelt)) {
+        // Laid over: what was up points forward.
+        let b = Basis::from_axis_angle(Vector3::RIGHT, std::f32::consts::FRAC_PI_2) * mass;
+        ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, -mitte * mass));
+    }
     if haelt == "spiess" && c.geraet == "schwert" {
         ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
     }
@@ -1219,6 +1234,15 @@ pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
         seil.set("gruppe", &StringName::from(aufgabe).to_variant());
         sicht(&seil, 0., 45.);
         halter.add_child(&seil);
+    }
+}
+/// Size, middle and height above the log's axis of what lies on a shoulder.
+fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
+    match was {
+        "fass" => Some((0.88, 0.226, -0.085)),
+        "mehl" => Some((0.92, 0.20, -0.09)),
+        "korn" => Some((0.98, 0.22, -0.08)),
+        _ => None,
     }
 }
 fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
@@ -1353,8 +1377,9 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Some(Tun::Tu(Heben, _, Wirkung::Nimm(_, w, n))) if m.haltung == Heben => Some((*w, *n)),
         _ => None,
     });
-    let lang = matches!(fahrt, Some((Ware::Bretter | Ware::Stamm, _))) && m.fuhre == Fuhre::Hand;
-    let stamm = matches!(fahrt, Some((Ware::Stamm, _)));
+    // Casks, sacks and sheaves go on the shoulder like a log. In front of the belly nobody could see his feet.
+    let stamm = matches!(fahrt, Some((Ware::Stamm, _))) || m.wer != Wer::Kind && matches!(fahrt, Some((Ware::Bier | Ware::Mehl | Ware::Korn, _)));
+    let lang = (stamm || matches!(fahrt, Some((Ware::Bretter, _)))) && m.fuhre == Fuhre::Hand;
     let last = match fahrt {
         Some((Ware::Bretter, 1)) => "tragbrett",
         Some((Ware::Bretter, _)) => "tragbretter",
@@ -1527,7 +1552,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
 
 fn nachtlaterne() -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
-    o.set_color(Color::from_rgb(1., 0.58, 0.19));
+    o.set_color(Color::from_rgb(1., 0.75, 0.43));
     o.set_param(light_3d::Param::RANGE, 7.);
     // Below the glass and with a soft fall, or the hand and the face burn out white.
     o.set_position(Vector3::DOWN * 0.45);

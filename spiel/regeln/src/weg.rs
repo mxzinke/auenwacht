@@ -264,7 +264,7 @@ impl Karte {
             for f in 0..N * N {
                 // Water, cliff and wall alike: a wheel has no business next to them.
                 let (eng, weit) = if kosten[f] == 0 {
-                    (70, 28)
+                    (70, 14)
                 } else if kosten[f] > BAUM {
                     (45, 0)
                 } else {

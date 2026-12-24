@@ -21,6 +21,8 @@ pub enum Sorte {
     Reh,
     Kraehe,
 }
+/// From the hand on the rope to the middle of the ox. Its nose is 1.7 m ahead of that.
+const STRICK: f32 = regeln::STRICK;
 impl Sorte {
     const ALLE: [Sorte; 8] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe];
     fn name(self) -> &'static str {
@@ -269,8 +271,6 @@ fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     }
     v
 }
-/// Rope between the hand and the yoke: the muzzle stays an arm's length behind the back.
-const STRICK: f32 = 2.4;
 impl Tiere {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
@@ -837,7 +837,7 @@ impl Tiere {
             if !self.zug.contains_key(&m.id) {
                 // Out of the stable comes the one that stood there.
                 let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
-                let (ort, blick) = da.unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
+                let (ort, blick) = da.or(m.zug.map(|[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])))).unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
                 t.blick = blick;
                 self.takt = 0.;

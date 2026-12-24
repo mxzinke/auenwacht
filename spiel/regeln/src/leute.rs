@@ -254,6 +254,9 @@ pub struct Mensch {
     /// Everything they own on the back: newcomers until they are through their door, and those who leave for good.
     #[serde(default)]
     pub buendel: bool,
+    /// Where the ox and the wagon of whoever leads a team are.
+    #[serde(default)]
+    pub zug: Option<[Ort; 2]>,
     /// Walks in their sleep.
     #[serde(default)]
     pub schlaf: bool,
@@ -412,10 +415,11 @@ impl Welt {
                                 m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
                             }
                         }
-                        let direkt = self
-                            .bauten
-                            .iter()
-                            .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
+                        let direkt = self.bretter(z) <= 0.
+                            && self
+                                .bauten
+                                .iter()
+                                .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
                         match if direkt {
                             Some(vec![m.ort, z])
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
@@ -724,7 +728,8 @@ impl Welt {
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
             m.ort = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
-            if m.pfad.len() > 1 && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
+            // No corner is cut on the steps of the stage.
+            if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
             }
@@ -2118,11 +2123,24 @@ impl Welt {
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
-        let was = [Haltung::Spielen, Haltung::Spielen, Haltung::Spielen, Haltung::Stehen][self.zufall.unter(4)];
-        if was == Haltung::Stehen {
-            self.umsehen(m, ziel, mitte, t, p);
-        } else {
-            p.push_back(Tun::Tu(was, t, Wirkung::Nichts));
+        match self.zufall.unter(4) {
+            0 => self.umsehen(m, ziel, mitte, t, p),
+            // Hopping on the spot is for company. Alone one runs a round or two.
+            1 | 2 if anderes.is_some_and(|o| abstand(o, ziel) < 5.) => {
+                p.push_back(Tun::Schau(anderes.unwrap()));
+                p.push_back(Tun::Tu(Haltung::Spielen, t.min(9.), Wirkung::Nichts));
+            }
+            _ => {
+                let r = self.zufall.zwischen(1.8, 3.4);
+                for k in 1..4 + self.zufall.unter(4) {
+                    let a = w + k as f32 * 1.5;
+                    let o = [ziel[0] + r * (a.sin() - w.sin()), ziel[1] + r * (a.cos() - w.cos())];
+                    if self.karte.frei(o) {
+                        p.push_back(Tun::Renn(o));
+                    }
+                }
+                p.push_back(Tun::Tu(Haltung::Spielen, 2.6, Wirkung::Nichts));
+            }
         }
     }
     pub(crate) fn raeume_bau(&mut self, id: u32) {

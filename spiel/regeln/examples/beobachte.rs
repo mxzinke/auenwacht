@@ -113,7 +113,7 @@ fn main() {
                 let bett: &[(f32, f32)] = match m.fuhre {
                     Fuhre::Hand => &[],
                     Fuhre::Karre => &[(1.25, 0.6)],
-                    Fuhre::Ochse => &[(-1.5, 0.8), (-3.2, 0.9)],
+                    Fuhre::Ochse => &[],
                 };
                 for (l, r) in bett {
                     let o = [m.ort[0] + l * s, m.ort[1] + l * c];
@@ -122,6 +122,34 @@ fn main() {
                     }
                     if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && b.drin(o, 0.1)) {
                         merke("Karren im Haus", format!("{} {}", was(m), b.art.name()), hier(m));
+                    }
+                }
+            }
+            // The real bodies of ox and wagon, also of a team whose leader is at the inn.
+            for (z, [o, q]) in w.leute.iter().filter_map(|z| Some((z, z.zug?))) {
+                let d = (o[0] - q[0]).atan2(o[1] - q[1]);
+                let in_kasten = |p: Ort, m: Ort, vor: f32, hinten: f32, halb: f32| {
+                    let (a, b) = (p[0] - m[0], p[1] - m[1]);
+                    (-hinten..vor).contains(&(a * d.sin() + b * d.cos())) && (a * d.cos() - b * d.sin()).abs() < halb
+                };
+                for n in leute.iter().filter(|n| n.id != z.id) {
+                    if in_kasten(n.ort, o, 1.75, 0.9, 0.4) {
+                        merke("Leib im Ochsen", format!("{} / {}", was(z), was(n)), format!("{} | {}", hier(z), hier(n)));
+                    }
+                    if in_kasten(n.ort, q, 0.5, 2.5, 0.95) {
+                        merke("Leib im Wagen", format!("{} / {}", was(z), was(n)), format!("{} | {}", hier(z), hier(n)));
+                    }
+                }
+                for l in [0.3, -0.8, -2.2] {
+                    let p = [q[0] + l * d.sin(), q[1] + l * d.cos()];
+                    if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && b.drin(p, 0.4)) {
+                        merke("Wagen im Haus", format!("{} {}", was(z), b.art.name()), hier(z));
+                        break;
+                    }
+                }
+                for (y, [o2, q2]) in w.leute.iter().filter(|y| y.id < z.id).filter_map(|y| Some((y, y.zug?))) {
+                    if abstand(q, q2) < 1.8 || abstand(o, q2) < 1.3 || abstand(o2, q) < 1.3 {
+                        merke("Wagen in Wagen", format!("{} / {}", was(z), was(y)), format!("{} | {}", hier(z), hier(y)));
                     }
                 }
             }

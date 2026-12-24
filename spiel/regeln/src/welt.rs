@@ -1007,6 +1007,7 @@ impl Welt {
             self.mensch_schritt(&mut m, SCHRITT);
             self.leute[i] = m;
         }
+        self.zuege_ziehen(SCHRITT);
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         if (self.zeit * 10.).round() as u64 % 4 == 0 {

@@ -33,6 +33,11 @@ void fragment() {
             }
         }
         a=f.a;
+        if (welk>0.) {
+            vec2 z=UV*4.*9.+vec2(w,-w)*2.2+COLOR.g*91.;
+            float los=fract(sin(dot(floor(z),vec2(12.99,78.23)))*4375.85);
+            a*=smoothstep(welk*1.02-.06,welk*1.02+.02,los);
+        }
         // Shadows fall on a leafy dome, not on the flat card.
         vec2 e=(fract(UV*4.)-.5)*2.;
         LIGHT_VERTEX=VERTEX+vec3(0.,0.,bauch*(.75*(1.-dot(e,e))+1.6*(w-.35)));

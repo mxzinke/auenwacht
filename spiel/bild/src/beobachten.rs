@@ -24,6 +24,10 @@ struct Mess {
     alt: Option<Glieder>,
     /// Where the toes came down, and for how many pictures they have been there.
     steht: [Option<(Vector3, u32)>; 2],
+    /// Turn and speed when the foot came down, and how much they strayed since.
+    gang: [(f32, f32, f32); 2],
+    /// Where the body was then.
+    da: [Vector3; 2],
     tief: f32,
     clip_seit: f32,
 }
@@ -41,6 +45,8 @@ pub struct Beobachter {
     gezeichnet: bool,
     mess: HashMap<u32, Mess>,
     rutscht: Vec<(f32, String)>,
+    /// Straight ahead: how far the foot went with the body, and how far the body.
+    mit: HashMap<String, [f32; 2]>,
     ruckt: Vec<String>,
     haltung: String,
 }
@@ -62,11 +68,26 @@ impl Beobachter {
                 e.tief = e.tief.min(hoch).max(-0.05);
                 let am_boden = geht && hoch < e.tief + 0.014;
                 e.steht[k] = match (e.steht[k], am_boden) {
-                    (None, true) => Some((g.zehen[k], 1)),
-                    (Some((von, n)), true) => Some((von, n + 1)),
+                    (None, true) => {
+                        e.gang[k] = (m.blick, m.tempo, 0.);
+                        e.da[k] = g.ort;
+                        Some((g.zehen[k], 1))
+                    }
+                    (Some((von, n)), true) => {
+                        let (b, t, x) = e.gang[k];
+                        e.gang[k].2 = x.max((m.blick - b).abs() / 0.04).max((m.tempo / t.max(0.1) - 1.).abs() / 0.04);
+                        Some((von, n + 1))
+                    }
                     (Some((von, n)), false) if n > 2 && geht => {
                         let alt = e.alt.as_ref().map_or(g.zehen[k], |a| a.zehen[k]);
-                        self.rutscht.push(((alt.x - von.x).hypot(alt.z - von.z), g.clip.clone()));
+                        let wie = if e.gang[k].2 < 1. { " geradeaus" } else { "" };
+                        if e.gang[k].2 < 1. {
+                            let (s, c) = m.blick.sin_cos();
+                            let vor = |a: Vector3, b: Vector3| (a.x - b.x) * s + (a.z - b.z) * c;
+                            let x = self.mit.entry(g.clip.clone()).or_default();
+                            *x = [x[0] + vor(alt, von), x[1] + e.alt.as_ref().map_or(0., |a| vor(a.ort, e.da[k]))];
+                        }
+                        self.rutscht.push(((alt.x - von.x).hypot(alt.z - von.z), format!("{}{wie}", g.clip)));
                         None
                     }
                     _ => None,
@@ -145,6 +166,9 @@ impl Beobachter {
         for (c, mut v) in je {
             v.sort_by(f32::total_cmp);
             godot_print!("SPUR rutscht {c}: {} Tritte, Mitte {:.1} cm, 95 von 100 unter {:.1} cm", v.len(), v[v.len() / 2], v[v.len() * 95 / 100]);
+        }
+        for (c, [fuss, leib]) in &self.mit {
+            godot_print!("SPUR mit dem Leib {c}: Fuß {fuss:.2} m auf {leib:.2} m, {:+.1} %", fuss / leib * 100.);
         }
         godot_print!("SPUR ruckt {} Mal", self.ruckt.len());
         for r in self.ruckt.iter().take(40) {
