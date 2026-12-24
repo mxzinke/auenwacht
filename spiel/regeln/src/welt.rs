@@ -668,6 +668,7 @@ impl Welt {
             w.alte_mauern();
         }
         w.stuempfe_weg();
+        w.alte_stege();
         // Squares from before anybody thought of levelling them.
         for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
@@ -678,6 +679,31 @@ impl Welt {
             w.nach_dem_laden();
         }
         Ok(w)
+    }
+    /// Stages from before anybody asked for water under them: each moves out along its own line, with whoever stands on it.
+    fn alte_stege(&mut self) {
+        for i in 0..self.bauten.len() {
+            let alt = self.bauten[i].clone();
+            if alt.art != crate::Art::Fischer || self.land.nass(alt.ort) {
+                continue;
+            }
+            let Some(ort) = (1..24).map(|k| alt.welt([0., k as f32 * 0.25])).find(|p| self.land.nass(*p)) else { continue };
+            self.bauten[i].ort = ort;
+            let mit = |p: &mut Ort| {
+                if alt.drin(*p, 0.1) {
+                    *p = [p[0] + ort[0] - alt.ort[0], p[1] + ort[1] - alt.ort[1]];
+                }
+            };
+            for m in &mut self.leute {
+                mit(&mut m.ort);
+                m.pfad.clear();
+                for t in &mut m.plan {
+                    if let Tun::Geh(p) | Tun::Renn(p) | Tun::Schau(p) = t {
+                        mit(p);
+                    }
+                }
+            }
+        }
     }
     // Time
     pub fn tag(&self) -> u32 {
