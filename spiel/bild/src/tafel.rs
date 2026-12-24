@@ -667,6 +667,7 @@ pub struct Tafel {
     seite: Ecke,
     mitte: Ecke,
     post: Ecke,
+    vogt: Ecke,
     widerruf: Ecke,
     karte: Ecke,
     rahmen: Option<Gd<Panel>>,
@@ -766,26 +767,24 @@ impl Tafel {
         platz.set_mouse_filter(MouseFilter::IGNORE);
         wurzel.add_child(&platz);
         use LayoutPreset as L;
+        // Behind an open sheet the world is dimmed, but not the slips and buttons: they still answer.
+        // A click on the world closes the sheet and does what it would have done.
+        let mut schleier = ColorRect::new_alloc();
+        wurzel.add_child(&schleier);
+        schleier.set_anchors_and_offsets_preset(L::FULL_RECT);
+        schleier.set_color(Color::from_rgba(0.06, 0.04, 0.03, 0.45));
+        schleier.set_mouse_filter(MouseFilter::IGNORE);
+        schleier.set_visible(false);
         let rang = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 10.);
         let vorrat = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 10.);
         let uhr = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 10.);
         let leiste = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -10.);
         let seite = Ecke::neu(&mut wurzel, L::BOTTOM_LEFT, 12., -112.);
+        // The slips grow upwards from the little map, the steward talks downwards: neither moves the other.
+        let zettel = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -246.);
+        let vogt = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 128.);
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
-        let zettel = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 128.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
-        let mut schleier = ColorRect::new_alloc();
-        wurzel.add_child(&schleier);
-        schleier.set_anchors_and_offsets_preset(L::FULL_RECT);
-        schleier.set_color(Color::from_rgba(0.06, 0.04, 0.03, 0.45));
-        schleier.set_visible(false);
-        // A click beside the sheet closes it.
-        let zu = post.clone();
-        schleier.signals().gui_input().connect(move |e| {
-            if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT) {
-                zu.borrow_mut().push(Wunsch::Blatt(None));
-            }
-        });
         let mitte = Ecke::neu(&mut wurzel, L::CENTER, 0., 0.);
         let hand = Ecke::neu(&mut wurzel, L::TOP_LEFT, 0., 0.);
         Self {
@@ -799,6 +798,7 @@ impl Tafel {
             seite,
             mitte,
             post: zettel,
+            vogt,
             widerruf,
             karte,
             rahmen: None,
@@ -956,7 +956,7 @@ impl Tafel {
             taeler_malen(s.saat);
         }
         let titel = matches!(s.blatt, Some(Blatt::Titel)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
-        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.post, &mut self.karte] {
+        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.post, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
         self.schwebe.set_visible(!titel);
@@ -1322,6 +1322,8 @@ impl Tafel {
             self.zettel.push((welt.gemeldet - neu + k, 26.));
         }
         self.gelesen = welt.gemeldet;
+        // Nothing slips away under the mouse.
+        let ueber = !self.zettel.is_empty() && self.post.knoten.get_global_rect().contains_point(self.wurzel.get_global_mouse_position());
         // Whoever waits at the gate stays on the list until there is an answer.
         let wartet = |n: &str| welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == n);
         self.zettel.retain(|z| {
@@ -1331,6 +1333,7 @@ impl Tafel {
                     Was::Vorfall(s, _) => welt.vorfall_offen().is_some_and(|v| v.was == *s),
                     _ => z.1 > 0.,
                 }
+                || ueber && welt.gemeldet - z.0 <= welt.meldungen.len() as u64
         });
         let zuviel = self.zettel.len().saturating_sub(16);
         self.zettel.drain(..zuviel);
@@ -1348,13 +1351,14 @@ impl Tafel {
         let rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
         let passt = ((self.wurzel.get_size().y - 128. - 236. - rede) / 76.).clamp(1., 8.) as usize;
         let w = self.werk.clone();
+        let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was).hash(h));
+        self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), &faden).upcast()));
         let st = stempel(|h| {
-            (&sagt, &faden.text, &faden.warum, &faden.was).hash(h);
+            passt.hash(h);
             zettel.iter().for_each(|z| z.0.hash(h));
         });
         self.post.setze(st | 1, || {
             let mut s = w.stapel(6);
-            s.add_child(&w.vogt(sagt.as_deref(), &faden));
             // The same news come as one: four pieces of a way, five boards sold.
             let mut bund: Vec<(regeln::welt::Meldung, u32)> = vec![];
             for (nr, _) in zettel.iter().rev() {
@@ -1369,6 +1373,9 @@ impl Tafel {
                         *n += n2;
                         Some(mal)
                     }
+                    // Whoever has been waiting since yesterday is still one and the same.
+                    (Was::Bitte(a), Was::Bitte(b)) => (a == b).then_some(mal),
+                    (Was::Vorfall(a, _), Was::Vorfall(b, _)) => (a == b).then_some(mal),
                     _ => None,
                 });
                 match gleich {

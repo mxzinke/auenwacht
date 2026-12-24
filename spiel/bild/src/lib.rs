@@ -1197,6 +1197,12 @@ impl Spiel {
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
+            // Beside an open sheet the click closes it and counts, only the title stays in front.
+            let vorn = self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn());
+            if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
+                (self.blatt, self.wahl) = (None, Wahl::Nichts);
+                self.klick("leaf");
+            }
             let welt = self.bilder.is_none() && self.blatt.is_none();
             match (b.get_button_index(), b.is_pressed()) {
                 (MouseButton::LEFT, true) => self.links = welt,
@@ -1212,7 +1218,7 @@ impl Spiel {
                 _ => {}
             }
         }
-        if self.bilder.is_some() || self.blatt.is_some() {
+        if self.bilder.is_some() || self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn()) {
             return;
         }
         let malt = matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) && self.gedrueckt.is_some();
