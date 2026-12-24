@@ -604,3 +604,19 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         w.bilanz().unwrap();
     }
 }
+
+#[test]
+fn das_gewand_bleibt_warm_auch_wenn_es_nicht_mehr_neu_ist() {
+    use welt::Grund;
+    let mut w = Welt::neu(1);
+    let haus = w.haushalte[0].haus.unwrap();
+    w.bau_mut(haus).unwrap().lager[Ware::Tuch] = 1;
+    w.buch.rein[Ware::Tuch as usize] += 1;
+    schritte(&mut w, 0.6 * TAG, false);
+    let neu = |w: &Welt| w.haushalte[0].gruende.iter().any(|&(g, _)| g == Grund::Tuch);
+    assert!(neu(&w));
+    schritte(&mut w, JAHRESZEIT as f32 * TAG, false);
+    assert!(!neu(&w));
+    assert!(w.haushalte[0].tuch > 0.);
+    w.bilanz().unwrap();
+}
