@@ -45,15 +45,24 @@ impl Welt {
             .filter(|&i| self.adern[i].menge > 0 && abstand(self.adern[i].ort, ort) < 9.)
             .min_by(|&a, &b| abstand(self.adern[a].ort, ort).total_cmp(&abstand(self.adern[b].ort, ort)))
     }
-    pub(crate) fn ader_leeren(&mut self, bau: u32) {
-        let Some(b) = self.bau(bau).filter(|b| b.schatz.is_some()) else { return };
-        let (ort, id) = (b.ort, b.id);
-        if let Some(i) = self.ader_bei(ort) {
-            self.adern[i].menge -= 1;
-            if self.adern[i].menge == 0 {
-                self.bau_mut(id).unwrap().betrieb = crate::bauen::Betrieb::Steht;
-            }
+    /// Two miners can finish together. Claim the load before crediting the mine.
+    pub(crate) fn brocken(&mut self, bau: u32) -> Option<Ware> {
+        let b = self.bau(bau)?;
+        if b.art == crate::Art::Steinbruch {
+            return Some(Stein);
         }
+        let ader = self.ader_bei(b.ort).map(|i| &mut self.adern[i]);
+        let ware = ader.map(|a| {
+            a.menge -= 1;
+            (a.was, a.menge)
+        });
+        let b = self.bau_mut(bau)?;
+        if ware.is_none_or(|(_, rest)| rest == 0) {
+            b.betrieb = crate::bauen::Betrieb::Steht;
+        }
+        let (was, _) = ware?;
+        b.schatz = Some(was);
+        Some(was)
     }
     /// How good the ground is for a purpose, 0..1, for the coloured map.
     pub fn boden(&self, p: Ort) -> f32 {

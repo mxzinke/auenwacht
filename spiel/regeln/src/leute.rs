@@ -585,12 +585,11 @@ impl Welt {
                 }
             }
             Wirkung::Brocken(id) => {
-                let Some(b) = self.bau_mut(id) else { return false };
+                let Some(was) = self.brocken(id) else { return false };
+                let b = self.bau_mut(id).unwrap();
                 b.geschirr -= 0.015;
-                let was = b.schatz.unwrap_or(Stein);
                 b.lager[was] += 1;
                 self.mache(was, 1);
-                self.ader_leeren(id);
             }
             Wirkung::Setzling(ort) => {
                 let form = [0, 1, 2, 3, 4][self.zufall.unter(5)];
@@ -805,13 +804,16 @@ impl Welt {
                 return true;
             }
         }
-        // The wood is empty: on to the next one.
+        // Even after the last tree falls the cutter can split stored trunks.
+        let mut kahl = false;
         if b.art == Holzfaeller && self.naechster_baum(b.revier, b.ort).is_none() {
             if let Some(o) = self.waldrand(b.ort) {
                 self.bau_mut(id).unwrap().revier = o;
+            } else {
+                kahl = true;
             }
         }
-        if self.hindernis(b).is_some() && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) {
+        if !kahl && self.hindernis(b).is_some() && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) {
             return false;
         }
         match b.art.weise() {
@@ -846,7 +848,14 @@ impl Welt {
             Weise::Wald => {
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz);
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
-                if holz_fehlt && b.lager[Stamm] > 0 && b.frei() >= 4 && (m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
+                if kahl && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
+                    if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
+                        self.hole(p, s, ort, Stamm, 1);
+                        self.bringe(p, id, Stamm, 1);
+                        return true;
+                    }
+                }
+                if holz_fehlt && b.lager[Stamm] > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
                     p.push_back(Tun::Geh(platz([0.3, 0.6])));
                     p.push_back(Tun::Schau(platz([0.3, -0.2])));
                     p.push_back(Tun::Tu(Haltung::Hacken, 42. * zaeh, Wirkung::Spalten(id)));

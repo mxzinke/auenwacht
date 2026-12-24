@@ -626,6 +626,7 @@ impl Welt {
             return false;
         }
         match b.art {
+            Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             Marktplatz => !self.fuer_den_markt(w),
             Holzfaeller => w == Brennholz || w == Stamm && b.betrieb == crate::bauen::Betrieb::Steht,
             Schmiede => matches!(w, Werkzeug | Waffen),

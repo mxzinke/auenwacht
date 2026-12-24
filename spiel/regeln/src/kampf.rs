@@ -51,8 +51,8 @@ impl Welt {
         wert as f32 + self.taler as f32 * 1.5
     }
     pub(crate) fn gefahr_stunde(&mut self) {
-        let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32
-            > self.bestand(Waffen) + self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.lager[Waffen] as u32).sum::<u32>();
+        // The racks in the towers are already included in the stock.
+        let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32 > self.bestand(Waffen);
         let eilig = fehlt && self.bestand(Werkzeug) >= 2;
         for b in self.bauten.iter_mut().filter(|b| b.art == Schmiede) {
             b.eilig = eilig;
@@ -150,13 +150,15 @@ impl Welt {
             m.posten = None;
             return false;
         }
-        let turm = self.bau(m.arbeit.unwrap()).unwrap().clone();
+        let turm = self.bau(m.arbeit.unwrap()).unwrap();
         // Everyone fetches a spear and shield for the rack of the tower.
         let soll = self.haende(turm.id) as u16 + 1;
-        if turm.lager[Waffen] + self.kommt(turm.id, Waffen) < soll {
+        let fehlt = soll.saturating_sub(turm.lager[Waffen] + self.kommt(turm.id, Waffen));
+        if fehlt > 0 {
             if let Some((s, ort, n)) = self.quelle(turm.ort, Waffen, 1, Some(turm.id)) {
-                self.hole(p, s, ort, Waffen, n.min(2));
-                self.bringe(p, turm.id, Waffen, n.min(2));
+                let n = n.min(fehlt).min(Waffen.last());
+                self.hole(p, s, ort, Waffen, n);
+                self.bringe(p, turm.id, Waffen, n);
                 return true;
             }
         }

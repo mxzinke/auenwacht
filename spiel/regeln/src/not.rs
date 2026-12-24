@@ -353,7 +353,7 @@ impl Welt {
     pub(crate) fn einziehen(&mut self) {
         let leer: Vec<u32> = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).map(|b| b.id).collect();
         for haus in leer {
-            let Some(h) = self.haushalte.iter_mut().filter(|h| h.haus.is_none() && !h.koffer).min_by_key(|h| h.seit) else { return };
+            let Some(h) = self.haushalte.iter_mut().filter(|h| h.haus.is_none() && !h.koffer).min_by_key(|h| h.seit) else { break };
             h.haus = Some(haus);
             h.glut = h.glut.max(0.5);
         }

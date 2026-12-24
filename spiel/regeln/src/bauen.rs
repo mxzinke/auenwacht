@@ -734,6 +734,7 @@ impl Welt {
                 ein.iter().find(|(w, n)| b.lager[*w] < *n && self.quelle(b.ort, *w, 1, Some(b.id)).is_none()).map(|p| Lage::Fehlt(p.0))
             }
             Weise::Wald if genug(Stamm) && genug(Brennholz) => Some(Lage::Genug),
+            Weise::Wald if !genug(Brennholz) && (b.lager[Stamm] > 0 || self.quelle(b.ort, Stamm, 1, Some(b.id)).is_some()) => None,
             Weise::Wald => self.naechster_baum(b.revier, b.ort).is_none().then_some(Lage::KeinBaum),
             Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
             Weise::Bruch if genug(Stein) => Some(Lage::Genug),
