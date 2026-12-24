@@ -434,3 +434,20 @@ fn im_kahlen_wald_hilft_der_stamm_aus_dem_lager() {
     assert_eq!(w.buch.raus[Ware::Stamm as usize] * 4, holz as i64);
     w.bilanz().unwrap();
 }
+
+/// The second watch must not stop the smith at the stock of the first.
+#[test]
+fn auch_der_zweite_turm_bekommt_waffen() {
+    let mut w = Welt::neu(2);
+    let links = w.stelle_hin(Art::Wachturm, [-24., -4.], 0.);
+    let rechts = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    let schmiede = w.stelle_hin(Art::Schmiede, [22., -4.], 0.);
+    for (ort, ware, n) in [(links, Ware::Waffen, 4), (schmiede, Ware::Eisen, 6), (schmiede, Ware::Brennholz, 6)] {
+        w.bau_mut(ort).unwrap().lager[ware] = n;
+        w.buch.rein[ware as usize] += n as i64;
+    }
+    schritte(&mut w, 2. * TAG, false);
+    assert_eq!(w.haende(rechts), 4);
+    assert_eq!(w.bau(rechts).unwrap().lager[Ware::Waffen], 4);
+    w.bilanz().unwrap();
+}

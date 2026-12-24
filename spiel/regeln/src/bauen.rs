@@ -680,7 +680,7 @@ impl Welt {
                 Salzfisch => h * 4,
                 Bier => 4 + h,
                 Werkzeug => 4 + h / 3,
-                Waffen => 4,
+                Waffen => self.dorf().filter(|m| self.ist_wache(m)).count().max(4) as u32,
                 Eisen | Kohle => 20,
                 _ => 30,
             }
