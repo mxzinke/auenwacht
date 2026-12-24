@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled,shadows_disabled;
+render_mode vertex_lighting,diffuse_lambert,specular_disabled,shadows_disabled;
 global uniform float schnee;
 global uniform float regen;
 global uniform float tageslicht;
@@ -8,6 +8,7 @@ global uniform vec2 wind;
 uniform sampler2D windbild : repeat_enable, filter_linear_mipmap;
 uniform sampler2D kies : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D ufer : repeat_disable, filter_linear;
+uniform vec3 strahl;
 varying vec3 ort;
 void vertex(){ort=VERTEX;}
 void fragment() {
@@ -31,18 +32,18 @@ void fragment() {
     vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
     vec3 spiegel=reflect(-auge,n);
     float licht=max(0.,dot(spiegel,sonnenlicht));
-    float glanz=pow(licht,188.)*.24+pow(licht,1070.)*1.35;
+    float glanz=licht<.96 ? 0. : pow(licht,188.)*.24+pow(licht,1070.)*1.35;
     vec3 c=mix(vec3(.079,.193,.162),vec3(.008,.047,.067),smoothstep(.06,2.92,band));
     vec3 grund=texture(kies,(p+falte*.16)*.207).rgb;
     c=mix(grund*vec3(.53,.71,.67),c,smoothstep(.04,1.02,band));
     float rand=0.;
     vec2 haus=vec2(0.);
-    vec3 strahl=reflect(-auge,mix(vec3(0.,1.,0.),n,.21));
+    vec3 sicht=reflect(-auge,mix(vec3(0.,1.,0.),n,.21));
     // Sample the height and crown maps along the reflected ray.
     for (int i=0;i<5;i++){
         float weg=1.1+float(i*i)*.96;
-        vec4 h=texture(ufer,(p+strahl.xz*weg+falte*.36)/256.+.5);
-        float y=weg*strahl.y-h.r*8.+1.;
+        vec4 h=texture(ufer,(p+sicht.xz*weg+falte*.36)/256.+.5);
+        float y=weg*sicht.y-h.r*8.+1.;
         float decke=smoothstep(.028,.24,h.b)*8.6;
         float hit=smoothstep(.03,.20,h.g)*smoothstep(-1.42,.84,h.a*16.-y);
         hit*=1.-smoothstep(.54,.94,rand);
@@ -67,7 +68,8 @@ void fragment() {
         c=mix(c,frost*(.72+.24*b.a+.31*a.r),eis);
         n=mix(n,vec3(0.,1.,0.),eis);
     }
+    vec3 reflex=mix(vec3(.30,.46,.66),vec3(1.,.92,.74),tageslicht)*glanz*(1.-eis)*(.25+.75*tageslicht)*(1.-rand)*(1.-regen);
+    // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     ALBEDO=c;
-    EMISSION=mix(vec3(.30,.46,.66),vec3(1.,.92,.74),tageslicht)*glanz*(1.-eis)*(.25+.75*tageslicht)*(1.-rand)*(1.-regen);
-    NORMAL=mat3(VIEW_MATRIX)*n;
+    EMISSION=reflex+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y);
 }

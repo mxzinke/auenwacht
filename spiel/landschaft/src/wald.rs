@@ -14,6 +14,7 @@ pub struct Wald {
     grund: Gd<Node3D>,
     nah: Gd<ShaderMaterial>,
     fern: Gd<ShaderMaterial>,
+    reisig: Gd<ShaderMaterial>,
     holz: Vec<Vec<Gd<ArrayMesh>>>,
 
     gruppen: Vec<Gruppe>,
@@ -88,14 +89,18 @@ impl Wald {
         eltern.add_child(&grund);
         let m = stoff("pflanze", &["blatt", "borke", "windbild", "streu", "reisig"]);
         let fern = stoff("fern", &["blatt", "borke", "windbild", "streu", "reisig"]);
+        let reisig = stoff("reisig", &["borke", "windbild", "reisig"]);
         let schatten = ShaderMaterial::new_gd();
+        let laubschatten = stoff("schatten", &["reisig"]);
         let holz = (0..15)
             .map(|i| {
                 (0..if i < 9 { 8 } else { 5 })
                     .map(|s| {
                         baum(i / 3, i % 3, s).fertig(match s {
                             0 | 5 => &m,
-                            1 | 2 | 6 | 7 => &fern,
+                            1 | 2 if i < 9 => &fern,
+                            1 | 2 | 6 | 7 => &reisig,
+                            3 if i < 9 => &laubschatten,
                             _ => &schatten,
                         })
                     })
@@ -120,7 +125,7 @@ impl Wald {
         }
         let stamm = n.fertig(&m);
         let stumpf = satz(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
-        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, nah: m, fern, holz, stumpf, gruppen: vec![], stand: vec![] };
+        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, nah: m, fern, reisig, holz, stumpf, gruppen: vec![], stand: vec![] };
         s.gruppiere(land);
         s
     }
@@ -174,7 +179,7 @@ impl Wald {
         licht: &crate::licht::Licht,
         ebnen: Option<&crate::boden::Aenderung>,
     ) -> bool {
-        for stoff in [&mut self.nah, &mut self.fern] {
+        for stoff in [&mut self.nah, &mut self.fern, &mut self.reisig] {
             stoff.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
             stoff.set_shader_parameter("strahl", &licht.strahl.to_variant());
         }
