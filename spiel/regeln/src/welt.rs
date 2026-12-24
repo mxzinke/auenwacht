@@ -213,6 +213,9 @@ pub struct Welt {
     pub bestellt: [u16; WAREN],
     #[serde(default)]
     pub taten: Vec<Tat>,
+    /// Dealers of this market day and when each sets out.
+    #[serde(default)]
+    pub(crate) anreise: Vec<(crate::markt::Gast, f64)>,
     /// How far the row of new trades has come.
     pub offen: usize,
     /// Corn owed to the corn dealer, due at the great market.
@@ -284,7 +287,8 @@ pub struct Welt {
     /// Where a wall could go, until the next house changes that.
     #[serde(skip)]
     pub(crate) grund: std::sync::OnceLock<Vec<crate::ring::Grund>>,
-    #[serde(skip)]
+    /// Saved with what each field cost when somebody last looked: a loaded village goes on along the same ways.
+    #[serde(default, with = "crate::weg::gemerkt")]
     pub(crate) karte: Karte,
     #[serde(skip, default)]
     pub(crate) verkehr: crate::platz::Verkehr,
@@ -301,17 +305,21 @@ pub struct Welt {
     #[serde(skip)]
     pub(crate) gestelle: Vec<(Ort, f32, [f32; 2])>,
     /// How wet the ground is, 0 to 1.
-    #[serde(skip, default)]
+    #[serde(default = "trocken")]
     pub nass: f32,
-    #[serde(skip, default)]
+    #[serde(default)]
     pub(crate) bruecken: Vec<crate::strasse::Bruecke>,
     /// The main street as it should run, and how much of it is firm.
-    #[serde(skip, default)]
+    #[serde(default)]
     pub(crate) hauptweg: (Vec<Vec<Ort>>, f32),
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
     pub(crate) verplant: std::collections::HashMap<u32, (Vorrat, Vorrat)>,
+}
+/// Older saves do not know how wet it was.
+fn trocken() -> f32 {
+    -1.
 }
 /// What has happened once, for ranks and the first hours.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -505,6 +513,7 @@ impl Welt {
             taler: 10,
             kerben: [None; WAREN],
             bestellt: [0; WAREN],
+            anreise: vec![],
             taten: vec![],
             offen: 1,
             fest: 0.,
@@ -645,10 +654,15 @@ impl Welt {
         self.stuempfe_weg();
         self.land.baeche();
         self.land.strassen_nachtragen();
+        let gemerkt = std::mem::take(&mut self.karte.kosten);
+        self.gestelle_pruefen();
         self.karte_pruefen();
-        self.nass = crate::wetter::nass(self.zeit);
-        self.bruecken_neu();
-        self.hauptweg_neu();
+        self.karte.erinnern(gemerkt);
+        if self.nass < 0. {
+            self.nass = crate::wetter::nass(self.zeit);
+            self.bruecken_neu();
+            self.hauptweg_neu();
+        }
     }
     pub fn speichern(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()

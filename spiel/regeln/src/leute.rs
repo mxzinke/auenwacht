@@ -1025,13 +1025,21 @@ impl Welt {
                 self.stuempfe.push(i as usize);
                 b.sturz = m.blick;
                 let (s, c) = m.blick.sin_cos();
-                let (ort, gross) = ([b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.wuchs);
+                let (stamm, ort, holz) = (b.ort, [b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.stamm());
                 self.gelaende_neu = true;
-                if gross > 0.5 {
-                    let n = if gross > 0.85 { 2 } else { 1 };
+                if holz > 0 {
+                    let n = holz;
                     self.mache(Stamm, n);
-                    self.lege_hin(ort, Stamm, n);
-                    self.dinge.last_mut().unwrap().dreh = m.blick;
+                    // On a plot the trunk stays where it is wanted.
+                    let platz = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(stamm, 1.3)).map(|h| (h.id, h.fehlt(Stamm).saturating_sub(self.kommt(h.id, Stamm)).min(n)));
+                    if let Some((id, k)) = platz {
+                        self.bau_mut(id).unwrap().lager[Stamm] += k;
+                    }
+                    let n = n - platz.map_or(0, |p| p.1);
+                    if n > 0 {
+                        self.lege_hin(ort, Stamm, n);
+                        self.dinge.last_mut().unwrap().dreh = m.blick;
+                    }
                 }
             }
             Wirkung::Rezept(id) => {
@@ -1303,7 +1311,9 @@ impl Welt {
         }
         // Whoever hungers or freezes looks after the family first.
         let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
-        if (frei || not || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
+        // In the afternoon somebody sees to the supper, whatever else there is to do.
+        let leer = h >= 14. && m.fuhre == Fuhre::Hand && self.regal_leer(m.haushalt);
+        if (frei || not || leer || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
             return p;
         }
         if self.arbeitszeit() || h < 12. && h > morgens && !frei {
@@ -1359,8 +1369,8 @@ impl Welt {
         // On market day the basket waits for the stalls, as long as there is supper in the house.
         let wartet = self.markttag() && (6. ..15.).contains(&self.stunde()) && essen >= viele && self.staende.iter().any(|s| s.ware.essbar());
         if essen < 3 * viele && !wartet {
-            // What was not on the table yesterday comes first.
-            let zuletzt = self.haushalt(m.haushalt).and_then(|h| h.speisen.last().copied());
+            // What spoils comes first, unless it was on the table twice already.
+            let zuletzt = self.haushalt(m.haushalt).and_then(|h| h.speisen.last().copied().filter(|w| w.haltbar().is_none() || h.speisen.iter().rev().nth(1) == Some(w)));
             wunsch.extend(Ware::ESSEN.iter().filter(|w| Some(**w) != zuletzt));
             wunsch.extend(zuletzt);
         }
@@ -1615,22 +1625,18 @@ impl Welt {
                 }
                 continue;
             }
-            // Trees on the plot come down first and become part of the house.
-            let baum = self.land.baeume.iter().position(|t| t.gefaellt.is_none() && b.drin(t.ort, if b.art == Weg { 0.2 } else { 1.2 }));
-            if let Some(i) = baum {
-                if self.belegt(i as u32) {
-                    continue;
-                }
-                if self.faelle(m, i, 24., p) {
-                    return true;
-                }
-                continue;
+            // Trees on the plot come down first and become part of the house. Meanwhile the others bring the rest.
+            let baeume: Vec<usize> = self.zu_roden(b).collect();
+            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.faelle(m, i, 24., p)) {
+                return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
             // Even a fraction of a stroke needs one builder to finish it.
-            let bereit = b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
+            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
+            // Nobody carries trunks to where they still stand.
+            let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
-                let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w));
+                let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
                 if fehlt == 0 || bereit && bauer == 0 {
                     continue;
                 }

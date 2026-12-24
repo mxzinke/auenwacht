@@ -34,7 +34,7 @@ pub struct Strasse {
     pub decke: Decke,
 }
 /// Where a way crosses a brook: stepping stones, boards, or an arch.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Bruecke {
     pub von: Ort,
     pub nach: Ort,

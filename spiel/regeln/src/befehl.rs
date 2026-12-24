@@ -82,7 +82,28 @@ impl Welt {
         }
         r
     }
+    /// Whether every place is a place and every number belongs to somebody.
+    fn sinnvoll(&self, b: &Befehl) -> bool {
+        let ort = |o: &Ort| o.iter().all(|x| x.is_finite() && x.abs() < 1000.);
+        let wer = |id: &u32| self.wer(*id).is_some();
+        let bau = |id: &u32| self.bau(*id).is_some();
+        match b {
+            Befehl::Bau { ort: o, dreh, .. } => ort(o) && dreh.is_finite(),
+            Befehl::Reihe { punkte, .. } | Befehl::Zug { punkte, .. } | Befehl::Rueckbau(punkte) => punkte.iter().all(ort),
+            Befehl::Strasse { zuege, .. } => zuege.iter().flatten().all(ort),
+            Befehl::Abriss(id) | Befehl::Betrieb(id, _) | Befehl::Waffen(id, _) | Befehl::Zuerst(id) => bau(id),
+            Befehl::Revier(id, o) => bau(id) && ort(o),
+            Befehl::Umsetzen { mensch, bau: b } => wer(mensch) && b.as_ref().is_none_or(bau),
+            Befehl::Wache(ids, o) => ids.iter().all(wer) && o.as_ref().is_none_or(ort),
+            Befehl::Versprich(id) | Befehl::Ablehnen(id) => self.bitten.iter().any(|b| b.id == *id),
+            Befehl::Schuerfen(i) => (*i as usize) < self.adern.len(),
+            _ => true,
+        }
+    }
     fn ausfuehren(&mut self, b: Befehl) -> Result<(), Nein> {
+        if !self.sinnvoll(&b) {
+            return Err(Nein::Gesperrt);
+        }
         match b {
             // A gate goes into the wall that is there.
             Befehl::Bau { art: Art::Tor, ort, .. } if self.tor_moeglich(ort).is_some() => return self.tor_setzen(ort),

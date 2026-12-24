@@ -188,6 +188,10 @@ impl Welt {
             for b in &mut self.bitten {
                 if b.stand == Stand::Offen && self.zeit - b.bis > 0.5 * TAG as f64 {
                     b.stand = Stand::Vorbei;
+                    // To say nothing is to say no.
+                    if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
+                        h.abgewiesen = 1.;
+                    }
                 }
             }
         }

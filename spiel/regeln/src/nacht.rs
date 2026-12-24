@@ -357,7 +357,7 @@ impl Welt {
     fn dringend(&self) -> Option<Klatsch> {
         let tag = (self.tag() + 1..).find(|t| self.ist_markttag(*t))?;
         let gibt = |w: &Ware| self.bestand(*w) >= 4 || self.bauten.iter().any(|b| b.rezept().is_some_and(|r| r.2.iter().any(|x| x.0 == *w)));
-        let mut v: Vec<(Gast, Ware)> = self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(gibt).map(move |w| (g, w))).collect();
+        let mut v: Vec<(Gast, Ware)> = self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(move |w| g.bringt().iter().all(|b| b.0 != *w)).filter(gibt).map(move |w| (g, w))).collect();
         v.sort_by_key(|x| std::cmp::Reverse(self.bestand(x.1)));
         v.truncate(3);
         (!v.is_empty()).then(|| {
