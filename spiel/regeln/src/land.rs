@@ -269,11 +269,12 @@ impl Land {
     }
     pub fn feld(p: Ort) -> Option<usize> {
         let (i, j) = (p[0] + H, p[1] + H);
-        (i >= 0. && j >= 0. && i < N as f32 && j < N as f32).then(|| j as usize * N + i as usize)
+        (i >= 0. && j >= 0. && i < N as f32 && j < N as f32).then(|| j as u32 as usize * N + i as u32 as usize)
     }
     pub fn ort(feld: usize) -> Ort {
         [(feld % N) as f32 - H + 0.5, (feld / N) as f32 - H + 0.5]
     }
+    #[inline]
     pub fn y(&self, p: Ort) -> f32 {
         let (u, v) = ((p[0] + H).clamp(0., N as f32 - 0.001), (p[1] + H).clamp(0., N as f32 - 0.001));
         let (i, j) = (u as u32, v as u32);
