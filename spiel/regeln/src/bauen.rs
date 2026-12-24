@@ -295,6 +295,11 @@ pub struct Bau {
     pub dach: Option<Dach>,
     /// Seconds since somebody last worked here.
     pub ruhe: f32,
+    #[serde(default)]
+    pub kalt_bis: u32,
+    /// Successor and first working day.
+    #[serde(default)]
+    pub lehre: Option<(u32, u32)>,
     /// How far the castle has grown, 0 to 4.
     #[serde(default)]
     pub stufe: u8,
@@ -584,6 +589,8 @@ impl Welt {
             abriss: false,
             dach: None,
             ruhe: 999.,
+            kalt_bis: 0,
+            lehre: None,
             stufe: 0,
         }
     }
@@ -745,7 +752,7 @@ impl Welt {
         if b.betrieb == Betrieb::Steht {
             return Lage::Steht;
         }
-        if self.haende(id) == 0 {
+        if self.tag() < b.kalt_bis || self.haende(id) == 0 {
             return Lage::KeineHand;
         }
         if b.stapel_voll() {

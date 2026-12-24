@@ -1,4 +1,6 @@
 //! The figures: they follow the rules a tenth of a second behind, smoothly.
+#[path = "gefecht.rs"]
+mod gefecht;
 use crate::formen::{lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
 use godot::classes::animation::LoopMode;
@@ -67,6 +69,7 @@ struct Figur {
     dreh: f32,
     wechselzeit: f32,
     blende: f32,
+    bahre: Option<Gd<Node3D>>,
     dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
     laterne: Option<Gd<OmniLight3D>>,
     tracht: String,
@@ -375,6 +378,7 @@ impl Leute {
             dreh: 0.,
             wechselzeit: 1.,
             blende: 0.,
+            bahre: None,
             dritte: None,
             laterne,
             tracht: tracht.into(),
@@ -482,7 +486,7 @@ impl Leute {
                         None => "haendler",
                     }
                 }
-                Rolle::Dorf if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm) => "wache",
+                Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm) => "wache",
                 _ => "",
             };
             // Whoever becomes a guard changes clothes, out of sight if possible.
@@ -496,7 +500,7 @@ impl Leute {
                 self.figuren.insert(m.id, f);
             }
             let f = self.figuren.get_mut(&m.id).unwrap();
-            let blende = if blut { 0. } else { ((m.tot.unwrap_or(0.) - 1.17) / 0.67).clamp(0., 1.) };
+            let blende = if blut { 0. } else { ((m.tot.unwrap_or(0.) - 25.) / 1.5).clamp(0., 1.) };
             if blende != f.blende {
                 f.blende = blende;
                 for x in f.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
@@ -537,6 +541,9 @@ impl Leute {
                 p += f.tanz;
                 blick += f.dreh;
             }
+            if m.tot.is_some() {
+                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick, &self.buch);
+            }
             let oben = if Welt::oben(m) { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
                 (p, blick) = (g.ort, g.blick);
@@ -572,6 +579,12 @@ impl Leute {
             if let Some(t) = paarplatz {
                 clip = format!("{art}_{}", t.clip);
             }
+            if let Some(name) = gefecht::clip(m, blut, &self.buch) {
+                clip = name;
+                if m.haltung != Haltung::Abwehr {
+                    haelt = &self.buch.clips[&clip].geraet;
+                }
+            }
             // The plan releases the goods one tick before the next action.
             if m.haltung == Haltung::Ablegen && m.traegt.is_none() && f.clip.contains("_ablegen_") {
                 clip.clone_from(&f.clip);
@@ -598,7 +611,7 @@ impl Leute {
                 if let Some(c) = self.buch.clips.get(&clip) {
                     if let Some(mut a) = f.spieler.get_animation(&clip) {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
-                        let weich = if f.clip.is_empty() { 0. } else { 0.28 };
+                        let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. { 0. } else { 0.28 };
                         f.spieler.play_ex().name(&clip).custom_blend(weich).done();
                         f.seit = 0.;
                         if c.schleife && c.tempo <= 0. {
@@ -620,11 +633,6 @@ impl Leute {
                     f.ding.add_to_group(&format!("strick_{}", m.id));
                 }
                 f.clip = clip;
-                // An arrow has no windup: the body answers at once.
-                if m.haltung == Haltung::Getroffen && m.gegner.is_none() {
-                    f.seit = 0.5;
-                    f.spieler.seek(0.5);
-                }
             }
             // The very same item changes hands at the contact frame.
             if m.haltung == Haltung::Verkaufen {
@@ -662,15 +670,22 @@ impl Leute {
             } else {
                 0.94 + 0.12 * (m.id % 7) as f32 / 7.
             };
+            let takt = gefecht::zeit(m, c, anteil, blut, &f.clip);
+            let lauf = if takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
                 f.spieler.set_speed_scale(f.tempo);
             }
             let alt = f.seit;
-            f.seit += dt * lauf * tempo;
+            if let Some(t) = takt {
+                f.seit = t;
+                f.spieler.seek_ex(t as f64).update(true).done();
+            } else {
+                f.seit += dt * lauf * tempo;
+            }
             for t in c.treffer.iter().filter(|_| c.dauer > 0.) {
                 let (a, b) = ((alt - t) / c.dauer, (f.seit - t) / c.dauer);
-                if b.floor() > a.floor() && f.seit > *t && (c.schleife || b < 1.) {
+                if b.floor() > a.floor() && f.seit >= *t && (c.schleife || b < 1.) {
                     let mut ort = p;
                     let vor = Vector3::new(blick.sin(), 0., blick.cos());
                     match m.haltung {
@@ -1209,7 +1224,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Liegen => "liegen",
         Frieren => "frieren",
         Spielen => [["spielen", "huepfen"][zwei as usize], "fangen"][(m.id % 3 == 0) as usize],
-        Schlag if wacht == Wacht::Spiess || matches!(m.rolle, Rolle::Raeuber(_)) && m.id % 3 == 2 => "stoss",
+        Schlag if m.stich => "stoss",
         Schlag => ["schlag", "schlag_2"][(folge / 2) as usize % 2],
         Abwehr => "abwehr",
         Getroffen => ["getroffen", "getroffen_2"][(folge / 2) as usize % 2],
@@ -1223,7 +1238,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Klopfen => "klopfen",
         Rufen => "rufen",
         Kaufen => "kaufen",
-        Tot => ["sturz", "sturz_2"][zwei as usize],
+        Tot => "sturz_2",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",

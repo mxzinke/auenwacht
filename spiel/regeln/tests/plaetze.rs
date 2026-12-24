@@ -30,8 +30,8 @@ fn ein_jahr_unterwegs() {
             let eintrag = stand.entry(m.id).or_insert((m.ort, 0));
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && abstand(m.ort, eintrag.0) < 0.02 {
                 eintrag.1 += 1;
-                if eintrag.1 > still && eintrag.1 % 20 == 0 {
-                    eprintln!("Still {} {} {:?} {:?} {:?}", eintrag.1, m.name, m.ort, m.plan, m.pfad)
+                if eintrag.1 > still && eintrag.1 >= 9 {
+                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad, m.stau, m.krank, m.tempo)
                 }
                 still = still.max(eintrag.1);
             } else {

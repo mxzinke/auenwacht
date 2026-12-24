@@ -47,6 +47,51 @@ pub const DRINGEND: i32 = 2;
 const LATERNE: f32 = 9.;
 const LANGFINGER: [&str; 6] = ["Klau-Klaus", "Langfinger-Lutz", "Der leise Lothar", "Greif-Gisbert", "Mopps", "Stibitz-Fritz"];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gruende {
+    pub voll: bool,
+    pub dunkel: bool,
+    pub unbewacht: bool,
+}
+
+struct Nacht {
+    lichter: Vec<(Ort, f32)>,
+    wachen: Vec<Ort>,
+}
+
+impl Nacht {
+    fn neu(w: &Welt) -> Self {
+        let wachen: Vec<_> = w.dorf().filter(|m| m.drin.is_none() && w.ist_wache(m)).map(|m| m.ort).collect();
+        let mut lichter: Vec<_> = w
+            .bauten
+            .iter()
+            .filter(|b| b.fertig())
+            .filter_map(|b| {
+                let radius = match b.art {
+                    Burg => 14.,
+                    Taverne => 11.,
+                    Wachturm => 10.,
+                    Tor => 8.,
+                    Wohnhaus if w.haushalte.iter().any(|h| h.haus == Some(b.id)) => 5. + (b.saat % 5) as f32 * 0.5,
+                    _ => return None,
+                };
+                Some((if b.art == Tor { b.ort } else { b.tuer() }, radius))
+            })
+            .collect();
+        lichter.extend(wachen.iter().map(|&o| (o, LATERNE)));
+        Self { lichter, wachen }
+    }
+    fn licht(&self, o: Ort) -> f32 {
+        self.lichter.iter().map(|&(p, r)| 1. - abstand(o, p) / r).fold(0., f32::max)
+    }
+    fn frei(&self, o: Ort) -> f32 {
+        self.wachen.iter().map(|&p| abstand(o, p)).fold(40., f32::min)
+    }
+    fn gruende(&self, b: &crate::Bau) -> Gruende {
+        Gruende { voll: b.lager.summe() >= b.raum().max(2) / 2, dunkel: self.licht(b.tuer()) < 0.25, unbewacht: self.frei(b.tuer()) > LATERNE }
+    }
+}
+
 impl Welt {
     pub(crate) fn dieb(&self, bande: u32) -> bool {
         self.banden.iter().any(|b| b.id == bande && b.dieb)
@@ -72,7 +117,7 @@ impl Welt {
                     return;
                 }
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![] });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);
@@ -96,6 +141,28 @@ impl Welt {
             self.vorhaben = Some(Vorhaben { start, koepfe: 0 });
         }
     }
+    /// The same night-time assessment is available the morning after.
+    pub fn diebstahlgruende(&self, bau: u32) -> Option<Gruende> {
+        Some(Nacht::neu(self).gruende(self.bau(bau)?))
+    }
+    pub(crate) fn schleichweg(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+        let mut k = self.karte.clone();
+        // Clear cached daylight paths before adding the light of windows and lanterns.
+        k.auffrischen(&self.land);
+        for (o, r) in Nacht::neu(self).lichter {
+            let n = r.ceil() as i32;
+            for x in -n..=n {
+                for z in -n..=n {
+                    let Some(f) = crate::Land::feld([o[0] + x as f32, o[1] + z as f32]) else { continue };
+                    if k.kosten[f] > 0 {
+                        let hell = (1. - abstand(o, crate::Land::ort(f)) / r).max(0.);
+                        k.kosten[f] = k.kosten[f].saturating_add((hell * 90.) as u8);
+                    }
+                }
+            }
+        }
+        k.suche(von, nach)
+    }
     /// In and out through the dark, where no guard stands.
     pub(crate) fn dieb_plan(&mut self, m: &Mensch, b: &Bande) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
@@ -105,7 +172,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
             return p;
         }
-        let wachen: Vec<Ort> = self.dorf().filter(|x| x.id != 0 && self.ist_wache(x)).map(|x| x.ort).collect();
+        let nacht = Nacht::neu(self);
         let beute = self
             .bauten
             .iter()
@@ -114,8 +181,11 @@ impl Welt {
             .map(|(x, w)| (self.uebrig(x, w), x, w))
             .filter(|x| x.0 > 0 && !matches!(x.2, Stamm | Stein | Brennholz | Bretter | Korn))
             .map(|(n, x, w)| {
-                let frei = wachen.iter().map(|&o| abstand(o, x.ort)).fold(40., f32::min);
-                (w.wert() as f32 * 6. + frei + self.zufall_ort(x.id), n, x.id, x.ort, x.tuer(), w)
+                let g = nacht.gruende(x);
+                let frei = nacht.frei(x.tuer()) + if g.unbewacht { 12. } else { 0. };
+                let dunkel = if g.dunkel { 16. } else { -40. * nacht.licht(x.tuer()) };
+                let voll = if g.voll { 20. } else { 0. };
+                (w.wert() as f32 * 6. + frei + dunkel + voll + self.zufall_ort(x.id), n, x.id, x.ort, x.tuer(), w)
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, n, id, mitte, tuer, w)) = beute else {
@@ -332,5 +402,57 @@ impl Welt {
     /// Real seconds until an hour of the day.
     pub fn bis_stunde(&self, h: f32) -> f32 {
         (h - self.stunde()).rem_euclid(24.) / 24. * TAG
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lieber_im_schatten() {
+        let mut w = Welt::neu(1);
+        w.zeit = 23. * 45.;
+        let id = w.stelle_hin(Lager, [25., 22.], 0.);
+        let z = w.bau(id).unwrap().tuer();
+        let anzahl = w.bau(id).unwrap().raum() / 2;
+        w.bau_mut(id).unwrap().lager[Wein] = anzahl;
+        w.buch.rein[Wein as usize] += anzahl as i64;
+        assert_eq!(w.diebstahlgruende(id), Some(Gruende { voll: true, dunkel: true, unbewacht: true }));
+        let turm = w.stelle_hin(Wachturm, [25., z[1] + 4.], std::f32::consts::PI);
+        let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+        m.arbeit = Some(turm);
+        m.ort = z;
+        assert_eq!(w.diebstahlgruende(id), Some(Gruende { voll: true, dunkel: false, unbewacht: false }));
+        let anderes = w.stelle_hin(Lager, [-25., -16.], 0.);
+        w.bau_mut(anderes).unwrap().lager[Wein] = anzahl;
+        w.buch.rein[Wein as usize] += anzahl as i64;
+        w.ueberfall([0., 40.], 1);
+        w.banden[0].dieb = true;
+        w.schritt();
+        assert!(w.leute.last().unwrap().plan.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Nimm(crate::welt::Stelle::Bau(i),Wein,_)) if *i==anderes)));
+        w.bilanz().unwrap();
+    }
+    #[test]
+    fn um_die_laterne() {
+        let mut w = Welt::neu(1);
+        w.stelle_hin(Tor, [18., 15.], 0.);
+        w.schritt();
+        let (a, b) = ([4., 15.], [32., 15.]);
+        let weg = w.schleichweg(a, b).unwrap();
+        let licht = Nacht::neu(&w);
+        let hell = weg
+            .windows(2)
+            .flat_map(|p| {
+                (0..=50).map(move |k| {
+                    let t = k as f32 / 50.;
+                    lichtpunkt(p[0], p[1], t)
+                })
+            })
+            .map(|o| licht.licht(o))
+            .fold(0., f32::max);
+        assert!(hell < 0.6, "{weg:?} {hell}");
+        fn lichtpunkt(a: Ort, b: Ort, t: f32) -> Ort {
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+        }
     }
 }
