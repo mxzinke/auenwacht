@@ -118,6 +118,15 @@ impl Welt {
                 let v: Vec<u32> = frei.iter().copied().filter(|&id| self.wer(id).is_some_and(|m| m.wer == Wer::Mann)).collect();
                 von(&v)?
             }
+            // Whoever has it far to the wood never lights it before bedtime.
+            Sache::Lagerfeuer => {
+                let mut v = if wach.is_empty() { frei } else { wach };
+                let c = crate::hof::PLATZ;
+                let weg = |id: &u32| self.wer(*id).map_or(f32::MAX, |m| abstand(m.ort, c));
+                v.sort_by(|a, b| weg(a).total_cmp(&weg(b)));
+                v.truncate(4);
+                von(&v)?
+            }
             _ => von(&wach).or(von(&frei))?,
         })?;
         let c = crate::hof::PLATZ;
@@ -174,10 +183,14 @@ impl Welt {
         match (v.was, v.stand) {
             (Sache::Lagerfeuer, Stand::Kommt) if v.gebracht > 0 => {
                 let tag = self.tag();
-                let mut g: Vec<(u32, u32)> =
-                    self.dorf().filter(|m| m.id != v.mensch && !m.krank && !self.ist_wache(m) && abstand(m.ort, v.ort) < 80.).map(|m| ((m.id ^ tag).wrapping_mul(2654435761) >> 7, m.id)).collect();
+                // Neighbours first: from the far end of the village nobody arrives before bedtime.
+                let mut g: Vec<(bool, u32, u32)> = self
+                    .dorf()
+                    .filter(|m| m.id != v.mensch && !m.krank && !self.ist_wache(m) && abstand(m.ort, v.ort) < 80.)
+                    .map(|m| (abstand(m.ort, v.ort) > 35., (m.id ^ tag).wrapping_mul(2654435761) >> 7, m.id))
+                    .collect();
                 g.sort();
-                self.feuer = Some(Feuer { ort: v.ort, gaeste: g.into_iter().take(9).map(|x| x.1).collect() });
+                self.feuer = Some(Feuer { ort: v.ort, gaeste: g.into_iter().take(9).map(|x| x.2).collect() });
                 self.oeffentlich();
             }
             (Sache::Lagerfeuer, Stand::Kommt) if !vorbei => {}
