@@ -201,7 +201,9 @@ void fragment(){
             float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*fest+.30*sohle));
             // Tufts and stones look out where the cover is thin.
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
-            vec3 flocke=mix(vec3(.46,.53,.66),vec3(.62,.68,.78),weich)*(.90+.20*fleck.g);
+            vec3 flocke=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),weich)*(.80+.38*fleck.g);
+            // By day the sun does the rest, else the whole valley burns out.
+            flocke*=mix(vec3(1.),vec3(.70,.73,.80),tageslicht);
             // Feet mix the snow into the sand.
             c=mix(c,vec3(.225,.205,.188)*(.8+.4*korn.r),schnee*gang*.62);
             c=mix(c,flocke,weich);
@@ -212,16 +214,16 @@ void fragment(){
     // Contact shade under bushes and stones, not in the furrows.
     c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
     ALBEDO = mond(c);
-    if (tageslicht < 1.) EMISSION = vec3(1.,.44,.125)*texture(lichtkarte,ort).r*(c+.030)*1.55*(1.-smoothstep(.97,1.,tageslicht));
+    if (tageslicht < 1.) EMISSION = vec3(1.,.44,.125)*texture(lichtkarte,ort).r*(mix(c,vec3(c.g)*vec3(1.,.95,.55),schnee)+.030)*1.55*(1.-smoothstep(.97,1.,tageslicht));
     // Small puddles stay in the ruts after a shower.
     if (nass*nassstein>.02) {
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         float glanz=pow(1.-max(auge.y,0.),3.);
         EMISSION+=nass*nassstein*(.35+.65*korn.r)*glanz*mix(vec3(.030,.055,.125),vec3(.34,.42,.48),tageslicht)*.5;
     }
-    if (nass>.12 && band>.30 && hof.g<.2 && fest<.95) {
+    if (nass>.12 && band>.30 && hof.g<.2) {
         float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
-        float wasser=smoothstep(.70,.80,.62*korn.r+.24*fleck.g+.13*rinne+.09*nass)*smoothstep(.40,.62,band)*smoothstep(.10,.49,nass)*(1.-fest);
+        float wasser=smoothstep(.70,.80,.62*korn.r+.24*fleck.g+.13*rinne+.09*nass)*smoothstep(.40,.62,band)*smoothstep(.10,.49,nass)*(1.-.45*fest);
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         vec2 ring=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
         vec3 n=normalize(vec3(ring.x*(.05+regen*.3),1.,ring.y*(.05+regen*.3)));

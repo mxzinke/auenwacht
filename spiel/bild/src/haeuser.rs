@@ -8,7 +8,7 @@ use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 /// From this distance the coarse shape is enough.
-const FERN: f32 = 52.;
+const FERN: f32 = 88.;
 
 pub struct Haus {
     knoten: Gd<Node3D>,

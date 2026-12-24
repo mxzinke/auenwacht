@@ -498,7 +498,9 @@ impl Kraut {
                 let a = i as f32 * weit + if art == KOHL { z.zwischen(-0.04, 0.04) } else { z.zwischen(-0.12, 0.12) };
                 let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
                 let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
-                orte.push(halm(p, z.zahl() * std::f32::consts::TAU, if art == KOHL { k } else { 1. }, k));
+                // Corn stands along the furrows, so the rows also read from above.
+                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.38, 0.38) + if z.zahl() < 0.5 { std::f32::consts::PI } else { 0. } };
+                orte.push(halm(p, dreht, if art == KOHL { k } else { 1. }, k));
                 b += schritt;
             }
         }
