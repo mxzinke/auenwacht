@@ -25,6 +25,9 @@ pub struct Licht {
     gegen: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
     himmel: Gd<ShaderMaterial>,
+    /// The curve every picture goes through, and the daylight it was drawn for.
+    ton: Gd<godot::classes::Gradient>,
+    getont: f32,
     kanten: Gd<ShaderMaterial>,
     linien: Gd<MeshInstance3D>,
 }
@@ -92,7 +95,12 @@ impl Licht {
         luft.set_glow_blend_mode(env::GlowBlendMode::SOFTLIGHT);
         luft.set_glow_intensity(0.42);
         luft.set_glow_bloom(0.16);
-        luft.set_adjustment_color_correction(&tonung());
+        let mut ton = godot::classes::Gradient::new_gd();
+        tonung(&mut ton, 1.);
+        let mut kurve = godot::classes::GradientTexture1D::new_gd();
+        kurve.set_width(256);
+        kurve.set_gradient(&ton);
+        luft.set_adjustment_color_correction(&kurve);
 
         luft.set_fog_enabled(true);
         luft.set_fog_mode(env::FogMode::DEPTH);
@@ -121,7 +129,7 @@ impl Licht {
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
         eltern.add_child(&bild);
-        let mut s = Self { himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -213,8 +221,8 @@ impl Licht {
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(probe("sat", 0.92).lerp(1.1, 1. - tag));
-        luft.set_adjustment_contrast(probe("kon", 1.04).lerp(1.02, 1. - tag));
+        luft.set_adjustment_saturation(probe("sat", 0.86).lerp(1.1, 1. - tag));
+        luft.set_adjustment_contrast(probe("kon", 1.08).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.
         let grau = licht.dot(v(0.3, 0.55, 0.15));
@@ -233,12 +241,13 @@ impl Licht {
         }
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        luft.set_tonemap_exposure(probe("bel", 1.05));
+        luft.set_tonemap_exposure(probe("bel", 1.05).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
         luft.set_ssao_intensity(probe("ssao", 2.2));
         luft.set_glow_intensity(probe("gi", 0.5));
         luft.set_glow_bloom(probe("gl", 0.18));
-        if probe("ton", 0.) > 0. {
-            luft.set_adjustment_color_correction(&tonung());
+        if (self.getont - tag).abs() > 0.02 || (self.getont != tag && (tag == 0. || tag == 1.)) {
+            self.getont = tag;
+            tonung(&mut self.ton, tag);
         }
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
@@ -256,7 +265,6 @@ impl Licht {
     }
 }
 
-/// Shadows lean to a warm olive, lights to honey.
 thread_local!(static PROBE: std::cell::RefCell<std::collections::HashMap<String, f32>> = Default::default());
 pub fn stelle(name: &str, wert: f32) {
     PROBE.with(|p| p.borrow_mut().insert(name.into(), wert));
@@ -264,15 +272,20 @@ pub fn stelle(name: &str, wert: f32) {
 fn probe(name: &str, sonst: f32) -> f32 {
     PROBE.with(|p| p.borrow().get(name).copied().unwrap_or(sonst))
 }
-fn tonung() -> Gd<godot::classes::GradientTexture1D> {
-    let mut g = godot::classes::Gradient::new_gd();
+/// Deep, slightly warm shadows by day; the night keeps its open blue ones.
+fn tonung(g: &mut Gd<godot::classes::Gradient>, tag: f32) {
+    let c = |hell: [f32; 3], dunkel: [f32; 3]| {
+        let m = |i: usize| dunkel[i].lerp(hell[i], tag);
+        Color::from_rgb(m(0), m(1), m(2))
+    };
     g.set_offsets(&PackedFloat32Array::from([0., 0.2, 0.5, 0.8, 1.]));
-    let c = Color::from_rgb;
-    g.set_colors(&PackedColorArray::from([c(probe("t0r", 0.03), probe("t0g", 0.034), probe("t0b", 0.052)), c(probe("t1r", 0.208), probe("t1g", 0.208), probe("t1b", 0.222)), c(probe("t2r", 0.525), probe("t2g", 0.505), probe("t2b", 0.472)), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
-    let mut t = godot::classes::GradientTexture1D::new_gd();
-    t.set_gradient(&g);
-    t.set_width(256);
-    t
+    g.set_colors(&PackedColorArray::from([
+        c([0., 0.002, 0.012], [0.03, 0.034, 0.052]),
+        c([0.125, 0.127, 0.145], [0.208, 0.208, 0.222]),
+        c([0.462, 0.443, 0.41], [0.525, 0.505, 0.472]),
+        c([0.85, 0.822, 0.755], [0.838, 0.808, 0.738]),
+        c([1., 0.985, 0.94], [1., 0.985, 0.94]),
+    ]));
 }
 
 #[cfg(test)]
