@@ -10,6 +10,8 @@ mod haeuser;
 mod hof;
 mod kamera;
 mod leute;
+#[cfg(werkzeug)]
+mod live;
 mod messung;
 mod rat;
 mod spur;
@@ -159,6 +161,8 @@ struct Spiel {
     auftrag: Option<Art>,
     /// Whom the last recorded close-up showed.
     nah: Option<u32>,
+    #[cfg(werkzeug)]
+    live: Option<live::Live>,
 }
 struct Bild {
     aus: String,
@@ -327,6 +331,8 @@ impl INode3D for Spiel {
             rechts: false,
             auftrag: None,
             nah: None,
+            #[cfg(werkzeug)]
+            live: None,
         }
     }
     fn ready(&mut self) {
@@ -377,6 +383,10 @@ impl INode3D for Spiel {
         if self.spur.is_some() && nach("--stand").is_some() {
             self.blatt = None;
         }
+        #[cfg(werkzeug)]
+        if let Some(wo) = nach("--live") {
+            self.live = live::Live::neu(&wo);
+        }
         if let Some(aus) = nach("--bild") {
             self.blatt = None;
             let t = self.teile.as_mut().unwrap();
@@ -417,6 +427,8 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
+        #[cfg(werkzeug)]
+        self.live_weiter();
         profil::bild();
         let ganz = profil::teil("Eigenes");
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
@@ -2290,6 +2302,10 @@ impl Spiel {
         if self.beobachter.is_some() {
             return;
         }
+        #[cfg(werkzeug)]
+        if self.live_foto() || self.live_suche(dt * self.tempo.max(0.)) {
+            return;
+        }
         let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
         if let Some(s) = &mut self.spur {
             s.mass = mass;
@@ -2297,6 +2313,10 @@ impl Spiel {
         // A film counts in pictures of a thirtieth, also when a trial run shows only every third.
         let takt = if Os::singleton().has_feature("movie") { (dt * 30.).round().clamp(1., 6.) as i32 } else { 1 };
         let Some(l) = self.spur.as_mut().and_then(|s| (0..takt).find_map(|_| s.naechste())) else { return };
+        #[cfg(werkzeug)]
+        if self.live_befehl(&l) {
+            return;
+        }
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {

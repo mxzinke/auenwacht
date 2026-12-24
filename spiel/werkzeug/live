@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Ein Spiel, das offen bleibt, je Zweig eines. Befehle wirken sofort, Bilder und Antworten kommen gleich zurück.
+  live an [STAND]              startet es (hand, ring, dorf0 … oder eine Datei); läuft es schon, wird der Stand geladen
+  live 'BEFEHL; BEFEHL; …'     Spurbefehle, dazu: stand NAME, foto AUS.png, sicht X Z DREH WEIT NEIG, mensch WER, bau ID, lager, zeit
+  live DATEI.txt [STAND]       spielt eine Spur im laufenden Spiel
+  live bilder                  liest geänderte Bilder, Stoffe und glb ein und baut das Bild neu auf
+  live bau                     baut Rust neu und macht mit Stand und Kamera dort weiter, wo es war
+  live neustart | aus | wo
+Geänderte Shader wirken ohne jeden Befehl. Nach 40 Minuten Ruhe schließt es sich. Meldungen: LOG, siehe live wo."""
+import os, re, signal, socket, subprocess, sys, time
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+SPIEL = HIER.parent
+ZWEIG = SPIEL.parent.name
+CACHE = Path.home() / ".cache"
+HEIM = Path(os.environ.get("LIVE_HEIM", CACHE / "auenwacht-werk/live" / ZWEIG))
+STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
+GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
+OHR, LOG, PID, MERK = HEIM / "ohr", HEIM / "log", HEIM / "pid", HEIM / "merk.json"
+LAUT = re.compile(r"SPUR|ZEIT|LIVE|panick|SHADER ERROR|SCRIPT ERROR|ERROR:")
+LEISE = re.compile(r"status <|resources|ERROR: Couldn")
+
+
+def lebt():
+    try:
+        p = int(PID.read_text())
+        os.kill(p, 0)
+        return p if "live" in Path(f"/proc/{p}/cmdline").read_text() else None
+    except (OSError, ValueError):
+        return None
+
+
+def stand(name):
+    p = Path(name)
+    if not p.exists():
+        p = STAENDE / f"{name}.json"
+    if not p.exists():
+        sys.exit(f"Stand {name} gibt es nicht. Da sind: {' '.join(sorted(x.stem for x in STAENDE.glob('*.json')))}")
+    return str(p.resolve())
+
+
+def start(st):
+    HEIM.mkdir(parents=True, exist_ok=True)
+    OHR.unlink(missing_ok=True)
+    env = dict(os.environ, MESA_VK_WSI_DEBUG="sw", XDG_DATA_HOME=str(HEIM / "daten"))
+    (HEIM / "daten").mkdir(exist_ok=True)
+    haken = SPIEL.parent / ".local/gpu/node.so"
+    if haken.exists():
+        env["LD_PRELOAD"] = str(haken)
+    befehl = ["xvfb-run", "-a", "-s", "-screen 0 2560x1664x24", GODOT, "--path", "godot", "--audio-driver", "Dummy", "--fixed-fps", "30",
+              "--disable-vsync", "--resolution", os.environ.get("GROESSE", "1440x900"), "--", "--spur", "/dev/null", "--live", str(OHR), "--stand", stand(st)]
+    with open(LOG, "w") as log:
+        p = subprocess.Popen(befehl, cwd=SPIEL, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+    PID.write_text(str(p.pid))
+    ab = time.time()
+    while not OHR.exists():
+        if p.poll() is not None or time.time() - ab > 240:
+            sys.exit("Das Spiel ging nicht auf:\n" + LOG.read_text()[-1500:])
+        time.sleep(0.05)
+
+
+def sag(zeilen, frist=900):
+    """Schickt einen Stoß Befehle und druckt, was das Spiel dazu sagt."""
+    if not lebt():
+        start("hand")
+    if (SPIEL / "godot/bin/libauenwacht.so").stat().st_mtime > PID.stat().st_mtime:
+        print("Hinweis: Die Bibliothek ist neuer als das laufende Spiel, 'live neustart' holt sie.", file=sys.stderr)
+    with open(LOG, errors="replace") as log:
+        log.seek(0, 2)
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(frist)
+            s.connect(str(OHR))
+            s.sendall("\n".join(zeilen).encode())
+            s.shutdown(socket.SHUT_WR)
+            try:
+                fertig = s.recv(64)
+            except socket.timeout:
+                sys.exit(f"Nach {frist} s noch nicht fertig, siehe {LOG}")
+        alt, gut = None, True
+        for z in log.read().splitlines():
+            if LAUT.search(z) and not LEISE.search(z) and z != alt:
+                print(z[:int(os.environ.get("BREIT", 400))])
+                gut &= not re.search(r"ERROR|panick", z)
+            alt = z
+    if not fertig:
+        sys.exit(f"Das Spiel ist abgestürzt, siehe {LOG}" if "ende" not in zeilen else 0)
+    return gut
+
+
+def aus():
+    # Nur das eigene Spiel, über seine eigene Prozessgruppe.
+    p = lebt()
+    if p:
+        os.killpg(p, signal.SIGTERM)
+        while lebt():
+            try:
+                os.waitpid(p, os.WNOHANG)
+            except ChildProcessError:
+                pass
+            time.sleep(0.05)
+    OHR.unlink(missing_ok=True)
+
+
+def neustart():
+    if lebt():
+        sag([f"merke {MERK}"])
+        aus()
+        start(str(MERK))
+        return sag(MERK.with_suffix(".sicht").read_text().splitlines())
+    start("hand")
+
+
+def bilder():
+    """Was seit dem letzten Einlesen neuer ist, liest Godot ein, dann tauscht das Spiel es aus."""
+    marke = HEIM / "eingelesen"
+    ab = marke.stat().st_mtime if marke.exists() and marke.stat().st_mtime > PID.stat().st_mtime else PID.stat().st_mtime
+    jetzt = time.time()
+    neu = [p for o in ("natur", "stoffe", "leute", "tafel", "bilder") for p in (SPIEL / "godot" / o).rglob("*") if p.suffix in (".png", ".webp", ".glb", ".json", ".tres") and p.stat().st_mtime > ab]
+    if not neu:
+        return print("nichts Neues")
+    subprocess.run(["bash", str(SPIEL.parent / ".local/import.sh")] if (SPIEL.parent / ".local/import.sh").exists() else [GODOT, "--headless", "--path", str(SPIEL / "godot"), "--import"], stdout=subprocess.DEVNULL)
+    # Erst die Bilder, dann was auf ihnen aufbaut.
+    neu.sort(key=lambda p: p.suffix == ".glb")
+    sag([f"nachladen res://{p.relative_to(SPIEL / 'godot')}" for p in neu if p.suffix != ".json"] + ["neu"])
+    marke.touch()
+    os.utime(marke, (jetzt, jetzt))
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help"):
+        return print(__doc__)
+    # Ein schlafendes Spiel hält keinen Platz: nur wer etwas von ihm will, stellt sich an.
+    if a[0] not in ("wo", "aus", "bau") and "spiel" not in os.environ.get("SCHON_DRAN", "").split():
+        os.execv(HIER / "dran", [str(HIER / "dran"), "spiel", sys.executable, str(HIER / "live"), *a])
+    ab = time.time()
+    if a[0] == "an":
+        if lebt():
+            sag([f"stand {stand(a[1])}"] if len(a) > 1 else ["zeit"])
+        else:
+            start(a[1] if len(a) > 1 else "hand")
+            sag(["zeit"])
+    elif a[0] == "aus":
+        aus()
+    elif a[0] == "wo":
+        return print(f"{'läuft' if lebt() else 'aus'}  LOG={LOG}")
+    elif a[0] == "bau":
+        if subprocess.run([str(HIER / "bau")]).returncode:
+            sys.exit(1)
+        os.execv(sys.executable, [sys.executable, str(HIER / "live"), "neustart"])
+    elif a[0] == "neustart":
+        neustart()
+    elif a[0] == "bilder":
+        if not lebt():
+            sys.exit("Es läuft kein Spiel: live an")
+        bilder()
+    else:
+        if len(a) <= 2 and a[0].endswith(".txt"):
+            z = Path(a[0]).read_text().splitlines()
+            z = ([f"stand {stand(a[1])}"] if len(a) > 1 else []) + z
+        else:
+            z = [t for s in (a if a != ["-"] else [sys.stdin.read()]) for t in re.split(r"[;\n]", s)]
+        z = [t.strip() for t in z]
+        # Namen von Ständen und Bilder neben dem Rufenden; ein laufendes Spiel endet nicht mit einer Spur.
+        def voll(t):
+            w = t.split(None, 1)
+            if len(w) > 1 and w[0] == "stand":
+                return f"stand {stand(w[1])}"
+            if len(w) > 1 and w[0] in ("foto", "bild", "schreib", "merke"):
+                return f"{w[0]} {os.path.abspath(w[1])}"
+            return t
+        z = [voll(t) for t in z if t and t != "ende"]
+        if not sag(z):
+            sys.exit(1)
+    print(f"{time.time() - ab:.1f} s", file=sys.stderr)
+
+
+main(sys.argv[1:])

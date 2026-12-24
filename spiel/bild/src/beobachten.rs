@@ -163,7 +163,7 @@ impl Beobachter {
         }
         (self.n, self.blatt) = (0, self.blatt + 1);
     }
-    fn bericht(&mut self) {
+    pub fn bericht(&mut self) {
         let mut je: HashMap<&str, Vec<f32>> = HashMap::new();
         for (w, c) in &self.rutscht {
             je.entry(c).or_default().push(*w * 100.);

@@ -1,0 +1,32 @@
+#!/bin/bash
+# Eins nach dem anderen für alle Helfer:  dran bau|spiel|probe BEFEHL …     dran wer   zeigt, wer dran ist und wer wartet
+# Plätze: 2 Bauten, 1 Probelauf, 2 Spiele (BAU=, PROBE=, SPIEL= ändern das). Wer fertig ist oder stirbt, gibt den Platz frei.
+D=${DRAN:-$HOME/.cache/auenwacht-werk/dran}; mkdir -p "$D"
+if [ "$1" = wer ]; then
+  for f in "$D"/*.platz; do [ -e "$f" ] && ! flock -n "$f" true && echo "dran    $(basename "$f" .platz): $(cat "$f")"; done
+  for f in "$D"/*.wartet; do [ -e "$f" ] || continue; p=${f%.wartet}; kill -0 "${p##*.}" 2>/dev/null && echo "wartet  $(cat "$f")" || rm -f "$f"; done
+  exit 0
+fi
+art=$1; shift
+case $art in bau) n=${BAU:-2};; probe) n=${PROBE:-1};; spiel) n=${SPIEL:-2};; *) sed -n 2,3p "$0"; exit 2;; esac
+# Wer schon dran ist, stellt sich nicht noch einmal an.
+case " $SCHON_DRAN " in *" $art "*) exec "$@";; esac
+wer="$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"): $(basename "$1") ${2:0:40}"
+seit=$(date +%s); zettel="$D/$(date +%s%N).$art.$$.wartet"
+echo "$art, $wer, seit $(date +%H:%M:%S)" > "$zettel"; trap 'rm -f "$zettel"' EXIT
+while :; do
+  # Der Reihe nach: nur wer von den Lebenden am längsten wartet, greift zu.
+  erster=; for f in "$D"/*."$art".*.wartet; do p=${f%.wartet}; kill -0 "${p##*.}" 2>/dev/null && { erster=$f; break; } || rm -f "$f"; done
+  if [ "$erster" = "$zettel" ]; then
+    for k in $(seq "$n"); do
+      exec 9<>"$D/$art-$k.platz"
+      if flock -n 9; then
+        echo "$wer, seit $(date +%H:%M:%S)" > "$D/$art-$k.platz"; rm -f "$zettel"
+        w=$(($(date +%s) - seit)); [ $w -gt 2 ] && echo "dran nach $w s" >&2
+        # Nur diese Hülle hält den Platz, kein Kind, das länger lebt.
+        SCHON_DRAN="$SCHON_DRAN $art" nice -n "${NETT:-$([ $art = spiel ] && echo 0 || echo 5)}" "$@" 9>&-; exit $?
+      fi
+    done
+  fi
+  sleep 0.5
+done

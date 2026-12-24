@@ -426,6 +426,9 @@ impl Kraut {
         });
     }
     /// Plants some of the waiting plots, at the start all of them.
+    pub fn ruht(&self) -> bool {
+        self.offen.is_empty()
+    }
     pub fn weiter(&mut self, land: &Land) {
         let mut frei = if self.beete.is_empty() { usize::MAX } else { 700 };
         while frei > 0 && !self.offen.is_empty() {
