@@ -1209,13 +1209,17 @@ impl Tafel {
             for (i, g) in GRUPPEN.iter().enumerate() {
                 let meine: Vec<Art> = g.iter().copied().filter(|a| da.contains(a)).collect();
                 let Some(&kopf) = meine.first() else {
-                    // A gap only where something further along is there already.
-                    if GRUPPEN[i..].iter().copied().flatten().any(|a| da.contains(a)) {
-                        let mut luecke = Control::new_alloc();
-                        luecke.set_custom_minimum_size(Vector2::new(px, px));
-                        luecke.set_mouse_filter(MouseFilter::IGNORE);
-                        z.add_child(&luecke);
-                    }
+                    // An empty place in the shelf: here something is still to come.
+                    let mut fach = StyleBoxFlat::new_gd();
+                    fach.set_bg_color(Color::from_rgba(0.05, 0.02, 0.01, 0.34));
+                    fach.set_border_color(Color::from_rgba(0.95, 0.68, 0.36, 0.12));
+                    fach.set_border_width_all(2);
+                    fach.set_corner_radius_all(9);
+                    let mut leer = PanelContainer::new_alloc();
+                    leer.add_theme_stylebox_override("panel", &fach);
+                    leer.set_custom_minimum_size(Vector2::new(px, px));
+                    leer.set_mouse_filter(MouseFilter::IGNORE);
+                    z.add_child(&leer);
                     continue;
                 };
                 if meine.len() == 1 {
