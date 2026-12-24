@@ -137,11 +137,11 @@ impl Wirkung {
         // Arrows fly in a flat bow; those that miss stay in the ground.
         let mut neu = welt.pfeile.iter().rev();
         for k in &mut self.pfeile {
-            let Some(p) = neu.next().filter(|p| !p.sitzt || p.seit < p.flug) else {
+            let Some(p) = neu.next() else {
                 k.set_visible(false);
                 continue;
             };
-            let t = ((p.seit - regeln::SCHRITT * (1. - anteil)) / p.flug.max(0.05)).clamp(0., 1.);
+            let t = ((p.seit + regeln::SCHRITT * anteil) / p.flug.max(0.05)).clamp(0., 1.);
             let a = Vector3::new(p.von[0], welt.land.y(p.von) + 1.45, p.von[1]);
             let b = Vector3::new(p.nach[0], welt.land.y(p.nach) + if p.sitzt { 1.15 } else { 0.05 }, p.nach[1]);
             let hoch = 0.05 * a.distance_to(b);
@@ -150,7 +150,7 @@ impl Wirkung {
             let spitze = ort(t) + r * if t >= 1. { 0.12 } else { 0. };
             let quer = Vector3::UP.cross(r).normalized();
             k.set_transform(Transform3D::new(Basis::from_cols(quer, r.cross(quer), r), spitze - r * 0.73));
-            k.set_visible(p.seit > 0.);
+            k.set_visible(p.seit >= 0.);
         }
         use std::f32::consts::PI;
         for a in &mut self.arten {
@@ -191,7 +191,7 @@ impl Wirkung {
             if *alter > 150. {
                 d.set_albedo_mix(((240. - *alter) / 90.).max(0.));
             }
-            let bleibt = *alter < 240.;
+            let bleibt = self.blut && *alter < 240.;
             if !bleibt {
                 d.queue_free();
             }

@@ -203,6 +203,8 @@ pub struct Mensch {
     /// This blow gets through.
     #[serde(default)]
     pub sitzt: bool,
+    #[serde(default)]
+    pub stich: bool,
     /// Carries water home.
     #[serde(default)]
     pub eimer: bool,

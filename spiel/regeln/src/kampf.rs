@@ -40,7 +40,12 @@ pub struct Pfeil {
 /// Seconds from drawing the bow until the string is let go.
 pub const LOSLASSEN: f32 = 1.5;
 /// Seconds from the start of a blow until it lands; the picture swings in time.
-pub const TREFFER: f32 = 0.55;
+pub const TREFFER: f32 = 6. * crate::SCHRITT;
+/// Map the contact mark of the clip to a whole simulation step.
+pub fn schlagzeit(seit: f32, anteil: f32, kontakt: f32) -> f32 {
+    let t = seit + anteil * crate::SCHRITT;
+    if t < TREFFER { t * kontakt / TREFFER } else { kontakt + (t - TREFFER) * (HIEB - kontakt) / (HIEB - TREFFER) }
+}
 pub const HIEB: f32 = 1.5;
 /// Between the two of a pair: here the blades reach body and shield.
 const ABSTAND: f32 = 1.35;
@@ -283,7 +288,10 @@ impl Welt {
     pub(crate) fn schiesse(&mut self, m: &Mensch, ziel: u32) {
         let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) else { return };
         let (d, im_kampf, tempo, blick, ort) = (abstand(z.ort, m.ort), z.gegner.is_some(), z.tempo, z.blick, z.ort);
-        let flug = d / 26.;
+        if d < 0.5 || !self.sicht(m.ort, ort) {
+            return;
+        }
+        let flug = (d / (26. * crate::SCHRITT)).ceil() * crate::SCHRITT;
         let sitzt = self.zufall.zahl() < 0.75 - 0.02 * d - if im_kampf { 0.15 } else { 0. };
         let mut nach = [ort[0] + tempo * flug * blick.sin(), ort[1] + tempo * flug * blick.cos()];
         if !sitzt {
@@ -291,13 +299,13 @@ impl Welt {
             let w = self.zufall.zwischen(0., 6.28);
             nach = [nach[0] + (nach[0] - m.ort[0]) / d * 1.8 + 0.7 * w.sin(), nach[1] + (nach[1] - m.ort[1]) / d * 1.8 + 0.7 * w.cos()];
         }
-        self.pfeile.push(Pfeil { von: m.ort, nach, ziel, seit: 0., flug, sitzt });
+        self.pfeile.push(Pfeil { von: m.ort, nach, ziel, seit: -crate::SCHRITT, flug, sitzt });
     }
     pub(crate) fn pfeile_fliegen(&mut self, dt: f32) {
         let mut tote = vec![];
         for i in 0..self.pfeile.len() {
             let vorher = self.pfeile[i].seit;
-            self.pfeile[i].seit += dt;
+            self.pfeile[i].seit = (vorher / dt).round().mul_add(dt, dt);
             let p = self.pfeile[i].clone();
             if !p.sitzt || vorher >= p.flug {
                 continue;
@@ -309,6 +317,11 @@ impl Welt {
             };
             self.pfeile[i].nach = z.ort;
             if p.seit >= p.flug {
+                if z.gegner.is_none() {
+                    z.blick = (p.von[0] - z.ort[0]).atan2(p.von[1] - z.ort[1]);
+                    z.tempo = 0.;
+                    z.haltung = Haltung::Getroffen;
+                }
                 z.leben -= 0.3 + 0.2 * glueck;
                 if z.leben <= 0. {
                     tote.push(z.id);
@@ -418,7 +431,7 @@ impl Welt {
     }
     pub(crate) fn kampf_schritt(&mut self, dt: f32) {
         self.pfeile_fliegen(dt);
-        if self.banden.is_empty() {
+        if self.banden.is_empty() && !self.leute.iter().any(|m| m.gegner.is_some()) {
             return;
         }
         if (self.zeit * 10.).round() as u64 % 5 == 0 {
@@ -480,12 +493,26 @@ impl Welt {
             // Two on the same spot part to either side.
             let (rx, rz) = if d > 0.05 { ((b[0] - a[0]) / d, (b[1] - a[1]) / d) } else { (1., 0.) };
             let weit = ((d - ABSTAND) / 2.).clamp(-0.9 * dt, 0.9 * dt);
-            if weit < 0. && !self.schlagbahn([a[0] + rx * weit, a[1] + rz * weit], [b[0] - rx * weit, b[1] - rz * weit]) {
-                continue;
+            let mut schritte = [weit, -weit];
+            if weit < 0. {
+                let p = |o: Ort, t: f32| [o[0] + rx * t, o[1] + rz * t];
+                let frei = |x: f32, y: f32| self.schlagbahn(p(a, x), p(b, y));
+                if !frei(weit, -weit) {
+                    if frei(weit * 2., 0.) {
+                        schritte = [weit * 2., 0.]
+                    } else if frei(0., -weit * 2.) {
+                        schritte = [0., -weit * 2.]
+                    } else {
+                        for k in [i, j] {
+                            self.leute[k].gegner = None;
+                        }
+                        continue;
+                    }
+                }
             }
-            for (k, s) in [(i, 1.), (j, -1.)] {
+            for (k, s, weg) in [(i, 1., schritte[0]), (j, -1., schritte[1])] {
                 let m = &mut self.leute[k];
-                m.ort = [m.ort[0] + rx * weit * s, m.ort[1] + rz * weit * s];
+                m.ort = [m.ort[0] + rx * weg, m.ort[1] + rz * weg];
                 m.blick = (rx * s).atan2(rz * s);
             }
         }
@@ -497,17 +524,27 @@ impl Welt {
                 (m.gegner, m.haltung, m.seit) = (None, Haltung::Stehen, 0.);
                 continue;
             };
-            let kraft = self.staerke(&self.leute[i]);
-            self.leute[i].seit += dt;
+
             if self.leute[i].schlag <= WARTET {
                 continue;
             }
             // One strikes, the other parries or is hit; then perhaps they change.
             let vorher = self.leute[i].schlag;
-            let jetzt = vorher + dt;
+            let jetzt = if vorher < 0. { if vorher + dt >= -0.00001 { 0. } else { vorher + dt } } else { ((vorher / dt).round() + 1.) * dt };
             self.leute[i].schlag = jetzt;
+            if jetzt >= 0. {
+                self.leute[i].seit = jetzt;
+                self.leute[j].seit = jetzt;
+            }
             if vorher < 0. && jetzt >= 0. {
                 let sitzt = self.zufall.zahl() < 0.52;
+                let angreifer = &self.leute[i];
+                let stich = match angreifer.rolle {
+                    Rolle::Raeuber(_) => angreifer.id % 3 == 2,
+                    _ => !self.schuetze(angreifer),
+                };
+                self.leute[i].stich = stich;
+                self.leute[j].stich = stich;
                 let m = &mut self.leute[i];
                 (m.haltung, m.seit, m.sitzt) = (Haltung::Schlag, 0., sitzt);
                 // Both begin together; the body answers when the blade arrives.
@@ -515,6 +552,7 @@ impl Welt {
                 (z.haltung, z.seit) = (if sitzt { Haltung::Getroffen } else { Haltung::Abwehr }, 0.);
             }
             if vorher < TREFFER && jetzt >= TREFFER && self.leute[i].sitzt {
+                let kraft = self.staerke(&self.leute[i]);
                 let glueck = self.zufall.zahl();
                 let z = &mut self.leute[j];
                 z.leben -= 0.32 * kraft * (0.7 + 0.6 * glueck);
@@ -551,7 +589,7 @@ impl Welt {
             } else if n * 2 < self.banden[k].koepfe && self.banden[k].lager.is_none() && !self.banden[k].flieht {
                 self.banden[k].flieht = true;
                 for i in 0..self.leute.len() {
-                    if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].gegner.is_none() {
+                    if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].gegner.is_none() && self.leute[i].tot.is_none() {
                         let plan = std::mem::take(&mut self.leute[i].plan);
                         self.merke(&plan, -1);
                         self.leute[i].pfad.clear();
