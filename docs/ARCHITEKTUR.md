@@ -1,4 +1,34 @@
-# How Auenwacht is built
+# Wie Auenwacht gebaut ist
+
+## Ab 0.7: Godot und Rust (entschieden am 24.12.2026)
+
+```
+spiel/regeln    Rust ohne Bild: Tal, Leute, Waren, Bauten, Zeit. Rechnet in festen Schritten.
+spiel/zimmerei  Rust ohne Bild: Häuser aus einzelnen Hölzern, in der Reihenfolge, in der man sie baut.
+spiel/bild      Rust in Godot (gdext): zeichnet den Zustand, nimmt Klicks entgegen, schickt Befehle.
+spiel/godot     Das Godot-Projekt: Shader, Bilder, Formen.
+```
+
+Die Regeln kennen Godot nicht. Das Bild ändert den Zustand nie selbst, es schickt Befehle.
+
+**Warum Godot:** Dieselbe Dorfszene lief auf einem MacBook Air M2 am Netzteil in 2940 × 1846 Punkten:
+
+| Bilder je Sekunde | weit | Dorf | Gasse | Leute | Burg abends | See | Nacht |
+|---|---|---|---|---|---|---|---|
+| Bevy 0.20 | 27,6 | 22,4 | 28,4 | 27,0 | 20,5 | 23,4 | 23,6 |
+| Godot 4.8 | 31,2 | 32,3 | 37,9 | 42,9 | 15,9 | 19,1 | 18,1 |
+
+- Tagsüber ist Godot schneller und gleichmäßiger: Im Dorf brauchen 99 von 100 Bildern unter 31 ms, bei Bevy unter 84 ms.
+- Der Prozessor hat bei Godot je Bild rund 3 ms Arbeit, bei Bevy 12 ms.
+- Oberfläche, Ton, Teilchen und Bewegungen bringt Godot fertig mit.
+- **Dagegen spricht:** Abends und nachts ist Godot langsamer, weil 90 Lampen einzeln gerechnet werden. Der Start dauert zu lang. Beides ist noch offen.
+
+Was bisher half: Das Gelände und die feinen Formen werfen keinen Schatten mehr, grobe Formen übernehmen das. Auf dem Entwicklungsrechner sank die Zeit je Bild im Dorf von 68 auf 59 ms, an der Burg von 131 auf 106 ms.
+
+---
+
+# Version 0.6 (alte Fassung, wird entfernt)
+
 
 ```
  pointer, keys ──► src/input.ts ──► src/app.ts ──► command ──► crates/engine

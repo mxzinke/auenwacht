@@ -6,7 +6,7 @@ Auenwacht 0.6 läuft und kann viel, macht aber noch keinen Spaß: Es ruckelt auf
 
 ## Regeln
 
-1. Eine Etappe nach der anderen. Die nächste beginnt erst, wenn alle Punkte der vorigen erfüllt sind.
+1. **Erst das Spiel, dann der Glanz.** Regeln und Bedienung entstehen mit Platzhaltern. Tempo der Grafik, Häuser, Figuren und Bewegungen werden daneben fertig und einzeln ausgetauscht.
 2. Jede Etappe endet mit einer Fassung, die der Auftraggeber auf seinem MacBook Air spielt. Erst sein Ja schließt sie ab.
 3. Zahlen werden auf dem MacBook Air gemessen (M2 von 2022, 16 GB, 2560 × 1664 Punkte, kein Lüfter), nicht auf dem Entwicklungsrechner.
 4. Neue Ideen kommen in die Liste „Später“ und nicht in die laufende Etappe.
@@ -47,29 +47,31 @@ Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. **Das Aufbaue
 - **Kampf ist Nebensache mit Grund:** Er kommt vor, wenn man mehr Land haben will oder sich gegen Diebe und Räuber wehren muss.
 - **Wenige Leute, die man kennt:** rund 100 bis 150 Bewohner mit Haus, Beruf und Tagesablauf statt namenloser Mengen.
 
-## Etappe 0: Technik entscheiden
+## Etappe 0: Technik entscheiden (erledigt am 24.12.2026)
 
-Dieselbe Probeszene zweimal, einmal mit Bevy (ganz in Rust) und einmal mit Godot, dessen Spielregeln in Rust laufen: 40 Häuser, 150 bewegte Leute, 2000 Bäume, Wasser, Schatten, Tag und Nacht. Beide laufen auf dem MacBook Air und schreiben einen Messbericht.
+**Godot 4.8, die Spielregeln in Rust.** Dieselbe Dorfszene lief mit Bevy und mit Godot auf dem MacBook Air. Die Zahlen und Gründe stehen in [ARCHITEKTUR.md](ARCHITEKTUR.md), die Messungen in `proben/messungen/`.
 
-- [ ] Der Bericht nennt, was das heutige Ruckeln auf dem MacBook Air verursacht (Grafikchip, Prozessor oder Hitze)
-- [ ] Mindestens eine Probe hält 60 Bilder je Sekunde in voller Schärfe des Bildschirms, 99 von 100 Bildern unter 20 ms
-- [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 % (das Air hat keinen Lüfter)
-- [ ] Neben einem Bild aus 0.6 sieht die Probe mindestens gleich gut aus
-- [ ] Beide laufen auch unter Linux
-- [ ] Wahl und Gründe stehen in `docs/ARCHITEKTUR.md`
+Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kurzer Start. Beides wird später erledigt und bleibt Bedingung für die erste spielbare Version:
 
-Schafft es keine der beiden, wird die Szene verkleinert oder der Plan geändert, bevor weitergebaut wird.
+- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms
+- [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 %
+- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden
 
-## Etappe 1: Schnelle Werkstatt
+## Etappe 1: Spielbarer Kern
 
-- [ ] Eine Änderung am Code ist in höchstens 10 Sekunden im laufenden Spiel zu sehen, eine an Werten, Texten oder Materialien in höchstens 2
-- [ ] Ein Befehl liefert in höchstens 10 Sekunden ein Bild einer beliebigen Stelle, zu beliebiger Tageszeit
-- [ ] Ein Befehl zeigt eine einzelne Bewegung als Film und als Bildfolge, ohne das ganze Spiel zu laden
-- [ ] Die schnellen Prüfungen dauern höchstens eine Minute, die vollständigen höchstens zehn
-- [ ] Eine Prüfung schlägt Alarm, wenn ein Bild mehr als 10 % langsamer wird
-- [ ] Ein Befehl baut die Fassungen für Mac und Linux
-- [ ] Die alte Fassung aus HTML ist aus dem Repo entfernt, ihre Formen und Bilder sind vorher übernommen. Im Stand `v0.6.0` bleibt sie auffindbar
-- [ ] Die Bereiche aus „Wie parallel gearbeitet wird“ sind angelegt, und drei Änderungen aus drei Bereichen lassen sich gleichzeitig bauen und prüfen
+Das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude) als Spiel, mit einfachen Figuren und Häusern. Hier zeigt sich, ob es Spaß macht.
+
+- [ ] Tal, Kamera, Maus und Baumenü. Bauen geht überall, wo Platz ist
+- [ ] 24 Bewohner mit Haus, Arbeit und Tagesablauf. Sie verteilen sich selbst auf die Arbeit, umsetzen geht in zwei Klicks
+- [ ] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde
+- [ ] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
+- [ ] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
+- [ ] Der Rechenlauf spielt zehn Dorfjahre in höchstens einer Minute
+- [ ] Ein Befehl baut die Fassungen für Mac und Linux, einer liefert ein Bild einer beliebigen Stelle
+- [ ] Die alte Fassung aus HTML ist aus dem Repo entfernt. Im Stand `v0.6.0` bleibt sie auffindbar
+- [ ] Der Auftraggeber spielt eine Stunde und sagt, was fehlt
+
+Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen, Look nach dem Zielbild.
 
 ## Etappe 2: Land, Zeit und Maus
 
@@ -126,7 +128,7 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
 - [ ] Ein Rechenlauf ohne Bild spielt zehn Dorfjahre in höchstens einer Minute durch und zeigt, ob die Wirtschaft im Gleichgewicht ist
 - [ ] 150 Bewohner halten auf dem MacBook Air 60 Bilder je Sekunde
-- [ ] Ein leeres Lager zu Winterbeginn ist kein Ende: Im Rechenlauf erholt sich das Dorf binnen eines Jahres
+- [ ] Ein leeres Lager zu Winterbeginn kostet Leben. Wer dann richtig handelt, rettet das Dorf im Rechenlauf trotzdem
 - [ ] Ein ganzes Spieljahr mit Winter ohne Absturz und ohne steckengebliebene Leute, Speichern und Laden inbegriffen
 
 ## Etappe 6: Markt und Händler
@@ -147,6 +149,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 
 Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
+- [ ] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
 - [ ] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
 - [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
 - [ ] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
@@ -206,8 +209,12 @@ Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länd
 - **Metalle** (24.12.2026): verzweigte Ketten mit Bronze und Messing, Vorbild für alle anderen Ketten
 - **Tempo** (24.12.2026): kein Überspringen der Nacht, nur wenig schneller
 - **Ziel** (24.12.2026): Ränge des Ortes statt eines Spielendes, wie in vergleichbaren Spielen
+- **Engine** (24.12.2026): Godot mit Regeln in Rust, das Tempo wird später fertig
+- **Arbeit** (24.12.2026): Das Dorf besetzt freie Stellen selbst, eingreifen geht in zwei Klicks
+- **Wege** (24.12.2026): Trampelpfade entstehen von selbst und lassen sich ausbauen
+- **Härte** (24.12.2026): Hunger und Kälte können Bewohner töten, ein Dorf kann untergehen
+- **Land** (24.12.2026): feste Gebiete, die man kauft, besiedelt oder erobert
 
 ## Offene Entscheidungen
 
-- [ ] Welche Engine: hängt an den Messungen auf dem MacBook Air
-- [ ] Welche Richtung beim Look: hängt an den Zielbildern
+- [ ] Welche Richtung beim Look: A, B oder C. Bis zu einer Antwort gilt B (klar und detailreich)

@@ -5,7 +5,7 @@ uniform sampler2D bild : source_color, hint_default_white, filter_linear_mipmap_
 uniform float hell = 1.0;
 
 void vertex() {
-	VERTEX = beuge(VERTEX, MODEL_MATRIX[3].xyz, (inverse(MODEL_MATRIX) * vec4(VERTEX, 1.0)).y);
+	VERTEX = beuge(VERTEX, MODEL_MATRIX[3].xyz, (VERTEX.y - MODEL_MATRIX[3].y) / MODEL_MATRIX[1].y);
 }
 void fragment() {
 	ALBEDO = texture(bild, UV).rgb * COLOR.rgb * hell;

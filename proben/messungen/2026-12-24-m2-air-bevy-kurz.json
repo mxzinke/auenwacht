@@ -1,0 +1,210 @@
+{
+  "abschnitte": [
+    {
+      "bild_ms": {
+        "max": 75.87,
+        "p50": 36.2,
+        "p95": 65.03,
+        "p99": 69.88
+      },
+      "bilder": 220,
+      "chip_ms": 36.41,
+      "fps": 27.6,
+      "malen_ms": 8.37,
+      "name": "weit",
+      "regeln_ms": 2.3,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 85.64,
+        "p50": 44.61,
+        "p95": 77.36,
+        "p99": 84.16
+      },
+      "bilder": 179,
+      "chip_ms": 44.65,
+      "fps": 22.4,
+      "malen_ms": 12.38,
+      "name": "dorf",
+      "regeln_ms": 2.06,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 70.46,
+        "p50": 34.71,
+        "p95": 59.18,
+        "p99": 66.43
+      },
+      "bilder": 228,
+      "chip_ms": 34.98,
+      "fps": 28.4,
+      "malen_ms": 11.36,
+      "name": "gasse",
+      "regeln_ms": 2.15,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 74.72,
+        "p50": 36.98,
+        "p95": 64.75,
+        "p99": 71.26
+      },
+      "bilder": 215,
+      "chip_ms": 37.05,
+      "fps": 27.0,
+      "malen_ms": 10.68,
+      "name": "leute",
+      "regeln_ms": 2.1,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 97.88,
+        "p50": 48.82,
+        "p95": 84.66,
+        "p99": 88.63
+      },
+      "bilder": 164,
+      "chip_ms": 48.95,
+      "fps": 20.5,
+      "malen_ms": 13.95,
+      "name": "burg",
+      "regeln_ms": 2.05,
+      "stunde": 17.299999237060547,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 82.69,
+        "p50": 42.7,
+        "p95": 73.44,
+        "p99": 76.53
+      },
+      "bilder": 187,
+      "chip_ms": 42.77,
+      "fps": 23.4,
+      "malen_ms": 12.39,
+      "name": "see",
+      "regeln_ms": 2.01,
+      "stunde": 18.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 80.17,
+        "p50": 42.31,
+        "p95": 72.82,
+        "p99": 79.18
+      },
+      "bilder": 189,
+      "chip_ms": 42.27,
+      "fps": 23.6,
+      "malen_ms": 12.56,
+      "name": "nacht",
+      "regeln_ms": 2.06,
+      "stunde": 23.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 95.77,
+        "p50": 49.97,
+        "p95": 87.87,
+        "p99": 88.24
+      },
+      "bilder": 271,
+      "chip_ms": 44.46,
+      "fps": 22.5,
+      "malen_ms": 11.66,
+      "name": "dorf im Takt",
+      "regeln_ms": 2.48,
+      "stunde": 10.0,
+      "takt": true
+    },
+    {
+      "bild_ms": {
+        "max": 80.46,
+        "p50": 33.27,
+        "p95": 71.69,
+        "p99": 72.65
+      },
+      "bilder": 340,
+      "chip_ms": 34.47,
+      "fps": 28.3,
+      "malen_ms": 10.66,
+      "name": "gasse im Takt",
+      "regeln_ms": 2.37,
+      "stunde": 10.0,
+      "takt": true
+    },
+    {
+      "bild_ms": {
+        "max": 87.74,
+        "p50": 49.57,
+        "p95": 71.37,
+        "p99": 77.75
+      },
+      "bilder": 285,
+      "chip_ms": 42.01,
+      "fps": 23.8,
+      "malen_ms": 11.81,
+      "name": "nacht im Takt",
+      "regeln_ms": 2.27,
+      "stunde": 23.0,
+      "takt": true
+    },
+    {
+      "bild_ms": {
+        "max": 60.52,
+        "p50": 29.68,
+        "p95": 52.78,
+        "p99": 55.38
+      },
+      "bilder": 269,
+      "chip_ms": 29.76,
+      "fps": 33.5,
+      "malen_ms": 6.26,
+      "name": "dorf ohne Schatten",
+      "regeln_ms": 1.98,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "bild_ms": {
+        "max": 67.04,
+        "p50": 35.82,
+        "p95": 59.75,
+        "p99": 66.29
+      },
+      "bilder": 223,
+      "chip_ms": 35.85,
+      "fps": 27.8,
+      "malen_ms": 11.86,
+      "name": "dorf ohne Glättung",
+      "regeln_ms": 2.1,
+      "stunde": 10.0,
+      "takt": false
+    }
+  ],
+  "art": "kurz",
+  "baeume": 4833,
+  "chip": "Apple M2",
+  "groesse": [
+    2940,
+    1846,
+    2.0
+  ],
+  "haeuser": 56,
+  "kerne": 8,
+  "leute": 160,
+  "maschine": "Bevy 0.20.1",
+  "system": "macos",
+  "treiber": "Metal "
+}

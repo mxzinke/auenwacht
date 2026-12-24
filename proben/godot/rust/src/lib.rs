@@ -8,6 +8,7 @@ mod messen;
 
 use godot::classes::base_material_3d as bm;
 use godot::classes::environment as env;
+use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::rendering_server::ViewportMsaa;
 use godot::classes::window::Mode;
@@ -135,6 +136,28 @@ fn lese<T: for<'a> Deserialize<'a>>(name: &str) -> T {
     let t = FileAccess::get_file_as_string(&format!("res://gut/{name}"));
     serde_json::from_str(&t.to_string()).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
+/// 64 cells of smooth noise with eight points each, seamless.
+fn rauschbild() -> Gd<godot::classes::ImageTexture> {
+    let wert = |x: usize, y: usize| {
+        let n = ((x % 64) as u32).wrapping_mul(374761393).wrapping_add(((y % 64) as u32).wrapping_mul(668265263));
+        let n = (n ^ (n >> 13)).wrapping_mul(1274126177);
+        ((n ^ (n >> 16)) & 255) as f32
+    };
+    let weich = |t: f32| t * t * (3. - 2. * t);
+    let mut daten = PackedByteArray::new();
+    daten.resize(512 * 512);
+    for (i, b) in daten.as_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (i % 512, i / 512);
+        let (cx, cy) = (x / 8, y / 8);
+        let (u, v) = (weich((x % 8) as f32 / 8.), weich((y % 8) as f32 / 8.));
+        let oben = wert(cx, cy) * (1. - u) + wert(cx + 1, cy) * u;
+        let unten = wert(cx, cy + 1) * (1. - u) + wert(cx + 1, cy + 1) * u;
+        *b = (oben * (1. - v) + unten * v) as u8;
+    }
+    let mut bild = godot::classes::Image::create_from_data(512, 512, false, godot::classes::image::Format::R8, &daten).unwrap();
+    bild.generate_mipmaps();
+    godot::classes::ImageTexture::create_from_image(&bild).unwrap()
+}
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
@@ -149,9 +172,16 @@ fn farbe(c: [f32; 3]) -> Color {
 pub fn args() -> Vec<String> {
     Os::singleton().get_cmdline_user_args().as_slice().iter().map(|s| s.to_string()).collect()
 }
+/// A single part switched on or off, to see what it costs.
+pub fn mit(was: &str) -> bool {
+    schalter("--mit", was)
+}
 pub fn ohne(was: &str) -> bool {
+    schalter("--ohne", was)
+}
+fn schalter(art: &str, was: &str) -> bool {
     let a = args();
-    a.iter().position(|x| x == "--ohne").and_then(|i| a.get(i + 1)).is_some_and(|w| w.split(',').any(|x| x == was))
+    a.iter().position(|x| x == art).and_then(|i| a.get(i + 1)).is_some_and(|w| w.split(',').any(|x| x == was))
 }
 
 #[godot_api]
@@ -289,7 +319,7 @@ impl Probe {
         u.set_glow_enabled(!ohne("schein"));
         u.set_glow_intensity(0.5);
         u.set_glow_bloom(0.02);
-        u.set_fog_enabled(true);
+        u.set_fog_enabled(!ohne("nebel"));
         u.set_fog_mode(env::FogMode::EXPONENTIAL);
         let mut w = WorldEnvironment::new_alloc();
         w.set_environment(&u);
@@ -297,7 +327,11 @@ impl Probe {
         self.umwelt = Some(u);
         let mut s = DirectionalLight3D::new_alloc();
         s.set_shadow(!ohne("schatten"));
-        s.set_shadow_mode(directional_light_3d::ShadowMode::PARALLEL_4_SPLITS);
+        s.set_shadow_mode(if mit("zwei") {
+            directional_light_3d::ShadowMode::PARALLEL_2_SPLITS
+        } else {
+            directional_light_3d::ShadowMode::PARALLEL_4_SPLITS
+        });
         s.set_param(light_3d::Param::SHADOW_MAX_DISTANCE, 110.);
         s.set_param(light_3d::Param::SHADOW_NORMAL_BIAS, 1.2);
         s.set_blend_splits(true);
@@ -333,6 +367,7 @@ impl Probe {
         haus.set_specular(0.35);
         haus.set_cull_mode(bm::CullMode::DISABLED);
         haus.set_texture_filter(bm::TextureFilter::LINEAR_WITH_MIPMAPS_ANISOTROPIC);
+        let mut schatten = Vec::new();
         for h in &szene.haeuser {
             for (name, von, bis) in [(h.name.clone(), 0., 46.), (format!("{}_fern", h.name), 46., 0.)] {
                 let Some(mut m) = dorf.try_get_node_as::<MeshInstance3D>(&name) else {
@@ -344,24 +379,42 @@ impl Probe {
                     m.set_surface_override_material(i, if alt == "glas" { &glas } else { &haus });
                 }
                 entfernung(&mut m, von, bis);
+                // The coarse shape alone throws the shadow, at every distance.
+                m.set_cast_shadows_setting(Wurf::OFF);
+                if von > 0. {
+                    schatten.push(m);
+                }
             }
             self.zahlen[0] += 1;
         }
-        self.base_mut().add_child(&dorf);
+        for m in schatten {
+            let mut s = m.duplicate_node();
+            entfernung(&mut s, 0., 0.);
+            s.set_cast_shadows_setting(Wurf::SHADOWS_ONLY);
+            m.get_parent().unwrap().add_child(&s);
+        }
+        if !ohne("haeuser") {
+            self.base_mut().add_child(&dorf);
+        }
         self.glas = Some(glas);
+        let korn = rauschbild();
         let land = load::<PackedScene>("res://gut/land.glb").instantiate_as::<Node3D>();
         for (n, wasser) in [("boden", false), ("wasser", true)] {
             let mut m = ShaderMaterial::new_gd();
             m.set_shader(&load::<Shader>("res://boden.gdshader"));
             m.set_shader_parameter("wasser", &wasser.to_variant());
             m.set_shader_parameter("bild", &tex("boden").to_variant());
+            m.set_shader_parameter("korn_bild", &korn.to_variant());
             let mut k = land.get_node_as::<MeshInstance3D>(n);
             k.set_surface_override_material(0, &m);
-            if wasser {
-                k.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
+            // 148 000 triangles, drawn again for every shadow map, and a valley hardly shades itself.
+            if wasser || !mit("bodenschatten") {
+                k.set_cast_shadows_setting(Wurf::OFF);
             }
         }
-        self.base_mut().add_child(&land);
+        if !ohne("land") {
+            self.base_mut().add_child(&land);
+        }
     }
     fn pflanzen(&mut self, szene: &Szene) {
         let mut quelle = load::<PackedScene>("res://gut/pflanzen.glb").instantiate_as::<Node3D>();
@@ -406,10 +459,16 @@ impl Probe {
                     k.set_multimesh(&mm);
                     k.set_position(mitte);
                     entfernung(&mut k, von, bis);
-                    if p.wiese {
-                        k.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
+                    k.set_cast_shadows_setting(Wurf::OFF);
+                    if !p.wiese && (von > 0. || !p.fern) {
+                        let mut s = k.duplicate_node();
+                        entfernung(&mut s, 0., 0.);
+                        s.set_cast_shadows_setting(Wurf::SHADOWS_ONLY);
+                        self.base_mut().add_child(&s);
                     }
-                    self.base_mut().add_child(&k);
+                    if !(p.wiese && ohne("wiese") || !p.wiese && ohne("pflanzen")) {
+                        self.base_mut().add_child(&k);
+                    }
                 }
             }
             if !p.wiese {

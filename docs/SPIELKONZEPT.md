@@ -34,6 +34,12 @@ Diese Regel geht allen anderen vor.
 
 Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
 
+## Wer was entscheidet
+
+- **Arbeit:** Eine freie Stelle besetzt das Dorf selbst, mit dem, der am nächsten wohnt und frei ist. Mit zwei Klicks setzt man jemanden um oder schließt einen Betrieb.
+- **Wege:** Wo viel gelaufen wird, wird Gras zum Pfad. Einen Pfad kann man ausbauen, dann sind Träger schneller, und Karren kommen durch.
+- **Land:** Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt. Jedes hat eigene Schätze und wird gekauft, besiedelt oder erobert.
+
 ## Zeit
 
 | | Dauer | Was man tut |
@@ -195,8 +201,8 @@ Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit fest
 2. Ein Haushalt ist froh, geht so oder unzufrieden. Ein Klick zeigt höchstens drei Gründe als Symbole.
 3. Neue Wünsche kündigen sich einen Markt vorher an: ab 40 Leuten zweierlei Essen und Bier, ab 60 Tuch, ab 100 Wachschutz und ein Fest mit Wein.
 4. **Zuzug** kommt am Markttag, wenn Betten frei sind und Essen für vier Tage da ist: eine bis drei Familien, je nachdem, wie viele Haushalte froh sind.
-5. **Wegzug:** Nach zwei Tagen ohne Essen oder Wärme steht ein Koffer vor der Tür, einen Tag später geht die Familie. Höchstens eine je vier Tage.
-6. **Aus jeder Not gibt es einen Weg:** Wer Essen und Holz beschafft, arbeitet immer voll und geht nie. Fünf Haushalte bleiben immer. Der Kornhändler leiht einmal je Winter 10 Korn und will am Jahrmarkt 12 zurück.
+5. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach vier Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür. Ein Dorf kann untergehen.
+6. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter 10 Korn und will am Jahrmarkt 12 zurück.
 
 ## Nicht in der ersten Version
 

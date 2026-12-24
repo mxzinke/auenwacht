@@ -3,16 +3,10 @@ uniform sampler2D bild : source_color, hint_default_white, filter_linear_mipmap_
 uniform bool wasser = false;
 varying vec3 ort;
 
-float streu(vec2 p) {
-	vec2 q = fract(p * vec2(0.1031, 0.1130));
-	vec2 r = q + dot(q, q.yx + 33.33);
-	return fract((r.x + r.y) * r.x * 7.13);
-}
+// Smooth noise, computed once and read from a picture: 64 cells a side.
+uniform sampler2D korn_bild : repeat_enable, filter_linear_mipmap;
 float rauschen(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = p - i;
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(streu(i), streu(i + vec2(1.0, 0.0)), u.x), mix(streu(i + vec2(0.0, 1.0)), streu(i + vec2(1.0, 1.0)), u.x), u.y);
+	return texture(korn_bild, p / 64.0).r;
 }
 float wellen(vec2 p, float t) {
 	return 0.5 * rauschen(p * 1.7 + vec2(t * 0.35, t * 0.21))
