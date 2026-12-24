@@ -168,6 +168,19 @@ fn einrichtung(w: &mut Werk, stufe: u8) {
         w.block(0.91, Eisen, METALL, V(-0.22, 0.52, 1.36), V(0.05, 0.2, 0.16));
     });
     an(w, -1.95, 10.6, &mut |w| dorf::bank(w, X * 0., 1.7));
+    // Behind the hall: a shed for hay and harness, washing, and beds along the sunny side.
+    an(w, 2.25, 10., &mut |w| {
+        land::unterstand(w, 3., 1.9, 2.1, Schindel, GRAUHOLZ * 0.92);
+        dorf::heuhaufen(w, V(-0.6, 0., -0.1), 0.62);
+        land::fass(w, V(1.05, 0., -0.45), 0.36, 0.86);
+    });
+    if stufe < 2 {
+        w.lokal(V(7.5, 0.043, -2.5), V(0.2, 0., 0.98), |w| zier::waesche(w, if stufe == 0 { LEINEN * 0.8 } else { BLAU }));
+    }
+    an(w, -2.5, 9.6, &mut |w| {
+        beet(w, V(-1.35, 0., 0.));
+        beet(w, V(1.35, 0., 0.));
+    });
     if stufe < 3 {
         // The castle grows its own herbs.
         for (x, z) in [(6.9, 3.45), (6.9, 2.1)] {
