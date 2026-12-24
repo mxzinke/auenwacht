@@ -82,7 +82,12 @@ fn pruefe(name: &str, bau: &Bau, nah: bool) -> usize {
 fn main() {
     let mut fehler = 0;
     let mut anzahl = 0;
+    // Names on the command line leave out the rest.
+    let nur: Vec<String> = std::env::args().skip(1).collect();
     let mut teste = |name: String, bau: Bau| {
+        if !nur.is_empty() && !nur.iter().any(|n| name.starts_with(n.as_str())) {
+            return;
+        }
         for nah in [true, false] {
             fehler += pruefe(&name, &bau, nah);
             anzahl += 1;

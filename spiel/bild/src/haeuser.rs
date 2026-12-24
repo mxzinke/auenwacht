@@ -438,7 +438,8 @@ impl Haeuser {
             let bluete = crate::spuren::bluete(welt, b);
             if (bluete - h.bluete).abs() > 0.05 {
                 h.bluete = bluete;
-                for t in h.teile.iter_mut().take(1) {
+                // Near shape, far shape and shadow.
+                for t in h.teile.iter_mut().take(3) {
                     t.set_instance_shader_parameter("bluete", &bluete.to_variant());
                 }
             }

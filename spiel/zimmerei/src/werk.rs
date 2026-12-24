@@ -73,7 +73,7 @@ impl Werk {
         self.gebogen(f, s, c, p, &[], 0.);
     }
     /// A face of something round: its own normal for each corner, the picture moved by `weg`.
-    fn gebogen(&mut self, f: f32, s: Stoff, c: V, p: &[V], weich: &[V], weg: f32) {
+    pub fn gebogen(&mut self, f: f32, s: Stoff, c: V, p: &[V], weich: &[V], weg: f32) {
         // The game uses identical textures, units and shaders for these pairs.
         let material = |s| match s {
             Eisen => Erde,
@@ -248,43 +248,6 @@ impl Werk {
         for j in [i, i + 3] {
             for kanal in &mut farben[j][..3] {
                 *kanal *= 0.625;
-            }
-        }
-    }
-
-    pub fn haube(&mut self, m: V, r: f32, h: f32, s: Stoff, c: V, n: usize) {
-        let schritte = if self.nah { (h / 0.29).ceil() as usize } else { 1 };
-        for j in 0..n {
-            let a = kreis((j as f32 - 0.5) * std::f32::consts::TAU / n as f32);
-            let b = kreis((j as f32 + 0.5) * std::f32::consts::TAU / n as f32);
-            self.brett(0.536, EICHE, m + a * r, m + Y * h, 0.112);
-            let streifen = if self.nah { ((b - a).lang() * r / 0.337).ceil() as usize } else { 1 };
-            for i in 0..schritte {
-                let t = i as f32 / schritte as f32;
-                let u = (i + 1) as f32 / schritte as f32;
-                let unten = m + Y * (t * h + 0.072);
-                let oben = m + Y * (u * h + 0.072);
-                let f = 0.726 + 0.177 * t;
-                for k in 0..streifen {
-                    let d = a + (b - a) * (k as f32 / streifen as f32);
-                    let e = a + (b - a) * ((k + 1) as f32 / streifen as f32);
-                    let r1 = r * (1. - t) + 0.054;
-                    let r2 = r * (1. - u);
-                    let mut farbe = c * self.los.zw(0.76, 1.23);
-                    if s == Schindel {
-                        farbe = dach::schiefer(farbe, self.los);
-                    }
-                    let p = unten + d * r1;
-                    let q = unten + e * r1;
-                    if self.nah {
-                        self.flaeche(f, s, farbe * 0.52, &[p - d * 0.054, q - e * 0.054, q, p]);
-                    }
-                    if i + 1 == schritte {
-                        self.flaeche(f, s, farbe, &[p, q, oben]);
-                    } else {
-                        self.platte(f, s, farbe, [oben + d * r2, p, q, oben + e * r2]);
-                    }
-                }
             }
         }
     }

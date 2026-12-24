@@ -35,9 +35,7 @@ pub fn glocke(w: &mut Werk) {
     } else {
         w.kranz(0.59, Tuch, messing, p, &[(0.43, 0.), (0.197, 0.613), (0.084, 0.738)], 7);
     }
-    for r in [-1., 1.] {
-        w.balken(0.932, Schindel, SCHIEFER, Y * 3.437, V(0.851 * r, 2.77, 0.), 0.124, 0.86);
-    }
+    turm::kegel(w, Y * 2.92, 0.92, 1.1, Ziegel, turm::DACHROT);
 }
 pub fn fahne(w: &mut Werk, c: V) {
     w.pfahl(0.16, -Y * 0.24, 3.742, 0.116);

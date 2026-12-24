@@ -23,15 +23,30 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         let a = weg(j as f32 / n as f32);
         let b = weg((j + 1) as f32 / n as f32);
         let d = X * breit;
-        w.flaeche(0.118, Bruchstein, STEIN * 0.866, &[a - d, b - d, b + d, a + d]);
+        w.flaeche(0.118, Bruchstein, turm::SAND * 0.866, &[a - d, b - d, b + d, a + d]);
         if w.nah {
             for r in [-1., 1.] {
                 let u = d * r;
                 let x = X * 0.132;
                 let m = (a + b) * 0.5 + u + X * (0.154 * r) + Y * 0.001;
-                let c = STEIN * w.los.zw(0.73, 1.41);
+                let c = turm::SAND * w.los.zw(0.73, 1.41);
                 w.tafel(0.129, Bruchstein, c, m, (b - a) * 0.468, x);
             }
+        }
+    }
+    // The sill of the gate, and a paved ramp for the carts that meets the road wherever it lies.
+    w.block(0.117, Bruchstein, turm::SAND * 0.95, V(0., -0.38, 12.02), V(2.86, 0.84, 1.7));
+    let n = if w.nah { 7 } else { 1 };
+    let rampe = |i: usize, x: f32| {
+        let t = i as f32 / n as f32;
+        V(x * (1.43 + 0.22 * t), 0.04 - 0.76 * t * (0.72 + 0.28 * t), 12.84 + 2.1 * t)
+    };
+    for i in 0..n {
+        let c = turm::SAND * if n == 1 { 0.86 } else { w.los.zw(0.78, 0.98) };
+        let (l, r) = ([rampe(i, -1.), rampe(i + 1, -1.)], [rampe(i, 1.), rampe(i + 1, 1.)]);
+        w.flaeche(0.118, Bruchstein, c, &[l[1], r[1], r[0], l[0]]);
+        for (o, u) in [(l[0], l[1]), (r[1], r[0])] {
+            w.flaeche(0.118, Bruchstein, turm::SAND * 0.7, &[V(o.0, -0.79, o.2), V(u.0, -0.79, u.2), u, o]);
         }
     }
     if stufe >= 2 {
@@ -39,7 +54,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         for j in 0..12 {
             let x = j as f32 * 0.438;
             let p = V(x + 0.518, 0.046, 5.417 - ((x - 3.092) * 1.207).max(0.));
-            w.tafel(0.124, Bruchstein, STEIN * 0.721, p, X * 0.21, -Z * 0.427);
+            w.tafel(0.124, Bruchstein, turm::SAND * 0.721, p, X * 0.21, -Z * 0.427);
         }
     }
     dorf::heuhaufen(w, V(-7.846, 0.043, 1.893), 0.933);
@@ -48,7 +63,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         platz::fleck(w, p + Y * 0.002, X * 1.68, Z * 1.328, BODEN * 0.71);
         for j in 0..14 {
             let d = kreis(j as f32 * std::f32::consts::TAU / 14.);
-            let c = STEIN * w.los.zw(0.78, 1.22);
+            let c = turm::SAND * w.los.zw(0.78, 1.22);
             w.tafel(0.138, Bruchstein, c, p + d * 1.072 + Y * 0.009, d * 0.183, Y.kreuz(d) * 0.211);
         }
         for (x, z) in [(2.56, 2.67), (4.17, 4.11), (-4.75, 2.643), (-4.868, 7.37), (4.396, 6.986), (-7.12, 2.349), (-2.39, 8.981)] {
@@ -59,7 +74,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             }
         }
     }
-    w.kranz(0.131, Bruchstein, STEIN, p, &[(0.871, 0.), (0.865, 0.645), (0.928, 0.652), (0.928, 0.82), (0.672, 0.836), (0.663, 0.347), (0., 0.347)], if w.nah { 14 } else { 7 });
+    w.kranz(0.131, Bruchstein, turm::SAND, p, &[(0.871, 0.), (0.865, 0.645), (0.928, 0.652), (0.928, 0.82), (0.672, 0.836), (0.663, 0.347), (0., 0.347)], if w.nah { 14 } else { 7 });
     w.kranz(0.181, Erde, V(0.11, 0.269, 0.323), p, &[(0.688, 0.49), (0., 0.49)], 10);
     if stufe >= 1 {
         for r in [-1., 1.] {
@@ -85,12 +100,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         schleifstein(w, V(-3.16, 0.043, 1.626));
     }
     if stufe >= 4 {
-        for r in [-1., 1.] {
-            let p = V(4.855 * r, 0.043, 4.225);
-            w.pfahl(0.937, p, 3.786, 0.105);
-            w.lokal(p + Y * 3.711, X * (-r), |w| burg::wimpel(w, X * 0., 1.156, if r < 0. { OXID } else { BLAU }));
-        }
-        land::fass(w, V(-5.742, 0.043, 2.776), 0.396, 0.952);
+        land::fass(w, V(-5.742, 0.043, 2.61), 0.396, 0.952);
     }
     if w.nah {
         for i in 0..27 {
@@ -122,7 +132,7 @@ fn schleifstein(w: &mut Werk, p: V) {
     }
     let m = p + Y * 0.618;
     w.rund(0.714, Eisen, METALL, m - X * 0.344, m + X * 0.457, 0.068);
-    w.rund(0.732, Bruchstein, STEIN * 0.647, m - X * 0.136, m + X * 0.136, 0.396);
+    w.rund(0.732, Bruchstein, turm::SAND * 0.647, m - X * 0.136, m + X * 0.136, 0.396);
     w.brett(0.913, HOLZ, m + X * 0.436, m + X * 0.436 - Y * 0.246, 0.056);
 }
 fn beet(w: &mut Werk, p: V) {

@@ -1,5 +1,6 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
+mod brunnen;
 mod burg;
 mod dach;
 mod dachdecker;
@@ -13,10 +14,12 @@ mod innenhof;
 mod lager;
 mod land;
 mod markt;
+mod muehle;
 mod platz;
 mod reet;
 pub mod schnee;
 mod spuren;
+mod turm;
 mod wehr;
 mod werk;
 mod zier;
@@ -321,7 +324,7 @@ mod tests {
                     assert!(n <= 12000, "{saat} {n}");
                 }
                 if art == Burg {
-                    assert!(n <= 60000);
+                    assert!(n <= 110000);
                 }
             }
         }
@@ -452,7 +455,7 @@ mod tests {
                 }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-                assert!(zahl(&b.nah) <= 60000 && 5 * zahl(&b.fern) <= zahl(&b.nah));
+                assert!(zahl(&b.nah) <= 110000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

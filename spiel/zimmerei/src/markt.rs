@@ -12,7 +12,7 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
         let h = w.los.zw(2.608, 2.77);
         for r in [-1., 1.] {
             w.pfahl(0.065, V(1.082 * r, -0.13, -0.813), h + 0.192, 0.101);
-            let p = V(0., h - 0.311 * (1. + r), 0.808 * r);
+            let p = V(0., h - 0.351 * (1. + r), 0.808 * r);
             w.block(0.325, Balken, EICHE, p, V(2.373, 0.102, 0.093));
             for j in [-1., 1.] {
                 let p = V(j * 0.916, -0.033, 0.445 + r * 0.283);
@@ -29,6 +29,22 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
         let n = if w.nah { 4 } else { 1 };
         for j in 0..n {
             w.block(0.43, Brett, HOLZ, V(0., 0.872, 0.451 + 0.796 * ((j as f32 + 0.5) / n as f32 - 0.5)), V(2.123, 0.088, 0.796 / n as f32 - 0.005));
+        }
+        // What did not fit on the table.
+        if w.nah {
+            w.lokal(V(-0.86, 0., -0.34), kreis(1.45), |w| {
+                for y in [0.09, 0.26, 0.43] {
+                    for s in [-1., 1.] {
+                        let c = HOLZ * w.los.zw(0.8, 1.15);
+                        w.block(0.44, Brett, c, V(0., y, s * 0.21), V(0.5, 0.15, 0.035));
+                        w.block(0.44, Brett, c * 0.95, V(s * 0.24, y, 0.), V(0.035, 0.15, 0.4));
+                    }
+                }
+                w.block(0.439, Brett, STROH * 0.8, Y * 0.2, V(0.46, 0.38, 0.4));
+            });
+            let korb = V(0.86, 0., -0.3);
+            w.kranz(0.445, Brett, STROH * 0.75, korb, &[(0., 0.), (0.2, 0.), (0.27, 0.2), (0.25, 0.34), (0.22, 0.34), (0.2, 0.26), (0., 0.26)], 12);
+            w.kranz(0.447, Brett, STROH * 0.5, korb, &[(0.25, 0.32), (0.28, 0.35), (0.25, 0.38), (0.22, 0.35)], 12);
         }
         dorf::markise(w, V(0., h, -0.807), 2.396, 1.616, farbe, 0.337);
         // Fringed counter cloth.

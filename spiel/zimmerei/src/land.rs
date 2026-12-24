@@ -1,4 +1,5 @@
 use super::*;
+use std::f32::consts::{PI, TAU};
 use dorf::lampe;
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
@@ -215,48 +216,110 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
         }
     }
 }
+/// A lookout: a round stone foot or four legs, an open wooden storey and a bell-cast roof.
 pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
+    use turm::{BLAUHOLZ, DACHROT, ROSTSTEIN, SAND, WERKSTEIN};
+    let o = X * 0.;
+    // Corner of the eight-sided platform.
+    let weit = 2.55;
+    let ecke = |i: i32| kreis(TAU * (i as f32 + 0.5) / 8.);
     if stein {
-        w.kranz(0.153, Bruchstein, STEIN, X * 0., &[(2.26, -0.8), (2.26, 0.643), (1.964, 0.643), (1.854, 5.973), (0., 5.973)], 12);
-        burg::bogen(w, Z * 2.011 + Y * 0.593, 0.612, 1.964, true);
+        let r = |y: f32| 2.04 * (1. - 0.012 * y.max(0.)) + 0.3 * (1. - y / 0.9).clamp(0., 1.).powi(2);
+        let hoehen: &[f32] = if w.nah { &[-0.8, 0.12, 0.45, 0.9, 2.6, 4.2, 5.8] } else { &[-0.8, 0.9, 5.8] };
+        let profil: Vec<_> = hoehen.iter().map(|&y| (r(y), y)).collect();
+        turm::schaft(w, (0.09, 0.3), Bruchstein, SAND, &profil, if w.nah { 28 } else { 10 });
+        turm::buckel_offen(w, 0.32, o, r, 0.5, 5.3, 34, 0.42);
+        // A doorcase of its own, the wall is too round for one.
+        w.block(0.31, Bruchstein, SAND, V(0., 1.2, 1.83), V(1.72, 4., 0.6));
+        w.balken(0.33, Erde, WERKSTEIN, V(0., 3.3, 1.7), V(0., 3.2, 2.24), 0.13, 1.92);
+        burg::bogen(w, Z * 2.13 + Y * 0.593, 0.612, 1.7, true);
         for i in 0..3 {
-            w.block(0.177, Bruchstein, STEIN, V(0., 0.098 * (i + 1) as f32 - 0.4, 2.88 - 0.265 * i as f32), V(1.776, 0.196 * (i + 1) as f32 + 0.8, 0.268));
+            w.block(0.177, Erde, WERKSTEIN * (0.86 + 0.07 * i as f32), V(0., 0.098 * (i + 1) as f32 - 0.4, 2.98 - 0.265 * i as f32), V(1.776, 0.196 * (i + 1) as f32 + 0.8, 0.32));
         }
-    }
-    for r in [-1., 1.] {
-        for j in [-1., 1.] {
-            let p = V(1.687 * r, 0., 1.687 * j);
-            if !stein {
-                w.pfahl(0.273, p - Y * 0.8, 6.835, 0.242);
+        for (a, y) in [(1.9, 2.3), (4.1, 1.7), (3.1, 3.7), (5.2, 3.6)] {
+            turm::rundum(w, o, a, r(y) - 0.02, |w| burg::bogen(w, Y * y, 0.17, 0.62, false));
+        }
+        if w.nah {
+            turm::mantel(w, (0.34, 0.34), Erde, ROSTSTEIN * 1.4, o, &[(r(4.4) - 0.02, 4.34), (r(4.4) + 0.07, 4.38), (r(4.4) + 0.07, 4.5), (r(4.4) - 0.02, 4.56)], 28);
+        }
+    } else {
+        for r in [-1., 1.] {
+            for j in [-1., 1.] {
+                w.pfahl(0.273, V(1.687 * r, -0.8, 1.687 * j), 6.62, 0.242);
             }
-            w.pfahl(0.39, p + Y * 5.976, 2.577, 0.182);
         }
-    }
-    for u in [X, -X, Z, -Z] {
-        w.lokal(u.kreuz(Y) * 1.691, u, |w| {
-            if !stein {
+        for u in [X, -X, Z, -Z] {
+            w.lokal(u.kreuz(Y) * 1.691, u, |w| {
                 for r in [-1., 1.] {
-                    w.brett(0.357, EICHE, V(-r * 1.62, 0.168, 0.), V(r * 1.62, 5.748, 0.), 0.167);
+                    // The ladder needs the front.
+                    if u.0 == 1. {
+                        w.brett(0.357, EICHE, V(r * 1.62, 4.2, 0.), V(r * 0.86, 5.72, 0.), 0.167);
+                    } else {
+                        w.brett(0.357, EICHE, V(-r * 1.62, 0.168, 0.05 * r), V(r * 1.62, 5.748, 0.05 * r), 0.15);
+                    }
+                }
+                w.block(0.34, Balken, EICHE, Y * 5.72, V(3.75, 0.2, 0.26));
+            });
+        }
+    }
+    for i in 0..8 {
+        let d = ecke(i);
+        if w.nah || i % 2 == 0 {
+            w.brett(0.36, EICHE, d * 0.4 + Y * 5.86, d * (weit + 0.13) + Y * 5.86, 0.2);
+        }
+        if stein && (w.nah || i % 2 == 0) {
+            w.brett(0.355, EICHE, d * 1.9 + Y * 4.62, d * (weit - 0.12) + Y * 5.8, 0.18);
+        }
+        w.pfahl(0.39, d * (weit - 0.14) + Y * 6.08, 2.4, 0.17);
+        if w.nah {
+            for r in [-1., 1.] {
+                let v = (ecke(i + r as i32) - d) * weit;
+                w.brett(0.44, EICHE, d * (weit - 0.14) + Y * 7.86, d * (weit - 0.14) + v * 0.24 + Y * 8.42, 0.1);
+            }
+        }
+    }
+    w.kranz(0.38, Brett, HOLZ, o, &[(0., 5.95), (weit, 5.95), (weit, 6.1), (0., 6.1)], 8);
+    let (a, b) = ((weit - 0.14) * (PI / 8.).cos(), (weit - 0.14) * (PI / 8.).sin());
+    for i in 0..8 {
+        turm::rundum(w, o, TAU * i as f32 / 8., a, |w| {
+            let ton = if stein { BLAUHOLZ } else { HOLZ * 0.8 };
+            w.block(0.64, Balken, ton, Y * 7.16, V(b * 1.96, 0.12, 0.2));
+            if !w.nah {
+                w.block(0.641, Brett, HOLZ, Y * 6.6 + Z * 0.03, V(b * 1.9, 1.02, 0.07));
+                return;
+            }
+            w.block(0.641, Balken, EICHE, Y * 6.2 - Z * 0.02, V(b * 1.9, 0.1, 0.12));
+            for j in 0..7 {
+                let c = HOLZ * w.los.zw(0.78, 1.16);
+                let x = b * 1.86 * ((j as f32 + 0.5) / 7. - 0.5);
+                // The boards hang over the floor and end in points.
+                let p = |x2: f32, y: f32, z: f32| V(x + x2 * b * 0.128, y, z);
+                let form = [(-1., 7.1), (-1., 5.98), (0., 5.87), (1., 5.98), (1., 7.1)];
+                w.flaeche(0.651, Brett, c, &form.map(|(x, y)| p(x, y, 0.1)));
+                let mut hinten = form.map(|(x, y)| p(x, y, 0.06));
+                hinten.reverse();
+                w.flaeche(0.651, Brett, c * 0.8, &hinten);
+                for k in 0..4 {
+                    let ((x, y), (u, v)) = (form[k], form[k + 1]);
+                    w.flaeche(0.651, Brett, c * 0.7, &[p(x, y, 0.1), p(x, y, 0.06), p(u, v, 0.06), p(u, v, 0.1)]);
                 }
             }
-            w.block(0.382, Balken, EICHE, Y * 5.987, V(4.422, 0.208, 0.399));
-            w.block(0.395, Balken, EICHE, Y * 8.428, V(4.096, 0.223, 0.237));
-            w.block(0.641, Brett, HOLZ, Y * 6.613 + Z * 0.134, V(3.79, 1.059, 0.124));
-            if w.nah {
-                for j in -7..=7 {
-                    w.block(0.651, Brett, HOLZ * (1. + 0.214 * (j as f32 * 3.59).sin()), V(j as f32 * 0.24, 6.633, 0.197), V(0.219, 1.057, 0.044));
-                }
-            }
-            w.block(0.68, Balken, EICHE, V(0., 7.174, 0.162), V(3.894, 0.136, 0.232));
         });
     }
-    w.block(0.389, Brett, HOLZ, Y * 6.011, V(4.163, 0.179, 4.163));
-    w.block(0.454, Balken, EICHE, Y * 8.478, V(4.451, 0.124, 4.451));
-    w.haube(Y * 8.482, 3.092, 2.722, Schindel, if stein { SCHIEFER } else { GRAUHOLZ }, 4);
-    w.pfahl(0.952, Y * 11.108, 1.547, 0.078);
-    for j in [-1., 1.] {
-        w.tafel(0.973, Tuch, OXID, V(0.964, 12.167, 0.), X * (0.953 * j), Y * 0.358);
+    w.kranz(0.454, Balken, EICHE, o, &[(weit - 0.26, 8.4), (weit - 0.02, 8.4), (weit - 0.02, 8.56), (weit - 0.26, 8.56)], 8);
+    for r in [X, Z] {
+        w.brett(0.456, EICHE, r * -2.2 + Y * 8.49, r * 2.2 + Y * 8.49, 0.15);
     }
+    let traufe = Y * 8.6;
+    let mast = if stein {
+        turm::laterne(w, traufe, 3.12, 3.5, Ziegel, DACHROT)
+    } else {
+        turm::kegel(w, traufe, 3.12, 3.2, Schindel, GRAUHOLZ);
+        traufe.1 + 3.2
+    };
+    let p = Y * (mast + 0.35);
+    w.brett(0.952, EICHE, p, p + Y * 1.5, 0.07);
+    burg::wimpel(w, p + Y * 1.42, 1.25, OXID);
     bau.platz("wache", V(0., 6.103, 1.01), 0.);
-    lampe(w, bau, V(1.644, 7.823, 2.031));
+    lampe(w, bau, ecke(0) * (weit - 0.14) + V(0., 7.72, 0.5));
 }
