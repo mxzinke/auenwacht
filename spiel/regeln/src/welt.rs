@@ -940,6 +940,12 @@ impl Welt {
     pub(crate) fn sterben(&mut self, id: u32, woran: Tod) {
         let Some(i) = self.leute.iter().position(|m| m.id == id) else { return };
         let m = self.leute[i].clone();
+        if m.tot.is_some() {
+            return;
+        }
+        self.nachfolge(&m);
+        let bahre = self.fall(&m);
+        let ort = bahre.grab;
         let plan = m.plan.clone();
         self.merke(&plan, -1);
         if let Some((w, n)) = m.traegt {
@@ -950,13 +956,11 @@ impl Welt {
         p.plan.clear();
         p.pfad.clear();
         p.fuhre = Fuhre::Hand;
+        (p.ort, p.blick, p.seit, p.tempo, p.gegner, p.drin) = (bahre.ursprung, bahre.blick, 0., 0., None, None);
+        p.bahre = Some(Box::new(bahre));
         if m.rolle == Rolle::Dorf {
             self.geschichte.tote += 1;
             self.melde(Was::Tot(m.name.clone(), woran), m.ort);
-            let k = self.graeber.len() as f32;
-            // The graves lie in rows behind the chapel of the castle.
-            let b = &self.bauten[0];
-            let ort = b.welt([-11. + (k % 9.) * 1.5, -17. - (k / 9.).floor() * 2.6]);
             let tag = self.tag();
             self.graeber.push(Grab { ort, name: m.name, tag });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
