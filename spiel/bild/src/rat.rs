@@ -76,7 +76,7 @@ pub fn wofuer(a: Art) -> Zeichen {
         Wohnhaus => ("grund", "keindach".into()),
         Berghuette | Steinbruch => warenbild(Ware::Stein),
         Lager => ("lage", "voll".into()),
-        Weg => ("knopf", "weg".into()),
+        Weg => ("grund", "matsch".into()),
         Bauernhof | Acker => warenbild(Ware::Korn),
         Muehle => warenbild(Ware::Mehl),
         Backstube => warenbild(Ware::Brot),
@@ -94,6 +94,22 @@ pub fn wofuer(a: Art) -> Zeichen {
         Stollen => warenbild(Ware::Eisen),
         _ => ("knopf", "bauen".into()),
     }
+}
+/// The main street, once there is a market to lead to and stone to spare: gravel first, paving when we can afford it.
+fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
+    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x && b.fertig());
+    if !welt.erlaubt(Art::Weg) || !da(Art::Marktplatz) || welt.bauten.iter().any(|b| b.art == Art::Weg) {
+        return None;
+    }
+    let fest = welt.hauptstrasse_fest();
+    let v = welt.vorschlag(welt.hauptstrasse(), welt.beste_decke());
+    let stein = welt.bestand(Ware::Stein) as u16;
+    let (reicht, text) = if fest < 0.9 {
+        (stein >= v.kosten[Ware::Stein].min(12), heute(welt, &["Der Kornhändler ist heut im Matsch stecken geblieben. Mit dem Ochsen. Vom Burgtor über den Markt zum Lager, da gehört eine richtige Straße hin.", "Ein Dorf ohne Hauptstraße ist eine Wiese mit Meinung. Burgtor, Markt, Lager. Ich hab schon mal die Schnur gespannt.", "Ich bin heut vom Tor zum Markt gelaufen. Mein linker Schuh kommt morgen nach. Bau uns eine Hauptstraße!"]))
+    } else {
+        (stein >= v.kosten[Ware::Stein] + 12, "Der Kies knirscht so gewöhnlich. Wir hätten Steine genug für richtiges Pflaster. Graf Kuno hat auch welches, aber krummes.".to_string())
+    };
+    (v.laenge > 12. && (reicht || sowieso)).then(|| Rat { text, warum: ("grund", "matsch".into()), was: ("bau", "hauptstrasse".into()), art: None, tu: Wunsch::Hauptstrasse, eilt: false })
 }
 /// Takes a house into the hand.
 pub fn baue(a: Art) -> Wunsch {
@@ -257,6 +273,9 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = schritt(welt, neu) {
         return r;
     }
+    if let Some(r) = hauptstrasse(welt, false) {
+        return r;
+    }
     // A site that waits for something nobody brings.
     for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe()) {
         if let Lage::WartetBau(w) = welt.lage(b.id)
@@ -350,6 +369,10 @@ pub fn rat(welt: &Welt) -> Rat {
                 Some(Wohnhaus),
                 baue(Wohnhaus),
             ),
+            "strasse" => match hauptstrasse(welt, true) {
+                Some(x) => (x.text, rang(r), x.was, None, x.tu),
+                None => ("Die Pflasterer sind dran. Zwei knien, einer zeigt. Der Zeiger bin ich.".into(), rang(r), ("bau", "hauptstrasse".into()), None, Wunsch::Rat),
+            },
             "winter" => ("Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(), rang(r), ("zeit", "winter".into()), None, Wunsch::Blatt(Some(Blatt::Regal))),
             "froh" => {
                 // Straight to the family that sulks most.
@@ -407,7 +430,7 @@ fn auftrag(welt: &Welt) -> Option<Rat> {
     }
 }
 /// The wish at the gate and the first step towards it.
-pub fn fuer_anliegen(welt: &Welt, a: Anliegen) -> Option<Rat> {
+pub fn fuer_anliegen(welt: &Welt, a: Anliegen, haushalt: u32) -> Option<Rat> {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
     match a {
         Anliegen::Dach => welt.erlaubt(Art::Wohnhaus).then(|| neubau(Art::Wohnhaus, false)),
@@ -418,7 +441,11 @@ pub fn fuer_anliegen(welt: &Welt, a: Anliegen) -> Option<Rat> {
         Anliegen::Tuch => abhilfe(welt, Ware::Tuch, 2, 0),
         Anliegen::Werkzeug => abhilfe(welt, Ware::Werkzeug, 2, 2),
         Anliegen::Wache => (welt.erlaubt(Art::Wachturm) && !da(Art::Wachturm)).then(|| neubau(Art::Wachturm, false)),
-        Anliegen::Weg => welt.erlaubt(Art::Weg).then(|| neubau(Art::Weg, false)),
+        // The path before that very door lights up.
+        Anliegen::Weg => {
+            let b = welt.haushalt(haushalt).and_then(|h| h.haus).and_then(|id| welt.bau(id))?;
+            welt.erlaubt(Art::Weg).then(|| Rat { was: ("bau", "kiesweg".into()), tu: Wunsch::BauHier(Art::Weg, b.tuer()), ..neubau(Art::Weg, false) })
+        }
         Anliegen::Fest if welt.bestand(Ware::Wein) > 0 => {
             Some(Rat { text: String::new(), warum: warenbild(Ware::Wein), was: ("knopf", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Fest), eilt: false })
         }

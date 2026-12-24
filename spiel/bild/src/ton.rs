@@ -214,6 +214,7 @@ impl Ton {
                 "saege" => ("saw", 0.4),
                 "hammer" => ("hammer", 0.7),
                 "amboss" => ("anvil", 0.55),
+                "stein" => ("stone", 0.4),
                 "spaten" => ("coal", 0.25),
                 "huhn" => ("hen", 0.35),
                 "hund" => ("dog", 0.6),
