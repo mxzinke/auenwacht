@@ -239,13 +239,16 @@ impl Bau {
     pub(crate) fn feldzaun(&self) -> [(Ort, f32, Ort); 7] {
         let [w, t] = self.art.plan().mass.map(|x| x * 0.5 - 0.078);
         let quer = self.dreh + std::f32::consts::FRAC_PI_2;
-        let l = w - 2. * w / (self.art.plan().mass[0] / 2.).floor();
+        let n = (self.art.plan().mass[0] / 2.) as u32;
+        let feld = 2. * w / n as f32;
+        let versatz = if n % 2 == 0 { 0. } else { feld * 0.5 };
+        let (links, rechts) = (w - feld - versatz, w - feld + versatz);
         [
             (self.welt([0., -t]), self.dreh, [2. * w, 0.16]),
             (self.welt([-w, 0.]), quer, [2. * t, 0.16]),
             (self.welt([w, 0.]), quer, [2. * t, 0.16]),
-            (self.welt([l * 0.5 - w, t]), self.dreh, [l, 0.16]),
-            (self.welt([w - l * 0.5, t]), self.dreh, [l, 0.16]),
+            (self.welt([links * 0.5 - w, t]), self.dreh, [links, 0.16]),
+            (self.welt([w - rechts * 0.5, t]), self.dreh, [rechts, 0.16]),
             (self.welt([-1.945, t - 0.97]), quer, [1.931, 0.16]),
             (self.welt([1.945, t - 0.97]), quer, [1.931, 0.16]),
         ]

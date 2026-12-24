@@ -288,3 +288,27 @@ fn mittag_nach_langer_arbeit() {
     }
     assert!(gegessen);
 }
+
+#[test]
+fn drei_wachen_um_einen_raeuber() {
+    let mut w = Welt::neu(1);
+    let turm = w.stelle_hin(Art::Wachturm, [25., 10.], 0.);
+    w.leute.retain(|m| m.tauglich());
+    w.leute.truncate(3);
+    let z = [24., 22.];
+    for (m, dx) in w.leute.iter_mut().zip([-0.8, 0., 0.8]) {
+        m.arbeit = Some(turm);
+        m.ort = [z[0] + dx, z[1] - 3.6];
+    }
+    w.ueberfall(z, 1);
+    w.leute[3].ort = z;
+    w.leute[3].plan.push_back(Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts));
+    w.schritt();
+    let mut ring = vec![];
+    for m in &w.leute[..3] {
+        let Some(Tun::Renn(o)) = m.plan.front() else { panic!("{:?}", m.plan) };
+        assert!((abstand(z, *o) - 1.35).abs() < 0.01);
+        assert!(ring.iter().all(|&q| abstand(q, *o) >= 0.7));
+        ring.push(*o);
+    }
+}

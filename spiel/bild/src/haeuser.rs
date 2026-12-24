@@ -619,7 +619,15 @@ impl Waren {
                 let mut plaetze: Vec<([f32; 3], f32)> = haeuser
                     .get(&b.id)
                     .filter(|_| b.fertig())
-                    .map(|x| x.plan.bau.plaetze.iter().filter(|p| passt(p.name, w)).map(|p| (p.ort, p.blick)).collect())
+                    .map(|x| {
+                        x.plan
+                            .bau
+                            .plaetze
+                            .iter()
+                            .filter(|p| passt(p.name, w) || b.art == Art::Schmiede && w == Ware::Waffen && p.name == "werkzeug")
+                            .map(|p| (p.ort, p.blick))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 // Keep the anvil clear for the tongs and hammer.
                 if b.art == Art::Schmiede && b.fertig() && w == Ware::Eisen {
