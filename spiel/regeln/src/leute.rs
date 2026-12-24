@@ -67,6 +67,12 @@ pub enum Haltung {
     Anstossen,
     Musizieren,
     Jonglieren,
+    /// Up a ladder, at work on the roof, down again.
+    Steigen,
+    Decken,
+    Absteigen,
+    /// Startled, both hands up.
+    Erwischt,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -90,6 +96,10 @@ pub enum Wirkung {
     Setzling(Ort),
     Feld(u32),
     Bauen(u32),
+    /// Lays the roof up there.
+    Decken(u32),
+    /// Lets go of what is in the hands.
+    Fallen,
     Abtragen(u32),
     Schuerfen(u32),
     Rein(u32),
@@ -360,7 +370,11 @@ impl Welt {
                 if b.fortschritt >= 1. {
                     return true;
                 }
-                let deckel = b.deckel();
+                // The roof is the work of the one on the roof.
+                if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)) {
+                    return true;
+                }
+                let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.deckel());
                 b.fortschritt = (b.fortschritt + dt / b.art.plan().muehe.max(1.)).min(deckel);
                 b.ruhe = 0.;
                 let weg = b.verbauen();
@@ -380,6 +394,26 @@ impl Welt {
                     }
                 }
                 voll
+            }
+            Wirkung::Decken(id) => {
+                let Some(b) = self.bau_mut(id) else { return true };
+                let Some(d) = b.dach.clone() else { return true };
+                let deckel = b.deckel().min(d.bis);
+                // First over the roof to the place, then the hammer.
+                if m.seit * crate::bauen::KLETTERT > d.wege[d.stelle(b.fortschritt)] {
+                    b.fortschritt = (b.fortschritt + 2.4 * dt / b.art.plan().muehe.max(1.)).min(deckel).max(b.fortschritt);
+                }
+                b.ruhe = 0.;
+                let fertig = b.fortschritt >= deckel - 1e-4 || b.abriss;
+                let weg = b.verbauen();
+                let heim = (d.hoch + d.wege[d.stelle(b.fortschritt)]) / crate::bauen::KLETTERT;
+                for (w, n) in weg.paare() {
+                    self.verbrauche(w, n);
+                }
+                if let Some(Tun::Tu(Haltung::Absteigen, t, _)) = m.plan.get_mut(1) {
+                    *t = heim;
+                }
+                fertig
             }
             Wirkung::Abtragen(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -426,10 +460,19 @@ impl Welt {
             _ => false,
         }
     }
+    /// On a ladder or a roof.
+    pub fn oben(m: &Mensch) -> bool {
+        matches!(m.haltung, Haltung::Steigen | Haltung::Decken | Haltung::Absteigen)
+    }
     /// The result of finished work. False if it came to nothing.
     fn wirke(&mut self, m: &mut Mensch, w: Wirkung) -> bool {
         match w {
-            Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Abtragen(_) => {}
+            Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) => {}
+            Wirkung::Fallen => {
+                if let Some((w, n)) = m.traegt.take() {
+                    self.lege_hin(m.ort, w, n);
+                }
+            }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
             Wirkung::Eimer(voll) => m.eimer = voll,
             Wirkung::AnHand(id) => {
@@ -933,6 +976,18 @@ impl Welt {
                     return true;
                 }
             }
+            if let Some(d) = b.dach.as_ref().filter(|d| d.offen(b.fortschritt)) {
+                let oben = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Decken(i)) if *i == b.id));
+                if bereit && !self.leute.iter().any(oben) {
+                    p.push_back(Tun::Geh(d.fuss));
+                    p.push_back(Tun::Schau(d.blick));
+                    p.push_back(Tun::Tu(Haltung::Steigen, d.hoch / crate::bauen::STEIGT, Wirkung::Nichts));
+                    p.push_back(Tun::Tu(Haltung::Decken, 75., Wirkung::Decken(b.id)));
+                    p.push_back(Tun::Tu(Haltung::Absteigen, d.hoch / crate::bauen::KLETTERT, Wirkung::Nichts));
+                    return true;
+                }
+                continue;
+            }
             if bereit && bauer < 4 {
                 self.baue(m, b, p, Haltung::Haemmern, Wirkung::Bauen(b.id));
                 return true;
@@ -1165,7 +1220,9 @@ impl Welt {
             }
         }
         let r = 5.;
-        let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(1., r));
+        // Not into the well.
+        let innen = if mitte == crate::hof::PLATZ { 2.3 } else { 1. };
+        let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(innen, r));
         p.push_back(Tun::Geh([mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]));
         let t = self.zufall.zwischen(8., 20.);
         p.push_back(Tun::Tu(Haltung::Stehen, t, Wirkung::Nichts));

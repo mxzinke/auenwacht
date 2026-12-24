@@ -56,6 +56,21 @@ impl Zeichen {
         self.band(welt, &p, breit, farbe, true);
     }
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
+        self.rahmen(welt, ort, dreh, mass, 0.16, farbe);
+    }
+    /// A place one is meant to see from afar: a broad edge and a veil inside.
+    pub fn platz(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
+        self.rahmen(welt, ort, dreh, mass, 0.34, farbe);
+        let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * 0.28);
+        let n = (mass[1] / 1.).round().max(1.) as i32;
+        let (s, c) = dreh.sin_cos();
+        for k in 0..n {
+            let z = ((k as f32 + 0.5) / n as f32 - 0.5) * mass[1];
+            let p: Vec<Ort> = (0..=6).map(|i| (i as f32 / 6. - 0.5) * mass[0]).map(|x| [ort[0] + x * c + z * s, ort[1] - x * s + z * c]).collect();
+            self.band(welt, &p, mass[1] / n as f32, hauch, false);
+        }
+    }
+    fn rahmen(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], breit: f32, farbe: Color) {
         let (s, c) = dreh.sin_cos();
         let (w, t) = (mass[0] / 2., mass[1] / 2.);
         let ecken = [[-w, -t], [w, -t], [w, t], [-w, t]];
@@ -67,7 +82,7 @@ impl Zeichen {
                 [ort[0] + q[0] * c + q[1] * s, ort[1] - q[0] * s + q[1] * c]
             })
             .collect();
-        self.band(welt, &p, 0.16, farbe, true);
+        self.band(welt, &p, breit, farbe, true);
     }
     /// The rope around our land.
     pub fn grenze(&mut self, welt: &Welt, farbe: Color) {

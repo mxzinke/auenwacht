@@ -98,12 +98,12 @@ impl Welt {
     }
     /// Thalers for the next load bought from him.
     pub fn kaufpreis(&self, h: &Haendler, w: Ware) -> i32 {
-        (w.wert() + 1 + self.saison(w) - h.gehandelt[w as usize].min(0) / self.stufe()).max(1)
+        (w.wert() + 1 + self.saison(w) - if h.gast == Kraemer { 0 } else { h.gehandelt[w as usize].min(0) / self.stufe() }).max(1)
     }
     /// Thalers for the next load sold to him.
     pub fn erloes(&self, h: &Haendler, w: Ware) -> i32 {
         let mehr = if self.gesucht == Some((h.gast, w, self.tag())) { crate::nacht::DRINGEND } else { 0 };
-        (w.wert() + mehr + self.saison(w) - h.gehandelt[w as usize].max(0) / self.stufe()).max(0)
+        (w.wert() + mehr + self.saison(w) - if h.gast == Kraemer { 0 } else { h.gehandelt[w as usize].max(0) / self.stufe() }).max(0)
     }
     /// A good somebody here today would buy and the notch gives free.
     pub(crate) fn fuer_den_markt(&self, w: Ware) -> bool {

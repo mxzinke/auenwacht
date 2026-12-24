@@ -3,7 +3,8 @@ use regeln::bauen::Lage;
 use regeln::leute::{Haltung, Mensch, Wer};
 use regeln::nacht::Klatsch;
 use regeln::welt::{Grund, Tod, Was};
-use regeln::wunsch::Anliegen;
+use regeln::bauen::Nein;
+use regeln::wunsch::{Anliegen, REIHE};
 use regeln::{Art, Ware, Welt};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
@@ -56,9 +57,9 @@ pub fn vogt(a: Art) -> &'static str {
         Forsthuette => {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick in den Wald, dort soll die Forsthütte hin."
         }
-        Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. An der Hütte leuchten die Plätze, such einen aus.",
+        Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller. Wo er hinpasst, leuchtet es.",
         Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
-        Uferhaus => "Seit drei Tagen gibt es Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
+        Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
         Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
         Berghuette => "Im Osten steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
@@ -88,6 +89,85 @@ pub fn vogt(a: Art) -> &'static str {
         Gaestekammer => "Händler mit Bett bleiben länger. Händler mit Wein auch.",
         Stollen => "Unter dem Berg liegt Erz. Einer muss runter. Ich hab Rücken.",
         Burg => "",
+    }
+}
+/// What this trade needs before it: the first missing piece of its chain.
+pub fn grundlage(welt: &Welt, a: Art) -> Art {
+    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
+    let davor = match a {
+        Art::Muehle => Some(Art::Acker),
+        Art::Backstube => Some(Art::Muehle),
+        Art::Braukeller => Some(Art::Acker),
+        _ => None,
+    };
+    let haus = a.plan().an.iter().copied().find(|x| welt.erlaubt(*x));
+    match [haus, davor].into_iter().flatten().find(|&x| x != a && !da(x) && !a.plan().an.iter().any(|y| *y != x && da(*y) && Some(x) == haus)) {
+        Some(x) if welt.erlaubt(x) => grundlage(welt, x),
+        _ => a,
+    }
+}
+/// What to do next, and the house it is about.
+pub fn rat(welt: &Welt) -> (String, Option<Art>) {
+    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
+    let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
+    if !da(neu) && !neu.reihe() {
+        let a = grundlage(welt, neu);
+        return (vogt(a).into(), Some(a));
+    }
+    if let Some(t) = baustelle(welt, None) {
+        return (t, None);
+    }
+    use Art::*;
+    let wichtig = [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne];
+    if let Some(a) = wichtig.into_iter().find(|&a| welt.erlaubt(a) && !da(a)) {
+        let a = grundlage(welt, a);
+        return (vogt(a).into(), Some(a));
+    }
+    if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.erlaubt(Wohnhaus) {
+        return ("In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!".into(), Some(Wohnhaus));
+    }
+    if let Some(b) = welt.bitten.iter().find(|b| b.stand == regeln::wunsch::Stand::Offen) {
+        return (format!("{} steht am Tor und tritt von einem Bein aufs andere. Klick auf die Burg.", b.name), None);
+    }
+    let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
+    let t = match (welt.naechster_rang(), fehlt) {
+        (Some(r), Some(b)) => match b.was {
+            "leute" => format!("Für „{}“ brauchen wir {} Leute. Wir sind {}. Ich hab die Hühner mal nicht mitgezählt.", r.name(), b.soll, b.ist),
+            "winter" => "Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(),
+            "froh" => "Die Leute maulen. Klick auf ihre Häuser, dann siehst du, was fehlt.".into(),
+            "satt" => "Einer hat Hunger, ich hör es bis hierher.".into(),
+            "warm" => "In einem Haus ist der Ofen kalt. Brennholz macht der Holzfäller.".into(),
+            _ => "Fast geschafft. Ich hab schon mal gefegt.".into(),
+        },
+        (Some(r), None) => format!("Heute Abend sind wir „{}“. Ich hab mir ein frisches Hemd angezogen.", r.name()),
+        _ => "Alles läuft. Das macht mich nervös.".into(),
+    };
+    (t, None)
+}
+/// How a site gets on, in the words of the steward.
+pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
+    let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.is_none_or(|a| a == b.art))?;
+    let n = b.art.name();
+    let fehlt = b.art.plan().preis.iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
+    Some(match fehlt {
+        Some((w, k)) if welt.bestand(w) == 0 => format!("{n}: Es fehlen {k} {}, und das Lager ist leer. Ich hab sogar unter meinem Bett nachgesehen.", w.name()),
+        Some((w, k)) => format!("{n}: {k} {} sind unterwegs. Der Träger hat nur kurz jemanden getroffen.", w.name()),
+        None => format!("{n}: Sie hämmern schon. {} von 100 Teilen sitzen. Ich hab gezählt, dann hab ich geschlafen.", (b.fortschritt * 100.) as i32),
+    })
+}
+/// Why it does not go.
+pub fn nein(n: Nein) -> &'static str {
+    match n {
+        Nein::Fremd => "Nicht unser Land",
+        Nein::Wasser => "Zu nass",
+        Nein::Hang => "Zu steil",
+        Nein::Belegt => "Hier ist kein Platz",
+        Nein::Fels => "Blanker Fels",
+        Nein::KeinWasser => "Das muss ans Wasser",
+        Nein::KeinFels => "Das braucht Fels",
+        Nein::ZuWeit => "Zu weit weg",
+        Nein::Voll => "Hier ist alles besetzt",
+        Nein::Gesperrt => "Das geht noch nicht",
     }
 }
 pub fn lage(l: Lage) -> &'static str {

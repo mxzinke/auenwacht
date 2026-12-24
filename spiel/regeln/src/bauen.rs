@@ -230,6 +230,33 @@ pub enum Lage {
     Ruht,
     Bewohnt,
 }
+/// The ladder at a house and the places on its roof. The picture knows the shape and tells.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Dach {
+    pub fuss: Ort,
+    /// Where one looks from the foot of the ladder.
+    pub blick: Ort,
+    /// Metres on the ladder up to the eaves.
+    pub hoch: f32,
+    /// Metres on the roof from the ladder to each place.
+    pub wege: Vec<f32>,
+    /// The roof is laid while the house grows from here to there.
+    pub von: f32,
+    pub bis: f32,
+}
+/// Metres a second on a ladder, with a load and without.
+pub const STEIGT: f32 = 0.375;
+pub const KLETTERT: f32 = 0.45;
+impl Dach {
+    pub fn offen(&self, fortschritt: f32) -> bool {
+        (self.von..self.bis - 1e-3).contains(&fortschritt)
+    }
+    /// Which place the row that is laid now belongs to.
+    pub fn stelle(&self, fortschritt: f32) -> usize {
+        let n = self.wege.len().max(1);
+        ((n as f32 * (fortschritt - self.von) / (self.bis - self.von)).max(0.) as usize).min(n - 1)
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bau {
     pub id: u32,
@@ -260,6 +287,8 @@ pub struct Bau {
     #[serde(default)]
     pub eilig: bool,
     pub abriss: bool,
+    #[serde(default)]
+    pub dach: Option<Dach>,
     /// Seconds since somebody last worked here.
     pub ruhe: f32,
     /// How far the castle has grown, 0 to 4.
@@ -539,6 +568,7 @@ impl Welt {
             waffen: false,
             eilig: false,
             abriss: false,
+            dach: None,
             ruhe: 999.,
             stufe: 0,
         }

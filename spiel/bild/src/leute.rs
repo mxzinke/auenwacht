@@ -66,6 +66,22 @@ struct Figur {
     blick: [f32; 2],
     seit: f32,
     sichtbar: bool,
+    dach: Option<Dachgang>,
+    /// How far the body leans out of the upright, on ladders and roofs.
+    neigt: f32,
+}
+/// Somebody between the foot of a ladder and the ridge.
+struct Dachgang {
+    ort: Vector3,
+    /// The place reached last: -2 on the ladder, -1 at the eaves.
+    platz: i32,
+    blick: f32,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Oben {
+    Nein,
+    Klettert,
+    Steht,
 }
 /// A blow, a step, a splash that can be heard and seen.
 pub struct Schlag {
@@ -308,6 +324,8 @@ impl Leute {
             blick: [m.blick; 2],
             seit: 0.,
             sichtbar: true,
+            dach: None,
+            neigt: 0.,
         })
     }
     /// After each step of the rules: remember where everybody was.
@@ -381,7 +399,16 @@ impl Leute {
                 p.y += f.hub;
             }
             let d = (f.blick[1] - f.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-            f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.blick[0] + d * anteil), p));
+            let mut blick = f.blick[0] + d * anteil;
+            let oben = if Welt::oben(m) { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
+            if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
+                (p, blick) = (g.ort, g.blick);
+            } else {
+                f.dach = None;
+                f.neigt = 0.;
+            }
+            let neigt = f.neigt;
+            f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick) * Basis::from_axis_angle(Vector3::RIGHT, neigt), p));
             let art = sorte(m);
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
@@ -392,7 +419,7 @@ impl Leute {
                 _ => Wacht::Keine,
             };
             let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
-            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar);
+            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben);
             let clip_neu = clip != f.clip;
             if clip_neu {
                 if let Some(c) = self.buch.clips.get(&clip) {
@@ -415,7 +442,9 @@ impl Leute {
             }
             let c = self.buch.clips.get(&clip).cloned().unwrap_or_default();
             // The feet keep pace with the ground.
-            let lauf = if c.tempo > 0. && m.tempo > 0. {
+            let lauf = if oben != Oben::Nein {
+                1.
+            } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
             } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
                 // Two bodies meet to the millimetre only in the same time.
@@ -514,7 +543,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Faellen => "axt",
         Haltung::Hacken => "spalten",
         Haltung::Saegen => "saege",
-        Haltung::Haemmern => "hammer",
+        Haltung::Haemmern | Haltung::Decken => "hammer",
         Haltung::Schmieden => "amboss",
         Haltung::Graben => "spaten",
         Haltung::Schlag => "hieb",
@@ -551,7 +580,52 @@ enum Wacht {
     Spiess,
     Bogen,
 }
-fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht, paar: bool) -> (String, String) {
+/// Along the ladder and over the roof, at the pace the movement was made for.
+fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) -> Oben {
+    use regeln::bauen::{KLETTERT, STEIGT};
+    let bau = welt.bauten.iter().find(|b| b.dach.as_ref().is_some_and(|d| regeln::abstand(d.fuss, m.ort) < 0.5));
+    let Some((b, (fuss, traufe, plaetze))) = bau.and_then(|b| haeuser.alle.get(&b.id).and_then(|h| h.dachwege()).map(|w| (b, w))) else { return Oben::Nein };
+    let grund = (traufe.x - fuss.x).atan2(traufe.z - fuss.z);
+    let auf = m.haltung == Haltung::Steigen;
+    let g = f.dach.get_or_insert_with(|| match m.haltung {
+        Haltung::Steigen => Dachgang { ort: fuss, platz: -2, blick: grund },
+        // After loading a game he is where he would be by now.
+        _ => {
+            let k = b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt));
+            Dachgang { ort: plaetze[k].0, platz: k as i32, blick: plaetze[k].1 }
+        }
+    });
+    let soll = match m.haltung {
+        Haltung::Steigen => -1,
+        Haltung::Decken => b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt)) as i32,
+        _ => -2,
+    };
+    // One place after the other.
+    let naechster = if g.platz < soll { g.platz + 1 } else if g.platz > soll { g.platz - 1 } else { g.platz };
+    let ziel = match naechster {
+        -2 => fuss,
+        -1 => traufe,
+        k => plaetze[k as usize].0,
+    };
+    let weg = ziel - g.ort;
+    let schritt = if auf { STEIGT } else { KLETTERT } * dt;
+    let da = weg.length() <= schritt.max(0.004);
+    if da {
+        (g.ort, g.platz) = (ziel, naechster);
+    } else {
+        g.ort += weg.normalized() * schritt;
+    }
+    let steht = da && naechster == soll;
+    let leiter = g.platz.min(naechster) == -2;
+    let flach = plaetze[naechster.clamp(0, plaetze.len() as i32 - 1) as usize];
+    g.blick = if leiter { grund } else { flach.1 };
+    // The ladder leans by 72 degrees, the work on the roof was made for 45.
+    let neigt = if leiter { 0. } else if steht && m.haltung == Haltung::Decken { 45f32.to_radians() - flach.2 } else { 72f32.to_radians() - flach.2 };
+    f.neigt += (neigt - f.neigt).clamp(-1.8 * dt, 1.8 * dt);
+    if steht { Oben::Steht } else { Oben::Klettert }
+}
+#[allow(clippy::too_many_arguments)]
+fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben) -> (String, String) {
     use Haltung::*;
     let schwer = m.traegt.is_some_and(|(w, _)| w == Ware::Stamm);
     let last = m.traegt.map(|(w, _)| warenbild(w).to_string()).unwrap_or_default();
@@ -566,6 +640,14 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht, paar: 
         Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
         Schuss => "schuss",
         Gehen if paar => "kind_an_hand",
+        Gehen if dieb && m.traegt.is_some() => "schleichen_last",
+        Gehen if dieb => "schleichen",
+        Erwischt if m.traegt.is_some() => "erwischt",
+        Erwischt => "getroffen",
+        Steigen => "steigen_last",
+        Absteigen => "absteigen",
+        Decken if oben == Oben::Klettert => "steigen",
+        Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
         Gehen if m.eimer => "tragen_eimer",
         Hinsetzen => "hinsetzen",
         Aufstehen => "aufstehen",
@@ -636,6 +718,8 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht, paar: 
     // On a cart the load rides, it does not hang in the hands.
     let haelt = if m.fuhre != Fuhre::Hand && matches!(m.haltung, Gehen | Rennen | Stehen) {
         String::new()
+    } else if dieb && matches!(m.haltung, Gehen | Erwischt) {
+        eigen
     } else if !last.is_empty() && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         last
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {

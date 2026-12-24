@@ -285,6 +285,7 @@ fn der_dieb_laesst_alles_fallen() {
                 if erwischt {
                     let geld = w.taler;
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
+                    schritte(&mut w, 1.5, false);
                     assert!(w.wer(id).unwrap().traegt.is_none() && w.taler > geld);
                     assert!(w.befehl(Befehl::Haltet(id)).is_err());
                 }

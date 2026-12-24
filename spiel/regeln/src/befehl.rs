@@ -1,7 +1,7 @@
 //! Everything the player can order. The picture changes nothing itself.
 use crate::bauen::{Art, Betrieb, Nein};
 use crate::leute::Haltung;
-use crate::wunsch::Stand;
+
 use crate::{Ort, Ware, Welt, abstand};
 
 #[derive(Clone, Debug)]
@@ -119,10 +119,7 @@ impl Welt {
                 }
             }
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => {
-                let ja = matches!(b, Befehl::Versprich(_));
-                if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
-                    x.stand = if ja { Stand::Versprochen } else { Stand::Vorbei };
-                }
+                self.versprich(id, matches!(b, Befehl::Versprich(_)));
             }
             Befehl::Kerbe(w, n) => self.kerben[w as usize] = n,
             Befehl::Kaufe { haendler, ware, menge } => {

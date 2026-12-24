@@ -163,15 +163,12 @@ impl Welt {
         let plan = std::mem::take(&mut self.leute[i].plan);
         self.merke(&plan, -1);
         let m = &mut self.leute[i];
-        let (ort, last, name) = (m.ort, m.traegt.take(), m.name.clone());
+        let (ort, name) = (m.ort, m.name.clone());
         m.pfad.clear();
         m.seit = 0.;
-        m.plan.push_back(Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Nichts));
+        m.plan.push_back(Tun::Tu(Haltung::Erwischt, 1.2, Wirkung::Fallen));
         m.plan.push_back(Tun::Renn(start));
         m.plan.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
-        if let Some((w, n)) = last {
-            self.lege_hin(ort, w, n);
-        }
         let geld = 3 + self.zufall.unter(4) as i32;
         self.taler += geld;
         self.geschichte.erwischt = self.tag();

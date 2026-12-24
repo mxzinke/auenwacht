@@ -40,7 +40,7 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
         Wetter {
             regen: regen * (1. - winter),
             schnee: winter,
-            nebel: nebel * 0.68 + regen * 0.26,
+            nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * 0.22,
             wind: [kraft * x, kraft * z],
             nass: regen.max(front(t - 1.6) * 0.63) * (1. - winter),
         },

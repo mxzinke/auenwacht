@@ -69,6 +69,8 @@ pub enum Wunsch {
     Bodenschau,
     Gruppe(Option<usize>),
     Gelesen,
+    /// Asks the steward what to do next.
+    Rat,
 }
 pub type Post = Rc<RefCell<Vec<Wunsch>>>;
 
@@ -386,6 +388,10 @@ pub struct Tafel {
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
     pub vogt_sagt: Option<(String, f32)>,
+    /// A short word beside the mouse, and how long it stays.
+    ruf: Option<(Gd<PanelContainer>, f32)>,
+    /// The scrolled inside of the side panel.
+    rolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
@@ -443,7 +449,24 @@ impl Tafel {
             schwebe,
             schwebend: vec![],
             vogt_sagt: None,
+            ruf: None,
+            rolle: None,
         }
+    }
+    /// Says beside the mouse why something does not go.
+    pub fn rufe(&mut self, was: &str, wo: Vector2) {
+        if let Some((mut k, _)) = self.ruf.take() {
+            k.queue_free();
+        }
+        let w = self.werk.clone();
+        let mut r = w.rahmen("schild", 9.);
+        r.set_mouse_filter(MouseFilter::IGNORE);
+        r.add_child(&w.text(was, 19, true));
+        self.wurzel.add_child(&r);
+        r.reset_size();
+        let (g, k) = (self.wurzel.get_size(), r.get_size());
+        r.set_position(Vector2::new((wo.x + 18.).min(g.x - k.x - 8.), (wo.y - k.y - 6.).max(8.)));
+        self.ruf = Some((r, 2.2));
     }
     /// Messages of a loaded village are old news.
     pub fn vergiss(&mut self, welt: &Welt) {
@@ -461,6 +484,23 @@ impl Tafel {
         }
         if let Some(v) = &mut self.vogt_sagt {
             v.1 -= dt;
+        }
+        if let Some((k, t)) = &mut self.ruf {
+            *t -= dt;
+            k.set_modulate(Color::from_rgba(1., 1., 1., (*t * 2.5).clamp(0., 1.)));
+            if *t <= 0. {
+                k.queue_free();
+                self.ruf = None;
+            }
+        }
+        // The side panel never grows beyond the picture.
+        if let Some((r, i)) = &mut self.rolle {
+            let frei = self.wurzel.get_size().y - 112. - 150. - 74.;
+            let soll = i.get_combined_minimum_size();
+            let soll = Vector2::new(soll.x + if soll.y > frei { 12. } else { 0. }, soll.y.min(frei));
+            if r.get_custom_minimum_size() != soll {
+                r.set_custom_minimum_size(soll);
+            }
         }
         if let Some(z) = &mut self.zeiger {
             z.set_rotation(welt.stunde() / 24. * std::f32::consts::TAU);
@@ -636,12 +676,6 @@ impl Tafel {
             let neu = *da.last().unwrap_or(&Art::Lager);
             let frisch = !welt.bauten.iter().any(|b| b.art == neu);
             let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a);
-            let leuchte = |b: &mut Gd<Button>| {
-                let mut t = b.create_tween();
-                t.set_loops();
-                t.tween_property(&*b, "self_modulate", &Color::from_rgb(1.5, 1.35, 0.95).to_variant(), 0.9);
-                t.tween_property(&*b, "self_modulate", &Color::from_rgb(1., 1., 1.).to_variant(), 0.9);
-            };
             let knopf = |a: Art| {
                 let m = if a.reihe() { Modus::Reihe(a) } else { Modus::Bau(a) };
                 let mut b = w.knopf(bild("bau", &schluessel(a.name())), px, an(a), &bauzettel(welt, a), Wunsch::Modus(if an(a) { Modus::Schau } else { m }));
@@ -722,6 +756,10 @@ impl Tafel {
             Wahl::Gebiet(i) => stempel(|h| (4, i, welt.land.gebiete[i].eigen, welt.taler >= welt.land.gebiete[i].preis).hash(h)),
             _ => 1,
         };
+        let rolle = &mut self.rolle;
+        if self.seite.stempel != st {
+            *rolle = None;
+        }
         self.seite.setze(st, || {
             let (name, innen): (String, Gd<Control>) = match s.wahl {
                 Wahl::Bau(id) => (welt.bau(id)?.art.name().into(), w.bautafel(welt, id, s)?.upcast()),
@@ -748,7 +786,12 @@ impl Tafel {
                 k
             });
             r.set_custom_minimum_size(Vector2::new(330., 0.));
-            r.add_child(&innen);
+            let mut l = ScrollContainer::new_alloc();
+            l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
+            l.add_child(&innen);
+            l.set_custom_minimum_size(innen.get_combined_minimum_size());
+            r.add_child(&l);
+            *rolle = Some((l, innen));
             s.add_child(&r);
             Some(s.upcast())
         });
@@ -772,8 +815,13 @@ impl Tafel {
         });
         self.post.setze(st | 1, || {
             let mut s = w.stapel(6);
-            if let Some(t) = sagt {
-                s.add_child(&w.vogt(&t));
+            match sagt {
+                Some(t) => s.add_child(&w.vogt(&t)),
+                None => {
+                    let mut b = w.knopf(lade("res://bilder/vogt_still.webp"), 58., false, "Was jetzt, Wendelin?", Wunsch::Rat);
+                    b.set_h_size_flags(SizeFlags::SHRINK_END);
+                    s.add_child(&b);
+                }
             }
             for (nr, _) in zettel.iter().rev() {
                 let m = &welt.meldungen[welt.meldungen.len() - (welt.gemeldet - nr) as usize];
@@ -791,7 +839,12 @@ impl Tafel {
                 if let Some(t) = bild(ordner, &name) {
                     b.set_button_icon(&t);
                 }
-                w.verdrahte(&mut b, "sprechblase", Wunsch::Hin(m.ort));
+                let hin = match &m.was {
+                    regeln::welt::Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
+                    regeln::welt::Was::Fertig(a) => welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id))),
+                    _ => Wunsch::Hin(m.ort),
+                };
+                w.verdrahte(&mut b, "sprechblase", hin);
                 b.add_theme_stylebox_override("normal", &kasten("sprechblase", 9.));
                 b.add_theme_stylebox_override("hover", &kasten("knopf_hell", 9.));
                 if schlimm {
@@ -951,6 +1004,16 @@ impl Tafel {
         });
     }
 }
+/// A button that asks to be pressed.
+fn leuchte(b: &mut Gd<Button>) {
+    let mut k = b.clone();
+    b.signals().tree_entered().connect(move || {
+        let mut t = k.create_tween();
+        t.set_loops();
+        t.tween_property(&k, "self_modulate", &Color::from_rgb(1.5, 1.35, 0.95).to_variant(), 0.9);
+        t.tween_property(&k, "self_modulate", &Color::from_rgb(1., 1., 1.).to_variant(), 0.9);
+    });
+}
 fn launenfarbe(l: f32) -> Color {
     if l > 0.2 {
         Color::from_rgb(1., 1., 1.)
@@ -1092,6 +1155,7 @@ impl Werk {
                 if x.stand == Stand::Offen {
                     z.add_child(&self.knopf(bild("knopf", "ja"), 42., false, "Versprochen!", Wunsch::Tu(Befehl::Versprich(x.id))));
                     z.add_child(&self.knopf(bild("knopf", "nein"), 42., false, "Heute nicht", Wunsch::Tu(Befehl::Ablehnen(x.id))));
+                    z.add_child(&self.text("bis 22", 16, false));
                 } else {
                     let rest = ((x.bis - welt.zeit) / (regeln::TAG as f64) * 24.).max(0.) as i32;
                     z.add_child(&self.bild(bild("grund", "wort"), 34., "Dein Wort gilt"));
@@ -1114,10 +1178,11 @@ impl Werk {
                 z.add_child(&self.balken(site.fortschritt, 220., 14., Color::from_rgb(1., 1., 1.)));
                 t.add_child(&z);
             } else if welt.burg_naechstes().is_some() {
+                t.add_child(&self.titel(&format!("Ausbau: {}", art.name()), 20, false));
                 let mut z = self.zeile(9);
                 z.add_child(&self.knopf(bild("knopf", "bauen").or_else(|| bild("bau", "burg")), 50., false, &bauzettel(welt, art), Wunsch::Tu(Befehl::Burg)));
                 for &(w, n) in art.plan().preis {
-                    let mut p = self.posten(w, n, 32., false);
+                    let mut p = self.posten(w, format!("{}/{n}", welt.bestand(w).min(n as u32)), 32., false);
                     if welt.bestand(w) < n as u32 {
                         p.set_modulate(Color::from_rgb(1.3, 0.55, 0.4));
                     }
@@ -1132,6 +1197,20 @@ impl Werk {
         }
         if b.art.plan().haende > 0 {
             t.add_child(&self.haendereihe(welt, id, s.modus));
+        }
+        // What could lean on this house.
+        let an: Vec<Art> = REIHE.into_iter().filter(|a| a.anbau() && welt.erlaubt(*a) && a.plan().an.contains(&b.art)).collect();
+        if !an.is_empty() {
+            let mut z = self.zeile(6);
+            for a in an {
+                let hell = s.modus == Modus::Bau(a);
+                let mut k = self.knopf(bild("bau", &schluessel(a.name())), 62., hell, &bauzettel(welt, a), Wunsch::Modus(if hell { Modus::Schau } else { Modus::Bau(a) }));
+                if !welt.bauten.iter().any(|x| x.art == a) {
+                    leuchte(&mut k);
+                }
+                z.add_child(&k);
+            }
+            t.add_child(&z);
         }
         if let Some((_, ein, aus)) = b.rezept() {
             let mut z = self.zeile(9);
@@ -1538,22 +1617,56 @@ impl Werk {
         let mut rolle = ScrollContainer::new_alloc();
         rolle.set_custom_minimum_size(Vector2::new(860., 520.));
         rolle.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
-        let mut s = self.stapel(8);
-        // The places with their hands, then those who build and carry.
+        let mut s = self.stapel(14);
+        s.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        // Two beside each other: the place, how it goes, and who is there.
+        let mut g = self.raster(2, 12);
         for b in welt.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0) {
-            let mut z = self.zeile(12);
-            z.add_child(&self.knopf(baubild(b.art), 50., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
-            if let Some(l) = lagebild(welt.lage(b.id)) {
-                z.add_child(&self.bild(bild("lage", l), 28., texte::lage(welt.lage(b.id))));
+            let mut r = self.rahmen("sprechblase", 9.);
+            r.set_custom_minimum_size(Vector2::new(408., 0.));
+            let mut z = self.zeile(10);
+            z.add_child(&self.knopf(baubild(b.art), 58., false, "", Wunsch::Wahl(Wahl::Bau(b.id))));
+            let mut n = self.stapel(2);
+            n.set_custom_minimum_size(Vector2::new(142., 0.));
+            n.add_child(&self.titel(b.art.name(), 20, false));
+            let lage = welt.lage(b.id);
+            let mut k = self.zeile(5);
+            if let Some(l) = lagebild(lage) {
+                k.add_child(&self.bild(bild("lage", l), 22., ""));
+                k.add_child(&self.text(texte::lage(lage), 14, false));
             }
+            n.add_child(&k);
+            z.add_child(&n);
             z.add_child(&self.haendereihe(welt, b.id, Modus::Schau));
-            s.add_child(&z);
-        }
-        let mut g = self.raster(14, 6);
-        for m in welt.dorf().filter(|m| m.arbeit.is_none()) {
-            g.add_child(&self.knopf(gesicht(m), 50., false, &m.name, Wunsch::Wahl(Wahl::Mensch(m.id))));
+            r.add_child(&z);
+            g.add_child(&r);
         }
         s.add_child(&g);
+        let gruppe = |titel: &str, wer: Vec<&regeln::leute::Mensch>| {
+            let mut v = self.stapel(6);
+            v.add_child(&self.titel(&format!("{titel} ({})", wer.len()), 22, false));
+            let mut g = self.raster(9, 8);
+            for m in wer {
+                let mut k = self.stapel(0);
+                let mut b = self.knopf(gesicht(m), 56., false, "", Wunsch::Wahl(Wahl::Mensch(m.id)));
+                b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+                k.add_child(&b);
+                let mut n = self.text(&m.name, 14, false);
+                n.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+                n.set_custom_minimum_size(Vector2::new(84., 0.));
+                n.set_clip_text(true);
+                k.add_child(&n);
+                g.add_child(&k);
+            }
+            v.add_child(&g);
+            v
+        };
+        let krank: Vec<_> = welt.dorf().filter(|m| m.krank).collect();
+        if !krank.is_empty() {
+            s.add_child(&gruppe("Krank", krank));
+        }
+        s.add_child(&gruppe("Bauen und tragen", welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.wer != regeln::leute::Wer::Kind).collect()));
+        s.add_child(&gruppe("Kinder", welt.dorf().filter(|m| !m.krank && m.wer == regeln::leute::Wer::Kind).collect()));
         rolle.add_child(&s);
         rolle
     }

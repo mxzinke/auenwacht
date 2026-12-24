@@ -288,7 +288,7 @@ impl Welt {
     fn fliehen(&mut self) {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.rolle != Rolle::Dorf || m.drin.is_some() || m.tot.is_some() || m.krank || m.gegner.is_some() || self.ist_wache(m) {
+            if m.rolle != Rolle::Dorf || m.drin.is_some() || m.tot.is_some() || m.krank || m.gegner.is_some() || self.ist_wache(m) || Welt::oben(m) {
                 continue;
             }
             if m.plan.iter().take(2).any(|t| matches!(t, Tun::Renn(_))) || m.haltung == Haltung::Rennen {

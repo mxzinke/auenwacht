@@ -189,13 +189,13 @@ impl Welt {
                 Some((3., Anliegen::Essen))
             } else if h.kalt > 0.2 {
                 Some((2.8, Anliegen::Holz))
-            } else if h.haus.is_none() {
+            } else if h.haus.is_none() && self.erlaubt(Wohnhaus) {
                 Some((2.5, Anliegen::Dach))
             } else if kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken {
                 Some((1.5, Anliegen::Tuch))
-            } else if kopf >= 40 && h.bier <= 0. {
+            } else if kopf >= 40 && h.bier <= 0. && self.erlaubt(Taverne) {
                 Some((1.3, Anliegen::Bier))
-            } else if self.geschichte.letzter_ueberfall > 0 && self.tag() - self.geschichte.letzter_ueberfall < 4 && !self.bauten.iter().any(|b| b.art == Wachturm) {
+            } else if self.geschichte.letzter_ueberfall > 0 && self.tag() - self.geschichte.letzter_ueberfall < 4 && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm) {
                 Some((2., Anliegen::Wache))
             } else {
                 speise.map(|w| (1., Anliegen::Speise(w)))
@@ -220,13 +220,20 @@ impl Welt {
             arten.push(was);
             n += 1;
             self.naechste += 1;
-            let frist = if was == Anliegen::Dach || was == Anliegen::Wache { 2. } else { 1. };
-            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit + frist * TAG as f64 });
+            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);
         }
         let zuviel = self.bitten.len().saturating_sub(24);
         self.bitten.drain(..zuviel);
+    }
+    /// The time runs from the moment the word is given.
+    pub(crate) fn versprich(&mut self, id: u32, ja: bool) {
+        let jetzt = self.zeit;
+        if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
+            let frist = if matches!(x.was, Anliegen::Dach | Anliegen::Wache) { 2.5 } else { 1.2 };
+            (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
+        }
     }
     fn erfuellt(&self, b: &Bitte) -> bool {
         let Some(h) = self.haushalt(b.haushalt) else { return false };

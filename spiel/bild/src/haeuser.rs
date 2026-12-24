@@ -23,6 +23,8 @@ pub struct Haus {
     schwung: f32,
     stufe: u64,
     weg: Option<Gd<MeshInstance3D>>,
+    /// Leans at the eaves while the roof is laid.
+    leiter: Option<Gd<MeshInstance3D>>,
 }
 pub struct Form {
     pub bau: zimmerei::Bau,
@@ -93,7 +95,36 @@ pub fn boden(welt: &Welt, art: Art, ort: [f32; 2], dreh: f32) -> f32 {
     }
     hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
 }
+impl Haus {
+    /// Ladder and places in the valley: foot, eaves, and the knees of the roofer with the way they face.
+    pub fn dachwege(&self) -> Option<(Vector3, Vector3, Vec<(Vector3, f32, f32)>)> {
+        let d = self.plan.bau.dachdecker.as_ref()?;
+        let v = |p: [f32; 3]| self.lage * Vector3::new(p[0], p[1], p[2]);
+        let (u, o) = (v(d.leiter_fuss), v(d.leiter_kopf));
+        let dreh = self.lage.basis.col_c();
+        let dreh = dreh.x.atan2(dreh.z);
+        Some((u, o - (o - u).normalized() * 0.63, d.plaetze.iter().map(|p| (v(p.ort), p.blick + dreh, p.neigung)).collect()))
+    }
+}
 impl Haeuser {
+    /// What the rules must know about ladders and roofs of houses that grow.
+    pub fn daecher(&self, welt: &mut Welt) {
+        for b in welt.bauten.iter_mut().filter(|b| b.dach.is_none() && b.fortschritt < 0.7) {
+            let Some(h) = self.alle.get(&b.id) else { continue };
+            let (Some((u, o, p)), Some(d)) = (h.dachwege(), h.plan.bau.dachdecker.as_ref()) else { continue };
+            let mut weit = 0.;
+            let mut von = o;
+            let wege = p
+                .iter()
+                .map(|x| {
+                    weit += von.distance_to(x.0);
+                    von = x.0;
+                    weit
+                })
+                .collect();
+            b.dach = Some(regeln::bauen::Dach { fuss: [u.x, u.z], blick: [o.x, o.z], hoch: u.distance_to(o), wege, von: d.von, bis: d.bis });
+        }
+    }
     /// Height of the roof over a place, 0 where the sky is free.
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
@@ -222,10 +253,32 @@ impl Haeuser {
                     k.add_child(&m);
                     m
                 });
+                let leiter = f.bau.dachdecker.as_ref().filter(|_| !b.fertig()).map(|d| {
+                    let v = |p: [f32; 3]| Vector3::new(p[0], p[1], p[2]);
+                    let (u, o) = (v(d.leiter_fuss), v(d.leiter_kopf));
+                    let hoch = (o - u).normalized();
+                    let quer = Vector3::UP.cross(hoch).normalized();
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(&netz(&zimmerei::leiter((o - u).length()).nah, &self.stoffe));
+                    m.set_transform(Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u));
+                    m.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
+                    m.set_visible(false);
+                    sicht(&m, 0., 120.);
+                    k.add_child(&m);
+                    m
+                });
                 self.wurzel.add_child(&k);
-                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe, weg });
+                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter });
             }
             let h = self.alle.get_mut(&b.id).unwrap();
+            if let Some(l) = &mut h.leiter {
+                let an = b.dach.as_ref().is_some_and(|d| {
+                    (d.von - 0.04..d.bis).contains(&b.fortschritt) || welt.leute.iter().any(|m| Welt::oben(m) && regeln::abstand(m.ort, d.fuss) < 0.5)
+                });
+                if l.is_visible() != an {
+                    l.set_visible(an);
+                }
+            }
             if h.fortschritt != b.fortschritt {
                 h.fortschritt = b.fortschritt;
                 if let Some(m) = &mut h.weg {
