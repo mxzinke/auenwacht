@@ -63,7 +63,9 @@ impl Welt {
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)));
             let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
-            let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))) && matches!(p.get(i + 1), Some(Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts))) && !self.karte.frei(o);
+            let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
+                && matches!(p.get(i + 1), Some(Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)))
+                && !self.karte.frei(o);
             let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.frei(o);
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
@@ -85,14 +87,27 @@ impl Welt {
 }
 
 impl Welt {
-    /// Whoever only stands about steps out of the way of a cart or a stretcher, and then looks back to where they looked.
+    /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
         // Position, direction and half the width of what comes along.
         let mut kommt: Vec<(u32, Ort, f32, f32)> = self
             .leute
             .iter()
-            .filter(|m| m.fuhre != Fuhre::Hand && m.drin.is_none() && m.tempo > 0.05)
-            .map(|m| (m.id, m.ort, m.blick, if m.fuhre == Fuhre::Karre { 0.75 } else { 0.95 }))
+            .filter(|m| m.drin.is_none() && if m.fuhre == Fuhre::Hand { m.stau >= 12 && m.pfad.len() + m.plan.len() > 1 } else { m.tempo > 0.05 })
+            .map(|m| {
+                // Who is stuck looks this way and that, but wants to go on along the path.
+                let hin = m.pfad.last().filter(|_| m.fuhre == Fuhre::Hand).map_or(m.blick, |z| (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]));
+                (
+                    m.id,
+                    m.ort,
+                    hin,
+                    match m.fuhre {
+                        Fuhre::Hand => 0.45,
+                        Fuhre::Karre => 0.75,
+                        Fuhre::Ochse => 0.95,
+                    },
+                )
+            })
             .collect();
         for t in self.tragen.iter().filter(|t| t.da && t.helfer.is_some()) {
             // Beside the fallen there has to be room for all the hands.
@@ -107,11 +122,25 @@ impl Welt {
                 let (vor, quer) = (a * s + b * c, a * c - b * s);
                 let hinten = if wer == 0 && breit > 1. { -2.1 } else { -0.3 };
                 // Turning round and setting out takes its time.
-                let vorn = if wer == 0 { 2.8 } else { 4.2 };
+                let vorn = if wer == 0 {
+                    2.8
+                } else if breit < 0.5 {
+                    1.3
+                } else {
+                    4.2
+                };
                 if !(hinten..vorn).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 || self.bretter(m.ort) > 0. {
                     continue;
                 }
-                let steht = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && !m.gefasst && m.fuhre == Fuhre::Hand && !Welt::oben(m) && !m.schlaf && !m.krank;
+                let steht = m.drin.is_none()
+                    && m.tot.is_none()
+                    && m.gegner.is_none()
+                    && m.hand.is_none()
+                    && !m.gefasst
+                    && m.fuhre == Fuhre::Hand
+                    && !Welt::oben(m)
+                    && !m.schlaf
+                    && !m.krank;
                 let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
                 if !steht || !frei {
                     continue;
@@ -119,7 +148,8 @@ impl Welt {
                 // To the nearer side first, further out if that is taken.
                 let seite = if quer < 0. { -1. } else { 1. };
                 let platz = |k: f32, r: f32| [m.ort[0] + (k * (breit + r) - quer) * c, m.ort[1] - (k * (breit + r) - quer) * s];
-                let ziel = [(seite, 0.3), (seite, 0.9), (-seite, 0.3), (-seite, 0.9)].into_iter().map(|(k, r)| platz(k, r)).find(|&p| self.karte.frei(p) && self.frei_fuer(m.id, p));
+                let ziel =
+                    [(seite, 0.3), (seite, 0.9), (-seite, 0.3), (-seite, 0.9)].into_iter().map(|(k, r)| platz(k, r)).find(|&p| self.karte.frei(p) && self.frei_fuer(m.id, p));
                 let Some(z) = ziel else { continue };
                 let hin = [m.ort[0] + 5. * m.blick.sin(), m.ort[1] + 5. * m.blick.cos()];
                 let m = &mut self.leute[i];

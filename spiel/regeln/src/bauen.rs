@@ -707,7 +707,10 @@ impl Welt {
                     _ => [x + 0.1, u * z],
                 };
                 let o = b.welt(p);
-                if (p[1] < z || p[0].abs() > 1.6) && self.land.y(o) < hof - 0.32 && let Some(f) = Land::feld(o) {
+                if (p[1] < z || p[0].abs() > 1.6)
+                    && self.land.y(o) < hof - 0.32
+                    && let Some(f) = Land::feld(o)
+                {
                     w[f] = true;
                 }
             }

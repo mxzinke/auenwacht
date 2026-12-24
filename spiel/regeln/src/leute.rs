@@ -1230,7 +1230,10 @@ impl Welt {
                 kahl = true;
             }
         }
-        if !kahl && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) && let Some(lage) = self.hindernis(b) {
+        if !kahl
+            && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank)
+            && let Some(lage) = self.hindernis(b)
+        {
             return matches!(lage, Lage::Fehlt(Korn | Mehl)) && self.erntegang(m, b, p);
         }
         match b.art.weise() {
@@ -1770,8 +1773,7 @@ impl Welt {
     }
     /// Whoever is planning right now is not in the list and has to be named.
     pub(crate) fn spielleute_mit(&self, ich: Option<&Mensch>) -> [Option<u32>; 2] {
-        let mut v: Vec<(u32, u32)> =
-            self.dorf().chain(ich).filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m)).map(|m| (m.id.wrapping_mul(7919) % 1009, m.id)).collect();
+        let mut v: Vec<(u32, u32)> = self.dorf().chain(ich).filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m)).map(|m| (m.id.wrapping_mul(7919) % 1009, m.id)).collect();
         v.sort();
         [v.first().map(|x| x.1), v.get(1).map(|x| x.1)]
     }

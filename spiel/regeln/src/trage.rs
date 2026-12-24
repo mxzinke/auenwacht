@@ -135,7 +135,13 @@ impl Welt {
             _ => {
                 let Some(m) = t.wen.and_then(|id| self.wer(id)) else { return false };
                 let Some(b) = &m.bahre else { return false };
-                let (o, w) = if wohin == Wohin::Grab { (b.grab, self.bauten[0].dreh) } else if m.ort == b.ursprung { (b.mitte(), b.blick) } else { (m.ort, m.blick) };
+                let (o, w) = if wohin == Wohin::Grab {
+                    (b.grab, self.bauten[0].dreh)
+                } else if m.ort == b.ursprung {
+                    (b.mitte(), b.blick)
+                } else {
+                    (m.ort, m.blick)
+                };
                 let mut v = vec![];
                 for (s, um) in [(0., false), (PI, true)] {
                     for k in [1., -1.] {
@@ -196,7 +202,9 @@ impl Welt {
         use crate::Art::*;
         self.bauten
             .iter()
-            .filter(|b| b.fertig() && !b.abriss && !matches!(b.art, Marktplatz | Acker | Weide | Weg | Mauer | Tor | Fischer | Stollen | Steinbruch | Saege | Holzfaeller | Wachturm))
+            .filter(|b| {
+                b.fertig() && !b.abriss && !matches!(b.art, Marktplatz | Acker | Weide | Weg | Mauer | Tor | Fischer | Stollen | Steinbruch | Saege | Holzfaeller | Wachturm)
+            })
             .filter(|b| self.karte.frei(b.tuer()) && self.schlagbahn(b.tuer(), vor(b.tuer(), b.dreh, 2.)))
             .min_by(|a, b| abstand(a.tuer(), o).total_cmp(&abstand(b.tuer(), o)))
     }
@@ -442,7 +450,11 @@ impl Welt {
                     t.hub = (t.hub - dt / HEBEN).max(0.);
                     if t.hub <= 0. {
                         t.weiter(Stufe::Umbetten(w));
-                        let von = if w == Wohin::Toter { self.wer(t.wen.unwrap()).map(|m| if m.bahre.as_ref().is_some_and(|b| b.ursprung == m.ort) { m.bahre.as_ref().unwrap().mitte() } else { m.ort }) } else { Some(t.ort) };
+                        let von = if w == Wohin::Toter {
+                            self.wer(t.wen.unwrap()).map(|m| if m.bahre.as_ref().is_some_and(|b| b.ursprung == m.ort) { m.bahre.as_ref().unwrap().mitte() } else { m.ort })
+                        } else {
+                            Some(t.ort)
+                        };
                         self.an_den_leib(t, von.unwrap_or(t.ort));
                         self.auflage(t);
                         return true;
@@ -470,7 +482,13 @@ impl Welt {
                     m.ort = [t.ort[0] + t.quer[0] * ab, t.ort[1] + t.quer[1] * ab];
                 }
                 let auf = weich((t.seit - 0.55) / 0.6) * weich((UMBETTEN - 0.35 - t.seit) / 0.8);
-                let grund = if w == Wohin::Toter { LIEGT * weich((t.seit - 1.2) / 1.) } else if t.seit < 1.6 { LIEGT } else { -0.4 * weich((t.seit - 2.4) / 0.9) };
+                let grund = if w == Wohin::Toter {
+                    LIEGT * weich((t.seit - 1.2) / 1.)
+                } else if t.seit < 1.6 {
+                    LIEGT
+                } else {
+                    -0.4 * weich((t.seit - 2.4) / 0.9)
+                };
                 b.hub = (0.001 + grund + 0.34 * auf) / TRAEGT;
                 let mitte = m.ort;
                 for (i, s) in [(a, HOLM), (z, -HOLM)] {

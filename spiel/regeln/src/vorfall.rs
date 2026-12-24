@@ -182,7 +182,11 @@ impl Welt {
                 }
             }
             // Nobody notices a sleeper before he is out of the door.
-            (Sache::Schlafwandler | Sache::Nachtsuche, Stand::Kommt) if !vorbei && self.wer(v.mensch).is_some_and(|m| m.drin.is_some() || v.was == Sache::Nachtsuche && abstand(m.ort, v.ort) > 5. || m.haltung == Haltung::Gehen && m.seit < 4.) => {}
+            (Sache::Schlafwandler | Sache::Nachtsuche, Stand::Kommt)
+                if !vorbei
+                    && self
+                        .wer(v.mensch)
+                        .is_some_and(|m| m.drin.is_some() || v.was == Sache::Nachtsuche && abstand(m.ort, v.ort) > 5. || m.haltung == Haltung::Gehen && m.seit < 4.) => {}
             // Asleep first, then somebody notices.
             (Sache::Nickerchen, Stand::Kommt) if !vorbei && self.wer(v.mensch).is_some_and(|m| m.haltung != Haltung::Nickerchen || m.seit < 6.) => {}
             (Sache::Verlaufen, Stand::Kommt) => {
@@ -645,10 +649,7 @@ impl Welt {
     /// The nearest spot with room around it, away from walls and eaves.
     fn im_freien(&self, um: Ort, luft: f32) -> Ort {
         let ort = |k: i32| [um[0] + (k as f32).sqrt() * 0.9 * (k as f32 * 2.4).sin(), um[1] + (k as f32).sqrt() * 0.9 * (k as f32 * 2.4).cos()];
-        (0..160)
-            .map(ort)
-            .find(|&p| self.karte.frei(p) && self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 2.3))
-            .unwrap_or(um)
+        (0..160).map(ort).find(|&p| self.karte.frei(p) && self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 2.3)).unwrap_or(um)
     }
     /// The free spot to talk to somebody at this place, on the side one comes from.
     fn gegenueber(&self, ort: Ort, von: Ort) -> Ort {
@@ -898,7 +899,11 @@ impl Welt {
                     p.push_back(Tun::Geh(platz));
                 }
                 p.push_back(Tun::Schau(if erster { z } else { v.ort }));
-                p.push_back(if abstand(z, v.ort) > 1.7 { tu(Haltung::Winken, 2.) } else { [tu(Haltung::Reden, 5.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Lachen, 1.84)][self.zufall.unter(3)].clone() });
+                p.push_back(if abstand(z, v.ort) > 1.7 {
+                    tu(Haltung::Winken, 2.)
+                } else {
+                    [tu(Haltung::Reden, 5.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Lachen, 1.84)][self.zufall.unter(3)].clone()
+                });
             }
             (Sache::Hochzeit, _) => {
                 let (ort, hin) = self.vor_der_burg(if erster { -0.56 } else { 0.56 });

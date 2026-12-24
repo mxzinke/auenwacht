@@ -1,8 +1,8 @@
 //! Splinters, sparks, dust, water and blood: what flies when something is hit.
 use crate::haeuser::wolke;
 use crate::leute::Schlag;
-use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
+use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::particle_process_material::Parameter as P;
 use godot::classes::*;
 use godot::prelude::*;
@@ -145,7 +145,17 @@ impl Wirkung {
                     s.set_albedo(Color::from_rgb(a.leuchtet, a.leuchtet, a.leuchtet));
                 }
                 let mut q = QuadMesh::new_gd();
-                q.set_size(Vector2::new(a.groesse, a.groesse * if a.weich { 1. } else if a.nass { 2.2 } else { 0.6 }));
+                q.set_size(Vector2::new(
+                    a.groesse,
+                    a.groesse
+                        * if a.weich {
+                            1.
+                        } else if a.nass {
+                            2.2
+                        } else {
+                            0.6
+                        },
+                ));
                 q.set_material(&s);
                 let knoten = (0..5)
                     .map(|i| {

@@ -1,6 +1,7 @@
 //! Yards, carts and graves: everything that is neither house nor good.
 use crate::formen::{Stoffe, lage, netz, sicht};
 use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
+use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
@@ -9,7 +10,6 @@ use regeln::hof::{Stueck, Zeug};
 use regeln::leute::{Fuhre, Rolle};
 use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
-use crate::spuren::{Umstand, scheite, spuren};
 use zimmerei::{Netz, Spur, Zier, spur, ziere};
 
 const FERN: f32 = 38.;
@@ -101,7 +101,19 @@ impl Hoefe {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Hoefe");
         eltern.add_child(&wurzel);
-        Self { wurzel, bau: HashMap::new(), spuren: HashMap::new(), schau: vec![], takt: 0., alle: HashMap::new(), karren: HashMap::new(), geparkt: HashMap::new(), graeber: None, fund: None, stand: (0, 0, 0) }
+        Self {
+            wurzel,
+            bau: HashMap::new(),
+            spuren: HashMap::new(),
+            schau: vec![],
+            takt: 0.,
+            alle: HashMap::new(),
+            karren: HashMap::new(),
+            geparkt: HashMap::new(),
+            graeber: None,
+            fund: None,
+            stand: (0, 0, 0),
+        }
     }
     fn stueck(&mut self, z: Zier, saat: u64) -> &zimmerei::Bau {
         self.bau.entry((z, saat % 3)).or_insert_with(|| ziere(z, saat % 3))
@@ -234,7 +246,9 @@ impl Hoefe {
             let neu = h.finish();
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
             let abdruck = abdruck(&reste, b, um);
-            if self.alle.get(&b.id).is_some_and(|h| h.stand == neu && h.spur == abdruck) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer {
+            if self.alle.get(&b.id).is_some_and(|h| h.stand == neu && h.spur == abdruck)
+                || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer
+            {
                 continue;
             }
             if let Some(h) = self.alle.remove(&b.id) {
@@ -379,7 +393,8 @@ impl Hoefe {
                 let k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
                     Some(id) => Karren { rollt: true, ..self.geparkt.remove(&id).unwrap() },
                     None => {
-                        let start = ochse.map_or(([m.ort[0] - 2.3 * m.blick.sin(), m.ort[1] - 2.3 * m.blick.cos()], m.blick), |(o, b)| ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b));
+                        let start =
+                            ochse.map_or(([m.ort[0] - 2.3 * m.blick.sin(), m.ort[1] - 2.3 * m.blick.cos()], m.blick), |(o, b)| ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b));
                         self.karren_bauen(art, m.id, stoffe, start)
                     }
                 };

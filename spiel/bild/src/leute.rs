@@ -444,7 +444,10 @@ impl Leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
                 f.jetzt = Vector3::new(m.ort[0], hoehe(welt, haeuser, m), m.ort[1]);
-                f.blick = [f.blick[1], m.blick];
+                // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.
+                let d = (m.blick - f.blick[1] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;
+                f.blick = [f.blick[1], if traege { f.blick[1] + d * 0.45 } else { m.blick }];
                 f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
                 if (f.jetzt - f.vorher).length_squared() > 4. {
                     f.vorher = f.jetzt;
@@ -646,10 +649,15 @@ impl Leute {
                 Bank::Still
             };
             // By day the watch leaves the lantern at home. Whoever searches at night takes one.
-            let sucht = welt.vorfall.as_ref().is_some_and(|v| v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id)));
+            let sucht = welt.vorfall.as_ref().is_some_and(|v| {
+                v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
+            });
             let licht = nacht > 0.02 && (wacht != Wacht::Keine || sucht);
-            let paar = m.haltung == Haltung::Umarmen && m.wer != Wer::Kind && !welt.leute.iter().any(|x| x.wer == Wer::Kind && x.haltung == Haltung::Umarmen && regeln::abstand(x.ort, m.ort) < 0.8)
-                || m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
+            let paar = m.haltung == Haltung::Umarmen
+                && m.wer != Wer::Kind
+                && !welt.leute.iter().any(|x| x.wer == Wer::Kind && x.haltung == Haltung::Umarmen && regeln::abstand(x.ort, m.ort) < 0.8)
+                || m.gefasst
+                || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
             let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht);
             if let Some(t) = paarplatz {
                 clip = format!("{art}_{}", t.clip);
@@ -750,7 +758,10 @@ impl Leute {
             // The feet keep pace with the ground.
             let lauf = if let Some(&(zeit, _)) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
-            } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen | Haltung::Giessen) || oben != Oben::Nein {
+            } else if paarplatz.is_some()
+                || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen | Haltung::Giessen)
+                || oben != Oben::Nein
+            {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
