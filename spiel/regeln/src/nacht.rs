@@ -72,7 +72,7 @@ impl Welt {
                     return;
                 }
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![] });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);

@@ -20,6 +20,9 @@ pub struct Bande {
     /// The dogs have already barked at him.
     #[serde(default)]
     pub gehoert: bool,
+    /// Workplaces frightened by this raid, even after the band moves on.
+    #[serde(default)]
+    pub gestoert: Vec<u32>,
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 pub const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -86,7 +89,7 @@ impl Welt {
     pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
-        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false });
+        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false, gestoert: vec![] });
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -336,6 +339,29 @@ impl Welt {
         let lager = |b: u32| self.banden.iter().any(|x| x.id == b && x.lager.is_some());
         self.feinde().filter(|f| abstand(f.ort, ort) < weit && !matches!(f.rolle, Rolle::Raeuber(b) if lager(b) && f.gegner.is_none())).map(|f| f.ort).next()
     }
+    fn gefahr(&mut self, m: usize, weit: f32) -> Option<(Ort, bool)> {
+        let mensch = &self.leute[m];
+        let (id, o) = self
+            .feinde()
+            .filter_map(|f| {
+                let Rolle::Raeuber(id) = f.rolle else { return None };
+                if abstand(f.ort, mensch.ort) >= weit || f.gegner.is_none() && self.banden.iter().any(|b| b.id == id && b.lager.is_some()) {
+                    return None;
+                }
+                Some((id, f.ort))
+            })
+            .min_by(|a, b| abstand(mensch.ort, a.1).total_cmp(&abstand(mensch.ort, b.1)))?;
+        if let Some(bau) = mensch.arbeit {
+            let b = self.banden.iter_mut().find(|b| b.id == id)?;
+            if !b.gestoert.contains(&bau) {
+                if b.gestoert.len() >= 3 {
+                    return (abstand(mensch.ort, o) < 4.).then_some((o, true));
+                }
+                b.gestoert.push(bau);
+            }
+        }
+        Some((o, false))
+    }
     /// Who has no spear drops the work and runs for a door.
     fn fliehen(&mut self) {
         // Nobody flees from thieves or an idle camp.
@@ -350,7 +376,17 @@ impl Welt {
             if m.plan.iter().take(2).any(|t| matches!(t, Tun::Renn(_))) || m.haltung == Haltung::Rennen {
                 continue;
             }
-            let Some(f) = self.bedroht(m.ort, 10.) else { continue };
+            if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) {
+                continue;
+            }
+            let Some((f, ducken)) = self.gefahr(i, 10.) else { continue };
+            let m = &mut self.leute[i];
+            if ducken {
+                m.plan.push_front(Tun::Tu(Haltung::Frieren, 0., Wirkung::Ducken(m.haltung, m.seit)));
+                (m.haltung, m.seit, m.tempo) = (Haltung::Frieren, 0., 0.);
+                continue;
+            }
+            let m = &self.leute[i];
             // Home, if the way does not lead past them, else the nearest door behind one's back.
             let heim = self.heim(m.haushalt);
             let mut tueren: Vec<(f32, u32, Ort)> = self

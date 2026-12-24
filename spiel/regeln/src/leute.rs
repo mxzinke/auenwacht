@@ -100,6 +100,7 @@ pub enum Fuhre {
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Wirkung {
+    Ducken(Haltung, f32),
     Nichts,
     Mittag,
     Abend,
@@ -284,6 +285,14 @@ impl Welt {
             m.fort = *t > 90.;
             m.seit += dt;
             return;
+        }
+        if let Some(&Tun::Tu(_, _, Wirkung::Ducken(h, seit))) = m.plan.front() {
+            if self.bedroht(m.ort, 4.).is_some() {
+                m.seit += dt;
+                return;
+            }
+            m.plan.pop_front();
+            (m.haltung, m.seit) = (h, seit);
         }
         m.seit += dt;
         if m.gegner.is_some() {
@@ -497,7 +506,16 @@ impl Welt {
         if m.schlaf {
             v = 0.6;
         }
-        Self::haltung(m, if m.schlaf { Haltung::Schlafwandeln } else if rennt { Haltung::Rennen } else { Haltung::Gehen });
+        Self::haltung(
+            m,
+            if m.schlaf {
+                Haltung::Schlafwandeln
+            } else if rennt {
+                Haltung::Rennen
+            } else {
+                Haltung::Gehen
+            },
+        );
         m.tempo = v;
         let d = abstand(m.ort, z);
         let schritt = v * dt;
@@ -645,7 +663,7 @@ impl Welt {
             Wirkung::Mittag => m.tagwerk.mittag = true,
             Wirkung::Abend => m.tagwerk.abend = true,
             Wirkung::Pause => m.tagwerk.pause = true,
-            Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) => {}
+            Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) => {}
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
                     self.lege_hin(m.ort, w, n);
@@ -862,7 +880,7 @@ impl Welt {
             return p;
         }
         // Nobody steps out while they are at the door.
-        if m.drin.is_some() && !self.ist_wache(m) && self.bedroht(m.ort, 14.).is_some() {
+        if m.drin.is_some() && !self.ist_wache(m) && self.bedroht(m.ort, 14.).is_some() && m.arbeit.is_none_or(|a| self.banden.iter().any(|b| b.gestoert.contains(&a))) {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
