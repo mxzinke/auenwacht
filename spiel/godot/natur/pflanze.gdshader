@@ -53,7 +53,7 @@ void fragment() {
     } else {
         vec3 rinde=texture(borke,UV*vec2(2.,1.)).rgb;
         // Birch: white bark with dark bands across.
-        if (c.r>.80) {
+        if (c.r>.80 || (COLOR.a>.72 && c.b>c.r*.75)) {
             float ring=smoothstep(.60,.70,texture(feld,vec2(UV.x*.23,UV.y*1.7)).g);
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
         } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;

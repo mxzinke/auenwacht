@@ -120,6 +120,11 @@ fn zweig(n: &mut Netz, w: &Zweig, nummer: f32) {
 }
 
 pub fn ast(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c: Color) {
+    ast_zu(n, von, bis, r, s, e, c, c);
+}
+/// The same, one colour running into the other.
+#[allow(clippy::too_many_arguments)]
+fn ast_zu(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c: Color, oben: Color) {
     let achse = (bis - von).normalized();
     let x = achse.cross(if achse.x.abs() < 0.8 { Vector3::RIGHT } else { Vector3::UP }).normalized();
     let z = achse.cross(x);
@@ -128,7 +133,7 @@ pub fn ast(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c
         let (u, v) = (a * TAU).sin_cos();
         let d = x * u + z * v;
         n.punkt(von + d * r, d, c, Vector2::new(-1. - a, von.y * 0.43));
-        let i = n.punkt(bis + d * s, d, c, Vector2::new(-1. - a, bis.y * 0.43));
+        let i = n.punkt(bis + d * s, d, oben, Vector2::new(-1. - a, bis.y * 0.43));
         if j > 0 {
             n.viereck(i - 3, i - 1, i, i - 2);
         }
@@ -268,6 +273,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let fuss = radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { r * 1.12 };
     let mut wurzel = dunkler(holz, if art == 2 { 0.4 } else { 0.86 });
     wurzel.a = 0.8;
+    let stamm = Color { a: 0.8, ..holz };
     if art != 3 && art != 4 {
         // A broadleaved trunk loses itself in the crown: it bends, thins and ends among the boughs.
         let quer = Vector3::new(fuss.z, 0., -fuss.x);
@@ -276,7 +282,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         if nah >= 2 {
             ast(&mut n, -y * 0.24, punkte[0], r * 1.3, dick[0], e, holz);
         } else {
-            ast(&mut n, -y * 0.24, y * 0.43, r * 1.5, r * 1.18, e, wurzel);
+            ast_zu(&mut n, -y * 0.24, y * 0.43, r * 1.5, r * 1.18, e, wurzel, stamm);
             ast(&mut n, y * 0.42, punkte[0], r * 1.18, dick[0], e, holz);
         }
         for i in 0..3 {
@@ -286,7 +292,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         ast(&mut n, -y * 0.24, y * h * 0.30 + fuss, r * 1.3, r * 0.8, e, holz);
         astspitze(&mut n, y * h * 0.29 + fuss, y * h * 0.92, r * 0.86, holz);
     } else {
-        ast(&mut n, -y * 0.24, y * 0.43, r * 1.5, r * 1.18, e, wurzel);
+        ast_zu(&mut n, -y * 0.24, y * 0.43, r * 1.5, r * 1.18, e, wurzel, stamm);
         ast(&mut n, y * 0.42, y * h * 0.30 + fuss, r * 1.18, r * 0.8, e, holz);
         ast(&mut n, y * h * 0.295 + fuss, y * h * 0.93, r * 0.8, 0.025, e, holz);
     }
@@ -294,9 +300,12 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         for j in 0..6 {
             // Roots leave the trunk low and creep into the grass.
             let d = radial(j as f32 * 1.05 + z.zwischen(-0.3, 0.3)) * r;
-            let knick = d * 1.55 + y * r * 0.22;
-            ast(&mut n, d * 0.5 + y * r * 1.5, knick, r * 0.62, r * 0.36, 5, wurzel);
-            ast(&mut n, knick, d * z.zwischen(2.3, 3.1) - y * 0.14, r * 0.36, 0.05, 5, wurzel);
+            let m = |a: f32, b: f32| a + (b - a) * 0.35;
+            let grund = Color::from_rgba(m(wurzel.r, stamm.r), m(wurzel.g, stamm.g), m(wurzel.b, stamm.b), 0.8);
+            let weg = [(d * 0.92 + y * r * 2.1, 0.40), (d * 1.32 + y * r * 0.95, 0.36), (d * 1.95 + y * r * 0.26, 0.26), (d * z.zwischen(2.7, 3.5) - y * 0.12, 0.05 / r)];
+            for (k, w) in weg.windows(2).enumerate() {
+                ast_zu(&mut n, w[0].0, w[1].0, r * w[0].1, r * w[1].1, 6, if k == 0 { stamm } else { grund }, grund);
+            }
         }
     }
     if winter || herbst {
