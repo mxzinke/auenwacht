@@ -46,7 +46,7 @@ void vertex(){
     if (art==2) {
         // Gusts run over the field as broad waves.
         wogt=1.1*sin(TIME*1.5-dot(fuss.xz,vec2(.42,.30)))+.4*sin(a*1.7);
-        reif=smoothstep(.22,.37,jahresgang)*mix(.50,1.,COLOR.a);
+        reif=smoothstep(.22,.37,jahresgang)*mix(.66,1.,COLOR.a);
     }
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
     ton=wiesenton(fuss.xz,g);
@@ -70,7 +70,7 @@ void fragment(){
     } else if (art==2) {
         float w=dot(c,vec3(.45,.75,.2));
         vec3 jung=mix(vec3(.115,.225,.034),vec3(.215,.315,.066),smoothstep(.2,.7,w))*w*1.9;
-        c=mix(jung,c*vec3(.86,.70,.46),reif);
+        c=mix(jung,c*vec3(.86,.64,.36),reif);
         c*=mix(.42,1.08,smoothstep(1.,.80,fract(UV.y*4.)));
     }
     if (art==3) c=mix(vec3(.31),c,.78)*3.0;

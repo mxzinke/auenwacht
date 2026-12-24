@@ -13,7 +13,6 @@ pub mod feld {
     pub const BIRKE: usize = 2;
     pub const BUSCH: usize = 3;
     pub const FICHTE: usize = 4;
-    pub const KOHL: usize = 5;
     pub const KIEFER: usize = 6;
     pub const FARN: usize = 7;
     pub const GRAS: usize = 8;
@@ -253,8 +252,8 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let r = [0.34, 0.46, 0.19, 0.24, 0.22, 0.17][art];
     let holz = match art {
         2 => Color::from_rgb(1.35, 1.30, 1.18),
-        3 => Color::from_rgb(0.47, 0.30, 0.20),
-        _ => Color::from_rgb(0.34, 0.24, 0.165),
+        3 => Color::from_rgb(0.41, 0.29, 0.205),
+        _ => Color::from_rgb(0.30, 0.24, 0.180),
     };
     let y = Vector3::UP;
     let e = [9, 6, 4, 3][nah];
@@ -271,7 +270,11 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     }
     if stufe == 0 || stufe == 5 {
         for j in 0..6 {
-            ast(&mut n, y * r * 1.6, radial(j as f32 * 1.05 + z.zwischen(-0.3, 0.3)) * r * z.zwischen(2.3, 3.4) - y * 0.12, r * 0.6, 0.04, 5, wurzel);
+            // Roots leave the trunk low and creep into the grass.
+            let d = radial(j as f32 * 1.05 + z.zwischen(-0.3, 0.3)) * r;
+            let knick = d * 1.55 + y * r * 0.22;
+            ast(&mut n, d * 0.5 + y * r * 1.5, knick, r * 0.62, r * 0.36, 5, wurzel);
+            ast(&mut n, knick, d * z.zwischen(2.3, 3.1) - y * 0.14, r * 0.36, 0.05, 5, wurzel);
         }
     }
     if winter {

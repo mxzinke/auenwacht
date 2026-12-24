@@ -112,3 +112,40 @@ impl Obst {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn baeume_wachsen_und_weichen() {
+        let mut w = Welt::neu(3);
+        let mut o = Obst::default();
+        o.zeige(&w, 0.);
+        assert!(!o.baeume.is_empty() && o.baeume.iter().all(|b| b.baum.wuchs == b.reif && !verbaut(&w, b.baum.ort)));
+        // A new house gets saplings, and they need their days.
+        let alt = o.baeume.len();
+        let weide = |p: &Ort| {
+            let land = &w.land;
+            land.y(*p) > 1.3 && land.steil(*p) < 0.2 && w.bauten.iter().all(|b| abstand(b.ort, *p) > 20.) && land.baeume.iter().all(|b| abstand(b.ort, *p) > 9.)
+        };
+        let platz = (0..3600).map(|i| [(i % 60) as f32 * 3. - 90., (i / 60) as f32 * 3. - 90.]).find(weide).unwrap();
+        let id = w.stelle_hin(Art::Wohnhaus, platz, 0.);
+        w.bau_mut(id).unwrap().fortschritt = 1.;
+        o.zeige(&w, 0.1);
+        assert!(o.baeume.len() > alt && o.baeume.iter().filter(|b| b.haus == id).all(|b| b.baum.wuchs < 0.1));
+        for _ in 0..40 {
+            w.zeit += TAG as f64 / 5.;
+            o.zeige(&w, 0.1);
+        }
+        assert!(o.baeume.iter().all(|b| b.baum.wuchs == b.reif));
+        // Whoever builds on the spot fells the tree.
+        let ort = o.baeume.iter().find(|b| b.haus == id).unwrap().baum.ort;
+        w.stelle_hin(Art::Holzfaeller, ort, 0.);
+        o.zeige(&w, 0.1);
+        assert!(o.baeume.iter().any(|b| b.baum.ort == ort && b.baum.gefaellt.is_some()));
+        for _ in 0..40 {
+            o.zeige(&w, 0.1);
+        }
+        assert!(o.baeume.iter().all(|b| b.baum.ort != ort));
+    }
+}

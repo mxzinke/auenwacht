@@ -75,8 +75,9 @@ void vertex() {
 #ifndef SCHATTEN
     float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,abs(PROJECTION_MATRIX[1][1])));
     f=max(f,planung*.55);
-    offen=smoothstep(0.,.34,(1.-f/.82)*1.34-los);
-    stamm=1.-.97*smoothstep(.50,.86,f);
+    offen=smoothstep(0.,.34,(1.-f/.76)*1.34-los);
+    // The bare trunk goes at one stroke, or half a trunk would stand about as a stump.
+    stamm=1.-.98*smoothstep(.71,.78,f);
 #endif
     // First the new leaves unfold, then the old ones close.
     if (schnitt>0.) offen*=smoothstep(0.,.3,(2.-2.*schnitt)*1.3-los);

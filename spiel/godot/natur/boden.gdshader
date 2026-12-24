@@ -82,8 +82,8 @@ void fragment(){
     float fels=weg.a;
     if (fels>.03) {
         vec4 platte=texture(gestein,UV*.071);
-        vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.72+.5*schotter.a)*(1.-.35*platte.g);
-        stein=mix(stein,schotter.rgb*.95,smoothstep(.42,.62,korn.g)*(1.-smoothstep(.10,.30,steil)));
+        vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.86+.22*schotter.a)*(1.-.35*platte.g);
+        stein=mix(stein,schotter.rgb*.95,smoothstep(.50,.72,korn.g)*.8*(1.-smoothstep(.06,.22,steil)));
         c=mix(c,stein,smoothstep(.34,.60,fels+rand*.13));
     }
     float ufer=1.-smoothstep(.34,.86,hoehe+rand*.16);
@@ -175,7 +175,7 @@ void fragment(){
             c*=1.-schnee*(.34*sohle+.10*gang*(1.-rutte));
         }
     }
-    c *= (.93+.14*fleck.r)*(1.-.32*weg.b*(1.-.55*schnee))*wolke;
+    c *= (.93+.14*fleck.r)*(1.-.22*weg.b*(1.-.55*schnee))*wolke;
     // Contact shade under bushes and stones, not in the furrows.
     c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
     ALBEDO = mond(c);

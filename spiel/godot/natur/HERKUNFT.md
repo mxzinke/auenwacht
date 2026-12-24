@@ -1,15 +1,18 @@
 # Herkunft der Naturbilder
 
-Die neun PNGs in diesem Ordner sind eigene, für Auenwacht entworfene Texturen mit jeweils 1024 × 1024 Pixeln. Die Skripte [pinsel.py](../../landschaft/pinsel.py) und [reisig.py](../../landschaft/reisig.py) zeichnen sie aus geometrischen Pinselstrichen und periodischen Zufallsfeldern mit festen Startwerten. Vorlagen aus dem Musterordner dienten zum Farb- und Bildvergleich. Sie sind in den Texturen nicht enthalten. Es wurden keine fremden Bilder, Modelle oder Aufnahmen übernommen.
+Die zwölf PNGs in diesem Ordner sind eigene, für Auenwacht entworfene Texturen. Die Skripte [pinsel.py](../../landschaft/pinsel.py) und [reisig.py](../../landschaft/reisig.py) zeichnen sie aus geometrischen Pinselstrichen und periodischen Zufallsfeldern mit festen Startwerten. Vorlagen aus dem Musterordner dienten zum Farb- und Bildvergleich. Sie sind in den Texturen nicht enthalten. Es wurden keine fremden Bilder, Modelle oder Aufnahmen übernommen.
 
 | Datei | Inhalt |
 | --- | --- |
-| wiese.png | Grashalme und helle, trockene Flecken |
-| erde.png | Verdichteter Weg mit eingestreuten Steinchen |
+| wiese.png | Weiche, liegende Grasbüschel. Der Alphakanal enthält die Höhe der Halme. |
+| erde.png | Heller, festgetretener Sand mit wenigen Steinchen |
 | kies.png | Kantige Steine für Ufer, Fels und Geröll |
-| pflaster.png | Versetzte Steine mit abgeschrägten Kanten und Fugen |
+| pflaster.png | Große, unregelmäßige Steinplatten. Der Alphakanal enthält die Fugen. |
+| gestein.png | Masken für Schichten, Risse und Flechten auf Fels |
+| feld.png | Vier kachelbare Rauschfelder für Farbwolken, ausgefranste Säume, Blütenteppiche und Wolkenschatten |
+| wellen.png | Steigung und Helligkeit kachelbarer Wellen für See, Bach und Pfützen |
 | borke.png | Längsfasern mit dunklen Rissen |
-| blatt.png | Freigestellte Kronen und Blattbüschel, Gräser, Blumen, Farne, Ähren, Schilf, Seerosen und Kohl |
+| blatt.png | Sechzehn freigestellte Büschel: Laub, Birke, Busch, Fichte, Kiefer, Farn, Gräser, drei Blumen, Ähren, Schilf, Seerose und Kohl (2048 × 2048) |
 | reisig.png | Buchen-, Eichen-, Birkenreisig und Nadelzweige mit Masken für Deckung, Licht und Raureif. Der Alphakanal enthält die durchbrochene Krone für den Schatten und links oben 64 × 64 Pixel kachelbares blaues Rauschen für die Kameradurchsicht und den Wechsel der Baumformen. |
 | streu.png | Masken für helle Blüten, Herbstlaub mit Blattadern und zwei gegenläufige Schrittfolgen |
 | windbild.png | Vier kachelbare Datenkanäle für Wolken, Materialwechsel, Wasser und feine Störungen |

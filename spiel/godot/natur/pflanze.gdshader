@@ -50,7 +50,7 @@ void fragment() {
         if (c.r>.80) {
             float ring=smoothstep(.60,.70,texture(feld,vec2(UV.x*.23,UV.y*1.7)).g);
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
-        } else c*=rinde*1.9;
+        } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
         c=mix(c,vec3(.63,.69,.79),schnee*smoothstep(.35,.8,oben));
     }
