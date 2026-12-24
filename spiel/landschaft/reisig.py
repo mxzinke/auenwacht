@@ -1,4 +1,4 @@
-"""Branch cards. Red is coverage, green light, blue frost, alpha a dither tile."""
+"""Branch cards. Red is coverage, green light, blue frost, alpha canopy and blue noise."""
 from math import cos, sin
 from pathlib import Path
 from random import Random
@@ -82,23 +82,68 @@ def nadeln():
 
 
 def blau():
-    # Place the next sample in the largest remaining void on the torus.
+    # Void-and-cluster ranks, starting from a relaxed sparse seed on a torus.
     n = 64
     zufall = np.random.default_rng(954)
     y,x = np.indices((n,n))
-    kern = np.exp(-(np.minimum(x,n-x)**2+np.minimum(y,n-y)**2)/3.2)
-    dichte = zufall.random((n,n))*.001
+    kern = np.exp(-(np.minimum(x,n-x)**2+np.minimum(y,n-y)**2)/4.3)
+    dichte = np.zeros_like(kern)
+    auswahl = np.zeros_like(kern,bool)
     muster = np.empty((n,n),np.uint8)
-    for i in range(n*n):
-        p = np.unravel_index(dichte.argmin(), dichte.shape)
-        muster[p] = i//16
-        dichte[p] = np.inf
-        dichte += np.roll(kern,p,(0,1))
-    return Image.fromarray(np.tile(muster,(16,16)))
+
+    def setze(i,an):
+        p = divmod(i,n)
+        auswahl[p] = an
+        dichte[:] += np.roll(kern,p,(0,1)) * (1 if an else -1)
+
+    def eng():
+        return np.where(auswahl,dichte,-np.inf).argmax()
+
+    def frei():
+        return np.where(auswahl,np.inf,dichte).argmin()
+
+    m = n*n//10
+    for i in zufall.choice(n*n,m,replace=False):
+        setze(i,True)
+    while True:
+        i = eng()
+        setze(i,False)
+        j = frei()
+        setze(j,True)
+        if i==j:
+            break
+    anfang = auswahl.copy(),dichte.copy()
+    for k in reversed(range(m)):
+        i = eng()
+        muster.flat[i] = k//16
+        setze(i,False)
+    auswahl,dichte = anfang
+    for k in range(m,n*n):
+        i = frei()
+        muster.flat[i] = k//16
+        setze(i,True)
+    return Image.fromarray(muster)
+
+
+def schatten():
+    # A soft-edged perforated canopy. Reserve the top left tile for dithering.
+    rng = np.random.default_rng(517)
+    y,x = np.indices((1024,1024))/512.-1.
+    def korn(n):
+        bild = Image.fromarray(rng.standard_normal((n,n)).astype(np.float32))
+        return np.asarray(bild.resize((1024,1024),Image.Resampling.BICUBIC))
+
+    r = np.hypot(x,y)
+    winkel = np.arctan2(y,x)
+    form = .79+.061*np.sin(7*winkel)+.057*np.sin(11*winkel+1.35)-r
+    dicht = np.minimum(.194,form*1.18)+.067*korn(12)+.079*korn(36)+.097*korn(91)+.119*korn(210)
+    bild = Image.fromarray(np.uint8(255*np.clip(.5+2.17*dicht,0,1)))
+    bild.paste(blau(),(0,0))
+    return bild
 
 
 atlas = Image.new("RGB", (1024,1024))
 for i in range(4):
     atlas.paste(laubholz(i) if i<3 else nadeln(), (512*(i%2),512*(i//2)))
-atlas.putalpha(blau())
+atlas.putalpha(schatten())
 atlas.save(ordner/"reisig.png")

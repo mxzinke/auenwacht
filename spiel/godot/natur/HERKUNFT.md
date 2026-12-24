@@ -10,7 +10,7 @@ Die neun PNGs in diesem Ordner sind eigene, für Auenwacht entworfene Texturen m
 | pflaster.png | Versetzte Steine mit abgeschrägten Kanten und Fugen |
 | borke.png | Längsfasern mit dunklen Rissen |
 | blatt.png | Freigestellte Kronen und Blattbüschel, Gräser, Blumen, Farne, Ähren, Schilf, Seerosen und Kohl |
-| reisig.png | Buchen-, Eichen-, Birkenreisig und Nadelzweige mit Masken für Deckung, Licht und Raureif. Im Alphakanal liegt eine kachelbare 64 × 64 große Maske für die Kameradurchsicht. |
+| reisig.png | Buchen-, Eichen-, Birkenreisig und Nadelzweige mit Masken für Deckung, Licht und Raureif. Der Alphakanal enthält die durchbrochene Krone für den Schatten und links oben 64 × 64 Pixel kachelbares blaues Rauschen für die Kameradurchsicht und den Wechsel der Baumformen. |
 | streu.png | Masken für helle Blüten, Herbstlaub mit Blattadern und zwei gegenläufige Schrittfolgen |
 | windbild.png | Vier kachelbare Datenkanäle für Wolken, Materialwechsel, Wasser und feine Störungen |
 
