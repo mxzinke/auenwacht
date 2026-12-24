@@ -87,7 +87,7 @@ Ebenfalls erst im fertigen Spiel, in früheren Stufen: Jäger, Schweinekoben, Me
 
 ## Markt und Händler
 
-Eine Spielwoche hat vier Tage, der vierte ist Markttag. Im Mittelalter lag der Wochenmarkt ebenfalls auf einem festen Wochentag, dazu kamen wenige Jahrmärkte. Um 1350 hatte eine fränkische Stadt zum Beispiel [einen Wochenmarkt am Donnerstag und vier Jahrmärkte](https://journals.bibliothek.uni-wuerzburg.de/frl-nf/article/download/8526/8568/8828). Der Handel war an den [Marktplatz und die mit Glocke und Fähnchen angezeigte Zeit](https://hls-dhs-dss.ch/de/articles/013739/) gebunden. Beides übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
+Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
 
 1. **Kerbe:** Am Regal zieht man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand.
 2. **Preis:** Je vier Lasten sinkt der Verkaufspreis um einen Taler, der Kaufpreis steigt um einen. Beim nächsten Markt gilt wieder der Grundwert.

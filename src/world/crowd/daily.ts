@@ -34,7 +34,7 @@ const cold = smithing(null)
 export abstract class Daily extends Feasts {
   protected tack: Record<keyof ReturnType<typeof tackle>, Part>
   /** Frost by the season or the sky (people.ts). */
-  protected frost = false
+  protected chill = false
   /** Where the anvils of the smithies stand, by the place of the house; null
    * where there was no room for one (world.ts). */
   readonly anvils = new Map<string, readonly number[] | null>()
@@ -254,7 +254,7 @@ export abstract class Daily extends Feasts {
       this.act(eating ? postures.bread(0, t + n) : postures.look(0, t + n), at, face + 0.4, this.near(at))
       this.lit = lit
       this.draw(at, face + 0.4, t, 0, n, undefined, undefined, 0, garb)
-    } else at = this.perform(b.at, face, shop.steps, n * 0.37, t, n, garb, lit, this.frost)
+    } else at = this.perform(b.at, face, shop.steps, n * 0.37, t, n, garb, lit, this.chill)
     if (b.kind === 'sheepfold' && this.near(at)) {
       // The dog keeps a little behind and to the side, and catches up in bounds.
       const lag = 0.6 + 0.25 * Math.sin(t * 0.7 + n)
@@ -390,7 +390,7 @@ export abstract class Daily extends Feasts {
       const thresh = f > 0.735 && f < 0.86
       const steps = thresh ? farmRounds.thresh : farmRounds.winter
       this.who = hand
-      this.perform(b.at, face, steps, owner * 0.7, t, he, this.workwear, lit, this.frost)
+      this.perform(b.at, face, steps, owner * 0.7, t, he, this.workwear, lit, this.chill)
       if (near && thresh) {
         this.who = maid
         this.perform(b.at, face, farmRounds.thresh2, owner * 0.7, t, she, this.workwear, lit)
@@ -403,7 +403,7 @@ export abstract class Daily extends Feasts {
       }
       if (farmer) {
         this.who = boss
-        this.perform(centre, 0, farmRounds.fence, owner * 1.3, t, n, undefined, lit, this.frost)
+        this.perform(centre, 0, farmRounds.fence, owner * 1.3, t, n, undefined, lit, this.chill)
       }
       return
     }

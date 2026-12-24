@@ -261,15 +261,15 @@ export interface Wardrobe {
   ink?: number
 }
 
-export function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
-  if (!tilt) {
+export function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0, roll = 0) {
+  if (!tilt && !roll) {
     const c = Math.cos(yaw) * s,
       a = Math.sin(yaw) * s
     base.matrix.set(c, 0, a, x, 0, s, 0, y, -a, 0, c, z, 0, 0, 0, 1)
     return
   }
   base.position.set(x, y, z)
-  base.rotation.set(tilt, yaw, 0, 'YXZ')
+  base.rotation.set(tilt, yaw, roll, 'YXZ')
   base.scale.setScalar(s)
   base.updateMatrix()
 }

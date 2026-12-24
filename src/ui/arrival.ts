@@ -6,6 +6,7 @@ import { landChoice } from './lands'
 import { temperChoice } from './temper'
 import { action, svg, escape } from './icons'
 import { today, yearOf } from './calendar'
+import { MATURE } from './dialogs'
 
 export function arrival(a: App) {
   const s = a.state,
@@ -26,6 +27,7 @@ export function arrival(a: App) {
     <div class="lead">${steward(urgent ? 'stern' : s.realm?.feast ? 'pleased' : 'calm')}<p>${escape(lead)}</p></div>
     ${resume ? '' : nameField(a.homeName, true) + landChoice(a) + temperChoice(a)}
     ${action('enter', begin, begin + svg('right'), 'oath', false, '')}
+    ${resume ? '' : '<p class="fine">' + MATURE + ' Blut und abgeschlagene Glieder lassen sich in den Einstellungen abschalten.</p>'}
     <nav class="crossroads">
       ${resume && !s.realm ? action('start:realm', 'In die Hirschmark', 'In die Hirschmark', 'quiet', false, '') : ''}
       ${action('dialog:new', 'Neue Partie', 'Neue Partie', 'quiet', false, '')}

@@ -492,10 +492,11 @@ export class App {
     this.stranded = false
     if (import.meta.env.DEV) Object.assign(window, { world: this.world, sim: local, s, cat: c })
   }
-  /** Quiet troops, if the renderer knows the wish. Older worlds simply do not. */
+  /** Quiet troops and blood, if the renderer knows the wish. Older worlds simply do not. */
   private calm() {
-    const w = this.world as unknown as { calm?: boolean } | undefined
+    const w = this.world as unknown as { calm?: boolean; people?: { blood?: boolean } } | undefined
     if (w && 'calm' in w) w.calm = this.settings.calm
+    if (w?.people && 'blood' in w.people) w.people.blood = this.settings.blood
   }
   private async transition(task: () => Promise<void>) {
     this.busy = true
@@ -2238,12 +2239,16 @@ export class App {
         this.settings.calm = !this.settings.calm
         this.calm()
         break
+      case 'blood':
+        this.settings.blood = !this.settings.blood
+        this.calm()
+        break
       case 'quality':
         this.settings.auto = v === 'auto'
         this.paint(this.settings.auto ? suggested() : (v as Quality))
         break
     }
-    if (['tips', 'calm', 'quality', 'land', 'truce', 'rules', 'sound', 'music', 'ear'].includes(key))
+    if (['tips', 'calm', 'blood', 'quality', 'land', 'truce', 'rules', 'sound', 'music', 'ear'].includes(key))
       persist(this.settings)
     this.hud.draw()
   }

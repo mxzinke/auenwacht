@@ -25,6 +25,17 @@ export class Stance {
   nod = 0
   turn = 0
   tip = 0
+  /** In a fight: the hips and the shoulders turned against the frame, and
+   * the body bent sideways. */
+  hips = 0
+  twist = 0
+  bank = 0
+  /** Falling over sideways, as `fall` does backwards. */
+  roll = 0
+  /** How much blood the clothes have taken, 0 to 1. */
+  blood = 0
+  /** Parts cut off, by CUT bits: gone from the skeleton, a stump left. */
+  cut = 0
   seated = false
   /** in the saddle: the height of the pelvis; feet and hands are then given
    * in the figure's own frame, not the old figure's */
@@ -41,6 +52,7 @@ export class Stance {
     this.mount = 0
     this.held[0] = this.held[1] = false
     this.fall = this.hop = this.drop = this.lean = this.sway = this.nod = this.turn = this.tip = 0
+    this.hips = this.twist = this.bank = this.roll = this.blood = this.cut = 0
   }
   foot(d: number, x: number, y: number, z: number, pitch: number, lift: number) {
     const f = this.feet[d > 0 ? 0 : 1]
@@ -57,6 +69,17 @@ export class Stance {
     h[2] = z
   }
 }
+
+/** What a blow can take off: the weapon hand or forearm, the other hand or
+ * forearm, the head. The bones from there on shrink to the joint. */
+export const CUT = { hand: 1, arm: 2, offHand: 4, offArm: 8, head: 16 }
+export const CUT_ROOTS: [string, number][] = [
+  ['hand_l', CUT.hand],
+  ['forearm_l', CUT.arm],
+  ['hand_r', CUT.offHand],
+  ['forearm_r', CUT.offArm],
+  ['head', CUT.head],
+]
 
 export interface Bone {
   name: string
@@ -203,6 +226,8 @@ export class Rig {
   narrow = 1
   private readonly tmp = new T.Vector3()
   readonly world: T.Matrix4[]
+  /** per bone, the CUT bits that take it off */
+  private readonly cuts: Uint8Array
   constructor(bones: Bone[], points: Record<string, [number, number, number]>) {
     this.count = bones.length
     this.parent = new Int16Array(bones.length)
@@ -212,6 +237,12 @@ export class Rig {
     this.pos = bones.map(() => new T.Vector3())
     this.rot = bones.map(() => new T.Quaternion())
     this.world = bones.map(() => new T.Matrix4())
+    this.cuts = new Uint8Array(bones.length)
+    for (const [name, bit] of CUT_ROOTS) {
+      const root = this.index[name]
+      for (let i = 0; i < bones.length; i++)
+        for (let j = i; j >= 0; j = this.parent[j]) if (j === root) this.cuts[i] |= bit
+    }
     this.bulk = new Uint8Array(
       bones.map(b =>
         /^(pelvis|spine|chest|neck|thigh|calf|skirt)/.test(b.name)
@@ -335,7 +366,7 @@ export class Rig {
     }
     const shift = 0.011 * Math.max(-1, Math.min(1, (liftR - liftL) / 0.04)) * s.walking + 0.019 * rest * idle
     const pelvisDrop = hip - this.hipHeight
-    const twist = -1.1 * step * s.walking + 0.05 * rest * idle,
+    const twist = -1.1 * step * s.walking + 0.05 * rest * idle + s.hips,
       roll = -0.9 * (liftL - liftR) * s.walking + 0.05 * rest * idle
     e1.set(0, twist, roll, 'YXZ')
     q1.setFromEuler(e1)
@@ -344,15 +375,29 @@ export class Rig {
     this.pos[I.pelvis].x += shift
     this.rot[I.pelvis].copy(q1)
     // Lean and sway around the waist, the chest turns against the hips.
-    e1.set(s.lean * 0.35, -twist * 0.55, s.sway * 0.4 - roll * 0.6, 'YXZ')
+    // The walk's counter-turn undoes the hips; a fighter's shoulders lead
+    // or lag them by `twist`.
+    const counter = twist - s.hips
+    e1.set(
+      s.lean * 0.35,
+      -counter * 0.55 - s.hips * 0.3 + s.twist * 0.3,
+      s.sway * 0.4 - roll * 0.6 + s.bank * 0.4,
+      'YXZ'
+    )
     this.turnLocal('spine1', q1.setFromEuler(e1))
-    e1.set(s.lean * 0.35, -twist * 0.45, s.sway * 0.3, 'YXZ')
+    e1.set(s.lean * 0.35, -counter * 0.45 - s.hips * 0.4 + s.twist * 0.35, s.sway * 0.3 + s.bank * 0.35, 'YXZ')
     this.turnLocal('spine2', q1.setFromEuler(e1))
-    e1.set(s.lean * 0.3 - 0.012 * s.breathing, -twist * 0.3, s.sway * 0.3, 'YXZ')
+    e1.set(
+      s.lean * 0.3 - 0.012 * s.breathing,
+      -counter * 0.3 - s.hips * 0.3 + s.twist * 0.35,
+      s.sway * 0.3 + s.bank * 0.25,
+      'YXZ'
+    )
     this.turnLocal('chest', q1.setFromEuler(e1))
-    e1.set(s.nod * 0.4, s.turn * 0.4, s.tip * 0.4, 'XYZ')
+    // the head keeps to the foe whatever the shoulders do
+    e1.set(s.nod * 0.4, s.turn * 0.4 - s.twist * 0.45, s.tip * 0.4 - s.bank * 0.4, 'XYZ')
     this.turnLocal('neck', q1.setFromEuler(e1))
-    e1.set(s.nod * 0.6 + 0.012 * s.breathing, s.turn * 0.6, s.tip * 0.6, 'XYZ')
+    e1.set(s.nod * 0.6 + 0.012 * s.breathing, s.turn * 0.6 - s.twist * 0.4, s.tip * 0.6 - s.bank * 0.3, 'XYZ')
     this.turnLocal('head', q1.setFromEuler(e1))
     // Skirt panels follow the leading and trailing legs.
     // (set after the legs below)
@@ -485,11 +530,21 @@ export class Rig {
     // Toes stay on the ground when the heel lifts.
     this.turnLocal('toes_' + side, q1.setFromAxisAngle(v2.set(1, 0, 0), Math.max(0, -footPitch) * 0.9))
   }
+  /** The joint where the part holding bone i was cut off. */
+  stump(i: number, cut: number) {
+    let j = i
+    while (this.parent[j] >= 0 && this.cuts[this.parent[j]] & cut) j = this.parent[j]
+    return j
+  }
   /** World skinning matrices: frame * bone * inverse bind. */
   matrices(s: Stance, out: Float32Array, offset: number, girth = 1, head = 1) {
-    e1.set(-s.fall, s.yaw, 0, 'YXZ')
+    e1.set(-s.fall, s.yaw, s.roll, 'YXZ')
     q2.setFromEuler(e1)
-    this.f.compose(v2.set(s.x, s.y + s.hop * s.scale + s.fall * 0.06, s.z), q2, v3.setScalar(s.scale))
+    this.f.compose(
+      v2.set(s.x, s.y + s.hop * s.scale + (s.fall + Math.abs(s.roll)) * 0.06, s.z),
+      q2,
+      v3.setScalar(s.scale)
+    )
     for (let i = 0; i < this.count; i++) {
       const w = this.world[i]
       // [R | p] * T(-rest) = [R | p - R rest]: one product less
@@ -506,6 +561,7 @@ export class Rig {
       // The rotation already includes body proportions. Apply the same
       // linear part to the inverse bind point, without another rotation.
       w.setPosition(v4.copy(this.rest[i]).applyMatrix4(w).negate().add(this.pos[i]))
+      if (s.cut && this.cuts[i] & s.cut) w.makeScale(0, 0, 0).setPosition(this.pos[this.stump(i, s.cut)])
       w.premultiply(this.f)
       const e = w.elements,
         o = offset + i * 12

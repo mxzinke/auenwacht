@@ -10,6 +10,8 @@
 
 Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen und läuft danach auch ohne Netz.
 
+Auenwacht zeigt Kämpfe mit drastischer Gewalt und Blut und richtet sich an Erwachsene. Blut und abgeschlagene Glieder lassen sich in den Einstellungen abschalten.
+
 ## Was Euch erwartet
 
 * **Jede Partie ein eigenes Land.** Ein Same zeichnet Seen, Berge, Wälder und Wege neu, vom Seenland bis zur Felsenmark. Gefällt Euch eine Mark, gebt ihre Nummer an Freunde weiter.

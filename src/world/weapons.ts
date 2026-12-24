@@ -182,7 +182,8 @@ export function pike(side: number) {
   }
   return k
 }
-export function longbow() {
+/** The longbow; without its string when the string is drawn separately. */
+export function longbow(strung = true) {
   const k = new Kit()
   for (const s of [-1, 1]) {
     const curve: Vec[] = [
@@ -195,14 +196,29 @@ export function longbow() {
     ]
     for (let i = 1; i < curve.length; i++)
       k.beam(curve[i - 1], curve[i], 0.023 - i * 0.0021, Oak, 0.026 - i * 0.002, Skin.Wood)
-    k.beam([0, s * 0.439, -0.165], [0, 0, -0.165], 0.004, Cream, 0.004, Skin.Plain)
+    if (strung) k.beam([0, s * 0.439, -0.165], [0, 0, -0.165], 0.004, Cream, 0.004, Skin.Plain)
     k.cylinder(0, 0.06 * s, 0, 0.018, 0.018, 0.015, Gold, 7)
   }
   k.cylinder(0, -0.055, 0, 0.017, 0.016, 0.118, leather, 8)
   return k
 }
 
-export function sword() {
+/** Where the string of the longbow meets the tips, and its middle when braced. */
+export const bowTips: [Vec, Vec] = [
+  [0, 0.439, -0.165],
+  [0, -0.439, -0.165],
+]
+/** An arrow of a yard, the point along +z: nocked, or stuck in a shield. */
+export function shaft() {
+  const k = new Kit()
+  k.tube([0, 0, -0.2], [0, 0, 0.2], 0.0065, 0.006, Oak, Skin.Wood, 4, false)
+  k.tube([0, 0, 0.2], [0, 0, 0.245], 0.011, 0, Metal, Skin.Plain, 4, false)
+  for (const a of [0, 2.1, 4.2])
+    k.tri([0, 0, -0.195], [Math.sin(a) * 0.024, Math.cos(a) * 0.024, -0.175], [0, 0, -0.11], Cream)
+  return k
+}
+/** The sword; `gory` with blood run down the blade from the point. */
+export function sword(gory = false) {
   const k = new Kit()
   k.cylinder(0, -0.06, 0, 0.016, 0.016, 0.115, hide, 7)
   k.blob(0, -0.075, 0, 0.026, 0.024, 0.026, Gold)
@@ -231,6 +247,19 @@ export function sword() {
     k.quad([-0.024, 0.075, 0], [0, 0.075, s * 0.008], [0, 0.6, s * 0.003], [-0.016, 0.54, 0], s > 0 ? bright : steel)
     k.quad([0, 0.075, s * 0.008], [0.024, 0.075, 0], [0.016, 0.54, 0], [0, 0.6, s * 0.003], s > 0 ? steel : bright)
   }
+  if (gory)
+    for (const z of [-1, 1])
+      k.face(
+        [
+          [-0.017 * z, 0.3, 0.0035 * z],
+          [0.012 * z, 0.36, 0.0035 * z],
+          [0.016 * z, 0.54, 0.0035 * z],
+          [0, 0.612, 0.0035 * z],
+          [-0.016 * z, 0.5, 0.0035 * z],
+        ],
+        0x5a0806,
+        Skin.Plain
+      )
   return k
 }
 export function buckler() {
@@ -255,55 +284,65 @@ export function buckler() {
 export function halberd(l: number) {
   const k = new Kit()
   const { coat } = heralds[l]
-  k.cylinder(0, -0.78, 0, 0.015, 0.013, 1.76, Wood, 7, Skin.Wood)
-  k.cylinder(0, -0.8, 0, 0.01, 0.017, 0.05, Metal, 6)
-  for (const y of [-0.05, -0.45]) k.cylinder(0, y, 0, 0.018, 0.018, 0.1, hide, 7)
-  // Langets riveted down the shaft keep the head from being cut off.
-  for (const s of [-1, 1]) k.box(s * 0.016, 0.86, 0, 0.006, 0.26, 0.012, iron)
-  k.cylinder(0, 0.97, 0, 0.02, 0.018, 0.04, iron, 7)
-  k.cylinder(0, 1.0, 0, 0.012, 0.0, 0.3, steel, 4)
-  // The axe blade, broad and bearded, the beak behind it.
-  const blade: Vec[] = [
-    [0, 0.94, 0.012],
-    [0, 1.13, 0.012],
-    [0, 1.17, 0.2],
-    [0, 1.08, 0.23],
-    [0, 0.96, 0.22],
-    [0, 0.88, 0.17],
-    [0, 0.91, 0.05],
-  ]
-  for (const s of [-1, 1]) {
-    const f = blade.map(([, y, z]): Vec => [s * 0.007 * (1 - z * 3), y, z])
-    k.face(s > 0 ? f : [...f].reverse(), s > 0 ? steel : tint(steel, 0.86), Skin.Plain)
-  }
-  k.beam([0, 1.17, 0.2], [0, 0.88, 0.17], 0.01, bright, 0.018, Skin.Plain)
-  k.face(
-    [
-      [0, 1.07, -0.012],
-      [0, 1.03, -0.16],
-      [0, 0.99, -0.012],
-    ],
-    tint(steel, 0.9)
+  // drawn long, then brought to the length of a man and a half
+  k.at(
+    0,
+    0,
+    0,
+    0,
+    () => {
+      k.cylinder(0, -0.78, 0, 0.015, 0.013, 1.76, Wood, 7, Skin.Wood)
+      k.cylinder(0, -0.8, 0, 0.01, 0.017, 0.05, Metal, 6)
+      for (const y of [-0.05, -0.45]) k.cylinder(0, y, 0, 0.018, 0.018, 0.1, hide, 7)
+      // Langets riveted down the shaft keep the head from being cut off.
+      for (const s of [-1, 1]) k.box(s * 0.016, 0.86, 0, 0.006, 0.26, 0.012, iron)
+      k.cylinder(0, 0.97, 0, 0.02, 0.018, 0.04, iron, 7)
+      k.cylinder(0, 1.0, 0, 0.012, 0.0, 0.3, steel, 4)
+      // The axe blade, broad and bearded, the beak behind it.
+      const blade: Vec[] = [
+        [0, 0.94, 0.012],
+        [0, 1.13, 0.012],
+        [0, 1.17, 0.2],
+        [0, 1.08, 0.23],
+        [0, 0.96, 0.22],
+        [0, 0.88, 0.17],
+        [0, 0.91, 0.05],
+      ]
+      for (const s of [-1, 1]) {
+        const f = blade.map(([, y, z]): Vec => [s * 0.007 * (1 - z * 3), y, z])
+        k.face(s > 0 ? f : [...f].reverse(), s > 0 ? steel : tint(steel, 0.86), Skin.Plain)
+      }
+      k.beam([0, 1.17, 0.2], [0, 0.88, 0.17], 0.01, bright, 0.018, Skin.Plain)
+      k.face(
+        [
+          [0, 1.07, -0.012],
+          [0, 1.03, -0.16],
+          [0, 0.99, -0.012],
+        ],
+        tint(steel, 0.9)
+      )
+      k.face(
+        [
+          [0, 0.99, -0.012],
+          [0, 1.03, -0.16],
+          [0, 1.07, -0.012],
+        ],
+        tint(steel, 0.9)
+      )
+      for (let j = 0; j < 4; j++) {
+        const a = (j * tau) / 4
+        k.beam(
+          [0, 0.9, 0],
+          [0.06 * Math.sin(a), 0.76, 0.06 * Math.cos(a)],
+          0.018,
+          j % 2 ? coat : heralds[l].trim,
+          0.01,
+          Skin.Fabric
+        )
+      }
+    },
+    0.72
   )
-  k.face(
-    [
-      [0, 0.99, -0.012],
-      [0, 1.03, -0.16],
-      [0, 1.07, -0.012],
-    ],
-    tint(steel, 0.9)
-  )
-  for (let j = 0; j < 4; j++) {
-    const a = (j * tau) / 4
-    k.beam(
-      [0, 0.9, 0],
-      [0.06 * Math.sin(a), 0.76, 0.06 * Math.cos(a)],
-      0.018,
-      j % 2 ? coat : heralds[l].trim,
-      0.01,
-      Skin.Fabric
-    )
-  }
   return k
 }
 /** The stock points forwards along +Z, the trigger hand at the origin.

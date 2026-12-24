@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type State, type Point, type Squad, between, clamp, dist, mix, type Troop } from '../../state'
+import { type State, type Point, type Squad, between, clamp, dist, mix, type Troop, type Arm } from '../../state'
 import { Kit } from '../kit'
 import { actorLayer } from '../visibility'
 import { Land } from '../land'
@@ -17,6 +17,7 @@ import { marker } from '../outline'
 import { Fumes } from '../fumes'
 import { Humans } from '../human'
 import type { Stance } from '../humanPose'
+import { aim } from '../combatPose'
 import { attire, weathered, type Attire } from '../humanAttire'
 import { greatHelm, wreath } from '../headwear'
 import { identify } from '../../folk/identity'
@@ -33,6 +34,7 @@ import {
   type Tool,
   type Wain,
   type Wield,
+  type V3,
   cadence,
   cargo,
   gait,
@@ -44,6 +46,30 @@ import {
 /** The people of the valley: the one place where a figure is posed, dressed
  * and handed to the skinned people (human.ts), with the walkers and riders
  * every other scene builds on. Scenes live in the layers above. */
+/** A fighter's body for the next figure: where the feet stand (x, lift, z
+ * in the figure's frame) and how the hips, shoulders and trunk turn. */
+export interface Body {
+  feet?: [V3, V3]
+  twist: number
+  hips: number
+  bank: number
+  blood: number
+  roll: number
+  /** CUT bits: parts cut off */
+  cut?: number
+}
+/** A rider in the fight (combat.ts): the sword in the hand instead of the
+ * lance, how much of the lance is left, thrown back by the impact, the
+ * horse up on its hind legs, at the gallop. */
+export interface Saddle {
+  hand?: V3
+  axis?: V3
+  roll?: number
+  lance: number
+  jolt: number
+  rear: number
+  gallop: boolean
+}
 const grasp = new T.Matrix4(),
   tilted = new T.Euler(),
   stretch = new T.Vector3()
@@ -105,7 +131,17 @@ export abstract class Crowd {
   protected readonly shade: T.MeshBasicMaterial
   protected readonly poses = new Map<
     number,
-    { at: Point; yaw: number; walk: number; couch: number; men: number; routed: boolean }
+    {
+      at: Point
+      yaw: number
+      walk: number
+      couch: number
+      men: number
+      routed: boolean
+      /** riders: the tick their charge struck home, and whether it was full */
+      impact?: number
+      charged?: boolean
+    }
   >()
   protected readonly mounts: Mounted[] = []
   protected gear: Record<keyof ReturnType<typeof fieldkit>, Part>
@@ -144,13 +180,30 @@ export abstract class Crowd {
   hovered = 0
   speaker = 0
   frameNo = 0
+  /** Blood in the picture, from the settings: off, no stains on anybody. */
+  blood = true
   protected span = 0
   protected pulse = 0
   protected lastTick = 0
   protected poseClock = 0
   protected readonly figures = new Map<number, Figure>()
+  /** Whether `who`, this far from the eye (squared), will only have his
+   * recorded pose played again this frame; then it need not be worked out. */
+  protected replays(who: number, d2: number) {
+    if (d2 < this.sparse * 1.2 || who === this.humans.focus) return false
+    const sample = this.figures.get(who)
+    if (!sample?.valid || sample.frame !== this.frameNo - 1) return false
+    const rate = d2 < 32 ** 2 ? 20 : d2 < 48 ** 2 ? 10 : 6
+    return sample.phase === Math.floor(this.poseClock * rate + ((who * 17) % 31) / 31)
+  }
+  /** the recorded poses of the fallen lying still, by their number */
+  protected readonly lying = new Map<number, Figure>()
   // What the next figure is about to be. Cleared again by every draw.
   protected who = 0
+  /** the number of somebody lying still: his last pose is played again */
+  protected still = 0
+  /** fresh poses a second for him while he still stirs; none once he lies still */
+  protected lull = 0
   protected small = false
   protected seated = false
   /** How much higher the seat is than a common bench. */
@@ -194,6 +247,7 @@ export abstract class Crowd {
   protected chips: { x: number; y: number; z: number; vx: number; vy: number; vz: number; born: number }[] = []
   protected masters: Wardrobe[] = []
   protected wield?: Wield
+  protected body?: Body
   protected crouch = 0
   protected stoop = 0
   /** Feet on boards or a ladder at this height instead of the ground, for the next figure only. */
@@ -206,7 +260,27 @@ export abstract class Crowd {
   protected fall = 0
   /** On the head of the next figure: a captain's feather, a wreath, a crest. */
   protected crest?: Part
-  protected fallen: { at: Point; yaw: number; born: number; u: Squad; l: number; n: number }[] = []
+  /** The fallen: where the blow came from and where it struck (0 head, 1
+   * arm, 2 trunk, 3 leg) decide how they go down. */
+  protected fallen: {
+    at: Point
+    yaw: number
+    born: number
+    u: Squad
+    l: number
+    n: number
+    from: Point
+    aim: number
+    side: number
+    /** what struck him down, what it took off */
+    arm?: Arm
+    by?: Troop
+    cut?: number
+    /** the pool under him has been laid */
+    pooled?: boolean
+    /** where his stumps were when he was last posed */
+    ends?: T.Vector3[]
+  }[] = []
   protected dropped: { at: Point; yaw: number; born: number; l: number }[] = []
   protected camps = new Map<
     string,
@@ -356,7 +430,10 @@ export abstract class Crowd {
     const chip = new Kit()
     chip.box(0, 0, 0, 0.05, 0.03, 0.04, 0x8a7a66)
     this.war = {
+      stave: make(W.longbow(false), 24),
+      shaft: make(W.shaft(), 96),
       sword: make(W.sword(), 24),
+      gory: make(W.sword(true), 24),
       buckler: make(W.buckler(), 24),
       crossbow: make(W.crossbow(), 24),
       cord: make(W.cord(), 48),
@@ -488,12 +565,29 @@ export abstract class Crowd {
     travelled?: number,
     infantry = false
   ) {
-    const { who, small, seated, high, lit, wield, crouch, stoop, fall, crest, gaze, perch, climbing } = this
+    const {
+      who,
+      small,
+      seated,
+      high,
+      lit,
+      wield,
+      body,
+      crouch,
+      stoop,
+      fall,
+      crest,
+      gaze,
+      perch,
+      climbing,
+      still,
+      lull,
+    } = this
     let mime = this.mime,
       since = 9
-    this.who = 0
+    this.who = this.still = this.lull = 0
     this.small = this.seated = this.lit = false
-    this.mime = this.wield = this.crest = undefined
+    this.mime = this.wield = this.crest = this.body = undefined
     this.crouch = this.stoop = this.fall = this.gaze = this.high = 0
     this.perch = NaN
     this.climbing = -1
@@ -547,16 +641,13 @@ export abstract class Crowd {
     const headwear = crest ?? this.headwear(clothes)
     let sample: Figure | undefined
     if (
-      distance >= this.sparse &&
-      who &&
-      who !== this.humans.focus &&
-      !guest &&
-      !fall &&
-      !lit &&
-      (!wield || infantry)
+      still ||
+      (distance >= this.sparse && who && who !== this.humans.focus && !guest && !fall && !lit && (!wield || infantry))
     ) {
-      sample = this.figures.get(who)
-      if (!sample) this.figures.set(who, (sample = new Figure()))
+      const book = still ? this.lying : this.figures,
+        key = still || who
+      sample = book.get(key)
+      if (!sample) book.set(key, (sample = new Figure()))
       // Fast beats, tools and weapon swings retain the higher rate. At rest
       // breathing and gestures need fewer fresh poses than a running gait,
       // and far off, a few pixels high, a step needs fewer than near by.
@@ -572,7 +663,9 @@ export abstract class Crowd {
             : distance < 48 ** 2
               ? 6
               : 4
-      const phase = Math.floor(this.poseClock * rate + ((who * 17) % 31) / 31)
+      const phase = still
+        ? Math.floor(this.poseClock * lull)
+        : Math.floor(this.poseClock * rate + ((who * 17) % 31) / 31)
       const far = distance > this.finery
       const flags = soldier ? (soldier.mail ? 1 : 0) | (soldier.shield ? 2 : 0) | (soldier.routed ? 4 : 0) : 0
       const previous = sample.frame
@@ -637,8 +730,25 @@ export abstract class Crowd {
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
     const hop = mime ? bounce(mime, t) : 0
     const sink = seated ? this.humans.sink(dress.female) : 0
-    frame(p[0], y + high + (hop - drop - sink) * scale + fall * 0.06, p[1], yaw, scale, -fall)
-    Object.assign(rec, { x: p[0], y: y + high, z: p[1], yaw, scale, fall, hop, look: n, seated, distance })
+    const roll = body?.roll ?? 0
+    frame(
+      p[0],
+      y + high + (hop - drop - sink) * scale + (fall + Math.abs(roll)) * 0.06,
+      p[1],
+      yaw,
+      scale,
+      -fall,
+      roll
+    )
+    Object.assign(rec, { x: p[0], y: y + high, z: p[1], yaw, scale, fall, hop, look: n, seated, distance, roll })
+    if (body)
+      Object.assign(rec, {
+        twist: body.twist,
+        hips: body.hips,
+        bank: body.bank,
+        blood: body.blood,
+        cut: body.cut ?? 0,
+      })
     if (soldier) this.outline(soldier, clothes)
     if (lit) {
       this.pool(p[0], p[1], 3.4)
@@ -655,6 +765,19 @@ export abstract class Crowd {
       // On the rungs: both feet ahead, lifted one after the other.
       for (const d of [1, -1])
         this.plant(d, d * 0.085, 0.1 * (0.5 + 0.5 * Math.sin(climbing * Math.PI + (d > 0 ? 0 : Math.PI))), drop, 0, 0)
+    else if (body?.feet && walking < 0.05)
+      // A fighter's feet stand where the fight put them, on the ground below.
+      for (const d of [1, -1]) {
+        const [fx, up, fz] = body.feet[d > 0 ? 0 : 1]
+        let slant = 0
+        if (distance < 22 * 22) {
+          const c = Math.cos(yaw),
+            s = Math.sin(yaw)
+          const height = this.land.walk(p[0] + scale * (fx * c + fz * s), p[1] + scale * (fz * c - fx * s))
+          slant = clamp((height - y) / scale, -0.081, 0.086)
+        }
+        rec.foot(d, fx, 0.047 + up + drop + slant, fz, -fz * up * 12, up)
+      }
     else
       for (const d of [1, -1]) {
         const up = 0.069 * walking * Math.max(0, d * lift) ** 1.39
@@ -777,11 +900,6 @@ export abstract class Crowd {
             0,
             -0.029
           )
-        } else if (soldier?.kind === 'bow') {
-          x = 0.131
-          y = 0.593 + 0.114 * strike
-          z = 0.237 + 0.09 * strike
-          this.kit.bow.emit(x, y, z, -0.19 + 0.23 * strike, 0.216, -0.084)
         } else if (tourney) {
           const lunge = clamp((gesture - 0.52) / 0.89)
           x = 0.182
@@ -805,10 +923,6 @@ export abstract class Crowd {
           -0.264 + 0.066 * advance,
           -0.063
         )
-      } else if (soldier?.kind === 'bow') {
-        x = -0.029
-        y = 0.591 + 0.095 * strike
-        z = 0.086 + 0.101 * strike
       }
       // a hand sent somewhere by a tool, weapon or shield grips
       const grip = x !== x0 || y !== y0 || z !== z0
@@ -995,7 +1109,8 @@ export abstract class Crowd {
     travel: number,
     stride: number,
     couch: number,
-    l: number
+    l: number,
+    act?: Saddle
   ) {
     // no horse without its rider while the people are still loading
     if (!this.humans.active) return
@@ -1016,15 +1131,18 @@ export abstract class Crowd {
       })
     ) as Mounted)
     const offset = rank * 1.741 + u.id
-    const fast = u.formation === 'wedge'
+    const fast = act ? act.gallop : u.formation === 'wedge'
+    const up = act?.rear ?? 0
+    if (up > 0.05) stride = 0
     const phase = travel * (fast ? cadence.canter : cadence.trot) + offset
     const rise = (fast ? 0.029 * Math.sin(phase) : 0.018 * Math.cos(phase * 2)) * stride
     const f = Math.sin(yaw) * 0.48,
       b = Math.cos(yaw) * 0.48
     const rear = this.land.walk(p[0] - f, p[1] - b),
       nose = this.land.walk(p[0] + f, p[1] + b)
-    const pitch = clamp(Math.atan2(rear - nose, 0.96), -0.405, 0.405)
-    frame(p[0], (nose + rear) * 0.5 + 0.017 + rise, p[1], yaw, 1, pitch)
+    // up on the hind legs, about the hocks
+    const pitch = clamp(Math.atan2(rear - nose, 0.96), -0.405, 0.405) - 0.75 * up
+    frame(p[0], (nose + rear) * 0.5 + 0.017 + rise + 0.37 * Math.sin(0.75 * up), p[1], yaw, 1, pitch)
     const dy = stride * 0.015 * Math.sin(phase)
     // the rider's pelvis in the saddle, his own legs astride
     const ground = (nose + rear) * 0.5 + 0.017 + rise
@@ -1037,24 +1155,33 @@ export abstract class Crowd {
     gait(h, this.land, t + offset, phase, stride, fast ? 'canter' : 'trot')
     h.rider.emit(0, dy)
     if (u.shield) h.shield.emit(0, dy)
-    h.lance.emit(
-      LANCE_GRIP[0],
-      LANCE_GRIP[1] + dy,
-      LANCE_GRIP[2],
-      0.16 + couch * 1.37 + 0.034 * Math.cos(phase),
-      0,
-      couch * 0.12
-    )
+    const lance = act?.lance ?? 1
+    if (lance > 0)
+      h.lance.emit(
+        LANCE_GRIP[0],
+        LANCE_GRIP[1] + dy,
+        LANCE_GRIP[2],
+        0.16 + couch * 1.37 + 0.034 * Math.cos(phase),
+        0,
+        couch * 0.12,
+        1,
+        lance
+      )
     // Lean from the hip, leaving boots in stirrups and both hands on
     // their real grips.
-    const lean = 0.035 + couch * 0.294 + stride * 0.033 * Math.sin(phase + 0.2)
+    const lean = 0.035 + couch * 0.294 + stride * 0.033 * Math.sin(phase + 0.2) - (act?.jolt ?? 0) * 0.45 + up * 0.5
     const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
     Object.assign(rec, { x: seat.x, y: seat.y + pitch * 0.06, z: seat.z, yaw, scale: sc, fall: -pitch, look: rank })
     Object.assign(rec, { mount: pelvis, lean, turn, nod: -lean * 0.76, walking: 0, drop: 0, distance })
     // boots in the stirrups, the lance fist and the rein hand, in the
     // rider's own frame
     for (const d of [1, -1]) rec.foot(d, (d * 0.35) / sc, (0.82 - root) / sc, 0.04 / sc, 0, 0)
-    rec.hand(1, LANCE_GRIP[0] / sc, (LANCE_GRIP[1] + dy - root) / sc, LANCE_GRIP[2] / sc)
+    const sword = act?.hand
+    if (sword && act.axis) {
+      rec.hand(1, sword[0], sword[1], sword[2])
+      const [a, c, e] = aim(act.axis, act.roll ?? 0)
+      this.war.sword.emit(sword[0] * sc, root + sword[1] * sc, sword[2] * sc, a, c, e)
+    } else rec.hand(1, LANCE_GRIP[0] / sc, (LANCE_GRIP[1] + dy - root) / sc, LANCE_GRIP[2] / sc)
     rec.hand(-1, -0.07 / sc, (1.2 + dy - root) / sc, 0.2 / sc)
     rec.held[0] = rec.held[1] = true
     this.humans.commit(this.eye)

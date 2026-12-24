@@ -232,6 +232,8 @@ function newEdition(a: App) {
 }
 
 const styles = ['Schlicht', 'Fein', 'Prächtig', 'Königlich']
+/** The game shows drastic violence and blood and is meant for grown-ups. */
+export const MATURE = 'Auenwacht zeigt Kämpfe mit drastischer Gewalt und Blut und richtet sich an Erwachsene.'
 const channels: [string, string][] = [
   ['song', 'Saitenspiel'],
   ['land', 'Welt'],
@@ -264,6 +266,10 @@ function settings(a: App) {
           'Sichert die Partie und ermittelt die passende Stufe.'
         )) +
     '</div>' +
+    toggle('blood', 'Blut', 'Blut, Wunden und abgeschlagene Glieder', s.blood) +
+    '<p class="fine">' +
+    MATURE +
+    '</p>' +
     toggle('sound', 'Klang', '', s.sound) +
     '<div class="tuning' +
     (s.sound ? '' : ' off') +

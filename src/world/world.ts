@@ -1090,6 +1090,7 @@ export class World {
     this.geometryKey = key
     this.revision++
     this.frost.value = month === 3 ? 1 : 0
+    this.people.frost = this.frost.value
     // Gates, upgrades and newly completed buildings change only their own
     // model. Keep the surrounding forest, shadows on the ground and paths.
     if (landKey !== this.landKey) {
@@ -1892,6 +1893,7 @@ export class World {
       c.leaves
     )
     this.frost.value = c.depth
+    this.people.frost = c.depth
     const cover = c.depth > 0.005 ? 2 : c.litter > 0.03 ? 1 : 0
     const flooded = c.pools >= 0.01
     if (cover !== this.cover || flooded !== this.flooded) {

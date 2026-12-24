@@ -71,6 +71,8 @@ export interface Settings {
   banners: boolean
   /** Troops sway and turn less. The renderer decides what that means. */
   calm: boolean
+  /** Fights show blood: wounds, stains and pools. */
+  blood: boolean
 }
 export const SAVE = 'auenwacht.game.1'
 export const AUTO = 'auenwacht.auto.1'
@@ -105,6 +107,7 @@ export function preferences(): Settings {
     truce: 60,
     banners: true,
     calm: false,
+    blood: true,
   }
   try {
     const stored = JSON.parse(read(PREFS) || '{}')

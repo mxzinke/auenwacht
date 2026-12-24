@@ -7,7 +7,6 @@ import { project } from './streets'
 import * as S from './smocks'
 import { Group, personKey } from '../folk/roster'
 import { outfits } from '../folk/outfits'
-import { smooth } from './random'
 import { frame } from './crowd/parts'
 import { beardless, door, doorstep, fetches, freight, labour, settle } from './crowd/common'
 import { Daily } from './crowd/daily'
@@ -28,7 +27,7 @@ export class People extends Daily {
     // Out of doors in spring, summer and early autumn only.
     const late = season === 3 || (season === 2 && !!m && (state.tick % (m.year / 4)) / (m.year / 4) > 0.5)
     const cold = late || sky === 'snow' || sky === 'blizzard'
-    this.frost = season === 3 || sky === 'snow' || sky === 'blizzard'
+    this.chill = season === 3 || sky === 'snow' || sky === 'blizzard'
     this.indoors = this.wet > 0.15 || storm || cold || this.night > 0.35
     const meal = m?.borough.meal ?? 450
     this.tapping =
@@ -570,6 +569,7 @@ export class People extends Daily {
       }
     })
     for (const id of this.poses.keys()) if (!state.squads.some(q => q.id === id && q.hp)) this.poses.delete(id)
+    this.melee.plan(state, tick)
     for (const u of state.squads) if (u.hp > 0) this.company(u, t, dt, state)
     for (const s of state.strikes) this.missile(state, s, tick)
     for (const [key, at] of this.seen) if (this.clock - at > 4) this.seen.delete(key)
@@ -596,15 +596,10 @@ export class People extends Daily {
       this.pool(x, z, g)
     }
     this.glowCount = 0
-    this.fallen = this.fallen.filter(f => this.clock - f.born < 6)
-    for (const f of this.fallen) {
-      // Struck down: he topples backwards and lies still for a while.
-      this.fall = 1.42 * smooth(clamp((this.clock - f.born) / 0.7)) ** 1.6
-      this.herald = f.l
-      this.wield = this.arms(f.u, f.l, 1, 1, 999, false, false, 0)
-      this.draw(f.at, f.yaw, t, 0, f.n, f.u, undefined, 0, this.outfit(f.u.kind, f.l))
-    }
-    this.dropped = this.dropped.filter(f => this.clock - f.born < 30)
+    this.bodies(state, t)
+    this.gore.enabled = this.blood
+    this.gore.update(this.clock, this.wet, this.frost, this.eye, this.range)
+    this.dropped = this.dropped.filter(f => this.clock - f.born < 60)
     for (const f of this.dropped) {
       frame(f.at[0], this.land.walk(...f.at) + 0.035, f.at[1], f.yaw, 1, -Math.PI / 2)
       this.shieldOf(f.l).emit()

@@ -3,7 +3,7 @@ import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.j
 import { actorLayer, mirrorLayer, sunLayer } from './visibility'
 import { simplifier } from './distance'
 import { Batch, Sheet, boneFetch, dither, glow, packTexture } from './skinned'
-import { Rig, SEATED_HIP, Stance, moveBones, type Bone } from './humanPose'
+import { CUT, CUT_ROOTS, Rig, SEATED_HIP, Stance, moveBones, type Bone } from './humanPose'
 import { attire, PARTS, type Attire } from './humanAttire'
 
 /** Skinned townspeople from the workshop in scripts/people, the only people
@@ -95,6 +95,7 @@ varying vec3 vUnder;
 varying float vFade;
 varying float vProbe;
 varying float vStubble;
+varying vec4 vStain;
 uniform float uProbe;
 ${boneFetch('human')}`
 const place = /* glsl */ `
@@ -121,6 +122,31 @@ const place = /* glsl */ `
   // hair runs out into the skin: the atlas alpha mixes the two dyes
   vUnder = int(aSlot + .5) == ${HAIR} ? texelFetch(uBones, ivec2(${PALETTE}, humanRow), 0).rgb : tint.rgb;
   vFade = aFade;
+  // blood soaks into what lies over the trunk and the arms; spatters on the face
+  vStain = vec4(position, aPart > .5 && position.y < .78 ? extra2.w : aPart < .5 && position.y > .8 ? extra2.w * .55 : 0.);
+`
+/** Blood on the clothes: blotches from a fixed noise in the body's own
+ * space, so they stay where they soaked in, growing with the wounds. */
+const stain = /* glsl */ `
+float blotHash(vec3 p) {
+  return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+float blotNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  float a = mix(blotHash(i), blotHash(i + vec3(1., 0., 0.)), f.x);
+  float b = mix(blotHash(i + vec3(0., 1., 0.)), blotHash(i + vec3(1., 1., 0.)), f.x);
+  float c = mix(blotHash(i + vec3(0., 0., 1.)), blotHash(i + vec3(1., 0., 1.)), f.x);
+  float d = mix(blotHash(i + vec3(0., 1., 1.)), blotHash(i + vec3(1., 1., 1.)), f.x);
+  return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+}
+vec3 soak(vec3 cloth, vec4 s) {
+  float n = blotNoise(s.xyz * 9.) * .62 + blotNoise(s.xyz * 23.) * .38;
+  // more on the chest and the front, where blows land
+  float place = smoothstep(.3, .62, s.y) * (.75 + .25 * smoothstep(-.05, .1, s.z));
+  float wet = smoothstep(1.02 - .62 * s.w * place, 1.08 - .62 * s.w * place, n);
+  return mix(cloth, cloth * vec3(.42, .1, .08) + vec3(.07, .005, .004), wet * .92);
+}
 `
 function dress(
   material: T.MeshLambertMaterial,
@@ -142,7 +168,8 @@ function dress(
       )
       .replace('#include <begin_vertex>', place)
     shader.fragmentShader =
-      'varying vec3 vTint; varying vec3 vUnder; varying float vFade; varying float vProbe; varying float vStubble; uniform float uLamplight; uniform vec4 uCandles[8];\n' +
+      'varying vec3 vTint; varying vec3 vUnder; varying float vFade; varying float vProbe; varying float vStubble; varying vec4 vStain; uniform float uLamplight; uniform vec4 uCandles[8];\n' +
+      stain +
       shader.fragmentShader
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + dither)
         .replace(
@@ -156,6 +183,7 @@ function dress(
           // on skin the alpha is the shaved jaw
           diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .56, .52), (1. - diffuseColor.a) * vStubble);
           diffuseColor.a = 1.;
+          if (vStain.w > .01) diffuseColor.rgb = soak(diffuseColor.rgb, vStain);
           if (!gl_FrontFacing) diffuseColor.rgb *= .8;`
         )
         .replace(
@@ -312,7 +340,7 @@ export function prefetchHumans(base = new URL('./', document.baseURI)) {
 }
 
 /** A person's dyes, part mask, face and blink into their row. */
-function palette(out: Float32Array, o: number, dress: Attire, blink: number) {
+function palette(out: Float32Array, o: number, dress: Attire, blink: number, blood: number) {
   for (let k = 0; k < dress.dyes.length; k++) {
     const c = dress.dyes[k]
     out[o + PALETTE * 4 + k * 4] = c[0]
@@ -327,6 +355,7 @@ function palette(out: Float32Array, o: number, dress: Attire, blink: number) {
   out[o + EXTRA2 * 4] = dress.face[2]
   out[o + EXTRA2 * 4 + 1] = dress.face[3]
   out[o + EXTRA2 * 4 + 2] = dress.stubble
+  out[o + EXTRA2 * 4 + 3] = blood
 }
 
 const m4 = new T.Matrix4(),
@@ -370,6 +399,8 @@ export class Humans {
   /** The knuckles of the last person posed, left and right: a staff goes
    * through the closed hand here. */
   readonly fists = [new T.Vector3(), new T.Vector3()]
+  /** The stumps of the last person posed with parts cut off. */
+  readonly stumps: T.Vector3[] = []
   private glance = 0
   private glanceKey = 0
   private readonly fallback = new Map<number, Attire>()
@@ -460,6 +491,7 @@ export class Humans {
    * posed afresh and `crown` holds their head. */
   commit(eye: T.Vector3, sample?: PoseSample) {
     const s = this.stance
+    this.stumps.length = 0
     const kind = this.kinds[s.kind]
     if (!kind) return false
     this.sphere.center.set(s.x, s.y + 0.45 * s.scale, s.z)
@@ -504,13 +536,16 @@ export class Humans {
         const i = kind.rig.index[k ? 'fingers_r' : 'fingers_l']
         this.fists[k].copy(kind.rig.rest[i]).applyMatrix4(kind.rig.world[i])
       }
+      for (const [name, bit] of CUT_ROOTS)
+        if (s.cut & bit && !(s.cut & (bit << 1) && bit & (CUT.hand | CUT.offHand)))
+          this.stumps.push(new T.Vector3().setFromMatrixPosition(kind.rig.world[kind.rig.index[name]]))
       // a blink every few seconds, a little different for everyone
       let blink = 0
       if (d < 12) {
         const phase = (performance.now() * 0.001 + s.look * 1.37) % (3.1 + (s.look % 5) * 0.55)
         if (phase < 0.16) blink = Math.sin((Math.PI * phase) / 0.16)
       }
-      palette(this.sheet.data, start, dress, blink)
+      palette(this.sheet.data, start, dress, blink, s.blood)
       if (sample) {
         sample.skin ??= new Float32Array(ROW * 4)
         sample.skin.set(this.sheet.data.subarray(start, start + ROW * 4))
