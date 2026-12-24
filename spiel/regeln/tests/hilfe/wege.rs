@@ -46,7 +46,7 @@ impl Rat {
                 Fund => 1,
                 Wette if w.taler < 10 => 2,
                 Wette => (w.tag() % 2) as u8,
-                Nachbar | Hochzeit if v.ware.is_some_and(|(x,n)| w.bestand(x) < n as u32 + w.ziel(x) / 2) => 1,
+                Nachbar | Hochzeit if v.ware.is_some_and(|(x, n)| w.bestand(x) < n as u32 + w.ziel(x) / 2) => 1,
                 _ => 0,
             };
             return [k, 1, 2].into_iter().find(|&k| w.wahl_moeglich(k)).map(Befehl::Entscheide);

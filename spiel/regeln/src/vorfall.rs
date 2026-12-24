@@ -246,26 +246,43 @@ impl Welt {
     }
     // How a story begins
 
-    pub fn vorfall_sperre(&self) -> Option<&'static str> {
-        if self.ohne_vorfaelle { return Some("ausgeschaltet"); }
-        if self.vorfall.is_some() { return Some("laufende Geschichte"); }
-        if self.zeit <= 0.92 * TAG as f64 { return Some("erster Tag"); }
-        if self.zeit - self.letzter_anlass <= RUHE { return Some("Ruhezeit"); }
-        if self.fest > 0. { return Some("Fest"); }
-        if self.banden.iter().any(|b| b.lager.is_none()) { return Some("Gefahr"); }
-        if self.nachtgast.is_some() { return Some("Nachtgast"); }
+    fn vorfall_sperre(&self) -> Option<&'static str> {
+        if self.ohne_vorfaelle {
+            return Some("ausgeschaltet");
+        }
+        if self.vorfall.is_some() {
+            return Some("laufende Geschichte");
+        }
+        if self.zeit <= 0.92 * TAG as f64 {
+            return Some("erster Tag");
+        }
+        // Leave time for the walk from the edge of the map to the gate.
+        let ruhe = if self.tag() < 8 { 95. } else { RUHE };
+        if self.zeit - self.letzter_anlass <= ruhe {
+            return Some("Ruhezeit");
+        }
+        if self.fest > 0. {
+            return Some("Fest");
+        }
+        if self.banden.iter().any(|b| b.lager.is_none()) {
+            return Some("Gefahr");
+        }
+        if self.nachtgast.is_some() {
+            return Some("Nachtgast");
+        }
         let tag = self.tag();
-        let juengst = |tage: u32| self.vorfaelle.iter().filter(|v| v.1 + tage > tag).count();
-        if juengst(1) >= 2 || tag >= 8 && juengst(2) >= 1 { return Some("Tagesgrenze"); }
+        let heute = self.vorfaelle.iter().filter(|v| v.1 == tag).count();
+        if heute >= if tag < 8 { 2 } else { 1 } {
+            return Some("Tagesgrenze");
+        }
         None
     }
-    fn vielleicht(&mut self) {
-        if self.vorfall_sperre().is_some() {return;}
+    fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
         let tag = self.tag();
         let h = self.stunde();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
-            if ja && !self.vorfaelle.iter().any(|v| v.0 == s.nummer() && v.1 + 9 > tag) {
+            if ja && !self.vorfaelle.iter().any(|v| !wiederholen && v.0.min(10) == s.nummer().min(10) && v.1 + 7 > tag) {
                 arten.push(s);
             }
         };
@@ -278,22 +295,38 @@ impl Welt {
         wenn(arbeit && (9.5..16.).contains(&h), Sache::Nickerchen);
         wenn(!(3. ..22.6).contains(&h), Sache::Schlafwandler);
         wenn(!(2. ..21.8).contains(&h), Sache::Nachtsuche);
-        // One stranger in three days is plenty.
-        if (13. ..17.5).contains(&h) && !self.vorfaelle.iter().any(|v| v.0 >= 10 && v.1 + 3 > tag) {
+        if (13. ..17.5).contains(&h) {
             wenn(true, Sache::Fremder(Fremd::Spielmann));
             wenn(self.leute.iter().any(|m| m.krank), Sache::Fremder(Fremd::Bader));
             wenn(self.rang >= Rang::Hofdorf, Sache::Fremder(Fremd::Soldat));
             wenn(self.adern.iter().any(|a| a.wissen == crate::gebiet::Wissen::Vielleicht && a.menge > 0), Sache::Fremder(Fremd::Pilger));
             wenn(self.rang >= Rang::Hofdorf && self.verlockung() > 50., Sache::Fremder(Fremd::Gauner));
         }
+        arten
+    }
+    pub fn vorfall_wartet(&self) -> &'static str {
+        if let Some(s) = self.vorfall_sperre() {
+            return s;
+        }
+        if self.geschichten(true).is_empty() {
+            return "Tageszeit oder Rang";
+        }
+        if self.geschichten(false).is_empty() {
+            return "Wiederholungssperre";
+        }
+        "Besetzung oder nächster Versuch"
+    }
+    fn vielleicht(&mut self) {
+        if self.zeit.round() as u64 % 10 != 0 || self.vorfall_sperre().is_some() {
+            return;
+        }
+        let mut arten = self.geschichten(false);
         while !arten.is_empty() {
             let was = arten.swap_remove(self.zufall.unter(arten.len()));
             if self.beginne(was) {
                 return;
             }
         }
-        // Nothing fits: look again in a while, not every second.
-        self.letzter_anlass += 20.;
     }
     /// Lets a story begin at once if there is somebody for it.
     pub fn beginne(&mut self, was: Sache) -> bool {
@@ -530,7 +563,13 @@ impl Welt {
                 laeuft(self, 2.);
                 let neben = self.daneben_stehen(v.ort);
                 let wer = self.helfer(v.ort, &[v.mensch]).first().copied();
-                let plan = vec![Tun::Geh(neben), Tun::Schau(v.ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Tat(v.id)), Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts), Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts)];
+                let plan = vec![
+                    Tun::Geh(neben),
+                    Tun::Schau(v.ort),
+                    Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Tat(v.id)),
+                    Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts),
+                    Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts),
+                ];
                 if let Some(id) = wer.filter(|&id| self.rufe(id, plan)) {
                     // Two buckets are better than one.
                     if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
@@ -900,4 +939,23 @@ impl Welt {
         self.danke(h, 0.6);
         self.melde(Was::Gesund(name), ort);
     }
+}
+
+#[test]
+fn hoechstens_zwei_geschichten_und_sieben_tage_abstand() {
+    let mut w = Welt::neu(1);
+    w.zeit = 2. * TAG as f64 + 14. * TAG as f64 / 24.;
+    let gast = Sache::Fremder(Fremd::Spielmann);
+    assert!(w.geschichten(false).contains(&gast));
+    w.vorfaelle.push((gast.nummer(), 2));
+    assert!(!w.geschichten(false).iter().any(|a| matches!(a, Sache::Fremder(_))));
+    assert_eq!(w.vorfall_sperre(), None);
+    w.vorfaelle.push((Sache::Nachtsuche.nummer(), 2));
+    assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
+    w.zeit += 6. * TAG as f64;
+    assert!(!w.geschichten(false).contains(&gast));
+    w.zeit += TAG as f64;
+    assert!(w.geschichten(false).contains(&gast));
+    w.vorfaelle.push((gast.nummer(), 9));
+    assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
 }

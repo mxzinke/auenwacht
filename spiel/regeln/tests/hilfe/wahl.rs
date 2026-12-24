@@ -96,15 +96,15 @@ impl Wahl {
     pub fn schau(&mut self, w: &Welt) {
         let grenze = w.zeit.min(self.start + 7200.);
         if let Some(ab) = self.seit {
-            if grenze - ab > 180. && w.zeit < self.start + 7206. {
+            if grenze - ab > 180.001 && w.zeit < self.start + 7206. {
                 if self.luecken.last().is_none_or(|l| l.ab != ab) {
-                    self.luecken.push(Luecke {ab, ..Luecke::default()});
+                    self.luecken.push(Luecke { ab, ..Luecke::default() });
                 }
                 let l = self.luecken.last_mut().unwrap();
-                let grund = w.vorfall.as_ref().map(|v| format!("{:?} {:?}",v.was,v.stand)).unwrap_or_else(|| w.vorfall_sperre().unwrap_or("keine passende Geschichte").to_owned());
+                let grund = w.vorfall.as_ref().map(|v| format!("{:?} {:?}", v.was, v.stand)).unwrap_or_else(|| w.vorfall_wartet().to_owned());
                 if !l.warum.contains(&grund) {
                     if l.warum.is_empty() {
-                        let bau: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| (b.art,w.lage(b.id))).collect();
+                        let bau: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| (b.art, w.lage(b.id))).collect();
                         l.warum = format!("bis {:?}, nach 3 min {:?}, {} Stämme, {} Bretter", REIHE[w.offen], bau, w.bestand(Stamm), w.bestand(Bretter));
                     }
                     l.warum.push_str(&format!(", {grund}"));

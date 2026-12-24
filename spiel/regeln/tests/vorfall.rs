@@ -37,7 +37,9 @@ fn fragt(w: &mut Welt, was: Sache, stunde: f32) -> bool {
 }
 #[test]
 fn jede_geschichte_geht_zu_ende() {
-    let basis = dorf();
+    let mut basis = dorf();
+    // Only the incident under test can start during the observation.
+    basis.ohne_vorfaelle = true;
     let alle = [
         (Sache::Verlaufen, 13.5, 3),
         (Sache::Fremder(Fremd::Spielmann), 14., 2),
@@ -53,60 +55,64 @@ fn jede_geschichte_geht_zu_ende() {
         (Sache::Schlafwandler, 0.2, 2),
         (Sache::Nachtsuche, 0.2, 2),
     ];
-    std::thread::scope(|s| {
-        for (was, stunde, n) in alle {
-            let basis = &basis;
-            s.spawn(move || {
-                // One more than there are answers: silence.
-                for k in 0..=n {
-                    let mut w = basis.clone();
-                    if was == Sache::Fremder(Fremd::Bader) {
-                        w.leute.iter_mut().find(|m| m.tauglich()).unwrap().krank = true;
-                    }
-                    w.taler = 20;
-                    let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
-                    burg.lager[Ware::Bier] += 6;
-                    w.buch.rein[Ware::Bier as usize] += 6;
-                    if was == Sache::Hochzeit {
-                        // A son who has grown up in one family, a daughter in another.
-                        let mut haus = vec![];
-                        for m in w.leute.iter_mut().filter(|m| m.wer == Wer::Kind) {
-                            if haus.len() < 2 && !haus.contains(&m.haushalt) {
-                                haus.push(m.haushalt);
-                                m.wer = if haus.len() == 1 { Wer::Mann } else { Wer::Frau };
+    for gruppe in alle.chunks(4) {
+        std::thread::scope(|s| {
+            for &(was, stunde, n) in gruppe {
+                let basis = &basis;
+                s.spawn(move || {
+                    // One more than there are answers: silence.
+                    for k in 0..=n {
+                        let mut w = basis.clone();
+                        if was == Sache::Fremder(Fremd::Bader) {
+                            w.leute.iter_mut().find(|m| m.tauglich()).unwrap().krank = true;
+                        }
+                        w.taler = 20;
+                        let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
+                        burg.lager[Ware::Bier] += 6;
+                        w.buch.rein[Ware::Bier as usize] += 6;
+                        if was == Sache::Hochzeit {
+                            // A son who has grown up in one family, a daughter in another.
+                            let mut haus = vec![];
+                            for m in w.leute.iter_mut().filter(|m| m.wer == Wer::Kind) {
+                                if haus.len() < 2 && !haus.contains(&m.haushalt) {
+                                    haus.push(m.haushalt);
+                                    m.wer = if haus.len() == 1 { Wer::Mann } else { Wer::Frau };
+                                }
                             }
                         }
-                    }
-                    assert!(fragt(&mut w, was, stunde), "{was:?} kommt nicht zustande");
-                    let v = w.vorfall.clone().unwrap();
-                    let (taler, koepfe) = (w.taler, w.dorf().count());
-                    if k < n {
-                        assert!(w.befehl(Befehl::Entscheide(k)).is_ok(), "{was:?}: Antwort {k} geht nicht");
-                    }
-                    let mut gemeinsam = false;
-                    for i in 0..(0.9 * TAG / SCHRITT) as usize {
-                        w.schritt();
-                        gemeinsam |= w.leute.iter().filter(|m| m.haltung == Haltung::Umarmen).count() == 2;
-                        if i % 300 == 0 {
-                            w.bilanz().unwrap_or_else(|e| panic!("{was:?}/{k}: {e}"));
+                        assert!(fragt(&mut w, was, stunde), "{was:?} kommt nicht zustande");
+                        let v = w.vorfall.clone().unwrap();
+                        let (taler, koepfe) = (w.taler, w.dorf().count());
+                        if k < n {
+                            assert!(w.befehl(Befehl::Entscheide(k)).is_ok(), "{was:?}: Antwort {k} geht nicht");
+                        }
+                        let mut gemeinsam = false;
+                        for i in 0..(0.9 * TAG / SCHRITT) as usize {
+                            w.schritt();
+                            gemeinsam |= w.leute.iter().filter(|m| m.haltung == Haltung::Umarmen).count() == 2;
+                            if i % 300 == 0 {
+                                w.bilanz().unwrap_or_else(|e| panic!("{was:?}/{k}: {e}"));
+                            }
+                        }
+                        assert!(w.vorfall.as_ref().is_none_or(|x| x.id != v.id), "{was:?}/{k} endet nicht: {:?}", w.vorfall);
+                        assert!(w.dorf().all(|m| !m.schlaf));
+                        match (was, k) {
+                            (Sache::Verlaufen, 0 | 2) => assert!(gemeinsam, "{k}: niemand nimmt das Kind in den Arm"),
+                            (Sache::Fund, 0) => assert!(w.taler >= taler + 4),
+                            (Sache::Fremder(Fremd::Soldat), 0) => assert!(w.dorf().count() > koepfe),
+                            (Sache::Fremder(Fremd::Gauner), 0) => {
+                                assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Schleicher | welt::Was::Diebstahl(..) | welt::Was::Erwischt(..))))
+                            }
+                            (Sache::Hochzeit, 0) => assert!(w.geschichte.feste > basis.geschichte.feste),
+                            _ => {}
+                        }
+                        // Strangers go their way.
+                        if was != Sache::Fremder(Fremd::Gauner) {
+                            assert!(!w.leute.iter().any(|m| m.rolle == Rolle::Fremder && m.id == v.mensch) || k == 0, "{was:?}/{k}: der Fremde steht noch da");
                         }
                     }
-                    assert!(w.vorfall.as_ref().is_none_or(|x| x.id != v.id), "{was:?}/{k} endet nicht: {:?}", w.vorfall);
-                    assert!(w.dorf().all(|m| !m.schlaf));
-                    match (was, k) {
-                        (Sache::Verlaufen, 0 | 2) => assert!(gemeinsam, "{k}: niemand nimmt das Kind in den Arm"),
-                        (Sache::Fund, 0) => assert!(w.taler >= taler + 4),
-                        (Sache::Fremder(Fremd::Soldat), 0) => assert!(w.dorf().count() > koepfe),
-                        (Sache::Fremder(Fremd::Gauner), 0) => assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Schleicher | welt::Was::Diebstahl(..) | welt::Was::Erwischt(..)))),
-                        (Sache::Hochzeit, 0) => assert!(w.geschichte.feste > basis.geschichte.feste),
-                        _ => {}
-                    }
-                    // Strangers go their way.
-                    if was != Sache::Fremder(Fremd::Gauner) {
-                        assert!(!w.leute.iter().any(|m| m.rolle == Rolle::Fremder && m.id == v.mensch) || k == 0, "{was:?}/{k}: der Fremde steht noch da");
-                    }
-                }
-            });
-        }
-    });
+                });
+            }
+        });
+    }
 }

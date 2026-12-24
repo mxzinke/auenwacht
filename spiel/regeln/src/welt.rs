@@ -578,7 +578,7 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Ausgang(..) | Was::Koffer(_) | Was::Schuerfer(..)) {
+        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..)) {
             self.anlass();
         }
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });
