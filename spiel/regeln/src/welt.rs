@@ -190,7 +190,7 @@ pub struct Welt {
     #[serde(default)]
     pub(crate) letzter_anlass: f64,
     #[serde(default)]
-    pub(crate) nachtgast: Option<crate::vorfall::Gastbett>,
+    pub nachtgast: Option<crate::vorfall::Gastbett>,
     #[serde(default)]
     pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
