@@ -403,7 +403,7 @@ impl Boden {
                     let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
                     let abstand = if nr >= liste.len() {
                         dx.max(dz) - 0.25
-                    } else if f.art == Belag::Hof {
+                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                         let ecke = f.mass[0].min(f.mass[1]) * 0.37;
                         let (x, z) = (dx + ecke, dz + ecke);
                         let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
@@ -413,7 +413,8 @@ impl Boden {
                     };
                     let p = &mut d[(j * B + i) * 4..][..4];
                     let decke = ((0.45 - abstand) * 340.) as u8;
-                    if decke <= p[0] {
+                    let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
+                    if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| self.rinne([q[0] + d[0], q[1] + d[1]])) {
                         continue;
                     }
                     let (beet, kies) = match f.art {
@@ -421,11 +422,11 @@ impl Boden {
                         Belag::Bruch => (0, 255),
                         Belag::Weide => (0, 0),
                         Belag::Markt => (0, 75),
-                        Belag::Hof => (0, 0),
+                        Belag::Hof | Belag::Gasse => (0, 0),
                     };
                     let rille = if beet > 0 {
                         ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
-                    } else if f.art == Belag::Hof {
+                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                         ((1. - abstand.abs() * 1.62) * 168.) as u8
                     } else {
                         0

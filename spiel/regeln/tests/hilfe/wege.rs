@@ -1,5 +1,6 @@
 //! Three councils. One order every twenty seconds, at most one new site a minute.
 mod bitte;
+mod wehrbau;
 use regeln::{
     Art::*,
     Ware::*,
@@ -135,10 +136,10 @@ impl Rat {
                 }
             }
         }
-        if let Some(b) = bitte::hauptstrasse(w) {
+        if let Some(b) = bitte::hauptstrasse(w).or_else(|| wehrbau::naechster(w, 2)) {
             return Some(b);
         }
-        let offen = w.bauten.iter().filter(|b| !b.fertig() && b.art != Art::Weg).count();
+        let offen = w.bauten.iter().filter(|b| !b.fertig() && b.art != Art::Weg && !b.art.wehr()).count();
         if offen >= 2 {
             return None;
         }

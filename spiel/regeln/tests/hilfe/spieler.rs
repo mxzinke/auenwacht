@@ -1,17 +1,24 @@
 //! A stand-in for the player, for tests and long runs.
 mod bitte;
+mod wehrbau;
 use regeln::*;
 
 // Only this player builds. Until a house is added, finished or removed, and
 // as long as the borders stay put, the same spiral gives the same answer.
-#[derive(Default)]
 pub struct Suche {
+    /// 0 leaves the village open, 1 stops at the palisade.
+    pub mauern: u8,
     stand: (Vec<(u32, bool)>, Vec<bool>),
     vergebens: [Vec<Art>; 4],
 }
+impl Default for Suche {
+    fn default() -> Self {
+        Self { mauern: 2, stand: Default::default(), vergebens: Default::default() }
+    }
+}
 /// A player without much cleverness, to see whether the numbers hold.
 fn spiele(w: &mut Welt, suche: &mut Suche) {
-    let offen = w.bauten.iter().filter(|b| !b.fertig() && b.art != Art::Weg).count();
+    let offen = w.bauten.iter().filter(|b| !b.fertig() && b.art != Art::Weg && !b.art.wehr()).count();
     // Looks for a place once every half minute; that takes long.
     if offen >= 2 || (w.zeit / 10.).round() as u64 % 3 != 0 {
         return;
@@ -69,7 +76,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         wunsch.insert(0, Acker);
     }
     // When the valley is full, new land.
-    if w.erlaubt(Vorposten) && w.tag() > 14 && zahl(Vorposten) == 0 {
+    let eng = [Wohnhaus, Holzfaeller, Acker].iter().any(|a| suche.vergebens.iter().all(|v| v.contains(a))) && w.bauten.iter().all(|b| b.art != Vorposten || b.fertig());
+    if w.erlaubt(Vorposten) && w.tag() > 14 && (zahl(Vorposten) == 0 || eng) {
         wunsch.push(Vorposten);
     }
     if let Some(b) = bitte::hauptstrasse(w) {
@@ -126,6 +134,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
 /// Everything a player does besides building.
 pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     if let Some(b) = bitte::einloesen(w) {
+        let _ = w.befehl(b);
+    } else if let Some(b) = wehrbau::naechster(w, suche.mauern) {
         let _ = w.befehl(b);
     } else {
         spiele(w, suche);

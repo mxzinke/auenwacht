@@ -19,3 +19,5 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | schrift | [Alegreya](https://github.com/google/fonts/tree/main/ofl/alegreya) von The Alegreya Project Authors und [Source Sans 3](https://github.com/google/fonts/tree/main/ofl/sourcesans3) von Adobe. Vollständige variable TTF aus Google Fonts, SIL OFL 1.1. Die Lizenztexte liegen neben den Schriften. |
 
 Aus den gemalten Rahmen abgeleitet: knopf_an (gewählt), knopf_matt (geht gerade nicht), ring_hell und ring_an (um die runden Bildnisse), griff (Messingknauf der Regler). Der Würfel (knopf/wuerfel) ist per Skript gezeichnet.
+
+Ring, Palisade, Eckturm und Ausbau (knopf/ring, knopf/ausbau, bau/palisade, bau/eckturm) sind per Skript aus den vorhandenen gemalten Symbolen zusammengesetzt.

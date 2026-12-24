@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from gelenke import E
-from tracht import HAUBEN, kleiden, stuecke
+from tracht import DUTT, HAUBEN, kleiden, stuecke
 from stoff import malen
 
 HIER = Path(__file__).resolve().parent
@@ -75,7 +75,7 @@ class Datei:
             if c.shape[1] == 3:
                 c = np.column_stack([np.clip(c, 0, 1), np.ones(len(c))])
             return self.feld(np.round(c * 65535).astype("H"), True)
-        if name == "TEXCOORD_0" and np.min(werte) >= 0 and np.max(werte) <= 1:
+        if name.startswith("TEXCOORD") and np.min(werte) >= 0 and np.max(werte) <= 1:
             return self.feld(np.round(np.asarray(werte) * 65535).astype("H"), True)
         return self.feld(werte)
 
@@ -324,6 +324,39 @@ class Figur:
                         gelenk, w = np.vstack([gelenk, gj]), np.vstack([w, gw])
                         farbe, teil = np.append(farbe, np.full(len(neu), 8, np.uint8)), np.append(teil, np.zeros(len(neu), np.uint8))
                         n += len(neu)
+                if tracht.get("stiefel") and nur == "leib":
+                    # A turned-down cuff ends the boot below the knee.
+                    ecken = 12 if stufe == 0 else 7
+                    profil = np.array([(0.196, 0.004), (0.199, 0.0115), (0.226, 0.0145), (0.231, 0.0105), (0.226, 0.003)])
+                    k, e = np.meshgrid(np.arange(len(profil)), np.arange(ecken + 1), indexing="ij")
+                    wk, hoehe, mehr = e.ravel() * 2 * np.pi / ecken, profil[k.ravel(), 0], profil[k.ravel(), 1]
+                    richtung = np.column_stack([np.sin(wk), 0 * wk, np.cos(wk)])
+                    for seite, wade in ((1, 22), (-1, 26)):
+                        b_ = (teil == 0) & (abs(p[:, 1] - 0.21) < (0.03 if stufe == 0 else 0.07)) & (p[:, 0] * seite > 0.01) & (abs(p[:, 0]) < 0.12)
+                        m = np.array([(p[b_, 0].min() + p[b_, 0].max()) / 2, 0, (p[b_, 2].min() + p[b_, 2].max()) / 2])
+                        r = np.hypot(p[b_, 0] - m[0], p[b_, 2] - m[2]).max()
+                        ring = m + richtung * (r + mehr)[:, None] + np.column_stack([0 * wk, hoehe, 0 * wk])
+                        i = len(p) + (k[:-1, :-1] * (ecken + 1) + e[:-1, :-1]).ravel()
+                        auswahl = np.concatenate([auswahl, np.column_stack([i, i + 1, i + ecken + 1]), np.column_stack([i + 1, i + ecken + 2, i + ecken + 1])])
+                        p, schnitt, normal = np.vstack([p, ring]), np.vstack([schnitt, ring * 2]), np.vstack([normal, richtung])
+                        gelenk = np.vstack([gelenk, np.tile(np.array([wade, 0, 0, 0], np.uint8), (len(wk), 1))])
+                        w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(wk), 1))])
+                        farbe, teil = np.append(farbe, np.full(len(wk), 6, np.uint8)), np.append(teil, np.full(len(wk), nummer_von("shoes"), np.uint8))
+                if art == "frau" and nur != "leib" and "hair" in tracht["teile"] and "gesicht" in tracht and tracht["person"] in DUTT and not rolle:
+                    # The bun: a small knot of hair at the back of the crown.
+                    haar = p[teil == nummer_von("hair")]
+                    m = np.array([0, haar[:, 1].max() - 0.014, haar[:, 2].min() + 0.012])
+                    reihen, ecken = (6, 10) if stufe == 0 else (4, 7)
+                    k, e = np.meshgrid(np.arange(reihen + 1), np.arange(ecken + 1), indexing="ij")
+                    wk, hk = e.ravel() * 2 * np.pi / ecken, k.ravel() * np.pi / reihen
+                    r = np.column_stack([np.sin(hk) * np.cos(wk), np.cos(hk), np.sin(hk) * np.sin(wk)])
+                    knoten = m + r * [0.027, 0.023, 0.024] * (1 + 0.06 * np.sin(wk * 3 + hk * 4))[:, None]
+                    i = len(p) + (k[:-1, :-1] * (ecken + 1) + e[:-1, :-1]).ravel()
+                    auswahl = np.concatenate([auswahl, np.column_stack([i, i + 1, i + ecken + 1]), np.column_stack([i + 1, i + ecken + 2, i + ecken + 1])])
+                    p, schnitt, normal = np.vstack([p, knoten]), np.vstack([schnitt, knoten * 2]), np.vstack([normal, r])
+                    gelenk = np.vstack([gelenk, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(r), 1))])
+                    w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(r), 1))])
+                    farbe, teil = np.append(farbe, np.full(len(r), 1, np.uint8)), np.append(teil, np.full(len(r), nummer_von("hair"), np.uint8))
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)

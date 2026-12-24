@@ -16,6 +16,8 @@ from geraete import AUSLAGE, ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
 from helfen import EIMER, FREI, HAENGT, LATERNE, eimer, faust, flach
 from pruefen import pruefen
+from ramme import RAMME
+from tracht import grundfarben
 from tiere import tiere
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL
 from tragen import last as ladung
@@ -55,7 +57,7 @@ KIND.update(AUCH_KIND)
 
 
 def anschluss(f, name):
-    if name in DIEB and f.art != "mann":
+    if (name in DIEB or name in RAMME) and f.art != "mann":
         return
     if name not in KIND and f.art == "kind":
         return
@@ -814,6 +816,13 @@ class Pose:
                     pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
             if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
+        if self.name in RAMME:
+            # The fist follows the forearm along the swing.
+            pol = np.array([s * 1.1, -0.7, -0.6])
+            for _ in range(6):
+                self.ik(b, ende, pol)
+                hand = rahmen(self.p[h] - self.p[b + 1], Z - s * 0.6 * X) @ basis.T
+                ende = ziel - hand @ ort
         self.ik(b, ende, pol)
         if r is None:
             if self.name in ESSEN and s < 0:
@@ -1006,6 +1015,7 @@ def bauen():
             "fisch": "+X Kopf, +Y Rücken",
         },
         clips=clips,
+        farben=grundfarben(),
     )
     (ZIEL / "clips.json").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n")
 

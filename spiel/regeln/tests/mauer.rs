@@ -1,0 +1,322 @@
+//! Palisade, wall and gates: they close, they open, they are built, broken and mended.
+use regeln::leute::{Rolle, Tun};
+use regeln::*;
+
+fn schritte(w: &mut Welt, sekunden: f32) {
+    for _ in 0..(sekunden * 10.) as usize {
+        w.schritt();
+    }
+}
+/// A young village with a finished ring of this stage around it.
+fn umringt(saat: u64, stufe: u8) -> Welt {
+    let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = true;
+    w.wehr_frei = true;
+    let p = w.ring_vorschlag().unwrap();
+    let z = w.zug_hin(&p, true, stufe);
+    assert!(z.zu && z.nein.is_none(), "Saat {saat}: {:?}", z.nein);
+    w.schritt();
+    w
+}
+/// Two guards or more, with their weapons.
+fn bewacht(w: &mut Welt, n: usize) -> u32 {
+    let t = (0..900)
+        .find_map(|k| {
+            let (r, a) = (6. + (k as f32).sqrt(), k as f32 * 2.399);
+            let o = [r * a.sin(), -14. + r * a.cos()];
+            (w.land.y(o) > 0.5 && !w.bauten.iter().any(|b| b.drin(o, 4.)) && w.drinnen(o)).then_some(o)
+        })
+        .unwrap();
+    let id = w.stelle_hin(Art::Wachturm, t, 0.);
+    w.bau_mut(id).unwrap().lager[Ware::Waffen] = n as u16;
+    w.buch.rein[Ware::Waffen as usize] += n as i64;
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(n).collect();
+    for m in w.leute.iter_mut().filter(|m| ids.contains(&m.id)) {
+        (m.arbeit, m.fest) = (Some(id), true);
+    }
+    id
+}
+
+#[test]
+fn der_vorschlag_schliesst_sich() {
+    for saat in 0..6 {
+        let mut w = Welt::neu(saat);
+        w.wehr_frei = true;
+        w.schritt();
+        let p = w.ring_vorschlag().unwrap();
+        let z = w.zug(&p, true, &w.wege_hinaus());
+        assert!(z.zu && z.nein.is_none(), "Saat {saat}");
+        assert!(z.stuecke.iter().any(|s| s.art == Art::Tor));
+        // Every piece begins where the one before ends.
+        let v: Vec<_> = z.stuecke.iter().filter(|s| s.art != Art::Eckturm).collect();
+        for (a, b) in v.iter().zip(v.iter().cycle().skip(1)) {
+            assert!(abstand(a.b, b.a) < 0.02, "Saat {saat}: Lücke {:?} {:?}", a.b, b.a);
+        }
+        w.zug_hin(&p, true, 0);
+        assert!(w.ring.zu);
+        for b in w.bauten.iter().filter(|b| matches!(b.art, Art::Wohnhaus | Art::Lager | Art::Burg)) {
+            assert!(w.drinnen(b.tuer()), "{:?} steht draußen", b.art);
+        }
+        assert!(!w.drinnen(w.eingang()));
+    }
+}
+#[test]
+fn wer_eine_mauer_ohne_tor_baut_bekommt_eine_pforte() {
+    let mut w = umringt(2, 0);
+    let tore: Vec<u32> = w.bauten.iter().filter(|b| b.art == Art::Tor).map(|b| b.id).collect();
+    for t in tore {
+        let (a, b, ort, dreh) = {
+            let b = w.bau(t).unwrap();
+            let x = b.wehr.as_ref().unwrap();
+            (x.a, x.b, b.ort, b.dreh)
+        };
+        let _ = (ort, dreh);
+        w.bauten.retain(|b| b.id != t);
+        w.zug_hin(&[a, b], false, 0);
+    }
+    // Two corners make a wall, and the wall would shut everybody in.
+    w.nach_dem_laden();
+    let pforten = w.bauten.iter().filter(|b| b.wehr.as_ref().is_some_and(|x| x.pforte)).count() + w.bauten.iter().filter(|b| b.art == Art::Tor).count();
+    assert!(pforten >= 1);
+    assert!(w.wege_hinaus().len() >= 1, "Niemand kommt mehr hinaus");
+}
+#[test]
+fn der_holzfaeller_bekommt_eine_tuer() {
+    let mut pforten = 0;
+    for saat in 0..4 {
+        let mut w = umringt(saat, 0);
+        // A hut right behind the wall, as far from the gates as it goes.
+        let tore: Vec<Ort> = w.bauten.iter().filter(|b| b.art == Art::Tor).map(|b| b.ort).collect();
+        let weit = |p: Ort| tore.iter().map(|t| abstand(*t, p)).fold(f32::MAX, f32::min);
+        let wo = w.bauten.iter().filter(|b| b.art == Art::Mauer).map(|b| b.welt([0., -7.])).filter(|p| w.drinnen(*p) && w.bauten.iter().all(|b| !b.drin(*p, 4.))).max_by(|a, b| weit(*a).total_cmp(&weit(*b)));
+        let Some(p) = wo else { continue };
+        w.stelle_hin(Art::Holzfaeller, p, 0.);
+        schritte(&mut w, TAG * 1.2);
+        assert!(w.ring.zu, "Saat {saat}: Die Tür steht dem Ring im Weg");
+        let n = w.bauten.iter().filter(|b| b.wehr.as_ref().is_some_and(|x| x.pforte)).count();
+        assert!(n <= 4);
+        pforten += n;
+    }
+    assert!(pforten > 0, "Alle laufen außen herum");
+}
+#[test]
+fn nachts_klopft_man_und_wird_eingelassen() {
+    let mut w = umringt(1, 0);
+    while w.stunde() < 21.5 {
+        w.schritt();
+    }
+    let zu = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Tor).all(|b| b.wehr.as_ref().unwrap().offen < 0.05);
+    assert!(zu(&w), "Die Tore stehen nachts offen");
+    let ziel = w.bauten[0].tuer();
+    let draussen = w.eingang();
+    let i = w.leute.iter().position(|m| m.tauglich()).unwrap();
+    let id = w.leute[i].id;
+    let m = &mut w.leute[i];
+    (m.ort, m.drin) = (draussen, None);
+    m.pfad.clear();
+    m.plan = [Tun::Geh(ziel)].into();
+    let (mut geklopft, mut offen, mut drin) = (false, false, false);
+    for _ in 0..3000 {
+        w.schritt();
+        let m = w.wer(id).unwrap();
+        geklopft |= m.haltung == Haltung::Klopfen;
+        offen |= w.bauten.iter().any(|b| b.art == Art::Tor && b.wehr.as_ref().unwrap().offen >= ring::SPALT);
+        if w.drinnen(m.ort) {
+            drin = true;
+            break;
+        }
+    }
+    assert!(geklopft && offen && drin, "geklopft {geklopft} offen {offen} drin {drin}");
+    schritte(&mut w, 25.);
+    assert!(zu(&w), "Hinter ihm bleibt es offen");
+}
+#[test]
+fn das_dorf_lebt_im_ring_weiter() {
+    // The same week with and without a ring: nobody is locked out, no work stands still.
+    let woche = |mut w: Welt| {
+        let mut spaet = 0;
+        while w.tag() < 3 {
+            w.schritt();
+            if w.stunde() > 2. && w.stunde() < 2.01 {
+                spaet = spaet.max(w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none()).count());
+            }
+        }
+        w.bilanz().unwrap();
+        (spaet, w.geschichte.gemacht.iter().sum::<u32>(), w.leute.iter().filter(|m| m.haltung == Haltung::Klopfen && m.seit > 20.).count())
+    };
+    let mut frei = Welt::neu(3);
+    frei.ohne_vorfaelle = true;
+    let huette = |w: &mut Welt| {
+        // Woodcutters work far out, behind the wall.
+        let o = (0..2000)
+            .find_map(|k| {
+                let (r, a) = (62. + (k / 40) as f32, k as f32 * 0.157);
+                let o = [r * a.sin(), -14. + r * a.cos()];
+                w.pruefe(Art::Forsthuette, o, 0.).is_ok().then_some(o)
+            })
+            .unwrap();
+        w.stelle_hin(Art::Forsthuette, o, 0.);
+        w.offen = 5;
+        let (p, d) = w.anbauplaetze(Art::Holzfaeller)[0];
+        w.stelle_hin(Art::Holzfaeller, p, d);
+    };
+    huette(&mut frei);
+    let mut ring = umringt(3, 0);
+    huette(&mut ring);
+    let (a, b) = (woche(frei), woche(ring));
+    println!("frei {a:?} Ring {b:?}");
+    assert!(b.0 <= a.0 + 1 && b.2 == 0, "{b:?} statt {a:?}");
+    assert!(b.1 * 10 >= a.1 * 8, "Im Ring schafft das Dorf {} statt {}", b.1, a.1);
+}
+#[test]
+fn die_mauer_waechst_und_schuetzt_dabei() {
+    let mut w = Welt::neu(4);
+    w.ohne_vorfaelle = true;
+    w.wehr_frei = true;
+    w.offen = 11;
+    w.rang = wunsch::Rang::Dorf;
+    let lager = w.bauten[1].id;
+    for (x, n) in [(Ware::Stamm, 130), (Ware::Bretter, 60), (Ware::Stein, 260), (Ware::Kohl, 200), (Ware::Brennholz, 100)] {
+        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    w.schritt();
+    let p = w.ring_vorschlag().unwrap();
+    let tage = w.zug(&p, true, &w.wege_hinaus()).tage;
+    w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
+    let start = w.zeit;
+    while !w.ring.zu && w.tag() < 14 {
+        w.schritt();
+    }
+    let gebraucht = ((w.zeit - start) / TAG as f64) as f32;
+    println!("geschätzt {tage:.1} Tage, gebraucht {gebraucht:.1}");
+    assert!(w.ring.zu, "{} Stücke offen", w.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt < 1.).count());
+    assert!(gebraucht < tage * 2. && tage < gebraucht * 2.5);
+    w.bilanz().unwrap();
+    let (stufe, preis, _) = w.ausbau().unwrap();
+    assert_eq!(stufe, 1);
+    assert!(preis[Ware::Stein] > 60);
+    w.befehl(Befehl::Ausbau).unwrap();
+    let ab = w.tag();
+    while w.wehrstufe() == 0 && w.tag() < ab + 25 {
+        w.schritt();
+        assert!(w.ring.zu, "Beim Ausbau klafft ein Loch");
+    }
+    println!("Stein nach {} Tagen", w.tag() - ab);
+    assert_eq!(w.wehrstufe(), 1);
+    w.bilanz().unwrap();
+    // A save in the middle of it all stays what it was.
+    let text = w.speichern();
+    let x = Welt::laden(&text).unwrap();
+    assert!(x.ring.zu && x.wehrstufe() == 1);
+}
+#[test]
+fn schaden_wird_ausgebessert() {
+    let mut w = umringt(5, 0);
+    let t = w.bauten.iter().find(|b| b.art == Art::Tor).unwrap().id;
+    let x = w.bau_mut(t).unwrap().wehr.as_mut().unwrap();
+    (x.schaden, x.bruch) = (1., true);
+    w.nach_dem_laden();
+    assert!(!w.ring.zu, "Ein eingeschlagenes Tor hält niemanden auf");
+    while w.tag() < 3 && w.bau(t).unwrap().wehr.as_ref().unwrap().schaden > 0. {
+        w.schritt();
+    }
+    assert!(w.ring.zu && w.bau(t).unwrap().wehr.as_ref().unwrap().schaden <= 0.);
+    w.bilanz().unwrap();
+}
+/// What a band gets away with, and who dies: without a wall, with one, with guards on it.
+#[derive(Default, Debug)]
+struct Ausgang {
+    beute: u32,
+    tote: u32,
+    raeuber: u32,
+    bruch: u32,
+    abgezogen: u32,
+}
+fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang {
+    let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = true;
+    w.wehr_frei = true;
+    if let Some(s) = stufe {
+        let p = w.ring_vorschlag().unwrap();
+        w.zug_hin(&p, true, s);
+        w.schritt();
+    }
+    let lager = w.bauten[1].id;
+    for (x, n) in [(Ware::Wein, 12), (Ware::Tuch, 12)] {
+        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    if wachen > 0 {
+        if stufe.is_none() {
+            let id = w.stelle_hin(Art::Wachturm, [26., 6.], 0.);
+            w.bau_mut(id).unwrap().lager[Ware::Waffen] = wachen as u16;
+            w.buch.rein[Ware::Waffen as usize] += wachen as i64;
+            let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(wachen).collect();
+            w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
+        } else {
+            bewacht(&mut w, wachen);
+        }
+    }
+    while w.stunde() < 23. {
+        w.schritt();
+    }
+    let e = w.eingang();
+    w.ueberfall(e, koepfe);
+    let tote = w.geschichte.tote;
+    let vorher = w.gemeldet;
+    schritte(&mut w, 420.);
+    w.bilanz().unwrap();
+    let mut a = Ausgang { tote: w.geschichte.tote - tote, ..Default::default() };
+    for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
+        match &m.was {
+            welt::Was::Diebstahl(_, n) => a.beute += *n as u32,
+            welt::Was::Bruch(_) => a.bruch += 1,
+            welt::Was::Abgezogen(_) => a.abgezogen += 1,
+            _ => {}
+        }
+    }
+    a.raeuber = koepfe as u32 - w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).count() as u32;
+    assert!(w.leute.iter().all(|m| m.hoch == 0. || w.ist_wache(m)), "Jemand hängt an der Mauer");
+    a
+}
+#[test]
+fn eine_mauer_lohnt_sich() {
+    let summe = |stufe, wachen, koepfe| {
+        (0..5).map(|s| angriff(s, stufe, wachen, koepfe)).fold(Ausgang::default(), |a, b| Ausgang {
+            beute: a.beute + b.beute,
+            tote: a.tote + b.tote,
+            raeuber: a.raeuber + b.raeuber,
+            bruch: a.bruch + b.bruch,
+            abgezogen: a.abgezogen + b.abgezogen,
+        })
+    };
+    let klein = (summe(None, 0, 3), summe(Some(0), 0, 3));
+    println!("drei Räuber, keine Wache: ohne {:?}\n  Palisade {:?}", klein.0, klein.1);
+    assert!(klein.0.beute > 0 && klein.1.beute == 0 && klein.1.abgezogen == 5);
+    // A wall that nobody mans only takes them longer.
+    let leer = [0, 1].map(|s| summe(Some(s), 0, 6));
+    println!("sechs Räuber, keine Wache: {leer:?}");
+    assert!(leer[0].bruch > 0);
+    let ohne = summe(None, 4, 6);
+    let holz = summe(Some(0), 4, 6);
+    let stein = summe(Some(1), 4, 6);
+    println!("sechs Räuber, vier Wachen:\n  ohne {ohne:?}\n  Palisade {holz:?}\n  Stein {stein:?}");
+    assert!(holz.beute <= ohne.beute && stein.beute <= holz.beute);
+    assert!(stein.tote <= ohne.tote);
+}
+#[test]
+fn alte_mauern_bleiben_aus_stein() {
+    let mut w = Welt::neu(7);
+    w.wehr_frei = true;
+    w.stelle_hin(Art::Mauer, [30., 20.], 0.);
+    let mut v: serde_json::Value = serde_json::from_str(&w.speichern()).unwrap();
+    v["fassung"].take();
+    v.as_object_mut().unwrap().remove("fassung");
+    for b in v["bauten"].as_array_mut().unwrap() {
+        b.as_object_mut().unwrap().remove("wehr");
+    }
+    let w = Welt::laden(&v.to_string()).unwrap();
+    let b = w.bauten.iter().find(|b| b.art == Art::Mauer).unwrap();
+    assert!(b.stufe == 1 && b.haelt() && w.wehrziel == 1);
+}

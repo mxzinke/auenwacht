@@ -224,6 +224,7 @@ impl Ton {
                 "schild" => (["shield", "sword"][(self.zufall() * 2.) as usize % 2], 0.85),
                 "wunde" => ("boltHit", 0.8),
                 "baum" => ("thud", 1.),
+                "ramme" => ("thud", 1.3),
                 "eimer" => ("splash", 0.3),
                 "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),

@@ -23,6 +23,15 @@ pub enum Befehl {
     },
     /// The stones of this stretch come out again.
     Rueckbau(Vec<Ort>),
+    /// A wall along these corners, with its towers and gates; perhaps closed to a ring.
+    Zug {
+        punkte: Vec<Ort>,
+        zu: bool,
+    },
+    /// The next stage for the whole wall.
+    Ausbau,
+    /// Takes back what is staked out; if all of the wall stands, all of it goes.
+    MauerWeg,
     /// The castle gets its next part.
     Burg,
     Abriss(u32),
@@ -75,6 +84,11 @@ impl Welt {
     }
     fn ausfuehren(&mut self, b: Befehl) -> Result<(), Nein> {
         match b {
+            // A gate goes into the wall that is there.
+            Befehl::Bau { art: Art::Tor, ort, .. } if self.tor_moeglich(ort).is_some() => return self.tor_setzen(ort),
+            Befehl::Zug { punkte, zu } => return self.zug_bauen(&punkte, zu),
+            Befehl::Ausbau => return self.ausbauen(),
+            Befehl::MauerWeg => return self.mauer_weg(),
             Befehl::Bau { art, ort, dreh } => {
                 let an = self.pruefe(art, ort, dreh)?;
                 self.setze(art, ort, dreh, an, false);

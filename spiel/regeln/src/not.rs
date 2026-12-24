@@ -230,7 +230,7 @@ impl Welt {
             if tag.saturating_sub(self.geschichte.letzter_ueberfall) < 3 && self.geschichte.letzter_ueberfall > 0 {
                 g.push((Grund::Angst, -0.2));
             }
-            if self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
+            if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
                 g.push((Grund::Sicher, 0.15));
             }
             if h.zank > 0. {
@@ -495,6 +495,9 @@ impl Welt {
     pub fn eingang(&self) -> Ort {
         let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
         nah(crate::markt::STRASSE).unwrap_or([0., 40.])
+    }
+    pub(crate) fn eingang_roh(&self) -> Ort {
+        crate::markt::STRASSE
     }
     /// Families without a roof move into finished houses.
     pub(crate) fn einziehen(&mut self) {

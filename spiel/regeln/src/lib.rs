@@ -15,6 +15,8 @@ pub mod nacht;
 pub mod nachtleben;
 pub mod not;
 mod platz;
+pub mod ring;
+pub mod streife;
 pub mod strasse;
 pub mod trage;
 pub mod vorfall;

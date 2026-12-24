@@ -67,6 +67,34 @@ impl Zeichen {
         let p: Vec<Ort> = (0..n).map(|k| k as f32 / n as f32 * std::f32::consts::TAU).map(|w| [ort[0] + r * w.sin(), ort[1] + r * w.cos()]).collect();
         self.band(welt, &p, breit, farbe, true);
     }
+    /// A veil that stands on the ground from a to b, thinner towards the top.
+    pub fn vorhang(&mut self, welt: &Welt, a: Ort, b: Ort, hoch: f32, farbe: Color) {
+        let n = (regeln::abstand(a, b) / 1.2).ceil().max(1.) as usize;
+        let p: Vec<Ort> = (0..=n).map(|i| i as f32 / n as f32).map(|t| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]).collect();
+        self.schleier(welt, &p, hoch, farbe);
+        self.band(welt, &p, 1.3, Color { a: farbe.a * 0.55, ..farbe }, false);
+    }
+    /// The same round a tower.
+    pub fn trommel(&mut self, welt: &Welt, o: Ort, r: f32, hoch: f32, farbe: Color) {
+        let p: Vec<Ort> = (0..=18).map(|k| k as f32 / 18. * std::f32::consts::TAU).map(|w| [o[0] + r * w.sin(), o[1] + r * w.cos()]).collect();
+        self.schleier(welt, &p, hoch, farbe);
+        self.band(welt, &p, 0.3, farbe, false);
+    }
+    fn schleier(&mut self, welt: &Welt, punkte: &[Ort], hoch: f32, farbe: Color) {
+        // Foot, top and the bright edge above.
+        for (u, o, a, b) in [(0., hoch, 0.75, 0.35), (hoch, hoch + 0.2, 1., 1.)] {
+            let start = self.ort.len() as i32;
+            for p in punkte {
+                let y = welt.land.y(*p).max(0.) + 0.05;
+                self.ort.extend([Vector3::new(p[0], y + u, p[1]), Vector3::new(p[0], y + o, p[1])]);
+                self.farbe.extend([Color { a: farbe.a * a, ..farbe }, Color { a: farbe.a * b, ..farbe }]);
+            }
+            for i in 0..punkte.len() as i32 - 1 {
+                let q = start + 2 * i;
+                self.index.extend([q, q + 1, q + 2, q + 2, q + 1, q + 3]);
+            }
+        }
+    }
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
         self.rahmen(welt, ort, dreh, mass, 0.16, farbe);
     }

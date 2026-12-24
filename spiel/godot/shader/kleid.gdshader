@@ -4,10 +4,13 @@ uniform sampler2D tuch : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap,repeat_enable;
 global uniform float tageslicht;
 instance uniform float blass=0.;
+// The dye of this one person, for the cloth on top and the one below, as a factor on the painted colour.
+instance uniform vec3 farbe_oben=vec3(1.);
+instance uniform vec3 farbe_unten=vec3(1.);
 global uniform vec3 sonnenlicht;
 
 void fragment() {
-    vec3 c=texture(tuch,UV).rgb*COLOR.rgb;
+    vec3 c=texture(tuch,UV).rgb*COLOR.rgb*mix(vec3(1.),farbe_oben,UV2.x)*mix(vec3(1.),farbe_unten,UV2.y);
     // Washed out and a little dusty.
     float grau=dot(c,vec3(.3,.5,.2));
     c=mix(c,mix(c,vec3(1.04,.97,.86)*(grau*.9+.03),.62),blass);

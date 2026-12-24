@@ -13,6 +13,7 @@ impl Welt {
             x.id != 0
                 && x.id != wer
                 && !x.fort
+                && x.hoch <= 0.
                 && x.tot.is_none()
                 && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort)
                     || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z))))
@@ -235,6 +236,7 @@ pub(crate) struct Weg<'a> {
     pub land: &'a mut crate::Land,
     pub karte: &'a crate::weg::Karte,
     pub verkehr: &'a Verkehr,
+    pub tore: &'a [crate::ring::Torzu],
     pub vor: &'a [Mensch],
     pub nach: &'a [Mensch],
     /// How muddy the bare ground is.

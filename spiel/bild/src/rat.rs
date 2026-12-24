@@ -87,7 +87,7 @@ pub fn wofuer(a: Art) -> Zeichen {
         Taverne | Braukeller => ("grund", "keinbier".into()),
         Vorposten => ("knopf", "karte".into()),
         Wachturm => ("grund", "unbewacht".into()),
-        Mauer | Tor => ("grund", "angst".into()),
+        Mauer | Tor | Eckturm => ("grund", "angst".into()),
         Salzerei => warenbild(Ware::Salzfisch),
         Keller => ("grund", "hunger".into()),
         Weide => warenbild(Ware::Wolle),
@@ -113,7 +113,7 @@ fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
 }
 /// Takes a house into the hand.
 pub fn baue(a: Art) -> Wunsch {
-    Wunsch::Modus(if a.reihe() { Modus::Reihe(a) } else { Modus::Bau(a) })
+    Wunsch::Modus(crate::tafel::werkzeug(a))
 }
 fn neubau(a: Art, eilt: bool) -> Rat {
     Rat { text: texte::vogt(a).into(), warum: wofuer(a), was: hausbild(a), art: Some(a), tu: baue(a), eilt }
@@ -221,6 +221,40 @@ fn geld(welt: &Welt) -> Option<Rat> {
         eilt: false,
     })
 }
+/// The wall, one step at a time: the ring, a hole in it, stone, a roof on top.
+fn mauer(welt: &Welt) -> Option<Rat> {
+    let angst = ("grund", "angst".to_string());
+    let rat = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: angst.clone(), was, art: None, tu, eilt: false });
+    let (steht, alle) = welt.wehrfortschritt();
+    if let Some(b) = welt.bauten.iter().find(|b| b.wehr.as_ref().is_some_and(|w| w.bruch)) {
+        let stoff = if b.stufe == 0 { Ware::Stamm } else { Ware::Stein };
+        if welt.bestand(stoff) == 0 {
+            return abhilfe(welt, stoff, 4, 1).map(|r| Rat { text: format!("In der Mauer ist ein Loch, und zum Flicken fehlt {}. {}", stoff.name(), r.text), warum: angst.clone(), eilt: true, ..r });
+        }
+        return None;
+    }
+    if welt.ring_fehlt() {
+        // Roofs come before points.
+        let kann = welt.erlaubt(Art::Mauer) && alle == 0 && welt.bestand(Ware::Stamm) >= 16 && welt.dorf().count() >= 24;
+        return kann.then(|| Rat { was: ("knopf", "ring".into()), ..neubau(Art::Mauer, false) });
+    }
+    if steht < alle {
+        return None;
+    }
+    if !welt.ring.zu {
+        return rat(heute(welt, &["Der Ring hat noch ein Loch. Ich bin gestern viermal durchgelaufen, nur zum Spaß.", "Vorne ein Tor mit drei Riegeln, hinten steht alles offen. Zieh den Ring zu!"]), ("bau", "palisade".into()), Wunsch::Modus(Modus::Zug));
+    }
+    let (stufe, _, _) = welt.ausbau()?;
+    let (was, soll, text) = if stufe == 1 {
+        (Ware::Stein, 20, heute(welt, &["Die Pfähle treiben aus. An einem hängt ein Apfel. Machen wir Stein draus?", "Der Specht sitzt in unserer Mauer und klopft. Mit Stein passiert das nur einmal."]))
+    } else {
+        (Ware::Bretter, 40, heute(welt, &["Der Wache regnet es oben in den Kragen. Ein Dach über den Wehrgang, und sie meckern leiser.", "Oben auf der Mauer zieht es. Die Wache trägt schon drei Hüte. Bretter drüber!"]))
+    };
+    if welt.bestand(was) < soll {
+        return None;
+    }
+    rat(text, ("knopf", "ausbau".into()), Wunsch::Tu(Befehl::Ausbau))
+}
 /// Food for more mouths: whoever makes it already gets company as long as there is room.
 fn essen_her(welt: &Welt) -> Option<Rat> {
     let zahl = |a: Art| welt.bauten.iter().filter(|b| b.art == a).count();
@@ -273,7 +307,7 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = schritt(welt, neu) {
         return r;
     }
-    if let Some(r) = hauptstrasse(welt, false) {
+    if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)) {
         return r;
     }
     // A site that waits for something nobody brings.
@@ -373,6 +407,19 @@ pub fn rat(welt: &Welt) -> Rat {
                 Some(x) => (x.text, rang(r), x.was, None, x.tu),
                 None => ("Die Pflasterer sind dran. Zwei knien, einer zeigt. Der Zeiger bin ich.".into(), rang(r), ("bau", "hauptstrasse".into()), None, Wunsch::Rat),
             },
+            "ring" if !welt.ring_fehlt() => {
+                let (steht, alle) = welt.wehrfortschritt();
+                let text = heute(welt, &["Die Mauer wächst: {i} von {s}. Ich hab mich schon zweimal auf der falschen Seite wiedergefunden.", "{i} von {s} Stücken stehen. Der Rest liegt als gute Absicht im Gras."]);
+                let wo = welt.bauten.iter().find(|b| b.wehr.is_some() && !b.fertig());
+                (text.replace("{i}", &steht.to_string()).replace("{s}", &alle.to_string()), rang(r), ("knopf", "ring".into()), None, wo.map_or(Wunsch::Rat, |b| Wunsch::Wahl(Wahl::Bau(b.id))))
+            }
+            "ring" => (
+                heute(welt, &["Eine Stadt ohne Mauer ist ein Dorf mit Einbildung, sagt der Schreiber. Zieh einen Ring, mit Tor!", "Für „{r}“ will der Schreiber eine Mauer rundum. Mit Tor. Er hat gefragt, ob wir Räuber mögen."]).replace("{r}", r.name()),
+                rang(r),
+                ("knopf", "ring".into()),
+                Some(Art::Mauer),
+                baue(Art::Mauer),
+            ),
             "winter" => ("Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(), rang(r), ("zeit", "winter".into()), None, Wunsch::Blatt(Some(Blatt::Regal))),
             "froh" => {
                 // Straight to the family that sulks most.

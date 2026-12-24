@@ -115,7 +115,9 @@ pub struct Bedingung {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
-        art != Burg && REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art)
+        // Gates and towers come with the wall.
+        let art = if art.wehr() { Mauer } else { art };
+        art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei)
     }
     pub fn naechster_rang(&self) -> Option<Rang> {
         Rang::ALLE.get(self.rang as usize + 1).copied()
@@ -137,7 +139,7 @@ impl Welt {
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
                 b("strasse", self.hauptstrasse_fest(), 0.8),
             ],
-            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
+            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.)],
             None if self.geschichte.frei == 0 => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
@@ -161,6 +163,7 @@ impl Welt {
             self.geschichte.winter_ohne_not = true;
         }
         if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
+            self.wehr_einfuehren();
             self.naechstes_gewerk();
         }
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
@@ -227,8 +230,26 @@ impl Welt {
             self.oeffne();
         }
     }
+    /// After the first bad night somebody wants a fence with points on it.
+    fn wehr_einfuehren(&mut self) {
+        let g = &self.geschichte;
+        let nacht = g.letzter_dieb > 0 || g.letzter_ueberfall > 0;
+        if self.erlaubt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some() {
+            return;
+        }
+        self.wehr_frei = true;
+        self.geschichte.gewerk_seit = self.zeit;
+        let neu = self.meister_fuer(Mauer);
+        self.meister.extend(neu);
+        let ort = self.bauten[0].tuer();
+        self.melde(Was::Neu(Mauer), ort);
+    }
     fn oeffne(&mut self) {
         self.offen += 1;
+        // Whoever has a wall has its gate, and perhaps had both already.
+        while self.offen + 1 < REIHE.len() && (REIHE[self.offen] == Tor || REIHE[self.offen] == Mauer && self.wehr_frei) {
+            self.offen += 1;
+        }
         self.geschichte.gewerk_seit = self.zeit;
         let ort = self.bauten[0].tuer();
         let art = REIHE[self.offen];
