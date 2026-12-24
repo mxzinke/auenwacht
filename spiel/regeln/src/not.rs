@@ -296,6 +296,11 @@ impl Welt {
                     _ => {}
                 }
             }
+            let feld = self.bauten.iter().filter(|b| b.art == Acker && b.reif > 0).max_by_key(|b| b.reif);
+            if let Some(ort) = feld.map(|b| b.ort) {
+                let n = self.bauten.iter().filter(|b| b.art == Acker).map(|b| b.reif).sum();
+                self.melde(Was::Ernte(Korn, n), ort);
+            }
         }
         if j == 0 && self.tag() % 4 == 0 {
             for b in self.bauten.iter_mut().filter(|b| b.art == Weide) {

@@ -21,7 +21,7 @@ impl Rang {
     }
     /// How far down the row of trades this rank reaches.
     fn reicht(self) -> usize {
-        [7, 18, 24, 32, 32][self as usize]
+        [9, 18, 24, 32, 32][self as usize]
     }
 }
 /// The order in which masters come and ask for a place.
