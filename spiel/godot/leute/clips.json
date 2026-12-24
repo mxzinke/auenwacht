@@ -56,6 +56,14 @@
     "zange": "+Z Backen",
     "nudelholz": "+X zweiter Griff bei 0,396 m",
     "eimer": "-Y Gefäß, Griff in X",
+    "kohlkopf": "Mitte am Boden",
+    "ruebenbund": "Mitte am Boden, +Z Spitzen",
+    "apfelkorb": "Mitte am Boden",
+    "fischkiste": "Mitte am Boden, X breit",
+    "hufeisen": "Mitte am Boden, flach",
+    "tuchrolle_rot": "Mitte am Boden, längs X",
+    "tuchrolle_blau": "Mitte am Boden, längs X",
+    "tuchrolle_gold": "Mitte am Boden, längs X",
     "axt": "+Y Stiel, +Z Schneide",
     "hammer": "+Y Stiel, +Z Bahn",
     "saege": "+Y Griff, +Z Blatt, -Y Zähne",
@@ -68,7 +76,6 @@
     "brennholz": "+X längs, +Y oben",
     "brett": "+X längs, +Y oben",
     "schuessel": "+X zur Mitte, +Y offen",
-    "kohl": "+X zur Mitte, +Y oben",
     "fisch": "+X Kopf, +Y Rücken"
   },
   "clips": {

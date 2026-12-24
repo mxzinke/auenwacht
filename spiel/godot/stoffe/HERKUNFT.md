@@ -29,3 +29,4 @@ Alle Bilder sind eigene Entwürfe unter MIT. [Das Skript](../../zimmerei/stoffe.
 - [stroh.png](stroh.png) – Stroh, Farbe in sRGB. Eigene prozedurale Zeichnung mit `stoffe.py`.
 - [stroh_n.png](stroh_n.png) – Stroh, Normalen aus dem Höhenfeld, OpenGL +Y. Eigene prozedurale Zeichnung mit `stoffe.py`.
 - [stroh_r.png](stroh_r.png) – Stroh, Rauheit in Graustufen. Eigene prozedurale Zeichnung mit `stoffe.py`.
+- [ding.png](ding.png) und [ding_n.png](ding_n.png) – 21 Lagen zu 256 px für Waren und Geräte (Holz, Leinen, Geflecht, Eisen, Kohl, Brotkruste, Wolle und mehr), Farbe durch den Mittelwert geteilt, Normalen mit Rauheit im Blaukanal. Eigene prozedurale Zeichnung mit `bewegung/oberflaeche.py`.

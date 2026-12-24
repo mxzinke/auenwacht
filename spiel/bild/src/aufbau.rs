@@ -1,7 +1,7 @@
 //! What stands only for a while: market stalls, the feast, masons' yards, robbers' camps.
 //! It is put up piece by piece and taken down the same way.
 use crate::formen::{Stoffe, lage, netz, sicht};
-use crate::haeuser::{Haeuser, wolke};
+use crate::haeuser::{Haeuser, geraet, wolke};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
@@ -12,8 +12,123 @@ use zimmerei::Zier;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Was {
-    Stand(u8),
+    /// Cloth and carpentry, and what lies on it.
+    Stand(u8, Auslage),
     Zier(Zier),
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Auslage {
+    Fisch,
+    Brot,
+    Gemuese,
+    Bier,
+    Tuch,
+    Werkzeug,
+    Salz,
+    Korn,
+    Kram,
+}
+/// Shape, place on the counter, turn, tilt and size.
+type Lage = (&'static str, [f32; 3], f32, f32, f32);
+const TISCH: f32 = 0.916;
+/// Beside the crates of the robbers.
+const BEUTE: [Lage; 3] = [("mehl", [-0.86, 0., 0.42], 0.4, 0., 1.42), ("salz", [-0.37, 0., 0.47], 2.3, 0., 1.35), ("mehl", [0.1, 0., 0.42], 3.6, 0.06, 1.34)];
+fn auslage(a: Auslage) -> Vec<Lage> {
+    let flach = QUER;
+    match a {
+        Auslage::Fisch => vec![
+            ("fischkiste", [-0.7, 0.03, 0.47], 0.03, 0.16, 1.),
+            ("fischkiste", [-0.12, 0.03, 0.47], -0.02, 0.16, 1.),
+            ("fischkiste", [0.46, 0.03, 0.47], 0.02, 0.16, 1.),
+            ("salz", [0.86, 0., 0.24], 0.5, 0., 0.62),
+        ],
+        Auslage::Brot => vec![
+            ("korb_brot", [-0.74, 0., 0.42], 0.4, 0., 1.),
+            ("laib", [-0.35, 0., 0.24], 0.1, 0., 1.25),
+            ("laib", [0.02, 0., 0.25], -0.12, 0., 1.2),
+            ("laib", [0.39, 0., 0.24], 0.2, 0., 1.3),
+            ("laib", [-0.34, 0., 0.62], -0.15, 0., 1.2),
+            ("laib", [0.04, 0., 0.61], 0.08, 0., 1.28),
+            ("laib", [0.41, 0., 0.6], -0.2, 0., 1.15),
+            ("laib", [0.03, 0.125, 0.44], 1.1, 0., 1.2),
+            ("laib", [0.76, 0., 0.3], 1.4, 0., 1.2),
+        ],
+        Auslage::Gemuese => vec![
+            ("kohlkopf", [-0.85, 0., 0.3], 0.3, 0., 1.05),
+            ("kohlkopf", [-0.62, 0., 0.28], 2.1, 0., 1.),
+            ("kohlkopf", [-0.84, 0., 0.56], 4., 0., 1.),
+            ("kohlkopf", [-0.6, 0., 0.55], 5.2, 0., 1.08),
+            ("kohlkopf", [-0.72, 0.15, 0.42], 1.2, 0., 0.98),
+            ("ruebenbund", [-0.28, 0., 0.58], 0.1, 0., 1.15),
+            ("ruebenbund", [0.02, 0., 0.57], -0.15, 0., 1.1),
+            ("ruebenbund", [-0.14, 0.085, 0.5], 0.05, 0.1, 1.1),
+            ("apfelkorb", [0.36, 0., 0.4], 0.4, 0., 1.05),
+            ("apfelkorb", [0.8, 0., 0.34], 2.4, 0., 0.95),
+        ],
+        Auslage::Bier => vec![
+            ("fass", [-0.6, 0.058, 0.3], 0.15, 0., 1.05),
+            ("fass", [0.6, 0.058, 0.3], -0.2, 0., 1.05),
+            ("krug", [-0.41, 0.09, 0.7], -0.5, 0., 1.15),
+            ("krug", [-0.2, 0.09, 0.66], 0.6, 0., 1.15),
+            ("krug", [0.03, 0.09, 0.71], -0.9, 0., 1.15),
+            ("krug", [0.23, 0.09, 0.66], 0.2, 0., 1.15),
+            ("laib", [0.02, 0., 0.33], 0.5, 0., 1.2),
+        ],
+        Auslage::Tuch => vec![
+            ("tuchrolle_rot", [-0.7, 0., 0.33], 0.03, 0., 1.2),
+            ("tuchrolle_blau", [-0.69, 0., 0.54], -0.02, 0., 1.2),
+            ("tuchrolle_gold", [-0.7, 0.165, 0.435], 0.01, 0., 1.2),
+            ("tuchrolle_blau", [-0.07, 0., 0.32], -0.03, 0., 1.2),
+            ("tuchrolle_gold", [-0.06, 0., 0.53], 0.02, 0., 1.2),
+            ("tuchrolle_rot", [-0.07, 0.165, 0.425], -0.04, 0., 1.2),
+            ("wein", [0.52, 0., 0.4], 0.05, 0., 0.92),
+            ("beutel", [0.84, 0.15, 0.3], 0.3, 0., 0.9),
+        ],
+        Auslage::Werkzeug => vec![
+            ("werkzeug", [-0.72, 0., 0.47], 0.12, 0., 1.),
+            ("axt", [-0.33, 0.03, 0.22], 0.1, flach, 0.8),
+            ("hammer", [-0.12, 0.05, 0.5], 0.05, flach, 1.),
+            ("schmiedehammer", [0.08, 0.055, 0.37], -0.08, flach, 0.9),
+            ("zange", [0.27, 0.015, 0.35], 0.1, 0., 0.95),
+            ("sichel", [0.42, 0.012, 0.42], 0.1, flach, 1.),
+            ("schere", [0.72, 0.015, 0.4], -0.25, flach, 1.1),
+            ("hufeisen", [0.47, 0., 0.78], 0.2, 0., 1.1),
+            ("hufeisen", [0.61, 0., 0.76], -0.3, 0., 1.1),
+            ("hufeisen", [0.75, 0., 0.78], 0.5, 0., 1.1),
+        ],
+        Auslage::Salz => vec![
+            ("salz", [-0.78, 0., 0.45], 0.3, 0., 1.),
+            ("salz", [-0.42, 0., 0.42], 2.2, 0., 0.95),
+            ("salz", [-0.14, 0., 0.56], 4.2, 0., 0.6),
+            ("eisen", [0.18, 0., 0.42], 0.08, 0., 1.),
+            ("stein", [0.72, 0., 0.42], -0.1, 0., 0.9),
+        ],
+        Auslage::Korn => vec![
+            ("mehl", [-0.8, 0., 0.42], 0.3, 0., 0.95),
+            ("korn", [-0.45, 0., 0.38], 1.2, 0., 1.),
+            ("kohlkopf", [-0.14, 0., 0.32], 0.3, 0., 1.05),
+            ("kohlkopf", [0.1, 0., 0.3], 2.1, 0., 1.),
+            ("kohlkopf", [-0.12, 0., 0.57], 4., 0., 1.),
+            ("kohlkopf", [0.12, 0., 0.56], 5.2, 0., 1.08),
+            ("kohlkopf", [0., 0.15, 0.44], 1.2, 0., 0.98),
+            ("ruebenbund", [0.4, 0., 0.52], 0.1, 0., 1.15),
+            ("apfelkorb", [0.77, 0., 0.36], 0.4, 0., 1.),
+        ],
+        Auslage::Kram => vec![
+            ("tuchrolle_blau", [-0.72, 0., 0.3], 0.05, 0., 1.),
+            ("tuchrolle_rot", [-0.71, 0., 0.48], -0.03, 0., 1.),
+            ("krug", [-0.46, 0.09, 0.66], 0.4, 0., 1.1),
+            ("krug", [-0.68, 0.09, 0.72], -0.6, 0., 1.),
+            ("beutel", [-0.28, 0.15, 0.36], 0.3, 0., 0.9),
+            ("hammer", [-0.04, 0.05, 0.42], 0.1, flach, 1.),
+            ("zange", [0.16, 0.015, 0.35], -0.05, 0., 0.95),
+            ("schere", [0.34, 0.015, 0.4], 0.2, flach, 1.1),
+            ("floete", [0.52, 0.02, 0.32], -0.1, flach, 1.),
+            ("ball_rot", [0.62, 0.055, 0.7], 0.4, 0.5, 1.),
+            ("ball_blau", [0.49, 0.055, 0.77], 1.4, 0.8, 1.),
+            ("apfelkorb", [0.79, 0., 0.32], 0.4, 0., 0.9),
+        ],
+    }
 }
 struct Soll {
     was: Was,
@@ -27,6 +142,8 @@ struct Soll {
 struct Stueck {
     knoten: Gd<Node3D>,
     teile: Vec<Gd<MeshInstance3D>>,
+    /// Laid out one after the other once the table stands.
+    auslage: Vec<Gd<MeshInstance3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     lampen: Vec<Gd<OmniLight3D>>,
     feuer: Vec<Gd<GpuParticles3D>>,
@@ -46,12 +163,12 @@ pub struct Aufbauten {
 }
 const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
-fn sorte(g: Gast) -> u8 {
+fn sorte(g: Gast) -> Was {
     match g {
-        Gast::Kraemer => 5,
-        Gast::Salzfuhrmann => 0,
-        Gast::Tuchhaendlerin => 4,
-        Gast::Kornhaendler => 2,
+        Gast::Kraemer => Was::Stand(5, Auslage::Kram),
+        Gast::Salzfuhrmann => Was::Stand(0, Auslage::Salz),
+        Gast::Tuchhaendlerin => Was::Stand(4, Auslage::Tuch),
+        Gast::Kornhaendler => Was::Stand(2, Auslage::Korn),
     }
 }
 fn soll(welt: &Welt) -> Vec<(u64, Soll)> {
@@ -60,20 +177,20 @@ fn soll(welt: &Welt) -> Vec<(u64, Soll)> {
     for h in welt.haendler.iter().filter(|h| h.da) {
         let dreh = (h.blick[0] - h.platz[0]).atan2(h.blick[1] - h.platz[1]);
         let o = [h.platz[0] + 0.372 * dreh.sin(), h.platz[1] + 0.372 * dreh.cos()];
-        her(1 << 40 | h.id as u64, Was::Stand(sorte(h.gast)), h.id as u64, o, dreh, 9., 1.);
+        her(1 << 40 | h.id as u64, sorte(h.gast), h.id as u64, o, dreh, 9., 1.);
     }
     for s in welt.staende.iter().filter(|s| s.da) {
         let dreh = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
-        let n = match s.ware {
-            Ware::Brot => 1,
-            Ware::Kohl => 2,
-            Ware::Bier => 3,
-            Ware::Tuch => 4,
-            Ware::Werkzeug => 5,
-            _ => 0,
+        let was = match s.ware {
+            Ware::Brot => Was::Stand(1, Auslage::Brot),
+            Ware::Kohl => Was::Stand(2, Auslage::Gemuese),
+            Ware::Bier => Was::Stand(3, Auslage::Bier),
+            Ware::Tuch => Was::Stand(4, Auslage::Tuch),
+            Ware::Werkzeug => Was::Stand(5, Auslage::Werkzeug),
+            _ => Was::Stand(0, Auslage::Fisch),
         };
         let o = [s.platz[0] + 0.372 * dreh.sin(), s.platz[1] + 0.372 * dreh.cos()];
-        her(6 << 40 | s.ware as u64, Was::Stand(n), welt.tag() as u64 + s.ware as u64, o, dreh, 9., 1.);
+        her(6 << 40 | s.ware as u64, was, welt.tag() as u64 + s.ware as u64, o, dreh, 9., 1.);
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);
@@ -137,7 +254,7 @@ impl Aufbauten {
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;
         let bau = self.formen.entry((s.was, saat)).or_insert_with(|| match s.was {
-            Was::Stand(n) => zimmerei::stand(n, saat),
+            Was::Stand(n, _) => zimmerei::stand(n, saat),
             Was::Zier(z) => zimmerei::ziere(z, saat),
         });
         let mut k = Node3D::new_alloc();
@@ -154,6 +271,9 @@ impl Aufbauten {
             m.set_mesh(mesh);
             m.set_cast_shadows_setting(wurf);
             sicht(&m, von, bis);
+            if let Was::Stand(..) = s.was {
+                m.set_instance_shader_parameter("schirm", &1.7f32.to_variant());
+            }
             k.add_child(&m);
             teile.push(m);
         }
@@ -171,6 +291,23 @@ impl Aufbauten {
                 (m, v(d.achse).normalized())
             })
             .collect();
+        let mut waren = vec![];
+        let (dinge, hoch) = match s.was {
+            Was::Stand(_, a) => (auslage(a), TISCH),
+            Was::Zier(Zier::Beutehaufen) => (BEUTE.to_vec(), 0.),
+            _ => (vec![], 0.),
+        };
+        for (name, [x, y, z], dreh, kipp, mass) in dinge {
+            let Some(mesh) = geraet(name) else { continue };
+            let mut m = MeshInstance3D::new_alloc();
+            m.set_mesh(&mesh);
+            let b = Basis::from_axis_angle(Vector3::UP, dreh) * Basis::from_axis_angle(Vector3::RIGHT, kipp);
+            m.set_transform(Transform3D::new(b.scaled(Vector3::ONE * mass), Vector3::new(x, hoch + y, z)));
+            sicht(&m, 0., 42.);
+            m.set_instance_shader_parameter("trocken", &f32::from(hoch > 0.).to_variant());
+            k.add_child(&m);
+            waren.push(m);
+        }
         let brennt = s.was == Was::Zier(Zier::Lagerfeuer);
         // A string of lights needs two lamps, not eight.
         let n = bau.lichter.len();
@@ -195,7 +332,7 @@ impl Aufbauten {
             }
         }
         self.wurzel.add_child(&k);
-        Stueck { knoten: k, teile, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
+        Stueck { knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, abend: f32, tempo: f32, dt: f32) {
         self.takt -= dt;
@@ -209,7 +346,7 @@ impl Aufbauten {
             for (id, s) in soll(welt) {
                 if !self.alle.contains_key(&id) {
                     let mut neu = self.stelle(welt, &s, haeuser, &haeuser.stoffe, anfang);
-                    zeige_bis(&mut neu.teile, neu.steht);
+                    zeige_bis(&mut neu);
                     self.alle.insert(id, neu);
                 }
                 self.alle.get_mut(&id).unwrap().ziel = s.bis;
@@ -219,7 +356,7 @@ impl Aufbauten {
             if s.steht != s.ziel {
                 let k = dt * tempo / s.zeit;
                 s.steht += (s.ziel - s.steht).clamp(-k * 1.4, k);
-                zeige_bis(&mut s.teile, s.steht);
+                zeige_bis(s);
                 if s.steht <= 0. && s.ziel <= 0. {
                     s.knoten.queue_free();
                     return false;
@@ -258,9 +395,13 @@ impl Aufbauten {
         });
     }
 }
-fn zeige_bis(teile: &mut [Gd<MeshInstance3D>], f: f32) {
-    for t in teile {
-        t.set_instance_shader_parameter("fortschritt", &f.to_variant());
+fn zeige_bis(s: &mut Stueck) {
+    for t in &mut s.teile {
+        t.set_instance_shader_parameter("fortschritt", &s.steht.to_variant());
+    }
+    let n = s.auslage.len() as f32;
+    for (i, t) in s.auslage.iter_mut().enumerate() {
+        t.set_visible(s.steht >= 0.86 + 0.14 * (i as f32 + 1.) / n);
     }
 }
 fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>) -> Gd<GpuParticles3D> {

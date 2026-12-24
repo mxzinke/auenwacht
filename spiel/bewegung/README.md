@@ -72,6 +72,8 @@ Der Importtest kopiert die Dateien in ein separates Godot-Projekt unter `schau/a
 
 `tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt. `ausruestung.jpg` zeigt die zehn neuen Geräte, das Wasserjoch verkleinert.
 
+Waren und Geräte entstehen mit `werk.py` und tragen das gemeinsame Material `stoffe/ding.tres`. `oberflaeche.py` malt dessen 21 Lagen und läuft nur bei Bedarf, `bauen.sh` ruft es nicht auf. `schau/dinge.gd` zeigt alles unter dem Spielshader nebeneinander, auch bei Nacht, Nässe und Schnee. Die Marktstände legen einzelne Formen aus `AUSLAGE` in `geraete.py` aus.
+
 Bei `schmieden` und den bewaffneten Kampfszenen beschreibt das optionale Objekt `zusatz` den zweiten Anbau an der linken Hand mit denselben Feldern wie beim Hauptgerät. Die Zange bleibt über dem Amboss, die Hammerbahn trifft bei Y 0,781 und Z 1,00. Der Tisch beim Kneten ist 0,85 m hoch. Die Griffe des Handkarrens liegen bei X ±0,245 m und Y 0,90 m, beim Mann bei Z 0,418 m und bei der Frau bei Z 0,372 m. Der Strick beim Führen gehört zur Spielszene. Die Tanzschritte dauern beide 2,4 Sekunden und sind gespiegelt. Die Ausrichtung im Kreis übernimmt das Spiel. `schlag`, `schlag_2` und `abwehr` laufen je 1,5 Sekunden mit einem Kontakt bei 0,55 Sekunden. `getroffen` und die beiden Stürze laufen ebenfalls einmalig. Beim Sturz lösen sich die Geräte vom Modell. Die Endpose bei 1,1 Sekunden stehen lassen.
 
 ## Paarprobe und Übergänge

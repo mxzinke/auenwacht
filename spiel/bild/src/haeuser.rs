@@ -632,12 +632,17 @@ pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
     GERAETE.with(|g| {
         let mut g = g.borrow_mut();
         if g.is_empty() {
+            let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
             for datei in ["geraete", "waren"] {
                 if let Some(s) = lade::<PackedScene>(&format!("res://leute/{datei}.glb")) {
                     let k = s.instantiate_as::<Node>();
                     for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                         let m = m.cast::<MeshInstance3D>();
-                        if let Some(x) = m.get_mesh() {
+                        if let Some(mut x) = m.get_mesh() {
+                            // The glow of the forge keeps its own material.
+                            if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
+                                x.surface_set_material(0, stoff.as_ref());
+                            }
                             g.insert(m.get_name().to_string(), x);
                         }
                     }
@@ -655,6 +660,8 @@ impl Waren {
             .map(|&w| {
                 let mut mm = MultiMesh::new_gd();
                 mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+                mm.set_use_colors(true);
+                mm.set_use_custom_data(true);
                 if let Some(m) = geraet(warenbild(w)) {
                     mm.set_mesh(&m);
                 }
@@ -681,10 +688,11 @@ impl Waren {
             return;
         }
         self.stand = neu;
-        let mut orte: Vec<Vec<Transform3D>> = vec![vec![]; Ware::ALLE.len()];
+        let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; Ware::ALLE.len()];
         for b in &welt.bauten {
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             let mut stelle = 0;
+            let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) || !b.fertig();
             for (w, n) in b.lager.paare() {
                 if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
                     continue;
@@ -738,7 +746,7 @@ impl Waren {
                         } else if !b.fertig() || stelle > 0 {
                             t.origin.y = t.origin.y.max(y);
                         }
-                        orte[w as usize].push(t);
+                        orte[w as usize].push((t, offen || !innen));
                     }
                     rest = rest.saturating_sub(je);
                 }
@@ -747,13 +755,20 @@ impl Waren {
         for d in &welt.dinge {
             for i in 0..(d.menge as usize).min(6) {
                 let q = in_reihe(d.ware, i);
-                orte[d.ware as usize].push(lage(d.ort, welt.land.y(d.ort), d.dreh) * q);
+                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), d.dreh) * q, true));
             }
         }
         for (mm, o) in self.haufen.iter_mut().zip(&orte) {
             mm.set_instance_count(o.len() as i32);
-            for (i, t) in o.iter().enumerate() {
-                mm.set_instance_transform(i as i32, *t);
+            for (i, (t, offen)) in o.iter().enumerate() {
+                let i = i as i32;
+                mm.set_instance_transform(i, *t);
+                // No two alike: a little lighter, darker, warmer, by where they lie.
+                let los = |k: f32| ((t.origin.x * 12.9898 + t.origin.z * 78.233 + t.origin.y * 37.7 + k).sin() * 43758.547).rem_euclid(1.);
+                let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
+                mm.set_instance_color(i, Color::from_rgb(hell * (1. + warm), hell, hell * (1. - warm)));
+                // Rain and snow only where the sky is free.
+                mm.set_instance_custom_data(i, Color::from_rgba(f32::from(*offen), f32::from(!*offen), 0., 0.));
             }
         }
     }
@@ -775,7 +790,12 @@ fn haufenhoehe(w: Ware) -> usize {
 }
 /// Where the i-th load of a pile lies: trunks as a pyramid, the rest in layers.
 pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
-    let schief = ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12;
+    let schief = match w {
+        // Round things stand as they were put down.
+        Ware::Korn | Ware::Mehl | Ware::Brot | Ware::Kohl | Ware::Kohle | Ware::Salz | Ware::Salzfisch | Ware::Bier | Ware::Fisch => i as f32 * 2.4 + w as i32 as f32,
+        Ware::Stamm | Ware::Bretter | Ware::Brennholz => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12,
+        _ => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.16 + (i % 2) as f32 * std::f32::consts::PI,
+    };
     let (x, y, z) = match w {
         Ware::Stamm => {
             let (r, k) = if i < 3 {
@@ -791,5 +811,8 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
         _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
     };
-    Transform3D::new(Basis::from_axis_angle(Vector3::UP, schief), Vector3::new(x, y, z))
+    let dreh = Basis::from_axis_angle(Vector3::UP, schief);
+    // The fish basket hangs by its handle, not by its middle.
+    let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
+    Transform3D::new(dreh, Vector3::new(x, y, z) - griff)
 }

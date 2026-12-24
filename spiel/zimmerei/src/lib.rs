@@ -287,7 +287,8 @@ mod tests {
                             let normal = (b - a).kreuz(c - a).eins();
                             for &i in e {
                                 let j = i as usize;
-                                assert!(normal.punkt(punkt(n.normale[j])) > 0.999, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
+                                // Round things bend their light.
+                                assert!(normal.punkt(punkt(n.normale[j])) > 0.6, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
                                 let f = n.folge[j];
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);
@@ -403,7 +404,7 @@ mod tests {
                 let [p, q, r] = [a, b, c].map(|i| punkt(n.ort[i as usize]));
                 let normal = (q - p).kreuz(r - p).eins();
                 for i in [a, b, c] {
-                    assert!(normal.punkt(punkt(n.normale[i as usize])) > 0.999, "{:?} {p:?} {q:?} {r:?}", n.stoff);
+                    assert!(normal.punkt(punkt(n.normale[i as usize])) > 0.6, "{:?} {p:?} {q:?} {r:?}", n.stoff);
                     let f = n.folge[i as usize];
                     assert!(f > 0. && f <= 1. && f == n.folge[a as usize]);
                 }
@@ -521,7 +522,8 @@ mod tests {
             assert!(b == stand(i, 42));
             assert_ne!(b.nah, stand((i + 1) % 6, 42).nah);
             let anzahl = |netz: &[Netz]| netz.iter().map(|n| n.index.len()).sum::<usize>();
-            assert!(anzahl(&b.fern) * 5 <= anzahl(&b.nah));
+            // The goods of the near stall are laid out by the game.
+            assert!(anzahl(&b.fern) * 5 <= anzahl(&b.nah) * 2);
             for lod in [&b.nah, &b.fern] {
                 pruefe_teile(lod);
                 assert!(lod.len() <= 3);

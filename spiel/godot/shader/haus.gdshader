@@ -10,6 +10,8 @@ instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
 instance uniform vec3 kamin : instance_index(3) = vec3(0.);
 // How many plants of a flower box are out.
 instance uniform float bluete : instance_index(4) = 1.;
+// Below this height a canopy keeps rain and snow off.
+instance uniform float schirm : instance_index(5) = -99.;
 global uniform float schnee;
 varying vec3 ort;
 global uniform float nass;
@@ -55,7 +57,8 @@ void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
-	float weiss = schnee * smoothstep(0.35, 0.6, oben);
+	float frei = step(schirm, ort.y), feucht = nass * frei;
+	float weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
 	// Snow also bridges the short risers between the courses of a roof.
 	if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
 	if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
@@ -66,13 +69,13 @@ void fragment() {
 		weiss*=1.-kamin.y*(1.-smoothstep(.43,1.08,dist));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 	}
-	farbe *= mix(1.0, 0.72, nass * (1.0 - weiss));
+	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
 	ALBEDO = mix(mix(farbe, vec3(0.82, 0.87, 0.93), weiss), tonung.rgb, tonung.a);
 	NORMAL_MAP = texture(bild_n, uv).rgb;
 	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
-	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, nass * 0.6 * (1.0 - weiss));
+	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
 	float dach=(uv.z==4. || uv.z==5. || uv.z==8.) ? 1. : 0.;
-	float film=nass*(1.-weiss)*dach*smoothstep(.18,.78,oben);
+	float film=feucht*(1.-weiss)*dach*smoothstep(.18,.78,oben);
 	ROUGHNESS=mix(ROUGHNESS,.22,film);
 	SPECULAR=.3+.44*film;
 	// Only the raised lips and ridge tiles catch the cool skylight.

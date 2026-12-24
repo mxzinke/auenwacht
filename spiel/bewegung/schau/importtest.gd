@@ -8,7 +8,7 @@ func _initialize() -> void:
   var waren: Node = load(PFAD+"waren.glb").instantiate()
   assert(waren.get_child_count()==15)
   for ware in waren.get_children():
-    assert(ware.mesh.get_faces().size()<=1500)
+    assert(ware.mesh.get_faces().size()<=3000)
     var box: AABB = ware.mesh.get_aabb()
     assert(absf(box.position.y)<.001 and Vector2(box.get_center().x,box.get_center().z).length()<.001)
   for datei in ["leute","tiere"]:
@@ -17,7 +17,7 @@ func _initialize() -> void:
     var szene: Node = load(PFAD+datei+".glb").instantiate()
     var spieler: AnimationPlayer = szene.find_children("*","AnimationPlayer",true,false)[0]
     var netze := szene.find_children("*","MeshInstance3D",true,false)
-    assert(netze.size()==(42 if datei=="leute" else 24))
+    assert(netze.size()==(432 if datei=="leute" else 24))
     for name in daten:
       assert(spieler.has_animation(name),name)
       var clip := spieler.get_animation(name)

@@ -119,3 +119,4 @@ with (aus/"HERKUNFT.md").open("w") as datei:
         for end,text in [("","Farbe in sRGB"),("_n","Normalen aus dem Höhenfeld, OpenGL +Y"),("_r","Rauheit in Graustufen")]:
             bild=name+end+".png"
             print(f"- [{bild}]({bild}) – {name.capitalize()}, {text}. Eigene prozedurale Zeichnung mit `stoffe.py`.",file=datei)
+    print("- [ding.png](ding.png) und [ding_n.png](ding_n.png) – 21 Lagen zu 256 px für Waren und Geräte (Holz, Leinen, Geflecht, Eisen, Kohl, Brotkruste, Wolle und mehr), Farbe durch den Mittelwert geteilt, Normalen mit Rauheit im Blaukanal. Eigene prozedurale Zeichnung mit `bewegung/oberflaeche.py`.",file=datei)

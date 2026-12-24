@@ -169,15 +169,11 @@ pub fn beute(w: &mut Werk) {
     w.lokal(V(0.373, 0., -0.354), X, |w| zier::kiste(w, 0.));
     w.lokal(V(-0.231, 0.678, -0.262), kreis(1.412), |w| zier::kiste(w, 0.77));
     land::fass(w, V(0.697, 0., 0.341), 0.381, 0.97);
-    for j in 0..3 {
-        let p = V(j as f32 * 0.429 - 0.836, 0., 0.399 + 0.066 * (j as f32 * 2.7).sin());
-        let h = w.los.zw(0.542, 0.766);
-        let c = if j == 1 { STROH } else { LEINEN * 0.71 };
-        if w.nah {
-            w.kranz(0.56, Tuch, c, p, &[(0.146, 0.), (0.228, 0.16), (0.216, h * 0.67), (0.057, h), (0.105, h + 0.09), (0., h + 0.039)], 9);
-            w.kranz(0.61, Tuch, GRAUHOLZ, p, &[(0.083, h - 0.04), (0.069, h + 0.032)], 9);
-        } else {
-            w.kranz(0.56, Tuch, c, p, &[(0.196, 0.), (0.219, h * 0.56), (0., h + 0.087)], 5);
+    // Near by, the game stands its own sacks here.
+    if !w.nah {
+        for j in 0..3 {
+            let p = V(j as f32 * 0.429 - 0.836, 0., 0.42);
+            w.kranz(0.56, Tuch, LEINEN * 0.86, p, &[(0.24, 0.), (0.2, 0.4), (0., 0.62)], 4);
         }
     }
     let schnitt = [(-1.018, 0.521), (-0.842, 1.069), (-0.785, 1.403), (0.372, 1.395), (0.468, 0.956), (0.654, 0.62)];

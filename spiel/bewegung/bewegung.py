@@ -12,7 +12,7 @@ from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
 from gelenke import E, einheit, griff, kurve, norm, rahmen, rx, ry, rz, weich
-from geraete import ZUSATZ, X, Y, Z, geraete
+from geraete import AUSLAGE, ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
 from pruefen import pruefen
 from tiere import tiere
@@ -940,6 +940,7 @@ def bauen():
         achsen="Meter, +Y oben, +Z vorwärts, +X links. ort und drehung (xyzw) lokal am Knochen.",
         geraete={
             **ZUSATZ,
+            **AUSLAGE,
             "axt": "+Y Stiel, +Z Schneide",
             "hammer": "+Y Stiel, +Z Bahn",
             "saege": "+Y Griff, +Z Blatt, -Y Zähne",
@@ -952,7 +953,6 @@ def bauen():
             "brennholz": "+X längs, +Y oben",
             "brett": "+X längs, +Y oben",
             "schuessel": "+X zur Mitte, +Y offen",
-            "kohl": "+X zur Mitte, +Y oben",
             "fisch": "+X Kopf, +Y Rücken",
         },
         clips=clips,

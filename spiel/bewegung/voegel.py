@@ -5,7 +5,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from gelenke import einheit, kurve, rx, ry, rz, weich
-from geraete import Werk, X, Y, Z
+from werk import Werk, X, Y, Z
 from tierbau import Haltung, Tier
 
 
@@ -28,7 +28,7 @@ class Vogel(Tier):
         return {"gehen": 0.361, "fliegen": 2.52, "auffliegen": 0.83}.get(name, 0)
 
     def netz(self, stufe):
-        w = Werk(None, self.art)
+        w = Werk(None, self.art, grob=True)
         gelenke = []
 
         def ende(i):
@@ -116,7 +116,7 @@ class Vogel(Tier):
         j[:, 0] = gelenke
         gewicht = np.zeros_like(j, dtype=float)
         gewicht[:, 0] = 1
-        return np.array(w.i), dict(POSITION=w.p, NORMAL=w.n, COLOR_0=w.c, JOINTS_0=j, WEIGHTS_0=gewicht)
+        return w.index(), dict(POSITION=w.p, NORMAL=w.n, COLOR_0=w.c, JOINTS_0=j, WEIGHTS_0=gewicht)
 
 
 class Flug(Haltung):

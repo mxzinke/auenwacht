@@ -10,7 +10,8 @@ from scipy.spatial.transform import Rotation, Slerp
 from anliegen import ABSTAND
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
-from geraete import LOECHER, Werk, ausruestung
+from geraete import LOECHER, ausruestung
+from werk import Werk
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
 
 

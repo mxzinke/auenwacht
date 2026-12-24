@@ -70,6 +70,10 @@ pub struct Werk {
 }
 impl Werk {
     pub fn flaeche(&mut self, f: f32, s: Stoff, c: V, p: &[V]) {
+        self.gebogen(f, s, c, p, &[], 0.);
+    }
+    /// A face of something round: its own normal for each corner, the picture moved by `weg`.
+    fn gebogen(&mut self, f: f32, s: Stoff, c: V, p: &[V], weich: &[V], weg: f32) {
         // The game uses identical textures, units and shaders for these pairs.
         let material = |s| match s {
             Eisen => Erde,
@@ -85,7 +89,8 @@ impl Werk {
         let u = (p[1] - p[0]).eins();
         let normal = u.kreuz(p[2] - p[0]).eins();
         let v = normal.kreuz(u);
-        for &q in p {
+        for (i, &q) in p.iter().enumerate() {
+            let normal = weich.get(i).copied().unwrap_or(normal);
             let ort = self.ursprung + self.achse * q.0 + Y * q.1 + self.achse.kreuz(Y) * q.2;
             n.ort.push(ort.ort());
             n.normale.push((self.achse * normal.0 + Y * normal.1 + self.achse.kreuz(Y) * normal.2).ort());
@@ -98,7 +103,7 @@ impl Werk {
                 Tuch if p.len() == 3 => [q.0, q.1],
                 Bruchstein if normal.1.abs() < 0.01 => [q.punkt(Y.kreuz(normal)), q.1],
                 Erde | Brett if normal.1.abs() > 0.99 && (s == Erde || p.len() == 3) => [q.0, -q.2],
-                _ => [q.punkt(u), q.punkt(v)],
+                _ => [q.punkt(u) + weg, q.punkt(v) + weg * 0.37],
             });
             let boden = (0.68 + ort.1 * 0.24).clamp(0.52, 1.);
             let schatten = if s == Putz || s == Brett { 1. - 0.21 * ((q.1 - 2.67) / 0.82).clamp(0., 1.) } else { 1. };
@@ -156,7 +161,8 @@ impl Werk {
         for i in 0..n {
             let p = ring[i];
             let q = ring[(i + 1) % n];
-            self.flaeche(f, s, c, &[a + q, b + q, b + p, a + p]);
+            let (np, nq) = (p.eins(), q.eins());
+            self.gebogen(f, s, c, &[a + q, b + q, b + p, a + p], &[nq, nq, np, np], 0.);
         }
         let kopf = if s == Balken { HOLZ } else { c };
         self.flaeche(f, s, kopf, &ring.iter().map(|&v| b + v).collect::<Vec<_>>());
@@ -200,20 +206,36 @@ impl Werk {
     }
     pub fn kranz(&mut self, f: f32, s: Stoff, c: V, m: V, profil: &[(f32, f32)], n: usize) {
         let schritt = std::f32::consts::TAU / n as f32;
+        // Outward slope of each course, blended with its neighbour unless the edge is sharp.
+        let hang = |i: usize| {
+            let ((r, y), (t, h)) = (profil[i], profil[i + 1]);
+            V(h - y, r - t, 0.).eins()
+        };
+        let glatt = |i: usize, j: Option<usize>| match j.filter(|&j| j + 1 < profil.len()).map(hang) {
+            Some(k) if k.punkt(hang(i)) > 0.6 => (k + hang(i)).eins(),
+            _ => hang(i),
+        };
         for j in 0..n {
             let a = kreis(schritt * (j as f32 - 0.5));
             let b = kreis(schritt * (j as f32 + 0.5));
-            for paar in profil.windows(2) {
+            // Few sides are meant to have corners.
+            let spitz = (a + b).eins();
+            let (na, nb) = if n < 7 { (spitz, spitz) } else { (a, b) };
+            for (i, paar) in profil.windows(2).enumerate() {
                 let ((r, y), (t, h)) = (paar[0], paar[1]);
                 let o = m + Y * y;
                 let p = m + Y * h;
                 let farbe = c * (1. + 0.058 * (j as f32 * 5.2).sin());
+                let (u, q) = (glatt(i, i.checked_sub(1)), glatt(i, Some(i + 1)));
+                let n = |v: V, k: V| v * k.0 + Y * k.1;
+                // The grain of staves runs upwards, each stave cut from another board.
+                let weg = if s == Brett { j as f32 * 0.37 } else { 0. };
                 if t == 0. {
-                    self.flaeche(f, s, farbe, &[o + a * r, o + b * r, p]);
+                    self.gebogen(f, s, farbe, &[o + a * r, o + b * r, p], &[n(na, u), n(nb, u), n(spitz, q)], 0.);
                 } else if r == 0. {
-                    self.flaeche(f, s, farbe, &[o, p + b * t, p + a * t]);
+                    self.gebogen(f, s, farbe, &[o, p + b * t, p + a * t], &[n(spitz, u), n(nb, q), n(na, q)], 0.);
                 } else {
-                    self.flaeche(f, s, farbe, &[o + a * r, o + b * r, p + b * t, p + a * t]);
+                    self.gebogen(f, s, farbe, &[o + b * r, p + b * t, p + a * t, o + a * r], &[n(nb, u), n(nb, q), n(na, q), n(na, u)], weg);
                 }
             }
         }

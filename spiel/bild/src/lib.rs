@@ -1493,6 +1493,14 @@ impl Spiel {
                 o.iter().for_each(|o| self.post.borrow_mut().push(Wunsch::Hin(o.0)));
                 return;
             }
+            // Over to the nth one out of doors who does or carries this.
+            "hintat" => {
+                let was = |m: &regeln::Mensch| format!("{:?} {:?}", m.haltung, m.traegt);
+                let o = self.welt.leute.iter().filter(|m| m.drin.is_none() && was(m).contains(&l[1])).nth(z(2) as usize).map(|m| (m.ort, was(m)));
+                godot_print!("SPUR Tat {o:?}");
+                o.iter().for_each(|o| self.post.borrow_mut().push(Wunsch::Hin(o.0)));
+                return;
+            }
             "knopf" => spur::finde(&t.tafel.wurzel, &rest),
             "hin" => {
                 let b = self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest);
