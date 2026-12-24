@@ -16,15 +16,15 @@ fn main() {
             }
         };
         let tag = w.tag();
-        let mut fehler = w.bilanz().err();
+        let mut fehler = w.bilanz().err().map(|f| format!("schon beim Laden {f}"));
         for k in 0..21_600 {
             w.schritt();
             if k % 200 == 0 && fehler.is_none() {
-                fehler = w.bilanz().err();
+                fehler = w.bilanz().err().map(|f| format!("{f} an Tag {}", w.tag()));
             }
         }
         schlecht += fehler.is_some() as u32;
-        println!("{name}: Tag {tag} → {}, {} Leute, {}", w.tag(), w.dorf().count(), fehler.map_or("stimmt".into(), |f| format!("{f:?}")));
+        println!("{name}: Tag {tag} → {}, {} Leute, {}", w.tag(), w.dorf().count(), fehler.map_or("stimmt".into(), |f| format!("{f}")));
     }
     std::process::exit(schlecht.min(1) as i32);
 }
