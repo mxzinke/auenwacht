@@ -1148,7 +1148,7 @@ fn bauzettel(welt: &Welt, a: Art) -> String {
     };
     format!("{}\n{}{}{}{}", a.name(), texte::wozu(a), if preis.is_empty() { String::new() } else { format!("\n{preis}") }, an, saat)
 }
-/// What could stand near this spot, the likely first.
+/// What belongs on this spot, the houses still missing first.
 fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
     let wald = welt.land.baeume.iter().filter(|b| b.reif() && regeln::abstand(b.ort, o) < 14.).count();
     let fels = (0..12).any(|k| welt.land.ist_fels([o[0] + 9. * (k as f32 * 0.52).sin(), o[1] + 9. * (k as f32 * 0.52).cos()]));
@@ -1170,6 +1170,10 @@ fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
         alle.push((-1, Art::Weg));
     }
     alle.sort_by_key(|a| a.0);
+    // What does not belong here stays on the building sheet, unless nothing else is left.
+    if alle.iter().any(|a| a.0 < 2) {
+        alle.retain(|a| a.0 < 2);
+    }
     alle.into_iter().map(|a| a.1).take(8).collect()
 }
 impl Werk {
