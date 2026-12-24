@@ -149,13 +149,19 @@ impl Welt {
             let soll = (self.kopfzahl(id) as f32 / 4.).round().max(1.) as u16;
             let mut da = 0;
             let mut speise = vec![];
-            for w in Ware::ESSEN {
-                let n = self.bau_mut(heim).map_or(0, |b| b.lager.nimm(w, soll - da));
-                if n > 0 {
-                    self.verbrauche(w, n);
-                    speise.push(w);
+            // Newlyweds move into an empty larder: for the first two evenings whoever has most asks them in.
+            let neu = self.haushalte[i].seit + 1 >= self.tag();
+            let gast = self.bauten.iter().filter(|b| neu && b.fertig() && b.id != heim).max_by_key(|b| b.lager.essen()).filter(|b| b.lager.essen() >= 4).map(|b| b.id);
+            for tisch in std::iter::once(heim).chain(gast) {
+                for w in Ware::ESSEN {
+                    let kann = self.bau(tisch).map_or(0, |b| if tisch == heim { b.lager[w] } else { self.uebrig(b, w) }).min(soll - da);
+                    let n = self.bau_mut(tisch).map_or(0, |b| b.lager.nimm(w, kann));
+                    if n > 0 {
+                        self.verbrauche(w, n);
+                        speise.push(w);
+                    }
+                    da += n;
                 }
-                da += n;
             }
             // Cloth is cut as soon as it is there.
             if self.haushalte[i].tuch <= 0. && self.bau_mut(heim).is_some_and(|b| b.art == Wohnhaus && b.lager.nimm(Tuch, 1) == 1) {
