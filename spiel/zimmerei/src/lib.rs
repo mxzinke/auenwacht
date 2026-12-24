@@ -15,6 +15,7 @@ mod land;
 mod markt;
 mod platz;
 mod reet;
+pub mod schnee;
 mod wehr;
 mod werk;
 mod zier;

@@ -13,6 +13,8 @@ const FERN: f32 = 52.;
 pub struct Haus {
     knoten: Gd<Node3D>,
     teile: Vec<Gd<MeshInstance3D>>,
+    schnee: Option<Gd<MeshInstance3D>>,
+    heizt: bool,
     pub plan: std::rc::Rc<Form>,
     pub lage: Transform3D,
     fortschritt: f32,
@@ -61,6 +63,7 @@ pub struct Form {
     scheiben: Vec<crate::formen::Scheibe>,
     pub bau: zimmerei::Bau,
     pub traufe: Vec<Vector3>,
+    saum: Option<Gd<ArrayMesh>>,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
     schatten: Gd<ArrayMesh>,
@@ -75,6 +78,7 @@ pub struct Haeuser {
     pub alle: HashMap<u32, Haus>,
     waren: Waren,
     rauchstoff: Gd<ShaderMaterial>,
+    schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
 }
@@ -209,6 +213,8 @@ impl Haeuser {
         eltern.add_child(&wurzel);
         let mut r = ShaderMaterial::new_gd();
         r.set_shader(&load::<Shader>("res://shader/rauch.gdshader"));
+        let mut schneestoff = ShaderMaterial::new_gd();
+        schneestoff.set_shader(&load::<Shader>("res://shader/schneesaum.gdshader"));
         r.set_shader_parameter("wolke", &wolke().to_variant());
         Self {
             karte: load("res://natur/lichtkarte.tres"),
@@ -218,6 +224,7 @@ impl Haeuser {
             formen: HashMap::new(),
             alle: HashMap::new(),
             rauchstoff: r,
+            schneestoff,
             vorschau: None,
             takt: 0.,
         }
@@ -265,6 +272,11 @@ impl Haeuser {
         let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
         let f = std::rc::Rc::new(Form {
             traufe,
+            saum: zimmerei::schnee::saum(&bau.fern).map(|saum| {
+                let mut m = netz(&[saum], &self.stoffe);
+                m.surface_set_material(0, &self.schneestoff);
+                m
+            }),
             scheiben,
             nah: netz(&bau.nah, &self.stoffe),
             fern: netz(&bau.fern, &self.stoffe),
@@ -279,6 +291,7 @@ impl Haeuser {
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
         let mut neu = false;
+        let winter = (0.772..0.97).contains(&welt.jahresgang());
         let da: Vec<u32> = welt.bauten.iter().map(|b| b.id).collect();
         self.alle.retain(|id, h| {
             let bleibt = da.contains(id);
@@ -310,6 +323,14 @@ impl Haeuser {
                     k.add_child(&m);
                     teile.push(m);
                 }
+                let schnee = f.saum.as_ref().map(|mesh| {
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(mesh);
+                    m.set_cast_shadows_setting(Wurf::OFF);
+                    sicht(&m, 0., 87.);
+                    k.add_child(&m);
+                    m
+                });
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
@@ -359,7 +380,10 @@ impl Haeuser {
                     m
                 });
                 self.wurzel.add_child(&k);
-                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter });
+                self.alle.insert(
+                    b.id,
+                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter },
+                );
             }
             let h = self.alle.get_mut(&b.id).unwrap();
             if let Some(l) = &mut h.leiter {
@@ -421,6 +445,21 @@ impl Haeuser {
                     Art::Burg => true,
                     _ => b.ruhe < 20.,
                 };
+            if let Some(s) = &mut h.schnee {
+                let zeigen = winter && b.fertig();
+                if s.is_visible() != zeigen {
+                    s.set_visible(zeigen);
+                }
+            }
+            if h.heizt != qualmt
+                && let Some(&[x, _, z]) = h.plan.bau.rauch.first()
+            {
+                h.heizt = qualmt;
+                let kamin = Vector3::new(x, if qualmt { 1. } else { 0. }, z);
+                for t in h.teile.iter_mut().take(2) {
+                    t.set_instance_shader_parameter("kamin", &kamin.to_variant());
+                }
+            }
             for r in &mut h.rauch {
                 let qualmt = qualmt
                     && kamera.as_ref().is_some_and(|k| {
