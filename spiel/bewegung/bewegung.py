@@ -16,7 +16,7 @@ from geraete import ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
 from pruefen import pruefen
 from tiere import tiere
-from tragen import ARME, LANG, TRAGEN, WECHSEL
+from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL
 from tragen import last as ladung
 from waren import waren
 
@@ -286,6 +286,10 @@ class Pose:
                 neige = -0.113 * heben
                 beuge += 0.11 * heben
                 blick = -0.34 * (1 - heben)
+                if name.endswith("schulter"):
+                    dreh = -0.48 * (1 - heben)
+                    x -= 0.045 * (1 - heben)
+                    y -= 0.06 * sin(pi * heben) ** 2
             if name.startswith("ablegen"):
                 los = weich((u - 0.861) / 0.139)
                 y += 0.072 * los
@@ -482,6 +486,11 @@ class Pose:
                 ziel, r = (self.p[38] + 0.36 * X + self.los * (0.148 * Y + 0.069 * X)) / m, E
             if schwer and s > 0 and name in WECHSEL:
                 ziel = np.array([0.329, 0.396 + 0.411 * heben, 0.424 - 0.246 * heben])
+                if name.endswith("schulter"):
+                    frei = weich((heben - 0.67) / 0.327)
+                    stutz = self.p[38] + self.r[38] @ STUETZE + self.los * (0.089 * X + 0.09 * Y)
+                    ziel = stutz / m * (1 - frei) + ziel * frei + 0.196 * Z * sin(pi * frei)
+                    r = E
             if name in ("faellen", "hacken"):
                 if name == "faellen":
                     r = ry(-1.35 + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 + 0.405 * schlag) @ ry(1.47)
@@ -657,7 +666,10 @@ class Pose:
                 hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
             if self.name in ARME:
                 hand = rx(0.93 if self.name in WECHSEL else 0.0) @ basis.T
-            if self.name in LANG:
+            if self.name in LANG and s > 0:
+                self.ik(b, ziel, np.array([1.0, -0.74, -0.31]))
+                hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
+            if self.name in LANG and s < 0:
                 self.ik(b, ziel, np.array([-1.0, -0.66 + 0.48 * self.hoch, -0.14]))
                 oben = weich((self.hoch - 0.69) / 0.298)
                 achse = einheit(ziel - self.p[b + 1]) * (1 - oben) + oben * (
@@ -686,14 +698,18 @@ class Pose:
                 pol = np.array([-1.0, -0.64, -1.56])
             if self.name == "graben":
                 pol = np.array([s * 0.72, -1.0, -0.36])
-            if self.name in LANG:
+            if self.name in LANG and s > 0:
+                pol = np.array([1.0, -0.74, -0.31])
+            if self.name in LANG and s < 0:
                 pol = np.array([-1.0, -0.66 + 0.48 * self.hoch, -0.14])
         else:
             ende = ziel
             pol = self.r[0] @ np.array([s * 0.37, -0.49, -1.0])
             if self.name in NEU:
                 pol = self.r[0] @ np.array([s * 0.87, -0.86, -0.55])
-            if self.name in ("suchen", "aufschrecken", "nickerchen"):
+            if self.name in ("aufschrecken", "nickerchen"):
+                pol = np.array([s * 1.04, -0.82, -0.19])
+            if self.name == "suchen":
                 pol = self.r[4] @ np.array([s * 1.26, -0.77, -0.32])
             if self.name.startswith("sturz"):
                 pol = self.r[0] @ np.array([s * 1.17, -1.23, -0.17])

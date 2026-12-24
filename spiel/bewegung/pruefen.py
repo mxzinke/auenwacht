@@ -11,7 +11,7 @@ from anliegen import ABSTAND
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, Werk, ausruestung
-from tragen import ARME, LANG, TRAGEN, WECHSEL, kante
+from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
 
 
 def laenge(a):
@@ -200,6 +200,14 @@ def pruefen(pfad, infos, figuren, griff=None):
                     frei = q < 0.12
                     assert abstand[frei].min() > 0.085
                     assert laenge(p[frei, 38] - p[frei, 38][0]).max() < 0.001
+            if tat in WECHSEL and tat.endswith("_schulter"):
+                beide = (q >= 0.26) & (q <= 0.67)
+                ort = p[:, 38] + r[:, 38] @ STUETZE
+                fehler = laenge(ort - p[:, 10] - r[:, 10] @ griff(f, 10)[0])
+                hand = max(hand, fehler[beide].max())
+                stammende = p[:, 38] + r[:, 38] @ [0, -0.257, -1.49]
+                assert np.ptp(stammende[q < 0.555], axis=0).max() < 0.004
+                assert stammende[:, 1].min() > -0.004
             if tat in LANG and tat not in WECHSEL:
                 brett = tat.endswith("bretter")
                 kopf = (r[:, 38].transpose(0, 2, 1) @ (p[:, 6] - p[:, 38])[..., None])[..., 0]

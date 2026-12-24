@@ -1,6 +1,6 @@
 """Shoulder loads, two-handed bundles and the pause at the destination."""
 
-from math import cos, pi, sin
+from math import asin, atan2, cos, hypot, pi, sin
 
 import numpy as np
 
@@ -30,6 +30,9 @@ def kante(name):
     return np.array([-0.078, 0.01, 0.0]) if name.endswith("bretter") else np.array([-0.116, -0.036, 0.0])
 
 
+STUETZE = np.array([0.114, -0.106, 0.094])
+
+
 def last(f, name, u, a, geht):
     m = f.m
     abl = name.startswith("ablegen")
@@ -52,6 +55,15 @@ def last(f, name, u, a, geht):
         )
         boden = np.array([-0.394 * m, dicke, 0.27 * m])
         p = boden + (ort - boden) * hoch - 0.099 * sin(pi * hoch) * X
+        if name in WECHSEL and not brett:
+            # First lever the near end up, keeping the far end grounded.
+            ende = 1.49
+            kippen = atan2(dicke, ende) - asin(min(1.0, p[1] / hypot(ende, dicke)))
+            auflegen = weich((hoch - 0.404) / 0.529)
+            r = rx(kippen * (1 - auflegen) + neigung * auflegen)
+            anker = np.array([0, -dicke, -ende])
+            p[2] += (boden[2] + anker[2] - (p + r @ anker)[2]) * (1 - auflegen)
+            p[0] += (boden[0] - p[0]) * (1 - auflegen)
         f.ladung = p, r
         f.hoch = hoch
         return p + r @ kante(name) + frei * (0.111 * Y - 0.039 * X), r

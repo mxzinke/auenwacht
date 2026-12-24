@@ -7,6 +7,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::kampf::LOSLASSEN;
 use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use regeln::vorfall::{Fremd, Sache};
 use regeln::{Art, Ware, Welt};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -307,8 +308,14 @@ impl Leute {
         }
         // Guards, robbers and traders wear their own clothes, nobody else does.
         const TRACHTEN: [&str; 3] = ["wache", "raeuber", "haendler"];
-        if arten.iter().any(|a| !tracht.is_empty() && a.contains(tracht)) {
-            arten.retain(|a| a.contains(tracht));
+        let kleid = match tracht {
+            "soldat" => "wache",
+            "gauner" => "raeuber",
+            "laute" | "badertasche" | "pilgerstab" => "haendler",
+            _ => tracht,
+        };
+        if arten.iter().any(|a| !kleid.is_empty() && a.contains(kleid)) {
+            arten.retain(|a| a.contains(kleid));
         } else {
             arten.retain(|a| !TRACHTEN.iter().any(|t| a.contains(t)));
         }
@@ -328,6 +335,17 @@ impl Leute {
         }
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
         let mut gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
+        if matches!(tracht, "laute" | "badertasche" | "pilgerstab") {
+            if let Some(mesh) = geraet(tracht) {
+                let mut gurt = BoneAttachment3D::new_alloc();
+                gestell.add_child(&gurt);
+                gurt.set_bone_name(if tracht == "badertasche" { "mann_pelvis" } else { "mann_chest" });
+                let mut stueck = MeshInstance3D::new_alloc();
+                stueck.set_mesh(&mesh);
+                sicht(&stueck, 0., 60.);
+                gurt.add_child(&stueck);
+            }
+        }
         let mut hand = BoneAttachment3D::new_alloc();
         gestell.add_child(&hand);
         let ding = MeshInstance3D::new_alloc();
@@ -443,7 +461,23 @@ impl Leute {
         for m in &welt.leute {
             let tracht = match m.rolle {
                 Rolle::Raeuber(_) => "raeuber",
-                Rolle::Haendler(_) | Rolle::Fremder => "haendler",
+                Rolle::Haendler(_) => "haendler",
+                Rolle::Fremder => {
+                    let gast = welt.nachtgast.filter(|g| g.mensch == m.id).map(|g| g.wer).or_else(|| {
+                        welt.vorfall.as_ref().and_then(|v| match v.was {
+                            Sache::Fremder(f) if v.mensch == m.id => Some(f),
+                            _ => None,
+                        })
+                    });
+                    match gast {
+                        Some(Fremd::Spielmann) => "laute",
+                        Some(Fremd::Bader) => "badertasche",
+                        Some(Fremd::Soldat) => "soldat",
+                        Some(Fremd::Pilger) => "pilgerstab",
+                        Some(Fremd::Gauner) => "gauner",
+                        None => "haendler",
+                    }
+                }
                 Rolle::Dorf if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm) => "wache",
                 _ => "",
             };
@@ -575,7 +609,7 @@ impl Leute {
             // The feet keep pace with the ground.
             let lauf = if let Some(&zeit) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
-            } else if oben != Oben::Nein {
+            } else if matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
@@ -887,6 +921,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse => "fuehren",
         Gehen if wacht != Wacht::Keine => "wachgang",
+        Stehen if m.schlaf => "schlafhalt",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
         Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
         Schuss => "schuss",
@@ -944,15 +979,14 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Stehen => ["stehen", "stehen_2"][zwei as usize],
         Lachen => "lachen",
         Zeigen => "zeigen",
-        // Until their own movements are there.
-        Verbeugen => "winken",
-        Suchen => "rufen",
-        Weinen => "trauern",
-        Schlafwandeln => "gehen",
-        Umarmen => "reden",
-        Nickerchen => "sitzen",
-        Aufschrecken => "aufstehen",
-        Staunen => "zeigen",
+        Verbeugen => "verbeugen",
+        Suchen => "suchen",
+        Weinen => "weinen",
+        Schlafwandeln => "schlafwandeln",
+        Umarmen => "umarmen",
+        Nickerchen => "nickerchen",
+        Aufschrecken => "aufschrecken",
+        Staunen => "staunen",
         Reden => ["reden", "reden_2"][zwei as usize],
         Winken => "winken",
         Tanzen => ["tanzen", "tanzen_2"][zwei as usize],

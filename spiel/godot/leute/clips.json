@@ -1,6 +1,9 @@
 {
   "achsen": "Meter, +Y oben, +Z vorwärts, +X links. ort und drehung (xyzw) lokal am Knochen.",
   "geraete": {
+    "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
+    "badertasche": "Am Becken, auf der linken Hüfte",
+    "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
     "saegestamm": "+X quer auf den Böcken",
     "scheit": "+Y stehend auf dem Klotz",
     "knoten": "Griff am Führstrick",
@@ -951,6 +954,26 @@
       "dauer": 1.51,
       "schleife": true,
       "tempo": 0.6,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_schlafhalt": {
+      "dauer": 3.83,
+      "schleife": true,
+      "tempo": 0,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -3232,6 +3255,26 @@
       "dauer": 1.51,
       "schleife": true,
       "tempo": 0.6,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_schlafhalt": {
+      "dauer": 3.83,
+      "schleife": true,
+      "tempo": 0,
       "treffer": [],
       "geraet": "",
       "hand": "",

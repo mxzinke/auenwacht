@@ -235,6 +235,9 @@ def geraete():
 
 MESSING = (197, 139, 58)
 ZUSATZ = {
+    "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
+    "badertasche": "Am Becken, auf der linken Hüfte",
+    "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
     "saegestamm": "+X quer auf den Böcken",
     "scheit": "+Y stehend auf dem Klotz",
     "knoten": "Griff am Führstrick",
@@ -372,6 +375,43 @@ def ausruestung(w):
             10,
         )
         w.stab(-0.006 * Y, 0.006 * Y, 0.055, HELL, n=14)
+    elif name == "laute":
+        bauch = -0.108 * X - 0.044 * Y - 0.222 * Z
+        w.rund(bauch, [0.164, 0.202, 0.084], RINDE)
+        w.rund(bauch - 0.064 * Z, [0.148, 0.188, 0.024], HELL)
+        w.stab(bauch - 0.085 * Z, bauch - 0.09 * Z, 0.044, (48, 30, 22), n=18)
+        hals = np.array([0.389, 0.622, 0.045])
+        w.stab(bauch + 0.19 * hals, bauch + hals, 0.043, HOLZ, 0.023, 8)
+        w.stab(bauch + hals, bauch + hals + 0.076 * Y - 0.089 * Z, 0.031, RINDE)
+        for i in range(-2, 3):
+            p = bauch + i * 0.007 * X
+            w.stab(p - 0.094 * Z - 0.114 * Y, p + hals - 0.026 * Z, 0.0018, SEIL, n=4)
+            w.stab(
+                p + hals + (i + 2) * 0.014 * (Y - Z) - 0.052 * X,
+                p + hals + (i + 2) * 0.014 * (Y - Z) + 0.052 * X,
+                0.005,
+                HELL,
+                n=5,
+            )
+    elif name == "badertasche":
+        tasche = 0.185 * X - 0.108 * Y - 0.107 * Z
+        w.rund(tasche, [0.086, 0.118, 0.165], RINDE)
+        w.brett(tasche + 0.053 * Y, [0.162, 0.109, 0.311], HOLZ)
+        for z in (-0.089, 0.089):
+            p = tasche + 0.085 * X + z * Z
+            w.brett(p, [0.021, 0.18, 0.029], RINDE)
+            w.brett(p + 0.008 * X, [0.024, 0.033, 0.036], MESSING)
+            w.stab(tasche + 0.032 * Y + z * Z, 0.137 * X + 0.04 * Y + z * Z, 0.021, RINDE)
+        w.stab(tasche + 0.09 * Y, tasche + 0.169 * Y, 0.026, (95, 146, 139), 0.017)
+        w.stab(tasche + 0.161 * Y, tasche + 0.186 * Y, 0.016, HELL)
+    elif name == "pilgerstab":
+        p = -0.226 * X - 0.581 * Y - 0.235 * Z
+        stab = 0.537 * X + 1.414 * Y + 0.065 * Z
+        w.stab(p, p + stab, 0.022, HOLZ, 0.029)
+        w.rund(p + stab, [0.046, 0.058, 0.046], RINDE, 8)
+        w.stab(p + 0.87 * stab, p + 0.901 * stab, 0.033, MESSING)
+        w.stab(p + 0.88 * stab, p + 0.88 * stab - 0.193 * Y - 0.067 * X, 0.006, SEIL)
+        w.rund(p + 0.88 * stab - 0.207 * Y - 0.067 * X, [0.062, 0.076, 0.064], (203, 129, 46), 8)
     elif name == "saegestamm":
         w.stab(-1.22 * X, 1.22 * X, 0.121, RINDE, 0.119, 24, HELL)
         for i in range(24):
