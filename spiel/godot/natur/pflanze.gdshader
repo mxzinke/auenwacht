@@ -28,8 +28,8 @@ void fragment() {
             for (int i=0;i<2;i++) {
                 float w=float(i)*2.1+floor(COLOR.g*400.);
                 vec2 e=fract(UV*4.)-.5-vec2(sin(w),cos(w))*.22;
-                float r=length(e)/.050;
-                if (r<1. && f.a>.3) c=mix(vec3(.20,.24,.04),vec3(.40,.050,.026),apfel-1.)*(1.25-.75*r);
+                float r=length(e)/(.050*clamp(apfel,.3,1.));
+                if (r<1. && f.a>.3) c=mix(vec3(.105,.125,.034),vec3(.40,.050,.026),clamp(apfel-1.,0.,1.))*(1.25-.75*r);
             }
         }
         a=f.a;
