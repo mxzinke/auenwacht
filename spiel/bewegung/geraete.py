@@ -244,6 +244,9 @@ def geraete():
 
 MESSING = (197, 139, 58)
 ZUSATZ = {
+    "futtertrog":"Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
+    "napf":"Mitte am Boden, Hundefutter",
+    "fischrest":"Mitte am Boden, Futter für die Katze",
     "bahre": "Ursprung auf dem Tuch. +Z zu den Füßen. Holme X ±0,35, Y 0, Hände Z ±1,15.",
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
@@ -301,7 +304,25 @@ ZUSATZ = {
 
 def ausruestung(w):
     name = w.name
-    if name == "bahre":
+    if name=="futtertrog":
+        for s in (-1,1):
+            w.brett(.183*Z*s+.075*Y,[1.84,.166,.035],HOLZ)
+            w.brett(.936*X*s+.086*Y,[.055,.186,.43],RINDE)
+            w.brett(.634*X*s+.018*Y,[.082,.041,.488],RINDE)
+        w.brett(.067*Y,[1.831,.108,.352],(172,121,54))
+        for i in range(-9,10):
+            w.rund(.093*i*X+.118*Y+.08*sin(i*7.9)*Z,[.047,.018,.032],HELL,5)
+    elif name=="napf":
+        w.stab(-.009*Y,.062*Y,.098,RINDE,.14,n=16)
+        w.stab(.062*Y,.065*Y,.121,(174,96,59),.125,n=16)
+        for i in (-1,1):
+            w.rund(.045*X*i+.063*Y,[.046,.012,.03],(218,161,96),6)
+    elif name=="fischrest":
+        w.rund(.021*Y,[.086,.027,.035],(152,176,160),8)
+        for s in (-1,1):
+            w.stab(-.054*X+.024*Y,-.12*X+.015*Y+.04*s*Z,.014,(179,111,71),.003,6)
+            w.rund(.052*X+.037*Y+.013*s*Z,[.008]*3,(50,39,23),6)
+    elif name == "bahre":
         w.brett(-0.018 * Y, [0.675, 0.036, 1.924], (171, 141, 96))
         for i in range(-2, 3):
             p = -Z * (0.72 + 0.072 * i) + 0.021 * Y
