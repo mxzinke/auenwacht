@@ -994,7 +994,8 @@ impl Welt {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
-            let bereit = b.fortschritt < b.deckel() - 1e-3;
+            // Even a fraction of a stroke needs one builder to finish it.
+            let bereit = b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
             for &(w, _) in b.art.plan().preis {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w));
                 if fehlt == 0 || bereit && bauer == 0 {

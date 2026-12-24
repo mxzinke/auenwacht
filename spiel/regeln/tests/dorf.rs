@@ -620,3 +620,15 @@ fn das_gewand_bleibt_warm_auch_wenn_es_nicht_mehr_neu_ist() {
     assert!(w.haushalte[0].tuch > 0.);
     w.bilanz().unwrap();
 }
+
+#[test]
+fn auch_der_letzte_hammerschlag_bekommt_eine_hand() {
+    let mut w = Welt::neu(18);
+    let id = w.stelle_hin(Art::Wohnhaus, [22., 12.], 0.);
+    // The last builder stopped just before the end of his shift.
+    w.bau_mut(id).unwrap().fortschritt = 0.99941474;
+    assert_eq!(w.bau(id).unwrap().deckel(), 1.);
+    schritte(&mut w, 240., false);
+    assert!(w.bau(id).unwrap().fertig());
+    w.bilanz().unwrap();
+}
