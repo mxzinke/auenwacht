@@ -408,6 +408,7 @@ impl INode3D for Spiel {
             let r = if m.id % 2 == 1 { -1.05 } else { 1.05 };
             t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
         }
+        t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
         t.hoefe.zeige(&self.welt, &t.haeuser.stoffe, &t.tiere, &t.leute, abend, dt);

@@ -127,6 +127,7 @@ fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
     let Some(szene) = lade::<PackedScene>("res://leute/leute.glb") else {
         return aus;
     };
+    let mut stoffe = HashMap::new();
     for art in ["mann", "frau", "kind"] {
         let k = szene.instantiate_as::<Node3D>();
         for x in ["mann", "frau", "kind"] {
@@ -155,6 +156,19 @@ fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
             }
             sp.remove_animation_library("");
             sp.add_animation_library("", &neu);
+        }
+        // Share one material per imported atlas across figures and detail levels.
+        for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+            let mut x = x.cast::<MeshInstance3D>();
+            let Some(m) = x.get_active_material(0).and_then(|m| m.try_cast::<BaseMaterial3D>().ok()) else { continue };
+            let stoff = stoffe.entry(m.instance_id()).or_insert_with(|| {
+                let mut s = ShaderMaterial::new_gd();
+                s.set_shader(&load::<Shader>("res://shader/kleid.gdshader"));
+                s.set_shader_parameter("tuch", &m.get_texture(base_material_3d::TextureParam::ALBEDO).to_variant());
+                s.set_shader_parameter("relief", &m.get_texture(base_material_3d::TextureParam::NORMAL).to_variant());
+                s
+            });
+            x.set_material_override(&*stoff);
         }
         // Else a copy would load all three figures again.
         let mut k = k;

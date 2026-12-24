@@ -51,7 +51,7 @@ pub fn ast(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c
     }
 }
 
-// Domed leaf clusters with projecting sprays. The normals describe a soft volume.
+// Stagger the ridges and leave gaps between sprays on each bough.
 pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize) {
     let y = Vector3::UP;
     let seite = radial(a);
@@ -61,17 +61,19 @@ pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize)
     let rand = [7, 5, 4][stufe];
     let farbe = |k: f32| Color::from_rgba(ton.r * k, ton.g * k, ton.b * (k * 0.51 + 0.49), ton.a);
     let mitte = Vector2::splat(0.25);
-    let spitze = n.punkt(p + oben * r * 0.56, oben, farbe(0.89), mitte);
-    let basis = n.punkt(p - oben * r * 0.56, -y, farbe(0.28), mitte);
+    let neigung = (a * 3.17).cos();
+    let spitze = n.punkt(p + (oben * 0.38 + x * 0.27 * neigung) * r, oben, farbe(0.89), mitte);
+    let basis = n.punkt(p - (oben * 0.34 + seite * 0.22) * r, -y, farbe(0.28), mitte);
     for i in 0..rand {
         let w = TAU * i as f32 / rand as f32;
         let (u, v) = w.sin_cos();
-        let d = x * u + z * v;
-        let h = 0.17 * (a * 3.1 + w * 2.).sin();
+        let d = x * u * 0.87 + z * v * 1.15;
+        let h = 0.17 * (a * 3.1 + w * 2.).sin() + 0.08 * (a + w * 3.).cos();
+        let kamm = 0.57 + 0.11 * (3. * w + a).sin() + 0.08 * u * neigung;
         let uv = Vector2::new(u, v);
-        let q = p + (d * (0.64 + h * 0.48) + oben * h) * r;
+        let q = p + (d * kamm + oben * h) * r;
         let k = n.punkt(q, (d + oben * 0.05).normalized(), farbe(0.46 + h), mitte + uv * 0.234);
-        let l = n.punkt(p + (d * 0.47 + oben * (0.37 + h)) * r, (d * 0.77 + oben).normalized(), farbe(0.73 + h), mitte + uv * 0.145);
+        let l = n.punkt(p + (d * kamm * 0.71 + oben * (0.28 + h)) * r, (d * 0.77 + oben).normalized(), farbe(0.73 + h), mitte + uv * 0.145);
         let j = if i == 0 { basis + rand * 2 - 1 } else { k - 2 };
         n.dreieck(spitze, l, j + 1);
         n.viereck(j, j + 1, l, k);
@@ -81,10 +83,12 @@ pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize)
         let w = radial(a + i as f32 * 2.4);
         let h = -0.28 + 1.08 * ((i * 3 % 5) as f32 * 0.25);
         let richtung = (w + y * h).normalized();
-        let q = p + richtung * r * (0.64 + 0.077 * (i as f32 + a).sin());
+        let laenge = 0.63 + 0.15 * (i as f32 * 4.7 + a).sin();
+        let q = p + (richtung - y * richtung.y * 0.45 + seite * w.dot(seite) * 0.23) * r * laenge;
         let spitze = (y * (1. - h * 0.52) - w * (h * 1.45 - 0.28)).normalized();
-        let k = r * [1.02, 1.11, 1.24][stufe];
-        karte(n, 1, q, w.cross(y) * k * 1.09, spitze * k, richtung, farbe(0.94 + h * 0.4));
+        let k = r * [0.94, 1.05, 1.24][stufe] * (1. + 0.21 * (a * 2. + i as f32).cos());
+        let blatt = (richtung + y * (0.32 + 0.17 * (a + i as f32).sin())).normalized();
+        karte(n, 1, q, w.cross(y) * k * 1.14, spitze * k * 0.81, blatt, farbe(0.94 + h * 0.4));
     }
 }
 
@@ -297,7 +301,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                 }
             }
         } else {
-            let breite = b * (0.54 + 0.15 * (f * 4.).sin() - 0.36 * f.powi(4)) * z.zwischen(0.78, 1.06);
+            let breite = b * (0.54 + 0.15 * (f * 4.).sin() - 0.36 * f.powi(4)) * z.zwischen(0.66, 1.15);
             let start = fuss * (1. - f) + y * h * (0.26 + f * 0.48);
             let ziel = d * breite + y * h * (0.46 + 0.46 * f + z.zwischen(-0.055, 0.055));
             let knick = start.lerp(ziel, 0.52) + d * 0.33 + q * z.zwischen(-0.36, 0.36);
@@ -314,7 +318,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             } else {
                 ast(&mut n, start, ziel, r * 0.35, 0.01, 3, holz);
             }
-            let radius = b * [0.43, 0.47, 0.52][stufe] * z.zwischen(0.76, 1.16);
+            let radius = b * [0.43, 0.47, 0.52][stufe] * z.zwischen(0.62, 1.23);
             let farbe = tint(k * 1.04);
             if stufe > 0 && j % 3 == 1 {
                 // Outlying twigs break up the skyline between the larger boughs.
@@ -324,11 +328,21 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                 krone(&mut n, ziel, radius, a, farbe, stufe);
             }
             for s in [-1., 1.] {
-                let p = ziel + (q * s + d * 0.35 + y * z.zwischen(-0.49, 0.47)) * radius * 0.664;
+                let ausleger = (s * a).sin() > 0.23 && stufe < 2;
+                let laenge = if ausleger { 1.11 } else { 0.72 };
+                let p = ziel + (q * s + d * 0.46 + y * z.zwischen(-0.43, 0.37)) * radius * laenge;
                 let reiser = (p - ziel).normalized();
-                let r = radius * z.zwischen(0.73, 1.08);
+                let r = radius * z.zwischen(0.59, 1.01);
                 let quer = reiser.cross(y).normalized();
-                karte(&mut n, 1, p, quer * r, quer.cross(reiser) * r, reiser, tint(k * 1.12));
+                if ausleger {
+                    ast(&mut n, ziel, p, 0.033, 0.009, 3, holz);
+                    let spitze = p + (d + y * 0.42) * r * 0.53;
+                    if stufe == 0 {
+                        ast(&mut n, p, spitze, 0.014, 0.003, 3, holz);
+                    }
+                    karte(&mut n, 0, spitze, q * r * 0.67, (y - d) * r * 0.39, d + y, farbe);
+                }
+                karte(&mut n, 1, p, quer * r * 1.19, quer.cross(reiser) * r * 0.82, reiser, tint(k * 1.12));
             }
         }
     }

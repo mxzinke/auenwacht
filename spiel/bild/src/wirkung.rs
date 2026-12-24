@@ -7,6 +7,19 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::Welt;
 
+// Shared with flug.gdshader and stieben.gdshader.
+enum Staub {
+    Weg,
+    Mehl,
+    Atem,
+    Schnee,
+    Glut,
+    Spritzer,
+    Tropfen,
+    Falter,
+    Saegemehl,
+}
+
 struct Stoss {
     name: &'static str,
     knoten: Vec<Gd<GpuParticles3D>>,
@@ -20,6 +33,10 @@ pub struct Wirkung {
     pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
     los: u32,
+    rest: f32,
+    takt: u32,
+    flug: Gd<GpuParticles3D>,
+    schatten: Gd<MultiMesh>,
 }
 struct Art {
     name: &'static str,
@@ -51,6 +68,23 @@ impl Wirkung {
         wurzel.set_name("Wirkung");
         eltern.add_child(&wurzel);
         let puff = wolke();
+        let mut flug = GpuParticles3D::new_alloc();
+        flug.set_amount(512);
+        flug.set_lifetime(2.6);
+        flug.set_fixed_fps(30);
+        flug.set_emitting(false);
+        flug.set_visibility_aabb(Aabb::new(Vector3::splat(-142.), Vector3::splat(284.)));
+        flug.set_cast_shadows_setting(Wurf::OFF);
+        let mut prozess = ShaderMaterial::new_gd();
+        prozess.set_shader(&load::<Shader>("res://shader/flug.gdshader"));
+        flug.set_process_material(&prozess);
+        let mut staub = ShaderMaterial::new_gd();
+        staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
+        staub.set_shader_parameter("wolke", &puff.to_variant());
+        let mut flocke = QuadMesh::new_gd();
+        flocke.set_material(&staub);
+        flug.set_draw_pass_mesh(0, &flocke);
+        wurzel.add_child(&flug);
         let arten = ARTEN
             .iter()
             .map(|a| {
@@ -89,8 +123,10 @@ impl Wirkung {
                 q.set_size(Vector2::new(a.groesse, a.groesse * if a.weich { 1. } else { 0.6 }));
                 q.set_material(&s);
                 let knoten = (0..5)
-                    .map(|_| {
+                    .map(|i| {
                         let mut k = GpuParticles3D::new_alloc();
+                        k.set_use_fixed_seed(true);
+                        k.set_seed(i + 1);
                         k.set_amount(a.zahl);
                         k.set_lifetime(a.dauer);
                         k.set_one_shot(true);
@@ -118,7 +154,190 @@ impl Wirkung {
                 k
             })
             .collect();
-        Self { arten, pfeile, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+        let mut stoff = ShaderMaterial::new_gd();
+        stoff.set_shader(&load::<Shader>("res://shader/tritt.gdshader"));
+        let mut boden = PlaneMesh::new_gd();
+        boden.set_size(Vector2::new(1.17, 0.88));
+        boden.set_material(&stoff);
+        let mut schatten = MultiMesh::new_gd();
+        schatten.set_transform_format(multi_mesh::TransformFormat::TRANSFORM_3D);
+        schatten.set_mesh(&boden);
+        schatten.set_instance_count(192);
+        schatten.set_visible_instance_count(0);
+        let mut fuss = MultiMeshInstance3D::new_alloc();
+        fuss.set_multimesh(&schatten);
+        fuss.set_cast_shadows_setting(Wurf::OFF);
+        wurzel.add_child(&fuss);
+        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+    }
+    // Only the emitters live on the CPU. The GPU integrates and retires the particles.
+    fn sende(&mut self, art: Staub, p: Vector3, v: Vector3, dauer: f32, breite: f32) {
+        use gpu_particles_3d::EmitFlags as F;
+        let daten = Color::from_rgba(art as u32 as f32, 0., dauer, breite);
+        self.flug.emit_particle(Transform3D::new(Basis::IDENTITY, p), v, Color::WHITE, daten, F::POSITION | F::VELOCITY | F::CUSTOM);
+    }
+    fn spritze(&mut self, p: Vector3) {
+        for _ in 0..7 {
+            let v = Vector3::new(self.z() - 0.5, 1.1 + self.z() * 1.35, self.z() - 0.5);
+            self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
+        }
+    }
+    pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
+        use regeln::leute::{Fuhre, Haltung, Wer};
+        self.boden(welt, leute, kamera);
+        self.rest += dt;
+        if self.rest < 0.10 {
+            return;
+        }
+        self.rest %= 0.10;
+        self.takt = self.takt.wrapping_add(1);
+        let auge = kamera.get_global_position();
+        let sichtbar = |p: Vector3| p.distance_squared_to(auge) < 39. * 39. && kamera.is_position_in_frustum(p);
+        let trocken = wetter.nass < 0.17 && wetter.schnee < 0.12;
+        let winter = welt.jahreszeit() == 3;
+        let falter = welt.nacht() && !winter && wetter.regen < 0.14;
+        for m in &welt.leute {
+            let Some(p) = leute.ort(m.id).filter(|p| sichtbar(*p)) else { continue };
+            let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));
+            let (s, c) = leute.blick(m.id).unwrap_or(m.blick).sin_cos();
+            let vor = Vector3::new(s, 0., c);
+            if winter && lauf % 29 < 3 && !matches!(m.haltung, Haltung::Liegen | Haltung::Tot) {
+                let sitzt = matches!(m.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Angeln);
+                let h = if m.wer == Wer::Kind {
+                    1.06
+                } else if sitzt {
+                    1.17
+                } else {
+                    1.54
+                };
+                self.sende(Staub::Atem, p + Vector3::UP * h + vor * 0.20, vor * 0.54 + Vector3::UP * 0.16, 0.84, 0.31);
+            }
+            if trocken && m.tempo > 0.25 && lauf % 3 == 0 && welt.land.trampelpfad(m.ort) {
+                let zug = match m.fuhre {
+                    Fuhre::Hand => -0.18,
+                    Fuhre::Karre => 1.23,
+                    Fuhre::Ochse => -2.25,
+                };
+                let breit = if m.fuhre == Fuhre::Hand { 0.095 } else { 0.47 };
+                let mut q = p + vor * zug + Vector3::new(c, 0., -s) * if lauf % 2 == 0 { breit } else { -breit };
+                q.y = welt.land.y([q.x, q.z]) + 0.09;
+                self.sende(Staub::Weg, q, Vector3::UP * 0.22 - vor * 0.10, 0.97, 0.25 + breit * 0.64);
+            }
+            if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
+                let mut q = p + vor * 2.15;
+                if welt.land.y([q.x, q.z]) < 0. {
+                    q.y = 0.02;
+                    self.spritze(q);
+                }
+            }
+            if m.haltung == Haltung::Kneten && lauf % 13 < 3 {
+                self.sende(Staub::Mehl, p + vor * 0.59 + Vector3::UP * 1.12, Vector3::UP * 0.28, 0.87, 0.41);
+            }
+        }
+        for b in welt.bauten.iter().filter(|b| b.fertig()) {
+            let Some(h) = haeuser.alle.get(&b.id) else { continue };
+            if h.lage.origin.distance_squared_to(auge) > 49. * 49. {
+                continue;
+            }
+            let bau = &h.plan.bau;
+            if b.ruhe < 20. {
+                for platz in &bau.plaetze {
+                    let p = h.lage * Vector3::from_array(platz.ort);
+                    if !sichtbar(p) {
+                        continue;
+                    }
+                    match (b.art, platz.name) {
+                        (regeln::Art::Backstube, "ofen") | (regeln::Art::Schmiede, "esse") => {
+                            let v = Vector3::new(self.z() - 0.5, 0.62 + self.z(), self.z() - 0.5);
+                            let r = 0.024 + self.z() * 0.047;
+                            let ort = p + h.lage.basis * Vector3::RIGHT * (self.z() - 0.5) * 0.24;
+                            self.sende(Staub::Glut, ort, v, 0.84, r);
+                        }
+                        (regeln::Art::Muehle, "mehl") if self.takt % 4 == 0 => self.sende(Staub::Mehl, p + Vector3::UP * 0.67, Vector3::UP * 0.23, 1.25, 0.48),
+                        (regeln::Art::Saege, "bock") if self.takt % 3 == 0 => {
+                            self.sende(Staub::Weg, p, Vector3::UP * 0.16, 1.14, 0.36);
+                            for _ in 0..5 {
+                                let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);
+                                self.sende(Staub::Saegemehl, p, v, 0.48, 0.028);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if falter && self.takt % 9 == b.id % 9 && b.art != regeln::Art::Schmiede && h.licht > 0.12 {
+                for &q in bau.lichter.iter().take(2) {
+                    let p = h.lage * Vector3::from_array(q);
+                    if sichtbar(p) {
+                        self.falter(p)
+                    }
+                }
+            }
+            if wetter.nass > 0.12 && self.z() < wetter.nass {
+                let i = (self.z() * h.plan.traufe.len() as f32) as usize;
+                if let Some(&ort) = h.plan.traufe.get(i) {
+                    let p = h.lage * ort;
+                    if sichtbar(p) {
+                        let hoch = p.y - welt.land.y([p.x, p.z]);
+                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, (hoch.max(0.1) / 4.91).sqrt(), 0.021);
+                    }
+                }
+            }
+        }
+        if falter && self.takt % 7 == 0 {
+            let [x, z] = regeln::hof::PLATZ;
+            let p = Vector3::new(x + 3.01, welt.land.y([x + 2.6, z + 1.6]) + 2.47, z + 1.93);
+            if sichtbar(p) {
+                self.falter(p)
+            }
+        }
+        if wetter.schnee > 0.6 && self.takt % 4 == 0 {
+            let mut anzahl = 0;
+            let start = (self.takt as usize * 47) % welt.land.baeume.len().max(1);
+            for b in welt.land.baeume.iter().cycle().skip(start).take(160) {
+                if b.gefaellt.is_some() || b.form < 3 || b.wuchs < 0.5 {
+                    continue;
+                }
+                let [x, z] = b.ort;
+                let p = Vector3::new(x, welt.land.y(b.ort) + 4.8 * b.wuchs, z);
+                if !sichtbar(p) {
+                    continue;
+                }
+                let a = self.z() * std::f32::consts::TAU;
+                let ort = p + Vector3::new(a.sin(), 0., a.cos()) * 1.68 * b.wuchs;
+                for i in 0..4 {
+                    self.sende(Staub::Schnee, ort, Vector3::DOWN * (0.25 + i as f32 * 0.27), 1.78, 0.44);
+                }
+                anzahl += 1;
+                if anzahl >= 2 {
+                    break;
+                }
+            }
+        }
+    }
+    fn falter(&mut self, p: Vector3) {
+        let asc = Vector3::UP * (self.z() - 0.5) * 0.18;
+        self.sende(Staub::Falter, p, asc, 2.4, 0.105);
+    }
+    fn boden(&mut self, welt: &Welt, leute: &crate::leute::Leute, kamera: &Gd<Camera3D>) {
+        let auge = kamera.get_global_position();
+        let mut n = 0;
+        for m in &welt.leute {
+            let Some(p) = leute.ort(m.id) else { continue };
+            if p.distance_squared_to(auge) > 68. * 68. || !kamera.is_position_in_frustum(p) || Welt::oben(m) {
+                continue;
+            }
+            let y = |x, z| welt.land.y([p.x + x, p.z + z]);
+            let oben = Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)).normalized();
+            let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, oben));
+            let ort = Vector3::new(p.x, y(0., 0.) + welt.bretter([p.x, p.z]) + 0.026, p.z);
+            self.schatten.set_instance_transform(n, Transform3D::new(b, ort));
+            n += 1;
+            if n == 192 {
+                break;
+            }
+        }
+        self.schatten.set_visible_instance_count(n);
     }
     fn z(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -134,6 +353,7 @@ impl Wirkung {
         k.set_emitting(true);
     }
     pub fn zeige(&mut self, welt: &Welt, schlaege: &[Schlag], anteil: f32, tempo: f32, dt: f32) {
+        self.flug.set_speed_scale(tempo as f64);
         // Arrows fly in a flat bow; those that miss stay in the ground.
         let mut neu = welt.pfeile.iter().rev();
         for k in &mut self.pfeile {

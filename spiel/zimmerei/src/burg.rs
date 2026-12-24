@@ -309,10 +309,31 @@ fn turm(w: &mut Werk, m: V, r: f32, h: f32, c: V) {
     let p = m + Y * spitze;
     w.brett(0.932, GOLD, p - Y * 0.18, p + Y * if gross { 1.523 } else { 0.4 }, 0.079);
     if gross {
-        let a = p + Y * 1.414;
-        let b = a + X * 1.967 - Y * 0.363;
-        for q in [[a, a - Y * 0.73, b], [a - Y * 0.73, a, b]] {
-            w.flaeche(0.993, Tuch, ROT, &q);
+        banner(w, p + Y * 1.414);
+    }
+}
+
+// A swallowtail with a fixed hoist. Reserve one repeating UV tile for the arms.
+fn banner(w: &mut Werk, mast: V) {
+    let (breite, hoehe) = if w.nah { (16, 6) } else { (8, 2) };
+    let punkt = |i: usize, j: usize| {
+        let u = i as f32 / breite as f32;
+        let v = j as f32 / hoehe as f32;
+        let saum = u.powi(5) * (1. - (v * 2. - 1.).abs());
+        let d = V(u * 2.19 - saum * 0.39, -1.13 * v - 0.13 * (PI * u).sin(), (9. * u + v * 0.71).sin() * 0.095 * u);
+        (mast + d, [64. + 2. * u, 2. * v])
+    };
+    for i in 0..breite {
+        for j in 0..hoehe {
+            let (a, b) = (punkt(i, j), punkt(i + 1, j + 1));
+            for e in [[a, punkt(i, j + 1), b], [a, b, punkt(i + 1, j)]] {
+                for dreieck in [e, [e[2], e[1], e[0]]] {
+                    w.flaeche(0.993, Tuch, OXID, &dreieck.map(|q| q.0));
+                    let netz = w.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)).unwrap();
+                    let ende = netz.uv.len();
+                    netz.uv[ende - 3..].copy_from_slice(&dreieck.map(|q| q.1));
+                }
+            }
         }
     }
 }
