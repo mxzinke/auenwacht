@@ -525,9 +525,6 @@ impl Welt {
                     return;
                 }
                 Self::haltung(m, h);
-                if matches!(h, Haltung::Strecken) {
-                    m.tagwerk.auf = true
-                }
                 if matches!(
                     h,
                     Haltung::Fegen
@@ -1274,6 +1271,8 @@ impl Welt {
                 m.tagwerk = Tagwerk { tag: self.tag() + 1, ..Default::default() };
             }
             if !m.tagwerk.auf {
+                // Tried once: where the garden leaves no spot for it, the day begins all the same.
+                m.tagwerk.auf = true;
                 if m.drin.is_some() {
                     let b = self.bau(self.heim(m.haushalt)).unwrap();
                     p.push_back(Tun::Geh(b.welt([0., b.art.plan().mass[1] / 2. + 1.9])));

@@ -250,6 +250,10 @@ impl Welt {
             (Sache::Nachbar | Sache::Hochzeit, Stand::Laeuft) => {
                 if v.ware.is_none_or(|(_, n)| v.gebracht >= n) {
                     self.geliefert();
+                } else if vorbei && v.was == Sache::Hochzeit {
+                    // The barrels came too late, the blessing did not.
+                    self.trauung(&v);
+                    self.ausgang(v.was, v.name, 0, v.ort);
                 } else if vorbei {
                     self.ende();
                 }
@@ -515,10 +519,10 @@ impl Welt {
                 self.rufe(v.mensch, vec![]).then_some(v)
             }
             Sache::Hochzeit => {
-                // Grown-up children who live with their parents.
+                // Grown-up children who live with their parents, both with a free hand: nobody waits for a bride with a stone on her back.
                 let ledig: Vec<_> = self
                     .dorf()
-                    .filter(|m| m.tauglich() && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer && h.hunger <= 0.))
+                    .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer && h.hunger <= 0.))
                     .filter(|m| self.dorf().filter(|x| x.haushalt == m.haushalt && x.tauglich()).count() >= 3)
                     .collect();
                 let (a, b) = ledig.iter().enumerate().find_map(|(i, a)| ledig[i + 1..].iter().find(|b| b.haushalt != a.haushalt && b.wer != a.wer).map(|b| (*a, *b)))?;
@@ -1005,6 +1009,11 @@ impl Welt {
             }
             (Sache::Hochzeit, _) => {
                 let (ort, hin) = self.vor_der_burg(if erster { -0.56 } else { 0.56 });
+                // The spot may have been built up since: both meet where there is room now.
+                if v.stand == Stand::Kommt {
+                    let hier = self.vor_der_burg(-0.56).0;
+                    self.vorfall.as_mut().unwrap().ort = hier;
+                }
                 if abstand(m.ort, ort) > 0.4 {
                     p.push_back(Tun::Geh(ort));
                 }
