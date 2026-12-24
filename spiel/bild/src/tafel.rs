@@ -81,6 +81,8 @@ pub enum Wunsch {
     Vogt,
     /// Leads to where most of this good lies, the next click to the next place.
     Wo(Ware),
+    /// Back to the castle.
+    Burg,
     Ende,
     Bodenschau,
     Gruppe(Option<usize>),
@@ -900,6 +902,7 @@ impl Tafel {
             let mut z = w.zeile(5);
             let mut sp = w.stapel(5);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
+            sp.add_child(&w.knopf(bild("bau", "burg"), 42., false, "Zur Burg", Wunsch::Burg));
             sp.add_child(&w.knopf(bild("knopf", "karte"), 42., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
             sp.add_child(&w.knopf(bild("knopf", "boden"), 42., s.bodenschau, "Was liegt hier?", Wunsch::Bodenschau));
             sp.add_child(&w.knopf(bild("knopf", "markt"), 42., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));

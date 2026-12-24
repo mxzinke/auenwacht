@@ -42,6 +42,12 @@ impl Kamera {
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
     }
+    /// Back to the castle gate, the way the village began.
+    pub fn heim(&mut self, tor: Ort) {
+        self.springe(tor[0], tor[1] + 24.);
+        (self.soll.weit, self.soll.neig) = (60., 0.6);
+        self.vor(-0.1);
+    }
     /// Before a door, a little from the side, by the shorter turn.
     pub fn vor(&mut self, dreh: f32) {
         use std::f32::consts::{PI, TAU};

@@ -71,6 +71,8 @@ struct Spiel {
     schein: bool,
     /// The steward speaks up by himself.
     vogt: bool,
+    /// Whose makers and users shine in the village, and for how many seconds more.
+    kette: Option<(regeln::Ware, f32)>,
     /// Seconds since the mouse last did anything.
     still: f32,
     hoechstens: i32,
@@ -129,6 +131,26 @@ fn spielstand_name(i: u32) -> Option<String> {
         format!("{wo}: {tal}, {} Leute, Jahr {}   ({}.{}. {:02}:{:02})", w.dorf().count(), w.jahr() + 1, z("day"), z("month"), z("hour"), z("minute"))
     })
 }
+/// Whether a house needs this good at its bench, and whether it makes it.
+fn kette(b: &regeln::bauen::Bau, w: regeln::Ware) -> (bool, bool) {
+    use regeln::Ware::*;
+    use regeln::bauen::Weise;
+    if let Some((_, ein, aus)) = b.rezept() {
+        let da = |l: &[(regeln::Ware, u16)]| l.iter().any(|x| x.0 == w);
+        return (da(ein), da(aus));
+    }
+    match b.art.weise() {
+        Weise::Wald => (false, matches!(w, Stamm | Brennholz)),
+        Weise::Angeln => (false, w == Fisch),
+        Weise::Acker => (false, w == Korn),
+        Weise::Weide => (false, w == Wolle),
+        Weise::Bruch => (false, w == Stein),
+        Weise::Stollen => (false, b.schatz == Some(w)),
+        Weise::Ausschank => (w == Bier, false),
+        Weise::Wache => (w == Waffen, false),
+        _ => (false, false),
+    }
+}
 /// Turns the door of a new house towards the nearest trodden path, else to the castle.
 fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
     let mut gut = (0., f32::MAX);
@@ -185,6 +207,7 @@ impl INode3D for Spiel {
             modus: Modus::Schau,
             blatt: Some(Blatt::Titel),
             bodenschau: false,
+            kette: None,
             saat: Time::singleton().get_unix_time_from_system() as u64 / 3 * 3,
             still: 0.,
             hoechstens: 0,
@@ -321,6 +344,7 @@ impl INode3D for Spiel {
         };
         // Where nothing moves the machine may rest; the first touch of the mouse wakes it.
         self.still += dt;
+        self.kette = self.kette.map(|(w, noch)| (w, noch - dt)).filter(|k| k.1 > 0.);
         let da = self.base().get_window().is_none_or(|w| w.has_focus());
         let hoechstens = if self.spur.is_some() || self.bilder.is_some() {
             0
@@ -675,7 +699,15 @@ impl Spiel {
                     self.vogt = !self.vogt;
                     merke("spiel", "vogt", self.vogt as u8 as f32);
                 }
+                Wunsch::Burg => {
+                    self.blatt = None;
+                    if let Some(t) = &mut self.teile {
+                        let b = &self.welt.bauten[0];
+                        t.kamera.heim(b.tuer());
+                    }
+                }
                 Wunsch::Wo(w) => {
+                    self.kette = Some((w, 14.));
                     let mut orte: Vec<_> = self.welt.bauten.iter().filter(|b| b.lager[w] > 0).map(|b| (b.lager[w], b.id)).collect();
                     orte.sort_by(|a, b| b.cmp(a));
                     let jetzt = orte.iter().position(|o| self.wahl == Wahl::Bau(o.1)).map_or(0, |i| i + 1);
@@ -1121,6 +1153,16 @@ impl Spiel {
             _ => {}
         }
         t.haeuser.halte(welt, halten);
+        if let Some((w, noch)) = self.kette {
+            let matt = noch.min(1.);
+            for b in welt.bauten.iter().filter(|b| b.fertig()) {
+                let (braucht, macht) = kette(b, w);
+                if braucht || macht {
+                    let f = if macht { GOLD } else { Color::from_rgb(0.4, 0.72, 1.) };
+                    t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f });
+                }
+            }
+        }
         match self.wahl {
             Wahl::Bau(id) => {
                 if let Some(b) = welt.bau(id) {
@@ -1187,6 +1229,9 @@ impl Spiel {
                 } else if let Some(n) = tafel::lagebild(l) {
                     setze(p, "lage", n, 44.);
                 }
+            }
+            if let Some((w, _)) = self.kette.filter(|k| b.fertig() && kette(b, k.0) != (false, false)) {
+                setze(p + Vector3::new(0., 0.8, 0.), "ware", &tafel::schluessel(w.name()), 50.);
             }
             if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
                 setze(p, "knopf", "klatsch", 44.);
