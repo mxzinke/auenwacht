@@ -84,6 +84,9 @@ pub enum Wunsch {
     Vollbild,
     Blut,
     Schein,
+    /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
+    Schrift(usize),
+    Grafik(usize),
     /// Wendelin speaks up by himself, or only when asked.
     Vogt,
     /// Leads to where most of this good lies, the next click to the next place.
@@ -206,6 +209,17 @@ const GRUPPEN: [&[Art]; 8] = [
     &[Art::Vorposten, Art::Wachturm, Art::Mauer, Art::Tor],
 ];
 const GRUPPENNAMEN: [&str; 8] = ["Wald", "Dorf", "Wasser", "Hof", "Berg", "Handwerk", "Markt", "Land und Wehr"];
+thread_local! {
+    /// How large all letters are, chosen by hand.
+    static SCHRIFT: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
+}
+pub const SCHRIFTEN: [f32; 3] = [1., 1.16, 1.32];
+pub fn schriftgroesse(stufe: usize) {
+    SCHRIFT.set(SCHRIFTEN[stufe.min(2)]);
+}
+fn gross(px: i32) -> i32 {
+    (px as f32 * SCHRIFT.get()).round() as i32
+}
 /// How long a new trade glows in the menu, in game seconds.
 const LEUCHTET: f64 = 60.;
 /// Small builders for the pieces of a panel.
@@ -296,7 +310,7 @@ impl Werk {
         let mut l = Label::new_alloc();
         l.set_text(t);
         l.add_theme_font_override("font", &self.schrift);
-        l.add_theme_font_size_override("font_size", px);
+        l.add_theme_font_size_override("font_size", gross(px));
         l.add_theme_color_override("font_color", if hell { CREME } else { TINTE });
         if hell {
             l.add_theme_color_override("font_shadow_color", Color::from_rgba(0., 0., 0., 0.6));
@@ -314,7 +328,7 @@ impl Werk {
     fn satz(&self, t: &str, px: i32, breit: f32) -> Gd<Label> {
         let mut l = self.text(t, px, false);
         l.set_autowrap_mode(text_server::AutowrapMode::WORD_SMART);
-        l.set_custom_minimum_size(Vector2::new(breit, 0.));
+        l.set_custom_minimum_size(Vector2::new(breit * SCHRIFT.get(), 0.));
         l
     }
     /// The same button with a slip of pictures for a hint.
@@ -606,6 +620,8 @@ pub struct Stand2 {
     pub vollbild: bool,
     pub regen: bool,
     pub saat: u64,
+    pub schrift: usize,
+    pub grafik: usize,
     pub frage: Option<u32>,
 }
 struct Ecke {
@@ -703,7 +719,7 @@ impl Tafel {
         wurzel.set_mouse_filter(MouseFilter::IGNORE);
         let mut thema = Theme::new_gd();
         thema.set_default_font(&schrift("SourceSans3", 620.));
-        thema.set_default_font_size(18);
+        thema.set_default_font_size(gross(18));
         thema.set_stylebox("panel", "TooltipPanel", &kasten("sprechblase", 10.));
         thema.set_color("font_color", "TooltipLabel", TINTE);
         // One look for all buttons of a kind: laid down once, not once for every button.
@@ -733,7 +749,7 @@ impl Tafel {
             k
         }));
         thema.set_font("font", "Wortknopf", &schrift("SourceSans3", 620.));
-        thema.set_font_size("font_size", "Wortknopf", 21);
+        thema.set_font_size("font_size", "Wortknopf", gross(21));
         for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"] {
             thema.set_color(c, "Wortknopf", CREME);
         }
@@ -901,6 +917,18 @@ impl Tafel {
     pub fn vergiss(&mut self, welt: &Welt) {
         self.gelesen = welt.gemeldet;
         self.zettel.clear();
+    }
+    /// Everything is written anew in letters of another size.
+    pub fn schrift(&mut self, stufe: usize) {
+        schriftgroesse(stufe);
+        if let Some(mut t) = self.wurzel.get_theme() {
+            t.set_default_font_size(gross(18));
+            t.set_font_size("font_size", "Wortknopf", gross(21));
+        }
+        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.post, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
+            e.stempel = 0;
+        }
+        self.takt = 0.;
     }
     /// Skips the pause between two looks at the world, after every click.
     pub fn sofort(&mut self) {
@@ -1392,7 +1420,7 @@ impl Tafel {
                 }
                 let mut b = Button::new_alloc();
                 b.set_text(&wort);
-                b.add_theme_font_size_override("font_size", 18);
+                b.add_theme_font_size_override("font_size", gross(18));
                 b.add_theme_constant_override("icon_max_width", 34);
                 b.add_theme_constant_override("h_separation", 8);
                 for c in ["font_color", "font_hover_color", "font_pressed_color"] {
@@ -2671,7 +2699,7 @@ impl Werk {
         for (art, rahmen) in [("normal", "knopf"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt"), ("disabled", "knopf_matt")] {
             b.add_theme_stylebox_override(art, &rahmenkasten(rahmen, 5.));
         }
-        b.add_theme_font_size_override("font_size", 18);
+        b.add_theme_font_size_override("font_size", gross(18));
         b.set_custom_minimum_size(Vector2::new(36., 34.));
         b
     }
@@ -2759,7 +2787,7 @@ impl Werk {
                 } else {
                     let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min(da / 2))));
                     b.set_custom_minimum_size(Vector2::new(96., 32.));
-                    b.add_theme_font_size_override("font_size", 16);
+                    b.add_theme_font_size_override("font_size", gross(16));
                     b.set_disabled(zahlt == 0 && da == 0);
                     k.add_child(&b);
                 }
@@ -2871,7 +2899,7 @@ impl Werk {
         }
         for (i, g) in welt.land.gebiete.iter().enumerate() {
             let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
-            b.add_theme_font_size_override("font_size", 17);
+            b.add_theme_font_size_override("font_size", gross(17));
             for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
                 let mut k = kasten(name, 3.);
                 for s in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
@@ -2998,7 +3026,7 @@ impl Werk {
         feld.set_h_size_flags(SizeFlags::EXPAND_FILL);
         feld.set_tooltip_text("So heißt unser Ort. Schreib etwas anderes hin, wenn du willst.");
         feld.add_theme_font_override("font", &self.fett);
-        feld.add_theme_font_size_override("font_size", 23);
+        feld.add_theme_font_size_override("font_size", gross(23));
         for c in ["font_color", "caret_color"] {
             feld.add_theme_color_override(c, TINTE);
         }
@@ -3040,10 +3068,26 @@ impl Werk {
         g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
         g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
         v.add_child(&g);
+        let drittel = (breit - 16.) / 3.;
+        let mut z = self.zeile(8);
+        for (i, px) in [18, 23, 29].into_iter().enumerate() {
+            let mut b = self.schalter("Aa", drittel, s.schrift == i, "Schrift", Wunsch::Schrift(i));
+            b.add_theme_font_size_override("font_size", px);
+            z.add_child(&b);
+        }
+        v.add_child(&z);
+        let mut z = self.zeile(8);
+        for (i, (t, was)) in [("Schlicht", "Harte Schatten, rauere Kanten. Für kleine Rechner"), ("Schön", "Weiche Schatten, glatte Kanten"), ("Prächtig", "Feinste Schatten, dunkle Winkel, glatteste Kanten")].into_iter().enumerate() {
+            z.add_child(&self.schalter(t, drittel, s.grafik == i, was, Wunsch::Grafik(i)));
+        }
+        v.add_child(&z);
         let mut z = self.zeile(8);
         z.add_child(&self.wortknopf("Mitwirkende", halb, Wunsch::Blatt(Some(Blatt::Namen))));
         z.add_child(&self.wortknopf("Zum Anfang", halb, Wunsch::Blatt(Some(Blatt::Titel))));
         v.add_child(&z);
+        let mut b = self.wortknopf("Beenden", breit, Wunsch::Ende);
+        b.set_tooltip_text("Das Dorf wird vorher gesichert");
+        v.add_child(&b);
         v
     }
     /// Every saved village: its rank, its name, how many live there, and when it was left.

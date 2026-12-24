@@ -21,7 +21,7 @@ mod zeichen;
 mod zettel;
 
 use godot::classes::notify::Node3DNotification;
-use godot::classes::viewport::Msaa;
+use godot::classes::viewport::{Msaa, ScreenSpaceAa};
 use godot::classes::window::Mode;
 use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
@@ -107,6 +107,8 @@ struct Spiel {
     gemahnt: String,
     /// The house that waits for the second click of the axe, and since when.
     frage: Option<(u32, f32)>,
+    schrift: usize,
+    grafik: usize,
     mahnuhr: f32,
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
@@ -263,6 +265,8 @@ impl INode3D for Spiel {
             zeiger: "",
             gemahnt: String::new(),
             frage: None,
+            schrift: einstellung("bild", "schrift").unwrap_or(0.) as usize,
+            grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
             mahnuhr: 0.,
             sicher: None,
             klick_um: None,
@@ -302,9 +306,6 @@ impl INode3D for Spiel {
             for _ in 0..(zahl("--lauf").unwrap_or(40.) / SCHRITT) as i32 {
                 self.welt.schritt();
             }
-        }
-        if let Some(mut v) = self.base().get_viewport() {
-            v.set_msaa_3d(Msaa::MSAA_4X);
         }
         // Signs and letters keep their size on every screen.
         if let Some(mut f) = self.base().get_window() {
@@ -468,6 +469,8 @@ impl INode3D for Spiel {
             regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
             frage: self.frage.map(|f| f.0),
+            schrift: self.schrift,
+            grafik: self.grafik,
         };
         let anfang = std::time::Instant::now();
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
@@ -515,6 +518,10 @@ impl INode3D for Spiel {
         if was == Node3DNotification::WM_MOUSE_EXIT {
             self.maus = Vector2::new(-1., -1.);
         }
+        // Closing the window is no reason to lose an evening.
+        if was == Node3DNotification::WM_CLOSE_REQUEST && self.spielt() {
+            self.speichern(0);
+        }
     }
     fn exit_tree(&mut self) {
         self.teile = None;
@@ -553,6 +560,7 @@ impl Spiel {
         let mut b: Gd<Node3D> = Node3D::new_alloc();
         self.base_mut().add_child(&b);
         let mut natur = Landschaft::neu(&mut b, &self.welt);
+        tafel::schriftgroesse(self.schrift);
         let mut tafel = Tafel::neu(&mut b, self.post.clone());
         tafel.vergiss(&self.welt);
         self.gemeldet = self.welt.gemeldet;
@@ -581,6 +589,25 @@ impl Spiel {
         });
         self.sicherung = self.welt.tag();
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
+        self.malweise();
+    }
+    /// How richly the picture is painted. Every step keeps the full number of points.
+    fn malweise(&mut self) {
+        use godot::classes::rendering_server::ShadowQuality as Q;
+        let g = self.grafik.min(2);
+        let mut r = RenderingServer::singleton();
+        r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
+        r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
+        let Some(mut v) = self.base().get_viewport() else { return };
+        v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g]);
+        v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
+        if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
+            luft.set_ssao_enabled(g == 2);
+        }
+    }
+    /// A village of one's own is on the table, not the town behind the title.
+    fn spielt(&self) -> bool {
+        !self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn() && self.tempo < 0.) && self.bilder.is_none() && self.messung.is_none()
     }
     fn beginne(&mut self, welt: Welt) {
         self.welt = welt;
@@ -887,6 +914,18 @@ impl Spiel {
                         merke("bild", "blut", t.wirkung.blut as u8 as f32);
                     }
                 }
+                Wunsch::Schrift(i) => {
+                    self.schrift = i;
+                    merke("bild", "schrift", i as f32);
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.schrift(i);
+                    }
+                }
+                Wunsch::Grafik(i) => {
+                    self.grafik = i;
+                    merke("bild", "grafik", i as f32);
+                    self.malweise();
+                }
                 Wunsch::Vollbild => {
                     if let Some(mut f) = self.base().get_window() {
                         let voll = f.get_mode() == Mode::FULLSCREEN;
@@ -895,6 +934,9 @@ impl Spiel {
                     }
                 }
                 Wunsch::Ende => {
+                    if self.spielt() {
+                        self.speichern(0);
+                    }
                     self.base().get_tree().quit();
                 }
                 Wunsch::Gruppe(g) => self.gruppe = g,
