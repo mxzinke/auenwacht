@@ -114,7 +114,7 @@ fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
 }
 
 /// A stone buttress against the outside of the ring wall.
-fn strebe(w: &mut Werk, f: f32, a: f32, r: f32, h: f32) {
+pub fn strebe(w: &mut Werk, f: f32, a: f32, r: f32, h: f32) {
     turm::rundum(w, X * 0., a, r, |w| {
         let (b, t) = (0.42, 0.46);
         let p = |x: f32| [V(x, -0.8, -0.1), V(x, -0.8, t + 0.1), V(x, h * 0.52, t), V(x, h, 0.04), V(x, h, -0.1)];
@@ -514,7 +514,7 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8) {
                 }
             }
         } else {
-            torstube(w, decke + 0.15);
+            torstube(w, V(0., decke + 0.15, 11.38), 4.1, 1.72, 2.9);
         }
     }
     for s in [-1., 1.] {
@@ -527,32 +527,33 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     }
 }
 
-/// The half-timbered room over the gate, its roof spans from tower to tower.
-fn torstube(w: &mut Werk, y: f32) {
-    let (b, t, h) = (4.1, 1.72, 1.62);
+/// The half-timbered room over a gate, `b` wide and `t` deep. Its roof spans from tower to tower.
+pub fn torstube(w: &mut Werk, m: V, b: f32, t: f32, lang: f32) {
+    let h = 1.62;
+    let feld = b / 5.;
     for s in [1., -1.] {
-        w.lokal(V(0., y, 11.38 + s * t * 0.5), X * s, |w| {
+        w.lokal(m + Z * (s * t * 0.5), X * s, |w| {
             w.tafel(0.6, Putz, HONIG, Y * (h * 0.5), X * (b * 0.5), Y * (h * 0.5));
             for (u, o) in [(0., 0.18), (h - 0.16, h)] {
                 w.block(if u == 0. { 0.43 } else { 0.445 }, Balken, EICHE, Y * ((u + o) * 0.5) + Z * 0.02, V(b, o - u, 0.2));
             }
             for i in -2..=2 {
-                w.block(0.437, Balken, EICHE, V(i as f32 * 0.82, h * 0.5, 0.02), V(0.16, h - 0.3, 0.17));
+                w.block(0.437, Balken, EICHE, V(i as f32 * feld, h * 0.5, 0.02), V(0.16, h - 0.3, 0.17));
             }
             for i in [-1.5f32, -0.5, 0.5, 1.5] {
-                let x = i * 0.82;
+                let x = i * feld;
                 if i.abs() < 1. {
-                    turm::fenster(w, V(x, 0.46, 0.01), 0.46, 0.88, BLAUHOLZ);
+                    turm::fenster(w, V(x, 0.46, 0.01), feld * 0.56, 0.88, BLAUHOLZ);
                 } else {
-                    w.balken(0.459, Balken, EICHE, V(x - i.signum() * 0.33, 0.2, 0.02), V(x + i.signum() * 0.33, h - 0.18, 0.02), 0.13, 0.13);
+                    w.balken(0.459, Balken, EICHE, V(x - i.signum() * feld * 0.4, 0.2, 0.02), V(x + i.signum() * feld * 0.4, h - 0.18, 0.02), 0.13, 0.13);
                 }
             }
         });
     }
-    w.lokal(V(0., y, 11.38), Z, |w| {
+    w.lokal(m, Z, |w| {
         w.block(0.446, Balken, EICHE, Y * (h - 0.08), V(t, 0.16, 0.2));
         w.pfahl(0.448, Y * h, t * 0.51, 0.15);
-        dach::dach(w, t, 2.9, h, 1.02, Ziegel, ROT);
+        dach::dach(w, t, lang, h, 1.02, Ziegel, ROT);
     });
 }
 

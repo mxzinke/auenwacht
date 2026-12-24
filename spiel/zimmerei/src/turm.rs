@@ -25,7 +25,18 @@ pub fn mantel(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, profil: &[(f32,
     ringwand(w, f, s, c, m, profil, 0., TAU, n);
 }
 
-/// The same for a part of the circle.
+/// A round shaft that never shows its hollow inside while it grows.
+pub fn schaft(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, profil: &[(f32, f32)], n: usize) {
+    mantel(w, f, s, c, X * 0., profil, n);
+    if w.nah {
+        for (i, &(r, y)) in profil.iter().enumerate().skip(1) {
+            let zeit = f.0 + (f.1 - f.0) * (i - 1) as f32 / (profil.len() - 1) as f32;
+            w.kranz(zeit, Bruchstein, c * 0.7, Y * (y - 0.02), &[(r - 0.01, 0.), (0., 0.)], n / 2);
+        }
+    }
+}
+
+/// The same as `mantel` for a part of the circle.
 #[allow(clippy::too_many_arguments)]
 pub fn ringwand(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, profil: &[(f32, f32)], von: f32, bis: f32, n: usize) {
     let weit = profil.iter().map(|p| p.0).fold(0., f32::max);
@@ -462,7 +473,7 @@ impl Turm {
         }
         let innen = if w.nah { 0. } else { 0.012 };
         let profil: Vec<_> = hoehen.iter().map(|&y| (self.radius(y) - innen, y)).collect();
-        mantel(w, (0.09, 0.36), Bruchstein, SAND, o, &profil, n);
+        schaft(w, (0.09, 0.36), Bruchstein, SAND, &profil, n);
         buckel(w, 0.37, o, |y| self.radius(y), 0.9, h - 0.5, (h * self.r * 1.25) as usize, 0.);
         let r = self.radius(h);
         let (traufe, weit) = self.traufe();

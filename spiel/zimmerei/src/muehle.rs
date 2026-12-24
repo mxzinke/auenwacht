@@ -17,9 +17,9 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
     let n = if w.nah { 32 } else { 12 };
     let profil = |h: &[f32]| h.iter().map(|&y| (wand(y), y)).collect::<Vec<_>>();
-    turm::mantel(w, (0.09, 0.2), Bruchstein, SAND, o, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.1] } else { &[-0.8, 1.1, 4.1] }), n);
+    turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.1] } else { &[-0.8, 1.1, 4.1] }), n);
     turm::buckel(w, 0.21, o, wand, 0.4, 3.3, 34, 0.45);
-    turm::mantel(w, (0.42, 0.42), Putz, HONIG, o, &profil(&[4.05, 5.3, KAPPE]), n);
+    turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.05, 5.3, KAPPE]), n);
     // Where the plaster has come off, the wall shows.
     turm::buckel(w, 0.43, o, wand, 4.7, 6.2, 9, 0.3);
     // The door stands in a straight doorcase.

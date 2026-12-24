@@ -227,7 +227,7 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
         let r = |y: f32| 2.04 * (1. - 0.012 * y.max(0.)) + 0.3 * (1. - y / 0.9).clamp(0., 1.).powi(2);
         let hoehen: &[f32] = if w.nah { &[-0.8, 0.12, 0.45, 0.9, 2.6, 4.2, 5.8] } else { &[-0.8, 0.9, 5.8] };
         let profil: Vec<_> = hoehen.iter().map(|&y| (r(y), y)).collect();
-        turm::mantel(w, (0.09, 0.3), Bruchstein, SAND, o, &profil, if w.nah { 28 } else { 10 });
+        turm::schaft(w, (0.09, 0.3), Bruchstein, SAND, &profil, if w.nah { 28 } else { 10 });
         turm::buckel(w, 0.32, o, r, 0.5, 5.3, 34, 0.42);
         // A doorcase of its own, the wall is too round for one.
         w.block(0.31, Bruchstein, SAND, V(0., 1.2, 1.83), V(1.72, 4., 0.6));
