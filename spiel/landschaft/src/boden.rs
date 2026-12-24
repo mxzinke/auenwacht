@@ -399,7 +399,7 @@ impl Boden {
                     let p = &mut d[(j * B + i) * 4..][..4];
                     let decke = ((0.45 - abstand) * 340.) as u8;
                     let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
-                    if decke <= p[0] || f.art == Belag::Gasse && [[0.8, 0.], [-0.8, 0.], [0., 0.8], [0., -0.8]].iter().any(|d| self.rinne([q[0] + d[0], q[1] + d[1]])) {
+                    if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| self.rinne([q[0] + d[0], q[1] + d[1]])) {
                         continue;
                     }
                     let (beet, kies) = match f.art {

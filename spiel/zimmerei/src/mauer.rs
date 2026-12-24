@@ -202,13 +202,13 @@ fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, tief: f32) {
     for i in 0..n {
         for j in 0..3 {
             let t = 0.5 + 0.5 * ((i * 7 + j * 3) as f32 * 1.7).sin();
-            let farbe = if j == 0 { V(0.62, 0.42, 0.24) } else { V(0.5, 0.5, 0.13) * (1. - t) + V(0.42, 0.56, 0.1) * t };
+            let farbe = [V(0.5, 0.34, 0.2), V(0.42, 0.31, 0.16) * (0.94 + 0.12 * t), V(0.33, 0.31, 0.13) * (0.94 + 0.12 * t)][j];
             let p = [punkt(i, j), punkt(i, j + 1), punkt(i + 1, j + 1), punkt(i + 1, j)];
             w.flaeche(0.06, Erde, farbe, &p);
         }
     }
     if w.nah {
-        for _ in 0..((bis - von) * 3.2) as usize {
+        for _ in 0..((bis - von) * 5.0) as usize {
             let (x, t) = (w.los.zw(von + 0.1, bis - 0.1), w.los.zw(0.25, 0.9));
             let h = w.los.zw(0.12, 0.27);
             platz::gras(w, V(x, 0.4 - 0.44 * t, z + t * 0.95), h);

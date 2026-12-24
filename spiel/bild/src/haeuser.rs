@@ -532,7 +532,8 @@ impl Haeuser {
                     _ => b.ruhe < 20.,
                 };
             if let Some(s) = &mut h.schnee {
-                let zeigen = winter && b.fertig();
+                // No eaves, no icicles: a broken gate has lost its roof.
+                let zeigen = winter && b.fertig() && (b.wehr.is_none() || h.fortschritt > 0.9);
                 if s.is_visible() != zeigen {
                     s.set_visible(zeigen);
                 }

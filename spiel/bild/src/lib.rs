@@ -1156,7 +1156,7 @@ impl Spiel {
         for b in self.welt.bauten.iter() {
             let Some(w) = &b.wehr else { continue };
             let (ort, mass) = if b.art == Art::Tor {
-                (b.welt([0., 0.6]), [3., 9.])
+                (b.welt([0., -0.3]), [2.8, 6.4])
             } else if b.art == Art::Mauer { (b.welt([0., -0.95]), [abstand(w.a, w.b) + 1.2, 2.3]) } else { (b.ort, [3.6, 3.6]) };
             f.push(Flaeche { ort, dreh: b.dreh, mass, art: Belag::Gasse });
         }
@@ -2052,6 +2052,11 @@ impl Spiel {
                 for b in self.welt.bauten.iter().filter(|b| !b.fertig()) {
                     godot_print!("SPUR baut {} {:.2} da {:.2}, Dach {:?}", b.art.name(), b.fortschritt, b.deckel(), b.dach.as_ref().map(|d| (d.von, d.bis)));
                 }
+                return;
+            }
+            // sturm X Z N: robbers at this spot, and nobody but the guards there are.
+            "sturm" => {
+                self.welt.ueberfall([z(1), z(2)], z(3) as u16);
                 return;
             }
             // Everybody idle becomes a guard, and robbers come to meet them.
