@@ -176,7 +176,7 @@ impl Welt {
         Some(v)
     }
     fn nah_dran(&self, v: &Vorfall) -> bool {
-        self.wer(v.mensch).is_some_and(|m| m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < 2.6)
+        self.wer(v.mensch).is_some_and(|m| m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < if self.totenstill() { 40. } else { 2.6 })
     }
     /// Where the one who tells it waits for an answer.
     fn treffpunkt(&self, v: &Vorfall, m: &Mensch) -> Ort {
