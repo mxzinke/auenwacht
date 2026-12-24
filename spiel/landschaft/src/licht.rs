@@ -82,6 +82,17 @@ impl Licht {
         luft.set_reflection_source(env::ReflectionSource::DISABLED);
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
+        // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
+        luft.set_ssao_enabled(true);
+        luft.set_ssao_radius(1.6);
+        luft.set_ssao_intensity(2.4);
+        luft.set_ssao_power(1.35);
+        luft.set_ssao_direct_light_affect(0.12);
+        luft.set_glow_enabled(true);
+        luft.set_glow_blend_mode(env::GlowBlendMode::SOFTLIGHT);
+        luft.set_glow_intensity(0.42);
+        luft.set_glow_bloom(0.16);
+        luft.set_adjustment_color_correction(&tonung());
 
         luft.set_fog_enabled(true);
         luft.set_fog_mode(env::FogMode::DEPTH);
@@ -126,7 +137,7 @@ impl Licht {
         let wolken = w.regen + flocken;
         // The summer sun sets north of due west.
         let nord = 0.85 * warm * (1. - morgen) * (1. - winter);
-        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * 1.33 * (1. - 0.52 * winter), 0.46 + 0.36 * winter - nord).normalized();
+        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * 0.98 * (1. - 0.40 * winter), 0.58 + 0.24 * winter - nord).normalized();
         let mondbahn = Vector3::new(-0.92 - ost * 0.22, 0.72, -0.38 + ost * 0.37).normalized();
         let wechsel = stufe(-0.79, -0.5, rand);
         let richtung = mondbahn.slerp(sonnenbahn, wechsel);
@@ -149,9 +160,9 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.464, 0.125).lerp(v(1., 0.554, 0.179), morgen);
-        let sonne = v(1., 0.91, 0.77).lerp(v(1., 0.724, 0.486), winter).lerp(gold, warm);
+        let sonne = v(1., 0.86, 0.66).lerp(v(1., 0.724, 0.486), winter).lerp(gold, warm);
         let ton = v(0.26, 0.61, 1.).lerp(sonne, wechsel);
-        let staerke = 2.29 + (1.18 + 0.66 * morgen) * warm + 0.47 * winter * (1. - warm);
+        let staerke = 2.62 + (1.18 + 0.66 * morgen) * warm + 0.47 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
@@ -160,16 +171,16 @@ impl Licht {
         // Keep skylight between the two direct light sources.
         let nacht = v(0.063, 0.135, 0.251) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.242, 0.378, 0.545).lerp(v(0.267, 0.467, 0.807), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.254, 0.323, 0.485).lerp(v(0.255, 0.34, 0.515), winter) * (1. + 0.36 * wolken);
+        let mittag = v(0.392, 0.402, 0.436).lerp(v(0.255, 0.34, 0.515), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(1.25 + tag * (-0.14 + 0.06 * warm));
-        luft.set_adjustment_contrast(0.997 + tag * 0.056);
+        luft.set_adjustment_saturation(1.12 + tag * 0.04);
+        luft.set_adjustment_contrast(1.02 + tag * 0.09);
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        let blau = v(0.022, 0.062, 0.147).lerp(v(0.36, 0.62, 0.88).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
+        let blau = v(0.022, 0.062, 0.147).lerp(v(0.56, 0.66, 0.70).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         luft.set_fog_light_color(farbe(blau.lerp(v(0.45, 0.511, 0.55), abend)));
@@ -177,11 +188,23 @@ impl Licht {
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
-        luft.set_fog_depth_begin(41. + 13. * abend - 33. * w.nebel - 12. * dunst + drueber * 0.53);
-        luft.set_fog_depth_end(191. + 51. * abend - 90. * w.nebel - 30. * dunst + drueber * 1.6);
-        luft.set_fog_depth_curve(1.43 - w.nebel * 0.60);
+        luft.set_fog_depth_begin(80. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53);
+        luft.set_fog_depth_end(430. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6);
+        luft.set_fog_depth_curve(1.05 - w.nebel * 0.30);
         luft.set_fog_density(0.88);
     }
+}
+
+/// Shadows lean to a warm olive, lights to honey.
+fn tonung() -> Gd<godot::classes::GradientTexture1D> {
+    let mut g = godot::classes::Gradient::new_gd();
+    g.set_offsets(&PackedFloat32Array::from([0., 0.2, 0.5, 0.8, 1.]));
+    let c = Color::from_rgb;
+    g.set_colors(&PackedColorArray::from([c(0.022, 0.016, 0.022), c(0.212, 0.198, 0.19), c(0.525, 0.503, 0.46), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
+    let mut t = godot::classes::GradientTexture1D::new_gd();
+    t.set_gradient(&g);
+    t.set_width(256);
+    t
 }
 
 #[cfg(test)]

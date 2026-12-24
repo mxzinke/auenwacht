@@ -31,6 +31,11 @@ impl Kamera {
         k.set_fov(36.);
         k.set_near(0.3);
         k.set_far(420.);
+        // Far things soften, as in a model village.
+        let mut linse = godot::classes::CameraAttributesPractical::new_gd();
+        linse.set_dof_blur_far_enabled(true);
+        linse.set_dof_blur_amount(0.055);
+        k.set_attributes(&linse);
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
@@ -197,6 +202,11 @@ impl Kamera {
         ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2) + self.hebt;
         let ziel = self.ziel(welt);
         self.knoten.look_at_from_position(ort, ziel);
+        if let Some(mut l) = self.knoten.get_attributes().and_then(|l| l.try_cast::<godot::classes::CameraAttributesPractical>().ok()) {
+            let weit = ort.distance_to(ziel);
+            l.set_dof_blur_far_distance(weit * 1.75 + 5.);
+            l.set_dof_blur_far_transition(weit * 3.4 + 12.);
+        }
         RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }
     /// Where the mouse touches the ground.
