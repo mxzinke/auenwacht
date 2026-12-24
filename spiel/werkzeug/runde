@@ -79,10 +79,12 @@ def main(a):
         if g.exists() and lies(g).size == b.size:
             alt = lies(g)
             v = licht(alt)
-            heller = max(range(6), key=lambda i: abs(w[i] - v[i]))
+            # Der dunkelste und der hellste Wert schwanken schon durch Rauch und Leute.
+            weit = [abs(w[i] - v[i]) / (3 if i in (0, 4) else 1) for i in range(6)]
+            heller = max(range(6), key=weit.__getitem__)
             f = felder(alt, b)
             rot = np.argwhere(f > SCHWELLE)
-            auffaellig = len(rot) > 0.01 * f.size or abs(w[heller] - v[heller]) > 1
+            auffaellig = len(rot) > 0.01 * f.size or weit[heller] > 1
             neu = f"{len(rot):3} von {f.size} Feldern anders, stärkstes {f.max():.0f}, {['p2', 'p25', 'p50', 'p75', 'p98', 'Sättigung'][heller]} {w[heller] - v[heller]:+.1f}"
             if auffaellig:
                 wo = b.copy()
