@@ -268,7 +268,7 @@ impl Land {
         land
     }
     pub fn feld(p: Ort) -> Option<usize> {
-        let (i, j) = ((p[0] + H).floor(), (p[1] + H).floor());
+        let (i, j) = (p[0] + H, p[1] + H);
         (i >= 0. && j >= 0. && i < N as f32 && j < N as f32).then(|| j as usize * N + i as usize)
     }
     pub fn ort(feld: usize) -> Ort {
@@ -276,8 +276,9 @@ impl Land {
     }
     pub fn y(&self, p: Ort) -> f32 {
         let (u, v) = ((p[0] + H).clamp(0., N as f32 - 0.001), (p[1] + H).clamp(0., N as f32 - 0.001));
-        let (i, j, a, b) = (u as usize, v as usize, u.fract(), v.fract());
-        let h = |i: usize, j: usize| self.hoehe[j * (N + 1) + i];
+        let (i, j) = (u as u32, v as u32);
+        let (a, b) = (u - i as f32, v - j as f32);
+        let h = |i: u32, j: u32| self.hoehe[j as usize * (N + 1) + i as usize];
         (h(i, j) * (1. - a) + h(i + 1, j) * a) * (1. - b) + (h(i, j + 1) * (1. - a) + h(i + 1, j + 1) * a) * b
     }
     /// Rise over one metre.

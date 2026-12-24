@@ -2,7 +2,7 @@
 use crate::land::{Land, N};
 use crate::{Ort, abstand};
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, HashMap};
 
 /// What a step onto each field costs in tenths, 0 where nobody can walk.
 #[derive(Clone, Default)]
@@ -12,8 +12,8 @@ pub struct Karte {
     grund: Vec<u8>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
-    /// Grid routes for expected arrivals, valid until the next cost update.
-    ankunft: Vec<(usize, usize, Spur)>,
+    /// Share grid routes until the next cost update. The exact endpoints still vary.
+    spuren: HashMap<(usize, usize), Spur>,
 }
 type Spur = Vec<(usize, u32)>;
 #[derive(Default)]
@@ -109,13 +109,13 @@ impl Karte {
             }
             rand.rotate_left(1);
         }
-        let mut karte = Self { kosten, grund, offen, ankunft: vec![] };
+        let mut karte = Self { kosten, grund, offen, spuren: HashMap::new() };
         karte.auffrischen(land);
         karte
     }
     /// Paths and trees affect cost, never connectivity.
     pub(crate) fn auffrischen(&mut self, land: &Land) {
-        self.ankunft.clear();
+        self.spuren.clear();
         let Self { kosten, grund, .. } = self;
         for f in 0..N * N {
             if kosten[f] == 0 {
@@ -176,16 +176,28 @@ impl Karte {
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
         let ende = if self.frei(nach) { nach } else { Land::ort(ziel) };
-        if let Some((_, _, spur)) = self.ankunft.iter().find(|&&(a, b, _)| a == start && b == ziel) {
+        if let Some(spur) = self.spuren.get(&(start, ziel)) {
             return Some(self.glaetten(spur, von, ende));
         }
         let spur = TAFEL.with_borrow_mut(|t| self.finde(t, start, ziel))?;
         Some(self.glaetten(&spur, von, ende))
     }
+    pub(crate) fn laufweg(&mut self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+        let (a, b) = (self.nah(von)?, self.nah(nach)?);
+        self.merke_spur(a, b);
+        let ende = if self.frei(nach) { nach } else { Land::ort(b) };
+        Some(self.glaetten(self.spuren.get(&(a, b))?, von, ende))
+    }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
-        let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) else { return };
-        if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde(t, a, b)) {
-            self.ankunft.push((a, b, spur));
+        if let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) {
+            self.merke_spur(a, b);
+        }
+    }
+    fn merke_spur(&mut self, a: usize, b: usize) {
+        if !self.spuren.contains_key(&(a, b)) {
+            if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde(t, a, b)) {
+                self.spuren.insert((a, b), spur);
+            }
         }
     }
     fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
@@ -289,4 +301,19 @@ impl Karte {
         punkte.push(ende);
         punkte
     }
+}
+
+#[test]
+fn dieselbe_spur_hat_verschiedene_endpunkte() {
+    let mut w = crate::Welt::neu(1);
+    let k = &mut w.karte;
+    let a = Land::ort(k.nah(w.bauten[0].tuer()).unwrap());
+    let b = Land::ort(k.nah(w.bauten[1].tuer()).unwrap());
+    let (von, nach) = ([a[0] + 0.1, a[1]], [b[0], b[1] - 0.2]);
+    let vorher = k.suche(von, nach).unwrap();
+    k.laufweg(a, b).unwrap();
+    assert_eq!(k.laufweg(von, nach).unwrap(), vorher);
+    assert_eq!(k.spuren.len(), 1);
+    k.auffrischen(&w.land);
+    assert!(k.spuren.is_empty());
 }
