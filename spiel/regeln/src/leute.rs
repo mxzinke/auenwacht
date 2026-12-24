@@ -1809,6 +1809,10 @@ pub struct Bahre {
     pub hub: f32,
     pub grab: Ort,
 }
+impl Bahre {
+    /// From the feet of the fallen to the centre of the stretcher.
+    pub const MITTE: f32 = 0.81;
+}
 impl Welt {
     pub(crate) fn fall(&self, m: &Mensch) -> Bahre {
         let mut o = m.drin.and_then(|id| self.bau(id)).map_or(m.ort, |b| b.tuer());
@@ -1908,19 +1912,23 @@ impl Welt {
                 .map(|(i, x)| (abstand(x.ort, m.ort), i))
                 .collect();
             frei.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mitte = if m.ort == b.ursprung { [m.ort[0] - Bahre::MITTE * b.blick.sin(), m.ort[1] - Bahre::MITTE * b.blick.cos()] } else { m.ort };
             if let [(_, a), (_, z), ..] = frei[..]
-                && let Some(mut pfad) = self.karte.suche(m.ort, b.grab)
+                && let Some(mut pfad) = self.karte.suche(mitte, b.grab)
             {
                 let orte = (0..16)
                     .map(|k| {
-                        let w = m.blick + k as f32 * std::f32::consts::PI / 16.;
-                        (w, [1.15, -1.15].map(|s| [m.ort[0] + s * w.sin(), m.ort[1] + s * w.cos()]))
+                        let w = m.blick + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::PI / 16.;
+                        (w, [1.15, -1.15].map(|s| [mitte[0] + s * w.sin(), mitte[1] + s * w.cos()]))
                     })
-                    .find(|(_, q)| q.iter().all(|&o| self.karte.frei(o)) && self.frei_fuer(self.leute[a].id, q[0]) && self.frei_fuer(self.leute[z].id, q[1]));
+                    .find(|(_, q)| {
+                        q.iter().all(|&o| self.karte.frei(o)) && self.schlagbahn(q[0], q[1]) && self.frei_fuer(self.leute[a].id, q[0]) && self.frei_fuer(self.leute[z].id, q[1])
+                    });
                 if let Some((w, q)) = orte {
                     pfad.reverse();
                     pfad.pop();
                     m.pfad = pfad;
+                    m.ort = mitte;
                     m.blick = w;
                     b.helfer = Some([self.leute[a].id, self.leute[z].id]);
                     for (i, o) in [(a, q[0]), (z, q[1])] {
