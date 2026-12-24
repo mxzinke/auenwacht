@@ -9,6 +9,7 @@ instance uniform float fortschritt = 1.0;
 instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
 global uniform float schnee;
 global uniform float nass;
+global uniform float tageslicht;
 varying float oben;
 
 void vertex() {
@@ -18,7 +19,7 @@ void vertex() {
 	oben = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 }
 void fragment() {
-	vec3 uv = vec3(UV, UV2.y);
+	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
 	float weiss = schnee * smoothstep(0.35, 0.6, oben);
 	farbe *= mix(1.0, 0.72, nass * (1.0 - weiss));
@@ -27,6 +28,14 @@ void fragment() {
 	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
 	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, nass * 0.6 * (1.0 - weiss));
 	SPECULAR = 0.3;
+	// Only the raised lips and ridge tiles catch the cool skylight.
+	if (tageslicht < 1. && uv.z >= 4. && uv.z <= 5. && oben > .19) {
+		float saum = smoothstep(.172,.25,UV2.y-uv.z);
+		float first = smoothstep(.91,.957,oben);
+		float nacht = (1.-tageslicht)*(1.-weiss)*(1.-tonung.a);
+		float glanz = (.095 + .175*saum + .44*first)*(.44+4.4*farbe.r);
+		EMISSION = vec3(.018,.041,.070)*glanz*nacht;
+	}
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = 0.35;
 }

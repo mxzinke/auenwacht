@@ -42,7 +42,7 @@ pub struct Haeuser {
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
     pub alle: HashMap<u32, Haus>,
     waren: Waren,
-    rauchstoff: Gd<StandardMaterial3D>,
+    rauchstoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
 }
@@ -175,16 +175,9 @@ impl Haeuser {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Haeuser");
         eltern.add_child(&wurzel);
-        let mut r = StandardMaterial3D::new_gd();
-        r.set_transparency(base_material_3d::Transparency::ALPHA);
-        r.set_shading_mode(base_material_3d::ShadingMode::PER_VERTEX);
-        r.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
-        r.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-        r.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
-        // Nobody wants to look at a village from inside a cloud.
-        r.set_distance_fade(base_material_3d::DistanceFadeMode::PIXEL_ALPHA);
-        r.set_distance_fade_min_distance(4.);
-        r.set_distance_fade_max_distance(17.);
+        let mut r = ShaderMaterial::new_gd();
+        r.set_shader(&load::<Shader>("res://shader/rauch.gdshader"));
+        r.set_shader_parameter("wolke", &wolke().to_variant());
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
