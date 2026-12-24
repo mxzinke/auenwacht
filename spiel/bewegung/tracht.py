@@ -38,38 +38,38 @@ HOSEN = {
 # The order follows the painted portraits.
 LEUTE = {
     "mann": [
-        ("7a4526", "hair", "b8602c", .12, .07, "weste", "7d6a54", "2f6fa3"),
-        ("3a2519", "hair", "2f6fa3", -.12, -.07, "hemd", "8b8270", "2f6fa3"),
-        ("b6803f", "straw", "9a9a3c", .00, .05, "rock", "6b563f", ""),
-        ("d0c0a3", "cap", "a8372a", -.06, .00, "weste", "857b69", ""),
+        ("895438", "hood", "3274a7", .12, .07, "weste", "7d6a54", ""),
+        ("63331e", "coif", "468640", -.12, -.07, "hemd", "8b8270", "468640"),
+        ("b6803f", "straw", "388ebd", .00, .05, "weste", "6b563f", ""),
+        ("d0c0a3", "cap", "d99837", -.06, .00, "weste", "857b69", "2f6fa3"),
         ("948270", "hood", "305b91", -.16, -.05, "rock", "4c4a48", ""),
-        ("9d7046", "", "a8372a", .28, .08, "hemd", "6f5c45", "a8372a"),
-        ("a8481f", "hair", "a7a03a", -.13, -.04, "weste", "75654e", "2f6fa3"),
-        ("e8ddc6", "felt", "c98a34", .20, .04, "hemd", "5e4c3a", "c98a34"),
+        ("9d7046", "coif", "539643", .28, .08, "rock", "6f5c45", ""),
+        ("af7740", "straw", "397eae", -.13, -.04, "hemd", "75654e", "397eae"),
+        ("e8ddc6", "felt", "db993c", .20, .04, "weste", "5e4c3a", "a8372a"),
     ],
     "frau": [
-        ("65402c", "veil", "b5432f", .20, .07, "mieder", "7a6d5a", ""),
-        ("a3401f", "hair", "2f6fa3", -.04, .00, "hemd", "a39478", "2f6fa3"),
-        ("604631", "coif", "4b7f45", -.12, -.04, "mieder", "8a7a5e", ""),
-        ("d7a354", "hair", "b0a13a", .00, -.05, "mieder", "8d8472", "2f6fa3"),
-        ("c5ad8a", "veil", "8f3d30", .05, .00, "kleid", "", ""),
-        ("66351f", "kerchief", "3a7391", .21, .06, "mieder", "9b8560", ""),
-        ("33201a", "hair", "a8372a", .09, .00, "hemd", "77705f", "a8372a"),
-        ("e6d3af", "hair", "c98a34", .13, .00, "kleid", "", "8c3a2c"),
+        ("65402c", "veil", "c14432", .20, .07, "mieder", "7a6d5a", ""),
+        ("844429", "kerchief", "2f84ae", -.04, .00, "hemd", "a39478", "2f84ae"),
+        ("604631", "coif", "418346", -.12, -.04, "mieder", "8a7a5e", ""),
+        ("d7a354", "hair", "e8a638", .00, -.05, "mieder", "8d8472", "2f6fa3"),
+        ("c5ad8a", "veil", "a4402e", .05, .00, "kleid", "", ""),
+        ("66351f", "kerchief", "3886a2", .21, .06, "mieder", "9b8560", ""),
+        ("7d4927", "coif", "609143", .09, .00, "hemd", "77705f", "a8372a"),
+        ("e6d3af", "hair", "e2a233", .13, .00, "kleid", "", "8c3a2c"),
     ],
     "kind": [
-        ("ba7d3b", "hair", "c98a34", .02, .00, "weste", "7d6a54", ""),
-        ("754024", "hair", "337698", .08, .04, "rock", "", ""),
-        ("86502e", "hair", "b8602c", -.06, .01, "rock", "7d7564", ""),
-        ("613924", "hood", "378e92", -.04, .00, "rock", "", ""),
-        ("d27e2d", "hair", "a7a03a", .10, .04, "weste", "6b563f", "2f6fa3"),
-        ("3a2519", "hair", "a8372a", .03, .00, "weste", "857b69", ""),
+        ("ba7d3b", "hair", "e8ad3d", .02, .00, "weste", "7d6a54", ""),
+        ("754024", "hood", "337698", .08, .04, "rock", "", ""),
+        ("86502e", "hair", "c27c35", -.06, .01, "rock", "7d7564", ""),
+        ("613924", "hood", "378e92", -.04, .00, "weste", "6f6a5e", ""),
+        ("d27e2d", "hair", "e59e44", .10, .04, "weste", "6b563f", "2f6fa3"),
+        ("6a392a", "hood", "346887", .03, .00, "rock", "857b69", ""),
     ],
 }
 BART = (0, 3, 4, 7)
 ZOPF = (1, 3, 5, 7)
 KAHL = (5,)
-DUTT = (6,)
+DUTT = (2, 6)
 LEINEN = "efe4c8"
 
 
@@ -143,8 +143,8 @@ def stuecke(art, basis):
         if hut in ("hair", ""):
             return "", ""
         if hut == "hood":
-            return hut, stoff if art == "mann" else "b43223"
-        return hut, dict(coif="fff4de", veil="f4e4c4", felt="744126", cap="743823", kerchief="ae342b", straw="ffd686")[hut]
+            return hut, stoff if art == "mann" else "9a4232"
+        return hut, dict(coif="fff4de", veil="f4e4c4", felt="744126", cap="743823", kerchief="9a3f30", straw="ffd686")[hut]
 
     def stueck(name, nur, teile, person=0, n=0, g=None, ton="895438", schnitt=(0, "ffffff", "ffffff", "ffffff"), farbton="", bauch=0., schulter=0., **mehr):
         return dict(name=name, nur=nur, teile=teile, person=person, n=n, gesicht=form(person) if g is None else g, haar=ton,
@@ -162,9 +162,12 @@ def stuecke(art, basis):
         ganz = unten + kopf + ([teil] if teil else [])
         yield stueck(f"{art}{i}", "leib", unten, i, vorn + i, ton=ton, schnitt=schnitt, farbton=farbton, bauch=bauch, schulter=schulter, ganz=ganz,
                      unten=unten_, schuerze=SCHUERZE.get(i), weit_hose=hose, schaerpe=schaerpe, hemd=hemd, stiefel=art != "frau" and (hose or i % 2 == 0))
-        for name, h, f in [("k", teil, farbton), ("h", "helm", ""), ("o", "coif", "")]:
+        # "k" is the head from the portrait, "b" the same one with the hat left at home.
+        for name, h, f in [("k", teil, farbton), ("b", "", ""), ("h", "helm", ""), ("o", "coif", "")]:
             # "h" leaves room for a hat, "o" for a hood. Both bring no cloth themselves.
-            offen = name != "k"
+            offen = name in "ho"
+            if name == "b" and not teil:
+                continue
             if offen and art == "kind" and name == "h":
                 continue
             t = oben + haar(h, i) + bart(i) + ([h] if h else [])
@@ -253,9 +256,9 @@ def ankleiden(art, tracht, pos, x, y, z, teil, ton, mitte):
         wo, weite = np.arctan2(r[:, 0], r[:, 2] - m[1]), np.hypot(r[:, 0], r[:, 2] - m[1])
         for k in g:
             w = np.arctan2(pos[k, 0], pos[k, 2] - m[1])
-            nah = (abs((wo - w + np.pi) % (2 * np.pi) - np.pi) < 0.24) & (abs(r[:, 1] - pos[k, 1]) < 0.034 * mass)
+            nah = (abs((wo - w + np.pi) % (2 * np.pi) - np.pi) < 0.4) & (abs(r[:, 1] - pos[k, 1]) < 0.05 * mass)
             a = weite[nah].max() if nah.any() else weite[np.argsort(abs((wo - w + np.pi) % (2 * np.pi) - np.pi))[:6]].max()
-            a += 0.007 * mass
+            a += (0.012 if art == "frau" else 0.007) * mass
             pos[k, 0], pos[k, 2] = np.sin(w) * a, m[1] + np.cos(w) * a
     if tracht.get("weit_hose"):
         # The waistcoat hangs over the hips like a short skirt.

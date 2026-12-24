@@ -386,6 +386,15 @@ class Figur:
                     pos[:, 0] *= 1 + 0.067 * kopf - 0.12 * kinn
                     pos[:, 1] += 0.023 * kinn
                     pos[:, 2] -= 0.16 * np.maximum(z - 0.051, 0) * kopf
+                if tracht.get("weit_hose"):
+                    # The short skirt of a waistcoat rides up with the thigh.
+                    stoff = np.isin(teil[ids], [5, 23]) & (schnitt[ids, 1] < 0.99)
+                    x, y = schnitt[ids[stoff], 0], schnitt[ids[stoff], 1]
+                    anteil = np.clip((0.99 - y) / 0.2, 0, 1) ** 0.7 * 0.92
+                    links = np.clip(0.5 + x / 0.13, 0, 1)
+                    links = links * links * (3 - 2 * links)
+                    j[stoff] = np.column_stack((x * 0 + 1, x * 0 + 21, x * 0 + 25, x * 0)).astype(j.dtype)
+                    w[ids[stoff]] = np.column_stack((1 - anteil, anteil * links, anteil * (1 - links), x * 0))
                 if art == "frau":
                     # The long skirt spans the knees. Transfer most of the thigh
                     # weight to continuous front/back panels near the hem.

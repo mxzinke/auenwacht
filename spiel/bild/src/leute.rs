@@ -341,6 +341,8 @@ impl Leute {
         };
         let kopf = match &hut {
             Some((_, haube)) => format!("{art}_{}{i}", if *haube { "o" } else { "h" }),
+            // Some leave the hat at home. Below it is the hair from the portrait.
+            None if m.id.wrapping_mul(2654435761) >> 24 < if kind { 160 } else { 110 } && da(&format!("{art}_b{i}")) => format!("{art}_b{i}"),
             None => format!("{art}_k{i}"),
         };
         [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(umhang).collect()
@@ -360,7 +362,9 @@ impl Leute {
         let zu = |neu: [f32; 3], alt: [f32; 3]| Vector3::from_array([0, 1, 2].map(|i| neu[i] / alt[i].max(0.004) * hell));
         let eigen = name.trim_start_matches(char::is_alphabetic).chars().all(|c| c.is_ascii_digit());
         Some((name, if eigen {
-            [zu(ton(OBEN[wuerfel(1) as usize % OBEN.len()]), alt[0]), zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1])]
+            // Every third one wears what the portrait shows.
+            let oben = OBEN.get(wuerfel(1) as usize % (OBEN.len() * 3 / 2)).map_or(alt[0], |f| ton(*f));
+            [zu(oben, alt[0]), zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1])]
         } else {
             // A touch warmer or cooler.
             let w = (wuerfel(1) % 100) as f32 * 0.003 - 0.15;
