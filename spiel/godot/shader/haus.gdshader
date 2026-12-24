@@ -1,10 +1,9 @@
 // Every part of a house knows when it is built. Colours come divided by three.
 shader_type spatial;
 render_mode cull_back;
-uniform sampler2D bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D bild_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D bild_r : hint_roughness_g, filter_linear_mipmap, repeat_enable;
-uniform float kachel = 0.5;
+uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray bild_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray bild_r : hint_roughness_g, filter_linear_mipmap, repeat_enable;
 uniform float tiefe = 1.0;
 instance uniform float fortschritt = 1.0;
 instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
@@ -19,7 +18,7 @@ void vertex() {
 	oben = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 }
 void fragment() {
-	vec2 uv = UV * kachel;
+	vec3 uv = vec3(UV, UV2.y);
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
 	float weiss = schnee * smoothstep(0.35, 0.6, oben);
 	farbe *= mix(1.0, 0.72, nass * (1.0 - weiss));

@@ -1,5 +1,5 @@
 //! Houses as they grow, and every good that lies in or before them.
-use crate::formen::{Stoffe, lade, lage, netz, sicht};
+use crate::formen::{Stoffe, lade, lage, netz, schatten, sicht};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
@@ -30,6 +30,7 @@ pub struct Form {
     pub bau: zimmerei::Bau,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
+    schatten: Gd<ArrayMesh>,
     dreht: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
     weg: Option<Gd<ArrayMesh>>,
 }
@@ -180,7 +181,7 @@ impl Haeuser {
         };
         let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
         let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
-        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), dreht, bau, weg });
+        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), schatten: schatten(&bau.fern, &self.stoffe), dreht, bau, weg });
         self.formen.insert((art, saat), f.clone());
         Some(f)
     }
@@ -207,7 +208,7 @@ impl Haeuser {
                 let mut k = Node3D::new_alloc();
                 k.set_transform(l);
                 let mut teile = vec![];
-                for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.fern, 0., 0., Wurf::SHADOWS_ONLY)] {
+                for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
                     let mut m = MeshInstance3D::new_alloc();
                     m.set_mesh(mesh);
                     m.set_cast_shadows_setting(wurf);

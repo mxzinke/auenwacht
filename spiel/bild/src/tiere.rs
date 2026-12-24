@@ -47,6 +47,9 @@ struct Tier {
     noch: f32,
     schreck: f32,
     sichtbar: bool,
+    groesse: f32,
+    tempo: f32,
+    lage: Option<(Vector3, f32)>,
     nr: u32,
 }
 pub struct Tiere {
@@ -153,11 +156,11 @@ impl Tiere {
         (self.los >> 40) as f32 / (1u64 << 24) as f32
     }
     fn tier(&mut self, sorte: Sorte, heim: u32, nr: u32, ort: Ort) -> Option<Tier> {
-        let mut k = self.vorlagen.get(&sorte)?.duplicate_node();
+        let k = self.vorlagen.get(&sorte)?.duplicate_node();
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
         // No two of a flock are the same size.
         let g = 0.9 + 0.2 * self.z();
-        k.set_scale(Vector3::ONE * if sorte == Sorte::Ochse { 1. } else { g });
+        let groesse = if sorte == Sorte::Ochse { 1. } else { g };
         self.wurzel.add_child(&k);
         Some(Tier {
             sorte,
@@ -173,6 +176,9 @@ impl Tiere {
             noch: self.z() * 2.,
             schreck: 0.,
             sichtbar: true,
+            groesse,
+            tempo: -1.,
+            lage: None,
             nr,
         })
     }
@@ -241,9 +247,15 @@ impl Tiere {
                 continue;
             }
             let y = welt.land.y(t.ort) + t.hoch;
-            let g = t.knoten.get_scale().x;
-            t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * g), Vector3::new(t.ort[0], y, t.ort[1])));
-            t.spieler.set_speed_scale(tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / g.sqrt());
+            let p = Vector3::new(t.ort[0], y, t.ort[1]);
+            if t.lage != Some((p, t.blick)) {
+                t.lage = Some((p, t.blick));
+                t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
+            }
+            if t.tempo != tempo {
+                t.tempo = tempo;
+                t.spieler.set_speed_scale(tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt());
+            }
         }
         self.herde = herde;
         self.gespanne(welt, tempo);
@@ -264,7 +276,11 @@ impl Tiere {
             _ => 0.,
         };
         if scheu > 0. && t.schreck <= 0. {
-            if let Some(l) = leute.iter().filter(|l| l.1 > 0.2 || t.sorte == Sorte::Reh).find(|l| abstand(l.0, t.ort) < scheu) {
+            if let Some(l) = leute.iter().filter(|l| l.1 > 0.2 || t.sorte == Sorte::Reh).find(|l| {
+                let x = l.0[0] - t.ort[0];
+                let z = l.0[1] - t.ort[1];
+                x * x + z * z < scheu * scheu
+            }) {
                 let w = (t.ort[0] - l.0[0]).atan2(t.ort[1] - l.0[1]) + (self.z() - 0.5) * 1.1;
                 let r = match t.sorte {
                     Sorte::Reh => 26.,

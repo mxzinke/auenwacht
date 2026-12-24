@@ -50,6 +50,7 @@ struct Teile {
     tafel: Tafel,
     ton: ton::Ton,
     zeichen: zeichen::Zeichen,
+    hinweise: std::collections::HashMap<String, Option<Gd<Texture2D>>>,
 }
 #[derive(GodotClass)]
 #[class(base=Node3D)]
@@ -91,6 +92,7 @@ struct Bild {
     aus: String,
     noch: i32,
     zeiten: Vec<f64>,
+    cpu: Vec<f64>,
 }
 fn stand_pfad(i: u32) -> String {
     format!("user://dorf-{i}.json")
@@ -266,10 +268,11 @@ impl INode3D for Spiel {
                     _ => return None,
                 })
             });
-            self.bilder = Some(Bild { aus, noch: zahl("--bilder").unwrap_or(90.) as i32, zeiten: vec![] });
+            self.bilder = Some(Bild { aus, noch: zahl("--bilder").unwrap_or(90.) as i32, zeiten: vec![], cpu: vec![] });
         }
     }
     fn process(&mut self, dt: f64) {
+        let start = self.bilder.is_some().then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
         if let Some(mut f) = self.base().get_window() {
@@ -358,7 +361,9 @@ impl INode3D for Spiel {
             self.sicherung = self.welt.tag();
             self.speichern(0);
         }
-        self.knipsen();
+        if let Some(start) = start {
+            self.knipsen(start.elapsed().as_secs_f64() * 1000.);
+        }
         self.spielen();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
@@ -422,6 +427,7 @@ impl Spiel {
             tafel,
             ton,
             zeichen: zeichen::Zeichen::neu(&mut b),
+            hinweise: Default::default(),
         });
         self.sicherung = self.welt.tag();
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
@@ -1057,14 +1063,16 @@ impl Spiel {
         let k = t.kamera.knoten.clone();
         let gross = k.get_viewport().map_or(Vector2::ZERO, |v| v.get_visible_rect().size);
         let mut aus: Vec<(f32, (Vector2, Option<Gd<Texture2D>>, f32))> = vec![];
+        let auge = k.get_position();
         let mut setze = |p: Vector3, ordner: &str, name: &str, px: f32| {
             if k.is_position_behind(p) {
                 return;
             }
-            let d = p.distance_to(k.get_position());
+            let d = p.distance_to(auge);
             let q = k.unproject_position(p);
             if d < 130. && q.x > -40. && q.y > 0. && q.x < gross.x + 40. && q.y < gross.y + 40. {
-                aus.push((d, (q, tafel::bild(ordner, name), px * (42. / d).clamp(0.62, 1.25))));
+                let bild = t.hinweise.entry(format!("{ordner}/{name}")).or_insert_with(|| tafel::bild(ordner, name));
+                aus.push((d, (q, bild.clone(), px * (42. / d).clamp(0.62, 1.25))));
             }
         };
         for b in &self.welt.bauten {
@@ -1087,18 +1095,22 @@ impl Spiel {
                 setze(p, "grund", "koffer", 48.);
             }
         }
+        let abend = self.welt.stunde() > 18.;
         for m in &self.welt.leute {
-            let Some(p) = t.leute.ort(m.id) else { continue };
-            let p = p + Vector3::new(0., if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. }, 0.);
-            if self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) && self.welt.stunde() > 18. {
-                setze(p, "knopf", "leute", 38.);
+            let zeichen = if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
+                ("knopf", "leute", 38.)
             } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
-                setze(p, "knopf", "klatsch", 40.);
+                ("knopf", "klatsch", 40.)
             } else if m.krank {
-                setze(p, "grund", "krank", 30.);
+                ("grund", "krank", 30.)
             } else if matches!(m.rolle, Rolle::Haendler(_)) {
-                setze(p, "knopf", "markt", 36.);
-            }
+                ("knopf", "markt", 36.)
+            } else {
+                continue;
+            };
+            let Some(mut p) = t.leute.ort(m.id) else { continue };
+            p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
+            setze(p, zeichen.0, zeichen.1, zeichen.2);
         }
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
@@ -1132,6 +1144,12 @@ impl Spiel {
             "bild" => {
                 if let Some(b) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()) {
                     b.save_png(&rest);
+                }
+                for m in self.welt.leute.iter().filter(|m| Welt::oben(m)) {
+                    godot_print!("SPUR oben {} {:?} {:.0} s, {:?}", m.name, m.haltung, m.seit, t.leute.ort(m.id));
+                }
+                for b in self.welt.bauten.iter().filter(|b| !b.fertig()) {
+                    godot_print!("SPUR baut {} {:.2} da {:.2}, Dach {:?}", b.art.name(), b.fortschritt, b.deckel(), b.dach.as_ref().map(|d| (d.von, d.bis)));
                 }
                 return;
             }
@@ -1190,13 +1208,14 @@ impl Spiel {
         let b: Vec<String> = self.welt.bauten.iter().skip(6).map(|b| format!("{} {:.2}", b.art.name(), b.fortschritt)).collect();
         godot_print!("SPUR {} -> {:?} {:?} {:?} {} | {}", l.join(" "), self.modus, self.wahl, self.blatt, self.welt.offen, b.join(", "));
     }
-    fn knipsen(&mut self) {
+    fn knipsen(&mut self, cpu_ms: f64) {
         let Some(sicht) = self.base().get_viewport() else { return };
         let Some(b) = &mut self.bilder else { return };
         b.noch -= 1;
         let mut rs = RenderingServer::singleton();
         let v = sicht.clone();
         rs.viewport_set_measure_render_time(v.get_viewport_rid(), true);
+        b.cpu.push(cpu_ms);
         b.zeiten.push(rs.viewport_get_measured_render_time_gpu(v.get_viewport_rid()));
         if b.noch > 0 {
             return;
@@ -1207,6 +1226,10 @@ impl Spiel {
         }
         let mut z = b.zeiten.split_off(b.zeiten.len() / 2);
         z.sort_by(f64::total_cmp);
+        let mut cpu = b.cpu.split_off(b.cpu.len() / 2);
+        cpu.sort_by(f64::total_cmp);
+        let n = cpu.len();
+        godot_print!("Regeln und Bildvorbereitung über {n} Bilder, CPU Median {:.2} ms, P95 {:.2} ms", cpu[n / 2], cpu[n * 95 / 100]);
         let zeichnungen = rs.get_rendering_info(rendering_server::RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME);
         let ecken = rs.get_rendering_info(rendering_server::RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME);
         godot_print!("Start {} ms, {} Bilder je Sekunde", self.los_ms, Engine::singleton().get_frames_per_second());
