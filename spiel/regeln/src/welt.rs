@@ -800,6 +800,18 @@ impl Welt {
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
+                    Some(t @ (Tun::Geh(_) | Tun::Renn(_))) if !m.pfad.is_empty() && !matches!(m.rolle, Rolle::Raeuber(_)) => {
+                        let rennt = matches!(t, Tun::Renn(_));
+                        let (vor, rest) = self.leute.split_at_mut(i);
+                        let (m, nach) = rest.split_first_mut().unwrap();
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor, nach };
+                        m.seit += SCHRITT;
+                        if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
+                            m.plan.pop_front();
+                            m.seit = 0.;
+                        }
+                        continue;
+                    }
                     Some(Tun::Bis(h, bis)) => *h == m.haltung && (stunde - bis).rem_euclid(24.) >= 1.,
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
                     _ => false,

@@ -95,6 +95,7 @@ impl Verkehr {
             self.kopf[f] = i;
         }
     }
+    #[inline]
     fn nachbarn(&self, o: Ort, mut f: impl FnMut(usize)) {
         let k = feld(o);
         for zeile in [k - N, k, k + N] {
@@ -117,7 +118,25 @@ fn breite(m: &Mensch) -> f32 {
     }
 }
 
-impl Welt {
+/// The walker is borrowed separately. A slow step can also move a child or take a load.
+pub(crate) struct Weg<'a> {
+    pub land: &'a mut crate::Land,
+    pub karte: &'a crate::weg::Karte,
+    pub verkehr: &'a Verkehr,
+    pub vor: &'a [Mensch],
+    pub nach: &'a [Mensch],
+}
+impl Weg<'_> {
+    #[inline]
+    fn nachbarn(&self, o: Ort, mut f: impl FnMut(&Mensch)) {
+        self.verkehr.nachbarn(o, |i| {
+            if i < self.vor.len() {
+                f(&self.vor[i])
+            } else if i > self.vor.len() {
+                f(&self.nach[i - self.vor.len() - 1])
+            }
+        });
+    }
     /// Steer early, then slide along the neighbour on the last tight step.
     pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> Ort {
         let (x, y) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
@@ -125,8 +144,7 @@ impl Welt {
         let mut eng = false;
         let breit = breite(m);
         let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some();
-        self.verkehr.nachbarn(m.ort, |i| {
-            let n = &self.leute[i];
+        self.nachbarn(m.ort, |n| {
             if vorbei(n) || !nah(m.ort, n.ort, 3.2) {
                 return;
             }
@@ -137,8 +155,12 @@ impl Welt {
             if vor < 0. || vor > d + 0.05 || vor > 1.3 + platz || quer.abs() > platz {
                 return;
             }
-            let (s, c) = n.blick.sin_cos();
-            let gleich = x * s + y * c;
+            let gleich = if n.tempo > 0. {
+                let (s, c) = n.blick.sin_cos();
+                x * s + y * c
+            } else {
+                0.
+            };
             if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo {
                 return;
             }
@@ -165,8 +187,7 @@ impl Welt {
                     continue;
                 }
                 let mut luft = 0.76f32;
-                self.verkehr.nachbarn(m.ort, |i| {
-                    let n = &self.leute[i];
+                self.nachbarn(m.ort, |n| {
                     if !vorbei(n) {
                         luft = luft.min(abstand([m.ort[0] + a * 0.5, m.ort[1] + b * 0.5], n.ort));
                     }
@@ -179,13 +200,15 @@ impl Welt {
             return bester.1;
         }
         let q = m.weicht;
+        if q == 0. && !eng {
+            return [m.ort[0] + x * weg, m.ort[1] + y * weg];
+        }
         let l = weg / (1. + q * q).sqrt();
         let mut p = [m.ort[0] + (x - y * q) * l, m.ort[1] + (y + x * q) * l];
         let gerade = [m.ort[0] + x * weg, m.ort[1] + y * weg];
         if eng {
-            self.verkehr.nachbarn(m.ort, |i| {
-                let n = &self.leute[i];
-                if vorbei(n) {
+            self.nachbarn(m.ort, |n| {
+                if vorbei(n) || !nah(p, n.ort, 1.5) {
                     return;
                 }
                 let r = ((breit + breite(n)) * 0.86).min(if ende { abstand(n.ort, z).max(0.42) } else { 1.4 });

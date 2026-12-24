@@ -121,12 +121,13 @@ mod tests {
         assert!(w.faelle(&w.leute[0], i, 26., &mut p));
         w.leute[0].plan = p;
         for _ in 0..600 {
+            let hieb = w.leute[0].seit + crate::SCHRITT;
             w.schritt();
             let b = &w.land.baeume[i];
             if b.gefaellt.is_some() {
                 let m = &w.leute[0];
                 assert_eq!(m.haltung, Haltung::Faellen);
-                assert!([1.14, 2.96].iter().any(|t| (m.seit % 3.4 - t).abs() < 0.101));
+                assert!([1.14, 2.96].iter().any(|t| (0. ..=crate::SCHRITT).contains(&(hieb % 3.4 - t))));
                 assert!(w.fall_frei(o, b.sturz));
                 assert!(abstand(o, [m.ort[0] + 0.95 * b.sturz.sin(), m.ort[1] + 0.95 * b.sturz.cos()]) < 0.01);
                 w.bilanz().unwrap();

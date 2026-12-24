@@ -240,7 +240,7 @@ impl Welt {
             if doppelt || arbeit && m.traegt.is_none() {
                 m.plan.clear();
                 m.pfad.clear();
-                self.haltung(&mut m, Haltung::Stehen);
+                Self::haltung(&mut m, Haltung::Stehen);
                 if doppelt && let Some(o) = self.daneben(m.id, m.ort) {
                     m.ort = o;
                 }
@@ -340,7 +340,7 @@ impl Welt {
             Tun::Schau(z) => {
                 let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
                 fertig = drehen(&mut m.blick, ziel, dt * 5.);
-                self.haltung(m, Haltung::Stehen);
+                Self::haltung(m, Haltung::Stehen);
             }
             Tun::Tu(h, dauer, wirkung) => {
                 if let (Haltung::Kaufen, Wirkung::Nimm(Stelle::Bau(id), w, _)) = (h, wirkung)
@@ -350,7 +350,7 @@ impl Welt {
                     m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
                     return;
                 }
-                self.haltung(m, h);
+                Self::haltung(m, h);
                 if matches!(h, Haltung::Strecken) {
                     m.tagwerk.auf = true
                 }
@@ -386,7 +386,7 @@ impl Welt {
                 }
             }
             Tun::Bis(h, stunde) => {
-                self.haltung(m, h);
+                Self::haltung(m, h);
                 let jetzt = self.stunde();
                 fertig = (jetzt - stunde).rem_euclid(24.) < 1.;
             }
@@ -405,12 +405,12 @@ impl Welt {
         let d = abstand(m.ort, z);
         if d < 0.12 || m.gefasst && d < 0.6 {
             (m.ort, m.blick, m.gefasst) = (z, a.blick, true);
-            self.haltung(m, if a.haltung == Haltung::Gehen { Haltung::Gehen } else { Haltung::Stehen });
+            Self::haltung(m, if a.haltung == Haltung::Gehen { Haltung::Gehen } else { Haltung::Stehen });
             m.tempo = a.tempo;
         } else {
             m.gefasst = false;
             let v = if d > 0.8 { 2.3 } else { 1.3 };
-            self.haltung(m, if d > 0.8 { Haltung::Rennen } else { Haltung::Gehen });
+            Self::haltung(m, if d > 0.8 { Haltung::Rennen } else { Haltung::Gehen });
             m.tempo = v;
             let k = (v * dt / d).min(1.);
             drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
@@ -418,7 +418,7 @@ impl Welt {
         }
         true
     }
-    fn haltung(&self, m: &mut Mensch, h: Haltung) {
+    fn haltung(m: &mut Mensch, h: Haltung) {
         if m.haltung != h {
             m.haltung = h;
             m.seit = 0.;
@@ -433,6 +433,19 @@ impl Welt {
         m.seit = 0.;
     }
     fn gehe(&mut self, m: &mut Mensch, rennt: bool, dt: f32) -> bool {
+        let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
+        let dieb = self.ist_dieb(m);
+        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor: &self.leute, nach: &[] };
+        let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
+        if let Some(k) = m.hand {
+            let (z, blick) = (an_seite(m), m.blick);
+            if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
+                (k.ort, k.blick) = (z, blick);
+            }
+        }
+        fertig
+    }
+    pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&z) = m.pfad.last() else { return true };
         let last = m.traegt.map_or(1., |(w, _)| if matches!(w, Stamm | Stein | Bier | Wein) { 0.72 } else { 0.88 });
         let grund = match m.wer {
@@ -440,7 +453,7 @@ impl Welt {
             Wer::Frau => 1.45,
             Wer::Kind => 1.35,
         };
-        let (pfad, hang, fest) = crate::Land::feld(m.ort).map_or((0., 1., false), |f| (self.land.pfad[f], 1. / (1. + 0.9 * self.karte.steigung(f)), self.land.belag[f]));
+        let (pfad, hang, fest) = crate::Land::feld(m.ort).map_or((0., 1., false), |f| (weg.land.pfad[f], 1. / (1. + 0.9 * weg.karte.steigung(f)), weg.land.belag[f]));
         let fuhre = if m.fuhre == Fuhre::Hand { last } else { 0.86 };
         let mut v = grund * fuhre * hang * (0.9 + 0.22 * pfad + if fest { 0.18 } else { 0. });
         if rennt {
@@ -449,19 +462,19 @@ impl Welt {
         if m.krank {
             v *= 0.5;
         }
-        if !rennt && self.ist_dieb(m) {
+        if !rennt && dieb {
             v = 0.95;
         }
         // Short legs set the pace.
-        if let Some(k) = m.hand.and_then(|k| self.wer(k)) {
-            v = if abstand(k.ort, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
+        if let Some(k) = kind {
+            v = if abstand(k, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
         }
-        self.haltung(m, if rennt { Haltung::Rennen } else { Haltung::Gehen });
+        Self::haltung(m, if rennt { Haltung::Rennen } else { Haltung::Gehen });
         m.tempo = v;
         let d = abstand(m.ort, z);
-        let weg = v * dt;
+        let schritt = v * dt;
         let vorher = m.ort;
-        if d <= weg {
+        if d <= schritt {
             m.rest = f32::MAX;
             m.stau = 0;
             m.ort = z;
@@ -473,8 +486,8 @@ impl Welt {
             } else {
                 m.stau = m.stau.saturating_add(1)
             }
-            m.ort = self.ausweichen(m, z, d, weg, dt);
-            if m.pfad.len() > 1 && (d < 0.72 && abstand(m.ort, z) > d - weg * 0.4 || m.stau > 25) {
+            m.ort = weg.ausweichen(m, z, d, schritt, dt);
+            if m.pfad.len() > 1 && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
             }
@@ -484,14 +497,8 @@ impl Welt {
             drehen(&mut m.blick, (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]), dt * 7.);
         }
         m.tempo = schritt / dt;
-        if let Some(k) = m.hand {
-            let (z, blick) = (an_seite(m), m.blick);
-            if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
-                (k.ort, k.blick) = (z, blick);
-            }
-        }
         // One walker leaves next to nothing, a hundred leave a path.
-        self.land.tritt(m.ort, dt * 0.0042 * if m.fuhre == Fuhre::Hand { 1. } else { 2.5 });
+        weg.land.tritt(m.ort, dt * 0.0042 * if m.fuhre == Fuhre::Hand { 1. } else { 2.5 });
         m.pfad.is_empty()
     }
     /// Work that grows with every second. True ends it early.
