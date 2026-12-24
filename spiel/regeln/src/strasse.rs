@@ -468,6 +468,7 @@ impl Land {
             }
         }
         self.stand += 1;
+        self.belegt += 1;
     }
     /// Roads of old saves are only fields: find the lines in them.
     pub(crate) fn strassen_nachtragen(&mut self) {

@@ -4,6 +4,7 @@
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod aufbau;
 mod blickfeld;
+mod beobachten;
 mod formen;
 mod haeuser;
 mod hof;
@@ -18,6 +19,7 @@ mod tafel;
 mod texte;
 mod tiere;
 mod ton;
+mod standfuss;
 mod wehr;
 mod wirkung;
 mod zeichen;
@@ -126,8 +128,12 @@ struct Spiel {
     los_ms: u64,
     spur: Option<spur::Spur>,
     /// A slow move of the camera for a film: from, to, how far, how long.
-    fahrt: Option<(kamera::Blick, kamera::Blick, f32, f32)>,
+    fahrt: Option<spur::Flug>,
+    /// Whom the camera of a film goes along with, and where it is by now.
+    begleitet: Option<(u32, Option<Vector2>)>,
     filmzeiger: Option<Gd<Sprite2D>>,
+    /// Who is being followed for the sheets.
+    beobachter: Option<beobachten::Beobachter>,
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
@@ -303,6 +309,8 @@ impl INode3D for Spiel {
             los_ms: 0,
             spur: None,
             fahrt: None,
+            beobachter: None,
+            begleitet: None,
             filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
@@ -327,6 +335,8 @@ impl INode3D for Spiel {
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = zahl("--saat") {
             self.welt = Welt::neu(s as u64);
+            // The three valleys to choose from are then the same every time as well.
+            self.saat = s as u64 / 3 * 3;
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
@@ -449,6 +459,9 @@ impl INode3D for Spiel {
             Engine::singleton().set_max_fps(hoechstens);
         }
         let Some(mut t) = self.teile.take() else { return };
+        if let Some(b) = &mut self.beobachter {
+            b.messen(&self.welt, &t.leute, dt * tempo);
+        }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
         while self.rest >= 1. && self.vermesser.is_none() {
@@ -468,21 +481,26 @@ impl INode3D for Spiel {
             t.kamera.soll.dreh += dt * 0.025;
             t.kamera.soll.weit = 42.;
         }
-        if let Some((a, b, um, dauer)) = &mut self.fahrt {
-            *um += dt / *dauer;
-            let k = um.min(1.);
-            let k = k * k * (3. - 2. * k);
-            let m = |x: f32, y: f32| x + (y - x) * k;
-            t.kamera.soll = kamera::Blick { x: m(a.x, b.x), z: m(a.z, b.z), dreh: m(a.dreh, b.dreh), weit: m(a.weit, b.weit), neig: m(a.neig, b.neig) };
+        if let Some(f) = &mut self.fahrt {
+            t.kamera.soll = f.weiter(dt);
             t.kamera.ist = t.kamera.soll;
-            if *um >= 1. {
+            if f.um >= 1. {
                 self.fahrt = None;
             }
         }
+        if let Some((id, da)) = &mut self.begleitet {
+            if let Some(p) = t.leute.ort(*id) {
+                let p = Vector2::new(p.x, p.z);
+                let o = da.map_or(p, |d| d.lerp(p, 1. - (-3. * dt).exp()));
+                *da = Some(o);
+                t.kamera.springe(o.x, o.y);
+                (t.kamera.ist.x, t.kamera.ist.z) = (o.x, o.y);
+            }
+        }
         if let Some(s) = self.spur.as_ref().filter(|s| s.film) {
-            let ort = s.maus * s.mass;
             let bild = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{}_64.png", if self.zeiger.is_empty() { "hand" } else { self.zeiger }));
-            if self.filmzeiger.is_none() {
+            // A new village builds its sheets anew, and the hand goes with the old ones.
+            if !self.filmzeiger.as_ref().is_some_and(|z| z.is_instance_valid()) {
                 let mut schicht = CanvasLayer::new_alloc();
                 schicht.set_layer(100);
                 let mut z = Sprite2D::new_alloc();
@@ -493,7 +511,7 @@ impl INode3D for Spiel {
                 self.filmzeiger = Some(z);
             }
             if let Some(z) = &mut self.filmzeiger {
-                z.set_position(ort);
+                z.set_position(s.maus);
                 if let Some(b) = bild {
                     z.set_texture(&b);
                 }
@@ -532,6 +550,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         drop(p);
         let p = profil::teil("Tiere");
@@ -552,7 +571,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
-        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger());
+        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt);
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
@@ -651,7 +670,8 @@ impl INode3D for Spiel {
             let faden = profil::faden() - k.1;
             godot_print!("SPUR Klick {:.1} ms, Prozessor {faden:.1}, davon Tafel {:.1}", k.0.elapsed().as_secs_f32() * 1000., self.tafel_ms);
         }
-        self.spielen();
+        self.begleiten(dt * tempo);
+        self.spielen(dt);
         profil::weiter();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
@@ -2217,13 +2237,66 @@ impl Spiel {
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
     }
+    /// erzaehler, zweiter, nochmal, a number, a posture, a cart, a trade, a role, or whoever carries this ware.
+    fn wen(&self, wort: &str) -> Option<u32> {
+        let v = self.welt.vorfall.as_ref();
+        match wort {
+            "erzaehler" => v.map(|v| v.mensch).or(self.nah),
+            "zweiter" => v.and_then(|v| v.zweiter),
+            "nochmal" => self.nah,
+            "neuling" => self.welt.leute.iter().find(|m| m.buendel && m.drin.is_none()).map(|m| m.id),
+            n if n.parse::<u32>().is_ok() => n.parse().ok(),
+            n => {
+                let passt = |m: &&regeln::leute::Mensch| {
+                    let art = m.arbeit.and_then(|a| self.welt.bau(a)).map_or(String::new(), |b| tafel::schluessel(b.art.name()));
+                    let rolle = format!("{:?}", m.rolle).chars().take_while(|c| c.is_alphabetic()).collect::<String>();
+                    let traegt = m.traegt.map_or(String::new(), |t| format!("{:?}", t.0));
+                    m.drin.is_none() && [format!("{:?}", m.haltung), format!("{:?}", m.fuhre), format!("{:?}", m.wer), rolle, traegt, art].iter().any(|x| x.eq_ignore_ascii_case(n))
+                };
+                self.welt.leute.iter().find(passt).map(|m| m.id)
+            }
+        }
+    }
+    /// The camera at the side of whoever is followed.
+    fn begleiten(&mut self, dt: f32) {
+        let Some(mut b) = self.beobachter.take() else { return };
+        // Behind a closed door there is nothing to see.
+        for _ in 0..600 {
+            if self.welt.wer(b.id).is_none_or(|m| m.drin.is_none()) {
+                break;
+            }
+            self.welt.schritt();
+        }
+        let sicht = self.base().get_viewport();
+        if let (Some(t), Some(m), Some(sicht)) = (&mut self.teile, self.welt.wer(b.id), sicht) {
+            let o = t.leute.ort(m.id).map_or(m.ort, |p| [p.x, p.z]);
+            let k = t.kamera.soll;
+            let dach = |p| t.haeuser.dach(&self.welt, p);
+            if beobachten::stoert(&self.welt, dach, o, k.dreh, k.weit, k.neig) > 49. {
+                let ziel = beobachten::freie_seite(&self.welt, dach, o, k.dreh, k.weit, k.neig);
+                t.kamera.soll.dreh += (ziel - k.dreh).clamp(-1.6 * dt, 1.6 * dt);
+            }
+            (t.kamera.soll.x, t.kamera.soll.z) = (o[0], o[1]);
+            if b.knipsen(&self.welt, &sicht, dt) {
+                return;
+            }
+        } else {
+            return;
+        }
+        self.beobachter = Some(b);
+    }
     /// The next order of a recorded game.
-    fn spielen(&mut self) {
+    fn spielen(&mut self, dt: f32) {
+        if self.beobachter.is_some() {
+            return;
+        }
         let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
         if let Some(s) = &mut self.spur {
             s.mass = mass;
         }
-        let Some(l) = self.spur.as_mut().and_then(|s| s.naechste()) else { return };
+        // A film counts in pictures of a thirtieth, also when a trial run shows only every third.
+        let takt = if Os::singleton().has_feature("movie") { (dt * 30.).round().clamp(1., 6.) as i32 } else { 1 };
+        let Some(l) = self.spur.as_mut().and_then(|s| (0..takt).find_map(|_| s.naechste())) else { return };
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
@@ -2231,9 +2304,59 @@ impl Spiel {
             t.kamera.ist = t.kamera.soll;
             return;
         }
-        // fahrt X Z TURN DISTANCE TILT SECONDS: glides there from where the camera is.
+        // fahrt SECONDS X Z TURN DISTANCE TILT …: glides from where the camera is through these views.
         if let ("fahrt", Some(t)) = (l[0].as_str(), &self.teile) {
-            self.fahrt = Some((t.kamera.ist, kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) }, 0., z(6).max(0.1)));
+            let mut punkte = vec![t.kamera.ist];
+            punkte.extend((2..l.len()).step_by(5).map(|i| kamera::Blick { x: z(i), z: z(i + 1), dreh: z(i + 2).to_radians(), weit: z(i + 3), neig: z(i + 4) }));
+            self.fahrt = (punkte.len() > 1).then(|| spur::Flug { punkte, um: 0., dauer: z(1).max(0.1) });
+            return;
+        }
+        if l[0] == "tempo" {
+            self.tempo = z(1);
+            return;
+        }
+        // bis WORD [@ X Z RADIUS]: time passes unseen until somebody out of doors does or carries this there.
+        // vor SECONDS WORD [@ X Z RADIUS]: the same, but stops that long before it happens.
+        if l[0] == "vor" || l[0] == "bis" && (l.len() == 2 || l.contains(&"@".to_string())) {
+            let frueher = if l[0] == "vor" { z(1) as f64 } else { 0. };
+            let was = if l[0] == "vor" { l[2..].join(" ") } else { rest.clone() };
+            let (wort, wo) = was.split_once(" @ ").unwrap_or((&was, ""));
+            let v: Vec<f32> = wo.split(' ').filter_map(|x| x.parse().ok()).collect();
+            let da = |w: &Welt| w.leute.iter().any(|m| m.drin.is_none() && tat(w, m).contains(wort) && (v.len() < 3 || abstand(m.ort, [v[0], v[1]]) < v[2]));
+            let von = self.welt.zeit;
+            let ende = von + 2. * regeln::TAG as f64;
+            if frueher > 0. {
+                let mut w = self.welt.clone();
+                while !da(&w) && w.zeit < ende {
+                    w.schritt();
+                }
+                while self.welt.zeit < w.zeit - frueher {
+                    self.welt.schritt();
+                }
+            } else {
+                while !da(&self.welt) && self.welt.zeit < ende {
+                    self.welt.schritt();
+                }
+            }
+            godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
+            return;
+        }
+        // los: the film begins here, whatever came before is cut off.
+        if l[0] == "los" {
+            godot_print!("SPUR los {:.3}", self.uhr);
+            return;
+        }
+        // still: no music, a film gets its own.
+        if let ("still", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            t.ton.musik_laut = 0.;
+            t.ton.regeln();
+            return;
+        }
+        // begleite WORD N: stays with the nth one out of doors who does or carries this. Without a word it lets go.
+        if l[0] == "begleite" {
+            let wer = l.get(1).map(|w| w.replace('_', " ")).and_then(|w| self.welt.leute.iter().filter(|m| m.drin.is_none() && tat(&self.welt, m).contains(&w)).nth(z(2) as usize));
+            godot_print!("SPUR begleitet {:?}", wer.map(|m| (&m.name, tat(&self.welt, m), m.ort)));
+            self.begleitet = wer.map(|m| (m.id, None));
             return;
         }
         // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.
@@ -2340,6 +2463,7 @@ impl Spiel {
         // ohne: the picture alone.
         if let ("ohne", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.tafel.wurzel.set_modulate(Color::from_rgba(1., 1., 1., 0.));
+            self.wahl = Wahl::Nichts;
             return;
         }
         // tier KIND DISTANCE TURN TILT: the nearest of its kind, best one that eats. hunger: all of them go and eat.
@@ -2356,20 +2480,7 @@ impl Spiel {
         // nah WER DISTANCE TURN TILT: WER is erzaehler, zweiter, nochmal, a number, a posture, a cart or a trade.
         // The turn counts from the face of that person: 0 looks into it.
         if l[0] == "nah" {
-            let v = self.welt.vorfall.as_ref();
-            let id = match l[1].as_str() {
-                "erzaehler" => v.map(|v| v.mensch).or(self.nah),
-                "zweiter" => v.and_then(|v| v.zweiter),
-                "nochmal" => self.nah,
-                n if n.parse::<u32>().is_ok() => n.parse().ok(),
-                n => {
-                    let passt = |m: &&regeln::leute::Mensch| {
-                        let art = m.arbeit.and_then(|a| self.welt.bau(a)).map_or(String::new(), |b| tafel::schluessel(b.art.name()));
-                        m.drin.is_none() && [format!("{:?}", m.haltung), format!("{:?}", m.fuhre), art].iter().any(|x| x.eq_ignore_ascii_case(n))
-                    };
-                    self.welt.leute.iter().find(passt).map(|m| m.id)
-                }
-            };
+            let id = self.wen(&l[1]);
             let m = id.and_then(|i| self.welt.wer(i));
             godot_print!("SPUR nah {:?}", m.map(|m| (m.id, &m.name, m.ort, m.haltung, m.seit, m.drin, m.plan.front())));
             if let (Some(m), Some(t)) = (m, &mut self.teile) {
@@ -2378,28 +2489,30 @@ impl Spiel {
                 }
                 // The side with the fewest walls and trees between; only an open shed around the person may be in the way.
                 let (o, b) = (m.ort, t.kamera.soll);
-                let stoert = |d: f32| {
-                    let punkt = |k: i32| (k as f32 * 0.5, [o[0] + d.sin() * b.neig.cos() * k as f32 * 0.5, o[1] + d.cos() * b.neig.cos() * k as f32 * 0.5]);
-                    let mut wert = 0.;
-                    for (weit, p) in (1..=(b.weit * 2.) as i32).map(punkt) {
-                        let hoch = 1. + b.neig.sin() * weit;
-                        let eigen = self.welt.bauten.iter().any(|h| h.drin(p, 0.4) && h.drin(o, 0.));
-                        let mauer = self.welt.bauten.iter().any(|h| h.art.reihe() && h.drin(p, 0.5) && hoch < 3.2);
-                        if mauer || !eigen && t.haeuser.dach(&self.welt, p) > self.welt.land.y(o) + hoch - 0.5 {
-                            wert += 50.;
-                        }
-                        wert += self.welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && abstand(x.ort, p) < 1.5).count() as f32;
-                    }
-                    wert
-                };
-                let wege = (0..=18).flat_map(|k| [k as f32 * 0.17, k as f32 * -0.17]);
-                let dreh = wege.map(|w| (stoert(b.dreh + w) + w.abs() * 2., w)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0., |w| w.1);
+                let dreh = beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), o, b.dreh, b.weit, b.neig);
                 t.kamera.unterdach = true;
                 t.kamera.springe(o[0], o[1]);
-                t.kamera.soll.dreh += dreh;
+                t.kamera.soll.dreh = dreh;
                 t.kamera.ist = t.kamera.soll;
                 self.nah = id;
             }
+            return;
+        }
+        // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX: the camera walks along, sheets of pictures as PREFIX-0.png …
+        if l[0] == "beobachte" {
+            let id = self.wen(&l[1]);
+            let Some(m) = id.and_then(|i| self.welt.wer(i)).filter(|_| l.len() > 6) else {
+                godot_print!("SPUR beobachte: niemand für {}", l[1]);
+                return;
+            };
+            godot_print!("SPUR beobachte {} {} {:?}", m.id, m.name, m.ort);
+            if let Some(t) = &mut self.teile {
+                let dreh = beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), m.ort, m.blick + 0.9, z(4), z(5));
+                t.kamera.soll = kamera::Blick { x: m.ort[0], z: m.ort[1], dreh, weit: z(4), neig: z(5) };
+                (t.kamera.ist, t.kamera.unterdach) = (t.kamera.soll, true);
+            }
+            self.beobachter = Some(beobachten::Beobachter::neu(m.id, z(2), z(3), l[6].clone()));
+            self.nah = id;
             return;
         }
         if l[0] == "tafelweg" {
@@ -2470,6 +2583,11 @@ impl Spiel {
             return;
         }
         let Some(t) = &self.teile else { return };
+        if l[0] == "malt" {
+            let punkte: Vec<Vector2> = (0..l.len() / 2).map(|i| [z(2 * i + 1), z(2 * i + 2)]).map(|o| t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))).collect();
+            self.spur.as_mut().unwrap().male(&punkte);
+            return;
+        }
         let ort = match l[0].as_str() {
             "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),
             "platz" => self.plaetze.first().map(|p| t.kamera.knoten.unproject_position(Vector3::new(p.0[0], self.welt.land.y(p.0), p.0[1]))),
@@ -2551,6 +2669,11 @@ impl Spiel {
                 }
                 d.and_then(|d| t.leute.ort(d.id)).map(|p| t.kamera.knoten.unproject_position(p + Vector3::new(0., 0.9, 0.)))
             }
+            // anreden: a click on who has a story to tell, without moving the camera.
+            "anreden" => {
+                let wer = self.welt.vorfall.as_ref().map(|v| v.mensch);
+                wer.and_then(|id| t.leute.ort(id)).map(|p| t.kamera.knoten.unproject_position(p + Vector3::new(0., 0.9, 0.)))
+            }
             // Over to the nth cart on its way.
             "hinkarre" => {
                 let o = self.welt.leute.iter().filter(|m| m.fuhre != regeln::leute::Fuhre::Hand).nth(z(1) as usize).map(|m| (m.ort, m.fuhre, m.traegt));
@@ -2619,6 +2742,10 @@ impl Spiel {
                     m.pfad.clear();
                     m.posten = Some(o);
                 }
+                return;
+            }
+            "zuzug" => {
+                self.welt.familie_kommt(4);
                 return;
             }
             // Time passes unseen, as if one had waited.
@@ -2795,6 +2922,10 @@ impl Spiel {
         godot_print!("{} GPU {:.1} ms, {zeichnungen} Aufrufe, {ecken} Dreiecke", b.aus, z[z.len() / 2]);
         self.base().get_tree().quit();
     }
+}
+/// What somebody is, does and carries, as words to look for.
+fn tat(w: &Welt, m: &regeln::Mensch) -> String {
+    format!("{:?} {:?} {:?} {:?} {}", m.haltung, m.traegt, m.fuhre, m.rolle, if w.ist_wache(m) { "Wache" } else { "" })
 }
 const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
 fn einstellung(teil: &str, name: &str) -> Option<f32> {

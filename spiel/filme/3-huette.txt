@@ -1,0 +1,12 @@
+# The hut grows, time runs fast
+film
+still
+zeiger 500 640
+lauf 88
+blick -39.5 -41.5 50 26 0.42
+warte 20
+los
+fahrt 6 -39.5 -41.5 72 21.5 0.36
+tempo 12
+warte 165
+ende

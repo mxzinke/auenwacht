@@ -34,6 +34,8 @@ pub struct Haus {
     alt: Vec<Gd<MeshInstance3D>>,
     /// How far a little door is open.
     auf: f32,
+    /// The damage it had, so that a new blow can be seen.
+    wunde: f32,
 }
 impl Haus {
     /// How far along the ray the first wall or roof stands, only what is already built.
@@ -550,7 +552,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0. },
+                    Haus { knoten: k, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
                 );
             }
             if let Some(saum) = self.alle.get(&b.id).filter(|h| h.saum_offen).and_then(|h| self.saum(&h.plan)) {
@@ -595,7 +597,7 @@ impl Haeuser {
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne => true,
+                Art::Burg | Art::Taverne | Art::Marktplatz => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => welt.haende(b.id) > 0,
             };
@@ -603,7 +605,7 @@ impl Haeuser {
             let stunde = welt.stunde();
             let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
             let wach = match b.art {
-                Art::Burg | Art::Taverne | Art::Tor => 1.,
+                Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => 1.,
                 Art::Mauer | Art::Eckturm => 0.8,
                 Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
                 _ => 0.16,
@@ -633,6 +635,11 @@ impl Haeuser {
                 if b.art == Art::Mauer && !h.raeder.is_empty() {
                     let nah = welt.leute.iter().any(|m| m.drin.is_none() && (m.ort[0] - b.ort[0]).abs() < 1.7 && (m.ort[1] - b.ort[1]).abs() < 1.7);
                     h.auf += ((nah as u8 as f32) - h.auf).clamp(-dt * tempo, 1.6 * dt * tempo);
+                }
+                if b.art == Art::Tor {
+                    let s = b.wehr.as_ref().map_or(0., |w| w.schaden);
+                    h.auf = if s > h.wunde + 0.001 { 1. } else { (h.auf - 1.7 * dt * tempo).max(0.) };
+                    h.wunde = s;
                 }
                 let n = h.alt.len();
                 let alte = h.alt.iter_mut().skip(3).enumerate().map(|(k, m)| (k, m));

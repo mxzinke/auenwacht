@@ -465,7 +465,7 @@ impl Welt {
         let plan = art.plan();
         let probe = Bau { ort, dreh, ..self.leer(art) };
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
-        let weite = |m: [f32; 2]| m[0].hypot(m[1]) / 2.;
+        let weite = |m: [f32; 2]| crate::laenge(m[0], m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
         let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
@@ -793,7 +793,7 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
             for k in 0..25 {
                 let p = [b.ort[0].floor() + (k % 5) as f32 - 1.5, b.ort[1].floor() + (k / 5) as f32 - 1.5];
-                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 1.7) {
+                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 2.05) {
                     w[f] = true;
                 }
             }

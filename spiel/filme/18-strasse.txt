@@ -1,0 +1,19 @@
+# A trail in the summer fields: click, draw on with the mouse, cobbles, and off they go
+film
+still
+uhr 1 10 1
+zeiger 1000 560
+blick -42 8 22 40 0.95
+warte 30
+los
+warte 18
+welt -49.2 2
+warte 26
+malt -49.2 6.5 -47 10.4 -41.1 13.1 -36.4 14.6 -33.5 14.7
+warte 18
+knopf Pflaster
+warte 12
+zeiger 900 500
+tempo 12
+warte 60
+ende

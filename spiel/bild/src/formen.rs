@@ -325,7 +325,7 @@ pub fn eine_mitte(v: &mut [Gd<MeshInstance3D>]) {
 }
 pub fn lampe(k: &mut Gd<Node3D>, p: Vector3, reichweite: f32, feuer: bool) -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
-    o.set_color(Color::from_rgb(1., if feuer { 0.47 } else { 0.59 }, 0.19));
+    o.set_color(Color::from_rgb(1., if feuer { 0.64 } else { 0.75 }, if feuer { 0.31 } else { 0.43 }));
     o.set_param(light_3d::Param::RANGE, reichweite);
     o.set_param(light_3d::Param::ATTENUATION, 1.42);
     o.set_enable_distance_fade(true);

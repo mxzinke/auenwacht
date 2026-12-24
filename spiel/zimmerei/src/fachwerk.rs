@@ -1,4 +1,5 @@
 use super::*;
+use std::f32::consts::{PI, TAU};
 
 pub const SOHLE: f32 = 0.46;
 pub const UNTEN: f32 = SOHLE + 0.18;
@@ -531,7 +532,42 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<
     }
 }
 impl Werk {
+    /// A tuft from `a` to `b`: leaves if it is green, a blossom if not. Far away and very small a plain bud will do.
     pub fn laub(&mut self, a: V, b: V, c: V, r: f32) {
+        if self.nah && r > 0.045 {
+            let u = (b - a).eins();
+            let e = u.kreuz(if u.0.abs() > 0.8 { Z } else { X }).eins();
+            let g = u.kreuz(e);
+            let lang = (b - a).lang();
+            let gruen = c.1 > c.0 * 1.15;
+            // From the place itself, so that nothing built afterwards changes.
+            let dreh = (a.0 * 37. + a.2 * 53. + a.1 * 17.).rem_euclid(TAU);
+            for k in 0..5 {
+                let w = dreh + k as f32 * TAU / 5.;
+                let d = e * w.cos() + g * w.sin();
+                let t = u.kreuz(d);
+                let wuchs = 0.8 + 0.35 * ((dreh * 7. + k as f32 * 2.3).sin() * 0.5 + 0.5);
+                let c = c * (0.8 + 0.45 * ((dreh * 3. + k as f32 * 1.7).sin() * 0.5 + 0.5));
+                let q = if gruen {
+                    let m = a + u * (lang * 0.55 * wuchs) + d * (r * 0.62);
+                    [a + d * (r * 0.06), m + t * (r * 0.4), a + u * (lang * wuchs) + d * (r * 1.3), m - t * (r * 0.4)]
+                } else {
+                    let m = b + d * (r * 0.72) + u * (r * 0.16);
+                    [b, m + t * (r * 0.52), b + d * (r * 1.25 * wuchs) + u * (r * 0.3), m - t * (r * 0.52)]
+                };
+                self.flaeche(0.99, Pflanze, c, &q);
+                self.flaeche(0.99, Pflanze, c * 0.8, &[q[3], q[2], q[1], q[0]]);
+            }
+            if gruen {
+                return;
+            }
+            let (mitte, r) = (V(1.3, 0.75, 0.1), r * 0.3);
+            for k in 0..4 {
+                let p = |k: i32| b + (e * (k as f32 * PI * 0.5).cos() + g * (k as f32 * PI * 0.5).sin()) * r + u * (r * 0.3);
+                self.flaeche(0.99, Pflanze, mitte, &[p(k), p(k + 1), b + u * (r * 1.3)]);
+            }
+            return;
+        }
         let m = (a + b) * 0.5;
         let ring = [m + X * r, m - Z * r, m - X * r, m + Z * r];
         for i in 0..4 {

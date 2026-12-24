@@ -1,0 +1,11 @@
+# Snow, and a last look at the castle
+ohne
+still
+uhr 3 13 1
+lauf 60
+blick 0 -10 26 52 0.46
+warte 25
+los
+fahrt 9 -4 -34 14 58 0.42 -6 -46 6 44 0.36
+warte 300
+ende

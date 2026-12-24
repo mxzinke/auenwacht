@@ -207,7 +207,7 @@ Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An de
 | **D Erz und Feuer**, nach der ersten Version | keine | Köhler, Schmelzhütte, Gießer, Goldschmied | 32 | die Metalle von oben |
 | **E Handwerk und Stadt**, nach der ersten Version | Bürgerhaus, Kaufmannshof, Badehaus, Rathaus, Kapelle | Jäger, Schweinekoben, Metzger, Hopfengarten, Zeidler, Weber, Gerber, Schuster, Stellmacher, Steinmetz, Waffenschmied, Fuhrhof | 49 | Leder, Tuch, Licht, Schwein |
 
-Mauer, Tor und Wege zählen extra. Solange nur Paket A steht, baut man allein aus Holz. In Paket C liefert der Stollen Eisen aus einem kleinen Ofen oder Kohle, je nach Berg.
+Mauer, Tor und Straßen zählen extra. Solange nur Paket A steht, baut man allein aus Holz. In Paket C liefert der Stollen Eisen aus einem kleinen Ofen oder Kohle, je nach Berg.
 
 Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt immer nur ein Meister auf einmal und bittet um einen Platz:
 
@@ -215,11 +215,30 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 |---|---|
 | Weiler | Start mit 24 Leuten |
 | Hofdorf | alle satt, warm und unter Dach |
-| Dorf | 40 Leute, die Hälfte der Haushalte froh |
-| Marktflecken | 60 Leute, ein Winter ohne Mangel |
-| Stadt | 120 Leute, drei Viertel der Haushalte froh |
+| Dorf | 35 Leute, die Hälfte der Haushalte froh |
+| Marktflecken | 60 Leute, ein Winter ohne Mangel, vier Fünftel der Hauptstraße befestigt |
+| Stadt | 120 Leute, drei Viertel der Haushalte froh, ein geschlossener Mauerring |
 
 **Die Burg wächst mit.** Jeder Rang erlaubt einen Teil mehr: Bergfried, Palas, Rundtürme, Stadtburg. Man bestellt ihn an der Burg, Maurer und Kran arbeiten im Hof, und jeder Stein wird hingetragen. Eine größere Burg lagert mehr und schreckt Räuber ab.
+
+## Straßen
+
+Wo viele gehen, wird aus Wiese ein Trampelpfad. Befestigen lohnt sich vor allem bei Regen, denn dann wird nackter Boden zu Schlamm.
+
+| | Preis | Breite | Über den Bach |
+|---|---|---|---|
+| **Kies** | 1 Stein je 9 m | 2,5 m | Holzsteg |
+| **Pflaster** | 1 Stein je 4 m | 3,3 m, zwei Karren kommen aneinander vorbei | Bogenbrücke aus Stein |
+
+Zwei Pflasterer knien und klopfen, Träger bringen die Steine nach. Die **Hauptstraße** verbindet Burg, Markt und Eingang des Tals.
+
+## Mauer
+
+1. **Palisade:** schnell und nur aus Holz. Hält Diebe auf, einen Rammbock nicht lange.
+2. **Steinmauer:** Maurer bauen sie vom Gerüst aus an derselben Linie, das alte Holz weicht Stück für Stück.
+3. **Wehrgang mit Dach:** Wachen gehen oben Streife und schießen von dort.
+
+Tore stehen, wo der Weg durchgeht. Nachts sind sie zu, wer zu spät kommt, klopft. Räuber kommen mit Ramme und Leiter. Zerstörte Tore flickt das Dorf selbst.
 
 ## Markt und Händler
 

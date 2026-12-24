@@ -1,0 +1,13 @@
+# Harvest with the sickle
+ohne
+still
+uhr 1 6 1
+lauf 120
+bis Sicheln
+begleite Sicheln 0
+blick 0 0 194 9.5 0.3
+warte 25
+los
+fahrt 5 0 0 174 8 0.26
+warte 130
+ende

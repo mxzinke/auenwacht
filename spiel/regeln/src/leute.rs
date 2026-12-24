@@ -168,6 +168,18 @@ pub enum Wirkung {
     Abzug,
     Flicken(u32),
 }
+impl Wirkung {
+    /// For what only shows once the time is up: the workplace that is in use meanwhile.
+    pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
+        use Wirkung::*;
+        match *self {
+            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) => None,
+            Rezept(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
+            Baum(_) | Setzling(_) => Some(arbeit),
+            _ => Some(None),
+        }
+    }
+}
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Tun {
     Geh(Ort),
@@ -251,6 +263,12 @@ pub struct Mensch {
     /// The hands have met.
     #[serde(default)]
     pub gefasst: bool,
+    /// Everything they own on the back: newcomers until they are through their door, and those who leave for good.
+    #[serde(default)]
+    pub buendel: bool,
+    /// Where the ox and the wagon of whoever leads a team are.
+    #[serde(default)]
+    pub zug: Option<[Ort; 2]>,
     /// Walks in their sleep.
     #[serde(default)]
     pub schlaf: bool,
@@ -409,10 +427,11 @@ impl Welt {
                                 m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
                             }
                         }
-                        let direkt = self
-                            .bauten
-                            .iter()
-                            .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
+                        let direkt = self.bretter(z) <= 0.
+                            && self
+                                .bauten
+                                .iter()
+                                .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
                         match if direkt {
                             Some(vec![m.ort, z])
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
@@ -420,7 +439,7 @@ impl Welt {
                         } else if let Some(p) = self.raeuberweg(m, z) {
                             Some(p)
                         } else {
-                            self.treppenweg(m.ort, z)
+                            self.treppenweg(m.ort, z, m.fuhre != Fuhre::Hand)
                         } {
                             Some(mut p) => {
                                 p.reverse();
@@ -675,6 +694,12 @@ impl Welt {
         if !rennt && dieb {
             v = 0.95;
         }
+        // Behind another wagon one stays behind it.
+        if karre && weg.kolonne(m) {
+            Self::haltung(m, Haltung::Stehen);
+            (m.stau, m.rest) = (0, f32::MAX);
+            return false;
+        }
         // Short legs set the pace.
         if let Some(k) = kind {
             v = if abstand(k, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
@@ -714,17 +739,19 @@ impl Welt {
                 m.stau = m.stau.saturating_add(1)
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
-            m.ort = if kind.is_none() && d > 0.3 { weg.schreite(m, p, dt) } else { p };
-            if m.pfad.len() > 1 && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
+            m.ort = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            // No corner is cut on the steps of the stage.
+            if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
             }
         }
+        let soll = schritt;
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 {
-            // The trunk follows the feet, not every single step.
-            let ziel = (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]);
-            let bogen = (ziel - m.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
+            let ziel = if schritt > soll * 0.3 { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
+            let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
             drehen(&mut m.blick, ziel, dt * if kind.is_some() { 1.6 } else { 7f32.min(bogen.abs() * 7.) });
         }
         m.tempo = schritt / dt;
@@ -820,6 +847,8 @@ impl Welt {
                 }
                 fertig
             }
+            // Nobody swings a trunk alone.
+            Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / 95.),
             Wirkung::Flicken(id) => {
@@ -1059,7 +1088,10 @@ impl Welt {
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
-            Wirkung::Rein(id) => m.drin = Some(id),
+            Wirkung::Rein(id) => {
+                m.drin = Some(id);
+                m.buendel = false;
+            }
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Zapfen(id) => {
@@ -1171,6 +1203,12 @@ impl Welt {
             return self.wagen_heim(m);
         }
         if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
+            m.buendel = true;
+            return p;
+        }
+        // First the bundle has to come off the back.
+        if m.buendel && !m.krank {
+            self.heimwaerts(m, &mut p);
             return p;
         }
         // Nobody steps out while they are at the door.
@@ -2002,9 +2040,32 @@ impl Welt {
         // Not into the well.
         let innen = if mitte == crate::hof::PLATZ { 2.3 } else { 1. };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(innen, r));
-        p.push_back(Tun::Geh([mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]));
+        let o = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
+        p.push_back(Tun::Geh(o));
         let t = self.zufall.zwischen(8., 20.);
-        p.push_back(Tun::Tu(Haltung::Stehen, t, Wirkung::Nichts));
+        self.umsehen(m, o, mitte, t, p);
+    }
+    /// Nobody stares ahead for long: a look at the place, at somebody passing, a stretch, up to the castle.
+    fn umsehen(&self, m: &Mensch, o: Ort, mitte: Ort, zeit: f32, p: &mut Plan) {
+        let wer = self.dorf().filter(|x| x.id != m.id && x.id != 0 && x.drin.is_none() && (2. ..14.).contains(&abstand(x.ort, o))).min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
+        let ziele = [Some(mitte), wer.map(|x| x.ort), Some(self.bauten[0].ort)];
+        let n = (zeit / 5.).ceil().max(1.);
+        for (k, z) in ziele.into_iter().flatten().cycle().take(n as usize).enumerate() {
+            if abstand(z, o) > 0.5 {
+                p.push_back(Tun::Schau(z));
+            }
+            let was = match (m.id as usize + k) % 5 {
+                1 if m.wer != Wer::Kind => Haltung::Strecken,
+                3 => Haltung::Staunen,
+                _ => Haltung::Stehen,
+            };
+            let dauer = match was {
+                Haltung::Strecken => 3.7,
+                Haltung::Staunen => 2.5,
+                _ => zeit / n,
+            };
+            p.push_back(Tun::Tu(was, dauer, Wirkung::Nichts));
+        }
     }
     /// Over to a bench, and down onto it.
     pub(crate) fn setze_hin(&mut self, platz: Option<(Ort, Ort)>, zeit: f32, p: &mut Plan) -> bool {
@@ -2076,8 +2137,25 @@ impl Welt {
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
-        let was = [Haltung::Spielen, Haltung::Spielen, Haltung::Spielen, Haltung::Stehen][self.zufall.unter(4)];
-        p.push_back(Tun::Tu(was, t, Wirkung::Nichts));
+        match self.zufall.unter(4) {
+            0 => self.umsehen(m, ziel, mitte, t, p),
+            // Hopping on the spot is for company. Alone one runs a round or two.
+            1 | 2 if anderes.is_some_and(|o| abstand(o, ziel) < 5.) => {
+                p.push_back(Tun::Schau(anderes.unwrap()));
+                p.push_back(Tun::Tu(Haltung::Spielen, t.min(9.), Wirkung::Nichts));
+            }
+            _ => {
+                let r = self.zufall.zwischen(1.8, 3.4);
+                for k in 1..4 + self.zufall.unter(4) {
+                    let a = w + k as f32 * 1.5;
+                    let o = [ziel[0] + r * (a.sin() - w.sin()), ziel[1] + r * (a.cos() - w.cos())];
+                    if self.karte.frei(o) {
+                        p.push_back(Tun::Renn(o));
+                    }
+                }
+                p.push_back(Tun::Tu(Haltung::Spielen, 2.6, Wirkung::Nichts));
+            }
+        }
     }
     pub(crate) fn raeume_bau(&mut self, id: u32) {
         use Wirkung::*;
@@ -2204,7 +2282,7 @@ impl Mensch {
 }
 pub(crate) fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
     use std::f32::consts::{PI, TAU};
-    let d = (ziel - *blick + PI).rem_euclid(TAU) - PI;
+    let d = crate::rest(ziel - *blick + PI, TAU) - PI;
     if d.abs() <= weit {
         *blick = ziel;
         return true;

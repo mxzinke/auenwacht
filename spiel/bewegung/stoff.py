@@ -62,17 +62,19 @@ def gesicht(n, korn):
         x=256+s*60
         def bogen(p,f,d):
             linien(bild,[(x+s*a,b) for a,b in p],f,d)
-        h=161+s*schief
-        bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#583221",9 if frau or kind else 14)
+        h=156+s*schief
+        bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#4a2719",12 if frau or kind else 17)
         bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#bc8055",3)
-        r=15 if kind else 13
-        stift.ellipse((x-26,202-r,x+26,202+r),"#ffe6bb")
-        stift.ellipse((x+blick-r,201-r,x+blick+r,201+r),"#392620")
-        stift.ellipse((x+blick-9,193,x+blick+9,210),"#21171c")
-        ober=186+lid
-        bogen([(-31,194),(-15,ober-7),(11,ober-7),(28,191)],"#ad6340",13)
-        bogen([(-32,204),(-17,ober+3),(0,ober),(23,ober+3),(35,199)],"#47251e",7)
-        stift.ellipse((x+blick-8,ober+3,x+blick-1,ober+9),"#fff5ce")
+        # Large, clear eyes: they must still be seen from ten metres away.
+        r=21 if kind else 18
+        ober=184+lid*.55
+        stift.ellipse((x-32,202-r,x+32,202+r),"#fff3dc")
+        stift.ellipse((x+blick-r,202-r,x+blick+r,202+r),"#2f1d18")
+        stift.ellipse((x+blick-r+4,206-r,x+blick+r-4,200+r),["#6b4526","#3f6f86","#5b7238","#7a5230","#4a7c8c"][n%5])
+        stift.ellipse((x+blick-9,193,x+blick+9,212),"#140d10")
+        bogen([(-36,193),(-18,ober-9),(12,ober-9),(32,190)],"#b56a45",12)
+        bogen([(-38,205),(-20,ober+2),(0,ober-1),(25,ober+2),(39,198)],"#3a1d18",8)
+        stift.ellipse((x+blick-11,ober+5,x+blick-2,ober+14),"#ffffff")
         bogen([(-19,219),(6,218),(29,211)],"#b36c4c",4)
         if alt or lach>=24:
             bogen([(28,206),(56,195)],"#96543b",4)

@@ -1,6 +1,6 @@
 use crate::{
     boden::{draussen, wildnis},
-    form::{FERNE, ast, baum, laub, radial},
+    form::{FERNE, HERBST, ast, baum, laub, radial},
     netz::Netz,
     obst::Obst,
     stoff,
@@ -144,9 +144,9 @@ impl Wald {
         // Conifers have no bare forms.
         let holz: Vec<Vec<_>> = (0..18)
             .map(|i| {
-                (0..=FERNE)
+                (0..HERBST + 3)
                     .map(|s| {
-                        let s = if !laub(i) && (4..8).contains(&s) { FERNE } else { s };
+                        let s = if !laub(i) && ((4..8).contains(&s) || s >= HERBST) { FERNE } else { s };
                         baum(i / 3, i % 3, s).fertig(match s {
                             3 => &laubschatten,
                             4 => &schatten,
@@ -292,12 +292,14 @@ impl Wald {
         for g in &mut self.gruppen {
             let wechsel = (g.form * 5 % 9) as f32 / 8.;
             let kahl = laub(g.form) && !(0.004 + wechsel * 0.022..0.736 + wechsel * 0.012).contains(&jahr);
-            if laub(g.form) && (g.stufe >= 5) != kahl {
+            if laub(g.form) && (5..8).contains(&g.stufe) != kahl {
                 g.schatten.set_mesh(&self.holz[g.form][if kahl { 4 } else { 3 }]);
             }
             let d = auge.distance_to(g.mitte);
             let (stufe, anteil) = stufen(d);
-            let stufe = if kahl { stufe + 5 } else { stufe };
+            // From the first yellow leaf on the boughs behind the leaves are the real ones.
+            let herbst = laub(g.form) && !kahl && jahr > 0.60;
+            let stufe = stufe + if kahl { 5 } else if herbst { HERBST } else { 0 };
             let gewechselt = g.stufe != stufe;
             if gewechselt {
                 g.satz.set_mesh(&self.holz[g.form][stufe]);

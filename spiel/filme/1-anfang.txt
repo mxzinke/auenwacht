@@ -1,0 +1,25 @@
+# Title, choose a valley, fly in, Wendelin, the first hut
+film
+still
+zeiger 1000 700
+los
+warte 28
+knopf neues
+warte 20
+zeiger 560 420
+warte 8
+knopf auental
+warte 2
+still
+warte 100
+zieh 520 330 900 560
+warte 12
+klick 1437 341
+warte 4
+zeiger 700 420
+zeiger 640 330
+warte 12
+klick 640 330
+warte 45
+schreib @NEU@
+ende

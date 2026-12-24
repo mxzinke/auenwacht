@@ -1,0 +1,19 @@
+# The pavers on their knees
+film
+still
+uhr 1 10 1
+blick -42 8 22 40 0.95
+warte 10
+welt -49.2 2
+malt -49.2 6.5 -47 10.4 -41.1 13.1 -36.4 14.6 -33.5 14.7
+knopf Pflaster
+warte 5
+rechts 1590 890
+lauf 160
+ohne
+blick -49.2 0 12 13 0.42
+warte 30
+los
+fahrt 7 -49.2 0 28 10.5 0.36
+warte 150
+ende

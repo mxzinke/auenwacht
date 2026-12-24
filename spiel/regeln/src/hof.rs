@@ -79,6 +79,13 @@ impl Bau {
     }
 }
 impl Welt {
+    pub(crate) fn beete(&self) -> Vec<usize> {
+        let nah = |b: &Bau| {
+            let m = b.garten([0., 0.]);
+            (0..100).map(move |k| [m[0] + (k % 10) as f32 - 4.5, m[1] + (k / 10) as f32 - 4.5])
+        };
+        self.bauten.iter().filter(|b| b.art == Wohnhaus).flat_map(|b| nah(b).filter_map(Land::feld).filter(|&f| b.im_garten(Land::ort(f), 0.2))).collect()
+    }
     /// Is there room for the garden on the side the house has it?
     pub(crate) fn garten_passt(&self, b: &Bau) -> bool {
         [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.), (0.5, 0.), (-0.5, 0.)].into_iter().all(|(x, z)| {
@@ -87,6 +94,7 @@ impl Welt {
                 && self.land.y(p) > 0.25
                 && !self.land.ist_fels(p)
                 && self.land.fest(p) == 0
+                && abstand(p, PLATZ) > 4.
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
@@ -171,6 +179,13 @@ impl Welt {
             }
             _ => {}
         }
+        // Only what is near can be in the way.
+        let mut rand = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
+        for s in &v {
+            rand = [rand[0].min(s.ort[0]), rand[1].max(s.ort[0]), rand[2].min(s.ort[1]), rand[3].max(s.ort[1])];
+        }
+        let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
+        let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
         // Nothing stands in another house, in the water or in front of a door.
         v.retain(|s| {
             let m = s.was.mass();
@@ -178,7 +193,7 @@ impl Welt {
                 && !self.land.ist_fels(s.ort)
                 && Land::feld(s.ort).is_some()
                 && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
-                && self.bauten.iter().all(|h| {
+                && nahe.iter().all(|h| {
                     h.id == b.id
                         // Even the castle and its door fit within this box.
                         || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
