@@ -164,6 +164,8 @@ struct Dachgang {
     /// The place reached last: -2 on the ladder, -1 at the eaves.
     platz: i32,
     blick: f32,
+    /// How high the boards were when he went up.
+    boden: f32,
 }
 /// What one does on a bench.
 #[derive(Clone, Copy, PartialEq)]
@@ -177,6 +179,8 @@ enum Oben {
     Nein,
     Klettert,
     Steht,
+    /// On the boards of the scaffold, upright before a wall.
+    Mauert,
 }
 /// A blow, a step, a splash that can be heard and seen.
 pub struct Schlag {
@@ -1002,6 +1006,7 @@ impl Leute {
                     54..=60 => "soldat",
                     61..=67 => "pilger",
                     68..=74 => "gauner",
+                    regeln::kirche::MEISTERKOPF => "zimmermann",
                     regeln::beistand::MUHME.. => "",
                     _ => "bote",
                 },
@@ -1236,13 +1241,15 @@ impl Leute {
                 || m.gefasst
                 || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
             let werk = match m.plan.front() {
-                Some(Tun::Tu(_, _, Wirkung::Rezept(id))) => welt.bau(*id).map(|b| b.art),
+                Some(Tun::Tu(_, _, Wirkung::Rezept(id) | Wirkung::Bauen(id))) => welt.bau(*id).map(|b| b.art),
                 _ => None,
             };
             // Held up on the way or turning on the spot one stands, and does not march.
             let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
-            f.stockt = if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
-            let halt = f.stockt > 0.12;
+            // In the wheel he walks and stays where he is.
+            let tritt = im_rad(m, welt);
+            f.stockt = if tritt.is_some_and(|t| t > 0.) { 0. } else if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
+            let halt = f.stockt > 0.12 || tritt == Some(0.);
             let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1.);
             // Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
             let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
@@ -1434,6 +1441,8 @@ impl Leute {
                     Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => (c.dauer - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer,
                     _ => 1.,
                 }
+            } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
+                t / c.tempo
             } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
             } else if m.gegner.is_some()
@@ -2130,6 +2139,12 @@ fn laut(m: &Mensch) -> &'static str {
         _ => "",
     }
 }
+/// How fast the boards of the wheel run under his feet, for one who treads it.
+fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
+    let Some(Tun::Tu(h, _, Wirkung::Treten(_))) = m.plan.front() else { return None };
+    let k = welt.kirche()?.kirche.as_ref().filter(|_| *h == m.haltung)?;
+    Some(k.haken.is_some() as u8 as f32 * 0.7)
+}
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.boden_hoehe(m.ort);
     if m.hoch > 0. {
@@ -2154,6 +2169,9 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
             let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
             return boden + (y - boden) * (rand / if vorn > 0. { 0.5 } else { 0.8 }).clamp(0., 1.);
         }
+    }
+    if let Some(y) = im_rad(m, welt).and_then(|_| haeuser.alle.get(&welt.kirche()?.id)).map(|h| h.lage.origin.y + zimmerei::TRITT) {
+        return y;
     }
     // Before a door one stands on its steps, not in them.
     if let Some(y) = crate::tuer::stufe(welt, haeuser, m.ort) {
@@ -2180,19 +2198,59 @@ enum Wacht {
     Spiess,
     Bogen,
 }
+/// Up the ladder at the church and onto the boards. Whoever is up there stays on his lift when the wall grows past it.
+fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
+    let b = welt.kirche()?;
+    let lage = haeuser.alle.get(&b.id)?.lage;
+    let teil = regeln::kirche::leitern(b.abschnitt()?);
+    let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
+    let hier = m.haltung == Haltung::Decken;
+    let boden = match &f.dach {
+        Some(g) => g.boden,
+        None => b.kirchenboden()?,
+    };
+    let (mut u, o) = crate::kirche::leiter(fuss, platz, boden);
+    u.y = welt.land.y(m.ort) - lage.origin.y;
+    let oben = Vector3::new(platz[0], boden, platz[1]);
+    let dreh = lage.basis.col_c().x.atan2(lage.basis.col_c().z);
+    let richtung = |a: Vector3, z: Vector3| (z.x - a.x).atan2(z.z - a.z) + dreh;
+    let (hin, zur) = (richtung(u, o), richtung(oben, Vector3::new(wand[0], 0., wand[1])));
+    let g = f.dach.get_or_insert_with(|| if hier { Dachgang { ort: lage * oben, platz: 0, blick: zur, boden } } else { Dachgang { ort: lage * u, platz: -2, blick: hin, boden } });
+    let soll = match m.haltung {
+        Haltung::Steigen | Haltung::Decken => 0,
+        _ => -2,
+    };
+    let naechster = g.platz + (soll - g.platz).signum();
+    let ziel = lage * [u, o, oben][(naechster + 2) as usize];
+    let weg = ziel - g.ort;
+    let da = weg.length() <= schritt.max(0.004);
+    if da {
+        (g.ort, g.platz) = (ziel, naechster);
+    } else {
+        g.ort += weg.normalized() * schritt;
+    }
+    let leiter = g.platz.min(naechster) == -2;
+    g.blick = if leiter { hin } else { zur };
+    let neigt = if leiter { 72f32.to_radians() - (o.y - u.y).atan2(Vector2::new(o.x - u.x, o.z - u.z).length()) } else { 0. };
+    f.neigt += (neigt - f.neigt).clamp(-1.8 * schritt / 0.45, 1.8 * schritt / 0.45);
+    Some(if da && naechster == soll && soll == 0 { Oben::Mauert } else { Oben::Klettert })
+}
 /// Along the ladder and over the roof, at the pace the movement was made for.
 fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) -> Oben {
     use regeln::bauen::{KLETTERT, STEIGT};
+    if let Some(o) = aufs_geruest(f, m, welt, haeuser, dt * KLETTERT) {
+        return o;
+    }
     let bau = welt.bauten.iter().find(|b| b.dach.as_ref().is_some_and(|d| regeln::abstand(d.fuss, m.ort) < 0.5));
     let Some((b, (fuss, traufe, plaetze))) = bau.and_then(|b| haeuser.alle.get(&b.id).and_then(|h| h.dachwege()).map(|w| (b, w))) else { return Oben::Nein };
     let grund = (traufe.x - fuss.x).atan2(traufe.z - fuss.z);
     let auf = m.haltung == Haltung::Steigen;
     let g = f.dach.get_or_insert_with(|| match m.haltung {
-        Haltung::Steigen => Dachgang { ort: fuss, platz: -2, blick: grund },
+        Haltung::Steigen => Dachgang { ort: fuss, platz: -2, blick: grund, boden: 0. },
         // After loading a game he is where he would be by now.
         _ => {
             let k = b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt));
-            Dachgang { ort: plaetze[k].0, platz: k as i32, blick: plaetze[k].1 }
+            Dachgang { ort: plaetze[k].0, platz: k as i32, blick: plaetze[k].1, boden: 0. }
         }
     });
     let soll = match m.haltung {
@@ -2287,9 +2345,11 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Gehen if dieb => "schleichen",
         Erwischt => "erwischt",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
+        Steigen if matches!(oben, Oben::Mauert) => "stehen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
         Decken if oben == Oben::Klettert => "steigen",
+        Decken if oben == Oben::Mauert => "haemmern",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
         Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
         Ablegen if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_ab",
@@ -2377,7 +2437,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Heben => "heben",
         Ablegen => "ablegen",
         Jaeten => "jaeten",
-        Kneten if werk == Some(Art::Braukeller) => "ruehren",
+        Kneten if matches!(werk, Some(Art::Braukeller | Art::Stadtkirche)) => "ruehren",
         Kneten if werk == Some(Art::Salzerei) => "salzen",
         Kneten => "kneten",
         // On the bench one looks, drinks at the end of the day, or tells the neighbour.

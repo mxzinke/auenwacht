@@ -22,6 +22,10 @@ pub enum Anlass {
     Kirchweih,
     /// A feud is over, and whoever began it pays for nothing but likes the beer.
     Friede,
+    /// The first stone of the church is laid, its bells ring for the first time, and the day of an imperial town.
+    Grundstein,
+    Kirchweihe,
+    Reichstag,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Festding {

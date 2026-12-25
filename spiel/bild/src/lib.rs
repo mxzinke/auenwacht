@@ -18,6 +18,7 @@ mod hof;
 #[cfg(test)]
 mod jahreslauf;
 mod kamera;
+mod kirche;
 mod leute;
 #[cfg(werkzeug)]
 mod live;
@@ -999,7 +1000,6 @@ impl Spiel {
         wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
         natur.gluehen(self.schein);
         let haeuser = haeuser::Haeuser::neu(&mut b);
-        haeuser::geraete_dazu(festplatz::eigenes(&haeuser.stoffe));
         self.teile = Some(Teile {
             natur,
             haeuser,
@@ -1674,6 +1674,8 @@ impl Spiel {
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
+                Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
+                Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Fehde(_, k) => {
                     use regeln::fehde::Kunde as K;
@@ -1777,7 +1779,7 @@ impl Spiel {
                 continue;
             }
             let wo = match form {
-                Some(h) => h.trifft(a, r, b.fortschritt),
+                Some(h) => h.trifft(a, r, if b.stufe > 0 { b.fortschritt.max(0.001) } else { b.fortschritt }),
                 None => Some(t0),
             };
             if let Some(w) = wo.filter(|w| *w < haus.0) {
@@ -2082,7 +2084,7 @@ impl Spiel {
         let wahl = self.treffer(&t);
         self.teile = Some(t);
         let Wahl::Bau(b) = wahl else { return false };
-        if self.welt.bau(b).is_none_or(|b| b.art.plan().haende == 0) {
+        if self.welt.bau(b).is_none_or(|b| b.stellen() == 0) {
             return false;
         }
         self.setze_um(id, b);
@@ -2190,13 +2192,13 @@ impl Spiel {
     fn umsetzbar(&self) -> Option<(u32, u32, bool)> {
         let (Modus::Schau, Wahl::Mensch(id), Some(b)) = (self.modus, self.wahl, self.ueber) else { return None };
         let m = self.welt.wer(id).filter(|m| m.rolle == Rolle::Dorf && m.tauglich() && m.arbeit != Some(b) && !self.welt.ist_wache(m))?;
-        let haende = self.welt.bau(b)?.art.plan().haende as usize;
+        let haende = self.welt.bau(b)?.stellen();
         (haende > 0).then(|| (m.id, b, self.welt.haende(b) >= haende))
     }
     fn setze_um(&mut self, mensch: u32, id: u32) -> bool {
         let Some(b) = self.welt.bau(id) else { return false };
         let (steht, ort) = (b.fertig(), b.ort);
-        if b.art.plan().haende == 0 {
+        if b.stellen() == 0 {
             self.rufe("Hier gibt es nichts zu tun");
             self.klick("clunk");
             return false;
@@ -2700,8 +2702,8 @@ impl Spiel {
                 }
             }
             Modus::Versetzen(_) => {
-                for b in welt.bauten.iter().filter(|b| b.art.plan().haende > 0) {
-                    let frei = welt.haende(b.id) < b.art.plan().haende as usize;
+                for b in welt.bauten.iter().filter(|b| b.stellen() > 0) {
+                    let frei = welt.haende(b.id) < b.stellen();
                     // A full house takes one in too, for one who leaves.
                     let farbe = if !frei {
                         TAUSCH

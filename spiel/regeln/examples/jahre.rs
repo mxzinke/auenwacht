@@ -37,7 +37,7 @@ struct Lauf {
     spieler: f32,
     schritte: u64,
     /// Minutes of play until each rank, and until the free town.
-    rang: [f64; 6],
+    rang: [f64; 7],
     /// Mornings on which families could have come, by what kept them away: nothing, hunger, roof, mood, no house.
     zuzug: [[u32; 5]; 4],
     spitze: usize,
@@ -77,7 +77,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
     let (start, uhr, abende) = (w.zeit, Uhr::neu(), std::env::var_os("ABENDE").is_some());
     let mut s = spieler::Suche::default();
     s.tuechtig = std::env::var_os("EINFACH").is_none();
-    let mut l = Lauf { saat, rang: [f64::NAN; 6], ..Default::default() };
+    let mut l = Lauf { saat, rang: [f64::NAN; 7], ..Default::default() };
     let (mut stunde, mut gelesen) = (99, 0);
     let mut buch = w.buch.clone();
     while w.tag() < tage {
@@ -93,7 +93,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
         for m in w.meldungen.iter().rev().take(neu) {
             match m.was {
                 Was::Rang(r) => l.rang[r as usize] = (m.zeit - start) / 60.,
-                Was::Frei => l.rang[5] = (m.zeit - start) / 60.,
+                Was::Frei => l.rang[6] = (m.zeit - start) / 60.,
                 Was::Tot(_, t) => l.tote[match t { Tod::Hunger => 0, Tod::Kaelte => 1, Tod::Kampf => 2, Tod::Alter => 3 }] += 1,
                 Was::Wegzug(_) => l.weg += 1,
                 _ => {}

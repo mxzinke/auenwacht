@@ -17,12 +17,15 @@ pub enum Frage {
     Gut(Art),
     /// Any one place for a house that stands alone.
     Haus(Art),
+    /// What has to go so that the church fits.
+    ImWeg,
 }
 pub type Orte = Vec<(Ort, f32)>;
 fn antwort(welt: &Welt, f: Frage) -> Orte {
     match f {
         Frage::An(a) => welt.anbauplaetze(a),
         Frage::Gut(Art::Acker) => felder(welt),
+        Frage::ImWeg => welt.kirche_im_weg().map_or(vec![], |x| x.0.iter().filter_map(|&i| welt.bau(i)).map(|b| (b.ort, 0.)).collect()),
         Frage::Gut(a) => empfohlen(welt, a),
         Frage::Haus(a) => {
             // Around the castle first, then on the land that came later.
@@ -72,7 +75,7 @@ pub(crate) fn stempel(welt: &Welt) -> u64 {
     crate::tafel::stempel(|h| {
         use std::hash::Hash;
         (welt.saat, welt.offen).hash(h);
-        welt.bauten.iter().for_each(|b| (b.id, b.fertig()).hash(h));
+        welt.bauten.iter().for_each(|b| (b.id, b.fertig(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
         crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);
     })

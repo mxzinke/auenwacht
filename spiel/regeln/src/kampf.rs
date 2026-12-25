@@ -638,7 +638,7 @@ impl Welt {
             // Leaves that are shut stop a blade as well.
             let zu = b.art == Tor && b.haelt() && b.wehr.as_ref().is_some_and(|w| w.offen < 0.5);
             let steht = b.fortschritt > 0.3 || b.haelt();
-            if (steht && !b.art.offen() && b.wehr.as_ref().is_none_or(|w| !w.bruch) || zu) && kreuzt(b.ort, b.dreh, b.mass()) {
+            if (steht && !b.art.offen() && b.wehr.as_ref().is_none_or(|w| !w.bruch) || zu) && b.kaesten().into_iter().any(|(o, w, m)| kreuzt(o, w, m)) {
                 return true;
             }
             self.gartenzaun(b, |s| kreuzt(s.ort, s.dreh, s.was.mass())).next().is_some()
@@ -704,7 +704,7 @@ impl Welt {
             let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
             !self.bauten.iter().any(|b| {
                 let steht = if b.art.wehr() { !hoch && b.haelt() && !(b.art == Tor && b.wehr.as_ref().is_some_and(|w| w.offen > 0.5)) } else { b.fortschritt > 0.3 };
-                steht && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.drin(p, 0.)
+                steht && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.in_der_wand(p, 0.)
             })
         })
     }

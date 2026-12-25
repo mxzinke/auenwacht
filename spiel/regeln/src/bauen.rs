@@ -53,6 +53,8 @@ pub enum Art {
     Brunnenhaus,
     Glockenturm,
     Marktkreuz,
+    /// The work of a year or two: see `kirche`.
+    Stadtkirche,
 }
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
@@ -91,7 +93,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 40] = [
+    pub const ALLE: [Art; 41] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -132,6 +134,7 @@ impl Art {
         Brunnenhaus,
         Glockenturm,
         Marktkreuz,
+        Stadtkirche,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -179,6 +182,8 @@ impl Art {
             Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 520., 0, W::Keine, &[], 0.),
             Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 900., 0, W::Keine, &[], 0.),
             Marktkreuz => p("Marktkreuz", [3.4, 3.4], &[(Stein, 16), (Eisen, 1), (Tuch, 1)], 480., 0, W::Keine, &[], 0.),
+            // The price of the first stone; what comes after it, the master says himself.
+            Stadtkirche => p("Stadtkirche", [15., 22.], &[(Stein, 20), (Stamm, 6), (Bretter, 8)], 2400., 0, W::Keine, &[], 0.),
             Bergfried => p("Bergfried", [6., 4.], &[(Stein, 14), (Stamm, 4), (Bretter, 6)], 900., 0, W::Keine, &[], 0.),
             Palas => p("Palas", [6., 4.], &[(Stein, 28), (Stamm, 8), (Bretter, 14)], 1700., 0, W::Keine, &[], 0.),
             Rundtuerme => p("Rundtürme", [6., 4.], &[(Stein, 40), (Stamm, 8), (Bretter, 12)], 2200., 0, W::Keine, &[], 0.),
@@ -404,6 +409,8 @@ pub struct Bau {
     /// What tree each trunk of the pile comes from, see Ding.
     #[serde(default)]
     pub hoelzer: Vec<u8>,
+    #[serde(default)]
+    pub kirche: Option<crate::kirche::Kirchenbau>,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
@@ -461,6 +468,9 @@ impl Bau {
             Handwerkerhaus => [1.93, m[1] / 2. + 1.1],
             Bauernhof => [2.49, m[1] / 2. + 1.1],
             Berghuette => [1.68, m[1] / 2. + 2.2],
+            // The west door, or the one in the boards that close the nave as long as there is no tower.
+            Stadtkirche if !self.im_turm() => [0., 6.3],
+            Stadtkirche => [0., m[1] / 2. + 1.],
             _ => [0., m[1] / 2. + 0.9],
         })
     }
@@ -488,7 +498,7 @@ impl Bau {
         }
         // The long goods lie at the ends.
         const REIHE: [Ware; crate::WAREN] =
-            [Korn, Bier, Tuch, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen];
+            [Korn, Bier, Tuch, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas];
         let k = REIHE.iter().position(|x| *x == w)?;
         let (entlang, aussen) = (8.1 - 1.7 * (k % 4) as f32, 9.75 + 1.7 * (k / 8) as f32);
         let (p, w) = if k / 4 % 2 == 0 { ([entlang, aussen], 0.) } else { ([aussen, entlang], std::f32::consts::FRAC_PI_2) };
@@ -955,6 +965,7 @@ impl Welt {
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}
             // A boulder under a corner goes into the foundation.
+            Stadtkirche if fels * 2 <= n => {}
             _ if fels * 12 > n => return Err(Nein::Fels),
             _ => {}
         }
@@ -969,6 +980,8 @@ impl Welt {
             Acker | Weide => 4.2,
             Steinbruch | Stollen | Fischer => 9.,
             Marktplatz => 2.8,
+            // Dug level before the first stone is laid.
+            Stadtkirche => 4.,
             Mauer | Tor | Weg | Eckturm => 5.,
             _ => 1.9,
         };
@@ -1169,6 +1182,7 @@ impl Welt {
             wehr: None,
             loch: [0; 2],
             hoelzer: vec![],
+            kirche: None,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -1205,6 +1219,10 @@ impl Welt {
         let saat = (self.zufall.zahl() * 1e6) as u64;
         let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
         let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
+        if art == Stadtkirche {
+            b.kirche = Some(crate::kirche::Kirchenbau::neu(self.tag() + 1, fertig));
+            b.stufe = if fertig { crate::kirche::TEILE } else { 0 };
+        }
         if art == Weg {
             // One piece by hand; whole roads bring their own line.
             (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], self.beste_decke());
@@ -1218,7 +1236,7 @@ impl Welt {
             // Whoever lives here already has a fence.
             b.hof_steht = ALLES;
         }
-        let eben = fertig && art == Marktplatz;
+        let eben = fertig && matches!(art, Marktplatz | Stadtkirche);
         if matches!(art, Holzfaeller | Foerster) {
             b.revier = self.waldrand(ort).unwrap_or(ort);
         }
@@ -1292,7 +1310,9 @@ impl Welt {
     }
     pub(crate) fn waende_haeuser(&self, w: &mut [bool]) {
         for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr()) {
-            wand(w, b.ort, b.dreh, b.art.plan().mass, 0.15);
+            for (ort, dreh, mass) in b.kaesten() {
+                wand(w, ort, dreh, mass, 0.15);
+            }
         }
         // On a slope the yard of an open workshop ends in a dry stone wall. The way in at the front stays level.
         for b in self.bauten.iter().filter(|b| b.hofmauer()) {
@@ -1419,8 +1439,15 @@ impl Welt {
             if b.abriss {
                 return Lage::Bau;
             }
+            // The master waits for his thalers.
+            if b.kirche.is_some() && !b.kirche_baut() {
+                return Lage::Ruht;
+            }
             if self.zu_roden(b).next().is_some() {
                 return Lage::Roden;
+            }
+            if b.stufe > 0 && self.haende(id) == 0 {
+                return Lage::KeineHand;
             }
             if b.fortschritt < b.deckel() - 1e-3 {
                 return Lage::Bau;

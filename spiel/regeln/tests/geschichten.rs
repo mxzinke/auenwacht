@@ -583,6 +583,12 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
     let mut tut = [BTreeSet::new(), BTreeSet::new()];
     while w.szene.is_some() {
         w.schritt();
+        if std::env::var("BILD").is_ok_and(|b| b == k.to_string()) && (w.zeit * 10.).round() as u64 % 40 == 0 {
+            for id in [Some(s.mensch), s.zweiter].into_iter().flatten() {
+                let m = w.wer(id).unwrap();
+                println!("{:.0} {id} {:?} {:?} drin {:?} stau {} {:?}", w.zeit - ab, m.ort, m.haltung, m.drin, m.stau, m.plan.iter().take(3).collect::<Vec<_>>());
+            }
+        }
         for (t, id) in tut.iter_mut().zip([Some(s.mensch), s.zweiter]) {
             // Out of bed one stretches behind the window.
             t.extend(id.and_then(|id| w.wer(id)).filter(|m| m.drin.is_none() || m.haltung == Haltung::Strecken).map(|m| format!("{:?}", m.haltung)));

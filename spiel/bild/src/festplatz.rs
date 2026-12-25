@@ -168,5 +168,6 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("fehdebrief1", netz(&zimmerei::ziere(Zier::Fehdebrief, 1).nah, stoffe)),
         ("fehdebrief2", netz(&zimmerei::ziere(Zier::Fehdebrief, 2).nah, stoffe)),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
+        ("glaskiste", netz(&zimmerei::glaskiste().nah, stoffe)),
     ]
 }

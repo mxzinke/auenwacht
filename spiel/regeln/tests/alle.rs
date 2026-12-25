@@ -19,6 +19,7 @@ mod jagd;
 mod jahr;
 mod kampf;
 mod kasse;
+mod kirche;
 mod land;
 mod leben;
 mod logik;

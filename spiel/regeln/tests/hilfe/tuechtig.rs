@@ -55,8 +55,27 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
             }
         }
     }
-    let baut = w.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig());
+    // Our quarries are slow, and the salt carter has room for stones.
+    if let Some(b) = w.kirche().filter(|b| b.kirche_baut()) {
+        let n = b.fehlt(Ware::Stein).min(20);
+        if n > 4 && w.taler > 250 + rest && w.bestellt[Ware::Stein as usize] == 0 && w.bringt_wann(Ware::Stein).is_some() {
+            return Some(Befehl::Bestelle(Ware::Stein, n));
+        }
+    }
+    // The master of the church: the best answer the purse allows, else the cheap one.
+    if let Some(&(wahl, _)) = w.kirchenangebot().iter().filter(|a| a.1 + rest <= w.taler).max_by_key(|a| a.1) {
+        return Some(Befehl::Kirche(wahl));
+    }
+    let baut = w.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none());
     w.vorhaben().into_iter().filter(|v| w.vorhaben_preis(*v) + rest <= w.taler).find_map(|v| match v {
+        // The first stone only when the next part can be paid soon.
+        V::Bau(Art::Stadtkirche) if w.taler < 350 + rest => None,
+        // Looking through the whole valley takes long: once in the morning. If it is full, a field makes room.
+        V::Bau(Art::Stadtkirche) if !(8. ..9.).contains(&w.stunde()) => None,
+        V::Bau(Art::Stadtkirche) => match w.kirchenplaetze().first() {
+            Some(&(ort, dreh)) => Some(Befehl::Bau { art: Art::Stadtkirche, ort, dreh }),
+            None => w.kirche_im_weg()?.0.into_iter().find(|&i| !w.wird_abgerissen(i) && w.bau(i).is_some_and(|b| !b.abriss)).map(Befehl::Abriss),
+        },
         V::Bau(art) if !baut => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
         V::Bau(_) => None,
         // Dancing comes after building.

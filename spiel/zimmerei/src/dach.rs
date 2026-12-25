@@ -129,6 +129,10 @@ impl Dach {
         let t = (l / linie[8][2]).clamp(0., 1.);
         V(r * (x + n.0 * hub), y + n.1 * hub + self.auf * q * q * (1. - 0.6 * t), -r * q * self.tiefe(t))
     }
+    /// The same with its middle at `m`.
+    pub fn decke_bei(&self, w: &mut Werk, m: V, s: Stoff, c: V) {
+        w.lokal(m, X, |w| self.decke(w, s, c));
+    }
     pub fn decke(&self, w: &mut Werk, s: Stoff, c: V) {
         let c = dachton(s, c);
         let (b, t, h, k) = (self.b, self.t, self.h, self.k);

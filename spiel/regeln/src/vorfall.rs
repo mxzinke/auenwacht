@@ -1253,6 +1253,9 @@ impl Welt {
             return p;
         }
         let fort = |w: &Welt| VecDeque::from([Tun::Geh(w.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+        if let Some(p) = self.kirchengast_plan(m) {
+            return p;
+        }
         let Some(g) = self.nachtgast.filter(|g| g.mensch == m.id) else { return fort(self) };
         let h = self.stunde();
         let abend = g.tag == self.tag() && h > 6.;

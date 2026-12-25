@@ -206,7 +206,9 @@ impl Welt {
             // Whoever stands beside one of them already only has to get away from him.
             abstand(t, m.ort) * if id == heim { 0.6 } else { 1. } + vorbei + if (t[0] - m.ort[0]) * (f[0] - m.ort[0]) + (t[1] - m.ort[1]) * (f[1] - m.ort[1]) > 0. { 12. } else { 0. }
         };
-        let tuer = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof)).map(|b| (muehe(b.id, b.tuer()), b.id, b.tuer())).min_by(|a, b| a.0.total_cmp(&b.0));
+        // Thick walls and a door of oak: the little ones run for the church from further away.
+        let kirche = if m.wer == Wer::Kind { 0.4 } else { 0.8 };
+        let tuer = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof) || b.nutzbar()).map(|b| (muehe(b.id, b.tuer()) * if b.kirche.is_some() { kirche } else { 1. }, b.id, b.tuer())).min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, id, tuer)) = tuer else { return };
         let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
         let (ruft, wagen) = (m.id % 4 == 0 && m.traegt.is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);

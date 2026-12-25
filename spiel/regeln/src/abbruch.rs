@@ -25,7 +25,7 @@ pub struct Folgen {
 
 impl Welt {
     /// The house and what leans on it.
-    fn mit_anbauten(&self, id: u32) -> Vec<u32> {
+    pub(crate) fn mit_anbauten(&self, id: u32) -> Vec<u32> {
         self.bauten.iter().filter(|b| b.an == Some(id) || b.id == id).map(|b| b.id).collect()
     }
     pub fn abriss_folgen(&self, id: u32) -> Folgen {
@@ -73,7 +73,7 @@ impl Welt {
             }
             return Ok(());
         }
-        let Some(b) = self.bau(id).filter(|b| b.art != Burg) else { return Err(bauen::Nein::Gesperrt) };
+        let Some(b) = self.bau(id).filter(|b| b.art != Burg && (b.kirche.is_none() || b.stufe == 0)) else { return Err(bauen::Nein::Gesperrt) };
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
             let a = self.abbrueche.remove(i);

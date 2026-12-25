@@ -32,9 +32,9 @@ impl Gast {
     /// What is on the wagon. Firewood he loads for an order only.
     pub fn bringt(self) -> &'static [(Ware, u16)] {
         match self {
-            Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2), (Waffen, 3), (Brennholz, 0)],
+            Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2), (Waffen, 3), (Brennholz, 0), (Glas, 0)],
             Salzfuhrmann => &[(Salz, 12), (Eisen, 10), (Stein, 10)],
-            Tuchhaendlerin => &[(Tuch, 12), (Wein, 6), (Waffen, 4)],
+            Tuchhaendlerin => &[(Tuch, 12), (Wein, 6), (Waffen, 4), (Glas, 0)],
             Kornhaendler => &[(Korn, 24), (Mehl, 8), (Kohl, 16), (Brennholz, 0)],
         }
     }
@@ -54,6 +54,7 @@ pub struct Haendler {
     pub wagen: Vorrat,
     pub taler: i32,
     /// Loads sold to him less loads bought, for the price.
+    #[serde(deserialize_with = "crate::reihe")]
     pub gehandelt: [i32; WAREN],
     pub platz: Ort,
     pub blick: Ort,
@@ -66,6 +67,7 @@ pub struct Haendler {
     pub umsatz: i32,
     /// Loaded because we had ordered it before he set out: the price for these stays as agreed, however much it is.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::reihe")]
     pub auftrag: [u16; WAREN],
     /// The village has seen him come.
     #[serde(default = "ja")]
@@ -556,8 +558,8 @@ impl Welt {
         let id = self.naechste;
         let (platz, blick) = self.standort(k);
         let mut wagen = Vorrat::von(gast.bringt());
-        // No two wagons are the same.
-        for w in Ware::ALLE {
+        // No two wagons are the same. Glass travels in straw and to order.
+        for w in Ware::ALLE.into_iter().filter(|w| *w != Glas) {
             wagen[w] = (wagen[w] as f32 * self.zufall.zwischen(0.6, 1.25)).round() as u16 * if self.jahrmarkt() { 2 } else { 1 };
         }
         // Whoever orders finds it on the wagon.

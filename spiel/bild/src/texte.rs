@@ -2,6 +2,7 @@
 use crate::geschichten;
 use regeln::bauen::Lage;
 use regeln::bauen::Nein;
+use regeln::kirche::Abschnitt;
 use regeln::leute::{Haltung, Mensch, Wer};
 use regeln::nacht::Klatsch;
 use regeln::nachtleben::Schwung;
@@ -55,6 +56,7 @@ pub fn wozu(a: Art) -> &'static str {
         Brunnenhaus => "Gutes Wasser. Brot und Bier werden schneller fertig, und wer schwach ist, wird seltener krank.",
         Glockenturm => "Die hört man drei Täler weit. Händler nehmen mehr ab, ehe der Preis fällt.",
         Marktkreuz => "Zweimal im Jahr Jahrmarkt, mit Brief und Siegel.",
+        Stadtkirche => "Ein Jahr Arbeit, eher zwei. Bezahlt wird Stück für Stück.",
     }
 }
 /// What stands above the panel of a house.
@@ -135,6 +137,7 @@ pub fn vogt(a: Art) -> &'static str {
         Brunnenhaus => "Baut dem Wasser ein Haus! Ich bin schon dreimal hineingefallen. Zweimal im Dunkeln.",
         Glockenturm => "Einer will eine Glocke. Er sagt, sonst verschläft er noch die eigene Beerdigung.",
         Marktkreuz => "Ein Marktkreuz, Herrschaft! Zweimal im Jahr Jahrmarkt. Und dreimal im Jahr Kopfweh.",
+        Stadtkirche => "Ein Baumeister steht am Tor. Er heißt Lotrecht, geht aber etwas schief. Er will uns eine Kirche bauen, so eine richtige.",
         Burg => "",
     }
 }
@@ -311,6 +314,7 @@ pub fn stueck(n: u32, w: Ware) -> String {
         Kohl | Fisch => ("Korb", "Körbe"),
         Bier | Wein | Salzfisch => ("Fass", "Fässer"),
         Eisen => ("Barren Eisen", "Barren Eisen"),
+        Glas => ("Scheibe Glas", "Scheiben Glas"),
         Tuch => ("Ballen Tuch", "Ballen Tuch"),
         Werkzeug | Waffen => ("Kiste", "Kisten"),
     };
@@ -320,7 +324,8 @@ pub fn stueck(n: u32, w: Ware) -> String {
 }
 /// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
-    let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.is_none_or(|a| a == b.art))?;
+    // The church takes years: about her only when asked.
+    let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.map_or(b.kirche.is_none(), |a| a == b.art))?;
     let n = b.art.name();
     // Each site has its say once a day, and the next one hears the next version.
     let tag = (b.id as u64) << 32 | welt.tag() as u64;
@@ -577,6 +582,7 @@ pub fn lage_warum(l: Lage) -> &'static str {
 pub fn rangwort(r: regeln::wunsch::Rang) -> &'static str {
     use regeln::wunsch::Rang::*;
     match r {
+        Reichsstadt => "eine Reichsstadt",
         Stadt => "eine Stadt",
         Marktflecken => "ein Marktflecken",
         Dorf => "ein Dorf",
@@ -755,6 +761,7 @@ pub fn ware(w: Ware) -> String {
         Ware::Tuch => "Von der Tuchhändlerin. Warme Kleider heben die Laune. Neue erst recht.",
         Ware::Wein => "Vom Markt. Ein Fass, ein Fest.",
         Ware::Kohle => "Aus dem Stollen. Brennt heiß. Der Salzfuhrmann nimmt sie gern.",
+        Ware::Glas => "Vom Händler, in viel Stroh. Für die Kirchenfenster. Bitte nicht mit dem Ellbogen darauf zeigen.",
     };
     format!("{}\n{t}", w.name())
 }
@@ -770,7 +777,7 @@ pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
 /// Which sign stands for what a good is used for.
 pub fn taugt(w: Ware) -> (&'static str, &'static str) {
     match w {
-        Ware::Stamm | Ware::Bretter | Ware::Stein | Ware::Werkzeug => ("knopf", "bauen"),
+        Ware::Stamm | Ware::Bretter | Ware::Stein | Ware::Werkzeug | Ware::Glas => ("knopf", "bauen"),
         Ware::Brennholz | Ware::Kohle | Ware::Tuch => ("grund", "warm"),
         Ware::Korn => ("bau", "muehle"),
         Ware::Mehl => ("bau", "backstube"),
@@ -964,7 +971,46 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Bruch(Art::Tor) => schlecht("bau", "tor", "Das Tor ist hin!".into()),
         Was::Bruch(_) => schlecht("bau", "mauer", "Ein Loch in der Mauer!".into()),
         Was::Abgezogen(n) => gut("knopf", "wache", if *n == 1 { "Ein Räuber gibt auf".into() } else { format!("{n} Räuber geben auf") }),
+        Was::Kirche(a) => gut("bau", "stadtkirche", kirchenteil(*a).1.into()),
+        Was::Pilger(t) => gut("bau", "stadtkirche", format!("Pilger waren da. +{t} Taler im Kasten")),
+        Was::Reichstag => gut("rang", "reichsstadt", "Reichstag! Erst wird geredet, dann gefeiert. Ich komm zu dann.".into()),
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
+    }
+}
+/// A part of the church, and what is said when it stands.
+pub fn kirchenteil(a: Abschnitt) -> (&'static str, &'static str) {
+    match a {
+        Abschnitt::Grundstein => ("Grundstein", "Der Grundstein liegt. Fast gerade."),
+        Abschnitt::Chor => ("Chor", "Der Chor steht. Gesungen wird schon."),
+        Abschnitt::Langhaus => ("Langhaus", "Das Langhaus steht. Es zieht noch von oben."),
+        Abschnitt::Turm => ("Turm", "Der Turm steht. Auch bei Wind."),
+        Abschnitt::Dach => ("Dach", "Das Dach ist drauf. Es regnet jetzt draußen."),
+        Abschnitt::Glocken => ("Glocken", "Die Glocken hängen. Ausschlafen ist vorbei."),
+    }
+}
+/// What the master wants to know before he goes on.
+pub fn baumeister(b: &regeln::bauen::Bau) -> &'static str {
+    match b.abschnitt() {
+        Some(Abschnitt::Chor) => "Jetzt der Chor. Guter Stein von weit her? Oder der krumme vom Feld? Man sieht es kaum. Man fühlt es nur, wenn man darunter steht.",
+        Some(Abschnitt::Langhaus) => "An die Traufe kommt ein Wasserspeier. Mit Gesicht. Ich hätte zufällig eins dabei. Euer Vogt sagt, er auch.",
+        _ if b.stufe == 3 => "Zuerst das Dach? Oder zuerst der Turm, ein Stockwerk höher? Dann regnet es halt noch hinein. Von oben sieht man es nicht.",
+        Some(Abschnitt::Dach) => "Fehlt das Dach. Der Pfarrer predigt schon mit Hut.",
+        Some(Abschnitt::Turm) => "Jetzt der Turm. Er wird gerade. Schaut dabei bitte nicht mich an.",
+        Some(Abschnitt::Glocken) => "Fehlen die Glocken. Drei Stück. Mich stört der Lärm nicht. Was?",
+        _ => "",
+    }
+}
+/// An answer for him, and what comes of it.
+pub fn kirchenwahl(w: regeln::kirche::Wahl) -> (&'static str, &'static [(&'static str, &'static str, &'static str)]) {
+    use regeln::kirche::Wahl::*;
+    match w {
+        Weiter => ("Fang an!", &[]),
+        GuterStein => ("Guter Stein", &[("grund", "stolz", "Glatt, hell und gerade. Die nächsten sechshundert Jahre")]),
+        KrummerStein => ("Krummer Stein", &[("ware", "stein", "Ein Viertel kommt vom Feld, der Bruch hat weniger zu tun"), ("gesicht", "fremd_pilger", "Krumme Kirchen wollen mehr Pilger sehen")]),
+        MeinGesicht => ("Sein Gesicht", &[("knopf", "tempo2", "Er baut den Rest schneller. Und singt dabei")]),
+        Vogtgesicht => ("Wendelins", &[("grund", "dank", "Wenn es regnet, lachen die Leute")]),
+        HoherTurm => ("Hoher Turm", &[("gesicht", "fremd_pilger", "Man sieht ihn vom Nachbartal, es kommen mehr Pilger"), ("ware", "stein", "Braucht viel mehr Stein")]),
+        ErstDach => ("Erst das Dach", &[("grund", "dach", "Drinnen bleibt es trocken")]),
     }
 }
 /// The same from several houses stands on one slip.

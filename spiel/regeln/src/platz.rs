@@ -156,7 +156,13 @@ impl Welt {
         let vorn = b.mass()[1] / 2.;
         let platz = |x: f32| [b.welt([x, vorn + 3.2]), b.welt([x, vorn + 1.2])];
         let steht = |o: Ort| self.karte.frei(o);
-        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| platz(x).into_iter().all(steht)).collect();
+        // The way up to it has to lie on this side of the wall, or one walks round the whole town for a place four steps away.
+        let gerade = |x: f32| platz(x).into_iter().all(steht) && self.karte.sieht(platz(x)[0], platz(x)[1]);
+        let mut offen: Vec<f32> = RAMPE.into_iter().filter(|&x| gerade(x)).collect();
+        // Squeezed in between houses and walls one comes along the front instead.
+        if offen.len() < 3 {
+            offen = RAMPE.into_iter().filter(|&x| steht(platz(x)[1])).collect();
+        }
         if offen.is_empty() {
             return;
         }
@@ -182,7 +188,7 @@ impl Welt {
             *z = b.welt([x, 0.]);
         }
         // Who is as near already does not step back first.
-        if abstand(m.ort, hier) > 1.9 {
+        if abstand(m.ort, hier) > 1.9 && gerade(x) {
             m.plan.push_front(Tun::Geh(vor));
         }
     }
@@ -508,7 +514,7 @@ impl Welt {
             if b.fertig() && matches!(b.art, crate::Art::Acker | crate::Art::Weide) {
                 v.extend(b.feldzaun().map(|k| ("Feldzaun", k)));
             } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
-                v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
+                v.extend(b.kaesten().into_iter().map(|k| (b.art.name(), k)));
             }
             v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
         }
