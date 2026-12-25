@@ -919,7 +919,8 @@ impl Welt {
         let winterlich = matches!(self.jahreszeit(), 2 | 3);
         self.kerben[w as usize].unwrap_or(0) as u32
             + match w {
-                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm),
+                // Once a wall is spoken of, the first palings are put by before anybody draws the line.
+                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm) + if !self.ring.gibt_es && self.erlaubt(Mauer) { 24 } else { 0 },
                 Brennholz => h * if winterlich { 8 } else { 4 },
                 Bretter => 12 + h,
                 Stein => 14 + h / 2 + self.wehr_bedarf(Stein),

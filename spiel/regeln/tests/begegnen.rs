@@ -172,6 +172,8 @@ fn abends_stehen_karren_und_ochsen_im_stall() {
 #[test]
 fn auf_die_buehne_fuehrt_nur_die_treppe() {
     let mut w = dorf(9.);
+    // One square only: a second one finished in the middle of the feast would take the stage along.
+    w.bauten.retain(|b| b.art != Art::Marktplatz);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     while !(16.5..17.).contains(&w.stunde()) {
         w.schritt();

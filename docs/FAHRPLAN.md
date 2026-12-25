@@ -159,8 +159,8 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen
 - [x] Diebe und Räuber kommen aus Gründen, die man sieht: volle Lager, dunkle Wege, keine Wache (Probe `der_diebstahl_hat_gruende`)
 - [x] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber (Ring in zwei Klicks, eine Ecke gezogen und er bleibt zu; sechs Täler, größte Lücke unter 2 cm)
-- [ ] Die begonnene Arbeit an den Truppen aus 0.6 (Waffen in der Hand, Kampfpaare, Treffer, Stürze) ist übernommen und nach den Regeln oben neu geprüft
-- [ ] Schwert und Schild, Spieß und Bogen kämpfen als echte Paare: Schlag, Abwehr, Treffer, Sturz
+- [x] Die begonnene Arbeit an den Truppen aus 0.6 (Waffen in der Hand, Kampfpaare, Treffer, Stürze) ist übernommen und nach den Regeln oben neu geprüft (`bewegung/PRUEFUNG.md`, am 25.12. im offenen Kampf Bild für Bild angesehen)
+- [x] Schwert und Schild, Spieß und Bogen kämpfen als echte Paare: Schlag, Abwehr, Treffer, Sturz (Probe `wechselschlag_im_richtigen_bild`; Schwert, Keule, Axt, Spieß und Bogen aus 5 m gesehen)
 - [x] Treffer sitzen im Bild genau dann, wenn die Regeln Schaden zählen (Proben `wechselschlag_im_richtigen_bild`, `pfeil_und_schaden_im_selben_schritt`)
 - [x] Blut und Tote gehören dazu und lassen sich abschalten (Schalter „Blut“ im Menü)
 - [x] Ein Gefallener fehlt dem Dorf: Fällt der Bäcker, bleibt der Ofen kalt, bis jemand Freies seine Schürze nimmt (Probe `faellt_der_baecker_bleibt_der_ofen_kalt`)
