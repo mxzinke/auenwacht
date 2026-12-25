@@ -7,6 +7,7 @@ pub mod bauen;
 pub mod befehl;
 pub mod eis;
 pub mod fest;
+pub mod festbau;
 pub mod klein;
 pub mod schritte;
 pub mod szene;
