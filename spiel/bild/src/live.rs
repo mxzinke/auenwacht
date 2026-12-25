@@ -159,9 +159,11 @@ impl Spiel {
         match z[0].as_str() {
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
+                    // Another season is another wardrobe.
+                    let kleider = self.welt.jahreszeit() == w.jahreszeit();
                     self.welt = w;
                     // The same village once more: every house and tree is there already, only people and goods go back.
-                    let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest);
+                    let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
                         t.tafel.vergiss(&self.welt);
                         t.tafel.vogt_sagt = None;

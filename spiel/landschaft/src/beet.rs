@@ -36,14 +36,15 @@ pub struct Beete {
 }
 const ERDE: Color = Color::from_rgba(0.115, 0.072, 0.040, 0.);
 
-/// Alpha tells the plant from the mound it stands on.
+/// Alpha tells the plant from the mound it stands on, UV.x how far out in the mound a point lies.
 fn huegel(n: &mut Netz, ecken: usize) {
     let mut ring = vec![];
-    for (r, h, ton) in [(0.40, -0.05, 0.8), (0.27, 0.055, 1.), (0.10, 0.085, 1.12)] {
+    for (r, h, ton) in [(0.40, -0.06, 0.74), (0.30, 0.03, 0.92), (0.15, 0.085, 1.08)] {
         ring.push((0..=ecken).map(|j| {
-            let d = radial(j as f32 * TAU / ecken as f32);
+            let w = (j % ecken) as f32;
+            let d = radial(w * TAU / ecken as f32);
             let c = Color::from_rgba(ERDE.r * ton, ERDE.g * ton, ERDE.b * ton, 0.);
-            n.punkt(d * r * (1. + 0.12 * (j as f32 * 2.3).sin() * (j < ecken) as u8 as f32) + Vector3::UP * h, (Vector3::UP + d * 0.5).normalized(), c, Vector2::ZERO)
+            n.punkt(d * r * (1. + 0.10 * (w * 2.3).sin()) + Vector3::UP * h, (Vector3::UP + d * (0.25 + 2. * r)).normalized(), c, Vector2::new(r / 0.4, 0.))
         }).collect::<Vec<_>>());
     }
     for w in ring.windows(2) {
@@ -51,12 +52,16 @@ fn huegel(n: &mut Netz, ecken: usize) {
             n.viereck(w[0][j], w[0][j + 1], w[1][j + 1], w[1][j]);
         }
     }
+    let kuppe = n.punkt(Vector3::UP * 0.1, Vector3::UP, Color::from_rgba(ERDE.r * 1.1, ERDE.g * 1.1, ERDE.b * 1.1, 0.), Vector2::ZERO);
+    for j in 0..ecken {
+        n.dreieck(kuppe, ring[2][j + 1], ring[2][j]);
+    }
 }
 /// A cabbage: a firm round head in a wreath of open leaves.
 fn kohl() -> Netz {
     let mut n = Netz::default();
     let y = Vector3::UP;
-    huegel(&mut n, 8);
+    huegel(&mut n, 11);
     for i in 0..9 {
         let a = i as f32 * 2.4;
         let d = radial(a);
@@ -93,7 +98,7 @@ fn kohl() -> Netz {
 /// The same from afar: the wreath as a dish, the head as a cap.
 fn kohl_fern() -> Netz {
     let mut n = Netz::default();
-    huegel(&mut n, 4);
+    huegel(&mut n, 6);
     let uv = Vector2::new(0.332, 0.345);
     let mitte = n.punkt(Vector3::UP * 0.05, Vector3::UP, Color::from_rgb(0.45, 0.45, 0.45), uv);
     let kappe = n.punkt(Vector3::UP * 0.32, Vector3::UP, Color::from_rgb(1.12, 1.14, 1.08), uv);
@@ -186,7 +191,7 @@ fn soll(w: &Welt, b: &Bau) -> Vector3 {
 }
 impl Beete {
     pub fn neu(eltern: &mut Gd<Node3D>, boden: &Boden) -> Self {
-        let mut m = stoff("kohl", &["blatt"]);
+        let mut m = stoff("kohl", &["blatt", "erde", "wiese"]);
         boden.binde(&mut m);
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Beete");

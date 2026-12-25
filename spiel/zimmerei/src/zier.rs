@@ -8,6 +8,10 @@ pub enum Zier {
     Zaun,
     Flechtzaun,
     Lattenzaun,
+    /// The same two between posts that somebody else sets, and such a post.
+    Flechtfeld,
+    Lattenfeld,
+    Zaunpfosten,
     Gatter,
     Fass,
     Kiste,
@@ -54,7 +58,7 @@ pub enum Zier {
     Feuerkorb,
 }
 impl Zier {
-    pub const ALLE: [Self; 48] = [
+    pub const ALLE: [Self; 51] = [
         Pfahlwerk,
         Feuerkorb,
         Strohmann,
@@ -62,6 +66,9 @@ impl Zier {
         Zaun,
         Flechtzaun,
         Lattenzaun,
+        Flechtfeld,
+        Lattenfeld,
+        Zaunpfosten,
         Gatter,
         Fass,
         Kiste,
@@ -178,7 +185,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kalkgrube => [2.34, 1.76],
 
         Brunnen => [2.5, 2.5],
-        Zaun | Lattenzaun | Flechtzaun | Gatter => [2., 0.22],
+        Zaun | Lattenzaun | Flechtzaun | Flechtfeld | Lattenfeld | Gatter => [2., 0.22],
+        Zaunpfosten => [0.23, 0.23],
         Fass => [0.87, 0.87],
         Kiste => [0.94, 0.727],
         Heuhaufen => [1.82, 1.82],
@@ -236,6 +244,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
 
             Brunnen => brunnen::dorfbrunnen(w),
             Zaun | Flechtzaun | Lattenzaun | Gatter => land::zaun(w, 2., art == Flechtzaun || art == Zaun && saat % 2 == 1, art == Gatter),
+            Flechtfeld | Lattenfeld => land::zaunfeld(w, 2., art == Flechtfeld),
+            Zaunpfosten => land::zaunpfosten(w, o),
             Fass => land::fass(w, o, 0.426, 1.04),
             Kiste => kiste(w, 0.),
             Heuhaufen => dorf::heuhaufen(w, o, 0.49),

@@ -2956,6 +2956,14 @@ impl Werk {
             (Rolle::Fremder, _) => "Nicht von hier",
         };
         z.add_child(&self.text(wort, 18, false));
+        // Mood works: whoever is content gets more done.
+        let lust = ((welt.arbeitslust(m) - 1.) * 100.).round() as i32;
+        if arbeit.is_some() && m.rolle == Rolle::Dorf && lust != 0 {
+            let mut l = self.text(&if lust > 0 { format!("+{lust} %") } else { format!("−{} %", -lust) }, 16, false);
+            l.add_theme_color_override("font_color", if lust > 0 { GUT } else { SCHLECHT });
+            self.sag(&l.clone().upcast(), if lust > 0 { "Schafft mehr am Tag, weil daheim die Stimmung gut ist" } else { "Schafft weniger am Tag, weil daheim die Stimmung schlecht ist" });
+            z.add_child(&l);
+        }
         r.add_child(&z);
         if let Some(b) = texte::beiname(m.siege, m.id).filter(|_| m.rolle == Rolle::Dorf) {
             r.add_child(&self.satz(b, 15, 230.));

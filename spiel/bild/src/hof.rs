@@ -77,8 +77,8 @@ pub struct Hoefe {
 fn zier(z: Zeug) -> Zier {
     match z {
         Zeug::Brunnen => Zier::Brunnen,
-        Zeug::Flechtzaun => Zier::Flechtzaun,
-        Zeug::Lattenzaun => Zier::Lattenzaun,
+        Zeug::Flechtzaun => Zier::Flechtfeld,
+        Zeug::Lattenzaun => Zier::Lattenfeld,
         Zeug::Bank => Zier::Bank,
         Zeug::Holzstoss => Zier::Holzstoss,
         Zeug::Huehnerstall => Zier::Huehnerstall,
@@ -287,6 +287,8 @@ impl Hoefe {
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
             let (mut nah, mut fern, mut lichter, mut eigen) = (vec![], vec![], vec![], vec![]);
+            // Where two lengths of fence meet stands one post, not two.
+            let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
                 let z = zier(s.was);
                 // Long things follow the slope.
@@ -311,6 +313,15 @@ impl Hoefe {
                     None => self.stueck(z, b.saat + i as u64 / 3),
                 };
                 let folge = (i as f32 / von as f32, (i + 1) as f32 / von as f32);
+                if matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun) {
+                    for r in [-1., 1.] {
+                        let p = t * Vector3::new(r * m[0] / 2., 0., 0.);
+                        match pfosten.iter_mut().find(|x| (x.0 / x.1 - p).length() < 0.5) {
+                            Some(x) => (x.0, x.1) = (x.0 + p, x.1 + 1.),
+                            None => pfosten.push((p, 1., t, i as f32 / von as f32)),
+                        }
+                    }
+                }
                 if b.art == Art::Burg {
                     // What belongs to the castle stands all over the village: each thing is far or near for itself.
                     let (mut n, mut f) = (vec![], vec![]);
@@ -322,6 +333,13 @@ impl Hoefe {
                     dazu(&mut fern, &bau.fern, t, folge);
                 }
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
+            }
+            for (p, n, t, wann) in pfosten {
+                let bau = self.stueck(Zier::Zaunpfosten, 0);
+                let t = Transform3D { basis: t.basis, origin: p / n };
+                let folge = (wann, wann + 1. / von as f32);
+                dazu(&mut nah, &bau.nah, t, folge);
+                dazu(&mut fern, &bau.fern, t, folge);
             }
             for (s, t) in reste {
                 let bau = self.rest(s, b.saat);
