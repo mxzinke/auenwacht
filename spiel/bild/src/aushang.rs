@@ -27,8 +27,8 @@ impl Rang {
 fn rang(w: &Was) -> Rang {
     match w {
         Was::Zurueck(..) => Rang::Jetzt,
-        Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Lohn(..) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -83,8 +83,8 @@ const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
 const GATE: u32 = 0;
-/// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer.
-const WACH: [u32; 4] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3];
+/// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer, a thief, a roof in flames.
+const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32::MAX - 4];
 
 impl Aushang {
     pub fn neu(wurzel: &mut Gd<Control>) -> Self {
@@ -168,14 +168,16 @@ impl Aushang {
             welt.alarm(),
             welt.banden.iter().any(|b| b.rast && b.gemeldet && !b.verjagt && !b.entlassen),
             welt.banden.iter().any(|b| b.dieb && b.gehoert && !b.gefasst && !b.gemeldet) && welt.leute.iter().any(|m| welt.ist_dieb(m)),
+            welt.bauten.iter().any(|b| b.brand > 0.),
         ];
         let art = |k: usize, w: &Was| match k {
             0 => matches!(w, Was::Feuerschein(_)),
             1 => matches!(w, Was::Raeuber(_)),
             2 => matches!(w, Was::Geraubt(..)),
-            _ => matches!(w, Was::Schleicher),
+            3 => matches!(w, Was::Schleicher),
+            _ => matches!(w, Was::Brand(a) if welt.bauten.iter().any(|b| b.brand > 0. && b.art == *a)),
         };
-        v.extend((0..4).filter(|&k| da[k]).filter_map(|k| Some((WACH[k], letzte(&|w| art(k, w))?))));
+        v.extend((0..WACH.len()).filter(|&k| da[k]).filter_map(|k| Some((WACH[k], letzte(&|w| art(k, w))?))));
         v
     }
     /// Takes in what is new, lets go of what is old and gives every slip its place.
@@ -184,7 +186,7 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher) && texte::meldung(m, welt.ortsname()).is_some() {
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_)) && texte::meldung(m, welt.ortsname()).is_some() {
                 self.nimm(m, nah);
             }
         }
@@ -208,6 +210,7 @@ impl Aushang {
         }
         // Nobody warns of those who are gone.
         let vorbei = |w: &Was| match w {
+            Was::Leiter(_) => !welt.banden.iter().any(|b| b.zweite && b.stuermt()),
             Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
             Was::Brand(_) => welt.bauten.iter().all(|b| b.brand <= 0.),
             Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),
@@ -283,7 +286,7 @@ impl Aushang {
                 if let Some(z) = z {
                     (z.rang as u8, z.frage).hash(h);
                     z.was.iter().for_each(|(m, n)| (format!("{:?}", m.was), n).hash(h));
-                    (z.frage == Some(GATE)).then_some(wartende).hash(h);
+                    (z.frage == Some(GATE)).then(|| (wartende, offene(welt).map(|b| (b.id, stunden(welt, b))).collect::<Vec<_>>())).hash(h);
                 }
             });
             let geklickt = self.geklickt.clone();
@@ -385,10 +388,11 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Feuerschein(_) => welt.getuschel().or(welt.gehoertes()).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
         Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
-        Was::Fest | Was::Rang(_) | Was::Frei | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
+        Was::Fest | Was::Rang(_) | Was::Frei | Was::Reichstag | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
         Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
+        Was::Kirche(_) | Was::Pilger(_) => welt.kirche().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),
         Was::Neu(a) => welt.meister_wartet().find(|x| x.art == *a).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.mensch))),
         Was::Fertig(a) => welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),
         _ => da,
@@ -409,7 +413,34 @@ fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f
     let (mut b, i) = (b.clone(), r.clone());
     r.signals().minimum_size_changed().connect(move || passe(&mut b, &i));
 }
+fn offene(welt: &Welt) -> impl Iterator<Item = &regeln::wunsch::Bitte> {
+    welt.bitten.iter().filter(|b| b.stand == Stand::Offen)
+}
+/// Hours until nobody waits for an answer any more.
+fn stunden(welt: &Welt, b: &regeln::wunsch::Bitte) -> i32 {
+    ((b.bis - welt.zeit) / regeln::TAG as f64 * 24. + 22.8).max(0.) as i32
+}
 impl Werk {
+    /// What is asked for, how much, how long and for what: signs and numbers. With several only what they ask for.
+    fn bittzeichen(&self, welt: &Welt, r: &mut Gd<HBoxContainer>, allein: bool) {
+        for b in offene(welt).take(3) {
+            let (ordner, name) = anliegen(b.was);
+            r.add_child(&self.bild(bild(ordner, &name), 34., ""));
+            if !allein {
+                continue;
+            }
+            let (_, soll) = welt.bitte_menge(b);
+            if soll > 1 {
+                r.add_child(&self.text(&format!("{soll}×"), 17, true));
+            }
+            r.add_child(&self.bild(bild("lage", "wartet"), 22., ""));
+            r.add_child(&self.text(&format!("{} h", stunden(welt, b)), 17, true));
+            if b.lohn > 0 {
+                r.add_child(&self.bild(bild("ware", "taler"), 24., ""));
+                r.add_child(&self.text(&format!("+{}", b.lohn), 17, true));
+            }
+        }
+    }
     /// A question on the blue board, danger on the red one, news on parchment.
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Button> {
         let m = &z.was.last().unwrap().0;
@@ -436,6 +467,9 @@ impl Werk {
         }
         r.add_child(&self.bild(bild(ordner, &name), if hell { 40. } else { 32. }, ""));
         r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        if z.frage == Some(GATE) {
+            self.bittzeichen(welt, &mut r, wartende == 1);
+        }
         stumm(&r.clone().upcast());
         if let Some(x) = tat(welt, m) {
             // Why it was so easy stands right behind it.
@@ -477,6 +511,7 @@ impl Werk {
             let zahl = match &m.was {
                 Was::Verkauf(_, _, t) => format!("+{t}"),
                 Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),
+                Was::Lohn(_, t) => format!("+{t}"),
                 Was::Verdorben(_, n) => format!("−{n}"),
                 _ if *mal > 1 => format!("{mal}×"),
                 _ => String::new(),

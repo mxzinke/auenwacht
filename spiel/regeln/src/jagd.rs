@@ -164,7 +164,9 @@ impl Welt {
             let nah = |t: &Tun| matches!(t, Tun::Geh(o) if abstand(*o, ort) < 14.);
             let m = &self.leute[i];
             let greift = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan.iter().any(nah));
-            if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.zeit > b.seit + GEDULD {
+            // Nobody about with a lantern: he has all night.
+            let eile = self.dorf().any(|x| self.ist_wache(x) && x.drin.is_none() && abstand(x.ort, ort) < 60.);
+            if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.zeit > b.seit + if eile { GEDULD } else { 4. * GEDULD } {
                 self.auf_und_davon(id, false);
             }
         }
@@ -195,6 +197,10 @@ impl Welt {
         m.plan.push_back(Tun::Schau(dieb));
         m.plan.push_back(Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts));
         m.plan.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts));
+    }
+    /// The dogs have heard this one, and nobody has him by the collar yet.
+    pub fn gehoerter_dieb(&self, m: &Mensch) -> bool {
+        self.ist_dieb(m) && self.diebesbande(m).is_some_and(|b| b.gehoert && !b.gefasst)
     }
     /// Somebody points at the thief right now.
     pub fn gezeigt(&self) -> bool {

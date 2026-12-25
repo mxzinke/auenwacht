@@ -63,6 +63,22 @@ impl Datei {
 fn main() -> io::Result<()> {
     std::env::set_current_dir(env!("CARGO_MANIFEST_DIR"))?;
     fs::create_dir_all("schau/aus")?;
+    if std::env::args().nth(1).as_deref() == Some("kirche") {
+        for stufe in 0..=6 {
+            ausgabe(&format!("Kirche{stufe}"), kirche(Kirche { stufe, gesicht: 1, ..Default::default() }))?;
+            ausgabe(&format!("Kircheh{stufe}"), kirche(Kirche { stufe, krumm: true, hoch: true, gesicht: 2 }))?;
+        }
+        for (i, (_, spitze, _)) in (1..6).filter_map(|i| Some((i, Kirche { stufe: i, ..Default::default() }.ausleger(0.5)?))) {
+            println!("{i} {spitze:?}");
+        }
+        ausgabe("Notwand", kirche_notwand(Kirche { stufe: 2, ..Default::default() }).unwrap())?;
+        ausgabe("Tretrad", tretrad())?;
+        ausgabe("Ausleger", ausleger(2.4, 2.2))?;
+        for i in 0..4 {
+            ausgabe(&format!("Last{i}"), kranlast(i))?;
+        }
+        return ausgabe("Burg4", burg_stufe(4, 0));
+    }
     let saat = std::env::args().nth(1).map(|s| s.parse().unwrap()).unwrap_or(42);
     for art in Art::ALLE {
         ausgabe(&format!("{art:?}"), baue(art, saat))?;

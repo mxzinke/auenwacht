@@ -33,6 +33,7 @@ void vertex(){
     // Same tint as the ground, so that the last blades leave no edge.
     vec3 c=wiesenton(fuss.xz,g)*(.90+.2*wurf);
     c*=mix(vec3(.66,.70,.66),vec3(1.42,1.34,1.10),UV.x);
+    c=geschaut(c,fuss.xz);
     COLOR.rgb*=c*(1.-.42*weg.b)*wolkenschatten(fuss.xz)*(1.-.24*nass)*(1.-.5*hof.a*(1.-hof.g));
 }
 void fragment(){

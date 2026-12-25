@@ -548,3 +548,37 @@ fn die_ramme_wird_zu_brennholz_und_balken() {
         w.bilanz().unwrap();
     }
 }
+/// Nine before a closed ring: the trunk at one gate, the ladder somewhere else, and both of them mean it.
+#[test]
+fn neun_kommen_von_zwei_seiten() {
+    let mut oben = 0;
+    for saat in [1, 4, 7] {
+        let mut w = umringt(saat, 0);
+        bewacht(&mut w, 4);
+        while w.stunde() < 21.8 {
+            w.schritt();
+        }
+        w.geschichte.ueberfaelle = 4;
+        w.vorhaben = Some(regeln::nacht::Vorhaben { start: w.eingang(), koepfe: 9, frueh: false });
+        while w.stunde() < 22.05 && w.stunde() > 20. {
+            w.schritt();
+        }
+        assert_eq!(w.banden.len(), 2, "Tal {saat}: es kommt nur eine Bande");
+        assert_eq!(w.banden.iter().map(|b| b.koepfe).sum::<u16>(), 9);
+        let (a, b) = (w.banden[0].start, w.banden[1].start);
+        assert!(abstand(a, b) > 60., "Tal {saat}: beide von derselben Seite {a:?} {b:?}");
+        let (id, mut tore, mut stieg) = (w.banden[1].id, [None; 2], false);
+        for _ in 0..4000 {
+            w.schritt();
+            for (k, b) in w.banden.iter().enumerate().filter(|x| x.1.tor.is_some()) {
+                tore[if b.zweite { 1 } else { 0 }] = b.tor;
+                assert!(k < 2);
+            }
+            stieg |= w.leute.iter().any(|m| m.rolle == Rolle::Raeuber(id) && m.hoch > 0.);
+        }
+        println!("Tal {saat}: Tore {tore:?}, oben {stieg}, noch {} Banden, Bilanz {:?}", w.banden.len(), w.geschichte.nachtwerk);
+        assert!(tore[1].is_some() && tore[0] != tore[1], "Tal {saat}: {tore:?}");
+        oben += stieg as u32;
+    }
+    assert!(oben >= 2, "die Leiter kommt nur {oben} mal an die Mauer");
+}

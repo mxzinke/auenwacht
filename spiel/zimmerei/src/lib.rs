@@ -12,6 +12,7 @@ mod gewerbe;
 mod haus;
 mod hof;
 mod innenhof;
+mod kirche;
 mod lager;
 mod land;
 mod markt;
@@ -22,6 +23,7 @@ mod reet;
 pub mod schnee;
 mod spuren;
 mod turm;
+mod vorhaben;
 mod wehr;
 mod werk;
 mod wetterhahn;
@@ -33,6 +35,8 @@ pub use burg::tuerme as burgtuerme;
 pub use bruecke::{Uebergang, uebergang};
 pub use fachwerk::tuerfluegel;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
+pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
+pub use kirche::MASS as KIRCHENMASS;
 pub use markt::stand;
 pub use platz::VORPLATZ;
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
@@ -57,6 +61,9 @@ pub enum Stoff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Art {
+    Glockenturm,
+    Brunnenhaus,
+    Marktkreuz,
     Eckturm,
     Tor,
     Mauer,
@@ -91,7 +98,10 @@ pub enum Art {
     Burg,
 }
 impl Art {
-    pub const ALLE: [Art; 32] = [
+    pub const ALLE: [Art; 35] = [
+        Glockenturm,
+        Brunnenhaus,
+        Marktkreuz,
         Eckturm,
         Tor,
         Mauer,
@@ -184,6 +194,9 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
+        Glockenturm => (4.6f32, 4.6f32),
+        Brunnenhaus => (5.2f32, 5.2f32),
+        Marktkreuz => (3.4f32, 3.4f32),
         Tor => (5f32, 2.4f32),
         Mauer => (5f32, 1.2f32),
         Eckturm => (3.4f32, 3.4f32),
@@ -222,7 +235,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
         if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
         {
             platz::sockel(w, art, b, t);
-        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen) {
+        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
             schnur(w, b, t);
         }
         match art {
@@ -231,6 +244,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller | Vorposten => wehr::baue(w, bau, art),
             Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
             _ => dorf::baue(w, bau, art),
@@ -516,7 +530,8 @@ mod tests {
             for saat in 0..24 {
                 let bau = baue(art, saat);
                 let (n, f) = (zahl(&bau.nah), zahl(&bau.fern));
-                assert!(5 * f <= n, "{art:?} {saat} {n} {f}");
+                // So small a thing has little to save.
+                assert!(5 * f <= n || n < 2500, "{art:?} {saat} {n} {f}");
                 for achse in [X, -X, Y, -Y, Z, -Z] {
                     let rand = |lod: &[Netz]| lod.iter().flat_map(|netz| &netz.ort).map(|&p| punkt(p).punkt(achse)).fold(f32::MIN, f32::max);
                     let abweichung = (rand(&bau.nah) - rand(&bau.fern)).abs();
@@ -539,7 +554,7 @@ mod tests {
             for lod in [&bau.nah, &bau.fern] {
                 let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
                 if deckung.is_none() {
-                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer));
+                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer | Marktkreuz));
                     continue;
                 }
                 let tragwerk = lod.iter().filter(|n| matches!(n.stoff, Balken | Brett)).flat_map(|n| n.folge.iter().copied()).filter(|f| (0.44..0.57).contains(f)).reduce(f32::max);

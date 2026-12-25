@@ -105,7 +105,12 @@ def aus():
 
 def neustart():
     if lebt():
-        sag([f"merke {MERK}"], still=True)
+        try:
+            sag([f"merke {MERK}"], frist=40, still=True)
+        except SystemExit:
+            # Nach einem Fehler im Spiel antwortet es nicht mehr: dann eben von vorn.
+            aus()
+            return start("hand")
         aus()
         start(str(MERK))
         return sag(MERK.with_suffix(".sicht").read_text().splitlines())

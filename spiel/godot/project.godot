@@ -21,7 +21,7 @@ window/dpi/allow_hidpi=true
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="forward_plus"
 anti_aliasing/quality/msaa_3d=2
-limits/global_shader_variables/buffer_size=131072
+limits/global_shader_variables/buffer_size=262144
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 textures/vram_compression/import_s3tc_bptc=true
@@ -75,6 +75,14 @@ gaenger2={
 planung={
 "type": "float",
 "value": 0.0
+}
+bodenschau={
+"type": "float",
+"value": 0.0
+}
+schaubild={
+"type": "sampler2D",
+"value": ""
 }
 lichtung={
 "type": "float",

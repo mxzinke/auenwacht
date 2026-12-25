@@ -11,8 +11,11 @@ const ATEM: f32 = 13.;
 const ABSTAND: f32 = 31.;
 /// Holding means: not further than this from the spot.
 const HALTEN: f32 = 13.;
-/// Who is called back in time is whole again after so many hours.
-const KRATZER: u8 = 6;
+/// Below this one steps back behind the others if the lord wants it so; the pause is worth so much.
+pub(crate) const BLUTET: f32 = 0.62;
+pub(crate) const ATEMPAUSE: f32 = 0.18;
+/// So far off somebody can still step in.
+const SPRUNG: f32 = 14.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Kampfart {
@@ -22,6 +25,9 @@ pub enum Kampfart {
     Halten,
     /// After them: harder blows, and fewer thoughts about the own head.
     Drauf,
+}
+pub(crate) fn schnauft(m: &Mensch) -> bool {
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verschnaufen)))
 }
 impl Welt {
     /// There is fighting, or there will be in a moment: a raid, a hunt for the loot, or our own storm on a camp.
@@ -37,13 +43,13 @@ impl Welt {
         }
         self.kampfart = if self.kampfart == art { Kampfart::Frei } else { art };
         for i in 0..self.leute.len() {
-            if self.ist_wache(&self.leute[i]) && self.leute[i].gegner.is_none() && !matches!(self.leute[i].plan.front(), Some(Tun::Tu(Haltung::Schuss, ..))) {
+            if self.ist_wache(&self.leute[i]) && self.leute[i].gegner.is_none() && !schnauft(&self.leute[i]) && !matches!(self.leute[i].plan.front(), Some(Tun::Tu(Haltung::Schuss, ..))) {
                 self.neu_planen(i);
             }
         }
         true
     }
-    /// Whoever bleeds goes home now, not only when he can hardly stand. It counts for the rest of the night.
+    /// Whoever bleeds steps back for a moment, as long as another takes his place. It counts for the rest of the night.
     pub(crate) fn schone(&mut self) -> bool {
         if !self.gefecht() {
             return false;
@@ -58,8 +64,33 @@ impl Welt {
         }
         true
     }
-    pub(crate) fn wundgrenze(&self) -> (f32, u8) {
-        if self.schonen { (0.62, KRATZER) } else { (crate::truppe::WUND, crate::truppe::BETT) }
+    /// Lets go, a few steps back, a gulp and a look at the hole in the sleeve. Not where nobody could step in: that would only open the way.
+    pub(crate) fn verschnaufen(&mut self, i: usize) -> bool {
+        let m = &self.leute[i];
+        if m.hoch > 0.5 || m.tot.is_some() || schnauft(m) {
+            return false;
+        }
+        let (id, ort, gegner) = (m.id, m.ort, m.gegner);
+        let f = gegner.and_then(|g| self.wer(g)).map(|f| f.ort);
+        if gegner.is_some() && !self.leute.iter().any(|x| x.id != id && x.gegner.is_none() && x.loest <= 0. && x.hoch <= 0. && x.drin.is_none() && x.leben >= BLUTET && abstand(x.ort, ort) < SPRUNG && self.ist_wache(x)) {
+            return false;
+        }
+        let von = f.or_else(|| self.naechster_feind(ort).map(|f| f.1)).unwrap_or(ort);
+        let w = (ort[0] - von[0]).atan2(ort[1] - von[1]);
+        let platz = (0..18).map(|k| (w + ((k % 9 + 1) / 2) as f32 * if k % 2 == 0 { 0.35 } else { -0.35 }, 8. - 3. * (k / 9) as f32)).map(|(w, r)| [ort[0] + r * w.sin(), ort[1] + r * w.cos()]).find(|&q| self.karte.frei(q) && self.frei_fuer(id, q) && self.schlagbahn(ort, q));
+        if let Some(z) = gegner.and_then(|g| self.leute.iter_mut().find(|x| x.id == g)) {
+            (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
+            z.plan.clear();
+            z.pfad.clear();
+        }
+        let mut m = std::mem::take(&mut self.leute[i]);
+        self.verwerfen(&mut m);
+        (m.gegner, m.haltung, m.schlag, m.loest) = (None, Haltung::Stehen, 0., 40.);
+        let still = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
+        m.plan.extend(platz.map(Tun::Renn));
+        m.plan.extend([Tun::Schau(von), still(Haltung::Stehen, 5.), still(Haltung::Trinken, 4.), still(Haltung::Stehen, 4.), Tun::Tu(Haltung::Strecken, 2.4, Wirkung::Verschnaufen)]);
+        self.leute[i] = m;
+        true
     }
     /// How hard this one hits, and how much of a blow gets through to them.
     pub(crate) fn wucht(&self, m: &Mensch) -> f32 {
@@ -96,10 +127,10 @@ impl Welt {
         });
         Some((o, HALTEN))
     }
-    /// Which robbers a guard leaves alone for now: those who sit at their fire, and those who only shout.
+    /// Which robbers a guard leaves alone for now: those who sit at their fire, those who only shout, and those who have turned round.
     pub(crate) fn laesst(&self, f: &Mensch) -> bool {
         let Rolle::Raeuber(b) = f.rolle else { return false };
-        f.gegner.is_none() && self.banden.iter().any(|x| x.id == b && (x.rast && !x.verfolgt || x.atem > 0. && self.kampfart != Kampfart::Drauf))
+        f.gegner.is_none() && self.banden.iter().any(|x| x.id == b && (x.rast && !x.verfolgt || (x.atem > 0. || x.umgekehrt) && self.kampfart != Kampfart::Drauf))
     }
     /// A third of them down: they fall back once, count heads, and come again.
     pub(crate) fn zweite_welle(&mut self, dt: f32) {

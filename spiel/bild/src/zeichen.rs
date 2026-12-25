@@ -102,26 +102,6 @@ impl Zeichen {
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
         self.rahmen(welt, ort, dreh, mass, 0.16, farbe);
     }
-    /// A tinted cloth over the ground, `n` by `n` fields of `feld` metres around `mitte`. The colour runs from corner to corner.
-    pub fn tuch(&mut self, welt: &Welt, mitte: Ort, feld: f32, n: i32, farbe: impl Fn(Ort) -> Color) {
-        let start = self.ort.len() as i32;
-        for j in 0..=n {
-            for i in 0..=n {
-                let o = [mitte[0] + (i as f32 - n as f32 / 2.) * feld, mitte[1] + (j as f32 - n as f32 / 2.) * feld];
-                self.ort.push(Vector3::new(o[0], welt.land.y(o).max(0.) + 0.22, o[1]));
-                self.farbe.push(farbe(o));
-            }
-        }
-        for j in 0..n {
-            for i in 0..n {
-                let a = start + j * (n + 1) + i;
-                let vier = [a, a + 1, a + n + 1, a + n + 2];
-                if vier.iter().any(|&k| self.farbe[k as usize].a > 0.004) {
-                    self.index.extend([a, a + 1, a + n + 1, a + n + 1, a + 1, a + n + 2]);
-                }
-            }
-        }
-    }
     /// The line around a chosen house. The castle stands in a round.
     pub fn umriss(&mut self, welt: &Welt, b: &Bau, luft: f32, farbe: Color) {
         let mass = b.art.plan().mass;

@@ -7,6 +7,9 @@ global uniform float nass;
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap;
 // Red: worn grass, green: near houses, blue: flowers, alpha: tall grass.
 uniform sampler2D garten : repeat_disable,filter_linear;
+// What lies in the ground, laid over it while somebody looks for it.
+global uniform float bodenschau;
+global uniform sampler2D schaubild : repeat_disable,filter_linear,hint_default_transparent;
 const vec3 HALME=vec3(.144,.200,.034);
 
 // Large soft clouds of colour instead of speckles.
@@ -28,6 +31,12 @@ vec3 wiesenton(vec2 p,vec4 g){
     c*=mix(vec3(1.),vec3(.88,1.10,1.02),frueh);
     vec3 falb=mix(vec3(.118,.100,.022),vec3(.190,.108,.028),smoothstep(.35,.7,.5*a.g+.5*b.x));
     return mix(c,falb,herbst*(.62-.22*g.g));
+}
+vec3 geschaut(vec3 c,vec2 p){
+    if (bodenschau<.01) return c;
+    vec4 s=textureLod(schaubild,p/256.+.5,0.);
+    vec3 f=pow(s.rgb,vec3(2.2));
+    return mix(c,f*(.22+3.2*dot(c,vec3(.27,.59,.14))),s.a*bodenschau*.82);
 }
 float wolkenschatten(vec2 p){
     return 1.-.20*smoothstep(.40,.68,textureLod(feld,p*.0043-wind*TIME*.0021,2.).r);

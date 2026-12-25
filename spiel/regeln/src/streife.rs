@@ -261,24 +261,27 @@ impl Welt {
             return Some(t);
         }
         let hin = self.raeuberkarte()?.von_hier(von);
-        let geht = |t: &&crate::Bau| t.art == Tor && t.haelt() && self.karte.nah(t.welt([0., self.aussen(t) * 3.])).is_some_and(|f| hin[f]);
-        self.bauten.iter().filter(geht).min_by(|x, y| abstand(x.ort, b.start).total_cmp(&abstand(y.ort, b.start))).map(|t| t.id)
+        // Not where the others are already.
+        let besetzt: Vec<u32> = self.banden.iter().filter(|x| b.zweite && x.id < b.id && x.stuermt()).filter_map(|x| x.tor.or(x.ziel)).collect();
+        let geht = |t: &&crate::Bau| t.haelt() && !besetzt.contains(&t.id) && self.karte.nah(t.welt([0., self.aussen(t) * 3.])).is_some_and(|f| hin[f]);
+        let nah = |x: &&crate::Bau, y: &&crate::Bau| abstand(x.ort, b.start).total_cmp(&abstand(y.ort, b.start));
+        // With one gate only, the ladder goes to the nearest piece of wall that leads somewhere.
+        let mauer = || self.bauten.iter().filter(|t| b.zweite && t.art == Mauer && self.drinnen(t.welt([0., -2.2 * self.aussen(t)]))).filter(geht).min_by(nah);
+        self.bauten.iter().filter(|t| t.art == Tor).filter(geht).min_by(nah).or_else(mauer).map(|t| t.id)
     }
     /// Four swing a trunk, one sets a ladder, the others take the axe to the posts.
     pub(crate) fn belagern(&mut self, m: &Mensch, b: &Bande, p: &mut Plan) -> bool {
-        // There is one trunk in the wood. Whoever comes second has none, takes a long look and goes home.
-        if self.banden.iter().any(|x| x.id < b.id && x.stuermt() && x.tor.is_some_and(|t| self.bau(t).is_some_and(|t| t.haelt()))) {
-            return false;
-        }
+        // There is one trunk in the wood. Whoever comes second has only a ladder.
+        let zweite = b.zweite || self.banden.iter().any(|x| x.id < b.id && x.stuermt() && x.tor.is_some_and(|t| self.bau(t).is_some_and(|t| t.haelt())));
         let Some(id) = self.zieltor(m.ort, b) else { return false };
         if let Some(x) = self.banden.iter_mut().find(|x| x.id == b.id) {
-            x.tor = Some(id);
+            (x.tor, x.zweite) = (Some(id), zweite);
         }
         let mut alle: Vec<u32> = self.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
         alle.push(m.id);
         alle.sort_unstable();
         alle.dedup();
-        let k = alle.iter().position(|&i| i == m.id).unwrap_or(0);
+        let k = alle.iter().position(|&i| i == m.id).unwrap_or(0) + if zweite { 4 } else { 0 };
         let tor = self.bau(id).unwrap().clone();
         let s = self.aussen(&tor);
         if k < 4 {
@@ -452,11 +455,20 @@ impl Welt {
         let Some(t) = self.ramme().and_then(|r| self.bau(r.0)) else { return false };
         (t.ort[0] - m.ort[0]) * m.blick.cos() - (t.ort[1] - m.ort[1]) * m.blick.sin() > 0.
     }
-    /// Who has the trunk on his shoulder on the way to a gate, and who the ladder.
-    pub fn lasttraeger(&self) -> [Option<u32>; 2] {
-        let Some((b, tor)) = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht).find_map(|b| Some((b, self.bau(b.tor?)?))) else { return [None; 2] };
-        let mut alle: Vec<u32> = self.leute.iter().filter(|x| x.rolle == Rolle::Raeuber(b.id) && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
-        alle.sort_unstable();
+    /// Who has the trunk on his shoulder on the way to a gate, who the ladder, and who the ladder of the second lot.
+    pub fn lasttraeger(&self) -> [Option<u32>; 3] {
+        let draussen = |b: &Bande| {
+            let mut alle: Vec<u32> = self.leute.iter().filter(|x| x.rolle == Rolle::Raeuber(b.id) && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
+            alle.sort_unstable();
+            alle
+        };
+        let dort = self.banden.iter().find(|b| b.zweite && b.stuermt() && b.leiter.is_none() && b.tor.is_some()).and_then(|b| draussen(b).first().copied());
+        let [ramme, leiter] = self.rammtraeger(draussen);
+        [ramme, leiter, dort]
+    }
+    fn rammtraeger(&self, draussen: impl Fn(&Bande) -> Vec<u32>) -> [Option<u32>; 2] {
+        let Some((b, tor)) = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, self.bau(b.tor?)?))) else { return [None; 2] };
+        let alle = draussen(b);
         if !tor.haelt() || self.leute.iter().any(|m| m.haltung == Haltung::Ramme) {
             return [None, alle.get(4).copied().filter(|_| b.leiter.is_none())];
         }
@@ -467,7 +479,7 @@ impl Welt {
     }
     /// Somebody at the ram, and where its head swings: for picture and sound.
     pub fn ramme(&self) -> Option<(u32, usize)> {
-        let t = self.banden.iter().find_map(|b| b.tor.filter(|_| b.lager.is_none()))?;
+        let t = self.banden.iter().find_map(|b| b.tor.filter(|_| b.lager.is_none() && !b.zweite))?;
         let n = self.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count();
         Some((t, n))
     }

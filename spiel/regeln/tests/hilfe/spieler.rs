@@ -55,7 +55,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         (Bauernhof, 1 + (leute > 60) as usize + gross(90) + gross(130)),
         (Acker, (leute / 11 + mehr).min(if suche.tuechtig { 14 } else { 8 })),
         (Berghuette, 1),
-        (Steinbruch, 1 + gross(35) + gross(90)),
+        (Steinbruch, 1 + gross(35) + gross(90) + w.kirche().is_some_and(|b| !b.fertig()) as usize),
         (Muehle, 1 + gross(110)),
         (Backstube, 1 + (leute > 70) as usize + gross(110)),
         (Handwerkerhaus, (zahl(Muehle) > 0 && leute >= 40) as usize),
@@ -116,6 +116,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     if zahl(Acker) == 0 && wunsch.contains(&Acker) {
         wunsch.retain(|&x| x != Acker);
         wunsch.insert(0, Acker);
+    }
+    // The church comes next: nothing else takes the ground that is being cleared for it.
+    if suche.tuechtig && w.taler >= 400 && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
+        wunsch.retain(|a| a.wehr());
     }
     // When the valley is full, new land.
     let eng = [Wohnhaus, Holzfaeller, Acker].iter().any(|a| suche.vergebens.iter().all(|v| v.contains(a))) && w.bauten.iter().all(|b| b.art != Vorposten || b.fertig());

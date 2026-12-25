@@ -279,7 +279,7 @@ impl Belagerung {
     pub fn schwung(&self) -> f32 {
         self.schwung
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], rammtakt: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 3], rammtakt: f32, dt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
             let hoch = (o - u).normalized();
@@ -299,8 +299,8 @@ impl Belagerung {
             let (f, o) = (w.welt([0., s * 2.05]), w.welt([0., s * 0.5]));
             lehne(2 << 32 | w.id as u64, Vector3::new(f[0], welt.land.y(f), f[1]), Vector3::new(o[0], welt.gang_y(o) + 0.9, o[1]));
         }
-        if let Some(t) = traeger[1] {
-            soll.insert(2 << 32, (36, balken(t), 130.));
+        for (k, t) in traeger[1..].iter().enumerate().filter_map(|(k, t)| Some((k as u64, (*t)?))) {
+            soll.insert(6 << 32 | k, (36, balken(t), 130.));
         }
         self.risse(welt);
         // What was knocked out of a wall lies there until it is mended.
@@ -367,7 +367,7 @@ impl Belagerung {
         };
         let mut rammen: HashMap<u32, (u8, Transform3D)> = HashMap::new();
         let ist = |id: u32| self.rammen.get(&id).map(|r| r.0.get_transform());
-        if let Some((b, tor)) = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht).find_map(|b| Some((b, welt.bau(b.tor?)?))) {
+        if let Some((b, tor)) = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, welt.bau(b.tor?)?))) {
             let s = if welt.drinnen(tor.welt([0., 3.])) { -1. } else { 1. };
             if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
                 self.schwung = schwung(rammtakt);

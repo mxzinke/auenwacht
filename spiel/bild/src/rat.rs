@@ -71,7 +71,7 @@ fn macher(w: Ware) -> Option<Art> {
         Wolle => Art::Weide,
         Eisen | Kohle => Art::Stollen,
         Werkzeug | Waffen => Art::Schmiede,
-        Kohl | Salz | Tuch | Wein => return None,
+        Kohl | Salz | Tuch | Wein | Glas => return None,
     })
 }
 /// The good a new house is wanted for.
@@ -196,6 +196,20 @@ pub fn spiesse(welt: &Welt) -> u16 {
 /// Until the search is through, there is room.
 fn hat_platz(welt: &Welt, a: Art) -> bool {
     orte(welt, if a.anbau() { Frage::An(a) } else { Frage::Haus(a) }).is_none_or(|l| !l.is_empty())
+}
+/// The valley is full: what the church would have to push aside, one thing after the other.
+fn im_weg(welt: &Welt) -> Option<Rat> {
+    let l = orte(welt, Frage::ImWeg)?;
+    let da: Vec<_> = l.iter().filter_map(|o| welt.bauten.iter().find(|b| b.ort == o.0)).collect();
+    let geht = |b: &regeln::Bau| b.abriss || welt.wird_abgerissen(b.id);
+    let b = da.iter().find(|b| !geht(b)).or(da.first())?;
+    let text = if geht(b) {
+        heute(welt, &["Da wird schon Platz gemacht für die Kirche. Lotrecht misst jedes Loch nach.", "{Der} kommt weg, dann passt die Kirche hin. Ich hab beim Tragen geholfen, mit den Augen."])
+    } else {
+        heute(welt, &["Die Kirche passt nur hin, wenn {der} wegkommt. Ich hab mich schon verabschiedet.", "Lotrecht hat gemessen: {Der} steht genau da, wo die Kirche hinsoll. Er sagt, die Kirche rückt nicht."])
+    };
+    let was = if geht(b) { hausbild(Art::Stadtkirche) } else { ("knopf", "abriss".into()) };
+    Some(Rat { text: texte::haus(&text, b.art), warum: hausbild(Art::Stadtkirche), was, art: None, tu: Wunsch::Wahl(Wahl::Bau(b.id)), eilt: false })
 }
 /// Whether the hut a quarry leans on finds a new place with rock beside it, anywhere on our land.
 fn hat_fels(welt: &Welt) -> bool {
@@ -426,17 +440,68 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
     };
     rat(text.replace("{n}", &h.name), if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }, ("knopf", "ja".into()), Wunsch::Tu(Befehl::Hilf(h.id)))
 }
+/// Robbers and fire: he talks of nothing else, and shows where one can still do something.
+fn gefahr(welt: &Welt) -> Option<Rat> {
+    let raeuber = || ("gesicht", "raeuber".to_string());
+    let rat = |text: String, warum: Zeichen, was: Zeichen, tu: Wunsch| Some(Rat { text, warum, was, art: None, tu, eilt: true });
+    let suche = || ("knopf", "suche".to_string());
+    if welt.alarm() {
+        let ort = welt.brennpunkt()?;
+        let text = if !welt.dorf().any(|m| welt.ist_wache(m)) {
+            heute(welt, &["Ich zähle null Spieße. Mich hab ich gar nicht erst mitgezählt.", "Wir haben keine Wache. Ich hab laut gebellt. Sie haben zurückgebellt.", "Keiner da, der sie aufhält. Ich hab die Tür zugemacht. Von innen."])
+        } else if welt.dorf().any(|m| m.gegner.is_some()) {
+            heute(welt, &["Sie prügeln sich! Ich halte die Mäntel.", "Ich seh nichts, ich steh hinter dem Fass. Wie steht es?", "Der eine hat einen Topf auf dem Kopf. Zielt daneben, der Topf ist unserer!"])
+        } else {
+            heute(welt, &["Räuber! Die Wachen laufen schon. Ich laufe auch, nur anders herum.", "Da sind sie! Ich hab ins Horn geblasen. Es war die Gießkanne."])
+        };
+        return rat(text, raeuber(), suche(), Wunsch::Hin(ort));
+    }
+    if let Some(b) = welt.bauten.iter().filter(|b| b.brand > 0.).max_by(|a, b| a.brand.total_cmp(&b.brand)) {
+        let text = texte::haus(&heute(welt, &["{Der} brennt! Alle mit Eimern unterwegs. Ich halte die Leiter. Wo ist die Leiter?", "{n} brennt! Ich hab meinen Tee draufgeschüttet. Es war zu wenig Tee."]), b.art);
+        return rat(text, ("grund", "angst".into()), suche(), Wunsch::Hin(b.ort));
+    }
+    if welt.vorsorge_moeglich() {
+        let g = welt.gehoertes().or(welt.getuschel())?.mensch;
+        let text = if welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe)) {
+            heute(welt, &["Feuer im Wald! Die wollen nur ihr Glück versuchen. Vier Leute mit Mistgabeln, und das Glück dreht um.", "Da draußen brät einer Wurst, und keiner von uns. Vier Mistgabeln an die Gasse, dann überlegen sie es sich!"])
+        } else {
+            heute(welt, &["Feuer im Wald, und es singt. Heute Nacht kommen sie. Mistgabeln, Topfdeckel oder alles in die Burg?", "Die Räuber packen schon die leeren Säcke ein. Bis es dunkel ist, fällt uns noch was ein!"])
+        };
+        return rat(text, raeuber(), ("knopf", "leute".into()), Wunsch::Wahl(Wahl::Mensch(g)));
+    }
+    if let Some(b) = welt.banden.iter().find(|b| b.rast && b.gemeldet && !b.verfolgt && !b.verjagt && !b.entlassen)
+        && welt.nachsetzen_moeglich()
+        && let Some(m) = welt.leute.iter().find(|m| m.tot.is_none() && m.rolle == regeln::leute::Rolle::Raeuber(b.id))
+    {
+        let text = heute(welt, &["Rauch im Wald! Sie schlafen auf unseren Säcken. Bis zum Abend sitzen sie da, dann sind sie weg.", "Der Rauch da drüben riecht nach unserem Speck. Holen wir ihn zurück? Bis zum Abend geht es noch."]);
+        return rat(text, raeuber(), ("knopf", "wache".into()), Wunsch::Wahl(Wahl::Mensch(m.id)));
+    }
+    let g = &welt.geschichte;
+    let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm);
+    if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.erlaubt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
+        let text = heute(welt, &["Die kommen wieder. Die haben sich den Weg gemerkt. Bau einen Wachturm!", "Heut Nacht war die ganze Wache ein Igel. Bau einen Wachturm, der Igel will auch mal schlafen!"]);
+        return Some(Rat { text, eilt: false, ..neubau(Art::Wachturm, false) });
+    }
+    None
+}
 pub fn rat(welt: &Welt) -> Rat {
+    // With robbers in the street nobody talks about soup.
+    if welt.alarm() && let Some(r) = gefahr(welt) {
+        return r;
+    }
     if let Some(r) = not_zuerst(welt) {
         return r;
     }
-    let r = naechster(welt);
+    let r = gefahr(welt).unwrap_or_else(|| naechster(welt));
     // A house for which there is no room on all our land: then land comes first.
     if let Wunsch::Modus(Modus::Bau(a)) = r.tu
         && !a.anbau()
         && !hat_platz(welt, a)
     {
         let frei = welt.land.gebiete.iter().any(|g| !g.eigen);
+        if a == Art::Stadtkirche && !frei && let Some(x) = im_weg(welt) {
+            return x;
+        }
         let text = if frei {
             heute(welt, &["{n}: Ich bin mit dem Zollstock dreimal ums Dorf. Es geht sich nicht aus. Wir brauchen mehr Land!", "Für {den} ist kein Fleck mehr frei. Einer stünde auf meinem Fuß. Schau auf die Karte, nebenan liegt Land.", "{Der} passt nirgends mehr hin. Ich hab es mit Schuhlöffel versucht. Wir brauchen mehr Land!"])
         } else {
@@ -505,7 +570,7 @@ fn naechster(welt: &Welt) -> Rat {
         return r;
     }
     // A site that waits for something nobody brings.
-    for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe()) {
+    for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none()) {
         if let Lage::WartetBau(w) = welt.lage(b.id)
             && welt.baustoff_fehlt(b)
             && let Some(r) = abhilfe(welt, w, b.fehlt(w), 2)
@@ -527,7 +592,7 @@ fn naechster(welt: &Welt) -> Rat {
         return r;
     }
     if let Some(t) = texte::baustelle(welt, None) {
-        let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe());
+        let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none());
         let was = b.map_or(("knopf", "bauen".into()), |b| hausbild(b.art));
         let warum = match b.map(|b| welt.lage(b.id)) {
             Some(Lage::WartetBau(w)) => warenbild(w),
@@ -585,6 +650,9 @@ fn naechster(welt: &Welt) -> Rat {
             eilt: false,
         };
     }
+    if let Some(r) = kirche(welt) {
+        return r;
+    }
     let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
     let rang = |r: regeln::wunsch::Rang| ("rang", schluessel(r.name()));
     let leute = Wunsch::Blatt(Some(Blatt::Leute));
@@ -613,7 +681,9 @@ fn naechster(welt: &Welt) -> Rat {
         };
     }
     let wann = if welt.naechster_zuzug().0 == 0 { "Heute noch" } else { "Morgen früh" };
-    let (text, warum, was, art, tu) = match (welt.naechster_rang(), fehlt) {
+    // Free before anything else: that is no rank, only a letter with a seal.
+    let ziel = welt.naechster_rang().filter(|r| *r != regeln::wunsch::Rang::Reichsstadt || welt.geschichte.frei > 0);
+    let (text, warum, was, art, tu) = match (ziel, fehlt) {
         (r, Some(b)) if b.was == "leute" && leer == 1 => (
             heute(welt, &["{w} kommt eine Familie, und ihr Haus ist gefegt. Bau gleich das nächste, sie hat bestimmt Verwandte.", "{w} zieht jemand ins neue Haus. Ich hab den Schlüssel. Ich hab ihn eben noch gehabt. Bau schon mal das nächste!", "{w} ist das leere Haus voll. Wir sind {i}, wir brauchen {s}. Also: noch eins!"])
                 .replace("{w}", wann)
@@ -652,6 +722,10 @@ fn naechster(welt: &Welt) -> Rat {
                 Some(Art::Mauer),
                 baue(Art::Mauer),
             ),
+            "kirche" => match welt.kirche() {
+                None => ("Reichsstadt darf nur heißen, wer eine große Kirche hat, sagt der Kaiser. Eine kleine, die man groß nennt, gilt nicht. Ich hab gefragt.".into(), rang(r), hausbild(Art::Stadtkirche), Some(Art::Stadtkirche), baue(Art::Stadtkirche)),
+                Some(k) => (heute(welt, &["Die Kirche wächst. Ich geh jeden Tag hin und zeig, wo oben ist.", "An der Kirche klopfen sie von früh bis spät. Ich klopf zu Hause mit, dann merk ich es nicht so.", "Lotrecht sagt, die Kirche wird fertig, wenn sie fertig ist. Dafür nimmt er Geld."]), rang(r), hausbild(Art::Stadtkirche), None, Wunsch::Wahl(Wahl::Bau(k.id))),
+            },
             "winter" => ("Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(), rang(r), ("zeit", "winter".into()), None, Wunsch::Blatt(Some(Blatt::Regal))),
             "froh" => {
                 // Straight to the family that sulks most.
@@ -678,13 +752,32 @@ fn naechster(welt: &Welt) -> Rat {
                     baue(Wohnhaus),
                 ),
                 "burg" => (heute(welt, &["Die Burg ist noch nicht ganz. Graf Kuno nennt sie einen Stall mit Meinung. Bau weiter!", "An der Burg fehlt noch was. Oben, unten und in der Mitte."]), stadt, hausbild(Art::Burg), None, zur_burg),
+                "vorhaben" => (heute(welt, &["Eine freie Stadt zeigt, was sie hat. Bau mehr davon! In der Burg liegt die Liste.", "{i} von {s} großen Sachen haben wir. Die Nachbarn zählen mit, laut."]).replace("{s}", &b.soll.to_string()).replace("{i}", &b.ist.to_string()), stadt, ("bau", "glockenturm".into()), None, zur_burg),
                 "land" => (heute(welt, &["{i} von {s} Gebieten gehören uns. Der Rest liegt einfach so herum. Oder es liegt ein Räuber drauf.", "Noch gehört uns nicht das ganze Tal. Ich zeig beim Spazieren trotzdem schon auf alles."]).replace("{s}", &b.soll.to_string()).replace("{i}", &b.ist.to_string()), stadt, ("knopf", "karte".into()), None, Wunsch::Blatt(Some(Blatt::Karte))),
                 _ => (heute(welt, &["Drei Nachbarn, und keiner schreibt uns zum Geburtstag. Halt dein Wort, wenn ihre Boten kommen.", "Mit den Nachbarn ist es wie mit der Suppe: nicht umrühren, dann setzt es an. Hilf ihnen mal."]), stadt, ("grund", "wort".into()), None, zur_burg),
             }
         }
+        _ if welt.rang == regeln::wunsch::Rang::Reichsstadt => (heute(welt, &["Reichsstadt! Über uns ist jetzt nur noch der Kaiser. Und die Tauben vom Kirchturm.", "Alles läuft. Ich hab einen Mann eingestellt, der nickt, wenn ich was sage.", "Auf unserem Wappen ist jetzt ein Adler. Mein Vorschlag war eine Ente. Die gibt es hier wenigstens."]), ("rang", schluessel(welt.rang.name())), ("lage", "genug".into()), None, Wunsch::Rat),
         _ => (heute(welt, &["Freie Stadt! Ich hab dem Kaiser geschrieben, dass er jetzt auch uns fragen muss.", "Alles läuft. Das macht mich nervös.", "Uns gehört das ganze Tal. Ich hab heut jedem Baum einzeln Guten Morgen gesagt."]), ("rang", schluessel(welt.rang.name())), ("lage", "genug".into()), None, Wunsch::Rat),
     };
     Rat { text, warum, was, art, tu, eilt: false }
+}
+/// The church: an answer for the master when we can pay it, and what his lodge waits for.
+fn kirche(welt: &Welt) -> Option<Rat> {
+    let b = welt.kirche().filter(|b| !b.fertig() && !b.abriss)?;
+    let tu = Wunsch::Wahl(Wahl::Bau(b.id));
+    if let Some(preis) = welt.kirchenangebot().iter().map(|a| a.1).min() {
+        let reich = welt.taler >= preis;
+        let text = if reich {
+            heute(welt, &["Baumeister Lotrecht steht vor der Burg und winkt. Er hat eine Frage. Er nennt es Frage, gemeint ist die Rechnung.", "Lotrecht wartet auf eine Antwort. Er hat schon meine Türschwelle nachgemessen. Sie ist schief."]).to_string()
+        } else {
+            heute(welt, &["Lotrecht will {n} Taler, dann baut er weiter. Ich hab ihm Suppe gegeben. Die hat er auch genommen.", "Für den nächsten Teil der Kirche fehlen Taler. {n} braucht er. Verkauf den Händlern was, am besten viel."]).replace("{n}", &preis.to_string())
+        };
+        return Some(Rat { text, warum: hausbild(Art::Stadtkirche), was: if reich { ("knopf", "anliegen".into()) } else { ("ware", "taler".into()) }, art: None, tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Markt)) }, eilt: false });
+    }
+    let Lage::WartetBau(w) = welt.lage(b.id) else { return None };
+    let r = abhilfe(welt, w, b.fehlt(w), 2).filter(|_| welt.baustoff_fehlt(b))?;
+    Some(Rat { text: dazu(&format!("Die Bauhütte wartet auf {}.", w.name()), &r), ..r })
 }
 /// The word given to a lord, and what still stands between us and it.
 fn auftrag(welt: &Welt) -> Option<Rat> {
@@ -732,5 +825,39 @@ pub fn fuer_anliegen(welt: &Welt, a: Anliegen, haushalt: u32) -> Option<Rat> {
             Some(Rat { text: String::new(), warum: warenbild(Ware::Wein), was: ("knopf", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Fest), eilt: false })
         }
         Anliegen::Fest => abhilfe(welt, Ware::Wein, 1, 0),
+    }
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    /// A full valley: he names what the church needs gone, and once it is on its way out he says that instead.
+    #[test]
+    fn im_vollen_tal_nennt_er_was_weg_muss() {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(7);
+        w.rang = regeln::wunsch::Rang::Stadt;
+        w.stelle_hin(Art::Marktplatz, [22., 24.], 0.);
+        while let Some(&(ort, dreh)) = w.kirchenplaetze().first() {
+            w.stelle_hin(Art::Acker, ort, dreh);
+        }
+        let im_weg_ist = |w: &Welt| match im_weg(w) {
+            Some(Rat { tu: Wunsch::Wahl(Wahl::Bau(b)), text, was, .. }) => (b, text, was.1),
+            _ => panic!("er weiß nichts"),
+        };
+        let mut gesagt = vec![];
+        for _ in 0..5 {
+            let (b, text, was) = im_weg_ist(&w);
+            println!("{text}");
+            assert!(!text.contains('{'), "{text}");
+            if was != "abriss" {
+                assert!(gesagt.contains(&b));
+                return;
+            }
+            assert!(!gesagt.contains(&b), "zweimal dasselbe");
+            gesagt.push(b);
+            w.befehl(Befehl::Abriss(b)).unwrap();
+        }
+        panic!("es nimmt kein Ende: {gesagt:?}");
     }
 }

@@ -316,6 +316,9 @@ impl Rat {
             if art == Marktplatz && w.erlaubt(Vorposten) && zahl(Vorposten) == 0 {
                 let t = &land::TAELER[w.land.tal as usize];
                 let g = &w.land.gebiete[t.kornkammer];
+                if g.kauf.is_some() && !g.eigen {
+                    return None;
+                }
                 if !g.eigen && w.taler >= g.preis {
                     return Some(Befehl::Gebiet(t.kornkammer));
                 }

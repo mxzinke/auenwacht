@@ -1,0 +1,137 @@
+//! What thalers are for once everybody is fed: a few big things that cost money, change the village for good and do something for it.
+use crate::welt::Was;
+use crate::wunsch::Rang;
+use crate::{Art, Art::*, JAHRESZEIT, Ort, Welt, abstand};
+use serde::{Deserialize, Serialize};
+
+/// Days between two parish fairs.
+const RUHE: u32 = 2 * JAHRESZEIT;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Plaene {
+    /// What somebody has already come up with at the castle.
+    #[serde(default)]
+    pub gesagt: Vec<Art>,
+    /// The day of the last parish fair, counted from one.
+    #[serde(default)]
+    pub kirchweih: u32,
+}
+/// Something to put the money into.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vorhaben {
+    Bau(Art),
+    /// A feast with players from outside. Can be had again and again.
+    Kirchweih,
+}
+impl Art {
+    /// In the order in which they come to somebody's mind.
+    pub const VORHABEN: [Art; 3] = [Brunnenhaus, Glockenturm, Marktkreuz];
+    pub fn vorhaben(self) -> bool {
+        Self::VORHABEN.contains(&self) || self == Stadtkirche
+    }
+    /// Thalers for the master who can do it. The goods are ours to carry.
+    pub fn taler(self) -> i32 {
+        match self {
+            Brunnenhaus => 90,
+            Glockenturm => 200,
+            Marktkreuz => 280,
+            Stadtkirche => crate::kirche::GRUNDSTEIN,
+            _ => 0,
+        }
+    }
+}
+impl Welt {
+    /// Stands and does its work.
+    pub fn hat(&self, art: Art) -> bool {
+        self.bauten.iter().any(|b| b.art == art && b.fertig() && !b.abriss)
+    }
+    pub fn vorhaben_fertig(&self) -> usize {
+        Art::VORHABEN.into_iter().filter(|a| self.hat(*a)).count()
+    }
+    /// What is on offer, never more than two at once and none before the village has got over its first worries.
+    pub fn vorhaben(&self) -> Vec<Vorhaben> {
+        if self.rang < Rang::Dorf {
+            return vec![];
+        }
+        let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
+        // One thing after the other: the next comes up when the one before is being built.
+        let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 3 };
+        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
+        // The big one, for a town that can afford to begin what it will not finish this year.
+        if self.rang >= Rang::Stadt && !da(Stadtkirche) {
+            v.push(Vorhaben::Bau(Stadtkirche));
+        }
+        if v.len() < 2 && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
+            v.push(Vorhaben::Kirchweih);
+        }
+        v
+    }
+    pub fn vorhaben_preis(&self, v: Vorhaben) -> i32 {
+        match v {
+            Vorhaben::Bau(a) => a.taler(),
+            // The more people, the more players, and the more that gets broken.
+            Vorhaben::Kirchweih => 40 + self.einwohner() as i32,
+        }
+    }
+    fn kirchweih_geht(&self) -> bool {
+        let letzte = self.plaene.kirchweih;
+        self.jahreszeit() != 3 && !self.fest_steht_an() && self.fest <= 0. && (letzte == 0 || self.tag() + 1 >= letzte + RUHE)
+    }
+    pub(crate) fn kirchweih(&mut self) -> bool {
+        let preis = self.vorhaben_preis(Vorhaben::Kirchweih);
+        if !self.vorhaben().contains(&Vorhaben::Kirchweih) || preis > self.taler {
+            return false;
+        }
+        self.taler -= preis;
+        self.plaene.kirchweih = self.tag() + 1;
+        self.feste_feiern(crate::fest::Anlass::Kirchweih);
+        self.nachbar_einladen();
+        true
+    }
+    /// Good places for it: close to the market, looking at it, not all on one spot.
+    pub fn vorhabenplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
+        if art == Stadtkirche {
+            return self.kirchenplaetze();
+        }
+        let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).unwrap_or(&self.bauten[0]).ort;
+        let mut v: Vec<(Ort, f32)> = vec![];
+        // Behind the wall first, outside only when there is no room.
+        for (k, drinnen) in (0..260).map(|k| (k, true)).chain((0..260).map(|k| (k, false))) {
+            let (w, r) = (k as f32 * 2.399, 11. + (k as f32).sqrt() * 1.6);
+            let o = [m[0] + r * w.sin(), m[1] + r * w.cos()];
+            let dreh = (m[0] - o[0]).atan2(m[1] - o[1]);
+            if drinnen && self.ring.zu && !self.drinnen(o) {
+                continue;
+            }
+            if v.iter().all(|p| abstand(p.0, o) > 12.) && self.pruefe(art, o, dreh).is_ok() {
+                v.push((o, dreh));
+                if v.len() == 4 {
+                    break;
+                }
+            }
+        }
+        v
+    }
+    /// Once an hour by day: somebody has an idea, as soon as the purse is not laughing at it.
+    pub(crate) fn vorhaben_stunde(&mut self, h: u32) {
+        if !(8..18).contains(&h) {
+            return;
+        }
+        for v in self.vorhaben() {
+            if let Vorhaben::Bau(a) = v
+                && !self.plaene.gesagt.contains(&a)
+                && self.taler >= if a == Stadtkirche { 4 * a.taler() } else { a.taler() / 2 }
+            {
+                self.plaene.gesagt.push(a);
+                let ort = self.bauten[0].tuer();
+                self.melde(Was::Vorhaben(a), ort);
+            }
+        }
+    }
+    /// Nothing done yet: the master gives the money back, if with a sigh.
+    pub(crate) fn vorhaben_zurueck(&mut self, id: u32) {
+        if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.stufe == 0 && b.fortschritt <= 0. && !b.abriss) {
+            self.taler += b.art.taler();
+        }
+    }
+}
