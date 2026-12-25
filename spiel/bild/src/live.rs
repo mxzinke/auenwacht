@@ -186,6 +186,13 @@ impl Spiel {
                 }
                 self.live_kamera();
             }
+            // The way it looks when somebody starts it for the first time.
+            "titel" => {
+                if let Ok(w) = Welt::laden(&FileAccess::get_file_as_string("res://titel.json").to_string()) {
+                    self.beginne(w);
+                    (self.blatt, self.schaustadt) = (Some(tafel::Blatt::Titel), true);
+                }
+            }
             // Everything a game needs to go on where it was, for a new start with a new library.
             "merke" => {
                 let Some(t) = &self.teile else { return true };
