@@ -670,7 +670,9 @@ impl INode3D for Spiel {
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         drop(p);
         let p = profil::teil("Aufbau");
-        t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
+        let bande = t.truppe.feuer(&self.welt);
+        t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
+        t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
         drop(p);
@@ -1191,6 +1193,13 @@ impl Spiel {
                     (self.blatt, self.wahl) = (None, Wahl::Nichts);
                     self.weglegen();
                     if let Some(t) = &mut self.teile {
+                        t.kamera.springe(o[0], o[1]);
+                    }
+                }
+                // The panel stays open, there is still something to decide on it.
+                Wunsch::Zeig(o) => {
+                    if let Some(t) = &mut self.teile {
+                        let o = t.truppe.feuer(&self.welt).map(|f| f.0).filter(|f| abstand(*f, o) < 20.).unwrap_or(o);
                         t.kamera.springe(o[0], o[1]);
                     }
                 }

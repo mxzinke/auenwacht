@@ -83,6 +83,8 @@ pub enum Wunsch {
     Blatt(Option<Blatt>),
     Tempo(f32),
     Hin(Ort),
+    /// There as well, but the panel stays.
+    Zeig(Ort),
     /// There and close, onto a crowd.
     Nah(Ort),
     Schwenk(Ort),
@@ -2846,7 +2848,7 @@ impl Werk {
             K::Raeuber(ort, n) => {
                 z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber"));
                 z.add_child(&self.text(&format!("{n}"), 21, false));
-                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Hin(*ort)));
+                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Zeig(*ort)));
                 z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
                 if welt.vorsorge_moeglich() || welt.vorsorge.is_some() {
                     use regeln::truppe::Vorsorge as V;

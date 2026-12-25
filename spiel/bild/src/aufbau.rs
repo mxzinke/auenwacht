@@ -189,7 +189,7 @@ fn uebergang(b: &Bruecke) -> Was {
     };
     Was::Bruecke(art, (b.lang() * 10.).round() as u16, ((b.hoch[1] - b.hoch[0]) * 100.).round() as i16)
 }
-fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
+fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, Soll)> {
     let mut v = vec![];
     for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau()) {
         let ort = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
@@ -284,10 +284,18 @@ fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
         for (k, w) in welt.lagerstaemme(b.start).into_iter().enumerate() {
             um(1 + k as u64, Zier::Sitzstamm, w, regeln::kampf::STAMMKREIS);
         }
-        for (k, w) in [1.6f32, 3.7, 5.7].into_iter().enumerate().take(1 + b.koepfe as usize / 2) {
-            um(4 + k as u64, Zier::Zelt, w, 5.1);
+        for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(1 + b.koepfe as usize / 2) {
+            um(4 + k as u64, Zier::Zelt, w, regeln::kampf::ZELTKREIS);
         }
         um(8, Zier::Beutehaufen, 4.7, 4.4);
+    }
+    // Those who mean to come tonight have only a fire and two logs.
+    if let Some((o, _)) = bande {
+        her(12 << 40, Was::Zier(Zier::Lagerfeuer), 0, o, 0., 6., 1.);
+        for (k, w) in welt.lagerstaemme(o).into_iter().enumerate() {
+            let r = regeln::kampf::STAMMKREIS;
+            her(12 << 40 | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, [o[0] + r * w.sin(), o[1] + r * w.cos()], w + std::f32::consts::PI, 5., 1.);
+        }
     }
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
@@ -430,7 +438,7 @@ impl Aufbauten {
         self.wurzel.add_child(&k);
         Stueck { was: s.was, ort: s.ort, knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, abend: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, tempo: f32, dt: f32) {
         self.takt -= dt;
         self.zeit += dt;
         if self.takt <= 0. {
@@ -444,7 +452,7 @@ impl Aufbauten {
                 self.zierde_takt = 12.;
                 self.zierde = welt.zierde();
             }
-            for (id, s) in soll(welt, &self.zierde) {
+            for (id, s) in soll(welt, &self.zierde, bande) {
                 let id = match s.was {
                     // The trail over a ford shifts a little from day to day, the stones do not.
                     Was::Bruecke(art, dm, _) => self

@@ -33,6 +33,8 @@ pub struct Truppe {
     zeit: f32,
     beutel: HashMap<u32, Beutel>,
     funkeln: Gd<Texture2D>,
+    /// Where the band sits tonight before it comes, and the place in the rules it was found for.
+    feuer: Option<(Ort, Ort)>,
 }
 /// A purse in the grass and the glint on its coins.
 struct Beutel {
@@ -70,7 +72,7 @@ impl Truppe {
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
-        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln() }
+        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), feuer: None }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         self.zeit += dt;
@@ -126,6 +128,14 @@ impl Truppe {
             b.glanz.set_rotation(Vector3::new(0., 0., zeit));
             b.glanz.set_modulate(Color::from_rgba(1., 0.93, 0.7, auf * (0.95 - 0.35 * nacht)));
         }
+    }
+    /// The band that comes tonight sits at its fire, for those who have heard of it.
+    pub fn feuer(&mut self, welt: &Welt) -> Option<(Ort, u16)> {
+        let start = lagert(welt)?;
+        if self.feuer.is_none_or(|f| f.0 != start.0) {
+            self.feuer = Some((start.0, feuerstelle(welt, start.0)));
+        }
+        self.feuer.map(|f| (f.1, start.1))
     }
     fn leuchten(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         let mut quellen: HashMap<u32, Quelle> = HashMap::new();
@@ -211,6 +221,28 @@ impl Truppe {
             da
         });
     }
+}
+/// Who is coming tonight, if the village has got wind of it: from six on they sit at the edge of the valley.
+fn lagert(welt: &Welt) -> Option<(Ort, u16)> {
+    let v = welt.vorhaben.as_ref().filter(|v| v.koepfe > 0 && welt.stunde() >= 18.)?;
+    matches!(welt.gehoertes().or(welt.getuschel())?.was, regeln::nacht::Klatsch::Raeuber(..)).then_some((v.start, v.koepfe))
+}
+/// Nobody makes a fire on the road one is to come along. Near by, where there is room, and as many trees around as can be.
+fn feuerstelle(welt: &Welt, start: Ort) -> Ort {
+    let baeume: Vec<Ort> = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, start) < 24.).map(|b| b.ort).collect();
+    let wert = |o: Ort| {
+        let rund = |r: f32, n: usize| (0..n).map(move |k| k as f32 * std::f32::consts::TAU / n as f32).map(move |w| [o[0] + r * w.sin(), o[1] + r * w.cos()]);
+        let platz = [o].into_iter().chain(rund(1.2, 6)).chain(rund(2.6, 10)).all(|p| welt.karte_frei(p) && welt.strasse_frei(p).is_ok() && welt.land.fest(p) == 0);
+        let eben = rund(2.4, 8).map(|p| (welt.land.y(p) - welt.land.y(o)).abs()).fold(0., f32::max);
+        let nah = baeume.iter().map(|b| abstand(*b, o)).fold(99., f32::min);
+        (platz && eben < 0.5 && nah > 2.9).then(|| baeume.iter().filter(|b| abstand(**b, o) < 9.).count() as f32 - 0.35 * abstand(o, start) - 3. * eben)
+    };
+    (0..140)
+        .map(|k| (k as f32 * 2.4, 1.25 * (k as f32).sqrt()))
+        .map(|(w, r)| [start[0] + r * w.sin(), start[1] + r * w.cos()])
+        .filter_map(|o| Some((wert(o)?, o)))
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(start, |x| x.1)
 }
 /// A star of light with four thin rays.
 fn funkeln() -> Gd<Texture2D> {
