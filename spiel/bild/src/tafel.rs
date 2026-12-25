@@ -2957,13 +2957,18 @@ impl Werk {
         let k = welt.kerben[w as usize];
         let mut z = self.zeile(5);
         let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
-        z.add_child(&self.knopf(
+        let mut stand = self.knopf(
             bild("knopf", "markt"),
             34.,
             k.is_some(),
             if k.is_some() { "Nicht mehr verkaufen" } else { "Verkaufen, was übrig ist" },
             setze(if k.is_some() { None } else { Some((welt.ziel(w) as u16).max(4)) }),
-        ));
+        );
+        // A dark stall: none of it goes to market.
+        if k.is_none() {
+            stand.set_modulate(Color::from_rgb(0.62, 0.6, 0.58));
+        }
+        z.add_child(&stand);
         match k {
             Some(k) => {
                 z.add_child(&self.klein("−", setze(Some(k.saturating_sub(5)))));
@@ -2973,7 +2978,7 @@ impl Werk {
                 z.add_child(&l);
                 z.add_child(&self.klein("+", setze(Some(k + 5))));
             }
-            None => z.add_child(&self.text("bleibt hier", 16, false)),
+            None => {}
         }
         s.add_child(&z);
         r.add_child(&s);
