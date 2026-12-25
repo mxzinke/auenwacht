@@ -1434,10 +1434,11 @@ impl Spiel {
                     self.base().get_tree().quit();
                 }
                 Wunsch::Gruppe(g) => {
-                    self.gruppe = g;
-                    if g.is_some_and(|g| !tafel::passt_ins_fach(self.modus, g)) {
-                        self.weglegen();
+                    match g.and_then(|g| tafel::vorwahl(&self.welt, g)) {
+                        Some(m) => self.post.borrow_mut().push(Wunsch::Modus(m)),
+                        None => self.weglegen(),
                     }
+                    self.gruppe = g;
                 }
                 Wunsch::Nachlese => {
                     if let Some(t) = &mut self.teile {
@@ -1727,8 +1728,8 @@ impl Spiel {
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             Modus::Schau if self.schild.is_some_and(|s| (s - self.maus).length() < 40.) => ("schwert", 3., 3.),
-            // With a guard chosen, a robber under the mouse is somebody to go for.
-            Modus::Schau | Modus::Wache if self.welt.gefecht() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
+            // A robber under the mouse is somebody to go for.
+            Modus::Schau if self.welt.gefecht() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
         self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {

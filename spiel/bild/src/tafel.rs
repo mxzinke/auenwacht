@@ -242,6 +242,12 @@ pub fn passt_ins_fach(m: Modus, g: usize) -> bool {
         _ => false,
     }
 }
+/// What the hand takes up when a row opens: the trade that is new, else the first. A build button always gives a tool.
+pub fn vorwahl(welt: &Welt, g: usize) -> Option<Modus> {
+    let neu = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).next_back();
+    let frisch = neu.filter(|a| GRUPPEN[g].contains(a) && !welt.bauten.iter().any(|b| b.art == *a));
+    frisch.or_else(|| GRUPPEN[g].iter().copied().find(|a| welt.erlaubt(*a))).map(werkzeug)
+}
 /// The build bar when it has grown: what belongs together.
 /// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
 const GRUPPEN: [&[Art]; 8] = [
@@ -2888,7 +2894,7 @@ impl Werk {
         let mut z = self.zeile(8);
         let (ordner, name) = anliegen(x.was);
         z.add_child(&self.bild(bild(ordner, &name), 42., texte::bitte(x.was)));
-        z.add_child(&self.bild(bild("lage", "wartet"), 24., if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
+        z.add_child(&self.bild(if offen { bild("lage", "wartet") } else { bild("grund", "wort") }, 24., if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
         z.add_child(&self.zahl(&format!("{rest} h"), 17, false, if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
         z.add_child(&self.luft());
         if offen {
