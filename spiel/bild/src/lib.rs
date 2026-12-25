@@ -311,7 +311,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
             continue;
         }
         let d = blickrichtung(welt, p);
-        if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, folgt)) {
+        if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, d, folgt)) {
             gut.push((p, d));
             if gut.len() == 3 {
                 break;

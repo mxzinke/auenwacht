@@ -20,11 +20,12 @@ void vertex(){
         eng=max(eng,max(max(hof.r,hof.b*4.),max(bau.r,max(bau.g,bau.a*5.))));
     }
     if(eng>.5) VERTEX=fuss;
-    UV.y=dot(VERTEX.xz,normalize(MODEL_MATRIX[0].xz))*.48;
+    if(UV.x>-7.) UV.y=dot(VERTEX.xz,normalize(MODEL_MATRIX[0].xz))*.48;
 }
 void fragment(){
     SPECULAR=0.;
-    vec3 rinde=COLOR.rgb*(.54+texture(borke,UV).r*1.5);
+    // Below -7 lies bare wood: -9 is the heart, -8 the rim, rings between.
+    vec3 rinde=UV.x<-7. ? COLOR.rgb*(.84+.16*sin((UV.x+9.)*44.)) : COLOR.rgb*(.54+texture(borke,UV).r*1.5);
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     ALBEDO=mond(mix(rinde,schneeton(),smoothstep(.31,.87,oben)*schnee));
     ROUGHNESS=1.;

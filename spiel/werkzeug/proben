@@ -4,6 +4,8 @@
 #              proben WORT …    nur Tests, deren Name eines der Wörter enthält (auch dorf:: für eine ganze Datei)
 #              proben zeiten    alle, danach die Dauer je Test, längste zuerst
 hier=$(cd "$(dirname "$0")" && pwd); cd "$hier/.." || exit 1
+# Ist ein Leihserver eingerichtet, rechnet er. Antwortet er nicht (3), geht es hier weiter.
+if [ -z "$HIER" ] && [ -s "$HOME/.config/auenwacht/fern" ]; then "$hier/fern" werkzeug/proben "$@"; g=$?; [ $g = 3 ] || exit $g; fi
 exec 8>&2
 export PATH=$HOME/.cargo/bin:$PATH
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-ziel/$(basename "$(git rev-parse --show-toplevel)")}

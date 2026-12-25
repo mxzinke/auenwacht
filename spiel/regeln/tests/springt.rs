@@ -68,7 +68,10 @@ fn keine_ware_springt() {
                     // What somebody holds all at once was made just now, or it is gone from a place in reach.
                     if n.2.is_none() && n.1[g] > a.1[g] && w.buch.rein[g] == rein[g] {
                         let fort = |i: &(u8, u32), v: &(Ort, [u16; WAREN], Option<usize>)| v.1[g] > neu.get(i).map_or(0, |x| x.1[g]) && reicht(&w, v, n.0, Ware::ALLE[g]);
-                        if !alt.iter().any(|(i, v)| i != id && fort(i, v)) {
+                        // One sets it down in the very step the other lifts it: through the store that both reach.
+                        let durch = |v: &(Ort, [u16; WAREN], Option<usize>)| w.bauten.iter().any(|b| b.drin(v.0, griff(Ware::ALLE[g])) && b.drin(n.0, griff(Ware::ALLE[g])));
+                        let gab = |i: &(u8, u32), v: &(Ort, [u16; WAREN], Option<usize>)| i.0 != 0 && v.1[g] > neu.get(i).map_or(0, |x| x.1[g]) && durch(v);
+                        if !alt.iter().any(|(i, v)| i != id && (fort(i, v) || gab(i, v))) {
                             alle.push(format!("Saat {saat} Tag {} {:.1} h: {} aus dem Nichts bei {id:?}, fort bei {:?}", w.tag(), w.stunde(), Ware::ALLE[g].name(), alt.iter().filter(|(i, v)| v.1[g] > neu.get(i).map_or(0, |x| x.1[g])).map(|(i, v)| (i, v.2.map(|k| w.bauten[k].art.name()), abstand(v.0, n.0))).collect::<Vec<_>>()));
                         }
                     }

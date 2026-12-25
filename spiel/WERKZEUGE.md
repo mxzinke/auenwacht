@@ -13,6 +13,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
 | `bau`, `bau check` | Baut oder prüft das Spiel |
 | `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
+| `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |

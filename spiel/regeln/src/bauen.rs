@@ -717,12 +717,16 @@ impl Welt {
     }
     /// The ground alone, whether somebody knows how to build it yet or not.
     fn grund_passt(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
+        self.grund_passt_mit(art, ort, dreh, None)
+    }
+    /// The same, as if one more house already stood there.
+    fn grund_passt_mit(&self, art: Art, ort: Ort, dreh: f32, dazu: Option<&Bau>) -> Result<Option<u32>, Nein> {
         let plan = art.plan();
         let probe = Bau { ort, dreh, ..self.leer(art) };
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
         let weite = |m: [f32; 2]| crate::laenge(m[0], m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
-        let nahe: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
+        let nahe: Vec<&Bau> = self.bauten.iter().chain(dazu).filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
         let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
         // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
         let flach = |a: Art| matches!(a, Acker | Weide | Weg | Marktplatz);
@@ -853,18 +857,21 @@ impl Welt {
             Land::feld(p).is_some() && self.land.ist_fels(p) && self.land.gebiete[self.land.gebiet(p)].eigen
         })
     }
-    /// Would this find a place beside a house put up here? Only its own slope and ground count.
-    pub fn taugt(&self, haus: Art, ort: Ort, art: Art) -> bool {
-        let (weit, plan) = (|a: Art| crate::laenge(a.plan().mass[0], a.plan().mass[1]) / 2., art.plan());
-        let frei = weit(haus) + weit(art) + 0.5;
-        (0..500).any(|k| {
-            let (r, a) = (frei + (k as f32 / 500.).sqrt() * (plan.weit - 4. - frei).max(0.), k as f32 * 2.399);
-            let o = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
-            let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
-            let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+    /// Would this find a place beside a house put up here? The same search as `ringsum`, with the house already standing.
+    pub fn taugt(&self, haus: Art, ort: Ort, dreh: f32, art: Art) -> bool {
+        let steht = Bau { ort, dreh, ..self.leer(haus) };
+        (0..700).any(|k| {
+            let (o, hang) = self.rundum(art, ort, k);
             // The house itself is not there yet, so nothing is near enough.
-            matches!(self.grund_passt(art, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
+            [hang, hang + 0.6].iter().any(|&d| matches!(self.grund_passt_mit(art, o, d, Some(&steht)), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)))
         })
+    }
+    /// The places tried around a house, and which way each slopes.
+    fn rundum(&self, art: Art, um: Ort, k: usize) -> (Ort, f32) {
+        let (r, a) = (6. + (k as f32 / 700.).sqrt() * (art.plan().weit - 4.), k as f32 * 2.399);
+        let o = [um[0] + r * a.sin(), um[1] + r * a.cos()];
+        let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
+        (o, (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.)))
     }
     /// A vein on our own land is worth nothing where no mine can stand: it moves on until there is room for one.
     pub(crate) fn adern_erreichbar(&mut self) {
@@ -900,14 +907,11 @@ impl Welt {
     fn ringsum(&self, art: Art, b: &Bau, anzahl: usize, aus: &mut Vec<(Ort, f32)>) {
         let abst = art.plan().mass[0].max(art.plan().mass[1]) + 1.;
         for k in 0..700 {
-            let (r, a) = (6. + (k as f32 / 700.).sqrt() * (art.plan().weit - 4.), k as f32 * 2.399);
-            let o = [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()];
+            // Quarry and mine open downhill, fields lie along the slope.
+            let (o, hang) = self.rundum(art, b.ort, k);
             if aus.iter().any(|p| abstand(p.0, o) < abst) {
                 continue;
             }
-            // Quarry and mine open downhill, fields lie along the slope.
-            let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
-            let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
             for d in if matches!(art, Steinbruch | Stollen) { [hang, hang + 0.6] } else { [b.dreh, hang] } {
                 if self.pruefe(art, o, d) == Ok(Some(b.id)) {
                     aus.push((o, d));

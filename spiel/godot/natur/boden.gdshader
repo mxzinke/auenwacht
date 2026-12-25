@@ -236,7 +236,7 @@ void fragment(){
     }
     c *= 1.-nass*(.20+.18*korn.r)*(.59+.41*tageslicht);
     if (jahresgang>.48 || weg.b>.30) {
-        vec4 streuung=textureGrad(streu,UV*.154,du*.154,dv*.154);
+        vec4 streuung=textureGrad(streu,UV*.27,du*.27,dv*.27);
         float herbstlaub=smoothstep(.495,.63,jahresgang);
         float laub=herbstlaub*smoothstep(.10,.42,weg.b+.10*rand);
         float ton_laub=streuung.b;

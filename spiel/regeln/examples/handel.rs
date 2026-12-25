@@ -81,7 +81,7 @@ fn lauf(saat: u64, tage: u32, handel: bool) -> Dorf {
                 gemacht_alt = w.geschichte.gemacht;
                 (ein_alt, aus_alt, erloest_alt) = (ein, aus, d.erloest);
             }
-            if h == 21 { d.kaeufe.push(w.geschichte.marktkauf - kauf); d.leer &= w.staende.is_empty(); }
+            if h == 21 { d.kaeufe.push(w.geschichte.marktkauf - kauf); d.leer &= !w.staende.iter().any(|s| s.da); }
         }
     }
     (d.leute, d.rang, d.froh, d.tot, d.taler) = (w.einwohner(), w.rang, w.frohe(), w.geschichte.tote, w.taler);

@@ -899,7 +899,19 @@ impl Haeuser {
             self.vorschau = Some((art, k, m));
         }
         let (_, k, m) = self.vorschau.as_mut().unwrap();
-        k.set_transform(lage(ort, boden(welt, art, ort, dreh), dreh));
+        let null = boden(welt, art, ort, dreh);
+        k.set_transform(lage(ort, null, dreh));
+        // Its fence already goes up and down with the ground.
+        let mass = if matches!(art, Art::Acker | Art::Weide) { art.plan().mass } else { [0.; 2] };
+        if mass[0] > 0. {
+            let (s, c) = dreh.sin_cos();
+            let hoch = |i: usize| {
+                let (x, z) = (mass[0] * ((i % 9) as f32 / 8. - 0.5), mass[1] * ((i / 9) as f32 / 8. - 0.5));
+                welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]) - null
+            };
+            m.set_shader_parameter("hoehe", &PackedFloat32Array::from_iter((0..81).map(hoch)).to_variant());
+        }
+        m.set_shader_parameter("mass", &Vector2::new(mass[0], mass[1]).to_variant());
         let c = if gut { Color::from_rgba(0.55, 0.85, 0.42, 0.5) } else { Color::from_rgba(0.9, 0.25, 0.16, 0.5) };
         m.set_shader_parameter("farbe", &c.to_variant());
     }
