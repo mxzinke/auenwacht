@@ -270,3 +270,35 @@ fn neue_familien_kommen_mit_dem_markt() {
     }
     assert!(klein > 3 && gross > 3, "{klein} vorher, {gross} nachher");
 }
+
+/// Both work far out, the store is full of wood: nobody freezes for want of a free hand.
+#[test]
+fn neben_vollem_holzlager_friert_niemand() {
+    let mut w = Welt::neu(3);
+    w.ohne_vorfaelle = true;
+    w.zeit = (12. + 7. / 24.) * TAG as f64;
+    let haus = w.stelle_hin(Art::Wohnhaus, [-22., 12.], 0.);
+    let h = w.haushalte[0].id;
+    w.haushalte[0].haus = Some(haus);
+    let bruch = w.stelle_hin(Art::Steinbruch, [42., 12.], 0.);
+    w.befehl(Befehl::Betrieb(bruch, bauen::Betrieb::Immer)).unwrap();
+    for m in w.leute.iter_mut().filter(|m| m.haushalt == h && m.wer != Wer::Kind) {
+        m.arbeit = Some(bruch);
+    }
+    let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
+    for (x, n) in [(Ware::Brennholz, 60), (Ware::Fisch, 60)] {
+        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    let ofen = |w: &Welt| w.haushalt(h).unwrap().glut + w.bau(haus).unwrap().lager.waerme() as f32;
+    while w.zeit < (12. + 8.5 / 24.) * TAG as f64 {
+        w.schritt();
+    }
+    let da = std::mem::take(&mut w.bau_mut(haus).unwrap().lager[Ware::Brennholz]);
+    w.buch.raus[Ware::Brennholz as usize] += da as i64;
+    w.haushalte[0].glut = 0.;
+    while w.zeit < (12. + 14. / 24.) * TAG as f64 && ofen(&w) == 0. {
+        w.schritt();
+    }
+    assert!(ofen(&w) > 0., "um {:.1} Uhr noch kein Holz im Haus, im Dorf {}", w.stunde(), w.bestand(Ware::Brennholz));
+}
