@@ -148,7 +148,9 @@ impl Welt {
         };
         let start = self.karte.nah(wo).map(crate::Land::ort).filter(|&o| !self.drinnen(o)).unwrap_or_else(|| self.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
-        self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
+        if self.vorhaben.is_none() {
+            self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
+        }
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
         if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen) {
             self.vorhaben = Some(Vorhaben { start, koepfe: 0, frueh: false });

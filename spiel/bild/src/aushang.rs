@@ -111,10 +111,9 @@ impl Aushang {
                 z.rest = 0.6;
             }
         }
-        if nah || verdeckt || self.nachlese.is_some() {
-            return;
-        }
-        for z in &mut self.offen {
+        // What has been read goes even while the mouse still lies on it.
+        let steht = nah || verdeckt || self.nachlese.is_some();
+        for z in self.offen.iter_mut().filter(|z| !steht || z.rest <= 0.6) {
             z.rest -= dt;
             if let Some(k) = z.platz {
                 let puls = if z.rang == Rang::Gefahr { 1.12 + 0.2 * (z.rest * 5.).sin() } else { 1. };
@@ -166,8 +165,15 @@ impl Aushang {
                 None => self.offen.push(Zettelchen { rang: Rang::Frage, frage: Some(*wer), was: vec![(m.clone(), 1)], rest: f32::MAX, platz: None }),
             }
         }
+        // Nobody warns of those who are gone.
+        let vorbei = |w: &Was| match w {
+            Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
+            Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),
+            _ => false,
+        };
+        self.offen.retain(|z| z.rest > 0. && !vorbei(&z.was[0].0.was));
         if !nah {
-            self.offen.retain(|z| z.frage.map_or(z.rest > 0., |f| fragen.iter().any(|x| x.0 == f)));
+            self.offen.retain(|z| z.frage.is_none_or(|f| fragen.iter().any(|x| x.0 == f)));
         }
         // As many places as fit below the steward.
         let da = ((frei / (HOCH * SCHRIFT.get())) as usize).clamp(1, PLAETZE);
