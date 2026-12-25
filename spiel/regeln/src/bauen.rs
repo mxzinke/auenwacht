@@ -354,10 +354,11 @@ impl Bau {
     }
     /// Up the steps, an arm's length from the leaf, and where to look from there.
     pub(crate) fn klopfplatz(&self) -> [Ort; 2] {
-        let (t, (s, c)) = (self.tuer(), self.dreh.sin_cos());
-        let vor = (t[0] - self.ort[0]) * s + (t[1] - self.ort[1]) * c - self.mass()[1] / 2. - 0.34;
-        // The right fist meets the middle of the door.
-        [vor, vor + 4.].map(|d| [t[0] - d * s - 0.25 * c, t[1] - d * c + 0.25 * s])
+        // How far out the leaf hangs, and the fist from the shoulder.
+        const BLATT: [f32; 8] = [3.95, 4.11, 4.37, 4.04, 4.29, 3.97, 4.22, 4.29];
+        let k = ((self.saat % 8 * 7919 + self.art as u64) % 8) as usize;
+        let x = if k == 2 { 1.29 } else { -1.21 } - 0.19;
+        [BLATT[k] + 0.58, 0.].map(|z| self.welt([x, z]))
     }
     /// On the square every good has its own spot along two edges, and the way it lies there. It stays free if there is none.
     /// Before a dwelling each has its own place in the row beside the door, so nothing jumps when something is added.
