@@ -72,6 +72,14 @@ pub struct Land {
     pub laeufe: Vec<Vec<[f32; 4]>>,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
+    /// Once grown they stay for good.
+    #[serde(default)]
+    pub buesche: Vec<crate::dickicht::Busch>,
+    /// Which of the bushes left were trodden down when somebody last looked, for the same reason as the costs of the map.
+    #[serde(default)]
+    pub(crate) zertreten: Vec<u32>,
+    #[serde(skip)]
+    pub(crate) dickicht: crate::dickicht::Dickicht,
     /// Which of the valleys this is.
     #[serde(default)]
     pub tal: u8,
@@ -252,7 +260,7 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], buesche: vec![], zertreten: vec![], dickicht: Default::default(), tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
         if land.tal == 2 {
             land.graben();
         }

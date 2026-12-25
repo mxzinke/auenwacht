@@ -6,6 +6,7 @@ mod begegnen;
 mod dorf;
 mod eis;
 mod fest;
+mod gedraenge;
 mod gefahr;
 mod geschichten;
 mod handelsdorf;
@@ -20,6 +21,7 @@ mod springt;
 mod stille;
 mod strasse;
 mod vorfall;
+mod werkplaetze;
 mod winter;
 mod wochenmarkt;
 
