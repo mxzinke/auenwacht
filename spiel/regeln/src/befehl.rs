@@ -60,6 +60,10 @@ pub enum Befehl {
     Schuerfen(u32),
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),
+    /// These guards go for this robber.
+    Greif(Vec<u32>, u32),
+    /// What the village does before the band comes.
+    Vorsorge(crate::truppe::Vorsorge),
     Fest,
     /// Listens to what is whispered at the tavern.
     Zuhoeren,
@@ -202,6 +206,16 @@ impl Welt {
                 }
             }
             Befehl::Wache(ids, ort) => self.wache_senden(&ids, ort),
+            Befehl::Greif(ids, ziel) => {
+                if !self.greife_an(&ids, ziel) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Vorsorge(was) => {
+                if !self.vorsorgen(was) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Fest => {
                 // A barrel of wine for everybody.
                 if self.bestand(Ware::Wein) == 0 || self.feier.is_some() || self.fest > 0. {
@@ -229,7 +243,7 @@ impl Welt {
                 }
             }
             Befehl::Haltet(id) => {
-                if !self.haltet_den_dieb(id) {
+                if !self.haltet_ihn(id) {
                     return Err(Nein::Gesperrt);
                 }
             }

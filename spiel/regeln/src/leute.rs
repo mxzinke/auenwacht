@@ -200,6 +200,16 @@ pub enum Wirkung {
     /// Too much wall for too few robbers.
     Abzug,
     Flicken(u32),
+    /// A blade from the side, into this one.
+    Stoss(u32),
+    /// The load goes behind a bush, there is more where that came from.
+    Beiseite,
+    /// A hand in the chest of the lord.
+    Truhe,
+    /// Picks up this purse.
+    Beutel(u32),
+    /// An afternoon at the straw man.
+    Uebung,
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// This hole at this stage is open for today.
@@ -316,6 +326,31 @@ pub struct Mensch {
     pub schlaf: bool,
     /// Where the guard was sent.
     pub posten: Option<Ort>,
+    /// Whom the guard was sent after.
+    #[serde(default)]
+    pub ziel: Option<u32>,
+    /// Hours in bed until a wound has closed.
+    #[serde(default)]
+    pub wund: u8,
+    /// Seconds in which nobody gets hold of them, because they have just torn themselves away.
+    #[serde(default)]
+    pub loest: f32,
+    /// On the way to where the lord has sent them: first there, then fight.
+    #[serde(default)]
+    pub marsch: bool,
+    /// Afternoons at the straw man, and the day of the last one, counted from one.
+    #[serde(default)]
+    pub geuebt: u8,
+    #[serde(default)]
+    pub uebung: u32,
+    /// Raids they have come through sword in hand.
+    #[serde(default)]
+    pub siege: u8,
+    #[serde(default)]
+    pub gekaempft: bool,
+    /// Takes up a pitchfork when the horn blows this night: 0 for no.
+    #[serde(default)]
+    pub miliz: u32,
     /// 0 on the ground, 1 on top of the wall, in between on a ladder.
     #[serde(default)]
     pub hoch: f32,
@@ -778,6 +813,8 @@ impl Welt {
         }
         if m.krank {
             v *= 0.5;
+        } else if m.wund > 0 {
+            v *= 0.72;
         }
         if !rennt && dieb {
             v = 0.95;
@@ -1289,6 +1326,14 @@ impl Welt {
             }
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
+            Wirkung::Stoss(z) => self.stoss(m, z),
+            Wirkung::Beiseite => self.beiseite(m),
+            Wirkung::Truhe => self.truhe_auf(m),
+            Wirkung::Beutel(id) => self.beutel_auf(id, m.ort),
+            Wirkung::Uebung => {
+                m.geuebt = (m.geuebt + 1).min(crate::truppe::GEUEBT);
+                m.uebung = self.tag() + 1;
+            }
             Wirkung::Zapfen(id) => {
                 if let Some(b) = self.bau_mut(id).filter(|b| b.lager[Bier] > 0) {
                     b.lager[Bier] -= 1;
@@ -1420,7 +1465,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
-        if m.krank {
+        if m.krank || m.wund > 0 {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
@@ -1848,7 +1893,7 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) || self.wrack_plan(m, p) {
+        if self.flicken(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
@@ -2576,7 +2621,7 @@ impl Mensch {
         self.pfad.len() == 1 && self.stau > 70
     }
     pub fn tauglich(&self) -> bool {
-        self.wer != Wer::Kind && self.tot.is_none() && !self.krank && !self.fort
+        self.wer != Wer::Kind && self.tot.is_none() && !self.krank && self.wund == 0 && !self.fort
     }
 }
 pub(crate) fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
@@ -2626,8 +2671,17 @@ impl Welt {
             })
             .unwrap_or(m.blick);
         let grab = if m.rolle == Rolle::Dorf {
-            let k = self.graeber.len() as f32;
-            self.bauten[0].welt([-11. + (k % 9.) * 1.5, -17. - (k / 9.).floor() * 2.6])
+            // Nobody is buried in a rock, under a trunk or on top of somebody else.
+            let platz = |k: u32| self.bauten[0].welt([-11. + (k % 9) as f32 * 1.5, -17. - (k / 9) as f32 * 2.6]);
+            let gut = |o: &Ort| {
+                let [x, z] = *o;
+                [[x, z], [x + 0.6, z], [x - 0.6, z], [x, z + 1.], [x, z - 1.]].iter().all(|&p| !self.land.ist_fels(p) && !self.land.nass(p))
+                    && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, *o) < 1.2)
+                    && !self.bauten.iter().any(|b| b.drin(*o, 0.8))
+                    && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
+            };
+            let k = self.graeber.len() as u32;
+            (0..90).map(platz).find(gut).unwrap_or_else(|| platz(k))
         } else {
             self.bauten[0].welt([11. + (m.id % 5) as f32 * 1.5, -17. - (m.id / 5 % 3) as f32 * 2.6])
         };

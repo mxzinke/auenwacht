@@ -593,7 +593,7 @@ impl Welt {
                 let p = probe.welt([-w + 2. * w * i as f32 / a as f32, -t + 2. * t * j as f32 / b as f32]);
                 let y = fuss(p)?;
                 (tief, hoch) = (tief.min(y), hoch.max(y));
-                nass += (y < 0.2) as i32;
+                nass += (y < 0.2 || self.land.im_bach(p)) as i32;
                 fels += self.land.ist_fels(p) as i32;
                 n += 1;
             }
@@ -624,6 +624,11 @@ impl Welt {
                 !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
             }).count() < 4 => return Err(Nein::Belegt),
             Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
+            // The rails and the heap need dry ground before the mouth.
+            Stollen if (0..15).any(|k| {
+                let p = probe.welt([(k % 3) as f32 * 1.6 - 1.6, t + 0.4 + (k / 3) as f32]);
+                self.land.nass(p) || self.land.im_bach(p) || self.land.am_bach(p, 0.5)
+            }) => return Err(Nein::Wasser),
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}
             // A boulder under a corner goes into the foundation.
@@ -686,6 +691,36 @@ impl Welt {
             // The house itself is not there yet, so nothing is near enough.
             matches!(self.grund_passt(art, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
         })
+    }
+    /// A vein on our own land is worth nothing where no mine can stand: it moves on until there is room for one.
+    pub(crate) fn adern_erreichbar(&mut self) {
+        let platz = |w: &Self, a: Ort| {
+            (0..160).any(|k| {
+                let (r, v) = ((k as f32).sqrt() * 0.62, k as f32 * 2.399);
+                let o = [a[0] + r * v.sin(), a[1] + r * v.cos()];
+                let y = |x: f32, z: f32| w.land.y([o[0] + x, o[1] + z]);
+                let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+                matches!(w.grund_passt(Stollen, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
+            })
+        };
+        for i in 0..self.adern.len() {
+            let a = self.adern[i].ort;
+            let g = self.land.gebiet(a);
+            if !self.land.gebiete[g].eigen || platz(self, a) {
+                continue;
+            }
+            for k in 1..120 {
+                let (r, v) = (0.45 * k as f32, k as f32 * 2.4);
+                let o = [a[0] + r * v.sin(), a[1] + r * v.cos()];
+                if self.land.nass(o) || self.land.gebiet(o) != g || abstand(o, self.bauten[0].ort) < 24. {
+                    continue;
+                }
+                self.adern[i].ort = o;
+                if platz(self, o) {
+                    break;
+                }
+            }
+        }
     }
     /// The nearest places in a growing circle, never two on one spot.
     fn ringsum(&self, art: Art, b: &Bau, anzahl: usize, aus: &mut Vec<(Ort, f32)>) {
@@ -860,6 +895,8 @@ impl Welt {
         // A bank of four metres around it, but never under a neighbour's house.
         let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
             .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
+            // The brook beside it keeps its bed.
+            .filter(|&k| !self.land.am_bach(ecke(k), 1.2))
             .filter(|&k| !self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), 0.8)))
             .map(|k| {
                 let weg = (0..5).position(|i| b.drin(ecke(k), 0.6 + (i + 1) as f32 * 0.8)).unwrap_or(5) as f32;
@@ -869,7 +906,8 @@ impl Welt {
         let mut ufer = false;
         for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
             let y = &mut self.land.hoehe[k];
-            ufer |= *y < 0.;
+            // A corner on dry land has a say in the wet field beside it.
+            ufer |= *y < 0.6;
             *y += (soll - *y) * g * teil;
         }
         self.land.gestalt += 1;

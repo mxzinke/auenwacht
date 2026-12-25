@@ -24,8 +24,8 @@ impl Rang {
 }
 fn rang(w: &Was) -> Rang {
     match w {
-        Was::Raeuber(_) | Was::Schleicher | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -111,10 +111,9 @@ impl Aushang {
                 z.rest = 0.6;
             }
         }
-        if nah || verdeckt || self.nachlese.is_some() {
-            return;
-        }
-        for z in &mut self.offen {
+        // What has been read goes even while the mouse still lies on it.
+        let steht = nah || verdeckt || self.nachlese.is_some();
+        for z in self.offen.iter_mut().filter(|z| !steht || z.rest <= 0.6) {
             z.rest -= dt;
             if let Some(k) = z.platz {
                 let puls = if z.rang == Rang::Gefahr { 1.12 + 0.2 * (z.rest * 5.).sin() } else { 1. };
@@ -166,8 +165,15 @@ impl Aushang {
                 None => self.offen.push(Zettelchen { rang: Rang::Frage, frage: Some(*wer), was: vec![(m.clone(), 1)], rest: f32::MAX, platz: None }),
             }
         }
+        // Nobody warns of those who are gone.
+        let vorbei = |w: &Was| match w {
+            Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
+            Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),
+            _ => false,
+        };
+        self.offen.retain(|z| z.rest > 0. && !vorbei(&z.was[0].0.was));
         if !nah {
-            self.offen.retain(|z| z.frage.map_or(z.rest > 0., |f| fragen.iter().any(|x| x.0 == f)));
+            self.offen.retain(|z| z.frage.is_none_or(|f| fragen.iter().any(|x| x.0 == f)));
         }
         // As many places as fit below the steward.
         let da = ((frei / (HOCH * SCHRIFT.get())) as usize).clamp(1, PLAETZE);
@@ -299,6 +305,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
     let da = Wunsch::Hin(m.ort);
     match &m.was {
         Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
+        Was::Feuerschein(_) => welt.getuschel().or(welt.gehoertes()).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
         Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),

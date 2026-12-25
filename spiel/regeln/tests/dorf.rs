@@ -341,7 +341,7 @@ fn die_taverne_weiss_etwas() {
     }
     assert!(gehoert >= 4, "Nur {gehoert} Gerüchte an acht Abenden");
 }
-/// A thief comes alone, takes little, and drops it when somebody shouts.
+/// A thief comes alone, takes little, and drops it when a guard has him.
 #[test]
 fn der_dieb_laesst_alles_fallen() {
     for erwischt in [false, true] {
@@ -349,7 +349,7 @@ fn der_dieb_laesst_alles_fallen() {
         while w.stunde() < 18.5 {
             w.schritt();
         }
-        w.vorhaben = Some(nacht::Vorhaben { start: [-34., 74.], koepfe: 0 });
+        w.vorhaben = Some(nacht::Vorhaben { start: [-34., 74.], koepfe: 0, frueh: false });
         while w.stunde() < 23.1 {
             w.schritt();
         }
@@ -362,8 +362,18 @@ fn der_dieb_laesst_alles_fallen() {
                 nahm = true;
                 if erwischt {
                     let geld = w.taler;
+                    // One with a spear stands around the corner.
+                    let ort = m.ort;
+                    let turm = w.stelle_hin(Art::Wachturm, [30., -30.], 0.);
+                    w.bau_mut(turm).unwrap().lager[Ware::Waffen] = 1;
+                    w.buch.rein[Ware::Waffen as usize] += 1;
+                    let i = w.leute.iter().position(|m| m.rolle == leute::Rolle::Dorf && m.tauglich() && m.traegt.is_none()).unwrap();
+                    let m = &mut w.leute[i];
+                    (m.arbeit, m.fest, m.ort, m.drin) = (Some(turm), true, [ort[0] + 3., ort[1]], None);
+                    m.plan.clear();
+                    m.pfad.clear();
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
-                    schritte(&mut w, 1.5, false);
+                    schritte(&mut w, 3.5, false);
                     assert!(w.wer(id).unwrap().traegt.is_none() && w.taler > geld);
                     assert!(w.befehl(Befehl::Haltet(id)).is_err());
                 }

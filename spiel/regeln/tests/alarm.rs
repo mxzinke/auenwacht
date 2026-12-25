@@ -218,8 +218,12 @@ fn faellt_der_baecker_bleibt_der_ofen_kalt() {
     m.plan.clear();
     m.pfad.clear();
     w.ueberfall([24., 21.], 2);
+    // Whoever could still limp home would: he cannot any more.
     for _ in 0..1200 {
         w.schritt();
+        if let Some(m) = w.leute.iter_mut().find(|m| m.id == id && m.tot.is_none()) {
+            m.leben = 0.01;
+        }
     }
     assert!(w.wer(id).is_none_or(|m| m.tot.is_some()), "er lebt noch");
     w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);

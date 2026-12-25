@@ -11,6 +11,7 @@ mod gefahr;
 mod geschichten;
 mod handelsdorf;
 mod herren;
+mod kampf;
 mod logik;
 mod mauer;
 mod meister;

@@ -1224,7 +1224,7 @@ impl Welt {
             // The bed is still warm, and so are his fingers.
             self.naechste += 1;
             let (id, start) = (self.naechste, self.eingang());
-            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
+            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, ..Bande::default() });
             m.rolle = Rolle::Raeuber(id);
             self.geschichte.letzter_dieb = self.tag();
             p.push_back(tu(Haltung::Stehen, 0.5));

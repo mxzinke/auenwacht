@@ -1728,7 +1728,7 @@ impl Tafel {
         }
     }
     /// A shield on red that breathes, at this spot of the picture.
-    pub fn warnen(&mut self, wo: Option<Vector2>) {
+    pub fn warnen(&mut self, wo: Option<Vector2>, koepfe: usize) {
         let Some(wo) = wo else {
             if let Some(p) = &mut self.warnung {
                 p.set_visible(false);
@@ -1751,12 +1751,19 @@ impl Tafel {
             let mut b = self.werk.bild(bild("knopf", "wache"), 48., "");
             b.set_position(Vector2::new(14., 14.));
             p.add_child(&b);
+            let mut n = self.werk.text("", 22, true);
+            n.set_name("zahl");
+            n.set_position(Vector2::new(52., 44.));
+            p.add_child(&n);
             self.schwebe.add_child(&p);
             self.warnung = Some(p);
         }
         let puls = (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
         let p = self.warnung.as_mut().unwrap();
         p.set_visible(true);
+        if let Some(mut n) = p.try_get_node_as::<Label>("zahl") {
+            n.set_text(&koepfe.to_string());
+        }
         p.set_scale(Vector2::ONE * (1. + 0.09 * puls));
         p.set_position(wo - Vector2::new(38., 38.));
     }
@@ -2483,8 +2490,15 @@ impl Werk {
         z.add_child(&p);
         z.add_child(&self.luft());
         let ids: Vec<u32> = welt.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(|m| m.id).collect();
+        let alle = ids.clone();
         if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.posten.is_some()) {
             z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, "Zurück auf die Runde", Wunsch::Tu(Befehl::Wache(ids, None))));
+        }
+        // Twice the weapons: a spear and a shirt of mail each.
+        let ruestung = (b.lager[Ware::Waffen] as usize).saturating_sub(alle.len()).min(alle.len());
+        if welt.bauten.iter().any(|x| x.art == Art::Schmiede && x.fertig()) || b.waffen {
+            let text = format!("Helm und Kettenhemd für jeden. Der Schmied braucht dafür noch einmal so viel Eisen. {ruestung} von {} haben es an.", alle.len());
+            z.add_child(&self.knopf(bild("grund", "sicher"), 46., b.waffen, &text, Wunsch::Tu(Befehl::Waffen(b.id, !b.waffen))));
         }
         let an = modus == Modus::Posten(b.id);
         z.add_child(&self.knopf(bild("knopf", "wache"), 46., an, "Posten aufstellen: klick auf die Stelle", Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) })));
@@ -2609,6 +2623,9 @@ impl Werk {
         };
         z.add_child(&self.text(wort, 18, false));
         r.add_child(&z);
+        if let Some(b) = texte::beiname(m.siege, m.id).filter(|_| m.rolle == Rolle::Dorf) {
+            r.add_child(&self.satz(b, 15, 230.));
+        }
         let heim = welt.haushalt(m.haushalt).filter(|_| m.rolle == Rolle::Dorf);
         let mut z = self.zeile(8);
         if let Some((w, n)) = m.traegt {
@@ -2624,8 +2641,8 @@ impl Werk {
             z.add_child(&self.bild(bild("grund", "lehrling"), 34., LEHRLING));
         }
         if let Some(b) = arbeit.filter(|b| b.art == Art::Wachturm) {
-            let n = welt.leute.iter().filter(|x| x.arbeit == Some(b.id) && x.id <= id).count() as u16;
-            let hat = n <= b.lager[Ware::Waffen];
+            let _ = b;
+            let hat = welt.bewaffnet(m);
             let mut p = self.bild(ware(Ware::Waffen), 34., if hat { "Hat einen Spieß und weiß, wo vorne ist" } else { "Hat keinen Spieß. Der Turm zeigt, woher einer kommt." });
             if !hat {
                 p.set_modulate(Color::from_rgba(1.2, 0.5, 0.4, 0.55));
@@ -2667,6 +2684,21 @@ impl Werk {
             }
             t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
             return Some(t);
+        }
+        // Who fights has no time for the weather.
+        if welt.alarm() && welt.ist_wache(m) || m.wund > 0 || m.gegner.is_some() {
+            let mut z = self.zeile(9);
+            z.add_child(&self.bild(bild("grund", if m.wund > 0 { "krank" } else { "sicher" }), 34., if m.wund > 0 { "Verwundet. Ein Tag im Bett, dann geht es wieder." } else { "So viel hält er noch aus" }));
+            z.add_child(&self.balken(m.leben.max(0.), 150., 15., if m.leben < 0.45 { KNAPP } else { WEISS }));
+            if let Some(g) = m.gegner.or(m.ziel).and_then(|g| welt.wer(g)) {
+                z.add_child(&self.bild(bild("gesicht", "raeuber"), 38., "Kämpft gegen ihn"));
+                z.add_child(&self.balken(g.leben.max(0.), 60., 11., KNAPP));
+            }
+            t.add_child(&z);
+            if m.wund == 0 {
+                t.add_child(&self.satz(texte::im_kampf(m.id), 17, 290.));
+                return Some(t);
+            }
         }
         t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
         if let Some(h) = heim {
@@ -2816,9 +2848,26 @@ impl Werk {
                 z.add_child(&self.text(&format!("{n}"), 21, false));
                 z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Hin(*ort)));
                 z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
+                if welt.vorsorge_moeglich() || welt.vorsorge.is_some() {
+                    use regeln::truppe::Vorsorge as V;
+                    let mut v = self.zeile(8);
+                    for (was, b, text) in [
+                        (V::Mistgabeln, bild("knopf", "leute"), "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie."),
+                        (V::Burg, bild("bau", "burg"), "Das Teuerste in die Burg tragen. Vier Leute, zwei Gänge."),
+                        (V::Topfdeckel, bild("knopf", "ton"), "Topfdeckel! Der Lärm vertreibt zwei von denen. Und den Schlaf."),
+                    ] {
+                        let mut k = self.knopf(b, 54., welt.vorsorge == Some(was), text, Wunsch::Tu(Befehl::Vorsorge(was)));
+                        k.set_disabled(welt.vorsorge.is_some_and(|x| x != was));
+                        v.add_child(&k);
+                    }
+                    t.add_child(&z);
+                    t.add_child(&v);
+                    r.add_child(&t);
+                    return r;
+                }
             }
             K::Dieb => {
-                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wer ihn anklickt, verjagt ihn"));
+                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wer ihn anklickt, ruft: Haltet ihn! Fangen muss ihn eine Wache."));
                 z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
             }
             K::Zank(a, b, _) => {

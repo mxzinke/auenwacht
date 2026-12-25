@@ -70,6 +70,10 @@ impl Land {
             .filter(|&i| see[i] && weit[i] < 1.5 && (-2..=2).any(|a: isize| (-2..=2).any(|b: isize| self.bach.get((i as isize + a * n + b) as usize).is_some_and(|b| *b > 100))))
             .map(Land::ort)
             .collect();
+        if self.bachlauf > 1 {
+            // The bed itself lies below the lake near its mouth: only where it ends does it run in.
+            quellen = self.laeufe.iter().filter_map(|l| l.last()).map(|q| [q[0], q[1]]).filter(|&p| self.y(p) < 0.2).collect();
+        }
         if quellen.is_empty() {
             // No brook in sight: a spring, on the far side from the castle.
             quellen.extend((0..N * N).filter(|&i| see[i] && (5. ..7.5).contains(&weit[i])).map(Land::ort).max_by(|a, b| abstand(*a, BURG).total_cmp(&abstand(*b, BURG))));
@@ -87,7 +91,7 @@ impl Land {
                 let bucht = stufe(0.25, 0.7, ufer.count() as f32 / 24.);
                 let still = 17.5 * stufe(2.5, 18., weit[i]) * (1.12 - 0.6 * bucht) + 2.4 * (rauschen(p[0] / 8., p[1] / 8., 911) - 0.4);
                 let strom = quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
-                still.max(0.) + OFFEN * (1. - stufe(2., 7.5, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5)))
+                still.max(0.) + OFFEN * (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5)))
             })
             .collect();
     }

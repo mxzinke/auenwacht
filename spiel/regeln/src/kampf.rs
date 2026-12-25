@@ -6,7 +6,7 @@ use crate::{Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Bande {
     pub id: u32,
     pub start: Ort,
@@ -37,6 +37,20 @@ pub struct Bande {
     /// Where ram and ladder are, and how they lie.
     #[serde(default)]
     pub geraet: [Option<(Ort, f32)>; 2],
+    /// Somebody has stood up to them.
+    #[serde(default)]
+    pub gegenwehr: bool,
+    /// Loads they have behind the bushes already.
+    #[serde(default)]
+    pub beute: u16,
+    /// Thalers out of the chest of the lord, and who has them in his belt. Below zero: nobody goes there again.
+    #[serde(default)]
+    pub truhe: i32,
+    #[serde(default)]
+    pub traeger: u32,
+    /// The thief has been caught in the light of a lantern.
+    #[serde(default)]
+    pub gefasst: bool,
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -89,7 +103,8 @@ impl Welt {
     }
     pub(crate) fn gefahr_stunde(&mut self) {
         // The racks in the towers are already included in the stock.
-        let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32 > self.bestand(Waffen);
+        let soll: u32 = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| self.gestell_soll(b) as u32).sum();
+        let fehlt = soll > self.bestand(Waffen);
         let eilig = fehlt && self.bestand(Werkzeug) >= 2;
         for b in self.bauten.iter_mut().filter(|b| b.art == Schmiede) {
             b.eilig = eilig;
@@ -100,6 +115,17 @@ impl Welt {
             if self.rang >= crate::wunsch::Rang::Dorf && !self.banden.iter().any(|b| b.lager == Some(g)) {
                 self.bande(ort, 5, Some(g));
             }
+            // A camp left alone grows, by one in a night.
+            let (soll, stunde) = ((5 + self.tag() / 14).min(9) as usize, self.stunde() as u32);
+            if stunde == 3
+                && let Some((id, start)) = self.banden.iter().find(|b| b.lager == Some(g)).map(|b| (b.id, b.start))
+                && self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).count() < soll
+                && !self.leute.iter().any(|m| m.rolle == Rolle::Raeuber(id) && m.gegner.is_some())
+            {
+                let gesicht = 100 + self.zufall.unter(16) as u8;
+                self.mensch("Räuber", Wer::Mann, 0, Rolle::Raeuber(id), [start[0], start[1] + 2.2], gesicht);
+                self.banden.iter_mut().filter(|b| b.id == id).for_each(|b| b.koepfe += 1);
+            }
         }
     }
     /// Whether a band sets out tonight, and how many.
@@ -108,10 +134,16 @@ impl Welt {
         if self.tag() < (4 * winter - 1) * crate::JAHRESZEIT || self.rang < crate::wunsch::Rang::Dorf {
             return None;
         }
+        // Friends of those from the camp.
+        if self.geschichte.rache == self.tag() && self.tag() > 0 {
+            return Some(6);
+        }
         let ruhe = self.tag().saturating_sub(self.geschichte.letzter_ueberfall.max(6));
         let v = self.verlockung();
-        let gefahr = self.schutz(false) * (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
-        (ruhe >= 3 && self.zufall.zahl() < gefahr).then(|| (2. + v / 160.).min(3. + 0.75 * wachen + 1.).min(10.) as u16)
+        // Where nobody stands up to them they soon come back, and bring others.
+        let wehrlos = self.geschichte.wehrlos.min(3) as f32;
+        let gefahr = self.schutz(false) * (v / 400.).min(0.8) * (1. + 0.4 * wehrlos) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
+        (ruhe >= 3 && self.zufall.zahl() < gefahr).then(|| (2. + v / 160. + 2. * wehrlos).min(3.5 + self.tag() as f32 / 14. + 1.5 * wehrlos).min(10.) as u16)
             .map(|n| n.saturating_sub(self.beschuetzt()).max(2))
     }
     /// Robbers at a chosen place, for trying out a fight.
@@ -121,7 +153,7 @@ impl Welt {
     pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
-        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
+        self.banden.push(Bande { id, start, koepfe: n, lager, dieb: false, gehoert: false, ..Bande::default() });
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -149,7 +181,7 @@ impl Welt {
         STAEMME.map(|x| x + w)
     }
     pub fn ist_wache(&self, m: &Mensch) -> bool {
-        m.tauglich() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
+        m.tauglich() && (m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) || m.miliz > 0 && self.alarm())
     }
     pub(crate) fn raeuber_plan(&mut self, m: &mut Mensch, id: u32) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
@@ -182,7 +214,11 @@ impl Welt {
             return p;
         }
         let hell = self.stunde() > 5. && self.stunde() < 20.;
-        if m.traegt.is_some() || b.flieht || hell {
+        if m.traegt.is_some() && self.ungestoert(id) {
+            p.extend([Tun::Geh(b.start), Tun::Tu(Haltung::Ablegen, 1.8, Wirkung::Beiseite)]);
+            return p;
+        }
+        if m.traegt.is_some() || b.flieht || hell || b.beute > 0 && !self.ungestoert(id) || b.traeger == m.id && b.truhe > 0 {
             p.push_back(Tun::Renn(b.start));
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
             return p;
@@ -202,10 +238,14 @@ impl Welt {
             // Whoever has climbed in takes what is there.
             .filter(|x| x.0 || !self.drinnen(m.ort))
             .max_by_key(|(da, x)| (*da as i32 * 25 + x.3.wert() * 10 + x.0 as i32, x.1));
+        let zur_burg = kommt(self.bauten[0].tuer());
         if beute.is_some_and(|x| !x.0) && b.koepfe > crate::streife::KLEIN && self.belagern(m, &b, &mut p) {
             return p;
         }
         let beute = beute.filter(|x| x.0).map(|x| x.1);
+        if zur_burg && self.an_die_truhe(m, &b, &mut p) {
+            return p;
+        }
         if beute.is_none() && hin.is_some() && self.ring.zu {
             self.vor_verschlossenem_tor(m, &b, &mut p);
             return p;
@@ -225,12 +265,24 @@ impl Welt {
             m.posten = None;
             return false;
         }
-        let turm = self.bau(m.arbeit.unwrap()).unwrap();
+        if self.auf_ihn(m, p) {
+            return true;
+        }
+        if let (true, Some(z)) = (m.marsch && self.alarm(), m.posten) {
+            if abstand(m.ort, z) > 2.5 {
+                p.push_back(Tun::Renn(z));
+                return true;
+            }
+            m.marsch = false;
+        }
+        let turm = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Wachturm);
+        let hier = turm.map_or(m.ort, |t| t.ort);
+        let turm = turm.unwrap_or(&self.bauten[0]);
         // Everyone fetches a spear and shield for the rack of the tower.
         // The spare one can wait until the street is quiet.
         let alarm = self.alarm() || self.naechster_feind(m.ort).is_some_and(|f| f.2 < 40.);
-        let soll = self.haende(turm.id) as u16 + !alarm as u16;
-        let fehlt = soll.saturating_sub(turm.lager[Waffen] + self.kommt(turm.id, Waffen));
+        let soll = self.gestell_soll(turm) + !alarm as u16;
+        let fehlt = if turm.art == Wachturm { soll.saturating_sub(turm.lager[Waffen] + self.kommt(turm.id, Waffen)) } else { 0 };
         if fehlt > 0 {
             let weit = if alarm { 25. } else { f32::MAX };
             if let Some((s, ort, n)) = self.quelle(turm.ort, Waffen, 1, Some(turm.id)).filter(|q| abstand(q.1, m.ort) < weit) {
@@ -247,7 +299,7 @@ impl Welt {
                 return true;
             }
         }
-        let mitte = m.posten.unwrap_or(turm.ort);
+        let mitte = m.posten.unwrap_or(hier);
         let blick = if m.posten.is_some() { 16. } else if self.ring.zu && self.alarm() { 250. } else { 60. };
         // Whoever stands before the wall is met from the wall.
         if self.ring.zu && m.posten.is_none() && self.alarm() && self.wehren(m, p) {
@@ -303,6 +355,12 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, if self.alarm() { 1.5 } else { 6. }, Wirkung::Nichts));
             return true;
         }
+        if m.miliz > 0 {
+            return false;
+        }
+        if !self.alarm() && self.ueben(m, p) {
+            return true;
+        }
         if self.streife(m, p) {
             return true;
         }
@@ -323,7 +381,7 @@ impl Welt {
     }
     /// Every second guard of a tower carries a bow.
     pub fn schuetze(&self, m: &Mensch) -> bool {
-        self.ist_wache(m) && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
+        self.ist_wache(m) && m.miliz == 0 && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
     }
     pub(crate) fn schlagbahn(&self, a: Ort, z: Ort) -> bool {
         // Clip the segment in the local frame. Even a thin, rotated fence counts.
@@ -483,11 +541,11 @@ impl Welt {
         }
         self.pfeile.retain(|p| p.seit < if p.sitzt { p.flug + 0.05 } else { p.flug + 40. });
     }
-    fn staerke(&self, m: &Mensch) -> f32 {
-        if self.ist_wache(m) {
-            let b = self.bau(m.arbeit.unwrap()).unwrap();
-            let n = self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id <= m.id).count() as u16;
-            if n <= b.lager[Waffen] { 1. } else { 0.45 }
+    pub(crate) fn staerke(&self, m: &Mensch) -> f32 {
+        if self.bewaffnet(m) {
+            1.
+        } else if !matches!(m.rolle, Rolle::Raeuber(_)) {
+            0.45
         } else {
             0.62
         }
@@ -506,26 +564,33 @@ impl Welt {
             self.alarmieren();
             self.fliehen();
             self.diebe_sehen();
+            self.hinterher();
+        }
+        for m in self.leute.iter_mut().filter(|m| m.loest > 0.) {
+            m.loest -= dt;
         }
         self.geraet_merken();
         // Look up the towers once, not every workplace for every passer-by.
         let tuerme: Vec<_> = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.id).collect();
+        let horn = self.alarm();
         let frei: Vec<(usize, Ort, bool)> = self
             .leute
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.tot.is_none() && m.gegner.is_none() && m.drin.is_none())
+            .filter(|(_, m)| m.tot.is_none() && m.gegner.is_none() && m.drin.is_none() && m.loest <= 0.)
             .filter_map(|(i, m)| match m.rolle {
                 Rolle::Raeuber(b) if !self.dieb(b) => Some((i, m.ort, true)),
                 // First the load goes to the ground, then the spear comes up.
-                _ if m.tauglich() && (m.traegt.is_none() || m.fuhre != Fuhre::Hand) && m.arbeit.is_some_and(|id| tuerme.contains(&id)) => Some((i, m.ort, false)),
+                _ if m.tauglich() && (m.traegt.is_none() || m.fuhre != Fuhre::Hand) && (m.miliz > 0 && horn || m.arbeit.is_some_and(|id| tuerme.contains(&id))) => Some((i, m.ort, false)),
                 _ => None,
             })
             .collect();
         let mut paare = vec![];
         for &(i, a, _) in frei.iter().filter(|x| !x.2) {
+            let nur = self.leute[i].ziel;
             let g = frei
                 .iter()
+                .filter(|x| nur.is_none_or(|z| self.leute[x.0].id == z))
                 .filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
                 .map(|x| (abstand(a, x.1), x.0))
                 .filter(|x| x.0 < 2.2 && (self.leute[i].hoch - self.leute[x.1].hoch).abs() < 0.2 && (self.leute[i].hoch > 0.9 || self.schlagbahn(a, self.leute[x.1].ort)))
@@ -535,6 +600,12 @@ impl Welt {
             }
         }
         for (i, j) in paare {
+            self.leute[i].gekaempft = true;
+            if let Rolle::Raeuber(b) = self.leute[j].rolle
+                && let Some(b) = self.banden.iter_mut().find(|x| x.id == b)
+            {
+                b.gegenwehr = true;
+            }
             for (x, y) in [(i, j), (j, i)] {
                 let plan = std::mem::take(&mut self.leute[x].plan);
                 self.merke(&plan, -1);
@@ -608,6 +679,7 @@ impl Welt {
             }
         }
         let mut tote = vec![];
+        let mut wunde = vec![];
         for i in 0..self.leute.len() {
             let Some(g) = self.leute[i].gegner else { continue };
             let Some(j) = self.leute.iter().position(|m| m.id == g && m.tot.is_none()) else {
@@ -628,7 +700,7 @@ impl Welt {
                 self.leute[j].seit = jetzt;
             }
             if vorher < 0. && jetzt >= 0. {
-                let sitzt = self.zufall.zahl() < 0.52;
+                let sitzt = self.zufall.zahl() < self.treffsicher(&self.leute[i]);
                 let angreifer = &self.leute[i];
                 let stich = match angreifer.rolle {
                     Rolle::Raeuber(_) => angreifer.id % 3 == 2,
@@ -643,7 +715,7 @@ impl Welt {
                 (z.haltung, z.seit) = (if sitzt { Haltung::Getroffen } else { Haltung::Abwehr }, 0.);
             }
             if vorher < TREFFER && jetzt >= TREFFER && self.leute[i].sitzt {
-                let kraft = self.staerke(&self.leute[i]);
+                let kraft = self.staerke(&self.leute[i]) * self.schutzhemd(&self.leute[j]);
                 let glueck = self.zufall.zahl();
                 let z = &mut self.leute[j];
                 z.leben -= 0.32 * kraft * (0.7 + 0.6 * glueck);
@@ -662,13 +734,14 @@ impl Welt {
                 if wechsel {
                     z.schlag = pause;
                 }
+                wunde.push(j);
             }
+        }
+        for j in wunde {
+            self.verwundet(j);
         }
         for t in tote {
             self.sterben(t, Tod::Kampf);
-        }
-        for m in self.leute.iter_mut().filter(|m| m.gegner.is_none() && m.leben < 1. && m.tot.is_none()) {
-            m.leben = (m.leben + dt / 900.).min(1.);
         }
         // Half of them down, the rest run. An empty camp is ours to take.
         let mut leer = vec![];
@@ -681,7 +754,14 @@ impl Welt {
                 self.hinterlassen(id);
                 self.banden[k].flieht = true;
                 for i in 0..self.leute.len() {
-                    if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].gegner.is_none() && self.leute[i].tot.is_none() {
+                    // Whoever runs tears himself away.
+                    if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].tot.is_none() {
+                        if let Some(g) = self.leute[i].gegner.take() {
+                            self.leute[i].loest = 2.;
+                            if let Some(z) = self.leute.iter_mut().find(|x| x.id == g) {
+                                (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
+                            }
+                        }
                         let plan = std::mem::take(&mut self.leute[i].plan);
                         self.merke(&plan, -1);
                         self.leute[i].pfad.clear();
@@ -692,6 +772,9 @@ impl Welt {
         for k in leer.into_iter().rev() {
             self.hinterlassen(self.banden[k].id);
             let b = self.banden.remove(k);
+            if b.truhe > 0 {
+                self.geschichte.wehrlos += 1;
+            }
             let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
             if !gefallen.is_empty() {
                 self.melde(Was::Sieg(b.koepfe), b.start);
@@ -709,6 +792,9 @@ impl Welt {
                     m.plan.extend([Tun::Tu(Haltung::Stehen, atem, Wirkung::Nichts), Tun::Tu(Haltung::Jubeln, freude, Wirkung::Nichts)]);
                 }
             }
+            if b.lager.is_none() && !b.dieb {
+                self.nach_dem_kampf(gefallen.len(), b.gegenwehr, b.beute);
+            }
             if let Some(g) = b.lager {
                 self.erwerben(g);
             }
@@ -717,7 +803,11 @@ impl Welt {
     pub(crate) fn wache_senden(&mut self, ids: &[u32], ort: Option<Ort>) {
         for i in 0..self.leute.len() {
             if ids.contains(&self.leute[i].id) && self.ist_wache(&self.leute[i]) {
-                self.leute[i].posten = ort;
+                (self.leute[i].posten, self.leute[i].ziel, self.leute[i].marsch) = (ort, None, ort.is_some());
+                // An order counts now, not after the fight.
+                if ort.is_some() {
+                    self.loesen(i);
+                }
                 if self.leute[i].gegner.is_none() && self.leute[i].hoch <= 0. {
                     let plan = std::mem::take(&mut self.leute[i].plan);
                     self.merke(&plan, -1);

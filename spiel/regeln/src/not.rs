@@ -414,7 +414,11 @@ impl Welt {
             if fest {
                 g.push((Grund::Fest, 0.25));
             }
-            if tag.saturating_sub(self.geschichte.letzter_ueberfall) < 3 && self.geschichte.letzter_ueberfall > 0 {
+            let g_ = &self.geschichte;
+            if g_.sieg > 0 && g_.sieg >= g_.letzter_ueberfall && tag.saturating_sub(g_.sieg) < 4 {
+                // They came for everything and got nothing.
+                g.push((Grund::Stolz, 0.25));
+            } else if g_.letzter_ueberfall > 0 && tag.saturating_sub(g_.letzter_ueberfall) < 3 {
                 g.push((Grund::Angst, -0.2));
             }
             if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {

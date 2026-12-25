@@ -232,7 +232,7 @@ impl Kraut {
                     // Tussocks stand together, between them the grass is short.
                     let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
                     let pos = ort(land, p);
-                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && boden.rinne(p)) {
+                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && (boden.rinne(p) || land.im_bach(p))) {
                         orte[HALM].push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
                     }
                 }
@@ -278,7 +278,7 @@ impl Kraut {
                         } else {
                             continue;
                         }
-                    } else if land.tal == 2 && boden.rinne(p) {
+                    } else if land.tal == 2 && (boden.rinne(p) || land.im_bach(p)) {
                         if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
                     } else if wald > 0.45 {
                         if wurf < 0.003 && land.steil(p) < 0.19 {

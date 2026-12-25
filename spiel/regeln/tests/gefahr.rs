@@ -76,6 +76,10 @@ fn wechselschlag_im_richtigen_bild() {
         let mut leben = [1.; 2];
         for _ in 0..800 {
             w.schritt();
+            // Badly hurt he limps home, and the fight is over.
+            if w.leute.len() < 2 || w.leute[0].wund > 0 {
+                break;
+            }
             let (a, b) = (&w.leute[0], &w.leute[1]);
             if a.tot.is_some() || b.tot.is_some() {
                 w.schritt();

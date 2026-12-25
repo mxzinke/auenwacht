@@ -18,6 +18,8 @@ uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
 uniform sampler2D wellen : repeat_enable,filter_linear_mipmap;
 uniform sampler2D lichtkarte : repeat_disable, filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
+// The brook has a bed and water of its own; otherwise both are painted.
+uniform bool gegraben=false;
 uniform int tal;
 varying vec2 ader;
 varying float hoehe;
@@ -193,7 +195,7 @@ void fragment(){
         vec3 kiesbett=schotter.rgb*vec3(.62,.62,.58)*(.62+.7*schotter.a);
         float feuchtrand=smoothstep(.40,.62,bett+rand*.10);
         c=mix(c,kiesbett*(1.-.46*feuchtrand),smoothstep(.24,.50,bett+rand*.14));
-        fliesst=smoothstep(.60,.70,bett+rand*.12);
+        fliesst=gegraben ? 0. : smoothstep(.60,.70,bett+rand*.12);
         vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;
         // Blend two short descents so the flow follows bends without stretching.
         float zeit=fract(TIME*.54);

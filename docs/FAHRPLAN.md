@@ -105,10 +105,10 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 
 ## Etappe 4: Oberfläche mit Charme
 
-- [ ] Drei gemalte Entwürfe liegen vor, einer ist ausgewählt, bevor programmiert wird
+- Überholt: „Drei gemalte Entwürfe liegen vor, einer ist ausgewählt.“ Statt der Entwürfe gelten die drei Vorlagen des Auftraggebers vom 24.12.2026
 - [x] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
 - [x] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar (dritte Abnahme: Bauen, Abriss, Straße, Ring, Handel, Umsetzen)
-- [ ] Bei jedem Gebäude sieht man ohne Text, ob es arbeitet, wartet oder was ihm fehlt
+- [ ] Bei jedem Gebäude sieht man ohne Text, ob es wartet oder was ihm fehlt. Kein Zeichen heißt: Es läuft. Ein Zeichen über jedem arbeitenden Haus würde nur flimmern
 - [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
 
 ## Etappe 5: Das Dorf wirtschaftet
@@ -121,7 +121,7 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
 - [ ] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt
 - [x] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
-- [ ] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht
+- [x] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht. Belegt: 32 von 32 gespielten Tälern, die längste Lücke 135 s (Beispiel `stille 32`)
 - [x] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
 - [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
@@ -169,7 +169,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 ## Etappe 8: Die erste Stunde
 
 - [x] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände (dritte Abnahme: von der Forsthütte bis zum Krämer an Tag 3 immer genau ein nächster Schritt)
-- [ ] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten
+- [x] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten. Belegt: 32 von 32 Tälern mit höchstens fünf neuen Bauten in der ersten Stunde und nie zwei im Abstand unter 90 s
 - [x] Das Baumenü zeigt nur, was man schon bauen kann (dritte Abnahme, acht Tage lang in jeder Tafel)
 - [x] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg. Belegt: „Fritz will angeln“ steht mit Gesicht am Rand, Fritz geht mit dem Zeichen über dem Kopf zum Burgtor und bekommt später die Stelle. „Wendelin redet“ im Pausemenü schickt den Vogt weg
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
@@ -217,6 +217,4 @@ Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länd
 - **Härte** (24.12.2026): Hunger und Kälte können Bewohner töten, ein Dorf kann untergehen
 - **Land** (24.12.2026): feste Gebiete, die man kauft, besiedelt oder erobert
 
-## Offene Entscheidungen
-
-- [ ] Welche Richtung beim Look: A, B oder C. Bis zu einer Antwort gilt B (klar und detailreich)
+- **Look** (24.12.2026): Maßstab sind die drei Vorlagen des Auftraggebers. Der gewisse Realismus bleibt, die Stimmung kommt aus Licht, Kontrast und warmen Kanten
