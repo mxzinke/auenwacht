@@ -78,7 +78,10 @@ struct Ablegen {
     zeit: f32,
 }
 
+/// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
+const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
+    krempe: bool,
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
     gestell: Gd<Skeleton3D>,
@@ -731,6 +734,7 @@ impl Leute {
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
+            krempe: self.stuecke(m, tracht).iter().any(|n| KREMPEN.contains(&n.as_str())),
             knoten: k,
             spieler,
             gestell,
@@ -1198,7 +1202,7 @@ impl Leute {
             let tritt = im_rad(m, welt);
             f.stockt = if tritt.is_some_and(|t| t > 0.) { 0. } else if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
             let halt = f.stockt > 0.12 || tritt == Some(0.);
-            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1.);
+            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe);
             if haelt == "kohle" && beladen.is_some() {
                 haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
             }
@@ -2399,7 +2403,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool, krempe: bool) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
@@ -2517,6 +2521,9 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Lachen if m.guss && m.eimer => "lachen_eimer",
         Lachen => "lachen",
         Zeigen => "zeigen",
+        // Only a hat with a brim is lifted.
+        Verbeugen if art == "frau" => "knicks",
+        Verbeugen if !krempe => "neigen",
         Verbeugen => "verbeugen",
         Suchen => "suchen",
         Weinen => "weinen",
@@ -2596,12 +2603,15 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Weben => "weben",
         Naehen => "naehen",
         Schustern => "schustern",
+        Schirren => "schirren",
+        Schmieren => "schmieren",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",
         "schlag_2" | "stoss" => "schlag",
         "getroffen_2" => "getroffen",
         "fang" => "angeln",
+        "neigen" | "knicks" => "verbeugen",
         "saeen" | "sicheln" | "scheren" => "jaeten",
         "jubeln" => "winken",
         "rufen" | "kaufen" | "verkaufen" => "reden",

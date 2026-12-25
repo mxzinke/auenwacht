@@ -104,6 +104,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `salzen` | Fischer | 25.12.2026 |
 | `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
 | `fegen` | Höfe, Markt | 25.12.2026 |
+| `schirren`, `schmieren` | Ochse ins Joch, Fett an die Nabe | 26.12.2026 |
 | `weben`, `naehen`, `schustern` | Vor dem Handwerkerhaus | 25.12.2026 |
 | `dreschen`, `gabeln` | Tenne, Misthaufen | 25.12.2026 |
 | `angeln`, `fang` | Steg, Eisloch | 25.12.2026 |
@@ -119,7 +120,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `trinken`, `sitzen_trinken`, `anstossen` | Schenke, Fest | 25.12.2026 |
 | `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
 | `musizieren`, `jonglieren` | Spielmann, Gaukler | 25.12.2026 |
-| `jubeln`, `staunen`, `bestaunen`, `verbeugen` | Fest, Fund, Besuch | 25.12.2026 |
+| `jubeln`, `staunen`, `bestaunen`, `verbeugen`, `neigen`, `knicks` | Fest, Fund, Besuch | 25.12.2026 |
 | `umarmen`, `umarmen_paar`, `trauern`, `weinen` | Hochzeit, Wiedersehen, Grab | 25.12.2026 |
 | `suchen`, `rufen`, `klopfen` | kleine Geschichten | 25.12.2026 |
 | `singen`, `ohren_zu` | kleine Geschichten, Nacht | 25.12.2026 |

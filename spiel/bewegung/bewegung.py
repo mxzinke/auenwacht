@@ -34,7 +34,7 @@ CLIPS = {
     "faellen": (3.4, 0, "axt", "rechts", [1.14, 2.96]),
     "saegen": (2.1, 0, "saege", "rechts", [0.48, 1.58]),
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
-    "angeln": (6, 0, "angel", "rechts"),
+    "angeln": (12, 0, "angel", "rechts"),
     "jaeten": (2.8, 0),
     "setzen": (2.8, 0),
     "sitzen": (4, 0),
@@ -83,6 +83,7 @@ def anschluss(f, name):
         "brechen": -1.22,
         "dreschen": -1.37,
         "schustern": -1.5,
+        "schmieren": -1.2,
         "naehen": -1.3,
         "gabeln": -1.92,
         "abfuellen": 0.8,
@@ -167,6 +168,8 @@ def anschluss(f, name):
         clip.update(zusatz=teil("flegelholz", "ladung"))
     if name == "gabeln":
         clip.update(zusatz=teil("strohbausch", "ladung"))
+    if name == "schmieren":
+        clip.update(zusatz=teil("schmiertopf", "ladung"))
     if name == "weben":
         clip.update(zusatz=teil("schiffchen", "ladung"))
     if name in ("naehen", "schustern"):
@@ -350,8 +353,15 @@ class Pose:
             huefte = 0.36 * dreh
             blick = 0.52 * dreh
         if name == "angeln":
-            zug = kurve(u, (0, 0), (0.61, 0), (0.71, 1), (0.82, 0.56), (1, 0))
-            beuge, nick = 0.119 - 0.213 * zug, 0.31 - 0.23 * zug
+            # Waiting from one leg to the other, a look at the neighbour, a stretch of the back, and once a try whether something bites.
+            zug = kurve(u, (0, 0), (0.75, 0), (0.8, 1), (0.86, 0.56), (0.94, 0), (1, 0))
+            lehne, ruhe = np.tanh(2 * sin(a - 0.4)), 1 - zug
+            seite, reckt = kurve(u, (0, 0), (0.27, 0), (0.33, 1), (0.42, 1), (0.48, 0), (1, 0)), kurve(u, (0, 0), (0.5, 0), (0.58, 1), (0.64, 0.9), (0.72, 0), (1, 0))
+            x, roll, huefte = 0.036 * lehne * ruhe, 0.042 * lehne * ruhe, -0.05 * lehne * ruhe
+            y -= 0.008 * abs(lehne)
+            dreh, neige = 0.05 * sin(a) + 0.1 * seite, -0.015 * lehne
+            beuge, nick = 0.119 - 0.213 * zug - 0.13 * reckt, 0.31 - 0.23 * zug - 0.12 * seite - 0.2 * reckt
+            blick = 0.07 * sin(3 * a) + 0.75 * seite
         if name in ("jaeten", "setzen"):
             breit, versatz = 0.231, 0.054
             y, z, beuge, nick = 0.385 + 0.023 * sin(2 * a), -0.116, 1.30 + 0.106 * sin(2 * a), 1.41
@@ -608,8 +618,8 @@ class Pose:
                 if s > 0:
                     ziel += (r @ Y) * (0.236 * m)
             if name == "angeln":
-                r = rx(1.16 - 0.91 * zug + 0.036 * sin(2 * a))
-                ziel = np.array([-0.07, 1.053 + 0.2 * zug, 0.36 - 0.03 * zug])
+                r = rx(1.16 - 0.91 * zug + 0.03 * sin(4 * a) - 0.05 * reckt)
+                ziel = np.array([-0.07 + 0.7 * x, 1.053 + 0.2 * zug + 0.02 * reckt, 0.36 - 0.03 * zug - 0.05 * reckt - 0.02 * seite])
                 # Both fists around the rod, the left one further up.
                 if s > 0:
                     ziel += (r @ Y) * (0.19 * m)

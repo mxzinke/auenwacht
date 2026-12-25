@@ -146,3 +146,89 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
     // Out of rags for the house itself: no cloth comes from nowhere.
     assert_eq!(w.alles()[Ware::Tuch as usize], vorher[Ware::Tuch as usize]);
 }
+#[test]
+fn der_ochse_kommt_aus_dem_stall_ins_joch_und_wieder_zurueck() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Art::Ochsenstall, HOF, 0.);
+    w.bau_mut(id).unwrap().hof_steht = bauen::ALLES;
+    let wer = w.leute.iter().find(|m| m.id != 0 && m.rolle == Rolle::Dorf && m.wer != Wer::Kind).unwrap().id;
+    for m in w.leute.iter_mut() {
+        m.fest = true;
+        if m.id == wer {
+            (m.arbeit, m.ort) = (Some(id), [HOF[0] + 4., HOF[1] + 9.]);
+        }
+    }
+    // Something worth an ox lies far off.
+    w.dinge.push(regeln::welt::Ding { id: 900_000, ort: [-20., 40.], dreh: 0., ware: Ware::Stein, menge: 8, seit: 0., holz: 0, hoch: 0., verplant: 0 });
+    w.zeit = ((40. + 8. / 24.) * TAG) as f64;
+    let b = w.bau(id).unwrap().clone();
+    let (mut lose, mut wagen, mut im_joch, mut daheim, mut fett) = (0., None, false, false, false);
+    let mut vorher: Option<Ort> = None;
+    for _ in 0..(0.75 * TAG / SCHRITT) as u32 {
+        w.schritt();
+        let m = w.wer(wer).unwrap();
+        fett |= m.haltung == Haltung::Schmieren;
+        let Some([o, k]) = m.zug.filter(|_| m.fuhre == regeln::leute::Fuhre::Ochse) else {
+            daheim |= im_joch;
+            vorher = None;
+            continue;
+        };
+        match vorher {
+            // Not out of nowhere, and never in a leap.
+            None => assert!(abstand(o, Welt::ochsenplatz(&b)) < 0.6, "der Ochse beginnt bei {o:?}"),
+            Some(v) => assert!(abstand(v, o) < 0.6, "der Ochse springt {:.2} m, lose {}, {:?}, drin {:?}, {:?}, Hand {:?}, {v:?} nach {o:?}", abstand(v, o), m.lose, m.haltung, m.drin, m.plan.front(), m.ort),
+        }
+        vorher = Some(o);
+        if m.lose {
+            lose += SCHRITT;
+            let steht = *wagen.get_or_insert(k);
+            assert!(abstand(steht, k) < 0.01, "der Wagen rollt ohne Ochsen");
+        } else {
+            if wagen.take().is_some() {
+                let z = w.deichsel(w.bau(id).unwrap());
+                assert!(im_joch || abstand(o, z[0]) < 0.3, "angespannt {:.2} m neben der Deichsel", abstand(o, z[0]));
+            }
+            im_joch = true;
+        }
+    }
+    println!("lose {lose:.0} s, im Joch {im_joch}, daheim {daheim}, Fett {fett}");
+    assert!(lose > 8. && im_joch && daheim && fett, "lose {lose:.0} s, im Joch {im_joch}, daheim {daheim}, Fett {fett}");
+}
+/// One of them works alone in this workshop from this hour on. How long he had his hands on it, by the hour.
+fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[Haltung]) -> [f32; 24] {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.land.baeume.clear();
+    let id = w.stelle_hin(art, HOF, 0.);
+    let b = w.bau_mut(id).unwrap();
+    (b.betrieb, b.hof_steht) = (bauen::Betrieb::Immer, bauen::ALLES);
+    vorrat.iter().for_each(|&(x, n)| b.lager[x] = n);
+    let wer = w.leute.iter().find(|m| m.id != 0 && m.rolle == Rolle::Dorf && m.wer != Wer::Kind).unwrap().id;
+    for m in w.leute.iter_mut() {
+        m.fest = true;
+        m.arbeit = (m.id == wer).then_some(id);
+    }
+    w.zeit = (ab * TAG) as f64;
+    let mut v = [0.; 24];
+    for _ in 0..(stunden / 24. * TAG / SCHRITT) as u32 {
+        w.schritt();
+        if was.contains(&w.wer(wer).unwrap().haltung) {
+            v[w.stunde() as usize] += SCHRITT;
+        }
+    }
+    v
+}
+#[test]
+fn der_baecker_ist_ab_vier_am_ofen() {
+    let v = werkstunden(Art::Backstube, &[(Ware::Mehl, 12), (Ware::Brennholz, 6)], 1.95, 22., &[Haltung::Kneten, Haltung::Einschiessen, Haltung::Ausbacken]);
+    assert!(v[4] + v[5] > 15. && v[..4].iter().sum::<f32>() == 0. && v[19..].iter().sum::<f32>() == 0., "{v:?}");
+}
+#[test]
+fn vor_dem_markttag_brennt_beim_schmied_licht() {
+    let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 9), (Ware::Kohle, 9)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
+    let (vor, sonst) = (schmied(2.), schmied(1.));
+    assert!(vor[20] + vor[21] > 15. && vor[22] + vor[23] == 0., "{vor:?}");
+    assert_eq!(sonst[19..].iter().sum::<f32>(), 0., "{sonst:?}");
+}

@@ -413,6 +413,11 @@ pub struct Bau {
     pub tenne: Option<crate::tenne::Tenne>,
     #[serde(default)]
     pub stube: Option<crate::stube::Stube>,
+    /// Where ox and wagon stood when they were last unhitched, and the day the axles were last greased.
+    #[serde(default)]
+    pub gespann: Option<[crate::Ort; 2]>,
+    #[serde(default)]
+    pub pflege: u32,
     #[serde(default)]
     pub kirche: Option<crate::kirche::Kirchenbau>,
 }
@@ -1188,6 +1193,8 @@ impl Welt {
             hoelzer: vec![],
             tenne: Some(Default::default()),
             stube: None,
+            gespann: None,
+            pflege: 0,
             kirche: None,
         }
     }

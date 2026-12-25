@@ -15,6 +15,8 @@
     "nadel": "+Y Spitze, Faden nach -Y",
     "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
     "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
+    "schmierpinsel": "+Y Borsten bei 0,17 m",
+    "schmiertopf": "Mitte am Boden",
     "webstueck": "am Webstuhl, 1 m nach -Y, 0,94 m längs Z, Mitte oben",
     "webrolle": "am Webstuhl, aufgewickelt, längs Z",
     "teppich": "wie korb, zusammengerollt, längs X",
@@ -306,7 +308,7 @@
       }
     },
     "mann_angeln": {
-      "dauer": 6,
+      "dauer": 12,
       "schleife": true,
       "tempo": 0,
       "treffer": [],
@@ -1080,6 +1082,46 @@
       ]
     },
     "mann_verbeugen": {
+      "dauer": 2.4,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_neigen": {
+      "dauer": 2.4,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_knicks": {
       "dauer": 2.4,
       "schleife": false,
       "tempo": 0,
@@ -3342,6 +3384,61 @@
         ]
       }
     },
+    "mann_schirren": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_schmieren": {
+      "dauer": 6.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schmierpinsel",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8128097492517263,
+        -0.10438949927168815,
+        0.02430699405114743,
+        0.5725838925461924
+      ],
+      "zusatz": {
+        "geraet": "schmiertopf",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_trinken": {
       "dauer": 3.21,
       "schleife": true,
@@ -4432,7 +4529,7 @@
       }
     },
     "frau_angeln": {
-      "dauer": 6,
+      "dauer": 12,
       "schleife": true,
       "tempo": 0,
       "treffer": [],
@@ -5206,6 +5303,46 @@
       ]
     },
     "frau_verbeugen": {
+      "dauer": 2.4,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_neigen": {
+      "dauer": 2.4,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_knicks": {
       "dauer": 2.4,
       "schleife": false,
       "tempo": 0,
@@ -7348,6 +7485,61 @@
       ],
       "zusatz": {
         "geraet": "leistenschuh",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_schirren": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_schmieren": {
+      "dauer": 6.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schmierpinsel",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.8334847684262258,
+        -0.09651455271341793,
+        0.02616236942299673,
+        0.5434184504984941
+      ],
+      "zusatz": {
+        "geraet": "schmiertopf",
         "knochen": "frau_ladung",
         "ort": [
           0,

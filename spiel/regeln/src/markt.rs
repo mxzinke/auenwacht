@@ -89,6 +89,19 @@ pub struct Stand {
     pub blick: Ort,
     pub wer: Option<u32>,
     pub da: bool,
+    /// From then on it is up and sells.
+    #[serde(default)]
+    pub ab: f64,
+}
+impl Stand {
+    pub fn offen(&self, zeit: f64) -> bool {
+        self.da && zeit >= self.ab
+    }
+}
+/// Seconds until a stall is up: posts and table, the cloth over them, the goods on it. Its picture grows as long (aufbau.rs).
+pub const STANDBAU: f32 = 13.5;
+fn stand_auf(p: &mut VecDeque<Tun>) {
+    p.extend([(Haltung::Klopfen, 7.), (Haltung::Strecken, 3.7), (Haltung::Verkaufen, STANDBAU - 10.7)].map(|(h, d)| Tun::Tu(h, d, Wirkung::Nichts)));
 }
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
@@ -342,7 +355,7 @@ impl Welt {
         gut[satt..].sort_by_key(|x| std::cmp::Reverse(x.0));
         let vergeben: Vec<Ort> = (0..self.gaeste(self.tag()).len()).map(|k| self.standort(k).0).chain(self.haendler.iter().map(|h| h.platz)).collect();
         let frei = self.budenplaetze(b).into_iter().filter(|p| vergeben.iter().all(|h| crate::abstand(*h, *p) > 2.));
-        let neu = gut.into_iter().take(n).zip(frei).map(|((_, ware), platz)| Stand { ware, platz, blick: b.ort, wer: None, da: false });
+        let neu = gut.into_iter().take(n).zip(frei).map(|((_, ware), platz)| Stand { ware, platz, blick: b.ort, wer: None, da: false, ab: 0. });
         self.staende = neu.collect();
     }
     /// Six places round the square, first those with room for a wagon behind and on the side one arrives from.
@@ -430,8 +443,8 @@ impl Welt {
             let was = [Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(3)];
             p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         } else if crate::abstand(m.ort, platz) < 0.5 {
-            self.staende[i].da = true;
-            p.push_back(Tun::Tu(Haltung::Verkaufen, 9., Wirkung::Nichts));
+            (self.staende[i].da, self.staende[i].ab) = (true, self.zeit + STANDBAU as f64);
+            stand_auf(p);
         }
         true
     }
@@ -454,7 +467,9 @@ impl Welt {
             return;
         }
         self.staende[i].da = false;
-        p.extend([Tun::Schau(blick), Tun::Tu(Haltung::Heben, 8., Wirkung::Nichts)]);
+        // The goods first, then the cloth, the posts last.
+        p.push_back(Tun::Schau(blick));
+        p.extend([(Haltung::Heben, 1.8), (Haltung::Strecken, 3.7), (Haltung::Klopfen, 4.1)].map(|(h, d)| Tun::Tu(h, d, Wirkung::Nichts)));
     }
     /// Whoever wants to sell at nine sets out in time: before daybreak each looks how long the way is, one per tick.
     pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {
@@ -638,7 +653,7 @@ impl Welt {
                 return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;
-            p.push_back(Tun::Tu(Haltung::Verkaufen, 9., Wirkung::Nichts));
+            stand_auf(&mut p);
             return p;
         }
         let was = [Haltung::Reden, Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(4)];

@@ -26,6 +26,8 @@ struct Hof {
     steht: f32,
     von: usize,
 }
+/// The end of the shaft, seen from the wagon.
+const JOCH: Vector3 = Vector3::new(0., 0.72, 1.36);
 struct Karren {
     knoten: Gd<Node3D>,
     ladung: Gd<MultiMesh>,
@@ -34,6 +36,8 @@ struct Karren {
     /// How far the shafts are lifted.
     hebt: f32,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3, f32)>,
+    /// Lies on the shaft while the ox is in its stable.
+    joch: Gd<MeshInstance3D>,
     geladen: Option<(Ware, u16)>,
     /// Middle and direction of a cart behind an ox.
     ort: Ort,
@@ -421,8 +425,16 @@ impl Hoefe {
         mk.set_multimesh(&mm);
         sicht(&mk, 0., 110.);
         k.add_child(&mk);
+        let mut joch = MeshInstance3D::new_alloc();
+        if let Some(mesh) = geraet("joch").filter(|_| art == Zier::Ochsenkarren) {
+            joch.set_mesh(&mesh);
+        }
+        joch.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, std::f32::consts::FRAC_PI_2), JOCH));
+        joch.set_visible(false);
+        sicht(&joch, 0., 110.);
+        k.add_child(&joch);
         self.wurzel.add_child(&k);
-        Karren { knoten: k, ladung: mm, bett: mk, hebt: 0.02, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
+        Karren { joch, knoten: k, ladung: mm, bett: mk, hebt: 0.02, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
@@ -431,7 +443,7 @@ impl Hoefe {
         let weg: Vec<u32> = self
             .karren
             .iter()
-            .filter(|(id, k)| !welt.wer(**id).is_some_and(|m| m.fuhre != Fuhre::Hand && (k.zier == Zier::Handkarren) == (m.fuhre == Fuhre::Karre)))
+            .filter(|(id, k)| !welt.wer(**id).is_some_and(|m| m.fuhre != Fuhre::Hand && !m.lose && (k.zier == Zier::Handkarren) == (m.fuhre == Fuhre::Karre)))
             .map(|(id, _)| *id)
             .collect();
         for id in weg {
@@ -441,6 +453,7 @@ impl Hoefe {
                 Some(b) => {
                     k.ladung.set_instance_count(0);
                     k.geladen = None;
+                    k.joch.set_visible(true);
                     self.geparkt.insert(b.id, k);
                 }
                 None => k.knoten.queue_free(),
@@ -455,19 +468,21 @@ impl Hoefe {
         });
         // After loading, a shed whose carter has the day off shows its cart as well.
         for b in welt.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Art::Karrenschuppen | Art::Ochsenstall)) {
-            if self.geparkt.contains_key(&b.id) || welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre != Fuhre::Hand) {
+            if self.geparkt.contains_key(&b.id) || welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre != Fuhre::Hand && !m.lose) {
                 continue;
             }
             let art = if b.art == Art::Karrenschuppen { Zier::Handkarren } else { Zier::Ochsenkarren };
             let [_, o, z] = welt.stellplatz(b);
-            let w = (z[0] - o[0]).atan2(z[1] - o[1]);
+            let [ochse, wagen] = welt.deichsel(b);
+            let w = if art == Zier::Handkarren { (z[0] - o[0]).atan2(z[1] - o[1]) } else { (ochse[0] - wagen[0]).atan2(ochse[1] - wagen[1]) };
             // The hand cart stands in front of its pusher, the wagon behind the ox.
-            let ort = if art == Zier::Handkarren { [o[0] + 1.19 * w.sin(), o[1] + 1.19 * w.cos()] } else { [o[0] - 3.6 * w.sin(), o[1] - 3.6 * w.cos()] };
+            let ort = if art == Zier::Handkarren { [o[0] + 1.19 * w.sin(), o[1] + 1.19 * w.cos()] } else { wagen };
             let mut k = self.karren_bauen(art, b.id, stoffe, (ort, w));
             k.knoten.set_transform(lage(ort, welt.land.y(ort), if art == Zier::Handkarren { w + std::f32::consts::PI } else { w }));
+            k.joch.set_visible(true);
             self.geparkt.insert(b.id, k);
         }
-        for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand) {
+        for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.lose) {
             let art = match (m.fuhre, m.rolle) {
                 (Fuhre::Karre, _) => Zier::Handkarren,
                 (_, Rolle::Haendler(_)) => Zier::Haendlerwagen,
@@ -487,6 +502,9 @@ impl Hoefe {
                 self.karren.insert(m.id, k);
             }
             let k = self.karren.get_mut(&m.id).unwrap();
+            if k.joch.is_visible() {
+                k.joch.set_visible(false);
+            }
             let alt = k.ort;
             // Taking on, the goods come into sight in front of the cart as soon as it is tipped.
             let kippt = leute.kippt(m.id).filter(|_| m.fuhre == Fuhre::Karre && m.haltung != Haltung::Stehen).map(|u| (u, m.traegt.is_none()));

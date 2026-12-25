@@ -439,6 +439,8 @@ ZUSATZ = {
     "nadel": "+Y Spitze, Faden nach -Y",
     "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
     "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
+    "schmierpinsel": "+Y Borsten bei 0,17 m",
+    "schmiertopf": "Mitte am Boden",
     "webstueck": "am Webstuhl, 1 m nach -Y, 0,94 m längs Z, Mitte oben",
     "webrolle": "am Webstuhl, aufgewickelt, längs Z",
     "teppich": "wie korb, zusammengerollt, längs X",
@@ -665,6 +667,12 @@ def ausruestung(w):
             w.haut([[p + 0.003 * s * Y for p in r] for r in g], (92, 118, 150), "leinen", rund=False)
             _aussen(w, k, s * Y, n)
         w.brett(0.024 * Y + 0.02 * Z, [0.1, 0.007, 0.09], (186, 92, 58), "leinen", fase=0.002, dreh=kipp(Y, 0.3))
+    elif name == "schmierpinsel":
+        stiel(w, -0.1 * Y, 0.13 * Y, 0.012, 0.01)
+        w.rohr([0.12 * Y, 0.14 * Y, 0.17 * Y, 0.195 * Y], [0.014, 0.022, 0.026, 0.012], (44, 34, 26), "stroh", 9)
+    elif name == "schmiertopf":
+        w.rohr([0 * Y, 0.01 * Y, 0.12 * Y, 0.13 * Y, 0.13 * Y, 0.1 * Y], [0.06, 0.072, 0.082, 0.086, 0.07, 0.066], (150, 84, 52), "stein", 12)
+        w.rohr([0.1 * Y, 0.104 * Y], [0.066, 0.002], (30, 24, 20), "glatt", 12)
     elif name in ("webstueck", "webrolle", "teppich"):
         # Rags of whatever was worn out: no two bands alike.
         lappen = [(172, 66, 48), (222, 208, 176), (62, 96, 132), (206, 150, 58), (226, 214, 184), (92, 116, 72), (150, 54, 44), (214, 198, 160), (70, 88, 110)]

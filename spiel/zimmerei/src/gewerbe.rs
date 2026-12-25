@@ -408,7 +408,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
         }
     }
     kamin(w, bau, V(0.3, 5.05, -1.3), 1.02);
-    tisch(w, V(-1.1, 0., 3.083), 1.6);
+    w.gewischt(|w| tisch(w, V(-1.1, 0., 3.083), 1.6));
     // The baskets stand low enough for the peel to pass over them.
     let gestell = V(1.53, 0., 2.42);
     for x in [-1., 1.] {
@@ -424,7 +424,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
         // Flour where the dough is worked, a bowl of water, a scraper.
         let k = V(-1.15, 0.937, 3.0);
         fleck(w, k, X * 0.36, Z * 0.24, V(2.1, 1.95, 1.6) * 0.8);
-        w.kranz(0.955, Brett, HOLZ * 1.2, V(-1.72, 0.935, 3.26), &[(0.07, 0.), (0.12, 0.05), (0.13, 0.085), (0.115, 0.085), (0.1, 0.05), (0., 0.045)], 12);
+        w.gewischt(|w| w.kranz(0.955, Brett, HOLZ * 1.2, V(-1.72, 0.935, 3.26), &[(0.07, 0.), (0.12, 0.05), (0.13, 0.085), (0.115, 0.085), (0.1, 0.05), (0., 0.045)], 12));
         w.block(0.957, Eisen, METALL * 3., V(-1.42, 0.945, 3.3), V(0.14, 0.012, 0.09));
         w.rund(0.957, Balken, HOLZ, V(-1.49, 0.955, 3.345), V(-1.35, 0.955, 3.345), 0.016);
     }

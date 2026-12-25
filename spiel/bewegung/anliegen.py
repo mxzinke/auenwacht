@@ -8,6 +8,8 @@ from gelenke import kurve, weich
 
 ANLIEGEN = {
     "verbeugen": (2.4, 0),
+    "neigen": (2.4, 0),
+    "knicks": (2.4, 0),
     "suchen": (4.38, 0),
     "weinen": (3.17, 0),
     "schlafwandeln": (1.51, 0.6),
@@ -46,6 +48,32 @@ def anliegen(f, name, t, u, m, hand):
         # The wrist stays outside the brim: fingers above its edge, the thumb below.
         f.gesicht = {-1: (griff, (-0.232, 0.02 + 0.03 * f.krempe, 0.21))}
         hand(1, 0.24 - 0.182 * tief, 0.84 + 0.034 * tief, 0.096 + 0.244 * tief)
+    elif name == "neigen":
+        # A cap or a hood stays on: two fingers to its edge, and a nod.
+        griff = fenster(u, 0.04, 0.27, 0.6, 0.9)
+        tief = kurve(u, (0, 0), (0.22, 0.05), (0.42, 1), (0.52, 0.94), (0.82, 0), (1, 0))
+        y -= 0.02 * tief
+        z = -0.03 * tief
+        beuge = 0.055 + 0.23 * tief
+        nick = 0.08 + 0.36 * tief
+        blick = 0.05
+        dreh = 0.1 * griff
+        f.gesicht = {-1: (griff, (-0.165, 0.05, 0.2))}
+        hand(1, 0.245 - 0.05 * tief, 0.842 - 0.01 * tief, 0.05 + 0.05 * tief)
+    elif name == "knicks":
+        # The skirt between the fingers, one foot behind the other, down and up again.
+        griff = fenster(u, 0, 0.2, 0.78, 1)
+        tief = kurve(u, (0, 0), (0.2, 0.03), (0.45, 1), (0.55, 0.96), (0.83, 0), (1, 0))
+        f.stand = 0.105, 0.13
+        x *= 0.4
+        y -= 0.105 * tief
+        z = 0.012 * tief
+        beuge = 0.05 + 0.15 * tief
+        nick = 0.07 + 0.33 * tief
+        blick = 0.12 * griff
+        dreh = 0
+        for s in (-1, 1):
+            hand(s, s * (0.25 + 0.075 * griff), 0.84 - 0.02 * griff - 0.06 * tief, 0.05 + 0.03 * griff)
     elif name == "suchen":
         fern = fenster(u, 0, 0.118, 0.537, 0.668)
         ruf = fenster(u, 0.552, 0.694, 0.871, 1)

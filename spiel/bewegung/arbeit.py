@@ -38,6 +38,9 @@ ARBEIT = {
     "weben": (4.4, 0, "", "", [1.0, 3.2]),
     "naehen": (2.6, 0, "nadel", "rechts", [0.5]),
     "schustern": (2.4, 0, "schusterhammer", "rechts", [0.55, 1.0, 1.45]),
+    # Straps on the yoke, and grease for a hub.
+    "schirren": (2.6, 0),
+    "schmieren": (6.4, 0, "schmierpinsel", "rechts"),
 }
 # Between the hands on the flail and on the fork, the length of the staff to its strap, and when the straw leaves the tines.
 FLEGEL = 0.24, 1.22
@@ -389,6 +392,26 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.2 + 0.1 * wurf, 0.4 - 0.12 * hoch)
         hand(-1, *(ort / m), r)
         hand(1, *((ort + GABEL[0] * r[:, 1]) / m), r)
+    elif name == "schirren":
+        # Both hands at the neck of the ox: one holds, the other pulls the strap tight.
+        zieht = 0.5 - 0.5 * cos(2 * a)
+        f.stand = (0.17, 0.15)
+        f.becken = (0.02 * sin(a), 0.89 - 0.012 * zieht, 0.03 - 0.03 * zieht)
+        f.rumpf = (0.02 * sin(a), 0.03 * sin(a), 0.2 - 0.09 * zieht, 0.08 * sin(a), 0)
+        f.kopf = (0.06 * sin(a), 0.2 + 0.05 * sin(a))
+        hand(1, 0.17 / m, (1.27 + 0.015 * sin(a)) / m, 0.46 / m, rx(-0.6) @ rz(0.3))
+        hand(-1, (-0.1 - 0.1 * zieht) / m, (1.24 + 0.07 * zieht) / m, (0.47 - 0.13 * zieht) / m, rx(-0.6) @ rz(-0.4 * zieht))
+    elif name == "schmieren":
+        # Round and round with the brush, then both hands on the rim: does it wobble?
+        fasst = kurve(t, (0, 0), (3.9, 0), (4.5, 1), (5.8, 1), (6.4, 0))
+        r = 1 - fasst
+        f.stand = (0.2, 0.13)
+        f.becken = (0.012 * sin(a), 0.5 + 0.008 * sin(2 * a), -0.12)
+        f.rumpf = (0.01 * sin(a), 0.02 * sin(a), 0.5 + 0.04 * fasst * sin(10 * a), 0, 0)
+        f.kopf = (0.1 * sin(a), 0.42)
+        ruck = 0.022 * fasst * sin(10 * a)
+        hand(-1, (-0.04 * r - 0.22 * fasst + 0.045 * r * cos(5 * a)) / m, (0.56 * r + 0.72 * fasst + 0.045 * r * sin(5 * a)) / m, (0.36 + 0.03 * fasst + ruck) / m, rx(1.2 - 0.9 * fasst))
+        hand(1, 0.23 / m, 0.72 / m, (0.39 + ruck) / m, rx(0.3))
     elif name == "weben":
         # The shuttle goes through from hand to hand and back; after each throw the weft is beaten up.
         hin = kurve(t, (0, 0), (0.35, 0), (1.0, 1), (2.55, 1), (3.2, 0), (4.4, 0))
@@ -500,6 +523,8 @@ def anbau(b, clip, f, name, t, u):
     if name == "weben":
         # Out of one hand into the other, behind the threads.
         b.p[38], b.r[38] = f.schiff, rz(pi / 2)
+    if name == "schmieren":
+        b.p[38], b.r[38] = np.array([0.42, 0.0, 0.2]), ry(0.0)
     if name in ("naehen", "schustern"):
         b.p[38], b.r[38] = np.array([0.03, 0.735, 0.34 if name == "naehen" else 0.43]), ry(0.2)
     if name in ("dreschen", "gabeln"):

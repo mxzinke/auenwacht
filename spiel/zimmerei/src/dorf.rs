@@ -265,10 +265,12 @@ pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
         };
         for j in 0..n {
             let (a, b, d, e) = (punkt(j, -1.), punkt(j + 1, -1.), punkt(j + 1, 1.), punkt(j, 1.));
+            // Rolled out from the upper pole to the lower one.
+            let auf = 0.784 - 0.115 * (1. - (j + 1) as f32 / n as f32);
             for [p, q, r] in [[a, b, d], [a, d, e]] {
-                w.flaeche(0.784, Tuch, farbe, &[p, q, r]);
+                w.flaeche(auf, Tuch, farbe, &[p, q, r]);
                 if w.nah {
-                    w.flaeche(0.784, Tuch, farbe * 0.789, &[r, q, p]);
+                    w.flaeche(auf, Tuch, farbe * 0.789, &[r, q, p]);
                 }
             }
         }
