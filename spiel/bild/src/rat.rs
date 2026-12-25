@@ -127,6 +127,22 @@ pub fn baue(a: Art) -> Wunsch {
 pub fn neubau(a: Art, eilt: bool) -> Rat {
     Rat { text: texte::vogt(a).into(), warum: wofuer(a), was: hausbild(a), art: Some(a), tu: baue(a), eilt }
 }
+pub fn huette_bei(welt: &Welt, ader: regeln::Ort) -> bool {
+    welt.bauten.iter().any(|b| b.art == Art::Berghuette && b.fertig() && regeln::abstand(b.ort, ader) < 40.)
+}
+/// The mine is worked out: on to the next vein we know of on our land.
+fn neue_ader(welt: &Welt, w: Ware) -> Option<Rat> {
+    let stollen = || welt.bauten.iter().filter(|b| b.art == Art::Stollen && !b.abriss);
+    let leer = stollen().find(|b| welt.lage(b.id) == Lage::Leer)?;
+    if stollen().any(|b| !b.fertig() || b.schatz == Some(w) && welt.lage(b.id) != Lage::Leer) || leer.schatz.is_some_and(|s| s != w) && stollen().any(|b| b.schatz == Some(w)) {
+        return None;
+    }
+    let (i, a) = welt.adern.iter().enumerate().filter(|(_, a)| a.menge > 0 && a.was == w && welt.land.gebiete[welt.land.gebiet(a.ort)].eigen).min_by(|a, b| regeln::abstand(a.1.ort, leer.ort).total_cmp(&regeln::abstand(b.1.ort, leer.ort)))?;
+    let text = heute(welt, &["Der Stollen ist leer. Ich hab hineingerufen, das Echo klang enttäuscht. Da drüben liegt noch eine Ader!", "Unten im Stollen ist nur noch Loch. Davon haben wir genug. Die nächste Ader hab ich dir gezeigt!"]);
+    // A hut has to stand near it first.
+    let art = if huette_bei(welt, a.ort) { Art::Stollen } else { Art::Berghuette };
+    Some(Rat { text, warum: warenbild(w), was: hausbild(art), art: None, tu: Wunsch::Wahl(Wahl::Ader(i)), eilt: false })
+}
 /// The first step out of a shortage: hands, a halted bench, a missing workshop, or the dealer.
 /// Nothing if help is on its way already.
 pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
@@ -139,6 +155,9 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
     if let Some(b) = da(Lage::Steht) {
         let t = texte::haus(&heute(welt, &["{Der} steht still. Ich will ja nichts sagen, aber das warst du.", "{Der} macht Pause, weil du es gesagt hast. Geht es bald weiter?", "{Bei} drehen sie Däumchen. In beide Richtungen. Lass sie arbeiten."]), b.art);
         return rat(t, ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b.id, Betrieb::Bedarf)));
+    }
+    if let Some(r) = neue_ader(welt, w) {
+        return Some(r);
     }
     let schafft = da(Lage::Arbeitet).or(da(Lage::Feierabend)).is_some();
     if welt.bestellt[w as usize] > 0 || schafft {
@@ -307,14 +326,22 @@ fn mehr_holz(welt: &Welt) -> Option<Rat> {
     let art = if hat_platz(welt, Art::Holzfaeller) { Art::Holzfaeller } else { Art::Forsthuette };
     Some(Rat { text, warum: warenbild(Ware::Stamm), ..neubau(art, false) })
 }
+/// So near a store with room helps, sooner or later somebody carries it over.
+const NEBENAN: f32 = 32.;
+fn zum_lager(welt: &Welt, b: &Bau) -> f32 {
+    welt.bauten.iter().filter(|l| l.art.lager() && l.fertig() && l.frei() >= 8).map(|l| regeln::abstand(l.ort, b.ort)).fold(f32::MAX, f32::min)
+}
+/// The bench that has stood still longest because nobody carries its goods away, and has no store with room beside it.
+pub fn ueberlauf(welt: &Welt) -> Option<&Bau> {
+    use Art::*;
+    let voll = |b: &&Bau| b.ruhe > 300. && b.fertig() && !b.abriss && !matches!(b.art, Lager | Burg | Wachturm | Karrenschuppen | Ochsenstall) && welt.lage(b.id) == Lage::Voll;
+    welt.bauten.iter().filter(voll).filter(|b| zum_lager(welt, b) > NEBENAN).max_by(|a, b| a.ruhe.total_cmp(&b.ruhe))
+}
 /// A bench drowns in its own goods because nobody carries them away: a cart, whoever pulls it, or a store beside it.
 fn stau(welt: &Welt) -> Option<Rat> {
     use Art::*;
-    let voll = |b: &&Bau| b.fertig() && !b.abriss && !matches!(b.art, Lager | Burg | Wachturm | Karrenschuppen | Ochsenstall) && welt.lage(b.id) == Lage::Voll;
-    let lager: Vec<_> = welt.bauten.iter().filter(|b| b.art.lager() && b.fertig()).collect();
-    let weit = |b: &Bau| lager.iter().map(|l| regeln::abstand(l.ort, b.ort)).fold(f32::MAX, f32::min);
-    let b = welt.bauten.iter().filter(voll).max_by(|a, b| weit(a).total_cmp(&weit(b)))?;
-    let m = weit(b);
+    let b = ueberlauf(welt)?;
+    let m = zum_lager(welt, b).min(200.);
     let rat = |worte: &[&str], r: Rat| Some(Rat { text: texte::haus(&heute(welt, worte), b.art).replace("{m}", &format!("{:.0}", (m / 5.).round() * 5.)), warum: hausbild(b.art), ..r });
     let schuppen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Karrenschuppen).collect();
     if m > 40. {
@@ -515,7 +542,7 @@ fn naechster(welt: &Welt) -> Rat {
     }
     use Art::*;
     let wichtig =
-        [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne, Wachturm, Karrenschuppen];
+        [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne, Wachturm, Karrenschuppen, Braukeller, Stollen, Salzerei, Keller, Weide, Ochsenstall, Gaestekammer];
     if let Some(r) = wichtig.into_iter().find_map(|a| schritt(welt, a)) {
         return r;
     }

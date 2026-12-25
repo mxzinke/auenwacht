@@ -323,12 +323,27 @@ fn frei_im_bild(t: &Teile, welt: &Welt, o: Ort) -> bool {
 /// The first hut of its kind gets shown where it would do well: near the castle, in reach of wood, water or rock, and without a tree to fell first.
 /// Another one too, if what is wanted next finds no place beside the old one.
 fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
+    // A store belongs beside whoever drowns in goods.
+    if let (Art::Lager, Some(b)) = (a, rat::ueberlauf(welt)) {
+        let mut gut: Vec<(Ort, f32)> = vec![];
+        for k in 0..500 {
+            let (w, l) = (k as f32 * 2.399, 7. + (k as f32).sqrt() * 1.1);
+            let p = [b.ort[0] + l * w.sin(), b.ort[1] + l * w.cos()];
+            let d = blickrichtung(welt, p);
+            if gut.len() < 3 && gut.iter().all(|g| abstand(g.0, p) > 9.) && welt.pruefe(a, p, d).is_ok() {
+                gut.push((p, d));
+            }
+        }
+        return gut;
+    }
     let da = |a: Art| welt.bauten.iter().any(|b| b.art == a);
     // The quarry needs its face of rock, a seam of coal does not give it one.
     let folgt = match a {
         Art::Berghuette => Art::Steinbruch,
         Art::Uferhaus => Art::Fischer,
         Art::Forsthuette => Art::Saege,
+        // The first farm stands where one likes, a second one is only there for the sheep.
+        Art::Bauernhof if da(a) => Art::Weide,
         _ => return vec![],
     };
     // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
@@ -346,7 +361,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
-    for k in 0..if fels { 9000 } else { 3600 } {
+    for k in 0..if fels || a == Art::Bauernhof { 9000 } else { 3600 } {
         let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
         let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
         let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
@@ -357,7 +372,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, d, folgt)) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
-            if a == Art::Forsthuette && versuche < 80 && !welt.traegt_alle(a, p, d, &alle) {
+            if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
                 continue;
             }
             gut.push((p, d));
@@ -1494,6 +1509,7 @@ impl Spiel {
             Wahl::Bau(id) => self.welt.bau(id).map(|b| if nah && b.art != Art::Fischer { [(b.tuer()[0] + b.ort[0]) / 2., (b.tuer()[1] + b.ort[1]) / 2.] } else { b.ort }),
             Wahl::Mensch(id) => self.welt.wer(id).map(|m| m.ort),
             Wahl::Gebiet(i) => Some(self.welt.land.gebiete[i].mitte),
+            Wahl::Ader(i) => Some(self.welt.adern[i].ort),
             _ => None,
         };
         if let (Wahl::Mensch(_), Some(o)) = (w, ort) {

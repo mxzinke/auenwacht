@@ -207,7 +207,7 @@ pub fn lagebild(l: Lage) -> Option<&'static str> {
         Lage::WartetBau(_) | Lage::Fehlt(_) => "wartet",
         Lage::Arbeitet => "arbeitet",
         Lage::Feierabend => "feierabend",
-        Lage::Steht => "steht",
+        Lage::Steht | Lage::Leer => "steht",
         Lage::KeineHand => "keinehand",
         Lage::Voll => "voll",
         Lage::Genug => "genug",
@@ -3303,7 +3303,9 @@ impl Werk {
         if !welt.land.gebiete[hier].eigen {
             z.add_child(&self.knopf(bild("knopf", "karte"), 54., false, &format!("Liegt im Gebiet {}. Das gehört noch nicht uns.", welt.land.gebiete[hier].name), Wunsch::Wahl(Wahl::Gebiet(hier))));
         } else if welt.erlaubt(Art::Stollen) {
-            z.add_child(&self.bauknopf(welt, Art::Stollen, 54., false, Wunsch::Modus(Modus::Bau(Art::Stollen))));
+            // A mine leans on a hut, and that has to stand near the vein.
+            let art = if crate::rat::huette_bei(welt, a.ort) { Art::Stollen } else { Art::Berghuette };
+            z.add_child(&self.bauknopf(welt, art, 54., false, Wunsch::Modus(Modus::Bau(art))));
         }
         if z.get_child_count() > 0 {
             t.add_child(&z);
