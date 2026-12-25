@@ -45,6 +45,8 @@ pub struct Waechter {
     verweise: HashMap<String, u8>,
     /// Since when there has been no trunk and no stone anywhere.
     ohne: [f64; 2],
+    /// Working seconds in which a site wants for trunks, there are none, and nobody goes to fell one.
+    keine_axt: f32,
     n: u64,
 }
 const HALBER_TAG: f64 = TAG as f64 / 2.;
@@ -61,7 +63,7 @@ fn was(b: &Bau) -> String {
 }
 impl Waechter {
     pub fn neu(w: &Welt) -> Self {
-        Self { griffe: Griffe::neu(w), leute: HashMap::new(), bauten: HashMap::new(), mauern: vec![], verweise: HashMap::new(), ohne: [w.zeit; 2], n: 0 }
+        Self { griffe: Griffe::neu(w), leute: HashMap::new(), bauten: HashMap::new(), mauern: vec![], verweise: HashMap::new(), ohne: [w.zeit; 2], keine_axt: 0., n: 0 }
     }
     /// An order may lay goods down at once: the count begins anew.
     pub fn befohlen(&mut self, w: &Welt) {
@@ -220,6 +222,13 @@ impl Waechter {
             return;
         }
         let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+        let wartet = w.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.wehr() && w.lage(b.id) == Lage::WartetBau(Ware::Stamm) && w.baustoff_fehlt(b));
+        let axt = w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..)))));
+        self.keine_axt = if wartet.is_some() && !axt && frei >= 3 { self.keine_axt + 5. } else { 0. };
+        if self.keine_axt > 400. {
+            let huetten = w.bauten.iter().filter(|b| b.art == Holzfaeller).map(|b| format!("{} {:?}", was(b), w.lage(b.id))).collect::<Vec<_>>();
+            aus.push(("keiner geht Holz fällen".into(), format!("{:?} bei {frei} Freien, {huetten:?}", wartet.map(was))));
+        }
         let zuerst = w.zuerst.and_then(|id| w.bau(id)).filter(|b| !b.fertig()).map(|b| b.id);
         let erstes = zuerst.or_else(|| w.bauten.iter().find(|b| !b.fertig() && !b.art.wehr()).map(|b| b.id));
         for b in &w.bauten {
