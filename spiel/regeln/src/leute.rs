@@ -2767,7 +2767,10 @@ impl Welt {
                 && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
                 && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
         };
-        (0..90).map(|k| self.reihengrab(k)).find(gut)
+        let alle = || (0..90).map(|k| self.reihengrab(k)).filter(gut);
+        // The bushes are left alone as long as there is room beside them.
+        let (s, c) = self.bauten[0].dreh.sin_cos();
+        alle().find(|o| !self.land.busch_nah([o[0] + 0.8 * s, o[1] + 0.8 * c], 1.2)).or_else(|| alle().next())
     }
     /// Carried by somebody who is no longer there: down it goes.
     pub(crate) fn bestatten(&mut self, m: &mut Mensch) {

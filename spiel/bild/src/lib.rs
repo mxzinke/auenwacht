@@ -1521,6 +1521,9 @@ impl Spiel {
         }
         // Nothing blooms in the well.
         f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
+        // Whoever tends the graves pulls out what grows and rolls away what lies on them.
+        let (s, c) = self.welt.bauten[0].dreh.sin_cos();
+        f.extend(self.welt.graeber.iter().filter(|g| !g.offen).map(|g| Flaeche { ort: [g.ort[0] + 0.8 * s, g.ort[1] + 0.8 * c], dreh: self.welt.bauten[0].dreh, mass: [1.5, 3.2], art: Belag::Grab }));
         t.natur.flaechen(&f);
     }
     /// Which person or house is under the mouse.
