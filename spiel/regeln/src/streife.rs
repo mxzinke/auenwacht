@@ -73,9 +73,12 @@ impl Welt {
                 return true;
             }
         }
-        let k = self.wachen().iter().position(|&i| i == m.id).unwrap_or(0) as f32;
+        let k = self.wachen().iter().position(|&i| i == m.id).unwrap_or(0);
         let innen = -self.aussen(tor);
-        let ort = tor.welt([-2.6 + (k % 5.) * 1.3, innen * (4.4 + (k / 5.).floor())]);
+        // Never at the foot of the ladder: the bows have to get past.
+        let platz = |k: usize| tor.welt([-2.6 + (k % 5) as f32 * 1.3, innen * (4.4 + (k / 5) as f32 * 1.1)]);
+        let frei = |k: &usize| self.karte.gut(platz(*k)) && self.ring.aufgaenge.iter().all(|a| abstand(a.fuss, platz(*k)) > 1.7);
+        let ort = platz((0..20).filter(frei).nth(k).unwrap_or(k));
         if abstand(m.ort, ort) > 1.2 {
             p.push_back(Tun::Renn(ort));
         }

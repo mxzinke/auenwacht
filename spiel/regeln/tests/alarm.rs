@@ -130,6 +130,29 @@ fn die_wachen_rennen_sofort_ans_bedrohte_tor() {
     }
 }
 
+/// The spears wait beside the ladder, not at its foot, and the bows are up there before long.
+#[test]
+fn am_fuss_der_leiter_steht_niemand_im_weg() {
+    for saat in 0..12 {
+        let mut w = dorf(saat, Some((saat % 2) as u8), 6, 21.6);
+        let start = w.eingang();
+        w.vorhaben = None;
+        w.ueberfall(start, 7);
+        let mut steht: std::collections::HashMap<u32, u32> = Default::default();
+        for _ in 0..1500 {
+            w.schritt();
+            if w.banden.iter().all(|b| b.flieht) {
+                break;
+            }
+            for m in w.leute.iter().filter(|m| w.schuetze(m) && m.tot.is_none() && m.gegner.is_none() && m.hoch <= 0.) {
+                let n = steht.entry(m.id).or_default();
+                *n = if m.haltung == Haltung::Stehen { *n + 1 } else { 0 };
+                assert!(*n < 120, "Saat {saat}: {} steht seit zwölf Sekunden unten, {:?}", m.name, m.plan);
+            }
+        }
+    }
+}
+
 /// A siege may take its time, but never stands still.
 #[test]
 fn waehrend_der_belagerung_geschieht_immer_etwas() {

@@ -402,7 +402,7 @@ fn die_ramme_wird_zu_brennholz_und_balken() {
             w.schritt();
             if let Some(x) = w.wracks.iter().find(|x| x.id == id && x.ramme) {
                 // Not a jump from where it was.
-                assert!(abstand(x.ort, vorher.unwrap().0) < 1., "Saat {saat}: {vorher:?} {:?}", x.ort);
+                assert!(abstand(x.ort, vorher.unwrap().0) < 3.6, "Saat {saat}: {vorher:?} {:?}", x.ort);
                 lag = Some(x.ort);
                 break;
             }

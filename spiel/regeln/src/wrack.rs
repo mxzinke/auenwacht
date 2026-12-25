@@ -70,6 +70,8 @@ impl Welt {
     pub(crate) fn hinterlassen(&mut self, bande: u32) {
         let Some(k) = self.banden.iter().position(|b| b.id == bande) else { return };
         let [ramme, leiter] = std::mem::take(&mut self.banden[k].geraet);
+        // The last of them may have fallen across it.
+        let ramme = ramme.map(|(o, w)| (self.liegeplatz(o, w), w));
         let lehnt = self.banden[k].leiter.and_then(|l| self.bau(l)).filter(|w| w.wehr.is_some());
         let leiter = match lehnt {
             Some(w) => Some((w.welt([0., self.aussen(w) * 2.05]), w.dreh, Some(w.id))),
