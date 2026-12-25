@@ -136,6 +136,10 @@ pub struct Gastbett {
 /// Real seconds without anything to decide before a story may begin.
 const RUHE: f64 = 140.;
 pub const EINSATZ: i32 = 2;
+/// What a lord gives in return for goods he was short of.
+pub(crate) fn gegenwert(w: Ware, n: u16) -> i32 {
+    (w.wert() * n as i32 * 3 / 2).clamp(8, 24)
+}
 /// Between two who hug.
 const NAH: f32 = 0.53;
 const FREMDE: [&str; 5] = ["Fiedel-Frieder", "Bader Beiß", "Hauptmann a. D. Humpel", "Bruder Blasius", "Hans. Einfach Hans"];
@@ -1000,7 +1004,7 @@ impl Welt {
         let Some(v) = self.vorfall.clone() else { return };
         let (w, n) = v.ware.unwrap_or((Brennholz, 0));
         // He pays back more than it was worth, but not at once.
-        let taler = (w.wert() * n as i32 * 3 / 2).clamp(8, 24);
+        let taler = gegenwert(w, n);
         self.gegengabe = Some((self.tag() + 3, taler));
         self.ausgang(v.was, v.name, 1, v.ort);
     }

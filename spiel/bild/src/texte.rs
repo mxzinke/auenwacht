@@ -699,6 +699,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         ),
         Was::Haendler(n) => gut("knopf", "markt", format!("{n} kommt")),
         Was::HaendlerWeg(_) => None,
+        Was::Lohn(n, t) => gut("ware", "taler", format!("{n} hält Wort und Beutel auf: +{t}")),
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
         Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
@@ -839,44 +840,19 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
     t
 }
 /// The answers: the words, and what they cost or bring as picture and number.
-pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String, Option<(Option<Ware>, i32)>)> {
+pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {
     let wer = namen(welt, v);
-    let a = |k: u8| (k, geschichten::antwort(v.was, v.fassung, &wer, k), None);
-    let mit = |k: u8, w: Option<Ware>, n: i32| (k, geschichten::antwort(v.was, v.fassung, &wer, k), Some((w, n)));
+    let a = |k: u8| (k, geschichten::antwort(v.was, v.fassung, &wer, k));
     match v.was {
         Sache::Verlaufen if zweiter => vec![a(2)],
-        Sache::Fremder(_) => {
-            let w = Ware::ESSEN.into_iter().find(|&w| welt.bestand(w) > 0).unwrap_or(Ware::Brot);
-            vec![mit(0, Some(w), -1), a(1)]
-        }
-        Sache::Nachbar | Sache::Hochzeit => {
-            let (w, n) = v.ware.unwrap_or((Ware::Bier, 3));
-            vec![mit(0, Some(w), -(n as i32)), a(1)]
-        }
-        Sache::Herold => {
-            let t = welt.herren.angebot.as_ref().map_or(0, |a| a.taler);
-            vec![(0, "Unser Wort darauf".into(), Some((None, t))), (1, "Nicht unsere Sorge".into(), None), (2, "Für mehr Geld".into(), Some((None, t * 3 / 2)))]
-        }
-        Sache::Fund => vec![mit(0, None, v.zahl as i32), mit(1, None, v.zahl as i32 / 2), a(2)],
-        Sache::Wette => vec![mit(0, None, -regeln::vorfall::EINSATZ), mit(1, None, -regeln::vorfall::EINSATZ), a(2)],
-        Sache::Lagerfeuer => vec![mit(0, Some(Ware::Brennholz), -1), a(1)],
-        Sache::Hahn => vec![a(0), a(1), mit(2, None, -regeln::vorfall::EINSATZ)],
+        Sache::Herold => vec![(0, "Unser Wort darauf".into()), (1, "Nicht unsere Sorge".into()), (2, "Für mehr Geld".into())],
         Sache::Einkauf => {
-            let mut v: Vec<_> = welt.zettel().into_iter().enumerate().map(|(k, (w, n))| (k as u8, w.name().to_string(), Some((Some(w), n as i32)))).collect();
+            let mut v: Vec<_> = welt.zettel().into_iter().enumerate().map(|(k, (w, _))| (k as u8, w.name().to_string())).collect();
             v.push(a(2));
             v
         }
-        Sache::Klein(n) => regeln::klein::KLEIN[n as usize]
-            .antworten
-            .iter()
-            .enumerate()
-            .map(|(k, x)| match (x.taler, x.ware) {
-                (_, Some((w, n))) => mit(k as u8, Some(w), -(n as i32)),
-                (1.., _) => mit(k as u8, None, -x.taler),
-                _ => a(k as u8),
-            })
-            .collect(),
-        Sache::Nickerchen | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Fruehauf => vec![a(0), a(1), a(2)],
+        Sache::Klein(n) => (0..regeln::klein::KLEIN[n as usize].antworten.len() as u8).map(a).collect(),
+        Sache::Fund | Sache::Wette | Sache::Hahn | Sache::Nickerchen | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Fruehauf => vec![a(0), a(1), a(2)],
         _ => vec![a(0), a(1)],
     }
 }

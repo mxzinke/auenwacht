@@ -134,6 +134,8 @@ impl Mensch {
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Wirkung {
+    /// Puts the thalers for a kept word on the lord's table.
+    Lohn(u32),
     Bahre(u32),
     Ducken(Haltung, f32),
     Nichts,
@@ -1085,6 +1087,7 @@ impl Welt {
             Wirkung::Alle(h, t) => self.alle_nahen(m, h, t),
             Wirkung::Requisit(nr, i, akt) => self.requisit_tut(m, nr, i, akt),
             Wirkung::Heile(id) => self.heile(id),
+            Wirkung::Lohn(id) => self.lohn(id),
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
                 if let Some(k) = self.leute.iter_mut().find(|k| k.id == id && k.drin.is_none() && k.hand.is_none() && abstand(k.ort, ich) < 1. && matches!(k.plan.front(), Some(Tun::Tu(Haltung::Spielen | Haltung::Stehen | Haltung::Staunen, _, Wirkung::Nichts)))) {
@@ -1434,7 +1437,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) {
+        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();

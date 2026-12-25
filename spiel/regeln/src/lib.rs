@@ -5,6 +5,7 @@ pub mod wrack;
 pub mod abbruch;
 pub mod bauen;
 pub mod befehl;
+pub mod dank;
 pub mod eis;
 pub mod fest;
 pub mod festbau;

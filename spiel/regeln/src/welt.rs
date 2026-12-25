@@ -116,6 +116,8 @@ pub enum Was {
     Gebrochen(String),
     Rang(Rang),
     Haendler(String),
+    /// Thanks for a kept word, in thalers.
+    Lohn(String, i32),
     HaendlerWeg(String),
     Verkauf(Ware, u16, i32),
     Ernte(Ware, u16),

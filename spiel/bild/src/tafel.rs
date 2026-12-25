@@ -2604,11 +2604,20 @@ impl Werk {
         let mut z = self.zeile(8);
         let (ordner, name) = anliegen(x.was);
         z.add_child(&self.bild(bild(ordner, &name), 42., texte::bitte(x.was)));
+        // How much it is, and how far it has got.
+        let (da, soll) = welt.bitte_menge(x);
+        if soll > 1 {
+            z.add_child(&self.zahl(&if offen { format!("{soll}×") } else { format!("{da}/{soll}") }, 18, false, texte::bitte(x.was)));
+        }
         z.add_child(&self.bild(bild("lage", "wartet"), 24., if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
         z.add_child(&self.zahl(&format!("{rest} h"), 17, false, if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
+        if x.lohn > 0 {
+            z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel legt die Familie zusammen, wenn du Wort hältst"));
+            z.add_child(&self.zahl(&format!("+{}", x.lohn), 17, false, "So viel legt die Familie zusammen, wenn du Wort hältst"));
+        }
         z.add_child(&self.luft());
         if offen {
-            z.add_child(&self.knopf(bild("knopf", "ja"), 46., false, "Versprochen!", Wunsch::Tu(Befehl::Versprich(x.id))));
+            z.add_child(&self.knopf(bild("knopf", "ja"), 46., false, "Versprochen! Wer sein Wort bricht, hat morgen jemanden vor der Burg, der schimpft statt arbeitet.", Wunsch::Tu(Befehl::Versprich(x.id))));
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
         } else {
             z.add_child(&self.bild(bild("grund", "wort"), 38., "Dein Wort gilt"));
@@ -2824,14 +2833,27 @@ impl Werk {
             r.add_child(&t);
             return Some(r);
         }
-        for (k, wort, preis) in texte::antworten(welt, v, zweiter) {
+        for (k, wort) in texte::antworten(welt, v, zweiter) {
             let mut z = self.zeile(8);
             let mut b = self.wortknopf(&wort, 186., Wunsch::Tu(Befehl::Entscheide(k)));
             b.set_disabled(!welt.wahl_moeglich(k));
             z.add_child(&b);
-            if let Some((w, n)) = preis {
-                z.add_child(&self.bild(w.map_or_else(|| bild("ware", "taler"), ware), 30., w.map_or("Taler", |w| w.name())));
-                z.add_child(&self.text(&if n > 0 { format!("+{n}") } else { format!("−{}", -n) }, 19, false));
+            // What it costs and brings, as far as anybody can know.
+            for (zug, sicher) in welt.zuege(v, k) {
+                use regeln::dank::Zug;
+                let (bild, n, satz) = match zug {
+                    Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
+                    Zug::Ware(w, n) => (ware(w), n, w.name()),
+                    Zug::Herz(gut) => {
+                        z.add_child(&self.bild(bild("grund", if gut { "dank" } else { "groll" }), 28., if gut { "Das merkt man sich gern" } else { "Das nimmt dir jemand übel" }));
+                        continue;
+                    }
+                };
+                z.add_child(&self.bild(bild, 28., satz));
+                let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
+                let mut l = self.text(&zahl, 18, false);
+                l.add_theme_color_override("font_color", if n > 0 { GUT } else { SCHLECHT });
+                z.add_child(&l);
             }
             t.add_child(&z);
         }

@@ -2541,6 +2541,10 @@ impl Spiel {
                 ("knopf", if matches!(v.was, regeln::vorfall::Sache::Verlaufen | regeln::vorfall::Sache::Nachtsuche) { "suche" } else { "anliegen" }, 44.)
             } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
                 ("knopf", "klatsch", 40.)
+            } else if self.welt.trotzt(m.id) {
+                ("grund", "wortbruch", 42.)
+            } else if self.welt.bitten.iter().any(|b| b.mensch == m.id && b.dank) {
+                ("ware", "taler", 32.)
             } else if m.krank {
                 ("grund", "krank", 30.)
             } else if matches!(m.rolle, Rolle::Haendler(_)) {

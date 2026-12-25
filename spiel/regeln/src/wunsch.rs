@@ -91,6 +91,15 @@ pub struct Bitte {
     pub was: Anliegen,
     pub stand: Stand,
     pub bis: f64,
+    /// Thalers the family gives when the word is kept.
+    #[serde(default)]
+    pub lohn: i32,
+    /// They are still on the way with them.
+    #[serde(default)]
+    pub dank: bool,
+    /// Until then somebody makes a scene before the castle.
+    #[serde(default)]
+    pub trotz: f64,
 }
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
@@ -402,7 +411,7 @@ impl Welt {
             gefragt.push(haushalt);
             n += 1;
             self.naechste += 1;
-            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit });
+            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0. });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);
         }
@@ -429,8 +438,11 @@ impl Welt {
             }
         }
     }
-    fn erfuellt(&self, b: &Bitte) -> bool {
+    pub(crate) fn erfuellt(&self, b: &Bitte) -> bool {
         let Some(h) = self.haushalt(b.haushalt) else { return false };
+        if self.genug_daheim(b) {
+            return true;
+        }
         match b.was {
             Anliegen::Dach => h.haus.is_some(),
             Anliegen::Holz => h.kalt < 0.05,
@@ -459,6 +471,12 @@ impl Welt {
                 h.versprechen = if gut { 1. } else { -1. };
             }
             let ort = self.wer(b.mensch).map_or(self.bauten[0].tuer(), |m| m.ort);
+            // Whoever brings thalers says thank you when they are there.
+            if gut && b.lohn > 0 && self.wer(b.mensch).is_some_and(|m| m.tauglich()) {
+                self.bitten[i].dank = true;
+                continue;
+            }
+            self.bitten[i].trotz = self.trotz_bis();
             self.melde(if gut { Was::Gehalten(b.name) } else { Was::Gebrochen(b.name) }, ort);
         }
         self.launen();
