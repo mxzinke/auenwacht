@@ -40,10 +40,12 @@ fn neben_vollem_lager_hungert_niemand() {
     regale_leeren(&mut w);
     let (vorher, haeuser) = (essen(&w), w.haushalte.iter().filter(|h| h.haus.is_some()).count());
     assert!(haeuser >= 4 && vorher > 16, "{haeuser} Haushalte, {vorher} Essen");
+    let gegessen = |w: &Welt| Ware::ESSEN.iter().map(|&x| w.buch.raus[x as usize]).sum::<i64>();
+    let vorhin = gegessen(&w);
     bis(&mut w, 4, 20.05, false);
     assert!(w.haushalte.iter().all(|h| h.hunger == 0.), "{:?}", w.haushalte.iter().map(|h| h.hunger).collect::<Vec<_>>());
-    // What was on the table is gone from the store.
-    assert!(essen(&w) as usize + haeuser <= vorher as usize);
+    // What was on the table is gone, whatever else was carried in meanwhile.
+    assert!(gegessen(&w) >= vorhin + haeuser as i64);
     w.bilanz().unwrap();
 }
 #[test]

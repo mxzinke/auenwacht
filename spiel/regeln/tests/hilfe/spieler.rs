@@ -229,6 +229,14 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     if w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
         w.befehl(Befehl::Kerbe(Ware::Stamm, Some(w.ziel(Ware::Stamm) as u16))).unwrap();
     }
+    // A woodcutter without a tree is shown another wood.
+    if suche.tuechtig {
+        for b in w.bauten.iter().filter(|b| b.art == Art::Holzfaeller && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+            if let Some(o) = w.anderer_wald(b) {
+                let _ = w.befehl(Befehl::Revier(b, o));
+            }
+        }
+    }
     // The hut he has warned about goes to the front of the row.
     if let Some(not::Vorsorge::Zuerst(b)) = w.vorsorge().filter(|_| suche.hacker.is_some_and(|h| h.1)) {
         w.befehl(Befehl::Zuerst(b)).unwrap();
@@ -243,7 +251,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
         }
     }
-    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.tuechtig { 12 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
         if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }

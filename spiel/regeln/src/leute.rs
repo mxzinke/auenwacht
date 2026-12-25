@@ -1603,14 +1603,16 @@ impl Welt {
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz) && !bau_wartet;
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
                 // With trunks to spare in the store nobody goes to the wood first, nor while the woodpile is low.
-                if (kahl || !stamm_fehlt || self.bestand(Brennholz) < self.holz_reicht()) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
+                // Then one splits while the other brings the next trunk.
+                let knapp = self.bestand(Brennholz) < self.holz_reicht();
+                if (kahl || !stamm_fehlt || knapp) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 1 + knapp as u16 && b.frei() >= 4 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
                         self.hole(p, s, ort, Stamm, 1);
                         self.bringe(p, id, Stamm, 1);
                         return true;
                     }
                 }
-                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
+                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || knapp || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
                     let (o, z) = b.werk().unwrap();
                     if !self.frei_fuer(m.id, o) {
                         return false;

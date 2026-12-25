@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 /// Fields a side, one metre each. The middle of the valley is the origin.
 pub const N: usize = 256;
+/// What a tree grows in a day; from 0.6 on it is ripe.
+pub(crate) const ZUWACHS: f32 = 0.035;
 const H: f32 = N as f32 / 2.;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -497,7 +499,7 @@ impl Land {
                 Some(t) if t > crate::TAG * 5. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
                 }
-                None => b.wuchs = (b.wuchs + 0.035).min(1.),
+                None => b.wuchs = (b.wuchs + ZUWACHS).min(1.),
                 _ => {}
             }
         }

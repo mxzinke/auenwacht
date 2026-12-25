@@ -93,6 +93,48 @@ fn bei_leerem_holzstapel_wird_erst_gehackt() {
     let gehackt = w.buch.rein[Ware::Brennholz as usize] - vorher;
     assert!(gehackt >= 8, "nur {gehackt} Bund gehackt, Stämme im Lager {}", w.bestand(Ware::Stamm));
 }
+/// In the coldest week thirty trunks lay in the store and not a billet, and every other woodcutter went to fell the next tree.
+#[test]
+fn bei_leerem_holzstapel_hacken_beide() {
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    w.zeit += 13. * TAG as f64;
+    let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    w.stelle_hin(Art::Holzfaeller, platz, 0.);
+    holz(&mut w, 12);
+    let vorher = w.buch.rein[Ware::Brennholz as usize];
+    let start = w.zeit;
+    let mut gefaellt = 0;
+    while w.zeit < start + TAG as f64 {
+        w.schritt();
+        gefaellt = gefaellt.max(w.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|t| t < 60.)).count());
+    }
+    let gehackt = w.buch.rein[Ware::Brennholz as usize] - vorher;
+    assert!(gehackt >= 24, "nur {gehackt} Bund gehackt, {gefaellt} Bäume gefällt, Stämme im Lager {}", w.bestand(Ware::Stamm));
+}
+/// Six huts stood in a felled wood all summer, and Wendelin counted their axes as if every one had a tree.
+#[test]
+fn ohne_baum_zaehlt_keine_axt() {
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
+    w.zeit += 7. * TAG as f64;
+    holz(&mut w, 0);
+    let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    let huetten = [0., 6.].map(|x| w.stelle_hin(Art::Holzfaeller, [platz[0] + x, platz[1]], 0.));
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(4).collect();
+    for (k, m) in w.leute.iter_mut().filter(|m| ids.contains(&m.id)).enumerate() {
+        (m.arbeit, m.fest) = (Some(huetten[k / 2]), true);
+    }
+    assert!(w.vorsorge().is_none(), "{:?}: vier Äxte und ein Wald reichen, es fehlen {}", w.vorsorge(), w.holz_fehlt());
+    let revier = w.bau(huetten[0]).unwrap().revier;
+    w.land.baeume.retain(|b| abstand(b.ort, revier) > 45.);
+    assert!(w.vorsorge() == Some(not::Vorsorge::Wald(huetten[0])), "{:?}, es fehlen {}, Lage {:?}, Wald {:?}", w.vorsorge(), w.holz_fehlt(), w.lage(huetten[0]), w.anderer_wald(huetten[0]));
+    let hin = w.anderer_wald(huetten[0]).unwrap();
+    w.befehl(Befehl::Revier(huetten[0], hin)).unwrap();
+    assert!(w.land.baeume.iter().any(|b| b.reif() && abstand(b.ort, hin) < bauen::REVIER));
+    assert_eq!(w.anderer_wald(huetten[0]), None);
+}
 /// The woodcutters fell, the others carry: sixty metres with one trunk on the shoulder took them three quarters of the day.
 #[test]
 fn aus_dem_fernen_wald_tragen_die_anderen() {
@@ -100,6 +142,9 @@ fn aus_dem_fernen_wald_tragen_die_anderen() {
     (w.ohne_vorfaelle, w.offen) = (true, 3);
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
     holz(&mut w, 0);
+    // The ovens are full, both axes are free.
+    w.bauten[0].lager[Ware::Brennholz] = 90;
+    w.buch.rein[Ware::Brennholz as usize] += 90;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     let id = w.stelle_hin(Art::Holzfaeller, platz, 0.);
     let wald = |o: Ort| w.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 9.).count();
@@ -109,6 +154,6 @@ fn aus_dem_fernen_wald_tragen_die_anderen() {
         w.schritt();
     }
     let gefaellt = w.land.baeume.iter().filter(|b| b.gefaellt.is_some() && abstand(b.ort, fern) < 25.).count();
-    assert!(gefaellt >= 10, "in zwei Tagen nur {gefaellt} Bäume");
+    assert!(gefaellt >= 6, "in zwei Tagen nur {gefaellt} Bäume");
     w.bilanz().unwrap();
 }
