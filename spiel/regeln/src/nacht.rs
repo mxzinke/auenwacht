@@ -113,7 +113,9 @@ impl Welt {
                 self.naechste += 1;
                 self.bande(v.start, v.koepfe, None);
                 self.geschichte.letzter_ueberfall = self.tag();
-                self.melde(Was::Raeuber(v.koepfe), v.start);
+                // The message leads to the gate they are making for, not to where they came from.
+                self.alarmieren();
+                self.melde(Was::Raeuber(v.koepfe), self.brennpunkt().unwrap_or(v.start));
             }
             23 => {
                 let Some(v) = self.vorhaben.take() else { return };

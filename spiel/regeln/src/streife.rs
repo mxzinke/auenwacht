@@ -55,7 +55,8 @@ impl Welt {
             let vorn = tor.welt([0., self.aussen(tor) * 2.8]);
             let dauer = |a: &&crate::ring::Aufgang| {
                 let oben = self.schusspunkt(a.mauer, a.oben, &[vorn], &[]).map_or(200. + abstand(a.fuss, tor.ort), |x| x.0);
-                oben + abstand(m.ort, a.fuss) * 0.8
+                // Rather another ladder than a queue at the foot of this one.
+                oben + abstand(m.ort, a.fuss) * 0.8 + if self.frei_fuer(m.id, a.fuss) { 0. } else { 8. }
             };
             let auf = self.ring.aufgaenge.iter().map(|a| (dauer(&a), a)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
             if let Some(a) = auf {

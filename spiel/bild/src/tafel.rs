@@ -763,6 +763,8 @@ pub struct Tafel {
     zettel: Vec<(u64, f32)>,
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
+    /// Where the guard is needed.
+    warnung: Option<Gd<Panel>>,
     pub vogt_sagt: Option<(String, f32)>,
     /// The advice of the last look.
     faden: String,
@@ -901,6 +903,7 @@ impl Tafel {
             zettel: vec![],
             schwebe,
             schwebend: vec![],
+            warnung: None,
             vogt_sagt: None,
             faden: String::new(),
             ruf: None,
@@ -1784,6 +1787,39 @@ impl Tafel {
             r.set_size(Vector2::new(*px, *px));
             r.set_position(*p - Vector2::new(px / 2., *px));
         }
+    }
+    /// A shield on red that breathes, at this spot of the picture.
+    pub fn warnen(&mut self, wo: Option<Vector2>) {
+        let Some(wo) = wo else {
+            if let Some(p) = &mut self.warnung {
+                p.set_visible(false);
+            }
+            return;
+        };
+        if self.warnung.is_none() {
+            let mut p = Panel::new_alloc();
+            let mut rot = StyleBoxFlat::new_gd();
+            rot.set_bg_color(Color::from_rgb(0.72, 0.09, 0.06));
+            rot.set_border_color(Color::from_rgb(1., 0.82, 0.45));
+            rot.set_border_width_all(4);
+            rot.set_corner_radius_all(38);
+            rot.set_shadow_color(Color::from_rgba(1., 0.15, 0.05, 0.5));
+            rot.set_shadow_size(10);
+            p.add_theme_stylebox_override("panel", &rot);
+            p.set_mouse_filter(MouseFilter::IGNORE);
+            p.set_size(Vector2::new(76., 76.));
+            p.set_pivot_offset(Vector2::new(38., 38.));
+            let mut b = self.werk.bild(bild("knopf", "wache"), 48., "");
+            b.set_position(Vector2::new(14., 14.));
+            p.add_child(&b);
+            self.schwebe.add_child(&p);
+            self.warnung = Some(p);
+        }
+        let puls = (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
+        let p = self.warnung.as_mut().unwrap();
+        p.set_visible(true);
+        p.set_scale(Vector2::ONE * (1. + 0.09 * puls));
+        p.set_position(wo - Vector2::new(38., 38.));
     }
     fn mitte(&mut self, welt: &Welt, s: Stand2, gemessen: &str) {
         let w = self.werk.clone();
