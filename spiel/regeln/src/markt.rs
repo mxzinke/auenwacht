@@ -65,6 +65,19 @@ pub struct Haendler {
     /// Loaded because we had ordered it before he set out: the price for these stays as agreed, however much it is.
     #[serde(default)]
     pub auftrag: [u16; WAREN],
+    /// The village has seen him come.
+    #[serde(default = "ja")]
+    pub gesehen: bool,
+}
+fn ja() -> bool {
+    true
+}
+/// Why something stays here although the notch would give it free.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Bleibt {
+    Bau,
+    Hunger,
+    Frost,
 }
 /// A stall of our own people on market day.
 #[derive(Clone, Serialize, Deserialize)]
@@ -84,6 +97,8 @@ const LOHNT_DEN_WEG: u16 = 10;
 /// Hour at which dealers look how far they have to go, and metres a second behind the ox, with all the bends.
 const LOS: u64 = 3;
 const OCHSENGANG: f32 = 0.84;
+/// So near to his place everybody has noticed him.
+const IN_SICHT: f32 = 45.;
 /// From this hour the square is cleared.
 const SCHLUSS: f32 = 16.4;
 impl crate::bauen::Bau {
@@ -107,7 +122,8 @@ impl Welt {
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).unwrap_or(&self.bauten[0]).id
     }
     pub fn jahrmarkt(&self) -> bool {
-        self.tag() % 16 == 11
+        // Whoever has the right to it holds one in spring as well.
+        self.tag() % 16 == 11 || self.tag() % 16 == 3 && self.hat(crate::Art::Marktkreuz)
     }
     /// What everybody has costs less, what is short costs more.
     fn saison(&self, w: Ware) -> i32 {
@@ -119,15 +135,43 @@ impl Welt {
     }
     /// Loads before the price moves by a thaler: whoever trades much with him gets a steady one.
     pub fn stufe(&self, g: Gast) -> i32 {
-        (if self.jahrmarkt() { 8 } else { 4 }) + 2 * self.stammkunde(g) as i32
+        // The bell calls people from three valleys: he gets rid of more, so he takes more.
+        (if self.jahrmarkt() { 8 } else { 4 }) + 2 * self.hat(crate::Art::Glockenturm) as i32 + 2 * self.stammkunde(g) as i32
     }
     /// How well he knows us, from 0 to 3. Two or three good markets make a regular customer, two without trade unmake him.
     pub fn stammkunde(&self, g: Gast) -> u8 {
         (self.kundschaft[g as usize] / 60.).min(3.) as u8
     }
-    /// Nobody carries things to a wagon that pays less than half of what they are worth.
+    /// Below this price nothing changes hands: what the thing is worth, or half of that where the player lets it go cheap.
+    pub fn mindestens(&self, w: Ware) -> i32 {
+        if self.billig[w as usize] { (w.wert() + 1) / 2 } else { w.wert() }
+    }
     fn lohnt(&self, h: &Haendler, w: Ware) -> bool {
-        self.erloes(h, w) * 2 >= w.wert()
+        self.erloes(h, w) >= self.mindestens(w)
+    }
+    /// Building sites, empty stomachs and cold hearths come before any dealer.
+    pub fn bleibt_hier(&self, w: Ware) -> Option<(Bleibt, u32)> {
+        const ALLES: u32 = 9999;
+        if w.essbar() || matches!(w, Korn | Mehl) {
+            return self.haushalte.iter().any(|h| h.hunger > 0.3).then_some((Bleibt::Hunger, ALLES));
+        }
+        if w == Brennholz {
+            return self.haushalte.iter().any(|h| h.kalt > 0.3).then_some((Bleibt::Frost, ALLES));
+        }
+        let n = self.am_bau_fehlt(w) as u32;
+        (n > 0).then_some((Bleibt::Bau, n))
+    }
+    /// How much stays here for certain; none if the good is not for sale at all.
+    pub fn kerbe_gilt(&self, w: Ware) -> Option<u32> {
+        self.kerben[w as usize].map(|k| (k as u32).max(self.bleibt_hier(w).map_or(0, |b| b.1)))
+    }
+    /// What a dealer who has yet to come will about cost for what is ordered from him.
+    pub fn bestellsumme(&self, g: Gast) -> i32 {
+        g.bringt().iter().map(|&(w, _)| self.bestellt[w as usize] as i32 * self.bestellpreis(w)).sum()
+    }
+    /// One load of it, ordered today.
+    pub fn bestellpreis(&self, w: Ware) -> i32 {
+        w.wert() + 1 + self.saison(w)
     }
     /// What moves a price today, the strongest first.
     pub fn preisgruende(&self, h: &Haendler, w: Ware, kauf: bool) -> Vec<(Preisgrund, i32)> {
@@ -186,9 +230,9 @@ impl Welt {
         if w == Korn && self.zahltag() {
             return true;
         }
-        self.kerben[w as usize].is_some_and(|k| {
+        self.kerbe_gilt(w).is_some_and(|k| {
             let da: u32 = self.bestand(w) + self.bau(self.marktort()).filter(|b| b.art == Marktplatz).map_or(0, |b| b.lager[w] as u32);
-            da > k as u32
+            da > k
         }) && (6. ..17.).contains(&self.stunde())
             && self.haendler.iter().any(|h| h.gast.will().contains(&w) && self.lohnt(h, w))
     }
@@ -432,6 +476,15 @@ impl Welt {
             let oeffnet = (self.tag() as f64 + 8.6 / 24.) * crate::TAG as f64;
             self.anreise.push((*g, (oeffnet - (weit / OCHSENGANG) as f64).max(self.zeit)));
         }
+        // Whoever drives up to the square is announced, not only once his stall stands.
+        if takt % 10 == 0
+            && let Some(i) = self.haendler.iter().position(|h| !h.gesehen)
+            && let Some((name, ort)) = self.leute.iter().find(|m| m.rolle == Rolle::Haendler(self.haendler[i].id)).map(|m| (m.name.clone(), m.ort))
+            && (self.haendler[i].da || crate::abstand(ort, self.haendler[i].platz) < IN_SICHT)
+        {
+            self.haendler[i].gesehen = true;
+            self.melde(Was::Haendler(name), ort);
+        }
         if takt % 10 == 0 && self.anreise.iter().any(|a| a.1 <= self.zeit) {
             for (k, (g, wann)) in self.anreise.clone().into_iter().enumerate() {
                 if wann <= self.zeit && k < gaeste.len() {
@@ -497,7 +550,7 @@ impl Welt {
         let (tor, burg) = (self.eingang(), self.bauten[0].ort);
         let l = crate::abstand(tor, burg).max(1.);
         let ort = [8.5 * k as f32, 4. * k as f32].map(|r| [tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r]).into_iter().find(|&o| self.karte_frei(o)).unwrap_or(tor);
-        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, umsatz: 0, auftrag });
+        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, umsatz: 0, auftrag, gesehen: false });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
@@ -574,9 +627,6 @@ impl Welt {
                 return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;
-            if !self.haendler[i].geschlafen {
-                self.melde(Was::Haendler(m.name.clone()), m.ort);
-            }
             p.push_back(Tun::Tu(Haltung::Verkaufen, 9., Wirkung::Nichts));
             return p;
         }
@@ -593,7 +643,7 @@ impl Welt {
             let preis = self.erloes(&self.haendler[i], w);
             if zahltag && self.schuld > 0 {
                 self.schuld -= 1;
-            } else if preis > 0 && preis <= self.haendler[i].taler && !zahltag {
+            } else if preis > 0 && preis >= self.mindestens(w) && preis <= self.haendler[i].taler && !zahltag {
                 let h = &mut self.haendler[i];
                 h.gehandelt[w as usize] += 1;
                 h.taler -= preis;
@@ -772,8 +822,8 @@ impl Welt {
                 let (kommt, liegt) = self.zum_wagen(h.id, w);
                 let alle: u16 = liegt + self.haendler.iter().filter(|x| x.id != h.id).map(|x| self.zum_wagen(x.id, w).1).sum::<u16>();
                 let will = if schuld { self.schuld.saturating_sub(kommt) } else { self.nimmt_noch(h, w, kommt, last(w)) };
-                let kerbe = if schuld { 0 } else { self.kerben[w as usize].unwrap_or(0) };
-                let ueber = (self.bestand(w) as i32 - (kerbe + alle) as i32).max(0) as u16;
+                let kerbe = if schuld { 0 } else { self.kerbe_gilt(w).unwrap_or(0) };
+                let ueber = self.bestand(w).saturating_sub(kerbe + alle as u32) as u16;
                 let n = will.min(ueber).min(last(w));
                 if n > 0 {
                     fuhren.push((if schuld { i32::MAX } else { self.erloes(h, w) * n as i32 }, h, w, n));

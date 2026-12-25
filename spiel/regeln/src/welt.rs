@@ -98,6 +98,8 @@ pub enum Grund {
     Groll,
     Matsch,
     Strasse,
+    /// The village has something to show.
+    Schoen,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -132,6 +134,8 @@ pub enum Was {
     Gebrochen(String),
     Rang(Rang),
     Haendler(String),
+    /// Thanks for a kept word, in thalers.
+    Lohn(String, i32),
     HaendlerWeg(String),
     Verkauf(Ware, u16, i32),
     Ernte(Ware, u16),
@@ -164,6 +168,10 @@ pub enum Was {
     /// What had been carried off lies in the camp.
     Hehlerware(u16),
     Gebiet(String),
+    /// Three go and stake out what was bought.
+    Auszug(String),
+    /// Somebody has an idea what the thalers could be good for.
+    Vorhaben(Art),
     Schuerfer(String, bool),
     /// The last basket of this vein.
     Versiegt(Ware),
@@ -265,6 +273,11 @@ pub struct Welt {
     pub taler: i32,
     /// The notch at the shelf: what stays here on market day.
     pub kerben: [Option<u16>; WAREN],
+    /// Goods the player lets go below their value.
+    #[serde(default)]
+    pub billig: [bool; WAREN],
+    #[serde(default)]
+    pub plaene: crate::vorhaben::Plaene,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     pub bestellt: [u16; WAREN],
@@ -669,6 +682,8 @@ impl Welt {
             gemeldet: 0,
             taler: 10,
             kerben: [None; WAREN],
+            billig: [false; WAREN],
+            plaene: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
             anreise: vec![],
@@ -1133,10 +1148,21 @@ impl Welt {
     }
     /// The nearest place that has the good and may give it away.
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
+        // The one bolt of cloth for the market cross is not cut into shirts first.
+        if matches!(w, Ware::Tuch | Ware::Eisen) {
+            let am_bau = self.am_bau_fehlt(w) as u32;
+            if am_bau > 0 && self.bestand(w) <= am_bau && ausser.and_then(|id| self.bau(id)).is_none_or(|b| b.fertig()) {
+                return None;
+            }
+        }
         let bauten =
             self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), self.griff(b, w).0, self.uebrig(b, w)));
         let dinge = self.dinge.iter().filter(|d| d.ware == w).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
+    }
+    /// Could this house have a piece of it fetched right now?
+    pub fn zu_haben(&self, w: Ware, fuer: u32) -> bool {
+        self.bau(fuer).is_some_and(|b| self.quelle(b.ort, w, 1, Some(fuer)).is_some())
     }
     /// The nearest store with room.
     pub(crate) fn senke(&self, von: Ort, w: Ware, n: u16) -> Option<(u32, Ort)> {
@@ -1398,6 +1424,7 @@ impl Welt {
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
+            self.auszug_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
@@ -1445,6 +1472,7 @@ impl Welt {
         self.nacht_stunde(h);
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
+        self.vorhaben_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

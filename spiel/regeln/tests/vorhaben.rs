@@ -1,0 +1,122 @@
+//! What thalers are for: a well house, a bell, a market cross, and a fair now and then.
+use regeln::vorhaben::Vorhaben;
+use regeln::wunsch::Rang;
+use regeln::*;
+
+fn dorf(rang: Rang, taler: i32) -> Welt {
+    let mut w = Welt::neu(7);
+    w.taler = taler;
+    w.rang = rang;
+    w.stelle_hin(Art::Marktplatz, [22., 24.], 0.);
+    w
+}
+fn tage(w: &mut Welt, n: f32) {
+    for _ in 0..(n * TAG as f32 * 10.) as usize {
+        w.schritt();
+    }
+}
+#[test]
+fn hoechstens_zwei_und_eins_nach_dem_andern() {
+    assert!(dorf(Rang::Hofdorf, 2000).vorhaben().is_empty(), "am Anfang gibt es andere Sorgen");
+    let mut w = dorf(Rang::Marktflecken, 2000);
+    let mut gesehen = vec![];
+    for art in Art::VORHABEN {
+        let v = w.vorhaben();
+        assert!(v.len() <= 2, "{v:?}");
+        assert!(v.contains(&Vorhaben::Bau(art)), "{art:?} fehlt in {v:?}");
+        gesehen.push(art);
+        let (ort, dreh) = *w.vorhabenplaetze(art).first().expect("ein Platz am Markt");
+        let vorher = w.taler;
+        w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+        assert_eq!(w.taler, vorher - art.taler());
+        assert!(w.befehl(Befehl::Bau { art, ort: [ort[0] + 9., ort[1]], dreh }).is_err(), "nur eins davon");
+        assert!(!w.hat(art), "erst muss es gebaut sein");
+    }
+    assert!(w.vorhaben().iter().all(|v| *v == Vorhaben::Kirchweih));
+}
+#[test]
+fn ohne_taler_kein_meister_und_unberuehrt_gibt_er_sie_zurueck() {
+    let mut w = dorf(Rang::Dorf, 50);
+    let art = Art::Brunnenhaus;
+    let (ort, dreh) = w.vorhabenplaetze(art)[0];
+    assert!(matches!(w.befehl(Befehl::Bau { art, ort, dreh }), Err(bauen::Nein::Taler)));
+    w.taler = 200;
+    w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+    let id = w.bauten.iter().find(|b| b.art == art).unwrap().id;
+    assert_eq!(w.taler, 200 - art.taler());
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    assert_eq!(w.taler, 200, "noch kein Stein gesetzt, also alles zurück");
+}
+/// Every stone of it is carried there, and only then does it do something.
+#[test]
+fn das_brunnenhaus_wird_getragen_und_gebaut() {
+    let mut w = dorf(Rang::Dorf, 400);
+    for (x, n) in [(Ware::Stein, 14), (Ware::Stamm, 8), (Ware::Bretter, 12)] {
+        w.bauten[0].lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    let art = Art::Brunnenhaus;
+    let (ort, dreh) = w.vorhabenplaetze(art)[0];
+    w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+    for _ in 0..40 {
+        tage(&mut w, 0.1);
+        if w.hat(art) {
+            break;
+        }
+    }
+    assert!(w.hat(art), "nach vier Tagen steht es nicht: {:?}", w.bauten.iter().find(|b| b.art == art).map(|b| (b.fortschritt, b.verbaut.clone())));
+    assert_eq!(w.vorhaben_fertig(), 1);
+    w.bilanz().unwrap();
+}
+#[test]
+fn glocke_und_kreuz_aendern_den_markt() {
+    let mut w = dorf(Rang::Marktflecken, 0);
+    let g = markt::Gast::Kraemer;
+    let vorher = w.stufe(g);
+    w.stelle_hin(Art::Glockenturm, [40., 24.], 0.);
+    assert_eq!(w.stufe(g), vorher + 2, "zwei Fuhren mehr, ehe der Preis fällt");
+    let mut maerkte = |w: &mut Welt| (0..16).filter(|t| {
+        w.zeit = (*t as f64 + 0.5) * TAG as f64;
+        w.jahrmarkt()
+    }).count();
+    assert_eq!(maerkte(&mut w), 1);
+    w.stelle_hin(Art::Marktkreuz, [40., 34.], 0.);
+    assert_eq!(maerkte(&mut w), 2, "zweimal im Jahr Jahrmarkt");
+}
+#[test]
+fn kirchweih_kostet_taler_und_bringt_ein_fest() {
+    let mut w = dorf(Rang::Marktflecken, 500);
+    w.stelle_hin(Art::Brunnenhaus, [40., 24.], 0.);
+    tage(&mut w, 0.35);
+    let (preis, ansehen) = (w.vorhaben_preis(Vorhaben::Kirchweih), w.ansehen());
+    let vorher = w.taler;
+    w.befehl(Befehl::Kirchweih).unwrap();
+    assert_eq!(w.taler, vorher - preis);
+    assert_eq!(w.ansehen(), ansehen + 1);
+    assert!(w.fest_steht_an());
+    assert!(w.befehl(Befehl::Kirchweih).is_err(), "nicht zweimal hintereinander");
+    let feste = w.geschichte.feste;
+    tage(&mut w, 0.6);
+    assert_eq!(w.geschichte.feste, feste + 1, "gefeiert wurde wirklich");
+    assert!(!w.vorhaben().contains(&Vorhaben::Kirchweih), "erst muss wieder Ruhe sein");
+}
+/// Sixty people want new shirts, but the cloth for the cross is spoken for.
+#[test]
+fn das_tuch_fuers_marktkreuz_wird_kein_hemd() {
+    let mut w = dorf(Rang::Marktflecken, 2000);
+    let art = Art::Marktkreuz;
+    for a in [Art::Brunnenhaus, Art::Glockenturm] {
+        let (ort, dreh) = w.vorhabenplaetze(a)[0];
+        w.stelle_hin(a, ort, dreh);
+    }
+    let (ort, dreh) = w.vorhabenplaetze(art)[0];
+    w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+    w.bauten[0].lager[Ware::Tuch] += 1;
+    w.buch.rein[Ware::Tuch as usize] += 1;
+    let (haus, bau) = (w.bauten[1].id, w.bauten.iter().find(|b| b.art == art).unwrap().id);
+    assert!(!w.zu_haben(Ware::Tuch, haus), "nicht für die Haushalte");
+    assert!(w.zu_haben(Ware::Tuch, bau), "aber für den Bau");
+    w.bauten[0].lager[Ware::Tuch] += 1;
+    w.buch.rein[Ware::Tuch as usize] += 1;
+    assert!(w.zu_haben(Ware::Tuch, haus), "was übrig ist, darf ins Hemd");
+}

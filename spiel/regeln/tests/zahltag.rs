@@ -1,0 +1,118 @@
+//! Market day pays: nothing goes below its value unasked, sites and empty stomachs come first, and one sees who arrives.
+#[path = "hilfe/spieler.rs"]
+#[allow(dead_code)]
+mod spieler;
+use markt::{Bleibt, Gast};
+use regeln::{welt::Was, *};
+
+/// A village on the morning of a market day, long before anybody drives up.
+fn dorf(tag: u32) -> Welt {
+    let mut w = Welt::neu(2);
+    let mut s = spieler::Suche::default();
+    s.tuechtig = true;
+    while w.tag() < tag || w.stunde() < 2. {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            spieler::regiere(&mut w, &mut s);
+        }
+    }
+    w.ohne_vorfaelle = true;
+    w.kerben = [None; WAREN];
+    if tag > 7 && !w.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig()) {
+        w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    }
+    w
+}
+fn hinein(w: &mut Welt, x: Ware, n: u16) {
+    w.bauten[0].lager[x] += n;
+    w.buch.rein[x as usize] += n as i64;
+}
+const BIER: Ware = Ware::Bier;
+/// What each load of beer brought on this day.
+fn verkauft(w: &mut Welt) -> Vec<(u16, i32)> {
+    let (mut v, mut gelesen) = (vec![], w.gemeldet);
+    while w.stunde() < 17. {
+        w.schritt();
+        for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
+            if let Was::Verkauf(BIER, n, t) = m.was {
+                v.push((n, t));
+            }
+        }
+        gelesen = w.gemeldet;
+    }
+    v
+}
+#[test]
+fn nichts_geht_unter_wert_ohne_erlaubnis() {
+    let start = dorf(15);
+    let tag = |billig: bool, satt: bool| {
+        let mut w = start.clone();
+        hinein(&mut w, BIER, 80);
+        w.befehl(Befehl::Kerbe(BIER, Some(4))).unwrap();
+        w.befehl(Befehl::Billig(BIER, billig)).unwrap();
+        // Those who drive up later have bought nothing yet.
+        while w.haendler.len() < w.gaeste(w.tag()).len() {
+            w.schritt();
+        }
+        // Whoever has bought a wagon full elsewhere pays a thaler less.
+        let voll: Vec<i32> = w.haendler.iter().map(|h| if satt { w.stufe(h.gast) } else { 0 }).collect();
+        w.haendler.iter_mut().zip(voll).for_each(|(h, n)| h.gehandelt[BIER as usize] = n);
+        let v = verkauft(&mut w);
+        w.bilanz().unwrap();
+        v
+    };
+    let wert = |v: &[(u16, i32)]| v.iter().all(|&(n, t)| t >= BIER.wert() * n as i32);
+    let gut = tag(false, false);
+    assert!(!gut.is_empty() && wert(&gut), "{gut:?}");
+    assert_eq!(tag(false, true), vec![], "zu billig ist zu billig");
+    let billig = tag(true, true);
+    assert!(!billig.is_empty() && !wert(&billig) && billig.iter().all(|&(n, t)| 2 * t >= BIER.wert() * n as i32), "{billig:?}");
+}
+#[test]
+fn baustellen_und_hungrige_kommen_vor_dem_haendler() {
+    let mut w = dorf(7);
+    for b in &mut w.bauten {
+        b.abriss = false;
+    }
+    w.befehl(Befehl::Kerbe(Ware::Bretter, Some(4))).unwrap();
+    let vorher = w.am_bau_fehlt(Ware::Bretter) as u32;
+    let ort = (0..800).map(|k| (k as f32 * 2.4, 14. + 0.05 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Wohnhaus, p, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
+    assert_eq!(w.bleibt_hier(Ware::Bretter), Some((Bleibt::Bau, vorher + 6)));
+    assert_eq!(w.kerbe_gilt(Ware::Bretter), Some((vorher + 6).max(4)));
+    assert_eq!(w.kerbe_gilt(Ware::Fisch), None, "was nicht verkauft wird, hat keine Marke");
+    w.befehl(Befehl::Kerbe(Ware::Fisch, Some(0))).unwrap();
+    w.haushalte.iter_mut().for_each(|h| h.hunger = 0.);
+    assert_eq!(w.kerbe_gilt(Ware::Fisch), Some(0));
+    w.haushalte[0].hunger = 1.;
+    assert_eq!(w.bleibt_hier(Ware::Fisch).map(|b| b.0), Some(Bleibt::Hunger));
+}
+/// He is announced when he drives up, not when his stall has been standing for hours.
+#[test]
+fn haendler_melden_sich_bei_der_ankunft() {
+    let mut w = dorf(7);
+    let mut gelesen = w.gemeldet;
+    let mut gemeldet = vec![];
+    while w.stunde() < 14. {
+        w.schritt();
+        for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
+            if let Was::Haendler(n) = &m.was {
+                assert!(!w.haendler.iter().any(|h| h.gast.name() == n && h.da), "{n} steht schon da");
+                gemeldet.push(n.clone());
+            }
+        }
+        gelesen = w.gemeldet;
+    }
+    let da: Vec<_> = w.haendler.iter().filter(|h| h.da).map(|h| h.gast.name().to_string()).collect();
+    assert!(!da.is_empty() && da.iter().all(|n| gemeldet.iter().filter(|g| *g == n).count() == 1), "{da:?} gemeldet {gemeldet:?}");
+}
+/// What is ordered has a price before he comes.
+#[test]
+fn die_bestellung_hat_eine_summe() {
+    let mut w = dorf(7);
+    w.bestellt = [0; WAREN];
+    w.befehl(Befehl::Bestelle(Ware::Eisen, 3)).unwrap();
+    w.befehl(Befehl::Bestelle(Ware::Werkzeug, 2)).unwrap();
+    assert_eq!(w.bestellsumme(Gast::Kraemer), 3 * w.bestellpreis(Ware::Eisen) + 2 * w.bestellpreis(Ware::Werkzeug));
+    assert_eq!(w.bestellsumme(Gast::Tuchhaendlerin), 0);
+}

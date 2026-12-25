@@ -70,6 +70,12 @@ fn jede_geschichte_geht_zu_ende() {
                         let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
                         burg.lager[Ware::Bier] += 6;
                         w.buch.rein[Ware::Bier as usize] += 6;
+                        if was == Sache::Nachbar {
+                            // The neighbour only asks where there is something to spare.
+                            let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
+                            burg.lager[Ware::Kohl] += 90;
+                            w.buch.rein[Ware::Kohl as usize] += 90;
+                        }
                         if was == Sache::Hochzeit {
                             // A son who has grown up in one family, a daughter in another.
                             let mut haus = vec![];

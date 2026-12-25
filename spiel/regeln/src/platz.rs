@@ -188,6 +188,8 @@ impl Welt {
     }
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
+        // Somebody comes to them with open arms: they do not step aside just then.
+        let erwartet: Vec<u32> = self.leute.iter().flat_map(|m| m.plan.iter().take(4)).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Umarme(id)) = t { Some(*id) } else { None }).collect();
         // Position, direction and half the width of what comes along.
         let mut kommt: Vec<(u32, Ort, f32, f32)> = self
             .leute
@@ -233,7 +235,7 @@ impl Welt {
                 } else {
                     4.2
                 };
-                if !(hinten..vorn).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 || self.bretter(m.ort) > 0. {
+                if !(hinten..vorn).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 || erwartet.contains(&m.id) || self.bretter(m.ort) > 0. {
                     continue;
                 }
                 let steht = m.drin.is_none()

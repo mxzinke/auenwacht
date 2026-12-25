@@ -139,7 +139,7 @@ fn wer_gehen_kann_geht_vorher() {
 fn im_kreis_handeln_bringt_nichts() {
     let mut w = Welt::neu(3);
     let gaeste = [Gast::Kraemer, Gast::Salzfuhrmann, Gast::Tuchhaendlerin, Gast::Kornhaendler];
-    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false, umsatz: 0, auftrag: [0; WAREN] };
+    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false, umsatz: 0, auftrag: [0; WAREN], gesehen: true };
     w.haendler = gaeste.iter().enumerate().map(|(k, &g)| stand(9000 + k as u32, g)).collect();
     for tag in 0..16 {
         w.zeit = (tag as f64 + 0.5) * TAG as f64;
@@ -158,15 +158,22 @@ fn zum_markt_stehen_die_haendler_da() {
     for saat in [2, 5] {
         let mut w = Welt::neu(saat);
         bis(&mut w, 7, 0., true);
+        let mut gemeldet: Vec<(u32, f64)> = vec![];
         for _ in 0..(9.7 * 450.) as u32 {
             let vorher = w.gemeldet;
             w.schritt();
-            // Whoever is announced can be traded with.
+            // Whoever is announced drives up before one's eyes and opens soon.
             for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
                 if let Was::Haendler(n) = &m.was {
-                    assert!(w.haendler.iter().any(|h| h.gast.name() == n && h.da), "{n} ist noch unterwegs");
+                    let h = w.haendler.iter().find(|h| h.gast.name() == n).unwrap();
+                    assert!(abstand(m.ort, h.platz) < 46., "{n} ist noch weit weg");
+                    gemeldet.push((h.id, w.zeit));
                 }
             }
+            gemeldet.retain(|(id, wann)| {
+                assert!(w.zeit - wann < 110., "seit {:.0} s gemeldet und noch kein Stand", w.zeit - wann);
+                !w.haendler.iter().any(|h| h.id == *id && h.da)
+            });
         }
         assert!(!w.haendler.is_empty() && w.haendler.iter().all(|h| h.da), "Saat {saat}: um {:.1} fehlt noch wer", w.stunde());
     }
@@ -192,7 +199,7 @@ fn schweigen_ist_auch_ein_nein() {
     let mut w = Welt::neu(6);
     bis(&mut w, 1, 17.9, false);
     let m = w.dorf().next().unwrap().clone();
-    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was: Anliegen::Fest, stand: Stand::Offen, bis: w.zeit - 0.8 * TAG as f64 });
+    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was: Anliegen::Fest, stand: Stand::Offen, bis: w.zeit - 0.8 * TAG as f64, lohn: 0, dank: false, trotz: 0. });
     bis(&mut w, 1, 18.05, false);
     assert!(w.bitten.iter().any(|b| b.id == 77777 && b.stand == Stand::Vorbei));
     assert!(w.haushalt(m.haushalt).unwrap().abgewiesen > 0.9);

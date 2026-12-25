@@ -49,6 +49,10 @@ pub enum Art {
     Stadtburg,
     /// Stands by itself at the corners of a wall.
     Eckturm,
+    /// What only thalers bring: see `vorhaben`.
+    Brunnenhaus,
+    Glockenturm,
+    Marktkreuz,
 }
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
@@ -85,7 +89,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 37] = [
+    pub const ALLE: [Art; 40] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -123,6 +127,9 @@ impl Art {
         Rundtuerme,
         Stadtburg,
         Eckturm,
+        Brunnenhaus,
+        Glockenturm,
+        Marktkreuz,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -167,6 +174,9 @@ impl Art {
             Tor => p("Tor", [4.4, 2.4], &[(Stamm, 2), (Bretter, 2)], 90., 0, W::Keine, &[], 0.),
             Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
             Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 70., 0, W::Keine, &[], 0.),
+            Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 520., 0, W::Keine, &[], 0.),
+            Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 900., 0, W::Keine, &[], 0.),
+            Marktkreuz => p("Marktkreuz", [3.4, 3.4], &[(Stein, 16), (Eisen, 1), (Tuch, 1)], 480., 0, W::Keine, &[], 0.),
             Bergfried => p("Bergfried", [6., 4.], &[(Stein, 14), (Stamm, 4), (Bretter, 6)], 900., 0, W::Keine, &[], 0.),
             Palas => p("Palas", [6., 4.], &[(Stein, 28), (Stamm, 8), (Bretter, 14)], 1700., 0, W::Keine, &[], 0.),
             Rundtuerme => p("Rundtürme", [6., 4.], &[(Stein, 40), (Stamm, 8), (Bretter, 12)], 2200., 0, W::Keine, &[], 0.),
@@ -206,6 +216,8 @@ impl Art {
             Mauer => [0., 0., 1.2, 0.2],
             Tor => [0., 0., 0.4, 0.],
             Eckturm => [0.8; 4],
+            Brunnenhaus => [0.35; 4],
+            Glockenturm => [0.2; 4],
             _ => return None,
         })
     }
