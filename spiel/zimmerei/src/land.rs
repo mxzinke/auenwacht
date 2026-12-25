@@ -30,7 +30,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                             let (v, s) = (V(a.sin(), 0., a.cos()), V(a.cos(), 0., -a.sin()));
                             let l = 0.24 * h.sqrt() * (1.05 - 0.75 * u);
                             let b = q + Y * (h * (0.2 + 0.78 * u));
-                            let blatt = [b, b + v * (l * 0.5) + Y * (l * 0.3) + s * (l * 0.24), b + v * l + Y * (l * 0.1), b + v * (l * 0.5) + Y * (l * 0.3) - s * (l * 0.24)];
+                            let blatt = [b, b + v * (l * 0.5) + Y * (l * 0.25) + s * (l * 0.24), b + v * l + Y * (l * 0.5), b + v * (l * 0.5) + Y * (l * 0.25) - s * (l * 0.24)];
                             w.flaeche(0.969, Pflanze, gruen * (0.85 + 0.3 * u), &blatt);
                             w.flaeche(0.969, Pflanze, gruen * 0.75, &[blatt[3], blatt[2], blatt[1], blatt[0]]);
                         }
@@ -246,11 +246,42 @@ fn trog(w: &mut Werk, p: V) {
     w.block(1., Eisen, BLAU, p + Y * 0.531, V(2.251, 0.044, 0.624));
 }
 pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
+    for r in [-1., 1.] {
+        zaunpfosten(w, X * (r * (b / 2. - 0.056)));
+    }
+    fuellung(w, b, 0., flecht, gatter);
+}
+/// Between two posts that stand by themselves; it reaches a little into them.
+pub fn zaunfeld(w: &mut Werk, b: f32, flecht: bool) {
+    fuellung(w, b, 0.1, flecht, false);
+}
+pub fn zaunpfosten(w: &mut Werk, p: V) {
+    if w.nah {
+        w.pfahl(0.251, p - Y * 0.194, 1.42, 0.112);
+        w.kranz(0.289, Balken, HOLZ, p, &[(0.081, 1.219), (0., 1.343)], 4);
+    } else {
+        for j in [-1., 1.] {
+            w.tafel(0.251, Balken, EICHE, p + Y * 0.551, Y * 0.745, X * (j * 0.061));
+        }
+    }
+}
+fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
     if !w.nah {
         for r in [-1., 1.] {
             for j in [-1., 1.] {
-                w.tafel(0.251, Balken, EICHE, X * (r * (b / 2. - 0.056)) + Y * 0.551, Y * 0.745, X * (j * 0.061));
-                w.tafel(0.407, Balken, HOLZ, Y * (0.667 + 0.288 * r), X * (b / 2.), Y * (0.066 * j));
+                if gatter {
+                    w.tafel(0.407, Balken, HOLZ, Y * (0.667 + 0.288 * r), X * (b / 2.), Y * (0.066 * j));
+                }
+            }
+            // As dense from afar as it is close up, or it would shrink to two rails when one zooms out.
+            if flecht && !gatter {
+                for (i, t) in [1.05, 1.35, 1.2].into_iter().enumerate() {
+                    w.tafel(0.612, Balken, V(0.8, 0.42, 0.19) * t, Y * (0.27 + 0.34 * i as f32), X * (b / 2.), Y * (0.17 * r));
+                }
+            } else if !gatter {
+                for i in 0..4 {
+                    w.tafel(0.617, Brett, HOLZ, V((i as f32 - 1.5) * b / 4.4, 0.6, 0.), X * (b * 0.065 * r), Y * 0.54);
+                }
             }
         }
         if gatter {
@@ -260,13 +291,8 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
         }
         return;
     }
-    for r in [-1., 1.] {
-        let p = X * (r * (b / 2. - 0.056));
-        w.pfahl(0.251, p - Y * 0.194, 1.42, 0.112);
-        w.kranz(0.289, Balken, HOLZ, p, &[(0.081, 1.219), (0., 1.343)], 4);
-    }
     for h in [0.349, 0.917] {
-        w.block(0.406, Balken, HOLZ, Y * h, V(b - 0.148, 0.104, 0.091));
+        w.block(0.406, Balken, HOLZ, Y * h, V(b - 0.148 + 2. * mehr, 0.104, 0.091));
     }
     if gatter {
         for r in [-1., 1.] {
@@ -290,7 +316,7 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
             let ton = V(0.80, 0.42, 0.19) * w.los.zw(0.62, 1.15);
             let (y, dick) = (0.13 + j as f32 * 0.077, w.los.zw(0.030, 0.040));
             let neigt = w.los.zw(-0.018, 0.018);
-            let ende = [w.los.zw(0., 0.07), w.los.zw(0., 0.07)];
+            let ende = [w.los.zw(0., 0.07) + mehr, w.los.zw(0., 0.07) + mehr];
             let knoten = |i: i32| {
                 let aus = if i == 0 { -ende[0] } else if i == 6 { ende[1] } else { 0. };
                 V(b * (i as f32 / 6. - 0.5) + aus, y + neigt * (i as f32 - 3.) / 3., if (i + j) % 2 == 0 { 0.052 } else { -0.052 })

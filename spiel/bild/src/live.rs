@@ -159,9 +159,11 @@ impl Spiel {
         match z[0].as_str() {
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
+                    // Another season is another wardrobe.
+                    let kleider = self.welt.jahreszeit() == w.jahreszeit();
                     self.welt = w;
                     // The same village once more: every house and tree is there already, only people and goods go back.
-                    let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest);
+                    let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
                         t.tafel.vergiss(&self.welt);
                         t.tafel.vogt_sagt = None;
@@ -185,6 +187,13 @@ impl Spiel {
                     t.kamera.soll = b;
                 }
                 self.live_kamera();
+            }
+            // The way it looks when somebody starts it for the first time.
+            "titel" => {
+                if let Ok(w) = Welt::laden(&FileAccess::get_file_as_string("res://titel.json").to_string()) {
+                    self.beginne(w);
+                    (self.blatt, self.schaustadt) = (Some(tafel::Blatt::Titel), true);
+                }
             }
             // Everything a game needs to go on where it was, for a new start with a new library.
             "merke" => {
@@ -269,6 +278,16 @@ impl Spiel {
                 godot_print!("SPUR {} | Bilanz {:?}", Ware::ALLE.iter().map(|w| format!("{} {}", w.name(), da[*w as usize])).collect::<Vec<_>>().join(", "), self.welt.bilanz());
             }
             "zeit" => godot_print!("SPUR Tag {} {:.2} Uhr, Jahreszeit {:.2}, {} Leute, {} Bauten", self.welt.tag(), self.welt.stunde(), self.welt.jahresgang(), self.welt.dorf().count(), self.welt.bauten.len()),
+            // The same picture in a window of another shape, or in larger letters.
+            "fenster" => {
+                if let Some(mut f) = self.base().get_window() {
+                    f.set_size(Vector2i::new(zahl(1) as i32, zahl(2) as i32));
+                }
+            }
+            "schrift" => {
+                self.schrift = zahl(1) as usize;
+                self.teile.iter_mut().for_each(|t| t.tafel.schrift(zahl(1) as usize));
+            }
             "frisch" => {}
             _ => return false,
         }

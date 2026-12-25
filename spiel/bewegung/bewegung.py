@@ -44,11 +44,13 @@ CLIPS = {
     "liegen": (5, 0),
     "frieren": (2.8, 0),
     "krank": (1.6, 0.57),
+    "gehen_matt": (1.16, 1.12),
+    "stehen_matt": (5.2, 0),
     "stehen": (4.8, 0),
     "reden": (3.9, 0),
     "spielen": (1.6, 0),
 }
-KIND = {"gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "essen_stehen", "essen_boden", "spielen"}
+KIND = {"gehen_matt", "stehen_matt", "gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "essen_stehen", "essen_boden", "spielen"}
 # On a bench, on two feet, in the grass: how far the bowl is from where it is on the bench.
 ESSEN = {"essen": 0.0, "essen_stehen": 0.27, "essen_boden": -0.4}
 CLIPS.update(NEU)
@@ -235,7 +237,7 @@ class Pose:
         last = name in ARME
         laufen = name in ("rennen", "fangen")
         schwer = name in LANG
-        krank = name == "krank"
+        krank, matt = name == "krank", name.endswith("_matt")
         if schritt:
             x = (0.019 if laufen else 0.043) * sin(a - 0.2)
             y = 0.878 - 0.024 * cos(2 * a - 0.55)
@@ -257,6 +259,10 @@ class Pose:
             if krank:
                 y -= 0.042 + 0.028 * sin(a)
                 beuge, neige, nick = 0.39 + 0.07 * sin(a), 0.105, 0.59 + 0.09 * sin(a)
+            if matt:
+                # Tired and hungry: the head hangs, the back is round, hardly a turn in the shoulders.
+                y -= 0.019
+                beuge, nick, blick, dreh = 0.215 + 0.022 * cos(2 * a), 0.49 + 0.05 * cos(2 * a - 0.6), 0.05 * sin(a), dreh * 0.5
         if f.art == "kind":
             y -= 0.047
         if name == "faellen":
@@ -344,6 +350,11 @@ class Pose:
             y, z, beuge, nick = 0.128, -0.15, 0.2 + 0.05 * sin(a), 0.2 + 0.085 * sin(a)
             # Men and children cross their legs, a skirt lies over drawn-up knees.
             breit, versatz, huefte = 0.141 if f.art == "frau" else 0.085, 0.0, 0
+        if name == "stehen_matt":
+            # A sigh once in a while: the chest lifts and sinks, the head shakes a little.
+            seufzer = max(0, sin(a - 0.6)) ** 3
+            y -= 0.012
+            beuge, nick, blick = 0.2 - 0.07 * seufzer, 0.5 - 0.1 * seufzer, 0.13 * sin(a) + 0.04 * sin(4 * a)
         if name == "frieren":
             beuge, nick, neige = 0.25 + 0.019 * sin(11 * a), 0.37 + 0.042 * sin(11 * a), 0.037 * sin(3 * a)
         if name == "reden":
@@ -519,7 +530,7 @@ class Pose:
             if name not in DACH and name not in LEITER:
                 self.p[29:31, 1] += max(0.0, (0.006 - hoehe.min()) / 0.77)
         for s, b in [(1, 8), (-1, 15)]:
-            self.fk(b - 1, rz(s * (0.043 + 0.045 * sin(2 * a - 0.75) if schwer and s < 0 else -0.074)))
+            self.fk(b - 1, rx(0.16) @ rz(-s * 0.2) if matt else rz(s * (0.043 + 0.045 * sin(2 * a - 0.75) if schwer and s < 0 else -0.074)))
             self.fk(b)
         for s, b in [(-1, 15), (1, 8)]:
             arm = s * cos(a - 0.24)
@@ -537,6 +548,10 @@ class Pose:
                 )
             elif name == "gehen" or name in FREI:
                 ziel = np.array([s * 0.239 + x * 0.75, y - 0.064 + 0.047 * arm**2, 0.033 - 0.216 * arm])
+            elif name == "gehen_matt":
+                ziel = np.array([s * 0.222 + x * 0.75, y - 0.086 + 0.02 * arm**2, 0.118 - 0.105 * arm])
+            elif name == "stehen_matt":
+                ziel = np.array([s * 0.216 + x * 0.7, y - 0.088 + 0.01 * seufzer, 0.128 + 0.012 * sin(a + s)])
             elif name == "rennen":
                 ziel = np.array([s * 0.231, y + 0.166 - 0.086 * arm, 0.159 - 0.266 * arm])
             if name in TRAGEN and s < 0:
@@ -860,7 +875,7 @@ class Pose:
             curl -= self.frei * 0.62
         if self.name == "erwischt":
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
-        if self.name in ("stehen", "stehen_2", "gehen", "rennen"):
+        if self.name in ("stehen", "stehen_2", "gehen", "rennen", "gehen_matt", "stehen_matt"):
             curl = 0.802 if self.name != "rennen" else 1.025
         if self.name in FREI | HAENGT and r is None:
             curl = 0.802
@@ -896,7 +911,7 @@ class Pose:
         m = self.m
         t = max(0, (u - stand) / (1 - stand))
         z = weg * (stand * 0.5 - u + weich(t))
-        h = (0.266 if laufen else 0.053 if krank else 0.122) * sin(pi * t) ** 2
+        h = (0.266 if laufen else 0.053 if krank else 0.082 if self.name == "gehen_matt" else 0.122) * sin(pi * t) ** 2
         winkel = kurve(
             u,
             (0, -0.17),

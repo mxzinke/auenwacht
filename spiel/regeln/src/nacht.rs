@@ -47,7 +47,7 @@ pub enum Urteil {
 /// Thalers on top for what a dealer needs badly.
 pub const DRINGEND: i32 = 2;
 /// How near a guard with a lantern must come to see a thief.
-const LATERNE: f32 = 9.;
+pub(crate) const LATERNE: f32 = 9.;
 const LANGFINGER: [&str; 6] = ["Klau-Klaus", "Langfinger-Lutz", "Der leise Lothar", "Greif-Gisbert", "Mopps", "Stibitz-Fritz"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,32 +128,32 @@ impl Welt {
             }
             23 => {
                 let Some(v) = self.vorhaben.take() else { return };
+                // The way through the wood is no secret: he shows up where the dogs begin to listen.
+                let start = self.am_waldrand(v.start);
                 self.naechste += 1;
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, dieb: true, gehoert: false, ..Bande::default() });
+                self.banden.push(Bande { id, start, koepfe: 1, lager: None, dieb: true, gehoert: false, ..Bande::default() });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
-                self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);
+                self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), start, gesicht);
                 self.geschichte.letzter_dieb = self.tag();
             }
             _ => {}
         }
     }
     fn dunkle_plaene(&mut self) {
-        let wo = if self.zufall.zahl() < 0.5 {
-            self.eingang()
-        } else {
-            let e = self.eingang();
-            [-e[0] - 40., -76.]
-        };
-        let start = self.karte.nah(wo).map(crate::Land::ort).filter(|&o| !self.drinnen(o)).unwrap_or_else(|| self.eingang());
+        let wurf = self.zufall.zahl();
+        // The whole valley is searched for it, so only when somebody comes.
+        let start = |w: &Self| w.karte.nah(w.versteck_nach(wurf)).map(crate::Land::ort).filter(|&o| !w.drinnen(o)).unwrap_or_else(|| w.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
-        if self.vorhaben.is_none() {
-            self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
+        if self.vorhaben.is_none()
+            && let Some(koepfe) = self.ueberfall_heute(wachen)
+        {
+            self.vorhaben = Some(Vorhaben { start: start(self), koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
         }
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
         if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen) {
-            self.vorhaben = Some(Vorhaben { start, koepfe: 0, frueh: false });
+            self.vorhaben = Some(Vorhaben { start: start(self), koepfe: 0, frueh: false });
         }
         self.feuerschein();
     }
@@ -212,23 +212,8 @@ impl Welt {
         }
         let hin = self.raeuberkarte().map(|k| k.von_hier(m.ort));
         let kommt = |o: Ort| hin.as_ref().is_none_or(|h| self.karte.nah(o).is_some_and(|f| h[f]));
-        let nacht = Nacht::neu(self);
-        let beute = self
-            .bauten
-            .iter()
-            .filter(|x| x.fertig() && !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz) && kommt(x.tuer()))
-            .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
-            .map(|(x, w)| (self.uebrig(x, w), x, w))
-            .filter(|x| x.0 > 0 && !matches!(x.2, Stamm | Stein | Brennholz | Bretter | Korn))
-            .map(|(n, x, w)| {
-                let g = nacht.gruende(x);
-                let frei = nacht.frei(x.tuer()) + if g.unbewacht { 12. } else { 0. };
-                let dunkel = if g.dunkel { 16. } else { -40. * nacht.licht(x.tuer()) };
-                let voll = if g.voll { 20. } else { 0. };
-                (w.wert() as f32 * 6. + frei + dunkel + voll + self.zufall_ort(x.id), n, x.id, x.ort, x.tuer(), w)
-            })
-            .max_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((_, n, id, mitte, tuer, w)) = beute else {
+        let beute = self.diebesgut(&kommt);
+        let Some((n, id, mitte, tuer, w)) = beute else {
             if hin.is_some() && self.ring.zu {
                 self.vor_verschlossenem_tor(m, b, &mut p);
                 return p;
@@ -250,84 +235,27 @@ impl Welt {
         p.push_back(Tun::Tu(Haltung::Heben, 7., Wirkung::Nimm(crate::welt::Stelle::Bau(id), w, n.min(w.last()).min(4))));
         p
     }
+    /// What he is after: how much, in which house, its middle and its door.
+    pub(crate) fn diebesgut(&self, kommt: &dyn Fn(Ort) -> bool) -> Option<(u16, u32, Ort, Ort, Ware)> {
+        let nacht = Nacht::neu(self);
+        self.bauten
+            .iter()
+            .filter(|x| x.fertig() && !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz) && kommt(x.tuer()))
+            .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
+            .map(|(x, w)| (self.uebrig(x, w), x, w))
+            .filter(|x| x.0 > 0 && !matches!(x.2, Stamm | Stein | Brennholz | Bretter | Korn))
+            .map(|(n, x, w)| {
+                let g = nacht.gruende(x);
+                let frei = nacht.frei(x.tuer()) + if g.unbewacht { 12. } else { 0. };
+                let dunkel = if g.dunkel { 16. } else { -40. * nacht.licht(x.tuer()) };
+                let voll = if g.voll { 20. } else { 0. };
+                (w.wert() as f32 * 6. + frei + dunkel + voll + self.zufall_ort(x.id), n, x.id, x.ort, x.tuer(), w)
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, n, id, mitte, tuer, w)| (n, id, mitte, tuer, w))
+    }
     fn zufall_ort(&self, id: u32) -> f32 {
         (id.wrapping_mul(2654435761) ^ self.tag().wrapping_mul(97)) as f32 / u32::MAX as f32 * 20.
-    }
-    /// Guards see him in the light of their lantern.
-    pub(crate) fn diebe_sehen(&mut self) {
-        if !self.banden.iter().any(|b| b.dieb && !b.gefasst) {
-            return;
-        }
-        // The dogs hear him while he still has empty hands.
-        let nah = self.leute.iter().find(|m| self.ist_dieb(m) && self.bauten.iter().any(|b| !b.art.reihe() && abstand(b.ort, m.ort) < 24.)).map(|m| (m.rolle, m.ort));
-        if let Some((Rolle::Raeuber(id), ort)) = nah
-            && let Some(b) = self.banden.iter_mut().find(|b| b.id == id && !b.gehoert)
-        {
-            b.gehoert = true;
-            self.melde(Was::Schleicher, ort);
-        }
-        let gesehen = |m: &&Mensch| {
-            let nah = |x: &Mensch| x.drin.is_none() && self.ist_wache(x) && abstand(x.ort, m.ort) < LATERNE && self.sicht(x.ort, m.ort);
-            self.ist_dieb(m) && self.dorf().any(nah)
-        };
-        let ids: Vec<u32> = self.leute.iter().filter(gesehen).map(|m| m.id).collect();
-        for id in ids {
-            self.haltet_den_dieb(id);
-        }
-        // Whoever has no lantern and no spear can still shout and point.
-        let Some(dieb) = self.leute.iter().find(|m| self.ist_dieb(m)).map(|m| m.ort) else { return };
-        if self.gezeigt() || self.zufall.zahl() > 0.04 {
-            return;
-        }
-        let zeuge = |x: &Mensch| {
-            x.rolle == Rolle::Dorf
-                && x.drin.is_none()
-                && x.tot.is_none()
-                && !x.krank
-                && x.traegt.is_none()
-                && x.hand.is_none()
-                && x.fuhre == crate::leute::Fuhre::Hand
-                && matches!(x.haltung, Haltung::Gehen | Haltung::Stehen | Haltung::Reden)
-                && !self.ist_wache(x)
-                && abstand(x.ort, dieb) < 8.
-                && self.sicht(x.ort, dieb)
-        };
-        let Some(i) = self.leute.iter().position(zeuge) else { return };
-        let plan = std::mem::take(&mut self.leute[i].plan);
-        self.merke(&plan, -1);
-        let m = &mut self.leute[i];
-        m.pfad.clear();
-        m.seit = 0.;
-        m.plan.push_back(Tun::Schau(dieb));
-        m.plan.push_back(Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts));
-        m.plan.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts));
-    }
-    /// Somebody points at the thief right now.
-    pub fn gezeigt(&self) -> bool {
-        let Some(d) = self.leute.iter().find(|m| self.ist_dieb(m)) else { return false };
-        self.dorf().any(|m| matches!(m.haltung, Haltung::Zeigen | Haltung::Rufen) && abstand(m.ort, d.ort) < 12.)
-    }
-    /// Caught in the act: he drops the loot and his purse and runs.
-    pub(crate) fn haltet_den_dieb(&mut self, id: u32) -> bool {
-        let Some(i) = self.leute.iter().position(|m| m.id == id && self.ist_dieb(m)) else { return false };
-        let Rolle::Raeuber(b) = self.leute[i].rolle else { return false };
-        let Some(bande) = self.banden.iter_mut().find(|x| x.id == b && !x.gefasst) else { return false };
-        (bande.flieht, bande.gefasst) = (true, true);
-        let start = bande.start;
-        let plan = std::mem::take(&mut self.leute[i].plan);
-        self.merke(&plan, -1);
-        let m = &mut self.leute[i];
-        let (ort, name) = (m.ort, m.name.clone());
-        m.pfad.clear();
-        m.seit = 0.;
-        m.plan.push_back(Tun::Tu(Haltung::Erwischt, 1.2, Wirkung::Fallen));
-        m.plan.push_back(Tun::Renn(start));
-        m.plan.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
-        let geld = 3 + self.zufall.unter(4) as i32;
-        self.taler += geld;
-        self.geschichte.erwischt = self.tag();
-        self.melde(Was::Erwischt(name, geld), ort);
-        true
     }
     /// The gossip that is told right now and has not been heard yet.
     pub fn getuschel(&self) -> Option<&Geruecht> {

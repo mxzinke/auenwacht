@@ -1,5 +1,6 @@
 //! Raids by the clock: when the first guard is at the gate, the first arrow flies, the first hit lands, the first robber falls, and when it is over.
-//! cargo run --profile proben --example ueberfall -- wacht|ring|jung|platz [SEEDS] [SAVE.json]
+//! cargo run --profile proben --example ueberfall -- wacht|ring|jung|offen|platz [SEEDS] [SAVE.json]
+//! BEFEHL=halten|drauf|schonen|sammeln, also joined with +: what the lord calls out.
 //! EINZELN=1 prints what happens in every single one, EINZELN=SEED tells its story.
 use regeln::leute::{Rolle, Tun};
 use regeln::*;
@@ -23,6 +24,7 @@ struct Lauf {
     sitzt: u32,
     raeuber: u32,
     dorf: u32,
+    wund: u32,
     beute: u32,
     betriebe: usize,
     koepfe: u16,
@@ -37,7 +39,7 @@ fn turm(w: &mut Welt, n: usize) {
     let t = (0..900)
         .map(|k| (6. + (k as f32).sqrt(), k as f32 * 2.399))
         .map(|(r, a)| [r * a.sin(), -14. + r * a.cos()])
-        .find(|&o| w.land.y(o) > 0.5 && !w.bauten.iter().any(|b| b.drin(o, 4.)) && w.drinnen(o))
+        .find(|&o| w.land.y(o) > 0.5 && !w.bauten.iter().any(|b| b.drin(o, 4.)) && (w.drinnen(o) || !w.ring.zu))
         .unwrap();
     let id = w.stelle_hin(Art::Wachturm, t, 0.);
     w.bau_mut(id).unwrap().lager[Ware::Waffen] = n as u16;
@@ -60,6 +62,9 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
         w.schritt();
         turm(&mut w, 4);
     }
+    if art == "offen" {
+        turm(&mut w, 4);
+    }
     // STUNDE=10.5: by day, when everybody is at work.
     let bis = if let Some(h) = std::env::var("STUNDE").ok().and_then(|x| x.parse().ok()) { h } else if art == "platz" { 22.5 } else { 21.6 };
     while !(bis..bis + 0.5).contains(&w.stunde()) {
@@ -71,6 +76,7 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     let (a, b) = (w.zufall.zwischen(-6., 6.), w.zufall.zwischen(-6., 6.));
     let start = match art {
         "wacht" => frei(&w, [76. + a, -8. + b]),
+        "offen" => w.versteck(),
         "ring" => frei(&w, [-80. + a, 24. + b]),
         _ => w.eingang(),
     };
@@ -78,6 +84,7 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     let koepfe = 5 + (saat % 4) as u16;
     // Only this one tonight.
     w.vorhaben = None;
+    w.geschichte.ueberfaelle = 3;
     w.ueberfall(start, koepfe);
     let id = w.banden.last().unwrap().id;
     let ab = w.zeit;
@@ -86,6 +93,7 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     let mut leben: std::collections::HashMap<u32, f32> = w.leute.iter().map(|m| (m.id, m.leben)).collect();
     let (mut werk, mut verlassen) = (std::collections::HashMap::<u32, f64>::new(), std::collections::HashSet::<u32>::new());
     let tote = w.geschichte.tote;
+    let (mut gerufen, mut wund) = (false, std::collections::HashSet::new());
     let (mut gemeldet, mut zuletzt, mut lage) = (w.gemeldet, NIE, String::new());
     let setze = |x: &mut f32, t: f32| if x.is_nan() { *x = t };
     while w.zeit < ab + 480. {
@@ -130,6 +138,24 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
             if std::env::var_os("PLAN").is_some() { for m in w.leute.iter().filter(|m| w.ist_wache(m)) { println!("       {} {:?} {:?}", m.id, m.posten, m.plan.iter().take(3).collect::<Vec<_>>()); } }
             if neu != lage { println!("{t:6.1} {neu}"); lage = neu; }
         }
+        // BEFEHL=halten|drauf|schonen|sammeln: what a lord calls out, two seconds after the first of them is there.
+        if !l.da.is_nan() && t - l.da > 2. && !gerufen {
+            gerufen = true;
+            for wort in std::env::var("BEFEHL").unwrap_or_default().split('+') {
+                match wort {
+                    "halten" => _ = w.befehl(Befehl::Kampfart(gefecht::Kampfart::Halten)),
+                    "drauf" => _ = w.befehl(Befehl::Kampfart(gefecht::Kampfart::Drauf)),
+                    "schonen" => _ = w.befehl(Befehl::Schonen),
+                    "sammeln" => {
+                        let (ids, wo) = (w.dorf().filter(|m| w.ist_wache(m)).map(|m| m.id).collect(), w.brennpunkt());
+                        _ = w.befehl(Befehl::Wache(ids, wo));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        wund.extend(w.dorf().filter(|m| m.wund > 0).map(|m| m.id));
+        l.wund = wund.len() as u32;
         // Counted from outside: who was at the bench and now runs from it.
         for m in w.dorf().filter(|m| m.drin.is_none() && !w.ist_wache(m)) {
             if let (Haltung::Rennen, Some(a), Some(h)) = (m.haltung, m.arbeit, werk.get(&m.id)) && *h > w.zeit - 2. {
@@ -147,6 +173,7 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
         }
         l.raeuber = l.raeuber.max(koepfe as u32 - w.leute.iter().filter(|m| ist(m) && m.tot.is_none()).count() as u32);
         if w.banden.iter().find(|b| b.id == id).is_none_or(|b| b.flieht) {
+            l.beute += w.banden.iter().find(|b| b.id == id).map_or(0, |b| b.beute as u32);
             l.ende = t;
             break;
         }
@@ -168,7 +195,7 @@ fn main() {
     }
     let naechste = AtomicU64::new(0);
     let mut alle: Vec<Lauf> = std::thread::scope(|s| {
-        let h: Vec<_> = (0..3).map(|_| s.spawn(|| {
+        let h: Vec<_> = (0..std::thread::available_parallelism().map_or(3, |k| k.get().min(8))).map(|_| s.spawn(|| {
             let mut v = vec![];
             loop {
                 let k = naechste.fetch_add(1, Relaxed);
@@ -198,5 +225,5 @@ fn main() {
     println!("  erster fällt   {}", reihe(&|l| l.faellt - l.da));
     println!("  Ende           {}", reihe(&|l| l.ende - l.da));
     println!("  längste Stille {}", reihe(&|l| l.still));
-    println!("Bruch {}, Beute {}, Dorf tot {}, Räuber weg {}", alle.iter().filter(|l| !l.bruch.is_nan()).count(), alle.iter().map(|l| l.beute).sum::<u32>(), alle.iter().map(|l| l.dorf).sum::<u32>(), alle.iter().map(|l| l.raeuber).sum::<u32>());
+    println!("Bruch {}, Beute {}, verwundet {}, Dorf tot {}, Räuber weg {}", alle.iter().filter(|l| !l.bruch.is_nan()).count(), alle.iter().map(|l| l.beute).sum::<u32>(), alle.iter().map(|l| l.wund).sum::<u32>(), alle.iter().map(|l| l.dorf).sum::<u32>(), alle.iter().map(|l| l.raeuber).sum::<u32>());
 }

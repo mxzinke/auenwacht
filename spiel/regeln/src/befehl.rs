@@ -63,6 +63,15 @@ pub enum Befehl {
     /// These guards go for this robber.
     Greif(Vec<u32>, u32),
     /// What the village does before the band comes.
+    /// Two guards after this thief, quietly.
+    Stellen(u32),
+    /// Hold, or at them; the same again takes it back. The hurt go home, or not.
+    Kampfart(crate::gefecht::Kampfart),
+    Schonen,
+    /// After the band that has our goods; with four pitchforks or without.
+    Nachsetzen(u32, bool),
+    /// Or let them go with it.
+    Ziehen(u32),
     Vorsorge(crate::truppe::Vorsorge),
     Fest,
     /// Listens to what is whispered at the tavern.
@@ -74,6 +83,10 @@ pub enum Befehl {
     Haltet(u32),
     /// Brings a site to the front of the row.
     Zuerst(u32),
+    /// Wood and soup to this house at once.
+    Hilf(u32),
+    /// Whoever has work lays it down and buries the dead.
+    Begraben,
 }
 impl Welt {
     pub fn ortsname(&self) -> &str {
@@ -211,6 +224,31 @@ impl Welt {
                     return Err(Nein::Gesperrt);
                 }
             }
+            Befehl::Stellen(id) => {
+                if !self.stellen(id) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Kampfart(art) => {
+                if !self.kampfart_setzen(art) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Schonen => {
+                if !self.schone() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Ziehen(id) => {
+                if !self.ziehen_lassen(id) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Nachsetzen(id, gabeln) => {
+                if !self.nachsetzen(id, gabeln) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Vorsorge(was) => {
                 if !self.vorsorgen(was) {
                     return Err(Nein::Gesperrt);
@@ -249,6 +287,17 @@ impl Welt {
             }
             Befehl::Zuerst(id) => {
                 self.zuerst = Some(id);
+            }
+            Befehl::Hilf(h) => {
+                if !self.hilf(h) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Begraben => {
+                if self.leute.iter().all(|m| m.tot.is_none()) {
+                    return Err(Nein::Gesperrt);
+                }
+                self.begraben = self.zeit + crate::TAG as f64;
             }
         }
         Ok(())

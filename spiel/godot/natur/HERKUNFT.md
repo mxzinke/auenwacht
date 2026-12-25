@@ -10,6 +10,7 @@ Die dreizehn PNGs in diesem Ordner sind eigene, für Auenwacht entworfene Textur
 | pflaster.png | Große, unregelmäßige Steinplatten. Der Alphakanal enthält die Fugen. |
 | pflasterlage.png | Zu jeder Steinplatte derselben Kachel ihre Mitte und ein Zufallswert, damit am Straßenrand jeder Stein ganz liegt oder gar nicht. Beide Bilder malt `landschaft/pinsel.py`. |
 | gestein.png | Masken für Schichten, Risse und Flechten auf Fels |
+| gesteinshang.png | Neigung der Risse und Platten, aus gestein.png gerechnet |
 | feld.png | Vier kachelbare Rauschfelder für Farbwolken, ausgefranste Säume, Blütenteppiche und Wolkenschatten |
 | eis.png | Eis auf dem See: Risse, Nummer der Scholle, Luftblasen, Abstand zum Schollenrand (kachelbar) |
 | wellen.png | Steigung und Helligkeit kachelbarer Wellen für See, Bach und Pfützen |

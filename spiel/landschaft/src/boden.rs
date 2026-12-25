@@ -583,12 +583,14 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 let (beet, kies) = match f.art {
                     Belag::Acker | Belag::Beet => (255, 0),
                     Belag::Bruch => (0, 255),
-                    Belag::Weide => (0, 0),
+                    Belag::Weide | Belag::Grab => (0, 0),
                     Belag::Markt => (0, 75),
                     Belag::Hof | Belag::Gasse => (0, 0),
                 };
                 let rille = if beet > 0 {
-                    ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
+                    // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
+                    // them would draw waves across the field. The shader finds the furrow again from the points around.
+                    ((a / 0.65).rem_euclid(1.) * 255.) as u8
                 } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {
@@ -596,6 +598,8 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 };
                 if f.art == Belag::Weide {
                     p[2] = decke.min(40);
+                } else if f.art == Belag::Grab {
+                    p[2] = p[2].max(decke.min(5));
                 } else {
                     p.copy_from_slice(&[decke, beet, kies, rille]);
                 }

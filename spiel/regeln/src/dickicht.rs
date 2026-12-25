@@ -199,6 +199,10 @@ impl Land {
     pub fn im_busch(&self, o: Ort) -> Option<f32> {
         self.umher(o, 0.).filter(|k| self.steht(k)).find_map(|k| (matches!(k.was, Was::Busch(_)) && abstand(k.ort, o) < k.weit * 0.8).then_some(k.weit * 2.))
     }
+    /// Does a bush reach within `r` metres, at most REICH, of this spot?
+    pub(crate) fn busch_nah(&self, o: Ort, r: f32) -> bool {
+        self.umher(o, r).any(|k| matches!(k.was, Was::Busch(_)) && self.steht(k))
+    }
     /// In the middle of a hen house or a trough nobody plans to stand, even where the field counts as open.
     pub(crate) fn im_geraet(&self, o: Ort) -> bool {
         self.umher(o, 0.).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < 0. && self.steht(k))

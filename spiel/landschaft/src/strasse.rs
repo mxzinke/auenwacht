@@ -4,6 +4,7 @@ use godot::classes::{ArrayMesh, Image, ImageTexture, MultiMesh, image::Format};
 use godot::prelude::*;
 use regeln::{
     Art, Land, Ort, Welt, Zufall, abstand,
+    hof::BEET,
     strasse::{Decke, gleichmaessig, laenge, punkt, teil},
 };
 use std::{collections::BTreeMap, sync::mpsc};
@@ -26,6 +27,8 @@ struct Lage {
     /// Bridges with a deck of their own, and fords where the water only gets shallow.
     offen: Vec<(Ort, Ort, f32)>,
     decks: Vec<(Ort, Ort, f32)>,
+    /// Vegetable gardens: middle and turn. No road is painted over a bed, whichever was there first.
+    gaerten: Vec<(Ort, f32)>,
 }
 impl Lage {
     fn neu(w: &Welt) -> Self {
@@ -65,6 +68,7 @@ impl Lage {
                 l.decks.push((b.von, b.nach, breit));
             }
         }
+        l.gaerten = w.bauten.iter().filter(|b| b.art == Art::Wohnhaus).map(|b| (b.garten([0., 0.]), b.dreh)).collect();
         l
     }
 }
@@ -146,6 +150,19 @@ fn karte(l: &Lage) -> Vec<u8> {
             let d = [o[0] - mitte[0], o[1] - mitte[1]];
             let (laengs, quer) = ((d[0] * v[0] + d[1] * v[1]).abs() - l / 2., (d[0] * v[1] - d[1] * v[0]).abs() - breit / 2. - 0.6);
             let hier = ((0.5 + laengs.max(quer) / SPANNE) * 255.).clamp(0., 255.) as u8;
+            for k in 0..3 {
+                aus[i * 4 + k] = aus[i * 4 + k].min(hier);
+            }
+        });
+    }
+    // Gravel and paving stop a hand before the garden fence.
+    for &(m, dreh) in &l.gaerten {
+        let (s, c) = dreh.sin_cos();
+        kasten(m, m, BEET[0].hypot(BEET[1]) + 1., |i, o| {
+            let d = [o[0] - m[0], o[1] - m[1]];
+            let (x, z) = ((d[0] * c - d[1] * s).abs() - BEET[0], (d[0] * s + d[1] * c).abs() - BEET[1]);
+            let draussen = if x > 0. && z > 0. { x.hypot(z) } else { x.max(z) };
+            let hier = ((0.5 + draussen / SPANNE) * 255.).clamp(0., 255.) as u8;
             for k in 0..3 {
                 aus[i * 4 + k] = aus[i * 4 + k].min(hier);
             }

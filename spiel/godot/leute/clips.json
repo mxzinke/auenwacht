@@ -520,6 +520,46 @@
         1.0
       ]
     },
+    "mann_gehen_matt": {
+      "dauer": 1.16,
+      "schleife": true,
+      "tempo": 1.12,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_stehen_matt": {
+      "dauer": 5.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_stehen": {
       "dauer": 4.8,
       "schleife": true,
@@ -4418,6 +4458,46 @@
         1.0
       ]
     },
+    "frau_gehen_matt": {
+      "dauer": 1.114,
+      "schleife": true,
+      "tempo": 0.9856,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_stehen_matt": {
+      "dauer": 5.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "frau_stehen": {
       "dauer": 4.8,
       "schleife": true,
@@ -7924,6 +8004,46 @@
     },
     "kind_liegen": {
       "dauer": 5,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_gehen_matt": {
+      "dauer": 0.963,
+      "schleife": true,
+      "tempo": 0.8512,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_stehen_matt": {
+      "dauer": 5.2,
       "schleife": true,
       "tempo": 0,
       "treffer": [],

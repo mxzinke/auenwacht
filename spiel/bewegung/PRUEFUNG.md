@@ -66,6 +66,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `stehen`, `stehen_2`, `warten` | wer wartet, in der Schlange, am Markt | 25.12.2026 |
 | `gehen`, `rennen` | alle Wege, Alarm, Kinder | 25.12.2026 |
 | `krank` | Verletzte und Kranke | 25.12.2026 |
+| `gehen_matt`, `stehen_matt` | Hungrige und Frierende: hängende Schultern, runder Rücken | 25.12.2026 |
 | `hinsetzen`, `sitzen`, `aufstehen` | Bank, Fest, Feierabend | 25.12.2026 |
 | `liegen` | im Haus, nur bei offenem Dach zu sehen | 25.12.2026 |
 | `strecken`, `frieren` | Morgen, Winter | 25.12.2026 |

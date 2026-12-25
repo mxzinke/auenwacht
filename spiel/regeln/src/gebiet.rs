@@ -70,7 +70,11 @@ impl Welt {
         if ware.is_none_or(|(_, rest)| rest == 0) {
             b.betrieb = crate::bauen::Betrieb::Steht;
         }
-        let (was, _) = ware?;
+        let (was, rest) = ware?;
+        if rest == 0 {
+            self.melde(crate::welt::Was::Versiegt(was), ort);
+        }
+        let b = self.bau_mut(bau)?;
         b.schatz = Some(was);
         Some(was)
     }

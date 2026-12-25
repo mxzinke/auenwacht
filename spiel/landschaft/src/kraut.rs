@@ -143,7 +143,7 @@ impl Kraut {
         let land = &welt.land;
         let mut m = stoff("kraut", &["blatt"]);
         boden.binde(&mut m);
-        let mut fels = stoff("fels", &["gestein"]);
+        let mut fels = stoff("fels", &["gestein", "gesteinshang"]);
         boden.binde(&mut fels);
         let mut gras = stoff("halm", &[]);
         boden.binde(&mut gras);
@@ -228,7 +228,8 @@ impl Kraut {
                         } else {
                             continue;
                         }
-                    } else if land.tal == 2 && (boden.rinne(p) || land.im_bach(p)) {
+                    // What has leaves keeps its whole width out of the water.
+                    } else if land.tal == 2 && (boden.rinne(p) || land.am_bach(p, 0.6)) {
                         if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
                     } else if wald > 0.45 {
                         if wurf < 0.003 && land.steil(p) < 0.19 {
