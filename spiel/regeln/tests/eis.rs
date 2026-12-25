@@ -70,7 +70,8 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
                 kinder.insert(m.id);
             }
             stuerze += (m.haltung == Haltung::Hinfallen && m.seit < 1.) as usize;
-            if zwilling.is_none() && m.haltung == Haltung::Schlittern && geprueft < 2 {
+            // Not in the second of the comparison: the two have to walk some of the way side by side.
+            if zwilling.is_none() && m.haltung == Haltung::Schlittern && geprueft < 2 && takt % 1200 != 0 {
                 zwilling = Some(Welt::laden(&w.speichern()).unwrap());
                 geprueft += 1;
             }
