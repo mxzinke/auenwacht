@@ -2606,7 +2606,7 @@ impl Spiel {
             }
             return;
         }
-        // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand.
+        // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand, or paar for two side by side.
         if l[0] == "bis" {
             let mut n = 0;
             let v = self.welt.vorfall.as_ref();
@@ -2629,7 +2629,8 @@ impl Spiel {
                     self.nah = Some(h[0]);
                     break;
                 }
-                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand") && tut(m)) {
+                let zu_zweit = |m: &regeln::leute::Mensch| self.welt.leute.iter().any(|n| n.id != m.id && n.haltung == m.haltung && abstand(n.ort, m.ort) < 1.07);
+                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand" || l[1] == "paar" && zu_zweit(m)) && tut(m)) {
                     self.nah = Some(m.id);
                     break;
                 }
