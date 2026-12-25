@@ -818,17 +818,23 @@ impl Welt {
             drehen(&mut m.blick, t.blick(m.ort), dt * 5.);
             return false;
         }
-        let last = m.traegt.map_or(1., |(w, _)| if matches!(w, Stamm | Stein | Bier | Wein) { 0.72 } else { 0.88 });
+        // Long timber is turned round slowly, and then carried briskly.
+        let last = m.traegt.map_or(1., |(w, _)| match w {
+            Stamm => 0.8,
+            Bretter => 0.98,
+            Stein | Bier | Wein => 0.72,
+            _ => 0.88,
+        });
         let grund = match m.wer {
-            Wer::Mann => 1.5,
-            Wer::Frau => 1.45,
+            Wer::Mann => 1.55,
+            Wer::Frau => 1.5,
             Wer::Kind => 1.35,
         };
         let (pfad, hang, fest) = crate::Land::feld(m.ort).map_or((0., 1., 0), |f| (weg.land.pfad[f], 1. / (1. + 0.9 * weg.karte.steigung(f)), weg.land.belag[f]));
         let karre = m.fuhre != Fuhre::Hand;
         let mut v = grund * if karre { 0.86 } else { last } * hang * crate::strasse::schwung(pfad, fest, karre, weg.nass);
         if rennt {
-            v *= 2.1;
+            v *= if m.wer == Wer::Kind { 2.1 } else { 2.03 };
         }
         if m.krank {
             v *= 0.5;
