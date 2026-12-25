@@ -9,7 +9,9 @@ mod eisloch;
 mod festplatz;
 mod folgsam;
 mod formen;
+mod geraetschaft;
 mod geschichten;
+mod guss;
 mod haeuser;
 mod hof;
 mod kamera;
@@ -75,6 +77,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    geraetschaft: geraetschaft::Geraetschaft,
     aufbau: aufbau::Aufbauten,
     fest: festplatz::Festplatz,
     wirkung: wirkung::Wirkung,
@@ -173,6 +176,8 @@ struct Spiel {
     mahnuhr: f32,
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
+    /// The town behind the title is not the player's.
+    schaustadt: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
     klick_um: Option<(std::time::Instant, f64)>,
     /// The wood thins out while something is planned: 0 to 1.
@@ -197,6 +202,8 @@ struct Bild {
     zeiten: Vec<f64>,
     cpu: Vec<f64>,
 }
+/// Over the roofs up to the castle, in the last sun.
+const TITELBLICK: kamera::Blick = kamera::Blick { x: -4., z: 0., weit: 60., dreh: 0.52, neig: 0.3 };
 fn stand_pfad(i: u32) -> String {
     format!("user://dorf-{i}.json")
 }
@@ -413,6 +420,7 @@ impl INode3D for Spiel {
             grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
             mahnuhr: 0.,
             sicher: None,
+            schaustadt: false,
             klick_um: None,
             tafel_ms: 0.,
             planung: 0.,
@@ -443,7 +451,7 @@ impl INode3D for Spiel {
         if nach("--saat").or(nach("--stand")).or(nach("--spur")).or(nach("--bild")).is_none() || args.iter().any(|a| a == "--titel") {
             let text = FileAccess::get_file_as_string("res://titel.json").to_string();
             match Welt::laden(&text) {
-                Ok(w) => self.welt = w,
+                Ok(w) => (self.welt, self.schaustadt) = (w, true),
                 Err(e) => godot_warn!("{e}"),
             }
         }
@@ -465,7 +473,7 @@ impl INode3D for Spiel {
         self.buehne();
         if self.blatt == Some(Blatt::Titel) {
             let t = self.teile.as_mut().unwrap();
-            t.kamera.soll = kamera::Blick { x: 0., z: -6., weit: 42., dreh: 3.3, neig: 0.42 };
+            t.kamera.soll = TITELBLICK;
             t.kamera.ist = t.kamera.soll;
         }
         self.los_ms = Time::singleton().get_ticks_msec();
@@ -590,8 +598,14 @@ impl INode3D for Spiel {
         let p = profil::teil("Kamera");
         self.neuigkeiten(&mut t);
         if titel {
-            t.kamera.soll.dreh += dt * 0.025;
-            t.kamera.soll.weit = 42.;
+            if self.schaustadt {
+                // Before the finest view the eye only sways a little.
+                let u = self.uhr * 0.06;
+                t.kamera.soll = kamera::Blick { x: TITELBLICK.x + 4. * u.sin(), dreh: TITELBLICK.dreh + 0.10 * u.sin(), weit: TITELBLICK.weit - 5. * (u * 0.7).sin().powi(2), ..TITELBLICK };
+            } else {
+                t.kamera.soll.dreh += dt * 0.025;
+                t.kamera.soll.weit = 42.;
+            }
         }
         if let Some(f) = &mut self.fahrt {
             t.kamera.soll = f.weiter(dt);
@@ -663,6 +677,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -675,8 +690,8 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
-        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
-            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
+        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
             // Under the chest: one falls on his back.
@@ -885,6 +900,7 @@ impl Spiel {
             requisiten: requisiten::Requisiten::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
+            geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             fest: festplatz::Festplatz::neu(&mut b),
             wirkung,
@@ -922,6 +938,7 @@ impl Spiel {
     }
     fn beginne(&mut self, welt: Welt) {
         self.welt = welt;
+        self.schaustadt = false;
         self.buehne();
         self.blatt = None;
         self.tempo = 1.;
@@ -1502,7 +1519,7 @@ impl Spiel {
         for b in &self.welt.bauten {
             let mass = b.art.plan().mass;
             let art = match b.art {
-                Art::Acker if b.fortschritt >= 1. => Belag::Acker { wuchs: (b.wuchs * 24.).round() / 24., reif: b.reif > 0 },
+                Art::Acker if b.fortschritt >= 1. => Belag::Acker,
                 Art::Weide if b.fortschritt >= 1. => Belag::Weide,
                 Art::Marktplatz => Belag::Markt,
                 Art::Steinbruch | Art::Stollen => Belag::Bruch,
@@ -1512,9 +1529,9 @@ impl Spiel {
             // The castle stands on its own round court.
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
-            if b.art == Art::Wohnhaus && b.fertig() {
-                let wuchs = [0.35, 0.8, 1., 0.1][self.welt.jahreszeit() as usize];
-                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet { wuchs } });
+            // Dug over by hand, see Beete; the ground follows once half of it is done.
+            if b.art == Art::Wohnhaus && self.welt.beet(b) > 0.5 {
+                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet });
             }
         }
         // Along the inside of the wall runs a lane, trodden by the masons and later by the guard.
@@ -2519,6 +2536,9 @@ impl Spiel {
             let heim = self.welt.haushalte.iter().find(|x| x.haus == Some(b.id));
             if heim.is_some_and(|x| x.koffer) {
                 setze(p, "grund", "koffer", 48.);
+            } else if let Some(n) = heim.and_then(|x| if x.hunger > 0.2 { Some("hunger") } else if x.kalt > 0.2 { Some("kalt") } else { None }) {
+                // What a family lacks stands over its roof, not only in its book.
+                setze(p, "grund", n, if self.ueber == Some(b.id) { 48. } else { 40. });
             } else if heim.is_some_and(|x| x.trauer > 0.1) {
                 setze(p, "grund", "trauer", if self.ueber == Some(b.id) { 44. } else { 32. });
             }
@@ -2585,7 +2605,7 @@ impl Spiel {
         }
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
-            setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
+            setze(p, "ware", &tafel::schluessel(a.was.name()), 48.);
         }
         if self.bodenschau {
             for (o, w) in &t.schau.zeichen {

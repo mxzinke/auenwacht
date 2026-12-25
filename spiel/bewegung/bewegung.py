@@ -70,7 +70,7 @@ def anschluss(f, name):
     treffer = last[2] if len(last) > 2 else []
     h = 10 if hand == "links" else 17
     ort, basis = griff(f, h)
-    winkel = {"faellen": -0.41, "hacken": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
+    winkel = {"faellen": -0.41, "hacken": -1.22, "entasten": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
         name, 0.0
     )
     winkel = {
@@ -179,7 +179,7 @@ def anschluss(f, name):
 
         clip.update(kugel("ball_rot"), zusatz=kugel("ball_blau"), dritter=kugel("ball_gelb"))
     if name in EIMER:
-        for feld, i in [("zusatz", 31), ("dritter", 32)][: 1 if name in ("gehen_eimer", "giessen") else 2]:
+        for feld, i in [("zusatz", 31), ("dritter", 32)][: 1 if name in ("gehen_eimer", "giessen", "lachen_eimer") else 2]:
             clip[feld] = teil("eimer", f.namen[i])
     if name.removesuffix("_tag") in ("wachgang", "wache_stehen"):
         clip["ort"] = (ort - drehung.T @ Y * 0.49).tolist()
@@ -856,7 +856,7 @@ class Pose:
             curl -= 1.1 * self.los
         if self.name.startswith("umbetten") or self.name == "umarmen_paar":
             curl = 0.62 if self.name != "umarmen_paar" else 0.3
-        if self.name == "giessen" and s < 0:
+        if self.name in ("giessen", "lachen_eimer") and s < 0:
             curl = 1.3
         if self.name.startswith("paartanz"):
             curl = 0.82

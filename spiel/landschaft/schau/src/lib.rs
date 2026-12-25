@@ -99,7 +99,7 @@ impl INode3D for Schau {
             self.base().get_node_as::<Node3D>(&name).set_visible(false);
         }
         natur.flaechen(&[
-            Flaeche { ort: [20., 13.], dreh: 0.16, mass: [10., 8.], art: Belag::Acker { wuchs: 1., reif: true } },
+            Flaeche { ort: [20., 13.], dreh: 0.16, mass: [10., 8.], art: Belag::Acker },
             Flaeche { ort: [17., 27.], dreh: 0.16, mass: [6., 5.], art: Belag::Beet { wuchs: 0.94 } },
             Flaeche { ort: [6., 13.], dreh: 0.16, mass: [6., 7.], art: Belag::Hof },
         ]);

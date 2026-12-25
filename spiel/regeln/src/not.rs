@@ -548,7 +548,7 @@ impl Welt {
             match b.art {
                 Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
-                Acker if j == 3 => (b.wuchs, b.reif) = (b.wuchs.min(0.35), 0),
+                Acker if j == 3 => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
                 Wohnhaus if j < 2 && b.fortschritt >= 1. => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = if j == 0 { 1. } else { (b.wuchs + 0.08).min(0.95) },
@@ -561,7 +561,12 @@ impl Welt {
             let garben: Vec<f32> = self.bauten.iter().map(|b| if b.art == Acker { self.garben(b.ort) } else { 0. }).collect();
             for (b, garben) in self.bauten.iter_mut().zip(garben) {
                 match b.art {
-                    Acker if b.reif == 0 && (herbst || b.wuchs > 0.95) => b.reif = (garben * b.wuchs + 0.3) as u16,
+                    Acker if b.reif == 0 && (herbst || b.wuchs > 0.95) => {
+                        b.reif = (garben * b.wuchs + 0.3) as u16;
+                        if b.reif > 0 {
+                            b.garben = b.reif;
+                        }
+                    }
                     Wohnhaus if herbst => b.reif = (10. * b.wuchs + 0.3) as u16,
                     _ => {}
                 }
@@ -583,6 +588,7 @@ impl Welt {
         let Some(b) = self.bau_mut(id) else { return };
         b.geschirr -= 0.008;
         if b.reif > 0 {
+            b.garben = b.ernte();
             b.reif -= 1;
             let w = match b.art {
                 Acker => Korn,
@@ -591,15 +597,49 @@ impl Welt {
             };
             if b.art == Acker {
                 b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - 1. / (GARBEN + 2.)).max(0.02) };
+                let feierabend = b.reif == 0;
+                return self.garbe(m, id, feierabend);
             }
             self.ertrag(m, id, w, 1);
         } else if b.art == Acker && j < 2 {
             b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
+            b.umgraben();
         } else if b.art == Acker {
             b.wuchs = (b.wuchs + 0.05).min(0.3);
+            b.umgraben();
         } else {
             b.wuchs = (b.wuchs + 0.03).min(1.);
         }
+    }
+    /// The bound sheaf stays on the stubble. Five are worth the walks to the gate, and the last ones anyway.
+    fn garbe(&mut self, m: &mut Mensch, id: u32, feierabend: bool) {
+        self.mache(Korn, 1);
+        // Behind him, where nothing stands any more, a little beside the way.
+        let quer = self.zufall.zwischen(-0.6, 0.6);
+        let b = self.bau(id).unwrap();
+        let (o, blick) = b.mahd(b.schnitt().0 - 1.);
+        let neben = [o[0] + quer * blick.cos(), o[1] - quer * blick.sin()];
+        // Where a new strip begins at the far end, it stays at his own heels: nothing is thrown across the field.
+        let hinten = [m.ort[0] - 0.8 * m.blick.sin(), m.ort[1] - 0.8 * m.blick.cos()];
+        let ort = [neben, hinten].into_iter().find(|&p| self.karte.frei(p) && abstand(p, m.ort) < 2.5).unwrap_or(m.ort);
+        self.lege_hin(ort, Korn, 1);
+        let b = self.bau(id).unwrap();
+        let mut da: Vec<_> = self.dinge.iter().filter(|d| d.ware == Korn && d.menge > d.verplant && b.drin(d.ort, 0.)).map(|d| (d.id, d.ort)).collect();
+        if !feierabend && da.len() < 5 {
+            return;
+        }
+        da.sort_by_key(|d| d.0);
+        let Some((o, z)) = b.ausgabe(Korn) else { return };
+        let mut p = VecDeque::new();
+        for &(d, ort) in da.iter().take(4) {
+            self.hole(&mut p, Stelle::Ding(d), ort, Korn, 1);
+            p.push_back(Tun::Geh(o));
+            p.push_back(Tun::Schau(z));
+            p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), Korn, 1)));
+        }
+        self.reserviere(m, &mut p);
+        self.merke(&p, 1);
+        m.plan.extend(p);
     }
     /// Whether there is anything to dig, sow, weed or cut.
     pub(crate) fn acker_ruft(&self, b: &Bau) -> bool {
@@ -656,6 +696,19 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Scheren, 14., Wirkung::Feld(b.id)));
             return true;
         }
+        if b.art == Acker && b.reif > 0 {
+            // Along the edge of the standing corn, two sweeps and a step on.
+            let (von, bis) = b.schnitt();
+            let schritte = ((bis - von) / 1.1).round().clamp(2., 5.) as usize;
+            for k in 0..schritte {
+                let (o, blick) = b.mahd(von + (bis - von) * k as f32 / schritte as f32 - 0.35);
+                p.push_back(Tun::Geh(o));
+                p.push_back(Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]));
+                let was = if k + 1 == schritte { Wirkung::Feld(b.id) } else { Wirkung::Nichts };
+                p.push_back(Tun::Tu(Haltung::Sicheln, 26. / schritte as f32, was));
+            }
+            return true;
+        }
         let mass = b.art.plan().mass;
         if b.art == Weide && b.reif == 0 {
             // From sheep to sheep: a look at each, a call, a handful of something good.
@@ -678,7 +731,7 @@ impl Welt {
         p.push_back(Tun::Schau(b.ort));
         let id = b.id;
         if b.reif > 0 {
-            p.push_back(Tun::Tu(if b.art == Acker { Haltung::Sicheln } else { Haltung::Jaeten }, 26., Wirkung::Feld(id)));
+            p.push_back(Tun::Tu(Haltung::Jaeten, 26., Wirkung::Feld(id)));
         } else if b.art == Acker {
             let was = match b.wuchs {
                 w if w < 0.12 => Haltung::Graben,

@@ -14,6 +14,7 @@ const HOLZ: [f32; 3] = [0.02, 0.34, 0.10];
 const STEIN: [f32; 3] = [0.56, 0.40, 0.78];
 const EISEN: [f32; 3] = [0.80, 0.07, 0.02];
 const KOHLE: [f32; 3] = [0.03, 0.02, 0.05];
+const SALZ: [f32; 3] = [0.88, 0.92, 1.];
 /// How far a vein colours the ground.
 const HOF: f32 = 11.;
 /// So much of the surroundings has to be of the kind before it gets a sign.
@@ -88,7 +89,12 @@ impl Schau {
                     let sicher = [0.42, 0.7, 1.][x.wissen as usize];
                     // Guessed veins are a pale spot, known ones have a rim.
                     let rand = if x.wissen == Wissen::Sicher { 1. } else { 1. - r * r * 0.5 };
-                    drauf(if x.was == Ware::Kohle { KOHLE } else { EISEN }, ((1. - r) * 5.).min(1.) * sicher * rand);
+                    let farbe = match x.was {
+                        Ware::Kohle => KOHLE,
+                        Ware::Salz => SALZ,
+                        _ => EISEN,
+                    };
+                    drauf(farbe, ((1. - r) * 5.).min(1.) * sicher * rand);
                 }
             }
             for i in 0..3 {

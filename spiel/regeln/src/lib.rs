@@ -38,7 +38,7 @@ pub mod weg;
 pub mod welt;
 pub mod wetter;
 mod zierde;
-mod werk;
+pub mod werk;
 pub mod wunsch;
 
 pub use zierde::{AmWeg, Zierde};

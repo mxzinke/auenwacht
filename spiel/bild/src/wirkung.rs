@@ -23,7 +23,9 @@ enum Staub {
 
 struct Stoss {
     name: &'static str,
-    knoten: Vec<Gd<GpuParticles3D>>,
+    /// With the time left until the last particle is gone.
+    knoten: Vec<(Gd<GpuParticles3D>, f32)>,
+    dauer: f32,
     naechster: usize,
 }
 pub struct Wirkung {
@@ -38,6 +40,7 @@ pub struct Wirkung {
     takt: u32,
     flug: Gd<GpuParticles3D>,
     schatten: Gd<MultiMesh>,
+    guesse: crate::guss::Guesse,
 }
 struct Art {
     name: &'static str,
@@ -56,7 +59,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 11] = [
+const ARTEN: [Art; 10] = [
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
@@ -66,8 +69,6 @@ const ARTEN: [Art; 11] = [
     Art { weich: true, ..art("saegemehl", [0.86, 0.68, 0.42, 0.5], 9, 0.45, 0.07, (0.2, 0.7), 40., -5.) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
-    // A whole bucket at once.
-    Art { nass: true, ..art("guss", [0.66, 0.79, 0.88, 0.6], 170, 0.62, 0.05, (1.3, 2.5), 9., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
     Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 34, 0.7, 0.015, (0.7, 2.9), 30., -9.) },
 ];
@@ -184,10 +185,10 @@ impl Wirkung {
                         k.set_cast_shadows_setting(Wurf::OFF);
                         crate::formen::sicht(&k, 0., 60.);
                         wurzel.add_child(&k);
-                        k
+                        (k, 0.)
                     })
                     .collect();
-                Stoss { name: a.name, knoten, naechster: 0 }
+                Stoss { name: a.name, knoten, dauer: a.dauer as f32, naechster: 0 }
             })
             .collect();
         let pfeile = (0..24)
@@ -215,7 +216,9 @@ impl Wirkung {
         fuss.set_multimesh(&schatten);
         fuss.set_cast_shadows_setting(Wurf::OFF);
         wurzel.add_child(&fuss);
-        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+        let fleck = fleckbild();
+        let guesse = crate::guss::Guesse::neu(&mut wurzel, fleck.clone());
+        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck, wurzel, guesse, blut: true, los: 7 }
     }
     // Only the emitters live on the CPU. The GPU integrates and retires the particles.
     fn sende(&mut self, art: Staub, p: Vector3, v: Vector3, dauer: f32, breite: f32) {
@@ -259,16 +262,16 @@ impl Wirkung {
                 };
                 self.sende(Staub::Atem, p + Vector3::UP * h + vor * 0.20, vor * 0.54 + Vector3::UP * 0.16, 0.84, 0.31);
             }
-            if trocken && m.tempo > 0.25 && lauf % 3 == 0 && welt.land.trampelpfad(m.ort) {
+            if trocken && m.tempo > 0.25 && lauf % 2 == 0 && welt.land.trampelpfad(m.ort) {
                 let zug = match m.fuhre {
                     Fuhre::Hand => -0.18,
                     Fuhre::Karre => 1.23,
                     Fuhre::Ochse => -2.25,
                 };
                 let breit = if m.fuhre == Fuhre::Hand { 0.095 } else { 0.47 };
-                let mut q = p + vor * zug + Vector3::new(c, 0., -s) * if lauf % 2 == 0 { breit } else { -breit };
+                let mut q = p + vor * zug + Vector3::new(c, 0., -s) * if lauf % 4 == 0 { breit } else { -breit };
                 q.y = welt.land.y([q.x, q.z]) + 0.09;
-                self.sende(Staub::Weg, q, Vector3::UP * 0.22 - vor * 0.10, 0.97, 0.25 + breit * 0.64);
+                self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
             if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
                 let mut q = p + vor * 2.15;
@@ -393,7 +396,9 @@ impl Wirkung {
         let Some(a) = self.arten.iter_mut().find(|a| a.name == was) else { return };
         let n = a.knoten.len();
         a.naechster = (a.naechster + 1) % n;
-        let k = &mut a.knoten[a.naechster];
+        let (k, rest) = &mut a.knoten[a.naechster];
+        *rest = a.dauer * 1.2;
+        k.show();
         k.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), ort));
         k.restart();
         k.set_emitting(true);
@@ -420,8 +425,15 @@ impl Wirkung {
         }
         use std::f32::consts::PI;
         for a in &mut self.arten {
-            for k in &mut a.knoten {
+            for (k, rest) in &mut a.knoten {
                 k.set_speed_scale(tempo.max(0.001) as f64);
+                // After a long frame the engine stops a burst before its time and leaves it hanging in the air.
+                if *rest > 0. {
+                    *rest -= dt * tempo;
+                    if *rest <= 0. {
+                        k.hide();
+                    }
+                }
             }
         }
         for s in schlaege {
@@ -436,17 +448,14 @@ impl Wirkung {
                 "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
-                "guss" => {
-                    self.wirf("guss", vor(0.68, 1.02), s.blick);
-                    self.wirf("wasser", vor(1.1, 0.5), s.blick);
-                }
+                "guss" => self.guesse.wirf(welt, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),
                 "baum" => {
                     for k in 0..4 {
-                        let r = 1.5 + 2. * k as f32;
-                        self.wirf("staub", vor(r, 0.3), s.blick + k as f32);
+                        let r = 1.5 + 1.6 * k as f32;
+                        self.wirf("erde", vor(r, 0.1), s.blick + PI * (k % 2) as f32 + PI / 2.);
                     }
                 }
                 "wunde" if self.blut => {
@@ -457,6 +466,7 @@ impl Wirkung {
                 _ => {}
             }
         }
+        self.guesse.zeige(dt * tempo);
         // Blood dries and the rain takes it.
         self.flecken.retain_mut(|(d, alter)| {
             *alter += dt * tempo;

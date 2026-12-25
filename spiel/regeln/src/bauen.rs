@@ -338,6 +338,15 @@ pub struct Bau {
     pub wuchs: f32,
     /// Loads that stand ripe.
     pub reif: u16,
+    /// How many it bore when it got ripe. Zero again as soon as the stubble is dug over.
+    #[serde(default)]
+    pub garben: u16,
+    /// How many things of its yard stand already, the garden last. ALLES once nothing is missing.
+    #[serde(default = "alles")]
+    pub hof_steht: u8,
+    /// The basket behind the anglers: 0 none, 1 empty, then one more for each fish in it.
+    #[serde(default)]
+    pub korb: u8,
     /// Fish and bread that already lay here at midnight.
     #[serde(default)]
     pub(crate) gestern: [u16; 2],
@@ -372,10 +381,38 @@ pub struct Bau {
     /// The day, counted from one, on which each angler last chopped his hole.
     #[serde(default)]
     pub loch: [u32; 2],
+    /// What tree each trunk of the pile comes from, see Ding.
+    #[serde(default)]
+    pub hoelzer: Vec<u8>,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
 impl Bau {
+    /// Whether this good leaves the house as its work.
+    pub fn macht(&self, w: Ware) -> bool {
+        if let Some((_, _, aus)) = self.rezept() {
+            return aus.iter().any(|x| x.0 == w);
+        }
+        match self.art.weise() {
+            Weise::Wald => matches!(w, Stamm | Brennholz),
+            Weise::Angeln => w == Fisch,
+            Weise::Acker => w == Korn,
+            Weise::Weide => w == Wolle,
+            Weise::Bruch => w == Stein,
+            Weise::Stollen => self.schatz == Some(w),
+            _ => false,
+        }
+    }
+    /// Another trunk on top of the pile.
+    pub(crate) fn stapelt(&mut self, holz: u8) {
+        self.hoelzer.resize((self.lager[Stamm] as usize).saturating_sub(1), 0);
+        self.hoelzer.push(holz);
+    }
+    /// The one just taken off the pile.
+    pub(crate) fn oberster(&mut self) -> u8 {
+        self.hoelzer.resize(self.lager[Stamm] as usize + 1, 0);
+        self.hoelzer.pop().unwrap()
+    }
     pub(crate) fn hofmauer(&self) -> bool {
         matches!(self.art, Holzfaeller | Saege | Foerster | Steinbruch) && self.fortschritt > HOFMAUER
     }
@@ -569,10 +606,51 @@ impl Bau {
     pub fn raum(&self) -> u16 {
         self.art.platz() + 40 * self.stufe as u16
     }
+    /// The stubble goes under with the first spade, bed by bed.
+    pub(crate) fn umgraben(&mut self) {
+        if self.wuchs >= 0.2 {
+            self.garben = 0;
+        }
+    }
+    /// The reapers' way through the field, in metres from the first stalk: up one swath and down the next.
+    pub fn mahd(&self, s: f32) -> (Ort, f32) {
+        let s = s.clamp(0.3, MAHD - 0.3);
+        let k = (s / BAHN).floor();
+        let (rest, hin) = (s - k * BAHN, if k as i32 % 2 == 0 { 1. } else { -1. });
+        (self.welt([(k + 0.5) * SCHWAD - FELD[0], hin * (rest - BAHN / 2.)]), self.dreh + if hin > 0. { 0. } else { std::f32::consts::PI })
+    }
+    /// The sheaves of this year. Older saves do not know them, but how low the field is.
+    pub fn ernte(&self) -> u16 {
+        if self.garben > 0 || self.reif == 0 { self.garben } else { self.reif + (30. * (0.97 - self.wuchs)).max(0.) as u16 }
+    }
+    /// Where on that way a place is.
+    pub fn mahd_bei(&self, ort: Ort) -> f32 {
+        let (s, c) = self.dreh.sin_cos();
+        let d = [ort[0] - self.ort[0], ort[1] - self.ort[1]];
+        let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+        let k = ((x + FELD[0]) / SCHWAD).floor().clamp(0., 4.);
+        k * BAHN + BAHN / 2. + if k as i32 % 2 == 0 { z } else { -z }
+    }
+    /// How far along that way the corn has been cut, and how far it will be with the next sheaf.
+    pub fn schnitt(&self) -> (f32, f32) {
+        let ganz = self.ernte().max(1) as f32;
+        let ab = ganz - self.reif as f32;
+        (ab / ganz * MAHD, (ab + 1.).min(ganz) / ganz * MAHD)
+    }
     pub fn frei(&self) -> u16 {
         self.raum().saturating_sub(self.lager.summe())
     }
 }
+/// A yard that is complete, as in every older save.
+pub const ALLES: u8 = u8::MAX;
+fn alles() -> u8 {
+    ALLES
+}
+/// Half of what is sown of a field, the breadth of one swath, its length, and all of them.
+pub const FELD: [f32; 2] = [5.5, 7.5];
+pub const SCHWAD: f32 = 2.2;
+pub const BAHN: f32 = 2. * FELD[1];
+pub const MAHD: f32 = 5. * BAHN;
 /// Why a house cannot stand here.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Nein {
@@ -1003,6 +1081,9 @@ impl Welt {
             geschirr: 1.,
             wuchs: 0.,
             reif: 0,
+            garben: 0,
+            hof_steht: 0,
+            korb: 0,
             gestern: [0; 2],
             schatz: None,
             waffen: false,
@@ -1018,6 +1099,7 @@ impl Welt {
             bruecke: false,
             wehr: None,
             loch: [0; 2],
+            hoelzer: vec![],
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -1064,6 +1146,8 @@ impl Welt {
         if fertig {
             b.fortschritt = 1.;
             b.verbaut = b.preis();
+            // Whoever lives here already has a fence.
+            b.hof_steht = ALLES;
         }
         let eben = fertig && art == Marktplatz;
         if matches!(art, Holzfaeller | Foerster) {
@@ -1246,7 +1330,7 @@ impl Welt {
     }
     /// Trees that still stand on this plot.
     pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
-        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.baum_stoert(t)).map(|x| x.0)
+        self.land.baeume.iter().enumerate().filter(|(_, t)| (t.gefaellt.is_none() || t.liegt()) && b.baum_stoert(t)).map(|x| x.0)
     }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {
