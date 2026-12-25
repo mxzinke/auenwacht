@@ -993,10 +993,13 @@ impl Welt {
                 let weg = b.verbauen();
                 let voll = b.fortschritt >= deckel;
                 let mauer = b.hofmauer() && alt <= HOFMAUER;
+                // From here on its walls stand in the way.
+                let steht = alt <= HOFMAUER && b.fortschritt > HOFMAUER;
                 let (fertig, art, tuer) = (b.fortschritt >= 1., b.art, b.tuer());
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
                 }
+                self.gelaende_neu |= steht;
                 if mauer {
                     self.hof_geaendert();
                 }
@@ -1040,8 +1043,9 @@ impl Welt {
             }
             Wirkung::Abtragen(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
-                let stand = b.hofmauer();
+                let (stand, alt) = (b.hofmauer(), b.fortschritt);
                 b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
+                let faellt = alt > HOFMAUER && b.fortschritt <= HOFMAUER;
                 b.ruhe = 0.;
                 let mauer = stand != b.hofmauer();
                 // Two thirds of the wood can be used again.
@@ -1060,6 +1064,7 @@ impl Welt {
                 for w in neu {
                     self.buch.rein[w as usize] += 1;
                 }
+                self.gelaende_neu |= faellt;
                 if mauer {
                     self.hof_geaendert();
                 }
@@ -2660,9 +2665,9 @@ impl Mensch {
         self.tauglich() && self.arbeit.is_none() && !self.fest && !self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
     }
 
-    /// Seven seconds on the spot, one step from the goal.
+    /// Six seconds on the spot on the last stretch, and two more in which he was allowed to push through.
     pub(crate) fn steckt(&self) -> bool {
-        self.pfad.len() == 1 && self.stau > 70
+        self.pfad.len() == 1 && self.stau > 110
     }
     pub fn tauglich(&self) -> bool {
         self.wer != Wer::Kind && self.tot.is_none() && !self.krank && self.wund == 0 && !self.fort
