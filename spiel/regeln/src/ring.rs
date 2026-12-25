@@ -1133,6 +1133,9 @@ impl Welt {
 
     /// The boards under somebody's feet up there.
     pub fn gang_y(&self, p: Ort) -> f32 {
+        if let Some((_, y)) = self.festleiter(p) {
+            return y;
+        }
         let boden = self.land.y(p);
         let nah = self.bauten.iter().filter(|b| b.art != Eckturm).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b), b, w))).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         let Some(((d, t), b, w)) = nah else { return boden };
@@ -1227,6 +1230,9 @@ impl Welt {
     /// Climbing down: along the boards to the nearest ladder and down it.
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {
         use crate::leute::Tun;
+        if let Some((fuss, _)) = self.festleiter(ort) {
+            return Some(vec![Tun::Steig(fuss, false)]);
+        }
         let hier = self.unter_fuss(ort)?;
         let weg = |a: &Aufgang| self.gang(hier, a.mauer).map(|w| (w.len(), w));
         let (a, (_, w)) = self.ring.aufgaenge.iter().filter_map(|a| weg(a).map(|w| (a, w))).min_by_key(|x| x.1.0)?;

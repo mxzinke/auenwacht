@@ -218,7 +218,7 @@ impl Welt {
             }
             Befehl::Fest => {
                 // A barrel of wine for everybody.
-                if self.bestand(Ware::Wein) == 0 || self.feier.is_some() || self.fest > 0. {
+                if self.bestand(Ware::Wein) == 0 || self.fest_steht_an() || self.fest > 0. {
                     return Err(Nein::Gesperrt);
                 }
                 if let Some(b) = self.bauten.iter_mut().find(|b| b.lager[Ware::Wein] > 0) {

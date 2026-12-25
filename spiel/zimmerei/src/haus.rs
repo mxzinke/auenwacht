@@ -29,6 +29,8 @@ struct Plan {
     balkon: bool,
     eck: Eck,
     gaube: bool,
+    /// A gable across the ridge, nearly as high as the roof itself.
+    zwerch: bool,
     vordach: bool,
     zierde: u8,
 }
@@ -54,18 +56,19 @@ fn plan(art: Art, typ: u8) -> Plan {
         balkon: false,
         eck: Eck::Ohne,
         gaube: false,
+        zwerch: false,
         vordach: false,
         zierde: typ % 3,
     };
     match (art, typ) {
-        (Wohnhaus, 0) => Plan { balkon: true, eck: Eck::Turm, ..p },
+        (Wohnhaus, 0) => Plan { balkon: true, eck: Eck::Turm, zwerch: true, ..p },
         (Wohnhaus, 1) => Plan { quer: true, sockel: 0.648, k: 0.93, dach: (Schindel, GRAUHOLZ), wand: (Putz, HONIG * 1.03), laden: BLAU, gaube: true, ..p },
-        (Wohnhaus, 2) => Plan { zwei: true, k: 1.12, dach: rot(0.74, 0.6), wand: (Putz, CREME), laden: ROST, balkon: true, gaube: true, ..p },
-        (Wohnhaus, 3) => Plan { k: 1.26, dach: rot(1.15, 1.75), wand: (Bruchstein, V(0.62, 0.19, 0.08)), laden: WACHS, gaube: true, ..p },
+        (Wohnhaus, 2) => Plan { zwei: true, k: 1.06, dach: rot(0.74, 0.6), wand: (Putz, CREME), laden: ROST, balkon: true, gaube: true, ..p },
+        (Wohnhaus, 3) => Plan { k: 1.36, dach: rot(1.15, 1.75), wand: (Bruchstein, V(0.62, 0.19, 0.08)), laden: WACHS, gaube: true, ..p },
         (Wohnhaus, 4) => Plan { quer: true, zwei: true, k: 0.86, dach: (Schindel, V(0.1, 0.25, 0.5)), wand: (Putz, ROSE), laden: WACHS, putzgiebel: true, eck: Eck::Turm, gaube: true, ..p },
-        (Wohnhaus, 5) => Plan { k: 1.16, dach: rot(0.88, 1.05), wand: (Putz, ROSE * 1.05), laden: TANNE * 1.3, balkon: false, vordach: true, ..p },
+        (Wohnhaus, 5) => Plan { k: 1.22, dach: (Schindel, GRAUHOLZ * 0.9), wand: (Putz, ROSE * 1.05), laden: TANNE * 1.3, vordach: true, zwerch: true, ..p },
         (Wohnhaus, 6) => Plan { zwei: true, sockel: 0.3, k: 1.14, dach: rot(1.05, 1.05), wand: (Putz, HONIG), laden: BLAU, eck: Eck::Erker, balkon: true, ..p },
-        (Wohnhaus, _) => Plan { quer: true, k: 0.95, dach: rot(0.95, 1.2), wand: (Putz, HIMMEL), laden: ROST, putzgiebel: true, gaube: true, ..p },
+        (Wohnhaus, _) => Plan { quer: true, k: 0.88, dach: rot(0.95, 1.2), wand: (Putz, HIMMEL), laden: ROST, putzgiebel: true, gaube: true, ..p },
         (Uferhaus, _) => Plan { k: 1.08, dach: (Stroh, reet::REET), wand: (Brett, HOLZ * 0.95), laden: BLAU, balkon: true, ..p },
         (Gaestekammer, _) => Plan { k: 1.2, dach: rot(1., 1.1), wand: (Putz, CREME), laden: ROST, gaube: true, vordach: true, ..p },
         _ => Plan { k: 1.12, dach: (Schindel, GRAUHOLZ * 0.92), wand: (Brett, HOLZ * 0.9), laden: TANNE, vordach: true, zierde: 1, ..p },
@@ -74,13 +77,13 @@ fn plan(art: Art, typ: u8) -> Plan {
 
 pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let [b, t] = bau.mass;
-    let Plan { quer, zwei, sockel, k, dach: (s, c), wand: (stoff, putz), laden, putzgiebel, balkon, eck, gaube: mit_gaube, vordach: mit_vordach, zierde } = plan(art, typ);
+    let Plan { quer, zwei, sockel, k, dach: (s, c), wand: (stoff, putz), laden, putzgiebel, balkon, eck, gaube: mit_gaube, zwerch, vordach: mit_vordach, zierde } = plan(art, typ);
     let k = k * w.los.zw(0.96, 1.04);
     let c = c * w.los.zw(0.95, 1.06);
     let putz = putz * w.los.zw(0.95, 1.04);
     // Turrets stand at the right corner, the door keeps to the left.
     let variante = eck == Eck::Ohne && typ.is_multiple_of(2);
-    let links = eck != Eck::Ohne || w.los.zw(0., 1.) < 0.5;
+    let links = eck != Eck::Ohne || w.los.zw(0., 1.) < 0.5 || zwerch;
     let traufe = TRAUFE + sockel + if zwei { 1.25 } else { 0. };
     // The upper floor stands out over the street, the boards of the gable a little more.
     let kragt = if zwei { 0.2 } else { 0. };
@@ -145,7 +148,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         w.lokal(V(0., traufe + 0.02, tiefe / 2. + vor - 0.05), X, |w| fachwerk::balkon(w, X * 0., 1.9, 0.82, vor + 0.02));
     }
     match eck {
-        Eck::Turm => treppenturm(w, V(b / 2. - 0.5, 0., t / 2. - 0.66), 1., traufe + 1.95, 2.9, if s == Ziegel { (s, dach::dachton(s, c)) } else { (Ziegel, dach::dachton(Ziegel, ROT)) }, if typ == 4 { CREME } else { HIMMEL * 1.1 }),
+        Eck::Turm => treppenturm(w, V(b / 2. - 0.5, 0., t / 2. - 0.66), 1., traufe + 1.95, 2.9, if zwerch { (Schindel, V(0.1, 0.25, 0.5)) } else if s == Ziegel { (s, dach::dachton(s, c)) } else { (Ziegel, dach::dachton(Ziegel, ROT)) }, if typ == 4 { CREME } else { HIMMEL * 1.1 }),
         Eck::Erker => haengeturm(w, V(b / 2. - 0.3, 0., tiefe / 2. - 0.3), 0.8, DECKE + sockel, traufe + 1.8, 2.6, dach::dachton(s, c)),
         Eck::Ohne => {}
     }
@@ -160,6 +163,10 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     }
     if mit_gaube {
         w.lokal(Y * (traufe - TRAUFE), achse, |w| gaube(w, spannweite, k, if quer { -1. } else { 1. }, s, c));
+    }
+    if zwerch {
+        // Behind the turret, on the side without a chimney.
+        w.lokal(Y * (traufe - TRAUFE), achse, |w| giebel(w, spannweite, k, 1., s, c, Giebel { halb: 1.12, hoch: 1.05, aussen: 0.4, laengs: -1.15, fenster: 0.4 }));
     }
     match art {
         Wohnhaus => {
@@ -359,11 +366,20 @@ fn efeu(w: &mut Werk, p: V) {
 
 /// A dormer with a swept roof of its own and an arched window.
 pub fn gaube(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V) {
+    giebel(w, b, k, r, s, c, Giebel { halb: 0.72, hoch: 1.12, aussen: 0.31, laengs: 1.03, fenster: 0.33 });
+}
+/// Half as wide, so high at the sides, so far out of the width of the house and along its ridge.
+struct Giebel {
+    halb: f32,
+    hoch: f32,
+    aussen: f32,
+    laengs: f32,
+    fenster: f32,
+}
+fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { halb: a, hoch: h, aussen, laengs, fenster }: Giebel) {
     let (u, m) = (w.achse, w.ursprung);
     w.achse = u.kreuz(Y) * (-r);
-    w.ursprung = m + u * (r * b * 0.31) + u.kreuz(Y) * 1.03 + Y * (TRAUFE + b * 0.19 * k + 0.21);
-    let h = 1.12;
-    let a = 0.72;
+    w.ursprung = m + u * (r * b * aussen) + u.kreuz(Y) * laengs + Y * (TRAUFE + b * (0.5 - aussen) * k + 0.21);
     let kd = 1.05;
     for j in [-1., 1.] {
         let p = X * (a * j);
@@ -390,7 +406,7 @@ pub fn gaube(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V) {
         }
         w.flaeche(0.671, Brett, ton, &ecken);
     }
-    fachwerk::rundfenster(w, V(0., 0.26, 0.075), 0.33, 0.52, HOLZ * 0.72, false);
+    fachwerk::rundfenster(w, V(0., 0.26, 0.075), fenster, fenster + 0.19, HOLZ * 0.72, false);
     // The ridge runs back into the main roof.
     let tief = (spitze + 0.3) / k + 0.1;
     let mitte = w.ursprung;

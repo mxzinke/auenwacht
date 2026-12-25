@@ -12,6 +12,8 @@ instance uniform vec3 kamin : instance_index(3) = vec3(0.);
 instance uniform float bluete : instance_index(4) = 1.;
 // Below this height a canopy keeps rain and snow off.
 instance uniform float schirm : instance_index(5) = -99.;
+// No two houses had their tiles from the same kiln.
+instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 global uniform float schnee;
 varying vec3 ort;
 global uniform float nass;
@@ -19,6 +21,8 @@ global uniform vec2 wind;
 global uniform vec3 sonnenlicht;
 global uniform float tageslicht;
 varying float oben;
+// Which way it faces: 1 into the weather, that is north west, 0 in its lee.
+varying float luv;
 varying float sockel;
 
 // Gold tower over a silver river, with an embroidered edge.
@@ -51,7 +55,9 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	sockel = smoothstep(-.06,.62,VERTEX.y);
-	oben = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
+	vec3 welt = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	oben = welt.y;
+	luv = clamp(.5 - dot(welt.xz, vec2(.62, .94)), 0., 1.);
 }
 void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
@@ -77,6 +83,12 @@ void fragment() {
 		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
+	if (uv.z==4. || uv.z==5.) {
+		// Sun and moss take the blue ones too, only less, and grey shingles stay grey.
+		vec3 eigen=mix(vec3(1.),brand_eigen,COLOR.b>=COLOR.r ? .3 : uv.z==5. ? .4 : 1.);
+		float wetter=texture(bild,vec3(ort.xz*.045+ort.y*.05+eigen.gb,2.)).r;
+		farbe*=eigen*mix(vec3(.80,.84,.90),vec3(1.16,1.13,1.04),smoothstep(.25,.75,wetter));
+	}
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
@@ -91,9 +103,23 @@ void fragment() {
 		float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
 		weiss*=1.-.8*kamin.y*(1.-smoothstep(.34,.8,dist));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
+		// Under a closed cover there is no rime to work out.
+		if (schnee<.98) {
+			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
+			// Spread evenly over red clay it would only turn the roof lilac.
+			// From afar the patches carry it, else every roof turns into a striped awning.
+			float fern=smoothstep(26.,75.,-VERTEX.z);
+			float sitz=mix(.34,.17,fern)*smoothstep(.12,.25,UV2.y-uv.z)+.17*luv+mix(.33,.54,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.16*drift;
+			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
+			// White or clay, seldom anything between: half covered, a red roof goes lilac.
+			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
+		}
+	} else if (weiss>.001 && schnee<.98) {
+		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r;
+		weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
-	ALBEDO = mix(mix(farbe, vec3(.60,.665,.77)*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),vec3(.70,.73,.80),tageslicht), weiss), tonung.rgb, tonung.a);
+	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.80,.80,.82),vec3(.70,.73,.80),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);
 	NORMAL_MAP = texture(bild_n, uv).rgb;
 	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
 	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));

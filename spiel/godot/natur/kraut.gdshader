@@ -34,7 +34,8 @@ void vertex(){
     vec4 g=textureLod(garten,p,0.);
     vec2 zelle=floor(UV*4.);
     float nr=zelle.x+4.*zelle.y;
-    bool acker=nr==5. || nr==13.;
+    // What somebody planted has no alpha and grows where wild herbs do not.
+    bool acker=nr==5. || nr==13. || COLOR.a<.5;
     art=nr<4. ? 3 : nr==13. ? 2 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;
     rispe=float(nr==9.);
     kohl=float(nr==15.);

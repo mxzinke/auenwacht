@@ -14,6 +14,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `bau`, `bau check` | Baut oder prüft das Spiel |
 | `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
+| `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 

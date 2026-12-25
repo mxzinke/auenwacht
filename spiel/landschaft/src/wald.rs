@@ -45,7 +45,7 @@ struct Gruppe {
 pub fn satz(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl: usize, schatten: bool, bis: f32) -> Gd<MultiMesh> {
     pflanzung(eltern, form, mitte, zahl, schatten, bis).0
 }
-fn pflanzung(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl: usize, schatten: bool, bis: f32) -> (Gd<MultiMesh>, Gd<MultiMeshInstance3D>) {
+pub fn pflanzung(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl: usize, schatten: bool, bis: f32) -> (Gd<MultiMesh>, Gd<MultiMeshInstance3D>) {
     let mut m = MultiMesh::new_gd();
     m.set_transform_format(TransformFormat::TRANSFORM_3D);
     m.set_mesh(form);

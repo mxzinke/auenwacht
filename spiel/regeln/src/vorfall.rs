@@ -174,7 +174,7 @@ impl Welt {
         self.bitten.iter().any(|b| b.stand == crate::wunsch::Stand::Offen && b.mensch == m.id) || self.meister_wartet().any(|x| x.mensch == m.id)
     }
     pub(crate) fn rufbar(m: &Mensch) -> bool {
-        m.tot.is_none() && !m.fort && m.traegt.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
+        m.tot.is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
@@ -1200,7 +1200,7 @@ impl Welt {
                 _ => self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or(crate::hof::PLATZ, |b| b.tuer()),
             };
             if g.wer == Fremd::Spielmann && h > 16. {
-                if self.feier.is_none() && h < 19. {
+                if !self.fest_steht_an() && h < 19. {
                     self.feste_feiern(crate::fest::Anlass::Spielmann);
                 }
                 // Where the others dance, between flute and juggler.

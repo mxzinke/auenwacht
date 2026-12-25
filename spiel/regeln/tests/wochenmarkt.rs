@@ -9,26 +9,35 @@ fn am_markttag_wird_gekauft_geschaut_und_geredet() {
     // The valleys know nothing of each other, so each has a thread of its own.
     let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(3);
     let faeden: Vec<_> = taeler.map(|saat| std::thread::spawn(move || sechzig_tage(saat))).collect();
-    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet) = (vec![], 0, 0, vec![], 0);
+    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt) = (vec![], 0, 0, vec![], 0, 0);
     for f in faeden {
-        let (k, t, h, v, r) = f.join().unwrap();
+        let (k, t, h, v, r, g) = f.join().unwrap();
         kaeufe.extend(k);
         voll.extend(v);
-        (tage, haushalte, redet) = (tage + t, haushalte + h, redet + r);
+        (tage, haushalte, redet, gepackt) = (tage + t, haushalte + h, redet + r, gepackt + g);
     }
     let summe = kaeufe.iter().sum::<u32>() as usize;
     println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {voll:?}");
     assert!(summe * 3 > haushalte, "one family in three takes something home");
     assert!(redet * 10 > tage * 9);
+    assert!(gepackt > 20, "nur {gepackt} Stände abgebaut");
 }
-/// Purchases, market days, households, how full the square was, days with talk.
-fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize) {
+/// Purchases, market days, households, how full the square was, days with talk, stalls taken down.
+fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize) {
     let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet) = (vec![], 0, 0, vec![], 0);
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     let (mut vorher, mut meiste, mut worte) = (0, 0, 0);
+    let (mut stehen, mut gepackt, mut weg): (Vec<(Ort, Option<u32>)>, _, _) = (vec![], 0, 0);
     while w.zeit < 60. * TAG as f64 {
         w.schritt();
+        // A stall goes with the one who sold there, never by itself.
+        let jetzt: Vec<_> = w.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.wer)).collect();
+        for (platz, wer) in stehen.iter().filter(|x| !jetzt.iter().any(|y| y.0 == x.0)) {
+            let da = wer.and_then(|i| w.wer(i)).is_some_and(|m| m.drin.is_none() && abstand(m.ort, *platz) < 1.5);
+            *(if da { &mut gepackt } else { &mut weg }) += 1;
+        }
+        stehen = jetzt;
         if (w.zeit * 10.) as u64 % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
@@ -55,6 +64,8 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize) {
             (vorher, meiste, worte) = (n, 0, 0);
         }
     }
+    println!("Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
+    assert!(weg * 20 <= gepackt, "Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
     w.bilanz().unwrap();
-    (kaeufe, tage, haushalte, voll, redet)
+    (kaeufe, tage, haushalte, voll, redet, gepackt)
 }
