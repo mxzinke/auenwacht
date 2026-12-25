@@ -2647,7 +2647,9 @@ impl Welt {
                 break;
             }
             let wohnt = |m: &Mensch| self.bau(self.heim(m.haushalt)).map_or(0., |b| abstand(b.ort, ort));
-            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| wohnt(a).total_cmp(&wohnt(b))).map(|m| m.id);
+            // Whoever keeps a stall today has his hands full until the evening.
+            let am_stand = |m: &Mensch| self.staende.iter().any(|s| s.wer == Some(m.id));
+            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
             if let Some(m) = wer.and_then(|w| self.leute.iter_mut().find(|m| m.id == w)) {
                 m.arbeit = Some(id);
             }
