@@ -28,7 +28,7 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     }
     // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
     if w.vorhaben_fertig() == 0
-        && let Some(b) = vorhaben(w, 10 + rest / 6)
+        && let Some(b) = vorhaben(w, 5)
     {
         return Some(b);
     }

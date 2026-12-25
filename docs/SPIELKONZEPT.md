@@ -228,8 +228,8 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 | Vorhaben | Taler | Wirkung |
 |---|---|---|
 | Brunnenhaus | 90 | Brot und Bier werden schneller fertig, seltener krank |
-| Glockenturm | 240 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
-| Marktkreuz, ab Marktflecken | 340 | ein zweiter Jahrmarkt im Frühling |
+| Glockenturm | 200 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
+| Marktkreuz, ab Marktflecken | 280 | ein zweiter Jahrmarkt im Frühling |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
 
 **Die Burg wächst mit.** Jeder Rang erlaubt einen Teil mehr: Bergfried, Palas, Rundtürme, Stadtburg. Man bestellt ihn an der Burg, Maurer und Kran arbeiten im Hof, und jeder Stein wird hingetragen. Eine größere Burg lagert mehr und schreckt Räuber ab.
