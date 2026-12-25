@@ -1840,9 +1840,11 @@ impl Tafel {
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
                 Some(Blatt::Menue) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
+                Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
                 _ => {}
             }
         });
+        let gross = self.wurzel.get_size();
         let (rolle, gelesen, nachzug) = (&mut self.blattrolle, &mut self.lesestand[1], &mut self.nachzug);
         self.mitte.setze(st | 1, || {
             *rolle = None;
@@ -1861,7 +1863,7 @@ impl Tafel {
                 Blatt::Tal => w.taeler(s.saat).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => w.namen().upcast(),
-                Blatt::Titel => w.titelblatt().upcast(),
+                Blatt::Titel => return Some(w.titelblatt(gross).upcast()),
                 Blatt::Ende => w.ende(welt).upcast(),
             };
             let mut r = w.rahmen("tafel", 28.);
@@ -1923,6 +1925,9 @@ fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
     if regeln::land::Land::feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
         return (("bau", "weg".into()), "Weg".into(), true);
     }
+    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
+        return (("knopf", "schuh".into()), "Platz".into(), false);
+    }
     if ringsum(1.5, &|p| welt.land.ist_fels(p)) {
         return (rat::warenbild(Ware::Stein), "Fels".into(), false);
     }
@@ -1953,10 +1958,8 @@ fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
         })
         .collect();
     alle.sort_by_key(|a| a.0);
-    // What does not belong here stays on the building sheet, unless nothing else is left.
-    if alle.iter().any(|a| a.0 < 2) {
-        alle.retain(|a| a.0 < 2);
-    }
+    // What does not belong here stays on the building sheet.
+    alle.retain(|a| a.0 < 2);
     alle.into_iter().map(|a| a.1).take(8).collect()
 }
 impl Werk {
@@ -3435,16 +3438,13 @@ impl Werk {
             Blatt::Tal => "Wohin?",
             Blatt::Messung => "Leistung",
             Blatt::Namen => "Mitwirkende",
-            Blatt::Titel => "Auenwacht",
+            Blatt::Titel => "",
             Blatt::Ende => "Still ist es geworden",
         };
         let mut taler = None;
         let mut z = self.zeile(12);
-        let mut t = self.titel(titel, if blatt == Blatt::Titel { 58 } else { 34 }, false);
+        let mut t = self.titel(titel, 34, false);
         t.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        if blatt == Blatt::Titel {
-            t.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        }
         z.add_child(&t);
         if matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal) {
             // The sheet covers the purse at the top, and here it is needed.
@@ -3454,9 +3454,7 @@ impl Werk {
             z.add_child(&l);
             taler = Some(l);
         }
-        if blatt != Blatt::Titel {
-            z.add_child(&self.knopf(bild("knopf", "schliessen"), 40., false, "Zu", Wunsch::Blatt(None)));
-        }
+        z.add_child(&self.knopf(bild("knopf", "schliessen"), 40., false, "Zu", Wunsch::Blatt(None)));
         (z, taler)
     }
     /// A face with its name in the list of people.
@@ -3705,17 +3703,60 @@ impl Werk {
         rolle.add_child(&v);
         rolle
     }
-    fn titelblatt(&self) -> Gd<VBoxContainer> {
-        let mut v = self.stapel(12);
+    /// The name in the evening sky and a few boards beside it. The town behind is the picture.
+    fn titelblatt(&self, gross: Vector2) -> Gd<Control> {
+        let mut alles = Control::new_alloc();
+        alles.set_custom_minimum_size(gross);
+        alles.set_mouse_filter(MouseFilter::IGNORE);
+        // Dusk from the left, so that the letters stand out before any roof.
+        let mut g = Gradient::new_gd();
+        g.set_color(0, Color::from_rgba(0.05, 0.025, 0.02, 0.8));
+        g.set_color(1, Color::from_rgba(0.05, 0.025, 0.02, 0.));
+        let mut t = GradientTexture2D::new_gd();
+        t.set_gradient(&g);
+        let mut schatten = TextureRect::new_alloc();
+        schatten.set_texture(&t);
+        schatten.set_expand_mode(texture_rect::ExpandMode::IGNORE_SIZE);
+        schatten.set_mouse_filter(MouseFilter::IGNORE);
+        schatten.set_size(Vector2::new((gross.x * 0.62).min(1000.), gross.y));
+        alles.add_child(&schatten);
+        let mut v = self.stapel(10);
+        let mut name = self.titel("Auenwacht", 104, true);
+        name.add_theme_color_override("font_color", Color::from_rgb(1., 0.86, 0.55));
+        name.add_theme_color_override("font_outline_color", Color::from_rgb(0.20, 0.07, 0.03));
+        name.add_theme_constant_override("outline_size", 14);
+        name.add_theme_color_override("font_shadow_color", Color::from_rgba(0., 0., 0., 0.75));
+        name.add_theme_constant_override("shadow_offset_y", 7);
+        name.add_theme_constant_override("shadow_outline_size", 18);
+        v.add_child(&name);
+        let mut luft = Control::new_alloc();
+        luft.set_custom_minimum_size(Vector2::new(0., 14.));
+        v.add_child(&luft);
+        let mut zeile = |wort: &str, w: Wunsch| {
+            let mut b = self.wortknopf(wort, 300., w);
+            b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+            v.add_child(&b);
+        };
         if (0..=crate::VORIGES).any(crate::gibt_es) {
-            v.add_child(&self.wortknopf("Weiterspielen", 380., Wunsch::Weiter));
-            v.add_child(&self.wortknopf("Laden", 380., Wunsch::Blatt(Some(Blatt::Laden))));
+            zeile("Weiterspielen", Wunsch::Weiter);
+            zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal)));
+            zeile("Laden", Wunsch::Blatt(Some(Blatt::Laden)));
+        } else {
+            zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal)));
         }
-        v.add_child(&self.wortknopf("Neues Dorf", 380., Wunsch::Blatt(Some(Blatt::Tal))));
-        v.add_child(&self.wortknopf("Mitwirkende", 380., Wunsch::Blatt(Some(Blatt::Namen))));
-        v.add_child(&self.wortknopf("Leistung messen", 380., Wunsch::Messen));
-        v.add_child(&self.wortknopf("Beenden", 380., Wunsch::Ende));
-        v
+        zeile("Mitwirkende", Wunsch::Blatt(Some(Blatt::Namen)));
+        zeile("Beenden", Wunsch::Ende);
+        let hoch = v.get_combined_minimum_size().y;
+        v.set_position(Vector2::new((gross.x * 0.065).min(120.), (gross.y - hoch) * 0.46));
+        alles.add_child(&v);
+        // What only few need stays small in the corner.
+        let mut messen = self.wortknopf("Leistung messen", 190., Wunsch::Messen);
+        messen.set_tooltip_text(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder. Version {}.", env!("CARGO_PKG_VERSION")));
+        messen.set_modulate(Color::from_rgba(1., 1., 1., 0.75));
+        let hoch = messen.get_combined_minimum_size().y;
+        messen.set_position(gross - Vector2::new(190. + 22., hoch + 20.));
+        alles.add_child(&messen);
+        alles
     }
 }
 /// Everything the sheets about territories show.

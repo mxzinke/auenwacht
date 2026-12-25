@@ -25,6 +25,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Geänderte Shader (`godot/shader`, `godot/natur`) gelten beim nächsten Befehl von selbst. Fehler im Shader stehen in der Ausgabe.
 - Zwischen zwei Aufrufen steht die Welt still und kostet keine Rechenzeit. Zeit vergeht nur durch `warte`, `lauf`, `bis`, `suche`.
 - `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
+- `titel` zeigt den ersten Bildschirm.
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
 - Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.

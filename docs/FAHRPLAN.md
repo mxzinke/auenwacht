@@ -82,7 +82,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 - [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
 - [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
-- [ ] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt
+- [x] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt (25.12.: acht Stellen angeklickt, Unpassendes erscheint nicht mehr)
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
 - [x] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (Probe `kalender_und_sonne_gehen_gleich`)
@@ -118,12 +118,12 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Paket A macht für sich allein eine Stunde Spaß. Erst danach beginnt Paket B
 - [ ] Alle Betriebe haben die Qualität aus Etappe 3
 - [ ] Jede Ware verlangt etwas anderes vom Spieler: Haltbarkeit, Platz, Last oder Jahreszeit. Man erkennt sie ohne Text
-- [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
+- [x] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks (25.12.: Klick auf die Person, auch im Feld, dann Rechtsklick auf das Haus; am Haus zeigt eine leere Hand, wo jemand fehlt)
 - [x] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt (Abnahme B: Tag 3, feste Preise, der Verkauf wird getragen, 6 auf 74 Taler)
 - [x] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
 - [x] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht. Belegt: 32 von 32 gespielten Tälern, die längste Lücke 135 s (Beispiel `stille 32`)
 - [x] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
-- [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
+- [x] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten (25.12.: leerer Napf oder kalter Ofen über dem Dach, Gründe mit Zahl an der Person)
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
 - [x] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
 - [x] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht (25.12.: Zeichen am Haus, rote Zahl in der Kopfleiste mit fehlender Menge und stillstehenden Betrieben, der Vogt rät als Erstes dazu)
@@ -137,10 +137,10 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 
 Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen, Braukeller, Weide, Ochsenstall, Keller und Gästekammer.
 
-- [ ] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es
+- [x] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es (25.12.: Zeichen „voll“ am Haus, der Vogt rät zu Karren, Fahrer oder Lager; Probe `weite_wege_brauchen_einen_karren`)
 - [x] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
 - [x] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer (Abnahme B: Tag 27 ganz angesehen, 8:30 Wagen, 11:40 fünf Stände, 21:20 Tanz, 1:50 leer)
-- [ ] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben
+- [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
 - [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
@@ -153,7 +153,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 - [x] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
 - [x] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
-- [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
+- [x] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit (25.12.: Bodenschau färbt die Erde in drei Stufen und jede Ader in ihrer Farbe, blass bei „vielleicht“, kräftig bei „sicher“)
 - [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
 - [x] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt (Abnahme B: Karte der Ländereien mit Zeichen für Holz, Stein, Erz, Korn, blass heißt vielleicht)
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen
