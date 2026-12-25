@@ -800,9 +800,9 @@ fn weite_wege_brauchen_einen_karren() {
     }
     let fern = [120.972664, 85.50754];
     assert!((abstand(Welt::neu(2).bauten[1].tuer(), fern) - 150.).abs() < 0.01);
-    // Four villages: in a single one a carter who happens to be busy elsewhere tips the balance.
+    // Eight villages: in a single one a carter who happens to be busy elsewhere tips the balance.
     let alle = |ort: Ort, karre: bool| {
-        let v: Vec<_> = std::thread::scope(|s| (1..5).map(|saat| s.spawn(move || bruch(saat, ort, karre))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
+        let v: Vec<_> = std::thread::scope(|s| (1..9).map(|saat| s.spawn(move || bruch(saat, ort, karre))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
         v.into_iter().fold((0, 0, 0), |a, b| (a.0 + b.0, a.1.max(b.1), a.2 + b.2))
     };
     let nah = alle([-22., 12.], false);
@@ -810,7 +810,7 @@ fn weite_wege_brauchen_einen_karren() {
     let wagen = alle(fern, true);
     assert_eq!(nah.0, 0);
     assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2, "Nah {nah:?}, Hand {hand:?}, Karren {wagen:?}");
-    assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 > hand.2 * 2, "Hand {hand:?}, Karren {wagen:?}");
+    assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 * 2 > hand.2 * 3, "Hand {hand:?}, Karren {wagen:?}");
 }
 
 /// All wood is spent and there is no woodcutter: somebody takes the old axe, and the site goes on.

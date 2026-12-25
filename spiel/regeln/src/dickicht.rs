@@ -211,9 +211,9 @@ impl Land {
     pub(crate) fn im_geraet(&self, o: Ort) -> bool {
         self.umher(o, 0.).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < 0. && self.steht(k))
     }
-    /// Is it a fence, a shed or a barrel that closes the field here?
+    /// Is it a bush, a fence, a shed or a barrel that leaves little room here?
     pub(crate) fn am_geraet(&self, o: Ort) -> bool {
-        self.umher(o, 0.8).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < 0.8)
+        self.umher(o, 0.8).any(|k| !matches!(k.was, Was::Haus(..)) && self.steht(k) && k.abstand(o).1 < 0.8)
     }
     /// What stands around a spot, in words. For the measuring tools.
     pub fn umstand(&self, o: Ort) -> Vec<String> {
