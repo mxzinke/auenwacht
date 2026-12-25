@@ -2,10 +2,13 @@ shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap,alpha_to_coverage;
 #include "wiese.gdshaderinc"
 // Beans and flowers between the cabbages: the same bed, the same numbers, but made of leaves on cards.
+// Light from the windows, as it falls on the ground.
+uniform sampler2D lichtkarte : filter_linear,repeat_disable;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 // Growth, how much is cut, how much is dug.
 instance uniform vec3 stand=vec3(1.,0.,1.);
 varying flat float busch;
+varying float fenster;
 
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
@@ -19,6 +22,7 @@ void vertex(){
     p.xz+=wind*(sin(TIME*1.72+dot(fuss.xz,vec2(1.17,.82)))+.21*sin(TIME*5.3+wurf*6.3))*.05*max(p.y,0.);
     VERTEX=fuss+p;
     VERTEX.y-=schnee*.05;
+    fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;
     COLOR.rgb*=(.86+.26*wurf)*wolkenschatten(fuss.xz)*(1.-.22*nass);
 }
 void fragment(){
@@ -28,6 +32,7 @@ void fragment(){
     vec3 c=mix(f.rgb*.92,mix(vec3(.31),f.rgb,.78)*3.,busch)*COLOR.rgb;
     NORMAL=normalize(mix(mat3(VIEW_MATRIX)*vec3(0.,1.,0.),FRONT_FACING ? NORMAL : -NORMAL,.55*busch));
     ALBEDO=mond(mix(c,schneeton(),schnee*.5));
+    if (tageslicht<1.) EMISSION=vec3(1.,.44,.125)*fenster*(c+.03)*1.55*(1.-smoothstep(.97,1.,tageslicht));
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;
     ALPHA_ANTIALIASING_EDGE=.3;

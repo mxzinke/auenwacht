@@ -8,7 +8,7 @@ use crate::{
     wald::ort,
 };
 use godot::{
-    classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
+    classes::{ArrayMesh, ImageTexture, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
     prelude::*,
 };
 use regeln::{Bau, Land, Welt, Zufall};
@@ -193,6 +193,9 @@ impl Beete {
         eltern.add_child(&wurzel);
         let mut r = stoff("ranke", &["blatt"]);
         boden.binde(&mut r);
+        for x in [&mut m, &mut r] {
+            x.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
+        }
         Self { wurzel, formen: [kohl().fertig(&m), kohl_fern().fertig(&m), bohne().fertig(&r), flor().fertig(&r)], alle: vec![] }
     }
     fn neues(&mut self, b: &Bau, land: &Land, ist: Vector3) -> Beet {
