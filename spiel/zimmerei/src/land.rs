@@ -239,7 +239,19 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
         for r in [-1., 1.] {
             for j in [-1., 1.] {
                 w.tafel(0.251, Balken, EICHE, X * (r * (b / 2. - 0.056)) + Y * 0.551, Y * 0.745, X * (j * 0.061));
-                w.tafel(0.407, Balken, HOLZ, Y * (0.667 + 0.288 * r), X * (b / 2.), Y * (0.066 * j));
+                if gatter {
+                    w.tafel(0.407, Balken, HOLZ, Y * (0.667 + 0.288 * r), X * (b / 2.), Y * (0.066 * j));
+                }
+            }
+            // As dense from afar as it is close up, or it would shrink to two rails when one zooms out.
+            if flecht && !gatter {
+                for (i, t) in [1.05, 1.35, 1.2].into_iter().enumerate() {
+                    w.tafel(0.612, Balken, V(0.8, 0.42, 0.19) * t, Y * (0.27 + 0.34 * i as f32), X * (b / 2.), Y * (0.17 * r));
+                }
+            } else if !gatter {
+                for i in 0..4 {
+                    w.tafel(0.617, Brett, HOLZ, V((i as f32 - 1.5) * b / 4.4, 0.6, 0.), X * (b * 0.065 * r), Y * 0.54);
+                }
             }
         }
         if gatter {
