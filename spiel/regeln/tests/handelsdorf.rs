@@ -63,13 +63,23 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
     use leute::{Fuhre, Tun, Wirkung};
     let mut w = dorf(15);
     assert!(w.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig()), "kein Karren");
-    // More than bare hands get there in a morning.
-    for x in [Ware::Bier, Ware::Fisch, Ware::Korn] {
-        hinein(&mut w, x, 40);
+    // Off to a far building site at eight, a cart is not back before two: the shed opens with the market.
+    let schuppen: Vec<u32> = w.bauten.iter().filter(|b| b.art == Art::Karrenschuppen).map(|b| b.id).collect();
+    schuppen.iter().for_each(|&b| w.befehl(Befehl::Betrieb(b, bauen::Betrieb::Steht)).unwrap());
+    while !w.haendler.iter().any(|h| h.da) {
+        w.schritt();
+    }
+    schuppen.iter().for_each(|&b| w.befehl(Befehl::Betrieb(b, bauen::Betrieb::Bedarf)).unwrap());
+    // More than bare hands get there in a morning, and dealers who never have enough.
+    for x in [Ware::Bier, Ware::Fisch, Ware::Korn, Ware::Bretter] {
+        hinein(&mut w, x, 90);
         w.befehl(Befehl::Kerbe(x, Some(4))).unwrap();
     }
     let (mut verkauft, mut karren, mut gelesen) = (0, false, w.gemeldet);
     while w.stunde() < 17. {
+        for h in &mut w.haendler {
+            (h.taler, h.gehandelt) = (400, Default::default());
+        }
         w.schritt();
         for m in w.leute.iter().filter(|m| m.fuhre == Fuhre::Karre) {
             if let Some(Tun::Tu(_, _, Wirkung::Verkauf(_, x, n))) = m.plan.front() {
