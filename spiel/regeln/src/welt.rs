@@ -297,7 +297,8 @@ pub struct Welt {
     pub(crate) karte: Karte,
     #[serde(skip, default)]
     pub(crate) verkehr: crate::platz::Verkehr,
-    #[serde(skip)]
+    /// The ways want to be worked out anew at the next step, also when the save falls in between.
+    #[serde(default)]
     pub(crate) gelaende_neu: bool,
     /// The map as robbers see it, as long as no wall changes.
     #[serde(skip)]
@@ -653,7 +654,7 @@ impl Welt {
     }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
-        self.gelaende_neu = true;
+        let faellig = std::mem::replace(&mut self.gelaende_neu, true);
         self.hof_geaendert();
         self.stuempfe = self.land.baeume.iter().enumerate().filter_map(|(i, b)| b.gefaellt.map(|_| i)).collect();
         self.verplant.clear();
@@ -671,7 +672,9 @@ impl Welt {
         let gemerkt = std::mem::take(&mut self.karte.kosten);
         self.gestelle_pruefen();
         self.karte_pruefen();
-        self.karte.erinnern(gemerkt);
+        if !faellig {
+            self.karte.erinnern(gemerkt);
+        }
         if self.nass < 0. {
             self.nass = crate::wetter::nass(self.zeit);
             self.bruecken_neu();
