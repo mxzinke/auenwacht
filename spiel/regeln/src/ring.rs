@@ -913,21 +913,27 @@ impl Welt {
         let tore: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Tor || b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
         let kann: Vec<&Bau> = self.bauten.iter().filter(|b| b.art == Mauer && tore.iter().all(|t| abstand(*t, b.ort) > 20.) && b.wehr.as_ref().is_some_and(|w| abstand(w.a, w.b) > 3.2)).collect();
         let kann: Vec<&Bau> = kann.into_iter().filter(|b| [2.5, -2.5].iter().all(|z| self.karte.frei(b.welt([0., *z])))).collect();
-        let mut wert = vec![0f32; kann.len()];
-        for (von, nach) in wege {
-            let luft = abstand(von, nach);
-            let Some(p) = self.karte.suche(von, nach) else { continue };
-            let um = p.windows(2).map(|q| abstand(q[0], q[1])).sum::<f32>() - 1.25 * luft;
-            if um < 12. {
-                continue;
+        let wert = kann.iter().map(|b| (b.id, 0.)).collect();
+        self.pfortenwahl = Some((wege, wert));
+    }
+    /// One of the ways with every step, and after the last the wall that saves the most gets its postern.
+    pub(crate) fn pforte_waehlen(&mut self) {
+        let Some((mut wege, mut wert)) = self.pfortenwahl.take() else { return };
+        if let Some((von, nach)) = wege.pop() {
+            if let Some(p) = self.karte.suche(von, nach) {
+                let um = p.windows(2).map(|q| abstand(q[0], q[1])).sum::<f32>() - 1.25 * abstand(von, nach);
+                for (id, x) in wert.iter_mut().filter(|_| um >= 12.) {
+                    if let Some(b) = self.bau(*id) {
+                        *x += (um - 2.5 * zur_strecke(b.ort, von, nach).0).max(0.);
+                    }
+                }
             }
-            for (b, x) in kann.iter().zip(&mut wert) {
-                *x += (um - 2.5 * zur_strecke(b.ort, von, nach).0).max(0.);
-            }
+            self.pfortenwahl = Some((wege, wert));
+            return;
         }
-        let Some((i, _)) = wert.iter().enumerate().filter(|x| *x.1 > 12.).max_by(|a, b| a.1.total_cmp(b.1)) else { return };
-        let id = kann[i].id;
-        let w = self.bau_mut(id).unwrap().wehr.as_mut().unwrap();
+        let Some((id, _)) = wert.into_iter().filter(|x| x.1 > 12.).max_by(|a, b| a.1.total_cmp(&b.1)) else { return };
+        // The piece may be gone by now, or somebody has begun to take it down.
+        let Some(w) = self.bau_mut(id).filter(|b| b.haelt() && !b.abriss).and_then(|b| b.wehr.as_mut()) else { return };
         (w.pforte, w.arbeit) = (true, true);
         self.hof_geaendert();
     }

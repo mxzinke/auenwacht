@@ -392,6 +392,9 @@ pub struct Welt {
     /// The next one while it is being planned: the branch that is due, and those there are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) hauptplan: Option<(u8, Vec<Vec<Ort>>)>,
+    /// Where a postern would help most: the ways still to be looked at, and what each wall has scored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pfortenwahl: Option<(Vec<(Ort, Ort)>, Vec<(u32, f32)>)>,
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -664,6 +667,7 @@ impl Welt {
             hauptplan: None,
             baenke: None,
             stuempfe: vec![],
+            pfortenwahl: None,
             verplant: Default::default(),
         };
         w.adern_verteilen();
@@ -1252,6 +1256,7 @@ impl Welt {
         self.hauptweg_weiter();
         let buehne = self.buehne();
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
+        self.pforte_waehlen();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
