@@ -175,7 +175,9 @@ impl Waechter {
             let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_) | Wirkung::Bahre(_))));
             // Smithy, bakehouse and cellar are open on one side: there others fetch and bring.
             let dort = |b: &Bau| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(i), ..) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == b.id));
-            let holt = |b: &Bau| (m.traegt.is_some() || dort(b) || self.bauten[&b.id].werkte.contains(&m.id)) && matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
+            // And whoever eats with the brewer or runs through at play is no ghost.
+            let gast = matches!(m.haltung, Haltung::Essen | Haltung::Reden | Haltung::Lachen | Haltung::Spielen | Haltung::Rennen);
+            let holt = |b: &Bau| (gast || m.traegt.is_some() || dort(b) || self.bauten[&b.id].werkte.contains(&m.id)) && matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
             let haus = w.bauten.iter().find(|b| !baut && !holt(b) && b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {

@@ -1912,9 +1912,10 @@ impl Welt {
         if b.kirche.is_some() {
             return self.kirchentag(m, b, p);
         }
-        // A new tool when the old one is done.
-        if b.geschirr <= 0. {
-            if b.lager[Werkzeug] > 0 && b.art != Schmiede {
+        // A new tool when the old one is done. The smith makes his own as he goes: sent for one, he would do nothing else.
+        let stumpf = self.stumpf(b);
+        if stumpf {
+            if b.lager[Werkzeug] > 0 {
                 // It lies there, so one goes there for it.
                 if !b.drin(m.ort, 3.) {
                     p.push_back(Tun::Geh(b.tuer()));
@@ -1935,7 +1936,7 @@ impl Welt {
                 return true;
             }
         }
-        let zaeh = if b.geschirr <= 0. && self.geschichte.gemacht[Werkzeug as usize] > 0 { 1.6 } else { 1. }
+        let zaeh = if stumpf && self.geschichte.gemacht[Werkzeug as usize] > 0 { 1.6 } else { 1. }
             * if self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.) { 1.5 } else { 1. };
         let platz = |q: Ort| b.welt(q);
         if matches!(b.art.weise(), Weise::Fuhre) {

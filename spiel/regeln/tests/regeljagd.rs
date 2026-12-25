@@ -636,3 +636,23 @@ fn vor_dem_lager_warten_nicht_alle_aufeinander() {
     let steht: Vec<_> = alle.iter().filter_map(|&id| w.wer(id)).filter(|m| m.traegt == Some((Ware::Stamm, 1)) && abstand(m.ort, tuer) < 9.).map(|m| (&m.name, m.ort)).collect();
     assert!(steht.is_empty(), "{steht:?}");
 }
+
+/// After fifty pieces the smith's own tools counted as blunt. He fetched new ones all day, others carried them back, and nothing was forged any more.
+#[test]
+fn der_schmied_schmiedet_auch_nach_jahren() {
+    let mut w = morgens(7.);
+    let haus = w.stelle_hin(Art::Schmiede, [21., 21.], 0.);
+    w.bauten.iter_mut().find(|b| b.id == haus).unwrap().geschirr = 0.;
+    for (ware, n) in [(Ware::Eisen, 4), (Ware::Brennholz, 4)] {
+        w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[ware] += n;
+        w.buch.rein[ware as usize] += n as i64;
+    }
+    w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap().lager[Ware::Werkzeug] += 6;
+    w.buch.rein[Ware::Werkzeug as usize] += 6;
+    let wer = w.dorf().find(|m| m.id != 0 && m.tauglich()).unwrap().id;
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(haus) }).unwrap();
+    w.befehl(Befehl::Betrieb(haus, bauen::Betrieb::Immer)).unwrap();
+    let vorher = w.buch.rein[Ware::Werkzeug as usize];
+    lauf(&mut w, 0.5 * TAG as f64);
+    assert!(w.buch.rein[Ware::Werkzeug as usize] > vorher, "{:?}", w.wer(wer).unwrap().plan);
+}
