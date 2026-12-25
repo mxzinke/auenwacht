@@ -25,7 +25,11 @@ pub struct Braende {
 }
 impl Braende {
     pub fn neu() -> Self {
-        Self { alle: HashMap::new(), flamme: crate::aufbau::flammenstoff(), uhr: 0. }
+        // Not added to what is behind it: over snow that would be white.
+        let mut flamme = crate::aufbau::flammenstoff();
+        flamme.set_blend_mode(base_material_3d::BlendMode::MIX);
+        flamme.set_albedo(Color::from_rgb(2.1, 1.5, 1.2));
+        Self { alle: HashMap::new(), flamme, uhr: 0. }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, dt: f32) {
         self.uhr += dt;
@@ -94,7 +98,25 @@ impl Braende {
         for o in orte.into_iter().take(HERDE) {
             let mut f = flammen(&self.flamme, &mut knoten, 0.);
             f.set_position(o + Vector3::UP * 0.1);
-            f.set_amount(34);
+            f.set_amount(44);
+            // Tongues, and redder than on a hearth.
+            if let Some(mut q) = f.get_draw_pass_mesh(0).and_then(|q| q.try_cast::<QuadMesh>().ok()) {
+                q.set_size(Vector2::new(0.36, 0.62));
+            }
+            if let Some(mut m) = f.get_process_material().and_then(|m| m.try_cast::<ParticleProcessMaterial>().ok()) {
+                let mut lauf = Gradient::new_gd();
+                lauf.set_color(0, Color::from_rgba(1., 0.75, 0.3, 0.));
+                lauf.set_color(1, Color::from_rgba(0.12, 0.05, 0.03, 0.));
+                lauf.add_point(0.12, Color::from_rgba(1., 0.62, 0.18, 0.95));
+                lauf.add_point(0.45, Color::from_rgba(1., 0.3, 0.05, 0.8));
+                lauf.add_point(0.8, Color::from_rgba(0.5, 0.09, 0.02, 0.4));
+                let mut gt = GradientTexture1D::new_gd();
+                gt.set_gradient(&lauf);
+                m.set_color_ramp(&gt);
+                m.set_param_min(particle_process_material::Parameter::ANGLE, -22.);
+                m.set_param_max(particle_process_material::Parameter::ANGLE, 22.);
+                m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 2.1);
+            }
             herde.push(f);
         }
         let rauch = haeuser.schornstein(&mut knoten, [mitte.x, mitte.y + 0.7, mitte.z]);

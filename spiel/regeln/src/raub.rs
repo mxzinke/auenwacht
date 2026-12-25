@@ -498,16 +498,17 @@ impl Welt {
 
     /// The second of them has brought a torch, for when nobody disturbs them. Behind rattling windows he does not dare.
     pub(crate) fn zuendeln(&self, m: &Mensch, b: &Bande, p: &mut Plan, kommt: &dyn Fn(Ort) -> bool) -> bool {
-        let genug = if b.koepfe >= 8 { 2 } else { 1 };
+        // One roof on the first walk; a big band comes back for another.
+        let genug = if b.koepfe >= 8 && b.beute > 0 { 2 } else { 1 };
         let vor = self.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none() && x.id != 0 && x.id < m.id).count();
-        if vor != 1 || b.gegenwehr || b.beute == 0 || b.brand.len() >= genug || b.brand.len() + b.gestoert.len() >= 3 || self.schont() || self.vorsorge == Some(Vorsorge::Topfdeckel) {
+        if vor != 1 || b.gegenwehr || crate::wetter::nass(self.zeit) > 0.3 || b.brand.len() >= genug || b.brand.len() + b.gestoert.len() >= 3 || self.schont() || self.vorsorge == Some(Vorsorge::Topfdeckel) {
             return false;
         }
         let allein = |x: &Bau| self.bauten.iter().filter(|y| y.art == x.art && y.heil()).count() < 2;
         let ziel = self
             .bauten
             .iter()
-            .filter(|x| x.fertig() && x.heil() && x.art.plan().haende > 0 && !x.art.offen() && !matches!(x.art, Wachturm | Burg | Taverne) && !matches!(x.art.weise(), Weise::Acker) && kommt(x.tuer()))
+            .filter(|x| x.fertig() && x.heil() && (x.art.plan().haende > 0 || matches!(x.art, Bauernhof | Forsthuette | Uferhaus | Berghuette)) && !x.art.offen() && !matches!(x.art, Wachturm | Burg | Taverne) && !matches!(x.art.weise(), Weise::Acker) && kommt(x.tuer()))
             // The oven only where there are two.
             .filter(|x| x.art != Backstube || !allein(x))
             .min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)));
@@ -550,9 +551,9 @@ impl Welt {
             self.loeschkette(id, ort);
         }
     }
-    /// Out of bed and to the well, the nearest first. Not while robbers are about.
+    /// Out of bed and to the well, the nearest first. Not under the clubs of robbers; whoever carries our barrel has no hand free for one.
     fn loeschkette(&mut self, id: u32, ort: Ort) {
-        if self.feinde().any(|f| !self.raeuber_rastet(f) && abstand(f.ort, ort) < 24.) {
+        if self.feinde().any(|f| !self.raeuber_rastet(f) && f.traegt.is_none() && abstand(f.ort, ort) < 9.) {
             return;
         }
         let loescht = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(i)) if *i == id));
@@ -560,7 +561,7 @@ impl Welt {
         if n >= LOESCHER {
             return;
         }
-        let brunnen = crate::hof::PLATZ;
+        let Some((brunnen, rund)) = self.wasser(ort) else { return };
         let wer = (0..self.leute.len())
             .filter(|&i| {
                 let m = &self.leute[i];
@@ -572,7 +573,7 @@ impl Welt {
             });
         let Some(i) = wer.filter(|&i| abstand(self.leute[i].ort, ort) < 110.) else { return };
         let mid = self.leute[i].id;
-        let am_brunnen = (0..8).map(|k| (k + mid as usize) as f32 * std::f32::consts::TAU / 8.).map(|w| [brunnen[0] + 1.53 * w.sin(), brunnen[1] + 1.53 * w.cos()]).find(|&o| self.frei_fuer(mid, o));
+        let am_brunnen = (0..8).map(|k| (k + mid as usize) as f32 * std::f32::consts::TAU / 8.).map(|w| [brunnen[0] + rund * w.sin(), brunnen[1] + rund * w.cos()]).find(|&o| self.karte.gut(o) && self.frei_fuer(mid, o));
         let b = self.bau(id).unwrap();
         let [x, z] = b.mass().map(|d| d / 2. + 1.5);
         let am_feuer = [[-0.9, z], [0.9, z], [x, 0.8], [-x, 0.8], [x, -0.8], [-x, -0.8], [0., -z], [2.1, z], [-2.1, z]].map(|p| b.welt(p));
@@ -587,6 +588,14 @@ impl Welt {
         (m.eimer, m.guss) = (true, true);
         m.plan.extend([Tun::Renn(w), Tun::Schau(brunnen), tu(Haltung::Schoepfen, 3.8), Tun::Renn(f), Tun::Schau(ort), Tun::Tu(Haltung::Giessen, 1.35, Wirkung::Loeschen(id)), tu(Haltung::Giessen, 0.9)]);
         self.leute[i] = m;
+    }
+    /// The next well that has not been built over, else the next shore, and how far from its middle one stands.
+    fn wasser(&self, ort: Ort) -> Option<(Ort, f32)> {
+        let brunnen = self.bauten.iter().filter(|b| b.fertig()).flat_map(|b| self.hof(b)).filter(|s| s.was == crate::hof::Zeug::Brunnen).map(|s| s.ort);
+        let brunnen = brunnen.min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort))).map(|o| (o, 1.53));
+        brunnen.or_else(|| {
+            (0..24 * 40).map(|k| ((k % 24) as f32 * std::f32::consts::TAU / 24., 6. + 2. * (k / 24) as f32)).map(|(w, r)| [ort[0] + r * w.sin(), ort[1] + r * w.cos()]).find(|&o| self.land.nass(o)).map(|o| (o, 2.6))
+        })
     }
     pub(crate) fn geloescht(&mut self, id: u32) {
         let Some(b) = self.bau_mut(id).filter(|b| b.brand > 0.) else { return };

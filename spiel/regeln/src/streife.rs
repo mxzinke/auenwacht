@@ -266,7 +266,7 @@ impl Welt {
     }
     /// Four swing a trunk, one sets a ladder, the others take the axe to the posts.
     pub(crate) fn belagern(&mut self, m: &Mensch, b: &Bande, p: &mut Plan) -> bool {
-        // There is one trunk in the wood. Whoever comes second has none and waits for the hole.
+        // There is one trunk in the wood. Whoever comes second has none, takes a long look and goes home.
         if self.banden.iter().any(|x| x.id < b.id && x.stuermt() && x.tor.is_some_and(|t| self.bau(t).is_some_and(|t| t.haelt()))) {
             return false;
         }
