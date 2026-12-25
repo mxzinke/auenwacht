@@ -11,6 +11,8 @@ global uniform vec3 sonnenlicht;
 // Every pair of eyes blinks at its own time. While somebody talks, the mouth moves.
 instance uniform float person=0.;
 instance uniform float spricht=0.;
+// Whoever has stood in a raid keeps a scar.
+instance uniform float narbe=0.;
 varying float lid;
 varying float mund;
 
@@ -28,6 +30,7 @@ void fragment() {
     vec2 ort=UV;
     bool haut=UV.y>.75;
     float schwarz=0.;
+    float wunde=0.;
     if (haut) {
         // Six heads share a tile; q runs over one painted head of 512 by 512.
         vec2 q=mod(fract(UV*4.)*512.,vec2(170.,256.))*vec2(512./170.,2.);
@@ -38,9 +41,15 @@ void fragment() {
         schwarz=step(auge,31.)*lid*(1.-smoothstep(2.,6.,abs(q.y-zu+auge*auge*.006)));
         vec2 m=(q-vec2(256.,321.))/vec2(27.,4.+17.*mund);
         schwarz=max(schwarz,step(.08,mund)*(1.-smoothstep(.75,1.05,length(m))));
+        // From the cheekbone down to the jaw, thin at both ends.
+        vec2 weg=vec2(-22.,72.);
+        vec2 von=q-vec2(178.,232.);
+        float t=clamp(dot(von,weg)/dot(weg,weg),0.,1.);
+        wunde=narbe*(1.-smoothstep(1.5,4.5+3.*sin(t*3.14),length(von-weg*t)+3.*(1.-sin(t*3.14))));
     }
     vec3 c=texture(tuch,ort).rgb*COLOR.rgb*mix(vec3(1.),farbe_oben,UV2.x)*mix(vec3(1.),farbe_unten,UV2.y);
     c=mix(c,vec3(.075,.018,.014),schwarz);
+    c=mix(c,vec3(.50,.16,.12),wunde*.8);
     // Washed out and a little dusty.
     float grau=dot(c,vec3(.3,.5,.2));
     c=mix(c,mix(c,vec3(1.04,.97,.86)*(grau*.9+.03),.62),blass);
@@ -76,5 +85,21 @@ void fragment() {
         NORMAL=beule;
         NORMAL_MAP=vec3(.5,.5,1.);
         ROUGHNESS=.4;
+    }
+    else if(COLOR.a<.85) {
+        // Mail: rows of rings, each hanging in the one above. From afar only the grey of it is left.
+        vec2 k=UV*vec2(430.,520.);
+        k.x+=.5*mod(floor(k.y),2.);
+        vec2 z=fract(k)-.5;
+        float nah=1.-smoothstep(.25,.7,fwidth(k.y));
+        float ring=1.-smoothstep(.09,.2,abs(length(z)-.36));
+        float hell=mix(.62,mix(.24,.95,ring),nah);
+        vec3 n=normalize(NORMAL+vec3(z.x,-z.y,0.)*ring*nah*.9);
+        vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n);
+        float himmel=smoothstep(-.35,.75,r.y);
+        ALBEDO=COLOR.rgb*vec3(1.1,1.,.88)*hell*(.5+.6*himmel)+pow(max(dot(r,sonnenlicht),0.),18.)*vec3(.34,.32,.27)*hell;
+        NORMAL=n;
+        NORMAL_MAP=vec3(.5,.5,1.);
+        ROUGHNESS=.55;
     }
 }

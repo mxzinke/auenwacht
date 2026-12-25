@@ -62,6 +62,8 @@
     "schild": "+Z Außenseite, +Y oben",
     "keule": "+Y Kopf",
     "spiess": "+Y Spitze",
+    "mistgabel": "+Y Zinken, Griff und Länge wie spiess",
+    "fassdeckel": "+Z Außenseite, gleicher Griff wie schild",
     "schmiedehammer": "+Y Stiel, +Z Bahn",
     "zange": "+Z Backen",
     "nudelholz": "+X zweiter Griff bei 0,396 m",

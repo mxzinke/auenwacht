@@ -171,6 +171,13 @@ struct Tracht {
     arm: bool,
     /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
     buendel: u8,
+    /// Stripes on the sleeve for whoever is well trained, and a scar for whoever stood in a raid.
+    rang: bool,
+    narbe: bool,
+}
+/// Dressed by the village for the wall, with or without mail.
+fn wehrkleid(kleid: &str) -> bool {
+    matches!(kleid, "wache" | "ruestung")
 }
 /// Clothes that are being put on, a layer in every picture, and the old ones that are still to be seen until then.
 struct Umkleide {
@@ -521,7 +528,7 @@ impl Leute {
         }
         let beruf = format!("{art}_hut_{}", t.kleid);
         // Nobody wears straw in the snow, and not all of a trade buy from the same hatter.
-        let berufshut = if t.winter { t.kleid != "bauer" || m.wer == Wer::Frau } else { t.kleid == "wache" || m.id % 3 != 1 };
+        let berufshut = if t.winter { t.kleid != "bauer" || m.wer == Wer::Frau } else { wehrkleid(t.kleid) || m.id % 3 != 1 };
         let hut = if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
             Some((beruf, t.kleid == "baecker"))
         } else if t.winter {
@@ -535,7 +542,8 @@ impl Leute {
             None if m.id.wrapping_mul(2654435761) >> 24 < if kind { 160 } else { 110 } && da(&format!("{art}_b{i}")) => format!("{art}_b{i}"),
             None => format!("{art}_k{i}"),
         };
-        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(umhang).collect()
+        let rang = (t.rang && !t.winter).then(|| format!("{art}_rang"));
+        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(rang).chain(umhang).collect()
     }
     /// Nobody buys the same bolt of cloth as the neighbour. Trades keep their colour, only washed more or less often.
     fn faerbung(&self, m: &Mensch, t: &Tracht) -> Option<(String, [Vector3; 2])> {
@@ -558,9 +566,9 @@ impl Leute {
         } else {
             // Fresh from the vat, faded by the sun, dark with work or washed with walnut; the breeches are one's own.
             let bad = [[1., 1., 1.], [1.12, 1.04, 0.9], [0.62, 0.64, 0.7], [1.05, 0.8, 0.56]][(m.id % 4) as usize];
-            let bad = if t.kleid == "wache" { [1.; 3] } else { bad };
+            let bad = if wehrkleid(t.kleid) { [1.; 3] } else { bad };
             let w = (wuerfel(1) % 100) as f32 * 0.003 - 0.15;
-            let unten = if t.kleid == "wache" || alt[0] == alt[1] { Vector3::from_array(bad) * hell } else { zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1]) };
+            let unten = if wehrkleid(t.kleid) || alt[0] == alt[1] { Vector3::from_array(bad) * hell } else { zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1]) };
             [Vector3::new((1. + w) * bad[0], bad[1], (1. - w) * bad[2]) * hell, unten]
         }))
     }
@@ -597,6 +605,7 @@ impl Leute {
             x.set_instance_shader_parameter("person", &((m.id % 97) as f32).to_variant());
             if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_o") {
                 x.add_to_group("kopf");
+                x.set_instance_shader_parameter("narbe", &(t.narbe as u8 as f32).to_variant());
             }
             stufen.netze[l].push(x.clone());
             if i == 0 && t.arm {
@@ -834,6 +843,7 @@ impl Leute {
                     _ => "bote",
                 },
                 Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) => "wache",
+                Rolle::Dorf if welt.geruestet(m) => "ruestung",
                 Rolle::Dorf if m.wer == Wer::Kind => "",
                 Rolle::Dorf => match m.arbeit.and_then(|a| welt.bau(a)).map(|b| b.art) {
                     Some(Art::Wachturm) => "wache",
@@ -858,7 +868,8 @@ impl Leute {
             };
             let winter = welt.jahreszeit() == 3;
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
-            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 } };
+            let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
+            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
@@ -869,7 +880,7 @@ impl Leute {
                 if (m.drin.is_some() || f.umziehen > 150. || mitten) && !umgezogen && !landschaft::profil::genug() || sofort {
                     umgezogen = true;
                     // The lantern belongs to the figure itself.
-                    if (f.tracht.kleid == "wache") != (kleid == "wache") {
+                    if wehrkleid(f.tracht.kleid) != wehrkleid(kleid) {
                         self.figuren.remove(&m.id).unwrap().knoten.queue_free();
                     } else {
                         let mut gestell = f.gestell.clone();
@@ -1031,6 +1042,11 @@ impl Leute {
                 _ => None,
             };
             let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk);
+            // Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
+            let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
+            if bauernwehr && haelt == "spiess" {
+                haelt = "mistgabel";
+            }
             if laedt.is_some() {
                 clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
                 haelt = "stamm";
@@ -1260,6 +1276,7 @@ impl Leute {
                     let ernte = z.geraet == "kraut" && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Feld(id))) if reif(*id));
                     let alt = match z.geraet.as_str() {
                         "schild" if matches!(m.rolle, Rolle::Raeuber(_)) => geraet("schild_alt"),
+                        "schild" if bauernwehr => geraet("fassdeckel"),
                         _ if ernte => geraet("kohl_hand"),
                         _ => None,
                     };
@@ -1487,6 +1504,7 @@ fn am_gurt(name: &str) -> bool {
             | "schwert"
             | "keule"
             | "spiess"
+            | "mistgabel"
             | "angel"
             | "spaten"
             | "hacke"
@@ -1641,7 +1659,7 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32)
         let b = Basis::from_axis_angle(Vector3::RIGHT, std::f32::consts::FRAC_PI_2) * mass;
         ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, -mitte * mass));
     }
-    if haelt == "spiess" && c.geraet == "schwert" {
+    if matches!(haelt, "spiess" | "mistgabel") && c.geraet == "schwert" {
         ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
     }
     if am_gurt(haelt) && u < 1. {
