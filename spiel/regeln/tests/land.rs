@@ -58,3 +58,17 @@ fn wo_keiner_hinkommt_gilt_das_wort() {
     }
     assert!(w.land.gebiete[g].eigen, "bezahlt ist bezahlt");
 }
+#[test]
+fn kein_faehnlein_steht_im_bach() {
+    for saat in 0..8 {
+        let mut w = Welt::neu(saat);
+        w.taler = 2000;
+        for g in 1..w.land.gebiete.len() {
+            if w.befehl(Befehl::Gebiet(g)).is_ok() {
+                for m in &w.land.gebiete[g].marken {
+                    assert!(!w.land.im_bach(m.ort), "Tal {saat}, Gebiet {g}: {:?}", m.ort);
+                }
+            }
+        }
+    }
+}

@@ -29,13 +29,17 @@ impl Welt {
         self.auszug_sekunde();
     }
     /// One where we come in, one as far from it as the land reaches, one in its middle.
+    /// No pennant in a brook, not even at its edge.
+    fn trocken(&self, p: Ort) -> bool {
+        [[0., 0.], [1.4, 0.], [-1.4, 0.], [0., 1.4], [0., -1.4]].iter().all(|d| !self.land.im_bach([p[0] + d[0], p[1] + d[1]]))
+    }
     fn marken_suchen(&self, g: usize) -> Vec<Ort> {
         let burg = self.bauten[0].tuer();
         let hin = self.karte.von_hier(burg);
         let mitte = self.land.gebiete[g].mitte;
         let frei = |f: usize| {
             let p = Land::ort(f);
-            hin[f] && p[0].abs().max(p[1].abs()) < 116. && self.karte.gut(p) && self.land.gebiet(p) == g && self.land.y(p) > 0.5 && self.land.steil(p) < 0.5 && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 1.6) && self.bauten.iter().all(|b| !b.drin(p, 2.5))
+            hin[f] && p[0].abs().max(p[1].abs()) < 116. && self.karte.gut(p) && self.land.gebiet(p) == g && self.land.y(p) > 0.5 && self.trocken(p) && self.land.steil(p) < 0.5 && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 1.6) && self.bauten.iter().all(|b| !b.drin(p, 2.5))
         };
         // Every third field is close enough.
         let alle: Vec<Ort> = (0..hin.len()).filter(|f| f % crate::land::N % 3 == 0 && f / crate::land::N % 3 == 0 && frei(*f)).map(Land::ort).collect();
