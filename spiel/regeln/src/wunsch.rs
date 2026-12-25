@@ -100,6 +100,8 @@ const ERSTE: usize = 6;
 const ERSTE_STUNDE: f64 = 3600. + BEGINN;
 /// Time to look at one new thing before the next.
 const ATEM: f64 = 80.;
+/// So long a stuck site may hold up the next lesson.
+const GEDULD: f64 = 240.;
 /// So long nothing has happened that a new trade may come early.
 const RUHIG: f64 = 30.;
 /// Every new trade comes with somebody who wants it, and gets the work when it stands.
@@ -230,8 +232,8 @@ impl Welt {
         };
         // When nothing else is going on, the next one comes sooner, and before anybody comes with a story.
         let still = self.offen >= ERSTE && self.zeit - self.letzter_anlass > RUHIG && self.vorfall.is_none();
-        // Neither does a site that waits for its trunks hold up the second lesson.
-        let begonnen = self.offen <= 3 && self.bauten.iter().any(|b| b.art == jetzt);
+        // In the first lessons the frame has to stand; only a site that gets no further does not hold up the next one.
+        let begonnen = self.offen <= 3 && self.bauten.iter().any(|b| b.art == jetzt && (b.fortschritt > 0.5 || wartet > GEDULD));
         if lief || still || begonnen || wartet > geduld * TAG as f64 && self.offen > 3 {
             self.oeffne();
         }

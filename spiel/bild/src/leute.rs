@@ -1093,7 +1093,7 @@ impl Leute {
             } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
             } else if m.gegner.is_some()
-                || matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
+                || matches!(m.haltung, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
             {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
@@ -1195,6 +1195,10 @@ impl Leute {
                     }
                     f.ding2.set_transform(griff(z.ort, z.drehung));
                 }
+            }
+            // The dough stays in the oven, the loaves come out of it.
+            if matches!(m.haltung, Haltung::Einschiessen | Haltung::Ausbacken) && c.dauer > 0. {
+                f.ding2.set_visible((f.seit < 1.95) == (m.haltung == Haltung::Einschiessen));
             }
             // The watchman's lantern lights his way, by day it stays at home.
             let laterne = c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
@@ -1581,6 +1585,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Saeen => "saat",
         Haltung::Sicheln => "sichel",
         Haltung::Fegen => "besen",
+        Haltung::Einschiessen | Haltung::Ausbacken => "schieber",
         Haltung::Rufen => "ruf",
         Haltung::Jubeln => "jubel",
         Haltung::Kaufen => "muenze",
@@ -1599,14 +1604,18 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
         .iter()
         .filter(|b| b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch))
     {
-        if b.drin(m.ort, 0.)
+        let vorn = if b.art == Art::Backstube { zimmerei::VORPLATZ } else { 0. };
+        if b.drin(m.ort, vorn)
             && let Some(h) = haeuser.alle.get(&b.id)
         {
             let breite = b.art.plan().mass;
             let lokal = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
-            let rand = (breite[0] * 0.5 - lokal.x.abs()).min(breite[1] * 0.5 - lokal.z.abs());
+            let rand = (breite[0] * 0.5 - lokal.x.abs()).min(breite[1] * 0.5 - lokal.z.abs() + if lokal.z > 0. { vorn } else { 0. });
+            if rand < 0. {
+                continue;
+            }
             let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
-            return boden + (y - boden) * (rand / 0.8).clamp(0., 1.);
+            return boden + (y - boden) * (rand / if vorn > 0. { 0.5 } else { 0.8 }).clamp(0., 1.);
         }
     }
     // Before a door one stands on its steps, not in them.
@@ -1847,6 +1856,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Aufrappeln if m.wer == Wer::Kind => "aufstehen",
         Aufrappeln => "aufrappeln",
         Eishacken => "graben",
+        Einschiessen => "einschiessen",
+        Ausbacken => "ausbacken",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",

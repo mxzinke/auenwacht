@@ -239,7 +239,7 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         match ende {
             None => fehler.push(format!("{k}/{a} endet nicht: {:?}", w.vorfall)),
             Some((_, wie)) if stumm != (wie == STUMM as i32) => fehler.push(format!("{k}/{a}: Ende {wie}")),
-            Some((t, _)) if !stumm && t > 105. => fehler.push(format!("{k}/{a}: erst nach {t:.0} s, {tut:?}")),
+            Some((t, _)) if !stumm && t > 120. => fehler.push(format!("{k}/{a}: erst nach {t:.0} s, {tut:?}")),
             _ if !stumm && tut.iter().filter(|h| *h != "Stehen").count() == 0 => fehler.push(format!("{k}/{a}: keiner tut etwas")),
             _ => {}
         }

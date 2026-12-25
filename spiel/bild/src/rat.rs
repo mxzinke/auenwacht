@@ -499,6 +499,9 @@ pub fn rat(welt: &Welt) -> Rat {
                 let tu = h.and_then(|h| h.haus).map_or(leute, |b| Wunsch::Wahl(Wahl::Bau(b)));
                 (h.map_or("Die Leute maulen.".to_string(), |h| heute(welt, &["Bei {f} hängt der Haussegen schief. Er hing noch nie gerade, aber jetzt fällt er.", "Familie {f} grüßt nicht mehr. Schön ruhig, aber schlecht für uns. Schau mal nach.", "Bei {f} haben sie heut die Tür zugeschlagen. Und noch mal auf, damit es jeder hört. Schau nach."]).replace("{f}", &h.name)), rang(r), ("grund", "groll".into()), None, tu)
             }
+            "dach" => (heute(welt, &["In der Halle schlafen sie wie die Löffel. Erst brauchen wir Holz, dann kriegt jeder ein eigenes Dach.", "Alle unter einem Dach, und das Dach ist die Burg. Ich lieg neben der Tür. Es zieht."]), rang(r), hausbild(Wohnhaus), None, leute),
+            "satt" => (heute(welt, &["Da knurrt ein Magen. Meiner auch, aber der andere war lauter. Es muss was auf den Tisch.", "Einer hat heut noch nichts gegessen. Er schaut mein Brot an. Wir brauchen mehr zu essen."]), rang(r), ("grund", "hunger".into()), None, Wunsch::Blatt(Some(Blatt::Regal))),
+            "warm" => (heute(welt, &["Bei einem ist der Ofen aus. Er klappert mit den Zähnen, im Takt immerhin. Wir brauchen Brennholz.", "Da friert einer in seinem eigenen Haus. Der Wald steht daneben und schaut zu. Hol Brennholz!"]), rang(r), warenbild(Ware::Brennholz), None, Wunsch::Blatt(Some(Blatt::Regal))),
             _ => (heute(welt, &["Fast geschafft. Ich hab schon mal gefegt.", "Es fehlt nicht mehr viel. Ich üb schon die Rede."]), rang(r), ("lage", "wartet".into()), None, leute),
         },
         (Some(r), None) => (heute(welt, &["Heute Abend sind wir „{r}“. Ich hab mir ein frisches Hemd angezogen.", "Heute Abend heißt es „{r}“. Der Schreiber spitzt schon die Feder. Und den Mund, wegen dem Bier."]).replace("{r}", r.name()), rang(r), ("grund", "fest".into()), None, Wunsch::Rat),

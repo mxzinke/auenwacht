@@ -372,7 +372,10 @@ impl Welt {
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
         // A catch, shearing and the axe contacts have a fixed animation.
+        // The oven keeps its own time, the dough does not.
+        let teig = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Werkt(_))));
         let i = match p.back() {
+            Some(Tun::Tu(..)) if teig.is_some() => teig.unwrap_or_default(),
             Some(Tun::Tu(Haltung::Scheren, ..)) => return,
             Some(Tun::Tu(_, _, Fang(_))) => p.len() - 2,
             Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,

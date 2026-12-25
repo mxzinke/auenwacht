@@ -676,7 +676,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         // With the house at the bank, the first possible feast is already at 43.2 minutes.
                         assert!(w.tag() >= 2 && (w.stunde() - 17.).abs() < 0.01 && minute <= 100., "Saat {saat}: Hofdorf {minute}");
                         // New trades come one by one, so stone follows a little later.
-                        assert!(w.fest > 0.);
+                        // The clock may still be a hair before five.
+                        assert!(w.fest > 0. || w.feier.as_ref().is_some_and(|f| f.ab - w.zeit < 1.), "Saat {saat}: kein Fest");
                     }
                     Was::Rang(Rang::Dorf) => {
                         println!("Saat {saat}: Dorf nach {minute:.0} min");

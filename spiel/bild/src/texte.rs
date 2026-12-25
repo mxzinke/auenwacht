@@ -211,62 +211,93 @@ pub fn stueck(n: u32, w: Ware) -> String {
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.is_none_or(|a| a == b.art))?;
     let n = b.art.name();
-    let nr = b.id as u64 + welt.tag() as u64;
+    // Each site has its say once a day, and the next one hears the next version.
+    let tag = (b.id as u64) << 32 | welt.tag() as u64;
     let fehlt = b.posten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
     let t = if fehlt.is_some() && welt.bestand(w) == 0 {
-        fassung(
-            nr,
+        reihum(
+            0,
+            tag,
             &[
                 "{n}: {m} zu wenig, und das Lager ist leer. Ich hab sogar unter meinem Bett nachgesehen.",
-                "{n} braucht noch {m}. Wir haben null. Ich hab zweimal gezählt, es blieb bei null.",
-                "{m} für {n}, und nirgends liegt was. Wer hat das gebaut, bevor er gezählt hat? Ach so.",
-                "Ohne {w} wird das nichts mit {n}. Es fehlen {k}. Ich könnte mein Bett spenden. Tu ich aber nicht.",
+                "{n}: Wir brauchen noch {m} und haben null. Ich hab zweimal gezählt, es blieb bei null.",
+                "{n}: Es fehlt noch was, nämlich {m}. Wer hat das gebaut, bevor er gezählt hat? Ach so.",
+                "{n}: Ohne {m} wird das nichts. Ich könnte mein Bett spenden. Tu ich aber nicht.",
             ],
         )
     } else if nacht {
-        fassung(nr, &["{n}: Da schläft jetzt alles, sogar der Hammer. Morgen geht es weiter.", "{n} muss warten, bis es hell ist. Im Dunkeln haben sie letztes Mal eine Tür ins Dach gebaut."])
-    } else if fehlt.is_some() && welt.kommt(b.id, w) > 0 {
-        fassung(
-            nr,
+        reihum(
+            1,
+            tag,
             &[
-                "{n}: Es fehlen noch {m}. Einer ist schon unterwegs und schnauft.",
-                "{w} für {n} ist unterwegs. Der Träger hat nur kurz jemanden getroffen. Und dann noch jemanden.",
-                "Noch {m}, dann hat {n} alles beisammen. Aus dem Weg, da kommt schon was!",
-                "{n} kriegt gerade {w}. Ich trag ja nicht mit. Einer muss gucken.",
+                "{n}: Da schläft jetzt alles, sogar der Hammer. Morgen geht es weiter.",
+                "{n}: Erst wenn es hell ist. Im Dunkeln haben sie letztes Mal eine Tür ins Dach gebaut.",
+                "{n}: Nachts baut hier keiner. Einer hat's versucht, der hinkt noch.",
+            ],
+        )
+    } else if fehlt.is_some() && welt.kommt(b.id, w) > 0 {
+        reihum(
+            2,
+            tag,
+            &[
+                "{n}: Es fehlt noch was, nämlich {m}. Einer ist schon unterwegs und schnauft.",
+                "{n}: Da kommt gleich was. Der Träger hat nur kurz jemanden getroffen. Und dann noch jemanden.",
+                "{n}: Noch {m}, dann ist alles beisammen. Aus dem Weg, da kommt schon was!",
+                "{n}: Sie schleppen schon. Ich trag ja nicht mit. Einer muss gucken.",
+                "{n}: Noch {m}. Der Träger sagt, das war gestern leichter.",
+                "{n}: Ich hab den Träger angefeuert. Er hat gesagt, ich soll lieber anfassen. Frech.",
             ],
         )
     } else if fehlt.is_some() && !welt.dorf().any(|m| m.tauglich() && m.arbeit.is_none()) {
-        fassung(
-            nr,
+        reihum(
+            3,
+            tag,
             &[
-                "{n}: {w} läge bereit, aber alle haben schon was zu tun. Oder sie tun so.",
-                "Für {n} hat keiner eine Hand frei. Nimm irgendwo jemanden weg, dann trägt er.",
-                "{n} wartet auf Träger. Ich würde ja, aber ich hab ein Amt.",
+                "{n}: Alles läge bereit, aber die Leute haben schon was zu tun. Oder sie tun so.",
+                "{n}: Keiner hat eine Hand frei. Nimm irgendwo jemanden weg, dann trägt er.",
+                "{n}: Da fehlt ein Träger. Ich würde ja, aber ich hab ein Amt.",
             ],
         )
     } else if fehlt.is_some() {
-        fassung(
-            nr,
+        reihum(
+            4,
+            tag,
             &[
                 "{n}: Noch {m}. Es liegt im Lager, jetzt muss es nur noch laufen lernen.",
-                "{n} braucht noch {m}. Vorrat ist da, der Nächste mit freien Händen bringt es.",
-                "Noch {m} für {n}. Ich hab es laut gerufen. Einer hat genickt.",
+                "{n}: Noch {m}. Vorrat ist da, der Nächste mit freien Händen bringt es.",
+                "{n}: Noch {m}. Ich hab es laut gerufen. Einer hat genickt.",
             ],
         )
     } else {
-        fassung(
-            nr,
+        reihum(
+            5,
+            tag,
             &[
-                "{n}: Sie hämmern schon. {p} von 100 Teilen sitzen. Ich hab gezählt, dann hab ich geschlafen.",
-                "{n} wird was. {p} von 100. Der Rest ist noch Haufen.",
-                "Bei {n} fehlt kein Holz mehr, nur noch Fleiß. {p} von 100 haben wir.",
-                "{n} steht zu {p} von 100. Einer hat sich auf den Daumen gehauen, es geht also voran.",
+                "{n}: Sie hämmern schon. Ich hab die Schläge gezählt, dann hab ich geschlafen.",
+                "{n}: Das wird was. Es sieht nur noch aus wie ein Haufen.",
+                "{n}: Holz ist da, Nägel sind da. Jetzt fehlt nur noch Fleiß.",
+                "{n}: Einer hat sich auf den Daumen gehauen, es geht also voran.",
+                "{n}: Ich hab gesagt, das ist schief. Sie haben gesagt, ich steh schief.",
             ],
         )
     };
-    Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)).replace("{w}", if w == Ware::Stamm { "Stämme" } else if w == Ware::Stein { "Steine" } else { w.name() }).replace("{k}", &k.to_string()).replace("{p}", &((b.fortschritt * 100.) as i32).to_string()))
+    Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)))
+}
+/// The next version whenever there is something new to say, so that nothing comes twice before all had their turn.
+fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
+    thread_local! {
+        static DRAN: std::cell::Cell<[(u64, usize); 6]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 6]) };
+    }
+    let mut d = DRAN.get();
+    if d[fach].0 != anlass {
+        // Not every village starts with the same one.
+        let nr = if d[fach].1 == usize::MAX { (anlass >> 32) as usize } else { d[fach].1 + 1 };
+        d[fach] = (anlass, nr);
+        DRAN.set(d);
+    }
+    worte[d[fach].1 % worte.len()]
 }
 /// Why an annexe finds no room anywhere: its house is not there, not done, or hemmed in.
 pub fn kein_platz(welt: &Welt, a: Art) -> String {
@@ -886,6 +917,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         Haltung::Sicheln => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
         Haltung::Kaufen => &["Was kostet das? Nein, was kostet es wirklich?", "Letzte Woche war es billiger. Und größer.", "Ich schau nur. Das hab ich daheim versprochen."],
         Haltung::Verkaufen => &["Frisch! Von heute! Gut, von gestern!", "Anfassen kostet auch.", "Für dich ein guter Preis. Für mich ein besserer."],
+        Haltung::Einschiessen | Haltung::Ausbacken => &["Rein damit. Und Tür zu, es zieht.", "Einer fällt immer hinten runter. Der gehört dann mir.", "Schwarz ist nicht verbrannt. Schwarz ist kräftig."],
         Haltung::Kneten if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Backstube) => &["Mehl in der Nase. Jeden Tag Mehl in der Nase.", "Der Teig ruht. Einer muss ja.", "Hau ihn, sagt die Meisterin. Ich denk dabei an meinen Schwager."],
         Haltung::Tanzen => &["Mein Knie weiß noch nichts davon.", "Wer führt hier eigentlich?", "Das war kein Schritt, ich bin gestolpert. Aber schön."],
         Haltung::Musizieren => &["Ich kann zwei Lieder. Das hier ist beide.", "Die Katze ist gegangen. Kein Geschmack.", "Lauter spielen, dann hört man die Fehler nicht."],

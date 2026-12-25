@@ -531,6 +531,13 @@ impl Welt {
         if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32 * 1.1, 4.3]), 1.4))) {
             return Err(Nein::Belegt);
         }
+        // Carts turn before the castle gate.
+        let vor_dem_tor = |p: Ort| {
+            let b = &self.bauten[0];
+            let (s, c) = b.dreh.sin_cos();
+            let (x, z) = (p[0] - b.ort[0], p[1] - b.ort[1]);
+            (x * c - z * s).abs() < 3.2 && (0. ..b.mass()[1] / 2. + 8.).contains(&(x * s + z * c))
+        };
         let fuss = |p: Ort| -> Result<f32, Nein> {
             if Land::feld(p).is_none() {
                 return Err(Nein::Fremd);
@@ -538,7 +545,7 @@ impl Welt {
             if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) || !flach(art) && nahe.iter().any(|b| b.im_fluegel(p, 0.5)) {
                 return Err(Nein::Belegt);
             }
-            if self.land.fest(p) > 0 && !art.reihe() {
+            if (self.land.fest(p) > 0 || vor_dem_tor(p)) && !art.reihe() {
                 return Err(Nein::Belegt);
             }
             let g = &self.land.gebiete[self.land.gebiet(p)];
@@ -579,7 +586,8 @@ impl Welt {
             Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}
-            _ if fels > 0 => return Err(Nein::Fels),
+            // A boulder under a corner goes into the foundation.
+            _ if fels * 12 > n => return Err(Nein::Fels),
             _ => {}
         }
         if art == Uferhaus && !(0..16).any(|k| self.land.nass([ort[0] + 13. * (k as f32 * 0.393).sin(), ort[1] + 13. * (k as f32 * 0.393).cos()])) {

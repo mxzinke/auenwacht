@@ -390,3 +390,54 @@ fn neben_die_berghuette_passt_der_steinbruch() {
     }
     println!("{leer} von {alle} Plätzen für die Hütte haben keinen für den Steinbruch");
 }
+
+#[test]
+fn das_brot_kommt_aus_dem_ofen() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let id = w.stelle_hin(Art::Backstube, [44., 30.], 0.7);
+    let wer = w.leute.iter().find(|m| m.tauglich()).unwrap().id;
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(id) }).unwrap();
+    w.bau_mut(id).unwrap().lager[Ware::Mehl] = 12;
+    w.buch.rein[Ware::Mehl as usize] += 12;
+    let (ofen, _) = w.bau(id).unwrap().backofen().unwrap();
+    let mut folge = vec![];
+    for _ in 0..30000 {
+        w.schritt();
+        let m = w.wer(wer).unwrap();
+        if matches!(m.haltung, Haltung::Kneten | Haltung::Einschiessen | Haltung::Ausbacken) && folge.last() != Some(&m.haltung) {
+            folge.push(m.haltung);
+            if m.haltung != Haltung::Kneten {
+                assert!(abstand(m.ort, ofen) < 0.1, "steht neben dem Ofen");
+            }
+        }
+        if w.geschichte.gemacht[Ware::Brot as usize] > 2 {
+            break;
+        }
+    }
+    let brote = w.geschichte.gemacht[Ware::Brot as usize];
+    assert!(brote > 2, "{brote} Brote, {folge:?}");
+    assert!(folge.windows(2).all(|p| matches!(p, [Haltung::Kneten, Haltung::Einschiessen] | [Haltung::Einschiessen, Haltung::Ausbacken] | [Haltung::Ausbacken, Haltung::Kneten])), "{folge:?}");
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn in_den_vollen_betrieb_wird_getauscht() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let (voll, turm) = (w.stelle_hin(Art::Backstube, [44., 30.], 0.), w.stelle_hin(Art::Wachturm, [24., 12.], 0.));
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).collect();
+    let auf = |w: &mut Welt, mensch, bau| w.befehl(Befehl::Umsetzen { mensch, bau: Some(bau) }).unwrap();
+    auf(&mut w, ids[0], voll);
+    auf(&mut w, ids[1], turm);
+    auf(&mut w, ids[1], voll);
+    assert_eq!((w.wer(ids[1]).unwrap().arbeit, w.wer(ids[0]).unwrap().arbeit), (Some(voll), Some(turm)));
+    assert_eq!(w.haende(voll), 1);
+    // Whoever came from nowhere sends the other one off without a post.
+    auf(&mut w, ids[2], voll);
+    assert_eq!((w.wer(ids[2]).unwrap().arbeit, w.wer(ids[1]).unwrap().arbeit), (Some(voll), None));
+    // The same place twice changes nothing.
+    auf(&mut w, ids[2], voll);
+    assert_eq!(w.haende(voll), 1);
+    w.bilanz().unwrap();
+}

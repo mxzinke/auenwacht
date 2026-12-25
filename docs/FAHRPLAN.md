@@ -64,8 +64,8 @@ Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kur
 Das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude) als Spiel, mit einfachen Figuren und Häusern. Hier zeigt sich, ob es Spaß macht.
 
 - [x] Tal, Kamera, Maus und Baumenü. Bauen geht überall, wo Platz ist
-- [ ] 24 Bewohner mit Haus, Arbeit und Tagesablauf. Sie verteilen sich selbst auf die Arbeit, umsetzen geht in zwei Klicks
-- [ ] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde
+- [x] 24 Bewohner mit Haus, Arbeit und Tagesablauf. Sie verteilen sich selbst auf die Arbeit, umsetzen geht in zwei Klicks (Probe `in_den_vollen_betrieb_wird_getauscht`: ist alles besetzt, tauschen zwei die Plätze)
+- [x] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde (dritte Abnahme: Fisch vom Fang bis vors Haus verfolgt; Probe `vom_ersten_stamm`)
 - [x] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
 - [x] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
 - [ ] Der Rechenlauf spielt zehn Dorfjahre in höchstens einer Minute
@@ -79,20 +79,20 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 
 - [x] Alles lässt sich nur mit der Maus spielen. Die Tastatur braucht man nur für Namen
 - [ ] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall
-- [ ] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht
+- [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
 - [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
 - [ ] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
-- [ ] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar
-- [ ] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (heute: ein Kalendertag 2,6 Sekunden, ein Jahr 16 Minuten)
+- [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
+- [x] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (Probe `kalender_und_sonne_gehen_gleich`)
 - [x] Tag und Nacht laufen immer von allein. Beschleunigen geht nur wenig: normal, anderthalbfach, doppelt, dazu Pause
 
 ## Etappe 3: Ein Hof, der lebt
 
 Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zugleich das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude): Holzfäller, Säger, Fischer, Trägerin, Bauleute, Kind, Hühner, Hund, dazu Burg, Lager, Wohnhäuser, Forsthütte und Uferhaus.
 
-- [ ] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf
+- [x] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf (Probe `ein_tag_im_dorf`; in der dritten Abnahme eine Person von 6:00 bis 22:10 begleitet)
 - [ ] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen
 - [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
@@ -107,7 +107,7 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 
 - [ ] Drei gemalte Entwürfe liegen vor, einer ist ausgewählt, bevor programmiert wird
 - [x] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
-- [ ] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar
+- [x] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar (dritte Abnahme: Bauen, Abriss, Straße, Ring, Handel, Umsetzen)
 - [ ] Bei jedem Gebäude sieht man ohne Text, ob es arbeitet, wartet oder was ihm fehlt
 - [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
 
@@ -168,9 +168,9 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 ## Etappe 8: Die erste Stunde
 
-- [ ] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände
+- [x] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände (dritte Abnahme: von der Forsthütte bis zum Krämer an Tag 3 immer genau ein nächster Schritt)
 - [ ] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten
-- [ ] Das Baumenü zeigt nur, was man schon bauen kann
+- [x] Das Baumenü zeigt nur, was man schon bauen kann (dritte Abnahme, acht Tage lang in jeder Tafel)
 - [ ] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen

@@ -57,6 +57,8 @@ pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
     }
 }
 
+/// The baker works before his house, table and oven on one level.
+pub const VORPLATZ: f32 = 1.45;
 pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     let saat = w.los;
     let hoch = if matches!(art, Saege | Holzfaeller) { 0.04 } else { 0.013 };
@@ -73,7 +75,8 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             let p = kreis(i as f32 * TAU / m as f32);
             let bogen = if rund { 1. } else { (p.0.powi(10) + p.2.powi(10)).powf(-0.1) };
             let d = if w.nah { w.los.zw(0.066, 0.156) } else { 0.301 };
-            V((b * 0.5 + d) * bogen * p.0, hoch, (t * 0.5 + d) * bogen * p.2)
+            let vorn = if art == Backstube && p.2 > 0. { VORPLATZ } else { 0. };
+            V((b * 0.5 + d) * bogen * p.0, hoch, (t * 0.5 + d + vorn) * bogen * p.2)
         })
         .collect();
     for i in 0..m {

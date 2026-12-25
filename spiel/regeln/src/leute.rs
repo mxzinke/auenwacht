@@ -103,6 +103,9 @@ pub enum Haltung {
     Hinfallen,
     Aufrappeln,
     Eishacken,
+    /// At the baker's oven, with the long peel.
+    Einschiessen,
+    Ausbacken,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -135,6 +138,8 @@ pub enum Wirkung {
     /// A tree falls; its trunk lies there.
     Baum(u32),
     Rezept(u32),
+    /// A step on the way to it.
+    Werkt(u32),
     Spalten(u32),
     Fang(u32),
     Brocken(u32),
@@ -200,7 +205,7 @@ impl Wirkung {
         use Wirkung::*;
         match *self {
             Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) => None,
-            Rezept(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
+            Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
         }
@@ -928,7 +933,7 @@ impl Welt {
                 w.schaden = (w.schaden - dt / 40.).max(0.);
                 w.schaden <= 0.
             }
-            Wirkung::Rezept(id) | Wirkung::Spalten(id) | Wirkung::Fang(id) | Wirkung::Brocken(id) | Wirkung::Feld(id) | Wirkung::Zapfen(id) => {
+            Wirkung::Rezept(id) | Wirkung::Werkt(id) | Wirkung::Spalten(id) | Wirkung::Fang(id) | Wirkung::Brocken(id) | Wirkung::Feld(id) | Wirkung::Zapfen(id) => {
                 if let Some(b) = self.bau_mut(id) {
                     b.ruhe = 0.;
                 }
@@ -961,7 +966,7 @@ impl Welt {
             Wirkung::Mittag => m.tagwerk.mittag = true,
             Wirkung::Abend => m.tagwerk.abend = true,
             Wirkung::Pause => m.tagwerk.pause = true,
-            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
+            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle
                     && let Some(b) = self.banden.iter_mut().find(|x| x.id == b)
@@ -1599,7 +1604,15 @@ impl Welt {
                     p.push_back(Tun::Schau(b.ort));
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 }
-                p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
+                if let Some((o, z)) = b.backofen() {
+                    // Kneaded, into the oven, and out again when it smells right.
+                    let am_ofen = [(Haltung::Einschiessen, 4.2, Wirkung::Werkt(id)), (Haltung::Strecken, 3.7, Wirkung::Werkt(id)), (Haltung::Stehen, 3.3, Wirkung::Werkt(id)), (Haltung::Ausbacken, 4.2, Wirkung::Rezept(id))];
+                    p.push_back(Tun::Tu(h, (dauer - 17.) * zaeh, Wirkung::Werkt(id)));
+                    p.extend([Tun::Geh(o), Tun::Schau(z)]);
+                    p.extend(am_ofen.map(|(h, t, w)| Tun::Tu(h, t, w)));
+                } else {
+                    p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
+                }
             }
             Weise::Wald => {
                 // In the warm half of the year a house that waits for its trunks goes before the woodpile, most of all in the first days.
@@ -2338,7 +2351,7 @@ impl Welt {
                 || m.drin == Some(id)
                 || m.plan.iter().any(|t| {
                     matches!(t,
-                Tun::Tu(_, _, Rezept(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
+                Tun::Tu(_, _, Rezept(a) | Werkt(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
                     | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
                 })
             {
@@ -2365,7 +2378,7 @@ impl Welt {
     }
     fn anlernen(&mut self, wer: u32, b: &Bau, p: &mut Plan) {
         use Wirkung::*;
-        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rezept(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)))) else { return };
+        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rezept(_) | Werkt(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)))) else { return };
         let tag = self.tag();
         let betrieb = self.bau_mut(b.id).unwrap();
         let (lehrling, beginn) = *betrieb.lehre.get_or_insert((wer, tag));
@@ -2379,7 +2392,7 @@ impl Welt {
         }
         let Tun::Tu(h, d, w) = p[i] else { return };
         let dauer = if tag == beginn { 12. } else { 6. };
-        if matches!(w, Rezept(_) | Spalten(_) | Brocken(_)) {
+        if matches!(w, Rezept(_) | Werkt(_) | Spalten(_) | Brocken(_)) {
             p[i] = Tun::Tu(h, d * 0.6, w);
             p.insert(i, Tun::Tu(Haltung::Suchen, dauer, Nichts));
             p.insert(i, Tun::Tu(h, d * 0.6, Nichts));

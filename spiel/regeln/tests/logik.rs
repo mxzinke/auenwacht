@@ -308,3 +308,20 @@ fn neben_vollem_holzlager_friert_niemand() {
     }
     assert!(ofen(&w) > 0., "um {:.1} Uhr noch kein Holz im Haus, im Dorf {}", w.stunde(), w.bestand(Ware::Brennholz));
 }
+
+#[test]
+fn kalender_und_sonne_gehen_gleich() {
+    let mut w = Welt::neu(1);
+    assert_eq!(TAG, 18. * 60.);
+    for tag in 0..32 {
+        let mut nacht = 0;
+        for minute in 0..24 * 60 {
+            w.zeit = (tag as f64 + (minute as f64 + 0.5) / 1440.) * TAG as f64;
+            nacht += w.nacht() as u32;
+        }
+        assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, tag / 4 % 4, tag / 16));
+        // Minutes in front of the screen, not in the village.
+        let echt = nacht as f32 / 1440. * TAG / 60.;
+        assert!((6. ..=10.05).contains(&echt), "Tag {tag}: {echt} Minuten Nacht");
+    }
+}
