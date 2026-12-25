@@ -693,7 +693,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
         Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
-        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} hinkt heim")),
+        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
         Was::Geraubt(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Rauch im Wald: da liegen {n} Stück und {t} Taler von uns") } else { format!("Rauch im Wald: da liegen {n} Stück von uns") }),
         Was::Zurueck(n, t) => gut("bau", "lager", if *t > 0 { format!("Wieder unser: {n} Stück, {t} Taler") } else { format!("Wieder unser: {n} Stück") }),
