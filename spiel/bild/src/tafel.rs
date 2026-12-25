@@ -208,7 +208,7 @@ pub fn lagebild(l: Lage) -> Option<&'static str> {
         Lage::WartetBau(_) | Lage::Fehlt(_) => "wartet",
         Lage::Arbeitet => "arbeitet",
         Lage::Feierabend => "feierabend",
-        Lage::Steht => "steht",
+        Lage::Steht | Lage::Leer => "steht",
         Lage::KeineHand => "keinehand",
         Lage::Voll => "voll",
         Lage::Genug => "genug",
@@ -242,6 +242,12 @@ pub fn passt_ins_fach(m: Modus, g: usize) -> bool {
         Modus::Schau => true,
         _ => false,
     }
+}
+/// What the hand takes up when a row opens: the trade that is new, else the first. A build button always gives a tool.
+pub fn vorwahl(welt: &Welt, g: usize) -> Option<Modus> {
+    let neu = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).next_back();
+    let frisch = neu.filter(|a| GRUPPEN[g].contains(a) && !welt.bauten.iter().any(|b| b.art == *a));
+    frisch.or_else(|| GRUPPEN[g].iter().copied().find(|a| welt.erlaubt(*a))).map(werkzeug)
 }
 /// The build bar when it has grown: what belongs together.
 /// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
@@ -2912,7 +2918,7 @@ impl Werk {
         if soll > 1 {
             z.add_child(&self.zahl(&if offen { format!("{soll}×") } else { format!("{da}/{soll}") }, 18, false, texte::bitte(x.was)));
         }
-        z.add_child(&self.bild(bild("lage", "wartet"), 24., if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
+        z.add_child(&self.bild(if offen { bild("lage", "wartet") } else { bild("grund", "wort") }, 24., if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
         z.add_child(&self.zahl(&format!("{rest} h"), 17, false, if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
         if x.lohn > 0 {
             z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel legt die Familie zusammen, wenn du Wort hältst"));
@@ -3400,7 +3406,9 @@ impl Werk {
         if !welt.land.gebiete[hier].eigen {
             z.add_child(&self.knopf(bild("knopf", "karte"), 54., false, &format!("Liegt im Gebiet {}. Das gehört noch nicht uns.", welt.land.gebiete[hier].name), Wunsch::Wahl(Wahl::Gebiet(hier))));
         } else if welt.erlaubt(Art::Stollen) {
-            z.add_child(&self.bauknopf(welt, Art::Stollen, 54., false, Wunsch::Modus(Modus::Bau(Art::Stollen))));
+            // A mine leans on a hut, and that has to stand near the vein.
+            let art = if crate::rat::huette_bei(welt, a.ort) { Art::Stollen } else { Art::Berghuette };
+            z.add_child(&self.bauknopf(welt, art, 54., false, Wunsch::Modus(Modus::Bau(art))));
         }
         if z.get_child_count() > 0 {
             t.add_child(&z);

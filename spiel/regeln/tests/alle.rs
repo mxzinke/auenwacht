@@ -28,6 +28,7 @@ mod stille;
 mod strasse;
 mod vorfall;
 mod vorhaben;
+mod werkbank;
 mod werkplaetze;
 mod winter;
 mod wochenmarkt;

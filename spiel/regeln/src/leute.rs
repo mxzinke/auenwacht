@@ -2141,8 +2141,10 @@ impl Welt {
             if !b.heil() || self.tag() < b.kalt_bis || self.haende(b.id) == 0 || self.saege_wartet(b) || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
                 continue;
             }
-            for &(w, n) in ein {
-                if b.lager[w] + self.kommt(b.id, w) < n * 2 + 1 && b.frei() > 4 {
+            // What is on its way takes its place already, and one round of goods must still fit.
+            let platz = b.frei() > self.kommt_alles(b.id) + aus[0].1.max(4);
+            for &(w, n) in ein.iter().filter(|_| platz) {
+                if b.lager[w] + self.kommt(b.id, w) < n * 2 + 1 {
                     if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
                         let k = da.min(w.last());
                         let id = b.id;

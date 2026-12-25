@@ -173,6 +173,8 @@ pub enum Was {
     /// Somebody has an idea what the thalers could be good for.
     Vorhaben(Art),
     Schuerfer(String, bool),
+    /// The last basket of this vein.
+    Versiegt(Ware),
     Fest,
     Neu(Art),
     /// The ring is closed, for the first time in this stage.
@@ -1115,7 +1117,7 @@ impl Welt {
     pub fn kommt(&self, id: u32, w: Ware) -> u16 {
         self.verplant.get(&id).map_or(0, |v| v.1[w])
     }
-    fn kommt_alles(&self, id: u32) -> u16 {
+    pub(crate) fn kommt_alles(&self, id: u32) -> u16 {
         self.verplant.get(&id).map_or(0, |v| v.1.summe())
     }
     /// Two trunks lie at the block then, one for each axe, and nobody clears the second away again.

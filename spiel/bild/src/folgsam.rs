@@ -49,6 +49,15 @@ fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<String, Strin
             let g = (0..welt.land.gebiete.len()).filter(|&g| !welt.land.gebiete[g].eigen && welt.land.gebiete[g].lager.is_none()).min_by_key(|&g| welt.land.gebiete[g].preis)?;
             tat(format!("kauft {}", welt.land.gebiete[g].name), welt.befehl(Befehl::Gebiet(g)))
         }
+        Wunsch::Wahl(Wahl::Ader(i)) => {
+            let ader = welt.adern[*i].ort;
+            let art = if rat::huette_bei(welt, ader) { Art::Stollen } else { Art::Berghuette };
+            if welt.bauten.iter().any(|b| b.art == art && !b.fertig()) {
+                return None;
+            }
+            let (ort, dreh, _) = (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 0.9)).map(|(w, l)| setze_hin(welt, art, [ader[0] + l * w.sin(), ader[1] + l * w.cos()])).find(|h| h.2)?;
+            tat(format!("neue Ader, baut {}", art.name()), welt.befehl(Befehl::Bau { art, ort, dreh }))
+        }
         Wunsch::Wahl(Wahl::Bau(id)) if r.was.1 == "keinehand" => {
             let m = welt.dorf().find(|m| m.arbeit.is_none() && m.tauglich()).map(|m| m.id)?;
             tat("stellt ein".into(), welt.befehl(Befehl::Umsetzen { mensch: m, bau: Some(*id) }))

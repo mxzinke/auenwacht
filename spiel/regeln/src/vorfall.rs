@@ -290,7 +290,11 @@ impl Welt {
                         self.kind_heim(false)
                     }
                     Sache::Schlafwandler => self.erwacht(),
-                    Sache::Herold => self.ende(),
+                    // Silence is a no as well: then another lord may ask.
+                    Sache::Herold => {
+                        self.herold_antwort(1);
+                        self.ende()
+                    }
                     _ => self.stumm(&v),
                 }
             }
