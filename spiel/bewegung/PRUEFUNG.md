@@ -25,7 +25,10 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 | Ochsen führen | Dorf | Bestanden. Leute gehen um den gespannten Strick herum. |
 | Leiter steigen, decken, absteigen | Dorf | Bestanden. |
 | pflastern, gießen | gestellt | Bestanden. |
-| Bahre heben, tragen | Dorf | Bestanden. |
+| Bahre heben, tragen, umbetten, senken | Dorf | Bestanden. Hände an den Knöcheln, das Tuch kommt darunter. Beim Senken wächst Gras durch das Tuch. |
+| Eimer schöpfen, heben, tragen | Dorf | Bestanden. |
+| Kind an der Hand | Dorf | Hände bestanden. Dreht sich der Große am Marktstand, streift das Kind kurz das Tuch. |
+| hinfallen, aufrappeln | gestellt | Bestanden. |
 | klopfen an der Haustür | Dorf | Bestanden. Knöchel treffen das Türblatt. |
 | klopfen am Tor | nicht gesehen | Platz nach Maß gesetzt. In den Ständen `tor` und `ring` hat über je einen Tag niemand am Tor geklopft. |
 | sitzen, aufstehen, Nickerchen | Dorf, gestellt | Bestanden. Rock fällt über die Knie und schwingt nicht nach. |
@@ -42,11 +45,11 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 | musizieren, jonglieren, jubeln | Dorf, gestellt | Bestanden. |
 | spielen, rennen, abschlagen | Dorf | Bestanden. Der Fang endet mit der Hand am anderen. |
 | Schlag, Abwehr, Treffer, Sturz | Dorf | Bestanden. |
-| Spießstoß | gemessen, Bereitschaft gesehen | Eine Hand stößt, der Schild bleibt vor dem Körper. Der Moment des Stoßes fehlt im Bild. |
+| Spießstoß | Dorf (`raub`) | Bestanden. Eine Hand stößt mit Ausfallschritt, der Schild bleibt vor dem Körper. Funken fliegen als Striche, Blut in feinen Tropfen. |
 | Bogen spannen | Dorf | Bestanden. |
 | Wache mit Laterne | Dorf, nachts | Bestanden. Licht überstrahlt das Gesicht nicht. |
 | Rammbock | gestellt | Haltung bestanden. Mit vier Leuten am Stamm in dieser Runde nicht gesehen. |
-| schleichen, ertappt, krank, Kind an der Hand, Eimer, umbetten, aufrappeln | nicht gesehen | Nur gemessen. |
+| schleichen, ertappt, krank gehen | nicht gesehen | Nur gemessen. In den Ständen kam über einen Tag kein Dieb, und die Kranken blieben im Haus. |
 
 Tiere und die Landung der Krähe prüft der Zweig der Tiermodelle.
 

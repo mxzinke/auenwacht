@@ -50,7 +50,7 @@ struct Art {
     faellt: f32,
     leuchtet: f32,
     weich: bool,
-    /// Drops: small round quads drawn out along their flight.
+    /// Drops and sparks: small round quads drawn out along their flight.
     nass: bool,
 }
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
@@ -58,7 +58,7 @@ const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse
 }
 const ARTEN: [Art; 10] = [
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
-    Art { leuchtet: 5., ..art("funke", [1., 0.62, 0.2, 1.], 22, 0.55, 0.022, (1.6, 4.4), 55., -7.) },
+    Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     // Little clouds: before a broom and under a saw.
     Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
@@ -68,7 +68,7 @@ const ARTEN: [Art; 10] = [
     // A whole bucket at once.
     Art { nass: true, ..art("guss", [0.66, 0.79, 0.88, 0.6], 170, 0.62, 0.05, (1.3, 2.5), 9., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
-    Art { nass: true, ..art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.034, (0.9, 2.9), 34., -9.) },
+    Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 34, 0.7, 0.015, (0.7, 2.9), 30., -9.) },
 ];
 /// A round drop with a soft rim and a bright side.
 fn tropfen() -> Gd<ImageTexture> {
@@ -154,6 +154,8 @@ impl Wirkung {
                     a.groesse
                         * if a.weich {
                             1.
+                        } else if a.leuchtet > 0. {
+                            8.
                         } else if a.nass {
                             2.2
                         } else {
