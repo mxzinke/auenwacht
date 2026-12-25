@@ -212,7 +212,7 @@ pub fn lagebild(l: Lage) -> Option<&'static str> {
         Lage::Voll => "voll",
         Lage::Genug => "genug",
         Lage::KeinBaum => "keinbaum",
-        Lage::Roden => "bau",
+        Lage::Roden | Lage::Kaputt => "bau",
         Lage::Winterruhe => "feierabend",
         Lage::Waechst | Lage::Ruht | Lage::Bewohnt => return None,
     })
@@ -272,6 +272,8 @@ const LEUCHTET: f64 = 60.;
 mod aushang;
 #[path = "bogen.rs"]
 pub mod bogen;
+#[path = "wehrtafel.rs"]
+mod wehrtafel;
 /// Small builders for the pieces of a panel.
 #[derive(Clone)]
 pub struct Werk {
@@ -773,6 +775,7 @@ pub struct Tafel {
     widerruf: Ecke,
     zug: Ecke,
     karte: Ecke,
+    kampf: Ecke,
     rahmen: Option<Gd<Panel>>,
     /// The dots of those who fight.
     streiter: Option<Gd<Control>>,
@@ -898,6 +901,7 @@ impl Tafel {
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
+        let kampf = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
         let bogenort = ganzflaeche(&mut wurzel);
         let mitte = Ecke::neu(&mut wurzel, L::CENTER, 0., 0.);
         let hand = Ecke::neu(&mut wurzel, L::TOP_LEFT, 0., 0.);
@@ -920,6 +924,7 @@ impl Tafel {
             widerruf,
             zug,
             karte,
+            kampf,
             rahmen: None,
             streiter: None,
             platz,
@@ -1060,7 +1065,12 @@ impl Tafel {
             }
             z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Eine Ecke zurück", Wunsch::ZugZurueck));
             if s.ecken > 1 {
-                z.add_child(&w.knopf(bild("knopf", "ja"), 52., false, "So bauen", Wunsch::ZugFertig));
+                let mut b = w.knopf(bild("knopf", "ja"), 52., false, if s.versperrt { "Hier steht zu viel im Weg" } else { "So bauen" }, Wunsch::ZugFertig);
+                b.set_disabled(s.versperrt);
+                if s.versperrt {
+                    b.set_modulate(Color::from_rgba(1., 1., 1., 0.4));
+                }
+                z.add_child(&b);
             }
             r.add_child(&z);
             Some(r.upcast())
@@ -1185,6 +1195,7 @@ impl Tafel {
             match nr {
                 0 => {
                     self.seite(welt, s);
+                    self.kampfleiste(welt, s);
                     // At once, or a new panel would show cut off for a moment.
                     self.rolle_anpassen();
                 }
@@ -1506,6 +1517,7 @@ impl Tafel {
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
+                wehrtafel::raeuberstempel(welt, m, h);
                 (2, id, m.arbeit, m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
                 welt.haushalt(m.haushalt).map(|x| ((x.laune * 10.) as i32, x.gruende.len(), x.haus, x.trauer > 0.1, x.koffer)).hash(h);
                 (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager[Ware::Waffen]))).hash(h);
@@ -1653,8 +1665,9 @@ impl Tafel {
     /// While the horn blows: where they are, dark red, and where our guards are, blue.
     pub fn streiter(&mut self, welt: &Welt) {
         let Some(k) = &mut self.streiter else { return };
-        let wer: Vec<(Ort, bool)> = if welt.alarm() {
-            let feind = |m: &regeln::Mensch| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && !welt.ist_dieb(m);
+        let wer: Vec<(Ort, bool)> = if welt.gefecht() {
+            let ruht = |id: u32| welt.banden.iter().any(|b| b.id == id && b.ruht() && !b.verfolgt);
+            let feind = |m: &regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(b) if m.gegner.is_some() || !ruht(b)) && !welt.ist_dieb(m);
             let mut v: Vec<_> = welt.leute.iter().filter(|m| m.tot.is_none() && (feind(m) || welt.ist_wache(m))).map(|m| (m.ort, feind(m))).collect();
             v.sort_by_key(|x| x.1);
             v
@@ -2355,7 +2368,7 @@ impl Werk {
         }
         if b.art == Art::Taverne {
             if let Some(g) = welt.gehoertes() {
-                t.add_child(&self.klatsch(welt, g));
+                t.add_child(&self.klatsch(welt, g, s.modus));
             }
         }
         if b.art == Art::Burg {
@@ -2738,7 +2751,7 @@ impl Werk {
             return Some(t);
         }
         if let Some(g) = welt.gehoertes().filter(|g| g.mensch == id) {
-            t.add_child(&self.klatsch(welt, g));
+            t.add_child(&self.klatsch(welt, g, s.modus));
             return Some(t);
         }
         if let Rolle::Haendler(_) = m.rolle {
@@ -2746,6 +2759,19 @@ impl Werk {
                 t.add_child(&self.satz(texte::haendler(h.gast, welt.tag()), 17, 290.));
             }
             t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
+            return Some(t);
+        }
+        if let Some(z) = self.diebestafel(welt, m) {
+            t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+            t.add_child(&z);
+            return Some(t);
+        }
+        if let Rolle::Raeuber(b) = m.rolle
+            && m.gegner.is_none()
+            && let Some(x) = self.beutetafel(welt, b)
+        {
+            t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+            t.add_child(&x);
             return Some(t);
         }
         // Who fights has no time for the weather.
@@ -2877,8 +2903,21 @@ impl Werk {
         }
         t
     }
+    /// All guards to where the next click goes; a tick once they stand or walk there.
+    fn wache_hin(&self, welt: &Welt, modus: Modus) -> Gd<Button> {
+        let wachen: Vec<_> = welt.dorf().filter(|m| welt.ist_wache(m)).collect();
+        let an = modus == Modus::Wache;
+        let steht = wachen.iter().any(|m| m.posten.is_some());
+        let text = if wachen.is_empty() { "Dafür braucht es Wachen. Die wohnen im Wachturm." } else if an { "Jetzt auf die Stelle klicken" } else if steht { "Sie sind auf dem Posten. Noch einmal, um sie woanders hinzustellen." } else { "Wache schicken: klick auf die Stelle" };
+        let mut b = self.knopf(bild("knopf", "wache"), 46., an, text, Wunsch::Modus(if an { Modus::Schau } else { Modus::Wache }));
+        b.set_disabled(wachen.is_empty());
+        if steht {
+            wehrtafel::hakt(self, &b);
+        }
+        b
+    }
     /// What was whispered, and what one can do about it at once.
-    fn klatsch(&self, welt: &Welt, g: &regeln::nacht::Geruecht) -> Gd<PanelContainer> {
+    fn klatsch(&self, welt: &Welt, g: &regeln::nacht::Geruecht, modus: Modus) -> Gd<PanelContainer> {
         use regeln::nacht::{Klatsch as K, Urteil};
         let mut r = self.rahmen("sprechblase", 11.);
         let mut t = self.stapel(9);
@@ -2910,17 +2949,21 @@ impl Werk {
                 z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber"));
                 z.add_child(&self.text(&format!("{n}"), 21, false));
                 z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Zeig(*ort)));
-                z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
+                z.add_child(&self.wache_hin(welt, modus));
                 if welt.vorsorge_moeglich() || welt.vorsorge.is_some() {
                     use regeln::truppe::Vorsorge as V;
                     let mut v = self.zeile(8);
                     for (was, b, text) in [
                         (V::Mistgabeln, bild("knopf", "leute"), "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie."),
-                        (V::Burg, bild("bau", "burg"), "Das Teuerste in die Burg tragen. Vier Leute, zwei Gänge."),
-                        (V::Topfdeckel, bild("knopf", "ton"), "Topfdeckel! Der Lärm vertreibt zwei von denen. Und den Schlaf."),
+                        (V::Burg, bild("bau", "burg"), "Das Teuerste in die Burg tragen, sechs Leute. An die Truhe kommt dann auch keiner."),
+                        (V::Topfdeckel, bild("knopf", "ton"), "Topfdeckel! Der Lärm vertreibt zwei von denen, und keiner traut sich mit der Fackel. Schlafen kann auch keiner."),
                     ] {
-                        let mut k = self.knopf(b, 54., welt.vorsorge == Some(was), text, Wunsch::Tu(Befehl::Vorsorge(was)));
-                        k.set_disabled(welt.vorsorge.is_some_and(|x| x != was));
+                        let mut k = self.knopf(b, 54., false, text, Wunsch::Tu(Befehl::Vorsorge(was)));
+                        if welt.vorsorge == Some(was) {
+                            self.bestellt(&mut k);
+                        } else {
+                            k.set_disabled(!welt.vorsorge_moeglich());
+                        }
                         v.add_child(&k);
                     }
                     t.add_child(&z);
@@ -2930,8 +2973,8 @@ impl Werk {
                 }
             }
             K::Dieb => {
-                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wer ihn anklickt, ruft: Haltet ihn! Fangen muss ihn eine Wache."));
-                z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
+                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wenn der Hund bellt: Wachen hinschicken. Ganz leise."));
+                z.add_child(&self.wache_hin(welt, modus));
             }
             K::Zank(a, b, _) => {
                 let mut runde = self.knopf(bild("ware", "bier"), 48., false, "Eine Runde für beide", Wunsch::Tu(Befehl::Schlichten(Urteil::Runde)));
@@ -3720,6 +3763,8 @@ fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     welt.meister_wartet().for_each(|x| (x.mensch, x.art as u8).hash(h));
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
+    let wachen = || welt.dorf().filter(|m| welt.ist_wache(m));
+    (welt.vorsorge.map(|v| v as u8), welt.vorsorge_moeglich(), welt.vorhaben.is_some(), wachen().count(), wachen().any(|m| m.posten.is_some())).hash(h);
     match g.was {
         regeln::nacht::Klatsch::Ader(i) => welt.adern[i as usize].auftrag.hash(h),
         regeln::nacht::Klatsch::Markt(_, w, _) => welt.kerben[w as usize].hash(h),
