@@ -154,3 +154,59 @@ impl Truppe {
         });
     }
 }
+/// Three small dots for the life somebody has left, blue for ours and red for theirs, each with a dark rim for any ground.
+fn punkte(noch: usize, feind: bool) -> Gd<Texture2D> {
+    const N: usize = 96;
+    let voll = if feind { [236., 62., 38.] } else { [96., 178., 255.] };
+    let mut d = PackedByteArray::new();
+    d.resize(N * N * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((i % N) as f32 + 0.5, (i / N) as f32 + 0.5);
+        for k in 0..3 {
+            let r = (x - 17. - 31. * k as f32).hypot(y - 79.);
+            let a = (16.5 - r).clamp(0., 1.);
+            if a <= 0. {
+                continue;
+            }
+            let innen = (11.5 - r).clamp(0., 1.);
+            // Lit from above like the other signs.
+            let licht = 1. + 0.22 * ((79. - y) / 11.).clamp(-1., 1.);
+            let f = if k < noch { voll.map(|c| c * licht) } else { [74., 62., 54.] };
+            let rand = [26., 18., 14.];
+            for c in 0..3 {
+                p[c] = (rand[c] + (f[c] - rand[c]) * innen).clamp(0., 255.) as u8;
+            }
+            p[3] = (255. * a * if k < noch { 1. } else { 0.85 }) as u8;
+        }
+    }
+    let mut b = Image::create_from_data(N as i32, N as i32, false, image::Format::RGBA8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap().upcast()
+}
+/// The signs for the life of this one, or nothing if there is nothing to worry about.
+pub fn leben(welt: &Welt, m: &Mensch, bilder: &mut HashMap<String, Option<Gd<Texture2D>>>) -> Option<Gd<Texture2D>> {
+    let feind = matches!(m.rolle, Rolle::Raeuber(_)) && !welt.ist_dieb(m);
+    if m.tot.is_some() || m.drin.is_some() || !feind && !welt.ist_wache(m) && m.wund == 0 || m.gegner.is_none() && m.leben > 0.97 {
+        return None;
+    }
+    let noch = ((m.leben * 3.).ceil() as usize).clamp(1, 3);
+    bilder.entry(format!("leben/{noch}{feind}")).or_insert_with(|| Some(punkte(noch, feind))).clone()
+}
+/// The free place for a round sign of this radius, as near as can be to where it would like to be.
+pub fn freier_platz(wunsch: Vector2, r: f32, belegt: &[Rect2], rahmen: impl Fn(Vector2) -> bool) -> Vector2 {
+    let frei = |p: Vector2| {
+        rahmen(p)
+            && belegt.iter().all(|b| {
+                let q = Vector2::new(p.x.clamp(b.position.x, b.position.x + b.size.x), p.y.clamp(b.position.y, b.position.y + b.size.y));
+                (q - p).length() >= r
+            })
+    };
+    // Up is best, then a little to the side.
+    (0..40)
+        .flat_map(|k| {
+            let weit = k as f32 * 14.;
+            [0., 0.5, -0.5, 1., -1., 1.57, -1.57, 2.4, -2.4].map(|w: f32| wunsch + Vector2::new(w.sin(), -w.cos()) * weit)
+        })
+        .find(|&p| frei(p))
+        .unwrap_or(wunsch)
+}

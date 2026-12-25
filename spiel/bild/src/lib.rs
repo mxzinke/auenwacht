@@ -2517,10 +2517,32 @@ impl Spiel {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
             setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
         }
+        // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
+        let mut belegt = vec![];
+        if self.welt.alarm() {
+            for m in &self.welt.leute {
+                let kaempft = m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m);
+                let Some(p) = t.leute.ort(m.id).filter(|p| kaempft && !k.is_position_behind(*p)) else { continue };
+                let kopf = k.unproject_position(p + Vector3::UP * 1.75);
+                let hoch = (k.unproject_position(p) - kopf).length();
+                let px = (hoch * 0.42).clamp(30., 46.);
+                let bild = truppe::leben(&self.welt, m, &mut t.hinweise);
+                let oben = if bild.is_some() { px * 0.5 + 8. } else { 0. };
+                // Bow, spear and helmet reach above the head.
+                let q = kopf - Vector2::new(0., hoch * 0.07 + 3.);
+                if let Some(b) = bild {
+                    aus.push((p.distance_to(auge), (q, Some(b), px)));
+                }
+                let breit = (hoch * 0.34).max(18.);
+                belegt.push(Rect2::new(q - Vector2::new(breit, oben), Vector2::new(2. * breit, oben + hoch * 0.7)));
+            }
+        }
         // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
         let mut alarm = None;
         if let Some(o) = self.welt.brennpunkt() {
-            let p = Vector3::new(o[0], self.welt.land.y(o) + 7., o[1]);
+            // Over a gate it has to clear the roof, over people a good metre of air.
+            let tor = self.welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1);
+            let p = Vector3::new(o[0], self.welt.land.y(o) + if tor { 7. } else { 3.3 }, o[1]);
             let mitte = gross / 2.;
             let mut q = k.unproject_position(p);
             if k.is_position_behind(p) {
@@ -2532,7 +2554,15 @@ impl Spiel {
             let d = q - m;
             let halb = (unten - oben) / 2.;
             let zu = (d.x.abs() / halb.x).max(d.y.abs() / halb.y).max(1.);
-            alarm = Some(m + d / zu);
+            let an = m + d / zu;
+            let an = if zu > 1. { an } else { an - Vector2::new(0., 42.) };
+            // The bar in the middle is flat, there it may go higher.
+            let platz = truppe::freier_platz(an, 50., &belegt, |p| {
+                let y = if p.x > 380. && p.x < gross.x - 400. { 120. } else { oben.y };
+                p.x > oben.x && p.x < unten.x && p.y > y && p.y < unten.y
+            });
+            // It glides, or it would jump with every step they take.
+            alarm = Some(self.schild.filter(|s| (*s - platz).length() < 260.).map_or(platz, |s| s.lerp(platz, 0.14)));
         }
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
