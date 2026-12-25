@@ -1374,7 +1374,7 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts));
                 return p;
             }
-            if h >= 12. + laune * 0.4 && !m.tagwerk.mittag {
+            if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
                 p.extend(self.abseits(m).map(Tun::Geh));
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {

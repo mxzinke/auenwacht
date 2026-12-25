@@ -84,7 +84,7 @@ impl Welt {
         let (a, z) = self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los)?;
         let (ort, _) = self.wohin(a, z, self.wer(z.unwrap_or(a))?.ort, x.wo)?;
         // Nobody walks half an hour to say one sentence.
-        if abstand(ort, self.wer(a)?.ort) > 110. || self.karte.suche(self.wer(a)?.ort, ort).is_none() {
+        if abstand(ort, self.wer(a)?.ort) > 90. || self.karte.suche(self.wer(a)?.ort, ort).is_none() {
             return None;
         }
         let mut v = leer(self.wer(a)?, ort);
@@ -98,7 +98,7 @@ impl Welt {
     /// Who has the story, and who is in it with them.
     pub(crate) fn rollen(&self, wer: Rolle, mit: Mit, nach: Option<u8>, los: usize) -> Option<(u32, Option<u32>)> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
-        let kann = |m: &Mensch| Self::rufbar(m) && !m.krank && !szene(m.id) && !self.am_tor(m) && self.feier.as_ref().is_none_or(|f| f.paar.is_none_or(|p| p.0 != m.id && p.1 != m.id));
+        let kann = |m: &Mensch| Self::rufbar(m) && !m.krank && !szene(m.id) && !self.am_tor(m) && !m.buendel && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer) && self.feier.as_ref().is_none_or(|f| f.paar.is_none_or(|p| p.0 != m.id && p.1 != m.id));
         let gross = |m: &Mensch| kann(m) && m.tauglich() && !self.ist_wache(m);
         let akte = nach.and_then(|n| self.akte(n));
         // Not the same face every time.
@@ -186,12 +186,13 @@ impl Welt {
             Wo::Ihm => (self.gegenueber(da, m.ort), da),
         })
     }
-    /// Turns the steps into a plan. Also tells where it ends.
+    /// Turns the steps into a plan. Also tells where the last of it is done: the way home afterwards does not count.
     pub(crate) fn schritte(&self, wer: u32, anderer: Option<u32>, da: Ort, plan: &[S], id: u32) -> (Vec<Tun>, Ort) {
         let mut p: Vec<Tun> = vec![];
         let Some(m) = self.wer(wer) else { return (p, da) };
         let mut hier = m.ort;
         let mut zuletzt = Wo::Hier;
+        let mut tat = None;
         // Something happens at the end of the last posture.
         let haenge = |p: &mut Vec<Tun>, w: Wirkung| match p.last_mut() {
             Some(Tun::Tu(_, _, x)) if *x == Wirkung::Nichts => *x = w,
@@ -201,6 +202,9 @@ impl Welt {
             p.push(Tun::Schau(da));
         }
         for s in plan {
+            if !matches!(s, S::Geh(_) | S::Renn(_) | S::Schau(_) | S::Aus) {
+                tat = Some(hier);
+            }
             match *s {
                 S::Geh(wo) | S::Renn(wo) => {
                     if let Some((o, hin)) = self.wohin(wer, anderer, da, wo) {
@@ -223,25 +227,41 @@ impl Welt {
                     let b = self.haus_nahe(da).unwrap_or(&self.bauten[0]);
                     p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)), Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Eimer(true))]);
                 }
+                // The empty bucket goes home in the hand.
                 S::Guss => {
                     let nass = anderer.map_or(Wirkung::Nichts, |a| Wirkung::Nass(a));
-                    p.extend([Tun::Schau(da), Tun::Tu(Haltung::Giessen, 1.35, nass), Tun::Tu(Haltung::Giessen, 2.25, Wirkung::Eimer(false))]);
+                    p.extend([Tun::Schau(da), Tun::Tu(Haltung::Giessen, 1.35, nass), tu(Haltung::Giessen, 2.25)]);
                 }
                 S::Umarme => haenge(&mut p, anderer.map_or(Wirkung::Nichts, Wirkung::Arme)),
                 S::Aus => haenge(&mut p, Wirkung::Aus(id)),
                 S::Alle(h, t) => haenge(&mut p, Wirkung::Alle(h, t)),
             }
         }
-        (p, hier)
+        (p, tat.unwrap_or(hier))
     }
     /// Both begin at once: first the one it is about, then the other, who knows where the first will be.
     pub(crate) fn beide(&mut self, a: u32, z: Option<u32>, sa: &[S], sz: &[S], id: u32) {
         let ort = |w: &Welt, x: Option<u32>| x.and_then(|x| w.wer(x)).map(|m| m.ort);
         let Some(oa) = ort(self, Some(a)) else { return };
         let oz = ort(self, z).unwrap_or(oa);
-        let (pa, da) = self.schritte(a, z, oz, sa, id);
+        let (mut pa, da) = self.schritte(a, z, oz, sa, id);
         if let Some(z) = z {
-            let (pz, _) = self.schritte(z, Some(a), da, sz, id);
+            let (mut pz, _) = self.schritte(z, Some(a), da, sz, id);
+            if id == 0 {
+                // A scene of the night begins once both are there: one waits for the other.
+                let weg = |p: &[Tun], ab: Ort| {
+                    let erste = p.iter().take_while(|t| !matches!(t, Tun::Tu(..)));
+                    let ziel = erste.filter_map(|t| if let Tun::Geh(o) | Tun::Renn(o) = t { Some(*o) } else { None }).last();
+                    ziel.map_or(0., |o| self.karte.suche(ab, o).map_or(0., |w| w.iter().fold((0., ab), |(l, v), &n| (l + abstand(v, n), n)).0) / 1.25)
+                };
+                let (wa, wz) = (weg(&pa, oa), weg(&pz, oz));
+                let erst = |p: &[Tun]| p.iter().position(|t| matches!(t, Tun::Tu(..))).unwrap_or(p.len());
+                if wa > wz + 1. {
+                    pz.insert(erst(&pz), tu(Haltung::Stehen, wa - wz));
+                } else if wz > wa + 1. && matches!(sz.first(), Some(S::Geh(Wo::Ihm))) {
+                    pa.insert(erst(&pa), tu(Haltung::Stehen, wz - wa));
+                }
+            }
             self.rufe(z, pz);
             if sz.iter().any(|s| matches!(s, S::Eimer))
                 && let Some(m) = self.leute.iter_mut().find(|m| m.id == z)
@@ -274,7 +294,8 @@ impl Welt {
         let d = abstand(m.ort, b).max(0.01);
         let nah = 0.53;
         let z = [b[0] + (m.ort[0] - b[0]) / d * nah, b[1] + (m.ort[1] - b[1]) / d * nah];
-        if self.rufe(id, vec![Tun::Schau(m.ort), tu(Haltung::Winken, 5.)]) {
+        // The last step into two arms is a slow one.
+        if self.rufe(id, vec![Tun::Schau(m.ort), tu(Haltung::Winken, 2.45), tu(Haltung::Stehen, 9.)]) {
             for t in [Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(id)), Tun::Geh(z), Tun::Schau(b)] {
                 m.plan.insert(1.min(m.plan.len()), t);
             }
@@ -323,6 +344,10 @@ impl Welt {
         {
             let [vor, blatt] = b.klopfplatz();
             *p = [Tun::Geh(vor), Tun::Schau(blatt)].into();
+            // Up the steps: that is where the story is now.
+            if let Some(v) = &mut self.vorfall {
+                v.ort = vor;
+            }
         }
         p.push_back(tu(h, dauer(h)));
         true

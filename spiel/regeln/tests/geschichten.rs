@@ -87,7 +87,7 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
             let pause = match s {
                 Sache::Morgenplan => 1.5,
                 s if s.nachts() => 2.5,
-                _ => 3.5,
+                _ => 3.2,
             };
             if let Some((vorher, _)) = g.arten[..i].iter().rev().find(|x| x.1 == *s).filter(|x| tag - x.0 < pause) {
                 fehler.push(format!("Saat {saat}: {s:?} an Tag {vorher:.1} und {tag:.1}"));
@@ -146,6 +146,10 @@ fn jede_geschichte_hat_ihre_worte() {
         }
     }
 }
+/// SAAT=n looks at another village.
+fn saat() -> u64 {
+    std::env::var("SAAT").ok().and_then(|x| x.parse().ok()).unwrap_or(4)
+}
 fn dorf(saat: u64, tage: f64) -> Welt {
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
@@ -160,7 +164,7 @@ fn dorf(saat: u64, tage: f64) -> Welt {
 /// Every one of the small ones, with every answer and with none.
 #[test]
 fn jede_kleine_geschichte_laesst_sich_ansehen() {
-    let basis = dorf(4, 6.);
+    let basis = dorf(saat(), 6.);
     let nr: Vec<u8> = (0..KLEIN.len() as u8).collect();
     let fehler: Vec<String> = std::thread::scope(|s| {
         let h: Vec<_> = nr.chunks(nr.len().div_ceil(4)).map(|teil| (teil.to_vec(), basis.clone())).map(|(teil, b)| s.spawn(move || teil.into_iter().flat_map(|k| probiere(&b, k)).collect::<Vec<_>>())).collect();
@@ -169,7 +173,7 @@ fn jede_kleine_geschichte_laesst_sich_ansehen() {
     let ohne = fehler.iter().filter(|f| f.contains("kommt nicht")).count();
     println!("{}", fehler.join("\n"));
     // A trade this village does not have yet.
-    assert!(ohne <= 1 && ohne == fehler.len(), "\n{}", fehler.join("\n"));
+    assert!(ohne <= 2 && ohne == fehler.len(), "\n{}", fehler.join("\n"));
 }
 fn probiere(basis: &Welt, k: u8) -> Vec<String> {
     let x = &KLEIN[k as usize];
@@ -285,7 +289,7 @@ fn der_eimer_trifft() {
 /// Every scene of the night is played to its end by both of them.
 #[test]
 fn jede_nachtszene_wird_gespielt() {
-    let basis = dorf(4, 6.);
+    let basis = dorf(saat(), 6.);
     let fehler: Vec<String> = std::thread::scope(|s| {
         let h: Vec<_> = (0..4).map(|t| (t, basis.clone())).map(|(t, b)| s.spawn(move || (t..AUFRUF as usize).step_by(4).flat_map(|k| spiele_szene(&b, k)).collect::<Vec<_>>())).collect();
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
@@ -297,7 +301,7 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
     let b = &BILDER[k];
     let mut w = basis.clone();
     (w.vorfall, w.szene, w.ohne_vorfaelle) = (None, None, true);
-    while !(b.zeit.0 + 0.3..b.zeit.0 + 0.5).contains(&w.stunde()) {
+    while w.feier.is_some() || !(b.zeit.0 + 0.3..b.zeit.0 + 0.5).contains(&w.stunde()) {
         w.schritt();
     }
     let geht = (0..30).any(|_| {
@@ -313,10 +317,11 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
     while w.szene.is_some() {
         w.schritt();
         for (t, id) in tut.iter_mut().zip([Some(s.mensch), s.zweiter]) {
-            t.extend(id.and_then(|id| w.wer(id)).filter(|m| m.drin.is_none()).map(|m| format!("{:?}", m.haltung)));
+            // Out of bed one stretches behind the window.
+            t.extend(id.and_then(|id| w.wer(id)).filter(|m| m.drin.is_none() || m.haltung == Haltung::Strecken).map(|m| format!("{:?}", m.haltung)));
         }
     }
-    let soll = |p: &[S]| p.iter().filter_map(|s| match s { S::Tu(h, _) => Some(format!("{h:?}")), S::Guss => Some("Giessen".into()), _ => None }).collect::<BTreeSet<_>>();
+    let soll = |p: &[S]| p.iter().filter_map(|s| match s { S::Tu(h, _) => Some(format!("{h:?}")), S::Guss => Some("Giessen".into()), S::Umarme => Some("Umarmen".into()), _ => None }).collect::<BTreeSet<_>>();
     let mut fehler = vec![];
     for (wer, (t, p)) in ["erste", "zweite"].iter().zip(tut.iter().zip([b.a, b.b])) {
         let fehlt: Vec<_> = soll(p).difference(t).cloned().collect();

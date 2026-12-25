@@ -171,7 +171,7 @@ impl Welt {
         self.bitten.iter().any(|b| b.stand == crate::wunsch::Stand::Offen && b.mensch == m.id) || self.meister_wartet().any(|x| x.mensch == m.id)
     }
     pub(crate) fn rufbar(m: &Mensch) -> bool {
-        m.tot.is_none() && !m.fort && m.traegt.is_none() && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
+        m.tot.is_none() && !m.fort && m.traegt.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
@@ -375,7 +375,7 @@ impl Welt {
             _ => 1,
         };
         // However quiet it is: they have to get some work done as well, on the first day most of all.
-        let genug = if nacht { 9 } else if tag == 0 { 2 } else { 5 };
+        let genug = if nacht { 9 } else if tag == 0 { 2 } else { 7 };
         if heute >= hoechstens && !self.zu_still() || heute >= genug {
             return Some("Tagesgrenze");
         }

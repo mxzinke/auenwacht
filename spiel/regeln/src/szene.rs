@@ -49,7 +49,7 @@ pub const BILDER: &[Bild] = &[
     // 3 A child and the store.
     Bild { zeit: (20.5, 0.5), wer: Wer::Kind, a: &[Renn(Lager), Tu(Suchen, 4.5), Tu(Essen, 8.), Tu(Aufschrecken, 1.2), Renn(Tuer)], ..B },
     // 4 The fence walks.
-    Bild { zeit: (22., 3.4), a: &[Geh(Beet2), Tu(Suchen, 4.5), Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Suchen, 3.), Tu(Strecken, 3.7), Geh(Tuer)], ..B },
+    Bild { zeit: (22., 5.), a: &[Geh(Beet2), Tu(Suchen, 4.5), Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Suchen, 3.), Tu(Strecken, 3.7), Geh(Tuer)], ..B },
     // 5 Counting somebody else's cabbages.
     Bild { zeit: (20., 1.), jahr: WARM, a: &[Geh(Beet2), Tu(Zeigen, 3.26), Tu(Suchen, 4.5), Tu(Zeigen, 3.26), Tu(Staunen, 2.5), Geh(Tuer)], ..B },
     // 6 Practises to dance.
@@ -63,7 +63,7 @@ pub const BILDER: &[Bild] = &[
     // 10 Two drink to a third.
     Bild { zeit: (19.8, 0.5), mit: Mit::Kollege, a: &[Geh(Taverne), Tu(Reden, 6.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Reden, 5.), Tu(Lachen, 1.84)], b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Lachen, 1.84), Tu(Trinken, 4.)], ..B },
     // 11 Runs from a shadow.
-    Bild { zeit: (21., 3.4), a: &[Geh(Brunnen), Tu(Stehen, 3.), Tu(Aufschrecken, 1.2), Renn(Tuer), Tu(Aufschrecken, 1.2), Tu(Klopfen, 2.5), Tu(Klopfen, 2.5)], ..B },
+    Bild { zeit: (21., 5.), a: &[Geh(Brunnen), Tu(Stehen, 3.), Tu(Aufschrecken, 1.2), Renn(Tuer), Tu(Aufschrecken, 1.2), Tu(Klopfen, 2.5), Tu(Klopfen, 2.5)], ..B },
     // 12 Water in the nightshirt.
     Bild { zeit: (3.4, 5.8), a: &[Geh(Brunnen), Tu(Frieren, 3.), Tu(Schoepfen, 9.), Tu(Heben, 1.2), Tu(Frieren, 3.), Geh(Tuer)], ..B },
     // 13 Late home.
@@ -75,13 +75,13 @@ pub const BILDER: &[Bild] = &[
     // 16 A race nobody asked for.
     Bild { zeit: (19.8, 23.4), mit: Mit::Nachbar, a: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Renn(Brunnen), Tu(Jubeln, 2.4)], b: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Tu(Strecken, 3.7)], ..B },
     // 17 Wakes the cock for a change.
-    Bild { zeit: (2.6, 4.8), a: &[Geh(Beet2), Tu(Rufen, 1.6), Tu(Stehen, 2.), Tu(Rufen, 1.6), Tu(Rufen, 1.6), Tu(Lachen, 1.84), Renn(Tuer)], ..B },
+    Bild { zeit: (2.6, 5.4), a: &[Geh(Beet2), Tu(Rufen, 1.6), Tu(Stehen, 2.), Tu(Rufen, 1.6), Tu(Rufen, 1.6), Tu(Lachen, 1.84), Renn(Tuer)], ..B },
     // 18 Sweeps before somebody else's door.
     Bild { zeit: (19.8, 23.4), a: &[Geh(Drueben), Tu(Fegen, 16.), Tu(Strecken, 3.7), Tu(Fegen, 8.), Geh(Tuer)], ..B },
     // 19 Nobody wants to be the first to go.
     Bild { zeit: (20.4, 0.8), mit: Mit::Nachbar, a: &[Geh(Brunnen), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 6.)], b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 8.)], ..B },
     // 20 Looks for the lantern.
-    Bild { zeit: (20.4, 3.8), a: &[Geh(Brunnen), Tu(Suchen, 4.5), Geh(Lager), Tu(Suchen, 4.5), Tu(Staunen, 2.5), Geh(Tuer)], ..B },
+    Bild { zeit: (20.4, 5.2), a: &[Geh(Brunnen), Tu(Suchen, 4.5), Geh(Lager), Tu(Suchen, 4.5), Tu(Staunen, 2.5), Geh(Tuer)], ..B },
     // 21 Two plan something big.
     Bild { zeit: (19.8, 23.), mit: Mit::Kollege, a: &[Geh(Burg), Tu(Zeigen, 3.26), Tu(Reden, 5.), Tu(Zeigen, 3.26), Tu(Reden, 6.), Tu(Lachen, 1.84)], b: &[Geh(Ihm), Tu(Reden, 4.), Tu(Zeigen, 3.26), Tu(Reden, 5.), Tu(Zeigen, 3.26)], ..B },
     // 22 The tongue and the winter.
@@ -126,6 +126,10 @@ impl Welt {
             let neu = |f: &u8| !self.szenen.iter().any(|s| s.0 == nr && s.1 == *f && s.2 + 16 > tag);
             arten.extend((0..FASSUNGEN).find(neu).map(|f| (nr, f)));
         }
+        // Every word has been heard this year: then it is only seen.
+        if arten.is_empty() {
+            arten = (0..BILDER.len() as u8).filter(|&nr| zwischen(h, BILDER[nr as usize].zeit) && BILDER[nr as usize].jahr[self.jahreszeit() as usize] && !self.szenen.iter().any(|s| s.0 == nr && s.2 + 4 > tag)).map(|nr| (nr, STILLE)).collect();
+        }
         while !arten.is_empty() {
             let (nr, f) = arten.swap_remove(self.zufall.unter(arten.len()));
             if self.szene_beginnt(nr, f, None) {
@@ -151,7 +155,7 @@ impl Welt {
         if self.szenen.len() > 90 {
             self.szenen.remove(0);
         }
-        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 100. });
+        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 140. });
         self.letzte_szene = self.zeit;
         self.anlass();
         if fassung != STILLE {
