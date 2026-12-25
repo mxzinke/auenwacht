@@ -37,7 +37,7 @@ pub use platz::VORPLATZ;
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
 pub use spuren::{Spur, spur};
 use werk::*;
-pub use zier::{Zier, ziere};
+pub use zier::{Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {

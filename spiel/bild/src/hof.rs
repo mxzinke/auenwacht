@@ -214,7 +214,14 @@ impl Hoefe {
             }
         }
         // Who is still on the way has no cross yet.
-        let zu = welt.graeber.iter().filter(|g| !g.offen).count();
+        let alter = |g: &regeln::welt::Grab| match welt.tag().saturating_sub(g.tag) {
+            0..3 => 0u8,
+            3..7 => 1,
+            7..12 => 2,
+            _ => 3,
+        };
+        // It is all made anew when one of the mounds has got a little greener.
+        let zu = welt.graeber.iter().filter(|g| !g.offen).map(|g| 4 + alter(g) as usize).sum::<usize>();
         if self.graeber.as_ref().map_or(0, |g| g.0) != zu {
             if let Some((_, mut k)) = self.graeber.take() {
                 k.queue_free();
@@ -224,6 +231,14 @@ impl Hoefe {
                 let t = lage(g.ort, welt.land.y(g.ort) - 0.03 * (i % 3) as f32, welt.bauten[0].dreh + 0.08 * ((i * 7 % 5) as f32 - 2.));
                 let b = self.stueck(Zier::Grabkreuz, i as u64);
                 dazu(&mut n, &b.nah, t);
+                // The mound lies on the slope as it is.
+                let von: Vec<usize> = n.iter().map(|x: &Netz| x.ort.len()).collect();
+                dazu(&mut n, &zimmerei::grabhuegel(alter(g), i as u64).nah, t);
+                for (k, x) in n.iter_mut().enumerate() {
+                    for p in &mut x.ort[von.get(k).copied().unwrap_or(0)..] {
+                        p[1] += welt.land.y([p[0], p[2]]) - t.origin.y;
+                    }
+                }
             }
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(&n, stoffe));

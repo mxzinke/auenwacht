@@ -736,6 +736,16 @@ impl Welt {
         }
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
     }
+    /// Older saves have graves in the middle of a boulder.
+    fn graeber_umbetten(&mut self) {
+        for i in 0..self.graeber.len() {
+            if !self.graeber[i].offen && self.land.ist_fels(self.graeber[i].ort)
+                && let Some(o) = self.grabplatz()
+            {
+                self.graeber[i].ort = o;
+            }
+        }
+    }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
         let faellig = std::mem::replace(&mut self.gelaende_neu, true);
@@ -751,6 +761,7 @@ impl Welt {
         }
         self.stuempfe_weg();
         self.land.baeche();
+        self.graeber_umbetten();
         self.land.eis_neu();
         self.land.strassen_nachtragen();
         let gemerkt = std::mem::take(&mut self.karte.kosten);
