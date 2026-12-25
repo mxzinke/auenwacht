@@ -902,7 +902,8 @@ impl Welt {
         let winterlich = matches!(self.jahreszeit(), 2 | 3);
         self.kerben[w as usize].unwrap_or(0) as u32
             + match w {
-                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm),
+                // Once a wall is spoken of, the first palings are put by before anybody draws the line.
+                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm) + if !self.ring.gibt_es && self.erlaubt(Mauer) { 24 } else { 0 },
                 Brennholz => h * if winterlich { 8 } else { 4 },
                 Bretter => 12 + h,
                 Stein => 14 + h / 2 + self.wehr_bedarf(Stein),
@@ -928,7 +929,7 @@ impl Welt {
         matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
     }
     /// Pieces of this good that building sites still wait for, with nothing on its way.
-    pub(crate) fn am_bau_fehlt(&self, w: Ware) -> u16 {
+    pub fn am_bau_fehlt(&self, w: Ware) -> u16 {
         self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && b.wehr.is_none()).map(|b| b.fehlt(w).saturating_sub(self.kommt(b.id, w))).sum()
     }
     /// Sites come before the saw: no trunk for boards nobody waits for while a house waits for the trunk.

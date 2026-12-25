@@ -1,5 +1,7 @@
 //! The rules of Auenwacht without any picture. The world moves in steps of a
 //! tenth of a second. Nothing appears or vanishes without somebody's work.
+mod alarm;
+pub mod wrack;
 pub mod abbruch;
 pub mod bauen;
 pub mod befehl;

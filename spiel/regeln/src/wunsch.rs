@@ -135,7 +135,7 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 35.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 45.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![
                 b("leute", leute, 60.),
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
@@ -164,7 +164,9 @@ impl Welt {
         if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
             self.geschichte.winter_ohne_not = true;
         }
-        if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
+        // A farm without a field is a dead end: what leans on the house just finished is asked for the same evening.
+        let anbau = REIHE.get(self.offen + 1).is_some_and(|a| a.plan().an.contains(&REIHE[self.offen]));
+        if (7..19).contains(&h) || (19..22).contains(&h) && (self.rang == Rang::Weiler || anbau) {
             self.wehr_einfuehren();
             self.naechstes_gewerk();
         }

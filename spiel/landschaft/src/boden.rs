@@ -190,6 +190,20 @@ impl Boden {
         berge(eltern, land, &s);
         s
     }
+    /// How deep the brook is at a corner. Rounded off over the corners around it: water knows no stairs.
+    fn nass(&self, x: usize, z: usize) -> f32 {
+        let ecke = |x: usize, z: usize| {
+            let i = z.min(N - 1) * N + x.min(N - 1);
+            [i, i.saturating_sub(1), i.saturating_sub(N), i.saturating_sub(N + 1)].into_iter().map(|j| self.daten[4 * j + 3]).filter(|w| *w < 190).max().unwrap_or(0) as f32 / 172.
+        };
+        let mut summe = 0.;
+        for (dz, a) in [(0, 1.), (1, 2.), (2, 1.)] {
+            for (dx, b) in [(0, 1.), (1, 2.), (2, 1.)] {
+                summe += a * b * ecke((x + dx).saturating_sub(1), (z + dz).saturating_sub(1));
+            }
+        }
+        (summe / 16. * 1.22).min(1.)
+    }
     fn baue(&mut self, land: &Land, nr: usize) {
         let (i, j) = (nr % BREITE * KACHEL, nr / BREITE * KACHEL);
         let mut boden = Netz::default();
@@ -201,20 +215,7 @@ impl Boden {
                 let h = land.hoehe[z * (N + 1) + x];
                 let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
                 let uv = Vector2::new(u, v);
-                let bach = if land.tal == 2 {
-                    let i = z.min(N - 1) * N + x.min(N - 1);
-                    [i, i.saturating_sub(1), i.saturating_sub(N), i.saturating_sub(N + 1)]
-                        .into_iter()
-                        .map(|j| {
-                            let wert = self.daten[4 * j + 3];
-                            if wert < 190 { wert } else { 0 }
-                        })
-                        .max()
-                        .unwrap() as f32
-                        / 172.
-                } else {
-                    0.
-                };
+                let bach = if land.tal == 2 { self.nass(x, z) } else { 0. };
                 let a = boden.punkt(Vector3::new(u, h, v), n, Color::from_rgb(bach, 0., 0.), uv);
                 wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, Color::WHITE, Vector2::new(h, 0.));
                 if x > i && z > j {

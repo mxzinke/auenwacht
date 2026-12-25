@@ -172,6 +172,8 @@ fn abends_stehen_karren_und_ochsen_im_stall() {
 #[test]
 fn auf_die_buehne_fuehrt_nur_die_treppe() {
     let mut w = dorf(9.);
+    // One square only: a second one finished in the middle of the feast would take the stage along.
+    w.bauten.retain(|b| b.art != Art::Marktplatz);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     while !(16.5..17.).contains(&w.stunde()) {
         w.schritt();
@@ -239,4 +241,55 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
         }
     }
     assert!(n > 0, "niemand bringt etwas");
+}
+/// Round a field and in at its gate: ox and wagon know the fence, not only the one who leads them.
+#[test]
+fn der_ochsenkarren_faehrt_nicht_durch_den_zaun() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let frei = |w: &Welt, o: Ort| (0..169).all(|k| w.karte_frei([o[0] + (k % 13) as f32 * 2. - 12., o[1] + (k / 13) as f32 * 2. - 12.]));
+    let o = (0..4000).map(|k| (k as f32 * 2.399, 20. + (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| frei(&w, o)).unwrap();
+    let id = w.stelle_hin(Art::Acker, o, 0.4);
+    w.schritt();
+    let [x, z] = Art::Acker.plan().mass.map(|l| l / 2.);
+    let b = w.bau(id).unwrap().clone();
+    // Tight round every corner, in at the gate and out again.
+    let weg = [[x + 1.2, z + 1.2], [x + 1.2, -z - 1.2], [-x - 1.2, -z - 1.2], [-x - 1.2, z + 1.2], [0., z + 2.], [0., 0.], [0., z + 2.], [x + 1.2, z + 1.2]].map(|p| b.welt(p));
+    let wer = w.leute.iter().find(|m| m.tauglich()).unwrap().id;
+    w.leute.retain(|m| m.id == wer);
+    let m = &mut w.leute[0];
+    (m.ort, m.drin, m.fuhre, m.blick, m.zug) = (weg[0], None, Fuhre::Ochse, b.dreh, None);
+    m.pfad.clear();
+    m.plan = weg.into_iter().map(Tun::Geh).collect();
+    m.plan.push_back(Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts));
+    let (mut tief, mut fuhr) = (0f32, 0);
+    for _ in 0..3000 {
+        w.schritt();
+        let m = &w.leute[0];
+        if m.plan.len() < 2 {
+            break;
+        }
+        fuhr += (m.tempo > 0.) as u32;
+        if let Some((was, _, t)) = w.gespann_steckt(m) {
+            assert_eq!(was, "Feldzaun");
+            tief = tief.max(t);
+        }
+    }
+    assert!(w.leute[0].plan.len() < 2 && fuhr > 200, "das Gespann kommt nicht an: {:?}", w.leute[0].plan);
+    assert!(tief < 0.3, "{tief:.2} m im Zaun");
+}
+
+/// Whoever let go of the rope leaves no team lying halfway between himself and his ox.
+#[test]
+fn ohne_seil_liegt_nichts_dazwischen() {
+    let mut w = Welt::neu(1);
+    let frei = |w: &Welt, o: Ort| (0..169).all(|k| w.karte_frei([o[0] + (k % 13) as f32 * 2. - 12., o[1] + (k / 13) as f32 * 2. - 12.]));
+    let o = (0..4000).map(|k| (k as f32 * 2.399, 20. + (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| frei(&w, o)).unwrap();
+    w.stelle_hin(Art::Wohnhaus, o, 0.);
+    w.schritt();
+    let m = &mut w.leute[0];
+    (m.ort, m.drin, m.fuhre) = ([o[0] - 8., o[1]], None, Fuhre::Ochse);
+    // Looking away from him, its shoulder 1.3 m further on: the middle lies in the living room.
+    m.zug = Some([[o[0] + 8., o[1]], [o[0] + 10.2, o[1]]]);
+    assert_eq!(w.gespann_steckt(&w.leute[0]), None);
 }

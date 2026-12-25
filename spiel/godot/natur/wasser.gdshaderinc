@@ -32,10 +32,20 @@ void fragment() {
 #endif
     float ring=0.;
     if (regen>.015) {
-        vec2 g=p*2.;
-        float k=texture(feld,floor(g)*.077).a;
-        float r=fract(t*2.35+k*43.);
-        ring=(1.-smoothstep(0.,.068,abs(length(fract(g)-.5)-r*.48)))*(1.-r)*regen;
+        // Every drop falls somewhere else: cells of two sizes, each drop with its own place, hour and reach.
+        for (int s=0; s<2; s++) {
+            vec2 g=(s==0?p:mat2(vec2(.79,.61),vec2(-.61,.79))*p)*(s==0?1.05:1.72)+float(s)*17.3;
+            vec2 z=floor(g);
+            vec3 w=fract(sin(vec3(dot(z,vec2(127.1,311.7)),dot(z,vec2(269.5,183.3)),dot(z,vec2(419.2,371.9))))*43758.5);
+            float takt=t*(1.3+w.x*.7)+w.z*9.;
+            float r=fract(takt);
+            // Each time round it lands elsewhere, and now and then not at all.
+            vec3 v=fract(w*vec3(1.,1.37,1.91)+floor(takt)*vec3(.618,.754,.569));
+            float weit=.16+.14*v.z;
+            vec2 o=vec2(weit)+(1.-2.*weit)*v.xy;
+            float d=length(fract(g)-o);
+            ring=max(ring,(1.-smoothstep(0.,.045,abs(d-r*weit)))*(1.-r)*(1.-r)*step(v.z,.35+.65*regen)*min(regen*1.4,1.)*(s==0?1.:.7));
+        }
 #ifdef EIS
         ring*=1.-eis.decke;
 #endif

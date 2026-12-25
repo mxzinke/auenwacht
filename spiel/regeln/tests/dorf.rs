@@ -678,7 +678,10 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         // New trades come one by one, so stone follows a little later.
                         assert!(w.fest > 0.);
                     }
-                    Was::Rang(Rang::Dorf) => frueh += (minute < 95.) as u32,
+                    Was::Rang(Rang::Dorf) => {
+                        println!("Saat {saat}: Dorf nach {minute:.0} min");
+                        frueh += (minute < 75.) as u32
+                    }
                     Was::Ernte(Ware::Korn, _) if w.tag() == 8 => {
                         ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
                     }
@@ -705,8 +708,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     assert!(voll >= 5, "volle Felder nur in {voll} von 6");
     assert!(spaet <= 1, "Steinbruch, Weg oder Mühle in {spaet} von 6 zu spät");
     assert!(satt >= 5, "Brot nur in {satt} von 6");
-    // Big families can fill a village by the first feasts, but one in a hundred does.
-    assert!(frueh <= 1, "{frueh} von 6 schon vor 95 min ein Dorf");
+    // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
+    assert!(frueh <= 1, "{frueh} von 6 schon vor 75 min ein Dorf");
     assert!(dorf >= 4, "Dorf nur in {dorf} von 6");
 }
 

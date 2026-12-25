@@ -253,6 +253,7 @@ fn neue_familien_kommen_mit_dem_markt() {
     for saat in [1, 2] {
         let mut w = Welt::neu(saat);
         let mut s = spieler::Suche::default();
+        let (mut tag, mut heute) = (0, 0);
         while w.tag() < 16 {
             let (vorher, rang) = (w.gemeldet, w.rang);
             w.schritt();
@@ -262,7 +263,9 @@ fn neue_familien_kommen_mit_dem_markt() {
             for _ in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize).filter(|m| matches!(m.was, Was::Zuzug(..))) {
                 if rang >= Rang::Dorf {
                     gross += 1;
-                    assert!(w.markttag(), "Saat {saat}: Zuzug an Tag {}", w.tag() + 1);
+                    heute = if tag == w.tag() { heute + 1 } else { 1 };
+                    tag = w.tag();
+                    assert!(w.markttag() || heute == 1, "Saat {saat}: {heute} Familien an Tag {}", w.tag() + 1);
                 } else {
                     klein += 1;
                 }

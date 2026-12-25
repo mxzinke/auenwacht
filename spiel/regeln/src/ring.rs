@@ -524,12 +524,19 @@ impl Welt {
             preis.iter().for_each(|&(w, n)| z.preis[w] += n);
             muehe += m;
         }
-        z.tage = Self::bautage(muehe, z.preis.summe());
+        z.tage = self.bautage(muehe, &z.preis);
         z
     }
-    /// Days for a handful of builders who also have other things to do.
-    fn bautage(muehe: f32, lasten: u16) -> f32 {
-        (muehe / 2.6 + lasten as f32 * 9.) / (0.42 * TAG)
+    /// Days for a handful of builders who also have other things to do. Whatever is not in store yet
+    /// has to be felled and broken first, some three a day for each pair of hands.
+    fn bautage(&self, muehe: f32, preis: &Vorrat) -> f32 {
+        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.42 * TAG);
+        let nachschub = |w: Ware, art: Art| {
+            let fehlt = (preis[w] as f32 - self.bestand(w) as f32).max(0.);
+            let haende: usize = self.bauten.iter().filter(|b| b.art == art).map(|b| self.haende(b.id)).sum();
+            fehlt / (3. * haende.max(2) as f32)
+        };
+        bau.max(nachschub(Ware::Stamm, Holzfaeller)).max(nachschub(Ware::Stein, Steinbruch))
     }
     pub fn neue_stufe(&self) -> u8 {
         self.wehrziel.min(1)
@@ -955,7 +962,8 @@ impl Welt {
             p.iter().for_each(|&(w, n)| v[w] += n);
             muehe += m;
         }
-        (v.summe() > 0).then(|| (ziel, v, Self::bautage(muehe, v.summe())))
+        let tage = self.bautage(muehe, &v);
+        (v.summe() > 0).then_some((ziel, v, tage))
     }
     pub(crate) fn ausbauen(&mut self) -> Result<(), Nein> {
         self.wehrziel = self.ausbau().ok_or(Nein::Gesperrt)?.0;
@@ -963,7 +971,7 @@ impl Welt {
     }
     /// Robbers are about who did not just come to steal quietly.
     pub fn alarm(&self) -> bool {
-        self.banden.iter().any(|b| b.lager.is_none() && !b.dieb && !b.flieht)
+        self.banden.iter().any(|b| b.stuermt())
     }
     /// Once a second: the next pieces are clad in stone, as many as the masons manage.
     pub(crate) fn wehr_sekunde(&mut self) {
@@ -1048,6 +1056,8 @@ impl Welt {
             if !offen {
                 let (s, c) = b.dreh.sin_cos();
                 let t = Torzu { ort: b.ort, sin: s, cos: c };
+                // The field right behind the leaves belongs to nobody: ask three steps further in.
+                let innen = if self.drinnen(b.welt([0., 3.])) { 1. } else { -1. };
                 for m in &self.leute {
                     if (m.ort[0] - b.ort[0]).abs() > 3. || (m.ort[1] - b.ort[1]).abs() > 3. || m.drin.is_some() || m.tot.is_some() || m.hoch > 0. {
                         continue;
@@ -1056,7 +1066,7 @@ impl Welt {
                     if x.abs() > 2.1 || z.abs() > 1.9 {
                         continue;
                     }
-                    let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && !self.drinnen(m.ort);
+                    let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && z * innen <= 0.;
                     // With a cart or an ox one cannot get to the wood: the watch sees who waits.
                     let klopft = (m.haltung == Haltung::Klopfen || m.fuhre != Fuhre::Hand && m.haltung == Haltung::Stehen) && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
                     // Nobody gets a leaf in the back.

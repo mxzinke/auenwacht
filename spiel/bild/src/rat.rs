@@ -129,7 +129,7 @@ fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
 pub fn baue(a: Art) -> Wunsch {
     Wunsch::Modus(crate::tafel::werkzeug(a))
 }
-fn neubau(a: Art, eilt: bool) -> Rat {
+pub fn neubau(a: Art, eilt: bool) -> Rat {
     Rat { text: texte::vogt(a).into(), warum: wofuer(a), was: hausbild(a), art: Some(a), tu: baue(a), eilt }
 }
 /// The first step out of a shortage: hands, a halted bench, a missing workshop, or the dealer.
@@ -279,6 +279,21 @@ fn essen_her(welt: &Welt) -> Option<Rat> {
         Some(Rat { text: format!("{wer} Für {ganz} Familien reicht das nicht. Bau noch einen!"), ..neubau(a, false) })
     }).or_else(|| abhilfe(welt, Ware::Kohl, 12, 0))
 }
+/// The axes are busy and still the sites wait, while others stand about: one more woodcutter.
+fn mehr_holz(welt: &Welt) -> Option<Rat> {
+    let fehlt = welt.am_bau_fehlt(Ware::Stamm);
+    let frei = welt.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+    let huetten = welt.bauten.iter().filter(|b| b.art == Art::Holzfaeller).count();
+    let besetzt = welt.bauten.iter().filter(|b| b.art == Art::Holzfaeller).all(|b| b.fertig() && !matches!(welt.lage(b.id), Lage::KeineHand | Lage::Steht | Lage::KeinBaum));
+    if fehlt < 2 || welt.bestand(Ware::Stamm) > 2 || frei < 5 || huetten == 0 || !besetzt || huetten > welt.einwohner() as usize / 16 {
+        return None;
+    }
+    let text = heute(welt, &["{f} Leute stehen herum, und am Bau fehlen {k} Stämme. Da fehlt keine Hand, da fehlt eine Axt. Noch ein Holzfäller!", "Am Bau warten sie auf {k} Stämme. Der Holzfäller hat auch nur zwei Arme, und einer davon schläft ein. Bau ihm Gesellschaft!"])
+        .replace("{f}", &frei.to_string())
+        .replace("{k}", &fehlt.to_string());
+    let art = if hat_platz(welt, Art::Holzfaeller) { Art::Holzfaeller } else { Art::Forsthuette };
+    Some(Rat { text, warum: warenbild(Ware::Stamm), ..neubau(art, false) })
+}
 /// Wood for the winter, while there is still time to split it.
 fn winterholz(welt: &Welt) -> Option<Rat> {
     use regeln::not::Vorsorge::*;
@@ -352,6 +367,9 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)) {
         return r;
     }
+    if let Some(r) = mehr_holz(welt) {
+        return r;
+    }
     // A site that waits for something nobody brings.
     for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe()) {
         if let Lage::WartetBau(w) = welt.lage(b.id)
@@ -412,6 +430,7 @@ pub fn rat(welt: &Welt) -> Rat {
     let leute = Wunsch::Blatt(Some(Blatt::Leute));
     // Another empty house brings nobody, as long as something keeps them away.
     let leer = welt.leere_haeuser();
+    let leeres = welt.bauten.iter().find(|b| b.art == Wohnhaus && b.fertig() && !welt.haushalte.iter().any(|h| h.haus == Some(b.id))).map(|b| b.id);
     let trueb = || welt.haushalte.iter().filter(|h| h.haus.is_some()).min_by(|a, b| a.laune.total_cmp(&b.laune));
     if (leer > 1 || leer > 0 && welt.zuzug_scheut().is_some()) && fehlt.as_ref().is_some_and(|b| b.was == "leute") {
         let frei = if leer == 1 { "Ein Haus steht leer".to_string() } else { format!("{leer} Häuser stehen leer") };
@@ -430,10 +449,21 @@ pub fn rat(welt: &Welt) -> Rat {
                 let tu = trueb().and_then(|h| h.haus).map_or(Wunsch::Blatt(Some(Blatt::Leute)), |b| Wunsch::Wahl(Wahl::Bau(b)));
                 rat(format!("{frei}. Wer hier vorbeikommt, sieht unsere Gesichter und geht weiter."), ("grund", "groll".into()), tu)
             }
-            None => rat(format!("{frei}. Neue Leute sind unterwegs. Sie müssen erst noch ihre Ziege einfangen."), ("lage", "wartet".into()), Wunsch::Blatt(Some(Blatt::Leute))),
+            None => rat(format!("{frei}. Neue Leute sind unterwegs. Sie müssen erst noch ihre Ziege einfangen."), ("lage", "wartet".into()), Wunsch::Wahl(Wahl::Bau(leeres.unwrap_or(0)))),
         };
     }
+    let wann = if welt.naechster_zuzug().0 == 0 { "Heute noch" } else { "Morgen früh" };
     let (text, warum, was, art, tu) = match (welt.naechster_rang(), fehlt) {
+        (r, Some(b)) if b.was == "leute" && leer == 1 => (
+            heute(welt, &["{w} kommt eine Familie, und ihr Haus ist gefegt. Bau gleich das nächste, sie hat bestimmt Verwandte.", "{w} zieht jemand ins neue Haus. Ich hab den Schlüssel. Ich hab ihn eben noch gehabt. Bau schon mal das nächste!", "{w} ist das leere Haus voll. Wir sind {i}, wir brauchen {s}. Also: noch eins!"])
+                .replace("{w}", wann)
+                .replace("{s}", &b.soll.to_string())
+                .replace("{i}", &b.ist.to_string()),
+            ("rang", schluessel(r.unwrap_or(welt.rang).name())),
+            hausbild(Wohnhaus),
+            Some(Wohnhaus),
+            baue(Wohnhaus),
+        ),
         (Some(r), Some(b)) => match b.was {
             "leute" => (
                 heute(welt, &["Für „{r}“ brauchen wir {s} Leute. Wir sind {i}. Ich hab die Hühner mal nicht mitgezählt.", "{i} Leute haben wir, {s} braucht „{r}“. Der Rest passt nirgends mehr hinein. Bau Häuser!", "Der Schreiber sagt, „{r}“ heißt erst, wer {s} Leute hat. Wir haben {i}. Er zählt mich nur einmal, hab ich gefragt."])
