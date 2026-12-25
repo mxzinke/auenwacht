@@ -75,8 +75,12 @@ impl Welt {
         }
         let Some(b) = self.bau(id).filter(|b| b.art != Burg) else { return Err(bauen::Nein::Gesperrt) };
         // What leans on a house that goes only stays together with it.
-        if let Some(h) = b.an.filter(|&h| b.abriss && self.bau(h).is_some_and(|h| h.abriss)) {
-            return self.abreissen(h);
+        if let Some(h) = b.an.filter(|_| b.abriss) {
+            match self.bau(h) {
+                Some(h) if h.abriss => return self.abreissen(h.id),
+                None => return Err(bauen::Nein::Gesperrt),
+                _ => {}
+            }
         }
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {

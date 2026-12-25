@@ -244,3 +244,22 @@ fn im_gedraenge_geht_niemand_durch_die_wand() {
     let da = ids.iter().filter(|&&i| w.leute[i].plan.len() == 1).count();
     assert!(da > ids.len() / 2, "only {da} of {} got past", ids.len());
 }
+
+#[test]
+fn was_an_einem_verschwundenen_haus_lehnt_laesst_sich_nicht_behalten() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.offen = 10;
+    let hof = w.stelle_hin(Art::Bauernhof, platz(&w, Art::Bauernhof), 0.);
+    let (ort, dreh) = w.anbauplaetze(Art::Acker)[0];
+    let feld = w.stelle_hin(Art::Acker, ort, dreh);
+    w.befehl(Befehl::Abriss(hof)).unwrap();
+    lauf(&mut w, BEDENKZEIT + 1.);
+    // The house is down first, on the field there is still something to clear.
+    let b = w.bau_mut(hof).unwrap();
+    (b.fortschritt, b.verbaut) = (0., Vorrat::default());
+    lauf(&mut w, 2.);
+    assert!(w.bau(hof).is_none());
+    w.befehl(Befehl::Abriss(feld)).unwrap_err();
+    assert!(w.bau(feld).unwrap().abriss);
+}
