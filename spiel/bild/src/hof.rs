@@ -139,9 +139,9 @@ impl Hoefe {
     fn stueck(&mut self, z: Zier, saat: u64) -> &zimmerei::Bau {
         self.bau.entry((z, saat % 3)).or_insert_with(|| ziere(z, saat % 3))
     }
-    fn paar(&self, k: &mut Gd<Node3D>, nah: &[Netz], fern: &[Netz], stoffe: &Stoffe) -> Vec<Gd<MeshInstance3D>> {
+    fn paar(&self, k: &mut Gd<Node3D>, nah: &[Netz], fern: &[Netz], stoffe: &Stoffe, grenze: f32) -> Vec<Gd<MeshInstance3D>> {
         let mut v = vec![];
-        for (n, von, bis) in [(nah, 0., FERN), (fern, FERN, 150.)] {
+        for (n, von, bis) in [(nah, 0., grenze), (fern, grenze, 150f32.max(4. * grenze))] {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(n, stoffe));
             sicht(&m, von, bis);
@@ -269,7 +269,7 @@ impl Hoefe {
             }
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
-            let (mut nah, mut fern, mut lichter) = (vec![], vec![], vec![]);
+            let (mut nah, mut fern, mut lichter, mut eigen) = (vec![], vec![], vec![], vec![]);
             for (i, s) in v.iter().enumerate() {
                 let z = zier(s.was);
                 // Long things follow the slope.
@@ -293,8 +293,13 @@ impl Hoefe {
                     Some(r) => self.rest(r, b.saat),
                     None => self.stueck(z, b.saat + i as u64 / 3),
                 };
-                dazu(&mut nah, &bau.nah, t);
-                dazu(&mut fern, &bau.fern, t);
+                if b.art == Art::Burg {
+                    // What belongs to the castle stands all over the village: each thing is far or near for itself.
+                    eigen.push((bau.nah.clone(), bau.fern.clone(), t, if s.was == Zeug::Kapellchen { 2. * FERN } else { FERN }));
+                } else {
+                    dazu(&mut nah, &bau.nah, t);
+                    dazu(&mut fern, &bau.fern, t);
+                }
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
             }
             for (s, t) in reste {
@@ -321,7 +326,13 @@ impl Hoefe {
             }
             let mut k = Node3D::new_alloc();
             k.set_transform(null);
-            let netze = self.paar(&mut k, &nah, &fern, stoffe);
+            let mut netze = self.paar(&mut k, &nah, &fern, stoffe, FERN);
+            for (nah, fern, t, grenze) in eigen {
+                let mut e = Node3D::new_alloc();
+                e.set_transform(t);
+                netze.extend(self.paar(&mut e, &nah, &fern, stoffe, grenze));
+                k.add_child(&e);
+            }
             let lampen = lichter.into_iter().map(|p| crate::formen::lampe(&mut k, p, 7.5, false)).collect();
             self.wurzel.add_child(&k);
             self.alle.insert(b.id, Hof { knoten: k, stand: neu, spur: abdruck, lampen, netze, licht: -1. });
@@ -336,7 +347,7 @@ impl Hoefe {
         let (nah, fern) = (bau.nah.clone(), bau.fern.clone());
         let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), Vector3::from_array(d.achse).normalized())).collect();
         let mut k = Node3D::new_alloc();
-        self.paar(&mut k, &nah, &fern, stoffe);
+        self.paar(&mut k, &nah, &fern, stoffe, FERN);
         let raeder = dreht
             .into_iter()
             .map(|(n, ort, achse)| {
