@@ -20,6 +20,10 @@ pub struct Kamera {
     gezogen: f32,
     pub zieht: bool,
     hebt: f32,
+    steigt: f32,
+    /// Where the eye was a moment ago and which way it goes, in metres a second.
+    vorher: Vector3,
+    eilt: Vector3,
     /// How far the wood opens before a spot under trees, 0 to 1.
     lichtung: f32,
     /// Seconds left of the flight into the valley.
@@ -45,7 +49,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -188,21 +192,47 @@ impl Kamera {
         let ziel = self.ziel(welt);
         let offen = welt.bauten.iter().find(|b| nah && self.ist.neig < 0.36 && b.art.werkplatz().is_some() && b.drin([ziel.x, ziel.z], 0.));
         let rand = if nah { 0.3 } else { 2.2 };
-        let hoch = (0..9)
-            .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
-            .map(|p| hindernis([p.x, p.z]))
-            .fold(0., f32::max);
+        if dt > 0. {
+            let v = (ort - self.vorher) / dt;
+            // A leap to another place is no movement.
+            let v = if v.length() > 260. { Vector3::ZERO } else { v.limit_length(Some(30.)) };
+            self.eilt += (v - self.eilt) * (1. - (-8. * dt).exp());
+        }
+        self.vorher = ort;
+        let hoch_ueber = |ort: Vector3| {
+            (0..9)
+                .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
+                .map(|p| hindernis([p.x, p.z]))
+                .fold(0., f32::max)
+        };
         // And high enough to see the spot one looks at.
-        let frei = (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {
-            let p = ort.lerp(ziel, t);
-            if offen.is_some_and(|b| b.drin([p.x, p.z], 0.4)) {
-                return h;
-            }
-            let d = dach([p.x, p.z]);
-            if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
-        });
-        let fehlt = if self.unterdach { 0. } else { (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.) };
-        self.hebt += (fehlt - self.hebt) * (1. - (-9. * dt).exp());
+        let frei = |ort: Vector3, ziel: Vector3| {
+            (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {
+                let p = ort.lerp(ziel, t);
+                if offen.is_some_and(|b| b.drin([p.x, p.z], 0.4)) {
+                    return h;
+                }
+                let d = dach([p.x, p.z]);
+                if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
+            })
+        };
+        // Close by the spot counts, from further off the calm of the picture: who is hidden there shows as an outline.
+        let steil = 1.1 - 0.4 * ((self.ist.weit - 10.) / 14.).clamp(0., 1.);
+        // Roofs begin at an edge: whoever moves climbs before it is reached.
+        let fehlt = if self.unterdach {
+            0.
+        } else {
+            [0., 0.22, 0.45].into_iter().filter(|&s| s == 0. || self.eilt.length() > 0.6).fold(0f32, |h, s| {
+                let weiter = Vector3::new(self.eilt.x, 0., self.eilt.z) * s;
+                h.max(hoch_ueber(ort + weiter) + 0.9 - ort.y).max(frei(ort + weiter, ziel + weiter).min(self.ist.weit * steil))
+            })
+        };
+        // A spring without a swing: it starts gently, and sinks slower than it climbs.
+        let w = if fehlt > self.hebt { 9. } else { 4. };
+        let (x, e) = (self.hebt - fehlt, (-w * dt).exp());
+        let u = (self.steigt + w * x) * dt;
+        self.steigt = (self.steigt - w * u) * e;
+        self.hebt = (fehlt + (x + u) * e).max(0.);
         // Trees around the spot, and those between it and the eye.
         let (s, c) = self.ist.dreh.sin_cos();
         let lang = self.ist.weit * self.ist.neig.cos() * 0.85;

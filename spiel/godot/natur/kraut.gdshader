@@ -15,6 +15,8 @@ varying flat int art;
 varying float reif;
 varying flat float rispe;
 varying flat float kohl;
+// Where a gust has just bowed the corn: +1 it shines, -1 it stands dark.
+varying float woge;
 // Twigs give way to a body and close behind it.
 vec2 weicht(vec2 p,vec2 wer){
     vec2 d=p-wer;
@@ -81,6 +83,8 @@ void vertex(){
         reif=smoothstep(.22,.37,jahresgang)*mix(.66,1.,COLOR.a);
     }
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
+    woge=0.;
+    if (art==2) woge=sin(TIME*1.5-dot(fuss.xz,vec2(.42,.30))+.9)*.65+.55*(textureLod(feld,fuss.xz*.031,0.).g-.5)*2.;
     ton=wiesenton(fuss.xz,g);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
@@ -104,10 +108,11 @@ void fragment(){
         c=mix(mix(c*.92,halb,rispe),ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
     } else if (art==2) {
         float w=dot(c,vec3(.45,.75,.2));
-        vec3 jung=mix(vec3(.115,.225,.034),vec3(.215,.315,.066),smoothstep(.2,.7,w))*w*1.9;
-        c=mix(jung,c*vec3(.80,.545,.235),reif);
+        vec3 jung=mix(vec3(.115,.225,.034),vec3(.215,.315,.066),smoothstep(.2,.7,w))*w*1.25;
+        c=mix(jung,c*vec3(.71,.475,.195),reif);
+        c*=1.+.17*woge;
         // Little light gets down between the stalks.
-        c*=mix(.24,1.10,smoothstep(1.,.52,fract(UV.y*4.)));
+        c*=mix(.20,1.16,smoothstep(.96,.44,fract(UV.y*4.)));
     }
     // Cabbage is blue green with pale ribs, not mint.
     c=mix(c,c*c*vec3(1.5,1.55,1.75)+c*vec3(.20,.26,.22),kohl);

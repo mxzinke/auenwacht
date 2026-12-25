@@ -56,7 +56,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 9] = [
+const ARTEN: [Art; 10] = [
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 5., ..art("funke", [1., 0.62, 0.2, 1.], 22, 0.55, 0.022, (1.6, 4.4), 55., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
@@ -67,6 +67,7 @@ const ARTEN: [Art; 9] = [
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     // A whole bucket at once.
     Art { nass: true, ..art("guss", [0.66, 0.79, 0.88, 0.6], 170, 0.62, 0.05, (1.3, 2.5), 9., -9.) },
+    art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
     Art { nass: true, ..art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.034, (0.9, 2.9), 34., -9.) },
 ];
 /// A round drop with a soft rim and a bright side.
@@ -266,7 +267,7 @@ impl Wirkung {
             }
             if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
                 let mut q = p + vor * 2.15;
-                if welt.land.y([q.x, q.z]) < 0. {
+                if welt.land.y([q.x, q.z]) < 0. && welt.eisdicke([q.x, q.z]) <= 0. {
                     q.y = 0.02;
                     self.spritze(q);
                 }
@@ -427,6 +428,7 @@ impl Wirkung {
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(1., 0.736), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
+                "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
                 "guss" => {

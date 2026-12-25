@@ -536,8 +536,8 @@ class Schwein(Fell):
         rosa = misch(c(204, 150, 130), c(238, 196, 172), 0.6 * k.s + 0.4 * rauschen(p, 12, 5))
         if self.jung:
             # Piglets of the old breeds wear stripes.
-            streif = stufe(0.42, 0.58, 0.5 + 0.5 * np.sin(np.arctan2(p[:, 1] - 0.45, abs(k.x) + 0.02) * 9.5 + 1.2 * (h - 0.5))) * (1 - k.kopf) * k.tag("rumpf", "hals")
-            hell = np.maximum(streif * 0.8, np.maximum(stufe(0.38, 0.30, k.y), 0))
+            streif = stufe(0.40, 0.80, 0.5 + 0.5 * np.sin(np.arctan2(p[:, 1] - 0.45, abs(k.x) + 0.02) * 9.5 + 1.2 * (h - 0.5))) * (1 - k.kopf) * k.tag("rumpf", "hals")
+            hell = np.maximum(streif * 0.55, np.maximum(stufe(0.38, 0.30, k.y), 0))
             f = misch(f, c(240, 206, 160) * (0.8 + 0.3 * k.s)[:, None], hell)
             return f, 1 - hell
         # A pale saddle over the shoulder, pale belly and snout.
@@ -828,12 +828,12 @@ class Katze(Fell):
         f = c(228, 218, 206) * (0.88 + 0.2 * rauschen(p, 16, 3))[:, None]
         # Tabby: rings on trunk, legs and tail, an M on the brow, lines on the cheeks.
         band = np.where(k.tag("rute") > 0.5, (p[:, 1] * 1.0 - p[:, 2] * 0.75) * 27, np.where(k.tag("bein") > 0.5, p[:, 1] * 40, p[:, 2] * 24 + abs(k.x) * 7 + 1.4 * (k.y - 0.2) * 7))
-        streif = stufe(0.48, 0.74, 0.5 + 0.5 * np.sin(2 * np.pi * (band + 1.5 * h))) * (1 - k.kopf) * stufe(0.165, 0.21, k.y + 0.05 * h + 0.06 * (k.tag("bein", "rute") > 0.5))
+        streif = stufe(0.44, 0.92, 0.5 + 0.5 * np.sin(2 * np.pi * (band + 2.6 * h))) * (1 - k.kopf) * stufe(0.165, 0.21, k.y + 0.05 * h + 0.06 * (k.tag("bein", "rute") > 0.5))
         rueck = stufe(0.014, 0.005, abs(k.x) + 0.02 * h) * k.tag("rumpf", "hals") * stufe(0.24, 0.255, k.y)
         stirn = k.kopf * stufe(0.40, 0.75, 0.5 + 0.5 * np.cos(2 * np.pi * abs(k.x) / 0.0155 + 0.6)) * stufe(0.008, 0.02, k.hz) * stufe(0.70, 0.60, k.tz)
         wange = k.kopf * stufe(0.45, 0.8, 0.5 + 0.5 * np.sin(k.hz * 420 + k.tz * 5)) * stufe(0.62, 0.5, k.tz) * stufe(0.033, 0.040, abs(k.x)) * 0.8
         dunkel = np.maximum.reduce([streif, rueck, stirn, wange])
-        f = f * misch(c(1, 1, 1), c(0.36, 0.32, 0.30), dunkel * 0.9)
+        f = f * misch(c(1, 1, 1), c(0.60, 0.54, 0.49), dunkel * 0.85)
         brust = stufe(0.036, 0.020, abs(k.x) + 0.07 * h) * k.tag("rumpf", "hals") * stufe(0.095, 0.135, k.zz) * stufe(0.285, 0.26, k.y)
         bauch = stufe(0.165, 0.152, k.y + 0.05 * h) * k.tag("rumpf", "hals")
         socke = stufe(0.036, 0.026, k.y + 0.04 * h) * k.tag("bein", "pfote")

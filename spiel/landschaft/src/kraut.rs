@@ -18,6 +18,7 @@ struct Gruppe {
     mitte: Vector3,
     anzeigen: Gd<MultiMesh>,
     daten: PackedFloat32Array,
+    seerosen: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -26,6 +27,7 @@ struct Beet {
     gruppen: Vec<Gruppe>,
 }
 pub struct Kraut {
+    frost: bool,
     gruppen: Vec<Gruppe>,
     beete: Vec<Beet>,
     /// Plots that still wait to be planted, a few in every picture.
@@ -107,8 +109,16 @@ fn form(art: usize) -> Netz {
         MOHN => kreuz(&mut n, feld::MOHN, 2, 0.78, 0.70, hell),
         GRAS => kreuz(&mut n, feld::GRAS, 2, 1.05, 0.84, hell),
         RISPEN => kreuz(&mut n, feld::RISPEN, 2, 1.10, 1.08, hell),
-        KORN => kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, hell),
-        JUNGKORN => kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, Color::from_rgba(1., 1., 1., 0.)),
+        KORN | JUNGKORN => {
+            let ton = if art == KORN { hell } else { Color::from_rgba(1., 1., 1., 0.) };
+            kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, ton);
+            // Heavy ears bow over: seen from above they close the field, where upright stalks are thin lines.
+            // They all lean along the furrow, so the rows stay apart.
+            for (h, seit) in [(0.34, 0.10), (0.20, -0.09)] {
+                let auf = y * 0.52 + z * 0.80 + x * seit;
+                karte(&mut n, feld::AEHREN, y * h + auf * 0.40 - z * 0.22 + x * seit, x * 0.58, auf, y, ton);
+            }
+        }
         SCHILF => kreuz(&mut n, feld::SCHILF, 3, 1.15, 1.45, hell),
         FARN => {
             for i in 0..3 {
@@ -171,7 +181,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
     let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -384,7 +394,9 @@ impl Kraut {
                         GRAS | RISPEN => 90.,
                         _ => 78.,
                     };
+                    let vorher = gruppen.len();
                     pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, bis);
+                    gruppen[vorher..].iter_mut().for_each(|g| g.seerosen = a == SEEROSE);
                 }
             }
         }
@@ -405,7 +417,17 @@ impl Kraut {
             pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 105.);
         }
         boden.flaechen(&[], &[]);
-        Self { feld, buendel, beete: vec![], offen: vec![], gruppen }
+        Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false }
+    }
+    /// Water lilies go down with the ice and come up again once it is gone.
+    pub fn frost(&mut self, eis: f32) {
+        let weg = if self.frost { eis > 0. } else { eis > 6. };
+        if weg != self.frost {
+            self.frost = weg;
+            for g in self.gruppen.iter_mut().filter(|g| g.seerosen) {
+                g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+            }
+        }
     }
     pub fn ebnen(&mut self, land: &Land, a: &crate::boden::Aenderung) {
         for g in self.gruppen.iter_mut().chain(self.beete.iter_mut().flat_map(|b| &mut b.gruppen)) {
@@ -528,9 +550,9 @@ impl Kraut {
                 let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
                 let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
                 // Corn stands along the furrows, so the rows also read from above.
-                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.38, 0.38) + if z.zahl() < 0.5 { std::f32::consts::PI } else { 0. } };
+                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.24, 0.24) };
                 orte.push(halm(p, dreht, if art == KOHL { k } else { 1. }, k));
-                b += schritt;
+                b += schritt * z.zwischen(0.82, 1.18);
             }
         }
         pflanze(gruppen, feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);

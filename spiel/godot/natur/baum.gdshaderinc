@@ -60,7 +60,7 @@ float weicht(vec3 fuss,vec3 oben,mat4 blick,float m){
     float r=.10+.38*lichtung;
     f=max(f,vorn*(1.-smoothstep(r,r+.24,length(d*vec2(.75,1.)))));
     // Whatever would hang right before the lens.
-    return max(f,1.-smoothstep(.20,.42,tiefe));
+    return max(f,1.-smoothstep(.20,.62,tiefe));
 }
 void vertex() {
     vec3 fuss = MODEL_MATRIX[3].xyz;
@@ -79,7 +79,7 @@ void vertex() {
     f=max(f,planung*.55);
     offen=smoothstep(0.,.34,(1.-f/.76)*1.34-los);
     // The bare trunk goes at one stroke, or half a trunk would stand about as a stump.
-    stamm=1.-.98*smoothstep(.71,.78,f);
+    stamm=1.-.98*smoothstep(.60,.80,f);
 #endif
     // First the new leaves unfold, then the old ones close.
     if (schnitt>0.) offen*=smoothstep(0.,.3,(2.-2.*schnitt)*1.3-los);

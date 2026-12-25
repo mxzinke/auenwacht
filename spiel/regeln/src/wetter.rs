@@ -26,3 +26,38 @@ pub fn nass(zeit: f64) -> f32 {
     let jahr = (tage / (JAHRESZEIT as f64 * 4.)).fract() as f32;
     feucht((tage * 24.) as f32) * (1. - winter(jahr))
 }
+/// Ice on a quiet bay: centimetres, and how much of it the thaw has eaten, 0 to 1.
+#[derive(Clone, Copy, Default, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Eis {
+    pub dick: f32,
+    pub tau: f32,
+}
+/// Frost adds up hour by hour. The first centimetres come quickly, under thick ice the water hardly notices the cold.
+/// Clear nights count more than snow clouds and noon. Like the mud it follows from the clock alone.
+pub fn eis(zeit: f64) -> Eis {
+    let jahr = JAHRESZEIT as f64 * 4. * 24.;
+    let jetzt = zeit / TAG as f64 * 24.;
+    let h = jetzt.rem_euclid(jahr);
+    let ab = 0.742 * jahr;
+    let seit = if h >= ab {
+        h - ab
+    } else if h < 40. && jetzt >= jahr {
+        h + jahr - ab
+    } else {
+        return Eis::default();
+    };
+    let (mut frost, mut weg) = (0f32, 0f32);
+    for i in 0..seit.ceil() as u32 {
+        let teil = (seit - i as f64).min(1.) as f32;
+        let t = jetzt - seit + i as f64 + 0.5;
+        let j = (t / jahr).fract() as f32;
+        let kalt = winter(j);
+        let mittag = ((t % 24. - 14.) as f32 * std::f32::consts::TAU / 24.).cos();
+        frost += teil * kalt * (1. - 0.3 * mittag) * (1. - 0.4 * front(t as f32));
+        if !(0.2..0.9).contains(&j) {
+            weg += teil * (1. - kalt) * 0.62 * (1. + 0.5 * mittag);
+        }
+    }
+    let ganz = (8.5 * frost).sqrt();
+    if weg >= ganz { Eis::default() } else { Eis { dick: ganz - weg, tau: weg / ganz } }
+}

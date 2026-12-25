@@ -5,6 +5,7 @@
 mod aufbau;
 mod blickfeld;
 mod beobachten;
+mod eisloch;
 mod formen;
 mod haeuser;
 mod hof;
@@ -62,6 +63,7 @@ struct Teile {
     leute: leute::Leute,
     tiere: tiere::Tiere,
     hoefe: hof::Hoefe,
+    eisloecher: eisloch::Eisloecher,
     aufbau: aufbau::Aufbauten,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
@@ -628,6 +630,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
+        t.eisloecher.zeige(&self.welt);
         t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
         drop(p);
         let p = profil::teil("Zeichen");
@@ -804,6 +807,7 @@ impl Spiel {
             leute: leute::Leute::neu(&mut b),
             tiere: tiere::Tiere::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
+            eisloecher: eisloch::Eisloecher::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
@@ -2443,6 +2447,7 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            self.welt.eis = regeln::wetter::eis(self.welt.zeit);
             if let Some(t) = &mut self.teile {
                 t.leute.neu_ankleiden();
             }

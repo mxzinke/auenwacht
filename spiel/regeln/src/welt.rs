@@ -307,6 +307,11 @@ pub struct Welt {
     /// How wet the ground is, 0 to 1.
     #[serde(default = "trocken")]
     pub nass: f32,
+    /// On a quiet bay. How thick it is elsewhere, eisdicke knows.
+    #[serde(default)]
+    pub eis: crate::wetter::Eis,
+    #[serde(default)]
+    pub bahn: Option<crate::eis::Bahn>,
     #[serde(default)]
     pub(crate) bruecken: Vec<crate::strasse::Bruecke>,
     /// The main street as it should run, and how much of it is firm.
@@ -543,6 +548,8 @@ impl Welt {
             waende_neu: true,
             gestelle: vec![],
             nass: -1.,
+            eis: Default::default(),
+            bahn: None,
             bruecken: vec![],
             hauptweg: Default::default(),
             baenke: None,
@@ -653,6 +660,7 @@ impl Welt {
         }
         self.stuempfe_weg();
         self.land.baeche();
+        self.land.eis_neu();
         self.land.strassen_nachtragen();
         let gemerkt = std::mem::take(&mut self.karte.kosten);
         self.gestelle_pruefen();
@@ -1109,6 +1117,7 @@ impl Welt {
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
             self.nass = crate::wetter::nass(self.zeit);
+            self.eis_sekunde(takt);
             self.verteile_arbeit();
             self.fertige_melden();
             self.ausliefern();
