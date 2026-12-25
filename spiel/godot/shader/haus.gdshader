@@ -88,12 +88,16 @@ void fragment() {
 		vec3 eigen=mix(vec3(1.),brand_eigen,COLOR.b>=COLOR.r ? .3 : uv.z==5. ? .4 : 1.);
 		float wetter=texture(bild,vec3(ort.xz*.045+ort.y*.05+eigen.gb,2.)).r;
 		farbe*=eigen*mix(vec3(.80,.84,.90),vec3(1.16,1.13,1.04),smoothstep(.25,.75,wetter));
+		// The moon takes the colour out of blue tiles, else they glow among the red ones that go black.
+		if (COLOR.b>COLOR.r) farbe=mix(farbe,dot(farbe,vec3(.3,.45,.25))*vec3(.86,.93,1.06),.7*(1.-tageslicht));
 	}
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
 	float frei = step(schirm, ort.y)*step(.475,COLOR.a), feucht = nass * frei;
 	float weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
+	// On turf it holds where a board has long let it slide.
+	if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 	// Snow also bridges the short risers between the courses of a roof.
 	if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
 	if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
@@ -101,15 +105,16 @@ void fragment() {
 		float naht=smoothstep(.15,.256,UV2.y-uv.z);
 		float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
 		float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
-		weiss*=1.-.8*kamin.y*(1.-smoothstep(.34,.8,dist));
+		// Around a warm chimney it lies thinner, but no bare circle of clay shines out of the white.
+		weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 		// Under a closed cover there is no rime to work out.
 		if (schnee<.98) {
 			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
 			// Spread evenly over red clay it would only turn the roof lilac.
-			// From afar the patches carry it, else every roof turns into a striped awning.
+			// The patches carry it, near and far: a lip that decides alone turns every roof into a striped awning.
 			float fern=smoothstep(26.,75.,-VERTEX.z);
-			float sitz=mix(.34,.17,fern)*smoothstep(.12,.25,UV2.y-uv.z)+.17*luv+mix(.33,.54,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.16*drift;
+			float sitz=mix(.12,.05,fern)*smoothstep(.12,.25,UV2.y-uv.z)+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
 			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
 			// White or clay, seldom anything between: half covered, a red roof goes lilac.
 			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
