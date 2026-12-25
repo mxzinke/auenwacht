@@ -348,6 +348,7 @@ pub fn zinnen(w: &mut Werk, f: f32, m: V, r: f32, n: usize) {
 pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
     let (r, hoch) = (b * 0.5, h - b * 0.5);
     let m = p + Y * hoch;
+    w.loch(p + Z * 0.004, r, hoch);
     w.tafel(0.936, Glas, FENSTER, p + V(0., hoch * 0.5, 0.02), X * r, Y * (hoch * 0.5));
     if !w.nah {
         return;

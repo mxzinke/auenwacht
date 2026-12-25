@@ -22,12 +22,12 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.05, 5.3, KAPPE]), n);
     // Where the plaster has come off, the wall shows.
     turm::buckel_offen(w, 0.43, o, wand, 4.7, 6.2, 9, 0.3);
-    // The door stands in a straight doorcase.
-    w.block(0.2, Bruchstein, SAND, V(0., 1.06, 2.8), V(2.12, 3.72, 0.7));
-    w.balken(0.22, Erde, WERKSTEIN, V(0., 3.04, 2.6), V(0., 2.93, 3.3), 0.13, 2.3);
-    burg::bogen(w, Z * 3.15 + Y * 0.06, 0.74, 1.8, true);
+    // The door stands in a straight doorcase, further out than the foot of the wall.
+    w.block(0.2, Bruchstein, SAND, V(0., 1.06, 2.96), V(2.12, 3.72, 1.));
+    w.balken(0.22, Erde, WERKSTEIN, V(0., 3.07, 2.6), V(0., 2.93, 3.6), 0.13, 2.3);
+    burg::bogen(w, Z * 3.46 + Y * 0.06, 0.74, 1.8, true);
     for i in 0..2 {
-        w.block(0.177, Erde, WERKSTEIN * 0.9, V(0., 0.05 * i as f32 - 0.36, 3.62 - 0.3 * i as f32), V(2.3 - 0.2 * i as f32, 0.88 + 0.06 * i as f32, 0.6));
+        w.block(0.177, Erde, WERKSTEIN * 0.9, V(0., 0.05 * i as f32 - 0.36, 3.84 - 0.3 * i as f32), V(2.3 - 0.2 * i as f32, 0.88 + 0.06 * i as f32, 0.6));
     }
     galerie(w);
     for (a, y) in [(FRAC_PI_2, 1.5), (PI, 1.5), (-FRAC_PI_2, 1.5)] {
@@ -44,7 +44,7 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     rutsche(w);
     bau.platz("korn", V(-1.565, 0., 2.981), 0.);
     bau.platz("mehl", V(1.565, 0., 2.981), 0.);
-    dorf::lampe(w, bau, V(1.036, 2.277, 3.58));
+    dorf::lampe(w, bau, V(1.036, 2.277, 3.88));
 }
 
 /// The round walk the miller sets his sails from.
