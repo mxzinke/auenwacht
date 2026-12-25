@@ -54,12 +54,12 @@ impl Welt {
     pub(crate) fn ruecker(&self, ausser: u32) -> bool {
         self.dorf().filter(|m| m.id != ausser && m.tauglich() && m.arbeit.is_none()).count() >= 4
     }
-    /// Trunks from a far wood, while the village is short of them.
+    /// Trunks from a far wood, while the village is short of them. No cart goes that far for a single one.
     pub(crate) fn holzruecken(&self, m: &Mensch, last: u16, p: &mut VecDeque<Tun>) -> bool {
         if self.bestand(Stamm) >= self.ziel(Stamm) {
             return false;
         }
-        let da = |d: &&crate::Ding| d.ware == Stamm && d.menge > d.verplant && self.weit_im_wald(d.ort);
+        let da = |d: &&crate::Ding| d.ware == Stamm && d.menge >= d.verplant + if last > Stamm.last() { 2 * Stamm.last() } else { 1 } && self.weit_im_wald(d.ort);
         let Some(d) = self.dinge.iter().filter(da).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) else { return false };
         self.schaffe(m, Stelle::Ding(d.id), d.ort, Stamm, d.menge - d.verplant, Some(last), p)
     }

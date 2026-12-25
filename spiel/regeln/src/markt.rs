@@ -652,7 +652,7 @@ impl Welt {
             return Some((self.tag(), h.gast));
         }
         // Whoever has set out has set out, an order this morning changes nothing.
-        let heute = self.tag() + (self.stunde() >= LOS as f32) as u32;
+        let heute = self.tag() + (self.stunde() >= if self.anreise.is_empty() { 9. } else { LOS as f32 }) as u32;
         if heute > self.tag() && self.stunde() < 9. && self.markttag() {
             if let Some(g) = self.anreise.iter().map(|a| a.0).find(|g| g.bringt().iter().any(|x| x.0 == w)) {
                 return Some((self.tag(), g));

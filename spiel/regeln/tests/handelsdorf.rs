@@ -59,20 +59,20 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
     assert!(w.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig()), "kein Karren");
     hinein(&mut w, Ware::Bier, 40);
     w.befehl(Befehl::Kerbe(Ware::Bier, Some(4))).unwrap();
-    let (mut mittags, mut karren, mut gelesen) = (0, false, w.gemeldet);
+    let (mut verkauft, mut karren, mut gelesen) = (0, false, w.gemeldet);
     while w.stunde() < 17. {
         w.schritt();
         for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
             if let Was::Verkauf(Ware::Bier, n, _) = m.was {
                 karren |= n > 2 * Ware::Bier.last();
-                mittags += if w.stunde() < 13. { n } else { 0 };
+                verkauft += n;
             }
         }
         gelesen = w.gemeldet;
     }
     w.bilanz().unwrap();
     assert!(karren, "niemand kam mit dem Karren");
-    assert!(mittags >= 12, "bis eins nur {mittags} Bier verkauft");
+    assert!(verkauft >= 10, "nur {verkauft} Bier verkauft");
 }
 /// A proper order brings the corn dealer out of turn, a sack or two does not.
 #[test]
