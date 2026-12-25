@@ -297,8 +297,6 @@ impl Kraut {
                             (STEIN, z.zwischen(0.14, 0.62))
                         } else if wurf < 0.12 {
                             (GRAS, z.zwischen(0.45, 0.85))
-                        } else if wurf < 0.13 {
-                            (BUSCH, z.zwischen(0.5, 0.9))
                         } else {
                             continue;
                         }
@@ -318,20 +316,19 @@ impl Kraut {
                             (HOLZ, z.zwischen(0.62, 1.31))
                         } else if wurf < 0.085 {
                             (FARN, z.zwischen(0.62, 1.25))
-                        } else if wurf < 0.099 {
-                            (BUSCH, z.zwischen(0.55, 1.1))
-                        } else if wurf < 0.105 {
+                        } else if (0.099..0.105).contains(&wurf) {
                             (if insel > 0.5 { FELS } else { STEIN }, z.zwischen(0.35, 0.9))
                         } else {
                             continue;
                         }
                     } else if wald > 0.10 && wurf < 0.055 {
-                        // The edge of the wood is a hem of bushes and fern.
-                        if wurf < 0.030 { (BUSCH, z.zwischen(0.7, 1.55)) } else { (FARN, z.zwischen(0.6, 1.1)) }
+                        // The edge of the wood is a hem of fern, and of the bushes that the rules put there.
+                        if wurf < 0.030 {
+                            continue;
+                        }
+                        (FARN, z.zwischen(0.6, 1.1))
                     } else if wurf < 0.0018 && insel > 0.55 {
                         (if insel > 0.68 { FELS } else { BLOCK }, z.zwischen(0.7, 1.7))
-                    } else if wurf < 0.0060 && insel > 0.5 {
-                        (BUSCH, z.zwischen(0.7, 1.45))
                     } else if land.tal == 2 && y > 4. && wurf < 0.02 && insel > 0.37 {
                         (STEIN, z.zwischen(0.12, 0.72))
                     } else if wurf < 0.46 * blume {
@@ -355,17 +352,7 @@ impl Kraut {
                             }
                         }
                     }
-                    if art == BUSCH {
-                        for _ in 0..2 {
-                            let q = pos + radial(z.zahl() * TAU) * k * z.zwischen(0.8, 1.3);
-                            let q = ort(land, [q.x, q.z]);
-                            let r = k * z.zwischen(0.45, 0.8);
-                            orte[BUSCH].push(halm(q, z.zahl() * TAU, r, r));
-                            boden.abdunkeln(q, r * 1.05, 0.52);
-                        }
-                    }
                     match art {
-                        BUSCH => boden.abdunkeln(pos, k * 1.15, 0.60),
                         STEIN | FELS | BLOCK => boden.abdunkeln(pos, k * 1.30, 0.62),
                         FARN | SCHILF => boden.abdunkeln(pos, k * 0.45, 0.25),
                         _ => (),
@@ -405,26 +392,13 @@ impl Kraut {
                         boden.abdunkeln(q, k * 1.25, 0.6);
                     }
                 }
-                // Broken field boundaries follow the contours between the ponds.
-                if land.tal == 1 {
-                    for l in 0..15 {
-                        let u = x + l as f32 * (16. / 15.);
-                        let w = v + 8. + (u * 0.093 + v).sin() * 2.2 + v.sin() * 2.35 + z.zwischen(-0.6, 0.6);
-                        let q = ort(land, [u, w]);
-                        if q.y < 0.8 || q.y > 4.7 || land.ist_fels([u, w]) || rauschen(u * 0.083, v, 336) < 0.60 {
-                            continue;
-                        }
-                        let k = z.zwischen(0.55, 1.45);
-                        orte[BUSCH].push(halm(q, z.zahl() * TAU, k, k * z.zwischen(0.9, 1.3)));
-                        boden.abdunkeln(q, k, 0.5);
-                        for _ in 0..3 {
-                            let p = ort(land, [u + z.zahl(), w + z.zwischen(-1.3, 1.3)]);
-                            orte[if z.zahl() < 0.6 { GRAS } else { WEISS }].push(halm(p, z.zahl() * TAU, k * 0.7, k * 0.7));
-                        }
-                    }
+                for b in land.buesche.iter().filter(|b| b.0[0] >= x && b.0[0] < x + 16. && b.0[1] >= v && b.0[1] < v + 16.) {
+                    let &regeln::dickicht::Busch(p, k, hoch, dreh) = b;
+                    orte[BUSCH].push(halm(ort(land, p), dreh, k, k * hoch));
+                    boden.abdunkeln(ort(land, p), k * 1.1, 0.56);
                 }
                 // Nobody pitches a tent among boulders.
-                for a in [FELS, BLOCK, STEIN, BUSCH] {
+                for a in [FELS, BLOCK, STEIN] {
                     orte[a].retain(|t| lager.iter().all(|&l| regeln::abstand(l, [t.origin.x, t.origin.z]) > 6.5 + t.basis.col_a().length()));
                 }
                 for (a, liste) in orte.iter().enumerate() {

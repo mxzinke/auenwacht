@@ -201,7 +201,11 @@ fn waehrend_der_belagerung_geschieht_immer_etwas() {
 /// The baker who took a spear and fell is missing at the oven, and at home.
 #[test]
 fn faellt_der_baecker_bleibt_der_ofen_kalt() {
-    let mut w = dorf(3, None, 1, 14.);
+    assert!((3..12).any(der_baecker_faellt), "er lebt noch");
+}
+/// False if the dice let him limp home.
+fn der_baecker_faellt(saat: u64) -> bool {
+    let mut w = dorf(saat, None, 1, 14.);
     // Children only besides: with idle hands about, one of them would take over.
     let alt = w.leute.iter().find(|m| w.ist_wache(m)).unwrap().id;
     w.leute.retain(|m| m.id == alt || m.wer == Wer::Kind);
@@ -225,7 +229,9 @@ fn faellt_der_baecker_bleibt_der_ofen_kalt() {
             m.leben = 0.01;
         }
     }
-    assert!(w.wer(id).is_none_or(|m| m.tot.is_some()), "er lebt noch");
+    if w.wer(id).is_some_and(|m| m.tot.is_none()) {
+        return false;
+    }
     w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
     for _ in 0..(TAG * 10.) as usize {
         w.schritt();
@@ -236,4 +242,5 @@ fn faellt_der_baecker_bleibt_der_ofen_kalt() {
     assert!(!w.graeber.is_empty());
     assert!(w.haushalt(heim).is_none_or(|h| h.trauer > 0.), "daheim trauert niemand");
     w.bilanz().unwrap();
+    true
 }

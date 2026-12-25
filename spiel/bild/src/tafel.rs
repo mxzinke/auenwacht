@@ -1,7 +1,7 @@
 //! Everything drawn over the village: shelf, sundial, build bar, panels.
 //! Buttons only leave wishes; the game picks them up in the same picture.
 use crate::formen::lade;
-use crate::rat::{self, hausbild, warenbild};
+use crate::rat;
 use crate::strecke::Angebot;
 use crate::texte;
 use crate::zettel::{Zettel, Zettelknopf};

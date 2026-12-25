@@ -252,6 +252,13 @@ impl Welt {
         let ort = self.bauten[0].tuer();
         self.melde(Was::Neu(Mauer), ort);
     }
+    /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
+    pub(crate) fn andere_haelfte(&mut self, art: Art) {
+        let folgt = REIHE[self.offen] == art && self.offen + 1 < self.rang.reicht() && REIHE[self.offen + 1].plan().an.contains(&art);
+        if self.gefuehrt && folgt {
+            self.oeffne();
+        }
+    }
     fn oeffne(&mut self) {
         self.offen += 1;
         // Whoever has a wall has its gate, and perhaps had both already.
@@ -267,7 +274,8 @@ impl Welt {
     }
     pub(crate) fn meister_fuer(&self, art: Art) -> Option<Meister> {
         self.dorf()
-            .filter(|m| m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
+            // Whoever is just taking his step has left an empty place in the list.
+            .filter(|m| m.id != 0 && m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
             .filter(|m| !self.meister.iter().any(|x| x.mensch == m.id))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             // Those without a trade have the better reason.
