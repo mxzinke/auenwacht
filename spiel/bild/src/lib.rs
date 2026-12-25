@@ -183,6 +183,8 @@ struct Spiel {
     mahnuhr: f32,
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
+    /// The town behind the title is not the player's.
+    schaustadt: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
     klick_um: Option<(std::time::Instant, f64)>,
     /// The wood thins out while something is planned: 0 to 1.
@@ -207,6 +209,8 @@ struct Bild {
     zeiten: Vec<f64>,
     cpu: Vec<f64>,
 }
+/// Over the roofs up to the castle, in the last sun.
+const TITELBLICK: kamera::Blick = kamera::Blick { x: -4., z: 0., weit: 60., dreh: 0.52, neig: 0.3 };
 fn stand_pfad(i: u32) -> String {
     format!("user://dorf-{i}.json")
 }
@@ -423,6 +427,7 @@ impl INode3D for Spiel {
             grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
             mahnuhr: 0.,
             sicher: None,
+            schaustadt: false,
             klick_um: None,
             tafel_ms: 0.,
             planung: 0.,
@@ -453,7 +458,7 @@ impl INode3D for Spiel {
         if nach("--saat").or(nach("--stand")).or(nach("--spur")).or(nach("--bild")).is_none() || args.iter().any(|a| a == "--titel") {
             let text = FileAccess::get_file_as_string("res://titel.json").to_string();
             match Welt::laden(&text) {
-                Ok(w) => self.welt = w,
+                Ok(w) => (self.welt, self.schaustadt) = (w, true),
                 Err(e) => godot_warn!("{e}"),
             }
         }
@@ -475,7 +480,7 @@ impl INode3D for Spiel {
         self.buehne();
         if self.blatt == Some(Blatt::Titel) {
             let t = self.teile.as_mut().unwrap();
-            t.kamera.soll = kamera::Blick { x: 0., z: -6., weit: 42., dreh: 3.3, neig: 0.42 };
+            t.kamera.soll = TITELBLICK;
             t.kamera.ist = t.kamera.soll;
         }
         self.los_ms = Time::singleton().get_ticks_msec();
@@ -600,8 +605,14 @@ impl INode3D for Spiel {
         let p = profil::teil("Kamera");
         self.neuigkeiten(&mut t);
         if titel {
-            t.kamera.soll.dreh += dt * 0.025;
-            t.kamera.soll.weit = 42.;
+            if self.schaustadt {
+                // Before the finest view the eye only sways a little.
+                let u = self.uhr * 0.06;
+                t.kamera.soll = kamera::Blick { x: TITELBLICK.x + 4. * u.sin(), dreh: TITELBLICK.dreh + 0.10 * u.sin(), weit: TITELBLICK.weit - 5. * (u * 0.7).sin().powi(2), ..TITELBLICK };
+            } else {
+                t.kamera.soll.dreh += dt * 0.025;
+                t.kamera.soll.weit = 42.;
+            }
         }
         if let Some(f) = &mut self.fahrt {
             t.kamera.soll = f.weiter(dt);
@@ -936,6 +947,7 @@ impl Spiel {
     }
     fn beginne(&mut self, welt: Welt) {
         self.welt = welt;
+        self.schaustadt = false;
         self.buehne();
         self.blatt = None;
         self.tempo = 1.;
