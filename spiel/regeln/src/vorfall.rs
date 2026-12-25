@@ -52,10 +52,24 @@ pub enum Sache {
     Fruehauf,
     /// The neighbour's cock crows since three.
     Hahn,
+    /// One of the many that are told only once, see klein.rs.
+    Klein(u8),
 }
 impl Sache {
-    fn nummer(self) -> u8 {
+    /// In how many wordings it can be told.
+    pub fn fassungen(self) -> u8 {
         match self {
+            Sache::Nachtsuche | Sache::Raschelt => 5,
+            Sache::Verlaufen | Sache::Nickerchen | Sache::Schlafwandler | Sache::Lagerfeuer | Sache::Zecher | Sache::Fruehauf => 4,
+            Sache::Morgenplan => 6,
+            Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Nachtwache | Sache::Fremder(Fremd::Spielmann) => 3,
+            Sache::Fremder(_) | Sache::Hochzeit => 2,
+            Sache::Herold | Sache::Hahn | Sache::Klein(_) => 1,
+        }
+    }
+    pub fn nummer(self) -> u8 {
+        match self {
+            Sache::Klein(k) => crate::klein::AB + k,
             Sache::Verlaufen => 0,
             Sache::Fund => 1,
             Sache::Wette => 2,
@@ -104,6 +118,9 @@ pub struct Vorfall {
     /// How far each of the two has come.
     pub punkte: [u16; 2],
     pub wahl: Option<u8>,
+    /// In which words it is told.
+    #[serde(default)]
+    pub fassung: u8,
 }
 /// A stranger who may stay the night.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -149,14 +166,18 @@ impl Welt {
         self.leute[i] = m;
         true
     }
-    fn rufbar(m: &Mensch) -> bool {
+    /// Asks something of their own, stands at the gate for it and will not come along.
+    pub(crate) fn am_tor(&self, m: &Mensch) -> bool {
+        self.bitten.iter().any(|b| b.stand == crate::wunsch::Stand::Offen && b.mensch == m.id) || self.meister_wartet().any(|x| x.mensch == m.id)
+    }
+    pub(crate) fn rufbar(m: &Mensch) -> bool {
         m.tot.is_none() && !m.fort && m.traegt.is_none() && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -169,7 +190,7 @@ impl Welt {
         [t[0] + (t[0] - o[0]) / l * 1.4, t[1] + (t[1] - o[1]) / l * 1.4]
     }
     /// A spot before the castle and the way one looks there, not under somebody's eaves.
-    fn vor_der_burg(&self, x: f32) -> (Ort, Ort) {
+    pub(crate) fn vor_der_burg(&self, x: f32) -> (Ort, Ort) {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let (mitte, hin) = (b.welt([0., l + 4.4]), b.welt([0., l + 14.]));
@@ -196,6 +217,16 @@ impl Welt {
         if !da(v.mensch) || v.zweiter.is_some_and(|z| !da(z)) || gefahr {
             self.ende();
             return;
+        }
+        if v.stand == Stand::Offen && self.liest.is_some_and(|m| m == v.mensch || v.zweiter == Some(m)) {
+            // Whoever is being listened to waits.
+            if let Some(v) = &mut self.vorfall {
+                v.bis += 1.;
+            }
+            return;
+        }
+        if matches!(v.was, Sache::Klein(_)) {
+            return self.klein_sekunde(&v);
         }
         if v.was.nachtleben() {
             return self.nachtleben_sekunde(&v);
@@ -239,9 +270,13 @@ impl Welt {
             (_, Stand::Offen) if vorbei => {
                 // No answer is an answer too.
                 match v.was {
-                    Sache::Verlaufen => self.kind_heim(false),
+                    Sache::Verlaufen => {
+                        self.gewaehlt(v.was, crate::klein::STUMM);
+                        self.kind_heim(false)
+                    }
                     Sache::Schlafwandler => self.erwacht(),
-                    _ => self.ende(),
+                    Sache::Herold => self.ende(),
+                    _ => self.stumm(&v),
                 }
             }
             (Sache::Verlaufen, Stand::Laeuft) if vorbei => self.kind_heim(v.wahl == Some(0)),
@@ -256,6 +291,11 @@ impl Welt {
                     self.ende();
                 }
             }
+            // Whoever was sent did not get there: it still has an end.
+            (Sache::Nickerchen, Stand::Laeuft) if vorbei => {
+                self.ausgang(v.was, v.name.clone(), 2, v.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts)]);
+            }
             (_, Stand::Laeuft | Stand::Heim) if vorbei => self.ende(),
             _ => {}
         }
@@ -267,11 +307,13 @@ impl Welt {
             Sache::Verlaufen => 4.,
             Sache::Nickerchen => 2.5,
             Sache::Schlafwandler | Sache::Nachtsuche => 2.5,
-            s if s.nachtleben() => 2.,
+            s if s.nachts() => 2.,
             _ => 3.5,
         };
         v.bis = self.zeit + stunden / 24. * TAG as f64;
-        let (was, name, ort) = (v.was, v.name.clone(), v.ort);
+        let v = v.clone();
+        self.verzeichne(&v);
+        let (was, name, ort) = (v.was, self.namen(&v, None), v.ort);
         let ort = if was == Sache::Verlaufen { self.wer(self.vorfall.as_ref().unwrap().mensch).map_or(ort, |m| m.ort) } else { ort };
         self.melde(Was::Vorfall(was, name), ort);
     }
@@ -297,7 +339,9 @@ impl Welt {
 
     /// What keeps the next story away. By night other rules hold: more of them, and even after a feast.
     fn vorfall_sperre(&self) -> Option<&'static str> {
-        self.sperre([40., 45., RUHE][(self.tag() > 3) as usize + (self.tag() > 7) as usize])
+        // By night there are scenes in between.
+        let nacht = crate::schritte::zwischen(self.stunde(), (20.5, 5.5));
+        self.sperre(if nacht { 70. } else { [40., 45., RUHE][(self.tag() > 3) as usize + (self.tag() > 7) as usize] })
     }
     fn sperre(&self, ruhe: f64) -> Option<&'static str> {
         if self.ohne_vorfaelle {
@@ -318,7 +362,10 @@ impl Welt {
             return Some("Gefahr");
         }
         let tag = self.tag();
-        let finster = |n: u8| (6..10).contains(&n) || n >= 30;
+        let finster = |n: u8| match n.checked_sub(crate::klein::AB) {
+            Some(k) => crate::klein::KLEIN.get(k as usize).is_some_and(|k| k.zeit.0 > 18. || k.zeit.0 < 7.),
+            _ => (6..10).contains(&n) || n >= 30,
+        };
         let heute = self.vorfaelle.iter().filter(|v| v.1 == tag && finster(v.0) == nacht).count();
         let hoechstens = match (nacht, tag < 8) {
             (true, true) => 6,
@@ -326,7 +373,9 @@ impl Welt {
             (_, true) => 2 + (tag < 4) as usize,
             _ => 1,
         };
-        if heute >= hoechstens && !self.zu_still() {
+        // However quiet it is: they have to get some work done as well, on the first day most of all.
+        let genug = if nacht { 9 } else if tag == 0 { 2 } else { 5 };
+        if heute >= hoechstens && !self.zu_still() || heute >= genug {
             return Some("Tagesgrenze");
         }
         None
@@ -344,19 +393,18 @@ impl Welt {
         let h = self.stunde();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
-            // What belongs to every evening may come back the night after next, or the next one if it stays too quiet.
-            let still = self.zeit - self.letzter_anlass > 160. || self.zu_still();
-            let lange = self.zu_still() && self.zeit - self.letzter_anlass > 75.;
-            let ruht = |n: u8| match n {
-                _ if s.nachtleben() => 2 - still as u32 - lange as u32,
-                // Another stranger may come sooner than the same one, and in a young village on the same day.
-                n if n != s.nummer() => if self.zu_still() { 0 } else { 2 },
-                _ if self.zu_still() => 2 - lange as u32 - self.totenstill() as u32,
-                _ => 7,
+            // Rather a quiet hour than the same thing again. The plan for tomorrow comes every other evening at most.
+            let ruht = |n: u8| match s {
+                Sache::Morgenplan => 2,
+                // Another stranger may come the next day.
+                _ if n != s.nummer() => 1,
+                // Three nights in between, on whichever side of midnight.
+                _ if s.nachts() => 3 + (h < 12.) as u32,
+                _ => 4,
             };
             let fremd = |n: u8| (10..28).contains(&n);
             let gleich = |n: u8| n == s.nummer() || fremd(n) && fremd(s.nummer());
-            if ja && !self.vorfaelle.iter().any(|v| !wiederholen && gleich(v.0) && v.1 + ruht(v.0) > tag) {
+            if ja && (wiederholen || !self.vorfaelle.iter().any(|v| gleich(v.0) && v.1 + ruht(v.0) > tag) && !self.fassungen(s).is_empty()) {
                 arten.push(s);
             }
         };
@@ -376,10 +424,11 @@ impl Welt {
         if (ab..17.5).contains(&h) && self.nachtgast.is_none() {
             wenn(true, Sache::Fremder(Fremd::Spielmann));
             wenn(self.leute.iter().any(|m| m.krank), Sache::Fremder(Fremd::Bader));
-            wenn(self.rang >= Rang::Hofdorf, Sache::Fremder(Fremd::Soldat));
+            wenn(self.rang >= Rang::Hofdorf && self.dorf().all(|m| m.name != "Humpel"), Sache::Fremder(Fremd::Soldat));
             wenn(self.adern.iter().any(|a| a.wissen == crate::gebiet::Wissen::Vielleicht && a.menge > 0), Sache::Fremder(Fremd::Pilger));
             wenn(self.rang >= Rang::Hofdorf && self.verlockung() > 50., Sache::Fremder(Fremd::Gauner));
         }
+        (0..crate::klein::KLEIN.len() as u8).filter(|&k| self.klein_moeglich(k)).for_each(|k| wenn(true, Sache::Klein(k)));
         arten
     }
     pub fn vorfall_wartet(&self) -> &'static str {
@@ -408,12 +457,17 @@ impl Welt {
             }
         }
         while !arten.is_empty() {
-            // What has not been told for longest, and chance where that is equal.
+            // What follows from something comes first, then chance, half of it for the great old ones.
             let i = self.zufall.unter(arten.len());
             arten.rotate_left(i);
-            let alt = |s: &Sache| self.vorfaelle.iter().rev().find(|v| v.0 == s.nummer()).map_or(0, |v| v.1 + 1);
+            let klein = self.zufall.zahl() < 0.5;
+            let rang = |s: &Sache| match s {
+                Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() => 0,
+                Sache::Klein(_) => 1 + !klein as u32,
+                _ => 1 + klein as u32,
+            };
             // Who has waited too long already does not wait for somebody's walk as well.
-            let k = (0..arten.len()).min_by_key(|&k| (self.zu_still() && (kommt(&arten[k]) || matches!(arten[k], Sache::Hochzeit | Sache::Verlaufen)), alt(&arten[k]))).unwrap();
+            let k = (0..arten.len()).min_by_key(|&k| (self.zu_still() && (kommt(&arten[k]) || matches!(arten[k], Sache::Hochzeit | Sache::Verlaufen)), rang(&arten[k]))).unwrap();
             let was = arten.swap_remove(k);
             if self.beginne(was) {
                 return;
@@ -425,7 +479,15 @@ impl Welt {
         if self.vorfall.is_some() {
             return false;
         }
+        // Asked for by name it may be told again.
+        let frei = self.fassungen(was);
+        let fassung = if frei.is_empty() { self.akte(was.nummer()).map_or(0, |a| (a.fassung + 1) % was.fassungen()) } else { frei[self.zufall.unter(frei.len())] };
         let Some(mut v) = self.besetze(was) else { return false };
+        v.fassung = fassung;
+        if was == Sache::Raschelt {
+            // Marten, hedgehog, wind.
+            v.zahl = [0, 1, 2, 0, 1][fassung as usize % 5];
+        }
         self.naechste += 1;
         v.id = self.naechste;
         self.vorfaelle.push((was.nummer(), self.tag()));
@@ -452,9 +514,12 @@ impl Welt {
             zahl: 0,
             punkte: [0; 2],
             wahl: None,
+            fassung: 0,
         };
-        let frei = |m: &&Mensch| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m);
+        let szene = self.szene.as_ref().map(|s| (s.mensch, s.zweiter));
+        let frei = |m: &&Mensch| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && szene.is_none_or(|s| s.0 != m.id && s.1 != Some(m.id));
         match was {
+            Sache::Klein(k) => self.klein_besetze(k, los, leer),
             _ if was.nachtleben() => {
                 let v: Vec<u32> = self.dorf().filter(frei).map(|m| m.id).collect();
                 let v = self.nachtleben_besetze(was, los, v, leer)?;
@@ -583,7 +648,7 @@ impl Welt {
         self.karte.suche(start, platz)?;
         let mensch = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, start, gesicht);
         let bis = self.zeit + 0.3 * TAG as f64;
-        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None })
+        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None, fassung: 0 })
     }
     // What the player answers
 
@@ -594,6 +659,7 @@ impl Welt {
             // The child itself can be sent home as soon as it is found.
             (Sache::Verlaufen, 2) => v.stand != Stand::Heim,
             _ if v.stand != Stand::Offen => false,
+            (Sache::Klein(_), k) => self.klein_antwort(v, k).is_some_and(|a| self.taler >= a.taler && a.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32)),
             (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) | (Sache::Zecher, 0 | 2) => !self.helfer(v.ort, &[v.mensch, v.zweiter.unwrap_or(0)]).is_empty(),
             (Sache::Fremder(_), 0) => Ware::ESSEN.iter().any(|&w| self.bestand(w) > 0),
             (Sache::Wette, 0 | 1) => self.taler >= EINSATZ,
@@ -610,6 +676,7 @@ impl Welt {
         }
         let v = self.vorfall.clone().unwrap();
         self.anlass();
+        self.gewaehlt(v.was, k);
         let laeuft = |w: &mut Welt, stunden: f32| {
             let bis = w.zeit + (stunden / 24. * TAG) as f64;
             if let Some(v) = &mut w.vorfall {
@@ -650,7 +717,11 @@ impl Welt {
                 }
                 self.aufnehmen(&v, f);
             }
-            (Sache::Fremder(f), _) => self.ausgang(v.was, v.name, if f == Fremd::Gauner { 2 } else { 0 }, v.ort),
+            (Sache::Klein(_), _) => self.klein_entscheide(&v, k),
+            (Sache::Fremder(f), _) => {
+                self.ausgang(v.was, v.name, if f == Fremd::Gauner { 2 } else { 0 }, v.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts), Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]);
+            }
             (Sache::Fund, _) => {
                 let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
                 self.taler += taler;
@@ -660,27 +731,34 @@ impl Welt {
                 let danach = if k == 0 { Haltung::Verbeugen } else { Haltung::Jubeln };
                 self.rufe(v.mensch, vec![Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nichts), Tun::Tu(danach, 2.4, Wirkung::Nichts)]);
             }
-            (Sache::Wette, 2) => self.ende(),
+            (Sache::Wette, 2) => {
+                self.ausgang(v.was, v.name, -1, v.ort);
+                for id in [Some(v.mensch), v.zweiter].into_iter().flatten() {
+                    self.rufe(id, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
+                }
+            }
             (Sache::Wette, _) => {
                 self.taler -= EINSATZ;
                 laeuft(self, (18.2 - self.stunde()).clamp(1., 2.6));
             }
             (Sache::Nachbar, 0) => laeuft(self, 8.),
-            (Sache::Hochzeit, 0) => self.hochzeitsfest(&v),
+            (Sache::Hochzeit, 0) => {
+                self.hochzeitsfest(&v);
+                self.in_die_arme(v.zweiter.unwrap_or(0), v.mensch);
+            }
             (Sache::Herold, _) => {
                 let wie = self.herold_antwort(k);
                 self.ausgang(v.was, v.name, wie, v.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
             }
-            (Sache::Nachbar, _) => self.ausgang(v.was, v.name, 0, v.ort),
+            (Sache::Nachbar, _) => {
+                self.ausgang(v.was, v.name, 0, v.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts), Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
+            }
             (Sache::Hochzeit, _) => {
                 self.trauung(v.mensch, v.zweiter.unwrap_or(0));
                 self.ausgang(v.was, v.name, 0, v.ort);
                 self.in_die_arme(v.zweiter.unwrap_or(0), v.mensch);
-            }
-            (Sache::Nickerchen, 0) => {
-                self.danke_mensch(v.mensch, -0.2);
-                self.ende();
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts)]);
             }
             (Sache::Nickerchen, 1) => {
                 laeuft(self, 2.);
@@ -688,27 +766,20 @@ impl Welt {
             }
             (Sache::Nickerchen, _) => {
                 laeuft(self, 2.);
-                let neben = self.daneben_stehen(v.ort);
-                let wer = self.helfer(v.ort, &[v.mensch]).first().copied();
-                // Every house has a rain barrel.
-                let haus = self.haus_nahe(v.ort).unwrap_or(&self.bauten[0]);
-                let (haus, tuer) = (haus.id, haus.tuer());
-                let plan = vec![
-                    Tun::Geh(tuer),
-                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)),
-                    Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Eimer(true)),
-                    Tun::Geh(neben),
-                    Tun::Schau(v.ort),
-                    Tun::Tu(Haltung::Giessen, 1.35, Wirkung::Tat(v.id)),
-                    Tun::Tu(Haltung::Giessen, 2.25, Wirkung::Nichts),
-                    Tun::Geh(tuer),
-                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)),
-                    Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false)),
-                ];
-                if let Some(id) = wer.filter(|&id| self.rufe(id, plan)) {
-                    if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
-                        m.guss = true;
-                    }
+                // Somebody goes there: with a loud voice, or with a bucket.
+                use crate::klein::{S, Wo};
+                let steps: &[S] = if k == 0 {
+                    &[S::Geh(Wo::Ihm), S::Tu(Haltung::Rufen, 1.6), S::Aus, S::Tu(Haltung::Zeigen, 3.26)]
+                } else {
+                    &[S::Eimer, S::Geh(Wo::Ihm), S::Guss, S::Aus, S::Tu(Haltung::Lachen, 1.84)]
+                };
+                let wer = self.helfer(v.ort, &[v.mensch]);
+                let geht = wer.into_iter().take(8).find(|&id| {
+                    let (plan, _) = self.schritte(id, Some(v.mensch), v.ort, steps, v.id);
+                    self.rufe(id, plan)
+                });
+                if let Some(m) = self.leute.iter_mut().find(|m| Some(m.id) == geht) {
+                    m.guss = k == 2;
                 }
             }
             (Sache::Schlafwandler | Sache::Nachtsuche, 0) => {
@@ -742,18 +813,25 @@ impl Welt {
             (Sache::Nachtsuche, _) => {
                 self.danke_mensch(v.mensch, -0.25);
                 self.ausgang(v.was, v.name, 0, v.ort);
+                self.zu_bett(v.mensch, Haltung::Strecken);
             }
             _ => self.nachtleben_entscheide(&v, k, laeuft),
         }
         true
     }
+    /// A sigh, and home.
+    pub(crate) fn zu_bett(&mut self, id: u32, erst: Haltung) {
+        if let Some(t) = self.wer(id).map(|m| self.vor_der_tuer(m.haushalt)) {
+            self.rufe(id, vec![Tun::Tu(erst, 3.7, Wirkung::Nichts), Tun::Geh(t)]);
+        }
+    }
     /// The nearest spot with room around it, away from walls and eaves.
-    fn im_freien(&self, um: Ort, luft: f32) -> Ort {
+    pub(crate) fn im_freien(&self, um: Ort, luft: f32) -> Ort {
         let ort = |k: i32| [um[0] + (k as f32).sqrt() * 0.9 * (k as f32 * 2.4).sin(), um[1] + (k as f32).sqrt() * 0.9 * (k as f32 * 2.4).cos()];
         (0..160).map(ort).find(|&p| self.karte.gut(p) && self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 2.3)).unwrap_or(um)
     }
     /// The free spot to talk to somebody at this place, on the side one comes from.
-    fn gegenueber(&self, ort: Ort, von: Ort) -> Ort {
+    pub(crate) fn gegenueber(&self, ort: Ort, von: Ort) -> Ort {
         let w = (von[0] - ort[0]).atan2(von[1] - ort[1]);
         [0., 0.6, -0.6, 1.2, -1.2, 2., -2., 3.1]
             .map(|d: f32| [ort[0] + 1.15 * (w + d).sin(), ort[1] + 1.15 * (w + d).cos()])
@@ -773,18 +851,19 @@ impl Welt {
         match v.was {
             Sache::Verlaufen => self.kind_heim(true),
             Sache::Nickerchen => {
-                self.danke_mensch(v.mensch, -0.45);
+                let nass = v.wahl == Some(2);
+                self.danke_mensch(v.mensch, if nass { -0.45 } else { -0.2 });
                 // The whole village laughs, all but one.
-                for h in self.haushalte.iter().map(|h| h.id).collect::<Vec<_>>() {
+                for h in self.haushalte.iter().map(|h| h.id).filter(|_| nass).collect::<Vec<_>>() {
                     self.danke(h, 0.2);
                 }
-                self.ausgang(v.was, v.name, 0, v.ort);
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(Haltung::Frieren, 9., Wirkung::Nichts)]);
+                self.ausgang(v.was, v.name, if nass { 0 } else { 1 }, v.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(if nass { Haltung::Frieren } else { Haltung::Strecken }, if nass { 9. } else { 3.7 }, Wirkung::Nichts)]);
             }
             Sache::Schlafwandler | Sache::Nachtsuche => {
                 self.danke_mensch(v.mensch, 0.5);
                 let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
-                let wie = if v.was == Sache::Schlafwandler { 1 } else { 1 + v.zahl as i32 };
+                let wie = 1;
                 self.ausgang(v.was, v.name, wie, ort);
                 let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Nichts) };
                 self.rufe(v.mensch, vec![erst]);
@@ -1046,6 +1125,7 @@ impl Welt {
                 p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
                 p.push_back(tu([Haltung::Suchen, Haltung::Staunen][self.zufall.unter(2)], 4.5));
             }
+            (Sache::Klein(_), _) => return self.klein_plan(&v, m, p),
             _ if v.was.nachtleben() => return self.nachtleben_plan(&v, m, p),
             _ => return false,
         }
@@ -1157,7 +1237,7 @@ impl Welt {
 }
 
 #[test]
-fn hoechstens_drei_geschichten_am_tag_und_sieben_tage_abstand() {
+fn nichts_kommt_zweimal_in_kurzer_zeit() {
     let mut w = Welt::neu(1);
     w.zeit = 2. * TAG as f64 + 14. * TAG as f64 / 24.;
     // Something has just happened; only a village that waits too long gets more.
@@ -1177,11 +1257,21 @@ fn hoechstens_drei_geschichten_am_tag_und_sieben_tage_abstand() {
     assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
     w.letzter_anlass = w.zeit - 100.;
     assert_eq!(w.vorfall_sperre(), None);
-    w.zeit += 6. * TAG as f64;
+    // However quiet it is: the same guest not before the fourth day, and never in the same words within a year.
+    w.zeit += 3. * TAG as f64;
     assert!(!w.geschichten(false).contains(&gast));
     w.zeit += TAG as f64;
     assert!(w.geschichten(false).contains(&gast));
-    w.vorfaelle.push((gast.nummer(), 9));
+    for fassung in 0..gast.fassungen() {
+        w.chronik.push(crate::schritte::Akte { nr: gast.nummer(), fassung, wahl: 1, tag: 6, mensch: 0, zweiter: None });
+    }
+    assert!(!w.geschichten(false).contains(&gast));
+    // The cock is in the soup; he does not crow again in any year.
+    assert_eq!(w.fassungen(Sache::Hahn).len(), 1);
+    w.chronik.push(crate::schritte::Akte { nr: crate::klein::HAHN, fassung: 0, wahl: 0, tag: 6, mensch: 1, zweiter: Some(2) });
+    w.zeit += 40. * TAG as f64;
+    assert!(w.fassungen(Sache::Hahn).is_empty() && !w.fassungen(gast).is_empty());
+    w.vorfaelle.push((gast.nummer(), w.tag()));
     w.letzter_anlass = w.zeit - RUHE - 1.;
     assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
 }

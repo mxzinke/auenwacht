@@ -40,7 +40,8 @@ fn neben_vollem_lager_hungert_niemand() {
     regale_leeren(&mut w);
     let (vorher, haeuser) = (essen(&w), w.haushalte.iter().filter(|h| h.haus.is_some()).count());
     assert!(haeuser >= 4 && vorher > 16, "{haeuser} Haushalte, {vorher} Essen");
-    bis(&mut w, 4, 20.05, false);
+    // Right after the meal, before anybody brings in the evening's catch.
+    bis(&mut w, 4, 20.005, false);
     assert!(w.haushalte.iter().all(|h| h.hunger == 0.), "{:?}", w.haushalte.iter().map(|h| h.hunger).collect::<Vec<_>>());
     // What was on the table is gone from the store.
     assert!(essen(&w) as usize + haeuser <= vorher as usize);

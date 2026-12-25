@@ -1538,6 +1538,7 @@ impl Tafel {
                     // As long as it goes on one may still go there.
                     Was::Fest => z.1 > 0. || welt.feiert().is_some(),
                     Was::Vorfall(s, _) => welt.vorfall_offen().is_some_and(|v| v.was == *s),
+                    Was::Szene(nr, _) => welt.szene.as_ref().is_some_and(|s| s.nr == *nr),
                     _ => z.1 > 0.,
                 }
                 || ueber && welt.gemeldet - z.0 <= welt.meldungen.len() as u64
@@ -1591,7 +1592,7 @@ impl Tafel {
                 }
             }
             for (m, mal) in bund.iter().take(passt) {
-                let Some((ordner, name, mut wort, schlimm)) = texte::meldung(&m.was, welt.ortsname()) else {
+                let Some((ordner, name, mut wort, schlimm)) = texte::meldung(m, welt.ortsname()) else {
                     continue;
                 };
                 if let (Was::Fertig(_), 2..) = (&m.was, mal) {
@@ -1612,6 +1613,7 @@ impl Tafel {
                 let hin = match &m.was {
                     Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
                     Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(Wunsch::Hin(m.ort), |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
+                    Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(Wunsch::Hin(m.ort), |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
                     Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
                     Was::Diebstahl(..) => tat.map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
                     Was::Verkauf(..) | Was::Geliefert(..) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
@@ -2517,7 +2519,7 @@ impl Werk {
         if let Some(m) = welt.wer(x.mensch) {
             z.add_child(&self.kopfknopf(m, 50., false, &x.name));
         }
-        let mut satz = self.satz(texte::bittet(x.was, x.id), 17, 215.);
+        let mut satz = self.satz(texte::bittet(welt, x.was, x.id, x.mensch), 17, 215.);
         satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
         z.add_child(&satz);
         v.add_child(&z);

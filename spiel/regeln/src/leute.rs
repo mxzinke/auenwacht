@@ -169,6 +169,14 @@ pub enum Wirkung {
     /// Puts up a piece of this feast.
     Stellen(u32, u8),
     Umarme(u32),
+    /// Goes up to this one with open arms.
+    Arme(u32),
+    /// Now it shows how this story went.
+    Aus(u32),
+    /// Water comes down on this one.
+    Nass(u32),
+    /// Everybody near by does that now.
+    Alle(Haltung, f32),
     Heile(u32),
     /// The trunk swings against this gate.
     Ramme(u32),
@@ -975,6 +983,10 @@ impl Welt {
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
             Wirkung::Stellen(id, k) => self.stell_hin(id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
+            Wirkung::Arme(id) => self.arme(m, id),
+            Wirkung::Aus(id) => self.klein_aus(Some(m), id),
+            Wirkung::Nass(id) => self.nass_gemacht(id),
+            Wirkung::Alle(h, t) => self.alle_nahen(m, h, t),
             Wirkung::Heile(id) => self.heile(id),
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));

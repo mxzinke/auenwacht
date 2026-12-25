@@ -7,6 +7,7 @@ mod blickfeld;
 mod beobachten;
 mod eisloch;
 mod formen;
+mod geschichten;
 mod haeuser;
 mod hof;
 mod kamera;
@@ -105,6 +106,8 @@ struct Spiel {
     hoechstens: i32,
     gruppe: Option<usize>,
     maus: Vector2,
+    /// The signs over people: where the tip is, how big, whose.
+    blasen: Vec<(Vector2, f32, u32)>,
     unter: Option<Vector3>,
     /// The house under the mouse while the hand is empty; it says how it goes.
     ueber: Option<u32>,
@@ -323,6 +326,7 @@ impl INode3D for Spiel {
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
+            blasen: vec![],
             unter: None,
             ueber: None,
             gedrueckt: None,
@@ -511,6 +515,8 @@ impl INode3D for Spiel {
         }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
+        // Whoever is being read to waits with the end of the story.
+        self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
         while self.rest >= 1. && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
@@ -1366,6 +1372,7 @@ impl Spiel {
                     };
                     t.ton.klick(was, laut);
                 }
+                Was::Szene(..) => t.ton.klick("bellSmall", 0.22),
                 Was::Bitte(_) => t.ton.klick("knock", 0.5),
                 Was::Zuzug(..) => t.ton.klick("wheel", 0.5),
                 Was::Fertig(_) => t.ton.bei("hurray", p, 0.35),
@@ -1417,6 +1424,10 @@ impl Spiel {
     }
     /// Which person or house is under the mouse.
     fn treffer(&self, t: &Teile) -> Wahl {
+        let blase = |b: &&(Vector2, f32, u32)| (self.maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - self.maus.y));
+        if let Some(b) = self.blasen.iter().filter(blase).min_by(|a, b| (a.0.x - self.maus.x).abs().total_cmp(&(b.0.x - self.maus.x).abs())) {
+            return Wahl::Mensch(b.2);
+        }
         let k = &t.kamera.knoten;
         let auge = k.get_position();
         // The block of each house sorts out most, then the walls and roofs themselves count.
@@ -2207,16 +2218,20 @@ impl Spiel {
         let gross = k.get_viewport().map_or(Vector2::ZERO, |v| v.get_visible_rect().size);
         let mut aus: Vec<(f32, (Vector2, Option<Gd<Texture2D>>, f32))> = vec![];
         let auge = k.get_position();
+        let mut blasen = vec![];
         let mut setze = |p: Vector3, ordner: &str, name: &str, px: f32| {
             if k.is_position_behind(p) {
-                return;
+                return None;
             }
             let d = p.distance_to(auge);
             let q = k.unproject_position(p);
             if d < 130. && q.x > -40. && q.y > 0. && q.x < gross.x + 40. && q.y < gross.y + 40. {
                 let bild = t.hinweise.entry(format!("{ordner}/{name}")).or_insert_with(|| tafel::bild(ordner, name));
-                aus.push((d, (q, bild.clone(), px * (42. / d).clamp(0.62, 1.25))));
+                let px = px * (42. / d).clamp(0.62, 1.25);
+                aus.push((d, (q, bild.clone(), px)));
+                return Some((q, px));
             }
+            None
         };
         for b in &self.welt.bauten {
             let l = self.welt.lage(b.id);
@@ -2302,7 +2317,8 @@ impl Spiel {
             };
             let Some(mut p) = t.leute.ort(m.id) else { continue };
             p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
-            setze(p, zeichen.0, zeichen.1, zeichen.2);
+            // The sign over somebody belongs to them, whatever house stands behind it.
+            blasen.extend(setze(p, zeichen.0, zeichen.1, zeichen.2).map(|(q, px)| (q, px, m.id)));
         }
         if self.modus == Modus::Zug {
             for o in self.entwurf.tore() {
@@ -2316,6 +2332,7 @@ impl Spiel {
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
+        self.blasen = blasen;
     }
     /// erzaehler, zweiter, nochmal, a number, a posture, a cart, a trade, a role, or whoever carries this ware.
     fn wen(&self, wort: &str) -> Option<u32> {
@@ -2710,6 +2727,16 @@ impl Spiel {
                 }
                 return;
             }
+            // szene NR [WORDING]: one of the scenes of the night, and over to it.
+            "szene" => {
+                self.welt.szene = None;
+                let geht = self.welt.szene_beginnt(z(1) as u8, z(2) as u8, None);
+                godot_print!("SPUR Szene {geht} {:?}", self.welt.szene);
+                if let Some(s) = &self.welt.szene {
+                    self.post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(s.mensch)));
+                }
+                return;
+            }
             // geschichte NAME: lets one of the small stories begin and goes to who tells it.
             "geschichte" => {
                 use regeln::vorfall::{Fremd as F, Sache as S};
@@ -2734,8 +2761,12 @@ impl Spiel {
                     "soldat" => S::Fremder(F::Soldat),
                     "pilger" => S::Fremder(F::Pilger),
                     "gauner" => S::Fremder(F::Gauner),
+                    n if n.parse::<u8>().is_ok_and(|n| (n as usize) < regeln::klein::KLEIN.len()) => S::Klein(n.parse().unwrap()),
                     _ => S::Fremder(F::Spielmann),
                 };
+                if let S::Klein(k) = was {
+                    self.welt.vorgeschichte(k);
+                }
                 self.welt.vorfall = None;
                 let geht = if was == S::Herold { self.welt.herold() } else { self.welt.beginne(was) };
                 godot_print!("SPUR Geschichte {was:?} {geht}");

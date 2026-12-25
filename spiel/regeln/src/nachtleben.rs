@@ -73,7 +73,7 @@ impl Welt {
         let mut v = vec![];
         // On a day that has nothing more to tell the evening begins early, and the morning takes its time.
         let still = self.zu_still();
-        let (abends, dunkel, frueh): (f32, f32, f32) = if still { (13.5, 19.6, 6.) } else { (19.6, 22.4, 4.9) };
+        let (abends, dunkel, frueh): (f32, f32, f32) = if still { (18.5, 19.6, 6.) } else { (19.6, 22.4, 4.9) };
         let mut wenn = |ja: bool, s: Sache| {
             if ja {
                 v.push(s);
@@ -168,7 +168,6 @@ impl Welt {
             }
             _ => leer(m, self.bau(m.arbeit?)?.tuer()),
         };
-        v.zahl = (los / 3 % 3) as u16;
         if was == Sache::Lagerfeuer {
             v.ware = Some((Brennholz, 1));
         }
@@ -209,6 +208,9 @@ impl Welt {
                 let (name, ort) = (v.name.clone(), v.ort);
                 self.ausgang(v.was, name, 1, ort);
             }
+            // The morning came sooner than the ones who were sent.
+            (Sache::Hahn, Stand::Laeuft) if vorbei => self.nachtleben_tat(v),
+            (_, Stand::Offen) if vorbei => self.stumm(v),
             _ if vorbei => self.ende(),
             _ => {}
         }
@@ -228,10 +230,22 @@ impl Welt {
                     self.verschlafen.push((id, morgen));
                 }
             }
-            (Sache::Lagerfeuer, _) => self.ausgang(v.was, v.name.clone(), 0, v.ort),
+            (Sache::Lagerfeuer, _) => {
+                let gaeste = self.feuer.as_ref().map_or(vec![], |f| f.gaeste.clone());
+                self.ausgang(v.was, v.name.clone(), 0, v.ort);
+                self.zu_bett(v.mensch, Haltung::Verbeugen);
+                for id in gaeste {
+                    if self.wer(id).is_some_and(|m| abstand(m.ort, v.ort) < 5.) {
+                        self.zu_bett(id, Haltung::Strecken);
+                    }
+                }
+            }
             (Sache::Morgenplan, _) => {
                 self.schwung = Some((Schwung::ALLE[k as usize % 3], morgen));
+                self.schwungrad.wer = Some(v.mensch);
                 self.ausgang(v.was, v.name.clone(), k as i32, v.ort);
+                // The news goes round at once.
+                self.rufe(v.mensch, vec![tu(Haltung::Rufen, 1.6), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Alle(Haltung::Zeigen, 3.26)), tu(Haltung::Verbeugen, 2.4)]);
             }
             (Sache::Nachtwache, _) => {
                 let wo = match k {
@@ -250,6 +264,7 @@ impl Welt {
                     self.nachtposten.push(m.id);
                 }
                 self.ausgang(v.was, v.name.clone(), k as i32, v.ort);
+                self.rufe(v.mensch, vec![tu(Haltung::Verbeugen, 2.4)]);
             }
             (Sache::Zecher, 1) => laeuft(self, 1.6),
             (Sache::Zecher, _) => {
@@ -287,17 +302,25 @@ impl Welt {
                     }
                 }
                 self.ausgang(v.was, v.name.clone(), -(weg as i32), v.ort);
+                self.zu_bett(v.mensch, Haltung::Strecken);
             }
             (Sache::Hahn, _) => {
-                let (er, nachbar) = [(-0.2, 0.2), (0.25, -0.3), (0.2, 0.2)][k as usize % 3];
+                use crate::klein::{S::*, Wo::*};
                 self.taler -= if k == 2 { crate::vorfall::EINSATZ } else { 0 };
-                self.danke_mensch(v.mensch, er);
-                self.danke_mensch(v.zweiter.unwrap_or(0), nachbar);
-                self.ausgang(v.was, v.name.clone(), k as i32, v.ort);
+                laeuft(self, 2.);
+                // The neighbour catches him, or lets him be.
+                let fang = [Geh(Beet), Tu(Haltung::Fang, 2.), Tu(Haltung::Fang, 2.)];
+                let (a, z): (Vec<_>, Vec<_>) = match k {
+                    0 => (vec![Tu(Haltung::Stehen, 6.), Tu(Haltung::Jubeln, 2.4)], [&fang[..], &[Geh(Tuer), Tu(Haltung::Kneten, 4.), Aus, Tu(Haltung::Weinen, 4.)]].concat()),
+                    1 => (vec![Tu(Haltung::Weinen, 5.), Aus, Geh(Tuer)], vec![Tu(Haltung::Verbeugen, 2.4), Tu(Haltung::Lachen, 1.84)]),
+                    _ => (vec![Tu(Haltung::Jubeln, 2.4), Tu(Haltung::Winken, 2.45)], [&fang[..], &[Geh(Burg), Tu(Haltung::Ablegen, 1.2), Aus, Tu(Haltung::Winken, 2.45)]].concat()),
+                };
+                self.beide(v.mensch, v.zweiter, &a, &z, v.id);
             }
             (Sache::Fruehauf, 1) => {
                 self.danke_mensch(v.mensch, 0.15);
                 self.ausgang(v.was, v.name.clone(), 1, v.ort);
+                self.zu_bett(v.mensch, Haltung::Strecken);
             }
             (Sache::Fruehauf, _) => {
                 let bis = (6.6 - self.stunde()).clamp(1., 2.4);
@@ -330,6 +353,14 @@ impl Welt {
     pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall) {
         match v.was {
             Sache::Zecher => self.gesang_aus(v, if v.wahl == Some(2) { 2 } else { 0 }),
+            Sache::Hahn => {
+                let k = v.wahl.unwrap_or(1) as usize % 3;
+                let (er, nachbar) = [(0.25, -0.3), (-0.25, 0.2), (0.2, 0.2)][k];
+                self.danke_mensch(v.mensch, er);
+                self.danke_mensch(v.zweiter.unwrap_or(0), nachbar);
+                let name = self.namen(v, None);
+                self.ausgang(v.was, name, k as i32, v.ort);
+            }
             Sache::Raschelt => {
                 self.danke_mensch(v.mensch, 0.2);
                 self.ausgang(v.was, v.name.clone(), 1 + v.zahl as i32, v.ort);
@@ -360,7 +391,12 @@ impl Welt {
                 p.push_back(Tun::Schau(v.ort));
                 p.push_back([tu(Haltung::Reden, 7.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Staunen, 2.5), tu(Haltung::Reden, 5.)][self.zufall.unter(4)].clone());
             }
-            Sache::Fruehauf if v.stand == Stand::Laeuft => return self.fruehschicht(m, p),
+            Sache::Fruehauf if v.stand == Stand::Laeuft => {
+                if !self.fruehschicht(m, p) {
+                    // Nothing there to work on: then at least the yard gets clean.
+                    p.extend([Tun::Geh(self.im_freien(v.ort, 0.9)), tu(Haltung::Fegen, 12.)]);
+                }
+            }
             Sache::Zecher => {
                 if abstand(m.ort, mitte) > 3. {
                     p.push_back(Tun::Geh(mitte));

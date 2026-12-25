@@ -94,8 +94,8 @@ fn der_saenger_geht_heim_und_der_fruehe_arbeitet() {
     assert!(bis(&mut w, 120., |w| w.vorfall_offen().is_some()));
     let wer = w.vorfall.as_ref().unwrap().mensch;
     w.befehl(Befehl::Entscheide(0)).unwrap();
-    let arbeit = |h| matches!(h, Haltung::Faellen | Haltung::Hacken | Haltung::Angeln | Haltung::Saegen | Haltung::Graben | Haltung::Kneten | Haltung::Schmieden | Haltung::Heben);
-    assert!(bis(&mut w, 100., |w| arbeit(w.wer(wer).unwrap().haltung)), "{:?}", w.wer(wer).unwrap().plan);
+    let arbeit = |h| matches!(h, Haltung::Faellen | Haltung::Hacken | Haltung::Angeln | Haltung::Saegen | Haltung::Graben | Haltung::Kneten | Haltung::Schmieden | Haltung::Heben | Haltung::Fegen);
+    assert!(bis(&mut w, 100., |w| arbeit(w.wer(wer).unwrap().haltung)), "{:?} {:?} {:?}", w.wer(wer).unwrap().plan, w.vorfall, w.wer(wer).unwrap().arbeit.and_then(|a| w.bau(a)).map(|b| (b.art, w.lage(b.id))));
     assert!(w.stunde() < 6.5);
     w.bilanz().unwrap();
 }
