@@ -314,6 +314,7 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Hang => &["Zu steil", "Da rollt der Tisch zur Tür hinaus", "Such was Flacheres"],
         Nein::Belegt => &["Hier ist kein Platz", "Da steht schon was", "Zu eng"],
         Nein::Fels => &["Blanker Fels", "Da bricht der Spaten", "Fels. Der Spaten sagt nein"],
+        Nein::KeinWeg => &["Da führt kein Weg hin", "Hinfliegen kann nur die Krähe"],
         Nein::KeinWasser => &["Das muss ans Wasser", "Hier ist es trocken", "Näher ans Ufer"],
         Nein::KeinFels => &["Das braucht Fels", "Hier ist nur Wiese", "Näher an die Steine"],
         Nein::ZuWeit => &["Zu weit weg", "So weit läuft keiner"],

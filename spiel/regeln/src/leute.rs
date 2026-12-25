@@ -1726,7 +1726,8 @@ impl Welt {
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr());
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
-        for b in zuerst.into_iter().chain(haus).chain(wehr) {
+        // One site nobody gets to must not hold up all the others.
+        for b in zuerst.into_iter().chain(haus).chain(wehr).filter(|b| self.erreichbar(b)) {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
@@ -1938,7 +1939,7 @@ impl Welt {
             return true;
         }
         // Sites with a big gap, then the fullest workshop.
-        for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss) {
+        for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
                 if fehlt < 2 || w == Stamm && self.ofen_vor_mauer(s) {

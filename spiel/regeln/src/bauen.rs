@@ -476,6 +476,8 @@ pub enum Nein {
     Hang,
     Belegt,
     Fels,
+    /// Across the water or behind the cliff: nobody gets there.
+    KeinWeg,
     KeinWasser,
     KeinFels,
     ZuWeit,
@@ -507,6 +509,10 @@ impl Welt {
     }
     pub fn bau_mut(&mut self, id: u32) -> Option<&mut Bau> {
         self.bauten.binary_search_by_key(&id, |b| b.id).ok().map(|i| &mut self.bauten[i])
+    }
+    /// Does any path lead there? The map only knows ground that hangs together.
+    pub(crate) fn erreichbar(&self, b: &Bau) -> bool {
+        self.karte.nah(b.tuer()).is_some()
     }
     /// Checks a place. For what leans on a house, the house comes back.
     pub fn pruefe(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
@@ -592,6 +598,9 @@ impl Welt {
         };
         if hoch - tief > zuviel {
             return Err(Nein::Hang);
+        }
+        if !self.erreichbar(&probe) {
+            return Err(Nein::KeinWeg);
         }
         if !art.anbau() {
             return Ok(None);
