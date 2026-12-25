@@ -123,7 +123,7 @@ const BANKNAH: f32 = 12.;
 impl Mensch {
     /// On a bench: whoever sits there gets up from it afterwards.
     pub fn auf_bank(&self) -> bool {
-        matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || matches!(self.plan.get(1), Some(Tun::Tu(Haltung::Aufstehen, ..)))
+        matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || self.plan.iter().take(2).any(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..)))
     }
     /// A trader in bed leaves ox and wagon behind his stall.
     pub fn wagen_steht(&self) -> bool {
