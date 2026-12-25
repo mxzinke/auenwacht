@@ -937,6 +937,7 @@ impl Spiel {
         // Only the first of its kind is news; the third house is not.
         self.auftrag = r.art.filter(|a| self.welt.bauten.iter().all(|b| b.art != *a));
         if let Some(t) = &mut self.teile {
+            t.tafel.faden.clone_from(&r.text);
             t.tafel.vogt_sagt = Some((r.text, 45.));
             t.tafel.sofort();
         }
@@ -951,6 +952,7 @@ impl Spiel {
         let r = rat::rat(&self.welt);
         let anlass = if r.eilt { r.warum.1.clone() } else { String::new() };
         if r.eilt && anlass != self.gemahnt {
+            t.tafel.faden.clone_from(&r.text);
             t.tafel.vogt_sagt = Some((r.text, 30.));
             t.ton.klick("knock", 0.4);
         }

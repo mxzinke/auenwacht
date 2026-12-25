@@ -793,7 +793,7 @@ pub struct Tafel {
     /// The trade he is just introducing: the picture beside his words shows the same.
     pub neu: Option<Art>,
     /// The advice of the last look.
-    faden: String,
+    pub faden: String,
     /// A short word beside the mouse, and how long it stays.
     ruf: Option<(Gd<PanelContainer>, f32)>,
     /// The scrolled inside of the side panel.

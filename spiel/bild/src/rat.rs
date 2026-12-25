@@ -264,14 +264,33 @@ fn mauer(welt: &Welt) -> Option<Rat> {
     rat(text, ("knopf", "ausbau".into()), Wunsch::Tu(Befehl::Ausbau))
 }
 /// Food for more mouths: whoever makes it already gets company as long as there is room.
+/// With empty pots nobody waits for a hut: first what the dealer lends or brings.
 fn essen_her(welt: &Welt) -> Option<Rat> {
+    let menge = 12.max(2 * welt.haushalte.len() as u16);
+    if let Some(h) = welt.haendler.iter().find(|h| welt.leiht(h)) {
+        let (n, dann) = welt.leihe(h);
+        return Some(Rat {
+            text: format!("{} leiht uns {n} Kohl. Am Jahrmarkt will er {dann}. Schnell, ehe er sich besinnt!", h.gast.name()),
+            warum: warenbild(Ware::Kohl),
+            was: ("gesicht", texte::gastbild(h.gast).into()),
+            art: None,
+            tu: Wunsch::Tu(Befehl::Leihen(h.id)),
+            eilt: true,
+        });
+    }
+    let leer = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>() * 4 < welt.einwohner() as u32;
     let zahl = |a: Art| welt.bauten.iter().filter(|b| b.art == a).count();
     let ganz = welt.haushalte.len();
-    [Ware::Fisch, Ware::Brot].into_iter().find_map(|w| abhilfe(welt, w, 12, 2).filter(|r| r.art.is_some() || !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))))).or_else(|| {
+    let selbst = |auch_bau: bool| {
+        let taugt = |r: &Rat| if r.art.is_some() { auch_bau } else { !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))) };
+        [Ware::Fisch, Ware::Brot].into_iter().find_map(|w| abhilfe(welt, w, 12, 2).filter(taugt))
+    };
+    let kohl = || abhilfe(welt, Ware::Kohl, menge, 0);
+    selbst(!leer).or_else(|| kohl().filter(|_| leer)).or_else(|| selbst(true)).or_else(|| {
         let a = [(Art::Fischer, 5), (Art::Acker, 6)].into_iter().find(|&(a, je)| welt.erlaubt(a) && zahl(a) > 0 && zahl(a) * je < ganz && hat_platz(welt, a) && welt.bauten.iter().all(|b| b.art != a || b.fertig()))?.0;
         let wer = if a == Art::Fischer { "Der Fischer angelt schon mit beiden Händen." } else { "Der Acker gibt, was er kann, und die Spatzen nehmen es." };
         Some(Rat { text: format!("{wer} Für {ganz} Familien reicht das nicht. Bau noch einen!"), ..neubau(a, false) })
-    }).or_else(|| abhilfe(welt, Ware::Kohl, 12.max(2 * ganz as u16), 0))
+    }).or_else(kohl)
 }
 /// The axes are busy and still the sites wait, while others stand about: one more woodcutter.
 fn mehr_holz(welt: &Welt) -> Option<Rat> {
