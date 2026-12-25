@@ -238,5 +238,5 @@ fn um_einen_kampf_ist_platz() {
         }
     }
     println!("{eng} von {alle} {wer:?}");
-    assert!(alle > 2000 && eng * 40 < alle, "{eng} von {alle} {wer:?}");
+    assert!(alle > 2000 && eng * 60 < alle, "{eng} von {alle} {wer:?}");
 }

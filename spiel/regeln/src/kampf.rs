@@ -247,12 +247,14 @@ impl Welt {
             // Where two are at it already, the third waits a spear's length off.
             let weit = if belegt { 2.6 } else { ABSTAND };
             let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
+            // Never into the back of somebody else's fight.
+            let kampf: Vec<Ort> = self.leute.iter().filter(|x| x.id != m.id && x.gegner.is_some() && abstand(x.ort, f) < 5.).map(|x| x.ort).collect();
             let platz = (0..12)
                 .map(|k| {
                     let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 12.;
                     [f[0] + weit * w.sin(), f[1] + weit * w.cos()]
                 })
-                .find(|&q| self.karte.frei(q) && self.frei_fuer(m.id, q) && self.schlagbahn(q, f));
+                .find(|&q| self.karte.frei(q) && self.frei_fuer(m.id, q) && kampf.iter().all(|&o| abstand(o, q) > 1.2) && self.schlagbahn(q, f));
             let ziel = platz.unwrap_or(f);
             if abstand(m.ort, ziel) > 0.12 {
                 p.push_back(Tun::Renn(ziel));

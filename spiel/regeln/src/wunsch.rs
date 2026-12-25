@@ -612,15 +612,16 @@ impl Welt {
         let r = 2.5 + (m.id % 4) as f32 * 1.3;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         let mut ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
-        // Nobody dances on the stage, behind it or on a counter.
+        // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
+        let luftig = |o: Ort| (0..8).all(|k| self.karte.frei([o[0] + 0.9 * (k as f32 * 0.785).sin(), o[1] + 0.9 * (k as f32 * 0.785).cos()]));
         for _ in 0..16 {
-            if self.karte.frei(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
+            if self.karte.frei(ort) && luftig(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
                 break;
             }
             w += 0.4;
             ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
         }
-        if abstand(m.ort, platz) > 9. || self.zufall.zahl() < 0.3 {
+        if abstand(m.ort, platz) > 9. || !luftig(m.ort) || self.zufall.zahl() < 0.3 {
             p.push_back(Tun::Geh(ort));
         }
         p.push_back(Tun::Schau(platz));

@@ -261,7 +261,9 @@ fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
         }
         Fuhre::Hand => {
             // Where blades or skirts fly one keeps away.
-            if m.gegner.is_some() || m.haltung == crate::Haltung::Tanzen {
+            if m.gegner.is_some() {
+                v[0].1 = 0.95;
+            } else if m.haltung == crate::Haltung::Tanzen {
                 v[0].1 = 0.75;
             }
             1
