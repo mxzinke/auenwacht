@@ -120,7 +120,6 @@ impl Truppe {
                 glanz.set_texture(&self.funkeln);
                 glanz.set_billboard_mode(base_material_3d::BillboardMode::ENABLED);
                 glanz.set_draw_flag(sprite_base_3d::DrawFlags::SHADED, false);
-                glanz.set_position(Vector3::new(0., 0.2, 0.3));
                 glanz.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
                 knoten.add_child(&glanz);
                 self.wurzel.add_child(&knoten);
@@ -129,11 +128,15 @@ impl Truppe {
             // Every two seconds and a bit the light catches a coin. From afar it has to be larger to be seen at all.
             let t = (zeit * 0.42).fract();
             let auf = (1. - (t - 0.22).abs() / 0.22).clamp(0., 1.);
-            let weit = b.knoten.get_position().distance_to(auge);
+            let ort = b.knoten.get_position();
+            let weit = ort.distance_to(auge);
             b.glanz.set_visible(auf > 0. && weit < 120.);
-            b.glanz.set_pixel_size(0.00042 * (2. + weit).min(60.) * (0.35 + 0.65 * auf));
+            // Before the blades of grass, not between them.
+            let muenzen = b.knoten.get_basis() * Vector3::new(0., 0.16, 0.36);
+            b.glanz.set_global_position(ort + muenzen + (auge - ort).normalized() * 0.9f32.min(weit * 0.3));
+            b.glanz.set_pixel_size(0.0006 * (2. + weit).min(60.) * (0.35 + 0.65 * auf));
             b.glanz.set_rotation(Vector3::new(0., 0., zeit));
-            b.glanz.set_modulate(Color::from_rgba(1., 0.93, 0.7, auf * (0.95 - 0.35 * nacht)));
+            b.glanz.set_modulate(Color::from_rgba(1., 0.86, 0.42, auf * (1. - 0.35 * nacht)));
         }
     }
     /// The band that comes tonight sits at its fire, for those who have heard of it.
