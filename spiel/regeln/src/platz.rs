@@ -341,11 +341,11 @@ fn lastkreise(m: &Mensch, ort: Ort, blick: f32) -> impl Iterator<Item = (Ort, f3
 pub(crate) fn wendig(m: &Mensch) -> f32 {
     match m.traegt {
         _ if m.fuhre != Fuhre::Hand => 7.,
-        Some((Ware::Stamm | Ware::Bretter, _)) => 1.5,
-        Some(_) => 2.8,
-        _ if m.eimer => 2.4,
-        _ if m.wer == crate::Wer::Kind || m.haltung == crate::Haltung::Rennen => 4.,
-        _ => 3.2,
+        Some((Ware::Stamm | Ware::Bretter, _)) => 2.4,
+        Some(_) => 4.,
+        _ if m.eimer => 3.,
+        _ if m.wer == crate::Wer::Kind || m.haltung == crate::Haltung::Rennen => 5.,
+        _ => 4.5,
     }
 }
 fn breite(m: &Mensch) -> f32 {
