@@ -8,6 +8,10 @@ uniform sampler2D borke : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D feld : filter_linear_mipmap,repeat_enable;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
 uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
+// A felled tree: how many metres of it are free of boughs, half the thickness of its logs, how far the brushwood has
+// rotted, the slope it lies on. And how long the timber is; below zero it has been taken out as goods.
+instance uniform vec4 liegt=vec4(0.);
+instance uniform float holzlang=0.;
 #ifdef SCHATTEN
 const float schnitt=0.;
 #else
@@ -79,6 +83,7 @@ void vertex() {
     float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,abs(PROJECTION_MATRIX[1][1])));
     duckt=min(duckt,1.-.82*f);
 #endif
+    if (holzlang!=0.) duckt=1.;
     oben*=duckt;
     gross*=duckt;
     VERTEX=fuss+(VERTEX-fuss)*duckt;
@@ -114,6 +119,46 @@ void vertex() {
         welk=smoothstep(.655,.745,jahresgang+.03*los);
         offen*=1.-smoothstep(.725,.750,jahresgang+.012*los);
 #endif
+    }
+    if (liegt.y>0.) {
+        vec3 achse=normalize(oben);
+        float lang=length(oben);
+        float kippt=smoothstep(.45,.98,1.-achse.y);
+        vec3 hin=vec3(achse.x,0.,achse.z)/max(.02,length(achse.xz));
+        float s=dot(VERTEX-fuss,achse)/lang;
+        vec3 quer=VERTEX-fuss-achse*s*lang;
+        float an=UV2.x>9. ? UV2.y : s;
+        float ab=smoothstep(0.,1.3,liegt.x-an);
+        bool mitte=UV2==vec2(0.) && length(quer)<.60*lang;
+        bool stamm=mitte && s<abs(holzlang);
+        if (stamm) {
+            // The axe takes off the thick bark and the knots, what is left is straight timber.
+            vec3 n=NORMAL-achse*dot(NORMAL,achse);
+            vec3 z=fuss+achse*s*lang+n/max(.01,length(n))*liegt.y*(1.-.05*s);
+            VERTEX=mix(VERTEX,z,ab*step(.2,length(n)));
+            if (holzlang<0.) VERTEX=fuss-vec3(0.,1.,0.);
+        } else if (mitte) {
+            // The thin top is brushwood like the rest.
+            vec3 n=NORMAL-achse*dot(NORMAL,achse);
+            VERTEX=mix(VERTEX,fuss+achse*s*lang+n/max(.01,length(n))*.045-vec3(0.,.06+liegt.z,0.),ab);
+        } else {
+            // Boughs drop where the axe has been, lie beside the trunk and rot away one by one.
+            float weit=dot(VERTEX.xz-fuss.xz,hin.xz);
+            float boden=fuss.y+liegt.w*weit;
+            vec3 seite=vec3(-hin.z,0.,hin.x);
+            float neben=dot(quer,seite);
+            float faul=smoothstep(los*.7,los*.7+.3,liegt.z);
+            // A bough of a spruce is one piece and falls to one side.
+            float wo=UV2.x>9. ? (los>.5 ? 1. : -1.)*(.75+.5*fract(los*7.))-neben*.62 : sign(neben)*.55-neben*.42;
+            VERTEX+=seite*wo*ab;
+            NORMAL=normalize(mix(NORMAL,vec3(0.,1.,0.),.8*ab));
+            VERTEX.y=mix(VERTEX.y,boden+.03+.17*los*los,ab);
+            if (kippt>0.) VERTEX.y=max(VERTEX.y,mix(VERTEX.y,boden+.05+.22*los,kippt));
+            VERTEX.y-=faul*(UV2==vec2(0.) ? .9 : .12);
+            gross*=mix(1.,.44+.16*los,ab)*(1.-faul);
+            COLOR.rgb*=mix(vec3(1.),vec3(.80,.74,.62),ab*(.4+.6*liegt.z));
+            if (UV2.x>9.) VERTEX.y-=.9*faul;
+        }
     }
     if (UV2.x>9.) {
         // A bough draws back to its trunk.

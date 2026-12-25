@@ -14,6 +14,7 @@ ARBEIT = {
     "pflastern": (3.6, 0, "hammer", "rechts", [1.15, 1.6, 2.05, 2.6]),
     "haemmern": (2.2, 0, "kluepfel", "rechts", [0.49, 1.16, 1.98]),
     "hacken": (4.7, 0, "axt", "rechts", [1.32]),
+    "entasten": (2.35, 0, "axt", "rechts", [1.02]),
     "ruehren": (2.9, 0, "maischholz", "arme"),
     "salzen": (2.7, 0),
 }
@@ -145,6 +146,17 @@ def arbeit(f, name, t, u, m, hand):
         links = stiel * (1 - frei) + griffort * frei
         links = links + np.array([0.13, 0.05, 0.05]) * sin(pi * frei) * (t < 3)
         hand(1, *links, r)
+    elif name == "entasten":
+        # Down on a trunk that lies on the ground, bent over it with wide feet.
+        schlag = kurve(t, (0, 0.36), (0.68, 0.03), (0.88, 0.34), (1.02, 1), (1.1, 0.93), (1.18, 0.95), (1.45, 0.76), (2.35, 0.36))
+        f.stand = (0.235, 0.1)
+        f.becken = (-0.02 + 0.03 * schlag, 0.88 - (0.165 + 0.35 * (1 - m)) * schlag, -0.05 - (0.05 - 0.5 * (1 - m)) * schlag)
+        f.rumpf = (0.07 * (schlag - 0.4), 0, -0.05 + 0.98 * schlag, -0.2 + 0.24 * schlag, 0)
+        f.kopf = (-0.08, 0.5 + 0.42 * schlag)
+        r = ry(-0.25 * (1 - schlag)) @ rx(-0.5 + 2.3 * schlag)
+        axt = np.array([-0.12 + 0.1 * schlag, 1.6 * (1 - schlag) + 0.65 / m * schlag, 0.28 * (1 - schlag) + 0.4 / m * schlag])
+        hand(-1, *axt, r)
+        hand(1, *(axt + (r @ Y) * (0.19 - 0.02 * schlag)), r)
     elif name == "ruehren":
         # The paddle goes round through the mash, the arms lead it and the back follows.
         blatt = np.array([0.16 * cos(a), 0.17, 0.75 + 0.15 * sin(a)])

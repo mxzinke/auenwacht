@@ -16,6 +16,7 @@ use godot::prelude::*;
 use regeln::kampf::LOSLASSEN;
 use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use regeln::vorfall::{Fremd, Sache};
+use regeln::welt::Stelle;
 use regeln::{Art, Ware, Welt};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -1037,7 +1038,7 @@ impl Leute {
                         if c.schleife && c.tempo <= 0. {
                             f.seit = if let Some(t) = paarplatz {
                                 t.seit % c.dauer
-                            } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) {
+                            } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) || clip.ends_with("_entasten") {
                                 m.seit % c.dauer
                             } else {
                                 (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
@@ -1093,6 +1094,7 @@ impl Leute {
             } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
             } else if m.gegner.is_some()
+                || f.clip.ends_with("_entasten")
                 || matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
             {
                 // Two bodies meet to the millimetre only in the same time.
@@ -1146,6 +1148,7 @@ impl Leute {
                             k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.64, 0.076 + 0.172 * tiefe));
                             ort += Vector3::UP * 0.154 - vor * 0.31;
                         }
+                        Haltung::Hacken if f.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                         Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                         Haltung::Saegen => ort += Vector3::UP * 0.358,
                         Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
@@ -1232,7 +1235,13 @@ impl Leute {
             } else if let Some(mut o) = f.ballen.take() {
                 o.queue_free();
             }
-            geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
+            // While it is being lifted the trunk still belongs to the pile.
+            let holz = match m.plan.front() {
+                Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.traegt.is_none() => welt.dinge.iter().find(|d| d.id == *id).map_or(0, |d| d.holz),
+                Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Bau(id), ..))) if m.traegt.is_none() => welt.bau(*id).and_then(|b| b.hoelzer.get((b.lager[Ware::Stamm] as usize).wrapping_sub(1))).copied().unwrap_or(0),
+                _ => m.holz,
+            };
+            geraetewechsel(f, haelt, holz, c, clip_neu, dt * tempo);
             if takt.is_none() {
                 f.offen += dt * f.tempo;
             }
@@ -1429,7 +1438,7 @@ fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
     k
 }
 
-fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32) {
+fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, dt: f32) {
     let wechsel = haelt != f.haelt;
     if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
         return;
@@ -1533,6 +1542,16 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32)
         f.ding.set_transform(start.interpolate_with(&ziel, q));
         f.ding.set_transparency((1. - u * 3.).max(0.));
     } else {
+        if haelt == "stamm" {
+            // A thick one lies on the same shoulder: its underside stays where it is.
+            use crate::haeuser::{STAMMDICK, STAMMITTE, holzart, holzdick};
+            let dick = holzdick(holz);
+            let halt = STAMMITTE - Vector3::UP * STAMMDICK;
+            ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), halt - halt * Vector3::new(dick, dick, 1.));
+            if wechsel || clip_neu {
+                f.ding.set_instance_shader_parameter("holz", &holzart(holz).to_variant());
+            }
+        }
         f.ding.set_transform(ziel);
         f.ding.set_transparency(f.blende);
     }
@@ -1799,6 +1818,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Winken => "winken",
         Tanzen => ["tanzen", "tanzen_2"][zwei as usize],
         Faellen => "faellen",
+        Hacken if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
         Hacken => "hacken",
         Ramme => "rammen",
         Saegen => "saegen",

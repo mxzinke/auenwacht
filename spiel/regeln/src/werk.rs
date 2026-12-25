@@ -1,5 +1,6 @@
 //! Local coordinates in the same frame as the carpenter's models.
 use crate::leute::{Tun, Wirkung};
+use crate::land::LANG;
 use crate::welt::Stelle;
 use crate::{Art, Art::*, Bau, Haltung, Mensch, Ort, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
@@ -70,9 +71,14 @@ impl Welt {
         m.plan.extend(p);
     }
 
-    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step.
+    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step. A tree that lies there already is only cut up.
     pub(crate) fn faelle(&self, m: &Mensch, i: usize, dauer: f32, p: &mut VecDeque<Tun>) -> bool {
-        let o = self.land.baeume[i].ort;
+        let b = &self.land.baeume[i];
+        let o = b.ort;
+        if b.liegt() {
+            return self.zerlege(m, i, p);
+        }
+        let dauer = (dauer - b.muehe() - 1.).max(7.);
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
         let frei = self.umkreis(m.id, o, 0.95);
         // Walls on all sides, as on a plot between houses: then it comes down piece by piece.
@@ -89,14 +95,73 @@ impl Welt {
             p.push_back(Tun::Geh(punkt(-0.95)));
             p.push_back(Tun::Schau(o));
             p.push_back(Tun::Tu(Haltung::Faellen, schlag, Wirkung::Baum(i as u32)));
-            // Lets it come down first, then walks round the stump and not through it.
-            p.push_back(Tun::Tu(Haltung::Stehen, 1.0, Wirkung::Nichts));
-            if let Some(q) = [1.1f32, -1.1].map(|r| [o[0] + r * c, o[1] - r * s]).into_iter().find(|&q| frei(q)) {
-                p.push_back(Tun::Geh(q));
-            }
+            // Lets it come to rest first, then walks round the stump and not through it.
+            p.push_back(Tun::Tu(Haltung::Stehen, 1.9, Wirkung::Nichts));
+            let mut liegend = b.clone();
+            (liegend.gefaellt, liegend.sturz, liegend.arbeit) = (Some(0.), w, b.muehe());
+            self.am_liegenden(m, i, &liegend, p);
             return true;
         }
         false
+    }
+    fn zerlege(&self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) -> bool {
+        self.am_liegenden(m, i, &self.land.baeume[i], p);
+        true
+    }
+    /// Along the lying tree with the axe: first off with the boughs, then it is cut into logs.
+    fn am_liegenden(&self, m: &Mensch, i: usize, b: &crate::Baum, p: &mut VecDeque<Tun>) {
+        let (s, c) = b.sturz.sin_cos();
+        let neben = |r: f32, q: f32| [b.ort[0] + r * s + q * c, b.ort[1] + r * c - q * s];
+        // Where the cuts are, or in the middle of what is only brushwood.
+        let platz = |k: usize| if b.stamm() == 0 { 0.9 } else { b.absprung() + (LANG + 0.05) * (k as f32 + 1.) - if k == 0 { 0.3 } else { 0. } };
+        let gut = |q: f32| (0..b.hiebe().len()).all(|k| self.karte.frei(neben(platz(k), q)) && self.frei_fuer(m.id, neben(platz(k), q)));
+        let seite = [1., -1.].into_iter().find(|&q| gut(q));
+        let schon = b.muehe() - b.arbeit;
+        let Some(seite) = seite else {
+            // Wedged in between houses: then all of it from the butt, where he felled it.
+            p.push_back(Tun::Geh(neben(-0.95, 0.)));
+            p.push_back(Tun::Schau(b.ort));
+            p.push_back(Tun::Tu(Haltung::Hacken, 99., Wirkung::Entasten(i as u32, b.hiebe().len() as u8 - 1)));
+            return;
+        };
+        // The tree itself knows when a place is done.
+        for k in b.abschnitte().enumerate().filter(|x| x.1 > schon + 0.05).map(|x| x.0) {
+            if k == 0 {
+                p.push_back(Tun::Geh(neben(0.2, 1.05 * seite)));
+            }
+            p.push_back(Tun::Geh(neben(platz(k), seite)));
+            p.push_back(Tun::Schau(neben(platz(k), 0.)));
+            p.push_back(Tun::Tu(Haltung::Hacken, 99., Wirkung::Entasten(i as u32, k as u8)));
+        }
+    }
+    /// One place on the lying tree is done. After the last one the logs are there.
+    pub(crate) fn entastet(&mut self, i: u32) -> bool {
+        let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.liegt()) else { return false };
+        if b.arbeit > 0.05 {
+            return true;
+        }
+        b.arbeit = 0.;
+        let b = b.clone();
+        let n = b.stamm();
+        if n == 0 {
+            return true;
+        }
+        self.mache(Stamm, n);
+        // On a plot the trunk stays where it is wanted.
+        let platz = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(b.ort, 1.3)).map(|h| (h.id, h.fehlt(Stamm).saturating_sub(self.kommt(h.id, Stamm)).min(n)));
+        if let Some((id, k)) = platz {
+            let h = self.bau_mut(id).unwrap();
+            h.lager[Stamm] += k;
+            (0..k).for_each(|_| h.stapelt(b.form + 1));
+        }
+        for j in platz.map_or(0, |p| p.1)..n {
+            // One on whom a house stands by now would never be fetched.
+            let ort = Some(b.stueck(j)).filter(|&o| self.karte.frei(o)).unwrap_or(b.stueck(0));
+            self.lege_hin(ort, Stamm, 1);
+            let d = self.dinge.last_mut().unwrap();
+            (d.dreh, d.holz) = (b.sturz, b.form + 1 + 8 * j as u8);
+        }
+        true
     }
     pub(crate) fn faellbar(&self, o: Ort) -> bool {
         (0..32).any(|k| self.fall_frei(o, k as f32 * std::f32::consts::TAU / 32.))
@@ -123,7 +188,7 @@ mod tests {
         let o = [25., 21.];
         w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: o, wuchs: 1., dreh: 0., form: 0, gefaellt: None, sturz: 0. });
+        w.land.baeume.push(crate::Baum { ort: o, wuchs: 1., dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
         let mut p = VecDeque::new();
         assert!(!w.fall_frei(o, 0.));
         assert!(w.faelle(&w.leute[0], i, 26., &mut p));
@@ -149,7 +214,7 @@ mod tests {
         let mut w = Welt::neu(1);
         let id = w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         w.bau_mut(id).unwrap().fortschritt = 0.2;
-        let baum = |ort| crate::Baum { ort, wuchs: 1., dreh: 0., form: 0, gefaellt: Some(crate::TAG * 6.), sturz: 0. };
+        let baum = |ort| crate::Baum { ort, wuchs: 1., dreh: 0., form: 0, gefaellt: Some(crate::TAG * 6.), sturz: 0., arbeit: crate::land::laengst() };
         let i = w.land.baeume.len();
         w.land.baeume.extend([baum([25., 28.]), baum([25., 40.])]);
         let bauten = w.bauten.clone();

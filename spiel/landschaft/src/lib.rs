@@ -16,6 +16,7 @@ mod strasse;
 mod wald;
 pub use boden::draussen;
 pub use licht::Wetter;
+pub use wald::holzdicke;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {

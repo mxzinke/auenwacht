@@ -66,6 +66,7 @@ impl Obst {
         for b in &mut self.baeume {
             if let Some(t) = &mut b.baum.gefaellt {
                 *t += dt;
+                b.baum.arbeit = 2.2 - *t;
             } else if b.baum.wuchs < b.reif {
                 // In steps, so that the wood need not touch them in every picture.
                 b.wuchs += tage * b.reif / WACHSEN;
@@ -74,7 +75,7 @@ impl Obst {
                 }
             }
         }
-        self.baeume.retain(|b| b.baum.gefaellt.is_none_or(|t| t < 3.));
+        self.baeume.retain(|b| b.baum.gefaellt.is_none_or(|t| t < 48.));
     }
     fn pflanze(&mut self, welt: &Welt, gross: bool) {
         for b in &mut self.baeume {
@@ -87,7 +88,7 @@ impl Obst {
             if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
                 // Planted as a young tree, for the first market has to have its shade.
                 let wuchs = if gross { 0.8 } else { 0.4 };
-                self.baeume.push(Hausbaum { haus: h.id, baum: Baum { ort: h.welt(BANK), form: LINDE, dreh: h.dreh, wuchs, gefaellt: None, sturz: 0. }, reif: 0.8, wuchs });
+                self.baeume.push(Hausbaum { haus: h.id, baum: Baum { ort: h.welt(BANK), form: LINDE, dreh: h.dreh, wuchs, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() }, reif: 0.8, wuchs });
             }
             let soll = zahl(h);
             let mut z = Zufall(h.saat ^ 0x0b57);
@@ -111,7 +112,7 @@ impl Obst {
                 let wuchs = if gross { reif } else { 0.05 };
                 self.baeume.push(Hausbaum {
                     haus: h.id,
-                    baum: Baum { ort: p, form: if birke { 2 } else { OBST as u8 }, dreh, wuchs, gefaellt: None, sturz: 0. },
+                    baum: Baum { ort: p, form: if birke { 2 } else { OBST as u8 }, dreh, wuchs, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() },
                     reif,
                     wuchs,
                 });
@@ -151,7 +152,7 @@ mod tests {
         w.stelle_hin(Art::Holzfaeller, ort, 0.);
         o.zeige(&w, 0.1);
         assert!(o.baeume.iter().any(|b| b.baum.ort == ort && b.baum.gefaellt.is_some()));
-        for _ in 0..40 {
+        for _ in 0..500 {
             o.zeige(&w, 0.1);
         }
         assert!(o.baeume.iter().all(|b| b.baum.ort != ort));

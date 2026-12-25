@@ -23,6 +23,9 @@ pub struct Ding {
     pub menge: u16,
     #[serde(default)]
     pub seit: f64,
+    /// A trunk: 1 and the form of its tree, and 8 more for each log it lay further from the butt.
+    #[serde(default)]
+    pub holz: u8,
     #[serde(skip)]
     pub verplant: u16,
 }
@@ -659,7 +662,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && (h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) || h.art == Tor && h.im_weg_steht(b.ort)))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && (h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) || h.art == Tor && h.im_weg_steht(b.ort)))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -673,7 +676,7 @@ impl Welt {
             }
         }
         for t in self.leute.iter_mut().flat_map(|m| m.plan.iter_mut()) {
-            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i)) = t {
+            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i) | crate::leute::Wirkung::Entasten(i, _)) = t {
                 *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
             }
         }
@@ -956,7 +959,7 @@ impl Welt {
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
-        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, verplant: 0 });
+        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, holz: 0, verplant: 0 });
     }
     // People
     pub(crate) fn familie(&mut self, koepfe: usize, haus: Option<u32>, von: Option<Ort>) -> u32 {
@@ -1082,8 +1085,12 @@ impl Welt {
             b.ruhe += SCHRITT;
         }
         self.stuempfe.retain(|&i| {
-            let Some(t) = &mut self.land.baeume[i].gefaellt else { return false };
+            let b = &mut self.land.baeume[i];
+            let Some(t) = &mut b.gefaellt else { return false };
             *t += SCHRITT;
+            if b.arbeit <= 0. {
+                b.arbeit = (b.arbeit - SCHRITT).max(crate::land::laengst());
+            }
             true
         });
         let stunde = self.stunde();

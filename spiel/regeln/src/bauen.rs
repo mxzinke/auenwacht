@@ -327,8 +327,21 @@ pub struct Bau {
     /// The day, counted from one, on which each angler last chopped his hole.
     #[serde(default)]
     pub loch: [u32; 2],
+    /// What tree each trunk of the pile comes from, see Ding.
+    #[serde(default)]
+    pub hoelzer: Vec<u8>,
 }
 impl Bau {
+    /// Another trunk on top of the pile.
+    pub(crate) fn stapelt(&mut self, holz: u8) {
+        self.hoelzer.resize((self.lager[Stamm] as usize).saturating_sub(1), 0);
+        self.hoelzer.push(holz);
+    }
+    /// The one just taken off the pile.
+    pub(crate) fn oberster(&mut self) -> u8 {
+        self.hoelzer.resize(self.lager[Stamm] as usize + 1, 0);
+        self.hoelzer.pop().unwrap()
+    }
     pub fn fertig(&self) -> bool {
         self.fortschritt >= 1. && !self.abriss
     }
@@ -731,6 +744,7 @@ impl Welt {
             bruecke: false,
             wehr: None,
             loch: [0; 2],
+            hoelzer: vec![],
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -956,7 +970,7 @@ impl Welt {
     }
     /// Trees that still stand on this plot.
     pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
-        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.im_weg_steht(t.ort)).map(|x| x.0)
+        self.land.baeume.iter().enumerate().filter(|(_, t)| (t.gefaellt.is_none() || t.liegt()) && b.im_weg_steht(t.ort)).map(|x| x.0)
     }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {

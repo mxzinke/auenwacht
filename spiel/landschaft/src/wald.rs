@@ -6,10 +6,13 @@ use crate::{
     stoff,
 };
 use godot::classes::{
-    ArrayMesh, Camera3D, MultiMesh, MultiMeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat,
+    ArrayMesh, Camera3D, MultiMesh, MultiMeshInstance3D, ShaderMaterial, MeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat,
 };
 use godot::prelude::*;
-use regeln::{Baum, Land, Zufall, land::rauschen};
+use regeln::{
+    Baum, Land, Zufall,
+    land::{BISS, HIEB, rauschen},
+};
 use std::collections::{BTreeMap, HashMap};
 
 pub struct Wald {
@@ -25,6 +28,7 @@ pub struct Wald {
     formen: HashMap<[u32; 2], (u8, usize)>,
     stand: Vec<Baum>,
     obst: Obst,
+    liegende: HashMap<[u32; 2], Liegender>,
     stumpf: Gd<MultiMesh>,
     adern: Vec<[f32; 2]>,
 }
@@ -61,23 +65,69 @@ fn pflanzung(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl
 pub fn ort(land: &Land, p: [f32; 2]) -> Vector3 {
     Vector3::new(p[0], land.y(p), p[1])
 }
-fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3D {
-    let t = b.gefaellt.unwrap_or(0.);
-    if t >= 2.5 {
-        return Transform3D::new(Basis::from_scale(Vector3::splat(0.001)), ort(land, b.ort) - mitte - Vector3::UP);
-    }
-    let (s, c) = b.sturz.sin_cos();
-    let winkel = if t < 1.92 { 1.51 * (t / 1.92).powf(2.35) } else { 1.51 - 0.18 * (1. - (t - 1.92) * 1.8).max(0.) * ((t - 1.92) * 14.).sin().abs() };
-    let fall = Basis::from_axis_angle(Vector3::new(c, 0., -s), winkel);
-    let dreh = Basis::from_axis_angle(Vector3::UP, b.dreh);
+/// How big a tree stands there: its width and its height against the form it was drawn as.
+fn mass(b: &Baum, adern: &[[f32; 2]]) -> (f32, f32) {
     // Shallow roots on exposed rock give the same trees narrower crowns.
     let karg = adern.iter().map(|&p| ((regeln::abstand(p, b.ort) - 2.) / 7.).clamp(0., 1.)).fold(1., f32::min);
     let k = (0.16 + 0.84 * b.wuchs) * (0.58 + 0.42 * karg);
-    let r = k * (0.54 + 0.46 * karg);
-    let basis = fall * dreh * Basis::from_scale(Vector3::new(r, k, r));
-    let schnitt = Vector3::UP * 0.42 * k;
-    let p = ort(land, b.ort) - mitte + schnitt - fall * schnitt;
-    Transform3D::new(basis, p)
+    (k * (0.54 + 0.46 * karg), k)
+}
+fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3D {
+    // The felled ones are drawn one by one.
+    if b.gefaellt.is_some() {
+        return Transform3D::new(Basis::from_scale(Vector3::splat(0.001)), ort(land, b.ort) - mitte - Vector3::UP);
+    }
+    let (r, k) = mass(b, adern);
+    let basis = Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r, k, r));
+    Transform3D::new(basis, ort(land, b.ort) - mitte)
+}
+/// Where the axe parts it from the stump, in metres of the drawn tree.
+const SCHNITT: f32 = 0.42;
+/// The slope of the ground a tree falls onto.
+fn hang(b: &Baum, land: &Land) -> f32 {
+    ((land.y(b.am_stamm(5.)) - land.y(b.ort)) / 5.).clamp(-0.6, 0.6)
+}
+/// Falls over the stump, jumps off it as the crown strikes, and comes to rest on the ground.
+fn sturz(b: &Baum, land: &Land, t: f32, adern: &[[f32; 2]]) -> Transform3D {
+    let (r, k) = mass(b, adern);
+    let (s, c) = b.sturz.sin_cos();
+    let liegt = std::f32::consts::FRAC_PI_2 - hang(b, land).atan();
+    let auf = liegt + 0.04;
+    let q = ((t - 1.92) / 0.5).clamp(0., 1.);
+    let winkel = if t < 1.92 { auf * (t / 1.92).powf(2.35) } else { liegt + 0.04 * (1. - q) - 0.09 * (q * std::f32::consts::PI).sin() * (1. - q) };
+    let fall = Basis::from_axis_angle(Vector3::new(c, 0., -s), winkel);
+    let basis = fall * Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r, k, r));
+    let schnitt = Vector3::UP * SCHNITT * k;
+    let grund = ort(land, b.ort);
+    // The butt: first on the stump, then in front of it.
+    let vorn = b.am_stamm(b.absprung());
+    let unten = Vector3::new(vorn[0], land.y(vorn) + holzdicke(b.form, 0), vorn[1]);
+    let bogen = Vector3::UP * 0.12 * (q * std::f32::consts::PI).sin();
+    let stoss = (grund + schnitt).lerp(unten, q * (2. - q)) + bogen;
+    Transform3D::new(basis, stoss - fall * schnitt)
+}
+/// Half the thickness of the i-th log from this kind of tree, once the axe has been over it.
+pub fn holzdicke(form: u8, i: usize) -> f32 {
+    [[0.168, 0.136], [0.176, 0.140], [0.145, 0.121], [0.162, 0.134], [0.156, 0.130]][form.min(4) as usize][i.min(1)]
+}
+/// A tree on its way down, under the axe, or what is left of its boughs.
+struct Liegender {
+    knoten: Vec<Gd<MeshInstance3D>>,
+    form: usize,
+    stufe: usize,
+    zeit: f32,
+    ab: f32,
+}
+/// How far the boughs are off, from the butt to the top: a piece with each stroke.
+fn entastet(b: &Baum) -> f32 {
+    let schon = b.muehe() - b.arbeit;
+    let (mut von, mut hiebe, mut alle) = (0., 0., 0.);
+    for (bis, &n) in b.abschnitte().zip(b.hiebe()) {
+        hiebe += (0..n).filter(|&k| schon >= von + BISS + k as f32 * HIEB).count() as f32;
+        alle += n as f32;
+        von = bis;
+    }
+    hiebe / alle
 }
 // Render both meshes only within the narrow overlap bands.
 fn stufen(d: f32) -> (usize, f32) {
@@ -174,7 +224,13 @@ impl Wald {
             }
         }
         let stamm = n.fertig(&m);
-        let stumpf = satz(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
+        let (stumpf, mut k) = pflanzung(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
+        // A stump hides nothing, so it need not duck.
+        k.set_instance_shader_parameter("holzlang", &1f32.to_variant());
+        let mut stumpf = stumpf;
+        stumpf.set_instance_count(0);
+        stumpf.set_use_colors(true);
+        stumpf.set_instance_count(land.baeume.len() as i32);
         let ferne = bergwald(eltern, land, &holz);
         let mut s = Self {
             adern: welt.adern.iter().map(|a| a.ort).collect(),
@@ -189,6 +245,7 @@ impl Wald {
             formen: HashMap::new(),
             stand: vec![],
             obst: Obst::default(),
+            liegende: HashMap::new(),
         };
         s.obst.zeige(welt, 0.);
         let obst = std::mem::take(&mut s.obst);
@@ -252,10 +309,55 @@ impl Wald {
         for b in &land.baeume {
             if b.gefaellt.is_some() {
                 self.stumpf.set_instance_transform(j, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), ort(land, b.ort)));
+                // The bark of the tree that stood there.
+                self.stumpf.set_instance_color(j, [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize]);
                 j += 1;
             }
         }
         self.stumpf.set_visible_instance_count(j);
+    }
+    fn liegende_zeigen(&mut self, land: &Land, alle: &[&Baum], jahr: f32, auge: Vector3, dt: f32) {
+        let mut da = std::mem::take(&mut self.liegende);
+        for b in alle {
+            let Some(zeit) = b.gefaellt.filter(|&t| t < 2.5 || b.arbeit > -45.) else { continue };
+            let k = b.ort.map(f32::to_bits);
+            let Some(&(_, form)) = self.formen.get(&k) else { continue };
+            let kahl = laub(form) && !(0.015..0.74).contains(&jahr);
+            let stufe = stufen(auge.distance_to(ort(land, b.ort))).0 + if kahl { 5 } else if laub(form) && jahr > 0.60 { HERBST } else { 0 };
+            let mut l = da.remove(&k).unwrap_or_else(|| Liegender { knoten: vec![], form, stufe: 99, zeit, ab: entastet(b) });
+            if l.stufe != stufe || l.form != form {
+                (l.stufe, l.form) = (stufe, form);
+                l.knoten.drain(..).for_each(|mut k| k.queue_free());
+                for (m, wurf) in [(stufe, if kahl { Wurf::ON } else { Wurf::OFF }), (3, Wurf::SHADOWS_ONLY)].into_iter().take(if kahl { 1 } else { 2 }) {
+                    let mut n = MeshInstance3D::new_alloc();
+                    n.set_mesh(&self.holz[form][m]);
+                    n.set_cast_shadows_setting(wurf);
+                    n.set_custom_aabb(Aabb::new(Vector3::new(-9., -9., -9.), Vector3::new(18., 25., 18.)));
+                    self.grund.add_child(&n);
+                    l.knoten.push(n);
+                }
+            }
+            // Fill the gaps between the rule ticks, staying behind their clock.
+            l.zeit = if zeit - l.zeit > 0.24 { zeit } else { (l.zeit + dt).clamp((zeit - 0.1).max(0.), zeit) };
+            let soll = entastet(b);
+            l.ab += (soll - l.ab).clamp(0., dt * 0.55);
+            let (_, hoch) = mass(b, &self.adern);
+            // The first stroke bites where the crown begins.
+            let h = [9.3, 8.6, 10.2, 12.8, 14.0, 5.1][form / 3];
+            let frei = h * (0.24 * (l.ab * 9.).min(1.) + 0.86 * l.ab);
+            let t = sturz(b, land, l.zeit, &self.adern);
+            let fort = ((-b.arbeit - 10.) / 34.).clamp(0., 1.);
+            // Up to the last log it is timber, beyond that only the top.
+            let lang = SCHNITT + (b.stamm() as f32 * (regeln::land::LANG + 0.05)) / hoch;
+            for k in &mut l.knoten {
+                k.set_transform(t);
+                k.set_instance_shader_parameter("liegt", &Vector4::new(frei, holzdicke(b.form, 0), fort, hang(b, land)).to_variant());
+                // Below zero the logs are goods and lie there as such.
+                k.set_instance_shader_parameter("holzlang", &if b.arbeit <= 0. { -lang } else { lang }.to_variant());
+            }
+            self.liegende.insert(k, l);
+        }
+        da.into_values().flat_map(|l| l.knoten).for_each(|mut k| k.queue_free());
     }
     pub fn zeige(
         &mut self,
@@ -287,6 +389,7 @@ impl Wald {
             }
         }
 
+        self.liegende_zeigen(land, &alle, jahr, auge, dt);
         let mut fall = false;
         let mut wuchs = false;
         for g in &mut self.gruppen {
@@ -328,17 +431,13 @@ impl Wald {
                 let a = &mut self.stand[i];
                 let alt = a.gefaellt.unwrap_or(-1.);
                 let zeit = b.gefaellt.unwrap_or(-1.);
-                if zeit >= 2.5 && alt >= 2.5 {
+                if zeit > 0.5 && alt > 0.5 {
                     continue;
                 }
                 if ebnen.is_some_and(|e| e.hier(b.ort)) || a.wuchs != b.wuchs || alt != zeit || a.dreh != b.dreh || a.sturz != b.sturz {
                     fall |= a.gefaellt.is_some() != b.gefaellt.is_some();
                     wuchs |= a.wuchs != b.wuchs;
                     *a = b.clone();
-                    // Fill the gaps between the rule ticks, staying behind their clock.
-                    if alt >= 0. && zeit > alt && zeit - alt < 0.24 {
-                        a.gefaellt = Some((alt + dt).clamp((zeit - 0.1).max(0.), zeit));
-                    }
                     let t = lage(a, land, g.mitte, &self.adern);
                     g.satz.set_instance_transform(j as i32, t);
                     g.schatten.set_instance_transform(j as i32, t);
@@ -386,14 +485,28 @@ mod tests {
         let mut b = land.baeume[0].clone();
         b.wuchs = 1.;
         b.sturz = std::f32::consts::FRAC_PI_2;
-        let mut spitze = |t| {
-            b.gefaellt = Some(t);
-            lage(&b, &land, ort(&land, b.ort), &[]) * (Vector3::UP * 8.)
-        };
+        let fuss = ort(&land, b.ort);
+        let spitze = |t| sturz(&b, &land, t, &[]) * (Vector3::UP * 8.) - fuss;
         assert!((spitze(0.).y - 8.).abs() < 0.01);
-        let auf = spitze(1.92);
-        assert!((auf.x - (8. - 0.42) * 1.51_f32.sin()).abs() < 0.01 && auf.z.abs() < 0.01);
-        assert!(spitze(2.04).y > auf.y);
-        assert!(spitze(2.5).y < 0.);
+        assert!(spitze(1.92).x > 6. && spitze(1.92).z.abs() < 0.01);
+        // It comes to rest along the ground, the butt in front of the stump.
+        let stoss = sturz(&b, &land, 2.6, &[]) * (Vector3::UP * SCHNITT) - fuss;
+        assert!((stoss.x - 0.5).abs() < 0.01);
+        assert!((spitze(2.6).y - stoss.y - hang(&b, &land) * (spitze(2.6).x - stoss.x)).abs() < 0.05);
+        assert_eq!(spitze(2.5), spitze(9.));
+    }
+    #[test]
+    fn mit_jedem_hieb_ein_stueck_kahler() {
+        let mut b = Land::neu(1).baeume[0].clone();
+        (b.wuchs, b.gefaellt) = (1., Some(3.));
+        b.arbeit = b.muehe();
+        let mut alt = entastet(&b);
+        assert_eq!(alt, 0.);
+        while b.arbeit > 0. {
+            b.arbeit -= 0.1;
+            assert!(entastet(&b) >= alt);
+            alt = entastet(&b);
+        }
+        assert_eq!(alt, 1.);
     }
 }

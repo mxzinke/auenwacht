@@ -441,8 +441,8 @@ impl Wirkung {
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),
                 "baum" => {
                     for k in 0..4 {
-                        let r = 1.5 + 2. * k as f32;
-                        self.wirf("staub", vor(r, 0.3), s.blick + k as f32);
+                        let r = 1.5 + 1.6 * k as f32;
+                        self.wirf("erde", vor(r, 0.1), s.blick + PI * (k % 2) as f32 + PI / 2.);
                     }
                 }
                 "wunde" if self.blut => {

@@ -18,11 +18,54 @@ pub struct Baum {
     pub gefaellt: Option<f32>,
     /// The angle it fell towards.
     pub sturz: f32,
+    /// Seconds of work the lying tree still takes; below zero the seconds since that was done.
+    #[serde(default = "laengst")]
+    pub arbeit: f32,
 }
+/// So long ago that no brushwood is left of it.
+pub fn laengst() -> f32 {
+    -60.
+}
+/// From one stroke of the axe on the lying tree to the next, and how far into the first it bites.
+pub const HIEB: f32 = 2.35;
+pub const BISS: f32 = 1.02;
+/// Length of a log.
+pub const LANG: f32 = 2.4;
 impl Baum {
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
         (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
+    }
+    /// Strokes at each place along the lying tree, from the butt to the top.
+    pub fn hiebe(&self) -> &'static [u8] {
+        [&[1][..], &[4], &[3, 2]][self.stamm() as usize]
+    }
+    /// Where the axe has gone through each place: seconds since the work began.
+    pub fn abschnitte(&self) -> impl Iterator<Item = f32> {
+        self.hiebe().iter().scan(0., |t, &n| {
+            *t += n as f32 * HIEB - 0.75;
+            Some(*t)
+        })
+    }
+    /// All the work a lying tree takes: off with the boughs, then into logs.
+    pub fn muehe(&self) -> f32 {
+        self.abschnitte().last().unwrap()
+    }
+    /// The logs of a felled tree still wait for the axe.
+    pub fn liegt(&self) -> bool {
+        self.gefaellt.is_some() && self.arbeit > 0.
+    }
+    /// A place on the lying trunk, metres from the stump.
+    pub fn am_stamm(&self, r: f32) -> Ort {
+        [self.ort[0] + r * self.sturz.sin(), self.ort[1] + r * self.sturz.cos()]
+    }
+    /// How far the butt jumps off the stump.
+    pub fn absprung(&self) -> f32 {
+        0.5 * (0.16 + 0.84 * self.wuchs)
+    }
+    /// The middle of the i-th log.
+    pub fn stueck(&self, i: u16) -> Ort {
+        self.am_stamm(self.absprung() + LANG / 2. + (LANG + 0.05) * i as f32)
     }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > 0.6
@@ -269,7 +312,7 @@ impl Land {
                 }
                 let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + tal.nadel;
                 let form = if nadel > 0.62 { 3 + z.unter(2) } else { [0, 0, 1, 2][z.unter(4)] };
-                land.baeume.push(Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0. });
+                land.baeume.push(Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
             }
             j += 3.4;
         }
@@ -494,7 +537,7 @@ impl Land {
         for b in &mut self.baeume {
             match b.gefaellt {
                 // Nothing sprouts through a floor or between the posts of a building site.
-                Some(t) if t > crate::TAG * 5. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
+                Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
                 }
                 None => b.wuchs = (b.wuchs + 0.035).min(1.),

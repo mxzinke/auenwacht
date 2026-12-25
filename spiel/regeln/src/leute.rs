@@ -132,8 +132,10 @@ pub enum Wirkung {
     Pause,
     Nimm(Stelle, Ware, u16),
     Gib(Stelle, Ware, u16),
-    /// A tree falls; its trunk lies there.
+    /// A tree falls.
     Baum(u32),
+    /// The lying one loses its boughs and becomes logs: up to which place along it.
+    Entasten(u32, u8),
     Rezept(u32),
     Spalten(u32),
     Fang(u32),
@@ -199,7 +201,7 @@ impl Wirkung {
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) => None,
             Rezept(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -266,6 +268,9 @@ pub struct Mensch {
     pub rest: f32,
     pub drin: Option<u32>,
     pub traegt: Option<(Ware, u16)>,
+    /// What tree the trunk on the shoulder comes from, see Ding.
+    #[serde(default)]
+    pub holz: u8,
     pub fuhre: Fuhre,
     pub plan: VecDeque<Tun>,
     pub pfad: Vec<Ort>,
@@ -942,11 +947,19 @@ impl Welt {
                 }
                 false
             }
-            Wirkung::Baum(_) | Wirkung::Setzling(_) => {
+            Wirkung::Baum(_) | Wirkung::Entasten(..) | Wirkung::Setzling(_) => {
+                let mut fertig = false;
+                if let Wirkung::Entasten(i, bis) = w {
+                    // Somebody else was quicker, or the tree is gone.
+                    let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.liegt()) else { return true };
+                    b.arbeit = (b.arbeit - dt).max(0.01);
+                    let offen = b.muehe() - b.abschnitte().nth(bis as usize).unwrap_or(0.);
+                    fertig = b.arbeit <= offen + 0.02;
+                }
                 if let Some(b) = m.arbeit.and_then(|id| self.bau_mut(id)) {
                     b.ruhe = 0.;
                 }
-                false
+                fertig
             }
             _ => false,
         }
@@ -1067,6 +1080,7 @@ impl Welt {
                 if n == 0 {
                     return false;
                 }
+                m.holz = if w == Stamm { b.oberster() } else { 0 };
                 m.traegt = Some((w, n));
                 if m.haltung == Haltung::Kaufen {
                     self.geschichte.marktkauf += 1;
@@ -1078,6 +1092,7 @@ impl Welt {
             Wirkung::Nimm(Stelle::Ding(id), w, n) => {
                 let Some(i) = self.dinge.iter().position(|d| d.id == id && d.ware == w) else { return false };
                 let n = n.min(self.dinge[i].menge);
+                m.holz = self.dinge[i].holz;
                 self.dinge[i].menge -= n;
                 if self.dinge[i].menge == 0 {
                     self.dinge.swap_remove(i);
@@ -1092,11 +1107,18 @@ impl Welt {
                             self.verbrauche(w, n);
                             self.ausschenken(m.haushalt);
                         } else {
-                            self.bau_mut(id).unwrap().lager[w] += n;
+                            let b = self.bau_mut(id).unwrap();
+                            b.lager[w] += n;
+                            if w == Stamm {
+                                b.stapelt(m.holz);
+                            }
                         }
                     }
                     _ => {
                         self.lege_hin(m.ort, w, n);
+                        if w == Stamm {
+                            self.dinge.last_mut().unwrap().holz = m.holz;
+                        }
                         return false;
                     }
                 }
@@ -1113,27 +1135,12 @@ impl Welt {
                     return false;
                 }
                 let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.gefaellt.is_none()) else { return false };
-                b.gefaellt = Some(0.);
+                (b.gefaellt, b.sturz) = (Some(0.), m.blick);
+                b.arbeit = b.muehe();
                 self.stuempfe.push(i as usize);
-                b.sturz = m.blick;
-                let (s, c) = m.blick.sin_cos();
-                let (stamm, ort, holz) = (b.ort, [b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.stamm());
                 self.gelaende_neu = true;
-                if holz > 0 {
-                    let n = holz;
-                    self.mache(Stamm, n);
-                    // On a plot the trunk stays where it is wanted.
-                    let platz = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(stamm, 1.3)).map(|h| (h.id, h.fehlt(Stamm).saturating_sub(self.kommt(h.id, Stamm)).min(n)));
-                    if let Some((id, k)) = platz {
-                        self.bau_mut(id).unwrap().lager[Stamm] += k;
-                    }
-                    let n = n - platz.map_or(0, |p| p.1);
-                    if n > 0 {
-                        self.lege_hin(ort, Stamm, n);
-                        self.dinge.last_mut().unwrap().dreh = m.blick;
-                    }
-                }
             }
+            Wirkung::Entasten(i, _) => return self.entastet(i),
             Wirkung::Rezept(id) => {
                 let Some((_, ein, aus)) = self.bau(id).and_then(|b| b.rezept()) else { return false };
                 let b = self.bau_mut(id).unwrap();
@@ -1193,7 +1200,7 @@ impl Welt {
                 if let Some(b) = self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && abstand(b.ort, ort) < 1.) {
                     (b.gefaellt, b.wuchs, b.form) = (None, 0.25, form);
                 } else {
-                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: 0.25, gefaellt: None, sturz: 0. });
+                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: 0.25, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
@@ -1224,6 +1231,15 @@ impl Welt {
             let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, self.stapel(b, w).map_or(b.ort, |s| s.0)));
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau(z));
+        } else if let Stelle::Ding(id) = von
+            && let Some(d) = self.dinge.iter().find(|d| d.id == id && d.holz > 0)
+        {
+            // Beside the log and along it, so that it goes up on the right shoulder.
+            let neben = |a: f32| [d.ort[0] + 0.41 * a.cos(), d.ort[1] - 0.41 * a.sin()];
+            let w = [d.dreh, d.dreh + std::f32::consts::PI].into_iter().find(|&a| self.karte.frei(neben(a))).unwrap_or(d.dreh);
+            let o = neben(w);
+            plan.push_back(Tun::Geh(o));
+            plan.push_back(Tun::Schau([o[0] + 2. * w.sin(), o[1] + 2. * w.cos()]));
         } else {
             plan.push_back(Tun::Geh(ort));
         }
@@ -1716,9 +1732,10 @@ impl Welt {
         let mut beste = None;
         let mut weit = f32::INFINITY;
         for (i, b) in self.land.baeume.iter().enumerate() {
-            if b.reif() && (b.ort[0] - revier[0]).abs() < crate::bauen::REVIER && abstand(b.ort, revier) < crate::bauen::REVIER {
-                let d = abstand(b.ort, von);
-                if d < weit && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(i as u32) && self.faellbar(b.ort) {
+            if (b.reif() || b.liegt()) && (b.ort[0] - revier[0]).abs() < crate::bauen::REVIER && abstand(b.ort, revier) < crate::bauen::REVIER {
+                // One that lies there already is finished first.
+                let d = abstand(b.ort, von) - if b.liegt() { 100. } else { 0. };
+                if d < weit && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(i as u32) && (b.liegt() || self.faellbar(b.ort)) {
                     beste = Some(i);
                     weit = d;
                 }
@@ -1727,7 +1744,7 @@ impl Welt {
         beste
     }
     fn belegt(&self, baum: u32) -> bool {
-        self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i)) if *i == baum)))
+        self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _)) if *i == baum)))
     }
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
@@ -1790,7 +1807,12 @@ impl Welt {
                 return true;
             }
         }
-        self.notschlag(m, p)
+        self.notschlag(m, p) || self.verwaister_stamm(m, p)
+    }
+    /// A tree that was felled and then left lying: whoever has nothing to do cuts it up.
+    fn verwaister_stamm(&self, m: &Mensch, p: &mut Plan) -> bool {
+        let i = self.stuempfe.iter().copied().filter(|&i| self.land.baeume[i].liegt() && self.land.baeume[i].gefaellt > Some(90.) && !self.belegt(i as u32)).min();
+        i.is_some_and(|i| self.faelle(m, i, 0., p))
     }
     /// The last trunk is gone, a site waits for one, and no woodcutter is there to help:
     /// then somebody takes the old axe and fells a single tree, slowly. No village is ever stuck.
@@ -1800,7 +1822,7 @@ impl Welt {
             return false;
         }
         let axt = |b: &Bau| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht && self.haende(b.id) > 0;
-        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_))))) {
+        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..))))) {
             return false;
         }
         // Boards count as well, as long as a saw waits for the trunk.

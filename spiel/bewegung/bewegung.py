@@ -70,7 +70,7 @@ def anschluss(f, name):
     treffer = last[2] if len(last) > 2 else []
     h = 10 if hand == "links" else 17
     ort, basis = griff(f, h)
-    winkel = {"faellen": -0.41, "hacken": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
+    winkel = {"faellen": -0.41, "hacken": -1.22, "entasten": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
         name, 0.0
     )
     winkel = {
