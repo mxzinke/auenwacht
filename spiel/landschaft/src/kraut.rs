@@ -208,6 +208,7 @@ impl Kraut {
             let g = bunt.get_pixel(u, v).g;
             if g > 0.57 { GELB } else if g < 0.41 { MOHN } else { WEISS }
         };
+        let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
@@ -368,6 +369,10 @@ impl Kraut {
                             orte[if z.zahl() < 0.6 { GRAS } else { WEISS }].push(halm(p, z.zahl() * TAU, k * 0.7, k * 0.7));
                         }
                     }
+                }
+                // Nobody pitches a tent among boulders.
+                for a in [FELS, BLOCK, STEIN, BUSCH] {
+                    orte[a].retain(|t| lager.iter().all(|&l| regeln::abstand(l, [t.origin.x, t.origin.z]) > 6.5 + t.basis.col_a().length()));
                 }
                 for (a, liste) in orte.iter().enumerate() {
                     let bis = match a {
