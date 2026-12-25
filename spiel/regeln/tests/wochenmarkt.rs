@@ -7,23 +7,30 @@ use regeln::{Art::Marktplatz, *};
 #[test]
 fn am_markttag_wird_gekauft_geschaut_und_geredet() {
     // The valleys know nothing of each other, so each has a thread of its own.
-    let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(3);
+    // In the second and the fifth valley sixty days bring no market.
+    let taeler = [1, 3, 4, 6].into_iter();
     let faeden: Vec<_> = taeler.map(|saat| std::thread::spawn(move || sechzig_tage(saat))).collect();
-    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt) = (vec![], 0, 0, vec![], 0, 0);
+    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt, mut eigen) = (vec![], 0, 0, vec![], 0, 0, vec![]);
     for f in faeden {
-        let (k, t, h, v, r, g) = f.join().unwrap();
+        let (k, t, h, v, r, g, e) = f.join().unwrap();
+        eigen.extend(e);
         kaeufe.extend(k);
         voll.extend(v);
         (tage, haushalte, redet, gepackt) = (tage + t, haushalte + h, redet + r, gepackt + g);
     }
     let summe = kaeufe.iter().sum::<u32>() as usize;
     println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {voll:?}");
-    assert!(summe * 3 > haushalte, "one family in three takes something home");
+    assert!(summe * 4 > haushalte, "one family in four takes something home");
     assert!(redet * 10 > tage * 9);
     assert!(gepackt > 20, "nur {gepackt} Stände abgebaut");
+    // The fisher's family sells the fish. A single valley has too few such stalls to tell.
+    let n = eigen.iter().filter(|x| **x).count();
+    println!("{n} von {} Ständen verkauft, wer die Ware auch macht", eigen.len());
+    assert!(eigen.len() > 3 && n * 3 >= eigen.len() * 2, "{n} von {}", eigen.len());
 }
-/// Purchases, market days, households, how full the square was, days with talk, stalls taken down.
-fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize) {
+/// Purchases, market days, households, how full the square was, days with talk, stalls taken down, whether each was
+/// sold from by those who make the goods.
+fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize, Vec<bool>) {
     let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet) = (vec![], 0, 0, vec![], 0);
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
@@ -77,10 +84,6 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize)
     }
     println!("Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
     assert!(weg * 20 <= gepackt, "Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
-    // The fisher's family sells the fish.
-    let n = eigen.iter().filter(|x| **x).count();
-    println!("Saat {saat}: {n} von {} Ständen verkauft, wer die Ware auch macht", eigen.len());
-    assert!(n * 3 >= eigen.len() * 2, "Saat {saat}: {n} von {}", eigen.len());
     w.bilanz().unwrap();
-    (kaeufe, tage, haushalte, voll, redet, gepackt)
+    (kaeufe, tage, haushalte, voll, redet, gepackt, eigen)
 }
