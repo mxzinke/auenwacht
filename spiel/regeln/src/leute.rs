@@ -158,6 +158,8 @@ pub enum Wirkung {
     /// The pay table is nailed together; the chest comes on it or off again.
     Zahltisch,
     Zahltruhe(bool),
+    /// So far is the cradle; 0 takes it up and carries it in.
+    Wiege(f32),
     /// A pennant stands at the border: which land, which of its three.
     Marke(u8, u8),
     Bahre(u32),
@@ -410,6 +412,13 @@ pub struct Mensch {
     pub sold: u32,
     #[serde(default)]
     pub offen: u8,
+    /// Came into the village, found their feet and was grown up on these days, counted from one; 0 unknown or not here.
+    #[serde(default)]
+    pub da: u32,
+    #[serde(default)]
+    pub laeuft: u32,
+    #[serde(default)]
+    pub gross: u32,
     /// Takes up a pitchfork when the horn blows this night: 0 for no.
     #[serde(default)]
     pub miliz: u32,
@@ -1245,6 +1254,7 @@ impl Welt {
             Wirkung::Lohn(id) => self.lohn(id),
             Wirkung::Sold => self.auszahlen(m),
             Wirkung::Unterhalt => self.unterhalten(),
+            Wirkung::Wiege(k) => self.wiege_steht(m, k),
             Wirkung::Zahltisch => self.kasse.tisch = true,
             Wirkung::Zahltruhe(da) => {
                 self.kasse.truhe = da;
@@ -1618,7 +1628,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
-        if m.krank || m.wund > 0 {
+        if m.krank || m.wund > 0 || self.liegt_im_sterben(m) {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
@@ -2771,6 +2781,7 @@ impl Welt {
                 stellen.push((b.id, b.ort, ist));
             }
         }
+        let tag = self.tag();
         // One hand for every place first, so that nothing stands still altogether.
         stellen.sort_by_key(|s| s.2);
         for (id, ort, _) in stellen {
@@ -2782,9 +2793,15 @@ impl Welt {
             let wohnt = |m: &Mensch| self.bau(self.heim(m.haushalt)).map_or(0., |b| abstand(b.ort, ort));
             // Whoever keeps a stall today has his hands full until the evening.
             let am_stand = |m: &Mensch| self.staende.iter().any(|s| s.wer == Some(m.id));
-            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
+            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(b.neuling(tag).cmp(&a.neuling(tag))).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
             if let Some(m) = wer.and_then(|w| self.leute.iter_mut().find(|m| m.id == w)) {
                 m.arbeit = Some(id);
+                // Whoever has just grown up begins as an apprentice.
+                if m.neuling(tag)
+                    && let Some(b) = self.bau_mut(id).filter(|b| b.lehre.is_none() && b.art != Wachturm)
+                {
+                    b.lehre = wer.map(|w| (w, tag));
+                }
             }
         }
         // A closed workplace lets its people go.

@@ -52,7 +52,7 @@ fn erst_gesagt_dann_am_tisch_gezahlt() {
     let n = wachen(&w);
     assert!(n > 0);
     assert_eq!(w.woche()[Posten::Sold as usize], 0);
-    let vorher = w.taler;
+    let vorher = w.taler - w.woche().iter().sum::<i32>();
     let (ort, _) = w.zahltisch();
     while w.stunde() < 20. {
         w.schritt();

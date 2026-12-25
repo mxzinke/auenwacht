@@ -27,7 +27,7 @@ impl Posten {
     pub const ALLE: [Posten; POSTEN] = [Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg];
 }
 /// Thalers a guard gets on each pay day, for the four days since the last.
-pub const SOLD: i32 = 12;
+pub const SOLD: i32 = 14;
 /// Unpaid so often, one of them hangs up his spear. The time before is for talking.
 const LANGMUT: u8 = 2;
 /// Days until somebody trusts the lord with his services again.
@@ -107,7 +107,7 @@ impl Welt {
     /// A bigger castle and a longer wall crumble in more places.
     pub fn unterhalt(&self) -> i32 {
         let mauer: i32 = self.bauten.iter().filter(|b| b.art.wehr() && b.fertig()).map(|b| 1 + b.stufe as i32).sum();
-        (1 + self.kasse.bruechig as i32).min(3) * (4 + 9 * self.bauten[0].stufe as i32 + mauer / 5)
+        (1 + self.kasse.bruechig as i32).min(2) * (5 + 11 * self.bauten[0].stufe as i32 + mauer / 4)
     }
     pub fn zahlt_sold(&self) -> bool {
         self.kasse.ab > 0

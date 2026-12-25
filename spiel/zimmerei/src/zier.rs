@@ -61,9 +61,14 @@ pub enum Zier {
     Zahltisch,
     Zahltruhe,
     Scherben,
+    /// Made before the door, and what lies in it later, bound to a back.
+    Wiege,
+    Wickelkind,
 }
 impl Zier {
-    pub const ALLE: [Self; 54] = [
+    pub const ALLE: [Self; 56] = [
+        Wiege,
+        Wickelkind,
         Zahltisch,
         Zahltruhe,
         Scherben,
@@ -177,6 +182,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Zahltisch => [1.7, 0.9],
         Zahltruhe => [0.64, 0.6],
         Scherben => [2.2, 1.6],
+        Wiege => [0.92, 0.62],
+        Wickelkind => [0.46, 0.5],
         Blumenzuber => [0.82, 0.82],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -231,6 +238,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zahltisch => zahltisch(w),
             Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
             Scherben => scherben(w),
+            Wiege => wiege(w),
+            Wickelkind => wickelkind(w, saat),
             Blumenzuber => platz::zuber(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
@@ -909,6 +918,106 @@ fn zahltruhe(w: &mut Werk, y: f32) {
             let n = 3 + 2 * i;
             w.kranz(1., Eisen, GOLD * 1.1, V(0.13 - 0.08 * i as f32, y, 0.26), &[(0.027, 0.), (0.027, 0.009 * n as f32), (0., 0.009 * n as f32 + 0.001)], 8);
         }
+    }
+}
+/// Rockers and floor, then the sides, then the hood, and last what makes it warm.
+fn wiege(w: &mut Werk) {
+    let (lang, tief) = (0.78, 0.4);
+    let n = if w.nah { 8 } else { 3 };
+    for r in [-1., 1.] {
+        let x = r * 0.27;
+        // Part of a wide circle, turned up at both ends.
+        let bogen = |i: usize| {
+            let a = (i as f32 / n as f32 - 0.5) * 1.5;
+            V(x, 0.42 - 0.4 * a.cos(), 0.4 * a.sin())
+        };
+        for i in 0..n {
+            w.balken(0.05, Balken, EICHE * 1.1, bogen(i), bogen(i + 1), 0.05, 0.045);
+        }
+        w.block(0.1, Balken, EICHE, V(x, 0.085, 0.), V(0.045, 0.06, 0.34));
+    }
+    w.block(0.2, Brett, EICHE * 1.35, Y * 0.125, V(lang, 0.025, tief - 0.08));
+    // The sides lean outwards.
+    for (r, f) in [(1., 0.3), (-1., 0.4)] {
+        for k in 0..2 {
+            let y = 0.18 + 0.1 * k as f32;
+            let z = r * (tief / 2. - 0.035 + 0.16 * (y - 0.13));
+            let hoch = (Y + Z * (r * 0.16)).eins();
+            w.kasten(f + 0.04 * k as f32, Brett, HOLZ * [1.25, 1.1][k], V(0., y, z), X * (lang / 2.), hoch * 0.049, hoch.kreuz(X) * 0.011);
+        }
+    }
+    let x = lang / 2.;
+    w.block(0.5, Brett, HOLZ * 1.2, V(x, 0.23, 0.), V(0.024, 0.2, tief - 0.02));
+    w.block(0.55, Brett, HOLZ * 1.2, V(-x, 0.29, 0.), V(0.024, 0.32, tief));
+    // Hood over the head end.
+    let m = if w.nah { 6 } else { 3 };
+    let dach = |i: usize| {
+        let a = PI * i as f32 / m as f32;
+        V(0., 0.34 + 0.21 * a.sin(), 0.215 * a.cos())
+    };
+    for i in 0..m {
+        let (a, b) = (dach(i), dach(i + 1));
+        let (mitte, quer) = ((a + b) * 0.5, b - a);
+        w.kasten(0.6 + 0.02 * i as f32, Brett, HOLZ * [1.3, 1.12][i % 2], mitte + X * (0.13 - x), X * 0.14, quer * 0.52, X.kreuz(quer.eins()) * 0.01);
+        w.platte(0.72, Brett, HOLZ * 1.05, [V(-x, 0.33, 0.), a + X * (-x), b + X * (-x)]);
+        w.platte(0.72, Brett, HOLZ * 0.8, [V(-x + 0.002, 0.33, 0.), b + X * (0.002 - x), a + X * (0.002 - x)]);
+    }
+    if !w.nah {
+        w.block(0.9, Tuch, OXID, V(0.1, 0.27, 0.), V(0.5, 0.08, 0.34));
+        return;
+    }
+    // Straw sack, pillow, and a blanket made from two old skirts.
+    w.block(0.85, Tuch, LEINEN * 0.9, V(0., 0.19, 0.), V(lang - 0.05, 0.09, tief - 0.13));
+    w.kasten(0.9, Tuch, LEINEN * 1.1, V(-0.24, 0.255, 0.), (X + Y * 0.25) * 0.09, Y * 0.03, Z * 0.13);
+    let farben = [OXID, turm::BLAUHOLZ * 1.2, LEINEN];
+    for i in 0..4 {
+        for j in 0..3 {
+            let g = |i: usize, j: usize| {
+                let (u, v) = (i as f32 / 4., j as f32 / 3. - 0.5);
+                V(-0.12 + 0.48 * u, 0.29 - 0.05 * (2. * v).powi(2) + 0.012 * (7. * u).sin(), 0.33 * v)
+            };
+            w.platte(0.95, Tuch, farben[(i + 2 * j) % 3], [g(i, j), g(i, j + 1), g(i + 1, j + 1), g(i + 1, j)]);
+        }
+    }
+    // He could not leave it at that.
+    w.lokal(V(x + 0.014, 0.25, 0.), Z * -1., |w| {
+        for r in [-1., 1.] {
+            w.platte(1., Tuch, OXID, if r > 0. { [V(0., -0.05, 0.), V(0.05, 0.01, 0.), V(0.028, 0.04, 0.), V(0., 0.02, 0.)] } else { [V(0., -0.05, 0.), V(0., 0.02, 0.), V(-0.028, 0.04, 0.), V(-0.05, 0.01, 0.)] });
+        }
+    });
+}
+/// A small one in a cloth, seen from the middle of the chest that carries it. The face looks back the way they came.
+fn wickelkind(w: &mut Werk, saat: u64) {
+    let tuch = [OXID * 1.1, turm::BLAUHOLZ * 1.3, V(1.5, 0.75, 0.16), V(0.35, 0.5, 0.2)][saat as usize % 4];
+    let n = if w.nah { 12 } else { 6 };
+    let m = V(0., -0.08, -0.2);
+    // The seat of the cloth, with folds that run together at the shoulders.
+    w.kranz(1., Tuch, tuch, m, &[(0., -0.17), (0.075, -0.155), (0.12, -0.09), (0.13, -0.01), (0.115, 0.07), (0.085, 0.125), (0.05, 0.135)], n);
+    // Around the one who carries: over one shoulder, under the other arm.
+    let k = if w.nah { 14 } else { 7 };
+    let gurt = |i: usize| {
+        let a = 2. * PI * i as f32 / k as f32;
+        V(0.235 * a.sin(), 0.035 + 0.15 * a.sin(), 0.175 * a.cos() - 0.015)
+    };
+    for i in 0..k {
+        w.balken(1., Tuch, tuch * [1., 0.88][i % 2], gurt(i), gurt(i + 1), 0.06, 0.018);
+    }
+    let kopf = m + Y * 0.19;
+    let r = 0.078;
+    let kugel: Vec<_> = (0..=6).map(|i| (-PI / 2. + PI * i as f32 / 6., i)).map(|(a, i)| (if i % 6 == 0 { 0. } else { r * a.cos() }, r * a.sin())).collect();
+    w.kranz(1., Tuch, V(2.35, 1.42, 0.98), kopf, &kugel, n);
+    // A bonnet that is a size too large.
+    w.kranz(1., Tuch, LEINEN * 1.05, kopf + V(0., 0.012, 0.014), &[(r * 1.12, -0.02), (r * 1.1, 0.025), (r * 0.8, 0.062), (r * 0.35, 0.082), (0., 0.086)], n);
+    if w.nah {
+        w.kranz(1., Tuch, tuch * 0.9, kopf + V(0., -0.012, 0.012), &[(r * 1.13, 0.), (r * 1.17, 0.008), (r * 1.13, 0.016)], n);
+        for s in [-1., 1.] {
+            w.kasten(1., Eisen, V(0.05, 0.035, 0.03), kopf + V(s * 0.028, -0.018, -0.071), X * 0.008, Y * 0.01, Z * 0.006);
+            w.kasten(1., Tuch, V(2.3, 0.95, 0.65), kopf + V(s * 0.044, -0.04, -0.056), X * 0.012, Y * 0.009, Z * 0.006);
+        }
+        w.kasten(1., Tuch, V(2.4, 1.2, 0.8), kopf + V(0., -0.034, -0.076), X * 0.009, Y * 0.008, Z * 0.008);
+        w.kasten(1., Tuch, V(1.3, 0.35, 0.28), kopf + V(0., -0.053, -0.068), X * 0.013, Y * 0.0035, Z * 0.005);
+        // One fist has found its way out.
+        w.kranz(1., Tuch, V(2.35, 1.42, 0.98), m + V(0.085, 0.1, -0.075), &[(0., -0.022), (0.02, -0.01), (0.02, 0.01), (0., 0.022)], 6);
     }
 }
 /// Tiles and a stone or two that used to be further up.

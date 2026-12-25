@@ -26,6 +26,8 @@ impl Rang {
 }
 fn rang(w: &Was) -> Rang {
     match w {
+        // Nobody is to blame, and nobody has to run.
+        Was::Tot(_, regeln::welt::Tod::Alter) => Rang::Kunde,
         Was::Zurueck(..) => Rang::Jetzt,
         Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
         Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Lohn(..) => Rang::Kram,

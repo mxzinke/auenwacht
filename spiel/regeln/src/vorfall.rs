@@ -189,7 +189,7 @@ impl Welt {
         let mut v: Vec<(f32, u32)> = self
             .dorf()
             // Who is on the way to help in a story is not free for the next errand.
-            .filter(|m| m.tauglich() && !szene(m.id) && !voll(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && !self.liegt_im_sterben(m) && !szene(m.id) && !voll(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));

@@ -326,6 +326,9 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(15 << 40 | (2 + k as u64), Was::Zier(Zier::Scherben), k as u64, o, b.dreh + k as f32, 0.4, 1.);
         }
     }
+    if let Some(w) = welt.leben.wiege.as_ref().filter(|w| w.stand > 0. && !welt.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Wiege))) {
+        her(15 << 40 | 8 | (w.haushalt as u64) << 8, Was::Zier(Zier::Wiege), 0, w.ort, w.dreh, 10., w.stand);
+    }
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
     let l = burg.art.plan().mass[1] / 2.;

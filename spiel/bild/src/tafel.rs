@@ -1790,7 +1790,7 @@ impl Tafel {
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
                 klatschstempel(welt, h);
-                welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer).hash(h));
+                welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer, x.kind.is_some()).hash(h));
                 (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), welt.bestellt, welt.taler, welt.stunde() as i32).hash(h);
                 (welt.leute.iter().filter(|m| m.arbeit == Some(id) && m.posten.is_some()).count(), welt.offen, b.preis().paare().map(|(w, _)| welt.gezaehlt(w)[0] == 0).collect::<Vec<_>>()).hash(h);
                 if let Lage::Fehlt(w) | Lage::WartetBau(w) = welt.lage(id) {
@@ -1801,7 +1801,7 @@ impl Tafel {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
                 wehrtafel::raeuberstempel(welt, m, h);
-                (2, id, m.arbeit, m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
+                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
                 welt.haushalt(m.haushalt).map(|x| ((x.laune * 10.) as i32, x.gruende.len(), x.haus, x.trauer > 0.1, x.koffer)).hash(h);
                 (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager[Ware::Waffen]))).hash(h);
             }),
@@ -2965,6 +2965,9 @@ impl Werk {
         for m in welt.leute.iter().filter(|m| m.haushalt == h.id && m.tot.is_none()) {
             z.add_child(&self.kopfknopf(m, 43., false, &m.name));
         }
+        if let Some(k) = &h.kind {
+            z.add_child(&self.bild(bild("grund", "wiege"), 40., &format!("{}. Kann noch nichts, das aber laut.", k.name)));
+        }
         s.add_child(&z);
         s.add_child(&self.gruende(h));
         s
@@ -3041,6 +3044,12 @@ impl Werk {
         }
         if m.krank {
             z.add_child(&self.bild(bild("grund", "krank"), 34., "Krank. Essen und Wärme helfen."));
+        }
+        if let Some(k) = heim.and_then(|h| h.kind.as_ref()).filter(|_| welt.traegt_kind(m)) {
+            z.add_child(&self.bild(bild("grund", "wiege"), 34., &format!("{} schläft auf dem Rücken. Bitte leise.", k.name)));
+        }
+        if welt.liegt_im_sterben(m) {
+            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Alt und müde. Dagegen hilft nichts, und das ist in Ordnung."));
         }
         if heim.is_some_and(|h| h.trauer > 0.1) {
             z.add_child(&self.bild(bild("grund", "trauer"), 34., "Trauert. Das braucht ein paar Tage."));

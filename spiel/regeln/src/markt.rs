@@ -104,8 +104,8 @@ const IN_SICHT: f32 = 45.;
 /// From this hour the square is cleared.
 const SCHLUSS: f32 = 16.4;
 /// So many loads of one good the valleys around take before everybody has some at home, and what they have used up by the next market.
-const SATT: f32 = 48.;
-const VERBRAUCHT: f32 = 0.45;
+const SATT: f32 = 36.;
+const VERBRAUCHT: f32 = 0.35;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
     pub(crate) fn buehnenseite(&self) -> usize {

@@ -3,6 +3,7 @@ use regeln::{herren::Ziel, vorfall::Sache, *};
 
 /// `rest`: thalers that stay in the purse for something else than land.
 pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
+    let rest = rest + ruecklage(w);
     let wein = w.bestand(Ware::Wein) > 0;
     // A lord on a visit expects a feast.
     if let Some(a) = &w.herren.auftrag {
@@ -28,7 +29,7 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     }
     // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
     if w.vorhaben_fertig() == 0
-        && let Some(b) = vorhaben(w, 5)
+        && let Some(b) = vorhaben(w, 5 + ruecklage(w))
     {
         return Some(b);
     }
@@ -38,6 +39,10 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return Some(Befehl::Gebiet(g));
     }
     vorhaben(w, 30 + rest).or_else(|| lager(w))
+}
+/// What the next pay day takes, and a little for the one after it.
+pub fn ruecklage(w: &Welt) -> i32 {
+    if w.zahlt_sold() { (w.sold_gesamt() + w.unterhalt()) * 5 / 4 } else { 0 }
 }
 /// Then for what makes a village more than a heap of houses. What nobody here makes for it is ordered.
 fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {

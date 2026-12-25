@@ -777,6 +777,13 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
         Was::Koffer(n) => schlecht("grund", "koffer", format!("Familie {n} packt")),
         Was::Krank(n) => schlecht("grund", "krank", format!("{n} ist krank")),
+        Was::Tot(n, Tod::Alter) => gut("grund", "trauer", format!("{n} ist im Schlaf gestorben. Ein langes Leben")),
+        Was::Wiege(n) => gut("grund", "wiege", format!("Bei {n} wird eine Wiege gebaut")),
+        Was::Geboren(k, n) => gut("grund", "wiege", format!("{k} ist da! Familie {n} schläft vorerst nicht")),
+        Was::Laeuft(k) => gut("grund", "wiege", format!("{k} läuft. Drei Schritte, dann der Boden")),
+        Was::Erwachsen(n, 0) => gut("knopf", "leute", format!("{n} ist jetzt groß und sucht eine Lehre")),
+        Was::Erwachsen(n, k) => gut("knopf", "leute", format!("{n} und {k} mehr sind jetzt groß und suchen eine Lehre")),
+        Was::Muede(n) => gut("grund", "trauer", format!("{n} ist alt und müde und geht noch einmal durchs Dorf")),
         Was::Tot(n, t) => schlecht(
             "grund",
             "trauer",
@@ -786,6 +793,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                     Tod::Hunger => "verhungert",
                     Tod::Kaelte => "erfroren",
                     Tod::Kampf => "gefallen",
+                    Tod::Alter => "gestorben",
                 }
             ),
         ),
@@ -1062,6 +1070,12 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     // Somewhere the joking stops.
     if m.wer == Wer::Kind && welt.muhme.is_some() {
         return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab die Mütze auf. Die von Papa.", "Ist es weit?"]);
+    }
+    if welt.liegt_im_sterben(m) {
+        return aus(&["Der Vogt war auch schon mal jünger.", "Ich hab alles gesehen. Zweimal, wegen dem Nebel.", "Die Suppe war gut. Sagt ihr das. Heute war sie gut.", "Noch einmal zum Brunnen. Der Weg war früher kürzer."]);
+    }
+    if m.gross > 0 && welt.tag() < m.gross + 3 && m.arbeit.is_none() {
+        return aus(&["Die Ärmel gehören mir. Beide.", "Ich bin jetzt groß. Der Frosch bleibt trotzdem.", "Bäcker oder Räuber. Der Bäcker hat gesagt, Räuber stehen später auf.", "Alle sagen jetzt Sie. Also einer. Der Hund."]);
     }
     if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
         return aus(&["Ist da jemand?", "Nur kurz die Augen zu.", "Mir ist gar nicht mehr kalt. Komisch.", "Klopft es? Ich hab gedacht, es klopft."]);

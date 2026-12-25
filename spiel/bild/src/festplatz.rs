@@ -24,13 +24,14 @@ pub fn lastbild(l: Festlast) -> &'static str {
         Festlast::Holz => "brennholz",
         Festlast::Leiter => "leiter",
         Festlast::Truhe => "zahltruhe",
+        Festlast::Wiege => "wiege",
     }
 }
 /// Carried on the shoulder like a log, like boards, or in both arms.
 pub fn trageweise(l: Festlast) -> &'static str {
     match l {
         Festlast::Balken | Festlast::Bretter => "bretter",
-        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Truhe => "arme",
+        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Truhe | Festlast::Wiege => "arme",
         _ => "schulter",
     }
 }
@@ -144,6 +145,11 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
         ("kettenkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 0).nah, stoffe)),
         ("zahltruhe", netz(&zimmerei::ziere(Zier::Zahltruhe, 1).nah, stoffe)),
+        ("wiege", netz(&zimmerei::ziere(Zier::Wiege, 0).nah, stoffe)),
+        ("wickelkind0", netz(&zimmerei::ziere(Zier::Wickelkind, 0).nah, stoffe)),
+        ("wickelkind1", netz(&zimmerei::ziere(Zier::Wickelkind, 1).nah, stoffe)),
+        ("wickelkind2", netz(&zimmerei::ziere(Zier::Wickelkind, 2).nah, stoffe)),
+        ("wickelkind3", netz(&zimmerei::ziere(Zier::Wickelkind, 3).nah, stoffe)),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
     ]
 }

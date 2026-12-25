@@ -22,6 +22,7 @@ pub enum Festlast {
     Leiter,
     /// The lord's thalers, on pay day.
     Truhe,
+    Wiege,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.

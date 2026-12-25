@@ -43,7 +43,7 @@ struct Lauf {
     spitze: usize,
     leute: usize,
     /// Dead of hunger, cold, fight; those who left.
-    tote: [u32; 3],
+    tote: [u32; 4],
     weg: u32,
     /// Households at their coldest in each winter.
     frost: Vec<usize>,
@@ -94,7 +94,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
             match m.was {
                 Was::Rang(r) => l.rang[r as usize] = (m.zeit - start) / 60.,
                 Was::Frei => l.rang[5] = (m.zeit - start) / 60.,
-                Was::Tot(_, t) => l.tote[match t { Tod::Hunger => 0, Tod::Kaelte => 1, Tod::Kampf => 2 }] += 1,
+                Was::Tot(_, t) => l.tote[match t { Tod::Hunger => 0, Tod::Kaelte => 1, Tod::Kampf => 2, Tod::Alter => 3 }] += 1,
                 Was::Wegzug(_) => l.weg += 1,
                 _ => {}
             }

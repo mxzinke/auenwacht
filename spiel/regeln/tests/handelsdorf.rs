@@ -161,7 +161,7 @@ fn ein_dorf_lebt_vom_handel() {
     let mut w = Welt::neu(3);
     let mut s = spieler::Suche::default();
     (s.tuechtig, s.handel) = (true, true);
-    let (mut hunger, mut stunde) = (0, 99);
+    let (mut hunger, mut stunde, mut buch) = (0, 99, vec![]);
     while w.tag() < 40 {
         w.schritt();
         if (w.zeit * 10.).round() as u64 % 100 == 0 {
@@ -169,11 +169,14 @@ fn ein_dorf_lebt_vom_handel() {
         }
         if w.stunde() as u32 != stunde {
             stunde = w.stunde() as u32;
+            if w.tag() % 4 == 3 && stunde == 22 {
+                buch.push((w.tag(), w.taler, w.woche(), w.rang, w.einwohner()));
+            }
             hunger += w.haushalte.iter().filter(|h| h.hunger >= 1.).count();
         }
     }
     assert_eq!(hunger, 0, "Hungerstunden");
-    assert!(w.rang >= wunsch::Rang::Stadt, "{:?} mit {} Leuten", w.rang, w.einwohner());
+    assert!(w.rang >= wunsch::Rang::Stadt, "{:?} mit {} Leuten, es fehlt {:?}, Beutel {buch:?}", w.rang, w.einwohner(), w.bedingungen().iter().filter(|b| b.ist < b.soll).map(|b| b.was).collect::<Vec<_>>());
     assert!(w.kundschaft.iter().any(|k| *k >= 60.), "kein Händler kennt uns: {:?}", w.kundschaft);
     w.bilanz().unwrap();
 }

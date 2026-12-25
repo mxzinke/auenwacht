@@ -224,10 +224,11 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     let essen: u32 = Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum();
     let knapp = essen < w.haushalte.len() as u32 * if suche.handel { 1 } else { 3 };
     let mager = suche.handel && handel::mager(w);
+    let spart = if suche.tuechtig { tuechtig::ruecklage(w) } else { 0 } + if suche.handel { handel::spart(w) } else { 0 };
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 && !mager && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 + spart && !mager && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
@@ -264,7 +265,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
         }
     }
-    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.tuechtig { 12 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.handel { 6 } else if suche.tuechtig { 12 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
         if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }

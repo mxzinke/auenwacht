@@ -70,6 +70,11 @@ pub struct Haushalt {
     /// What the last story left behind: thanks or a grudge.
     #[serde(default)]
     pub dank: f32,
+    /// The baby, and the day the last one was born, counted from one.
+    #[serde(default)]
+    pub kind: Option<crate::leben::Saeugling>,
+    #[serde(default)]
+    pub geburt: u32,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Grund {
@@ -210,12 +215,20 @@ pub enum Was {
     Abgedankt(String),
     /// Nobody has paid the masons, so many times in a row.
     Broeckelt(u8),
+    /// A cradle, a child, first steps; grown up, with how many others; somebody old lies down.
+    Wiege(String),
+    Geboren(String, String),
+    Laeuft(String),
+    Erwachsen(String, u8),
+    Muede(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
     Hunger,
     Kaelte,
     Kampf,
+    /// In bed, after a long life.
+    Alter,
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Grab {
@@ -286,6 +299,8 @@ pub struct Welt {
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
+    #[serde(default)]
+    pub leben: crate::leben::Leben,
     #[serde(default)]
     pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
@@ -697,6 +712,7 @@ impl Welt {
             kerben: [None; WAREN],
             billig: [false; WAREN],
             plaene: Default::default(),
+            leben: Default::default(),
             kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
@@ -1234,6 +1250,8 @@ impl Welt {
             seit: self.tag(),
             zank: 0.,
             dank: 0.,
+            kind: None,
+            geburt: 0,
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
@@ -1273,6 +1291,7 @@ impl Welt {
         let ort = if self.frei_fuer(0, ort) { ort } else { self.daneben(self.naechste, ort).unwrap_or(ort) };
         let mut m = Mensch { id: self.naechste, name: name.into(), wer, haushalt, rolle, ort, gesicht, leben: 1., ..Mensch::default() };
         m.tagwerk.tag = self.tag() + 1;
+        m.da = self.tag() + 1;
         self.leute.push(m);
         self.naechste
     }
@@ -1490,6 +1509,7 @@ impl Welt {
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
         self.kasse_stunde(h);
+        self.leben_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];
@@ -1572,7 +1592,7 @@ impl Welt {
             let tag = self.tag();
             self.graeber.push(Grab { ort, name: m.name, tag, wer: id, offen: true });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
-                h.trauer = 1.;
+                h.trauer = if woran == Tod::Alter { 0.7 } else { 1. };
             }
             self.bitten_ohne();
         }

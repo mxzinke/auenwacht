@@ -565,7 +565,7 @@ impl Welt {
     }
     /// Every second guard of a tower carries a bow.
     pub fn schuetze(&self, m: &Mensch) -> bool {
-        self.ist_wache(m) && m.miliz == 0 && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
+        self.ist_wache(m) && m.miliz == 0 && m.arbeit.is_some() && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
     }
     pub(crate) fn schlagbahn(&self, a: Ort, z: Ort) -> bool {
         // Clip the segment in the local frame. Even a thin, rotated fence counts.

@@ -184,6 +184,8 @@ pub struct Schlag {
 /// What somebody has on. The face stays, the clothes follow the trade and the season.
 #[derive(Clone, PartialEq, Default)]
 struct Tracht {
+    /// Whose body it is, for children do not stay children.
+    wer: Wer,
     kleid: &'static str,
     winter: bool,
     /// Faded cloth for a household that never bought any.
@@ -192,6 +194,8 @@ struct Tracht {
     barhaupt: bool,
     /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
     buendel: u8,
+    /// A small one in a cloth on the back, and in which.
+    kind: u8,
     /// Bandaged until the wound has closed.
     verband: bool,
     /// Stripes on the sleeve for whoever is well trained, and a scar for whoever stood in a raid.
@@ -259,6 +263,22 @@ fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
                 sicht(&stueck, 0., 90.);
                 an.add_child(&stueck);
             }
+        }
+    }
+    if t.kind > 0 && t.buendel == 0 {
+        let brust = format!("{}_chest", sorte(m));
+        let knochen = gestell.find_bone(&brust);
+        if let Some(mesh) = geraet(&format!("wickelkind{}", t.kind - 1)).filter(|_| knochen >= 0) {
+            let mut an = BoneAttachment3D::new_alloc();
+            gestell.add_child(&an);
+            an.add_to_group("kleid");
+            an.set_bone_name(&brust);
+            let ruhe = gestell.get_bone_global_rest(knochen);
+            let mut stueck = MeshInstance3D::new_alloc();
+            stueck.set_mesh(&mesh);
+            stueck.set_transform(ruhe.affine_inverse() * Transform3D::new(Basis::IDENTITY, Vector3::new(0., ruhe.origin.y, ruhe.origin.z)));
+            sicht(&stueck, 0., 90.);
+            an.add_child(&stueck);
         }
     }
     let gurt = match t.kleid {
@@ -440,6 +460,7 @@ fn sorte(m: &Mensch) -> &'static str {
 }
 /// Paints the small heads for the panels from the figures themselves:
 /// godot --path godot --resolution 256x256 res://gesichter.tscn -- DIR
+/// or a thing of the carpenter for a sign, on plain green:  … -- DIR wiege
 #[derive(GodotClass)]
 #[class(base=Node3D, init)]
 struct Gesichter {
@@ -474,6 +495,15 @@ impl INode3D for Gesichter {
         k.set_fov(20.);
         b.add_child(&k);
         k.make_current();
+        if Os::singleton().get_cmdline_user_args().get(1).is_some() {
+            u.set_bg_color(Color::from_rgb(0., 1., 0.));
+            let mut m = MeshInstance3D::new_alloc();
+            m.set_mesh(&crate::formen::netz(&zimmerei::ziere(zimmerei::Zier::Wiege, 0).nah, &crate::formen::Stoffe::neu()));
+            b.add_child(&m);
+            k.set_position(Vector3::new(1.9, 1.5, 2.2));
+            k.look_at(Vector3::new(0., 0.24, 0.));
+            return;
+        }
         self.leute = Some(Leute::neu(&mut b));
         for (wer, n, name) in [(Wer::Mann, 4, "mann"), (Wer::Frau, 4, "frau"), (Wer::Kind, 2, "kind")] {
             for g in 0..n {
@@ -489,7 +519,15 @@ impl INode3D for Gesichter {
         self.leute = None;
     }
     fn process(&mut self, dt: f64) {
-        let Some(l) = &mut self.leute else { return };
+        let Some(l) = &mut self.leute else {
+            self.bild += 1;
+            if self.bild == 30 {
+                let bild = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image());
+                let _ = bild.map(|b| b.save_png(&format!("{}/ding.png", self.aus)));
+                self.base().get_tree().quit();
+            }
+            return;
+        };
         if let Some(f) = &mut self.figur {
             f.spieler.advance(dt);
         }
@@ -965,18 +1003,18 @@ impl Leute {
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
             let hemd = kleid == "hemd";
-            let tracht = Tracht { kleid, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
+            let tracht = Tracht { wer: m.wer, kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 }, kleid, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
                 let feind = matches!(m.rolle, Rolle::Raeuber(_));
                 // Bandits come as they are, and nobody arrives without his bundle.
-                let sofort = feind || m.buendel && f.tracht.buendel == 0 || tracht.barhaupt && !f.tracht.barhaupt;
+                let sofort = feind || f.tracht.wer != m.wer || m.buendel && f.tracht.buendel == 0 || tracht.barhaupt && !f.tracht.barhaupt;
                 let mitten = f.neu.is_some();
                 if (m.drin.is_some() || f.umziehen > 150. || mitten) && !umgezogen && !landschaft::profil::genug() || sofort {
                     umgezogen = true;
                     // The lantern belongs to the figure itself.
-                    if wehrkleid(f.tracht.kleid) != wehrkleid(kleid) {
+                    if wehrkleid(f.tracht.kleid) != wehrkleid(kleid) || f.tracht.wer != m.wer {
                         self.figuren.remove(&m.id).unwrap().knoten.queue_free();
                     } else {
                         let mut gestell = f.gestell.clone();
