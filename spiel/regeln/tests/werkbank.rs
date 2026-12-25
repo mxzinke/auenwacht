@@ -24,4 +24,9 @@ fn leerer_stollen_heisst_leer() {
     assert_eq!(w.lage(id), Lage::Steht);
     w.adern.iter_mut().for_each(|a| a.menge = 0);
     assert_eq!(w.lage(id), Lage::Leer);
+    // Told to dig all the same, nobody goes in for nothing.
+    let m = w.leute.iter().find(|m| m.tauglich()).unwrap().id;
+    w.leute.iter_mut().find(|x| x.id == m).unwrap().arbeit = Some(id);
+    w.bau_mut(id).unwrap().betrieb = Betrieb::Immer;
+    assert_eq!(w.lage(id), Lage::Leer);
 }
