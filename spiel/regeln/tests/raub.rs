@@ -138,3 +138,66 @@ fn es_brennt_und_wird_geflickt() {
     }
     assert!(n >= 3, "nur {n} Mal Feuer");
 }
+/// Whoever carries water does not throw it away because a robber passes at some distance: the roof is put out.
+#[test]
+fn der_eimer_kommt_an() {
+    let mut aus = 0;
+    for saat in 0..6 {
+        let (mut w, id) = nacht(saat, 0, 6);
+        w.schritt();
+        let Some(k) = w.bauten.iter().position(|b| b.fertig() && b.art.plan().haende > 0) else { continue };
+        w.bauten[k].brand = 0.25;
+        let haus = w.bauten[k].id;
+        let _ = id;
+        bis(&mut w, 3., |w| w.bau(haus).is_none_or(|b| b.brand <= 0.));
+        aus += w.bau(haus).is_some_and(|b| b.brand <= 0. && b.schaden < 0.85) as u32;
+    }
+    assert!(aus >= 4, "nur {aus} von 6 Häusern gelöscht");
+}
+/// The hunt that sets out before six is still on after six.
+#[test]
+fn um_sechs_geht_keiner_heim() {
+    let mut n = 0;
+    for saat in 0..6 {
+        let (mut w, id) = nacht(saat, 0, 6);
+        if !bis(&mut w, 9., |w| bande(w, id).is_some_and(|b| b.rast && b.gemeldet)) {
+            continue;
+        }
+        // Back to a time before six, as after a short night.
+        if w.stunde() > 5.8 || w.befehl(Befehl::Nachsetzen(id, true)).is_err() {
+            continue;
+        }
+        n += 1;
+        let vorher = w.dorf().filter(|m| m.miliz > 0).count();
+        while w.stunde() < 6.05 {
+            w.schritt();
+        }
+        assert!(bande(&w, id).is_none_or(|b| b.verfolgt || b.verjagt), "Tal {saat}: die Jagd ist um sechs aus");
+        assert!(bande(&w, id).is_none() || w.dorf().filter(|m| m.miliz > 0).count() * 2 >= vorher, "Tal {saat}: sie gehen heim");
+    }
+    assert!(n > 0, "in keinem Tal brachen sie vor sechs auf");
+}
+/// The first time they only try their luck: two with forks, and they turn round. Nobody is hurt.
+#[test]
+fn vor_zwei_gabeln_kehren_sie_um() {
+    let mut um = 0;
+    for saat in 0..6 {
+        let (mut w, id) = nacht(saat, 0, 3);
+        w.geschichte.ueberfaelle = 0;
+        let morgen = w.tag() + 2;
+        for m in w.leute.iter_mut().filter(|m| m.rolle == Rolle::Dorf && m.wer != Wer::Kind).take(4) {
+            m.miliz = morgen;
+        }
+        if !w.schont() {
+            continue;
+        }
+        let mut sah = false;
+        bis(&mut w, 8., |w| {
+            sah |= bande(w, id).is_some_and(|b| b.umgekehrt);
+            bande(w, id).is_none()
+        });
+        um += sah as u32;
+        assert!(!sah || w.dorf().all(|m| m.wund == 0 && m.tot.is_none()), "Tal {saat}: es gab Verletzte");
+    }
+    assert!(um >= 3, "nur in {um} Tälern kehrten sie um");
+}

@@ -87,9 +87,12 @@ impl Welt {
     }
     /// After a hit: whoever can still walk and is not surrounded breaks away.
     pub(crate) fn verwundet(&mut self, i: usize) {
-        let (grenze, stunden) = self.wundgrenze();
         let m = &self.leute[i];
-        if m.rolle != Rolle::Dorf || m.leben <= 0. || m.leben >= grenze || m.hoch > 0.5 || m.tot.is_some() {
+        if m.rolle == Rolle::Dorf && self.schonen && (WUND..crate::gefecht::BLUTET).contains(&m.leben) && self.verschnaufen(i) {
+            return;
+        }
+        let m = &self.leute[i];
+        if m.rolle != Rolle::Dorf || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
@@ -105,7 +108,7 @@ impl Welt {
         }
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
-        (m.wund, m.loest, m.ziel, m.posten, m.miliz) = (if m.leben < WUND { BETT } else { stunden }, 6., None, None, 0);
+        (m.wund, m.loest, m.ziel, m.posten, m.miliz) = (BETT, 6., None, None, 0);
         (m.haltung, m.schlag) = (Haltung::Stehen, 0.);
         let heim = self.heim(m.haushalt);
         if let Some(b) = self.bau(heim) {
@@ -174,7 +177,7 @@ impl Welt {
             return true;
         }
         if belegt && d < 1.75 && self.schlagbahn(m.ort, f) {
-            p.extend([Tun::Schau(f), Tun::Tu(Haltung::Schlag, TREFFER, Wirkung::Stoss(id)), tu(Haltung::Schlag, HIEB - TREFFER), tu(Haltung::Stehen, 0.8)]);
+            Self::von_der_seite(f, id, 0.8, p);
             return true;
         }
         let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
@@ -185,6 +188,9 @@ impl Welt {
         p.push_back(Tun::Renn(platz.unwrap_or(f)));
         true
     }
+    pub(crate) fn von_der_seite(f: Ort, id: u32, pause: f32, p: &mut VecDeque<Tun>) {
+        p.extend([Tun::Schau(f), Tun::Tu(Haltung::Schlag, TREFFER, Wirkung::Stoss(id)), tu(Haltung::Schlag, HIEB - TREFFER), tu(Haltung::Stehen, pause)]);
+    }
     /// The blade from the side has arrived.
     pub(crate) fn stoss(&mut self, m: &Mensch, ziel: u32) {
         let (kraft, wucht) = (self.staerke(m), self.wucht(m));
@@ -193,7 +199,9 @@ impl Welt {
         if !treffer {
             return;
         }
-        z.leben -= SCHNEID * kraft * wucht * (0.7 + 0.6 * glueck);
+        // In passing, and past a comrade's shoulder: half as hard as face to face, unless it is ordered.
+        let halb = if m.ziel == Some(ziel) { 1. } else { 0.5 };
+        z.leben -= SCHNEID * kraft * wucht * halb * (0.7 + 0.6 * glueck);
         if z.leben <= 0. {
             self.sterben(ziel, crate::welt::Tod::Kampf);
         }
@@ -356,6 +364,23 @@ impl Welt {
     pub fn vorsorge_moeglich(&self) -> bool {
         self.vorsorge.is_none() && self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0) && matches!(self.gehoertes().or(self.getuschel()).map(|g| &g.was), Some(crate::nacht::Klatsch::Raeuber(..)))
     }
+    /// How tonight would probably end if the village did this now, from 0 to 1. Nothing where nobody would fight.
+    pub fn aussicht_heute(&self, was: Vorsorge) -> Option<f32> {
+        let v = self.vorhaben.as_ref()?;
+        let wachen: Vec<f32> = self.dorf().filter(|m| self.ist_wache(m)).map(|m| self.staerke(m)).collect();
+        let gabeln = if was == Vorsorge::Mistgabeln { self.mutige(4).len() } else { 0 };
+        let (n, kraft) = ((wachen.len() + gabeln) as f32, wachen.iter().sum::<f32>() + gabeln as f32 * 0.45);
+        let sie = if was == Vorsorge::Topfdeckel { self.nach_dem_laerm() } else { v.koepfe } as f32;
+        (n > 0.).then(|| if self.feige(v.koepfe) && n >= 2. { 0.95 } else { n * kraft / (n * kraft + sie * sie * 0.62) })
+    }
+    /// So many still come when the whole village bangs its lids.
+    pub fn nach_dem_laerm(&self) -> u16 {
+        self.vorhaben.as_ref().map_or(0, |v| v.koepfe.saturating_sub(2).max(2).min(v.koepfe))
+    }
+    /// Whether tonight one of them would look for the chest.
+    pub fn truhe_lockt(&self) -> bool {
+        self.vorhaben.as_ref().is_some_and(|v| v.koepfe >= 4) && self.taler >= 15 && !self.schont()
+    }
     /// Who would take up a pitchfork: so many who are grown, whole, not a guard already, the strongest names first.
     pub(crate) fn mutige(&self, wie_viele: usize) -> Vec<u32> {
         let mut v: Vec<_> = self.dorf().filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m) && m.fuhre == crate::leute::Fuhre::Hand && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)).map(|m| (m.siege == 0, m.id.wrapping_mul(7919) % 1009, m.id)).collect();
@@ -384,8 +409,9 @@ impl Welt {
                 }
             }
             Vorsorge::Topfdeckel => {
+                let n = self.nach_dem_laerm();
                 if let Some(v) = &mut self.vorhaben {
-                    v.koepfe = v.koepfe.saturating_sub(2).max(2);
+                    v.koepfe = n;
                 }
                 let alle: Vec<u32> = self.dorf().filter(|m| m.tauglich()).map(|m| m.id).collect();
                 self.verschlafen.extend(alle.into_iter().filter(|i| i % 2 == 0).map(|i| (i, morgen)));
@@ -431,7 +457,9 @@ impl Welt {
     /// The forks go back to the dung.
     pub(crate) fn feierabend_miliz(&mut self) {
         self.vorsorge = None;
-        for m in &mut self.leute {
+        // Whoever is after the loot at this hour goes on: the day has only begun.
+        let jagd = self.verfolgung();
+        for m in self.leute.iter_mut().filter(|m| !(jagd && m.posten.is_some())) {
             m.miliz = 0;
         }
     }

@@ -74,7 +74,7 @@ pub fn eimer(w: &mut Werk, f: f32, p: V, g: f32) {
     }
 }
 
-/// Windlass between two posts at x = ±`r`, with rope, bucket and crank.
+/// Windlass between two posts at x = ±`r`, with rope and crank.
 fn haspel(w: &mut Werk, r: f32, y: f32) {
     w.rund(0.401, Balken, HOLZ, V(-r - 0.11, y, 0.), V(r + 0.18, y, 0.), 0.1);
     w.rund(0.45, Tuch, STROH, V(-0.24, y, 0.), V(0.24, y, 0.), 0.125);
@@ -83,12 +83,10 @@ fn haspel(w: &mut Werk, r: f32, y: f32) {
             let p = V(j as f32 * 0.05, y, 0.);
             w.rund(0.452, Tuch, STROH * 1.1, p - X * 0.02, p + X * 0.02, 0.142);
         }
-        // The bucket hangs in the mouth of the shaft.
-        w.brett(0.98, STROH, V(0.1, y - 0.05, 0.13), V(0.1, 1.17, 0.13), 0.03);
-        for s in [-1., 1.] {
-            w.brett(0.985, METALL, V(0.1 + s * 0.15, 0.99, 0.13), V(0.1, 1.19, 0.13), 0.025);
-        }
-        eimer(w, 0.99, V(0.1, 0.71, 0.13), 1.);
+        // The free end with its hook. Whoever draws water lets the bucket down on it; that one belongs to the figure.
+        w.brett(0.98, STROH, V(0.1, y - 0.05, 0.13), V(0.1, y - 0.42, 0.13), 0.03);
+        w.brett(0.985, METALL, V(0.1, y - 0.4, 0.13), V(0.1, y - 0.5, 0.13), 0.025);
+        w.brett(0.985, METALL, V(0.1, y - 0.5, 0.13), V(0.15, y - 0.46, 0.13), 0.022);
     }
     let k = V(r + 0.15, y, 0.);
     w.brett(1., EICHE, k, k - Y * 0.36, 0.07);
@@ -113,6 +111,8 @@ pub fn dorfbrunnen(w: &mut Werk) {
     turm::kegel(w, Y * (oben + 0.1), 1.6, 1.55, Ziegel, DACHROT);
     if w.nah {
         eimer(w, 0.97, V(-0.5, 0., 1.32), 1.15);
+        // The one of the well stands on the rim.
+        eimer(w, 0.99, kreis(3.6) * 0.92 + Y * 0.98, 1.);
     }
 }
 
@@ -153,6 +153,7 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
     if w.nah {
         eimer(w, 0.97, kreis(2.5) * 1.55 + Y * 0.16, 1.1);
         eimer(w, 0.972, kreis(2.75) * 1.53 + Y * 0.16, 1.);
+        eimer(w, 0.99, kreis(3.6) * 1.14 + Y * 1.02, 1.);
     }
     dorf::lampe(w, bau, V(1.16, 2.252, 0.52));
 }

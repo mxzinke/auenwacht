@@ -320,7 +320,7 @@ pub struct Leute {
     pub ruhe: Vec<Ruhe>,
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
-    traegt: [Option<Transform3D>; 2],
+    traegt: [Option<Transform3D>; 3],
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
@@ -577,7 +577,7 @@ impl Leute {
             }
         }
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 2], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -919,7 +919,7 @@ impl Leute {
         let lasten: HashMap<u32, (Zutat, Trage)> = welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
-        self.traegt = [None; 2];
+        self.traegt = [None; 3];
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
@@ -1596,7 +1596,7 @@ impl Leute {
             }
         }
     }
-    pub fn traeger(&self) -> [Option<Transform3D>; 2] {
+    pub fn traeger(&self) -> [Option<Transform3D>; 3] {
         self.traegt
     }
     /// Dark figures round the fire of the band that is still to come: two on each log, the others stand behind them.

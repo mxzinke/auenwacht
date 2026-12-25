@@ -27,7 +27,7 @@ impl Rang {
 fn rang(w: &Was) -> Rang {
     match w {
         Was::Zurueck(..) => Rang::Jetzt,
-        Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
+        Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
         Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
@@ -83,8 +83,8 @@ const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
 const GATE: u32 = 0;
-/// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer.
-const WACH: [u32; 4] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3];
+/// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer, a thief, a roof in flames.
+const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32::MAX - 4];
 
 impl Aushang {
     pub fn neu(wurzel: &mut Gd<Control>) -> Self {
@@ -168,14 +168,16 @@ impl Aushang {
             welt.alarm(),
             welt.banden.iter().any(|b| b.rast && b.gemeldet && !b.verjagt && !b.entlassen),
             welt.banden.iter().any(|b| b.dieb && b.gehoert && !b.gefasst && !b.gemeldet) && welt.leute.iter().any(|m| welt.ist_dieb(m)),
+            welt.bauten.iter().any(|b| b.brand > 0.),
         ];
         let art = |k: usize, w: &Was| match k {
             0 => matches!(w, Was::Feuerschein(_)),
             1 => matches!(w, Was::Raeuber(_)),
             2 => matches!(w, Was::Geraubt(..)),
-            _ => matches!(w, Was::Schleicher),
+            3 => matches!(w, Was::Schleicher),
+            _ => matches!(w, Was::Brand(a) if welt.bauten.iter().any(|b| b.brand > 0. && b.art == *a)),
         };
-        v.extend((0..4).filter(|&k| da[k]).filter_map(|k| Some((WACH[k], letzte(&|w| art(k, w))?))));
+        v.extend((0..WACH.len()).filter(|&k| da[k]).filter_map(|k| Some((WACH[k], letzte(&|w| art(k, w))?))));
         v
     }
     /// Takes in what is new, lets go of what is old and gives every slip its place.
@@ -184,7 +186,7 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher) && texte::meldung(m, welt.ortsname()).is_some() {
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_)) && texte::meldung(m, welt.ortsname()).is_some() {
                 self.nimm(m, nah);
             }
         }
@@ -208,6 +210,7 @@ impl Aushang {
         }
         // Nobody warns of those who are gone.
         let vorbei = |w: &Was| match w {
+            Was::Leiter(_) => !welt.banden.iter().any(|b| b.zweite && b.stuermt()),
             Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
             Was::Brand(_) => welt.bauten.iter().all(|b| b.brand <= 0.),
             Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),

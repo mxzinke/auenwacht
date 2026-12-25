@@ -20,7 +20,7 @@ impl Werk {
         hakt(self, b);
     }
     /// An order, and below it how it would probably end.
-    fn wagnis(&self, mut b: Gd<Button>, aussicht: Option<f32>, geht: bool) -> Gd<VBoxContainer> {
+    pub(super) fn wagnis(&self, mut b: Gd<Button>, aussicht: Option<f32>, geht: bool) -> Gd<VBoxContainer> {
         let mut s = self.stapel(4);
         b.set_disabled(!geht);
         s.add_child(&b);
@@ -53,6 +53,7 @@ impl Werk {
             z.free();
         }
         if b.verjagt || b.entlassen {
+            // Nothing left to show and nothing to decide: only what he shouts as he runs.
             return Some(t);
         }
         let [wachen, mutige] = welt.verfolger();
@@ -155,9 +156,9 @@ impl Tafel {
                 let sammelt = s.modus == Modus::Wache;
                 for (b, an, text, tu) in [
                     (bild("knopf", "wache"), sammelt, "Sammeln: alle Wachen dorthin, wo du hinklickst", Wunsch::Modus(if sammelt { Modus::Schau } else { Modus::Wache })),
-                    (bild("knopf", "mauer"), welt.kampfart == Kampfart::Halten, "Halten! Schild an Schild, keiner läuft hinterher. Kostet Zeit, spart Blut.", Wunsch::Tu(Befehl::Kampfart(Kampfart::Halten))),
+                    (bild("knopf", "mauer"), welt.kampfart == Kampfart::Halten, "Halten! Schild an Schild, keiner läuft hinterher. Spart Blut. Wer weiter weg klaut, klaut in Ruhe.", Wunsch::Tu(Befehl::Kampfart(Kampfart::Halten))),
                     (bild("ware", "waffen"), welt.kampfart == Kampfart::Drauf, "Drauf! Geht schneller. Tut auch schneller weh.", Wunsch::Tu(Befehl::Kampfart(Kampfart::Drauf))),
-                    (bild("grund", "krank"), welt.schonen, "Verwundete zurück. Morgen früh sind sie wieder auf den Beinen.", Wunsch::Tu(Befehl::Schonen)),
+                    (bild("grund", "krank"), welt.schonen, "Verwundete zurück! Wer blutet, tritt hinter die anderen und verschnauft, solange einer für ihn einspringt.", Wunsch::Tu(Befehl::Schonen)),
                 ] {
                     let k = w.knopf(b, 54., an, text, tu);
                     if an {
@@ -165,6 +166,11 @@ impl Tafel {
                     }
                     z.add_child(&k);
                 }
+            }
+            if wir == 0 {
+                let mut k = w.knopf(bild("bau", "wachturm"), 54., false, "Keiner da, der sich ihnen in den Weg stellt. Wachen wohnen im Wachturm.", Wunsch::Rat);
+                k.set_disabled(true);
+                z.add_child(&k);
             }
             r.add_child(&z);
             Some(r.upcast())
