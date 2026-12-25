@@ -35,15 +35,30 @@ impl Welt {
     }
     /// Robbers before the wall: bows go up, spears wait behind the gate.
     pub(crate) fn wehren(&self, m: &Mensch, p: &mut Plan) -> bool {
-        if self.draussen().any(|f| self.drinnen(f.ort)) {
-            return false;
+        // Whoever has come over the wall is the business of the two spears next to him; the others stay at their post.
+        let drin: Vec<Ort> = self.draussen().filter(|f| self.drinnen(f.ort)).map(|f| f.ort).collect();
+        if let Some(&o) = drin.iter().min_by(|a, b| abstand(**a, m.ort).total_cmp(&abstand(**b, m.ort))) {
+            let d = abstand(o, m.ort);
+            let naeher = self.leute.iter().filter(|x| x.id != m.id && x.hoch <= 0. && x.gegner.is_none() && self.ist_wache(x) && (!self.schuetze(x) || self.schuetze(m)) && abstand(x.ort, o) < d).count();
+            if d < 7. || !self.schuetze(m) && naeher < 2 * drin.len() {
+                return false;
+            }
         }
-        let Some(f) = self.draussen().map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort))) else { return false };
+        let Some(f) = self.draussen().map(|f| f.ort).filter(|&f| !self.drinnen(f)).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort))) else { return false };
         // They are still in the wood; whoever is far from the wall may start already.
-        let tor = self.banden.iter().find_map(|b| b.tor).and_then(|t| self.bau(t)).or_else(|| self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).min_by(|a, b| abstand(a.ort, f).total_cmp(&abstand(b.ort, f))));
+        let ziele: Vec<_> = self.banden.iter().filter(|b| b.stuermt()).filter_map(|b| b.tor.or(b.ziel)).filter_map(|t| self.bau(t)).filter(|t| t.haelt()).collect();
+        // Two bands at two gates: half of the guards for each.
+        let tor = ziele.get(self.wachen().iter().position(|&i| i == m.id).unwrap_or(0) / 2 % ziele.len().max(1)).copied().or_else(|| self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).min_by(|a, b| abstand(a.ort, f).total_cmp(&abstand(b.ort, f))));
         let Some(tor) = tor else { return false };
         if self.schuetze(m) {
-            let auf = self.ring.aufgaenge.iter().min_by(|a, b| abstand(a.fuss, tor.ort).total_cmp(&abstand(b.fuss, tor.ort)));
+            // The ladder that leads soonest to where one can hit them, even if another is nearer.
+            let vorn = tor.welt([0., self.aussen(tor) * 2.8]);
+            let dauer = |a: &&crate::ring::Aufgang| {
+                let oben = self.schusspunkt(a.mauer, a.oben, &[vorn], &[]).map_or(200. + abstand(a.fuss, tor.ort), |x| x.0);
+                // Rather another ladder than a queue at the foot of this one.
+                oben + abstand(m.ort, a.fuss) * 0.8 + if self.frei_fuer(m.id, a.fuss) { 0. } else { 8. }
+            };
+            let auf = self.ring.aufgaenge.iter().map(|a| (dauer(&a), a)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
             if let Some(a) = auf {
                 if abstand(m.ort, a.fuss) > 0.05 {
                     p.push_back(Tun::Renn(if self.frei_fuer(m.id, a.fuss) { a.fuss } else { [a.fuss[0], a.fuss[1] + 0.9] }));
@@ -58,9 +73,12 @@ impl Welt {
                 return true;
             }
         }
-        let k = self.wachen().iter().position(|&i| i == m.id).unwrap_or(0) as f32;
-        let innen = if self.drinnen(tor.welt([0., -3.])) { -1. } else { 1. };
-        let ort = tor.welt([-2.6 + (k % 5.) * 1.3, innen * (4.4 + (k / 5.).floor())]);
+        let k = self.wachen().iter().position(|&i| i == m.id).unwrap_or(0);
+        let innen = -self.aussen(tor);
+        // Never at the foot of the ladder: the bows have to get past.
+        let platz = |k: usize| tor.welt([-2.6 + (k % 5) as f32 * 1.3, innen * (4.4 + (k / 5) as f32 * 1.1)]);
+        let frei = |k: &usize| self.karte.gut(platz(*k)) && self.ring.aufgaenge.iter().all(|a| abstand(a.fuss, platz(*k)) > 1.7);
+        let ort = platz((0..20).filter(frei).nth(k).unwrap_or(k));
         if abstand(m.ort, ort) > 1.2 {
             p.push_back(Tun::Renn(ort));
         }
@@ -101,6 +119,23 @@ impl Welt {
         p.push_back(tu(Haltung::Stehen, 24.));
         true
     }
+    /// The best place up there to hit one of these from, starting on this piece: how dear it is, the piece, the spot.
+    fn schusspunkt(&self, hier: u32, von: Ort, feinde: &[Ort], besetzt: &[Ort]) -> Option<(f32, u32, Ort)> {
+        let nah = |o: Ort| feinde.iter().map(|&f| abstand(f, o)).fold(f32::MAX, f32::min);
+        let mut wahl: Vec<(f32, u32, Ort)> = vec![];
+        for b in self.gangweite(hier).into_iter().filter_map(|(i, _)| self.bau(i)).filter(|b| nah(b.ort) < SCHUSSWEITE + 3.) {
+            // In the room over a gate nobody sees the archer, so that comes last. From there one hits whoever is right below.
+            let (stellen, dazu): (&[f32], f32) = if b.art == Mauer { (&[-1.5, 0., 1.5], 0.) } else { (&[-0.8, 0.8], 14.) };
+            for &x in stellen {
+                let o = b.welt([x, GANG_Z]);
+                if !besetzt.iter().any(|z| abstand(*z, o) < 1.) {
+                    wahl.push((nah(o) + 0.4 * abstand(o, von) + dazu, b.id, o));
+                }
+            }
+        }
+        wahl.sort_by(|a, b| a.0.total_cmp(&b.0));
+        wahl.into_iter().find(|w| feinde.iter().any(|&f| (1.2..SCHUSSWEITE - 2.).contains(&abstand(w.2, f)) && self.sicht_von(w.2, f, true)))
+    }
     /// What somebody does who stands on the wall.
     pub(crate) fn oben_plan(&mut self, m: &mut Mensch, p: &mut Plan) {
         let hinab = |w: &Welt, p: &mut Plan| match w.hinab(m.ort).filter(|_| m.hoch >= 1.) {
@@ -129,13 +164,30 @@ impl Welt {
                 return;
             }
             if let Some(f) = self.draussen().min_by(nah).map(|x| x.ort) {
-                // Not two on one spot: the second takes the piece beside it.
-                let mut stuecke: Vec<_> = self.gangweite(hier).into_iter().filter_map(|(i, _)| self.bau(i)).filter(|b| b.art == Mauer).map(|b| (abstand(b.ort, f), b.id, b.welt([0., GANG_Z]))).collect();
-                // A little further off is better than behind the tower of the gate.
-                stuecke.iter_mut().filter(|s| !self.sicht_von(s.2, f, true)).for_each(|s| s.0 += 60.);
-                stuecke.sort_by(|a, b| a.0.total_cmp(&b.0));
-                let ziel = stuecke.into_iter().find(|s| !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.hoch > 0. && (abstand(x.ort, s.2) < 1. || x.plan.iter().any(|t| matches!(t, Tun::Gang(z) if abstand(*z, s.2) < 1.)))));
-                if let Some((_, id, ort)) = ziel.filter(|s| abstand(s.2, m.ort) > 1.) {
+                // Not two on one spot: the second takes the place beside it.
+                let besetzt: Vec<Ort> = self
+                    .leute
+                    .iter()
+                    .filter(|x| x.id != 0 && x.id != m.id && x.hoch > 0.)
+                    .flat_map(|x| x.plan.iter().filter_map(|t| if let Tun::Gang(z) = t { Some(*z) } else { None }).last().into_iter().chain([x.ort]))
+                    .collect();
+                // As long as they are on their way, the place before the gate counts.
+                let mut feinde: Vec<Ort> = self.draussen().map(|x| x.ort).collect();
+                if feinde.iter().all(|&o| abstand(o, m.ort) > SCHUSSWEITE)
+                    && let Some(t) = self.banden.iter().filter(|b| b.stuermt()).find_map(|b| b.tor.or(b.ziel)).and_then(|t| self.bau(t)).filter(|t| t.haelt())
+                {
+                    feinde = vec![t.welt([0., self.aussen(t) * 2.8])];
+                }
+                let Some(ziel) = self.schusspunkt(hier, m.ort, &feinde, &besetzt) else {
+                    // Not from this stretch of the wall. Down, if there is a better one.
+                    if self.ring.aufgaenge.iter().any(|a| self.schusspunkt(a.mauer, a.oben, &feinde, &besetzt).is_some()) {
+                        return hinab(self, p);
+                    }
+                    p.push_back(Tun::Schau(f));
+                    p.push_back(tu(Haltung::Stehen, 1.));
+                    return;
+                };
+                if let Some((_, id, ort)) = Some(ziel).filter(|s| abstand(s.2, m.ort) > 0.6) {
                     p.extend(self.gang(hier, id).unwrap_or_default().into_iter().map(Tun::Gang));
                     p.push_back(Tun::Gang(ort));
                 }
@@ -197,21 +249,21 @@ impl Welt {
     // Before the wall
 
     /// The side of a gate on which nobody is at home: +1 or -1.
-    fn aussen(&self, b: &crate::Bau) -> f32 {
+    pub(crate) fn aussen(&self, b: &crate::Bau) -> f32 {
         if self.drinnen(b.welt([0., 3.])) { -1. } else { 1. }
     }
     /// The gate they pick: the nearest one they get to.
-    fn zieltor(&self, m: &Mensch, b: &Bande) -> Option<u32> {
+    pub(crate) fn zieltor(&self, von: Ort, b: &Bande) -> Option<u32> {
         if let Some(t) = b.tor.filter(|&t| self.bau(t).is_some_and(|t| t.haelt())) {
             return Some(t);
         }
-        let hin = self.raeuberkarte()?.von_hier(m.ort);
+        let hin = self.raeuberkarte()?.von_hier(von);
         let geht = |t: &&crate::Bau| t.art == Tor && t.haelt() && self.karte.nah(t.welt([0., self.aussen(t) * 3.])).is_some_and(|f| hin[f]);
         self.bauten.iter().filter(geht).min_by(|x, y| abstand(x.ort, b.start).total_cmp(&abstand(y.ort, b.start))).map(|t| t.id)
     }
     /// Four swing a trunk, one sets a ladder, the others take the axe to the posts.
     pub(crate) fn belagern(&mut self, m: &Mensch, b: &Bande, p: &mut Plan) -> bool {
-        let Some(id) = self.zieltor(m, b) else { return false };
+        let Some(id) = self.zieltor(m.ort, b) else { return false };
         if let Some(x) = self.banden.iter_mut().find(|x| x.id == b.id) {
             x.tor = Some(id);
         }
@@ -241,7 +293,11 @@ impl Welt {
         let seite = |i: usize| nachbarn.iter().filter_map(|&n| self.bau(n)).filter(|b| b.art == Mauer && b.haelt()).nth(i).cloned();
         if k == 4 {
             // One is quick on a ladder and hopes that nobody looks up.
-            if let Some(w) = b.leiter.and_then(|l| self.bau(l)).filter(|w| w.haelt()).cloned().or_else(|| seite(3).or_else(|| seite(1))) {
+            if let Some(w) = b.leiter.and_then(|l| self.bau(l)).filter(|w| w.haelt()).cloned().or_else(|| {
+                // Over there it has to go on: not into a corner behind somebody's fence.
+                let gut: Vec<_> = nachbarn.iter().filter_map(|&n| self.bau(n)).filter(|b| b.art == Mauer && b.haelt() && self.drinnen(b.welt([0., -2.2 * self.aussen(b)]))).collect();
+                gut.get(3).or(gut.last()).map(|b| (*b).clone())
+            }) {
                 let s = self.aussen(&w);
                 let fuss = w.welt([0., s * 2.05]);
                 p.push_back(Tun::Geh(fuss));
@@ -281,7 +337,7 @@ impl Welt {
     /// Too few, or nothing in their hands: a long look at the gate, and home.
     pub(crate) fn vor_verschlossenem_tor(&mut self, m: &Mensch, b: &Bande, p: &mut Plan) {
         let k = self.leute.iter().filter(|x| x.rolle == m.rolle && x.id != 0 && x.id < m.id).count();
-        if let Some(t) = self.zieltor(m, b).and_then(|t| self.bau(t)) {
+        if let Some(t) = self.zieltor(m.ort, b).and_then(|t| self.bau(t)) {
             let s = self.aussen(t);
             let ort = t.welt([-1.4 + 1.5 * k as f32, s * if b.dieb { 2.6 } else { 5.4 + 0.5 * (k % 2) as f32 }]);
             let schau = t.ort;
@@ -397,7 +453,9 @@ impl Welt {
         if !tor.haelt() || self.leute.iter().any(|m| m.haltung == Haltung::Ramme) {
             return [None, alle.get(4).copied().filter(|_| b.leiter.is_none())];
         }
-        [alle.first().copied(), alle.get(4).copied().filter(|_| b.leiter.is_none())]
+        // At the gate it lies down while they sort themselves out, it does not jump back onto a shoulder.
+        let weg = |&i: &u32| self.leute.iter().any(|x| x.id == i && abstand(x.ort, tor.ort) > 3.7);
+        [alle.first().copied().filter(weg), alle.get(4).copied().filter(|_| b.leiter.is_none())]
     }
     /// Somebody at the ram, and where its head swings: for picture and sound.
     pub fn ramme(&self) -> Option<(u32, usize)> {

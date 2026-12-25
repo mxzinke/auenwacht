@@ -424,3 +424,51 @@ fn das_tor_laesst_zeit_zum_reagieren() {
     assert!(bewacht.iter().all(|b| b.1.is_none() || b.2 >= 2), "{bewacht:?}");
     assert!(bewacht.iter().filter(|b| b.1.is_none()).count() >= 3, "{bewacht:?}");
 }
+#[test]
+fn die_ramme_wird_zu_brennholz_und_balken() {
+    // What they brought stays when they are gone, and turns into timber in the store.
+    for saat in [1, 4, 7] {
+        let mut w = umringt(saat, 0);
+        bewacht(&mut w, 4);
+        let lager = w.bauten[1].id;
+        w.bau_mut(lager).unwrap().lager[Ware::Wein] += 12;
+        w.buch.rein[Ware::Wein as usize] += 12;
+        while w.stunde() < 22. {
+            w.schritt();
+        }
+        let start = w.eingang();
+        w.vorhaben = None;
+        w.ueberfall(start, 7);
+        let id = w.banden.last().unwrap().id;
+        let mut lag = None;
+        for _ in 0..4000 {
+            let vorher = w.banden.iter().find(|b| b.id == id).and_then(|b| b.geraet[0]);
+            w.schritt();
+            if let Some(x) = w.wracks.iter().find(|x| x.id == id && x.ramme) {
+                // Not a jump from where it was.
+                assert!(abstand(x.ort, vorher.unwrap().0) < 3.6, "Saat {saat}: {vorher:?} {:?}", x.ort);
+                lag = Some(x.ort);
+                break;
+            }
+        }
+        let lag = lag.unwrap_or_else(|| panic!("Saat {saat}: keine Ramme"));
+        assert!(!w.drinnen(lag), "Saat {saat}");
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        assert!(!w.wracks.is_empty());
+        let mut balken = None;
+        for _ in 0..(1.6 * TAG * 10.) as usize {
+            let da = w.wracks.iter().any(|x| x.ramme);
+            w.schritt();
+            if da && !w.wracks.iter().any(|x| x.ramme) {
+                let d = w.dinge.last().unwrap();
+                assert!(d.ware == Ware::Stamm && abstand(d.ort, lag) < 0.1);
+                assert!((6. ..19.).contains(&w.stunde()));
+                balken = Some(d.id);
+            }
+        }
+        let balken = balken.unwrap_or_else(|| panic!("Saat {saat}: niemand zerlegt die Ramme, {} Leute", w.dorf().count()));
+        assert!(!w.dinge.iter().any(|d| d.id == balken), "Saat {saat}: der Stamm liegt noch da");
+        assert!(w.wracks.is_empty(), "Saat {saat}");
+        w.bilanz().unwrap();
+    }
+}

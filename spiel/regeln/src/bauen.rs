@@ -928,7 +928,7 @@ impl Welt {
         matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
     }
     /// Pieces of this good that building sites still wait for, with nothing on its way.
-    pub(crate) fn am_bau_fehlt(&self, w: Ware) -> u16 {
+    pub fn am_bau_fehlt(&self, w: Ware) -> u16 {
         self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && b.wehr.is_none()).map(|b| b.fehlt(w).saturating_sub(self.kommt(b.id, w))).sum()
     }
     /// Sites come before the saw: no trunk for boards nobody waits for while a house waits for the trunk.

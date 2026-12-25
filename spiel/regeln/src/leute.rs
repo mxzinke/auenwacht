@@ -177,6 +177,8 @@ pub enum Wirkung {
     /// Too much wall for too few robbers.
     Abzug,
     Flicken(u32),
+    /// Takes this ram apart, or this ladder.
+    Zerlegen(u32, bool),
     /// This hole at this stage is open for today.
     Eisloch(u32, u8),
 }
@@ -786,6 +788,12 @@ impl Welt {
             let p = weg.ausweichen(m, z, d, schritt, dt);
             let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
             m.ort = weg.an_den_brettern(m.ort, p);
+            // Held up at the stage, one looks for its steps again instead of pushing against the boards.
+            let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
+            if m.stau > 25 && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {
+                m.pfad.clear();
+                return false;
+            }
             // No corner is cut on the steps of the stage.
             if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
@@ -951,17 +959,22 @@ impl Welt {
             }
             Wirkung::Abzug => {
                 if let Rolle::Raeuber(b) = m.rolle
-                    && let Some(b) = self.banden.iter_mut().find(|x| x.id == b && !x.flieht)
+                    && self.banden.iter().any(|x| x.id == b && !x.flieht)
                 {
+                    self.hinterlassen(b);
+                    let b = self.banden.iter_mut().find(|x| x.id == b).unwrap();
                     b.flieht = true;
                     let n = b.koepfe;
                     self.melde(crate::welt::Was::Abgezogen(n), m.ort);
                 }
             }
             Wirkung::Flicken(id) => self.geflickt(id),
+            Wirkung::Zerlegen(id, ramme) => return self.zerlegt(id, ramme),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
-                    self.lege_hin(m.ort, w, n);
+                    // Where the hands put it, not under the own feet.
+                    let vorn = [m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()];
+                    self.lege_hin(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
@@ -1215,7 +1228,7 @@ impl Welt {
             }
         }
     }
-    fn wagen_heim(&self, m: &Mensch) -> Plan {
+    pub(crate) fn wagen_heim(&self, m: &Mensch) -> Plan {
         let art = if m.fuhre == Fuhre::Ochse { Ochsenstall } else { Karrenschuppen };
         let stall = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by_key(|b| (m.arbeit != Some(b.id), abstand(b.ort, m.ort) as i32));
         let mut p = Plan::new();
@@ -1244,8 +1257,9 @@ impl Welt {
             {
                 let l = abstand(x, b.ort).max(0.1);
                 let vor = |r: f32| [x[0] + (x[0] - b.ort[0]) / l * r, x[1] + (x[1] - b.ort[1]) / l * r];
-                if self.karte.frei(vor(1.6)) {
-                    p[i] = Tun::Geh(vor(1.6));
+                // The cart goes ahead of its pusher.
+                if let Some(a) = if m.fuhre == Fuhre::Karre { [2.35, 2., 1.6] } else { [1.6; 3] }.map(vor).into_iter().find(|&a| self.karte.frei(a)) {
+                    p[i] = Tun::Geh(a);
                 }
                 if m.fuhre == Fuhre::Ochse
                     && let Some(a) = [7.5, 6., 4.5].map(vor).into_iter().find(|&a| self.karte.frei(a))
@@ -1253,6 +1267,10 @@ impl Welt {
                     p.insert(i, Tun::Geh(a));
                     i += 1;
                 }
+            }
+            // Wherever else one stops: not with the cart in the wall.
+            if let (&Tun::Geh(x), Fuhre::Karre, false) = (&p[i], m.fuhre, matches!(p.get(i + 1), Some(Tun::Geh(_)))) {
+                p[i] = Tun::Geh(self.karrenplatz(x, if let Some(Tun::Schau(z)) = p.get(i + 1) { Some(*z) } else { None }));
             }
             i += 1;
         }
@@ -1268,6 +1286,10 @@ impl Welt {
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),
             Rolle::Fremder => return self.fremder_plan(m),
             Rolle::Dorf => {}
+        }
+        // The horn: the load down, then off. Supper has to wait.
+        if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
+            return p;
         }
         if let Some((w, n)) = m.traegt {
             // Whatever went wrong, the load goes to a store or stays where it is.
@@ -1291,7 +1313,7 @@ impl Welt {
             return p;
         }
         // Nobody steps out while they are at the door.
-        if m.drin.is_some() && !self.ist_wache(m) && self.bedroht(m.ort, 14.).is_some() && m.arbeit.is_none_or(|a| self.banden.iter().any(|b| b.gestoert.contains(&a))) {
+        if m.drin.is_some() && !self.ist_wache(m) && self.bleibt_drin(m) {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
@@ -1696,7 +1718,7 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) {
+        if self.flicken(m, p) || self.wrack_plan(m, p) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.

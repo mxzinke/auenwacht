@@ -97,6 +97,8 @@ pub struct Meldung {
 pub enum Was {
     Fertig(Art),
     Zuzug(String, u32),
+    /// Out of the hall into a house of their own.
+    Umzug(String),
     Wegzug(String),
     Koffer(String),
     Krank(String),
@@ -192,6 +194,9 @@ pub struct Welt {
     pub leute: Vec<Mensch>,
     pub haushalte: Vec<Haushalt>,
     pub dinge: Vec<Ding>,
+    /// Ram and ladders left before the wall.
+    #[serde(default)]
+    pub wracks: Vec<crate::wrack::Wrack>,
     pub graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
     #[serde(default)]
@@ -495,6 +500,7 @@ impl Welt {
             leute: vec![],
             haushalte: vec![],
             dinge: vec![],
+            wracks: vec![],
             graeber: vec![],
             haendler: vec![],
             staende: vec![],
@@ -1014,6 +1020,7 @@ impl Welt {
                 self.wehr_waende(&mut wand);
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.ring_pruefen(&haeuser);
+                self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
             } else {
                 self.karte.auffrischen(&self.land);
             }
@@ -1143,10 +1150,7 @@ impl Welt {
                 self.verderben();
                 self.felder_wachsen();
             }
-            5 => {
-                self.zuzug();
-                self.arbeitspforte();
-            }
+            5 => self.arbeitspforte(),
             11 | 17 => self.arbeitspforte(),
             // Before the ranks are judged.
             16 => {
@@ -1156,6 +1160,8 @@ impl Welt {
             20 => self.abendessen(),
             _ => {}
         }
+        // By daylight, so that one sees them come.
+        self.zuzug(h);
         self.wuensche_stunde(h);
         self.markt_stunde(h);
         self.gefahr_stunde();

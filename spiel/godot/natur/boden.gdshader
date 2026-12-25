@@ -183,19 +183,33 @@ void fragment(){
         vec3 acker=vec3(.120,.078,.048)*(.50+.86*hof.a)*(.72+.56*korn.a)*(.86+.3*fleck.g);
         c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g);
     }
+    float fliesst=0.;
+    vec2 kraeuseln=vec2(0.);
     if (tal==2 && COLOR.r>.01) {
-        float bett=COLOR.r*(1.-max(hof.r,trampel));
-        c=mix(c,schotter.rgb*vec3(.62,.66,.66),smoothstep(.22,.55,bett+rand*.12));
-        float bach=smoothstep(.62,.80,bett+rand*.17);
+        // Feet tread a ford into it, they do not dam it.
+        float furt=trampel*(1.-fest);
+        float bett=COLOR.r*(1.-max(hof.r*hof.g,mix(trampel,trampel*.10,furt)));
+        // Wet stones along the edge are darker than the dry ones above them.
+        vec3 kiesbett=schotter.rgb*vec3(.62,.62,.58)*(.62+.7*schotter.a);
+        float feuchtrand=smoothstep(.40,.62,bett+rand*.10);
+        c=mix(c,kiesbett*(1.-.46*feuchtrand),smoothstep(.24,.50,bett+rand*.14));
+        fliesst=smoothstep(.60,.70,bett+rand*.12);
         vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;
         // Blend two short descents so the flow follows bends without stretching.
         float zeit=fract(TIME*.54);
-        float a=textureGrad(wellen,UV*.33-hang*zeit,du*.33,dv*.33).b;
-        float b=textureGrad(wellen,UV*.33-hang*fract(zeit+.5),du*.33,dv*.33).b;
-        float glanz=mix(a,b,abs(2.*zeit-1.));
-        float tief=smoothstep(.80,1.,bett+rand*.10);
-        vec3 strom=mix(c*vec3(.55,.68,.62),vec3(.050,.135,.140),.45+.45*tief)*(.80+.55*glanz);
-        c=mix(c,strom+.20*smoothstep(.70,.92,glanz)*(.4+.6*steil*4.),bach*.94);
+        vec4 a=textureGrad(wellen,UV*.33-hang*zeit,du*.33,dv*.33);
+        vec4 b=textureGrad(wellen,UV*.33-hang*fract(zeit+.5),du*.33,dv*.33);
+        vec4 welle=mix(a,b,abs(2.*zeit-1.));
+        kraeuseln=welle.rg-.5;
+        // The bed shows through, bent by the current, and drowns in green where it is deep.
+        vec3 sohle=textureGrad(kies,(UV+kraeuseln*.22)*.31,du*.31,dv*.31).rgb*vec3(.40,.42,.30);
+        float tief=smoothstep(.66,.98,bett+rand*.06)*(1.-.7*furt);
+        vec3 strom=mix(sohle,vec3(.018,.056,.052),.30+.62*tief)*(.82+.36*welle.b);
+        // White water where it falls, and a thin hem along the stones.
+        float schaum=smoothstep(.60,.82,welle.b+.9*steil)*smoothstep(.10,.34,steil);
+        schaum=max(schaum,.42*(1.-smoothstep(.0,.35,abs(fliesst-.42)))*smoothstep(.50,.66,welle.b));
+        strom=mix(strom,vec3(.52,.58,.56),schaum*.8);
+        c=mix(c,strom,fliesst*.97);
     }
     float gehalt = max(ader.x,ader.y);
     if(gehalt>.01){
@@ -291,6 +305,18 @@ void fragment(){
         reflex*=mix(1.,.30,texture(grund,ort+spiegel.xz*.012).r);
         ALBEDO*=1.-wasser*.62;
         EMISSION+=wasser*reflex*(.62-.42*weg.b);
+    }
+    fliesst*=1.-schnee;
+    if (fliesst>.01) {
+        // The sky lies on it, the sun breaks in the ripples.
+        vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
+        vec3 n=normalize(vec3(kraeuseln.x*.55,1.,kraeuseln.y*.55));
+        float fresnel=.05+.70*pow(1.-clamp(dot(n,auge),0.,1.),3.);
+        float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
+        vec3 himmel=mix(vec3(.040,.066,.116),mix(vec3(.34,.46,.54),vec3(.86,.52,.32),abend*.8),tageslicht);
+        float funke=pow(max(0.,dot(reflect(-auge,n),sonnenlicht)),90.)*(1.-regen)*tageslicht;
+        EMISSION+=fliesst*wolke*(himmel*fresnel*(.75-.45*weg.b)+vec3(1.,.90,.70)*funke*.55);
+        NORMAL=mix(NORMAL,normalize(mat3(VIEW_MATRIX)*n),fliesst*.8);
     }
     ROUGHNESS = 1.;
 }

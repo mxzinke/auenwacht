@@ -7,6 +7,8 @@ use std::collections::VecDeque;
 
 /// Loads of grain on a field that was tended well.
 const GARBEN: f32 = 28.;
+/// The hours at which strangers arrive; small villages see them twice a day.
+const ANKUNFT: [u32; 2] = [8, 15];
 
 /// Loads of firewood one woodcutter surely brings home in a day, trunks for roofs and walls aside,
 /// and what a household should have left in spring: no two of them burn alike.
@@ -635,8 +637,13 @@ impl Welt {
             let h = &mut self.haushalte[i];
             h.haus = Some(haus);
             h.glut = h.glut.max(0.5);
-            let id = h.id;
+            let (id, name) = (h.id, h.name.clone());
             self.umzug(id);
+            // Those from the road were announced when they came.
+            if self.haushalt(id).is_some_and(|h| h.seit < self.tag()) || self.tag() == 0 {
+                let ort = self.bau(haus).unwrap().tuer();
+                self.melde(Was::Umzug(name), ort);
+            }
         }
         let da: Vec<u32> = self.leute.iter().map(|m| m.haushalt).collect();
         let weg: Vec<String> = self.haushalte.iter().filter(|h| !da.contains(&h.id)).filter(|h| h.koffer).map(|h| h.name.clone()).collect();
@@ -665,14 +672,23 @@ impl Welt {
             None
         }
     }
+    /// When the next family could stand at the edge of the valley: days from now, and the hour.
+    pub fn naechster_zuzug(&self) -> (u32, u32) {
+        let jetzt = self.stunde();
+        ANKUNFT[..1 + self.klein() as usize].iter().find(|&&h| jetzt < h as f32).map_or((1, ANKUNFT[0]), |&h| (0, h))
+    }
+    fn klein(&self) -> bool {
+        self.rang < crate::wunsch::Rang::Dorf
+    }
     fn platz_fuer_zuzug(&self) -> usize {
-        // Whoever comes, comes along with the traders. To a small village word gets out once in between.
-        let klein = self.rang < crate::wunsch::Rang::Dorf;
-        if !self.markttag() && !(klein && self.tag() % 2 == 1) {
-            return 0;
-        }
+        // The crowd comes along with the traders. One family finds its way on any day,
+        // and to a small village word gets out by the hour.
+        let klein = self.klein();
         if self.zuzug_scheut().is_some() {
             return 0;
+        }
+        if !self.markttag() && !klein {
+            return self.leere_haeuser().min(1);
         }
         let froh = self.frohe();
         // Whoever has a good word from the neighbours comes besides.
@@ -683,15 +699,18 @@ impl Welt {
     /// searches over the preceding ticks. Each walker still starts precisely
     /// at their own position, and a changed map discards all the routes.
     pub(crate) fn ankunft_vorbereiten(&mut self, takt: u64) {
-        let fuenf = crate::TAG as u64 * 10 * 5 / 24;
-        let i = (takt % (crate::TAG as u64 * 10)).wrapping_sub(fuenf - 25);
-        if i >= 25 || self.platz_fuer_zuzug() == 0 {
+        let tag = crate::TAG as u64 * 10;
+        let Some(i) = ANKUNFT.iter().map(|&h| (takt % tag).wrapping_sub(tag * h as u64 / 24 - 25)).find(|&i| i < 25) else { return };
+        if self.platz_fuer_zuzug() == 0 {
             return;
         }
         let [x, z] = self.eingang();
         self.karte.vormerken([x + (i % 5) as f32 - 2., z + (i / 5) as f32 - 2.], self.bauten[0].tuer());
     }
-    pub(crate) fn zuzug(&mut self) {
+    pub(crate) fn zuzug(&mut self, h: u32) {
+        if !ANKUNFT[..1 + self.klein() as usize].contains(&h) {
+            return;
+        }
         let n = self.platz_fuer_zuzug();
         self.herren.siedler = self.herren.siedler.saturating_sub(n as u32);
         for _ in 0..n {
