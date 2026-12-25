@@ -1127,6 +1127,14 @@ impl Spiel {
                     }
                     continue;
                 }
+                // Close enough to tell the faces.
+                Wunsch::Nah(o) => {
+                    self.blatt = None;
+                    if let Some(t) = &mut self.teile {
+                        t.kamera.soll.weit = t.kamera.soll.weit.clamp(17., 27.);
+                        t.kamera.suche(&self.welt, o, |p| t.haeuser.dach(&self.welt, p));
+                    }
+                }
                 Wunsch::Hin(o) => {
                     self.blatt = None;
                     if let Some(t) = &mut self.teile {
@@ -2459,7 +2467,11 @@ impl Spiel {
             let jahr = regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.;
             let k = (1..4000).map(|k| self.welt.zeit + k as f64 * h * 0.5).find(|z| {
                 let stunde = (z / h) % 24.;
-                regeln::wetter::front((z / h) as f32) > 0.9 && regeln::wetter::winter((z / jahr).fract() as f32) == 0. && (9. ..16.).contains(&stunde)
+                // regen abend: it lasts until after supper.
+                let abend = rest == "abend";
+                regeln::wetter::front((z / h) as f32 + if abend { 3. } else { 0. }) > 0.9
+                    && regeln::wetter::winter((z / jahr).fract() as f32) == 0.
+                    && if abend { 15.5..16.5 } else { 9. ..16. }.contains(&stunde)
             });
             self.welt.zeit = k.unwrap_or(self.welt.zeit);
             godot_print!("SPUR Regen {k:?}");
@@ -2840,8 +2852,16 @@ impl Spiel {
                 return;
             }
             // Time passes unseen, as if one had waited.
+            // zumfest WEIT: as a click on the slip does it.
+            "zumfest" => {
+                if let (Some(f), Some(t)) = (self.welt.feiert(), &mut self.teile) {
+                    t.kamera.soll.weit = z(1).max(8.);
+                    t.kamera.springe(f.ort[0], f.ort[1]);
+                }
+                return;
+            }
             "fest" => {
-                self.welt.fest = 7.;
+                self.welt.feste(if rest == "rang" { regeln::fest::Anlass::Rang } else { regeln::fest::Anlass::Wein });
                 return;
             }
             // zeig trauer|lehrling|ader|baustelle|fremde: the rarer sheets.

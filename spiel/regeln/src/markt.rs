@@ -218,7 +218,7 @@ impl Welt {
             self.umlenken(vorher);
         }
         if h == 16 && self.jahrmarkt() && self.haendler.len() > 1 {
-            self.feste_feiern(7.);
+            self.feste_feiern(crate::fest::Anlass::Markt);
         }
     }
     /// Where one stands and looks to handle each good on the square.

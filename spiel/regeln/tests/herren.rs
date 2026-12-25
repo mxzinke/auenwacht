@@ -85,7 +85,8 @@ fn zum_besuch_gehoert_ein_fest_und_der_herr_kommt_selbst() {
     assert!(bis(&mut w, 400., |w| w.vorfall_offen().is_some()));
     w.befehl(Befehl::Entscheide(0)).unwrap();
     w.befehl(Befehl::Fest).unwrap();
-    assert!(bis(&mut w, 200., |w| w.leute.iter().any(|m| m.name == herr.name() && w.herren.auftrag.as_ref().is_some_and(|a| a.gast == Some(m.id)))));
+    // He comes when it begins, in the evening.
+    assert!(bis(&mut w, TAG as f64, |w| w.leute.iter().any(|m| m.name == herr.name() && w.herren.auftrag.as_ref().is_some_and(|a| a.gast == Some(m.id)))));
     assert!(bis(&mut w, TAG as f64, |w| w.herren.auftrag.is_none()));
     assert_eq!(w.herren.gunst[herr as usize], 2);
     assert!(w.herren.siedler > 0 && w.herren.gunst[herr as usize] >= SCHICKT);

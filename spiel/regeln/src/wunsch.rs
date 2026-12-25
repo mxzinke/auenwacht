@@ -1,6 +1,6 @@
 //! Ranks of the place, new trades one at a time, and the round at the gate.
 use crate::bauen::{Art, Art::*};
-use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::{BEGINN, Haushalt, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -171,7 +171,7 @@ impl Welt {
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
             if let Some(r) = self.naechster_rang() {
                 self.rang = r;
-                self.feste_feiern(8.);
+                self.feste_feiern(crate::fest::Anlass::Rang);
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Rang(r), ort);
             }
@@ -195,13 +195,6 @@ impl Welt {
                 }
             }
         }
-    }
-    pub(crate) fn feste_feiern(&mut self, stunden: f32) {
-        self.fest = stunden;
-        self.geschichte.feste += 1;
-        self.geschichte.letztes_fest = self.tag();
-        let ort = self.bauten[0].tuer();
-        self.melde(Was::Fest, ort);
     }
     /// The next master comes when the last trade stands, or when patience runs out.
     fn naechstes_gewerk(&mut self) {
@@ -482,7 +475,7 @@ impl Welt {
     pub fn buehne(&self) -> Option<(Ort, f32)> {
         self.buehne.and(self.buehnenplatz())
     }
-    fn buehnenplatz(&self) -> Option<(Ort, f32)> {
+    pub(crate) fn buehnenplatz(&self) -> Option<(Ort, f32)> {
         let b = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
         let o = b.neben_buehne(0., 6.8);
         Some((o, (b.ort[0] - o[0]).atan2(b.ort[1] - o[1])))
@@ -512,6 +505,7 @@ impl Welt {
             neu.extend([(0.56, 7.2, 0.4), (-0.56, 7.4, 0.9), (2.6, 7.2, 0.9)].map(|(w, r, l)| (m.neben_buehne(w, r), 0., [l, l])));
         }
         let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));
+        neu.extend(self.festgestelle());
         for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(staende) {
             let w = (z[0] - p[0]).atan2(z[1] - p[1]);
             neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));
@@ -556,112 +550,7 @@ impl Welt {
             Some(p)
         }
     }
-    /// Dancing in front of the castle or on the market.
-    pub(crate) fn festplatz(&self) -> Ort {
-        self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]))
-    }
-    /// Onto the stage, or to the middle of the square where there is none, facing the village.
-    pub(crate) fn auftritt(&self, m: &Mensch, x: f32, p: &mut VecDeque<Tun>) {
-        let platz = self.festplatz();
-        // The boards want nailing down first.
-        let steht = self.buehne.is_some_and(|t| self.zeit > t + 16.);
-        let (ort, vorn) = match self.buehnenplatz() {
-            Some((o, w)) => {
-                let (s, c) = w.sin_cos();
-                let auf = |z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
-                (auf(if steht { 0.3 } else { 3.8 }), auf(8.))
-            }
-            None => ([platz[0] + x, platz[1] + 0.4], [platz[0] + x, platz[1] + 5.4]),
-        };
-        if abstand(m.ort, ort) > 0.5 {
-            p.push_back(Tun::Geh(ort));
-        }
-        p.push_back(Tun::Schau(vorn));
-    }
-    pub(crate) fn feiern(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if self.fest <= 0. || self.stunde() < 16. {
-            return false;
-        }
-        let platz = self.festplatz();
-        // Flute and juggler in the middle, the others around them.
-        if let Some(k) = self.spielleute_mit(Some(m)).iter().position(|x| *x == Some(m.id)) {
-            self.auftritt(m, 1.1 - 2.2 * k as f32, p);
-            p.push_back(Tun::Tu([Haltung::Musizieren, Haltung::Jonglieren][k], 36., Wirkung::Nichts));
-            return true;
-        }
-        // Somebody near has a mug too.
-        if m.wer != Wer::Kind && self.zufall.zahl() < 0.35 {
-            let wer = self.dorf().filter(|x| {
-                x.id != 0 && x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && matches!(x.haltung, Haltung::Tanzen | Haltung::Trinken | Haltung::Reden | Haltung::Stehen)
-            });
-            if let Some((d, id, z)) = wer.map(|x| (abstand(x.ort, m.ort), x.id, x.ort)).filter(|x| x.0 < 12. && x.0 > 0.3).min_by(|a, b| a.0.total_cmp(&b.0)) {
-                let k = 1.1 / d;
-                p.push_back(Tun::Geh([z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k]));
-                p.push_back(Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Prost(id)));
-                p.push_back(Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts));
-                p.push_back(Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts));
-                return true;
-            }
-        }
-        if self.zufall.zahl() < 0.15 {
-            let sitz = self.sitzplatz(m.id, platz, 16.);
-            if self.setze_hin(sitz, 22., p) {
-                return true;
-            }
-        }
-        let r = 2.5 + (m.id % 4) as f32 * 1.3;
-        let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
-        let mut ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
-        // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
-        let luftig = |o: Ort| (0..8).all(|k| self.karte.frei([o[0] + 0.9 * (k as f32 * 0.785).sin(), o[1] + 0.9 * (k as f32 * 0.785).cos()]));
-        // Whoever dances alone gets a partner: face to face, and the first one goes on until both are done.
-        if m.wer != Wer::Kind && self.zufall.zahl() < 0.5 {
-            let tanzt = |x: &&Mensch| x.haltung == Haltung::Tanzen && matches!(x.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)));
-            let paar = self
-                .leute
-                .iter()
-                .filter(|x| x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && abstand(x.ort, m.ort) < 12.)
-                .filter(tanzt)
-                .map(|x| {
-                    let k = PAAR / abstand(x.ort, m.ort).max(0.01);
-                    (x, [x.ort[0] + (m.ort[0] - x.ort[0]) * k, x.ort[1] + (m.ort[1] - x.ort[1]) * k])
-                })
-                .filter(|(x, z)| luftig(*z) && !self.leute.iter().any(|y| y.id != x.id && y.id != m.id && (abstand(y.ort, *z) < 1.3 || y.plan.iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, x.ort) < 1.3)))))
-                .min_by(|a, b| abstand(a.0.ort, m.ort).total_cmp(&abstand(b.0.ort, m.ort)))
-                .map(|(x, z)| (x.id, x.ort, z));
-            if let Some((id, dort, z)) = paar {
-                let weg = abstand(m.ort, z) / 1.2 + 1.;
-                if let Some(x) = self.leute.iter_mut().find(|x| x.id == id)
-                    && let Some(Tun::Tu(_, d, _)) = x.plan.front_mut()
-                {
-                    *d = d.max(x.seit + weg + 14.);
-                }
-                p.extend([Tun::Geh(z), Tun::Schau(dort), Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)]);
-                return true;
-            }
-        }
-        for _ in 0..16 {
-            if self.karte.frei(ort) && luftig(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
-                break;
-            }
-            w += 0.4;
-            ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
-        }
-        if abstand(m.ort, platz) > 9. || !luftig(m.ort) || self.zufall.zahl() < 0.3 {
-            p.push_back(Tun::Geh(ort));
-        }
-        p.push_back(Tun::Schau(platz));
-        let was = if m.wer == Wer::Kind {
-            Haltung::Spielen
-        } else {
-            [Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Jubeln, Haltung::Trinken, Haltung::Reden][self.zufall.unter(6)]
-        };
-        p.push_back(Tun::Tu(was, 12., Wirkung::Nichts));
-        true
-    }
 }
-/// How far apart two stand who dance together.
-const PAAR: f32 = 0.85;
 /// How high the boards of this stage and its steps are at a spot.
 pub(crate) fn bretter((o, w): (Ort, f32), p: Ort) -> f32 {
     let (s, c) = w.sin_cos();

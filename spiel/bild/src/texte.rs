@@ -560,7 +560,7 @@ pub fn meldung(w: &Was, ort: &str) -> Option<(&'static str, String, String, bool
             ),
         ),
         Was::Mangel(x) => schlecht("ware", &s(x.name()), format!("{} fehlt", x.name())),
-        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} wartet am Burgtor")),
+        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat eine Bitte")),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
         Was::Rang(r) => gut(
@@ -641,6 +641,8 @@ fn ausgang(s: Sache, n: &str, k: i32) -> Option<(&'static str, String, String, b
         (Sache::Wette, _) if n.is_empty() => taler("Unentschieden. Beide sagen, sie waren besser.".into()),
         (Sache::Wette, 0) => na_ja(format!("{n} gewinnt. Dein Einsatz ist weg.")),
         (Sache::Wette, t) => taler(format!("{n} gewinnt! +{t} Taler")),
+        (Sache::Hochzeit, 2) => gut(format!("Heute Abend heiraten {n}")),
+        (Sache::Hochzeit, 3) => gut(format!("Morgen Abend heiraten {n}")),
         (Sache::Hochzeit, _) => gut(format!("{n} sind ein Paar")),
         (Sache::Nickerchen, _) => gut(format!("{n} ist jetzt wach. Und nass.")),
         (Sache::Schlafwandler, 1) => gut(format!("{n} liegt wieder im Bett")),

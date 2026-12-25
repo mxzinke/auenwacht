@@ -247,13 +247,11 @@ impl Welt {
             (Sache::Verlaufen, Stand::Laeuft) if vorbei => self.kind_heim(v.wahl == Some(0)),
             (Sache::Wette, Stand::Laeuft) if vorbei => self.wette_aus(),
             (Sache::Schlafwandler, Stand::Laeuft) if vorbei => self.erwacht(),
-            (Sache::Nachbar | Sache::Hochzeit, Stand::Laeuft) => {
+            // Saves from before the wedding moved to the square.
+            (Sache::Hochzeit, Stand::Laeuft) => self.hochzeitsfest(&v),
+            (Sache::Nachbar, Stand::Laeuft) => {
                 if v.ware.is_none_or(|(_, n)| v.gebracht >= n) {
                     self.geliefert();
-                } else if vorbei && v.was == Sache::Hochzeit {
-                    // The barrels came too late, the blessing did not.
-                    self.trauung(&v);
-                    self.ausgang(v.was, v.name, 0, v.ort);
                 } else if vorbei {
                     self.ende();
                 }
@@ -522,6 +520,7 @@ impl Welt {
                 let v = leer(m, self.im_freien(m.ort, 0.7));
                 self.rufe(v.mensch, vec![]).then_some(v)
             }
+            Sache::Hochzeit if self.feier.as_ref().is_some_and(|f| f.paar.is_some()) => None,
             Sache::Hochzeit => {
                 // Grown-up children who live with their parents, both with a free hand: nobody waits for a bride with a stone on her back.
                 let ledig: Vec<_> = self
@@ -666,14 +665,15 @@ impl Welt {
                 self.taler -= EINSATZ;
                 laeuft(self, (18.2 - self.stunde()).clamp(1., 2.6));
             }
-            (Sache::Nachbar | Sache::Hochzeit, 0) => laeuft(self, 8.),
+            (Sache::Nachbar, 0) => laeuft(self, 8.),
+            (Sache::Hochzeit, 0) => self.hochzeitsfest(&v),
             (Sache::Herold, _) => {
                 let wie = self.herold_antwort(k);
                 self.ausgang(v.was, v.name, wie, v.ort);
             }
             (Sache::Nachbar, _) => self.ausgang(v.was, v.name, 0, v.ort),
             (Sache::Hochzeit, _) => {
-                self.trauung(&v);
+                self.trauung(v.mensch, v.zweiter.unwrap_or(0));
                 self.ausgang(v.was, v.name, 0, v.ort);
                 self.in_die_arme(v.zweiter.unwrap_or(0), v.mensch);
             }
@@ -867,20 +867,19 @@ impl Welt {
         self.ausgang(v.was, if sieger.is_some() { name } else { String::new() }, gewinn, ort);
         self.rufe(id, vec![Tun::Tu(Haltung::Jubeln, 5., Wirkung::Nichts)]);
     }
-    fn trauung(&mut self, v: &Vorfall) {
-        let Some(z) = v.zweiter else { return };
-        let Some(alt) = self.wer(v.mensch).and_then(|m| self.haushalt(m.haushalt)).cloned() else { return };
+    pub(crate) fn trauung(&mut self, a: u32, z: u32) {
+        let Some(alt) = self.wer(a).and_then(|m| self.haushalt(m.haushalt)).cloned() else { return };
         self.naechste += 1;
         let id = self.naechste;
         // Two begin with nothing but a wish for a house.
         let neu = Haushalt { id, haus: None, seit: self.tag(), zank: 0., versprechen: 0., abgewiesen: 0., koffer: false, trauer: 0., dank: 0.6, tuch: 0., bier: 0., ..alt };
         self.haushalte.push(neu);
-        for m in self.leute.iter_mut().filter(|m| m.id == v.mensch || m.id == z) {
+        for m in self.leute.iter_mut().filter(|m| m.id == a || m.id == z) {
             m.haushalt = id;
         }
     }
     /// One steps up to the other, and both arms go round.
-    fn in_die_arme(&mut self, wer: u32, wen: u32) {
+    pub(crate) fn in_die_arme(&mut self, wer: u32, wen: u32) {
         let (Some(a), Some(b)) = (self.wer(wer).map(|m| m.ort), self.wer(wen).map(|m| m.ort)) else { return };
         let d = abstand(a, b).max(0.01);
         if d < 4. && self.rufe(wen, vec![Tun::Schau(a), Tun::Tu(Haltung::Winken, 5., Wirkung::Nichts)]) {
@@ -890,21 +889,18 @@ impl Welt {
     }
     fn geliefert(&mut self) {
         let Some(v) = self.vorfall.clone() else { return };
-        if v.was == Sache::Hochzeit {
-            self.trauung(&v);
-            for id in [Some(v.mensch), v.zweiter].into_iter().flatten() {
-                self.danke_mensch(id, 0.4);
-            }
-            self.ausgang(v.was, v.name, 1, v.ort);
-            self.feste_feiern((24. - self.stunde()).clamp(4., 9.));
-            self.in_die_arme(v.zweiter.unwrap_or(0), v.mensch);
-        } else {
-            let (w, n) = v.ware.unwrap_or((Brennholz, 0));
-            // He pays back more than it was worth, but not at once.
-            let taler = (w.wert() * n as i32 * 3 / 2).clamp(8, 24);
-            self.gegengabe = Some((self.tag() + 3, taler));
-            self.ausgang(v.was, v.name, 1, v.ort);
-        }
+        let (w, n) = v.ware.unwrap_or((Brennholz, 0));
+        // He pays back more than it was worth, but not at once.
+        let taler = (w.wert() * n as i32 * 3 / 2).clamp(8, 24);
+        self.gegengabe = Some((self.tag() + 3, taler));
+        self.ausgang(v.was, v.name, 1, v.ort);
+    }
+    /// The whole village shall see it: this evening on the square, or the next.
+    fn hochzeitsfest(&mut self, v: &Vorfall) {
+        let paar = v.zweiter.map(|z| (v.mensch, z));
+        let heute = self.feier_fuer(crate::fest::Anlass::Hochzeit, paar, v.ware);
+        let ort = self.festplatz();
+        self.ausgang(v.was, v.name.clone(), if heute { 2 } else { 3 }, ort);
     }
     /// Free hands carry what the story asks for.
     pub(crate) fn vorfall_traegt(&mut self, p: &mut VecDeque<Tun>) -> bool {
@@ -929,6 +925,11 @@ impl Welt {
         let Some((w, n)) = m.traegt else { return };
         if let Some(a) = self.herren.auftrag.as_mut().filter(|a| a.id == id && matches!(a.ziel, crate::herren::Ziel::Waren(x, _) if x == w)) {
             a.gebracht += n;
+            m.traegt = None;
+            return self.verbrauche(w, n);
+        }
+        if let Some(f) = self.feier.as_mut().filter(|f| f.id == id && f.ware.is_some_and(|x| x.0 == w)) {
+            f.gebracht += n;
             m.traegt = None;
             return self.verbrauche(w, n);
         }
@@ -1112,8 +1113,8 @@ impl Welt {
                 _ => self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or(crate::hof::PLATZ, |b| b.tuer()),
             };
             if g.wer == Fremd::Spielmann && h > 16. {
-                if self.fest <= 0. {
-                    self.feste_feiern(22.4 - h);
+                if self.feier.is_none() && h < 19. {
+                    self.feste_feiern(crate::fest::Anlass::Spielmann);
                 }
                 // Where the others dance, between flute and juggler.
                 self.auftritt(m, 0., &mut p);

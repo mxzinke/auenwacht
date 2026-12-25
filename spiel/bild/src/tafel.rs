@@ -83,6 +83,8 @@ pub enum Wunsch {
     Blatt(Option<Blatt>),
     Tempo(f32),
     Hin(Ort),
+    /// There and close, onto a crowd.
+    Nah(Ort),
     Schwenk(Ort),
     Speichern(u32),
     Laden(u32),
@@ -1345,7 +1347,7 @@ impl Tafel {
         });
     }
     fn leiste(&mut self, welt: &Welt, s: Stand2) {
-        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0.;
+        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && welt.feier.is_none();
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
         let st = stempel(|h| {
             (welt.offen, welt.rang as u8, wein, wache, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
@@ -1533,6 +1535,8 @@ impl Tafel {
             welt.gemeldet - z.0 <= welt.meldungen.len() as u64
                 && match &welt.meldungen[welt.meldungen.len() - (welt.gemeldet - z.0) as usize].was {
                     Was::Bitte(n) => wartet(n),
+                    // As long as it goes on one may still go there.
+                    Was::Fest => z.1 > 0. || welt.feiert().is_some(),
                     Was::Vorfall(s, _) => welt.vorfall_offen().is_some_and(|v| v.was == *s),
                     _ => z.1 > 0.,
                 }
@@ -1615,6 +1619,7 @@ impl Tafel {
                     Was::Fertig(a) => {
                         welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id)))
                     }
+                    Was::Fest | Was::Rang(_) | Was::Frei | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(Wunsch::Hin(m.ort), |f| Wunsch::Nah(f.ort)),
                     _ => Wunsch::Hin(m.ort),
                 };
                 w.verdrahte(&mut b, "sprechblase", hin);

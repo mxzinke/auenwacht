@@ -4,6 +4,7 @@ mod anfang;
 mod begegnen;
 mod dorf;
 mod eis;
+mod fest;
 mod gefahr;
 mod herren;
 mod logik;

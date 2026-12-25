@@ -298,6 +298,19 @@ fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
             her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);
         }
     }
+    // What the guests have put up for this evening.
+    for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate().filter(|(_, a)| a.da) {
+        use regeln::fest::Festding as F;
+        let (z, zeit) = match a.was {
+            F::Feuer => (Zier::Lagerfeuer, 6.),
+            F::Stamm => (Zier::Sitzstamm, 5.),
+            F::Tisch => (Zier::Fasstisch, 4.),
+            F::Fahne => (Zier::Marktfaehnchen, 5.),
+            F::Maibaum => (Zier::Maibaum, 14.),
+            F::Laterne => (Zier::Laterne, 5.),
+        };
+        her(11 << 40 | k as u64, Was::Zier(z), k as u64, a.ort, a.dreh, zeit, 1.);
+    }
     if let Some(f) = &welt.feuer {
         use regeln::nachtleben::{STAEMME, STAMMKREIS};
         her(7 << 40, Was::Zier(Zier::Lagerfeuer), 0, f.ort, 0., 6., 1.);

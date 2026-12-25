@@ -4,6 +4,7 @@ pub mod abbruch;
 pub mod bauen;
 pub mod befehl;
 pub mod eis;
+pub mod fest;
 mod fuhre;
 pub mod gebiet;
 pub mod herren;

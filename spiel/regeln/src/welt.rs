@@ -245,6 +245,9 @@ pub struct Welt {
     pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
     pub fest: f32,
+    /// The feast that is planned or going on.
+    #[serde(default)]
+    pub feier: Option<crate::fest::Feier>,
     /// Since when the stage stands on the square.
     #[serde(default)]
     pub(crate) buehne: Option<f64>,
@@ -522,6 +525,7 @@ impl Welt {
             taten: vec![],
             offen: 1,
             fest: 0.,
+            feier: None,
             buehne: None,
             rang: Rang::Weiler,
             buch: Buch::default(),
@@ -1122,6 +1126,7 @@ impl Welt {
             self.fertige_melden();
             self.ausliefern();
             self.vorfall_sekunde();
+            self.fest_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
