@@ -65,7 +65,13 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
     w.vorhaben().into_iter().filter(|v| w.vorhaben_preis(*v) + rest <= w.taler).find_map(|v| match v {
         // The first stone only when the next part can be paid soon.
         V::Bau(Art::Stadtkirche) if w.taler < 350 + rest => None,
-        V::Bau(art) if !baut || art == Art::Stadtkirche => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
+        // Looking through the whole valley takes long: once in the morning. If it is full, a field makes room.
+        V::Bau(Art::Stadtkirche) if !(8. ..9.).contains(&w.stunde()) => None,
+        V::Bau(Art::Stadtkirche) => match w.kirchenplaetze().first() {
+            Some(&(ort, dreh)) => Some(Befehl::Bau { art: Art::Stadtkirche, ort, dreh }),
+            None => w.kirche_im_weg()?.0.into_iter().find(|&i| !w.wird_abgerissen(i) && w.bau(i).is_some_and(|b| !b.abriss)).map(Befehl::Abriss),
+        },
+        V::Bau(art) if !baut => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
         V::Bau(_) => None,
         // Dancing comes after building.
         V::Kirchweih => (w.taler >= w.vorhaben_preis(v) + rest + 60).then_some(Befehl::Kirchweih),

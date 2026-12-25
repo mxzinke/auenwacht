@@ -25,7 +25,7 @@ pub struct Folgen {
 
 impl Welt {
     /// The house and what leans on it.
-    fn mit_anbauten(&self, id: u32) -> Vec<u32> {
+    pub(crate) fn mit_anbauten(&self, id: u32) -> Vec<u32> {
         self.bauten.iter().filter(|b| b.an == Some(id) || b.id == id).map(|b| b.id).collect()
     }
     pub fn abriss_folgen(&self, id: u32) -> Folgen {

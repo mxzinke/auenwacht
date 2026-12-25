@@ -643,4 +643,49 @@ impl Welt {
         }
         v
     }
+    /// No room anywhere: what would have to go so that it fits after all, the least there is, and where it would stand then.
+    /// A field before a house, and never the wall, the castle or what the town is proud of.
+    pub fn kirche_im_weg(&self) -> Option<(Vec<u32>, (Ort, f32))> {
+        let wert = |b: &Bau| match b.art {
+            _ if b.abriss || self.wird_abgerissen(b.id) => 0,
+            Acker | Weide => 2,
+            Wohnhaus => 5,
+            a if a.reihe() || a.wehr() || a.vorhaben() || a.burgteil() => 99,
+            Burg | Vorposten | Marktplatz | Steinbruch | Stollen | Lager => 99,
+            _ => 7,
+        };
+        let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).unwrap_or(&self.bauten[0]).ort;
+        let [w, t] = Stadtkirche.plan().mass.map(|x| x / 2. + 1.2);
+        let mut v: Vec<(f32, Vec<u32>, Ort, f32)> = vec![];
+        for k in 0..6000 {
+            let (a, r) = (k as f32 * 2.399, 16. + (k as f32).sqrt() * 2.6);
+            let o = [m[0] + r * a.sin(), m[1] + r * a.cos()];
+            let unser = |p: Ort| crate::land::Land::feld(p).is_some() && self.land.gebiete[self.land.gebiet(p)].eigen;
+            if !unser(o) {
+                continue;
+            }
+            let zum_markt = (m[0] - o[0]).atan2(m[1] - o[1]);
+            for dreh in [0., FRAC_PI_4, -FRAC_PI_4, FRAC_PI_2].map(|d| zum_markt + d) {
+                let probe = Bau { ort: o, dreh, ..self.leer(Stadtkirche) };
+                let punkte = || (0..35).map(|i| probe.welt([w * ((i % 5) as f32 / 2. - 1.), t * ((i / 5) as f32 / 3. - 1.)]));
+                let (tief, hoch) = punkte().map(|p| self.land.y(p)).fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
+                if tief < 0.2 || hoch - tief > 4.5 || !punkte().all(unser) {
+                    continue;
+                }
+                let stoert: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, o) < 40. && (b.dach_zu_nah(&probe) || punkte().any(|p| b.drin(p, 0.) || b.im_garten(p, 0.3)))).collect();
+                let preis: u32 = stoert.iter().map(|b| wert(b)).sum();
+                if preis < 20 {
+                    v.push((preis as f32 + r / 60., stoert.iter().map(|b| b.id).collect(), o, dreh));
+                }
+            }
+        }
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // The first ones that hold when the houses are really gone.
+        v.into_iter().take(60).find_map(|(_, ids, o, dreh)| {
+            let mut leer = self.clone();
+            let fort: Vec<u32> = ids.iter().flat_map(|&i| self.mit_anbauten(i)).collect();
+            leer.bauten.retain(|b| !fort.contains(&b.id));
+            (!ids.is_empty() && leer.pruefe(Stadtkirche, o, dreh).is_ok()).then_some((ids, (o, dreh)))
+        })
+    }
 }

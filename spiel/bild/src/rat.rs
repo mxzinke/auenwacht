@@ -197,6 +197,20 @@ pub fn spiesse(welt: &Welt) -> u16 {
 fn hat_platz(welt: &Welt, a: Art) -> bool {
     orte(welt, if a.anbau() { Frage::An(a) } else { Frage::Haus(a) }).is_none_or(|l| !l.is_empty())
 }
+/// The valley is full: what the church would have to push aside, one thing after the other.
+fn im_weg(welt: &Welt) -> Option<Rat> {
+    let l = orte(welt, Frage::ImWeg)?;
+    let da: Vec<_> = l.iter().filter_map(|o| welt.bauten.iter().find(|b| b.ort == o.0)).collect();
+    let geht = |b: &regeln::Bau| b.abriss || welt.wird_abgerissen(b.id);
+    let b = da.iter().find(|b| !geht(b)).or(da.first())?;
+    let text = if geht(b) {
+        heute(welt, &["Da wird schon Platz gemacht für die Kirche. Lotrecht misst jedes Loch nach.", "{Der} kommt weg, dann passt die Kirche hin. Ich hab beim Tragen geholfen, mit den Augen."])
+    } else {
+        heute(welt, &["Die Kirche passt nur hin, wenn {der} wegkommt. Ich hab mich schon verabschiedet.", "Lotrecht hat gemessen: {Der} steht genau da, wo die Kirche hinsoll. Er sagt, die Kirche rückt nicht."])
+    };
+    let was = if geht(b) { hausbild(Art::Stadtkirche) } else { ("knopf", "abriss".into()) };
+    Some(Rat { text: texte::haus(&text, b.art), warum: hausbild(Art::Stadtkirche), was, art: None, tu: Wunsch::Wahl(Wahl::Bau(b.id)), eilt: false })
+}
 /// Whether the hut a quarry leans on finds a new place with rock beside it, anywhere on our land.
 fn hat_fels(welt: &Welt) -> bool {
     orte(welt, Frage::Gut(Art::Berghuette)).is_none_or(|l| !l.is_empty())
@@ -437,6 +451,9 @@ pub fn rat(welt: &Welt) -> Rat {
         && !hat_platz(welt, a)
     {
         let frei = welt.land.gebiete.iter().any(|g| !g.eigen);
+        if a == Art::Stadtkirche && !frei && let Some(x) = im_weg(welt) {
+            return x;
+        }
         let text = if frei {
             heute(welt, &["{n}: Ich bin mit dem Zollstock dreimal ums Dorf. Es geht sich nicht aus. Wir brauchen mehr Land!", "Für {den} ist kein Fleck mehr frei. Einer stünde auf meinem Fuß. Schau auf die Karte, nebenan liegt Land.", "{Der} passt nirgends mehr hin. Ich hab es mit Schuhlöffel versucht. Wir brauchen mehr Land!"])
         } else {
@@ -747,5 +764,39 @@ pub fn fuer_anliegen(welt: &Welt, a: Anliegen, haushalt: u32) -> Option<Rat> {
             Some(Rat { text: String::new(), warum: warenbild(Ware::Wein), was: ("knopf", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Fest), eilt: false })
         }
         Anliegen::Fest => abhilfe(welt, Ware::Wein, 1, 0),
+    }
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    /// A full valley: he names what the church needs gone, and once it is on its way out he says that instead.
+    #[test]
+    fn im_vollen_tal_nennt_er_was_weg_muss() {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(7);
+        w.rang = regeln::wunsch::Rang::Stadt;
+        w.stelle_hin(Art::Marktplatz, [22., 24.], 0.);
+        while let Some(&(ort, dreh)) = w.kirchenplaetze().first() {
+            w.stelle_hin(Art::Acker, ort, dreh);
+        }
+        let im_weg_ist = |w: &Welt| match im_weg(w) {
+            Some(Rat { tu: Wunsch::Wahl(Wahl::Bau(b)), text, was, .. }) => (b, text, was.1),
+            _ => panic!("er weiß nichts"),
+        };
+        let mut gesagt = vec![];
+        for _ in 0..5 {
+            let (b, text, was) = im_weg_ist(&w);
+            println!("{text}");
+            assert!(!text.contains('{'), "{text}");
+            if was != "abriss" {
+                assert!(gesagt.contains(&b));
+                return;
+            }
+            assert!(!gesagt.contains(&b), "zweimal dasselbe");
+            gesagt.push(b);
+            w.befehl(Befehl::Abriss(b)).unwrap();
+        }
+        panic!("es nimmt kein Ende: {gesagt:?}");
     }
 }

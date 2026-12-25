@@ -65,6 +65,22 @@ fn regeln_und_modell_meinen_dieselbe_kirche() {
     }
     assert_eq!(Art::Stadtkirche.plan().mass, zimmerei::KIRCHENMASS);
 }
+/// A valley full of fields still gets its church: the rules name what is in the way, and without it there is room.
+#[test]
+fn im_vollen_tal_weiss_man_was_weg_muss() {
+    let mut w = Welt::neu(7);
+    (w.taler, w.rang) = (500, Rang::Stadt);
+    w.stelle_hin(Art::Marktplatz, [22., 24.], 0.);
+    // A field on every spot that would do.
+    while let Some(&(ort, dreh)) = w.kirchenplaetze().first() {
+        assert!(w.bauten.len() < 300);
+        w.stelle_hin(Art::Acker, ort, dreh);
+    }
+    let (ids, (ort, dreh)) = w.kirche_im_weg().expect("nichts hilft");
+    assert!((1..=4).contains(&ids.len()), "{} Äcker für eine Kirche", ids.len());
+    w.bauten.retain(|b| !ids.contains(&b.id));
+    w.befehl(Befehl::Bau { art: Art::Stadtkirche, ort, dreh }).unwrap();
+}
 /// Who is content puts something aside, and the next part is cheaper by just that much.
 #[test]
 fn zufriedene_sammeln_fuer_den_naechsten_teil() {
