@@ -799,7 +799,10 @@ impl Welt {
     }
     /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
+        // Thousands of trees against hundreds of houses: first the cheap question. Farthest reaches the road before a gate.
+        let hier: Vec<_> = self.bauten.iter().filter(|h| !h.art.burgteil() && (h.fertig() || h.wehr.is_some() && h.fortschritt > 0.1)).map(|h| (h.ort, h.mass()[0].hypot(h.mass()[1]) / 2. + if h.art == Tor { 9.5 } else { 5.5 }, h)).collect();
+        let im_haus = |b: &crate::Baum| hier.iter().any(|&(o, r, h)| crate::platz::nah(o, b.ort, r) && if h.wehr.is_some() { (h.fertig() || b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) });
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (im_haus(b) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8))).collect();
         if !weg.contains(&true) {
             return;
         }

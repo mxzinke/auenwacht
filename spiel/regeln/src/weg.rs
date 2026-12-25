@@ -99,15 +99,26 @@ const SCHRAEG: [u16; 256] = {
     }
     t
 };
+/// Everything open around `a`, a whole horizontal span at a time.
 fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
     let mut da = vec![false; N * N];
     let mut stapel = vec![a];
-    da[a] = true;
     while let Some(f) = stapel.pop() {
-        for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
-            if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && !da[h] {
-                da[h] = true;
-                stapel.push(h);
+        if da[f] {
+            continue;
+        }
+        let j = f / N * N;
+        let l = j + frei[j..f].iter().rposition(|x| !x).map_or(0, |k| k + 1);
+        let r = frei[f + 1..j + N].iter().position(|x| !x).map_or(j + N, |k| f + 1 + k);
+        da[l..r].fill(true);
+        for a in [l.wrapping_sub(N), l + N].into_iter().filter(|&a| a < N * N) {
+            let mut offen = false;
+            for k in a..a + (r - l) {
+                let neu = frei[k] && !da[k];
+                if neu && !offen {
+                    stapel.push(k);
+                }
+                offen = neu;
             }
         }
     }
@@ -224,8 +235,10 @@ impl Karte {
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
-        let geht = |f: usize| !wand[f] && self.grund.get(f).is_some_and(|&g| g != 255) && !self.fels.get(f).is_some_and(|&x| x);
-        let frei: Vec<bool> = (0..N * N).map(geht).collect();
+        if self.grund.len() < N * N || self.fels.len() < N * N {
+            return (vec![false; N * N], false);
+        }
+        let frei: Vec<bool> = wand.iter().zip(&self.grund).zip(&self.fels).map(|((&w, &g), &x)| !w & (g != 255) & !x).collect();
         let (Some(a), z) = (self.nah_in(&frei, von), self.nah_in(&frei, nach)) else { return (vec![false; N * N], false) };
         let da = fluten(&frei, a);
         let gut = z.is_some_and(|z| da[z]);
@@ -573,4 +586,25 @@ fn dieselbe_spur_hat_verschiedene_endpunkte() {
     w.land.pfad[nah] = 1. - w.land.pfad[nah].round();
     k.auffrischen(&w.land);
     assert!(k.spuren.is_empty());
+}
+
+#[test]
+fn geflutet_wird_wie_feld_fuer_feld() {
+    let mut z = crate::Zufall(5);
+    for dichte in [0.2, 0.35, 0.45] {
+        let mut frei: Vec<bool> = (0..N * N).map(|_| z.zahl() > dichte).collect();
+        let a = z.unter(N * N);
+        frei[a] = true;
+        let (mut da, mut stapel) = (vec![false; N * N], vec![a]);
+        da[a] = true;
+        while let Some(f) = stapel.pop() {
+            for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
+                if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && !da[h] {
+                    da[h] = true;
+                    stapel.push(h);
+                }
+            }
+        }
+        assert!(fluten(&frei, a) == da, "{dichte}");
+    }
 }
