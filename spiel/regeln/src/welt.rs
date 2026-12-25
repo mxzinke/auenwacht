@@ -745,6 +745,14 @@ impl Welt {
                 *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
             }
         }
+        // Whose tree is gone has nothing to fell there.
+        for i in 0..self.leute.len() {
+            if self.leute[i].plan.iter().any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(u32::MAX)))) {
+                let mut m = std::mem::take(&mut self.leute[i]);
+                self.verwerfen(&mut m);
+                self.leute[i] = m;
+            }
+        }
         let mut k = weg.into_iter();
         self.land.baeume.retain(|_| !k.next().unwrap());
         for i in &mut self.stuempfe {

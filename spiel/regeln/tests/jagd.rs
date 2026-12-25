@@ -345,3 +345,29 @@ fn ein_zugestellter_stand_wird_trotzdem_abgebaut() {
     lauf(&mut w, 3. * 45.);
     assert!(!w.staende.iter().any(|s| s.da), "{:?} {:?}", w.leute[i].ort, w.leute[i].plan);
 }
+
+fn haende(w: &Welt) -> usize {
+    w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap()
+}
+fn morgens(stunde: f64) -> Welt {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.offen = 10;
+    w.zeit = stunde * 45.;
+    lauf(&mut w, 1.);
+    w
+}
+
+#[test]
+fn wessen_baum_weg_ist_der_geht_nicht_mehr_hin() {
+    let mut w = morgens(9.);
+    let ort = platz(&w, Art::Wohnhaus);
+    w.stelle_hin(Art::Wohnhaus, ort, 0.);
+    let mut baum = w.land.baeume[0].clone();
+    baum.ort = ort;
+    w.land.baeume.push(baum);
+    let i = haende(&w);
+    w.leute[i].plan = [Tun::Geh(ort), Tun::Tu(Haltung::Faellen, 9., leute::Wirkung::Baum(w.land.baeume.len() as u32 - 1))].into();
+    let w = Welt::laden(&w.speichern()).unwrap();
+    assert!(!w.leute[i].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Baum(k)) if *k as usize >= w.land.baeume.len())), "{:?}", w.leute[i].plan);
+}
