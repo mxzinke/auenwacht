@@ -49,6 +49,48 @@ pub fn fahne(w: &mut Werk, c: V) {
     burg::wimpel(w, Y * 3.384, 1.475, c);
 }
 
+const TANNE: V = V(0.1, 0.27, 0.075);
+
+/// A twig of fir: needles to both sides of a stem, shorter towards the tip.
+fn zweig(w: &mut Werk, f: f32, p: V, u: V, oben: V, l: f32, c: V) {
+    let quer = u.kreuz(oben).eins();
+    let hoch = quer.kreuz(u);
+    for j in 0..9 {
+        let t = (j as f32 + 0.6) / 9.;
+        let s = [1., -1.][j % 2];
+        let a = p + u * (l * t * 0.82);
+        let r = 0.085 * (1. - 0.5 * t);
+        let b = a + (u * 0.75 + quer * (s * if j == 8 { 0.05 } else { 0.8 }) + hoch * 0.18).eins() * r;
+        let d = (b - a).kreuz(hoch).eins() * 0.0085;
+        let ton = c * (0.75 + 0.6 * t);
+        w.flaeche(f, Tuch, ton, &[a - d, a + d, b]);
+        w.flaeche(f, Tuch, ton * 0.8, &[a + d, a - d, b]);
+    }
+}
+/// A silk ribbon that hangs from `p`. The shader for houses lets it blow: how far down is in its UV.
+fn band(w: &mut Werk, nr: usize, p: V, aussen: V, l: f32, c: V) {
+    let quer = Y.kreuz(aussen);
+    let n = 14;
+    let dreh = w.los.zw(-0.6, 0.6);
+    let schnitt = |j: usize| {
+        let t = j as f32 / n as f32;
+        // It turns about itself on the way down and ends in a slant cut.
+        let q = dreh + 1.9 * t * [1., -1.][nr % 2] + 0.5 * (t * 7. + nr as f32).sin();
+        let breite = quer * q.cos() + aussen * q.sin();
+        let m = p - Y * (t * l) + aussen * (0.06 * (t * PI).sin()) + quer * (0.035 * (t * 6. + nr as f32).sin());
+        let (a, b) = (m - breite * 0.043, m + breite * 0.043 - Y * if j == n { 0.07 } else { 0. });
+        (a, b, breite.kreuz(Y).eins(), t * l)
+    };
+    let falten = 4000. + 10. * nr as f32;
+    for j in 0..n {
+        let ((a, b, u, s), (d, e, v, t)) = (schnitt(j), schnitt(j + 1));
+        let ton = c * (1.06 - 0.12 * (j % 2) as f32);
+        w.gebogen(0.787, Tuch, ton, &[a, b, e, d], &[-u, -u, -v, -v], 0.);
+        w.bild(Tuch, &[[falten, s], [falten + 0.09, s], [falten + 0.09, t], [falten, t]]);
+        w.gebogen(0.787, Tuch, ton, &[b, a, d, e], &[u, u, v, v], 0.);
+        w.bild(Tuch, &[[falten + 0.09, s], [falten, s], [falten, t], [falten + 0.09, t]]);
+    }
+}
 pub fn maibaum(w: &mut Werk) {
     let spitze = Y * 6.92;
     // Three lengths, scarfed one to the other: more than that nobody carries on a shoulder.
@@ -63,35 +105,48 @@ pub fn maibaum(w: &mut Werk) {
             w.tafel((i as f32 * 0.0044).max(0.1) + 0.03, Tuch, if i % 32 < 16 { LEINEN } else { BLAU }, (a + b) * 0.5, (b - a) * 0.5, Y * 0.074);
         }
     }
-    let n = if w.nah { 28 } else { 10 };
     let o = Y * 5.261;
+    let r = 1.408;
+    for i in 0..4 {
+        w.brett(0.53, HOLZ, spitze - Y * 0.36, o + kreis(TAU * i as f32 / 4.) * r, 0.039);
+    }
+    let n = if w.nah { 28 } else { 10 };
     for i in 0..n {
-        let r = kreis(TAU * i as f32 / n as f32);
-        let q = kreis(TAU * (i + 1) as f32 / n as f32);
-        let p = o + r * 1.408;
-        if i % (n / 4) == 0 {
-            w.brett(0.53, HOLZ, spitze - Y * 0.36, p, 0.039);
-        }
-        w.brett(0.617, GRUEN, p, o + q * 1.408, 0.213);
+        let [a, b] = [i, i + 1].map(|i| o + kreis(TAU * i as f32 / n as f32) * r);
         if w.nah {
-            w.kranz(0.715, Tuch, GRUEN * (0.62 + 0.63 * (i as f32 * 3.71).sin().abs()), p, &[(0.166, -0.093), (0.221, 0.041), (0., 0.254)], 6);
-            let d = Y.kreuz(r);
-            let c = [LEINEN, OXID, STROH, BLAU][i % 4];
-            w.kranz(0.775, Tuch, c, p + r * 0.189, &[(0.096, -0.047), (0.105, 0.078), (0., 0.14)], 6);
-            if i % 2 == 0 {
-                let l = w.los.zw(0.76, 1.865);
-                let punkt = |j: i32| {
-                    let a = j as f32 / 7.;
-                    p - Y * (a * l) + r * (0.152 + 0.155 * a) + d * (0.139 * (a * 6. + i as f32).sin())
-                };
-                for j in 0..7 {
-                    let a = punkt(j);
-                    let b = punkt(j + 1);
-                    for s in [-1., 1.] {
-                        w.tafel(0.787, Tuch, c, (a + b) * 0.5, (a - b) * 0.5, d * (s * 0.051));
-                    }
-                }
+            w.rund(0.617, Tuch, TANNE * 0.5, a, b, 0.092);
+        } else {
+            w.brett(0.617, TANNE, a, b, 0.24);
+        }
+    }
+    if w.nah {
+        for i in 0..104 {
+            let t = TAU * i as f32 / 104.;
+            let (aussen, lang) = (kreis(t), kreis(t + TAU / 4.));
+            for k in 0..5 {
+                let q = TAU * (k as f32 + 0.5 * (i % 2) as f32) / 5. + w.los.zw(-0.3, 0.3);
+                let weg = aussen * q.cos() + Y * q.sin();
+                let c = TANNE * w.los.zw(0.6, 1.5);
+                let l = w.los.zw(0.2, 0.3);
+                let hin = (lang + weg * w.los.zw(0.45, 0.85)).eins();
+                zweig(w, 0.617 + 0.09 * t / TAU, o + aussen * r + weg * 0.068, hin, weg, l, c);
             }
+        }
+        for i in 0..36 {
+            let t = TAU * (i as f32 + w.los.zw(-0.25, 0.25)) / 36.;
+            let q = [-0.35, 0.9, -0.9, 0.2, 1.7][i % 5] + w.los.zw(-0.2, 0.2);
+            let weg = kreis(t) * q.cos() + Y * q.sin();
+            let p = o + kreis(t) * r + weg * 0.14;
+            let c = [LEINEN, V(1.05, 0.1, 0.06), V(1.15, 0.72, 0.07), V(0.24, 0.4, 1.05)][(i * 3 + i / 4) % 4];
+            let g = w.los.zw(0.062, 0.092);
+            // Two rows of petals, the inner ones smaller and steeper.
+            w.laub(p, p + weg * 0.035, c, g);
+            w.laub(p + weg * 0.01, p + weg * 0.06, c * 1.12, g * 0.62);
+        }
+        for i in 0..14 {
+            let t = TAU * (i as f32 + 0.5) / 14.;
+            let l = w.los.zw(1.05, 1.95);
+            band(w, i, o + kreis(t) * (r + 0.02) - Y * 0.05, kreis(t), l, [LEINEN, OXID, STROH, BLAU][i % 4]);
         }
     }
     w.kranz(0.941, Balken, STROH, spitze, &[(0.12, -0.131), (0.219, 0.113), (0., 0.298)], 8);

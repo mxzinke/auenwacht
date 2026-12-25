@@ -452,13 +452,14 @@ impl Welt {
             self.danke(h, wie);
         }
         self.taler += f.taler;
-        if let Some((w, n)) = f.ware
-            && let Some(i) = self.bauten.iter().position(|b| b.fertig() && b.art == Lager)
-        {
-            self.bauten[i].lager[w] += n as u16;
-            self.mache(w, n as u16);
-        }
         let ort = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch)).map_or(v.ort, |m| m.ort);
+        // What comes of it lies at their feet, and somebody carries it to the store.
+        if let Some((w, n)) = f.ware {
+            let wer = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch));
+            let vorn = wer.and_then(|m| m.drin).and_then(|id| self.bau(id)).map_or(ort, |b| b.tuer());
+            self.mache(w, n as u16);
+            self.lege_hin(vorn, w, n as u16);
+        }
         let name = self.namen(&v, m);
         self.ausgang(v.was, name, wie as i32, ort);
     }

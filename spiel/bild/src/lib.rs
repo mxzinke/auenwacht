@@ -9,7 +9,9 @@ mod eisloch;
 mod festplatz;
 mod folgsam;
 mod formen;
+mod geraetschaft;
 mod geschichten;
+mod guss;
 mod haeuser;
 mod hof;
 mod kamera;
@@ -74,6 +76,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    geraetschaft: geraetschaft::Geraetschaft,
     aufbau: aufbau::Aufbauten,
     fest: festplatz::Festplatz,
     wirkung: wirkung::Wirkung,
@@ -216,11 +219,13 @@ pub(crate) struct Kurz {
     pub leute: usize,
     pub jahr: u32,
     pub wann: String,
+    /// Which valley. Two villages may bear the same name.
+    pub saat: Option<u64>,
 }
 /// Where a house in the hand would stand, and for which question that is the answer.
 type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt, blick: &str) -> String {
-    format!("{}\n{}\n{}\n{}\n{blick}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1)
+    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat)
 }
 pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     if !gibt_es(i) {
@@ -242,6 +247,7 @@ pub(crate) fn kurz(i: u32) -> Option<Kurz> {
         leute: z.next()?.parse().ok()?,
         jahr: z.next()?.parse().ok()?,
         wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
+        saat: z.nth(1).and_then(|s| s.parse().ok()),
     })
 }
 pub(crate) fn staende_stempel() -> u64 {
@@ -657,6 +663,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -669,8 +676,8 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
-        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
-            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
+        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
             // Under the chest: one falls on his back.
@@ -879,6 +886,7 @@ impl Spiel {
             requisiten: requisiten::Requisiten::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
+            geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             fest: festplatz::Festplatz::neu(&mut b),
             wirkung,
@@ -1228,7 +1236,7 @@ impl Spiel {
                 }
                 Wunsch::Speichern(i) => {
                     // Only the second click writes over another village.
-                    let fremd = kurz(i).filter(|k| k.name != self.welt.ortsname() || k.jahr > self.welt.jahr() + 1);
+                    let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.jahr > self.welt.jahr() + 1);
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
@@ -1252,7 +1260,10 @@ impl Spiel {
                 }
                 Wunsch::Neu(saat) => {
                     self.beiseite();
-                    self.beginne(Welt::neu(saat));
+                    let mut welt = Welt::neu(saat);
+                    // Every valley brings a name of its own; the menu changes it.
+                    welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
+                    self.beginne(welt);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible by three: the valleys keep their order.
@@ -1492,7 +1503,7 @@ impl Spiel {
         for b in &self.welt.bauten {
             let mass = b.art.plan().mass;
             let art = match b.art {
-                Art::Acker if b.fortschritt >= 1. => Belag::Acker { wuchs: (b.wuchs * 24.).round() / 24., reif: b.reif > 0 },
+                Art::Acker if b.fortschritt >= 1. => Belag::Acker,
                 Art::Weide if b.fortschritt >= 1. => Belag::Weide,
                 Art::Marktplatz => Belag::Markt,
                 Art::Steinbruch | Art::Stollen => Belag::Bruch,
@@ -1502,9 +1513,9 @@ impl Spiel {
             // The castle stands on its own round court.
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
-            if b.art == Art::Wohnhaus && b.fertig() {
-                let wuchs = [0.35, 0.8, 1., 0.1][self.welt.jahreszeit() as usize];
-                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet { wuchs } });
+            // Dug over by hand, see Beete; the ground follows once half of it is done.
+            if b.art == Art::Wohnhaus && self.welt.beet(b) > 0.5 {
+                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet });
             }
         }
         // Along the inside of the wall runs a lane, trodden by the masons and later by the guard.
@@ -2481,11 +2492,11 @@ impl Spiel {
                 setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
                 continue;
             }
-            // Enough in store is good news and shows small; everything else under the mouse only.
-            if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
-                if let Some(n) = tafel::lagebild(l) {
-                    setze(p, "lage", n, if self.ueber == Some(b.id) { 44. } else { 28. });
-                }
+            // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
+            if !zeigt && self.ueber == Some(b.id)
+                && let Some(n) = tafel::lagebild(l)
+            {
+                setze(p, "lage", n, 44.);
             }
             if zeigt && !b.art.reihe() {
                 if let L::Fehlt(w) | L::WartetBau(w) = l {
@@ -2517,7 +2528,7 @@ impl Spiel {
                     let q = p + rechts * ((i as f32 - (da.len() as f32 - 1.) / 2.) * 1.7) + Vector3::new(0., hoch + 1.9, 0.);
                     setze(q, "grund", n, if self.ueber == Some(b.id) || self.wahl == Wahl::Bau(b.id) { 40. } else { 30. });
                 }
-            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && l != L::Genug && self.ueber != Some(b.id) {
+            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
         }

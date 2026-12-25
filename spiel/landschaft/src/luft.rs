@@ -113,15 +113,15 @@ impl Luft {
         let mut staub = 0;
         for (i, b) in welt.land.baeume.iter().enumerate() {
             if let Some(t) = b.gefaellt {
-                if !(1.65..3.3).contains(&t) || staub >= 256 {
+                if !(1.9..3.3).contains(&t) || staub >= 256 {
                     continue;
                 }
                 let mut z = Zufall(i as u64 + 3712046);
                 for _ in 0..32 {
                     let p = ort(&welt.land, b.ort) + radial(b.sturz) * z.zwischen(1.3, 6.2) * b.wuchs + radial(z.zahl() * std::f32::consts::TAU) * z.zahl();
                     let boden = ort(&welt.land, [p.x, p.z]);
-                    self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.64)), boden));
-                    self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.65)), boden));
+                    self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.89)), boden));
+                    self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
                     staub += 1;
                 }
             } else if neu && b.form < 3 && laub < 512 {

@@ -185,6 +185,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "sturz_2",
             "umarmen_paar",
             "giessen",
+            "lachen_eimer",
             "umbetten_l",
             "umbetten_r",
         ):
@@ -232,7 +233,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             else:
                 umarmung[art] = np.array([p[fest, j] + r[fest, j] @ griff(f, j)[0] for j in (17, 10)])
         if tat in EIMER - {"schoepfen"}:
-            for i, h in [(31, 17), (32, 10)][: 1 if tat in ("gehen_eimer", "giessen") else 2]:
+            for i, h in [(31, 17), (32, 10)][: 1 if tat in ("gehen_eimer", "giessen", "lachen_eimer") else 2]:
                 q = {"eimer_ab": t, "eimer_auf": c["dauer"] - t}.get(tat, 0 * t)
                 k = q < 0.6 * c["dauer"]
                 hand = max(hand, laenge(p[k, h] + r[k, h] @ griff(f, h)[0] - p[k, i]).max())

@@ -39,10 +39,11 @@ fn reicht(w: &Welt, a: &(Ort, [u16; WAREN], Option<usize>), o: Ort, g: Ware) -> 
         None => abstand(a.0, o) < griff(g),
     }
 }
-/// What goes without a hand: the fire eats its log on the hour, and what was fresh spoils at midnight.
+/// What goes without a hand: the fire eats its log on the hour, what was fresh spoils at midnight,
+/// and in the last hour a family nobody could fetch anything for eats at the store itself.
 fn von_selbst(w: &Welt, g: Ware, weniger: bool) -> bool {
     let voll = w.stunde().fract() < 0.01;
-    weniger && voll && (matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5)
+    weniger && voll && (matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5 || Ware::ESSEN.contains(&g) && w.stunde() >= 23.)
 }
 #[test]
 fn keine_ware_springt() {

@@ -215,7 +215,8 @@ def ballen(w, mitte, lang, r, farbe, saat, n=14):
 def eimerform(w, mitte, hoch, unten, oben, n=16, farbe=HOLZ):
     """Coopered pail with a wall one can look into."""
     mitte = np.asarray(mitte, dtype=float)
-    w.profil(farbe, (0, unten), (hoch, oben), n=n, stoff="dauben", um=4, mitte=mitte)
+    aussen = w.profil(farbe, (0, unten), (hoch, oben), n=n, stoff="dauben", um=4, mitte=mitte)
+    w.deckel(aussen[0], tuple(0.8 * np.array(farbe)), "dauben", -Y, 5)
     r = unten + 0.12 * (oben - unten) - 0.012
     innen = w.profil(tuple(0.7 * np.array(farbe)), (0.1 * hoch, r), (hoch, oben - 0.013), n=n, stoff="dauben", um=4, mitte=mitte, innen=True)
     rand = [[mitte + hoch * Y + q * (X * cos(-tau * i / n) + Z * sin(-tau * i / n)) for i in range(n)] for q in (oben, oben - 0.013)]
