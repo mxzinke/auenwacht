@@ -31,6 +31,13 @@ pub struct Truppe {
     scheine: HashMap<u32, (Gd<Decal>, f32)>,
     schein: Gd<GradientTexture2D>,
     zeit: f32,
+    beutel: HashMap<u32, Beutel>,
+    funkeln: Gd<Texture2D>,
+}
+/// A purse in the grass and the glint on its coins.
+struct Beutel {
+    knoten: Gd<Node3D>,
+    glanz: Gd<Sprite3D>,
 }
 /// Bright in the middle, gone at the rim.
 fn hof() -> Gd<GradientTexture2D> {
@@ -63,11 +70,62 @@ impl Truppe {
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
-        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0. }
+        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln() }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         self.zeit += dt;
         self.leuchten(welt, leute, auge, nacht, dt);
+        self.beutel(welt, auge, nacht);
+    }
+    /// Lost in flight, still full: small, but it glints until somebody bends down for it.
+    fn beutel(&mut self, welt: &Welt, auge: Vector3, nacht: f32) {
+        self.beutel.retain(|id, b| {
+            let da = welt.beutel.iter().any(|x| x.id == *id);
+            if !da {
+                b.knoten.queue_free();
+            }
+            da
+        });
+        for x in &welt.beutel {
+            let zeit = self.zeit + x.id as f32 * 1.7;
+            let b = self.beutel.entry(x.id).or_insert_with(|| {
+                let mut knoten = Node3D::new_alloc();
+                knoten.set_position(Vector3::new(x.ort[0], welt.boden_hoehe(x.ort), x.ort[1]));
+                knoten.set_rotation(Vector3::new(0., x.id as f32 * 2.4, 0.));
+                // Tipped over, and the coins have rolled out of its mouth. Larger than life, or the grass would swallow it.
+                let mut dinge = vec![("beutel", Vector3::new(0., 0.15, 0.), Basis::from_axis_angle(Vector3::RIGHT, 1.22), 1.7)];
+                for k in 0..6 {
+                    let (w, r) = (k as f32 * 2.4, 0.04 + 0.038 * k as f32);
+                    let liegt = Basis::from_axis_angle(Vector3::UP, w) * Basis::from_axis_angle(Vector3::RIGHT, 1.571 + 0.12 * (w * 3.).sin());
+                    dinge.push(("muenze", Vector3::new(r * w.sin(), 0.05 + 0.014 * (k % 3) as f32, 0.34 + r * w.cos()), liegt, 2.1));
+                }
+                for (name, ort, dreh, mass) in dinge {
+                    let Some(mesh) = crate::haeuser::geraet(name) else { continue };
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(&mesh);
+                    m.set_transform(Transform3D::new(dreh.scaled(Vector3::ONE * mass), ort));
+                    crate::formen::sicht(&m, 0., 60.);
+                    knoten.add_child(&m);
+                }
+                let mut glanz = Sprite3D::new_alloc();
+                glanz.set_texture(&self.funkeln);
+                glanz.set_billboard_mode(base_material_3d::BillboardMode::ENABLED);
+                glanz.set_draw_flag(sprite_base_3d::DrawFlags::SHADED, false);
+                glanz.set_position(Vector3::new(0., 0.2, 0.3));
+                glanz.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
+                knoten.add_child(&glanz);
+                self.wurzel.add_child(&knoten);
+                Beutel { knoten, glanz }
+            });
+            // Every two seconds and a bit the light catches a coin. From afar it has to be larger to be seen at all.
+            let t = (zeit * 0.42).fract();
+            let auf = (1. - (t - 0.22).abs() / 0.22).clamp(0., 1.);
+            let weit = b.knoten.get_position().distance_to(auge);
+            b.glanz.set_visible(auf > 0. && weit < 120.);
+            b.glanz.set_pixel_size(0.00042 * (2. + weit).min(60.) * (0.35 + 0.65 * auf));
+            b.glanz.set_rotation(Vector3::new(0., 0., zeit));
+            b.glanz.set_modulate(Color::from_rgba(1., 0.93, 0.7, auf * (0.95 - 0.35 * nacht)));
+        }
     }
     fn leuchten(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         let mut quellen: HashMap<u32, Quelle> = HashMap::new();
@@ -153,6 +211,21 @@ impl Truppe {
             da
         });
     }
+}
+/// A star of light with four thin rays.
+fn funkeln() -> Gd<Texture2D> {
+    const N: usize = 64;
+    let mut d = PackedByteArray::new();
+    d.resize(N * N * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = (((i % N) as f32 + 0.5) / 32. - 1., ((i / N) as f32 + 0.5) / 32. - 1.);
+        let strahl = |a: f32, b: f32| (1. - a.abs()).max(0.).powi(2) * (-(b * 22.).powi(2)).exp();
+        let a = (strahl(x, y) + strahl(y, x) + (1. - x.hypot(y) * 3.).max(0.)).min(1.);
+        p.copy_from_slice(&[255, 255, 255, (a * 255.) as u8]);
+    }
+    let mut b = Image::create_from_data(N as i32, N as i32, false, image::Format::RGBA8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap().upcast()
 }
 /// Three small dots for the life somebody has left, blue for ours and red for theirs, each with a dark rim for any ground.
 fn punkte(noch: usize, feind: bool) -> Gd<Texture2D> {
