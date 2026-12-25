@@ -179,6 +179,9 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
+- [ ] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln
+- [ ] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig
+- [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
 
