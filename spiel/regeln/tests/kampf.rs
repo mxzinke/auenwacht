@@ -291,3 +291,37 @@ fn das_kettenhemd_rettet_leben() {
     println!("gefallen oder verwundet: ohne {ohne}, mit {mit}");
     assert!(mit < ohne);
 }
+
+/// The stakes round a camp stop nobody who comes through the gap, and nobody of the camp gets stuck in them.
+#[test]
+fn die_pfaehle_lassen_den_weg_frei() {
+    let (mut lager, mut da, mut stuecke) = (0, 0, 0);
+    for saat in 0..4 {
+        let (mut w, _) = dorf(saat, 4, 9.);
+        w.rang = regeln::wunsch::Rang::Dorf;
+        laufe(&mut w, 60.);
+        let Some(o) = w.banden.iter().find(|b| b.lager.is_some()).map(|b| b.start) else { continue };
+        lager += 1;
+        let ring = w.pfahlring(o);
+        stuecke += ring.len();
+        assert!(ring.iter().all(|(p, _)| !w.karte_frei(*p)), "Tal {saat}: durch einen Pfahl kann man gehen");
+        assert!(w.karte_frei(w.pfahltor(o).0) || ring.len() < 6, "Tal {saat}: die Lücke ist zu");
+        for _ in 0..600 {
+            w.schritt();
+            for m in w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()) {
+                assert!(ring.iter().all(|(p, _)| abstand(*p, m.ort) > 0.4), "Tal {saat}: {} steht in den Pfählen", m.id);
+            }
+        }
+        let ids: Vec<u32> = w.dorf().filter(|m| w.ist_wache(m)).map(|m| m.id).collect();
+        let _ = w.befehl(Befehl::Wache(ids.clone(), Some(o)));
+        for _ in 0..4000 {
+            w.schritt();
+            if ids.iter().filter_map(|i| w.wer(*i)).any(|m| abstand(m.ort, o) < 7.) {
+                da += 1;
+                break;
+            }
+        }
+    }
+    assert!(lager > 0 && stuecke > 4 * lager, "{lager} Lager, {stuecke} Stück");
+    assert_eq!(da, lager, "nicht jede Wache kam ins Lager");
+}

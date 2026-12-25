@@ -83,6 +83,8 @@ pub enum Wunsch {
     Blatt(Option<Blatt>),
     Tempo(f32),
     Hin(Ort),
+    /// There as well, but the panel stays.
+    Zeig(Ort),
     /// There and close, onto a crowd.
     Nah(Ort),
     Schwenk(Ort),
@@ -772,6 +774,8 @@ pub struct Tafel {
     zug: Ecke,
     karte: Ecke,
     rahmen: Option<Gd<Panel>>,
+    /// The dots of those who fight.
+    streiter: Option<Gd<Control>>,
     platz: Gd<Control>,
     platz_stempel: u64,
     schleier: Gd<ColorRect>,
@@ -917,6 +921,7 @@ impl Tafel {
             zug,
             karte,
             rahmen: None,
+            streiter: None,
             platz,
             platz_stempel: 0,
             schleier,
@@ -1601,7 +1606,7 @@ impl Tafel {
         let liest = self.aushang.liest();
         let st = stempel(|h| (liest, kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count()).hash(h));
         let w = self.werk.clone();
-        let rahmen = &mut self.rahmen;
+        let (rahmen, streiter) = (&mut self.rahmen, &mut self.streiter);
         self.karte.setze(st, || {
             let mut z = w.zeile(5);
             let mut sp = w.stapel(1);
@@ -1624,6 +1629,10 @@ impl Tafel {
             k.set_border_color(Color::from_rgb(1., 0.96, 0.82));
             p.add_theme_stylebox_override("panel", &k);
             p.set_mouse_filter(MouseFilter::IGNORE);
+            let mut q = Control::new_alloc();
+            q.set_mouse_filter(MouseFilter::IGNORE);
+            b.add_child(&q);
+            *streiter = Some(q);
             b.add_child(&p);
             *rahmen = Some(p);
             let post = w.post.clone();
@@ -1640,6 +1649,46 @@ impl Tafel {
             z.add_child(&r);
             Some(z.upcast())
         });
+    }
+    /// While the horn blows: where they are, dark red, and where our guards are, blue.
+    pub fn streiter(&mut self, welt: &Welt) {
+        let Some(k) = &mut self.streiter else { return };
+        let wer: Vec<(Ort, bool)> = if welt.alarm() {
+            let feind = |m: &regeln::Mensch| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && !welt.ist_dieb(m);
+            let mut v: Vec<_> = welt.leute.iter().filter(|m| m.tot.is_none() && (feind(m) || welt.ist_wache(m))).map(|m| (m.ort, feind(m))).collect();
+            v.sort_by_key(|x| x.1);
+            v
+        } else {
+            vec![]
+        };
+        for i in wer.len() as i32..k.get_child_count() {
+            k.get_child(i).unwrap().cast::<Control>().set_visible(false);
+        }
+        for (i, (o, feind)) in wer.into_iter().enumerate() {
+            let mut p = match (i < k.get_child_count() as usize).then(|| k.get_child(i as i32)).flatten() {
+                Some(p) => p.cast::<Panel>(),
+                None => {
+                    let mut p = Panel::new_alloc();
+                    p.set_mouse_filter(MouseFilter::IGNORE);
+                    k.add_child(&p);
+                    p
+                }
+            };
+            // Only a change of sides needs another colour.
+            if !p.has_meta("feind") || p.get_meta("feind") != feind.to_variant() {
+                p.set_meta("feind", &feind.to_variant());
+                let mut s = StyleBoxFlat::new_gd();
+                s.set_bg_color(if feind { Color::from_rgb(0.56, 0.02, 0.03) } else { Color::from_rgb(0.2, 0.5, 0.95) });
+                s.set_corner_radius_all(6);
+                s.set_border_width_all(1);
+                s.set_border_color(Color::from_rgb(1., 0.95, 0.84));
+                p.add_theme_stylebox_override("panel", &s);
+            }
+            let gross = if feind { 11. } else { 9. };
+            p.set_visible(true);
+            p.set_size(Vector2::splat(gross));
+            p.set_position(Vector2::new(o[0] / 256. + 0.5, o[1] / 256. + 0.5) * KARTE - Vector2::splat(gross * 0.5));
+        }
     }
     /// Moves the frame on the little map with the eye.
     pub fn blick(&mut self, b: crate::kamera::Blick) {
@@ -2860,7 +2909,7 @@ impl Werk {
             K::Raeuber(ort, n) => {
                 z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber"));
                 z.add_child(&self.text(&format!("{n}"), 21, false));
-                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Hin(*ort)));
+                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Zeig(*ort)));
                 z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
                 if welt.vorsorge_moeglich() || welt.vorsorge.is_some() {
                     use regeln::truppe::Vorsorge as V;

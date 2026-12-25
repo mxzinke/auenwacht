@@ -1127,6 +1127,7 @@ impl Welt {
                 self.waende_haeuser(&mut wand);
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
+                self.pfahl_waende(&mut wand);
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.ring_pruefen(&haeuser);
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());

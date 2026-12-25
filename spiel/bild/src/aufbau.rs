@@ -199,7 +199,7 @@ fn uebergang(b: &Bruecke) -> Was {
     };
     Was::Bruecke(art, (b.lang() * 10.).round() as u16, ((b.hoch[1] - b.hoch[0]) * 100.).round() as i16)
 }
-fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
+fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, Soll)> {
     let mut v = vec![];
     for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau()) {
         let ort = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
@@ -284,10 +284,23 @@ fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
         for (k, w) in welt.lagerstaemme(b.start).into_iter().enumerate() {
             um(1 + k as u64, Zier::Sitzstamm, w, regeln::kampf::STAMMKREIS);
         }
-        for (k, w) in [1.6f32, 3.7, 5.7].into_iter().enumerate().take(1 + b.koepfe as usize / 2) {
-            um(4 + k as u64, Zier::Zelt, w, 5.1);
+        for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(1 + b.koepfe as usize / 2) {
+            um(4 + k as u64, Zier::Zelt, w, regeln::kampf::ZELTKREIS);
         }
         um(8, Zier::Beutehaufen, 4.7, 4.4);
+        for (k, (o, w)) in welt.pfahlring(b.start).into_iter().enumerate() {
+            her(13 << 40 | (b.id as u64) << 4 | k as u64, Was::Zier(Zier::Pfahlwerk), k as u64, o, w, 8., 1.);
+        }
+        let (o, w) = welt.pfahltor(b.start);
+        her(13 << 40 | (b.id as u64) << 4 | 15, Was::Zier(Zier::Feuerkorb), 0, o, w, 6., 1.);
+    }
+    // Those who mean to come tonight have only a fire and two logs.
+    if let Some((o, _)) = bande {
+        her(12 << 40, Was::Zier(Zier::Lagerfeuer), 0, o, 0., 6., 1.);
+        for (k, w) in welt.lagerstaemme(o).into_iter().enumerate() {
+            let r = regeln::kampf::STAMMKREIS;
+            her(12 << 40 | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, [o[0] + r * w.sin(), o[1] + r * w.cos()], w + std::f32::consts::PI, 5., 1.);
+        }
     }
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
@@ -399,7 +412,8 @@ impl Aufbauten {
             k.add_child(&m);
             waren.push(m);
         }
-        let brennt = s.was == Was::Zier(Zier::Lagerfeuer);
+        let korb = s.was == Was::Zier(Zier::Feuerkorb);
+        let brennt = korb || s.was == Was::Zier(Zier::Lagerfeuer);
         // A string of lights needs two lamps, not eight.
         let n = bau.lichter.len();
         let lampen = (0..n.min(2))
@@ -410,7 +424,7 @@ impl Aufbauten {
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
         if brennt {
-            feuer.push(flammen(&self.flamme, &mut k));
+            feuer.push(flammen(&self.flamme, &mut k, if korb { 0.98 } else { 0.22 }));
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
                 s.set_loop(true);
                 let mut t = AudioStreamPlayer3D::new_alloc();
@@ -425,7 +439,7 @@ impl Aufbauten {
         self.wurzel.add_child(&k);
         Stueck { was: s.was, ort: s.ort, lage: wo, knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, abend: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
         self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
         let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
@@ -444,7 +458,7 @@ impl Aufbauten {
                 self.zierde_takt = 12.;
                 self.zierde = welt.zierde();
             }
-            for (id, s) in soll(welt, &self.zierde) {
+            for (id, s) in soll(welt, &self.zierde, bande) {
                 let id = match s.was {
                     // The trail over a ford shifts a little from day to day, the stones do not.
                     Was::Bruecke(art, dm, _) => self
@@ -524,7 +538,7 @@ fn zeige_bis(s: &mut Stueck) {
         t.set_visible(s.steht >= 0.86 + 0.14 * (i as f32 + 1.) / n);
     }
 }
-fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>) -> Gd<GpuParticles3D> {
+fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
     use particle_process_material::Parameter as P;
     let mut r = GpuParticles3D::new_alloc();
     r.set_amount(26);
@@ -560,7 +574,7 @@ fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>) -> Gd<GpuParticle
     q.set_size(Vector2::new(0.42, 0.5));
     q.set_material(stoff);
     r.set_draw_pass_mesh(0, &q);
-    r.set_position(Vector3::new(0., 0.22, 0.));
+    r.set_position(Vector3::new(0., hoch, 0.));
     r.set_emitting(false);
     r.set_cast_shadows_setting(Wurf::OFF);
     sicht(&r, 0., 90.);
