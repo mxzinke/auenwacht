@@ -84,9 +84,10 @@ impl Aushang {
             e.knoten.set_offset(Side::BOTTOM, y);
         }
     }
-    pub fn zeigen(&mut self, an: bool) {
+    /// Beside an open sheet only danger still hangs there; the rest waits and loses no time.
+    pub fn zeigen(&mut self, an: bool, blatt: bool) {
         for (k, e) in self.plaetze.iter_mut().enumerate() {
-            e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k)));
+            e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k) && (!blatt || z.rang == Rang::Gefahr)));
         }
         self.liste.knoten.set_visible(an && self.nachlese.is_some());
     }

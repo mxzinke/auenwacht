@@ -771,6 +771,10 @@ pub struct Tafel {
     /// Where the guard is needed.
     warnung: Option<Gd<Panel>>,
     pub vogt_sagt: Option<(String, f32)>,
+    /// A click just now: the steward may move even under the mouse.
+    geruehrt: bool,
+    /// How much height he takes as he hangs there.
+    rede: f32,
     /// The trade he is just introducing: the picture beside his words shows the same.
     pub neu: Option<Art>,
     /// The advice of the last look.
@@ -911,6 +915,8 @@ impl Tafel {
             schwebend: vec![],
             warnung: None,
             vogt_sagt: None,
+            geruehrt: true,
+            rede: 80.,
             neu: None,
             faden: String::new(),
             ruf: None,
@@ -1080,6 +1086,7 @@ impl Tafel {
     /// Skips the pause between two looks at the world, after every click.
     pub fn sofort(&mut self) {
         self.takt = 0.;
+        self.geruehrt = true;
     }
     fn rolle_anpassen(&mut self) {
         // Neither the side panel nor a sheet grows beyond the picture.
@@ -1147,7 +1154,7 @@ impl Tafel {
         for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
-        self.aushang.zeigen(!titel);
+        self.aushang.zeigen(!titel, s.blatt.is_some());
         self.schwebe.set_visible(!titel);
         self.schleier.set_visible(s.blatt.is_some() && !titel);
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
@@ -1547,12 +1554,15 @@ impl Tafel {
         self.faden.clone_from(&faden.text);
         // Behind an open sheet he waits with his words.
         let sagt = self.vogt_sagt.as_ref().filter(|_| !blatt).map(|v| v.0.clone());
-        let rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
         let w = self.werk.clone();
-        let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was).hash(h));
-        self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), &faden).upcast()));
+        // Nothing slips away under the mouse, unless the click itself asked for it.
+        if std::mem::take(&mut self.geruehrt) || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
+            self.rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
+            let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was).hash(h));
+            self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), &faden).upcast()));
+        }
         let g = self.wurzel.get_size();
-        self.aushang.richte(&w, welt, self.maus, g.y - 128. - 254. - rede);
+        self.aushang.richte(&w, welt, self.maus, g.y - 128. - 254. - self.rede);
     }
     /// A house that is about to go: for a while one hand brings it all back.
     fn widerruf(&mut self, welt: &Welt) {
