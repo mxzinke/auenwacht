@@ -124,6 +124,11 @@ fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
     }
     da
 }
+/// From field to field over a corner: is the border to the side crossed first?
+fn quer_zuerst(a: Ort, b: Ort) -> bool {
+    let bis = |k: usize| (a[k].max(b[k]).floor() - a[k]) / (b[k] - a[k]);
+    bis(0) < bis(1)
+}
 impl Karte {
     pub fn neu(land: &Land, wand: &[bool], alt: Karte) -> Self {
         let (vorher, spuren) = (alt.kosten, alt.spuren);
@@ -371,9 +376,19 @@ impl Karte {
         let l = abstand(a, b);
         let n = (l / 0.4).ceil().max(1.) as usize;
         let mut summe = 0.;
+        let mut alt: Option<(usize, Ort)> = None;
         for i in 0..=n {
             let t = i as f32 / n as f32;
-            let k = self.kosten[Land::feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])?];
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let f = Land::feld(p)?;
+            // Over a corner: the field that is just touched counts too, or one slips through a wall that stands askew.
+            if let Some((g, o)) = alt.filter(|x| x.0 % N != f % N && x.0 / N != f / N)
+                && self.kosten[if quer_zuerst(o, p) { g / N * N + f % N } else { f / N * N + g % N }] == 0
+            {
+                return None;
+            }
+            alt = Some((f, p));
+            let k = self.kosten[f];
             if k == 0 || streng && k > 50 && i > 1 && i + 1 < n {
                 return None;
             }
@@ -563,6 +578,24 @@ impl Karte {
     }
 }
 
+/// A wall askew closes fields that touch at their corners only: the straight line slipped through, the search did not, and people went to and fro before it.
+#[test]
+fn durch_die_schraege_mauer_sieht_keiner() {
+    let mut k = crate::Welt::neu(1).karte;
+    let f = Land::feld([20.5, 20.5]).unwrap();
+    for j in 0..12 {
+        for i in 0..12 {
+            k.kosten[f - 6 * N - 6 + j * N + i] = if i + j == 11 { 0 } else { 10 };
+        }
+    }
+    for i in 0..60 {
+        let [x, y] = [14.6 + i as f32 * 0.07, 14.9 + (i % 7) as f32 * 0.3];
+        let (a, b) = ([x, y], [40. - x - 0.03 * (i % 11) as f32, 40.2 - y]);
+        assert!(!k.sieht(a, b) && !k.sieht(b, a), "{a:?} {b:?}");
+        // Beside a single corner there is still a way.
+        assert!(k.sieht([x, y], [x + 2., y + 0.5]));
+    }
+}
 #[test]
 fn dieselbe_spur_hat_verschiedene_endpunkte() {
     let mut w = crate::Welt::neu(1);

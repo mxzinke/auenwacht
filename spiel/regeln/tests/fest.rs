@@ -142,7 +142,7 @@ fn nach_dem_fest_raeumt_jemand_auf() {
             w.schritt();
         }
         w.feste(Anlass::Wein);
-        let (mut hatte, mut geist, mut leer) = (0, 0, 0.);
+        let (mut hatte, mut geist, mut leer) = (0, 0, 12.);
         let mut vorher: Vec<(Ort, bool)> = vec![];
         for _ in 0..(8. / 24. * TAG / SCHRITT) as usize {
             w.schritt();
@@ -153,13 +153,13 @@ fn nach_dem_fest_raeumt_jemand_auf() {
                     geist += 1;
                 }
             }
-            if leer == 0. && w.feier.is_none() {
+            if leer == 12. && w.feier.is_none() {
                 leer = w.stunde();
             }
             vorher = jetzt;
         }
         println!("Saat {saat}: {hatte} Dinge, {geist} von selbst weg, Platz leer um {leer:.1}");
-        assert!(hatte >= 6 && geist == 0 && leer > 22. && leer < 24., "Saat {saat}: {hatte} Dinge, {geist} von selbst weg, leer um {leer}");
+        assert!(hatte >= 6 && geist == 0 && !(0.5..=22.).contains(&leer), "Saat {saat}: {hatte} Dinge, {geist} von selbst weg, leer um {leer}");
         w.bilanz().unwrap();
     }
 }

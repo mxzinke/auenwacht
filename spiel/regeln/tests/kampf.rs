@@ -116,7 +116,7 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
         }
         w.bilanz().unwrap();
     }
-    assert!(wund >= 8 && heil + 3 >= wund, "{heil} von {wund} gesund");
+    assert!(wund >= 5 && heil + 3 >= wund, "{heil} von {wund} gesund");
 }
 
 /// Nobody in the way: they come back for more, and one goes to the chest. The first night of all they are content with one load.

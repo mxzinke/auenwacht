@@ -435,14 +435,15 @@ fn die_letzte_last_kommt_nur_einmal() {
     assert_eq!(w.adern[0].menge, 0);
     assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 0);
     assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Eisen).map(|d| d.menge).sum::<u16>(), 1);
-    // Out of the gallery, round the heap and back to the cart.
-    for _ in 0..600 {
+    // Out of the gallery, round the heap and to the cart, or straight to a store with whoever came by first.
+    let da = |w: &Welt| w.bauten.iter().map(|b| b.lager[Ware::Eisen]).sum::<u16>();
+    for _ in 0..1200 {
         w.schritt();
-        if w.bau(id).unwrap().lager[Ware::Eisen] > 0 {
+        if da(&w) > 0 {
             break;
         }
     }
-    assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 1);
+    assert_eq!(da(&w), 1);
     assert_eq!(w.bau(id).unwrap().betrieb, bauen::Betrieb::Steht);
     w.bilanz().unwrap();
 }
