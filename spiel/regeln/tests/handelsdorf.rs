@@ -17,6 +17,9 @@ fn dorf(tag: u32) -> Welt {
         }
     }
     w.ohne_vorfaelle = true;
+    if !w.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig()) {
+        w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    }
     w
 }
 fn hinein(w: &mut Welt, x: Ware, n: u16) {
@@ -29,6 +32,8 @@ fn bestelltes_hat_einen_festen_preis() {
     let mut w = dorf(11);
     w.taler = 4000;
     w.bestellt = [0; WAREN];
+    let tag = (0..4).map(|k| 11 + 4 * k).find(|&t| w.gaeste(t).contains(&Gast::Kornhaendler)).unwrap();
+    w.zeit += (tag - 11) as f64 * TAG as f64;
     w.befehl(Befehl::Bestelle(Ware::Korn, 60)).unwrap();
     while !w.haendler.iter().any(|h| h.da && h.gast == Gast::Kornhaendler) {
         w.schritt();
@@ -38,7 +43,7 @@ fn bestelltes_hat_einen_festen_preis() {
     assert!(frei > fest * 3 / 2, "auf dem Platz {frei}, bestellt {fest}");
     while w.bestellt[Ware::Korn as usize] > 0 {
         w.schritt();
-        assert!(w.tag() == 11);
+        assert!(w.tag() == tag);
     }
     let bezahlt: i32 = w.meldungen.iter().filter_map(|m| if let Was::Geliefert(Ware::Korn, _, t) = m.was { Some(t) } else { None }).sum();
     assert_eq!(bezahlt, fest);
@@ -55,32 +60,37 @@ fn bestelltes_hat_einen_festen_preis() {
 /// Goods for the dealers go by cart and before anything that can wait until tomorrow.
 #[test]
 fn am_markttag_faehrt_der_karren_zum_haendler() {
+    use leute::{Fuhre, Tun, Wirkung};
     let mut w = dorf(15);
     assert!(w.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig()), "kein Karren");
-    hinein(&mut w, Ware::Bier, 40);
-    w.befehl(Befehl::Kerbe(Ware::Bier, Some(4))).unwrap();
-    let (mut verkauft, mut karren, mut gelesen) = (0, false, w.gemeldet);
+    // More than bare hands get there in a morning.
+    for x in [Ware::Bier, Ware::Fisch, Ware::Korn] {
+        hinein(&mut w, x, 40);
+        w.befehl(Befehl::Kerbe(x, Some(4))).unwrap();
+    }
+    let (mut verkauft, mut karren, mut gelesen) = (0, 0, w.gemeldet);
     while w.stunde() < 17. {
         w.schritt();
+        for m in w.leute.iter().filter(|m| m.fuhre == Fuhre::Karre) {
+            if let Some(Tun::Tu(_, _, Wirkung::Verkauf(_, x, n))) = m.plan.front() {
+                karren = karren.max(*n / x.last());
+            }
+        }
         for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
-            if let Was::Verkauf(Ware::Bier, n, _) = m.was {
-                karren |= n > 2 * Ware::Bier.last();
+            if let Was::Verkauf(_, n, _) = m.was {
                 verkauft += n;
             }
         }
         gelesen = w.gemeldet;
     }
     w.bilanz().unwrap();
-    assert!(karren, "niemand kam mit dem Karren");
-    assert!(verkauft >= 10, "nur {verkauft} Bier verkauft");
+    assert!(karren >= 2, "kein Karren mit mehr als einer Traglast beim Händler");
+    assert!(verkauft >= 10, "nur {verkauft} Stück verkauft");
 }
 /// A proper order brings the corn dealer out of turn, a sack or two does not.
 #[test]
 fn fuer_eine_grosse_bestellung_kommt_er_extra() {
     let mut w = dorf(5);
-    if !w.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig()) {
-        w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
-    }
     w.bestellt = [0; WAREN];
     let ohne = (w.tag()..w.tag() + 16).find(|&t| w.ist_markttag(t) && t % 16 / 4 != 3 && !w.gaeste(t).contains(&Gast::Kornhaendler)).unwrap();
     w.zeit = (ohne as f64 - 1. + 0.5) * TAG as f64;

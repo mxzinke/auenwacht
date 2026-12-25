@@ -195,6 +195,20 @@ impl Spiel {
                 let gut = std::fs::write(&rest, self.welt.speichern()).and_then(|_| std::fs::write(std::path::Path::new(&rest).with_extension("sicht"), sicht));
                 gut.unwrap_or_else(|e| godot_print!("SPUR ERROR merke {rest}: {e}"));
             }
+            // Some news for the slips above the map.
+            "melde" => {
+                use regeln::{Art, Ware, welt::Was};
+                let o = self.welt.bauten[0].tuer();
+                let was = match z.get(1).map_or("", |s| s) {
+                    "raeuber" => vec![Was::Raeuber(6)],
+                    "dieb" => vec![Was::Schleicher],
+                    "familie" => vec![Was::Zuzug("Igel".into(), 4)],
+                    "krank" => vec![Was::Krank("Rudolf".into())],
+                    "neu" => vec![Was::Neu(Art::Schmiede)],
+                    _ => vec![Was::Fertig(Art::Saege), Was::Verkauf(Ware::Bretter, 2, 6), Was::Verkauf(Ware::Bretter, 2, 6), Was::Ernte(Ware::Kohl, 12), Was::Fertig(Art::Wohnhaus), Was::Fertig(Art::Wohnhaus)],
+                };
+                was.into_iter().for_each(|w| self.welt.melde(w, o));
+            }
             "nachladen" => {
                 let r = ResourceLoader::singleton().load_ex(&rest).cache_mode(resource_loader::CacheMode::REPLACE_DEEP).done();
                 godot_print!("SPUR nachgeladen {rest} {}", if r.is_some() { "gut" } else { "ERROR" });
@@ -317,6 +331,11 @@ impl Spiel {
         let Some(f) = &mut l.foto else { return false };
         f.gewartet += 1;
         if f.gewartet < 3 || !ruht && f.gewartet < 4000 {
+            if f.gewartet % 500 == 499
+                && let Some(t) = &self.teile
+            {
+                godot_print!("SPUR wartet auf {}, Natur ruht {}", t.haeuser.unruhe(), t.natur.ruht());
+            }
             // Threads need a moment, the loop does not.
             std::thread::sleep(Duration::from_millis(4));
             return true;

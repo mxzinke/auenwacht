@@ -297,6 +297,28 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     }
     gut
 }
+/// The three fields around a farm where most would grow.
+fn felder(welt: &Welt) -> Vec<(Ort, f32)> {
+    let mut alle: Vec<(f32, Ort, f32)> = vec![];
+    for b in welt.bauten.iter().filter(|b| b.art == Art::Bauernhof && b.fertig()) {
+        for k in 0..240 {
+            let (r, w) = (8. + (k as f32 / 240.).sqrt() * 28., k as f32 * 2.399);
+            let o = [b.ort[0] + r * w.sin(), b.ort[1] + r * w.cos()];
+            if welt.pruefe(Art::Acker, o, b.dreh).is_ok() {
+                // A long way costs a few sheaves too.
+                alle.push((welt.garben(o) - r * 0.08, o, b.dreh));
+            }
+        }
+    }
+    alle.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut gut: Vec<(Ort, f32)> = vec![];
+    for (_, o, d) in alle {
+        if gut.len() < 3 && gut.iter().all(|g| abstand(g.0, o) > 17.) {
+            gut.push((o, d));
+        }
+    }
+    if gut.is_empty() { welt.anbauplaetze(Art::Acker) } else { gut }
+}
 #[godot_api]
 impl INode3D for Spiel {
     fn init(base: Base<Node3D>) -> Self {
@@ -663,6 +685,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Tafel");
         let anfang = std::time::Instant::now();
+        t.tafel.maus = self.maus;
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
         self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
         t.tafel.blick(t.kamera.ist);
@@ -670,6 +693,7 @@ impl INode3D for Spiel {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
             _ => None,
         };
+        self.vorschlag_noch(&t, wo);
         t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
         drop(p);
         let p = profil::teil("Schweben");
@@ -1023,6 +1047,7 @@ impl Spiel {
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Modus(m) => {
                     self.modus = m;
+                    self.gruppe = self.gruppe.filter(|&g| tafel::passt_ins_fach(m, g));
                     self.blatt = None;
                     self.dreh = None;
                     self.linie.clear();
@@ -1099,6 +1124,7 @@ impl Spiel {
                 }
                 Wunsch::Wahl(x) => {
                     self.wahl = x;
+                    self.weglegen();
                     if x != Wahl::Nichts {
                         self.blatt = None;
                         self.zeig_hin(x);
@@ -1129,7 +1155,8 @@ impl Spiel {
                     continue;
                 }
                 Wunsch::Hin(o) => {
-                    self.blatt = None;
+                    (self.blatt, self.wahl) = (None, Wahl::Nichts);
+                    self.weglegen();
                     if let Some(t) = &mut self.teile {
                         t.kamera.springe(o[0], o[1]);
                     }
@@ -1203,10 +1230,10 @@ impl Spiel {
                     merke("spiel", "vogt", self.vogt as u8 as f32);
                 }
                 Wunsch::Burg => {
-                    self.blatt = None;
+                    let b = &self.welt.bauten[0];
+                    (self.blatt, self.wahl, self.modus) = (None, Wahl::Bau(b.id), Modus::Schau);
                     if let Some(t) = &mut self.teile {
-                        let b = &self.welt.bauten[0];
-                        t.kamera.heim(b.tuer());
+                        t.kamera.heim(b.ort, b.dreh);
                     }
                 }
                 Wunsch::Wo(w) => {
@@ -1253,7 +1280,17 @@ impl Spiel {
                     }
                     self.base().get_tree().quit();
                 }
-                Wunsch::Gruppe(g) => self.gruppe = g,
+                Wunsch::Gruppe(g) => {
+                    self.gruppe = g;
+                    if g.is_some_and(|g| !tafel::passt_ins_fach(self.modus, g)) {
+                        self.weglegen();
+                    }
+                }
+                Wunsch::Nachlese => {
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.aushang.nachlesen();
+                    }
+                }
                 Wunsch::Bodenschau => self.bodenschau = !self.bodenschau,
                 Wunsch::Rat => self.raten(),
                 Wunsch::Sag(t) if t.is_empty() => {}
@@ -1523,7 +1560,8 @@ impl Spiel {
                 let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
                     if a.anbau() && self.plaetze.is_empty() { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein).to_string() }
                 });
-                tafel::Hand::Preis(self.preis(a, 1), nein)
+                let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
+                tafel::Hand::Preis(self.preis(a, 1), nein, ernte)
             }
             _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
             Modus::Reihe(Art::Weg) => match self.vorschau() {
@@ -1542,7 +1580,7 @@ impl Spiel {
                         }
                     }
                 }
-                tafel::Hand::Preis(self.preis(a, n), nein)
+                tafel::Hand::Preis(self.preis(a, n), nein, None)
             }
             Modus::Zug if !self.entwurf.bereit || self.entwurf.greift.is_some() || self.entwurf.zug.as_ref().is_some_and(|z| z.nein.is_some()) => {
                 let s = self.entwurf.stand(&self.welt);
@@ -1722,6 +1760,22 @@ impl Spiel {
         self.klick(if gut.is_ok() { "knock" } else { "clunk" });
         gut.is_ok()
     }
+    /// Whoever turns to something else has no tool in the hand any more.
+    fn weglegen(&mut self) {
+        (self.modus, self.dreh, self.gedrueckt) = (Modus::Schau, None, None);
+        self.linie.clear();
+    }
+    /// The proposal for a spot of ground goes once one has moved on.
+    fn vorschlag_noch(&mut self, t: &Teile, wo: Option<Vector2>) {
+        let (Wahl::Platz(o), Some(p)) = (self.wahl, wo) else { return };
+        let b = t.kamera.soll;
+        let g = t.tafel.wurzel.get_size();
+        let weit = self.strecke.is_none() && abstand(o, [b.x, b.z]) > b.weit * 0.75;
+        if weit || p.x < 0. || p.y < 0. || p.x > g.x || p.y > g.y {
+            self.wahl = Wahl::Nichts;
+            self.strecke = None;
+        }
+    }
     /// The button came up over the world.
     fn los(&mut self, gedrueckt: Option<Ort>, ort: Option<Ort>, zieht: bool) {
         let gemalt = std::mem::take(&mut self.pinsel);
@@ -1750,6 +1804,15 @@ impl Spiel {
                 let (o, d, gut) = self.hand(art, p);
                 self.dreh = None;
                 if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
+                    // A click on somebody, or on a house, wants them and not the tool.
+                    let Some(t) = self.teile.take() else { return };
+                    let wen = self.treffer(&t);
+                    self.teile = Some(t);
+                    if !gut && matches!(wen, Wahl::Mensch(_) | Wahl::Bau(_)) {
+                        self.weglegen();
+                        self.wahl = wen;
+                        return self.klick(if matches!(wen, Wahl::Mensch(_)) { "babble" } else { "knock" });
+                    }
                     // Why not stands beside the mouse already.
                     texte::vergeblich();
                     return self.klick("clunk");
@@ -2063,7 +2126,20 @@ impl Spiel {
         let fuer = (art, welt.bauten.len());
         if self.plaetze_fuer != fuer {
             self.plaetze_fuer = fuer;
-            self.plaetze = art.map(|a| if a.anbau() { welt.anbauplaetze(a) } else { empfohlen(welt, a) }).unwrap_or_default();
+            self.plaetze = art.map(|a| if a == Art::Acker { felder(welt) } else if a.anbau() { welt.anbauplaetze(a) } else { empfohlen(welt, a) }).unwrap_or_default();
+            // None of the good places in the picture: over to the nearest, instead of glowing where nobody looks.
+            let g = t.tafel.wurzel.get_size();
+            let sieht = |o: Ort| {
+                let p = Vector3::new(o[0], welt.land.y(o), o[1]);
+                let q = t.kamera.knoten.unproject_position(p);
+                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.08 && q.x < g.x * 0.85 && q.y > g.y * 0.12 && q.y < g.y * 0.85
+            };
+            let b = t.kamera.soll;
+            if !self.plaetze.iter().any(|p| sieht(p.0))
+                && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
+            {
+                t.kamera.springe(o[0], o[1]);
+            }
         }
         t.zeichen.vermessen(welt);
         if self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau {
@@ -2077,15 +2153,21 @@ impl Spiel {
                 for (o, d) in &self.plaetze {
                     t.zeichen.platz(welt, *o, *d, mass, hell(GLUT), if a.anbau() { 0.8 } else { 2.6 });
                 }
-                if let Some(o) = self.gedrueckt.or(unter) {
+                // Over a panel the hand holds nothing, and where nothing can stand only the red ground says so: no roof before people's faces.
+                let frei = self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());
+                if let Some(o) = self.gedrueckt.or(unter.filter(|_| frei)) {
                     let p = profil::teil("Zeichen Hand");
                     let (o, d, gut) = self.hand(a, o);
                     drop(p);
-                    t.zeichen.viereck(welt, o, d, mass, if gut { GRUEN } else { ROT });
+                    if gut {
+                        t.zeichen.viereck(welt, o, d, mass, GRUEN);
+                    } else {
+                        t.zeichen.platz(welt, o, d, mass, Color::from_rgba(0.95, 0.1, 0.04, 0.95), 0.5);
+                    }
                     if matches!(a, Art::Holzfaeller | Art::Foerster) {
                         t.zeichen.ring(welt, o, REVIER, 0.25, Color::from_rgba(0.8, 0.95, 0.5, 0.35));
                     }
-                    halten = Some((a, o, d, gut));
+                    halten = gut.then_some((a, o, d, true));
                 }
             }
             Modus::Reihe(a) => {
@@ -2192,7 +2274,7 @@ impl Spiel {
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }
-        if self.bodenschau || self.modus == Modus::Bau(Art::Acker) {
+        if self.bodenschau {
             // Good earth green, poor earth brown, around where one looks.
             let (x, z) = ((t.kamera.ist.x / 6.).round() * 6., (t.kamera.ist.z / 6.).round() * 6.);
             for j in -7..=7 {

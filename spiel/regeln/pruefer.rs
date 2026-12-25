@@ -142,6 +142,19 @@ impl Pruefer {
                 }
             }
             let (s, c) = m.blick.sin_cos();
+            // A trunk on the shoulder reaches further back than forward.
+            if matches!(m.traegt, Some((Ware::Stamm, _))) && m.fuhre == Fuhre::Hand {
+                let vorn = |l: f32| [m.ort[0] + l * s, m.ort[1] + l * c];
+                for n in leute.iter().filter(|n| n.id != m.id) {
+                    let l = ((n.ort[0] - m.ort[0]) * s + (n.ort[1] - m.ort[1]) * c).clamp(-1.4, 0.85);
+                    if abstand(n.ort, vorn(l)) < 0.3 {
+                        merke("Stamm im Leib", format!("{} / {}", was(m), was(n)), format!("{} | {}", hier(m), hier(n)));
+                    }
+                }
+                if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !matches!(b.art, Art::Burg | Art::Saege | Art::Weg | Art::Acker | Art::Weide | Art::Marktplatz) && [-1.4, 0.85].iter().any(|&l| b.drin(vorn(l), -0.1))) {
+                    merke("Stamm in der Wand", format!("{} {}", was(m), b.art.name()), hier(m));
+                }
+            }
             let bett: &[(f32, f32)] = match m.fuhre {
                 Fuhre::Hand => &[],
                 Fuhre::Karre => &[(1.25, 0.6)],

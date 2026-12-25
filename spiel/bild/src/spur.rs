@@ -132,6 +132,10 @@ impl Spur {
         e.set_button_index(b);
         e.set_pressed(an);
         e.set_factor(1.);
+        // A real mouse says with the press which button is down.
+        if an && matches!(b, MouseButton::LEFT | MouseButton::RIGHT) {
+            e.set_button_mask(if b == MouseButton::LEFT { MouseButtonMask::LEFT } else { MouseButtonMask::RIGHT });
+        }
         self.ereignisse.push_back(e.upcast());
     }
 }

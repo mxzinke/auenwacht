@@ -21,3 +21,5 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 Aus den gemalten Rahmen abgeleitet: knopf_an (gewählt), knopf_matt (geht gerade nicht), ring_hell und ring_an (um die runden Bildnisse), griff (Messingknauf der Regler). Der Würfel (knopf/wuerfel) ist per Skript gezeichnet.
 
 Ring, Palisade, Eckturm und Ausbau (knopf/ring, knopf/ausbau, bau/palisade, bau/eckturm) sind per Skript aus den vorhandenen gemalten Symbolen zusammengesetzt.
+
+Die rote Tafel für Gefahr (rahmen/schild_rot) ist der blaue Anstrich in Rot, die Schriftrolle (knopf/nachlese) die gemalte Rolle aus knopf/wunsch mit Zeilen statt Haus.

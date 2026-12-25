@@ -109,6 +109,8 @@ pub enum Wunsch {
     Messen,
     Ende,
     Bodenschau,
+    /// The older news.
+    Nachlese,
     Gruppe(Option<usize>),
     Gelesen,
     /// Asks the steward what to do next.
@@ -227,6 +229,15 @@ pub fn anliegen(a: Anliegen) -> (&'static str, String) {
 }
 
 const LEHRLING: &str = "Lernt noch. Am Anfang fragt er oft und trifft selten.";
+/// Does the open row of houses belong to what the hand holds? Only one thing lights up at a time.
+pub fn passt_ins_fach(m: Modus, g: usize) -> bool {
+    match m {
+        Modus::Bau(a) | Modus::Reihe(a) => GRUPPEN[g].contains(&a),
+        Modus::Zug => GRUPPEN[g].contains(&Art::Mauer),
+        Modus::Schau => true,
+        _ => false,
+    }
+}
 /// The build bar when it has grown: what belongs together.
 /// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
 const GRUPPEN: [&[Art]; 8] = [
@@ -253,6 +264,8 @@ fn gross(px: i32) -> i32 {
 }
 /// How long a new trade glows in the menu, in game seconds.
 const LEUCHTET: f64 = 60.;
+#[path = "aushang.rs"]
+mod aushang;
 #[path = "bogen.rs"]
 pub mod bogen;
 /// Small builders for the pieces of a panel.
@@ -262,7 +275,7 @@ pub struct Werk {
     schrift: Gd<FontVariation>,
     fett: Gd<FontVariation>,
 }
-const KARTE: f32 = 196.;
+const KARTE: f32 = 214.;
 const TINTE: Color = Color::from_rgb(0.2, 0.12, 0.07);
 const CREME: Color = Color::from_rgb(1., 0.93, 0.78);
 const GUT: Color = Color::from_rgb(0.13, 0.42, 0.1);
@@ -406,7 +419,7 @@ impl Werk {
     fn bauknopf(&self, welt: &Welt, a: Art, px: f32, an: bool, tu: Wunsch) -> Gd<Button> {
         let w = self.clone();
         let preis = regeln::ring::kosten(a, welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
-        let preis: Vec<_> = preis.iter().map(|&(x, n)| (x, n, welt.bestand(x) < n as u32)).collect();
+        let preis: Vec<_> = preis.iter().map(|&(x, n)| (x, n, welt.gezaehlt(x)[0] < n as u32)).collect();
         let saat = Some(welt.saat_in()).filter(|&n| n > 0 && a == Art::Acker);
         let zettel: Zettel = Rc::new(move || {
             let mut s = w.stapel(5);
@@ -726,7 +739,8 @@ impl Ecke {
 pub enum Hand {
     #[default]
     Leer,
-    Preis(Vec<(u8, u16, bool)>, Option<String>),
+    /// The price, why not, and what a field would bear.
+    Preis(Vec<(u8, u16, bool)>, Option<String>, Option<u16>),
     Kopf(u32),
     /// A road: metres, price, how much faster on foot and on wheels.
     Strasse(u32, Vec<(u8, u16, bool)>, [i32; 2], Option<String>),
@@ -748,7 +762,9 @@ pub struct Tafel {
     boegen: Vec<bogen::Bogen>,
     bogenort: Gd<Control>,
     reihum: usize,
-    post: Ecke,
+    pub aushang: aushang::Aushang,
+    /// Where the mouse is, also when a recorded hand moves it.
+    pub maus: Vector2,
     vogt: Ecke,
     widerruf: Ecke,
     zug: Ecke,
@@ -759,13 +775,15 @@ pub struct Tafel {
     schleier: Gd<ColorRect>,
     zeiger: Option<Gd<TextureRect>>,
     takt: f32,
-    gelesen: u64,
-    zettel: Vec<(u64, f32)>,
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
     /// Where the guard is needed.
     warnung: Option<Gd<Panel>>,
     pub vogt_sagt: Option<(String, f32)>,
+    /// A click just now: the steward may move even under the mouse.
+    geruehrt: bool,
+    /// How much height he takes as he hangs there.
+    rede: f32,
     /// The trade he is just introducing: the picture beside his words shows the same.
     pub neu: Option<Art>,
     /// The advice of the last look.
@@ -869,7 +887,7 @@ impl Tafel {
         let leiste = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -10.);
         let seite = Ecke::neu(&mut wurzel, L::BOTTOM_LEFT, 12., -112.);
         // The slips grow upwards from the little map, the steward talks downwards: neither moves the other.
-        let zettel = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -246.);
+        let aushang = aushang::Aushang::neu(&mut wurzel);
         let vogt = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 128.);
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
@@ -890,7 +908,8 @@ impl Tafel {
             leiste,
             seite,
             mitte,
-            post: zettel,
+            aushang,
+            maus: Vector2::new(-1., -1.),
             vogt,
             widerruf,
             zug,
@@ -901,12 +920,12 @@ impl Tafel {
             schleier,
             zeiger: None,
             takt: 0.,
-            gelesen: 0,
-            zettel: vec![],
             schwebe,
             schwebend: vec![],
             warnung: None,
             vogt_sagt: None,
+            geruehrt: true,
+            rede: 80.,
             neu: None,
             faden: String::new(),
             ruf: None,
@@ -948,7 +967,7 @@ impl Tafel {
             let mut z = w.zeile(10);
             match was {
                 Hand::Leer => return None,
-                Hand::Preis(preis, nein) => {
+                Hand::Preis(preis, nein, ernte) => {
                     for &(x, n, fehlt) in preis {
                         let mut p = w.posten_still(Ware::ALLE[x as usize], n, 26., true);
                         if fehlt {
@@ -958,6 +977,10 @@ impl Tafel {
                     }
                     if let Some(n) = nein {
                         z.add_child(&w.text(n, 17, true));
+                    }
+                    if let Some(n) = ernte {
+                        z.add_child(&w.text("→", 19, true));
+                        z.add_child(&w.posten_still(Ware::Korn, n, 30., true));
                     }
                 }
                 Hand::Strasse(m, preis, schnell, nein) => {
@@ -1053,10 +1076,7 @@ impl Tafel {
     }
     /// Messages of a loaded village are old news.
     pub fn vergiss(&mut self, welt: &Welt) {
-        self.gelesen = welt.gemeldet;
-        // Whoever still waits for an answer waits after the pause as well.
-        let erste = welt.gemeldet - welt.meldungen.len() as u64;
-        self.zettel = welt.meldungen.iter().enumerate().filter(|(_, m)| matches!(m.was, Was::Bitte(_) | Was::Vorfall(..))).map(|(k, _)| (erste + k as u64, 26.)).collect();
+        self.aushang.vergiss(welt);
     }
     /// Everything is written anew in letters of another size.
     pub fn schrift(&mut self, stufe: usize) {
@@ -1065,15 +1085,17 @@ impl Tafel {
             t.set_default_font_size(gross(18));
             t.set_font_size("font_size", "Wortknopf", gross(21));
         }
-        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.post, &mut self.vogt, &mut self.widerruf, &mut self.zug, &mut self.karte] {
+        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.vogt, &mut self.widerruf, &mut self.zug, &mut self.karte] {
             e.stempel = 0;
         }
+        self.aushang.schrift();
         self.boegen_neu();
         self.takt = 0.;
     }
     /// Skips the pause between two looks at the world, after every click.
     pub fn sofort(&mut self) {
         self.takt = 0.;
+        self.geruehrt = true;
     }
     fn rolle_anpassen(&mut self) {
         // Neither the side panel nor a sheet grows beyond the picture.
@@ -1103,9 +1125,7 @@ impl Tafel {
     }
     pub fn zeige(&mut self, welt: &Welt, s: Stand2, gemessen: &str, dt: f32) {
         self.takt -= dt;
-        for z in &mut self.zettel {
-            z.1 -= dt;
-        }
+        self.aushang.takt(dt, self.maus, s.blatt.is_some());
         if let Some(v) = self.vogt_sagt.as_mut().filter(|_| s.blatt.is_none()) {
             v.1 -= dt;
         }
@@ -1140,9 +1160,10 @@ impl Tafel {
             taeler_malen(s.saat);
         }
         let titel = matches!(s.blatt, Some(Blatt::Titel)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
-        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.post, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
+        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
+        self.aushang.zeigen(!titel, s.blatt.is_some());
         self.schwebe.set_visible(!titel);
         self.schleier.set_visible(s.blatt.is_some() && !titel);
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
@@ -1243,11 +1264,11 @@ impl Tafel {
     fn vorrat(&mut self, welt: &Welt, s: Stand2) {
         // Three to build, two to live, one to pay.
         // Food and firewood count wherever they lie: carried home is not gone.
-        let da = |w: Ware| welt.bestand(w) + welt.daheim(w);
+        let da = |w: Ware| welt.gezaehlt(w).iter().sum::<u32>();
         let essen: u32 = Ware::ESSEN.iter().map(|&w| da(w)).sum();
         let koepfe = welt.einwohner().max(1) as u32;
         let reicht = essen * 4 / koepfe.max(1);
-        let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, if x == Ware::Brennholz { da(x) } else { welt.bestand(x) }));
+        let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, da(x)));
         let markt = !welt.haendler.is_empty();
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
@@ -1263,13 +1284,16 @@ impl Tafel {
             let mut z = w.zeile(14);
             for (x, n) in zahlen {
                 let mut p = w.posten_still(x, n, 36., true);
-                let wo = if x == Ware::Brennholz { format!("\n{} im Lager, {} in den Häusern.", welt.bestand(x), welt.daheim(x)) } else { String::new() };
+                let wo = if x == Ware::Brennholz { {
+                    let [lager, haus] = welt.gezaehlt(x);
+                    format!("\n{lager} im Lager, {haus} in den Häusern.")
+                } } else { String::new() };
                 p.set_tooltip_text(&umbrich(&format!("{}{wo}\nKlick zeigt, wo es liegt.", texte::ware(x))));
                 w.fuehrt(&mut p, x);
                 z.add_child(&p);
             }
             let mut e = w.posten_still(Ware::Brot, essen, 36., true);
-            e.set_tooltip_text(&format!("Essen im Dorf, davon {} in den Häusern\n{}", Ware::ESSEN.iter().map(|&x| welt.daheim(x)).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
+            e.set_tooltip_text(&format!("Essen im Dorf, davon {} in den Häusern\n{}", Ware::ESSEN.iter().map(|&x| welt.gezaehlt(x)[1]).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
             if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
                 w.fuehrt(&mut e, x);
             }
@@ -1358,7 +1382,7 @@ impl Tafel {
             let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
             (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
             // The slips colour what is missing.
-            REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.bestand(w) < n as u32).hash(h)));
+            REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.gezaehlt(w)[0] < n as u32).hash(h)));
             welt.saat_in().hash(h);
         });
         let w = self.werk.clone();
@@ -1526,27 +1550,6 @@ impl Tafel {
         });
     }
     fn post(&mut self, welt: &Welt, blatt: bool) {
-        let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64);
-        for k in 0..neu {
-            self.zettel.push((welt.gemeldet - neu + k, 26.));
-        }
-        self.gelesen = welt.gemeldet;
-        // Nothing slips away under the mouse.
-        let ueber = !self.zettel.is_empty() && self.post.knoten.get_global_rect().contains_point(self.wurzel.get_global_mouse_position());
-        // Whoever waits at the gate stays on the list until there is an answer.
-        let wartet = |n: &str| welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == n);
-        self.zettel.retain(|z| {
-            welt.gemeldet - z.0 <= welt.meldungen.len() as u64
-                && match &welt.meldungen[welt.meldungen.len() - (welt.gemeldet - z.0) as usize].was {
-                    Was::Bitte(n) => wartet(n),
-                    Was::Vorfall(s, _) => welt.vorfall_offen().is_some_and(|v| v.was == *s),
-                    _ => z.1 > 0.,
-                }
-                || ueber && welt.gemeldet - z.0 <= welt.meldungen.len() as u64
-        });
-        let zuviel = self.zettel.len().saturating_sub(16);
-        self.zettel.drain(..zuviel);
-        let zettel = self.zettel.clone();
         self.vogt_sagt.take_if(|v| v.1 <= 0.);
         let mut faden = rat::rat(welt);
         self.neu.take_if(|a| self.vogt_sagt.as_ref().is_none_or(|v| v.0 != texte::vogt(*a)) || welt.bauten.iter().any(|b| b.art == *a));
@@ -1560,108 +1563,15 @@ impl Tafel {
         self.faden.clone_from(&faden.text);
         // Behind an open sheet he waits with his words.
         let sagt = self.vogt_sagt.as_ref().filter(|_| !blatt).map(|v| v.0.clone());
-        // As many slips as fit above the little map.
-        let rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-        let passt = ((self.wurzel.get_size().y - 128. - 236. - rede) / 76.).clamp(1., 8.) as usize;
         let w = self.werk.clone();
-        let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was).hash(h));
-        self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), &faden).upcast()));
-        let st = stempel(|h| {
-            passt.hash(h);
-            zettel.iter().for_each(|z| z.0.hash(h));
-        });
-        self.post.setze(st | 1, || {
-            let mut s = w.stapel(6);
-            // The same news come as one: four pieces of a way, five boards sold.
-            let mut bund: Vec<(regeln::welt::Meldung, u32)> = vec![];
-            for (nr, _) in zettel.iter().rev() {
-                let m = &welt.meldungen[welt.meldungen.len() - (welt.gemeldet - nr) as usize];
-                let gleich = bund.iter_mut().find_map(|(x, mal)| match (&mut x.was, &m.was) {
-                    (Was::Verkauf(w, n, t), Was::Verkauf(w2, n2, t2)) if w == w2 => {
-                        (*n, *t) = (*n + n2, *t + t2);
-                        Some(mal)
-                    }
-                    (Was::Fertig(a), Was::Fertig(b)) => (a == b).then_some(mal),
-                    (Was::Verdorben(w, n), Was::Verdorben(w2, n2)) if w == w2 => {
-                        *n += n2;
-                        Some(mal)
-                    }
-                    // Whoever has been waiting since yesterday is still one and the same.
-                    (Was::Bitte(a), Was::Bitte(b)) => (a == b).then_some(mal),
-                    (Was::Vorfall(a, _), Was::Vorfall(b, _)) => (a == b).then_some(mal),
-                    _ => None,
-                });
-                match gleich {
-                    Some(n) => *n += 1,
-                    None => bund.push((m.clone(), 1)),
-                }
-            }
-            for (m, mal) in bund.iter().take(passt) {
-                let Some((ordner, name, mut wort, schlimm)) = texte::meldung(&m.was, welt.ortsname()) else {
-                    continue;
-                };
-                if let (Was::Fertig(_), 2..) = (&m.was, mal) {
-                    wort = format!("{mal} × {wort}");
-                }
-                let mut b = Button::new_alloc();
-                b.set_text(&wort);
-                b.add_theme_font_size_override("font_size", gross(18));
-                b.add_theme_constant_override("icon_max_width", 34);
-                b.add_theme_constant_override("h_separation", 8);
-                for c in ["font_color", "font_hover_color", "font_pressed_color"] {
-                    b.add_theme_color_override(c, TINTE);
-                }
-                if let Some(t) = bild(ordner, &name) {
-                    b.set_button_icon(&t);
-                }
-                let tat = welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.));
-                let hin = match &m.was {
-                    Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
-                    Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(Wunsch::Hin(m.ort), |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
-                    Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
-                    Was::Diebstahl(..) => tat.map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
-                    Was::Verkauf(..) | Was::Geliefert(..) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
-                    Was::Neu(a) => welt.meister_wartet().find(|x| x.art == *a).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.mensch))),
-                    Was::Fertig(a) => {
-                        welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id)))
-                    }
-                    _ => Wunsch::Hin(m.ort),
-                };
-                w.verdrahte(&mut b, "sprechblase", hin);
-                // Why it was so easy stands right behind it.
-                let mut gruende = vec![];
-                if let Some(x) = tat {
-                    for (ja, n, wort) in [(x.warum.voll, "vollesregal", texte::VOLL), (x.warum.dunkel, "dunkel", texte::DUNKEL), (x.warum.unbewacht, "unbewacht", texte::UNBEWACHT)] {
-                        if ja {
-                            gruende.push(w.bild(bild("grund", n), 34., ""));
-                            let bisher = b.get_tooltip_text().to_string();
-                            b.set_tooltip_text(umbrich(&format!("{bisher}\n{wort}")).trim_start());
-                        }
-                    }
-                }
-                let platz = gruende.len() as f32 * 38.;
-                for (art, name) in [("normal", "sprechblase"), ("hover", "sprechblase"), ("pressed", "sprechblase")] {
-                    let mut k = kasten(name, 9.);
-                    k.set_content_margin(Side::RIGHT, 18. + platz);
-                    if art != "normal" {
-                        k.set_modulate(Color::from_rgb(1.12, 1.08, 0.94));
-                    }
-                    b.add_theme_stylebox_override(art, &k);
-                }
-                for (k, mut g) in gruende.into_iter().enumerate() {
-                    b.add_child(&g);
-                    g.set_anchors_and_offsets_preset(LayoutPreset::CENTER_RIGHT);
-                    let p = g.get_position();
-                    g.set_position(p - Vector2::new(14. + k as f32 * 38., 0.));
-                }
-                if schlimm {
-                    b.set_self_modulate(Color::from_rgb(1., 0.76, 0.68));
-                }
-                b.set_h_size_flags(SizeFlags::SHRINK_END);
-                s.add_child(&b);
-            }
-            Some(s.upcast())
-        });
+        // Nothing slips away under the mouse, unless the click itself asked for it.
+        if std::mem::take(&mut self.geruehrt) || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
+            self.rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
+            let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was).hash(h));
+            self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), &faden).upcast()));
+        }
+        let g = self.wurzel.get_size();
+        self.aushang.richte(&w, welt, self.maus, g.y - 128. - 254. - self.rede);
     }
     /// A house that is about to go: for a while one hand brings it all back.
     fn widerruf(&mut self, welt: &Welt) {
@@ -1686,18 +1596,20 @@ impl Tafel {
     }
     /// The valley in the corner with what one looks at, and the buttons for overviews.
     fn eckkarte(&mut self, welt: &Welt, s: Stand2) {
-        let st = stempel(|h| (kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count()).hash(h));
+        let liest = self.aushang.liest();
+        let st = stempel(|h| (liest, kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count()).hash(h));
         let w = self.werk.clone();
         let rahmen = &mut self.rahmen;
         self.karte.setze(st, || {
             let mut z = w.zeile(5);
-            let mut sp = w.stapel(5);
+            let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
-            sp.add_child(&w.knopf(bild("bau", "burg"), 42., false, "Zur Burg", Wunsch::Burg));
-            sp.add_child(&w.knopf(bild("knopf", "karte"), 42., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-            sp.add_child(&w.knopf(bild("knopf", "boden"), 42., s.bodenschau, "Was liegt hier?", Wunsch::Bodenschau));
-            sp.add_child(&w.knopf(bild("knopf", "markt"), 42., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
-            sp.add_child(&w.knopf(bild("knopf", "leute"), 42., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
+            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Was liegt hier?", Wunsch::Bodenschau));
+            sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+            sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
             z.add_child(&sp);
             let mut r = w.rahmen("leiste", 10.);
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
@@ -1714,7 +1626,9 @@ impl Tafel {
             *rahmen = Some(p);
             let post = w.post.clone();
             b.signals().gui_input().connect(move |e| {
-                let gedrueckt = e.clone().try_cast::<InputEventMouse>().is_ok_and(|m| m.get_button_mask().is_set(godot::global::MouseButtonMask::LEFT));
+                // The click itself counts, not only the pull.
+                let links = |m: Gd<InputEventMouseButton>| m.is_pressed() && m.get_button_index() == godot::global::MouseButton::LEFT;
+                let gedrueckt = e.clone().try_cast::<InputEventMouseButton>().map_or_else(|e| e.try_cast::<InputEventMouse>().is_ok_and(|m| m.get_button_mask().is_set(godot::global::MouseButtonMask::LEFT)), links);
                 if let (true, Ok(e)) = (gedrueckt, e.try_cast::<InputEventMouse>()) {
                     let p = e.get_position() / KARTE - Vector2::new(0.5, 0.5);
                     post.borrow_mut().push(Wunsch::Schwenk([p.x * 256., p.y * 256.]));
@@ -3013,10 +2927,13 @@ impl Werk {
         let mut wo = self.zeile(8);
         wo.set_tooltip_text(&umbrich(&format!("{}\nKlick zeigt, wo es liegt.", texte::ware(w))));
         wo.add_child(&self.bild(ware(w), 46., ""));
-        let n = welt.bestand(w);
+        let [n, haus] = welt.gezaehlt(w);
         let mut v = self.stapel(1);
-        v.add_child(&self.text(&n.to_string(), 26, false));
+        v.add_child(&self.text(&(n + haus).to_string(), 26, false));
         v.add_child(&self.balken(n as f32 / welt.ziel(w).max(1) as f32, 70., 10., if n * 4 < welt.ziel(w) { Color::from_rgb(1.6, 0.6, 0.45) } else { WEISS }));
+        if haus > 0 {
+            v.add_child(&self.wo_liegt(n, haus));
+        }
         wo.add_child(&v);
         self.fuehrt(&mut wo, w);
         z.add_child(&wo);
@@ -3040,23 +2957,28 @@ impl Werk {
         let k = welt.kerben[w as usize];
         let mut z = self.zeile(5);
         let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
-        z.add_child(&self.knopf(
+        let mut stand = self.knopf(
             bild("knopf", "markt"),
             34.,
             k.is_some(),
             if k.is_some() { "Nicht mehr verkaufen" } else { "Verkaufen, was übrig ist" },
             setze(if k.is_some() { None } else { Some((welt.ziel(w) as u16).max(4)) }),
-        ));
+        );
+        // A dark stall: none of it goes to market.
+        if k.is_none() {
+            stand.set_modulate(Color::from_rgb(0.62, 0.6, 0.58));
+        }
+        z.add_child(&stand);
         match k {
             Some(k) => {
                 z.add_child(&self.klein("−", setze(Some(k.saturating_sub(5)))));
-                let mut l = self.zahl(&k.to_string(), 19, false, "So viel bleibt hier. Alles darüber wird verkauft.");
+                let mut l = self.zahl(&k.to_string(), 19, false, "Unter diese Zahl geht kein Händler. Eigene Leute dürfen.");
                 l.set_custom_minimum_size(Vector2::new(30., 0.));
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 z.add_child(&l);
                 z.add_child(&self.klein("+", setze(Some(k + 5))));
             }
-            None => z.add_child(&self.text("bleibt hier", 16, false)),
+            None => {}
         }
         s.add_child(&z);
         r.add_child(&s);
@@ -3122,16 +3044,36 @@ impl Werk {
     }
     /// What he takes off our hands; the notch decides how much stays.
     fn verkaufkachel(&self, welt: &Welt, h: &regeln::markt::Haendler, w: Ware) -> Gd<PanelContainer> {
-        let (kerbe, zahlt, da) = (welt.kerben[w as usize], welt.erloes(h, w), welt.bestand(w) as u16);
+        let [da, haus] = welt.gezaehlt(w).map(|n| n as u16);
+        let (kerbe, zahlt) = (welt.kerben[w as usize], welt.erloes(h, w));
         let mut r = self.rahmen("sprechblase", 8.);
         let mut v = self.stapel(3);
-        v.add_child(&self.angebot(w, da, zahlt, &welt.preisgruende(h, w, false), false));
+        let mut o = self.angebot(w, da, zahlt, &welt.preisgruende(h, w, false), false);
+        // He buys from the store only, what lies in the homes is not for sale.
+        if haus > 0 {
+            let l = self.bild(bild("bau", "lager"), 24., "Nur was im Lager liegt.");
+            o.add_child(&l);
+            o.move_child(&l, 1);
+        }
+        v.add_child(&o);
         let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
         let mut k = self.zeile(4);
         k.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
         if let Some(n) = kerbe {
             k.add_child(&self.klein("−", setze(n.checked_sub(5))));
-            k.add_child(&self.zahl(&format!("{n} bleiben"), 16, false, "So viel bleibt hier. Alles darüber wird verkauft."));
+            let mut z = self.zeile(3);
+            z.add_child(&self.bild(bild("bau", "lager"), 28., ""));
+            z.add_child(&self.text(&n.to_string(), 19, false));
+            let mut wer = "Unter diese Zahl geht kein Händler. Eigene Leute dürfen.".to_string();
+            // Whoever else helps himself: the sites.
+            let bau: u16 = welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(w)).sum();
+            if bau > 0 {
+                z.add_child(&self.bild(bild("knopf", "bauen"), 26., ""));
+                z.add_child(&self.text(&format!("−{bau}"), 16, false));
+                wer = format!("{wer} Die Baustellen holen noch {bau}.");
+            }
+            self.sag(&z.clone().upcast(), &wer);
+            k.add_child(&z);
             k.add_child(&self.klein("+", setze(Some(n + 5))));
         } else {
             let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min(da / 2))));
@@ -3220,6 +3162,17 @@ impl Werk {
         } else {
             z.add_child(&self.text("hat genug", 16, false));
         }
+        z
+    }
+    /// So much in the store, so much in the homes.
+    fn wo_liegt(&self, lager: u32, haus: u32) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(2);
+        z.set_mouse_filter(MouseFilter::IGNORE);
+        for (a, n) in [("lager", lager), ("wohnhaus", haus)] {
+            z.add_child(&self.bild(bild("bau", a), 24., ""));
+            z.add_child(&self.text(&n.to_string(), 16, false));
+        }
+        stumm(&z.clone().upcast());
         z
     }
     /// The painted sheet comes at once, names and offers follow one territory in each picture.

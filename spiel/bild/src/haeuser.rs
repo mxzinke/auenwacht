@@ -753,6 +753,10 @@ impl Haeuser {
     pub fn ruht(&self, schnee: bool) -> bool {
         self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
+    /// What it still waits for, when a picture will not come.
+    pub fn unruhe(&self) -> String {
+        format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
+    }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
         r.set_amount(22);
@@ -802,6 +806,10 @@ impl Haeuser {
         let Some((art, ort, dreh, gut)) = was else {
             if let Some((_, mut k, _)) = self.vorschau.take() {
                 k.queue_free();
+            }
+            // A shape asked for and put away again before it was ready still gets finished, for the next time.
+            if let Some(a) = self.werkstatt.keys().chain(self.halb.keys()).find(|k| k.1 == 1 && k.0 != Art::Burg).map(|k| k.0) {
+                self.form(a, 1, false);
             }
             return;
         };
@@ -860,6 +868,8 @@ pub fn wolke() -> Gd<ImageTexture> {
 pub struct Waren {
     haufen: Vec<Gd<MultiMesh>>,
     stand: u64,
+    /// What lies in which compartment of each store. It stays there until it is gone.
+    faecher: HashMap<u32, Vec<Option<Ware>>>,
 }
 pub fn warenbild(w: Ware) -> &'static str {
     match w {
@@ -934,7 +944,7 @@ impl Waren {
                 mm
             })
             .collect();
-        Self { haufen, stand: 0 }
+        Self { haufen, stand: 0, faecher: HashMap::new() }
     }
     fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, gestapelt: &std::collections::HashSet<u32>) {
         use std::hash::{Hash, Hasher};
@@ -959,6 +969,13 @@ impl Waren {
         let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; Ware::ALLE.len()];
         for b in &welt.bauten {
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
+            if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
+                let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();
+                for (w, t) in eingeraeumt(self.faecher.entry(b.id).or_default(), &regale, b.lager.paare()) {
+                    orte[w as usize].push((boden * t, false));
+                }
+                continue;
+            }
             let mut stelle = 0;
             let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) || !b.fertig();
             for (w, n) in b.lager.paare() {
@@ -1062,6 +1079,89 @@ impl Waren {
             }
         }
     }
+}
+/// The shelves of a store, five bays on either side with three boards, each with room along its outer and its inner edge.
+/// Everything has its bay; the outer edge fills first, where one sees it. Trunks lie in the aisle.
+fn eingeraeumt(faecher: &mut Vec<Option<Ware>>, regale: &[([f32; 3], f32)], waren: impl Iterator<Item = (Ware, u16)>) -> Vec<(Ware, Transform3D)> {
+    let (waren, mut aus): (Vec<_>, Vec<_>) = (waren.collect(), vec![]);
+    faecher.resize(regale.len() * 2, None);
+    for f in faecher.iter_mut() {
+        f.take_if(|w| !waren.iter().any(|x| x.0 == *w && x.1 > 0));
+    }
+    let wert = |w: Ware, k: usize| {
+        let (feld, brett, seite, innen) = (k / 6 % 5, k / 2 % 3, k / 30, k % 2);
+        let heim = match w {
+            Ware::Brennholz => 1,
+            Ware::Bretter => 2,
+            Ware::Fisch | Ware::Mehl | Ware::Brot => 3,
+            Ware::Kohl | Ware::Salzfisch => 4,
+            _ => 0,
+        };
+        innen * 16 + feld.abs_diff(heim) * 8 + [2, 0, 4][brett] + (seite + w as usize) % 2
+    };
+    for (w, n) in waren.into_iter().filter(|w| w.1 > 0) {
+        if w == Ware::Stamm {
+            // Heaps of four, three, two and one, lengthwise one behind the other.
+            for i in 0..(n as usize).min(30) {
+                let (h, j) = (i / 10, i % 10);
+                let (r, k) = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (3, 0)][j];
+                let o = Vector3::new((k as f32 - 1.5 + 0.5 * r as f32) * 0.29, 0.33 + 0.25 * r as f32, 1.6 - 2.5 * h as f32 + 0.1 * los(i));
+                aus.push((w, Transform3D::new(Basis::IDENTITY, o)));
+            }
+            continue;
+        }
+        let je = fachhoehe(w);
+        let mut meine: Vec<usize> = (0..faecher.len()).filter(|&k| faecher[k] == Some(w)).collect();
+        let soll = (n as usize).div_ceil(je);
+        while meine.len() < soll {
+            let Some(k) = (0..faecher.len()).filter(|&k| faecher[k].is_none()).min_by_key(|&k| wert(w, k)) else { break };
+            faecher[k] = Some(w);
+            meine.push(k);
+        }
+        meine.sort_by_key(|&k| wert(w, k));
+        for k in meine.drain(soll.min(meine.len())..) {
+            faecher[k] = None;
+        }
+        for (i, &k) in (0..n as usize).zip(meine.iter().flat_map(|k| std::iter::repeat_n(k, je))) {
+            let (ort, blick) = regale[k / 2];
+            let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+            let q = im_fach(w, i % je, i);
+            let rand = Vector3::new(0., 0., if k % 2 == 0 { 0.4 } else { -0.38 });
+            aus.push((w, Transform3D::new(dreh * q.basis, Vector3::new(ort[0], ort[1], ort[2]) + dreh * (q.origin + rand))));
+        }
+    }
+    aus
+}
+/// Something small and always the same for the i-th thing, from -0.5 to 0.5.
+fn los(i: usize) -> f32 {
+    (i * 37 % 11) as f32 / 11. - 0.5
+}
+fn fachhoehe(w: Ware) -> usize {
+    match w {
+        Ware::Stein => 6,
+        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch => 3,
+        _ => 4,
+    }
+}
+/// The i-th thing on a piece of shelf 1.5 m long and half as deep.
+fn im_fach(w: Ware, i: usize, nr: usize) -> Transform3D {
+    let (x, y, z) = match w {
+        // Shapes made for the hand: their middle is not where they are held.
+        Ware::Brennholz => ([-0.53, 0.18][i % 2], [0.12, 0.35][i / 2], 0.05),
+        Ware::Bretter => (-0.18, [0.1, 0.1, 0.3, 0.3][i], [0.13, -0.09, 0.11, -0.1][i]),
+        Ware::Stein => ([-0.48, 0., 0.48][i % 3], (i / 3) as f32 * 0.24, 0.),
+        _ => {
+            let je = fachhoehe(w) as f32;
+            ((i as f32 - (je - 1.) / 2.) * 1.45 / je, 0., 0.05 * los(nr + 3))
+        }
+    };
+    let schief = match w {
+        Ware::Brennholz | Ware::Bretter | Ware::Stein => 0.06 * los(nr),
+        _ => nr as f32 * 2.4,
+    };
+    let dreh = Basis::from_axis_angle(Vector3::UP, schief);
+    let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
+    Transform3D::new(dreh, Vector3::new(x, y, z) - griff)
 }
 fn passt(platz: &str, w: Ware) -> bool {
     match w {

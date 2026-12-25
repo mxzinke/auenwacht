@@ -85,7 +85,7 @@ fn bei_leerem_holzstapel_wird_erst_gehackt() {
     w.stelle_hin(Art::Holzfaeller, platz, 0.);
     let p = w.ring_vorschlag().unwrap();
     w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
-    holz(&mut w, 4);
+    holz(&mut w, 3);
     let (vorher, start) = (w.buch.rein[Ware::Brennholz as usize], w.stunde());
     while w.stunde() < start + 6. {
         w.schritt();
