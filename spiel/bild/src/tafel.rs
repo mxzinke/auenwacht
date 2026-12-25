@@ -2129,6 +2129,9 @@ fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
         let reif = baeume(14.).filter(|b| b.reif()).count();
         return (rat::warenbild(Ware::Stamm), format!("Wald, {}", texte::stueck(reif as u32, Ware::Stamm)), false);
     }
+    if welt.land.y(o) < 0. {
+        return (rat::warenbild(Ware::Fisch), if welt.eisdicke(o) > 0. { "Eis" } else { "Wasser" }.into(), false);
+    }
     if ringsum(3., &|p| welt.land.nass(p)) {
         return (rat::warenbild(Ware::Fisch), "Ufer".into(), false);
     }
