@@ -19,7 +19,7 @@ FIGUR=1_0 BOGEN=1 spiel/bewegung/schau.sh kind_gehen
 
 Die Probe läuft unter Linux mit Bash, Python 3, Godot 4.8, Xvfb und ImageMagick (`montage`). Sie nutzt die Vulkan-GPU wie die Technikprobe. Der Pfad zum Godot-Programm lässt sich mit `GODOT` setzen. Die GLBs werden direkt über GLTFDocument geladen. Der Prüfer braucht keinen Import des Spielprojekts.
 
-In `schau/ausgabe/` entstehen je Clip Einzelbilder, ein JPG-Kontaktbogen mit zehn Bildpaaren und bei vorhandenem ffmpeg ein stummes MP4 mit 30 Bildern/s. Je Paar steht links die Vorderansicht und rechts das Profil. Treffer liegen auf dem jeweils nächsten Bild. `BOGEN=1` rendert nur die zehn Bildpaare. `FIGUR=1_0` wählt die zweite Tracht in höchster Detailstufe und schreibt in einen eigenen Unterordner. Die erste Ziffer reicht bei Erwachsenen von 0 bis 3 und bei Kindern von 0 bis 1. Die zweite Ziffer bezeichnet die Detailstufe 0 bis 2. Die [Prüfliste](PRUEFUNG.md) beschreibt den Stand.
+In `schau/ausgabe/` entstehen je Clip Einzelbilder, ein JPG-Kontaktbogen mit zehn Bildpaaren und bei vorhandenem ffmpeg ein stummes MP4 mit 30 Bildern/s. Je Paar steht links die Vorderansicht und rechts das Profil. Treffer liegen auf dem jeweils nächsten Bild. `BOGEN=1` rendert nur die zehn Bildpaare. `FIGUR=1_0` wählt die zweite Tracht in höchster Detailstufe und schreibt in einen eigenen Unterordner. Die erste Ziffer reicht bei Erwachsenen von 0 bis 3 und bei Kindern von 0 bis 1. Die zweite Ziffer bezeichnet die Detailstufe 0 bis 2. `schau/streifen.py BLATT.jpg 1_0 clip …` setzt danach viele Bewegungen untereinander auf ein Blatt. Was im Verzeichnis der [Prüfliste](PRUEFUNG.md) fehlt, lässt der Bau nicht durch.
 
 ## Begegnungen und Arbeit
 

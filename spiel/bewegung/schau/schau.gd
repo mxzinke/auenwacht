@@ -314,14 +314,22 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
   if "klopfen" in name and seite:
     holz(achse,Vector3(-.165,.91,.647)*m,Vector3(.302,1.82,.044)*m)
 
+# Body and head lie apart: mann1_0 wears mann_k1_0.
+func teile(ziel: String) -> Array:
+  var r := [ziel]
+  var x := RegEx.create_from_string("^([a-z]+?)(\\d+|_[a-z]+)_(\\d)$").search(ziel)
+  if x:
+    r.append("%s_k%s_%d" % [x.get_string(1),x.get_string(2),mini(int(x.get_string(3)),1)])
+  return r
+
 func figur(achse: Node3D,ziel: String,name: String,tier: bool) -> Array:
     var clip: Dictionary=daten[name]
     var szene := tiere.duplicate() if tier else leute.duplicate()
     achse.add_child(szene)
     var skelett: Skeleton3D
     for figur in szene.find_children("*","MeshInstance3D",true,false):
-      figur.visible = figur.name==ziel
-      if figur.visible: skelett = figur.get_node(figur.skeleton)
+      figur.visible = String(figur.name) in teile(ziel)
+      if figur.name==ziel: skelett = figur.get_node(figur.skeleton)
     if not skelett:
       szene.print_tree_pretty()
       push_error("Figur fehlt "+ziel)

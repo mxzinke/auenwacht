@@ -15,7 +15,7 @@ Auenwacht 0.6 läuft und kann viel, macht aber noch keinen Spaß: Es ruckelt auf
 
 Diese Punkte prüft jede Etappe für alles, was in ihr neu dazukommt. Fehlt einer, ist die Etappe nicht fertig.
 
-- [ ] **Bewegungen:** Jede verwendete Bewegung wurde einzeln aus der Nähe geprüft, als Film und Bild für Bild: Gewicht, Griff, Füße, Werkzeug, Wirkung, Übergang. Vorbild ist, wie Menschen und Tiere es wirklich tun. Eine Liste im Repo nennt jede Bewegung, wo sie vorkommt und wann sie bestanden hat. Was dort fehlt, kommt nicht ins Spiel
+- [x] **Bewegungen:** Jede verwendete Bewegung wurde einzeln aus der Nähe geprüft, als Film und Bild für Bild: Gewicht, Griff, Füße, Werkzeug, Wirkung, Übergang. Vorbild ist, wie Menschen und Tiere es wirklich tun. Eine Liste im Repo nennt jede Bewegung, wo sie vorkommt und wann sie bestanden hat. Was dort fehlt, kommt nicht ins Spiel. Belegt: [Prüfliste](../spiel/bewegung/PRUEFUNG.md) mit allen 125 Bewegungen der Leute und 36 der Tiere, der Bau bricht ab, wenn eine fehlt
 - [ ] **Nichts wird gezaubert:** Jede Ware liegt immer an genau einem Ort, und jeder Transport ist eine Person oder ein Tier mit sichtbarem Weg und passender Zeit. Häuser wachsen nur aus dem, was angekommen ist. Eine Prüfung zählt mit: Keine Ware springt, keine entsteht oder verschwindet ohne Arbeit
 - [ ] **Look:** leicht gezeichnet wie in Siedler, mit Charme, aber viel höher aufgelöst. Kein Hyperrealismus, kein Plastik. Geprüft wird jede neue Sache neben denselben drei Musterbildern
 - [ ] **Farben, Licht, Teilchen:** Rauch, Funken, Staub, Laub, Regen und Licht sehen aus der Nähe und von weitem so gut aus wie in den besten Aufbauspielen auf Steam. Verglichen wird Bild neben Bild

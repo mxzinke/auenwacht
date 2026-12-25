@@ -51,6 +51,91 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 | Rammbock | gestellt | Haltung bestanden. Mit vier Leuten am Stamm in dieser Runde nicht gesehen. |
 | schleichen, ertappt, krank gehen | gestellt | Bestanden. Der Dieb horcht, schultert den Sack und schleicht fort. Ertappt reißt er die Hände hoch, der Sack fällt; ohne Beute bleiben die Hände leer. |
 
-Tiere und die Landung der Krähe prüft der Zweig der Tiermodelle.
-
 **Grenzen.** In den Bildreihen springt die Zeit, Teilchen hängen dort in der Luft. Das ist kein Fehler im Spiel.
+
+## Verzeichnis
+
+Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat. Der Bau (`pruefen.py`) bricht ab, wenn eine fehlt. Am 25.12.2026 wurden alle zehnteilig von vorn und von der Seite durchgesehen (`schau.sh` mit `BOGEN=1`). Dabei fiel auf und ist behoben: Beim Essen ging die Hand an die Augen, jetzt treffen die Fingerspitzen den Mund.
+
+### Gehen und Stehen
+
+| Bewegung | Wo | Bestanden |
+|---|---|---|
+| `stehen`, `stehen_2`, `warten` | wer wartet, in der Schlange, am Markt | 25.12.2026 |
+| `gehen`, `rennen` | alle Wege, Alarm, Kinder | 25.12.2026 |
+| `krank` | Verletzte und Kranke | 25.12.2026 |
+| `hinsetzen`, `sitzen`, `aufstehen` | Bank, Fest, Feierabend | 25.12.2026 |
+| `liegen` | im Haus, nur bei offenem Dach zu sehen | 25.12.2026 |
+| `strecken`, `frieren` | Morgen, Winter | 25.12.2026 |
+
+### Tragen
+
+| Bewegung | Wo | Bestanden |
+|---|---|---|
+| `heben`, `halten`, `gehen_arme`, `ablegen` | Korb, Kiste, Bündel, Brot | 25.12.2026 |
+| `heben_schulter`, `halten_schulter`, `gehen_schulter`, `ablegen_schulter` | Stamm, Sack, Fass | 25.12.2026 |
+| `heben_bretter`, `halten_bretter`, `gehen_bretter`, `ablegen_bretter` | Bretter | 25.12.2026 |
+| `eimer_auf`, `gehen_eimer`, `gehen_eimer2`, `tragen_eimer`, `eimer_ab` | Wasser vom Brunnen, Joch | 25.12.2026 |
+| `gehen_laterne`, `leuchten` | nachts, bei Geräuschen | 25.12.2026 |
+| `schieben`, `kippen` | Schubkarre | 25.12.2026 |
+| `fuehren` | Ochse und Wagen | 25.12.2026 |
+| `kind_an_hand` | Eltern am Markttag | 25.12.2026 |
+| `bahre`, `bahre_heben`, `bahre_liegen`, `umbetten_l`, `umbetten_r` | Verwundete und Tote | 25.12.2026 |
+
+### Arbeit
+
+| Bewegung | Wo | Bestanden |
+|---|---|---|
+| `faellen`, `hacken` | Wald, Holzplatz | 25.12.2026 |
+| `saegen`, `haemmern` | Säge, Baustelle, Mauer | 25.12.2026 |
+| `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
+| `graben`, `pflastern` | Grube, Wege | 25.12.2026 |
+| `schmieden` | Schmiede | 25.12.2026 |
+| `schoepfen`, `giessen` | Brunnen, Garten, Brand | 25.12.2026 |
+| `kneten`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
+| `salzen` | Fischer | 25.12.2026 |
+| `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
+| `fegen` | Höfe, Markt | 25.12.2026 |
+| `angeln`, `fang` | Steg, Eisloch | 25.12.2026 |
+| `scheren` | Schäfer | 25.12.2026 |
+| `kaufen`, `verkaufen` | Markt, Krämer | 25.12.2026 |
+
+### Leben
+
+| Bewegung | Wo | Bestanden |
+|---|---|---|
+| `reden`, `reden_2`, `sitzen_reden`, `lachen`, `zeigen`, `winken` | Schwatz, Gruß | 25.12.2026 |
+| `essen`, `essen_boden`, `essen_stehen` | Mittag, Fest | 25.12.2026 |
+| `trinken`, `sitzen_trinken`, `anstossen` | Schenke, Fest | 25.12.2026 |
+| `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
+| `musizieren`, `jonglieren` | Spielmann, Gaukler | 25.12.2026 |
+| `jubeln`, `staunen`, `bestaunen`, `verbeugen` | Fest, Fund, Besuch | 25.12.2026 |
+| `umarmen`, `umarmen_paar`, `trauern`, `weinen` | Hochzeit, Wiedersehen, Grab | 25.12.2026 |
+| `suchen`, `rufen`, `klopfen` | kleine Geschichten | 25.12.2026 |
+| `nickerchen`, `aufschrecken` | Schlaf bei der Arbeit | 25.12.2026 |
+| `schlafwandeln`, `schlafhalt` | Nachtgeschichten | 25.12.2026 |
+| `spielen`, `huepfen`, `fangen`, `abschlagen` | Kinder | 25.12.2026 |
+
+### Kampf und Diebe
+
+| Bewegung | Wo | Bestanden |
+|---|---|---|
+| `wache_stehen`, `wache_stehen_tag`, `wachgang`, `wachgang_tag` | Turm, Mauer, Tor | 25.12.2026 |
+| `kampf_stehen`, `schlag`, `schlag_2`, `stoss`, `abwehr`, `abwehr_stoss`, `getroffen`, `getroffen_2` | Überfall | 25.12.2026 |
+| `sturz`, `sturz_2`, `aufrappeln` | Gefallene, Sturz auf dem Eis | 25.12.2026 |
+| `bogen_stehen`, `schuss` | Turm, Mauer | 25.12.2026 |
+| `rammen`, `rammen_2` | vier Mann am Tor | 25.12.2026 |
+| `schleichen`, `schleichen_last`, `erwischt` | Dieb | 25.12.2026 |
+
+### Tiere
+
+| Bewegung | Wo | Bestanden |
+|---|---|---|
+| `hund_stehen`, `hund_gehen`, `hund_rennen`, `hund_sitzen`, `hund_bellen`, `hund_liegen`, `hund_fressen` | Hofhund | 25.12.2026 |
+| `katze_sitzen`, `katze_gehen`, `katze_liegen`, `katze_fressen` | Hauskatze | 25.12.2026 |
+| `schaf_grasen`, `schaf_gehen`, `schaf_stehen`, `schaf_geschoren_werden` | Weide | 25.12.2026 |
+| `ochse_stehen`, `ochse_gehen`, `ochse_grasen` | Gespanne, Händler | 25.12.2026 |
+| `schwein_stehen`, `schwein_gehen`, `schwein_wuehlen`, `schwein_grasen`, `schwein_fressen` | Hof | 25.12.2026 |
+| `reh_aesen`, `reh_aufmerken`, `reh_fliehen`, `reh_gehen`, `reh_stehen` | Waldrand | 25.12.2026 |
+| `huhn_stehen`, `huhn_picken`, `huhn_gehen`, `huhn_flattern` | Hof | 25.12.2026 |
+| `kraehe_sitzen`, `kraehe_picken`, `kraehe_auffliegen`, `kraehe_fliegen` | Acker, Dächer | 25.12.2026 |

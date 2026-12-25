@@ -1,7 +1,7 @@
 """Pose construction in metres. +Z ahead, +X anatomical left."""
 
 import json
-from math import atan2, cos, pi, sin, sqrt, tau
+from math import acos, atan2, cos, pi, sin, sqrt, tau
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -638,7 +638,7 @@ class Pose:
                 an = folge.stemmen if s > 0 else 0.43 * folge.stemmen
                 ziel = (1 - an) * ziel + an * m * np.array([s * 0.329, 0.214 if m == 1 else 0.193, -0.724])
             if name in ESSEN and s < 0:
-                mund = self.p[6] + self.r[6] @ np.array([-0.018, 0.011, 0.133 if f.art != "kind" else 0.112])
+                mund = self.p[6] + self.r[6] @ np.array([-0.012, -0.012, 0.133 if f.art != "kind" else 0.112])
                 ziel += (mund - ziel) * bissen**3
                 self.bissen = bissen
             if folge and s in getattr(folge, "gesicht", {}):
@@ -802,10 +802,18 @@ class Pose:
                 ende = ziel - hand @ ort
         self.ik(b, ende, pol)
         if r is None:
-            if self.name in ESSEN and s < 0:
-                for _ in range(3):
-                    self.ik(b, ziel - self.r[h - 1] @ ort * self.bissen**3, pol)
             hand = self.r[h - 1]
+            if self.name in ESSEN and s < 0:
+                # The wrist bends, the fingertips meet the lips.
+                an = weich(self.bissen / 0.62)
+                zu = self.r[6] @ einheit(np.array([0.3, 0.42, -0.86]))
+                for _ in range(8):
+                    hand = self.r[h - 1]
+                    lang = (hand @ basis)[:, 2]
+                    knick = min(1.0, 0.95 / max(1e-6, acos(max(-1.0, min(1.0, lang @ zu)))))
+                    richtung = einheit(lang * (1 - an * knick) + zu * an * knick)
+                    hand = rahmen(richtung, (hand @ basis)[:, 1]) @ basis.T
+                    self.ik(b, ziel - (hand @ ort + richtung * 0.075 * self.m) * an, pol)
             if self.name == "umarmen_paar":
                 an = flach(s, self.m) @ basis.T
                 hand = Rotation.from_rotvec(self.fest * Rotation.from_matrix(an @ hand.T).as_rotvec()).as_matrix() @ hand
