@@ -536,8 +536,10 @@ impl Welt {
                         } {
                             Some(mut p) => {
                                 p.reverse();
-                                // The last step may lead under a roof or into a bed of cabbage.
-                                if abstand(p[0], z) > 0.1 && abstand(p[0], z) < 9. {
+                                // The last step may lead under a roof or into a bed of cabbage, for whoever has something to do there.
+                                let ende = p[0];
+                                let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
+                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. {
                                     p.insert(0, z);
                                 }
                                 p.pop();
@@ -546,7 +548,7 @@ impl Welt {
                                 m.stau = 0;
                                 m.rest = f32::MAX;
                                 if m.pfad.is_empty() {
-                                    m.pfad.push(z);
+                                    m.pfad.push(if hin { ende } else { z });
                                 }
                             }
                             None => {
@@ -2006,11 +2008,18 @@ impl Welt {
         let geruest = !graben && !b.art.offen() && b.art.plan().mass.iter().product::<f32>() >= 60.;
         let [x, z] = b.mass().map(|d| d / 2.);
         let frei = self.umkreis(m.id, b.ort, x.hypot(z) + weg);
-        let Some((steht, ziel)) = [-0.62, 0., 0.62]
+        let mut plaetze: Vec<(Ort, Ort)> = [-0.62, 0., 0.62]
             .into_iter()
             .flat_map(|q| [([x + weg, q * z], [x, q * z]), ([-x - weg, q * z], [-x, q * z]), ([q * x, z + weg], [q * x, z]), ([q * x, -z - weg], [q * x, -z])])
             .filter(|(o, _)| !geruest || o[1] > -z)
             .map(|(o, z)| (b.welt(o), b.welt(z)))
+            .collect();
+        // A stage is built from the bank.
+        if plaetze.iter().any(|p| !self.land.nass(p.0)) {
+            plaetze.retain(|p| !self.land.nass(p.0));
+        }
+        let Some((steht, ziel)) = plaetze
+            .into_iter()
             .filter(|&(o, _)| abstand(m.ort, o) > 1. && frei(o))
             .min_by(|a, b| (!self.karte.gut(a.0), abstand(m.ort, a.0)).partial_cmp(&(!self.karte.gut(b.0), abstand(m.ort, b.0))).unwrap())
         else {

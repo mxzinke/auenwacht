@@ -78,3 +78,63 @@ fn nie_mehr_haende_als_plaetze() {
     w.befehl(Befehl::Abriss(turm)).unwrap();
     assert_eq!(w.haende(turm), voll);
 }
+
+#[test]
+fn spielende_bleiben_vor_dem_haus_und_am_ufer() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    lauf(&mut w, 1.);
+    let ufer = (0..4000).map(|i| ((i as f32).sqrt() * 1.6, i as f32 * 2.399)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
+    let see = ufer.into_iter().find(|&o| w.land.nass(o) && (0..12).any(|k| w.karte_frei([o[0] + 5. * (k as f32 * 0.52).sin(), o[1] + 5. * (k as f32 * 0.52).cos()]))).unwrap();
+    for ziel in [w.bau(haus).unwrap().ort, see] {
+        let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
+        let hier = w.leute[i].ort;
+        w.leute[i].drin = None;
+        w.leute[i].pfad.clear();
+        w.leute[i].plan = [Tun::Geh(ziel), Tun::Renn(hier), Tun::Tu(Haltung::Spielen, 2., leute::Wirkung::Nichts)].into();
+        let mut nah = f32::MAX;
+        for _ in 0..3000 {
+            w.schritt();
+            let m = &w.leute[i];
+            nah = nah.min(abstand(m.ort, ziel));
+            assert!(!w.bau(haus).unwrap().drin(m.ort, -0.6), "through the house at {:?}", m.ort);
+            // A field at the bank may have a wet edge.
+            assert!(w.land.y(m.ort) > -0.15, "in the lake at {:?}", m.ort);
+            if !matches!(m.plan.front(), Some(Tun::Geh(_))) {
+                break;
+            }
+        }
+        assert!(nah < 9., "never got near, {nah} m");
+    }
+}
+
+#[test]
+fn ein_steg_wird_vom_ufer_aus_gebaut() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.offen = 10;
+    w.zeit = 6. * 45.;
+    let (ort, dreh) = (0..4000)
+        .map(|i| ((i as f32).sqrt() * 1.2, i as f32 * 2.399))
+        .find_map(|(r, a)| {
+            let o = [r * a.sin(), r * a.cos()];
+            w.pruefe(Art::Uferhaus, o, 0.).is_ok().then_some((o, 0.))
+        })
+        .unwrap();
+    w.stelle_hin(Art::Uferhaus, ort, dreh);
+    let (ort, dreh) = w.anbauplaetze(Art::Fischer)[0];
+    w.befehl(Befehl::Bau { art: Art::Fischer, ort, dreh }).unwrap();
+    let steg = w.bauten.last().unwrap().id;
+    let mut da = 0;
+    while !w.bau(steg).unwrap().fertig() {
+        assert!(w.zeit < 3. * TAG as f64, "never finished");
+        w.schritt();
+        for m in w.leute.iter().filter(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, leute::Wirkung::Bauen(b))) if *b == steg)) {
+            da += 1;
+            assert!(!w.land.nass(m.ort), "hammers in the lake at {:?}", m.ort);
+        }
+    }
+    assert!(da > 0);
+}
