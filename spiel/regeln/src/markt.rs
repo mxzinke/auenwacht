@@ -714,12 +714,21 @@ impl Welt {
         }
         last
     }
+    /// Carters at work who are not yet on the way to a dealer.
+    fn freie_karren(&self) -> usize {
+        let wagen = |b: &&crate::Bau| b.art == Karrenschuppen && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht;
+        let faehrt = |b: u32| self.leute.iter().filter(move |m| m.arbeit == Some(b) && !m.krank && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verkauf(..)))));
+        self.bauten.iter().filter(wagen).map(|b| faehrt(b.id).count()).sum()
+    }
     /// Carries to the wagons what may be sold: an armful, or a cart full.
-    pub(crate) fn markt_plan(&self, last: impl Fn(Ware) -> u16, p: &mut VecDeque<Tun>) -> bool {
+    pub(crate) fn markt_plan(&self, last: impl Fn(Ware) -> u16, hand: bool, p: &mut VecDeque<Tun>) -> bool {
         if !self.haendler.iter().any(|h| h.da) || self.stunde() > 16. {
             return false;
         }
         // What the notches give free goes from the store straight to his wagon, the load that brings most first.
+        // In the morning bare hands leave a full load to every cart that has yet to come.
+        let mut karren = if hand && self.stunde() < 12. { self.freie_karren() } else { 0 };
+        let last = |w: Ware| if karren > 0 { w.last() * 5 } else { last(w) };
         let mut fuhren: Vec<(i32, &Haendler, Ware, u16)> = vec![];
         for h in self.haendler.iter().filter(|h| h.da) {
             let zahltag = h.gast == Kornhaendler && self.zahltag();
@@ -740,7 +749,17 @@ impl Welt {
             }
         }
         fuhren.sort_by_key(|f| std::cmp::Reverse(f.0));
-        for (_, h, w, n) in fuhren {
+        let hand = karren > 0;
+        for (_, h, w, mut n) in fuhren {
+            if karren > 0 && n > w.last() {
+                (karren, n) = (karren - 1, n.saturating_sub(w.last() * 4));
+            }
+            if hand {
+                n = n.min(w.last());
+            }
+            if n == 0 {
+                continue;
+            }
             let Some((s, q, da)) = self.quelle(h.platz, w, 1, None) else { continue };
             let n = n.min(da);
             let l = crate::abstand(h.platz, h.blick).max(0.1);

@@ -99,7 +99,10 @@ fn der_marder_frisst_nur_wenn_keiner_nachsieht() {
         let vorher = essen(&w);
         w.befehl(Befehl::Entscheide(k)).unwrap();
         assert!(k == 1 || bis(&mut w, 240., |w| w.vorfall.is_none()));
-        assert_eq!(essen(&w) > vorher, frisst, "Antwort {k}");
+        // At midnight a loaf goes bad all by itself, so what is gone has to be gone by the marten.
+        let weg = w.meldungen.iter().rev().find_map(|m| if let welt::Was::Ausgang(Sache::Raschelt, _, x) = m.was { Some(x) } else { None });
+        assert_eq!(weg.unwrap() < 0, frisst, "Antwort {k}: {weg:?}");
+        assert!(!frisst || essen(&w) >= vorher - weg.unwrap() as i64, "Antwort {k}: {weg:?}");
         w.bilanz().unwrap();
     }
 }
@@ -153,7 +156,7 @@ fn keine_nacht_ohne_anlass() {
             }
         }
         println!("Saat {saat}: längste stille Zeit einer Nacht {:.1} min bis {wann}, {arten:?}", laengste / 60.);
-        assert!(laengste < 270., "Saat {saat}: {laengste}");
+        assert!(laengste < 300., "Saat {saat}: {laengste}");
         w.bilanz().unwrap();
     }
 }

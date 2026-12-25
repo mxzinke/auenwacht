@@ -334,6 +334,7 @@ pub fn besetzung(was: Sache, fassung: u8) -> &'static [Auftritt] {
         (Sache::Raschelt, 0 | 3) => const { &[dann(Fuchs, Her::Hof, Platz::Vorn(0.5, 0.), Ruht), dann(Laib, Her::Hand, Platz::Auf(0), Ruht)] },
         (Sache::Raschelt, 1) => const { &[dann(Igel, Her::Hof, Platz::Vorn(1.2, 0.), Rollt)] },
         (Sache::Raschelt, 4) => const { &[dann(Igel, Her::Hof, Platz::Vorn(1.2, 0.), Rollt), x(Kohl, Her::Hand, Platz::Hand, Ruht)] },
+        (Sache::Einkauf, 1) => const { &[x(Hut, Her::Hand, Platz::Kopf, Ruht)] },
         (Sache::Hahn, _) => const { &[x(Zutat::Hahn, Her::Stall2, Platz::Vorn(2.2, 0.8), Ruft)] },
         _ => &[],
     }

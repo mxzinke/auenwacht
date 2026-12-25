@@ -69,8 +69,82 @@ pub struct Werk {
     pub achse: V,
     /// Middle of the sill, width and height of every leaf in the front.
     pub blaetter: Vec<([f32; 3], f32, f32)>,
+    /// Doors and windows that are holes in the masonry long before anything hangs in them.
+    pub loecher: Vec<Loch>,
+}
+/// An arched opening: the frame it was built in, the middle of its sill, half its width and the height of its straight part.
+#[derive(Clone, Copy)]
+pub struct Loch {
+    ursprung: V,
+    achse: V,
+    p: V,
+    r: f32,
+    h: f32,
 }
 impl Werk {
+    pub fn loch(&mut self, p: V, r: f32, h: f32) {
+        self.loecher.push(Loch { ursprung: self.ursprung, achse: self.achse, p, r, h });
+    }
+    /// Cuts the openings: from the moment the wall behind it stands one looks into the dark there,
+    /// past the wooden centring that carries the arch. What is hung in later covers both.
+    pub fn oeffnen(&mut self) {
+        for l in std::mem::take(&mut self.loecher) {
+            let welt = |p: V| l.ursprung + l.achse * p.0 + Y * p.1 + l.achse.kreuz(Y) * p.2;
+            let (von, vor) = (welt(l.p + Y * (l.h * 0.6)), l.achse.kreuz(Y));
+            let mut wand = f32::MAX;
+            for n in self.netze.iter().filter(|n| matches!(n.stoff, Bruchstein | Putz | Erde | Eisen)) {
+                for d in n.index.as_chunks::<3>().0 {
+                    let f = n.folge[d[0] as usize];
+                    if f >= wand || f > 0.62 {
+                        continue;
+                    }
+                    let [a, b, c] = d.map(|i| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]) - von);
+                    let k = (b - a).kreuz(c - a);
+                    let steil = k.punkt(vor);
+                    if steil < 1e-6 {
+                        continue;
+                    }
+                    let t = k.punkt(a) / steil;
+                    let q = vor * t;
+                    if (-0.35..0.05).contains(&t) && [(a, b), (b, c), (c, a)].iter().all(|&(a, b)| (b - a).kreuz(q - a).punkt(k) > -1e-6) {
+                        wand = f;
+                    }
+                }
+            }
+            if wand > 0.7 {
+                continue;
+            }
+            let f = wand + 0.004;
+            let (u, x) = (self.ursprung, self.achse);
+            (self.ursprung, self.achse) = (l.ursprung, l.achse);
+            // A narrow window makes do with less.
+            let klein = l.r < 0.42;
+            let n = if !self.nah { 3 } else if klein { 5 } else { 8 };
+            let d = |i: i32, r: f32| {
+                let (s, c) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
+                l.p + V(c * r, l.h + s * r, 0.)
+            };
+            let mut rand = vec![l.p - X * l.r, l.p + X * l.r];
+            rand.extend((0..=n).map(|i| d(i, l.r)));
+            self.flaeche(f, Erde, V(0.028, 0.022, 0.017), &rand);
+            // A slit is bridged by a single stone.
+            if self.nah && l.r > 0.28 {
+                let z = Z * 0.008;
+                let holz = HOLZ * 0.62;
+                let b = 0.05 + 0.07 * l.r;
+                for i in 0..n {
+                    self.flaeche(f, Brett, holz * if i % 2 == 0 { 1. } else { 0.86 }, &[d(i, l.r) + z, d(i + 1, l.r) + z, d(i + 1, l.r - b) + z, d(i, l.r - b) + z]);
+                }
+                for &s in if klein { &[][..] } else { &[-1f32, 1.][..] } {
+                    self.tafel(f, Balken, holz * 0.9, l.p + V(s * (l.r - b * 0.4), l.h * 0.5, 0.008), Y * (l.h * 0.5), -X * (b * 0.4));
+                }
+                if !klein {
+                    self.tafel(f, Balken, holz * 1.1, l.p + V(0., l.h - b * 0.4, 0.012), X * l.r, Y * (b * 0.45));
+                }
+            }
+            (self.ursprung, self.achse) = (u, x);
+        }
+    }
     pub fn flaeche(&mut self, f: f32, s: Stoff, c: V, p: &[V]) {
         self.gebogen(f, s, c, p, &[], 0.);
     }
@@ -189,7 +263,7 @@ pub fn kreis(a: f32) -> V {
 impl Werk {
     pub fn dreh(&self, bau: &mut Bau, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         if self.nah {
-            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X, blaetter: vec![] };
+            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
             bauen(&mut rad);
             bau.dreht.push(Dreh { netz: rad.netze, ort: ort.ort(), achse: achse.ort() });
         }

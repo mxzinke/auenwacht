@@ -11,6 +11,15 @@ void vertex(){
     vec2 p=fuss.xz/256.+.5;
     vec4 weg=textureLod(wege,p,0.);
     if(weg.b<.36 || weg.r>.08 || weg.g>.1 || textureLod(grund,p,0.).r>.01 || max(textureLod(strassen,p,0.).r,textureLod(strassen,p,0.).g)>.25) VERTEX=fuss;
+    // The whole length keeps clear of walls, fences and roads, not only its middle.
+    float eng=0.;
+    for (int i=0;i<6;i++) {
+        vec2 q=p+MODEL_MATRIX[0].xz*(float(i)*.62-1.67)/256.;
+        vec4 hof=textureLod(grund,q,0.);
+        vec4 bau=textureLod(strassen,q,0.);
+        eng=max(eng,max(max(hof.r,hof.b*4.),max(bau.r,max(bau.g,bau.a*5.))));
+    }
+    if(eng>.5) VERTEX=fuss;
     UV.y=dot(VERTEX.xz,normalize(MODEL_MATRIX[0].xz))*.48;
 }
 void fragment(){

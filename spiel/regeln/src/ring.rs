@@ -389,6 +389,9 @@ impl Welt {
         // A gate with a brook running through it looks silly and wets the feet.
         let bach = |p: Ort| Land::feld(p).is_some_and(|f| self.land.bach.get(f).is_some_and(|b| *b > 40));
         // The road through it stays open on both sides: no brook, no rock, no fence.
+        let am_wasser = |s: f32, rand: f32| [-halb, -halb / 2., 0., halb / 2., halb].iter().any(|d| { let p = bahn.bei(s + d); bach(p) || self.land.im_bach(p) || self.land.am_bach(p, rand) });
+        // No way about it: the gate itself stands dry at least.
+        let durch = |s: f32| !am_wasser(s, 0.7);
         let trocken = |s: f32| {
             let (p, q) = (bahn.bei(s - 0.6), bahn.bei(s + 0.6));
             let l = abstand(p, q).max(1e-3);
@@ -413,7 +416,7 @@ impl Welt {
             }
             // A step aside if a corner is in the way.
             let seitab = || (0..23).map(|k| tore[i].1 + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.8 } else { -0.8 });
-            if let Some(s) = seitab().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| seitab().take(15).find(|&s| passt(s, &gesetzt))) {
+            if let Some(s) = seitab().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| seitab().find(|&s| durch(s) && passt(s, &gesetzt))) {
                 gesetzt.push(if zu { s.rem_euclid(ganz) } else { s });
             }
         }
@@ -422,16 +425,19 @@ impl Welt {
             let weit = |s: f32| gesetzt.iter().map(|&g| bahn.weit(g, s)).fold(f32::MAX, f32::min);
             let mut alle: Vec<f32> = (0..(ganz / 2.) as usize).map(|k| k as f32 * 2.).filter(|&s| weit(s) > 40.).collect();
             alle.sort_by(|a, b| weit(*b).total_cmp(&weit(*a)));
-            let Some(s) = alle.iter().copied().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| alle.into_iter().find(|&s| passt(s, &gesetzt))) else { break };
+            let Some(s) = alle.iter().copied().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| alle.into_iter().find(|&s| durch(s) && passt(s, &gesetzt))) else { break };
             gesetzt.push(s);
         }
         if zu && gesetzt.is_empty() {
             let e = self.eingang();
             let mut alle: Vec<f32> = (0..(ganz / 2.) as usize).map(|k| k as f32 * 2.).collect();
             alle.sort_by(|a, b| abstand(bahn.bei(*a), e).total_cmp(&abstand(bahn.bei(*b), e)));
-            gesetzt.extend(alle.into_iter().find(|&s| passt(s, &[])));
+            let s = alle.iter().copied().find(|&s| trocken(s) && passt(s, &[])).or_else(|| alle.iter().copied().find(|&s| durch(s) && passt(s, &[])));
+            gesetzt.extend(s);
         }
-        // Towers at the corners and at loose ends, and never too far apart.
+        // Towers at the corners and at loose ends, and never too far apart. None with its feet in a brook: it moves along the wall.
+        let steht_nass = |s: f32| [[0., 0.], [1.5, 0.], [-1.5, 0.], [0., 1.5], [0., -1.5]].iter().any(|d| { let p = bahn.bei(s); let q = [p[0] + d[0], p[1] + d[1]]; bach(q) || self.land.im_bach(q) || self.land.am_bach(q, 0.6) });
+        let trockener = |s: f32| (0..13).map(|k| s + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.6 } else { -0.6 }).find(|&s| (zu || s > 0. && s < ganz) && !steht_nass(s));
         let mut tuerme: Vec<(f32, f32)> = vec![];
         for (k, &(i, w)) in ecken.iter().enumerate() {
             let s = bahn.lang[i.min(bahn.lang.len() - 1)];
@@ -456,6 +462,7 @@ impl Welt {
             let n = ((b - a) / TURMWEIT).floor() as usize;
             tuerme.extend((1..=n).map(|k| (a + (b - a) * k as f32 / (n + 1) as f32, 0.)).filter(|t| !natur(bahn.bei(t.0))));
         }
+        tuerme = tuerme.into_iter().filter_map(|(s, w)| if steht_nass(s) { trockener(s).map(|s| (s, w)) } else { Some((s, w)) }).collect();
         // Many small bends need no tower each.
         tuerme.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.total_cmp(&b.0)));
         let mut genug: Vec<(f32, f32)> = vec![];
@@ -742,8 +749,9 @@ impl Welt {
         for s in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur) {
             self.setze_wehr(s.art, s.a, s.b, s.dreh, stufe.min(hoechste(s.art)), true);
         }
-        let wehr: Vec<(Ort, Ort)> = self.bauten.iter().filter_map(|b| b.wehr.as_ref()).map(|w| (w.a, w.b)).collect();
-        self.land.baeume.retain(|t| !wehr.iter().any(|w| zur_strecke(t.ort, w.0, w.1).0 < 2.));
+        // Whoever builds fells first, see `zu_roden`.
+        let wehr: Vec<Bau> = self.bauten.iter().filter(|b| b.wehr.is_some()).cloned().collect();
+        self.land.baeume.retain(|t| !wehr.iter().any(|b| b.baum_stoert(t)));
         self.wehrziel = self.wehrziel.max(stufe);
         self.nach_dem_laden();
         z
@@ -777,7 +785,7 @@ impl Welt {
         if self.bauten.iter().any(|b| b.art == Tor && abstand(b.ort, ort) < 9.) {
             return Err(Nein::Belegt);
         }
-        if [-2., 0., 2.].iter().any(|x| [-2., 0., 2.].iter().any(|z| self.land.nass([ort[0] + x, ort[1] + z]))) {
+        if [-2., 0., 2.].iter().any(|x| [-2., 0., 2.].iter().any(|z| self.land.nass([ort[0] + x, ort[1] + z]) || self.land.im_bach([ort[0] + x, ort[1] + z]))) || self.land.am_bach(ort, 2.4) {
             return Err(Nein::Wasser);
         }
         Ok(())

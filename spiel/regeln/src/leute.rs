@@ -1546,7 +1546,7 @@ impl Welt {
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
                 // Whoever would sit down to it takes a bench, if one is near. The others stand.
-                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && m.id % 4 != 0;
+                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && crate::wetter::nass(self.zeit) < 0.1 && m.id % 4 != 0;
                 if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
                     p.extend([Tun::Geh(o), Tun::Schau(blick), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts)]);
                     p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
@@ -1590,7 +1590,9 @@ impl Welt {
             return p;
         }
         // Everybody has a while off to go to the market.
-        if self.markttag() && m.fuhre == Fuhre::Hand && m.tagwerk.markt < if self.markt_trocken() { 3 } else { 2 } && (9.2 + (m.id * 5 % 13) as f32 * 0.4..15.6).contains(&h) && self.marktgang(m, &mut p) {
+        // Carters see to the dealers first and buy for themselves in the afternoon.
+        let ab = if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art.weise(), Weise::Fuhre)) { 13. } else { 9.2 };
+        if self.markttag() && m.fuhre == Fuhre::Hand && m.tagwerk.markt < if self.markt_trocken() { 3 } else { 2 } && (ab + (m.id * 5 % 13) as f32 * if ab > 10. { 0.15 } else { 0.4 }..15.6).contains(&h) && self.marktgang(m, &mut p) {
             m.tagwerk.markt += if p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))) { 2 } else { 1 };
             return p;
         }
@@ -2012,7 +2014,7 @@ impl Welt {
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // The dealers leave in the evening, the building site stays.
-        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
+        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, true, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -2136,7 +2138,7 @@ impl Welt {
     fn ladung(&self, m: &Mensch, ochse: bool, p: &mut Plan) -> bool {
         let last = |w: Ware| if ochse { if matches!(w, Stamm | Stein | Korn) { 8 } else { 6 } } else { w.last() * 4 };
         // On market day to the dealers and back with what was bought, before anything that can wait until tomorrow.
-        if self.markt_plan(last, p) {
+        if self.markt_plan(last, false, p) {
             return true;
         }
         if self.holzruecken(m, last(Stamm), p) {
@@ -2707,22 +2709,27 @@ impl Welt {
             })
             .unwrap_or(m.blick);
         let grab = if m.rolle == Rolle::Dorf {
-            // Nobody is buried in a rock, under a trunk or on top of somebody else.
-            let platz = |k: u32| self.bauten[0].welt([-11. + (k % 9) as f32 * 1.5, -17. - (k / 9) as f32 * 2.6]);
-            let gut = |o: &Ort| {
-                let [x, z] = *o;
-                [[x, z], [x + 0.6, z], [x - 0.6, z], [x, z + 1.], [x, z - 1.]].iter().all(|&p| !self.land.ist_fels(p) && !self.land.nass(p))
-                    && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, *o) < 1.2)
-                    && !self.bauten.iter().any(|b| b.drin(*o, 0.8))
-                    && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
-            };
-            let k = self.graeber.len() as u32;
-            (0..90).map(platz).find(gut).unwrap_or_else(|| platz(k))
+            self.grabplatz().unwrap_or_else(|| self.reihengrab(self.graeber.len() as u32))
         } else {
             self.bauten[0].welt([11. + (m.id % 5) as f32 * 1.5, -17. - (m.id / 5 % 3) as f32 * 2.6])
         };
         let weg = self.karte.suche(o, grab).unwrap_or_default();
         Bahre { wache: self.ist_wache(m), ursprung: o, blick, weg, grab, hub: 0. }
+    }
+    fn reihengrab(&self, k: u32) -> Ort {
+        self.bauten[0].welt([-11. + (k % 9) as f32 * 1.5, -17. - (k / 9) as f32 * 2.6])
+    }
+    /// Nobody is buried in a rock, under a trunk or on top of somebody else. The mound reaches two metres towards the castle.
+    pub(crate) fn grabplatz(&self) -> Option<Ort> {
+        let gut = |o: &Ort| {
+            let (s, c) = self.bauten[0].dreh.sin_cos();
+            let p = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
+            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p))
+                && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p(0., 0.8)) < 1.6)
+                && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
+                && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
+        };
+        (0..90).map(|k| self.reihengrab(k)).find(gut)
     }
     /// Carried by somebody who is no longer there: down it goes.
     pub(crate) fn bestatten(&mut self, m: &mut Mensch) {

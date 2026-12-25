@@ -176,6 +176,39 @@ impl Art {
     pub fn name(self) -> &'static str {
         self.plan().name
     }
+    /// How far the roof reaches over the walls at most: left, right, behind and at the front. Nothing where there is none.
+    pub fn traufe(self) -> Option<[f32; 4]> {
+        Some(match self {
+            Burg => [0.85, 0.85, 0.2, 0.4],
+            Lager => [0.72, 0.72, 0.27, 0.27],
+            Wohnhaus => [0.72, 0.8, 0.95, 1.61],
+            Forsthuette => [0.35, 0.35, 0., 1.14],
+            Uferhaus => [0., 0., 0.07, 0.29],
+            Bauernhof => [0.89, 0.89, 1.03, 1.03],
+            Berghuette => [0.82, 0.82, 0.89, 1.74],
+            Muehle => [0., 0., 0., 0.53],
+            Handwerkerhaus => [0.85, 0.85, 0.89, 1.67],
+            Taverne => [0.88, 0.88, 1.16, 1.74],
+            Wachturm | Vorposten => [0.62; 4],
+            Holzfaeller => [0.69, 0.69, 0.77, 0.77],
+            Saege => [0.66, 0.66, 0.61, 1.4],
+            Foerster => [0.4, 0.4, 0.55, 0.],
+            Salzerei => [0.57, 0.57, 0.44, 1.06],
+            Ochsenstall => [0.71, 0.71, 0.8, 0.8],
+            Stollen => [0.38, 0.43, 0.78, 0.],
+            Backstube => [0.22, 0.22, 0., 1.8],
+            Schmiede => [0.6, 0.6, 0.68, 1.32],
+            Braukeller => [0.56, 0.56, 0.64, 1.27],
+            Karrenschuppen => [0.59, 0.59, 0.65, 0.65],
+            Gaestekammer => [0.8, 0.8, 0.83, 1.74],
+            Keller => [0.; 4],
+            // The walk runs along the inner side.
+            Mauer => [0., 0., 1.2, 0.2],
+            Tor => [0., 0., 0.4, 0.],
+            Eckturm => [0.8; 4],
+            _ => return None,
+        })
+    }
     pub fn anbau(self) -> bool {
         !self.plan().an.is_empty()
     }
@@ -404,6 +437,47 @@ impl Bau {
         let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
     }
+    /// A line that runs between two houses without touching their walls: its direction from this one to the other,
+    /// the room between the walls, and how far either roof reaches into it. The line with the most room for the roofs.
+    fn zwischenraum(&self, b: &Bau) -> Option<(Ort, f32, [f32; 2])> {
+        let (u, v) = (self.art.traufe()?, b.art.traufe()?);
+        let achsen = |b: &Bau| {
+            let (s, c) = b.dreh.sin_cos();
+            [[c, -s], [s, c]]
+        };
+        let reicht = |b: &Bau, d: Ort, u: [f32; 4]| {
+            let (m, a) = (b.mass(), achsen(b));
+            [0, 1].iter().fold((0., 0.), |(w, t), &k| {
+                let x = a[k][0] * d[0] + a[k][1] * d[1];
+                (w + x.abs() * m[k] / 2., t + x.abs() * u[2 * k + (x > 0.) as usize])
+            })
+        };
+        let weg = [b.ort[0] - self.ort[0], b.ort[1] - self.ort[1]];
+        achsen(self)
+            .into_iter()
+            .chain(achsen(b))
+            .map(|a| {
+                let l = a[0] * weg[0] + a[1] * weg[1];
+                let d = if l < 0. { [-a[0], -a[1]] } else { a };
+                let ((w1, t1), (w2, t2)) = (reicht(self, d, u), reicht(b, [-d[0], -d[1]], v));
+                (d, l.abs() - w1 - w2, [t1, t2])
+            })
+            .filter(|x| x.1 > 0.)
+            .max_by(|a, b| (a.1 - a.2[0] - a.2[1]).total_cmp(&(b.1 - b.2[0] - b.2[1])))
+    }
+    /// Does the roof of one run into the roof of the other?
+    pub fn dach_stoesst_an(&self, b: &Bau) -> bool {
+        self.art.traufe().is_some() && b.art.traufe().is_some() && self.zwischenraum(b).is_none_or(|(_, frei, [a, b])| a + b > frei)
+    }
+    /// Too close even for shortened eaves? Neighbours may saw off half of what they reach out, see `enge_dachraender`;
+    /// the castle and the walk along the wall do not give way. More room than that would cost the village its square.
+    fn dach_zu_nah(&self, b: &Bau) -> bool {
+        if self.art.traufe().is_none() || b.art.traufe().is_none() {
+            return false;
+        }
+        let starr = [self, b].iter().any(|h| h.art.wehr() || h.art == Burg);
+        self.zwischenraum(b).is_none_or(|(_, frei, [u, v])| (u + v) * if starr { 1. } else { 0.5 } > frei)
+    }
     /// Where the goods stand in rows that found no room inside.
     pub(crate) fn vor_der_wand(&self, p: Ort) -> bool {
         let (s, c) = self.dreh.sin_cos();
@@ -428,6 +502,11 @@ impl Bau {
         }
         // The crown is wider than the trunk.
         self.im_fluegel(p, 2.) || self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
+    }
+    /// The same for a tree with all its branches: none of them hangs through the battlements or over the walk.
+    /// Nor once it has grown: what is cleared must not depend on when somebody looks.
+    pub fn baum_stoert(&self, t: &crate::Baum) -> bool {
+        self.im_weg_steht(t.ort) || self.wehr.is_some() && self.drin(t.ort, crate::land::KRONE)
     }
     /// A piece of wall is as long as it was drawn.
     pub fn mass(&self) -> [f32; 2] {
@@ -520,6 +599,90 @@ impl Land {
     }
 }
 impl Welt {
+    /// Houses that stand closer than their roofs are wide share the room between them: how far each may still reach over its walls,
+    /// left, right, behind and at the front. Whoever has room all around is not in the list.
+    pub fn enge_dachraender(&self) -> std::collections::HashMap<u32, [f32; 4]> {
+        let mut eng = std::collections::HashMap::new();
+        let haeuser: Vec<&Bau> = self.bauten.iter().filter(|b| b.art.traufe().is_some()).collect();
+        for (i, a) in haeuser.iter().enumerate() {
+            for b in &haeuser[i + 1..] {
+                let weite = |b: &Bau| crate::laenge(b.mass()[0], b.mass()[1]) / 2. + 1.9;
+                if a.art.wehr() && b.art.wehr() || abstand(a.ort, b.ort) > weite(a) + weite(b) || !a.dach_stoesst_an(b) {
+                    continue;
+                }
+                let Some((d, frei, u)) = a.zwischenraum(b) else { continue };
+                let frei = (frei - 0.05).max(0.);
+                // Walls and the castle do not give way.
+                let starr = |b: &Bau| b.art.wehr() || b.art == Burg;
+                let (fa, fb) = match (starr(a), starr(b)) {
+                    (true, _) => (1., (frei - u[0]).max(0.) / u[1].max(0.01)),
+                    (_, true) => ((frei - u[1]).max(0.) / u[0].max(0.01), 1.),
+                    _ => (frei / (u[0] + u[1]).max(0.01), frei / (u[0] + u[1]).max(0.01)),
+                };
+                for (h, d, f) in [(a, d, fa), (b, [-d[0], -d[1]], fb)] {
+                    if starr(h) || f >= 1. {
+                        continue;
+                    }
+                    let voll = h.art.traufe().unwrap();
+                    let (s, c) = h.dreh.sin_cos();
+                    let e = eng.entry(h.id).or_insert(voll);
+                    for (k, x) in [d[0] * c - d[1] * s, d[0] * s + d[1] * c].into_iter().enumerate() {
+                        if x.abs() > 0.05 {
+                            let k = 2 * k + (x > 0.) as usize;
+                            e[k] = e[k].min(voll[k] * f);
+                        }
+                    }
+                }
+            }
+        }
+        eng
+    }
+    /// Where two fields touch, one fence is enough: the stretches each of them leaves out, one bit for each,
+    /// front, back, left, right, in the order the carpenter puts them up. A meadow keeps its own, for the sheep's sake.
+    pub fn doppelte_zaeune(&self) -> std::collections::HashMap<u32, u32> {
+        // Middle of each stretch and where it looks out. The gate is in the middle of the front.
+        let felder = |b: &Bau| {
+            let [m, t] = b.mass();
+            let mut alle: Vec<(Ort, Ort, bool)> = vec![];
+            for (l, d, u) in [(m, t, [1f32, 0f32]), (m, t, [-1., 0.]), (t, m, [0., 1.]), (t, m, [0., -1.])] {
+                let (n, aus) = ((l / 2.) as i32, [-u[1], u[0]]);
+                for i in 0..n {
+                    let a = (l - 0.156) / n as f32 * (i as f32 + 0.5 - n as f32 / 2.);
+                    let ort = [aus[0] * (d / 2. - 0.078) + u[0] * a, aus[1] * (d / 2. - 0.078) + u[1] * a];
+                    alle.push((ort, aus, u[0] == 1. && (i == n / 2 || i == n / 2 - 1)));
+                }
+            }
+            alle
+        };
+        let zaun: Vec<&Bau> = self.bauten.iter().filter(|b| matches!(b.art, Acker | Weide)).collect();
+        let mut ohne = std::collections::HashMap::new();
+        for a in &zaun {
+            // Only a finished fence can stand in for another.
+            let nachbarn: Vec<&&Bau> = zaun.iter().filter(|b| b.fertig() && (b.art == Weide, a.id) > (a.art == Weide, b.id) && abstand(a.ort, b.ort) < 24.).collect();
+            let mut weg = 0;
+            for (k, (p, aus, tor)) in felder(a).into_iter().enumerate() {
+                let (s, c) = a.dreh.sin_cos();
+                let welt = |v: Ort| [v[0] * c + v[1] * s, v[1] * c - v[0] * s];
+                let (q, blick) = (welt(p), welt(aus));
+                let q = [a.ort[0] + q[0], a.ort[1] + q[1]];
+                let steht = nachbarn.iter().any(|b| {
+                    let (s, c) = b.dreh.sin_cos();
+                    let hin = |v: Ort| [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
+                    let (r, blick) = (hin([q[0] - b.ort[0], q[1] - b.ort[1]]), hin(blick));
+                    felder(b).into_iter().any(|(f, aus, tor)| {
+                        let (x, z) = (r[0] - f[0], r[1] - f[1]);
+                        let (quer, laengs) = (x * aus[0] + z * aus[1], x * aus[1] - z * aus[0]);
+                        !tor && aus[0] * blick[0] + aus[1] * blick[1] < -0.95 && (-0.3..1.1).contains(&quer) && laengs.abs() < 1.05
+                    })
+                });
+                weg |= u32::from(!tor && steht) << k;
+            }
+            if weg != 0 {
+                ohne.insert(a.id, weg);
+            }
+        }
+        ohne
+    }
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
         let platz = b.stapel(w)?;
@@ -564,6 +727,10 @@ impl Welt {
         // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
         let flach = |a: Art| matches!(a, Acker | Weide | Weg | Marktplatz);
         if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32 * 1.1, 4.3]), 1.4))) {
+            return Err(Nein::Belegt);
+        }
+        // Roofs keep clear of each other, and of the walk along the wall.
+        if !art.reihe() && nahe.iter().any(|b| b.dach_zu_nah(&probe)) {
             return Err(Nein::Belegt);
         }
         // Carts turn before the castle gate.
@@ -781,14 +948,25 @@ impl Welt {
                 let dreh = b.dreh + k as f32 * viertel;
                 let nach = if k % 2 == 0 { m[1] } else { m[0] } / 2.;
                 // The door side stays free; what leans there stands beside the door.
-                let seite = if k == 0 { m[0] / 2. - w / 2. + w } else { 0. };
-                let weit = nach + t / 2. + if art == Fischer { 1.5 } else { 0.6 };
+                let (u, v) = (b.art.traufe().unwrap_or_default(), art.traufe().unwrap_or_default());
+                // Roof to roof with a hand between them, never one in the other.
+                let raum = |u: f32, v: f32| (u + v + 0.1).max(0.6);
+                let hinten = [u[3], u[1], u[2], u[0]][k];
+                let versuche: [Ort; 7] = if k == 0 {
+                    let x = m[0] / 2. + w / 2. + raum(u[1], v[0]);
+                    let y = m[0] / 2. + w / 2. + raum(u[0], v[1]);
+                    [[x, 0.6], [-y, 0.6], [x, -1.2], [-y, -1.2], [x, 2.], [-y, 2.], [x, -3.]]
+                } else {
+                    let r = raum(hinten, v[2]);
+                    [[0., r], [1.6, r], [-1.6, r], [3.2, r], [-3.2, r], [0., r + 1.2], [1.6, r + 1.2]]
+                };
                 let (s, c) = dreh.sin_cos();
-                let ort = [b.ort[0] + s * weit + c * seite, b.ort[1] + c * weit - s * seite];
                 // Its own door looks away from the house it leans on.
-                if self.pruefe(art, ort, dreh) == Ok(Some(b.id)) {
-                    aus.push((ort, dreh));
-                }
+                let gut = versuche.into_iter().map(|[seite, raum]| (seite, nach + t / 2. + raum)).find_map(|(seite, weit)| {
+                    let ort = [b.ort[0] + s * weit + c * seite, b.ort[1] + c * weit - s * seite];
+                    (self.pruefe(art, ort, dreh) == Ok(Some(b.id))).then_some((ort, dreh))
+                });
+                aus.extend(gut);
             }
         }
         aus
@@ -1052,7 +1230,7 @@ impl Welt {
     }
     /// Trees that still stand on this plot.
     pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
-        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.im_weg_steht(t.ort)).map(|x| x.0)
+        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.baum_stoert(t)).map(|x| x.0)
     }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {

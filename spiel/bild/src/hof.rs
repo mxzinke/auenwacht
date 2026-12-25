@@ -203,7 +203,14 @@ impl Hoefe {
             }
         }
         // Who is still on the way has no cross yet.
-        let zu = welt.graeber.iter().filter(|g| !g.offen).count();
+        let alter = |g: &regeln::welt::Grab| match welt.tag().saturating_sub(g.tag) {
+            0..3 => 0u8,
+            3..7 => 1,
+            7..12 => 2,
+            _ => 3,
+        };
+        // It is all made anew when one of the mounds has got a little greener.
+        let zu = welt.graeber.iter().filter(|g| !g.offen).map(|g| 4 + alter(g) as usize).sum::<usize>();
         if self.graeber.as_ref().map_or(0, |g| g.0) != zu {
             if let Some((_, mut k)) = self.graeber.take() {
                 k.queue_free();
@@ -213,6 +220,14 @@ impl Hoefe {
                 let t = lage(g.ort, welt.land.y(g.ort) - 0.03 * (i % 3) as f32, welt.bauten[0].dreh + 0.08 * ((i * 7 % 5) as f32 - 2.));
                 let b = self.stueck(Zier::Grabkreuz, i as u64);
                 dazu(&mut n, &b.nah, t);
+                // The mound lies on the slope as it is.
+                let von: Vec<usize> = n.iter().map(|x: &Netz| x.ort.len()).collect();
+                dazu(&mut n, &zimmerei::grabhuegel(alter(g), i as u64).nah, t);
+                for (k, x) in n.iter_mut().enumerate() {
+                    for p in &mut x.ort[von.get(k).copied().unwrap_or(0)..] {
+                        p[1] += welt.land.y([p[0], p[2]]) - t.origin.y;
+                    }
+                }
             }
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(&n, stoffe));
@@ -476,11 +491,8 @@ impl Hoefe {
                 let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
                 let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
                 for i in 0..n {
-                    // Long goods lie along the cart; the trunk is modelled along its length already.
+                    // Long goods lie along the cart.
                     let mut q = laengs * in_reihe(traegt.unwrap().0, i as usize);
-                    if ware == Some(regeln::Ware::Stamm) {
-                        q = q * laengs.affine_inverse() * Transform3D::new(Basis::IDENTITY, Vector3::new(0., 0.12, 0.29));
-                    }
                     let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
                     q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
                     k.ladung.set_instance_transform(i, q);

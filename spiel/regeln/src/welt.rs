@@ -725,9 +725,9 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
-    /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
+    /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && (h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) || h.art == Tor && h.im_weg_steht(b.ort)))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) })).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -753,6 +753,29 @@ impl Welt {
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
         self.gelaende_neu = true;
     }
+    /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
+    fn lager_lichten(&mut self) {
+        let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
+        if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_)))) {
+            // Somebody has a tree in mind, by its number. Next time.
+            return;
+        }
+        let vorher = self.land.baeume.len();
+        self.land.baeume.retain(|t| !lager.iter().any(|&l| abstand(t.ort, l) < crate::land::LAGERPLATZ));
+        if self.land.baeume.len() != vorher {
+            self.stuempfe = self.land.baeume.iter().enumerate().filter_map(|(i, b)| b.gefaellt.map(|_| i)).collect();
+        }
+    }
+    /// Older saves have graves in the middle of a boulder.
+    fn graeber_umbetten(&mut self) {
+        for i in 0..self.graeber.len() {
+            if !self.graeber[i].offen && self.land.ist_fels(self.graeber[i].ort)
+                && let Some(o) = self.grabplatz()
+            {
+                self.graeber[i].ort = o;
+            }
+        }
+    }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
         let faellig = std::mem::replace(&mut self.gelaende_neu, true);
@@ -767,7 +790,9 @@ impl Welt {
             self.merke(&plan, 1);
         }
         self.stuempfe_weg();
+        self.lager_lichten();
         self.land.baeche();
+        self.graeber_umbetten();
         self.land.eis_neu();
         self.land.strassen_nachtragen();
         let gemerkt = std::mem::take(&mut self.karte.kosten);
