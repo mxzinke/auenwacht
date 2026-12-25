@@ -320,8 +320,9 @@ fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
             let l = abstand(o, w).max(0.01);
             let (s, c) = ((o[0] - w[0]) / l, (o[1] - w[1]) / l);
             v[0].1 = 0.4;
-            // Nobody steps over the taut rope.
-            v[7] = ([0, 1].map(|k| (m.ort[k] + o[k] + 1.3 * [s, c][k]) / 2.), 0.15);
+            // Nobody steps over the taut rope. Whoever let go of it left none between himself and the ox.
+            let kopf = [0, 1].map(|k| o[k] + 1.3 * [s, c][k]);
+            v[7] = (if abstand(kopf, m.ort) < STRICK + 1. { [0, 1].map(|k| (m.ort[k] + kopf[k]) / 2.) } else { kopf }, 0.15);
             for (p, (q, l, r)) in v[1..].iter_mut().zip([(o, 1.3, 0.35), (o, 0.5, 0.5), (o, -0.5, 0.55), (w, 0.3, 0.7), (w, -0.7, 0.9), (w, -1.6, 0.9)]) {
                 *p = ([q[0] + l * s, q[1] + l * c], r)
             }

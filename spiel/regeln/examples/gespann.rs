@@ -23,6 +23,10 @@ fn main() {
                 println!("nach {:.0} s, {:.2} Uhr: {} am {} {} {z:.1?}", w.zeit - ab, w.stunde(), m.id, b.art.name(), b.id);
             }
             if let Some((was, o, tief)) = w.gespann_steckt(m) {
+                // WER=ID: the story of one of them.
+                if std::env::var("WER").is_ok_and(|x| x == m.id.to_string()) {
+                    println!("{:.1} s {was} {tief:.2} bei {o:.1?}: {:.1?} Blick {:.2} {:?} {:?} {:.1?}", w.zeit - ab, m.ort, m.blick, m.haltung, m.plan.iter().take(4).collect::<Vec<_>>(), m.zug);
+                }
                 let k = format!("{:?} in {was}", m.fuhre);
                 *zaehlt.entry(k.clone()).or_default() += 1;
                 let e = orte.entry((k, [o[0] as i32 / 3 * 3, o[1] as i32 / 3 * 3])).or_insert((0, 0., w.zeit, String::new()));
@@ -37,6 +41,6 @@ fn main() {
     let mut v: Vec<_> = orte.into_iter().collect();
     v.sort_by_key(|x| std::cmp::Reverse(x.1.0));
     for (k, (n, tief, wann, wer)) in v.into_iter().take(14) {
-        println!("{n:>4} mal, {tief:.2} m tief, {k:?} zuerst Tag {:.2} {wer}", wann / TAG as f64);
+        println!("{n:>4} mal, {tief:.2} m tief, {k:?} zuerst nach {:.0} s {wer}", wann - ab);
     }
 }

@@ -276,3 +276,18 @@ fn der_ochsenkarren_faehrt_nicht_durch_den_zaun() {
     assert!(w.leute[0].plan.len() < 2 && fuhr > 200, "das Gespann kommt nicht an: {:?}", w.leute[0].plan);
     assert!(tief < 0.3, "{tief:.2} m im Zaun");
 }
+
+/// Whoever let go of the rope leaves no team lying halfway between himself and his ox.
+#[test]
+fn ohne_seil_liegt_nichts_dazwischen() {
+    let mut w = Welt::neu(1);
+    let frei = |w: &Welt, o: Ort| (0..169).all(|k| w.karte_frei([o[0] + (k % 13) as f32 * 2. - 12., o[1] + (k / 13) as f32 * 2. - 12.]));
+    let o = (0..4000).map(|k| (k as f32 * 2.399, 20. + (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| frei(&w, o)).unwrap();
+    w.stelle_hin(Art::Wohnhaus, o, 0.);
+    w.schritt();
+    let m = &mut w.leute[0];
+    (m.ort, m.drin, m.fuhre) = ([o[0] - 8., o[1]], None, Fuhre::Ochse);
+    // Looking away from him, its shoulder 1.3 m further on: the middle lies in the living room.
+    m.zug = Some([[o[0] + 8., o[1]], [o[0] + 10.2, o[1]]]);
+    assert_eq!(w.gespann_steckt(&w.leute[0]), None);
+}
