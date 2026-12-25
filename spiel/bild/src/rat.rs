@@ -2,7 +2,7 @@
 use crate::platzsuche::{Frage, orte};
 use crate::tafel::{Blatt, Modus, Wahl, Wunsch, schluessel};
 use crate::texte;
-use regeln::bauen::{Betrieb, Lage, Weise};
+use regeln::bauen::{Bau, Betrieb, Lage, Weise};
 use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
@@ -32,15 +32,9 @@ pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
         return (da(ein), da(aus));
     }
     match b.art.weise() {
-        Weise::Wald => (false, matches!(w, Stamm | Brennholz)),
-        Weise::Angeln => (false, w == Fisch),
-        Weise::Acker => (false, w == Korn),
-        Weise::Weide => (false, w == Wolle),
-        Weise::Bruch => (false, w == Stein),
-        Weise::Stollen => (false, b.schatz == Some(w)),
         Weise::Ausschank => (w == Bier, false),
         Weise::Wache => (w == Waffen, false),
-        _ => (false, false),
+        _ => (false, b.macht(w)),
     }
 }
 /// Not the same joke every day.
@@ -309,6 +303,30 @@ fn mehr_holz(welt: &Welt) -> Option<Rat> {
     let art = if hat_platz(welt, Art::Holzfaeller) { Art::Holzfaeller } else { Art::Forsthuette };
     Some(Rat { text, warum: warenbild(Ware::Stamm), ..neubau(art, false) })
 }
+/// A bench drowns in its own goods because nobody carries them away: a cart, whoever pulls it, or a store beside it.
+fn stau(welt: &Welt) -> Option<Rat> {
+    use Art::*;
+    let voll = |b: &&Bau| b.fertig() && !b.abriss && !matches!(b.art, Lager | Burg | Wachturm | Karrenschuppen | Ochsenstall) && welt.lage(b.id) == Lage::Voll;
+    let lager: Vec<_> = welt.bauten.iter().filter(|b| b.art.lager() && b.fertig()).collect();
+    let weit = |b: &Bau| lager.iter().map(|l| regeln::abstand(l.ort, b.ort)).fold(f32::MAX, f32::min);
+    let b = welt.bauten.iter().filter(voll).max_by(|a, b| weit(a).total_cmp(&weit(b)))?;
+    let (n, m) = (b.art.name(), weit(b));
+    let rat = |worte: &[&str], r: Rat| Some(Rat { text: heute(welt, worte).replace("{n}", n).replace("{m}", &format!("{:.0}", (m / 5.).round() * 5.)), warum: hausbild(b.art), ..r });
+    let schuppen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Karrenschuppen).collect();
+    if m > 40. {
+        if let Some(r) = schritt(welt, Karrenschuppen) {
+            return rat(&["{n} ist voll bis unters Dach, und bis zum Lager sind es {m} Meter. Zu Fuß trägt einer genau einen Stein. Und einen Groll. Bau einen Karrenschuppen!", "{n}: Da liegt alles, was wir brauchen. Leider liegt es dort. Ein Karren nimmt vier Stück auf einmal!"], r);
+        }
+        if let Some(k) = schuppen.iter().find(|k| k.fertig() && welt.lage(k.id) == Lage::KeineHand) {
+            return rat(&["{n} quillt über, und der Karren steht im Schuppen. Allein fährt er nur bergab. Setz jemanden davor!"], Rat { was: ("lage", "keinehand".into()), art: None, tu: Wunsch::Wahl(Wahl::Bau(k.id)), ..neubau(Karrenschuppen, false) });
+        }
+    }
+    // One on the way is enough of an answer.
+    if schuppen.iter().any(|b| !b.fertig()) || welt.bauten.iter().any(|b| b.art == Lager && !b.fertig()) || !welt.erlaubt(Lager) || !hat_platz(welt, Lager) {
+        return None;
+    }
+    rat(&["{n} ist voll. Die arbeiten nicht mehr, die stapeln nur noch. Ein Lager gleich daneben, und es geht weiter!", "In {n} kommt keiner mehr an die Werkbank, da steht die Ware von gestern. Bau ein Lager in die Nähe!"], neubau(Lager, false))
+}
 /// Wood for the winter, while there is still time to split it.
 fn winterholz(welt: &Welt) -> Option<Rat> {
     use regeln::not::Vorsorge::*;
@@ -465,6 +483,9 @@ fn naechster(welt: &Welt) -> Rat {
         }
     }
     if let Some(r) = mehr_holz(welt) {
+        return r;
+    }
+    if let Some(r) = stau(welt) {
         return r;
     }
     let neu = REIHE[welt.offen.min(REIHE.len() - 1)];

@@ -145,7 +145,8 @@ impl Welt {
     /// Whoever arrives at the store with something to do there takes a free place along its front, straight on and not across the others.
     /// While all are taken one waits where one is.
     pub(crate) fn an_die_rampe(&self, m: &mut Mensch) {
-        if m.fuhre != Fuhre::Hand || m.drin.is_some() {
+        // Raiders do not queue.
+        if m.fuhre != Fuhre::Hand || m.drin.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) {
             return;
         }
         let Some(b) = self.ladung_am_lager(m.plan.iter()) else { return };

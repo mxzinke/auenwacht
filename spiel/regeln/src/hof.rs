@@ -1,7 +1,9 @@
 //! What stands around the houses: fences, sheds, wood stacks, the well.
 //! It is in the way like everything else, so the rules know it.
-use crate::bauen::{Art, Art::*, Bau};
+use crate::bauen::{ALLES, Art, Art::*, Bau};
+use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Land, N, Ort, Welt, abstand};
+use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Zeug {
@@ -123,12 +125,88 @@ impl Welt {
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
-    /// Everything that would like to stand around a finished house.
+    /// Everything that stands around a finished house.
+    pub fn hof(&self, b: &Bau) -> Vec<Stueck> {
+        if b.fertig() { self.hof_soll(b) } else { vec![] }
+    }
+    /// How much of the yard is there, the piece somebody works on in parts, and of how many. The garden is the last one.
+    pub fn hof_stand(&self, b: &Bau) -> (f32, usize) {
+        let n = self.hof_soll(b).len() + (b.art == Wohnhaus) as usize;
+        if b.hof_steht == ALLES && !b.abriss {
+            return (n as f32, n);
+        }
+        let da = (b.hof_steht as usize).min(n) as f32;
+        let teil = |m: &crate::leute::Mensch| match m.plan.front() {
+            Some(Tun::Tu(h, dauer, Wirkung::Hof(id, auf))) if *id == b.id && m.haltung == *h => {
+                let t = (m.seit / dauer.max(0.1)).clamp(0., 1.);
+                Some(if *auf { t } else { -t })
+            }
+            _ => None,
+        };
+        ((da + self.leute.iter().find_map(teil).unwrap_or(0.)).clamp(0., n as f32), n)
+    }
+    /// How much of the garden is dug.
+    pub fn beet(&self, b: &Bau) -> f32 {
+        if b.art != Wohnhaus || b.fortschritt < 1. && !b.abriss {
+            return 0.;
+        }
+        let (da, n) = self.hof_stand(b);
+        (da + 1. - n as f32).clamp(0., 1.)
+    }
+    /// Who has built a house sets up the fence as well, and digs the garden. Before a house goes, its yard is cleared.
+    pub(crate) fn hof_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>, eigen: Option<u32>) -> bool {
+        let dran = |x: &Mensch, id: u32| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(i, _)) if *i == id));
+        let offen = |b: &&Bau| {
+            let zu_tun = if b.abriss { b.hof_steht > 0 } else { b.fertig() && b.hof_steht != ALLES };
+            zu_tun && b.wehr.is_none() && b.art != Weg && eigen.is_none_or(|e| e == b.id) && !self.leute.iter().any(|x| dran(x, b.id))
+        };
+        let Some(b) = self.bauten.iter().filter(offen).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) else { return false };
+        let (id, auf) = (b.id, !b.abriss);
+        let v = self.hof_soll(b);
+        let n = v.len() + (b.art == Wohnhaus) as usize;
+        let da = (b.hof_steht as usize).min(n);
+        if da == if auf { n } else { 0 } {
+            self.bau_mut(id).unwrap().hof_steht = if auf { ALLES } else { 0 };
+            return false;
+        }
+        let k = if auf { da } else { da - 1 };
+        let (orte, ziel, was) = match v.get(k) {
+            Some(s) => {
+                let r = s.was.mass()[1] / 2. + 0.55;
+                (vec![s.welt([0., r]), s.welt([0., -r]), s.welt([0.6, r + 0.3]), s.welt([-0.6, -r - 0.3])], s.ort, if auf { Haltung::Haemmern } else { Haltung::Heben })
+            }
+            None => (vec![b.garten([0.1, 0.2]), b.garten([-0.1, -0.2]), b.garten([0., 0.4])], b.garten([0., 0.]), Haltung::Graben),
+        };
+        let dauer = if !auf {
+            2.
+        } else if was == Haltung::Graben {
+            14.
+        } else {
+            5.
+        };
+        let Some(o) = orte.into_iter().find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else {
+            // Hemmed in on all sides: then it is done from the next place, and nobody waits for it.
+            self.hof_getan(id, auf);
+            return false;
+        };
+        p.push_back(Tun::Geh(o));
+        p.push_back(Tun::Schau(ziel));
+        p.push_back(Tun::Tu(was, dauer, Wirkung::Hof(id, auf)));
+        true
+    }
+    pub(crate) fn hof_getan(&mut self, id: u32, auf: bool) {
+        let Some(n) = self.bau(id).map(|b| self.hof_stand(b).1) else { return };
+        let b = self.bau_mut(id).unwrap();
+        let da = (b.hof_steht as usize).min(n);
+        b.hof_steht = match auf {
+            true if da + 1 >= n => ALLES,
+            true => da as u8 + 1,
+            false => da.saturating_sub(1) as u8,
+        };
+    }
+    /// Everything that would like to stand around a house.
     fn hof_roh(b: &Bau) -> Vec<Stueck> {
         let mut v = vec![];
-        if !b.fertig() {
-            return v;
-        }
         let m = b.art.plan().mass;
         let (w, t) = (m[0] / 2., m[1] / 2.);
         // The side without a garden.
@@ -228,8 +306,8 @@ impl Welt {
                         && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
             })
     }
-    /// Everything that stands around a finished house.
-    pub fn hof(&self, b: &Bau) -> Vec<Stueck> {
+    /// The same, whether the house is finished or about to go.
+    pub fn hof_soll(&self, b: &Bau) -> Vec<Stueck> {
         let mut v = Self::hof_roh(b);
         // Only what is near can be in the way.
         let mut rand = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
@@ -258,7 +336,7 @@ impl Welt {
     }
     /// The fences of its garden of which this is true. Asking that first is cheap, whether they stand is not.
     pub(crate) fn gartenzaun<'a>(&'a self, b: &'a Bau, nah: impl Fn(&Stueck) -> bool + 'a) -> impl Iterator<Item = Stueck> + 'a {
-        let v = if b.art == Wohnhaus { Self::hof_roh(b) } else { vec![] };
+        let v = if b.art == Wohnhaus && b.fertig() { Self::hof_roh(b) } else { vec![] };
         v.into_iter().filter(move |s| matches!(s.was, Flechtzaun | Lattenzaun) && nah(s) && self.steht_frei(b, s, self.bauten.iter()))
     }
     /// The nearest free seat on a bench, and the way it faces.

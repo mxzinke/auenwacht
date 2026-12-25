@@ -182,7 +182,8 @@ impl Welt {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            .filter(|m| m.tauglich() && !szene(m.id) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            // Who is on the way to help in a story is not free for the next errand.
+            .filter(|m| m.tauglich() && !szene(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -892,7 +893,10 @@ impl Welt {
                     self.danke(h, 0.2);
                 }
                 self.ausgang(v.was, v.name, if nass { 0 } else { 1 }, v.ort);
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(if nass { Haltung::Frieren } else { Haltung::Strecken }, if nass { 9. } else { 3.7 }, Wirkung::Nichts)]);
+                // The water itself has already brought the sleeper to their feet.
+                if !nass {
+                    self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts)]);
+                }
             }
             Sache::Schlafwandler | Sache::Nachtsuche => {
                 self.danke_mensch(v.mensch, 0.5);

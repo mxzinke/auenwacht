@@ -581,7 +581,7 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     continue;
                 }
                 let (beet, kies) = match f.art {
-                    Belag::Acker { .. } | Belag::Beet { .. } => (255, 0),
+                    Belag::Acker | Belag::Beet => (255, 0),
                     Belag::Bruch => (0, 255),
                     Belag::Weide | Belag::Grab => (0, 0),
                     Belag::Markt => (0, 75),

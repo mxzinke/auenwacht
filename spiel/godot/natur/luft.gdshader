@@ -46,11 +46,11 @@ void vertex() {
         p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
         farbe=vec4(.76,.19+.35*k,.019,fern*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
     } else if (art==2) {
-        float t=clamp((MODEL_MATRIX[0].x-k*.38)*.86,0.,1.);
-        p.y+=t*(.86+k);
-        p.xz+=wind*t*.45;
-        p+=(rechts*uv.x+hoch*uv.y)*(.24+t*1.86);
-        farbe=vec4(.76,.5,.28,sin(t*3.14159)*.32);
+        float t=clamp((MODEL_MATRIX[0].x-k*.16)*1.35,0.,1.);
+        p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*.7+wind*t*.3;
+        p.y+=.05+t*(.12+.34*k);
+        p+=(rechts*uv.x+hoch*uv.y)*(.12+t*.55);
+        farbe=vec4(.72,.60,.42,smoothstep(0.,.08,t)*(1.-t)*(1.-t)*.20);
     } else if(art==3){
         float t=clamp((MODEL_MATRIX[0].x-.12-k*.24)*.95,0.,1.);
         vec3 richtung=vec3(cos(k*56.),0.,sin(k*56.));

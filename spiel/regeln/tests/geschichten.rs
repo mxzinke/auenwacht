@@ -591,6 +591,8 @@ fn ein_fest_nimmt_keinem_seine_geschichte() {
         w.schritt();
     }
     let wer = w.vorfall.as_ref().unwrap().mensch;
+    // This answer costs a thaler, and the village may just have spent its last.
+    w.taler += 5;
     w.befehl(Befehl::Entscheide(1)).unwrap();
     w.feier = None;
     w.feste(fest::Anlass::Rang);

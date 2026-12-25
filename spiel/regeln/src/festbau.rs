@@ -293,6 +293,10 @@ impl Welt {
         if !frueh || !wach || self.alarm() || m.krank || self.bedroht(m.ort, 14.).is_some() {
             return false;
         }
+        // Once the feast is on, flute and juggler play, and the others drive in the nails.
+        if self.fest > 0. && !f.raeumt && m.festlast.is_none() && self.spielleute_mit(Some(m)).contains(&Some(m.id)) {
+            return false;
+        }
         let ab = f.raeumt;
         let mit_leiter = m.festlast == Some(Leiter);
         let leitern = |k: usize| self.dabei(f.id, k, |w| matches!(w, Wirkung::Festleiter(..)));
