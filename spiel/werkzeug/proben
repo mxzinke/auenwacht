@@ -23,6 +23,11 @@ esac
 export RUSTC_BOOTSTRAP=1
 cd regeln && SAG=8 "$hier/dran" probe bash -c 'gut=0; for p in $0; do case $p in /*) ;; *) p=../$p;; esac; "$p" -Z unstable-options --report-time "$@" || gut=1; done; exit $gut' "$programme" --test-threads="${KERNE:-4}" "${wahl[@]}" > "$T" 2>&1; gut=$?
 grep -E "FAILED|panicked|^test result|^error" -A${ZEILEN:-3} "$T" | grep -v "^--\|^$\|RUST_BACKTRACE"
+# Auf dem Leihserver auch der Vogt: Wer nur auf ihn hört, sitzt nirgends fest (bild, folgsam.rs).
+if [ "$1" = voll ] && [ "${KERNE:-4}" -gt 8 ]; then
+  (cd .. && cargo test -q --profile proben -p bild --lib) > "$T" 2>&1 || gut=1
+  grep -E "FAILED|panicked|^test result|^error" -A3 "$T" | grep -v "^--\|^$\|RUST_BACKTRACE"
+fi
 [ "$1" = zeiten ] && grep -oE "^test .* <[0-9.]+s>" "$T" | sed -E 's/^test (.*) \.\.\. .*<([0-9.]+)s>/\2 \1/' | sort -rn
 echo "gebaut nach $gebaut s, fertig nach $(($(date +%s) - seit)) s"
 exit $gut
