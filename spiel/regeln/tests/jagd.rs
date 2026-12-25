@@ -1,5 +1,5 @@
 //! A thief, a dog, two lanterns: from the first bark to the broom.
-use regeln::leute::Rolle;
+use regeln::leute::{Haltung, Rolle, Tun};
 use regeln::welt::Was;
 use regeln::*;
 
@@ -97,4 +97,34 @@ fn der_dieb_wird_gejagt() {
     assert!(n(&von_selbst) >= 2 && n(&geschickt) >= n(&von_selbst) && n(&geschickt) < 12);
     assert!(von_selbst.iter().chain(&geschickt).any(|j| j.versteckt));
     assert!(geschickt.iter().all(|j| !j.gestellt || j.fegt), "ohne Besen kommt keiner davon");
+}
+#[test]
+fn erst_der_dieb_dann_die_suppe() {
+    let mut w = Welt::neu(3);
+    w.ohne_vorfaelle = true;
+    let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(4).collect();
+    w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));
+    while w.stunde() < 22.9 {
+        w.schritt();
+    }
+    // Late home, and supper still to come.
+    let mut v = serde_json::from_str::<serde_json::Value>(&w.speichern()).unwrap();
+    for m in v["leute"].as_array_mut().unwrap().iter_mut().filter(|m| ids.contains(&(m["id"].as_u64().unwrap() as u32))) {
+        m["tagwerk"]["abend"] = false.into();
+        (m["drin"], m["haltung"], m["plan"]) = (serde_json::Value::Null, "Stehen".into(), serde_json::json!([]));
+    }
+    let mut w = Welt::laden(&v.to_string()).unwrap();
+    w.vorhaben = Some(nacht::Vorhaben { start: w.versteck(), koepfe: 0, frueh: false });
+    while !w.meldungen.iter().any(|m| matches!(m.was, Was::Schleicher)) {
+        w.schritt();
+    }
+    let dieb = w.leute.iter().find(|m| w.ist_dieb(m)).unwrap().id;
+    _ = w.befehl(Befehl::Stellen(dieb));
+    for _ in 0..30 {
+        w.schritt();
+    }
+    let los: Vec<_> = w.dorf().filter(|m| m.ziel == Some(dieb)).map(|m| (m.haltung, m.plan.clone())).collect();
+    assert!(!los.is_empty() && los.iter().all(|x| matches!(x.0, Haltung::Rennen | Haltung::Gehen | Haltung::Suchen | Haltung::Rufen)), "{los:?}");
+    assert!(w.dorf().filter(|m| m.ziel == Some(dieb)).all(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Essen, ..)))), "sie gehen erst essen");
 }

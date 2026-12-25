@@ -1461,7 +1461,7 @@ impl Welt {
             m.posten = None;
         }
         // An order goes before supper.
-        if wache && (h < 11. || m.marsch || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
+        if wache && (h < 11. || m.marsch || m.ziel.is_some() || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
             return p;
         }
         if self.fruehschicht(m, &mut p) {
