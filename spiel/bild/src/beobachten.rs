@@ -39,6 +39,8 @@ pub struct Beobachter {
     pub noch: f32,
     /// The camera keeps to its side.
     pub bleibt: bool,
+    /// The camera stands still until one of the things is carried off, and nobody's feet are measured.
+    pub steht: bool,
     alle: f32,
     rest: f32,
     zeit: f32,
@@ -60,6 +62,9 @@ impl Beobachter {
     }
     /// Before anything moves: the figures stand as they were drawn.
     pub fn messen(&mut self, welt: &Welt, leute: &Leute, dt: f32) {
+        if self.steht {
+            return;
+        }
         for m in &welt.leute {
             let e = self.mess.entry(m.id).or_insert(Mess { tief: [0.06; 2], clip_seit: 9., ..Default::default() });
             let Some(g) = leute.glieder(m.id).filter(|_| m.tot.is_none()) else {
@@ -162,7 +167,10 @@ impl Beobachter {
     }
     fn ablegen(&mut self) {
         if let Some(b) = self.bogen.take() {
-            b.save_png(&format!("{}-{}.png", self.aus, self.blatt));
+            let hoch = (self.n + SPALTEN - 1) / SPALTEN * (FELD.y + 2);
+            if let Some(b) = b.get_region(Rect2i::new(Vector2i::ZERO, Vector2i::new(b.get_width(), hoch))) {
+                b.save_png(&format!("{}-{}.png", self.aus, self.blatt));
+            }
         }
         (self.n, self.blatt) = (0, self.blatt + 1);
     }

@@ -2,6 +2,7 @@
 use crate::bauen::{Art::*, Weise};
 use crate::kampf::Bande;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::requisit::{Akt, besetzung};
 use crate::welt::{Haushalt, Was};
 use crate::wunsch::Rang;
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -233,6 +234,9 @@ impl Welt {
             return self.nachtleben_sekunde(&v);
         }
         let vorbei = self.zeit > v.bis;
+        if v.stand == Stand::Kommt && !vorbei && !self.requisiten_da(&v) {
+            return;
+        }
         match (v.was, v.stand) {
             (Sache::Fremder(_) | Sache::Nachbar | Sache::Herold, Stand::Kommt) => {
                 // In the young village they call from afar: there is no crowd yet to call over.
@@ -485,11 +489,22 @@ impl Welt {
         // Asked for by name it may be told again.
         let frei = self.fassungen(was);
         let fassung = if frei.is_empty() { self.akte(was.nummer()).map_or(0, |a| (a.fassung + 1) % was.fassungen()) } else { frei[self.zufall.unter(frei.len())] };
+        self.beginne_als(was, fassung)
+    }
+    /// The same in these words.
+    pub fn beginne_als(&mut self, was: Sache, fassung: u8) -> bool {
+        if self.vorfall.is_some() {
+            return false;
+        }
         let Some(mut v) = self.besetze(was) else { return false };
         v.fassung = fassung;
         if was == Sache::Raschelt {
             // Marten, hedgehog, wind.
             v.zahl = [0, 1, 2, 0, 1][fassung as usize % 5];
+        }
+        if was == Sache::Zecher && fassung == 3 {
+            // This one has fallen in love with the well.
+            v.ort = self.wohin(v.mensch, None, v.ort, crate::klein::Wo::Brunnen).map_or(v.ort, |x| x.0);
         }
         self.naechste += 1;
         v.id = self.naechste;
@@ -497,6 +512,7 @@ impl Welt {
         if self.vorfaelle.len() > 40 {
             self.vorfaelle.remove(0);
         }
+        self.requisiten_kommen(&v);
         self.vorfall = Some(v);
         true
     }
@@ -723,7 +739,8 @@ impl Welt {
             (Sache::Klein(_), _) => self.klein_entscheide(&v, k),
             (Sache::Fremder(f), _) => {
                 self.ausgang(v.was, v.name, if f == Fremd::Gauner { 2 } else { 0 }, v.ort);
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts), Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]);
+                let spielt = if f == Fremd::Spielmann { vec![Tun::Tu(Haltung::Musizieren, 4., Wirkung::Alle(Haltung::Winken, 2.45)), Tun::Tu(Haltung::Musizieren, 4., Wirkung::Nichts)] } else { vec![] };
+                self.rufe(v.mensch, [spielt, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts), Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]].concat());
             }
             (Sache::Fund, _) => {
                 let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
@@ -732,7 +749,12 @@ impl Welt {
                 self.ausgang(v.was, v.name, taler, v.ort);
                 // The pot comes out of the ground, whoever gets it.
                 let danach = if k == 0 { Haltung::Verbeugen } else { Haltung::Jubeln };
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nichts), Tun::Tu(danach, 2.4, Wirkung::Nichts)]);
+                let mut plan = vec![Tun::Tu(Haltung::Heben, 1.2, Wirkung::Requisit(v.id, 1, Akt::Nimm)), Tun::Tu(danach, 2.4, Wirkung::Nichts)];
+                if k == 0 {
+                    let burg = &self.bauten[0];
+                    plan.extend([Tun::Geh(burg.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(burg.id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(v.id, 1, Akt::Fort))]);
+                }
+                self.rufe(v.mensch, plan);
             }
             (Sache::Wette, 2) => {
                 self.ausgang(v.was, v.name, -1, v.ort);
@@ -805,7 +827,8 @@ impl Welt {
                     self.rufe(v.mensch, vec![Tun::Tu(Haltung::Suchen, 200., Wirkung::Nichts)]);
                     let dort = [ort[0] + (neben[0] - ort[0]) * 2.6, ort[1] + (neben[1] - ort[1]) * 2.6];
                     let dort = if self.karte.frei(dort) { dort } else { neben };
-                    plan.extend([Tun::Geh(dort), Tun::Tu(Haltung::Suchen, 9., Wirkung::Nichts), Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts)]);
+                    let findet = if besetzung(v.was, v.fassung).is_empty() { Wirkung::Nichts } else { Wirkung::Requisit(v.id, 0, Akt::Kommt) };
+                    plan.extend([Tun::Geh(dort), Tun::Tu(Haltung::Suchen, 9., findet), Tun::Tu(Haltung::Staunen, if findet == Wirkung::Nichts { 2.5 } else { 7. }, Wirkung::Nichts)]);
                 }
                 plan.extend([Tun::Geh(neben), Tun::Schau(ort), Tun::Tu(Haltung::Winken, 1.6, Wirkung::Tat(v.id))]);
                 if let Some(id) = wer {
@@ -868,7 +891,7 @@ impl Welt {
                 let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
                 let wie = 1;
                 self.ausgang(v.was, v.name, wie, ort);
-                let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Nichts) };
+                let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Requisit(v.id, 0, Akt::Folgt)) };
                 self.rufe(v.mensch, vec![erst]);
             }
             _ => self.nachtleben_tat(&v),
