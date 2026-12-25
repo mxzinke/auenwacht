@@ -94,6 +94,9 @@ impl Aushang {
     pub fn nachlesen(&mut self) {
         self.nachlese = if self.nachlese.is_some() { None } else { Some(0.) };
     }
+    pub fn zu(&mut self) {
+        self.nachlese = None;
+    }
     pub fn liest(&self) -> bool {
         self.nachlese.is_some()
     }
@@ -200,7 +203,7 @@ impl Aushang {
             self.offen.remove(j);
         }
         self.male(w, welt);
-        self.male_liste(w, welt);
+        self.male_liste(w, welt, frei);
     }
     fn nimm(&mut self, m: &regeln::welt::Meldung, nah: bool) {
         let r = rang(&m.was);
@@ -256,18 +259,22 @@ impl Aushang {
         }
     }
     /// The last things that happened, for whoever has missed them.
-    fn male_liste(&mut self, w: &Werk, welt: &Welt) {
+    fn male_liste(&mut self, w: &Werk, welt: &Welt, frei: f32) {
         let auf = self.nachlese.is_some();
-        self.liste.setze(stempel(|h| (auf, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
+        // It never grows up into the steward. Longer news take two lines.
+        let passt = ((frei - 86.) / (28. + 17. * SCHRIFT.get())).clamp(3., 8.) as usize;
+        const ZEICHEN: usize = 34;
+        self.liste.setze(stempel(|h| (auf, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
             auf.then_some(())?;
-            let mut r = w.rahmen("tafel", 16.);
             let mut s = w.stapel(3);
             let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
+            let mut zeilen = 0;
             for m in welt.meldungen.iter().rev() {
                 if let Some((.., wort, _)) = texte::meldung(m, welt.ortsname())
-                    && da.len() < 8
+                    && zeilen + kurz(&wort).chars().count().div_ceil(ZEICHEN) <= passt
                     && !da.iter().any(|x| x.1 == wort)
                 {
+                    zeilen += kurz(&wort).chars().count().div_ceil(ZEICHEN);
                     da.push((m, wort));
                 }
             }
@@ -277,13 +284,16 @@ impl Aushang {
                 let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
                 z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 14, false));
                 z.add_child(&w.bild(bild(ordner, &name), 28., ""));
-                let mut l = w.text(&wort, 17, false);
+                let mut l = w.satz(kurz(&wort), 17, 250.);
                 if schlimm {
                     l.add_theme_color_override("font_color", SCHLECHT);
                 }
                 z.add_child(&l);
                 stumm(&z.clone().upcast());
                 let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
+                if kurz(&wort) != wort {
+                    b.hinweis(&umbrich(&wort));
+                }
                 for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
                     let mut f = StyleBoxFlat::new_gd();
                     f.set_bg_color(Color::from_rgba(1., 0.9, 0.65, hell));
@@ -292,10 +302,14 @@ impl Aushang {
                 }
                 s.add_child(&b);
             }
-            r.add_child(&s);
-            Some(r.upcast())
+            let (kopf, _) = w.kopfbrett("Was war los?", false, Some(Wunsch::Nachlese));
+            Some(w.mit_kopf(&kopf, &s.upcast(), 16., 0.).upcast())
         });
     }
+}
+/// In the list the first sentence is enough; the rest stands under the mouse.
+fn kurz(wort: &str) -> &str {
+    wort.find(['.', '!', '?']).filter(|&i| wort[i + 1..].starts_with(' ') && i > 12).map_or(wort, |i| &wort[..=i])
 }
 fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt::Tat> {
     welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.))
@@ -388,18 +402,19 @@ impl Werk {
         if z.frage == Some(GATE) {
             self.bittzeichen(welt, &mut r, wartende == 1);
         }
+        stumm(&r.clone().upcast());
         if let Some(x) = tat(welt, m) {
             // Why it was so easy stands right behind it.
-            let mut warum = vec![];
             for (ja, n, wort) in [(x.warum.voll, "vollesregal", texte::VOLL), (x.warum.dunkel, "dunkel", texte::DUNKEL), (x.warum.unbewacht, "unbewacht", texte::UNBEWACHT)] {
                 if ja {
-                    r.add_child(&self.bild(bild("grund", n), 34., ""));
-                    warum.push(wort);
+                    // Each sign speaks for itself; the click still belongs to the slip.
+                    let mut k = self.bild(bild("grund", n), 34., "");
+                    k.hinweis(&umbrich(wort));
+                    k.set_mouse_filter(MouseFilter::PASS);
+                    r.add_child(&k);
                 }
             }
-            b.set_tooltip_text(&umbrich(&warum.join("\n")));
         }
-        stumm(&r.clone().upcast());
         let rahmen = match z.rang {
             Rang::Gefahr => "schild_rot",
             Rang::Frage => "schild",
@@ -450,7 +465,7 @@ impl Werk {
             let mut b = Button::new_alloc();
             self.verdrahte(&mut b, "leer", hin(welt, m));
             merkt(&b, k, geklickt);
-            b.set_tooltip_text(&umbrich(&wort));
+            b.hinweis(&umbrich(&wort));
             for (art, hell) in [("normal", 0.), ("hover", 0.28), ("pressed", 0.45)] {
                 let mut f = StyleBoxFlat::new_gd();
                 f.set_bg_color(Color::from_rgba(1., 0.85, 0.5, hell));

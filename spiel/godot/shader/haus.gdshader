@@ -161,7 +161,7 @@ void fragment() {
 		EMISSION+=vec3(1.52,.62,.086)*tief*saum*(.17+.77*gegen*gegen)*(.24+.76*seite);
 	}
 	if (film>.01) {
-		float glanz=1.-abs(dot(NORMAL,VIEW));
+		float glanz=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
 		EMISSION+=vec3(.077,.125,.18)*film*glanz*glanz*(.13+.87*tageslicht);
 	}
 	AO = schatten * mix(.57,1.,sockel);
