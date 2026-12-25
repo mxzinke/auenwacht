@@ -77,7 +77,10 @@ impl Leute {
                 Some(_) => {}
                 None => {
                     if let Some(f) = self.figuren.get_mut(&m.id) {
-                        f.versatz.heim(m, dt);
+                        match uebt(m) {
+                            Some(puppe) => ueben(f, m, puppe, anteil, dt),
+                            None => f.versatz.heim(m, dt),
+                        }
                     }
                 }
             }
@@ -137,6 +140,18 @@ impl Leute {
             }
         }
     }
+}
+/// The straw man in front of whoever practises, once they stand there.
+fn uebt(m: &Mensch) -> Option<f32> {
+    (matches!(m.haltung, Haltung::Schlag | Haltung::Stehen) && super::uebt(m)).then_some(m.blick)
+}
+/// Straw does not hit back, but one steps in and out all the same.
+fn ueben(f: &mut Figur, m: &Mensch, blick: f32, anteil: f32, dt: f32) {
+    let v = &mut f.versatz;
+    v.zurueck += (2. * LAUERT - v.zurueck).clamp(-0.42 * dt, 0.42 * dt);
+    let tritt = if m.haltung == Haltung::Schlag { ausfall(m.seit + anteil * regeln::SCHRITT) } else { 0. };
+    v.ort = Vector3::new(blick.sin(), 0., blick.cos()) * (v.zurueck * (tritt - 1.));
+    v.dreh = 0.;
 }
 /// How much higher or lower the ground is there.
 pub(super) fn stufe(welt: &Welt, von: Ort, v: Vector3) -> f32 {

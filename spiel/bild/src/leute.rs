@@ -1190,7 +1190,7 @@ impl Leute {
                 0.94 + 0.12 * (m.id % 7) as f32 / 7.
             };
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
-            let am_karren = m.haltung == Haltung::Stehen && f.clip.ends_with("_kippen");
+            let am_karren = m.haltung == Haltung::Stehen && (f.clip.ends_with("_kippen") || uebt(m) && f.clip.ends_with("_stoss"));
             if am_karren && f.seit > 0. {
                 f.seit = 0.;
                 f.spieler.seek(0.);
@@ -1694,6 +1694,10 @@ fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
 fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
     Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(o[0], o[1], o[2]))
 }
+/// At the straw man the spear goes in point first, and the guard stands as in earnest.
+fn uebt(m: &Mensch) -> bool {
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung))) && !matches!(m.plan.front(), Some(Tun::Geh(_)))
+}
 /// What a hit is, for the ear and for the splinters.
 fn laut(m: &Mensch) -> &'static str {
     match m.haltung {
@@ -1706,6 +1710,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Graben => "spaten",
         Haltung::Eishacken => "eis",
         Haltung::Hinfallen => "plumps",
+        Haltung::Schlag if uebt(m) => "stroh",
         Haltung::Schlag => "hieb",
         Haltung::Schuss => "bogen",
         Haltung::Abwehr => "schild",
@@ -1847,7 +1852,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Some((w, _)) => warenbild(w),
         None => "",
     };
-    let kaempft = m.gegner.is_some();
+    let kaempft = m.gegner.is_some() || uebt(m);
     // Two who do the same do it differently.
     let zwei = m.id % 2 == 1;
     let name = match m.haltung {
@@ -1857,6 +1862,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
+        // Between two thrusts the spear stays levelled.
+        Stehen if uebt(m) => "stoss",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
         Stehen if wacht == Wacht::Spiess && !kaempft => ["wache_stehen_tag", "wache_stehen"][licht as usize],
         Schuss => "schuss",
@@ -1963,7 +1970,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Frieren => "frieren",
         Spielen => ["spielen", "huepfen"][zwei as usize],
         Abschlagen => "abschlagen",
-        Schlag if m.stich => "stoss",
+        Schlag if m.stich || uebt(m) => "stoss",
         Schlag => ["schlag", "schlag_2"][(folge / 2) as usize % 2],
         Abwehr => "abwehr",
         Getroffen => ["getroffen", "getroffen_2"][(folge / 2) as usize % 2],
