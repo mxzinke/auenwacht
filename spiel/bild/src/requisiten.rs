@@ -365,7 +365,7 @@ impl Requisiten {
         let rechts = m.haltung == Haltung::Essen || leute.links_voll(id);
         let s = if rechts { "r" } else { "l" };
         let (h, f) = (leute.knochen(id, &format!("hand_{s}"))?, leute.knochen(id, &format!("fingers_{s}"))?);
-        let faust = h.origin.lerp(f.origin, 1.15);
+        let faust = h.origin.lerp(f.origin, 1.33);
         let innen = auf * Vector3::new(if rechts { 0.025 } else { -0.025 }, 0., 0.);
         Some(Transform3D::new(auf, faust + innen) * in_der_hand(r.was))
     }

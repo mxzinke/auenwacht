@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from anliegen import ABSTAND
-from arbeit import KLOTZ, MEISSEL, NACHLEGEN
+from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SCHIEBER
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, ausruestung
@@ -395,6 +395,10 @@ def pruefen(pfad, infos, figuren, griff=None):
                     )
                 else:
                     treffer[name] = (ort[k], rot[k, :, 1])
+            if tat == "brechen":
+                k = np.searchsorted(t, c["treffer"][0])
+                spitze = ort[k] + rot[k] @ [0, 0.7, 0.27]
+                assert abs(spitze[2] - 1.06) < 0.04 and 0.45 < spitze[1] < 0.75, spitze
             if tat in ("fegen", "ruehren"):
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - 0.233 * rot[:, :, 1]).max())
@@ -408,13 +412,9 @@ def pruefen(pfad, infos, figuren, griff=None):
                         and abs(bahn[k, 2] - p[k, 38, 2]) < 0.027
                     )
                     assert -0.245 < bahn[k, 0] - p[k, 38, 0] < 0.012
-            if tat in ("einschiessen", "ausbacken"):
+            if tat in SCHIEBER:
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - 0.3 * rot[:, :, 1]).max())
-            if tat == "kneten":
-                hand = max(
-                    hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - 0.396 * rot[:, :, 0]).max()
-                )
             if tat == "saegen":
                 druck = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
                 hand = max(hand, laenge(druck - druck[0]).max())

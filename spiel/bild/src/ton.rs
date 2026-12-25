@@ -172,11 +172,9 @@ impl Ton {
             let laeuft = b.ruhe < 8.;
             let was: &[(&str, f32)] = match b.art {
                 Art::Muehle if laeuft => &[("grind", 0.35), ("creak", 0.3)],
-                Art::Schmiede if laeuft => &[("bellows", 0.4), ("quench", 0.25)],
                 Art::Backstube if laeuft => &[("dough", 0.3), ("oven", 0.35)],
                 Art::Braukeller if laeuft => &[("mash", 0.35), ("roll", 0.25)],
                 Art::Saege if laeuft => &[("frameSaw", 0.4)],
-                Art::Steinbruch if laeuft => &[("stoneCut", 0.5)],
                 Art::Stollen if laeuft => &[("ore", 0.35)],
                 Art::Weide => &[("sheep", 0.3), ("flockBell", 0.25)],
                 Art::Ochsenstall => &[("cow", 0.25)],
@@ -223,6 +221,11 @@ impl Ton {
                 "hammer" => ("hammer", 0.7),
                 "amboss" => ("anvil", 0.55),
                 "stein" => ("stone", 0.4),
+                "fels" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
+                "balg" => ("bellows", 0.45),
+                "zisch" => ("quench", 0.6),
+                "dreschen" => ("swipe", 0.35),
+                "kelle" => ("splash", 0.18),
                 "spaten" => ("coal", 0.25),
                 "eis" => ("stoneCut", 0.4),
                 "plumps" => ("thud", 0.35),

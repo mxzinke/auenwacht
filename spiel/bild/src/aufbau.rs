@@ -352,8 +352,7 @@ impl Aufbauten {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Aufbauten");
         eltern.add_child(&wurzel);
-        let f = flammenstoff();
-        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: f, takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
+        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: flammenstoff(), takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;

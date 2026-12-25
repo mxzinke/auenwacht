@@ -16,12 +16,23 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 for x in [-1., 1.] {
                     for j in 0..3 {
                         let q = p + V(x * 0.314, 0.296, j as f32 * 0.662 - 0.671);
-                        let h = w.los.zw(0.74, 1.11);
-                        if w.nah {
-                            w.pfahl(0.935, q, h * 0.717, 0.046);
-                            w.kranz(0.969, Pflanze, GRUEN, q, &[(0.244, h * 0.246), (0.115, h * 0.592), (0.205, h * 0.561), (0.077, h * 0.828), (0.127, h * 0.801), (0., h)], 9);
-                        } else {
-                            w.kranz(0.969, Pflanze, GRUEN, q, &[(0.22, 0.), (0., h)], 4);
+                        // The same young trees the forester carries out, some still small.
+                        let (h, w0) = (w.los.zw(0.42, 0.86), w.los.zw(0., TAU));
+                        let gruen = GRUEN * w.los.zw(0.95, 1.35);
+                        if !w.nah {
+                            w.kranz(0.969, Pflanze, gruen, q, &[(0.13, h * 0.2), (0., h)], 4);
+                            continue;
+                        }
+                        w.pfahl(0.935, q, h * 0.96, 0.02);
+                        for k in 0..13 {
+                            let u = k as f32 / 13.;
+                            let a = w0 + k as f32 * 2.4;
+                            let (v, s) = (V(a.sin(), 0., a.cos()), V(a.cos(), 0., -a.sin()));
+                            let l = 0.24 * h.sqrt() * (1.05 - 0.75 * u);
+                            let b = q + Y * (h * (0.2 + 0.78 * u));
+                            let blatt = [b, b + v * (l * 0.5) + Y * (l * 0.25) + s * (l * 0.24), b + v * l + Y * (l * 0.5), b + v * (l * 0.5) + Y * (l * 0.25) - s * (l * 0.24)];
+                            w.flaeche(0.969, Pflanze, gruen * (0.85 + 0.3 * u), &blatt);
+                            w.flaeche(0.969, Pflanze, gruen * 0.75, &[blatt[3], blatt[2], blatt[1], blatt[0]]);
                         }
                     }
                 }
@@ -33,7 +44,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             unterstand(w, 3.86, 4.42, 2.756, Ziegel, ROT);
             for r in [-1., 1.] {
                 for i in 0..2 {
-                    if r > 0. || i > 0 {
+                    if r < 0. && i == 0 {
                         fass(w, V(r * 1.213, 0.01, 0.438 + i as f32 * 1.149), 0.49, 1.054);
                     }
                 }
@@ -49,18 +60,18 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 }
             }
             // The salting table with its bowl.
-            let t = V(-1.32, 0., 0.3);
+            let t = V(-0.35, 0., 1.1);
             for (x, z) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
-                w.pfahl(0.35, t + V(x * 0.2, 0., z * 0.44), 0.78, 0.075);
+                w.pfahl(0.35, t + V(x * 0.58, 0., z * 0.2), 0.78, 0.075);
             }
-            w.block(0.95, Brett, HOLZ, t + Y * 0.79, V(0.56, 0.05, 1.08));
+            w.block(0.95, Brett, HOLZ, t + Y * 0.79, V(1.36, 0.05, 0.56));
             let n = if w.nah { 12 } else { 6 };
-            let s = t + V(0.05, 0.815, -0.27);
+            let s = t + V(-0.27, 0.815, -0.05);
             w.kranz(0.9, Balken, EICHE, s, &[(0.07, 0.), (0.12, 0.055), (0.108, 0.055), (0.1, 0.04)], n);
             w.kranz(0.95, Putz, V(0.93, 0.93, 0.9), s, &[(0.102, 0.04), (0., 0.062)], n);
-            for (i, name) in ["fisch", "salz", "salzfisch"].into_iter().enumerate() {
-                bau.platz(name, V(i as f32 - 1., 0.02, -1.648), 0.);
-            }
+            bau.platz("fisch", V(1.27, 0.02, 1.25), 0.);
+            bau.platz("salz", V(1.27, 0.02, 0.3), 0.);
+            bau.platz("salzfisch", V(0.6, 0.02, -1.47), 0.);
             lampe(w, bau, V(1.766, 2.06, 2.361));
         }
         Acker | Weide => {

@@ -464,9 +464,9 @@ fn das_brot_kommt_aus_dem_ofen() {
     for _ in 0..30000 {
         w.schritt();
         let m = w.wer(wer).unwrap();
-        if matches!(m.haltung, Haltung::Kneten | Haltung::Einschiessen | Haltung::Ausbacken) && folge.last() != Some(&m.haltung) {
+        if matches!(m.haltung, Haltung::Kneten | Haltung::Aufnehmen | Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Abschieben) && folge.last() != Some(&m.haltung) {
             folge.push(m.haltung);
-            if m.haltung != Haltung::Kneten {
+            if !matches!(m.haltung, Haltung::Kneten | Haltung::Aufnehmen) {
                 assert!(abstand(m.ort, ofen) < 0.1, "steht neben dem Ofen");
             }
         }
@@ -476,7 +476,7 @@ fn das_brot_kommt_aus_dem_ofen() {
     }
     let brote = w.geschichte.gemacht[Ware::Brot as usize];
     assert!(brote > 2, "{brote} Brote, {folge:?}");
-    assert!(folge.windows(2).all(|p| matches!(p, [Haltung::Kneten, Haltung::Einschiessen] | [Haltung::Einschiessen, Haltung::Ausbacken] | [Haltung::Ausbacken, Haltung::Kneten])), "{folge:?}");
+    assert!(folge.windows(2).all(|p| matches!(p, [Haltung::Kneten, Haltung::Aufnehmen] | [Haltung::Aufnehmen, Haltung::Einschiessen] | [Haltung::Einschiessen, Haltung::Ausbacken] | [Haltung::Ausbacken, Haltung::Abschieben] | [Haltung::Abschieben, Haltung::Kneten])), "{folge:?}");
     w.bilanz().unwrap();
 }
 

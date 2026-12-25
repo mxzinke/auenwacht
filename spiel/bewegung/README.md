@@ -146,3 +146,18 @@ Bei `tragen_eimer` hängen die zwei `haengeeimer` als `zusatz` und `dritter` an 
 `kippen` (1,2 s) hebt die Holme an, bis die Ladung vorn herausrutscht, und setzt sie wieder ab. Der Winkel steht in `folgen.py` und noch einmal in `bild/src/hof.rs` (`gekippt`): beide immer zusammen ändern. Das erste Bild dient auch dem Stehen am Karren.
 
 `staunen` beugt sich über einen Fund am Boden, `bestaunen` schaut nach oben oder in die Ferne. Welcher Clip läuft, entscheidet `bild/src/leute.rs` danach, ob in der Nähe etwas liegt.
+
+## Arbeit in den Betrieben
+
+- Die Griffe eines Umlaufs stehen in `regeln/src/werk.rs` (`griffe`), Haltung für Haltung, der letzte mit dem Ergebnis. Was Wege und kurze Griffe kosten, geht vom langen Griff ab. Danach mit einem Dorf nachmessen, ob je Umlauf gleich viel herauskommt.
+- Was in der Hand liegt, gehört zum Clip (`werkstueck.py`, `geraete.py`). Was im Haus steht und sich dabei ändert (Glut, Blasebalg, Maische, Sack, Stein in der Wand), zeigt `bild/src/gewerk.rs` nach demselben Plan.
+- `gewerk::entnommen` nimmt aus dem Vorrat, was schon in der Hand oder im Feuer ist. Sonst läge die Garbe zweimal da.
+- Namen in `geraete.glb` und `waren.glb` dürfen sich nicht gleichen, die Ware gewinnt.
+
+## Hände
+
+`hand.py` formt die Hand des Grundkörpers um, bevor irgendetwas anderes sie anfasst: Knöchel und Mittelgelenk liegen dort,
+wo die Finger knicken, jeder Finger hat eigene Gelenkhöhen (`FINGER`), das Endglied ist leicht gebeugt, die Finger liegen
+beieinander. `GROESSE` stellt Breite und Länge je Figur ein, `BUND` das Ärmelende am Handgelenk. Der Griffpunkt (`GRIFF`,
+`Figur.hand`) hängt nicht an der Größe: Werkzeuge und Lasten bleiben liegen, wo sie lagen. Wie weit die Finger in einer
+Haltung zugehen, steht als `curl` am Ende von `Pose.arm`, dort auch der Daumen: offen, anliegend oder um den Stiel.

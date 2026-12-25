@@ -5,7 +5,7 @@ from math import sin, tau
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
-from arbeit import KLOTZ, NACHLEGEN
+from arbeit import KLOTZ, NACHLEGEN, TISCH
 from gelenke import E, griff, rx, ry, rz, weich
 from geraete import X, Y
 
@@ -13,10 +13,16 @@ TEILE = {
     "saeen": ("saat", "saat"),
     "sicheln": ("garbe",),
     "jaeten": ("kraut",),
+    "setzen": ("setzling",),
     "graben": ("erde",),
     "hacken": ("scheit_links", "scheit_rechts"),
     "schmieden": ("glut",),
-    "salzen": ("fisch", "salz"),
+    "gluehen": ("glut",),
+    "halten_zange": ("glut",),
+    "abschrecken": ("glut",),
+    "salzen": ("fisch", "salzprise"),
+    "kneten": ("teig",),
+    "formen": ("laib_roh",),
 }
 
 
@@ -30,6 +36,18 @@ def werkstueck(f, name, clip, zeiten, bilder):
         r = b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
         return hand(b, 17) + r @ [0, 1.18, -0.045], r
 
+    if name in ("kneten", "formen"):
+        # The dough gives way under the palms and comes back a little.
+        for b in bilder:
+            if name == "formen":
+                b.p[38], b.groesse[38], w = b.laib
+                b.r[38] = ry(w)
+                continue
+            druck, hebt, links = b.teig
+            b.p[38] = np.array([0.012 * links, TISCH, 0.485 + 0.045 * druck])
+            b.r[38] = ry(0.16 * links) @ rx(-0.1 * hebt)
+            b.groesse[38] = np.array([1 + 0.07 * druck - 0.05 * hebt, 1 - 0.36 * druck + 0.16 * hebt, 1 + 0.24 * druck - 0.14 * hebt])
+        return
     for i, teil in enumerate(TEILE[name]):
         k = (38, 34)[i]
         for t, b in zip(zeiten, bilder):
@@ -59,6 +77,10 @@ def werkstueck(f, name, clip, zeiten, bilder):
                 p = hand(b, 17) - 0.23 * los * X - 0.117 * los * Y
                 r = rz(0.49 * sin(tau * v) + los)
                 mass = 0.002 + weich(v / 0.08) * (1 - weich((v - 0.78) / 0.12))
+            elif teil == "setzling":
+                # It stands in its hole and sways a little while the earth is pressed round it.
+                p = np.array([0, -0.05, 0.62])
+                r = rz(0.05 * sin(2 * tau * u)) @ rx(0.03 * sin(2 * tau * u + 1.5))
             elif teil == "erde":
                 p, r = spaten(b)
                 flug = min(0.48, max(0.0, t - 2.12))
@@ -68,11 +90,14 @@ def werkstueck(f, name, clip, zeiten, bilder):
                     r = rz(-flug * 6) @ r
                 mass = 0.002 + weich((u - 0.21) / 0.094) * (1 - weich((u - 0.782) / 0.087))
             elif teil == "glut":
-                p = hand(b, 10) + b.r[10] @ griff(f, 10)[1] @ [0, 0, 0.454]
+                r = b.r[10] @ griff(f, 10)[1]
+                p = hand(b, 10) + r @ [0, 0, 0.454]
+                if name == "schmieden":
+                    r = E
             elif teil == "fisch":
                 p = np.array([-0.05 + 0.02 * b.dreht, 0.826 + 0.03 * sin(tau / 2 * b.dreht), 0.535])
                 r = ry(0.12 - 0.1 * b.dreht) @ rx(0.5 * b.dreht)
-            elif teil == "salz":
+            elif teil == "salzprise":
                 fall = min(0.21, max(0.0, dauer * (u - 0.37)))
                 p = hand(bilder[round(0.37 * (len(bilder) - 1))], 17) - (0.05 + 4.6 * fall * fall) * Y
                 mass = 0.002 + weich((u - 0.37) / 0.02) * (1 - weich((u - 0.44) / 0.03))

@@ -1,0 +1,450 @@
+//! What lies about at a workplace while somebody works there: dough, embers, loaves. It follows the hands and the plan of the worker, never a clock of its own.
+use crate::aufbau::{flammen, flammenstoff};
+use crate::geraetschaft::stelle;
+use crate::haeuser::{Haeuser, in_reihe};
+use crate::leute::{FORMEN, HITZEN, LAIBE, Leute, UEBER, formt, griff_als_naechstes, noch};
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::leute::{Tun, Wirkung};
+use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
+use regeln::werk::{BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS};
+use std::collections::HashMap;
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+/// Further away nobody sees a loaf.
+const WEIT: f32 = 70.;
+
+/// The step of the work that comes next or is being done, and how far the hands are in it.
+struct Schritt<'a> {
+    wer: &'a Mensch,
+    was: Haltung,
+    jetzt: bool,
+    t: f32,
+}
+fn schritte<'a>(welt: &'a Welt, leute: &Leute, b: &Bau) -> Vec<Schritt<'a>> {
+    let alle = welt.leute.iter().filter(|m| m.arbeit == Some(b.id));
+    let s = alle.filter_map(|m| {
+        let i = m.plan.iter().position(|t| matches!(t, Tun::Tu(_, _, Wirkung::Werkt(x) | Wirkung::Rezept(x) | Wirkung::Brocken(x)) if *x == b.id))?;
+        let Tun::Tu(was, ..) = m.plan[i] else { return None };
+        let jetzt = i == 0 && m.haltung == was;
+        Some(Schritt { wer: m, was, jetzt, t: if jetzt { leute.zeit(m.id).unwrap_or(m.seit) } else { 0. } })
+    });
+    s.collect()
+}
+/// How far a grip has come, 0 to 1.
+fn anteil(s: &Schritt) -> f32 {
+    match s.wer.plan.front() {
+        Some(Tun::Tu(_, d, _)) if s.jetzt => (s.wer.seit / d.max(0.1)).min(1.),
+        _ => 0.,
+    }
+}
+/// What the books still have in the house, but the worker already in hand.
+pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
+    let arbeitet = |m: &&Mensch| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(x)) if *x == b.id));
+    let Some(m) = welt.leute.iter().find(arbeitet) else { return 0 };
+    let da = griff_als_naechstes(m) == Some(m.haltung);
+    let genommen = match (b.art, w) {
+        // The sheaf goes last, after the casks.
+        (Art::Braukeller | Art::Muehle, Ware::Korn) => noch(m, Haltung::Heben) == 0 || noch(m, Haltung::Ablegen) == 0 && da && m.seit > 0.4,
+        (Art::Schmiede, Ware::Eisen) => noch(m, Haltung::Gluehen) < HITZEN || da,
+        (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Kneten) == 0 || da,
+        (Art::Salzerei, Ware::Fisch) if da => return 3,
+        _ => false,
+    };
+    genommen as u16
+}
+fn weich(x: f32) -> f32 {
+    let x = x.clamp(0., 1.);
+    x * x * (3. - 2. * x)
+}
+fn zeig(m: &mut Gd<MeshInstance3D>, an: bool) {
+    if m.is_visible() != an {
+        m.set_visible(an);
+    }
+}
+
+/// Embers with flames and a light over them, which grow and die down slowly.
+struct Feuer {
+    bett: Gd<MeshInstance3D>,
+    lohe: Gd<GpuParticles3D>,
+    licht: Gd<OmniLight3D>,
+    glut: f32,
+    hell: f32,
+}
+impl Feuer {
+    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, ort: Vector3, mass: Vector3, licht: Vector3, reichweite: f32) -> Self {
+        let mut bett = stelle(k, "brotglut", Transform3D::new(Basis::from_scale(mass), ort));
+        bett.set_material_override(&stoffe.glut);
+        bett.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
+        let mut lohe = flammen(&stoffe.flamme, k, 0.);
+        lohe.set_transform(Transform3D::new(Basis::from_scale(Vector3::splat(0.55)), ort + Vector3::UP * 0.06));
+        lohe.set_amount(14);
+        Self { bett, lohe, licht: crate::formen::lampe(k, licht, reichweite, true), glut: 0., hell: 1. }
+    }
+    fn zeige(&mut self, soll: f32, brennt: bool, abend: f32, zeit: f32, dt: f32) {
+        self.glut += (soll - self.glut) * (1. - (-0.7 * dt).exp());
+        self.bett.set_instance_shader_parameter("glut", &self.glut.to_variant());
+        if self.lohe.is_emitting() != brennt {
+            self.lohe.set_emitting(brennt);
+        }
+        let an = self.glut > 0.04;
+        if self.licht.is_visible() != an {
+            self.licht.set_visible(an);
+        }
+        if an {
+            let flackern = 0.86 + 0.09 * (zeit * 9.1).sin() * (zeit * 5.3).sin() + 0.05 * (zeit * 23.).sin();
+            self.licht.set_param(light_3d::Param::ENERGY, self.glut * self.hell * flackern * (0.9 + 0.9 * abend));
+        }
+    }
+}
+
+/// The table, the oven, the baskets.
+struct Backwerk {
+    teig: Gd<MeshInstance3D>,
+    tisch: Vec<Gd<MeshInstance3D>>,
+    ofen: Vec<Gd<MeshInstance3D>>,
+    koerbe: Vec<Gd<MeshInstance3D>>,
+    fallen: Vec<Gd<MeshInstance3D>>,
+    korbort: Vector3,
+    feuer: Feuer,
+}
+/// Contact of the table: its top, and where in front of the baker the dough lies.
+const TISCH: f32 = 0.935;
+const LAIB: f32 = 0.15;
+/// As in bewegung/arbeit.py: the lump, the place of the finished loaf, when it is pushed there and for how long.
+const SCHIEBEN: [f32; 4] = [-0.3, 0.42, 0.62, 0.18];
+
+impl Backwerk {
+    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, platz: impl Fn(&str) -> Vector3) -> Self {
+        let mut viele = |n: usize, was: &str| (0..n).map(|_| stelle(k, was, Transform3D::IDENTITY)).collect::<Vec<_>>();
+        let (tisch, ofen, koerbe, fallen) = (viele(LAIBE, "laib_roh"), viele(LAIBE, "laib_roh"), viele(4, "korb"), viele(LAIBE, "laib_roh"));
+        let teig = stelle(k, "teig", Transform3D::IDENTITY);
+        let glut = platz("ofen");
+        let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(1., 1.2, 1.), glut + Vector3::new(0., 0.35, 0.75), 3.4);
+        feuer.hell = 1.3;
+        Self { teig, tisch, ofen, koerbe, fallen, korbort: platz("brot"), feuer }
+    }
+    fn zeige(&mut self, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
+        let (mut am_tisch, mut im_ofen, mut faellt) = (0, 0, None);
+        let (mut schub, mut klumpen, mut braun) = (0., None, 0.);
+        if let Some(s) = s {
+            let vorbei = s.jetzt && s.t >= UEBER;
+            match s.was {
+                Haltung::Kneten => {
+                    if let Some(t) = formt(s.wer) {
+                        let (k, u) = ((t / FORMEN) as usize, (s.t / FORMEN).fract());
+                        let x = SCHIEBEN[1] * weich((u - SCHIEBEN[2]) / SCHIEBEN[3]);
+                        // The new one pushes the others on.
+                        let da = u >= SCHIEBEN[2] + SCHIEBEN[3];
+                        am_tisch = (k + usize::from(da)).min(LAIBE);
+                        schub = if da { 0. } else { (x - SCHIEBEN[1] + LAIB).max(0.) };
+                        klumpen = Some((t, 1. - (k as f32 + weich((u - 0.08) / 0.07)) / LAIBE as f32));
+                    }
+                }
+                Haltung::Aufnehmen => am_tisch = if vorbei { 0 } else { LAIBE },
+                Haltung::Einschiessen => im_ofen = if vorbei { LAIBE } else { 0 },
+                Haltung::Stehen => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
+                Haltung::Ausbacken => (im_ofen, braun) = (if vorbei { 0 } else { LAIBE }, 1.),
+                Haltung::Abschieben => faellt = vorbei.then_some(s.t - UEBER),
+                _ => {}
+            }
+        }
+        let (hin, mitte) = (Vector3::new(-1.15, TISCH, 2.36), 0.47);
+        zeig(&mut self.teig, klumpen.is_some_and(|k| k.1 > 0.02));
+        if let Some((t, rest)) = klumpen {
+            let x = SCHIEBEN[0] * weich(t / 0.45);
+            let m = rest.cbrt() * 0.92;
+            self.teig.set_transform(Transform3D::new(Basis::from_scale(Vector3::splat(m)), hin + Vector3::new(x, 0., mitte + 0.015)));
+        }
+        let gedreht = Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2);
+        for (j, m) in self.tisch.iter_mut().enumerate() {
+            zeig(m, j < am_tisch);
+            if j < am_tisch {
+                let reihe = (am_tisch - 1 - j) as f32 * LAIB + schub;
+                // The clip has them lengthwise away from the baker.
+                m.set_position(hin + Vector3::new(SCHIEBEN[1] + reihe, 0., mitte));
+            }
+        }
+        for (j, m) in self.ofen.iter_mut().enumerate() {
+            zeig(m, j < im_ofen);
+            if j < im_ofen {
+                let auf = 1. + 0.28 * weich(braun);
+                m.set_transform(Transform3D::new(gedreht * Basis::from_scale(Vector3::new(1., auf, 1.)), Vector3::new(0.24, 0.937, 1.35 - LAIB * j as f32)));
+                m.set_instance_shader_parameter("gebacken", &weich(braun).to_variant());
+            }
+        }
+        // As many empty baskets as there is room for full ones.
+        let voll = b.lager[Ware::Brot] as usize;
+        for (i, k) in self.koerbe.iter_mut().enumerate() {
+            zeig(k, i >= voll);
+            let t = in_reihe(Ware::Brot, i);
+            k.set_transform(Transform3D::new(t.basis, self.korbort + t.origin + Vector3::UP * 0.114 - t.basis * Vector3::new(0.18, 0., 0.)));
+        }
+        for (j, m) in self.fallen.iter_mut().enumerate() {
+            zeig(m, faellt.is_some());
+            if let Some(t) = faellt {
+                let ab = weich((t - 0.05 * j as f32) / 0.24);
+                let korb = in_reihe(Ware::Brot, (voll + j % 2).min(3)).origin + Vector3::new([-0.05, 0., 0.05][j], 0.14 + 0.05 * (j / 2) as f32, 0.02);
+                let von = Vector3::new([-0.1, 0., 0.1][j], 0.34, 0.);
+                m.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.9 + 0.8 * j as f32) * Basis::from_scale(Vector3::new(1., 1.28, 1.)), self.korbort + von.lerp(korb, ab)));
+                m.set_instance_shader_parameter("gebacken", &1f32.to_variant());
+            }
+        }
+        let backt = s.is_some_and(|s| s.was != Haltung::Kneten || s.jetzt);
+        let soll = if backt { 1. } else { 0.9 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
+        self.feuer.zeige(soll, backt, abend, zeit, dt);
+    }
+}
+
+/// The hearth with its bellows. The pole over them follows the smith's hand.
+struct Esse {
+    feuer: Feuer,
+    deckel: Gd<MeshInstance3D>,
+    leder: Gd<MeshInstance3D>,
+    stange: Gd<MeshInstance3D>,
+    griff: Gd<MeshInstance3D>,
+    zug: Gd<MeshInstance3D>,
+    balg: Vector3,
+    mitte: Vector3,
+    hoch: f32,
+}
+/// As in bewegung/arbeit.py: the middle of the grip's way and how far it goes, seconds of one pull, the rope above it.
+const ZUG: [f32; 4] = [1.35, 0.17, 3.2, 0.62];
+/// Half the pole, and how it lies across the bellows.
+const STANGE: (f32, f32) = (0.92, 0.661);
+impl Esse {
+    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, platz: impl Fn(&str) -> Vector3) -> Self {
+        let glut = platz("esse");
+        let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(0.92, 1.1, 1.7), glut + Vector3::new(0.1, 0.6, 0.35), 4.6);
+        feuer.hell = 1.7;
+        let mut neu = |was: &str| stelle(k, was, Transform3D::IDENTITY);
+        Self { feuer, deckel: neu("balgdeckel"), leder: neu("balgleder"), stange: neu("balgstange"), griff: neu("balggriff"), zug: neu("strick"), balg: platz("balg"), mitte: platz("stange"), hoch: 0.4 }
+    }
+    fn zeige(&mut self, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
+        let [y, weit, takt, seil] = ZUG;
+        let zieht = s.is_some_and(|s| s.was == Haltung::Gluehen && s.jetzt);
+        let soll = if zieht { (TAU * s.unwrap().t / takt).cos() } else { 0.4 };
+        self.hoch += (soll - self.hoch) * (1. - (-if zieht { 14. } else { 2.5 } * dt).exp());
+        let (halb, quer) = STANGE;
+        let hand = y + weit * self.hoch;
+        let kipp = ((hand + seil - self.mitte.y) / halb).clamp(-0.5, 0.5).asin();
+        let lage = Basis::from_axis_angle(Vector3::UP, quer) * Basis::from_axis_angle(Vector3::BACK, -kipp);
+        self.stange.set_transform(Transform3D::new(lage, self.mitte));
+        let vorn = self.mitte - lage.col_a() * halb;
+        self.griff.set_transform(Transform3D::new(Basis::IDENTITY, vorn - Vector3::UP * seil));
+        let auf = 0.27 - 0.17 * self.hoch;
+        self.deckel.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::BACK, auf), self.balg));
+        self.leder.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(1., 1.15 * auf.tan(), 1.)), self.balg));
+        let hinten = self.mitte + lage.col_a() * halb;
+        let ring = self.balg + Vector3::new(1.08 * auf.cos(), 1.08 * auf.sin() + 0.07, 0.);
+        let strang = hinten - ring;
+        let l = strang.length();
+        let b_ = Basis::from_axis_angle(Vector3::RIGHT, (strang.z / l).asin()) * Basis::from_axis_angle(Vector3::BACK, -(strang.x / l).asin());
+        self.zug.set_transform(Transform3D::new(b_ * Basis::from_scale(Vector3::new(1., l, 1.)), ring));
+        // It glows up when the bellows close, that is while the hand goes up again.
+        let blaest = if zieht { 0.35 * (-(TAU * s.unwrap().t / takt).sin()).max(0.) } else { 0. };
+        let soll = if s.is_some() { 0.8 + blaest } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
+        self.feuer.zeige(soll, zieht, abend, zeit, dt * if zieht { 4. } else { 1. });
+    }
+}
+/// Kettle fire, mash tun, and the casks before and after they are filled.
+struct Sud {
+    feuer: Feuer,
+    maische: Gd<MeshInstance3D>,
+    bottich: Vector3,
+    spiegel: f32,
+    faesser: Vec<Gd<MeshInstance3D>>,
+    trichter: Vec<Gd<MeshInstance3D>>,
+    leer: Vec<Gd<MeshInstance3D>>,
+}
+impl Sud {
+    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, platz: impl Fn(&str) -> Vector3) -> Self {
+        let glut = platz("feuer");
+        let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(0.45, 1.2, 0.9), glut + Vector3::new(0., 0.25, 0.45), 3.);
+        feuer.hell = 1.1;
+        let maische = stelle(k, "maische", Transform3D::IDENTITY);
+        let mut fass = |i: usize| {
+            let t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, FRAC_PI_2), Vector3::new(FASSPLATZ.1[0], 0., FASSPLATZ.1[1])) * in_reihe(Ware::Bier, i);
+            (stelle(k, "fass", t), stelle(k, "trichter", Transform3D::new(Basis::IDENTITY, t.origin + Vector3::UP * 0.44)))
+        };
+        let (faesser, trichter) = (0..2).map(&mut fass).unzip();
+        let leer = (0..4)
+            .map(|i| {
+                let [x, z] = LEERFASS.1;
+                let (q, r) = ([-0.2, 0.2][i % 2], (i / 2) as f32);
+                stelle(k, "fass", Transform3D::new(Basis::from_axis_angle(Vector3::UP, 1.3 * i as f32), Vector3::new(x + 0.03 * r, 0.012 + 0.45 * r, z + q)))
+            })
+            .collect();
+        Self { feuer, maische, bottich: platz("bottich"), spiegel: 0.28, faesser, trichter, leer }
+    }
+    fn zeige(&mut self, welt: &Welt, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
+        let (mut stehen, mut soll, mut dreht) = (0, 0.28, 0.);
+        let mut geholt = 0;
+        if let Some(s) = s {
+            // Two empty ones are carried over first, one after the other.
+            let kommt = noch(s.wer, Haltung::Ablegen);
+            stehen = 2 - kommt.min(2);
+            geholt = stehen + usize::from(s.was == Haltung::Ablegen || kommt > 0 && s.was == Haltung::Heben && s.jetzt && s.wer.seit > 0.4);
+            match s.was {
+                Haltung::Einmaischen => soll = 0.34 + 0.16 * anteil(s),
+                Haltung::Kneten => (soll, dreht) = (0.5, if s.jetzt { 0.55 } else { 0. }),
+                Haltung::Abfuellen => soll = 0.5 - 0.22 * anteil(s),
+                _ => {}
+            }
+        } else {
+            // Until the last full one has gone the place of the empty ones stays as it was.
+            let da = welt.dinge.iter().any(|d| d.ware == Ware::Bier && d.menge > 0 && regeln::abstand(d.ort, b.welt(FASSPLATZ.1)) < 0.1);
+            geholt = if da { 2 } else { 0 };
+        }
+        self.spiegel += (soll - self.spiegel).clamp(-0.08 * dt, 0.08 * dt);
+        let k = 0.95 + 0.06 * self.spiegel;
+        let w = self.maische.get_rotation().y + dreht * dt;
+        self.maische.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, w) * Basis::from_scale(Vector3::new(k, 1., k)), self.bottich + Vector3::UP * self.spiegel));
+        for (i, (f, t)) in self.faesser.iter_mut().zip(&mut self.trichter).enumerate() {
+            zeig(f, i < stehen);
+            zeig(t, i < stehen && s.is_some_and(|s| s.was == Haltung::Abfuellen));
+        }
+        let n = self.leer.len();
+        for (i, f) in self.leer.iter_mut().enumerate() {
+            zeig(f, i < n - geholt.min(n));
+        }
+        let soll = if s.is_some() { 1. } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
+        self.feuer.zeige(soll, s.is_some(), abend, zeit, dt);
+    }
+}
+/// The sack under the slide, open as long as it fills.
+struct Sack(Gd<MeshInstance3D>, Vector3);
+impl Sack {
+    fn zeige(&mut self, s: Option<&Schritt>) {
+        let fuellt = s.filter(|s| s.was == Haltung::Abfuellen && s.jetzt);
+        zeig(&mut self.0, fuellt.is_some());
+        if let Some(s) = fuellt {
+            let u = anteil(s);
+            // At the end the mouth is tied.
+            let zu = weich((u - 0.93) / 0.07);
+            let hoch = 1.3 - 0.3 * zu + 0.03 * (TAU * u * 4.).sin() * (1. - zu);
+            let voll = 0.72 + 0.28 * weich(u / 0.9);
+            self.0.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(voll, hoch, voll)), self.1));
+        }
+    }
+}
+/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery.
+struct Bruch(Vec<Gd<MeshInstance3D>>, bool);
+impl Bruch {
+    fn zeige(&mut self, b: &Bau, alle: &[Schritt]) {
+        for (i, m) in self.0.iter_mut().enumerate() {
+            let (steht, ziel) = if self.1 { HALDE[i] } else { BRUCHPLATZ[i] };
+            let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
+            zeig(m, s.is_some());
+            let Some(s) = s else { continue };
+            let v = Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]).normalized();
+            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
+            if self.1 {
+                m.set_position(fuss + v * 0.5);
+                continue;
+            }
+            let Some(Tun::Tu(_, d, _)) = s.wer.plan.front() else { continue };
+            let rest = d - s.wer.seit;
+            let los = weich(s.wer.seit / (d - 0.7));
+            let faellt = 1. - (rest / 0.42).clamp(0., 1.);
+            let quer = Basis::from_axis_angle(Vector3::UP, v.x.atan2(v.z));
+            let auf = 0.34 * (1. - faellt * faellt);
+            let kipp = quer * Basis::from_axis_angle(Vector3::RIGHT, 0.16 * los * (1. - faellt) + 0.5 * (std::f32::consts::PI * faellt).sin());
+            m.set_transform(Transform3D::new(kipp, fuss + v * (1.42 - 0.3 * los - 0.57 * weich(faellt)) + Vector3::UP * auf));
+        }
+    }
+}
+/// Raw fish on one side of the table, salted ones on the other.
+struct Salztisch(Vec<Gd<MeshInstance3D>>);
+impl Salztisch {
+    fn zeige(&mut self, s: Option<&Schritt>) {
+        let da = s.filter(|s| s.was == Haltung::Kneten && s.jetzt);
+        let fertig = da.map_or(0, |s| (anteil(s) * 3.) as usize).min(2);
+        for (i, m) in self.0.iter_mut().enumerate() {
+            // The one just under the hands belongs to the clip.
+            zeig(m, da.is_some() && i != fertig);
+            let (x, k) = if i < fertig { (-0.92, i) } else { (0.08, i - fertig.min(i)) };
+            let w = if i < fertig { 1.35 } else { 1.75 } + 0.2 * i as f32;
+            m.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, w) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2), Vector3::new(x + 0.07 * k as f32, 0.845 + 0.02 * k as f32, 1.12)));
+        }
+    }
+}
+
+struct Stoffe {
+    glut: Gd<ShaderMaterial>,
+    flamme: Gd<StandardMaterial3D>,
+}
+enum Stueck {
+    Backstube(Backwerk),
+    Schmiede(Esse),
+    Braukeller(Sud),
+    Muehle(Sack),
+    Bruch(Bruch),
+    Salzerei(Salztisch),
+}
+struct Stand {
+    knoten: Gd<Node3D>,
+    lage: Transform3D,
+    stueck: Stueck,
+}
+pub struct Gewerke {
+    wurzel: Gd<Node3D>,
+    stoffe: Stoffe,
+    alle: HashMap<u32, Stand>,
+    zeit: f32,
+}
+impl Gewerke {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Gewerke");
+        eltern.add_child(&wurzel);
+        let mut glut = ShaderMaterial::new_gd();
+        glut.set_shader(&load::<Shader>("res://shader/glut.gdshader"));
+        let mut flamme = flammenstoff();
+        flamme.set_albedo(Color::from_rgb(0.42, 0.36, 0.3));
+        Self { wurzel, stoffe: Stoffe { glut, flamme }, alle: HashMap::new(), zeit: 0. }
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute, auge: Vector3, abend: f32, tempo: f32, dt: f32) {
+        self.zeit = (self.zeit + dt * tempo) % 3600.;
+        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
+        self.alle.retain(|id, s| {
+            let da = steht(id).is_some_and(|h| h.lage == s.lage);
+            if !da {
+                s.knoten.queue_free();
+            }
+            da
+        });
+        for b in &welt.bauten {
+            let Some(h) = steht(&b.id) else { continue };
+            if !self.alle.contains_key(&b.id) {
+                let mut knoten = Node3D::new_alloc();
+                knoten.set_transform(h.lage);
+                self.wurzel.add_child(&knoten);
+                let platz = |name: &str| h.plan.bau.plaetze.iter().find(|p| p.name == name).map_or(Vector3::ZERO, |p| Vector3::from_array(p.ort));
+                let k = &mut knoten;
+                let mut je = |n: usize, was: &str| (0..n).map(|_| stelle(k, was, Transform3D::IDENTITY)).collect::<Vec<_>>();
+                let stueck = match b.art {
+                    Art::Schmiede => Stueck::Schmiede(Esse::neu(k, &self.stoffe, platz)),
+                    Art::Braukeller => Stueck::Braukeller(Sud::neu(k, &self.stoffe, platz)),
+                    Art::Muehle => Stueck::Muehle(Sack(je(1, "mehl").remove(0), platz("sack"))),
+                    Art::Steinbruch => Stueck::Bruch(Bruch(je(2, "stein"), false)),
+                    Art::Stollen => Stueck::Bruch(Bruch(je(2, "erzkorb"), true)),
+                    Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
+                    _ => Stueck::Backstube(Backwerk::neu(k, &self.stoffe, platz)),
+                };
+                self.alle.insert(b.id, Stand { knoten, lage: h.lage, stueck });
+            }
+            let alle = schritte(welt, leute, b);
+            let (s, dt) = (alle.first(), dt * tempo);
+            match &mut self.alle.get_mut(&b.id).unwrap().stueck {
+                Stueck::Backstube(x) => x.zeige(b, s, abend, self.zeit, dt),
+                Stueck::Schmiede(x) => x.zeige(b, s, abend, self.zeit, dt),
+                Stueck::Braukeller(x) => x.zeige(welt, b, s, abend, self.zeit, dt),
+                Stueck::Muehle(x) => x.zeige(s),
+                Stueck::Bruch(x) => x.zeige(b, &alle),
+                Stueck::Salzerei(x) => x.zeige(s),
+            }
+        }
+    }
+}

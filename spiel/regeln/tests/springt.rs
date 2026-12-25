@@ -76,16 +76,21 @@ fn keine_ware_springt() {
                             alle.push(format!("Saat {saat} Tag {} {:.1} h: {} aus dem Nichts bei {id:?}, fort bei {:?}", w.tag(), w.stunde(), Ware::ALLE[g].name(), alt.iter().filter(|(i, v)| v.1[g] > neu.get(i).map_or(0, |x| x.1[g])).map(|(i, v)| (i, v.2.map(|k| w.bauten[k].art.name()), abstand(v.0, n.0))).collect::<Vec<_>>()));
                         }
                     }
-                    if !w.leute.iter().any(|m| reicht(&w, n, m.ort, Ware::ALLE[g])) {
+                    // A tree that fell across a plot stays there as its first trunk: whoever trims it stands at the other end.
+                    let gefaellt = |i: usize| !w.bauten[i].fertig() && g == Ware::Stamm as usize && w.buch.rein[g] > rein[g] && w.leute.iter().any(|m| w.bauten[i].drin(m.ort, 9.));
+                    if !n.2.is_some_and(gefaellt) && !w.leute.iter().any(|m| reicht(&w, n, m.ort, Ware::ALLE[g])) {
                         let nah = w.leute.iter().map(|m| abstand(n.0, m.ort)).fold(f32::MAX, f32::min);
                         let was = n.2.map_or("", |i| w.bauten[i].art.name());
-                        alle.push(format!("Saat {saat} Tag {} {:.1} h: {} {} -> {} bei {was} {id:?}, der Nächste {nah:.1} m weg", w.tag(), w.stunde(), Ware::ALLE[g].name(), a.1[g], n.1[g]));
+                        let gab: Vec<_> = alt.iter().filter(|(i, v)| v.1[g] > neu.get(i).map_or(0, |x| x.1[g])).map(|(i, v)| (i, v.0)).collect();
+                        alle.push(format!("Saat {saat} Tag {} {:.1} h: {} {} -> {} bei {was} {id:?} {:?}, der Nächste {nah:.1} m weg, es gab {gab:?}", w.tag(), w.stunde(), Ware::ALLE[g].name(), a.1[g], n.1[g], n.0));
                     }
                 }
             }
             for (id, a) in alt.iter().filter(|x| !neu.contains_key(x.0) && x.1.1.iter().any(|&n| n > 0)) {
+                // Fresh fish somebody had to leave on the ground spoils there as it does in the house.
+                let verdorben = (0..WAREN).all(|g| a.1[g] == 0 || von_selbst(&w, Ware::ALLE[g], true));
                 let hinaus = id.0 == 3;
-                if !hinaus && !w.leute.iter().any(|m| abstand(m.ort, a.0) < 9.) {
+                if !hinaus && !verdorben && !w.leute.iter().any(|m| abstand(m.ort, a.0) < 9.) {
                     alle.push(format!("Saat {saat} Tag {} {:.1} h: {id:?} ist fort samt {:?}", w.tag(), w.stunde(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
                 }
             }

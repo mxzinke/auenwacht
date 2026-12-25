@@ -51,5 +51,5 @@ def kurve(t, *punkte):
 def griff(f, h):
     s = 1 if h == 10 else -1
     basis = rahmen(f.lokal[h + 1], np.array([0.0, 0.74, 0.66]))
-    ort = basis @ np.array([-0.019 * s, 0.0, 0.109]) * norm(f.lokal[h + 1]) / 0.156
+    ort = basis @ np.array([-0.019 * s, 0.0, 0.109]) * f.hand / 0.156
     return ort, basis
