@@ -138,3 +138,34 @@ fn ein_steg_wird_vom_ufer_aus_gebaut() {
     }
     assert!(da > 0);
 }
+
+#[test]
+fn niemand_geht_durch_die_neue_mauer() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    lauf(&mut w, 1.);
+    // Twelve metres of free ground, a way across, and a piece of wall in the middle of it.
+    let (a, b, m) = (0..4000)
+        .map(|i| (18. + (i as f32).sqrt(), i as f32 * 2.399))
+        .map(|(r, v)| [r * v.sin(), r * v.cos()])
+        .map(|[x, y]| ([x, y - 6.], [x, y + 6.], [x, y]))
+        .find(|&(a, _, _)| (0..=24).all(|k| (-8..=8).all(|q| w.karte_frei([a[0] + q as f32 * 0.5, a[1] + k as f32 * 0.5]))))
+        .unwrap();
+    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
+    (w.leute[i].drin, w.leute[i].ort) = (None, a);
+    w.leute[i].pfad.clear();
+    w.leute[i].plan = [Tun::Geh(b), Tun::Tu(Haltung::Stehen, 2., leute::Wirkung::Nichts)].into();
+    lauf(&mut w, 1.);
+    assert!(!w.leute[i].pfad.is_empty());
+    let wand = w.stelle_hin(Art::Mauer, m, 0.);
+    for _ in 0..600 {
+        w.schritt();
+        let p = w.leute[i].ort;
+        assert!(!w.bau(wand).unwrap().drin(p, -0.1), "through the wall at {p:?}");
+        if !matches!(w.leute[i].plan.front(), Some(Tun::Geh(_))) {
+            break;
+        }
+    }
+    assert!(abstand(w.leute[i].ort, b) < 1.5, "never arrived");
+}
