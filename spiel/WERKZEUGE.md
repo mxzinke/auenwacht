@@ -25,6 +25,9 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
 - Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.
+- `wann SEK` rechnet auf einer Kopie voraus und sagt je Haltung, wann, wo und wer zuerst. Danach mit `bis jemand HALTUNG SEK` hingehen. `bis paar Tanzen 900` wartet auf zwei nebeneinander.
+- `beobachte nochmal SEK ALLE WEIT NEIG PFAD [DREH]` schreibt eine Bildreihe `PFAD-0.png`. DREH zählt vom Gesicht aus (0 vorn, 90 Seite), ohne DREH sucht die Kamera eine freie Seite.
+- `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
