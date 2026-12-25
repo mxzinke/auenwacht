@@ -172,6 +172,10 @@ fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
                 if if geht == steht { !geht } else { rang > rangn } {
                     continue;
                 }
+                // On the very same spot the shoves cancel out: each leaves its own way.
+                if abstand(t.ort, n.ort) < 0.05 {
+                    aus = [(i as f32 * 2.4).sin(), (i as f32 * 2.4).cos()];
+                }
                 for (a, b) in [(1., 1.), (1., -1.), (-1., 1.), (-1., -1.)] {
                     let p = [t.ort[0] + a * l * t.blick.sin(), t.ort[1] + a * l * t.blick.cos()];
                     let q = [n.ort[0] + b * ln * n.blick.sin(), n.ort[1] + b * ln * n.blick.cos()];
@@ -186,6 +190,15 @@ fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
             (da[i] && w > 0.02).then(|| aus.map(|x| x * (0.7 / w).min(1.)))
         })
         .collect()
+}
+/// May a beast step from where it is to there? Out of a spot that is shut on the map of ways it may, but not into a wall.
+fn tritt(welt: &Welt, t: &Tier, nach: Ort) -> bool {
+    let rand = match t.sorte {
+        Sorte::Huhn | Sorte::Katze => 0.15,
+        _ => 0.5 * t.groesse,
+    };
+    let wand = || welt.bauten.iter().any(|b| b.fertig() && !b.art.offen() && !b.art.reihe() && b.drin(nach, rand) && abstand(b.ort, nach) < abstand(b.ort, t.ort));
+    welt.karte_frei(nach) || !welt.karte_frei(t.ort) && !wand()
 }
 /// The door is the way of the people: animals keep to its other side.
 fn neben_der_tuer(b: &regeln::Bau) -> f32 {
@@ -247,13 +260,16 @@ fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
     }
 }
 
-// Only look for a detour when the direct return is blocked.
-fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<Ort> {
+fn gerade(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> bool {
     let n = (abstand(von, ziel) * 3.).ceil() as usize;
-    if (1..=n).all(|i| {
+    (1..=n).all(|i| {
         let q = i as f32 / n as f32;
         frei([von[0] + (ziel[0] - von[0]) * q, von[1] + (ziel[1] - von[1]) * q])
-    }) {
+    })
+}
+// Only look for a detour when the direct return is blocked.
+fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<Ort> {
+    if gerade(von, ziel, &frei) {
         return vec![ziel];
     }
     let (Some(start), Some(ende)) = (regeln::Land::feld(von), regeln::Land::feld(ziel)) else { return vec![] };
@@ -577,8 +593,13 @@ impl Tiere {
                 // Spread over the yard, not in a heap before the door.
                 let vorn = b.art.plan().mass[1] * 0.5;
                 let (trog, dinge) = (b.welt([-2.9, vorn + 1.75]), welt.hof(b));
-                let frei = |p: &Ort| welt.karte_frei(*p) && abstand(*p, trog) > 1.6 && !dinge.iter().any(|d| d.drin(*p, 0.5));
-                (0..20).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.4])).find(frei).unwrap_or(b.tuer())
+                let andere: Vec<Ort> = self.herde.iter().map(|t| t.ort).filter(|o| abstand(*o, b.ort) < 20.).collect();
+                let leer = |p: &Ort| abstand(*p, trog) > 1.6 && !dinge.iter().any(|d| d.drin(*p, 0.5)) && !welt.bauten.iter().any(|n| n.id != b.id && n.drin(*p, 0.5));
+                let platz = |p: &Ort| andere.iter().map(|o| abstand(*o, *p)).fold(1.5, f32::min);
+                // The roomiest of the free spots. A yard shut in by houses has none on the map of ways, there an empty one will do.
+                let v: Vec<Ort> = (0..40).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.4])).filter(leer).collect();
+                let bester = |v: &mut dyn Iterator<Item = Ort>| v.max_by(|p, q| platz(p).total_cmp(&platz(q)));
+                bester(&mut v.iter().copied().filter(|p| welt.karte_frei(*p))).or_else(|| bester(&mut v.iter().copied())).unwrap_or(b.tuer())
             };
             // The ox unhitched at the stable is the same one that then stands there.
             let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
@@ -652,7 +673,7 @@ impl Tiere {
             let von = t.ort;
             if let Some(s) = schub[i] {
                 let p = [t.ort[0] + s[0] * zeit.min(0.1), t.ort[1] + s[1] * zeit.min(0.1)];
-                if welt.karte_frei(p) {
+                if tritt(welt, t, p) {
                     t.ort = p;
                 }
             }
@@ -684,7 +705,7 @@ impl Tiere {
                 continue;
             }
             let mut y = welt.land.y(t.ort) + t.hoch;
-            if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze) {
+            if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein) {
                 y = crate::tuer::stufe(welt, haeuser, t.ort).map_or(y, |s| y.max(s));
                 // From step to step in a hop, not in a jerk.
                 y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1. { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
@@ -853,7 +874,7 @@ impl Tiere {
                 let v = v * (1. - dreh.abs() * 0.45).max(0.1);
                 let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
                 let gast = matches!(t.sorte, Sorte::Schaf | Sorte::Kraehe | Sorte::Ochse);
-                if gast || welt.karte_frei(n) || !welt.karte_frei(t.ort) {
+                if gast || tritt(welt, t, n) {
                     t.ort = n;
                 } else {
                     if futter {
@@ -862,6 +883,8 @@ impl Tiere {
                         t.hunger.pause = 2.;
                     }
                     (t.ziel, t.noch) = (None, 0.3 + self.z());
+                    self.stelle(t, "stehen");
+                    return;
                 }
             }
             let c = match t.sorte {
@@ -958,9 +981,16 @@ impl Tiere {
                 match freund.filter(|l| abstand(l.0, t.ort) < 45. && self.z() < 0.85) {
                     Some(l) if abstand(l.0, t.ort) > 2.6 => {
                         let seite = if t.nr % 2 == 0 { 1.1 } else { -1.1 };
-                        t.ziel = Some([l.0[0] + seite, l.0[1] + 0.6]);
+                        let frei = |p| tritt(welt, t, p);
+                        let weg = futterweg(t.ort, [l.0[0] + seite, l.0[1] + 0.6], frei);
+                        // Round the houses, each time as far as the eye reaches.
+                        t.ziel = weg.iter().copied().find(|&p| gerade(t.ort, p, frei)).or(weg.last().copied());
                         t.eilig = abstand(l.0, t.ort) > 4.5 || l.1 > 1.1;
                         t.noch = 0.2;
+                        if t.ziel.is_none() {
+                            self.stelle(t, "sitzen");
+                            t.noch = rast(3., 4.);
+                        }
                     }
                     Some(l) => {
                         if self.wendet(t, l.0, dt) {
