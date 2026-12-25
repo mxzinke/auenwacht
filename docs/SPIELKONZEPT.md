@@ -233,7 +233,7 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 | Marktkreuz, ab Marktflecken | 280 | ein zweiter Jahrmarkt im Frühling |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
 
-**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen.
+**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Ist das Tal voll, nennt der Vogt den Acker oder das Haus, das weichen muss. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen.
 
 | Teil | Taler | Steht er, dann |
 |---|---|---|

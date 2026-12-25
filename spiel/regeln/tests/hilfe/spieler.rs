@@ -117,6 +117,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         wunsch.retain(|&x| x != Acker);
         wunsch.insert(0, Acker);
     }
+    // The church comes next: nothing else takes the ground that is being cleared for it.
+    if suche.tuechtig && w.taler >= 400 && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
+        wunsch.retain(|a| a.wehr());
+    }
     // When the valley is full, new land.
     let eng = [Wohnhaus, Holzfaeller, Acker].iter().any(|a| suche.vergebens.iter().all(|v| v.contains(a))) && w.bauten.iter().all(|b| b.art != Vorposten || b.fertig());
     let land = suche.tuechtig && leute > 50 && w.bauten.iter().all(|b| b.art != Vorposten || b.fertig());
