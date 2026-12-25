@@ -117,14 +117,17 @@ impl Welt {
                 continue;
             }
             // From a place in the last row nobody reaches the goods: better wait a moment.
-            let ware = match danach {
-                Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, _) | Wirkung::Gib(Stelle::Bau(id), w, _))) => self.bau(*id).map(|b| (b, if *w == crate::Ware::Stamm { 4.5 } else { 2.8 })),
+            let weit = |w: Ware| if w == Ware::Stamm { 4.5 } else { 2.8 };
+            let q = match danach {
+                Some(&Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, _) | Wirkung::Gib(Stelle::Bau(id), w, _))) => {
+                    self.bau(id).filter(|b| b.drin(o, weit(w))).map(|b| self.daneben_wo(m.id, o, |q| b.drin(q, weit(w))))
+                }
+                Some(&Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(id), w, _))) => {
+                    self.dinge.iter().find(|d| d.id == id && nah(d.ort, o, weit(w))).map(|d| self.daneben_wo(m.id, o, |q| nah(q, d.ort, weit(w))))
+                }
                 _ => None,
             };
-            let q = match ware {
-                Some((b, weit)) if b.drin(o, weit) => self.daneben_wo(m.id, o, |q| b.drin(q, weit)),
-                _ => self.daneben(m.id, o),
-            };
+            let q = q.unwrap_or_else(|| self.daneben(m.id, o));
             if fest || q.is_none() {
                 p.truncate(i);
                 if let Some(q) = q.or_else(|| self.daneben(m.id, o)) {
@@ -973,4 +976,21 @@ impl Weg<'_> {
         // Pushed towards a wall or the boards one stands rather than going through.
         if !self.karte.frei(p) && self.karte.frei(m.ort) && self.karte.frei(gerade) { (m.ort, nah_ist) } else { (p, nah_ist) }
     }
+}
+
+/// With somebody else beside the basket and little room round it, one took one's cabbage off the ground from five metres away.
+#[test]
+fn vom_boden_hebt_man_auf_was_vor_den_fuessen_liegt() {
+    let mut w = Welt::neu(1);
+    let o = (0..400).map(|i| (12. + i as f32 * 0.1, i as f32 * 2.399)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
+    let eng = |w: &Welt, o: Ort| (1..40).map(|k| (k as f32 * 0.07, k as f32 * 2.399)).all(|(r, a)| !w.karte.gut([o[0] + r * a.sin(), o[1] + r * a.cos()]) || r < 0.6);
+    let hof = w.bauten[0].clone();
+    let o = o.chain((0..900).map(|i| hof.welt([(i % 30) as f32 * 0.6 - 9., (i / 30) as f32 * 0.6 - 9.]))).find(|&o| eng(&w, o) && w.karte.nah(o).is_some_and(|f| abstand(crate::Land::ort(f), o) < 5.)).unwrap();
+    w.dinge.push(crate::Ding { id: 900_000, ort: o, dreh: 0., ware: Ware::Kohl, menge: 1, seit: 0., holz: 0, hoch: 0., verplant: 0 });
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
+    (w.leute[v[0]].ort, w.leute[v[0]].drin, w.leute[v[0]].plan) = (o, None, [Tun::Tu(Stehen, 9., Wirkung::Nichts)].into());
+    let mut p: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Heben, 1.2, Wirkung::Nimm(Stelle::Ding(900_000), Ware::Kohl, 1))].into();
+    w.reserviere(&w.leute[v[1]], &mut p);
+    let hebt = p.iter().any(|t| matches!(t, Tun::Tu(Heben, ..)));
+    assert!(!hebt || matches!(p[0], Tun::Geh(z) if abstand(z, o) < 2.9), "{p:?}");
 }
