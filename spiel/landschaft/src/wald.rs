@@ -69,7 +69,9 @@ pub fn ort(land: &Land, p: [f32; 2]) -> Vector3 {
 fn mass(b: &Baum, adern: &[[f32; 2]]) -> (f32, f32) {
     // Shallow roots on exposed rock give the same trees narrower crowns.
     let karg = adern.iter().map(|&p| ((regeln::abstand(p, b.ort) - 2.) / 7.).clamp(0., 1.)).fold(1., f32::min);
-    let k = (0.16 + 0.84 * b.wuchs) * (0.58 + 0.42 * karg);
+    // A planted one starts as the forester's seedling, waist high, and has caught up when it can be felled.
+    let jung = ((b.wuchs - 0.25) / 0.35).clamp(0., 1.);
+    let k = (0.16 + 0.84 * b.wuchs) * (0.27 + 0.73 * jung) * (0.58 + 0.42 * karg);
     (k * (0.54 + 0.46 * karg), k)
 }
 fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3D {

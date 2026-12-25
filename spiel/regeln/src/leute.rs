@@ -113,6 +113,19 @@ pub enum Haltung {
     /// From the chest, and what the others think of it.
     Singen,
     OhrenZu,
+    /// The baker takes the loaves off the table with the peel, and lets the baked ones slide into the baskets.
+    Aufnehmen,
+    Abschieben,
+    /// The iron in the coals with a hand on the bellows, and hissing in the trough.
+    Gluehen,
+    Abschrecken,
+    /// The brewer beats out a sheaf over the tun. Casks and sacks are filled, at the brewer's and at the mill.
+    Einmaischen,
+    Abfuellen,
+    /// With the pick: stone and ore.
+    Brechen,
+    /// A young tree is set into its hole and trodden in with the hands.
+    Setzen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -698,6 +711,10 @@ impl Welt {
                         | Haltung::Jaeten
                         | Haltung::Kneten
                         | Haltung::Schmieden
+                        | Haltung::Brechen
+                        | Haltung::Setzen
+                        | Haltung::Einmaischen
+                        | Haltung::Gluehen
                         | Haltung::Scheren
                         | Haltung::Sicheln
                         | Haltung::Saeen
@@ -1943,33 +1960,23 @@ impl Welt {
                     self.bringe(p, id, w, n);
                     return true;
                 }
-                let h = match b.art {
-                    Saege => Haltung::Saegen,
-                    Schmiede => Haltung::Schmieden,
-                    _ => Haltung::Kneten,
-                };
                 // Good water at hand: dough and mash need no second start.
                 let zaeh = if matches!(b.art, Backstube | Braukeller) && self.hat(Brunnenhaus) { zaeh * 0.8 } else { zaeh };
                 if let Some((o, z)) = b.werk() {
                     if !self.frei_fuer(m.id, o) {
                         return false;
                     }
-                    p.push_back(Tun::Geh(o));
-                    p.push_back(Tun::Schau(z));
-                } else {
+                    if b.art != Braukeller {
+                        self.hinein(m, b, p);
+                        p.push_back(Tun::Geh(o));
+                        p.push_back(Tun::Schau(z));
+                    }
+                } else if b.art != Muehle {
                     p.push_back(Tun::Geh(b.tuer()));
                     p.push_back(Tun::Schau(b.ort));
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 }
-                if let Some((o, z)) = b.backofen() {
-                    // Kneaded, into the oven, and out again when it smells right.
-                    let am_ofen = [(Haltung::Einschiessen, 4.2, Wirkung::Werkt(id)), (Haltung::Strecken, 3.7, Wirkung::Werkt(id)), (Haltung::Stehen, 3.3, Wirkung::Werkt(id)), (Haltung::Ausbacken, 4.2, Wirkung::Rezept(id))];
-                    p.push_back(Tun::Tu(h, (dauer - 17.) * zaeh, Wirkung::Werkt(id)));
-                    p.extend([Tun::Geh(o), Tun::Schau(z)]);
-                    p.extend(am_ofen.map(|(h, t, w)| Tun::Tu(h, t, w)));
-                } else {
-                    p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
-                }
+                p.extend(b.griffe(dauer, zaeh, Wirkung::Rezept(id)));
             }
             Weise::Wald => {
                 // In the warm half of the year a house that waits for its trunks goes before the woodpile, most of all in the first days.
@@ -2038,9 +2045,20 @@ impl Welt {
                     })
                 });
                 let Some(ort) = ort else { return false };
+                // On the way past the nursery the beds are weeded and what is big enough comes along.
+                let (beet, sieht) = crate::werk::BAUMSCHULE;
+                if abstand(m.ort, platz(beet)) < 12. && self.frei_fuer(m.id, platz(beet)) {
+                    // Round the beds or between them, not across.
+                    let um = [platz([0.05, -0.7]), platz([0.05, 2.2])];
+                    let hinten = |o: Ort| abstand(o, um[0]) < abstand(o, um[1]);
+                    p.extend(um.into_iter().filter(|_| hinten(m.ort)).map(Tun::Geh));
+                    p.extend([Tun::Geh(platz(beet)), Tun::Schau(platz(sieht)), Tun::Tu(Haltung::Jaeten, 7., Wirkung::Werkt(id))]);
+                    p.extend(um.into_iter().rev().filter(|_| hinten(ort)).map(Tun::Geh));
+                }
                 p.push_back(Tun::Geh([ort[0] + 0.7, ort[1]]));
                 p.push_back(Tun::Schau(ort));
-                p.push_back(Tun::Tu(Haltung::Graben, 22. * zaeh, Wirkung::Setzling(ort)));
+                p.push_back(Tun::Tu(Haltung::Graben, 12. * zaeh, Wirkung::Werkt(id)));
+                p.push_back(Tun::Tu(Haltung::Setzen, 6., Wirkung::Setzling(ort)));
             }
             Weise::Angeln => {
                 let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
@@ -2061,17 +2079,23 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Angeln, (58. + 14. * self.zufall.zahl()) * zaeh * geduld / crate::werk::KORBVOLL as f32 - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
-            Weise::Bruch | Weise::Stollen => {
-                if let Some((o, z)) = b.werk() {
-                    let Some(q) = [o, platz([-1.38, -0.913])].into_iter().find(|&a| self.frei_fuer(m.id, a)) else { return false };
-                    p.push_back(Tun::Geh(q));
-                    p.push_back(Tun::Schau(z));
-                } else {
-                    p.push_back(Tun::Geh(b.tuer()));
-                    p.push_back(Tun::Schau(b.ort));
-                    p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
+            Weise::Bruch => {
+                let Some((o, z)) = crate::werk::BRUCHPLATZ.into_iter().find(|&(a, _)| self.frei_fuer(m.id, platz(a))) else { return false };
+                p.extend([Tun::Geh(platz(o)), Tun::Schau(platz(z))]);
+                p.extend(b.griffe(78., zaeh, Wirkung::Brocken(id)));
+            }
+            Weise::Stollen => {
+                p.extend(b.griffe(120., zaeh, Wirkung::Brocken(id)));
+                let [erste, zweite] = crate::werk::HALDE;
+                if !self.frei_fuer(m.id, platz(erste.0)) {
+                    for t in p.iter_mut() {
+                        match t {
+                            Tun::Geh(o) if *o == platz(erste.0) => *o = platz(zweite.0),
+                            Tun::Schau(o) if *o == platz(erste.1) => *o = platz(zweite.1),
+                            _ => {}
+                        }
+                    }
                 }
-                p.push_back(Tun::Tu(Haltung::Graben, if b.art == Stollen { 120. } else { 78. } * zaeh, Wirkung::Brocken(id)));
             }
             Weise::Acker | Weise::Weide => return self.feldtag(m, b, p),
             Weise::Ausschank => {
@@ -2082,11 +2106,22 @@ impl Welt {
                         return true;
                     }
                 }
-                return false;
+                // With beer enough she sweeps before the door, if she is there anyway. Otherwise others need her more.
+                let (steht, sieht) = crate::werk::SCHWELLE;
+                if abstand(m.ort, platz(steht)) > 15. || self.zufall.zahl() > 0.4 || !self.frei_fuer(m.id, platz(steht)) {
+                    return false;
+                }
+                p.extend([Tun::Geh(platz(steht)), Tun::Schau(platz(sieht)), Tun::Tu(Haltung::Fegen, 14., Wirkung::Werkt(id))]);
             }
             _ => return false,
         }
         true
+    }
+    /// Past the furniture to the place of work, as far as it is still ahead.
+    fn hinein(&self, m: &Mensch, b: &Bau, p: &mut Plan) {
+        let Some((o, _)) = b.werk() else { return };
+        let weit = abstand(m.ort, o);
+        p.extend(b.art.gang().0.iter().map(|&q| b.welt(q)).filter(|&q| abstand(q, o) < weit).map(Tun::Geh));
     }
     pub(crate) fn naechster_baum(&self, revier: Ort, von: Ort) -> Option<usize> {
         let mut beste = None;
@@ -2491,7 +2526,7 @@ impl Welt {
         if self.aufspielen(m, p) {
             return;
         }
-        if self.schankplatz(m, p) || self.matt(m, p) {
+        if self.bewirten(m, p) || self.schankplatz(m, p) || self.matt(m, p) {
             return;
         }
         // When the tap runs dry, the news still goes round in the yard.
@@ -2861,7 +2896,7 @@ impl Welt {
     }
     fn anlernen(&mut self, wer: u32, b: &Bau, p: &mut Plan) {
         use Wirkung::*;
-        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rezept(_) | Werkt(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)))) else { return };
+        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(h, _, Rezept(_) | Werkt(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)) if !matches!(h, Haltung::Heben | Haltung::Ablegen | Haltung::Gluehen | Haltung::Einmaischen))) else { return };
         let tag = self.tag();
         let betrieb = self.bau_mut(b.id).unwrap();
         let (lehrling, beginn) = *betrieb.lehre.get_or_insert((wer, tag));

@@ -11,6 +11,8 @@ global uniform vec3 sonnenlicht;
 instance uniform float trocken = 0.;
 // A trunk off the ground: 1 and the form of its tree.
 instance uniform float holz = 0.;
+// Dough that turns into bread.
+instance uniform float gebacken = 0.;
 // Piles tell whether they lie outside (x) or under a roof (y).
 varying flat vec2 lager;
 varying flat float lage;
@@ -45,6 +47,7 @@ void fragment() {
 			farbe = mix(vec3(.60, .575, .50) * clamp(.62 + hell * 1.4, .7, 1.15), vec3(.055, .05, .045), fleck);
 		}
 	}
+	farbe *= mix(vec3(1.), vec3(.86, .52, .24), gebacken);
 	NORMAL_MAP = vec3(n.rg, 1.);
 	vec3 welt = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float weiss = schnee * lager.x * smoothstep(.35, .75, welt.y + .25 * (COLOR.a - .6));

@@ -16,6 +16,7 @@ fn pruefe(art: Art, saaten: u64, versatz: f32) -> (usize, Vec<String>) {
         let b = w.bau(id).unwrap();
         let mut orte = vec![("arbeitet", b.werk().map(|w| w.0))];
         orte.extend(Ware::ALLE.into_iter().map(|x| ("legt ab", b.ausgabe(x).map(|a| a.0))));
+        orte.extend(Ware::ALLE.into_iter().map(|x| ("bringt", b.eingabe(x).map(|a| a.0))));
         orte.push(("kommt aus der Tür", (!art.offen() && !art.reihe()).then(|| b.tuer())));
         for (was, o) in orte {
             let Some(o) = o else { continue };

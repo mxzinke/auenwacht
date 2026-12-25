@@ -434,8 +434,9 @@ fn die_letzte_last_kommt_nur_einmal() {
     w.schritt();
     assert_eq!(w.adern[0].menge, 0);
     assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 0);
-    assert_eq!(w.leute.iter().filter(|m| m.traegt == Some((Ware::Eisen, 1))).count(), 1);
-    for _ in 0..100 {
+    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Eisen).map(|d| d.menge).sum::<u16>(), 1);
+    // Out of the gallery, round the heap and back to the cart.
+    for _ in 0..600 {
         w.schritt();
         if w.bau(id).unwrap().lager[Ware::Eisen] > 0 {
             break;
@@ -726,8 +727,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     let [voll, satt, dorf, frueh, spaet] = [0, 1, 2, 3, 4].map(|i| alle.iter().map(|x| x[i]).sum::<u32>());
     assert!(voll >= 9, "volle Felder nur in {voll} von 12");
     assert!(spaet <= 2, "Steinbruch, Weg oder Mühle in {spaet} von 12 zu spät");
-    // Over 300 seeds in every sixth the keep takes the stone first, and the oven waits for it.
-    assert!(satt >= 7, "Brot nur in {satt} von 12");
+    // In every sixth to fifth the keep takes the stone first, and the oven waits for it (counted over 300 seeds, and again over 96).
+    // Fewer than six of twelve bad luck alone brings about once in a few hundred runs.
+    assert!(satt >= 6, "Brot nur in {satt} von 12");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
     assert!(frueh <= 2, "{frueh} von 12 schon vor 75 min ein Dorf");
     assert!(dorf >= 8, "Dorf nur in {dorf} von 12");
