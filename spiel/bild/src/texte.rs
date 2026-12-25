@@ -98,7 +98,7 @@ pub fn vogt(a: Art) -> &'static str {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
         }
         Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
-        Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
+        Saege => "Bretter bräuchten wir. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
         Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
@@ -109,7 +109,7 @@ pub fn vogt(a: Art) -> &'static str {
         Weg => "Wo sie laufen, stirbt das Gras. Klick auf so einen Pfad. Leuchtet er, klick noch mal, dann kommt Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
-        Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
+        Muehle => "Korn allein ist wie Kies, nur staubiger. Bau eine Mühle, sonst brauchen wir einen Zahnzieher.",
         Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
         Backstube => "Mehl, Feuer, fertig. Der Bäcker fängt um vier an. Ich nicht.",
         Schmiede => "Die Äxte sind so stumpf, die Bäume lachen schon. Ein Schmied muss her.",
@@ -321,7 +321,17 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let fehlt = b.posten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
-    let t = if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
+    let axt = welt.bauten.iter().any(|b| b.art == Art::Holzfaeller && b.fertig());
+    let t = if fehlt.is_some() && w == Ware::Stamm && !axt && welt.gezaehlt(w)[0] == 0 {
+        reihum(
+            7,
+            tag,
+            &[
+                "{n}: Kein Stamm mehr da, und noch kein Holzfäller. Einer geht mit der alten Axt in den Wald. Sie ist sehr alt.",
+                "{n}: Alles Holz verbaut. Einer fällt jetzt Baum für Baum, mit einer Axt von seinem Opa. Schneller geht es, wenn du was abreißt.",
+            ],
+        )
+    } else if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
         reihum(
             0,
             tag,
@@ -393,7 +403,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
 /// The next version whenever there is something new to say, so that nothing comes twice before all had their turn.
 fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
     thread_local! {
-        static DRAN: std::cell::Cell<[(u64, usize); 6]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 6]) };
+        static DRAN: std::cell::Cell<[(u64, usize); 8]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 8]) };
     }
     let mut d = DRAN.get();
     if d[fach].0 != anlass {
