@@ -766,11 +766,7 @@ impl Welt {
         let (u, v) = if l < TORWEIT + 1.6 { (a, b) } else { (u, v) };
         self.pruefe_tor(m)?;
         let alt = self.bau(id).unwrap().clone();
-        for (w, n) in alt.lager.paare() {
-            self.lege_hin(alt.tuer(), w, n);
-        }
-        self.raeume_bau(id);
-        self.bauten.retain(|x| x.id != id);
+        self.bauten_fort(&[id]);
         if u != a {
             self.setze_wehr(Mauer, a, u, dreh, stufe, alt.fortschritt >= 1.);
             self.setze_wehr(Mauer, v, b, dreh, stufe, alt.fortschritt >= 1.);

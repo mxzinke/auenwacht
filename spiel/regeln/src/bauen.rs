@@ -837,7 +837,7 @@ impl Welt {
             return Ok(None);
         }
         let mut nein = Nein::ZuWeit;
-        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()).map(|b| (abstand(b.ort, ort), b.id)).collect();
+        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss).map(|b| (abstand(b.ort, ort), b.id)).collect();
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (d, id) in eltern {
             if d > plan.weit + 3. {

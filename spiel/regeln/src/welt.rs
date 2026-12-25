@@ -1154,7 +1154,7 @@ impl Welt {
                 self.waende_neu = false;
                 for i in 0..self.bauten.len() {
                     if self.bauten[i].abriss {
-                        self.raeume_bau(self.bauten[i].id);
+                        self.raeume_bau(self.bauten[i].id, false);
                     }
                 }
                 let mut alt = std::mem::take(&mut self.karte);
@@ -1324,12 +1324,7 @@ impl Welt {
             }
         }
         if !weg.is_empty() {
-            self.bauten.retain(|b| !weg.contains(&b.id));
-            for h in &mut self.haushalte {
-                h.haus = h.haus.filter(|id| !weg.contains(id));
-            }
-            self.gelaende_neu = true;
-            self.hof_geaendert();
+            self.bauten_fort(&weg);
         }
         self.strassen_fertig();
         let neu: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig()).map(|b| b.ort).collect();

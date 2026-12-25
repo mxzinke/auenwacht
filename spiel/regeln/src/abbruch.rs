@@ -74,6 +74,10 @@ impl Welt {
             return Ok(());
         }
         let Some(b) = self.bau(id).filter(|b| b.art != Burg) else { return Err(bauen::Nein::Gesperrt) };
+        // What leans on a house that goes only stays together with it.
+        if let Some(h) = b.an.filter(|&h| b.abriss && self.bau(h).is_some_and(|h| h.abriss)) {
+            return self.abreissen(h);
+        }
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
             let a = self.abbrueche.remove(i);
@@ -113,11 +117,28 @@ impl Welt {
             h.haus = Some(a.bau);
         }
         for (m, b, fest) in a.arbeiter {
-            if self.bau(b).is_some()
+            if self.bau(b).is_some_and(|h| self.haende(b) < h.art.plan().haende.max(1) as usize)
                 && let Some(m) = self.leute.iter_mut().find(|x| x.id == m && x.arbeit.is_none())
             {
                 (m.arbeit, m.fest) = (Some(b), fest);
             }
+        }
+        self.hof_geaendert();
+    }
+    /// Gone for good, and nothing may name them any more. Goods left inside lie before the door.
+    pub(crate) fn bauten_fort(&mut self, weg: &[u32]) {
+        for &id in weg {
+            self.raeume_bau(id, true);
+            let Some(b) = self.bau(id) else { continue };
+            let (tuer, rest) = (b.tuer(), b.lager);
+            for (w, n) in rest.paare() {
+                self.lege_hin(tuer, w, n);
+            }
+        }
+        self.bauten.retain(|b| !weg.contains(&b.id));
+        self.zuerst = self.zuerst.filter(|id| !weg.contains(id));
+        for h in &mut self.haushalte {
+            h.haus = h.haus.filter(|id| !weg.contains(id));
         }
         self.hof_geaendert();
     }

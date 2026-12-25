@@ -166,6 +166,10 @@ impl Welt {
             Befehl::Umsetzen { mensch, bau } => {
                 let Some(ich) = self.leute.iter().position(|m| m.id == mensch && m.tauglich()) else { return Ok(()) };
                 let vorher = self.leute[ich].arbeit;
+                // Nobody is hired where the walls come down.
+                if bau.and_then(|id| self.bau(id)).is_some_and(|b| b.abriss) {
+                    return Err(Nein::Gesperrt);
+                }
                 // Where every place is taken two of them change over. Whoever the lord put there himself goes last.
                 let voll = |b: &&crate::Bau| vorher != bau && self.haende(b.id) >= b.art.plan().haende as usize;
                 if let Some(id) = bau.and_then(|id| self.bau(id)).filter(voll).map(|b| b.id) {

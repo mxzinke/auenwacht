@@ -758,7 +758,7 @@ impl Welt {
         for b in &wege {
             self.land.strasse_legen(&b.zug, b.decke);
         }
-        self.bauten.retain(|b| b.art != Weg || !b.fertig());
+        self.bauten_fort(&wege.iter().map(|b| b.id).collect::<Vec<_>>());
         self.bruecken_neu();
         self.bitten_pruefen();
         self.gelaende_neu = true;

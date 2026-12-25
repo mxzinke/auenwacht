@@ -933,9 +933,8 @@ impl Welt {
                     self.stuempfe_weg();
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.
-                        self.bauten.retain(|b| b.id != id);
+                        self.bauten_fort(&[id]);
                         self.bauten[0].stufe += 1;
-                        self.gelaende_neu = true;
                     }
                 }
                 voll
@@ -2459,7 +2458,8 @@ impl Welt {
             }
         }
     }
-    pub(crate) fn raeume_bau(&mut self, id: u32) {
+    /// Everybody out. `fort`: it is gone altogether, so nobody comes to tear it down or to fetch something either.
+    pub(crate) fn raeume_bau(&mut self, id: u32, fort: bool) {
         use Wirkung::*;
         for i in 0..self.leute.len() {
             let m = &mut self.leute[i];
@@ -2474,6 +2474,7 @@ impl Welt {
                     matches!(t,
                 Tun::Tu(_, _, Rezept(a) | Werkt(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
                     | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
+                        || fort && matches!(t, Tun::Tu(_, _, Abtragen(a) | Eisloch(a, _) | Nimm(Stelle::Bau(a), ..)) if *a == id)
                 })
             {
                 if m.drin == Some(id) {

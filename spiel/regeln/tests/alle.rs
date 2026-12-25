@@ -10,6 +10,7 @@ mod gefahr;
 mod geschichten;
 mod handelsdorf;
 mod herren;
+mod jagd;
 mod kampf;
 mod logik;
 mod mauer;
