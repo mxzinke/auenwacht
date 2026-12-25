@@ -54,6 +54,7 @@ impl Welt {
         }
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
+        // The cross needs cloth, and only dealers on a real square bring any.
         let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 3 };
         let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
         if da(Art::VORHABEN[0]) && self.kirchweih_geht() {

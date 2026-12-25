@@ -31,8 +31,10 @@ pub fn hauptstrasse(w: &Welt) -> Option<Befehl> {
     if !w.erlaubt(Art::Weg) || !da(Art::Steinbruch) || w.bauten.iter().any(|b| b.art == Art::Weg) {
         return None;
     }
-    // Until there is a market, just from the gate to the well.
-    let zuege = &w.hauptstrasse()[..if da(Art::Marktplatz) { w.hauptstrasse().len() } else { 1 }];
+    // Until there is a market, first just from the gate to the well. Where none finds a place, the rest as well.
+    let zuege = w.hauptstrasse();
+    let brunnen = &zuege[..zuege.len().min(1)];
+    let zuege = if da(Art::Marktplatz) || w.tag() > 16 && w.vorschlag(brunnen, Decke::Kies).laenge <= 3. { zuege } else { brunnen };
     let stein = w.bestand(Ware::Stein);
     [Decke::Pflaster, Decke::Kies].into_iter().find_map(|decke| {
         let v = w.vorschlag(zuege, decke);

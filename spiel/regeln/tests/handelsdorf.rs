@@ -154,7 +154,7 @@ fn stammkunden_werden_mehr_los() {
     assert_eq!((w.stammkunde(g), w.stufe(g)), (2, vorher + 4));
     assert_eq!(w.stammkunde(Gast::Kraemer), 0, "die anderen kennen uns noch nicht");
 }
-/// Three years by trade: bought bread on the table, nobody hungry, and enough put by for the first of the big things.
+/// Two years by trade: bought bread on the table, nobody hungry, and enough put by for the first of the big things.
 #[test]
 fn ein_dorf_lebt_vom_handel() {
     // About every third valley needs longer than two years to become a town by trade alone.
@@ -162,7 +162,7 @@ fn ein_dorf_lebt_vom_handel() {
     let mut s = spieler::Suche::default();
     (s.tuechtig, s.handel) = (true, true);
     let (mut hunger, mut stunde) = (0, 99);
-    while w.tag() < 48 {
+    while w.tag() < 40 {
         w.schritt();
         if (w.zeit * 10.).round() as u64 % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
