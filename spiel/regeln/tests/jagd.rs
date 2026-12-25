@@ -208,3 +208,39 @@ fn auf_geebnetem_grund_geht_es_nach_dem_laden_gleich_weiter() {
         }
     }
 }
+
+/// A crowd in the narrow place beside a wall: everybody gets past, nobody through it.
+#[test]
+fn im_gedraenge_geht_niemand_durch_die_wand() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    lauf(&mut w, 1.);
+    let m = (0..4000)
+        .map(|i| (18. + (i as f32).sqrt(), i as f32 * 2.399))
+        .map(|(r, v)| [r * v.sin(), r * v.cos()])
+        .find(|&[x, y]| (-14..=14).all(|k| (-14..=14).all(|q| w.karte_frei([x + q as f32 * 0.5, y + k as f32 * 0.5]))))
+        .unwrap();
+    let mauern: Vec<u32> = [-5., 0., 5.].map(|x| w.stelle_hin(Art::Mauer, [m[0] + x, m[1]], 0.)).to_vec();
+    w.nach_dem_laden();
+    let ids: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(16).collect();
+    // Half of them this way, half that way, all round the same end of the wall.
+    for (k, &i) in ids.iter().enumerate() {
+        let s = if k % 2 == 0 { 1. } else { -1. };
+        let x = |k: usize| m[0] + 2. + (k / 2 % 4) as f32;
+        let y = |s: f32| m[1] + s * (1.6 + (k / 8) as f32);
+        let p = &mut w.leute[i];
+        (p.drin, p.ort) = (None, [x(k), y(s)]);
+        p.pfad.clear();
+        p.plan = [Tun::Geh([x(k + 2), y(-s)]), Tun::Geh([x(k), y(s)]), Tun::Geh([x(k + 4), y(-s)]), Tun::Tu(Haltung::Stehen, 500., leute::Wirkung::Nichts)].into();
+    }
+    for _ in 0..1500 {
+        w.schritt();
+        for &i in &ids {
+            let p = &w.leute[i];
+            assert!(p.drin.is_some() || !mauern.iter().any(|&b| w.bau(b).unwrap().drin(p.ort, -0.25)), "{} through the wall at {:?}", p.name, p.ort);
+        }
+    }
+    let da = ids.iter().filter(|&&i| w.leute[i].plan.len() == 1).count();
+    assert!(da > ids.len() / 2, "only {da} of {} got past", ids.len());
+}

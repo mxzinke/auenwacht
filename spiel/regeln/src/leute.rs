@@ -862,6 +862,12 @@ impl Welt {
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
             let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            // Shoved off the line, the straight way may now lead through a wall: look for another. A corner may still be brushed.
+            let weiter = [p[0] + (z[0] - p[0]) * 0.4 / d, p[1] + (z[1] - p[1]) * 0.4 / d];
+            if weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
+                m.pfad.clear();
+                return false;
+            }
             m.ort = weg.an_den_brettern(m.ort, p);
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.
             let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
@@ -869,8 +875,9 @@ impl Welt {
                 m.pfad.clear();
                 return false;
             }
-            // No corner is cut on the steps of the stage.
-            if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
+            // No corner is cut on the steps of the stage, and none with a wall behind it.
+            let kuerzer = |m: &Mensch| m.stau > 25 && weg.karte.linie(m.ort, m.pfad[m.pfad.len() - 2]).is_some();
+            if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || kuerzer(m)) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
             } else if m.pfad.len() > 1 && m.stau > 60 {

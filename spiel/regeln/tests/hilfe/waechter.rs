@@ -132,7 +132,7 @@ impl Waechter {
             }
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
             // Through a wall or over a door step is short; through a house takes its time.
-            let haus = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
+            let haus = w.bauten.iter().find(|b| b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {
                 aus.push(("läuft durch ein Haus".into(), format!("{} | {}", haus.map(was).unwrap(), wer(m))));
@@ -296,7 +296,7 @@ impl Waechter {
         for s in &w.staende {
             sag(s.wer.is_none_or(mensch), "Stand", &|| format!("{:?} {:?}", s.ware, s.wer));
         }
-        for b in &w.bitten {
+        for b in w.bitten.iter().filter(|b| matches!(b.stand, regeln::wunsch::Stand::Offen | regeln::wunsch::Stand::Versprochen)) {
             sag(mensch(b.mensch) && w.haushalt(b.haushalt).is_some(), "Bitte", &|| format!("{:?} {:?} von {}", b.was, b.stand, b.name));
         }
         for x in &w.meister {

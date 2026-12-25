@@ -347,6 +347,10 @@ fn unterschied(a: &str, b: &str) -> String {
         match (a, b) {
             (Object(x), Object(y)) => x.iter().for_each(|(k, v)| geh(format!("{wo}.{k}"), v, &y[k], aus)),
             (Array(x), Array(y)) if x.len() == y.len() => x.iter().zip(y).enumerate().for_each(|(i, (v, u))| geh(format!("{wo}[{i}]"), v, u, aus)),
+            (Array(x), Array(y)) => {
+                let i = x.iter().zip(y).position(|(v, u)| v != u).unwrap_or(x.len().min(y.len()));
+                aus.push(format!("{wo} {} / {} lang, ab {i}: {} / {}", x.len(), y.len(), x.get(i).map_or(String::new(), |v| v.to_string()), y.get(i).map_or(String::new(), |v| v.to_string())));
+            }
             _ => {
                 let kurz = |v: &serde_json::Value| v.to_string().chars().take(70).collect::<String>();
                 aus.push(format!("{wo} {} / {}", kurz(a), kurz(b)));

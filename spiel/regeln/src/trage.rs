@@ -444,7 +444,10 @@ impl Welt {
                         for i in [a, z] {
                             let m = &mut self.leute[i];
                             (m.haltung, m.tempo, m.seit) = (Haltung::Stehen, 0., 0.);
-                            m.ort = tuer.unwrap_or(m.ort);
+                            // Inside nobody sees it; outside they stand where they let go.
+                            if m.drin.is_some() {
+                                m.ort = tuer.unwrap_or(m.ort);
+                            }
                             m.plan = [Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
                         }
                         return false;

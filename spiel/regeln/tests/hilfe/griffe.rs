@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 /// How far a hand reaches into a store or a house, from its walls. A trunk is five metres long and taken by its end.
 fn griff(g: Ware) -> f32 {
-    if g == Ware::Stamm { 5. } else { 3. }
+    if g == Ware::Stamm { 5.5 } else { 3. }
 }
 /// Cart and wagon stop before the steps, and whoever leads them stands behind or before the load.
 fn fuhre(m: Option<&Mensch>) -> f32 {

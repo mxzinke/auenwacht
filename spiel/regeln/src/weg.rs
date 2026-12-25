@@ -338,7 +338,7 @@ impl Karte {
         None
     }
     /// The dearness of the straight line, or none if something is in the way.
-    fn linie(&self, a: Ort, b: Ort) -> Option<f32> {
+    pub(crate) fn linie(&self, a: Ort, b: Ort) -> Option<f32> {
         let l = abstand(a, b);
         let n = (l / 0.4).ceil().max(1.) as usize;
         let mut summe = 0.;

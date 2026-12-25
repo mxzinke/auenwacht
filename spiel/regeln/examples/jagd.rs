@@ -63,7 +63,12 @@ fn main() {
             lahm.lock().unwrap().entry(was).or_default().push((ms, s, ab + k));
         }
         for (art, (s, was)) in funde.into_iter().filter(|f| f.0.contains(&nur)) {
-            alle.lock().unwrap().entry(art).or_default().push((l.clone(), s, was));
+            let mut alle = alle.lock().unwrap();
+            let da = alle.entry(art.clone()).or_default();
+            if da.is_empty() {
+                println!("Lauf {} Schritt {s} {art}: {}", ab + k, was.chars().take(300).collect::<String>());
+            }
+            da.push((l.clone(), s, was));
         }
     });
     let mut alle: Vec<_> = alle.into_inner().unwrap().into_iter().collect();
