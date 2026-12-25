@@ -928,6 +928,7 @@ impl Welt {
                     self.stuempfe_weg();
                 } else if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
+                    self.andere_haelfte(art);
                     self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();

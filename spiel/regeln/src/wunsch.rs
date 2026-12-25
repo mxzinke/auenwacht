@@ -252,6 +252,13 @@ impl Welt {
         let ort = self.bauten[0].tuer();
         self.melde(Was::Neu(Mauer), ort);
     }
+    /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
+    pub(crate) fn andere_haelfte(&mut self, art: Art) {
+        let folgt = REIHE[self.offen] == art && self.offen + 1 < self.rang.reicht() && REIHE[self.offen + 1].plan().an.contains(&art);
+        if self.gefuehrt && folgt {
+            self.oeffne();
+        }
+    }
     fn oeffne(&mut self) {
         self.offen += 1;
         // Whoever has a wall has its gate, and perhaps had both already.
