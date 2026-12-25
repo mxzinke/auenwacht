@@ -82,6 +82,7 @@ pub enum Grund {
     Fest,
     Trauer,
     Angst,
+    Stolz,
     Sicher,
     Zank,
     Dank,
@@ -418,6 +419,9 @@ pub struct Geschichte {
     pub ueberfaelle: u32,
     #[serde(default)]
     pub wehrlos: u32,
+    /// The day on which raiders last went home with nothing.
+    #[serde(default)]
+    pub sieg: u32,
     /// The night in which the friends of those we have driven out come.
     #[serde(default)]
     pub rache: u32,
@@ -655,6 +659,7 @@ impl Welt {
         }
         w.roden_ringsum();
         w.nach_dem_laden();
+        w.adern_erreichbar();
         for (k, n) in [4, 4, 5, 4, 3, 4].into_iter().enumerate() {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
             w.familie(n, haus, None);

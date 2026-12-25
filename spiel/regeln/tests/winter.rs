@@ -127,8 +127,8 @@ fn ohne_baum_zaehlt_keine_axt() {
         (m.arbeit, m.fest) = (Some(huetten[k / 2]), true);
     }
     assert!(w.vorsorge().is_none(), "{:?}: vier Äxte und ein Wald reichen, es fehlen {}", w.vorsorge(), w.holz_fehlt());
-    let revier = w.bau(huetten[0]).unwrap().revier;
-    w.land.baeume.retain(|b| abstand(b.ort, revier) > 45.);
+    let reviere = huetten.map(|h| w.bau(h).unwrap().revier);
+    w.land.baeume.retain(|b| reviere.iter().all(|r| abstand(b.ort, *r) > 45.));
     assert!(w.vorsorge() == Some(not::Vorsorge::Wald(huetten[0])), "{:?}, es fehlen {}, Lage {:?}, Wald {:?}", w.vorsorge(), w.holz_fehlt(), w.lage(huetten[0]), w.anderer_wald(huetten[0]));
     let hin = w.anderer_wald(huetten[0]).unwrap();
     w.befehl(Befehl::Revier(huetten[0], hin)).unwrap();

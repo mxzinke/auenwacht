@@ -253,27 +253,32 @@ fn strohmann(w: &mut Werk) {
     const SACK: V = V(1.25, 0.86, 0.5);
     const RUSS: V = V(0.05, 0.03, 0.025);
     const FARBE: V = V(0.62, 0.09, 0.05);
-    let n = if w.nah { 16 } else { 7 };
+    let n = if w.nah { 16 } else { 5 };
+    let ringe = |r: &[(f32, f32)], fern: &[usize]| if n > 5 { r.to_vec() } else { fern.iter().map(|&i| r[i]).collect() };
     w.pfahl(0.31, V(0., -0.2, 0.), 1.9, 0.07);
     w.rund(0.42, Balken, EICHE, V(-0.62, 1.27, -0.02), V(0.6, 1.31, -0.02), 0.032);
     // The sack bulges over the cord at the hip and hangs in creases below it.
     let leib = [(0.13, 0.6), (0.2, 0.63), (0.243, 0.72), (0.236, 0.85), (0.2, 0.93), (0.2, 0.955), (0.232, 1.02), (0.244, 1.14), (0.232, 1.27), (0.18, 1.38), (0.075, 1.44)];
-    w.kranz(0.2, Tuch, SACK, V(0., 0., 0.), &leib, n);
+    w.kranz(0.2, Tuch, SACK, V(0., 0., 0.), &ringe(&leib, &[0, 2, 4, 8, 10]), n);
     // Sleeves of the same sack, open at the end.
     for r in [-1f32, 1.] {
         let y = |x: f32| 1.285 + 0.017 * x * r;
-        let ringe: Vec<Vec<V>> = [(0.12, 0.115), (0.24, 0.098), (0.36, 0.082), (0.47, 0.092)]
+        if !w.nah {
+            w.rund(0.6, Tuch, SACK * 0.95, V(r * 0.12, y(0.12), -0.01), V(r * 0.47, y(0.47), -0.01), 0.09);
+            continue;
+        }
+        let aermel: Vec<Vec<V>> = [(0.12, 0.115), (0.24, 0.098), (0.36, 0.082), (0.47, 0.092)]
             .iter()
             .map(|&(x, d)| (0..=8).map(|i| { let k = kreis(i as f32 * PI / 4. * r); V(x * r, y(x) + k.0 * d, k.2 * d - 0.01) }).collect())
             .collect();
-        w.zug_offen(0.6, Tuch, SACK * 0.95, &ringe);
+        w.zug_offen(0.6, Tuch, SACK * 0.95, &aermel);
     }
     // The head: a smaller sack, tied off at the neck.
-    w.kranz(0.7, Tuch, SACK * 1.12, V(0., 0., 0.01), &[(0.1, 1.415), (0.062, 1.445), (0.062, 1.462), (0.112, 1.5), (0.138, 1.57), (0.134, 1.65), (0.1, 1.72), (0., 1.74)], n);
+    w.kranz(0.7, Tuch, SACK * 1.12, V(0., 0., 0.01), &ringe(&[(0.1, 1.415), (0.062, 1.445), (0.062, 1.462), (0.112, 1.5), (0.138, 1.57), (0.134, 1.65), (0.1, 1.72), (0., 1.74)], &[1, 4, 5]), n);
     // The pot sits askew, rim, belly and one ear.
     let topf = [(0.146, 1.655), (0.166, 1.65), (0.17, 1.664), (0.15, 1.676), (0.16, 1.74), (0.15, 1.81), (0.105, 1.852), (0., 1.862)];
     let ab = w.netze.iter().map(|n| n.ort.len()).collect::<Vec<_>>();
-    w.kranz(0.5, Eisen, METALL * 1.5, V(0., 0., 0.), &topf, n);
+    w.kranz(0.5, Eisen, METALL * 1.5, V(0., 0., 0.), &ringe(&topf, &[1, 4, 6, 7]), n);
     if w.nah {
         for r in [-1f32, 1.] {
             let ohr = [V(0.15 * r, 1.71, 0.), V(0.2 * r, 1.715, 0.), V(0.205 * r, 1.755, 0.), V(0.152 * r, 1.77, 0.)];
@@ -294,10 +299,13 @@ fn strohmann(w: &mut Werk) {
             netz.normale[k] = dreh(netz.normale[k], 0.);
         }
     }
+    if !w.nah {
+        return;
+    }
     // On the front of the head, where the surface is at this height and side.
     let vorn = |x: f32, y: f32| V(x, y, 0.014 + (0.138f32.powi(2) - x * x - ((y - 1.585) * 0.75).powi(2)).max(0.).sqrt());
     let brust = |x: f32, y: f32| V(x, y, 0.006 + (0.248f32.powi(2) - x * x - ((y - 1.17) * 0.55).powi(2)).max(0.).sqrt());
-    let mut strich = |w: &mut Werk, c: V, p: &[V], d: f32| {
+    let strich = |w: &mut Werk, c: V, p: &[V], d: f32| {
         for q in p.windows(2) {
             let (a, b) = (q[0], q[1]);
             let h = Z.kreuz(b - a).eins() * d;
@@ -316,9 +324,6 @@ fn strohmann(w: &mut Werk) {
         strich(w, RUSS, &[vorn(0.004 * r, 1.545), vorn(0.03 * r, 1.538), vorn(0.055 * r, 1.541), vorn(0.076 * r, 1.556), vorn(0.082 * r, 1.57)], 0.007);
     }
     strich(w, FARBE, &[vorn(-0.03, 1.518), vorn(-0.008, 1.511), vorn(0.018, 1.513), vorn(0.036, 1.524)], 0.0055);
-    if !w.nah {
-        return;
-    }
     // A heart to aim at, painted by the same hand.
     let herz: Vec<V> = (0..=18)
         .map(|i| {
@@ -345,7 +350,7 @@ fn strohmann(w: &mut Werk) {
     w.brett(0.85, STROH * 0.6, V(0.03, 0.94, 0.212), V(0.05, 0.83, 0.25), 0.012);
     w.brett(0.85, STROH * 0.6, V(0.03, 0.94, 0.212), V(-0.005, 0.85, 0.248), 0.012);
     // Straw comes out wherever it can: at the hem, at the sleeves, under the pot and where the spears go in.
-    let mut halm = |w: &mut Werk, p: V, r: V, lang: f32| {
+    let halm = |w: &mut Werk, p: V, r: V, lang: f32| {
         let (a, b) = (V(w.los.zw(-0.3, 0.3), w.los.zw(-0.3, 0.3), w.los.zw(-0.3, 0.3)), w.los.zw(0.9, 1.35));
         w.brett(0.97, STROH * b, p, p + (r + a).eins() * (lang * b), 0.0075);
     };

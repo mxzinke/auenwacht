@@ -170,6 +170,8 @@ fn wer_gewinnt_findet_etwas() {
         laufe(&mut w, TAG);
         assert!(w.beutel.is_empty(), "Saat {saat}: {gefallen} Beutel, {} liegen noch", w.beutel.len());
         taler += da;
+        // A raid that brought them nothing is something to be proud of.
+        assert!(w.haushalte.iter().all(|h| h.gruende.iter().all(|g| g.0 != regeln::welt::Grund::Angst)), "Saat {saat}: Angst nach dem Sieg");
         w.bilanz().unwrap();
     }
     assert!(taler >= 9, "nur {taler} Taler");
@@ -259,9 +261,9 @@ fn am_strohmann_wird_geuebt() {
         assert!(ueben.len() < 2, "zwei vor einem Strohmann");
         sticht += ueben.iter().filter(|m| m.haltung == Haltung::Schlag && abstand(m.ort, puppe) < 1.8).count();
     }
-    let g: Vec<u8> = w.dorf().filter(|m| m.arbeit == turm).map(|m| m.geuebt).collect();
+    let g: Vec<u8> = w.dorf().filter(|m| m.arbeit == turm && w.bewaffnet(m)).map(|m| m.geuebt).collect();
     println!("{g:?}, {sticht} Zehntelsekunden am Strohmann");
-    assert!(g.iter().all(|&g| g >= 2) && sticht > 100);
+    assert!(g.len() >= 3 && g.iter().all(|&g| g >= 2) && sticht > 100, "{g:?}, {sticht}");
 }
 
 /// Mail costs as much again and keeps men alive.
