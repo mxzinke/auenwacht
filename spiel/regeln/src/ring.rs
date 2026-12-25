@@ -589,11 +589,17 @@ impl Welt {
     fn grund_neu(&self) -> Vec<Grund> {
         // A wall may stand a few steps over the border: no neighbour minds a wall that faces him.
         let eigen = |p: Ort| self.land.gebiete[self.land.gebiet(p)].eigen;
-        let unser = |p: Ort| eigen(p) || (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]));
+        // Asking for a territory is dear: only within reach of the border does it take nine questions.
+        let feld: Vec<bool> = (0..N * N).map(|f| eigen(Land::ort(f))).collect();
+        let fern = nahe(&feld, 11);
+        let unser = |f: usize| feld[f] || fern[f] && {
+            let p = Land::ort(f);
+            (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]))
+        };
         let mut g: Vec<Grund> = (0..N * N)
             .map(|f| {
                 let p = Land::ort(f);
-                if !unser(p) {
+                if !unser(f) {
                     Grund::Fremd
                 } else if self.land.fels[f] || self.land.nass(p) {
                     Grund::Wild
@@ -1351,6 +1357,23 @@ impl Wehr {
     }
 }
 /// Fields under a piece. A gate leaves its passage free unless it is shut.
+/// Is one of these fields no further off than `r` fields either way?
+fn nahe(felder: &[bool], r: usize) -> Vec<bool> {
+    let mut quer = vec![false; N * N];
+    for f in (0..N * N).filter(|&f| felder[f]) {
+        let (x, y) = (f % N, f / N);
+        quer[y * N + x.saturating_sub(r)..=y * N + (x + r).min(N - 1)].fill(true);
+    }
+    let mut aus = vec![false; N * N];
+    for y in 0..N {
+        for z in y.saturating_sub(r)..=(y + r).min(N - 1) {
+            for x in 0..N {
+                aus[y * N + x] |= quer[z * N + x];
+            }
+        }
+    }
+    aus
+}
 fn verbaut(felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
     let (m, l) = (mitte(a, b), abstand(a, b));
     match art {
@@ -1671,4 +1694,22 @@ fn vereinfacht(p: &[Ort], eng: f32) -> Vec<Ort> {
         }
     }
     aus
+}
+
+#[test]
+fn der_grund_kennt_die_grenze_wie_feld_fuer_feld() {
+    for saat in 1..7 {
+        let mut w = Welt::neu(saat);
+        for k in 0..3 {
+            let n = w.land.gebiete.len();
+            w.land.gebiete[(saat as usize * 5 + k * 3) % n].eigen = true;
+            let g = w.grund_neu();
+            for f in 0..N * N {
+                let p = Land::ort(f);
+                let eigen = |p: Ort| w.land.gebiete[w.land.gebiet(p)].eigen;
+                let unser = eigen(p) || (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]));
+                assert!(unser == (g[f] != Grund::Fremd) || g[f] == Grund::Voll, "valley {saat} at {p:?}");
+            }
+        }
+    }
 }
