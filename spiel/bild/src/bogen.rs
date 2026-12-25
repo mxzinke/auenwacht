@@ -132,7 +132,7 @@ impl Stand {
         let schuldet = x.gast == regeln::markt::Gast::Kornhaendler && welt.schuld > 0;
         self.leihe.ort.set_visible(leiht || schuldet);
         if leiht || schuldet {
-            self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
+            self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld, welt.leihe(x)).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
         }
         let am_bau = |g: Ware| welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(g)).sum::<u16>();
         let mut soll = vec![(SCHILD, 0)];
@@ -203,7 +203,7 @@ impl Bogen {
     pub fn neu(w: &Werk, blatt: Blatt, ort: &mut Gd<Control>) -> Self {
         let mut ganz = ganzflaeche(ort);
         let mut ecke = Ecke::neu(&mut ganz, LayoutPreset::CENTER_TOP, 0., 0.).knoten;
-        let (kopf, taler) = w.blattkopf(blatt);
+        let (kopf, taler) = w.blattkopf(blatt, false);
         let mut l = ScrollContainer::new_alloc();
         l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
         ecke.add_child(&w.mit_kopf(&kopf, &l.clone().upcast(), 28., 0.));
@@ -246,10 +246,10 @@ impl Bogen {
         match &mut self.inhalt {
             Inhalt::Leute { krank, frei, betriebe, kinder } => {
                 // Who needs help and who has time come first.
-                let kranke: Vec<_> = welt.dorf().filter(|m| m.krank).collect();
+                let kranke: Vec<_> = welt.dorf().filter(|m| m.krank && m.tot.is_none()).collect();
                 krank.ganz.set_visible(!kranke.is_empty());
                 krank.richte(w, &kranke, noch);
-                frei.richte(w, &welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.wer != Wer::Kind).collect::<Vec<_>>(), noch);
+                frei.richte(w, &welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.tot.is_none() && m.wer != Wer::Kind).collect::<Vec<_>>(), noch);
                 let haeuser = welt.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0);
                 let soll: Vec<_> = haeuser
                     .map(|b| {
@@ -261,7 +261,7 @@ impl Bogen {
                     })
                     .collect();
                 betriebe.richte(&soll, noch, |id| w.betriebszeile(welt, welt.bau(id as u32).unwrap()).upcast());
-                kinder.richte(w, &welt.dorf().filter(|m| !m.krank && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
+                kinder.richte(w, &welt.dorf().filter(|m| !m.krank && m.tot.is_none() && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
             }
             Inhalt::Markt { taler, ort, staende } => {
                 let zahl = welt.taler.to_string();

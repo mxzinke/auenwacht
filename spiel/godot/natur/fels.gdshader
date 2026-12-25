@@ -26,10 +26,10 @@ void vertex(){
     if (dick>.6) for (int i=0;i<8;i++) {
         float a=float(i)*.785;
         vec4 h=textureLod(grund,p+vec2(sin(a),cos(a))*dick*1.05/256.,0.);
-        eng=max(eng,max(h.r,h.b*4.));
+        eng=max(eng,max(h.r,step(.008,h.b)));
     }
     if(eng>.5) k=0.;
-    if(hof.b>.02 || hof.r>.22 || strasse>-.9 || bau.a>.1) k=0.;
+    if(hof.b>.008 || hof.r>.22 || strasse>-.9 || bau.a>.1) k=0.;
     ueber=VERTEX.y-fuss.y;
     VERTEX=mix(fuss-vec3(0.,.2,0.),VERTEX,k);
     COLOR.rgb*=mix(vec3(.90,.93,1.),vec3(1.06,1.,.92),fract(wurf*7.3))*wolkenschatten(fuss.xz);

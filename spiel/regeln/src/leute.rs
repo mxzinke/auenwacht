@@ -1538,6 +1538,9 @@ impl Welt {
             Rolle::Fremder => return self.fremder_plan(m),
             Rolle::Dorf => {}
         }
+        if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
+            return p;
+        }
         // The horn: the load down, then off. Supper has to wait.
         if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
             return p;
@@ -1741,7 +1744,7 @@ impl Welt {
             wunsch.splice(vorn..vorn, [Kohle, Brennholz]);
         }
         let hh = self.haushalt(m.haushalt);
-        if self.dorf().count() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager[Tuch] + kommt(Tuch) == 0 {
+        if self.einwohner() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager[Tuch] + kommt(Tuch) == 0 {
             wunsch.push(Tuch);
         }
         let von = b.tuer();
@@ -2374,12 +2377,7 @@ impl Welt {
         if self.vor_dem_tor(m, p) || self.aufspielen(m, p) {
             return;
         }
-        let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt >= 1.);
-        if self.schankplatz(m, p) {
-            return;
-        }
-        if kalt && self.zufall.zahl() < 0.5 {
-            p.push_back(Tun::Tu(Haltung::Frieren, 14., Wirkung::Nichts));
+        if self.schankplatz(m, p) || self.matt(m, p) {
             return;
         }
         // When the tap runs dry, the news still goes round in the yard.
@@ -2552,6 +2550,9 @@ impl Welt {
             p.push_back(Tun::Tu(if h > 20.6 { Haltung::Liegen } else { Haltung::Essen }, 30., Wirkung::Nichts));
             return;
         }
+        if self.matt(m, p) {
+            return;
+        }
         if self.bahn.is_some() && self.zufall.zahl() < 0.6 && self.schlittern(m, p) {
             return;
         }
@@ -2642,10 +2643,19 @@ impl Welt {
                     | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
                 })
             {
+                let bett = m.drin == Some(id) && m.tot.is_some();
                 if m.drin == Some(id) {
                     m.drin = None;
                 }
                 let mut m = std::mem::take(m);
+                // Carried out before the roof comes down, each to a place of their own.
+                if bett {
+                    let neu = self.fall(&m);
+                    (m.ort, m.blick) = (neu.ursprung, neu.blick);
+                    if let Some(b) = &mut m.bahre {
+                        (b.ursprung, b.blick, b.weg) = (neu.ursprung, neu.blick, neu.weg);
+                    }
+                }
                 self.verwerfen(&mut m);
                 self.leute[i] = m;
             }
@@ -2781,6 +2791,8 @@ impl Bahre {
         [self.ursprung[0] - Self::MITTE * self.blick.sin(), self.ursprung[1] - Self::MITTE * self.blick.cos()]
     }
 }
+/// From the feet to the crown of somebody who lies there.
+const LAENGE: f32 = 1.8;
 impl Welt {
     pub(crate) fn fall(&self, m: &Mensch) -> Bahre {
         let mut o = m.drin.and_then(|id| self.bau(id)).map_or(m.ort, |b| b.tuer());
@@ -2789,13 +2801,34 @@ impl Welt {
         {
             o = crate::Land::ort(f)
         }
-        let blick = (0..32)
-            .map(|k| m.blick + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.)
-            .find(|&w| {
-                let z = [o[0] - w.sin() * 1.8, o[1] - w.cos() * 1.8];
-                self.schlagbahn(o, z) && self.karte.frei(z) && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || abstand(n.ort, z) > 0.65)
+        // Head to toe on the grass, never where somebody lies already.
+        let kopf = |o: Ort, w: f32| [o[0] - w.sin() * LAENGE, o[1] - w.cos() * LAENGE];
+        let andere: Vec<(Ort, Ort)> = self
+            .leute
+            .iter()
+            .filter(|n| n.id != m.id && n.tot.is_some() && n.drin.is_none())
+            .map(|n| match &n.bahre {
+                Some(b) if b.ursprung == n.ort => (n.ort, kopf(n.ort, n.blick)),
+                _ => ([n.ort[0] + n.blick.sin() * LAENGE / 2., n.ort[1] + n.blick.cos() * LAENGE / 2.], [n.ort[0] - n.blick.sin() * LAENGE / 2., n.ort[1] - n.blick.cos() * LAENGE / 2.]),
             })
-            .unwrap_or(m.blick);
+            .collect();
+        let allein = |o: Ort, z: Ort| {
+            (0..=4).all(|k| {
+                let p = [0, 1].map(|i| o[i] + (z[i] - o[i]) * k as f32 / 4.);
+                andere.iter().all(|a| crate::ring::zur_strecke(p, a.0, a.1).0 > 0.75)
+            })
+        };
+        let blick = |o: Ort| {
+            (0..32).map(|k| m.blick + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.).find(|&w| {
+                let z = kopf(o, w);
+                self.schlagbahn(o, z) && self.karte.frei(z) && allein(o, z) && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || n.tot.is_some() || abstand(n.ort, z) > 0.65)
+            })
+        };
+        let (o, blick) = std::iter::once(o)
+            .chain((1..=8).flat_map(|r| (0..4 * r).map(move |k| (r as f32 * 0.8, k as f32 / (4 * r) as f32 * std::f32::consts::TAU))).map(|(r, w)| [o[0] + r * w.sin(), o[1] + r * w.cos()]))
+            .filter(|&p| p == o || self.karte.gut(p) && self.schlagbahn(o, p))
+            .find_map(|p| Some((p, blick(p)?)))
+            .unwrap_or((o, m.blick));
         let grab = if m.rolle == Rolle::Dorf {
             self.grabplatz().unwrap_or_else(|| self.reihengrab(self.graeber.len() as u32))
         } else {
@@ -2817,7 +2850,10 @@ impl Welt {
                 && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
                 && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
         };
-        (0..90).map(|k| self.reihengrab(k)).find(gut)
+        let alle = || (0..90).map(|k| self.reihengrab(k)).filter(gut);
+        // The bushes are left alone as long as there is room beside them.
+        let (s, c) = self.bauten[0].dreh.sin_cos();
+        alle().find(|o| !self.land.busch_nah([o[0] + 0.8 * s, o[1] + 0.8 * c], 1.2)).or_else(|| alle().next())
     }
     /// Carried by somebody who is no longer there: down it goes.
     pub(crate) fn bestatten(&mut self, m: &mut Mensch) {

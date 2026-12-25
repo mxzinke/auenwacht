@@ -185,6 +185,7 @@ impl Welt {
         if stunde == 20 {
             self.waisen();
         }
+        let vorher: Vec<f32> = self.haushalte.iter().map(|h| h.hunger).collect();
         for i in 0..self.haushalte.len() {
             if self.haushalte[i].gegessen == self.tag() + 1 {
                 continue;
@@ -205,7 +206,8 @@ impl Welt {
             }
         }
         if stunde >= 23 {
-            self.folgen();
+            let v: Vec<u32> = self.haushalte.iter().zip(vorher).filter(|(h, alt)| h.hunger > *alt).map(|(h, _)| h.id).collect();
+            self.mangel_melden(Brot, &v);
             self.launen();
         }
     }
@@ -314,52 +316,76 @@ impl Welt {
         }
         da
     }
-    /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each is seen.
-    fn folgen(&mut self) {
-        let mut tote = vec![];
-        // A few families pack on the same evening, but the last two hold out.
-        let mut platz = (1 + self.haushalte.len() / 4).min(self.haushalte.iter().filter(|h| !h.koffer).count().saturating_sub(2));
-        for i in 0..self.haushalte.len() {
-            let (id, not) = (self.haushalte[i].id, self.haushalte[i].hunger.max(self.haushalte[i].kalt));
-            let mut krank = 0;
-            for k in 0..self.leute.len() {
-                let m = &self.leute[k];
-                if m.haushalt != id || m.tot.is_some() {
-                    continue;
-                }
-                let (name, ort) = (m.name.clone(), m.ort);
-                if not < 1. {
-                    self.leute[k].krank = false;
-                } else if not >= 2. && !m.krank && self.zufall.zahl() < 0.25 + 0.2 * (not - 2.) {
-                    self.leute[k].krank = true;
-                    self.melde(Was::Krank(name), ort);
-                }
-                krank += self.leute[k].krank as u32;
+    /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each house has its own hour between morning and night.
+    pub(crate) fn folgen(&mut self) {
+        let jetzt = (self.zeit.round() as u64 % TAG as u64) as u32;
+        let stunde = TAG as u32 / 24;
+        let faellig = |h: &crate::Haushalt| jetzt == 6 * stunde + (h.id.wrapping_mul(2654435761) >> 13) % (16 * stunde);
+        // Children alone are cared for until somebody fetches them.
+        if !self.haushalte.iter().any(faellig) || self.nur_kinder_da() {
+            return;
+        }
+        for id in self.haushalte.iter().filter(|h| faellig(h)).map(|h| h.id).collect::<Vec<_>>() {
+            self.folge(id);
+        }
+    }
+    fn folge(&mut self, id: u32) {
+        let Some(i) = self.haushalte.iter().position(|h| h.id == id) else { return };
+        let (ohne_essen, ohne_feuer) = (self.ohne_essen(id), self.ohne_feuer(&self.haushalte[i]));
+        let h = &self.haushalte[i];
+        // Hunger grows at supper only. In between it is reckoned on, so that the hour of the house makes it neither milder nor harder.
+        let seit = (self.stunde() - 23.).rem_euclid(24.) / 24.;
+        let hunger = if h.hunger >= 1. && ohne_essen { h.hunger + seit + 0.5 } else { h.hunger };
+        let (kalt, gut) = (h.kalt, h.hunger.max(h.kalt) < 1.);
+        let not = if gut { 0. } else { hunger.max(kalt) };
+        for k in 0..self.leute.len() {
+            let m = &self.leute[k];
+            if m.haushalt != id || m.tot.is_some() {
+                continue;
             }
-            if not >= 5. && krank > 0 {
-                // The weakest first, one an evening.
-                if let Some(m) = self.leute.iter().find(|m| m.haushalt == id && m.krank && m.tot.is_none()) {
-                    tote.push((m.id, if self.haushalte[i].hunger >= self.haushalte[i].kalt { Tod::Hunger } else { Tod::Kaelte }));
-                }
-            }
-            // Even who is ill drags himself to the road.
-            let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot.is_none());
-            if not >= 3. && kann && !self.haushalte[i].koffer && platz > 0 {
-                self.haushalte[i].koffer = true;
-                platz -= 1;
-                let name = self.haushalte[i].name.clone();
-                let ort = self.bau(self.heim(id)).map_or([0.; 2], |b| b.tuer());
-                self.melde(Was::Koffer(name), ort);
-            } else if not < 1. {
-                self.haushalte[i].koffer = false;
+            let (name, ort) = (m.name.clone(), m.ort);
+            if gut && m.krank {
+                self.leute[k].krank = false;
+                self.melde(Was::Gesund(name), ort);
+            } else if not >= 2. && !m.krank && self.zufall.zahl() < 0.25 + 0.2 * (not - 2.) {
+                self.leute[k].krank = true;
+                self.melde(Was::Krank(name), ort);
             }
         }
-        for (id, woran) in tote {
+        // The weakest first, one a day, and nobody for whom there is a fire or a bowl.
+        let woran = [(hunger, ohne_essen, Tod::Hunger), (kalt, ohne_feuer, Tod::Kaelte)].into_iter().filter(|w| w.0 >= 5. && w.1).max_by(|a, b| a.0.total_cmp(&b.0));
+        let toter = woran.and_then(|w| Some((self.leute.iter().find(|m| m.haushalt == id && m.krank && m.tot.is_none())?.id, w.2)));
+        // Even who is ill drags himself to the road.
+        let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot.is_none());
+        let ort = self.bau(self.heim(id)).map_or([0.; 2], |b| b.tuer());
+        let (heute, koffer, name) = (self.tag() + 1, self.haushalte[i].koffer, self.haushalte[i].name.clone());
+        // A few families pack on the same day, but the last two hold out.
+        let packen = self.haushalte.iter().filter(|h| h.gepackt == heute).count();
+        let platz = packen < 1 + self.haushalte.len() / 4 && self.haushalte.iter().filter(|h| !h.koffer).count() > 2;
+        if not >= 3. && kann && !koffer && platz {
+            (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
+            self.melde(Was::Koffer(name), ort);
+        } else if gut && koffer {
+            self.haushalte[i].koffer = false;
+            self.melde(Was::Bleibt(name), ort);
+        }
+        if let Some((id, woran)) = toter {
             self.sterben(id, woran);
         }
     }
+    /// So many hearths are cold this morning: said once a day, before anybody is ill.
+    pub(crate) fn ofen_kalt(&mut self) {
+        let v: Vec<u32> = self.haushalte.iter().filter(|h| h.glut <= 0. && h.kalt > 0.2).map(|h| h.id).collect();
+        self.mangel_melden(Brennholz, &v);
+    }
+    fn mangel_melden(&mut self, w: Ware, v: &[u32]) {
+        if let Some(&h) = v.first() {
+            let ort = self.bau(self.heim(h)).map_or([0.; 2], |b| b.tuer());
+            self.melde(Was::Mangel(w, v.len() as u32), ort);
+        }
+    }
     pub(crate) fn launen(&mut self) {
-        let leute = self.dorf().count();
+        let leute = self.einwohner();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         // Shoes: only a matter once somebody could do something about it.
@@ -792,12 +818,20 @@ impl Welt {
                 self.melde(Was::Umzug(name), ort);
             }
         }
-        let da: Vec<u32> = self.leute.iter().map(|m| m.haushalt).collect();
-        let weg: Vec<String> = self.haushalte.iter().filter(|h| !da.contains(&h.id)).filter(|h| h.koffer).map(|h| h.name.clone()).collect();
+        // Whoever still waits for a grave eats nothing, needs no fire and no roof.
+        let da: Vec<u32> = self.leute.iter().filter(|m| m.tot.is_none()).map(|m| m.haushalt).collect();
         self.haushalte.retain(|h| da.contains(&h.id));
-        for n in weg {
+    }
+    /// The last of a family has left the valley on their own feet.
+    pub(crate) fn weggezogen(&mut self, h: u32) {
+        if self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none()) {
+            return;
+        }
+        let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
+        let h = self.haushalte.remove(i);
+        if h.koffer {
             let ort = self.eingang();
-            self.melde(Was::Wegzug(n), ort);
+            self.melde(Was::Wegzug(h.name), ort);
         }
     }
     pub fn leere_haeuser(&self) -> usize {
@@ -855,7 +889,8 @@ impl Welt {
         self.karte.vormerken([x + (i % 5) as f32 - 2., z + (i / 5) as f32 - 2.], self.bauten[0].tuer());
     }
     pub(crate) fn zuzug(&mut self, h: u32) {
-        if !ANKUNFT[..1 + self.klein() as usize].contains(&h) {
+        // Nobody settles where nobody is left to greet them.
+        if !ANKUNFT[..1 + self.klein() as usize].contains(&h) || self.einwohner() == 0 {
             return;
         }
         let n = self.platz_fuer_zuzug();
@@ -874,7 +909,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < 3.6 || self.nacht() {
+        if h.hunger.max(h.kalt) < 3.6 || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();
