@@ -316,6 +316,10 @@ impl Karte {
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
     }
+    /// Free, and nobody's cabbages. A bush may be there.
+    pub fn ohne_beet(&self, p: Ort) -> bool {
+        self.frei(p) && Land::feld(p).is_some_and(|f| !self.beet.contains(&f))
+    }
     /// Free, nobody's cabbages, no bush and no trunk.
     pub fn gut(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| (1..=50).contains(&self.kosten[f]))

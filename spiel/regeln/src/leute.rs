@@ -865,7 +865,8 @@ impl Welt {
         // First turn, then stride: nobody sets out backwards, and nobody turns on the foot that carries him.
         if d > 0.3 && kind.is_none() {
             let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
-            v *= if karre { (0.35 + 1.1 * vorn).clamp(0.12, 1.) } else if vorn < 0.5 && m.stau < 12 { 0.02 } else { (0.35 + 1.1 * vorn).clamp(0.3, 1.) };
+            // Whoever runs to a fight has no time for that.
+            v *= if karre || rennt && m.wer != Wer::Kind { (0.35 + 1.1 * vorn).clamp(0.12, 1.) } else if vorn < 0.5 && m.stau < 12 { 0.02 } else { (0.35 + 1.1 * vorn).clamp(0.3, 1.) };
         }
         m.tempo = v;
         let schritt = v * dt;

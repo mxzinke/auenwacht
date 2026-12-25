@@ -265,7 +265,7 @@ impl Welt {
     pub(crate) fn beutel_plan(&self, p: &mut VecDeque<Tun>) -> bool {
         for b in &self.beutel {
             let was = Wirkung::Beutel(b.id);
-            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) || !self.karte.gut(b.ort) {
+            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) || !self.karte.ohne_beet(b.ort) {
                 continue;
             }
             p.extend([Tun::Geh(b.ort), Tun::Tu(Haltung::Heben, 1.2, was)]);
