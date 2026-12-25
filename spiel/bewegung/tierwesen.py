@@ -146,7 +146,7 @@ def licht(k, tief=0.5, oben=0.10):
 def schaf_leib(jung=False):
     ohr = (0.052, 0.905, 0.497)
     g = gestell(
-        dict(body=(0.55, 0), hips=(0.665, -0.27), spine=(0.70, -0.03), chest=(0.68, 0.2), neck1=(0.625, 0.315), neck2=(0.755, 0.40), head=(0.875, 0.475), jaw=(0.815, 0.53), tail1=(0.68, -0.43), tail2=(0.58, -0.47), tail3=(0.48, -0.48)),
+        dict(body=(0.55, 0), hips=(0.665, -0.27), spine=(0.70, -0.03), chest=(0.68, 0.2), neck1=(0.665, 0.30), neck2=(0.77, 0.40), head=(0.875, 0.475), jaw=(0.815, 0.53), tail1=(0.68, -0.43), tail2=(0.58, -0.47), tail3=(0.48, -0.48)),
         [(0.10, 0.605, -0.33), (0.118, 0.40, -0.235), (0.10, 0.232, -0.385), (0.096, 0.058, -0.345)],
         [(0.085, 0.70, 0.2), (0.105, 0.52, 0.285), (0.105, 0.375, 0.2), (0.097, 0.19, 0.225), (0.094, 0.058, 0.24)],
         ohr,
@@ -161,7 +161,7 @@ def schaf_leib(jung=False):
         0.78: (0.262, -0.25, 0.232), 0.92: (0.235, -0.165, 0.17), 0.985: (0.13, -0.08, 0.09), 1: (0.02, -0.02, 0.02),
     }
     kurve = {t: tuple(np.array(v) * [w, w, w]) for t, v in kurve.items()}
-    l.rumpf((0, mitte, -0.52 if not jung else -0.46), (0, mitte + 0.01, 0.46 if not jung else 0.42), kurve, [(0.1, "hips"), (0.3, "hips"), (0.5, "spine"), (0.72, "chest"), (1, "chest")], 0.03, 2.1, wolle=True, tag="vlies")
+    l.rumpf((0, mitte, -0.52 if not jung else -0.46), (0, mitte + 0.01, 0.46 if not jung else 0.42), kurve, [(0.1, "hips"), (0.3, "hips"), (0.5, "spine"), (0.68, "chest"), (0.98, "neck1")], 0.03, 2.1, wolle=True, tag="vlies")
     l.kette([(0, 0.70, 0.27), (0, 0.785, 0.375), (0, 0.86, 0.425)], [0.20 * w, 0.150 * w, 0.090 * w], ["neck1", "neck2", "head"], 0.09, wolle=True, tag="vlies", flach=(0.9, 1))
     l.kegel((0.09, 0.60, -0.36), (0.112, 0.43, -0.27), 0.135 * w, 0.082 * w, ("thigh_l", "shin_l"), 0.08, (0.75, 1), oben=Z, wolle=True, beide=True, tag="vlies")
     l.kegel((0.08, 0.60, 0.25), (0.10, 0.43, 0.225), 0.125 * w, 0.076 * w, ("upper_l", "fore_l"), 0.08, (0.8, 1), oben=Z, wolle=True, beide=True, tag="vlies")

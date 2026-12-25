@@ -75,6 +75,8 @@ impl Wuchs {
         }
     }
 }
+/// Where the water stands on a pasture.
+const TROG: Ort = [3.756, 3.583];
 // From this number on they are the young of the house.
 const KUEKEN: u32 = 6;
 const LAMM: u32 = 6;
@@ -433,6 +435,11 @@ fn neben(p: Ort, a: Ort, b: Ort) -> f32 {
     let k = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-4)).clamp(0., 1.);
     abstand(p, [a[0] + d[0] * k, a[1] + d[1] * k])
 }
+/// Whether the way of a sheep would end in the trough or lead through it.
+fn am_trog(b: &regeln::Bau, von: Ort, nach: Ort) -> bool {
+    let trog = b.welt(TROG);
+    abstand(nach, trog) < 1.3 || abstand(von, trog) > 1.3 && neben(trog, von, nach) < 1.3
+}
 /// What lives at a house: the poorer the house, the fewer.
 fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     let mut v = vec![];
@@ -564,11 +571,14 @@ impl Tiere {
             let p = if s == Sorte::Schaf {
                 // Each on its own spot of the pasture.
                 let (m, (sin, cos), r) = (b.art.plan().mass, (n as f32 * 2.399 + 0.6).sin_cos(), ((n % 7) as f32 / 7. + 0.1).sqrt() * 0.42);
-                b.welt([sin * r * (m[0] - 1.5), cos * r * (m[1] - 1.5)])
+                let p = [sin * r * (m[0] - 1.5), cos * r * (m[1] - 1.5)];
+                b.welt(if abstand(p, TROG) < 1.4 { [p[0] - 2.2, p[1]] } else { p })
             } else {
                 // Spread over the yard, not in a heap before the door.
                 let vorn = b.art.plan().mass[1] * 0.5;
-                (0..12).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.2])).find(|&p| welt.karte_frei(p)).unwrap_or(b.tuer())
+                let (trog, dinge) = (b.welt([-2.9, vorn + 1.75]), welt.hof(b));
+                let frei = |p: &Ort| welt.karte_frei(*p) && abstand(*p, trog) > 1.6 && !dinge.iter().any(|d| d.drin(*p, 0.5));
+                (0..20).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.4])).find(frei).unwrap_or(b.tuer())
             };
             // The ox unhitched at the stable is the same one that then stands there.
             let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
@@ -877,7 +887,7 @@ impl Tiere {
                 if abstand(m, t.ort) > nah * 1.6 {
                     let w = t.nr as f32 * 2.1 + z;
                     let p = [m[0] + nah * w.sin(), m[1] + nah * w.cos()];
-                    if welt.karte_frei(p) || t.sorte == Sorte::Schaf && heim.is_some_and(|b| b.drin(p, -0.45)) {
+                    if if t.sorte == Sorte::Schaf { heim.is_some_and(|b| b.drin(p, -0.45) && !am_trog(b, t.ort, p)) } else { welt.karte_frei(p) } {
                         t.ziel = Some(p);
                         return;
                     }
@@ -985,6 +995,7 @@ impl Tiere {
                         // Nobody lies in the grass that is wanted, nobody crosses the way there.
                         let eng = neben(b.ort, t.ort, p) < 1.55 && abstand(t.ort, b.ort) > 1.55
                             || abstand(p, b.ort) < 1.9
+                            || am_trog(b, t.ort, p)
                             || self.wolle.iter().filter(|w| w.0 == t.heim && w.1 != t.nr).any(|w| abstand(w.3, p) < 1.9 || neben(w.2, t.ort, p) < 1.3 && abstand(w.2, t.ort) > 1.3);
                         if eng {
                             t.noch = 0.6;
