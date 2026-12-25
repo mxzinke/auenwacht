@@ -235,6 +235,20 @@ impl Welt {
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
         v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()));
+        // The hens' ladder leads into the open, not through a fence or against a wall: the coop turns until it does.
+        for s in v.iter_mut().filter(|s| s.was == Huehnerstall) {
+            let frei = |s: &Stueck| {
+                [[-0.3, 1.4], [0.3, 1.4], [-0.3, 2.5], [0.3, 2.5]].iter().map(|&p| s.welt(p)).all(|p| !self.land.ist_fels(p) && self.land.y(p) > 0.2 && !nahe.iter().any(|h| h.drin(p, 0.15) || h.im_garten(p, 0.15)))
+            };
+            let mut t = *s;
+            for q in [0., 1., -1., 2.] {
+                t.dreh = s.dreh + q * std::f32::consts::FRAC_PI_2;
+                if frei(&t) {
+                    *s = t;
+                    break;
+                }
+            }
+        }
         v
     }
     /// The fences of its garden of which this is true. Asking that first is cheap, whether they stand is not.

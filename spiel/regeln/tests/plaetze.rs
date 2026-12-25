@@ -521,3 +521,24 @@ fn zwei_felder_ein_zaun() {
     w.bauten.retain(|x| x.id != a);
     assert!(w.doppelte_zaeune().is_empty());
 }
+/// A field right beside the farm: the ladder of the hen house does not end in the corn.
+#[test]
+fn die_huehnerleiter_bleibt_aus_dem_acker() {
+    let mut w = Welt::neu(3);
+    let o = w.bauten[0].ort;
+    let hof = w.stelle_hin(Art::Bauernhof, [o[0] + 40., o[1]], 0.);
+    w.bau_mut(hof).unwrap().fortschritt = 1.;
+    let b = w.bau(hof).unwrap().clone();
+    let stall = |w: &Welt| w.hof(&b).into_iter().find(|s| s.was == hof::Zeug::Huehnerstall).expect("kein Stall");
+    let vorher = stall(&w);
+    let ende = vorher.welt([0., 2.3]);
+    // As close to the coop as a field may come.
+    let weg = [(ende[0] - vorher.ort[0]) / 2.3, (ende[1] - vorher.ort[1]) / 2.3];
+    let m = Art::Acker.plan().mass;
+    let weit = 1.5 + if weg[0].abs() > 0.5 { m[0] } else { m[1] } / 2.;
+    w.stelle_hin(Art::Acker, [vorher.ort[0] + weg[0] * weit, vorher.ort[1] + weg[1] * weit], 0.);
+    let acker = w.bauten.last().unwrap();
+    assert!(acker.drin(ende, 0.));
+    let s = stall(&w);
+    assert!(!acker.drin(s.welt([0., 2.3]), 0.1) && !b.drin(s.welt([0., 2.3]), 0.), "{s:?}");
+}
