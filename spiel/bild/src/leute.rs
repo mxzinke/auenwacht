@@ -250,7 +250,7 @@ fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
             let mitte = Vector3::new(0., ruhe.origin.y, ruhe.origin.z);
             let quer = Basis::from_axis_angle(Vector3::RIGHT, -0.12);
             let rolle = ["tuchrolle_rot", "tuchrolle_blau", "tuchrolle_gold"][t.buendel as usize - 1];
-            for (name, ort, mass) in [("mehl", Vector3::new(0., -0.27, -0.25), Vector3::new(1.02, 0.92, 0.72)), (rolle, Vector3::new(0., 0.11, -0.25), Vector3::new(1.12, 1.05, 1.05))] {
+            for (name, ort, mass) in [("mehl", Vector3::new(0., -0.2, -0.23), Vector3::new(1.02, 0.88, 0.72)), (rolle, Vector3::new(0., 0.16, -0.23), Vector3::new(1.12, 1.05, 1.05))] {
                 let Some(mesh) = geraet(name) else { continue };
                 let mut stueck = MeshInstance3D::new_alloc();
                 stueck.set_mesh(&mesh);
@@ -538,7 +538,8 @@ impl Figur {
             let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
                 (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick)),
-                (Some(id), None, _) if geht => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
+                // Who carries a stretcher keeps step with it.
+                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
                 _ => None,
             };
         }
@@ -776,7 +777,7 @@ impl Leute {
     }
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
-        self.betten(welt);
+        self.betten(welt, haeuser);
         // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the step of a well.
         let brunnen: Vec<_> = welt
             .bauten
@@ -847,8 +848,11 @@ impl Leute {
         Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
     }
     /// Houses whose door is open just now.
-    pub fn tueren(&self) -> std::collections::HashSet<u32> {
-        crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()))
+    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<u32> {
+        let mut auf = crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()));
+        // A stretcher needs it open until the last hand is through.
+        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some(t.haus)));
+        auf
     }
     /// Which places of a house are empty, because their tool is in use or on its way.
     pub fn genommen(&self, bau: u32) -> Vec<Transform3D> {
@@ -930,6 +934,7 @@ impl Leute {
                     54..=60 => "soldat",
                     61..=67 => "pilger",
                     68..=74 => "gauner",
+                    regeln::beistand::MUHME.. => "",
                     _ => "bote",
                 },
                 Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) => "wache",
@@ -1068,8 +1073,9 @@ impl Leute {
                 p += v + Vector3::UP * if m.hoch > 0. { 0. } else { duell::stufe(welt, m.ort, v) };
                 blick += f.versatz.dreh;
             }
+            let mut liegt = 0.;
             if m.tot.is_some() {
-                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick);
+                liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
             }
             let wand = matches!(m.plan.front(), Some(Tun::Steig(..)));
             let oben = if Welt::oben(m) && m.hoch <= 0. && !wand { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
@@ -1084,7 +1090,7 @@ impl Leute {
                         let ziel = if *auf { welt.gang_y(*z) } else { welt.land.y(*z) };
                         if d > 0.15 { 72f32.to_radians() - (ziel - p.y).abs().atan2(d) } else { f.neigt }
                     }
-                    _ => 0.,
+                    _ => liegt,
                 };
             }
             let neigt = f.neigt;
@@ -1148,7 +1154,7 @@ impl Leute {
             let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
             f.stockt = if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
             let halt = f.stockt > 0.12;
-            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk);
+            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1.);
             // Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
             let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
             if bauernwehr && haelt == "spiess" {
@@ -2106,7 +2112,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
@@ -2208,6 +2214,8 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         }
         Gehen if m.krank && fahrt.is_none() => "krank",
         Gehen | Rennen if m.traegt.is_some() || korb.is_some() => "gehen_arme",
+        Gehen if matt && fahrt.is_none() => "gehen_matt",
+        Stehen if matt && !kaempft && m.traegt.is_none() => "stehen_matt",
         Gehen => "gehen",
         Rennen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abschlagen, ..))) => "fangen",
         Rennen => "rennen",
@@ -2296,7 +2304,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         "fangen" => "rennen",
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
         "spiesslauf" | "bogenlauf" => "rennen",
-        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
+        "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
         "kippen" => "heben",
         "rammen" => "halten",

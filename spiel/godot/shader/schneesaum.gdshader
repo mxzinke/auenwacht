@@ -9,6 +9,6 @@ void fragment() {
     ALBEDO=COLOR.rgb*(.82+.18*schnee)*mix(.88,.64,tageslicht);
     ROUGHNESS=mix(.82,.19,eis);
     SPECULAR=.31+.44*eis;
-    float saum=1.-abs(dot(NORMAL,VIEW));
+    float saum=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
     EMISSION=eis*vec3(.044,.094,.17)*saum*saum;
 }

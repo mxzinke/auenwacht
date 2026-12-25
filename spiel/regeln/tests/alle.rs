@@ -17,6 +17,7 @@ mod logik;
 mod mauer;
 mod meister;
 mod nacht;
+mod not;
 mod plaetze;
 mod raub;
 mod springt;

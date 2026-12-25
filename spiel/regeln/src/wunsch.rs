@@ -379,12 +379,16 @@ impl Welt {
         }
     }
     fn anliegen(&mut self, hoechstens: usize) {
-        let kopf = self.dorf().count();
+        let kopf = self.einwohner();
         let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
         for h in self.haushalte.iter().filter(|h| !self.bitten.iter().any(|b| b.haushalt == h.id && matches!(b.stand, Stand::Offen | Stand::Versprochen))) {
             for (w, a) in self.klagen(h, kopf) {
                 // Hunger may come back the day after next, a fancy only when it is new again.
                 let eilt = w >= 2.5;
+                // With the suitcase packed nobody thinks of beer.
+                if h.koffer && !eilt {
+                    continue;
+                }
                 let ruhe = if eilt { 1.5 } else if hoechstens == 1 { 2.5 } else { 4.5 } * TAG as f64;
                 if !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
                     neu.push((w - h.laune, h.id, a));
@@ -452,7 +456,19 @@ impl Welt {
             Anliegen::Fest => self.fest > 0.,
         }
     }
+    /// Who is dead or gone asks for nothing any more, and nobody lies in bed wishing for a feast.
+    pub(crate) fn bitten_ohne(&mut self) {
+        let leute = &self.leute;
+        for b in self.bitten.iter_mut().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)) {
+            let m = leute.iter().find(|m| m.id == b.mensch && m.tot.is_none() && !m.fort);
+            let dringend = matches!(b.was, Anliegen::Essen | Anliegen::Holz | Anliegen::Dach);
+            if m.is_none_or(|m| m.krank && !dringend && b.stand == Stand::Offen) {
+                b.stand = Stand::Vorbei;
+            }
+        }
+    }
     pub(crate) fn bitten_pruefen(&mut self) {
+        self.bitten_ohne();
         for i in 0..self.bitten.len() {
             if self.bitten[i].stand != Stand::Versprochen {
                 continue;

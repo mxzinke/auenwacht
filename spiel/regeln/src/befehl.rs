@@ -83,6 +83,10 @@ pub enum Befehl {
     Haltet(u32),
     /// Brings a site to the front of the row.
     Zuerst(u32),
+    /// Wood and soup to this house at once.
+    Hilf(u32),
+    /// Whoever has work lays it down and buries the dead.
+    Begraben,
 }
 impl Welt {
     pub fn ortsname(&self) -> &str {
@@ -283,6 +287,17 @@ impl Welt {
             }
             Befehl::Zuerst(id) => {
                 self.zuerst = Some(id);
+            }
+            Befehl::Hilf(h) => {
+                if !self.hilf(h) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Begraben => {
+                if self.leute.iter().all(|m| m.tot.is_none()) {
+                    return Err(Nein::Gesperrt);
+                }
+                self.begraben = self.zeit + crate::TAG as f64;
             }
         }
         Ok(())

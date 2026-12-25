@@ -28,7 +28,7 @@ fn rang(w: &Was) -> Rang {
     match w {
         Was::Zurueck(..) => Rang::Jetzt,
         Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -49,6 +49,13 @@ fn dazu(alt: &mut Was, neu: &Was) -> bool {
         (a, b) => return a == b,
     }
     true
+}
+/// The same bad luck in another house, or the same number once more.
+fn reiht(alt: &Was, neu: &Was) -> bool {
+    match (alt, neu) {
+        (Was::Mangel(a, _), Was::Mangel(b, _)) => a == b,
+        _ => alt != neu && std::mem::discriminant(alt) == std::mem::discriminant(neu) && matches!(neu, Was::Krank(_) | Was::Koffer(_) | Was::Wegzug(_) | Was::Zuzug(..) | Was::Tot(..)),
+    }
 }
 struct Zettelchen {
     rang: Rang,
@@ -107,6 +114,9 @@ impl Aushang {
     }
     pub fn nachlesen(&mut self) {
         self.nachlese = if self.nachlese.is_some() { None } else { Some(0.) };
+    }
+    pub fn zu(&mut self) {
+        self.nachlese = None;
     }
     pub fn liest(&self) -> bool {
         self.nachlese.is_some()
@@ -232,7 +242,7 @@ impl Aushang {
             self.offen.remove(j);
         }
         self.male(w, welt);
-        self.male_liste(w, welt);
+        self.male_liste(w, welt, frei);
     }
     fn nimm(&mut self, m: &regeln::welt::Meldung, nah: bool) {
         let r = rang(&m.was);
@@ -248,6 +258,11 @@ impl Aushang {
                 }
                 return;
             }
+        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && reiht(&z.was[0].0.was, &m.was)) {
+            // One house after the other, all on the same slip; a click leads to the last.
+            z.rest = r.dauer();
+            z.was.push((m.clone(), 1));
+            return;
         } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && (z.was[0].0.was == m.was || matches!((&z.was[0].0.was, &m.was), (Was::Verwundet(_), Was::Verwundet(_))))) {
             dazu(&mut z.was[0].0.was, &m.was);
             z.rest = r.dauer();
@@ -289,34 +304,55 @@ impl Aushang {
         }
     }
     /// The last things that happened, for whoever has missed them.
-    fn male_liste(&mut self, w: &Werk, welt: &Welt) {
+    fn male_liste(&mut self, w: &Werk, welt: &Welt, frei: f32) {
         let auf = self.nachlese.is_some();
-        self.liste.setze(stempel(|h| (auf, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
+        // It never grows up into the steward. Longer news take two lines.
+        let passt = ((frei - 86.) / (28. + 17. * SCHRIFT.get())).clamp(3., 8.) as usize;
+        const ZEICHEN: usize = 34;
+        self.liste.setze(stempel(|h| (auf, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
             auf.then_some(())?;
-            let mut r = w.rahmen("tafel", 16.);
             let mut s = w.stapel(3);
             let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
-            for m in welt.meldungen.iter().rev() {
-                if let Some((.., wort, _)) = texte::meldung(m, welt.ortsname())
-                    && da.len() < 8
+            let mut zeilen = 0;
+            // A run of the same from house to house is one line, up to the last quarter of a day.
+            let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
+            for (i, m) in welt.meldungen.iter().enumerate().rev() {
+                if let Some((a, k)) = bis
+                    && i >= k
+                    && std::mem::discriminant(&a.was) == std::mem::discriminant(&m.was)
+                {
+                    continue;
+                }
+                let art = |x: &&regeln::welt::Meldung| std::mem::discriminant(&x.was) == std::mem::discriminant(&m.was) && m.zeit - x.zeit < regeln::TAG as f64 / 4.;
+                let lauf: Vec<&Was> = welt.meldungen.iter().take(i + 1).filter(art).map(|x| &x.was).collect();
+                let viele = texte::meldung_viele(&lauf);
+                if viele.is_some() {
+                    bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
+                }
+                if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| viele.unwrap_or(x.2))
+                    && zeilen + kurz(&wort).chars().count().div_ceil(ZEICHEN) <= passt
                     && !da.iter().any(|x| x.1 == wort)
                 {
+                    zeilen += kurz(&wort).chars().count().div_ceil(ZEICHEN);
                     da.push((m, wort));
                 }
             }
-            for (m, _) in da.iter().rev() {
-                let (ordner, name, wort, schlimm) = texte::meldung(m, welt.ortsname())?;
+            for (m, wort) in da.iter().rev() {
+                let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
                 let mut z = w.zeile(8);
                 let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
                 z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 14, false));
                 z.add_child(&w.bild(bild(ordner, &name), 28., ""));
-                let mut l = w.text(&wort, 17, false);
+                let mut l = w.satz(kurz(&wort), 17, 250.);
                 if schlimm {
                     l.add_theme_color_override("font_color", SCHLECHT);
                 }
                 z.add_child(&l);
                 stumm(&z.clone().upcast());
                 let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
+                if kurz(&wort) != wort {
+                    b.hinweis(&umbrich(&wort));
+                }
                 for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
                     let mut f = StyleBoxFlat::new_gd();
                     f.set_bg_color(Color::from_rgba(1., 0.9, 0.65, hell));
@@ -325,10 +361,14 @@ impl Aushang {
                 }
                 s.add_child(&b);
             }
-            r.add_child(&s);
-            Some(r.upcast())
+            let (kopf, _) = w.kopfbrett("Was war los?", false, Some(Wunsch::Nachlese));
+            Some(w.mit_kopf(&kopf, &s.upcast(), 16., 0.).upcast())
         });
     }
+}
+/// In the list the first sentence is enough; the rest stands under the mouse.
+fn kurz(wort: &str) -> &str {
+    wort.find(['.', '!', '?']).filter(|&i| wort[i + 1..].starts_with(' ') && i > 12).map_or(wort, |i| &wort[..=i])
 }
 fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt::Tat> {
     welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.))
@@ -372,8 +412,9 @@ fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f
 impl Werk {
     /// A question on the blue board, danger on the red one, news on parchment.
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Button> {
-        let m = &z.was[0].0;
+        let m = &z.was.last().unwrap().0;
         let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
+        wort = texte::meldung_viele(&z.was.iter().map(|x| &x.0.was).collect::<Vec<_>>()).unwrap_or(wort);
         if z.frage == Some(GATE) && wartende > 1 {
             wort = format!("{wartende} warten am Burgtor");
         }
@@ -395,18 +436,19 @@ impl Werk {
         }
         r.add_child(&self.bild(bild(ordner, &name), if hell { 40. } else { 32. }, ""));
         r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        stumm(&r.clone().upcast());
         if let Some(x) = tat(welt, m) {
             // Why it was so easy stands right behind it.
-            let mut warum = vec![];
             for (ja, n, wort) in [(x.warum.voll, "vollesregal", texte::VOLL), (x.warum.dunkel, "dunkel", texte::DUNKEL), (x.warum.unbewacht, "unbewacht", texte::UNBEWACHT)] {
                 if ja {
-                    r.add_child(&self.bild(bild("grund", n), 34., ""));
-                    warum.push(wort);
+                    // Each sign speaks for itself; the click still belongs to the slip.
+                    let mut k = self.bild(bild("grund", n), 34., "");
+                    k.hinweis(&umbrich(wort));
+                    k.set_mouse_filter(MouseFilter::PASS);
+                    r.add_child(&k);
                 }
             }
-            b.set_tooltip_text(&umbrich(&warum.join("\n")));
         }
-        stumm(&r.clone().upcast());
         let rahmen = match z.rang {
             Rang::Jetzt if matches!(z.was[0].0.was, Was::Zurueck(..)) => "schild",
             Rang::Gefahr | Rang::Jetzt => "schild_rot",
@@ -457,7 +499,7 @@ impl Werk {
             let mut b = Button::new_alloc();
             self.verdrahte(&mut b, "leer", hin(welt, m));
             merkt(&b, k, geklickt);
-            b.set_tooltip_text(&umbrich(&wort));
+            b.hinweis(&umbrich(&wort));
             for (art, hell) in [("normal", 0.), ("hover", 0.28), ("pressed", 0.45)] {
                 let mut f = StyleBoxFlat::new_gd();
                 f.set_bg_color(Color::from_rgba(1., 0.85, 0.5, hell));

@@ -27,12 +27,13 @@ impl Gast {
     pub fn name(self) -> &'static str {
         ["Krämer Pfiffig", "Salzfuhrmann Gröbel", "Tuchhändlerin Seidel", "Kornhändler Jammer"][self as usize]
     }
+    /// What is on the wagon. Firewood he loads for an order only.
     pub fn bringt(self) -> &'static [(Ware, u16)] {
         match self {
-            Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2), (Waffen, 3)],
+            Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2), (Waffen, 3), (Brennholz, 0)],
             Salzfuhrmann => &[(Salz, 12), (Eisen, 10), (Stein, 10)],
             Tuchhaendlerin => &[(Tuch, 12), (Wein, 6), (Waffen, 4)],
-            Kornhaendler => &[(Korn, 24), (Mehl, 8), (Kohl, 16)],
+            Kornhaendler => &[(Korn, 24), (Mehl, 8), (Kohl, 16), (Brennholz, 0)],
         }
     }
     pub fn will(self) -> &'static [Ware] {
@@ -76,8 +77,8 @@ pub struct Stand {
 }
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
-/// What the corn dealer lends in winter and what he wants back.
-pub const LEIHE: (u16, u16) = (10, 12);
+/// Loads of cabbage the corn dealer lends each family in winter, and at least so many.
+const LEIHE: (u16, u16) = (3, 10);
 /// Loads ordered for which a dealer comes although it is not his turn.
 const LOHNT_DEN_WEG: u16 = 10;
 /// Hour at which dealers look how far they have to go, and metres a second behind the ox, with all the bends.
@@ -488,6 +489,10 @@ impl Welt {
             wagen[w] = wagen[w].max(self.bestellt[w as usize]);
             auftrag[w as usize] = self.bestellt[w as usize];
         }
+        // He has heard how it stands with us and loads what he might lend.
+        if gast == Kornhaendler && self.knapp_im_winter() {
+            wagen[Kohl] += self.leihmenge();
+        }
         // One behind the other, a wagon's length apart.
         let (tor, burg) = (self.eingang(), self.bauten[0].ort);
         let l = crate::abstand(tor, burg).max(1.);
@@ -582,7 +587,7 @@ impl Welt {
     /// Somebody hands him a load: he pays, or takes it for the debt.
     pub(crate) fn verkaufe(&mut self, id: u32, w: Ware, n: u16) -> u16 {
         let Some(i) = self.haendler.iter().position(|h| h.id == id && h.da) else { return 0 };
-        let zahltag = w == Korn && self.haendler[i].gast == Kornhaendler && self.zahltag();
+        let zahltag = w == self.schuldware && self.haendler[i].gast == Kornhaendler && self.zahltag();
         let (mut ab, mut taler) = (0, 0);
         while ab < n {
             let preis = self.erloes(&self.haendler[i], w);
@@ -636,19 +641,26 @@ impl Welt {
     }
     /// Once a winter he lends when the stores run low.
     pub fn leiht(&self, h: &Haendler) -> bool {
+        h.gast == Kornhaendler && h.da && h.wagen[Kohl] > 0 && self.knapp_im_winter()
+    }
+    fn knapp_im_winter(&self) -> bool {
         let essen: u32 = Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum::<u32>() + self.bestand(Korn);
-        let jahr = self.tag() / 16;
-        h.gast == Kornhaendler && h.da && self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(jahr) && essen < 4 * self.haushalte.len() as u32
+        self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(self.tag() / 16) && essen < 4 * self.haushalte.len() as u32
+    }
+    /// Cabbage, which goes straight into the pot: what he lends now, and what he wants back.
+    pub fn leihe(&self, h: &Haendler) -> (u16, u16) {
+        let n = self.leihmenge().min(h.wagen[Kohl]);
+        (n, (n * 6).div_ceil(5))
+    }
+    fn leihmenge(&self) -> u16 {
+        LEIHE.1.max(LEIHE.0 * self.haushalte.len() as u16)
     }
     pub(crate) fn leihen(&mut self, id: u32) -> bool {
         let Some(i) = self.haendler.iter().position(|h| h.id == id && self.leiht(h)) else { return false };
-        let n = LEIHE.0.min(self.haendler[i].wagen[Korn]);
-        if n == 0 {
-            return false;
-        }
-        self.haendler[i].wagen[Korn] -= n;
-        self.abladen(i, Korn, n);
-        self.schuld = n * LEIHE.1 / LEIHE.0;
+        let (n, schuld) = self.leihe(&self.haendler[i]);
+        self.haendler[i].wagen[Kohl] -= n;
+        self.abladen(i, Kohl, n);
+        (self.schuld, self.schuldware) = (schuld, Kohl);
         self.geliehen = Some(self.tag() / 16);
         true
     }
@@ -673,9 +685,13 @@ impl Welt {
         self.taler -= preis;
         self.abladen(i, w, menge);
     }
+    /// Who is here and has it for sale. What we have just sold him he does not sell back.
+    pub fn am_stand(&self, w: Ware) -> Option<&Haendler> {
+        self.haendler.iter().find(|h| h.wagen[w] > 0 && h.gast.bringt().iter().any(|x| x.0 == w))
+    }
     /// The next market day on which somebody brings this, and who.
     pub fn bringt_wann(&self, w: Ware) -> Option<(u32, Gast)> {
-        if let Some(h) = self.haendler.iter().find(|h| h.wagen[w] > 0) {
+        if let Some(h) = self.am_stand(w) {
             return Some((self.tag(), h.gast));
         }
         // Whoever has set out has set out, an order this morning changes nothing.
@@ -688,13 +704,18 @@ impl Welt {
         (heute..heute + 16).filter(|&t| self.ist_markttag(t)).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
     }
     /// Orders are paid load by load, as far as the purse goes.
+    /// What is eaten comes first, then what is burnt: with a thin purse nobody goes hungry over a load of iron.
     pub(crate) fn ausliefern(&mut self) {
-        for w in Ware::ALLE {
-            let (mut n, mut taler) = (0, 0);
+        let mut alle = Ware::ALLE;
+        alle.sort_by_key(|w| if w.essbar() { 0 } else { 1 + (*w != Brennholz) as u8 });
+        for w in alle {
+            let (mut n, mut taler, mut spart) = (0, 0, false);
             while self.bestellt[w as usize] > 0 {
                 let kostet = |h: &Haendler| if h.auftrag[w as usize] > 0 { self.festpreis(h, w) } else { self.kaufpreis(h, w) };
                 let Some((i, preis)) = self.haendler.iter().enumerate().filter(|(_, h)| h.da && h.wagen[w] > 0).map(|(i, h)| (i, kostet(h))).min_by_key(|x| x.1) else { break };
                 if self.taler < preis {
+                    // The next pennies belong to it, not to something cheaper.
+                    spart = w.essbar() || w == Brennholz;
                     break;
                 }
                 let a = &mut self.haendler[i].auftrag[w as usize];
@@ -706,6 +727,9 @@ impl Welt {
             if n > 0 {
                 let ort = self.haendler.iter().find(|h| h.da).map_or([0.; 2], |h| h.platz);
                 self.melde(Was::Geliefert(w, n, taler), ort);
+            }
+            if spart {
+                break;
             }
         }
     }
@@ -739,8 +763,9 @@ impl Welt {
         let mut fuhren: Vec<(i32, &Haendler, Ware, u16)> = vec![];
         for h in self.haendler.iter().filter(|h| h.da) {
             let zahltag = h.gast == Kornhaendler && self.zahltag();
-            for &w in h.gast.will() {
-                let schuld = zahltag && w == Korn;
+            let pump = (zahltag && !h.gast.will().contains(&self.schuldware)).then_some(&self.schuldware);
+            for &w in h.gast.will().iter().chain(pump) {
+                let schuld = zahltag && w == self.schuldware;
                 if !schuld && (self.kerben[w as usize].is_none() || !self.lohnt(h, w)) {
                     continue;
                 }

@@ -209,7 +209,7 @@ impl Entwurf {
         let mut s = Zugstand { ring, bereit: self.bereit, ecken: self.punkte.len(), ..Zugstand::default() };
         if let Some(z) = &self.zug {
             s.meter = z.laenge.round() as i32;
-            s.preis = z.preis.paare().map(|(w, n)| (w as u8, n, welt.bestand(w) < n as u32)).collect();
+            s.preis = z.preis.paare().map(|(w, n)| (w as u8, n, welt.gezaehlt(w)[0] < n as u32)).collect();
             s.tage = z.tage.ceil() as i32;
             s.nein = z.nein.map(|n| texte::nein(n).to_string());
             s.zu = z.zu;
