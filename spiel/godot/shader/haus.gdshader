@@ -127,7 +127,7 @@ void fragment() {
 			// Spread evenly over red clay it would only turn the roof lilac.
 			// The patches carry it, near and far: a lip that decides alone turns every roof into a striped awning.
 			float fern=smoothstep(26.,75.,-VERTEX.z);
-			float sitz=mix(.12,.05,fern)*smoothstep(.12,.25,UV2.y-uv.z)+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
+			float sitz=.015+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
 			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
 			// White or clay, seldom anything between: half covered, a red roof goes lilac.
 			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
