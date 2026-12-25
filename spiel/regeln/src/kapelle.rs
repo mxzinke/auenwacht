@@ -29,7 +29,7 @@ impl Welt {
         let passt = |ort: Ort, dreh: f32, im_wald: bool, hang: f32| {
             let k = Stueck { was: Zeug::Kapellchen, ort, dreh };
             // Nobody builds a chapel on coal or ore.
-            if crate::land::TAELER[self.land.tal as usize].adern.iter().any(|a| abstand(a.0, ort) < 9.) {
+            if self.adern.iter().any(|a| abstand(a.ort, ort) < 12.) {
                 return false;
             }
             let mut hoehen = (f32::MAX, f32::MIN);
