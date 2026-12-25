@@ -593,7 +593,7 @@ impl Welt {
                 let p = probe.welt([-w + 2. * w * i as f32 / a as f32, -t + 2. * t * j as f32 / b as f32]);
                 let y = fuss(p)?;
                 (tief, hoch) = (tief.min(y), hoch.max(y));
-                nass += (y < 0.2) as i32;
+                nass += (y < 0.2 || self.land.im_bach(p)) as i32;
                 fels += self.land.ist_fels(p) as i32;
                 n += 1;
             }
@@ -860,6 +860,8 @@ impl Welt {
         // A bank of four metres around it, but never under a neighbour's house.
         let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
             .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
+            // The brook beside it keeps its bed.
+            .filter(|&k| !self.land.am_bach(ecke(k), 1.2))
             .filter(|&k| !self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), 0.8)))
             .map(|k| {
                 let weg = (0..5).position(|i| b.drin(ecke(k), 0.6 + (i + 1) as f32 * 0.8)).unwrap_or(5) as f32;

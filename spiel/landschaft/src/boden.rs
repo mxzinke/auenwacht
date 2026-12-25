@@ -117,6 +117,7 @@ impl Boden {
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
         erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
+        erde.set_shader_parameter("gegraben", &(!land.laeufe.is_empty()).to_variant());
         let mut see = stoff("wasser", &["wellen", "feld"]);
         // Before smoke, mist and splashes, which hang above it.
         see.set_render_priority(-100);
@@ -190,6 +191,7 @@ impl Boden {
             s.stuecke.push(Stueck { grund: k(), fluss: k() });
             s.baue(land, i);
         }
+        baeche(eltern, land);
         berge(eltern, land, &s);
         s
     }
@@ -514,6 +516,39 @@ impl Boden {
         let (hin, her) = mpsc::channel();
         self.grundmaler = Some(her);
         std::thread::spawn(move || hin.send(grundriss(schatten.to_vec(), &daten, &liste, &stege)));
+    }
+}
+/// The water of the brooks, in short pieces, so that only what is seen is drawn.
+fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
+    let mut stoff = stoff("bach", &["wellen", "feld"]);
+    stoff.set_render_priority(-99);
+    for lauf in land.laeufe.iter().filter(|l| l.len() > 2) {
+        let ganz = lauf.len() - 1;
+        for von in (0..ganz).step_by(28) {
+            let bis = (von + 28).min(ganz);
+            let mut n = Netz::default();
+            for k in von..=bis {
+                let (vor, q, nach) = (lauf[k.saturating_sub(2)], lauf[k], lauf[(k + 2).min(ganz)]);
+                let d = Vector3::new(nach[0] - vor[0], 0., nach[1] - vor[1]);
+                let weit = d.length().max(0.1);
+                let d = d / weit;
+                let fall = ((vor[2] - nach[2]) / weit * 1.6).clamp(0., 1.);
+                // Fades out where it has become lake, and seeps out of the ground at the spring.
+                let ende = if lauf[ganz][2] < 0.05 { ((ganz - k) as f32 / 4.).min(1.) } else { 1. };
+                let farbe = Color::from_rgba(d.x * 0.5 + 0.5, d.z * 0.5 + 0.5, fall, ende.min(k as f32 / 5.));
+                for s in [-1., -0.5, 0., 0.5, 1.] {
+                    let x = s * (q[3] + 0.75);
+                    let a = n.punkt(Vector3::new(q[0] + d.z * x, q[2].max(0.012), q[1] - d.x * x), Vector3::UP, farbe, Vector2::new(x, k as f32));
+                    if k > von && s > -1. {
+                        n.viereck(a - 6, a - 5, a, a - 1);
+                    }
+                }
+            }
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            k.set_mesh(&n.fertig(&stoff));
+            eltern.add_child(&k);
+        }
     }
 }
 fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
