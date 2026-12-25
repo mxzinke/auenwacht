@@ -253,6 +253,17 @@ pub struct Wegenetz {
     /// Both ends, and the line between them.
     pub kanten: Vec<(usize, usize, Vec<Ort>)>,
 }
+pub struct Wegegrund {
+    roh: Vec<f32>,
+    frei: Vec<bool>,
+    tueren: Vec<Ort>,
+}
+impl Wegegrund {
+    pub fn netz(self) -> Wegenetz {
+        let m = weich(&self.roh).into_iter().enumerate().map(|(f, v)| v.max(self.roh[f] - 0.06) > 0.24 && self.frei[f]).collect();
+        Wegenetz::aus(m, &self.tueren)
+    }
+}
 impl Wegenetz {
     fn aus(mut m: Vec<bool>, tueren: &[Ort]) -> Self {
         ausduennen(&mut m);
@@ -587,9 +598,13 @@ impl Welt {
         if self.pflaster_erlaubt() { Decke::Pflaster } else { Decke::Kies }
     }
     pub fn wegenetz(&self) -> Wegenetz {
+        self.wegegrund().netz()
+    }
+    /// All the net of ways depends on, quickly copied, so that it can be worked out beside the game.
+    pub fn wegegrund(&self) -> Wegegrund {
         let roh: Vec<f32> = (0..N * N).map(|f| if self.land.belag[f] > 0 { 1. } else { self.land.pfad[f] }).collect();
-        let m = weich(&roh).into_iter().enumerate().map(|(f, v)| v.max(roh[f] - 0.06) > 0.24 && self.karte.frei(Land::ort(f))).collect();
-        Wegenetz::aus(m, &self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.tuer()).collect::<Vec<_>>())
+        let frei = (0..N * N).map(|f| self.karte.frei(Land::ort(f))).collect();
+        Wegegrund { roh, frei, tueren: self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.tuer()).collect() }
     }
     /// The stretch of trail or road under a point, from crossing to crossing.
     pub fn wegstueck(&self, netz: &Wegenetz, o: Ort) -> Option<Vec<Ort>> {

@@ -71,7 +71,7 @@ impl Gruppe {
         let mut ganz = w.stapel(6);
         let titel = w.titel("", 22, false);
         ganz.add_child(&titel);
-        let g = w.raster(9, 6);
+        let g = w.raster(kopfspalten(), 6);
         ganz.add_child(&g);
         Self { ganz, titel, wort, zahl: None, liste: Liste::neu(g.upcast()) }
     }
@@ -113,7 +113,7 @@ impl Stand {
         });
         self.kopf.richte(&[(0, st)], noch, |_| w.gastkopf(welt, g, tage).upcast());
         let mut soll = vec![(SCHILD, 0)];
-        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.bestand(x)).hash(h)))));
+        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0]).hash(h)))));
         self.kauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Bestellen").upcast() } else { w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast() });
         self.leihe.ort.set_visible(false);
         self.verkauf.ort.set_visible(false);
@@ -189,6 +189,7 @@ pub(super) struct Bogen {
     blatt: Blatt,
     /// The layer it lies on. While the sheet is closed, this one waits far above the picture.
     ganz: Gd<Control>,
+    pub ecke: Gd<Control>,
     offen: bool,
     pub rolle: (Gd<ScrollContainer>, Gd<Control>),
     inhalt: Inhalt,
@@ -200,22 +201,17 @@ pub const FERN: f32 = 20_000.;
 impl Bogen {
     /// The empty sheet, put aside.
     pub fn neu(w: &Werk, blatt: Blatt, ort: &mut Gd<Control>) -> Self {
-        let mut r = w.rahmen("tafel", 28.);
         let mut ganz = ganzflaeche(ort);
-        Ecke::neu(&mut ganz, LayoutPreset::CENTER, 0., 0.).knoten.add_child(&r);
-        let mut sp = w.stapel(14);
-        r.add_child(&sp);
+        let mut ecke = Ecke::neu(&mut ganz, LayoutPreset::CENTER_TOP, 0., 0.).knoten;
         let (kopf, taler) = w.blattkopf(blatt);
-        sp.add_child(&kopf);
         let mut l = ScrollContainer::new_alloc();
         l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
-        sp.add_child(&l);
-        let (innen, inhalt): (Gd<Control>, _) = if blatt == Blatt::Leute {
+        ecke.add_child(&w.mit_kopf(&kopf, &l.clone().upcast(), 28., 0.));
+        let (mut innen, inhalt): (Gd<Control>, _) = if blatt == Blatt::Leute {
             let mut s = w.stapel(14);
-            s.set_custom_minimum_size(Vector2::new(900., 0.));
             let [krank, frei, kinder] = ["Krank", "Bauen und tragen", "Kinder"].map(|n| Gruppe::neu(w, n));
             // Two beside each other: the place, how it goes, and who is there.
-            let g = w.raster(2, 12);
+            let g = w.raster(2, BOGENLUFT);
             s.add_child(&krank.ganz);
             s.add_child(&frei.ganz);
             s.add_child(&g);
@@ -225,11 +221,12 @@ impl Bogen {
             let s = w.stapel(14);
             (s.clone().upcast(), Inhalt::Markt { taler: taler.unwrap(), ort: s, staende: vec![] })
         } else {
-            let g = w.raster(4, 12);
+            let g = w.raster(4, BOGENLUFT);
             (g.clone().upcast(), Inhalt::Regal { taler: taler.unwrap(), waren: Liste::neu(g.upcast()) })
         };
+        innen.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
         l.add_child(&innen);
-        let mut b = Self { blatt, ganz, offen: true, rolle: (l, innen), inhalt, voll: false };
+        let mut b = Self { blatt, ganz, ecke, offen: true, rolle: (l, innen), inhalt, voll: false };
         b.schiebe(false);
         b
     }
@@ -281,7 +278,7 @@ impl Bogen {
                 let soll: Vec<_> = Ware::ALLE
                     .iter()
                     .map(|&x| {
-                        let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name()));
+                        let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name(), welt.am_stand(x).map(|h| h.wagen[x])));
                         (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
                     })
                     .collect();
@@ -295,6 +292,8 @@ impl Bogen {
 impl Tafel {
     pub(super) fn boegen_neu(&mut self) {
         self.boegen.drain(..).for_each(|mut b| b.ganz.queue_free());
+        // It may still point into a sheet that has just gone.
+        self.blattrolle = None;
         self.boegen = [Blatt::Leute, Blatt::Regal, Blatt::Markt].map(|b| Bogen::neu(&self.werk, b, &mut self.bogenort)).into();
     }
     /// After the start the sheets fill up a row in every picture.

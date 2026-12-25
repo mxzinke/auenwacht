@@ -1091,8 +1091,9 @@ impl Welt {
             .filter(|b| b.fertig() && b.art.lager() && b.frei() >= n + self.kommt_alles(b.id))
             .map(|b| {
                 // The cellar keeps food cool and is asked for it first.
-                let naeher = if b.art == Keller && w.essbar() {
-                    0.3
+                let naeher = if b.art == Keller {
+                    // Boards need no cool place: they go there only when nothing else is near.
+                    if w.essbar() { 0.3 } else { 3. }
                 } else if b.art == Burg {
                     1.35
                 } else {

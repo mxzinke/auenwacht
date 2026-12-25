@@ -673,9 +673,13 @@ impl Welt {
         self.taler -= preis;
         self.abladen(i, w, menge);
     }
+    /// Who is here and has it for sale. What we have just sold him he does not sell back.
+    pub fn am_stand(&self, w: Ware) -> Option<&Haendler> {
+        self.haendler.iter().find(|h| h.wagen[w] > 0 && h.gast.bringt().iter().any(|x| x.0 == w))
+    }
     /// The next market day on which somebody brings this, and who.
     pub fn bringt_wann(&self, w: Ware) -> Option<(u32, Gast)> {
-        if let Some(h) = self.haendler.iter().find(|h| h.wagen[w] > 0) {
+        if let Some(h) = self.am_stand(w) {
             return Some((self.tag(), h.gast));
         }
         // Whoever has set out has set out, an order this morning changes nothing.

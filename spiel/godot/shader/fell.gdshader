@@ -25,7 +25,7 @@ void fragment() {
     ROUGHNESS=1.;
     SPECULAR=0.;
     vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
-    float rand=1.-abs(dot(NORMAL,VIEW));
+    float rand=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
     if (COLOR.a<.5) {
         // An eye: the lid comes down over it, and it mirrors the sky.
         float hoch=(COLOR.r-.5)*4.;
