@@ -1923,6 +1923,9 @@ fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
     if regeln::land::Land::feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
         return (("bau", "weg".into()), "Weg".into(), true);
     }
+    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
+        return (("knopf", "schuh".into()), "Platz".into(), false);
+    }
     if ringsum(1.5, &|p| welt.land.ist_fels(p)) {
         return (rat::warenbild(Ware::Stein), "Fels".into(), false);
     }
@@ -1953,10 +1956,8 @@ fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
         })
         .collect();
     alle.sort_by_key(|a| a.0);
-    // What does not belong here stays on the building sheet, unless nothing else is left.
-    if alle.iter().any(|a| a.0 < 2) {
-        alle.retain(|a| a.0 < 2);
-    }
+    // What does not belong here stays on the building sheet.
+    alle.retain(|a| a.0 < 2);
     alle.into_iter().map(|a| a.1).take(8).collect()
 }
 impl Werk {

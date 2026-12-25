@@ -2535,6 +2535,9 @@ impl Spiel {
             let heim = self.welt.haushalte.iter().find(|x| x.haus == Some(b.id));
             if heim.is_some_and(|x| x.koffer) {
                 setze(p, "grund", "koffer", 48.);
+            } else if let Some(n) = heim.and_then(|x| if x.hunger > 0.2 { Some("hunger") } else if x.kalt > 0.2 { Some("kalt") } else { None }) {
+                // What a family lacks stands over its roof, not only in its book.
+                setze(p, "grund", n, if self.ueber == Some(b.id) { 48. } else { 40. });
             } else if heim.is_some_and(|x| x.trauer > 0.1) {
                 setze(p, "grund", "trauer", if self.ueber == Some(b.id) { 44. } else { 32. });
             }

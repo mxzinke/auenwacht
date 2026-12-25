@@ -82,7 +82,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 - [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
 - [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
-- [ ] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt
+- [x] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt (25.12.: acht Stellen angeklickt, Unpassendes erscheint nicht mehr)
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
 - [x] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (Probe `kalender_und_sonne_gehen_gleich`)
@@ -118,12 +118,12 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Paket A macht für sich allein eine Stunde Spaß. Erst danach beginnt Paket B
 - [ ] Alle Betriebe haben die Qualität aus Etappe 3
 - [ ] Jede Ware verlangt etwas anderes vom Spieler: Haltbarkeit, Platz, Last oder Jahreszeit. Man erkennt sie ohne Text
-- [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
+- [x] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks (25.12.: Klick auf die Person, auch im Feld, dann Rechtsklick auf das Haus; am Haus zeigt eine leere Hand, wo jemand fehlt)
 - [x] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt (Abnahme B: Tag 3, feste Preise, der Verkauf wird getragen, 6 auf 74 Taler)
 - [x] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
 - [x] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht. Belegt: 32 von 32 gespielten Tälern, die längste Lücke 135 s (Beispiel `stille 32`)
 - [x] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
-- [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
+- [x] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten (25.12.: leerer Napf oder kalter Ofen über dem Dach, Gründe mit Zahl an der Person)
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
 - [x] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
 - [x] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht (25.12.: Zeichen am Haus, rote Zahl in der Kopfleiste mit fehlender Menge und stillstehenden Betrieben, der Vogt rät als Erstes dazu)
