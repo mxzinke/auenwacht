@@ -725,6 +725,15 @@ pub fn ware(w: Ware) -> String {
     };
     format!("{}\n{t}", w.name())
 }
+/// When in the year it comes in, for what does not come all year round.
+pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
+    match w {
+        Ware::Korn => &[(2, "Geerntet wird einmal im Jahr, im Herbst. Das muss reichen.")],
+        Ware::Kohl => &[(2, "Kommt im Herbst aus den Gärten, dann aber überall.")],
+        Ware::Wolle => &[(0, "Geschoren wird im Frühling. Die Schafe frieren trotzdem nicht.")],
+        _ => &[],
+    }
+}
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;

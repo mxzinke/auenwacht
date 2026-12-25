@@ -3354,7 +3354,19 @@ impl Werk {
         wo.hinweis(&umbrich(&format!("{}{wo_es_liegt}\nKlick zeigt, wo es liegt.", texte::ware(w))));
         wo.add_child(&self.bild(ware(w), 46., ""));
         let mut v = self.stapel(1);
-        v.add_child(&self.text(&(n + haus).to_string(), 26, false));
+        // What is special about it, as small signs: it spoils, it is heavy, it only comes at its time of the year.
+        let mut eigen = self.zeile(6);
+        eigen.add_child(&self.text(&(n + haus).to_string(), 26, false));
+        if let Some(t) = w.haltbar() {
+            eigen.add_child(&self.bild(bild("lage", "wartet"), 28., &format!("Hält nur {t} Tage. In Haus und Keller zuerst essen.")));
+        }
+        if w.last() == 1 {
+            eigen.add_child(&self.bild(bild("knopf", "karre"), 28., "Schwer: einer trägt nur ein Stück auf einmal. Karren und Ochsen helfen."));
+        }
+        for &(j, wort) in texte::erntezeit(w) {
+            eigen.add_child(&self.bild(bild("zeit", ["fruehling", "sommer", "herbst", "winter"][j]), 28., wort));
+        }
+        v.add_child(&eigen);
         v.add_child(&self.balken((n + haus) as f32 / welt.ziel(w).max(1) as f32, if welt.bestellt[w as usize] > 0 { 40. } else { 60. }, 10., if (n + haus) * 4 < welt.ziel(w) { Color::from_rgb(1.6, 0.6, 0.45) } else { WEISS }));
         wo.add_child(&v);
         self.fuehrt(&mut wo, w);
