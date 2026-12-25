@@ -6,6 +6,9 @@ use godot::prelude::*;
 /// Further away a foot gives up its place.
 const WEIT: f32 = 0.17;
 const SCHRITT: f32 = 0.26;
+/// The same for whoever fights.
+const FECHTWEIT: f32 = 0.36;
+const FECHTSCHRITT: f32 = 0.19;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fuss {
@@ -29,6 +32,8 @@ pub struct Standfuss {
     pub an: bool,
     /// In a gait the clip lifts the feet by itself.
     pub geht: bool,
+    /// Lunging and giving way: longer steps, and quicker ones.
+    pub ficht: bool,
     pub dt: f32,
     /// How low the toes get in what is being done now.
     #[init(val = [0.06; 2])]
@@ -42,6 +47,7 @@ impl ISkeletonModifier3D for Standfuss {
         let Some(mut g) = self.base().get_skeleton() else { return };
         let dt = std::mem::take(&mut self.dt);
         let welt = g.get_global_transform();
+        let (weit, schritt) = if self.ficht { (FECHTWEIT, FECHTSCHRITT) } else { (WEIT, SCHRITT) };
         let grund = g.get_parent().and_then(|p| p.try_cast::<Node3D>().ok()).map_or(welt.origin.y, |p| p.get_global_position().y);
         for k in 0..2 {
             let [.., zeh] = self.knochen[k];
@@ -64,17 +70,17 @@ impl ISkeletonModifier3D for Standfuss {
             self.rest[k] = match self.fuss[k] {
                 Fuss::Steht(o) => {
                     let d = flach(o - clip);
-                    if d.length() > WEIT {
-                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * WEIT);
+                    if d.length() > weit {
+                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * weit);
                     }
-                    d.limit_length(Some(WEIT))
+                    d.limit_length(Some(weit))
                 }
                 Fuss::Setzt(o, t) => {
-                    let t = t + dt / SCHRITT;
+                    let t = t + dt / schritt;
                     let s = t.min(1.);
                     heben = 0.055 * (s * std::f32::consts::PI).sin();
                     self.fuss[k] = if t >= 1. { Fuss::Steht(clip) } else { Fuss::Setzt(o, t) };
-                    flach(o - clip).limit_length(Some(WEIT)) * (1. - s * s * (3. - 2. * s))
+                    flach(o - clip).limit_length(Some(weit)) * (1. - s * s * (3. - 2. * s))
                 }
                 Fuss::Frei => self.rest[k] * (-9. * dt).exp(),
             };

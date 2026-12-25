@@ -713,7 +713,7 @@ fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
             let x = ort[0] + c * a + s * quer;
             let z = ort[1] - s * a + c * quer;
             let tor = if !mauer && seite == 0 { (a.abs() - 1.6).clamp(0., 1.) } else { 1. };
-            let k = (0.24 + rauschen(x * 0.42, z * 0.42, 435)) * tor * if mauer { 1.2 } else { 0.86 };
+            let k = (0.24 + rauschen(x * 0.42, z * 0.42, 435)) * tor * if mauer { 1.2 } else { 0.86 * (0.35 + (lang - a.abs()) * 0.8).min(1.) };
             for (j, (u, h, neigung)) in
                 [(-0.75, -0.1, -0.3), (-0.26, 0.18, -0.53), (0.08, 0.30, 0.04), (0.45, 0.16, 0.49), (1.15, -0.11, 0.19)].into_iter().enumerate()
             {
@@ -723,7 +723,7 @@ fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
                 let normal = Vector3::new(s * neigung, 1., c * neigung).normalized();
                 let a = n.punkt(pos, normal, Color::WHITE, Vector2::new(h * k, 0.));
                 if i > -anzahl && j > 0 {
-                    n.viereck(a - 6, a - 5, a, a - 1);
+                    n.viereck(a - 1, a, a - 5, a - 6);
                 }
             }
         }

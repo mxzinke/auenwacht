@@ -17,6 +17,8 @@ ANLIEGEN = {
     "aufschrecken": (1.2, 0),
     "staunen": (2.5, 0),
     "bestaunen": (2.5, 0),
+    "singen": (5.2, 0),
+    "ohren_zu": (3.1, 0),
 }
 ABSTAND = 0.53
 
@@ -177,6 +179,29 @@ def anliegen(f, name, t, u, m, hand):
         nick = 0.09 - 0.47 * hoch
         f.gesicht = {-1: (kratzen, (-0.136, 0.052 + 0.026 * sin(8 * a), 0.017))}
         hand(1, 0.25 + 0.03 * hoch, 0.872 + 0.03 * hoch, 0.06 + 0.05 * hoch)
+    elif name == "singen":
+        # A hand on the heart, the other one paints the tune. Up on the toes for the high note, which takes its time.
+        ton = kurve(u, (0, 0), (0.17, 0.42), (0.3, 0.2), (0.52, 1), (0.74, 0.93), (0.88, 0.12), (1, 0))
+        wiegen = sin(2 * a)
+        x = 0.041 * wiegen
+        y += 0.012 * ton
+        roll, neige = 0.05 * wiegen, -0.045 * wiegen
+        beuge = 0.05 - 0.13 * ton
+        dreh = 0.1 * wiegen - 0.13 * ton
+        blick = 0.17 * wiegen
+        nick = 0.05 - 0.36 * ton + 0.03 * sin(9 * a) * ton
+        hand(-1, -0.035 + 0.012 * wiegen, 1.17 + 0.02 * ton, 0.168)
+        hand(1, 0.27 + 0.24 * ton + 0.04 * wiegen, 1.0 + 0.36 * ton + 0.03 * sin(4 * a), 0.25 + 0.05 * wiegen)
+    elif name == "ohren_zu":
+        # Shoulders up, head in, away from it. Now and then a look whether it is over.
+        horcht = fenster(u, 0.45, 0.58, 0.68, 0.82)
+        y -= 0.03
+        beuge = 0.24 - 0.1 * horcht
+        dreh = 0.11 * sin(a)
+        neige = 0.06 * sin(a)
+        blick = 0.2 * sin(2 * a) * (1 - horcht) + 0.3 * horcht
+        nick = 0.5 - 0.33 * horcht
+        f.gesicht = {s: (1, (s * (0.112 + 0.022 * horcht), 0.03, 0.008)) for s in (-1, 1)}
     f.becken = x, y, z
     f.rumpf = huefte, roll, beuge, dreh, neige
     f.kopf = blick, nick

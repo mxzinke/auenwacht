@@ -237,7 +237,7 @@ impl Welt {
                     && !Welt::oben(m)
                     && !m.schlaf
                     && !m.krank;
-                let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
+                let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Singen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
                 if !steht || !frei {
                     continue;
                 }

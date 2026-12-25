@@ -1,7 +1,7 @@
-"""The eight kinds of beast: bones, bodies and paint. Metres, +Y up, +Z ahead, +X to the left.
+"""The nine kinds of beast: bones, bodies and paint. Metres, +Y up, +Z ahead, +X to the left.
 
 Runs by hand, it needs more than the daily build and takes a minute or two a kind:
-  ./tierwesen.sh [schaf hund ...]   models these anew and puts all together into vorlage/tiere.npz and the three sheets
+  ./tierwesen.sh [schaf hund ...]   models these anew and puts all together into vorlage/tiere.npz and the four sheets
 """
 
 import os
@@ -21,8 +21,9 @@ PLATZ = dict(
     ochse=("hof", 0, 0, 1024, 1024), schaf=("hof", 1024, 0, 1024, 1024),
     hund=("klein", 0, 0, 1024, 1024), katze=("klein", 1024, 0, 1024, 512), huhn=("klein", 1024, 512, 1024, 512),
     schwein=("wild", 0, 0, 1024, 1024), reh=("wild", 1024, 0, 640, 1024), kraehe=("wild", 1664, 0, 384, 1024),
+    fuchs=("scheu", 0, 0, 1024, 1024),
 )
-BOGEN = (2048, 1024)
+BOGEN = dict(hof=(2048, 1024), klein=(2048, 1024), wild=(2048, 1024), scheu=(1024, 1024))
 
 
 def c(*rgb):
@@ -777,6 +778,110 @@ def hund():
     return l, [("", l, m, (6000, 1500, 300), 0.0062)]
 
 
+def fuchs_leib():
+    g = gestell(
+        dict(body=(0.275, -0.015), hips=(0.345, -0.195), spine=(0.358, -0.045), chest=(0.345, 0.112), neck1=(0.335, 0.185), neck2=(0.395, 0.240), head=(0.450, 0.285), jaw=(0.427, 0.325), tail1=(0.362, -0.250), tail2=(0.325, -0.335), tail3=(0.275, -0.440)),
+        [(0.046, 0.318, -0.203), (0.056, 0.212, -0.146), (0.047, 0.104, -0.248), (0.045, 0.024, -0.225)],
+        [(0.038, 0.352, 0.128), (0.049, 0.285, 0.172), (0.050, 0.205, 0.120), (0.046, 0.058, 0.140), (0.045, 0.022, 0.150)],
+        (0.032, 0.502, 0.282),
+    )
+    l = Leib("fuchs", g)
+    l.mass = 0.5
+    l.schaerfe = 0.0016
+    l.rumpf((0, 0.332, -0.280), (0, 0.338, 0.215), {
+        0: (0.014, -0.014, 0.014), 0.04: (0.042, -0.040, 0.034), 0.15: (0.060, -0.070, 0.060), 0.33: (0.056, -0.072, 0.060), 0.55: (0.058, -0.088, 0.067), 0.76: (0.064, -0.104, 0.071),
+        0.91: (0.059, -0.090, 0.061), 0.985: (0.034, -0.054, 0.034), 1: (0.014, -0.014, 0.014)}, [(0.1, "hips"), (0.27, "hips"), (0.5, "spine"), (0.75, "chest"), (1, "chest")], 0.018, 2.1, tag="rumpf")
+    pfoten(l, [0.058, 0.034, 0.0170, 0.0145], [0.042, 0.026, 0.0165, 0.0145], 0.0185, 0.022)
+    # A full bib under a slim neck, short breeches.
+    l.kette([(0, 0.352, 0.140), (0, 0.392, 0.215), (0, 0.440, 0.272)], [0.080, 0.070, 0.053], ["chest", "neck1", "head"], 0.034, tag="kragen", wolle=True)
+    l.kegel((0, 0.325, 0.195), (0, 0.262, 0.172), 0.046, 0.022, "chest", 0.034, tag="kragen", wolle=True)
+    l.kegel((0.044, 0.292, -0.240), (0.046, 0.225, -0.224), 0.032, 0.013, ("thigh_l", "shin_l"), 0.026, (0.8, 1), beide=True, tag="hose", wolle=True)
+    # Head: wide at the cheeks, then a thin pointed muzzle.
+    l.kopf = kopf = Kopf((0, 0.492, 0.258), (0, 0.424, 0.462))
+    l.rumpf(kopf.a, kopf.b, {
+        0: (0.014, -0.020, 0.020), 0.08: (0.034, -0.042, 0.045), 0.25: (0.041, -0.053, 0.057), 0.40: (0.036, -0.049, 0.049), 0.52: (0.020, -0.039, 0.029), 0.68: (0.0105, -0.031, 0.0190),
+        0.86: (0.0055, -0.0255, 0.0132), 0.96: (0.002, -0.020, 0.0098), 1: (-0.002, -0.012, 0.004)}, [(0, "head"), (1, "head")], 0.012, 2.15, tag="kopf")
+    l.kegel(kopf(0.36, -0.040, 0.012), kopf(0.90, -0.0245, 0.0), 0.0165, 0.0070, "jaw", 0.008, tag="kopf")
+    l.kegel(kopf(0.36, 0.028, 0.019), kopf(0.47, 0.016, 0.027), 0.0105, 0.0075, "head", 0.010, beide=True, tag="kopf")
+    l.kegel(kopf(0.20, -0.026, 0.044), kopf(0.36, -0.034, 0.036), 0.025, 0.017, "head", 0.020, beide=True, tag="kopf")
+    l.kette([kopf(0.965, -0.0195, 0.0), kopf(0.90, -0.0210, 0.0095), kopf(0.68, -0.0260, 0.0195), kopf(0.54, -0.0225, 0.030)], [0.0021, 0.0021, 0.0020, 0.0014], ["head"] * 4, 0.002, weg=True, beide=True)
+    l.kegel(kopf(0.965, -0.001, 0), kopf(1.0, -0.003, 0), 0.0092, 0.0084, "head", 0.0025, (1.15, 0.9), tag="nase")
+    l.kegel(kopf(1.035, -0.003, 0.0046), kopf(0.99, -0.001, 0.0052), 0.0024, 0.0018, "head", 0.002, weg=True, beide=True)
+    # The brush: thin at the root, thickest behind the middle.
+    l.kette([(0, 0.355, -0.235), (0, 0.338, -0.305), (0, 0.304, -0.385), (0, 0.268, -0.475), (0, 0.240, -0.565), (0, 0.226, -0.650)], [0.020, 0.032, 0.048, 0.056, 0.047, 0.013], ["tail1", "tail1", "tail2", "tail3", "tail3", "tail3"], 0.022, tag="rute", wolle=True)
+    l.spitze = (0, 0.230, -0.640)
+    l.lupe = [(kopf(0.55), 0.145, 1.85)]
+    l.packen()
+    l.wolle_k = 0.014
+    zottig(l, 0.005, dict(d=0.018, lang=0.050, breit=0.016), 0.0080)
+    l.augen(kopf(0.485, 0.0115, 0.0300), 0.0086, richtung=(0.58, 0.10, 0.80), tief=0.48)
+    # Tall ears that always stand.
+    ohr = lambda t: max(0.0, 1 - t) ** 0.62 * (0.86 + 0.42 * t)
+    l.blatt("ohr", (0.0310, 0.497, 0.283), (0.0540, 0.592, 0.284), 0.0325, (0.40, -0.05, 1), "ear_l", biegen=-0.05, hohl=0.50, form=ohr, lang=6, quer=4, beide=True, dick=0.007)
+    l.fern = ("ohr",)
+    return l
+
+
+class Fuchs(Fell):
+    strich = (420, 0.026, 0.0010)
+    zotte = dict(d=0.0100, lang=lambda p: 0.030 + 0.020 * ((p[:, 2] > 0.10) | (p[:, 2] < -0.27)), breit=0.0070)
+    zotte_hoch = 0.0044
+    iris, lid = c(196, 120, 28), c(22, 15, 13)
+    pupille = (0.42, 0.88)
+    ohrfarbe = c(214, 178, 156)
+
+    def farben(self, k):
+        p = k.p
+        h = 0.08 * (k.s - 0.5) + 0.22 * (rauschen(p, 11, 11) - 0.5) + 0.07 * (k.los - 0.5)
+        f = c(232, 222, 212) * (0.88 + 0.2 * rauschen(p, 10, 3))[:, None]
+        # Deeper red along the spine, paler flanks.
+        ruecken = stufe(0.345, 0.40, k.y + 0.2 * h) * (1 - k.kopf)
+        f = f * misch(c(1.06, 1.12, 1.2), c(0.86, 0.76, 0.70), ruecken)
+        strumpf = stufe(0.185, 0.115, k.y + 0.30 * h) * k.tag("bein", "pfote")
+        brust = stufe(0.052, 0.030, abs(k.x) + 0.16 * h) * k.tag("kragen", "rumpf") * stufe(0.12, 0.17, k.zz) * stufe(0.440, 0.405, k.y)
+        bauch = stufe(0.262, 0.240, k.y + 0.15 * h) * k.tag("rumpf", "kragen")
+        # White from the lips over the cheeks down to the bib, a dark tear before the eye.
+        wange = k.kopf * stufe(-0.013, -0.022, k.hz + 0.05 * h - 0.012 * stufe(0.45, 0.25, k.tz)) * stufe(0.10, 0.2, k.tz)
+        spitze = k.tag("rute") * stufe(-0.545, -0.575, k.zz + 0.35 * h)
+        weiss = np.maximum.reduce([brust, bauch, wange, spitze])
+        traene = k.kopf * stufe(0.007, 0.002, abs(k.hz + 0.006)) * stufe(0.52, 0.58, k.tz) * stufe(0.80, 0.66, k.tz) * 0.7
+        dunkel = np.maximum(strumpf, traene) * (1 - weiss * 0.8)
+        f = misch(f, misch(c(222, 208, 188), c(255, 250, 238), k.s), weiss)
+        f = misch(f, misch(c(26, 19, 17), c(62, 46, 40), k.s), dunkel)
+        return f, (1 - weiss) * (1 - dunkel)
+
+    def kleines(self, k, f, a):
+        f, a = self.nase(k, f, a, stufe(0.4, 0.6, k.tag("nase")), c(32, 25, 25))
+        return super().kleines(k, f, a)
+
+    def ohr(self, k):
+        f = super().ohr(k)
+        spitz = stufe(0.62, 0.92, k.s)[:, None]
+        f[:, :3] = misch(f[:, :3], c(40, 28, 24), spitz[:, 0] * 0.8)
+        f[:, 3] *= 1 - spitz[:, 0]
+        return f
+
+    def ohr_hinten(self, k):
+        f = super().ohr_hinten(k)
+        m = stufe(0.16, 0.34, k.s)
+        return np.column_stack([misch(f[:, :3], c(46, 34, 30) * (0.8 + 0.5 * rauschen(k.p, 90, 4))[:, None], m), 1 - m])
+
+
+def fuchs():
+    l = fuchs_leib()
+    m = Fuchs(l, 0.0045)
+    w = l.fein[np.random.default_rng(3).permutation(len(l.fein))]
+    t, h, _ = l.kopf.lage(w)
+    # Cheeks flare out behind the jaw, the brush frays.
+    k = flecken(w[(t > 0.02) & (t < 0.30) & (h > -0.050) & (h < -0.008) & (abs(w[:, 0]) > 0.046)], 0.015, 2)[:22]
+    straehnen(l, k, lambda p: np.array([p[0] * 11, -0.62, -0.70]), 0.040, 0.0085, None, biegen=0.10, wild=0.07)
+    k = flecken(w[(w[:, 2] > 0.18) & (w[:, 1] > 0.24) & (w[:, 1] < 0.37) & (abs(w[:, 0]) < 0.042)], 0.020, 2)[:16]
+    straehnen(l, k, (0, -1, -0.12), 0.025, 0.010, None, biegen=0.10, wild=0.12)
+    k = flecken(w[(w[:, 2] < -0.40)], 0.026, 2)[:40]
+    straehnen(l, k, lambda p: np.array([0, -0.16, -1.0]) + eins(p - [0, 0.262, -0.50]) * [0.8, 0.6, 0.1] * 0.42, 0.046, 0.012, "tail3", biegen=0.05, wild=0.08)
+    return l, [("", l, m, (6000, 1500, 300), 0.0045)]
+
+
 def katze_leib():
     g = gestell(
         dict(body=(0.185, -0.022), hips=(0.234, -0.152), spine=(0.237, -0.044), chest=(0.223, 0.076), neck1=(0.214, 0.122), neck2=(0.250, 0.152), head=(0.286, 0.182), jaw=(0.264, 0.215), tail1=(0.237, -0.215), tail2=(0.262, -0.292), tail3=(0.318, -0.352)),
@@ -1183,11 +1288,11 @@ def kraehe():
     return l, [("", l, Kraehe(l), (4600, 1300, 300), 0.0042)]
 
 
-ALLE = dict(schaf=schaf, ochse=ochse, schwein=schwein, reh=reh, hund=hund, katze=katze, huhn=huhn, kraehe=kraehe)
+ALLE = dict(schaf=schaf, ochse=ochse, schwein=schwein, reh=reh, hund=hund, fuchs=fuchs, katze=katze, huhn=huhn, kraehe=kraehe)
 
 
 def zusammen():
-    """All kinds into one table and three sheets."""
+    """All kinds into one table and four sheets."""
     aus = {}
     boegen = {}
     for art, (bogen, x, y, b, h) in PLATZ.items():
@@ -1195,7 +1300,7 @@ def zusammen():
             print("fehlt noch:", art)
             continue
         with np.load(LAGER / (art + ".npz")) as d:
-            f, n = boegen.setdefault(bogen, (np.zeros((BOGEN[1], BOGEN[0], 4), "u1"), np.full((BOGEN[1], BOGEN[0], 3), (128, 128, 255), "u1")))
+            f, n = boegen.setdefault(bogen, (np.zeros((*BOGEN[bogen][::-1], 4), "u1"), np.full((*BOGEN[bogen][::-1], 3), (128, 128, 255), "u1")))
             f[y : y + h, x : x + b], n[y : y + h, x : x + b] = d["farbe"], d["normal"]
             aus[art + "_blatt"] = bogen
             for k in d.files:
@@ -1203,7 +1308,7 @@ def zusammen():
                     continue
                 w = d[k]
                 if k.endswith("_uv"):
-                    w = np.round((w * [b, h] + [x, y]) / BOGEN * 65535).astype("u2")
+                    w = np.round((w * [b, h] + [x, y]) / BOGEN[bogen] * 65535).astype("u2")
                 aus[art + "_" + k] = w
     for bogen, (f, n) in boegen.items():
         fest = dict(compress_level=1) if os.environ.get("ENTWURF") else dict(optimize=True)

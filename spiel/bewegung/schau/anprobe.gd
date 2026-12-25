@@ -39,6 +39,11 @@ func _initialize() -> void:
     for teil in [w[1]+namen[i] if namen[i].is_valid_int() else w[1]+"_"+namen[i], eigen if leute.find_child(eigen+"_0",true,false) else w[1]+"_k"+(namen[i] if namen[i].is_valid_int() else str((i*3+1)%8))]:
       var f := leute.find_child(teil+"_0",true,false) as MeshInstance3D
       if f: koepfe.append(f)
+    # The watch wears iron on a head with room for it, and stripes once it is well trained.
+    if namen[i] in ["wache","ruestung","verband"]:
+      koepfe[-1] = leute.find_child(w[1]+"_h"+str((i*3+1)%8)+"_0",true,false)
+      for teil in ["_hut_"+namen[i]] + (["_rang"] if i%2 else []):
+        koepfe.append(leute.find_child(w[1]+teil+"_0",true,false))
     for f in koepfe:
       for seite in 2:
         var g := f if seite==0 else f.duplicate() as MeshInstance3D

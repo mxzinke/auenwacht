@@ -478,6 +478,13 @@ impl Bau {
         let starr = [self, b].iter().any(|h| h.art.wehr() || h.art == Burg);
         self.zwischenraum(b).is_none_or(|(_, frei, [u, v])| (u + v) * if starr { 1. } else { 0.5 } > frei)
     }
+    /// Where the goods stand in rows that found no room inside.
+    pub(crate) fn vor_der_wand(&self, p: Ort) -> bool {
+        let (s, c) = self.dreh.sin_cos();
+        let (d, m) = ([p[0] - self.ort[0], p[1] - self.ort[1]], self.mass());
+        let (x, z) = ((d[0] * c - d[1] * s) * self.reihe(), d[0] * s + d[1] * c);
+        self.fertig() && !self.art.reihe() && (-5. ..0.2).contains(&(x - m[0] / 2.)) && (0. ..2.2).contains(&(z - m[1] / 2.))
+    }
     /// Where the sails of a mill sweep.
     pub fn im_fluegel(&self, p: Ort, rand: f32) -> bool {
         let (s, c) = self.dreh.sin_cos();

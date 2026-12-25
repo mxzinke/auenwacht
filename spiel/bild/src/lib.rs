@@ -17,6 +17,7 @@ mod leute;
 mod live;
 mod messung;
 mod rat;
+mod requisiten;
 mod spur;
 mod spuren;
 mod strecke;
@@ -24,6 +25,7 @@ mod tafel;
 mod texte;
 mod tiere;
 mod ton;
+mod truppe;
 mod standfuss;
 mod tuer;
 mod wehr;
@@ -66,12 +68,14 @@ struct Teile {
     haeuser: haeuser::Haeuser,
     leute: leute::Leute,
     tiere: tiere::Tiere,
+    requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
     aufbau: aufbau::Aufbauten,
     fest: festplatz::Festplatz,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
+    truppe: truppe::Truppe,
     kamera: kamera::Kamera,
     tafel: Tafel,
     ton: ton::Ton,
@@ -565,6 +569,7 @@ impl INode3D for Spiel {
                 drop(p);
                 let _p = profil::teil("Leute Schritt");
                 t.leute.schritt(&self.welt, &t.haeuser);
+                t.requisiten.schritt(&self.welt);
                 self.leute_zeit = self.welt.zeit;
             }
         }
@@ -572,6 +577,7 @@ impl INode3D for Spiel {
         if (self.welt.zeit - self.leute_zeit).abs() > 0.05 {
             self.leute_zeit = self.welt.zeit;
             t.leute.nachholen(&self.welt, &t.haeuser);
+            t.requisiten.schritt(&self.welt);
         }
         let p = profil::teil("Kamera");
         self.neuigkeiten(&mut t);
@@ -650,10 +656,13 @@ impl INode3D for Spiel {
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
-        t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
+        t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         drop(p);
         let p = profil::teil("Tiere");
         t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
+        drop(p);
+        let p = profil::teil("Requisiten");
+        t.requisiten.zeige(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &feld, self.rest.clamp(0., 1.), abend, tempo, dt);
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
@@ -670,9 +679,15 @@ impl INode3D for Spiel {
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         drop(p);
         let p = profil::teil("Aufbau");
-        t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
+        let bande = t.truppe.feuer(&self.welt);
+        t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
+        t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
         t.fest.zeige(&self.welt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
+        t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
+        let befiehlt = self.welt.alarm() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
+        let wahl = self.wahl;
+        t.truppe.faehnchen(&self.welt, |m| befiehlt || wahl == Wahl::Mensch(m.id) || m.arbeit.is_some_and(|b| wahl == Wahl::Bau(b)), dt);
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
@@ -713,6 +728,7 @@ impl INode3D for Spiel {
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
         self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
         t.tafel.blick(t.kamera.ist);
+        t.tafel.streiter(&self.welt);
         let wo = match self.wahl {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
             _ => None,
@@ -856,12 +872,14 @@ impl Spiel {
             haeuser,
             leute: leute::Leute::neu(&mut b),
             tiere: tiere::Tiere::neu(&mut b),
+            requisiten: requisiten::Requisiten::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             fest: festplatz::Festplatz::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
+            truppe: truppe::Truppe::neu(&mut b),
             kamera,
             tafel,
             ton,
@@ -1194,6 +1212,13 @@ impl Spiel {
                     (self.blatt, self.wahl) = (None, Wahl::Nichts);
                     self.weglegen();
                     if let Some(t) = &mut self.teile {
+                        t.kamera.springe(o[0], o[1]);
+                    }
+                }
+                // The panel stays open, there is still something to decide on it.
+                Wunsch::Zeig(o) => {
+                    if let Some(t) = &mut self.teile {
+                        let o = t.truppe.feuer(&self.welt).map(|f| f.0).filter(|f| abstand(*f, o) < 20.).unwrap_or(o);
                         t.kamera.springe(o[0], o[1]);
                     }
                 }
@@ -1595,6 +1620,7 @@ impl Spiel {
             Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
+            Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             Modus::Schau if self.schild.is_some_and(|s| (s - self.maus).length() < 40.) => ("schwert", 3., 3.),
             // With a guard chosen, a robber under the mouse is somebody to go for.
@@ -1809,6 +1835,9 @@ impl Spiel {
         let Wahl::Mensch(id) = wahl else { return None };
         self.welt.wer(id).filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id)
     }
+    fn faehnchen_unter_maus(&self) -> Option<Vec<u32>> {
+        self.teile.as_ref().and_then(|t| t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus)).map(<[u32]>::to_vec)
+    }
     /// The red shield: everybody with a spear goes there.
     fn schild_getroffen(&mut self) -> bool {
         let Some(o) = self.schild.filter(|s| (*s - self.maus).length() < 40.).and_then(|_| self.welt.brennpunkt()) else { return false };
@@ -1889,6 +1918,11 @@ impl Spiel {
         let gemalt = std::mem::take(&mut self.pinsel);
         if !zieht && self.modus == Modus::Schau && self.schild_getroffen() {
             return;
+        }
+        if !zieht && matches!(self.modus, Modus::Schau | Modus::Wache | Modus::Posten(_)) && let Some(ids) = self.faehnchen_unter_maus() {
+            // Back to the rounds.
+            let _ = self.welt.befehl(Befehl::Wache(ids, None));
+            return self.klick("command");
         }
         // A line drawn by hand: a new road, or the glowing one goes on.
         if regeln::strasse::laenge(&gemalt) > 3. {
@@ -2523,10 +2557,32 @@ impl Spiel {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
             setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
         }
+        // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
+        let mut belegt = vec![];
+        if self.welt.alarm() {
+            for m in &self.welt.leute {
+                let kaempft = m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m);
+                let Some(p) = t.leute.ort(m.id).filter(|p| kaempft && !k.is_position_behind(*p)) else { continue };
+                let kopf = k.unproject_position(p + Vector3::UP * 1.75);
+                let hoch = (k.unproject_position(p) - kopf).length();
+                let px = (hoch * 0.42).clamp(30., 46.);
+                let bild = truppe::leben(&self.welt, m, &mut t.hinweise);
+                let oben = if bild.is_some() { px * 0.5 + 8. } else { 0. };
+                // Bow, spear and helmet reach above the head.
+                let q = kopf - Vector2::new(0., hoch * 0.07 + 3.);
+                if let Some(b) = bild {
+                    aus.push((p.distance_to(auge), (q, Some(b), px)));
+                }
+                let breit = (hoch * 0.34).max(18.);
+                belegt.push(Rect2::new(q - Vector2::new(breit, oben), Vector2::new(2. * breit, oben + hoch * 0.7)));
+            }
+        }
         // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
         let mut alarm = None;
         if let Some(o) = self.welt.brennpunkt() {
-            let p = Vector3::new(o[0], self.welt.land.y(o) + 7., o[1]);
+            // Over a gate it has to clear the roof, over people a good metre of air.
+            let tor = self.welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1);
+            let p = Vector3::new(o[0], self.welt.land.y(o) + if tor { 7. } else { 3.3 }, o[1]);
             let mitte = gross / 2.;
             let mut q = k.unproject_position(p);
             if k.is_position_behind(p) {
@@ -2538,7 +2594,15 @@ impl Spiel {
             let d = q - m;
             let halb = (unten - oben) / 2.;
             let zu = (d.x.abs() / halb.x).max(d.y.abs() / halb.y).max(1.);
-            alarm = Some(m + d / zu);
+            let an = m + d / zu;
+            let an = if zu > 1. { an } else { an - Vector2::new(0., 42.) };
+            // The bar in the middle is flat, there it may go higher.
+            let platz = truppe::freier_platz(an, 50., &belegt, |p| {
+                let y = if p.x > 380. && p.x < gross.x - 400. { 120. } else { oben.y };
+                p.x > oben.x && p.x < unten.x && p.y > y && p.y < unten.y
+            });
+            // It glides, or it would jump with every step they take.
+            alarm = Some(self.schild.filter(|s| (*s - platz).length() < 260.).map_or(platz, |s| s.lerp(platz, 0.14)));
         }
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
@@ -2552,7 +2616,7 @@ impl Spiel {
     fn wen(&self, wort: &str) -> Option<u32> {
         let v = self.welt.vorfall.as_ref();
         match wort {
-            "erzaehler" => v.map(|v| v.mensch).or(self.nah),
+            "erzaehler" => v.map(|v| v.mensch).or(self.welt.szene.as_ref().map(|s| s.mensch)).or(self.nah),
             "zweiter" => v.and_then(|v| v.zweiter),
             "nochmal" => self.nah,
             "neuling" => self.welt.leute.iter().find(|m| m.buendel && m.drin.is_none()).map(|m| m.id),
@@ -2585,11 +2649,20 @@ impl Spiel {
             t.kamera.fuesse = p.map(|p| p.y);
             let k = t.kamera.soll;
             let dach = |p| t.haeuser.dach(&self.welt, p);
-            if !b.bleibt && beobachten::stoert(&self.welt, dach, o, k.dreh, k.weit, k.neig) > 49. {
+            if !b.bleibt && !b.steht && beobachten::stoert(&self.welt, dach, o, k.dreh, k.weit, k.neig) > 49. {
                 let ziel = beobachten::freie_seite(&self.welt, dach, o, k.dreh, k.weit, k.neig);
                 t.kamera.soll.dreh += (ziel - k.dreh).clamp(-1.6 * dt, 1.6 * dt);
             }
-            (t.kamera.soll.x, t.kamera.soll.z) = (o[0], o[1]);
+            if !b.steht {
+                (t.kamera.soll.x, t.kamera.soll.z) = (o[0], o[1]);
+            } else if let Some(r) = self.welt.requisiten.iter().rev().find(|r| r.tempo > 0. || r.flug.is_some() || matches!(r.bei, regeln::requisit::Bei::Hand(_)))
+                && abstand(r.ort, [k.x, k.z]) > 1.1
+            {
+                // It stands until something is carried off.
+                t.kamera.springe(r.ort[0], r.ort[1]);
+                t.kamera.soll = kamera::Blick { x: r.ort[0], z: r.ort[1], dreh: beobachten::freie_seite(&self.welt, dach, r.ort, k.dreh, k.weit, k.neig), ..k };
+                t.kamera.ist = t.kamera.soll;
+            }
             if b.knipsen(&self.welt, &sicht, dt) {
                 return;
             }
@@ -2828,6 +2901,41 @@ impl Spiel {
             }
             return;
         }
+        // ding: on until somebody has fetched what the story needs.
+        if l[0] == "ding" {
+            let (n, ab) = (self.welt.requisiten.len(), self.welt.zeit);
+            while self.welt.requisiten.len() <= n && self.welt.vorfall.is_some() && self.welt.zeit < ab + 260. {
+                self.welt.schritt();
+            }
+            godot_print!("SPUR ding nach {:.0} s: {:?}, offen {}", self.welt.zeit - ab, self.welt.requisiten.last().map(|r| (r.was, r.bei)), self.welt.vorfall.is_some());
+            return;
+        }
+        // buehne DISTANCE TURN TILT [SECONDS EVERY PREFIX]: the story with all that belongs to it, seen from the front of who tells it.
+        if l[0] == "buehne" {
+            let nr = self.welt.vorfall.as_ref().map(|v| (v.mensch, v.id)).or(self.welt.szene.as_ref().map(|s| (s.mensch, s.requisiten)));
+            let Some((id, nr)) = nr else { return };
+            let Some((o, blick)) = self.welt.wer(id).map(|m| (m.ort, m.blick)) else { return };
+            for r in self.welt.requisiten.iter() {
+                godot_print!("SPUR da {:?} {} {:.1?} hoch {:.2} {:?} {:?} {:.2}", r.was, r.i, r.ort, r.hoch, r.bei, r.regung, r.gross);
+            }
+            let nah = self.welt.requisiten_von(nr).filter(|r| abstand(r.ort, o) < 7. && r.bei == regeln::requisit::Bei::Boden).map(|r| r.ort);
+            let alle: Vec<_> = nah.chain([o]).collect();
+            let mitte = [0, 1].map(|k| alle.iter().map(|p| p[k]).sum::<f32>() / alle.len() as f32);
+            if let Some(t) = &mut self.teile {
+                let dreh = beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), mitte, blick + z(2).to_radians(), z(1), z(3));
+                t.kamera.unterdach = true;
+                t.kamera.springe(mitte[0], mitte[1]);
+                t.kamera.soll = kamera::Blick { x: mitte[0], z: mitte[1], dreh, weit: z(1), neig: z(3) };
+                t.kamera.ist = t.kamera.soll;
+            }
+            self.nah = Some(id);
+            if l.len() > 6 {
+                let mut b = beobachten::Beobachter::neu(id, z(4), z(5), l[6].clone());
+                b.steht = true;
+                self.beobachter = Some(b);
+            }
+            return;
+        }
         // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX [TURN]: the camera walks along, sheets of pictures as PREFIX-0.png …
         // With a turn, counted from the face like in nah, it keeps to that side whatever stands there.
         if l[0] == "beobachte" {
@@ -2951,7 +3059,7 @@ impl Spiel {
                 }
                 return;
             }
-            // geschichte NAME: lets one of the small stories begin and goes to who tells it.
+            // geschichte NAME [CASE]: lets one of the small stories begin and goes to who tells it.
             "geschichte" => {
                 use regeln::vorfall::{Fremd as F, Sache as S};
                 let was = match l[1].as_str() {
@@ -2983,11 +3091,21 @@ impl Spiel {
                     self.welt.vorgeschichte(k);
                 }
                 self.welt.vorfall = None;
-                let geht = if was == S::Herold { self.welt.herold() } else { self.welt.beginne(was) };
+                // A second word is the wording or the case, for those that have several.
+                let geht = match l.get(2).and_then(|x| x.parse().ok()) {
+                    Some(f) if !matches!(was, S::Klein(_)) => self.welt.beginne_als(was, f),
+                    _ if was == S::Herold => self.welt.herold(),
+                    _ => self.welt.beginne(was),
+                };
                 godot_print!("SPUR Geschichte {was:?} {geht}");
                 for _ in 0..4000 {
                     if self.welt.vorfall_offen().is_some() || self.welt.vorfall.is_none() {
                         break;
+                    }
+                    // However far the way is: here one wants to see it.
+                    let bis = self.welt.zeit + 60.;
+                    if let Some(v) = &mut self.welt.vorfall {
+                        v.bis = v.bis.max(bis);
                     }
                     self.welt.schritt();
                 }

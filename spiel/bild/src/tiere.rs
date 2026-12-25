@@ -22,17 +22,19 @@ pub enum Sorte {
     Ochse,
     Reh,
     Kraehe,
+    /// Only ever comes for a story.
+    Fuchs,
 }
 /// From the hand on the rope to the middle of the ox. Its nose is 1.7 m ahead of that.
 const STRICK: f32 = regeln::STRICK;
 impl Sorte {
-    const ALLE: [Sorte; 8] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe];
+    const ALLE: [Sorte; 9] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe, Sorte::Fuchs];
     fn name(self) -> &'static str {
-        ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe"][self as usize]
+        ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe", "fuchs"][self as usize]
     }
     /// Metres a second of the two ways to move, as the feet are drawn.
     fn tempo(self) -> (f32, f32) {
-        [(0.49452, 1.7), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105)][self as usize]
+        [(0.49452, 1.7), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)][self as usize]
     }
 }
 /// What sets one apart from its kind: the cock among the hens, the young, the buck.
@@ -95,6 +97,7 @@ fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
         (Sorte::Schwein, _) => &[[[0.27, 0.14, 0.075], [1., 0.9, 0.82]], [[0.10, 0.088, 0.085], [1., 0.88, 0.80]], [[0.52, 0.26, 0.11], [1., 0.92, 0.82]]],
         (Sorte::Ochse, _) => &[[[0.36, 0.115, 0.045], HELL], [[0.12, 0.075, 0.055], HELL], [[0.62, 0.36, 0.15], HELL]],
         (Sorte::Reh, _) => &[[[0.44, 0.215, 0.098], HELL], [[0.36, 0.19, 0.10], HELL]],
+        (Sorte::Fuchs, _) => &[[[0.66, 0.225, 0.055], [1., 0.97, 0.92]]],
         (Sorte::Kraehe, _) => &[[[0.055, 0.058, 0.075], [1.; 3]], [[0.055, 0.058, 0.075], [1.; 3]], [[0.40, 0.41, 0.44], [1.; 3]]],
     };
     v[los as usize % v.len()]
@@ -147,7 +150,7 @@ fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
     let leib = |s: Sorte| match s {
         Sorte::Huhn => (0.11, 0.2, 0),
         Sorte::Katze => (0.12, 0.15, 1),
-        Sorte::Hund => (0.3, 0.2, 2),
+        Sorte::Hund | Sorte::Fuchs => (0.3, 0.2, 2),
         Sorte::Schaf | Sorte::Reh => (0.32, 0.27, 3),
         Sorte::Schwein => (0.36, 0.28, 4),
         Sorte::Ochse => (0.75, 0.45, 5),
@@ -340,6 +343,8 @@ pub struct Tiere {
     zug: HashMap<u32, Tier>,
     /// Where the last ox was unhitched.
     heimkehr: Option<(Ort, f32)>,
+    /// Those in a story, by their number there. The rules lead them.
+    gaeste: HashMap<u32, Tier>,
     los: u64,
     gezaehlt: usize,
     takt: f32,
@@ -488,7 +493,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { gaeste: HashMap::new(), heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -785,7 +790,7 @@ impl Tiere {
             return true;
         }
         let clip = match t.sorte {
-            Sorte::Hund | Sorte::Katze | Sorte::Schwein => "fressen",
+            Sorte::Hund | Sorte::Katze | Sorte::Schwein | Sorte::Fuchs => "fressen",
             Sorte::Huhn | Sorte::Kraehe => "picken",
             Sorte::Reh => "aesen",
             Sorte::Schaf | Sorte::Ochse => "grasen",
@@ -1051,6 +1056,7 @@ impl Tiere {
                     t.noch = rast(4., 7.);
                 }
             }
+            Sorte::Fuchs => {}
             Sorte::Ochse => {
                 if let Some(b) = heim {
                     let p = b.welt([0., 4.8]);
@@ -1180,5 +1186,65 @@ impl Tiere {
     /// Where the ox of a carter stands, for the cart behind it.
     pub fn ochse(&self, id: u32) -> Option<(Ort, f32)> {
         self.zug.get(&id).map(|t| (t.ort, t.blick))
+    }    /// Keeps only these of the guests.
+    pub fn gaeste(&mut self, da: &[u32]) {
+        self.gaeste.retain(|id, t| {
+            if !da.contains(id) {
+                t.knoten.queue_free();
+            }
+            da.contains(id)
+        });
+    }
+    pub fn gast_weg(&mut self, id: u32) {
+        if let Some(t) = self.gaeste.get_mut(&id) {
+            t.sichtbar = false;
+            t.knoten.set_visible(false);
+        }
+    }
+    /// One of a story, `weg` metres further than in the last picture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn gast(&mut self, id: u32, was: regeln::requisit::Zutat, lage: Transform3D, clip: &'static str, weg: f32, zeit: f32, gross: f32, feld: &Blickfeld) {
+        use regeln::requisit::Zutat as Z;
+        if !self.gaeste.contains_key(&id) {
+            let (sorte, hof, nr) = match was {
+                Z::Fuchs => (Sorte::Fuchs, None, 0),
+                Z::Schwein => (Sorte::Schwein, None, 1),
+                Z::Schaf => (Sorte::Schaf, None, 1),
+                Z::Hund => (Sorte::Hund, None, 0),
+                Z::Katze => (Sorte::Katze, None, 0),
+                Z::Hahn => (Sorte::Huhn, Some(Art::Bauernhof), 0),
+                Z::Huhn => (Sorte::Huhn, None, 1),
+                _ => (Sorte::Kraehe, None, 0),
+            };
+            let Some(t) = self.tier(sorte, hof, id, nr, [lage.origin.x, lage.origin.z]) else { return };
+            self.gaeste.insert(id, t);
+        }
+        let Some(mut t) = self.gaeste.remove(&id) else { return };
+        let zeigt = t.frisch || !t.sichtbar || feld.sieht(lage.origin, 1.6, 170.);
+        if !t.sichtbar {
+            (t.sichtbar, t.frisch) = (true, true);
+            t.knoten.set_visible(true);
+            t.spieler.play();
+        }
+        self.stelle(&mut t, clip);
+        let vor = lage.basis.col_c();
+        t.lage = Some((lage.origin, vor.x.atan2(vor.z)));
+        if zeigt {
+            t.knoten.set_transform(lage * Transform3D::new(Basis::from_scale(Vector3::ONE * t.groesse * gross.clamp(0.05, 1.)), Vector3::ZERO));
+        }
+        let schritt = match clip {
+            "gehen" => t.sorte.tempo().0,
+            "rennen" => t.sorte.tempo().1,
+            _ => 0.,
+        };
+        t.bewege(if schritt > 0. { weg / (schritt * t.groesse) } else { zeit / t.groesse.sqrt() }, zeigt);
+        self.gaeste.insert(id, t);
+    }
+    /// The head of a guest, and where he looks.
+    pub fn kopf(&self, id: u32) -> Option<(Vector3, f32)> {
+        let t = self.gaeste.get(&id).filter(|t| t.sichtbar)?;
+        let k = t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
+        let i = ["head", "kopf"].iter().map(|n| k.find_bone(&format!("{}_{n}", t.sorte.name()))).find(|i| *i >= 0)?;
+        Some((k.get_global_transform() * k.get_bone_global_pose(i).origin, t.lage?.1))
     }
 }

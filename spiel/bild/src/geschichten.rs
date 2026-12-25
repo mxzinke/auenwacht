@@ -17,8 +17,8 @@ pub const ALTE: &[Worte] = &[
         "Alle Mann suchen|Der Hunger bringt's|Komm, es gibt Suppe", "{n} sitzt am Tisch. Zweiter Teller.|{n} hat allein heimgefunden. Der Suppe nach.", ""),
     (0, 2, "Hat wer {n} gesehen?", "Hast du {n} gesehen? So groß, laut und klebrig.", "Ich wein gar nicht. Das ist Tau.",
         "Wir finden das|Warte noch ein bisschen|Nicht weinen. Heim!", "{n} gefunden. Noch klebriger.|{n} ist zurück und sagt, der Wald war doof", ""),
-    (0, 3, "{n} ist einem Bären nach", "{n} wollte nur kurz einen Bären streicheln. Wir haben doch gar keinen Bären!", "Ich hab den Bären gefunden. Er ist ein Busch.",
-        "Los, suchen!|Der Bär bringt es zurück|Sag dem Busch tschüss", "{n} ist da. Der Bär war ein Busch.|{n} kam zu Fuß. Der Bär wollte nicht tragen.", ""),
+    (0, 3, "{n} ist einem Bären nach", "{n} wollte nur kurz einen Bären streicheln. Wir haben doch gar keinen Bären!", "Ich hab den Bären gefunden. Er ist ein Baum.",
+        "Los, suchen!|Der Bär bringt es zurück|Sag dem Baum tschüss", "{n} ist da. Der Bär war ein Baum.|{n} kam zu Fuß. Der Bär wollte nicht tragen.", ""),
     // A pot in the ground. Ends: coins, kept.
     (1, 0, "{n} hat etwas ausgegraben", "Ein Topf voll Münzen! Eine Rübe wär mir lieber gewesen. Rüben zählt keiner nach.", "",
         "In die Kasse|Halbe-halbe|Behalt es", "+{t} Taler. Und ein leerer Topf.|{n} zählt zum dritten Mal", "{n} hat den Topf wieder eingegraben. Zu viel Aufregung."),
@@ -56,7 +56,7 @@ pub const ALTE: &[Worte] = &[
         "Diese hier sind um|Noch mal fünf|Fünf Liter", "{n} hat jetzt gebadet. Für dieses Jahr reicht es.|{n} steht auf und sucht die fünf Minuten|{n} kommt zurück. Es waren sehr lange fünf Minuten.", "{n} ist aufgestanden, weil der Boden so hart war"),
     // Walks asleep. Ends: brought home, wakes outside, wakes on coins.
     (6, 0, "Da läuft einer im Hemd", "Ich bin ein Huhn. Alle Hühner müssen jetzt baden.", "",
-        "Heimbringen|Laufen lassen", "{n} liegt wieder im Bett|{n} ist im Freien aufgewacht. Mit einem Huhn.|{n} ist auf {t} Talern aufgewacht", ""),
+        "Heimbringen|Laufen lassen", "{n} liegt wieder im Bett|{n} ist im Freien aufgewacht. Kein Huhn mehr.|{n} ist auf {t} Talern aufgewacht", ""),
     (6, 1, "{n} geht mit den Augen zu", "Wer hat das Schwein auf den Turm gelassen? ... Schönes Schwein.", "",
         "Bring das Schwein heim|Lass das Schwein laufen", "{n} schläft. Das Schwein war das Kissen.|{n} ist draußen aufgewacht und fragt nach dem Schwein|Das Schwein hat {t} Taler gelegt, sagt {n}", ""),
     (6, 2, "Einer wandelt", "Psst. Der Mond ist mir etwas schuldig.", "",
@@ -68,16 +68,16 @@ pub const ALTE: &[Worte] = &[
         "Einer hilft suchen|Geh ins Bett", "Die Zähne sind wieder da. Sie lagen im Bier.|{n} geht zahnlos ins Bett. Gute Nacht heißt jetzt Gufe Nafft.", "{n} hat aufgegeben. Es gibt morgen Brei."),
     (7, 1, "{n} leuchtet unter alles", "Mein Ring ist weg. Wenn das daheim wer merkt, schlaf ich bei den Hühnern.", "",
         "Helft {n}|Die Hühner freuen sich", "Der Ring war am Finger|{n} schläft bei den Hühnern. Rein vorsorglich.", "{n} trägt jetzt einen Ring aus Stroh. Bis Sonntag hält der."),
-    (7, 2, "Es ruft einer leise nach Wolf", "Meine Ziege ist fort. Sie heißt Wolf. Rufen ist deshalb schwierig.", "",
-        "Einer ruft mit|Morgen ist sie wieder da", "Die Ziege stand die ganze Zeit dahinter|{n} geht heim und nennt die nächste Ziege Ziege", "Wolf kam von allein. Das halbe Dorf ist wach."),
+    (7, 2, "Es ruft einer leise nach Wolf", "Mein Schaf ist fort. Es heißt Wolf. Rufen ist deshalb schwierig.", "",
+        "Einer ruft mit|Morgen ist es wieder da", "Das Schaf stand die ganze Zeit dahinter|{n} geht heim und nennt das nächste Schaf Schaf", "Wolf kam von allein. Das halbe Dorf ist wach."),
     (7, 3, "Jemand kriecht im Dunkeln", "Mir ist ein Wort runtergefallen. Es lag mir auf der Zunge.", "",
         "Zu zweit fällt es euch ein|Schlaf drüber", "Das Wort ist wieder da. Es war Dings.|{n} geht ins Bett. Ohne Dings.", "{n} nimmt jetzt ein anderes Wort"),
     (7, 4, "{n} sucht mit der Nase am Boden", "Ich hab was verloren und weiß nicht mehr, was. Aber es war wichtig.", "",
         "Such einer mit|Dann war es nicht wichtig", "Gefunden: den Heimweg|{n} geht heim. Unterwegs wird es {n} einfallen.", "Es war die Geduld. {n} hat sie jetzt endgültig verloren."),
     // Strangers. Ends: stays, something special, goes.
-    (10, 0, "Ein Fiedler am Tor", "Ich spiele für ein Bett. Im letzten Dorf gab es das Bett, damit ich aufhöre.", "",
-        "Bleib über Nacht|Gute Reise", "{n} bleibt. Haltet die Hunde fest.||{n} spielt zum Abschied. Alle winken sehr schnell.", "{n} zieht weiter. Die Fiedel hat noch kurz gemeckert."),
-    (10, 1, "Es fiedelt am Tor", "Ich kann vierzig Lieder. Dreißig davon sind über meine Füße.", "",
+    (10, 0, "Eine Laute am Tor", "Ich spiele für ein Bett. Im letzten Dorf gab es das Bett, damit ich aufhöre.", "",
+        "Bleib über Nacht|Gute Reise", "{n} bleibt. Haltet die Hunde fest.||{n} spielt zum Abschied. Alle winken sehr schnell.", "{n} zieht weiter. Die Laute hat noch kurz gemeckert."),
+    (10, 1, "Es klimpert am Tor", "Ich kann vierzig Lieder. Dreißig davon sind über meine Füße.", "",
         "Dann die anderen zehn|Schon deine Füße", "{n} bleibt über Nacht. Die Füße auch.||{n} geht. Das gibt Lied einundvierzig.", "{n} hat im Stehen vier Strophen gedichtet und ist gegangen"),
     (10, 2, "Einer mit nur drei Saiten", "Mir fehlt eine Saite. Dafür spiel ich die anderen lauter.", "",
         "Spiel und schlaf hier|Such erst die Saite", "{n} bleibt. Die Schafe schauen besorgt nach.||{n} sucht jetzt woanders nach der Saite", "{n} ist fort. Die Schafe haben noch alle Därme."),
@@ -103,7 +103,7 @@ pub const ALTE: &[Worte] = &[
     (30, 1, "{n} erzählt ein Märchen", "Es war einmal ein Vogt, der war fleißig. Doch, doch, das ist ein Märchen. Noch ein Scheit?", "",
         "Das will ich hören|Das Märchen ist aus", "Und wenn er nicht gestorben ist, schläft er noch|Alle gehen heim. Der Vogt war schneller.", "Das Märchen ging ohne dich zu Ende. Du kamst nicht gut weg."),
     (30, 2, "Am Feuer räuspert sich einer", "Mein Großvater hat hier mal einen Wolf vertrieben. Mit Singen. Soll ich vorsingen?", "",
-        "Sing!|Lieber der Wolf", "{n} hat gesungen. Es kam kein Wolf. Auch kein Reh. Auch kein Schlaf.|Keiner singt. Der Wolf bedankt sich.", "{n} hat leise gesungen. Drei sind gegangen, der Hund zuerst."),
+        "Sing!|Lieber der Wolf", "{n} hat gesungen. Es kam kein Wolf. Auch kein Reh. Auch kein Schlaf.|Keiner singt. Der Wolf bedankt sich.", "{n} hat leise gesungen. Alle sind gegangen, auch leise."),
     (30, 3, "Es knistert, und {n} flüstert", "Der Mann ohne Kopf! Woran man ihn erkennt? Er grüßt nie. Bleiben wir noch?", "",
         "Leg nach, mir ist kalt|Jetzt kann keiner schlafen", "Alle sind geblieben. Heim traut sich keiner als Erster.|Alle gehen heim. Alle grüßen sehr deutlich.", "Das Feuer ging aus. Einer hat gekreischt. Es war {n}."),
     // Tomorrow first. Ends: wood, food, building.
@@ -120,14 +120,14 @@ pub const ALTE: &[Worte] = &[
         "Holz machen|Essen holen|Alle bauen", "Morgen zuerst: Holz|Morgen zuerst: Essen|Morgen zuerst: Bauen", "{n} hat nicht geschlafen. Morgen ist einfach morgen."),
     (31, 1, "{n} braucht einen Plan", "Morgen früh steh ich vor denen allen und muss was sagen. Was sag ich?", "",
         "Sag: Axt nehmen|Sag: Körbe nehmen|Sag: Hammer nehmen", "{n} übt den Satz: An die Bäume!|{n} übt den Satz: An die Töpfe!|{n} übt den Satz: An die Balken!", "{n} sagt morgen Guten Morgen. Das geht immer."),
-    (31, 2, "Alle rufen durcheinander", "Einer hat Holz gerufen, einer Fisch, einer Mama. Was machen wir zuerst?", "",
+    (31, 2, "Alle haben durcheinandergerufen", "Einer hat Holz gerufen, einer Fisch, einer Mama. Was machen wir zuerst?", "",
         "Holz hat recht|Fisch hat recht|Mama braucht ein Dach", "Der mit dem Holz hat gewonnen. Er muss als Erster raus.|Der mit dem Fisch hat gewonnen. Er wollte nur essen.|Morgen bauen alle. Mama ist stolz.", "Sie haben abgestimmt. Mama hat gewonnen."),
     (31, 3, "{n} zählt morgen durch", "Ich hab achtzehn Hände gezählt und neun Ideen. Eine davon brauch ich.", "",
         "Die mit der Axt|Die mit dem Kochtopf|Die mit dem Gerüst", "Achtzehn Hände gehen morgen in den Wald|Achtzehn Hände füllen morgen den Topf|Achtzehn Hände bauen. Achtzehn Daumen haben Angst.", "{n} hat die Ideen verloren. Hände sind noch alle da."),
     (31, 4, "{n} malt mit dem Stock im Dreck", "Das ist morgen. Das hier bin ich, und das da ist noch leer. Was kommt da hin?", "",
-        "Mal einen Baum|Mal einen Fisch|Mal ein Haus", "Der Baum sieht aus wie ein Fisch. Gemeint ist Holz.|Der Fisch sieht aus wie ein Schuh. Gemeint ist Essen.|Das Haus ist schief. Gebaut wird es gerade. Hoffentlich.", "Ein Huhn ist über den Plan gelaufen. Jetzt machen wir das."),
+        "Mal einen Baum|Mal einen Fisch|Mal ein Haus", "Der Baum sieht aus wie ein Fisch. Gemeint ist Holz.|Der Fisch sieht aus wie ein Schuh. Gemeint ist Essen.|Das Haus ist schief. Gebaut wird es gerade. Hoffentlich.", "{n} ist selbst über den Plan gelaufen. Jetzt machen wir das."),
     (31, 5, "{n} steht da wie bestellt", "Daheim hieß es, frag den Vogt. Der Vogt sagt, ich soll dich fragen. Mehr Leute kenn ich nicht.", "",
-        "Dann frag die Bäume|Dann frag den Magen|Dann frag das Dach", "Die Bäume sagen: na gut|Der Magen hat sofort geantwortet|Das Dach sagt: endlich", "{n} hat den Hund gefragt. Morgen wird gegraben."),
+        "Dann frag die Bäume|Dann frag den Magen|Dann frag das Dach", "Die Bäume sagen: na gut|Der Magen hat sofort geantwortet|Das Dach sagt: endlich", "{n} hat keinen gefragt. Morgen wird gestanden."),
     // Where shall the watch stand? Ends: store, road, round.
     (32, 0, "Die Wache fragt, wohin", "Wohin heute Nacht? Letztes Mal haben wir uns gegenseitig bewacht.", "",
         "Ans Lager|An die Straße|Geht die Runde", "Die Wache steht am Lager|Die Wache steht an der Straße|Die Wache geht ihre Runde", "Die Wache bewacht heute den Mond. Er ist noch da."),
@@ -139,20 +139,20 @@ pub const ALTE: &[Worte] = &[
     (33, 0, "{n} singt", "Oooh, die Gerda, die hat Waaaden ... Kennst du das? Es hat neun Strophen!", "",
         "Bringt {n} heim|Noch eine Strophe!|Kaltes Wasser drauf", "{n} ist zu Hause. Es war das dritte Haus.|{n} hat fertig gesungen. Drei Häuser sind wach.|{n} ist nüchtern. Und nass.", "Strophe neun ging über den Vogt. Schade, verpasst."),
     (33, 1, "Das war mal ein Lied", "Ich bin gar nicht laut. Die Nacht ist so leise. Laaaa!", "",
-        "Führt {n} ab, sanft|Lauter!|Kalt abduschen", "{n} schläft. Sogar die Tür hat geseufzt.|{n} war lauter. Der Hund hat gekündigt.|{n} singt nicht mehr. {n} gurgelt.", "{n} ist mitten im Laaaa eingeschlafen. Im Stehen."),
+        "Führt {n} ab, sanft|Lauter!|Kalt abduschen", "{n} schläft. Sogar die Tür hat geseufzt.|{n} war lauter. Sogar der Mond ist ein Stück gerückt.|{n} singt nicht mehr. {n} gurgelt.", "{n} ist mitten im Laaaa eingeschlafen. Im Stehen."),
     (33, 2, "{n} hat Durst gehabt", "Das nächste Lied ist für die da am Fenster. Mit dem Schuh in der Hand.", "",
         "Heim, bevor er fliegt|Sing für den Schuh|Eimer statt Schuh", "{n} ist daheim. Der Schuh bleibt am Fuß.|Der Schuh ist geflogen. Und getroffen hat er auch.|Erst der Eimer, dann der Schuh. Volles Programm.", "{n} hat jetzt drei linke Schuhe und geht heim"),
     (33, 3, "Jemand umarmt den Brunnen", "Das ist Berta. Berta hört mir zu. Berta ist tief.", "",
         "Trennt die beiden|Lasst sie reden|Berta schüttet aus", "{n} ist im Bett und fragt nach Berta|{n} hat Berta alles erzählt. Sie hat geplätschert.|Berta war kalt zu {n}", "{n} hat sich von Berta verabschiedet. Zweimal. Es hallte."),
     // Something in the store. Ends: found out, nothing, eaten.
     (34, 0, "Im Lager raschelt es", "Pst! Hörst du das? Im Lager kaut was. Und ich bin es nicht.", "",
-        "Einer sieht nach|Das ist der Wind", "Ein Marder! Er war schneller, das Essen ist noch da.|Es hat aufgehört zu kauen|Der Wind hat Zähne. −{t} Essen", "{n} hat sich die Ohren zugehalten. Seitdem raschelt es nicht mehr."),
+        "Einer sieht nach|Das ist der Wind", "Der Fuchs! Er war schneller, das Essen ist noch da.|Es hat aufgehört zu kauen|Der Wind hat Zähne. −{t} Essen", "{n} hat sich die Ohren zugehalten. Seitdem raschelt es nicht mehr."),
     (34, 1, "Da knuspert was", "Entweder haben wir Mäuse mit Stiefeln, oder da ist einer.", "",
         "Seht nach den Stiefeln|Mäuse frieren auch", "Ein Igel. Er wollte auch nur schlafen.|Die Stiefel sind leise wieder gegangen|Die Stiefel hatten Hunger. −{t} Essen", "{n} hat Schuhe vor das Lager gestellt. Zur Auswahl."),
     (34, 2, "{n} hört Gespenster", "Da war was am Lager. Es hat geraschelt und dann so getan, als wär nichts.", "",
         "Tu so, als sähst du nach|Tu, als wär nichts", "Der Wind. Er hat sich nicht entschuldigt.|Alle tun, als wär nichts. Es war auch nichts.|Es tut weiter, als wär nichts. −{t} Essen", "{n} und das Rascheln gehen sich aus dem Weg"),
     (34, 3, "Es rülpst im Lager", "Im Lager hat was gerülpst. Ich hab Gesundheit gesagt. Es hat sich bedankt.", "",
-        "Geht nachsehen, höflich|Dann ist es ja satt", "Ein Marder. Er hat noch schnell den Mund abgewischt.|Es schläft jetzt. Es hatte gute Manieren.|Satt war es vorher nicht. −{t} Essen", "Es hat noch mal gerülpst und ist gegangen"),
+        "Geht nachsehen, höflich|Dann ist es ja satt", "Der Fuchs. Er hat noch schnell den Mund abgewischt.|Es schläft jetzt. Es hatte gute Manieren.|Satt war es vorher nicht. −{t} Essen", "Es hat noch mal gerülpst und ist gegangen"),
     (34, 4, "Der Kohl bewegt sich", "Ein Kohl ist mir entgegengerollt. Bergauf.", "",
         "Hinterher!|Lass ihn, er hat ein Ziel", "Hinter dem Kohl war ein Igel. Er wollte umziehen.|Der Kohl ist oben angekommen|Der Kohl kam nicht zurück. −{t} Essen", "Der Kohl liegt morgens vor {n}s Tür. Keiner sagt was."),
     // Up before the birds. Ends: lies down again.
@@ -173,77 +173,77 @@ pub const ALTE: &[Worte] = &[
 #[rustfmt::skip]
 pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     // 0 The cock and the steward.
-    ("Der Hahn trägt eine Mütze", "Der Hahn schläft beim Vogt. In der Mütze. Heute lag ein Ei drin. Seit wann legt ein Hahn?", "",
-        "Hol die Mütze|Frag nicht, iss es", "Die Mütze ist zurück. Der Vogt trägt sie. Mit Ei.|{n} hat das Ei gegessen. Der Vogt sucht es noch.", "Das Ei ist geschlüpft. Der Vogt sagt, es hat seine Nase."),
+    ("Der Hahn trägt eine Mütze", "Der Hahn wohnt jetzt beim Vogt. Er trägt seine Mütze. Und das Ei hier lag drin. Seit wann legt ein Hahn?", "",
+        "Hol die Mütze|Frag nicht, iss es", "Die Mütze ist zurück beim Vogt. Mit Ei.|{n} hat das Ei gegessen. Der Hahn weiß von nichts.", "{n} hat das Ei zurückgelegt. Der Vogt soll es selbst erklären."),
     // 1 The cock was soup.
     ("Alle haben verschlafen", "Seit mein Hahn Suppe ist, steht keiner mehr auf. Ich auch nicht. Heut früh war es Mittag.", "",
-        "Kauf einen neuen Hahn|Dann krähst du", "Der neue Hahn ist da. Er kräht mittags.|{n} kräht jetzt. Um halb vier.", "Alle schlafen weiter. {n} hat Bescheid gesagt, sehr leise."),
+        "Kauf einen neuen Hahn|Dann krähst du", "Der neue Hahn ist da. Er hat schon mal geübt.|{n} kräht jetzt. Um halb vier.", "Alle schlafen weiter. {n} hat Bescheid gesagt, sehr leise."),
     // 2 The cock that stayed.
     ("{n} redet sehr laut", "WAS? Ich hör nichts! Ich hab Käse in den Ohren! Wegen dem Hahn!", "Es war mein Käse.",
         "Holt den Käse raus|SCHREIT ZURÜCK", "{n} hört wieder. Der Käse schmeckt nach nichts.|Man versteht jetzt jedes Wort. Im ganzen Tal.", "WAS HAT {n} GESAGT? Ach so. Nichts."),
     // 3 The fence.
     ("{n} misst mit dem Schuh", "Der Zaun stand gestern noch einen Schuh weiter drüben. Ich hab nachgemessen. Mit dem Schuh.", "Der Zaun steht. Der Schuh ist gewachsen.",
-        "Zaun zurück!|Baut einen zweiten", "Der Zaun ist zurück. Der Schuh auch.|Zwischen den Zäunen wohnt jetzt ein Huhn. Es zahlt keinem.", "Der Zaun ist über Nacht noch einen Schuh gewandert. {n} trägt jetzt größere."),
+        "Zaun zurück!|Baut einen zweiten", "Der Zaun sitzt wieder. Der Schuh auch.|Zwischen den Zäunen wohnt jetzt ein Huhn. Es zahlt keinem.", "Der Zaun ist über Nacht noch einen Schuh gewandert. {n} trägt jetzt größere."),
     // 4 The ladder.
     ("{n} will eine Leiter wieder", "{a} hat meine Leiter. Seit dem Winter. Sagt mir aber nicht, welchem.", "Die gehört längst zur Familie.",
         "{a} gibt sie zurück|Kauf dir eine neue", "Die Leiter ist wieder da. {a} hat zum Abschied gewunken.|{n} hat eine neue Leiter. {a} hat sie schon gesehen.", "{n} wollte durchs Dachfenster rein und sie holen. Dafür braucht man eine Leiter."),
     // 5 One shoe.
     ("Ein Schuh lag am Brunnen", "Ich hab einen linken Schuh gefunden. Er passt genau! Jetzt fehlt nur der, der rechts hat.", "",
-        "Such den rechten|Hüpf doch", "{n} hat den rechten gefunden. An der eigenen Ferse.|{n} hüpft. Drei Kinder hüpfen mit.", "{n} hat den Schuh wieder hingelegt. Nur eben kürzer getragen als gedacht."),
+        "Such den rechten|Hüpf doch", "{n} hat den rechten gefunden. An der eigenen Ferse.|{n} hüpft. Wer vorbeikommt, hüpft mit.", "{n} hat den Schuh wieder hingelegt. Nur eben kürzer getragen als gedacht."),
     // 6 The pig.
-    ("{n}s Schwein ist gegangen", "Mein Schwein ist gegangen. Nicht weggelaufen. Gegangen. Mit Blick zurück.", "",
-        "Holt es heim!|Es hat sich entschieden", "Das Schwein ist zurück. Es redet nicht mit {n}.|{n} hat gewunken. Das Schwein auch, irgendwie.", "Das Schwein war am Abend zurück und hat getan, als wär {n} weg gewesen"),
+    ("{n}s Schwein ist gegangen", "Mein Schwein geht. Es läuft nicht weg. Es geht. Mit Blick zurück.", "",
+        "Holt es heim!|Es hat sich entschieden", "Das Schwein ist zurück. Es redet nicht mit {n}.|{n} hat gewunken. Das Schwein ist jetzt ein Waldschwein.", "Das Schwein war am Abend zurück und hat getan, als wär {n} weg gewesen"),
     // 7 The pig visits.
-    ("Das Schwein ist auf Besuch", "Mein Schwein war da. Es hat jemanden mitgebracht. Sie wollten nur kurz schauen.", "",
-        "Baut ihnen einen Stall|Grüß es schön", "Der Stall steht. Das Schwein hat die Farbe bemängelt.|Sie sind wieder im Wald. Sie kommen zu Ostern.", "Sie haben auf {n} gewartet, dann sind sie gegangen. Arm in Arm."),
+    ("Das Schwein ist auf Besuch", "Mein Schwein ist da. Es hat jemanden mitgebracht. Sie wollen nur kurz schauen.", "",
+        "Deck ihnen den Tisch|Grüß es schön", "Beide haben aufgegessen. Das Schwein hat das Besteck bemängelt.|Sie sind wieder im Wald. Sie kommen zu Ostern.", "Sie haben auf {n} gewartet, dann sind sie gegangen. Arm in Arm."),
     // 8 The mouse.
-    ("In der Backstube fehlt eine Maus", "Im Teig war heut früh eine Maus. Jetzt ist keine mehr drin. Das macht mir mehr Sorgen.", "",
-        "Alle Brote aufschneiden|Sag es keinem", "In Brot sieben saß sie und kaute|{n} hat es keinem gesagt. {n} hat es gerufen.", "Ein Brot ist von allein vom Tisch gegangen"),
+    ("In der Backstube fehlt eine Maus", "Im Teig war heut früh eine Maus. Jetzt ist der Teig ein Brot. Und die Maus?", "",
+        "Schau ins Brot|Sag es keinem", "Sie saß im Brot und kaute. Jetzt ist sie satt und weg.|{n} hat es keinem gesagt. {n} hat es gerufen.", "{n} isst heute Suppe. Ohne Brot. Ohne Grund."),
     // 9 The beard.
     ("{n} soll sich waschen", "{a} sagt, mein Bart riecht nach Eintopf. Natürlich! Da ist ja welcher drin!", "Er ist von Sonntag. Ich hab ihn erkannt.",
-        "Wasch den Bart|Iss den Bart leer", "Der Bart ist sauber. Darunter war ein Kinn.|Der Bart ist leer. {n} ist satt bis Mittwoch.", "Ein Vogel hat sich drum gekümmert. {n} hält still."),
+        "Wasch den Bart|Iss den Bart leer", "Der Bart ist sauber. Er riecht jetzt nach Brunnen.|Der Bart ist leer. {n} ist satt bis Mittwoch.", "{n} wartet auf den Winter. Dann hält sich der Eintopf."),
     // 10 The weather frog.
     ("{n} hat einen Frosch gefragt", "Der Frosch hier kann Wetter. Ich hab gefragt, ob es regnet. Er hat quak gesagt. Also ja.", "",
         "Häng das Wetter aus|Frag einen zweiten", "Der Frosch sagt jetzt jedem das Wetter. Es heißt immer quak.|Der zweite sagt auch quak. Jetzt ist es sicher.", "Der Frosch ist baden gegangen. {n} wertet das als Regen."),
     // 11 The wish.
     ("{n} hängt im Brunnen, halb", "Ich hab einen Taler reingeworfen und mir was gewünscht. Den Taler zurück. Es klappt nicht!", "",
-        "Hier, noch einer|Fischt ihn raus", "Der zweite Taler liegt jetzt neben dem ersten|Der Taler ist oben. Ein Frosch auch. {n} nimmt den Frosch.", "{n} hat sich etwas anderes gewünscht. Es war Pudding. Es klappt auch nicht."),
+        "Hier, noch einer|Fischt ihn raus", "Der zweite Taler liegt jetzt neben dem ersten|Der Taler bleibt unten. Oben ist jetzt ein Frosch. {n} ist glücklich.", "{n} hat sich etwas anderes gewünscht. Es war Pudding. Es klappt auch nicht."),
     // 12 The carved steward.
     ("{n} vermisst den Vogt", "Ich hab den Vogt geschnitzt. Aus Eiche. Drei Wochen lang. {a} hat ihn verheizt!", "Er hat gut gebrannt. Er war ja trocken.",
-        "Schnitz ihn noch mal|Schnitz lieber {a}", "Der neue Vogt ist fertig. Die Nase ist ein Ast geblieben.|{n} hat {a} geschnitzt. {a} passt jetzt auf den Ofen auf.", "{n} schnitzt jetzt aus Stein. Es dauert."),
+        "Schnitz ihn noch mal|Schnitz lieber {a}", "Der neue Vogt ist fertig. Die Nase ist ein Ast geblieben.|{n} hat {a} geschnitzt. {a} hält sich ab jetzt vom Ofen fern.", "{n} schnitzt jetzt aus Stein. Es dauert."),
     // 13 The egg.
     ("Es geht um ein Ei", "{a} schuldet mir ein Ei. Seit Ostern. Inzwischen wär es ein Huhn. Mit eigenen Eiern!", "Ich hab es gegessen. Als Ei.",
-        "{n} kriegt ein Huhn|Ein Ei ist ein Ei", "{n} hat ein Huhn. Es schuldet {n} jetzt ein Ei.|{n} hat das Ei bekommen. Es war hart.", "{a} hat ein Ei hingelegt. Und es dann doch wieder mitgenommen."),
+        "{n} kriegt ein Huhn|Ein Ei ist ein Ei", "{n} hat ein Huhn. Es schuldet {n} jetzt ein Ei.|{n} hat das Ei bekommen. Es war hart.", "{a} schuldet es weiter. Nächstes Jahr sind es zwei Hühner."),
     // 14 The tooth.
     ("{n} ist an die Tür gebunden", "Der Pfahn mupf rauf. Haf einer mal die Tür zu?", "Ich mach schon. Eins, zwei, ach, die Tür klemmt.",
-        "Tür zu!|Sing dem Zahn was vor", "Der Zahn ist raus. Die Tür auch.|{n} singt mit. Der Zahn wackelt im Takt.", "{n} hat sich losgebunden. Jetzt hat die Tür den Zahn."),
+        "Tür zu!|Sing dem Zahn was vor", "Der Zahn ist raus. Er wohnt jetzt an der Klinke.|{n} singt. {a} hat jetzt auch Schmerzen.", "{n} hat sich losgebunden. Jetzt hat die Tür den Zahn."),
     // 15 Granny.
     ("{n} zeigt auf den Mond", "Oma sagt, bei Vollmond kommen die Warzen. Sie hat aber gar keinen Spiegel.", "Pst. Sag ihr nichts.",
-        "Behalt es für dich|Schenk ihr einen Spiegel", "{n} sagt nichts. {n} zeigt nur.|Oma hat sich im Spiegel gegrüßt. Sie fand sie nett.", "Oma hat alles gehört. Oma hört alles."),
+        "Behalt es für dich|Schenk ihr einen Spiegel", "{n} sagt nichts. {n} zeigt nur.|Drinnen lacht jetzt wer. Oma hat den Spiegel gefunden.", "Oma hat alles gehört. Oma hört alles."),
     // 16 The hat.
-    ("{n}s Hut ist unterwegs", "Mein Hut ist weggeflogen! Er war neu. Also neu von meinem Vater.", "Er sitzt jetzt bei mir im Baum. Er sieht dort besser aus.",
-        "Lauf ihm nach|Ein Hut will frei sein", "{n} hat den Hut. Und ein Nest darin.|Der Hut ist frei. {n} trägt jetzt einen Topf.", "Ein Spatz hat den Hut. {n} grüßt ihn trotzdem."),
+    ("{n}s Hut ist unterwegs", "Mein Hut ist weggeflogen! Er war neu. Also neu von meinem Vater.", "Er sitzt jetzt im Baum. Er sieht dort besser aus.",
+        "Lauf ihm nach|Ein Hut will frei sein", "{n} hat den Hut. Der Baum hat ihn ausgeleiert.|Der Hut ist frei. {n} trägt jetzt einen Topf.", "Der Wind hat den Hut. {n} grüßt jetzt mit der flachen Hand."),
     // 17 The cabbage.
     ("{n} stellt einen Kohl vor", "Das ist der größte Kohl von allen. Er heißt Vogt. Er ist innen hohl.", "",
-        "Zeig ihn allen|Ernten", "Alle haben den Kohl bestaunt. Der Vogt auch. Er weiß es nicht.|Vogt ist im Lager. Der Kohl.", "Eine Schnecke hat sich beim Vogt eingemietet"),
+        "Zeig ihn allen|Ernten", "Alle haben den Kohl bestaunt. Der Vogt auch. Er weiß es nicht.|Vogt ist im Lager. Der Kohl.", "Der Vogt steht noch im Beet. Er wird nur nicht jünger."),
     // 18 The snails.
-    ("Am Brunnen läuft ein Rennen", "Wir lassen Schnecken laufen. Meine heißt Blitz. Es geht seit gestern.", "Meine heißt Morgen. Morgen gewinnt.",
-        "Auf Blitz|Auf Morgen|Zurück an die Arbeit", "Blitz gewinnt! Um ein Horn. +2 Taler|Blitz ist umgedreht. Er hatte was vergessen.|Morgen gewinnt. Heute! +2 Taler|Morgen kommt nicht heute. Einsatz weg.|{n} und {a} arbeiten. Die Schnecken auch.", "Beide Schnecken sind im Ziel. Es war ein Salat."),
+    ("Am Brunnen läuft ein Rennen", "Wir lassen Schnecken laufen. Meine heißt Blitz. Sie macht sich seit gestern warm.", "Meine heißt Morgen. Morgen gewinnt.",
+        "Auf Blitz|Auf Morgen|Zurück an die Arbeit", "Blitz gewinnt! Um ein Horn. +2 Taler|Blitz ist umgedreht. Er hatte was vergessen.|Morgen gewinnt. Heute! +2 Taler|Morgen kommt nicht heute. Einsatz weg.|{n} und {a} arbeiten. Die Schnecken auch.", "Das Rennen fällt aus. Die Schnecken haben es nicht gemerkt."),
     // 19 The hole in the bucket.
     ("Bei {n} ist der Eimer leer", "Der Eimer hat ein Loch. Zum Flicken brauch ich Stroh. Zum Strohschneiden ein Messer. Zum Wetzen Wasser. Merkst du was?", "Ich sag seit Jahren: Kauf einen Topf.",
-        "Kauf einen Eimer|Stopf das Loch mit dem Hut", "Der neue Eimer ist dicht. {n} vermisst das Tropfen.|Der Hut hält dicht. Der Kopf wird nass.", "{n} trägt das Wasser jetzt schneller"),
+        "Kauf einen Eimer|Halt den Daumen rein", "Der neue Eimer ist dicht. {n} vermisst das Tropfen.|Der Daumen hält dicht. {n} kommt nur nicht mehr weg.", "{n} trägt das Wasser jetzt schneller"),
     // 20 The song.
     ("{n} hält sich die Ohren zu", "{a} singt den ganzen Tag dasselbe Lied. Es hat nur ein Wort. Das Wort ist Schnittlauch.", "Schniiiittlauch. Kennst du es?",
         "Sing doch mit|Ein neues Wort, bitte", "Beide singen. Zweistimmig. Schnittlauch.|Das neue Wort ist Schnittlauchs", "{n} hat heimlich mitgesummt. {a} hat es gemerkt."),
     // 21 The apples.
-    ("Drei Leute, vier Äpfel", "Wir sind zu dritt und haben vier Äpfel. Das geht nicht auf. Einer von uns muss wer anderes sein.", "Ich könnte zwei sein. Ich hab heut nichts vor.",
-        "Den vierten kriegt der Vogt|Wer schneller ist", "Der Vogt hat den Apfel. Er sagt, es war sehr schwierig.|{n} hat ihn. {a} hat noch den Stiel.", "Sie haben so lang gerechnet, dass es jetzt Mus ist"),
+    ("Zwei Leute, drei Äpfel", "Wir sind zu zweit und haben drei Äpfel. Das geht nicht auf. Einer von uns muss wer anderes sein.", "Ich könnte zwei sein. Ich hab heut nichts vor.",
+        "Den dritten kriegt der Vogt|Wer schneller ist", "Der Vogt hat den Apfel. Er sagt, es war sehr schwierig.|{n} hat ihn. {a} hat noch den Stiel.", "Sie haben so lang gerechnet, dass es jetzt Mus ist"),
     // 22 The bees.
-    ("{n} steht sehr still", "Rühr dich nicht. Unter {a}s Hut wohnt jetzt ein Volk. Mit Königin.", "Es summt. Ich glaub, ich denke.",
-        "Hut ab!|Stillhalten", "Der Hut ist ab. {a} war sehr schnell am Brunnen.|Die Bienen sind gegangen. {a} vermisst das Denken.", "{a} trägt den Hut jetzt auch im Bett. Das Volk ist dafür."),
+    ("{n} steht sehr still", "Rühr dich nicht. Auf {a}s Kopf wohnt jetzt ein Volk. Mit Königin.", "Es summt. Ich glaub, ich denke.",
+        "Kopf unter Wasser!|Stillhalten", "Das Volk ist ausgezogen. {a} war sehr schnell am Brunnen.|Die Bienen sind gegangen. {a} vermisst das Denken.", "{a} grüßt jetzt nur noch mit den Augen. Das Volk ist dafür."),
     // 23 The puddle.
     ("Vor {n}s Tür ist ein See", "In der Pfütze ist mein Schemel verschwunden. Und heut früh hat er geblubbert.", "",
-        "Grabt ihn aus|Warte auf Ebbe", "Der Schemel ist da. Und ein zweiter. {n} hatte nur einen.|{n} wartet auf Ebbe. Das Kind angelt schon.", "Die Pfütze hat jetzt auch den Besen"),
+        "Grabt ihn aus|Warte auf Ebbe", "Der Schemel ist da. Und ein zweiter. {n} hatte nur einen.|{n} wartet auf Ebbe. Die Flut lässt sich Zeit.", "{n} geht jetzt hinten raus. Da ist nur ein Fenster."),
     // 24 The snowman.
     ("Der Schneemann schaut so streng", "Er sieht aus wie der Vogt! Der Bauch ist fertig. Für den Kopf ist kein Schnee mehr da.", "Dem Vogt reicht das.",
         "Mach ihm einen Kopf|So ist er besser", "Der Schneemann hat einen Kopf. Er ist größer als der vom Vogt.|Der Schneemann bleibt ohne Kopf. Er grüßt freundlicher.", "Der Vogt hat ihm guten Morgen gesagt. Ziemlich lang."),
@@ -252,28 +252,28 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Wirf zurück|Vertragt euch", "Es steht zwei zu zwei. Die Suppe hat verloren.|Sie haben sich vertragen. {a} zeigt {n}, wie es geht.", "{n} hat jetzt einen Deckel auf dem Kamin. Und Husten."),
     // 26 The pot is spent.
     ("{n} ist wieder arm", "Weißt du noch, der Topf mit den Münzen? Den durfte ich behalten. Er ist leer. Ich hab einen Hut gekauft. Für den Topf.", "",
-        "Hier, für die Feder|Tanz mit dem Hut", "Der Hut hat jetzt eine Feder. Der Topf ist gerührt.|{n} tanzt mit einem Topf. Der Topf führt.", "Der Topf trägt den Hut jetzt allein aus"),
+        "Hier, für die Feder|Tanz mit dem Hut", "Der Hut hat jetzt eine Feder. Der Topf ist gerührt.|{n} tanzt mit einem Topf. Der Topf führt.", "Der Hut steht dem Topf besser als {n}. Keiner sagt es laut."),
     // 27 The lid.
     ("{n} hat den Deckel noch", "Der Topf mit den Münzen ging ja an die Burg. Und wer hat den Deckel? Ich. Er passt auf nichts. Seit Tagen nicht!", "",
         "Behalt ihn als Schild|Wein ruhig", "{n} hat jetzt einen Schild. Er riecht nach Geld.|{n} hat in den Deckel geweint. Er fasst erstaunlich viel.", "{n} sucht jetzt einen Topf zum Deckel. Heiraten soll er auch können."),
     // 28 Half and half.
     ("{n} hat halbe Sorgen", "Halbe-halbe, hast du bei dem Münztopf gesagt. {a} sagt, von meiner Hälfte gehört wieder eine Hälfte {a}. Wo hört das auf?", "Bei mir.",
-        "Grab nach einem zweiten|Gib {a} die Hälfte", "Kein zweiter Topf. Aber ein sehr schönes Loch.|{a} hat die Hälfte. {n} hat die Hälfte vom Rest vom Geld vom Topf.", "Sie haben gerecht geteilt. {n} hat jetzt den Henkel."),
+        "Grab nach einem zweiten|Gib {a} die Hälfte", "Kein zweiter Topf. Aber ein sehr schönes Loch.|{a} hat die Hälfte. {n} hat die Hälfte vom Rest vom Geld vom Topf.", "Sie haben so lang geteilt, bis nichts mehr da war"),
     // 29 The captain.
     ("Humpel hat alles vermessen", "Melde: Der Brunnen ist rund, das Dorf ist schief, und der Feind ist nicht gekommen. Ich vermiss ihn ein bisschen.", "",
         "Bewach den Brunnen|Schreib dem Feind", "Der Brunnen wird bewacht. Er hat sich ergeben.|Humpel hat dem Feind einen Brief in den Wald gelegt. Mit Gruß.", "Humpel hat sich selbst befördert. Jetzt humpelt ein General."),
     // 30 Lost on purpose.
     ("{n} will sich verlaufen", "Ich verlauf mich heut noch mal. Da wachsen Himbeeren. Ihr könnt ja wieder alle rufen!", "Wir haben vier Stunden gerufen!",
-        "Eine Stunde, dann heim|Heute verläuft sich keiner", "{n} ist zurück. Rot bis zu den Ohren.|{n} verläuft sich im Garten. Zwischen den Beinen von {a}.", "{n} ist weg und wieder da. Diesmal hat es keiner gemerkt. {n} ist empört."),
+        "Eine Stunde, dann heim|Heute verläuft sich keiner", "{n} ist zurück. Satt bis zu den Ohren.|{n} verläuft sich im Beet. Zweimal um den Kohl.", "{n} ist weg und wieder da. Diesmal hat es keiner gemerkt. {n} ist empört."),
     // 31 Talks asleep.
-    ("Seit der Hochzeit wird geredet", "Wir sind jetzt verheiratet. {a} redet im Schlaf. Mit einer Ziege. Und ich glaub, ich komm nicht gut weg.", "Welche Ziege? Hat sie was gesagt?",
-        "Frag die Ziege|Antworte als Ziege", "Die Ziege sagt nichts. Sie hat aber geschaut.|{n} hat gemeckert. {a} hat im Schlaf gelacht.", "{n} schläft jetzt mit einem Ohr. Das andere will es nicht wissen."),
+    ("Seit der Hochzeit wird geredet", "Wir sind jetzt verheiratet. {a} redet im Schlaf. Mit dem Schaf da. Und ich glaub, ich komm nicht gut weg.", "Mit dem Schaf? Hat es was gesagt?",
+        "Frag das Schaf|Antworte als Schaf", "Das Schaf sagt nichts. Es hat aber geschaut.|{n} hat geblökt. {a} hat sofort Ja gesagt.", "{n} schläft jetzt mit einem Ohr. Das andere will es nicht wissen."),
     // 32 The ribbon.
     ("Der Sieger trägt ein Band", "Das Siegerband von der Wette ist mein Schnürsenkel! Seit Tagen verlier ich den Schuh, und alle klatschen.", "Verdient ist verdient.",
-        "Hol ihn dir|Kauf zwei neue", "{n} hat den Senkel. {a} trägt jetzt einen Wurm. Er glänzt.|Neue Senkel! {n} hat gewonnen. An Halt.", "{n} hat den Schuh angenagelt. Von innen."),
+        "Hol ihn dir|Kauf zwei neue", "{n} hat den Senkel. {a} hat jetzt nur noch recht.|Neue Senkel! {n} hat gewonnen. An Halt.", "{n} hat den Schuh angenagelt. Von innen."),
     // 33 Since the bucket.
     ("{n} schläft nur noch mit Hut", "Seit dem Eimer schlaf ich mit Hut. Und mit einem Auge. Das andere ist müde. Bei wem beschwer ich mich?", "",
-        "Beim Eimer|Beim Vogt, der war es", "{n} hat dem Eimer die Meinung gesagt. Er stand dabei leer.|{n} glaubt es. Der Vogt sucht seinen trockenen Rock.", "{n} hat dem Eimer ein Loch gemacht. Vorsorglich."),
+        "Beim Eimer|Beim Vogt, der war es", "{n} hat dem Eimer die Meinung gesagt. Er stand dabei leer.|{n} glaubt es sofort. Der Eimer ist erleichtert.", "{n} lässt den Eimer nicht mehr aus dem Auge. Aus dem einen."),
     // 34 The tree groans.
     ("Ein Baum hat gestöhnt", "Der Baum hat gestöhnt. Ich hab noch gar nicht angefangen!", "",
         "Verbeug dich und hack|Red mit ihm", "Das Stöhnen kam vom Rücken von {n}|{n} hat geredet. Der Baum hat eine schwere Kindheit gehabt.", "{n} hackt jetzt nur noch Bäume, die nichts sagen"),
@@ -282,16 +282,16 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Fang ihn!|Zwinker zurück", "{n} hat ihn. Drinnen saßen noch zwei. +3 Fisch|Weg ist er. Er hat vorher gegrüßt.|{n} zwinkert. Der See zwinkert jetzt auch.", "{n} hat den ganzen Tag weggeschaut. Aus Anstand."),
     // 36 The plank.
     ("Das Brett wird immer kürzer", "Dreimal hab ich es abgesägt, und es ist immer noch zu kurz!", "",
-        "Säg am anderen Ende|Verkauf es als Löffel", "Jetzt ist es auf beiden Seiten zu kurz|Der Vogt hat einen neuen Löffel. Er passt nicht durch die Tür.", "{n} hat das Brett in den Ofen gelegt. Dafür war es lang genug."),
+        "Säg am anderen Ende|Verkauf es als Löffel", "Jetzt ist es auf beiden Seiten zu kurz|Der Löffel ist für den Vogt. Er passt durch keine Tür.", "{n} hat das Brett in den Ofen gelegt. Dafür war es lang genug."),
     // 37 The scarecrow.
     ("Die Krähen kommen gern", "Die Krähen füttern meine Vogelscheuche. Sie sagen, sie ist so dünn.", "Mir haben sie noch nie was gebracht.",
-        "Stell dich daneben|Zieh ihr was Böses an", "{n} hat zwei Körner bekommen. Man merkt den Unterschied nicht.|Die Vogelscheuche trägt jetzt den Rock von {a}. Alle weinen.", "Die Vogelscheuche ist dicker als {n}"),
+        "Stell dich daneben|Mach ihr ein böses Gesicht", "{n} hat zwei Körner bekommen. Man merkt den Unterschied nicht.|Sie schaut jetzt wie {a} am Montag. Alle Krähen sind weg.", "Die Vogelscheuche ist dicker als {n}"),
     // 38 The stone.
     ("Ein Stein hat ein Gesicht", "Der Stein hier sieht aus wie meine Schwiegermutter. Ich trau mich nicht zuzuschlagen. Doch. Nein. Doch.", "",
         "Dreh ihn um|Stell ihn vor die Tür", "Auf der anderen Seite ist der Schwiegervater|Der Stein steht vor der Tür von {n}. Es war noch kein Einbrecher da.", "{n} hat Guten Tag gesagt und woanders gehauen"),
     // 39 The barber.
-    ("{n} hat jemanden frisiert", "Ich hab {a} die Haare geschnitten. Im Schlaf! Hinten ist mir die Schere ausgerutscht. Vorne auch.", "Warum zieht es hier so?",
-        "Schneid nur weiter|Schere her!", "Alle sehen jetzt so aus. Es ist Mode.|{a} hat die Schere. {n} hat noch die Haare. Als Bart.", "{a} trägt ein Vogelnest. Es steht {a} gut."),
+    ("{a} hat einen Topf auf", "Ich schneid {a} die Haare. Topf auf, alles ab, was rausschaut. Nur der Topf geht nicht mehr runter.", "Warum ist es hier drin so dunkel?",
+        "Zieh am Topf!|Steht {a} doch", "Plopp. {a} sieht wieder was. Gefragt war es nicht.|{a} trägt jetzt Topf. Bei Regen klingt es schön.", "{a} hört jetzt alles zweimal"),
     // 40 The ghost.
     ("An der Burg macht es huuu", "An der Burg hat es huuu gemacht. Ich hab gesagt, das ist der Wind. Da hat der Wind Autsch gesagt.", "",
         "Einer klopft mal an|Sag huuu zurück", "Es war der Vogt. Er hat im Dunkeln die Truhe gefunden. Mit dem Zeh.|Der Wind hat gelacht. {n} ist jetzt sehr schnell daheim.", "Es hat noch mal Autsch gesagt. Und dann ein Wort, das der Wind nicht kennt."),
@@ -300,9 +300,9 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Schöpf ihn raus|Lass ihn baden", "{n} hat so lang geschöpft, bis er wieder oben hing. Heldentat.|Der Mond badet. {n} hat höflich weggeschaut.", "Eine Wolke hat ihn geholt. {n} hat sich bedankt."),
     // 42 The wrong window.
     ("Einer singt am Lager", "Unter diesem Fenster sing ich seit drei Wochen. Sie sagt nie was. Sie ist so scheu.", "",
-        "Sing, aber tiefer|Das ist das Lager", "Der Kohl war sehr ergriffen|{n} steht jetzt am richtigen Fenster. Da wohnt der Schmied.", "{n} hat dem Kohl einen Antrag gemacht. Er überlegt."),
+        "Sing, aber tiefer|Das ist das Lager", "Der Kohl war sehr ergriffen|{n} singt jetzt vor einem Haus. Es wohnt der Falsche drin.", "{n} hat dem Kohl einen Antrag gemacht. Er überlegt."),
     // 43 Under the bed.
-    ("Unter {n}s Bett atmet einer", "Unter meinem Bett atmet einer. Er heißt Bruno. Er sagt, er zahlt keine Miete.", "Unter dem Bett liegt nur der Hund. Hoffe ich.",
+    ("Unter {n}s Bett atmet einer", "Unter meinem Bett atmet einer. Er heißt Bruno. Er zahlt keine Miete.", "Unter dem Bett liegt nur der Hund. Hoffe ich.",
         "Seht unters Bett|Er soll Miete zahlen", "Es war der Hund. Bruno ist sein Künstlername.|Bruno hat gezahlt. Mit einem Knochen.", "Bruno durfte bleiben. Er nimmt die Seite an der Wand."),
     // 44 The missing star.
     ("{n} zählt den Himmel", "Einer fehlt. Gestern waren es noch viele, heute sind es nur noch sehr viele.", "",
@@ -312,37 +312,37 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Dann gib ihm Fisch|Er soll warten", "Der Magen schläft. {n} auch, mit Gräte.|Der Magen wartet. Man hört ihn bis zum Brunnen.", "Der Magen hat den Gürtel gefressen. Fast."),
     // 46 The washing.
     ("{n} wäscht im Dunkeln", "Nachts seh ich die Flecken nicht. Also gehen sie raus. Oder?", "",
-        "Klar, alles sauber|Zeig das bei Tag", "Alle haben jetzt graue Hemden. Gleichmäßig.|{n} wäscht bei Tag weiter. Das Hemd war mal eine Hose.", "Die Wäsche hängt. Beim Nachbarn. Es war dunkel."),
+        "Klar, alles sauber|Zeig das bei Tag", "Das Hemd ist sauber. Es ist nur nicht das von {n}.|{n} wäscht bei Tag weiter. Die Flecken schlafen drin.", "{n} wäscht noch. Die Flecken halten zusammen."),
     // 47 The fox.
-    ("Der Fuchs tut unschuldig", "Der Fuchs sitzt am Zaun. Als ich kam, hat er getan, als würd er lesen.", "",
-        "Verjag ihn|Frag, was er liest", "Der Fuchs ist weg. Er hat seine Seite geknickt.|Er liest was über Hühner, sagt {n}", "Der Fuchs ist durch mit dem Buch. Die Hühner zählen nach."),
+    ("Der Fuchs tut unschuldig", "Da sitzt der Fuchs. Als ich kam, hat er getan, als würd er lesen.", "",
+        "Verjag ihn|Frag, was er liest", "Der Fuchs ist weg. Er hat seine Seite geknickt.|Er liest was über Hühner, sagt {n}", "Der Fuchs ist mit der Seite durch. Er will wissen, wie es ausgeht."),
     // 48 The snoring.
     ("{n} hält es drinnen nicht aus", "Drinnen schnarchen alle. Im Takt! Nur einer ist immer zu spät. Das halt ich nicht aus.", "Chrrr ... chrrr ... und.",
-        "Weck den Letzten|Mach Musik dazu", "{a} schnarcht jetzt gar nicht mehr. {a} redet.|{n} fiedelt dazu. Es klingt fast gewollt.", "{n} schläft jetzt mit. Zu spät ist er trotzdem noch."),
+        "Weck den Letzten|Mach Musik dazu", "{a} schnarcht jetzt gar nicht mehr. {a} redet.|{n} flötet dazu. Es klingt fast gewollt.", "{n} schläft jetzt mit. Zu spät ist er trotzdem noch."),
     // 49 The letter.
-    ("{n} hat Post", "Ich hab einen Liebesbrief gefunden. Da ist nur ein Huhn drauf. Aber wie es schaut!", "Das ist gar kein Huhn. Das bin ich.",
+    ("{n} hat Post", "Ich hab einen Liebesbrief gefunden. Da ist nur ein Huhn draufgemalt. Aber wie es schaut!", "Das ist gar kein Huhn. Das bin ich.",
         "Bring ihn zurück|Mal eins zurück", "{a} ist rot bis zum Hals. Das Huhn hat gewirkt.|{n} hat einen Hahn gemalt. {a} hat ihn übers Bett gehängt.", "{n} hat das Huhn unter das Kissen gelegt. Es passt auf."),
     // 50 The dream of fire.
     ("{n} schnuppert an allen Türen", "Ich hab geträumt, es brennt. Jetzt riech ich überall dran. Drei Häuser hab ich noch.", "",
         "Riech zu Ende|Dein Hemd qualmt nicht", "Nichts brennt. In einem Haus gibt es morgen Zwiebeln.|{n} geht heim und stellt den Eimer neben das Bett. Und tritt rein.", "{n} ist an der letzten Tür eingeschlafen. Mit der Nase."),
     // 51 The spoon.
     ("{n} kommt nicht mehr hoch", "Ich hab mich nach dem Löffel gebückt. Vorhin. Es war noch hell.", "",
-        "Zieht {n} hoch!|Dann iss da unten", "{n} steht wieder. Der Löffel liegt noch da.|{n} isst da unten. Die Katze hat den Tisch gedeckt.", "{n} hat Gesellschaft: ein Käfer, auch mit Rücken"),
+        "Zieht {n} hoch!|Dann iss da unten", "{n} steht wieder. Der Löffel liegt noch da.|{n} isst da unten. Die Katze schaut beim Kauen zu.", "{n} ist irgendwann von allein wieder aufgegangen"),
     // 52 The glow-worm.
     ("{n} hat ein Licht im Glas", "Ich hab ein Glühwürmchen. Es heißt Kerze. Es blinkt immer, wenn ich lüge.", "",
         "Lass es fliegen|Frag damit den Vogt", "Kerze ist frei. {n} darf wieder lügen.|{n} hat den Vogt gefragt, ob er arbeitet. Es war taghell.", "Kerze ist aus. {n} hat zu lang nichts gesagt."),
     // 53 The lake burps.
     ("Der See hat gerülpst", "Im Wasser hat was gerülpst. Etwas Großes. Es hat sich nicht entschuldigt.", "",
-        "Rülps zurück|Sag Gesundheit", "{n} hat gewonnen. Der See ist ganz glatt.|Der See hat Danke geblubbert", "Ein Fass ist aufgetaucht. Es war leer. Jetzt ist einiges klar."),
+        "Rülps zurück|Sag Gesundheit", "{n} hat gewonnen. Der See ist ganz glatt.|Der See hat Danke geblubbert", "Der See schweigt. {n} hat ihn trotzdem gerochen."),
     // 54 The dream about the steward.
     ("{n} lacht schon vor dem Frühstück", "Ich hab geträumt, der Vogt war ein Pferd. Er hat gezogen! Den ganzen Tag! Ohne Pause!", "",
-        "Erzähl es allen|Sag es ihm nicht", "Alle wissen es. Einer hat ihm einen Apfel hingelegt.|{n} sagt nichts. Aber {n} wiehert, wenn er kommt.", "{n} hat es dem Vogt selbst erzählt. Er fragt, ob er wenigstens schnell war."),
+        "Erzähl es allen|Sag es ihm nicht", "Alle wissen es. {n} hat ihm einen Apfel hingelegt.|{n} sagt nichts. Aber {n} wiehert, wenn er kommt.", "{n} hat es dem Vogt selbst erzählt. Er fragt, ob er wenigstens schnell war."),
     // 55 The sock.
     ("Es fehlt ein linker Socken", "Mein linker Socken ist weg. {a} hat heut zwei an. Zwei! Das fällt doch auf!", "Mir war an beiden Füßen kalt.",
         "Tanz den Fuß warm|Socken her!", "{n} tanzt auf einem Fuß. {a} klatscht. Mit Socken.|{n} hat zwei Socken. Beide sind rechts.", "{n} hat sich den Fuß angemalt. Von weitem geht es."),
     // 56 The hen.
-    ("Ein Huhn grüßt nicht mehr", "Die Braune schaut mich nicht an. Seit gestern. Gestern gab es Ei.", "",
-        "Entschuldige dich|Ei ist Ei", "Die Braune hat genickt. Vielleicht auch gepickt.|Die Braune hat sich umgedreht. Die anderen auch.", "Es liegt ein Zettel im Nest. Da sind nur Krallen drauf."),
+    ("Ein Huhn grüßt nicht mehr", "Die eine da schaut mich nicht an. Seit gestern. Gestern gab es Ei.", "",
+        "Entschuldige dich|Ei ist Ei", "Sie hat genickt. Vielleicht auch gepickt.|Jetzt haben sich auch die anderen umgedreht", "Sie schaut weiter weg. {n} schaut jetzt auch weg."),
     // 57 Both woke the cock.
     ("Zwei haben den Hahn geweckt", "Ich war heut vor dem Hahn wach. {a} auch. Wir haben ihn beide geweckt. Jetzt redet er mit keinem.", "Ich war zuerst da. Ich hab nur leiser gestanden.",
         "Zurück auf Anfang|Trinkt was drauf", "Beide sind noch mal ins Bett und wieder raus. {a} hat geschummelt.|{n} und {a} frühstücken flüssig", "Der Hahn schläft morgen aus. Er hat sich das verdient."),
@@ -354,7 +354,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Bau noch einen|Schenk ihn {a}", "Der zweite hat vier. Er wackelt. {n} hat es ja gewusst.|{a} hat den Schemel. Er steht. {a} auch noch.", "{n} hat Probe gesessen. Das Ersatzbein ist jetzt im Dienst."),
     // 60 Who greets first.
     ("Zwei grüßen sich nicht", "{a} hat mich nicht gegrüßt. Also hab ich nicht zurückgegrüßt. Das geht seit Dienstag.", "Ich hab genickt. Innerlich.",
-        "Beide auf drei!|Lauter grüßen", "Eins, zwei, drei. {a} hat bei zwei gegrüßt. {n} hat gewonnen.|Sie grüßen jetzt so laut, dass alle antworten", "Sie grüßen jetzt beide den Hund. Der richtet es aus."),
+        "Beide auf drei!|Lauter grüßen", "Eins, zwei, drei. {a} hat bei zwei gegrüßt. {n} hat gewonnen.|Sie grüßen jetzt so laut, dass alle antworten", "Sie grüßen jetzt beide den Brunnen. Der richtet es aus."),
     // 61 The cat.
     ("Eine Katze, zwei Näpfe", "Die Katze wohnt bei mir. Sie heißt Mieze. {a} sagt, sie wohnt drüben und heißt Gertrud.", "Gertrud mag keinen Fisch. Bei mir jedenfalls nicht.",
         "Ruft beide, sie wählt|Jeder eine Hälfte vom Tag", "Die Katze ist zum Vogt gegangen. Da heißt sie Herr Vogt.|Bis Mittag Mieze, danach Gertrud. Abends weiß sie von nichts.", "Die Katze war bei beiden satt und schläft jetzt bei einem dritten"),
@@ -371,8 +371,8 @@ pub const SZENEN: &[[(&str, &str, &str); 2]] = &[
      ("Am Wasser steht schon {n}", "Um die Zeit beißen sie am besten. Leider mich, die Mücken.", "")],
     [("{n} ist nicht im Bett", "Ich bin gar nicht hier. Ich bin eine Maus. Piep.", ""),
      ("Kleine Schritte zum Lager", "Ich zähl nur nach, ob noch alles da ist. Eins weniger. Zwei weniger.", "")],
-    [("{n} steht im falschen Beet", "Der Zaun stand immer hier. Also ab jetzt.", ""),
-     ("Ein Zaun geht spazieren", "Nur einen Schuh breit. Das merkt keiner. Letztes Jahr auch nicht.", "")],
+    [("{n} steht im falschen Beet", "Das Beet war immer meins. Also ab jetzt.", ""),
+     ("Ein Beet wächst über Nacht", "Nur einen Schuh breit. Das merkt keiner. Letztes Jahr auch nicht.", "")],
     [("{n} zählt fremden Kohl", "Elf. Wir haben neun. Einer davon hat mich angeschaut.", ""),
      ("Da kniet {n} beim Nachbarn im Kohl", "Womit gießen die? Riecht nach ... nein. Doch nicht damit.", "")],
     [("{n} übt heimlich tanzen", "Links, rechts, Huhn. Nein. Links, rechts, Drehung.", ""),
@@ -395,8 +395,8 @@ pub const SZENEN: &[[(&str, &str, &str); 2]] = &[
      ("Ein Ständchen für {a}", "Bei der zweiten Strophe schmelzen sie alle.", "Schmelzen? Kann er haben.")],
     [("{n} hämmert. Jetzt noch.", "Nur den einen Nagel. Er ist krumm. Der nächste auch.", "Es ist NACHT!"),
      ("Es klopft, und es ist keine Tür", "Leise hämmern dauert doppelt so lang.", "Gib mir den Hammer. Ich weiß schon, wohin.")],
-    [("{n} und {a} rennen um die Wette", "Wer verliert, füttert morgen die Schweine!", "Mein Schuh ist noch am Start!"),
-     ("Zwei Erwachsene rennen zum Brunnen", "Ich bin nur so schnell, weil ich nicht bremsen kann.", "Das zählt nicht. Da war ein Huhn.")],
+    [("{n} und {a} rennen um die Wette", "Wer verliert, füttert morgen die Schweine!", "Warte! Ich war noch bei Achtung!"),
+     ("Zwei Erwachsene rennen zum Brunnen", "Ich bin nur so schnell, weil ich nicht bremsen kann.", "Das zählt nicht. Ich hab geniest.")],
     [("{n} weckt den Hahn", "Kikeriki! Na? Wie ist das? Schön, oder?", ""),
      ("Heute kräht {n} zuerst", "Drei Jahre hat er mich geweckt. Heute bin ich dran.", "")],
     [("{n} fegt vor fremder Tür", "Einer muss es ja tun. Und morgen sag ich es allen.", ""),

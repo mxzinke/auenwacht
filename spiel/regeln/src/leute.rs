@@ -110,6 +110,9 @@ pub enum Haltung {
     /// At the baker's oven, with the long peel.
     Einschiessen,
     Ausbacken,
+    /// From the chest, and what the others think of it.
+    Singen,
+    OhrenZu,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -219,6 +222,8 @@ pub enum Wirkung {
     Zerlegen(u32, bool),
     /// This hole at this stage is open for today.
     Eisloch(u32, u8),
+    /// This becomes of that thing in the story.
+    Requisit(u32, u8, crate::requisit::Akt),
 }
 impl Wirkung {
     /// For what only shows once the time is up: the workplace that is in use meanwhile.
@@ -1078,6 +1083,7 @@ impl Welt {
             Wirkung::Aus(id) => self.klein_aus(Some(m), id),
             Wirkung::Nass(id) => self.nass_gemacht(id),
             Wirkung::Alle(h, t) => self.alle_nahen(m, h, t),
+            Wirkung::Requisit(nr, i, akt) => self.requisit_tut(m, nr, i, akt),
             Wirkung::Heile(id) => self.heile(id),
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
