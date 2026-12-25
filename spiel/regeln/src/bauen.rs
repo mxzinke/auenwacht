@@ -299,6 +299,9 @@ pub struct Bau {
     /// How many things of its yard stand already, the garden last. ALLES once nothing is missing.
     #[serde(default = "alles")]
     pub hof_steht: u8,
+    /// The basket behind the anglers: 0 none, 1 empty, then one more for each fish in it.
+    #[serde(default)]
+    pub korb: u8,
     /// Fish and bread that already lay here at midnight.
     #[serde(default)]
     pub(crate) gestern: [u16; 2],
@@ -778,6 +781,7 @@ impl Welt {
             reif: 0,
             garben: 0,
             hof_steht: 0,
+            korb: 0,
             gestern: [0; 2],
             schatz: None,
             waffen: false,

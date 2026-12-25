@@ -26,6 +26,9 @@ pub struct Ding {
     /// A trunk: 1 and the form of its tree, and 8 more for each log it lay further from the butt.
     #[serde(default)]
     pub holz: u8,
+    /// How far above the ground it lies: fresh boards are still on the trestle.
+    #[serde(default)]
+    pub hoch: f32,
     #[serde(skip)]
     pub verplant: u16,
 }
@@ -959,7 +962,7 @@ impl Welt {
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
-        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, holz: 0, verplant: 0 });
+        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, holz: 0, hoch: 0., verplant: 0 });
     }
     // People
     pub(crate) fn familie(&mut self, koepfe: usize, haus: Option<u32>, von: Option<Ort>) -> u32 {

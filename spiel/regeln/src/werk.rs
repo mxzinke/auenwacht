@@ -1,5 +1,5 @@
 //! Local coordinates in the same frame as the carpenter's models.
-use crate::leute::{Tun, Wirkung};
+use crate::leute::{Korb, Tun, Wirkung};
 use crate::land::LANG;
 use crate::welt::Stelle;
 use crate::{Art, Art::*, Bau, Haltung, Mensch, Ort, Ware, Ware::*, Welt, abstand};
@@ -21,6 +21,16 @@ impl Art {
         })
     }
 }
+/// Top of the trestle in the saw pit's yard.
+pub const BOCKHOCH: f32 = 0.79;
+/// Behind the two anglers, and where the empty baskets are stacked.
+pub const FANGKORB: Ort = [0.169, 2.76];
+pub const LEERGUT: Ort = [-0.93, 2.2];
+/// So far before the feet the hands set down a basket.
+const VOR: f32 = 0.48;
+/// Fish that fill a basket.
+pub const KORBVOLL: u8 = 3;
+
 impl Bau {
     pub fn werk(&self) -> Option<(Ort, Ort)> {
         self.art.werkplatz().map(|(o, z)| (self.welt(o), self.welt(z)))
@@ -28,7 +38,7 @@ impl Bau {
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
         let (q, z) = match (self.art, w) {
-            (Fischer, Fisch) => ([0.1, 2.32], [0.78, 2.32]),
+            (Fischer, Fisch) => ([0.78, 1.62], [0.78, 2.32]),
             (Weide, Wolle) => ([-3.74, -1.06], [-3.74, -1.778]),
             (Acker, Korn) => ([0., 6.35], [0., 7.07]),
             (Saege, Bretter) => ([1.28, -0.996], [0.58, -0.996]),
@@ -51,6 +61,8 @@ impl Welt {
         let b = self.bau(id).unwrap();
         let (o, z) = b.ausgabe(w).unwrap_or((b.tuer(), b.ort));
         let hand = w.last().min(n);
+        let z_bock = b.werk().map_or(b.ort, |w| w.1);
+        let b = b.clone();
         self.mache(w, n);
         m.traegt = Some((w, hand));
         let mut p = VecDeque::new();
@@ -59,6 +71,25 @@ impl Welt {
             p.push_back(Tun::Schau(z));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));
         };
+        if b.art == Saege {
+            // The boards lie on the trestle where the trunk was: turn along them and take them on the shoulder.
+            let quer = b.dreh + std::f32::consts::FRAC_PI_2;
+            self.lege_hin(z_bock, w, n);
+            let d = self.dinge.last_mut().unwrap();
+            (d.dreh, d.hoch) = (quer, BOCKHOCH);
+            let id = d.id;
+            m.traegt = None;
+            for k in [hand, n - hand] {
+                if k > 0 {
+                    self.hole(&mut p, Stelle::Ding(id), z_bock, w, k);
+                    ablegen(k, &mut p);
+                }
+            }
+            self.reserviere(m, &mut p);
+            self.merke(&p, 1);
+            m.plan.extend(p);
+            return;
+        }
         ablegen(hand, &mut p);
         if n > hand {
             // The rest waits at the workplace for the second trip.
@@ -69,6 +100,51 @@ impl Welt {
         self.reserviere(m, &mut p);
         self.merke(&p, 1);
         m.plan.extend(p);
+    }
+
+    /// Turns round and puts the fish into the basket. Nobody carries an empty basket for a single one.
+    pub(crate) fn in_den_korb(&mut self, m: &mut Mensch, id: u32) {
+        let z = self.bau(id).unwrap().welt(FANGKORB);
+        m.plan.extend([Tun::Schau(z), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Korb(id, Korb::Fisch))]);
+    }
+    pub(crate) fn korb(&mut self, m: &mut Mensch, id: u32, was: Korb) {
+        let Some(b) = self.bau_mut(id) else { return };
+        match was {
+            Korb::Holen => {}
+            Korb::Leer => b.korb = b.korb.max(1),
+            Korb::Fisch => {
+                b.korb = b.korb.max(1) + 1;
+                if b.korb <= KORBVOLL {
+                    return;
+                }
+                b.korb = 0;
+                let z = b.welt(FANGKORB);
+                self.mache(Fisch, 1);
+                self.lege_hin(z, Fisch, 1);
+                let d = self.dinge.last_mut().unwrap();
+                // Its open side towards the one who fills it.
+                d.dreh = (m.ort[0] - z[0]).atan2(m.ort[1] - z[1]);
+                let ding = d.id;
+                let mut p = VecDeque::new();
+                self.hole(&mut p, Stelle::Ding(ding), z, Fisch, 1);
+                let (o, hin) = self.bau(id).unwrap().ausgabe(Fisch).unwrap();
+                p.extend([Tun::Geh(o), Tun::Schau(hin), Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), Fisch, 1))]);
+                self.reserviere(m, &mut p);
+                self.merke(&p, 1);
+                m.plan.extend(p);
+            }
+        }
+    }
+    /// An empty basket from the stack, if none stands ready.
+    pub(crate) fn leerer_korb(&self, b: &Bau, p: &mut VecDeque<Tun>) {
+        let geholt = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(i, Korb::Leer)) if *i == b.id)));
+        if b.korb > 0 || geholt {
+            return;
+        }
+        let [x, z] = LEERGUT;
+        p.extend([Tun::Geh(b.welt([x + VOR, z])), Tun::Schau(b.welt(LEERGUT)), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Korb(b.id, Korb::Holen))]);
+        let [x, z] = FANGKORB;
+        p.extend([Tun::Geh(b.welt([x, z - VOR])), Tun::Schau(b.welt(FANGKORB)), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Korb(b.id, Korb::Leer))]);
     }
 
     /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step. A tree that lies there already is only cut up.

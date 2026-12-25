@@ -963,12 +963,12 @@ impl Waren {
         for b in &welt.bauten {
             (b.id, b.lager.0).hash(&mut h);
         }
-        // The trunk somebody just picks up is in their hands already.
-        let gehoben: Vec<u32> = welt
+        // What somebody just picks up is in their hands already.
+        let gehoben: Vec<(u32, u16)> = welt
             .leute
             .iter()
-            .filter(|m| m.haltung == regeln::Haltung::Heben)
-            .filter_map(|m| if let Some(regeln::leute::Tun::Tu(_, _, regeln::leute::Wirkung::Nimm(regeln::welt::Stelle::Ding(id), Ware::Stamm, _))) = m.plan.front() { Some(*id) } else { None })
+            .filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none())
+            .filter_map(|m| if let Some(regeln::leute::Tun::Tu(_, _, regeln::leute::Wirkung::Nimm(regeln::welt::Stelle::Ding(id), _, n))) = m.plan.front() { Some((*id, *n)) } else { None })
             .collect();
         gehoben.hash(&mut h);
         for d in &welt.dinge {
@@ -1073,8 +1073,22 @@ impl Waren {
             }
         }
         for d in &welt.dinge {
-            for i in 0..(d.menge as usize - gehoben.contains(&d.id) as usize).min(6) {
-                let boden = lage(d.ort, welt.land.y(d.ort), d.dreh);
+            let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
+            for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
+                let boden = lage(d.ort, welt.land.y(d.ort) + welt.bretter(d.ort), d.dreh);
+                if d.hoch > 0. {
+                    // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
+                    let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
+                    let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
+                    let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), true));
+                    continue;
+                }
+                if d.ware == Ware::Fisch && d.menge == 1 {
+                    // Where the hands set it down, not beside it.
+                    orte[d.ware as usize].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::new(0.18, 0.115, 0.)), true));
+                    continue;
+                }
                 if d.holz > 0 {
                     // It lies where the tree lay, on the slope of the ground.
                     let (s, c) = d.dreh.sin_cos();

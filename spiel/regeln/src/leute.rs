@@ -121,6 +121,16 @@ impl Mensch {
         matches!(self.rolle, Rolle::Haendler(_)) && (self.drin.is_some() || self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_) | Wirkung::Karre(_)))))
     }
 }
+/// What an angler does with the basket behind him.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Korb {
+    /// Takes an empty one from the stack.
+    Holen,
+    /// Puts it down.
+    Leer,
+    /// Puts his catch into it.
+    Fisch,
+}
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Wirkung {
@@ -139,6 +149,7 @@ pub enum Wirkung {
     Rezept(u32),
     Spalten(u32),
     Fang(u32),
+    Korb(u32, Korb),
     Brocken(u32),
     Setzling(Ort),
     Feld(u32),
@@ -1176,12 +1187,13 @@ impl Welt {
                 let kalt = self.jahreszeit() == 3 && !self.bau(id).is_some_and(|b| b.loch.contains(&(self.tag() + 1)));
                 let n = if kalt && self.zufall.zahl() < 0.45 { 0 } else { 1 };
                 if let Some(b) = self.bau_mut(id) {
-                    b.geschirr -= 0.01;
+                    b.geschirr -= 0.01 / crate::werk::KORBVOLL as f32;
                     if n > 0 {
-                        self.ertrag(m, id, Fisch, n);
+                        self.in_den_korb(m, id);
                     }
                 }
             }
+            Wirkung::Korb(id, was) => self.korb(m, id, was),
             Wirkung::Eisloch(id, i) => {
                 let tag = self.tag() + 1;
                 if let Some(b) = self.bau_mut(id) {
@@ -1239,18 +1251,29 @@ impl Welt {
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau(z));
         } else if let Stelle::Ding(id) = von
-            && let Some(d) = self.dinge.iter().find(|d| d.id == id && d.holz > 0)
+            && let Some(d) = self.dinge.iter().find(|d| d.id == id && (d.holz > 0 || d.hoch > 0.))
         {
-            // Beside the log and along it, so that it goes up on the right shoulder.
-            let neben = |a: f32| [d.ort[0] + 0.41 * a.cos(), d.ort[1] - 0.41 * a.sin()];
+            // Beside the log and along it, so that it goes up on the right shoulder. A trestle has feet that stand out.
+            let r = if d.hoch > 0. { 0.62 } else { 0.41 };
+            let neben = |a: f32| [d.ort[0] + r * a.cos(), d.ort[1] - r * a.sin()];
             let w = [d.dreh, d.dreh + std::f32::consts::PI].into_iter().find(|&a| self.karte.frei(neben(a))).unwrap_or(d.dreh);
             let o = neben(w);
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau([o[0] + 2. * w.sin(), o[1] + 2. * w.cos()]));
+        } else if let Stelle::Ding(id) = von
+            && let Some(d) = self.dinge.iter().find(|d| d.id == id && d.ware == Fisch)
+        {
+            // A basket is lifted from before the feet.
+            let vor = |a: f32| [d.ort[0] + 0.48 * a.sin(), d.ort[1] + 0.48 * a.cos()];
+            let w = (0..8).map(|k| d.dreh + k as f32 * std::f32::consts::FRAC_PI_4).find(|&a| self.karte.frei(vor(a))).unwrap_or(d.dreh);
+            plan.push_back(Tun::Geh(vor(w)));
+            plan.push_back(Tun::Schau(d.ort));
         } else {
             plan.push_back(Tun::Geh(ort));
         }
-        plan.push_back(Tun::Tu(Haltung::Heben, zeit_fuer(w), Wirkung::Nimm(von, w, n)));
+        // From the trestle nobody has to bend down.
+        let hoch = matches!(von, Stelle::Ding(id) if self.dinge.iter().any(|d| d.id == id && d.hoch > 0.));
+        plan.push_back(Tun::Tu(Haltung::Heben, if hoch { 0.6 } else { zeit_fuer(w) }, Wirkung::Nimm(von, w, n)));
     }
     pub(crate) fn bringe(&self, plan: &mut Plan, id: u32, w: Ware, n: u16) {
         let Some(b) = self.bau(id) else { return };
@@ -1693,6 +1716,7 @@ impl Welt {
             Weise::Angeln => {
                 let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
                 let x = ANGLER[i];
+                self.leerer_korb(b, p);
                 p.push_back(Tun::Geh(platz([x, 3.151])));
                 let loch = b.eisloch(i);
                 let eis = self.eis_haelt(loch, 90.);
@@ -1705,7 +1729,7 @@ impl Welt {
                 }
                 p.push_back(Tun::Schau(platz([x, 12.])));
                 let geduld = if eis { WINTERGEDULD } else { 1. };
-                p.push_back(Tun::Tu(Haltung::Angeln, (66. + 14. * self.zufall.zahl()) * zaeh * geduld - 2.5, Wirkung::Nichts));
+                p.push_back(Tun::Tu(Haltung::Angeln, (58. + 14. * self.zufall.zahl()) * zaeh * geduld / crate::werk::KORBVOLL as f32 - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
             Weise::Bruch | Weise::Stollen => {

@@ -6,6 +6,7 @@ mod aufbau;
 mod blickfeld;
 mod beobachten;
 mod eisloch;
+mod geraetschaft;
 mod formen;
 mod geschichten;
 mod guss;
@@ -66,6 +67,7 @@ struct Teile {
     tiere: tiere::Tiere,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    geraetschaft: geraetschaft::Geraetschaft,
     aufbau: aufbau::Aufbauten,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
@@ -642,6 +644,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -849,6 +852,7 @@ impl Spiel {
             tiere: tiere::Tiere::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
+            geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
