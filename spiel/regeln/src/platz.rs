@@ -982,12 +982,10 @@ impl Weg<'_> {
 #[test]
 fn vom_boden_hebt_man_auf_was_vor_den_fuessen_liegt() {
     let mut w = Welt::neu(1);
-    let o = (0..400).map(|i| (12. + i as f32 * 0.1, i as f32 * 2.399)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
-    let eng = |w: &Welt, o: Ort| (1..40).map(|k| (k as f32 * 0.07, k as f32 * 2.399)).all(|(r, a)| !w.karte.gut([o[0] + r * a.sin(), o[1] + r * a.cos()]) || r < 0.6);
-    let hof = w.bauten[0].clone();
-    let o = o.chain((0..900).map(|i| hof.welt([(i % 30) as f32 * 0.6 - 9., (i / 30) as f32 * 0.6 - 9.]))).find(|&o| eng(&w, o) && w.karte.nah(o).is_some_and(|f| abstand(crate::Land::ort(f), o) < 5.)).unwrap();
-    w.dinge.push(crate::Ding { id: 900_000, ort: o, dreh: 0., ware: Ware::Kohl, menge: 1, seit: 0., holz: 0, hoch: 0., verplant: 0 });
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
+    let hof = w.bauten[0].clone();
+    let o = (0..1600).map(|i| hof.welt([(i % 40) as f32 * 0.6 - 12., (i / 40) as f32 * 0.6 - 12.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_some_and(|q| !nah(q, o, 3.))).unwrap();
+    w.dinge.push(crate::Ding { id: 900_000, ort: o, dreh: 0., ware: Ware::Kohl, menge: 1, seit: 0., holz: 0, hoch: 0., verplant: 0 });
     (w.leute[v[0]].ort, w.leute[v[0]].drin, w.leute[v[0]].plan) = (o, None, [Tun::Tu(Stehen, 9., Wirkung::Nichts)].into());
     let mut p: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Heben, 1.2, Wirkung::Nimm(Stelle::Ding(900_000), Ware::Kohl, 1))].into();
     w.reserviere(&w.leute[v[1]], &mut p);
