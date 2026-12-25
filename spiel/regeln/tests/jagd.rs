@@ -424,3 +424,24 @@ fn niemand_legt_etwas_ins_wasser() {
     let d = w.dinge.iter().find(|d| d.ware == Ware::Fisch).unwrap();
     assert!(!w.land.nass(d.ort) && abstand(d.ort, nass) < 20.);
 }
+
+/// The goods on a stage do not hang over the lake once it is torn down.
+#[test]
+fn vom_abgerissenen_steg_liegt_nichts_im_wasser() {
+    let mut w = morgens(9.);
+    w.stelle_hin(Art::Uferhaus, platz(&w, Art::Uferhaus), 0.);
+    let (ort, dreh) = w.anbauplaetze(Art::Fischer)[0];
+    let steg = w.stelle_hin(Art::Fischer, ort, dreh);
+    lauf(&mut w, 1.);
+    let o = (0..40).map(|k| w.bau(steg).unwrap().welt([0., 3. - k as f32 * 0.15])).find(|&o| w.land.nass(o)).unwrap();
+    let id = liegt(&mut w, o, Ware::Fisch, 1);
+    w.dinge.last_mut().unwrap().verplant = 1;
+    w.befehl(Befehl::Abriss(steg)).unwrap();
+    lauf(&mut w, BEDENKZEIT + 1.);
+    let b = w.bau_mut(steg).unwrap();
+    (b.fortschritt, b.verbaut) = (0., Vorrat::default());
+    lauf(&mut w, 2.);
+    assert!(w.bau(steg).is_none());
+    let d = w.dinge.iter().find(|d| d.id == id).unwrap();
+    assert!(!w.land.nass(d.ort), "{:?}", d.ort);
+}

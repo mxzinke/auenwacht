@@ -1190,6 +1190,12 @@ impl Welt {
             } else {
                 self.karte.auffrischen(&self.land);
             }
+                // What lay on a stage that is gone now lies ashore.
+                for i in 0..self.dinge.len() {
+                    if self.land.nass(self.dinge[i].ort) {
+                        self.dinge[i].ort = self.legeplatz(self.dinge[i].ort);
+                    }
+                }
         }
         // Whoever asks looks whether it still fits; here it only makes room for a new one.
         if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
