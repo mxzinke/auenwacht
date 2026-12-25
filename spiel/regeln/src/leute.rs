@@ -971,7 +971,9 @@ impl Welt {
             Wirkung::Zerlegen(id, ramme) => return self.zerlegt(id, ramme),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
-                    self.lege_hin(m.ort, w, n);
+                    // Where the hands put it, not under the own feet.
+                    let vorn = [m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()];
+                    self.lege_hin(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
