@@ -142,6 +142,27 @@ impl Rohform {
         let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
         Self { hoehen, ..Self::aus(bau, weg) }
     }
+    /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
+    fn am_hang(welt: &Welt, b: &regeln::bauen::Bau) -> Self {
+        let mut bau = zimmerei::baue(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64);
+        let null = boden(welt, b.art, b.ort, b.dreh);
+        let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
+        let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
+            vec![([-3.514, -4.044], [2., 2.75], [[-1.5, -2.2], [1.5, -2.2], [-1.5, 2.2], [1.5, 2.2]].map(|d| y([d[0] - 3.514, d[1] - 4.044])).into_iter().fold(f32::MAX, f32::min)), ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583]))]
+        } else {
+            vec![([3.347, 2.473], [1.2, 1.2], y([3.347, 2.473]))]
+        };
+        let hub = |x: f32, z: f32| starr.iter().find(|(m, r, _)| (x - m[0]).abs() < r[0] && (z - m[1]).abs() < r[1]).map_or_else(|| y([x, z]), |s| s.2);
+        for n in bau.nah.iter_mut().chain(&mut bau.fern) {
+            for p in &mut n.ort {
+                p[1] += hub(p[0], p[2]);
+            }
+        }
+        for p in &mut bau.plaetze {
+            p.ort[1] += hub(p.ort[0], p.ort[2]);
+        }
+        Self::aus(bau, None)
+    }
     fn aus(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>) -> Self {
         let v = |a: [f32; 3]| Vector3::from_array(a);
         let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), v(d.achse).normalized())).collect();
@@ -180,6 +201,22 @@ pub struct Haeuser {
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
+    /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
+    haenge: ((u32, usize), HashMap<u32, u64>),
+}
+/// How the ground lies along a fence, 0 if it is level.
+fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
+    use std::hash::Hasher;
+    let [x, z] = b.art.plan().mass.map(|m| m / 2.);
+    let null = boden(welt, b.art, b.ort, b.dreh);
+    let punkte = (-4..=4).flat_map(|k| [[-x, z * k as f32 / 4.], [x, z * k as f32 / 4.], [x * k as f32 / 4., -z], [x * k as f32 / 4., z]]);
+    let h: Vec<i32> = punkte.map(|p| ((welt.land.y(b.welt(p)) - null) * 20.).round() as i32).collect();
+    if h.iter().all(|h| h.abs() < 2) {
+        return 0;
+    }
+    let mut s = std::hash::DefaultHasher::new();
+    h.iter().for_each(|h| s.write_i32(*h));
+    s.finish() | 1 << 63
 }
 // Low windows cast their long pools into the same map, including the mullions.
 fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Vec<u8> {
@@ -341,6 +378,7 @@ impl Haeuser {
             takt: 0.,
             maler: (None, false),
             wehr: Default::default(),
+            haenge: Default::default(),
         }
     }
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
@@ -445,11 +483,18 @@ impl Haeuser {
             });
             self.wehr = (stempel, karte.collect());
         }
+        let gelaende = (welt.land.gestalt, welt.bauten.len());
+        if self.haenge.0 != gelaende {
+            let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
+            self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
+        }
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
             let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
+            let schraeg = self.haenge.1.get(&b.id).copied();
+            let stufe = schraeg.unwrap_or(stufe);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
             if !passt && !alles && (landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
                 continue;
@@ -477,6 +522,7 @@ impl Haeuser {
                             Some(self.zusammen(roh, netze))
                         }
                     }
+                    None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b))),
                     None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }, alles),
                 };
                 let Some(f) = form else { continue };
