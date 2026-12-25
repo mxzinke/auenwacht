@@ -2287,18 +2287,21 @@ impl Spiel {
         if let Some((neu, stand)) = art.and_then(|a| platzsuche::frisch(welt, if a.anbau() && a != Art::Acker { Frage::An(a) } else { Frage::Gut(a) })).filter(|x| x.1 != self.plaetze_fuer.1) {
             self.plaetze_fuer.1 = stand;
             self.plaetze = neu.to_vec();
-            // None of the good places in the picture: over to the nearest, instead of glowing where nobody looks.
+            // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
             let g = t.tafel.wurzel.get_size();
             let sieht = |o: Ort| {
                 let p = Vector3::new(o[0], welt.land.y(o), o[1]);
                 let q = t.kamera.knoten.unproject_position(p);
-                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.08 && q.x < g.x * 0.85 && q.y > g.y * 0.12 && q.y < g.y * 0.85 && !(q.x > g.x - 450. && q.y < 400.)
+                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
             };
             let b = t.kamera.soll;
             if !self.plaetze.iter().any(|p| sieht(p.0))
                 && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
             {
-                t.kamera.springe(o[0], o[1]);
+                // Two that lie close together share the view.
+                let zwei = self.plaetze.iter().map(|p| p.0).filter(|&p| p != o && abstand(p, o) < 32.).min_by(|x, y| abstand(*x, o).total_cmp(&abstand(*y, o)));
+                let m = zwei.map_or(o, |p| [(o[0] + p[0]) / 2., (o[1] + p[1]) / 2.]);
+                t.kamera.springe(m[0], m[1]);
             }
         }
         t.zeichen.vermessen(welt);
