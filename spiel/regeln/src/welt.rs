@@ -1014,6 +1014,7 @@ impl Welt {
                 self.wehr_waende(&mut wand);
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.ring_pruefen(&haeuser);
+                self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
             } else {
                 self.karte.auffrischen(&self.land);
             }

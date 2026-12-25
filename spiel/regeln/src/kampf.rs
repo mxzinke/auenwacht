@@ -206,14 +206,23 @@ impl Welt {
         }
         let turm = self.bau(m.arbeit.unwrap()).unwrap();
         // Everyone fetches a spear and shield for the rack of the tower.
-        let soll = self.haende(turm.id) as u16 + 1;
+        // The spare one can wait until the street is quiet.
+        let alarm = self.alarm() || self.naechster_feind(m.ort).is_some_and(|f| f.2 < 40.);
+        let soll = self.haende(turm.id) as u16 + !alarm as u16;
         let fehlt = soll.saturating_sub(turm.lager[Waffen] + self.kommt(turm.id, Waffen));
         if fehlt > 0 {
-            let weit = if self.alarm() { 25. } else { f32::MAX };
+            let weit = if alarm { 25. } else { f32::MAX };
             if let Some((s, ort, n)) = self.quelle(turm.ort, Waffen, 1, Some(turm.id)).filter(|q| abstand(q.1, m.ort) < weit) {
                 let n = n.min(fehlt).min(Waffen.last());
                 self.hole(p, s, ort, Waffen, n);
                 self.bringe(p, turm.id, Waffen, n);
+                if alarm {
+                    for t in p.iter_mut() {
+                        if let Tun::Geh(z) = *t {
+                            *t = Tun::Renn(z)
+                        }
+                    }
+                }
                 return true;
             }
         }

@@ -247,6 +247,24 @@ fn nachziehen(o: Ort, hinter: Ort, l: f32, hoechstens: f32) -> Ort {
     let k = if d > l { (d - l).min(hoechstens) / d } else { 0. };
     [o[0] + (hinter[0] - o[0]) * k, o[1] + (hinter[1] - o[1]) * k]
 }
+/// Pushed out of whatever stands there, at most `weg`. `teile`: circles before and behind the middle.
+fn entlang(o: Ort, vor: Ort, teile: &[(f32, f32)], nah: &[(&'static str, (Ort, f32, Ort))], weg: f32) -> Ort {
+    let mut schub = [0f32; 2];
+    for &(l, r) in teile {
+        let p = [o[0] + l * vor[0], o[1] + l * vor[1]];
+        for (_, k) in nah {
+            let (n, d) = abstand_kasten(p, k);
+            let tief = r - d;
+            if tief > 0. && tief > schub[0] * n[0] + schub[1] * n[1] {
+                let fehlt = tief - (schub[0] * n[0] + schub[1] * n[1]);
+                schub = [schub[0] + n[0] * fehlt, schub[1] + n[1] * fehlt];
+            }
+        }
+    }
+    let l = schub[0].hypot(schub[1]);
+    let k = if l > weg { weg / l } else { 1. };
+    [o[0] + schub[0] * k, o[1] + schub[1] * k]
+}
 /// What a body takes up on the ground: the cart goes ahead of its pusher, the wagon behind the ox.
 fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
     let mut v = [(m.ort, breite(m)); 7];
@@ -276,10 +294,80 @@ fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
 fn reich(m: &Mensch) -> f32 {
     if m.fuhre == Fuhre::Ochse { 9.5 } else { 3.2 }
 }
+/// From the nearest point of a box to `p`: the way out and how far away it is, negative inside.
+fn abstand_kasten(p: Ort, (o, w, m): &(Ort, f32, Ort)) -> (Ort, f32) {
+    let (s, c) = w.sin_cos();
+    let d = [p[0] - o[0], p[1] - o[1]];
+    let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+    let h = [m[0] * 0.5, m[1] * 0.5];
+    let a = [q[0] - q[0].clamp(-h[0], h[0]), q[1] - q[1].clamp(-h[1], h[1])];
+    let l = a[0].hypot(a[1]);
+    let (r, l) = if l > 1e-4 {
+        ([a[0] / l, a[1] / l], l)
+    } else {
+        let tief = [h[0] - q[0].abs(), h[1] - q[1].abs()];
+        if tief[0] < tief[1] { ([1f32.copysign(q[0]), 0.], -tief[0]) } else { ([0., 1f32.copysign(q[1])], -tief[1]) }
+    };
+    ([r[0] * c + r[1] * s, r[1] * c - r[0] * s], l)
+}
 impl Welt {
+    /// Houses, fences and walls a wheel would have to break through.
+    fn hindernisse(&self, o: Ort, weit: f32) -> Vec<(&'static str, (Ort, f32, Ort))> {
+        let mut v = vec![];
+        for b in self.bauten.iter().filter(|b| (b.ort[0] - o[0]).abs().max((b.ort[1] - o[1]).abs()) < 19. + weit) {
+            if b.fertig() && matches!(b.art, crate::Art::Acker | crate::Art::Weide) {
+                v.extend(b.feldzaun().map(|k| ("Feldzaun", k)));
+            } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
+                v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
+            }
+            v.extend(self.hof(b).into_iter().filter(|s| matches!(s.was, crate::hof::Zeug::Flechtzaun | crate::hof::Zeug::Lattenzaun)).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
+        }
+        v.retain(|(_, k)| abstand_kasten(o, k).1 < weit);
+        v
+    }
+    /// As near to `x` as a cart in front of its pusher allows, who looks at `hin` or else at the nearest wall.
+    pub(crate) fn karrenplatz(&self, x: Ort, hin: Option<Ort>) -> Ort {
+        let nah = self.hindernisse(x, 6.);
+        let Some((n, d)) = nah.iter().map(|(_, k)| abstand_kasten(x, k)).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.2) else { return x };
+        let z = hin.unwrap_or([x[0] - n[0] * (d.max(0.) + 0.5), x[1] - n[1] * (d.max(0.) + 0.5)]);
+        let geht = |o: Ort| {
+            let l = abstand(o, z).max(0.1);
+            let v = [(z[0] - o[0]) / l, (z[1] - o[1]) / l];
+            self.karte.frei(o) && [(0.8, 0.5), (1.5, 0.6)].iter().all(|&(l, r)| nah.iter().all(|(_, k)| abstand_kasten([o[0] + l * v[0], o[1] + l * v[1]], k).1 > r - 0.08))
+        };
+        (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]).find(|&o| geht(o)).unwrap_or(x)
+    }
+    /// In what a cart or a team stands right now, where, and how deep. For the tests and the measuring tools.
+    pub fn gespann_steckt(&self, m: &Mensch) -> Option<(&'static str, Ort, f32)> {
+        if m.fuhre == Fuhre::Hand {
+            return None;
+        }
+        let nah = self.hindernisse(m.ort, 9.);
+        umriss(m)
+            .skip(m.drin.is_none() as usize)
+            .flat_map(|(o, r)| nah.iter().map(move |(was, k)| (*was, o, r - abstand_kasten(o, k).1)))
+            .filter(|x| x.2 > 0.12)
+            .max_by(|a, b| a.2.total_cmp(&b.2))
+    }
     /// The ox follows on its rope, the wagon on its shaft. At his stall and at the inn the trader lets go.
     pub(crate) fn zuege_ziehen(&mut self, dt: f32) {
         for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            if m.fuhre == Fuhre::Karre && m.tempo > 0. {
+                // The wall turns the cart aside before it goes in; straight on, towards where the way goes next.
+                let (s, c) = m.blick.sin_cos();
+                let vorn = [m.ort[0] + 1.2 * s, m.ort[1] + 1.2 * c];
+                let nah = self.hindernisse(vorn, 1.1);
+                let trifft = [(0.8, 0.5), (1.5, 0.6)].into_iter().flat_map(|(l, r)| nah.iter().map(move |(_, k)| (l, r, k))).map(|(l, r, k)| {
+                    let (n, d) = abstand_kasten([m.ort[0] + l * s, m.ort[1] + l * c], k);
+                    (r - d, n[0] * c - n[1] * s)
+                });
+                if let Some((tief, quer)) = trifft.filter(|x| x.0 > 0.).max_by(|a, b| a.0.total_cmp(&b.0)) {
+                    let weiter = m.pfad.iter().rev().find(|z| abstand(**z, m.ort) > 1.6).map_or(0., |z| (z[0] - m.ort[0]) * c - (z[1] - m.ort[1]) * s);
+                    let seite = if quer.abs() > 0.35 || weiter == 0. { quer } else { weiter };
+                    self.leute[i].blick += (tief * 1.2).min(6. * dt).copysign(seite);
+                }
+            }
             let m = &self.leute[i];
             if m.fuhre != Fuhre::Ochse {
                 if m.zug.is_some() {
@@ -288,10 +376,23 @@ impl Welt {
                 continue;
             }
             let [mut o, mut w] = zug(m);
-            let laesst = m.wagen_steht() || self.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
+            let laesst = m.wagen_steht() || m.drin.is_some() || self.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
             if !laesst {
-                o = nachziehen(o, m.ort, STRICK, if abstand(o, m.ort) > 9. { f32::MAX } else { 2.6 * dt });
+                let ab = abstand(o, m.ort) > 9.;
+                o = nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt });
                 w = nachziehen(w, o, DEICHSEL, f32::MAX);
+                // Round a corner they are drawn against the wall and slide along it, not through.
+                let nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
+                if !nah.is_empty() {
+                    let weg = 2.6 * dt;
+                    o = entlang(o, [0.; 2], &[(0.5, 0.5), (-0.5, 0.55)], &nah, weg);
+                    for _ in 0..3 {
+                        let l = abstand(o, w).max(0.01);
+                        w = entlang(w, [(o[0] - w[0]) / l, (o[1] - w[1]) / l], &[(0.3, 0.7), (-0.7, 0.9), (-1.6, 0.9)], &nah, weg / 2.);
+                        let l = abstand(o, w).max(0.01);
+                        w = [0, 1].map(|k| o[k] + (w[k] - o[k]) * DEICHSEL / l);
+                    }
+                }
             }
             self.leute[i].zug = Some([o, w]);
         }

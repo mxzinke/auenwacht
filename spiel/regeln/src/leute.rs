@@ -1212,8 +1212,9 @@ impl Welt {
             {
                 let l = abstand(x, b.ort).max(0.1);
                 let vor = |r: f32| [x[0] + (x[0] - b.ort[0]) / l * r, x[1] + (x[1] - b.ort[1]) / l * r];
-                if self.karte.frei(vor(1.6)) {
-                    p[i] = Tun::Geh(vor(1.6));
+                // The cart goes ahead of its pusher.
+                if let Some(a) = if m.fuhre == Fuhre::Karre { [2.35, 2., 1.6] } else { [1.6; 3] }.map(vor).into_iter().find(|&a| self.karte.frei(a)) {
+                    p[i] = Tun::Geh(a);
                 }
                 if m.fuhre == Fuhre::Ochse
                     && let Some(a) = [7.5, 6., 4.5].map(vor).into_iter().find(|&a| self.karte.frei(a))
@@ -1221,6 +1222,10 @@ impl Welt {
                     p.insert(i, Tun::Geh(a));
                     i += 1;
                 }
+            }
+            // Wherever else one stops: not with the cart in the wall.
+            if let (&Tun::Geh(x), Fuhre::Karre, false) = (&p[i], m.fuhre, matches!(p.get(i + 1), Some(Tun::Geh(_)))) {
+                p[i] = Tun::Geh(self.karrenplatz(x, if let Some(Tun::Schau(z)) = p.get(i + 1) { Some(*z) } else { None }));
             }
             i += 1;
         }

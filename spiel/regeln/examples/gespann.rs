@@ -1,0 +1,37 @@
+//! How often ox, wagon and cart stand in a fence, a wall or a house: gespann SAVE.json DAYS
+//! Prints the places, so that one can go and look.
+use regeln::leute::Fuhre;
+use regeln::*;
+use std::collections::BTreeMap;
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let mut w = Welt::laden(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
+    w.ohne_vorfaelle = true;
+    let bis = w.zeit + a[2].parse::<f64>().unwrap() * TAG as f64;
+    let mut orte: BTreeMap<(String, [i32; 2]), (u32, f32, f64, String)> = BTreeMap::new();
+    let (mut zaehlt, mut faehrt) = (BTreeMap::<String, u32>::new(), 0u32);
+    while w.zeit < bis {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 5 > 0 {
+            continue;
+        }
+        for m in w.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.fort) {
+            faehrt += 1;
+            if let Some((was, o, tief)) = w.gespann_steckt(m) {
+                let k = format!("{:?} in {was}", m.fuhre);
+                *zaehlt.entry(k.clone()).or_default() += 1;
+                let e = orte.entry((k, [o[0] as i32 / 3 * 3, o[1] as i32 / 3 * 3])).or_insert((0, 0., w.zeit, String::new()));
+                if tief > e.1 {
+                    e.3 = format!("{} {:.1?} {:?} {:?} {:.1?}", m.id, m.ort, m.haltung, m.plan.front(), m.zug);
+                }
+                (e.0, e.1) = (e.0 + 1, e.1.max(tief));
+            }
+        }
+    }
+    println!("{faehrt} halbe Sekunden unterwegs: {zaehlt:?}");
+    let mut v: Vec<_> = orte.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1.0));
+    for (k, (n, tief, wann, wer)) in v.into_iter().take(14) {
+        println!("{n:>4} mal, {tief:.2} m tief, {k:?} zuerst Tag {:.2} {wer}", wann / TAG as f64);
+    }
+}

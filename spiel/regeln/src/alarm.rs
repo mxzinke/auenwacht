@@ -98,7 +98,7 @@ impl Welt {
         }
     }
     /// The next robber on the move.
-    fn naechster_feind(&self, o: Ort) -> Option<(u32, Ort, f32)> {
+    pub(crate) fn naechster_feind(&self, o: Ort) -> Option<(u32, Ort, f32)> {
         self.feinde()
             .filter_map(|f| {
                 let Rolle::Raeuber(b) = f.rolle else { return None };
