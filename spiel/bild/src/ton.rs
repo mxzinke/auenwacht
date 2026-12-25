@@ -332,6 +332,7 @@ impl Ton {
             if let Some(m) = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)) {
                 // From its tower it reaches much further.
                 let (o, y, laut) = welt.bauten.iter().find(|b| b.art == Art::Glockenturm && b.fertig()).map_or((m.welt([7.8, -7.6]), 3., 0.7), |b| (b.ort, 8., 1.));
+                let (o, y, laut) = welt.kirche().filter(|b| b.fertig()).map_or((o, y, laut), |b| (b.welt([0., 7.6]), 12., 1.));
                 self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
             }
             if self.stunde == 12 || self.stunde == 18 {

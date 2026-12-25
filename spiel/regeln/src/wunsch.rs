@@ -13,15 +13,17 @@ pub enum Rang {
     Dorf,
     Marktflecken,
     Stadt,
+    /// A free town with a church one sees from the next valley.
+    Reichsstadt,
 }
 impl Rang {
-    pub const ALLE: [Rang; 5] = [Rang::Weiler, Rang::Hofdorf, Rang::Dorf, Rang::Marktflecken, Rang::Stadt];
+    pub const ALLE: [Rang; 6] = [Rang::Weiler, Rang::Hofdorf, Rang::Dorf, Rang::Marktflecken, Rang::Stadt, Rang::Reichsstadt];
     pub fn name(self) -> &'static str {
-        ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt"][self as usize]
+        ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt", "Reichsstadt"][self as usize]
     }
     /// How far down the row of trades this rank reaches.
     pub fn reicht(self) -> usize {
-        [9, 18, 24, 32, 32][self as usize]
+        [9, 18, 24, 32, 32, 32][self as usize]
     }
 }
 /// The order in which masters come and ask for a place.
@@ -161,7 +163,7 @@ impl Welt {
                 b("ring", self.ring.zu as u8 as f32, 1.),
                 b("vorhaben", self.vorhaben_fertig() as f32, 1.),
             ],
-            None if self.geschichte.frei == 0 => {
+            Some(Rang::Reichsstadt) if self.geschichte.frei == 0 => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
                     b("leute", leute, crate::herren::LEUTE_FREI),
@@ -171,6 +173,7 @@ impl Welt {
                     b("ansehen", self.ansehen().max(0) as f32, crate::herren::GUNST_FREI as f32),
                 ]
             }
+            Some(Rang::Reichsstadt) => vec![b("kirche", self.kirche().map_or(0., |b| b.stufe as f32), crate::kirche::TEILE as f32), b("froh", self.frohe(), 0.8)],
             _ => vec![],
         }
     }
@@ -195,7 +198,8 @@ impl Welt {
             self.naechstes_gewerk();
         }
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
-            if let Some(r) = self.naechster_rang() {
+            // Free first, that is a day of its own: see `freie_stadt`.
+            if let Some(r) = self.naechster_rang().filter(|r| *r != Rang::Reichsstadt || self.geschichte.frei > 0) {
                 self.rang = r;
                 self.feste_feiern(crate::fest::Anlass::Rang);
                 let ort = self.bauten[0].tuer();
@@ -249,7 +253,7 @@ impl Welt {
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
             Rang::Weiler if self.offen < ERSTE => 2.,
-            Rang::Dorf | Rang::Marktflecken | Rang::Stadt => 0.4,
+            Rang::Dorf | Rang::Marktflecken | Rang::Stadt | Rang::Reichsstadt => 0.4,
             _ => 0.25,
         };
         // When nothing else is going on, the next one comes sooner, and before anybody comes with a story.

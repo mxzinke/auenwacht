@@ -247,6 +247,10 @@ pub enum Wirkung {
     Ausbessern(u32, bool),
     /// This one hits back.
     Beule(u32),
+    /// Walks in the wheel of the crane.
+    Treten(u32),
+    /// A coin for this church.
+    Opfer(u32),
     /// Picks up this purse.
     Beutel(u32),
     /// An afternoon at the straw man.
@@ -265,7 +269,7 @@ impl Wirkung {
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -831,8 +835,8 @@ impl Welt {
         }
         let vor = |w: f32, r: f32| [m.ort[0] + r * w.sin(), m.ort[1] + r * w.cos()];
         let nah: Vec<_> = self.bauten.iter().filter(|b| !b.art.offen() && b.drin(m.ort, 2.2)).collect();
-        let offen = |w: f32| [0.5, 1., 1.6, 2.1].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(w, r), 0.)));
-        if nah.is_empty() || [0.5, 1.].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(blick, r), 0.))) {
+        let offen = |w: f32| [0.5, 1., 1.6, 2.1].iter().all(|&r| nah.iter().all(|b| !b.in_der_wand(vor(w, r), 0.)));
+        if nah.is_empty() || [0.5, 1.].iter().all(|&r| nah.iter().all(|b| !b.in_der_wand(vor(blick, r), 0.))) {
             return None;
         }
         (1..=12).map(|k| blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
@@ -1028,11 +1032,11 @@ impl Welt {
                 if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)) {
                     return true;
                 }
-                let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.deckel());
+                let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.baubar());
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
                 // The square is dug level in a few goes, before the first stone lies.
-                if b.art == Marktplatz && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                if (b.art == Marktplatz || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
                     self.ebne(id, teil);
                 }
@@ -1052,6 +1056,10 @@ impl Welt {
                     self.verbrauche(w, n);
                 }
                 self.gelaende_neu |= steht;
+                if fertig && art == Stadtkirche {
+                    self.abschnitt_fertig(id);
+                    return true;
+                }
                 if mauer {
                     self.hof_geaendert();
                 }
@@ -1074,6 +1082,7 @@ impl Welt {
                 }
                 voll
             }
+            Wirkung::Treten(id) => self.treten(id, dt),
             Wirkung::Decken(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
                 let Some(d) = b.dach.clone() else { return true };
@@ -1180,7 +1189,8 @@ impl Welt {
                 self.setzt_sich(m);
             }
             Wirkung::Pause => m.tagwerk.pause = true,
-            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
+            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Treten(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
+            Wirkung::Opfer(id) => self.opfer(id, m.id),
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle
                     && let Some(b) = self.banden.iter_mut().find(|x| x.id == b)
@@ -1791,6 +1801,9 @@ impl Welt {
     /// A day at the own workplace.
     pub(crate) fn werktag(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
         let id = b.id;
+        if b.kirche.is_some() {
+            return self.kirchentag(m, b, p);
+        }
         // A new tool when the old one is done.
         if b.geschirr <= 0. {
             if b.lager[Werkzeug] > 0 && b.art != Schmiede {
@@ -2029,7 +2042,7 @@ impl Welt {
         }
         beste
     }
-    fn belegt(&self, baum: u32) -> bool {
+    pub(crate) fn belegt(&self, baum: u32) -> bool {
         self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _)) if *i == baum)))
     }
     /// Idle hands carry, build and clear away.
@@ -2044,10 +2057,12 @@ impl Welt {
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
-        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr());
+        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && b.kirche.is_none());
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
-        for b in zuerst.into_iter().chain(haus).chain(wehr).filter(|b| self.erreichbar(b)) {
+        // The church has its own people; the others only carry for it, and last of all.
+        let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
+        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(kirche).filter(|b| self.erreichbar(b)) {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
@@ -2094,7 +2109,7 @@ impl Welt {
                 }
                 continue;
             }
-            if bereit && bauer < b.bauplaetze() && self.baue(m, b, p, Wirkung::Bauen(b.id)) {
+            if b.kirche.is_none() && bereit && bauer < b.bauplaetze() && self.baue(m, b, p, Wirkung::Bauen(b.id)) {
                 return true;
             }
         }
@@ -2268,7 +2283,8 @@ impl Welt {
             return true;
         }
         // Sites with a big gap, then the fullest workshop.
-        for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
+        let kirche = |s: &&Bau| s.kirche.is_some();
+        for s in self.bauten.iter().filter(|s| !kirche(s)).chain(self.bauten.iter().filter(kirche)).filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
                 if fehlt < 2 || w == Stamm && self.ofen_vor_mauer(s) {
@@ -2668,7 +2684,7 @@ impl Welt {
                 || m.plan.iter().any(|t| {
                     matches!(t,
                 Tun::Tu(_, _, Rezept(a) | Werkt(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
-                    | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
+                    | Treten(a) | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
                 })
             {
                 let bett = m.drin == Some(id) && m.tot.is_some();
@@ -2737,11 +2753,12 @@ impl Welt {
             }
         }
         let mut stellen: Vec<(u32, Ort, usize)> = vec![];
-        for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
+        let kirche = self.kirche().map(|b| b.id);
+        for b in self.bauten.iter().filter(|b| (b.fertig() || b.kirche_baut()) && b.betrieb != Betrieb::Steht) {
             if self.tag() < b.kalt_bis {
                 continue;
             }
-            let soll = b.art.plan().haende as usize;
+            let soll = b.stellen();
             if soll == 0 {
                 continue;
             }
@@ -2750,20 +2767,35 @@ impl Welt {
                 stellen.push((b.id, b.ort, ist));
             }
         }
-        // One hand for every place first, so that nothing stands still altogether.
-        stellen.sort_by_key(|s| s.2);
+        // One hand for every place first, so that nothing stands still altogether. The church asks who is left.
+        stellen.sort_by_key(|s| (Some(s.0) == kirche, s.2));
         for (id, ort, _) in stellen {
             let frei = self.dorf().filter(|m| m.frei()).count();
             // A few hands must stay free to carry and to build.
-            if frei <= 1 + self.haushalte.len() / 6 {
+            let bleibt = 1 + self.haushalte.len() / 6;
+            let am_bau = Some(id) == kirche;
+            if am_bau && frei <= bleibt + self.haushalte.len() / 12 {
                 break;
+            }
+            // Bread comes before towers: who bakes or mines is taken from the lodge if there is nobody else.
+            let vom_bau = frei <= bleibt;
+            if vom_bau && (kirche.is_none() || !self.dorf().any(|m| m.arbeit == kirche && !m.fest)) {
+                continue;
             }
             let wohnt = |m: &Mensch| self.bau(self.heim(m.haushalt)).map_or(0., |b| abstand(b.ort, ort));
             // Whoever keeps a stall today has his hands full until the evening.
             let am_stand = |m: &Mensch| self.staende.iter().any(|s| s.wer == Some(m.id));
-            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
+            let kann = |m: &&Mensch| if vom_bau { m.arbeit == kirche && !m.fest && m.tauglich() } else { m.frei() };
+            let wer = self.dorf().filter(kann).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
             if let Some(m) = wer.and_then(|w| self.leute.iter_mut().find(|m| m.id == w)) {
                 m.arbeit = Some(id);
+            }
+        }
+        // No thalers, no work; and fewer places in one part than in the other.
+        if let Some((id, soll)) = self.kirche().map(|b| (b.id, b.stellen())) {
+            let zuviel = self.haende(id).saturating_sub(soll);
+            for m in self.leute.iter_mut().filter(|m| m.arbeit == Some(id)).take(zuviel) {
+                (m.arbeit, m.fest) = (None, false);
             }
         }
         // A closed workplace lets its people go.

@@ -15,6 +15,7 @@ mod handelsdorf;
 mod herren;
 mod jagd;
 mod kampf;
+mod kirche;
 mod land;
 mod logik;
 mod mauer;

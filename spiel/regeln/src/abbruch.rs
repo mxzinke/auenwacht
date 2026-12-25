@@ -73,7 +73,7 @@ impl Welt {
             }
             return Ok(());
         }
-        let Some(b) = self.bau(id).filter(|b| b.art != Burg) else { return Err(bauen::Nein::Gesperrt) };
+        let Some(b) = self.bau(id).filter(|b| b.art != Burg && (b.kirche.is_none() || b.stufe == 0)) else { return Err(bauen::Nein::Gesperrt) };
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
             let a = self.abbrueche.remove(i);

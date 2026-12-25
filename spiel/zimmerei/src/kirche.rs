@@ -114,7 +114,12 @@ pub fn kirche(k: Kirche) -> Bau {
             w.los = Los(77 + a as u64 * 7919);
             w.los.zw(0., 1.);
             let fertig = i < k.stufe as usize;
+            let lichter = bau.lichter.len();
             baue(w, bau, &k, a);
+            if !fertig {
+                // No lantern before there is a wall to hang it on.
+                bau.lichter.truncate(lichter);
+            }
             if !fertig {
                 geruest(w, &k, a);
             }
@@ -1443,6 +1448,10 @@ pub fn ausleger(lang: f32, hoch: f32) -> Bau {
             }
         }
     })
+}
+/// One metre of the rope, upwards.
+pub fn kranseil() -> Bau {
+    modell([0.1, 0.1], Los(1), |w, _| w.brett(1., STROH * 0.9, X * 0., Y, 0.045))
 }
 /// What hangs on the hook: a basket of stones, a dressed block, a beam, a bell. The origin is where the rope ends.
 pub fn kranlast(sorte: u8) -> Bau {

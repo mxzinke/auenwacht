@@ -1,0 +1,8 @@
+#!/bin/bash
+# Die Kirche über Jahre, mehrere Täler zugleich, am besten auf dem Leihserver:  fern werkzeug/kirchenlauf TAGE SAAT …
+cd "$(dirname "$0")/.." || exit 1
+t=$1; shift; Z=${CARGO_TARGET_DIR:-target}
+cargo build -q --profile proben -p regeln --example kirche || exit 1
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+for s in "$@"; do ZEILE=$ZEILE nice "$Z/proben/examples/kirche" "$s" "$t" > "$T/$s" 2>&1 & done; wait
+for s in "$@"; do echo "== Saat $s"; cat "$T/$s"; done

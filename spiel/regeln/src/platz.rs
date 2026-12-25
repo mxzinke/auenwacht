@@ -508,7 +508,7 @@ impl Welt {
             if b.fertig() && matches!(b.art, crate::Art::Acker | crate::Art::Weide) {
                 v.extend(b.feldzaun().map(|k| ("Feldzaun", k)));
             } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
-                v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
+                v.extend(b.kaesten().into_iter().map(|k| (b.art.name(), k)));
             }
             v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
         }

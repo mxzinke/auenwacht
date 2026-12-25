@@ -202,6 +202,10 @@ pub enum Was {
     Auftrag(crate::herren::Herr, i32),
     /// Nothing above us but the sky and the emperor.
     Frei,
+    /// This part of the church stands; the first stranger has put so many thalers into its box; the town keeps its day.
+    Kirche(crate::kirche::Abschnitt),
+    Pilger(i32),
+    Reichstag,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -235,7 +239,9 @@ pub struct Tat {
 /// Every good that ever was: made, bought, eaten, burnt, built in.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Buch {
+    #[serde(deserialize_with = "crate::reihe")]
     pub rein: [i64; WAREN],
+    #[serde(deserialize_with = "crate::reihe")]
     pub raus: [i64; WAREN],
 }
 #[derive(Clone, Serialize, Deserialize)]
@@ -272,14 +278,17 @@ pub struct Welt {
     pub gemeldet: u64,
     pub taler: i32,
     /// The notch at the shelf: what stays here on market day.
+    #[serde(deserialize_with = "crate::reihe")]
     pub kerben: [Option<u16>; WAREN],
     /// Goods the player lets go below their value.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::reihe")]
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::reihe")]
     pub bestellt: [u16; WAREN],
     /// Thalers a visit each dealer is used to turn over with us, the last visit counting half.
     #[serde(default)]
@@ -462,6 +471,7 @@ fn trocken() -> f32 {
 /// What has happened once, for ranks and the first hours.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Geschichte {
+    #[serde(deserialize_with = "crate::reihe")]
     pub gemacht: [u32; WAREN],
     pub winter_ohne_not: bool,
     pub not_im_winter: bool,
@@ -1150,7 +1160,9 @@ impl Welt {
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
         // The one bolt of cloth for the market cross is not cut into shirts first.
         if matches!(w, Ware::Tuch | Ware::Eisen) {
-            let am_bau = self.am_bau_fehlt(w) as u32;
+            // The church takes a year: the smith cannot wait that long for his iron.
+            let kirche = self.kirche().filter(|_| w == Ware::Eisen && self.bestand(Ware::Werkzeug) < 3).map_or(0, |b| b.fehlt(w).saturating_sub(self.kommt(b.id, w)));
+            let am_bau = self.am_bau_fehlt(w).saturating_sub(kirche) as u32;
             if am_bau > 0 && self.bestand(w) <= am_bau && ausser.and_then(|id| self.bau(id)).is_none_or(|b| b.fertig()) {
                 return None;
             }
@@ -1381,6 +1393,7 @@ impl Welt {
             self.leute[i] = m;
         }
         self.zuege_ziehen(SCHRITT);
+        self.kirche_schritt(SCHRITT);
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
@@ -1473,6 +1486,7 @@ impl Welt {
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
+        self.kirche_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];
