@@ -675,6 +675,9 @@ impl INode3D for Spiel {
         t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
+        let befiehlt = self.welt.alarm() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
+        let wahl = self.wahl;
+        t.truppe.faehnchen(&self.welt, |m| befiehlt || wahl == Wahl::Mensch(m.id) || m.arbeit.is_some_and(|b| wahl == Wahl::Bau(b)), dt);
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
@@ -1601,6 +1604,7 @@ impl Spiel {
             Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
+            Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             Modus::Schau if self.schild.is_some_and(|s| (s - self.maus).length() < 40.) => ("schwert", 3., 3.),
             // With a guard chosen, a robber under the mouse is somebody to go for.
@@ -1815,6 +1819,9 @@ impl Spiel {
         let Wahl::Mensch(id) = wahl else { return None };
         self.welt.wer(id).filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id)
     }
+    fn faehnchen_unter_maus(&self) -> Option<u32> {
+        self.teile.as_ref().and_then(|t| t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus))
+    }
     /// The red shield: everybody with a spear goes there.
     fn schild_getroffen(&mut self) -> bool {
         let Some(o) = self.schild.filter(|s| (*s - self.maus).length() < 40.).and_then(|_| self.welt.brennpunkt()) else { return false };
@@ -1895,6 +1902,11 @@ impl Spiel {
         let gemalt = std::mem::take(&mut self.pinsel);
         if !zieht && self.modus == Modus::Schau && self.schild_getroffen() {
             return;
+        }
+        if !zieht && matches!(self.modus, Modus::Schau | Modus::Wache | Modus::Posten(_)) && let Some(id) = self.faehnchen_unter_maus() {
+            // Back to the rounds.
+            let _ = self.welt.befehl(Befehl::Wache(vec![id], None));
+            return self.klick("command");
         }
         // A line drawn by hand: a new road, or the glowing one goes on.
         if regeln::strasse::laenge(&gemalt) > 3. {

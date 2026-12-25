@@ -35,11 +35,18 @@ pub struct Truppe {
     funkeln: Gd<Texture2D>,
     /// Where the band sits tonight before it comes, and the place in the rules it was found for.
     feuer: Option<(Ort, Ort)>,
+    faehnchen: HashMap<u32, Faehnchen>,
 }
 /// A purse in the grass and the glint on its coins.
 struct Beutel {
     knoten: Gd<Node3D>,
     glanz: Gd<Sprite3D>,
+}
+/// Where a guard was told to stand.
+struct Faehnchen {
+    knoten: Gd<Node3D>,
+    tuch: Gd<Node3D>,
+    ort: Ort,
 }
 /// Bright in the middle, gone at the rim.
 fn hof() -> Gd<GradientTexture2D> {
@@ -72,7 +79,7 @@ impl Truppe {
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
-        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), feuer: None }
+        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), feuer: None, faehnchen: HashMap::new() }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         self.zeit += dt;
@@ -136,6 +143,56 @@ impl Truppe {
             self.feuer = Some((start.0, feuerstelle(welt, start.0)));
         }
         self.feuer.map(|f| (f.1, start.1))
+    }
+    /// A pennant for each guard who was sent to a place: seen while one gives orders, and as long as the horn blows.
+    pub fn faehnchen(&mut self, welt: &Welt, zeigt: impl Fn(&Mensch) -> bool, dt: f32) {
+        let posten = |id: u32| welt.wer(id).filter(|m| m.tot.is_none() && welt.ist_wache(m) && zeigt(m)).and_then(|m| m.posten);
+        self.faehnchen.retain(|id, f| {
+            let da = posten(*id) == Some(f.ort);
+            if !da {
+                f.knoten.queue_free();
+            }
+            da
+        });
+        for m in &welt.leute {
+            let Some(o) = posten(m.id) else { continue };
+            // Several at one spot stand side by side.
+            let nr = self.faehnchen.iter().filter(|(id, f)| **id != m.id && abstand(f.ort, o) < 0.6).count();
+            let f = self.faehnchen.entry(m.id).or_insert_with(|| {
+                let w = nr as f32 * 2.4;
+                let r = if nr == 0 { 0. } else { 0.5 };
+                let p = [o[0] + r * w.sin(), o[1] + r * w.cos()];
+                let y = if m.hoch >= 1. { welt.gang_y(p) } else { welt.boden_hoehe(p) };
+                let (mut knoten, tuch) = wimpel();
+                knoten.set_position(Vector3::new(p[0], y, p[1]));
+                knoten.set_scale(Vector3::ONE * 0.01);
+                self.wurzel.add_child(&knoten);
+                Faehnchen { knoten, tuch, ort: o }
+            });
+            let s = f.knoten.get_scale().y;
+            if s < 1. {
+                f.knoten.set_scale(Vector3::ONE * (s + 6. * dt.max(0.005)).min(1.));
+            }
+            let t = self.zeit * 2.1 + m.id as f32;
+            f.tuch.set_rotation(Vector3::new(0., 0.7 + 0.3 * (t * 0.6).sin(), 0.05 * (t * 2.3).sin()));
+        }
+    }
+    /// Whose pennant is under the mouse.
+    pub fn faehnchen_bei(&self, k: &Gd<Camera3D>, maus: Vector2) -> Option<u32> {
+        self.faehnchen
+            .iter()
+            .filter_map(|(id, f)| {
+                let p = f.knoten.get_position();
+                if k.is_position_behind(p) {
+                    return None;
+                }
+                let (u, o) = (k.unproject_position(p), k.unproject_position(p + Vector3::UP * 1.9));
+                let t = ((maus - u).dot(o - u) / (o - u).length_squared().max(1.)).clamp(0., 1.);
+                let d = (maus - u.lerp(o, t)).length();
+                (d < ((o - u).length() * 0.3).clamp(12., 40.)).then_some((d, *id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
     }
     fn leuchten(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         let mut quellen: HashMap<u32, Quelle> = HashMap::new();
@@ -243,6 +300,60 @@ fn feuerstelle(welt: &Welt, start: Ort) -> Ort {
         .filter_map(|o| Some((wert(o)?, o)))
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map_or(start, |x| x.1)
+}
+/// A thin pole with a blue pennant, the colours of the guard, about as high as a man.
+fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
+    let farbe = |c: Color| {
+        let mut m = StandardMaterial3D::new_gd();
+        m.set_albedo(c);
+        m.set_roughness(0.9);
+        m.set_cull_mode(base_material_3d::CullMode::DISABLED);
+        m
+    };
+    let mut knoten = Node3D::new_alloc();
+    let mut stock = CylinderMesh::new_gd();
+    (stock.set_top_radius(0.017), stock.set_bottom_radius(0.022), stock.set_height(2.15));
+    stock.set_radial_segments(8);
+    stock.set_material(&farbe(Color::from_rgb(0.42, 0.27, 0.15)));
+    let mut s = MeshInstance3D::new_alloc();
+    s.set_mesh(&stock);
+    s.set_position(Vector3::UP * 0.9);
+    knoten.add_child(&s);
+    let mut knauf = SphereMesh::new_gd();
+    (knauf.set_radius(0.036), knauf.set_height(0.072));
+    (knauf.set_radial_segments(10), knauf.set_rings(5));
+    knauf.set_material(&farbe(Color::from_rgb(0.86, 0.62, 0.2)));
+    let mut kn = MeshInstance3D::new_alloc();
+    kn.set_mesh(&knauf);
+    kn.set_position(Vector3::UP * 1.99);
+    knoten.add_child(&kn);
+    // The cloth: a wedge in soft waves with a light hem, glowing a little so that it is found at night.
+    let mut form = SurfaceTool::new_gd();
+    form.begin(mesh::PrimitiveType::TRIANGLES);
+    let p = |u: f32, v: f32| Vector3::new(0.015 + 0.74 * u, 1.9 - 0.21 * u - 0.42 * v * (1. - u), 0.055 * u * (u * 7.5 + v * 0.8).sin());
+    let n = 9;
+    let blau = |v: f32, u: f32| if !(0.12..0.88).contains(&v) || u > 0.9 { Color::from_rgb(0.9, 0.74, 0.4) } else { Color::from_rgb(0.16, 0.4, 0.78) };
+    for i in 0..n {
+        for (v0, v1) in [(0., 0.12), (0.12, 0.88), (0.88, 1.)] {
+            let (a, b) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+            for (u, v) in [(a, v0), (b, v0), (b, v1), (a, v0), (b, v1), (a, v1)] {
+                form.set_color(blau((v0 + v1) * 0.5, (a + b) * 0.5));
+                form.add_vertex(p(u, v));
+            }
+        }
+    }
+    form.generate_normals();
+    let mut stoff = farbe(Color::WHITE);
+    stoff.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+    stoff.set_feature(base_material_3d::Feature::EMISSION, true);
+    stoff.set_emission(Color::from_rgb(0.05, 0.13, 0.27));
+    let mut tuch = MeshInstance3D::new_alloc();
+    if let Some(m) = form.commit() {
+        tuch.set_mesh(&m);
+    }
+    tuch.set_material_override(&stoff);
+    knoten.add_child(&tuch);
+    (knoten, tuch.upcast())
 }
 /// A star of light with four thin rays.
 fn funkeln() -> Gd<Texture2D> {
