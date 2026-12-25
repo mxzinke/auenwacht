@@ -458,3 +458,18 @@ fn was_nicht_stehen_darf_spriesst_nicht() {
     assert!(w.tag() == 1);
     assert_eq!(w.land.baeume.len(), Welt::laden(&w.speichern()).unwrap().land.baeume.len());
 }
+
+/// Planning the main street takes many times longer than a step may: the order only starts it, a branch comes with every step.
+#[test]
+fn ein_strassenbefehl_plant_nicht_alles_auf_einmal() {
+    let mut w = morgens(9.);
+    w.offen = wunsch::REIHE.len() - 1;
+    let alt = w.hauptstrasse().to_vec();
+    w.stelle_hin(Art::Marktplatz, platz(&w, Art::Marktplatz), 0.);
+    w.befehl(Befehl::Strasse { zuege: alt[..1].to_vec(), decke: Decke::Kies }).unwrap();
+    assert_eq!(w.hauptstrasse(), &alt[..]);
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    (0..5).for_each(|_| (w.schritt(), neu.schritt()).0);
+    assert_ne!(w.hauptstrasse(), &alt[..]);
+    assert_eq!(w.hauptstrasse(), neu.hauptstrasse());
+}

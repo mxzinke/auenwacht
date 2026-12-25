@@ -389,6 +389,9 @@ pub struct Welt {
     /// The main street as it should run, and how much of it is firm.
     #[serde(default)]
     pub(crate) hauptweg: (Vec<Vec<Ort>>, f32),
+    /// The next one while it is being planned: the branch that is due, and those there are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) hauptplan: Option<(u8, Vec<Vec<Ort>>)>,
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -658,6 +661,7 @@ impl Welt {
             ufer: (0, vec![]),
             bruecken: vec![],
             hauptweg: Default::default(),
+            hauptplan: None,
             baenke: None,
             stuempfe: vec![],
             verplant: Default::default(),
@@ -1186,16 +1190,16 @@ impl Welt {
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
-                self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
-            } else {
-                self.karte.auffrischen(&self.land);
-            }
                 // What lay on a stage that is gone now lies ashore.
                 for i in 0..self.dinge.len() {
                     if self.land.nass(self.dinge[i].ort) {
                         self.dinge[i].ort = self.legeplatz(self.dinge[i].ort);
                     }
                 }
+                self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
+            } else {
+                self.karte.auffrischen(&self.land);
+            }
         }
         // Whoever asks looks whether it still fits; here it only makes room for a new one.
         if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
@@ -1239,6 +1243,7 @@ impl Welt {
         let stunde = self.stunde();
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
+        self.hauptweg_weiter();
         let buehne = self.buehne();
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
@@ -1335,17 +1340,17 @@ impl Welt {
                 let mut z = self.zufall.clone();
                 self.land.ein_tag(&mut z, &self.bauten);
                 self.zufall = z;
+                // What has sprouted where no tree may stand goes at once, not only when the save is loaded.
+                self.stuempfe_weg();
+                self.lager_lichten();
                 self.verderben();
                 self.felder_wachsen();
             }
             5 => self.arbeitspforte(),
             11 | 17 => self.arbeitspforte(),
-                // What has sprouted where no tree may stand goes at once, not only when the save is loaded.
-                self.stuempfe_weg();
-                self.lager_lichten();
-            // Before the ranks are judged.
-            16 => {
-                self.hauptweg_neu();
+            // Before the ranks are judged at four.
+            15 => {
+                self.hauptweg_planen();
                 self.bruecken_neu();
             }
             20..=23 => self.abendessen(h),
