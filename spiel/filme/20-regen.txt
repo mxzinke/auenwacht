@@ -3,9 +3,9 @@ ohne
 still
 uhr 2 5 1
 lauf 95
-blick 5 -61 272 12.5 0.27
+blick 3.6 -61 95 10.5 0.32
 warte 40
 los
-fahrt 9 9 -61.2 262 10 0.24
+fahrt 9 4.4 -61 92 9 0.29
 warte 165
 ende

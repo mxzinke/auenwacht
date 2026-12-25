@@ -2150,6 +2150,12 @@ impl Spiel {
         let p = profil::teil("Zeichen Halten");
         t.haeuser.halte(welt, halten);
         drop(p);
+        // Here they strike: send the guard here.
+        if let Some(o) = welt.brennpunkt().filter(|&o| t.tafel.wurzel.get_modulate().a > 0.5 && welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1)) {
+            for (r, breit, a) in [(4.4 + 0.5 * puls, 0.16, 0.8), (5.4 + 0.9 * puls, 0.08, 0.4)] {
+                t.zeichen.ring(welt, o, r, breit, Color::from_rgba(0.8, 0.04, 0.02, a));
+            }
+        }
         if let Some((w, noch)) = self.kette {
             let matt = noch.min(1.);
             for b in welt.bauten.iter().filter(|b| b.fertig()) {
@@ -2315,9 +2321,27 @@ impl Spiel {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
             setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
         }
+        // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
+        let mut alarm = None;
+        if let Some(o) = self.welt.brennpunkt() {
+            let p = Vector3::new(o[0], self.welt.land.y(o) + 7., o[1]);
+            let mitte = gross / 2.;
+            let mut q = k.unproject_position(p);
+            if k.is_position_behind(p) {
+                q = mitte - (q - mitte).normalized_or_zero() * gross.x;
+            }
+            // Room for the bars above and below and the messages on the right.
+            let (oben, unten) = (Vector2::new(60., 210.), gross - Vector2::new(330., 130.));
+            let m = (oben + unten) / 2.;
+            let d = q - m;
+            let halb = (unten - oben) / 2.;
+            let zu = (d.x.abs() / halb.x).max(d.y.abs() / halb.y).max(1.);
+            alarm = Some(m + d / zu);
+        }
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
+        t.tafel.warnen(alarm);
     }
     /// erzaehler, zweiter, nochmal, a number, a posture, a cart, a trade, a role, or whoever carries this ware.
     fn wen(&self, wort: &str) -> Option<u32> {
@@ -2831,6 +2855,9 @@ impl Spiel {
                     b.lager[Ware::Waffen] = 4;
                 }
                 self.welt.ueberfall([o[0], o[1] - z(4)], z(3) as u16);
+                // Whoever has had enough goes home, and does not vanish on the square.
+                let fern = self.welt.eingang();
+                self.welt.banden.last_mut().unwrap().start = fern;
                 let mut k = 0;
                 for m in self.welt.leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
                     k += 1;
@@ -2843,6 +2870,11 @@ impl Spiel {
                     m.pfad.clear();
                     m.posten = Some(o);
                 }
+                return;
+            }
+            // ueberfall X Z N: a raid from there, and nobody is put anywhere.
+            "ueberfall" => {
+                self.welt.ueberfall([z(1), z(2)], z(3) as u16);
                 return;
             }
             "zuzug" => {

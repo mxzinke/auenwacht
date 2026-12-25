@@ -1147,31 +1147,21 @@ impl Tiere {
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
-            // At his stall the trader lets go of the rope, so the beast is not breathing down his neck.
-            let laesst = welt.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
-            if l > STRICK && !m.wagen_steht() && !laesst {
-                // It catches up at a brisk walk; only out of sight it may be far behind.
-                let k = if l > 9. { l - STRICK } else { (l - STRICK).min(2.6 * dt * tempo) } / l;
-                t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
+            // Where it goes the rules say, they know every fence. Here it only gets there smoothly.
+            if let Some([o, _]) = m.zug {
+                let z = [o[0] - t.ort[0], o[1] - t.ort[1]];
+                let weit = z[0].hypot(z[1]);
+                if weit > 9. {
+                    t.ort = o;
+                } else if weit > 0.004 {
+                    let k = (8. * dt * tempo).min(4. * dt * tempo / weit).min(1.);
+                    t.ort = [t.ort[0] + z[0] * k, t.ort[1] + z[1] * k];
+                }
+            }
+            if l > STRICK * 0.9 && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-                t.blick += dreh * 0.12;
-            }
-            // The short way of the rope leads through the corner post: head and shoulders swing out to the nearest side.
-            for vorn in [1.35, 0.4] {
-                let p = [t.ort[0] + vorn * t.blick.sin(), t.ort[1] + vorn * t.blick.cos()];
-                for b in welt.bauten.iter().filter(|b| (!b.art.offen() && !b.art.wehr() || matches!(b.art, Art::Saege | Art::Holzfaeller)) && b.drin(p, 0.42)) {
-                    let (s, c) = b.dreh.sin_cos();
-                    let d = [p[0] - b.ort[0], p[1] - b.ort[1]];
-                    let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
-                    let tief = [0, 1].map(|i| b.mass()[i] / 2. + 0.42 - q[i].abs());
-                    let k = (tief[1] < tief[0]) as usize;
-                    if tief[k] < 1.6 {
-                        let w = tief[k].min(1.4 * dt * tempo) * q[k].signum();
-                        let v = if k == 0 { [w * c, -w * s] } else { [w * s, w * c] };
-                        t.ort = [t.ort[0] + v[0], t.ort[1] + v[1]];
-                    }
-                }
+                t.blick += dreh * (7. * dt * tempo).min(1.);
             }
             let weg = abstand(vorher, t.ort);
             let geht = weg > 0.00001;

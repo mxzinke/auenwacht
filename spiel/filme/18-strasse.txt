@@ -3,13 +3,13 @@ film
 still
 uhr 1 10 1
 zeiger 1000 560
-blick -41.5 7 22 40 1.1
+blick -42.8 9.6 110 27 0.76
 warte 30
 los
 warte 18
-welt -49.2 2
+welt -49.2 0.5
 warte 26
-malt -49.2 6.5 -47 10.4 -41.1 13.1 -36.4 14.6 -33.5 14.7
+malt -49.2 3.6 -49.2 6.5 -47 10.4 -41.1 13.1 -38 14.1
 warte 18
 knopf Pflaster
 warte 12
