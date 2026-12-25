@@ -4,7 +4,7 @@ use crate::{
     stoff,
     wald::{ort, satz},
 };
-use godot::{classes::MultiMesh, prelude::*};
+use godot::{classes::{ImageTexture, MultiMesh}, prelude::*};
 use regeln::{Welt, Zufall};
 
 pub struct Luft {
@@ -20,7 +20,13 @@ pub struct Luft {
 }
 
 fn teilchen(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize) -> Gd<MultiMesh> {
+    schwebend(eltern, art, anzahl, None)
+}
+fn schwebend(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize, daecher: Option<&Gd<ImageTexture>>) -> Gd<MultiMesh> {
     let mut m = stoff("luft", &["windbild"]);
+    if let Some(d) = daecher {
+        m.set_shader_parameter("ufer", &d.to_variant());
+    }
     m.set_shader_parameter("art", &art.to_variant());
     let mut n = Netz::default();
     for (u, v) in [(0., 0.), (1., 0.), (1., 1.), (0., 1.)] {
@@ -33,8 +39,8 @@ fn teilchen(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize) -> Gd<MultiMesh> {
     mm
 }
 impl Luft {
-    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
-        let mut schauer = teilchen(eltern, 0, 8300);
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt, daecher: &Gd<ImageTexture>) -> Self {
+        let mut schauer = schwebend(eltern, 0, 8300, Some(daecher));
         let mut z = Zufall(0xb614e1d53);
         for i in 0..8300 {
             let breite = if i % 3 == 0 { 14. } else { 45. };

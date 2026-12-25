@@ -64,7 +64,7 @@ impl Landschaft {
         let mut boden = boden::Boden::neu(&mut gruppe("Boden"), welt);
         let wald = wald::Wald::neu(&mut gruppe("Wald"), welt);
         let kraut = kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden);
-        Self { luft: luft::Luft::neu(eltern, welt), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
+        Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
         let p = profil::teil("Land ebnen");

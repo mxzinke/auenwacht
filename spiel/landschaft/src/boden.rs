@@ -298,6 +298,10 @@ impl Boden {
             self.eis.set_shader_parameter("bahn", &Vector4::new(an[0], an[1], aus[0], aus[1]).to_variant());
         }
     }
+    /// Ground, eaves and ridges by the metre: the lake mirrors them, and the rain ends on them.
+    pub fn daecher(&self) -> &Gd<ImageTexture> {
+        &self.ufer
+    }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
         m.set_shader_parameter("garten", &self.garten.to_variant());
