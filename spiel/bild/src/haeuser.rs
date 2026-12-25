@@ -139,6 +139,9 @@ impl Rohform {
             }
             _ => {
                 let (art, los) = (zart(art).unwrap(), saat % 8 * 7919 + art as u64);
+                if matches!(art, zimmerei::Art::Acker | zimmerei::Art::Weide) {
+                    return Self::aus(zimmerei::baue_ohne(art, los, (saat >> 8) as u32), weg);
+                }
                 let mut bau = zimmerei::baue(art, los);
                 bau.schmiege(schmal(saat >> 8));
                 bau
@@ -185,7 +188,7 @@ pub struct Haeuser {
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
-    /// Where everything stands, whose roof has to be narrower for a neighbour.
+    /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
     eng: (u64, HashMap<u32, u64>),
 }
 /// Overhangs of a roof in steps of ten centimetres, one byte for each side, 0 where nothing limits it.
@@ -359,7 +362,7 @@ impl Haeuser {
         }
     }
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
-    /// Above the lowest byte the seed carries how far its roof may reach, see `packe`.
+    /// Above the lowest byte the seed carries how far its roof may reach, see `packe`, or the stretches of fence a field leaves out.
     fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
         let saat = if art == Art::Burg { saat } else { saat % 8 + (saat >> 8 << 8) };
         let k = (art, saat);
@@ -465,7 +468,7 @@ impl Haeuser {
         let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64);
         if self.eng.0 != orte {
             let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
-            self.eng = (orte, daecher.collect());
+            self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
         }
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
@@ -697,6 +700,15 @@ impl Haeuser {
                     if m.get_transform() != t {
                         m.set_transform(t);
                     }
+                }
+            } else if b.art == Art::Weide && !h.raeder.is_empty() {
+                // Shut, or the sheep would be gone. It swings in before whoever comes.
+                let tor = b.welt([0., b.art.plan().mass[1] / 2.]);
+                let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
+                h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);
+                let t = h.auf * h.auf * (3. - 2. * h.auf);
+                for ((m, _), s) in h.raeder.iter_mut().zip([1., -1.]) {
+                    m.set_rotation(Vector3::new(0., s * 1.5 * t, 0.));
                 }
             } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };

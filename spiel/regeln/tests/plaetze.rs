@@ -507,3 +507,17 @@ fn daecher_bleiben_auseinander() {
         }
     }
 }
+/// Two fields side by side share one fence, and the gate stays.
+#[test]
+fn zwei_felder_ein_zaun() {
+    let mut w = Welt::neu(3);
+    let o = w.bauten[0].ort;
+    let a = w.stelle_hin(Art::Acker, [o[0] + 40., o[1]], 0.);
+    let b = w.stelle_hin(Art::Acker, [o[0] + 52.5, o[1]], 0.);
+    let ohne = w.doppelte_zaeune();
+    assert_eq!(ohne.len(), 1, "{ohne:?}");
+    // The right side of the left one or the left side of the right one, all eight stretches.
+    assert!(ohne.get(&a) == Some(&(0xff << 20)) || ohne.get(&b) == Some(&(0xff << 12)), "{ohne:?}");
+    w.bauten.retain(|x| x.id != a);
+    assert!(w.doppelte_zaeune().is_empty());
+}

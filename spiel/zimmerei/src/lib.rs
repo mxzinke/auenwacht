@@ -166,6 +166,8 @@ pub struct Bau {
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
     pub stufen: Vec<(f32, &'static str)>,
+    /// Stretches of fence left out, see `baue_ohne`.
+    pub ohne: u32,
 }
 
 /// Stages above four use the city castle.
@@ -174,6 +176,11 @@ pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
 }
 
 pub fn baue(art: Art, saat: u64) -> Bau {
+    baue_ohne(art, saat, 0)
+}
+/// A field or a meadow without the stretches of fence that are set in `ohne`, counted front, back, left, right.
+/// Where two of them touch one fence is enough.
+pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
         Tor => (5f32, 2.4f32),
@@ -210,6 +217,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
         Burg => (26., 26.),
     };
     modell([b, t], zufall, |w, bau| {
+        bau.ohne = ohne;
         if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
         {
             platz::sockel(w, art, b, t);
@@ -242,6 +250,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             blatt: None,
             treppe: None,
             plaetze: vec![],
+            ohne: 0,
             lichter: vec![],
             rauch: vec![],
             stufen: vec![

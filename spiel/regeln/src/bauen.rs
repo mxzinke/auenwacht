@@ -616,6 +616,52 @@ impl Welt {
         }
         eng
     }
+    /// Where two fields touch, one fence is enough: the stretches each of them leaves out, one bit for each,
+    /// front, back, left, right, in the order the carpenter puts them up. A meadow keeps its own, for the sheep's sake.
+    pub fn doppelte_zaeune(&self) -> std::collections::HashMap<u32, u32> {
+        // Middle of each stretch and where it looks out. The gate is in the middle of the front.
+        let felder = |b: &Bau| {
+            let [m, t] = b.mass();
+            let mut alle: Vec<(Ort, Ort, bool)> = vec![];
+            for (l, d, u) in [(m, t, [1f32, 0f32]), (m, t, [-1., 0.]), (t, m, [0., 1.]), (t, m, [0., -1.])] {
+                let (n, aus) = ((l / 2.) as i32, [-u[1], u[0]]);
+                for i in 0..n {
+                    let a = (l - 0.156) / n as f32 * (i as f32 + 0.5 - n as f32 / 2.);
+                    let ort = [aus[0] * (d / 2. - 0.078) + u[0] * a, aus[1] * (d / 2. - 0.078) + u[1] * a];
+                    alle.push((ort, aus, u[0] == 1. && (i == n / 2 || i == n / 2 - 1)));
+                }
+            }
+            alle
+        };
+        let zaun: Vec<&Bau> = self.bauten.iter().filter(|b| matches!(b.art, Acker | Weide)).collect();
+        let mut ohne = std::collections::HashMap::new();
+        for a in &zaun {
+            // Only a finished fence can stand in for another.
+            let nachbarn: Vec<&&Bau> = zaun.iter().filter(|b| b.fertig() && (b.art == Weide, a.id) > (a.art == Weide, b.id) && abstand(a.ort, b.ort) < 24.).collect();
+            let mut weg = 0;
+            for (k, (p, aus, tor)) in felder(a).into_iter().enumerate() {
+                let (s, c) = a.dreh.sin_cos();
+                let welt = |v: Ort| [v[0] * c + v[1] * s, v[1] * c - v[0] * s];
+                let (q, blick) = (welt(p), welt(aus));
+                let q = [a.ort[0] + q[0], a.ort[1] + q[1]];
+                let steht = nachbarn.iter().any(|b| {
+                    let (s, c) = b.dreh.sin_cos();
+                    let hin = |v: Ort| [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
+                    let (r, blick) = (hin([q[0] - b.ort[0], q[1] - b.ort[1]]), hin(blick));
+                    felder(b).into_iter().any(|(f, aus, tor)| {
+                        let (x, z) = (r[0] - f[0], r[1] - f[1]);
+                        let (quer, laengs) = (x * aus[0] + z * aus[1], x * aus[1] - z * aus[0]);
+                        !tor && aus[0] * blick[0] + aus[1] * blick[1] < -0.95 && (-0.3..1.1).contains(&quer) && laengs.abs() < 1.05
+                    })
+                });
+                weg |= u32::from(!tor && steht) << k;
+            }
+            if weg != 0 {
+                ohne.insert(a.id, weg);
+            }
+        }
+        ohne
+    }
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
         let platz = b.stapel(w)?;
