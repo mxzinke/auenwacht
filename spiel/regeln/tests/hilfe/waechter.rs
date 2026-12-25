@@ -2,7 +2,7 @@
 use super::griffe::Griffe;
 use regeln::{
     Art::*,
-    bauen::{Betrieb, Weise},
+    bauen::{Betrieb, Nein, Weise},
     leute::{Fuhre, Rolle, Tun, Wirkung},
     welt::Stelle,
     *,
@@ -41,6 +41,8 @@ pub struct Waechter {
     /// Walls that have stood for a while: ends.
     mauern: Vec<(u32, Ort, Ort)>,
     verweise: HashMap<String, u8>,
+    /// Since when there has been no trunk and no stone anywhere.
+    ohne: [f64; 2],
     n: u64,
 }
 const HALBER_TAG: f64 = TAG as f64 / 2.;
@@ -57,7 +59,7 @@ fn was(b: &Bau) -> String {
 }
 impl Waechter {
     pub fn neu(w: &Welt) -> Self {
-        Self { griffe: Griffe::neu(w), leute: HashMap::new(), bauten: HashMap::new(), mauern: vec![], verweise: HashMap::new(), n: 0 }
+        Self { griffe: Griffe::neu(w), leute: HashMap::new(), bauten: HashMap::new(), mauern: vec![], verweise: HashMap::new(), ohne: [w.zeit; 2], n: 0 }
     }
     /// An order may lay goods down at once: the count begins anew.
     pub fn befohlen(&mut self, w: &Welt) {
@@ -77,7 +79,31 @@ impl Waechter {
         if self.n % 10 == 5 {
             self.verweise(w, &mut aus);
         }
+        if self.n % 1000 == 7 {
+            self.sackgasse(w, &mut aus);
+        }
         aus
+    }
+    /// What everything else is built of must be there or to be had: from a trunk of their own, or from rock with room for a quarry.
+    fn sackgasse(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
+        for (k, g) in [Ware::Stamm, Ware::Stein].into_iter().enumerate() {
+            let da = w.bauten.iter().any(|b| b.lager[g] > 0) || w.dinge.iter().any(|d| d.ware == g) || w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == g));
+            if da || w.alarm() || w.dorf().filter(|m| m.tauglich()).count() < 3 {
+                self.ohne[k] = w.zeit;
+            }
+        }
+        let tage = |k: usize| (w.zeit - self.ohne[k]) / TAG as f64;
+        if tage(0) > 2. {
+            let huetten = w.bauten.iter().filter(|b| b.art == Holzfaeller).map(was).collect::<Vec<_>>();
+            aus.push(("Sackgasse: seit zwei Tagen kein Stamm".into(), format!("{huetten:?}")));
+        }
+        let bruch = w.bauten.iter().any(|b| b.art == Steinbruch && !b.abriss);
+        if tage(1) > 0. && !bruch && self.n % 10000 == 7 {
+            let geht = |o: Ort| (0..8).any(|k| matches!(w.pruefe(Steinbruch, o, k as f32 * 0.785), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)));
+            if !(-60..60).any(|x| (-60..60).any(|z| geht([x as f32 * 2., z as f32 * 2.]))) {
+                aus.push(("Sackgasse: kein Stein und kein Platz für einen Bruch".into(), format!("{} Häuser", w.bauten.len())));
+            }
+        }
     }
     fn gaenge(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
         let halb = self.n % 5 == 0;
@@ -99,7 +125,8 @@ impl Waechter {
             let hier = (frei && m.hoch <= 0.).then_some(m.ort);
             if let (Some(p), Some(q)) = (g.halb, hier)
                 && abstand(p, q) < 2.
-                && let Some(x) = self.mauern.iter().find(|x| kreuzt(p, q, x.1, x.2))
+                // Round the very end of a piece half a foot is none.
+                && let Some(x) = self.mauern.iter().find(|x| kreuzt(p, q, x.1, x.2) && [x.1, x.2].iter().all(|&e| abstand(e, p).min(abstand(e, q)) > 0.5))
             {
                 aus.push(("läuft durch die Mauer".into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
             }
@@ -117,7 +144,7 @@ impl Waechter {
         let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| w.zeit - r.fertig > s || r.fertig == f64::MAX && w.zeit - r.da > 60. + s);
         self.mauern = w.bauten.iter().filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 15.)).filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b))).collect();
         for d in &w.dinge {
-            if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. {
+            if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. && !w.bauten.iter().any(|b| b.art == Fischer && b.drin(d.ort, 0.)) {
                 aus.push(("Ware im Wasser".into(), format!("{:?} {:.1?}", d.ware, d.ort)));
             }
             let platz = w.bauten.iter().any(|b| b.fertig() && b.art.lager() && b.frei() > 30);
@@ -132,7 +159,8 @@ impl Waechter {
             }
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
             // Through a wall or over a door step is short; through a house takes its time.
-            let haus = w.bauten.iter().find(|b| b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
+            let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_))));
+            let haus = w.bauten.iter().find(|b| !baut && b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {
                 aus.push(("läuft durch ein Haus".into(), format!("{} | {}", haus.map(was).unwrap(), wer(m))));

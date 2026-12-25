@@ -3,7 +3,8 @@
 //!   NUR=WORD        only finds with this word
 //! … --example jagd -- wieder "SAAT VORLAUF REICH SPIELER SCHRITTE TATEN"   the same run again, every order in words
 //! … --example jagd -- sieh "…" STEP MENSCH…       these people step by step around it
-//!   WEIT=n steps before and after (40)    JEDE=n only every nth    WO=x,y  also who is or wants to go within 3 m of it
+//!   Instead of the line in quotes also the bare number of the run, with the same VORLAUF and TAGE=days (2)
+//!   WEIT=n steps before and after (40)    JEDE=n only every nth    WO=x,y  also who is or wants to go within 3 m of it, and once what stands there
 #[path = "../tests/hilfe/jagd.rs"]
 #[allow(dead_code)]
 mod jagd;
@@ -17,7 +18,8 @@ fn main() {
     let umgebung = |k: &str| std::env::var(k).ok();
     jagd::leise();
     if a.first().is_some_and(|x| x == "wieder" || x == "sieh") {
-        let l: Lauf = a[1].parse().unwrap();
+        let vorlauf: Vec<u32> = umgebung("VORLAUF").unwrap_or("0,6,20".into()).split(',').filter_map(|x| x.parse().ok()).collect();
+        let l: Lauf = a[1].parse().ok().or_else(|| Some(Lauf::neu(a[1].parse().ok()?, &vorlauf, umgebung("TAGE").and_then(|t| t.parse().ok()).unwrap_or(2.)))).expect("Lauf");
         let mitte: u32 = a.get(2).and_then(|x| x.parse().ok()).unwrap_or(0);
         let wer: Vec<u32> = a.iter().skip(3).filter_map(|x| x.parse().ok()).collect();
         let weit: u32 = umgebung("WEIT").and_then(|x| x.parse().ok()).unwrap_or(40);
@@ -30,7 +32,10 @@ fn main() {
                 for m in w.leute.iter().filter(|m| wer.contains(&m.id) || m.drin.is_none() && hier(m.ort) || will(m)) {
                     println!("{k:>6} {:5.2} h {} {:?} {:.2?} blick {:.2} seit {:.1} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} pfad {:.1?} stau {} plan {:.1?}", w.stunde(), m.name, m.haltung, m.ort, m.blick, m.seit, m.hoch, m.drin, m.arbeit, m.traegt, m.pfad.iter().rev().take(3).collect::<Vec<_>>(), m.stau, m.plan.iter().take(5).collect::<Vec<_>>());
                 }
-                for b in w.bauten.iter().filter(|b| wer.contains(&b.id)) {
+                if k == mitte && wo.len() == 2 {
+                    println!("{k:>6} ringsum {:?}", w.land.umstand([wo[0], wo[1]]));
+                }
+                for b in w.bauten.iter().filter(|b| wer.contains(&b.id) || k == mitte && wo.len() == 2 && b.drin([wo[0], wo[1]], 4.)) {
                     println!("{k:>6} {:5.2} h {:?} {:.1?} dreh {:.2} fertig {:.3} abriss {} an {:?} lager {:?} {:?} ruhe {:.0} betrieb {:?}", w.stunde(), b.art, b.ort, b.dreh, b.fortschritt, b.abriss, b.an, b.lager.paare().collect::<Vec<_>>(), w.lage(b.id), b.ruhe, b.betrieb);
                 }
             }
@@ -69,7 +74,7 @@ fn main() {
         for (art, (s, was)) in funde.into_iter().filter(|f| f.0.contains(&nur)) {
             let mut alle = alle.lock().unwrap();
             let da = alle.entry(art.clone()).or_default();
-            if da.is_empty() {
+            if da.len() < 6 {
                 println!("Lauf {} Schritt {s} {art}: {}", ab + k, was.chars().take(300).collect::<String>());
             }
             da.push((l.clone(), s, was));
