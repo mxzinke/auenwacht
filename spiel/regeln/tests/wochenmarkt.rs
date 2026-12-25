@@ -6,9 +6,9 @@ use regeln::{Art::Marktplatz, *};
 
 #[test]
 fn am_markttag_wird_gekauft_geschaut_und_geredet() {
-    // The valleys know nothing of each other, so each has a thread of its own.
-    // In the second and the fifth valley sixty days bring no market.
-    let taeler = [1, 3, 4, 6].into_iter();
+    // The valleys know nothing of each other, so each has a thread of its own. From one to the next it is 15 to 58 purchases
+    // for a hundred families: three of them say little.
+    let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(7);
     let faeden: Vec<_> = taeler.map(|saat| std::thread::spawn(move || sechzig_tage(saat))).collect();
     let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt, mut eigen) = (vec![], 0, 0, vec![], 0, 0, vec![]);
     for f in faeden {
