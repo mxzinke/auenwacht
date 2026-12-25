@@ -66,7 +66,7 @@ impl Beobachter {
                 (e.alt, e.steht) = (None, [None; 2]);
                 continue;
             };
-            let geht = g.nah && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.2;
+            let geht = g.nah && (matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.2 || m.gegner.is_some() && m.hoch <= 0.);
             for k in 0..2 {
                 let hoch = g.zehen[k].y - g.ort.y;
                 if geht {

@@ -3,6 +3,8 @@
 mod gefecht;
 #[path = "blick.rs"]
 mod blick;
+#[path = "duell.rs"]
+mod duell;
 use crate::standfuss::Standfuss;
 use crate::formen::{lade, sicht};
 use crate::blickfeld::Blickfeld;
@@ -77,6 +79,7 @@ struct Figur {
     kerbe: Option<Gd<Decal>>,
     tanz: Vector3,
     dreh: f32,
+    versatz: duell::Versatz,
     wechselzeit: f32,
     blende: f32,
     /// Height of the fallen above the ground, before and now.
@@ -293,6 +296,7 @@ pub struct Leute {
     /// How far the horn has woken everybody, 0 to 1.
     alarm: f32,
     blicke: blick::Blicke,
+    kreise: HashMap<(u32, u32), duell::Kreis>,
 }
 /// One figure each of man, woman and child, with only its own movements.
 fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
@@ -498,7 +502,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default() }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new() }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -639,6 +643,7 @@ impl Leute {
             nebenzeit: 1.,
             kerbe: None,
             tanz: Vector3::ZERO,
+            versatz: Default::default(),
             dreh: 0.,
             wechselzeit: 1.,
             blende: 0.,
@@ -806,6 +811,7 @@ impl Leute {
         }
         let auge = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map_or(Vector3::ZERO, |k| k.get_global_position());
         let paare = tanzpaare(welt);
+        self.duelle(welt, anteil, dt * tempo);
         let traeger = welt.lasttraeger();
         self.traegt = [None; 2];
         // On the first day of winter the whole village wants its cape: one after the other.
@@ -954,6 +960,11 @@ impl Leute {
                 }
                 p += f.tanz;
                 blick += f.dreh;
+            }
+            if f.versatz.ort != Vector3::ZERO || f.versatz.dreh != 0. {
+                let v = f.versatz.ort;
+                p += v + Vector3::UP * if m.hoch > 0. { 0. } else { duell::stufe(welt, m.ort, v) };
+                blick += f.versatz.dreh;
             }
             if m.tot.is_some() {
                 gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick);
@@ -1349,9 +1360,12 @@ impl Leute {
                     m.haltung,
                     Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Reden | Haltung::Zeigen | Haltung::Lachen | Haltung::Winken | Haltung::Rufen | Haltung::Staunen | Haltung::Strecken | Haltung::Verkaufen | Haltung::Kaufen
                 );
+                // In a fight the body moves freely and the feet follow, with long quick steps.
+                let ficht = m.hoch <= 0. && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) && (m.gegner.is_some() || f.versatz.ort != Vector3::ZERO);
                 let mut b = f.fuesse.bind_mut();
-                b.an = steht && f.seit > 0.1 && oben == Oben::Nein && !wand && neigt == 0. && m.gegner.is_none() && m.tot.is_none() && paarplatz.is_none();
+                b.an = (steht && f.seit > 0.1 && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
                 b.geht = geht;
+                b.ficht = ficht;
                 b.dt = dt * tempo;
             }
             if let Some(k) = laedt {
