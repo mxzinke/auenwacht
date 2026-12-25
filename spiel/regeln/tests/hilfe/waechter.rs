@@ -1,0 +1,323 @@
+//! Looks at the village after every step: what must never be, whatever the player orders.
+use super::griffe::Griffe;
+use regeln::{
+    Art::*,
+    bauen::{Betrieb, Weise},
+    leute::{Fuhre, Rolle, Tun, Wirkung},
+    welt::Stelle,
+    *,
+};
+use std::collections::{HashMap, HashSet};
+
+#[derive(Default)]
+struct Gang {
+    ort: Ort,
+    draussen: bool,
+    halb: Option<Ort>,
+    /// Where somebody has kept to, since when, and how far the feet have gone meanwhile.
+    anker: Ort,
+    seit: f64,
+    lauf: f32,
+    ziel: Ort,
+    ziel_seit: f64,
+    im_haus: u8,
+    nass: u8,
+    da: f64,
+}
+#[derive(Default)]
+struct Ruhe {
+    da: f64,
+    fertig: f64,
+    /// Working seconds without a hand's turn although there is something to do.
+    still: f32,
+    leer: f32,
+    zeichen: (u32, u16),
+}
+type Fund = (String, String);
+pub struct Waechter {
+    griffe: Griffe,
+    leute: HashMap<u32, Gang>,
+    bauten: HashMap<u32, Ruhe>,
+    /// Walls that have stood for a while: ends.
+    mauern: Vec<(u32, Ort, Ort)>,
+    verweise: HashMap<String, u8>,
+    n: u64,
+}
+const HALBER_TAG: f64 = TAG as f64 / 2.;
+
+fn kreuzt(p: Ort, q: Ort, a: Ort, b: Ort) -> bool {
+    let k = |a: Ort, b: Ort, c: Ort| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    k(a, b, p) * k(a, b, q) < 0. && k(p, q, a) * k(p, q, b) < 0.
+}
+fn wer(m: &Mensch) -> String {
+    format!("{} {} {:?} {:?} {:.1?} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} fuhre {:?} pfad {:.1?} stau {} plan {:.1?}", m.id, m.name, m.rolle, m.haltung, m.ort, m.hoch, m.drin, m.arbeit, m.traegt, m.fuhre, m.pfad.last(), m.stau, m.plan.iter().take(4).collect::<Vec<_>>())
+}
+fn was(b: &Bau) -> String {
+    format!("{} {} {:.1?} fertig {:.2} abriss {} lager {:?} ruhe {:.0}", b.id, b.art.name(), b.ort, b.fortschritt, b.abriss, b.lager.paare().collect::<Vec<_>>(), b.ruhe)
+}
+impl Waechter {
+    pub fn neu(w: &Welt) -> Self {
+        Self { griffe: Griffe::neu(w), leute: HashMap::new(), bauten: HashMap::new(), mauern: vec![], verweise: HashMap::new(), n: 0 }
+    }
+    /// An order may lay goods down at once: the count begins anew.
+    pub fn befohlen(&mut self, w: &Welt) {
+        self.griffe = Griffe::neu(w);
+    }
+    pub fn schritt(&mut self, w: &Welt) -> Vec<Fund> {
+        self.n += 1;
+        let mut aus: Vec<Fund> = vec![];
+        if let Err(e) = w.bilanz() {
+            aus.push(("Bilanz".into(), e));
+        }
+        aus.extend(self.griffe.schritt(w).into_iter().map(|z| ("Ware springt".into(), z)));
+        self.gaenge(w, &mut aus);
+        if self.n % 10 == 0 {
+            self.sekunde(w, &mut aus);
+        }
+        if self.n % 10 == 5 {
+            self.verweise(w, &mut aus);
+        }
+        aus
+    }
+    fn gaenge(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
+        let halb = self.n % 5 == 0;
+        for m in &w.leute {
+            let g = self.leute.entry(m.id).or_insert(Gang { ort: m.ort, anker: m.ort, seit: w.zeit, da: w.zeit, ..Default::default() });
+            let frei = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.bahre.is_none();
+            let d = abstand(g.ort, m.ort);
+            if !(m.ort[0].is_finite() && m.ort[1].is_finite()) {
+                aus.push(("Ort ist keine Zahl".into(), wer(m)));
+            }
+            if frei && g.draussen && d > 0.8 {
+                aus.push(("Mensch springt".into(), format!("{d:.2} m von {:.1?}: {}", g.ort, wer(m))));
+            }
+            g.lauf += d;
+            (g.ort, g.draussen) = (m.ort, frei);
+            if !halb {
+                continue;
+            }
+            let hier = (frei && m.hoch <= 0.).then_some(m.ort);
+            if let (Some(p), Some(q)) = (g.halb, hier)
+                && abstand(p, q) < 2.
+                && let Some(x) = self.mauern.iter().find(|x| kreuzt(p, q, x.1, x.2))
+            {
+                aus.push(("läuft durch die Mauer".into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
+            }
+            g.halb = hier;
+        }
+    }
+    fn sekunde(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
+        let lebt: HashSet<u32> = w.leute.iter().map(|m| m.id).collect();
+        self.leute.retain(|id, _| lebt.contains(id));
+        self.bauten.retain(|id, _| w.bau(*id).is_some());
+        for b in &w.bauten {
+            let r = self.bauten.entry(b.id).or_insert(Ruhe { da: w.zeit, fertig: f64::MAX, ..Default::default() });
+            r.fertig = if b.fertig() { r.fertig.min(w.zeit) } else { f64::MAX };
+        }
+        let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| w.zeit - r.fertig > s || r.fertig == f64::MAX && w.zeit - r.da > 60. + s);
+        self.mauern = w.bauten.iter().filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 15.)).filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b))).collect();
+        for d in &w.dinge {
+            if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. {
+                aus.push(("Ware im Wasser".into(), format!("{:?} {:.1?}", d.ware, d.ort)));
+            }
+            let platz = w.bauten.iter().any(|b| b.fertig() && b.art.lager() && b.frei() > 30);
+            if d.seit > 0. && w.zeit - d.seit > 3. * TAG as f64 && platz && !w.alarm() {
+                aus.push(("Ware bleibt liegen".into(), format!("{} {:?} {:.1?} seit {:.1} Tagen, verplant {}", d.menge, d.ware, d.ort, (w.zeit - d.seit) / TAG as f64, d.verplant)));
+            }
+        }
+        for m in w.leute.iter().filter(|m| m.tot.is_none()) {
+            let g = self.leute.get_mut(&m.id).unwrap();
+            if m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_)) && w.zeit - g.da > 3. * TAG as f64 {
+                aus.push(("Gast bleibt für immer".into(), wer(m)));
+            }
+            let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
+            // Through a wall or over a door step is short; through a house takes its time.
+            let haus = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
+            g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
+            if g.im_haus == 4 {
+                aus.push(("läuft durch ein Haus".into(), format!("{} | {}", haus.map(was).unwrap(), wer(m))));
+            }
+            let nass = w.land.y(m.ort) < -0.35
+                && w.eisdicke(m.ort) <= 0.
+                && !w.bauten.iter().any(|b| b.art == Fischer && b.drin(m.ort, 0.8))
+                && !w.bruecken().iter().any(|b| b.hoehe(m.ort).is_some());
+            g.nass = if frei && nass { g.nass + 1 } else { 0 };
+            if g.nass == 4 {
+                aus.push(("läuft durchs Wasser".into(), format!("{:.1} m tief: {}", -w.land.y(m.ort), wer(m))));
+            }
+            // Standing and circling.
+            let ziel = match m.plan.front() {
+                Some(Tun::Geh(z) | Tun::Renn(z)) => *z,
+                _ => [f32::NAN; 2],
+            };
+            if !(abstand(g.ziel, ziel) < 0.01) {
+                (g.ziel, g.ziel_seit) = (ziel, w.zeit);
+            }
+            let tut = !matches!(m.haltung, Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Klopfen | Haltung::Frieren);
+            let darf = !frei || m.krank || m.wund > 0 || w.ist_wache(m) || m.hand.is_some() || m.rolle != Rolle::Dorf;
+            if abstand(g.anker, m.ort) > 4. || tut || darf {
+                (g.anker, g.seit, g.lauf) = (m.ort, w.zeit, 0.);
+                continue;
+            }
+            let da = w.zeit - g.seit;
+            if da > HALBER_TAG {
+                aus.push(("steht einen halben Tag".into(), wer(m)));
+            }
+            if da > 150. && g.lauf > 100. && m.wer != Wer::Kind {
+                aus.push(("kreist auf der Stelle".into(), format!("{:.0} m in {da:.0} s: {}", g.lauf, wer(m))));
+            }
+            if da > 100. && w.zeit - g.ziel_seit > 180. && m.haltung != Haltung::Klopfen {
+                aus.push(("kommt nicht an".into(), format!("seit {:.0} s: {}", w.zeit - g.ziel_seit, wer(m))));
+            }
+        }
+        self.arbeit(w, aus);
+    }
+    /// Shops with goods and hands work, sites with everything there are finished.
+    fn arbeit(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
+        if !w.arbeitszeit() || w.alarm() || w.fest > 0. || w.feier.is_some() || self.n % 50 != 0 {
+            return;
+        }
+        let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+        let zuerst = w.zuerst.and_then(|id| w.bau(id)).filter(|b| !b.fertig()).map(|b| b.id);
+        let erstes = zuerst.or_else(|| w.bauten.iter().find(|b| !b.fertig() && !b.art.wehr()).map(|b| b.id));
+        for b in &w.bauten {
+            let r = self.bauten.get_mut(&b.id).unwrap();
+            let zeichen = (b.fortschritt.to_bits(), b.lager.summe());
+            if b.fertig() {
+                let hand = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.tauglich() && m.fuhre == Fuhre::Hand);
+                let werkt = matches!(b.art.weise(), Weise::Werk(..) | Weise::Wald | Weise::Angeln | Weise::Bruch | Weise::Stollen);
+                let lage = if werkt && b.ruhe > 300. { w.lage(b.id) } else { Lage::Ruht };
+                r.still = if hand && lage == Lage::Arbeitet { r.still + 5. } else { 0. };
+                if r.still > 900. {
+                    let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
+                    aus.push(("Betrieb hat alles und ruht".into(), format!("{} | {}", was(b), l.join(" | "))));
+                }
+                let offen = b.art.plan().haende > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && frei > 3 + w.haushalte.len() / 6;
+                r.leer = if offen { r.leer + 5. } else { 0. };
+                if r.leer > 120. {
+                    aus.push(("Stelle bleibt leer".into(), format!("{} bei {frei} Freien", was(b))));
+                }
+                continue;
+            }
+            r.leer = 0.;
+            if r.zeichen != zeichen || frei < 3 || erstes != Some(b.id) || w.vorfall.is_some() {
+                (r.zeichen, r.still) = (zeichen, 0.);
+                continue;
+            }
+            let lage = w.lage(b.id);
+            let geht = b.abriss || !matches!(lage, Lage::WartetBau(_)) || !w.baustoff_fehlt(b);
+            r.still = if geht { r.still + 5. } else { 0. };
+            if r.still > 1000. {
+                let art = if b.abriss { "Abriss ruht" } else if matches!(lage, Lage::WartetBau(_)) { "Baustoff ist da und keiner bringt ihn" } else { "Baustelle hat alles und ruht" };
+                aus.push((art.into(), format!("{} {lage:?} verbaut {:?} weg {:?}, {frei} Freie: {}", was(b), b.verbaut.paare().collect::<Vec<_>>(), w.karte_frei(b.tuer()), w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).take(3).map(wer).collect::<Vec<_>>().join(" | "))));
+            }
+        }
+    }
+    /// Whatever names somebody or something by its number must mean something that is there.
+    fn verweise(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
+        let mut tot: Vec<(String, String)> = vec![];
+        let bau = |id: u32| w.bau(id).is_some();
+        let mensch = |id: u32| w.wer(id).is_some();
+        let mut sag = |gut: bool, art: &str, was: &dyn Fn() -> String| {
+            if !gut {
+                tot.push((format!("Verweis {art}"), was()));
+            }
+        };
+        let mut nr = HashSet::new();
+        for id in w.leute.iter().map(|m| m.id).chain(w.bauten.iter().map(|b| b.id)).chain(w.dinge.iter().map(|d| d.id)).chain(w.haushalte.iter().map(|h| h.id)) {
+            sag(nr.insert(id), "Nummer doppelt", &|| id.to_string());
+        }
+        sag(w.bauten.windows(2).all(|b| b[0].id < b[1].id), "Bauten ungeordnet", &String::new);
+        let mut kommt: HashMap<(u32, Ware), u32> = HashMap::new();
+        for m in &w.leute {
+            let hier = || wer(m);
+            if m.rolle == Rolle::Dorf && m.tot.is_none() {
+                sag(w.haushalt(m.haushalt).is_some(), "Mensch ohne Haushalt", &hier);
+                sag(m.wer != Wer::Kind || m.arbeit.is_none(), "Kind mit Arbeit", &hier);
+                sag(m.arbeit.is_none_or(|a| w.bau(a).is_some_and(|b| b.art.plan().haende > 0)), "Arbeit", &hier);
+            }
+            sag(m.drin.is_none_or(bau), "drin", &hier);
+            sag(m.gegner.is_none_or(mensch), "Gegner", &hier);
+            sag(m.hand.is_none_or(|h| w.wer(h).is_some_and(|k| k.hand == Some(m.id))), "Hand", &hier);
+            sag(m.ziel.is_none_or(mensch), "Ziel der Wache", &hier);
+            sag(m.traegt.is_none_or(|t| t.1 > 0), "trägt null", &hier);
+            match m.rolle {
+                Rolle::Haendler(h) => sag(w.haendler.iter().any(|x| x.id == h), "Mensch ohne Händler", &hier),
+                Rolle::Raeuber(b) if m.tot.is_none() => sag(w.banden.iter().any(|x| x.id == b), "Räuber ohne Bande", &hier),
+                _ => {}
+            }
+            for t in &m.plan {
+                let Tun::Tu(_, _, x) = t else { continue };
+                use Wirkung::*;
+                let gut = match *x {
+                    Gib(Stelle::Bau(b), g, n) => {
+                        *kommt.entry((b, g)).or_default() += n as u32;
+                        bau(b)
+                    }
+                    Nimm(Stelle::Bau(b), ..) | Rezept(b) | Werkt(b) | Spalten(b) | Fang(b) | Brocken(b) | Feld(b) | Bauen(b) | Decken(b) | Abtragen(b) | Rein(b) | Zapfen(b) | Flicken(b) | Eisloch(b, _) => bau(b),
+                    Nimm(Stelle::Ding(d), ..) => w.dinge.iter().any(|x| x.id == d),
+                    Baum(i) => w.land.baeume.get(i as usize).is_some_and(|b| b.gefaellt.is_none()),
+                    AnHand(k) | Bahre(k) if matches!(x, AnHand(_)) => mensch(k),
+                    _ => true,
+                };
+                sag(gut, "Plan", &|| format!("{x:?} {}", hier()));
+            }
+        }
+        for b in &w.bauten {
+            let hier = || was(b);
+            sag(b.abriss || b.an.is_none_or(|a| bau(a) || b.art == Weg), "lehnt an", &hier);
+            sag(w.haende(b.id) <= b.art.plan().haende as usize, "mehr Hände als Plätze", &|| format!("{} von {} {}", w.haende(b.id), b.art.plan().haende, hier()));
+            sag(b.lager.summe() <= b.raum() + 12, "Haus überfüllt", &|| format!("{} von {} {}", b.lager.summe(), b.raum(), hier()));
+            sag(b.fortschritt.is_finite() && b.geschirr.is_finite(), "keine Zahl", &hier);
+            sag(b.lehre.is_none_or(|l| mensch(l.0)), "Lehrling", &hier);
+            for g in Ware::ALLE {
+                let (ist, soll) = (w.kommt(b.id, g) as u32, kommt.get(&(b.id, g)).copied().unwrap_or(0));
+                sag(ist == soll, "Unterwegs falsch gezählt", &|| format!("{} {ist} statt {soll}: {}", g.name(), hier()));
+            }
+        }
+        let mut haeuser = HashSet::new();
+        for h in &w.haushalte {
+            let n = w.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).count();
+            let hier = || format!("{} {} haus {:?} mit {n}", h.id, h.name, h.haus);
+            sag(n > 0, "Haushalt ohne Leute", &hier);
+            sag(h.haus.is_none_or(|b| w.bau(b).is_some_and(|b| b.art == Wohnhaus)), "Haus", &hier);
+            sag(h.haus.is_none_or(|b| haeuser.insert(b)), "zwei Haushalte in einem Haus", &hier);
+            sag([h.hunger, h.kalt, h.laune, h.glut, h.trauer, h.dank].iter().all(|x| x.is_finite()), "Haushalt keine Zahl", &hier);
+        }
+        sag(w.zuerst.is_none_or(bau), "Zuerst", &|| format!("{:?}", w.zuerst));
+        for t in &w.tragen {
+            let hier = || format!("{} Haus {} wen {:?} helfer {:?} {:?} {:.1?}", t.id, t.haus, t.wen, t.helfer, t.stufe, t.ort);
+            sag(t.wen.is_none_or(mensch) && t.helfer.is_none_or(|h| h.into_iter().all(mensch)), "Träger", &hier);
+            sag(bau(t.haus), "Haus der Trage", &hier);
+        }
+        for h in &w.haendler {
+            sag(w.leute.iter().any(|m| m.rolle == Rolle::Haendler(h.id)), "Händler ohne Mensch", &|| format!("{} {:?}", h.id, h.gast));
+        }
+        for s in &w.staende {
+            sag(s.wer.is_none_or(mensch), "Stand", &|| format!("{:?} {:?}", s.ware, s.wer));
+        }
+        for b in &w.bitten {
+            sag(mensch(b.mensch) && w.haushalt(b.haushalt).is_some(), "Bitte", &|| format!("{:?} {:?} von {}", b.was, b.stand, b.name));
+        }
+        for x in &w.meister {
+            sag(mensch(x.mensch), "Meister", &|| format!("{:?}", x.mensch));
+        }
+        if let Some(v) = &w.vorfall {
+            sag(mensch(v.mensch) && v.zweiter.is_none_or(mensch), "Vorfall", &|| format!("{:?} {:?} {:?}", v.was, w.wer(v.mensch).map(|m| &m.name), v.zweiter));
+        }
+        for g in w.graeber.iter().filter(|g| g.offen) {
+            sag(mensch(g.wer), "offenes Grab", &|| g.name.clone());
+        }
+        sag(w.taler >= 0, "Schulden", &|| w.taler.to_string());
+        // One step of grace: some notes are put right on the second.
+        let mut jetzt = HashMap::new();
+        for (art, was) in tot {
+            let n = self.verweise.get(&(art.clone() + &was[..was.len().min(6)])).copied().unwrap_or(0) + 1;
+            jetzt.insert(art.clone() + &was[..was.len().min(6)], n);
+            if n >= 3 {
+                aus.push((art, was));
+            }
+        }
+        self.verweise = jetzt;
+    }
+}
