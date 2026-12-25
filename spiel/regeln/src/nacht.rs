@@ -142,15 +142,18 @@ impl Welt {
         }
     }
     fn dunkle_plaene(&mut self) {
-        let wo = self.versteck();
-        let start = self.karte.nah(wo).map(crate::Land::ort).filter(|&o| !self.drinnen(o)).unwrap_or_else(|| self.eingang());
+        let wurf = self.zufall.zahl();
+        // The whole valley is searched for it, so only when somebody comes.
+        let start = |w: &Self| w.karte.nah(w.versteck_nach(wurf)).map(crate::Land::ort).filter(|&o| !w.drinnen(o)).unwrap_or_else(|| w.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
-        if self.vorhaben.is_none() {
-            self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
+        if self.vorhaben.is_none()
+            && let Some(koepfe) = self.ueberfall_heute(wachen)
+        {
+            self.vorhaben = Some(Vorhaben { start: start(self), koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
         }
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
         if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen) {
-            self.vorhaben = Some(Vorhaben { start, koepfe: 0, frueh: false });
+            self.vorhaben = Some(Vorhaben { start: start(self), koepfe: 0, frueh: false });
         }
         self.feuerschein();
     }

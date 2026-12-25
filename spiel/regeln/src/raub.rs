@@ -51,6 +51,16 @@ impl Welt {
     }
     /// A clearing with trees around it, out of sight of the village, and somewhere one gets to on foot.
     pub fn versteck(&mut self) -> Ort {
+        let wurf = self.zufall.zahl();
+        self.versteck_nach(wurf)
+    }
+    /// One throw for the whole valley, so that an evening without robbers leaves the dice as they were.
+    pub(crate) fn versteck_nach(&self, wurf: f32) -> Ort {
+        let streu = |k: usize| {
+            let x = (k as u32 ^ wurf.to_bits()).wrapping_mul(0x9E37_79B1);
+            let x = (x ^ x >> 15).wrapping_mul(0x85EB_CA77);
+            (x ^ x >> 13) as f32 / u32::MAX as f32
+        };
         let hin = self.karte.von_hier(self.eingang());
         let wald: Vec<Ort> = self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && b.wuchs > 0.4).map(|b| b.ort).collect();
         let haus: Vec<Ort> = self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.ort).collect();
@@ -68,7 +78,7 @@ impl Welt {
                     continue;
                 }
                 let dicht = wald.iter().filter(|&&b| abstand(b, o) < 10.).count().min(14) as f32;
-                let wert = dicht * 2. - (d - fern) * 0.6 + self.zufall.zahl() * 16.;
+                let wert = dicht * 2. - (d - fern) * 0.6 + streu(k) * 16.;
                 if best.is_none_or(|b| wert > b.0) {
                     best = Some((wert, o));
                 }
