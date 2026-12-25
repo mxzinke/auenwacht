@@ -320,6 +320,11 @@ pub struct Welt {
     pub eis: crate::wetter::Eis,
     #[serde(default)]
     pub bahn: Option<crate::eis::Bahn>,
+    /// What it looked like when there was no room for one.
+    #[serde(skip)]
+    pub(crate) keine_bahn: u64,
+    #[serde(skip)]
+    pub(crate) ufer: (u32, Vec<(Ort, f32)>),
     #[serde(default)]
     pub(crate) bruecken: Vec<crate::strasse::Bruecke>,
     /// The main street as it should run, and how much of it is firm.
@@ -560,6 +565,8 @@ impl Welt {
             nass: -1.,
             eis: Default::default(),
             bahn: None,
+            keine_bahn: 0,
+            ufer: (0, vec![]),
             bruecken: vec![],
             hauptweg: Default::default(),
             baenke: None,

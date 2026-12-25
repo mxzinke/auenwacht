@@ -121,8 +121,8 @@ impl Welt {
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
-    /// Everything that stands around a finished house.
-    pub fn hof(&self, b: &Bau) -> Vec<Stueck> {
+    /// Everything that would like to stand around a finished house.
+    fn hof_roh(b: &Bau) -> Vec<Stueck> {
         let mut v = vec![];
         if !b.fertig() {
             return v;
@@ -201,6 +201,29 @@ impl Welt {
             }
             _ => {}
         }
+        v
+    }
+    /// Nothing stands in another house, in the water or in front of a door.
+    fn steht_frei<'a>(&self, b: &Bau, s: &Stueck, mut nahe: impl Iterator<Item = &'a Bau>) -> bool {
+        let m = s.was.mass();
+        self.land.y(s.ort) > 0.2
+            && !self.land.ist_fels(s.ort)
+            && Land::feld(s.ort).is_some()
+            // Round the well there is room to stand.
+            && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
+            && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
+            && nahe.all(|h| {
+                h.id == b.id
+                    // Even the castle and its door fit within this box.
+                    || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
+                    || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2)
+                        && !h.im_garten(s.ort, m[1] / 2. + 0.1)
+                        && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
+            })
+    }
+    /// Everything that stands around a finished house.
+    pub fn hof(&self, b: &Bau) -> Vec<Stueck> {
+        let mut v = Self::hof_roh(b);
         // Only what is near can be in the way.
         let mut rand = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
         for s in &v {
@@ -208,25 +231,13 @@ impl Welt {
         }
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
-        // Nothing stands in another house, in the water or in front of a door.
-        v.retain(|s| {
-            let m = s.was.mass();
-            self.land.y(s.ort) > 0.2
-                && !self.land.ist_fels(s.ort)
-                && Land::feld(s.ort).is_some()
-                // Round the well there is room to stand.
-                && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
-                && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
-                && nahe.iter().all(|h| {
-                    h.id == b.id
-                        // Even the castle and its door fit within this box.
-                        || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
-                        || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2)
-                            && !h.im_garten(s.ort, m[1] / 2. + 0.1)
-                            && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
-                })
-        });
+        v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()));
         v
+    }
+    /// The fences of its garden of which this is true. Asking that first is cheap, whether they stand is not.
+    pub(crate) fn gartenzaun<'a>(&'a self, b: &'a Bau, nah: impl Fn(&Stueck) -> bool + 'a) -> impl Iterator<Item = Stueck> + 'a {
+        let v = if b.art == Wohnhaus { Self::hof_roh(b) } else { vec![] };
+        v.into_iter().filter(move |s| matches!(s.was, Flechtzaun | Lattenzaun) && nah(s) && self.steht_frei(b, s, self.bauten.iter()))
     }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {

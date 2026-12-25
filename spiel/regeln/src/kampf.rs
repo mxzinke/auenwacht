@@ -325,7 +325,6 @@ impl Welt {
         self.ist_wache(m) && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
     }
     pub(crate) fn schlagbahn(&self, a: Ort, z: Ort) -> bool {
-        use crate::hof::Zeug::{Flechtzaun, Lattenzaun};
         // Clip the segment in the local frame. Even a thin, rotated fence counts.
         let kreuzt = |o: Ort, w: f32, mass: Ort| {
             let (s, c) = w.sin_cos();
@@ -360,7 +359,7 @@ impl Welt {
             if (steht && !b.art.offen() && b.wehr.as_ref().is_none_or(|w| !w.bruch) || zu) && kreuzt(b.ort, b.dreh, b.mass()) {
                 return true;
             }
-            b.art == Wohnhaus && self.hof(b).into_iter().any(|s| matches!(s.was, Flechtzaun | Lattenzaun) && kreuzt(s.ort, s.dreh, s.was.mass()))
+            self.gartenzaun(b, |s| kreuzt(s.ort, s.dreh, s.was.mass())).next().is_some()
         })
     }
     /// No house between the two.

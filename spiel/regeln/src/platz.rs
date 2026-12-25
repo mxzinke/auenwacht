@@ -361,7 +361,7 @@ impl Welt {
             } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
                 v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
             }
-            v.extend(self.hof(b).into_iter().filter(|s| matches!(s.was, crate::hof::Zeug::Flechtzaun | crate::hof::Zeug::Lattenzaun)).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
+            v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
         }
         v.retain(|(_, k)| abstand_kasten(o, k).1 < weit);
         v
