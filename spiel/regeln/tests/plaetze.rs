@@ -500,11 +500,12 @@ fn daecher_bleiben_auseinander() {
         let o = frei(&w, art, von).unwrap_or_else(|| panic!("kein Platz für {art:?}"));
         w.stelle_hin(art, o, 0.4);
     }
-    let neu = &w.bauten[w.bauten.len() - 5..];
-    for (i, a) in neu.iter().enumerate() {
-        for b in &neu[i + 1..] {
-            assert!(!a.dach_stoesst_an(b), "{:?} und {:?}", a.art, b.art);
-        }
+    // Neighbours shorten their eaves, but none loses more than a good half.
+    let eng = w.enge_dachraender();
+    for b in &w.bauten[w.bauten.len() - 5..] {
+        let voll = b.art.traufe().unwrap();
+        let kurz = eng.get(&b.id).copied().unwrap_or(voll);
+        assert!((0..4).all(|k| kurz[k] >= 0.4 * voll[k]), "{:?}: {kurz:?} von {voll:?}", b.art);
     }
 }
 /// Two fields side by side share one fence, and the gate stays.

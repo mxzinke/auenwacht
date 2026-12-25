@@ -469,6 +469,15 @@ impl Bau {
     pub fn dach_stoesst_an(&self, b: &Bau) -> bool {
         self.art.traufe().is_some() && b.art.traufe().is_some() && self.zwischenraum(b).is_none_or(|(_, frei, [a, b])| a + b > frei)
     }
+    /// Too close even for shortened eaves? Neighbours may saw off half of what they reach out, see `enge_dachraender`;
+    /// the castle and the walk along the wall do not give way. More room than that would cost the village its square.
+    fn dach_zu_nah(&self, b: &Bau) -> bool {
+        if self.art.traufe().is_none() || b.art.traufe().is_none() {
+            return false;
+        }
+        let starr = [self, b].iter().any(|h| h.art.wehr() || h.art == Burg);
+        self.zwischenraum(b).is_none_or(|(_, frei, [u, v])| (u + v) * if starr { 1. } else { 0.5 } > frei)
+    }
     /// Where the sails of a mill sweep.
     pub fn im_fluegel(&self, p: Ort, rand: f32) -> bool {
         let (s, c) = self.dreh.sin_cos();
@@ -714,7 +723,7 @@ impl Welt {
             return Err(Nein::Belegt);
         }
         // Roofs keep clear of each other, and of the walk along the wall.
-        if !art.reihe() && nahe.iter().any(|b| b.dach_stoesst_an(&probe)) {
+        if !art.reihe() && nahe.iter().any(|b| b.dach_zu_nah(&probe)) {
             return Err(Nein::Belegt);
         }
         // Carts turn before the castle gate.
