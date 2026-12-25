@@ -129,6 +129,12 @@ fn bus(name: &str) {
 }
 fn raeume() {
     let mut s = AudioServer::singleton();
+    if s.get_bus_effect_count(0) == 0 {
+        // A feast, a storm and the bells together stay below what the speakers take.
+        let mut e = AudioEffectHardLimiter::new_gd();
+        e.set_ceiling_db(-1.);
+        s.add_bus_effect(0, &e);
+    }
     for n in RAEUME {
         if s.get_bus_index(n) >= 0 {
             continue;
@@ -187,7 +193,8 @@ impl Ton {
             .map(|_| {
                 let mut k = AudioStreamPlayer3D::new_alloc();
                 k.set_bus("Klang");
-                k.set_unit_size(5.);
+                k.set_unit_size(8.);
+                k.set_panning_strength(1.7);
                 k.set_max_distance(WEITE);
                 eltern.add_child(&k);
                 Stimme { knoten: k, rest: 0., zu_hoeren: 0. }
@@ -274,7 +281,7 @@ impl Ton {
         }
         let zu = gedaempft(&self.kloetze, ort, ohr);
         let laut = laut * (1. - 0.55 * zu);
-        let zu_hoeren = laut * (5. / weg.max(5.));
+        let zu_hoeren = laut * (8. / weg.max(8.));
         let Some((s, von, dauer)) = self.schnitt(was) else { return };
         let frei = self.stimmen.iter().position(|k| k.rest <= 0.);
         let Some(i) = frei.or_else(|| (0..self.stimmen.len()).min_by(|&a, &b| self.stimmen[a].zu_hoeren.total_cmp(&self.stimmen[b].zu_hoeren)).filter(|&i| self.stimmen[i].zu_hoeren < zu_hoeren)) else { return };
@@ -437,7 +444,7 @@ impl Ton {
                 if hoerbar { k.play() } else { k.stop() }
             }
             if hoerbar {
-                k.set_volume_db(db(*ist * 2.2));
+                k.set_volume_db(db(*ist * 3.4));
             }
         }
         // Single callers out of the wood.
