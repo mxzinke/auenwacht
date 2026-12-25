@@ -929,7 +929,8 @@ impl Tiere {
         let um = |s: &mut Self, r0: f32, r1: f32| {
             let (w, r) = (s.z() * 6.283, r0 + (r1 - r0) * s.z());
             let p = [cx + r * w.sin(), cz + r * w.cos()];
-            welt.karte_frei(p).then_some(p)
+            // A ford is a way through the water, no place to scratch about.
+            (welt.karte_frei(p) && !welt.land.am_bach(p, 0.2)).then_some(p)
         };
         match t.sorte {
             Sorte::Huhn | Sorte::Schwein if nacht => {
