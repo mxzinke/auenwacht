@@ -73,14 +73,15 @@ void vertex() {
     float los=fract(sin(dot(VERTEX-fuss,vec3(12.99,78.23,37.72)))*4375.85);
     if (UV2.x>9.) los=fract(UV2.x);
     float offen=1.;
-    float stamm=1.;
+    // A tree in the way ducks down to a sapling and keeps its leaves: no bare poles.
+    float duckt=1.-.60*planung;
 #ifndef SCHATTEN
     float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,abs(PROJECTION_MATRIX[1][1])));
-    f=max(f,planung*.55);
-    offen=smoothstep(0.,.34,(1.-f/.76)*1.34-los);
-    // The bare trunk goes at one stroke, or half a trunk would stand about as a stump.
-    stamm=1.-.98*smoothstep(.60,.80,f);
+    duckt=min(duckt,1.-.82*f);
 #endif
+    oben*=duckt;
+    gross*=duckt;
+    VERTEX=fuss+(VERTEX-fuss)*duckt;
     // First the new leaves unfold, then the old ones close.
     if (schnitt>0.) offen*=smoothstep(0.,.3,(2.-2.*schnitt)*1.3-los);
     if (schnitt<0.) offen*=smoothstep(0.,.3,-2.*schnitt*1.3-los);
@@ -128,9 +129,6 @@ void vertex() {
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
         durch=1.;
         bauch=length(UV2)*.7*gross;
-    } else {
-        // The trunk follows when the crown is gone.
-        VERTEX=fuss+(VERTEX-fuss)*stamm;
     }
     float h = max(0.,VERTEX.y-fuss.y);
     if (art < .72) {

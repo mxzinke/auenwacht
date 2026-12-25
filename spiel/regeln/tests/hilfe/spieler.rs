@@ -11,6 +11,8 @@ pub struct Suche {
     pub mauern: u8,
     /// Builds where hands are free and food is short, looks for places further out and deals with the neighbours.
     pub tuechtig: bool,
+    /// Lives by trade: one field for show, boards, beer and tools for sale, bread and cabbage from the wagon.
+    pub handel: bool,
     /// No more woodcutters than this by himself, and he listens to Wendelin's warning or does not.
     pub hacker: Option<(usize, bool)>,
     stand: (Vec<(u32, bool)>, Vec<bool>),
@@ -18,7 +20,7 @@ pub struct Suche {
 }
 impl Default for Suche {
     fn default() -> Self {
-        Self { mauern: 2, tuechtig: false, hacker: None, stand: Default::default(), vergebens: Default::default() }
+        Self { mauern: 2, tuechtig: false, handel: false, hacker: None, stand: Default::default(), vergebens: Default::default() }
     }
 }
 /// A player without much cleverness, to see whether the numbers hold.
@@ -70,6 +72,11 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         (Ochsenstall, 1),
         (Stollen, 1),
     ] {
+        let soll = match art {
+            Acker | Fischer | Bauernhof if suche.handel => soll.min(1),
+            Holzfaeller | Saege | Schmiede | Braukeller if suche.handel && leute > 40 => soll + 1,
+            _ => soll,
+        };
         if zahl(art) < soll && w.erlaubt(art) {
             wunsch.push(art);
         }
@@ -214,6 +221,21 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     if w.tag() < 4 {
         return;
     }
+    if suche.handel {
+        // Orders until the next but one market day, a little of each.
+        let brauch = 7 * w.haushalte.len() as u32;
+        for (x, teil) in [(Ware::Kohl, 2), (Ware::Korn, 1), (Ware::Mehl, 1)] {
+            let will = (brauch * teil / 4).saturating_sub(w.bestand(x)) as u16;
+            if w.bestellt[x as usize] < will && w.bringt_wann(x).is_some() {
+                let _ = w.befehl(Befehl::Bestelle(x, will));
+            }
+        }
+        for (x, n) in [(Ware::Werkzeug, 4), (Ware::Kohle, 6), (Ware::Salzfisch, 6)] {
+            if w.kerben[x as usize] != Some(n) {
+                w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
+            }
+        }
+    }
     if w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
         w.befehl(Befehl::Kerbe(Ware::Stamm, Some(w.ziel(Ware::Stamm) as u16))).unwrap();
     }
@@ -231,7 +253,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
         }
     }
-    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, 20)] {
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
         if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }
