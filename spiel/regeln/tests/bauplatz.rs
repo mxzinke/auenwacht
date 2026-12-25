@@ -219,3 +219,115 @@ fn die_kapelle_gehoert_zum_dorf() {
         }
     }
 }
+/// Somebody builds wildly for a while: into gaps, on slopes, by the brook, roads across everything and walls past houses.
+/// Whatever the rules allow must stand beside each other afterwards.
+#[test]
+fn wild_gebaut_steht_nichts_ineinander() {
+    let taeler: Vec<_> = std::thread::scope(|s| (0..6).map(|saat| s.spawn(move || wild_gebaut(saat))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+    let haeuser: Vec<u32> = taeler.iter().map(|t| t.0).collect();
+    let fehler: Vec<String> = taeler.into_iter().flat_map(|t| t.1).collect();
+    println!("gebaut {haeuser:?}, {} Fehler\n{}", fehler.len(), fehler.join("\n"));
+    assert!(haeuser.iter().sum::<u32>() > 60, "{haeuser:?}");
+    assert!(fehler.is_empty(), "{} Fehler, der erste: {}", fehler.len(), fehler[0]);
+}
+fn wild_gebaut(saat: u64) -> (u32, Vec<String>) {
+    use Art::*;
+    let arten = [Wohnhaus, Handwerkerhaus, Bauernhof, Backstube, Muehle, Schmiede, Taverne, Wohnhaus, Lager, Acker, Braukeller, Wachturm, Keller, Karrenschuppen, Weide];
+    let mut fehler: Vec<String> = vec![];
+    let mut haeuser = 0;
+    let mut w = reif(saat);
+    w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
+    let mut z = Zufall(saat * 77 + 5);
+    for k in 0..400 {
+        let um = w.bauten[(z.zahl() * w.bauten.len() as f32) as usize].ort;
+        let ort = |z: &mut Zufall, r0: f32, r1: f32| {
+            let (a, r) = (z.zahl() * 6.283, z.zwischen(r0, r1));
+            [um[0] + r * a.sin(), um[1] + r * a.cos()]
+        };
+        let (o, d) = (ort(&mut z, 6., 26.), z.zahl() * 6.283);
+        match k % 41 {
+            4 | 9 | 17 | 30 => {
+                let ziel = ort(&mut z, 12., 40.);
+                // By hand as a straight line, or the way the village would choose.
+                let zug = if k % 2 == 0 { Some(vec![o, ziel]) } else { w.trasse(o, &[ziel]) };
+                let Some(zug) = zug else { continue };
+                let _ = w.befehl(Befehl::Strasse { zuege: vec![zug], decke: if k % 3 == 0 { Decke::Pflaster } else { Decke::Kies } });
+            }
+            12 | 38 => {
+                let e = ort(&mut z, 10., 30.);
+                let _ = w.befehl(Befehl::Zug { punkte: vec![o, e, ort(&mut z, 14., 34.)], zu: false });
+            }
+            22 | 34 => {
+                let i = (z.zahl() * w.bauten.len() as f32) as usize;
+                if w.bauten[i].art != Art::Burg {
+                    let id = w.bauten[i].id;
+                    let _ = w.befehl(Befehl::Abriss(id));
+                }
+            }
+            _ => {
+                let art = arten[(z.zahl() * arten.len() as f32) as usize];
+                if w.pruefe(art, o, d).is_ok() && w.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_ok() {
+                    haeuser += 1;
+                }
+            }
+        }
+        for b in w.bauten.iter_mut() {
+            if b.abriss {
+                (b.fortschritt, b.verbaut, b.lager) = Default::default();
+            } else if !b.fertig() {
+                (b.fortschritt, b.verbaut) = (1., b.preis());
+            }
+        }
+        w.schritt();
+    }
+    let steht: Vec<&Bau> = w.bauten.iter().filter(|b| b.art != Weg && b.art != Burg).collect();
+    let ecken = |b: &Bau, rand: f32| {
+        let m = b.mass().map(|m| m / 2. - rand);
+        (-3..=3).flat_map(move |x| (-3..=3).map(move |z| [m[0] * x as f32 / 3., m[1] * z as f32 / 3.])).map(|p| b.welt(p)).collect::<Vec<_>>()
+    };
+    for (i, a) in steht.iter().enumerate() {
+        let name = |b: &Bau| format!("{:?} {:.1}/{:.1}", b.art, b.ort[0], b.ort[1]);
+        let mut nein = |was: &str, b: String| fehler.push(format!("{saat}: {} {was} {b}", name(a)));
+        for b in steht.iter().skip(i + 1).filter(|b| abstand(a.ort, b.ort) < 26.) {
+            if a.art.wehr() && b.art.wehr() {
+                continue;
+            }
+            if ecken(a, 0.15).iter().any(|p| b.drin(*p, -0.15)) || ecken(b, 0.15).iter().any(|p| a.drin(*p, -0.15)) {
+                nein("steht in", name(b));
+            }
+            // Neighbours saw off what is too much, a wall does not give way.
+            if a.art.wehr() != b.art.wehr() && a.dach_stoesst_an(b) {
+                nein("Dach an", name(b));
+            }
+            for (a, b) in [(a, b), (b, a)] {
+                if ecken(a, 0.2).iter().any(|p| b.im_garten(*p, -0.2)) {
+                    nein("im Garten von oder umgekehrt", name(b));
+                }
+                if !a.art.wehr() && ecken(b, 0.).iter().any(|p| a.im_fluegel(*p, 0.)) {
+                    nein("Flügel über oder umgekehrt", name(b));
+                }
+            }
+        }
+        if a.art.wehr() {
+            continue;
+        }
+        let t = a.tuer();
+        if steht.iter().any(|b| b.id != a.id && b.drin(t, 0.)) {
+            nein("Tür", "zugebaut".into());
+        }
+        if a.art != Fischer && (w.land.im_bach(t) || w.land.y(t) < 0.1) {
+            nein("Tür", "im Wasser".into());
+        }
+    }
+    for s in &w.land.strassen {
+        for p in strasse::gleichmaessig(&s.punkte, 0.5) {
+            if let Some(b) = steht.iter().find(|b| if b.art == Marktplatz { false } else if b.art == Tor { b.drin(p, 0.) && ((p[0] - b.ort[0]) * b.dreh.cos() - (p[1] - b.ort[1]) * b.dreh.sin()).abs() > 1.3 } else { b.drin(p, 0.) || b.im_garten(p, 0.) }) {
+                fehler.push(format!("{saat}: Straße bei {:.1}/{:.1} in {:?} {:.1}/{:.1}, haus {} quer {:.2}", p[0], p[1], b.art, b.ort[0], b.ort[1], b.drin(p, 0.), (p[0] - b.ort[0]) * b.dreh.cos() - (p[1] - b.ort[1]) * b.dreh.sin()));
+                break;
+            }
+        }
+    }
+    let auf = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(auf.bauten.len(), w.bauten.len(), "Saat {saat}: beim Laden verschwindet etwas");
+    (haeuser, fehler)
+}
