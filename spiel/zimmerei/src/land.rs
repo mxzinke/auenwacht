@@ -65,20 +65,33 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         Acker | Weide => {
             let [b, t] = bau.mass;
+            let (mut luecke, mut feld) = (0., 0);
             for (l, d, u) in [(b, t, X), (b, t, -X), (t, b, Z), (t, b, -Z)] {
                 let n = (l / 2.) as i32;
                 w.lokal(u.kreuz(Y) * (d / 2. - 0.078), u, |w| {
                     for i in 0..n {
-                        if u.0 == 1. && (i == n / 2 || i == n / 2 - 1) {
+                        let a = (l - 0.156) / n as f32;
+                        feld += 1;
+                        if bau.ohne >> (feld - 1) & 1 == 1 {
                             continue;
                         }
-                        let a = (l - 0.156) / n as f32;
+                        if u.0 == 1. && (i == n / 2 || i == n / 2 - 1) {
+                            luecke += a;
+                            continue;
+                        }
                         w.lokal(X * (a * (i as f32 + 0.5 - n as f32 / 2.)), X, |w| zaun(w, a, false, false));
                     }
                 });
             }
+            let halb = luecke * 0.5 - 0.02;
             for r in [-1., 1.] {
-                w.lokal(V(r * 1.945, 0., t / 2. - 1.048), Z, |w| zaun(w, 1.931, false, true));
+                if art == Acker {
+                    // Nothing to keep in: the wings stand open for the cart.
+                    w.lokal(V(r * 1.945, 0., t / 2. - 1.048), Z, |w| zaun(w, 1.931, false, true));
+                } else {
+                    // Hinged at the post, the wing reaches to the middle.
+                    w.dreh(bau, V(r * -halb, 0., t / 2. - 0.078), Y, |w| w.lokal(X * (r * halb * 0.5), X, |w| zaun(w, halb - 0.03, false, true)));
+                }
             }
             if art == Acker {
                 scheuche(w, V(3.347, 0., 2.473));

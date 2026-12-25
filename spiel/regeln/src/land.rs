@@ -21,6 +21,10 @@ pub struct Baum {
     /// The angle it fell towards.
     pub sturz: f32,
 }
+/// So far around their fire the robbers have felled everything: tents, loot and sparks need room.
+pub const LAGERPLATZ: f32 = 7.5;
+/// How far the branches of a grown tree reach.
+pub const KRONE: f32 = 2.6;
 impl Baum {
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
@@ -300,7 +304,7 @@ impl Land {
             .collect();
         // Nobody lights his fire under a fir.
         let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
-        land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > 5.));
+        land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > LAGERPLATZ));
         land
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
@@ -430,6 +434,27 @@ impl Land {
     /// Whether a brook runs within so many metres of its bank.
     pub fn am_bach(&self, p: Ort, rand: f32) -> bool {
         self.laeufe.iter().flatten().any(|q| (q[0] - p[0]).abs() < q[3] + rand && (q[1] - p[1]).abs() < q[3] + rand && abstand([q[0], q[1]], p) < q[3] + rand)
+    }
+    /// The water of a brook at this very spot, if there is any: how high it stands.
+    pub fn bachspiegel(&self, p: Ort) -> Option<f32> {
+        if self.laeufe.is_empty() {
+            // The painted brooks of the older valleys lie on the ground.
+            return self.im_bach(p).then(|| self.y(p));
+        }
+        self.laeufe
+            .iter()
+            .flat_map(|l| l.windows(2))
+            .filter(|w| (w[0][0] - p[0]).abs() < 4. && (w[0][1] - p[1]).abs() < 4.)
+            .filter_map(|w| {
+                let (a, b) = (w[0], w[1]);
+                let d = [b[0] - a[0], b[1] - a[1]];
+                let t = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-6)).clamp(0., 1.);
+                let von = |k: usize| a[k] + (b[k] - a[k]) * t;
+                let weit = abstand(p, [von(0), von(1)]);
+                (weit < von(3)).then(|| (weit, von(2)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
     }
     /// Digs the brooks into a fresh valley: a bed that only ever goes down, with banks one can walk down, from the springs into the lake.
     fn graben(&mut self) {

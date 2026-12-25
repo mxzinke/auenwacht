@@ -78,6 +78,11 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             wunsch.push(art);
         }
     }
+    // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
+    let kein_bruch = zahl(Steinbruch) == 0 && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
+    if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
+        wunsch.insert(0, Berghuette);
+    }
     // What Wendelin calls urgent comes first.
     if dringend {
         wunsch = vec![if w.anbauplaetze(Holzfaeller).is_empty() { Forsthuette } else { Holzfaeller }];
@@ -162,6 +167,9 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };
+            if art == Berghuette && kein_bruch && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, Steinbruch)) {
+                continue;
+            }
             // The square is large: whoever turns it in the hand finds room for it.
             let drehungen = if art == Marktplatz { 4 } else { 1 };
             if (0..drehungen).any(|k| w.befehl(Befehl::Bau { art, ort, dreh: dreh + k as f32 * 0.3927 }).is_ok()) {

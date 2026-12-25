@@ -53,6 +53,10 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             _ => [aus.aussen + 2., aus.aussen - 2.],
         };
         aus.tief = 1.6;
+        // The ground before its door.
+        let (s, c) = (b.dreh + aus.aussen + PI).sin_cos();
+        let vor = [b.ort[0] + 2.1 * s, b.ort[1] + 2.1 * c];
+        aus.innen = [((welt.land.y(vor) - y) * 20.).round() / 20.; 2];
         return aus;
     }
     for (k, p) in [w.a, w.b].into_iter().enumerate() {
@@ -79,12 +83,53 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             aus.tief = aus.tief.max(soll - ist + 0.45);
         }
     }
+    for (k, x) in [-0.5, 0.5].into_iter().enumerate() {
+        aus.innen[k] = welt.land.y(b.welt([x * l, -1.2])) - y;
+    }
+    aus.durchlass = durchlass(welt, b, &aus, y);
+    if let Some([_, _, w]) = aus.durchlass {
+        aus.tief = aus.tief.max(1. - w);
+    }
     aus.tief = (aus.tief * 4.).ceil() / 4.;
     aus.luecke = welt.ring.aufgaenge.iter().find(|a| a.mauer == b.id).map(|a| {
         let (s, c) = b.dreh.sin_cos();
         (a.oben[0] - b.ort[0]) * c - (a.oben[1] - b.ort[1]) * s
     });
     aus
+}
+/// Where a brook runs under this piece: the middle and half the width of the opening, and its water, all as the piece is built.
+fn durchlass(welt: &Welt, b: &Bau, form: &Wehrbau, y: f32) -> Option<[f32; 3]> {
+    if b.art != Art::Mauer {
+        return None;
+    }
+    let l = form.laenge;
+    // A little beyond the ends: an arch over a joint belongs to both.
+    let schritt = 0.15;
+    let n = ((l / 2. + 2.) / schritt) as i32;
+    let nass: Vec<(f32, f32)> = (-n..=n)
+        .map(|i| i as f32 * schritt)
+        .filter_map(|x| [0., 0.6, -0.7].iter().filter_map(|&z| welt.land.bachspiegel(b.welt([x, z]))).min_by(f32::total_cmp).map(|w| (x, w)))
+        .collect();
+    // The stretch of water nearest to the middle of the piece.
+    let mitte = nass.iter().map(|p| p.0).min_by(|a, b| a.abs().total_cmp(&b.abs()))?;
+    let k = nass.iter().position(|p| p.0 == mitte)?;
+    let (mut u, mut o) = (k, k);
+    while u > 0 && nass[u].0 - nass[u - 1].0 < schritt * 1.6 {
+        u -= 1;
+    }
+    while o + 1 < nass.len() && nass[o + 1].0 - nass[o].0 < schritt * 1.6 {
+        o += 1;
+    }
+    let (von, bis) = (nass[u].0 - 0.05, nass[o].0 + 0.05);
+    // Where it runs along the wall instead of across, one arch in the middle has to do.
+    let halb = ((bis - von) * 0.5).clamp(0.6, 1.8);
+    let m = (von + bis) * 0.5;
+    if m - halb > l * 0.5 - 0.1 || m + halb < 0.1 - l * 0.5 {
+        return None;
+    }
+    let hoch = nass[u..=o].iter().map(|p| p.1).sum::<f32>() / (o - u + 1) as f32 - y;
+    let t = (m / l + 0.5).clamp(0., 1.);
+    Some([m, halb, hoch - form.grund[0] * (1. - t) - form.grund[1] * t].map(|x| (x * 20.).round() / 20.))
 }
 /// Changes whenever a shape has to be cut anew.
 pub fn stempel(welt: &Welt) -> u64 {
@@ -108,6 +153,7 @@ pub fn schluessel(b: &Wehrbau, steht: Option<u8>) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     let r = |x: f32| (x * 100.).round() as i32;
     (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), r(b.aussen), b.luecke.map(r)).hash(&mut h);
+    (b.durchlass.map(|d| d.map(r)), b.innen.map(|x| (x * 10.).round() as i32)).hash(&mut h);
     h.finish() | 1
 }
 /// How much of a finished piece is left after what it has been through.

@@ -159,19 +159,20 @@ pub fn eckziegel(w: &mut Werk, p: V, b: f32) {
         }
     }
 }
-/// A flared crown with iron round it and a pot of sheet metal under a hood.
+/// A flared crown with iron round it and a pot of fired clay. In dark metal with a hoop it looked like a barrel.
 pub fn kopf(w: &mut Werk, p: V, b: f32) {
+    const TON: V = V(0.46, 0.17, 0.085);
     w.block(0.913, Bruchstein, STEIN * 1.25, p - Y * 0.06, V(b + 0.2, 0.17, b + 0.2));
     let r = b * 0.36;
     if !w.nah {
-        w.kranz(0.918, Eisen, METALL * 2.4, p, &[(r, 0.), (r * 0.86, 0.52), (0., 0.56)], 5);
+        w.kranz(0.918, Erde, TON, p, &[(r, 0.), (r * 0.86, 0.52), (0., 0.56)], 5);
         return;
     }
     w.block(0.911, Bruchstein, STEIN, p - Y * 0.2, V(b + 0.1, 0.12, b + 0.1));
     w.block(0.914, Eisen, METALL * 1.7, p - Y * 0.52, V(b + 0.075, 0.09, b + 0.075));
-    w.kranz(0.918, Eisen, METALL * 2.6, p, &[(r * 1.2, 0.02), (r, 0.1), (r * 0.86, 0.5), (r * 0.97, 0.53), (r * 0.97, 0.58), (r * 0.7, 0.58), (r * 0.7, 0.4)], 12);
-    w.kranz(0.92, Eisen, KUPFER, p, &[(r * 0.99, 0.2), (r * 1.02, 0.21), (r * 0.99, 0.29), (r * 0.93, 0.3)], 12);
-    w.kranz(0.919, Eisen, METALL * 0.3, p, &[(r * 0.72, 0.42), (0., 0.42)], 12);
+    w.kranz(0.918, Erde, TON, p, &[(r * 1.2, 0.02), (r, 0.1), (r * 0.86, 0.5), (r * 0.97, 0.53), (r * 0.97, 0.58), (r * 0.7, 0.58), (r * 0.7, 0.4)], 12);
+    w.kranz(0.92, Erde, TON * 1.25, p, &[(r * 0.99, 0.2), (r * 1.02, 0.21), (r * 0.99, 0.29), (r * 0.93, 0.3)], 12);
+    w.kranz(0.919, Erde, V(0.02, 0.017, 0.015), p, &[(r * 0.72, 0.42), (0., 0.42)], 12);
 }
 pub fn kamin(w: &mut Werk, bau: &mut Bau, p: V, b: f32) {
     schacht(w, p, b);

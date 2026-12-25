@@ -137,14 +137,22 @@ impl Rohform {
                 (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
                 neu
             }
-            _ => zimmerei::baue(zart(art).unwrap(), saat * 7919 + art as u64),
+            _ => {
+                let (art, los) = (zart(art).unwrap(), saat % 8 * 7919 + art as u64);
+                if matches!(art, zimmerei::Art::Acker | zimmerei::Art::Weide) {
+                    return Self::aus(zimmerei::baue_ohne(art, los, (saat >> 8) as u32), weg);
+                }
+                let mut bau = zimmerei::baue(art, los);
+                bau.schmiege(schmal(saat >> 8));
+                bau
+            }
         };
         let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
         Self { hoehen, ..Self::aus(bau, weg) }
     }
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
-    fn am_hang(welt: &Welt, b: &regeln::bauen::Bau) -> Self {
-        let mut bau = zimmerei::baue(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64);
+    fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
+        let mut bau = zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne);
         let null = boden(welt, b.art, b.ort, b.dreh);
         let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
         let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
@@ -201,8 +209,17 @@ pub struct Haeuser {
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
+    /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
+    eng: (u64, HashMap<u32, u64>),
     /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
     haenge: ((u32, usize), HashMap<u32, u64>),
+}
+/// Overhangs of a roof in steps of ten centimetres, one byte for each side, 0 where nothing limits it.
+fn packe(u: [f32; 4]) -> u64 {
+    u.iter().enumerate().map(|(k, x)| ((x * 10.).floor() as u64 + 1) << (8 * k)).sum()
+}
+fn schmal(p: u64) -> [Option<f32>; 4] {
+    [0, 1, 2, 3].map(|k| (p >> (8 * k)) & 255).map(|x| (x > 0).then(|| (x - 1) as f32 / 10.))
 }
 /// How the ground lies along a fence, 0 if it is level.
 fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
@@ -378,12 +395,14 @@ impl Haeuser {
             takt: 0.,
             maler: (None, false),
             wehr: Default::default(),
+            eng: Default::default(),
             haenge: Default::default(),
         }
     }
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
+    /// Above the lowest byte the seed carries how far its roof may reach, see `packe`, or the stretches of fence a field leaves out.
     fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
-        let saat = if art == Art::Burg { saat } else { saat % 8 };
+        let saat = if art == Art::Burg { saat } else { saat % 8 + (saat >> 8 << 8) };
         let k = (art, saat);
         if let Some(f) = self.formen.get(&k) {
             return Some(f.clone());
@@ -483,6 +502,12 @@ impl Haeuser {
             });
             self.wehr = (stempel, karte.collect());
         }
+        // Whoever gets a close neighbour shortens the roof on that side.
+        let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64);
+        if self.eng.0 != orte {
+            let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
+            self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
+        }
         let gelaende = (welt.land.gestalt, welt.bauten.len());
         if self.haenge.0 != gelaende {
             let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
@@ -492,8 +517,9 @@ impl Haeuser {
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
-            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
-            let schraeg = self.haenge.1.get(&b.id).copied();
+            let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { eng }, |g| g.1);
+            let schraeg = self.haenge.1.get(&b.id).map(|h| h ^ eng);
             let stufe = schraeg.unwrap_or(stufe);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
             if !passt && !alles && (landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
@@ -522,8 +548,8 @@ impl Haeuser {
                             Some(self.zusammen(roh, netze))
                         }
                     }
-                    None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b))),
-                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }, alles),
+                    None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b, (eng >> 8) as u32))),
+                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat % 8 + eng }, alles),
                 };
                 let Some(f) = form else { continue };
                 let _p = landschaft::profil::teil("Haus aufstellen");
@@ -723,6 +749,15 @@ impl Haeuser {
                     if m.get_transform() != t {
                         m.set_transform(t);
                     }
+                }
+            } else if b.art == Art::Weide && !h.raeder.is_empty() {
+                // Shut, or the sheep would be gone. It swings in before whoever comes.
+                let tor = b.welt([0., b.art.plan().mass[1] / 2.]);
+                let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
+                h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);
+                let t = h.auf * h.auf * (3. - 2. * h.auf);
+                for ((m, _), s) in h.raeder.iter_mut().zip([1., -1.]) {
+                    m.set_rotation(Vector3::new(0., s * 1.5 * t, 0.));
                 }
             } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
@@ -1090,6 +1125,10 @@ impl Waren {
                     }
                     None => boden,
                 };
+                if plaetze.is_empty() && b.art == Art::Keller && b.fertig() {
+                    // It has gone down the stairs, that is what a cellar is for.
+                    continue;
+                }
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
@@ -1103,6 +1142,10 @@ impl Waren {
                     if b.art == Art::Burg {
                         // Inside the wall, beside the way from the gate.
                         p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
+                    }
+                    if w == Ware::Stamm && b.wehr.is_none() && b.art != Art::Burg {
+                        // Longer than its place: past the corner is room, over the boards is none.
+                        p[0] += 0.6 * b.reihe();
                     }
                     plaetze.push((p, 0.));
                     stelle += 1;
@@ -1135,13 +1178,15 @@ impl Waren {
         for d in &welt.dinge {
             for i in 0..(d.menge as usize).min(6) {
                 let q = in_reihe(d.ware, i);
-                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), d.dreh) * q, true));
+                // A felled trunk lies the way it fell.
+                let dreh = if d.ware == Ware::Stamm { d.dreh + std::f32::consts::FRAC_PI_2 } else { d.dreh };
+                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), dreh) * q, true));
             }
         }
         if let Some((ort, w, n)) = auftrag {
             let dreh = welt.bauten[0].dreh;
             for k in 0..n.div_ceil(6) {
-                let x = (k as f32 % 3. - 1.) * 1.5;
+                let x = (k as f32 % 3. - 1.) * if w == Ware::Stamm { 2.7 } else { 1.5 };
                 let o = [ort[0] + x * dreh.cos() - (k / 3) as f32 * 1.4 * dreh.sin(), ort[1] - x * dreh.sin() - (k / 3) as f32 * 1.4 * dreh.cos()];
                 for i in 0..(n - 6 * k).min(6) {
                     orte[w as usize].push((lage(o, welt.land.y(o), dreh) * in_reihe(w, i), true));
@@ -1278,13 +1323,14 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
             } else {
                 (2, 0)
             };
-            (0., 0.14 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
+            // Modelled for the shoulder: along z and held behind its middle. In a pile it lies across, like the boards.
+            (-0.29, 0.26 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
         _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
     };
-    let dreh = Basis::from_axis_angle(Vector3::UP, schief);
+    let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });
     // The fish basket hangs by its handle, not by its middle.
     let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
     Transform3D::new(dreh, Vector3::new(x, y, z) - griff)

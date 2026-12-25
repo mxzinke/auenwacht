@@ -46,7 +46,11 @@ fn frei(welt: &Welt, haus: &Bau, o: Ort) -> bool {
         && land.baeume.iter().all(|b| b.gefaellt.is_some() || abstand(b.ort, o) > 3.2)
 }
 fn verbaut(welt: &Welt, o: Ort) -> bool {
-    welt.bauten.iter().any(|b| b.drin(o, if b.art == Art::Weg { 0.9 } else { 1.7 }))
+    welt.bauten.iter().any(|b| {
+        // Nor in the cabbage, through the hen house or over a bench.
+        let hof = |b: &Bau| abstand(b.ort, o) < 20. && welt.hof(b).iter().any(|s| s.drin(o, 1.1));
+        b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || b.im_garten(o, 1.) || hof(b)
+    })
 }
 
 impl Obst {
@@ -146,6 +150,7 @@ mod tests {
             o.zeige(&w, 0.1);
         }
         assert!(o.baeume.iter().all(|b| b.baum.wuchs == b.reif));
+        assert!(o.baeume.iter().all(|b| w.bauten.iter().all(|h| !h.im_garten(b.baum.ort, 0.5))));
         // Whoever builds on the spot fells the tree.
         let ort = o.baeume.iter().find(|b| b.haus == id).unwrap().baum.ort;
         w.stelle_hin(Art::Holzfaeller, ort, 0.);

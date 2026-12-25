@@ -854,7 +854,10 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
     let p = p + Z * 0.016;
     let m = p + Y * h;
     let (s, c) = if tuer { (Brett, HOLZ) } else { (Glas, FENSTER) };
-    w.tafel(0.946, s, c, p + Y * (h / 2.), Y * (h / 2.), -X * r);
+    w.loch(p + Z * 0.006, r, h);
+    // The leaf hangs a little before the dark of the opening.
+    let blatt = Z * 0.024;
+    w.tafel(0.946, s, c, p + Y * (h / 2.) + blatt, Y * (h / 2.), -X * r);
     if !w.nah {
         return;
     }
@@ -866,7 +869,7 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
     for i in 0..n {
         let a = richtung(i);
         let b = richtung(i + 1);
-        w.flaeche(0.946, s, c, &[m, m + a * r, m + b * r]);
+        w.flaeche(0.946, s, c, &[m + blatt, m + a * r + blatt, m + b * r + blatt]);
         let farbe = steinton(w);
         let d = m + Z * 0.075;
         let breite = if i == n / 2 { 0.25 } else { 0.17 };

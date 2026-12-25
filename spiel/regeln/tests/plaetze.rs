@@ -489,3 +489,57 @@ fn in_den_vollen_betrieb_wird_getauscht() {
     assert_eq!(w.haende(voll), 1);
     w.bilanz().unwrap();
 }
+/// No roof grows into another: whoever gets a close neighbour builds a narrower one, and new sites keep off.
+#[test]
+fn daecher_bleiben_auseinander() {
+    let mut w = Welt::neu(3);
+    let frei = |w: &Welt, art: Art, von: Ort| (0..3000).map(|k| (3. + 0.25 * k as f32 / 8., k as f32 * 2.399)).map(|(r, a)| [von[0] + r * a.sin(), von[1] + r * a.cos()]).find(|&o| w.pruefe(art, o, 0.4).is_ok());
+    w.offen = wunsch::REIHE.len() - 1;
+    for art in [Art::Handwerkerhaus, Art::Schmiede, Art::Wohnhaus, Art::Lager, Art::Wohnhaus] {
+        let von = w.bauten.last().unwrap().ort;
+        let o = frei(&w, art, von).unwrap_or_else(|| panic!("kein Platz für {art:?}"));
+        w.stelle_hin(art, o, 0.4);
+    }
+    // Neighbours shorten their eaves, but none loses more than a good half.
+    let eng = w.enge_dachraender();
+    for b in &w.bauten[w.bauten.len() - 5..] {
+        let voll = b.art.traufe().unwrap();
+        let kurz = eng.get(&b.id).copied().unwrap_or(voll);
+        assert!((0..4).all(|k| kurz[k] >= 0.4 * voll[k]), "{:?}: {kurz:?} von {voll:?}", b.art);
+    }
+}
+/// Two fields side by side share one fence, and the gate stays.
+#[test]
+fn zwei_felder_ein_zaun() {
+    let mut w = Welt::neu(3);
+    let o = w.bauten[0].ort;
+    let a = w.stelle_hin(Art::Acker, [o[0] + 40., o[1]], 0.);
+    let b = w.stelle_hin(Art::Acker, [o[0] + 52.5, o[1]], 0.);
+    let ohne = w.doppelte_zaeune();
+    assert_eq!(ohne.len(), 1, "{ohne:?}");
+    // The right side of the left one or the left side of the right one, all eight stretches.
+    assert!(ohne.get(&a) == Some(&(0xff << 20)) || ohne.get(&b) == Some(&(0xff << 12)), "{ohne:?}");
+    w.bauten.retain(|x| x.id != a);
+    assert!(w.doppelte_zaeune().is_empty());
+}
+/// A field right beside the farm: the ladder of the hen house does not end in the corn.
+#[test]
+fn die_huehnerleiter_bleibt_aus_dem_acker() {
+    let mut w = Welt::neu(3);
+    let o = w.bauten[0].ort;
+    let hof = w.stelle_hin(Art::Bauernhof, [o[0] + 40., o[1]], 0.);
+    w.bau_mut(hof).unwrap().fortschritt = 1.;
+    let b = w.bau(hof).unwrap().clone();
+    let stall = |w: &Welt| w.hof(&b).into_iter().find(|s| s.was == hof::Zeug::Huehnerstall).expect("kein Stall");
+    let vorher = stall(&w);
+    let ende = vorher.welt([0., 2.3]);
+    // As close to the coop as a field may come.
+    let weg = [(ende[0] - vorher.ort[0]) / 2.3, (ende[1] - vorher.ort[1]) / 2.3];
+    let m = Art::Acker.plan().mass;
+    let weit = 1.5 + if weg[0].abs() > 0.5 { m[0] } else { m[1] } / 2.;
+    w.stelle_hin(Art::Acker, [vorher.ort[0] + weg[0] * weit, vorher.ort[1] + weg[1] * weit], 0.);
+    let acker = w.bauten.last().unwrap();
+    assert!(acker.drin(ende, 0.));
+    let s = stall(&w);
+    assert!(!acker.drin(s.welt([0., 2.3]), 0.1) && !b.drin(s.welt([0., 2.3]), 0.), "{s:?}");
+}

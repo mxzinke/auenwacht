@@ -1474,6 +1474,10 @@ impl Welt {
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
                 p.extend(self.abseits(m).map(Tun::Geh));
+                // With a bench near by nobody eats on the ground beside it.
+                if m.fuhre == Fuhre::Hand && self.jahreszeit() != 3 && crate::wetter::nass(self.zeit) < 0.1 && let Some((o, blick)) = self.sitzplatz(m.id, m.ort, 9.) {
+                    p.extend([Tun::Geh(o), Tun::Schau(blick)]);
+                }
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {
                     p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
@@ -2625,22 +2629,27 @@ impl Welt {
             })
             .unwrap_or(m.blick);
         let grab = if m.rolle == Rolle::Dorf {
-            // Nobody is buried in a rock, under a trunk or on top of somebody else.
-            let platz = |k: u32| self.bauten[0].welt([-11. + (k % 9) as f32 * 1.5, -17. - (k / 9) as f32 * 2.6]);
-            let gut = |o: &Ort| {
-                let [x, z] = *o;
-                [[x, z], [x + 0.6, z], [x - 0.6, z], [x, z + 1.], [x, z - 1.]].iter().all(|&p| !self.land.ist_fels(p) && !self.land.nass(p))
-                    && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, *o) < 1.2)
-                    && !self.bauten.iter().any(|b| b.drin(*o, 0.8))
-                    && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
-            };
-            let k = self.graeber.len() as u32;
-            (0..90).map(platz).find(gut).unwrap_or_else(|| platz(k))
+            self.grabplatz().unwrap_or_else(|| self.reihengrab(self.graeber.len() as u32))
         } else {
             self.bauten[0].welt([11. + (m.id % 5) as f32 * 1.5, -17. - (m.id / 5 % 3) as f32 * 2.6])
         };
         let weg = self.karte.suche(o, grab).unwrap_or_default();
         Bahre { wache: self.ist_wache(m), ursprung: o, blick, weg, grab, hub: 0. }
+    }
+    fn reihengrab(&self, k: u32) -> Ort {
+        self.bauten[0].welt([-11. + (k % 9) as f32 * 1.5, -17. - (k / 9) as f32 * 2.6])
+    }
+    /// Nobody is buried in a rock, under a trunk or on top of somebody else. The mound reaches two metres towards the castle.
+    pub(crate) fn grabplatz(&self) -> Option<Ort> {
+        let gut = |o: &Ort| {
+            let (s, c) = self.bauten[0].dreh.sin_cos();
+            let p = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
+            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p))
+                && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p(0., 0.8)) < 1.6)
+                && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
+                && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
+        };
+        (0..90).map(|k| self.reihengrab(k)).find(gut)
     }
     /// Carried by somebody who is no longer there: down it goes.
     pub(crate) fn bestatten(&mut self, m: &mut Mensch) {
