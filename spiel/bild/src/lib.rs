@@ -834,6 +834,9 @@ impl INode3D for Spiel {
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
             self.maus = m.get_position();
         }
+        if let Some(t) = self.teile.as_mut().filter(|_| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed())) {
+            t.tafel.hinweis_weg();
+        }
         // The right button closes what lies on top, wherever the mouse is.
         if e.try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed() && b.get_button_index() == MouseButton::RIGHT) && self.bilder.is_none() {
             let Some(mut v) = self.base().get_viewport() else { return };
@@ -931,6 +934,7 @@ impl Spiel {
         self.auftrag = r.art.filter(|a| self.welt.bauten.iter().all(|b| b.art != *a));
         if let Some(t) = &mut self.teile {
             t.tafel.vogt_sagt = Some((r.text, 45.));
+            t.tafel.aushang.zu();
             t.tafel.sofort();
         }
     }
@@ -1181,7 +1185,7 @@ impl Spiel {
                     }
                 }
                 Wunsch::Blatt(b) => {
-                    if self.blatt == Some(Blatt::Titel) && b.is_some_and(Blatt::vorn) {
+                    if matches!(self.blatt, Some(Blatt::Titel | Blatt::Ende)) && b.is_some_and(Blatt::vorn) {
                         self.tempo = -1.;
                     }
                     self.blatt = if self.blatt == b { None } else { b };
@@ -1705,6 +1709,12 @@ impl Spiel {
         preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).collect()
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
+        // Whoever rolls a list means the list: Godot hands on every turn of the wheel the list had no use for.
+        let rad = e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| matches!(b.get_button_index(), MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN | MouseButton::WHEEL_LEFT | MouseButton::WHEEL_RIGHT));
+        let geste = e.clone().try_cast::<InputEventGesture>().is_ok();
+        if (rad || geste) && (self.blatt.is_some() || self.ueber_tafel()) {
+            return;
+        }
         // A click belongs to where it went down; letting go over the world does not count.
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
             self.vermessen(true);
@@ -1781,6 +1791,11 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
         }
+    }
+    /// Whether the mouse is on a panel. The slips above the houses belong to the world.
+    fn ueber_tafel(&self) -> bool {
+        let Some(k) = self.base().get_viewport().and_then(|v| v.gui_get_hovered_control()) else { return false };
+        self.teile.as_ref().is_none_or(|t| !t.tafel.schwebe.is_ancestor_of(&k) && !t.tafel.platz.is_ancestor_of(&k))
     }
     /// Right click with somebody chosen: a guard goes there, everybody else works there.
     fn befiehl(&mut self, ort: Option<Ort>) -> bool {
@@ -2191,7 +2206,7 @@ impl Spiel {
         let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt < 1. && !b.abriss);
         if !baut && !gefragt {
             self.frage = Some((id, self.uhr));
-            self.sagt("Die ganze Mauer? Mitsamt den Türmen? Dann klick noch mal. Ich schau so lang weg.".into(), 9.);
+            self.fragt("Die ganze Mauer? Mitsamt den Türmen? Dann klick noch mal. Ich schau so lang weg.".into());
             return "stone";
         }
         let _ = self.welt.befehl(Befehl::MauerWeg);
@@ -2204,7 +2219,7 @@ impl Spiel {
         let steht = self.welt.bau(id).is_some_and(|b| !b.abriss) && !self.welt.wird_abgerissen(id);
         if steht && !gefragt && self.welt.will_frage(id) {
             self.frage = Some((id, self.uhr));
-            self.sagt(texte::abriss_frage(&self.welt, id), 9.);
+            self.fragt(texte::abriss_frage(&self.welt, id));
             return "stone";
         }
         let gut = self.welt.befehl(Befehl::Abriss(id));
@@ -2216,6 +2231,13 @@ impl Spiel {
             self.sagt(texte::abriss(&self.welt, id, !steht), 9.);
         }
         if steht { "groan" } else { "hurray" }
+    }
+    /// Before the second click. When Wendelin is told to be quiet the question stands beside the mouse.
+    fn fragt(&mut self, was: String) {
+        if let Some(t) = &mut self.teile {
+            t.tafel.aushang.zu();
+        }
+        if self.vogt { self.sagt(was, 9.) } else { self.rufe("Noch ein Klick, und es kommt weg") }
     }
     /// Wendelin says something in passing, unless he was told to be quiet.
     fn sagt(&mut self, was: String, dauer: f32) {

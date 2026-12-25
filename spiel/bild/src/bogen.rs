@@ -71,7 +71,7 @@ impl Gruppe {
         let mut ganz = w.stapel(6);
         let titel = w.titel("", 22, false);
         ganz.add_child(&titel);
-        let g = w.raster(9, 6);
+        let g = w.raster(kopfspalten(), 6);
         ganz.add_child(&g);
         Self { ganz, titel, wort, zahl: None, liste: Liste::neu(g.upcast()) }
     }
@@ -189,6 +189,7 @@ pub(super) struct Bogen {
     blatt: Blatt,
     /// The layer it lies on. While the sheet is closed, this one waits far above the picture.
     ganz: Gd<Control>,
+    pub ecke: Gd<Control>,
     offen: bool,
     pub rolle: (Gd<ScrollContainer>, Gd<Control>),
     inhalt: Inhalt,
@@ -202,7 +203,8 @@ impl Bogen {
     pub fn neu(w: &Werk, blatt: Blatt, ort: &mut Gd<Control>) -> Self {
         let mut r = w.rahmen("tafel", 28.);
         let mut ganz = ganzflaeche(ort);
-        Ecke::neu(&mut ganz, LayoutPreset::CENTER, 0., 0.).knoten.add_child(&r);
+        let mut ecke = Ecke::neu(&mut ganz, LayoutPreset::CENTER_TOP, 0., 0.).knoten;
+        ecke.add_child(&r);
         let mut sp = w.stapel(14);
         r.add_child(&sp);
         let (kopf, taler) = w.blattkopf(blatt);
@@ -210,12 +212,11 @@ impl Bogen {
         let mut l = ScrollContainer::new_alloc();
         l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
         sp.add_child(&l);
-        let (innen, inhalt): (Gd<Control>, _) = if blatt == Blatt::Leute {
+        let (mut innen, inhalt): (Gd<Control>, _) = if blatt == Blatt::Leute {
             let mut s = w.stapel(14);
-            s.set_custom_minimum_size(Vector2::new(900., 0.));
             let [krank, frei, kinder] = ["Krank", "Bauen und tragen", "Kinder"].map(|n| Gruppe::neu(w, n));
             // Two beside each other: the place, how it goes, and who is there.
-            let g = w.raster(2, 12);
+            let g = w.raster(2, BOGENLUFT);
             s.add_child(&krank.ganz);
             s.add_child(&frei.ganz);
             s.add_child(&g);
@@ -225,11 +226,12 @@ impl Bogen {
             let s = w.stapel(14);
             (s.clone().upcast(), Inhalt::Markt { taler: taler.unwrap(), ort: s, staende: vec![] })
         } else {
-            let g = w.raster(4, 12);
+            let g = w.raster(4, BOGENLUFT);
             (g.clone().upcast(), Inhalt::Regal { taler: taler.unwrap(), waren: Liste::neu(g.upcast()) })
         };
+        innen.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
         l.add_child(&innen);
-        let mut b = Self { blatt, ganz, offen: true, rolle: (l, innen), inhalt, voll: false };
+        let mut b = Self { blatt, ganz, ecke, offen: true, rolle: (l, innen), inhalt, voll: false };
         b.schiebe(false);
         b
     }

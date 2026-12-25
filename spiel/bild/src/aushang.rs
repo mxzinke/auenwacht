@@ -94,6 +94,9 @@ impl Aushang {
     pub fn nachlesen(&mut self) {
         self.nachlese = if self.nachlese.is_some() { None } else { Some(0.) };
     }
+    pub fn zu(&mut self) {
+        self.nachlese = None;
+    }
     pub fn liest(&self) -> bool {
         self.nachlese.is_some()
     }
@@ -200,7 +203,7 @@ impl Aushang {
             self.offen.remove(j);
         }
         self.male(w, welt);
-        self.male_liste(w, welt);
+        self.male_liste(w, welt, frei);
     }
     fn nimm(&mut self, m: &regeln::welt::Meldung, nah: bool) {
         let r = rang(&m.was);
@@ -256,16 +259,18 @@ impl Aushang {
         }
     }
     /// The last things that happened, for whoever has missed them.
-    fn male_liste(&mut self, w: &Werk, welt: &Welt) {
+    fn male_liste(&mut self, w: &Werk, welt: &Welt, frei: f32) {
         let auf = self.nachlese.is_some();
-        self.liste.setze(stempel(|h| (auf, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
+        // It never grows up into the steward.
+        let passt = ((frei - 32.) / (28. + 17. * SCHRIFT.get())).clamp(3., 8.) as usize;
+        self.liste.setze(stempel(|h| (auf, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
             auf.then_some(())?;
             let mut r = w.rahmen("tafel", 16.);
             let mut s = w.stapel(3);
             let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
             for m in welt.meldungen.iter().rev() {
                 if let Some((.., wort, _)) = texte::meldung(m, welt.ortsname())
-                    && da.len() < 8
+                    && da.len() < passt
                     && !da.iter().any(|x| x.1 == wort)
                 {
                     da.push((m, wort));
@@ -358,18 +363,19 @@ impl Werk {
         }
         r.add_child(&self.bild(bild(ordner, &name), if hell { 40. } else { 32. }, ""));
         r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        stumm(&r.clone().upcast());
         if let Some(x) = tat(welt, m) {
             // Why it was so easy stands right behind it.
-            let mut warum = vec![];
             for (ja, n, wort) in [(x.warum.voll, "vollesregal", texte::VOLL), (x.warum.dunkel, "dunkel", texte::DUNKEL), (x.warum.unbewacht, "unbewacht", texte::UNBEWACHT)] {
                 if ja {
-                    r.add_child(&self.bild(bild("grund", n), 34., ""));
-                    warum.push(wort);
+                    // Each sign speaks for itself; the click still belongs to the slip.
+                    let mut k = self.bild(bild("grund", n), 34., "");
+                    k.hinweis(&umbrich(wort));
+                    k.set_mouse_filter(MouseFilter::PASS);
+                    r.add_child(&k);
                 }
             }
-            b.set_tooltip_text(&umbrich(&warum.join("\n")));
         }
-        stumm(&r.clone().upcast());
         let rahmen = match z.rang {
             Rang::Gefahr => "schild_rot",
             Rang::Frage => "schild",
@@ -419,7 +425,7 @@ impl Werk {
             let mut b = Button::new_alloc();
             self.verdrahte(&mut b, "leer", hin(welt, m));
             merkt(&b, k, geklickt);
-            b.set_tooltip_text(&umbrich(&wort));
+            b.hinweis(&umbrich(&wort));
             for (art, hell) in [("normal", 0.), ("hover", 0.28), ("pressed", 0.45)] {
                 let mut f = StyleBoxFlat::new_gd();
                 f.set_bg_color(Color::from_rgba(1., 0.85, 0.5, hell));
