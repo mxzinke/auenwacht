@@ -263,6 +263,24 @@ fn sold(welt: &Welt) -> Option<Rat> {
     }
     Some(Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Beutel)), eilt: false })
 }
+/// A letter hangs before the castle. He says what he would do, and the choice is somebody else's.
+fn fehde(welt: &Welt) -> Option<Rat> {
+    use regeln::fehde::{Antwort as A, Stand};
+    let f = welt.fehde().filter(|f| f.pfahl && f.stand == Stand::Brief && f.antwort.is_none())?;
+    let warum = ("grund", crate::tafel::WAPPEN[f.herr as usize].to_string());
+    let rat = |text: String, was: Zeichen, a: A| Some(Rat { text: text.replace("{h}", f.herr.name()), warum: warum.clone(), was, art: None, tu: Wunsch::Tu(Befehl::Fehde(a)), eilt: welt.tag() + 1 >= f.bis });
+    if let Some(h) = welt.fehdefreund().filter(|_| welt.fehde_geht(A::Hilfe)) {
+        let text = heute(welt, &["{h} will Streit. {f} schuldet uns einen Gefallen. Lassen wir die zwei miteinander reden!", "Allein gegen {h}? Ich habe einen Rücken. Fragen wir {f}, da sind fünf Leute mit gutem Rücken.", "Schreiben wir {f}! Ich habe schon angefangen. Bis „Hilfe“ bin ich gekommen."]);
+        return rat(text.replace("{f}", h.name()), ("grund", crate::tafel::WAPPEN[h as usize].into()), A::Hilfe);
+    }
+    let wachen = welt.dorf().filter(|m| welt.ist_wache(m)).count();
+    let n = welt.suehne();
+    if welt.fehde_geht(A::Suehne) && (wachen < 4 || welt.taler > 3 * n) {
+        let text = heute(welt, &["{n} Taler, und {h} ist wieder nett. Für das Geld bekommt man keine zwei neuen Zähne. Zahlen wir!", "Ich bin für Zahlen. Ich bin auch schon einmal von einem Pferd gefallen, das war umsonst.", "Zahlen wir die {n}. Danach gibt es ein Fest, und {h} bringt nie etwas mit."]);
+        return rat(text.replace("{n}", &n.to_string()), ("ware", "taler".into()), A::Suehne);
+    }
+    rat(heute(welt, &["{h} kommt mit Leuten, wir haben eine Mauer und mich. Das muss reichen. Standhalten!", "Zahlen können wir nicht, Freunde haben wir keine. Dann halten wir halt stand. Ich stehe hinten.", "Soll {h} doch kommen. Ich habe das Tor geölt. Nein, warte, das war falsch herum gedacht."]), ("knopf", "wache".into()), A::Standhalten)
+}
 /// The wall, one step at a time: the ring, a hole in it, stone, a roof on top.
 fn mauer(welt: &Welt) -> Option<Rat> {
     let angst = ("grund", "angst".to_string());
@@ -494,7 +512,7 @@ fn naechster(welt: &Welt) -> Rat {
         let text = if !text.is_empty() { text } else { heute(welt, &["Ich hab die Scheite gezählt und dann die Wintertage. Es gibt mehr Wintertage. ", "Mein Knie sagt Schnee voraus. Der Holzstapel sagt: ohne mich. ", "Das Holz reicht bis Mittwinter. Danach verheizen wir meinen Stuhl. "]) };
         return Rat { text: dazu(&text, &r), warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
     }
-    if let Some(r) = sold(welt) {
+    if let Some(r) = fehde(welt).or_else(|| sold(welt)) {
         return r;
     }
     // Before the first robber comes, not after the eleventh.

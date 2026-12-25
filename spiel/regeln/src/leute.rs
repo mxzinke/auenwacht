@@ -160,6 +160,8 @@ pub enum Wirkung {
     Zahltruhe(bool),
     /// So far is the cradle; 0 takes it up and carries it in.
     Wiege(f32),
+    /// A step in a feud.
+    Fehde(crate::fehde::Akt),
     /// A pennant stands at the border: which land, which of its three.
     Marke(u8, u8),
     Bahre(u32),
@@ -1255,6 +1257,7 @@ impl Welt {
             Wirkung::Sold => self.auszahlen(m),
             Wirkung::Unterhalt => self.unterhalten(),
             Wirkung::Wiege(k) => self.wiege_steht(m, k),
+            Wirkung::Fehde(a) => self.fehde_akt(m, a),
             Wirkung::Zahltisch => self.kasse.tisch = true,
             Wirkung::Zahltruhe(da) => {
                 self.kasse.truhe = da;

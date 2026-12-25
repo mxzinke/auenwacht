@@ -50,6 +50,8 @@ pub enum Befehl {
     Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
     Kirchweih,
+    /// The answer to a letter of feud.
+    Fehde(crate::fehde::Antwort),
     Kaufe {
         haendler: u32,
         ware: Ware,
@@ -264,6 +266,11 @@ impl Welt {
             Befehl::Vorsorge(was) => {
                 if !self.vorsorgen(was) {
                     return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Fehde(a) => {
+                if !self.fehde_antwort(a) {
+                    return Err(if a == crate::fehde::Antwort::Suehne { Nein::Taler } else { Nein::Gesperrt });
                 }
             }
             Befehl::Kirchweih => {

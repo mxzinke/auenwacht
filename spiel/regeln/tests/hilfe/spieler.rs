@@ -42,12 +42,12 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     // Idle hands and thin stores: another boat, field, oven.
     let mehr = (suche.tuechtig && leute > 40 && frei >= 6 && essen < h * 6) as usize;
     let gross = |ab: usize| (suche.tuechtig && leute > ab) as usize;
-    let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130);
+    let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130) + gross(210) + gross(300);
     if let Some((n, _)) = suche.hacker {
         holz = if dringend { zahl(Holzfaeller) + 1 } else { holz.min(n) };
     }
     for (art, soll) in [
-        (Forsthuette, 1 + (leute > 70) as usize),
+        (Forsthuette, 1 + (leute > 70) as usize + gross(200) + gross(300)),
         (Holzfaeller, holz),
         (Saege, 1 + (leute > 70) as usize),
         (Uferhaus, 1 + (leute > 60) as usize + gross(110)),
@@ -198,6 +198,13 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     }
     if !strasse && w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) && w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
+    }
+    // A friend first, then the spears, and the purse only if there are too few of them.
+    if w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) {
+        use fehde::Antwort::*;
+        let wachen = w.dorf().filter(|m| w.ist_wache(m)).count();
+        let wie = if wachen >= 6 { [Hilfe, Standhalten, Suehne] } else { [Hilfe, Suehne, Standhalten] };
+        let _ = wie.into_iter().any(|a| w.befehl(Befehl::Fehde(a)).is_ok());
     }
     if w.vorfall_offen().is_some() {
         let k = if suche.tuechtig && tuechtig::herold(w) { 0 } else { [0, 1, 2][w.tag() as usize % 3] };

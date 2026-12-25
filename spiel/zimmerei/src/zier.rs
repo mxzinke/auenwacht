@@ -63,13 +63,20 @@ pub enum Zier {
     Scherben,
     /// Made before the door, and what lies in it later, bound to a back.
     Wiege,
+    /// The colours of one of the three lords, the right way up or not, and the post with his letter.
+    Herrenbanner,
+    Beutebanner,
+    Fehdebrief,
     Wickelkind,
     /// Flies towards +z; the wing reaches to +x.
     Gans,
     Gansfluegel,
 }
 impl Zier {
-    pub const ALLE: [Self; 58] = [
+    pub const ALLE: [Self; 61] = [
+        Herrenbanner,
+        Beutebanner,
+        Fehdebrief,
         Gans,
         Gansfluegel,
         Wiege,
@@ -188,6 +195,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Zahltruhe => [0.64, 0.6],
         Scherben => [2.2, 1.6],
         Wiege => [0.92, 0.62],
+        Herrenbanner | Beutebanner => [1.3, 0.6],
+        Fehdebrief => [0.7, 0.4],
         Wickelkind => [0.46, 0.5],
         Gans => [0.4, 1.4],
         Gansfluegel => [1.1, 0.5],
@@ -246,6 +255,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
             Scherben => scherben(w),
             Wiege => wiege(w),
+            Herrenbanner => wappen::banner(w, (saat % 3) as usize, false),
+            Beutebanner => wappen::banner(w, (saat % 3) as usize, true),
+            Fehdebrief => wappen::brief(w, (saat % 3) as usize),
             Wickelkind => wickelkind(w, saat),
             Gans => gans(w),
             Gansfluegel => gansfluegel(w),

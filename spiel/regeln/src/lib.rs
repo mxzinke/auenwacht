@@ -45,6 +45,7 @@ pub mod weg;
 pub mod welt;
 pub mod wetter;
 pub mod winter;
+pub mod fehde;
 mod zierde;
 pub mod werk;
 pub mod wunsch;

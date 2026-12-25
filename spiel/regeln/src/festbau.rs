@@ -23,6 +23,8 @@ pub enum Festlast {
     /// The lord's thalers, on pay day.
     Truhe,
     Wiege,
+    /// The colours of a lord on a pole.
+    Banner,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.

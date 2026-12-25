@@ -20,6 +20,8 @@ pub enum Anlass {
     Sieg,
     /// Players, guests from all around, and the lord pays.
     Kirchweih,
+    /// A feud is over, and whoever began it pays for nothing but likes the beer.
+    Friede,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Festding {
@@ -150,7 +152,7 @@ impl Welt {
         };
         (0..260).map(|k| um(c, k as f32 * 2.399, (k as f32).sqrt() * 1.9)).max_by(|a, b| wert(*a).total_cmp(&wert(*b))).unwrap_or(c)
     }
-    pub(crate) fn festplatz(&self) -> Ort {
+    pub fn festplatz(&self) -> Ort {
         self.feier.as_ref().map_or_else(|| self.festmitte(), |f| f.ort)
     }
     /// Fire, barrels and flags round the middle, each where it leaves room for the dancers.

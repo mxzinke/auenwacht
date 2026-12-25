@@ -1576,6 +1576,18 @@ impl Spiel {
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
+                Was::Fehde(_, k) => {
+                    use regeln::fehde::Kunde as K;
+                    match k {
+                        K::Brief => t.ton.bei("hammer", p, 0.8),
+                        K::Lager(_) | K::Sturm => t.ton.klick("horn", 0.8),
+                        K::Helfer => t.ton.klick("rider", 0.4),
+                        K::Sieg | K::Friede => t.ton.klick("cheer", 0.7),
+                        K::Besiegt => t.ton.klick("bell", 0.5),
+                        K::Loesegeld(_) | K::Suehne(_) => t.ton.bei("coins", p, 0.7),
+                        K::Hungrig => {}
+                    }
+                }
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
@@ -3466,6 +3478,31 @@ impl Spiel {
             // ueberfall X Z N: a raid from there, and nobody is put anywhere.
             "ueberfall" => {
                 self.welt.ueberfall([z(1), z(2)], z(3) as u16);
+                return;
+            }
+            // vergeht HOURS: that much time passes unseen.
+            "vergeht" => {
+                for _ in 0..(z(1) * 45. / SCHRITT) as usize {
+                    self.welt.schritt();
+                }
+                return;
+            }
+            // fehde NR [neid]: a letter from the first, second or third lord. fehde suehne|hilfe|nein: the answer. fehde: how it stands.
+            "fehde" => {
+                use regeln::fehde::Antwort as A;
+                let a = match l.get(1).map(|x| x.as_ref()) {
+                    Some("suehne") => Some(A::Suehne),
+                    Some("hilfe") => Some(A::Hilfe),
+                    Some("nein") => Some(A::Standhalten),
+                    _ => None,
+                };
+                match a {
+                    Some(a) => godot_print!("SPUR Fehde {a:?} {:?}", self.welt.befehl(Befehl::Fehde(a))),
+                    None if l.len() > 1 => self.welt.fehde_sofort(regeln::herren::Herr::ALLE[z(1) as usize % 3], l.get(2).is_some()),
+                    None => {}
+                }
+                let f = self.welt.fehde();
+                godot_print!("SPUR Fehde {:?} Pfahl {:?} Feld {:?} Feuer {:?}", f.map(|f| (f.stand, f.seit, f.bis)), self.welt.pfahlplatz(), f.map(|f| f.feld), self.welt.freundesfeuer());
                 return;
             }
             "zuzug" => {

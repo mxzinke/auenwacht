@@ -30,7 +30,7 @@ impl Welt {
         v
     }
     fn draussen(&self) -> impl Iterator<Item = &Mensch> {
-        let stoert = |b: u32| self.banden.iter().any(|x| x.id == b && x.lager.is_none() && !x.dieb && !x.flieht);
+        let stoert = |b: u32| self.banden.iter().any(|x| x.id == b && x.stuermt());
         self.leute.iter().filter(move |m| m.tot.is_none() && matches!(m.rolle, Rolle::Raeuber(b) if stoert(b)))
     }
     /// Robbers before the wall: bows go up, spears wait behind the gate.

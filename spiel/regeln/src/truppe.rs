@@ -44,7 +44,7 @@ impl Welt {
     }
     /// Has a spear, or fights with whatever comes to hand.
     pub fn bewaffnet(&self, m: &Mensch) -> bool {
-        self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
+        self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
     }
     /// Helmet and mail: what lies in the rack beyond the spears.
     pub fn geruestet(&self, m: &Mensch) -> bool {
@@ -89,7 +89,7 @@ impl Welt {
     pub(crate) fn verwundet(&mut self, i: usize) {
         let (grenze, stunden) = self.wundgrenze();
         let m = &self.leute[i];
-        if m.rolle != Rolle::Dorf || m.leben <= 0. || m.leben >= grenze || m.hoch > 0.5 || m.tot.is_some() {
+        if m.rolle != Rolle::Dorf && !self.ist_freund(m) || m.leben <= 0. || m.leben >= grenze || m.hoch > 0.5 || m.tot.is_some() {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());

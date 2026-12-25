@@ -763,6 +763,17 @@ pub fn taugt(w: Ware) -> (&'static str, &'static str) {
         Ware::Wein => ("knopf", "fest"),
     }
 }
+/// What hangs before the castle, in his own words. Spelling mistakes have been put right.
+pub fn fehdebrief(f: &regeln::fehde::Fehde) -> &'static str {
+    match (f.herr as u8, f.neid) {
+        (0, false) => "„Ihr habt mich dreimal nicht gegrüßt. Ich habe mitgezählt. Zahlt, oder ich komme!“",
+        (0, true) => "„Eure Straße ist gerader als meine. Das ist Absicht. Zahlt, oder ich komme!“",
+        (1, false) => "„So redet man nicht mit mir. Auch nicht, wenn ich nicht da bin. Zahlt, oder ich schicke Hilde.“",
+        (1, true) => "„Meine Gäste reden nur noch von eurem Markt. Bei meinem Kuchen! Zahlt, oder ich schicke Hilde.“",
+        (_, false) => "„Wir vergeben euch. Das kostet aber. Sonst kommen wir und vergeben euch persönlich.“",
+        (_, true) => "„Neid ist eine Sünde, und ihr seid schuld daran. Zahlt, oder wir kommen beten. Laut.“",
+    }
+}
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
@@ -823,6 +834,24 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
         Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
+        // He reads it himself.
+        Was::Fehde(h, k) => {
+            use regeln::fehde::Kunde as K;
+            let wappen = crate::tafel::WAPPEN[*h as usize];
+            let haupt = regeln::fehde::HAUPTLEUTE[*h as usize];
+            match k {
+                K::Brief => schlecht("grund", wappen, format!("{} schreibt uns. Der Brief kommt mit Pfahl", h.name())),
+                K::Helfer => gut("grund", wappen, format!("{} schickt fünf Leute. Sie fragen nach dem Essen", h.name())),
+                K::Hungrig => schlecht("grund", "hunger", format!("Die Leute von {} haben nichts zu essen. Sie schauen schon das Schwein an", h.name())),
+                K::Lager(n) => schlecht("grund", wappen, format!("{haupt} lagert mit {n} Leuten vor dem Tor")),
+                K::Sturm => schlecht("grund", wappen, format!("{haupt} ruft: Drauf! Und bleibt sitzen")),
+                K::Sieg => gut("grund", wappen, format!("Gewonnen! {haupt} hat sich ergeben. Dem Ersten, der kam")),
+                K::Besiegt => schlecht("grund", wappen, format!("Verloren. {haupt} stellt sein Banner vor unsere Burg")),
+                K::Loesegeld(n) => gut("ware", "taler", format!("{n} Taler für {haupt}. Gefegt hat er umsonst")),
+                K::Suehne(n) => gut("ware", "taler", format!("{n} Taler gehen hinaus. Die Truhe wollen wir zurück")),
+                K::Friede => gut("knopf", "fest", format!("Friede mit {}! Heute Abend wird angestoßen", h.name())),
+            }
+        }
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
@@ -1044,6 +1073,15 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.contains("Bader") => &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."],
             n if n.contains("Humpel") => &["Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.", "Hier riecht es nach Frieden. Und nach Kohl.", "Ich hab das Tor gezählt. Eins."],
             n if n.contains("Blasius") => &["Ich hab Schweigen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            "Herold" => &["Vier Tage laufe ich mit diesem Pfahl. Er hat einen Namen. Er heißt Pfahl.", "Ich lese nur vor. Geschrieben hat es ein anderer.", "Gleich rufe ich etwas, und dann gehe ich sehr schnell."],
+            "Fuhrmann" => &["Ich trage nur. Zählen muss ein anderer.", "Leicht ist sie nicht. Schön.", "Mein Herr hat gesagt: nicht hineinschauen. Ich hab hineingeschaut."],
+            "Hauptmann Zwickel" => &["Der Hof hatte es nötig. Die Ecken zuerst!", "Ich wollte Bäcker werden.", "Von hier hinten hat man den besten Überblick."],
+            "Hauptfrau Hilde" => &["Wer nicht folgt, spült.", "So fegt man das. Seht ihr? So.", "Ich hab fünf Söhne. Das hier ist Urlaub."],
+            "Bruder Ingbert" => &["Selig sind die Friedfertigen. Aber der Abt wollte es so.", "Fegen ist Beten mit Besen.", "Ich habe drei von euch gesegnet. Aus Versehen."],
+            "Graf Kuno" => &["Gerade Straßen. Unerhört. Wie macht ihr das?", "Der Streit war gut. Das Bier ist besser.", "Nächstes Jahr wieder?"],
+            "Frau Walburga" => &["Der Kuchen ist gut. Fast wie meiner. Fast.", "Ich trag Pantoffeln. Es ist ja jetzt Friede.", "Wer hat hier gefegt? Das ist ja sauber!"],
+            "Abt Ambros" => &["Ich prüfe das Bier. Ich prüfe gründlich.", "Friede sei mit euch. Und mit dem dritten Krug.", "Neidisch? Ich? Auf dieses Fass? Ja."],
+            n if n.starts_with("Leute von") => &["Wann gibt es Essen?", "Zu Hause hat keiner gesagt, dass die Mauern so hoch sind. Gut so.", "Wir helfen gern. Nach dem Essen.", "Ich kämpfe besser, wenn ich satt bin. Also noch nie."],
             n if n.starts_with("Muhme") => &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."],
             n if n.starts_with("Bruder") => &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Es hat aufgehört zu schneien, als wir kamen. Oder gerade eben."],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],
@@ -1052,6 +1090,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     }
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
+            _ if welt.herr_von(m).is_some() && welt.banden.iter().any(|x| x.id == b && x.wartet) => aus(&["Dein Tor ist schief! Das ruf ich jetzt gleich.", "Hoffentlich machen die auf. Laufen kann ich, klettern nicht.", "Die Suppe ist dünn. Drinnen riecht es nach Braten.", "Wir haben drei Schmählieder. Eins davon reimt sich.", "Er zahlt uns nach dem Sieg, sagt er. Wir sind im vierten Jahr."]),
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
             _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
                 "Leise singen, haben sie gesagt. Ich kann nur laut.",

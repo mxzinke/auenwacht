@@ -52,7 +52,7 @@ pub struct Auftrag {
 pub struct Herren {
     /// What each thinks of us, -3 to 5, and the day of the last good deed.
     pub gunst: [i32; 3],
-    seit: [u32; 3],
+    pub seit: [u32; 3],
     pub angebot: Option<Auftrag>,
     pub auftrag: Option<Auftrag>,
     naechster: u32,

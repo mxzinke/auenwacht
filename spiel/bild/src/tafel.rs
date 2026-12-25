@@ -891,6 +891,8 @@ pub struct Tafel {
     pub maus: Vector2,
     vogt: Ecke,
     widerruf: Ecke,
+    /// A lord wants something of us, and the days are running.
+    fehde: Ecke,
     zug: Ecke,
     karte: Ecke,
     kampf: Ecke,
@@ -1022,6 +1024,7 @@ impl Tafel {
         // The slips grow upwards from the little map, the steward talks downwards: neither moves the other.
         let vogt = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 146.);
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
+        let fehde = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
         let kampf = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
@@ -1048,6 +1051,7 @@ impl Tafel {
             maus: Vector2::new(-1., -1.),
             vogt,
             widerruf,
+            fehde,
             zug,
             karte,
             kampf,
@@ -1294,7 +1298,7 @@ impl Tafel {
             t.set_default_font_size(gross(18));
             t.set_font_size("font_size", "Wortknopf", gross(21));
         }
-        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.halt, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.vogt, &mut self.widerruf, &mut self.zug, &mut self.karte] {
+        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.halt, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.vogt, &mut self.fehde, &mut self.widerruf, &mut self.zug, &mut self.karte] {
             e.stempel = 0;
         }
         self.aushang.schrift();
@@ -1333,8 +1337,10 @@ impl Tafel {
             }
         }
         let y = self.oben;
-        self.vogt.knoten.set_offset(Side::TOP, y);
-        self.vogt.knoten.set_offset(Side::BOTTOM, y);
+        for e in [&mut self.vogt, &mut self.fehde] {
+            e.knoten.set_offset(Side::TOP, y);
+            e.knoten.set_offset(Side::BOTTOM, y);
+        }
         // Larger letters make the plate above taller too.
         if let Some(r) = &mut self.rolle {
             strecke(r, bild.y - 336. - reihe - 160. * (SCHRIFT.get() - 1.), false);
@@ -1401,7 +1407,7 @@ impl Tafel {
             taeler_malen(s.saat);
         }
         let titel = matches!(s.blatt, Some(Blatt::Titel | Blatt::Tal)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
-        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.halt, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
+        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.halt, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.fehde, &mut self.widerruf, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
         self.aushang.zeigen(!titel, s.blatt.is_some());
@@ -1427,7 +1433,10 @@ impl Tafel {
                 2 => self.leiste(welt, s),
                 3 => self.boegen(welt, s.blatt, s.blatt.is_none()),
                 4 => self.post(welt, s.blatt.is_some()),
-                5 => self.widerruf(welt),
+                5 => {
+                    self.widerruf(welt);
+                    self.fehde(welt, s.blatt.is_some());
+                }
                 6 => self.vorrat(welt, s),
                 7 => self.uhr(welt, s),
                 8 => self.rang(welt),
@@ -1884,6 +1893,107 @@ impl Tafel {
             z.add_child(&s);
             z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Halt! Es bleibt stehen", Wunsch::Abriss(id)));
             r.add_child(&z);
+            Some(r.upcast())
+        });
+    }
+    /// Whose arms, how many days, and the three answers with their price.
+    fn fehde(&mut self, welt: &Welt, blatt: bool) {
+        use regeln::fehde::{Antwort as A, LOESEGELD, Stand};
+        let w = self.werk.clone();
+        let f = welt.fehde().filter(|f| !blatt && (f.pfahl || f.stand != Stand::Brief));
+        let st = stempel(|h| {
+            let Some(f) = f else { return };
+            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen).hash(h);
+            [A::Suehne, A::Hilfe, A::Standhalten].map(|a| welt.fehde_geht(a)).hash(h);
+            (f.stand == Stand::Lager).then(|| (welt.stunde() as i32, welt.banden.iter().find(|b| b.id == f.bande).map(|b| b.koepfe))).hash(h);
+        });
+        self.fehde.setze(st | 1, || {
+            let f = f?;
+            let mut r = w.rahmen(if f.stand == Stand::Lager { "schild_rot" } else { "schild" }, 12.);
+            let mut t = w.stapel(9);
+            let mut z = w.zeile(10);
+            let hin = if matches!(f.stand, Stand::Lager | Stand::Sturm) { f.feld } else if f.stand == Stand::Friede { welt.festplatz() } else { welt.pfahlplatz().0 };
+            z.add_child(&w.knopf(bild("grund", WAPPEN[f.herr as usize]), 62., false, f.herr.name(), Wunsch::Nah(hin)));
+            let mut s = w.stapel(3);
+            s.add_child(&w.titel(f.herr.name(), 22, true));
+            let mut k = w.zeile(7);
+            match f.stand {
+                Stand::Brief => {
+                    let n = f.bis.saturating_sub(welt.tag());
+                    let wort = if n == 0 { "Heute kommen seine Leute" } else { "So lange noch, dann stehen seine Leute vor dem Tor" };
+                    k.add_child(&w.bild(bild("lage", "wartet"), 28., wort));
+                    k.add_child(&w.zahl(&if n == 0 { "heute".into() } else { texte::in_tagen(n) }, 19, true, wort));
+                }
+                Stand::Lager => {
+                    let n = welt.banden.iter().find(|b| b.id == f.bande).map_or(0, |b| b.koepfe);
+                    k.add_child(&w.bild(bild("gesicht", "fremd_soldat"), 30., "So viele lagern auf der Wiese"));
+                    k.add_child(&w.zahl(&n.to_string(), 20, true, "So viele lagern auf der Wiese"));
+                    let bis = (regeln::fehde::STURM as f32 - welt.stunde()).ceil().max(0.);
+                    k.add_child(&w.bild(bild("lage", "wartet"), 28., "Wenn es dunkel ist, kommen sie"));
+                    k.add_child(&w.zahl(&format!("{bis:.0} h"), 19, true, "Wenn es dunkel ist, kommen sie"));
+                }
+                Stand::Truhe => {
+                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Die Truhe steht vor der Burg und wird geholt"));
+                    k.add_child(&w.bild(bild("knopf", "ja"), 24., "Die Truhe steht vor der Burg und wird geholt"));
+                }
+                Stand::Pfand => {
+                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Lösegeld für seinen Hauptmann. Bis dahin fegt er den Hof."));
+                    k.add_child(&w.zahl(&format!("+{LOESEGELD}"), 20, true, "Lösegeld für seinen Hauptmann. Bis dahin fegt er den Hof."));
+                }
+                Stand::Friede => {
+                    k.add_child(&w.bild(bild("knopf", "fest"), 32., "Friede. Heute sitzen alle an einem Tisch."));
+                }
+                Stand::Sturm => {
+                    k.add_child(&w.bild(bild("knopf", "wache"), 30., "Sie kommen!"));
+                }
+                Stand::Besiegt => {
+                    k.add_child(&w.bild(bild("grund", "wortbruch"), 30., "Sein Banner steht vor unserer Burg. Zum Glück will er bald wieder heim."));
+                }
+            }
+            s.add_child(&k);
+            z.add_child(&s);
+            t.add_child(&z);
+            if matches!(f.stand, Stand::Brief | Stand::Lager) {
+                if f.stand == Stand::Brief {
+                    let mut l = w.satz(texte::fehdebrief(f), 17, 262.);
+                    l.add_theme_color_override("font_color", Color::from_rgb(1., 0.95, 0.82));
+                    t.add_child(&l);
+                }
+                let mut z = w.zeile(10);
+                let freund = welt.fehdefreund().or(f.freund);
+                let n = welt.suehne();
+                let hilfe = match freund {
+                    Some(h) if f.freund.is_some() || welt.fehde_geht(A::Hilfe) => format!("{} um Leute bitten. Fünf kommen zu Fuß, helfen und haben Hunger. Den Gefallen ist man dann los.", h.name()),
+                    Some(_) => "Dafür ist es zu spät. Die brauchen einen Tag her.".into(),
+                    None => "Leute schickt nur, wer uns mag. Zurzeit mag uns keiner genug.".into(),
+                };
+                for (a, b, zahl, wort) in [
+                    (A::Suehne, bild("ware", "taler"), format!("−{n}"), if welt.taler >= n { "Sühne zahlen. Dann ist es vergessen, und es gibt ein Fest." } else { "Sühne zahlen. So viel ist nicht im Beutel." }.to_string()),
+                    (A::Hilfe, freund.map_or(bild("knopf", "leute"), |h| bild("grund", WAPPEN[h as usize])), format!("+{}", regeln::fehde::HELFER), hilfe),
+                    (A::Standhalten, bild("knopf", "wache"), String::new(), "Standhalten. Dann zählen Spieße, Türme und Mauern.".into()),
+                ] {
+                    if f.stand == Stand::Lager && a != A::Suehne {
+                        continue;
+                    }
+                    let mut s: Gd<godot::classes::BoxContainer> = if f.stand == Stand::Lager { w.zeile(9).upcast() } else { w.stapel(2).upcast() };
+                    let mut k = w.knopf(b, 62., false, &wort, Wunsch::Tu(Befehl::Fehde(a)));
+                    if f.antwort == Some(a) || a == A::Hilfe && f.freund.is_some() {
+                        w.bestellt(&mut k);
+                    } else {
+                        k.set_disabled(!welt.fehde_geht(a));
+                    }
+                    s.add_child(&k);
+                    let mut l = w.zahl(&zahl, 18, true, &wort);
+                    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+                    if a == A::Suehne && welt.taler < n {
+                        l.add_theme_color_override("font_color", KNAPP);
+                    }
+                    s.add_child(&l);
+                    z.add_child(&s);
+                }
+                t.add_child(&z);
+            }
+            r.add_child(&t);
             Some(r.upcast())
         });
     }
@@ -3236,7 +3346,7 @@ impl Werk {
             z.add_child(&self.balken(b.fortschritt, if fehlt.is_some() { 150. } else { 190. }, 14., WEISS));
             z.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, "So viel steht schon"));
             if let Some(w) = fehlt {
-                let mut p = self.posten_still(w, b.fehlt(w), 28., false);
+                let p = self.posten_still(w, b.fehlt(w), 28., false);
                 knapp(&p);
                 z.add_child(&p);
             }
@@ -3290,7 +3400,10 @@ impl Werk {
         for h in Herr::ALLE {
             let g = welt.herren.gunst[h as usize];
             let mut s = self.stapel(3);
-            s.add_child(&self.text(h.name(), 16, false));
+            let mut k = self.zeile(5);
+            k.add_child(&self.bild(bild("grund", WAPPEN[h as usize]), 26., ""));
+            k.add_child(&self.text(h.name(), 16, false));
+            s.add_child(&k);
             s.add_child(&self.balken(g.max(0) as f32 / 5., 92., 10., if g < 0 { SCHLECHT } else { WEISS }));
             let was = match g {
                 ..0 => "Beleidigt. Hilf beim nächsten Mal.",
@@ -4280,7 +4393,6 @@ impl Werk {
         v.add_child(&self.satz("Der Text liegt schon in der Zwischenablage.", 17, 420.));
         v
     }
-    /// The last page of a village.
     fn ende(&self, welt: &Welt) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
         let mut z = self.zeile(18);
@@ -4452,6 +4564,8 @@ fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
         _ => {}
     }
 }
+/// The arms of the three lords, by werkzeug/wappen.py.
+pub const WAPPEN: [&str; 3] = ["wappen0", "wappen1", "wappen2"];
 /// A face for each figure.
 pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
     let art = match m.wer {
@@ -4461,11 +4575,16 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
     };
     match (m.rolle, art) {
         // A thief has a name, a robber only a grudge.
-        (Rolle::Raeuber(_), _) => return bild("gesicht", if m.name == "Räuber" { "raeuber" } else { "dieb" }),
+        (Rolle::Raeuber(_), _) => return bild("gesicht", if m.name == "Räuber" { "raeuber" } else if m.name.contains(" von ") { "fremd_soldat" } else { "dieb" }),
         (Rolle::Haendler(_), _) => {
             let n = [("Krämer", "kraemer"), ("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0));
             return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
         }
+        (Rolle::Fremder, _) if m.name.contains(" von ") || m.name.starts_with("Haupt") && !m.name.contains("a. D.") => return bild("gesicht", if art == "frau" { "frau4" } else { "fremd_soldat" }),
+        (Rolle::Fremder, _) if m.name == "Bruder Ingbert" => return bild("gesicht", "mann5"),
+        (Rolle::Fremder, _) if m.name == "Graf Kuno" => return bild("gesicht", "mann7"),
+        (Rolle::Fremder, _) if m.name == "Frau Walburga" => return bild("gesicht", "frau2"),
+        (Rolle::Fremder, _) if m.name == "Abt Ambros" => return bild("gesicht", "mann5_1"),
         // An aunt looks like everybody's aunt.
         (Rolle::Fremder, _) if m.gesicht >= regeln::beistand::MUHME => return bild("gesicht", "frau3_2"),
         (Rolle::Fremder, _) => {
@@ -4474,10 +4593,19 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
         }
         _ => {}
     }
-    let n = regeln::leute::koepfe(m.wer);
+    bildnis(m.wer, m.gesicht)
+}
+/// The portrait of somebody from the village, even of one who has left.
+fn bildnis(wer: regeln::leute::Wer, gesicht: u8) -> Option<Gd<Texture2D>> {
+    let art = match wer {
+        regeln::leute::Wer::Mann => "mann",
+        regeln::leute::Wer::Frau => "frau",
+        regeln::leute::Wer::Kind => "kind",
+    };
+    let n = regeln::leute::koepfe(wer);
     // Painted once, and three times as a cousin of it by werkzeug/bildnisse.py.
-    let vetter = [String::new(), "_1".into(), "_2".into(), "_3".into()][(m.gesicht / n % 4) as usize].clone();
-    bild("gesicht", &format!("{art}{}{vetter}", m.gesicht % n)).or_else(|| bild("knopf", "leute"))
+    let vetter = [String::new(), "_1".into(), "_2".into(), "_3".into()][(gesicht / n % 4) as usize].clone();
+    bild("gesicht", &format!("{art}{}{vetter}", gesicht % n)).or_else(|| bild("knopf", "leute"))
 }
 /// The valley from above, painted from the rules.
 fn landkarte(welt: &Welt) -> Gd<Texture2D> {

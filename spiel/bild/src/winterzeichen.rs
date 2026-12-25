@@ -104,7 +104,7 @@ impl Winterzeichen {
     }
 }
 fn gans(wurzel: &mut Gd<Node3D>) -> Option<Gans> {
-    let mut stueck = |netz: &str| {
+    let stueck = |netz: &str| {
         let mut m = MeshInstance3D::new_alloc();
         m.set_mesh(&geraet(netz)?);
         m.set_cast_shadows_setting(Wurf::ON);

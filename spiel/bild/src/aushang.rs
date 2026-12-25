@@ -29,6 +29,7 @@ fn rang(w: &Was) -> Rang {
         // Nobody is to blame, and nobody has to run.
         Was::Tot(_, regeln::welt::Tod::Alter) => Rang::Kunde,
         Was::Zurueck(..) => Rang::Jetzt,
+        Was::Fehde(_, regeln::fehde::Kunde::Lager(_) | regeln::fehde::Kunde::Sturm | regeln::fehde::Kunde::Besiegt) => Rang::Gefahr,
         Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
         Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Lohn(..) => Rang::Kram,
         _ => Rang::Kunde,
@@ -210,6 +211,8 @@ impl Aushang {
         }
         // Nobody warns of those who are gone.
         let vorbei = |w: &Was| match w {
+            Was::Fehde(_, regeln::fehde::Kunde::Lager(_)) => welt.fehde().is_none_or(|f| f.stand != regeln::fehde::Stand::Lager),
+            Was::Fehde(_, regeln::fehde::Kunde::Sturm) => welt.fehde().is_none_or(|f| f.stand != regeln::fehde::Stand::Sturm),
             Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
             Was::Brand(_) => welt.bauten.iter().all(|b| b.brand <= 0.),
             Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),
@@ -388,6 +391,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
         Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
+        Was::Fehde(..) => Wunsch::Nah(m.ort),
         Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),

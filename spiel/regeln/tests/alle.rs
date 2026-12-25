@@ -7,6 +7,7 @@ mod begegnen;
 mod bitten;
 mod dorf;
 mod eis;
+mod fehde;
 mod fest;
 mod gedraenge;
 mod gefahr;

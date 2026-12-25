@@ -1230,6 +1230,9 @@ impl Welt {
             }
             return p;
         }
+        if let Some(p) = self.fehde_plan(m) {
+            return p;
+        }
         if self.herrengast_plan(m, &mut p) {
             return p;
         }

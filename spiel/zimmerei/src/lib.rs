@@ -23,6 +23,7 @@ pub mod schnee;
 mod spuren;
 mod turm;
 mod vorhaben;
+mod wappen;
 mod wehr;
 mod werk;
 mod wetterhahn;

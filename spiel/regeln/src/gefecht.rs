@@ -99,7 +99,7 @@ impl Welt {
     /// Which robbers a guard leaves alone for now: those who sit at their fire, and those who only shout.
     pub(crate) fn laesst(&self, f: &Mensch) -> bool {
         let Rolle::Raeuber(b) = f.rolle else { return false };
-        f.gegner.is_none() && self.banden.iter().any(|x| x.id == b && (x.rast && !x.verfolgt || x.atem > 0. && self.kampfart != Kampfart::Drauf))
+        f.gegner.is_none() && self.banden.iter().any(|x| x.id == b && (x.rast && !x.verfolgt || x.wartet || x.atem > 0. && self.kampfart != Kampfart::Drauf))
     }
     /// A third of them down: they fall back once, count heads, and come again.
     pub(crate) fn zweite_welle(&mut self, dt: f32) {

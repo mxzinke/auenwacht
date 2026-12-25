@@ -187,6 +187,8 @@ struct Tracht {
     /// Whose body it is, for children do not stay children.
     wer: Wer,
     kleid: &'static str,
+    /// The people of which lord.
+    herr: Option<regeln::herren::Herr>,
     winter: bool,
     /// Faded cloth for a household that never bought any.
     arm: bool,
@@ -206,6 +208,22 @@ struct Tracht {
 fn wehrkleid(kleid: &str) -> bool {
     matches!(kleid, "wache" | "ruestung")
 }
+/// Whoever is sent by a lord. The herald keeps his cape, the lord himself has come to eat.
+fn herrenkleid(welt: &Welt, m: &Mensch) -> &'static str {
+    let Some(f) = welt.fehde() else { return "bote" };
+    let bote = f.bote == Some(m.id);
+    match m.name.as_str() {
+        "Fuhrmann" => "fuhrmann",
+        "Graf Kuno" => "korn",
+        "Frau Walburga" => "tuch",
+        "Abt Ambros" => "pilger",
+        _ if bote => "bote",
+        _ if f.hauptmann == Some(m.id) => "ruestung",
+        _ => "wache",
+    }
+}
+/// Blue in the painting; red, violet or green for the people of a lord.
+const HERRENFARBE: [[f32; 3]; 3] = [[5.2, 0.24, 0.09], [2.6, 0.24, 0.62], [0.55, 0.62, 0.11]];
 /// Clothes that are being put on, a layer in every picture, and the old ones that are still to be seen until then.
 struct Umkleide {
     tracht: Tracht,
@@ -660,10 +678,13 @@ impl Leute {
     fn faerbung(&self, m: &Mensch, t: &Tracht) -> Option<(String, [Vector3; 2])> {
         const OBEN: [u32; 10] = [0xb8602c, 0x2f6fa3, 0x9a9a3c, 0xa8372a, 0x3f7a4a, 0xc98a34, 0x7a3b52, 0x5d7f8c, 0x8a5a34, 0xb0a13a];
         const UNTEN: [u32; 6] = [0x7d6a54, 0x8b8270, 0x5e4c3a, 0x6f6a5e, 0x9b8560, 0x4f5a55];
+        let name = self.stuecke(m, t).swap_remove(0);
+        if let Some(h) = t.herr.filter(|_| wehrkleid(t.kleid)) {
+            return Some((name, [Vector3::from_array(HERRENFARBE[h as usize]), Vector3::new(0.7, 0.62, 0.55)]));
+        }
         if m.rolle != Rolle::Dorf {
             return None;
         }
-        let name = self.stuecke(m, t).swap_remove(0);
         let alt = self.buch.farben.get(&name)?;
         if t.kleid == "hemd" {
             return Some((name, alt.map(|a| Vector3::from_array(a.map(|x| 0.72 / x.max(0.004))))));
@@ -962,6 +983,8 @@ impl Leute {
             let kleid = match m.rolle {
                 // Out of bed as they are.
                 Rolle::Dorf if im_hemd.contains(&m.id) => "hemd",
+                // Whoever is sent by a lord wears his colours.
+                _ if welt.herr_von(m).is_some() => herrenkleid(welt, m),
                 Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
                 // A band is thrown together from all corners.
                 Rolle::Raeuber(_) => ["raeuber", "raufbold", "strolch", "fuchs", "blech"][m.id as usize % 5],
@@ -1003,7 +1026,7 @@ impl Leute {
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
             let hemd = kleid == "hemd";
-            let tracht = Tracht { wer: m.wer, kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 }, kleid, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
+            let tracht = Tracht { wer: m.wer, kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 }, kleid, herr: welt.herr_von(m), winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
@@ -1238,7 +1261,7 @@ impl Leute {
                 if !tut.is_empty() {
                     let wie = crate::festplatz::trageweise(l);
                     clip = if wie == "arme" { format!("{art}_{}", if tut == "gehen" { "gehen_arme" } else { tut }) } else { format!("{art}_{tut}_{wie}") };
-                    haelt = crate::festplatz::lastbild(l);
+                    haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(l) };
                 }
             }
             if let Some(h) = welt.stammhoehe(m) {
@@ -1954,9 +1977,10 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
         ziel.basis *= mass;
     }
     if let ("stamm", Some((mass, mitte, hoch))) = (c.geraet.as_str(), auf_der_schulter(haelt)) {
-        // Laid over: what was up points forward.
-        let b = Basis::from_axis_angle(Vector3::RIGHT, std::f32::consts::FRAC_PI_2) * mass;
-        ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, -mitte * mass));
+        // Laid over: what was up points forward. A banner leans back, for everybody to see.
+        let neig = if haelt.starts_with("herrenbanner") || haelt.starts_with("fehdebrief") { -0.5 } else { std::f32::consts::FRAC_PI_2 };
+        let b = Basis::from_axis_angle(Vector3::RIGHT, neig) * mass;
+        ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, 0.) - b * Vector3::UP * mitte);
     }
     if matches!(haelt, "spiess" | "mistgabel") && c.geraet == "schwert" {
         ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
@@ -2003,6 +2027,8 @@ fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
         "korn" => Some((0.98, 0.22, -0.08)),
         "girlande" => Some((1., 0., -0.1)),
         "leiter" => Some((1., 1.75, 0.02)),
+        x if x.starts_with("herrenbanner") => Some((1., 1.05, 0.02)),
+        x if x.starts_with("fehdebrief") => Some((1., 0.9, 0.02)),
         _ => None,
     }
 }
