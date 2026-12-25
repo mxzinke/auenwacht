@@ -39,6 +39,9 @@ impl Welt {
         move |q| !punkte.iter().any(|&z| nah(z, q, 0.72))
     }
     pub(crate) fn daneben(&self, wer: u32, o: Ort) -> Option<Ort> {
+        self.daneben_wo(wer, o, |_| true)
+    }
+    fn daneben_wo(&self, wer: u32, o: Ort, passt: impl Fn(Ort) -> bool) -> Option<Ort> {
         let frei = self.umkreis(wer, o, 6. * 0.84);
         (1..=6).find_map(|r| {
             let n = 6 * r;
@@ -47,7 +50,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.gut(q) && frei(q))
+                .find(|&q| self.karte.gut(q) && passt(q) && frei(q))
         })
     }
     /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
@@ -102,10 +105,18 @@ impl Welt {
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
             }
-            let q = self.daneben(m.id, o);
+            // From a place in the last row nobody reaches the goods: better wait a moment.
+            let ware = match danach {
+                Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, _) | Wirkung::Gib(Stelle::Bau(id), w, _))) => self.bau(*id).map(|b| (b, if *w == crate::Ware::Stamm { 4.5 } else { 2.8 })),
+                _ => None,
+            };
+            let q = match ware {
+                Some((b, weit)) if b.drin(o, weit) => self.daneben_wo(m.id, o, |q| b.drin(q, weit)),
+                _ => self.daneben(m.id, o),
+            };
             if fest || q.is_none() {
                 p.truncate(i);
-                if let Some(q) = q {
+                if let Some(q) = q.or_else(|| self.daneben(m.id, o)) {
                     p.push_back(Tun::Geh(q))
                 }
                 p.push_back(Tun::Tu(Stehen, 3., Wirkung::Nichts));
