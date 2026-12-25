@@ -325,6 +325,13 @@ impl Spiel {
                 let (x, y) = (a.speichern(), b.speichern());
                 if x != y {
                     let was = unterschied(&x, &y);
+                    if self.laut {
+                        for (m, n) in a.leute.iter().zip(&b.leute).filter(|(m, n)| m.ort != n.ort || m.plan.len() != n.plan.len()).take(4) {
+                            for m in [m, n] {
+                                println!("{k:>6} {} {:.2?} arbeit {:?} plan {:.1?}", m.name, m.ort, m.arbeit, m.plan.iter().take(6).collect::<Vec<_>>());
+                            }
+                        }
+                    }
                     let art = if i == 1 { "Laden ändert den Stand" } else { "Geladen läuft es anders weiter" };
                     self.merke(k, art, format!("nach {i} Schritten: {was}"));
                     break;

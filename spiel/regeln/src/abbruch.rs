@@ -68,8 +68,13 @@ impl Welt {
         // A road is given up as a whole, or laid back as a whole.
         if let Some(b) = self.bau(id).filter(|b| b.art == Weg) {
             let (zug, weg) = (b.an.unwrap_or(b.id), !b.abriss);
+            let mut stuecke = vec![];
             for b in self.bauten.iter_mut().filter(|b| b.art == Weg && b.an.unwrap_or(b.id) == zug) {
                 b.abriss = weg;
+                stuecke.push(b.id);
+            }
+            if weg {
+                stuecke.into_iter().for_each(|id| self.raeume_bau(id, false));
             }
             return Ok(());
         }

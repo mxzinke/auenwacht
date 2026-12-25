@@ -575,3 +575,29 @@ fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
     }
     assert!(trug > 0, "nobody ever brought a stone");
 }
+
+/// A road is given up while somebody carries stones for it: he turns back at once, not only when the save is loaded.
+#[test]
+fn fuer_eine_aufgegebene_strasse_traegt_keiner_mehr() {
+    let mut w = morgens(8.);
+    w.offen = wunsch::REIHE.len() - 1;
+    w.bauten[0].lager[Ware::Stein] += 60;
+    w.buch.rein[Ware::Stein as usize] += 60;
+    w.schritt();
+    let tor = w.bauten[0].tuer();
+    let ziele = (0..40).map(|k| (k as f32 * 2.399).sin_cos()).map(|(s, c)| [tor[0] + 26. * s, tor[1] + 26. * c]);
+    let zug = ziele.filter(|z| w.strasse_frei(*z).is_ok()).find_map(|z| w.trasse(tor, &[z]).filter(|t| t.iter().skip(4).all(|p| w.strasse_frei(*p).is_ok()))).unwrap();
+    w.befehl(Befehl::Strasse { zuege: vec![zug], decke: Decke::Kies }).unwrap();
+    let strasse: Vec<u32> = w.bauten.iter().filter(|b| b.art == Art::Weg).map(|b| b.id).collect();
+    let dabei = |w: &Welt| w.leute.iter().filter(|m| strasse.iter().any(|&b| nennt(m, b))).count();
+    while dabei(&w) == 0 {
+        assert!(w.zeit < TAG as f64, "nobody ever works on it");
+        w.schritt();
+    }
+    w.befehl(Befehl::Abriss(strasse[0])).unwrap();
+    assert_eq!(dabei(&w), 0);
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    w.schritt();
+    neu.schritt();
+    assert!(w.speichern() == neu.speichern(), "the loaded one goes another way");
+}
