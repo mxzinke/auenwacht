@@ -91,7 +91,7 @@ fn ein_befehl_gilt_auch_im_zweikampf() {
 #[test]
 fn der_verwundete_geht_heim_und_wird_gesund() {
     let (mut wund, mut heil) = (0, 0);
-    for saat in 0..12 {
+    for saat in 0..20 {
         let (mut w, turm) = dorf(saat, 4, 21.6);
         w.ueberfall([24., 20.], 4);
         let mut wer = None;

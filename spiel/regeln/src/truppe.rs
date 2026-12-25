@@ -3,7 +3,7 @@ use crate::bauen::Art::*;
 use crate::kampf::{HIEB, TREFFER};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::{Stelle, Was};
-use crate::{Ort, Ware::*, Welt, abstand};
+use crate::{Land, Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -255,6 +255,8 @@ impl Welt {
         }
         self.naechste += 1;
         let ort = [m.ort[0] + 0.5 * (m.blick + 1.2).sin(), m.ort[1] + 0.5 * (m.blick + 1.2).cos()];
+        // Not under a wall nor into the lake, where nobody could bend down for it.
+        let ort = if self.karte.frei(ort) { ort } else { self.karte.nah(m.ort).map_or(m.ort, Land::ort) };
         self.beutel.push(Beutel { id: self.naechste, ort, taler });
         if m.id % 2 == 0 {
             self.buch.rein[Waffen as usize] += 1;
@@ -265,10 +267,12 @@ impl Welt {
     pub(crate) fn beutel_plan(&self, p: &mut VecDeque<Tun>) -> bool {
         for b in &self.beutel {
             let was = Wirkung::Beutel(b.id);
-            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) || !self.karte.gut(b.ort) {
+            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
                 continue;
             }
-            p.extend([Tun::Geh(b.ort), Tun::Tu(Haltung::Heben, 1.2, was)]);
+            // Something may have been built over it since: from the edge one still reaches it.
+            let Some(o) = self.karte.nah(b.ort).map(|f| if self.karte.frei(b.ort) { b.ort } else { Land::ort(f) }).filter(|&o| abstand(o, b.ort) < 6.) else { continue };
+            p.extend([Tun::Geh(o), Tun::Schau(b.ort), Tun::Tu(Haltung::Heben, 1.2, was)]);
             return true;
         }
         false

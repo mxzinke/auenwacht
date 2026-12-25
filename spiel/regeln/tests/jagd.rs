@@ -284,3 +284,20 @@ fn am_brunnen_kommt_jeder_an() {
         }
     }
 }
+
+/// A robber falls beside a wall, his purse behind it: by day somebody still picks it up.
+#[test]
+fn kein_beutel_bleibt_unter_der_mauer() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 7. * 45.;
+    lauf(&mut w, 1.);
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    let b = w.bau(haus).unwrap();
+    let ort = b.welt([0., b.mass()[1] / 2. - 0.6]);
+    w.beutel.push(truppe::Beutel { id: 1_000_000, ort, taler: 4 });
+    let vorher = w.taler;
+    lauf(&mut w, 0.4 * TAG as f64);
+    assert!(w.beutel.is_empty());
+    assert!(w.taler >= vorher + 4);
+}
