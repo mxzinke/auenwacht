@@ -3015,16 +3015,23 @@ impl Spiel {
             if let Some(b) = self.welt.bauten.iter_mut().find(|b| b.id == id) {
                 b.betrieb = regeln::bauen::Betrieb::Immer;
                 let (ein, aus) = b.rezept().map_or((&[][..], &[][..]), |r| (r.1, r.2));
-                ein.iter().for_each(|&(w, n)| b.lager[w] = b.lager[w].max(2 * n));
-                aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(4));
+                let mal = if b.art == regeln::Art::Salzerei { 1 } else { 2 };
+                ein.iter().for_each(|&(w, n)| b.lager[w] = b.lager[w].max(mal * n));
+                aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
             }
             // Where nobody stands at a bench there is nothing to wait for.
             let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Ausschank)) { 3. } else { 700. };
+            // A grip of the trade itself, not of an errand, and at the mine where one sees it.
+            let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
+            let arbeitet = |m: &regeln::leute::Mensch| {
+                use regeln::leute::{Tun, Wirkung::*};
+                matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if *h == m.haltung && !matches!(w, Nimm(..) | Gib(..))) && !(tief && m.haltung == regeln::Haltung::Graben)
+            };
             let ab = self.welt.zeit;
             let wer = loop {
                 let tut = |m: &&regeln::leute::Mensch| {
                     use regeln::Haltung::*;
-                    m.arbeit == Some(id) && m.seit < 0.3 && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Jaeten | Saeen | Sicheln)
+                    m.arbeit == Some(id) && m.seit < 0.3 && arbeitet(m) && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Gluehen | Einmaischen | Abfuellen | Brechen | Heben | Jaeten | Saeen | Sicheln)
                 };
                 if let Some(m) = self.welt.leute.iter().find(tut).or_else(|| self.welt.leute.iter().find(|m| m.arbeit == Some(id)).filter(|_| self.welt.zeit > ab + geduld)) {
                     break m.id;

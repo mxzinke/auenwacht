@@ -11,7 +11,7 @@
     "brotglut": "Glutbett im Ofen, 1,1 m längs X, Mitte am Boden",
     "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
     "schieberbrot": "wie teiglinge, gebacken",
-    "salz": "Streuung in X und Z",
+    "salzprise": "Streuung in X und Z",
     "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
     "napf": "Mitte am Boden, Hundefutter",
@@ -28,6 +28,22 @@
     "erde": "+Y längs auf Spatenblatt",
     "saat": "Streuung in X und Z",
     "glut": "-X ab Backen der Zange",
+    "glut_2": "wie glut, gestreckt",
+    "glut_3": "wie glut, zum Beil geschmiedet",
+    "glut_4": "wie glut, zur Klinge geschmiedet",
+    "roheisen": "wie glut, kalt",
+    "beil_roh": "wie glut_3, kalt",
+    "klinge_roh": "wie glut_4, kalt",
+    "spitzhacke": "+Y Stiel, +Z Spitze bei Y 0,70",
+    "kelle": "+Y Stiel, Becher bei Y -0,30, Öffnung nach +Y",
+    "bierstrahl": "-Y fällt vom Rand der Kelle",
+    "trichter": "steckt im Spundloch, Mitte der Unterseite",
+    "maische": "Schaum auf dem Bottich, Radius 0,36, Mitte",
+    "erzkorb": "Mitte am Boden, wie korb",
+    "balgdeckel": "oberes Brett des Blasebalgs, +X ab der Düse",
+    "balgleder": "Leder darunter, Höhe 1 am Ende, wird gestaucht",
+    "balgstange": "+X, Drehpunkt in der Mitte, vorn bei -X das Seil",
+    "balggriff": "Griff des Seils, Seil nach +Y, 0,62 m",
     "knoten": "Griff am Führstrick",
     "strick": "+Y ein Meter vom Anfang zum Ende",
     "schere": "+Y Schneide, Gelenk bei +94 mm",
@@ -2572,7 +2588,7 @@
         ]
       },
       "dritter": {
-        "geraet": "salz",
+        "geraet": "salzprise",
         "knochen": "mann_eimer_r",
         "ort": [
           0,
@@ -2768,6 +2784,283 @@
           1
         ]
       }
+    },
+    "mann_gluehen": {
+      "dauer": 3.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        2.1
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "zusatz": {
+        "geraet": "zange",
+        "hand": "links",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.34753564888981564,
+          0.09988113281335047,
+          0.03888131718342563,
+          0.9315207862590822
+        ]
+      }
+    },
+    "mann_halten_zange": {
+      "dauer": 3.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "zusatz": {
+        "geraet": "zange",
+        "hand": "links",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.34753564888981564,
+          0.09988113281335047,
+          0.03888131718342563,
+          0.9315207862590822
+        ]
+      }
+    },
+    "mann_abschrecken": {
+      "dauer": 5.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.95
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "zusatz": {
+        "geraet": "zange",
+        "hand": "links",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.34753564888981564,
+          0.09988113281335047,
+          0.03888131718342563,
+          0.9315207862590822
+        ]
+      }
+    },
+    "mann_ausschlagen": {
+      "dauer": 1.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.02
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "korn",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_abfuellen": {
+      "dauer": 5.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.72,
+        4.22
+      ],
+      "geraet": "kelle",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        -0.04264975019317128,
+        -0.0768555173868523,
+        -0.07470760982119255,
+        0.9933242176099725
+      ],
+      "zusatz": {
+        "geraet": "bierstrahl",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_absacken": {
+      "dauer": 5.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.2,
+        3.4
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8184948525982236,
+        -0.10414121395085402,
+        0.02534965630612673,
+        0.5644273015652379
+      ]
     },
     "mann_trinken": {
       "dauer": 3.21,
@@ -6052,7 +6345,7 @@
         ]
       },
       "dritter": {
-        "geraet": "salz",
+        "geraet": "salzprise",
         "knochen": "frau_eimer_r",
         "ort": [
           0,
@@ -6248,6 +6541,283 @@
           1
         ]
       }
+    },
+    "frau_gluehen": {
+      "dauer": 3.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        2.1
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "zusatz": {
+        "geraet": "zange",
+        "hand": "links",
+        "knochen": "frau_hand_l",
+        "ort": [
+          0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.3810675258889427,
+          0.09442928269233682,
+          0.03290348050749662,
+          0.9191235021767116
+        ]
+      }
+    },
+    "frau_halten_zange": {
+      "dauer": 3.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "zusatz": {
+        "geraet": "zange",
+        "hand": "links",
+        "knochen": "frau_hand_l",
+        "ort": [
+          0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.3810675258889427,
+          0.09442928269233682,
+          0.03290348050749662,
+          0.9191235021767116
+        ]
+      }
+    },
+    "frau_abschrecken": {
+      "dauer": 5.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.95
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "zusatz": {
+        "geraet": "zange",
+        "hand": "links",
+        "knochen": "frau_hand_l",
+        "ort": [
+          0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.3810675258889427,
+          0.09442928269233682,
+          0.03290348050749662,
+          0.9191235021767116
+        ]
+      }
+    },
+    "frau_ausschlagen": {
+      "dauer": 1.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.02
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "korn",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_abfuellen": {
+      "dauer": 5.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.72,
+        4.22
+      ],
+      "geraet": "kelle",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        -0.006937116417086709,
+        -0.07416191014416884,
+        -0.06707860719383411,
+        0.9949634907656256
+      ],
+      "zusatz": {
+        "geraet": "bierstrahl",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_absacken": {
+      "dauer": 5.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.2,
+        3.4
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8388771884707847,
+        -0.09624810769213958,
+        0.027126190756882336,
+        0.5350565710315639
+      ]
     },
     "frau_trinken": {
       "dauer": 3.21,

@@ -97,7 +97,7 @@ impl Welt {
             }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
-            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Einschiessen | Ausbacken | Aufnehmen | Abschieben, ..)));
+            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Einschiessen | Ausbacken | Aufnehmen | Abschieben | Gluehen | Abschrecken | Einmaischen | Abfuellen | Brechen, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = !matches!(m.rolle, Rolle::Raeuber(_))
                 && danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))

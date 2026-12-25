@@ -116,6 +116,14 @@ pub enum Haltung {
     /// The baker takes the loaves off the table with the peel, and lets the baked ones slide into the baskets.
     Aufnehmen,
     Abschieben,
+    /// The iron in the coals with a hand on the bellows, and hissing in the trough.
+    Gluehen,
+    Abschrecken,
+    /// The brewer beats out a sheaf over the tun. Casks and sacks are filled, at the brewer's and at the mill.
+    Einmaischen,
+    Abfuellen,
+    /// With the pick: stone and ore.
+    Brechen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -668,6 +676,9 @@ impl Welt {
                         | Haltung::Jaeten
                         | Haltung::Kneten
                         | Haltung::Schmieden
+                        | Haltung::Brechen
+                        | Haltung::Einmaischen
+                        | Haltung::Gluehen
                         | Haltung::Scheren
                         | Haltung::Sicheln
                         | Haltung::Saeen
@@ -1845,33 +1856,21 @@ impl Welt {
                     self.bringe(p, id, w, n);
                     return true;
                 }
-                let h = match b.art {
-                    Saege => Haltung::Saegen,
-                    Schmiede => Haltung::Schmieden,
-                    _ => Haltung::Kneten,
-                };
                 if let Some((o, z)) = b.werk() {
                     if !self.frei_fuer(m.id, o) {
                         return false;
                     }
-                    p.push_back(Tun::Geh(o));
-                    p.push_back(Tun::Schau(z));
-                } else {
+                    if b.art != Braukeller {
+                        self.hinein(m, b, p);
+                        p.push_back(Tun::Geh(o));
+                        p.push_back(Tun::Schau(z));
+                    }
+                } else if b.art != Muehle {
                     p.push_back(Tun::Geh(b.tuer()));
                     p.push_back(Tun::Schau(b.ort));
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 }
-                if let Some((o, z)) = b.backofen() {
-                    // Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
-                    let tu = |h, t| Tun::Tu(h, t, Wirkung::Werkt(id));
-                    let [ecke, vor, laibe, korb] = crate::werk::BACKGANG;
-                    p.push_back(tu(h, (dauer - 26.) * zaeh));
-                    p.extend([Tun::Geh(platz(ecke)), Tun::Geh(platz(vor)), Tun::Schau(platz(laibe)), tu(Haltung::Aufnehmen, 4.2)]);
-                    p.extend([Tun::Geh(o), Tun::Schau(z), tu(Haltung::Einschiessen, 4.2), tu(Haltung::Stehen, 6.), tu(Haltung::Ausbacken, 4.2)]);
-                    p.extend([Tun::Schau(platz(korb)), Tun::Tu(Haltung::Abschieben, 4.2, Wirkung::Rezept(id))]);
-                } else {
-                    p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
-                }
+                p.extend(b.griffe(dauer, zaeh, Wirkung::Rezept(id)));
             }
             Weise::Wald => {
                 // In the warm half of the year a house that waits for its trunks goes before the woodpile, most of all in the first days.
@@ -1963,17 +1962,23 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Angeln, (58. + 14. * self.zufall.zahl()) * zaeh * geduld / crate::werk::KORBVOLL as f32 - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
-            Weise::Bruch | Weise::Stollen => {
-                if let Some((o, z)) = b.werk() {
-                    let Some(q) = [o, platz([-1.38, -0.913])].into_iter().find(|&a| self.frei_fuer(m.id, a)) else { return false };
-                    p.push_back(Tun::Geh(q));
-                    p.push_back(Tun::Schau(z));
-                } else {
-                    p.push_back(Tun::Geh(b.tuer()));
-                    p.push_back(Tun::Schau(b.ort));
-                    p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
+            Weise::Bruch => {
+                let Some((o, z)) = crate::werk::BRUCHPLATZ.into_iter().find(|&(a, _)| self.frei_fuer(m.id, platz(a))) else { return false };
+                p.extend([Tun::Geh(platz(o)), Tun::Schau(platz(z))]);
+                p.extend(b.griffe(78., zaeh, Wirkung::Brocken(id)));
+            }
+            Weise::Stollen => {
+                p.extend(b.griffe(120., zaeh, Wirkung::Brocken(id)));
+                let [erste, zweite] = crate::werk::HALDE;
+                if !self.frei_fuer(m.id, platz(erste.0)) {
+                    for t in p.iter_mut() {
+                        match t {
+                            Tun::Geh(o) if *o == platz(erste.0) => *o = platz(zweite.0),
+                            Tun::Schau(o) if *o == platz(erste.1) => *o = platz(zweite.1),
+                            _ => {}
+                        }
+                    }
                 }
-                p.push_back(Tun::Tu(Haltung::Graben, if b.art == Stollen { 120. } else { 78. } * zaeh, Wirkung::Brocken(id)));
             }
             Weise::Acker | Weise::Weide => return self.feldtag(m, b, p),
             Weise::Ausschank => {
@@ -1989,6 +1994,12 @@ impl Welt {
             _ => return false,
         }
         true
+    }
+    /// Past the furniture to the place of work, as far as it is still ahead.
+    fn hinein(&self, m: &Mensch, b: &Bau, p: &mut Plan) {
+        let Some((o, _)) = b.werk() else { return };
+        let weit = abstand(m.ort, o);
+        p.extend(b.art.gang().0.iter().map(|&q| b.welt(q)).filter(|&q| abstand(q, o) < weit).map(Tun::Geh));
     }
     pub(crate) fn naechster_baum(&self, revier: Ort, von: Ort) -> Option<usize> {
         let mut beste = None;
@@ -2670,7 +2681,7 @@ impl Welt {
     }
     fn anlernen(&mut self, wer: u32, b: &Bau, p: &mut Plan) {
         use Wirkung::*;
-        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rezept(_) | Werkt(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)))) else { return };
+        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(h, _, Rezept(_) | Werkt(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)) if !matches!(h, Haltung::Heben | Haltung::Ablegen | Haltung::Gluehen | Haltung::Einmaischen))) else { return };
         let tag = self.tag();
         let betrieb = self.bau_mut(b.id).unwrap();
         let (lehrling, beginn) = *betrieb.lehre.get_or_insert((wer, tag));

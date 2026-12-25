@@ -879,6 +879,8 @@ impl Leute {
         for m in &welt.leute {
             let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld));
             let m = ersatz.as_ref().unwrap_or(m);
+            let beladen = handlast(m).map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
+            let m = beladen.as_ref().unwrap_or(m);
             let kleid = match m.rolle {
                 // Out of bed as they are.
                 Rolle::Dorf if im_hemd.contains(&m.id) => "hemd",
@@ -1103,7 +1105,7 @@ impl Leute {
                 || m.gefasst
                 || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
             let werk = match m.plan.front() {
-                Some(Tun::Tu(_, _, Wirkung::Rezept(id))) => welt.bau(*id).map(|b| b.art),
+                Some(Tun::Tu(_, _, Wirkung::Rezept(id) | Wirkung::Werkt(id))) => welt.bau(*id).map(|b| b.art),
                 _ => None,
             };
             // Held up on the way or turning on the spot one stands, and does not march.
@@ -1111,6 +1113,9 @@ impl Leute {
             f.stockt = if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
             let halt = f.stockt > 0.12;
             let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk);
+            if haelt == "kohle" && beladen.is_some() {
+                haelt = "erzkorb";
+            }
             // Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
             let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
             if bauernwehr && haelt == "spiess" {
@@ -1308,7 +1313,7 @@ impl Leute {
             } else if m.gegner.is_some()
                 || f.clip.ends_with("_entasten")
                 || f.clip.ends_with("_formen")
-                || matches!(m.haltung, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Aufnehmen | Haltung::Abschieben | Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
+                || matches!(m.haltung, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Aufnehmen | Haltung::Abschieben | Haltung::Gluehen | Haltung::Abschrecken | Haltung::Einmaischen | Haltung::Abfuellen | Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
             {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
@@ -1412,6 +1417,13 @@ impl Leute {
                     }
                     f.ding2.set_transform(griff(z.ort, z.drehung));
                 }
+            }
+            // In the tongs the iron changes its shape under the hammer and its colour in the trough.
+            if let Some(x) = eisen(m).and_then(geraet)
+                && let Some((_, d)) = &mut f.dritte
+                && d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id())
+            {
+                d.set_mesh(&x);
             }
             // The dough stays in the oven, the loaves come out of it.
             if haelt == "schieber" && c.dauer > 0. {
@@ -1702,6 +1714,8 @@ fn am_gurt(name: &str) -> bool {
             | "angel"
             | "spaten"
             | "hacke"
+            | "spitzhacke"
+            | "kelle"
             | "besen"
             | "nudelholz"
             | "floete"
@@ -1961,6 +1975,11 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Fegen => "besen",
         Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Aufnehmen | Haltung::Abschieben => "schieber",
         Haltung::Kneten => "teig",
+        Haltung::Gluehen => "balg",
+        Haltung::Abschrecken => "zisch",
+        Haltung::Einmaischen => "dreschen",
+        Haltung::Abfuellen => "kelle",
+        Haltung::Brechen => "fels",
         Haltung::Rufen => "ruf",
         Haltung::Jubeln => "jubel",
         Haltung::Kaufen => "muenze",
@@ -2020,6 +2039,56 @@ pub fn formt(m: &Mensch) -> Option<f32> {
         (Some(Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_))), Some(Tun::Geh(_))) if m.haltung == Haltung::Kneten => Some(m.seit - d + FORMEN * LAIBE as f32).filter(|t| *t >= 0.),
         _ => None,
     }
+}
+/// The step of the work that comes next, and whether it is the one just now.
+pub fn griff_als_naechstes(m: &Mensch) -> Option<Haltung> {
+    m.plan.iter().find_map(|t| if let Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_) | Wirkung::Brocken(_)) = t { Some(*h) } else { None })
+}
+/// How often this grip is still to come.
+pub fn noch(m: &Mensch, was: Haltung) -> usize {
+    m.plan.iter().filter(|t| matches!(t, Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_)) if *h == was)).count()
+}
+/// What belongs to the work and not to the store is in the hands without the books: a sheaf for the tun, an empty cask, the basket out of the gallery.
+fn handlast(m: &Mensch) -> Option<Ware> {
+    if m.traegt.is_some() || m.drin.is_some() || m.fuhre != Fuhre::Hand {
+        return None;
+    }
+    let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Stehen);
+    let fass = noch(m, Haltung::Ablegen) > 0;
+    match griff_als_naechstes(m)? {
+        Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
+        Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
+        Haltung::Einmaischen if geht => Some(Ware::Korn),
+        Haltung::Kneten if geht && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))) => Some(Ware::Korn),
+        _ => None,
+    }
+}
+/// The smith has iron in the tongs, from the first heat until it is quenched.
+fn am_eisen(m: &Mensch) -> bool {
+    match griff_als_naechstes(m) {
+        Some(Haltung::Gluehen) => noch(m, Haltung::Gluehen) < HITZEN,
+        Some(Haltung::Schmieden) => noch(m, Haltung::Gluehen) < HITZEN,
+        h => h == Some(Haltung::Abschrecken),
+    }
+}
+/// Three heats for one piece.
+pub const HITZEN: usize = 3;
+fn eisen(m: &Mensch) -> Option<&'static str> {
+    let h = griff_als_naechstes(m)?;
+    if !matches!(h, Haltung::Gluehen | Haltung::Schmieden | Haltung::Abschrecken) {
+        return None;
+    }
+    // The smith makes swords in a longer time than axes.
+    let klinge = m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Abschrecken, d, _) if *d > 5.25));
+    let fertig = if klinge { ("glut_4", "klinge_roh") } else { ("glut_3", "beil_roh") };
+    let da = m.haltung == h;
+    Some(match (h, noch(m, Haltung::Schmieden)) {
+        (Haltung::Gluehen, HITZEN) if !da || m.seit < 3.2 => "roheisen",
+        (Haltung::Abschrecken, _) if da && m.seit > 1.6 => fertig.1,
+        (_, HITZEN) => "glut",
+        (_, 2) => "glut_2",
+        _ => fertig.0,
+    })
 }
 /// What the peel is meant for next, from the table until the last loaf is in the basket.
 fn am_schieber(m: &Mensch) -> Option<Haltung> {
@@ -2205,6 +2274,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         }
         Gehen if am_schieber(m).is_some() => "gehen_schieber",
         Stehen if am_schieber(m).is_some() => "halten_schieber",
+        Stehen if am_eisen(m) => "halten_zange",
         Gehen if m.krank && fahrt.is_none() => "krank",
         Gehen | Rennen if m.traegt.is_some() || korb.is_some() => "gehen_arme",
         Gehen => "gehen",
@@ -2283,6 +2353,12 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Eishacken => "graben",
         Einschiessen | Abschieben => "einschiessen",
         Ausbacken | Aufnehmen => "ausbacken",
+        Gluehen => "gluehen",
+        Abschrecken => "abschrecken",
+        Einmaischen => "ausschlagen",
+        Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
+        Abfuellen => "absacken",
+        Brechen => "brechen",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",

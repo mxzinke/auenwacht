@@ -448,7 +448,7 @@ impl Welt {
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
         // A catch, shearing and the axe contacts have a fixed animation.
-        // The oven keeps its own time, the dough does not.
+        // The oven keeps its own time, the dough does not: in work of many grips only the long ones stretch.
         let teig = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Werkt(_))));
         let i = match p.back() {
             Some(Tun::Tu(..)) if teig.is_some() => teig.unwrap_or_default(),
@@ -457,11 +457,16 @@ impl Welt {
             Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,
             _ => return,
         };
-        let Tun::Tu(_, dauer, was) = &mut p[i] else { return };
-        if !matches!(was, Baum(_)) {
-            *dauer /= 1.15;
+        let lang = |t: &Tun| matches!(t, Tun::Tu(Haltung::Kneten | Haltung::Schmieden | Haltung::Graben | Haltung::Brechen, _, Werkt(_) | Rezept(_) | Brocken(_)));
+        let mut summe = 0.;
+        for (_, t) in p.iter_mut().enumerate().filter(|(k, t)| if teig.is_some() { lang(t) } else { *k == i }) {
+            let Tun::Tu(_, dauer, was) = t else { return };
+            if !matches!(was, Baum(_)) {
+                *dauer /= 1.15;
+            }
+            summe += *dauer;
         }
-        let pause = *dauer * (1.15 / self.arbeitslust(m) - 1.);
+        let pause = summe * (1.15 / self.arbeitslust(m) - 1.);
         if pause < 0.1 {
             return;
         }

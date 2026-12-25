@@ -432,8 +432,9 @@ fn die_letzte_last_kommt_nur_einmal() {
     w.schritt();
     assert_eq!(w.adern[0].menge, 0);
     assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 0);
-    assert_eq!(w.leute.iter().filter(|m| m.traegt == Some((Ware::Eisen, 1))).count(), 1);
-    for _ in 0..100 {
+    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Eisen).map(|d| d.menge).sum::<u16>(), 1);
+    // Out of the gallery, round the heap and back to the cart.
+    for _ in 0..600 {
         w.schritt();
         if w.bau(id).unwrap().lager[Ware::Eisen] > 0 {
             break;

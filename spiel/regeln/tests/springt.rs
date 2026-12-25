@@ -84,8 +84,10 @@ fn keine_ware_springt() {
                 }
             }
             for (id, a) in alt.iter().filter(|x| !neu.contains_key(x.0) && x.1.1.iter().any(|&n| n > 0)) {
+                // Fresh fish somebody had to leave on the ground spoils there as it does in the house.
+                let verdorben = (0..WAREN).all(|g| a.1[g] == 0 || von_selbst(&w, Ware::ALLE[g], true));
                 let hinaus = id.0 == 3;
-                if !hinaus && !w.leute.iter().any(|m| abstand(m.ort, a.0) < 9.) {
+                if !hinaus && !verdorben && !w.leute.iter().any(|m| abstand(m.ort, a.0) < 9.) {
                     alle.push(format!("Saat {saat} Tag {} {:.1} h: {id:?} ist fort samt {:?}", w.tag(), w.stunde(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
                 }
             }

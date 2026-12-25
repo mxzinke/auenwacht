@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from alltag import ball
-from arbeit import ARBEIT, HAMMER, SCHIEBER, anbau, kniefuss
+from arbeit import ARBEIT, HAMMER, SCHIEBER, ZANGE, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
@@ -75,6 +75,8 @@ def anschluss(f, name):
     )
     winkel = {
         "schmieden": -1.08,
+        "brechen": -1.22,
+        "abfuellen": 0.8,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
         "sicheln": -1.42,
@@ -148,6 +150,10 @@ def anschluss(f, name):
         clip["zusatz"] = {k: clip[k] for k in ("knochen", "ort", "drehung")} | dict(geraet="teiglinge")
     if name == "schoepfen":
         clip.update(teil("eimer", "ladung"))
+    if name == "ausschlagen":
+        clip.update(zusatz=teil("korn", "ladung"))
+    if name == "abfuellen":
+        clip.update(zusatz=teil("bierstrahl", "ladung"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
@@ -162,7 +168,7 @@ def anschluss(f, name):
         )
     if name in TEILE:
         for i, geraet_teil in enumerate(TEILE[name]):
-            feld = "dritter" if i or name == "schmieden" else "zusatz"
+            feld = "dritter" if i or name in ZANGE else "zusatz"
             clip[feld] = teil(geraet_teil, ("ladung", "eimer_r")[i])
     if name == "steigen_last":
         clip.update(teil("schindelbund", "chest", [-0.148 * m, 0.219 * m, -0.146 * m]))
@@ -184,11 +190,10 @@ def anschluss(f, name):
             clip[feld] = teil("eimer", f.namen[i])
     if name.removesuffix("_tag") in ("wachgang", "wache_stehen"):
         clip["ort"] = (ort - drehung.T @ Y * 0.49).tolist()
-    if name in KAMPF or name in ("schmieden", "wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
+    if name in KAMPF or name in ZANGE or name in ("wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
         ort, basis = griff(f, 10)
         clip["zusatz"] = dict(
-            geraet={
-                "schmieden": "zange",
+            geraet="zange" if name in ZANGE else {
                 "schuss": "bogen",
                 "bogen_stehen": "bogen",
                 "wachgang": "laterne",
@@ -725,7 +730,7 @@ class Pose:
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 elif self.name == "saegen":
                     hand = rx(0.34) @ rz(-1.28) @ basis.T
-                elif clip["geraet"] in ("axt", "spaten", "angel"):
+                elif clip["geraet"] in ("axt", "spitzhacke", "spaten", "angel"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 else:
                     hand = rx(0.93 if self.name in ("heben", "ablegen") else 0.0) @ basis.T

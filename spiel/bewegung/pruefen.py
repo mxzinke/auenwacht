@@ -395,6 +395,10 @@ def pruefen(pfad, infos, figuren, griff=None):
                     )
                 else:
                     treffer[name] = (ort[k], rot[k, :, 1])
+            if tat == "brechen":
+                k = np.searchsorted(t, c["treffer"][0])
+                spitze = ort[k] + rot[k] @ [0, 0.7, 0.27]
+                assert abs(spitze[2] - 1.06) < 0.04 and 0.45 < spitze[1] < 0.75, spitze
             if tat in ("fegen", "ruehren"):
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - 0.233 * rot[:, :, 1]).max())

@@ -253,7 +253,11 @@ def geraete():
         w = Werk(d, name)
         ausruestung(w)
         w.fertig()
-        if name == "glut":
+        if name.startswith("glut"):
+            glut = next((i for i, m in enumerate(d.d["materials"]) if m["name"] == "Glut"), None)
+            if glut is not None:
+                d.d["meshes"][-1]["primitives"][0]["material"] = glut
+                continue
             d.d["materials"].append(
                 dict(
                     name="Glut",
@@ -431,7 +435,7 @@ ZUSATZ = {
     "brotglut": "Glutbett im Ofen, 1,1 m längs X, Mitte am Boden",
     "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
     "schieberbrot": "wie teiglinge, gebacken",
-    "salz": "Streuung in X und Z",
+    "salzprise": "Streuung in X und Z",
     "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
     "napf": "Mitte am Boden, Hundefutter",
@@ -448,6 +452,22 @@ ZUSATZ = {
     "erde": "+Y längs auf Spatenblatt",
     "saat": "Streuung in X und Z",
     "glut": "-X ab Backen der Zange",
+    "glut_2": "wie glut, gestreckt",
+    "glut_3": "wie glut, zum Beil geschmiedet",
+    "glut_4": "wie glut, zur Klinge geschmiedet",
+    "roheisen": "wie glut, kalt",
+    "beil_roh": "wie glut_3, kalt",
+    "klinge_roh": "wie glut_4, kalt",
+    "spitzhacke": "+Y Stiel, +Z Spitze bei Y 0,70",
+    "kelle": "+Y Stiel, Becher bei Y -0,30, Öffnung nach +Y",
+    "bierstrahl": "-Y fällt vom Rand der Kelle",
+    "trichter": "steckt im Spundloch, Mitte der Unterseite",
+    "maische": "Schaum auf dem Bottich, Radius 0,36, Mitte",
+    "erzkorb": "Mitte am Boden, wie korb",
+    "balgdeckel": "oberes Brett des Blasebalgs, +X ab der Düse",
+    "balgleder": "Leder darunter, Höhe 1 am Ende, wird gestaucht",
+    "balgstange": "+X, Drehpunkt in der Mitte, vorn bei -X das Seil",
+    "balggriff": "Griff des Seils, Seil nach +Y, 0,62 m",
     "knoten": "Griff am Führstrick",
     "strick": "+Y ein Meter vom Anfang zum Ende",
     "schere": "+Y Schneide, Gelenk bei +94 mm",
@@ -606,7 +626,7 @@ def ausruestung(w):
             q = np.sqrt((i + 0.5) / 46)
             ort = np.array([0.52 * q * cos(a), 0.02 + 0.055 * (1 - q * q) * (1 + sin(i * 5.1)), 0.17 * q * sin(a)])
             w.brocken(ort, [0.075 + 0.02 * sin(i * 1.3), 0.05, 0.06], [(255, 120, 30), (255, 176, 66), (120, 40, 20), (52, 36, 32)][(i * 7) % 4], "kohle", 60 + i, 8)
-    elif name == "salz":
+    elif name == "salzprise":
         for i in range(26):
             ort = 0.05 * sin(i * 2.7) * X + 0.07 * cos(i * 3.4) * Y + 0.05 * sin(i * 1.3) * Z
             w.brett(ort, [0.0045, 0.0045, 0.0045], (244, 243, 238), "glatt", fase=0.0005, dreh=kipp(Y, i))
@@ -870,9 +890,88 @@ def ausruestung(w):
         # Torn fibres across the split.
         w.haut([[z * Z + y * Y - s * X * (0.004 * sin(z * 90 + y * 30) if abs(z) < 0.1 else 0) for y in (0, 0.07, 0.15, 0.22)] for z in np.linspace(-0.105, 0.105, 9)], hell, "holz", rund=False, laengs=False)
         _aussen(w, 9, -s * X, 4)
-    elif name == "glut":
-        w.brett(-0.112 * X, [0.27, 0.031, 0.056], (252, 103, 23), "eisen", fase=0.007, wackel=0.002)
-        w.brett(-0.207 * X, [0.045, 0.032, 0.046], (255, 217, 116), "eisen")
+    elif name == "glut" or name == "roheisen":
+        heiss = name == "glut"
+        w.brett(-0.112 * X, [0.27, 0.031, 0.056], (252, 103, 23) if heiss else (96, 92, 90), "eisen", fase=0.007, wackel=0.002)
+        w.brett(-0.207 * X, [0.045, 0.032, 0.046], (255, 217, 116) if heiss else (104, 98, 94), "eisen")
+    elif name == "glut_2":
+        w.keil([viereck(x * X, b * Z, h * Y) for x, b, h in ((0.02, 0.026, 0.015), (-0.12, 0.03, 0.014), (-0.24, 0.034, 0.011), (-0.36, 0.03, 0.007))], (252, 112, 26), "eisen")
+        w.brett(-0.27 * X, [0.07, 0.022, 0.05], (255, 205, 104), "eisen", fase=0.006)
+    elif name in ("glut_3", "beil_roh"):
+        # The eye by the jaws, the bit drawn out.
+        c = (252, 116, 28) if name == "glut_3" else (88, 86, 88)
+        w.keil([viereck(x * X, b * Z, h * Y) for x, b, h in ((0.02, 0.03, 0.022), (-0.07, 0.032, 0.022), (-0.13, 0.036, 0.013), (-0.2, 0.06, 0.007), (-0.25, 0.084, 0.0025))], c, "eisen")
+        w.stab(-0.03 * X - 0.024 * Y, -0.03 * X + 0.024 * Y, 0.014, (60, 24, 14) if name == "glut_3" else (34, 32, 32), n=8)
+    elif name in ("glut_4", "klinge_roh"):
+        c = (252, 116, 28) if name == "glut_4" else (112, 114, 118)
+        w.keil([viereck(x * X, b * Z, h * Y) for x, b, h in ((0.03, 0.011, 0.008), (-0.06, 0.012, 0.008), (-0.08, 0.026, 0.006), (-0.44, 0.022, 0.0045), (-0.54, 0.002, 0.002))], c, "eisen")
+    elif name == "spitzhacke":
+        stiel(w, -0.115 * Y, 0.75 * Y, 0.02, 0.0185)
+        weg = [(-0.2, 0.655), (-0.12, 0.69), (-0.04, 0.705), (0.04, 0.705), (0.13, 0.7), (0.22, 0.675), (0.285, 0.645)]
+        dick = [(0.03, 0.005), (0.026, 0.013), (0.024, 0.022), (0.024, 0.022), (0.017, 0.017), (0.011, 0.012), (0.002, 0.003)]
+        w.keil([viereck(y * Y + z * Z, a * X, b * Y) for (z, y), (a, b) in zip(weg, dick)], EISEN)
+        w.rohr([0.665 * Y, 0.7 * Y, 0.74 * Y], [0.026, 0.03, 0.026], EISEN, n=10)
+    elif name == "kelle":
+        stiel(w, -0.24 * Y + 0.062 * Z, 0.2 * Y, 0.0125, 0.0145)
+        w.profil(HOLZ, (-0.35, 0.05), (-0.345, 0.066), (-0.29, 0.076), (-0.23, 0.074), n=14, stoff="dauben", um=3)
+        innen = w.profil((104, 70, 40), (-0.33, 0.06), (-0.23, 0.066), n=14, stoff="dauben", um=3, innen=True)
+        w.deckel(innen[0][::-1], (206, 132, 44), "glatt", Y, 3)
+        w.reif(-0.23 * Y, 0.07, 0.006, HELL, "holz", n=14, m=4)
+        w.band(-0.32 * Y, 0.0735, 0.014, EISEN, 0.076, n=14)
+        w.deckel([-0.255 * Y + 0.067 * (cos(q) * X + sin(q) * Z) for q in np.linspace(0, tau, 14, False)], (232, 196, 120), "glatt", Y, 3)
+    elif name == "bierstrahl":
+        w.rohr([0 * Y, -0.02 * Y - 0.012 * X, -0.07 * Y - 0.018 * X, -0.15 * Y - 0.02 * X], [0.016, 0.013, 0.01, 0.008], (222, 146, 48), "glatt", 7)
+    elif name == "trichter":
+        w.profil((166, 116, 62), (-0.05, 0.018), (0.03, 0.02), (0.05, 0.03), (0.15, 0.115), (0.158, 0.118), n=16, stoff="holz", um=4)
+        w.profil((108, 74, 42), (0.04, 0.02), (0.158, 0.11), n=16, stoff="holz", um=4, innen=True)
+        w.reif(0.157 * Y, 0.114, 0.007, HELL, "holz", n=16, m=4)
+    elif name == "maische":
+        def schaum(g):
+            g = np.array(g)
+            g[..., 1] += 0.018 * rauschen(g * 9, 3) + 0.006 * rauschen(g * 30, 5)
+            return g
+        w.profil((224, 184, 116), (-0.01, 0.362), (0.004, 0.355), (0.012, 0.24), (0.014, 0.12), (0.016, 0), n=22, stoff="glatt", form=schaum)
+        for i in range(17):
+            a, q = i * 2.4, 0.32 * np.sqrt((i + 0.4) / 17)
+            w.rund(q * (cos(a) * X + sin(a) * Z) + 0.014 * Y, [0.05 + 0.03 * sin(i * 1.7), 0.022, 0.045 + 0.02 * cos(i)], (240, 214, 158) if i % 3 else (196, 140, 72), 8, "glatt", beule=0.1, m=4)
+    elif name == "erzkorb":
+        flechtkorb(w, 0 * Y, 0.15, 0.213, 0.24, (134, 96, 60), boden=0.72, n=16)
+        for i in range(13):
+            q = 0.15 * np.sqrt((i + 0.5) / 13)
+            v = cos(i * 2.4) * X + sin(i * 2.4) * Z
+            w.brocken(q * v + (0.275 - 1.8 * q * q) * Y, [0.105 - 0.02 * sin(i), 0.085, 0.09], [(96, 88, 84), (124, 84, 62), (78, 74, 76)][i % 3], "stein", 90 + i, 10)
+    elif name in ("balgdeckel", "balgleder"):
+        # Pear-shaped, the narrow end at the nozzle.
+        umriss = [(0.0, 0.07), (0.12, 0.1), (0.35, 0.24), (0.62, 0.36), (0.88, 0.38), (1.06, 0.29), (1.15, 0.12)]
+        rand = [np.array([x, 0, z]) for x, z in umriss] + [np.array([x, 0, -z]) for x, z in umriss[::-1]]
+        if name == "balgdeckel":
+            unten, oben = list(rand), [p + 0.036 * Y for p in rand]
+            w.haut([unten + unten[:1], oben + oben[:1]], HOLZ, "holz", rund=False)
+            w.deckel(oben[::-1], HELL, "holz", Y, 2, X)
+            w.deckel(unten, HOLZ, "holz", -Y, 2, X)
+            for x, z in ((0.3, 0), (0.85, 0)):
+                w.brett(x * X + 0.05 * Y, [0.06, 0.03, 0.4 if x < 0.5 else 0.68], RINDE)
+            w.reif(1.08 * X + 0.06 * Y, 0.035, 0.007, EISEN, achse=Z, n=10, m=4)
+        else:
+            g = []
+            for k in range(7):
+                h = k / 6
+                falte = -0.045 if k % 2 else 0.0
+                ring = []
+                for p in rand + rand[:1]:
+                    laenge = np.hypot(p[0] - 0.5, p[2]) + 1e-6
+                    raus = np.array([p[0] - 0.5, 0, p[2]]) / laenge
+                    ring.append(p + falte * raus * min(1, p[0] * 3) + h * (p[0] / 1.15) * Y)
+                g.append(ring)
+            w.haut(g, [LEDER if k % 2 == 0 else DUNKEL for k in range(7)], "leder" , rund=False)
+    elif name == "balgstange":
+        stiel(w, -0.94 * X, 0.94 * X, 0.034, 0.042, RINDE)
+        for x in (-0.92, 0.92):
+            w.reif(x * X, 0.044, 0.01, SEIL, "seil", achse=X, n=10, m=4)
+        w.reif(0 * X, 0.045, 0.012, EISEN, achse=X, n=10, m=4)
+    elif name == "balggriff":
+        w.rohr([0.0 * Y, 0.2 * Y, 0.62 * Y], 0.009, SEIL, "seil", 6)
+        w.rohr([-0.085 * X, -0.06 * X, 0.06 * X, 0.085 * X], [0.013, 0.017, 0.017, 0.013], HOLZ, n=9)
     elif name == "erde":
         for i in range(7):
             w.rund(X * 0.045 * sin(i * 2) + Y * 0.065 * cos(i * 2) + Z * 0.009 * sin(i * 3), [0.05, 0.056, 0.036], (92 + i * 4, 58 + i * 3, 32), 8, "erde", beule=0.16)

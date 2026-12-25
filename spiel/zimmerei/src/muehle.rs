@@ -44,6 +44,8 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     rutsche(w);
     bau.platz("korn", V(-1.565, 0., 2.981), 0.);
     bau.platz("mehl", V(1.565, 0., 2.981), 0.);
+    bau.platz("rutsche", V(3.15, 0.76, 1.53), 0.);
+    bau.platz("sack", V(3.29, 0.02, 1.66), 0.);
     dorf::lampe(w, bau, V(1.036, 2.277, 3.88));
 }
 
@@ -196,26 +198,25 @@ fn fluegel(rad: &mut Werk) {
 /// Flour comes down a wooden slide into a bin.
 fn rutsche(w: &mut Werk) {
     rundum(w, X * 0., 1.12, 0., |w| {
-        let (oben, unten) = (V(0., 2.35, 2.72), V(0., 0.98, 3.62));
+        let (oben, unten) = (V(0., 2.2, 2.72), V(0., 0.8, 3.5));
         let d = (unten - oben).eins();
         let auf = d.kreuz(X).eins() * -1.;
-        w.block(0.33, Erde, WERKSTEIN, V(0., 2.4, wand(2.4) - 0.02), V(0.74, 0.72, 0.16));
+        // Out of a hatch in the wall, under a little roof of its own.
+        let aus = wand(2.4);
+        w.block(0.33, Balken, EICHE * 0.16, V(0., 2.4, aus - 0.03), V(0.6, 0.56, 0.1));
+        for r in [-1., 1.] {
+            w.block(0.331, Balken, EICHE, V(r * 0.33, 2.4, aus), V(0.1, 0.66, 0.16));
+        }
+        w.block(0.332, Balken, EICHE, V(0., 2.73, aus), V(0.84, 0.11, 0.18));
+        w.balken(0.941, Brett, HOLZ * 0.8, V(0., 2.92, aus - 0.02), V(0., 2.72, aus + 0.36), 0.04, 0.96);
         w.balken(0.94, Brett, HOLZ, oben, unten, 0.05, 0.44);
         for r in [-1., 1.] {
             let s = X * (r * 0.22) + auf * if auf.1 > 0. { 0.09 } else { -0.09 };
             w.balken(0.942, Brett, HOLZ * 0.85, oben + s, unten + s, 0.2, 0.05);
-            w.pfahl(0.93, V(r * 0.2, 0., 3.42), 1.2, 0.09);
+            w.pfahl(0.93, V(r * 0.2, 0., 3.28), 1.08, 0.08);
         }
-        // Bin with boards and an iron band.
-        let m = V(0., 0., 3.72);
-        w.block(0.92, Brett, HOLZ * 0.9, m + Y * 0.3, V(0.86, 0.62, 0.62));
-        w.block(0.925, Brett, KALK * 1.05, m + Y * 0.6, V(0.72, 0.06, 0.48));
-        if w.nah {
-            for r in [-1., 1.] {
-                w.block(0.926, Brett, HOLZ, m + V(0., 0.6, r * 0.3), V(0.92, 0.12, 0.06));
-                w.block(0.926, Brett, HOLZ, m + V(r * 0.42, 0.6, 0.), V(0.06, 0.12, 0.56));
-                w.block(0.927, Balken, EICHE, m + V(r * 0.34, 0.3, 0.32), V(0.09, 0.62, 0.05));
-            }
-        }
+        // What went beside the sack.
+        let m = V(0., 0., 3.69);
+        w.kranz(0.925, Erde, KALK * 1.05, m - Z * 0.02, &[(0.52, 0.), (0.4, 0.014), (0., 0.02)], if w.nah { 11 } else { 5 });
     });
 }

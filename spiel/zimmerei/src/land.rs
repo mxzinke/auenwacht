@@ -33,7 +33,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             unterstand(w, 3.86, 4.42, 2.756, Ziegel, ROT);
             for r in [-1., 1.] {
                 for i in 0..2 {
-                    if r > 0. || i > 0 {
+                    if r < 0. && i == 0 {
                         fass(w, V(r * 1.213, 0.01, 0.438 + i as f32 * 1.149), 0.49, 1.054);
                     }
                 }
@@ -49,18 +49,18 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 }
             }
             // The salting table with its bowl.
-            let t = V(-1.32, 0., 0.3);
+            let t = V(-0.35, 0., 1.1);
             for (x, z) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
-                w.pfahl(0.35, t + V(x * 0.2, 0., z * 0.44), 0.78, 0.075);
+                w.pfahl(0.35, t + V(x * 0.58, 0., z * 0.2), 0.78, 0.075);
             }
-            w.block(0.95, Brett, HOLZ, t + Y * 0.79, V(0.56, 0.05, 1.08));
+            w.block(0.95, Brett, HOLZ, t + Y * 0.79, V(1.36, 0.05, 0.56));
             let n = if w.nah { 12 } else { 6 };
-            let s = t + V(0.05, 0.815, -0.27);
+            let s = t + V(-0.27, 0.815, -0.05);
             w.kranz(0.9, Balken, EICHE, s, &[(0.07, 0.), (0.12, 0.055), (0.108, 0.055), (0.1, 0.04)], n);
             w.kranz(0.95, Putz, V(0.93, 0.93, 0.9), s, &[(0.102, 0.04), (0., 0.062)], n);
-            for (i, name) in ["fisch", "salz", "salzfisch"].into_iter().enumerate() {
-                bau.platz(name, V(i as f32 - 1., 0.02, -1.648), 0.);
-            }
+            bau.platz("fisch", V(1.27, 0.02, 1.25), 0.);
+            bau.platz("salz", V(1.27, 0.02, 0.3), 0.);
+            bau.platz("salzfisch", V(0.6, 0.02, -1.47), 0.);
             lampe(w, bau, V(1.766, 2.06, 2.361));
         }
         Acker | Weide => {

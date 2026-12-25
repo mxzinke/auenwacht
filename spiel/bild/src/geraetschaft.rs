@@ -59,6 +59,8 @@ impl Satz {
                     let b = dreh(Vector3::BACK, 0.13) * dreh(Vector3::UP, 0.5);
                     ("schieber", Transform3D::new(b, *ort - b.col_b() * 0.74))
                 }
+                // On the horn of the anvil, its handle over the edge.
+                "amboss" => ("schmiedehammer", Transform3D::new(dreh(Vector3::UP, 0.35) * dreh(Vector3::BACK, -std::f32::consts::FRAC_PI_2), *ort - Vector3::RIGHT * 0.42)),
                 _ => continue,
             };
             let m = stelle(&mut s.knoten, ding, t);
@@ -93,7 +95,7 @@ impl Geraetschaft {
         Self { wurzel: k, alle: HashMap::new() }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute) {
-        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Fischer | Art::Saege | Art::Backstube)).and_then(|_| haeuser.alle.get(id));
+        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Fischer | Art::Saege | Art::Backstube | Art::Schmiede)).and_then(|_| haeuser.alle.get(id));
         self.alle.retain(|id, s| {
             let da = steht(id).is_some_and(|h| h.lage == s.lage);
             if !da {

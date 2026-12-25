@@ -16,26 +16,43 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
             for r in [-1., 1.] {
                 land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
-                fass(w, V(r * 1.107, 0.012, -1.161), 0.964, 1.93);
-                fass(w, V(r * 1.738, 0.012, 1.782), 0.405, 0.892);
+                if r > 0. {
+                    fass(w, V(1.107, 0.012, -1.161), 0.964, 1.93);
+                } else {
+                    fass(w, V(-1.738, 0.012, 1.782), 0.405, 0.892);
+                }
             }
+            // The kettle stands walled in over its fire, the stokehole towards the yard.
+            let k = V(-1.107, 0., -1.161);
+            let n = if w.nah { 16 } else { 8 };
+            w.kranz(0.2, Bruchstein, STEIN, k, &[(0.98, -0.3), (0.96, 0.9), (0.9, 0.98), (0.86, 0.98)], n);
+            w.kranz(0.728, Eisen, V(0.826, 0.282, 0.059), k, &[(0.86, 0.96), (0.93, 1.3), (0.93, 1.75), (0.88, 1.94)], 14);
+            let f = k + Z * 0.98;
+            for r in [-1., 1.] {
+                w.block(0.21, Bruchstein, STEIN, f + V(0.37 * r, 0.28, 0.), V(0.22, 0.6, 0.36));
+            }
+            w.block(0.212, Bruchstein, STEIN * 1.08, f + V(0., 0.65, 0.), V(1.02, 0.17, 0.38));
+            w.block(0.214, Bruchstein, STEIN * 0.8, f + V(0., 0.05, 0.05), V(0.56, 0.1, 0.42));
+            w.block(0.1, Erde, METALL * 0.1, f + V(0., 0.33, -0.1), V(0.54, 0.5, 0.12));
+            bau.platz("feuer", f + V(0., 0.12, 0.06), 0.);
             w.kranz(0.729, Eisen, V(0.826, 0.282, 0.059), V(-1.107, 1.934, -1.161), &[(0.869, 0.), (0.669, 0.387), (0.239, 0.673), (0.239, 4.4)], 14);
             bau.rauch.push([-1.107, 6.4, -1.161]);
             hopfen(w, 4.832, 5.824, 2.894);
             // The mash tun, open and full.
-            let p = V(0., 0.012, 0.75);
+            let p = V(-0.25, 0.012, 1.27);
             let n = if w.nah { 18 } else { 8 };
-            w.kranz(0.668, Brett, HOLZ, p, &[(0.36, 0.), (0.385, 0.3), (0.4, 0.64), (0.365, 0.64), (0.355, 0.5)], n);
-            w.kranz(0.8, Erde, V(0.42, 0.27, 0.12), p, &[(0.36, 0.5), (0., 0.515)], n);
+            w.kranz(0.668, Brett, HOLZ, p, &[(0.36, 0.), (0.385, 0.3), (0.4, 0.64), (0.365, 0.64), (0.34, 0.1)], n);
+            w.kranz(0.8, Erde, V(0.42, 0.27, 0.12), p, &[(0.36, 0.13), (0., 0.14)], n);
             if w.nah {
                 for h in [0.12, 0.5] {
                     let r = 0.372 + 0.03 * h;
                     w.kranz(0.963, Eisen, METALL, p, &[(r + 0.008, h), (r + 0.01, h + 0.05)], n);
                 }
             }
-            bau.platz("korn", V(-1.26, 0., 0.746), 0.);
-            bau.platz("bier", V(1.256, 0., 0.693), 0.);
-            lampe(w, bau, V(-2.218, 2.393, 2.886));
+            bau.platz("bottich", p, 0.);
+            bau.platz("korn", V(1.57, 0., 1.55), 0.);
+            bau.platz("bier", V(1.57, 0., 0.35), 0.);
+            lampe(w, bau, V(2.218, 2.393, 2.886));
         }
         Karrenschuppen => {
             unterstand(w, 5.88, 5.846, 3.188, Schindel, GRAUHOLZ);
@@ -144,13 +161,25 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
     w.brett(0.974, HOLZ, kopf + Z * 0.258, p + Y * 2.121 + Z * 0.261, 0.045);
     w.brett(0.972, HOLZ, kopf, kopf - Y * 4.366, 0.051);
     for i in 0..6 {
-        let m = V(-2.462 + 1.316 * (i % 3) as f32, 0.36 + 0.706 * (i / 3) as f32, 2.783);
+        let m = V(-1.35 + 1.316 * (i % 3) as f32, 0.36 + 0.706 * (i / 3) as f32, -3.55);
         w.block(0.726, Bruchstein, STEIN, m, V(1.292, 0.685, 1.162));
         if w.nah {
             for j in [-1., 1.] {
                 w.block(0.743, Bruchstein, STEIN * 1.145, m + X * (0.317 * j) + Y * 0.349, V(0.581, 0.035, 0.98));
             }
         }
+    }
+    // The face itself, in two beds, where the two of them stand and strike.
+    for (x, y, z, b, h, t) in [
+        (-3.78, 0., -1.55, 0.72, 2.3, 0.95),
+        (-3.72, 0., -0.1, 0.78, 1.75, 0.85),
+        (-3.8, 0., 1.05, 0.82, 1.4, 0.85),
+        (-3.75, 0., 2.25, 0.82, 1.15, 0.9),
+        (-3.8, 0., 3.45, 0.7, 0.75, 0.75),
+        (-3.95, 1.2, 0.5, 0.55, 0.85, 0.75),
+        (-3.95, 0.95, 1.9, 0.5, 0.55, 0.6),
+    ] {
+        brocken(w, V(x, y, z), V(b, h, t));
     }
     tisch(w, V(2.368, 0., 2.846), 2.521);
     bau.platz("stein", kopf - Y * 5.49, 0.);
@@ -160,9 +189,10 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
             let m = p + Y * 2.121 + Z * (j as f32 * 0.06 - 0.42);
             w.rund(0.957, Tuch, HOLZ, m, m + Z * 0.052, 0.304);
         }
-        for _ in 0..26 {
-            let p = V(w.los.zw(-4., -0.5), 0., w.los.zw(-3.81, -2.42));
-            let r = w.los.zw(0.158, 0.408);
+        // Rubble at the foot of the face.
+        for j in 0..30 {
+            let p = V(w.los.zw(-3.3, -2.75), 0., w.los.zw(-0.4, 3.6));
+            let r = if j % 4 == 0 { w.los.zw(0.12, 0.2) } else { w.los.zw(0.04, 0.1) };
             w.kranz(0.164, Bruchstein, STEIN, p, &[(r, 0.), (r * 0.687, r * 0.812), (0., r)], 6);
         }
     }
@@ -297,6 +327,14 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
         w.block(0.974, Eisen, METALL, p + Y * (j * 0.297), V(1.17, 0.098, 1.664));
     }
     w.block(0.982, Erde, METALL, p + Y * 0.418, V(1.048, 0.017, 1.476));
+    // The heap where the lumps are broken up.
+    for j in 0..if w.nah { 34 } else { 7 } {
+        let q = ((j as f32 + 0.5) / if w.nah { 34. } else { 7. }).sqrt();
+        let d = kreis(j as f32 * 2.4) * q;
+        let c = [V(0.4, 0.34, 0.31), V(0.52, 0.3, 0.2), V(0.28, 0.27, 0.28)][j % 3];
+        let r = if w.nah { 0.2 } else { 0.4 };
+        w.kranz(0.074, Bruchstein, c, V(2.12 + d.0 * 0.95, 0.42 * (1. - q * q) - 0.03, 3.4 + d.2 * 0.36), &[(r, -0.06), (r * 0.9, r * 0.4), (r * 0.45, r * 0.75), (0., r * 0.8)], 6);
+    }
     bau.platz("eisen", p + Y * 0.427, 0.);
     bau.platz("kohle", V(-2.32, 0., 2.122), 0.);
     lampe(w, bau, V(-1.54, 2.314, 0.89));
@@ -427,9 +465,9 @@ fn backofen(w: &mut Werk, m: V) {
 }
 fn schmiede(w: &mut Werk, bau: &mut Bau) {
     unterstand(w, 4.92, 5.896, 3.274, Schindel, GRAUHOLZ);
-    let p = V(-0.694, 0., -1.446);
-    w.block(0.128, Bruchstein, STEIN, p + Y * 0.44, V(2.338, 0.876, 1.861));
-    w.block(0.428, Bruchstein, STEIN, p + V(0., 1.623, -0.827), V(2.113, 1.514, 0.283));
+    let p = V(-0.45, 0., -1.38);
+    w.block(0.128, Bruchstein, STEIN, p + Y * 0.44, V(2.338, 0.876, 1.68));
+    w.block(0.428, Bruchstein, STEIN, p + V(0., 1.623, -0.86), V(2.113, 1.514, 0.283));
     w.kranz(0.553, Bruchstein, STEIN, p, &[(1.42, 2.165), (1.012, 2.527), (0.636, 3.223), (0.452, 3.25)], 8);
     // A stack as broad as the smith.
     let esse = p + V(0., 6.7, -0.1);
@@ -439,28 +477,57 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
     }
     dorf::kopf(w, esse, 1.36);
     bau.rauch.push((esse + Y * 0.62).ort());
-    w.block(0.955, Erde, METALL, p + Y * 0.936, V(1.848, 0.166, 1.124));
-    // A bed of embers, brightest where the bellows blow.
-    for j in 0..if w.nah { 15 } else { 5 } {
-        let d = kreis(j as f32 * 2.4) * (0.03 + 0.035 * j as f32);
-        let glut = if j % 3 == 0 { V(2.98, 1.05, 0.08) } else if j % 3 == 1 { V(2.7, 0.42, 0.03) } else { V(0.5, 0.09, 0.04) };
-        w.kranz(0.978, Erde, glut, p + V(d.0 * 1.45, 1.01, d.2 * 0.75 + 0.05), &[(0.12, 0.), (0.09, 0.08), (0., 0.12)], 5);
+    // The pan with coal; the embers in it come and go with the smith.
+    w.block(0.955, Erde, METALL, p + V(0.1, 0.915, 0.12), V(1.9, 0.12, 1.3));
+    for (m, d) in [(V(0., 0., 0.66), V(2., 0.19, 0.07)), (V(0., 0., -0.66), V(2., 0.19, 0.07)), (V(-0.97, 0., 0.), V(0.07, 0.19, 1.3)), (V(0.97, 0., 0.), V(0.07, 0.19, 1.3))] {
+        w.block(0.956, Eisen, METALL, p + V(0.1, 0.93, 0.12) + m, d);
     }
-    let q = V(0., 0., 0.2);
+    for j in 0..if w.nah { 26 } else { 6 } {
+        let d = kreis(j as f32 * 2.4) * (0.16 * (j as f32 + 0.6).sqrt());
+        let c = V(0.06, 0.055, 0.055) * w.los.zw(0.7, 1.5);
+        w.kranz(0.978, Erde, c, p + V(d.0 * 1.05 - 0.05, 0.96, d.2 * 0.68 + 0.1), &[(0.085, 0.), (0.066, 0.06), (0., 0.085)], 5);
+    }
+    let esse = V(-0.02, 1.0, -0.96);
+    let q = V(0.2, 0., 1.2);
     w.rund(0.935, Balken, EICHE, q, q + Y * 0.233, 0.422);
     w.block(0.941, Eisen, METALL, q + Y * 0.412, V(0.36, 0.392, 0.273));
     w.block(0.948, Eisen, METALL, q + Y * 0.663, V(0.852, 0.173, 0.387));
-    w.balken(1., Eisen, METALL, q + V(-0.389, 0.661, 0.), q + V(-0.772, 0.713, 0.), 0.113, 0.146);
+    w.balken(1., Eisen, METALL, q + V(0.389, 0.661, 0.), q + V(0.772, 0.713, 0.), 0.113, 0.146);
+    // The bellows lie on a frame, their upper half and the pole over them are moved by the smith's hand.
+    let b = V(1.52, 0.96, -1.25);
+    for x in [-0.42, 0.42] {
+        for r in [-1., 1.] {
+            w.pfahl(0.427, V(b.0 + x, 0., b.2 + r * 0.3), 0.9, 0.1);
+        }
+        w.block(0.43, Balken, HOLZ, b + V(x, -0.1, 0.), V(0.1, 0.09, 0.78));
+    }
+    let umriss = [(0., 0.07), (0.12, 0.1), (0.35, 0.24), (0.62, 0.36), (0.88, 0.38), (1.06, 0.29), (1.15, 0.12)];
+    let rand: Vec<V> = umriss.iter().map(|&(x, z)| V(x, 0., z)).chain(umriss.iter().rev().map(|&(x, z)| V(x, 0., -z))).map(|p| b + V(p.0 - 0.57, -0.04, p.2)).collect();
+    w.platte(0.698, Brett, HOLZ, rand.iter().rev().copied().collect::<Vec<_>>());
+    w.platte(0.698, Brett, HOLZ, rand.iter().map(|&p| p + Y * 0.035).collect::<Vec<_>>());
+    w.balken(0.96, Eisen, METALL, b + V(-0.55, 0.02, 0.), V(0.34, 1.0, -1.06), 0.07, 0.07);
+    bau.platz("balg", b + V(-0.57, 0., 0.), 0.);
+    // Its pole on a post of its own.
+    let m = V(1.28, 0., -0.64);
+    w.pfahl(0.44, m, 1.9, 0.13);
+    if w.nah {
+        for r in [-1., 1.] {
+            w.block(0.442, Balken, EICHE, m + V(0.045 * r, 1.95, 0.057 * r), V(0.05, 0.26, 0.05));
+        }
+    }
+    bau.platz("stange", m + Y * 1.99, 0.);
+    // The trough where the iron hisses.
+    let t = V(1.17, 0., 0.2);
     for r in [-1., 1.] {
-        w.pfahl(0.427, V(1.547, 0., -1.25 + r * 0.39), 1.361, 0.117);
+        w.block(0.93, Brett, HOLZ * 0.8, t + V(0.235 * r, 0.3, 0.), V(0.05, 0.56, 0.9));
+        w.block(0.931, Brett, HOLZ * 0.8, t + V(0., 0.3, 0.43 * r), V(0.44, 0.56, 0.05));
+        w.block(0.94, Eisen, METALL, t + V(0., 0.3, 0.3 * r), V(0.54, 0.6, 0.045));
+        w.block(0.93, Balken, EICHE, t + V(0., 0.03, 0.3 * r), V(0.6, 0.08, 0.1));
     }
-    for j in 0..6 {
-        let m = V(1.314, 1.023 + j as f32 * 0.071, -1.247);
-        w.block(0.698, Brett, if j % 2 == 0 { HOLZ } else { EICHE }, m, V(1.364 - j as f32 * 0.055, 0.068, 0.785));
-    }
-    bau.platz("esse", p + Z * 0.51 + Y * 1.23, 0.);
-    bau.lichter.push((p + Y * 1.531).ort());
-    bau.platz("eisen", q + Y * 0.749, 0.);
-    bau.platz("kohle", V(1.622, 0., 0.177), 0.);
+    w.block(0.99, Glas, V(0.1, 0.13, 0.15), t + Y * 0.45, V(0.42, 0.02, 0.82));
+    bau.platz("trog", t + Y * 0.47, 0.);
+    bau.platz("esse", esse, 0.);
+    bau.platz("amboss", q + V(0.42, 0.796, 0.02), 0.);
+    bau.platz("eisen", V(1.55, 0.013, 1.78), 0.);
     bau.platz("werkzeug", V(-1.34, 0., 1.942), 0.);
 }

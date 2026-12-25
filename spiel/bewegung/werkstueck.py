@@ -16,7 +16,10 @@ TEILE = {
     "graben": ("erde",),
     "hacken": ("scheit_links", "scheit_rechts"),
     "schmieden": ("glut",),
-    "salzen": ("fisch", "salz"),
+    "gluehen": ("glut",),
+    "halten_zange": ("glut",),
+    "abschrecken": ("glut",),
+    "salzen": ("fisch", "salzprise"),
     "kneten": ("teig",),
     "formen": ("laib_roh",),
 }
@@ -82,11 +85,14 @@ def werkstueck(f, name, clip, zeiten, bilder):
                     r = rz(-flug * 6) @ r
                 mass = 0.002 + weich((u - 0.21) / 0.094) * (1 - weich((u - 0.782) / 0.087))
             elif teil == "glut":
-                p = hand(b, 10) + b.r[10] @ griff(f, 10)[1] @ [0, 0, 0.454]
+                r = b.r[10] @ griff(f, 10)[1]
+                p = hand(b, 10) + r @ [0, 0, 0.454]
+                if name == "schmieden":
+                    r = E
             elif teil == "fisch":
                 p = np.array([-0.05 + 0.02 * b.dreht, 0.826 + 0.03 * sin(tau / 2 * b.dreht), 0.535])
                 r = ry(0.12 - 0.1 * b.dreht) @ rx(0.5 * b.dreht)
-            elif teil == "salz":
+            elif teil == "salzprise":
                 fall = min(0.21, max(0.0, dauer * (u - 0.37)))
                 p = hand(bilder[round(0.37 * (len(bilder) - 1))], 17) - (0.05 + 4.6 * fall * fall) * Y
                 mass = 0.002 + weich((u - 0.37) / 0.02) * (1 - weich((u - 0.44) / 0.03))
