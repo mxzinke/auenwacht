@@ -1340,6 +1340,9 @@ impl Welt {
             }
             5 => self.arbeitspforte(),
             11 | 17 => self.arbeitspforte(),
+                // What has sprouted where no tree may stand goes at once, not only when the save is loaded.
+                self.stuempfe_weg();
+                self.lager_lichten();
             // Before the ranks are judged.
             16 => {
                 self.hauptweg_neu();

@@ -445,3 +445,16 @@ fn vom_abgerissenen_steg_liegt_nichts_im_wasser() {
     let d = w.dinge.iter().find(|d| d.id == id).unwrap();
     assert!(!w.land.nass(d.ort), "{:?}", d.ort);
 }
+
+/// A sapling in the robbers' camp went when the save was loaded, and stood when it was not.
+#[test]
+fn was_nicht_stehen_darf_spriesst_nicht() {
+    let mut w = morgens(23.8);
+    let lager = w.land.gebiete.iter().find_map(|g| g.lager).unwrap();
+    let mut baum = w.land.baeume[0].clone();
+    (baum.ort, baum.gefaellt) = ([lager[0] + 1., lager[1]], Some(6. * TAG));
+    w.land.baeume.push(baum);
+    lauf(&mut w, 0.4 * 45.);
+    assert!(w.tag() == 1);
+    assert_eq!(w.land.baeume.len(), Welt::laden(&w.speichern()).unwrap().land.baeume.len());
+}
