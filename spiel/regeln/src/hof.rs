@@ -84,7 +84,7 @@ impl crate::Art {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
-            Handwerkerhaus => &[(1.42, 5.97, [3.05, 0.85])],
+            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.84, 5.92, [0.16, 1.2])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
             Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],
@@ -280,7 +280,7 @@ impl Welt {
             Handwerkerhaus | Berghuette | Uferhaus => {
                 her(Kiste, w + 0.6, t - 0.9, 0.1);
                 her(Holzstoss, -w - 0.55, 0., QUER);
-                her(Bank, -w + 1.2, t + 0.36, 0.);
+                her(Bank, if b.art == Handwerkerhaus { -1.05 } else { -w + 1.2 }, t + 0.36, 0.);
             }
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });

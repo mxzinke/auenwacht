@@ -34,6 +34,10 @@ ARBEIT = {
     # On the threshing floor. Two of them strike by turns, half a round apart.
     "dreschen": (1.8, 0, "flegel", "rechts", [1.2]),
     "gabeln": (3.4, 0, "mistgabel", "rechts", [0.8]),
+    # Before the workshop: at the upright loom, and on the bench with needle and with last and hammer.
+    "weben": (4.4, 0, "", "", [1.0, 3.2]),
+    "naehen": (2.6, 0, "nadel", "rechts", [0.5]),
+    "schustern": (2.4, 0, "schusterhammer", "rechts", [0.55, 1.0, 1.45]),
 }
 # Between the hands on the flail and on the fork, the length of the staff to its strap, and when the straw leaves the tines.
 FLEGEL = 0.24, 1.22
@@ -385,6 +389,39 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.2 + 0.1 * wurf, 0.4 - 0.12 * hoch)
         hand(-1, *(ort / m), r)
         hand(1, *((ort + GABEL[0] * r[:, 1]) / m), r)
+    elif name == "weben":
+        # The shuttle goes through from hand to hand and back; after each throw the weft is beaten up.
+        hin = kurve(t, (0, 0), (0.35, 0), (1.0, 1), (2.55, 1), (3.2, 0), (4.4, 0))
+        schlag = max(kurve(t, (0, 0), (v + 0.25, 0), (v + 0.5, 1), (v + 0.62, 0.55), (v + 0.8, 1), (v + 1.05, 0), (4.4, 0)) for v in (1.0, 3.2))
+        greift = kurve(t, (0, 0), (0.35, 1), (1.0, 1), (1.3, 0), (2.2, 0), (2.55, 1), (3.2, 1), (3.5, 0), (4.4, 0))
+        f.stand = (0.16, 0.06)
+        f.becken = (0.05 * (hin - 0.5), 0.9 - 0.012 * schlag, 0.02 + 0.02 * schlag)
+        f.rumpf = (0.07 * (hin - 0.5), 0.02 * sin(a), 0.12 + 0.05 * schlag, 0.34 * (hin - 0.5), 0.05 * (hin - 0.5))
+        f.kopf = (0.3 * (hin - 0.5), 0.2 + 0.06 * sin(a))
+        hoch = 1.2 + 0.09 * schlag
+        x = -0.27 + 0.2 * hin * greift
+        hand(-1, x / m, (hoch - 0.05 * (1 - greift)) / m, (0.44 + 0.03 * greift) / m, ry(0.2) @ rz(pi / 2))
+        hand(1, (0.27 - 0.2 * (1 - hin) * greift) / m, (hoch - 0.05 * (1 - greift)) / m, (0.44 + 0.03 * greift) / m)
+        f.schiff = np.array([-0.2 + 0.4 * hin, hoch, 0.5])
+    elif name in ("naehen", "schustern"):
+        f.stand = 0.139, 0.048
+        f.becken = (0.01 * sin(a), 0.556 + 0.003 * sin(a), -0.063)
+        if name == "naehen":
+            # In, through, and out to the side at arm's length.
+            zieht = kurve(u, (0, 0.05), (0.2, 0), (0.32, 0.1), (0.62, 1), (0.74, 0.96), (1, 0.05))
+            f.rumpf = (0, 0.01 * sin(a), 0.3 - 0.05 * zieht, -0.12 * zieht, 0)
+            f.kopf = (0.06 - 0.16 * zieht, 0.74 - 0.12 * zieht)
+            hand(1, 0.11 / m, (0.8 + 0.006 * sin(2 * a)) / m, 0.33 / m, rx(0.2))
+            hand(-1, (-0.03 - 0.27 * zieht) / m, (0.84 + 0.2 * zieht) / m, (0.35 + 0.02 * zieht) / m, rz(0.5 + 0.7 * zieht) @ rx(1.1))
+        else:
+            # The shoe upside down on the last between the knees, three pegs and a look at the sole.
+            hub = kurve(t, (0, 0.5), (0.3, 1), (0.55, 0), (0.77, 0.75), (1.0, 0), (1.22, 0.75), (1.45, 0), (1.8, 0.4), (2.4, 0.5))
+            f.rumpf = (0, 0, 0.4 + 0.03 * (1 - hub), -0.05 * hub, 0)
+            f.kopf = (0.02, 0.8)
+            hand(1, 0.1 / m, 0.7 / m, 0.43 / m, rx(0.3))
+            r = ry(0.35) @ rx(pi / 2 - 0.95 * hub)
+            kopf = np.array([-0.005, 0.78 + 0.13 * hub, 0.45 - 0.02 * hub])
+            hand(-1, *((kopf - r @ np.array([0, 0.2, 0.05])) / m), r)
     elif name == "salzen":
         # A pinch from the bowl, a throw over the fish, the left hand turns it.
         holt = kurve(u, (0, 1), (0.1, 1), (0.36, 0), (0.7, 0), (0.92, 1), (1, 1))
@@ -460,6 +497,11 @@ def anbau(b, clip, f, name, t, u):
         b.r[34] = r @ rz(f.oeffnen)
         b.p[38] = punkt(10) - 0.084 * Y + 0.034 * Z
         b.r[38] = rz(-0.297 * f.flocke)
+    if name == "weben":
+        # Out of one hand into the other, behind the threads.
+        b.p[38], b.r[38] = f.schiff, rz(pi / 2)
+    if name in ("naehen", "schustern"):
+        b.p[38], b.r[38] = np.array([0.03, 0.735, 0.34 if name == "naehen" else 0.43]), ry(0.2)
     if name in ("dreschen", "gabeln"):
         from scipy.spatial.transform import Rotation
 

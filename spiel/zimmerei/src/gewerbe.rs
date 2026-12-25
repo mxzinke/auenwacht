@@ -198,6 +198,8 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
     }
     w.block(1., Eisen, METALL, kopf - Y * 4.379, V(0.119, 0.282, 0.127));
 }
+/// As far as rock may bulge towards the wall round the quarry.
+const HINTEN: f32 = -4.38;
 /// A block of rock: broken in level beds. The shader gives it the stone of the valley, moss and snow.
 fn brocken(w: &mut Werk, p: V, m: V) {
     let (n, k) = if w.nah { (13, 7) } else { (7, 3) };
@@ -215,7 +217,9 @@ fn brocken(w: &mut Werk, p: V, m: V) {
                     // With few corners the far one would fall short of the bulges.
                     let ecke = if w.nah { 1. } else { 1.13 } + 0.13 * (3. * a + phase[1]).sin() + 0.08 * (7. * a + phase[2] + u * 2.).sin() + los.zw(-0.045, 0.045);
                     let y = m.1 * u - if j == 0 { 0.4 } else { 0. } + if j > 0 { m.1 * (0.07 * (2. * a + phase[2]).sin() * u + los.zw(-0.02, 0.02)) } else { 0. };
-                    p + V(m.0 * ecke * zug * a.sin() + 0.10 * m.0 * u * phase[0].sin(), y, m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u)
+                    // Behind it stands the wall of the yard: not through that.
+                    let x = p.0 + m.0 * ecke * zug * a.sin() + 0.10 * m.0 * u * phase[0].sin();
+                    V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u)
                 })
                 .collect()
         })

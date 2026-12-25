@@ -26,13 +26,14 @@ pub fn lastbild(l: Festlast) -> &'static str {
         Festlast::Garbe => "korn",
         Festlast::Stroh => "strohbund",
         Festlast::Korn => "mehl",
+        Festlast::Teppich => "teppich",
     }
 }
 /// Carried on the shoulder like a log, like boards, or in both arms.
 pub fn trageweise(l: Festlast) -> &'static str {
     match l {
         Festlast::Balken | Festlast::Bretter => "bretter",
-        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh => "arme",
+        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh | Festlast::Teppich => "arme",
         _ => "schulter",
     }
 }

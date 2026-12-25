@@ -82,6 +82,8 @@ def anschluss(f, name):
         "schmieden": -1.08,
         "brechen": -1.22,
         "dreschen": -1.37,
+        "schustern": -1.5,
+        "naehen": -1.3,
         "gabeln": -1.92,
         "abfuellen": 0.8,
         "trinken": -0.51,
@@ -165,6 +167,10 @@ def anschluss(f, name):
         clip.update(zusatz=teil("flegelholz", "ladung"))
     if name == "gabeln":
         clip.update(zusatz=teil("strohbausch", "ladung"))
+    if name == "weben":
+        clip.update(zusatz=teil("schiffchen", "ladung"))
+    if name in ("naehen", "schustern"):
+        clip.update(zusatz=teil("flickzeug" if name == "naehen" else "leistenschuh", "ladung"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
@@ -241,7 +247,7 @@ class Pose:
         blick, nick = 0.14 * sin(a + 0.4), 0.06 + 0.04 * cos(2 * a)
         breit, versatz = 0.139, 0.048
         schritt = 0 if name in LEITER else clip["tempo"] * clip["dauer"]
-        sitzen = name in ("essen", "sitzen", "sitzen_trinken", "sitzen_reden")
+        sitzen = name in ("essen", "sitzen", "sitzen_trinken", "sitzen_reden", "naehen", "schustern")
         last = name in ARME
         laufen = name in ("rennen", "fangen")
         schwer = name in LANG

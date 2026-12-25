@@ -11,6 +11,14 @@
     "garben_lose": "Mitte am Boden, eine aufgeschnittene Garbe, Halme längs X",
     "strohlage": "Mitte am Boden, gedroschen, längs X",
     "kornhaufen": "Mitte am Boden, zusammengekehrt",
+    "schiffchen": "+Y längs, Mitte, Garn darin",
+    "nadel": "+Y Spitze, Faden nach -Y",
+    "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
+    "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
+    "webstueck": "am Webstuhl, 1 m nach -Y, 0,94 m längs Z, Mitte oben",
+    "webrolle": "am Webstuhl, aufgewickelt, längs Z",
+    "teppich": "wie korb, zusammengerollt, längs X",
+    "leistenschuh": "Mitte, Sohle nach +Y, Spitze +Z",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
     "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
@@ -3206,6 +3214,120 @@
       ],
       "zusatz": {
         "geraet": "strohbausch",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_weben": {
+      "dauer": 4.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.0,
+        3.2
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "schiffchen",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_naehen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.5
+      ],
+      "geraet": "nadel",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8404112160039591,
+        -0.10304419620995502,
+        0.029493917092183453,
+        0.5312447557357632
+      ],
+      "zusatz": {
+        "geraet": "flickzeug",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_schustern": {
+      "dauer": 2.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.55,
+        1.0,
+        1.45
+      ],
+      "geraet": "schusterhammer",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8892486395111207,
+        -0.09958492592302043,
+        0.03963382453035324,
+        0.4446896216572011
+      ],
+      "zusatz": {
+        "geraet": "leistenschuh",
         "knochen": "mann_ladung",
         "ort": [
           0,
@@ -7112,6 +7234,120 @@
       ],
       "zusatz": {
         "geraet": "strohbausch",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_weben": {
+      "dauer": 4.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.0,
+        3.2
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "schiffchen",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_naehen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.5
+      ],
+      "geraet": "nadel",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.859602732223205,
+        -0.09508636116451587,
+        0.030953390440915007,
+        0.5010824426130935
+      ],
+      "zusatz": {
+        "geraet": "flickzeug",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_schustern": {
+      "dauer": 2.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.55,
+        1.0,
+        1.45
+      ],
+      "geraet": "schusterhammer",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.9053330713142638,
+        -0.09152114269530419,
+        0.04029154872975535,
+        0.41276203983092435
+      ],
+      "zusatz": {
+        "geraet": "leistenschuh",
         "knochen": "frau_ladung",
         "ort": [
           0,

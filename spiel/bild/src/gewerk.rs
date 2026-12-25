@@ -449,7 +449,28 @@ struct Stoffe {
     glut: Gd<ShaderMaterial>,
     flamme: Gd<StandardMaterial3D>,
 }
+/// The cloth on the upright loom grows downwards to where the shuttle goes, then the beam winds it up.
+struct Webstuhl {
+    tuch: Gd<MeshInstance3D>,
+    rolle: Gd<MeshInstance3D>,
+}
+impl Webstuhl {
+    fn zeige(&mut self, welt: &Welt, b: &Bau) {
+        let bahnen = b.stube.as_ref().map_or(0, |s| s.bahnen) as f32;
+        let webt = welt.leute.iter().filter(|m| m.haltung == Haltung::Weben).find_map(|m| match m.plan.front() {
+            Some(Tun::Tu(_, d, Wirkung::Stube(i, _))) if *i == b.id => Some(m.seit / d.max(0.1)),
+            _ => None,
+        });
+        let u = ((bahnen + webt.unwrap_or(0.).clamp(0., 1.)) / regeln::stube::TEPPICH as f32).min(1.);
+        let [x, z] = regeln::stube::WEBSTUHL;
+        let dick = 0.55 + 0.9 * (u - 0.3).max(0.);
+        self.rolle.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), Vector3::new(x + 0.03, 1.86, z)));
+        let lang = 0.13 + 0.45 * (u / 0.3).min(1.);
+        self.tuch.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(1., lang, 1.)), Vector3::new(x - 0.012, 1.85, z)));
+    }
+}
 enum Stueck {
+    Webstuhl(Webstuhl),
     Backstube(Backwerk),
     Schmiede(Esse),
     Braukeller(Sud),
@@ -483,7 +504,7 @@ impl Gewerke {
     #[allow(clippy::too_many_arguments)]
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute, auge: Vector3, abend: f32, tempo: f32, dt: f32) {
         self.zeit = (self.zeit + dt * tempo) % 3600.;
-        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei | Art::Bauernhof)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
+        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei | Art::Bauernhof | Art::Handwerkerhaus)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
         self.alle.retain(|id, s| {
             let da = steht(id).is_some_and(|h| h.lage == s.lage);
             if !da {
@@ -507,6 +528,7 @@ impl Gewerke {
                     Art::Steinbruch => Stueck::Bruch(Bruch(je(2, "stein"), false)),
                     Art::Stollen => Stueck::Bruch(Bruch(je(2, "erzkorb"), true)),
                     Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
+                    Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
                         garben: je(regeln::tenne::STOCK as usize, "korn"),
                         lose: je(2, "garben_lose"),
@@ -529,6 +551,7 @@ impl Gewerke {
                 Stueck::Muehle(x) => x.zeige(s),
                 Stueck::Bruch(x) => x.zeige(b, &alle),
                 Stueck::Salzerei(x) => x.zeige(s),
+                Stueck::Webstuhl(x) => x.zeige(welt, b),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }
         }

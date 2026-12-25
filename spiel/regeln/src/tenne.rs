@@ -63,9 +63,9 @@ pub enum Griff {
     Heu,
 }
 impl Festlast {
-    /// Belongs to a farm and to no feast.
+    /// Belongs to a farm or a workshop and to no feast.
     pub fn vom_hof(self) -> bool {
-        matches!(self, Festlast::Garbe | Festlast::Stroh | Festlast::Korn)
+        matches!(self, Festlast::Garbe | Festlast::Stroh | Festlast::Korn | Festlast::Teppich)
     }
 }
 impl Welt {
@@ -128,7 +128,8 @@ impl Welt {
     }
     /// The next thing to do in the yard.
     pub(crate) fn hoftag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.traegt.is_some() {
+        // On market day whoever is free belongs on the square.
+        if m.wer == Wer::Kind || m.traegt.is_some() || m.arbeit.is_none() && self.markttag() {
             return false;
         }
         let Some(b) = self.eigener_hof(m).cloned() else { return false };
@@ -285,7 +286,8 @@ impl Welt {
     }
     /// What was in the hands when the horn blew goes to the next barn.
     pub(crate) fn hoflast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
-        let hof = self.bauten.iter().filter(|b| b.art == Bauernhof && b.fertig()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
+        let art = if m.festlast == Some(Festlast::Teppich) { crate::Art::Handwerkerhaus } else { Bauernhof };
+        let hof = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
         if let Some(b) = hof {
             p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort)]);
         }

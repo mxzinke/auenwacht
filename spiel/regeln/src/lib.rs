@@ -15,6 +15,7 @@ pub mod festbau;
 pub mod klein;
 pub mod schritte;
 pub mod szene;
+pub mod stube;
 pub mod tenne;
 mod fuhre;
 pub mod gebiet;

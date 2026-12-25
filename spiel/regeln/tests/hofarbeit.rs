@@ -113,3 +113,36 @@ fn die_tenne_liegt_frei() {
         assert!(!v.iter().any(|x| x.was != Zeug::Tenne && x.drin(p, 0.05)) && !w.bauten.iter().any(|b| b.drin(p, 0.1)));
     }
 }
+#[test]
+fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Art::Handwerkerhaus, HOF, 0.);
+    w.bau_mut(id).unwrap().hof_steht = bauen::ALLES;
+    for m in w.leute.iter_mut().filter(|m| m.id != 0 && m.rolle == Rolle::Dorf && m.wer != Wer::Kind) {
+        (m.arbeit, m.fest, m.ort) = (None, true, [HOF[0], HOF[1] + 9.]);
+    }
+    // Dry, no market day, and nothing else to do in the village.
+    let tag = (12..90).find(|&t| t % 16 >= 12 && !w.ist_markttag(t) && (0..60).all(|k| !regeln::wetter::faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
+    w.zeit = ((tag as f32 + 7.5 / 24.) * TAG) as f64;
+    let vorher = w.alles();
+    let b = w.bau(id).unwrap().clone();
+    let (mut webt, mut naeht, mut klopft, mut teppich) = (0., 0., 0., false);
+    for _ in 0..(0.4 * TAG / SCHRITT) as u32 {
+        w.schritt();
+        let da = |h| w.leute.iter().filter(move |m| m.haltung == h);
+        for m in da(Haltung::Weben) {
+            assert!(abstand(m.ort, b.welt(regeln::stube::WEBSTUHL)) < 0.75, "webt ohne Webstuhl");
+        }
+        assert!(da(Haltung::Weben).count() <= 1 && da(Haltung::Naehen).chain(da(Haltung::Schustern)).count() <= 2);
+        webt += da(Haltung::Weben).count() as f32 * SCHRITT;
+        naeht += da(Haltung::Naehen).count() as f32 * SCHRITT;
+        klopft += da(Haltung::Schustern).count() as f32 * SCHRITT;
+        teppich |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Teppich));
+    }
+    println!("webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");
+    assert!(webt > 60. && naeht > 20. && klopft > 20. && teppich, "webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");
+    // Out of rags for the house itself: no cloth comes from nowhere.
+    assert_eq!(w.alles()[Ware::Tuch as usize], vorher[Ware::Tuch as usize]);
+}

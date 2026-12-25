@@ -226,6 +226,8 @@ impl Ton {
                 "zisch" => ("quench", 0.6),
                 "dreschen" | "gabel" => ("swipe", 0.35),
                 "flegel" => ("thud", 0.3),
+                "webt" => ("thud", 0.12),
+                "leisten" => ("hammer", 0.18),
                 "kelle" => ("splash", 0.18),
                 "spaten" => ("coal", 0.25),
                 "eis" => ("stoneCut", 0.4),

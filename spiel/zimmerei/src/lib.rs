@@ -445,6 +445,18 @@ mod tests {
         V(x, y, z)
     }
     #[test]
+    fn der_fels_im_bruch_bleibt_hinter_seiner_mauer() {
+        for saat in 0..4 {
+            let bau = baue(Art::Steinbruch, saat);
+            for n in bau.nah.iter().chain(&bau.fern) {
+                let fels = n.ort.iter().zip(&n.uv).filter(|(_, u)| u[0] >= 450. && n.stoff == Stoff::Erde);
+                for (p, _) in fels {
+                    assert!(p[0].abs() < 4.5 && p[2].abs() < 4.5, "Fels bei {p:?}, Saat {saat}");
+                }
+            }
+        }
+    }
+    #[test]
     fn netze() {
         for art in Art::ALLE {
             for saat in [0, 1, 42, 99, u64::MAX] {

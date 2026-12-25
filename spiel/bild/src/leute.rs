@@ -2146,6 +2146,8 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Brechen => "fels",
         Haltung::Dreschen => "flegel",
         Haltung::Gabeln => "gabel",
+        Haltung::Weben => "webt",
+        Haltung::Schustern => "leisten",
         Haltung::Rufen => "ruf",
         Haltung::Jubeln => "jubel",
         Haltung::Kaufen => "muenze",
@@ -2591,6 +2593,9 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Brechen => "brechen",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
+        Weben => "weben",
+        Naehen => "naehen",
+        Schustern => "schustern",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",

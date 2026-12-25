@@ -129,6 +129,10 @@ pub enum Haltung {
     /// On the farm, with the flail and with the fork.
     Dreschen,
     Gabeln,
+    /// Before the house of the craftsmen, the last two sitting on the bench.
+    Weben,
+    Naehen,
+    Schustern,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -285,6 +289,8 @@ pub enum Wirkung {
     Requisit(u32, u8, crate::requisit::Akt),
     /// A grip on this farm, or on this field of it.
     Hofwerk(u32, crate::tenne::Griff),
+    /// At the loom and on the bench before this house.
+    Stube(u32, crate::stube::Kunst),
 }
 impl Wirkung {
     /// For what only shows once the time is up: the workplace that is in use meanwhile.
@@ -719,6 +725,9 @@ impl Welt {
                         | Haltung::Brechen
                         | Haltung::Dreschen
                         | Haltung::Gabeln
+                        | Haltung::Weben
+                        | Haltung::Naehen
+                        | Haltung::Schustern
                         | Haltung::Setzen
                         | Haltung::Einmaischen
                         | Haltung::Gluehen
@@ -1280,6 +1289,7 @@ impl Welt {
             Wirkung::Festlast(l) => m.festlast = Some(l),
             Wirkung::Festweg => m.festlast = None,
             Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
+            Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
@@ -1827,7 +1837,7 @@ impl Welt {
                 return p;
             }
         }
-        if m.fuhre == Fuhre::Hand && self.arbeitszeit() && self.hoftag(m, &mut p) {
+        if m.fuhre == Fuhre::Hand && self.arbeitszeit() && (self.hoftag(m, &mut p) || self.stubentag(m, &mut p)) {
             return p;
         }
         if frei && h < 12. && self.bauschwung() && self.bauhilfe(m, &mut p) {

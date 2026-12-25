@@ -24,6 +24,8 @@ pub enum Festlast {
     Garbe,
     Stroh,
     Korn,
+    /// Fresh from the loom.
+    Teppich,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.

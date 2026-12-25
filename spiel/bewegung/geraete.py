@@ -435,6 +435,14 @@ ZUSATZ = {
     "garben_lose": "Mitte am Boden, eine aufgeschnittene Garbe, Halme längs X",
     "strohlage": "Mitte am Boden, gedroschen, längs X",
     "kornhaufen": "Mitte am Boden, zusammengekehrt",
+    "schiffchen": "+Y längs, Mitte, Garn darin",
+    "nadel": "+Y Spitze, Faden nach -Y",
+    "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
+    "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
+    "webstueck": "am Webstuhl, 1 m nach -Y, 0,94 m längs Z, Mitte oben",
+    "webrolle": "am Webstuhl, aufgewickelt, längs Z",
+    "teppich": "wie korb, zusammengerollt, längs X",
+    "leistenschuh": "Mitte, Sohle nach +Y, Spitze +Z",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
     "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
@@ -640,6 +648,42 @@ def ausruestung(w):
         for i in range(40):
             r, q = 0.26 + 0.2 * ((i * 0.618) % 1), i * 2.4
             w.rund(r * cos(q) * X + r * sin(q) * Z + 0.006 * Y, [0.011, 0.006, 0.007], [(222, 168, 78), (196, 138, 56)][i % 2], 5, "glatt", m=4)
+    elif name == "schiffchen":
+        w.keil([viereck(y * Y, b * X, 0.011 * Z) for y, b in ((-0.15, 0.004), (-0.11, 0.018), (0.11, 0.018), (0.15, 0.004))], HELL)
+        w.rohr([-0.08 * Y + 0.008 * Z, 0 * Y + 0.012 * Z, 0.08 * Y + 0.008 * Z], [0.008, 0.017, 0.008], (168, 66, 44), "seil", 7)
+    elif name == "nadel":
+        w.rohr([-0.02 * Y, 0.03 * Y, 0.055 * Y], [0.0016, 0.0016, 0.0004], STAHL, "stahl", 5)
+        w.rohr([-0.018 * Y, -0.07 * Y + 0.012 * X, -0.13 * Y + 0.004 * X, -0.19 * Y + 0.02 * X], 0.0013, (226, 214, 184), "seil", 3)
+    elif name == "schusterhammer":
+        stiel(w, -0.07 * Y, 0.23 * Y, 0.013, 0.0115)
+        w.rohr([0.2 * Y - 0.045 * Z, 0.2 * Y + 0.02 * Z, 0.2 * Y + 0.05 * Z], [0.007, 0.014, 0.022], EISEN, n=9)
+    elif name == "flickzeug":
+        # A shirt over the knees, the patch on it in another cloth.
+        n, k = 9, 7
+        g = [[np.array([0.27 * x, 0.018 - 0.5 * max(0, abs(x) - 0.55) ** 1.4 - 0.3 * max(0, z - 0.4) ** 1.3 + 0.008 * sin(9 * x + 5 * z), 0.2 * z]) for x in np.linspace(1, -1, n)] for z in np.linspace(-1, 1.25, k)]
+        for s in (1, -1):
+            w.haut([[p + 0.003 * s * Y for p in r] for r in g], (92, 118, 150), "leinen", rund=False)
+            _aussen(w, k, s * Y, n)
+        w.brett(0.024 * Y + 0.02 * Z, [0.1, 0.007, 0.09], (186, 92, 58), "leinen", fase=0.002, dreh=kipp(Y, 0.3))
+    elif name in ("webstueck", "webrolle", "teppich"):
+        # Rags of whatever was worn out: no two bands alike.
+        lappen = [(172, 66, 48), (222, 208, 176), (62, 96, 132), (206, 150, 58), (226, 214, 184), (92, 116, 72), (150, 54, 44), (214, 198, 160), (70, 88, 110)]
+        if name == "webstueck":
+            for i in range(14):
+                w.brett((-(i + 0.5) / 14) * Y, [0.012 + 0.003 * (i % 2), 1 / 14, 0.94 + 0.012 * (i % 3)], lappen[i * 4 % 9], "leinen", fase=0.002)
+        elif name == "webrolle":
+            w.rohr([-0.475 * Z, -0.47 * Z, 0.47 * Z, 0.475 * Z], [0.06, 0.082, 0.082, 0.06], lappen[3], "leinen", 12)
+        else:
+            for i in range(11):
+                a, b = (i - 5.5) * 0.086, (i - 4.5) * 0.086
+                w.rohr([a * X + 0.09 * Y, (a + 0.01) * X + 0.09 * Y, (b - 0.01) * X + 0.09 * Y, b * X + 0.09 * Y], [0.082, 0.089, 0.089, 0.082], lappen[i * 4 % 9], "leinen", 12)
+            for x in (-0.28, 0.28):
+                w.rohr([[x, 0.09 + 0.094 * cos(t), 0.094 * sin(t)] for t in np.linspace(0, tau, 13)[:-1]], 0.007, SEIL, "seil", 5, zu=True)
+    elif name == "leistenschuh":
+        w.stab(-0.24 * Y, -0.03 * Y, 0.022, HOLZ, 0.02, 9)
+        w.kissen(-0.012 * Y - 0.015 * Z, [0.085, 0.07, 0.13], (122, 74, 44), "leder", 5, 3.0)
+        w.kissen(-0.006 * Y + 0.075 * Z, [0.09, 0.055, 0.14], (130, 80, 48), "leder", 5, 3.0)
+        w.kissen(0.028 * Y + 0.03 * Z, [0.082, 0.014, 0.25], (74, 46, 30), "leder", 5, 3.2)
     elif name == "maischholz":
         stiel(w, -0.62 * Y, 0.47 * Y, 0.017)
         for s in (-1, 1):
