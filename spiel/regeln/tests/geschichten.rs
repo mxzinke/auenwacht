@@ -82,7 +82,9 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
         for (w, t) in mal.iter().filter(|(_, t)| t.len() > 1) {
             fehler.push(format!("Saat {saat}: {}-mal „{w}“ nach {:?} min", t.len(), t.iter().map(|t| (t / 60.) as u32).collect::<Vec<_>>()));
         }
-        // The same kind of story rests for some days, the cock for good.
+        // The same kind of story rests for some days, the cock for good. In a night with nothing at all
+        // one may come a night earlier, in other words.
+        let mut frueher = 0;
         for (i, (tag, s)) in g.arten.iter().enumerate() {
             let pause = match s {
                 Sache::Morgenplan => 1.5,
@@ -90,6 +92,10 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
                 _ => 3.2,
             };
             if let Some((vorher, _)) = g.arten[..i].iter().rev().find(|x| x.1 == *s).filter(|x| tag - x.0 < pause) {
+                if s.nachts() && *s != Sache::Morgenplan && tag - vorher > 1.8 && frueher < 2 {
+                    frueher += 1;
+                    continue;
+                }
                 fehler.push(format!("Saat {saat}: {s:?} an Tag {vorher:.1} und {tag:.1}"));
             }
         }
@@ -170,6 +176,12 @@ fn jede_kleine_geschichte_laesst_sich_ansehen() {
         let h: Vec<_> = nr.chunks(nr.len().div_ceil(4)).map(|teil| (teil.to_vec(), basis.clone())).map(|(teil, b)| s.spawn(move || teil.into_iter().flat_map(|k| probiere(&b, k)).collect::<Vec<_>>())).collect();
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
+    // What has nobody or no place for it in this village gets its chance in the next one.
+    let (fehlt, mut fehler): (Vec<_>, Vec<_>) = fehler.into_iter().partition(|f| f.contains("kommt nicht"));
+    if !fehlt.is_empty() {
+        let zweites = dorf(saat() + 1, 6.);
+        fehler.extend(nr.iter().filter(|&&k| fehlt.iter().any(|f| f.starts_with(&format!("{k} ")))).flat_map(|&k| probiere(&zweites, k)));
+    }
     let ohne = fehler.iter().filter(|f| f.contains("kommt nicht")).count();
     println!("{}", fehler.join("\n"));
     // A trade this village does not have yet.

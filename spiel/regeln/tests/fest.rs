@@ -123,3 +123,35 @@ fn geheiratet_wird_vor_allen_leuten() {
         }
     });
 }
+
+/// Benches, barrels and lamps go the way they came: through somebody's hands, and before midnight.
+#[test]
+fn nach_dem_fest_raeumt_jemand_auf() {
+    for saat in 1..=4 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        while w.stunde() < 16.5 {
+            w.schritt();
+        }
+        w.feste(Anlass::Wein);
+        let (mut hatte, mut geist, mut leer) = (0, 0, 0.);
+        let mut vorher: Vec<(Ort, bool)> = vec![];
+        for _ in 0..(8. / 24. * TAG / SCHRITT) as usize {
+            w.schritt();
+            let jetzt: Vec<(Ort, bool)> = w.feier.iter().flat_map(|f| &f.dinge).map(|a| (a.ort, a.da)).collect();
+            hatte = hatte.max(jetzt.iter().filter(|a| a.1).count());
+            for (k, (o, _)) in vorher.iter().enumerate().filter(|(_, a)| a.1) {
+                if jetzt.get(k).is_none_or(|a| !a.1) && !w.leute.iter().any(|m| m.drin.is_none() && abstand(m.ort, *o) < 2.2) {
+                    geist += 1;
+                }
+            }
+            if leer == 0. && w.feier.is_none() {
+                leer = w.stunde();
+            }
+            vorher = jetzt;
+        }
+        println!("Saat {saat}: {hatte} Dinge, {geist} von selbst weg, Platz leer um {leer:.1}");
+        assert!(hatte >= 6 && geist == 0 && leer > 22. && leer < 24., "Saat {saat}: {hatte} Dinge, {geist} von selbst weg, leer um {leer}");
+        w.bilanz().unwrap();
+    }
+}
