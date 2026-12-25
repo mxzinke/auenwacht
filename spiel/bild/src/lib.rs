@@ -2710,6 +2710,7 @@ impl Spiel {
                     "raschelt" => S::Raschelt,
                     "frueh" => S::Fruehauf,
                     "hahn" => S::Hahn,
+                    "zettel" => S::Einkauf,
                     "herold" => S::Herold,
                     "bader" => S::Fremder(F::Bader),
                     "soldat" => S::Fremder(F::Soldat),

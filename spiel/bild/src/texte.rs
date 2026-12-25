@@ -619,6 +619,7 @@ fn anlass(s: Sache, n: &str) -> String {
         Sache::Raschelt => "Im Lager raschelt es".into(),
         Sache::Fruehauf => format!("{n} ist schon wach"),
         Sache::Hahn => "Streit um einen Hahn".into(),
+        Sache::Einkauf => format!("{n} schreibt einen Zettel"),
         Sache::Herold => format!("{n} schickt einen Boten"),
     }
 }
@@ -670,6 +671,10 @@ fn ausgang(s: Sache, n: &str, k: i32) -> Option<(&'static str, String, String, b
         (Sache::Herold, 2) => gut(format!("{n} zahlt mehr. Er weint dabei.")),
         (Sache::Herold, 3) => na_ja(format!("{n} nennt uns Krämer")),
         (Sache::Herold, _) => gut(format!("{n} hat unser Wort")),
+        (Sache::Einkauf, k) => match Ware::ALLE.get(k as usize) {
+            Some(w) => Some(("ware", crate::tafel::schluessel(w.name()), format!("{} steht auf dem Zettel", w.name()), false)),
+            None => gut(format!("{n} hat umsonst schreiben gelernt")),
+        },
         (Sache::Hahn, 0) => gut("Der Hahn ist jetzt Suppe".into()),
         (Sache::Hahn, 1) => na_ja("Der Hahn bleibt. Der Nachbar kauft Wachs.".into()),
         (Sache::Hahn, _) => gut("Der Hahn wohnt jetzt beim Vogt".into()),
@@ -776,6 +781,11 @@ pub fn erzaehlt(welt: &Welt, v: &Vorfall, zweiter: bool) -> String {
             "Der Mond ist hell, der Rücken geht grad. Das gibt es nur einmal im Jahr. Darf ich?",
             "Wenn ich jetzt anfang, bin ich mittags fertig. Und abends tot. Soll ich?",
         ]),
+        Sache::Einkauf => w(&[
+            "Morgen kommt der Markt. Ich schreib auf, was fehlt. Ich kann nur ein Wort, welches nehmen wir?",
+            "Letztes Mal hab ich alles vergessen und einen Hut gekauft. Was brauchen wir morgen?",
+            "Der Bote reitet gleich los. Was soll morgen auf den Wagen?",
+        ]),
         Sache::Hahn => {
             [
                 format!("Der Hahn von {anderer} kräht seit drei. Einer von uns muss gehen. Der Hahn oder ich!"),
@@ -868,6 +878,11 @@ pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String, Op
         Sache::Zecher => vec![a(0, "Bringt ihn heim"), a(1, "Noch eine Strophe!"), a(2, "Eimer Wasser")],
         Sache::Raschelt => vec![a(0, "Einer sieht nach"), a(1, "Das ist der Wind")],
         Sache::Fruehauf => vec![a(0, "Fang an"), a(1, "Leg dich hin"), a(2, "Weck die anderen")],
+        Sache::Einkauf => {
+            let mut v: Vec<_> = welt.zettel().into_iter().enumerate().map(|(k, (w, n))| mit(k as u8, w.name(), Some(w), n as i32)).collect();
+            v.push(a(2, "Die Taler bleiben hier"));
+            v
+        }
         Sache::Hahn => vec![a(0, "In den Topf"), a(1, "Der Hahn bleibt"), mit(2, "Der Vogt nimmt ihn", None, -regeln::vorfall::EINSATZ)],
     }
 }

@@ -52,6 +52,8 @@ pub enum Sache {
     Fruehauf,
     /// The neighbour's cock crows since three.
     Hahn,
+    /// Tomorrow a dealer comes: what shall he load?
+    Einkauf,
 }
 impl Sache {
     fn nummer(self) -> u8 {
@@ -66,6 +68,7 @@ impl Sache {
             Sache::Nachtsuche => 7,
             Sache::Fremder(f) => 10 + f as u8,
             Sache::Herold => 28,
+            Sache::Einkauf => 29,
             Sache::Lagerfeuer => 30,
             Sache::Morgenplan => 31,
             Sache::Nachtwache => 32,
@@ -601,6 +604,7 @@ impl Welt {
             (Sache::Nachbar | Sache::Hochzeit, 0) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
             (Sache::Fund | Sache::Nickerchen | Sache::Wette | Sache::Morgenplan | Sache::Nachtwache | Sache::Fruehauf | Sache::Herold, 2) => true,
             (Sache::Hahn, 2) => self.taler >= EINSATZ,
+            (Sache::Einkauf, k) => k == 2 || (k as usize) < self.zettel().len(),
             (_, 0 | 1) => true,
             _ => false,
         }
