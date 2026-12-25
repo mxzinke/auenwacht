@@ -1,0 +1,52 @@
+shader_type spatial;
+render_mode cull_disabled,specular_disabled;
+// Hides, wool and feathers. Alpha of the paint tells the coat from the markings: each beast dyes both its own way.
+uniform sampler2D tuch : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+global uniform float tageslicht;
+global uniform float nass;
+global uniform vec3 sonnenlicht;
+instance uniform vec3 fell = vec3(1.);
+instance uniform vec3 zeichnung = vec3(1.);
+instance uniform float wer = 0.;
+varying float lid;
+
+void vertex() {
+    // Beasts blink slowly, each at its own time.
+    float t=TIME+wer*5.17;
+    float f=mod(t,3.7+2.3*fract(wer*.618));
+    lid=1.-smoothstep(.02,.11,abs(f-.13));
+}
+
+void fragment() {
+    vec4 b=texture(tuch,UV);
+    vec3 c=b.rgb*mix(zeichnung,fell,b.a);
+    NORMAL_MAP=texture(relief,UV).rgb;
+    ROUGHNESS=1.;
+    SPECULAR=0.;
+    vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
+    float rand=1.-abs(dot(NORMAL,VIEW));
+    if (COLOR.a<.5) {
+        // An eye: the lid comes down over it, and it mirrors the sky.
+        float hoch=(COLOR.r-.5)*4.;
+        float zu=step(1.15-2.3*lid,hoch);
+        vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+        float himmel=smoothstep(.1,.8,r.y)*.10+pow(clamp(dot(r,sonnenlicht),0.,1.),60.)*.9;
+        c=mix(b.rgb+himmel*mix(vec3(.35,.45,.6),vec3(1.),tageslicht),vec3(.09,.055,.04),zu);
+        NORMAL_MAP=vec3(.5,.5,1.);
+        EMISSION=b.rgb*.12*(1.-zu)*mix(.25,1.,tageslicht);
+    } else {
+        // Wet hair lies dark.
+        c*=mix(1.,.74,nass*(.55+.45*n.y));
+        // The outermost hairs catch the light.
+        float sonne=clamp(dot(n,sonnenlicht)*.5+.6,0.,1.);
+        c*=1.+.42*rand*rand*sonne;
+        EMISSION=c*vec3(.13,.095,.06)*sonne*mix(.15,1.,tageslicht);
+        if (tageslicht<1.) {
+            float mond=smoothstep(-.33,.81,dot(n,sonnenlicht));
+            float oben=smoothstep(-.4,.74,n.y);
+            c=mix(c,c*(1.12+.3*oben)+vec3(.09,.15,.2)*rand*rand*(.29+.71*mond)+.018*oben,1.-tageslicht);
+        }
+    }
+    ALBEDO=c;
+}

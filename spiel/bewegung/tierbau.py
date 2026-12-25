@@ -13,28 +13,30 @@ def material(d, gruppe):
     for i, m in enumerate(d.d["materials"]):
         if m["name"] == gruppe:
             return i
-    pbr = dict(metallicFactor=0, roughnessFactor=0.94)
-    m = dict(name=gruppe or "Federn", doubleSided=True, pbrMetallicRoughness=pbr)
-    if gruppe:
-        for zusatz in ["", "_n"]:
-            name = gruppe + zusatz + ".png"
-            quelle = (VORLAGE / name).read_bytes()
-            if not (ZIEL / name).exists() or (ZIEL / name).read_bytes() != quelle:
-                (ZIEL / name).write_bytes(quelle)
-            bilder = d.d.setdefault("images", [])
-            d.d.setdefault("textures", []).append(dict(source=len(bilder)))
-            if zusatz:
-                m["normalTexture"] = dict(index=len(bilder), scale=0.81)
-            else:
-                pbr["baseColorTexture"] = dict(index=len(bilder))
-            bilder.append(dict(uri=name))
-        m.update(alphaMode="MASK", alphaCutoff=0.45)
+    pbr = dict(metallicFactor=0, roughnessFactor=1)
+    # The game puts its own shader over it and takes only the two pictures.
+    m = dict(name=gruppe, doubleSided=True, pbrMetallicRoughness=pbr)
+    for zusatz in ["", "_n"]:
+        name = gruppe + zusatz + ".png"
+        quelle = (VORLAGE / name).read_bytes()
+        if not (ZIEL / name).exists() or (ZIEL / name).read_bytes() != quelle:
+            (ZIEL / name).write_bytes(quelle)
+        bilder = d.d.setdefault("images", [])
+        d.d.setdefault("textures", []).append(dict(source=len(bilder)))
+        if zusatz:
+            m["normalTexture"] = dict(index=len(bilder))
+        else:
+            pbr["baseColorTexture"] = dict(index=len(bilder))
+        bilder.append(dict(uri=name))
     d.d["materials"].append(m)
     return len(d.d["materials"]) - 1
 
 
 class Tier:
-    def __init__(self, d, art, gruppe, ort, namen, vater):
+    def __init__(self, d, art, vorlage):
+        self.daten = {k[len(art) + 1 :]: vorlage[k] for k in vorlage if k.startswith(art + "_")}
+        ort, namen, vater, stuecke = (self.daten[k] for k in ("ort", "namen", "vater", "stuecke"))
+        gruppe = str(self.daten["blatt"])
         self.art = art
         self.ort = ort
         self.vater = vater
@@ -58,12 +60,20 @@ class Tier:
             )
         )
         kinder = [self.start]
-        for i in range(3):
+        # Three distances each, for the beast itself and for its young or its mate.
+        for i in stuecke:
             name = art + "_" + str(i)
-            index, daten = self.netz(i)
+            index, daten = self.netz(str(i))
             mesh = d.netz(name, material(d, gruppe), index, **daten)
             kinder.append(d.knoten(name, mesh=mesh, skin=len(skins) - 1))
         d.knoten(art, True, children=kinder)
+
+    def netz(self, stueck):
+        p, n, t, uv, j, w, c, i = (self.daten[f"{stueck}_{k}"] for k in ("p", "n", "t", "uv", "j", "w", "c", "i"))
+        n = n.astype(float) / np.linalg.norm(n, axis=1, keepdims=True)
+        w = w.astype(float) / w.sum(axis=1, keepdims=True)
+        # The colour is no colour: it marks the eyes.
+        return i, dict(POSITION=p, NORMAL=n, TANGENT=t, TEXCOORD_0=uv / 65535, COLOR_0=c, JOINTS_0=j, WEIGHTS_0=w)
 
 
 class Haltung:

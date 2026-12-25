@@ -37,6 +37,7 @@ pub struct Ton {
     pub musik_laut: f32,
     los: u32,
     naechster_ruf: f32,
+    naechstes_eis: f32,
     stunde: i32,
     hofklang: f32,
     raeuber: usize,
@@ -111,6 +112,7 @@ impl Ton {
             musik_laut: 0.5,
             los: 7,
             naechster_ruf: 5.,
+            naechstes_eis: 9.,
             stunde: -1,
             hofklang: 1.,
             raeuber: 0,
@@ -216,6 +218,8 @@ impl Ton {
                 "amboss" => ("anvil", 0.55),
                 "stein" => ("stone", 0.4),
                 "spaten" => ("coal", 0.25),
+                "eis" => ("stoneCut", 0.4),
+                "plumps" => ("thud", 0.35),
                 "huhn" => ("hen", 0.35),
                 "hund" => ("dog", 0.6),
                 "hieb" => ("swipe", 0.5),
@@ -258,7 +262,7 @@ impl Ton {
                     "birds" => 0.08 * (1. - nacht) * (1. - frueh) * leben * (0.45 + 0.55 * wald) * (1. - 0.8 * wetter.regen),
                     "crickets" => 0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * [0.4, 1., 0.45, 0.][j] * (1. - wetter.regen),
                     "rain" => 0.16 * wetter.regen.powf(0.8),
-                    "lake" => 0.1 * wasser * (1. - 0.6 * hoch),
+                    "lake" => 0.1 * wasser * (1. - 0.6 * hoch) * (1. - welt.eis.dick / 12.).clamp(0.06, 1.),
                     _ => {
                         if markt {
                             0.12 * (1. - hoch)
@@ -303,6 +307,18 @@ impl Ton {
                 }
             };
             self.bei(ruf, ort, 0.35);
+        }
+        // The lake talks in its sleep: now and then while it freezes, a lot when it breaks up.
+        self.naechstes_eis -= dt * still;
+        if self.naechstes_eis < 0. {
+            let bricht = welt.eis.tau > 0.12;
+            self.naechstes_eis = if bricht { 7. + 12. * self.zufall() } else { 16. + 34. * self.zufall() };
+            let (w, r) = (self.zufall() * 6.28, 12. + 26. * self.zufall());
+            let ort = [b.x + r * w.sin(), b.z + r * w.cos()];
+            if welt.eis.dick > 5. && welt.eisdicke(ort) > 1. && welt.land.y(ort) < -0.3 {
+                let was = if self.zufall() < if bricht { 0.5 } else { 0.25 } { "iceCreak" } else { "iceCrack" };
+                self.bei(was, Vector3::new(ort[0], 0., ort[1]), if bricht { 0.4 } else { 0.28 });
+            }
         }
         self.hoefe(welt, [b.x, b.z], h, dt * still);
         // The bell of the castle at noon and in the evening.

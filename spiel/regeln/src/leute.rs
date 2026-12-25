@@ -1,5 +1,6 @@
 //! People: what they do all day, and every hand that moves a load.
 use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
+use crate::eis::ANGLER;
 use crate::welt::Stelle;
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -95,6 +96,11 @@ pub enum Haltung {
     Pflastern,
     /// Four at a trunk, against a gate.
     Ramme,
+    /// On the ice: slides, lies there, gets up again; opens a hole.
+    Schlittern,
+    Hinfallen,
+    Aufrappeln,
+    Eishacken,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -167,6 +173,8 @@ pub enum Wirkung {
     /// Too much wall for too few robbers.
     Abzug,
     Flicken(u32),
+    /// This hole at this stage is open for today.
+    Eisloch(u32, u8),
 }
 impl Wirkung {
     /// For what only shows once the time is up: the workplace that is in use meanwhile.
@@ -192,6 +200,8 @@ pub enum Tun {
     Steig(Ort, bool),
     /// Straight on over the boards of a wall.
     Gang(Ort),
+    /// Straight over the ice, walking, running or sliding.
+    Eis(Ort, Haltung),
 }
 /// So many days of food one family takes home from the market.
 const KORB: u16 = 6;
@@ -287,6 +297,8 @@ type Plan = VecDeque<Tun>;
 pub const TORHAELT: [f32; 2] = [150., 250.];
 /// Seconds one axe needs for a piece of palisade.
 const ZAUNHAELT: f32 = 320.;
+/// So much longer one waits for a bite at the hole in the ice.
+const WINTERGEDULD: f32 = 1.72;
 
 /// Where the child walks that is held by the left hand.
 fn an_seite(a: &Mensch) -> Ort {
@@ -591,6 +603,13 @@ impl Welt {
                     m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
                 }
             }
+            Tun::Eis(z, h) => {
+                let vorher = m.plan.len();
+                fertig = self.eisschritt(m, z, h, dt);
+                if m.plan.len() != vorher {
+                    return;
+                }
+            }
             Tun::Bis(h, stunde) => {
                 Self::haltung(m, h);
                 fertig = ausgeschlafen(self.stunde(), stunde);
@@ -628,7 +647,7 @@ impl Welt {
         }
         true
     }
-    fn haltung(m: &mut Mensch, h: Haltung) {
+    pub(crate) fn haltung(m: &mut Mensch, h: Haltung) {
         if m.haltung != h {
             m.haltung = h;
             m.seit = 0.;
@@ -1076,13 +1095,20 @@ impl Welt {
                 self.ertrag(m, id, Brennholz, 4);
             }
             Wirkung::Fang(id) => {
-                let eis = self.jahreszeit() == 3;
-                let n = if eis && self.zufall.zahl() < 0.45 { 0 } else { 1 };
+                // Through the hole they bite when one waits long enough, in cold open water not always.
+                let kalt = self.jahreszeit() == 3 && !self.bau(id).is_some_and(|b| b.loch.contains(&(self.tag() + 1)));
+                let n = if kalt && self.zufall.zahl() < 0.45 { 0 } else { 1 };
                 if let Some(b) = self.bau_mut(id) {
                     b.geschirr -= 0.01;
                     if n > 0 {
                         self.ertrag(m, id, Fisch, n);
                     }
+                }
+            }
+            Wirkung::Eisloch(id, i) => {
+                let tag = self.tag() + 1;
+                if let Some(b) = self.bau_mut(id) {
+                    b.loch[i as usize] = tag;
                 }
             }
             Wirkung::Brocken(id) => {
@@ -1572,10 +1598,21 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Graben, 22. * zaeh, Wirkung::Setzling(ort)));
             }
             Weise::Angeln => {
-                let Some(x) = [-0.282, 0.62].into_iter().find(|&x| self.frei_fuer(m.id, platz([x, 3.151]))) else { return false };
+                let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
+                let x = ANGLER[i];
                 p.push_back(Tun::Geh(platz([x, 3.151])));
+                let loch = b.eisloch(i);
+                let eis = self.eis_haelt(loch, 90.);
+                if eis && b.loch[i] != self.tag() + 1 {
+                    // Overnight it has frozen over: down onto the ice and open it again.
+                    p.push_back(Tun::Eis(platz([x, 4.5]), Haltung::Gehen));
+                    p.push_back(Tun::Schau(loch));
+                    p.push_back(Tun::Tu(Haltung::Eishacken, 12.8 * zaeh, Wirkung::Eisloch(id, i as u8)));
+                    p.push_back(Tun::Eis(platz([x, 3.151]), Haltung::Gehen));
+                }
                 p.push_back(Tun::Schau(platz([x, 12.])));
-                p.push_back(Tun::Tu(Haltung::Angeln, (66. + 14. * self.zufall.zahl()) * zaeh - 2.5, Wirkung::Nichts));
+                let geduld = if eis { WINTERGEDULD } else { 1. };
+                p.push_back(Tun::Tu(Haltung::Angeln, (66. + 14. * self.zufall.zahl()) * zaeh * geduld - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
             Weise::Bruch | Weise::Stollen => {
@@ -2005,6 +2042,9 @@ impl Welt {
                 return;
             }
         }
+        if self.bahn.is_some() && self.am_eis(m, p) {
+            return;
+        }
         // The dead are not forgotten the next day.
         if self.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.2) && self.zufall.zahl() < 0.35 {
             if let Some(g) = self.graeber.last().map(|g| g.ort) {
@@ -2137,6 +2177,9 @@ impl Welt {
         if (18.9..20.).contains(&h) || h > 20.6 {
             self.heimwaerts(m, p);
             p.push_back(Tun::Tu(if h > 20.6 { Haltung::Liegen } else { Haltung::Essen }, 30., Wirkung::Nichts));
+            return;
+        }
+        if self.bahn.is_some() && self.zufall.zahl() < 0.6 && self.schlittern(m, p) {
             return;
         }
         if self.zufall.zahl() < 0.16 {

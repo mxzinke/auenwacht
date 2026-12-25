@@ -332,6 +332,14 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = geld(welt).filter(|_| markt && welt.taler < 30.max(teuer)) {
         return r;
     }
+    // For a minute or two the lake is the news of the day.
+    let see = |worte: &[&str]| Rat { text: heute(welt, worte), warum: ("zeit", "winter".into()), was: ("lage", "genug".into()), art: None, tu: Wunsch::Rat, eilt: false };
+    if (regeln::eis::TRAEGT..regeln::eis::TRAEGT + 0.7).contains(&welt.eis.dick) && welt.eis.tau <= 0. {
+        return see(&["Der See trägt. Ich war drauf. Zurück kam ich auf dem Bauch.", "Der See trägt. Auch mich, beim zweiten Versuch."]);
+    }
+    if (0.12..0.18).contains(&welt.eis.tau) {
+        return see(&["Der See knackt. Alle runter! Mein Hut ist noch draußen.", "Das Eis wird weich. Mein rechter Stiefel weiß es schon."]);
+    }
     // What was skipped comes before what is new: without an axe the wood runs out first.
     let grund = [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer];
     if let Some(r) = grund.into_iter().find_map(|a| schritt(welt, a)) {

@@ -3,6 +3,7 @@ mod abbruch;
 mod anfang;
 mod begegnen;
 mod dorf;
+mod eis;
 mod gefahr;
 mod herren;
 mod logik;

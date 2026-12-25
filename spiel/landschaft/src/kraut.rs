@@ -18,6 +18,7 @@ struct Gruppe {
     mitte: Vector3,
     anzeigen: Gd<MultiMesh>,
     daten: PackedFloat32Array,
+    seerosen: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -26,6 +27,7 @@ struct Beet {
     gruppen: Vec<Gruppe>,
 }
 pub struct Kraut {
+    frost: bool,
     gruppen: Vec<Gruppe>,
     beete: Vec<Beet>,
     /// Plots that still wait to be planted, a few in every picture.
@@ -171,7 +173,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
     let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -379,7 +381,9 @@ impl Kraut {
                         GRAS | RISPEN => 90.,
                         _ => 78.,
                     };
+                    let vorher = gruppen.len();
                     pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, bis);
+                    gruppen[vorher..].iter_mut().for_each(|g| g.seerosen = a == SEEROSE);
                 }
             }
         }
@@ -400,7 +404,17 @@ impl Kraut {
             pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 105.);
         }
         boden.flaechen(&[], &[]);
-        Self { feld, buendel, beete: vec![], offen: vec![], gruppen }
+        Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false }
+    }
+    /// Water lilies go down with the ice and come up again once it is gone.
+    pub fn frost(&mut self, eis: f32) {
+        let weg = if self.frost { eis > 0. } else { eis > 6. };
+        if weg != self.frost {
+            self.frost = weg;
+            for g in self.gruppen.iter_mut().filter(|g| g.seerosen) {
+                g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+            }
+        }
     }
     pub fn ebnen(&mut self, land: &Land, a: &crate::boden::Aenderung) {
         for g in self.gruppen.iter_mut().chain(self.beete.iter_mut().flat_map(|b| &mut b.gruppen)) {

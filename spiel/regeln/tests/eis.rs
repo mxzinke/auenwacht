@@ -1,0 +1,98 @@
+//! The lake freezes, carries, thaws, and nobody is still out there when it does.
+#[path = "hilfe/spieler.rs"]
+#[allow(dead_code)]
+mod spieler;
+use regeln::{
+    eis::TRAEGT,
+    leute::Tun,
+    wetter::eis,
+    *,
+};
+
+/// Second year, so many days after the first day of spring.
+fn am(tag: f64) -> f64 {
+    (16. + tag) * TAG as f64
+}
+#[test]
+fn es_friert_vom_ufer_her_und_taut_wieder() {
+    assert_eq!(eis(TAG as f64 * 0.3), eis(am(6.)), "Eis im ersten Frühling oder im Sommer");
+    let dick = |t: f64| eis(am(t)).dick;
+    assert!(dick(11.5) == 0. && (2. ..TRAEGT).contains(&dick(12.4)), "Am ersten Wintertag nur dünnes Eis: {}", dick(12.4));
+    assert!(dick(13.4) > TRAEGT + 2. && dick(14.4) > dick(13.4) + 3. && dick(15.) > 18.);
+    let fruehling = eis(am(16.375));
+    assert!(fruehling.dick > 4. && fruehling.tau > 0.4 && dick(17.3) == 0., "{fruehling:?}");
+    let mut vor = eis(am(11.));
+    for k in 0..6500 {
+        let e = eis(am(11. + k as f64 / 1000.));
+        assert!((e.dick - vor.dick).abs() < 0.3 && e.tau >= vor.tau - 1e-3 || e.dick == 0., "Sprung bei Tag {}", 11. + k as f64 / 1000.);
+        vor = e;
+    }
+    for saat in 0..3 {
+        let w = Welt::neu(saat);
+        let see: Vec<_> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0.).collect();
+        let offen = |d: f32| see.iter().filter(|p| d <= w.land.eisverzug(**p)).count() as f32 / see.len() as f32;
+        println!("Tal {saat}: offen {:?}", [12.4, 12.9, 13.4, 14.4, 15.].map(|t| (offen(dick(t)) * 100.) as u32));
+        assert!(offen(dick(12.4)) > 0.25 && offen(dick(13.4)) > offen(dick(14.4)), "Tal {saat}");
+        assert!((0.005..0.12).contains(&offen(dick(15.))), "Tal {saat}: am kältesten Tag {} offen", offen(dick(15.)));
+    }
+}
+fn winter(saat: u64) -> (usize, usize, usize, usize) {
+    let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = true;
+    let mut s = spieler::Suche::default();
+    while w.tag() < 8 && !w.bauten.iter().any(|b| b.art == Art::Fischer && b.fertig()) {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            spieler::regiere(&mut w, &mut s);
+        }
+    }
+    w.zeit = am(11.7);
+    let (mut kinder, mut stuerze, mut loecher, mut draussen) = (std::collections::BTreeSet::new(), 0, 0, 0);
+    let mut zwilling: Option<Welt> = None;
+    let mut geprueft = 0;
+    while w.zeit < am(17.4) {
+        w.schritt();
+        if let Some(z) = &mut zwilling {
+            z.schritt();
+        }
+        let takt = (w.zeit * 10.).round() as u64;
+        if takt % 10 != 0 {
+            continue;
+        }
+        let vorher = loecher;
+        loecher = loecher.max(w.bauten.iter().flat_map(|b| b.loch).filter(|l| *l == w.tag() + 1).count());
+        assert!(loecher == vorher || w.eis.dick >= TRAEGT);
+        for m in w.leute.iter().filter(|m| w.auf_dem_eis(m)) {
+            draussen += 1;
+            let d = w.eisdicke(m.ort);
+            // The very first step off the bank and the last one onto it.
+            assert!(d >= TRAEGT - 2., "Saat {saat} Tag {:.2}: {} auf {d:.1} cm, {:?} {:?}", w.zeit / TAG as f64, m.name, m.ort, m.plan);
+            if m.haltung == Haltung::Schlittern {
+                kinder.insert(m.id);
+            }
+            stuerze += (m.haltung == Haltung::Hinfallen && m.seit < 1.) as usize;
+            if zwilling.is_none() && m.haltung == Haltung::Schlittern && geprueft < 2 {
+                zwilling = Some(Welt::laden(&w.speichern()).unwrap());
+                geprueft += 1;
+            }
+        }
+        if takt % 1200 == 0
+            && let Some(z) = zwilling.take()
+        {
+            assert!(z.speichern() == w.speichern(), "Saat {saat}: Nach dem Laden geht es auf dem Eis anders weiter");
+        }
+        if w.eis.dick <= 0. {
+            assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) || w.auf_dem_eis(m)), "Saat {saat}: jemand ist noch draußen, obwohl das Eis weg ist");
+        }
+    }
+    (kinder.len(), stuerze, loecher, draussen)
+}
+#[test]
+fn schlittern_angeln_und_alle_wieder_an_land() {
+    let v: Vec<_> = std::thread::scope(|s| (0..3).map(|k| s.spawn(move || winter(k))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+    println!("Schlitternde, Stürze, Löcher, Sekunden auf dem Eis: {v:?}");
+    for (saat, (kinder, stuerze, loecher, _)) in v.into_iter().enumerate() {
+        assert!(kinder >= 3 && stuerze > 0, "Saat {saat}: {kinder} auf der Bahn, {stuerze} Stürze");
+        assert!(loecher > 0, "Saat {saat}: kein Eisloch");
+    }
+}

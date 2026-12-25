@@ -502,5 +502,8 @@ def animation(datei, f, name, zeiten, bilder, verschieben):
         spur(i, "rotation", q)
         if i in (34, 38) and i in verschieben:
             spur(i, "scale", np.array([[b.groesse.get(i, 1.0)] * 3 for b in bilder]))
+        # A wing folds its feathers together as well.
+        if getattr(bilder[0], "falten", None) and i in bilder[0].falten:
+            spur(i, "scale", np.array([b.falten[i] for b in bilder]))
         if i in verschieben:
             spur(i, "translation", p[:, 0] if not i else (lokal @ (p[:, i] - p[:, v])[..., None])[..., 0])

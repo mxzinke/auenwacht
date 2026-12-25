@@ -322,6 +322,9 @@ pub struct Bau {
     pub bruecke: bool,
     #[serde(default)]
     pub wehr: Option<crate::ring::Wehr>,
+    /// The day, counted from one, on which each angler last chopped his hole.
+    #[serde(default)]
+    pub loch: [u32; 2],
 }
 impl Bau {
     pub fn fertig(&self) -> bool {
@@ -692,6 +695,7 @@ impl Welt {
             decke: Decke::Kies,
             bruecke: false,
             wehr: None,
+            loch: [0; 2],
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -776,11 +780,16 @@ impl Welt {
                 (k, 1. - (weg + 0.5) / 5.5)
             })
             .collect();
+        let mut ufer = false;
         for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
             let y = &mut self.land.hoehe[k];
+            ufer |= *y < 0.;
             *y += (soll - *y) * g * teil;
         }
         self.land.gestalt += 1;
+        if ufer {
+            self.land.eis_neu();
+        }
         self.gelaende_neu = true;
     }
     /// The middle of the thickest wood nearby.
