@@ -273,6 +273,8 @@ pub enum Lage {
     Waechst,
     /// Nothing to sow at this time.
     Winterruhe,
+    /// Burns, or has burnt and waits for boards.
+    Kaputt,
     Ruht,
     Bewohnt,
 }
@@ -376,6 +378,13 @@ pub struct Bau {
     /// The day, counted from one, on which each angler last chopped his hole.
     #[serde(default)]
     pub loch: [u32; 2],
+    /// How high the flames are, how much the fire has eaten, and boards that lie ready to mend it.
+    #[serde(default)]
+    pub brand: f32,
+    #[serde(default)]
+    pub schaden: f32,
+    #[serde(default)]
+    pub(crate) bretter: u16,
     /// What tree each trunk of the pile comes from, see Ding.
     #[serde(default)]
     pub hoelzer: Vec<u8>,
@@ -1128,6 +1137,9 @@ impl Welt {
             abriss: false,
             dach: None,
             ruhe: 999.,
+            brand: 0.,
+            schaden: 0.,
+            bretter: 0,
             kalt_bis: 0,
             lehre: None,
             stufe: 0,
@@ -1394,6 +1406,9 @@ impl Welt {
                 return Lage::Bau;
             }
             return b.posten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
+        }
+        if !b.heil() {
+            return Lage::Kaputt;
         }
         let plan = b.art.plan();
         if plan.haende == 0 {

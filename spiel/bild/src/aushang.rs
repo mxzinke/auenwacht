@@ -10,6 +10,8 @@ enum Rang {
     Kunde,
     Frage,
     Gefahr,
+    /// Danger that is still going on.
+    Jetzt,
 }
 impl Rang {
     /// How long it hangs. A question waits for its answer.
@@ -17,15 +19,16 @@ impl Rang {
         match self {
             Rang::Kram => 9.,
             Rang::Kunde => 14.,
-            Rang::Frage => f32::MAX,
+            Rang::Frage | Rang::Jetzt => f32::MAX,
             Rang::Gefahr => 30.,
         }
     }
 }
 fn rang(w: &Was) -> Rang {
     match w {
-        Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Zurueck(..) => Rang::Jetzt,
+        Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -34,6 +37,15 @@ fn dazu(alt: &mut Was, neu: &Was) -> bool {
     match (alt, neu) {
         (Was::Verkauf(w, n, t), Was::Verkauf(w2, n2, t2)) | (Was::Geliefert(w, n, t), Was::Geliefert(w2, n2, t2)) if w == w2 => (*n, *t) = (*n + n2, *t + t2),
         (Was::Ernte(w, n), Was::Ernte(w2, n2)) | (Was::Verdorben(w, n), Was::Verdorben(w2, n2)) if w == w2 => *n += n2,
+        // Three with a limp are one slip of paper.
+        (Was::Verwundet(n), Was::Verwundet(m)) => {
+            if !n.contains(m.as_str()) {
+                *n = format!("{}, {m}", n.replace(" und ", ", "));
+                if let Some(k) = n.rfind(", ") {
+                    n.replace_range(k..k + 2, " und ");
+                }
+            }
+        }
         (a, b) => return a == b,
     }
     true
@@ -71,6 +83,8 @@ const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
 const GATE: u32 = 0;
+/// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer.
+const WACH: [u32; 4] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3];
 
 impl Aushang {
     pub fn neu(wurzel: &mut Gd<Control>) -> Self {
@@ -94,7 +108,7 @@ impl Aushang {
     /// Beside an open sheet only danger still hangs there; the rest waits and loses no time.
     pub fn zeigen(&mut self, an: bool, blatt: bool) {
         for (k, e) in self.plaetze.iter_mut().enumerate() {
-            e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k) && (!blatt || z.rang == Rang::Gefahr)));
+            e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k) && (!blatt || z.rang >= Rang::Gefahr)));
         }
         self.liste.knoten.set_visible(an && self.nachlese.is_some());
     }
@@ -117,16 +131,19 @@ impl Aushang {
             }
         }
         if let Some(k) = self.geklickt.take() {
-            for z in self.offen.iter_mut().filter(|z| z.platz == Some(k) && z.rang != Rang::Frage) {
+            for z in self.offen.iter_mut().filter(|z| z.platz == Some(k) && z.frage.is_none()) {
                 z.rest = 0.6;
             }
         }
         // What has been read goes even while the mouse still lies on it.
         let steht = nah || verdeckt || self.nachlese.is_some();
+        let uhr = Time::singleton().get_ticks_msec() as f32 * 0.005;
         for z in self.offen.iter_mut().filter(|z| !steht || z.rest <= 0.6) {
-            z.rest -= dt;
+            if z.frage.is_none() {
+                z.rest -= dt;
+            }
             if let Some(k) = z.platz {
-                let puls = if z.rang == Rang::Gefahr { 1.12 + 0.2 * (z.rest * 5.).sin() } else { 1. };
+                let puls = if z.rang >= Rang::Gefahr { 1.12 + 0.2 * uhr.sin() } else { 1. };
                 self.plaetze[k].knoten.set_modulate(Color::from_rgba(puls, puls, puls, (z.rest / 0.6).clamp(0., 1.)));
             }
         }
@@ -145,6 +162,20 @@ impl Aushang {
         if let Some(m) = letzte(&|w| matches!(w, Was::Bitte(n) if welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == *n))) {
             v.push((GATE, m));
         }
+        let geruecht = welt.getuschel().or(welt.gehoertes()).is_some_and(|g| matches!(g.was, regeln::nacht::Klatsch::Raeuber(..)));
+        let da = [
+            geruecht && welt.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0),
+            welt.alarm(),
+            welt.banden.iter().any(|b| b.rast && b.gemeldet && !b.verjagt && !b.entlassen),
+            welt.banden.iter().any(|b| b.dieb && b.gehoert && !b.gefasst && !b.gemeldet) && welt.leute.iter().any(|m| welt.ist_dieb(m)),
+        ];
+        let art = |k: usize, w: &Was| match k {
+            0 => matches!(w, Was::Feuerschein(_)),
+            1 => matches!(w, Was::Raeuber(_)),
+            2 => matches!(w, Was::Geraubt(..)),
+            _ => matches!(w, Was::Schleicher),
+        };
+        v.extend((0..4).filter(|&k| da[k]).filter_map(|k| Some((WACH[k], letzte(&|w| art(k, w))?))));
         v
     }
     /// Takes in what is new, lets go of what is old and gives every slip its place.
@@ -153,7 +184,7 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..)) && texte::meldung(m, welt.ortsname()).is_some() {
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher) && texte::meldung(m, welt.ortsname()).is_some() {
                 self.nimm(m, nah);
             }
         }
@@ -172,12 +203,13 @@ impl Aushang {
         for (wer, m) in &fragen {
             match self.offen.iter_mut().find(|z| z.frage == Some(*wer)) {
                 Some(z) => z.was = vec![(m.clone(), 1)],
-                None => self.offen.push(Zettelchen { rang: Rang::Frage, frage: Some(*wer), was: vec![(m.clone(), 1)], rest: f32::MAX, platz: None }),
+                None => self.offen.push(Zettelchen { rang: if WACH.contains(wer) { Rang::Jetzt } else { Rang::Frage }, frage: Some(*wer), was: vec![(m.clone(), 1)], rest: f32::MAX, platz: None }),
             }
         }
         // Nobody warns of those who are gone.
         let vorbei = |w: &Was| match w {
             Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
+            Was::Brand(_) => welt.bauten.iter().all(|b| b.brand <= 0.),
             Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),
             _ => false,
         };
@@ -231,7 +263,8 @@ impl Aushang {
             z.rest = r.dauer();
             z.was.push((m.clone(), 1));
             return;
-        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && z.was[0].0.was == m.was) {
+        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && (z.was[0].0.was == m.was || matches!((&z.was[0].0.was, &m.was), (Was::Verwundet(_), Was::Verwundet(_))))) {
+            dazu(&mut z.was[0].0.was, &m.was);
             z.rest = r.dauer();
             return;
         }
@@ -240,7 +273,7 @@ impl Aushang {
             let i = self.offen.iter().position(|z| z.rang == r && z.platz.is_none()).unwrap();
             self.offen.remove(i);
         }
-        self.offen.push(Zettelchen { rang: r, frage: None, was: vec![(m.clone(), 1)], rest: r.dauer(), platz: None });
+        self.offen.push(Zettelchen { rang: r, frage: None, was: vec![(m.clone(), 1)], rest: if matches!(m.was, Was::Zurueck(..)) { 40. } else { r.dauer() }, platz: None });
     }
     fn male(&mut self, w: &Werk, welt: &Welt) {
         for (k, e) in self.plaetze.iter_mut().enumerate() {
@@ -344,6 +377,10 @@ fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt
 fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
     let da = Wunsch::Hin(m.ort);
     match &m.was {
+        Was::Geraubt(..) => {
+            let rastet = |m: &&regeln::Mensch| m.tot.is_none() && matches!(m.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|x| x.id == b && x.rast));
+            welt.leute.iter().find(rastet).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id)))
+        }
         Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
         Was::Feuerschein(_) => welt.getuschel().or(welt.gehoertes()).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
@@ -413,7 +450,8 @@ impl Werk {
             }
         }
         let rahmen = match z.rang {
-            Rang::Gefahr => "schild_rot",
+            Rang::Jetzt if matches!(z.was[0].0.was, Was::Zurueck(..)) => "schild",
+            Rang::Gefahr | Rang::Jetzt => "schild_rot",
             Rang::Frage => "schild",
             _ => "sprechblase",
         };

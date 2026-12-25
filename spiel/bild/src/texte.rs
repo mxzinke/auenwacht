@@ -535,6 +535,7 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Roden => "Erst roden, dann bauen",
         Lage::Waechst => "Wächst von allein",
         Lage::Winterruhe => "Wartet auf die Saatzeit",
+        Lage::Kaputt => "Angekokelt",
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
@@ -546,6 +547,7 @@ pub fn lage_warum(l: Lage) -> &'static str {
         Lage::Genug => "Es ist genug davon da. Weiter geht es, wenn etwas fehlt.",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe. Such eine andere Stelle im Wald.",
         Lage::Steht => "Steht still, weil du es so wolltest",
+        Lage::Kaputt => "Angekokelt. Erst Bretter, dann Arbeit.",
         Lage::Winterruhe => "Gesät wird im Frühling und im Herbst",
         l => lage(l),
     }
@@ -781,10 +783,16 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
-        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
+        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
+        Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
-        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} hinkt heim")),
+        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
+        Was::Geraubt(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Rauch im Wald: da liegen {n} Stück und {t} Taler von uns") } else { format!("Rauch im Wald: da liegen {n} Stück von uns") }),
+        Was::Zurueck(n, t) => gut("bau", "lager", if *t > 0 { format!("Wieder unser: {n} Stück, {t} Taler") } else { format!("Wieder unser: {n} Stück") }),
+        Was::Verloren(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Über alle Berge: {n} Stück, {t} Taler") } else { format!("Über alle Berge: {n} Stück") }),
+        Was::Brand(a) => schlecht("bau", &s(a.name()), format!("{} brennt!", a.name())),
+        Was::Heil(a) => gut("bau", &s(a.name()), format!("{} wieder heil", a.name())),
         Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
         Was::Feuerschein(n) => schlecht("knopf", "klatsch", format!("{n} hat im Wald Feuer gesehen")),
         Was::Abschied(namen) => {
@@ -1023,6 +1031,13 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
+            _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
+                "Leise singen, haben sie gesagt. Ich kann nur laut.",
+                "Endlich Feierabend. Wer hat das Bier fallen lassen?",
+                "Das Fass wiegt mehr als meine Schwiegermutter. Beide bleiben jetzt hier.",
+                "Heute Abend teilen wir. Ich kann bis drei zählen, das reicht.",
+                "Uns findet hier keiner. Außer der Rauch ist zu sehen.",
+            ]),
             _ => aus(&[
                 "Taler her! Bitte. Nein, ohne bitte.",
                 "Wer hat gesagt, hier wäre keine Wache?",

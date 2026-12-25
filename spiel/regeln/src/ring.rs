@@ -126,6 +126,13 @@ pub struct Stueck {
     /// Water, rock or an older wall already keep everybody out here.
     pub natur: bool,
 }
+impl Zug {
+    /// More of it is in the way of something than could stand: that is no wall.
+    pub fn versperrt(&self) -> bool {
+        let lang = |gut: bool| self.stuecke.iter().filter(|s| s.nein.is_none() == gut).map(|s| abstand(s.a, s.b)).sum::<f32>();
+        lang(false) > lang(true)
+    }
+}
 /// What a drawn line comes to.
 #[derive(Clone, Default, Debug)]
 pub struct Zug {
@@ -519,6 +526,18 @@ impl Welt {
         } else {
             mauern(stelle, schluss, &mut z);
         }
+        // A gate or a tower with no wall beside it keeps nobody out.
+        let n = z.stuecke.len();
+        let haengt = |i: usize| {
+            let s = &z.stuecke[i];
+            let da = |k: usize| z.stuecke.get(k).is_some_and(|x| x.natur || x.art == Mauer && x.nein.is_none());
+            let neben = i > 0 && da(i - 1) || da(i + 1) || zu && (i == 0 && da(n - 1) || i + 1 == n && da(0));
+            neben || self.bauten.iter().filter_map(|b| b.wehr.as_ref()).any(|w| [w.a, w.b].iter().any(|&p| abstand(p, s.a) < 1.8 || abstand(p, s.b) < 1.8))
+        };
+        let einsam: Vec<usize> = (0..n).filter(|&i| z.stuecke[i].art != Mauer && z.stuecke[i].nein.is_none() && !z.stuecke[i].natur && !haengt(i)).collect();
+        for i in einsam {
+            z.stuecke[i].nein = Some(Nein::Belegt);
+        }
         let stufe = self.neue_stufe();
         let mut muehe = 0.;
         for s in &z.stuecke {
@@ -708,6 +727,9 @@ impl Welt {
     /// Stakes it out. What cannot stand is left out and told.
     pub(crate) fn zug_bauen(&mut self, punkte: &[Ort], zu: bool) -> Result<(), Nein> {
         let z = self.zug(punkte, zu, &self.wege_hinaus());
+        if z.versperrt() {
+            return Err(z.nein.unwrap_or(Nein::Belegt));
+        }
         let mut steht = false;
         for s in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur) {
             self.setze_wehr(s.art, s.a, s.b, s.dreh, self.neue_stufe(), false);

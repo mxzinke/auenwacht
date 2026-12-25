@@ -224,7 +224,6 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
                 x.set_shader_parameter("farbe", &farbe.to_variant());
                 x.set_shader_parameter("luft", &luft.to_variant());
             }
-            maske.set_shader_parameter("fuellung", &0.28f32.to_variant());
             maske.set_next_pass(&linie);
             let mut sicht = ShaderMaterial::new_gd();
             sicht.set_shader(&lade::<Shader>("res://shader/umriss_sicht.gdshader")?);
@@ -331,6 +330,32 @@ pub struct Leute {
     /// Those at the fire outside who are not in the rules yet.
     gestalten: Vec<Figur>,
 }
+/// To run with a weapon: the legs run, the arms hold what they hold in these clips. Name, where the grip is written, right arm, left arm.
+const LAEUFE: [(&str, &str, &str, &str); 2] = [("spiesslauf", "wachgang_tag", "wachgang_tag", "schlag"), ("bogenlauf", "bogen_stehen", "bogen_stehen", "bogen_stehen")];
+fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
+    let hol = |n: &str| alle.get_animation(&StringName::from(&format!("{art}_{n}")));
+    let mut a = hol("rennen")?.duplicate_resource().try_cast::<Animation>().ok()?;
+    for (seite, von) in [("_r", hol(rechts)?), ("_l", hol(links)?)] {
+        for t in (0..a.get_track_count()).rev() {
+            let pfad = a.track_get_path(t);
+            let knochen = pfad.to_string();
+            let arm = ["clavicle", "upperarm", "forearm", "hand", "fingers", "tips", "thumb"].iter().any(|k| knochen.ends_with(&format!("{k}{seite}")));
+            if !arm || a.track_get_type(t) != animation::TrackType::ROTATION_3D {
+                continue;
+            }
+            let q = von.find_track(&pfad, animation::TrackType::ROTATION_3D);
+            if q >= 0 {
+                let haelt = von.rotation_track_interpolate(q, 0.);
+                for k in (0..a.track_get_key_count(t)).rev() {
+                    a.track_remove_key(t, k);
+                }
+                a.rotation_track_insert_key(t, 0., haelt);
+            }
+        }
+    }
+    a.set_loop_mode(LoopMode::LINEAR);
+    Some(a)
+}
 /// One figure each of man, woman and child, with only its own movements.
 fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
     let mut aus = HashMap::new();
@@ -367,6 +392,11 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
                 let kreis = buch.clips.get(&n.to_string()).is_some_and(|c| c.schleife);
                 a.set_loop_mode(if kreis { LoopMode::LINEAR } else { LoopMode::NONE });
                 neu.add_animation(&n, &a);
+            }
+            for (name, _, rechts, links) in LAEUFE.into_iter().filter(|_| art != "kind") {
+                if let Some(a) = mit_armen(&neu, art, rechts, links) {
+                    neu.add_animation(&StringName::from(&format!("{art}_{name}")), &a);
+                }
             }
             sp.remove_animation_library("");
             sp.add_animation_library("", &neu);
@@ -534,7 +564,15 @@ impl Leute {
         wurzel.set_name("Leute");
         eltern.add_child(&wurzel);
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
-        let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
+        let mut buch: Buch = serde_json::from_str(&text).unwrap_or_default();
+        for art in ["mann", "frau"] {
+            for (name, griff, _, links) in LAEUFE {
+                let hol = |n: &str| buch.clips.get(&format!("{art}_{n}")).cloned();
+                let (Some(lauf), Some(g), Some(l)) = (hol("rennen"), hol(griff), hol(links)) else { continue };
+                let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.zusatz, ..lauf };
+                buch.clips.insert(format!("{art}_{name}"), c);
+            }
+        }
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
         Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 2], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
     }
@@ -1624,6 +1662,12 @@ impl Leute {
     pub fn blick(&self, id: u32) -> Option<f32> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.1))
     }
+    /// The skull, and how it is turned.
+    pub fn kopf(&self, id: u32) -> Option<Transform3D> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let i = f.gestell.find_bone(&format!("{}_head", f.clip.split('_').next()?));
+        (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
     }
@@ -2103,6 +2147,9 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         // Standing, both hands stay on the shafts: the first picture of the clip, held.
         Stehen | Heben | Ablegen if m.fuhre == Fuhre::Karre && !m.schlaf => "kippen",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
+        // In earnest the spear and the bow come along.
+        Rennen if wacht == Wacht::Spiess => "spiesslauf",
+        Rennen if wacht == Wacht::Bogen => "bogenlauf",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         // Between two thrusts the spear stays levelled.
@@ -2256,6 +2303,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         "sturz_2" => "sturz",
         "fangen" => "rennen",
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
+        "spiesslauf" | "bogenlauf" => "rennen",
         "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
         "kippen" => "heben",

@@ -874,6 +874,13 @@ impl Haeuser {
         k.add_child(&r);
         r
     }
+    /// Black round this spot of the roof, so far.
+    pub fn russ(&mut self, id: u32, mitte: Vector3, weit: f32) {
+        let Some(h) = self.alle.get_mut(&id) else { return };
+        for t in &mut h.teile {
+            t.set_instance_shader_parameter("russ", &Vector4::new(mitte.x, mitte.y, mitte.z, weit).to_variant());
+        }
+    }
     /// The house in the hand, or nothing.
     pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32, bool)>) {
         let Some((art, ort, dreh, gut)) = was else {
@@ -1106,6 +1113,11 @@ impl Waren {
         for d in &welt.dinge {
             (d.id, d.menge).hash(&mut h);
         }
+        // Beside the fire of those who were here last night.
+        let hort: Vec<_> = welt.banden.iter().filter(|b| b.hort.summe() > 0).flat_map(|b| welt.hortlage(b)).collect();
+        for (w, o, n) in &hort {
+            (*w as u8, o[0].to_bits(), n).hash(&mut h);
+        }
         // What lies ready for a lord grows before the castle.
         let auftrag = welt.herren.auftrag.as_ref().and_then(|a| if let regeln::herren::Ziel::Waren(w, _) = a.ziel { Some((a.ort, w, a.gebracht as usize)) } else { None });
         auftrag.map(|a| a.2).hash(&mut h);
@@ -1243,6 +1255,11 @@ impl Waren {
                     continue;
                 }
                 orte[d.ware as usize].push((boden * in_reihe(d.ware, i), true));
+            }
+        }
+        for (w, o, n) in hort {
+            for i in 0..(n as usize).min(6) {
+                orte[w as usize].push((lage(o, welt.land.y(o), o[0] * 3.) * in_reihe(w, i), true));
             }
         }
         if let Some((ort, w, n)) = auftrag {

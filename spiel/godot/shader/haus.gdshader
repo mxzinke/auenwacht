@@ -14,6 +14,9 @@ instance uniform float bluete : instance_index(4) = 1.;
 instance uniform float schirm : instance_index(5) = -99.;
 // No two houses had their tiles from the same kiln.
 instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
+// Where it has burnt, and how far.
+instance uniform vec4 russ : instance_index(7) = vec4(0.);
+
 global uniform float schnee;
 varying vec3 ort;
 global uniform float nass;
@@ -136,6 +139,12 @@ void fragment() {
 		// Turf whitens with the meadow around it, wood and stone later.
 		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r+(uv.z==7. && COLOR.g>COLOR.r ? .22 : 0.);
 		weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
+	}
+	if (russ.w>.0) {
+		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
+		float kohle=1.-smoothstep(russ.w*.55,russ.w,length(ort-russ.xyz)+(rand-1.)*russ.w*.5);
+		farbe=mix(farbe,vec3(.022,.019,.018)*(.6+.9*rand),kohle*.94);
+		weiss*=1.-kohle;
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
 	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.80,.80,.82),vec3(.70,.73,.80),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);

@@ -63,6 +63,15 @@ pub enum Befehl {
     /// These guards go for this robber.
     Greif(Vec<u32>, u32),
     /// What the village does before the band comes.
+    /// Two guards after this thief, quietly.
+    Stellen(u32),
+    /// Hold, or at them; the same again takes it back. The hurt go home, or not.
+    Kampfart(crate::gefecht::Kampfart),
+    Schonen,
+    /// After the band that has our goods; with four pitchforks or without.
+    Nachsetzen(u32, bool),
+    /// Or let them go with it.
+    Ziehen(u32),
     Vorsorge(crate::truppe::Vorsorge),
     Fest,
     /// Listens to what is whispered at the tavern.
@@ -212,6 +221,31 @@ impl Welt {
             Befehl::Wache(ids, ort) => self.wache_senden(&ids, ort),
             Befehl::Greif(ids, ziel) => {
                 if !self.greife_an(&ids, ziel) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Stellen(id) => {
+                if !self.stellen(id) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Kampfart(art) => {
+                if !self.kampfart_setzen(art) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Schonen => {
+                if !self.schone() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Ziehen(id) => {
+                if !self.ziehen_lassen(id) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Nachsetzen(id, gabeln) => {
+                if !self.nachsetzen(id, gabeln) {
                     return Err(Nein::Gesperrt);
                 }
             }
