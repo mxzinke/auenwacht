@@ -43,7 +43,8 @@ def anliegen(f, name, t, u, m, hand):
         nick = 0.067 + 0.92 * tief + 0.135 * f.krempe
         blick = 0.055 - 0.25 * tief
         dreh = 0.12 * griff
-        f.gesicht = {-1: (griff, (-0.098, 0.044 + 0.032 * f.krempe, 0.158))}
+        # The wrist stays outside the brim: fingers above its edge, the thumb below.
+        f.gesicht = {-1: (griff, (-0.232, 0.02 + 0.03 * f.krempe, 0.21))}
         hand(1, 0.24 - 0.182 * tief, 0.84 + 0.034 * tief, 0.096 + 0.244 * tief)
     elif name == "suchen":
         fern = fenster(u, 0, 0.118, 0.537, 0.668)

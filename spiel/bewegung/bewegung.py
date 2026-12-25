@@ -876,9 +876,9 @@ class Pose:
         if self.name == "erwischt":
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
         if self.name in ("stehen", "stehen_2", "gehen", "rennen", "gehen_matt", "stehen_matt"):
-            curl = 0.802 if self.name != "rennen" else 1.025
+            curl = 0.36 if self.name != "rennen" else 0.86
         if self.name in FREI | HAENGT and r is None:
-            curl = 0.802
+            curl = 0.36
         if self.name in ("eimer_ab", "eimer_auf"):
             curl -= 1.1 * self.los
         if self.name.startswith("umbetten") or self.name == "umarmen_paar":
@@ -902,9 +902,14 @@ class Pose:
             curl = 1.23
         if self.name in ("winken", "fangen", "tanzen", "tanzen_2", "sturz", "sturz_2", "aufrappeln"):
             curl = 0.16
+        if self.name == "winken":
+            curl = -0.08
         self.fk(h + 1, basis @ ry(-s * curl) @ basis.T)
-        self.fk(h + 2, basis @ ry(-s * curl * 0.92) @ basis.T)
-        self.fk(h + 3, basis @ rx(0.62 if r is not None else 0.437 if curl > 0.7 else 0.16) @ basis.T)
+        self.fk(h + 2, basis @ ry(-s * curl * (1.25 - 0.33 * weich((curl - 0.5) / 0.7))) @ basis.T)
+        # Round a shaft the thumb closes across, at rest it lies along the index finger.
+        an = weich((curl - 0.16) / 0.2)
+        daumen = ry(s * 0.35) @ rx(0.95) if r is not None else rx(0.16 + 0.19 * an) @ ry(s * (0.2 + 0.36 * an))
+        self.fk(h + 3, basis @ daumen @ basis.T)
 
     def schritt(self, s, u, weg, laufen, krank):
         stand = 0.36 if laufen else 0.59
