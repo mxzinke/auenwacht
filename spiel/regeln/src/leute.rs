@@ -968,7 +968,8 @@ impl Welt {
         if d <= schritt {
             m.rest = f32::MAX;
             m.stau = 0;
-            m.ort = z;
+            // Even the last inch does not lead over the rim of the stage: here is near enough.
+            m.ort = weg.an_den_brettern(m.ort, z);
             m.pfad.pop();
         } else {
             // The first step of a way just found is taken as it was found, or two searches would answer each other for ever.
