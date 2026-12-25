@@ -9,7 +9,9 @@ mod eisloch;
 mod festplatz;
 mod folgsam;
 mod formen;
+mod geraetschaft;
 mod geschichten;
+mod guss;
 mod haeuser;
 mod hof;
 mod kamera;
@@ -74,6 +76,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    geraetschaft: geraetschaft::Geraetschaft,
     aufbau: aufbau::Aufbauten,
     fest: festplatz::Festplatz,
     wirkung: wirkung::Wirkung,
@@ -660,6 +663,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -672,8 +676,8 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
-        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
-            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
+        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
             // Under the chest: one falls on his back.
@@ -882,6 +886,7 @@ impl Spiel {
             requisiten: requisiten::Requisiten::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
+            geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             fest: festplatz::Festplatz::neu(&mut b),
             wirkung,
@@ -1498,7 +1503,7 @@ impl Spiel {
         for b in &self.welt.bauten {
             let mass = b.art.plan().mass;
             let art = match b.art {
-                Art::Acker if b.fortschritt >= 1. => Belag::Acker { wuchs: (b.wuchs * 24.).round() / 24., reif: b.reif > 0 },
+                Art::Acker if b.fortschritt >= 1. => Belag::Acker,
                 Art::Weide if b.fortschritt >= 1. => Belag::Weide,
                 Art::Marktplatz => Belag::Markt,
                 Art::Steinbruch | Art::Stollen => Belag::Bruch,
@@ -1508,9 +1513,9 @@ impl Spiel {
             // The castle stands on its own round court.
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
-            if b.art == Art::Wohnhaus && b.fertig() {
-                let wuchs = [0.35, 0.8, 1., 0.1][self.welt.jahreszeit() as usize];
-                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet { wuchs } });
+            // Dug over by hand, see Beete; the ground follows once half of it is done.
+            if b.art == Art::Wohnhaus && self.welt.beet(b) > 0.5 {
+                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet });
             }
         }
         // Along the inside of the wall runs a lane, trodden by the masons and later by the guard.

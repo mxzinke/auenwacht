@@ -49,6 +49,8 @@ void fragment() {
     }
     vec3 c=texture(tuch,ort).rgb*COLOR.rgb*mix(vec3(1.),farbe_oben,UV2.x)*mix(vec3(1.),farbe_unten,UV2.y);
     c=mix(c,vec3(.075,.018,.014),schwarz);
+    // The inside of a skirt or a sleeve lies in its own shade. Eyes are looked at from behind as well.
+    if(!FRONT_FACING && !haut) c*=.42;
     c=mix(c,vec3(.50,.16,.12),wunde*.8);
     // Washed out and a little dusty.
     float grau=dot(c,vec3(.3,.5,.2));
@@ -59,7 +61,9 @@ void fragment() {
         float saum=1.-abs(dot(NORMAL,VIEW));
         float oben=smoothstep(-.4,.74,n.y);
         float mond=smoothstep(-.33,.81,dot(n,sonnenlicht));
-        vec3 kante=vec3(.11,.18,.24)*saum*saum*(.29+.71*mond);
+        // Narrow, or a whole panel of a skirt seen aslant is one pale edge. Dark cloth gives back less.
+        saum*=saum;
+        vec3 kante=vec3(.11,.18,.24)*saum*saum*(.29+.71*mond)*min(c*2.4,vec3(1.));
         c=mix(c,c*(1.15+.37*oben)+kante+.035*oben,1.-tageslicht);
     }
     ALBEDO=c;

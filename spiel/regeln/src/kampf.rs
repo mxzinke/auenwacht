@@ -238,6 +238,22 @@ impl Welt {
     pub fn ist_wache(&self, m: &Mensch) -> bool {
         m.tauglich() && (m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) || m.miliz > 0 && self.alarm())
     }
+    /// A raider on the way to the loot whom the day has caught up with, or before whom a gate was shut on the way.
+    pub(crate) fn raeuber_haengt(&self, m: &Mensch) -> bool {
+        let Rolle::Raeuber(id) = m.rolle else { return false };
+        if m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))) {
+            return false;
+        }
+        if !self.banden.iter().any(|b| b.id == id && !b.dieb && b.lager.is_none()) || !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) {
+            return false;
+        }
+        let vor_dem_tor = matches!(m.haltung, Haltung::Klopfen | Haltung::Stehen) && !m.pfad.is_empty() && m.tempo == 0. && m.seit > 3.;
+        self.hell() || vor_dem_tor
+    }
+    /// Raiders shun the light.
+    fn hell(&self) -> bool {
+        self.stunde() > 5. && self.stunde() < 20.
+    }
     pub(crate) fn raeuber_plan(&mut self, m: &mut Mensch, id: u32) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
         let Some(b) = self.banden.iter().find(|b| b.id == id).cloned() else {
@@ -268,7 +284,7 @@ impl Welt {
             p.push_back(Tun::Tu([Haltung::Stehen, Haltung::Trinken][self.zufall.unter(2)], zeit * 0.5, Wirkung::Nichts));
             return p;
         }
-        let hell = self.stunde() > 5. && self.stunde() < 20.;
+        let hell = self.hell();
         if m.traegt.is_some() && self.ungestoert(id) {
             p.extend([Tun::Geh(b.start), Tun::Tu(Haltung::Ablegen, 1.8, Wirkung::Beiseite)]);
             return p;

@@ -49,6 +49,7 @@ void fragment() {
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));
+        c=min(c,vec3(.74,.55,.33));
         c*=mix(1.-.33*smoothstep(.57,.98,sin(r*156.)),.24,smoothstep(.276,.31,r));
     } else {
         vec3 rinde=texture(borke,UV*vec2(2.,1.)).rgb;

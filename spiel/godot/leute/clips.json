@@ -1450,6 +1450,41 @@
         ]
       }
     },
+    "mann_lachen_eimer": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "mann_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_wachgang_tag": {
       "dauer": 1.24,
       "schleife": true,
@@ -2438,6 +2473,28 @@
           1
         ]
       }
+    },
+    "mann_entasten": {
+      "dauer": 2.35,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.02
+      ],
+      "geraet": "axt",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8184948525982236,
+        -0.10414121395085402,
+        0.02534965630612673,
+        0.5644273015652379
+      ]
     },
     "mann_ruehren": {
       "dauer": 2.9,
@@ -4853,6 +4910,41 @@
         ]
       }
     },
+    "frau_lachen_eimer": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "frau_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "frau_wachgang_tag": {
       "dauer": 1.19,
       "schleife": true,
@@ -5735,6 +5827,28 @@
           1
         ]
       }
+    },
+    "frau_entasten": {
+      "dauer": 2.35,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.02
+      ],
+      "geraet": "axt",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8388771884707847,
+        -0.09624810769213958,
+        0.027126190756882336,
+        0.5350565710315639
+      ]
     },
     "frau_ruehren": {
       "dauer": 2.9,
