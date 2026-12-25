@@ -218,7 +218,10 @@ impl Licht {
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
-        self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
+        // Under clouds the light comes from everywhere: shadows go pale and lose their edge.
+        let truebe = wolken.clamp(0., 1.);
+        self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond + 1.7 * truebe);
+        self.licht.set_param(Param::SHADOW_OPACITY, 1. - 0.52 * truebe);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);

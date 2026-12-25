@@ -557,6 +557,19 @@ fn naechster(welt: &Welt) -> Rat {
             return Rat { text: dazu("Die Säge hat noch drei Zähne. Ich auch bald.", &r), ..r };
         }
     }
+    // The mine is empty long before the last bar is used up.
+    if let Some(r) = [Ware::Eisen, Ware::Kohle].into_iter().find_map(|w| neue_ader(welt, w)) {
+        return r;
+    }
+    // A bench that has stood for half a day for want of something only a cart brings.
+    let sitzt = |b: &regeln::Bau| b.fertig() && b.rezept().is_some() && b.ruhe > 0.5 * regeln::TAG as f32;
+    let entbehrt = |b: &regeln::Bau| if let Lage::Fehlt(w) = welt.lage(b.id) { Some((b.art, w)) } else { None };
+    for (art, w) in welt.bauten.iter().filter(|b| sitzt(b)).filter_map(entbehrt).filter(|x| macher(x.1).is_none() || matches!(x.1, Ware::Eisen | Ware::Kohle)) {
+        if let Some(r) = abhilfe(welt, w, 12, 0) {
+            let text = texte::haus(&heute(welt, &["{Bei} sitzen sie seit gestern auf den Händen: Uns fehlt {w}.", "{Der} steht, und keiner hat geschrien. Kein bisschen {w} mehr da.", "{Bei} polieren sie schon die Türklinke. Ohne {w} geht da nichts."]), art).replace("{w}", w.name());
+            return Rat { text: dazu(&text, &r), ..r };
+        }
+    }
     use Art::*;
     let wichtig =
         [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne, Wachturm, Karrenschuppen, Braukeller, Stollen, Salzerei, Keller, Weide, Ochsenstall, Gaestekammer];

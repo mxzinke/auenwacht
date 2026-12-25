@@ -1508,6 +1508,8 @@ impl Welt {
             Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
             Weise::Acker if !self.acker_ruft(b) => Some(if b.wuchs < 0.05 { Lage::Winterruhe } else { Lage::Waechst }),
             Weise::Bruch if genug(Stein) => Some(Lage::Genug),
+            // Nobody digs where nothing is left.
+            Weise::Stollen if self.ader_bei(b.ort).is_none() => Some(Lage::Leer),
             Weise::Stollen if genug(b.schatz.unwrap_or(Kohle)) => Some(Lage::Genug),
             _ => None,
         }
