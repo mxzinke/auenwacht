@@ -5,12 +5,12 @@ use std::collections::VecDeque;
 
 /// Passing the time, which can be done one step further just as well.
 fn weilt(t: &Tun) -> bool {
-    matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag))
+    matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..)))
 }
 /// Nothing in what follows ties somebody to the exact spot: any free ground beside it does.
 pub(crate) fn muessig<'a>(danach: impl Iterator<Item = &'a Tun>) -> bool {
     let was = danach.into_iter().find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
-    was.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts)))
+    was.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(Spielen | Tanzen | Jubeln | Musizieren, _, Wirkung::Nichts)))
 }
 pub(crate) fn nah(a: Ort, b: Ort, r: f32) -> bool {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) < r * r

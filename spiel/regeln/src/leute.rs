@@ -2530,7 +2530,7 @@ impl Welt {
         if let Some((z, id)) = wer.filter(|_| self.zufall.zahl() < 0.6) {
             let k = 0.95 / abstand(z, m.ort);
             let hier = [z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k];
-            if self.frei_fuer(m.id, hier) {
+            if self.karte.frei(hier) && self.frei_fuer(m.id, hier) {
                 p.push_back(Tun::Geh(hier));
                 p.push_back(Tun::Schau(z));
                 let t = self.zufall.zwischen(4., 9.);
@@ -2584,9 +2584,9 @@ impl Welt {
                 .map(|x| (abstand(x.ort, m.ort), x.ort, x.id))
                 .filter(|x| x.0 < 26. && x.0 > 0.4)
                 .min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((d, z, id)) = wer {
-                let k = 1.15 / d;
-                p.push_back(Tun::Geh([z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k]));
+            // Never across a wall.
+            if let Some((z, id, hier)) = wer.and_then(|(_, z, id)| Some((z, id, self.neben_wem(m, z)?))) {
+                p.push_back(Tun::Geh(hier));
                 p.push_back(Tun::Schau(z));
                 let t = self.zufall.zwischen(5., 12.);
                 p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Anrede(id, 2. * t + 2.)));
@@ -2758,12 +2758,15 @@ impl Welt {
         if self.dorf().filter(|y| y.haltung == Haltung::Essen && abstand(y.ort, x.ort) < 1.8).count() > 2 {
             return None;
         }
-        let w = (m.ort[0] - x.ort[0]).atan2(m.ort[1] - x.ort[1]);
+        self.neben_wem(m, x.ort).map(|o| (o, x.ort))
+    }
+    /// A free place face to face with whoever is there, rather on this side.
+    fn neben_wem(&self, m: &Mensch, ort: Ort) -> Option<Ort> {
+        let w = (m.ort[0] - ort[0]).atan2(m.ort[1] - ort[1]);
         [0., 0.7, -0.7, 1.4, -1.4]
-            .map(|q| [x.ort[0] + 1.15 * (w + q).sin(), x.ort[1] + 1.15 * (w + q).cos()])
+            .map(|q| [ort[0] + 1.15 * (w + q).sin(), ort[1] + 1.15 * (w + q).cos()])
             .into_iter()
-            .find(|o| self.karte.gut(*o) && self.frei_fuer(m.id, *o) && self.karte.sieht(*o, x.ort))
-            .map(|o| (o, x.ort))
+            .find(|o| self.karte.gut(*o) && self.frei_fuer(m.id, *o) && self.karte.sieht(*o, ort))
     }
     pub(crate) fn setze_hin(&mut self, platz: Option<(Ort, Ort)>, zeit: f32, p: &mut Plan) -> bool {
         let Some((o, blick)) = platz else { return false };
@@ -3192,6 +3195,32 @@ mod tests {
         assert!(getragen && w.wer(id).is_none() && w.tragen.is_empty());
         assert!(w.graeber.len() == 1 && !w.graeber[0].offen);
         w.bilanz().unwrap();
+    }
+    /// For a chat with somebody behind the town wall one stood in the middle of it.
+    #[test]
+    fn durch_die_mauer_plaudert_keiner() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.45 * crate::TAG as f64;
+        let m = [21., 21.];
+        for x in [-5., 0., 5.] {
+            w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
+        }
+        w.schritt();
+        let [a, b] = [0, 1].map(|k| w.dorf().filter(|m| m.id != 0 && m.wer != Wer::Kind).nth(k).unwrap().id);
+        for x in w.leute.iter_mut() {
+            (x.ort, x.drin, x.haltung) = if x.id == b { ([m[0], m[1] - 1.3], None, Haltung::Stehen) } else { ([-60., -60.], Some(0), Haltung::Stehen) };
+        }
+        let i = w.leute.iter().position(|m| m.id == a).unwrap();
+        for _ in 0..60 {
+            let (mut ich, mut p) = (std::mem::take(&mut w.leute[i]), Plan::default());
+            (ich.ort, ich.drin) = ([m[0] + 0.4, m[1] + 4.], None);
+            w.musse(&mut ich, &mut p);
+            w.leute[i] = ich;
+            let plaudert = p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Anrede(..))));
+            if let (true, Some(Tun::Geh(z))) = (plaudert, p.front()) {
+                assert!(w.karte.frei(*z) && w.karte.sieht(*z, w.wer(b).unwrap().ort), "{z:?}");
+            }
+        }
     }
     #[test]
     fn nach_dem_baecker() {
