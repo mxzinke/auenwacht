@@ -906,7 +906,8 @@ impl Welt {
         }
     }
     fn kind_heim(&mut self, gut: bool) {
-        let Some(v) = self.vorfall.clone() else { return };
+        // The second helper comes too late: found is found.
+        let Some(v) = self.vorfall.clone().filter(|v| v.stand != Stand::Heim) else { return };
         let (mutter, kind) = (v.mensch, v.zweiter.unwrap_or(0));
         let haus = self.wer(mutter).map_or(0, |m| m.haushalt);
         self.danke(haus, if gut { 1. } else { -0.2 });

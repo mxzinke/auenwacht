@@ -704,6 +704,21 @@ impl Welt {
             return true;
         }
         let mass = b.art.plan().mass;
+        if b.art == Weide && b.reif == 0 {
+            // From sheep to sheep: a look at each, a call, a handful of something good.
+            let was = [Haltung::Suchen, Haltung::Saeen, Haltung::Rufen, Haltung::Zeigen, Haltung::Stehen];
+            let erst = self.zufall.unter(was.len());
+            let (mut w, dreh) = (self.zufall.zahl() * std::f32::consts::TAU, self.zufall.zwischen(1.6, 2.6));
+            for k in 0..3 {
+                let r = self.zufall.zwischen(0.2, 0.36);
+                let ort = b.welt([mass[0] * r * w.sin(), mass[1] * r * w.cos()]);
+                w += dreh;
+                p.push_back(Tun::Geh(ort));
+                p.push_back(Tun::Schau(b.welt([mass[0] * 0.1 * w.sin(), mass[1] * 0.1 * w.cos()])));
+                p.push_back(Tun::Tu(was[(erst + k * 2) % was.len()], self.zufall.zwischen(4., 7.), if k == 2 { Wirkung::Feld(b.id) } else { Wirkung::Nichts }));
+            }
+            return true;
+        }
         let q = [self.zufall.zwischen(-0.42, 0.42) * mass[0], self.zufall.zwischen(-0.42, 0.42) * mass[1]];
         let ort = b.welt(q);
         p.push_back(Tun::Geh(ort));

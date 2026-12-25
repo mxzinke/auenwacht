@@ -222,7 +222,7 @@ impl Spiel {
                 self.live_kamera();
             }
             "foto" | "bild" | "ruhe" => {
-                let n = if z[0] == "ruhe" && zahl(1) > 0. { zahl(1) as i32 } else { VORLAUF };
+                let n = if z[0] == "ruhe" && zahl(1) > 0. { zahl(1) as i32 } else { std::env::var("VORLAUF").ok().and_then(|v| v.parse().ok()).unwrap_or(VORLAUF) };
                 let wohin = if z[0] == "ruhe" { String::new() } else { rest };
                 self.live_kamera();
                 if let Some(l) = &mut self.live {

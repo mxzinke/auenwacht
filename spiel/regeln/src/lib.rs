@@ -4,6 +4,7 @@ mod alarm;
 pub mod wrack;
 pub mod abbruch;
 pub mod bauen;
+pub mod dickicht;
 pub mod befehl;
 pub mod eis;
 pub mod fest;

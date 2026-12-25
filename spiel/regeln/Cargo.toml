@@ -14,3 +14,7 @@ path = "tests/alle.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+# Only the tests look at the walls as they are drawn.
+zimmerei = { path = "../zimmerei" }

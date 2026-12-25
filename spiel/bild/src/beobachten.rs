@@ -51,6 +51,8 @@ pub struct Beobachter {
     gezeichnet: bool,
     mess: HashMap<u32, Mess>,
     rutscht: Vec<(f32, String)>,
+    /// The worst steps: who, where, and what the body did meanwhile.
+    schlimm: Vec<(f32, String)>,
     /// Straight ahead: how far the foot went with the body, and how far the body.
     mit: HashMap<String, [f32; 2]>,
     ruckt: Vec<String>,
@@ -101,7 +103,12 @@ impl Beobachter {
                             let x = self.mit.entry(g.clip.clone()).or_default();
                             *x = [x[0] + vor(alt, von), x[1] + vor(leib, da)];
                         }
-                        self.rutscht.push(((alt.x - von.x).hypot(alt.z - von.z), format!("{}{wie}", g.clip)));
+                        let weit = (alt.x - von.x).hypot(alt.z - von.z);
+                        if weit > 0.05 {
+                            let (b, t, _) = e.gang[k];
+                            self.schlimm.push((weit, format!("{:.0} cm in {:.2} s, {} {} {} {:.1?}, gedreht {:.0}°, Tempo {t:.2} -> {:.2}, Leib {:.2} m", weit * 100., v.len() as f32 * dt, m.id, m.name, g.clip, m.ort, (m.blick - b).to_degrees(), m.tempo, (leib - da).length())));
+                        }
+                        self.rutscht.push((weit, format!("{}{wie}", g.clip)));
                         None
                     }
                     _ => None,
@@ -111,7 +118,8 @@ impl Beobachter {
             if let Some(a) = e.alt.as_ref().filter(|a| a.nah && g.nah) {
                 let weit = (g.ort - a.ort).length();
                 if weit > 4.2 * dt + 0.1 {
-                    self.ruckt.push(format!("Ort {weit:.2} m, {} {} {:.2?}", m.name, g.clip, m.ort));
+                    let d = g.ort - a.ort;
+                    self.ruckt.push(format!("Ort {weit:.2} m, davon {:+.2} m hoch, {} {} {:.2?}", d.y, m.name, g.clip, m.ort));
                 }
                 e.clip_seit = if g.clip == a.clip { e.clip_seit + dt } else { 0. };
                 let hand = (0..2).map(|k| (g.haende[k] - a.haende[k]).length()).fold(0., f32::max) / dt;
@@ -184,6 +192,15 @@ impl Beobachter {
         for (c, mut v) in je {
             v.sort_by(f32::total_cmp);
             godot_print!("SPUR rutscht {c}: {} Tritte, Mitte {:.1} cm, 95 von 100 unter {:.1} cm", v.len(), v[v.len() / 2], v[v.len() * 95 / 100]);
+        }
+        let mut alle: Vec<f32> = self.rutscht.iter().map(|r| r.0 * 100.).collect();
+        alle.sort_by(f32::total_cmp);
+        if !alle.is_empty() {
+            godot_print!("SPUR alle Tritte: {}, 95 von 100 unter {:.1} cm, über 5 cm {}", alle.len(), alle[alle.len() * 95 / 100], alle.iter().filter(|w| **w > 5.).count());
+        }
+        self.schlimm.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, z) in self.schlimm.iter().take(12) {
+            godot_print!("SPUR   {z}");
         }
         for (c, [fuss, leib]) in &self.mit {
             godot_print!("SPUR mit dem Leib {c}: Fuß {fuss:.2} m auf {leib:.2} m, {:+.1} %", fuss / leib * 100.);

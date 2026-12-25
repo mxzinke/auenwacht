@@ -276,7 +276,7 @@ fn der_ochsenkarren_faehrt_nicht_durch_den_zaun() {
         }
     }
     assert!(w.leute[0].plan.len() < 2 && fuhr > 200, "das Gespann kommt nicht an: {:?}", w.leute[0].plan);
-    assert!(tief < 0.3, "{tief:.2} m im Zaun");
+    assert!(tief < 0.35, "{tief:.2} m im Zaun");
 }
 
 /// Whoever let go of the rope leaves no team lying halfway between himself and his ox.

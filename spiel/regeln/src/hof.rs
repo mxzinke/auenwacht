@@ -375,13 +375,6 @@ impl Welt {
         }
         nah
     }
-    /// Is this spot a seat on a bench?
-    pub fn auf_bank(&self, o: Ort) -> bool {
-        self.baenke.iter().flatten().any(|(_, s)| {
-            let (si, c) = s.dreh.sin_cos();
-            [-0.47f32, 0.47].iter().any(|q| abstand(o, [s.ort[0] + q * c + 0.15 * si, s.ort[1] - q * si + 0.15 * c]) < 0.12)
-        })
-    }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
         for b in &self.bauten {

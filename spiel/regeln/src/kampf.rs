@@ -176,12 +176,13 @@ impl Welt {
     }
     /// Which way from the fire the logs lie to sit on: turned until neither ends in the rock or a tree.
     pub fn lagerstaemme(&self, feuer: Ort) -> [f32; 2] {
+        let baeume: Vec<Ort> = self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && crate::platz::nah(b.ort, feuer, STAMMKREIS + 2.5)).map(|b| b.ort).collect();
         let frei = |w: f32| {
             let (s, c) = w.sin_cos();
             [-1.3f32, -0.65, 0., 0.65, 1.3].iter().all(|&q| {
                 [STAMMKREIS - 0.6, STAMMKREIS + 0.6].iter().all(|r| {
                     let p = [feuer[0] + r * s + q * c, feuer[1] + r * c - q * s];
-                    !self.land.ist_fels(p) && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 0.5)
+                    !self.land.ist_fels(p) && !baeume.iter().any(|&b| abstand(b, p) < 0.5)
                 })
             })
         };

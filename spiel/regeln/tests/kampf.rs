@@ -91,7 +91,7 @@ fn ein_befehl_gilt_auch_im_zweikampf() {
 #[test]
 fn der_verwundete_geht_heim_und_wird_gesund() {
     let (mut wund, mut heil) = (0, 0);
-    for saat in 0..12 {
+    for saat in 0..36 {
         let (mut w, turm) = dorf(saat, 4, 21.6);
         w.ueberfall([24., 20.], 4);
         let mut wer = None;
@@ -114,7 +114,7 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
         }
         w.bilanz().unwrap();
     }
-    assert!(wund >= 4 && heil + 1 >= wund, "{heil} von {wund} gesund");
+    assert!(wund >= 12 && heil + 3 >= wund, "{heil} von {wund} gesund");
 }
 
 /// Nobody in the way: they come back for more, and one goes to the chest. The first night of all they are content with one load.
