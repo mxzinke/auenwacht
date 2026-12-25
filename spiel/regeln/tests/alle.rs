@@ -10,6 +10,7 @@ mod eis;
 mod fehde;
 mod fest;
 mod gedraenge;
+mod gedaechtnis;
 mod gefahr;
 mod geschichten;
 mod handelsdorf;

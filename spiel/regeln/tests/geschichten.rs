@@ -303,6 +303,26 @@ fn jede_geschichte_hat_ihre_worte() {
         }
     }
 }
+/// Told again it says so, on the slip, at the beginning and at the end, and it still says what it said.
+#[test]
+fn noch_einmal_klingt_nach_noch_einmal() {
+    let n = "Trudel|Hans";
+    for s in alte_sachen().chain((0..KLEIN.len() as u8).map(Sache::Klein)) {
+        for f in 0..s.fassungen() {
+            let (neu, alt) = (geschichten::zettel(s, f, n), geschichten::zettel(s, f + schritte::MAL, n));
+            assert!(alt.ends_with(&neu) && (alt.len() > neu.len() + 8 || neu.contains("wieder")), "{alt}");
+            let (neu, alt) = (geschichten::sagt(s, f, n, false), geschichten::sagt(s, f + 2 * schritte::MAL, n, false));
+            assert!(neu.is_empty() || alt.ends_with(&neu) && alt.len() > neu.len() + 8, "{alt}");
+            assert_eq!(geschichten::antwort(s, f, n, 0), geschichten::antwort(s, f + schritte::MAL, n, 0));
+            for wie in [0, 1, STUMM as i32] {
+                let Some(neu) = geschichten::ausgang(s, f, n, wie) else { continue };
+                let alt = geschichten::ausgang(s, f + 9 * schritte::MAL, n, wie).unwrap();
+                assert!(alt.starts_with(&neu) && alt.ends_with("mehr mit."), "{alt}");
+                assert!(geschichten::ausgang(s, f + schritte::MAL, n, wie).unwrap().ends_with("Das war Nummer zwei."));
+            }
+        }
+    }
+}
 /// SAAT=n looks at another village.
 fn saat() -> u64 {
     std::env::var("SAAT").ok().and_then(|x| x.parse().ok()).unwrap_or(4)

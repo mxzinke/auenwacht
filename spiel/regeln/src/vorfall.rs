@@ -125,6 +125,15 @@ pub struct Vorfall {
     /// In which words it is told.
     #[serde(default)]
     pub fassung: u8,
+    /// So often it has been told before.
+    #[serde(default)]
+    pub mal: u8,
+}
+impl Vorfall {
+    /// Wording and count, see geschichten.rs.
+    pub fn worte(&self) -> u8 {
+        self.fassung + crate::schritte::MAL * self.mal
+    }
 }
 /// A stranger who may stay the night.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -488,6 +497,8 @@ impl Welt {
             let klein = self.zufall.zahl() < 0.5;
             let rang = |s: &Sache| match s {
                 Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() => 0,
+                // Rather something new than the goat again.
+                Sache::Klein(_) if self.akte(s.nummer()).is_some() => 3,
                 Sache::Klein(_) => 1 + !klein as u32,
                 _ => 1 + klein as u32,
             };
@@ -516,6 +527,7 @@ impl Welt {
         }
         let Some(mut v) = self.besetze(was) else { return false };
         v.fassung = fassung;
+        v.mal = self.schon_mal(&v);
         if was == Sache::Raschelt {
             // Marten, hedgehog, wind.
             v.zahl = [0, 1, 2, 0, 1][fassung as usize % 5];
@@ -552,6 +564,7 @@ impl Welt {
             punkte: [0; 2],
             wahl: None,
             fassung: 0,
+            mal: 0,
         };
         let szene = self.szene.as_ref().map(|s| (s.mensch, s.zweiter));
         let frei = |m: &&Mensch| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && szene.is_none_or(|s| s.0 != m.id && s.1 != Some(m.id));
@@ -685,7 +698,7 @@ impl Welt {
         self.karte.suche(start, platz)?;
         let mensch = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, start, gesicht);
         let bis = self.zeit + 0.3 * TAG as f64;
-        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None, fassung: 0 })
+        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None, fassung: 0, mal: 0 })
     }
     // What the player answers
 
@@ -1328,12 +1341,12 @@ fn nichts_kommt_zweimal_in_kurzer_zeit() {
     w.zeit += TAG as f64;
     assert!(w.geschichten(false).contains(&gast));
     for fassung in 0..gast.fassungen() {
-        w.chronik.push(crate::schritte::Akte { nr: gast.nummer(), fassung, wahl: 1, tag: 6, mensch: 0, zweiter: None });
+        w.chronik.push(crate::schritte::Akte { nr: gast.nummer(), fassung, wahl: 1, tag: 6, mensch: 0, zweiter: None, mal: 0 });
     }
     assert!(!w.geschichten(false).contains(&gast));
     // The cock is in the soup; he does not crow again in any year.
     assert_eq!(w.fassungen(Sache::Hahn).len(), 1);
-    w.chronik.push(crate::schritte::Akte { nr: crate::klein::HAHN, fassung: 0, wahl: 0, tag: 6, mensch: 1, zweiter: Some(2) });
+    w.chronik.push(crate::schritte::Akte { nr: crate::klein::HAHN, fassung: 0, wahl: 0, tag: 6, mensch: 1, zweiter: Some(2), mal: 0 });
     w.zeit += 40. * TAG as f64;
     assert!(w.fassungen(Sache::Hahn).is_empty() && !w.fassungen(gast).is_empty());
     w.vorfaelle.push((gast.nummer(), w.tag()));

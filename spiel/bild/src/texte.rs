@@ -629,7 +629,15 @@ pub fn bitte(a: Anliegen) -> &'static str {
         Anliegen::Fest => "Will ein Fest",
     }
 }
-pub fn bittet(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
+/// What they say at the gate. Whoever comes with the same thing again knows it.
+pub fn bittet(welt: &Welt, b: &regeln::wunsch::Bitte) -> String {
+    let satz = bittet_um(welt, b.was, b.id, b.mensch);
+    match b.mal {
+        0 => satz.into(),
+        _ => format!("{} {satz}", ["Ich schon wieder.", "Du kennst mich ja.", "Nicht erschrecken, wieder ich.", "Wie letztes Mal, nur dringender."][b.id as usize % if b.mal > 1 { 3 } else { 4 }]),
+    }
+}
+fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
     let w = |x: &[&'static str]| x[nr as usize % x.len()];
     // Whoever makes the thing asks for it in another way.
     let kann = welt.wer(wer).and_then(|m| m.arbeit).and_then(|b| welt.bau(b)).map(|b| b.art);
@@ -842,7 +850,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster helfen beim Begraben".into()),
         Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
         Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),
-        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat eine Bitte")),
+        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat {}eine Bitte", if m.nr > 0 { "wieder " } else { "" })),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
         Was::Rang(r) => gut(
@@ -1017,7 +1025,7 @@ pub fn erzaehlt(welt: &Welt, v: &Vorfall, zweiter: bool) -> String {
         return welt.herren.angebot.as_ref().map_or(String::new(), |a| herrenwunsch(welt, a));
     }
     let (x, n) = v.ware.unwrap_or((Ware::Brennholz, 6));
-    geschichten::sagt(v.was, v.fassung, &namen(welt, v), zweiter).replace("{w}", &stueck(n as u32, x))
+    geschichten::sagt(v.was, v.worte(), &namen(welt, v), zweiter).replace("{w}", &stueck(n as u32, x))
 }
 /// What a lord wants and why. Every reason fits what is asked for.
 pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {

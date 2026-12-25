@@ -3049,7 +3049,7 @@ impl Werk {
         if let Some(m) = welt.wer(x.mensch) {
             z.add_child(&self.kopfknopf(m, 50., false, &x.name));
         }
-        let mut satz = self.satz(texte::bittet(welt, x.was, x.id, x.mensch), 17, 215.);
+        let mut satz = self.satz(&texte::bittet(welt, x), 17, 215.);
         satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
         z.add_child(&satz);
         v.add_child(&z);

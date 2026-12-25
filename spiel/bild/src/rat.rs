@@ -41,6 +41,46 @@ pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
 fn heute(welt: &Welt, worte: &[&str]) -> String {
     texte::fassung(welt.tag() as u64, worte).to_string()
 }
+/// Somebody waits at the gate, and he has seen it all before.
+fn bittsteller(b: &regeln::wunsch::Bitte) -> String {
+    use regeln::wunsch::Anliegen::*;
+    let was = match b.was {
+        Dach => "das Haus",
+        Holz => "das Brennholz",
+        Essen | Speise(_) => "das Essen",
+        Bier => "das Bier",
+        Tuch => "der Rock",
+        Werkzeug => "das Werkzeug",
+        Wache => "die Wache",
+        Weg => "der Weg vor der Tür",
+        Fest => "das Tanzen",
+    };
+    let worte: &[&str] = if b.mal > 0 {
+        &[
+            "{n} schon wieder. Das Thema ist {was}. Ich hab die Bitte vom letzten Mal aufgehoben, wir müssen nur Ja sagen.",
+            "{n} ist wieder da. Die Stelle am Tor ist schon ganz blank gestanden.",
+            "Rate, wer am Tor steht. Und rate, worum es geht. Richtig. Beides.",
+            "Es ist {n}. Es ist {was}. Es ist wie immer.",
+            "{n} hat sich am Tor eingerichtet. Diesmal ist es {was}. Letztes Mal auch.",
+        ]
+    } else {
+        &[
+            "{n} steht am Tor und tritt von einem Bein aufs andere. Entweder eine Bitte oder die Blase.",
+            "{n} wartet am Tor und hat sich extra gekämmt. Das wird teuer.",
+            "{n} will was. Ich hab gesagt, du bist beschäftigt. Jetzt will {n} auch noch einen Stuhl.",
+            "{n} übt am Tor einen Satz. Er fängt mit „Nur eine Kleinigkeit“ an.",
+            "Am Tor steht {n} und lächelt. So lächelt nur, wer was braucht.",
+            "{n} wollte zu mir. Ich bin nicht zuständig. Das ist mein Amt.",
+            "{n} hat eine Bitte. Nur eine! Ich hab vorsichtshalber Papier für vier geholt.",
+            "{n} klopft nicht. {n} räuspert sich. Seit einer Stunde. Erlös uns.",
+            "Da wartet {n}. Sag Ja oder sag Nein, aber sag es schnell. Meine Suppe wird kalt.",
+            "{n} fragt, ob du da bist. Ich hab Nein gesagt. Du hast am Fenster gewunken.",
+            "Vor der Burg steht {n} und macht große Augen. Die kosten immer was.",
+            "{n} steht am Tor und zählt die Steine. Bei jedem zehnten seufzt es bis hier.",
+        ]
+    };
+    texte::fassung(b.id as u64, worte).replace("{n}", &b.name).replace("{was}", was)
+}
 /// Reason and remedy in one bubble. Two punch lines are one too many: a long one loses the weaker.
 fn dazu(grund: &str, r: &Rat) -> String {
     let grund = grund.trim();
@@ -589,7 +629,7 @@ fn naechster(welt: &Welt) -> Rat {
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
         return Rat {
-            text: heute(welt, &["{n} steht am Tor und tritt von einem Bein aufs andere. Entweder eine Bitte oder die Blase.", "{n} wartet am Tor und hat sich extra gekämmt. Das wird teuer.", "{n} will was. Ich hab gesagt, du bist beschäftigt. Jetzt will {n} auch noch einen Stuhl."]).replace("{n}", &b.name),
+            text: bittsteller(b),
             warum: crate::tafel::anliegen(b.was),
             was: ("knopf", "wunsch".into()),
             art: None,

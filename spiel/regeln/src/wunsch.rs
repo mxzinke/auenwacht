@@ -100,7 +100,12 @@ pub struct Bitte {
     /// Until then somebody makes a scene before the castle.
     #[serde(default)]
     pub trotz: f64,
+    /// So often this family has asked for just that before.
+    #[serde(default)]
+    pub mal: u8,
 }
+/// Days a family stays away from the gate once it has had its say, from the market town on.
+const PAUSE: f64 = 7.;
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
 const AM_TOR: f64 = 150.;
@@ -125,6 +130,21 @@ pub struct Bedingung {
     pub was: &'static str,
     pub ist: f32,
     pub soll: f32,
+}
+impl Haushalt {
+    /// Notes it down, and tells how often it was so before.
+    fn gebeten_um(&mut self, was: Anliegen) -> u8 {
+        match self.gebeten.iter_mut().find(|g| g.0 == was) {
+            Some(g) => {
+                g.1 = g.1.saturating_add(1);
+                g.1 - 1
+            }
+            None => {
+                self.gebeten.push((was, 1));
+                0
+            }
+        }
+    }
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
@@ -402,6 +422,7 @@ impl Welt {
     }
     fn anliegen(&mut self, hoechstens: usize) {
         let kopf = self.einwohner();
+        let gross = self.rang >= Rang::Marktflecken;
         let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
         for h in self.haushalte.iter().filter(|h| !self.bitten.iter().any(|b| b.haushalt == h.id && matches!(b.stand, Stand::Offen | Stand::Versprochen))) {
             for (w, a) in self.klagen(h, kopf) {
@@ -409,6 +430,10 @@ impl Welt {
                 let eilt = w >= 2.5;
                 // With the suitcase packed nobody thinks of beer.
                 if h.koffer && !eilt {
+                    continue;
+                }
+                // One word at the gate a week. Whoever is hungry or cold may come any day.
+                if !eilt && gross && self.bitten.iter().any(|b| b.haushalt == h.id && self.zeit - b.bis < PAUSE * TAG as f64) {
                     continue;
                 }
                 let ruhe = if eilt { 1.5 } else if hoechstens == 1 { 2.5 } else { 4.5 } * TAG as f64;
@@ -436,11 +461,13 @@ impl Welt {
             gefragt.push(haushalt);
             n += 1;
             self.naechste += 1;
-            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0. });
+            let mal = self.haushalte.iter_mut().find(|h| h.id == haushalt).map_or(0, |h| h.gebeten_um(was));
+            let mal = if gross { mal } else { 0 };
+            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);
         }
-        let zuviel = self.bitten.len().saturating_sub(24);
+        let zuviel = self.bitten.len().saturating_sub(if gross { 60 } else { 24 });
         self.bitten.drain(..zuviel);
     }
     /// The time runs from the moment the word is given.

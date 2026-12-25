@@ -75,6 +75,9 @@ pub struct Haushalt {
     pub kind: Option<crate::leben::Saeugling>,
     #[serde(default)]
     pub geburt: u32,
+    /// What they have asked for at the gate, and how often.
+    #[serde(default)]
+    pub gebeten: Vec<(crate::wunsch::Anliegen, u8)>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Grund {
@@ -1079,8 +1082,9 @@ impl Welt {
         }
         // In which words it is told.
         let nr = match &was {
-            Was::Vorfall(s, _) | Was::Ausgang(s, ..) => self.akte(s.nummer()).map_or(0, |a| a.fassung),
+            Was::Vorfall(s, _) | Was::Ausgang(s, ..) => self.akte(s.nummer()).map_or(0, |a| a.fassung + crate::schritte::MAL * a.mal),
             Was::Szene(..) => self.szene.as_ref().map_or(0, |s| s.fassung),
+            Was::Bitte(_) => self.bitten.last().map_or(0, |b| b.mal),
             _ => 0,
         };
         self.notiere(&was, nr);
@@ -1269,6 +1273,7 @@ impl Welt {
             dank: 0.,
             kind: None,
             geburt: 0,
+            gebeten: vec![],
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
