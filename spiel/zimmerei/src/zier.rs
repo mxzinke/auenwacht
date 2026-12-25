@@ -242,17 +242,18 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
 
 /// Two poles, an old sack full of straw, and on top the pot nobody cooks in any more. He has never complained.
 fn strohmann(w: &mut Werk) {
-    let n = if w.nah { 12 } else { 6 };
+    let n = if w.nah { 12 } else { 5 };
+    let ringe = |r: &[(f32, f32)], fern: &[usize]| if n > 5 { r.to_vec() } else { fern.iter().map(|&i| r[i]).collect() };
     w.pfahl(0.31, V(0., 0., 0.), 1.75, 0.055);
     w.rund(0.42, Balken, EICHE, V(-0.6, 1.27, 0.), V(0.6, 1.3, 0.), 0.038);
     // The sack, tied at the hip, and the arms of straw.
-    w.kranz(0.2, Stroh, STROH, V(0., 0., 0.), &[(0.02, 0.62), (0.17, 0.7), (0.21, 0.86), (0.165, 0.98), (0.235, 1.14), (0.24, 1.3), (0.13, 1.42), (0.05, 1.45)], n);
+    w.kranz(0.2, Stroh, STROH, V(0., 0., 0.), &ringe(&[(0.02, 0.62), (0.17, 0.7), (0.21, 0.86), (0.165, 0.98), (0.235, 1.14), (0.24, 1.3), (0.13, 1.42), (0.05, 1.45)], &[0, 2, 3, 5, 7]), n);
     for r in [-1f32, 1.] {
         w.rund(0.6, Stroh, STROH * 1.1, V(r * 0.2, 1.27, 0.), V(r * 0.52, 1.29, 0.), 0.085);
     }
-    w.kranz(0.7, Stroh, STROH * 1.15, V(0., 0., 0.), &[(0.03, 1.44), (0.115, 1.5), (0.135, 1.6), (0.1, 1.7), (0., 1.73)], n);
+    w.kranz(0.7, Stroh, STROH * 1.15, V(0., 0., 0.), &ringe(&[(0.03, 1.44), (0.115, 1.5), (0.135, 1.6), (0.1, 1.7), (0., 1.73)], &[0, 2, 4]), n);
     // The pot with its rim.
-    w.kranz(0.5, Eisen, METALL, V(0.02, 0., 0.), &[(0.18, 1.655), (0.15, 1.67), (0.148, 1.76), (0.1, 1.835), (0., 1.85)], n);
+    w.kranz(0.5, Eisen, METALL, V(0.02, 0., 0.), &ringe(&[(0.18, 1.655), (0.15, 1.67), (0.148, 1.76), (0.1, 1.835), (0., 1.85)], &[0, 2, 4]), n);
     if w.nah {
         // Where the spears go in, straw comes out.
         for j in 0..26 {
