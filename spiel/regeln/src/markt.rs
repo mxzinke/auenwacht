@@ -700,13 +700,18 @@ impl Welt {
         (heute..heute + 16).filter(|&t| self.ist_markttag(t)).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
     }
     /// Orders are paid load by load, as far as the purse goes.
+    /// What is eaten comes first, then what is burnt: with a thin purse nobody goes hungry over a load of iron.
     pub(crate) fn ausliefern(&mut self) {
-        for w in Ware::ALLE {
-            let (mut n, mut taler) = (0, 0);
+        let mut alle = Ware::ALLE;
+        alle.sort_by_key(|w| if w.essbar() { 0 } else { 1 + (*w != Brennholz) as u8 });
+        for w in alle {
+            let (mut n, mut taler, mut spart) = (0, 0, false);
             while self.bestellt[w as usize] > 0 {
                 let kostet = |h: &Haendler| if h.auftrag[w as usize] > 0 { self.festpreis(h, w) } else { self.kaufpreis(h, w) };
                 let Some((i, preis)) = self.haendler.iter().enumerate().filter(|(_, h)| h.da && h.wagen[w] > 0).map(|(i, h)| (i, kostet(h))).min_by_key(|x| x.1) else { break };
                 if self.taler < preis {
+                    // The next pennies belong to it, not to something cheaper.
+                    spart = w.essbar() || w == Brennholz;
                     break;
                 }
                 let a = &mut self.haendler[i].auftrag[w as usize];
@@ -718,6 +723,9 @@ impl Welt {
             if n > 0 {
                 let ort = self.haendler.iter().find(|h| h.da).map_or([0.; 2], |h| h.platz);
                 self.melde(Was::Geliefert(w, n, taler), ort);
+            }
+            if spart {
+                break;
             }
         }
     }

@@ -208,3 +208,19 @@ fn der_haendler_bringt_bestelltes_brennholz() {
     assert!(w.buch.rein[Ware::Brennholz as usize] >= vorher + 40);
     w.bilanz().unwrap();
 }
+/// With a thin purse the cabbage comes before the firewood, and the last pennies wait for it.
+#[test]
+fn erst_das_essen_dann_das_holz() {
+    let (mut w, _) = winter(7);
+    w.taler = 30;
+    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
+    w.befehl(Befehl::Bestelle(Ware::Kohl, 40)).unwrap();
+    let holz = w.buch.rein[Ware::Brennholz as usize];
+    let kohl = w.buch.rein[Ware::Kohl as usize];
+    let ende = w.zeit + 5. * TAG as f64;
+    while w.buch.rein[Ware::Kohl as usize] < kohl + 5 && w.zeit < ende {
+        w.schritt();
+    }
+    assert!(w.buch.rein[Ware::Kohl as usize] >= kohl + 5, "no cabbage");
+    assert_eq!(w.buch.rein[Ware::Brennholz as usize], holz, "the purse went into firewood");
+}
