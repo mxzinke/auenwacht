@@ -119,7 +119,7 @@ impl Welt {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![] });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);

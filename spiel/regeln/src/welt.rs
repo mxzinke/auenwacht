@@ -192,6 +192,9 @@ pub struct Welt {
     pub leute: Vec<Mensch>,
     pub haushalte: Vec<Haushalt>,
     pub dinge: Vec<Ding>,
+    /// Ram and ladders left before the wall.
+    #[serde(default)]
+    pub wracks: Vec<crate::wrack::Wrack>,
     pub graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
     #[serde(default)]
@@ -495,6 +498,7 @@ impl Welt {
             leute: vec![],
             haushalte: vec![],
             dinge: vec![],
+            wracks: vec![],
             graeber: vec![],
             haendler: vec![],
             staende: vec![],

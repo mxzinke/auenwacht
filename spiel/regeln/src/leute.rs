@@ -173,6 +173,8 @@ pub enum Wirkung {
     /// Too much wall for too few robbers.
     Abzug,
     Flicken(u32),
+    /// Takes this ram apart, or this ladder.
+    Zerlegen(u32, bool),
     /// This hole at this stage is open for today.
     Eisloch(u32, u8),
 }
@@ -933,14 +935,17 @@ impl Welt {
             }
             Wirkung::Abzug => {
                 if let Rolle::Raeuber(b) = m.rolle
-                    && let Some(b) = self.banden.iter_mut().find(|x| x.id == b && !x.flieht)
+                    && self.banden.iter().any(|x| x.id == b && !x.flieht)
                 {
+                    self.hinterlassen(b);
+                    let b = self.banden.iter_mut().find(|x| x.id == b).unwrap();
                     b.flieht = true;
                     let n = b.koepfe;
                     self.melde(crate::welt::Was::Abgezogen(n), m.ort);
                 }
             }
             Wirkung::Flicken(id) => self.geflickt(id),
+            Wirkung::Zerlegen(id, ramme) => return self.zerlegt(id, ramme),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
                     self.lege_hin(m.ort, w, n);
@@ -1663,7 +1668,7 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) {
+        if self.flicken(m, p) || self.wrack_plan(m, p) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.

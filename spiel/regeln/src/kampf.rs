@@ -34,6 +34,9 @@ pub struct Bande {
     /// Guards who have heard the horn.
     #[serde(default)]
     pub gerufen: Vec<u32>,
+    /// Where ram and ladder are, and how they lie.
+    #[serde(default)]
+    pub geraet: [Option<(Ort, f32)>; 2],
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 pub const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -118,7 +121,7 @@ impl Welt {
     pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
-        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![] });
+        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -483,6 +486,7 @@ impl Welt {
             self.fliehen();
             self.diebe_sehen();
         }
+        self.geraet_merken();
         // Look up the towers once, not every workplace for every passer-by.
         let tuerme: Vec<_> = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.id).collect();
         let frei: Vec<(usize, Ort, bool)> = self
@@ -653,6 +657,7 @@ impl Welt {
             if n == 0 {
                 leer.push(k);
             } else if n * 2 < self.banden[k].koepfe && self.banden[k].lager.is_none() && !self.banden[k].flieht {
+                self.hinterlassen(id);
                 self.banden[k].flieht = true;
                 for i in 0..self.leute.len() {
                     if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].gegner.is_none() && self.leute[i].tot.is_none() {
@@ -664,6 +669,7 @@ impl Welt {
             }
         }
         for k in leer.into_iter().rev() {
+            self.hinterlassen(self.banden[k].id);
             let b = self.banden.remove(k);
             let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
             if !gefallen.is_empty() {
