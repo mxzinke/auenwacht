@@ -1700,6 +1700,8 @@ impl Welt {
                     Schmiede => Haltung::Schmieden,
                     _ => Haltung::Kneten,
                 };
+                // Good water at hand: dough and mash need no second start.
+                let zaeh = if matches!(b.art, Backstube | Braukeller) && self.hat(Brunnenhaus) { zaeh * 0.8 } else { zaeh };
                 if let Some((o, z)) = b.werk() {
                     if !self.frei_fuer(m.id, o) {
                         return false;

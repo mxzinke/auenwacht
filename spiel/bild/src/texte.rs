@@ -52,6 +52,9 @@ pub fn wozu(a: Art) -> &'static str {
         Palas => "Ein Saal, eine Kapelle und tiefe Keller.",
         Rundtuerme => "Zwei Türme links und rechts vom Tor.",
         Stadtburg => "Damit die Nachbarn etwas zum Reden haben.",
+        Brunnenhaus => "Gutes Wasser. Brot und Bier werden schneller fertig, und wer schwach ist, wird seltener krank.",
+        Glockenturm => "Die hört man drei Täler weit. Händler nehmen mehr ab, ehe der Preis fällt.",
+        Marktkreuz => "Zweimal im Jahr Jahrmarkt, mit Brief und Siegel.",
     }
 }
 /// What stands above the panel of a house.
@@ -112,6 +115,9 @@ pub fn vogt(a: Art) -> &'static str {
         Ochsenstall => "Ein Ochse zieht, was vier Leute tragen, und beschwert sich seltener.",
         Gaestekammer => "Händler mit Bett bleiben länger. Händler mit Wein auch.",
         Stollen => "Unter dem Berg liegt Erz. Einer muss runter. Ich hab Rücken.",
+        Brunnenhaus => "Baut dem Wasser ein Haus! Ich bin schon dreimal hineingefallen. Zweimal im Dunkeln.",
+        Glockenturm => "Einer will eine Glocke. Er sagt, sonst verschläft er noch die eigene Beerdigung.",
+        Marktkreuz => "Ein Marktkreuz, Herrschaft! Zweimal im Jahr Jahrmarkt. Und dreimal im Jahr Kopfweh.",
         Burg => "",
     }
 }
@@ -517,6 +523,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Groll => "Nimmt dir etwas übel",
         Grund::Matsch => "Matsch vor der Tür",
         Grund::Strasse => "Trockene Füße",
+        Grund::Schoen => "Unser Dorf kann sich sehen lassen",
     }
 }
 pub const KIES: &str = "Trockene Schuhe für wenig Stein. Knirscht, wenn der Dieb kommt.";
@@ -720,6 +727,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
         }
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} Lasten")),
+        Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
         Was::Auszug(n) => gut("knopf", "karte", format!("Drei mit Fähnlein ziehen los und stecken {n} ab")),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
         Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),

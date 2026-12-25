@@ -1719,7 +1719,8 @@ impl Spiel {
             return vec![];
         }
         let preis = regeln::ring::kosten(a, self.welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
-        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).collect()
+        let taler = (a.taler() > 0).then_some((u8::MAX, a.taler() as u16, false));
+        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).chain(taler).collect()
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.

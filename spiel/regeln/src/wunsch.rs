@@ -128,6 +128,9 @@ pub struct Bedingung {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
+        if art.vorhaben() {
+            return self.vorhaben().contains(&crate::vorhaben::Vorhaben::Bau(art));
+        }
         // Gates and towers come with the wall.
         let art = if art.wehr() { Mauer } else { art };
         art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei)
@@ -146,24 +149,34 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 45.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![
-                b("leute", leute, 60.),
+                b("leute", leute, 55.),
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
                 b("strasse", self.hauptstrasse_fest(), 0.8),
             ],
-            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.)],
+            Some(Rang::Stadt) => vec![
+                b("leute", leute, 110.),
+                b("froh", self.frohe(), 0.75),
+                b("ring", self.ring.zu as u8 as f32, 1.),
+                b("vorhaben", self.vorhaben_fertig() as f32, 1.),
+            ],
             None if self.geschichte.frei == 0 => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
                     b("leute", leute, crate::herren::LEUTE_FREI),
                     b("burg", self.bauten[0].stufe as f32, Art::BURG.len() as f32),
                     b("land", self.land.gebiete.iter().filter(eigen).count() as f32, self.land.gebiete.len() as f32),
+                    b("vorhaben", self.vorhaben_fertig() as f32, 3.),
                     b("ansehen", self.ansehen().max(0) as f32, crate::herren::GUNST_FREI as f32),
                 ]
             }
             _ => vec![],
         }
+    }
+    /// How many different trades are at work: a village is more than its heads.
+    pub fn gewerke(&self) -> usize {
+        Art::ALLE.into_iter().filter(|a| a.plan().haende > 0 && !a.wehr() && *a != Wachturm && self.hat(*a)).count()
     }
     pub(crate) fn wuensche_stunde(&mut self, h: u32) {
         self.heizen();

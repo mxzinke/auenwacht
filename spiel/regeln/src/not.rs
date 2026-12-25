@@ -317,6 +317,8 @@ impl Welt {
     /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each is seen.
     fn folgen(&mut self) {
         let mut tote = vec![];
+        // Clean water: whoever is weak falls ill half as often.
+        let rein = if self.hat(Brunnenhaus) { 0.5 } else { 1. };
         // A few families pack on the same evening, but the last two hold out.
         let mut platz = (1 + self.haushalte.len() / 4).min(self.haushalte.iter().filter(|h| !h.koffer).count().saturating_sub(2));
         for i in 0..self.haushalte.len() {
@@ -330,7 +332,7 @@ impl Welt {
                 let (name, ort) = (m.name.clone(), m.ort);
                 if not < 1. {
                     self.leute[k].krank = false;
-                } else if not >= 2. && !m.krank && self.zufall.zahl() < 0.25 + 0.2 * (not - 2.) {
+                } else if not >= 2. && !m.krank && self.zufall.zahl() < (0.25 + 0.2 * (not - 2.)) * rein {
                     self.leute[k].krank = true;
                     self.melde(Was::Krank(name), ort);
                 }
@@ -362,6 +364,7 @@ impl Welt {
         let leute = self.dorf().count();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
+        let schoen = 0.06 * self.vorhaben_fertig() as f32;
         // Shoes: only a matter once somebody could do something about it.
         let wege = self.erlaubt(Weg);
         let nass = wege && self.regentag();
@@ -420,6 +423,9 @@ impl Welt {
                 g.push((Grund::Stolz, 0.25));
             } else if g_.letzter_ueberfall > 0 && tag.saturating_sub(g_.letzter_ueberfall) < 3 {
                 g.push((Grund::Angst, -0.2));
+            }
+            if schoen > 0. {
+                g.push((Grund::Schoen, schoen));
             }
             if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
                 g.push((Grund::Sicher, 0.15));

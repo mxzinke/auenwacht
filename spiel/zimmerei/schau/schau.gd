@@ -359,6 +359,24 @@ func _ready():
     await rundum(arten.slice(1),arten.has("--front"))
     get_tree().quit()
     return
+  if arten.has("--zeichen"):
+    # Cut out on nothing, the raw picture for a sign on the panel.
+    grund.hide()
+    get_viewport().transparent_bg=true
+    umgebung.background_mode=Environment.BG_CLEAR_COLOR
+    kamera.fov=24.
+    for art in arten.slice(1):
+      modell=laden(art)
+      var kasten=AABB()
+      for teil in [modell]+modell.find_children("*","MeshInstance3D",true,false):
+        if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil): kasten=kasten.merge(teil.get_aabb())
+      ort=Vector3(0.,kasten.end.y*0.5,0.)
+      abstand=max(kasten.end.y,kasten.size.x)*3.2
+      await bild(art+"-zeichen",Vector3(0.42,0.36,1.))
+      modell.queue_free()
+      await get_tree().process_frame
+    get_tree().quit()
+    return
   if arten.has("--platten"):
     await platten()
     get_tree().quit()

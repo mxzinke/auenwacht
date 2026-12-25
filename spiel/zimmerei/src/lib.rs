@@ -22,6 +22,7 @@ mod reet;
 pub mod schnee;
 mod spuren;
 mod turm;
+mod vorhaben;
 mod wehr;
 mod werk;
 mod wetterhahn;
@@ -56,6 +57,9 @@ pub enum Stoff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Art {
+    Glockenturm,
+    Brunnenhaus,
+    Marktkreuz,
     Eckturm,
     Tor,
     Mauer,
@@ -90,7 +94,10 @@ pub enum Art {
     Burg,
 }
 impl Art {
-    pub const ALLE: [Art; 32] = [
+    pub const ALLE: [Art; 35] = [
+        Glockenturm,
+        Brunnenhaus,
+        Marktkreuz,
         Eckturm,
         Tor,
         Mauer,
@@ -183,6 +190,9 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
+        Glockenturm => (4.6f32, 4.6f32),
+        Brunnenhaus => (5.2f32, 5.2f32),
+        Marktkreuz => (3.4f32, 3.4f32),
         Tor => (5f32, 2.4f32),
         Mauer => (5f32, 1.2f32),
         Eckturm => (3.4f32, 3.4f32),
@@ -221,7 +231,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
         if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
         {
             platz::sockel(w, art, b, t);
-        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen) {
+        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
             w.block(0.02, Erde, BODEN, V(0., -0.395, 0.), V(b - 0.06, 0.81, t - 0.06));
         }
         match art {
@@ -230,6 +240,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller | Vorposten => wehr::baue(w, bau, art),
             Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
             _ => dorf::baue(w, bau, art),

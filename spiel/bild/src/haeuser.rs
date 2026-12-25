@@ -299,6 +299,9 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Mauer => Z::Mauer,
         Art::Tor => Z::Tor,
         Art::Eckturm => Z::Eckturm,
+        Art::Brunnenhaus => Z::Brunnenhaus,
+        Art::Glockenturm => Z::Glockenturm,
+        Art::Marktkreuz => Z::Marktkreuz,
         Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
     })
 }

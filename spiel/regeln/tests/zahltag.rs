@@ -50,7 +50,8 @@ fn nichts_geht_unter_wert_ohne_erlaubnis() {
         hinein(&mut w, BIER, 80);
         w.befehl(Befehl::Kerbe(BIER, Some(4))).unwrap();
         w.befehl(Befehl::Billig(BIER, billig)).unwrap();
-        while w.haendler.is_empty() {
+        // Those who drive up later have bought nothing yet.
+        while w.haendler.len() < w.gaeste(w.tag()).len() {
             w.schritt();
         }
         // Whoever has bought a wagon full elsewhere pays a thaler less.

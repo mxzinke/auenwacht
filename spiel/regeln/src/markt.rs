@@ -121,7 +121,8 @@ impl Welt {
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).unwrap_or(&self.bauten[0]).id
     }
     pub fn jahrmarkt(&self) -> bool {
-        self.tag() % 16 == 11
+        // Whoever has the right to it holds one in spring as well.
+        self.tag() % 16 == 11 || self.tag() % 16 == 3 && self.hat(crate::Art::Marktkreuz)
     }
     /// What everybody has costs less, what is short costs more.
     fn saison(&self, w: Ware) -> i32 {
@@ -133,7 +134,8 @@ impl Welt {
     }
     /// Loads before the price moves by a thaler: whoever trades much with him gets a steady one.
     pub fn stufe(&self, g: Gast) -> i32 {
-        (if self.jahrmarkt() { 8 } else { 4 }) + 2 * self.stammkunde(g) as i32
+        // The bell calls people from three valleys: he gets rid of more, so he takes more.
+        (if self.jahrmarkt() { 8 } else { 4 }) + 2 * self.hat(crate::Art::Glockenturm) as i32 + 2 * self.stammkunde(g) as i32
     }
     /// How well he knows us, from 0 to 3. Two or three good markets make a regular customer, two without trade unmake him.
     pub fn stammkunde(&self, g: Gast) -> u8 {

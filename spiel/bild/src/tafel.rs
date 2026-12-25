@@ -198,6 +198,7 @@ fn grund(g: regeln::welt::Grund) -> String {
     use regeln::welt::Grund as G;
     match g {
         G::Abgewiesen => "wortbruch".into(),
+        G::Schoen => "stolz".into(),
         _ => schluessel(&format!("{g:?}")),
     }
 }
@@ -425,6 +426,7 @@ impl Werk {
         let preis = regeln::ring::kosten(a, welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
         let preis: Vec<_> = preis.iter().map(|&(x, n)| (x, n, welt.gezaehlt(x)[0] < n as u32)).collect();
         let saat = Some(welt.saat_in()).filter(|&n| n > 0 && a == Art::Acker);
+        let taler = a.taler();
         let zettel: Zettel = Rc::new(move || {
             let mut s = w.stapel(5);
             s.add_child(&w.titel(a.name(), 21, false));
@@ -436,6 +438,10 @@ impl Werk {
                     p.set_modulate(KNAPP);
                 }
                 z.add_child(&p);
+            }
+            if taler > 0 {
+                z.add_child(&w.bild(bild("ware", "taler"), 28., ""));
+                z.add_child(&w.text(&taler.to_string(), 18, false));
             }
             s.add_child(&z);
             if a.anbau() {
@@ -976,7 +982,13 @@ impl Tafel {
                 Hand::Leer => return None,
                 Hand::Preis(preis, nein, ernte) => {
                     for &(x, n, fehlt) in preis {
-                        let mut p = w.posten_still(Ware::ALLE[x as usize], n, 26., true);
+                        let Some(&ware) = Ware::ALLE.get(x as usize) else {
+                            // Not a ware: the master's thalers.
+                            z.add_child(&w.bild(bild("ware", "taler"), 26., ""));
+                            z.add_child(&w.text(&n.to_string(), 18, true));
+                            continue;
+                        };
+                        let mut p = w.posten_still(ware, n, 26., true);
                         if fehlt {
                             p.set_modulate(KNAPP);
                         }
@@ -1241,6 +1253,8 @@ impl Tafel {
                         "burg" => ("bau", "burg", "Ausbau der Burg"),
                         "land" => ("knopf", "karte", "Gebiete im Tal"),
                         "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
+                        "gewerke" => ("knopf", "bauen", "Verschiedene Gewerke, die arbeiten"),
+                        "vorhaben" => ("bau", "glockenturm", "Große Vorhaben, die fertig sind. In der Burg steht, welche"),
                         "ring" => ("knopf", "ring", "Eine Mauer rundum, mit Tor. Geschafft"),
                         _ => ("grund", "fest", "Zufriedene Haushalte"),
                     };
@@ -1492,6 +1506,8 @@ impl Tafel {
                 let Some(b) = welt.bau(id) else { return };
                 (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
                 (b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)), b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.bestand(w) < n as u32)).collect::<Vec<_>>())), b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt()))).hash(h);
+                welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
+                (welt.vorhaben().len(), welt.rang as u8).hash(h);
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
@@ -2353,6 +2369,9 @@ impl Werk {
         if b.art == Art::Burg && welt.rang >= regeln::wunsch::Rang::Marktflecken {
             t.add_child(&self.nachbarn(welt));
         }
+        if b.art == Art::Burg {
+            self.vorhaben(welt, &mut t);
+        }
         if b.art == Art::Taverne {
             if let Some(g) = welt.gehoertes() {
                 t.add_child(&self.klatsch(welt, g));
@@ -2861,6 +2880,62 @@ impl Werk {
         Some(r)
     }
     /// The three lords and what they think of us, and what we have promised one of them.
+    /// Where the thalers can go: what is being built, and at most two offers with price and effect as signs.
+    fn vorhaben(&self, welt: &Welt, t: &mut Gd<VBoxContainer>) {
+        use regeln::vorhaben::Vorhaben as V;
+        for b in welt.bauten.iter().filter(|b| b.art.vorhaben() && !b.fertig()) {
+            let mut z = self.zeile(9);
+            z.add_child(&self.knopf(baubild(b.art), 46., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
+            let fehlt = b.posten().iter().map(|p| p.0).find(|&w| b.fehlt(w) > 0).filter(|_| welt.baustoff_fehlt(b));
+            z.add_child(&self.balken(b.fortschritt, if fehlt.is_some() { 150. } else { 190. }, 14., WEISS));
+            z.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, "So viel steht schon"));
+            if let Some(w) = fehlt {
+                let mut p = self.posten_still(w, b.fehlt(w), 28., false);
+                p.set_modulate(KNAPP);
+                z.add_child(&p);
+            }
+            t.add_child(&z);
+        }
+        for v in welt.vorhaben() {
+            let preis = welt.vorhaben_preis(v);
+            let reich = welt.taler >= preis;
+            let mut z = self.zeile(9);
+            let (mut b, wirkt): (_, &[(&str, &str, &str)]) = match v {
+                V::Bau(a) => (
+                    self.bauknopf(welt, a, 58., false, if reich { Wunsch::Modus(Modus::Bau(a)) } else { Wunsch::Sag(format!("{}: {} von {preis} Talern sind da.", a.name(), welt.taler)) }),
+                    match a {
+                        Art::Brunnenhaus => &[("ware", "brot", "Brot schneller fertig"), ("ware", "bier", "Bier schneller fertig"), ("grund", "krank", "Seltener krank")],
+                        Art::Glockenturm => &[("knopf", "markt", "Händler nehmen 2 Fuhren mehr, ehe der Preis fällt"), ("ware", "taler", "Am Markttag bleibt mehr hängen")],
+                        _ => &[("knopf", "markt", "Ein zweiter Jahrmarkt im Frühling"), ("grund", "fest", "Mit Fest am Abend")],
+                    },
+                ),
+                V::Kirchweih => {
+                    let kurz = "Kirchweih: Spielleute, Tanz und Gäste von überall. Wer uns am wenigsten mag, sitzt vorn.";
+                    let tu = if reich { Wunsch::Tu(Befehl::Kirchweih) } else { Wunsch::Sag(format!("Die Spielleute wollen {preis} Taler. Da sind {}.", welt.taler)) };
+                    let mut alle: &[(&str, &str, &str)] = &[("grund", "fest", "Drei Tage gute Laune"), ("grund", "wort", "Ein Nachbar denkt besser von uns")];
+                    if welt.rang < regeln::wunsch::Rang::Marktflecken {
+                        alle = &alle[..1];
+                    }
+                    (self.knopf(bild("knopf", "fest"), 58., false, kurz, tu), alle)
+                }
+            };
+            if !reich {
+                self.matt(&mut b);
+            }
+            z.add_child(&b);
+            z.add_child(&self.bild(bild("ware", "taler"), 28., "Kostet Taler"));
+            let mut l = self.zahl(&if reich { preis.to_string() } else { format!("{}/{preis}", welt.taler.max(0)) }, 21, false, "So viele Taler will der Meister dafür");
+            if !reich {
+                l.add_theme_color_override("font_color", SCHLECHT);
+            }
+            z.add_child(&l);
+            z.add_child(&self.text("→", 24, false));
+            for (o, n, sagt) in wirkt {
+                z.add_child(&self.bild(bild(o, n), 34., sagt));
+            }
+            t.add_child(&self.streifen(&z, false));
+        }
+    }
     fn nachbarn(&self, welt: &Welt) -> Gd<VBoxContainer> {
         use regeln::herren::{Herr, SCHICKT, SCHUETZT, Ziel};
         let mut t = self.stapel(8);

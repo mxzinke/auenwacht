@@ -254,7 +254,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);
-        am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
+        // The big bell in its tower makes the small one superfluous.
+        if !welt.hat(Art::Glockenturm) {
+            am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
+        }
         // They stay up all year, so nobody has to conjure them up on a market day.
         for (k, p) in [[-8., 8.], [8., 8.], [-8., -8.]].into_iter().enumerate() {
             am(1 + k as u64, Zier::Marktfaehnchen, p, 0.4 * k as f32, 5.);
