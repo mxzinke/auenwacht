@@ -58,6 +58,8 @@ pub enum Blatt {
     Tal,
     /// How well this machine draws the village.
     Messung,
+    /// Sound, letters and light, before there is a village.
+    Einstellungen,
     Titel,
     /// Nobody lives here any more.
     Ende,
@@ -65,7 +67,7 @@ pub enum Blatt {
 impl Blatt {
     /// Sheets that open from the title as well.
     pub fn vorn(self) -> bool {
-        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung)
+        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung | Blatt::Einstellungen)
     }
 }
 #[derive(Clone, Debug)]
@@ -897,7 +899,7 @@ pub struct Tafel {
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
     /// Where the guard is needed.
-    warnung: Option<Gd<Panel>>,
+    warnung: Vec<Gd<Panel>>,
     pub vogt_sagt: Option<(String, f32)>,
     /// A click just now: the steward may move even under the mouse.
     geruehrt: bool,
@@ -1052,7 +1054,7 @@ impl Tafel {
             dran: 0,
             schwebe,
             schwebend: vec![],
-            warnung: None,
+            warnung: vec![],
             vogt_sagt: None,
             geruehrt: true,
             rede: 80.,
@@ -2046,14 +2048,11 @@ impl Tafel {
         }
     }
     /// A shield on red that breathes, at this spot of the picture.
-    pub fn warnen(&mut self, wo: Option<Vector2>, koepfe: usize) {
-        let Some(wo) = wo else {
-            if let Some(p) = &mut self.warnung {
-                p.set_visible(false);
-            }
-            return;
-        };
-        if self.warnung.is_none() {
+    pub fn warnen(&mut self, wo: &[(Vector2, usize)]) {
+        for p in self.warnung.iter_mut().skip(wo.len()) {
+            p.set_visible(false);
+        }
+        while self.warnung.len() < wo.len() {
             let mut p = Panel::new_alloc();
             let mut rot = StyleBoxFlat::new_gd();
             rot.set_bg_color(Color::from_rgb(0.72, 0.09, 0.06));
@@ -2074,16 +2073,17 @@ impl Tafel {
             n.set_position(Vector2::new(52., 44.));
             p.add_child(&n);
             self.schwebe.add_child(&p);
-            self.warnung = Some(p);
+            self.warnung.push(p);
         }
         let puls = (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
-        let p = self.warnung.as_mut().unwrap();
-        p.set_visible(true);
-        if let Some(mut n) = p.try_get_node_as::<Label>("zahl") {
-            n.set_text(&koepfe.to_string());
+        for (p, (wo, koepfe)) in self.warnung.iter_mut().zip(wo) {
+            p.set_visible(true);
+            if let Some(mut n) = p.try_get_node_as::<Label>("zahl") {
+                n.set_text(&koepfe.to_string());
+            }
+            p.set_scale(Vector2::ONE * (1. + 0.09 * puls));
+            p.set_position(*wo - Vector2::new(38., 38.));
         }
-        p.set_scale(Vector2::ONE * (1. + 0.09 * puls));
-        p.set_position(wo - Vector2::new(38., 38.));
     }
     fn mitte(&mut self, welt: &Welt, s: Stand2, gemessen: &str) {
         let w = self.werk.clone();
@@ -2092,7 +2092,7 @@ impl Tafel {
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
                 _ => {}
@@ -2116,6 +2116,7 @@ impl Tafel {
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
                 Blatt::Menue => w.menue(welt, s).upcast(),
+                Blatt::Einstellungen => w.einstellungen(s).upcast(),
                 Blatt::Laden => w.staende().upcast(),
                 Blatt::Tal => w.taeler(s.saat).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
@@ -3789,6 +3790,7 @@ impl Werk {
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
             Blatt::Menue => "Pause",
+            Blatt::Einstellungen => "Einstellungen",
             Blatt::Laden => "Laden",
             Blatt::Tal => "Wohin?",
             Blatt::Messung => "Leistung",
@@ -3895,7 +3897,6 @@ impl Werk {
     fn menue(&self, welt: &Welt, s: Stand2) -> Gd<HBoxContainer> {
         // As wide as every other sheet, in any size of letters.
         let breit = (BLATTBREITE - 28.) / 2.;
-        let halb = (breit - 8.) / 2.;
         let mut beide = self.zeile(24);
         let mut v = self.stapel(12);
         v.set_custom_minimum_size(Vector2::new(breit, 0.));
@@ -3946,6 +3947,12 @@ impl Werk {
         b.hinweis("Das Dorf wird vorher gesichert");
         v.add_child(&b);
         beide.add_child(&v);
+        beide.add_child(&self.einstellungen(s));
+        beide
+    }
+    fn einstellungen(&self, s: Stand2) -> Gd<VBoxContainer> {
+        let breit = (BLATTBREITE - 28.) / 2.;
+        let halb = (breit - 8.) / 2.;
         let mut v = self.stapel(12);
         v.set_custom_minimum_size(Vector2::new(breit, 0.));
         for (n, wert, was) in [("ton", s.ton, Wunsch::Ton as fn(f32) -> Wunsch), ("musik", s.musik, Wunsch::Musik)] {
@@ -3974,8 +3981,7 @@ impl Werk {
             z.add_child(&self.schalter(t, drittel, s.grafik == i, was, Wunsch::Grafik(i)));
         }
         v.add_child(&z);
-        beide.add_child(&v);
-        beide
+        v
     }
     /// Every saved village: its rank, its name, how many live there, and when it was left.
     fn staende(&self) -> Gd<VBoxContainer> {
@@ -4158,6 +4164,7 @@ impl Werk {
         } else {
             zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal)));
         }
+        zeile("Einstellungen", Wunsch::Blatt(Some(Blatt::Einstellungen)));
         zeile("Mitwirkende", Wunsch::Blatt(Some(Blatt::Namen)));
         zeile("Beenden", Wunsch::Ende);
         let hoch = v.get_combined_minimum_size().y;

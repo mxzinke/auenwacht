@@ -618,6 +618,7 @@ pub(crate) struct Weg<'a> {
     pub nach: &'a [Mensch],
     /// How muddy the bare ground is.
     pub nass: f32,
+    pub regen: bool,
     /// The stage on the square and the way it faces.
     pub buehne: Option<(Ort, f32)>,
     /// Who is around the walker whose turn it is, see `umsehen`.

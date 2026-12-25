@@ -242,6 +242,9 @@ pub struct Welt {
     /// What the player calls the place; empty is Auenwacht.
     #[serde(default)]
     pub name: String,
+    /// Tells two villages apart that began in the same valley under the same name; 0 in old saves.
+    #[serde(default)]
+    pub kennung: u64,
     pub zeit: f64,
     pub zufall: Zufall,
     pub land: Land,
@@ -720,6 +723,7 @@ impl Welt {
             waende_neu: true,
             gestelle: vec![],
             nass: -1.,
+            kennung: 0,
             eis: Default::default(),
             bahn: None,
             keine_bahn: 0,
@@ -1323,6 +1327,7 @@ impl Welt {
         self.tore_schritt(SCHRITT);
         let buehne = self.buehne();
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
+        let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
@@ -1333,7 +1338,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, regen, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();

@@ -32,7 +32,14 @@ impl Bande {
 impl Welt {
     /// Where the band will strike: its gate, else the first of them. For guards and for the eye of the player.
     pub fn brennpunkt(&self) -> Option<Ort> {
-        let b = self.banden.iter().find(|b| b.stuermt())?;
+        self.banden.iter().filter(|b| b.stuermt()).find_map(|b| self.zielt_auf(b))
+    }
+    /// The same for every band that is on its way: which one, where, and how many are left of it.
+    pub fn brennpunkte(&self) -> Vec<(u32, Ort, usize)> {
+        let koepfe = |id: u32| self.leute.iter().filter(|m| m.tot.is_none() && m.rolle == Rolle::Raeuber(id)).count();
+        self.banden.iter().filter(|b| b.stuermt()).filter_map(|b| Some((b.id, self.zielt_auf(b)?, koepfe(b.id)))).collect()
+    }
+    fn zielt_auf(&self, b: &crate::kampf::Bande) -> Option<Ort> {
         let drin = self.leute.iter().find(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_none() && (!self.ring.zu || self.drinnen(m.ort)));
         drin.map(|m| m.ort).filter(|_| self.ring.zu).or_else(|| b.tor.or(b.ziel).and_then(|t| self.bau(t)).filter(|t| t.haelt()).map(|t| t.ort)).or(drin.map(|m| m.ort))
     }

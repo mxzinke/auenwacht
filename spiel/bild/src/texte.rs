@@ -795,7 +795,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
-        Was::Leiter(n) => schlecht("knopf", "wache", format!("{n} mit einer Leiter, auf der anderen Seite!")),
+        Was::Leiter(n) => schlecht("knopf", "wache", format!("{n} mit einer Leiter!")),
         Was::Ueberstanden(n, fort) => gut(
             "knopf",
             "wache",

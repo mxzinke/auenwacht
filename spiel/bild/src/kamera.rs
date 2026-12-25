@@ -245,7 +245,7 @@ impl Kamera {
         self.hebt = (fehlt + (x + u) * e).max(0.);
         // Trees around the spot, and those between it and the eye.
         let (s, c) = self.ist.dreh.sin_cos();
-        let lang = self.ist.weit * self.ist.neig.cos() * 0.85;
+        let lang = (self.ist.weit * self.ist.neig.cos() * 0.85).max(0.);
         let verdeckt = |o: Ort| {
             let (x, z) = (o[0] - self.ist.x, o[1] - self.ist.z);
             let vor = (x * s + z * c).clamp(0., lang);

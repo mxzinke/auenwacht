@@ -471,6 +471,10 @@ fn gefahr(welt: &Welt) -> Option<Rat> {
     None
 }
 pub fn rat(welt: &Welt) -> Rat {
+    // With robbers in the street nobody talks about soup.
+    if welt.alarm() && let Some(r) = gefahr(welt) {
+        return r;
+    }
     if let Some(r) = not_zuerst(welt) {
         return r;
     }

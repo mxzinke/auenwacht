@@ -134,7 +134,8 @@ struct Spiel {
     /// The signs over people: where the tip is, how big, whose.
     blasen: Vec<(Vector2, f32, u32)>,
     /// Where the red shield hangs on the screen.
-    schild: Option<Vector2>,
+    /// The red shields: which band, where in the picture, where in the valley, how many heads.
+    schild: Vec<(u32, Vector2, Ort, usize)>,
     unter: Option<Vector3>,
     /// The house under the mouse while the hand is empty; it says how it goes.
     ueber: Option<u32>,
@@ -242,6 +243,7 @@ pub(crate) struct Kurz {
     /// Which valley. Two villages may bear the same name.
     pub saat: Option<u64>,
     pub tag: Option<u32>,
+    pub kennung: u64,
 }
 impl Kurz {
     /// "Sommer, Jahr 2", as on the sundial.
@@ -255,7 +257,7 @@ impl Kurz {
 /// Where a house in the hand would stand, and for which question that is the answer.
 type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt, blick: &str) -> String {
-    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat) + &format!("\n{}", w.tag())
+    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat) + &format!("\n{}\n{}", w.tag(), w.kennung)
 }
 pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     if !gibt_es(i) {
@@ -279,6 +281,7 @@ pub(crate) fn kurz(i: u32) -> Option<Kurz> {
         wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
         saat: z.nth(1).and_then(|s| s.parse().ok()),
         tag: z.next().and_then(|s| s.parse().ok()),
+        kennung: z.next().and_then(|s| s.parse().ok()).unwrap_or(0),
     })
 }
 pub(crate) fn staende_stempel() -> u64 {
@@ -445,7 +448,7 @@ impl INode3D for Spiel {
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             blasen: vec![],
-            schild: None,
+            schild: vec![],
             unter: None,
             ueber: None,
             gedrueckt: None,
@@ -531,6 +534,8 @@ impl INode3D for Spiel {
         // Signs and letters keep their size on every screen.
         if let Some(mut f) = self.base().get_window() {
             if nach("--bild").is_none() && nach("--spur").is_none() {
+                // Narrower than this the bars lie on top of each other.
+                f.set_min_size(Vector2i::new(1024, 640));
                 f.set_mode(if einstellung("bild", "vollbild").unwrap_or(1.) > 0.5 { Mode::FULLSCREEN } else { Mode::MAXIMIZED });
             }
         }
@@ -926,10 +931,23 @@ impl INode3D for Spiel {
         if let Some(t) = self.teile.as_mut().filter(|_| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed())) {
             t.tafel.hinweis_weg();
         }
+        // Nobody needs the keyboard, but everybody tries this key: back, and from an empty table into the pause.
+        if e.clone().try_cast::<godot::classes::InputEventKey>().is_ok_and(|k| k.is_pressed() && !k.is_echo() && k.get_keycode() == godot::global::Key::ESCAPE) && self.bilder.is_none() {
+            let leer = self.blatt.is_none() && self.modus == Modus::Schau && self.wahl == Wahl::Nichts && self.gruppe.is_none() && self.messung.is_none();
+            if leer {
+                self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Menue)));
+            } else {
+                self.zurueck();
+            }
+            if let Some(mut v) = self.base().get_viewport() {
+                v.set_input_as_handled();
+            }
+            return;
+        }
         // The right button closes what lies on top, wherever the mouse is.
         if e.try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed() && b.get_button_index() == MouseButton::RIGHT) && self.bilder.is_none() {
             let Some(mut v) = self.base().get_viewport() else { return };
-            if self.blatt.is_some() || v.gui_get_hovered_control().is_some() {
+            if self.blatt.is_some() || self.messung.is_some() || v.gui_get_hovered_control().is_some() {
                 v.set_input_as_handled();
                 self.zurueck();
             }
@@ -1024,7 +1042,11 @@ impl Spiel {
         }
     }
     fn raten(&mut self) {
-        let r = rat::rat(&self.welt);
+        let mut r = rat::rat(&self.welt);
+        // He introduces himself once, not after every supper.
+        if self.welt.stunde() > 10. {
+            r.text = r.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt.", "Da ist sie ja wieder, die Herrschaft!");
+        }
         // Only the first of its kind is news; the third house is not.
         self.auftrag = r.art.filter(|a| self.welt.bauten.iter().all(|b| b.art != *a));
         if let Some(t) = &mut self.teile {
@@ -1133,6 +1155,14 @@ impl Spiel {
     }
     /// One step back: a sheet, then the tool, then the choice, then the open row of houses.
     fn zurueck(&mut self) {
+        // Whatever the left hand still holds is dropped as well.
+        (self.links, self.gedrueckt) = (false, None);
+        if let Some(t) = &mut self.teile {
+            t.kamera.zieht = false;
+        }
+        if self.messung.take().is_some() {
+            return self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Titel)));
+        }
         if self.blatt == Some(Blatt::Titel) {
             return;
         }
@@ -1372,7 +1402,7 @@ impl Spiel {
                 }
                 Wunsch::Speichern(i) => {
                     // Only the second click writes over another village.
-                    let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.jahr > self.welt.jahr() + 1 || k.tag.is_some_and(|t| t > self.welt.tag()));
+                    let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.kennung != self.welt.kennung || k.jahr > self.welt.jahr() + 1 || k.tag.is_some_and(|t| t > self.welt.tag()));
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
@@ -1402,6 +1432,7 @@ impl Spiel {
                     }
                     self.beiseite();
                     let mut welt = Welt::neu(saat);
+                    welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // Every valley brings a name of its own; the menu changes it.
                     welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
                     self.beginne(welt);
@@ -1800,7 +1831,7 @@ impl Spiel {
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
-            Modus::Schau if self.schild.is_some_and(|s| (s - self.maus).length() < 40.) => ("schwert", 3., 3.),
+            Modus::Schau if self.schild.iter().any(|s| (s.1 - self.maus).length() < 40.) => ("schwert", 3., 3.),
             // A robber under the mouse is somebody to go for.
             Modus::Schau if self.welt.gefecht() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
@@ -2069,7 +2100,7 @@ impl Spiel {
     }
     /// The red shield: everybody with a spear goes there.
     fn schild_getroffen(&mut self) -> bool {
-        let Some(o) = self.schild.filter(|s| (*s - self.maus).length() < 40.).and_then(|_| self.welt.brennpunkt()) else { return false };
+        let Some(o) = self.schild.iter().find(|s| (s.1 - self.maus).length() < 40.).map(|s| s.2) else { return false };
         let ids: Vec<u32> = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
         if ids.is_empty() {
             self.rufe("Es ist keiner da, der einen Spieß hat.");
@@ -2645,7 +2676,7 @@ impl Spiel {
         t.haeuser.halte(welt, halten);
         drop(p);
         // Here they strike: send the guard here.
-        if let Some(o) = welt.brennpunkt().filter(|&o| t.tafel.wurzel.get_modulate().a > 0.5 && welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1)) {
+        for o in welt.brennpunkte().into_iter().map(|b| b.1).filter(|&o| t.tafel.wurzel.get_modulate().a > 0.5 && welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1)) {
             for (r, breit, a) in [(4.4 + 0.5 * puls, 0.16, 0.8), (5.4 + 0.9 * puls, 0.08, 0.4)] {
                 t.zeichen.ring(welt, o, r, breit, Color::from_rgba(0.8, 0.04, 0.02, a));
             }
@@ -2884,8 +2915,8 @@ impl Spiel {
             }
         }
         // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
-        let mut alarm = None;
-        if let Some(o) = self.welt.brennpunkt() {
+        let mut alarm: Vec<(u32, Vector2, Ort, usize)> = vec![];
+        for (id, o, koepfe) in self.welt.brennpunkte() {
             // Over a gate it has to clear the roof, over people a good metre of air.
             let tor = self.welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1);
             let p = Vector3::new(o[0], self.welt.land.y(o) + if tor { 7. } else { 3.3 }, o[1]);
@@ -2895,7 +2926,7 @@ impl Spiel {
                 q = mitte - (q - mitte).normalized_or_zero() * gross.x;
             }
             // Room for the bars above and below and the messages on the right.
-            let (oben, unten) = (Vector2::new(60., 210.), gross - Vector2::new(330., 130.));
+            let (oben, unten) = (Vector2::new(60., 210.), gross - Vector2::new(390., 130.));
             let m = (oben + unten) / 2.;
             let d = q - m;
             let halb = (unten - oben) / 2.;
@@ -2904,19 +2935,21 @@ impl Spiel {
             let an = if zu > 1. { an } else { an - Vector2::new(0., 42.) };
             // The bar in the middle is flat, there it may go higher.
             let platz = truppe::freier_platz(an, 50., &belegt, |p| {
-                let y = if p.x > 380. && p.x < gross.x - 400. { 120. } else { oben.y };
+                let y = if p.x > 380. && p.x < gross.x - 440. { if self.tempo == 0. { 165. } else { 120. } } else { oben.y };
                 p.x > oben.x && p.x < unten.x && p.y > y && p.y < unten.y
             });
             // It glides, or it would jump with every step they take.
-            alarm = Some(self.schild.filter(|s| (*s - platz).length() < 260.).map_or(platz, |s| s.lerp(platz, 0.14)));
+            let wo = self.schild.iter().find(|s| s.0 == id && (s.1 - platz).length() < 260.).map_or(platz, |s| s.1.lerp(platz, 0.14));
+            // Two lots at two gates, two shields.
+            belegt.push(Rect2::new(wo - Vector2::new(42., 42.), Vector2::new(84., 84.)));
+            alarm.push((id, wo, o, koepfe));
         }
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
         self.blasen = blasen;
+        t.tafel.warnen(&alarm.iter().map(|a| (a.1, a.3)).collect::<Vec<_>>());
         self.schild = alarm;
-        let koepfe = self.welt.leute.iter().filter(|m| m.tot.is_none() && matches!(m.rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && x.stuermt()))).count();
-        t.tafel.warnen(alarm, koepfe);
     }
     /// erzaehler, zweiter, nochmal, a number, a posture, a cart, a trade, a role, or whoever carries this ware.
     fn wen(&self, wort: &str) -> Option<u32> {

@@ -189,6 +189,8 @@ pub struct Schlag {
 struct Tracht {
     kleid: &'static str,
     winter: bool,
+    /// The cape over the head while it pours.
+    regen: bool,
     /// Faded cloth for a household that never bought any.
     arm: bool,
     /// Someone else's hat, a pot or a swarm of bees sits up there.
@@ -585,7 +587,7 @@ impl Leute {
         let da = |n: &str| self.schrank.contains_key(&format!("{n}_0"));
         let kind = m.wer == Wer::Kind;
         let i = m.gesicht % regeln::leute::koepfe(m.wer);
-        let umhang = t.winter.then(|| format!("{art}_umhang{}", m.id % 3));
+        let umhang = (t.winter || t.regen).then(|| format!("{art}_umhang{}", m.id % 3));
         let fremd = format!("{art}_k_{}", t.kleid);
         if !t.kleid.is_empty() && da(&fremd) {
             return [format!("{art}_{}", t.kleid), fremd].into_iter().chain(umhang).collect();
@@ -970,7 +972,12 @@ impl Leute {
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
             let hemd = kleid == "hemd";
-            let tracht = Tracht { kleid, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
+            // Taken from its hook indoors, hung up again indoors. Two in three own one that is worth it.
+            let regen = match self.figuren.get(&m.id) {
+                Some(f) if m.drin.is_none() => f.tracht.regen,
+                _ => welt.regnet() && m.id % 3 != 0 && !hemd && m.rolle == Rolle::Dorf && !wehrkleid(kleid),
+            };
+            let tracht = Tracht { kleid, regen: regen && !winter, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
