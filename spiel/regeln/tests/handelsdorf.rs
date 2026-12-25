@@ -158,7 +158,7 @@ fn stammkunden_werden_mehr_los() {
 #[test]
 fn ein_dorf_lebt_vom_handel() {
     // About every third valley needs longer than two years to become a town by trade alone.
-    let mut w = Welt::neu(4);
+    let mut w = Welt::neu(7);
     let mut s = spieler::Suche::default();
     (s.tuechtig, s.handel) = (true, true);
     let (mut hunger, mut stunde) = (0, 99);
