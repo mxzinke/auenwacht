@@ -53,6 +53,10 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             _ => [aus.aussen + 2., aus.aussen - 2.],
         };
         aus.tief = 1.6;
+        // The ground before its door.
+        let (s, c) = (b.dreh + aus.aussen + PI).sin_cos();
+        let vor = [b.ort[0] + 2.1 * s, b.ort[1] + 2.1 * c];
+        aus.innen = [((welt.land.y(vor) - y) * 20.).round() / 20.; 2];
         return aus;
     }
     for (k, p) in [w.a, w.b].into_iter().enumerate() {

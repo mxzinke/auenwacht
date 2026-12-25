@@ -460,6 +460,9 @@ fn dinge(w: &mut Werk, x: f32, wahl: u64) {
         5 => {
             // Spears in a rack.
             w.block(0.93, Balken, EICHE, V(x, 0.95, -0.92), V(1.2, 0.08, 0.1));
+            for r in [-0.52, 0.52] {
+                w.block(0.925, Balken, EICHE, V(x + r, 0.45, -0.92), V(0.09, 1.1, 0.09));
+            }
             for i in 0..4 {
                 let u = V(x - 0.42 + i as f32 * 0.28, 0., -1.12);
                 let o = u + V(w.los.zw(-0.04, 0.04), 1.75, 0.3);
@@ -1187,13 +1190,20 @@ fn steinturm(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
     }
     let hinten = aussen + PI;
-    rundum(w, X * 0., hinten, t.radius(0.9) + 0.02, |w| {
-        burg::bogen(w, Y * 0.1, 0.42, 1.35, true);
-        dorf::lampe(w, bau, V(0.72, 1.95, 0.2));
+    // The door stands in a straight doorcase on the ground as it is there, a step before it.
+    let boden = b.innen[0].clamp(-1.1, 0.5);
+    rundum(w, X * 0., hinten, 0., |w| {
+        let vorn = t.radius(boden.max(0.)) + 0.05;
+        let (hoch, tief) = (boden + 2.28, 0.9);
+        w.block(0.3, Bruchstein, SAND, V(0., (hoch - b.tief.max(1.2)) * 0.5, vorn - tief * 0.5), V(1.42, hoch + b.tief.max(1.2), tief));
+        w.balken(0.31, Erde, WERKSTEIN, V(0., hoch + 0.1, vorn - 0.42), V(0., hoch + 0.02, vorn + 0.08), 0.12, 1.6);
+        burg::bogen(w, V(0., boden + 0.14, vorn), 0.42, 1.35, true);
+        w.block(0.29, Erde, WERKSTEIN * 0.9, V(0., boden - 0.33, vorn + 0.2), V(1.3, 0.9, 0.5));
+        dorf::lampe(w, bau, V(0.86, 1.95 + boden, vorn + 0.05));
     });
     // `lampe` knows its own frame only.
     if let Some(p) = bau.lichter.last_mut() {
-        *p = (kreis(hinten) * (t.radius(0.9) + 0.5) + Y * 1.95).ort();
+        *p = (kreis(hinten) * (t.radius(0.9) + 0.5) + Y * (1.95 + boden)).ort();
     }
     if b.saat % 5 < 2 {
         rundum(w, X * 0., aussen + 0.3, t.radius(3.) - 0.01, |w| burg::langbanner(w, Y * (h - 0.6), 0.7, 1.9, if b.saat % 5 == 0 { BLAU } else { OXID }));
