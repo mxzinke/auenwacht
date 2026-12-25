@@ -1,6 +1,8 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 use crate::land::{Land, N};
 use crate::strasse::{Decke, naechster};
+use crate::leute::{Tun, Wirkung};
+use crate::welt::Stelle;
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
@@ -895,6 +897,21 @@ impl Welt {
     /// What the families have carried home already.
     pub fn daheim(&self, w: Ware) -> u32 {
         self.bauten.iter().filter(|b| b.fertig() && b.art == Wohnhaus).map(|b| b.lager[w] as u32).sum()
+    }
+    /// The same for whoever reads it: in our stores and in the homes, each with what is on its way there in somebody's hands.
+    /// A board between saw and store lies nowhere, but it is not gone.
+    pub fn gezaehlt(&self, w: Ware) -> [u32; 2] {
+        let mut n = [self.bestand(w), self.daheim(w)];
+        for m in &self.leute {
+            let Some((_, k)) = m.traegt.filter(|t| t.0 == w) else { continue };
+            let Some(id) = m.plan.iter().find_map(|t| if let Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), x, _)) = t { (*x == w).then_some(*id) } else { None }) else { continue };
+            match self.bau(id).filter(|b| b.fertig()).map(|b| b.art) {
+                Some(Wohnhaus) => n[1] += k as u32,
+                None | Some(Marktplatz) => {}
+                Some(_) => n[0] += k as u32,
+            }
+        }
+        n
     }
     /// How much of a good the village wants to have in store.
     pub fn ziel(&self, w: Ware) -> u32 {

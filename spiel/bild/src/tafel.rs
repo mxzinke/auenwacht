@@ -406,7 +406,7 @@ impl Werk {
     fn bauknopf(&self, welt: &Welt, a: Art, px: f32, an: bool, tu: Wunsch) -> Gd<Button> {
         let w = self.clone();
         let preis = regeln::ring::kosten(a, welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
-        let preis: Vec<_> = preis.iter().map(|&(x, n)| (x, n, welt.bestand(x) < n as u32)).collect();
+        let preis: Vec<_> = preis.iter().map(|&(x, n)| (x, n, welt.gezaehlt(x)[0] < n as u32)).collect();
         let saat = Some(welt.saat_in()).filter(|&n| n > 0 && a == Art::Acker);
         let zettel: Zettel = Rc::new(move || {
             let mut s = w.stapel(5);
@@ -1243,11 +1243,11 @@ impl Tafel {
     fn vorrat(&mut self, welt: &Welt, s: Stand2) {
         // Three to build, two to live, one to pay.
         // Food and firewood count wherever they lie: carried home is not gone.
-        let da = |w: Ware| welt.bestand(w) + welt.daheim(w);
+        let da = |w: Ware| welt.gezaehlt(w).iter().sum::<u32>();
         let essen: u32 = Ware::ESSEN.iter().map(|&w| da(w)).sum();
         let koepfe = welt.einwohner().max(1) as u32;
         let reicht = essen * 4 / koepfe.max(1);
-        let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, if x == Ware::Brennholz { da(x) } else { welt.bestand(x) }));
+        let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, da(x)));
         let markt = !welt.haendler.is_empty();
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
@@ -1263,13 +1263,16 @@ impl Tafel {
             let mut z = w.zeile(14);
             for (x, n) in zahlen {
                 let mut p = w.posten_still(x, n, 36., true);
-                let wo = if x == Ware::Brennholz { format!("\n{} im Lager, {} in den Häusern.", welt.bestand(x), welt.daheim(x)) } else { String::new() };
+                let wo = if x == Ware::Brennholz { {
+                    let [lager, haus] = welt.gezaehlt(x);
+                    format!("\n{lager} im Lager, {haus} in den Häusern.")
+                } } else { String::new() };
                 p.set_tooltip_text(&umbrich(&format!("{}{wo}\nKlick zeigt, wo es liegt.", texte::ware(x))));
                 w.fuehrt(&mut p, x);
                 z.add_child(&p);
             }
             let mut e = w.posten_still(Ware::Brot, essen, 36., true);
-            e.set_tooltip_text(&format!("Essen im Dorf, davon {} in den Häusern\n{}", Ware::ESSEN.iter().map(|&x| welt.daheim(x)).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
+            e.set_tooltip_text(&format!("Essen im Dorf, davon {} in den Häusern\n{}", Ware::ESSEN.iter().map(|&x| welt.gezaehlt(x)[1]).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
             if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
                 w.fuehrt(&mut e, x);
             }
@@ -1358,7 +1361,7 @@ impl Tafel {
             let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
             (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
             // The slips colour what is missing.
-            REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.bestand(w) < n as u32).hash(h)));
+            REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.gezaehlt(w)[0] < n as u32).hash(h)));
             welt.saat_in().hash(h);
         });
         let w = self.werk.clone();
@@ -3013,10 +3016,13 @@ impl Werk {
         let mut wo = self.zeile(8);
         wo.set_tooltip_text(&umbrich(&format!("{}\nKlick zeigt, wo es liegt.", texte::ware(w))));
         wo.add_child(&self.bild(ware(w), 46., ""));
-        let n = welt.bestand(w);
+        let [n, haus] = welt.gezaehlt(w);
         let mut v = self.stapel(1);
-        v.add_child(&self.text(&n.to_string(), 26, false));
+        v.add_child(&self.text(&(n + haus).to_string(), 26, false));
         v.add_child(&self.balken(n as f32 / welt.ziel(w).max(1) as f32, 70., 10., if n * 4 < welt.ziel(w) { Color::from_rgb(1.6, 0.6, 0.45) } else { WEISS }));
+        if haus > 0 {
+            v.add_child(&self.wo_liegt(n, haus));
+        }
         wo.add_child(&v);
         self.fuehrt(&mut wo, w);
         z.add_child(&wo);
@@ -3050,7 +3056,7 @@ impl Werk {
         match k {
             Some(k) => {
                 z.add_child(&self.klein("−", setze(Some(k.saturating_sub(5)))));
-                let mut l = self.zahl(&k.to_string(), 19, false, "So viel bleibt hier. Alles darüber wird verkauft.");
+                let mut l = self.zahl(&k.to_string(), 19, false, "Unter diese Zahl geht kein Händler. Eigene Leute dürfen.");
                 l.set_custom_minimum_size(Vector2::new(30., 0.));
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 z.add_child(&l);
@@ -3122,16 +3128,36 @@ impl Werk {
     }
     /// What he takes off our hands; the notch decides how much stays.
     fn verkaufkachel(&self, welt: &Welt, h: &regeln::markt::Haendler, w: Ware) -> Gd<PanelContainer> {
-        let (kerbe, zahlt, da) = (welt.kerben[w as usize], welt.erloes(h, w), welt.bestand(w) as u16);
+        let [da, haus] = welt.gezaehlt(w).map(|n| n as u16);
+        let (kerbe, zahlt) = (welt.kerben[w as usize], welt.erloes(h, w));
         let mut r = self.rahmen("sprechblase", 8.);
         let mut v = self.stapel(3);
-        v.add_child(&self.angebot(w, da, zahlt, &welt.preisgruende(h, w, false), false));
+        let mut o = self.angebot(w, da, zahlt, &welt.preisgruende(h, w, false), false);
+        // He buys from the store only, what lies in the homes is not for sale.
+        if haus > 0 {
+            let l = self.bild(bild("bau", "lager"), 24., "Nur was im Lager liegt.");
+            o.add_child(&l);
+            o.move_child(&l, 1);
+        }
+        v.add_child(&o);
         let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
         let mut k = self.zeile(4);
         k.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
         if let Some(n) = kerbe {
             k.add_child(&self.klein("−", setze(n.checked_sub(5))));
-            k.add_child(&self.zahl(&format!("{n} bleiben"), 16, false, "So viel bleibt hier. Alles darüber wird verkauft."));
+            let mut z = self.zeile(3);
+            z.add_child(&self.bild(bild("bau", "lager"), 28., ""));
+            z.add_child(&self.text(&n.to_string(), 19, false));
+            let mut wer = "Unter diese Zahl geht kein Händler. Eigene Leute dürfen.".to_string();
+            // Whoever else helps himself: the sites.
+            let bau: u16 = welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(w)).sum();
+            if bau > 0 {
+                z.add_child(&self.bild(bild("knopf", "bauen"), 26., ""));
+                z.add_child(&self.text(&format!("−{bau}"), 16, false));
+                wer = format!("{wer} Die Baustellen holen noch {bau}.");
+            }
+            self.sag(&z.clone().upcast(), &wer);
+            k.add_child(&z);
             k.add_child(&self.klein("+", setze(Some(n + 5))));
         } else {
             let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min(da / 2))));
@@ -3220,6 +3246,17 @@ impl Werk {
         } else {
             z.add_child(&self.text("hat genug", 16, false));
         }
+        z
+    }
+    /// So much in the store, so much in the homes.
+    fn wo_liegt(&self, lager: u32, haus: u32) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(2);
+        z.set_mouse_filter(MouseFilter::IGNORE);
+        for (a, n) in [("lager", lager), ("wohnhaus", haus)] {
+            z.add_child(&self.bild(bild("bau", a), 24., ""));
+            z.add_child(&self.text(&n.to_string(), 16, false));
+        }
+        stumm(&z.clone().upcast());
         z
     }
     /// The painted sheet comes at once, names and offers follow one territory in each picture.

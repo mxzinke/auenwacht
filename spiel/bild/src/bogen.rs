@@ -134,8 +134,9 @@ impl Stand {
         if leiht || schuldet {
             self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
         }
+        let am_bau = |g: Ware| welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(g)).sum::<u16>();
         let mut soll = vec![(SCHILD, 0)];
-        soll.extend(x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (welt.kerben[g as usize], welt.ziel(g), welt.erloes(x, g), welt.bestand(g), gruende(g, false)).hash(h)))));
+        soll.extend(x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (welt.kerben[g as usize], welt.ziel(g), welt.erloes(x, g), welt.gezaehlt(g)[0], am_bau(g), gruende(g, false)).hash(h)))));
         self.verkauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, x, Ware::ALLE[g as usize]).upcast() });
     }
 }
@@ -281,7 +282,7 @@ impl Bogen {
                     .iter()
                     .map(|&x| {
                         let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name()));
-                        (x as u64, stempel(|h| (welt.bestand(x), welt.ziel(x), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
+                        (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
                     })
                     .collect();
                 waren.richte(&soll, noch, |x| w.warenplatz(welt, Ware::ALLE[x as usize]).upcast());
