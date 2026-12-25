@@ -47,6 +47,7 @@ NEU = {
     "huepfen": (1.22, 0),
     "fangen": (0.81, 2.23),
     "abschlagen": (1.0, 0, "", "", [0.42]),
+    "kippen": (1.2, 0, "", "", [0.5]),
     "kampf_stehen": (2.65, 0, "schwert", "rechts"),
     "schlag": (1.5, 0, "schwert", "rechts", [0.55]),
     "schlag_2": (1.5, 0, "schwert", "rechts", [0.55]),
@@ -88,6 +89,7 @@ EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
     "staunen",
     "aufschrecken",
     "abschlagen",
+    "kippen",
     "umarmen",
     "fang",
     "erwischt",
@@ -229,6 +231,16 @@ class Folge:
         elif name == "schieben":
             for s in (-1, 1):
                 hand(s, s * 0.3 / m, 0.85 / m, 0.385 / m, rx(0.49))
+        elif name == "kippen":
+            # Up with the shafts: the cart turns about its wheels as in bild/src/hof.rs.
+            w = 0.02 + 0.36 * kurve(u, (0.1, 0), (0.42, 1), (0.5, 0.86), (0.58, 1), (0.68, 0.97), (1, 0))
+            hoch = (w - 0.02) / 0.36
+            self.stand = 0.15, 0.17
+            x, y, z = 0, 0.85 - 0.01 * hoch, 0.03 + 0.1 * hoch + 0.5 * (1 - m)
+            huefte, roll, beuge, dreh, neige = 0, 0, 0.36 + (1.6 * (1 - m) - 0.04) * hoch, 0, 0
+            blick, nick = 0, 0.3 + 0.1 * hoch
+            for s in (-1, 1):
+                hand(s, s * 0.3 / m, (0.73 * cos(w) + 1.53 * sin(w)) / m, (1.915 - 1.53 * cos(w) + 0.73 * sin(w)) / m, rx(0.49 - w))
         elif name == "fuehren":
             hand(-1, -0.292, 1.058 + 0.034 * cos(a), 0.36 + 0.037 * sin(a), rx(0.19))
         elif name in ARBEIT:

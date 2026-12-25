@@ -687,6 +687,11 @@ impl Leute {
         }
         self.umrissen = neu;
     }
+    /// How far somebody is with tipping up a cart, 0 to 1.
+    pub fn kippt(&self, id: u32) -> Option<f32> {
+        let f = self.figuren.get(&id).filter(|f| f.clip.ends_with("_kippen"))?;
+        Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
+    }
     /// Houses whose door is open just now.
     pub fn tueren(&self) -> std::collections::HashSet<u32> {
         crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()))
@@ -1670,7 +1675,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     });
     // Casks, sacks and sheaves go on the shoulder like a log. In front of the belly nobody could see his feet.
     let stamm = matches!(fahrt, Some((Ware::Stamm, _))) || m.wer != Wer::Kind && matches!(fahrt, Some((Ware::Bier | Ware::Mehl | Ware::Korn, _)));
-    let lang = (stamm || matches!(fahrt, Some((Ware::Bretter, _)))) && m.fuhre == Fuhre::Hand;
+    let zufuss = m.fuhre == Fuhre::Hand || m.fuhre == Fuhre::Ochse && matches!(m.haltung, Heben | Ablegen);
+    let lang = (stamm || matches!(fahrt, Some((Ware::Bretter, _)))) && zufuss;
     let last = match fahrt {
         Some((Ware::Bretter, 1)) => "tragbrett",
         Some((Ware::Bretter, _)) => "tragbretter",
@@ -1682,6 +1688,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let zwei = m.id % 2 == 1;
     let name = match m.haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
+        Heben | Ablegen if m.fuhre == Fuhre::Karre => "kippen",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
@@ -1821,6 +1828,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
         "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
+        "kippen" => "heben",
         "rammen" => "halten",
         "kneten" | "pflastern" => "jaeten",
         _ => "stehen",
@@ -1829,7 +1837,12 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let eigen = buch.clips.get(&clip).map(|c| c.geraet.as_str()).unwrap_or_default();
     // On a cart the load rides, it does not hang in the hands.
     let haelt = if m.fuhre != Fuhre::Hand && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
-        if m.fuhre == Fuhre::Ochse && name == "fuehren" { eigen } else { "" }
+        // From the wagon each piece goes through the hands.
+        match m.haltung {
+            Heben | Ablegen if m.fuhre == Fuhre::Ochse => last,
+            _ if m.fuhre == Fuhre::Ochse && name == "fuehren" => eigen,
+            _ => "",
+        }
     } else if dieb && matches!(m.haltung, Gehen | Erwischt) {
         eigen
     } else if !last.is_empty() && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {

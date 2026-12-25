@@ -296,8 +296,8 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
   if "faellen" in name:
     if not seite: achse.rotation.y=.39
     holz(achse,Vector3(0,1.2,.95),Vector3(.174,2.4,0),true)
-  if "haemmern" in name and seite:
-    holz(achse,Vector3(-.19*m,.91,.663*m+.18),Vector3(.24,1.82,.082))
+  if "haemmern" in name:
+    holz(achse,Vector3(0,.695,.62),Vector3(1.56,.17,.165))
   if "liegen" in name and "bahre" not in name:
     holz(achse,Vector3(0,.018,0)*m,Vector3(.78,.036,1.93)*m)
     holz(achse,Vector3(0,.057,-.666)*m,Vector3(.44,.082,.347)*m)
