@@ -772,6 +772,7 @@ impl Welt {
             self.zweite_welle(0.5);
         }
         if self.banden.is_empty() && !self.leute.iter().any(|m| m.gegner.is_some()) {
+            self.alarmposten.clear();
             return;
         }
         if (self.zeit * 10.).round() as u64 % 5 == 0 {
@@ -1060,6 +1061,10 @@ impl Welt {
         }
     }
     pub(crate) fn wache_senden(&mut self, ids: &[u32], ort: Option<Ort>) {
+        self.alarmposten.retain(|i| !ids.contains(i));
+        if ort.is_some() && self.alarm() {
+            self.alarmposten.extend(ids);
+        }
         for i in 0..self.leute.len() {
             if ids.contains(&self.leute[i].id) && self.ist_wache(&self.leute[i]) {
                 (self.leute[i].posten, self.leute[i].ziel, self.leute[i].marsch) = (ort, None, ort.is_some());

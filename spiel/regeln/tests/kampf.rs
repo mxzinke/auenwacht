@@ -418,3 +418,28 @@ fn keine_wache_steht_im_see() {
     }
     assert!(ufer > 1, "{ufer} Ufer, {abgelehnt} abgelehnt");
 }
+/// A post from quiet days far outside does not keep the guards from a fight between the houses. One given during the
+/// raid does.
+#[test]
+fn ferne_posten_enden_wenn_sie_im_dorf_sind() {
+    let mut gekommen = [0; 2];
+    for saat in 1..5 {
+        for im_alarm in [false, true] {
+            let (mut w, _) = dorf(saat, 4, 12.);
+            let ids: Vec<u32> = w.dorf().filter(|m| w.ist_wache(m)).map(|m| m.id).collect();
+            let fern = (0..72).map(|k| k as f32 * 0.0873).map(|a| [95. * a.sin(), 95. * a.cos()]).find_map(|o| w.postenplatz(o).ok().filter(|&p| w.karte_frei(p) && !w.bauten.iter().any(|b| abstand(b.ort, p) < 45.)));
+            let Some(fern) = fern else { continue };
+            w.befehl(Befehl::Wache(ids.clone(), Some(fern))).unwrap();
+            laufe(&mut w, 120.);
+            w.ueberfall([0., -5.], 5);
+            if im_alarm {
+                w.schritt();
+                w.befehl(Befehl::Wache(ids.clone(), Some(fern))).unwrap();
+            }
+            laufe(&mut w, 60.);
+            gekommen[im_alarm as usize] += ids.iter().filter_map(|&i| w.wer(i)).filter(|m| m.posten.is_none()).count();
+        }
+    }
+    println!("{gekommen:?}");
+    assert!(gekommen[0] >= 8 && gekommen[1] == 0, "{gekommen:?}");
+}
