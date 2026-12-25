@@ -235,6 +235,8 @@ pub enum Wirkung {
     Flicken(u32),
     /// A blade from the side, into this one.
     Stoss(u32),
+    /// Out of breath and bleeding a little: behind the others, then back again.
+    Verschnaufen,
     /// The load goes behind a bush, there is more where that came from.
     Beiseite,
     /// A hand in the chest of the lord.
@@ -1444,6 +1446,7 @@ impl Welt {
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),
+            Wirkung::Verschnaufen => (m.leben, m.loest) = ((m.leben + crate::gefecht::ATEMPAUSE).min(1.), 0.),
             Wirkung::Beiseite => self.beiseite(m),
             Wirkung::Truhe => self.truhe_auf(m),
             Wirkung::Schultern => self.schultern(m),

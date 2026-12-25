@@ -110,6 +110,11 @@ impl Welt {
                 }
             }
             18 => self.dunkle_plaene(),
+            // Whoever slept through it hears in the morning how it went.
+            6 if self.geschichte.nachtwerk.is_some() => {
+                let (n, fort) = self.geschichte.nachtwerk.take().unwrap_or_default();
+                self.melde(Was::Ueberstanden(n, fort), self.bauten[0].ort);
+            }
             8 if !self.geschichte.gefallene.is_empty() => {
                 let namen = std::mem::take(&mut self.geschichte.gefallene);
                 let ort = self.graeber.iter().rev().find(|g| namen.contains(&g.name)).map_or(self.bauten[0].ort, |g| g.ort);
@@ -119,12 +124,22 @@ impl Welt {
             20 | 22 if self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0 && (h == 22 || v.frueh)) => {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
-                self.bande(v.start, v.koepfe, None);
+                // Before a closed ring a big band splits: the trunk here, a ladder over there.
+                let dort = if self.ring.zu && v.koepfe >= 8 { self.andere_seite(v.start) } else { None };
+                let leise = if dort.is_some() { v.koepfe.div_ceil(3) } else { 0 };
+                self.bande(v.start, v.koepfe - leise, None);
+                if let Some(o) = dort {
+                    self.zweite_bande(o, leise);
+                }
                 self.geschichte.letzter_ueberfall = self.tag();
                 self.geschichte.ueberfaelle += 1;
                 // The message leads to the gate they are making for, not to where they came from.
                 self.alarmieren();
-                self.melde(Was::Raeuber(v.koepfe), self.brennpunkt().unwrap_or(v.start));
+                self.melde(Was::Raeuber(v.koepfe - leise), self.brennpunkt().unwrap_or(v.start));
+                if let Some(o) = dort {
+                    let hin = self.banden.last().and_then(|b| b.ziel).and_then(|t| self.bau(t)).map_or(o, |t| t.ort);
+                    self.melde(Was::Leiter(leise), hin);
+                }
             }
             23 => {
                 let Some(v) = self.vorhaben.take() else { return };

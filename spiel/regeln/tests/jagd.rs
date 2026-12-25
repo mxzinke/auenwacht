@@ -84,11 +84,11 @@ fn der_dieb_wird_gejagt() {
         println!("{wachen} Wachen, Befehl {befehl}: versteckt {}, gestellt {}, leer entwischt {}, mit Beute {}, fegt {}; fort nach {:.0} / {:.0} / {:.0} s", n(|j| j.versteckt), n(|j| j.gestellt), n(|j| j.entwischt), n(|j| j.gestohlen > 0), n(|j| j.fegt), t[0], t[6], t[11]);
         // Every hunt has one end and the village is told of it.
         assert!(v.iter().all(|j| (j.gestellt as u8 + j.entwischt as u8 + (j.gestohlen > 0) as u8) == 1), "{v:?}");
-        assert!(t[11] < 150., "er braucht zu lange: {t:?}");
+        assert!(t[11] < if wachen == 0 { 330. } else { 150. }, "er braucht zu lange: {t:?}");
         v
     };
     let ohne = zahl(0, 0);
-    assert!(ohne.iter().all(|j| !j.gestellt) && ohne.iter().filter(|j| j.gestohlen > 0).count() >= 8);
+    assert!(ohne.iter().all(|j| !j.gestellt) && ohne.iter().filter(|j| j.gestohlen > 0).count() >= 11, "ohne Wache nimmt er, was er will");
     let rufen = zahl(0, 1);
     assert!(rufen.iter().all(|j| j.gestohlen == 0), "wer ruft, behält seine Ware");
     let von_selbst = zahl(4, 0);

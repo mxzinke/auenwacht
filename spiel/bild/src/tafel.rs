@@ -898,6 +898,8 @@ pub struct Tafel {
     schleier: Gd<ColorRect>,
     zeiger: Option<Gd<TextureRect>>,
     takt: f32,
+    /// The part that had to wait last time: it does not wait twice, or a slow machine never sees it.
+    dran: usize,
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
     /// Where the guard is needed.
@@ -1053,6 +1055,7 @@ impl Tafel {
             schleier,
             zeiger: None,
             takt: 0.,
+            dran: 0,
             schwebe,
             schwebend: vec![],
             warnung: None,
@@ -1125,6 +1128,12 @@ impl Tafel {
         self.hinweis.2 = Some(r.upcast());
     }
     /// Says beside the mouse why something does not go.
+    /// What was called out over the last sheet has no business on the next.
+    pub fn ruf_weg(&mut self) {
+        if let Some((mut k, _)) = self.ruf.take() {
+            k.queue_free();
+        }
+    }
     pub fn rufe(&mut self, was: &str, wo: Vector2) {
         if let Some((mut k, _)) = self.ruf.take() {
             k.queue_free();
@@ -1406,8 +1415,9 @@ impl Tafel {
         let anfang = crate::profil::faden();
         for nr in 0..10 {
             // A sheet that is asked for never waits.
-            if (nr > 3 || nr == 3 && s.blatt.is_none()) && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
+            if (nr > 3 || nr == 3 && s.blatt.is_none()) && nr != self.dran && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
                 self.takt = 0.;
+                self.dran = nr;
                 break;
             }
             let _p = crate::profil::teil(["Tafel Seite", "Tafel Mitte", "Tafel Leiste", "Tafel Bögen", "Tafel Post", "Tafel Widerruf", "Tafel Vorrat", "Tafel Uhr", "Tafel Rang", "Tafel Eckkarte"][nr]);
@@ -1603,15 +1613,24 @@ impl Tafel {
         let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32).hash(h));
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
-        self.halt.setze(1 + steht as u64, || {
+        // Below the bar over a fight, never on it.
+        let kampf = welt.gefecht();
+        self.halt.setze(1 + steht as u64 + 2 * kampf as u64, || {
             steht.then(|| {
+                let mut s = w.stapel(0);
+                let mut luft = Control::new_alloc();
+                luft.set_custom_minimum_size(Vector2::new(0., if kampf { 88. } else { 0. }));
+                s.add_child(&luft);
+                stumm(&s.clone().upcast());
                 let mut r = w.rahmen("schild", 9.);
                 let mut z = w.zeile(12);
                 z.add_child(&w.bild(bild("knopf", "pause"), 34., ""));
                 z.add_child(&w.titel("Die Zeit steht", 23, true));
                 z.add_child(&w.knopf(bild("knopf", "tempo1"), 40., false, "Weiter", Wunsch::Tempo(1.)));
                 r.add_child(&z);
-                r.upcast()
+                r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+                s.add_child(&r);
+                s.upcast()
             })
         });
         let zeiger = &mut self.zeiger;
@@ -2562,8 +2581,15 @@ impl Werk {
                 z.add_child(&self.hilfe(&h, 46.));
             }
         } else if let Some(l) = lagebild(lage) {
-            z.add_child(&self.bild(bild("lage", l), 30., texte::lage_warum(lage)));
-            z.add_child(&self.text(texte::lage(lage), 18, false));
+            let (wort, warum) = texte::brandlage(b).filter(|_| lage == Lage::Kaputt).unwrap_or((texte::lage(lage), texte::lage_warum(lage)));
+            z.add_child(&self.bild(bild("lage", l), 30., warum));
+            z.add_child(&self.text(wort, 18, false));
+            let eimer = welt.dorf().filter(|m| m.guss).count();
+            if b.brand > 0. && eimer > 0 {
+                z.add_child(&self.luft());
+                z.add_child(&self.bild(bild("knopf", "leute"), 30., "So viele laufen mit Eimern"));
+                z.add_child(&self.zahl(&eimer.to_string(), 18, false, "So viele laufen mit Eimern"));
+            }
         }
         if z.get_child_count() > 0 {
             r.add_child(&z);
@@ -3342,18 +3368,23 @@ impl Werk {
                 if welt.vorsorge_moeglich() || welt.vorsorge.is_some() {
                     use regeln::truppe::Vorsorge as V;
                     let mut v = self.zeile(8);
+                    let fort = welt.vorhaben.as_ref().map_or(0, |v| v.koepfe) - welt.nach_dem_laerm();
+                    let laerm = ["Der Lärm vertreibt keinen von denen", "Der Lärm vertreibt einen von denen", "Der Lärm vertreibt zwei von denen"][fort.min(2) as usize];
+                    let schont = welt.schont();
+                    let feige = welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe));
                     for (was, b, text) in [
-                        (V::Mistgabeln, bild("knopf", "leute"), "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie."),
-                        (V::Burg, bild("bau", "burg"), "Das Teuerste in die Burg tragen, sechs Leute. An die Truhe kommt dann auch keiner."),
-                        (V::Topfdeckel, bild("knopf", "ton"), "Topfdeckel! Der Lärm vertreibt zwei von denen, und keiner traut sich mit der Fackel. Schlafen kann auch keiner."),
+                        (V::Mistgabeln, bild("knopf", "leute"), if feige { "Mistgabeln! Vier Leute stellen sich hin. Die wollen nur ihr Glück versuchen und drehen dann um. Morgen wird verschlafen.".into() } else { "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie.".into() }),
+                        (V::Burg, bild("bau", "burg"), format!("Das Teuerste in die Burg tragen, sechs Leute.{}", if welt.truhe_lockt() { " An die Truhe kommt dann auch keiner." } else { "" })),
+                        (V::Topfdeckel, bild("knopf", "ton"), format!("Topfdeckel! {laerm}{}. Schlafen kann auch keiner.", if schont { "" } else { ", und keiner traut sich mit der Fackel" })),
                     ] {
-                        let mut k = self.knopf(b, 54., false, text, Wunsch::Tu(Befehl::Vorsorge(was)));
+                        let mut k = self.knopf(b, 54., false, &text, Wunsch::Tu(Befehl::Vorsorge(was)));
+                        let offen = welt.vorsorge_moeglich();
                         if welt.vorsorge == Some(was) {
                             self.bestellt(&mut k);
+                            v.add_child(&k);
                         } else {
-                            k.set_disabled(!welt.vorsorge_moeglich());
+                            v.add_child(&self.wagnis(k, welt.aussicht_heute(was).filter(|_| offen && was != V::Burg), offen));
                         }
-                        v.add_child(&k);
                     }
                     t.add_child(&z);
                     t.add_child(&v);
@@ -4048,7 +4079,7 @@ impl Werk {
             Lage::Waechst | Lage::Ruht | Lage::Bewohnt => (ware(Ware::Korn), if b.wuchs > 0.05 { "Wächst" } else { "Ruht" }),
             l => (lagebild(l).and_then(|n| bild("lage", n)), texte::lage(l)),
         };
-        let warum = texte::lage_warum(lage);
+        let (wort, warum) = texte::brandlage(b).filter(|_| lage == Lage::Kaputt).unwrap_or((wort, texte::lage_warum(lage)));
         k.add_child(&self.bild(zeichen, 24., if warum.is_empty() { wort } else { warum }));
         k.add_child(&self.passend(self.text(wort, 16, false), platz - 29.));
         n.add_child(&k);
@@ -4148,7 +4179,18 @@ impl Werk {
     fn staende(&self) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
         for i in [0, 1, 2, 3, crate::VORIGES] {
-            let Some(k) = crate::kurz(i) else { continue };
+            let Some(k) = crate::kurz(i) else {
+                // Half a file is still a file: better a torn page than a village that is suddenly gone.
+                if crate::gibt_es(i) {
+                    let mut z = self.zeile(12);
+                    z.add_child(&self.bild(bild("grund", "trauer"), 54., ""));
+                    z.add_child(&self.titel("Diese Seite ist zerrissen", 23, true));
+                    z.add_child(&self.luft());
+                    z.add_child(&self.text(&if i == 0 { "Zuletzt gespielt".into() } else if i == crate::VORIGES { "Das Dorf davor".into() } else { format!("Gesichert unter {i}") }, 16, true));
+                    v.add_child(&z);
+                }
+                continue;
+            };
             let mut z = self.zeile(12);
             z.add_child(&self.bild(bild("rang", &k.rang), 54., ""));
             let mut n = self.stapel(0);
@@ -4166,7 +4208,7 @@ impl Werk {
             let mut l = self.text(&k.leute.to_string(), 20, true);
             l.set_custom_minimum_size(Vector2::new(36., 0.));
             z.add_child(&l);
-            z.add_child(&self.text(&format!("Jahr {}", k.jahr), 19, true));
+            z.add_child(&self.text(&k.datum(), 19, true));
             z.add_child(&self.luft());
             z.add_child(&self.text(&k.wann, 17, true));
             stumm(&z.clone().upcast());
@@ -4323,8 +4365,8 @@ impl Werk {
         let mut messen = self.wortknopf("Leistung messen", 190., Wunsch::Messen);
         messen.hinweis(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder. Version {}.", env!("CARGO_PKG_VERSION")));
         messen.set_modulate(Color::from_rgba(1., 1., 1., 0.75));
-        let hoch = messen.get_combined_minimum_size().y;
-        messen.set_position(gross - Vector2::new(190. + 22., hoch + 20.));
+        let m = messen.get_combined_minimum_size();
+        messen.set_position(gross - Vector2::new(m.x.max(190.) + 22., m.y + 20.));
         alles.add_child(&messen);
         alles
     }

@@ -154,6 +154,12 @@ pub enum Was {
     Truhe(i32),
     /// The band sits in the wood with so many goods and thalers of ours; we have it back; it is over the hills.
     Geraubt(u16, i32),
+    /// Those who were sent after them are home again, without it.
+    Abgeblasen,
+    /// So many of them come over the wall on another side.
+    Leiter(u16),
+    /// The morning after a night in which nothing was lost: so many robbers fell, so many ran.
+    Ueberstanden(u16, u16),
     Zurueck(u16, i32),
     Verloren(u16, i32),
     /// This house burns; it is whole again.
@@ -491,6 +497,9 @@ pub struct Geschichte {
     /// The day on which raiders last went home with nothing.
     #[serde(default)]
     pub sieg: u32,
+    /// How the last raid went, until somebody tells it at breakfast: so many fell, so many ran, and nothing is missing.
+    #[serde(default)]
+    pub nachtwerk: Option<(u16, u16)>,
     /// The night in which the friends of those we have driven out come.
     #[serde(default)]
     pub rache: u32,
@@ -802,9 +811,11 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
-    /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
+    /// No stump and no tree in a finished house or through what stands around it, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
+        // Nobody sits on a bench with a trunk through it.
+        let hof: Vec<_> = self.bauten.iter().filter(|b| !b.art.wehr() && !b.art.reihe()).flat_map(|b| self.hof(b)).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (hof.iter().any(|s| s.drin(b.ort, 0.4)) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -1026,7 +1037,7 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..))
+        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..))
         {
             self.anlass();
         }
@@ -1445,6 +1456,8 @@ impl Welt {
                 let mut z = self.zufall.clone();
                 self.land.ein_tag(&mut z, &self.bauten);
                 self.zufall = z;
+                // As after loading: so a loaded village goes on as the one that was saved.
+                self.stuempfe_weg();
                 self.verderben();
                 self.felder_wachsen();
             }

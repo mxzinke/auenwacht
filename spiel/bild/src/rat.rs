@@ -426,11 +426,55 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
     };
     rat(text.replace("{n}", &h.name), if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }, ("knopf", "ja".into()), Wunsch::Tu(Befehl::Hilf(h.id)))
 }
+/// Robbers and fire: he talks of nothing else, and shows where one can still do something.
+fn gefahr(welt: &Welt) -> Option<Rat> {
+    let raeuber = || ("gesicht", "raeuber".to_string());
+    let rat = |text: String, warum: Zeichen, was: Zeichen, tu: Wunsch| Some(Rat { text, warum, was, art: None, tu, eilt: true });
+    let suche = || ("knopf", "suche".to_string());
+    if welt.alarm() {
+        let ort = welt.brennpunkt()?;
+        let text = if !welt.dorf().any(|m| welt.ist_wache(m)) {
+            heute(welt, &["Ich zähle null Spieße. Mich hab ich gar nicht erst mitgezählt.", "Wir haben keine Wache. Ich hab laut gebellt. Sie haben zurückgebellt.", "Keiner da, der sie aufhält. Ich hab die Tür zugemacht. Von innen."])
+        } else if welt.dorf().any(|m| m.gegner.is_some()) {
+            heute(welt, &["Sie prügeln sich! Ich halte die Mäntel.", "Ich seh nichts, ich steh hinter dem Fass. Wie steht es?", "Der eine hat einen Topf auf dem Kopf. Zielt daneben, der Topf ist unserer!"])
+        } else {
+            heute(welt, &["Räuber! Die Wachen laufen schon. Ich laufe auch, nur anders herum.", "Da sind sie! Ich hab ins Horn geblasen. Es war die Gießkanne."])
+        };
+        return rat(text, raeuber(), suche(), Wunsch::Hin(ort));
+    }
+    if let Some(b) = welt.bauten.iter().filter(|b| b.brand > 0.).max_by(|a, b| a.brand.total_cmp(&b.brand)) {
+        let text = texte::haus(&heute(welt, &["{Der} brennt! Alle mit Eimern unterwegs. Ich halte die Leiter. Wo ist die Leiter?", "{n} brennt! Ich hab meinen Tee draufgeschüttet. Es war zu wenig Tee."]), b.art);
+        return rat(text, ("grund", "angst".into()), suche(), Wunsch::Hin(b.ort));
+    }
+    if welt.vorsorge_moeglich() {
+        let g = welt.gehoertes().or(welt.getuschel())?.mensch;
+        let text = if welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe)) {
+            heute(welt, &["Feuer im Wald! Die wollen nur ihr Glück versuchen. Vier Leute mit Mistgabeln, und das Glück dreht um.", "Da draußen brät einer Wurst, und keiner von uns. Vier Mistgabeln an die Gasse, dann überlegen sie es sich!"])
+        } else {
+            heute(welt, &["Feuer im Wald, und es singt. Heute Nacht kommen sie. Mistgabeln, Topfdeckel oder alles in die Burg?", "Die Räuber packen schon die leeren Säcke ein. Bis es dunkel ist, fällt uns noch was ein!"])
+        };
+        return rat(text, raeuber(), ("knopf", "leute".into()), Wunsch::Wahl(Wahl::Mensch(g)));
+    }
+    if let Some(b) = welt.banden.iter().find(|b| b.rast && b.gemeldet && !b.verfolgt && !b.verjagt && !b.entlassen)
+        && welt.nachsetzen_moeglich()
+        && let Some(m) = welt.leute.iter().find(|m| m.tot.is_none() && m.rolle == regeln::leute::Rolle::Raeuber(b.id))
+    {
+        let text = heute(welt, &["Rauch im Wald! Sie schlafen auf unseren Säcken. Bis zum Abend sitzen sie da, dann sind sie weg.", "Der Rauch da drüben riecht nach unserem Speck. Holen wir ihn zurück? Bis zum Abend geht es noch."]);
+        return rat(text, raeuber(), ("knopf", "wache".into()), Wunsch::Wahl(Wahl::Mensch(m.id)));
+    }
+    let g = &welt.geschichte;
+    let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm);
+    if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.erlaubt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
+        let text = heute(welt, &["Die kommen wieder. Die haben sich den Weg gemerkt. Bau einen Wachturm!", "Heut Nacht war die ganze Wache ein Igel. Bau einen Wachturm, der Igel will auch mal schlafen!"]);
+        return Some(Rat { text, eilt: false, ..neubau(Art::Wachturm, false) });
+    }
+    None
+}
 pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = not_zuerst(welt) {
         return r;
     }
-    let r = naechster(welt);
+    let r = gefahr(welt).unwrap_or_else(|| naechster(welt));
     // A house for which there is no room on all our land: then land comes first.
     if let Wunsch::Modus(Modus::Bau(a)) = r.tu
         && !a.anbau()

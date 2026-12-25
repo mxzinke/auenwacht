@@ -152,6 +152,7 @@ fn pfeile_treffen() {
     }
     assert_eq!(w.leute.iter().filter(|m| w.schuetze(m)).count(), 2);
     w.zeit += 0.62 * TAG as f64;
+    w.geschichte.ueberfaelle = 2;
     w.ueberfall([10., 33.], 3);
     let (mut flog, mut wund) = (0, false);
     for _ in 0..400 {
