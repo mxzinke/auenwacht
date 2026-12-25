@@ -1031,6 +1031,10 @@ impl Waren {
                     }
                     None => boden,
                 };
+                if plaetze.is_empty() && b.art == Art::Keller && b.fertig() {
+                    // It has gone down the stairs, that is what a cellar is for.
+                    continue;
+                }
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
