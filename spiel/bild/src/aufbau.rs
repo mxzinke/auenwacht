@@ -257,7 +257,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);
-        am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
+        // The big bell in its tower makes the small one superfluous.
+        if !welt.hat(Art::Glockenturm) && !welt.hat(Art::Stadtkirche) {
+            am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
+        }
         // They stay up all year, so nobody has to conjure them up on a market day.
         for (k, p) in [[-8., 8.], [8., 8.], [-8., -8.]].into_iter().enumerate() {
             am(1 + k as u64, Zier::Marktfaehnchen, p, 0.4 * k as f32, 5.);
@@ -268,8 +271,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(3 << 40 | (b.id as u64) << 4 | k, Was::Zier(z), k, b.welt(p), b.dreh + d, 20., (b.deckel().max(b.fortschritt) * 6.).min(1.));
         }
     }
+    // The masons of the church burn their own lime, as long as there is a wall to set.
+    for b in welt.bauten.iter().filter(|b| b.kirche.is_some() && !b.fertig() && !b.abriss && (b.stufe > 0 || b.fortschritt > 0.3)) {
+        her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, b.welt(regeln::kirche::KALKGRUBE), b.dreh + 0.2, 20., 1.);
+    }
     // A scaffold along the back wall of whatever is big enough.
-    for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen()) {
+    for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen() && b.kirche.is_none()) {
         let m = b.art.plan().mass;
         if m[0] * m[1] >= 60. {
             her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., -m[1] / 2. - 0.9]), b.dreh + std::f32::consts::PI, 14., 1.);
@@ -315,6 +322,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let o = burg.welt([x, l + 3.]);
         if welt.karte_frei(o) {
             her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);
+        }
+    }
+    // What was bought is staked out.
+    for (g, x) in welt.land.gebiete.iter().enumerate() {
+        for (k, m) in x.marken.iter().enumerate().filter(|(_, m)| m.steht && welt.karte_frei(m.ort)) {
+            her(14 << 40 | (g as u64) << 4 | k as u64, Was::Zier(Zier::Marktfaehnchen), g as u64, m.ort, (g * 5 + k * 2) as f32, 1.4, 1.);
         }
     }
     // As far as the hands of the helpers have got with it.

@@ -13,15 +13,17 @@ pub enum Rang {
     Dorf,
     Marktflecken,
     Stadt,
+    /// A free town with a church one sees from the next valley.
+    Reichsstadt,
 }
 impl Rang {
-    pub const ALLE: [Rang; 5] = [Rang::Weiler, Rang::Hofdorf, Rang::Dorf, Rang::Marktflecken, Rang::Stadt];
+    pub const ALLE: [Rang; 6] = [Rang::Weiler, Rang::Hofdorf, Rang::Dorf, Rang::Marktflecken, Rang::Stadt, Rang::Reichsstadt];
     pub fn name(self) -> &'static str {
-        ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt"][self as usize]
+        ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt", "Reichsstadt"][self as usize]
     }
     /// How far down the row of trades this rank reaches.
     pub fn reicht(self) -> usize {
-        [9, 18, 24, 32, 32][self as usize]
+        [9, 18, 24, 32, 32, 32][self as usize]
     }
 }
 /// The order in which masters come and ask for a place.
@@ -91,6 +93,15 @@ pub struct Bitte {
     pub was: Anliegen,
     pub stand: Stand,
     pub bis: f64,
+    /// Thalers the family gives when the word is kept.
+    #[serde(default)]
+    pub lohn: i32,
+    /// They are still on the way with them.
+    #[serde(default)]
+    pub dank: bool,
+    /// Until then somebody makes a scene before the castle.
+    #[serde(default)]
+    pub trotz: f64,
 }
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
@@ -119,6 +130,9 @@ pub struct Bedingung {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
+        if art.vorhaben() {
+            return self.vorhaben().contains(&crate::vorhaben::Vorhaben::Bau(art));
+        }
         // Gates and towers come with the wall.
         let art = if art.wehr() { Mauer } else { art };
         art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei)
@@ -137,24 +151,35 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 45.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![
-                b("leute", leute, 60.),
+                b("leute", leute, 55.),
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
                 b("strasse", self.hauptstrasse_fest(), 0.8),
             ],
-            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.)],
-            None if self.geschichte.frei == 0 => {
+            Some(Rang::Stadt) => vec![
+                b("leute", leute, 110.),
+                b("froh", self.frohe(), 0.75),
+                b("ring", self.ring.zu as u8 as f32, 1.),
+                b("vorhaben", self.vorhaben_fertig() as f32, 1.),
+            ],
+            Some(Rang::Reichsstadt) if self.geschichte.frei == 0 => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
                     b("leute", leute, crate::herren::LEUTE_FREI),
                     b("burg", self.bauten[0].stufe as f32, Art::BURG.len() as f32),
                     b("land", self.land.gebiete.iter().filter(eigen).count() as f32, self.land.gebiete.len() as f32),
+                    b("vorhaben", self.vorhaben_fertig() as f32, 3.),
                     b("ansehen", self.ansehen().max(0) as f32, crate::herren::GUNST_FREI as f32),
                 ]
             }
+            Some(Rang::Reichsstadt) => vec![b("kirche", self.kirche().map_or(0., |b| b.stufe as f32), crate::kirche::TEILE as f32), b("froh", self.frohe(), 0.8)],
             _ => vec![],
         }
+    }
+    /// How many different trades are at work: a village is more than its heads.
+    pub fn gewerke(&self) -> usize {
+        Art::ALLE.into_iter().filter(|a| a.plan().haende > 0 && !a.wehr() && *a != Wachturm && self.hat(*a)).count()
     }
     pub(crate) fn wuensche_stunde(&mut self, h: u32) {
         self.heizen();
@@ -173,7 +198,8 @@ impl Welt {
             self.naechstes_gewerk();
         }
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
-            if let Some(r) = self.naechster_rang() {
+            // Free first, that is a day of its own: see `freie_stadt`.
+            if let Some(r) = self.naechster_rang().filter(|r| *r != Rang::Reichsstadt || self.geschichte.frei > 0) {
                 self.rang = r;
                 self.feste_feiern(crate::fest::Anlass::Rang);
                 let ort = self.bauten[0].tuer();
@@ -227,7 +253,7 @@ impl Welt {
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
             Rang::Weiler if self.offen < ERSTE => 2.,
-            Rang::Dorf | Rang::Marktflecken | Rang::Stadt => 0.4,
+            Rang::Dorf | Rang::Marktflecken | Rang::Stadt | Rang::Reichsstadt => 0.4,
             _ => 0.25,
         };
         // When nothing else is going on, the next one comes sooner, and before anybody comes with a story.
@@ -414,7 +440,7 @@ impl Welt {
             gefragt.push(haushalt);
             n += 1;
             self.naechste += 1;
-            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit });
+            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0. });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);
         }
@@ -441,8 +467,11 @@ impl Welt {
             }
         }
     }
-    fn erfuellt(&self, b: &Bitte) -> bool {
+    pub(crate) fn erfuellt(&self, b: &Bitte) -> bool {
         let Some(h) = self.haushalt(b.haushalt) else { return false };
+        if self.genug_daheim(b) {
+            return true;
+        }
         match b.was {
             Anliegen::Dach => h.haus.is_some(),
             Anliegen::Holz => h.kalt < 0.05,
@@ -483,6 +512,12 @@ impl Welt {
                 h.versprechen = if gut { 1. } else { -1. };
             }
             let ort = self.wer(b.mensch).map_or(self.bauten[0].tuer(), |m| m.ort);
+            // Whoever brings thalers says thank you when they are there.
+            if gut && b.lohn > 0 && self.wer(b.mensch).is_some_and(|m| m.tauglich()) {
+                self.bitten[i].dank = true;
+                continue;
+            }
+            self.bitten[i].trotz = self.trotz_bis();
             self.melde(if gut { Was::Gehalten(b.name) } else { Was::Gebrochen(b.name) }, ort);
         }
         self.launen();

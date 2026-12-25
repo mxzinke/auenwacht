@@ -141,11 +141,14 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
 - [x] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer (Abnahme B: Tag 27 ganz angesehen, 8:30 Wagen, 11:40 fünf Stände, 21:20 Tanz, 1:50 leer)
 - [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
+- [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
+- [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
+- [ ] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
 - [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
 - [x] Mindestens zwei Waren gibt es nur durch Handel, zum Beispiel Salz und Tuch, und beide verändern das Dorf
-- [x] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht. Zwölf Täler über 60 Tage, je einmal so und so: Handel 12 von 12 Städte, 211 Leute, 53 % des Essens gekauft; Selbstversorger 10 von 12, 218 Leute, 8 %. Keine Toten
+- [x] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht. Zwölf Täler über 60 Tage, je einmal so und so: Handel 12 von 12 Städte, 206 Leute, 42 % des Essens gekauft (zweite Hälfte 51 %); Selbstversorger 12 von 12, 223 Leute, 7 %. Drei Tote in 24 Dörfern (Stand mit Vorhaben, 25.12.)
 
 ## Etappe 7: Mehr Land und seine Gefahren
 
@@ -153,7 +156,8 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 - [x] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
 - [x] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
-- [x] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit (25.12.: Bodenschau färbt die Erde in drei Stufen und jede Ader in ihrer Farbe, blass bei „vielleicht“, kräftig bei „sicher“)
+- [x] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit (Bodenschau färbt den Boden selbst, blass heißt vielleicht; Schürfer auch von der Karte aus)
+- [x] Neues Land ist ein Moment: Rückfrage am Preis, drei Leute stecken es mit Fähnchen ab (Proben `land::`)
 - [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
 - [x] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt (Abnahme B: Karte der Ländereien mit Zeichen für Holz, Stein, Erz, Korn, blass heißt vielleicht)
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen
@@ -189,7 +193,9 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 **Nach der ersten Version als Nächstes:** Paket D „Erz und Feuer“ mit Kupfer, Zinn, Galmei, Silber und Gold, Köhler, Schmelzhütte, Gießer und Goldschmied. So entstehen Bronze und Messing. Danach Paket E mit Leder, Tuch, Licht, Schwein und den Stadthäusern.
 
-Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länder, Landtag und Siegel, Linde und Zünfte, Fehden mit mehreren Häusern, Kirche und Pilger, Büchsen und Pulver, Wetter mit Folgen, Stimmen der Bewohner, Trailer, Steam.
+Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länder, Landtag und Siegel, Linde und Zünfte, Fehden mit mehreren Häusern, Büchsen und Pulver, Wetter mit Folgen, Stimmen der Bewohner, Trailer, Steam.
+
+**Schon gebaut, für Städte:** die Stadtkirche über ein bis zwei Jahre mit Bauhütte, Baumeister und Pilgern, danach der Rang Reichsstadt (siehe [Spielkonzept](SPIELKONZEPT.md)).
 
 ## Entschieden
 

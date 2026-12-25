@@ -65,7 +65,7 @@ pub struct Herren {
 pub const SCHICKT: i32 = 2;
 pub const SCHUETZT: i32 = 3;
 /// All that a town can still become.
-pub const LEUTE_FREI: f32 = 160.;
+pub const LEUTE_FREI: f32 = 150.;
 pub const GUNST_FREI: i32 = 9;
 const FUHRE: u16 = 10;
 
@@ -84,6 +84,18 @@ impl Welt {
         self.herren.seit[i] = tag;
         if wie > 0 && self.herren.gunst[i] >= SCHICKT {
             self.herren.siedler += 1;
+        }
+    }
+    /// They have seen the tower from their own windows.
+    pub(crate) fn herren_staunen(&mut self) {
+        Herr::ALLE.into_iter().for_each(|h| self.gunst(h, 1));
+    }
+    /// Whoever thinks least of us gets the best place at the parish fair.
+    pub(crate) fn nachbar_einladen(&mut self) {
+        if self.rang >= Rang::Marktflecken
+            && let Some(h) = Herr::ALLE.into_iter().min_by_key(|h| self.herren.gunst[*h as usize]).filter(|h| self.herren.gunst[*h as usize] < GUNST_FREI / 3)
+        {
+            self.gunst(h, 1);
         }
     }
     /// What a lord asks for: something the village can do, and never twice the same in a row.
@@ -112,7 +124,7 @@ impl Welt {
                     .collect();
                 let w = *kann.get(los / 5 % kann.len().max(1))?;
                 self.herren.letzte = Some(w);
-                let wert = 50 + 6 * n.min(12) as i32 + if self.rang == Rang::Stadt { 25 } else { 0 };
+                let wert = 50 + 6 * n.min(12) as i32 + if self.rang >= Rang::Stadt { 25 } else { 0 };
                 Ziel::Waren(w, (wert / w.wert()).clamp(8, 36) as u16 / 2 * 2)
             }
         };

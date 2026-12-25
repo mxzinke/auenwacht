@@ -273,8 +273,10 @@ impl Welt {
             let (mut pz, _) = self.schritte(z, Some(a), da, sz, id);
             if id == 0 {
                 // A scene of the night begins once both are there: one waits for the other.
+                // Whoever has to fetch the bucket from the house first counts the way home, wherever they are now.
+                let eimer = sz.iter().any(|s| matches!(s, S::Eimer));
                 let weg = |p: &[Tun], ab: Ort| {
-                    let erste = p.iter().take_while(|t| !matches!(t, Tun::Tu(..)));
+                    let erste = p.iter().skip_while(|t| eimer && matches!(t, Tun::Tu(..))).take_while(|t| !matches!(t, Tun::Tu(..)));
                     let ziel = erste.filter_map(|t| if let Tun::Geh(o) | Tun::Renn(o) = t { Some(*o) } else { None }).last();
                     ziel.map_or(0., |o| self.karte.suche(ab, o).map_or(0., |w| w.iter().fold((0., ab), |(l, v), &n| (l + abstand(v, n), n)).0) / 1.25)
                 };
@@ -282,7 +284,7 @@ impl Welt {
                 let erst = |p: &[Tun]| p.iter().position(|t| matches!(t, Tun::Tu(..))).unwrap_or(p.len());
                 if wa > wz + 1. {
                     pz.insert(erst(&pz), tu(Haltung::Stehen, wa - wz));
-                } else if wz > wa + 1. && matches!(sz.first(), Some(S::Geh(Wo::Ihm))) {
+                } else if wz > wa + 1. && (eimer || matches!(sz.first(), Some(S::Geh(Wo::Ihm)))) {
                     pa.insert(erst(&pa), tu(Haltung::Stehen, wz - wa));
                 }
             }

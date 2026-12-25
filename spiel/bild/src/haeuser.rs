@@ -34,6 +34,9 @@ pub struct Haus {
     leiter: Option<Gd<MeshInstance3D>>,
     /// The older stage of a wall, until the new one has grown round it.
     alt: Vec<Gd<MeshInstance3D>>,
+    /// The scaffold round the part of the church that has just been finished, how much of it still stands, and the crane.
+    geruest: Option<(Gd<MeshInstance3D>, f32)>,
+    kran: Option<crate::kirche::Kran>,
     /// How far a little door is open.
     auf: f32,
     /// The damage it had, so that a new blow can be seen.
@@ -100,6 +103,7 @@ pub struct Form {
     schatten: Gd<ArrayMesh>,
     dreht: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
     weg: Option<Gd<ArrayMesh>>,
+    geruest: Option<Gd<ArrayMesh>>,
 }
 /// All of a shape that can be worked out without Godot.
 struct Rohform {
@@ -110,12 +114,20 @@ struct Rohform {
     schatten: Vec<Rohflaeche>,
     dreht: Vec<(Vec<Rohflaeche>, Vector3, Vector3)>,
     weg: Option<Vec<Rohflaeche>>,
+    geruest: Option<Vec<Rohflaeche>>,
     bau: zimmerei::Bau,
     hoehen: (usize, Vec<f32>),
 }
 impl Rohform {
     fn neu(art: Art, saat: u64) -> Self {
         let mut weg = None;
+        if art == Art::Stadtkirche {
+            let k = crate::kirche::aus_schluessel(saat);
+            let bau = zimmerei::kirche(k);
+            let hoehen = bau.hoehen();
+            let geruest = zimmerei::kirche_geruest(k).map(|g| rohnetz(&g.nah));
+            return Self { hoehen, geruest, ..Self::aus(bau, zimmerei::kirche_notwand(k).map(|n| n.nah)) };
+        }
         let bau = match art {
             // While the masons are at work only what the next stage keeps.
             Art::Burg if saat >= UMBAU => {
@@ -184,7 +196,7 @@ impl Rohform {
             .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
         let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
         let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
-        Self { scheiben, traufe, nah: rohnetz(&bau.nah), fern: rohnetz(&bau.fern), schatten: rohschatten(&bau.fern), dreht, weg: weg.map(|w| rohnetz(&w)), bau, hoehen: Default::default() }
+        Self { scheiben, traufe, nah: rohnetz(&bau.nah), fern: rohnetz(&bau.fern), schatten: rohschatten(&bau.fern), dreht, weg: weg.map(|w| rohnetz(&w)), geruest: None, bau, hoehen: Default::default() }
     }
 }
 pub struct Haeuser {
@@ -300,7 +312,10 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Mauer => Z::Mauer,
         Art::Tor => Z::Tor,
         Art::Eckturm => Z::Eckturm,
-        Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
+        Art::Brunnenhaus => Z::Brunnenhaus,
+        Art::Glockenturm => Z::Glockenturm,
+        Art::Marktkreuz => Z::Marktkreuz,
+        Art::Stadtkirche | Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
     })
 }
 /// The ground under a house.
@@ -351,13 +366,13 @@ impl Haeuser {
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
             .iter()
-            .filter(|b| !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) && !b.art.burgteil() && b.fortschritt > 0.5 && b.drin(p, 0.4))
+            .filter(|b| !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz | Art::Stadtkirche) && !b.art.burgteil() && b.fortschritt > 0.5 && b.drin(p, 0.4))
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
     /// The same with everything the eye itself must stay out of: the towers of the castle and the crags.
     pub fn hindernis(&self, welt: &Welt, p: regeln::Ort) -> f32 {
-        let burg = welt.bauten.iter().filter(|b| (b.art == Art::Burg || b.art.burgteil()) && b.fortschritt > 0.5 && b.drin(p, 1.)).filter_map(|b| {
+        let burg = welt.bauten.iter().filter(|b| ((b.art == Art::Burg || b.art.burgteil()) && b.fortschritt > 0.5 || b.kirche.is_some() && (b.stufe > 0 || b.fertig())) && b.drin(p, 1.)).filter_map(|b| {
             let h = self.alle.get(&b.id)?;
             let (n, hoch) = &h.plan.hoehen;
             let q = h.lage.affine_inverse() * Vector3::new(p[0], 0., p[1]);
@@ -378,14 +393,17 @@ impl Haeuser {
         r.set_shader_parameter("rausch", &rausch().to_variant());
         let mut saeulenstoff = r.duplicate_resource();
         saeulenstoff.set_shader_parameter("saeule", &1f32.to_variant());
+        #[cfg(werkzeug)]
+        let stoffe = Stoffe::gemerkt();
+        #[cfg(not(werkzeug))]
+        let stoffe = Stoffe::neu();
+        // The goods look for their shapes as soon as they are there.
+        geraete_dazu(crate::festplatz::eigenes(&stoffe));
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             wurzel,
-            #[cfg(werkzeug)]
-            stoffe: Stoffe::gemerkt(),
-            #[cfg(not(werkzeug))]
-            stoffe: Stoffe::neu(),
+            stoffe,
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
             halb: HashMap::new(),
@@ -406,12 +424,12 @@ impl Haeuser {
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
     /// Above the lowest byte the seed carries how far its roof may reach, see `packe`, or the stretches of fence a field leaves out.
     fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
-        let saat = if art == Art::Burg { saat } else { saat % 8 + (saat >> 8 << 8) };
+        let saat = if matches!(art, Art::Burg | Art::Stadtkirche) { saat } else { saat % 8 + (saat >> 8 << 8) };
         let k = (art, saat);
         if let Some(f) = self.formen.get(&k) {
             return Some(f.clone());
         }
-        if !art.burgteil() {
+        if !art.burgteil() && art != Art::Stadtkirche {
             zart(art)?;
         }
         if warten {
@@ -466,12 +484,13 @@ impl Haeuser {
     fn zusammen(&self, r: Rohform, netze: Vec<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
         let m = |f: &[Rohflaeche]| einsetzen(f, &self.stoffe);
         let [nah, fern, schatten] = netze.try_into().unwrap();
+        let kirche = r.geruest.is_some() || r.bau.mass == zimmerei::KIRCHENMASS;
         std::rc::Rc::new(Form {
             traufe: r.traufe,
             saum: {
                 // Only roofs have eaves.
                 let dach = |n: &&zimmerei::Netz| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh);
-                std::cell::RefCell::new(Saum::Kommt(saum_nebenher(r.bau.fern.iter().filter(dach).cloned().collect())))
+                std::cell::RefCell::new(Saum::Kommt(saum_nebenher(r.bau.fern.iter().filter(dach).cloned().map(|n| if kirche { steht(n) } else { n }).collect())))
             },
             scheiben: r.scheiben,
             nah,
@@ -481,6 +500,7 @@ impl Haeuser {
             bau: r.bau,
             hoehen: r.hoehen,
             weg: r.weg.map(|w| m(&w)),
+            geruest: r.geruest.map(|w| m(&w)),
         })
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
@@ -523,6 +543,7 @@ impl Haeuser {
             let gestalt = self.wehr.1.get(&b.id).copied();
             let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
             let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { eng }, |g| g.1);
+            let stufe = if b.kirche.is_some() { crate::kirche::schluessel(crate::kirche::modell(b)) } else { stufe };
             let schraeg = self.haenge.1.get(&b.id).map(|h| h ^ eng);
             let stufe = schraeg.unwrap_or(stufe);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
@@ -553,7 +574,7 @@ impl Haeuser {
                         }
                     }
                     None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b, (eng >> 8) as u32))),
-                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat % 8 + eng }, alles),
+                    None => self.form(b.art, if matches!(b.art, Art::Burg | Art::Stadtkirche) { stufe } else { b.saat % 8 + eng }, alles),
                 };
                 let Some(f) = form else { continue };
                 let _p = landschaft::profil::teil("Haus aufstellen");
@@ -592,7 +613,7 @@ impl Haeuser {
                         (m, *achse)
                     })
                     .collect();
-                let mut quellen: Vec<_> = f.bau.lichter.iter().take(if b.art == Art::Burg { 6 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
+                let mut quellen: Vec<_> = f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 6 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
                 // One source per busy frontage, never one per window.
                 if b.art == Art::Taverne {
                     for d in [Vector3::RIGHT, Vector3::LEFT, Vector3::FORWARD, Vector3::BACK] {
@@ -628,6 +649,15 @@ impl Haeuser {
                     k.add_child(&m);
                     m
                 });
+                let geruest = f.geruest.as_ref().map(|mesh| {
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(mesh);
+                    m.set_visible(false);
+                    sicht(&m, 0., 260.);
+                    k.add_child(&m);
+                    (m, -1.)
+                });
+                let kran = (b.kirche.is_some() && !b.fertig()).then(|| crate::kirche::Kran::neu(&mut k, b, &self.stoffe));
                 let mut alt = vec![];
                 if let Some(v) = vorher {
                     for (mesh, von, bis, wurf) in [(&v.nah, 0., FERN, Wurf::OFF), (&v.fern, FERN, 0., Wurf::OFF), (&v.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
@@ -653,7 +683,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, tuer: None, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
+                    Haus { knoten: k, tuer: None, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, geruest, kran, auf: 0., wunde: 0. },
                 );
             }
             if let Some(saum) = self.alle.get(&b.id).filter(|h| h.saum_offen).and_then(|h| self.saum(&h.plan)) {
@@ -679,7 +709,24 @@ impl Haeuser {
                     l.set_visible(an);
                 }
             }
-            let steht = if b.wehr.is_some() && b.fertig() { crate::wehr::rest(b) } else { b.fortschritt };
+            if let Some(kb) = &b.kirche {
+                // Its ground is dug level under it.
+                let y = boden(welt, b.art, b.ort, b.dreh);
+                if b.stufe == 0 && h.lage.origin.y != y {
+                    h.lage.origin.y = y;
+                    h.knoten.set_position(h.lage.origin);
+                }
+                if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != kb.geruest) {
+                    *da = kb.geruest;
+                    g.set_visible(kb.geruest > 0.);
+                    g.set_instance_shader_parameter("fortschritt", &kb.geruest.clamp(0.02, 1.).to_variant());
+                }
+                if let Some(kran) = &mut h.kran {
+                    kran.zeige(&mut h.knoten, b, &self.stoffe, tempo, dt);
+                }
+            }
+            // Older parts of the church stand from the first moment on.
+            let steht = if b.wehr.is_some() && b.fertig() { crate::wehr::rest(b) } else if b.kirche.is_some() { b.fortschritt.max(0.001) } else { b.fortschritt };
             if h.fortschritt != steht {
                 h.fortschritt = steht;
                 // Only once the new stage closes in the old one is taken down.
@@ -698,7 +745,7 @@ impl Haeuser {
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne | Art::Marktplatz => true,
+                Art::Burg | Art::Taverne | Art::Marktplatz | Art::Stadtkirche => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => welt.haende(b.id) > 0,
             };
@@ -708,10 +755,12 @@ impl Haeuser {
             let wach = match b.art {
                 Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => 1.,
                 Art::Mauer | Art::Eckturm => 0.8,
+                // The light at the altar never goes out.
+                Art::Stadtkirche => 0.55,
                 Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
                 _ => 0.16,
             };
-            let licht = if bewohnt && b.fertig() { abend * (1. - ruhe * (1. - wach)) } else { 0. };
+            let licht = if bewohnt && (b.fertig() || b.nutzt()) { abend * (1. - ruhe * (1. - wach)) } else { 0. };
             if (licht - h.licht).abs() > 0.02 || (licht == 0. && h.licht != 0.) {
                 neu |= licht > 0. || h.licht > 0.;
                 h.licht = licht;
@@ -763,6 +812,16 @@ impl Haeuser {
                 for ((m, _), s) in h.raeder.iter_mut().zip([1., -1.]) {
                     m.set_rotation(Vector3::new(0., s * 1.5 * t, 0.));
                 }
+            } else if b.kirche.is_some() {
+                // Rung up slowly, and they swing out by themselves.
+                let soll = welt.laeutet() as u8 as f32;
+                h.schwung += (soll - h.schwung) * (dt * tempo * if soll > 0. { 0.8 } else { 0.35 }).min(1.);
+                if h.schwung > 0.004 {
+                    h.auf = (h.auf + dt * tempo) % 1000.;
+                    for (nr, (m, _)) in h.raeder.iter_mut().enumerate() {
+                        m.set_rotation(Vector3::new(crate::kirche::glocke(nr, h.schwung, h.auf), 0., 0.));
+                    }
+                }
             } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
@@ -778,7 +837,7 @@ impl Haeuser {
                 };
             if let Some(s) = &mut h.schnee {
                 // No eaves, no icicles: a broken gate has lost its roof.
-                let zeigen = winter && b.fertig() && (b.wehr.is_none() || h.fortschritt > 0.9);
+                let zeigen = winter && (b.fertig() || b.nutzt()) && (b.wehr.is_none() || h.fortschritt > 0.9);
                 if s.is_visible() != zeigen {
                     s.set_visible(zeigen);
                 }
@@ -900,14 +959,14 @@ impl Haeuser {
                 k.queue_free();
             }
             // A shape asked for and put away again before it was ready still gets finished, for the next time.
-            if let Some(a) = self.werkstatt.keys().chain(self.halb.keys()).find(|k| k.1 == 1 && k.0 != Art::Burg).map(|k| k.0) {
-                self.form(a, 1, false);
+            if let Some(a) = self.werkstatt.keys().chain(self.halb.keys()).find(|k| k.1 == vorbild(k.0) && k.0 != Art::Burg).map(|k| k.0) {
+                self.form(a, vorbild(a), false);
             }
             return;
         };
         if self.vorschau.as_ref().is_none_or(|v| v.0 != art) {
             self.halte(welt, None);
-            let Some(f) = self.form(art, 1, false) else { return };
+            let Some(f) = self.form(art, vorbild(art), false) else { return };
             let mut m = ShaderMaterial::new_gd();
             m.set_shader(&load::<Shader>("res://shader/vorschau.gdshader"));
             let mut k = MeshInstance3D::new_alloc();
@@ -934,6 +993,15 @@ impl Haeuser {
         let c = if gut { Color::from_rgba(0.55, 0.85, 0.42, 0.5) } else { Color::from_rgba(0.9, 0.25, 0.16, 0.5) };
         m.set_shader_parameter("farbe", &c.to_variant());
     }
+}
+/// Which of its shapes a house has in the hand: the church the finished one.
+fn vorbild(art: Art) -> u64 {
+    if art == Art::Stadtkirche { regeln::kirche::TEILE as u64 } else { 1 }
+}
+/// Only what is there from the beginning: no snow along eaves that are still to come.
+fn steht(mut n: zimmerei::Netz) -> zimmerei::Netz {
+    n.index = n.index.chunks_exact(3).filter(|d| n.folge[d[0] as usize] <= zimmerei::FERTIG).flatten().copied().collect();
+    n
 }
 /// The castle in between two stages.
 const UMBAU: u64 = 10;
@@ -1036,6 +1104,7 @@ pub fn warenbild(w: Ware) -> &'static str {
         Ware::Tuch => "tuch",
         Ware::Wein => "wein",
         Ware::Kohle => "kohle",
+        Ware::Glas => "glaskiste",
     }
 }
 thread_local!(static GERAETE: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
@@ -1202,6 +1271,10 @@ impl Waren {
                         // On the side of the village.
                         p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];
                     }
+                    if b.kirche.is_some() {
+                        // The second row lies nearer to the crane, not further out in the grass.
+                        p[2] = m[1] / 2. + 0.75 - (stelle / je) as f32 * 1.1;
+                    }
                     if b.art == Art::Burg {
                         // Inside the wall, beside the way from the gate.
                         p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
@@ -1359,7 +1432,7 @@ fn los(i: usize) -> f32 {
 fn fachhoehe(w: Ware) -> usize {
     match w {
         Ware::Stein => 6,
-        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch => 3,
+        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch | Ware::Glas => 3,
         _ => 4,
     }
 }

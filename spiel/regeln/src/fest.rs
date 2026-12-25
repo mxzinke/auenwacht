@@ -18,6 +18,12 @@ pub enum Anlass {
     Hochzeit,
     /// The robbers are gone, the beer is still there.
     Sieg,
+    /// Players, guests from all around, and the lord pays.
+    Kirchweih,
+    /// The first stone of the church is laid, its bells ring for the first time, and the day of an imperial town.
+    Grundstein,
+    Kirchweihe,
+    Reichstag,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Festding {

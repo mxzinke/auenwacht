@@ -129,5 +129,5 @@ fn nach_der_stadt_kommt_die_freie_stadt() {
     let mut w = stadt(2);
     w.rang = Rang::Stadt;
     let offen: Vec<_> = w.bedingungen().iter().map(|b| b.was).collect();
-    assert_eq!(offen, ["leute", "burg", "land", "ansehen"]);
+    assert_eq!(offen, ["leute", "burg", "land", "vorhaben", "ansehen"]);
 }

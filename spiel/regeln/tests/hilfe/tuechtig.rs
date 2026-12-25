@@ -26,12 +26,56 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     if bestellt > 0 && w.taler < 60 {
         return lager(w);
     }
+    // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
+    if w.vorhaben_fertig() == 0
+        && let Some(b) = vorhaben(w, 5)
+    {
+        return Some(b);
+    }
     // Land that is for sale, as soon as the purse allows it.
-    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
+    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
     }
-    lager(w)
+    vorhaben(w, 30 + rest).or_else(|| lager(w))
+}
+/// Then for what makes a village more than a heap of houses. What nobody here makes for it is ordered.
+fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
+    use vorhaben::Vorhaben as V;
+    for b in w.bauten.iter().filter(|b| b.art.vorhaben() && !b.fertig()) {
+        for x in [Ware::Eisen, Ware::Tuch] {
+            let n = b.fehlt(x).saturating_sub(w.bestand(x) as u16);
+            if n > w.bestellt[x as usize] && w.bringt_wann(x).is_some() {
+                return Some(Befehl::Bestelle(x, n));
+            }
+        }
+    }
+    // Our quarries are slow, and the salt carter has room for stones.
+    if let Some(b) = w.kirche().filter(|b| b.kirche_baut()) {
+        let n = b.fehlt(Ware::Stein).min(20);
+        if n > 4 && w.taler > 250 + rest && w.bestellt[Ware::Stein as usize] == 0 && w.bringt_wann(Ware::Stein).is_some() {
+            return Some(Befehl::Bestelle(Ware::Stein, n));
+        }
+    }
+    // The master of the church: the best answer the purse allows, else the cheap one.
+    if let Some(&(wahl, _)) = w.kirchenangebot().iter().filter(|a| a.1 + rest <= w.taler).max_by_key(|a| a.1) {
+        return Some(Befehl::Kirche(wahl));
+    }
+    let baut = w.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none());
+    w.vorhaben().into_iter().filter(|v| w.vorhaben_preis(*v) + rest <= w.taler).find_map(|v| match v {
+        // The first stone only when the next part can be paid soon.
+        V::Bau(Art::Stadtkirche) if w.taler < 350 + rest => None,
+        // Looking through the whole valley takes long: once in the morning. If it is full, a field makes room.
+        V::Bau(Art::Stadtkirche) if !(8. ..9.).contains(&w.stunde()) => None,
+        V::Bau(Art::Stadtkirche) => match w.kirchenplaetze().first() {
+            Some(&(ort, dreh)) => Some(Befehl::Bau { art: Art::Stadtkirche, ort, dreh }),
+            None => w.kirche_im_weg()?.0.into_iter().find(|&i| !w.wird_abgerissen(i) && w.bau(i).is_some_and(|b| !b.abriss)).map(Befehl::Abriss),
+        },
+        V::Bau(art) if !baut => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
+        V::Bau(_) => None,
+        // Dancing comes after building.
+        V::Kirchweih => (w.taler >= w.vorhaben_preis(v) + rest + 60).then_some(Befehl::Kirchweih),
+    })
 }
 /// Rested guards with spears against the camp, by daylight. Whoever is hurt goes home.
 fn lager(w: &Welt) -> Option<Befehl> {

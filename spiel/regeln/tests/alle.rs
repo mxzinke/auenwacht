@@ -4,6 +4,7 @@ mod alarm;
 mod anfang;
 mod bauplatz;
 mod begegnen;
+mod bitten;
 mod dorf;
 mod eis;
 mod fest;
@@ -14,6 +15,8 @@ mod handelsdorf;
 mod herren;
 mod jagd;
 mod kampf;
+mod kirche;
+mod land;
 mod logik;
 mod mauer;
 mod meister;
@@ -25,10 +28,12 @@ mod springt;
 mod stille;
 mod strasse;
 mod vorfall;
+mod vorhaben;
 mod werkbank;
 mod werkplaetze;
 mod winter;
 mod wochenmarkt;
+mod zahltag;
 
 /// A file nobody names here would never be tried.
 #[test]

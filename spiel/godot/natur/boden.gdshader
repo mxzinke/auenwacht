@@ -315,6 +315,7 @@ void fragment(){
     c *= (.93+.14*fleck.r)*(1.-.22*weg.b*(1.-.55*schnee))*wolke;
     // Contact shade under bushes and stones, not in the furrows.
     c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
+    c=geschaut(c,UV);
     ALBEDO = mond(c);
     if (schnee>.5 && tageslicht>.3) {
         // Single crystals flash as the view moves.

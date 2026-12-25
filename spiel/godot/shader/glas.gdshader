@@ -23,6 +23,12 @@ void fragment() {
     ALBEDO = mix(vec3(.030,.050,.066),vec3(.40,.56,.66),himmel*(.30+.70*streif));
     ALBEDO *= 1.-.84*licht;
     METALLIC = .62*(1.-licht);
+    // Church glass is told by its pale colour: every pane another one, all of them mixed from afar.
+    float bunt = step(0.,los)*step(.4,COLOR.b);
+    float zufall = fract(sin(dot(zelle,vec2(27.17,61.7))+los*19.)*9173.7);
+    vec3 ton = zufall<.34 ? vec3(.80,.075,.045) : zufall<.76 ? vec3(.98,.50,.08) : zufall<.93 ? vec3(.07,.20,.78) : vec3(.10,.46,.16);
+    ton = mix(ton*(.75+.5*fract(zufall*13.)),vec3(.62,.33,.15),smoothstep(.35,1.1,max(fwidth(gitter.x),fwidth(gitter.y))));
+    ALBEDO = mix(ALBEDO,ALBEDO*.55+ton*.20*(1.-.7*licht),bunt);
     ROUGHNESS = .16;
     SPECULAR = .6;
     float t = TIME + los*72.;
@@ -48,5 +54,8 @@ void fragment() {
         vec3 feuer = mix(vec3(1.32,.113,.004),vec3(4.44,.68+.66*fract(los*4.4),.026),kern);
         feuer += vec3(10.,4.7,.64)*kerze;
         EMISSION = feuer*flackern*licht*(1.-.72*saum)*(.21+1.23*fract(los*3.4))*(1.-.95*blei)*schatten;
+        // A hundred candles stand behind it, brighter below, and nobody walks past.
+        float hell = (1.25-.35*clamp(UV.y,-1.4,1.4))*(.65+.7*fract(zufall*7.3));
+        EMISSION = mix(EMISSION,(ton*ton*.80+ton*.16+vec3(.055,.020,.003))*hell*licht*(.985+.25*(flackern-1.))*(1.-.96*blei),bunt);
     }
 }

@@ -44,6 +44,25 @@ Auf dem Marktplatz sind sechs Positionen mit dem Namen `stand` vorgesehen. Die W
 | `Sandhaufen`, `Steinstapel` | 1,7 × 1,5 und 1,3 × 1 | Vorrat der Pflasterer |
 | `Sitzstamm`, `Beutehaufen` | 1,9 × 0,56 und 2,24 × 1,56 | Mittig ausgerichtete Sitzfläche auf 0,51 m |
 
+## Stadtkirche
+
+`kirche(Kirche)` baut die Kirche auf 15 × 22 m. `Kirche::stufe` zählt die fertigen Abschnitte (0 bis 6), `krumm`, `hoch` und `gesicht` halten fest, was der Baumeister gefragt und die Herrschaft geantwortet hat. Jeder Abschnitt läuft einmal von Fortschritt 0 bis 1. Was schon fertig ist, trägt eine `folge` unter `FERTIG` und ist bei jedem Fortschritt zu sehen.
+
+- `kirche_geruest` liefert das Gerüst des zuletzt fertigen Abschnitts als eigenes Netz. Es wird abgebaut, indem der Fortschritt von 1 auf 0 läuft. `kirche_notwand` sind die Bretter vor der offenen Seite, solange dahinter noch nichts steht.
+- `tretrad()` steht bei `TRETRAD` und dreht sein Rad um +X. Wer darin läuft, steht auf der Höhe `TRITT`. `Kirche::ausleger(fortschritt)` nennt Fuß und Spitze des Kranarms und den Platz der Last am Boden, `kranlast(0..3)` sind Korb, Quader, Balken und Glocke.
+- Der Turm mit Hahn misst 23,6 m, mit dem höheren Geschoss 25,4 m. Die Burg der letzten Stufe bleibt ohne Fahnen höher.
+- Farbiges Glas erkennt `glas.gdshader` an der hellen Vertexfarbe.
+
+| Dreiecke | nah | fern |
+| --- | --- | --- |
+| Grundstein | 5 700 | 1 100 |
+| Chor | 23 600 | 3 600 |
+| Langhaus | 41 000 | 5 200 |
+| Turm mit Gerüst | 54 000 bis 103 000 | 6 100 bis 12 000 |
+| fertig, hoher Turm | 95 300 | 10 800 |
+
+`schau/k.sh ZIEL.jpg Kirche6:v:1:40:0:7.5:0:nacht …` zeigt einzelne Abschnitte aus der Nähe, siehe den Kopf der Datei.
+
 ## Materialflächen
 
 Der Spielrenderer verwendet für Eisen und Erde dieselbe Textur und denselben Shader, ebenso für Pflanzen und Tuch. Solche Flächen teilen sich jetzt pro Bau ein Netz. UV und Farbe werden weiterhin pro Bauteil berechnet. Der erste verwendete Stoff gibt dem Netz seinen Namen.

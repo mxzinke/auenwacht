@@ -168,7 +168,7 @@ impl Welt {
         let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
         let namen = z.map_or(name(a), |z| format!("{}|{}", name(a), name(z)));
         let nummer = self.szenennummer();
-        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 140., requisiten: nummer });
+        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 170., requisiten: nummer });
         let erstes = b.a.iter().find_map(|s| if let Geh(o) | Renn(o) = s { self.wohin(a, z, ort, *o) } else { None });
         let (platz, hin) = erstes.unwrap_or((ort, crate::hof::PLATZ));
         self.auftreten(crate::requisit::szenenbild(nr, fassung), nummer, a, z, platz, hin);

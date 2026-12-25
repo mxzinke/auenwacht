@@ -77,7 +77,7 @@ void vertex(){
     float a=TIME*1.72+dot(fuss.xz,vec2(1.17,.82));
     float wogt=sin(a)+.21*sin(a*3.1);
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
-    ton=wiesenton(fuss.xz,g);
+    ton=geschaut(wiesenton(fuss.xz,g),fuss.xz);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
         float herbst=smoothstep(.48,.64,jahresgang);
