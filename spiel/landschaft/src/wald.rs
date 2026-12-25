@@ -1,6 +1,6 @@
 use crate::{
     boden::{draussen, wildnis},
-    form::{FERNE, HERBST, ast, baum, laub, radial},
+    form::{FERNE, HERBST, baum, laub, wurzelfuss},
     netz::Netz,
     obst::Obst,
     stoff,
@@ -158,21 +158,7 @@ impl Wald {
             })
             .collect();
         let mut n = Netz::default();
-        ast(&mut n, Vector3::DOWN * 0.21, Vector3::UP * 0.44, 0.52, 0.34, 10, Color::from_rgb(0.32, 0.21, 0.13));
-        for j in 0..6 {
-            ast(&mut n, Vector3::UP * 0.38, radial(j as f32 * 1.05) * 0.97 - Vector3::UP * 0.09, 0.22, 0.02, 5, Color::from_rgb(0.32, 0.21, 0.13));
-        }
-        let mitte = Vector3::UP * 0.441;
-        for i in 0..=10 {
-            let d = radial(i as f32 * std::f32::consts::TAU / 10.);
-            for t in [0., 1.] {
-                let p = mitte + d * t * 0.34;
-                let k = n.punkt(p, Vector3::UP, Color::from_rgb(0.70, 0.46, 0.22), Vector2::new(-4. + p.x, p.z));
-                if t > 0. && i > 0 {
-                    n.viereck(k - 3, k - 1, k, k - 2);
-                }
-            }
-        }
+        wurzelfuss(&mut n, 0.29, 0, Color::from_rgb(0.32, 0.21, 0.13), 0.7, 5, true);
         let stamm = n.fertig(&m);
         let stumpf = satz(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
         let ferne = bergwald(eltern, land, &holz);
