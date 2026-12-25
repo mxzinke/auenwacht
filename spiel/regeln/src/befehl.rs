@@ -209,14 +209,14 @@ impl Welt {
             Befehl::Wache(ids, ort) => self.wache_senden(&ids, ort),
             Befehl::Fest => {
                 // A barrel of wine for everybody.
-                if self.bestand(Ware::Wein) == 0 || self.fest > 0. {
+                if self.bestand(Ware::Wein) == 0 || self.feier.is_some() || self.fest > 0. {
                     return Err(Nein::Gesperrt);
                 }
                 if let Some(b) = self.bauten.iter_mut().find(|b| b.lager[Ware::Wein] > 0) {
                     b.lager[Ware::Wein] -= 1;
                 }
                 self.verbrauche(Ware::Wein, 1);
-                self.feste_feiern(24. - self.stunde().min(18.));
+                self.feste_feiern(crate::fest::Anlass::Wein);
             }
             Befehl::Zuhoeren => {
                 if !self.zuhoeren() {

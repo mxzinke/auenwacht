@@ -266,7 +266,8 @@ impl Welt {
         }
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
-        let (ort, hin) = (b.welt([1.4, l + 5.]), b.welt([1.4, l + 16.]));
+        // Where everybody is, close to the middle.
+        let (ort, hin) = self.feiert().map_or((b.welt([1.4, l + 5.]), b.welt([1.4, l + 16.])), |f| ([f.ort[0] + 1.9, f.ort[1] - 1.1], f.ort));
         if abstand(m.ort, ort) > 0.8 {
             p.extend([Tun::Geh(ort), Tun::Schau(hin), tu(Haltung::Verbeugen, 2.4)]);
         }
@@ -300,7 +301,7 @@ impl Welt {
     pub(crate) fn freie_stadt(&mut self) {
         if self.rang == Rang::Stadt && self.geschichte.frei == 0 && self.bedingungen().iter().all(|b| b.ist >= b.soll) {
             self.geschichte.frei = self.tag() + 1;
-            self.feste_feiern(8.);
+            self.feste_feiern(crate::fest::Anlass::Rang);
             let ort = self.bauten[0].tuer();
             self.melde(Was::Frei, ort);
         }

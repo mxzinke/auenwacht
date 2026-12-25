@@ -166,7 +166,17 @@ pub enum Wirkung {
     Tat(u32),
     /// Gives so many loads to this story.
     Uebergabe(u32, u16),
+    /// Puts up a piece of this feast.
+    Stellen(u32, u8),
     Umarme(u32),
+    /// Goes up to this one with open arms.
+    Arme(u32),
+    /// Now it shows how this story went.
+    Aus(u32),
+    /// Water comes down on this one.
+    Nass(u32),
+    /// Everybody near by does that now.
+    Alle(Haltung, f32),
     Heile(u32),
     /// The trunk swings against this gate.
     Ramme(u32),
@@ -218,7 +228,7 @@ pub struct Tagwerk {
     arbeit: bool,
     mittag: bool,
     pause: bool,
-    abend: bool,
+    pub(crate) abend: bool,
     /// How often at the market today; whoever has bought something is done.
     #[serde(default)]
     markt: u8,
@@ -994,7 +1004,12 @@ impl Welt {
                 self.tat(id);
             }
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
+            Wirkung::Stellen(id, k) => self.stell_hin(id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
+            Wirkung::Arme(id) => self.arme(m, id),
+            Wirkung::Aus(id) => self.klein_aus(Some(m), id),
+            Wirkung::Nass(id) => self.nass_gemacht(id),
+            Wirkung::Alle(h, t) => self.alle_nahen(m, h, t),
             Wirkung::Heile(id) => self.heile(id),
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
@@ -1309,7 +1324,7 @@ impl Welt {
             return p;
         }
         // Cart and ox go back to their shed before supper, not along to the dance.
-        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || m.krank) {
+        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || m.krank || self.feiert().is_some()) {
             return self.wagen_heim(m);
         }
         if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
@@ -1331,7 +1346,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.vorfall_plan(m, &mut p) {
+        if self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();
@@ -1369,16 +1384,12 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts));
                 return p;
             }
-            if h >= 12. + laune * 0.4 && !m.tagwerk.mittag {
+            if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
                 p.extend(self.abseits(m).map(Tun::Geh));
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {
                     p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
                 }
-                return p;
-            }
-            // No feast without flute and juggler: they play first and eat afterwards.
-            if self.fest > 0. && h < 22.4 && self.spielleute_mit(Some(m)).contains(&Some(m.id)) && self.feiern(m, &mut p) {
                 return p;
             }
             if h >= 18.9 && !m.tagwerk.abend {
@@ -1459,7 +1470,7 @@ impl Welt {
         p
     }
     /// Fetches food, firewood, tools or cloth for the own house.
-    fn besorgung(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+    pub(crate) fn besorgung(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let id = self.heim(m.haushalt);
         let Some(b) = self.bau(id) else { return false };
         // Families in the hall of the castle keep a common shelf.
@@ -1814,7 +1825,7 @@ impl Welt {
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // The dealers leave in the evening, the building site stays.
-        if self.vorfall_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
+        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -2085,7 +2096,7 @@ impl Welt {
     }
     fn musse(&mut self, m: &mut Mensch, p: &mut Plan) {
         let abends = self.stunde() > 17.;
-        if self.vor_dem_tor(m, p) || self.feiern(m, p) || self.aufspielen(m, p) {
+        if self.vor_dem_tor(m, p) || self.aufspielen(m, p) {
             return;
         }
         let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt >= 1.);

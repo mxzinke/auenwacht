@@ -270,6 +270,8 @@ fn ein_block_fuer_zwei_und_frei_beim_abriss() {
 #[test]
 fn mittag_nach_langer_arbeit() {
     let mut w = Welt::neu(1);
+    // A story may call away the very one this is about.
+    w.ohne_vorfaelle = true;
     w.leute.truncate(1);
     for _ in 0..50 {
         w.schritt()

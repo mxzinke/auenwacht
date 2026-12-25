@@ -92,6 +92,9 @@ pub struct Meldung {
     pub zeit: f64,
     pub was: Was,
     pub ort: Ort,
+    /// Which of several wordings.
+    #[serde(default)]
+    pub nr: u8,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Was {
@@ -137,6 +140,10 @@ pub enum Was {
     Vorfall(crate::vorfall::Sache, String),
     /// How it ended, and with what number.
     Ausgang(crate::vorfall::Sache, String, i32),
+    /// Something to look at in the night: which, and who.
+    Szene(u8, String),
+    /// What the plan of last evening has brought by noon.
+    Geschafft(crate::nachtleben::Schwung, u32),
     /// The lord next door pays back.
     Gegengabe(i32),
     Gesund(String),
@@ -245,6 +252,21 @@ pub struct Welt {
     pub ohne_vorfaelle: bool,
     #[serde(default)]
     pub(crate) vorfaelle: Vec<(u8, u32)>,
+    /// Every story that was told, and how it ended.
+    #[serde(default)]
+    pub(crate) chronik: Vec<crate::schritte::Akte>,
+    /// Whose card lies open: as long as the player reads, nobody runs out of time.
+    #[serde(skip)]
+    pub liest: Option<u32>,
+    /// What one may watch at night, and what there has been: which, in which words, when.
+    #[serde(default)]
+    pub szene: Option<crate::szene::Szene>,
+    #[serde(default)]
+    pub(crate) szenen: Vec<(u8, u8, u32)>,
+    #[serde(default)]
+    pub(crate) letzte_szene: f64,
+    #[serde(default)]
+    pub(crate) schwungrad: crate::szene::Schwungrad,
     #[serde(default)]
     pub(crate) letzter_anlass: f64,
     #[serde(default)]
@@ -253,6 +275,9 @@ pub struct Welt {
     pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
     pub fest: f32,
+    /// The feast that is planned or going on.
+    #[serde(default)]
+    pub feier: Option<crate::fest::Feier>,
     /// Since when the stage stands on the square.
     #[serde(default)]
     pub(crate) buehne: Option<f64>,
@@ -523,6 +548,12 @@ impl Welt {
             vorfall: None,
             ohne_vorfaelle: false,
             vorfaelle: vec![],
+            chronik: vec![],
+            liest: None,
+            szene: None,
+            szenen: vec![],
+            letzte_szene: 0.,
+            schwungrad: Default::default(),
             letzter_anlass: 0.,
             nachtgast: None,
             gegengabe: None,
@@ -541,6 +572,7 @@ impl Welt {
             taten: vec![],
             offen: 1,
             fest: 0.,
+            feier: None,
             buehne: None,
             rang: Rang::Weiler,
             buch: Buch::default(),
@@ -804,7 +836,13 @@ impl Welt {
         {
             self.anlass();
         }
-        self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });
+        // In which words it is told.
+        let nr = match &was {
+            Was::Vorfall(s, _) | Was::Ausgang(s, ..) => self.akte(s.nummer()).map_or(0, |a| a.fassung),
+            Was::Szene(..) => self.szene.as_ref().map_or(0, |s| s.fassung),
+            _ => 0,
+        };
+        self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort, nr });
         if self.meldungen.len() > 60 {
             self.meldungen.pop_front();
         }
@@ -1150,6 +1188,8 @@ impl Welt {
             self.fertige_melden();
             self.ausliefern();
             self.vorfall_sekunde();
+            self.szene_sekunde();
+            self.fest_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();

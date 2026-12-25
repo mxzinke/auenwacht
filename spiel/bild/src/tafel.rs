@@ -83,6 +83,8 @@ pub enum Wunsch {
     Blatt(Option<Blatt>),
     Tempo(f32),
     Hin(Ort),
+    /// There and close, onto a crowd.
+    Nah(Ort),
     Schwenk(Ort),
     Speichern(u32),
     Laden(u32),
@@ -1375,7 +1377,7 @@ impl Tafel {
         });
     }
     fn leiste(&mut self, welt: &Welt, s: Stand2) {
-        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0.;
+        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && welt.feier.is_none();
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
         let st = stempel(|h| {
             (welt.offen, welt.rang as u8, wein, wache, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
@@ -2476,7 +2478,7 @@ impl Werk {
         if let Some(m) = welt.wer(x.mensch) {
             z.add_child(&self.kopfknopf(m, 50., false, &x.name));
         }
-        let mut satz = self.satz(texte::bittet(x.was, x.id), 17, 215.);
+        let mut satz = self.satz(texte::bittet(welt, x.was, x.id, x.mensch), 17, 215.);
         satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
         z.add_child(&satz);
         v.add_child(&z);

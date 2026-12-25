@@ -946,6 +946,7 @@ impl Leute {
             let sucht = welt.vorfall.as_ref().is_some_and(|v| {
                 v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
             });
+            let sucht = sucht || welt.szene.as_ref().is_some_and(|s| s.nr == regeln::szene::LATERNE && s.mensch == m.id);
             let licht = nacht > 0.02 && (wacht != Wacht::Keine || sucht);
             let paar = m.haltung == Haltung::Umarmen
                 && m.wer != Wer::Kind

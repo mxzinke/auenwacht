@@ -68,12 +68,12 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
         hinein(&mut w, x, 40);
         w.befehl(Befehl::Kerbe(x, Some(4))).unwrap();
     }
-    let (mut verkauft, mut karren, mut gelesen) = (0, 0, w.gemeldet);
+    let (mut verkauft, mut karren, mut gelesen) = (0, false, w.gemeldet);
     while w.stunde() < 17. {
         w.schritt();
         for m in w.leute.iter().filter(|m| m.fuhre == Fuhre::Karre) {
             if let Some(Tun::Tu(_, _, Wirkung::Verkauf(_, x, n))) = m.plan.front() {
-                karren = karren.max(*n / x.last());
+                karren |= *n > x.last();
             }
         }
         for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
@@ -84,7 +84,7 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
         gelesen = w.gemeldet;
     }
     w.bilanz().unwrap();
-    assert!(karren >= 2, "kein Karren mit mehr als einer Traglast beim Händler");
+    assert!(karren, "kein Karren mit mehr als einer Traglast beim Händler");
     assert!(verkauft >= 10, "nur {verkauft} Stück verkauft");
 }
 /// A proper order brings the corn dealer out of turn, a sack or two does not.

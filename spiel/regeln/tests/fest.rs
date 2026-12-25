@@ -1,0 +1,125 @@
+//! A feast is something to look at: who comes, what stands there, and when everybody is home again.
+use regeln::fest::Anlass;
+use regeln::vorfall::Sache;
+use regeln::{welt::Was, *};
+
+fn tag_und(w: &mut Welt, tag: u32, h: f32) {
+    w.zeit = (tag as f32 * TAG + h / 24. * TAG) as f64;
+}
+/// One evening from half past four to one in the night. Every line: hour, guests, those who could come, who dances, whether it goes on.
+fn abend(w: &mut Welt) -> Vec<(f32, usize, usize, usize, bool)> {
+    let mut v = vec![];
+    for i in 0..(8.5 / 24. * TAG / SCHRITT) as usize {
+        w.schritt();
+        if i % 110 == 0 {
+            let (da, alle) = w.festgaeste();
+            let tanzt = w.leute.iter().filter(|m| m.haltung == Haltung::Tanzen).count();
+            v.push((w.stunde(), da, alle, tanzt, w.feiert().is_some()));
+        }
+    }
+    v
+}
+fn pruefe(v: &[(f32, usize, usize, usize, bool)], wo: &str) {
+    let zeilen: Vec<String> = v.iter().step_by(2).map(|x| format!("{:.1}: {}/{} {}", x.0, x.1, x.2, x.3)).collect();
+    println!("{wo}: {}", zeilen.join(" · "));
+    let voll = v.iter().filter(|x| (18.2..21.).contains(&x.0));
+    let (n, da) = (voll.clone().count(), voll.filter(|x| x.1 * 10 >= x.2 * 6).count());
+    assert!(n > 5 && da * 10 >= n * 9, "{wo}: der Platz ist leer");
+    assert!(v.iter().any(|x| x.3 >= 6), "{wo}: niemand tanzt");
+}
+fn alle_daheim(w: &Welt, wo: &str) {
+    let draussen = w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none() && !m.krank).count();
+    assert!(w.feiert().is_none() && draussen * 5 <= w.einwohner(), "{wo}: um {:.1} sind noch {draussen} draußen", w.stunde());
+}
+#[test]
+fn zum_fest_kommt_das_dorf_und_geht_wieder_heim() {
+    // Spring, summer, autumn, winter; in every season another valley.
+    std::thread::scope(|s| {
+        for (saat, tag) in [(1, 1), (2, 5), (3, 9), (4, 13)] {
+            s.spawn(move || {
+                let mut w = Welt::neu(saat);
+                w.ohne_vorfaelle = true;
+                tag_und(&mut w, tag, 14.);
+                while w.stunde() < 16.5 {
+                    w.schritt();
+                }
+                w.feste(Anlass::Rang);
+                assert!(w.feiert().is_none(), "vor fünf feiert keiner");
+                let v = abend(&mut w);
+                let wo = format!("Saat {saat}, Tag {tag}");
+                pruefe(&v, &wo);
+                alle_daheim(&w, &wo);
+                w.bilanz().unwrap();
+            });
+        }
+    });
+}
+#[test]
+fn geheiratet_wird_vor_allen_leuten() {
+    std::thread::scope(|s| {
+        for saat in 1..=4 {
+            s.spawn(move || {
+                let mut w = Welt::neu(saat);
+                w.ohne_vorfaelle = true;
+                w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+                if saat > 2 {
+                    w.bauten.retain(|b| b.art != Art::Marktplatz);
+                }
+                while w.stunde() < 14. {
+                    w.schritt();
+                }
+                // A son who has grown up in one family, a daughter in another.
+                let mut haus = vec![];
+                for m in w.leute.iter_mut().filter(|m| m.wer == Wer::Kind) {
+                    if haus.len() < 2 && !haus.contains(&m.haushalt) {
+                        haus.push(m.haushalt);
+                        m.wer = if haus.len() == 1 { Wer::Mann } else { Wer::Frau };
+                    }
+                }
+                w.bauten[0].lager[Ware::Bier] += 6;
+                w.buch.rein[Ware::Bier as usize] += 6;
+                while !w.beginne(Sache::Hochzeit) {
+                    w.schritt();
+                    assert!(w.stunde() < 16.);
+                }
+                let v = w.vorfall.clone().unwrap();
+                while w.vorfall_offen().is_none() {
+                    w.schritt();
+                }
+                assert!(w.stunde() < 17., "erst um {} gefragt", w.stunde());
+                w.befehl(Befehl::Entscheide(0)).unwrap();
+                let (a, b) = (v.mensch, v.zweiter.unwrap());
+                let mut getraut = None;
+                while getraut.is_none() && w.stunde() < 22. {
+                    let n = w.gemeldet;
+                    w.schritt();
+                    if w.gemeldet > n && w.meldungen.iter().rev().take((w.gemeldet - n) as usize).any(|m| matches!(m.was, Was::Ausgang(Sache::Hochzeit, _, 1))) {
+                        getraut = Some(w.stunde());
+                    }
+                }
+                let h = getraut.expect("keine Trauung");
+                let mitte = w.feiert().unwrap().ort;
+                let (da, alle) = w.festgaeste();
+                println!("Saat {saat}: Trauung um {h:.1} vor {da} von {alle}");
+                assert!((17.2..20.5).contains(&h) && da * 2 > alle, "Saat {saat}: um {h} schauen {da} von {alle} zu");
+                for id in [a, b] {
+                    assert!(abstand(w.wer(id).unwrap().ort, mitte) < 1.2);
+                }
+                assert_eq!(w.wer(a).unwrap().haushalt, w.wer(b).unwrap().haushalt);
+                let (mut arm, mut tanz) = (false, 0);
+                for _ in 0..600 {
+                    w.schritt();
+                    let [x, y] = [a, b].map(|i| w.wer(i).unwrap());
+                    arm |= x.haltung == Haltung::Umarmen && y.haltung == Haltung::Umarmen;
+                    tanz += (x.haltung == Haltung::Tanzen && y.haltung == Haltung::Tanzen) as u32;
+                }
+                assert!(arm && tanz > 200, "Saat {saat}: Umarmung {arm}, Tanz {tanz}");
+                while w.stunde() > 12. {
+                    w.schritt();
+                }
+                alle_daheim(&w, &format!("Saat {saat}"));
+                w.bilanz().unwrap();
+            });
+        }
+    });
+}

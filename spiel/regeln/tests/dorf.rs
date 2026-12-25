@@ -116,6 +116,8 @@ fn alles_ist_baubar() {
 #[test]
 fn wehrlose_laufen_weg() {
     let mut w = Welt::neu(3);
+    // A story may call away the very one this is about.
+    w.ohne_vorfaelle = true;
     while w.stunde() < 10. {
         w.schritt();
     }
@@ -447,6 +449,8 @@ fn im_steingrund_ist_auch_die_zweite_ader_erreichbar() {
 }
 fn pruefe_stollen(saat: u64, nr: usize) {
     let mut w = Welt::neu(saat);
+    // A story may call away the very one this is about.
+    w.ohne_vorfaelle = true;
     w.offen = wunsch::REIHE.len() - 1;
     let a = w.adern[nr].ort;
     assert!(w.land.gebiete[w.land.gebiet(a)].eigen);
@@ -526,6 +530,8 @@ fn der_schmied_zaehlt_jede_waffe_nur_einmal() {
 #[test]
 fn im_kahlen_wald_hilft_der_stamm_aus_dem_lager() {
     let mut w = Welt::neu(3);
+    // A story may call away the very one this is about.
+    w.ohne_vorfaelle = true;
     w.land.baeume.clear();
     w.stelle_hin(Art::Holzfaeller, [-22., 12.], 0.);
     schritte(&mut w, 400., false);
@@ -539,6 +545,8 @@ fn im_kahlen_wald_hilft_der_stamm_aus_dem_lager() {
 #[test]
 fn auch_der_zweite_turm_bekommt_waffen() {
     let mut w = Welt::neu(2);
+    // A story may call away the very one this is about.
+    w.ohne_vorfaelle = true;
     let links = w.stelle_hin(Art::Wachturm, [-24., -4.], 0.);
     let rechts = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
     let schmiede = w.stelle_hin(Art::Schmiede, [22., -4.], 0.);
