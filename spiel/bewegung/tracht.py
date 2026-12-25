@@ -300,9 +300,9 @@ def zipfel(pos, normal, index, g):
     normal[g[ok]] = s[ok] / l[ok, None]
 
 
-def ankleiden(art, tracht, pos, x, y, z, teil, ton, mitte):
+def ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte):
     """A broad sash instead of the belt, and boots up to the calf."""
-    mass = {"mann": 1.0, "frau": 0.89, "kind": 0.665}[art]
+    mass, pos = {"mann": 1.0, "frau": 0.89, "kind": 0.665}[art], daten["POSITION"]
     if tracht.get("schaerpe"):
         # It lies on whatever is worn beneath, all the way round.
         g = np.flatnonzero(teil == 3)
@@ -316,6 +316,11 @@ def ankleiden(art, tracht, pos, x, y, z, teil, ton, mitte):
             a = weite[nah].max() if nah.any() else weite[np.argsort(abs((wo - w + np.pi) % (2 * np.pi) - np.pi))[:6]].max()
             a += (0.012 if art == "frau" else 0.007) * mass
             pos[k, 0], pos[k, 2] = np.sin(w) * a, m[1] + np.cos(w) * a
+            # It bends with the cloth below, or it would stand off from a bowed back.
+            nah = np.flatnonzero(rumpf)[np.argsort(np.linalg.norm(r - pos[k], axis=1))[:5]]
+            anteil = np.bincount(daten["JOINTS_0"][nah].ravel(), daten["WEIGHTS_0"][nah].ravel().astype(float), 40)
+            j = np.argsort(-anteil)[:4]
+            daten["JOINTS_0"][k], daten["WEIGHTS_0"][k] = j, anteil[j] / anteil[j].sum() * daten["WEIGHTS_0"][k].sum()
     if tracht.get("weit_hose"):
         # The waistcoat hangs over the hips like a short skirt.
         s = teil == 23
@@ -360,7 +365,7 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     kopf=tracht["n"]
     f = daten["COLOR_0"].copy()
     mitte = 0.907 if frau else 1.005
-    ankleiden(art, tracht, daten["POSITION"], x, y, z, teil, ton, mitte)
+    ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte)
     muster = 4
     if "schnitt" in tracht:
         muster, stoff, saum, arm, hut = tracht["schnitt"]
