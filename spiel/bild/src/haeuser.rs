@@ -1049,6 +1049,10 @@ impl Waren {
                         // Inside the wall, beside the way from the gate.
                         p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
                     }
+                    if w == Ware::Stamm && b.wehr.is_none() && b.art != Art::Burg {
+                        // Longer than its place: past the corner is room, over the boards is none.
+                        p[0] += 0.6 * b.reihe();
+                    }
                     plaetze.push((p, 0.));
                     stelle += 1;
                 }
@@ -1080,13 +1084,15 @@ impl Waren {
         for d in &welt.dinge {
             for i in 0..(d.menge as usize).min(6) {
                 let q = in_reihe(d.ware, i);
-                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), d.dreh) * q, true));
+                // A felled trunk lies the way it fell.
+                let dreh = if d.ware == Ware::Stamm { d.dreh + std::f32::consts::FRAC_PI_2 } else { d.dreh };
+                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), dreh) * q, true));
             }
         }
         if let Some((ort, w, n)) = auftrag {
             let dreh = welt.bauten[0].dreh;
             for k in 0..n.div_ceil(6) {
-                let x = (k as f32 % 3. - 1.) * 1.5;
+                let x = (k as f32 % 3. - 1.) * if w == Ware::Stamm { 2.7 } else { 1.5 };
                 let o = [ort[0] + x * dreh.cos() - (k / 3) as f32 * 1.4 * dreh.sin(), ort[1] - x * dreh.sin() - (k / 3) as f32 * 1.4 * dreh.cos()];
                 for i in 0..(n - 6 * k).min(6) {
                     orte[w as usize].push((lage(o, welt.land.y(o), dreh) * in_reihe(w, i), true));
@@ -1223,13 +1229,14 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
             } else {
                 (2, 0)
             };
-            (0., 0.14 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
+            // Modelled for the shoulder: along z and held behind its middle. In a pile it lies across, like the boards.
+            (-0.29, 0.26 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
         _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
     };
-    let dreh = Basis::from_axis_angle(Vector3::UP, schief);
+    let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });
     // The fish basket hangs by its handle, not by its middle.
     let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
     Transform3D::new(dreh, Vector3::new(x, y, z) - griff)

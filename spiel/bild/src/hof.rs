@@ -569,11 +569,8 @@ impl Hoefe {
                 let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
                 let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
                 for i in 0..n {
-                    // Long goods lie along the cart; the trunk is modelled along its length already.
+                    // Long goods lie along the cart.
                     let mut q = laengs * in_reihe(traegt.unwrap().0, i as usize);
-                    if ware == Some(regeln::Ware::Stamm) {
-                        q = q * laengs.affine_inverse() * Transform3D::new(Basis::IDENTITY, Vector3::new(0., 0.12, 0.29));
-                    }
                     let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
                     q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
                     k.ladung.set_instance_transform(i, q);
