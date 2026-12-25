@@ -4,6 +4,8 @@ use godot::global::{MouseButton, MouseButtonMask};
 use godot::prelude::*;
 use regeln::{Ort, Welt};
 
+/// From here a whole town fits into the picture with its wall.
+pub const WEIT: f32 = 195.;
 #[derive(Clone, Copy)]
 pub struct Blick {
     pub x: f32,
@@ -40,7 +42,7 @@ impl Kamera {
         let mut k = Camera3D::new_alloc();
         k.set_fov(36.);
         k.set_near(0.3);
-        k.set_far(420.);
+        k.set_far(560.);
         // Far things soften, as in a model village.
         let mut linse = godot::classes::CameraAttributesPractical::new_gd();
         linse.set_dof_blur_far_enabled(true);
@@ -81,7 +83,7 @@ impl Kamera {
     pub fn erinnere(&mut self, zeile: &str) {
         let z: Vec<f32> = zeile.split(' ').filter_map(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
         if let [x, y, weit, dreh, neig] = z[..] {
-            self.soll = Blick { x: x.clamp(-112., 112.), z: y.clamp(-112., 112.), weit: weit.clamp(5., 120.), dreh, neig: neig.clamp(0.2, 1.35) };
+            self.soll = Blick { x: x.clamp(-112., 112.), z: y.clamp(-112., 112.), weit: weit.clamp(5., WEIT), dreh, neig: neig.clamp(0.2, 1.35) };
         }
     }
     /// The whole castle, seen from before its gate.
@@ -103,7 +105,7 @@ impl Kamera {
     }
     pub fn zoomen(&mut self, f: f32, unter: Option<Vector3>) {
         let alt = self.soll.weit;
-        self.soll.weit = (alt * f).clamp(5., 120.);
+        self.soll.weit = (alt * f).clamp(5., WEIT);
         // Towards the place under the mouse.
         if let Some(p) = unter {
             let k = 1. - self.soll.weit / alt;

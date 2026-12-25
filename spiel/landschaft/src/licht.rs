@@ -19,6 +19,7 @@ pub struct Licht {
     pub niederschlag: f32,
     /// How far the shadows reach.
     weit: f32,
+    hoehe: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
     pub richtung: Vector3,
@@ -132,7 +133,7 @@ impl Licht {
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
         eltern.add_child(&bild);
-        let mut s = Self { ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -164,9 +165,11 @@ impl Licht {
             self.weit = weit;
             self.licht.set_param(Param::SHADOW_MAX_DISTANCE, weit);
         }
-        if self.zeit == Some(welt.zeit) {
+        // In a pause the haze still follows whoever rises.
+        if self.zeit == Some(welt.zeit) && (hoehe - self.hoehe).abs() < 0.5 {
             return;
         }
+        self.hoehe = hoehe;
         self.zeit = Some(welt.zeit);
         let (auf, ab) = welt.sonne();
         let h = welt.stunde();
@@ -211,7 +214,7 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., probe("sg", 0.84), probe("sb", 0.56)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.87), probe("sb", 0.64)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
@@ -232,7 +235,7 @@ impl Licht {
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
         luft.set_adjustment_saturation(probe("sat", 0.86).lerp(1.1, 1. - tag));
-        luft.set_adjustment_contrast(probe("kon", 1.08).lerp(1.02, 1. - tag));
+        luft.set_adjustment_contrast(probe("kon", 1.12).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.
         let grau = licht.dot(v(0.3, 0.55, 0.15));
@@ -251,7 +254,7 @@ impl Licht {
         }
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        luft.set_tonemap_exposure(probe("bel", 1.05).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
+        luft.set_tonemap_exposure(probe("bel", 1.15).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
         luft.set_ssao_intensity(probe("ssao", 2.2));
         luft.set_glow_intensity(probe("gi", 0.5));
         luft.set_glow_bloom(probe("gl", 0.18));
@@ -267,8 +270,10 @@ impl Licht {
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
-        luft.set_fog_depth_begin(96. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53);
-        luft.set_fog_depth_end(560. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6);
+        // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
+        let fern = (hoehe - 70.).max(0.);
+        luft.set_fog_depth_begin(96. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53 + fern * 1.15);
+        luft.set_fog_depth_end(560. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6 + fern * 1.6);
         luft.set_fog_depth_curve(1.05 - w.nebel * 0.30);
         luft.set_fog_density(0.88);
         luft.set_fog_sky_affect(0.25 + 0.7 * w.nebel);
@@ -292,9 +297,9 @@ fn tonung(g: &mut Gd<godot::classes::Gradient>, tag: f32) {
     g.set_colors(&PackedColorArray::from([
         c([0., 0.002, 0.012], [0.03, 0.034, 0.052]),
         c([0.125, 0.127, 0.145], [0.208, 0.208, 0.222]),
-        c([0.455, 0.434, 0.398], [0.525, 0.505, 0.472]),
-        c([0.815, 0.778, 0.7], [0.838, 0.808, 0.738]),
-        c([0.985, 0.955, 0.895], [1., 0.985, 0.94]),
+        c([0.460, 0.443, 0.411], [0.525, 0.505, 0.472]),
+        c([0.832, 0.802, 0.734], [0.838, 0.808, 0.738]),
+        c([1., 0.978, 0.93], [1., 0.985, 0.94]),
     ]));
 }
 

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords, unshaded, cull_disabled;
+render_mode world_vertex_coords, unshaded, cull_disabled, alpha_to_coverage;
 #include "baum.gdshaderinc"
 
 // Bare branches from afar: lit as a whole, without the depth of leaves.
@@ -15,4 +15,6 @@ void fragment() {
     ALBEDO=mond(farbe.rgb)*einfall;
     ALPHA=farbe.a*maske(FRAGCOORD.xy);
     ALPHA_SCISSOR_THRESHOLD=.39;
+    ALPHA_ANTIALIASING_EDGE=.30;
+    ALPHA_TEXTURE_COORDINATE=UV*1024.;
 }
