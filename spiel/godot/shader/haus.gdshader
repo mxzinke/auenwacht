@@ -120,7 +120,8 @@ void fragment() {
 			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
 		}
 	} else if (weiss>.001 && schnee<.98) {
-		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r;
+		// Turf whitens with the meadow around it, wood and stone later.
+		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r+(uv.z==7. && COLOR.g>COLOR.r ? .22 : 0.);
 		weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
