@@ -673,7 +673,6 @@ fn passe(ecke: &mut Gd<Control>, rolle: &mut (Gd<ScrollContainer>, Gd<Control>),
 /// A sheet hangs from the common edge, in the middle as long as the little map stays free. Without an edge it floats.
 fn lege(ecke: &mut Gd<Control>, bild: Vector2, oben: Option<f32>) {
     let g = ecke.get_combined_minimum_size();
-    if Engine::singleton().get_process_frames() % 60 < 1 { godot_print!("SPUR BREIT {} {g} {:?}", SCHRIFT.get(), oben); }
     let x = (bild.x - ECKKARTE - (bild.x + g.x) / 2.).min(0.).max((g.x - bild.x) / 2. + LUFT);
     let mitte = (bild.y - g.y) / 2.;
     // What is taller than the room between the bars moves up; a hair does not count.
@@ -3295,7 +3294,7 @@ impl Werk {
     fn warenplatz(&self, welt: &Welt, w: Ware) -> Gd<PanelContainer> {
         let mut r = self.rahmen("sprechblase", 9.);
         let mut s = self.stapel(5);
-        let mut z = self.zeile(8);
+        let mut z = self.zeile(5);
         let mut wo = self.zeile(8);
         let [n, haus] = welt.gezaehlt(w);
         let wo_es_liegt = if haus > 0 { format!("\n{n} im Lager, {haus} in den Häusern.") } else { String::new() };
@@ -3303,7 +3302,7 @@ impl Werk {
         wo.add_child(&self.bild(ware(w), 46., ""));
         let mut v = self.stapel(1);
         v.add_child(&self.text(&(n + haus).to_string(), 26, false));
-        v.add_child(&self.balken(n as f32 / welt.ziel(w).max(1) as f32, 70., 10., if n * 4 < welt.ziel(w) { Color::from_rgb(1.6, 0.6, 0.45) } else { WEISS }));
+        v.add_child(&self.balken(n as f32 / welt.ziel(w).max(1) as f32, if welt.bestellt[w as usize] > 0 { 40. } else { 60. }, 10., if n * 4 < welt.ziel(w) { Color::from_rgb(1.6, 0.6, 0.45) } else { WEISS }));
         wo.add_child(&v);
         self.fuehrt(&mut wo, w);
         z.add_child(&wo);
@@ -3722,9 +3721,10 @@ impl Werk {
     }
     /// Left what belongs to this village, right what belongs to this machine.
     fn menue(&self, welt: &Welt, s: Stand2) -> Gd<HBoxContainer> {
-        let breit = (380. * SCHRIFT.get()).round();
+        // As wide as every other sheet, in any size of letters.
+        let breit = (BLATTBREITE - 28.) / 2.;
         let halb = (breit - 8.) / 2.;
-        let mut beide = self.zeile(28);
+        let mut beide = self.zeile(24);
         let mut v = self.stapel(12);
         v.set_custom_minimum_size(Vector2::new(breit, 0.));
         // What the place is called: typed, or thrown with a die.
