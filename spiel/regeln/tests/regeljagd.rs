@@ -245,6 +245,34 @@ fn im_gedraenge_geht_niemand_durch_die_wand() {
     assert!(da > ids.len() / 2, "only {da} of {} got past", ids.len());
 }
 
+/// The crowd has squeezed one over the corner of a house: along the wall one gets out again, not through the parlour.
+#[test]
+fn wer_an_die_hauswand_gedrueckt_wird_kommt_wieder_heraus() {
+    let mut w = Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen) = (true, 10);
+    let o = platz(&w, Art::Wohnhaus);
+    let haus = w.stelle_hin(Art::Wohnhaus, o, 0.);
+    lauf(&mut w, 1.);
+    let [breit, _] = w.bau(haus).unwrap().mass();
+    // Along the side of the house, one of them a good step inside, the others beside and before him.
+    let x = o[0] + breit / 2.;
+    let ids: Vec<u32> = w.dorf().filter(|m| m.wer != leute::Wer::Kind).map(|m| m.id).take(4).collect();
+    for (k, &id) in ids.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.drin, m.hoch, m.traegt) = (None, 0., None);
+        m.ort = [[x - 1.1, o[1] - 3.], [x - 0.3, o[1] - 3.2], [x - 0.3, o[1] - 2.2], [x - 0.3, o[1] - 1.2]][k];
+        m.plan = [Tun::Geh([x + 1.6, o[1] + 9.])].into();
+        m.pfad = vec![[x + 1.6, o[1] + 9.]];
+        m.rest = 20.;
+    }
+    let mut tief = 0;
+    for _ in 0..80 {
+        w.schritt();
+        tief += w.bau(haus).unwrap().drin(w.wer(ids[0]).unwrap().ort, -0.15) as u32;
+    }
+    assert!(tief < 15, "{tief} of 80 steps inside the house");
+}
+
 #[test]
 fn was_an_einem_verschwundenen_haus_lehnt_laesst_sich_nicht_behalten() {
     let mut w = Welt::neu(1);

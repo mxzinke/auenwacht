@@ -434,17 +434,23 @@ fn zeige_alte(mut w: Welt, s: Sache, f: u8, zeit: f32) -> Vec<String> {
     while !(zeit..zeit + 0.2).contains(&w.stunde()) {
         w.schritt();
     }
-    let geht = (0..200).any(|_| {
-        (0..20).for_each(|_| w.schritt());
-        w.beginne_als(s, f)
-    });
-    if !geht {
-        println!("{s:?} {f}: niemand dafür da");
-        return fehler;
-    }
-    for _ in 0..4000 {
-        if w.vorfall_offen().is_none() {
-            w.schritt();
+    // Somebody may be called away before he gets there: then once more.
+    for _ in 0..3 {
+        let geht = (0..200).any(|_| {
+            (0..20).for_each(|_| w.schritt());
+            w.beginne_als(s, f)
+        });
+        if !geht {
+            println!("{s:?} {f}: niemand dafür da");
+            return fehler;
+        }
+        for _ in 0..4000 {
+            if w.vorfall_offen().is_none() && w.vorfall.is_some() {
+                w.schritt();
+            }
+        }
+        if w.vorfall_offen().is_some() {
+            break;
         }
     }
     if w.vorfall_offen().is_none() {

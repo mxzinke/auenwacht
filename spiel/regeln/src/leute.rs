@@ -1022,6 +1022,12 @@ impl Welt {
                 m.pfad.clear();
                 return false;
             }
+            // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
+            let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
+            let p = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort).filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
+                let l = abstand(o, m.ort).max(0.01);
+                [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
+            });
             m.ort = weg.an_den_brettern(m.ort, p);
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.
             let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
