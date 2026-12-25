@@ -610,10 +610,10 @@ impl Welt {
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
         let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
-        nah(crate::markt::STRASSE).unwrap_or([0., 40.])
+        nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
-        crate::markt::STRASSE
+        self.einfahrt.unwrap_or(crate::markt::STRASSE)
     }
     /// Whoever moves from the hall into a house of their own takes the supper along.
     fn umzug(&mut self, h: u32) {

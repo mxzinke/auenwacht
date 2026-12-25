@@ -290,6 +290,9 @@ pub struct Welt {
     /// Counts the changes of old saves.
     #[serde(default)]
     pub(crate) fassung: u8,
+    /// Where strangers come from, if an old wall runs round the end of the road.
+    #[serde(default)]
+    pub(crate) einfahrt: Option<Ort>,
     #[serde(skip)]
     pub ring: crate::ring::Ring,
     /// Where a wall could go, until the next house changes that.
@@ -554,6 +557,7 @@ impl Welt {
             wehrziel: 0,
             wehr_frei: false,
             fassung: 1,
+            einfahrt: None,
             ring: Default::default(),
             grund: Default::default(),
             karte: Karte::default(),
@@ -717,6 +721,7 @@ impl Welt {
             w.alte_plaetze();
             w.nach_dem_laden();
         }
+        w.alte_einfahrt();
         Ok(w)
     }
     /// Stages from before anybody asked for water under them: each moves out along its own line, with whoever stands on it.
