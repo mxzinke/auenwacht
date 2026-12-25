@@ -181,12 +181,12 @@ def stuecke(art, basis):
         yield stueck(f"{art}{i}", "leib", unten, i, vorn + i, ton=ton, schnitt=schnitt, farbton=farbton, bauch=bauch, schulter=schulter, ganz=ganz,
                      unten=unten_, schuerze=SCHUERZE.get(i), weit_hose=hose, schaerpe=schaerpe, hemd=hemd, stiefel=art != "frau" and (hose or i % 2 == 0))
         # "k" is the head from the portrait, "b" the same one with the hat left at home.
-        for name, h, f in [("k", teil, farbton), ("b", "", ""), ("h", "helm", ""), ("o", "coif", "")]:
-            # "h" leaves room for a hat, "o" for a hood. Both bring no cloth themselves.
-            offen = name in "ho"
+        for name, h, f in [("k", teil, farbton), ("b", "", ""), ("h", "helm" if art == "mann" else "kerchief", ""), ("c", "cap", ""), ("o", "coif", "")]:
+            # "h" leaves room for a hat, "c" for a flat cap, "o" for a hood. They bring no cloth themselves.
+            offen = name in "hco"
             if name == "b" and not teil:
                 continue
-            if offen and art == "kind" and name == "h":
+            if name == "h" and art == "kind" or name == "c" and art != "mann":
                 continue
             t = oben + haar(h, i) + bart(i) + ([h] if h else [])
             yield stueck(f"{art}_{name}{i}", "kopf", t, i, vorn + i, ton=ton, farbton=f, ohne=h if offen else "", weit=h == "hood")

@@ -483,7 +483,10 @@ impl Leute {
             None
         };
         let kopf = match &hut {
-            Some((_, haube)) => format!("{art}_{}{i}", if *haube { "o" } else { "h" }),
+            Some((_, true)) => format!("{art}_o{i}"),
+            // The flat cap sits lower on the skull than any hat.
+            Some(_) if m.wer != Wer::Frau && matches!(t.kleid, "fischer" | "mueller" | "schuerfer" | "sieder" | "steinhauer") => format!("{art}_c{i}"),
+            Some(_) => format!("{art}_h{i}"),
             // Some leave the hat at home. Below it is the hair from the portrait.
             None if m.id.wrapping_mul(2654435761) >> 24 < if kind { 160 } else { 110 } && da(&format!("{art}_b{i}")) => format!("{art}_b{i}"),
             None => format!("{art}_k{i}"),
@@ -548,7 +551,7 @@ impl Leute {
             gestell.add_child(&x);
             x.set_skeleton_path("..");
             x.set_instance_shader_parameter("person", &((m.id % 97) as f32).to_variant());
-            if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_o") {
+            if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_c") || name.contains("_o") {
                 x.add_to_group("kopf");
             }
             stufen.netze[l].push(x.clone());

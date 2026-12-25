@@ -370,8 +370,8 @@ class Figur:
                         gelenk = np.vstack([gelenk, np.tile(np.array([wade, 0, 0, 0], np.uint8), (len(wk), 1))])
                         w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(wk), 1))])
                         farbe, teil = np.append(farbe, np.full(len(wk), 6, np.uint8)), np.append(teil, np.full(len(wk), nummer_von("shoes"), np.uint8))
-                if art == "frau" and nur != "leib" and "hair" in tracht["teile"] and "gesicht" in tracht and tracht["person"] in DUTT and not rolle:
-                    # The bun: a small knot of hair at the back of the crown.
+                if art == "frau" and nur != "leib" and "hair" in tracht["teile"] and "gesicht" in tracht and tracht["person"] in DUTT and not rolle and not {"cap", "straw", "helm", "felt", "kerchief"}.intersection(tracht["teile"]):
+                    # The bun: a small knot of hair at the back of the crown. Whoever ties a cloth over it lets it down.
                     haar = p[teil == nummer_von("hair")]
                     m = np.array([0, haar[:, 1].max() - 0.014, haar[:, 2].min() + 0.012])
                     reihen, ecken = (6, 10) if stufe == 0 else (4, 7)
