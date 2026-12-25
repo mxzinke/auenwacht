@@ -24,7 +24,7 @@
     "hund_gehen": {
       "dauer": 0.81,
       "schleife": true,
-      "tempo": 0.75257,
+      "tempo": 0.7522,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -44,7 +44,7 @@
     "hund_rennen": {
       "dauer": 0.46,
       "schleife": true,
-      "tempo": 3.26424,
+      "tempo": 3.26261,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -164,7 +164,7 @@
     "katze_gehen": {
       "dauer": 0.78,
       "schleife": true,
-      "tempo": 0.37596,
+      "tempo": 0.37662,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -244,7 +244,7 @@
     "schaf_gehen": {
       "dauer": 1.08,
       "schleife": true,
-      "tempo": 0.76192,
+      "tempo": 0.76185,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -324,15 +324,15 @@
     "ochse_gehen": {
       "dauer": 1.45,
       "schleife": true,
-      "tempo": 0.93719,
+      "tempo": 0.93681,
       "treffer": [],
       "geraet": "joch",
       "hand": "schulter",
       "knochen": "ochse_neck1",
       "ort": [
         0,
-        0.234,
-        0.019
+        0.341,
+        0.062
       ],
       "drehung": [
         0,
@@ -384,7 +384,7 @@
     "schwein_gehen": {
       "dauer": 0.89,
       "schleife": true,
-      "tempo": 0.63977,
+      "tempo": 0.64027,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -504,7 +504,7 @@
     "reh_fliehen": {
       "dauer": 0.526,
       "schleife": true,
-      "tempo": 4.55907,
+      "tempo": 4.55675,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -524,7 +524,7 @@
     "reh_gehen": {
       "dauer": 0.89,
       "schleife": true,
-      "tempo": 1.28578,
+      "tempo": 1.28512,
       "treffer": [],
       "geraet": "",
       "hand": "",

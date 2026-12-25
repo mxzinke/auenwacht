@@ -97,7 +97,13 @@ Der Importtest misst die Übergänge auch ohne Argumente. Mit den optionalen Nam
 
 Die Namen der acht Gestelle entsprechen dem Präfix der Clips in `tiere.json`. Je Tier gibt es die Stufen `_0`, `_1`, `_2` ohne Trachtenziffer. Für die Nahprobe kann man die Stufe mit `FIGUR=_1` wählen. Das Joch bei `ochse_gehen` hängt am Halsknochen. Die Tiere nutzen dieselben Ortsachsen und Temporegeln wie die Leute. `kraehe_auffliegen` startet auf der Sitzfläche und endet mit der ersten Pose von `kraehe_fliegen`. Der Höhengewinn von 0,716 m steckt in der Bewegung. Eine zusätzliche Flughöhe setzt die Spielszene.
 
-`vorlage/tiere.npz` enthält die sechs eigenen Vierbeiner aus den Auenwacht-Paketen hof, klein und wild einschließlich der Stufen, Bindeposen und Gewichte. Die Atlanten sind aus den zugehörigen WebP-Dateien übernommen. Der frühere Maskenkanal der Normalbilder ist für Godot auf Blau gesetzt. Das Reh trägt kein Hirschgeweih. Die Bewegungen der Vierbeiner folgen dem früheren Auenwacht-Gestell mit Stützphase, Gelenklösung und Vorwärtskinematik. Huhn und Krähe entstehen aus eigenen geometrischen Formen. Die Neuerzeugung verwendet ausschließlich die Quellen in diesem Verzeichnis und die oben genannten Python-Pakete.
+Die Tiere entstehen ganz in diesem Verzeichnis. `tierwesen.py` beschreibt Knochen, Körper, Kopf, Ohren, Hörner und Federn je Art und malt Fell, Wolle und Gefieder. `tierform.py` macht daraus drei Stufen (nah höchstens 6000 Dreiecke, dann rund 1500 und 300) mit Gewichten und backt Farbe und Relief, `tierkern.py` rechnet die Abstände. Dazu kommen Lamm, Ferkel, Küken, Hahn und Rehbock am selben Skelett.
+
+- `./tierwesen.sh schaf hund` formt und malt einzelne Arten neu, ohne Namen setzt es nur `vorlage/tiere.npz` und die drei Bögen `hof`, `klein` und `wild` (je 2048 × 1024) zusammen. `ENTWURF=1` rechnet nur die nahe Stufe mit halber Farbdichte, `ALLEIN=1` lässt das Zusammensetzen weg.
+- `./tiere.sh` rechnet `tiere.glb` und alle Bewegungen neu und prüft sie, das dauert Sekunden.
+- `./tierblatt.sh BILD.jpg SPALTEN BREITE HÖHE schaf_gehen:0.25:90:3 …` zeigt Tier, Zeitpunkt, Drehung und Abstand nebeneinander, mit dem Shader des Spiels.
+
+Im Bild trennt Alpha das Fell (nimmt die Farbe `fell` an) von der Zeichnung (nimmt `zeichnung` an), so hat jedes Tier seine eigene Farbe. `COLOR_0` markiert die Augen, sie blinzeln und spiegeln im Shader `fell.gdshader`. Vorderbeine und Rumpf bleiben in jedem Gang im Gelenk: Schulterblatt und Ferse gehen mit, und der Rumpf senkt sich nur so weit wie nötig. Beim Weiden sucht `Vierbeiner` die Halsbeuge, mit der die Schnauze den Boden erreicht.
 
 ## Nachtwache, Markt und Fest
 
