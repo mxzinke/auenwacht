@@ -317,21 +317,19 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
     let suche = || ("knopf", "suche".to_string());
     if welt.nur_kinder_da() {
         let (text, ort) = match welt.muhme.as_ref().and_then(|a| welt.wer(a.mensch)) {
-            Some(m) => (format!("{} ist da. Sie hat Mützen dabei, für jedes Kind eine. Ich trag das Gepäck.", m.name), m.ort),
+            Some(m) if welt.muhme.as_ref().is_some_and(|a| a.gehen) => (format!("Sie gehen jetzt. {} hält eine kleine Hand ganz fest. Winken wir ihnen.", m.name), m.ort),
+            Some(m) => (format!("{} ist auf dem Weg zu den Kindern. Sie hat Mützen dabei, für jedes eine. Mir hat sie auch eine gegeben.", m.name), m.ort),
             None => ("Es sind nur noch die Kinder da. Ich hab ihrer Muhme geschrieben, morgen früh kommt sie. Heut Nacht bleib ich bei ihnen sitzen.".into(), welt.dorf().find(|m| m.tot.is_none())?.ort),
         };
         return rat(text, "wort", suche(), Wunsch::Hin(ort));
     }
     // Only who has been lying for a while, and nobody is on the way.
     let mut liegt = welt.dorf().filter(|m| m.tot.is_some_and(|t| t > 60.) && !m.fort && !welt.tragen.iter().any(|t| t.wen == Some(m.id)));
-    if let Some(m) = liegt.next().filter(|_| !welt.alarm()) {
+    let toter = liegt.next().filter(|_| !welt.alarm());
+    let traeger = welt.dorf().filter(|m| m.tauglich()).count();
+    if let Some(m) = toter {
         let n = 1 + liegt.count();
-        if welt.dorf().filter(|m| m.tauglich()).count() < 2 {
-            let da = !welt.beistand.is_empty();
-            let text = if da { "Die Brüder sind da. Sie machen das gut. Ich bring ihnen etwas Warmes hinaus." } else { "Es hat keiner mehr die Kraft zu tragen. Ich hab ins Kloster geschickt. Am Morgen kommen zwei Brüder und helfen." };
-            return rat(text.into(), "trauer", suche(), Wunsch::Hin(m.ort));
-        }
-        if welt.zeit >= welt.begraben {
+        if welt.zeit >= welt.begraben && traeger >= 2 {
             let text = if n == 1 { format!("{} liegt noch draußen. Ich hab meinen Mantel darübergelegt. Lass uns heute begraben.", m.name) } else { format!("{n} liegen noch draußen. Ich hab die Namen aufgeschrieben. Lass heute die Arbeit ruhen, dann begraben wir sie.") };
             return rat(text, "trauer", ("knopf", "ja".into()), Wunsch::Tu(Befehl::Begraben));
         }
@@ -349,7 +347,12 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
             }
         }
     }
-    let h = welt.haushalt(welt.zu_helfen()?)?;
+    let Some(h) = welt.zu_helfen().and_then(|h| welt.haushalt(h)) else {
+        // Nothing the player could do about it, but nobody lies there unseen.
+        let m = toter.filter(|_| traeger < 2)?;
+        let text = if welt.beistand.is_empty() { "Es hat keiner mehr die Kraft zu tragen. Ich hab ins Kloster geschickt. Am Morgen kommen zwei Brüder und helfen." } else { "Die Brüder sind da. Sie machen das gut. Ich bring ihnen etwas Warmes hinaus." };
+        return rat(text.into(), "trauer", suche(), Wunsch::Hin(m.ort));
+    };
     let text = if welt.liegt_danieder(h.id) {
         heute(welt, &["Bei {n} liegen alle im Bett. Der Hund hat aufgemacht. Schick jemanden mit Holz und Suppe hin!", "Bei {n} niest das ganze Haus, und keiner kann zum Lager. Es sind nur ein paar Schritte. Schick jemanden!"])
     } else if h.kalt >= h.hunger {

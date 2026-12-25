@@ -856,7 +856,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < 3.6 || self.nacht() {
+        if h.hunger.max(h.kalt) < 3.6 || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();

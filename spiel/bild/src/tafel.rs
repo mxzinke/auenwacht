@@ -2059,7 +2059,9 @@ impl Werk {
         }
         z.add_child(&b);
         let gross = sagt.is_some();
-        let mut p = self.knopf(vogtbild(if gross { "froh" } else { "still" }), if gross { 104. } else { 62. }, false, if gross { "Danke, Wendelin." } else { "Was jetzt, Wendelin?" }, if gross { Wunsch::Gelesen } else { Wunsch::Rat });
+        // Nobody laughs at a grave, or beside children who are alone.
+        let ernst = faden.eilt && matches!(faden.warum.1.as_str(), "trauer" | "wort");
+        let mut p = self.knopf(vogtbild(if gross && !ernst { "froh" } else { "still" }), if gross { 104. } else { 62. }, false, if gross { "Danke, Wendelin." } else { "Was jetzt, Wendelin?" }, if gross { Wunsch::Gelesen } else { Wunsch::Rat });
         p.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         z.add_child(&p);
         z
@@ -3445,7 +3447,7 @@ impl Werk {
             z.add_child(&l);
             taler = Some(l);
         }
-        if blatt != Blatt::Titel {
+        if !matches!(blatt, Blatt::Titel | Blatt::Ende) {
             z.add_child(&self.knopf(bild("knopf", "schliessen"), 40., false, "Zu", Wunsch::Blatt(None)));
         }
         (z, taler)

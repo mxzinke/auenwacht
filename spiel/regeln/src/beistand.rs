@@ -217,6 +217,11 @@ impl Welt {
             self.muhme = None;
             return None;
         }
+        if a.gehen && m.hand.is_none() && abstand(m.ort, self.treff()) < 3. {
+            // One hand for the nearest, and off.
+            let k = kinder.iter().min_by(|x, y| abstand(x.1, m.ort).total_cmp(&abstand(y.1, m.ort)))?;
+            return Some([Tun::Schau(k.1), Tun::Tu(Haltung::Stehen, 0.8, Wirkung::AnHand(k.0)), Tun::Geh(self.eingang()), tu(Haltung::Stehen, 0.5)].into());
+        }
         let ziel = if a.gehen { self.eingang() } else { self.treff() };
         if abstand(m.ort, ziel) > 1.2 {
             return Some([Tun::Geh(ziel), tu(if a.gehen { Haltung::Stehen } else { Haltung::Rufen }, 2.5)].into());
@@ -234,7 +239,12 @@ impl Welt {
             // Wrapped in her shawl, with something hot inside, even the small ones can walk again.
             (k.buendel, k.krank) = (true, false);
         }
-        Some([Tun::Schau(o), tu(Haltung::Umarmen, 3.), Tun::Tu(Haltung::Stehen, 0.8, Wirkung::AnHand(erstes)), Tun::Geh(self.eingang()), tu(Haltung::Stehen, 0.5)].into())
+        // The nearest one runs right into her arms.
+        let d = abstand(o, m.ort).max(0.01);
+        let arme = [m.ort[0] + (o[0] - m.ort[0]) / d * 0.58, m.ort[1] + (o[1] - m.ort[1]) / d * 0.58];
+        let lauf = (d - 0.58).max(0.) / 1.2;
+        self.rufe(erstes, vec![Tun::Geh(arme), Tun::Schau(m.ort), tu(Haltung::Stehen, 5.)]);
+        Some([Tun::Schau(o), Tun::Tu(Haltung::Stehen, lauf + 0.5, Wirkung::Umarme(erstes))].into())
     }
     /// The children run to her, and then along the road beside her.
     pub(crate) fn zur_muhme(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
