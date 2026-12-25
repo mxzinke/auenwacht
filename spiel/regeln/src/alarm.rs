@@ -32,7 +32,14 @@ impl Bande {
 impl Welt {
     /// Where the band will strike: its gate, else the first of them. For guards and for the eye of the player.
     pub fn brennpunkt(&self) -> Option<Ort> {
-        let b = self.banden.iter().find(|b| b.stuermt())?;
+        self.banden.iter().filter(|b| b.stuermt()).find_map(|b| self.zielt_auf(b))
+    }
+    /// The same for every band that is on its way: which one, where, and how many are left of it.
+    pub fn brennpunkte(&self) -> Vec<(u32, Ort, usize)> {
+        let koepfe = |id: u32| self.leute.iter().filter(|m| m.tot.is_none() && m.rolle == Rolle::Raeuber(id)).count();
+        self.banden.iter().filter(|b| b.stuermt()).filter_map(|b| Some((b.id, self.zielt_auf(b)?, koepfe(b.id)))).collect()
+    }
+    fn zielt_auf(&self, b: &crate::kampf::Bande) -> Option<Ort> {
         let drin = self.leute.iter().find(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_none() && (!self.ring.zu || self.drinnen(m.ort)));
         drin.map(|m| m.ort).filter(|_| self.ring.zu).or_else(|| b.tor.or(b.ziel).and_then(|t| self.bau(t)).filter(|t| t.haelt()).map(|t| t.ort)).or(drin.map(|m| m.ort))
     }
@@ -199,7 +206,9 @@ impl Welt {
             // Whoever stands beside one of them already only has to get away from him.
             abstand(t, m.ort) * if id == heim { 0.6 } else { 1. } + vorbei + if (t[0] - m.ort[0]) * (f[0] - m.ort[0]) + (t[1] - m.ort[1]) * (f[1] - m.ort[1]) > 0. { 12. } else { 0. }
         };
-        let tuer = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof)).map(|b| (muehe(b.id, b.tuer()), b.id, b.tuer())).min_by(|a, b| a.0.total_cmp(&b.0));
+        // Thick walls and a door of oak: the little ones run for the church from further away.
+        let kirche = if m.wer == Wer::Kind { 0.4 } else { 0.8 };
+        let tuer = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof) || b.nutzbar()).map(|b| (muehe(b.id, b.tuer()) * if b.kirche.is_some() { kirche } else { 1. }, b.id, b.tuer())).min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, id, tuer)) = tuer else { return };
         let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
         let (ruft, wagen) = (m.id % 4 == 0 && m.traegt.is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);

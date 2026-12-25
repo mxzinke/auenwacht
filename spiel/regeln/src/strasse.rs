@@ -532,10 +532,16 @@ impl Land {
 impl Bau {
     /// What it takes. A road costs by the metre, and more where it crosses a brook.
     pub fn posten(&self) -> std::borrow::Cow<'static, [(Ware, u16)]> {
+        if self.kirche.is_some() {
+            return self.kirchenposten();
+        }
         if self.art == Weg { kosten(laenge(&self.zug), self.decke, self.bruecke).into() } else { crate::ring::kosten(self.art, self.stufe).map_or(self.art.plan().preis, |k| k.0).into() }
     }
     /// Seconds of work of one builder.
     pub fn muehe(&self) -> f32 {
+        if self.kirche.is_some() {
+            return self.kirchenmuehe();
+        }
         if self.art == Weg { muehe(laenge(&self.zug), self.decke, self.bruecke) } else { crate::ring::kosten(self.art, self.stufe).map_or(self.art.plan().muehe, |k| k.1).max(1.) }
     }
     /// How many can work at it without standing in each other's way.

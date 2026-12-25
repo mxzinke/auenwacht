@@ -226,7 +226,7 @@ impl Spiel {
             }
             "sicht" => {
                 if let Some(t) = &mut self.teile {
-                    t.kamera.soll = kamera::Blick { x: zahl(1), z: zahl(2), dreh: zahl(3).to_radians(), weit: zahl(4), neig: zahl(5) };
+                    t.kamera.soll = kamera::Blick { x: zahl(1), z: zahl(2), dreh: zahl(3).to_radians(), weit: zahl(4), neig: Some(zahl(5)).map_or(0.75, |n| if n > 1.6 { n.to_radians() } else { n }) };
                 }
                 self.live_kamera();
             }

@@ -23,6 +23,7 @@ pub mod hof;
 mod jagd;
 pub mod kampf;
 mod kapelle;
+pub mod kirche;
 pub mod land;
 pub mod leute;
 pub mod markt;
@@ -63,7 +64,7 @@ pub const TAG: f32 = 1080.;
 pub const JAHRESZEIT: u32 = 4;
 pub const SCHRITT: f32 = 0.1;
 
-pub const WAREN: usize = 19;
+pub const WAREN: usize = 20;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Ware {
     Stamm,
@@ -85,10 +86,12 @@ pub enum Ware {
     Tuch,
     Wein,
     Kohle,
+    /// For church windows only. No stranger without an order brings it.
+    Glas,
 }
 use Ware::*;
 impl Ware {
-    pub const ALLE: [Ware; WAREN] = [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle];
+    pub const ALLE: [Ware; WAREN] = [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle, Glas];
     /// What goes on the table first: what spoils first.
     pub const ESSEN: [Ware; 4] = [Fisch, Brot, Kohl, Salzfisch];
     pub fn name(self) -> &'static str {
@@ -112,6 +115,7 @@ impl Ware {
             "Tuch",
             "Wein",
             "Kohle",
+            "Glas",
         ][self as usize]
     }
     pub fn essbar(self) -> bool {
@@ -134,12 +138,18 @@ impl Ware {
     }
     /// Its usual price in thalers.
     pub fn wert(self) -> i32 {
-        [2, 1, 3, 3, 3, 4, 3, 2, 2, 5, 5, 6, 6, 6, 9, 4, 8, 9, 3][self as usize]
+        [2, 1, 3, 3, 3, 4, 3, 2, 2, 5, 5, 6, 6, 6, 9, 4, 8, 9, 3, 7][self as usize]
     }
 }
 /// How much of each good lies somewhere.
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Vorrat(pub [u16; WAREN]);
+pub struct Vorrat(#[serde(deserialize_with = "reihe")] pub [u16; WAREN]);
+/// One place for each good. Older saves knew fewer of them: what they do not name is nothing.
+pub(crate) fn reihe<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default + Copy>(d: D) -> Result<[T; WAREN], D::Error> {
+    let mut r = [T::default(); WAREN];
+    r.iter_mut().zip(Vec::<T>::deserialize(d)?).for_each(|(a, b)| *a = b);
+    Ok(r)
+}
 impl std::ops::Index<Ware> for Vorrat {
     type Output = u16;
     fn index(&self, w: Ware) -> &u16 {

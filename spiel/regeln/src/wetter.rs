@@ -26,6 +26,12 @@ pub fn nass(zeit: f64) -> f32 {
     let jahr = (tage / (JAHRESZEIT as f64 * 4.)).fract() as f32;
     feucht((tage * 24.) as f32) * (1. - winter(jahr))
 }
+/// It comes down right now, hard enough to pull up a hood. In the cold it is snow, that is another matter.
+pub fn schuettet(zeit: f64) -> bool {
+    let tage = zeit / TAG as f64;
+    let jahr = (tage / (JAHRESZEIT as f64 * 4.)).fract() as f32;
+    front((tage * 24.) as f32) * (1. - winter(jahr)) > 0.35
+}
 /// Ice on a quiet bay: centimetres, and how much of it the thaw has eaten, 0 to 1.
 #[derive(Clone, Copy, Default, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Eis {

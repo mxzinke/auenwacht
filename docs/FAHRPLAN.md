@@ -193,7 +193,9 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 **Nach der ersten Version als Nächstes:** Paket D „Erz und Feuer“ mit Kupfer, Zinn, Galmei, Silber und Gold, Köhler, Schmelzhütte, Gießer und Goldschmied. So entstehen Bronze und Messing. Danach Paket E mit Leder, Tuch, Licht, Schwein und den Stadthäusern.
 
-Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länder, Landtag und Siegel, Linde und Zünfte, Fehden mit mehreren Häusern, Kirche und Pilger, Büchsen und Pulver, Wetter mit Folgen, Stimmen der Bewohner, Trailer, Steam.
+Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länder, Landtag und Siegel, Linde und Zünfte, Fehden mit mehreren Häusern, Büchsen und Pulver, Wetter mit Folgen, Stimmen der Bewohner, Trailer, Steam.
+
+**Schon gebaut, für Städte:** die Stadtkirche über ein bis zwei Jahre mit Bauhütte, Baumeister und Pilgern, danach der Rang Reichsstadt (siehe [Spielkonzept](SPIELKONZEPT.md)).
 
 ## Entschieden
 

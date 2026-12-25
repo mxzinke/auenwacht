@@ -137,7 +137,7 @@ impl Stand {
     /// Still on his way: his goods can be ordered.
     fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
         self.kopf.richte(&[(0, stempel(|h| (welt.tag(), tage, welt.bestellsumme(g), welt.bestellsumme(g) > welt.taler).hash(h)))], noch, |_| w.gastkopf(welt, g, tage).upcast());
-        let soll: Vec<_> = g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))).collect();
+        let soll: Vec<_> = g.bringt().iter().filter(|x| gefragt(welt, x.0)).map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))).collect();
         self.kauf.heisst(w, "Bestellen");
         self.kauf.liste.richte(&soll, noch, |x| w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast());
         self.leihe.ort.set_visible(false);
@@ -157,6 +157,7 @@ impl Stand {
             .gast
             .bringt()
             .iter()
+            .filter(|g| gefragt(welt, g.0) || x.wagen[g.0] > 0)
             .map(|&(g, _)| {
                 let kosten = [1, 5].map(|n| (welt.gesamtpreis(x, g, n), welt.taler < welt.gesamtpreis(x, g, n)));
                 (g as u64, stempel(|h| (x.wagen[g], x.da, welt.kaufpreis(x, g), kosten, gruende(g, true)).hash(h)))
@@ -312,6 +313,7 @@ impl Bogen {
                 }
                 let soll: Vec<_> = Ware::ALLE
                     .iter()
+                    .filter(|&&x| gefragt(welt, x))
                     .map(|&x| {
                         let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name(), welt.am_stand(x).map(|h| h.wagen[x])));
                         (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
@@ -323,6 +325,10 @@ impl Bogen {
         // A few rows can wait for their turn. When a new day has changed them all, a row in every picture catches up.
         self.voll = *noch >= 0 || self.voll && *noch > -4;
     }
+}
+/// Glass is for the church alone: before it nobody has to know that there is any.
+fn gefragt(welt: &Welt, w: Ware) -> bool {
+    w != Ware::Glas || welt.kirche().is_some() || welt.bestand(w) > 0
 }
 impl Tafel {
     pub(super) fn boegen_neu(&mut self) {

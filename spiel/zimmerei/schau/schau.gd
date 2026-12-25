@@ -326,6 +326,20 @@ func rundum(arten, probe:bool):
     haus.queue_free()
     await get_tree().process_frame
 
+# The church part by part, half done and done, from the lane, from behind and from above.
+func kirche(was:Array):
+  var winkel={"v":Vector3(.55,.42,1.),"h":Vector3(-.75,.5,-1.),"s":Vector3(1.,.35,.1),"o":Vector3(.3,1.6,.6),"f":Vector3(0.,.12,1.)}
+  for w in was:
+    var t=w.split(":")
+    modell=laden(t[0])
+    if t[0].begins_with("Kirche") and not t[0].ends_with("6"): setze("Tretrad",Vector3(5.95,0.,7.3))
+    var stand=float(t[2])
+    ort=Vector3(float(t[4]),float(t[5]),float(t[6])) if t.size()>4 else Vector3(0.,7.5,0.)
+    abstand=float(t[3])
+    await bild("k-"+t[0]+"-"+t[1]+"-"+t[2].replace(".",""),winkel[t[1]],stand,t.size()>7)
+    for k in get_children(): if k.name!="" and k is Node3D and k!=kamera and k!=sonne and k!=grund: k.queue_free()
+    await get_tree().process_frame
+
 func _ready():
   add_child(kamera)
   kamera.fov=39.
@@ -371,7 +385,7 @@ func _ready():
       for teil in [modell]+modell.find_children("*","MeshInstance3D",true,false):
         if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil): kasten=kasten.merge(teil.get_aabb())
       ort=Vector3(0.,kasten.end.y*0.5,0.)
-      abstand=max(kasten.end.y,kasten.size.x)*3.2
+      abstand=max(kasten.end.y,max(kasten.size.x,kasten.size.z*.9))*3.2
       await bild(art+"-zeichen",Vector3(0.42,0.36,1.))
       modell.queue_free()
       await get_tree().process_frame
@@ -383,6 +397,10 @@ func _ready():
     return
   if arten.has("--details"):
     await details()
+    get_tree().quit()
+    return
+  if arten.has("--kirche"):
+    await kirche(arten.slice(1))
     get_tree().quit()
     return
   if arten.has("--wagen"):

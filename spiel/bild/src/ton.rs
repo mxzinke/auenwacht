@@ -38,6 +38,8 @@ pub struct Ton {
     los: u32,
     naechster_ruf: f32,
     naechstes_eis: f32,
+    /// Seconds until each of the bells strikes again.
+    laeuten: [f32; 2],
     stunde: i32,
     hofklang: f32,
     raeuber: usize,
@@ -113,6 +115,7 @@ impl Ton {
             los: 7,
             naechster_ruf: 5.,
             naechstes_eis: 9.,
+            laeuten: [0.; 2],
             stunde: -1,
             hofklang: 1.,
             raeuber: 0,
@@ -144,14 +147,17 @@ impl Ton {
         self.knopf_rest = dauer;
     }
     pub fn bei(&mut self, was: &str, ort: Vector3, laut: f32) {
-        let Some((s, von, dauer)) = self.schnitt(was) else { return };
         let z = self.zufall();
+        self.ton_bei(was, ort, laut, 0.95 + 0.1 * z);
+    }
+    fn ton_bei(&mut self, was: &str, ort: Vector3, laut: f32, hoehe: f32) {
+        let Some((s, von, dauer)) = self.schnitt(was) else { return };
         let Some(k) = self.stimmen.iter_mut().find(|k| k.rest <= 0.) else { return };
         k.rest = dauer;
         k.knoten.set_position(ort);
         k.knoten.set_stream(&s);
         k.knoten.set_volume_db(db(laut));
-        k.knoten.set_pitch_scale(0.95 + 0.1 * z);
+        k.knoten.set_pitch_scale(hoehe);
         k.knoten.play_ex().from_position(von).done();
     }
     /// What a workplace sounds like while somebody is at it.
@@ -332,13 +338,27 @@ impl Ton {
             if let Some(m) = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)) {
                 // From its tower it reaches much further.
                 let (o, y, laut) = welt.bauten.iter().find(|b| b.art == Art::Glockenturm && b.fertig()).map_or((m.welt([7.8, -7.6]), 3., 0.7), |b| (b.ort, 8., 1.));
+                let (o, y, laut) = welt.kirche().filter(|b| b.fertig()).map_or((o, y, laut), |b| (b.welt([0., 7.6]), 12., 1.));
                 self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
             }
-            if self.stunde == 12 || self.stunde == 18 {
+            if (self.stunde == 12 || self.stunde == 18) && !welt.laeutet() {
                 if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Burg) {
                     self.bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 0.8);
                 }
             }
+        }
+        // The two big ones of the church, each with its own beat, so that they never quite agree.
+        if let Some(b) = welt.kirche().filter(|_| welt.laeutet()) {
+            let o = b.welt([0., 7.6]);
+            for (k, (takt, hoehe, laut)) in [(2.1, 0.7, 1.), (1.6, 0.94, 0.7)].into_iter().enumerate() {
+                self.laeuten[k] -= dt;
+                if self.laeuten[k] < 0. {
+                    self.laeuten[k] = takt;
+                    self.ton_bei("bell", Vector3::new(o[0], 13., o[1]), laut, hoehe);
+                }
+            }
+        } else {
+            self.laeuten = [0., 0.7];
         }
         // Robbers in the valley: the horn from the tower.
         let r = welt

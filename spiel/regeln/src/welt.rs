@@ -208,6 +208,10 @@ pub enum Was {
     Auftrag(crate::herren::Herr, i32),
     /// Nothing above us but the sky and the emperor.
     Frei,
+    /// This part of the church stands; the first stranger has put so many thalers into its box; the town keeps its day.
+    Kirche(crate::kirche::Abschnitt),
+    Pilger(i32),
+    Reichstag,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -241,7 +245,9 @@ pub struct Tat {
 /// Every good that ever was: made, bought, eaten, burnt, built in.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Buch {
+    #[serde(deserialize_with = "crate::reihe")]
     pub rein: [i64; WAREN],
+    #[serde(deserialize_with = "crate::reihe")]
     pub raus: [i64; WAREN],
 }
 #[derive(Clone, Serialize, Deserialize)]
@@ -250,6 +256,9 @@ pub struct Welt {
     /// What the player calls the place; empty is Auenwacht.
     #[serde(default)]
     pub name: String,
+    /// Tells two villages apart that began in the same valley under the same name; 0 in old saves.
+    #[serde(default)]
+    pub kennung: u64,
     pub zeit: f64,
     pub zufall: Zufall,
     pub land: Land,
@@ -278,14 +287,17 @@ pub struct Welt {
     pub gemeldet: u64,
     pub taler: i32,
     /// The notch at the shelf: what stays here on market day.
+    #[serde(deserialize_with = "crate::reihe")]
     pub kerben: [Option<u16>; WAREN],
     /// Goods the player lets go below their value.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::reihe")]
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
+    #[serde(deserialize_with = "crate::reihe")]
     pub bestellt: [u16; WAREN],
     /// Thalers a visit each dealer is used to turn over with us, the last visit counting half.
     #[serde(default)]
@@ -468,6 +480,7 @@ fn trocken() -> f32 {
 /// What has happened once, for ranks and the first hours.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Geschichte {
+    #[serde(deserialize_with = "crate::reihe")]
     pub gemacht: [u32; WAREN],
     pub winter_ohne_not: bool,
     pub not_im_winter: bool,
@@ -735,6 +748,7 @@ impl Welt {
             waende_neu: true,
             gestelle: vec![],
             nass: -1.,
+            kennung: 0,
             eis: Default::default(),
             bahn: None,
             keine_bahn: 0,
@@ -815,7 +829,7 @@ impl Welt {
     pub(crate) fn stuempfe_weg(&mut self) {
         // Nobody sits on a bench with a trunk through it.
         let hof: Vec<_> = self.bauten.iter().filter(|b| !b.art.wehr() && !b.art.reihe()).flat_map(|b| self.hof(b)).collect();
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (hof.iter().any(|s| s.drin(b.ort, 0.4)) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (hof.iter().any(|s| s.drin(b.ort, 0.4)) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { (h.fertig() || h.kirche.is_some() && h.stufe > 0) && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -1161,7 +1175,9 @@ impl Welt {
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
         // The one bolt of cloth for the market cross is not cut into shirts first.
         if matches!(w, Ware::Tuch | Ware::Eisen) {
-            let am_bau = self.am_bau_fehlt(w) as u32;
+            // The church takes a year: the smith cannot wait that long for his iron.
+            let kirche = self.kirche().filter(|_| w == Ware::Eisen && self.bestand(Ware::Werkzeug) < 3).map_or(0, |b| b.fehlt(w).saturating_sub(self.kommt(b.id, w)));
+            let am_bau = self.am_bau_fehlt(w).saturating_sub(kirche) as u32;
             if am_bau > 0 && self.bestand(w) <= am_bau && ausser.and_then(|id| self.bau(id)).is_none_or(|b| b.fertig()) {
                 return None;
             }
@@ -1349,6 +1365,7 @@ impl Welt {
         self.tore_schritt(SCHRITT);
         let buehne = self.buehne();
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
+        let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
@@ -1359,7 +1376,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, regen, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
@@ -1392,6 +1409,7 @@ impl Welt {
             self.leute[i] = m;
         }
         self.zuege_ziehen(SCHRITT);
+        self.kirche_schritt(SCHRITT);
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
@@ -1486,6 +1504,7 @@ impl Welt {
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
+        self.kirche_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

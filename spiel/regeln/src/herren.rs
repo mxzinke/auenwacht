@@ -86,6 +86,10 @@ impl Welt {
             self.herren.siedler += 1;
         }
     }
+    /// They have seen the tower from their own windows.
+    pub(crate) fn herren_staunen(&mut self) {
+        Herr::ALLE.into_iter().for_each(|h| self.gunst(h, 1));
+    }
     /// Whoever thinks least of us gets the best place at the parish fair.
     pub(crate) fn nachbar_einladen(&mut self) {
         if self.rang >= Rang::Marktflecken
@@ -120,7 +124,7 @@ impl Welt {
                     .collect();
                 let w = *kann.get(los / 5 % kann.len().max(1))?;
                 self.herren.letzte = Some(w);
-                let wert = 50 + 6 * n.min(12) as i32 + if self.rang == Rang::Stadt { 25 } else { 0 };
+                let wert = 50 + 6 * n.min(12) as i32 + if self.rang >= Rang::Stadt { 25 } else { 0 };
                 Ziel::Waren(w, (wert / w.wert()).clamp(8, 36) as u16 / 2 * 2)
             }
         };

@@ -4,7 +4,7 @@
 
 ## Worum es geht
 
-Aus einem Weiler mit 24 Leuten wird über viele Spieltage eine Stadt. Man baut, sieht zu, behebt Mängel und wächst. **Es gibt kein Spielende und keine Pflichtaufgabe.** Dafür trägt der Ort einen Rang: Weiler, Hofdorf, Dorf, Marktflecken, Stadt. Jeder neue Rang wird im Dorf gefeiert und bringt neue Leute mit neuen Gewerken. Das Stadtrecht mit 120 Leuten ist der höchste Rang, danach geht es weiter.
+Aus einem Weiler mit 24 Leuten wird über viele Spieltage eine Stadt. Man baut, sieht zu, behebt Mängel und wächst. **Es gibt kein Spielende und keine Pflichtaufgabe.** Dafür trägt der Ort einen Rang: Weiler, Hofdorf, Dorf, Marktflecken, Stadt, Freie Stadt, Reichsstadt. Jeder neue Rang wird im Dorf gefeiert, die ersten fünf bringen neue Leute mit neuen Gewerken. Die Reichsstadt ist der höchste Rang, danach geht es weiter.
 
 So machen es auch andere: Farthest Frontier hat [vier Ortsstufen](https://store.steampowered.com/app/1044720/Farthest_Frontier/), Cities: Skylines schaltet über [Meilensteine](https://segmentnext.com/cities-skylines-milestones-guide-how-to-unlock-buildings-services-zoning-roads) frei, Manor Lords hat sieben Ortsstufen und stellt das [Siegziel zur Wahl](https://www.gameleap.com/articles/manor-lords-all-victory-conditions-how-to-win). Eine Warnung kommt aus dem [Test von PC Gamer zu Farthest Frontier](https://www.pcgamer.com/games/city-builder/farthest-frontier-review): Alles jenseits der Grundversorgung hängt dort an Meilensteinen wie der Einwohnerzahl, und das kann dauern. Bei uns zählt deshalb für jeden Rang auch, wie es den Leuten geht, nicht nur ihre Zahl.
 
@@ -220,6 +220,7 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 | Marktflecken | 55 Leute, ein Winter ohne Mangel, vier Fünftel der Hauptstraße befestigt |
 | Stadt | 110 Leute, drei Viertel der Haushalte froh, ein geschlossener Mauerring, ein fertiges Vorhaben |
 | Freie Stadt | 150 Leute, die Stadtburg, das ganze Tal, drei fertige Vorhaben, Ansehen bei den Nachbarn |
+| Reichsstadt | Freie Stadt mit fertiger Stadtkirche, vier Fünftel der Haushalte froh |
 
 Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort geworden ist.
 
@@ -231,6 +232,20 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 | Glockenturm | 200 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
 | Marktkreuz, ab Marktflecken | 280 | ein zweiter Jahrmarkt im Frühling |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
+
+**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Ist das Tal voll, nennt der Vogt den Acker oder das Haus, das weichen muss. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen.
+
+| Teil | Taler | Steht er, dann |
+|---|---|---|
+| Grundstein | 100 | ein Fest; bis dahin gibt es alles zurück, danach wird nichts mehr abgerissen |
+| Chor | 550 oder 400 | bessere Laune, die ersten Pilger |
+| Langhaus | 500 | Zuflucht für die Kinder bei einem Überfall |
+| Dach und Turm | 300 und 450, oder 600 und 300 | mehr Laune, mehr Pilger |
+| Glocken | 250 | Läuten um sechs, zwölf und sechs und bei Gefahr; alle Nachbarn denken besser von uns |
+
+- **Bauhütte:** bis zu 16 Leute. Drei behauen Stein am Bankeisen, einer rührt Kalk, zwei gehen im Tretrad. Höher als der Kran gehoben hat, wird nicht gemauert. Glas und Eisen bestellt der Baumeister selbst beim Händler.
+- **Baumeister Lotrecht** fragt dreimal, und jede Antwort bleibt für immer sichtbar: guter oder krummer Stein (billiger, schief, mehr Pilger), sein Gesicht oder das des Vogts am Wasserspeier (er baut schneller, oder die Leute lachen), erst das Dach oder gleich ein höherer Turm (teurer, mehr Pilger).
+- **Reichsstadt:** Adler im Wappen und jedes Jahr am letzten Sommertag Reichstag, mit Fest und vielen Pilgern.
 
 **Die Burg wächst mit.** Jeder Rang erlaubt einen Teil mehr: Bergfried, Palas, Rundtürme, Stadtburg. Man bestellt ihn an der Burg, Maurer und Kran arbeiten im Hof, und jeder Stein wird hingetragen. Eine größere Burg lagert mehr und schreckt Räuber ab.
 

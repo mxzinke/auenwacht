@@ -27,7 +27,7 @@ impl Art {
     /// In the order in which they come to somebody's mind.
     pub const VORHABEN: [Art; 3] = [Brunnenhaus, Glockenturm, Marktkreuz];
     pub fn vorhaben(self) -> bool {
-        Self::VORHABEN.contains(&self)
+        Self::VORHABEN.contains(&self) || self == Stadtkirche
     }
     /// Thalers for the master who can do it. The goods are ours to carry.
     pub fn taler(self) -> i32 {
@@ -35,6 +35,7 @@ impl Art {
             Brunnenhaus => 90,
             Glockenturm => 200,
             Marktkreuz => 280,
+            Stadtkirche => crate::kirche::GRUNDSTEIN,
             _ => 0,
         }
     }
@@ -57,7 +58,11 @@ impl Welt {
         // The cross needs cloth, and only dealers on a real square bring any.
         let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 3 };
         let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
-        if da(Art::VORHABEN[0]) && self.kirchweih_geht() {
+        // The big one, for a town that can afford to begin what it will not finish this year.
+        if self.rang >= Rang::Stadt && !da(Stadtkirche) {
+            v.push(Vorhaben::Bau(Stadtkirche));
+        }
+        if v.len() < 2 && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
             v.push(Vorhaben::Kirchweih);
         }
         v
@@ -86,6 +91,9 @@ impl Welt {
     }
     /// Good places for it: close to the market, looking at it, not all on one spot.
     pub fn vorhabenplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
+        if art == Stadtkirche {
+            return self.kirchenplaetze();
+        }
         let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).unwrap_or(&self.bauten[0]).ort;
         let mut v: Vec<(Ort, f32)> = vec![];
         // Behind the wall first, outside only when there is no room.
@@ -113,7 +121,7 @@ impl Welt {
         for v in self.vorhaben() {
             if let Vorhaben::Bau(a) = v
                 && !self.plaene.gesagt.contains(&a)
-                && self.taler * 2 >= a.taler()
+                && self.taler >= if a == Stadtkirche { 4 * a.taler() } else { a.taler() / 2 }
             {
                 self.plaene.gesagt.push(a);
                 let ort = self.bauten[0].tuer();
@@ -123,7 +131,7 @@ impl Welt {
     }
     /// Nothing done yet: the master gives the money back, if with a sigh.
     pub(crate) fn vorhaben_zurueck(&mut self, id: u32) {
-        if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.fortschritt <= 0. && !b.abriss) {
+        if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.stufe == 0 && b.fortschritt <= 0. && !b.abriss) {
             self.taler += b.art.taler();
         }
     }
