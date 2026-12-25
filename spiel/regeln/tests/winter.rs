@@ -75,6 +75,24 @@ fn der_ofen_kommt_vor_der_mauer() {
     assert!(fertig(&w) > vorher + 3, "mit vollem Lager wächst sie nicht");
     w.bilanz().unwrap();
 }
+/// The trunks kept back from the wall are there to be split. The woodcutters went for more instead, because a ring wants so many.
+#[test]
+fn bei_leerem_holzstapel_wird_erst_gehackt() {
+    let mut w = Welt::neu(2);
+    (w.ohne_vorfaelle, w.wehr_frei) = (true, true);
+    w.zeit += 2. * TAG as f64;
+    let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    w.stelle_hin(Art::Holzfaeller, platz, 0.);
+    let p = w.ring_vorschlag().unwrap();
+    w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
+    holz(&mut w, 4);
+    let (vorher, start) = (w.buch.rein[Ware::Brennholz as usize], w.stunde());
+    while w.stunde() < start + 6. {
+        w.schritt();
+    }
+    let gehackt = w.buch.rein[Ware::Brennholz as usize] - vorher;
+    assert!(gehackt >= 8, "nur {gehackt} Bund gehackt, Stämme im Lager {}", w.bestand(Ware::Stamm));
+}
 /// The woodcutters fell, the others carry: sixty metres with one trunk on the shoulder took them three quarters of the day.
 #[test]
 fn aus_dem_fernen_wald_tragen_die_anderen() {

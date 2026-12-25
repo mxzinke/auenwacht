@@ -1033,8 +1033,11 @@ impl Welt {
     /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together
     /// do not last a few days the next one is firewood, unless somebody has put this piece first.
     pub(crate) fn ofen_vor_mauer(&self, b: &Bau) -> bool {
-        let tage = if self.jahreszeit() < 2 { 3 } else { 5 };
-        b.wehr.is_some() && self.zuerst != Some(b.id) && self.bestand(Brennholz) + 4 * self.bestand(Stamm) < tage * self.haushalte.len() as u32
+        b.wehr.is_some() && self.zuerst != Some(b.id) && self.bestand(Brennholz) + 4 * self.bestand(Stamm) < self.holz_reicht()
+    }
+    /// So many billets last a few days.
+    pub(crate) fn holz_reicht(&self) -> u32 {
+        self.haushalte.len() as u32 * if self.jahreszeit() < 2 { 3 } else { 5 }
     }
     /// What a damaged piece wants before anybody can mend it.
     pub fn flickt_mit(b: &Bau) -> Option<Ware> {

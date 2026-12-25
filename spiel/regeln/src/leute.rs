@@ -1592,8 +1592,8 @@ impl Welt {
                 let bau_wartet = self.jahreszeit() < 2 && self.bestand(Brennholz) >= vorrat && self.am_bau_fehlt(Stamm) > 0;
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz) && !bau_wartet;
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
-                // With trunks to spare in the store nobody goes to the wood first.
-                if (kahl || !stamm_fehlt) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
+                // With trunks to spare in the store nobody goes to the wood first, nor while the woodpile is low.
+                if (kahl || !stamm_fehlt || self.bestand(Brennholz) < self.holz_reicht()) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
                         self.hole(p, s, ort, Stamm, 1);
                         self.bringe(p, id, Stamm, 1);
