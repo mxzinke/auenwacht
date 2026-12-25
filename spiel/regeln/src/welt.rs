@@ -1451,6 +1451,10 @@ impl Welt {
             gegangen.dedup();
             gegangen.into_iter().for_each(|h| self.weggezogen(h));
             self.bitten_ohne();
+            self.meister_ohne();
+            // Nobody keeps after a man who has left the valley.
+            let da: std::collections::HashSet<u32> = self.leute.iter().map(|m| m.id).collect();
+            self.leute.iter_mut().filter(|m| m.ziel.is_some_and(|z| !da.contains(&z))).for_each(|m| m.ziel = None);
             let (leute, tag) = (&self.leute, self.tag());
             self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
         }

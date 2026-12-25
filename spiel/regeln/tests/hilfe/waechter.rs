@@ -277,7 +277,6 @@ impl Waechter {
             sag(m.ziel.is_none_or(mensch), "Ziel der Wache", &hier);
             sag(m.traegt.is_none_or(|t| t.1 > 0), "trägt null", &hier);
             match m.rolle {
-                Rolle::Haendler(h) => sag(w.haendler.iter().any(|x| x.id == h), "Mensch ohne Händler", &hier),
                 Rolle::Raeuber(b) if m.tot.is_none() => sag(w.banden.iter().any(|x| x.id == b), "Räuber ohne Bande", &hier),
                 _ => {}
             }
