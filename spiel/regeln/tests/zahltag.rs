@@ -54,9 +54,15 @@ fn nichts_geht_unter_wert_ohne_erlaubnis() {
         while w.haendler.len() < w.gaeste(w.tag()).len() {
             w.schritt();
         }
-        // Whoever has bought two wagons full elsewhere pays two thalers less: below value even where the price was a good one.
-        let voll: Vec<i32> = w.haendler.iter().map(|h| if satt { 2 * w.stufe(h.gast) } else { 0 }).collect();
-        w.haendler.iter_mut().zip(voll).for_each(|(h, n)| h.gehandelt[BIER as usize] = n);
+        // Whoever has bought so much elsewhere already that beer brings less than it is worth.
+        for i in 0..w.haendler.len() {
+            while satt && w.haendler[i].gast.will().contains(&BIER) && w.erloes(&w.haendler[i], BIER) >= BIER.wert() {
+                w.haendler[i].gehandelt[BIER as usize] += 1;
+            }
+            if !satt {
+                w.haendler[i].gehandelt[BIER as usize] = 0;
+            }
+        }
         let v = verkauft(&mut w);
         w.bilanz().unwrap();
         v
