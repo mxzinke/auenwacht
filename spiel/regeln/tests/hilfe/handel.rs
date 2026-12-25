@@ -12,18 +12,25 @@ pub fn soll(art: Art, soll: usize, leute: usize) -> usize {
         Steinbruch => soll.min(1 + ab(80)),
         Holzfaeller => soll + ab(30) + ab(60),
         Foerster => soll + ab(50) + ab(100),
-        Forsthuette => 1 + ab(30) + ab(70) + ab(120),
-        Saege => 1 + ab(30) + ab(70) + ab(130),
-        Braukeller => 1 + ab(45) + ab(90),
-        Schmiede => 1 + ab(80),
+        Forsthuette => 1 + ab(30) + ab(70) + ab(120) + ab(170),
+        Saege => 1 + ab(30) + ab(70) + ab(130) + ab(170),
+        // One house of craftsmen holds only so many workshops.
+        Handwerkerhaus => soll + ab(90) + ab(150),
+        Braukeller => 1 + ab(45) + ab(90) + ab(125) + ab(160),
+        Schmiede => 1 + ab(80) + ab(150),
         Salzerei => 1,
         Karrenschuppen => 1 + ab(60) + ab(100) + ab(140),
         Ochsenstall => 1 + ab(110),
         Weide => 1 + ab(60),
-        Backstube => 1 + ab(45) + ab(90) + ab(140),
-        Muehle => 1 + ab(90),
+        Backstube => 1 + ab(45) + ab(90) + ab(140) + ab(180),
+        Muehle => 1 + ab(65) + ab(115) + ab(165),
         _ => soll,
     }
+}
+/// Less to eat than two days need, bread and what becomes bread: no taler for salt, iron or cloth.
+pub fn mager(w: &Welt) -> bool {
+    let da = |v: &[Ware]| v.iter().map(|&x| w.bestand(x)).sum::<u32>();
+    2 * da(&[Ware::Korn, Ware::Mehl]) + da(&Ware::ESSEN) < 2 * w.haushalte.len() as u32
 }
 /// Orders, notches, and which workshop runs on for the next market.
 pub fn treibe(w: &mut Welt) {
@@ -37,6 +44,7 @@ pub fn treibe(w: &mut Welt) {
     let kohl = if backt { 0 } else { (5 * h).saturating_sub(da(w, &Ware::ESSEN)) };
     let eisen = (zahl(Art::Schmiede) * 5).saturating_sub(w.bestand(Ware::Eisen));
     let salz = (zahl(Art::Salzerei) * 6).saturating_sub(w.bestand(Ware::Salz));
+    let (eisen, salz) = if mager(w) { (0, 0) } else { (eisen, salz) };
     for (x, will) in [(Ware::Korn, korn), (Ware::Kohl, kohl), (Ware::Eisen, eisen), (Ware::Salz, salz)] {
         if w.bestellt[x as usize] != will as u16 && w.bringt_wann(x).is_some() {
             let _ = w.befehl(Befehl::Bestelle(x, will as u16));

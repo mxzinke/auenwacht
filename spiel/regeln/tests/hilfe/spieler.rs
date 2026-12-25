@@ -210,10 +210,11 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     // Food first when it is short, then what we cannot make.
     let essen: u32 = Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum();
     let knapp = essen < w.haushalte.len() as u32 * if suche.handel { 1 } else { 3 };
+    let mager = suche.handel && handel::mager(w);
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 && !mager && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
