@@ -1,7 +1,7 @@
 use crate::{
     Belag, Flaeche,
     boden::{Boden, wild},
-    form::{ast, brocken, busch, feld, karte, krone, radial},
+    form::{brocken, bruchholz, busch, feld, karte, krone, radial},
     netz::Netz,
     stoff,
     wald::{ort, pflanzung},
@@ -87,12 +87,7 @@ fn form(art: usize) -> Netz {
         STEIN => return brocken(311, 1, 9),
         FELS => return brocken(90217, 2, 16),
         BLOCK => return brocken(4471, 2, 13),
-        HOLZ => {
-            let braun = Color::from_rgb(0.30, 0.21, 0.135);
-            ast(&mut n, x * (-1.56) + y * 0.14, x * 1.28 + y * 0.09, 0.184, 0.126, 7, braun);
-            ast(&mut n, y * 0.13, x * (-0.19) + y * 0.44 + z * 0.19, 0.082, 0.034, 5, braun);
-            ast(&mut n, x * 0.81 + y * 0.11, x * 1.05 + y * 0.20 - z * 0.37, 0.053, 0.018, 5, braun);
-        }
+        HOLZ => bruchholz(&mut n),
         HALM => {
             // Seven tapered, arching blades with an independent curl.
             for i in 0..7 {
@@ -375,7 +370,19 @@ impl Kraut {
                         _ => (),
                     }
                     let h = if matches!(art, FELS | BLOCK) { z.zwischen(0.75, 1.35) } else { z.zwischen(0.8, 1.15) };
-                    orte[art].push(halm(pos, z.zahl() * TAU, k, k * h));
+                    let mut t = halm(pos, z.zahl() * TAU, k, k * h);
+                    if art == HOLZ {
+                        // A trunk lies on the ground with both ends.
+                        let x = t.basis.col_a() / k;
+                        let hoch = |s: f32| ort(land, [pos.x + x.x * s * k, pos.z + x.z * s * k]);
+                        let (a, b) = (hoch(-1.3), hoch(1.1));
+                        let lang = (b - a).normalized();
+                        let quer = lang.cross(Vector3::UP).normalized();
+                        t.basis = Basis::from_cols(lang * k, quer.cross(lang) * k, quer * k);
+                        t.origin.y = a.y + (b.y - a.y) * 0.54;
+                        (-1..=1).for_each(|i| boden.abdunkeln(t.origin + lang * k * i as f32 * 0.9, k * 0.5, 0.5));
+                    }
+                    orte[art].push(t);
                 }
                 // Out of the middle of the rock rise crags: slabs leaning on each other, all along the same strike.
                 for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 1)] {

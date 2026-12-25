@@ -151,6 +151,78 @@ fn bogen(p: &[(Vector3, f32)], i: usize, t: f32) -> (Vector3, f32) {
     let ort = (b.0 * 2. + (c.0 - a.0) * t + (a.0 * 2. - b.0 * 5. + c.0 * 4. - d.0) * t * t + (b.0 * 3. - a.0 - c.0 * 3. + d.0) * t * t * t) * 0.5;
     (ort, b.1 + (c.1 - b.1) * t)
 }
+/// A windfall: one lying trunk along x with a splintered end, snapped boughs, moss where the rain stays and shelf fungus.
+pub fn bruchholz(n: &mut Netz) {
+    let (x, y, z) = (Vector3::RIGHT, Vector3::UP, Vector3::BACK);
+    let mut w = Zufall(0x9b17);
+    let braun = Color::from_rgb(0.30, 0.21, 0.135);
+    let hell = Color::from_rgb(0.60, 0.42, 0.23);
+    // Thick at the root, sunk a little into the leaves, slightly bent.
+    let zug = [(-1.62, 0.12, 0.02, 0.215), (-1.30, 0.125, 0.0, 0.188), (-0.7, 0.13, -0.035, 0.174), (-0.05, 0.125, -0.03, 0.163), (0.6, 0.11, 0.03, 0.142), (1.12, 0.10, 0.09, 0.122), (1.34, 0.105, 0.125, 0.112)];
+    let weg: Vec<(Vector3, f32)> = zug.iter().map(|&(a, h, q, r)| (x * a + y * h + z * q, r)).collect();
+    let e = 12;
+    let mut rand = [vec![], vec![]];
+    for (i, &(p, r)) in weg.iter().enumerate() {
+        let ende = i == 0 || i + 1 == weg.len();
+        for j in 0..=e {
+            let a = (j % e) as f32 / e as f32 * TAU;
+            let d = y * a.cos() + z * a.sin();
+            // Bark is never a pipe: flat furrows run along the trunk.
+            let beule = 1. + 0.055 * (a * 3. + 0.7).sin() + 0.045 * (a * 5. + i as f32 * 0.8).sin();
+            let zacke = if !ende { 0. } else if i == 0 { -0.05 * (a * 2.).sin() } else { 0.10 * (a * 4. + 1.).sin() + 0.06 * (a * 7.).cos() };
+            let nass = smooth(0.05, 1.05, d.y + 0.5 * (i as f32 * 1.9 + a * 2.).sin());
+            let k = 1. - 0.40 * smooth(0.1, -0.7, d.y);
+            let c = Color::from_rgb((braun.r + (0.098 - braun.r) * nass) * k, (braun.g + (0.140 - braun.g) * nass) * k, (braun.b + (0.028 - braun.b) * nass) * k);
+            let ort = p + d * r * beule + x * zacke;
+            let q = n.punkt(ort, d, c, Vector2::new(-1. - j as f32 / e as f32 * 2., 0.));
+            if i > 0 && j > 0 {
+                let u = q - e as i32 - 1;
+                n.viereck(u - 1, q - 1, q, u);
+            }
+            if ende {
+                rand[(i > 0) as usize].push(ort);
+            }
+        }
+    }
+    // Both ends show the wood: here the saw went through, there it tore.
+    for (k, r) in rand.iter().enumerate() {
+        let auf = if k == 0 { -x } else { x };
+        let mitte = weg[if k == 0 { 0 } else { weg.len() - 1 }].0 - auf * if k == 0 { 0. } else { 0.09 };
+        let m = n.punkt(mitte, auf, Color::from_rgb(hell.r * 0.6, hell.g * 0.55, hell.b * 0.5), Vector2::new(-9., 0.));
+        for (j, &p) in r.iter().enumerate() {
+            let q = n.punkt(p, auf, hell, Vector2::new(-8., 0.));
+            if j > 0 {
+                if k == 0 { n.dreieck(m, q - 1, q) } else { n.dreieck(m, q, q - 1) }
+            }
+        }
+    }
+    // Boughs come out of the trunk with a collar and end torn.
+    for (von, knie, bis, r) in [
+        (Vector3::new(-0.52, 0.17, 0.02), Vector3::new(-0.42, 0.40, 0.11), Vector3::new(-0.20, 0.60, 0.17), 0.066),
+        (Vector3::new(0.28, 0.12, -0.03), Vector3::new(0.44, 0.17, -0.28), Vector3::new(0.72, 0.12, -0.56), 0.055),
+        (Vector3::new(0.86, 0.13, 0.08), Vector3::new(0.95, 0.27, 0.13), Vector3::new(1.10, 0.36, 0.13), 0.040),
+    ] {
+        rohr(n, &[(von, r * 1.7), (von.lerp(knie, 0.4), r * 1.02), (knie, r * 0.88), (bis, r * 0.60), (bis + (bis - knie) * 0.10, 0.012)], 7, Color::from_rgb(0.215, 0.150, 0.098));
+    }
+    // Shelf fungus on the shady flank, each a small tongue.
+    for i in 0..5 {
+        let a = -1.02 + i as f32 * 0.115 + w.zwischen(-0.02, 0.02);
+        let (gross, h) = (w.zwischen(0.055, 0.10), 0.135 + if i % 2 == 0 { 0.045 } else { -0.03 });
+        let fuss = Vector3::new(a, h, 0.135);
+        let k = n.punkt(fuss + y * 0.02, y, Color::from_rgb(0.42, 0.24, 0.12), Vector2::new(-8., 0.));
+        for j in 0..=6 {
+            let (s, c) = (j as f32 / 6. * std::f32::consts::PI).sin_cos();
+            let q = n.punkt(fuss + x * c * gross + z * s * gross * 0.95, (y + z * s * 0.5).normalized(), Color::from_rgb(0.62, 0.40, 0.19), Vector2::new(-8., 0.));
+            if j > 0 {
+                n.dreieck(k, q - 1, q);
+            }
+        }
+    }
+}
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
 /// How high the axe cuts. What lies below stays behind when the tree falls.
 pub const SCHNITT: f32 = 0.43;
 /// The foot of a trunk: it widens into five roots, which creep into the grass. One skin, no pieces.
