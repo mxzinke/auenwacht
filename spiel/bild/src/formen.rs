@@ -190,10 +190,11 @@ pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
 }
 pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
     let mut aus = vec![];
+    let gedeckt = zimmerei::gedeckt(netze);
     // Glass needs its own shader. Everything else shares one texture array.
     for glas in [false, true] {
         let mut f = Rohflaeche::neu(if glas { Stoffart::Glas } else { Stoffart::Haus });
-        for n in netze.iter().filter(|n| !n.index.is_empty() && (n.stoff == zimmerei::Stoff::Glas) == glas) {
+        for (nr, n) in netze.iter().enumerate().filter(|(_, n)| !n.index.is_empty() && (n.stoff == zimmerei::Stoff::Glas) == glas) {
             let (schicht, kachel) = schicht(n.stoff);
             let start = f.ort.len() as i32;
             f.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
@@ -209,7 +210,9 @@ pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
                     f.folge.extend(n.folge.iter().map(|&f| Vector2::new(f, schicht)));
                 }
             }
-            f.farbe.extend(n.farbe.iter().map(|c| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., c[3])));
+            // The shade in the corners shares its channel with what lies under a roof, see haus.gdshader.
+            let trocken = &gedeckt[nr];
+            f.farbe.extend(n.farbe.iter().zip(trocken).map(|(c, &t)| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., if t { c[3] * 0.45 } else { 0.5 + c[3] * 0.5 })));
             // Godot sees the front where the corners run clockwise.
             f.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         }

@@ -286,6 +286,68 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     }
     bau
 }
+/// Which corners have something above them that keeps snow and rain off: a roof, a shelf, an awning. Tiles never do, they are the roof.
+pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
+    use std::collections::HashMap;
+    let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
+    let feld = |x: f32| (x * 2.).floor() as i32;
+    let mut decken: HashMap<(i32, i32), Vec<[V; 3]>> = HashMap::new();
+    for n in netze.iter().filter(|n| n.stoff != Pflanze) {
+        for d in n.index.as_chunks::<3>().0 {
+            let p = d.map(|i| ecke(n, i));
+            // Upright faces keep nothing off.
+            if ((p[1].0 - p[0].0) * (p[2].2 - p[0].2) - (p[1].2 - p[0].2) * (p[2].0 - p[0].0)).abs() < 1e-3 {
+                continue;
+            }
+            let spanne = |a: [f32; 3]| (feld(a[0].min(a[1]).min(a[2])), feld(a[0].max(a[1]).max(a[2])));
+            let ((x0, x1), (z0, z1)) = (spanne(p.map(|p| p.0)), spanne(p.map(|p| p.2)));
+            for x in x0..=x1 {
+                for z in z0..=z1 {
+                    decken.entry((x, z)).or_default().push(p);
+                }
+            }
+        }
+    }
+    let zu = |q: V| {
+        decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
+            v.iter().any(|[a, b, c]| {
+                let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
+                let (r, s, t) = (k(b, c), k(c, a), k(a, b));
+                let summe = r + s + t;
+                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + 0.2
+            })
+        })
+    };
+    netze
+        .iter()
+        .map(|n| {
+            let mut aus = vec![false; n.ort.len()];
+            if matches!(n.stoff, Ziegel | Schindel | Stroh | Glas) {
+                return aus;
+            }
+            // A face is a fan around its first corner and is covered as a whole or not at all.
+            for f in n.index.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
+                if n.normale[f[0][0] as usize][1] < 0.3 {
+                    continue;
+                }
+                let proben = f.iter().flat_map(|d| {
+                    let [a, b, c] = d.map(|i| ecke(n, i));
+                    let m = (a + b + c) * (1. / 3.);
+                    [m, a + (m - a) * 0.25, b + (m - b) * 0.25, c + (m - c) * 0.25]
+                });
+                let (mut unter, mut alle) = (0, 0);
+                for q in proben {
+                    unter += zu(q) as i32;
+                    alle += 1;
+                }
+                if unter * 5 >= alle * 3 {
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = true);
+                }
+            }
+            aus
+        })
+        .collect()
+}
 impl Bau {
     /// Pulls in whatever overhangs the walls at head height and above to so many metres: left, right, back and front.
     /// Where a neighbour stands close the carpenter saws his rafters short.
@@ -410,6 +472,23 @@ mod tests {
                 }
             }
         }
+    }
+    /// Shelves under a roof stay dry, the roof does not.
+    #[test]
+    fn unter_dach_liegt_kein_schnee() {
+        let m = baue(Lager, 1);
+        let zu = gedeckt(&m.nah);
+        let (mut trocken, mut alle) = (0, 0);
+        for (n, zu) in m.nah.iter().zip(&zu) {
+            for ((p, v), &t) in n.ort.iter().zip(&n.normale).zip(zu) {
+                if v[1] > 0.9 && (0.3..2.).contains(&p[1]) && p[0].abs() < 3. && p[2].abs() < 4. {
+                    alle += 1;
+                    trocken += t as i32;
+                }
+                assert!(!t || !matches!(n.stoff, Ziegel | Schindel));
+            }
+        }
+        assert!(alle > 50 && trocken * 100 > alle * 95, "{trocken} von {alle}");
     }
     #[test]
     fn lod() {

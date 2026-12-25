@@ -78,7 +78,9 @@ void fragment() {
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
-	float frei = step(schirm, ort.y), feucht = nass * frei;
+	// The lower half of the channel means: under a roof.
+	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
+	float frei = step(schirm, ort.y)*step(.475,COLOR.a), feucht = nass * frei;
 	float weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
 	// Snow also bridges the short risers between the courses of a roof.
 	if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
@@ -123,6 +125,6 @@ void fragment() {
 		float glanz=1.-abs(dot(NORMAL,VIEW));
 		EMISSION+=vec3(.077,.125,.18)*film*glanz*glanz*(.13+.87*tageslicht);
 	}
-	AO = COLOR.a * mix(.57,1.,sockel);
+	AO = schatten * mix(.57,1.,sockel);
 	AO_LIGHT_AFFECT = 0.35;
 }
