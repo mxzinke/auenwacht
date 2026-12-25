@@ -14,6 +14,7 @@ from folgen import Folge
 from geraete import LOECHER, ausruestung
 from werk import Werk
 from helfen import EIMER
+from kampf import VOR
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
 
 
@@ -298,7 +299,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             punkt = p[:, h] + r[:, h] @ griff(f, h)[0]
             ziel = ort + 0.49 * rot[:, :, 1] if tat.removesuffix("_tag") in ("wachgang", "wache_stehen") else ort
             if tat == "stoss":
-                ziel = ort + (0.7435 if art == "mann" else 0.6757) * rot[:, :, 1]
+                ziel = ort + ((0.7435 if art == "mann" else 0.6757) + VOR) * rot[:, :, 1]
             hand = laenge(punkt - ziel).max()
             if tat == "fang":
                 k = t > 1.5
@@ -383,10 +384,9 @@ def pruefen(pfad, infos, figuren, griff=None):
                     )
                 else:
                     treffer[name] = (ort[k], rot[k, :, 1])
-            if tat in ("fegen", "ruehren", "stoss"):
-                laenge_griff = 0.284 if tat == "stoss" else 0.233
+            if tat in ("fegen", "ruehren"):
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
-                hand = max(hand, laenge(delta - laenge_griff * rot[:, :, 1]).max())
+                hand = max(hand, laenge(delta - 0.233 * rot[:, :, 1]).max())
             if tat == "schmieden":
                 bahn = ort + 0.42 * rot[:, :, 1] + 0.135 * rot[:, :, 2]
                 for zeitpunkt in c["treffer"]:

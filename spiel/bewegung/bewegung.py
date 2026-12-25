@@ -11,6 +11,7 @@ from arbeit import ARBEIT, HAMMER, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
+from kampf import VOR
 from gelenke import E, einheit, griff, kurve, norm, rahmen, rx, ry, rz, weich
 from geraete import AUSLAGE, ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
@@ -131,7 +132,7 @@ def anschluss(f, name):
 
     if name == "stoss":
         # Slide the rear grip up the shaft to the opponent at 1.35 m.
-        clip["ort"] = (ort - drehung.T @ Y * (0.7435 if f.art == "mann" else 0.6757)).tolist()
+        clip["ort"] = (ort - drehung.T @ Y * ((0.7435 if f.art == "mann" else 0.6757) + VOR)).tolist()
     if geraet == "krug" and f.art == "kind":
         clip["geraet"] = "kinderkrug"
     if name in TRAGEN:
@@ -178,7 +179,7 @@ def anschluss(f, name):
             clip[feld] = teil("eimer", f.namen[i])
     if name.removesuffix("_tag") in ("wachgang", "wache_stehen"):
         clip["ort"] = (ort - drehung.T @ Y * 0.49).tolist()
-    if name in KAMPF - {"stoss"} or name in ("schmieden", "wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
+    if name in KAMPF or name in ("schmieden", "wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
         ort, basis = griff(f, 10)
         clip["zusatz"] = dict(
             geraet={
@@ -709,7 +710,7 @@ class Pose:
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
-                elif self.name in ("fegen", "ruehren", "stoss", "tragen_eimer"):
+                elif self.name in ("fegen", "ruehren", "tragen_eimer"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 elif self.name == "kneten":
                     hand = rx(0.67) @ basis.T
