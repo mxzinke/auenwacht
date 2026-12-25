@@ -7,6 +7,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
     w.ohne_vorfaelle = true;
+    let ab = w.zeit;
     let bis = w.zeit + a[2].parse::<f64>().unwrap() * TAG as f64;
     let mut orte: BTreeMap<(String, [i32; 2]), (u32, f32, f64, String)> = BTreeMap::new();
     let (mut zaehlt, mut faehrt) = (BTreeMap::<String, u32>::new(), 0u32);
@@ -17,6 +18,10 @@ fn main() {
         }
         for m in w.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.fort) {
             faehrt += 1;
+            // NAH=1: when is a team beside a field, to go and look.
+            if std::env::var_os("NAH").is_some() && m.fuhre == Fuhre::Ochse && m.tempo > 0. && let Some([_, z]) = m.zug && let Some(b) = w.bauten.iter().find(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(z, 2.)) {
+                println!("nach {:.0} s, {:.2} Uhr: {} am {} {} {z:.1?}", w.zeit - ab, w.stunde(), m.id, b.art.name(), b.id);
+            }
             if let Some((was, o, tief)) = w.gespann_steckt(m) {
                 let k = format!("{:?} in {was}", m.fuhre);
                 *zaehlt.entry(k.clone()).or_default() += 1;
