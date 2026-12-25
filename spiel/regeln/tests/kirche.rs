@@ -65,6 +65,39 @@ fn regeln_und_modell_meinen_dieselbe_kirche() {
     }
     assert_eq!(Art::Stadtkirche.plan().mass, zimmerei::KIRCHENMASS);
 }
+/// Under every mason there is a board, and it is there before he is.
+#[test]
+fn unter_jedem_maurer_liegt_ein_brett() {
+    let (mut w, id) = stadt(200);
+    let mut fehlt = vec![];
+    for hoch in [false, true] {
+        for stufe in 1..TEILE - 1 {
+            setze_auf(&mut w, id, stufe);
+            let b = w.bau_mut(id).unwrap();
+            let k = b.kirche.as_mut().unwrap();
+            (k.hoch, k.bezahlt) = (hoch, stufe + 1);
+            let a = b.abschnitt().unwrap();
+            let haus = zimmerei::kirche(zimmerei::Kirche { stufe, krumm: false, hoch, gesicht: 0 });
+            for f in (0..20).map(|i| i as f32 / 20.) {
+                let Some(y) = b.kirche.as_ref().unwrap().boden(a, f) else { continue };
+                for (_, p, _) in regeln::kirche::leitern(a) {
+                    // A top side under one of his feet, seen from above: between two boards there is a gap.
+                    let brett = [-0.15, 0., 0.15].into_iter().flat_map(|x| [-0.15, 0., 0.15].map(|z| [p[0] + x, p[1] + z])).any(|p| haus.nah.iter().flat_map(|n| n.index.chunks(3).map(move |d| (n, d))).any(|(n, d)| {
+                        let [a, b, c] = [0, 1, 2].map(|i| n.ort[d[i] as usize]);
+                        let q = |a: [f32; 3], b: [f32; 3]| (b[0] - a[0]) * (p[1] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]);
+                        let (u, v, w) = (q(a, b), q(b, c), q(c, a));
+                        let drin = u >= 0. && v >= 0. && w >= 0. || u <= 0. && v <= 0. && w <= 0.;
+                        drin && [a, b, c].iter().all(|e| (e[1] - y).abs() < 0.1) && n.folge[d[0] as usize] <= f + 0.05
+                    }));
+                    if !brett {
+                        fehlt.push((a, hoch, f, p, y));
+                    }
+                }
+            }
+        }
+    }
+    assert!(fehlt.is_empty(), "kein Brett: {fehlt:.2?}");
+}
 #[test]
 fn erst_als_stadt_und_nur_eine() {
     let mut w = Welt::neu(7);

@@ -938,6 +938,7 @@ impl Leute {
                     54..=60 => "soldat",
                     61..=67 => "pilger",
                     68..=74 => "gauner",
+                    regeln::kirche::MEISTERKOPF => "zimmermann",
                     regeln::beistand::MUHME.. => "",
                     _ => "bote",
                 },
@@ -1159,7 +1160,7 @@ impl Leute {
             // In the wheel he walks and stays where he is.
             let tritt = im_rad(m, welt);
             f.stockt = if tritt.is_some_and(|t| t > 0.) { 0. } else if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
-            let halt = f.stockt > 0.12;
+            let halt = f.stockt > 0.12 || tritt == Some(0.);
             let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1.);
             // Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
             let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
@@ -2017,7 +2018,7 @@ fn laut(m: &Mensch) -> &'static str {
 fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
     let Some(Tun::Tu(h, _, Wirkung::Treten(_))) = m.plan.front() else { return None };
     let k = welt.kirche()?.kirche.as_ref().filter(|_| *h == m.haltung)?;
-    Some(if k.haken.is_some() { 0.7 } else if k.hub > 0. { 1.1 } else { 0. })
+    Some(k.haken.is_some() as u8 as f32 * 0.7)
 }
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.boden_hoehe(m.ort);

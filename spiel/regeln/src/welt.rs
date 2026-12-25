@@ -814,7 +814,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { (h.fertig() || h.kirche.is_some() && h.stufe > 0) && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
         if !weg.contains(&true) {
             return;
         }

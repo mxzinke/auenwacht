@@ -3298,14 +3298,15 @@ impl Werk {
         let baut = b.kirche_baut();
         if let Some(a) = b.abschnitt() {
             let mut z = self.zeile(8);
-            z.add_child(&self.titel(texte::kirchenteil(a).0, 21, false));
+            // Before the third part he has not decided himself which it will be.
+            z.add_child(&self.titel(if baut || b.stufe != 3 { texte::kirchenteil(a).0 } else { "Turm oder Dach?" }, 21, false));
             z.add_child(&self.luft());
             if baut {
                 z.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 17, false, "So viel steht schon"));
             }
             r.add_child(&z);
         } else {
-            r.add_child(&self.titel(b.art.name(), 21, false));
+            r.add_child(&self.zahl(&format!("{} Tage, {} Taler", k.fertig.saturating_sub(k.beginn).max(1), k.gekostet), 18, false, "So lange hat es gedauert, so viel hat es gekostet"));
         }
         r.add_child(&self.kirchenteile(b, 33.));
         t.add_child(&self.kopf(baubild(b.art), &r));
@@ -4517,6 +4518,7 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
             let n = [("Krämer", "kraemer"), ("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0));
             return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
         }
+        (Rolle::Fremder, _) if m.gesicht == regeln::kirche::MEISTERKOPF => return bild("gesicht", "mann3"),
         // An aunt looks like everybody's aunt.
         (Rolle::Fremder, _) if m.gesicht >= regeln::beistand::MUHME => return bild("gesicht", "frau3_2"),
         (Rolle::Fremder, _) => {

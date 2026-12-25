@@ -87,8 +87,11 @@ impl Kran {
         let soll = kb.hub * (spitze.y - HAKEN[kb.haken.unwrap_or(0) as usize & 3] - 0.35).max(0.5);
         let vorher = self.hoch;
         self.hoch += (soll - self.hoch) * (1. - (-9. * dt * tempo).exp());
-        self.winkel = (self.winkel + (self.hoch - vorher) / TROMMEL).rem_euclid(TAU);
-        self.rad.set_rotation(Vector3::new(-self.winkel, 0., 0.));
+        // Down it runs by itself: then the drum is loose and the wheel rests.
+        if kb.haken.is_some() {
+            self.winkel = (self.winkel + (self.hoch - vorher).max(0.) / TROMMEL).rem_euclid(TAU);
+        }
+        self.rad.set_rotation(Vector3::new(self.winkel, 0., 0.));
         self.pendel = (self.pendel + dt * tempo) % 1000.;
         let last = kb.haken.map(|h| h as usize & 3);
         let y = self.hoch + HAKEN[last.unwrap_or(0)];
@@ -143,5 +146,5 @@ pub fn leiter(fuss: [f32; 2], platz: [f32; 2], boden: f32) -> (Vector3, Vector3)
 }
 /// The two bells, each at its own pace. `schwung` is how far they have been rung up, `zeit` how long.
 pub fn glocke(nr: usize, schwung: f32, zeit: f32) -> f32 {
-    0.62 * schwung * (zeit * [3.3, 4.1][nr % 2] + nr as f32).sin()
+    0.62 * schwung * (zeit * [1.5, 1.96][nr % 2] + nr as f32).sin()
 }

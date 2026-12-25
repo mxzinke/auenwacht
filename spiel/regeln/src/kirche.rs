@@ -11,6 +11,8 @@ use std::collections::VecDeque;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 pub const BAUMEISTER: &str = "Baumeister Lotrecht";
+/// The face of a man who has never liked a wall.
+pub const MEISTERKOPF: u8 = 211;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Abschnitt {
     Grundstein,
@@ -69,8 +71,7 @@ impl Default for Kirchenbau {
     }
 }
 pub const TEILE: u8 = 6;
-/// Loads the crane divides a part into, and metres a second one man in the wheel makes of it.
-const HUEBE: f32 = 20.;
+/// Metres a second one man in the wheel makes of it.
 const ZUG: f32 = 0.11;
 const NIEDER: f32 = 0.6;
 /// Half a day until the last pole of a scaffold is down.
@@ -109,7 +110,8 @@ impl Kirchenbau {
         match a {
             A::Grundstein | A::Glocken => None,
             A::Dach => Some(6.71),
-            _ => (y > 1.7).then(|| LAGE * ((y - 1.2) / LAGE).floor().max(1.) - 0.07),
+            // The scaffold goes up the aisles, what is above them they reach from there.
+            _ => (y > 1.7).then(|| LAGE * ((y - 1.2) / LAGE).floor().clamp(1., if a == A::Langhaus { 2. } else { 9. }) - 0.07),
         }
     }
     fn posten(&self, a: Abschnitt) -> Vec<(Ware, u16)> {
@@ -122,6 +124,10 @@ impl Kirchenbau {
             A::Dach => vec![(Stamm, 24), (Bretter, 32), (Stein, 10), (Eisen, 4)],
             A::Glocken => vec![(Stamm, 4), (Eisen, 12), (Glas, 6)],
         }
+    }
+    /// Loads the crane divides a part into. Of bells there are not so many, but they are heavy.
+    fn huebe(a: Abschnitt) -> f32 {
+        if a == A::Glocken { 9. } else { 20. }
     }
     fn muehe(&self, a: Abschnitt) -> f32 {
         let m = match a {
@@ -201,14 +207,14 @@ impl Bau {
     }
     /// Something lies at the foot of the crane, or already hangs on it.
     pub fn kran_ruft(&self) -> bool {
-        self.stufe > 0 && self.kirche_baut() && self.kirche.as_ref().is_some_and(|k| k.haken.is_some() || k.oben < 1. && self.deckel() >= (k.oben + 1. / HUEBE).min(1.) - 1e-3)
+        self.stufe > 0 && self.kirche_baut() && self.kirche.as_ref().zip(self.abschnitt()).is_some_and(|(k, a)| k.haken.is_some() || k.oben < 1. && self.deckel() >= (k.oben + 1. / Kirchenbau::huebe(a)).min(1.) - 1e-3)
     }
     /// Which kind of load comes next.
     fn naechste_last(&self) -> u8 {
         let Some((k, a)) = self.kirche.as_ref().zip(self.abschnitt()) else { return 0 };
-        let nr = (k.oben * HUEBE).round() as u32;
+        let nr = (k.oben * Kirchenbau::huebe(a)).round() as u32;
         if a == A::Glocken {
-            return if nr == 6 || nr == 13 { 3 } else { 2 - (nr % 3 == 0) as u8 * 2 };
+            return if nr == 3 || nr == 6 { 3 } else { 2 - (nr % 3 == 0) as u8 * 2 };
         }
         let posten = k.posten(a);
         let ganz: u16 = posten.iter().map(|p| p.1).sum();
@@ -350,6 +356,7 @@ impl Welt {
             k.fertig = tag;
         }
         self.hof_geaendert();
+        self.stuempfe_weg();
         self.melde(Was::Kirche(a), ort);
         // A stone laid with music, and bells that ring for the first time.
         if a == A::Grundstein || ganz {
@@ -386,8 +393,8 @@ impl Welt {
         }
         k.hub += ZUG * dt / k.krone(a, f).max(1.5);
         if k.hub >= 1. {
-            (k.hub, k.haken, k.oben) = (1., None, (k.oben + 1. / HUEBE).min(1.));
-            if k.oben > 1. - 0.5 / HUEBE {
+            (k.hub, k.haken, k.oben) = (1., None, (k.oben + 1. / Kirchenbau::huebe(a)).min(1.));
+            if k.oben > 1. - 0.5 / Kirchenbau::huebe(a) {
                 k.oben = 1.;
             }
         }
@@ -487,7 +494,7 @@ impl Welt {
         let da = |w: &Welt, id: u32| w.leute.iter().any(|m| m.id == id && m.tot.is_none() && !m.fort);
         if !fertig && (7..18).contains(&h) && k.wer.is_none_or(|w| !da(self, w)) {
             let von = self.eingang();
-            let wer = self.mensch(BAUMEISTER, Wer::Mann, 0, Rolle::Fremder, von, 210);
+            let wer = self.mensch(BAUMEISTER, Wer::Mann, 0, Rolle::Fremder, von, MEISTERKOPF);
             self.bau_mut(id).unwrap().kirche.as_mut().unwrap().wer = Some(wer);
         }
         let mut pilger = k.pilger;
@@ -499,7 +506,7 @@ impl Welt {
             if pilger.len() < 6 && self.zufall.zahl() < am_tag / 7. {
                 let von = self.eingang();
                 let frau = self.zufall.zahl() < 0.5;
-                let wer = self.mensch(if frau { "Pilgerin" } else { "Pilger" }, if frau { Wer::Frau } else { Wer::Mann }, 0, Rolle::Fremder, von, 212 + (self.naechste % 8) as u8);
+                let wer = self.mensch(if frau { "Pilgerin" } else { "Pilger" }, if frau { Wer::Frau } else { Wer::Mann }, 0, Rolle::Fremder, von, 61 + (self.naechste % 7) as u8);
                 pilger.push(wer);
             }
         }

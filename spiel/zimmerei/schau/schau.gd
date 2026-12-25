@@ -385,7 +385,7 @@ func _ready():
       for teil in [modell]+modell.find_children("*","MeshInstance3D",true,false):
         if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil): kasten=kasten.merge(teil.get_aabb())
       ort=Vector3(0.,kasten.end.y*0.5,0.)
-      abstand=max(kasten.end.y,kasten.size.x)*3.2
+      abstand=max(kasten.end.y,max(kasten.size.x,kasten.size.z*.9))*3.2
       await bild(art+"-zeichen",Vector3(0.42,0.36,1.))
       modell.queue_free()
       await get_tree().process_frame
