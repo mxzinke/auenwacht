@@ -427,13 +427,21 @@ fn neben_die_berghuette_passt_der_steinbruch() {
             .filter(|&o| w.pruefe(Art::Berghuette, o, 0.).is_ok())
             .step_by(40)
             .collect();
-        let taugt: Vec<_> = orte.iter().filter(|&&o| w.taugt(Art::Berghuette, o, Art::Steinbruch)).collect();
+        let taugt: Vec<_> = orte.iter().filter(|&&o| w.taugt(Art::Berghuette, o, 0., Art::Steinbruch)).collect();
         assert!(!taugt.is_empty(), "Saat {saat}: nirgends in der Nähe passt beides");
         (leer, alle) = (leer + orte.len() - taugt.len(), alle + orte.len());
         for &&o in taugt.iter().take(4) {
             let mut w = w.clone();
             w.stelle_hin(Art::Berghuette, o, 0.);
             assert!(!w.anbauplaetze(Art::Steinbruch).is_empty(), "Saat {saat}: {o:?} zugesagt, aber kein Platz");
+            // Nor does a hut that already stands there spoil the promise for the next one.
+            let zweite = (0..200).map(|k| (k as f32 * 2.399, 7. + k as f32 * 0.05)).map(|(a, r)| [o[0] + r * a.sin(), o[1] + r * a.cos()]).find(|&p| w.pruefe(Art::Berghuette, p, 0.).is_ok() && w.taugt(Art::Berghuette, p, 0., Art::Steinbruch));
+            if let Some(p) = zweite {
+                let id = w.stelle_hin(Art::Berghuette, p, 0.);
+                w.bauten.retain(|b| b.id == id || b.ort != o);
+                w.stelle_hin(Art::Berghuette, o, 0.);
+                assert!(!w.anbauplaetze(Art::Steinbruch).is_empty(), "Saat {saat}: neben {o:?} auch {p:?} zugesagt, aber kein Platz");
+            }
         }
     }
     println!("{leer} von {alle} Plätzen für die Hütte haben keinen für den Steinbruch");

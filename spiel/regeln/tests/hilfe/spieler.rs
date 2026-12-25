@@ -79,7 +79,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         }
     }
     // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
-    let kein_bruch = zahl(Steinbruch) == 0 && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
+    let ohne_bruch = zahl(Steinbruch) == 0;
+    let kein_bruch = ohne_bruch && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
     if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
     }
@@ -163,11 +164,15 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         if art == Berghuette {
             mitte = land::TAELER[w.land.tal as usize].klippen[0];
         }
-        for r in (runde % 4..if suche.tuechtig { 5500 } else { 1500 }).step_by(4) {
+        // He looks where the game lights up a place that has room for the quarry too, else wherever the hut stands.
+        let bruch = art == Berghuette && ohne_bruch;
+        let weit = if suche.tuechtig { 5500 } else { 1500 };
+        for r in if bruch { 0..2 * weit } else { runde % 4..weit }.step_by(4) {
+            let (streng, r) = (bruch && r < weit, if bruch { r % weit + runde % 4 } else { r });
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };
-            if art == Berghuette && kein_bruch && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, Steinbruch)) {
+            if bruch && (streng || kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, Steinbruch)) {
                 continue;
             }
             // The square is large: whoever turns it in the hand finds room for it.

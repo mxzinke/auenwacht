@@ -145,7 +145,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [ ] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor
 - [ ] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist
 - [x] Mindestens zwei Waren gibt es nur durch Handel, zum Beispiel Salz und Tuch, und beide verändern das Dorf
-- [ ] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht
+- [x] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht. Zwölf Täler über 60 Tage, je einmal so und so: Handel 12 von 12 Städte, 211 Leute, 53 % des Essens gekauft; Selbstversorger 10 von 12, 218 Leute, 8 %. Keine Toten
 
 ## Etappe 7: Mehr Land und seine Gefahren
 
