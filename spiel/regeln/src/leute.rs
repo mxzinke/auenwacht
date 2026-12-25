@@ -518,7 +518,7 @@ impl Welt {
                     return;
                 }
                 let vorher = m.blick;
-                fertig = drehen(&mut m.blick, ziel, dt * if m.hand.is_some() { 1.6 } else { 5. });
+                fertig = self.umdrehen(m, ziel, dt);
                 // Who faces it already goes on as before, without a twitch in between.
                 if !fertig || (m.blick - vorher).abs() > 0.1 {
                     Self::haltung(m, Haltung::Stehen);
@@ -652,7 +652,7 @@ impl Welt {
             let geht = a.haltung == Haltung::Gehen || d * k > 0.03;
             Self::haltung(m, if geht { Haltung::Gehen } else { Haltung::Stehen });
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
-            drehen(&mut m.blick, a.blick, dt * 7.);
+            drehen(&mut m.blick, a.blick, dt * 4.);
             m.gefasst = true;
             m.tempo = if geht { a.tempo.max(d * k / dt) } else { 0. };
         } else {
@@ -661,7 +661,7 @@ impl Welt {
             Self::haltung(m, if d > 0.8 { Haltung::Rennen } else { Haltung::Gehen });
             m.tempo = v;
             let k = (v * dt / d).min(1.);
-            drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
+            drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 4.);
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
         }
         true
@@ -693,6 +693,21 @@ impl Welt {
             }
         }
         fertig
+    }
+    /// Turns on the spot, long timber only once nobody stands in its sweep.
+    fn umdrehen(&mut self, m: &mut Mensch, ziel: f32, dt: f32) -> bool {
+        use std::f32::consts::{PI, TAU};
+        let buehne = self.buehne();
+        let weit = dt * if m.hand.is_some() { 1.6 } else { crate::platz::wendig(m) };
+        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne };
+        let d = crate::rest(ziel - m.blick + PI, TAU) - PI;
+        // The other way round if this side is taken, and after three seconds they have had their warning.
+        m.stau = if m.seit > 3. { 40 } else { 0 };
+        if weg.wende(m, d.clamp(-weit, weit)) == 0. && d.abs() > 1.6 {
+            weg.wende(m, -weit * d.signum());
+        }
+        m.stau = 0;
+        (crate::rest(ziel - m.blick + PI, TAU) - PI).abs() < 0.001
     }
     /// Where to look instead, if there is a wall right in front.
     fn freie_sicht(&self, m: &Mensch, blick: f32) -> Option<Ort> {
@@ -785,6 +800,8 @@ impl Welt {
         m.tempo = v;
         let schritt = v * dt;
         let vorher = m.ort;
+        // How far the feet take the trunk round within this step.
+        let mut wende = dt * if kind.is_some() { 1.6 } else { crate::platz::wendig(m) };
         if d <= schritt {
             m.rest = f32::MAX;
             m.stau = 0;
@@ -798,7 +815,15 @@ impl Welt {
                 m.stau = m.stau.saturating_add(1)
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
-            let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, &mut wende) } else { p };
+            // Nobody walks a basket into a face: one waits until the way is clear.
+            let p = if m.stau < 60 && weg.trifft(m, p, m.blick) {
+                let (a, b) = ((p[0] - m.ort[0]) * 0.6, (p[1] - m.ort[1]) * 0.6);
+                let (s, c) = 1.1f32.sin_cos();
+                [[a * c + b * s, b * c - a * s], [a * c - b * s, b * c + a * s]].map(|d| [m.ort[0] + d[0], m.ort[1] + d[1]]).into_iter().find(|&q| weg.karte.frei(q) && !weg.trifft(m, q, m.blick)).unwrap_or(m.ort)
+            } else {
+                p
+            };
             m.ort = weg.an_den_brettern(m.ort, p);
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.
             let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
@@ -818,11 +843,11 @@ impl Welt {
         }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);
-        if schritt > 0.002 {
+        if schritt > 0.002 || m.pfad.last() == Some(&z) {
             // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
             let ziel = if schritt > soll * 0.3 { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
             let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
-            drehen(&mut m.blick, ziel, dt * if kind.is_some() { 1.6 } else { 7f32.min(bogen.abs() * 7.) });
+            weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
         }
         m.tempo = schritt / dt;
         // One walker leaves next to nothing, a hundred leave a path.

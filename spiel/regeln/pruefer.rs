@@ -4,6 +4,10 @@ use regeln::leute::{Fuhre, Haltung, Rolle, Tun, Wirkung};
 use regeln::*;
 use std::collections::BTreeMap;
 
+#[path = "waende.rs"]
+mod waende;
+use waende::{LEIB, SCHULTER};
+
 fn was(m: &Mensch) -> String {
     let f = if m.fuhre == Fuhre::Hand { String::new() } else { format!("{:?}+", m.fuhre) };
     let r = match m.rolle {
@@ -21,6 +25,8 @@ struct Spur {
     zuletzt: Ort,
     drinnen: bool,
     gedreht: f32,
+    /// Turned within this second, to one side.
+    wende: f32,
     seit: f32,
     haltung: Haltung,
     wechsel: Vec<f32>,
@@ -32,12 +38,15 @@ pub struct Pruefer {
     zaehl: BTreeMap<&'static str, BTreeMap<String, (u32, String)>>,
     spuren: BTreeMap<u32, Spur>,
     pub sekunden: u32,
+    /// Seconds somebody walked about with long timber.
+    pub getragen: u32,
     t: f32,
     /// Prints the last steps of whoever turned on the spot.
     pub dreht: bool,
     gezeigt: u32,
     /// Fences and what stands around the houses, and for how many finished houses.
     zeug: (usize, Vec<hof::Stueck>),
+    waende: waende::Waende,
 }
 impl Pruefer {
     /// For what only the picture knows.
@@ -46,7 +55,7 @@ impl Pruefer {
     }
     /// After every step of the rules.
     pub fn schritt(&mut self, w: &Welt) {
-        let Self { zaehl, spuren, sekunden, t, dreht, gezeigt, zeug } = self;
+        let Self { zaehl, spuren, sekunden, getragen, t, dreht, gezeigt, zeug, waende } = self;
         *t += SCHRITT;
         let (t, dreht) = (*t, *dreht);
         let mut merke = |art: &'static str, wer: String, wo: String| {
@@ -81,6 +90,7 @@ impl Pruefer {
                 s.schritte.clear();
             }
             s.gedreht += d.abs();
+            s.wende = if zehntel % 10 == 1 { d } else { s.wende + d };
             if dreht {
                 let nah = leute.iter().filter(|n| n.id != m.id).map(|n| (abstand(n.ort, m.ort), n.haltung)).min_by(|a, b| a.0.total_cmp(&b.0));
                 s.schritte.push(format!("{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}", m.ort, m.blick, m.stau, m.weicht, m.tempo, m.pfad.last(), m.haltung));
@@ -115,7 +125,7 @@ impl Pruefer {
             if !w.karte_frei(m.ort) && !arbeitet && !matches!(m.haltung, Haltung::Gehen | Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) {
                 merke("steht im Verbauten", was(m), hier(m));
             }
-            if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && b.drin(m.ort, -0.15)) {
+            if let Some(b) = w.bauten.iter().find(|b| waende.luft(b, LEIB, m.ort) < 0.12) {
                 merke("in der Hauswand", format!("{} {}", was(m), b.art.name()), hier(m));
             }
             if !arbeitet && w.bauten.iter().any(|b| b.fertig() && b.im_garten(m.ort, -0.2)) {
@@ -142,17 +152,36 @@ impl Pruefer {
                 }
             }
             let (s, c) = m.blick.sin_cos();
-            // A trunk on the shoulder reaches further back than forward.
-            if matches!(m.traegt, Some((Ware::Stamm, _))) && m.fuhre == Fuhre::Hand {
-                let vorn = |l: f32| [m.ort[0] + l * s, m.ort[1] + l * c];
-                for n in leute.iter().filter(|n| n.id != m.id) {
-                    let l = ((n.ort[0] - m.ort[0]) * s + (n.ort[1] - m.ort[1]) * c).clamp(-1.4, 0.85);
-                    if abstand(n.ort, vorn(l)) < 0.3 {
-                        merke("Stamm im Leib", format!("{} / {}", was(m), was(n)), format!("{} | {}", hier(m), hier(n)));
+            // What is carried, as the picture shows it: how far to the side, from where to where along the way, how thick, over the heads of children.
+            let lasten: &[(f32, f32, f32, f32, bool)] = match m.traegt.filter(|_| m.fuhre == Fuhre::Hand && m.wer != Wer::Kind) {
+                Some((Ware::Stamm, _)) => &[(-0.22, -1.2, 1.18, 0.13, true)],
+                Some((Ware::Bretter, _)) => &[(-0.18, -0.92, 1., 0.09, false)],
+                Some((Ware::Bier | Ware::Mehl | Ware::Korn, _)) => &[(-0.27, 0., 0.5, 0.19, true)],
+                Some(_) => &[(0., 0.37, 0.37, 0.21, false)],
+                None if m.eimer && !m.guss => &[(-0.31, 0., 0., 0.13, false), (0.31, 0., 0., 0.13, false)],
+                None => &[],
+            };
+            let ding = m.traegt.map_or("Eimer".into(), |t| format!("{:?}", t.0));
+            for &(x, von, bis, dick, hoch) in lasten {
+                let ort = |l: f32| [m.ort[0] + l * s + x * c, m.ort[1] + l * c - x * s];
+                for n in leute.iter().filter(|n| n.id != m.id && m.hand != Some(n.id) && !(hoch && n.wer == Wer::Kind)) {
+                    let l = ((n.ort[0] - m.ort[0]) * s + (n.ort[1] - m.ort[1]) * c).clamp(von, bis);
+                    let d = abstand(n.ort, ort(l));
+                    if d < dick + if n.wer == Wer::Kind { 0.13 } else { 0.17 } {
+                        merke("Last im Leib", format!("{ding} {} / {}{}", was(m), was(n), if n.wer == Wer::Kind { " Kind" } else { "" }), format!("{d:.2} m {} | {}", hier(m), hier(n)));
                     }
                 }
-                if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !matches!(b.art, Art::Burg | Art::Saege | Art::Weg | Art::Acker | Art::Weide | Art::Marktplatz) && [-1.4, 0.85].iter().any(|&l| b.drin(vorn(l), -0.1))) {
-                    merke("Stamm in der Wand", format!("{} {}", was(m), b.art.name()), hier(m));
+                let hoehe = if hoch || matches!(m.traegt, Some((Ware::Bretter, _))) { SCHULTER } else { LEIB };
+                // At the pile it belongs to a load may touch.
+                if let Some(b) = w.bauten.iter().filter(|_| matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen)).find(|b| (0..=4).any(|k| waende.luft(b, hoehe, ort(von + (bis - von) * k as f32 / 4.)) < dick * 0.7)) {
+                    merke("Last in der Wand", format!("{ding} {} {}", was(m), b.art.name()), hier(m));
+                }
+            }
+            if !lasten.is_empty() && matches!(m.traegt, Some((Ware::Stamm | Ware::Bretter, _))) {
+                let e = spuren.get_mut(&m.id).unwrap();
+                *getragen += 1;
+                if e.wende.abs() > 1.6 {
+                    merke("langes Holz schwenkt (>90° in 1 s)", ding, hier(m));
                 }
             }
             let bett: &[(f32, f32)] = match m.fuhre {
