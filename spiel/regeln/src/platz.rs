@@ -1,13 +1,13 @@
 //! A destination belongs to the plan. Dropping the plan releases it.
 use crate::leute::{Fuhre, Haltung::*, Mensch, Rolle, Tun, Wirkung};
-use crate::{Ort, Ware, Welt, abstand};
+use crate::{Ort, Ware, Welt, abstand, welt::Stelle};
 use std::collections::VecDeque;
 
 /// Passing the time, which can be done one step further just as well.
 fn weilt(t: &Tun) -> bool {
     matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag))
 }
-fn nah(a: Ort, b: Ort, r: f32) -> bool {
+pub(crate) fn nah(a: Ort, b: Ort, r: f32) -> bool {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) < r * r
 }
 
@@ -83,6 +83,10 @@ impl Welt {
         }
         for i in 0..p.len() {
             let (Tun::Geh(o) | Tun::Renn(o)) = p[i] else { continue };
+            // Before the store everybody gets a place on arrival.
+            if m.fuhre == Fuhre::Hand && self.ladung_am_lager(p.iter().skip(i)).is_some() {
+                continue;
+            }
             // Two who hug want to be close.
             if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_)))) {
                 continue;
@@ -114,7 +118,56 @@ impl Welt {
     }
 }
 
+/// From here on one sees which place is free.
+pub(crate) const ANKUNFT: f32 = 9.;
+/// Side by side before the store, a trunk's half from its posts.
+const RAMPE: [f32; 6] = [-0.65, 0.65, -1.95, 1.95, -3.25, 3.25];
 impl Welt {
+    /// The store whose door this plan leads to, to put something down or to take it away.
+    fn ladung_am_lager<'a>(&self, mut p: impl Iterator<Item = &'a Tun>) -> Option<&crate::bauen::Bau> {
+        let Some(&Tun::Geh(z)) = p.next() else { return None };
+        let (Wirkung::Gib(Stelle::Bau(id), ..) | Wirkung::Nimm(Stelle::Bau(id), ..)) = p.find_map(|t| if let Tun::Tu(_, _, w) = t { Some(w) } else { None })? else { return None };
+        self.bau(*id).filter(|b| b.art == crate::Art::Lager && b.fertig() && nah(b.tuer(), z, 0.01))
+    }
+    /// Whoever arrives at the store with something to do there takes a free place along its front, straight on and not across the others.
+    /// While all are taken one waits where one is.
+    pub(crate) fn an_die_rampe(&self, m: &mut Mensch) {
+        if m.fuhre != Fuhre::Hand || m.drin.is_some() {
+            return;
+        }
+        let Some(b) = self.ladung_am_lager(m.plan.iter()) else { return };
+        if !nah(b.tuer(), m.ort, ANKUNFT) {
+            return;
+        }
+        let vorn = b.mass()[1] / 2.;
+        let platz = |x: f32| [b.welt([x, vorn + 3.2]), b.welt([x, vorn + 1.2])];
+        let steht = |o: Ort| self.karte.frei(o);
+        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| platz(x).into_iter().all(steht)).collect();
+        if offen.is_empty() {
+            return;
+        }
+        let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
+        let frei = offen.into_iter().filter(|&x| self.frei_fuer(m.id, platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
+        m.pfad.clear();
+        let Some(x) = frei else {
+            m.plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
+            if !self.frei_fuer(m.id, m.ort)
+                && let Some(o) = self.daneben(m.id, m.ort)
+            {
+                m.plan.push_front(Tun::Geh(o));
+            }
+            return;
+        };
+        let [vor, hier] = platz(x);
+        m.plan[0] = Tun::Geh(hier);
+        if let Some(Tun::Schau(z)) = m.plan.get_mut(1) {
+            *z = b.welt([x, 0.]);
+        }
+        // Who is as near already does not step back first.
+        if abstand(m.ort, hier) > 1.9 {
+            m.plan.push_front(Tun::Geh(vor));
+        }
+    }
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
         // Position, direction and half the width of what comes along.

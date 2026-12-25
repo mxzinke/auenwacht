@@ -1042,12 +1042,14 @@ impl Welt {
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
         let buehne = self.buehne();
+        let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
+        let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
-                    Some(t @ (Tun::Geh(_) | Tun::Renn(_))) if !m.pfad.is_empty() && !m.steckt() && !matches!(m.rolle, Rolle::Raeuber(_)) => {
+                    Some(t @ (Tun::Geh(z) | Tun::Renn(z))) if !m.pfad.is_empty() && !m.steckt() && !kommt_an(m, *z) && !matches!(m.rolle, Rolle::Raeuber(_)) => {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();

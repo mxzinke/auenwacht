@@ -431,6 +431,7 @@ impl Welt {
                 None => self.absprung(m),
             }
         }
+        self.an_die_rampe(m);
         let tun = m.plan[0].clone();
         let mut fertig = false;
         match tun {

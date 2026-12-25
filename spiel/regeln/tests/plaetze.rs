@@ -339,3 +339,27 @@ fn auf_dem_fest_tanzen_paare() {
     println!("{paar} von {tanzt} zu zweit");
     assert!(tanzt > 1000 && paar * 3 > tanzt, "{paar} von {tanzt} zu zweit");
 }
+
+#[test]
+fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
+    let mut w = Welt::neu(1);
+    let (id, tuer) = w.bauten.iter().find(|b| b.art == Art::Lager).map(|b| (b.id, b.tuer())).unwrap();
+    let vier: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(4).map(|m| m.id).collect();
+    for (k, m) in w.leute.iter_mut().filter(|m| vier.contains(&m.id)).enumerate() {
+        m.ort = [tuer[0] - 3. + k as f32 * 2., tuer[1] + 14.];
+        m.drin = None;
+        m.pfad.clear();
+        m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 12., Wirkung::Gib(welt::Stelle::Bau(id), Ware::Stamm, 0))].into();
+    }
+    let mut dicht = 9f32;
+    let mut da = 0;
+    for _ in 0..600 {
+        w.schritt();
+        let legt: Vec<Ort> = w.leute.iter().filter(|m| vier.contains(&m.id) && m.haltung == Haltung::Ablegen).map(|m| m.ort).collect();
+        da = da.max(legt.len());
+        for (k, a) in legt.iter().enumerate() {
+            dicht = legt[..k].iter().map(|b| abstand(*a, *b)).fold(dicht, f32::min);
+        }
+    }
+    assert!(da >= 3 && dicht > 1., "{da} zugleich, Abstand {dicht}");
+}
