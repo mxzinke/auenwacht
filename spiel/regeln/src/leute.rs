@@ -1823,7 +1823,10 @@ impl Welt {
         }
         if !m.tagwerk.arbeit && h >= 8. {
             let b = self.bau(self.heim(m.haushalt)).unwrap();
-            p.push_back(Tun::Geh(b.welt([-1.1 * b.reihe(), b.art.plan().mass[1] / 2. + 1.4])));
+            // The next one of the house sweeps beside the first, where the ground is free and nobody stands.
+            let platz = |k: f32| b.welt([k * b.reihe(), b.art.plan().mass[1] / 2. + 1.4]);
+            let ort = [-1.1, -2.4, -3.7].into_iter().map(platz).find(|&q| self.karte.gut(q) && self.frei_fuer(m.id, q)).or_else(|| self.daneben(m.id, platz(-1.1))).unwrap_or(platz(-1.1));
+            p.push_back(Tun::Geh(ort));
             p.push_back(Tun::Schau(b.tuer()));
             p.push_back(Tun::Tu(Haltung::Fegen, 13., Wirkung::Nichts));
             return p;

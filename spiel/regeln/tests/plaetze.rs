@@ -583,3 +583,29 @@ fn vor_dem_lager_reicht_der_weg_an_der_wand_entlang() {
     }
     assert_eq!(wartet(&w), 0, "nach anderthalb Minuten stehen sie noch da");
 }
+
+/// Two of one house with a morning off do not sweep on one and the same spot before their door.
+#[test]
+fn zwei_fegen_nicht_auf_einem_fleck() {
+    let mut w = Welt::neu(1);
+    let mut suche = spieler::Suche::default();
+    let (mut zu_zweit, mut eng) = (0, 0);
+    for i in 1..=120000 {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 200 == 0 {
+            spieler::regiere(&mut w, &mut suche)
+        }
+        if i % 10 != 0 {
+            continue;
+        }
+        let fegt: Vec<_> = w.leute.iter().filter(|m| m.haltung == Haltung::Fegen && m.drin.is_none() && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Fegen, _, Wirkung::Nichts)))).collect();
+        for (k, a) in fegt.iter().enumerate() {
+            for b in fegt[k + 1..].iter().filter(|b| b.haushalt == a.haushalt) {
+                zu_zweit += 1;
+                eng += usize::from(abstand(a.ort, b.ort) < 1.);
+            }
+        }
+    }
+    assert!(zu_zweit > 0, "nobody of one house swept together, the test saw nothing");
+    assert_eq!(eng, 0, "{eng} of {zu_zweit} times two of one house swept closer than a metre");
+}
