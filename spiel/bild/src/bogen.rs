@@ -89,33 +89,62 @@ struct Stand {
     wer: u64,
     ganz: Gd<VBoxContainer>,
     kopf: Liste,
-    kauf: Liste,
+    kauf: Reihe,
     leihe: Liste,
-    verkauf: Liste,
+    verkauf: Reihe,
 }
-/// The word before the tiles, among the goods.
-const SCHILD: u64 = 999;
+/// The word, and beside it the tiles: what does not fit goes into a second row under the first.
+struct Reihe {
+    ganz: Gd<HBoxContainer>,
+    wort: Option<(&'static str, Gd<Label>)>,
+    liste: Liste,
+}
+impl Reihe {
+    fn neu(w: &Werk) -> Self {
+        let mut ganz = w.zeile(8);
+        let mut f = HFlowContainer::new_alloc();
+        f.add_theme_constant_override("h_separation", 8);
+        f.add_theme_constant_override("v_separation", 8);
+        f.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        f.set_mouse_filter(MouseFilter::IGNORE);
+        ganz.add_child(&f);
+        Self { ganz, wort: None, liste: Liste::neu(f.upcast()) }
+    }
+    fn heisst(&mut self, w: &Werk, wort: &'static str) {
+        if self.wort.as_ref().is_some_and(|x| x.0 == wort) {
+            return;
+        }
+        let l = w.schild(wort);
+        self.ganz.add_child(&l);
+        self.ganz.move_child(&l, 0);
+        if let Some((_, mut alt)) = self.wort.replace((wort, l)) {
+            self.ganz.remove_child(&alt);
+            alt.queue_free();
+        }
+    }
+}
 impl Stand {
     fn neu(w: &Werk, wer: u64, luft: i32) -> Self {
         let mut ganz = w.stapel(luft);
         let [kopf, leihe] = [0; 2].map(|_| Liste::neu(w.stapel(0).upcast()));
-        let [kauf, verkauf] = [0; 2].map(|_| Liste::neu(w.zeile(8).upcast()));
-        for l in [&kopf, &kauf, &leihe, &verkauf] {
-            ganz.add_child(&l.ort);
-        }
+        let [kauf, verkauf] = [0; 2].map(|_| Reihe::neu(w));
+        ganz.add_child(&kopf.ort);
+        ganz.add_child(&kauf.ganz);
+        ganz.add_child(&leihe.ort);
+        ganz.add_child(&verkauf.ganz);
         Self { wer, ganz, kopf, kauf, leihe, verkauf }
     }
     /// Still on his way: his goods can be ordered.
     fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
         self.kopf.richte(&[(0, stempel(|h| (welt.tag(), tage, welt.bestellsumme(g), welt.bestellsumme(g) > welt.taler).hash(h)))], noch, |_| w.gastkopf(welt, g, tage).upcast());
-        let mut soll = vec![(SCHILD, 0)];
-        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))));
-        self.kauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Bestellen").upcast() } else { w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast() });
+        let soll: Vec<_> = g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))).collect();
+        self.kauf.heisst(w, "Bestellen");
+        self.kauf.liste.richte(&soll, noch, |x| w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast());
         self.leihe.ort.set_visible(false);
         // What he likes to buy, and how much of it stays here: settled the evening before.
-        let mut soll = vec![(SCHILD, 0)];
-        soll.extend(g.will().iter().map(|&x| (x as u64, stempel(|h| (Self::kerbe(welt, x), welt.bestellpreis(x)).hash(h)))));
-        self.verkauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, None, Ware::ALLE[x as usize]).upcast() });
+        let soll: Vec<_> = g.will().iter().map(|&x| (x as u64, stempel(|h| (Self::kerbe(welt, x), welt.bestellpreis(x)).hash(h)))).collect();
+        self.verkauf.heisst(w, "Verkaufen");
+        self.verkauf.liste.richte(&soll, noch, |x| w.verkaufkachel(welt, None, Ware::ALLE[x as usize]).upcast());
     }
     fn kerbe(welt: &Welt, x: Ware) -> impl Hash + use<> {
         (welt.kerben[x as usize], welt.billig[x as usize], welt.bleibt_hier(x), welt.ziel(x), welt.gezaehlt(x)[0])
@@ -124,21 +153,26 @@ impl Stand {
         let wer = welt.leute.iter().find(|m| m.rolle == Rolle::Haendler(x.id)).map(|m| m.id);
         self.kopf.richte(&[(0, stempel(|h| (x.taler, x.da, welt.tag(), wer).hash(h)))], noch, |_| w.haendlerkopf(welt, x).upcast());
         let gruende = |g: Ware, kauf| format!("{:?}", welt.preisgruende(x, g, kauf));
-        let mut soll = vec![(SCHILD, 0)];
-        soll.extend(x.gast.bringt().iter().map(|&(g, _)| {
-            let kosten = [1, 5].map(|n| (welt.gesamtpreis(x, g, n), welt.taler < welt.gesamtpreis(x, g, n)));
-            (g as u64, stempel(|h| (x.wagen[g], x.da, welt.kaufpreis(x, g), kosten, gruende(g, true)).hash(h)))
-        }));
-        self.kauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Kaufen").upcast() } else { w.kaufkachel(welt, x, Ware::ALLE[g as usize]).upcast() });
+        let soll: Vec<_> = x
+            .gast
+            .bringt()
+            .iter()
+            .map(|&(g, _)| {
+                let kosten = [1, 5].map(|n| (welt.gesamtpreis(x, g, n), welt.taler < welt.gesamtpreis(x, g, n)));
+                (g as u64, stempel(|h| (x.wagen[g], x.da, welt.kaufpreis(x, g), kosten, gruende(g, true)).hash(h)))
+            })
+            .collect();
+        self.kauf.heisst(w, "Kaufen");
+        self.kauf.liste.richte(&soll, noch, |g| w.kaufkachel(welt, x, Ware::ALLE[g as usize]).upcast());
         let leiht = welt.leiht(x);
         let schuldet = x.gast == regeln::markt::Gast::Kornhaendler && welt.schuld > 0;
         self.leihe.ort.set_visible(leiht || schuldet);
         if leiht || schuldet {
             self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld, welt.leihe(x)).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
         }
-        let mut soll = vec![(SCHILD, 0)];
-        soll.extend(x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (Self::kerbe(welt, g), welt.erloes(x, g), gruende(g, false)).hash(h)))));
-        self.verkauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, Some(x), Ware::ALLE[g as usize]).upcast() });
+        let soll: Vec<_> = x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (Self::kerbe(welt, g), welt.erloes(x, g), gruende(g, false)).hash(h)))).collect();
+        self.verkauf.heisst(w, "Verkaufen");
+        self.verkauf.liste.richte(&soll, noch, |g| w.verkaufkachel(welt, Some(x), Ware::ALLE[g as usize]).upcast());
     }
 }
 /// Who stands on the market sheet: the dealers who are here, or else those who come next.
