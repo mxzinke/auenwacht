@@ -217,7 +217,9 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
 pub fn traufkranz(w: &mut Werk, m: V, r: f32) {
     let n = if w.nah { ((r * 9.) as usize).clamp(14, 30) } else { 9 };
     w.kranz(0.515, Brett, EICHE * 0.8, m, &[(0., -0.03), (r - 0.05, -0.03)], n);
-    w.kranz(0.522, Balken, HOLZ * 0.72, m, &[(r - 0.07, -0.14), (r - 0.02, -0.12), (r - 0.02, 0.03), (0., 0.12)], n);
+    w.kranz(0.522, Balken, HOLZ * 0.72, m, &[(r - 0.07, -0.14), (r - 0.02, -0.12), (r - 0.02, 0.03)], n);
+    // Boards close it until the tiles are up, and never look like the end of one giant trunk.
+    w.kranz(0.523, Brett, HOLZ * 0.72, m, &[(r - 0.02, 0.03), (0., 0.03)], n);
     if w.nah {
         let k = (r * 6.).round() as usize;
         for i in 0..k {
