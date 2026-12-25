@@ -606,6 +606,26 @@ impl Weg<'_> {
         m.blick += dreh;
         dreh
     }
+    /// A small step round whoever takes the way ahead, the more willingly the longer it is, and always round the same side.
+    pub(crate) fn ausweg(&self, m: &mut Mensch, z: Ort, weg: f32) -> Ort {
+        if m.stau < 3 {
+            return m.ort;
+        }
+        let w = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
+        // Those who meet both go to their right.
+        let seite = if m.weicht < -0.1 { -1. } else { 1. };
+        let weg = weg * if m.traegt.is_some() { 0.5 } else { 0.75 };
+        let seiten: &[f32] = if m.stau < 9 { &[-0.4, -0.8, -1.3] } else { &[-0.4, -0.8, -1.3, -1.9, 0.6, 1.2, -2.6, 1.9, 2.6] };
+        for d in seiten {
+            let d = d * seite;
+            let q = [m.ort[0] + (w + d).sin() * weg, m.ort[1] + (w + d).cos() * weg];
+            if self.karte.frei(q) && !self.trifft(m, q, m.blick) {
+                m.weicht = if d < 0. { 1.2 } else { -1.2 };
+                return q;
+            }
+        }
+        m.ort
+    }
     /// Would this step or turn bring the body or its load into somebody, or somebody's load into it? Whoever is that close already may leave.
     pub(crate) fn trifft(&self, m: &Mensch, ort: Ort, blick: f32) -> bool {
         let mut da = false;
@@ -618,7 +638,7 @@ impl Weg<'_> {
             let er = if n.wer == crate::Wer::Kind { 0.14 } else { 0.18 };
             // Closer than before and too close.
             let zu = |alt: Ort, neu: Ort, o: Ort, r: f32| nah(neu, o, r) && (neu[0] - o[0]).powi(2) + (neu[1] - o[1]).powi(2) < (alt[0] - o[0]).powi(2) + (alt[1] - o[1]).powi(2) - 1e-5;
-            da |= zu(m.ort, ort, n.ort, ich.1 + er + 0.1);
+            da |= zu(m.ort, ort, n.ort, ich.1 + er + if m.stau < 20 { 0.05 } else { -0.03 });
             if ich.0 {
                 for ((neu, r), (alt, _)) in lastkreise(m, ort, blick).zip(lastkreise(m, m.ort, m.blick)) {
                     da |= zu(alt, neu, n.ort, r + er) || n.traegt.is_some() && lastkreise(n, n.ort, n.blick).any(|(o, q)| zu(alt, neu, o, (r + q) * 0.8));

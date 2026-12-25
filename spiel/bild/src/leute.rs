@@ -87,6 +87,8 @@ struct Figur {
     ballen: Option<Gd<MeshInstance3D>>,
     tracht: Tracht,
     umziehen: f32,
+    /// Seconds without getting anywhere while on the way.
+    stockt: f32,
     /// The next clothes, half put on.
     neu: Option<Umkleide>,
     clip: String,
@@ -604,6 +606,7 @@ impl Leute {
             ballen: None,
             tracht: tracht.clone(),
             umziehen: 0.,
+            stockt: 0.,
             neu: None,
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
@@ -957,7 +960,11 @@ impl Leute {
                 Some(Tun::Tu(_, _, Wirkung::Rezept(id))) => welt.bau(*id).map(|b| b.art),
                 _ => None,
             };
-            let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk);
+            // Held up on the way or turning on the spot one stands, and does not march.
+            let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
+            f.stockt = if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
+            let halt = f.stockt > 0.12;
+            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk);
             if laedt.is_some() {
                 clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
                 haelt = "stamm";
@@ -1246,7 +1253,7 @@ impl Leute {
                 f.fuesse.set_active(nah);
             }
             if nah {
-                let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.;
+                let geht = laeuft && !halt && m.tempo > 0.;
                 let steht = matches!(
                     m.haltung,
                     Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Reden | Haltung::Zeigen | Haltung::Lachen | Haltung::Winken | Haltung::Rufen | Haltung::Staunen | Haltung::Strecken | Haltung::Verkaufen | Haltung::Kaufen
@@ -1691,16 +1698,16 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
-        Some(Tun::Tu(Heben, _, Wirkung::Nimm(_, w, n))) if m.haltung == Heben => Some((*w, *n)),
+        Some(Tun::Tu(Heben, _, Wirkung::Nimm(_, w, n))) if haltung == Heben => Some((*w, *n)),
         _ => None,
     });
     // Casks, sacks and sheaves go on the shoulder like a log. In front of the belly nobody could see his feet.
     let stamm = matches!(fahrt, Some((Ware::Stamm, _))) || m.wer != Wer::Kind && matches!(fahrt, Some((Ware::Bier | Ware::Mehl | Ware::Korn, _)));
-    let zufuss = m.fuhre == Fuhre::Hand || m.fuhre == Fuhre::Ochse && matches!(m.haltung, Heben | Ablegen);
+    let zufuss = m.fuhre == Fuhre::Hand || m.fuhre == Fuhre::Ochse && matches!(haltung, Heben | Ablegen);
     let lang = (stamm || matches!(fahrt, Some((Ware::Bretter, _)))) && zufuss;
     let last = match fahrt {
         Some((Ware::Bretter, 1)) => "tragbrett",
@@ -1711,7 +1718,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let kaempft = m.gegner.is_some();
     // Two who do the same do it differently.
     let zwei = m.id % 2 == 1;
-    let name = match m.haltung {
+    let name = match haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
         // Standing, both hands stay on the shafts: the first picture of the clip, held.
         Stehen | Heben | Ablegen if m.fuhre == Fuhre::Karre && !m.schlaf => "kippen",
@@ -1869,23 +1876,23 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let clip = [name, ersatz, "stehen"].into_iter().map(|n| format!("{art}_{n}")).find(|c| buch.clips.contains_key(c)).unwrap_or_default();
     let eigen = buch.clips.get(&clip).map(|c| c.geraet.as_str()).unwrap_or_default();
     // On a cart the load rides, it does not hang in the hands.
-    let haelt = if m.fuhre != Fuhre::Hand && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
+    let haelt = if m.fuhre != Fuhre::Hand && matches!(haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         // From the wagon each piece goes through the hands.
-        match m.haltung {
+        match haltung {
             Heben | Ablegen if m.fuhre == Fuhre::Ochse => last,
             _ if m.fuhre == Fuhre::Ochse && name == "fuehren" => eigen,
             _ => "",
         }
-    } else if dieb && matches!(m.haltung, Gehen | Erwischt) {
+    } else if dieb && matches!(haltung, Gehen | Erwischt) {
         // Caught before he had anything, he lifts empty hands.
         if m.traegt.is_some() { eigen } else { "" }
-    } else if !last.is_empty() && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
+    } else if !last.is_empty() && matches!(haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         last
     } else if wacht == Wacht::Spiess && (eigen == "schwert" || name == "jubeln") {
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
         "bogen"
-    } else if m.haltung == Eishacken {
+    } else if haltung == Eishacken {
         "hacke"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]

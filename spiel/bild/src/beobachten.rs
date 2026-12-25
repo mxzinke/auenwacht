@@ -49,6 +49,8 @@ pub struct Beobachter {
     gezeichnet: bool,
     mess: HashMap<u32, Mess>,
     rutscht: Vec<(f32, String)>,
+    /// The worst steps: who, where, and what the body did meanwhile.
+    schlimm: Vec<(f32, String)>,
     /// Straight ahead: how far the foot went with the body, and how far the body.
     mit: HashMap<String, [f32; 2]>,
     ruckt: Vec<String>,
@@ -96,7 +98,12 @@ impl Beobachter {
                             let x = self.mit.entry(g.clip.clone()).or_default();
                             *x = [x[0] + vor(alt, von), x[1] + vor(leib, da)];
                         }
-                        self.rutscht.push(((alt.x - von.x).hypot(alt.z - von.z), format!("{}{wie}", g.clip)));
+                        let weit = (alt.x - von.x).hypot(alt.z - von.z);
+                        if weit > 0.05 {
+                            let (b, t, _) = e.gang[k];
+                            self.schlimm.push((weit, format!("{:.0} cm in {:.2} s, {} {} {} {:.1?}, gedreht {:.0}°, Tempo {t:.2} -> {:.2}, Leib {:.2} m", weit * 100., v.len() as f32 * dt, m.id, m.name, g.clip, m.ort, (m.blick - b).to_degrees(), m.tempo, (leib - da).length())));
+                        }
+                        self.rutscht.push((weit, format!("{}{wie}", g.clip)));
                         None
                     }
                     _ => None,
@@ -176,6 +183,15 @@ impl Beobachter {
         for (c, mut v) in je {
             v.sort_by(f32::total_cmp);
             godot_print!("SPUR rutscht {c}: {} Tritte, Mitte {:.1} cm, 95 von 100 unter {:.1} cm", v.len(), v[v.len() / 2], v[v.len() * 95 / 100]);
+        }
+        let mut alle: Vec<f32> = self.rutscht.iter().map(|r| r.0 * 100.).collect();
+        alle.sort_by(f32::total_cmp);
+        if !alle.is_empty() {
+            godot_print!("SPUR alle Tritte: {}, 95 von 100 unter {:.1} cm, über 5 cm {}", alle.len(), alle[alle.len() * 95 / 100], alle.iter().filter(|w| **w > 5.).count());
+        }
+        self.schlimm.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, z) in self.schlimm.iter().take(12) {
+            godot_print!("SPUR   {z}");
         }
         for (c, [fuss, leib]) in &self.mit {
             godot_print!("SPUR mit dem Leib {c}: Fuß {fuss:.2} m auf {leib:.2} m, {:+.1} %", fuss / leib * 100.);

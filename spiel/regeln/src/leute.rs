@@ -792,14 +792,15 @@ impl Welt {
             },
         );
         let d = abstand(m.ort, z);
-        // First turn, then stride: nobody sets out backwards.
+        // First turn, then stride: nobody sets out backwards, and nobody turns on the foot that carries him.
         if d > 0.3 && kind.is_none() {
             let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
-            v *= (0.35 + 1.1 * vorn).clamp(0.12, 1.);
+            v *= if karre { (0.35 + 1.1 * vorn).clamp(0.12, 1.) } else if vorn < 0.5 && m.stau < 12 { 0.02 } else { (0.35 + 1.1 * vorn).clamp(0.3, 1.) };
         }
         m.tempo = v;
         let schritt = v * dt;
         let vorher = m.ort;
+        let mut seitlich = false;
         // How far the feet take the trunk round within this step.
         let mut wende = dt * if kind.is_some() { 1.6 } else { crate::platz::wendig(m) };
         if d <= schritt {
@@ -815,12 +816,22 @@ impl Welt {
                 m.stau = m.stau.saturating_add(1)
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
-            let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, &mut wende) } else { p };
-            // Nobody walks a basket into a face: one waits until the way is clear.
+            // In a crowd one keeps one's eyes on the goal and squeezes past sideways.
+            seitlich = m.stau >= 6 && !karre && kind.is_none() && {
+                let hin = (p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick;
+                hin.cos() < 0.6
+            };
+            let p = if seitlich {
+                [0, 1].map(|k| m.ort[k] + (p[k] - m.ort[k]) * 0.55)
+            } else if kind.is_none() && d > 0.3 {
+                weg.schreite(m, p, schritt, &mut wende)
+            } else {
+                p
+            };
+            // Nobody walks a basket into a face: one waits, and then sidles round.
             let p = if m.stau < 60 && weg.trifft(m, p, m.blick) {
-                let (a, b) = ((p[0] - m.ort[0]) * 0.6, (p[1] - m.ort[1]) * 0.6);
-                let (s, c) = 1.1f32.sin_cos();
-                [[a * c + b * s, b * c - a * s], [a * c - b * s, b * c + a * s]].map(|d| [m.ort[0] + d[0], m.ort[1] + d[1]]).into_iter().find(|&q| weg.karte.frei(q) && !weg.trifft(m, q, m.blick)).unwrap_or(m.ort)
+                seitlich = true;
+                weg.ausweg(m, z, schritt)
             } else {
                 p
             };
@@ -845,7 +856,7 @@ impl Welt {
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 || m.pfad.last() == Some(&z) {
             // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
-            let ziel = if schritt > soll * 0.3 { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
+            let ziel = if schritt > soll * 0.3 && !seitlich { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
             let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
             weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
         }

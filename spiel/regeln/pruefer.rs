@@ -44,6 +44,7 @@ pub struct Pruefer {
     /// Prints the last steps of whoever turned on the spot.
     pub dreht: bool,
     gezeigt: u32,
+    steckt: u32,
     /// Fences and what stands around the houses, and for how many finished houses.
     zeug: (usize, Vec<hof::Stueck>),
     waende: waende::Waende,
@@ -55,7 +56,7 @@ impl Pruefer {
     }
     /// After every step of the rules.
     pub fn schritt(&mut self, w: &Welt) {
-        let Self { zaehl, spuren, sekunden, getragen, t, dreht, gezeigt, zeug, waende } = self;
+        let Self { zaehl, spuren, sekunden, getragen, t, dreht, gezeigt, steckt, zeug, waende } = self;
         *t += SCHRITT;
         let (t, dreht) = (*t, *dreht);
         let mut merke = |art: &'static str, wer: String, wo: String| {
@@ -92,7 +93,7 @@ impl Pruefer {
             s.gedreht += d.abs();
             s.wende = if zehntel % 10 == 1 { d } else { s.wende + d };
             if dreht {
-                let nah = leute.iter().filter(|n| n.id != m.id).map(|n| (abstand(n.ort, m.ort), n.haltung)).min_by(|a, b| a.0.total_cmp(&b.0));
+                let nah = leute.iter().filter(|n| n.id != m.id).map(|n| (abstand(n.ort, m.ort), n.haltung, [n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]], n.traegt.map(|t| t.0))).min_by(|a, b| a.0.total_cmp(&b.0));
                 s.schritte.push(format!("{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}", m.ort, m.blick, m.stau, m.weicht, m.tempo, m.pfad.last(), m.haltung));
             }
             // Fidgeting: many postures in a short time.
@@ -138,6 +139,11 @@ impl Pruefer {
                 merke("steht 8 s nur da", format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })), hier(m));
             }
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau >= 30 {
+                if dreht && *steckt < 12 {
+                    *steckt += 1;
+                    let v = &spuren[&m.id].schritte;
+                    println!("== steckt {} {:?} {:?}\n{}", hier(m), m.traegt, m.pfad, v[v.len().saturating_sub(14)..].join("\n"));
+                }
                 merke("kommt nicht voran", was(m), hier(m));
             }
             for n in &leute[..k] {
@@ -148,6 +154,9 @@ impl Pruefer {
                 if d < 0.45 {
                     let mut p = [was(m), was(n)];
                     p.sort();
+                    if d < 0.33 {
+                        merke("Leib in Leib (<33 cm)", format!("{} / {}", p[0], p[1]), format!("{d:.2} m {} | {}", hier(m), hier(n)));
+                    }
                     merke("Leib in Leib (<45 cm)", p.join(" / "), format!("{d:.2} m {} | {}", hier(m), hier(n)));
                 }
             }
