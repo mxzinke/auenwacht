@@ -35,15 +35,16 @@ pub struct Truppe {
     funkeln: Gd<Texture2D>,
     /// Where the band sits tonight before it comes, and the place in the rules it was found for.
     feuer: Option<(Ort, Ort)>,
-    faehnchen: HashMap<u32, Faehnchen>,
+    faehnchen: Vec<Faehnchen>,
 }
 /// A purse in the grass and the glint on its coins.
 struct Beutel {
     knoten: Gd<Node3D>,
     glanz: Gd<Sprite3D>,
 }
-/// Where a guard was told to stand.
+/// Where guards were told to stand: one pennant for all who hold the same place.
 struct Faehnchen {
+    wer: Vec<u32>,
     knoten: Gd<Node3D>,
     tuch: Gd<Node3D>,
     ort: Ort,
@@ -79,7 +80,7 @@ impl Truppe {
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
-        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), feuer: None, faehnchen: HashMap::new() }
+        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), feuer: None, faehnchen: vec![] }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         self.zeit += dt;
@@ -147,44 +148,42 @@ impl Truppe {
         }
         self.feuer.map(|f| (f.1, start.1))
     }
-    /// A pennant for each guard who was sent to a place: seen while one gives orders, and as long as the horn blows.
+    /// A pennant where guards were sent to: seen while one gives orders, and as long as the horn blows.
     pub fn faehnchen(&mut self, welt: &Welt, zeigt: impl Fn(&Mensch) -> bool, dt: f32) {
-        let posten = |id: u32| welt.wer(id).filter(|m| m.tot.is_none() && welt.ist_wache(m) && zeigt(m)).and_then(|m| m.posten);
-        self.faehnchen.retain(|id, f| {
-            let da = posten(*id) == Some(f.ort);
-            if !da {
-                f.knoten.queue_free();
+        self.faehnchen.iter_mut().for_each(|f| f.wer.clear());
+        for m in welt.leute.iter().filter(|m| m.tot.is_none() && welt.ist_wache(m) && zeigt(m)) {
+            let Some(o) = m.posten else { continue };
+            // A troop sent to one place is one pennant, not a forest of them.
+            if let Some(f) = self.faehnchen.iter_mut().find(|f| abstand(f.ort, o) < 3.) {
+                f.wer.push(m.id);
+                continue;
             }
-            da
-        });
-        for m in &welt.leute {
-            let Some(o) = posten(m.id) else { continue };
-            // Several at one spot stand side by side.
-            let nr = self.faehnchen.iter().filter(|(id, f)| **id != m.id && abstand(f.ort, o) < 0.6).count();
-            let f = self.faehnchen.entry(m.id).or_insert_with(|| {
-                let w = nr as f32 * 2.4;
-                let r = if nr == 0 { 0. } else { 0.5 };
-                let p = [o[0] + r * w.sin(), o[1] + r * w.cos()];
-                let y = if m.hoch >= 1. { welt.gang_y(p) } else { welt.boden_hoehe(p) };
-                let (mut knoten, tuch) = wimpel();
-                knoten.set_position(Vector3::new(p[0], y, p[1]));
-                knoten.set_scale(Vector3::ONE * 0.01);
-                self.wurzel.add_child(&knoten);
-                Faehnchen { knoten, tuch, ort: o }
-            });
+            let (mut knoten, tuch) = wimpel();
+            let y = if m.hoch >= 1. { welt.gang_y(o) } else { welt.boden_hoehe(o) };
+            knoten.set_position(Vector3::new(o[0], y, o[1]));
+            knoten.set_scale(Vector3::ONE * 0.01);
+            self.wurzel.add_child(&knoten);
+            self.faehnchen.push(Faehnchen { wer: vec![m.id], knoten, tuch, ort: o });
+        }
+        self.faehnchen.retain_mut(|f| {
+            if f.wer.is_empty() {
+                f.knoten.queue_free();
+                return false;
+            }
             let s = f.knoten.get_scale().y;
             if s < 1. {
                 f.knoten.set_scale(Vector3::ONE * (s + 6. * dt.max(0.005)).min(1.));
             }
-            let t = self.zeit * 2.1 + m.id as f32;
+            let t = self.zeit * 2.1 + f.ort[0];
             f.tuch.set_rotation(Vector3::new(0., 0.7 + 0.3 * (t * 0.6).sin(), 0.05 * (t * 2.3).sin()));
-        }
+            true
+        });
     }
     /// Whose pennant is under the mouse.
-    pub fn faehnchen_bei(&self, k: &Gd<Camera3D>, maus: Vector2) -> Option<u32> {
+    pub fn faehnchen_bei(&self, k: &Gd<Camera3D>, maus: Vector2) -> Option<&[u32]> {
         self.faehnchen
             .iter()
-            .filter_map(|(id, f)| {
+            .filter_map(|f| {
                 let p = f.knoten.get_position();
                 if k.is_position_behind(p) {
                     return None;
@@ -192,7 +191,7 @@ impl Truppe {
                 let (u, o) = (k.unproject_position(p), k.unproject_position(p + Vector3::UP * 1.9));
                 let t = ((maus - u).dot(o - u) / (o - u).length_squared().max(1.)).clamp(0., 1.);
                 let d = (maus - u.lerp(o, t)).length();
-                (d < ((o - u).length() * 0.3).clamp(12., 40.)).then_some((d, *id))
+                (d < ((o - u).length() * 0.3).clamp(12., 40.)).then_some((d, &f.wer[..]))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|x| x.1)

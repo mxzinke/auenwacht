@@ -1821,8 +1821,8 @@ impl Spiel {
         let Wahl::Mensch(id) = wahl else { return None };
         self.welt.wer(id).filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id)
     }
-    fn faehnchen_unter_maus(&self) -> Option<u32> {
-        self.teile.as_ref().and_then(|t| t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus))
+    fn faehnchen_unter_maus(&self) -> Option<Vec<u32>> {
+        self.teile.as_ref().and_then(|t| t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus)).map(<[u32]>::to_vec)
     }
     /// The red shield: everybody with a spear goes there.
     fn schild_getroffen(&mut self) -> bool {
@@ -1905,9 +1905,9 @@ impl Spiel {
         if !zieht && self.modus == Modus::Schau && self.schild_getroffen() {
             return;
         }
-        if !zieht && matches!(self.modus, Modus::Schau | Modus::Wache | Modus::Posten(_)) && let Some(id) = self.faehnchen_unter_maus() {
+        if !zieht && matches!(self.modus, Modus::Schau | Modus::Wache | Modus::Posten(_)) && let Some(ids) = self.faehnchen_unter_maus() {
             // Back to the rounds.
-            let _ = self.welt.befehl(Befehl::Wache(vec![id], None));
+            let _ = self.welt.befehl(Befehl::Wache(ids, None));
             return self.klick("command");
         }
         // A line drawn by hand: a new road, or the glowing one goes on.
