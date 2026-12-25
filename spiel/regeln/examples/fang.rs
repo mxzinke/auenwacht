@@ -24,6 +24,9 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
         if w.stunde() as u32 == h { continue; }
         h = w.stunde() as u32;
         let j = w.jahreszeit() as usize;
+        if std::env::var_os("TAGEBUCH").is_some() && h % 6 == 0 {
+            println!("Tag {:>2} {h:>2} Uhr: Essen {:>3}, hungrig {:>2} von {}, {}", w.tag(), Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum::<u32>(), w.haushalte.iter().filter(|h| h.hunger >= 1.).count(), w.haushalte.len(), Ware::ESSEN.map(|x| format!("{} {}", x.name(), w.bestand(x))).join(", "));
+        }
         if j == 3 {
             let n = w.haushalte.iter().filter(|h| h.hunger >= 1.).count();
             l.hunger = l.hunger.max(n);

@@ -113,9 +113,14 @@ impl Welt {
         let gut = |e: wetter::Eis| e.dick - v >= TRAEGT && e.tau < MORSCH;
         gut(self.eis) && (noch <= 0. || gut(wetter::eis(self.zeit + noch as f64)))
     }
-    /// Out on the lake with nothing but ice under the feet. Anglers cut the corner to their stage, that does not count.
+    /// Out on the lake with nothing but ice under the feet. Not whoever cuts a corner of the bank on his way
+    /// somewhere, as in summer, nor the anglers at their stage.
     pub fn auf_dem_eis(&self, m: &Mensch) -> bool {
-        m.drin.is_none() && m.hoch <= 0. && self.land.y(m.ort) < 0. && !self.karte.frei(m.ort) && !self.bauten.iter().any(|b| b.art == Fischer && b.drin(m.ort, 2.)) && !self.bruecken.iter().any(|b| b.hoehe(m.ort).is_some())
+        let will = m.plan.iter().any(|t| matches!(t, Tun::Eis(..)));
+        m.drin.is_none() && m.hoch <= 0. && self.land.y(m.ort) < 0. && !self.karte.frei(m.ort)
+            && (will || self.eis.dick > 0. && !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))))
+            && !self.bauten.iter().any(|b| b.art == Fischer && b.drin(m.ort, 2.))
+            && !self.bruecken.iter().any(|b| b.hoehe(m.ort).is_some())
     }
     /// The holes at the stages: where, whether open, and whether a pick has been at it.
     /// Thin ice the lines keep open by themselves, later each hole freezes over in the night.
@@ -155,11 +160,10 @@ impl Welt {
                 continue;
             }
             let Some(ufer) = self.karte.nah(m.ort).map(Land::ort) else { continue };
-            // Cutting a corner through the shallows is not being out on the ice.
-            if !m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) && (self.eis.dick <= 0. || abstand(m.ort, ufer) < 1.5) {
+            let weg = self.eisdicke(m.ort) <= 0.;
+            if weg && !m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) {
                 continue;
             }
-            let weg = self.eisdicke(m.ort) <= 0.;
             let mut m = std::mem::take(&mut self.leute[i]);
             self.verwerfen(&mut m);
             // The ice is gone at once only if somebody has turned the clock.
