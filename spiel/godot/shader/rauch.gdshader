@@ -4,6 +4,8 @@ global uniform float tageslicht;
 global uniform vec2 wind;
 global uniform vec3 sonnenlicht;
 uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
+// A tall column that is meant to be seen from afar.
+uniform float saeule = 0.;
 varying vec4 dunst;
 varying flat vec3 los;
 
@@ -18,12 +20,12 @@ void vertex() {
     vec3 mitte = (VIEW_MATRIX * vec4(ort,1.)).xyz;
     POSITION = PROJECTION_MATRIX * vec4(mitte + vec3(p * length(MODEL_MATRIX[0].xyz),0.),1.);
     float glut = 1.-smoothstep(.02,.23,alter);
-    vec3 nacht = mix(vec3(.036,.054,.076),vec3(.195,.096,.050),glut);
+    vec3 nacht = mix(mix(vec3(.036,.054,.076),vec3(.130,.165,.215),saeule),vec3(.195,.096,.050)*(1.+.6*saeule),glut);
     vec3 farbe = mix(nacht, COLOR.rgb * .84, tageslicht);
     float abend=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
     float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
     farbe=mix(farbe,vec3(2.16,1.19,.46),abend*(.24+.75*gegen*gegen));
-    dunst = vec4(farbe, COLOR.a * mix(.69,1.+.44*abend,tageslicht) * smoothstep(4.,17.,length(mitte)) * (1.-smoothstep(95.,150.,length(mitte))));
+    dunst = vec4(farbe, COLOR.a * mix(.69+.5*saeule,1.+.44*abend+.3*saeule,tageslicht) * smoothstep(4.,17.,length(mitte)) * (1.-smoothstep(95.,150.,length(mitte)*(1.-.53*saeule))));
 }
 void fragment() {
     // Curls inside a torn hull. The older, the more of it has dissolved.

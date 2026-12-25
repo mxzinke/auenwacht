@@ -1607,6 +1607,14 @@ impl Spiel {
             } else if b.art == Art::Mauer { (b.welt([0., -0.95]), [abstand(w.a, w.b) + 1.2, 2.3]) } else { (b.ort, [3.6, 3.6]) };
             f.push(Flaeche { ort, dreh: b.dreh, mass, art: Belag::Gasse });
         }
+        // Boulders before an arch would dam the brook: the masons rolled them away.
+        for b in self.welt.bauten.iter().filter(|b| b.art == Art::Mauer) {
+            let Some(w) = &b.wehr else { continue };
+            let l = abstand(w.a, w.b);
+            if (0..=6).any(|k| self.welt.land.bachspiegel(b.welt([l * (k as f32 / 6. - 0.5), 0.])).is_some()) {
+                f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [l + 1.5, 9.], art: Belag::Grab });
+            }
+        }
         // Nothing blooms in the well.
         f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
         // Whoever tends the graves pulls out what grows and rolls away what lies on them.
