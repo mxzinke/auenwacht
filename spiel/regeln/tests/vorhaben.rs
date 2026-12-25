@@ -114,9 +114,9 @@ fn das_tuch_fuers_marktkreuz_wird_kein_hemd() {
     w.bauten[0].lager[Ware::Tuch] += 1;
     w.buch.rein[Ware::Tuch as usize] += 1;
     let (haus, bau) = (w.bauten[1].id, w.bauten.iter().find(|b| b.art == art).unwrap().id);
-    assert!(!w.gibt_es(Ware::Tuch, haus), "nicht für die Haushalte");
-    assert!(w.gibt_es(Ware::Tuch, bau), "aber für den Bau");
+    assert!(!w.zu_haben(Ware::Tuch, haus), "nicht für die Haushalte");
+    assert!(w.zu_haben(Ware::Tuch, bau), "aber für den Bau");
     w.bauten[0].lager[Ware::Tuch] += 1;
     w.buch.rein[Ware::Tuch as usize] += 1;
-    assert!(w.gibt_es(Ware::Tuch, haus), "was übrig ist, darf ins Hemd");
+    assert!(w.zu_haben(Ware::Tuch, haus), "was übrig ist, darf ins Hemd");
 }

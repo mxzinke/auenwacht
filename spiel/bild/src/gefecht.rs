@@ -1,5 +1,5 @@
 //! Keep the animation on the same clock as the contact, including after loading.
-use super::{Buch, Clip, Figur, Haltung, Mensch, Tun, Welt, Wirkung, sorte};
+use super::{Buch, Clip, Figur, Haeuser, Haltung, Mensch, Tun, Welt, Wirkung, sorte};
 use godot::classes::*;
 use godot::prelude::*;
 
@@ -61,9 +61,10 @@ pub(super) struct Bett {
     lage: [(Vector3, f32, f32); 2],
 }
 impl super::Leute {
-    pub(super) fn betten(&mut self, welt: &Welt) {
+    pub(super) fn betten(&mut self, welt: &Welt, haeuser: &Haeuser) {
         for t in welt.tragen.iter().filter(|t| t.da) {
-            let ist = (Vector3::new(t.ort[0], hoch(welt, t), t.ort[1]), t.blick + if t.um { std::f32::consts::PI } else { 0. }, steil(welt, t));
+            let (y, neigt) = schraeg(welt, haeuser, t);
+            let ist = (Vector3::new(t.ort[0], y, t.ort[1]), t.blick + if t.um { std::f32::consts::PI } else { 0. }, neigt);
             match self.betten.get_mut(&t.id) {
                 Some(b) => b.lage = [b.lage[1], ist],
                 None => {
@@ -94,13 +95,16 @@ impl super::Leute {
         });
     }
 }
-/// Between the two bearers, on slopes too.
-fn hoch(welt: &Welt, t: &regeln::trage::Trage) -> f32 {
-    (welt.land.y(t.ende(0)) + welt.land.y(t.ende(1))) * 0.5 + t.hoehe()
+/// Under the hands in front and behind, on slopes and steps too.
+fn grund(welt: &Welt, haeuser: &Haeuser, t: &regeln::trage::Trage) -> [f32; 2] {
+    let haus = haeuser.alle.get(&t.haus);
+    [0, 1].map(|k| haus.and_then(|h| crate::tuer::rampe(h, t.ende(k))).unwrap_or(f32::MIN).max(welt.land.y(t.ende(k))))
 }
-fn steil(welt: &Welt, t: &regeln::trage::Trage) -> f32 {
-    let w = ((welt.land.y(t.ende(1)) - welt.land.y(t.ende(0))) / (2. * regeln::trage::HOLM)).atan();
-    if t.um { -w } else { w }
+/// How high the middle of the cloth lies and how much it leans.
+fn schraeg(welt: &Welt, haeuser: &Haeuser, t: &regeln::trage::Trage) -> (f32, f32) {
+    let [a, z] = grund(welt, haeuser, t);
+    let w = ((z - a) / (2. * regeln::trage::HOLM)).atan();
+    ((a + z) * 0.5 + t.hoehe(), if t.um { -w } else { w })
 }
 
 fn tragbett() -> Gd<Node3D> {
@@ -128,20 +132,22 @@ fn tragbett() -> Gd<Node3D> {
     bett
 }
 
-pub(super) fn lage(f: &Figur, m: &Mensch, welt: &Welt, blut: bool, anteil: f32, p: &mut Vector3, blick: &mut f32) {
-    let Some(b) = &m.bahre else { return };
+/// Where the fallen lies, and how much the stretcher below leans.
+pub(super) fn lage(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, blut: bool, anteil: f32, p: &mut Vector3, blick: &mut f32) -> f32 {
+    let Some(b) = &m.bahre else { return 0. };
+    let mut neigt = 0.;
     if blut {
         // The fallen lies with the feet at the mark. On the stretcher the clip is centred, and the shift fades like the clip.
         let auf = if f.clip.ends_with("bahre_liegen") { (f.seit / 0.28).min(1.) } else { 0. };
         let versatz = if m.ort == b.ursprung { 0. } else { regeln::leute::Bahre::MITTE * (1. - auf) };
         if let Some(t) = welt.tragen.iter().find(|t| t.wen == Some(m.id) && t.auf && !matches!(t.stufe, regeln::trage::Stufe::Umbetten(_))) {
-            p.y = hoch(welt, t);
+            (p.y, neigt) = schraeg(welt, haeuser, t);
         } else {
             p.y += regeln::trage::TRAEGT * (f.hoch[0] + (f.hoch[1] - f.hoch[0]) * anteil);
         }
         p.x += blick.sin() * versatz;
         p.z += blick.cos() * versatz;
-        return;
+        return neigt;
     }
     let mut o = b.ursprung;
     *blick = b.blick;
@@ -164,4 +170,5 @@ pub(super) fn lage(f: &Figur, m: &Mensch, welt: &Welt, blut: bool, anteil: f32, 
         rest -= d;
     }
     *p = Vector3::new(o[0], welt.land.y(o), o[1]);
+    0.
 }

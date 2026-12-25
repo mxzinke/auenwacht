@@ -5,6 +5,7 @@ pub mod auszug;
 pub mod wrack;
 pub mod abbruch;
 pub mod bauen;
+pub mod beistand;
 pub mod dickicht;
 pub mod befehl;
 pub mod dank;

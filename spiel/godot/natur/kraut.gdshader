@@ -42,13 +42,14 @@ void vertex(){
         float grenze=.04+wurf*.16;
         k=1.-smoothstep(grenze,grenze+.10,max(weg.r,hof.r*.55));
         k*=1.-smoothstep(.0,.2,max(ader.x,ader.y)-wurf*.7);
-        if (hof.b>.02 || strasse>(art==3 ? -1.1 : -.1) || (art==3 && bau.a>.1)) k=0.;
+        if (hof.b>.02 || strasse>(art==3 ? -1.1 : -.1) || (art==3 && max(bau.a*.08,hof.b)>.008)) k=0.;
         if (art==3) {
             // No bush grows into a wall or before a door.
             float eng=0.;
             for (int i=0;i<4;i++) {
                 vec2 d=vec2(float(i%2*2-1),float(i/2*2-1))*1.35/256.;
-                eng=max(eng,max(textureLod(grund,p+d,0.).r,textureLod(wege,p+d*.55,0.).r*.6));
+                vec4 nah=textureLod(grund,p+d,0.);
+                eng=max(eng,max(max(nah.r,step(.008,nah.b)),textureLod(wege,p+d*.55,0.).r*.6));
             }
             k*=1.-smoothstep(.25,.45,eng);
         }

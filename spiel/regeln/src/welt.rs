@@ -60,6 +60,9 @@ pub struct Haushalt {
     pub abgewiesen: f32,
     pub trauer: f32,
     pub koffer: bool,
+    /// The day the suitcase was packed, counted from one.
+    #[serde(default)]
+    pub gepackt: u32,
     pub seit: u32,
     /// Days a quarrel with the neighbours still lasts.
     #[serde(default)]
@@ -118,7 +121,14 @@ pub enum Was {
     Koffer(String),
     Krank(String),
     Tot(String, Tod),
-    Mangel(Ware),
+    /// In so many houses the pot stays empty tonight, or the hearth is cold.
+    Mangel(Ware, u32),
+    /// The suitcase is unpacked again.
+    Bleibt(String),
+    /// Two brothers come to bury the dead.
+    Brueder,
+    /// Somebody comes for the children: who, and how many there are.
+    Muhme(String, u32),
     Bitte(String),
     Gehalten(String),
     Gebrochen(String),
@@ -271,6 +281,9 @@ pub struct Welt {
     /// Corn owed to the corn dealer, due at the great market.
     #[serde(default)]
     pub schuld: u16,
+    /// Corn in saves from before he lent cabbage.
+    #[serde(default = "korn")]
+    pub schuldware: Ware,
     #[serde(default)]
     pub geliehen: Option<u32>,
     #[serde(default)]
@@ -348,6 +361,14 @@ pub struct Welt {
     /// How the village has got ready for tonight.
     #[serde(default)]
     pub vorsorge: Option<crate::truppe::Vorsorge>,
+    /// The brothers who came to bury the dead, and who fetches the children.
+    #[serde(default)]
+    pub beistand: Vec<u32>,
+    #[serde(default)]
+    pub muhme: Option<crate::beistand::Muhme>,
+    /// Until then burying goes before all work.
+    #[serde(default)]
+    pub begraben: f64,
     #[serde(default)]
     pub herren: crate::herren::Herren,
     #[serde(default)]
@@ -455,6 +476,9 @@ pub struct Geschichte {
     /// Who fell since the last morning.
     #[serde(default)]
     pub gefallene: Vec<String>,
+    /// The children who went along with their aunt.
+    #[serde(default)]
+    pub abgeholt: Vec<String>,
     /// What the robbers have carried off and not eaten yet.
     #[serde(default)]
     pub raubgut: Vec<(Ware, u16)>,
@@ -608,6 +632,7 @@ impl Welt {
             haendler: vec![],
             staende: vec![],
             schuld: 0,
+            schuldware: Ware::Korn,
             geliehen: None,
             banden: vec![],
             vorhaben: None,
@@ -626,6 +651,9 @@ impl Welt {
             geruecht: None,
             gesucht: None,
             pfeile: vec![],
+            beistand: vec![],
+            muhme: None,
+            begraben: 0.,
             tragen: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
@@ -1066,7 +1094,7 @@ impl Welt {
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }
     /// Could this house have a piece of it fetched right now?
-    pub fn gibt_es(&self, w: Ware, fuer: u32) -> bool {
+    pub fn zu_haben(&self, w: Ware, fuer: u32) -> bool {
         self.bau(fuer).is_some_and(|b| self.quelle(b.ort, w, 1, Some(fuer)).is_some())
     }
     /// The nearest store with room.
@@ -1120,6 +1148,7 @@ impl Welt {
             abgewiesen: 0.,
             trauer: 0.,
             koffer: false,
+            gepackt: 0,
             seit: self.tag(),
             zank: 0.,
             dank: 0.,
@@ -1301,7 +1330,13 @@ impl Welt {
                     }
                 }
             }
+            let mut gegangen: Vec<u32> = self.dorf().filter(|m| m.fort && m.tot.is_none()).map(|m| m.haushalt).collect();
+            let kinder: Vec<String> = self.dorf().filter(|m| m.fort && m.tot.is_none() && self.muhme.is_some()).map(|m| m.name.clone()).collect();
+            self.geschichte.abgeholt.extend(kinder);
             self.leute.retain(|m| !m.fort);
+            gegangen.dedup();
+            gegangen.into_iter().for_each(|h| self.weggezogen(h));
+            self.bitten_ohne();
             let (leute, tag) = (&self.leute, self.tag());
             self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
         }
@@ -1324,6 +1359,10 @@ impl Welt {
             self.herren_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
+            self.folgen();
+            if takt % 50 == 0 {
+                self.pflegen();
+            }
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);
@@ -1347,11 +1386,13 @@ impl Welt {
                 self.hauptweg_neu();
                 self.bruecken_neu();
             }
+            7 => self.ofen_kalt(),
             20..=23 => self.abendessen(h),
             _ => {}
         }
         // By daylight, so that one sees them come.
         self.zuzug(h);
+        self.beistand_stunde(h);
         self.wuensche_stunde(h);
         self.markt_stunde(h);
         self.gefahr_stunde();
@@ -1402,7 +1443,7 @@ impl Welt {
         let zuviel = self.geschichte.raubgut.len().saturating_sub(10);
         self.geschichte.raubgut.drain(..zuviel);
     }
-    pub(crate) fn sterben(&mut self, id: u32, woran: Tod) {
+    pub fn sterben(&mut self, id: u32, woran: Tod) {
         let Some(i) = self.leute.iter().position(|m| m.id == id) else { return };
         if self.leute[i].tot.is_some() {
             return;
@@ -1416,6 +1457,7 @@ impl Welt {
         self.hinterlaesst(&m);
         self.nachfolge(&m);
         let bahre = self.fall(&m);
+        let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
         let ort = bahre.grab;
         let plan = m.plan.clone();
         self.merke(&plan, -1);
@@ -1427,7 +1469,11 @@ impl Welt {
         p.plan.clear();
         p.pfad.clear();
         p.fuhre = Fuhre::Hand;
-        (p.ort, p.blick, p.seit, p.tempo, p.gegner, p.drin) = (bahre.ursprung, bahre.blick, 0., 0., None, None);
+        (p.ort, p.blick, p.seit, p.tempo, p.gegner) = (bahre.ursprung, bahre.blick, 0., 0., None);
+        // Who dies in bed stays there until the stretcher comes.
+        if m.rolle != Rolle::Dorf || woran == Tod::Kampf || im_haus.is_none() {
+            p.drin = None;
+        }
         p.bahre = Some(Box::new(bahre));
         if m.rolle == Rolle::Dorf {
             self.geschichte.tote += 1;
@@ -1440,8 +1486,12 @@ impl Welt {
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
                 h.trauer = 1.;
             }
+            self.bitten_ohne();
         }
     }
+}
+fn korn() -> Ware {
+    Ware::Korn
 }
 /// Where goods can lie: a house or the open ground.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]

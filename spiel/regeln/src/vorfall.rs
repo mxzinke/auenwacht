@@ -404,6 +404,10 @@ impl Welt {
         self.tag() < 8 && self.zeit - self.letzter_anlass > 95.
     }
     fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
+        // Nobody comes to children alone with a bet or a letter.
+        if self.nur_kinder_da() {
+            return vec![];
+        }
         let tag = self.tag();
         let h = self.stunde();
         // When the valley has had nothing for minutes, last night but one will do again.
@@ -932,13 +936,23 @@ impl Welt {
     }
     /// Both arms around the other, in the same moment.
     pub(crate) fn umarme(&mut self, m: &mut Mensch, id: u32) {
-        let Some(i) = self.leute.iter().position(|x| x.id == id && Self::rufbar(x) && x.drin.is_none() && abstand(x.ort, m.ort) < NAH + 0.15) else { return };
+        let Some(i) = self.leute.iter().position(|x| x.id == id && Self::rufbar(x) && x.drin.is_none() && abstand(x.ort, m.ort) < 2.) else { return };
         let z = self.leute[i].ort;
         let d = abstand(z, m.ort).max(0.01);
         let (rx, rz) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
+        // Next in the plan, before the way home.
+        let gleich = 1.min(m.plan.len());
+        if d > NAH + 0.15 {
+            // Somebody in passing has pushed the two apart: one more step, as long as the other stands and waits.
+            if !matches!(self.leute[i].haltung, Haltung::Gehen | Haltung::Rennen) {
+                m.plan.insert(gleich, Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(id)));
+                m.plan.insert(gleich, Tun::Geh([z[0] - rx * NAH, z[1] - rz * NAH]));
+            }
+            return;
+        }
         m.ort = [z[0] - rx * NAH, z[1] - rz * NAH];
         m.blick = rx.atan2(rz);
-        m.plan.push_back(Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
+        m.plan.insert(gleich, Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
         let mut x = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut x);
         x.blick = (-rx).atan2(-rz);
@@ -1213,6 +1227,9 @@ impl Welt {
             return p;
         }
         if self.herrengast_plan(m, &mut p) {
+            return p;
+        }
+        if let Some(p) = self.beistand_plan(m) {
             return p;
         }
         let fort = |w: &Welt| VecDeque::from([Tun::Geh(w.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
