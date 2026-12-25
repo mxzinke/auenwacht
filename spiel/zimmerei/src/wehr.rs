@@ -60,7 +60,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
 }
 // A turf bank follows the vault at the portal, flattens towards the rear and runs out into the meadow.
 fn boeschung(w: &mut Werk) {
-    let (n, m) = if w.nah { (26, 20) } else { (10, 8) };
+    let (n, m) = if w.nah { (30, 22) } else { (12, 9) };
     let ort = |u: f32, v: f32| {
         let breit = 2.42 + 0.34 * (v * PI).sin();
         let x = u * breit + 0.07 * (7. * v + 2. * u).sin();
@@ -87,11 +87,13 @@ fn boeschung(w: &mut Werk) {
             let k = [ecke(i, j), ecke(i, j + 1), ecke(i + 1, j + 1), ecke(i + 1, j)];
             let [a, b, c, d] = k.map(|(u, v)| ort(u, v));
             let [na, nb, nc, nd] = k.map(|(u, v)| normale(u, v));
-            let (u, v) = ((k[0].0 + k[2].0) / 2., (k[0].1 + k[2].1) / 2.);
-            let ton = farbe(ort(u, v), 1. - normale(u, v).1);
+            // Every corner has its own tone, so that no patch of turf ends in a straight line.
+            let [ta, tb, tc, td] = k.map(|(u, v)| farbe(ort(u, v), 1. - normale(u, v).1));
             let f = 0.594 + j as f32 * 0.109 / m as f32;
-            w.gebogen(f, Erde, ton, &[a, b, c], &[na, nb, nc], 0.);
-            w.gebogen(f, Erde, ton, &[a, c, d], &[na, nc, nd], 0.);
+            w.gebogen(f, Erde, ta, &[a, b, c], &[na, nb, nc], 0.);
+            w.toene(Erde, &[ta, tb, tc]);
+            w.gebogen(f, Erde, ta, &[a, c, d], &[na, nc, nd], 0.);
+            w.toene(Erde, &[ta, tc, td]);
             if !w.nah {
                 continue;
             }
