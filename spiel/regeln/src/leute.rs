@@ -518,6 +518,11 @@ impl Welt {
                 }
                 if !fertig {
                     fertig = self.gehe(m, matches!(tun, Tun::Renn(_)), dt);
+                    // In a story one stops beside whoever stands there and goes on with it.
+                    if !fertig && m.pfad.len() == 1 && m.stau > 12 && abstand(m.ort, z) < 1.4 && self.erzaehlt(m) {
+                        m.pfad.clear();
+                        fertig = true;
+                    }
                     // Someone stands in the last step and stays there: think again.
                     if !fertig && m.steckt() {
                         self.verwerfen(m);
@@ -690,6 +695,12 @@ impl Welt {
             m.seit = 0.;
         }
         m.tempo = 0.;
+    }
+    /// Has a part in the scene or the story that is just going on, or is on the way to help in it.
+    pub(crate) fn erzaehlt(&self, m: &Mensch) -> bool {
+        self.szene.as_ref().is_some_and(|s| s.mensch == m.id || s.zweiter == Some(m.id))
+            || self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id))
+            || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_))))
     }
     /// Gives up the plan and everything promised with it.
     pub(crate) fn verwerfen(&mut self, m: &mut Mensch) {

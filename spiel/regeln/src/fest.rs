@@ -261,8 +261,7 @@ impl Welt {
             }
             // Whoever dances on is told.
             // Not those in the middle of a story of their own.
-            let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
-            for id in self.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < 12. && !self.ist_wache(m) && !erzaehlt(m.id)).map(|m| m.id).collect::<Vec<_>>() {
+            for id in self.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < 12. && !self.ist_wache(m) && !self.erzaehlt(m)).map(|m| m.id).collect::<Vec<_>>() {
                 self.rufe(id, vec![tu(Haltung::Winken, 1.6)]);
             }
             return self.fest_raeumen(f);
@@ -296,10 +295,9 @@ impl Welt {
         if offen.is_empty() {
             return;
         }
-        let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
         let mut wer: Vec<(u32, Ort)> = self
             .dorf()
-            .filter(|m| m.wer != Wer::Kind && m.drin.is_none() && Self::rufbar(m) && self.gast(m) && !erzaehlt(m.id) && f.paar.is_none_or(|(a, b)| m.id != a && m.id != b))
+            .filter(|m| m.wer != Wer::Kind && m.drin.is_none() && Self::rufbar(m) && self.gast(m) && !self.erzaehlt(m) && f.paar.is_none_or(|(a, b)| m.id != a && m.id != b))
             .filter(|m| abstand(m.ort, f.ort) < 40. && !(0..f.dinge.len()).any(|k| hat(m, k)))
             .map(|m| (m.id, m.ort))
             .collect();
