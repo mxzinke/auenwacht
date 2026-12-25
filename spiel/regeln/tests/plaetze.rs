@@ -386,3 +386,29 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
     }
     assert!(da >= 3 && dicht > 1., "{da} zugleich, Abstand {dicht}");
 }
+
+/// With only the two places by the door open, everybody saw everybody else's way to the door and waited, all winter long.
+#[test]
+fn vor_dem_lager_wartet_keiner_auf_den_andern() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let b = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().clone();
+    let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
+    for (k, &id) in leute.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.drin, m.traegt) = (None, None);
+        m.pfad.clear();
+        if k < 4 {
+            m.ort = b.welt([[-3.25, -1.95, 1.95, 3.25][k], b.mass()[1] / 2. + 1.2]);
+            m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts)].into();
+        } else {
+            m.ort = b.welt([k as f32 * 2. - 11., b.mass()[1] / 2. + 9.]);
+            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+        }
+    }
+    let wartet = |w: &Welt| w.leute.iter().filter(|m| leute[4..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    for _ in 0..600 {
+        w.schritt();
+    }
+    assert_eq!(wartet(&w), 0, "nach einer Minute stehen sie noch da");
+}
