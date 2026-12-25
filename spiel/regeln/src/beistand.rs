@@ -200,7 +200,7 @@ impl Welt {
     pub(crate) fn beistand_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         if self.beistand.contains(&m.id) {
-            let naechster = self.liegt_da(m.ort).or_else(|| self.tragen.iter().find_map(|t| t.wen));
+            let naechster = self.liegt_da(m.ort, true).or_else(|| self.tragen.iter().find_map(|t| t.wen));
             let Some(o) = naechster.and_then(|id| self.wer(id)).map(|t| t.ort) else {
                 self.beistand.retain(|&id| id != m.id);
                 return None;

@@ -2569,10 +2569,19 @@ impl Welt {
                     | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
                 })
             {
+                let bett = m.drin == Some(id) && m.tot.is_some();
                 if m.drin == Some(id) {
                     m.drin = None;
                 }
                 let mut m = std::mem::take(m);
+                // Carried out before the roof comes down, each to a place of their own.
+                if bett {
+                    let neu = self.fall(&m);
+                    (m.ort, m.blick) = (neu.ursprung, neu.blick);
+                    if let Some(b) = &mut m.bahre {
+                        (b.ursprung, b.blick, b.weg) = (neu.ursprung, neu.blick, neu.weg);
+                    }
+                }
                 self.verwerfen(&mut m);
                 self.leute[i] = m;
             }
@@ -2723,7 +2732,7 @@ impl Welt {
         let andere: Vec<(Ort, Ort)> = self
             .leute
             .iter()
-            .filter(|n| n.id != m.id && n.tot.is_some())
+            .filter(|n| n.id != m.id && n.tot.is_some() && n.drin.is_none())
             .map(|n| match &n.bahre {
                 Some(b) if b.ursprung == n.ort => (n.ort, kopf(n.ort, n.blick)),
                 _ => ([n.ort[0] + n.blick.sin() * LAENGE / 2., n.ort[1] + n.blick.cos() * LAENGE / 2.], [n.ort[0] - n.blick.sin() * LAENGE / 2., n.ort[1] - n.blick.cos() * LAENGE / 2.]),

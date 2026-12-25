@@ -1414,6 +1414,7 @@ impl Welt {
         self.hinterlaesst(&m);
         self.nachfolge(&m);
         let bahre = self.fall(&m);
+        let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
         let ort = bahre.grab;
         let plan = m.plan.clone();
         self.merke(&plan, -1);
@@ -1425,7 +1426,11 @@ impl Welt {
         p.plan.clear();
         p.pfad.clear();
         p.fuhre = Fuhre::Hand;
-        (p.ort, p.blick, p.seit, p.tempo, p.gegner, p.drin) = (bahre.ursprung, bahre.blick, 0., 0., None, None);
+        (p.ort, p.blick, p.seit, p.tempo, p.gegner) = (bahre.ursprung, bahre.blick, 0., 0., None);
+        // Who dies in bed stays there until the stretcher comes.
+        if m.rolle != Rolle::Dorf || woran == Tod::Kampf || im_haus.is_none() {
+            p.drin = None;
+        }
         p.bahre = Some(Box::new(bahre));
         if m.rolle == Rolle::Dorf {
             self.geschichte.tote += 1;

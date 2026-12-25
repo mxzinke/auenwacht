@@ -243,11 +243,11 @@ impl Welt {
         v.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         if let [a, b, ..] = v[..] { Some([a.2, b.2]) } else { None }
     }
-    /// Nobody has come for these yet, the nearest first.
-    pub(crate) fn liegt_da(&self, o: Ort) -> Option<u32> {
+    /// Nobody has come for these yet, the nearest first. Who died in bed is fetched by a stretcher that comes out of that very house.
+    pub(crate) fn liegt_da(&self, o: Ort, drinnen: bool) -> Option<u32> {
         self.leute
             .iter()
-            .filter(|m| m.tot.is_some_and(|t| t > 4.) && m.bahre.is_some() && !m.fort && !self.tragen.iter().any(|t| t.wen == Some(m.id)) && self.bedroht(m.ort, 12.).is_none())
+            .filter(|m| m.tot.is_some_and(|t| t > 4.) && m.bahre.is_some() && !m.fort && (drinnen || m.drin.is_none()) && !self.tragen.iter().any(|t| t.wen == Some(m.id)) && self.bedroht(m.ort, 12.).is_none())
             .min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)))
             .map(|m| m.id)
     }
@@ -296,7 +296,7 @@ impl Welt {
             if t.helfer.is_some() || self.bedroht(t.ort, 12.).is_some() {
                 continue;
             }
-            let Some(h) = self.zwei_traeger(t.ort, t.wen.or_else(|| self.liegt_da(t.ort))) else { return };
+            let Some(h) = self.zwei_traeger(t.ort, t.wen.or_else(|| self.liegt_da(t.ort, false))) else { return };
             t.helfer = Some(h);
             self.trage_weiter(&mut t);
             self.tragen[i] = t;
@@ -304,9 +304,9 @@ impl Welt {
         if self.tragen.len() >= 3 {
             return;
         }
-        let Some(m) = self.liegt_da(self.bauten[0].ort).and_then(|id| self.wer(id)) else { return };
+        let Some(m) = self.liegt_da(self.bauten[0].ort, true).and_then(|id| self.wer(id)) else { return };
         let (wen, o) = (m.id, m.ort);
-        let Some(b) = self.haus_nahe(o) else { return };
+        let Some(b) = m.drin.and_then(|h| self.bau(h)).or_else(|| self.haus_nahe(o)) else { return };
         let (haus, tuer, dreh) = (b.id, b.tuer(), b.dreh);
         let Some(h) = self.zwei_traeger(tuer, Some(wen)) else { return };
         self.naechste += 1;
@@ -338,7 +338,7 @@ impl Welt {
             (t.wen, t.auf) = (None, false);
         }
         if t.wen.is_none() {
-            t.wen = self.liegt_da(t.ort);
+            t.wen = self.liegt_da(t.ort, false);
         }
         let wohin = match (t.wen, t.auf) {
             (Some(_), true) => Wohin::Grab,
@@ -397,17 +397,23 @@ impl Welt {
         let mut tempo = [0.; 2];
         match t.stufe {
             Stufe::Holen => {
-                // Two breaths until it is down from the rafters.
-                if t.seit < 2.5 {
+                let bett = t.wen.and_then(|id| self.leute.iter().position(|m| m.id == id && m.drin == Some(t.haus)));
+                // Two breaths until it is down from the rafters, some more until somebody lies on it.
+                if t.seit < if bett.is_some() { 2.5 + UMBETTEN } else { 2.5 } {
                     return true;
                 }
-                if !t.wen.is_some_and(|id| self.wer(id).is_some()) || !self.trageweg(t, Wohin::Toter) {
+                let wohin = if bett.is_some() { Wohin::Grab } else { Wohin::Toter };
+                if !t.wen.is_some_and(|id| self.wer(id).is_some()) || !self.trageweg(t, wohin) {
                     self.loslassen(t);
                     return false;
                 }
+                if let Some(i) = bett {
+                    self.leute[i].drin = None;
+                    t.auf = true;
+                }
                 t.da = true;
                 self.leute[a].drin = None;
-                t.weiter(Stufe::Tragen(Wohin::Toter));
+                t.weiter(Stufe::Tragen(wohin));
                 haltung = Haltung::Gehen;
             }
             Stufe::Heben(w) => {

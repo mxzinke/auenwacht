@@ -93,7 +93,9 @@ fn tote_kommen_unter_die_erde_auch_wenn_alle_arbeiten() {
     }
     let familie: Vec<u32> = w.leute.iter().filter(|m| m.haushalt == ids[0]).map(|m| m.id).collect();
     let burg = w.bauten[0].id;
-    w.leute.iter_mut().filter(|m| m.haushalt == ids[0]).for_each(|m| m.drin = Some(burg));
+    // All of them on the doorstep.
+    let tuer = w.bau(burg).unwrap().tuer();
+    w.leute.iter_mut().filter(|m| m.haushalt == ids[0]).for_each(|m| (m.drin, m.ort) = (None, tuer));
     for &id in &familie {
         tot(&mut w, id);
     }
@@ -167,4 +169,42 @@ fn kinder_allein_werden_abgeholt() {
         assert!(abstand(o, w.eingang()) < 8., "{n} verschwand bei {o:?}");
     }
     assert!(!w.leute.iter().any(|m| m.rolle == Rolle::Fremder), "die Muhme steht noch da");
+}
+/// Nobody drops down before the door: the stretcher comes out of the house with who died in bed.
+#[test]
+fn wer_im_bett_stirbt_kommt_auf_der_trage_heraus() {
+    let (mut w, ids) = winter(7);
+    let h = ids[0];
+    let id = haus(&mut w, h, [-18., 18.]);
+    let mitte = w.bauten.iter().find(|b| b.id == id).unwrap().ort;
+    let kranke: Vec<u32> = w.dorf().filter(|m| m.haushalt == h && m.id != 0).take(2).map(|m| m.id).collect();
+    for &k in &kranke {
+        let m = w.leute.iter_mut().find(|m| m.id == k).unwrap();
+        (m.ort, m.drin) = (mitte, Some(id));
+        tot(&mut w, k);
+        assert_eq!(w.wer(k).unwrap().drin, Some(id), "out in the snow");
+    }
+    stunden(&mut w, 24., |w| {
+        for k in kranke.iter().filter_map(|&k| w.wer(k)) {
+            assert!(k.drin.is_some() || k.fort || w.tragen.iter().any(|t| t.wen == Some(k.id) && t.da), "{} lies outside without a stretcher", k.name);
+        }
+    });
+    assert!(kranke.iter().all(|&k| w.graeber.iter().any(|g| g.wer == k && !g.offen)), "still in bed");
+    w.bilanz().unwrap();
+}
+/// Whoever has run out of firewood can order some, market or not.
+#[test]
+fn der_haendler_bringt_bestelltes_brennholz() {
+    let (mut w, _) = winter(7);
+    w.taler = 400;
+    fuelle(&mut w, Ware::Kohl, 80);
+    let (tag, _) = w.bringt_wann(Ware::Brennholz).expect("nobody brings any");
+    assert!(tag <= w.tag() + 4);
+    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
+    let vorher = w.buch.rein[Ware::Brennholz as usize];
+    let lang = 24. * (tag - w.tag() + 1) as f32;
+    stunden(&mut w, lang, |_| {});
+    assert_eq!(w.bestellt[Ware::Brennholz as usize], 0);
+    assert!(w.buch.rein[Ware::Brennholz as usize] >= vorher + 40);
+    w.bilanz().unwrap();
 }
