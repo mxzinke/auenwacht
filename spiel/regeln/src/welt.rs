@@ -921,6 +921,10 @@ impl Welt {
     fn kommt_alles(&self, id: u32) -> u16 {
         self.verplant.get(&id).map_or(0, |v| v.1.summe())
     }
+    /// Two trunks lie at the block then, one for each axe, and nobody clears the second away again.
+    pub(crate) fn holz_knapp(&self) -> bool {
+        self.jahreszeit() >= 2 && self.bestand(Brennholz) < self.holz_reicht()
+    }
     /// May this good be taken out of this house by anybody?
     pub(crate) fn abgabe(&self, b: &Bau, w: Ware) -> bool {
         if b.abriss {
@@ -935,7 +939,7 @@ impl Welt {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             // What lies on a stall is sold there, not cleared back into the store.
             Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
-            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
+            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp()) || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),
