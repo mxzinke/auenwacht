@@ -84,11 +84,11 @@ impl Kamera {
             self.soll = Blick { x: x.clamp(-112., 112.), z: y.clamp(-112., 112.), weit: weit.clamp(5., 120.), dreh, neig: neig.clamp(0.2, 1.35) };
         }
     }
-    /// Back to the castle gate, the way the village began.
-    pub fn heim(&mut self, tor: Ort) {
-        self.springe(tor[0], tor[1] + 24.);
-        (self.soll.weit, self.soll.neig) = (60., 0.6);
-        self.vor(-0.1);
+    /// The whole castle, seen from before its gate.
+    pub fn heim(&mut self, burg: Ort, dreh: f32) {
+        self.springe(burg[0], burg[1]);
+        (self.soll.weit, self.soll.neig) = (46., 0.6);
+        self.vor(dreh);
     }
     /// Before a door, a little from the side, by the shorter turn.
     pub fn vor(&mut self, dreh: f32) {
