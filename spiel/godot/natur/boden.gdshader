@@ -185,7 +185,7 @@ void fragment(){
             c=mix(c,sand*vec3(.92,.88,.78)*(.84+.22*korn.a+.10*sin((UV.x+UV.y*.6)*19.+fleck.r*9.)),bett);
             float k=(bau.g-.5)*5.+rand*.16+(schotter.a-.5)*.42;
             float streu_=smoothstep(-.34,.20,k);
-            vec3 grob=mix(sand*.92,schotter.rgb*vec3(1.16,1.06,.90),smoothstep(.16,.52,schotter.a+.24*(korn.g-.5)))*(.88+.26*fleck.r);
+            vec3 grob=mix(sand*.92,schotter.rgb*vec3(1.16,1.06,.90),smoothstep(.16,.52,schotter.a+.24*(korn.g-.5)))*(.72+.24*fleck.r);
             // Wheels keep two lanes clear, the loose stones gather beside them.
             grob*=1.-.13*(1.-smoothstep(.06,.24,abs((bau.g-.5)*5.-.62+rand*.08)));
             c=mix(c,grob,streu_);
@@ -197,8 +197,8 @@ void fragment(){
             vec4 platte=textureGrad(pflaster,pu,du*.205,dv*.205);
             float innen=(bau.r-.5)*5.;
             // Sand in the middle, where people walk, grass and moss in the joints towards the edge.
-            vec3 fuge=mix(staub*.95,mix(vec3(.066,.088,.022),gruen*.62,korn.g),smoothstep(.95,.25,innen+rand*.55));
-            vec3 stein=platte.rgb*vec3(.60,.515,.43)*(.92+.30*(fleck.g-.5));
+            vec3 fuge=mix(staub*.60,mix(vec3(.066,.088,.022),gruen*.62,korn.g),smoothstep(.95,.25,innen+rand*.55));
+            vec3 stein=platte.rgb*vec3(.475,.415,.355)*(.92+.30*(fleck.g-.5));
             // No two stones came out of the same corner of the quarry.
             float wahl=fract(lage.b*7.3);
             stein*=mix(vec3(.72,.75,.80),vec3(1.10,1.06,1.),wahl);

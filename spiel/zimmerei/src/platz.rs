@@ -199,14 +199,19 @@ fn pflasterrand(a: f32) -> f32 {
 /// The drain leaves the well between two pitches.
 const RINNE: f32 = 1.1236;
 
+/// Worn stone is darker than new: people and stalls stand out from it in the noon sun.
+const TON: V = V(0.71, 0.74, 0.80);
+fn getreten(c: V) -> V {
+    V(c.0 * TON.0, c.1 * TON.1, c.2 * TON.2)
+}
 /// Flagstones laid in rings round the well, warm and uneven, with sand and grass in the joints.
 fn pflaster(w: &mut Werk) {
-    let sand = V(0.86, 0.6, 0.36);
+    let sand = V(0.55, 0.39, 0.24);
     let unten = 0.028;
     let n = if w.nah { 72 } else { 36 };
     let p = |i: usize, r: f32, y: f32| kreis(TAU * i as f32 / n as f32) * (pflasterrand(TAU * i as f32 / n as f32) + r) + Y * y;
     // From afar joints and stones run into one tone.
-    let grund = if w.nah { sand } else { V(1.22, 0.86, 0.55) };
+    let grund = if w.nah { sand } else { getreten(V(1.22, 0.86, 0.55)) };
     for i in 0..n {
         w.flaeche(0.051, Erde, grund, &[Y * unten, p(i, 0., unten), p(i + 1, 0., unten)]);
         w.flaeche(0.051, Erde, sand * 0.9, &[p(i, 0.3, -0.25), p(i + 1, 0.3, -0.25), p(i + 1, 0., unten), p(i, 0., unten)]);
@@ -230,7 +235,7 @@ fn pflaster(w: &mut Werk) {
             for i in 0..20 {
                 let (a, b) = (kreis(TAU * i as f32 / 20.), kreis(TAU * (i + 1) as f32 / 20.));
                 let y = Y * (unten + 0.012);
-                w.flaeche(0.06, Erde, V(1., 0.5, 0.28), &[a * r + y, a * (r + breit - 0.05) + y, b * (r + breit - 0.05) + y, b * r + y]);
+                w.flaeche(0.06, Erde, getreten(V(1., 0.5, 0.28)), &[a * r + y, a * (r + breit - 0.05) + y, b * (r + breit - 0.05) + y, b * r + y]);
             }
         }
         return;
@@ -259,7 +264,7 @@ fn pflaster(w: &mut Werk) {
             } else {
                 [V(1.62, 1.2, 0.78), V(1.46, 1.02, 0.63), V(1.3, 1.02, 0.74), V(1.58, 1.08, 0.62), V(1.22, 0.82, 0.54), V(1.12, 0.94, 0.76)][w.los.zw(0., 5.99) as usize] * w.los.zw(0.84, 1.06)
             };
-            stein_platte(w, c, unten, |s, t| kreis(a + s * halb) * (r + breit * (0.5 + 0.5 * t)));
+            stein_platte(w, getreten(c), unten, |s, t| kreis(a + s * halb) * (r + breit * (0.5 + 0.5 * t)));
             if w.los.zw(0., 1.) < if d < 1.2 { 0.4 } else { 0.05 } {
                 let h = w.los.zw(0.07, 0.16);
                 let weit = r + breit * w.los.zw(0.1, 0.9);
@@ -300,10 +305,10 @@ fn rinne(w: &mut Werk, quer: V, unten: f32) {
         let m = 1.74 + (i as f32 + 0.5) * schritt;
         for s in [-1., 1.] {
             let c = V(1.4, 1.02, 0.66) * w.los.zw(0.82, 1.1);
-            stein_platte(w, c, unten, |x, y| lang * (m + x * schritt * 0.5) + quer * (s * 0.4 + y * 0.22));
+            stein_platte(w, getreten(c), unten, |x, y| lang * (m + x * schritt * 0.5) + quer * (s * 0.4 + y * 0.22));
             // The bed falls towards the middle.
             let p = |x: f32, q: f32, y: f32| lang * (m + x * schritt * 0.49) + quer * (s * q) + Y * (unten + y);
-            let c = V(0.98, 0.76, 0.54) * w.los.zw(0.86, 1.08);
+            let c = getreten(V(0.98, 0.76, 0.54)) * w.los.zw(0.86, 1.08);
             let mut q = [p(-1., 0.185, 0.02), p(1., 0.185, 0.02), p(1., 0., 0.003), p(-1., 0., 0.003)];
             if (q[1] - q[0]).kreuz(q[2] - q[0]).1 < 0. {
                 q.reverse();
