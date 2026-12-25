@@ -51,10 +51,10 @@ fn reicht(w: &Welt, a: &Haufen, o: Ort, arm: f32) -> bool {
         None => abstand(a.0, o) < arm,
     }
 }
-/// What goes without a hand: the fire eats its log on the hour, and what was fresh spoils at midnight.
+/// What goes without a hand: the fire eats its log on the hour, who has not eaten by eleven does so then, and what was fresh spoils at midnight.
 fn von_selbst(w: &Welt, g: Ware, weniger: bool) -> bool {
     let voll = w.stunde().fract() < 0.01;
-    weniger && voll && (matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5)
+    weniger && voll && (g.essbar() && w.stunde() as u32 == 23 || matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5)
 }
 /// What lay where one step ago.
 pub struct Griffe {
