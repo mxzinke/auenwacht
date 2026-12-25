@@ -63,6 +63,7 @@ NEU = {
 }
 
 AUCH_KIND = {
+    "bestaunen",
     "weinen",
     "umarmen",
     "kind_an_hand",
@@ -87,6 +88,7 @@ AUCH_KIND = {
 EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
     "verbeugen",
     "staunen",
+    "bestaunen",
     "aufschrecken",
     "abschlagen",
     "kippen",

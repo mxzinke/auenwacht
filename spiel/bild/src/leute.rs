@@ -959,6 +959,11 @@ impl Leute {
                 clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
                 haelt = "stamm";
             }
+            // Only a find on the ground makes anybody bend down; the castle or a passer-by is looked up at.
+            let fund = |v: &regeln::vorfall::Vorfall| matches!(v.was, regeln::vorfall::Sache::Fund | regeln::vorfall::Sache::Nachtsuche) && regeln::abstand(v.ort, m.ort) < 4.;
+            if m.haltung == Haltung::Staunen && (m.wer == Wer::Kind || clip.ends_with("_staunen")) && !welt.vorfall.as_ref().is_some_and(fund) {
+                clip = format!("{art}_bestaunen");
+            }
             if m.haltung == Haltung::Ramme && welt.rammseite(m) {
                 clip = format!("{art}_rammen_2");
             }
