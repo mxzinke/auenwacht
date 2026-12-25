@@ -1556,7 +1556,9 @@ impl Welt {
                     return true;
                 }
                 // Trunks that already lie there are fetched before another tree falls.
-                let liegt = self.dinge.iter().filter(|d| d.ware == Stamm && d.menge > d.verplant).min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)));
+                let liegt = self.dinge.iter().filter(|d| d.ware == Stamm && d.menge > d.verplant).min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)))
+                    // From a far wood others carry, and the axe goes on.
+                    .filter(|d| !(self.weit_im_wald(d.ort) && self.ruecker(m.id) && self.dinge.iter().filter(|x| x.ware == Stamm && x.menge > x.verplant).count() < 5));
                 if let Some(d) = liegt {
                     let (did, dort) = (d.id, d.ort);
                     let hier = holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 3;
@@ -1694,7 +1696,7 @@ impl Welt {
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 {
+                if fehlt == 0 || bereit && bauer == 0 || w == Stamm && self.ofen_vor_mauer(b) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
@@ -1744,7 +1746,7 @@ impl Welt {
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // The dealers leave in the evening, the building site stays.
-        if self.vorfall_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
+        if self.vorfall_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -1798,7 +1800,7 @@ impl Welt {
         false
     }
     /// From somewhere to the nearest store.
-    fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
+    pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
         let ziel = if let Some(b) = platz { self.stapel_platz(b).then_some(b.id) } else { self.senke(ort, w, n).map(|s| s.0) };
@@ -1868,6 +1870,9 @@ impl Welt {
         if self.markt_plan(last, p) {
             return true;
         }
+        if self.holzruecken(m, last(Stamm), p) {
+            return true;
+        }
         let da = |d: &&crate::Ding| d.menge.saturating_sub(d.verplant);
         if let Some(d) = self.dinge.iter().filter(|d| d.ware != Stamm && da(d) >= 2 * d.ware.last()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
             && self.schaffe(m, Stelle::Ding(d.id), d.ort, d.ware, da(&d), Some(last(d.ware)), p)
@@ -1878,7 +1883,7 @@ impl Welt {
         for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
-                if fehlt < 2 {
+                if fehlt < 2 || w == Stamm && self.ofen_vor_mauer(s) {
                     continue;
                 }
                 if let Some((q, ort, da)) = self.quelle(s.ort, w, 2, Some(s.id)) {

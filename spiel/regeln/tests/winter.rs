@@ -38,3 +38,59 @@ fn wer_auf_die_warnung_hoert_friert_nicht() {
     }
     assert!(laeufe.iter().filter(|l| l[0].1 > 24).count() == 3, "Ohne Vorsorge tut es nicht weh: {laeufe:?}");
 }
+/// All trunks and billets away but these.
+fn holz(w: &mut Welt, staemme: u16) {
+    for x in [Ware::Stamm, Ware::Brennholz] {
+        for b in &mut w.bauten {
+            w.buch.rein[x as usize] -= b.lager[x] as i64;
+            b.lager[x] = 0;
+        }
+    }
+    w.bauten[0].lager[Ware::Stamm] = staemme;
+    w.buch.rein[Ware::Stamm as usize] += staemme as i64;
+}
+/// Ninety pieces of palisade once took every trunk of two summers, and in winter the ovens were cold.
+#[test]
+fn der_ofen_kommt_vor_der_mauer() {
+    let mut w = Welt::neu(2);
+    (w.ohne_vorfaelle, w.wehr_frei) = (true, true);
+    holz(&mut w, 2);
+    let p = w.ring_vorschlag().unwrap();
+    w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
+    let bis = |w: &mut Welt, h: f32| while w.stunde() < h { w.schritt() };
+    let start = w.stunde();
+    bis(&mut w, start + 4.);
+    assert_eq!(w.bestand(Ware::Stamm), 2, "die letzten Stämme stecken in der Palisade");
+    // Whoever wants this very piece now gets it.
+    let id = w.bauten.iter().find(|b| b.art == Art::Mauer && w.land.baeume.iter().all(|x| abstand(x.ort, b.ort) > 5.)).unwrap().id;
+    w.befehl(Befehl::Zuerst(id)).unwrap();
+    bis(&mut w, start + 8.);
+    assert!(w.bau(id).unwrap().fertig(), "zuerst heißt zuerst");
+    // And with plenty in store the wall grows without being asked.
+    holz(&mut w, 40);
+    let fertig = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Mauer && b.fertig()).count();
+    let vorher = fertig(&w);
+    while w.tag() < 1 { w.schritt() }
+    bis(&mut w, 12.);
+    assert!(fertig(&w) > vorher + 3, "mit vollem Lager wächst sie nicht");
+    w.bilanz().unwrap();
+}
+/// The woodcutters fell, the others carry: sixty metres with one trunk on the shoulder took them three quarters of the day.
+#[test]
+fn aus_dem_fernen_wald_tragen_die_anderen() {
+    let mut w = Welt::neu(2);
+    (w.ohne_vorfaelle, w.offen) = (true, 3);
+    w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
+    holz(&mut w, 0);
+    let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    let id = w.stelle_hin(Art::Holzfaeller, platz, 0.);
+    let wald = |o: Ort| w.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 9.).count();
+    let fern = w.land.baeume.iter().map(|b| b.ort).filter(|&o| (52. ..64.).contains(&w.bauten.iter().map(|b| abstand(o, b.ort)).fold(f32::MAX, f32::min))).max_by_key(|&o| wald(o)).unwrap();
+    w.bau_mut(id).unwrap().revier = fern;
+    while w.tag() < 2 {
+        w.schritt();
+    }
+    let gefaellt = w.land.baeume.iter().filter(|b| b.gefaellt.is_some() && abstand(b.ort, fern) < 25.).count();
+    assert!(gefaellt >= 10, "in zwei Tagen nur {gefaellt} Bäume");
+    w.bilanz().unwrap();
+}

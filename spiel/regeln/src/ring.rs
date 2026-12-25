@@ -1017,6 +1017,12 @@ impl Welt {
         let spaeter: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art))).filter_map(|b| kosten(b.art, b.stufe + 1)).flat_map(|k| k.0).filter(|p| p.0 == w).map(|p| p.1 as u32).sum();
         (offen + spaeter).min(16)
     }
+    /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together
+    /// do not last a few days the next one is firewood, unless somebody has put this piece first.
+    pub(crate) fn ofen_vor_mauer(&self, b: &Bau) -> bool {
+        let tage = if self.jahreszeit() < 2 { 3 } else { 5 };
+        b.wehr.is_some() && self.zuerst != Some(b.id) && self.bestand(Brennholz) + 4 * self.bestand(Stamm) < tage * self.haushalte.len() as u32
+    }
     /// What a damaged piece wants before anybody can mend it.
     pub fn flickt_mit(b: &Bau) -> Option<Ware> {
         b.wehr.as_ref().filter(|w| w.schaden > 0.25).map(|_| if b.stufe == 0 { Stamm } else { Stein })
