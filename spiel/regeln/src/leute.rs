@@ -1338,6 +1338,7 @@ impl Welt {
                 return p;
             }
             if h >= 12. + laune * 0.4 && !m.tagwerk.mittag {
+                p.extend(self.abseits(m).map(Tun::Geh));
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {
                     p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
@@ -1398,6 +1399,7 @@ impl Welt {
             // No load far and wide: a breather first, then home with the cart.
             if m.fuhre != Fuhre::Hand {
                 if self.zufall.zahl() < 0.7 {
+                    p.extend(self.abseits(m).map(Tun::Geh));
                     p.push_back(Tun::Tu([Haltung::Stehen, Haltung::Trinken][self.zufall.unter(2)], 7., Wirkung::Nichts));
                     return p;
                 }

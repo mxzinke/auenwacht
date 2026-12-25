@@ -50,6 +50,28 @@ impl Welt {
                 .find(|&q| self.karte.gut(q) && frei(q))
         })
     }
+    /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
+    pub(crate) fn abseits(&self, m: &Mensch) -> Option<Ort> {
+        if m.fuhre != Fuhre::Karre {
+            return None;
+        }
+        let tueren: Vec<Ort> = self.bauten.iter().filter(|b| nah(b.ort, m.ort, 22.)).map(|b| b.tuer()).collect();
+        let frei = self.umkreis(m.id, m.ort, 11.);
+        let passt = |o: Ort, w: f32| {
+            [0., 0.8, 1.5].iter().all(|l| {
+                let q = [o[0] + l * w.sin(), o[1] + l * w.cos()];
+                self.karte.gut(q) && frei(q) && !tueren.iter().any(|&t| nah(t, q, 2.6))
+            })
+        };
+        if passt(m.ort, m.blick) {
+            return None;
+        }
+        (0..48).find_map(|i| {
+            let (r, w) = (3. + (i / 12) as f32 * 2., m.blick + (i % 12) as f32 * std::f32::consts::TAU / 12.);
+            let o = [m.ort[0] + r * w.sin(), m.ort[1] + r * w.cos()];
+            (passt(o, w) && self.schlagbahn(m.ort, o)).then_some(o)
+        })
+    }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
         if m.drin.is_none()
             && !p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_))))
