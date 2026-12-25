@@ -2744,6 +2744,12 @@ impl Werk {
         if let Rolle::Haendler(_) = m.rolle {
             if let Some(h) = welt.haendler.iter().find(|h| m.rolle == Rolle::Haendler(h.id)) {
                 t.add_child(&self.satz(texte::haendler(h.gast, welt.tag()), 17, 290.));
+                // What lies on his wagon, each with a word on what it is good for.
+                let mut z = self.zeile(9);
+                for &(w, _) in h.gast.bringt().iter().filter(|x| h.wagen[x.0] > 0) {
+                    z.add_child(&self.posten(w, h.wagen[w], 32., false));
+                }
+                t.add_child(&z);
             }
             t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
             return Some(t);
@@ -3174,6 +3180,7 @@ impl Werk {
             b.set_disabled(!h.da || n < menge || welt.taler < welt.gesamtpreis(h, w, menge));
             k.add_child(&b);
         }
+        k.add_child(&self.wozu(w));
         v.add_child(&k);
         r.add_child(&v);
         if n == 0 {
@@ -3194,51 +3201,81 @@ impl Werk {
         }
         z
     }
-    /// What he takes off our hands; the notch decides how much stays.
-    fn verkaufkachel(&self, welt: &Welt, h: &regeln::markt::Haendler, w: Ware) -> Gd<PanelContainer> {
-        let [da, haus] = welt.gezaehlt(w).map(|n| n as u16);
-        let (kerbe, zahlt) = (welt.kerben[w as usize], welt.erloes(h, w));
+    /// What he takes off our hands; the notch decides how much stays. Before he is here the usual price stands there.
+    fn verkaufkachel(&self, welt: &Welt, h: Option<&regeln::markt::Haendler>, w: Ware) -> Gd<PanelContainer> {
+        let da = welt.gezaehlt(w)[0];
+        let kerbe = welt.kerben[w as usize];
+        let zahlt = h.map_or(welt.bestellpreis(w) - 1, |h| welt.erloes(h, w));
+        let gruende = h.map_or(vec![], |h| welt.preisgruende(h, w, false));
+        let gilt = welt.kerbe_gilt(w).unwrap_or(0);
+        let geht = da.saturating_sub(gilt);
+        let billig = welt.billig[w as usize];
+        let mager = zahlt < welt.mindestens(w);
         let mut r = self.rahmen("sprechblase", 8.);
         let mut v = self.stapel(3);
-        let mut o = self.angebot(w, da, zahlt, &welt.preisgruende(h, w, false), false);
         // He buys from the store only, what lies in the homes is not for sale.
-        if haus > 0 {
-            let l = self.bild(bild("bau", "lager"), 24., "Nur was im Lager liegt.");
-            o.add_child(&l);
-            o.move_child(&l, 1);
-        }
+        let mut o = self.angebot(w, da as u16, zahlt, &gruende, false);
+        let l = self.bild(bild("bau", "lager"), 24., &format!("So viel liegt bei uns im Lager: {da}"));
+        o.add_child(&l);
+        o.move_child(&l, 1);
         v.add_child(&o);
         let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
         let mut k = self.zeile(4);
         k.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
         if let Some(n) = kerbe {
-            k.add_child(&self.klein("−", setze(n.checked_sub(5))));
+            // One by one below ten, then in fives.
+            let ab = if n <= 10 { n.checked_sub(1) } else { Some(n - 5) };
+            k.add_child(&self.klein("−", setze(ab)));
             let mut z = self.zeile(3);
-            z.add_child(&self.bild(bild("bau", "lager"), 28., ""));
+            z.add_child(&self.bild(bild("grund", "vollesregal"), 26., ""));
             z.add_child(&self.text(&n.to_string(), 19, false));
-            let mut wer = "Unter diese Zahl geht kein Händler. Eigene Leute dürfen.".to_string();
-            // Whoever else helps himself: the sites.
-            let bau: u16 = welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(w)).sum();
-            if bau > 0 {
-                z.add_child(&self.bild(bild("knopf", "bauen"), 26., ""));
-                z.add_child(&self.text(&format!("−{bau}"), 16, false));
-                wer = format!("{wer} Die Baustellen holen noch {bau}.");
-            }
-            self.sag(&z.clone().upcast(), &wer);
+            self.sag(&z.clone().upcast(), &format!("Mindestens {n} bleiben hier. Nur was darüber liegt, geht zum Händler."));
             k.add_child(&z);
-            k.add_child(&self.klein("+", setze(Some(n + 5))));
+            k.add_child(&self.klein("+", setze(Some(if n < 10 { n + 1 } else { n + 5 }))));
+            if let Some((warum, menge)) = welt.bleibt_hier(w).filter(|b| b.1 > n as u32) {
+                use regeln::markt::Bleibt;
+                let (ordner, name, satz) = match warum {
+                    Bleibt::Bau => ("knopf", "bauen", format!("Halt! Die Baustellen brauchen noch {menge}. So viel bleibt hier.")),
+                    Bleibt::Hunger => ("grund", "hunger", "Halt! Hier knurren Mägen. Essen bleibt da, bis alle satt sind.".into()),
+                    Bleibt::Frost => ("grund", "kalt", "Halt! Hier klappern Zähne. Brennholz bleibt da, bis alle warm sind.".into()),
+                };
+                k.add_child(&self.bild(bild(ordner, name), 28., &satz));
+            } else {
+                // What goes on the wagon, dark when nothing does.
+                let mut z = self.zeile(2);
+                z.add_child(&self.bild(bild("knopf", "markt"), 24., ""));
+                z.add_child(&self.text(&geht.to_string(), 17, false));
+                if geht == 0 || mager {
+                    z.set_modulate(Color::from_rgba(1., 1., 1., 0.45));
+                }
+                self.sag(&z.clone().upcast(), &if mager { format!("Er zahlt weniger, als es wert ist. {} bleiben da.", w.name()) } else { format!("{geht} dürfen weg, solange er gut zahlt") });
+                k.add_child(&z);
+            }
         } else {
-            let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min(da / 2))));
+            let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min(da as u16 / 2))));
             b.set_custom_minimum_size(Vector2::new(96., 32.));
             b.add_theme_font_size_override("font_size", gross(16));
             b.set_disabled(zahlt == 0 && da == 0);
             k.add_child(&b);
         }
+        // Cheap or not at all: only worth a switch where there is a lower price.
+        if kerbe.is_some() && w.wert() > 1 {
+            let halb = (w.wert() + 1) / 2;
+            let satz = if billig { format!("Geht weg bis hinunter zu {halb} Talern. Klick: nicht mehr unter Wert ({}).", w.wert()) } else { format!("Nichts geht unter Wert ({}) weg. Klick: auch billig, bis {halb}.", w.wert()) };
+            let mut b = self.klein("½", Wunsch::Tu(Befehl::Billig(w, !billig)));
+            b.set_tooltip_text(&umbrich(&satz));
+            if billig {
+                b.add_theme_stylebox_override("normal", &rahmenkasten("knopf_an", 5.));
+            } else {
+                b.set_modulate(Color::from_rgba(1., 1., 1., 0.65));
+            }
+            k.add_child(&b);
+        }
         v.add_child(&k);
         r.add_child(&v);
-        if kerbe.is_some() && da > kerbe.unwrap_or(0) && zahlt > 0 {
+        if kerbe.is_some() && geht > 0 && !mager {
             r.add_theme_stylebox_override("panel", &kasten("knopf_hell", 16.));
-        } else if zahlt == 0 {
+        } else if h.is_some() && mager {
             r.set_modulate(Color::from_rgba(1., 1., 1., 0.6));
         }
         r
@@ -3257,12 +3294,21 @@ impl Werk {
         z.add_child(&self.bild(bild("lage", "wartet"), 26., "Noch unterwegs"));
         z.add_child(&self.text(&texte::in_tagen(tage), 19, false));
         z.add_child(&self.luft());
-        z.add_child(&self.bild(bild("knopf", "markt"), 26., "Das kauft er gern"));
-        for &w in g.will() {
-            let an = welt.kerben[w as usize].is_some();
-            let mut b = self.knopf(ware(w), 40., an, &format!("{}{}", w.name(), if an { ": Was übrig ist, wird verkauft." } else { " will er haben. Klick, und wir verkaufen, was übrig ist." }), Wunsch::Tu(Befehl::Kerbe(w, if an { None } else { Some((welt.ziel(w) as u16).max(4)) })));
-            b.set_h_size_flags(SizeFlags::SHRINK_END);
-            z.add_child(&b);
+        // What the order will cost, red when the purse does not reach.
+        let summe = welt.bestellsumme(g);
+        if summe > 0 {
+            let reicht = summe <= welt.taler;
+            let satz = if reicht { "So viel kostet die Bestellung ungefähr. Bezahlt wird, wenn er da ist." } else { "Das wird teurer, als der Beutel dick ist. Er lädt dann nur so viel ab, wie wir zahlen können." };
+            let mut k = self.zeile(4);
+            k.add_child(&self.bild(bild("knopf", "wunsch"), 26., ""));
+            let mut l = self.text(&format!("−{summe}"), 22, false);
+            if !reicht {
+                l.add_theme_color_override("font_color", SCHLECHT);
+            }
+            k.add_child(&l);
+            k.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+            self.sag(&k.clone().upcast(), satz);
+            z.add_child(&k);
         }
         z
     }
@@ -3271,11 +3317,16 @@ impl Werk {
         let da = welt.bestellt[w as usize];
         let mut r = self.rahmen("sprechblase", 8.);
         let mut v = self.stapel(4);
-        let mut o = self.posten(w, welt.bestand(w), 38., false);
-        o.set_custom_minimum_size(Vector2::new(128., 0.));
+        let mut o = self.zeile(3);
+        o.set_custom_minimum_size(Vector2::new(136., 0.));
+        o.add_child(&self.bild(ware(w), 38., &texte::ware(w)));
+        // Our own stock, said to be ours.
+        let hier = welt.bestand(w);
+        o.add_child(&self.bild(bild("bau", "lager"), 22., &format!("So viel haben wir selbst im Lager: {hier}")));
+        o.add_child(&self.zahl(&hier.to_string(), 17, false, &format!("So viel haben wir selbst im Lager: {hier}")));
         o.add_child(&self.luft());
         o.add_child(&self.bild(bild("ware", "taler"), 24., ""));
-        o.add_child(&self.zahl(&(w.wert() + 1).to_string(), 19, false, "So viel kostet eins ungefähr"));
+        o.add_child(&self.zahl(&welt.bestellpreis(w).to_string(), 19, false, "So viel kostet eins ungefähr"));
         v.add_child(&o);
         let mut k = self.zeile(5);
         k.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
@@ -3291,9 +3342,17 @@ impl Werk {
         }
         k.add_child(&l);
         k.add_child(&self.klein("+", setze(da + 1)));
+        k.add_child(&self.wozu(w));
         v.add_child(&k);
         r.add_child(&v);
         r
+    }
+    /// A small sign of what a good is used for; the words behind it say more.
+    fn wozu(&self, w: Ware) -> Gd<TextureRect> {
+        let (ordner, name) = texte::taugt(w);
+        let mut b = self.bild(bild(ordner, name), 26., &texte::ware(w));
+        b.set_modulate(Color::from_rgba(1., 1., 1., 0.85));
+        b
     }
     /// How much there is of a good and what one load costs.
     fn angebot(&self, w: Ware, n: u16, preis: i32, gruende: &[(regeln::markt::Preisgrund, i32)], kauf: bool) -> Gd<HBoxContainer> {

@@ -236,6 +236,9 @@ pub struct Welt {
     pub taler: i32,
     /// The notch at the shelf: what stays here on market day.
     pub kerben: [Option<u16>; WAREN],
+    /// Goods the player lets go below their value.
+    #[serde(default)]
+    pub billig: [bool; WAREN],
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     pub bestellt: [u16; WAREN],
@@ -613,6 +616,7 @@ impl Welt {
             gemeldet: 0,
             taler: 10,
             kerben: [None; WAREN],
+            billig: [false; WAREN],
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
             anreise: vec![],

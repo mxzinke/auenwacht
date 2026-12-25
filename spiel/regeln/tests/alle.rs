@@ -22,6 +22,7 @@ mod strasse;
 mod vorfall;
 mod winter;
 mod wochenmarkt;
+mod zahltag;
 
 /// A file nobody names here would never be tried.
 #[test]

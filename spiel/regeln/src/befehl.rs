@@ -46,6 +46,8 @@ pub enum Befehl {
     Versprich(u32),
     Ablehnen(u32),
     Kerbe(Ware, Option<u16>),
+    /// May this go to a dealer below its value?
+    Billig(Ware, bool),
     Kaufe {
         haendler: u32,
         ware: Ware,
@@ -179,6 +181,7 @@ impl Welt {
                 self.versprich(id, matches!(b, Befehl::Versprich(_)));
             }
             Befehl::Kerbe(w, n) => self.kerben[w as usize] = n,
+            Befehl::Billig(w, ja) => self.billig[w as usize] = ja,
             Befehl::Kaufe { haendler, ware, menge } => {
                 return self.kaufe(haendler, ware, menge);
             }

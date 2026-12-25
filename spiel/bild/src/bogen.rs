@@ -107,16 +107,18 @@ impl Stand {
     }
     /// Still on his way: his goods can be ordered.
     fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
-        let st = stempel(|h| {
-            (welt.tag(), tage).hash(h);
-            g.will().iter().for_each(|&x| (welt.kerben[x as usize], welt.ziel(x)).hash(h));
-        });
-        self.kopf.richte(&[(0, st)], noch, |_| w.gastkopf(welt, g, tage).upcast());
+        self.kopf.richte(&[(0, stempel(|h| (welt.tag(), tage, welt.bestellsumme(g), welt.bestellsumme(g) > welt.taler).hash(h)))], noch, |_| w.gastkopf(welt, g, tage).upcast());
         let mut soll = vec![(SCHILD, 0)];
-        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.bestand(x)).hash(h)))));
+        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.bestand(x), welt.bestellpreis(x)).hash(h)))));
         self.kauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Bestellen").upcast() } else { w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast() });
         self.leihe.ort.set_visible(false);
-        self.verkauf.ort.set_visible(false);
+        // What he likes to buy, and how much of it stays here: settled the evening before.
+        let mut soll = vec![(SCHILD, 0)];
+        soll.extend(g.will().iter().map(|&x| (x as u64, stempel(|h| (Self::kerbe(welt, x), welt.bestellpreis(x)).hash(h)))));
+        self.verkauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, None, Ware::ALLE[x as usize]).upcast() });
+    }
+    fn kerbe(welt: &Welt, x: Ware) -> impl Hash + use<> {
+        (welt.kerben[x as usize], welt.billig[x as usize], welt.bleibt_hier(x), welt.ziel(x), welt.gezaehlt(x)[0])
     }
     fn da(&mut self, w: &Werk, welt: &Welt, x: &regeln::markt::Haendler, noch: &mut i32) {
         let wer = welt.leute.iter().find(|m| m.rolle == Rolle::Haendler(x.id)).map(|m| m.id);
@@ -134,10 +136,9 @@ impl Stand {
         if leiht || schuldet {
             self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
         }
-        let am_bau = |g: Ware| welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(g)).sum::<u16>();
         let mut soll = vec![(SCHILD, 0)];
-        soll.extend(x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (welt.kerben[g as usize], welt.ziel(g), welt.erloes(x, g), welt.gezaehlt(g)[0], am_bau(g), gruende(g, false)).hash(h)))));
-        self.verkauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, x, Ware::ALLE[g as usize]).upcast() });
+        soll.extend(x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (Self::kerbe(welt, g), welt.erloes(x, g), gruende(g, false)).hash(h)))));
+        self.verkauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, Some(x), Ware::ALLE[g as usize]).upcast() });
     }
 }
 /// Who stands on the market sheet: the dealers who are here, or else those who come next.

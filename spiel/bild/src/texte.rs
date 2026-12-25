@@ -628,25 +628,41 @@ pub fn ware(w: Ware) -> String {
     let t = match w {
         Ware::Stamm => "Vom Holzfäller. Für Häuser und die Säge.",
         Ware::Brennholz => "Vom Holzfäller. Jeder Ofen will es.",
-        Ware::Bretter => "Aus der Säge.",
-        Ware::Stein => "Aus dem Steinbruch.",
-        Ware::Korn => "Vom Acker. Wird Mehl oder Bier.",
-        Ware::Mehl => "Aus der Mühle.",
-        Ware::Brot => "Aus der Backstube.",
-        Ware::Kohl => "Aus den Gärten.",
-        Ware::Fisch => "Vom Steg. Hält nicht lange.",
-        Ware::Salzfisch => "Hält den ganzen Winter.",
-        Ware::Bier => "Aus dem Braukeller.",
-        Ware::Wolle => "Von der Weide.",
-        Ware::Eisen => "Aus dem Stollen oder vom Händler.",
-        Ware::Werkzeug => "Aus der Schmiede. Ohne geht alles langsamer.",
-        Ware::Waffen => "Aus der Schmiede, für die Wache.",
-        Ware::Salz => "Vom Salzfuhrmann.",
-        Ware::Tuch => "Von der Tuchhändlerin.",
+        Ware::Bretter => "Aus der Säge. Ohne Bretter ist ein Haus nur ein Platz mit Pfosten.",
+        Ware::Stein => "Aus dem Steinbruch. Für alles, was der Wolf nicht umpusten soll.",
+        Ware::Korn => "Vom Acker. Wird Mehl oder Bier. Meistens gewinnt das Bier.",
+        Ware::Mehl => "Aus der Mühle. Der Bäcker macht Brot daraus und eine weiße Nase.",
+        Ware::Brot => "Aus der Backstube. Macht satt.",
+        Ware::Kohl => "Aus den Gärten. Macht satt und einsam.",
+        Ware::Fisch => "Vom Steg. Macht satt, hält aber nicht lange.",
+        Ware::Salzfisch => "Hält den ganzen Winter. Der Geschmack auch.",
+        Ware::Bier => "Aus dem Braukeller. Für die Laune in der Taverne.",
+        Ware::Wolle => "Von der Weide. Die Tuchhändlerin zahlt gut dafür. Das Schaf bekommt nichts.",
+        Ware::Eisen => "Aus dem Stollen oder vom Händler. Der Schmied macht Werkzeug oder Spieße daraus. Und Lärm.",
+        Ware::Werkzeug => "Aus der Schmiede. Wer Zähne im Mund hat, braucht sie nicht zum Sägen: Ohne Werkzeug geht alles langsamer.",
+        Ware::Waffen => "Aus der Schmiede, für die Wache. Ohne Spieß kann sie nur streng gucken.",
+        Ware::Salz => "Vom Salzfuhrmann. Drei Fische und eine Prise, und der Winter kann kommen.",
+        Ware::Tuch => "Von der Tuchhändlerin. Warme Kleider heben die Laune. Neue erst recht.",
         Ware::Wein => "Vom Markt. Ein Fass, ein Fest.",
-        Ware::Kohle => "Aus dem Stollen. Brennt heiß.",
+        Ware::Kohle => "Aus dem Stollen. Brennt heiß. Der Salzfuhrmann nimmt sie gern.",
     };
     format!("{}\n{t}", w.name())
+}
+/// Which sign stands for what a good is used for.
+pub fn taugt(w: Ware) -> (&'static str, &'static str) {
+    match w {
+        Ware::Stamm | Ware::Bretter | Ware::Stein | Ware::Werkzeug => ("knopf", "bauen"),
+        Ware::Brennholz | Ware::Kohle | Ware::Tuch => ("grund", "warm"),
+        Ware::Korn => ("bau", "muehle"),
+        Ware::Mehl => ("bau", "backstube"),
+        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Salzfisch => ("grund", "satt"),
+        Ware::Bier => ("bau", "taverne"),
+        Ware::Wolle => ("ware", "taler"),
+        Ware::Eisen => ("bau", "schmiede"),
+        Ware::Waffen => ("knopf", "wache"),
+        Ware::Salz => ("bau", "salzerei"),
+        Ware::Wein => ("knopf", "fest"),
+    }
 }
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {

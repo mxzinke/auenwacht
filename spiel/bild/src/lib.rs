@@ -1582,6 +1582,23 @@ impl Spiel {
         if let Some((_, id)) = nah {
             return Wahl::Mensch(id);
         }
+        // Ox and covered wagon belong to the dealer who drives them.
+        let wagen = self.welt.leute.iter().filter(|m| matches!(m.rolle, Rolle::Haendler(_))).filter_map(|m| m.zug.map(|z| (m.id, z))).flat_map(|(id, z)| z.into_iter().zip([1.1f32, 1.7]).map(move |(o, r)| (id, o, r)));
+        let getroffen = wagen
+            .filter_map(|(id, o, r)| {
+                let p = Vector3::new(o[0], self.welt.land.y(o) + 1., o[1]);
+                if !k.is_position_in_frustum(p) || p.distance_to(auge) > 140. {
+                    return None;
+                }
+                let halb = (k.unproject_position(p + Vector3::new(0., r, 0.)) - k.unproject_position(p)).length().max(12.);
+                let d = (k.unproject_position(p) - self.maus).length();
+                let s = p - auge;
+                (d < halb && durch(auge, s.normalized(), false).0 > s.length() - r).then_some((d, id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, id)) = getroffen {
+            return Wahl::Mensch(id);
+        }
         let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), true);
         let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(auge));
         if let Some(id) = haus.1.filter(|_| haus.0 < boden + 1.) {
