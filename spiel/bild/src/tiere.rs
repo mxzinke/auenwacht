@@ -883,7 +883,8 @@ impl Tiere {
                         t.hunger.pause = 2.;
                     }
                     (t.ziel, t.noch) = (None, 0.3 + self.z());
-                    self.stelle(t, "stehen");
+                    // Cats do not stand about.
+                    self.stelle(t, if t.sorte == Sorte::Katze { "sitzen" } else { "stehen" });
                     return;
                 }
             }
