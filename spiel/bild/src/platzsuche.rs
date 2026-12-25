@@ -68,7 +68,7 @@ impl Suche {
 pub fn sofort(ja: bool) {
     SOFORT.set(ja);
 }
-fn stempel(welt: &Welt) -> u64 {
+pub(crate) fn stempel(welt: &Welt) -> u64 {
     crate::tafel::stempel(|h| {
         use std::hash::Hash;
         (welt.saat, welt.offen).hash(h);

@@ -23,7 +23,8 @@ pub struct Angebot {
     pub fest: u32,
     pub kies: Option<Preis>,
     pub pflaster: Option<Preis>,
-    pub haupt: bool,
+    /// What the whole main street would take.
+    pub haupt: Option<Preis>,
     pub nein: Option<String>,
 }
 impl Angebot {
@@ -60,19 +61,20 @@ impl Strecke {
     fn rechne(&mut self, welt: &Welt) {
         let kies = welt.vorschlag(&self.zuege, Decke::Kies);
         let pflaster = welt.pflaster_erlaubt().then(|| welt.vorschlag(&self.zuege, Decke::Pflaster));
-        let reicht = |v: &Vorschlag| !v.neu.is_empty() && v.kosten.paare().all(|(w, n)| welt.bestand(w) >= n as u32);
+        let reicht = |v: &Vorschlag| !v.neu.is_empty() && v.kosten.paare().all(|(w, n)| welt.gezaehlt(w)[0] >= n as u32);
         // Stone if we can pay for it, else gravel; if there is gravel already, only stone is left.
         let erste = match &pflaster {
             Some(p) if !p.neu.is_empty() && (reicht(p) || kies.neu.is_empty()) => Decke::Pflaster,
             _ => Decke::Kies,
         };
-        let nein = kies.nein.or(pflaster.as_ref().and_then(|p| p.nein)).map(|n| texte::nein(n).to_string());
+        // Nothing is laid yet, so nothing has gone wrong yet either.
+        let nein = kies.nein.or(pflaster.as_ref().and_then(|p| p.nein)).map(|n| if n == regeln::bauen::Nein::Luecke { "Mit Lücke".into() } else { texte::nein(n).to_string() });
         let zeile = |v: &Vorschlag| {
             let [trocken, nass] = welt.gewinn(&v.neu, v.decke).map(|g| g.map(|x| (x * 100.).round() as i32));
             (!v.neu.is_empty()).then(|| Preis {
                 decke: v.decke,
                 meter: v.laenge.round() as u32,
-                preis: v.kosten.paare().map(|(w, n)| (w as u8, n, welt.bestand(w) < n as u32)).collect(),
+                preis: v.kosten.paare().map(|(w, n)| (w as u8, n, welt.gezaehlt(w)[0] < n as u32)).collect(),
                 trocken,
                 nass,
                 erste: v.decke == erste,
@@ -82,7 +84,9 @@ impl Strecke {
             fest: welt.befestigt(&self.zuege) as u32,
             kies: zeile(&kies),
             pflaster: pflaster.as_ref().and_then(zeile),
-            haupt: !self.haupt && welt.hauptstrasse_fest() < 0.9 && !welt.hauptstrasse().is_empty(),
+            haupt: (!self.haupt && welt.hauptstrasse_fest() < 0.9 && !welt.hauptstrasse().is_empty())
+                .then(|| zeile(&welt.vorschlag(welt.hauptstrasse(), welt.beste_decke())))
+                .flatten(),
             nein,
         };
     }
