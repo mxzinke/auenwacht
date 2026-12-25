@@ -199,6 +199,10 @@ impl Land {
     pub fn im_busch(&self, o: Ort) -> Option<f32> {
         self.umher(o, 0.).filter(|k| self.steht(k)).find_map(|k| (matches!(k.was, Was::Busch(_)) && abstand(k.ort, o) < k.weit * 0.8).then_some(k.weit * 2.))
     }
+    /// In the middle of a hen house or a trough nobody plans to stand, even where the field counts as open.
+    pub(crate) fn im_geraet(&self, o: Ort) -> bool {
+        self.umher(o, 0.).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < -0.1 && self.steht(k))
+    }
     /// What stands around a spot, in words. For the measuring tools.
     pub fn umstand(&self, o: Ort) -> Vec<String> {
         self.umher(o, REICH).filter(|k| self.steht(k)).map(|k| (k.abstand(o).1, k)).filter(|(d, _)| *d < 3.).map(|(d, k)| format!("{d:.2} {k:.2?}")).collect()

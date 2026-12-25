@@ -51,7 +51,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.gut(q) && passt(q) && frei(q))
+                .find(|&q| self.karte.gut(q) && passt(q) && frei(q) && !self.land.im_geraet(q))
         })
     }
     /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
@@ -102,7 +102,7 @@ impl Welt {
             let steht = !matches!(m.rolle, Rolle::Raeuber(_))
                 && danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
-                && !self.karte.gut(o);
+                && (!self.karte.gut(o) || self.land.im_geraet(o));
             let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.gut(o);
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
@@ -687,7 +687,7 @@ impl Weg<'_> {
         if dreh != 0. && langes_holz(m) && m.stau < 40 && self.trifft(m, m.ort, m.blick + dreh) {
             return 0.;
         }
-        m.blick += dreh;
+        m.blick = crate::rest(m.blick + dreh + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
         dreh
     }
     /// A small step round whoever takes the way ahead, the more willingly the longer it is, and always round the same side.
