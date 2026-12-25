@@ -490,7 +490,9 @@ impl Welt {
         if takt % 10 == 0 && self.anreise.iter().any(|a| a.1 <= self.zeit) {
             for (k, (g, wann)) in self.anreise.clone().into_iter().enumerate() {
                 if wann <= self.zeit && k < gaeste.len() {
-                    self.kommen(g, k);
+                    // One wagon after the other: who finds the road taken waits outside, but not for ever.
+                    let Some(ort) = self.ankunft(k, self.zeit - wann > 240.) else { continue };
+                    self.kommen(g, k, ort);
                     // The seat of the others stays what it was.
                     self.anreise[k].1 = f64::MAX;
                 }
@@ -529,7 +531,15 @@ impl Welt {
             (frei.unwrap_or(b.welt([5.5, 19.])), b.welt([0., 17.]))
         }
     }
-    fn kommen(&mut self, gast: Gast, k: usize) {
+    /// Where the next wagon comes out of the wood, a wagon's length behind the one before.
+    fn ankunft(&self, k: usize, egal: bool) -> Option<Ort> {
+        let (tor, burg) = (self.eingang(), self.bauten[0].ort);
+        let l = crate::abstand(tor, burg).max(1.);
+        let hinten = |r: f32| [tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r];
+        let leer = |o: &Ort| egal || !self.leute.iter().any(|m| m.fuhre == crate::leute::Fuhre::Ochse && m.zug.into_iter().flatten().chain([m.ort]).any(|z| crate::abstand(z, *o) < 8.));
+        [8.5 * k as f32, 4. * k as f32].map(hinten).into_iter().filter(|&o| self.karte_frei(o)).chain([tor]).find(leer)
+    }
+    fn kommen(&mut self, gast: Gast, k: usize, ort: Ort) {
         self.naechste += 1;
         let id = self.naechste;
         let (platz, blick) = self.standort(k);
@@ -548,15 +558,14 @@ impl Welt {
         if gast == Kornhaendler && self.knapp_im_winter() {
             wagen[Kohl] += self.leihmenge();
         }
-        // One behind the other, a wagon's length apart.
-        let (tor, burg) = (self.eingang(), self.bauten[0].ort);
-        let l = crate::abstand(tor, burg).max(1.);
-        let ort = [8.5 * k as f32, 4. * k as f32].map(|r| [tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r]).into_iter().find(|&o| self.karte_frei(o)).unwrap_or(tor);
+        let burg = self.bauten[0].ort;
         self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, umsatz: 0, auftrag, gesehen: false });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
             m.fuhre = crate::leute::Fuhre::Ochse;
+            // Ox and wagon still stand in the wood behind.
+            m.blick = (burg[0] - ort[0]).atan2(burg[1] - ort[1]);
         }
     }
     pub(crate) fn haendler_plan(&mut self, m: &Mensch, id: u32) -> VecDeque<Tun> {

@@ -724,7 +724,7 @@ impl Tiere {
             if !t.sichtbar {
                 continue;
             }
-            let mut y = welt.land.y(t.ort) + t.hoch;
+            let mut y = welt.land.y(t.ort) + welt.belaghoehe(t.ort) + t.hoch;
             if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein) {
                 y = crate::tuer::stufe(welt, haeuser, t.ort).map_or(y, |s| y.max(s));
                 // From step to step in a hop, not in a jerk.
@@ -1204,7 +1204,7 @@ impl Tiere {
             let weg = abstand(vorher, t.ort);
             let geht = weg > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
-            let p = Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1]);
+            let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);
             t.lage = Some((p, t.blick));
             if zeigt && t.steht != t.lage {

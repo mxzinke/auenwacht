@@ -167,8 +167,7 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
     }
     w.block(1., Eisen, METALL, kopf - Y * 4.379, V(0.119, 0.282, 0.127));
 }
-const FELS: V = V(0.84, 0.75, 0.66);
-/// A block of rock: broken in level beds, every face its own, moss where rain can sit.
+/// A block of rock: broken in level beds. The shader gives it the stone of the valley, moss and snow.
 fn brocken(w: &mut Werk, p: V, m: V) {
     let (n, k) = if w.nah { (13, 7) } else { (7, 3) };
     let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
@@ -191,31 +190,34 @@ fn brocken(w: &mut Werk, p: V, m: V) {
         })
         .collect();
     let mitte = p + V(0.10 * m.0 * phase[0].sin(), m.1 * 1.04, -0.12 * m.2);
-    let mut seite = |w: &mut Werk, e: [V; 3], hoch: f32| {
-        let normal = (e[1] - e[0]).kreuz(e[2] - e[0]).eins();
-        let moos = ((normal.1 - 0.62) * 3.2).clamp(0., 1.) * los.zw(0.35, 0.95);
-        let stein = FELS * (los.zw(0.78, 1.14) * (0.72 + 0.28 * hoch));
-        let gruen = V(0.42, 0.50, 0.16) * los.zw(0.8, 1.15);
-        w.flaeche(0.063, Erde, stein * (1. - moos) + gruen * moos, &e);
-    };
+    // The light runs on over the block and only breaks a little at its edges.
+    let mut felder = vec![];
     for j in 0..k {
         for i in 0..n {
             let l = (i + 1) % n;
-            let (a, b, c, d) = (punkte[j][i], punkte[j][l], punkte[j + 1][l], punkte[j + 1][i]);
-            let hoch = (j as f32 + 0.5) / k as f32;
-            if (i + j) % 2 == 0 {
-                seite(w, [a, b, c], hoch);
-                seite(w, [a, c, d], hoch);
-            } else {
-                seite(w, [a, b, d], hoch);
-                seite(w, [b, c, d], hoch);
-            }
+            let (a, b, c, d) = ((j, i), (j, l), (j + 1, l), (j + 1, i));
+            felder.extend(if (i + j) % 2 == 0 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] });
         }
     }
-    for i in 0..n {
-        seite(w, [punkte[k][i], punkte[k][(i + 1) % n], mitte], 1.);
+    felder.extend((0..n).map(|i| [(k, i), (k, (i + 1) % n), (k + 1, 0)]));
+    let ort = |(j, i): (usize, usize)| punkte.get(j).map_or(mitte, |r| r[i]);
+    let quer = |e: [(usize, usize); 3]| (ort(e[1]) - ort(e[0])).kreuz(ort(e[2]) - ort(e[0]));
+    let mut weich = vec![vec![X * 0.; n]; k + 2];
+    for &e in &felder {
+        e.iter().for_each(|&(j, i)| weich[j][i] = weich[j][i] + quer(e));
+    }
+    for e in felder {
+        let flach = quer(e).eins();
+        // Where a block folds over, the face keeps its own light.
+        let normal = e.map(|(j, i)| Some(weich[j][i].eins()).filter(|w| w.punkt(flach) > 0.2).map_or(flach, |w| (w * 0.72 + flach * 0.28).eins()));
+        w.gebogen(0.063, Erde, V(1., 1., 1.), &e.map(ort), &normal, 0.);
+        w.toene(Erde, &e.map(|(j, _)| V(1., 1., 1.) * (0.66 + 0.34 * (j as f32 / k as f32).sqrt())));
+        w.bild(Erde, &[[LEBEND, 0.]; 3]);
     }
 }
+/// Marks living rock for the shader.
+const LEBEND: f32 = 1000.;
+const FELS: V = V(0.84, 0.75, 0.66);
 fn stollen(w: &mut Werk, bau: &mut Bau) {
     // A crag of many broken blocks leans over the recessed timber portal.
     for (x, y, z, b, h, t) in [

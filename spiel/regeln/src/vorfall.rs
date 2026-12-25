@@ -184,12 +184,12 @@ impl Welt {
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
-        // Whoever still has something of the last story in the hand takes that home first.
-        let voll = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
+        // With something in the hand they are sent home with it before long.
+        let haelt = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
             // Who is on the way to help in a story is not free for the next errand.
-            .filter(|m| m.tauglich() && !szene(m.id) && !voll(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && !szene(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !haelt(m.id) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));

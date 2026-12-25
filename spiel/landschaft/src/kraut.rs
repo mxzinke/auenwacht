@@ -143,7 +143,7 @@ impl Kraut {
         let land = &welt.land;
         let mut m = stoff("kraut", &["blatt"]);
         boden.binde(&mut m);
-        let mut fels = stoff("fels", &["gestein"]);
+        let mut fels = stoff("fels", &["gestein", "gesteinshang"]);
         boden.binde(&mut fels);
         let mut gras = stoff("halm", &[]);
         boden.binde(&mut gras);
