@@ -371,3 +371,20 @@ fn wessen_baum_weg_ist_der_geht_nicht_mehr_hin() {
     let w = Welt::laden(&w.speichern()).unwrap();
     assert!(!w.leute[i].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Baum(k)) if *k as usize >= w.land.baeume.len())), "{:?}", w.leute[i].plan);
 }
+
+/// Saved between the order and the next step: loaded, everybody goes round the new house just the same.
+#[test]
+fn gespeichert_vor_dem_naechsten_schritt_geht_es_genauso_weiter() {
+    let mut w = morgens(9.);
+    let ort = platz(&w, Art::Wohnhaus);
+    let i = haende(&w);
+    (w.leute[i].drin, w.leute[i].ort) = (None, [ort[0] - 9., ort[1]]);
+    w.leute[i].pfad.clear();
+    w.leute[i].plan = [Tun::Geh([ort[0] + 9., ort[1]])].into();
+    lauf(&mut w, 0.5);
+    w.stelle_hin(Art::Wohnhaus, ort, 0.);
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    w.schritt();
+    neu.schritt();
+    assert_eq!(w.leute[i].pfad, neu.leute[i].pfad);
+}

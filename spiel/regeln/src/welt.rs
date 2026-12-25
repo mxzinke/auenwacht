@@ -805,7 +805,9 @@ impl Welt {
         let gemerkt = std::mem::take(&mut self.karte.kosten);
         self.gestelle_pruefen();
         self.karte_pruefen();
-        if !faellig {
+        if faellig {
+            self.wege_neu(&gemerkt);
+        } else {
             self.karte.erinnern(gemerkt);
         }
         if self.nass < 0. {
@@ -1192,7 +1194,7 @@ impl Welt {
         if !zu.contains(&true) {
             return;
         }
-        let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu[f]);
+        let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
         for m in self.leute.iter_mut().filter(|m| !m.pfad.is_empty()) {
             let mut von = m.ort;
             let quer = m.pfad.iter().rev().any(|&z| {
