@@ -70,6 +70,10 @@ impl Land {
             .filter(|&i| see[i] && weit[i] < 1.5 && (-2..=2).any(|a: isize| (-2..=2).any(|b: isize| self.bach.get((i as isize + a * n + b) as usize).is_some_and(|b| *b > 100))))
             .map(Land::ort)
             .collect();
+        if self.bachlauf > 1 {
+            // The bed itself lies below the lake near its mouth: only where it ends does it run in.
+            quellen = self.laeufe.iter().filter_map(|l| l.last()).map(|q| [q[0], q[1]]).filter(|&p| self.y(p) < 0.2).collect();
+        }
         if quellen.is_empty() {
             // No brook in sight: a spring, on the far side from the castle.
             quellen.extend((0..N * N).filter(|&i| see[i] && (5. ..7.5).contains(&weit[i])).map(Land::ort).max_by(|a, b| abstand(*a, BURG).total_cmp(&abstand(*b, BURG))));
@@ -87,7 +91,7 @@ impl Land {
                 let bucht = stufe(0.25, 0.7, ufer.count() as f32 / 24.);
                 let still = 17.5 * stufe(2.5, 18., weit[i]) * (1.12 - 0.6 * bucht) + 2.4 * (rauschen(p[0] / 8., p[1] / 8., 911) - 0.4);
                 let strom = quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
-                still.max(0.) + OFFEN * (1. - stufe(2., 7.5, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5)))
+                still.max(0.) + OFFEN * (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5)))
             })
             .collect();
     }
@@ -176,14 +180,35 @@ impl Welt {
         }
     }
     /// A straight stretch close to the bank and to the houses, away from stages and open water.
-    fn bahn_suchen(&self) -> Option<Bahn> {
+    fn bahn_suchen(&mut self) -> Option<Bahn> {
+        // The bank only changes with the shape of the ground.
+        if self.ufer.1.is_empty() || self.ufer.0 != self.land.gestalt {
+            let nah = |o: Ort| (o, abstand(o, crate::hof::PLATZ));
+            self.ufer = (self.land.gestalt, (0..N * N).map(|f| nah(Land::ort(f))).filter(|&(o, weit)| weit <= 95. && (0.15..0.9).contains(&self.land.y(o))).collect());
+        }
+        let ufer: Vec<(Ort, f32)> = self.ufer.1.iter().copied().filter(|u| self.karte.gut(u.0)).collect();
+        // Where there was no room and nothing has changed there is none now.
+        let mut wie = self.land.gestalt as u64;
+        let mut misch = |x: f32| wie = (wie.rotate_left(23) ^ x.to_bits() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        ufer.iter().for_each(|(o, _)| o.iter().for_each(|&x| misch(x)));
+        for b in &self.bauten {
+            [b.ort, b.mass(), [b.dreh, b.decke.breite()]].iter().chain(&b.zug).flatten().for_each(|&x| misch(x));
+        }
+        if self.keine_bahn == wie {
+            return None;
+        }
+        let gut = self.bahn_am(&ufer);
+        self.keine_bahn = if gut.is_none() { wie } else { 0 };
+        gut
+    }
+    fn bahn_am(&self, ufer: &[(Ort, f32)]) -> Option<Bahn> {
         let mut gut: Option<(f32, Bahn)> = None;
-        for f in 0..N * N {
-            let ufer = Land::ort(f);
-            let weit = abstand(ufer, crate::hof::PLATZ);
-            if weit > 95. || !(0.15..0.9).contains(&self.land.y(ufer)) || !self.karte.gut(ufer) || gut.as_ref().is_some_and(|g| weit >= g.0) {
+        for &(ufer, weit) in ufer {
+            if gut.as_ref().is_some_and(|g| weit >= g.0) {
                 continue;
             }
+            // No house further off than this reaches the slide: 4.5 to the edge of the ice, 10.2 along it, 25 for the house.
+            let nahe: Vec<&crate::Bau> = self.bauten.iter().filter(|b| (b.ort[0] - ufer[0]).abs().max((b.ort[1] - ufer[1]).abs()) < 40.).collect();
             for k in 0..16 {
                 let (s, c) = (k as f32 * std::f32::consts::TAU / 16.).sin_cos();
                 let an = (3..9).map(|r| [ufer[0] + s * r as f32 * 0.5, ufer[1] + c * r as f32 * 0.5]).find(|p| self.land.y(*p) < -0.3);
@@ -192,7 +217,7 @@ impl Welt {
                     let (s, c) = (j as f32 * std::f32::consts::TAU / 16.).sin_cos();
                     let passt = |l: f32, q: f32| {
                         let p = [an[0] + s * l + c * q, an[1] + c * l - s * q];
-                        self.land.y(p) < -0.15 && self.land.eisverzug(p) < 6.5 && !self.bauten.iter().any(|b| b.drin(p, 4.))
+                        self.land.y(p) < -0.15 && self.land.eisverzug(p) < 6.5 && !nahe.iter().any(|b| b.drin(p, 4.))
                     };
                     if !(0..=10).all(|l| [-1.5, 0., 1.5].iter().all(|&q| passt(l as f32, q))) {
                         continue;

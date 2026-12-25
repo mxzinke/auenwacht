@@ -1,0 +1,20 @@
+#!/bin/bash
+# Rechnet auf dem Leihserver, wenn einer da ist:  fern BEFEHL …   (im Ordner spiel, dort gibt es regeln, zimmerei, landschaft)
+#   fern einrichten root@ADRESSE    Rust und Werkzeug aufspielen, Adresse merken
+#   fern weg                        Adresse vergessen, ab jetzt wieder alles hier
+# Hinüber geht nur der Quelltext: keine Bilder, keine Spielstände, keine Schlüssel. proben nimmt den Server von selbst, HIER=1 verhindert das.
+M=$HOME/.config/auenwacht; A=$M/fern; hier=$(cd "$(dirname "$0")" && pwd)
+schale() { ssh -i "$M/hetzner" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=20 -o ControlMaster=auto -o ControlPath="$M/fern-%C" -o ControlPersist=300 "$@"; }
+case $1 in
+  weg) rm -f "$A"; exit;;
+  einrichten)
+    schale "$2" 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q && apt-get install -qy build-essential clang rsync git curl pkg-config && { [ -x ~/.cargo/bin/cargo ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; } && nproc && free -g | sed -n 2p' && echo "$2" > "$A"; exit;;
+  "") sed -n 2,5p "$0"; exit 2;;
+esac
+[ -s "$A" ] || { echo "kein Leihserver eingerichtet" >&2; exit 3; }
+wo=$(cat "$A"); zweig=$(basename "$(git -C "$hier" rev-parse --show-toplevel)"); ziel=auenwacht/$zweig/spiel
+export -f schale; export M
+schale "$wo" "mkdir -p $ziel" || { echo "Leihserver antwortet nicht" >&2; exit 3; }
+rsync -az --delete --exclude target --include '/Cargo.*' --include '/regeln/***' --include '/bild/***' --include '/zimmerei/***' --include '/landschaft/***' --include '/werkzeug/***' --exclude '*' \
+  -e "ssh -i $M/hetzner -o IdentitiesOnly=yes -o BatchMode=yes -o ControlPath=$M/fern-%C" "$hier/../" "$wo:$ziel/" || exit 3
+schale "$wo" "cd $ziel && export HIER=1 PATH=\$HOME/.cargo/bin:\$PATH CARGO_TARGET_DIR=\$HOME/auenwacht-ziel/$zweig KERNE=\${KERNE:-\$(nproc)} PROBE=2 ZEILEN=${ZEILEN:-3} && $(printf '%q ' "$@")"

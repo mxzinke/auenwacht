@@ -117,9 +117,13 @@ impl Boden {
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
         erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
-        let mut see = stoff("wasser", &["wellen", "feld", "kies"]);
+        erde.set_shader_parameter("gegraben", &(!land.laeufe.is_empty()).to_variant());
+        let mut see = stoff("wasser", &["wellen", "feld"]);
+        // Before smoke, mist and splashes, which hang above it.
+        see.set_render_priority(-100);
         see.set_shader_parameter("ufer", &ufer.to_variant());
-        let mut eis = stoff("eis", &["wellen", "feld", "kies"]);
+        let mut eis = stoff("eis", &["wellen", "feld"]);
+        eis.set_render_priority(-100);
         let verzug = ImageTexture::create_from_image(&eiskarte(land)).unwrap();
         eis.set_shader_parameter("ufer", &ufer.to_variant());
         eis.set_shader_parameter("verzug", &verzug.to_variant());
@@ -187,6 +191,7 @@ impl Boden {
             s.stuecke.push(Stueck { grund: k(), fluss: k() });
             s.baue(land, i);
         }
+        baeche(eltern, land);
         berge(eltern, land, &s);
         s
     }
@@ -513,6 +518,39 @@ impl Boden {
         std::thread::spawn(move || hin.send(grundriss(schatten.to_vec(), &daten, &liste, &stege)));
     }
 }
+/// The water of the brooks, in short pieces, so that only what is seen is drawn.
+fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
+    let mut stoff = stoff("bach", &["wellen", "feld"]);
+    stoff.set_render_priority(-99);
+    for lauf in land.laeufe.iter().filter(|l| l.len() > 2) {
+        let ganz = lauf.len() - 1;
+        for von in (0..ganz).step_by(28) {
+            let bis = (von + 28).min(ganz);
+            let mut n = Netz::default();
+            for k in von..=bis {
+                let (vor, q, nach) = (lauf[k.saturating_sub(2)], lauf[k], lauf[(k + 2).min(ganz)]);
+                let d = Vector3::new(nach[0] - vor[0], 0., nach[1] - vor[1]);
+                let weit = d.length().max(0.1);
+                let d = d / weit;
+                let fall = ((vor[2] - nach[2]) / weit * 1.6).clamp(0., 1.);
+                // Fades out where it has become lake, and seeps out of the ground at the spring.
+                let ende = if lauf[ganz][2] < 0.05 { ((ganz - k) as f32 / 4.).min(1.) } else { 1. };
+                let farbe = Color::from_rgba(d.x * 0.5 + 0.5, d.z * 0.5 + 0.5, fall, ende.min(k as f32 / 5.));
+                for s in [-1., -0.5, 0., 0.5, 1.] {
+                    let x = s * (q[3] + 0.75);
+                    let a = n.punkt(Vector3::new(q[0] + d.z * x, q[2].max(0.012), q[1] - d.x * x), Vector3::UP, farbe, Vector2::new(x, k as f32));
+                    if k > von && s > -1. {
+                        n.viereck(a - 6, a - 5, a, a - 1);
+                    }
+                }
+            }
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            k.set_mesh(&n.fertig(&stoff));
+            eltern.add_child(&k);
+        }
+    }
+}
 fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
     Land::feld(p).is_some_and(|i| (90..190).contains(&daten[i * 4 + 3]))
 }
@@ -675,7 +713,7 @@ fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
             let x = ort[0] + c * a + s * quer;
             let z = ort[1] - s * a + c * quer;
             let tor = if !mauer && seite == 0 { (a.abs() - 1.6).clamp(0., 1.) } else { 1. };
-            let k = (0.24 + rauschen(x * 0.42, z * 0.42, 435)) * tor * if mauer { 1.2 } else { 0.86 };
+            let k = (0.24 + rauschen(x * 0.42, z * 0.42, 435)) * tor * if mauer { 1.2 } else { 0.86 * (0.35 + (lang - a.abs()) * 0.8).min(1.) };
             for (j, (u, h, neigung)) in
                 [(-0.75, -0.1, -0.3), (-0.26, 0.18, -0.53), (0.08, 0.30, 0.04), (0.45, 0.16, 0.49), (1.15, -0.11, 0.19)].into_iter().enumerate()
             {
@@ -685,7 +723,7 @@ fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
                 let normal = Vector3::new(s * neigung, 1., c * neigung).normalized();
                 let a = n.punkt(pos, normal, Color::WHITE, Vector2::new(h * k, 0.));
                 if i > -anzahl && j > 0 {
-                    n.viereck(a - 6, a - 5, a, a - 1);
+                    n.viereck(a - 1, a, a - 5, a - 6);
                 }
             }
         }

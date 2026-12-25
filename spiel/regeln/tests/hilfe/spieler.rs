@@ -1,5 +1,6 @@
 //! A stand-in for the player, for tests and long runs.
 mod bitte;
+mod handel;
 mod tuechtig;
 mod wehrbau;
 use regeln::*;
@@ -72,14 +73,16 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         (Ochsenstall, 1),
         (Stollen, 1),
     ] {
-        let soll = match art {
-            Acker | Fischer | Bauernhof if suche.handel => soll.min(1),
-            Holzfaeller | Saege | Schmiede | Braukeller if suche.handel && leute > 40 => soll + 1,
-            _ => soll,
-        };
+        let soll = if suche.handel { handel::soll(art, soll, leute) } else { soll };
         if zahl(art) < soll && w.erlaubt(art) {
             wunsch.push(art);
         }
+    }
+    // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
+    let ohne_bruch = zahl(Steinbruch) == 0;
+    let kein_bruch = ohne_bruch && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
+    if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
+        wunsch.insert(0, Berghuette);
     }
     // What Wendelin calls urgent comes first.
     if dringend {
@@ -90,6 +93,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         wunsch.sort_by_key(|&a| zahl(a) > 0);
     } else {
         wunsch.sort_by_key(|&a| a != Marktplatz);
+    }
+    // Bought corn is worth nothing without an oven.
+    if let Some(i) = wunsch.iter().position(|&a| suche.handel && a == Backstube) {
+        wunsch[..=i].rotate_right(1);
     }
     // With enough families for the market, keep a season in store before inviting more.
     let holz = if suche.tuechtig && w.jahreszeit() < 2 { 3 } else { 2 * JAHRESZEIT as usize };
@@ -157,10 +164,17 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         if art == Berghuette {
             mitte = land::TAELER[w.land.tal as usize].klippen[0];
         }
-        for r in (runde % 4..if suche.tuechtig { 5500 } else { 1500 }).step_by(4) {
+        // He looks where the game lights up a place that has room for the quarry too, else wherever the hut stands.
+        let bruch = art == Berghuette && ohne_bruch;
+        let weit = if suche.tuechtig { 5500 } else { 1500 };
+        for r in if bruch { 0..2 * weit } else { runde % 4..weit }.step_by(4) {
+            let (streng, r) = (bruch && r < weit, if bruch { r % weit + runde % 4 } else { r });
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };
+            if bruch && (streng || kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, Steinbruch)) {
+                continue;
+            }
             // The square is large: whoever turns it in the hand finds room for it.
             let drehungen = if art == Marktplatz { 4 } else { 1 };
             if (0..drehungen).any(|k| w.befehl(Befehl::Bau { art, ort, dreh: dreh + k as f32 * 0.3927 }).is_ok()) {
@@ -177,7 +191,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
         let _ = w.befehl(b);
     } else if let Some(b) = wehrbau::naechster(w, suche.mauern).filter(|b| !matches!(b, Befehl::Ausbau) || !strasse) {
         let _ = w.befehl(b);
-    } else if let Some(b) = tuechtig::naechster(w).filter(|_| suche.tuechtig) {
+    } else if let Some(b) = tuechtig::naechster(w, if suche.handel { 7 * w.haushalte.len() as i32 } else { 0 }).filter(|_| suche.tuechtig) {
         let _ = w.befehl(b);
     } else {
         spiele(w, suche);
@@ -208,11 +222,12 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     }
     // Food first when it is short, then what we cannot make.
     let essen: u32 = Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum();
-    let knapp = essen < w.haushalte.len() as u32 * 3;
+    let knapp = essen < w.haushalte.len() as u32 * if suche.handel { 1 } else { 3 };
+    let mager = suche.handel && handel::mager(w);
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 && !mager && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
@@ -222,22 +237,18 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
         return;
     }
     if suche.handel {
-        // Orders until the next but one market day, a little of each.
-        let brauch = 7 * w.haushalte.len() as u32;
-        for (x, teil) in [(Ware::Kohl, 2), (Ware::Korn, 1), (Ware::Mehl, 1)] {
-            let will = (brauch * teil / 4).saturating_sub(w.bestand(x)) as u16;
-            if w.bestellt[x as usize] < will && w.bringt_wann(x).is_some() {
-                let _ = w.befehl(Befehl::Bestelle(x, will));
-            }
-        }
-        for (x, n) in [(Ware::Werkzeug, 4), (Ware::Kohle, 6), (Ware::Salzfisch, 6)] {
-            if w.kerben[x as usize] != Some(n) {
-                w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
-            }
-        }
+        handel::treibe(w);
     }
     if w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
         w.befehl(Befehl::Kerbe(Ware::Stamm, Some(w.ziel(Ware::Stamm) as u16))).unwrap();
+    }
+    // A woodcutter without a tree is shown another wood.
+    if suche.tuechtig {
+        for b in w.bauten.iter().filter(|b| b.art == Art::Holzfaeller && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+            if let Some(o) = w.anderer_wald(b) {
+                let _ = w.befehl(Befehl::Revier(b, o));
+            }
+        }
     }
     // The hut he has warned about goes to the front of the row.
     if let Some(not::Vorsorge::Zuerst(b)) = w.vorsorge().filter(|_| suche.hacker.is_some_and(|h| h.1)) {
@@ -253,7 +264,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
         }
     }
-    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.tuechtig { 12 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
         if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }

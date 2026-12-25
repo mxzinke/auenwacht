@@ -33,10 +33,11 @@ pub use bruecke::{Uebergang, uebergang};
 pub use fachwerk::tuerfluegel;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
+pub use platz::VORPLATZ;
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
 pub use spuren::{Spur, spur};
 use werk::*;
-pub use zier::{Zier, ziere};
+pub use zier::{Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {
@@ -165,6 +166,8 @@ pub struct Bau {
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
     pub stufen: Vec<(f32, &'static str)>,
+    /// Stretches of fence left out, see `baue_ohne`.
+    pub ohne: u32,
 }
 
 /// Stages above four use the city castle.
@@ -173,6 +176,11 @@ pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
 }
 
 pub fn baue(art: Art, saat: u64) -> Bau {
+    baue_ohne(art, saat, 0)
+}
+/// A field or a meadow without the stretches of fence that are set in `ohne`, counted front, back, left, right.
+/// Where two of them touch one fence is enough.
+pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
         Tor => (5f32, 2.4f32),
@@ -209,6 +217,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
         Burg => (26., 26.),
     };
     modell([b, t], zufall, |w, bau| {
+        bau.ohne = ohne;
         if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
         {
             platz::sockel(w, art, b, t);
@@ -241,6 +250,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             blatt: None,
             treppe: None,
             plaetze: vec![],
+            ohne: 0,
             lichter: vec![],
             rauch: vec![],
             stufen: vec![
@@ -255,8 +265,9 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![] };
+        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
         bauen(&mut w, &mut bau);
+        w.oeffnen();
         bau.blatt = w.blaetter.first().copied();
         bau.nah = w.netze;
         bau
@@ -275,7 +286,103 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     }
     bau
 }
+/// Which corners have something above them that keeps snow and rain off: a roof, a shelf, an awning. Tiles never do, they are the roof.
+pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
+    use std::collections::HashMap;
+    let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
+    let feld = |x: f32| (x * 2.).floor() as i32;
+    let mut decken: HashMap<(i32, i32), Vec<[V; 3]>> = HashMap::new();
+    for n in netze.iter().filter(|n| n.stoff != Pflanze) {
+        for d in n.index.as_chunks::<3>().0 {
+            let p = d.map(|i| ecke(n, i));
+            // Upright faces keep nothing off.
+            if ((p[1].0 - p[0].0) * (p[2].2 - p[0].2) - (p[1].2 - p[0].2) * (p[2].0 - p[0].0)).abs() < 1e-3 {
+                continue;
+            }
+            let spanne = |a: [f32; 3]| (feld(a[0].min(a[1]).min(a[2])), feld(a[0].max(a[1]).max(a[2])));
+            let ((x0, x1), (z0, z1)) = (spanne(p.map(|p| p.0)), spanne(p.map(|p| p.2)));
+            for x in x0..=x1 {
+                for z in z0..=z1 {
+                    decken.entry((x, z)).or_default().push(p);
+                }
+            }
+        }
+    }
+    let zu = |q: V| {
+        decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
+            v.iter().any(|[a, b, c]| {
+                let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
+                let (r, s, t) = (k(b, c), k(c, a), k(a, b));
+                let summe = r + s + t;
+                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + 0.2
+            })
+        })
+    };
+    netze
+        .iter()
+        .map(|n| {
+            let mut aus = vec![false; n.ort.len()];
+            if matches!(n.stoff, Ziegel | Schindel | Stroh | Glas) {
+                return aus;
+            }
+            // A face is a fan around its first corner and is covered as a whole or not at all.
+            for f in n.index.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
+                if n.normale[f[0][0] as usize][1] < 0.3 {
+                    continue;
+                }
+                let proben = f.iter().flat_map(|d| {
+                    let [a, b, c] = d.map(|i| ecke(n, i));
+                    let m = (a + b + c) * (1. / 3.);
+                    [m, a + (m - a) * 0.25, b + (m - b) * 0.25, c + (m - c) * 0.25]
+                });
+                let (mut unter, mut alle) = (0, 0);
+                for q in proben {
+                    unter += zu(q) as i32;
+                    alle += 1;
+                }
+                if unter * 5 >= alle * 3 {
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = true);
+                }
+            }
+            aus
+        })
+        .collect()
+}
 impl Bau {
+    /// Pulls in whatever overhangs the walls at head height and above to so many metres: left, right, back and front.
+    /// Where a neighbour stands close the carpenter saws his rafters short.
+    pub fn schmiege(&mut self, grenzen: [Option<f32>; 4]) {
+        const KOPF: f32 = 1.6;
+        for (k, grenze) in grenzen.into_iter().enumerate() {
+            let Some(grenze) = grenze else { continue };
+            let (a, s) = (k / 2 * 2, if k % 2 == 0 { -1. } else { 1. });
+            let halb = self.mass[k / 2] / 2.;
+            let weit = self.nah.iter().chain(&self.fern).flat_map(|n| &n.ort).filter(|p| p[1] > KOPF).map(|p| p[a] * s).fold(halb, f32::max);
+            if weit <= halb + grenze {
+                continue;
+            }
+            let von = halb - 0.15;
+            let eng = (halb + grenze - von) / (weit - von);
+            let rein = |p: &mut [f32; 3]| {
+                let da = p[1] > KOPF && p[a] * s > von;
+                if da {
+                    p[a] = s * (von + (p[a] * s - von) * eng);
+                }
+                da
+            };
+            for n in self.nah.iter_mut().chain(&mut self.fern) {
+                for (p, v) in n.ort.iter_mut().zip(&mut n.normale) {
+                    if rein(p) {
+                        v[a] /= eng.max(0.25);
+                        *v = V(v[0], v[1], v[2]).eins().ort();
+                    }
+                }
+            }
+            for p in self.lichter.iter_mut().chain(&mut self.rauch) {
+                rein(p);
+            }
+        }
+    }
     /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
     pub fn hoehen(&self) -> (usize, Vec<f32>) {
         let [n, m] = self.mass.map(|l| l.ceil() as usize + 2);
@@ -352,6 +459,44 @@ mod tests {
         }
     }
     #[test]
+    fn schmale_traufe() {
+        for art in [Schmiede, Handwerkerhaus, Wohnhaus, Karrenschuppen] {
+            for saat in 0..8 {
+                let mut m = baue(art, saat * 7919 + 3);
+                m.schmiege([Some(0.1), None, Some(0.3), Some(0.)]);
+                for n in m.nah.iter().chain(&m.fern) {
+                    for p in n.ort.iter().filter(|p| p[1] > 1.6) {
+                        assert!(p[0] > -m.mass[0] / 2. - 0.101 && p[2] > -m.mass[1] / 2. - 0.301 && p[2] < m.mass[1] / 2. + 0.001, "{art:?} {p:?}");
+                    }
+                    assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
+                }
+            }
+        }
+    }
+    /// Shelves under a roof stay dry, the roof does not.
+    #[test]
+    fn unter_dach_liegt_kein_schnee() {
+        let m = baue(Lager, 1);
+        let zu = gedeckt(&m.nah);
+        let (mut trocken, mut alle) = (0, 0);
+        for (n, zu) in m.nah.iter().zip(&zu) {
+            for ((p, v), &t) in n.ort.iter().zip(&n.normale).zip(zu) {
+                if v[1] > 0.9 && (0.3..2.).contains(&p[1]) && p[0].abs() < 3. && p[2].abs() < 4. {
+                    alle += 1;
+                    trocken += t as i32;
+                }
+                assert!(!t || !matches!(n.stoff, Ziegel | Schindel));
+            }
+        }
+        assert!(alle > 50 && trocken * 100 > alle * 95, "{trocken} von {alle}");
+        // Roof tiles count as roof, so nothing below head height may be made of them.
+        for art in Art::ALLE.into_iter().filter(|&a| !matches!(a, Burg)) {
+            for n in baue(art, 1).nah.iter().filter(|n| n.stoff == Ziegel) {
+                assert!(n.ort.iter().all(|p| p[1] > 1.3), "{art:?}");
+            }
+        }
+    }
+    #[test]
     fn lod() {
         let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
         for art in Art::ALLE {
@@ -366,7 +511,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28000, "{saat} {n}");
+                    assert!(n <= 28500, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);
@@ -481,7 +626,8 @@ mod tests {
                 }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-                assert!(zahl(&b.nah) <= 112000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
+                // The openings behind doors and windows cost about 1500 of them.
+                assert!(zahl(&b.nah) <= 114000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

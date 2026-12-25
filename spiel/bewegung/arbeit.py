@@ -17,6 +17,9 @@ ARBEIT = {
     "entasten": (2.35, 0, "axt", "rechts", [1.02]),
     "ruehren": (2.9, 0, "maischholz", "arme"),
     "salzen": (2.7, 0),
+    # The peel goes in with dough and comes out bare, or in bare and out with bread.
+    "einschiessen": (4.2, 0, "schieber", "arme", [1.9]),
+    "ausbacken": (4.2, 0, "schieber", "arme", [2.1]),
 }
 HAMMER = -0.6
 # The left hand is off the axe: down to the next log, onto the block with it, back to the handle.
@@ -24,6 +27,11 @@ NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
 KLOTZ = np.array([0.0, 0.601, 1.055])
 STAPEL = np.array([0.42, 0.25, 0.7])
 MEISSEL = np.array([0.07, 0.99, 0.62])
+
+
+# At the oven: the rear grip across, up and forward, its way, and how far the trunk is turned.
+OFEN = [-0.24, 1.08, 0.02, 0.38, -0.8, 0.05]
+ZWEITER = 0.3
 
 
 def kniefuss(f, b, hip):
@@ -171,6 +179,25 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.08 * cos(a), 0.6 + 0.05 * sin(a))
         hand(-1, *(ort / m), r)
         hand(1, *((ort + 0.233 * achse) / m), r)
+    elif name in ("einschiessen", "ausbacken"):
+        # In with a long push from the back leg. The dough stays behind with a jerk, the loaves are scooped up from below.
+        raus = name == "ausbacken"
+        if raus:
+            rein = kurve(u, (0, 0), (0.12, 0.02), (0.4, 1), (0.52, 1), (0.8, 0), (1, 0))
+            hebt = kurve(u, (0, 0), (0.4, -0.4), (0.5, 1), (0.8, 0.7), (0.92, 0.7), (1, 0))
+        else:
+            rein = kurve(u, (0, 0), (0.12, 0), (0.4, 1), (0.45, 0.98), (0.5, 0.72), (0.56, 0.7), (0.78, 0), (1, 0))
+            hebt = kurve(u, (0, 0.5), (0.12, 0.8), (0.38, 0.6), (0.45, -0.3), (0.7, 0), (1, 0.5))
+        f.stand = (0.15, 0.03)
+        f.fuss[1] = np.array([0.02, 0.0, 0.2])
+        f.fuss[-1] = np.array([-0.03, 0.0, -0.1])
+        f.becken = (0.02 - 0.02 * rein, 0.882 - 0.032 * rein + 0.004 * sin(2 * a), -0.02 + 0.16 * rein)
+        f.rumpf = (0, 0.01 * sin(a), 0.12 + 0.24 * rein, OFEN[4] + OFEN[5] * rein, 0.02 * sin(a))
+        f.kopf = (0.42 - 0.3 * rein, 0.26 + 0.1 * rein)
+        r = rx(pi / 2 - 0.13 - 0.02 * hebt)
+        ort = np.array([OFEN[0], OFEN[1] + 0.018 * hebt, OFEN[2] + OFEN[3] * rein])
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
     elif name == "salzen":
         # A pinch from the bowl, a throw over the fish, the left hand turns it.
         holt = kurve(u, (0, 1), (0.1, 1), (0.36, 0), (0.7, 0), (0.92, 1), (1, 1))

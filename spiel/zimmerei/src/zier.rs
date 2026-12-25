@@ -34,6 +34,9 @@ pub enum Zier {
     Buehne,
     Maibaum,
     Lichterkette,
+    Kettenseil,
+    Girlande,
+    Kettenkorb,
     Fasstisch,
     Geruest,
     Kran,
@@ -47,9 +50,15 @@ pub enum Zier {
     Prellstein,
     Sandhaufen,
     Steinstapel,
+    Strohmann,
+    Pfahlwerk,
+    Feuerkorb,
 }
 impl Zier {
-    pub const ALLE: [Self; 42] = [
+    pub const ALLE: [Self; 48] = [
+        Pfahlwerk,
+        Feuerkorb,
+        Strohmann,
         Brunnen,
         Zaun,
         Flechtzaun,
@@ -79,6 +88,9 @@ impl Zier {
         Buehne,
         Maibaum,
         Lichterkette,
+        Kettenseil,
+        Girlande,
+        Kettenkorb,
         Fasstisch,
         Geruest,
         Kran,
@@ -95,6 +107,53 @@ impl Zier {
     ];
 }
 
+/// A mound of earth from the foot of the cross towards +z. It settles, and grass takes it over week by week: 0 fresh, 3 green.
+pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
+    modell([0.9, 2.], Los(saat * 31 + 5), |w, _| {
+        let gruen = alter.min(3) as f32 / 3.;
+        let hoch = 0.3 - 0.13 * gruen;
+        let (n, m) = if w.nah { (8, 14) } else { (4, 5) };
+        let erde = V(0.40, 0.27, 0.16);
+        let gras = V(0.36, 0.42, 0.13);
+        let buckel: Vec<f32> = (0..32).map(|_| w.los.zw(-1., 1.)).collect();
+        let punkt = |i: usize, j: usize| {
+            let (u, v) = (i as f32 / n as f32 * 2. - 1., j as f32 / m as f32 * 2. - 1.);
+            // Rounded at both ends.
+            let rund = (1. - v.powi(4)).max(0.).sqrt();
+            let b = buckel[(i * 5 + j * 3) % 32];
+            let k = (1. - u * u) * rund;
+            V(u * (0.4 * rund + 0.02) + 0.015 * b, -0.06 + (hoch + 0.06) * k.powf(0.7) + 0.022 * b * k, 1.12 + v * 0.93)
+        };
+        for j in 0..m {
+            for i in 0..n {
+                let los = w.los.zw(-0.22, 0.22);
+                let g = (gruen * 1.25 + los * gruen).clamp(0., 1.);
+                let c = (erde * (1. - g) + gras * g) * w.los.zw(0.84, 1.12);
+                let p = [punkt(i, j), punkt(i, j + 1), punkt(i + 1, j + 1), punkt(i + 1, j)];
+                w.flaeche(0.5, Erde, c, &p[..3]);
+                w.flaeche(0.5, Erde, c, &[p[0], p[2], p[3]]);
+            }
+        }
+        if !w.nah {
+            return;
+        }
+        for _ in 0..(gruen * 46.) as usize {
+            let (i, j) = (w.los.zw(1., n as f32 - 1.) as usize, w.los.zw(1., m as f32 - 1.) as usize);
+            let p = punkt(i, j);
+            let h = w.los.zw(0.08, 0.17);
+            platz::gras(w, p - Y * 0.02, h);
+        }
+        if alter < 2 {
+            // Clods that rolled off the spade.
+            for _ in 0..7 {
+                let p = V(w.los.zw(-0.55, 0.55), 0., w.los.zw(0.3, 2.));
+                let r = w.los.zw(0.03, 0.07);
+                let ton = erde * w.los.zw(0.8, 1.1);
+                w.kranz(0.5, Erde, ton, p, &[(r, -0.03), (r * 0.8, r * 0.7), (0., r)], 5);
+            }
+        }
+    })
+}
 pub fn ziere(art: Zier, saat: u64) -> Bau {
     let mass = match art {
         Zelt => [2.6, 3.2],
@@ -110,6 +169,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Buehne => [4.67, 4.76],
         Maibaum => [3.82, 3.82],
         Lichterkette => [8.0, 0.49],
+        Kettenseil => [7.6, 0.4],
+        Girlande => [0.3, 0.9],
+        Kettenkorb => [0.5, 0.5],
         Fasstisch => [1.53, 1.53],
         Geruest => [6.1, 2.54],
         Kran => [4.88, 2.16],
@@ -121,6 +183,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Fass => [0.87, 0.87],
         Kiste => [0.94, 0.727],
         Heuhaufen => [1.82, 1.82],
+        Strohmann => [1.24, 0.6],
+        Pfahlwerk => [1.9, 1.1],
+        Feuerkorb => [0.7, 0.7],
         Holzstoss => [2.11, 0.853],
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
@@ -151,13 +216,19 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 let c = STEIN * w.los.zw(0.95, 1.2);
                 w.kranz(0.3, Bruchstein, c, o, &[(0.2, -0.25), (0.175, 0.3), (0.15, 0.52), (0.09, 0.62), (0., 0.65)], n);
             }
+            Strohmann => strohmann(w),
+            Pfahlwerk => lager::pfaehle(w),
+            Feuerkorb => lager::korb(w, bau),
             Sandhaufen => baustelle::sand(w),
             Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),
             Marktfaehnchen => fest::fahne(w, farbe),
             Buehne => fest::buehne(w, bau),
             Maibaum => fest::maibaum(w),
-            Lichterkette => fest::kette(w, bau),
+            Lichterkette => fest::kette(w),
+            Kettenseil => fest::kettenseil(w, bau),
+            Girlande => fest::girlande(w),
+            Kettenkorb => fest::kettenkorb(w),
             Fasstisch => fest::fasstisch(w),
             Geruest => baustelle::geruest(w, bau),
             Kran => baustelle::kran(w, bau),
@@ -238,6 +309,138 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
     })
 }
 
+/// Two poles, an old sack full of straw, and on his head the pot nobody cooks in any more. He has never complained.
+fn strohmann(w: &mut Werk) {
+    const SACK: V = V(1.25, 0.86, 0.5);
+    const RUSS: V = V(0.05, 0.03, 0.025);
+    const FARBE: V = V(0.62, 0.09, 0.05);
+    let n = if w.nah { 16 } else { 5 };
+    let ringe = |r: &[(f32, f32)], fern: &[usize]| if n > 5 { r.to_vec() } else { fern.iter().map(|&i| r[i]).collect() };
+    w.pfahl(0.31, V(0., -0.2, 0.), 1.9, 0.07);
+    w.rund(0.42, Balken, EICHE, V(-0.62, 1.27, -0.02), V(0.6, 1.31, -0.02), 0.032);
+    // The sack bulges over the cord at the hip and hangs in creases below it.
+    let leib = [(0.13, 0.6), (0.2, 0.63), (0.243, 0.72), (0.236, 0.85), (0.2, 0.93), (0.2, 0.955), (0.232, 1.02), (0.244, 1.14), (0.232, 1.27), (0.18, 1.38), (0.075, 1.44)];
+    w.kranz(0.2, Tuch, SACK, V(0., 0., 0.), &ringe(&leib, &[0, 2, 4, 8, 10]), n);
+    // Sleeves of the same sack, open at the end.
+    for r in [-1f32, 1.] {
+        let y = |x: f32| 1.285 + 0.017 * x * r;
+        if !w.nah {
+            w.rund(0.6, Tuch, SACK * 0.95, V(r * 0.12, y(0.12), -0.01), V(r * 0.47, y(0.47), -0.01), 0.09);
+            continue;
+        }
+        let aermel: Vec<Vec<V>> = [(0.12, 0.115), (0.24, 0.098), (0.36, 0.082), (0.47, 0.092)]
+            .iter()
+            .map(|&(x, d)| (0..=8).map(|i| { let k = kreis(i as f32 * PI / 4. * r); V(x * r, y(x) + k.0 * d, k.2 * d - 0.01) }).collect())
+            .collect();
+        w.zug_offen(0.6, Tuch, SACK * 0.95, &aermel);
+    }
+    // The head: a smaller sack, tied off at the neck.
+    w.kranz(0.7, Tuch, SACK * 1.12, V(0., 0., 0.01), &ringe(&[(0.1, 1.415), (0.062, 1.445), (0.062, 1.462), (0.112, 1.5), (0.138, 1.57), (0.134, 1.65), (0.1, 1.72), (0., 1.74)], &[1, 4, 5]), n);
+    // The pot sits askew, rim, belly and one ear.
+    let topf = [(0.146, 1.655), (0.166, 1.65), (0.17, 1.664), (0.15, 1.676), (0.16, 1.74), (0.15, 1.81), (0.105, 1.852), (0., 1.862)];
+    let ab = w.netze.iter().map(|n| n.ort.len()).collect::<Vec<_>>();
+    w.kranz(0.5, Eisen, METALL * 1.5, V(0., 0., 0.), &ringe(&topf, &[1, 4, 6, 7]), n);
+    if w.nah {
+        for r in [-1f32, 1.] {
+            let ohr = [V(0.15 * r, 1.71, 0.), V(0.2 * r, 1.715, 0.), V(0.205 * r, 1.755, 0.), V(0.152 * r, 1.77, 0.)];
+            ohr.windows(2).for_each(|p| w.rund(0.5, Eisen, METALL * 1.3, p[0], p[1], 0.009));
+        }
+    }
+    // Tilt everything of the pot around the brow, a little to the side and back.
+    if let Some((i, netz)) = w.netze.iter_mut().enumerate().find(|(_, n)| matches!(n.stoff, Eisen | Erde)) {
+        let (sz, cz) = 0.13f32.sin_cos();
+        let (sx, cx) = (-0.16f32).sin_cos();
+        let dreh = |p: [f32; 3], y0: f32| {
+            let (x, y, z) = (p[0], p[1] - y0, p[2]);
+            let (x, y) = (x * cz - y * sz, x * sz + y * cz);
+            [x, y * cx - z * sx + y0, y * sx + z * cx]
+        };
+        for k in ab.get(i).copied().unwrap_or(0)..netz.ort.len() {
+            netz.ort[k] = dreh(netz.ort[k], 1.67);
+            netz.normale[k] = dreh(netz.normale[k], 0.);
+        }
+    }
+    if !w.nah {
+        return;
+    }
+    // On the front of the head, where the surface is at this height and side.
+    let vorn = |x: f32, y: f32| V(x, y, 0.014 + (0.138f32.powi(2) - x * x - ((y - 1.585) * 0.75).powi(2)).max(0.).sqrt());
+    let brust = |x: f32, y: f32| V(x, y, 0.006 + (0.248f32.powi(2) - x * x - ((y - 1.17) * 0.55).powi(2)).max(0.).sqrt());
+    let strich = |w: &mut Werk, c: V, p: &[V], d: f32| {
+        for q in p.windows(2) {
+            let (a, b) = (q[0], q[1]);
+            let h = Z.kreuz(b - a).eins() * d;
+            w.flaeche(0.95, Tuch, c, &[a - h, b - h, b + h, a + h]);
+        }
+    };
+    // Somebody with a pot of tar gave him a face: a robber, and a rather pleased one.
+    for r in [-1f32, 1.] {
+        strich(w, RUSS, &[vorn(0.022 * r, 1.602), vorn(0.05 * r, 1.614), vorn(0.082 * r, 1.63)], 0.0075);
+        let auge = if r > 0. { 0.013 } else { 0.0165 };
+        for i in 0..3 {
+            let k = (i as f32 - 1.) * auge * 0.75;
+            strich(w, RUSS, &[vorn(0.05 * r - auge * (1. - (i as f32 - 1.).abs() * 0.35), 1.583 + k), vorn(0.05 * r + auge * (1. - (i as f32 - 1.).abs() * 0.35), 1.583 + k)], auge * 0.42);
+        }
+        // The moustache turns up at the ends.
+        strich(w, RUSS, &[vorn(0.004 * r, 1.545), vorn(0.03 * r, 1.538), vorn(0.055 * r, 1.541), vorn(0.076 * r, 1.556), vorn(0.082 * r, 1.57)], 0.007);
+    }
+    strich(w, FARBE, &[vorn(-0.03, 1.518), vorn(-0.008, 1.511), vorn(0.018, 1.513), vorn(0.036, 1.524)], 0.0055);
+    // A heart to aim at, painted by the same hand.
+    let herz: Vec<V> = (0..=18)
+        .map(|i| {
+            let t = i as f32 * PI / 9.;
+            brust(0.045 + 0.0056 * 16. * t.sin().powi(3) * 0.95, 1.185 + 0.0056 * (13. * t.cos() - 5. * (2. * t).cos() - 2. * (3. * t).cos() - (4. * t).cos()))
+        })
+        .collect();
+    strich(w, FARBE, &herz, 0.0085);
+    // A patch, and the stitches that hold it.
+    let flicken = [brust(-0.14, 1.03), brust(-0.05, 1.02), brust(-0.045, 1.11), brust(-0.145, 1.1)].map(|p| p + Z * 0.004);
+    w.flaeche(0.9, Tuch, V(0.4, 0.5, 0.62), &flicken);
+    for i in 0..4 {
+        let (a, b) = (flicken[i], flicken[(i + 1) % 4]);
+        let quer = Z.kreuz(b - a).eins() * 0.011;
+        for k in 1..5 {
+            let p = a + (b - a) * (k as f32 / 5.) + Z * 0.004;
+            strich(w, RUSS * 2., &[p - quer, p + quer], 0.002);
+        }
+    }
+    // Cords at hip and neck.
+    for (r, y, d) in [(0.208, 0.942, 0.011), (0.07, 1.4535, 0.008)] {
+        w.kranz(0.85, Stroh, STROH * 0.7, V(0., 0., 0.), &[(r - d, y - d), (r, y - d * 0.7), (r + d * 0.4, y), (r, y + d * 0.7), (r - d, y + d)], n);
+    }
+    w.brett(0.85, STROH * 0.6, V(0.03, 0.94, 0.212), V(0.05, 0.83, 0.25), 0.012);
+    w.brett(0.85, STROH * 0.6, V(0.03, 0.94, 0.212), V(-0.005, 0.85, 0.248), 0.012);
+    // Straw comes out wherever it can: at the hem, at the sleeves, under the pot and where the spears go in.
+    let halm = |w: &mut Werk, p: V, r: V, lang: f32| {
+        let (a, b) = (V(w.los.zw(-0.3, 0.3), w.los.zw(-0.3, 0.3), w.los.zw(-0.3, 0.3)), w.los.zw(0.9, 1.35));
+        w.brett(0.97, STROH * b, p, p + (r + a).eins() * (lang * b), 0.0075);
+    };
+    for j in 0..34 {
+        let k = kreis(j as f32 * 2.4);
+        halm(w, k * 0.1 + Y * 0.63, k * 0.7 - Y, 0.13);
+    }
+    for r in [-1f32, 1.] {
+        for j in 0..20 {
+            let a = j as f32 * 2.4;
+            halm(w, V(0.45 * r, 1.29 + 0.05 * a.sin(), 0.05 * a.cos()), V(r * 1.3, a.sin() * 0.5, a.cos() * 0.5), 0.17);
+        }
+        for j in 0..5 {
+            halm(w, V(0.115 * r, 1.63, 0.05 - 0.02 * j as f32), V(r, -0.9, 0.1), 0.09);
+        }
+    }
+    for j in 0..14 {
+        let a = j as f32 * 2.4;
+        let p = brust(0.045 + 0.05 * a.cos(), 1.19 + 0.05 * a.sin());
+        halm(w, p - Z * 0.02, V(a.cos() * 0.6, a.sin() * 0.4 - 0.5, 1.), 0.085);
+    }
+    // What fell out lies about his foot.
+    for j in 0..26 {
+        let (k, r) = (kreis(j as f32 * 2.4), w.los.zw(0.12, 0.5));
+        let q = kreis(w.los.zw(0., 6.));
+        let hell = w.los.zw(0.8, 1.2);
+        w.brett(0.99, STROH * hell, k * r + Y * 0.012, k * r + q * 0.13 + Y * 0.018, 0.0075);
+    }
+}
 fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
     let h = match art {
         Wegweiser => 2.48,
@@ -464,6 +667,22 @@ fn boot(w: &mut Werk) {
         w.block(0.267, Balken, EICHE, p, V(0.136, 0.956, 0.123));
         w.balken(0.931, Balken, HOLZ, V(r * 0.242, 0.26, -1.521), V(r * 0.31, 0.26, 1.474), 0.058, 0.058);
         w.block(0.942, Brett, HOLZ, V(r * 0.31, 0.26, 1.477), V(0.204, 0.066, 0.624));
+    }
+    // Boards over the bilge, well above the water outside: nobody rows with wet feet.
+    let boden = |j: i32| {
+        let a = j as f32 / n as f32 * 2. - 1.;
+        let h = 0.182 / (0.593 + a * a * 0.283);
+        (0.057 + (0.433 + h * 0.294) * (1. - a * a) + 0.012, a * 2.252)
+    };
+    let latten = if w.nah { 4 } else { 1 };
+    for i in 0..n {
+        let ((b0, z0), (b1, z1)) = (boden(i), boden(i + 1));
+        for k in 0..latten {
+            let (u, v) = (k as f32 / latten as f32 * 2. - 1., (k + 1) as f32 / latten as f32 * 2. - 1.);
+            let c = HOLZ * (0.62 + 0.09 * (k % 2) as f32);
+            let y = -0.025;
+            w.flaeche(0.41 + 0.13 * k as f32, Brett, c, &[V(b1 * u, y, z1), V(b1 * v, y, z1), V(b0 * v, y, z0), V(b0 * u, y, z0)]);
+        }
     }
     for j in -1..=1 {
         w.block(0.87, Brett, HOLZ, V(0., 0.187, j as f32 * 0.916), V(if j == 0 { 1.32 } else { 1.167 }, 0.088, 0.256));

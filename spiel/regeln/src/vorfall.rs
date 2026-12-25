@@ -2,6 +2,7 @@
 use crate::bauen::{Art::*, Weise};
 use crate::kampf::Bande;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::requisit::{Akt, besetzung};
 use crate::welt::{Haushalt, Was};
 use crate::wunsch::Rang;
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -52,6 +53,8 @@ pub enum Sache {
     Fruehauf,
     /// The neighbour's cock crows since three.
     Hahn,
+    /// Tomorrow a dealer comes: what shall he load?
+    Einkauf,
     /// One of the many that are told only once, see klein.rs.
     Klein(u8),
 }
@@ -60,7 +63,7 @@ impl Sache {
     pub fn fassungen(self) -> u8 {
         match self {
             Sache::Nachtsuche | Sache::Raschelt => 5,
-            Sache::Verlaufen | Sache::Nickerchen | Sache::Schlafwandler | Sache::Lagerfeuer | Sache::Zecher | Sache::Fruehauf => 4,
+            Sache::Verlaufen | Sache::Nickerchen | Sache::Schlafwandler | Sache::Lagerfeuer | Sache::Zecher | Sache::Fruehauf | Sache::Einkauf => 4,
             Sache::Morgenplan => 6,
             Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Nachtwache | Sache::Fremder(Fremd::Spielmann) => 3,
             Sache::Fremder(_) | Sache::Hochzeit => 2,
@@ -80,6 +83,7 @@ impl Sache {
             Sache::Nachtsuche => 7,
             Sache::Fremder(f) => 10 + f as u8,
             Sache::Herold => 28,
+            Sache::Einkauf => 29,
             Sache::Lagerfeuer => 30,
             Sache::Morgenplan => 31,
             Sache::Nachtwache => 32,
@@ -171,14 +175,15 @@ impl Welt {
         self.bitten.iter().any(|b| b.stand == crate::wunsch::Stand::Offen && b.mensch == m.id) || self.meister_wartet().any(|x| x.mensch == m.id)
     }
     pub(crate) fn rufbar(m: &Mensch) -> bool {
-        m.tot.is_none() && !m.fort && m.traegt.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
+        m.tot.is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            .filter(|m| m.tauglich() && !szene(m.id) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            // Who is on the way to help in a story is not free for the next errand.
+            .filter(|m| m.tauglich() && !szene(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -233,6 +238,9 @@ impl Welt {
             return self.nachtleben_sekunde(&v);
         }
         let vorbei = self.zeit > v.bis;
+        if v.stand == Stand::Kommt && !vorbei && !self.requisiten_da(&v) {
+            return;
+        }
         match (v.was, v.stand) {
             (Sache::Fremder(_) | Sache::Nachbar | Sache::Herold, Stand::Kommt) => {
                 // In the young village they call from afar: there is no crowd yet to call over.
@@ -308,7 +316,7 @@ impl Welt {
             Sache::Verlaufen => 4.,
             Sache::Nickerchen => 2.5,
             Sache::Schlafwandler | Sache::Nachtsuche => 2.5,
-            s if s.nachts() => 2.,
+            s if s.nachts() => 3.,
             _ => 3.5,
         };
         v.bis = self.zeit + stunden / 24. * TAG as f64;
@@ -485,11 +493,22 @@ impl Welt {
         // Asked for by name it may be told again.
         let frei = self.fassungen(was);
         let fassung = if frei.is_empty() { self.akte(was.nummer()).map_or(0, |a| (a.fassung + 1) % was.fassungen()) } else { frei[self.zufall.unter(frei.len())] };
+        self.beginne_als(was, fassung)
+    }
+    /// The same in these words.
+    pub fn beginne_als(&mut self, was: Sache, fassung: u8) -> bool {
+        if self.vorfall.is_some() {
+            return false;
+        }
         let Some(mut v) = self.besetze(was) else { return false };
         v.fassung = fassung;
         if was == Sache::Raschelt {
             // Marten, hedgehog, wind.
             v.zahl = [0, 1, 2, 0, 1][fassung as usize % 5];
+        }
+        if was == Sache::Zecher && fassung == 3 {
+            // This one has fallen in love with the well.
+            v.ort = self.wohin(v.mensch, None, v.ort, crate::klein::Wo::Brunnen).map_or(v.ort, |x| x.0);
         }
         self.naechste += 1;
         v.id = self.naechste;
@@ -497,6 +516,7 @@ impl Welt {
         if self.vorfaelle.len() > 40 {
             self.vorfaelle.remove(0);
         }
+        self.requisiten_kommen(&v);
         self.vorfall = Some(v);
         true
     }
@@ -669,6 +689,7 @@ impl Welt {
             (Sache::Nachbar | Sache::Hochzeit, 0) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
             (Sache::Fund | Sache::Nickerchen | Sache::Wette | Sache::Morgenplan | Sache::Nachtwache | Sache::Fruehauf | Sache::Herold, 2) => true,
             (Sache::Hahn, 2) => self.taler >= EINSATZ,
+            (Sache::Einkauf, k) => k == 2 || (k as usize) < self.zettel().len(),
             (_, 0 | 1) => true,
             _ => false,
         }
@@ -723,7 +744,8 @@ impl Welt {
             (Sache::Klein(_), _) => self.klein_entscheide(&v, k),
             (Sache::Fremder(f), _) => {
                 self.ausgang(v.was, v.name, if f == Fremd::Gauner { 2 } else { 0 }, v.ort);
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts), Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]);
+                let spielt = if f == Fremd::Spielmann { vec![Tun::Tu(Haltung::Musizieren, 4., Wirkung::Alle(Haltung::Winken, 2.45)), Tun::Tu(Haltung::Musizieren, 4., Wirkung::Nichts)] } else { vec![] };
+                self.rufe(v.mensch, [spielt, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts), Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]].concat());
             }
             (Sache::Fund, _) => {
                 let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
@@ -732,7 +754,12 @@ impl Welt {
                 self.ausgang(v.was, v.name, taler, v.ort);
                 // The pot comes out of the ground, whoever gets it.
                 let danach = if k == 0 { Haltung::Verbeugen } else { Haltung::Jubeln };
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nichts), Tun::Tu(danach, 2.4, Wirkung::Nichts)]);
+                let mut plan = vec![Tun::Tu(Haltung::Heben, 1.2, Wirkung::Requisit(v.id, 1, Akt::Nimm)), Tun::Tu(danach, 2.4, Wirkung::Nichts)];
+                if k == 0 {
+                    let burg = &self.bauten[0];
+                    plan.extend([Tun::Geh(burg.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(burg.id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(v.id, 1, Akt::Fort))]);
+                }
+                self.rufe(v.mensch, plan);
             }
             (Sache::Wette, 2) => {
                 self.ausgang(v.was, v.name, -1, v.ort);
@@ -805,7 +832,8 @@ impl Welt {
                     self.rufe(v.mensch, vec![Tun::Tu(Haltung::Suchen, 200., Wirkung::Nichts)]);
                     let dort = [ort[0] + (neben[0] - ort[0]) * 2.6, ort[1] + (neben[1] - ort[1]) * 2.6];
                     let dort = if self.karte.frei(dort) { dort } else { neben };
-                    plan.extend([Tun::Geh(dort), Tun::Tu(Haltung::Suchen, 9., Wirkung::Nichts), Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts)]);
+                    let findet = if besetzung(v.was, v.fassung).is_empty() { Wirkung::Nichts } else { Wirkung::Requisit(v.id, 0, Akt::Kommt) };
+                    plan.extend([Tun::Geh(dort), Tun::Tu(Haltung::Suchen, 9., findet), Tun::Tu(Haltung::Staunen, if findet == Wirkung::Nichts { 2.5 } else { 7. }, Wirkung::Nichts)]);
                 }
                 plan.extend([Tun::Geh(neben), Tun::Schau(ort), Tun::Tu(Haltung::Winken, 1.6, Wirkung::Tat(v.id))]);
                 if let Some(id) = wer {
@@ -871,7 +899,7 @@ impl Welt {
                 let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
                 let wie = 1;
                 self.ausgang(v.was, v.name, wie, ort);
-                let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Nichts) };
+                let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Requisit(v.id, 0, Akt::Folgt)) };
                 self.rufe(v.mensch, vec![erst]);
             }
             _ => self.nachtleben_tat(&v),
@@ -1199,7 +1227,7 @@ impl Welt {
                 _ => self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or(crate::hof::PLATZ, |b| b.tuer()),
             };
             if g.wer == Fremd::Spielmann && h > 16. {
-                if self.feier.is_none() && h < 19. {
+                if !self.fest_steht_an() && h < 19. {
                     self.feste_feiern(crate::fest::Anlass::Spielmann);
                 }
                 // Where the others dance, between flute and juggler.
@@ -1223,7 +1251,7 @@ impl Welt {
             // The bed is still warm, and so are his fingers.
             self.naechste += 1;
             let (id, start) = (self.naechste, self.eingang());
-            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
+            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, ..Bande::default() });
             m.rolle = Rolle::Raeuber(id);
             self.geschichte.letzter_dieb = self.tag();
             p.push_back(tu(Haltung::Stehen, 0.5));

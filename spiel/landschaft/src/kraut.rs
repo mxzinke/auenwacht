@@ -1,10 +1,10 @@
 use crate::{
     Belag, Flaeche,
     boden::{Boden, wild},
-    form::{ast, brocken, feld, karte, krone, radial},
+    form::{brocken, bruchholz, feld, karte, krone, radial},
     netz::Netz,
     stoff,
-    wald::{ort, satz},
+    wald::{ort, pflanzung},
 };
 use godot::{
     classes::{ArrayMesh, MultiMesh, Texture2D},
@@ -76,12 +76,7 @@ fn form(art: usize) -> Netz {
         STEIN => return brocken(311, 1, 9),
         FELS => return brocken(90217, 2, 16),
         BLOCK => return brocken(4471, 2, 13),
-        HOLZ => {
-            let braun = Color::from_rgb(0.30, 0.21, 0.135);
-            ast(&mut n, x * (-1.56) + y * 0.14, x * 1.28 + y * 0.09, 0.184, 0.126, 7, braun);
-            ast(&mut n, y * 0.13, x * (-0.19) + y * 0.44 + z * 0.19, 0.082, 0.034, 5, braun);
-            ast(&mut n, x * 0.81 + y * 0.11, x * 1.05 + y * 0.20 - z * 0.37, 0.053, 0.018, 5, braun);
-        }
+        HOLZ => bruchholz(&mut n),
         HALM => {
             // Seven tapered, arching blades with an independent curl.
             for i in 0..7 {
@@ -120,11 +115,12 @@ fn form(art: usize) -> Netz {
     n
 }
 
-fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, orte: &[Transform3D], bis: f32) {
+fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, orte: &[Transform3D], von: f32, bis: f32) {
     if orte.is_empty() {
         return;
     }
-    let mut m = satz(eltern, netz, mitte, orte.len(), false, bis);
+    let (mut m, mut k) = pflanzung(eltern, netz, mitte, orte.len(), false, bis);
+    k.set_visibility_range_begin(von);
     let mut daten = Vec::with_capacity(orte.len() * 12);
     for o in orte {
         for j in 0..3 {
@@ -186,7 +182,7 @@ impl Kraut {
                     // Tussocks stand together, between them the grass is short.
                     let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
                     let pos = ort(land, p);
-                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && boden.rinne(p)) {
+                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && (boden.rinne(p) || land.im_bach(p))) {
                         orte[HALM].push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
                     }
                 }
@@ -234,7 +230,7 @@ impl Kraut {
                         } else {
                             continue;
                         }
-                    } else if land.tal == 2 && boden.rinne(p) {
+                    } else if land.tal == 2 && (boden.rinne(p) || land.im_bach(p)) {
                         if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
                     } else if wald > 0.45 {
                         if wurf < 0.003 && land.steil(p) < 0.19 {
@@ -294,7 +290,19 @@ impl Kraut {
                         _ => (),
                     }
                     let h = if matches!(art, FELS | BLOCK) { z.zwischen(0.75, 1.35) } else { z.zwischen(0.8, 1.15) };
-                    orte[art].push(halm(pos, z.zahl() * TAU, k, k * h));
+                    let mut t = halm(pos, z.zahl() * TAU, k, k * h);
+                    if art == HOLZ {
+                        // A trunk lies on the ground with both ends.
+                        let x = t.basis.col_a() / k;
+                        let hoch = |s: f32| ort(land, [pos.x + x.x * s * k, pos.z + x.z * s * k]);
+                        let (a, b) = (hoch(-1.3), hoch(1.1));
+                        let lang = (b - a).normalized();
+                        let quer = lang.cross(Vector3::UP).normalized();
+                        t.basis = Basis::from_cols(lang * k, quer.cross(lang) * k, quer * k);
+                        t.origin.y = a.y + (b.y - a.y) * 0.54;
+                        (-1..=1).for_each(|i| boden.abdunkeln(t.origin + lang * k * i as f32 * 0.9, k * 0.5, 0.5));
+                    }
+                    orte[art].push(t);
                 }
                 // Out of the middle of the rock rise crags: slabs leaning on each other, all along the same strike.
                 for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
@@ -349,7 +357,7 @@ impl Kraut {
                         _ => 78.,
                     };
                     let vorher = gruppen.len();
-                    pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, bis);
+                    pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
                     gruppen[vorher..].iter_mut().for_each(|g| g.seerosen = a == SEEROSE);
                 }
             }
@@ -368,7 +376,7 @@ impl Kraut {
                     brocken.push(halm(pos, a, k, k * z.zwischen(0.65, 1.43)));
                 }
             }
-            pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 105.);
+            pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 0., 105.);
         }
         boden.flaechen(&[], &[]);
         Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false }
@@ -468,7 +476,7 @@ impl Kraut {
                 }
             }
             for (j, a) in [GRAS, WEISS, GELB].into_iter().enumerate() {
-                pflanze(gruppen, feld, &self.buendel[a], ort(land, f.ort), &rand[j], 70.);
+                pflanze(gruppen, feld, &self.buendel[a], ort(land, f.ort), &rand[j], 0., if f.art == Belag::Beet { 130. } else { 80. });
             }
         }
         if f.art != Belag::Weide {
@@ -483,6 +491,6 @@ impl Kraut {
             let k = z.zwischen(0.30, 0.62);
             orte.push(halm(p, z.zahl() * 6.28, k, k));
         }
-        pflanze(gruppen, feld, &self.buendel[GRAS], ort(land, f.ort), &orte, 114.);
+        pflanze(gruppen, feld, &self.buendel[GRAS], ort(land, f.ort), &orte, 0., 170.);
     }
 }

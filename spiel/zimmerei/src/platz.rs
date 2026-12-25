@@ -57,6 +57,8 @@ pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
     }
 }
 
+/// The baker works before his house, table and oven on one level.
+pub const VORPLATZ: f32 = 1.45;
 pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     let saat = w.los;
     let hoch = if matches!(art, Saege | Holzfaeller) { 0.04 } else { 0.013 };
@@ -68,19 +70,43 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     };
     // A continuous foundation below the dry stone edging.
     let m = if w.nah { 40 } else { 20 };
+    // Stones of one length all the way round: a long one at the corner of a slope would stick out of the grass like a wedge.
+    let umriss = |a: f32| {
+        let p = kreis(a);
+        let bogen = if rund { 1. } else { (p.0.powi(10) + p.2.powi(10)).powf(-0.1) };
+        (p, bogen, V(b * 0.5 * bogen * p.0, 0., t * 0.5 * bogen * p.2))
+    };
+    let mut weg = vec![0f32];
+    for k in 0..480 {
+        let schritt = |k: i32| umriss(k as f32 * TAU / 480.).2;
+        weg.push(weg[k as usize] + (schritt(k + 1) - schritt(k)).lang());
+    }
     let rand: Vec<_> = (0..m)
         .map(|i| {
-            let p = kreis(i as f32 * TAU / m as f32);
-            let bogen = if rund { 1. } else { (p.0.powi(10) + p.2.powi(10)).powf(-0.1) };
+            let soll = weg[480] * i as f32 / m as f32;
+            let k = weg.partition_point(|&x| x <= soll).clamp(1, 480);
+            let a = (k as f32 - 1. + (soll - weg[k - 1]) / (weg[k] - weg[k - 1])) * TAU / 480.;
+            let (p, bogen, _) = umriss(a);
             let d = if w.nah { w.los.zw(0.066, 0.156) } else { 0.301 };
-            V((b * 0.5 + d) * bogen * p.0, hoch, (t * 0.5 + d) * bogen * p.2)
+            let vorn = if art == Backstube && p.2 > 0. { VORPLATZ } else { 0. };
+            V((b * 0.5 + d) * bogen * p.0, hoch, (t * 0.5 + d + vorn) * bogen * p.2)
         })
         .collect();
     for i in 0..m {
         let (a, b) = (rand[i], rand[(i + 1) % m]);
         // On a slope the lower side shows a wall of its own.
         let tief = Y * (hoch + 2.);
-        w.flaeche(0.02, Erde, farbe, &[Y * hoch, a, b]);
+        if w.nah {
+            // In rings, so that snow and rain end where the roof does and not along a slice of the whole floor.
+            let mitte = Y * hoch;
+            let auf = |p: V, t: f32| mitte + (p - mitte) * t;
+            w.flaeche(0.02, Erde, farbe, &[mitte, auf(a, 0.4), auf(b, 0.4)]);
+            for (u, o) in [(0.4, 0.6), (0.6, 0.8), (0.8, 1.)] {
+                w.flaeche(0.02, Erde, farbe, &[auf(a, u), auf(a, o), auf(b, o), auf(b, u)]);
+            }
+        } else {
+            w.flaeche(0.02, Erde, farbe, &[Y * hoch, a, b]);
+        }
         w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
         if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) {
             continue;

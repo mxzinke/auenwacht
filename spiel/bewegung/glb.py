@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+import ruestung
 from gelenke import E
 from tracht import DUTT, HAUBEN, kleiden, stuecke
 from stoff import malen
@@ -246,6 +247,8 @@ class Figur:
                     if "kerchief" in tracht["teile"]:
                         rand = p[teil == nummer_von("kerchief"), 1]
                         krempe = rand.min(initial=0.9) + 0.62 * (rand.max(initial=0.9) - rand.min(initial=0.9))
+                    if "helm" in tracht["teile"] and art == "frau":
+                        krempe = 0.752
                     unter = np.clip((p[haar, 1] - krempe) / 0.012, 0, 1)
                     p[haar, 1] -= np.clip((p[haar, 1] - alt[6, 1] - 0.029) * 0.41, 0, 0.026) * unter
                     p[haar, 0] *= 1 - 0.045 * unter
@@ -312,6 +315,14 @@ class Figur:
                         k = ~oben
                     elif nur == "kopf":
                         k = oben & (t != nummer_von(tracht["ohne"]) if tracht.get("ohne") else True)
+                    elif nur in ("rang", "verband"):
+                        k = np.zeros(len(t), bool)
+                    elif nur == "hut" and tracht["hut"] == "helm":
+                        # A collar of mail over the shoulders, if any; the helmet itself comes below.
+                        k = (t == nummer_von("gambeson" if art == "mann" else "tunic")) & (schnitt[auswahl, 1].max(axis=1) > KRAGEN[art]) & (tracht["eisen"] == "helm")
+                        unter = schnitt[:, 1] < KRAGEN[art]
+                        p = p + normal * 0.0065
+                        p[unter, 1] = KRAGEN[art] / 2
                     elif nur == "hut":
                         k = t == nummer_von(tracht["hut"])
                     else:
@@ -370,7 +381,7 @@ class Figur:
                         gelenk = np.vstack([gelenk, np.tile(np.array([wade, 0, 0, 0], np.uint8), (len(wk), 1))])
                         w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(wk), 1))])
                         farbe, teil = np.append(farbe, np.full(len(wk), 6, np.uint8)), np.append(teil, np.full(len(wk), nummer_von("shoes"), np.uint8))
-                if art == "frau" and nur != "leib" and "hair" in tracht["teile"] and "gesicht" in tracht and tracht["person"] in DUTT and not rolle and not {"cap", "straw", "helm", "felt", "kerchief"}.intersection(tracht["teile"]):
+                if art == "frau" and nur != "leib" and "hair" in tracht["teile"] and "gesicht" in tracht and tracht["person"] in DUTT and not rolle and not {"cap", "straw", "helm", "felt", "kerchief"}.intersection(tracht["teile"]) and tracht.get("ohne") != "helm":
                     # The bun: a small knot of hair at the back of the crown. Whoever ties a cloth over it lets it down.
                     haar = p[teil == nummer_von("hair")]
                     m = np.array([0, haar[:, 1].max() - 0.014, haar[:, 2].min() + 0.012])
@@ -385,6 +396,33 @@ class Figur:
                     gelenk = np.vstack([gelenk, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(r), 1))])
                     w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(r), 1))])
                     farbe, teil = np.append(farbe, np.full(len(r), 1, np.uint8)), np.append(teil, np.full(len(r), nummer_von("hair"), np.uint8))
+                def dazu(neu, nn, dreiecke, was, gj, gw):
+                    nonlocal p, schnitt, normal, gelenk, w, farbe, teil, auswahl
+                    auswahl = np.concatenate([auswahl, dreiecke + len(p)])
+                    p, schnitt, normal = np.vstack([p, neu]), np.vstack([schnitt, neu * 2]), np.vstack([normal, nn])
+                    gelenk, w = np.vstack([gelenk, gj]), np.vstack([w, gw])
+                    farbe, teil = np.append(farbe, np.full(len(neu), 6, np.uint8)), np.append(teil, np.full(len(neu), was, np.uint8))
+
+                if tracht.get("eisen"):
+                    teil = np.where(teil == nummer_von("gambeson" if art == "mann" else "tunic"), ruestung.KETTE, teil)
+                    for neu, nn, dreiecke, was in ruestung.helm(art, tracht["eisen"], stufe, p[(gelenk[:, 0] == 6) & (w[:, 0] > .6) & np.isin(teil, [nummer_von("body"), nummer_von("hair")])]):
+                        dazu(neu, nn, dreiecke, was, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(neu), 1)), np.tile([1.0, 0, 0, 0], (len(neu), 1)))
+                if tracht.get("kette") and art == "mann" and stufe < 2:
+                    unten = auswahl[(teil[auswahl[:, 0]] == nummer_von("gambeson")) & (schnitt[auswahl, 1].mean(axis=1) < 0.7)]
+                    von, neu, dreiecke = ruestung.saum(p, unten)
+                    dazu(neu, normal[von], dreiecke, ruestung.KETTE, gelenk[von], w[von])
+                if nur == "rang":
+                    stoff = index[teil[index[:, 0]] == nummer_von("gambeson" if art == "mann" else "tunic")]
+                    for seite, (a, b_) in ((1, (8, 9)), (-1, (15, 16))):
+                        arm = stoff[(p[stoff, 0] * seite).min(axis=1) > (0.098 if art == "mann" else 0.08)]
+                        for von, neu, dreiecke in ruestung.streifen(p, normal, arm, alt[a], alt[b_]):
+                            dazu(neu, normal[von], dreiecke, ruestung.STREIFEN, gelenk[von], w[von])
+                if nur == "verband":
+                    # The left arm.
+                    aermel = index[teil[index[:, 0]] == nummer_von("gambeson" if art == "mann" else "tunic")]
+                    aermel = aermel[p[aermel, 0].min(axis=1) > (0.098 if art == "mann" else 0.08)]
+                    for von, neu, dreiecke in ruestung.streifen(p, normal, aermel, alt[8], alt[9], ruestung.BINDE_ORT):
+                        dazu(neu, normal[von], dreiecke, ruestung.BINDE, gelenk[von], w[von])
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)
@@ -398,7 +436,7 @@ class Figur:
                     j[rand[:, None] & (j == 6)] = 39
                 if art == "mann":
                     # Let the padded hem follow the leading thigh in a lunge.
-                    rock = np.isin(teil[ids], [22, 23, 20]) & (pos[:, 1] < 0.955)
+                    rock = np.isin(teil[ids], [22, 23, 20, ruestung.KETTE]) & (pos[:, 1] < 0.955)
                     unten = np.clip((0.955 - pos[rock, 1]) / 0.205, 0, 1)
                     gewichte = w[ids[rock]]
                     gewichte *= 1 - 0.91 * unten[:, None] * (j[rock] == 1)
@@ -462,6 +500,8 @@ class Figur:
         datei.knoten(art, True, children=kinder)
 
 
+# Down to here the collar of mail reaches.
+KRAGEN = {"mann": 1.345, "frau": 1.185}
 # They all wear the torn tunic of the woods.
 RAEUBER = ("raeuber", "raufbold", "strolch", "blech", "fuchs", "dieb")
 

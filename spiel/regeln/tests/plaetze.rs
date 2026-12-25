@@ -344,6 +344,27 @@ fn auf_dem_fest_tanzen_paare() {
     println!("{paar} von {tanzt} zu zweit");
     assert!(tanzt > 1000 && paar * 3 > tanzt, "{paar} von {tanzt} zu zweit");
 }
+/// A square was once staked out on a piece of shore nobody could get to. Every idle hand set out for it again and
+/// again, and for forty days nothing else was built.
+#[test]
+fn wohin_kein_weg_fuehrt_wird_nicht_gebaut() {
+    let mut w = Welt::neu(104);
+    w.ohne_vorfaelle = true;
+    w.offen = wunsch::REIHE.len() - 1;
+    w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
+    w.schritt();
+    let insel = [0.19605245, 108.582794];
+    assert!((0..16).all(|k| w.pruefe(Art::Marktplatz, insel, k as f32 * 0.39) != Ok(None)), "auf der Insel ohne Weg darf man bauen");
+    // An old save already has one there: the others go on.
+    let id = w.stelle_hin(Art::Marktplatz, insel, 0.);
+    w.bau_mut(id).unwrap().fortschritt = 0.;
+    let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();
+    while w.tag() < 3 && !w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()) {
+        w.schritt();
+    }
+    assert!(w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()), "eine Baustelle ohne Weg hält alle auf");
+}
 
 #[test]
 fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
@@ -368,6 +389,33 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
     }
     assert!(da >= 3 && dicht > 1., "{da} zugleich, Abstand {dicht}");
 }
+
+/// With only the two places by the door open, everybody saw everybody else's way to the door and waited, all winter long.
+#[test]
+fn vor_dem_lager_wartet_keiner_auf_den_andern() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let b = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().clone();
+    let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
+    for (k, &id) in leute.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.drin, m.traegt) = (None, None);
+        m.pfad.clear();
+        if k < 4 {
+            m.ort = b.welt([[-3.25, -1.95, 1.95, 3.25][k], b.mass()[1] / 2. + 1.2]);
+            m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts)].into();
+        } else {
+            m.ort = b.welt([k as f32 * 2. - 11., b.mass()[1] / 2. + 9.]);
+            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+        }
+    }
+    let wartet = |w: &Welt| w.leute.iter().filter(|m| leute[4..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    for _ in 0..600 {
+        w.schritt();
+    }
+    assert_eq!(wartet(&w), 0, "nach einer Minute stehen sie noch da");
+}
+
 /// Coal alone is no quarry: whoever is shown a place for the hut finds rock for the quarry beside it.
 #[test]
 fn neben_die_berghuette_passt_der_steinbruch() {
@@ -382,14 +430,127 @@ fn neben_die_berghuette_passt_der_steinbruch() {
             .filter(|&o| w.pruefe(Art::Berghuette, o, 0.).is_ok())
             .step_by(40)
             .collect();
-        let taugt: Vec<_> = orte.iter().filter(|&&o| w.taugt(Art::Berghuette, o, Art::Steinbruch)).collect();
+        let taugt: Vec<_> = orte.iter().filter(|&&o| w.taugt(Art::Berghuette, o, 0., Art::Steinbruch)).collect();
         assert!(!taugt.is_empty(), "Saat {saat}: nirgends in der Nähe passt beides");
         (leer, alle) = (leer + orte.len() - taugt.len(), alle + orte.len());
         for &&o in taugt.iter().take(4) {
             let mut w = w.clone();
             w.stelle_hin(Art::Berghuette, o, 0.);
             assert!(!w.anbauplaetze(Art::Steinbruch).is_empty(), "Saat {saat}: {o:?} zugesagt, aber kein Platz");
+            // Nor does a hut that already stands there spoil the promise for the next one.
+            let zweite = (0..200).map(|k| (k as f32 * 2.399, 7. + k as f32 * 0.05)).map(|(a, r)| [o[0] + r * a.sin(), o[1] + r * a.cos()]).find(|&p| w.pruefe(Art::Berghuette, p, 0.).is_ok() && w.taugt(Art::Berghuette, p, 0., Art::Steinbruch));
+            if let Some(p) = zweite {
+                let id = w.stelle_hin(Art::Berghuette, p, 0.);
+                w.bauten.retain(|b| b.id == id || b.ort != o);
+                w.stelle_hin(Art::Berghuette, o, 0.);
+                assert!(!w.anbauplaetze(Art::Steinbruch).is_empty(), "Saat {saat}: neben {o:?} auch {p:?} zugesagt, aber kein Platz");
+            }
         }
     }
     println!("{leer} von {alle} Plätzen für die Hütte haben keinen für den Steinbruch");
+}
+
+#[test]
+fn das_brot_kommt_aus_dem_ofen() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let id = w.stelle_hin(Art::Backstube, [44., 30.], 0.7);
+    let wer = w.leute.iter().find(|m| m.tauglich()).unwrap().id;
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(id) }).unwrap();
+    w.bau_mut(id).unwrap().lager[Ware::Mehl] = 12;
+    w.buch.rein[Ware::Mehl as usize] += 12;
+    let (ofen, _) = w.bau(id).unwrap().backofen().unwrap();
+    let mut folge = vec![];
+    for _ in 0..30000 {
+        w.schritt();
+        let m = w.wer(wer).unwrap();
+        if matches!(m.haltung, Haltung::Kneten | Haltung::Einschiessen | Haltung::Ausbacken) && folge.last() != Some(&m.haltung) {
+            folge.push(m.haltung);
+            if m.haltung != Haltung::Kneten {
+                assert!(abstand(m.ort, ofen) < 0.1, "steht neben dem Ofen");
+            }
+        }
+        if w.geschichte.gemacht[Ware::Brot as usize] > 2 {
+            break;
+        }
+    }
+    let brote = w.geschichte.gemacht[Ware::Brot as usize];
+    assert!(brote > 2, "{brote} Brote, {folge:?}");
+    assert!(folge.windows(2).all(|p| matches!(p, [Haltung::Kneten, Haltung::Einschiessen] | [Haltung::Einschiessen, Haltung::Ausbacken] | [Haltung::Ausbacken, Haltung::Kneten])), "{folge:?}");
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn in_den_vollen_betrieb_wird_getauscht() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let (voll, turm) = (w.stelle_hin(Art::Backstube, [44., 30.], 0.), w.stelle_hin(Art::Wachturm, [24., 12.], 0.));
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).collect();
+    let auf = |w: &mut Welt, mensch, bau| w.befehl(Befehl::Umsetzen { mensch, bau: Some(bau) }).unwrap();
+    auf(&mut w, ids[0], voll);
+    auf(&mut w, ids[1], turm);
+    auf(&mut w, ids[1], voll);
+    assert_eq!((w.wer(ids[1]).unwrap().arbeit, w.wer(ids[0]).unwrap().arbeit), (Some(voll), Some(turm)));
+    assert_eq!(w.haende(voll), 1);
+    // Whoever came from nowhere sends the other one off without a post.
+    auf(&mut w, ids[2], voll);
+    assert_eq!((w.wer(ids[2]).unwrap().arbeit, w.wer(ids[1]).unwrap().arbeit), (Some(voll), None));
+    // The same place twice changes nothing.
+    auf(&mut w, ids[2], voll);
+    assert_eq!(w.haende(voll), 1);
+    w.bilanz().unwrap();
+}
+/// No roof grows into another: whoever gets a close neighbour builds a narrower one, and new sites keep off.
+#[test]
+fn daecher_bleiben_auseinander() {
+    let mut w = Welt::neu(3);
+    let frei = |w: &Welt, art: Art, von: Ort| (0..3000).map(|k| (3. + 0.25 * k as f32 / 8., k as f32 * 2.399)).map(|(r, a)| [von[0] + r * a.sin(), von[1] + r * a.cos()]).find(|&o| w.pruefe(art, o, 0.4).is_ok());
+    w.offen = wunsch::REIHE.len() - 1;
+    for art in [Art::Handwerkerhaus, Art::Schmiede, Art::Wohnhaus, Art::Lager, Art::Wohnhaus] {
+        let von = w.bauten.last().unwrap().ort;
+        let o = frei(&w, art, von).unwrap_or_else(|| panic!("kein Platz für {art:?}"));
+        w.stelle_hin(art, o, 0.4);
+    }
+    // Neighbours shorten their eaves, but none loses more than a good half.
+    let eng = w.enge_dachraender();
+    for b in &w.bauten[w.bauten.len() - 5..] {
+        let voll = b.art.traufe().unwrap();
+        let kurz = eng.get(&b.id).copied().unwrap_or(voll);
+        assert!((0..4).all(|k| kurz[k] >= 0.4 * voll[k]), "{:?}: {kurz:?} von {voll:?}", b.art);
+    }
+}
+/// Two fields side by side share one fence, and the gate stays.
+#[test]
+fn zwei_felder_ein_zaun() {
+    let mut w = Welt::neu(3);
+    let o = w.bauten[0].ort;
+    let a = w.stelle_hin(Art::Acker, [o[0] + 40., o[1]], 0.);
+    let b = w.stelle_hin(Art::Acker, [o[0] + 52.5, o[1]], 0.);
+    let ohne = w.doppelte_zaeune();
+    assert_eq!(ohne.len(), 1, "{ohne:?}");
+    // The right side of the left one or the left side of the right one, all eight stretches.
+    assert!(ohne.get(&a) == Some(&(0xff << 20)) || ohne.get(&b) == Some(&(0xff << 12)), "{ohne:?}");
+    w.bauten.retain(|x| x.id != a);
+    assert!(w.doppelte_zaeune().is_empty());
+}
+/// A field right beside the farm: the ladder of the hen house does not end in the corn.
+#[test]
+fn die_huehnerleiter_bleibt_aus_dem_acker() {
+    let mut w = Welt::neu(3);
+    let o = w.bauten[0].ort;
+    let hof = w.stelle_hin(Art::Bauernhof, [o[0] + 40., o[1]], 0.);
+    w.bau_mut(hof).unwrap().fortschritt = 1.;
+    let b = w.bau(hof).unwrap().clone();
+    let stall = |w: &Welt| w.hof(&b).into_iter().find(|s| s.was == hof::Zeug::Huehnerstall).expect("kein Stall");
+    let vorher = stall(&w);
+    let ende = vorher.welt([0., 2.3]);
+    // As close to the coop as a field may come.
+    let weg = [(ende[0] - vorher.ort[0]) / 2.3, (ende[1] - vorher.ort[1]) / 2.3];
+    let m = Art::Acker.plan().mass;
+    let weit = 1.5 + if weg[0].abs() > 0.5 { m[0] } else { m[1] } / 2.;
+    w.stelle_hin(Art::Acker, [vorher.ort[0] + weg[0] * weit, vorher.ort[1] + weg[1] * weit], 0.);
+    let acker = w.bauten.last().unwrap();
+    assert!(acker.drin(ende, 0.));
+    let s = stall(&w);
+    assert!(!acker.drin(s.welt([0., 2.3]), 0.1) && !b.drin(s.welt([0., 2.3]), 0.), "{s:?}");
 }

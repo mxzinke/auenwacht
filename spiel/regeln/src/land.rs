@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 /// Fields a side, one metre each. The middle of the valley is the origin.
 pub const N: usize = 256;
+/// What a tree grows in a day; from 0.6 on it is ripe.
+pub(crate) const ZUWACHS: f32 = 0.035;
 const H: f32 = N as f32 / 2.;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -31,6 +33,10 @@ pub const HIEB: f32 = 2.35;
 pub const BISS: f32 = 1.02;
 /// Length of a log.
 pub const LANG: f32 = 2.4;
+/// So far around their fire the robbers have felled everything: tents, loot and sparks need room.
+pub const LAGERPLATZ: f32 = 7.5;
+/// How far the branches of a grown tree reach.
+pub const KRONE: f32 = 2.6;
 impl Baum {
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
@@ -104,6 +110,9 @@ pub struct Land {
     /// Lands of older games keep the brooks their bridges were built over.
     #[serde(default)]
     pub bachlauf: u8,
+    /// The brooks from spring to lake, point by point: place, height of the water, half its width.
+    #[serde(default)]
+    pub laeufe: Vec<Vec<[f32; 4]>>,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
     /// Which of the valleys this is.
@@ -286,7 +295,10 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
+        if land.tal == 2 {
+            land.graben();
+        }
         land.baeche();
         land.eis_neu();
         for j in 0..N {
@@ -312,7 +324,11 @@ impl Land {
                 }
                 let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + tal.nadel;
                 let form = if nadel > 0.62 { 3 + z.unter(2) } else { [0, 0, 1, 2][z.unter(4)] };
-                land.baeume.push(Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+                let baum = Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0., arbeit: laengst() };
+                // No trunk stands in running water.
+                if !land.am_bach(p, 0.9) {
+                    land.baeume.push(baum);
+                }
             }
             j += 3.4;
         }
@@ -329,6 +345,9 @@ impl Land {
                 schatz: schatz.into(),
             })
             .collect();
+        // Nobody lights his fire under a fir.
+        let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
+        land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > LAGERPLATZ));
         land
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
@@ -392,6 +411,23 @@ impl Land {
         if self.tal != 2 {
             return;
         }
+        if self.bachlauf > 1 {
+            for lauf in &self.laeufe {
+                let mut weit = 0.;
+                for w in lauf.windows(2) {
+                    let l = abstand([w[0][0], w[0][1]], [w[1][0], w[1][1]]);
+                    let n = (l * 4.).ceil().max(1.);
+                    for t in 0..n as usize {
+                        let t = t as f32 / n;
+                        if let Some(f) = Land::feld([w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]) {
+                            self.bach[f] = self.bach[f].max((30. + 4. * (weit + l * t)).min(172.) as u8);
+                        }
+                    }
+                    weit += l;
+                }
+            }
+            return;
+        }
         let hoehe: Vec<_> = (0..N * N).map(|i| self.y(Land::ort(i))).collect();
         let bett = |menge: u32, vorher: f32| ((menge as f32 - 34.) * 2.).clamp(0., vorher + 13.).min(172.);
         if self.bachlauf > 0 {
@@ -437,6 +473,101 @@ impl Land {
             }
             self.bach[i] = breit[i] as u8;
         }
+    }
+    /// Whether a brook runs within so many metres of its bank.
+    pub fn am_bach(&self, p: Ort, rand: f32) -> bool {
+        self.laeufe.iter().flatten().any(|q| (q[0] - p[0]).abs() < q[3] + rand && (q[1] - p[1]).abs() < q[3] + rand && abstand([q[0], q[1]], p) < q[3] + rand)
+    }
+    /// The water of a brook at this very spot, if there is any: how high it stands.
+    pub fn bachspiegel(&self, p: Ort) -> Option<f32> {
+        if self.laeufe.is_empty() {
+            // The painted brooks of the older valleys lie on the ground.
+            return self.im_bach(p).then(|| self.y(p));
+        }
+        self.laeufe
+            .iter()
+            .flat_map(|l| l.windows(2))
+            .filter(|w| (w[0][0] - p[0]).abs() < 4. && (w[0][1] - p[1]).abs() < 4.)
+            .filter_map(|w| {
+                let (a, b) = (w[0], w[1]);
+                let d = [b[0] - a[0], b[1] - a[1]];
+                let t = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-6)).clamp(0., 1.);
+                let von = |k: usize| a[k] + (b[k] - a[k]) * t;
+                let weit = abstand(p, [von(0), von(1)]);
+                (weit < von(3)).then(|| (weit, von(2)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+    }
+    /// Digs the brooks into a fresh valley: a bed that only ever goes down, with banks one can walk down, from the springs into the lake.
+    fn graben(&mut self) {
+        let hoehe: Vec<_> = (0..N * N).map(|i| self.y(Land::ort(i))).collect();
+        let mut laeufe: Vec<Vec<[f32; 4]>> = vec![];
+        for mut lauf in self.bachlaeufe(&hoehe) {
+            // Across the beach and a little way out.
+            while let Some(&i) = lauf.last() {
+                let j = Self::nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+                if hoehe[i] < -0.6 || hoehe[j] >= hoehe[i] {
+                    break;
+                }
+                lauf.push(j);
+            }
+            let n = lauf.len();
+            let mut weg: Vec<[f32; 4]> = vec![];
+            let mut stand = f32::MAX;
+            for k in 0..n {
+                let r = 5.min(k).min(n - 1 - k);
+                let q = lauf[k - r..=k + r].iter().map(|&i| Land::ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
+                let p = q.map(|x| x / (2 * r + 1) as f32);
+                // It joins the one that was there before.
+                let bei = laeufe.iter().flatten().filter(|q| abstand([q[0], q[1]], p) < 1.3).min_by(|a, b| abstand([a[0], a[1]], p).total_cmp(&abstand([b[0], b[1]], p)));
+                if let (Some(q), true) = (bei, k > 5) {
+                    let q = *q;
+                    // Where they meet the water stands level, however high the newcomer arrives.
+                    weg.push(q);
+                    for k in (0..weg.len() - 1).rev() {
+                        weg[k][2] = weg[k][2].max(weg[k + 1][2] + 0.002);
+                    }
+                    break;
+                }
+                let grund = (0..9).map(|i| if i == 8 { p } else { [p[0] + 1.2 * (i as f32 * 0.785).cos(), p[1] + 1.2 * (i as f32 * 0.785).sin()] }).map(|q| self.y(q)).fold(f32::MAX, f32::min);
+                stand = (stand - 0.002).min(grund - 0.10).max(0.);
+                weg.push([p[0], p[1], stand, 0.86 + 0.40 * stufe(0., 55., k as f32)]);
+            }
+            laeufe.push(weg);
+        }
+        let halb = N as f32 / 2.;
+        // Every corner listens to the stretch nearest to it: how far, how high the water, how wide.
+        let mut naechste = vec![[f32::MAX, 0., 0.]; self.hoehe.len()];
+        for w in laeufe.iter().flat_map(|l| l.windows(2)) {
+            let (a, b) = (w[0], w[1]);
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let l = (d[0] * d[0] + d[1] * d[1]).max(1e-6);
+            let von = |k: usize| (a[k].min(b[k]) + halb - 8.).max(0.) as usize;
+            let bis = |k: usize| ((a[k].max(b[k]) + halb + 9.) as usize).min(N);
+            for j in von(1)..=bis(1) {
+                for i in von(0)..=bis(0) {
+                    let p = [i as f32 - halb, j as f32 - halb];
+                    let t = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l).clamp(0., 1.);
+                    let weit = abstand(p, [a[0] + d[0] * t, a[1] + d[1] * t]);
+                    let n = &mut naechste[j * (N + 1) + i];
+                    if weit < n[0] {
+                        *n = [weit, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
+                    }
+                }
+            }
+        }
+        for (h, [weit, y, w]) in self.hoehe.iter_mut().zip(naechste).filter(|(_, n)| n[0] < 8.) {
+            // A flat bed, then banks as steep as one can walk, running out into the hillside.
+            let soll = y - (w - 0.6) * 0.5 + 0.5 * (weit - 0.6).max(0.);
+            let gegraben = h.min(soll);
+            *h += (gegraben - *h) * (1. - stufe(4., 8., weit));
+            // Where the land beside it lies lower, a low bank holds it.
+            if weit > w && weit < w + 1.7 && y > 0.05 {
+                *h = h.max(y + 0.05);
+            }
+        }
+        self.laeufe = laeufe;
     }
     fn nachbarn(i: usize) -> [usize; 8] {
         [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1]
@@ -540,7 +671,7 @@ impl Land {
                 Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
                 }
-                None => b.wuchs = (b.wuchs + 0.035).min(1.),
+                None => b.wuchs = (b.wuchs + ZUWACHS).min(1.),
                 _ => {}
             }
         }

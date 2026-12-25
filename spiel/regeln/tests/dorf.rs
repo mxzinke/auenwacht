@@ -341,7 +341,7 @@ fn die_taverne_weiss_etwas() {
     }
     assert!(gehoert >= 4, "Nur {gehoert} Gerüchte an acht Abenden");
 }
-/// A thief comes alone, takes little, and drops it when somebody shouts.
+/// A thief comes alone, takes little, and drops it when a guard has him.
 #[test]
 fn der_dieb_laesst_alles_fallen() {
     for erwischt in [false, true] {
@@ -349,7 +349,7 @@ fn der_dieb_laesst_alles_fallen() {
         while w.stunde() < 18.5 {
             w.schritt();
         }
-        w.vorhaben = Some(nacht::Vorhaben { start: [-34., 74.], koepfe: 0 });
+        w.vorhaben = Some(nacht::Vorhaben { start: [-34., 74.], koepfe: 0, frueh: false });
         while w.stunde() < 23.1 {
             w.schritt();
         }
@@ -362,8 +362,18 @@ fn der_dieb_laesst_alles_fallen() {
                 nahm = true;
                 if erwischt {
                     let geld = w.taler;
+                    // One with a spear stands around the corner.
+                    let ort = m.ort;
+                    let turm = w.stelle_hin(Art::Wachturm, [30., -30.], 0.);
+                    w.bau_mut(turm).unwrap().lager[Ware::Waffen] = 1;
+                    w.buch.rein[Ware::Waffen as usize] += 1;
+                    let i = w.leute.iter().position(|m| m.rolle == leute::Rolle::Dorf && m.tauglich() && m.traegt.is_none()).unwrap();
+                    let m = &mut w.leute[i];
+                    (m.arbeit, m.fest, m.ort, m.drin) = (Some(turm), true, [ort[0] + 3., ort[1]], None);
+                    m.plan.clear();
+                    m.pfad.clear();
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
-                    schritte(&mut w, 1.5, false);
+                    schritte(&mut w, 3.5, false);
                     assert!(w.wer(id).unwrap().traegt.is_none() && w.taler > geld);
                     assert!(w.befehl(Befehl::Haltet(id)).is_err());
                 }
@@ -649,7 +659,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     // A step more or less shifts everything after it. Over 128 seeds every seventh village is a festival late:
     // so each seed owes the early dates, and only most of them the late ones.
     let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
-    for saat in 0..6 {
+    let von: u64 = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
+    for saat in von..von + 6 {
         let mut w = Welt::neu(saat);
         let start = w.zeit;
         let mut suche = spieler::Suche::default();
@@ -676,7 +687,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         // With the house at the bank, the first possible feast is already at 43.2 minutes.
                         assert!(w.tag() >= 2 && (w.stunde() - 17.).abs() < 0.01 && minute <= 100., "Saat {saat}: Hofdorf {minute}");
                         // New trades come one by one, so stone follows a little later.
-                        assert!(w.fest > 0.);
+                        // A minstrel may have planned one for this very evening, that begins the second after.
+                        assert!(w.feier.as_ref().is_some_and(|f| f.laeuft && w.fest > 0. || f.ab < w.zeit + 1.), "Saat {saat}: {:?}", w.feier);
                     }
                     Was::Rang(Rang::Dorf) => {
                         println!("Saat {saat}: Dorf nach {minute:.0} min");
@@ -702,12 +714,14 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         // A field sown late may still be thin, but one must stand full.
         voll += ernte.iter().any(|&n| n >= 12) as u32;
         satt += brot.is_some_and(|t| t < 185.) as u32;
+        println!("Saat {saat}: Brot nach {brot:.0?} min, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         dorf += (w.rang >= Rang::Dorf) as u32;
         w.bilanz().unwrap();
     }
     assert!(voll >= 5, "volle Felder nur in {voll} von 6");
     assert!(spaet <= 1, "Steinbruch, Weg oder Mühle in {spaet} von 6 zu spät");
-    assert!(satt >= 5, "Brot nur in {satt} von 6");
+    // Over 30 seeds in every fifth the keep takes the stone first, and the oven waits for it.
+    assert!(satt >= 4, "Brot nur in {satt} von 6");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
     assert!(frueh <= 1, "{frueh} von 6 schon vor 75 min ein Dorf");
     assert!(dorf >= 4, "Dorf nur in {dorf} von 6");

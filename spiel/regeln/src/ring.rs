@@ -3,7 +3,6 @@
 use crate::bauen::{Art, Art::*, Bau, Nein, wand};
 use crate::land::{Land, N};
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
-use crate::markt::STRASSE;
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -390,6 +389,9 @@ impl Welt {
         // A gate with a brook running through it looks silly and wets the feet.
         let bach = |p: Ort| Land::feld(p).is_some_and(|f| self.land.bach.get(f).is_some_and(|b| *b > 40));
         // The road through it stays open on both sides: no brook, no rock, no fence.
+        let am_wasser = |s: f32, rand: f32| [-halb, -halb / 2., 0., halb / 2., halb].iter().any(|d| { let p = bahn.bei(s + d); bach(p) || self.land.im_bach(p) || self.land.am_bach(p, rand) });
+        // No way about it: the gate itself stands dry at least.
+        let durch = |s: f32| !am_wasser(s, 0.7);
         let trocken = |s: f32| {
             let (p, q) = (bahn.bei(s - 0.6), bahn.bei(s + 0.6));
             let l = abstand(p, q).max(1e-3);
@@ -414,7 +416,7 @@ impl Welt {
             }
             // A step aside if a corner is in the way.
             let seitab = || (0..23).map(|k| tore[i].1 + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.8 } else { -0.8 });
-            if let Some(s) = seitab().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| seitab().take(15).find(|&s| passt(s, &gesetzt))) {
+            if let Some(s) = seitab().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| seitab().find(|&s| durch(s) && passt(s, &gesetzt))) {
                 gesetzt.push(if zu { s.rem_euclid(ganz) } else { s });
             }
         }
@@ -423,16 +425,19 @@ impl Welt {
             let weit = |s: f32| gesetzt.iter().map(|&g| bahn.weit(g, s)).fold(f32::MAX, f32::min);
             let mut alle: Vec<f32> = (0..(ganz / 2.) as usize).map(|k| k as f32 * 2.).filter(|&s| weit(s) > 40.).collect();
             alle.sort_by(|a, b| weit(*b).total_cmp(&weit(*a)));
-            let Some(s) = alle.iter().copied().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| alle.into_iter().find(|&s| passt(s, &gesetzt))) else { break };
+            let Some(s) = alle.iter().copied().find(|&s| trocken(s) && passt(s, &gesetzt)).or_else(|| alle.into_iter().find(|&s| durch(s) && passt(s, &gesetzt))) else { break };
             gesetzt.push(s);
         }
         if zu && gesetzt.is_empty() {
             let e = self.eingang();
             let mut alle: Vec<f32> = (0..(ganz / 2.) as usize).map(|k| k as f32 * 2.).collect();
             alle.sort_by(|a, b| abstand(bahn.bei(*a), e).total_cmp(&abstand(bahn.bei(*b), e)));
-            gesetzt.extend(alle.into_iter().find(|&s| passt(s, &[])));
+            let s = alle.iter().copied().find(|&s| trocken(s) && passt(s, &[])).or_else(|| alle.iter().copied().find(|&s| durch(s) && passt(s, &[])));
+            gesetzt.extend(s);
         }
-        // Towers at the corners and at loose ends, and never too far apart.
+        // Towers at the corners and at loose ends, and never too far apart. None with its feet in a brook: it moves along the wall.
+        let steht_nass = |s: f32| [[0., 0.], [1.5, 0.], [-1.5, 0.], [0., 1.5], [0., -1.5]].iter().any(|d| { let p = bahn.bei(s); let q = [p[0] + d[0], p[1] + d[1]]; bach(q) || self.land.im_bach(q) || self.land.am_bach(q, 0.6) });
+        let trockener = |s: f32| (0..13).map(|k| s + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.6 } else { -0.6 }).find(|&s| (zu || s > 0. && s < ganz) && !steht_nass(s));
         let mut tuerme: Vec<(f32, f32)> = vec![];
         for (k, &(i, w)) in ecken.iter().enumerate() {
             let s = bahn.lang[i.min(bahn.lang.len() - 1)];
@@ -457,6 +462,7 @@ impl Welt {
             let n = ((b - a) / TURMWEIT).floor() as usize;
             tuerme.extend((1..=n).map(|k| (a + (b - a) * k as f32 / (n + 1) as f32, 0.)).filter(|t| !natur(bahn.bei(t.0))));
         }
+        tuerme = tuerme.into_iter().filter_map(|(s, w)| if steht_nass(s) { trockener(s).map(|s| (s, w)) } else { Some((s, w)) }).collect();
         // Many small bends need no tower each.
         tuerme.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.total_cmp(&b.0)));
         let mut genug: Vec<(f32, f32)> = vec![];
@@ -743,8 +749,9 @@ impl Welt {
         for s in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur) {
             self.setze_wehr(s.art, s.a, s.b, s.dreh, stufe.min(hoechste(s.art)), true);
         }
-        let wehr: Vec<(Ort, Ort)> = self.bauten.iter().filter_map(|b| b.wehr.as_ref()).map(|w| (w.a, w.b)).collect();
-        self.land.baeume.retain(|t| !wehr.iter().any(|w| zur_strecke(t.ort, w.0, w.1).0 < 2.));
+        // Whoever builds fells first, see `zu_roden`.
+        let wehr: Vec<Bau> = self.bauten.iter().filter(|b| b.wehr.is_some()).cloned().collect();
+        self.land.baeume.retain(|t| !wehr.iter().any(|b| b.baum_stoert(t)));
         self.wehrziel = self.wehrziel.max(stufe);
         self.nach_dem_laden();
         z
@@ -778,7 +785,7 @@ impl Welt {
         if self.bauten.iter().any(|b| b.art == Tor && abstand(b.ort, ort) < 9.) {
             return Err(Nein::Belegt);
         }
-        if [-2., 0., 2.].iter().any(|x| [-2., 0., 2.].iter().any(|z| self.land.nass([ort[0] + x, ort[1] + z]))) {
+        if [-2., 0., 2.].iter().any(|x| [-2., 0., 2.].iter().any(|z| self.land.nass([ort[0] + x, ort[1] + z]) || self.land.im_bach([ort[0] + x, ort[1] + z]))) || self.land.am_bach(ort, 2.4) {
             return Err(Nein::Wasser);
         }
         Ok(())
@@ -858,6 +865,33 @@ impl Welt {
             let ort = self.bauten.iter().find(|b| b.art == Tor).map_or(self.bauten[0].tuer(), |b| b.ort);
             self.melde(Was::Ring(stufe), ort);
         }
+    }
+    /// Walls from before the plan kept clear of the end of the road: strangers came out of the grass inside, and the
+    /// ring never counted as shut. The wall stays, they come from farther out.
+    pub(crate) fn alte_einfahrt(&mut self) {
+        if !self.ring.gibt_es || self.ring.zu {
+            return;
+        }
+        let (innen, dabei) = self.karte.erreicht(&self.waende_mit(true), self.bauten[0].tuer(), self.eingang());
+        if !dabei {
+            return;
+        }
+        // On along the road, a good way past the wall.
+        let (b, e) = (self.bauten[0].ort, self.eingang_roh());
+        let l = abstand(b, e).max(1.);
+        let weiter = (0..200).map(|k| k as f32).map(|k| [e[0] + (e[0] - b[0]) / l * k, e[1] + (e[1] - b[1]) / l * k]);
+        let draussen = |p: &Ort| Land::feld(*p).is_some_and(|f| !innen[f] && self.karte.kosten[f] > 0);
+        let vorn: Vec<Ort> = weiter.filter(draussen).collect();
+        let Some(&p) = vorn.get(14).or(vorn.last()) else { return };
+        // Not some corner behind a hedge: the valley itself lies out there, and a gate leads to it.
+        let aussen = self.karte.erreicht(&self.waende_mit(true), p, p).0;
+        if aussen.iter().filter(|x| **x).count() < 4000 {
+            return;
+        }
+        self.einfahrt = Some(p);
+        // Nobody blows a trumpet for a wall that has stood for years.
+        self.geschichte.ring = true;
+        self.nach_dem_laden();
     }
     /// Whoever walks half round the village to his trees gets a little door in the morning.
     pub(crate) fn arbeitspforte(&mut self) {
@@ -1030,6 +1064,15 @@ impl Welt {
         let spaeter: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art))).filter_map(|b| kosten(b.art, b.stufe + 1)).flat_map(|k| k.0).filter(|p| p.0 == w).map(|p| p.1 as u32).sum();
         (offen + spaeter).min(16)
     }
+    /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together
+    /// do not last a few days the next one is firewood, unless somebody has put this piece first.
+    pub(crate) fn ofen_vor_mauer(&self, b: &Bau) -> bool {
+        b.wehr.is_some() && self.zuerst != Some(b.id) && self.bestand(Brennholz) + 4 * self.bestand(Stamm) < self.holz_reicht()
+    }
+    /// So many billets last a few days.
+    pub(crate) fn holz_reicht(&self) -> u32 {
+        self.haushalte.len() as u32 * if self.jahreszeit() < 2 { 3 } else { 5 }
+    }
     /// What a damaged piece wants before anybody can mend it.
     pub fn flickt_mit(b: &Bau) -> Option<Ware> {
         b.wehr.as_ref().filter(|w| w.schaden > 0.25).map(|_| if b.stufe == 0 { Stamm } else { Stein })
@@ -1090,6 +1133,9 @@ impl Welt {
 
     /// The boards under somebody's feet up there.
     pub fn gang_y(&self, p: Ort) -> f32 {
+        if let Some((_, y)) = self.festleiter(p) {
+            return y;
+        }
         let boden = self.land.y(p);
         let nah = self.bauten.iter().filter(|b| b.art != Eckturm).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b), b, w))).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         let Some(((d, t), b, w)) = nah else { return boden };
@@ -1184,6 +1230,9 @@ impl Welt {
     /// Climbing down: along the boards to the nearest ladder and down it.
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {
         use crate::leute::Tun;
+        if let Some((fuss, _)) = self.festleiter(ort) {
+            return Some(vec![Tun::Steig(fuss, false)]);
+        }
         let hier = self.unter_fuss(ort)?;
         let weg = |a: &Aufgang| self.gang(hier, a.mauer).map(|w| (w.len(), w));
         let (a, (_, w)) = self.ring.aufgaenge.iter().filter_map(|a| weg(a).map(|w| (a, w))).min_by_key(|x| x.1.0)?;
@@ -1404,7 +1453,8 @@ impl Welt {
             }
         }
         // Whoever comes into the valley comes from outside: the wall stays on this side of the road's end.
-        let e = [STRASSE[0] - m[0], STRASSE[1] - m[1]];
+        let e = self.eingang_roh();
+        let e = [e[0] - m[0], e[1] - m[1]];
         let halt: Vec<f32> = (0..STRAHLEN)
             .map(|k| {
                 let (s, c) = winkel(k).sin_cos();

@@ -3,12 +3,32 @@ use super::*;
 use std::f32::consts::{PI, TAU};
 use turm::{BLAUHOLZ, DACHROT, SAND, WERKSTEIN, rundum, steinton};
 
-/// A round basin of single stones with a rim of slabs, its water at 0.44.
+/// A round shaft of single stones with a rim of slabs. It darkens towards the water far down.
 fn becken(w: &mut Werk, r: f32, h: f32) {
     let o = X * 0.;
     let n = if w.nah { 24 } else { 8 };
-    w.kranz(0.137, Bruchstein, SAND * 0.6, o, &[(r - 0.03, -0.8), (r - 0.03, h), (r - 0.34, h), (r - 0.34, 0.12), (0., 0.12)], n);
-    w.kranz(0.181, Erde, V(0.09, 0.25, 0.33), o, &[(r - 0.33, 0.44), (0., 0.44)], n);
+    w.kranz(0.137, Bruchstein, SAND * 0.6, o, &[(r - 0.03, -0.8), (r - 0.03, h), (r - 0.34, h)], n);
+    // The ground of the valley closes it at the bottom, so the depth is in the light: every course gets less of it.
+    let ringe = [(h + 0.12, 0.42), (h - 0.1, 0.2), (h - 0.28, 0.085), (h - 0.46, 0.03), (0.1, 0.012)];
+    for (k, q) in ringe.windows(2).enumerate() {
+        let i = r - 0.36 - 0.012 * k as f32;
+        w.kranz(0.138, Bruchstein, SAND * q[1].1, o, &[(i, q[0].0), (i - 0.012, q[1].0)], n);
+    }
+    let i = r - 0.4;
+    w.kranz(0.181, Erde, V(0.006, 0.013, 0.018), o, &[(i, 0.1), (0., 0.1)], n);
+    if w.nah {
+        // A sliver of sky lies on it.
+        for (a, s) in [(0.7f32, 0.62), (0.9, 0.36)] {
+            let p = |t: f32, q: f32| kreis(a + t) * (i * q) + Y * 0.106;
+            for j in -4..4 {
+                let (t, u) = (j as f32 * 0.17, (j + 1) as f32 * 0.17);
+                let b = |t: f32| 0.075 * (1. - (t / 0.7).powi(2)).max(0.);
+                let ecken = [p(t, s - b(t)), p(t, s + b(t)), p(u, s + b(u)), p(u, s - b(u))];
+                let ecken: Vec<V> = if j == -4 { vec![ecken[0], ecken[2], ecken[3]] } else if j == 3 { ecken[..3].to_vec() } else { ecken.to_vec() };
+                w.flaeche(0.182, Erde, V(0.13, 0.21, 0.27), &ecken);
+            }
+        }
+    }
     if !w.nah {
         w.kranz(0.15, Erde, WERKSTEIN * 0.85, o, &[(r, -0.1), (r, h), (r + 0.07, h), (r + 0.07, h + 0.14), (r - 0.4, h + 0.14), (r - 0.4, h)], n);
         return;
@@ -63,11 +83,12 @@ fn haspel(w: &mut Werk, r: f32, y: f32) {
             let p = V(j as f32 * 0.05, y, 0.);
             w.rund(0.452, Tuch, STROH * 1.1, p - X * 0.02, p + X * 0.02, 0.142);
         }
-        w.brett(0.98, STROH, V(0.1, y - 0.05, 0.13), V(0.1, 1.42, 0.13), 0.03);
+        // The bucket hangs in the mouth of the shaft.
+        w.brett(0.98, STROH, V(0.1, y - 0.05, 0.13), V(0.1, 1.17, 0.13), 0.03);
         for s in [-1., 1.] {
-            w.brett(0.985, METALL, V(0.1 + s * 0.15, 1.24, 0.13), V(0.1, 1.44, 0.13), 0.025);
+            w.brett(0.985, METALL, V(0.1 + s * 0.15, 0.99, 0.13), V(0.1, 1.19, 0.13), 0.025);
         }
-        eimer(w, 0.99, V(0.1, 0.96, 0.13), 1.);
+        eimer(w, 0.99, V(0.1, 0.71, 0.13), 1.);
     }
     let k = V(r + 0.15, y, 0.);
     w.brett(1., EICHE, k, k - Y * 0.36, 0.07);

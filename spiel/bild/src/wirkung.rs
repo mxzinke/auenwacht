@@ -59,7 +59,8 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 9] = [
+const ARTEN: [Art; 10] = [
+    art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
@@ -105,7 +106,7 @@ impl Wirkung {
         flug.set_process_material(&prozess);
         let mut staub = ShaderMaterial::new_gd();
         staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
-        staub.set_shader_parameter("wolke", &puff.to_variant());
+        staub.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         let mut flocke = QuadMesh::new_gd();
         flocke.set_material(&staub);
         flug.set_draw_pass_mesh(0, &flocke);
@@ -157,6 +158,8 @@ impl Wirkung {
                             1.
                         } else if a.leuchtet > 0. {
                             8.
+                        } else if a.name == "halm" {
+                            9.
                         } else if a.nass {
                             2.2
                         } else {
@@ -447,6 +450,7 @@ impl Wirkung {
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
                 "guss" => self.guesse.wirf(welt, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
+                "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),
                 "baum" => {
                     for k in 0..4 {

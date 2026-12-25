@@ -23,6 +23,8 @@ pub enum Vorsorge {
     Weiter(u32),
     /// The dealers carry off what we shall burn.
     Behalten,
+    /// One that has no tree left, while there is wood elsewhere.
+    Wald(u32),
     /// One more woodcutter, or a second forester's lodge if there is no room left beside the first.
     Huette,
     /// It is staked out, but everybody works at something else.
@@ -52,8 +54,13 @@ impl Welt {
         let n = (tage * 10.).ceil().max(1.);
         let braucht: f32 = (0..n as usize).map(|i| self.heizbedarf_am(1. - (i as f32 + 0.5) / n * tage / ende)).sum::<f32>() * tage / n;
         let da = self.alles();
-        let hacken: usize = self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| self.haende(b.id)).sum();
-        ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - KLAFTER * hacken as f32 * tage) as i32
+        let huetten: Vec<(Ort, usize)> = self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| (b.revier, self.haende(b.id))).filter(|b| b.1 > 0).collect();
+        let hacken: usize = huetten.iter().map(|b| b.1).sum();
+        // The best axe splits nothing where no tree stands, or none that will be ripe in time.
+        let reif = |t: &&crate::Baum| t.gefaellt.is_none() && t.wuchs + crate::land::ZUWACHS * tage > 0.6;
+        let steht = |t: &&crate::Baum| huetten.iter().any(|b| abstand(b.0, t.ort) < crate::bauen::REVIER) && self.land.gebiete[self.land.gebiet(t.ort)].eigen;
+        let staemme = self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + da[Stamm as usize] as f32;
+        ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - (KLAFTER * hacken as f32 * tage).min(4. * staemme)) as i32
     }
     /// The next step against a cold winter. From the height of summer on, as long as it still helps.
     pub fn vorsorge(&self) -> Option<Vorsorge> {
@@ -70,11 +77,19 @@ impl Welt {
         if let Some(b) = huetten().find(|b| b.fertig() && self.haende(b.id) < b.art.plan().haende as usize) {
             return Some(Vorsorge::Hand(b.id));
         }
+        if let Some(b) = huetten().find(|b| b.fertig() && self.anderer_wald(b.id).is_some()) {
+            return Some(Vorsorge::Wald(b.id));
+        }
         // One at a time, and none that would only be ready for the thaw.
         match self.bauten.iter().find(|b| matches!(b.art, Holzfaeller | Forsthuette) && !b.fertig() && !b.abriss) {
             Some(b) => (self.zuerst != Some(b.id)).then_some(Vorsorge::Zuerst(b.id)),
             None => (self.jahresgang() < 0.94).then_some(Vorsorge::Huette),
         }
+    }
+    /// Where a woodcutter without a tree finds the next ones.
+    pub fn anderer_wald(&self, id: u32) -> Option<Ort> {
+        let b = self.bau(id).filter(|b| self.naechster_baum(b.revier, b.ort).is_none())?;
+        self.waldrand(b.ort).filter(|o| abstand(*o, b.ort) <= 90. && abstand(*o, b.revier) > 1.)
     }
     fn kopfzahl(&self, h: u32) -> usize {
         self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).count()
@@ -165,59 +180,122 @@ impl Welt {
             self.melde(Was::Aufgenommen(familie, namen.join(" und ")), ort);
         }
     }
-    pub(crate) fn abendessen(&mut self) {
-        self.waisen();
-        for i in 0..self.haushalte.len() {
-            let id = self.haushalte[i].id;
-            let heim = self.heim(id);
-            let soll = self.portion(id);
-            let mut da = 0;
-            let mut speise = vec![];
-            for w in Ware::ESSEN {
-                let n = self.bau_mut(heim).map_or(0, |b| b.lager.nimm(w, soll - da));
-                if n > 0 {
-                    self.verbrauche(w, n);
-                    speise.push(w);
-                }
-                da += n;
-            }
-            if da < soll {
-                da += self.aus_dem_lager(id, soll - da, &mut speise);
-            }
-            // Cloth is cut as soon as it is there.
-            if self.haushalte[i].tuch <= 0. && self.bau_mut(heim).is_some_and(|b| b.art == Wohnhaus && b.lager.nimm(Tuch, 1) == 1) {
-                self.haushalte[i].tuch = 1.;
-                self.verbrauche(Tuch, 1);
-            }
-            let winter = self.jahreszeit() == 3;
-            let h = &mut self.haushalte[i];
-            h.speisen.extend(speise);
-            let zuviel = h.speisen.len().saturating_sub(4);
-            h.speisen.drain(..zuviel);
-            if da >= soll {
-                h.hunger = (h.hunger - 2.).max(0.);
-            } else {
-                h.hunger += 1. - 0.5 * da as f32 / soll as f32;
-                // Whoever comes home from the feast to an empty pot once is not in need yet.
-                self.geschichte.not_im_winter |= winter && h.hunger > 1.;
-            }
-            h.bier = (h.bier - 0.3).max(-1.);
-            h.trauer = (h.trauer - 0.25).max(0.);
-            h.versprechen *= 0.75;
-            h.abgewiesen *= 0.6;
-            h.dank *= 0.7;
+    /// Supper: from eight on for everybody who has somebody at home, and at eleven the day is closed.
+    pub(crate) fn abendessen(&mut self, stunde: u32) {
+        if stunde == 20 {
+            self.waisen();
         }
-        self.folgen();
-        self.launen();
+        for i in 0..self.haushalte.len() {
+            if self.haushalte[i].gegessen == self.tag() + 1 {
+                continue;
+            }
+            let id = self.haushalte[i].id;
+            if stunde >= 23 && self.regal_voll(id) && !self.jemand_daheim(id) {
+                // All of them still out: tonight the pot stays cold, and what is on the shelf stays there.
+                self.haushalte[i].gegessen = self.tag() + 1;
+                self.abend_vorbei(i);
+            } else if stunde >= 23 {
+                self.tisch(i);
+            } else if self.regal_voll(id) {
+                if self.jemand_daheim(id) {
+                    self.tisch(i);
+                }
+            } else if self.fest <= 0. || stunde >= 22 {
+                self.essen_holen(id);
+            }
+        }
+        if stunde >= 23 {
+            self.folgen();
+            self.launen();
+        }
     }
-    /// Whose shelf is bare sends somebody to the nearest store, and that is where the supper comes from.
+    /// Somebody of the family sits down at home: now it is taken from the shelf, not before.
+    pub(crate) fn setzt_sich(&mut self, m: &Mensch) {
+        let Some(i) = self.haushalte.iter().position(|h| h.id == m.haushalt) else { return };
+        let daheim = self.bau(self.heim(m.haushalt)).is_some_and(|b| b.drin(m.ort, 2.));
+        if daheim && self.stunde() >= 18. && self.haushalte[i].gegessen != self.tag() + 1 && self.regal_voll(m.haushalt) {
+            self.tisch(i);
+        }
+    }
+    fn regal_voll(&self, h: u32) -> bool {
+        self.bau(self.heim(h)).is_some_and(|b| b.lager.essen() >= self.portion(h))
+    }
+    fn jemand_daheim(&self, h: u32) -> bool {
+        self.bau(self.heim(h)).is_some_and(|b| self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none() && b.drin(m.ort, 2.)))
+    }
+    /// One household eats.
+    fn tisch(&mut self, i: usize) {
+        let id = self.haushalte[i].id;
+        let heim = self.heim(id);
+        let soll = self.portion(id);
+        let mut da = 0;
+        let mut speise = vec![];
+        for w in Ware::ESSEN {
+            let n = self.bau_mut(heim).map_or(0, |b| b.lager.nimm(w, soll - da));
+            if n > 0 {
+                self.verbrauche(w, n);
+                speise.push(w);
+            }
+            da += n;
+        }
+        if da < soll {
+            da += self.aus_dem_lager(id, soll - da, &mut speise);
+        }
+        // Cloth is cut as soon as it is there.
+        if self.haushalte[i].tuch <= 0. && self.bau_mut(heim).is_some_and(|b| b.art == Wohnhaus && b.lager.nimm(Tuch, 1) == 1) {
+            self.haushalte[i].tuch = 1.;
+            self.verbrauche(Tuch, 1);
+        }
+        let (winter, heute) = (self.jahreszeit() == 3, self.tag() + 1);
+        let h = &mut self.haushalte[i];
+        h.gegessen = heute;
+        h.speisen.extend(speise);
+        let zuviel = h.speisen.len().saturating_sub(4);
+        h.speisen.drain(..zuviel);
+        if da >= soll {
+            h.hunger = (h.hunger - 2.).max(0.);
+        } else {
+            h.hunger += 1. - 0.5 * da as f32 / soll as f32;
+            // Whoever comes home from the feast to an empty pot once is not in need yet.
+            self.geschichte.not_im_winter |= winter && h.hunger > 1.;
+        }
+        self.abend_vorbei(i);
+    }
+    /// What fades from one evening to the next.
+    fn abend_vorbei(&mut self, i: usize) {
+        let h = &mut self.haushalte[i];
+        h.bier = (h.bier - 0.3).max(-1.);
+        h.trauer = (h.trauer - 0.25).max(0.);
+        h.versprechen *= 0.75;
+        h.abgewiesen *= 0.6;
+        h.dank *= 0.7;
+    }
+    /// The own shelf does not do for tonight: one of the family fetches it from the nearest store and carries it home.
+    fn essen_holen(&mut self, h: u32) {
+        let heim = self.heim(h);
+        let Some(b) = self.bau(heim) else { return };
+        let fehlt = self.portion(h).saturating_sub(b.lager.essen() + Ware::ESSEN.iter().map(|&w| self.kommt(heim, w)).sum::<u16>());
+        if fehlt == 0 {
+            return;
+        }
+        let von = b.tuer();
+        let Some((w, (s, ort, liegt))) = Ware::ESSEN.iter().find_map(|&w| Some((w, self.quelle(von, w, 1, Some(heim))?))) else { return };
+        let wer: Vec<u32> = self.dorf().filter(|m| m.haushalt == h && m.tauglich() && !self.ist_wache(m)).map(|m| m.id).collect();
+        let mut p = std::collections::VecDeque::new();
+        self.hole(&mut p, s, ort, w, liegt.min(fehlt));
+        self.bringe(&mut p, heim, w, liegt.min(fehlt));
+        p.push_back(Tun::Tu(Haltung::Essen, 12., Wirkung::Abend));
+        let p: Vec<Tun> = p.into();
+        wer.into_iter().find(|&id| self.rufe(id, p.clone()));
+    }
+    /// The last hour of the day: where nobody had a hand free to fetch it, the family eats at the store itself.
     fn aus_dem_lager(&mut self, h: u32, soll: u16, speise: &mut Vec<Ware>) -> u16 {
         let heim = self.heim(h);
         let von = self.bau(heim).map_or([0.; 2], |b| b.tuer());
-        let (mut da, mut weg) = (0, None);
+        let mut da = 0;
         for w in Ware::ESSEN {
             while da < soll
-                && let Some((s, ort, liegt)) = self.quelle(von, w, 1, Some(heim))
+                && let Some((s, _, liegt)) = self.quelle(von, w, 1, Some(heim))
             {
                 let n = liegt.min(soll - da);
                 match s {
@@ -232,13 +310,7 @@ impl Welt {
                     speise.push(w);
                 }
                 da += n;
-                weg.get_or_insert(ort);
             }
-        }
-        if let Some(ort) = weg.filter(|_| self.fest <= 0.) {
-            let wer: Vec<u32> = self.dorf().filter(|m| m.haushalt == h && m.tauglich() && !self.ist_wache(m)).map(|m| m.id).collect();
-            let plan = vec![Tun::Geh(ort), Tun::Tu(Haltung::Heben, 2., Wirkung::Nichts), Tun::Geh(von), Tun::Tu(Haltung::Essen, 12., Wirkung::Abend)];
-            wer.into_iter().find(|&id| self.rufe(id, plan.clone()));
         }
         da
     }
@@ -342,7 +414,11 @@ impl Welt {
             if fest {
                 g.push((Grund::Fest, 0.25));
             }
-            if tag.saturating_sub(self.geschichte.letzter_ueberfall) < 3 && self.geschichte.letzter_ueberfall > 0 {
+            let g_ = &self.geschichte;
+            if g_.sieg > 0 && g_.sieg >= g_.letzter_ueberfall && tag.saturating_sub(g_.sieg) < 4 {
+                // They came for everything and got nothing.
+                g.push((Grund::Stolz, 0.25));
+            } else if g_.letzter_ueberfall > 0 && tag.saturating_sub(g_.letzter_ueberfall) < 3 {
                 g.push((Grund::Angst, -0.2));
             }
             if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
@@ -372,7 +448,10 @@ impl Welt {
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
         // A catch, shearing and the axe contacts have a fixed animation.
+        // The oven keeps its own time, the dough does not.
+        let teig = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Werkt(_))));
         let i = match p.back() {
+            Some(Tun::Tu(..)) if teig.is_some() => teig.unwrap_or_default(),
             Some(Tun::Tu(Haltung::Scheren, ..)) => return,
             Some(Tun::Tu(_, _, Fang(_))) => p.len() - 2,
             Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,
@@ -534,7 +613,9 @@ impl Welt {
         let b = self.bau(id).unwrap();
         let (o, blick) = b.mahd(b.schnitt().0 - 1.);
         let neben = [o[0] + quer * blick.cos(), o[1] - quer * blick.sin()];
-        let ort = if self.karte.frei(neben) { neben } else { m.ort };
+        // Where a new strip begins at the far end, it stays at his own heels: nothing is thrown across the field.
+        let hinten = [m.ort[0] - 0.8 * m.blick.sin(), m.ort[1] - 0.8 * m.blick.cos()];
+        let ort = [neben, hinten].into_iter().find(|&p| self.karte.frei(p) && abstand(p, m.ort) < 2.5).unwrap_or(m.ort);
         self.lege_hin(ort, Korn, 1);
         let b = self.bau(id).unwrap();
         let mut da: Vec<_> = self.dinge.iter().filter(|d| d.ware == Korn && d.menge > d.verplant && b.drin(d.ort, 0.)).map(|d| (d.id, d.ort)).collect();
@@ -661,10 +742,10 @@ impl Welt {
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
         let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
-        nah(crate::markt::STRASSE).unwrap_or([0., 40.])
+        nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
-        crate::markt::STRASSE
+        self.einfahrt.unwrap_or(crate::markt::STRASSE)
     }
     /// Whoever moves from the hall into a house of their own takes the supper along.
     fn umzug(&mut self, h: u32) {

@@ -258,6 +258,7 @@ pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
     if w.achse.0 > 0.9 {
         w.blaetter.push(((w.ursprung + p).ort(), breit, hoch));
     }
+    w.loch(p + Z * 0.005, r, h);
     w.tafel(0.93, Brett, HOLZ * 0.55, p + Y * (hoch * 0.5) + Z * 0.02, Y * (hoch * 0.5), -X * (breit * 0.5));
     fluegel(w, p, r, h);
     bogenrahmen(w, 0.945, Balken, EICHE * 1.25, p + Z * 0.02, r, h, 0.13, 0.12);
@@ -269,7 +270,7 @@ pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
 pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
     let r = breit * 0.5 - 0.09;
     let h = hoch - r - 0.1;
-    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![] };
+    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
     let (mut loch, mut blatt) = (neu(), neu());
     let n = 16;
     let mut ecken = vec![V(-r, 0., 0.), V(r, 0., 0.)];
@@ -335,6 +336,7 @@ pub fn bogenrahmen(w: &mut Werk, f: f32, s: Stoff, c: V, p: V, r: f32, h: f32, b
 /// A tall window with a round head, set before the boards of a wall.
 pub fn rundfenster(w: &mut Werk, p: V, r: f32, h: f32, rahmen: V, stein: bool) {
     let (s, breit) = if stein { (Bruchstein, 0.15) } else { (Balken, 0.115) };
+    w.loch(p + Z * 0.012, r, h);
     bogenrahmen(w, 0.932, s, rahmen, p, r, h, breit, 0.12);
     let z = Z * 0.035;
     let m = p + Y * h + z;

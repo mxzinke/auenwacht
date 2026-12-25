@@ -64,6 +64,8 @@ NEU = {
 
 AUCH_KIND = {
     "bestaunen",
+    "singen",
+    "ohren_zu",
     "weinen",
     "umarmen",
     "kind_an_hand",

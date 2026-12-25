@@ -71,8 +71,6 @@ pub struct Hoefe {
     karren: HashMap<u32, Karren>,
     /// Carts at rest, by shed.
     geparkt: HashMap<u32, Karren>,
-    /// The pot in the ground and who dug it up.
-    fund: Option<Fund>,
     graeber: Option<(usize, Gd<MeshInstance3D>)>,
     stand: (usize, usize, u32),
 }
@@ -93,6 +91,7 @@ fn zier(z: Zeug) -> Zier {
         Zeug::Laterne => Zier::Laterne,
         Zeug::Wegweiser => Zier::Wegweiser,
         Zeug::Kapellchen => Zier::Kapellchen,
+        Zeug::Strohmann => Zier::Strohmann,
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
@@ -122,14 +121,6 @@ fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau, um: Umstand) -> u6
     }
     h.finish()
 }
-struct Fund {
-    wer: u32,
-    topf: Gd<Node3D>,
-    muenzen: Gd<Node3D>,
-    erde: Gd<Node3D>,
-    lage: Transform3D,
-    zeit: f32,
-}
 impl Hoefe {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
@@ -146,7 +137,6 @@ impl Hoefe {
             karren: HashMap::new(),
             geparkt: HashMap::new(),
             graeber: None,
-            fund: None,
             stand: (0, 0, 0),
         }
     }
@@ -224,7 +214,14 @@ impl Hoefe {
             }
         }
         // Who is still on the way has no cross yet.
-        let zu = welt.graeber.iter().filter(|g| !g.offen).count();
+        let alter = |g: &regeln::welt::Grab| match welt.tag().saturating_sub(g.tag) {
+            0..3 => 0u8,
+            3..7 => 1,
+            7..12 => 2,
+            _ => 3,
+        };
+        // It is all made anew when one of the mounds has got a little greener.
+        let zu = welt.graeber.iter().filter(|g| !g.offen).map(|g| 4 + alter(g) as usize).sum::<usize>();
         if self.graeber.as_ref().map_or(0, |g| g.0) != zu {
             if let Some((_, mut k)) = self.graeber.take() {
                 k.queue_free();
@@ -234,6 +231,14 @@ impl Hoefe {
                 let t = lage(g.ort, welt.land.y(g.ort) - 0.03 * (i % 3) as f32, welt.bauten[0].dreh + 0.08 * ((i * 7 % 5) as f32 - 2.));
                 let b = self.stueck(Zier::Grabkreuz, i as u64);
                 dazu(&mut n, &b.nah, t, (0., 0.));
+                // The mound lies on the slope as it is.
+                let von: Vec<usize> = n.iter().map(|x: &Netz| x.ort.len()).collect();
+                dazu(&mut n, &zimmerei::grabhuegel(alter(g), i as u64).nah, t, (0., 0.));
+                for (k, x) in n.iter_mut().enumerate() {
+                    for p in &mut x.ort[von.get(k).copied().unwrap_or(0)..] {
+                        p[1] += welt.land.y([p[0], p[2]]) - t.origin.y;
+                    }
+                }
             }
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(&n, stoffe));
@@ -241,74 +246,7 @@ impl Hoefe {
             self.wurzel.add_child(&m);
             self.graeber = Some((zu, m));
         }
-        self.fund(welt, leute, dt);
         self.fahren(welt, stoffe, tiere, leute, dt);
-    }
-    /// A jug full of coins, half in the earth, until the finder picks it up and tucks it under his smock.
-    fn fund(&mut self, welt: &Welt, leute: &crate::leute::Leute, dt: f32) {
-        use regeln::{leute::Haltung, vorfall::Sache};
-        let offen = welt.vorfall.as_ref().filter(|v| v.was == Sache::Fund).map(|v| v.mensch);
-        if let Some(f) = &mut self.fund {
-            if offen == Some(f.wer) {
-                return;
-            }
-            f.zeit += dt;
-            let hebt = welt.wer(f.wer).filter(|m| m.haltung == Haltung::Heben).map(|m| m.seit);
-            if let (Some(p), Some(b)) = (leute.ort(f.wer), leute.blick(f.wer)) {
-                // The hands close at the bottom of the lift. After it the jug goes to the belt.
-                let weich = |x: f32| x.clamp(0., 1.).powi(2) * (3. - 2. * x.clamp(0., 1.));
-                let (u, weg) = hebt.map_or((1., weich((f.zeit - 1.2) / 0.4)), |s| (weich((s - 0.5) / 0.65), 0.));
-                let vorn = 0.42 - 0.26 * weg;
-                let brust = Vector3::new(p.x + vorn * b.sin(), p.y + 0.92, p.z + vorn * b.cos());
-                f.topf.set_transform(Transform3D::new(f.lage.basis * (1. - 0.75 * weg), f.lage.origin.lerp(brust, u)));
-                f.topf.set_visible(weg < 1.);
-                // The loose coins go into the jug first.
-                let lose = 1. - weich(hebt.map_or(1., |s| s / 0.5));
-                f.muenzen.set_scale(Vector3::ONE * lose.max(0.01));
-                f.muenzen.set_visible(lose > 0.);
-            }
-            f.erde.set_position(f.lage.origin - Vector3::new(0., 0.02 * (f.zeit - 2.).max(0.), 0.));
-            if f.zeit > 9. {
-                f.topf.queue_free();
-                f.erde.queue_free();
-                self.fund = None;
-            }
-            return;
-        }
-        let Some(wer) = offen else { return };
-        let (Some(p), Some(b)) = (leute.ort(wer), leute.blick(wer)) else { return };
-        let (mut topf, mut muenzen, mut erde) = (Node3D::new_alloc(), Node3D::new_alloc(), Node3D::new_alloc());
-        let dazu = |k: &mut Gd<Node3D>, name: &str, t: Transform3D| {
-            let mut m = MeshInstance3D::new_alloc();
-            if let Some(g) = geraet(name) {
-                m.set_mesh(&g);
-            }
-            m.set_transform(t);
-            sicht(&m, 0., 80.);
-            k.add_child(&m);
-        };
-        let schief = |x: f32, y: f32, gross: f32| Basis::from_euler(EulerOrder::YXZ, Vector3::new(x, y, 0.2)) * gross;
-        dazu(&mut topf, "krug", Transform3D::new(schief(0.7, 0.6, 2.1), Vector3::new(-0.14, 0.1, 0.)));
-        for i in 0..5 {
-            let w = i as f32 * 1.257;
-            dazu(&mut erde, "erde", Transform3D::new(schief(1.5, w, 1.5), Vector3::new(0.27 * w.sin(), 0.01, 0.24 * w.cos())));
-        }
-        for i in 0..11 {
-            let (w, r) = (i as f32 * 2.4, 0.1 + 0.03 * i as f32);
-            dazu(&mut muenzen, "muenze", Transform3D::new(schief(1.45 + 0.2 * w.sin(), w, 1.6), Vector3::new(0.1 + r * w.sin(), 0.05, 0.1 + r * w.cos())));
-        }
-        let (s, c) = b.sin_cos();
-        // Beside a stump, not inside it.
-        let vorn = [p.x + 0.7 * s, p.z + 0.7 * c];
-        let stumpf = welt.land.baeume.iter().any(|t| abstand(t.ort, vorn) < 0.9);
-        let o = if stumpf { [p.x - 0.62 * c + 0.2 * s, p.z + 0.62 * s + 0.2 * c] } else { vorn };
-        topf.add_child(&muenzen);
-        let lage = lage(o, welt.land.y(o), b);
-        for k in [&mut topf, &mut erde] {
-            k.set_transform(lage);
-            self.wurzel.add_child(&*k);
-        }
-        self.fund = Some(Fund { wer, topf, muenzen, erde, lage, zeit: 0. });
     }
     /// The yards of houses that are gone go too.
     fn raeume(&mut self, welt: &Welt) {
@@ -589,11 +527,8 @@ impl Hoefe {
                 let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
                 let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
                 for i in 0..n {
-                    // Long goods lie along the cart; the trunk is modelled along its length already.
+                    // Long goods lie along the cart.
                     let mut q = laengs * in_reihe(traegt.unwrap().0, i as usize);
-                    if ware == Some(regeln::Ware::Stamm) {
-                        q = q * laengs.affine_inverse() * Transform3D::new(Basis::IDENTITY, Vector3::new(0., 0.12, 0.29));
-                    }
                     let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
                     q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
                     k.ladung.set_instance_transform(i, q);

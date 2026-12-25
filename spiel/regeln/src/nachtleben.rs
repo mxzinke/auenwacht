@@ -1,6 +1,7 @@
 //! What keeps a night from being empty: a fire with stories, plans for the morning, a singer nobody asked.
 use crate::bauen::Art::{self, *};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
+use crate::requisit::{Akt, Zutat, besetzung};
 use crate::vorfall::{Sache, Stand, Vorfall};
 use crate::wunsch::Rang;
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -37,15 +38,21 @@ pub const STAMMKREIS: f32 = 2.1;
 const ERZAEHLER: f32 = 3.65;
 const SPAETER: f32 = 1.2;
 const FRUEHER: f32 = 1.3;
+/// The wording in which the one at the fire sings.
+const SINGT: u8 = 2;
+/// The one in which tomorrow is drawn on the ground.
+const MALT: u8 = 4;
+/// The one with a shoe at the window.
+const SCHUH: u8 = 2;
 
 impl Sache {
     /// The stories of this file.
     pub fn nachtleben(self) -> bool {
-        matches!(self, Sache::Lagerfeuer | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Raschelt | Sache::Fruehauf | Sache::Hahn)
+        matches!(self, Sache::Lagerfeuer | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Raschelt | Sache::Fruehauf | Sache::Hahn | Sache::Einkauf)
     }
     /// Stories of the dark, which have a count of their own.
     pub fn nachts(self) -> bool {
-        self.nachtleben() || matches!(self, Sache::Schlafwandler | Sache::Nachtsuche)
+        self.nachtleben() && self != Sache::Einkauf || matches!(self, Sache::Schlafwandler | Sache::Nachtsuche)
     }
 }
 fn tu(h: Haltung, t: f32) -> Tun {
@@ -81,12 +88,24 @@ impl Welt {
         };
         wenn((19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize], Sache::Lagerfeuer);
         wenn((abends..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
+        // The afternoon before a dealer comes, when nothing else happens.
+        wenn(still && (13. ..18.5).contains(&h) && !self.zettel().is_empty(), Sache::Einkauf);
         wenn((20. ..22.8).contains(&h) && self.rang >= Rang::Hofdorf && self.dorf().any(|m| self.ist_wache(m)), Sache::Nachtwache);
         wenn(!(1.5..dunkel.min(22.)).contains(&h) || self.fest > 0. && (17.7..19.6).contains(&h), Sache::Zecher);
         wenn(!(4.2..dunkel).contains(&h), Sache::Raschelt);
         wenn((2.4..frueh).contains(&h), Sache::Fruehauf);
         wenn((4.2..7.).contains(&h) && self.haushalte.iter().filter(|h| h.haus.is_some()).count() > 1, Sache::Hahn);
         v
+    }
+    /// Two things worth asking for that come on tomorrow's wagons: what breaks, and what is eaten.
+    pub fn zettel(&self) -> Vec<(Ware, u16)> {
+        let morgen = self.tag() + 1;
+        if !self.ist_markttag(morgen) {
+            return vec![];
+        }
+        let gaeste = self.gaeste(morgen);
+        let kommt = |w: Ware| gaeste.iter().any(|g| g.bringt().iter().any(|b| b.0 == w)) && self.bestellt[w as usize] == 0;
+        [&[(Werkzeug, 2), (Eisen, 4), (Salz, 4)][..], &[(Kohl, 6), (Korn, 6)][..]].into_iter().filter_map(|v| v.iter().copied().find(|x| kommt(x.0))).collect()
     }
     fn feuerstelle(&self) -> Option<Ort> {
         let c = crate::hof::PLATZ;
@@ -122,7 +141,7 @@ impl Welt {
                 von(&v)?
             }
             // Whoever has it far to the wood never lights it before bedtime, and nobody crosses half the valley for a word.
-            Sache::Lagerfeuer | Sache::Morgenplan | Sache::Hahn => {
+            Sache::Lagerfeuer | Sache::Morgenplan | Sache::Einkauf | Sache::Hahn => {
                 let mut v = if wach.is_empty() { frei } else { wach };
                 let tueren: Vec<(u32, Ort)> = self.haushalte.iter().filter_map(|h| Some((h.id, self.bau(h.haus?)?.tuer()))).collect();
                 let weg = |id: &u32| {
@@ -141,11 +160,12 @@ impl Welt {
         let c = crate::hof::PLATZ;
         let vor_burg = |x: f32| {
             let b = &self.bauten[0];
-            b.welt([x, b.art.plan().mass[1] / 2. + 4.4])
+            // Somebody may have built his house there.
+            self.im_freien(b.welt([x, b.art.plan().mass[1] / 2. + 4.4]), 0.9)
         };
         let mut v = match was {
             Sache::Lagerfeuer => leer(m, self.feuerstelle()?),
-            Sache::Morgenplan => leer(m, vor_burg(-1.8)),
+            Sache::Morgenplan | Sache::Einkauf => leer(m, vor_burg(-1.8)),
             Sache::Nachtwache => leer(m, vor_burg(1.8)),
             Sache::Zecher => leer(m, self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or([c[0] + 2.4, c[1] + 2.4], |b| b.tuer())),
             Sache::Raschelt => {
@@ -175,7 +195,13 @@ impl Welt {
         Some(v)
     }
     fn nah_dran(&self, v: &Vorfall) -> bool {
-        self.wer(v.mensch).is_some_and(|m| m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < if self.totenstill() { 40. } else { 2.6 })
+        // Whoever has something to show stands beside it.
+        let fern = self.totenstill() && besetzung(v.was, v.fassung).iter().all(|a| a.spaeter);
+        self.wer(v.mensch).is_some_and(|m| {
+            // Some doors are blocked: then as close as the way goes.
+            let steht = m.pfad.is_empty() && m.haltung != Haltung::Gehen;
+            m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < if fern { 40. } else if steht { 6. } else { 2.6 }
+        })
     }
     /// Where the one who tells it waits for an answer.
     fn treffpunkt(&self, v: &Vorfall, m: &Mensch) -> Ort {
@@ -202,7 +228,7 @@ impl Welt {
                 self.oeffentlich();
             }
             (Sache::Lagerfeuer, Stand::Kommt) if !vorbei => {}
-            (_, Stand::Kommt) if self.nah_dran(v) && v.was != Sache::Lagerfeuer => self.oeffentlich(),
+            (_, Stand::Kommt) if self.nah_dran(v) && v.was != Sache::Lagerfeuer && (vorbei || self.requisiten_da(v)) => self.oeffentlich(),
             (Sache::Zecher, Stand::Laeuft) if vorbei => self.gesang_aus(v, 1),
             (Sache::Lagerfeuer, Stand::Laeuft) if vorbei => {
                 let (name, ort) = (v.name.clone(), v.ort);
@@ -225,9 +251,25 @@ impl Welt {
                     v.ware = Some((Brennholz, 2));
                 }
                 let gaeste = self.feuer.as_ref().map_or(vec![], |f| f.gaeste.clone());
-                for id in gaeste {
+                for &id in &gaeste {
                     self.danke_mensch(id, 0.12);
                     self.verschlafen.push((id, morgen));
+                }
+                // The one who tells it goes on; somebody who listens fetches the log.
+                let da: Vec<u32> = gaeste.into_iter().filter(|&id| self.wer(id).is_some_and(|m| m.tauglich() && Self::rufbar(m) && m.drin.is_none() && abstand(m.ort, v.ort) < 6.)).collect();
+                if let Some((id, (s, von, _))) = da.last().copied().zip(self.quelle(v.ort, Brennholz, 1, None)) {
+                    let mut p = VecDeque::new();
+                    self.hole(&mut p, s, von, Brennholz, 1);
+                    let w = 1.5f32;
+                    p.extend([Tun::Geh([v.ort[0] + 1.2 * w.sin(), v.ort[1] + 1.2 * w.cos()]), Tun::Schau(v.ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Uebergabe(v.id, 1))]);
+                    self.rufe(id, p.into());
+                }
+                if v.fassung == SINGT {
+                    // Nobody stays on his log for this.
+                    for (i, &id) in da.iter().rev().skip(1).enumerate() {
+                        self.rufe(id, vec![tu([Haltung::OhrenZu, Haltung::Tanzen, Haltung::Lachen][i % 3], 8.)]);
+                    }
+                    self.rufe(v.mensch, vec![tu(Haltung::Singen, 12.)]);
                 }
             }
             (Sache::Lagerfeuer, _) => {
@@ -245,7 +287,17 @@ impl Welt {
                 self.schwungrad.wer = Some(v.mensch);
                 self.ausgang(v.was, v.name.clone(), k as i32, v.ort);
                 // The news goes round at once.
-                self.rufe(v.mensch, vec![tu(Haltung::Rufen, 1.6), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Alle(Haltung::Zeigen, 3.26)), tu(Haltung::Verbeugen, 2.4)]);
+                // Into the empty corner of the drawing.
+                let bild = [Zutat::Planbaum, Zutat::Planfisch, Zutat::Planhaus][k as usize % 3];
+                let malt = if v.fassung == MALT { vec![Tun::Tu(Haltung::Jaeten, 3.5, Wirkung::Requisit(v.id, 0, Akt::Wird(bild)))] } else { vec![] };
+                self.rufe(v.mensch, [malt, vec![tu(Haltung::Rufen, 1.6), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Alle(Haltung::Zeigen, 3.26)), tu(Haltung::Verbeugen, 2.4)]].concat());
+            }
+            (Sache::Einkauf, _) => {
+                let was = self.zettel().get(k as usize).copied().filter(|_| k < 2);
+                if let Some((w, n)) = was {
+                    self.bestellt[w as usize] = n;
+                }
+                self.ausgang(v.was, v.name.clone(), was.map_or(-1, |x| x.0 as i32), v.ort);
             }
             (Sache::Nachtwache, _) => {
                 let wo = match k {
@@ -270,21 +322,30 @@ impl Welt {
             (Sache::Zecher, _) => {
                 laeuft(self, 2.5);
                 let Some(ort) = self.wer(v.mensch).map(|m| m.ort) else { return };
-                let neben = self.daneben_stehen(ort);
+                use crate::klein::{S, Wo::Ihm};
                 let wer = self.helfer(ort, &[v.mensch]).first().copied();
-                let plan = vec![Tun::Geh(neben), Tun::Schau(ort), Tun::Tu(if k == 2 { Haltung::Ablegen } else { Haltung::Zeigen }, 1.4, Wirkung::Tat(v.id)), tu(Haltung::Lachen, 1.84)];
-                self.rufe(v.mensch, vec![tu(Haltung::Tanzen, 60.)]);
-                if let Some(id) = wer.filter(|&id| self.rufe(id, plan))
-                    && let Some(m) = self.leute.iter_mut().find(|m| m.id == id)
-                {
-                    m.eimer = k == 2;
+                let steps: &[S] = if k == 2 { &[S::Eimer, S::Geh(Ihm), S::Guss, S::Aus, S::Tu(Haltung::Lachen, 1.84)] } else { &[S::Geh(Ihm), S::Tu(Haltung::Zeigen, 1.4), S::Aus, S::Tu(Haltung::Lachen, 1.84)] };
+                self.rufe(v.mensch, vec![tu(Haltung::Singen, 60.)]);
+                if let Some(id) = wer {
+                    let (plan, _) = self.schritte(id, Some(v.mensch), ort, steps, v.id);
+                    if self.rufe(id, plan)
+                        && let Some(m) = self.leute.iter_mut().find(|m| m.id == id)
+                    {
+                        m.guss = k == 2;
+                    }
                 }
             }
             (Sache::Raschelt, 0) => {
                 laeuft(self, 3.);
                 let mut wer = self.helfer(v.ort, &[v.mensch]);
                 wer.push(v.mensch);
-                let plan = vec![Tun::Geh(v.ort), tu(Haltung::Suchen, 6.), Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Tat(v.id))];
+                // The fox does not wait to be introduced, the hedgehog takes his time.
+                let gast = match v.zahl {
+                    0 => Wirkung::Requisit(v.id, 0, Akt::Flieht),
+                    1 => Wirkung::Requisit(v.id, 0, Akt::Kommt),
+                    _ => Wirkung::Nichts,
+                };
+                let plan = vec![Tun::Geh(v.ort), Tun::Tu(Haltung::Suchen, 6., gast), Tun::Tu(if v.zahl == 0 { Haltung::Aufschrecken } else { Haltung::Staunen }, if v.zahl == 1 { 6. } else { 1.8 }, Wirkung::Tat(v.id))];
                 if let Some(id) = wer.into_iter().find(|&id| self.rufe(id, plan.clone())) {
                     self.verschlafen.push((id, morgen));
                 }
@@ -299,6 +360,11 @@ impl Welt {
                         weg = self.uebrig(&self.bauten[i], w).min(3);
                         self.bauten[i].lager[w] -= weg;
                         self.verbrauche(w, weg);
+                        // And nobody but the player sees him go, with a loaf in his mouth.
+                        if weg > 0 && let Some(m) = self.wer(v.mensch).cloned() {
+                            self.requisit_tut(&m, v.id, 0, Akt::Geht);
+                            self.requisit_tut(&m, v.id, 1, Akt::Auf(0));
+                        }
                     }
                 }
                 self.ausgang(v.was, v.name.clone(), -(weg as i32), v.ort);
@@ -309,11 +375,11 @@ impl Welt {
                 self.taler -= if k == 2 { crate::vorfall::EINSATZ } else { 0 };
                 laeuft(self, 2.);
                 // The neighbour catches him, or lets him be.
-                let fang = [Geh(Beet), Tu(Haltung::Fang, 2.), Tu(Haltung::Fang, 2.)];
+                let fang = [Geh(Zu(0)), Tu(Haltung::Fang, 2.), Tu(Haltung::Fang, 2.), D(0, Akt::Nimm)];
                 let (a, z): (Vec<_>, Vec<_>) = match k {
-                    0 => (vec![Tu(Haltung::Stehen, 6.), Tu(Haltung::Jubeln, 2.4)], [&fang[..], &[Geh(Tuer), Tu(Haltung::Kneten, 4.), Aus, Tu(Haltung::Weinen, 4.)]].concat()),
+                    0 => (vec![Tu(Haltung::Stehen, 6.), Tu(Haltung::Jubeln, 2.4)], [&fang[..], &[Bring(Tuer, 0), Aus, Geh(Tuer), Tu(Haltung::Weinen, 4.)]].concat()),
                     1 => (vec![Tu(Haltung::Weinen, 5.), Aus, Geh(Tuer)], vec![Tu(Haltung::Verbeugen, 2.4), Tu(Haltung::Lachen, 1.84)]),
-                    _ => (vec![Tu(Haltung::Jubeln, 2.4), Tu(Haltung::Winken, 2.45)], [&fang[..], &[Geh(Burg), Tu(Haltung::Ablegen, 1.2), Aus, Tu(Haltung::Winken, 2.45)]].concat()),
+                    _ => (vec![Tu(Haltung::Jubeln, 2.4), Tu(Haltung::Winken, 2.45)], [&fang[..], &[Geh(Burg), Tu(Haltung::Ablegen, 1.2), D(0, Akt::Leg), Aus, Tu(Haltung::Winken, 2.45)]].concat()),
                 };
                 self.beide(v.mensch, v.zweiter, &a, &z, v.id);
             }
@@ -348,7 +414,11 @@ impl Welt {
             self.danke(h, sie);
         }
         self.ausgang(v.was, v.name.clone(), wie, ort);
-        self.rufe(v.mensch, if wie == 2 { vec![tu(Haltung::Aufschrecken, 1.2), tu(Haltung::Frieren, 6.)] } else { vec![] });
+        self.rufe(v.mensch, match wie {
+            2 => vec![tu(Haltung::Aufschrecken, 1.2), tu(Haltung::Frieren, 6.)],
+            1 if v.fassung == SCHUH => vec![Tun::Tu(Haltung::Singen, 1.5, Wirkung::Requisit(v.id, 0, Akt::Trifft)), tu(Haltung::Singen, 0.8), tu(Haltung::Aufschrecken, 1.2), tu(Haltung::Staunen, 2.5)],
+            _ => vec![],
+        });
     }
     pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall) {
         match v.was {
@@ -377,7 +447,7 @@ impl Welt {
         let burg = self.bauten[0].tuer();
         match v.was {
             Sache::Lagerfeuer => {
-                let fehlt = v.ware.is_some_and(|(_, n)| v.gebracht < n);
+                let fehlt = v.stand == Stand::Kommt && v.ware.is_some_and(|(_, n)| v.gebracht < n);
                 let ort = [v.ort[0] + 2.3 * ERZAEHLER.sin(), v.ort[1] + 2.3 * ERZAEHLER.cos()];
                 if fehlt && let Some((s, von, _)) = self.quelle(m.ort, Brennholz, 1, None) {
                     self.hole(p, s, von, Brennholz, 1);
@@ -389,7 +459,8 @@ impl Welt {
                     p.push_back(Tun::Geh(ort));
                 }
                 p.push_back(Tun::Schau(v.ort));
-                p.push_back([tu(Haltung::Reden, 7.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Staunen, 2.5), tu(Haltung::Reden, 5.)][self.zufall.unter(4)].clone());
+                let singt = v.fassung == SINGT && v.stand == Stand::Laeuft;
+                p.push_back(if singt { tu(Haltung::Singen, 14.) } else { [tu(Haltung::Reden, 7.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Staunen, 2.5), tu(Haltung::Reden, 5.)][self.zufall.unter(4)].clone() });
             }
             Sache::Fruehauf if v.stand == Stand::Laeuft => {
                 if !self.fruehschicht(m, p) {
@@ -405,17 +476,20 @@ impl Welt {
                     let o = [mitte[0] + 2.4 * w.sin(), mitte[1] + 2.4 * w.cos()];
                     p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
                 }
-                p.push_back([tu(Haltung::Tanzen, 6.), tu(Haltung::Rufen, 1.6), tu(Haltung::Trinken, 4.), tu(Haltung::Lachen, 1.84)][self.zufall.unter(4)].clone());
+                // Nine verses, and a sip between them.
+                p.push_back([tu(Haltung::Singen, 9.), tu(Haltung::Singen, 7.), tu(Haltung::Trinken, 4.), tu(Haltung::Tanzen, 6.)][self.zufall.unter(4)].clone());
             }
             _ => {
                 if m.drin.is_some() || abstand(m.ort, mitte) > 1. {
                     p.push_back(Tun::Geh(mitte));
                 }
-                p.push_back(Tun::Schau(if matches!(v.was, Sache::Raschelt | Sache::Hahn) { v.ort } else { burg }));
+                let hin = self.blickfang(v.id).filter(|_| v.was == Sache::Hahn || v.fassung == MALT && v.was == Sache::Morgenplan);
+                p.push_back(Tun::Schau(hin.unwrap_or(if matches!(v.was, Sache::Raschelt | Sache::Hahn) { v.ort } else { burg })));
                 let h = match v.was {
                     Sache::Raschelt => [Haltung::Suchen, Haltung::Zeigen, Haltung::Staunen],
                     Sache::Hahn => [Haltung::Klopfen, Haltung::Rufen, Haltung::Zeigen],
                     Sache::Fruehauf => [Haltung::Strecken, Haltung::Stehen, Haltung::Winken],
+                    Sache::Morgenplan if v.fassung == MALT => [Haltung::Jaeten, Haltung::Zeigen, Haltung::Suchen],
                     _ => [Haltung::Stehen, Haltung::Winken, Haltung::Stehen],
                 }[self.zufall.unter(3)];
                 if h == Haltung::Klopfen && let Some(b) = self.wer(v.zweiter.unwrap_or(0)).and_then(|x| self.bau(self.heim(x.haushalt))) {
@@ -450,7 +524,8 @@ impl Welt {
             [-0.47f32, 0.47].map(|q| [o[0] + (STAMMKREIS - 0.15) * s + q * c, o[1] + (STAMMKREIS - 0.15) * c - q * s])
         });
         let platz = sitz.into_iter().find(|&x| self.frei_fuer(m.id, x));
-        if m.wer != Wer::Kind && self.setze_hin(platz.map(|x| (x, o)), 26., p) {
+        let singt = self.vorfall.as_ref().is_some_and(|v| v.was == Sache::Lagerfeuer && v.fassung == SINGT && v.stand == Stand::Laeuft);
+        if m.wer != Wer::Kind && !(singt && m.id % 3 > 0) && self.setze_hin(platz.map(|x| (x, o)), 26., p) {
             return true;
         }
         let w = m.id as f32 * 2.399;
@@ -459,7 +534,8 @@ impl Welt {
             p.push_back(Tun::Geh(self.karte.nah(ort).map_or(ort, crate::Land::ort)));
         }
         p.push_back(Tun::Schau(o));
-        p.push_back([tu(Haltung::Stehen, 8.), tu(Haltung::Lachen, 1.84), tu(Haltung::Staunen, 2.5)][self.zufall.unter(3)].clone());
+        let h = if singt { [Haltung::OhrenZu, Haltung::Tanzen, Haltung::Lachen] } else { [Haltung::Stehen, Haltung::Lachen, Haltung::Staunen] }[self.zufall.unter(3)];
+        p.push_back(tu(h, crate::schritte::dauer(h)));
         true
     }
     pub(crate) fn nachtleben_stunde(&mut self, h: u32) {

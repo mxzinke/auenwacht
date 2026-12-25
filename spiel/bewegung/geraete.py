@@ -5,6 +5,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from glb import Datei
+from requisiten import REQUISITEN, requisit
 from werk import EISEN, HELL, HOLZ, LEINEN, MESSING, RINDE, SEIL, STAHL, Werk, X, Y, Z, eins, quer, rauschen
 
 LOECHER = (-0.038, -0.019, 0, 0.019, 0.123, 0.143, 0.167)
@@ -239,6 +240,10 @@ def geraete():
         w = Werk(d, name)
         auslage(w)
         w.fertig(boden=True)
+    for name in REQUISITEN:
+        w = Werk(d, name)
+        requisit(w)
+        w.fertig(boden=True)
     for name in ZUSATZ:
         w = Werk(d, name)
         ausruestung(w)
@@ -415,6 +420,9 @@ ZUSATZ = {
     "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
     "stemmeisen": "+Y Heft, -Y Schneide",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
+    "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
+    "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
+    "schieberbrot": "wie teiglinge, gebacken",
     "salz": "Streuung in X und Z",
     "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
@@ -469,6 +477,8 @@ ZUSATZ = {
     "schild": "+Z Außenseite, +Y oben",
     "keule": "+Y Kopf",
     "spiess": "+Y Spitze",
+    "mistgabel": "+Y Zinken, Griff und Länge wie spiess",
+    "fassdeckel": "+Z Außenseite, gleicher Griff wie schild",
     "schmiedehammer": "+Y Stiel, +Z Bahn",
     "zange": "+Z Backen",
     "nudelholz": "+X zweiter Griff bei 0,396 m",
@@ -550,6 +560,22 @@ def ausruestung(w):
         for y in (-0.63, -0.72, -0.81, -0.89):
             w.brett(y * Y, [0.17, 0.034, 0.017], HELL, fase=0.004)
         w.rohr([-0.55 * Y, -0.9 * Y], [0.018, 0.013], HOLZ, n=8)
+    elif name == "schieber":
+        stiel(w, -0.36 * Y, 1.18 * Y, 0.016)
+        g = [[(1.12 + 0.4 * q) * Y + x * (0.05 + 0.125 * min(1, q * 5) ** 0.6 - 0.05 * max(0, q - 0.75) * 4 * 0.5) * X for x in (-1, 0, 1)] for q in (0, 0.06, 0.2, 0.75, 0.9, 1)]
+        for s in (-1, 1):
+            w.haut([[p + s * 0.007 * Z for p in reihe] for reihe in g], HELL, "holz", rund=False)
+            _aussen(w, 6, s * Z, 3)
+        rand = [r[0] for r in g] + [r[2] for r in g[::-1]]
+        w.haut([[p - 0.007 * Z, p + 0.007 * Z] for p in rand + rand[:1]], HOLZ, "holz", rund=False)
+    elif name in ("teiglinge", "schieberbrot"):
+        # Built standing, then laid down upon the blade.
+        roh = name == "teiglinge"
+        for x, z, dreh in ((0.075, 1.24, 0.2), (-0.075, 1.26, 1.1), (0.005, 1.4, 0.6)):
+            laib(w, np.array([x, 0.026, z]), [0.15, 0.085 if roh else 0.11, 0.135], dreh, 1 if roh else 2, (236, 214, 170) if roh else (198, 116, 46), 4)
+        d = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
+        w.p = [d @ np.asarray(p) for p in w.p]
+        w.n = [d @ np.asarray(n) for n in w.n]
     elif name == "salz":
         for i in range(26):
             ort = 0.05 * sin(i * 2.7) * X + 0.07 * cos(i * 3.4) * Y + 0.05 * sin(i * 1.3) * Z
@@ -1102,6 +1128,39 @@ def ausruestung(w):
         for i in range(11):
             v = cos(i * tau / 11) * X + sin(i * tau / 11) * Z
             w.flaeche([1.112 * Y + 0.02 * v + 0.006 * np.cross(Y, v), 1.112 * Y + 0.02 * v - 0.006 * np.cross(Y, v), (1.04 + 0.012 * sin(i * 5)) * Y + 0.034 * v], (168, 56, 34), 0.9 + 0.25 * (i % 2), "stroh")
+    elif name == "mistgabel":
+        stiel(w, -0.6 * Y, 1.1 * Y, 0.0185, 0.0165, bauch=0.05)
+        w.rohr([1.02 * Y, 1.03 * Y, 1.12 * Y, 1.17 * Y], [0.018, 0.0215, 0.0205, 0.012], EISEN, n=9)
+        niete(w, 1.065 * Y + 0.021 * Z, Z, 0.008, EISEN)
+        # A bow of iron, and three tines that lean forward a little.
+        w.rohr([x * X + (1.215 - 6.2 * x * x) * Y + 0.0 * Z for x in np.linspace(-0.092, 0.092, 9)], [0.0085, 0.0105, 0.0115, 0.0125, 0.0135, 0.0125, 0.0115, 0.0105, 0.0085], EISEN, n=7)
+        for x in (-0.092, 0, 0.092):
+            fuss = 1.215 - 6.2 * x * x
+            w.rohr([(x * (1 + 0.1 * sin(t * 3))) * X + (fuss + (1.475 - 0.012 * (x != 0) - fuss) * t) * Y + (0.035 * t * t) * Z for t in (0, 0.25, 0.5, 0.75, 0.93, 1)], [0.0095, 0.0092, 0.0085, 0.0075, 0.0055, 0.0012], (128, 134, 138), "stahl", 7)
+        # What it was last used for.
+        for i in range(9):
+            a = i * 2.4
+            p = (0.05 * sin(a * 1.7)) * X + (1.2 + 0.018 * (i % 4)) * Y + 0.012 * cos(a) * Z
+            w.rohr([p, p + 0.05 * (cos(a) * X + 0.45 * sin(a) * Y + 0.4 * cos(a * 2) * Z)], [0.0026, 0.0016], (219, 177, 88), "stroh", 4)
+    elif name == "fassdeckel":
+        # The lid of a cider barrel, held by the batten across its back.
+        n, r = 26, 0.262
+        w.rohr([-0.112 * Y, -0.05 * Y, 0.05 * Y, 0.112 * Y], [0.0165, 0.0195, 0.0195, 0.0165], SEIL, "seil", 9)
+        for s in (-1, 1):
+            w.rohr([s * 0.102 * Y - 0.006 * Z, s * 0.106 * Y + 0.03 * Z, s * 0.11 * Y + 0.074 * Z], [0.013, 0.012, 0.013], SEIL, "seil", 7)
+        for i in range(6):
+            x0, x1 = -r + i * r / 3 + 0.0015, -r + (i + 1) * r / 3 - 0.0015
+            farbe = [(176, 124, 72), (156, 104, 58), (188, 136, 82)][i * 2 % 3]
+            rand = [(x, np.sqrt(max(0.0009, r * r - x * x))) for x in np.linspace(max(-r + 0.004, x0), min(r - 0.004, x1), 6)]
+            for z, wenden in ((0.098, 1), (0.074, -1)):
+                w.haut([[x * X - wenden * y * Y + z * Z, x * X + wenden * y * Y + z * Z] for x, y in rand], farbe, "holz", rund=False, laengs=False)
+        w.haut([[q * (cos(tau * i / n) * X + sin(tau * i / n) * Y) + z * Z for i in range(n)] for q, z in ((r, 0.073), (r + 0.004, 0.078), (r + 0.004, 0.094), (r, 0.099))], (146, 96, 52), "holz", laengs=False)
+        for s in (-1, 1):
+            w.brett(0.106 * Z + s * 0.12 * Y, [0.44, 0.044, 0.016], RINDE, wackel=0.002)
+            for x in (-0.18, -0.06, 0.07, 0.18):
+                niete(w, 0.114 * Z + s * 0.12 * Y + x * X, Z, 0.008, EISEN)
+        # The bung, still in it.
+        w.stab(0.09 * Z, 0.122 * Z, 0.03, HELL, 0.026, 12)
     elif name == "schmiedehammer":
         stiel(w, -0.124 * Y, 0.478 * Y, 0.023, 0.018)
         w.keil([viereck(0.42 * Y + z * Z, a * X, b * Y) for z, a, b in ((-0.151, 0.03, 0.02), (-0.09, 0.036, 0.04), (-0.05, 0.043, 0.045), (0.05, 0.043, 0.045), (0.09, 0.047, 0.047))], EISEN)

@@ -191,3 +191,70 @@ pub fn beute(w: &mut Werk) {
         }
     }
 }
+
+/// Stakes cut from thin trunks and driven in aslant, the points outward (+z). A rail holds them together, badly.
+pub fn pfaehle(w: &mut Werk) {
+    let hell = V(0.95, 0.62, 0.33);
+    for k in 0..5 {
+        let x = (k as f32 - 2.) * 0.39 + w.los.zw(-0.05, 0.05);
+        let (lang, r) = (w.los.zw(1.55, 2.05), w.los.zw(0.058, 0.075));
+        let neig = w.los.zw(0.52, 0.66);
+        let vor = V(w.los.zw(-0.12, 0.12), neig.cos(), neig.sin()).eins();
+        let fuss = V(x, -0.12, -0.5);
+        let hals = fuss + vor * lang;
+        let rinde = EICHE * w.los.zw(1.1, 1.6);
+        w.rund(0.3 + 0.1 * k as f32, Balken, rinde, fuss, hals, r);
+        // Fresh from the axe: the point is pale.
+        let n = if w.nah { 7 } else { 3 };
+        let (a, b) = (vor.kreuz(X).eins(), vor.kreuz(vor.kreuz(X).eins()));
+        let ring: Vec<V> = (0..n)
+            .map(|i| {
+                let (s, c) = (i as f32 * std::f32::consts::TAU / n as f32).sin_cos();
+                hals + (a * c + b * s) * r
+            })
+            .collect();
+        for i in 0..n {
+            w.aussen(0.8, Balken, hell, [ring[i], ring[(i + 1) % n], hals + vor * 0.3, hals + vor * 0.3], hals);
+        }
+        if w.nah {
+            // Earth heaped up where it goes in.
+            w.kranz(0.35, Erde, BODEN * 0.5, V(x, 0., -0.44), &[(0.2, -0.05), (0.12, 0.05), (0., 0.08)], 7);
+        }
+    }
+    let (von, bis) = (V(-0.95, 0.5, -0.1), V(0.95, 0.56, -0.08));
+    if !w.nah {
+        w.brett(0.9, EICHE * 1.3, von, bis, 0.07);
+    } else {
+        w.rund(0.9, Balken, EICHE * 1.3, von, bis, 0.042);
+        for k in 0..5 {
+            let x = (k as f32 - 2.) * 0.39;
+            w.rund(0.95, Stroh, STROH * 0.7, V(x - 0.05, 0.53, -0.16), V(x + 0.06, 0.55, -0.02), 0.052);
+        }
+    }
+}
+/// An iron basket on three legs, the fire of whoever is on watch.
+pub fn korb(w: &mut Werk, bau: &mut Bau) {
+    let eisen = METALL * 1.3;
+    let nah = w.nah;
+    // From afar a stick with four sides will do.
+    let stab = |w: &mut Werk, f: f32, s: Stoff, c: V, a: V, b: V, d: f32| if nah { w.rund(f, s, c, a, b, d) } else { w.balken(f, s, c, a, b, d * 1.7, d * 1.7) };
+    let ort = |a: f32, r: f32, y: f32| kreis(a) * r + Y * y;
+    for k in 0..3 {
+        let a = k as f32 * std::f32::consts::TAU / 3.;
+        stab(w, 0.3, Eisen, eisen, ort(a, 0.3, -0.05), ort(a, 0.1, 0.86), 0.016);
+    }
+    let n = if nah { 8 } else { 3 };
+    for k in 0..n {
+        let a = k as f32 * std::f32::consts::TAU / n as f32;
+        stab(w, 0.6, Eisen, eisen, ort(a, 0.13, 0.76), ort(a, 0.23, 1.12), 0.011);
+    }
+    for (r, y) in [(0.232, 1.11), (0.19, 0.95), (0.14, 0.77)].into_iter().take(if nah { 3 } else { 1 }) {
+        w.kranz(0.7, Eisen, eisen, V(0., 0., 0.), &[(r - 0.004, y - 0.014), (r + 0.01, y), (r - 0.004, y + 0.014)], if nah { 14 } else { 5 });
+    }
+    w.kranz(0.8, Erde, V(0.06, 0.035, 0.03), V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], if nah { 8 } else { 5 });
+    for k in 0..if nah { 5 } else { 3 } {
+        let a = k as f32 * 2.4;
+        stab(w, 0.9, Balken, EICHE * 0.5, ort(a, 0.15, 0.86), ort(a + 2.7, 0.13, 1.16), 0.03);
+    }
+    bau.lichter.push([0., 1.35, 0.]);
+}

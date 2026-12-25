@@ -223,6 +223,7 @@ impl Ton {
                 "huhn" => ("hen", 0.35),
                 "hund" => ("dog", 0.6),
                 "hieb" => ("swipe", 0.5),
+                "stroh" => ("swipe", 0.3),
                 "bogen" => ("arrow", 0.7),
                 "boden" => ("boltHit", 0.3),
                 "schild" => (["shield", "sword"][(self.zufall() * 2.) as usize % 2], 0.85),
@@ -249,6 +250,9 @@ impl Ton {
         let j = welt.jahreszeit() as usize;
         let wald = (welt.land.baeume.iter().filter(|x| regeln::abstand(x.ort, [b.x, b.z]) < 26.).count() as f32 / 40.).min(1.);
         let wasser = (0..16).filter(|k| welt.land.nass([b.x + 18. * (*k as f32 * 0.39).sin(), b.z + 18. * (*k as f32 * 0.39).cos()])).count() as f32 / 16.;
+        // A brook is heard before it is seen, but only close by.
+        let bach = welt.land.laeufe.iter().flatten().map(|q| regeln::abstand([q[0], q[1]], [b.x, b.z])).fold(99., f32::min);
+        let bach = (1. - bach / 20.).max(0.) * (1. - hoch) * (1. - wetter.schnee);
         let markt = welt.haendler.iter().any(|h| h.da) && regeln::abstand(welt.bau(welt.marktort()).map_or([0.; 2], |b| b.ort), [b.x, b.z]) < 40.;
         let leben = [1., 0.8, 0.35, 0.06][j] * (1. - 0.7 * hoch);
         let still = if tempo == 0. { 0.5 } else { 1. };
@@ -262,7 +266,7 @@ impl Ton {
                     "birds" => 0.08 * (1. - nacht) * (1. - frueh) * leben * (0.45 + 0.55 * wald) * (1. - 0.8 * wetter.regen),
                     "crickets" => 0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * [0.4, 1., 0.45, 0.][j] * (1. - wetter.regen),
                     "rain" => 0.16 * wetter.regen.powf(0.8),
-                    "lake" => 0.1 * wasser * (1. - 0.6 * hoch) * (1. - welt.eis.dick / 12.).clamp(0.06, 1.),
+                    "lake" => (0.1 * wasser * (1. - 0.6 * hoch) * (1. - welt.eis.dick / 12.).clamp(0.06, 1.)).max(0.09 * bach),
                     _ => {
                         if markt {
                             0.12 * (1. - hoch)

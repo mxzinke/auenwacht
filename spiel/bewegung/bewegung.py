@@ -80,6 +80,8 @@ def anschluss(f, name):
         "sicheln": -1.42,
         "fegen": 0.24,
         "ruehren": 0.24,
+        "einschiessen": -1.2,
+        "ausbacken": -1.2,
         "saeen": 0.55,
         "kaufen": 0.39,
         "schlag": -1.39,
@@ -141,6 +143,8 @@ def anschluss(f, name):
         clip.update(teil("sack", "beute"))
     if name == "fang":
         clip.update(zusatz=teil("fisch", "ladung"))
+    if name in ("einschiessen", "ausbacken"):
+        clip["zusatz"] = {k: clip[k] for k in ("knochen", "ort", "drehung")} | dict(geraet="teiglinge" if name == "einschiessen" else "schieberbrot")
     if name == "schoepfen":
         clip.update(teil("eimer", "ladung"))
     if name == "scheren":
@@ -751,6 +755,10 @@ class Pose:
             if self.name in DIEB:
                 self.ik(b, ziel, np.array([-0.65, -0.88, -1.0]))
                 hand = rahmen(ziel - self.p[b + 1], -X) @ basis.T
+            if self.name in ("einschiessen", "ausbacken") and s > 0:
+                # The front hand carries the pole from below.
+                self.ik(b, ziel, np.array([1.0, -0.9, -0.3]))
+                hand = rahmen(ziel - self.p[b + 1], r[:, 1]) @ basis.T
             if self.name == "decken_2" and s > 0:
                 self.ik(b, ziel, np.array([1.0, -0.51, -1.0]))
                 hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T

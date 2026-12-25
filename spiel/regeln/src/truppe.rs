@@ -1,0 +1,459 @@
+//! What makes a guard more than a spear: orders in the middle of a fight, wounds, practice, armour. And what a night costs or brings.
+use crate::bauen::Art::*;
+use crate::kampf::{HIEB, TREFFER};
+use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
+use crate::welt::{Stelle, Was};
+use crate::{Ort, Ware::*, Welt, abstand};
+use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+
+/// Below this a guard breaks away and limps home.
+pub const WUND: f32 = 0.3;
+/// Hours in bed until they are whole again.
+pub const BETT: u8 = 24;
+/// Afternoons at the straw man until nothing more is to be learnt there.
+pub const GEUEBT: u8 = 4;
+/// So far a call carries.
+const RUFWEITE: f32 = 45.;
+/// Robbers who are left in peace come so often each.
+const GAENGE: u16 = 3;
+
+/// A purse in the grass, until somebody finds it by daylight.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Beutel {
+    pub id: u32,
+    pub ort: Ort,
+    pub taler: i32,
+}
+/// What the village does on the evening somebody has seen fires in the wood. One of them, and each costs something.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Vorsorge {
+    /// Four take up pitchforks tonight and sleep long tomorrow.
+    Mistgabeln,
+    /// The dearest goods are carried into the castle, by hands that are missing elsewhere.
+    Burg,
+    /// Pots and lids at every window: some of them lose heart, and nobody gets any sleep.
+    Topfdeckel,
+}
+fn tu(h: Haltung, t: f32) -> Tun {
+    Tun::Tu(h, t, Wirkung::Nichts)
+}
+
+impl Welt {
+    /// The place of a guard in the rack of the tower, from one.
+    fn platz_im_gestell(&self, m: &Mensch) -> u16 {
+        self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() as u16 + 1
+    }
+    /// Has a spear, or fights with whatever comes to hand.
+    pub fn bewaffnet(&self, m: &Mensch) -> bool {
+        self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
+    }
+    /// Helmet and mail: what lies in the rack beyond the spears.
+    pub fn geruestet(&self, m: &Mensch) -> bool {
+        self.turm_von(m).is_some_and(|b| b.lager[Waffen] >= self.haende(b.id) as u16 + self.platz_im_gestell(m))
+    }
+    fn turm_von(&self, m: &Mensch) -> Option<&crate::Bau> {
+        m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Wachturm)
+    }
+    /// How many weapons a tower asks for: a spear each, and armour each if the lord wants that.
+    pub fn gestell_soll(&self, turm: &crate::Bau) -> u16 {
+        self.haende(turm.id) as u16 * if turm.waffen { 2 } else { 1 }
+    }
+    pub(crate) fn treffsicher(&self, m: &Mensch) -> f32 {
+        0.52 + 0.1 * m.geuebt as f32 / GEUEBT as f32 + 0.02 * m.siege.min(3) as f32
+    }
+    /// One of a pair lets go; the other gets a blow for nothing.
+    pub(crate) fn loesen(&mut self, i: usize) {
+        let Some(g) = self.leute[i].gegner.take() else { return };
+        let m = &mut self.leute[i];
+        (m.haltung, m.seit, m.loest) = (Haltung::Stehen, 0., 3.);
+        let Some(j) = self.leute.iter().position(|x| x.id == g && x.tot.is_none()) else { return };
+        let sitzt = self.zufall.zahl() < 0.5;
+        let kraft = self.staerke(&self.leute[j]) * self.schutzhemd(&self.leute[i]);
+        let ich = self.leute[i].id;
+        let z = &mut self.leute[j];
+        if z.gegner == Some(ich) {
+            z.gegner = None;
+            z.plan.push_front(tu(Haltung::Schlag, HIEB));
+            z.seit = 0.;
+        }
+        if sitzt {
+            // It may hurt, but it never kills the one who runs.
+            let m = &mut self.leute[i];
+            m.leben = (m.leben - 0.2 * kraft).max(0.05);
+        }
+    }
+    /// What gets through helmet and mail.
+    pub(crate) fn schutzhemd(&self, m: &Mensch) -> f32 {
+        if self.geruestet(m) { 0.62 } else { 1. }
+    }
+    /// After a hit: whoever can still walk and is not surrounded breaks away.
+    pub(crate) fn verwundet(&mut self, i: usize) {
+        let m = &self.leute[i];
+        if m.rolle != Rolle::Dorf || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
+            return;
+        }
+        let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
+        if self.feinde().any(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6) {
+            return;
+        }
+        if let Some(g) = self.leute[i].gegner.take()
+            && let Some(z) = self.leute.iter_mut().find(|x| x.id == g)
+        {
+            (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
+            z.plan.clear();
+            z.pfad.clear();
+        }
+        let mut m = std::mem::take(&mut self.leute[i]);
+        self.verwerfen(&mut m);
+        (m.wund, m.loest, m.ziel, m.posten, m.miliz) = (BETT, 6., None, None, 0);
+        (m.haltung, m.schlag) = (Haltung::Stehen, 0.);
+        let heim = self.heim(m.haushalt);
+        if let Some(b) = self.bau(heim) {
+            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim))]);
+        }
+        self.leute[i] = m;
+        self.melde(Was::Verwundet(name), ort);
+    }
+    /// Wounds close with the hours, in bed faster than on the feet.
+    pub(crate) fn wunden_heilen(&mut self) {
+        for m in self.leute.iter_mut().filter(|m| m.tot.is_none() && m.gegner.is_none()) {
+            if m.wund > 0 {
+                m.wund -= 1;
+                m.leben = m.leben.max(1. - m.wund as f32 / BETT as f32);
+            } else {
+                m.leben = (m.leben + 1. / 16.).min(1.);
+            }
+        }
+    }
+    /// These guards go for exactly this one, whoever else is near.
+    pub(crate) fn greife_an(&mut self, ids: &[u32], ziel: u32) -> bool {
+        if !self.leute.iter().any(|f| f.id == ziel && f.tot.is_none() && matches!(f.rolle, Rolle::Raeuber(_))) {
+            return false;
+        }
+        let mut wer = false;
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            if !ids.contains(&m.id) || !self.ist_wache(m) {
+                continue;
+            }
+            wer = true;
+            if self.leute[i].gegner == Some(ziel) {
+                continue;
+            }
+            self.loesen(i);
+            let m = &mut self.leute[i];
+            (m.ziel, m.posten, m.marsch) = (Some(ziel), None, false);
+            m.loest = m.loest.min(1.);
+            self.neu_planen(i);
+        }
+        wer
+    }
+    /// Whatever they are at, they think again. Not on a ladder.
+    pub(crate) fn neu_planen(&mut self, i: usize) {
+        if self.leute[i].hoch > 0. {
+            return;
+        }
+        let plan = std::mem::take(&mut self.leute[i].plan);
+        self.merke(&plan, -1);
+        self.leute[i].pfad.clear();
+        self.leute[i].drin = None;
+    }
+    /// Keeps after the one the lord has pointed at. Two may strike at the same man, one of them from the side.
+    pub(crate) fn auf_ihn(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
+        let Some(id) = m.ziel else { return false };
+        let Some((f, belegt)) = self.leute.iter().find(|x| x.id == id && x.tot.is_none() && !x.fort).map(|x| (x.ort, x.gegner.is_some())) else {
+            m.ziel = None;
+            return false;
+        };
+        let d = abstand(m.ort, f);
+        if self.schuetze(m) && (4.5..19.).contains(&d) && self.sicht(m.ort, f) {
+            p.extend([Tun::Schau(f), Tun::Tu(Haltung::Schuss, crate::kampf::LOSLASSEN, Wirkung::Pfeil(id)), tu(Haltung::Schuss, 0.85), tu(Haltung::Stehen, 0.4)]);
+            return true;
+        }
+        if belegt && d < 1.75 && self.schlagbahn(m.ort, f) {
+            p.extend([Tun::Schau(f), Tun::Tu(Haltung::Schlag, TREFFER, Wirkung::Stoss(id)), tu(Haltung::Schlag, HIEB - TREFFER), tu(Haltung::Stehen, 0.8)]);
+            return true;
+        }
+        let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
+        let platz = (0..12)
+            .map(|k| a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 })
+            .map(|w| [f[0] + 1.4 * w.sin(), f[1] + 1.4 * w.cos()])
+            .find(|&q| self.karte.frei(q) && self.frei_fuer(m.id, q) && self.schlagbahn(q, f));
+        p.push_back(Tun::Renn(platz.unwrap_or(f)));
+        true
+    }
+    /// The blade from the side has arrived.
+    pub(crate) fn stoss(&mut self, m: &Mensch, ziel: u32) {
+        let kraft = self.staerke(m);
+        let (treffer, glueck) = (self.zufall.zahl() < self.treffsicher(m) + 0.15, self.zufall.zahl());
+        let Some(z) = self.leute.iter_mut().find(|x| x.id == ziel && x.tot.is_none() && abstand(x.ort, m.ort) < 2.1) else { return };
+        if !treffer {
+            return;
+        }
+        z.leben -= 0.32 * kraft * (0.7 + 0.6 * glueck);
+        if z.leben <= 0. {
+            self.sterben(ziel, crate::welt::Tod::Kampf);
+        }
+    }
+    /// While they run after somebody he runs too: look again where he is.
+    pub(crate) fn hinterher(&mut self) {
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            let (Some(z), None, Some(Tun::Renn(o))) = (m.ziel, m.gegner, m.plan.front()) else { continue };
+            if self.wer(z).is_none_or(|f| f.tot.is_some() || abstand(f.ort, *o) > 2.2) {
+                self.neu_planen(i);
+            }
+        }
+    }
+
+    // Loot
+
+    /// Whether anybody has stood in the way of this band.
+    pub(crate) fn ungestoert(&self, bande: u32) -> bool {
+        self.banden.iter().any(|b| b.id == bande && !b.gegenwehr && !b.flieht && b.beute < b.koepfe * GAENGE) && self.geschichte.ueberfaelle > 1 && !(4.5..20.).contains(&self.stunde())
+    }
+    /// Puts the load down at the edge of the wood and goes back for more.
+    pub(crate) fn beiseite(&mut self, m: &mut Mensch) {
+        let Rolle::Raeuber(b) = m.rolle else { return };
+        let Some((w, n)) = m.traegt.take() else { return };
+        self.verbrauche(w, n);
+        self.gestohlen(m.id, m.ort, w, n);
+        if let Some(b) = self.banden.iter_mut().find(|x| x.id == b) {
+            b.beute += 1;
+        }
+    }
+    /// One of them knows where the lord keeps his chest.
+    pub(crate) fn an_die_truhe(&self, m: &Mensch, b: &crate::kampf::Bande, p: &mut VecDeque<Tun>) -> bool {
+        // Whoever plans is not in the list himself.
+        let erster = self.leute.iter().all(|x| x.rolle != m.rolle || x.tot.is_some() || x.id >= m.id);
+        if !erster || b.truhe > 0 || b.koepfe < 4 || self.taler < 15 || self.geschichte.ueberfaelle < 2 {
+            return false;
+        }
+        let burg = &self.bauten[0];
+        p.extend([Tun::Geh(burg.tuer()), Tun::Schau(burg.ort), Tun::Tu(Haltung::Heben, 6., Wirkung::Truhe)]);
+        true
+    }
+    pub(crate) fn truhe_auf(&mut self, m: &Mensch) {
+        let Rolle::Raeuber(b) = m.rolle else { return };
+        let n = (self.taler / 4).clamp(0, 25);
+        let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.truhe == 0) else { return };
+        if n > 0 {
+            (b.truhe, b.traeger) = (n, m.id);
+            self.taler -= n;
+            self.melde(Was::Truhe(n), self.bauten[0].tuer());
+        }
+    }
+    /// What falls out of the belt of a robber: his purse, the lord's own thalers if he had them, and now and then a spear.
+    pub(crate) fn hinterlaesst(&mut self, m: &Mensch) {
+        let Rolle::Raeuber(b) = m.rolle else { return };
+        let mut taler = 3 + self.zufall.unter(4) as i32;
+        if let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.traeger == m.id) {
+            taler += std::mem::take(&mut b.truhe).max(0);
+            // Nobody goes there twice.
+            b.truhe = -1;
+        }
+        self.naechste += 1;
+        // It rolls to where somebody can reach it: under an eave or in a hedge it would lie for ever.
+        let hin = |k: usize| {
+            let w = m.blick + 1.2 + (k % 8) as f32 * std::f32::consts::FRAC_PI_4;
+            let r = 0.5 + 0.5 * (k / 8) as f32;
+            [m.ort[0] + r * w.sin(), m.ort[1] + r * w.cos()]
+        };
+        let ort = (0..32).map(hin).find(|&o| self.karte.gut(o)).unwrap_or(hin(0));
+        self.beutel.push(Beutel { id: self.naechste, ort, taler });
+        if m.id % 2 == 0 {
+            self.buch.rein[Waffen as usize] += 1;
+            self.lege_hin(m.ort, Waffen, 1);
+        }
+    }
+    /// By daylight somebody bends down for it.
+    pub(crate) fn beutel_plan(&self, p: &mut VecDeque<Tun>) -> bool {
+        for b in &self.beutel {
+            let was = Wirkung::Beutel(b.id);
+            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) || !self.karte.gut(b.ort) {
+                continue;
+            }
+            p.extend([Tun::Geh(b.ort), Tun::Tu(Haltung::Heben, 1.2, was)]);
+            return true;
+        }
+        false
+    }
+    pub(crate) fn beutel_auf(&mut self, id: u32, ort: Ort) {
+        let Some(k) = self.beutel.iter().position(|b| b.id == id) else { return };
+        let b = self.beutel.remove(k);
+        self.taler += b.taler;
+        self.melde(Was::Beute(b.taler), ort);
+    }
+    /// The band is gone, one way or the other. The village remembers how it went.
+    pub(crate) fn nach_dem_kampf(&mut self, gefallen: usize, gegenwehr: bool, beute: u16) {
+        self.geschichte.wehrlos = if gegenwehr || beute == 0 { 0 } else { self.geschichte.wehrlos + 1 };
+        if gefallen > 0 && beute == 0 {
+            self.geschichte.sieg = self.tag();
+        }
+        let mut zerbrochen = vec![];
+        for i in 0..self.leute.len() {
+            let m = &mut self.leute[i];
+            if std::mem::take(&mut m.gekaempft) && m.tot.is_none() && gefallen > 0 {
+                m.siege = m.siege.saturating_add(1);
+                zerbrochen.extend(m.arbeit);
+            }
+        }
+        // Shafts splinter: the smith has something to do again.
+        for turm in zerbrochen {
+            if self.zufall.zahl() < 0.3
+                && let Some(b) = self.bau_mut(turm).filter(|b| b.lager[Waffen] > 0)
+            {
+                b.lager[Waffen] -= 1;
+                self.verbrauche(Waffen, 1);
+            }
+        }
+        // A round for everybody on the next evening.
+        if gefallen > 1
+            && self.feier.is_none()
+            && let Some(b) = self.bauten.iter_mut().find(|b| b.lager[Bier] > 0)
+        {
+            b.lager[Bier] -= 1;
+            self.verbrauche(Bier, 1);
+            self.feste_feiern(crate::fest::Anlass::Sieg);
+        }
+    }
+
+    // The straw man
+
+    /// Where one stands before the straw man of a tower, and where he is.
+    pub fn strohmann(&self, turm: &crate::Bau) -> Option<[Ort; 2]> {
+        let s = self.hof(turm).into_iter().find(|s| s.was == crate::hof::Zeug::Strohmann)?;
+        Some([s.welt([0., 1.35]), s.ort])
+    }
+    /// In the afternoon, when nothing else is on, they poke at straw.
+    pub(crate) fn ueben(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if m.geuebt >= GEUEBT || m.uebung == self.tag() + 1 || !(14. ..17.).contains(&self.stunde()) || !self.bewaffnet(m) {
+            return false;
+        }
+        let Some([vor, puppe]) = self.turm_von(m).and_then(|b| self.strohmann(b)) else { return false };
+        if !self.frei_fuer(m.id, vor) || self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))) {
+            return false;
+        }
+        p.extend([Tun::Geh(vor), Tun::Schau(puppe)]);
+        for k in 0..7 {
+            p.extend([tu(Haltung::Schlag, HIEB), tu(Haltung::Stehen, if k == 3 { 2.2 } else { 0.7 })]);
+        }
+        p.push_back(Tun::Tu(Haltung::Stehen, 0.5, Wirkung::Uebung));
+        true
+    }
+
+    // The evening before
+
+    /// Whether the village can still get ready for tonight.
+    pub fn vorsorge_moeglich(&self) -> bool {
+        self.vorsorge.is_none() && self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0) && matches!(self.gehoertes().or(self.getuschel()).map(|g| &g.was), Some(crate::nacht::Klatsch::Raeuber(..)))
+    }
+    /// Who would take up a pitchfork: grown, whole, not a guard already, the strongest names first.
+    fn mutige(&self) -> Vec<u32> {
+        let mut v: Vec<_> = self.dorf().filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m) && m.fuhre == crate::leute::Fuhre::Hand && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)).map(|m| (m.siege == 0, m.id.wrapping_mul(7919) % 1009, m.id)).collect();
+        v.sort_unstable();
+        v.into_iter().map(|x| x.2).take(4).collect()
+    }
+    pub(crate) fn vorsorgen(&mut self, was: Vorsorge) -> bool {
+        if !self.vorsorge_moeglich() {
+            return false;
+        }
+        let morgen = self.tag() + 1;
+        match was {
+            Vorsorge::Mistgabeln => {
+                let ids = self.mutige();
+                if ids.len() < 2 {
+                    return false;
+                }
+                for m in self.leute.iter_mut().filter(|m| ids.contains(&m.id)) {
+                    m.miliz = morgen;
+                }
+                self.verschlafen.extend(ids.into_iter().map(|i| (i, morgen)));
+            }
+            Vorsorge::Burg => {
+                if !self.in_die_burg() {
+                    return false;
+                }
+            }
+            Vorsorge::Topfdeckel => {
+                if let Some(v) = &mut self.vorhaben {
+                    v.koepfe = v.koepfe.saturating_sub(2).max(2);
+                }
+                let alle: Vec<u32> = self.dorf().filter(|m| m.tauglich()).map(|m| m.id).collect();
+                self.verschlafen.extend(alle.into_iter().filter(|i| i % 2 == 0).map(|i| (i, morgen)));
+            }
+        }
+        self.vorsorge = Some(was);
+        true
+    }
+    /// Four pairs of hands, two ways each, the dearest first.
+    fn in_die_burg(&mut self) -> bool {
+        let burg = self.bauten[0].id;
+        let mut traeger = self.mutige();
+        traeger.truncate(4);
+        let mut wer = false;
+        for id in traeger {
+            let Some(i) = self.leute.iter().position(|m| m.id == id && m.traegt.is_none() && m.drin.is_none() && m.hand.is_none()) else { continue };
+            let mut m = std::mem::take(&mut self.leute[i]);
+            self.verwerfen(&mut m);
+            let mut p = VecDeque::new();
+            for _ in 0..2 {
+                let gut = self
+                    .bauten
+                    .iter()
+                    .filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Burg | Wachturm | Marktplatz))
+                    .flat_map(|b| b.lager.paare().map(move |(w, _)| (b, w)))
+                    .filter(|(_, w)| !matches!(w, Stamm | Stein | Brennholz | Bretter | Korn))
+                    .map(|(b, w)| (w.wert() * 100 - abstand(b.ort, m.ort) as i32, self.uebrig(b, w), b.id, b.tuer(), w))
+                    .filter(|x| x.1 > 0)
+                    .max_by_key(|x| (x.0, x.2));
+                let Some((_, n, bau, tuer, w)) = gut else { break };
+                let n = n.min(w.last());
+                let mut hin = VecDeque::new();
+                self.hole(&mut hin, Stelle::Bau(bau), tuer, w, n);
+                self.bringe(&mut hin, burg, w, n);
+                self.merke(&hin, 1);
+                p.extend(hin);
+            }
+            wer |= !p.is_empty();
+            m.plan = p;
+            self.leute[i] = m;
+        }
+        wer
+    }
+    /// The forks go back to the dung.
+    pub(crate) fn feierabend_miliz(&mut self) {
+        self.vorsorge = None;
+        for m in &mut self.leute {
+            m.miliz = 0;
+        }
+    }
+
+    // Stop, thief!
+
+    /// The shout of the lord: every guard who hears it runs. The thief hears it too.
+    pub(crate) fn haltet_ihn(&mut self, id: u32) -> bool {
+        let Some(d) = self.leute.iter().find(|m| m.id == id && self.ist_dieb(m)) else { return false };
+        let (ort, Rolle::Raeuber(b)) = (d.ort, d.rolle) else { return false };
+        if self.banden.iter().any(|x| x.id == b && (x.flieht || x.gefasst)) {
+            return false;
+        }
+        let wachen: Vec<u32> = self.leute.iter().filter(|m| self.ist_wache(m) && m.hoch <= 0. && abstand(m.ort, ort) < RUFWEITE).map(|m| m.id).collect();
+        self.greife_an(&wachen, id);
+        let Some(x) = self.banden.iter_mut().find(|x| x.id == b) else { return false };
+        x.flieht = true;
+        let start = x.start;
+        if let Some(i) = self.leute.iter().position(|m| m.id == id) {
+            let mut m = std::mem::take(&mut self.leute[i]);
+            self.verwerfen(&mut m);
+            m.plan.extend([tu(Haltung::Aufschrecken, 0.9), Tun::Renn(start), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+            // Scared off with empty hands he will try again soon.
+            if m.traegt.is_none() {
+                self.geschichte.letzter_dieb = self.geschichte.letzter_dieb.saturating_sub(2);
+            }
+            self.leute[i] = m;
+        }
+        true
+    }
+}

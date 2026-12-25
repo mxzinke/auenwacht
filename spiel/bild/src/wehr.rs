@@ -53,6 +53,10 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             _ => [aus.aussen + 2., aus.aussen - 2.],
         };
         aus.tief = 1.6;
+        // The ground before its door.
+        let (s, c) = (b.dreh + aus.aussen + PI).sin_cos();
+        let vor = [b.ort[0] + 2.1 * s, b.ort[1] + 2.1 * c];
+        aus.innen = [((welt.land.y(vor) - y) * 20.).round() / 20.; 2];
         return aus;
     }
     for (k, p) in [w.a, w.b].into_iter().enumerate() {
@@ -79,12 +83,53 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             aus.tief = aus.tief.max(soll - ist + 0.45);
         }
     }
+    for (k, x) in [-0.5, 0.5].into_iter().enumerate() {
+        aus.innen[k] = welt.land.y(b.welt([x * l, -1.2])) - y;
+    }
+    aus.durchlass = durchlass(welt, b, &aus, y);
+    if let Some([_, _, w]) = aus.durchlass {
+        aus.tief = aus.tief.max(1. - w);
+    }
     aus.tief = (aus.tief * 4.).ceil() / 4.;
     aus.luecke = welt.ring.aufgaenge.iter().find(|a| a.mauer == b.id).map(|a| {
         let (s, c) = b.dreh.sin_cos();
         (a.oben[0] - b.ort[0]) * c - (a.oben[1] - b.ort[1]) * s
     });
     aus
+}
+/// Where a brook runs under this piece: the middle and half the width of the opening, and its water, all as the piece is built.
+fn durchlass(welt: &Welt, b: &Bau, form: &Wehrbau, y: f32) -> Option<[f32; 3]> {
+    if b.art != Art::Mauer {
+        return None;
+    }
+    let l = form.laenge;
+    // A little beyond the ends: an arch over a joint belongs to both.
+    let schritt = 0.15;
+    let n = ((l / 2. + 2.) / schritt) as i32;
+    let nass: Vec<(f32, f32)> = (-n..=n)
+        .map(|i| i as f32 * schritt)
+        .filter_map(|x| [0., 0.6, -0.7].iter().filter_map(|&z| welt.land.bachspiegel(b.welt([x, z]))).min_by(f32::total_cmp).map(|w| (x, w)))
+        .collect();
+    // The stretch of water nearest to the middle of the piece.
+    let mitte = nass.iter().map(|p| p.0).min_by(|a, b| a.abs().total_cmp(&b.abs()))?;
+    let k = nass.iter().position(|p| p.0 == mitte)?;
+    let (mut u, mut o) = (k, k);
+    while u > 0 && nass[u].0 - nass[u - 1].0 < schritt * 1.6 {
+        u -= 1;
+    }
+    while o + 1 < nass.len() && nass[o + 1].0 - nass[o].0 < schritt * 1.6 {
+        o += 1;
+    }
+    let (von, bis) = (nass[u].0 - 0.05, nass[o].0 + 0.05);
+    // Where it runs along the wall instead of across, one arch in the middle has to do.
+    let halb = ((bis - von) * 0.5).clamp(0.6, 1.8);
+    let m = (von + bis) * 0.5;
+    if m - halb > l * 0.5 - 0.1 || m + halb < 0.1 - l * 0.5 {
+        return None;
+    }
+    let hoch = nass[u..=o].iter().map(|p| p.1).sum::<f32>() / (o - u + 1) as f32 - y;
+    let t = (m / l + 0.5).clamp(0., 1.);
+    Some([m, halb, hoch - form.grund[0] * (1. - t) - form.grund[1] * t].map(|x| (x * 20.).round() / 20.))
 }
 /// Changes whenever a shape has to be cut anew.
 pub fn stempel(welt: &Welt) -> u64 {
@@ -108,6 +153,7 @@ pub fn schluessel(b: &Wehrbau, steht: Option<u8>) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     let r = |x: f32| (x * 100.).round() as i32;
     (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), r(b.aussen), b.luecke.map(r)).hash(&mut h);
+    (b.durchlass.map(|d| d.map(r)), b.innen.map(|x| (x * 10.).round() as i32)).hash(&mut h);
     h.finish() | 1
 }
 /// How much of a finished piece is left after what it has been through.
@@ -165,13 +211,16 @@ pub struct Belagerung {
     /// The ladder on a shoulder a moment ago.
     getragen: Option<Transform3D>,
     schwung: f32,
+    /// The crack in each battered gate, and how far it has run.
+    risse: HashMap<u32, (Gd<Decal>, usize)>,
+    rissbilder: Vec<Gd<ImageTexture>>,
 }
 impl Belagerung {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Wehr");
         eltern.add_child(&wurzel);
-        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), rammen: HashMap::new(), liegende: HashMap::new(), getragen: None, schwung: 0. }
+        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), rammen: HashMap::new(), liegende: HashMap::new(), getragen: None, schwung: 0., risse: HashMap::new(), rissbilder: vec![] }
     }
     fn stelle(&mut self, form: u32, stoffe: &Stoffe, t: Transform3D, weit: f32) -> Gd<MeshInstance3D> {
         let mesh = self.formen.entry(form).or_insert_with(|| {
@@ -190,6 +239,41 @@ impl Belagerung {
         sicht(&m, 0., weit);
         self.wurzel.add_child(&m);
         m
+    }
+    /// Every blow drives the crack further through the leaves, until they give way.
+    fn risse(&mut self, welt: &Welt) {
+        let reisst = |b: &Bau| b.wehr.as_ref().filter(|w| b.art == Art::Tor && !w.bruch && w.schaden > 0.02).map(|w| ((w.schaden * RISSE as f32) as usize).min(RISSE - 1));
+        self.risse.retain(|id, r| {
+            let da = welt.bau(*id).and_then(reisst).is_some();
+            if !da {
+                r.0.queue_free();
+            }
+            da
+        });
+        for b in &welt.bauten {
+            let Some(n) = reisst(b) else { continue };
+            if self.rissbilder.is_empty() {
+                self.rissbilder = (0..RISSE).map(riss).collect();
+            }
+            let bild = &self.rissbilder[n];
+            let r = self.risse.entry(b.id).or_insert_with(|| {
+                let mut d = Decal::new_alloc();
+                // Thin enough to reach the leaves only, not the grating and not the ram.
+                d.set_size(Vector3::new(2.7, 0.5, 2.7));
+                d.set_upper_fade(0.);
+                d.set_lower_fade(0.);
+                let z = if b.steht_als() > 0 { -0.3 } else { 0.06 };
+                let o = b.welt([0., z]);
+                let auf = Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2);
+                d.set_transform(Transform3D::new(auf, Vector3::new(o[0], fuss(welt, b) + 1.2, o[1])));
+                self.wurzel.add_child(&d);
+                (d, RISSE)
+            });
+            if r.1 != n {
+                r.0.set_texture(decal::DecalTexture::ALBEDO, bild);
+                r.1 = n;
+            }
+        }
     }
     /// How far the trunk has swung, -1 drawn back, 1 at the gate.
     pub fn schwung(&self) -> f32 {
@@ -218,6 +302,7 @@ impl Belagerung {
         if let Some(t) = traeger[1] {
             soll.insert(2 << 32, (36, balken(t), 130.));
         }
+        self.risse(welt);
         // What was knocked out of a wall lies there until it is mended.
         for b in &welt.bauten {
             if !b.wehr.as_ref().is_some_and(|w| w.bruch || w.schaden > 0.45) {
@@ -369,4 +454,60 @@ pub fn schwung(seit: f32) -> f32 {
         let u = (t - 0.62) / 0.38;
         1. - u * u * (3. - 2. * u)
     }
+}
+const RISSE: usize = 8;
+/// The crack after so many of the blows: down the grain it runs far, across the planks only in jumps.
+fn riss(stufe: usize) -> Gd<ImageTexture> {
+    const N: usize = 256;
+    let weit = (stufe as f32 + 1.) / RISSE as f32;
+    let mut los = 7u32;
+    let mut z = |a: f32, b: f32| {
+        los = los.wrapping_mul(1664525).wrapping_add(1013904223);
+        a + (b - a) * (los >> 8) as f32 / 16777216.
+    };
+    // Points on the picture from -1 to 1, each with the width there. The ram hits a little below the middle.
+    let mut striche: Vec<[f32; 5]> = vec![];
+    for k in 0..13 {
+        let hoch = if k % 2 == 0 { 1. } else { -1. };
+        let (mut x, mut y) = (z(-0.13, 0.13), 0.22 + z(-0.09, 0.09));
+        let lang = z(0.35, 1.) * if hoch > 0. { 1. } else { 0.7 };
+        let ab = k as f32 / 13. * 0.75;
+        // Later cracks start later.
+        let reicht = ((weit - ab) / (1. - ab)).clamp(0., 1.) * lang;
+        let mut weg = 0.;
+        while weg < reicht {
+            let s = z(0.05, 0.12).min(reicht - weg + 0.005);
+            let quer = if z(0., 1.) < 0.3 { z(-0.13, 0.13) } else { z(-0.018, 0.018) };
+            let (nx, ny) = (x + quer, y - hoch * s);
+            let dick = (0.005 + 0.024 * weit) * (1. - weg / (reicht + 0.02));
+            striche.push([x, y, nx, ny, dick]);
+            (x, y, weg) = (nx, ny, weg + s);
+        }
+    }
+    let mut d = PackedByteArray::new();
+    d.resize(N * N * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = (((i % N) as f32 + 0.5) / N as f32 * 2. - 1., ((i / N) as f32 + 0.5) / N as f32 * 2. - 1.);
+        let faser = (x * 210. + 3. * (y * 9.).sin()).sin() * 0.5 + (x * 97.).sin() * 0.5;
+        let mut nah = 9f32;
+        for [ax, ay, bx, by, dick] in &striche {
+            let (vx, vy) = (bx - ax, by - ay);
+            let t = (((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy).max(1e-6)).clamp(0., 1.);
+            nah = nah.min((x - ax - vx * t).hypot(y - ay - vy * t) - dick);
+        }
+        // Where the trunk hits, the wood is crushed and pale.
+        let delle = (1. - (x / 0.17).hypot((y - 0.22) / 0.2) + 0.22 * faser).clamp(0., 1.) * (0.3 + 0.7 * weit);
+        let kern = (1. - nah / 0.006).clamp(0., 1.);
+        let splitter = (1. - (nah - 0.004) / (0.02 + 0.018 * weit + 0.012 * faser).max(0.004)).clamp(0., 1.);
+        let hell = [208., 152., 92.];
+        let dunkel = [24., 14., 9.];
+        let a = kern.max(splitter * 0.85).max(delle * 0.8);
+        for c in 0..3 {
+            p[c] = (hell[c] * (0.86 + 0.14 * faser) * (1. - 0.35 * delle) * (1. - kern) + dunkel[c] * kern) as u8;
+        }
+        p[3] = (a * 255.) as u8;
+    }
+    let mut b = Image::create_from_data(N as i32, N as i32, false, image::Format::RGBA8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap()
 }

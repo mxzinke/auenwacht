@@ -339,7 +339,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
     w.tafel(0.705, Eisen, METALL * 0.29, m + Y * 0.368 + Z * 0.112, X * 0.793, Y * 0.39);
     w.brett(0.547, EICHE, m + V(-1.264, -0.175, 0.428), m + V(1.264, -0.175, 0.428), 0.176);
     if !w.nah {
-        w.block(0.753, Ziegel, ROT, m + Y * 0.86 + Z * 0.113, V(1.982, 0.305, 0.39));
+        w.block(0.753, Erde, ROT * 1.25, m + Y * 0.86 + Z * 0.113, V(1.982, 0.305, 0.39));
     } else {
         for i in 0..14 {
             let punkt = |i: f32, r: f32| {
@@ -349,7 +349,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
             let a = punkt(i as f32, 0.801);
             let b = punkt(i as f32 + 1., 0.801);
             w.flaeche(0.715, Eisen, METALL * 0.229, &[m + Z * 0.126, a, b]);
-            w.balken(0.753, Ziegel, ROT * (1. + 0.122 * (i as f32 * 4.).sin()), punkt(i as f32, 0.953), punkt(i as f32 + 1., 0.953), 0.32, 0.393);
+            w.balken(0.753, Erde, ROT * (1.25 + 0.15 * (i as f32 * 4.).sin()), punkt(i as f32, 0.953), punkt(i as f32 + 1., 0.953), 0.32, 0.393);
             if w.nah {
                 for j in 0..3 {
                     let p = punkt(i as f32 + 0.271 + j as f32 * 0.217, 1.129);

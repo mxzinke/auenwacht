@@ -137,10 +137,39 @@ impl Rohform {
                 (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
                 neu
             }
-            _ => zimmerei::baue(zart(art).unwrap(), saat * 7919 + art as u64),
+            _ => {
+                let (art, los) = (zart(art).unwrap(), saat % 8 * 7919 + art as u64);
+                if matches!(art, zimmerei::Art::Acker | zimmerei::Art::Weide) {
+                    return Self::aus(zimmerei::baue_ohne(art, los, (saat >> 8) as u32), weg);
+                }
+                let mut bau = zimmerei::baue(art, los);
+                bau.schmiege(schmal(saat >> 8));
+                bau
+            }
         };
         let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
         Self { hoehen, ..Self::aus(bau, weg) }
+    }
+    /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
+    fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
+        let mut bau = zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne);
+        let null = boden(welt, b.art, b.ort, b.dreh);
+        let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
+        let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
+            vec![([-3.514, -4.044], [2., 2.75], [[-1.5, -2.2], [1.5, -2.2], [-1.5, 2.2], [1.5, 2.2]].map(|d| y([d[0] - 3.514, d[1] - 4.044])).into_iter().fold(f32::MAX, f32::min)), ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583]))]
+        } else {
+            vec![([3.347, 2.473], [1.2, 1.2], y([3.347, 2.473]))]
+        };
+        let hub = |x: f32, z: f32| starr.iter().find(|(m, r, _)| (x - m[0]).abs() < r[0] && (z - m[1]).abs() < r[1]).map_or_else(|| y([x, z]), |s| s.2);
+        for n in bau.nah.iter_mut().chain(&mut bau.fern) {
+            for p in &mut n.ort {
+                p[1] += hub(p[0], p[2]);
+            }
+        }
+        for p in &mut bau.plaetze {
+            p.ort[1] += hub(p.ort[0], p.ort[2]);
+        }
+        Self::aus(bau, None)
     }
     fn aus(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>) -> Self {
         let v = |a: [f32; 3]| Vector3::from_array(a);
@@ -180,6 +209,31 @@ pub struct Haeuser {
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
+    /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
+    eng: (u64, HashMap<u32, u64>),
+    /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
+    haenge: ((u32, usize), HashMap<u32, u64>),
+}
+/// Overhangs of a roof in steps of ten centimetres, one byte for each side, 0 where nothing limits it.
+fn packe(u: [f32; 4]) -> u64 {
+    u.iter().enumerate().map(|(k, x)| ((x * 10.).floor() as u64 + 1) << (8 * k)).sum()
+}
+fn schmal(p: u64) -> [Option<f32>; 4] {
+    [0, 1, 2, 3].map(|k| (p >> (8 * k)) & 255).map(|x| (x > 0).then(|| (x - 1) as f32 / 10.))
+}
+/// How the ground lies along a fence, 0 if it is level.
+fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
+    use std::hash::Hasher;
+    let [x, z] = b.art.plan().mass.map(|m| m / 2.);
+    let null = boden(welt, b.art, b.ort, b.dreh);
+    let punkte = (-4..=4).flat_map(|k| [[-x, z * k as f32 / 4.], [x, z * k as f32 / 4.], [x * k as f32 / 4., -z], [x * k as f32 / 4., z]]);
+    let h: Vec<i32> = punkte.map(|p| ((welt.land.y(b.welt(p)) - null) * 20.).round() as i32).collect();
+    if h.iter().all(|h| h.abs() < 2) {
+        return 0;
+    }
+    let mut s = std::hash::DefaultHasher::new();
+    h.iter().for_each(|h| s.write_i32(*h));
+    s.finish() | 1 << 63
 }
 // Low windows cast their long pools into the same map, including the mullions.
 fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Vec<u8> {
@@ -248,20 +302,9 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
     })
 }
-/// The ground under a house: high enough that no grass grows through the floor.
+/// The ground under a house.
 pub fn boden(welt: &Welt, art: Art, ort: [f32; 2], dreh: f32) -> f32 {
-    if art == Art::Fischer {
-        return 0.5;
-    }
-    let m = art.plan().mass;
-    let (s, c) = dreh.sin_cos();
-    let (mut tief, mut hoch) = (f32::MAX, f32::MIN);
-    for (x, z) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.)] {
-        let (x, z) = (x * m[0], z * m[1]);
-        let y = welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
-        (tief, hoch) = (tief.min(y), hoch.max(y));
-    }
-    hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+    welt.land.boden_unter(art, ort, dreh)
 }
 impl Haus {
     /// Ladder and places in the valley: foot, eaves, and the knees of the roofer with the way they face.
@@ -331,7 +374,7 @@ impl Haeuser {
         r.set_shader(&load::<Shader>("res://shader/rauch.gdshader"));
         let mut schneestoff = ShaderMaterial::new_gd();
         schneestoff.set_shader(&load::<Shader>("res://shader/schneesaum.gdshader"));
-        r.set_shader_parameter("wolke", &wolke().to_variant());
+        r.set_shader_parameter("rausch", &rausch().to_variant());
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -352,11 +395,14 @@ impl Haeuser {
             takt: 0.,
             maler: (None, false),
             wehr: Default::default(),
+            eng: Default::default(),
+            haenge: Default::default(),
         }
     }
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
+    /// Above the lowest byte the seed carries how far its roof may reach, see `packe`, or the stretches of fence a field leaves out.
     fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
-        let saat = if art == Art::Burg { saat } else { saat % 8 };
+        let saat = if art == Art::Burg { saat } else { saat % 8 + (saat >> 8 << 8) };
         let k = (art, saat);
         if let Some(f) = self.formen.get(&k) {
             return Some(f.clone());
@@ -456,11 +502,25 @@ impl Haeuser {
             });
             self.wehr = (stempel, karte.collect());
         }
+        // Whoever gets a close neighbour shortens the roof on that side.
+        let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64);
+        if self.eng.0 != orte {
+            let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
+            self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
+        }
+        let gelaende = (welt.land.gestalt, welt.bauten.len());
+        if self.haenge.0 != gelaende {
+            let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
+            self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
+        }
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
-            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
+            let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { eng }, |g| g.1);
+            let schraeg = self.haenge.1.get(&b.id).map(|h| h ^ eng);
+            let stufe = schraeg.unwrap_or(stufe);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
             if !passt && !alles && (landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
                 continue;
@@ -488,7 +548,8 @@ impl Haeuser {
                             Some(self.zusammen(roh, netze))
                         }
                     }
-                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }, alles),
+                    None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b, (eng >> 8) as u32))),
+                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat % 8 + eng }, alles),
                 };
                 let Some(f) = form else { continue };
                 let _p = landschaft::profil::teil("Haus aufstellen");
@@ -507,6 +568,9 @@ impl Haeuser {
                     m.set_mesh(mesh);
                     m.set_cast_shadows_setting(wurf);
                     sicht(&m, von, bis);
+                    if !b.art.burgteil() {
+                        m.set_instance_shader_parameter("brand_eigen", &brand(b.an.unwrap_or(b.id)).to_variant());
+                    }
                     k.add_child(&m);
                     teile.push(m);
                 }
@@ -518,7 +582,7 @@ impl Haeuser {
                         let mut m = MeshInstance3D::new_alloc();
                         m.set_mesh(mesh);
                         m.set_position(*ort);
-                        sicht(&m, 0., 190.);
+                        sicht(&m, 0., 260.);
                         k.add_child(&m);
                         teile.push(m.clone());
                         (m, *achse)
@@ -541,7 +605,7 @@ impl Haeuser {
                 let weg = f.weg.as_ref().map(|mesh| {
                     let mut m = MeshInstance3D::new_alloc();
                     m.set_mesh(mesh);
-                    sicht(&m, 0., 190.);
+                    sicht(&m, 0., 260.);
                     k.add_child(&m);
                     m
                 });
@@ -576,7 +640,7 @@ impl Haeuser {
                             let mut m = MeshInstance3D::new_alloc();
                             m.set_mesh(mesh);
                             m.set_position(*ort);
-                            sicht(&m, 0., 190.);
+                            sicht(&m, 0., 260.);
                             k.add_child(&m);
                             alt.push(m);
                         }
@@ -686,6 +750,15 @@ impl Haeuser {
                         m.set_transform(t);
                     }
                 }
+            } else if b.art == Art::Weide && !h.raeder.is_empty() {
+                // Shut, or the sheep would be gone. It swings in before whoever comes.
+                let tor = b.welt([0., b.art.plan().mass[1] / 2.]);
+                let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
+                h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);
+                let t = h.auf * h.auf * (3. - 2. * h.auf);
+                for ((m, _), s) in h.raeder.iter_mut().zip([1., -1.]) {
+                    m.set_rotation(Vector3::new(0., s * 1.5 * t, 0.));
+                }
             } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
@@ -719,7 +792,7 @@ impl Haeuser {
                 let qualmt = qualmt
                     && kamera.as_ref().is_some_and(|k| {
                         let p = r.get_global_position();
-                        p.distance_squared_to(k.get_global_position()) < 110. * 110. && (k.is_position_in_frustum(p) || k.is_position_in_frustum(p + Vector3::UP * 4.))
+                        p.distance_squared_to(k.get_global_position()) < 150. * 150. && (k.is_position_in_frustum(p) || k.is_position_in_frustum(p + Vector3::UP * 4.))
                     });
                 if r.is_emitting() != qualmt {
                     r.set_emitting(qualmt);
@@ -759,7 +832,7 @@ impl Haeuser {
     }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
-        r.set_amount(22);
+        r.set_amount(36);
         r.set_use_fixed_seed(true);
         r.set_seed(p[0].to_bits() ^ p[2].to_bits());
         r.set_visibility_aabb(Aabb::new(Vector3::new(-10., -1., -10.), Vector3::new(20., 12., 20.)));
@@ -776,7 +849,7 @@ impl Haeuser {
         m.set_param_min(particle_process_material::Parameter::SCALE, 0.7);
         m.set_param_max(particle_process_material::Parameter::SCALE, 1.2);
         let mut wuchs = Curve::new_gd();
-        wuchs.add_point(Vector2::new(0., 0.22));
+        wuchs.add_point(Vector2::new(0., 0.26));
         wuchs.add_point(Vector2::new(1., 1.));
         let mut wt = CurveTexture::new_gd();
         wt.set_curve(&wuchs);
@@ -791,13 +864,13 @@ impl Haeuser {
         m.set_color_ramp(&gt);
         r.set_process_material(&m);
         let mut q = QuadMesh::new_gd();
-        q.set_size(Vector2::new(1.7, 1.7));
+        q.set_size(Vector2::new(2.3, 2.3));
         q.set_material(&self.rauchstoff);
         r.set_draw_pass_mesh(0, &q);
         r.set_position(Vector3::new(p[0], p[1], p[2]));
         r.set_emitting(false);
         r.set_cast_shadows_setting(Wurf::OFF);
-        sicht(&r, 0., 110.);
+        sicht(&r, 0., 150.);
         k.add_child(&r);
         r
     }
@@ -826,7 +899,19 @@ impl Haeuser {
             self.vorschau = Some((art, k, m));
         }
         let (_, k, m) = self.vorschau.as_mut().unwrap();
-        k.set_transform(lage(ort, boden(welt, art, ort, dreh), dreh));
+        let null = boden(welt, art, ort, dreh);
+        k.set_transform(lage(ort, null, dreh));
+        // Its fence already goes up and down with the ground.
+        let mass = if matches!(art, Art::Acker | Art::Weide) { art.plan().mass } else { [0.; 2] };
+        if mass[0] > 0. {
+            let (s, c) = dreh.sin_cos();
+            let hoch = |i: usize| {
+                let (x, z) = (mass[0] * ((i % 9) as f32 / 8. - 0.5), mass[1] * ((i / 9) as f32 / 8. - 0.5));
+                welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]) - null
+            };
+            m.set_shader_parameter("hoehe", &PackedFloat32Array::from_iter((0..81).map(hoch)).to_variant());
+        }
+        m.set_shader_parameter("mass", &Vector2::new(mass[0], mass[1]).to_variant());
         let c = if gut { Color::from_rgba(0.55, 0.85, 0.42, 0.5) } else { Color::from_rgba(0.9, 0.25, 0.16, 0.5) };
         m.set_shader_parameter("farbe", &c.to_variant());
     }
@@ -849,14 +934,54 @@ fn schnitt(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>, gemeinsam: bool) ->
         .collect()
 }
 /// A soft puff.
+/// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.
+fn brand(id: u32) -> Vector3 {
+    const TON: [[f32; 3]; 7] = [[1., 1., 1.], [1.22, 1.75, 1.25], [0.72, 0.74, 0.95], [1.08, 1.32, 1.], [0.86, 1.72, 1.65], [1.2, 0.84, 0.72], [0.74, 1.32, 1.3]];
+    let los = id.wrapping_mul(2654435761) >> 16;
+    let hell = 1.02 + (los >> 3 & 15) as f32 * 0.01;
+    // Every third number is next door, so neighbours differ.
+    Vector3::from_array(TON[(id as usize * 3 + (los & 1) as usize) % TON.len()]) * hell
+}
+/// Clouds that repeat after one, from 0 to 1.
+fn schlieren(x: f32, y: f32) -> f32 {
+    let wuerfel = |i: i32, j: i32, n: i32| {
+        let h = (i.rem_euclid(n) as u32).wrapping_mul(0x9e37_79b1) ^ (j.rem_euclid(n) as u32).wrapping_mul(0x85eb_ca77) ^ (n as u32).wrapping_mul(0xc2b2_ae3d);
+        let h = (h ^ h >> 15).wrapping_mul(0x2c1b_3c6d);
+        ((h ^ h >> 13) & 0xffff) as f32 / 65535.
+    };
+    let mut summe = 0.;
+    for (n, k) in [(4, 0.5), (8, 0.27), (16, 0.15), (32, 0.08)] {
+        let (u, v) = (x * n as f32, y * n as f32);
+        let (i, j) = (u.floor(), v.floor());
+        let [a, b] = [u - i, v - j].map(|t| t * t * (3. - 2. * t));
+        let w = |di, dj| wuerfel(i as i32 + di, j as i32 + dj, n);
+        summe += k * ((w(0, 0) * (1. - a) + w(1, 0) * a) * (1. - b) + (w(0, 1) * (1. - a) + w(1, 1) * a) * b);
+    }
+    ((summe - 0.5) * 1.55 + 0.5).clamp(0., 1.)
+}
+/// What smoke, steam and flour are torn apart with.
+pub fn rausch() -> Gd<ImageTexture> {
+    let n = 128;
+    let mut d = PackedByteArray::new();
+    d.resize(n * n);
+    for (i, p) in d.as_mut_slice().iter_mut().enumerate() {
+        *p = (255. * schlieren((i % n) as f32 / n as f32, (i / n) as f32 / n as f32)) as u8;
+    }
+    let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::L8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap()
+}
 pub fn wolke() -> Gd<ImageTexture> {
     let n = 64;
     let mut d = PackedByteArray::new();
     d.resize(n * n * 4);
     for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
         let (x, y) = ((i % n) as f32 / 31.5 - 1., (i / n) as f32 / 31.5 - 1.);
-        let r = x.hypot(y) + 0.13 * (x * 7. + 1.).sin() * (y * 6. + 2.).cos();
-        let a = (1. - r).clamp(0., 1.);
+        // Torn at the rim and thin in places: a puff, not a ball.
+        let grob = schlieren(x * 0.22 + 0.3, y * 0.22 + 0.6);
+        let fein = schlieren(x * 0.5 + 0.1 + 0.3 * grob, y * 0.5);
+        let a = (1.25 - 1.1 * x.hypot(y) - 1.1 * (grob - 0.5)).clamp(0., 1.) * (1. - x.hypot(y).powi(6)).max(0.);
+        let a = ((a * (0.35 + 1.3 * fein) - 0.12) / 0.88).clamp(0., 1.);
         p.copy_from_slice(&[255, 255, 255, (255. * a * a * (3. - 2. * a)) as u8]);
     }
     let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::RGBA8, &d).unwrap();
@@ -900,6 +1025,11 @@ pub fn vergiss() {
     GERAETE.with(|g| g.borrow_mut().clear());
 }
 /// The shapes of tools and goods by name, with a basket for what is missing.
+/// More shapes to be carried, made on the spot.
+pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
+    geraet("korb");
+    GERAETE.with(|g| g.borrow_mut().extend(neu.into_iter().map(|(n, m)| (n.to_string(), m.upcast()))));
+}
 pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
     GERAETE.with(|g| {
         let mut g = g.borrow_mut();
@@ -950,7 +1080,7 @@ impl Waren {
                 }
                 let mut k = MultiMeshInstance3D::new_alloc();
                 k.set_multimesh(&mm);
-                sicht(&k, 0., 160.);
+                sicht(&k, 0., 240.);
                 wurzel.add_child(&k);
                 mm
             })
@@ -1030,6 +1160,10 @@ impl Waren {
                     }
                     None => boden,
                 };
+                if plaetze.is_empty() && b.art == Art::Keller && b.fertig() {
+                    // It has gone down the stairs, that is what a cellar is for.
+                    continue;
+                }
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
@@ -1043,6 +1177,10 @@ impl Waren {
                     if b.art == Art::Burg {
                         // Inside the wall, beside the way from the gate.
                         p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
+                    }
+                    if w == Ware::Stamm && b.wehr.is_none() && b.art != Art::Burg {
+                        // Longer than its place: past the corner is room, over the boards is none.
+                        p[0] += 0.6 * b.reihe();
                     }
                     plaetze.push((p, 0.));
                     stelle += 1;
@@ -1106,7 +1244,7 @@ impl Waren {
         if let Some((ort, w, n)) = auftrag {
             let dreh = welt.bauten[0].dreh;
             for k in 0..n.div_ceil(6) {
-                let x = (k as f32 % 3. - 1.) * 1.5;
+                let x = (k as f32 % 3. - 1.) * if w == Ware::Stamm { 2.7 } else { 1.5 };
                 let o = [ort[0] + x * dreh.cos() - (k / 3) as f32 * 1.4 * dreh.sin(), ort[1] - x * dreh.sin() - (k / 3) as f32 * 1.4 * dreh.cos()];
                 for i in 0..(n - 6 * k).min(6) {
                     orte[w as usize].push((lage(o, welt.land.y(o), dreh) * in_reihe(w, i), true));
@@ -1244,13 +1382,14 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
             } else {
                 (2, 0)
             };
-            (0., 0.14 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
+            // Modelled for the shoulder: along z and held behind its middle. In a pile it lies across, like the boards.
+            (-0.29, 0.26 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
         _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
     };
-    let dreh = Basis::from_axis_angle(Vector3::UP, schief);
+    let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });
     // The fish basket hangs by its handle, not by its middle.
     let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
     Transform3D::new(dreh, Vector3::new(x, y, z) - griff)

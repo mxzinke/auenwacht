@@ -35,6 +35,10 @@ impl Bau {
     pub fn werk(&self) -> Option<(Ort, Ort)> {
         self.art.werkplatz().map(|(o, z)| (self.welt(o), self.welt(z)))
     }
+    /// In front of the oven's mouth, a peel's length away.
+    pub fn backofen(&self) -> Option<(Ort, Ort)> {
+        (self.art == Backstube).then(|| (self.welt([0.26, 3.2]), self.welt([0.26, 1.4])))
+    }
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
         let (q, z) = match (self.art, w) {
@@ -154,7 +158,8 @@ impl Welt {
         if b.liegt() {
             return self.zerlege(m, i, p);
         }
-        let dauer = (dauer - b.muehe() - 1.).max(7.);
+        // Cutting it up and the steps along it belong to the same piece of work.
+        let dauer = (dauer - b.muehe() - 7.).max(6.);
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
         let frei = self.umkreis(m.id, o, 0.95);
         // Walls on all sides, as on a plot between houses: then it comes down piece by piece.
@@ -194,9 +199,12 @@ impl Welt {
         let seite = [1., -1.].into_iter().find(|&q| gut(q));
         let schon = b.muehe() - b.arbeit;
         let Some(seite) = seite else {
-            // Wedged in between houses: then all of it from the butt, where he felled it.
-            p.push_back(Tun::Geh(neben(-0.95, 0.)));
-            p.push_back(Tun::Schau(b.ort));
+            // Wedged in between houses: then all of it from one place beside it, or from the butt, where he felled it.
+            let mitte = b.absprung() + b.stamm().max(1) as f32 * LANG / 2.;
+            let frei = |&(r, q): &(f32, f32)| self.karte.frei(neben(r, q)) && self.frei_fuer(m.id, neben(r, q));
+            let (r, q) = [0., 0.7, -0.7, 1.4, -1.4].iter().flat_map(|&d| [(mitte + d, 1.05), (mitte + d, -1.05)]).find(frei).unwrap_or((-0.95, 0.));
+            p.push_back(Tun::Geh(neben(r, q)));
+            p.push_back(Tun::Schau(if q == 0. { b.ort } else { neben(r, 0.) }));
             p.push_back(Tun::Tu(Haltung::Hacken, 99., Wirkung::Entasten(i as u32, b.hiebe().len() as u8 - 1)));
             return;
         };
@@ -224,13 +232,13 @@ impl Welt {
         }
         self.mache(Stamm, n);
         // On a plot the trunk stays where it is wanted.
-        let platz = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(b.ort, 1.3)).map(|h| (h.id, h.fehlt(Stamm).saturating_sub(self.kommt(h.id, Stamm)).min(n)));
-        if let Some((id, k)) = platz {
-            let h = self.bau_mut(id).unwrap();
-            h.lager[Stamm] += k;
-            (0..k).for_each(|_| h.stapelt(b.form + 1));
-        }
-        for j in platz.map_or(0, |p| p.1)..n {
+        for j in 0..n {
+            let hier = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(b.stueck(j), 1.3) && h.fehlt(Stamm) > self.kommt(h.id, Stamm)).map(|h| h.id);
+            if let Some(h) = hier.and_then(|id| self.bau_mut(id)) {
+                h.lager[Stamm] += 1;
+                h.stapelt(b.form + 1);
+                continue;
+            }
             // One on whom a house stands by now would never be fetched.
             let ort = Some(b.stueck(j)).filter(|&o| self.karte.frei(o)).unwrap_or(b.stueck(0));
             self.lege_hin(ort, Stamm, 1);

@@ -28,6 +28,11 @@ fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
     fuss.y = h.lage.origin.y - 0.04;
     Some([fuss, h.lage * Vector3::new(x, p[1], p[2] + 0.3), h.lage * Vector3::new(x, p[1], p[2] - 0.75)])
 }
+/// The handle of the nearest door.
+pub fn klinke(haeuser: &crate::haeuser::Haeuser, ort: regeln::Ort) -> Option<Vector3> {
+    let griffe = haeuser.alle.values().filter_map(|h| h.plan.bau.blatt.map(|(p, breit, hoch)| h.lage * Vector3::new(p[0] + breit * 0.5 - 0.12, p[1] + hoch * 0.5, p[2] + 0.14)));
+    griffe.map(|k| (regeln::abstand([k.x, k.z], ort), k)).filter(|k| k.0 < 6.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|k| k.1)
+}
 /// How high the step before a door is, for whoever stands on it.
 pub fn stufe(welt: &regeln::Welt, haeuser: &crate::haeuser::Haeuser, ort: regeln::Ort) -> Option<f32> {
     welt.bauten.iter().filter(|b| b.wehr.is_none() && regeln::abstand(b.ort, ort) < 14.).filter_map(|b| haeuser.alle.get(&b.id)).find_map(|h| {

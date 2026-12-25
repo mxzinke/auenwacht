@@ -29,14 +29,14 @@ fn es_friert_vom_ufer_her_und_taut_wieder() {
     }
     for saat in 0..3 {
         let w = Welt::neu(saat);
-        let see: Vec<_> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0.).collect();
+        let see: Vec<_> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0. && !w.land.am_bach(*p, 0.5)).collect();
         let offen = |d: f32| see.iter().filter(|p| d <= w.land.eisverzug(**p)).count() as f32 / see.len() as f32;
         println!("Tal {saat}: offen {:?}", [12.4, 12.9, 13.4, 14.4, 15.].map(|t| (offen(dick(t)) * 100.) as u32));
         assert!(offen(dick(12.4)) > 0.25 && offen(dick(13.4)) > offen(dick(14.4)), "Tal {saat}");
         assert!((0.005..0.12).contains(&offen(dick(15.))), "Tal {saat}: am kältesten Tag {} offen", offen(dick(15.)));
     }
 }
-fn winter(saat: u64) -> (usize, usize, usize, usize) {
+fn winter(saat: u64) -> (usize, usize, usize, bool) {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
     let mut s = spieler::Suche::default();
@@ -47,7 +47,7 @@ fn winter(saat: u64) -> (usize, usize, usize, usize) {
         }
     }
     w.zeit = am(11.7);
-    let (mut kinder, mut stuerze, mut loecher, mut draussen) = (std::collections::BTreeSet::new(), 0, 0, 0);
+    let (mut kinder, mut stuerze, mut loecher) = (std::collections::BTreeSet::new(), 0, 0);
     let mut zwilling: Option<Welt> = None;
     let mut geprueft = 0;
     while w.zeit < am(17.4) {
@@ -63,7 +63,6 @@ fn winter(saat: u64) -> (usize, usize, usize, usize) {
         loecher = loecher.max(w.bauten.iter().flat_map(|b| b.loch).filter(|l| *l == w.tag() + 1).count());
         assert!(loecher == vorher || w.eis.dick >= TRAEGT);
         for m in w.leute.iter().filter(|m| w.auf_dem_eis(m)) {
-            draussen += 1;
             let d = w.eisdicke(m.ort);
             // The very first step off the bank and the last one onto it.
             assert!(d >= TRAEGT - 2., "Saat {saat} Tag {:.2}: {} auf {d:.1} cm, {:?} {:?}", w.zeit / TAG as f64, m.name, m.ort, m.plan);
@@ -71,7 +70,8 @@ fn winter(saat: u64) -> (usize, usize, usize, usize) {
                 kinder.insert(m.id);
             }
             stuerze += (m.haltung == Haltung::Hinfallen && m.seit < 1.) as usize;
-            if zwilling.is_none() && m.haltung == Haltung::Schlittern && geprueft < 2 {
+            // Not in the second of the comparison: the two have to walk some of the way side by side.
+            if zwilling.is_none() && m.haltung == Haltung::Schlittern && geprueft < 2 && takt % 1200 != 0 {
                 zwilling = Some(Welt::laden(&w.speichern()).unwrap());
                 geprueft += 1;
             }
@@ -85,14 +85,17 @@ fn winter(saat: u64) -> (usize, usize, usize, usize) {
             assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) || w.auf_dem_eis(m)), "Saat {saat}: jemand ist noch draußen, obwohl das Eis weg ist");
         }
     }
-    (kinder.len(), stuerze, loecher, draussen)
+    // Where the brook runs in the water stays open, and they fish as in summer.
+    let offen = w.bauten.iter().filter(|b| b.art == Art::Fischer).all(|b| [0, 1].iter().all(|&i| w.land.eisverzug(b.eisloch(i)) > 12.));
+    (kinder.len(), stuerze, loecher, offen)
 }
 #[test]
 fn schlittern_angeln_und_alle_wieder_an_land() {
     let v: Vec<_> = std::thread::scope(|s| (0..3).map(|k| s.spawn(move || winter(k))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
-    println!("Schlitternde, Stürze, Löcher, Sekunden auf dem Eis: {v:?}");
-    for (saat, (kinder, stuerze, loecher, _)) in v.into_iter().enumerate() {
+    println!("Schlitternde, Stürze, Löcher, offenes Wasser am Steg: {v:?}");
+    assert!(v.iter().filter(|x| x.2 > 0).count() > 1, "Nur in einem Tal ein Eisloch: {v:?}");
+    for (saat, (kinder, stuerze, loecher, offen)) in v.into_iter().enumerate() {
         assert!(kinder >= 3 && stuerze > 0, "Saat {saat}: {kinder} auf der Bahn, {stuerze} Stürze");
-        assert!(loecher > 0, "Saat {saat}: kein Eisloch");
+        assert!(loecher > 0 || offen, "Saat {saat}: kein Eisloch");
     }
 }

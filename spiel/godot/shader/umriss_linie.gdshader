@@ -5,6 +5,8 @@ stencil_mode read, compare_not_equal, 7;
 uniform sampler2D tiefe : hint_depth_texture, filter_nearest;
 uniform vec3 farbe : source_color = vec3(1., .86, .52);
 uniform float breit = 2.2;
+// What stands less than this in front hides nobody.
+uniform float luft = .12;
 varying float weit_weg;
 
 void vertex() {
@@ -20,5 +22,5 @@ void fragment() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefe, SCREEN_UV).r, 1.);
 	float davor = -p.z / p.w;
 	ALBEDO = farbe;
-	ALPHA = smoothstep(.12, .3, weit_weg - davor) * .95;
+	ALPHA = smoothstep(luft, luft + .18, weit_weg - davor) * .95;
 }

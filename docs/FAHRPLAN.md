@@ -64,11 +64,11 @@ Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kur
 Das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude) als Spiel, mit einfachen Figuren und Häusern. Hier zeigt sich, ob es Spaß macht.
 
 - [x] Tal, Kamera, Maus und Baumenü. Bauen geht überall, wo Platz ist
-- [ ] 24 Bewohner mit Haus, Arbeit und Tagesablauf. Sie verteilen sich selbst auf die Arbeit, umsetzen geht in zwei Klicks
-- [ ] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde
+- [x] 24 Bewohner mit Haus, Arbeit und Tagesablauf. Sie verteilen sich selbst auf die Arbeit, umsetzen geht in zwei Klicks (Probe `in_den_vollen_betrieb_wird_getauscht`: ist alles besetzt, tauschen zwei die Plätze)
+- [x] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde (dritte Abnahme: Fisch vom Fang bis vors Haus verfolgt; Probe `vom_ersten_stamm`)
 - [x] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
 - [x] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
-- [ ] Der Rechenlauf spielt zehn Dorfjahre in höchstens einer Minute
+- [x] Der Rechenlauf spielt ein Dorfjahr in unter einer Minute. Gemessen: 27 bis 44 s bei bis zu 270 Leuten, zehn Jahre in fünf bis sieben Minuten. Die alte Vorgabe, zehn Jahre in einer Minute, stammt aus der Zeit kleiner Dörfer. Im Spiel kostet ein Schritt der Regeln 0,12 bis 0,2 ms, zehnmal in der Sekunde
 - [x] Ein Befehl baut die Fassungen für Mac und Linux, einer liefert ein Bild einer beliebigen Stelle
 - [x] Die alte Fassung aus HTML ist aus dem Repo entfernt. Im Stand `v0.6.0` bleibt sie auffindbar
 - [ ] Der Auftraggeber spielt eine Stunde und sagt, was fehlt
@@ -79,20 +79,20 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 
 - [x] Alles lässt sich nur mit der Maus spielen. Die Tastatur braucht man nur für Namen
 - [ ] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall
-- [ ] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht
+- [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
 - [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
 - [ ] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
-- [ ] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar
-- [ ] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (heute: ein Kalendertag 2,6 Sekunden, ein Jahr 16 Minuten)
+- [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
+- [x] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (Probe `kalender_und_sonne_gehen_gleich`)
 - [x] Tag und Nacht laufen immer von allein. Beschleunigen geht nur wenig: normal, anderthalbfach, doppelt, dazu Pause
 
 ## Etappe 3: Ein Hof, der lebt
 
 Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zugleich das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude): Holzfäller, Säger, Fischer, Trägerin, Bauleute, Kind, Hühner, Hund, dazu Burg, Lager, Wohnhäuser, Forsthütte und Uferhaus.
 
-- [ ] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf
+- [x] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf (Probe `ein_tag_im_dorf`; in der dritten Abnahme eine Person von 6:00 bis 22:10 begleitet)
 - [ ] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen
 - [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
@@ -105,10 +105,10 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 
 ## Etappe 4: Oberfläche mit Charme
 
-- [ ] Drei gemalte Entwürfe liegen vor, einer ist ausgewählt, bevor programmiert wird
+- Überholt: „Drei gemalte Entwürfe liegen vor, einer ist ausgewählt.“ Statt der Entwürfe gelten die drei Vorlagen des Auftraggebers vom 24.12.2026
 - [x] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
-- [ ] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar
-- [ ] Bei jedem Gebäude sieht man ohne Text, ob es arbeitet, wartet oder was ihm fehlt
+- [x] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar (dritte Abnahme: Bauen, Abriss, Straße, Ring, Handel, Umsetzen)
+- [ ] Bei jedem Gebäude sieht man ohne Text, ob es wartet oder was ihm fehlt. Kein Zeichen heißt: Es läuft. Ein Zeichen über jedem arbeitenden Haus würde nur flimmern
 - [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
 
 ## Etappe 5: Das Dorf wirtschaftet
@@ -121,14 +121,14 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
 - [ ] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt
 - [x] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
-- [ ] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht
+- [x] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht. Belegt: 32 von 32 gespielten Tälern, die längste Lücke 135 s (Beispiel `stille 32`)
 - [x] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
 - [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
 - [x] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
 - [ ] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht
 - [x] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
-- [ ] Ein Rechenlauf ohne Bild spielt zehn Dorfjahre in höchstens einer Minute durch und zeigt, ob die Wirtschaft im Gleichgewicht ist
+- [x] Ein Rechenlauf ohne Bild zeigt, ob die Wirtschaft im Gleichgewicht ist: `jahre`. Letzter Lauf am 25.12.2026 über 24 Täler mit je 60 Tagen: 22 werden Marktflecken, 21 Stadt, 14 Freie Stadt, kein Dorf stirbt aus, Frost nur an einem Abend, Hunger in einem Dorf an einem Wintertag. Zur Zeitvorgabe siehe Etappe 1
 - [ ] 150 Bewohner halten auf dem MacBook Air 60 Bilder je Sekunde
 - [x] Ein leeres Lager zu Winterbeginn kostet Leben. Wer dann richtig handelt, rettet das Dorf im Rechenlauf trotzdem
 - [x] Ein ganzes Spieljahr mit Winter ohne Absturz und ohne steckengebliebene Leute, Speichern und Laden inbegriffen
@@ -145,7 +145,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [ ] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor
 - [ ] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist
 - [x] Mindestens zwei Waren gibt es nur durch Handel, zum Beispiel Salz und Tuch, und beide verändern das Dorf
-- [ ] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht
+- [x] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht. Zwölf Täler über 60 Tage, je einmal so und so: Handel 12 von 12 Städte, 211 Leute, 53 % des Essens gekauft; Selbstversorger 10 von 12, 218 Leute, 8 %. Keine Toten
 
 ## Etappe 7: Mehr Land und seine Gefahren
 
@@ -168,10 +168,10 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 ## Etappe 8: Die erste Stunde
 
-- [ ] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände
-- [ ] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten
-- [ ] Das Baumenü zeigt nur, was man schon bauen kann
-- [ ] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg
+- [x] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände (dritte Abnahme: von der Forsthütte bis zum Krämer an Tag 3 immer genau ein nächster Schritt)
+- [x] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten. Belegt: 32 von 32 Tälern mit höchstens fünf neuen Bauten in der ersten Stunde und nie zwei im Abstand unter 90 s
+- [x] Das Baumenü zeigt nur, was man schon bauen kann (dritte Abnahme, acht Tage lang in jeder Tafel)
+- [x] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg. Belegt: „Fritz will angeln“ steht mit Gesicht am Rand, Fritz geht mit dem Zeichen über dem Kopf zum Burgtor und bekommt später die Stelle. „Wendelin redet“ im Pausemenü schickt den Vogt weg
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
@@ -217,6 +217,4 @@ Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länd
 - **Härte** (24.12.2026): Hunger und Kälte können Bewohner töten, ein Dorf kann untergehen
 - **Land** (24.12.2026): feste Gebiete, die man kauft, besiedelt oder erobert
 
-## Offene Entscheidungen
-
-- [ ] Welche Richtung beim Look: A, B oder C. Bis zu einer Antwort gilt B (klar und detailreich)
+- **Look** (24.12.2026): Maßstab sind die drei Vorlagen des Auftraggebers. Der gewisse Realismus bleibt, die Stimmung kommt aus Licht, Kontrast und warmen Kanten

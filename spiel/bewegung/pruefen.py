@@ -408,6 +408,9 @@ def pruefen(pfad, infos, figuren, griff=None):
                         and abs(bahn[k, 2] - p[k, 38, 2]) < 0.027
                     )
                     assert -0.245 < bahn[k, 0] - p[k, 38, 0] < 0.012
+            if tat in ("einschiessen", "ausbacken"):
+                delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
+                hand = max(hand, laenge(delta - 0.3 * rot[:, :, 1]).max())
             if tat == "kneten":
                 hand = max(
                     hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - 0.396 * rot[:, :, 0]).max()

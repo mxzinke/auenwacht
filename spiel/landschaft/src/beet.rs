@@ -2,7 +2,7 @@
 //! As with the corn a bed is planted once, everything that changes is a number for the shader.
 use crate::{
     boden::{Aenderung, Boden},
-    form::radial,
+    form::{busch, feld, karte, radial},
     netz::Netz,
     stoff,
     wald::ort,
@@ -16,6 +16,8 @@ use std::f32::consts::TAU;
 
 const NAH: f32 = 46.;
 const FERN: f32 = 260.;
+/// From where to where each form shows, and which rows it fills.
+const STUFEN: [(f32, f32, usize); 4] = [(0., NAH, 0), (NAH, FERN, 0), (0., FERN, 1), (0., FERN, 2)];
 
 struct Beet {
     id: u32,
@@ -28,7 +30,8 @@ struct Beet {
 }
 pub struct Beete {
     wurzel: Gd<Node3D>,
-    formen: [Gd<ArrayMesh>; 2],
+    /// Cabbage, the same from afar, beans, flowers.
+    formen: [Gd<ArrayMesh>; 4],
     alle: Vec<Beet>,
 }
 const ERDE: Color = Color::from_rgba(0.115, 0.072, 0.040, 0.);
@@ -106,6 +109,37 @@ fn kohl_fern() -> Netz {
     }
     n
 }
+/// Runners up a pole, head high.
+fn bohne() -> Netz {
+    let mut n = Netz::default();
+    let mut w = Zufall(0x51f3 + 17);
+    let gruen = Color::from_rgb(0.105, 0.185, 0.036);
+    for i in 0..6 {
+        let t = i as f32 / 5.;
+        let d = radial(i as f32 * 2.4);
+        let p = Vector3::UP * (0.24 + 1.08 * t) + d * 0.10 * (1. - 0.6 * t);
+        busch(&mut n, feld::BUSCH, p, (Vector3::UP * 0.8 + d).normalized(), 0.52 - 0.20 * t, w.zwischen(-0.9, 0.9), gruen);
+    }
+    n
+}
+fn flor() -> Netz {
+    let mut n = Netz::default();
+    let y = Vector3::UP;
+    for (i, art) in [feld::WEISS, feld::MOHN, feld::GELB, feld::WEISS].into_iter().enumerate() {
+        let p = radial(i as f32 * 1.7) * 0.17 * i as f32;
+        let d = radial(i as f32 * 1.1 + 0.4);
+        karte(&mut n, art, p + y * 0.26, d * 0.56, y * 0.56 + d.cross(y) * 0.22, y, Color::from_rgb(1., 1., 1.));
+    }
+    n
+}
+/// What stands in this row: 0 cabbage, 1 beans, 2 flowers. No two gardens in the same order.
+fn sorte(b: &Bau, i: usize) -> usize {
+    match (i / 10 + b.saat as usize % 5) % 5 {
+        1 => 1,
+        3 => 2,
+        _ => 0,
+    }
+}
 fn pflanzen(b: &Bau) -> Vec<[f32; 2]> {
     let mut z = Zufall(0xfeba30143172 ^ b.saat);
     let mut v = vec![];
@@ -121,18 +155,22 @@ fn pflanzen(b: &Bau) -> Vec<[f32; 2]> {
     }
     v
 }
-fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> PackedFloat32Array {
+fn puffer(b: &Bau, land: &Land, mitte: Vector3, was: usize) -> PackedFloat32Array {
     let mut z = Zufall(0x7b ^ b.saat);
     let orte = pflanzen(b);
     let mut daten = Vec::new();
     for (i, p) in orte.iter().enumerate() {
         let o = ort(land, *p) - mitte;
         let k = Basis::from_axis_angle(Vector3::UP, z.zahl() * TAU);
+        let (a, c) = (z.zahl(), z.zahl());
+        if sorte(b, i) != was {
+            continue;
+        }
         for j in 0..3 {
             daten.extend(k.rows[j].to_array());
             daten.push(o.to_array()[j]);
         }
-        daten.extend([(i as f32 + 0.5) / orte.len() as f32, z.zahl(), z.zahl(), 0.]);
+        daten.extend([(i as f32 + 0.5) / orte.len() as f32, a, c, 0.]);
     }
     PackedFloat32Array::from(daten.as_slice())
 }
@@ -153,13 +191,15 @@ impl Beete {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Beete");
         eltern.add_child(&wurzel);
-        Self { wurzel, formen: [kohl().fertig(&m), kohl_fern().fertig(&m)], alle: vec![] }
+        let mut r = stoff("ranke", &["blatt"]);
+        boden.binde(&mut r);
+        Self { wurzel, formen: [kohl().fertig(&m), kohl_fern().fertig(&m), bohne().fertig(&r), flor().fertig(&r)], alle: vec![] }
     }
     fn neues(&mut self, b: &Bau, land: &Land, ist: Vector3) -> Beet {
         let mitte = ort(land, b.garten([0., 0.]));
-        let daten = puffer(b, land, mitte);
         let (mut knoten, mut sorten) = (vec![], vec![]);
-        for (form, (von, bis)) in self.formen.iter().zip([(0., NAH), (NAH, FERN)]) {
+        for (form, (von, bis, was)) in self.formen.iter().zip(STUFEN) {
+            let daten = puffer(b, land, mitte, was);
             let mut m = MultiMesh::new_gd();
             m.set_transform_format(TransformFormat::TRANSFORM_3D);
             m.set_use_custom_data(true);
@@ -192,8 +232,8 @@ impl Beete {
         self.alle.retain_mut(|x| {
             let b = w.bau(x.id).filter(|b| b.ort == x.ort);
             if let Some(b) = b.filter(|_| ebnen.is_some_and(|a| a.kacheln & x.kacheln != 0)) {
-                let daten = puffer(b, &w.land, x.knoten[0].get_position());
-                x.sorten.iter_mut().for_each(|m| m.set_buffer(&daten));
+                let mitte = x.knoten[0].get_position();
+                x.sorten.iter_mut().zip(STUFEN).for_each(|(m, s)| m.set_buffer(&puffer(b, &w.land, mitte, s.2)));
             }
             let ziel = b.map_or(Vector3::ZERO, |b| soll(w, b));
             let alt = x.ist;

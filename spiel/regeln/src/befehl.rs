@@ -60,6 +60,10 @@ pub enum Befehl {
     Schuerfen(u32),
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),
+    /// These guards go for this robber.
+    Greif(Vec<u32>, u32),
+    /// What the village does before the band comes.
+    Vorsorge(crate::truppe::Vorsorge),
     Fest,
     /// Listens to what is whispered at the tavern.
     Zuhoeren,
@@ -160,21 +164,16 @@ impl Welt {
                 }
             }
             Befehl::Umsetzen { mensch, bau } => {
-                if let Some(b) = bau.and_then(|id| self.bau(id)) {
-                    if self.haende(b.id) >= b.art.plan().haende as usize {
-                        return Err(Nein::Voll);
-                    }
+                let Some(ich) = self.leute.iter().position(|m| m.id == mensch && m.tauglich()) else { return Ok(()) };
+                let vorher = self.leute[ich].arbeit;
+                // Where every place is taken two of them change over. Whoever the lord put there himself goes last.
+                let voll = |b: &&crate::Bau| vorher != bau && self.haende(b.id) >= b.art.plan().haende as usize;
+                if let Some(id) = bau.and_then(|id| self.bau(id)).filter(voll).map(|b| b.id) {
+                    let da = self.leute.iter().enumerate().filter(|(_, m)| m.arbeit == Some(id));
+                    let Some((geht, _)) = da.min_by_key(|(_, m)| (m.fest, m.tauglich())) else { return Err(Nein::Voll) };
+                    self.setze_um(geht, vorher, false);
                 }
-                if let Some(i) = self.leute.iter().position(|m| m.id == mensch && m.tauglich()) {
-                    self.leute[i].arbeit = bau;
-                    self.leute[i].fest = true;
-                    // The load in the hands still goes to its place.
-                    if self.leute[i].traegt.is_none() && self.leute[i].haltung != Haltung::Liegen {
-                        let plan = std::mem::take(&mut self.leute[i].plan);
-                        self.merke(&plan, -1);
-                        self.leute[i].pfad.clear();
-                    }
-                }
+                self.setze_um(ich, bau, true);
             }
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => {
                 self.versprich(id, matches!(b, Befehl::Versprich(_)));
@@ -207,9 +206,19 @@ impl Welt {
                 }
             }
             Befehl::Wache(ids, ort) => self.wache_senden(&ids, ort),
+            Befehl::Greif(ids, ziel) => {
+                if !self.greife_an(&ids, ziel) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Vorsorge(was) => {
+                if !self.vorsorgen(was) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Fest => {
                 // A barrel of wine for everybody.
-                if self.bestand(Ware::Wein) == 0 || self.feier.is_some() || self.fest > 0. {
+                if self.bestand(Ware::Wein) == 0 || self.fest_steht_an() || self.fest > 0. {
                     return Err(Nein::Gesperrt);
                 }
                 if let Some(b) = self.bauten.iter_mut().find(|b| b.lager[Ware::Wein] > 0) {
@@ -234,7 +243,7 @@ impl Welt {
                 }
             }
             Befehl::Haltet(id) => {
-                if !self.haltet_den_dieb(id) {
+                if !self.haltet_ihn(id) {
                     return Err(Nein::Gesperrt);
                 }
             }
@@ -243,6 +252,15 @@ impl Welt {
             }
         }
         Ok(())
+    }
+    fn setze_um(&mut self, i: usize, bau: Option<u32>, fest: bool) {
+        (self.leute[i].arbeit, self.leute[i].fest) = (bau, fest);
+        // The load in the hands still goes to its place.
+        if self.leute[i].traegt.is_none() && self.leute[i].haltung != Haltung::Liegen {
+            let plan = std::mem::take(&mut self.leute[i].plan);
+            self.merke(&plan, -1);
+            self.leute[i].pfad.clear();
+        }
     }
     /// The pieces of a wall or way along a line.
     pub fn reihe(&self, art: Art, punkte: &[Ort]) -> Vec<(Ort, f32)> {

@@ -39,6 +39,9 @@ impl Welt {
         move |q| !punkte.iter().any(|&z| nah(z, q, 0.72))
     }
     pub(crate) fn daneben(&self, wer: u32, o: Ort) -> Option<Ort> {
+        self.daneben_wo(wer, o, |_| true)
+    }
+    fn daneben_wo(&self, wer: u32, o: Ort, passt: impl Fn(Ort) -> bool) -> Option<Ort> {
         let frei = self.umkreis(wer, o, 6. * 0.84);
         (1..=6).find_map(|r| {
             let n = 6 * r;
@@ -47,7 +50,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.gut(q) && frei(q))
+                .find(|&q| self.karte.gut(q) && passt(q) && frei(q))
         })
     }
     /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
@@ -93,7 +96,7 @@ impl Welt {
             }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
-            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
+            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren | Einschiessen | Ausbacken, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
@@ -102,10 +105,18 @@ impl Welt {
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
             }
-            let q = self.daneben(m.id, o);
+            // From a place in the last row nobody reaches the goods: better wait a moment.
+            let ware = match danach {
+                Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, _) | Wirkung::Gib(Stelle::Bau(id), w, _))) => self.bau(*id).map(|b| (b, if *w == crate::Ware::Stamm { 4.5 } else { 2.8 })),
+                _ => None,
+            };
+            let q = match ware {
+                Some((b, weit)) if b.drin(o, weit) => self.daneben_wo(m.id, o, |q| b.drin(q, weit)),
+                _ => self.daneben(m.id, o),
+            };
             if fest || q.is_none() {
                 p.truncate(i);
-                if let Some(q) = q {
+                if let Some(q) = q.or_else(|| self.daneben(m.id, o)) {
                     p.push_back(Tun::Geh(q))
                 }
                 p.push_back(Tun::Tu(Stehen, 3., Wirkung::Nichts));
@@ -132,7 +143,8 @@ impl Welt {
     /// Whoever arrives at the store with something to do there takes a free place along its front, straight on and not across the others.
     /// While all are taken one waits where one is.
     pub(crate) fn an_die_rampe(&self, m: &mut Mensch) {
-        if m.fuhre != Fuhre::Hand || m.drin.is_some() {
+        // Raiders do not queue.
+        if m.fuhre != Fuhre::Hand || m.drin.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) {
             return;
         }
         let Some(b) = self.ladung_am_lager(m.plan.iter()) else { return };
@@ -147,7 +159,11 @@ impl Welt {
             return;
         }
         let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
-        let frei = offen.into_iter().filter(|&x| self.frei_fuer(m.id, platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
+        // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
+        let tuer = b.tuer();
+        let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));
+        let leer = |o: Ort| !self.belegt_bei(m.id, |z| nah(z, o, 0.72) && (an_der_tuer || !nah(z, tuer, 0.02)));
+        let frei = offen.into_iter().filter(|&x| leer(platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
         m.pfad.clear();
         let Some(x) = frei else {
             m.plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
@@ -222,7 +238,7 @@ impl Welt {
                     && !Welt::oben(m)
                     && !m.schlaf
                     && !m.krank;
-                let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
+                let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Singen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
                 if !steht || !frei {
                     continue;
                 }
@@ -414,22 +430,32 @@ impl Welt {
             } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
                 v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
             }
-            v.extend(self.hof(b).into_iter().filter(|s| matches!(s.was, crate::hof::Zeug::Flechtzaun | crate::hof::Zeug::Lattenzaun)).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
+            v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
         }
         v.retain(|(_, k)| abstand_kasten(o, k).1 < weit);
         v
     }
     /// As near to `x` as a cart in front of its pusher allows, who looks at `hin` or else at the nearest wall.
     pub(crate) fn karrenplatz(&self, x: Ort, hin: Option<Ort>) -> Ort {
-        let nah = self.hindernisse(x, 6.);
-        let Some((n, d)) = nah.iter().map(|(_, k)| abstand_kasten(x, k)).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.2) else { return x };
+        let mut nah = self.hindernisse(x, 6.);
+        let Some((n, d)) = nah.iter().map(|(_, k)| abstand_kasten(x, k)).chain(self.offene_boeden(x).map(|(_, k)| abstand_kasten(x, &k))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.2) else { return x };
         let z = hin.unwrap_or([x[0] - n[0] * (d.max(0.) + 0.5), x[1] - n[1] * (d.max(0.) + 0.5)]);
-        let geht = |o: Ort| {
+        // The floor of an open workshop is a step up: the cart stays before it, as long as the hand still reaches what lies there.
+        let fest = nah.len();
+        nah.extend(self.offene_boeden(x));
+        let da: Vec<_> = nah.iter().map(|(_, k)| *k).filter(|k| abstand_kasten(x, k).1 < 2.2).collect();
+        let geht = |o: Ort, nah: &[(&str, (Ort, f32, Ort))]| {
             let l = abstand(o, z).max(0.1);
             let v = [(z[0] - o[0]) / l, (z[1] - o[1]) / l];
             self.karte.frei(o) && [(0.8, 0.5), (1.5, 0.6)].iter().all(|&(l, r)| nah.iter().all(|(_, k)| abstand_kasten([o[0] + l * v[0], o[1] + l * v[1]], k).1 > r - 0.08))
         };
-        (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]).find(|&o| geht(o)).unwrap_or(x)
+        let orte = || (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]);
+        let reicht = |o: Ort| da.iter().all(|k| abstand_kasten(o, k).1 < 2.6);
+        let vor = (nah.len() > fest).then(|| orte().find(|&o| reicht(o) && geht(o, &nah))).flatten();
+        vor.or_else(|| orte().find(|&o| reicht(o) && geht(o, &nah[..fest]))).or_else(|| orte().find(|&o| geht(o, &nah[..fest]))).unwrap_or(x)
+    }
+    fn offene_boeden(&self, x: Ort) -> impl Iterator<Item = (&'static str, (Ort, f32, Ort))> + '_ {
+        self.bauten.iter().filter(move |b| matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.fortschritt > 0.07 && b.drin(x, 6.)).map(|b| (b.art.name(), (b.ort, b.dreh, b.mass())))
     }
     /// In what a cart or a team stands right now, where, and how deep. For the tests and the measuring tools.
     pub fn gespann_steckt(&self, m: &Mensch) -> Option<(&'static str, Ort, f32)> {
@@ -478,7 +504,7 @@ impl Welt {
                 // Round a corner they are drawn against the wall and slide along it, not through.
                 let mut nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
                 // Into the yard of a saw it may look, but not through the corner post.
-                nah.extend(self.bauten.iter().filter(|b| m.tempo > 0. && !ab && matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller) && b.drin(w, 6.) && !b.drin(m.ort, 0.)).map(|b| (b.art.name(), (b.ort, b.dreh, b.mass()))));
+                nah.extend(self.bauten.iter().filter(|b| m.tempo > 0. && !ab && matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.drin(w, 6.) && !b.drin(m.ort, 0.)).map(|b| (b.art.name(), (b.ort, b.dreh, b.mass()))));
                 if !nah.is_empty() {
                     let weg = 2.6 * dt;
                     let l = abstand(o, m.ort).max(0.01);

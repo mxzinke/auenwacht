@@ -22,6 +22,7 @@ pub enum Zeug {
     Laterne,
     Wegweiser,
     Kapellchen,
+    Strohmann,
 }
 use Zeug::*;
 impl Zeug {
@@ -42,6 +43,7 @@ impl Zeug {
             Laterne => [0.5, 0.5],
             Wegweiser => [0.6, 0.6],
             Kapellchen => [2.5, 2.5],
+            Strohmann => [0.7, 0.6],
         }
     }
 }
@@ -202,8 +204,8 @@ impl Welt {
             false => da.saturating_sub(1) as u8,
         };
     }
-    /// The same, whether the house is finished or about to go.
-    pub fn hof_soll(&self, b: &Bau) -> Vec<Stueck> {
+    /// Everything that would like to stand around a house.
+    fn hof_roh(b: &Bau) -> Vec<Stueck> {
         let mut v = vec![];
         let m = b.art.plan().mass;
         let (w, t) = (m[0] / 2., m[1] / 2.);
@@ -237,6 +239,8 @@ impl Welt {
                     her(Fass, l * (w + 0.5), t - 0.4 - (b.id % 5 == 1) as u8 as f32 * 1.8, 0.);
                 }
             }
+            // On one side or the other, wherever nobody has to squeeze past.
+            Wachturm => [w + 1.5, -w - 1.5].into_iter().for_each(|x| her(Strohmann, x, 0.6, if x > 0. { QUER } else { -QUER })),
             Bauernhof => {
                 her(Heuhaufen, w + 1.3, -1.6, 0.);
                 her(Heuhaufen, w + 1.5, 0.6, 0.);
@@ -279,6 +283,32 @@ impl Welt {
             }
             _ => {}
         }
+        v
+    }
+    /// Nothing stands in another house, in the water or in front of a door.
+    fn steht_frei<'a>(&self, b: &Bau, s: &Stueck, mut nahe: impl Iterator<Item = &'a Bau>) -> bool {
+        let m = s.was.mass();
+        self.land.y(s.ort) > 0.2
+            && !self.land.ist_fels(s.ort)
+            && Land::feld(s.ort).is_some()
+            // Round the well there is room to stand.
+            && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
+            && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
+            && nahe.all(|h| {
+                if h.id != b.id && s.was == Strohmann && h.art != Weg && h.drin(s.ort, 2.6) {
+                    return false;
+                }
+                h.id == b.id
+                    // Even the castle and its door fit within this box.
+                    || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
+                    || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2)
+                        && !h.im_garten(s.ort, m[1] / 2. + 0.1)
+                        && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
+            })
+    }
+    /// The same, whether the house is finished or about to go.
+    pub fn hof_soll(&self, b: &Bau) -> Vec<Stueck> {
+        let mut v = Self::hof_roh(b);
         // Only what is near can be in the way.
         let mut rand = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
         for s in &v {
@@ -286,25 +316,28 @@ impl Welt {
         }
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
-        // Nothing stands in another house, in the water or in front of a door.
-        v.retain(|s| {
-            let m = s.was.mass();
-            self.land.y(s.ort) > 0.2
-                && !self.land.ist_fels(s.ort)
-                && Land::feld(s.ort).is_some()
-                // Round the well there is room to stand.
-                && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
-                && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
-                && nahe.iter().all(|h| {
-                    h.id == b.id
-                        // Even the castle and its door fit within this box.
-                        || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
-                        || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2)
-                            && !h.im_garten(s.ort, m[1] / 2. + 0.1)
-                            && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
-                })
-        });
+        let mut puppe = false;
+        v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)));
+        // The hens' ladder leads into the open, not through a fence or against a wall: the coop turns until it does.
+        for s in v.iter_mut().filter(|s| s.was == Huehnerstall) {
+            let frei = |s: &Stueck| {
+                [[-0.3, 1.4], [0.3, 1.4], [-0.3, 2.5], [0.3, 2.5]].iter().map(|&p| s.welt(p)).all(|p| !self.land.ist_fels(p) && self.land.y(p) > 0.2 && !nahe.iter().any(|h| h.drin(p, 0.15) || h.im_garten(p, 0.15)))
+            };
+            let mut t = *s;
+            for q in [0., 1., -1., 2.] {
+                t.dreh = s.dreh + q * std::f32::consts::FRAC_PI_2;
+                if frei(&t) {
+                    *s = t;
+                    break;
+                }
+            }
+        }
         v
+    }
+    /// The fences of its garden of which this is true. Asking that first is cheap, whether they stand is not.
+    pub(crate) fn gartenzaun<'a>(&'a self, b: &'a Bau, nah: impl Fn(&Stueck) -> bool + 'a) -> impl Iterator<Item = Stueck> + 'a {
+        let v = if b.art == Wohnhaus && b.fertig() { Self::hof_roh(b) } else { vec![] };
+        v.into_iter().filter(move |s| matches!(s.was, Flechtzaun | Lattenzaun) && nah(s) && self.steht_frei(b, s, self.bauten.iter()))
     }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
@@ -341,6 +374,13 @@ impl Welt {
             }
         }
         nah
+    }
+    /// Is this spot a seat on a bench?
+    pub fn auf_bank(&self, o: Ort) -> bool {
+        self.baenke.iter().flatten().any(|(_, s)| {
+            let (si, c) = s.dreh.sin_cos();
+            [-0.47f32, 0.47].iter().any(|q| abstand(o, [s.ort[0] + q * c + 0.15 * si, s.ort[1] - q * si + 0.15 * c]) < 0.12)
+        })
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
