@@ -274,7 +274,8 @@ impl Welt {
     }
     pub(crate) fn meister_fuer(&self, art: Art) -> Option<Meister> {
         self.dorf()
-            .filter(|m| m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
+            // Whoever is just taking his step has left an empty place in the list.
+            .filter(|m| m.id != 0 && m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
             .filter(|m| !self.meister.iter().any(|x| x.mensch == m.id))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             // Those without a trade have the better reason.
