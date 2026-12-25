@@ -1405,6 +1405,41 @@
         ]
       }
     },
+    "mann_lachen_eimer": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "mann_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_wachgang_tag": {
       "dauer": 1.24,
       "schleife": true,
@@ -4686,6 +4721,41 @@
       "treffer": [
         1.06
       ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "frau_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_lachen_eimer": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
       "geraet": "",
       "hand": "",
       "knochen": "",

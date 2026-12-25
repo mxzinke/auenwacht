@@ -34,7 +34,20 @@ vec3 wappen(vec2 uv) {
 }
 void vertex() {
 	ort=VERTEX;
-	if(UV2.y==6. && UV.x>=300.) {
+	if(UV2.y==6. && UV.x>=1950.) {
+		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
+		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
+		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(wind),.3,1.6);
+		w*=kraft/max(length(w),.001);
+		float a=u*3.1-TIME*(2.3+.17*fract(nr*.618))+nr*1.9, b=u*6.7-TIME*4.1+nr*2.7;
+		float boe=.75+.25*sin(TIME*.7+nr*.35);
+		vec2 q=w*u*(.1+.12*u)*boe+vec2(w.y,-w.x)*u*(.075*sin(a)+.03*sin(b))+w*u*.06*cos(a+.8);
+		VERTEX.xz+=q;
+		VERTEX.y+=dot(q,q)/max(2.*u,.05);
+		NORMAL.xz+=vec2(w.y,-w.x)*(.3*cos(a)+.2*cos(b));
+		NORMAL=normalize(NORMAL);
+	} else if(UV2.y==6. && UV.x>=300.) {
 		// One plant of a flower box.
 		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
 	} else if(UV2.y==6. && UV.x>=32.) {

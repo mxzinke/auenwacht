@@ -20,6 +20,12 @@ void vertex(){
         float gold=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
         vec3 c=art==0 ? vec3(.71,.49,.25) : (art==1 ? vec3(1.,.84,.53) : vec3(.78,.89,1.));
         ton=vec4(c*licht+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen),a*smoothstep(0.,.11,t)*.46);
+        if(art==0){
+            // What feet stir up stays low and thin; only step after step makes it a trail.
+            r*=1.+.55*fract(float(INSTANCE_ID)*.618);
+            d.y*=.5;
+            ton=vec4(vec3(.52,.40,.27)*licht+vec3(.62,.36,.15)*gold*(.15+gegen*gegen),a*smoothstep(0.,.2,t)*.17);
+        }
     } else if(art==4){
         ton=vec4(5.,1.43-.87*t,.075,a);
         d.y*=1.52;

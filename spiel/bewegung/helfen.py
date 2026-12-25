@@ -5,7 +5,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from anliegen import fenster
-from gelenke import E, griff, kurve, rahmen, rx, ry, weich
+from gelenke import E, griff, kurve, rahmen, rx, ry, rz, weich
 
 Y = np.array([0.0, 1.0, 0.0])
 HELFEN = {
@@ -15,6 +15,7 @@ HELFEN = {
     "eimer_ab": (1.1, 0),
     "eimer_auf": (1.1, 0),
     "giessen": (3.6, 0, "", "", [1.06]),
+    "lachen_eimer": (1.84, 0),
     "wachgang_tag": (1.24, 0.92, "spiess", "rechts"),
     "wache_stehen_tag": (5.28, 0, "spiess", "rechts"),
     "gehen_laterne": (1.14, 1.12),
@@ -23,11 +24,11 @@ HELFEN = {
     "umbetten_l": (3.6, 0),
     "umbetten_r": (3.6, 0),
 }
-HELFEN_EINMAL = {"umarmen_paar", "eimer_ab", "eimer_auf", "giessen", "bahre_heben", "umbetten_l", "umbetten_r"}
+HELFEN_EINMAL = {"umarmen_paar", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "bahre_heben", "umbetten_l", "umbetten_r"}
 # One arm or both swing as in walking and hang as in standing.
 FREI = {"gehen_eimer", "gehen_laterne", "wachgang_tag"}
 HAENGT = {"wache_stehen_tag"}
-EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "schoepfen"}
+EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "schoepfen"}
 LATERNE = {"gehen_laterne", "leuchten"}
 ARMABSTAND = 0.53
 # Side, way and height of the body between the bearers, as in regeln/src/trage.rs.
@@ -81,18 +82,31 @@ def helfen(f, name, t, u, m, hand):
         dreh = -0.42 * hol + 0.28 * wurf
         blick, nick = 0.16 * hol - 0.1 * wurf, 0.18 + 0.34 * wurf - 0.28 * lach + 0.24 * stoss
         neige = 0.05 * lach
-        steil = -0.35 * hol + 1.78 * wurf
-        r = ry(pi / 2 * (1 - max(hol, wurf))) @ rx(steil)
+        # The bucket flies past the hip, outside the arm that holds it, its mouth a little inwards.
+        steil = -0.35 * hol + 1.5 * wurf
+        r = ry(pi / 2 * (1 - max(hol, wurf)) + 0.36 * wurf) @ rx(steil)
         p = np.array([-0.29, 0.9, 0.02]) * (1 - max(hol, wurf))
-        p = p + np.array([-0.25, 0.93, 0.05]) * max(0, hol - wurf * hol) + np.array([-0.1, 1.06, 0.56]) * wurf
+        p = p + np.array([-0.25, 0.93, 0.05]) * max(0, hol - wurf * hol) + np.array([-0.24, 0.93, 0.58]) * wurf
         anteil = 1 - max(hol, wurf) + max(0, hol - wurf * hol) + wurf
         p = p / anteil
         f.eimer = r
         hand(-1, *p)
         an = fenster(t, 0.28, 0.62, 1.5, 1.86)
-        unten = p + r @ np.array([0.1, -0.34, -0.17]) / m
+        unten = p + r @ np.array([0.1 + 0.08 * wurf, -0.34 + 0.14 * wurf, -0.17 * (1 - wurf)]) / m
         ruhe = np.array([0.245 - 0.1 * lach, 0.83 + 0.2 * lach, 0.05 + 0.18 * lach])
         hand(1, *(ruhe * (1 - an) + unten * an))
+    elif name == "lachen_eimer":
+        # As in "lachen", but one hand has the bucket and only the other holds the belly.
+        lach = sin(pi * u) ** 2
+        stoss = lach * (0.51 + 0.49 * sin(4 * a + 0.48 * sin(a)))
+        beuge = 0.07 - 0.19 * lach + 0.24 * stoss
+        nick = 0.1 - 0.43 * lach + 0.35 * stoss
+        y -= 0.05 * stoss
+        neige = 0.1 * lach
+        pendel = 0.02 * lach * sin(4 * a)
+        hand(-1, -0.3 - 0.01 * lach, 0.835 - 0.035 * stoss, 0.03 + pendel, E)
+        f.eimer = ry(pi / 2) @ rz(4 * pendel)
+        hand(1, 0.245 - 0.175 * lach, 0.84 + 0.25 * lach + 0.06 * stoss, 0.05 + 0.18 * lach)
     elif name in ("eimer_ab", "eimer_auf"):
         q = u if name == "eimer_ab" else 1 - u
         tief = weich(q / 0.62)
@@ -195,7 +209,7 @@ def eimer(b, f, name, clip, folge, u):
             q = u if name == "eimer_ab" else 1 - u
             b.p[i] = haengt if q < 0.62 else steht
             b.r[i] = ry(pi / 2)
-        elif name == "giessen":
+        elif name in ("giessen", "lachen_eimer"):
             b.p[i], b.r[i] = haengt, folge.eimer
         else:
             b.p[i] = haengt

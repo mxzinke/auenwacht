@@ -861,7 +861,10 @@ impl Welt {
                     self.danke(h, 0.2);
                 }
                 self.ausgang(v.was, v.name, if nass { 0 } else { 1 }, v.ort);
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(if nass { Haltung::Frieren } else { Haltung::Strecken }, if nass { 9. } else { 3.7 }, Wirkung::Nichts)]);
+                // The water itself has already brought the sleeper to their feet.
+                if !nass {
+                    self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts)]);
+                }
             }
             Sache::Schlafwandler | Sache::Nachtsuche => {
                 self.danke_mensch(v.mensch, 0.5);

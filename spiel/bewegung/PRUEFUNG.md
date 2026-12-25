@@ -91,7 +91,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
 | `graben`, `pflastern` | Grube, Wege | 25.12.2026 |
 | `schmieden` | Schmiede | 25.12.2026 |
-| `schoepfen`, `giessen` | Brunnen, Garten, Brand | 25.12.2026 |
+| `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
 | `salzen` | Fischer | 25.12.2026 |
 | `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
