@@ -1723,8 +1723,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Gehen if paar => "kind_an_hand",
         Gehen if dieb && m.traegt.is_some() => "schleichen_last",
         Gehen if dieb => "schleichen",
-        Erwischt if m.traegt.is_some() => "erwischt",
-        Erwischt => "getroffen",
+        Erwischt => "erwischt",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
@@ -1877,7 +1876,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
             _ => "",
         }
     } else if dieb && matches!(m.haltung, Gehen | Erwischt) {
-        eigen
+        // Caught before he had anything, he lifts empty hands.
+        if m.traegt.is_some() { eigen } else { "" }
     } else if !last.is_empty() && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         last
     } else if wacht == Wacht::Spiess && (eigen == "schwert" || name == "jubeln") {

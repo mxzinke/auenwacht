@@ -49,7 +49,7 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 | Bogen spannen | Dorf | Bestanden. |
 | Wache mit Laterne | Dorf, nachts | Bestanden. Licht überstrahlt das Gesicht nicht. |
 | Rammbock | gestellt | Haltung bestanden. Mit vier Leuten am Stamm in dieser Runde nicht gesehen. |
-| schleichen, ertappt, krank gehen | nicht gesehen | Nur gemessen. In den Ständen kam über einen Tag kein Dieb, und die Kranken blieben im Haus. |
+| schleichen, ertappt, krank gehen | gestellt | Bestanden. Der Dieb horcht, schultert den Sack und schleicht fort. Ertappt reißt er die Hände hoch, der Sack fällt; ohne Beute bleiben die Hände leer. |
 
 Tiere und die Landung der Krähe prüft der Zweig der Tiermodelle.
 
