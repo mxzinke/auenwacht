@@ -550,6 +550,12 @@ impl Welt {
                                 if m.pfad.is_empty() {
                                     m.pfad.push(if hin { ende } else { z });
                                 }
+                                // The way ends where one stands already: stay a moment, or the same plan comes again with every step.
+                                if hin && m.plan.len() == 1 && abstand(m.ort, ende) < 0.01 {
+                                    m.pfad.clear();
+                                    m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
+                                    Self::haltung(m, Haltung::Stehen);
+                                }
                             }
                             None => {
                                 self.verwerfen(m);
@@ -559,7 +565,7 @@ impl Welt {
                         }
                     }
                 }
-                if !fertig {
+                if !fertig && !m.pfad.is_empty() {
                     fertig = self.gehe(m, matches!(tun, Tun::Renn(_)), dt);
                     // Someone stands in the last step and stays there: think again.
                     if !fertig && m.steckt() {

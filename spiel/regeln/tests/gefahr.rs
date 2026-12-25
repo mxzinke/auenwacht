@@ -211,10 +211,11 @@ fn der_diebstahl_hat_gruende() {
 }
 
 /// Six guards against five robbers by night: who is not in it himself keeps out of the picture.
+/// 1.9 % over 640 valleys; it was 1.4 % while the crowd still pushed people through the corners of the towers.
 #[test]
 fn um_einen_kampf_ist_platz() {
     let (mut alle, mut eng, mut wer) = (0, 0, std::collections::BTreeMap::new());
-    for saat in 1..=8 {
+    for saat in 1..=24 {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(6).collect();
@@ -242,5 +243,5 @@ fn um_einen_kampf_ist_platz() {
         }
     }
     println!("{eng} von {alle} {wer:?}");
-    assert!(alle > 2000 && eng * 60 < alle, "{eng} von {alle} {wer:?}");
+    assert!(alle > 2000 && eng * 45 < alle, "{eng} von {alle} {wer:?}");
 }

@@ -301,3 +301,47 @@ fn kein_beutel_bleibt_unter_der_mauer() {
     assert!(w.beutel.is_empty());
     assert!(w.taler >= vorher + 4);
 }
+
+/// Somebody wanted to go where a wall is, stood on the nearest free spot already and marked time there for ever.
+#[test]
+fn wer_schon_da_ist_tritt_nicht_auf_der_stelle() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    lauf(&mut w, 1.);
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    let ziel = w.bau(haus).unwrap().welt([0., 1.]);
+    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
+    let geht = |w: &mut Welt| {
+        let m = &mut w.leute[i];
+        (m.drin, m.traegt) = (None, None);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(ziel)].into();
+    };
+    w.leute[i].ort = w.bau(haus).unwrap().welt([0., 9.]);
+    geht(&mut w);
+    lauf(&mut w, 0.2);
+    while matches!(w.leute[i].plan.front(), Some(Tun::Geh(z)) if *z == ziel) {
+        w.schritt();
+    }
+    geht(&mut w);
+    w.schritt();
+    assert_eq!(w.leute[i].haltung, Haltung::Stehen);
+    assert!(!w.leute[i].plan.is_empty());
+}
+
+/// A maypole went up behind the counter: the seller could no longer get to the stall, never packed it up and did nothing else.
+#[test]
+fn ein_zugestellter_stand_wird_trotzdem_abgebaut() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 16.6 * 45.;
+    lauf(&mut w, 1.);
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    let b = w.bau(haus).unwrap();
+    let (platz, blick) = (b.welt([0., b.mass()[1] / 2. - 0.9]), b.welt([0., 9.]));
+    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
+    w.staende.push(markt::Stand { ware: Ware::Brot, platz, blick, wer: Some(w.leute[i].id), da: true });
+    lauf(&mut w, 3. * 45.);
+    assert!(!w.staende.iter().any(|s| s.da), "{:?} {:?}", w.leute[i].ort, w.leute[i].plan);
+}
