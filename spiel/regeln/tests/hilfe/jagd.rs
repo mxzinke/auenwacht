@@ -96,7 +96,7 @@ fn anfang(l: &Lauf) -> Welt {
     let mut w = fach.get_or_init(|| gewachsen(l.saat, l.vorlauf)).clone();
     if l.reich {
         (w.offen, w.rang, w.wehr_frei) = (wunsch::REIHE.len() - 1, wunsch::Rang::Stadt, true);
-        w.taler += 400;
+        w.taler += if l.vorlauf > 30 { 2000 } else { 700 };
         let lager = w.bauten.iter().position(|b| b.art == Lager).unwrap_or(0);
         // As much as finds room; the first families need some of it too.
         for (x, n) in [(Ware::Stamm, 30), (Ware::Bretter, 30), (Ware::Stein, 30), (Ware::Brennholz, 15), (Ware::Kohl, 15), (Ware::Eisen, 5), (Ware::Wein, 2)] {
@@ -225,6 +225,19 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
             let r = w.leute.iter().find(|m| matches!(m.rolle, leute::Rolle::Raeuber(_)))?.id;
             if z.zahl() < 0.5 { Befehl::Haltet(r) } else { Befehl::Greif(wachen(z), r) }
         }
+        95 => match z.unter(6) {
+            0 => Befehl::Kirchweih,
+            1 => Befehl::Billig(ware(z), z.zahl() < 0.7),
+            _ if w.kirche().is_none() => {
+                let p = w.kirchenplaetze();
+                let &(ort, dreh) = p.get(z.unter(p.len().max(1)))?;
+                Befehl::Bau { art: Stadtkirche, ort, dreh }
+            }
+            _ => {
+                let a = w.kirchenangebot();
+                Befehl::Kirche(a.get(z.unter(a.len().max(1)))?.0)
+            }
+        },
         _ => return Some(Tat::Laden),
     };
     Some(Tat::Befehl(b))

@@ -34,9 +34,13 @@ fn main() {
                 }
                 if k == mitte && wo.len() == 2 {
                     println!("{k:>6} ringsum {:?}", w.land.umstand([wo[0], wo[1]]));
+                    // Free fields around it, seen from above.
+                    for z in -6..=6 {
+                        println!("{:6.1} {}", wo[1] + z as f32, (-6..=6).map(|x| if w.karte_frei([wo[0] + x as f32, wo[1] + z as f32]) { '.' } else { '#' }).collect::<String>());
+                    }
                 }
                 for b in w.bauten.iter().filter(|b| wer.contains(&b.id) || k == mitte && wo.len() == 2 && b.drin([wo[0], wo[1]], 4.)) {
-                    println!("{k:>6} {:5.2} h {:?} {:.1?} dreh {:.2} fertig {:.3} abriss {} an {:?} lager {:?} {:?} ruhe {:.0} betrieb {:?}", w.stunde(), b.art, b.ort, b.dreh, b.fortschritt, b.abriss, b.an, b.lager.paare().collect::<Vec<_>>(), w.lage(b.id), b.ruhe, b.betrieb);
+                    println!("{k:>6} {:5.2} h {:?} {:.1?} dreh {:.2} fertig {:.3} abriss {} an {:?} lager {:?} {:?} ruhe {:.0} betrieb {:?} {}", w.stunde(), b.art, b.ort, b.dreh, b.fortschritt, b.abriss, b.an, b.lager.paare().collect::<Vec<_>>(), w.lage(b.id), b.ruhe, b.betrieb, b.wehr.as_ref().map_or(String::new(), |x| format!("von {:.1?} bis {:.1?} pforte {}", x.a, x.b, x.pforte)));
                 }
             }
         });

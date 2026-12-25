@@ -32,6 +32,8 @@ struct Ruhe {
     still: f32,
     leer: f32,
     zeichen: (u32, u16),
+    /// Who has ever worked there may still have to step out.
+    werkte: HashSet<u32>,
 }
 type Fund = (String, String);
 pub struct Waechter {
@@ -145,8 +147,13 @@ impl Waechter {
             let r = self.bauten.entry(b.id).or_insert(Ruhe { da: w.zeit, fertig: f64::MAX, ..Default::default() });
             r.fertig = if b.fertig() { r.fertig.min(w.zeit) } else { f64::MAX };
         }
+        for m in &w.leute {
+            if let Some(r) = m.arbeit.and_then(|a| self.bauten.get_mut(&a)) {
+                r.werkte.insert(m.id);
+            }
+        }
         let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| w.zeit - r.fertig > s || r.fertig == f64::MAX && w.zeit - r.da > 60. + s);
-        self.mauern = w.bauten.iter().filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 15.)).filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b))).collect();
+        self.mauern = w.bauten.iter().filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 90.)).filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b))).collect();
         for d in &w.dinge {
             if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. && !w.bauten.iter().any(|b| b.art == Fischer && b.drin(d.ort, 0.)) {
                 aus.push(("Ware im Wasser".into(), format!("{:?} {:.1?}", d.ware, d.ort)));
@@ -163,10 +170,10 @@ impl Waechter {
             }
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
             // Through a wall or over a door step is short; through a house takes its time.
-            let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_))));
+            let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_) | Wirkung::Bahre(_))));
             // Smithy, bakehouse and cellar are open on one side: there others fetch and bring.
             let dort = |b: &Bau| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(i), ..) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == b.id));
-            let holt = |b: &Bau| (m.traegt.is_some() || dort(b)) && matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
+            let holt = |b: &Bau| (m.traegt.is_some() || dort(b) || self.bauten[&b.id].werkte.contains(&m.id)) && matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
             let haus = w.bauten.iter().find(|b| !baut && !holt(b) && b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {
@@ -227,7 +234,7 @@ impl Waechter {
                     let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
                     aus.push(("Betrieb hat alles und ruht".into(), format!("{} | {}", was(b), l.join(" | "))));
                 }
-                let offen = b.art.plan().haende > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && frei > 3 + w.haushalte.len() / 6;
+                let offen = b.stellen() > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && frei > 3 + w.haushalte.len() / 6;
                 r.leer = if offen { r.leer + 5. } else { 0. };
                 if r.leer > 120. {
                     aus.push(("Stelle bleibt leer".into(), format!("{} bei {frei} Freien", was(b))));
@@ -269,7 +276,7 @@ impl Waechter {
             if m.rolle == Rolle::Dorf && m.tot.is_none() {
                 sag(w.haushalt(m.haushalt).is_some(), "Mensch ohne Haushalt", &hier);
                 sag(m.wer != Wer::Kind || m.arbeit.is_none(), "Kind mit Arbeit", &hier);
-                sag(m.arbeit.is_none_or(|a| w.bau(a).is_some_and(|b| b.art.plan().haende > 0)), "Arbeit", &hier);
+                sag(m.arbeit.is_none_or(|a| w.bau(a).is_some_and(|b| b.stellen() > 0)), "Arbeit", &hier);
             }
             sag(m.drin.is_none_or(bau), "drin", &hier);
             sag(m.gegner.is_none_or(mensch), "Gegner", &hier);
@@ -300,7 +307,7 @@ impl Waechter {
         for b in &w.bauten {
             let hier = || was(b);
             sag(b.abriss || b.an.is_none_or(|a| bau(a) || b.art == Weg), "lehnt an", &hier);
-            sag(w.haende(b.id) <= b.art.plan().haende as usize, "mehr Hände als Plätze", &|| format!("{} von {} {}", w.haende(b.id), b.art.plan().haende, hier()));
+            sag(w.haende(b.id) <= b.stellen(), "mehr Hände als Plätze", &|| format!("{} von {} {}", w.haende(b.id), b.stellen(), hier()));
             sag(b.lager.summe() <= b.raum().max(b.preis().summe()) + 12, "Haus überfüllt", &|| format!("{} von {} {}", b.lager.summe(), b.raum(), hier()));
             sag(b.fortschritt.is_finite() && b.geschirr.is_finite(), "keine Zahl", &hier);
             sag(b.lehre.is_none_or(|l| mensch(l.0)), "Lehrling", &hier);

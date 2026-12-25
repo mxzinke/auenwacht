@@ -42,7 +42,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     // Idle hands and thin stores: another boat, field, oven.
     let mehr = (suche.tuechtig && leute > 40 && frei >= 6 && essen < h * 6) as usize;
     let gross = |ab: usize| (suche.tuechtig && leute > ab) as usize;
-    let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130);
+    let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130) + if suche.tuechtig { leute.saturating_sub(130) / 40 } else { 0 };
     if let Some((n, _)) = suche.hacker {
         holz = if dringend { zahl(Holzfaeller) + 1 } else { holz.min(n) };
     }

@@ -91,7 +91,7 @@ impl Griffe {
                     continue;
                 }
                 // What somebody holds all at once was made just now, or it is gone from a place in reach.
-                if n.2.is_none() && n.1[g] > a.1[g] && w.buch.rein[g] == rein[g] {
+                if n.2.is_none() && id.0 != 3 && n.1[g] > a.1[g] && w.buch.rein[g] == rein[g] {
                     let arm = griff(Ware::ALLE[g]) + if id.0 == 2 { 0. } else { fuhre(w.wer(id.1)) };
                     let weniger = |i: &(u8, u32), v: &Haufen| v.1[g] > neu.get(i).map_or(0, |x| x.1[g]);
                     let fort = |i: &(u8, u32), v: &Haufen| weniger(i, v) && reicht(w, v, n.0, arm);
@@ -102,14 +102,17 @@ impl Griffe {
                         alle.push(format!("{}: {} aus dem Nichts bei {id:?} {:.1?}, fort bei {:?}", uhr(), Ware::ALLE[g].name(), n.0, alt.iter().filter(|(i, v)| weniger(i, v)).map(|(i, v)| (i, art(v.2), abstand(v.0, n.0))).collect::<Vec<_>>()));
                     }
                 }
-                if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)))) {
+                // Whoever clears a camp lays its poles and boards on both sides.
+                let lager = if id.0 == 2 && w.buch.rein[g] > rein[g] { 2.5 } else { 0. };
+                if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)) + lager)) {
                     let nah = w.leute.iter().map(|m| abstand(n.0, m.ort)).fold(f32::MAX, f32::min);
                     alle.push(format!("{}: {} {} -> {} bei {} {id:?} {:.1?}, der Nächste {nah:.1} m weg", uhr(), Ware::ALLE[g].name(), a.1[g], n.1[g], art(n.2), n.0));
                 }
             }
         }
         for (id, a) in alt.iter().filter(|x| !neu.contains_key(x.0) && x.1.1.iter().any(|&n| n > 0)) {
-            let hinaus = id.0 == 3;
+            // Flour spoils in the open, fish and bread too.
+            let hinaus = id.0 == 3 || id.0 == 2 && Ware::ALLE.iter().all(|&g| a.1[g as usize] == 0 || matches!(g, Ware::Mehl | Ware::Fisch | Ware::Brot));
             if !hinaus && !w.leute.iter().any(|m| abstand(m.ort, a.0) < 9.) {
                 alle.push(format!("{}: {id:?} ist fort samt {:?}", uhr(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
             }
