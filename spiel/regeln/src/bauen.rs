@@ -383,6 +383,8 @@ pub struct Bau {
     pub abriss: bool,
     #[serde(default)]
     pub dach: Option<Dach>,
+    #[serde(default)]
+    pub schmuck: Option<crate::meister::Schmuck>,
     /// Seconds since somebody last worked here.
     pub ruhe: f32,
     #[serde(default)]
@@ -1176,6 +1178,7 @@ impl Welt {
             eilig: false,
             abriss: false,
             dach: None,
+            schmuck: None,
             ruhe: 999.,
             brand: 0.,
             schaden: 0.,

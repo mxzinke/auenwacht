@@ -49,6 +49,22 @@ fn erst_im_marktflecken_und_nach_der_glocke() {
     w.rang = Rang::Dorf;
     assert!(!will(&w), "im Dorf kommt noch keiner vorbei");
 }
+/// Where the town has filled up to the wall, the plan must not hold up the market cross behind it.
+#[test]
+fn wo_kein_platz_ist_kommt_das_marktkreuz_dran() {
+    let mut w = flecken(false);
+    for a in [Art::Brunnenhaus, Art::Glockenturm] {
+        let (ort, dreh) = w.vorhabenplaetze(a)[0];
+        w.stelle_hin(a, ort, dreh);
+    }
+    let bau = |w: &Welt| w.vorhaben().into_iter().find_map(|v| if let Vorhaben::Bau(a) = v { Some(a) } else { None });
+    assert_eq!(bau(&w), Some(Art::Gaestehaus));
+    w.plaene.eng = true;
+    assert_eq!(bau(&w), Some(Art::Marktkreuz));
+    // The next morning somebody looks again.
+    assert!(bis(&mut w, 25., |w| !w.plaene.eng), "einmal eng, immer eng");
+    assert_eq!(bau(&w), Some(Art::Gaestehaus));
+}
 /// Somebody comes up the road with a pack, climbs the stair, sleeps behind a door and pays for it.
 #[test]
 fn ein_reisender_schlaeft_oben_und_zahlt() {

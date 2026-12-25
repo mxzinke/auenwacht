@@ -9,6 +9,7 @@ mod dorf;
 mod eis;
 mod fest;
 mod gedraenge;
+mod baumeister;
 mod gasthaus;
 mod gefahr;
 mod geschichten;

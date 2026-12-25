@@ -15,6 +15,9 @@ pub struct Plaene {
     /// The day of the last parish fair, counted from one.
     #[serde(default)]
     pub kirchweih: u32,
+    /// The guest house is big: today there is no room for it, so the next one comes up.
+    #[serde(default)]
+    pub eng: bool,
 }
 /// Something to put the money into.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -57,7 +60,7 @@ impl Welt {
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
         let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 4 };
-        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
+        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
         if self.rang >= Rang::Stadt && !da(Stadtkirche) {
             v.push(Vorhaben::Bau(Stadtkirche));
@@ -97,7 +100,9 @@ impl Welt {
         let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).unwrap_or(&self.bauten[0]).ort;
         let mut v: Vec<(Ort, f32)> = vec![];
         // Behind the wall first, outside only when there is no room.
-        for (k, drinnen) in (0..260).map(|k| (k, true)).chain((0..260).map(|k| (k, false))) {
+        // An inn may lie further out on the road.
+        let weit = if art == Gaestehaus { 1300 } else { 260 };
+        for (k, drinnen) in (0..260).map(|k| (k, true)).chain((0..weit).filter(|k| *k < 260 || k % 4 == 0).map(|k| (k, false))) {
             let (w, r) = (k as f32 * 2.399, 11. + (k as f32).sqrt() * 1.6);
             let o = [m[0] + r * w.sin(), m[1] + r * w.cos()];
             let mut dreh = (m[0] - o[0]).atan2(m[1] - o[1]);
@@ -109,7 +114,7 @@ impl Welt {
             }
             // Its stair and gallery want to be seen: no wall and no gable right before them.
             if art == Gaestehaus {
-                let Some(frei) = [0., 0.8, -0.8, 1.6, -1.6, 3.1].into_iter().map(|d| dreh + d).find(|d| self.pruefe(art, o, *d).is_ok() && self.vorne_frei(o, *d)) else { continue };
+                let Some(frei) = [0., 1., -1., 2.2].into_iter().map(|d| dreh + d).find(|d| self.pruefe(art, o, *d).is_ok() && self.vorne_frei(o, *d)) else { continue };
                 dreh = frei;
             }
             if self.pruefe(art, o, dreh).is_ok() {
@@ -131,6 +136,11 @@ impl Welt {
     pub(crate) fn vorhaben_stunde(&mut self, h: u32) {
         if !(8..18).contains(&h) {
             return;
+        }
+        if h == 8 && self.rang > Rang::Dorf && self.hat(Glockenturm) && !self.bauten.iter().any(|b| b.art == Gaestehaus) {
+            // A place counts only while the house is on offer, so the old answer must go first.
+            self.plaene.eng = false;
+            self.plaene.eng = self.vorhabenplaetze(Gaestehaus).is_empty();
         }
         for v in self.vorhaben() {
             if let Vorhaben::Bau(a) = v

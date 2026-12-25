@@ -135,6 +135,8 @@ pub enum Was {
     Rang(Rang),
     /// The first guest has paid for his bed.
     Zeche(String, i32),
+    /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
+    Meister(u8, u8),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -299,6 +301,8 @@ pub struct Welt {
     pub plaene: crate::vorhaben::Plaene,
     #[serde(default)]
     pub herberge: crate::gasthaus::Herberge,
+    #[serde(default)]
+    pub baumeister: crate::meister::Baumeister,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
@@ -761,6 +765,7 @@ impl Welt {
             hauptweg: Default::default(),
             baenke: None,
             herberge: Default::default(),
+            baumeister: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -1513,6 +1518,7 @@ impl Welt {
         self.vorhaben_stunde(h);
         self.kirche_stunde(h);
         self.gasthaus_stunde(h);
+        self.meister_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

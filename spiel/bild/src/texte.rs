@@ -862,6 +862,16 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
         }
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} {}", if *n == 1 { "Last" } else { "Lasten" })),
+        Was::Meister(i, was) => {
+            let n = regeln::meister::MEISTER[*i as usize % 3].0;
+            let kopf = meisterbild(*i);
+            match was {
+                0 => gut("gesicht", &kopf, format!("{n} ist da und weiß alles besser")),
+                1 => gut("gesicht", &kopf, format!("{n}: {}", schmuckname(*i))),
+                2 => gut("gesicht", &kopf, format!("{n} zieht weiter")),
+                _ => schlecht("gesicht", &kopf, format!("Kein Lohn. {n} geht, das Dach bleibt kahl")),
+            }
+        }
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} hat gut geschlafen. +{t} Taler")),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
         Was::Auszug(n) => gut("knopf", "karte", format!("Drei mit Fähnlein ziehen los und stecken {n} ab")),
@@ -1078,6 +1088,18 @@ pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {
         _ => vec![a(0), a(1)],
     }
 }
+/// The file with the face of a travelling master.
+pub fn meisterbild(wer: u8) -> String {
+    let w = regeln::meister::MEISTER[wer as usize % 3].1;
+    let (n, g) = (regeln::leute::koepfe(w), regeln::meister::KOPF + wer);
+    let art = if w == regeln::leute::Wer::Frau { "frau" } else { "mann" };
+    let vetter = ["", "_1", "_2", "_3"][(g / n % 4) as usize];
+    format!("{art}{}{vetter}", g % n)
+}
+/// What each of the travelling masters leaves behind.
+pub fn schmuckname(wer: u8) -> &'static str {
+    ["Drachen auf dem First", "Herzen auf dem Dach", "ein Türmchen, fast gerade"][wer as usize % 3]
+}
 /// What goes through somebody's head right now.
 pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     let aus = |x: &[&'static str]| x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string();
@@ -1098,6 +1120,9 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.contains("Bader") => &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."],
             n if n.contains("Humpel") => &["Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.", "Hier riecht es nach Frieden. Und nach Kohl.", "Ich hab das Tor gezählt. Eins."],
             n if n.contains("Blasius") => &["Ich hab Schweigen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            n if n.ends_with("Schnörkel") => &["Ein Dach ohne Drachen ist nur ein Deckel.", "Gerade Balken? Wo bleibt denn da die Kunst.", "Schneller, Leute! Der Drache wird nicht jünger.", "Die Drachen schauen zur Straße. Dann überlegen es sich die Schwiegermütter."],
+            n if n.ends_with("Herzele") => &["Da oben fehlt ein Herz. Da auch.", "Ich hab einmal ein Dach ohne Herz gebaut. Es war traurig.", "Wer mault, bekommt zwei Herzen über die Tür.", "Hübsch! Nochmal, aber hübscher."],
+            n if n.ends_with("Windschief") => &["Das Lot lügt. Mein Auge nicht.", "Es steht. Also ist es gerade.", "Meine Türme fallen nie um. Sie lehnen sich nur an die Luft.", "Drei Finger nach links. Vom anderen Links."],
             n if n.starts_with("Muhme") => &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."],
             n if n.starts_with("Bruder") => &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Es hat aufgehört zu schneien, als wir kamen. Oder gerade eben."],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],

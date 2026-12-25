@@ -1,5 +1,6 @@
 //! The lord's projects in a grown town, for pictures: cargo run --release --example vorhaben -- STAND FOLDER
 //! The guest house stands, and the evening, the night and the morning of the fullest day are written down.
+//! With 0, 1 or 2 as third word that travelling master comes for the market cross: on the road, at work, on the roof, leaving.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -8,15 +9,19 @@ use regeln::*;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
+    let wer: Option<u8> = a.get(3).and_then(|x| x.parse().ok());
     for art in [Art::Brunnenhaus, Art::Glockenturm, Art::Gaestehaus] {
         if !w.bauten.iter().any(|b| b.art == art) {
-            let (o, d) = w.vorhabenplaetze(art)[0];
+            let Some(&(o, d)) = w.vorhabenplaetze(art).first() else { panic!("{art:?}") };
             w.stelle_hin(art, o, d);
         }
     }
     let mut s = spieler::Suche::default();
     s.tuechtig = true;
     let b = w.gasthaus().unwrap().clone();
+    if let Some(wer) = wer {
+        return meister(w, s, wer, &a[2]);
+    }
     println!("Ring zu {}, drinnen {}", w.ring.zu, w.drinnen(b.ort));
     println!("Gästehaus {} bei {:.0?} Blick {:.2}", b.id, b.ort, b.dreh);
     let (mut stunde, mut meiste) = (99, 0);
@@ -56,5 +61,42 @@ fn main() {
             std::fs::write(format!("{}/gast-{name}.json", a[2]), w.speichern()).unwrap();
             println!("  {name}: {n} Gäste am Tag {}", w.tag());
         }
+    }
+}
+/// Follows a master from the road to the road.
+fn meister(mut w: Welt, mut s: spieler::Suche, wer: u8, ordner: &str) {
+    if !w.bauten.iter().any(|b| b.art == Art::Marktkreuz) {
+        let (ort, dreh) = w.vorhabenplaetze(Art::Marktkreuz)[0];
+        w.taler += w.vorhaben_preis(vorhaben::Vorhaben::Bau(Art::Marktkreuz)) + 400;
+        w.befehl(Befehl::Bau { art: Art::Marktkreuz, ort, dreh }).unwrap();
+    }
+    w.baumeister.reihe = wer;
+    let (mut vorher, mut n) = (None, 0);
+    let ende = w.tag() + 14;
+    while w.tag() < ende {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if n == 0 && w.meister_angebot().is_some() {
+                std::fs::write(format!("{ordner}/meister{wer}-angebot.json"), w.speichern()).unwrap();
+                w.befehl(Befehl::Baumeister).unwrap();
+            }
+            spieler::regiere(&mut w, &mut s);
+        }
+        // The player here buys whatever he sees.
+        w.taler = w.taler.max(40);
+        let phase = w.baumeister.da.as_ref().map(|g| g.phase);
+        let abends = w.stunde() as u32 == 20 && n == 1;
+        if phase != vorher || abends {
+            let g = w.baumeister.da.clone();
+            let kreuz = w.bauten.iter().find(|b| b.art == Art::Marktkreuz).unwrap();
+            println!("Tag {} {:.1} Uhr {phase:?}, Kreuz {:.2} bei {:.0?}, {} Taler, {:?}", w.tag(), w.stunde(), kreuz.fortschritt, kreuz.ort, w.taler, g.and_then(|g| w.bau(g.bau).map(|b| (b.art, b.ort, b.dreh, g.karren))));
+            let name = if phase == vorher { "Nacht".into() } else { phase.map_or("Fort".into(), |p| format!("{p:?}")) };
+            std::fs::write(format!("{ordner}/meister{wer}-{}.json", name.to_lowercase()), w.speichern()).unwrap();
+            n += (phase == Some(meister::Phase::Baut) || abends) as i32;
+            if n > 0 && phase.is_none() {
+                return;
+            }
+        }
+        vorher = phase;
     }
 }

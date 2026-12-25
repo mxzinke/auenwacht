@@ -47,6 +47,8 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, dach: &dach::Dach) 
     if !w.nah {
         return;
     }
+    // The gable towards the street lies at +z then.
+    bau.form = Some(schmuck::Form::neu(dach, if aussen.2 == 0. { X } else { -Z }, w.netze.iter().any(|n| n.stoff == Stroh)));
     // Use the braced end bay opposite any annex or dormer.
     let quer = if aussen.2 < 0. { X } else { Y.kreuz(aussen) };
     let achse = first * 0.5 - 0.85;

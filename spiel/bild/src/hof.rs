@@ -13,6 +13,9 @@ use std::collections::HashMap;
 use zimmerei::{Netz, Spur, Zier, spur, ziere};
 
 const FERN: f32 = 38.;
+/// The cart of the travelling master among the parked ones, and what lies on it.
+const WANDERER: u32 = u32::MAX;
+const WERKZEUG: (Ware, u16) = (Ware::Bretter, 3);
 
 struct Hof {
     knoten: Gd<Node3D>,
@@ -433,7 +436,7 @@ impl Hoefe {
             }
         }
         self.geparkt.retain(|id, k| {
-            let da = welt.bau(*id).is_some_and(|b| b.fertig());
+            let da = if *id == WANDERER { welt.baumeister.da.is_some() } else { welt.bau(*id).is_some_and(|b| b.fertig()) };
             if !da {
                 k.knoten.queue_free();
             }
@@ -452,6 +455,14 @@ impl Hoefe {
             let mut k = self.karren_bauen(art, b.id, stoffe, (ort, w));
             k.knoten.set_transform(lage(ort, welt.land.y(ort), if art == Zier::Handkarren { w + std::f32::consts::PI } else { w }));
             self.geparkt.insert(b.id, k);
+        }
+        // The travelling master leaves his beside the site for as long as he stays, and nobody touches it.
+        if let Some((ort, w)) = welt.baumeister.da.as_ref().and_then(|g| g.karren).filter(|_| !self.geparkt.contains_key(&WANDERER)) {
+            let vorn = [ort[0] + 1.19 * w.sin(), ort[1] + 1.19 * w.cos()];
+            let mut k = self.karren_bauen(Zier::Handkarren, WANDERER, stoffe, (vorn, w));
+            k.knoten.set_transform(lage(vorn, welt.land.y(vorn), w + std::f32::consts::PI));
+            laden(&mut k, Some(WERKZEUG));
+            self.geparkt.insert(WANDERER, k);
         }
         for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand) {
             let art = match (m.fuhre, m.rolle) {
@@ -478,6 +489,7 @@ impl Hoefe {
             let kippt = leute.kippt(m.id).filter(|_| m.fuhre == Fuhre::Karre && m.haltung != Haltung::Stehen).map(|u| (u, m.traegt.is_none()));
             let traegt = m.traegt.or_else(|| match m.plan.front() {
                 Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(_, w, n))) if kippt.is_some_and(|k| k.0 > 0.44) => Some((*w, *n)),
+                _ if welt.ist_meister(m.id) => Some(WERKZEUG),
                 _ => None,
             });
             k.bett.set_transform(kippt.map_or(Transform3D::IDENTITY, |(u, holt)| rutscht(if holt { 1. - u } else { u }, gekippt(u).0)));
@@ -529,28 +541,33 @@ impl Hoefe {
             for (r, achse, halb) in &mut k.raeder {
                 r.rotate_object_local(*achse, weg / *halb);
             }
-            if k.geladen != traegt {
-                k.geladen = traegt;
-                let n = traegt.map_or(0, |t| t.1.min(12)) as i32;
-                k.ladung.set_instance_count(0);
-                if let Some(mesh) = traegt.and_then(|t| geraet(warenbild(t.0))) {
-                    k.ladung.set_mesh(&mesh);
-                }
-                k.ladung.set_instance_count(n);
-                let hand = k.zier == Zier::Handkarren;
-                let ware = traegt.map(|t| t.0);
-                // What is longer than the bed lies on its end boards.
-                let lang = matches!(ware, Some(regeln::Ware::Stamm | regeln::Ware::Bretter));
-                let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
-                let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
-                for i in 0..n {
-                    // Long goods lie along the cart.
-                    let mut q = laengs * in_reihe(traegt.unwrap().0, i as usize);
-                    let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
-                    q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
-                    k.ladung.set_instance_transform(i, q);
-                }
-            }
+            laden(k, traegt);
         }
+    }
+}
+/// Puts on the bed of the cart what its driver carries.
+fn laden(k: &mut Karren, traegt: Option<(regeln::Ware, u16)>) {
+    if k.geladen == traegt {
+        return;
+    }
+    k.geladen = traegt;
+    let n = traegt.map_or(0, |t| t.1.min(12)) as i32;
+    k.ladung.set_instance_count(0);
+    if let Some(mesh) = traegt.and_then(|t| geraet(warenbild(t.0))) {
+        k.ladung.set_mesh(&mesh);
+    }
+    k.ladung.set_instance_count(n);
+    let hand = k.zier == Zier::Handkarren;
+    let ware = traegt.map(|t| t.0);
+    // What is longer than the bed lies on its end boards.
+    let lang = matches!(ware, Some(regeln::Ware::Stamm | regeln::Ware::Bretter));
+    let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
+    let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
+    for i in 0..n {
+        // Long goods lie along the cart.
+        let mut q = laengs * in_reihe(traegt.unwrap().0, i as usize);
+        let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
+        q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
+        k.ladung.set_instance_transform(i, q);
     }
 }

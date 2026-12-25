@@ -37,6 +37,10 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
     }
+    // A master for the big site, if his wages are there for three days.
+    if w.meister_angebot().is_some() && w.taler >= rest + meister::HANDGELD + 3 * meister::TAGELOHN {
+        return Some(Befehl::Baumeister);
+    }
     vorhaben(w, 30 + rest).or_else(|| lager(w))
 }
 /// Then for what makes a village more than a heap of houses. What nobody here makes for it is ordered.

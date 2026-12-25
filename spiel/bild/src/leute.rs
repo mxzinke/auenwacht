@@ -633,11 +633,17 @@ impl Leute {
     fn faerbung(&self, m: &Mensch, t: &Tracht) -> Option<(String, [Vector3; 2])> {
         const OBEN: [u32; 10] = [0xb8602c, 0x2f6fa3, 0x9a9a3c, 0xa8372a, 0x3f7a4a, 0xc98a34, 0x7a3b52, 0x5d7f8c, 0x8a5a34, 0xb0a13a];
         const UNTEN: [u32; 6] = [0x7d6a54, 0x8b8270, 0x5e4c3a, 0x6f6a5e, 0x9b8560, 0x4f5a55];
-        if m.rolle != Rolle::Dorf {
+        let meister = regeln::meister::kopf(m.gesicht).filter(|_| m.rolle == Rolle::Fremder);
+        if m.rolle != Rolle::Dorf && meister.is_none() {
             return None;
         }
         let name = self.stuecke(m, t).swap_remove(0);
         let alt = self.buch.farben.get(&name)?;
+        if let Some(i) = meister {
+            // The guild asks for black. None of the three has ever been back to be told off.
+            let [a, b]: [[f32; 3]; 2] = [[[0.46, 0.055, 0.03], [0.05, 0.12, 0.1]], [[0.5, 0.1, 0.13], [0.09, 0.16, 0.36]], [[0.06, 0.24, 0.25], [0.5, 0.29, 0.05]]][i];
+            return Some((name, [a, b].into_iter().zip(alt).map(|(neu, alt)| Vector3::from_array([0, 1, 2].map(|k| neu[k] / alt[k].max(0.004)))).collect::<Vec<_>>().try_into().ok()?));
+        }
         if t.kleid == "hemd" {
             return Some((name, alt.map(|a| Vector3::from_array(a.map(|x| 0.72 / x.max(0.004))))));
         }
@@ -955,6 +961,7 @@ impl Leute {
                     61..=67 => "pilger",
                     68..=74 => "gauner",
                     regeln::kirche::MEISTERKOPF => "zimmermann",
+                    k if regeln::meister::kopf(k).is_some() => "zimmermann",
                     regeln::beistand::MUHME.. => "",
                     _ => "bote",
                 },
@@ -2345,13 +2352,13 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
         Haltung::Steigen => Dachgang { ort: fuss, platz: -2, blick: grund, boden: 0. },
         // After loading a game he is where he would be by now.
         _ => {
-            let k = b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt));
+            let k = b.dachstelle();
             Dachgang { ort: plaetze[k].0, platz: k as i32, blick: plaetze[k].1, boden: 0. }
         }
     });
     let soll = match m.haltung {
         Haltung::Steigen => -1,
-        Haltung::Decken => b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt)) as i32,
+        Haltung::Decken => b.dachstelle() as i32,
         _ => -2,
     };
     // One place after the other.

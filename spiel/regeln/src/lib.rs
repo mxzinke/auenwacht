@@ -28,6 +28,7 @@ pub mod kirche;
 pub mod land;
 pub mod leute;
 pub mod markt;
+pub mod meister;
 pub mod nacht;
 pub mod nachtleben;
 pub mod not;

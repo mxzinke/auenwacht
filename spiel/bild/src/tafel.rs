@@ -1812,7 +1812,7 @@ impl Tafel {
                     (b.stufe, k.bezahlt, k.kasten, k.kamen, k.opfer, k.wer, b.verbaut.0, angebot.len(), welt.taler.min(teuer)).hash(h);
                 }
                 welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
-                (welt.vorhaben().len(), welt.rang as u8).hash(h);
+                (welt.vorhaben().len(), welt.rang as u8, welt.meister_angebot(), welt.baumeister.da.as_ref().map(|g| (g.wer, g.bau, g.phase as u8))).hash(h);
                 b.art.eq(&Art::Gaestehaus).then(|| (welt.herberge.naechte, welt.herberge.zimmer.iter().map(|z| (z.mensch, z.satt)).collect::<Vec<_>>())).hash(h);
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
@@ -1829,6 +1829,7 @@ impl Tafel {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
                 wehrtafel::raeuberstempel(welt, m, h);
+                welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
                 (2, id, m.arbeit, m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
                 welt.haushalt(m.haushalt).map(|x| ((x.laune * 10.) as i32, x.gruende.len(), x.haus, x.trauer > 0.1, x.koffer)).hash(h);
                 (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager[Ware::Waffen]))).hash(h);
@@ -2646,6 +2647,9 @@ impl Werk {
                 z.add_child(&p);
             }
             t.add_child(&z);
+            if let Some(z) = self.meisterzeile(welt, Some(id), true) {
+                t.add_child(&z);
+            }
             k.add_child(&self.knopf(bild("knopf", "tempo2"), 48., welt.zuerst == Some(id), "Diese Baustelle zuerst", Wunsch::Tu(Befehl::Zuerst(id))));
             k.add_child(&self.luft());
             k.add_child(&self.knopf(bild("knopf", "abriss"), 48., false, "Nicht bauen. Das Holz kommt zurück", Wunsch::Abriss(id)));
@@ -3057,6 +3061,7 @@ impl Werk {
             (Rolle::Dorf, None) => "Baut und trägt",
             (Rolle::Haendler(h), _) => if welt.haendler.iter().any(|x| x.id == h && x.gast == regeln::markt::Gast::Tuchhaendlerin) { "Händlerin" } else { "Händler" },
             (Rolle::Raeuber(b), _) => if welt.banden.iter().any(|x| x.id == b && x.dieb) { "Beruflich unterwegs" } else { "Räuber" },
+            (Rolle::Fremder, _) if welt.ist_meister(m.id) => if m.wer == regeln::leute::Wer::Frau { "Baumeisterin" } else { "Baumeister" },
             (Rolle::Fremder, _) => "Nicht von hier",
         };
         z.add_child(&self.text(wort, 18, false));
@@ -3102,6 +3107,9 @@ impl Werk {
             z.free();
         }
         t.add_child(&self.kopf(gesicht(m), &r));
+        if let Some(z) = welt.baumeister.da.as_ref().filter(|g| g.mensch == id).and_then(|_| self.meisterzeile(welt, None, false)) {
+            t.add_child(&z);
+        }
         if let Some(v) = &welt.vorfall {
             if let Some(b) = self.geschichte(welt, v, id) {
                 t.add_child(&b);
@@ -3258,6 +3266,12 @@ impl Werk {
                     let mut v = self.stapel(2);
                     v.add_child(&self.medaillon(gesicht(m), 52., false, &m.name, Wunsch::Wahl(Wahl::Mensch(m.id))));
                     let mut l = self.zeile(2);
+                    // A master has his bed for nothing, that was the bargain.
+                    if welt.ist_meister(m.id) {
+                        z.add_child(&v);
+                        l.free();
+                        continue;
+                    }
                     l.add_child(&self.bild(bild("ware", "taler"), 18., "So viel zahlt der Gast in der Früh"));
                     l.add_child(&self.zahl(&welt.zeche(m).to_string(), 16, false, "So viel zahlt der Gast in der Früh"));
                     v.add_child(&l);
@@ -3302,6 +3316,9 @@ impl Werk {
             }
             t.add_child(&z);
         }
+        if let Some(z) = self.meisterzeile(welt, None, true) {
+            t.add_child(&z);
+        }
         for v in welt.vorhaben() {
             let preis = welt.vorhaben_preis(v);
             let reich = welt.taler >= preis;
@@ -3343,6 +3360,57 @@ impl Werk {
             }
             t.add_child(&self.streifen(&z, false));
         }
+    }
+    /// The travelling master: what he costs and does, or that he is here. With `bau` only if it is about this site,
+    /// without `kopf` where his face is already to be seen.
+    fn meisterzeile(&self, welt: &Welt, bau: Option<u32>, kopf: bool) -> Option<Gd<PanelContainer>> {
+        use regeln::meister::{HANDGELD, MEISTER, Phase, TAGELOHN};
+        let mut z = self.zeile(9);
+        let taler = |s: &Self| s.bild(bild("ware", "taler"), 28., "Kostet Taler");
+        let wirkt = |s: &Self, z: &mut Gd<HBoxContainer>, wer: u8| {
+            z.add_child(&s.bild(bild("knopf", "tempo2"), 34., "Wo er danebensteht, geht es doppelt so schnell"));
+            z.add_child(&s.bild(bild("bau", &format!("zierde{wer}")), 38., &format!("Zum Abschied: {}. Hübsche Dächer locken Reisende und heben die Laune.", texte::schmuckname(wer))));
+        };
+        if let Some(g) = &welt.baumeister.da {
+            let m = welt.wer(g.mensch).filter(|_| bau.is_none_or(|b| b == g.bau))?;
+            if kopf {
+                z.add_child(&self.kopfknopf(m, 52., false, &m.name));
+            }
+            if g.phase == Phase::Baut {
+                z.add_child(&taler(self));
+                let mut l = self.zahl(&format!("−{TAGELOHN}"), 19, false, "Jeden Morgen, solange der Bau dauert. Ohne Lohn geht er.");
+                if welt.taler < TAGELOHN {
+                    l.add_theme_color_override("font_color", SCHLECHT);
+                }
+                z.add_child(&l);
+            }
+            if let Some(b) = welt.bau(g.bau).filter(|_| bau.is_none()) {
+                z.add_child(&self.knopf(baubild(b.art), 46., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
+            }
+            wirkt(self, &mut z, g.wer);
+            return Some(self.streifen(&z, false));
+        }
+        let (wer, id) = welt.meister_angebot().filter(|(_, id)| bau.is_none_or(|b| b == *id))?;
+        let (name, reich) = (MEISTER[wer as usize].0, welt.taler >= HANDGELD);
+        let tu = if reich { Wunsch::Tu(Befehl::Baumeister) } else { Wunsch::Sag(format!("{name} will {HANDGELD} Taler Handgeld. Da sind {}.", welt.taler)) };
+        let mut kopf = self.medaillon(bild("gesicht", &texte::meisterbild(wer)), 58., false, &format!("{name} kommt mit Karren und treibt den Bau an. Ein Bett ist frei."), tu);
+        if !reich {
+            self.matt(&mut kopf);
+        }
+        z.add_child(&kopf);
+        z.add_child(&taler(self));
+        let mut l = self.zahl(&if reich { HANDGELD.to_string() } else { format!("{}/{HANDGELD}", welt.taler.max(0)) }, 21, false, "Handgeld, sofort");
+        if !reich {
+            l.add_theme_color_override("font_color", SCHLECHT);
+        }
+        z.add_child(&l);
+        z.add_child(&self.zahl(&format!("+{TAGELOHN}"), 17, false, "Jeden Morgen dazu, solange der Bau dauert"));
+        z.add_child(&self.text("→", 24, false));
+        if let Some(b) = welt.bau(id).filter(|_| bau.is_none()) {
+            z.add_child(&self.knopf(baubild(b.art), 40., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
+        }
+        wirkt(self, &mut z, wer);
+        Some(self.streifen(&z, false))
     }
     /// The six parts of the church in their order: what stands, what is being built, what is still to come.
     fn kirchenteile(&self, b: &regeln::bauen::Bau, px: f32) -> Gd<HBoxContainer> {
@@ -4620,6 +4688,7 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
             let n = [("Krämer", "kraemer"), ("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0));
             return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
         }
+        (Rolle::Fremder, _) if regeln::meister::kopf(m.gesicht).is_some() => {}
         (Rolle::Fremder, _) if m.gesicht == regeln::kirche::MEISTERKOPF => return bild("gesicht", "mann3"),
         // An aunt looks like everybody's aunt.
         (Rolle::Fremder, _) if m.gesicht >= regeln::beistand::MUHME => return bild("gesicht", "frau3_2"),

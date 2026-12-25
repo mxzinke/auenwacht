@@ -1651,7 +1651,8 @@ impl Spiel {
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
-                Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
+                Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
+                Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),

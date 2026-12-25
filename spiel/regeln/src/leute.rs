@@ -172,6 +172,9 @@ pub enum Wirkung {
     Nichts,
     /// A guest eats what the innkeeper has fetched, and pays in the morning.
     Abendbrot,
+    /// The travelling master: puts his cart down and so on, see `meister_wirkt`; at work on a roof.
+    Meister(u8),
+    Schmuck(u32),
     Zeche,
     Mittag,
     Abend,
@@ -289,7 +292,7 @@ impl Wirkung {
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -1073,6 +1076,7 @@ impl Welt {
     fn waehrend(&mut self, m: &mut Mensch, w: Wirkung, dt: f32) -> bool {
         match w {
             Wirkung::Bauen(id) => {
+                let dt = dt * self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
                 if b.fortschritt >= 1. {
                     return true;
@@ -1131,14 +1135,16 @@ impl Welt {
                 }
                 voll
             }
+            Wirkung::Schmuck(id) => self.schmueckt(m, id, dt),
             Wirkung::Treten(id) => self.treten(id, dt),
             Wirkung::Decken(id) => {
+                let schnell = self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
                 let Some(d) = b.dach.clone() else { return true };
                 let deckel = b.deckel().min(d.bis);
                 // First over the roof to the place, then the hammer.
                 if m.seit * crate::bauen::KLETTERT > d.wege[d.stelle(b.fortschritt)] {
-                    b.fortschritt = (b.fortschritt + 2.4 * dt / b.muehe()).min(deckel).max(b.fortschritt);
+                    b.fortschritt = (b.fortschritt + 2.4 * schnell * dt / b.muehe()).min(deckel).max(b.fortschritt);
                 }
                 b.ruhe = 0.;
                 let fertig = b.fortschritt >= deckel - 1e-4 || b.abriss;
@@ -1238,7 +1244,7 @@ impl Welt {
                 self.setzt_sich(m);
             }
             Wirkung::Pause => m.tagwerk.pause = true,
-            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Treten(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
+            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Treten(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) | Wirkung::Schmuck(_) => {}
             Wirkung::Opfer(id) => self.opfer(id, m.id),
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle
@@ -1515,6 +1521,7 @@ impl Welt {
             }
             Wirkung::Abendbrot => self.abendbrot(m),
             Wirkung::Zeche => self.bezahlen(m),
+            Wirkung::Meister(was) => self.meister_wirkt(m, was),
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),

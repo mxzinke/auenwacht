@@ -21,6 +21,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+pub mod schmuck;
 pub mod schnee;
 mod spuren;
 mod turm;
@@ -166,6 +167,8 @@ pub struct Dreh {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bau {
     pub dachdecker: Option<Dachdecker>,
+    /// The big roof, for whoever wants to put something on it later.
+    pub form: Option<schmuck::Form>,
     pub dreht: Vec<Dreh>,
     pub nah: Vec<Netz>,
     pub fern: Vec<Netz>,
@@ -272,6 +275,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     let fertige = |nah| {
         let mut bau = Bau {
             dachdecker: None,
+            form: None,
             dreht: vec![],
             nah: vec![],
             fern: vec![],

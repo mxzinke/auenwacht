@@ -119,7 +119,7 @@ impl Welt {
         self.gasthaus().is_some_and(|b| self.herberge.zimmer.iter().any(|z| z.kammer == k && self.wer(z.mensch).is_some_and(|m| m.drin == Some(b.id))))
     }
     /// The room somebody has, or a free one.
-    fn einquartieren(&mut self, id: u32) -> Option<u8> {
+    pub(crate) fn einquartieren(&mut self, id: u32) -> Option<u8> {
         self.gasthaus()?;
         if let Some(z) = self.zimmer(id) {
             return Some(z.kammer);
@@ -208,6 +208,10 @@ impl Welt {
     }
     /// What a night costs him.
     pub fn zeche(&self, m: &Mensch) -> i32 {
+        // The lord has called him, the lord puts him up.
+        if self.ist_meister(m.id) {
+            return 0;
+        }
         let bett = match (m.rolle, m.gesicht) {
             (Rolle::Haendler(_), _) => 5,
             (_, 61..=67) => 3,
@@ -245,7 +249,7 @@ impl Welt {
     /// Travellers a day, without those who come to us anyway.
     pub fn reisende_am_tag(&self) -> f32 {
         let pflaster = self.land.strassen.iter().any(|s| s.decke == crate::Decke::Pflaster);
-        let zieht = 0.5 + 0.4 * pflaster as u8 as f32 + 0.3 * self.hat(Glockenturm) as u8 as f32 + 0.5 * self.hat(Stadtkirche) as u8 as f32;
+        let zieht = 0.5 + 0.4 * pflaster as u8 as f32 + 0.3 * self.hat(Glockenturm) as u8 as f32 + 0.5 * self.hat(Stadtkirche) as u8 as f32 + 0.15 * self.geschmueckt().min(3) as f32;
         zieht * if self.jahreszeit() == 3 { 0.4 } else { 1. }
     }
     /// Once an hour: somebody comes up the road as long as it is light.
