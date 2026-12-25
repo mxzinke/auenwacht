@@ -16,7 +16,7 @@ WERK = ABLAGE / "film"
 ZIEL = ABLAGE / "zeigen"
 MUSIK = HIER.parent / "godot/musik"
 BLENDE = 0.5
-MBYTE = 57
+MBYTE = 59
 # name, village, first second, seconds, music from here on (a name of godot/musik)
 SCHNITT = [
     ("1-anfang", "", 0.0, 13.4, "morgen"),
@@ -74,7 +74,7 @@ def teile(guete):
     fertig, n = [], len(SCHNITT)
 
     def rechne(name, ein, netz, dauer):
-        was = [*ein, "-filter_complex", netz, "-map", "[v]", "-frames:v", round(dauer * 30), "-an", "-c:v", "libx264", "-threads", 2, "-preset", "medium",
+        was = [*ein, "-filter_complex", netz, "-map", "[v]", "-frames:v", round(dauer * 30), "-an", "-c:v", "libx264", "-threads", 2, "-preset", "slow",
                "-crf", guete, "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p", "-video_track_timescale", 15360]
         # Named after what went in: a piece that has not changed is not encoded again.
         marke = hashlib.md5(repr([(str(x), x.stat().st_mtime) if isinstance(x, Path) else x for x in was]).encode()).hexdigest()[:10]
@@ -125,14 +125,14 @@ def klang(ende, ziel):
 def schneide():
     ende = sum(s[3] for s in SCHNITT) - BLENDE * (len(SCHNITT) - 1)
     ZIEL.mkdir(parents=True, exist_ok=True)
-    aus, ton, guete = ZIEL / "auenwacht-film.mp4", WERK / "ton.m4a", 19
+    aus, ton, guete = ZIEL / "auenwacht-film.mp4", WERK / "ton.m4a", 29
     klang(ende, ton)
     while True:
         alle = teile(guete)
         gross = (sum(t.stat().st_size for t in alle) + ton.stat().st_size) / 1e6
         if gross <= MBYTE:
             break
-        guete += max(1, round(6 * math.log2(gross / MBYTE) + 0.5))
+        guete += max(1, math.ceil(9 * math.log2(gross / MBYTE)))
         print(f"{gross:.1f} MB, once more with crf {guete}", flush=True)
     liste = WERK / "teile.txt"
     liste.write_text("".join(f"file '{t}'\n" for t in alle))
