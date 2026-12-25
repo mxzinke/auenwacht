@@ -21,6 +21,8 @@ pub struct Baum {
     /// The angle it fell towards.
     pub sturz: f32,
 }
+/// So far around their fire the robbers have felled everything: tents, loot and sparks need room.
+pub const LAGERPLATZ: f32 = 7.5;
 impl Baum {
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
@@ -300,7 +302,7 @@ impl Land {
             .collect();
         // Nobody lights his fire under a fir.
         let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
-        land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > 5.));
+        land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > LAGERPLATZ));
         land
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
