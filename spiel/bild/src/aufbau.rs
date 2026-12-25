@@ -288,6 +288,11 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             um(4 + k as u64, Zier::Zelt, w, regeln::kampf::ZELTKREIS);
         }
         um(8, Zier::Beutehaufen, 4.7, 4.4);
+        for (k, (o, w)) in welt.pfahlring(b.start).into_iter().enumerate() {
+            her(13 << 40 | (b.id as u64) << 4 | k as u64, Was::Zier(Zier::Pfahlwerk), k as u64, o, w, 8., 1.);
+        }
+        let (o, w) = welt.pfahltor(b.start);
+        her(13 << 40 | (b.id as u64) << 4 | 15, Was::Zier(Zier::Feuerkorb), 0, o, w, 6., 1.);
     }
     // Those who mean to come tonight have only a fire and two logs.
     if let Some((o, _)) = bande {
@@ -412,7 +417,8 @@ impl Aufbauten {
             k.add_child(&m);
             waren.push(m);
         }
-        let brennt = s.was == Was::Zier(Zier::Lagerfeuer);
+        let korb = s.was == Was::Zier(Zier::Feuerkorb);
+        let brennt = korb || s.was == Was::Zier(Zier::Lagerfeuer);
         // A string of lights needs two lamps, not eight.
         let n = bau.lichter.len();
         let lampen = (0..n.min(2))
@@ -423,7 +429,7 @@ impl Aufbauten {
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
         if brennt {
-            feuer.push(flammen(&self.flamme, &mut k));
+            feuer.push(flammen(&self.flamme, &mut k, if korb { 0.98 } else { 0.22 }));
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
                 s.set_loop(true);
                 let mut t = AudioStreamPlayer3D::new_alloc();
@@ -522,7 +528,7 @@ fn zeige_bis(s: &mut Stueck) {
         t.set_visible(s.steht >= 0.86 + 0.14 * (i as f32 + 1.) / n);
     }
 }
-fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>) -> Gd<GpuParticles3D> {
+fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
     use particle_process_material::Parameter as P;
     let mut r = GpuParticles3D::new_alloc();
     r.set_amount(26);
@@ -558,7 +564,7 @@ fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>) -> Gd<GpuParticle
     q.set_size(Vector2::new(0.42, 0.5));
     q.set_material(stoff);
     r.set_draw_pass_mesh(0, &q);
-    r.set_position(Vector3::new(0., 0.22, 0.));
+    r.set_position(Vector3::new(0., hoch, 0.));
     r.set_emitting(false);
     r.set_cast_shadows_setting(Wurf::OFF);
     sicht(&r, 0., 90.);

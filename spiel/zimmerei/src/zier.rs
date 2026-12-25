@@ -47,9 +47,13 @@ pub enum Zier {
     Sandhaufen,
     Steinstapel,
     Strohmann,
+    Pfahlwerk,
+    Feuerkorb,
 }
 impl Zier {
     pub const ALLE: [Self; 45] = [
+        Pfahlwerk,
+        Feuerkorb,
         Strohmann,
         Brunnen,
         Zaun,
@@ -123,6 +127,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kiste => [0.94, 0.727],
         Heuhaufen => [1.82, 1.82],
         Strohmann => [1.24, 0.6],
+        Pfahlwerk => [1.9, 1.1],
+        Feuerkorb => [0.7, 0.7],
         Holzstoss => [2.11, 0.853],
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
@@ -154,6 +160,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 w.kranz(0.3, Bruchstein, c, o, &[(0.2, -0.25), (0.175, 0.3), (0.15, 0.52), (0.09, 0.62), (0., 0.65)], n);
             }
             Strohmann => strohmann(w),
+            Pfahlwerk => lager::pfaehle(w),
+            Feuerkorb => lager::korb(w, bau),
             Sandhaufen => baustelle::sand(w),
             Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),

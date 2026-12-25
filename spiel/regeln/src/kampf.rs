@@ -55,6 +55,12 @@ pub struct Bande {
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 const STAEMME: [f32; 2] = [0.6, 2.7];
 pub const STAMMKREIS: f32 = 2.1;
+/// The stakes stand outside of everything a camp walks to (6.8 m).
+const PFAHLKREIS: f32 = 9.;
+const PFAHLKREIS_SCHRITT: f32 = 0.225;
+/// Where the tents of a camp stand, and how far from the fire.
+pub const ZELTE: [f32; 3] = [1.6, 3.7, 5.7];
+pub const ZELTKREIS: f32 = 5.1;
 /// An arrow on its way, or stuck in the ground for a while.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Pfeil {
@@ -154,6 +160,9 @@ impl Welt {
         self.naechste += 1;
         let id = self.naechste;
         self.banden.push(Bande { id, start, koepfe: n, lager, dieb: false, gehoert: false, ..Bande::default() });
+        if lager.is_some() {
+            self.hof_geaendert();
+        }
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -178,6 +187,52 @@ impl Welt {
         };
         let w = (0..24).map(|k| ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.26 } else { -0.26 }).find(|d| STAEMME.iter().all(|w| frei(w + d))).unwrap_or(0.);
         STAEMME.map(|x| x + w)
+    }
+    /// Stakes in half a ring on the side towards the village, wider than anybody of the camp walks, with a gap for the way in.
+    /// Each with the direction it points.
+    pub fn pfahlring(&self, lager: Ort) -> Vec<(Ort, f32)> {
+        let hin = (-lager[0]).atan2(-lager[1]);
+        (-6..=6)
+            .filter(|k: &i32| k.abs() > 1)
+            .map(|k| hin + k as f32 * PFAHLKREIS_SCHRITT)
+            .map(|w| ([lager[0] + PFAHLKREIS * w.sin(), lager[1] + PFAHLKREIS * w.cos()], w))
+            .filter(|&(o, w)| {
+                let (s, c) = w.sin_cos();
+                [-0.9f32, 0., 0.9].iter().all(|q| self.pfahlgrund([o[0] + q * c, o[1] - q * s], 0.7))
+            })
+            .collect()
+    }
+    /// Beside the gap in the ring, where the watch has its fire: clear of trunks and of the tents.
+    pub fn pfahltor(&self, lager: Ort) -> (Ort, f32) {
+        let hin = (-lager[0]).atan2(-lager[1]);
+        let ort = |k: f32, r: f32| [lager[0] + r * (hin + k * PFAHLKREIS_SCHRITT).sin(), lager[1] + r * (hin + k * PFAHLKREIS_SCHRITT).cos()];
+        let o = [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 3., -3.].map(|k| ort(k, PFAHLKREIS - 1.2)).into_iter().find(|&o| {
+            self.pfahlgrund(o, 1.3) && ZELTE.iter().all(|w| abstand(o, [lager[0] + ZELTKREIS * w.sin(), lager[1] + ZELTKREIS * w.cos()]) > 3.4)
+        });
+        (o.unwrap_or(ort(1.3, PFAHLKREIS - 1.2)), hin)
+    }
+    /// Firm ground without a road, a house or a trunk this near.
+    fn pfahlgrund(&self, p: Ort, luft: f32) -> bool {
+        let l = &self.land;
+        crate::Land::feld(p).is_some()
+            && l.y(p) > 0.2
+            && !l.ist_fels(p)
+            && !l.nass(p)
+            && l.fest(p) == 0
+            && !l.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < luft)
+            && !self.bauten.iter().any(|b| b.drin(p, 1.))
+    }
+    pub(crate) fn pfahl_waende(&self, wand: &mut [bool]) {
+        for b in self.banden.iter().filter(|b| b.lager.is_some()) {
+            for (o, w) in self.pfahlring(b.start) {
+                let (s, c) = w.sin_cos();
+                for q in [-0.7f32, 0., 0.7] {
+                    if let Some(f) = crate::Land::feld([o[0] + q * c, o[1] - q * s]) {
+                        wand[f] = true;
+                    }
+                }
+            }
+        }
     }
     pub fn ist_wache(&self, m: &Mensch) -> bool {
         m.tauglich() && (m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) || m.miliz > 0 && self.alarm())
@@ -764,6 +819,9 @@ impl Welt {
         for k in leer.into_iter().rev() {
             self.hinterlassen(self.banden[k].id);
             let b = self.banden.remove(k);
+            if b.lager.is_some() {
+                self.hof_geaendert();
+            }
             if b.truhe > 0 {
                 self.geschichte.wehrlos += 1;
             }
