@@ -53,8 +53,8 @@ pub enum Art {
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
-/// So far apart are two stages at least.
-pub const STEGE: f32 = 10.;
+/// So far apart are two stages at least: both boats lie between them. With more, a house on the shore had room for one only.
+pub const STEGE: f32 = 7.;
 /// How the work of a place goes.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Weise {
