@@ -29,6 +29,7 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize)
     let mut s = spieler::Suche::default();
     let (mut vorher, mut meiste, mut worte) = (0, 0, 0);
     let (mut stehen, mut gepackt, mut weg): (Vec<(Ort, Option<u32>)>, _, _) = (vec![], 0, 0);
+    let mut eigen: Vec<bool> = vec![];
     while w.zeit < 60. * TAG as f64 {
         w.schritt();
         // A stall goes with the one who sold there, never by itself.
@@ -46,6 +47,16 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize)
             let da: Vec<_> = w.dorf().filter(|x| abstand(x.ort, m) < 11. && x.drin.is_none()).collect();
             meiste = meiste.max(da.len());
             worte += da.iter().filter(|x| matches!(x.haltung, Haltung::Reden | Haltung::Lachen | Haltung::Zeigen)).count();
+        }
+        if w.ist_markttag(w.tag()) && w.stunde() >= 11. && w.stunde() < 11. + 24. * SCHRITT / TAG {
+            for s in w.staende.iter() {
+                let Some(m) = s.wer.and_then(|i| w.wer(i)) else { continue };
+                let macht = |h| w.leute.iter().any(|x| x.haushalt == h && x.arbeit.and_then(|a| w.bau(a)).is_some_and(|b| b.macht(s.ware)));
+                // Only where such a family has somebody at home to send.
+                if w.dorf().any(|x| x.arbeit.is_none() && x.wer != leute::Wer::Kind && x.tauglich() && macht(x.haushalt)) {
+                    eigen.push(macht(m.haushalt));
+                }
+            }
         }
         if std::env::var_os("GENAU").is_some() && w.ist_markttag(w.tag()) && (w.zeit * 10.).round() as u64 % 900 == 0 && (8. ..17.).contains(&w.stunde()) {
             let markt = w.bau(w.marktort()).unwrap();
@@ -66,6 +77,10 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize)
     }
     println!("Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
     assert!(weg * 20 <= gepackt, "Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
+    // The fisher's family sells the fish.
+    let n = eigen.iter().filter(|x| **x).count();
+    println!("Saat {saat}: {n} von {} Ständen verkauft, wer die Ware auch macht", eigen.len());
+    assert!(n * 3 >= eigen.len() * 2, "Saat {saat}: {n} von {}", eigen.len());
     w.bilanz().unwrap();
     (kaeufe, tage, haushalte, voll, redet, gepackt)
 }

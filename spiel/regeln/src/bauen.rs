@@ -364,6 +364,21 @@ pub struct Bau {
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
 impl Bau {
+    /// Whether this good leaves the house as its work.
+    pub fn macht(&self, w: Ware) -> bool {
+        if let Some((_, _, aus)) = self.rezept() {
+            return aus.iter().any(|x| x.0 == w);
+        }
+        match self.art.weise() {
+            Weise::Wald => matches!(w, Stamm | Brennholz),
+            Weise::Angeln => w == Fisch,
+            Weise::Acker => w == Korn,
+            Weise::Weide => w == Wolle,
+            Weise::Bruch => w == Stein,
+            Weise::Stollen => self.schatz == Some(w),
+            _ => false,
+        }
+    }
     pub(crate) fn hofmauer(&self) -> bool {
         matches!(self.art, Holzfaeller | Saege | Foerster | Steinbruch) && self.fortschritt > HOFMAUER
     }
