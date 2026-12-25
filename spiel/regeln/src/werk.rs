@@ -12,7 +12,7 @@ impl Art {
             Holzfaeller => ([0.3, 0.6], [0.3, -0.455]),
             Saege => ([0., 0.2], [0., -0.48]),
             Schmiede => ([0., 1.2], [0., 0.2]),
-            Backstube => ([-1.11, 3.04], [-1.11, 2.33]),
+            Backstube => ([-1.15, 2.36], [-1.15, 3.08]),
             Salzerei => ([-0.785, 0.3], [-1.32, 0.3]),
             Braukeller => ([0., 1.5], [0., 0.75]),
             Weide => ([0., 0.68], [0., 0.]),
@@ -23,6 +23,8 @@ impl Art {
 }
 /// Top of the trestle in the saw pit's yard.
 pub const BOCKHOCH: f32 = 0.79;
+/// Round the corner of the baker's table, before the loaves on it and where to look there, and from the oven to the baskets.
+pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.945]];
 /// Behind the two anglers, and where the empty baskets are stacked.
 pub const FANGKORB: Ort = [0.169, 2.76];
 pub const LEERGUT: Ort = [-0.93, 2.2];
@@ -37,7 +39,15 @@ impl Bau {
     }
     /// In front of the oven's mouth, a peel's length away.
     pub fn backofen(&self) -> Option<(Ort, Ort)> {
-        (self.art == Backstube).then(|| (self.welt([0.26, 3.2]), self.welt([0.26, 1.4])))
+        (self.art == Backstube).then(|| (self.welt([0., 2.9]), self.welt([0., 1.2])))
+    }
+    /// Where what is worked up here is put down, before the feet.
+    pub fn eingabe(&self, w: Ware) -> Option<(Ort, Ort)> {
+        let (q, z) = match (self.art, w) {
+            (Backstube, Mehl) => ([-2.5, 1.45], [-1.72, 1.45]),
+            _ => return None,
+        };
+        Some((self.welt(q), self.welt(z)))
     }
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
@@ -48,7 +58,7 @@ impl Bau {
             (Saege, Bretter) => ([1.28, -0.996], [0.58, -0.996]),
             (Holzfaeller, Brennholz) => ([-0.86, -0.51], [-0.86, -1.23]),
             (Schmiede, Werkzeug | Waffen) => ([-1.34, 2.68], [-1.34, 1.942]),
-            (Backstube, Brot) => ([-0.35, 3.04], [-0.35, 2.33]),
+            (Backstube, Brot) => ([1.53, 3.32], [1.53, 2.4]),
             (Muehle, Mehl) => ([1.565, 3.71], [1.565, 2.981]),
             (Salzerei, Salzfisch) => ([1., -0.9], [1., -1.648]),
             (Braukeller, Bier) => ([1.2, 1.39], [1.256, 0.693]),
@@ -69,6 +79,12 @@ impl Welt {
         let b = b.clone();
         self.mache(w, n);
         m.traegt = Some((w, hand));
+        if b.art == Backstube {
+            // Off the peel they slid into the baskets.
+            self.bau_mut(id).unwrap().lager[w] += n;
+            m.traegt = None;
+            return;
+        }
         let mut p = VecDeque::new();
         let ablegen = |n, p: &mut VecDeque<Tun>| {
             p.push_back(Tun::Geh(o));

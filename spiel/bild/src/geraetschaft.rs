@@ -25,7 +25,7 @@ pub struct Geraetschaft {
     alle: HashMap<u32, Satz>,
 }
 
-fn stelle(k: &mut Gd<Node3D>, name: &str, t: Transform3D) -> Gd<MeshInstance3D> {
+pub fn stelle(k: &mut Gd<Node3D>, name: &str, t: Transform3D) -> Gd<MeshInstance3D> {
     let mut m = MeshInstance3D::new_alloc();
     if let Some(x) = geraet(name) {
         m.set_mesh(&x);
@@ -54,6 +54,11 @@ impl Satz {
                 }
                 // Hung by its grip, the blade down.
                 "saegenhaken" => ("saege", Transform3D::new(dreh(Vector3::UP, 0.12) * dreh(Vector3::RIGHT, std::f32::consts::FRAC_PI_2 - 0.09), *ort)),
+                // Leaning at the post, the blade up.
+                "schieber" => {
+                    let b = dreh(Vector3::BACK, 0.13) * dreh(Vector3::UP, 0.5);
+                    ("schieber", Transform3D::new(b, *ort - b.col_b() * 0.74))
+                }
                 _ => continue,
             };
             let m = stelle(&mut s.knoten, ding, t);
@@ -88,7 +93,7 @@ impl Geraetschaft {
         Self { wurzel: k, alle: HashMap::new() }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute) {
-        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Fischer | Art::Saege)).and_then(|_| haeuser.alle.get(id));
+        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Fischer | Art::Saege | Art::Backstube)).and_then(|_| haeuser.alle.get(id));
         self.alle.retain(|id, s| {
             let da = steht(id).is_some_and(|h| h.lage == s.lage);
             if !da {

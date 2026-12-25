@@ -94,8 +94,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `graben`, `pflastern` | Grube, Wege | 25.12.2026 |
 | `schmieden` | Schmiede | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
-| `kneten`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
-| `einschiessen`, `ausbacken` | Backofen | 25.12.2026 |
+| `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
+| `einschiessen`, `ausbacken`, `gehen_schieber`, `halten_schieber` | Backofen | 25.12.2026 |
 | `salzen` | Fischer | 25.12.2026 |
 | `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
 | `fegen` | Höfe, Markt | 25.12.2026 |

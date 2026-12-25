@@ -20,7 +20,14 @@ ARBEIT = {
     # The peel goes in with dough and comes out bare, or in bare and out with bread.
     "einschiessen": (4.2, 0, "schieber", "arme", [1.9]),
     "ausbacken": (4.2, 0, "schieber", "arme", [2.1]),
+    "gehen_schieber": (1.16, 1.0, "schieber", "arme"),
+    "halten_schieber": (3.6, 0, "schieber", "arme"),
+    "formen": (4.6, 0, "", "", [0.7, 3.5]),
 }
+SCHIEBER = {"einschiessen", "ausbacken", "gehen_schieber", "halten_schieber"}
+# Shaping a loaf: where the lump waits, where the finished one is pushed to, and when. Also in bild/src/geraetschaft.rs.
+FORMEN = -0.3, 0.42, 0.62, 0.18
+TISCH = 0.935
 HAMMER = -0.6
 # The left hand is off the axe: down to the next log, onto the block with it, back to the handle.
 NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
@@ -30,7 +37,7 @@ MEISSEL = np.array([0.07, 0.99, 0.62])
 
 
 # At the oven: the rear grip across, up and forward, its way, and how far the trunk is turned.
-OFEN = [-0.24, 1.08, 0.02, 0.38, -0.8, 0.05]
+OFEN = [-0.24, 1.112, 0.02, 0.38, -0.8, 0.05]
 ZWEITER = 0.3
 
 
@@ -179,6 +186,48 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.08 * cos(a), 0.6 + 0.05 * sin(a))
         hand(-1, *(ort / m), r)
         hand(1, *((ort + 0.233 * achse) / m), r)
+    elif name == "gehen_schieber":
+        r = rx(pi / 2 - 0.1 - 0.012 * sin(2 * a))
+        ort = np.array([OFEN[0], OFEN[1] + 0.012 * sin(2 * a - 0.6), OFEN[2]])
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
+    elif name == "halten_schieber":
+        # Waits at the mouth, the peel ready, and looks at the crust.
+        f.stand = (0.15, 0.03)
+        f.fuss[1] = np.array([0.02, 0.0, 0.12])
+        f.becken = (0.02 + 0.02 * sin(a), 0.9 + 0.004 * sin(2 * a), -0.01)
+        f.rumpf = (0.03 * sin(a), 0.03 * sin(a), 0.1 + 0.05 * sin(a - 0.6), OFEN[4] + 0.04 * sin(a), 0.03 * sin(a))
+        f.kopf = (0.3 + 0.12 * sin(a), 0.24 + 0.08 * sin(a - 0.6))
+        r = rx(pi / 2 - 0.05 - 0.015 * sin(a))
+        ort = np.array([OFEN[0] + 0.02 * sin(a), OFEN[1] - 0.04 + 0.008 * sin(2 * a), OFEN[2] - 0.02])
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
+    elif name == "formen":
+        # Tear a piece off the lump, round it under both palms, push it over to the others.
+        lager, ziel, ab, weg = FORMEN
+        holt = kurve(u, (0, 0.6), (0.06, 1), (0.13, 1), (0.23, 0), (0.86, 0), (1, 0.6))
+        rollt = weich((u - 0.2) / 0.07) * (1 - weich((u - 0.56) / 0.06))
+        schiebt = weich((u - ab) / weg)
+        zurueck = weich((u - ab - weg) / 0.16)
+        w = 5 * tau * (u - 0.2)
+        f.stand = (0.16, 0.05)
+        f.becken = (-0.03 * holt + 0.05 * schiebt * (1 - zurueck) + 0.012 * rollt * cos(w), 0.892 - 0.01 * rollt, 0.03 + 0.01 * rollt * sin(w))
+        seite = schiebt * (1 - zurueck)
+        f.rumpf = (0.1 * seite, 0.02 * sin(a), 0.3 + 0.06 * rollt + 0.05 * seite, -0.12 * holt + 0.42 * seite, -0.03 * holt)
+        f.kopf = (-0.16 * holt + 0.3 * seite, 0.62 + 0.03 * sin(2 * a))
+        x = lager * weich(1 - (u - 0.13) / 0.1) + ziel * schiebt
+        if u > ab + weg:
+            x = lager
+        f.laib = np.array([x, TISCH, 0.47]), 0.002 + weich((u - 0.08) / 0.07) * (u < ab + weg - 0.001), 4 * weich((u - 0.2) / 0.4) * pi
+        rechts = np.array([-0.082 + 0.03 * rollt * cos(w), TISCH + 0.075 + 0.02 * (1 - rollt), 0.455 + 0.03 * rollt * sin(w)])
+        rechts[0] += ziel * schiebt * (1 - zurueck) - 0.01 * seite
+        rechts[0] += (lager + 0.06) * holt
+        rechts[1] += 0.05 * holt + 0.13 * sin(pi * zurueck) + 0.04 * sin(pi * weich((u - 0.1) / 0.12))
+        hand(-1, *(rechts / m))
+        links = np.array([0.095 + 0.03 * rollt * cos(w), TISCH + 0.075, 0.475 + 0.03 * rollt * sin(w)])
+        beiseite = weich((u - 0.54) / 0.07) * (1 - weich((u - 0.88) / 0.1))
+        links += beiseite * np.array([0.13, 0.12, -0.2]) + (1 - rollt) * (1 - beiseite) * np.array([0.02, 0.03, -0.02])
+        hand(1, *(links / m))
     elif name in ("einschiessen", "ausbacken"):
         # In with a long push from the back leg. The dough stays behind with a jerk, the loaves are scooped up from below.
         raus = name == "ausbacken"
@@ -277,5 +326,7 @@ def anbau(b, clip, f, name, t, u):
         b.scheit = f.scheit
     if name == "salzen":
         b.dreht = f.dreht
+    if name == "formen":
+        b.laib = f.laib
     if name == "pflastern":
         b.p[38], b.r[38], b.groesse[38] = f.stein, f.stein_dreh, f.stein_mass

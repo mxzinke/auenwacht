@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from alltag import ball
-from arbeit import ARBEIT, HAMMER, anbau, kniefuss
+from arbeit import ARBEIT, HAMMER, SCHIEBER, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
@@ -82,6 +82,8 @@ def anschluss(f, name):
         "ruehren": 0.24,
         "einschiessen": -1.2,
         "ausbacken": -1.2,
+        "gehen_schieber": -1.2,
+        "halten_schieber": -1.2,
         "saeen": 0.55,
         "kaufen": 0.39,
         "schlag": -1.39,
@@ -104,7 +106,6 @@ def anschluss(f, name):
         "decken_2": 0.48,
         "abwehr": -1.39,
         "abwehr_stoss": -1.11,
-        "kneten": 0.67,
         "schoepfen": 0.53,
         "fang": -0.864,
         "scheren": -0.89,
@@ -143,8 +144,8 @@ def anschluss(f, name):
         clip.update(teil("sack", "beute"))
     if name == "fang":
         clip.update(zusatz=teil("fisch", "ladung"))
-    if name in ("einschiessen", "ausbacken"):
-        clip["zusatz"] = {k: clip[k] for k in ("knochen", "ort", "drehung")} | dict(geraet="teiglinge" if name == "einschiessen" else "schieberbrot")
+    if name in SCHIEBER:
+        clip["zusatz"] = {k: clip[k] for k in ("knochen", "ort", "drehung")} | dict(geraet="teiglinge")
     if name == "schoepfen":
         clip.update(teil("eimer", "ladung"))
     if name == "scheren":
@@ -386,6 +387,10 @@ class Pose:
                 neige = -0.095 if name == "gehen_eimer" else 0.02 * sin(a)
                 beuge, dreh = 0.1 + 0.014 * cos(2 * a), dreh * 0.45
                 nick = 0.13 + 0.024 * cos(2 * a - 0.8)
+            elif name == "gehen_schieber":
+                beuge, nick = 0.12 + 0.012 * cos(2 * a), 0.2 + 0.024 * cos(2 * a - 0.8)
+                dreh, huefte = -0.74 + 0.05 * cos(a - 0.34), huefte * 0.5 - 0.2
+                blick = -0.05
             elif name == "gehen_laterne":
                 beuge, nick, dreh = 0.13 + 0.015 * cos(2 * a), 0.21 + 0.03 * cos(2 * a), dreh * 0.6
                 blick = 0.21 * sin(a - 0.3)
@@ -654,6 +659,8 @@ class Pose:
             if name in ("eimer_ab", "eimer_auf"):
                 self.los = folge.los
             self.arm(b, s, ziel, r, clip)
+        if name == "kneten":
+            self.teig = folge.teig
         if name in ARBEIT:
             anbau(self, clip, folge, name, t, u)
         eimer(self, f, name, clip, folge, u)
@@ -716,8 +723,6 @@ class Pose:
                     hand = r @ rx(0.14) @ basis.T
                 elif self.name in ("fegen", "ruehren", "tragen_eimer"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
-                elif self.name == "kneten":
-                    hand = rx(0.67) @ basis.T
                 elif self.name == "saegen":
                     hand = rx(0.34) @ rz(-1.28) @ basis.T
                 elif clip["geraet"] in ("axt", "spaten", "angel"):
@@ -755,7 +760,7 @@ class Pose:
             if self.name in DIEB:
                 self.ik(b, ziel, np.array([-0.65, -0.88, -1.0]))
                 hand = rahmen(ziel - self.p[b + 1], -X) @ basis.T
-            if self.name in ("einschiessen", "ausbacken") and s > 0:
+            if self.name in SCHIEBER and s > 0:
                 # The front hand carries the pole from below.
                 self.ik(b, ziel, np.array([1.0, -0.9, -0.3]))
                 hand = rahmen(ziel - self.p[b + 1], r[:, 1]) @ basis.T

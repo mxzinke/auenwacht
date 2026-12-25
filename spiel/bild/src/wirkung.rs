@@ -59,7 +59,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 10] = [
+const ARTEN: [Art; 11] = [
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
@@ -67,6 +67,7 @@ const ARTEN: [Art; 10] = [
     // Little clouds: before a broom and under a saw.
     Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
     Art { weich: true, ..art("saegemehl", [0.86, 0.68, 0.42, 0.5], 9, 0.45, 0.07, (0.2, 0.7), 40., -5.) },
+    Art { weich: true, ..art("mehl", [0.96, 0.94, 0.88, 0.3], 5, 0.8, 0.16, (0.1, 0.45), 75., -0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
@@ -280,9 +281,6 @@ impl Wirkung {
                     self.spritze(q);
                 }
             }
-            if m.haltung == Haltung::Kneten && lauf % 13 < 3 && m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == regeln::Art::Backstube) {
-                self.sende(Staub::Mehl, p + vor * 0.59 + Vector3::UP * 1.12, Vector3::UP * 0.28, 0.87, 0.41);
-            }
         }
         for b in welt.bauten.iter().filter(|b| b.fertig()) {
             let Some(h) = haeuser.alle.get(&b.id) else { continue };
@@ -297,7 +295,13 @@ impl Wirkung {
                         continue;
                     }
                     match (b.art, platz.name) {
-                        (regeln::Art::Backstube, "ofen") | (regeln::Art::Schmiede, "esse") => {
+                        (regeln::Art::Backstube, "ofen") if self.takt % 5 == 0 => {
+                            let v = h.lage.basis * Vector3::new(self.z() - 0.5, 0.5 + 0.6 * self.z(), 0.4 * self.z());
+                            let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.6, 0.06, 0.1);
+                            let r = 0.014 + self.z() * 0.012;
+                            self.sende(Staub::Glut, ort, v, 0.6, r);
+                        }
+                        (regeln::Art::Schmiede, "esse") => {
                             let v = Vector3::new(self.z() - 0.5, 0.62 + self.z(), self.z() - 0.5);
                             let r = 0.024 + self.z() * 0.047;
                             let ort = p + h.lage.basis * Vector3::RIGHT * (self.z() - 0.5) * 0.24;
@@ -447,6 +451,7 @@ impl Wirkung {
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
+                "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
                 "guss" => self.guesse.wirf(welt, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),

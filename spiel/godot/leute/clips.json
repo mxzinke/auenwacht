@@ -6,6 +6,9 @@
     "stemmeisen": "+Y Heft, -Y Schneide",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
+    "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
+    "laib_roh": "ein geformter Laib, längs Z, Mitte am Boden",
+    "brotglut": "Glutbett im Ofen, 1,1 m längs X, Mitte am Boden",
     "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
     "schieberbrot": "wie teiglinge, gebacken",
     "salz": "Streuung in X und Z",
@@ -1901,24 +1904,42 @@
       ]
     },
     "mann_kneten": {
-      "dauer": 2.42,
+      "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
-      "treffer": [],
-      "geraet": "nudelholz",
-      "hand": "arme",
-      "knochen": "mann_hand_r",
+      "treffer": [
+        0.65,
+        1.95
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
       "ort": [
-        -0.004692701128743049,
-        -0.07284850843010486,
-        0.08400726702769339
+        0.0,
+        0.0,
+        0.0
       ],
       "drehung": [
-        0.021960934157728266,
-        -0.0815457931927167,
-        -0.0695577539212343,
-        0.9939968409672758
-      ]
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "teig",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_schmieden": {
       "dauer": 2.8,
@@ -2637,7 +2658,115 @@
           0.02430699405114741,
           0.5725838925461925
         ],
-        "geraet": "schieberbrot"
+        "geraet": "teiglinge"
+      }
+    },
+    "mann_gehen_schieber": {
+      "dauer": 1.16,
+      "schleife": true,
+      "tempo": 1.0,
+      "treffer": [],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8128097492517261,
+        -0.10438949927168817,
+        0.02430699405114741,
+        0.5725838925461925
+      ],
+      "zusatz": {
+        "knochen": "mann_hand_r",
+        "ort": [
+          -0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.8128097492517261,
+          -0.10438949927168817,
+          0.02430699405114741,
+          0.5725838925461925
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "mann_halten_schieber": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8128097492517261,
+        -0.10438949927168817,
+        0.02430699405114741,
+        0.5725838925461925
+      ],
+      "zusatz": {
+        "knochen": "mann_hand_r",
+        "ort": [
+          -0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.8128097492517261,
+          -0.10438949927168817,
+          0.02430699405114741,
+          0.5725838925461925
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "mann_formen": {
+      "dauer": 4.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.7,
+        3.5
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "laib_roh",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
       }
     },
     "mann_trinken": {
@@ -5255,24 +5384,42 @@
       }
     },
     "frau_kneten": {
-      "dauer": 2.42,
+      "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
-      "treffer": [],
-      "geraet": "nudelholz",
-      "hand": "arme",
-      "knochen": "frau_hand_r",
+      "treffer": [
+        0.65,
+        1.95
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
       "ort": [
-        -0.002449476966799188,
-        -0.06312761632999475,
-        0.06315029554326532
+        0.0,
+        0.0,
+        0.0
       ],
       "drehung": [
-        0.057704629293489455,
-        -0.07836233813344635,
-        -0.06211982309662422,
-        0.9933129654337572
-      ]
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "teig",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_schmieden": {
       "dauer": 2.8,
@@ -5991,7 +6138,115 @@
           0.02616236942299672,
           0.5434184504984941
         ],
-        "geraet": "schieberbrot"
+        "geraet": "teiglinge"
+      }
+    },
+    "frau_gehen_schieber": {
+      "dauer": 1.114,
+      "schleife": true,
+      "tempo": 0.88,
+      "treffer": [],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8334847684262259,
+        -0.09651455271341787,
+        0.02616236942299672,
+        0.5434184504984941
+      ],
+      "zusatz": {
+        "knochen": "frau_hand_r",
+        "ort": [
+          -0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.8334847684262259,
+          -0.09651455271341787,
+          0.02616236942299672,
+          0.5434184504984941
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "frau_halten_schieber": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8334847684262259,
+        -0.09651455271341787,
+        0.02616236942299672,
+        0.5434184504984941
+      ],
+      "zusatz": {
+        "knochen": "frau_hand_r",
+        "ort": [
+          -0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.8334847684262259,
+          -0.09651455271341787,
+          0.02616236942299672,
+          0.5434184504984941
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "frau_formen": {
+      "dauer": 4.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.7,
+        3.5
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "laib_roh",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
       }
     },
     "frau_trinken": {

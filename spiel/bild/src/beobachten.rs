@@ -41,6 +41,8 @@ pub struct Beobachter {
     pub bleibt: bool,
     /// The camera stands still until one of the things is carried off, and nobody's feet are measured.
     pub steht: bool,
+    /// A whole workplace from one spot, in larger fields.
+    pub werkstatt: bool,
     alle: f32,
     rest: f32,
     zeit: f32,
@@ -160,22 +162,28 @@ impl Beobachter {
         b.convert(Format::RGB8);
         // As high as five metres at a distance of eight.
         let (w, h) = (b.get_width(), b.get_height());
-        let hoch = h * 7 / 12;
-        let breit = hoch * FELD.x / FELD.y;
+        let hoch = if self.werkstatt { h * 9 / 10 } else { h * 7 / 12 };
+        let (feld, spalten, zeilen) = self.raster();
+        let breit = hoch * feld.x / feld.y;
         let Some(mut b) = b.get_region(Rect2i::new(Vector2i::new((w - breit) / 2, (h - hoch) / 2 - h / 40), Vector2i::new(breit, hoch))) else { return false };
-        b.resize_ex(FELD.x, FELD.y).interpolation(Interpolation::LANCZOS).done();
-        let bogen = self.bogen.get_or_insert_with(|| Image::create_empty(SPALTEN * (FELD.x + 2), ZEILEN * (FELD.y + 2), false, Format::RGB8).unwrap());
-        let platz = Vector2i::new(self.n % SPALTEN * (FELD.x + 2), self.n / SPALTEN * (FELD.y + 2));
-        bogen.blit_rect(&b, Rect2i::new(Vector2i::ZERO, FELD), platz);
+        b.resize_ex(feld.x, feld.y).interpolation(Interpolation::LANCZOS).done();
+        let bogen = self.bogen.get_or_insert_with(|| Image::create_empty(spalten * (feld.x + 2), zeilen * (feld.y + 2), false, Format::RGB8).unwrap());
+        let platz = Vector2i::new(self.n % spalten * (feld.x + 2), self.n / spalten * (feld.y + 2));
+        bogen.blit_rect(&b, Rect2i::new(Vector2i::ZERO, feld), platz);
         self.n += 1;
-        if self.n == SPALTEN * ZEILEN {
+        if self.n == spalten * zeilen {
             self.ablegen();
         }
         false
     }
+    /// Size of a field, columns, rows.
+    fn raster(&self) -> (Vector2i, i32, i32) {
+        if self.werkstatt { (Vector2i::new(480, 400), 4, 3) } else { (FELD, SPALTEN, ZEILEN) }
+    }
     fn ablegen(&mut self) {
+        let (feld, spalten, _) = self.raster();
         if let Some(b) = self.bogen.take() {
-            let hoch = (self.n + SPALTEN - 1) / SPALTEN * (FELD.y + 2);
+            let hoch = (self.n + spalten - 1) / spalten * (feld.y + 2);
             if let Some(b) = b.get_region(Rect2i::new(Vector2i::ZERO, Vector2i::new(b.get_width(), hoch))) {
                 b.save_png(&format!("{}-{}.png", self.aus, self.blatt));
             }

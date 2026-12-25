@@ -113,6 +113,9 @@ pub enum Haltung {
     /// From the chest, and what the others think of it.
     Singen,
     OhrenZu,
+    /// The baker takes the loaves off the table with the peel, and lets the baked ones slide into the baskets.
+    Aufnehmen,
+    Abschieben,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -1859,11 +1862,13 @@ impl Welt {
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 }
                 if let Some((o, z)) = b.backofen() {
-                    // Kneaded, into the oven, and out again when it smells right.
-                    let am_ofen = [(Haltung::Einschiessen, 4.2, Wirkung::Werkt(id)), (Haltung::Strecken, 3.7, Wirkung::Werkt(id)), (Haltung::Stehen, 3.3, Wirkung::Werkt(id)), (Haltung::Ausbacken, 4.2, Wirkung::Rezept(id))];
-                    p.push_back(Tun::Tu(h, (dauer - 17.) * zaeh, Wirkung::Werkt(id)));
-                    p.extend([Tun::Geh(o), Tun::Schau(z)]);
-                    p.extend(am_ofen.map(|(h, t, w)| Tun::Tu(h, t, w)));
+                    // Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
+                    let tu = |h, t| Tun::Tu(h, t, Wirkung::Werkt(id));
+                    let [ecke, vor, laibe, korb] = crate::werk::BACKGANG;
+                    p.push_back(tu(h, (dauer - 26.) * zaeh));
+                    p.extend([Tun::Geh(platz(ecke)), Tun::Geh(platz(vor)), Tun::Schau(platz(laibe)), tu(Haltung::Aufnehmen, 4.2)]);
+                    p.extend([Tun::Geh(o), Tun::Schau(z), tu(Haltung::Einschiessen, 4.2), tu(Haltung::Stehen, 6.), tu(Haltung::Ausbacken, 4.2)]);
+                    p.extend([Tun::Schau(platz(korb)), Tun::Tu(Haltung::Abschieben, 4.2, Wirkung::Rezept(id))]);
                 } else {
                     p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
                 }

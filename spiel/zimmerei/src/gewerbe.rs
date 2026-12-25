@@ -2,7 +2,8 @@ use super::*;
 use dorf::{kamin, lampe, tisch};
 use land::{fass, unterstand};
 use fachwerk::GIEBEL as GIEBELTON;
-use std::f32::consts::TAU;
+use platz::fleck;
+use std::f32::consts::{PI, TAU};
 
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
@@ -325,57 +326,104 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
         dach::Dach::neu(tief, 4.44, h, 0.86).weit(0.32, 0.36).mit(1).decke(w, Ziegel, V(ROT.0 * 1.12, ROT.1 * 1.6, ROT.2 * 1.1));
     });
     w.kranz(0.146, Bruchstein, STEIN, p, &[(1.944, -0.8), (1.944, 0.936), (0., 0.936)], if w.nah { 24 } else { 8 });
-    w.kranz(
-        0.364,
-        Bruchstein,
-        V(1.55, 0.72, 0.36),
-        p,
-        &[(1.892, 0.93), (1.885, 1.628), (1.743, 2.136), (1.542, 2.529), (1.074, 2.924), (0.65, 3.088), (0., 3.143)],
-        if w.nah { 32 } else { 8 },
-    );
+    let kuppel = V(1.55, 0.72, 0.36);
+    let haube = [(1.892, 0.93), (1.885, 1.628), (1.743, 2.136), (1.542, 2.529), (1.074, 2.924), (0.65, 3.088), (0., 3.143)];
     let m = V(0., 0.932, 1.494);
     w.block(0.311, Bruchstein, STEIN, m - Y * 0.155 - Z * 0.16, V(2.86, 0.293, 1.174));
-    w.block(0.452, Bruchstein, STEIN, m + Y * 0.471 - Z * 0.384, V(2.151, 0.964, 0.964));
-    w.tafel(0.705, Eisen, METALL * 0.29, m + Y * 0.368 + Z * 0.112, X * 0.793, Y * 0.39);
-    w.brett(0.547, EICHE, m + V(-1.264, -0.175, 0.428), m + V(1.264, -0.175, 0.428), 0.176);
+    w.brett(0.547, EICHE, m + V(-1.05, -0.175, 0.428), m + V(1.05, -0.175, 0.428), 0.176);
     if !w.nah {
+        w.kranz(0.364, Bruchstein, kuppel, p, &haube, 8);
+        w.block(0.452, Bruchstein, STEIN, m + Y * 0.471 - Z * 0.384, V(2.151, 0.964, 0.964));
+        w.tafel(0.705, Eisen, METALL * 0.29, m + Y * 0.368 + Z * 0.112, X * 0.793, Y * 0.39);
         w.block(0.753, Erde, ROT * 1.25, m + Y * 0.86 + Z * 0.113, V(1.982, 0.305, 0.39));
     } else {
+        w.kranz(0.364, Bruchstein, kuppel, p, &haube[1..], 32);
+        // The lowest course leaves the mouth open.
+        for j in 3..30 {
+            let a = |j: i32| p + kreis(TAU / 32. * (j as f32 - 0.5));
+            let (u, v) = (a(j) - p, a(j + 1) - p);
+            let (unten, oben) = (Y * haube[0].1, Y * haube[1].1);
+            w.gebogen(0.364, Bruchstein, kuppel * (1. + 0.058 * (j as f32 * 5.2).sin()), &[p + v * 1.892 + unten, p + v * 1.885 + oben, p + u * 1.885 + oben, p + u * 1.892 + unten], &[v, v, u, u], j as f32 * 0.37);
+        }
+        backofen(w, m);
         for i in 0..14 {
             let punkt = |i: f32, r: f32| {
-                let a = i * std::f32::consts::PI / 14.;
+                let a = i * PI / 14.;
                 m + V(r * a.cos(), r * a.sin(), 0.127)
             };
-            let a = punkt(i as f32, 0.801);
-            let b = punkt(i as f32 + 1., 0.801);
-            w.flaeche(0.715, Eisen, METALL * 0.229, &[m + Z * 0.126, a, b]);
             w.balken(0.753, Erde, ROT * (1.25 + 0.15 * (i as f32 * 4.).sin()), punkt(i as f32, 0.953), punkt(i as f32 + 1., 0.953), 0.32, 0.393);
-            if w.nah {
-                for j in 0..3 {
-                    let p = punkt(i as f32 + 0.271 + j as f32 * 0.217, 1.129);
-                    w.brett(0.815, STROH, p, p + Y * 0.029, 0.033);
-                }
+            for j in 0..3 {
+                let p = punkt(i as f32 + 0.271 + j as f32 * 0.217, 1.129);
+                w.brett(0.815, STROH, p, p + Y * 0.029, 0.033);
             }
         }
-        for j in 0..4 {
-            let p = V(1.716 + j as f32 * 0.081, 0.711, 1.341 - j as f32 * 0.097);
-            w.rund(0.951, Balken, HOLZ, p - Y * 0.71, p + V(0., 0.989, -0.241), 0.042);
-            w.rund(0.96, Brett, HOLZ, p + V(0., 1.053, -0.263), p + V(0., 1.053, -0.214), 0.239);
+        for j in 0..3 {
+            let p = V(-1.716 - j as f32 * 0.081, 0.711, 1.141 - j as f32 * 0.097);
+            w.rund(0.951, Balken, HOLZ, p - Y * 0.71, p + V(0., 0.989, -0.241), 0.022);
+            w.rund(0.96, Brett, HOLZ, p + V(0., 1.053, -0.263), p + V(0., 1.053, -0.234), 0.19);
         }
     }
     kamin(w, bau, V(0.3, 5.05, -1.3), 1.02);
-    tisch(w, V(-0.982, 0., 2.317), 2.257);
-    if w.nah {
-        for j in -1..=1 {
-            let m = V(-0.982 + j as f32 * 0.628, 0.964, 2.298);
-            w.block(0.954, Brett, HOLZ * 1.37, m, V(0.563, 0.055, 0.739));
-            w.block(0.954, Brett, HOLZ * 1.37, m + Z * 0.454, V(0.087, 0.054, 0.184));
+    tisch(w, V(-1.1, 0., 3.083), 1.6);
+    // The baskets stand low enough for the peel to pass over them.
+    let gestell = V(1.53, 0., 2.42);
+    for x in [-1., 1.] {
+        for z in [-1., 1.] {
+            w.pfahl(0.943, gestell + V(x * 0.33, 0., z * 0.35), 0.58, 0.08);
         }
+        w.brett(0.946, EICHE, gestell + V(x * 0.33, 0.2, -0.35), gestell + V(x * 0.33, 0.2, 0.35), 0.055);
     }
-    bau.platz("mehl", V(2.04, 0., 1.49), 0.);
-    bau.platz("ofen", m + Y * 0.21 + Z * 0.16, 0.);
-    bau.platz("brot", V(-1.11, 0.993, 2.33), 0.);
+    for i in 0..4 {
+        w.block(0.949, Brett, HOLZ * (0.94 + 0.1 * (i as f32 * 2.3).sin()), gestell + V(0., 0.602, (i as f32 - 1.5) * 0.205), V(0.8, 0.044, 0.196));
+    }
+    if w.nah {
+        // Flour where the dough is worked, a bowl of water, a scraper.
+        let k = V(-1.15, 0.937, 3.0);
+        fleck(w, k, X * 0.36, Z * 0.24, V(2.1, 1.95, 1.6) * 0.8);
+        w.kranz(0.955, Brett, HOLZ * 1.2, V(-1.72, 0.935, 3.26), &[(0.07, 0.), (0.12, 0.05), (0.13, 0.085), (0.115, 0.085), (0.1, 0.05), (0., 0.045)], 12);
+        w.block(0.957, Eisen, METALL * 3., V(-1.42, 0.945, 3.3), V(0.14, 0.012, 0.09));
+        w.rund(0.957, Balken, HOLZ, V(-1.49, 0.955, 3.345), V(-1.35, 0.955, 3.345), 0.016);
+    }
+    bau.platz("mehl", V(-1.72, 0., 1.32), 0.);
+    bau.platz("ofen", m + V(0., 0.05, -0.62), 0.);
+    bau.platz("brot", V(1.53, 0.625, 2.15), 0.);
+    // Where the peel leans: against the post beside the baskets.
+    bau.platz("schieber", V(1.9, 1.12, 3.02), 0.);
     lampe(w, bau, V(2.114, 2.066, 2.487));
+}
+/// The room behind the arch: a brick vault over a floor of tiles, black at the back.
+fn backofen(w: &mut Werk, m: V) {
+    let n = 14;
+    // How wide the vault is at each depth, before the wall closes it.
+    let gewoelbe = [(0.1, 0.8), (-0.3, 0.745), (-0.68, 0.7), (-1.05, 0.58)];
+    let punkt = |i: usize, (z, r): (f32, f32)| {
+        let a = i as f32 * PI / n as f32;
+        V(m.0 + r * a.cos(), m.1 + r * a.sin(), m.2 + z)
+    };
+    for (k, g) in gewoelbe.windows(2).enumerate() {
+        for i in 0..n {
+            let ziegel = V(0.42, 0.2, 0.12) * ([0.7, 0.36, 0.2][k] * (1. + 0.14 * ((i * 3 + k * 5) as f32 * 2.1).sin()));
+            w.flaeche(0.705, Erde, ziegel, &[punkt(i, g[1]), punkt(i + 1, g[1]), punkt(i + 1, g[0]), punkt(i, g[0])]);
+        }
+        w.flaeche(0.703, Erde, STEIN * [0.6, 0.34, 0.2][k], &[punkt(n, g[0]) + Y * 0.004, punkt(0, g[0]) + Y * 0.004, punkt(0, g[1]) + Y * 0.004, punkt(n, g[1]) + Y * 0.004]);
+    }
+    for i in 0..n {
+        w.flaeche(0.705, Erde, V(0.1, 0.05, 0.03), &[V(m.0, m.1, m.2 - 1.05), punkt(i, gewoelbe[3]), punkt(i + 1, gewoelbe[3])]);
+    }
+    // The front wall round the arch.
+    let (breit, hoch) = (1.0755, 0.953);
+    for x in [-1., 1.] {
+        w.block(0.452, Bruchstein, STEIN, m + V(x * 0.948, hoch * 0.5, -0.384), V(0.255, hoch, 0.964));
+    }
+    w.block(0.452, Bruchstein, STEIN, m + V(0., hoch - 0.06, -0.384), V(2.151, 0.12, 0.964));
+    let rand = |i: usize| {
+        let a = i as f32 * PI / n as f32;
+        let k = (breit / a.cos().abs().max(1e-3)).min(hoch / a.sin().max(1e-3));
+        m + V(k * a.cos(), k * a.sin(), 0.098)
+    };
+    for i in 0..n {
+        w.flaeche(0.452, Bruchstein, STEIN, &[punkt(i, (0.098, 0.8)), rand(i), rand(i + 1), punkt(i + 1, (0.098, 0.8))]);
+    }
 }
 fn schmiede(w: &mut Werk, bau: &mut Bau) {
     unterstand(w, 4.92, 5.896, 3.274, Schindel, GRAUHOLZ);

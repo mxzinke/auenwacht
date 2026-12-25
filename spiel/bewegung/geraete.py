@@ -130,6 +130,11 @@ def laib(w, mitte, mass, dreh=0.0, schnitte=1, farbe=(203, 128, 53), n=5):
         w.haut(g, [(170, 92, 34), hellt, hellt, (150, 76, 27)], "kruste", rund=False)
 
 
+def brotlaib(w, mitte, roh, i):
+    """Three of them lie one behind the other on the peel, across it."""
+    laib(w, np.asarray(mitte) + 0.018 * Y, [0.24, 0.1 if roh else 0.13, 0.145], 0.05 * sin(i * 2.1), 3, (238, 218, 178) if roh else [(198, 116, 46), (208, 130, 55), (186, 104, 40)][i % 3], 4)
+
+
 def kohlkopf(w, mitte, r, saat, blaetter=5, reihen=4, spalten=4, aussen=(84, 136, 62), kern=(176, 202, 110), n=9):
     """A tight head inside loose leaves whose rims fold over."""
     los = np.random.default_rng(saat)
@@ -421,6 +426,9 @@ ZUSATZ = {
     "stemmeisen": "+Y Heft, -Y Schneide",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
+    "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
+    "laib_roh": "ein geformter Laib, längs Z, Mitte am Boden",
+    "brotglut": "Glutbett im Ofen, 1,1 m längs X, Mitte am Boden",
     "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
     "schieberbrot": "wie teiglinge, gebacken",
     "salz": "Streuung in X und Z",
@@ -562,7 +570,7 @@ def ausruestung(w):
         w.rohr([-0.55 * Y, -0.9 * Y], [0.018, 0.013], HOLZ, n=8)
     elif name == "schieber":
         stiel(w, -0.36 * Y, 1.18 * Y, 0.016)
-        g = [[(1.12 + 0.4 * q) * Y + x * (0.05 + 0.125 * min(1, q * 5) ** 0.6 - 0.05 * max(0, q - 0.75) * 4 * 0.5) * X for x in (-1, 0, 1)] for q in (0, 0.06, 0.2, 0.75, 0.9, 1)]
+        g = [[(1.06 + 0.52 * q) * Y + x * (0.05 + 0.125 * min(1, q * 5) ** 0.6 - 0.05 * max(0, q - 0.75) * 4 * 0.5) * X for x in (-1, 0, 1)] for q in (0, 0.06, 0.2, 0.75, 0.9, 1)]
         for s in (-1, 1):
             w.haut([[p + s * 0.007 * Z for p in reihe] for reihe in g], HELL, "holz", rund=False)
             _aussen(w, 6, s * Z, 3)
@@ -571,11 +579,33 @@ def ausruestung(w):
     elif name in ("teiglinge", "schieberbrot"):
         # Built standing, then laid down upon the blade.
         roh = name == "teiglinge"
-        for x, z, dreh in ((0.075, 1.24, 0.2), (-0.075, 1.26, 1.1), (0.005, 1.4, 0.6)):
-            laib(w, np.array([x, 0.026, z]), [0.15, 0.085 if roh else 0.11, 0.135], dreh, 1 if roh else 2, (236, 214, 170) if roh else (198, 116, 46), 4)
+        for i in range(3):
+            brotlaib(w, np.array([0, 0.008, 1.16 + 0.15 * i]), roh, i)
         d = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
         w.p = [d @ np.asarray(p) for p in w.p]
         w.n = [d @ np.asarray(n) for n in w.n]
+    elif name == "laib_roh":
+        brotlaib(w, np.zeros(3), True, 1)
+        # Lengthwise away from the baker.
+        w.p = [np.array([p[2], p[1], p[0]]) for p in w.p]
+        w.n = [np.array([p[2], p[1], p[0]]) for p in w.n]
+        w.i = [k for i in range(0, len(w.i), 3) for k in (w.i[i], w.i[i + 2], w.i[i + 1])]
+    elif name == "teig":
+        def flach(p):
+            p = np.array(p)
+            p[..., 1] = np.where(p[..., 1] < 0, 0.12 * p[..., 1], p[..., 1])
+            return p
+        w.kissen(0.008 * Y, [0.36, 0.23, 0.27], (240, 222, 184), "glatt", 7, 2.4, flach, None, 0.07)
+        for i in range(5):
+            # Folds from the last turn.
+            x = -0.11 + 0.055 * i
+            w.rohr([np.array([x + 0.02 * sin(i), 0.088 - 0.35 * x * x, -0.07]), np.array([x, 0.118 - 1.4 * x * x, 0.0]), np.array([x + 0.015, 0.09 - 0.9 * x * x, 0.075])], [0.006, 0.016, 0.005], (246, 230, 196), "glatt", 6)
+    elif name == "brotglut":
+        for i in range(46):
+            a = i * 2.4
+            q = np.sqrt((i + 0.5) / 46)
+            ort = np.array([0.52 * q * cos(a), 0.02 + 0.055 * (1 - q * q) * (1 + sin(i * 5.1)), 0.17 * q * sin(a)])
+            w.brocken(ort, [0.075 + 0.02 * sin(i * 1.3), 0.05, 0.06], [(255, 120, 30), (255, 176, 66), (120, 40, 20), (52, 36, 32)][(i * 7) % 4], "kohle", 60 + i, 8)
     elif name == "salz":
         for i in range(26):
             ort = 0.05 * sin(i * 2.7) * X + 0.07 * cos(i * 3.4) * Y + 0.05 * sin(i * 1.3) * Z

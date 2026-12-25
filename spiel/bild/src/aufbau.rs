@@ -333,14 +333,7 @@ impl Aufbauten {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Aufbauten");
         eltern.add_child(&wurzel);
-        let mut f = StandardMaterial3D::new_gd();
-        f.set_transparency(base_material_3d::Transparency::ALPHA);
-        f.set_blend_mode(base_material_3d::BlendMode::ADD);
-        f.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
-        f.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
-        f.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-        f.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
-        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: f, takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
+        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: flammenstoff(), takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;
@@ -538,7 +531,17 @@ fn zeige_bis(s: &mut Stueck) {
         t.set_visible(s.steht >= 0.86 + 0.14 * (i as f32 + 1.) / n);
     }
 }
-fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
+pub fn flammenstoff() -> Gd<StandardMaterial3D> {
+    let mut f = StandardMaterial3D::new_gd();
+    f.set_transparency(base_material_3d::Transparency::ALPHA);
+    f.set_blend_mode(base_material_3d::BlendMode::ADD);
+    f.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
+    f.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
+    f.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+    f.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
+    f
+}
+pub fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
     use particle_process_material::Parameter as P;
     let mut r = GpuParticles3D::new_alloc();
     r.set_amount(26);

@@ -773,7 +773,7 @@ impl Welt {
     pub(crate) fn griff(&self, b: &Bau, w: Ware) -> (Ort, Ort) {
         match self.stapel(b, w) {
             Some((p, v)) => ([p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()], p),
-            None => (b.tuer(), b.ort),
+            None => b.eingabe(w).filter(|_| b.fertig()).unwrap_or((b.tuer(), b.ort)),
         }
     }
     pub fn bau(&self, id: u32) -> Option<&Bau> {

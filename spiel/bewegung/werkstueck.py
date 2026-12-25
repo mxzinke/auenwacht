@@ -5,7 +5,7 @@ from math import sin, tau
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
-from arbeit import KLOTZ, NACHLEGEN
+from arbeit import KLOTZ, NACHLEGEN, TISCH
 from gelenke import E, griff, rx, ry, rz, weich
 from geraete import X, Y
 
@@ -17,6 +17,8 @@ TEILE = {
     "hacken": ("scheit_links", "scheit_rechts"),
     "schmieden": ("glut",),
     "salzen": ("fisch", "salz"),
+    "kneten": ("teig",),
+    "formen": ("laib_roh",),
 }
 
 
@@ -30,6 +32,18 @@ def werkstueck(f, name, clip, zeiten, bilder):
         r = b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
         return hand(b, 17) + r @ [0, 1.18, -0.045], r
 
+    if name in ("kneten", "formen"):
+        # The dough gives way under the palms and comes back a little.
+        for b in bilder:
+            if name == "formen":
+                b.p[38], b.groesse[38], w = b.laib
+                b.r[38] = ry(w)
+                continue
+            druck, hebt, links = b.teig
+            b.p[38] = np.array([0.012 * links, TISCH, 0.485 + 0.045 * druck])
+            b.r[38] = ry(0.16 * links) @ rx(-0.1 * hebt)
+            b.groesse[38] = np.array([1 + 0.07 * druck - 0.05 * hebt, 1 - 0.36 * druck + 0.16 * hebt, 1 + 0.24 * druck - 0.14 * hebt])
+        return
     for i, teil in enumerate(TEILE[name]):
         k = (38, 34)[i]
         for t, b in zip(zeiten, bilder):
