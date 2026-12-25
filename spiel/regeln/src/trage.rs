@@ -130,7 +130,10 @@ impl Welt {
     }
     /// The way to the goal, the last metres straight along the poles.
     fn trageweg(&self, t: &mut Trage, wohin: Wohin) -> bool {
-        let start = t.ort;
+        // Out of a house first straight on, until the hands behind are through the door as well.
+        let heraus = self.bau(t.haus).filter(|_| t.stufe == Stufe::Holen).map(|b| [0.4, 2. * HOLM + 0.6].map(|l| vor(b.tuer(), b.dreh, l)));
+        let heraus = heraus.filter(|&[a, z]| self.karte.frei(z) && self.schlagbahn(a, z)).map(|h| h[1]);
+        let start = heraus.unwrap_or(t.ort);
         let (mitte, achsen): (Ort, Vec<(f32, bool, Ort)>) = match wohin {
             Wohin::Haus => {
                 let Some(b) = self.bau(t.haus).or_else(|| self.haus_nahe(t.ort)) else { return false };
@@ -185,6 +188,7 @@ impl Welt {
         }
         let Some((_, p, ziel, um, q)) = beste else { return false };
         (t.pfad, t.ziel) = (p, ziel);
+        t.pfad.extend(heraus);
         if !t.auf && wohin != Wohin::Haus {
             t.um = um;
         }

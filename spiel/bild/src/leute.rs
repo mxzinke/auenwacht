@@ -494,7 +494,8 @@ impl Figur {
             let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
                 (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick)),
-                (Some(id), None, _) if geht => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
+                // Who carries a stretcher keeps step with it.
+                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
                 _ => None,
             };
         }
@@ -720,7 +721,7 @@ impl Leute {
     }
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
-        self.betten(welt);
+        self.betten(welt, haeuser);
         // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the step of a well.
         let brunnen: Vec<_> = welt
             .bauten
@@ -791,8 +792,11 @@ impl Leute {
         Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
     }
     /// Houses whose door is open just now.
-    pub fn tueren(&self) -> std::collections::HashSet<u32> {
-        crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()))
+    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<u32> {
+        let mut auf = crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()));
+        // A stretcher needs it open until the last hand is through.
+        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some(t.haus)));
+        auf
     }
     /// Turns the heads of those near enough to be seen doing it.
     pub fn schauen(&mut self, welt: &Welt, auge: Vector3, dt: f32) {
@@ -1008,8 +1012,9 @@ impl Leute {
                 p += v + Vector3::UP * if m.hoch > 0. { 0. } else { duell::stufe(welt, m.ort, v) };
                 blick += f.versatz.dreh;
             }
+            let mut liegt = 0.;
             if m.tot.is_some() {
-                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick);
+                liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
             }
             let wand = matches!(m.plan.front(), Some(Tun::Steig(..)));
             let oben = if Welt::oben(m) && m.hoch <= 0. && !wand { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
@@ -1024,7 +1029,7 @@ impl Leute {
                         let ziel = if *auf { welt.gang_y(*z) } else { welt.land.y(*z) };
                         if d > 0.15 { 72f32.to_radians() - (ziel - p.y).abs().atan2(d) } else { f.neigt }
                     }
-                    _ => 0.,
+                    _ => liegt,
                 };
             }
             let neigt = f.neigt;
