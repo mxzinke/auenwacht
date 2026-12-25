@@ -483,6 +483,20 @@ fn ein_strassenbefehl_plant_nicht_alles_auf_einmal() {
     assert_eq!(w.hauptstrasse(), neu.hauptstrasse());
 }
 
+/// At the evening bell half the village planned in one and the same step, and that one took ten times as long as the others.
+#[test]
+fn nicht_alle_ueberlegen_im_selben_schritt() {
+    let mut w = morgens(10.);
+    let ids: Vec<u32> = w.leute.iter().filter(|m| m.id != 0 && m.rolle == leute::Rolle::Dorf && m.hand.is_none()).map(|m| m.id).collect();
+    assert!(ids.len() > 20);
+    w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| m.plan.clear());
+    let plant = |w: &Welt| w.leute.iter().filter(|m| ids.contains(&m.id) && !m.plan.is_empty()).count();
+    w.schritt();
+    assert!((1..=12).contains(&plant(&w)), "{} at once", plant(&w));
+    lauf(&mut w, 1.);
+    assert!(plant(&w) + 2 > ids.len(), "only {} of {}", plant(&w), ids.len());
+}
+
 /// A wall goes up where somebody is having a rest: they step aside and do not stand in it.
 #[test]
 fn niemand_bleibt_in_der_neuen_mauer_stehen() {

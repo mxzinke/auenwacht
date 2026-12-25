@@ -576,6 +576,8 @@ pub const FAMILIEN: [&str; 44] = [
     "Kuckuck",
     "Hirschmann",
 ];
+/// How many make up their minds in one step.
+const BEDACHT: u32 = 12;
 impl Welt {
     pub fn neu(saat: u64) -> Self {
         let land = Land::neu(saat);
@@ -665,9 +667,9 @@ impl Welt {
             bruecken: vec![],
             hauptweg: Default::default(),
             hauptplan: None,
+            pfortenwahl: None,
             baenke: None,
             stuempfe: vec![],
-            pfortenwahl: None,
             verplant: Default::default(),
         };
         w.adern_verteilen();
@@ -1254,10 +1256,11 @@ impl Welt {
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
         self.hauptweg_weiter();
+        self.pforte_waehlen();
         let buehne = self.buehne();
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
-        self.pforte_waehlen();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
+        let mut bedacht = 0;
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -1294,6 +1297,15 @@ impl Welt {
                     m.tempo = 0.;
                     continue;
                 }
+            }
+            // When the bell rings, the whole village thinks at once: a few with every step, the others a moment later.
+            if m.plan.is_empty() && m.rolle == Rolle::Dorf && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
+                if bedacht == BEDACHT {
+                    m.seit += SCHRITT;
+                    m.tempo = 0.;
+                    continue;
+                }
+                bedacht += 1;
             }
             let mut m = std::mem::take(m);
             self.mensch_schritt(&mut m, SCHRITT);
