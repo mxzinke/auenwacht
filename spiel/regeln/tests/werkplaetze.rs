@@ -36,6 +36,36 @@ fn jeder_werkplatz_ist_frei_von_den_gezeichneten_waenden() {
     assert!(n > 200, "nur {n} Plätze geprüft");
     assert!(schlecht.is_empty(), "{n} Plätze, davon in der Wand:\n{}", schlecht.join("\n"));
 }
+/// Troughs, benches and barrels beside the walls stand in the rules as well, or people walk through them.
+#[test]
+fn das_beiwerk_vor_den_haeusern_kennen_die_regeln() {
+    std::thread::scope(|s| {
+        for art in [Art::Marktplatz, Art::Braukeller, Art::Schmiede, Art::Backstube, Art::Salzerei, Art::Saege] {
+            s.spawn(move || {
+                let mut plan = Waende::default();
+                let mut w = Welt::neu(1);
+                let id = w.stelle_hin(art, [25., 22.], 0.);
+                let halb = art.plan().mass.map(|m| m / 2.);
+                for saat in 0..8 {
+                    w.bau_mut(id).unwrap().saat = saat;
+                    let b = w.bau(id).unwrap();
+                    let mut fremd = vec![];
+                    for i in 0..((halb[0] + 1.5) * 20.) as i32 {
+                        for j in 0..((halb[1] + 1.5) * 20.) as i32 {
+                            let p = [i as f32 * 0.1 - halb[0] - 1.5, j as f32 * 0.1 - halb[1] - 1.5];
+                            let haus = if art == Art::Marktplatz { p[0].hypot(p[1]) < 2.05 } else { p[0].abs() < halb[0] + 0.2 && p[1].abs() < halb[1] + 0.2 };
+                            let bekannt = art.beiwerk().iter().any(|&[l, r, h, v]| (l - 0.25..r + 0.25).contains(&p[0]) && (h - 0.25..v + 0.25).contains(&p[1]));
+                            if !haus && !bekannt && plan.luft(b, LEIB, b.welt(p)) <= 0. {
+                                fremd.push(p);
+                            }
+                        }
+                    }
+                    assert!(fremd.len() < 6, "{art:?} {saat}: {} Stellen, z. B. {:.1?}", fremd.len(), fremd[0]);
+                }
+            });
+        }
+    });
+}
 /// The other way round: whoever comes out of the door one step further back stands in the wall, and the test sees it.
 #[test]
 fn ein_platz_in_der_wand_faellt_auf() {

@@ -1,7 +1,7 @@
 //! What stands in the way without closing a field: bushes, trunks, and the corners of houses and sheds.
 use crate::hof::Zeug;
 use crate::land::{N, rauschen};
-use crate::platz::abstand_kasten;
+use crate::platz::{abstand_kasten, nah};
 use crate::{Art, Land, Ort, Welt, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,7 @@ impl Busch {
 }
 #[derive(Clone, Copy, Debug)]
 enum Was {
-    Busch,
+    Busch(u32),
     Baum(u32),
     /// Sine and cosine of the way it faces, and half its size.
     Haus(Ort, Ort),
@@ -38,9 +38,32 @@ pub struct Dickicht {
     klotz: Vec<Klotz>,
     /// Which bushes no yard and no wall has swallowed.
     frei: Vec<Busch>,
+    /// Which of them have not been trodden down, when the map was last looked over.
+    steht: Vec<bool>,
+    /// The fields each of them makes hard going.
+    felder: Vec<(u32, u32)>,
+    /// Troughs, benches and barrels before the houses.
+    pub(crate) beiwerk: Vec<(Ort, f32, Ort)>,
+}
+impl Art {
+    /// What the carpenters put beside the walls of a house, in its own frame: from where to where across, and along. The test `werkplaetze` holds it against the drawing.
+    pub fn beiwerk(self) -> &'static [[f32; 4]] {
+        match self {
+            Art::Marktplatz => &[[-8.75, -6.75, 5., 7.], [7.95, 9.3, -5.2, -2.6], [-1.75, 1., -9.2, -8.3], [-1., 1.75, 8.3, 9.3], [-9., -7.75, -4.75, -3.5], [6.25, 7., 5.75, 6.5], [7.5, 9., 5.75, 6.5]],
+            Art::Braukeller => &[[1.6, 2.7, 3.8, 4.45]],
+            Art::Schmiede => &[[-2.5, -1.5, 3.8, 4.45]],
+            Art::Backstube => &[[-2.7, -1., 3.8, 4.45], [2., 2.5, 2.5, 3.]],
+            Art::Salzerei => &[[-2.2, -0.75, 3.05, 3.7]],
+            Art::Saege => &[[-2.2, -0.75, 3.3, 3.95]],
+            Art::Weide => &[[2.6, 4.9, 3.1, 3.9]],
+            Art::Acker => &[[3., 4.5, 2.3, 3.]],
+            _ => &[],
+        }
+    }
 }
 const Z: usize = N / 4;
-const REICH: f32 = 2.6;
+/// So far one looks ahead for bushes and trunks.
+const REICH: f32 = 1.6 + LEIB;
 const LEIB: f32 = 0.2;
 
 impl Klotz {
@@ -48,7 +71,7 @@ impl Klotz {
     fn abstand(&self, p: Ort) -> (Ort, f32) {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         match self.was {
-            Was::Busch | Was::Baum(_) => {
+            Was::Busch(_) | Was::Baum(_) => {
                 let l = d[0].hypot(d[1]).max(0.001);
                 (d.map(|x| x / l), l - self.weit)
             }
@@ -131,36 +154,55 @@ impl Land {
     }
     /// The bushes that stand right now.
     pub fn gebuesch(&self) -> impl Iterator<Item = &Busch> {
-        self.dickicht.frei.iter().filter(|b| self.waechst(b.0))
+        self.dickicht.frei.iter().zip(&self.dickicht.steht).filter(|b| *b.1).map(|b| b.0)
     }
-    /// Everything of which some part may lie within `weit` of `o`, at most REICH.
+    pub(crate) fn dickicht_pruefen(&mut self) {
+        self.dickicht.steht = self.dickicht.frei.iter().map(|b| self.waechst(b.0)).collect();
+    }
+    /// Fields with a bush on them, some twice.
+    pub(crate) fn buschfelder(&self) -> impl Iterator<Item = usize> {
+        self.dickicht.felder.iter().filter(|f| self.dickicht.steht[f.1 as usize]).map(|f| f.0 as usize)
+    }
+    /// Everything of which some part may lie within `weit` of `o`, at most REICH, whether it still `steht` or not.
     fn umher(&self, o: Ort, weit: f32) -> impl Iterator<Item = &Klotz> {
         let [i, j] = o.map(|v| (((v + 128.) / 4.) as usize).min(Z - 1));
         let k = j * Z + i;
         let d = &self.dickicht;
         let teil = if d.anfang.is_empty() { 0..0 } else { d.anfang[k] as usize..d.anfang[k + 1] as usize };
         // Far off is most of it, and that is quickly seen.
-        let nah = move |k: &Klotz| (k.ort[0] - o[0]).powi(2) + (k.ort[1] - o[1]).powi(2) < (k.weit + weit).powi(2);
-        d.klotz[teil].iter().filter(move |k| nah(k) && match k.was {
-            Was::Busch => self.waechst(k.ort),
+        d.klotz[teil].iter().filter(move |k| nah(k.ort, o, k.weit + weit))
+    }
+    fn steht(&self, k: &Klotz) -> bool {
+        match k.was {
+            Was::Busch(i) => self.dickicht.steht[i as usize],
             Was::Baum(i) => self.baeume.get(i as usize).is_some_and(|b| b.gefaellt.is_none() && b.wuchs > 0.5),
             _ => true,
-        })
+        }
     }
     /// How wide the bush is somebody stands in here.
     pub fn im_busch(&self, o: Ort) -> Option<f32> {
-        self.umher(o, 0.).find_map(|k| (matches!(k.was, Was::Busch) && abstand(k.ort, o) < k.weit * 0.8).then_some(k.weit * 2.))
+        self.umher(o, 0.).filter(|k| self.steht(k)).find_map(|k| (matches!(k.was, Was::Busch(_)) && abstand(k.ort, o) < k.weit * 0.8).then_some(k.weit * 2.))
     }
     /// What stands around a spot, in words. For the measuring tools.
     pub fn umstand(&self, o: Ort) -> Vec<String> {
-        self.umher(o, REICH).map(|k| (k.abstand(o).1, k)).filter(|(d, _)| *d < 3.).map(|(d, k)| format!("{d:.2} {k:.2?}")).collect()
+        self.umher(o, REICH).filter(|k| self.steht(k)).map(|k| (k.abstand(o).1, k)).filter(|(d, _)| *d < 3.).map(|(d, k)| format!("{d:.2} {k:.2?}")).collect()
     }
-    /// Round things a walker towards `z` has to steer round: middle and radius with the body's own.
-    pub(crate) fn rundes(&self, o: Ort, z: Ort) -> impl Iterator<Item = (Ort, f32)> {
-        self.umher(o, 1.6 + LEIB).filter_map(move |k| {
-            let r = k.weit + LEIB;
-            (matches!(k.was, Was::Busch | Was::Baum(_)) && abstand(k.ort, z) > r).then_some((k.ort, r))
-        })
+    /// How much a walker towards `z`, who lies `d` off in the direction `hin`, steers round bushes and trunks. And whether anything is so near that `aussen` has to look.
+    pub(crate) fn umrunden(&self, o: Ort, z: Ort, [x, y]: Ort, d: f32) -> (f32, bool) {
+        let (mut soll, mut nahe) = (0f32, false);
+        for k in self.umher(o, REICH) {
+            let platz = k.weit + LEIB;
+            nahe |= nah(k.ort, o, platz + 0.45);
+            let (a, b) = (k.ort[0] - o[0], k.ort[1] - o[1]);
+            let (vor, quer) = (a * x + b * y, b * x - a * y);
+            if vor > 0. && vor < d && quer.abs() < platz && matches!(k.was, Was::Busch(_) | Was::Baum(_)) && !nah(k.ort, z, platz) && self.steht(k) {
+                let stoss = if quer <= 0.02 { platz + quer } else { quer - platz } * 1.6 / ((vor - platz).max(0.) + 0.6);
+                if stoss.abs() > soll.abs() {
+                    soll = stoss;
+                }
+            }
+        }
+        (soll, nahe)
     }
     /// The step from `von` to `p`, led along whatever it would go into. Whoever is in there already may leave, and whoever has to work in there gets there.
     /// `seite` keeps to the way round once chosen.
@@ -175,7 +217,7 @@ impl Land {
                     continue;
                 }
                 let (n, d) = k.abstand(p);
-                if d >= LEIB || k.abstand(z).1 < LEIB || d >= k.abstand(von).1 {
+                if d >= LEIB || k.abstand(z).1 < LEIB || d >= k.abstand(von).1 || !self.steht(k) {
                     continue;
                 }
                 klemmt = true;
@@ -230,10 +272,16 @@ impl Welt {
             hoefe.iter().all(|(h, weit)| (h.0[0] - b.0[0]).powi(2) + (h.0[1] - b.0[1]).powi(2) > *weit || abstand_kasten(b.0, h).1 > 1.5) && self.adern.iter().all(|a| abstand(a.ort, b.0) > 3.5)
         };
         let frei: Vec<Busch> = self.land.buesche.iter().copied().filter(steht).collect();
-        let mut alle: Vec<Klotz> = frei.iter().map(|b| Klotz { ort: b.0, weit: b.halb(), was: Was::Busch }).collect();
+        let mut alle: Vec<Klotz> = frei.iter().enumerate().map(|(i, b)| Klotz { ort: b.0, weit: b.halb(), was: Was::Busch(i as u32) }).collect();
         alle.extend(self.land.baeume.iter().enumerate().map(|(i, b)| Klotz { ort: b.ort, weit: 0.28, was: Was::Baum(i as u32) }));
         let kasten = |ort: Ort, w: f32, m: Ort, was: fn(Ort, Ort) -> Was| Klotz { ort, weit: m[0].hypot(m[1]) / 2., was: was([w.sin(), w.cos()], m.map(|l| l / 2.)) };
+        let mut beiwerk = vec![];
         for b in &self.bauten {
+            for &[l, r, h, v] in if b.fertig() { b.art.beiwerk() } else { &[] } {
+                let k = (b.welt([(l + r) / 2., (h + v) / 2.]), b.dreh, [r - l, v - h]);
+                alle.push(kasten(k.0, k.1, k.2, Was::Hof));
+                beiwerk.push(k);
+            }
             if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 {
                 alle.push(kasten(b.ort, b.dreh, b.mass(), Was::Haus));
             }
@@ -259,6 +307,12 @@ impl Welt {
                 voll[f] += 1;
             }
         }
-        self.land.dickicht = Dickicht { anfang, klotz, frei };
+        let mut felder = vec![];
+        for (i, b) in frei.iter().enumerate() {
+            let r = b.halb() + 0.25;
+            let [x, z] = b.0.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
+            felder.extend((z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * N + x)).filter(|&f| nah(Land::ort(f), b.0, r)).map(|f| (f as u32, i as u32)));
+        }
+        self.land.dickicht = Dickicht { anfang, klotz, frei, steht: vec![], felder, beiwerk };
     }
 }

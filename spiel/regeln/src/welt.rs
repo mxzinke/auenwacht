@@ -1078,6 +1078,7 @@ impl Welt {
                     }
                 }
                 self.dickicht_neu();
+                self.land.dickicht_pruefen();
                 let mut alt = std::mem::take(&mut self.karte);
                 alt.beet = self.beete();
                 let mut wand = vec![false; crate::land::N * crate::land::N];
@@ -1088,6 +1089,7 @@ impl Welt {
                 self.ring_pruefen(&haeuser);
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
             } else {
+                self.land.dickicht_pruefen();
                 self.karte.auffrischen(&self.land);
             }
         }

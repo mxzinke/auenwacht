@@ -714,6 +714,7 @@ impl Welt {
         let weit = dt * if m.hand.is_some() { 1.6 } else { crate::platz::wendig(m) };
         let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne };
         let d = crate::rest(ziel - m.blick + PI, TAU) - PI;
+        weg.umsehen(m);
         // The other way round if this side is taken, and after three seconds they have had their warning.
         m.stau = if m.seit > 3. { 40 } else { 0 };
         if weg.wende(m, d.clamp(-weit, weit)) == 0. && d.abs() > 1.6 {
@@ -748,7 +749,7 @@ impl Welt {
             let platz = t.klopfplatz(m.ort);
             let d = abstand(m.ort, platz);
             let mut frei = m.fuhre == Fuhre::Hand;
-            weg.nachbarn(platz, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72);
+            weg.nachbarn(platz, 0.72, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72);
             m.stau = 0;
             if frei && d > 0.05 {
                 let k = (1.1 * dt / d).min(1.);
@@ -785,13 +786,6 @@ impl Welt {
         if karre && weg.kolonne(m) {
             Self::haltung(m, Haltung::Stehen);
             (m.stau, m.rest) = (0, f32::MAX);
-            return false;
-        }
-        // Nor does the team go through anybody. After a while they have had their warning.
-        if karre && m.stau < 40 && weg.vor_dem_zug(m) {
-            Self::haltung(m, Haltung::Stehen);
-            m.tempo = 0.;
-            m.stau += 1;
             return false;
         }
         // Short legs set the pace.
@@ -831,11 +825,13 @@ impl Welt {
         } else {
             if d < m.rest - 0.18 || m.rest == 0. {
                 m.rest = d;
-                m.stau = 0
+                // Whoever had to push through a crowd keeps on for a good metre, or it closes again at once.
+                m.stau = if m.stau > crate::platz::DURCH { m.stau.saturating_sub(5) } else { 0 };
             } else {
-                m.stau = m.stau.saturating_add(1)
+                m.stau = m.stau.saturating_add(if m.stau == crate::platz::DURCH { 30 } else { 1 })
             }
-            let (p, dicht) = weg.ausweichen(m, z, d, schritt, dt);
+            weg.umsehen(m);
+            let (p, nah) = weg.ausweichen(m, z, d, schritt, dt);
             // In a crowd one keeps one's eyes on the goal and squeezes past sideways.
             seitlich = m.stau >= 6 && !karre && kind.is_none() && {
                 let hin = (p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick;
@@ -849,14 +845,15 @@ impl Welt {
                 p
             };
             // Nobody walks a basket into a face: one waits, and then sidles round.
-            let p = if dicht && m.stau < 60 && weg.trifft(m, p, m.blick) {
+            let p = if nah.wer && m.stau <= crate::platz::DURCH && weg.trifft(m, p, m.blick) {
                 seitlich = true;
                 weg.ausweg(m, z, schritt)
             } else {
                 p
             };
+            let p = if m.fuhre == Fuhre::Hand && m.stau <= crate::platz::DURCH { weg.am_wagen(m, p) } else { p };
             // Round the bush and along the wall, never through.
-            let p = if m.fuhre != Fuhre::Ochse && m.stau < 60 {
+            let p = if nah.was && m.fuhre != Fuhre::Ochse && m.stau <= crate::platz::DURCH {
                 if m.stau == 0 {
                     m.seite = 0.;
                 }
@@ -877,8 +874,8 @@ impl Welt {
             if let Some(n) = danach.filter(|_| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25)) {
                 // The next corner, or a new way if a house stands between.
                 if m.stau > 25 && !weg.karte.sieht(m.ort, n) {
-                    // Once. If that is no better one is allowed through after a while, see `aussen`.
-                    if m.stau == 26 {
+                    // Not every time: if that is no better one is allowed through after a while, see `aussen`.
+                    if m.stau % 100 == 26 {
                         m.pfad.clear();
                         m.rest = -1.;
                     }

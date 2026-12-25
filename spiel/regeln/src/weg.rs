@@ -291,14 +291,16 @@ impl Karte {
                 kosten[f] = kosten[f].saturating_add(BEET);
             }
         }
-        for b in land.gebuesch() {
-            let r = b.halb() + 0.25;
-            let [i, j] = b.0.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
-            for f in (j[0]..=j[1]).flat_map(|j| (i[0]..=i[1]).map(move |i| j * N + i)) {
-                if (1..=50).contains(&kosten[f]) && abstand(Land::ort(f), b.0) < r {
-                    kosten[f] += BUSCH;
-                }
+        let mut meide = |f: usize| {
+            if (1..=50).contains(&kosten[f]) {
+                kosten[f] += BUSCH;
             }
+        };
+        land.buschfelder().for_each(&mut meide);
+        for k in &land.dickicht.beiwerk {
+            let r = k.2[0].hypot(k.2[1]) / 2. + 0.3;
+            let [i, j] = k.0.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
+            (j[0]..=j[1]).flat_map(|j| (i[0]..=i[1]).map(move |i| j * N + i)).filter(|&f| crate::platz::abstand_kasten(Land::ort(f), k).1 < 0.3).for_each(&mut meide);
         }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
@@ -398,8 +400,9 @@ impl Karte {
                     continue;
                 };
                 let (x, y) = (f % N, f / N);
-                for j in y.saturating_sub(2)..(y + 3).min(N) {
-                    for i in x.saturating_sub(2)..(x + 3).min(N) {
+                let r = if weit > 0 { 2 } else { 1 };
+                for j in y.saturating_sub(r)..(y + r + 1).min(N) {
+                    for i in x.saturating_sub(r)..(x + r + 1).min(N) {
                         let t = &mut teuer[j * N + i];
                         *t = (*t).max(if i.abs_diff(x).max(j.abs_diff(y)) < 2 { eng } else { weit });
                     }
@@ -513,11 +516,11 @@ impl Karte {
         while k + 1 < felder.len() {
             let a = if k == 0 { von } else { Land::ort(felder[k].0) };
             let mut m = (k + 24).min(felder.len() - 1);
+            // What the way over the fields goes round, the straight line does not cut through.
+            let teuer = (k + 1..m).find(|&i| self.kosten[felder[i].0] > 50).unwrap_or(m);
             while m > k + 1 {
                 let feld = (felder[m].1 - felder[k].1) as f32;
-                // What the way over the fields goes round, the straight line does not cut through.
-                let streng = felder[k + 1..m].iter().all(|f| self.kosten[f.0] <= 50);
-                if self.linie(a, Land::ort(felder[m].0), streng).is_some_and(|l| l <= feld * 1.03 + 2.) {
+                if self.linie(a, Land::ort(felder[m].0), m <= teuer).is_some_and(|l| l <= feld * 1.03 + 2.) {
                     break;
                 }
                 m -= 1;
