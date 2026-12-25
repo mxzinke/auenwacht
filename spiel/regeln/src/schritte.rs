@@ -306,6 +306,14 @@ impl Welt {
     // The story itself
 
     pub(crate) fn klein_sekunde(&mut self, v: &Vorfall) {
+        // The story is where its teller has come to a stop, even if the spot itself was taken.
+        let steht = self.wer(v.mensch).filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan.is_empty() && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_))));
+        if v.stand == Stand::Kommt
+            && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..4.5).contains(&abstand(*o, v.ort)))
+            && let Some(x) = &mut self.vorfall
+        {
+            x.ort = o;
+        }
         let vorbei = self.zeit > v.bis;
         let da = |id: u32, weit: f32| self.wer(id).is_some_and(|m| m.drin.is_none() && abstand(m.ort, v.ort) < weit);
         match v.stand {
