@@ -178,7 +178,7 @@ func sprossen(name: String) -> void:
     var weg:float=t*daten[clip].tempo*(-1 if name=="absteigen" else 1)
     sp.seek(t,true)
     for seite in ["l","r"]:
-      var griff:Array=daten[art+("_essen" if seite=="l" else "_haemmern")].ort
+      var griff:Array=daten[art+("_essen" if seite=="l" else "_decken")].ort
       for bein in [false,true]:
         var phase:=fposmod(weg/.6+(.5 if (seite=="l")!=bein else 0.),1.)
         if phase>.58: continue

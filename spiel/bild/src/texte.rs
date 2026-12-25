@@ -18,7 +18,7 @@ pub fn wozu(a: Art) -> &'static str {
         Wohnhaus => "Ein Dach für eine Familie.",
         Forsthuette => "Für alles, was mit Holz zu tun hat.",
         Uferhaus => "Für alles, was aus dem Wasser kommt.",
-        Bauernhof => "Für Felder und Vieh.",
+        Bauernhof => "Daneben kommt der Acker. Später vielleicht ein Schaf.",
         Berghuette => "Für Stein und Erz.",
         Muehle => "Mahlt Korn zu Mehl.",
         Handwerkerhaus => "Für Leute mit Feuer und Hammer.",
@@ -64,14 +64,21 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
 pub fn ende(welt: &regeln::Welt) -> String {
     format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Das Essen, das Holz, der Winter: eins davon war zu spät dran. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
 }
+/// When the next family arrives, as short as a label.
+pub fn ankunft(welt: &Welt) -> String {
+    match welt.naechster_zuzug() {
+        (0, h) => format!("Heute, {h} Uhr"),
+        (_, h) => format!("Morgen, {h} Uhr"),
+    }
+}
 /// What the steward has to say when a new trade is open.
 pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
         Forsthuette => {
-            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick auf die Forsthütte hier unten. Wo sie gut steht, leuchtet der Boden."
+            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
         }
-        Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller. Wo er hinpasst, leuchtet es.",
+        Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
         Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
         Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
@@ -544,6 +551,7 @@ pub fn meldung(w: &Was, ort: &str) -> Option<(&'static str, String, String, bool
     match w {
         Was::Fertig(a) => gut("bau", &s(a.name()), format!("{} fertig", a.name())),
         Was::Zuzug(n, k) => gut("grund", "dach", format!("Familie {n} zieht ein ({k})")),
+        Was::Umzug(n) => gut("grund", "dach", format!("{n}: raus aus der Halle")),
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
         Was::Koffer(n) => schlecht("grund", "koffer", format!("Familie {n} packt")),
         Was::Krank(n) => schlecht("grund", "krank", format!("{n} ist krank")),

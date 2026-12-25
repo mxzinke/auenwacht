@@ -16,6 +16,7 @@ ANLIEGEN = {
     "nickerchen": (5.62, 0),
     "aufschrecken": (1.2, 0),
     "staunen": (2.5, 0),
+    "bestaunen": (2.5, 0),
 }
 ABSTAND = 0.53
 
@@ -164,6 +165,18 @@ def anliegen(f, name, t, u, m, hand):
         nick = 0.133 + 0.812 * bueckt - 0.144 * kratzen
         f.gesicht = {-1: (kratzen, (-0.136, 0.052 + 0.034 * sin(8 * a), 0.017))}
         hand(1, 0.263 - 0.169 * hin, 0.883 - 0.341 * hin, 0.154 + 0.532 * hin)
+    elif name == "bestaunen":
+        # Something high up or far off: weight on the heels, chin up, a scratch at the temple. Staunen bends over a find.
+        hoch = fenster(u, 0, 0.27, 0.74, 1)
+        kratzen = fenster(u, 0.08, 0.42, 0.62, 0.92)
+        x = 0.031 * hoch
+        z = -0.022 * hoch
+        beuge = 0.058 - 0.1 * hoch
+        neige = 0.05 * kratzen
+        blick = 0.082 * cos(a) - 0.12 * hoch
+        nick = 0.09 - 0.47 * hoch
+        f.gesicht = {-1: (kratzen, (-0.136, 0.052 + 0.026 * sin(8 * a), 0.017))}
+        hand(1, 0.25 + 0.03 * hoch, 0.872 + 0.03 * hoch, 0.06 + 0.05 * hoch)
     f.becken = x, y, z
     f.rumpf = huefte, roll, beuge, dreh, neige
     f.kopf = blick, nick

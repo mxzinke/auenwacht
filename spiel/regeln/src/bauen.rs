@@ -355,8 +355,24 @@ impl Bau {
             _ => [0., m[1] / 2. + 0.9],
         })
     }
+    /// Up the steps, an arm's length from the leaf, and where to look from there.
+    pub(crate) fn klopfplatz(&self) -> [Ort; 2] {
+        // How far out the leaf hangs, and the fist from the shoulder.
+        const BLATT: [f32; 8] = [3.95, 4.11, 4.37, 4.04, 4.29, 3.97, 4.22, 4.29];
+        let k = ((self.saat % 8 * 7919 + self.art as u64) % 8) as usize;
+        let x = if k == 2 { 1.29 } else { -1.21 } - 0.19;
+        [BLATT[k] + 0.58, 0.].map(|z| self.welt([x, z]))
+    }
     /// On the square every good has its own spot along two edges, and the way it lies there. It stays free if there is none.
+    /// Before a dwelling each has its own place in the row beside the door, so nothing jumps when something is added.
     fn stapel(&self, w: Ware) -> Option<(Ort, f32)> {
+        if self.art == Wohnhaus && self.fertig() && w != Brennholz {
+            const ZUERST: [Ware; 6] = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
+            let k = ZUERST.into_iter().chain(Ware::ALLE.into_iter().filter(|x| !ZUERST.contains(x))).position(|x| x == w)?;
+            let m = self.mass();
+            let p = [(m[0] / 2. - 0.8 - 1.25 * (k % 3) as f32) * self.reihe(), m[1] / 2. + 0.75 + 0.9 * (k / 3) as f32];
+            return Some((self.welt(p), self.dreh + std::f32::consts::PI));
+        }
         if self.art != Marktplatz || !self.fertig() {
             return None;
         }
@@ -474,7 +490,7 @@ impl Welt {
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
         let platz = b.stapel(w)?;
-        let Some(s) = self.staende.iter().find(|s| s.ware == w) else { return Some(platz) };
+        let Some(s) = self.staende.iter().find(|s| s.ware == w && b.art == Marktplatz) else { return Some(platz) };
         let v = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
         let (x, z) = v.sin_cos();
         Some(([s.platz[0] + 0.7 * x + 1.95 * z, s.platz[1] + 0.7 * z - 1.95 * x], v))
@@ -886,7 +902,8 @@ impl Welt {
         let winterlich = matches!(self.jahreszeit(), 2 | 3);
         self.kerben[w as usize].unwrap_or(0) as u32
             + match w {
-                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm),
+                // Once a wall is spoken of, the first palings are put by before anybody draws the line.
+                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm) + if !self.ring.gibt_es && self.erlaubt(Mauer) { 24 } else { 0 },
                 Brennholz => h * if winterlich { 8 } else { 4 },
                 Bretter => 12 + h,
                 Stein => 14 + h / 2 + self.wehr_bedarf(Stein),
@@ -912,7 +929,7 @@ impl Welt {
         matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
     }
     /// Pieces of this good that building sites still wait for, with nothing on its way.
-    pub(crate) fn am_bau_fehlt(&self, w: Ware) -> u16 {
+    pub fn am_bau_fehlt(&self, w: Ware) -> u16 {
         self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && b.wehr.is_none()).map(|b| b.fehlt(w).saturating_sub(self.kommt(b.id, w))).sum()
     }
     /// Sites come before the saw: no trunk for boards nobody waits for while a house waits for the trunk.

@@ -214,6 +214,8 @@ impl Welt {
             self.land.y(s.ort) > 0.2
                 && !self.land.ist_fels(s.ort)
                 && Land::feld(s.ort).is_some()
+                // Round the well there is room to stand.
+                && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
                 && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
                 && nahe.iter().all(|h| {
                     h.id == b.id
@@ -229,6 +231,7 @@ impl Welt {
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
         if self.baenke.is_none() {
+            let dinge: Vec<Stueck> = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| s.was != Bank).collect();
             self.baenke = Some(
                 self.bauten
                     .iter()
@@ -237,7 +240,7 @@ impl Welt {
                         // The outer benches at the tables of the tavern belong to its walls.
                         let tische = [-3.13, 3.13].map(|x| Stueck { was: Bank, ort: b.welt([x, 7.72]), dreh: b.dreh + std::f32::consts::PI });
                         let tische = tische.into_iter().filter(|_| b.art == Taverne && b.fertig());
-                        self.hof(b).into_iter().filter(|s| s.was == Bank).chain(tische).map(move |s| (b.ort, s))
+                        self.hof(b).into_iter().filter(|s| s.was == Bank && ![-0.47, 0.47].iter().any(|&q| dinge.iter().any(|d| d.drin(s.welt([q, 0.3]), 0.2)))).chain(tische).map(move |s| (b.ort, s))
                     })
                     .collect(),
             );

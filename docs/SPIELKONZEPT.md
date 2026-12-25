@@ -215,7 +215,7 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 |---|---|
 | Weiler | Start mit 24 Leuten |
 | Hofdorf | alle satt, warm und unter Dach |
-| Dorf | 35 Leute, die Hälfte der Haushalte froh |
+| Dorf | 45 Leute, die Hälfte der Haushalte froh |
 | Marktflecken | 60 Leute, ein Winter ohne Mangel, vier Fünftel der Hauptstraße befestigt |
 | Stadt | 120 Leute, drei Viertel der Haushalte froh, ein geschlossener Mauerring |
 

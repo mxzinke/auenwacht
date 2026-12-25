@@ -19,6 +19,8 @@ pub struct Karte {
     offen: Vec<u8>,
     /// The same ground for a cart, that keeps clear of walls and trunks where there is room. Made when the first one sets out.
     wagen: Option<Box<Karte>>,
+    /// Little doors in the wall: wide enough for somebody with a basket, not for a wagon.
+    eng: Vec<Ort>,
     /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
     spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
 }
@@ -172,7 +174,7 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None };
+        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None, eng: alt.eng };
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
@@ -206,13 +208,13 @@ impl Karte {
     }
     /// A copy without the known routes.
     pub(crate) fn nackt(&self) -> Self {
-        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
+        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new(), eng: self.eng.clone() }
     }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
         let mut kosten = self.kosten.clone();
         kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None }
+        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None, eng: self.eng.clone() }
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
@@ -360,8 +362,13 @@ impl Karte {
         let ende = if self.frei(nach) { nach } else { Land::ort(b) };
         Some(self.glaetten(&self.spuren.get(&(a, b))?.0, von, ende))
     }
+    pub(crate) fn pforten(&mut self, eng: Vec<Ort>) {
+        if self.eng != eng {
+            (self.eng, self.wagen) = (eng, None);
+        }
+    }
     pub(crate) fn fuer_wagen(&mut self) -> &mut Self {
-        let Self { kosten, offen, grund, fels, beet, wagen, .. } = self;
+        let Self { kosten, offen, grund, fels, beet, wagen, eng, .. } = self;
         wagen.get_or_insert_with(|| {
             let mut teuer = vec![0u8; N * N];
             for f in 0..N * N {
@@ -381,8 +388,11 @@ impl Karte {
                     }
                 }
             }
+            for f in (0..N * N).filter(|&f| eng.iter().any(|&p| abstand(Land::ort(f), p) < 2.6)) {
+                teuer[f] = u8::MAX;
+            }
             let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
-            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None })
+            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None, eng: vec![] })
         })
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {

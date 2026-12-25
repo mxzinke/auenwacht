@@ -369,7 +369,9 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
         if !w.nah {
             for r in [-1., 1.] {
                 w.tafel(0.54, Brett, HOLZ, p + Y * 0.391, Z * t, Y * (0.353 * r));
-                w.tafel(0.58, Brett, HOLZ, m + Y * 0.391 + Z * (s * t), X * x, Y * (0.353 * r));
+                if !hand || s > 0. {
+                    w.tafel(0.58, Brett, HOLZ, m + Y * 0.391 + Z * (s * t), X * x, Y * (0.353 * r));
+                }
             }
         } else {
             for j in [-1., 1.] {
@@ -381,7 +383,9 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
                 let a = p + Z * ((t - 0.058) * j);
                 w.pfahl(0.426, a, 0.823, 0.079);
             }
-            w.block(0.58, Brett, HOLZ, m + Y * 0.371 + Z * (s * t), V(x * 2., 0.633, 0.082));
+            // The hand cart is open in front, below the rail: tipped up it empties itself.
+            let (y, h) = if hand && s < 0. { (0.647, 0.081) } else { (0.371, 0.633) };
+            w.block(0.58, Brett, HOLZ, m + Y * y + Z * (s * t), V(x * 2., h, 0.082));
             let n = 4;
             for j in 0..n {
                 w.block(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32), V(0.074, 0.62 / n as f32, 2. * t));

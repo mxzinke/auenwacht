@@ -20,8 +20,13 @@ void fragment(){
     vec3 halme=texture(wiese,UV*.148).rgb/HALME;
     vec3 c=ton*mix(vec3(1.),halme,.6);
     // COLOR carries how thick the wood stands here.
-    float wald=smoothstep(.24,.66,COLOR.r+.25*(k.g-.5));
-    c=mix(c,mix(vec3(.040,.060,.016),vec3(.095,.060,.028),smoothstep(.36,.66,k.r)),wald*.86);
+    // Near by the floor shows needles, moss and roots; far off it is only a tone.
+    vec4 korn=texture(feld,UV*.39);
+    vec4 fein=texture(feld,UV*1.7);
+    float wald=smoothstep(.24,.66,COLOR.r+.25*(k.g-.5)+.34*(korn.r-.5));
+    vec3 moos=vec3(.034,.054,.013)*(.62+.76*halme.g);
+    vec3 nadeln=vec3(.078,.047,.021)*(.45+1.1*fein.a);
+    c=mix(c,mix(moos,nadeln,smoothstep(.40,.60,.45*k.r+.55*korn.g)),wald*.90);
     float klippe=smoothstep(.20,.36,1.-n.y+.16*(k.g-.5)+.05*fels);
     c=mix(c,steinfarbe(ort,n,.8),klippe);
     float eis=max(schnee,smoothstep(44.,60.,ort.y+16.*(k.r-.5)));

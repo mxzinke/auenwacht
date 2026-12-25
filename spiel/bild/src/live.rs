@@ -6,6 +6,7 @@
 //!   ruhe [PICTURES]    the same without the picture
 //!   sicht X Z TURN DISTANCE TILT   like blick, but the camera has come to rest at once
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
+//!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   merke FILE         village, camera and speed, to go on after a new start
 //!   nachladen PATH     a changed picture or shape, takes effect with neu
 //!   frisch             changed shaders (happens before every batch as well)
@@ -229,6 +230,18 @@ impl Spiel {
                 if let Some(l) = &mut self.live {
                     l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), zeit: self.welt.zeit, sekunde: 0. });
                 }
+            }
+            "wann" => {
+                let mut w = self.welt.clone();
+                let mut da: std::collections::BTreeMap<String, (f32, u32, String)> = Default::default();
+                for k in 0..(zahl(1) / SCHRITT) as usize {
+                    w.schritt();
+                    for m in w.leute.iter().filter(|m| m.drin.is_none() && m.seit < SCHRITT * 0.5) {
+                        let e = da.entry(format!("{:?}", m.haltung)).or_insert_with(|| (k as f32 * SCHRITT, 0, format!("{} {} {:.0?} {:?} {:?}", m.id, m.name, m.ort, m.traegt, m.plan.front())));
+                        e.1 += 1;
+                    }
+                }
+                da.iter().for_each(|(h, (t, n, wer))| godot_print!("SPUR wann {h}: nach {t:.0} s, {n} Mal, {wer}"));
             }
             "raeder" => self.teile.iter_mut().for_each(|t| t.haeuser.raeder_zurueck()),
             "zeichne" => zeichnen(zahl(1) > 0.),

@@ -314,3 +314,28 @@ fn drei_wachen_um_einen_raeuber() {
         ring.push(*o);
     }
 }
+
+#[test]
+fn auf_dem_fest_tanzen_paare() {
+    let (mut tanzt, mut paar) = (0, 0);
+    for saat in 1..=4 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        while w.stunde() < 17. {
+            w.schritt();
+        }
+        w.fest = 400.;
+        for i in 0..2500 {
+            w.schritt();
+            if i % 10 > 0 {
+                continue;
+            }
+            let t: Vec<_> = w.leute.iter().filter(|m| m.haltung == Haltung::Tanzen && m.wer != Wer::Kind && m.seit > 3.).map(|m| m.ort).collect();
+            tanzt += t.len();
+            // As far apart as the pair in the picture stands.
+            paar += t.iter().filter(|a| t.iter().any(|b| (0.64..=1.07).contains(&abstand(**a, *b)))).count();
+        }
+    }
+    println!("{paar} von {tanzt} zu zweit");
+    assert!(tanzt > 1000 && paar * 3 > tanzt, "{paar} von {tanzt} zu zweit");
+}

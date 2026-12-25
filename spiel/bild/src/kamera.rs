@@ -32,6 +32,8 @@ pub struct Kamera {
     pub unterdach: bool,
     /// Height above the ground of whoever is looked at up on the wall.
     oben: f32,
+    /// The feet of whoever is watched: on a roof, a stage, a ladder.
+    pub fuesse: Option<f32>,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -47,7 +49,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0. }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -180,7 +182,8 @@ impl Kamera {
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
         let wer = welt.leute.iter().filter(|w| s.weit < 16. && w.hoch > 0.2 && w.drin.is_none() && (w.ort[0] - s.x).hypot(w.ort[1] - s.z) < 0.9);
-        let oben = wer.map(|w| (welt.gang_y(w.ort) - welt.land.y(w.ort).max(0.)) * w.hoch).fold(0f32, f32::max);
+        let gang = wer.map(|w| (welt.gang_y(w.ort) - welt.land.y(w.ort).max(0.)) * w.hoch).fold(0f32, f32::max);
+        let oben = self.fuesse.take().map_or(gang, |y| (y - welt.land.y([s.x, s.z]).max(0.)).max(0.));
         self.oben += (oben - self.oben) * (1. - (-6. * dt).exp());
         // Over the roofs, never through them.
         let ort = self.ort(welt);
@@ -196,10 +199,12 @@ impl Kamera {
             self.eilt += (v - self.eilt) * (1. - (-8. * dt).exp());
         }
         self.vorher = ort;
+        // Beyond the map the hills rise steeply: the eye stays above them too.
+        let berg = |p: Vector3| if p.x.abs().max(p.z.abs()) > 126. { landschaft::draussen(&welt.land, p.x, p.z) + 3. } else { 0. };
         let hoch_ueber = |ort: Vector3| {
             (0..9)
                 .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
-                .map(|p| hindernis([p.x, p.z]))
+                .map(|p| hindernis([p.x, p.z]).max(berg(p)))
                 .fold(0., f32::max)
         };
         // And high enough to see the spot one looks at.
@@ -209,7 +214,7 @@ impl Kamera {
                 if offen.is_some_and(|b| b.drin([p.x, p.z], 0.4)) {
                     return h;
                 }
-                let d = dach([p.x, p.z]);
+                let d = dach([p.x, p.z]).max(berg(p));
                 if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
             })
         };

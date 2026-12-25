@@ -218,6 +218,7 @@ impl Kraut {
             let g = bunt.get_pixel(u, v).g;
             if g > 0.57 { GELB } else if g < 0.41 { MOHN } else { WEISS }
         };
+        let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
@@ -379,6 +380,10 @@ impl Kraut {
                         }
                     }
                 }
+                // Nobody pitches a tent among boulders.
+                for a in [FELS, BLOCK, STEIN, BUSCH] {
+                    orte[a].retain(|t| lager.iter().all(|&l| regeln::abstand(l, [t.origin.x, t.origin.z]) > 6.5 + t.basis.col_a().length()));
+                }
                 for (a, liste) in orte.iter().enumerate() {
                     let bis = match a {
                         FELS | BLOCK => 260.,
@@ -513,7 +518,8 @@ impl Kraut {
             }
         }
         let (art, wuchs, schritt) = match f.art {
-            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, wuchs, 0.36),
+            // Until the sowing is done there is nothing but soil.
+            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, if reif { wuchs } else { (wuchs - 0.24) / 0.76 }, 0.36),
             Belag::Beet { wuchs } => (KOHL, wuchs, 0.58),
             Belag::Weide => (GRAS, 0.67, 1.24),
             _ => return,

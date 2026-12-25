@@ -135,7 +135,7 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 35.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 45.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![
                 b("leute", leute, 60.),
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
@@ -164,7 +164,9 @@ impl Welt {
         if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
             self.geschichte.winter_ohne_not = true;
         }
-        if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
+        // A farm without a field is a dead end: what leans on the house just finished is asked for the same evening.
+        let anbau = REIHE.get(self.offen + 1).is_some_and(|a| a.plan().an.contains(&REIHE[self.offen]));
+        if (7..19).contains(&h) || (19..22).contains(&h) && (self.rang == Rang::Weiler || anbau) {
             self.wehr_einfuehren();
             self.naechstes_gewerk();
         }
@@ -612,15 +614,42 @@ impl Welt {
         let r = 2.5 + (m.id % 4) as f32 * 1.3;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         let mut ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
-        // Nobody dances on the stage, behind it or on a counter.
+        // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
+        let luftig = |o: Ort| (0..8).all(|k| self.karte.frei([o[0] + 0.9 * (k as f32 * 0.785).sin(), o[1] + 0.9 * (k as f32 * 0.785).cos()]));
+        // Whoever dances alone gets a partner: face to face, and the first one goes on until both are done.
+        if m.wer != Wer::Kind && self.zufall.zahl() < 0.5 {
+            let tanzt = |x: &&Mensch| x.haltung == Haltung::Tanzen && matches!(x.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)));
+            let paar = self
+                .leute
+                .iter()
+                .filter(|x| x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && abstand(x.ort, m.ort) < 12.)
+                .filter(tanzt)
+                .map(|x| {
+                    let k = PAAR / abstand(x.ort, m.ort).max(0.01);
+                    (x, [x.ort[0] + (m.ort[0] - x.ort[0]) * k, x.ort[1] + (m.ort[1] - x.ort[1]) * k])
+                })
+                .filter(|(x, z)| luftig(*z) && !self.leute.iter().any(|y| y.id != x.id && y.id != m.id && (abstand(y.ort, *z) < 1.3 || y.plan.iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, x.ort) < 1.3)))))
+                .min_by(|a, b| abstand(a.0.ort, m.ort).total_cmp(&abstand(b.0.ort, m.ort)))
+                .map(|(x, z)| (x.id, x.ort, z));
+            if let Some((id, dort, z)) = paar {
+                let weg = abstand(m.ort, z) / 1.2 + 1.;
+                if let Some(x) = self.leute.iter_mut().find(|x| x.id == id)
+                    && let Some(Tun::Tu(_, d, _)) = x.plan.front_mut()
+                {
+                    *d = d.max(x.seit + weg + 14.);
+                }
+                p.extend([Tun::Geh(z), Tun::Schau(dort), Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)]);
+                return true;
+            }
+        }
         for _ in 0..16 {
-            if self.karte.frei(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
+            if self.karte.frei(ort) && luftig(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
                 break;
             }
             w += 0.4;
             ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
         }
-        if abstand(m.ort, platz) > 9. || self.zufall.zahl() < 0.3 {
+        if abstand(m.ort, platz) > 9. || !luftig(m.ort) || self.zufall.zahl() < 0.3 {
             p.push_back(Tun::Geh(ort));
         }
         p.push_back(Tun::Schau(platz));
@@ -633,6 +662,8 @@ impl Welt {
         true
     }
 }
+/// How far apart two stand who dance together.
+const PAAR: f32 = 0.85;
 /// How high the boards of this stage and its steps are at a spot.
 pub(crate) fn bretter((o, w): (Ort, f32), p: Ort) -> f32 {
     let (s, c) = w.sin_cos();

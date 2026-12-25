@@ -1,12 +1,13 @@
-# The ram, close
+# The ram, close: they give up, drop it and run, up on the wall they cheer
 ohne
 still
-blick 53.4 -11.6 52 11.5 0.3
+blick 53.5 -11.6 58 11.5 0.3
 lauf 55
 sturm 76 -8 7
-lauf 20
+lauf 30
+vor 14.5 Jubeln @ 51.5 -10 10
 warte 20
 los
-fahrt 5 53.4 -11.6 62 10.5 0.28
-warte 130
+fahrt 8 53.9 -11.3 62 12 0.31
+warte 250
 ende

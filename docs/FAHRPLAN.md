@@ -157,14 +157,14 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
 - [ ] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen
-- [ ] Diebe und Räuber kommen aus Gründen, die man sieht: volle Lager, dunkle Wege, keine Wache
-- [ ] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber
-- [ ] Die begonnene Arbeit an den Truppen aus 0.6 (Waffen in der Hand, Kampfpaare, Treffer, Stürze) ist übernommen und nach den Regeln oben neu geprüft
-- [ ] Schwert und Schild, Spieß und Bogen kämpfen als echte Paare: Schlag, Abwehr, Treffer, Sturz
-- [ ] Treffer sitzen im Bild genau dann, wenn die Regeln Schaden zählen
-- [ ] Blut und Tote gehören dazu und lassen sich abschalten
-- [ ] Ein Gefallener fehlt dem Dorf: Fällt der Bäcker, bleibt der Ofen kalt
-- [ ] Ein Überfall legt höchstens drei Betriebe lahm. Im Spiel kämpfen 8 bis 12 Wachen, 30 gegen 30 ist nur die Belastungsprobe und hält auf dem MacBook Air 60 Bilder je Sekunde
+- [x] Diebe und Räuber kommen aus Gründen, die man sieht: volle Lager, dunkle Wege, keine Wache (Probe `der_diebstahl_hat_gruende`)
+- [x] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber (Ring in zwei Klicks, eine Ecke gezogen und er bleibt zu; sechs Täler, größte Lücke unter 2 cm)
+- [x] Die begonnene Arbeit an den Truppen aus 0.6 (Waffen in der Hand, Kampfpaare, Treffer, Stürze) ist übernommen und nach den Regeln oben neu geprüft (`bewegung/PRUEFUNG.md`, am 25.12. im offenen Kampf Bild für Bild angesehen)
+- [x] Schwert und Schild, Spieß und Bogen kämpfen als echte Paare: Schlag, Abwehr, Treffer, Sturz (Probe `wechselschlag_im_richtigen_bild`; Schwert, Keule, Axt, Spieß und Bogen aus 5 m gesehen)
+- [x] Treffer sitzen im Bild genau dann, wenn die Regeln Schaden zählen (Proben `wechselschlag_im_richtigen_bild`, `pfeil_und_schaden_im_selben_schritt`)
+- [x] Blut und Tote gehören dazu und lassen sich abschalten (Schalter „Blut“ im Menü)
+- [x] Ein Gefallener fehlt dem Dorf: Fällt der Bäcker, bleibt der Ofen kalt, bis jemand Freies seine Schürze nimmt (Probe `faellt_der_baecker_bleibt_der_ofen_kalt`)
+- [ ] Ein Überfall legt höchstens drei Betriebe lahm. Im Spiel kämpfen 8 bis 12 Wachen, 30 gegen 30 ist nur die Belastungsprobe und hält auf dem MacBook Air 60 Bilder je Sekunde. Belegt: höchstens drei Betriebe (96 Überfälle in den Randstunden: nie mehr als einer) und zwölf Wachen auf drei Türmen. Offen: 30 gegen 30 auf dem MacBook Air
 
 ## Etappe 8: Die erste Stunde
 

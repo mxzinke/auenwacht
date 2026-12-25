@@ -68,6 +68,14 @@ blickweite={
 "type": "float",
 "value": 0.0
 }
+gaenger={
+"type": "mat4",
+"value": Projection(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6)
+}
+gaenger2={
+"type": "mat4",
+"value": Projection(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6)
+}
 planung={
 "type": "float",
 "value": 0.0

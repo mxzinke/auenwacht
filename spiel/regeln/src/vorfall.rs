@@ -1104,8 +1104,9 @@ impl Welt {
         if g.wer == Fremd::Bader && abend {
             // From door to door while somebody lies ill.
             if let Some(k) = self.leute.iter().find(|k| k.krank && k.tot.is_none()).map(|k| (k.id, k.haushalt)) {
-                let tuer = self.bau(self.heim(k.1)).map_or(m.ort, |b| b.tuer());
-                p.extend([Tun::Geh(tuer), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
+                let haus = self.heim(k.1);
+                let [tuer, mitte] = self.bau(haus).map_or([m.ort; 2], |b| b.klopfplatz());
+                p.extend([Tun::Geh(tuer), Tun::Schau(mitte), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
                 return p;
             }
         }
@@ -1139,7 +1140,7 @@ impl Welt {
             // The bed is still warm, and so are his fingers.
             self.naechste += 1;
             let (id, start) = (self.naechste, self.eingang());
-            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None });
+            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
             m.rolle = Rolle::Raeuber(id);
             self.geschichte.letzter_dieb = self.tag();
             p.push_back(tu(Haltung::Stehen, 0.5));

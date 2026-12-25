@@ -4,6 +4,8 @@
 
 ## Spieß und Bergung
 
+Der Stoß geht mit der rechten Hand allein, der Schild bleibt links vor dem Körper. Die Hand sitzt um `VOR` (0,28 m, `kampf.py`) weiter vorn am Schaft als bei der Wache.
+
 `schau.sh mann_stoss_mit_abwehr_stoss frau_aufrappeln mann_bahre` zeigt den Stoß im Paar, den Übergang vom Boden und die ganze Trage. Der Abstand im Kampf beträgt 1,35 m. Stoß und Abwehr beginnen gemeinsam und treffen sich nach 0,55 s. Das Aufrappeln beginnt in der Endpose von `sturz_2` und endet nach 1,70 s in der ersten Pose von `krank`.
 
 Im Spiel bilden zwei Träger und eine Bahre eine Gruppe. Beide Träger schauen nach +Z und stehen bei Z ±1,15 m. Der Gang `bahre` läuft bei 0,95 m/s mit 1,18 s je Doppelschritt. Das Gerät `bahre` und die Figur mit `bahre_liegen` stehen zusammen bei Y = 0,80 m über der Gruppenmitte. Der Kopf zeigt nach −Z. Die Bahre wird einmal für die Gruppe erzeugt, die Hände greifen links und rechts bei X ±0,35 m. Die Nahprobe hält die Gruppe in der Bildmitte.
@@ -28,7 +30,7 @@ python3 schau/stellen.py /pfad/zu/hand.json umarmung traum nacht fund ruf griff 
 
 Die Umarmung beginnt im Abstand 0,53 m, der Paartanz bei 0,85 m. Beide Personen blicken einander an und starten gleichzeitig. Der Tanz dauert 2,4 Sekunden. Die Spielszene ordnet erwachsene Tanzende im Abstand 0,64 bis 1,07 m auf annähernd ebenem Boden paarweise zu. Solo und im weiteren Kreis bleiben die bisherigen Tanzschritte erhalten. Die Haltungen für Fang, Schafschur und Schlafwandeln kommen aus den Regeln.
 
-Die Spuren für `ladung` und `eimer_r` tragen auch Werkstücke. Ihre Skalierung gehört zur Animation. Saat, Kraut, Garbe, Erdscholle und Scheithälften setzen zwischen zwei sichtbaren Bewegungen in verkleinertem Zustand zurück. Auf dem Amboss berührt die Bahn des Hammers die Oberseite des Eisens bei Y 0,781. Die Zange hält das andere Ende. Beim Handel wechselt die Ware aus dem Auftrag des Käufers bei 2,38 s den Besitzer.
+Die Spuren für `ladung` und `eimer_r` tragen auch Werkstücke. Ihre Skalierung gehört zur Animation. Saat, Kraut, Garbe, Erdscholle und Scheithälften setzen zwischen zwei sichtbaren Bewegungen in verkleinertem Zustand zurück. Auf dem Amboss berührt die Bahn des Hammers die Oberseite des Eisens bei Y 0,781. Die Zange hält das andere Ende. Beim Hacken holt die linke Hand das nächste Scheit vom Stapel, die Hälften bleiben neben dem Klotz liegen. `abschlagen` (nur Kind, 1 s, Berührung bei 0,42 s) setzt 0,7 m hinter dem gefangenen Kind an. Beim Handel wechselt die Ware aus dem Auftrag des Käufers bei 2,38 s den Besitzer.
 
 ## Aufnahme im laufenden Dorf
 
@@ -53,7 +55,7 @@ Eine Einheit entspricht einem Meter. +Y weist nach oben, +Z in Blickrichtung und
 
 Für Gegenstände bestimmt `geraet` den Mesh-Namen in `geraete.glb`. `hand` beschreibt die Trageweise. Maßgeblich für die Befestigung ist `knochen`. Für Lasten gelten die jeweiligen Anbaupunkte. Stamm, Bretter, Korb und Brennholz folgen dem Knochen `ladung`. Dadurch können sich beide Hände vor dem Aufrichten lösen. Der Schindelbund sitzt am Brustkorb. Das Gerät erhält die globale Transformation des Skeletts, multipliziert mit `get_bone_global_pose(index)` und anschließend mit dem lokalen Transform aus `ort` und `drehung` (Quaternion in der Reihenfolge x, y, z, w). Die Geräteachsen stehen unter `geraete`. Der Korb kann durch den Fischkorb oder ein Bündel mit gleichem Griffabstand ersetzt werden. Die Schüssel sitzt links. Die Angel endet lokal bei ungefähr (0, 1,848, 0,242). `seil.gd` verbindet die Rutenspitze mit dem Wasser oder dem Haken, den Eimer über die Winde mit beiden Händen und das Joch mit der führenden Hand.
 
-Die Arbeitsziele in `schau/schau.gd` sind einfache Messkörper. Die Baumachse liegt bei X 0 und Z 0,95. Die Klotzoberkante liegt bei Y 0,601 und Z 1,055. Der gesägte Stamm liegt quer bei Y 0,866 und Z 0,68. Die Hammerwand steht beim Mann bei Z 0,843. Die Hilfsgeometrie gehört zur Probe.
+Die Arbeitsziele in `schau/schau.gd` sind einfache Messkörper. Die Baumachse liegt bei X 0 und Z 0,95. Die Klotzoberkante liegt bei Y 0,601 und Z 1,055. Der gesägte Stamm liegt quer bei Y 0,866 und Z 0,68. Der Werkbalken beim Hämmern liegt quer bei Y 0,695 und Z 0,62, das Stemmeisen sitzt bei X 0,07. Die Orte stehen in `arbeit.py` (`KLOTZ`, `STAPEL`, `MEISSEL`). Die Hilfsgeometrie gehört zur Probe.
 
 ## Herkunft
 
@@ -138,3 +140,9 @@ Bei `decken` und `decken_2` liegt die Wurzel unter den Knien auf der 45°-Fläch
 Bei `tragen_eimer` hängen die zwei `haengeeimer` als `zusatz` und `dritter` an den Knochen `eimer_r` und `eimer_l`. Bei einem Clipwechsel alle drei Geräte samt Anbaupunkt und Lage austauschen. `sitzen_reden` wendet sich dem Nachbarn links zu. `sitzen_trinken` verwendet dieselbe Bankhöhe wie `sitzen`. `lachen` ist einmalig, `zeigen` wiederholbar.
 
 `mann_schleichen` und `mann_schleichen_last` dauern je 1,22 s bei 0,95 m/s. `mann_erwischt` beginnt in der Anfangspose von `mann_schleichen_last` und endet nach 1,20 s in der Anfangspose von `mann_rennen`. Den Sack bei 0,35 s am Knochen `mann_beute` lassen. Dieser führt ihn während des Falls bis zum Aufprall und Nachfedern. Falls die Beute dauerhaft liegen bleiben soll, ihre Weltlage vor dem Wechsel zu `mann_rennen` übernehmen.
+
+## Handkarren und Bestaunen
+
+`kippen` (1,2 s) hebt die Holme an, bis die Ladung vorn herausrutscht, und setzt sie wieder ab. Der Winkel steht in `folgen.py` und noch einmal in `bild/src/hof.rs` (`gekippt`): beide immer zusammen ändern. Das erste Bild dient auch dem Stehen am Karren.
+
+`staunen` beugt sich über einen Fund am Boden, `bestaunen` schaut nach oben oder in die Ferne. Welcher Clip läuft, entscheidet `bild/src/leute.rs` danach, ob in der Nähe etwas liegt.
