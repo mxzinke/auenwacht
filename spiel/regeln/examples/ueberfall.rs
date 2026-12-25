@@ -60,7 +60,8 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
         w.schritt();
         turm(&mut w, 4);
     }
-    let bis = if art == "platz" { 22.5 } else { 21.6 };
+    // STUNDE=10.5: by day, when everybody is at work.
+    let bis = if let Some(h) = std::env::var("STUNDE").ok().and_then(|x| x.parse().ok()) { h } else if art == "platz" { 22.5 } else { 21.6 };
     while !(bis..bis + 0.5).contains(&w.stunde()) {
         w.schritt();
     }
@@ -83,6 +84,7 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     let mut l = Lauf { saat, da: NIE, wache: NIE, pfeil: NIE, treffer: NIE, faellt: NIE, bruch: NIE, ende: NIE, koepfe, ..Default::default() };
     let ist = |m: &leute::Mensch| m.rolle == Rolle::Raeuber(id);
     let mut leben: std::collections::HashMap<u32, f32> = w.leute.iter().map(|m| (m.id, m.leben)).collect();
+    let (mut werk, mut verlassen) = (std::collections::HashMap::<u32, f64>::new(), std::collections::HashSet::<u32>::new());
     let tote = w.geschichte.tote;
     let (mut gemeldet, mut zuletzt, mut lage) = (w.gemeldet, NIE, String::new());
     let setze = |x: &mut f32, t: f32| if x.is_nan() { *x = t };
@@ -128,9 +130,16 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
             if std::env::var_os("PLAN").is_some() { for m in w.leute.iter().filter(|m| w.ist_wache(m)) { println!("       {} {:?} {:?}", m.id, m.posten, m.plan.iter().take(3).collect::<Vec<_>>()); } }
             if neu != lage { println!("{t:6.1} {neu}"); lage = neu; }
         }
-        if let Some(b) = w.banden.iter().find(|b| b.id == id) {
-            l.betriebe = l.betriebe.max(b.gestoert.len());
+        // Counted from outside: who was at the bench and now runs from it.
+        for m in w.dorf().filter(|m| m.drin.is_none() && !w.ist_wache(m)) {
+            if let (Haltung::Rennen, Some(a), Some(h)) = (m.haltung, m.arbeit, werk.get(&m.id)) && *h > w.zeit - 2. {
+                verlassen.insert(a);
+            }
+            if matches!(m.plan.front(), Some(Tun::Tu(_, _, x)) if !matches!(x, leute::Wirkung::Nichts | leute::Wirkung::Nimm(..) | leute::Wirkung::Gib(..) | leute::Wirkung::Mittag | leute::Wirkung::Abend | leute::Wirkung::Pause | leute::Wirkung::Rein(_) | leute::Wirkung::Fallen | leute::Wirkung::Eimer(_))) {
+                werk.insert(m.id, w.zeit);
+            }
         }
+        l.betriebe = verlassen.len();
         if was || l.da.is_nan() {
             zuletzt = t;
         } else if t - zuletzt > l.still {
@@ -145,7 +154,6 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     l.raeuber = l.raeuber.min(koepfe as u32);
     l.dorf = w.geschichte.tote - tote;
     if let (Err(e), true) = (w.bilanz(), w.bilanz() != vorher) { println!("Saat {saat}: BILANZ {e}"); }
-    let _ = Tun::Geh([0.; 2]);
     l
 }
 fn main() {
