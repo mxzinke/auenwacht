@@ -20,7 +20,27 @@ ARBEIT = {
     # The peel goes in with dough and comes out bare, or in bare and out with bread.
     "einschiessen": (4.2, 0, "schieber", "arme", [1.9]),
     "ausbacken": (4.2, 0, "schieber", "arme", [2.1]),
+    "gehen_schieber": (1.16, 1.0, "schieber", "arme"),
+    "halten_schieber": (3.6, 0, "schieber", "arme"),
+    "formen": (4.6, 0, "", "", [0.7, 3.5]),
+    # At the forge between two rounds with the hammer.
+    "gluehen": (3.2, 0, "", "", [2.1]),
+    "halten_zange": (3.4, 0),
+    "abschrecken": (5.2, 0, "", "", [0.95]),
+    "ausschlagen": (1.8, 0, "", "", [1.02]),
+    "abfuellen": (5.0, 0, "kelle", "rechts", [1.72, 4.22]),
+    "absacken": (5.0, 0, "", "", [1.2, 3.4]),
+    "brechen": (2.6, 0, "spitzhacke", "rechts", [1.12]),
 }
+ZANGE = {"schmieden", "gluehen", "halten_zange", "abschrecken"}
+# The grip on the bellows' rope: beside, its middle, before the smith, and how far it goes. Also in bild/src/gewerk.rs.
+ZUG = -0.36, 1.35, 0.28, 0.17
+# The two casks beside the brewer: across, and along.
+FAESSER = -0.58, (0.27, 0.75)
+SCHIEBER = {"einschiessen", "ausbacken", "gehen_schieber", "halten_schieber"}
+# Shaping a loaf: where the lump waits, where the finished one is pushed to, and when. Also in bild/src/geraetschaft.rs.
+FORMEN = -0.3, 0.42, 0.62, 0.18
+TISCH = 0.935
 HAMMER = -0.6
 # The left hand is off the axe: down to the next log, onto the block with it, back to the handle.
 NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
@@ -30,7 +50,7 @@ MEISSEL = np.array([0.07, 0.99, 0.62])
 
 
 # At the oven: the rear grip across, up and forward, its way, and how far the trunk is turned.
-OFEN = [-0.24, 1.08, 0.02, 0.38, -0.8, 0.05]
+OFEN = [-0.24, 1.112, 0.02, 0.38, -0.8, 0.05]
 ZWEITER = 0.3
 
 
@@ -179,6 +199,48 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.08 * cos(a), 0.6 + 0.05 * sin(a))
         hand(-1, *(ort / m), r)
         hand(1, *((ort + 0.233 * achse) / m), r)
+    elif name == "gehen_schieber":
+        r = rx(pi / 2 - 0.1 - 0.012 * sin(2 * a))
+        ort = np.array([OFEN[0], OFEN[1] + 0.012 * sin(2 * a - 0.6), OFEN[2]])
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
+    elif name == "halten_schieber":
+        # Waits at the mouth, the peel ready, and looks at the crust.
+        f.stand = (0.15, 0.03)
+        f.fuss[1] = np.array([0.02, 0.0, 0.12])
+        f.becken = (0.02 + 0.02 * sin(a), 0.9 + 0.004 * sin(2 * a), -0.01)
+        f.rumpf = (0.03 * sin(a), 0.03 * sin(a), 0.1 + 0.05 * sin(a - 0.6), OFEN[4] + 0.04 * sin(a), 0.03 * sin(a))
+        f.kopf = (0.3 + 0.12 * sin(a), 0.24 + 0.08 * sin(a - 0.6))
+        r = rx(pi / 2 - 0.05 - 0.015 * sin(a))
+        ort = np.array([OFEN[0] + 0.02 * sin(a), OFEN[1] - 0.04 + 0.008 * sin(2 * a), OFEN[2] - 0.02])
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
+    elif name == "formen":
+        # Tear a piece off the lump, round it under both palms, push it over to the others.
+        lager, ziel, ab, weg = FORMEN
+        holt = kurve(u, (0, 0.6), (0.06, 1), (0.13, 1), (0.23, 0), (0.86, 0), (1, 0.6))
+        rollt = weich((u - 0.2) / 0.07) * (1 - weich((u - 0.56) / 0.06))
+        schiebt = weich((u - ab) / weg)
+        zurueck = weich((u - ab - weg) / 0.16)
+        w = 5 * tau * (u - 0.2)
+        f.stand = (0.16, 0.05)
+        f.becken = (-0.03 * holt + 0.05 * schiebt * (1 - zurueck) + 0.012 * rollt * cos(w), 0.892 - 0.01 * rollt, 0.03 + 0.01 * rollt * sin(w))
+        seite = schiebt * (1 - zurueck)
+        f.rumpf = (0.1 * seite, 0.02 * sin(a), 0.3 + 0.06 * rollt + 0.05 * seite, -0.12 * holt + 0.42 * seite, -0.03 * holt)
+        f.kopf = (-0.16 * holt + 0.3 * seite, 0.62 + 0.03 * sin(2 * a))
+        x = lager * weich(1 - (u - 0.13) / 0.1) + ziel * schiebt
+        if u > ab + weg:
+            x = lager
+        f.laib = np.array([x, TISCH, 0.47]), 0.002 + weich((u - 0.08) / 0.07) * (u < ab + weg - 0.001), 4 * weich((u - 0.2) / 0.4) * pi
+        rechts = np.array([-0.082 + 0.03 * rollt * cos(w), TISCH + 0.075 + 0.02 * (1 - rollt), 0.455 + 0.03 * rollt * sin(w)])
+        rechts[0] += ziel * schiebt * (1 - zurueck) - 0.01 * seite
+        rechts[0] += (lager + 0.06) * holt
+        rechts[1] += 0.05 * holt + 0.13 * sin(pi * zurueck) + 0.04 * sin(pi * weich((u - 0.1) / 0.12))
+        hand(-1, *(rechts / m))
+        links = np.array([0.095 + 0.03 * rollt * cos(w), TISCH + 0.075, 0.475 + 0.03 * rollt * sin(w)])
+        beiseite = weich((u - 0.54) / 0.07) * (1 - weich((u - 0.88) / 0.1))
+        links += beiseite * np.array([0.13, 0.12, -0.2]) + (1 - rollt) * (1 - beiseite) * np.array([0.02, 0.03, -0.02])
+        hand(1, *(links / m))
     elif name in ("einschiessen", "ausbacken"):
         # In with a long push from the back leg. The dough stays behind with a jerk, the loaves are scooped up from below.
         raus = name == "ausbacken"
@@ -198,6 +260,93 @@ def arbeit(f, name, t, u, m, hand):
         ort = np.array([OFEN[0], OFEN[1] + 0.018 * hebt, OFEN[2] + OFEN[3] * rein])
         hand(-1, *(ort / m), r)
         hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
+    elif name == "gluehen":
+        # Left the iron in the coals, right the rope of the bellows, down with the weight of the shoulder.
+        x, hoch, z, weit = ZUG
+        zug = 0.5 - 0.5 * cos(a)
+        f.stand = (0.17, 0.12)
+        f.becken = (-0.03 * zug, 0.89 - 0.03 * zug, 0.06 + 0.6 * (1 - m))
+        f.rumpf = (0.03 * zug, -0.03 * zug, 0.2 + 0.06 * zug, 0.12 - 0.16 * zug, -0.05 * zug)
+        f.kopf = (-0.1 + 0.05 * sin(a), 0.5 + 0.05 * zug)
+        hand(-1, x / m, (hoch + weit * cos(a)) / m, z / m, rx(-0.2))
+        hand(1, (0.2 + 0.012 * sin(a)) / m, (1.09 + 0.012 * sin(2 * a)) / m, (0.58 + 0.015 * sin(a)) / m, rx(0.1) @ rz(0.35 * sin(a)))
+    elif name == "halten_zange":
+        f.stand = (0.16, 0.08)
+        f.becken = (0.02 * sin(a), 0.905 + 0.004 * sin(2 * a), 0.0)
+        f.rumpf = (0.02 * sin(a), 0.02 * sin(a), 0.1, 0.03 * sin(a), 0)
+        f.kopf = (0.12, 0.36 + 0.03 * sin(a))
+        hand(-1, -0.27, 0.9 + 0.01 * sin(a), 0.1 + 0.01 * sin(2 * a))
+        hand(1, 0.21, 1.02 + 0.012 * sin(a), 0.4, rx(-0.05))
+    elif name == "abschrecken":
+        # Down into the trough, stir until it stops hissing, up again and a look along it.
+        tief = kurve(t, (0, 0), (0.35, 0), (1.05, 1), (3.3, 1), (4.1, 0), (5.2, 0))
+        schaut = weich((t - 3.7) / 0.6) * (1 - weich((t - 4.7) / 0.5))
+        rund = tief * weich((t - 1.0) / 0.5)
+        w = 2.6 * tau * (t - 1.0) / 2.3
+        f.stand = (0.17, 0.14)
+        f.becken = (0.02 * tief, 0.895 - 0.08 * tief, 0.03 + (0.07 + 0.6 * (1 - m)) * tief)
+        f.rumpf = (-0.05 * tief, 0, 0.12 + 0.42 * tief, -0.18 * tief + 0.1 * schaut, 0)
+        f.kopf = (0.1, 0.36 + 0.3 * tief - 0.12 * schaut)
+        # The free hand shields the face from the steam.
+        schirm = weich((t - 0.9) / 0.4) * (1 - weich((t - 3.0) / 0.7))
+        hand(-1, -0.27 + 0.16 * schirm, 0.9 + 0.35 * schirm, 0.1 + 0.52 * schirm)
+        hand(
+            1,
+            (0.21 - 0.09 * tief + 0.03 * rund * cos(w)) / m,
+            (1.02 - 0.2 * tief + 0.16 * schaut) / m,
+            (0.4 + 0.22 * tief + 0.03 * rund * sin(w) + 0.03 * schaut) / m,
+            ry(-0.5 * schaut) @ rx(-0.05 + 1.0 * tief - 0.25 * schaut),
+        )
+    elif name == "ausschlagen":
+        # The sheaf over the shoulder and down on the rim, a shake until the last grain has fallen.
+        schlag = kurve(t, (0, 0.55), (0.55, 0), (0.82, 0.25), (1.02, 1), (1.12, 0.9), (1.22, 0.97), (1.32, 0.9), (1.8, 0.55))
+        f.stand = (0.17, 0.11)
+        f.becken = (-0.02 + 0.02 * schlag, 0.9 - 0.05 * schlag, -0.03 + 0.07 * schlag)
+        f.rumpf = (0.04 * schlag, 0, 0.02 + 0.4 * schlag, -0.2 + 0.22 * schlag, 0)
+        f.kopf = (-0.05, 0.4 + 0.22 * schlag)
+        kipp = -0.75 + 2.6 * schlag
+        f.garbe = np.array([-0.06 + 0.05 * schlag, 1.5 - 0.62 * schlag + 0.1 * sin(pi * schlag), 0.24 + 0.17 * schlag + 0.02 * sin(pi * schlag)]), rx(kipp)
+        for s in (-1, 1):
+            hand(s, *((f.garbe[0] + f.garbe[1] @ np.array([0.075 * s, 0.1 + 0.02 * s, 0.0])) / m), None)
+    elif name == "abfuellen":
+        # Out of the tun into the funnel, first the far cask and then the near one.
+        v = (2 * u) % 1
+        ziel = FAESSER[1][1] if u < 0.5 else FAESSER[1][0]
+        taucht = kurve(v, (0, 0), (0.12, 0.8), (0.2, 1), (0.36, 0), (1, 0))
+        hin = kurve(v, (0, 0), (0.3, 0), (0.56, 1), (0.82, 1), (1, 0))
+        kipp = kurve(v, (0, 0), (0.58, 0), (0.7, 1), (0.82, 1), (0.92, 0), (1, 0))
+        nah = 1 - ziel / FAESSER[1][1]
+        f.stand = (0.19, 0.08)
+        f.becken = (-0.02 - (0.12 + 0.5 * (1 - m)) * hin, 0.88 - 0.1 * taucht - 0.03 * hin, 0.05 + 0.05 * taucht + (0.13 + 0.7 * (1 - m) - (0.26 + 0.7 * (1 - m)) * nah) * hin)
+        f.rumpf = (-0.12 * hin, 0.05 * hin, 0.3 + 0.4 * taucht + 0.12 * hin, 0.12 * taucht - (0.3 + 0.35 * nah) * hin, 0.2 * hin)
+        f.kopf = (-0.5 * hin, 0.62 + 0.12 * taucht)
+        r = rz(0.9 * kipp) @ rx(-0.75 + 0.3 * hin)
+        becher = np.array([-0.04, 0.72 - 0.27 * taucht, 0.62]) * (1 - hin) + np.array([FAESSER[0] + 0.02 + 0.09 * kipp, 0.73, ziel - 0.03 + 0.06 * nah]) * hin + 0.1 * sin(pi * hin) * Y
+        f.becher = becher, kipp
+        hand(-1, *((becher + 0.3 * r[:, 1]) / m), r)
+        # The left one rests on the rim of the tun.
+        hand(1, (0.27 - 0.17 * hin) / m, (0.72 + 0.12 * hin) / m, (0.47 - 0.03 * hin) / m)
+    elif name == "absacken":
+        # Both hands hold the mouth open under the slide, shake it down, and pat it.
+        ruck = max(kurve(((t - h) % 5.0), (0, 1), (0.16, 0), (0.3, 0.5), (0.45, 0), (4.8, 0), (5, 1)) for h in ARBEIT[name][4])
+        f.stand = (0.2, 0.1)
+        f.becken = (0.012 * sin(a), 0.68 + 0.03 * ruck, 0.02 + 0.5 * (1 - m))
+        f.rumpf = (0, 0.012 * sin(a), 0.98 - 0.05 * ruck, 0.04 * sin(a), 0)
+        f.kopf = (0.05 * sin(a), 0.95 - 0.12 * sin(a) ** 2)
+        for s in (-1, 1):
+            hand(s, (0.125 * s) / m, (0.64 + 0.035 * ruck) / m, (0.6 + 0.012 * sin(2 * a)) / m)
+    elif name == "brechen":
+        # The pick from over the right shoulder into the face of the rock, and a jerk to get it out.
+        schlag = kurve(t, (0, 0.4), (0.78, 0.0), (0.96, 0.3), (1.12, 1), (1.34, 1), (1.5, 0.93), (1.62, 0.97), (1.9, 0.72), (2.6, 0.4))
+        ruck = weich((t - 1.34) / 0.14) * (1 - weich((t - 1.6) / 0.2))
+        f.stand = (0.2, 0.14)
+        f.becken = (-0.03 + 0.04 * schlag, 0.894 - 0.085 * schlag, 0.09 * schlag - 0.05 - 0.05 * ruck)
+        f.rumpf = (0.07 * (schlag - 0.4), 0.02 * ruck, -0.066 + 0.598 * schlag - 0.06 * ruck, -0.18 + 0.19 * schlag, 0)
+        f.kopf = (-0.08, 0.3 + 0.24 * schlag)
+        r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.05 * schlag)
+        axt = np.array([-0.124 + 0.109 * schlag, 1.635 * (1 - schlag) + 0.79 / m * schlag, 0.277 * (1 - schlag) + 0.36 / m * schlag - 0.04 * ruck])
+        hand(-1, *axt, r)
+        hand(1, *(axt + (r @ Y) * (0.192 - 0.027 * schlag)), r)
     elif name == "salzen":
         # A pinch from the bowl, a throw over the fish, the left hand turns it.
         holt = kurve(u, (0, 1), (0.1, 1), (0.36, 0), (0.7, 0), (0.92, 1), (1, 1))
@@ -277,5 +426,14 @@ def anbau(b, clip, f, name, t, u):
         b.scheit = f.scheit
     if name == "salzen":
         b.dreht = f.dreht
+    if name == "formen":
+        b.laib = f.laib
+    if name == "ausschlagen":
+        b.p[38], b.r[38] = f.garbe
+    if name == "abfuellen":
+        # From the lip of the ladle straight down, as long as it is tilted.
+        ort, kipp = f.becher
+        b.p[38] = ort + rz(0.9 * kipp) @ rx(-0.45) @ np.array([-0.07, 0.035, 0.0])
+        b.groesse[38] = 0.002 + 0.998 * weich((kipp - 0.55) / 0.3)
     if name == "pflastern":
         b.p[38], b.r[38], b.groesse[38] = f.stein, f.stein_dreh, f.stein_mass

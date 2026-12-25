@@ -624,7 +624,13 @@ impl Tiere {
             // The ox unhitched at the stable is the same one that then stands there.
             let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
             let p = if s == Sorte::Ochse { zurueck.map_or(b.welt([0., 4.8]), |h| h.0) } else { p };
+            // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
+            let schlaeft = matches!(s, Sorte::Huhn | Sorte::Schwein) && welt.nacht();
+            let p = if schlaeft { nachtlager(welt, b, s, n) } else { p };
             if let Some(mut t) = self.tier(s, Some(b.art), heim, n, p) {
+                if schlaeft {
+                    t.noch = 200.;
+                }
                 if let Some((_, blick)) = zurueck {
                     t.blick = blick;
                     self.heimkehr = None;

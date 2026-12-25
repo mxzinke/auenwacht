@@ -1081,7 +1081,25 @@ impl Welt {
             // Towards the edge the stones have wandered off.
             PLATTE * ((8.75 - r) / 0.4).clamp(0., 1.)
         };
-        self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig() && abstand(b.ort, p) < 11.).map(platte).fold(self.bretter(p), f32::max)
+        self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig() && abstand(b.ort, p) < 11.).map(platte).fold(self.bretter(p).max(self.boeschung(p)), f32::max)
+    }
+    /// The earth thrown up along the outside of a palisade, as `wall` in the carpentry shapes it.
+    fn boeschung(&self, p: Ort) -> f32 {
+        const QUER: [(f32, f32); 4] = [(0.1, 0.42), (0.42, 0.36), (0.88, 0.1), (1.0, 0.)];
+        let hier = |b: &Bau| {
+            let w = b.wehr.as_ref()?;
+            let [x, z] = [p[0] - b.ort[0], p[1] - b.ort[1]];
+            if x.abs().max(z.abs()) > 9. || b.steht_als() != 0 || !b.haelt() {
+                return None;
+            }
+            let (s, c) = b.dreh.sin_cos();
+            let (laengs, quer) = ((x * c - z * s).abs(), x * s + z * c);
+            if laengs > abstand(w.a, w.b) / 2. || !(0.1..1.).contains(&quer) || w.pforte && laengs < 0.87 {
+                return None;
+            }
+            QUER.windows(2).find(|q| quer <= q[1].0).map(|q| q[0].1 + (q[1].1 - q[0].1) * (quer - q[0].0) / (q[1].0 - q[0].0))
+        };
+        self.bauten.iter().filter(|b| b.art == Mauer).filter_map(hier).fold(0., f32::max)
     }
     /// The ground under the feet, with the bridges and the boards of the stage.
     pub fn boden_hoehe(&self, p: Ort) -> f32 {

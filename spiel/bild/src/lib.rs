@@ -11,6 +11,7 @@ mod festplatz;
 mod folgsam;
 mod formen;
 mod geraetschaft;
+mod gewerk;
 mod geschichten;
 mod guss;
 mod haeuser;
@@ -23,6 +24,7 @@ mod live;
 mod messung;
 mod platzsuche;
 mod rat;
+mod reif;
 mod requisiten;
 mod schau;
 mod spur;
@@ -80,6 +82,7 @@ struct Teile {
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
     geraetschaft: geraetschaft::Geraetschaft,
+    gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,
     braende: brand::Braende,
     fest: festplatz::Festplatz,
@@ -741,6 +744,7 @@ impl INode3D for Spiel {
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
         t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
+        t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
         t.haeuser.tueren(&t.leute.tueren(&self.welt), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -836,7 +840,7 @@ impl INode3D for Spiel {
         let p = profil::teil("Ton");
         if self.bilder.is_none() {
             let w = t.natur.wetter();
-            t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
+            t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
         }
         drop(p);
         let p = profil::teil("Sichern");
@@ -986,6 +990,7 @@ impl Spiel {
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
             geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
+            gewerke: gewerk::Gewerke::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             braende: brand::Braende::neu(),
             fest: festplatz::Festplatz::neu(&mut b),
@@ -1654,7 +1659,7 @@ impl Spiel {
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
-                Was::Bruch(_) => t.ton.bei("baum", p, 1.),
+                Was::Bruch(_) => t.ton.bei("thud", p, 1.),
                 Was::Abgezogen(_) => t.ton.klick("hurray", 0.5),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
                 _ => {}
@@ -2976,7 +2981,7 @@ impl Spiel {
         let Some(mut b) = self.beobachter.take() else { return };
         // Behind a closed door there is nothing to see.
         for _ in 0..600 {
-            if self.welt.wer(b.id).is_none_or(|m| m.drin.is_none()) {
+            if b.werkstatt || self.welt.wer(b.id).is_none_or(|m| m.drin.is_none()) {
                 break;
             }
             self.welt.schritt();
@@ -2992,7 +2997,9 @@ impl Spiel {
                 let ziel = beobachten::freie_seite(&self.welt, dach, o, k.dreh, k.weit, k.neig);
                 t.kamera.soll.dreh += (ziel - k.dreh).clamp(-1.6 * dt, 1.6 * dt);
             }
-            if !b.steht {
+            if b.werkstatt {
+                // The workshop stays in view, whoever comes and goes.
+            } else if !b.steht {
                 (t.kamera.soll.x, t.kamera.soll.z) = (o[0], o[1]);
             } else if let Some(r) = self.welt.requisiten.iter().rev().find(|r| r.tempo > 0. || r.flug.is_some() || matches!(r.bei, regeln::requisit::Bei::Hand(_)))
                 && abstand(r.ort, [k.x, k.z]) > 1.1
@@ -3077,6 +3084,41 @@ impl Spiel {
         // los: the film begins here, whatever came before is cut off.
         if l[0] == "los" {
             godot_print!("SPUR los {:.3}", self.uhr);
+            return;
+        }
+        // fort WORD: hides whatever is drawn with a shader of that name, zurueck shows it again. For measuring what it costs.
+        if l[0] == "fort" || l[0] == "zurueck" {
+            let wort = l.get(1).cloned().unwrap_or_default();
+            let (mut n, mut reihe) = (0, vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()]);
+            while let Some(k) = reihe.pop() {
+                reihe.extend(k.get_children().iter_shared());
+                let stoff = |m: Option<Gd<Material>>| m.and_then(|m| m.try_cast::<ShaderMaterial>().ok()).and_then(|m| m.get_shader()).map(|s| s.get_path().to_string()).unwrap_or_default();
+                let netz = |m: Option<Gd<Mesh>>| m.map(|m| (0..m.get_surface_count()).any(|i| stoff(m.surface_get_material(i)).contains(&wort))).unwrap_or(false);
+                let Ok(mut g) = k.try_cast::<GeometryInstance3D>() else { continue };
+                let hat = stoff(g.get_material_override()).contains(&wort)
+                    || match g.clone().try_cast::<MeshInstance3D>() {
+                        Ok(m) => netz(m.get_mesh()) || (0..m.get_surface_override_material_count()).any(|i| stoff(m.get_surface_override_material(i)).contains(&wort)),
+                        _ => g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh())),
+                    };
+                if hat {
+                    n += 1;
+                    let alt = (g.get_layer_mask(), g.get_cast_shadows_setting());
+                    if l[0] == "fort" {
+                        g.set_meta("fort", &varray![alt.0 as i64, alt.1.ord() as i64].to_variant());
+                        g.set_layer_mask(1 << 19);
+                        g.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
+                    } else if g.has_meta("fort") {
+                        let alt: VarArray = g.get_meta("fort").to();
+                        g.set_layer_mask(alt.at(0).to::<i64>() as u32);
+                        g.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::from_ord(alt.at(1).to::<i64>() as i32));
+                        g.remove_meta("fort");
+                    }
+                }
+            }
+            if l[0] == "fort" {
+                t_kamera_ohne(&mut self.teile);
+            }
+            godot_print!("SPUR {} {wort}: {n}", l[0]);
             return;
         }
         // still: no music, a film gets its own.
@@ -3293,6 +3335,62 @@ impl Spiel {
             b.bleibt = l.len() > 7;
             self.beobachter = Some(b);
             self.nah = id;
+            return;
+        }
+        // werkstatt HOUSE SECONDS EVERY DISTANCE TILT PREFIX [TURN [X Z]]: waits for work there, then looks on from one spot.
+        // The turn counts from the front of the house, X Z are metres in its own frame.
+        if l[0] == "werkstatt" {
+            let Some((id, dreh, o)) = l[1].parse().ok().and_then(|i| self.welt.bau(i)).map(|b| (b.id, b.dreh, b.welt(if l.len() > 9 { [z(8), z(9)] } else { [0., b.art.plan().mass[1] * 0.3] }))) else {
+                godot_print!("SPUR werkstatt: kein Haus {}", l[1]);
+                return;
+            };
+            // For the picture it wants for nothing.
+            if let Some(b) = self.welt.bauten.iter_mut().find(|b| b.id == id) {
+                b.betrieb = regeln::bauen::Betrieb::Immer;
+                let (ein, aus) = b.rezept().map_or((&[][..], &[][..]), |r| (r.1, r.2));
+                let mal = if b.art == regeln::Art::Salzerei { 1 } else { 2 };
+                ein.iter().for_each(|&(w, n)| b.lager[w] = b.lager[w].max(mal * n));
+                aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
+            }
+            // Where nobody stands at a bench there is nothing to wait for.
+            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre )) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
+            // A grip of the trade itself, not of an errand, and at the mine where one sees it.
+            let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
+            let arbeitet = |m: &regeln::leute::Mensch| {
+                use regeln::leute::{Tun, Wirkung::*};
+                matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if *h == m.haltung && !matches!(w, Nimm(..) | Gib(..)) && (*h != regeln::Haltung::Stehen || m.drin.is_none() && matches!(w, Werkt(_)))) && !(tief && m.haltung == regeln::Haltung::Graben)
+            };
+            let ab = self.welt.zeit;
+            let wer = loop {
+                let tut = |m: &&regeln::leute::Mensch| {
+                    use regeln::Haltung::*;
+                    m.arbeit == Some(id) && m.seit < 0.3 && arbeitet(m) && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Gluehen | Einmaischen | Abfuellen | Abschrecken | Brechen | Heben | Jaeten | Setzen | Saeen | Sicheln | Fegen | Stehen)
+                };
+                if let Some(m) = self.welt.leute.iter().find(tut).or_else(|| self.welt.leute.iter().find(|m| m.arbeit == Some(id)).filter(|_| self.welt.zeit > ab + geduld)) {
+                    break m.id;
+                }
+                if self.welt.zeit > ab + geduld + 1. {
+                    godot_print!("SPUR werkstatt: niemand arbeitet in {id}");
+                    match self.welt.leute.first() {
+                        Some(m) => break m.id,
+                        None => return,
+                    }
+                }
+                self.welt.schritt();
+            };
+            godot_print!("SPUR werkstatt {id}, {} {:?} nach {:.0} s", self.welt.wer(wer).unwrap().name, self.welt.wer(wer).unwrap().haltung, self.welt.zeit - ab);
+            // werkstatt … bei: the camera goes to where the worker is, and looks from before them.
+            let (o, dreh) = self.welt.wer(wer).filter(|_| l.get(8).is_some_and(|x| x == "bei")).map_or((o, dreh), |m| (m.ort, m.blick));
+            if let Some(t) = &mut self.teile {
+                t.kamera.unterdach = true;
+                t.kamera.springe(o[0], o[1]);
+                t.kamera.soll = kamera::Blick { x: o[0], z: o[1], dreh: dreh + z(7).to_radians(), weit: z(4), neig: z(5) };
+                t.kamera.ist = t.kamera.soll;
+            }
+            let mut b = beobachten::Beobachter::neu(wer, z(2), z(3), l[6].clone());
+            (b.steht, b.werkstatt) = (true, true);
+            self.beobachter = Some(b);
+            self.nah = Some(wer);
             return;
         }
         if l[0] == "tafelweg" {
@@ -3711,4 +3809,12 @@ fn merke(teil: &str, name: &str, wert: f32) {
     c.load(EINSTELLUNGEN);
     c.set_value(teil, name, &wert.to_variant());
     c.save(EINSTELLUNGEN);
+}
+
+/// The camera does not look at layer 20: there lies what a measurement has put away.
+fn t_kamera_ohne(teile: &mut Option<Teile>) {
+    if let Some(t) = teile {
+        let m = t.kamera.knoten.get_cull_mask();
+        t.kamera.knoten.set_cull_mask(m & !(1 << 19));
+    }
 }

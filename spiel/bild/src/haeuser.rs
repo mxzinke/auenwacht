@@ -362,6 +362,15 @@ impl Haeuser {
     pub fn tueren(&mut self, offen: &std::collections::HashSet<u32>, dt: f32) {
         crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
     }
+    /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
+    pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
+        let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz);
+        welt.bauten.iter().filter(move |b| !offen(b.art) && b.fortschritt > 0.5).filter_map(|b| {
+            // Below the ridge a roof is half air, and the castle is half yard.
+            let voll = if b.art == Art::Burg { 0.4 } else { 0.8 };
+            self.alle.get(&b.id).map(|h| (h.lage, b.mass(), h.plan.bau.hoehe * voll))
+        })
+    }
     /// Height of the roof over a place, 0 where the sky is free.
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
@@ -1182,6 +1191,9 @@ impl Waren {
         welt.land.strassen.len().hash(&mut h);
         for b in &welt.bauten {
             (b.id, b.fertig(), b.lager.0).hash(&mut h);
+            if b.ruhe < 60. && b.fertig() {
+                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
+            }
         }
         // What somebody just picks up is in their hands already.
         let gehoben: Vec<(u32, u16)> = welt
@@ -1230,7 +1242,8 @@ impl Waren {
                 if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
                     continue;
                 }
-                let mut rest = n as usize;
+                // What is being worked on lies in the tongs or on the table already.
+                let mut rest = n.saturating_sub(crate::gewerk::entnommen(welt, b, w)) as usize;
                 let mut plaetze: Vec<([f32; 3], f32)> = haeuser
                     .get(&b.id)
                     .filter(|_| b.fertig())
@@ -1244,10 +1257,6 @@ impl Waren {
                             .collect()
                     })
                     .unwrap_or_default();
-                // Keep the anvil clear for the tongs and hammer.
-                if b.art == Art::Schmiede && b.fertig() && w == Ware::Eisen {
-                    plaetze = vec![([1.54, 0.013, 1.24], 0.)];
-                }
                 let boden = match welt.stapel(b, w) {
                     Some((o, dreh)) => {
                         plaetze = vec![([0.; 3], 0.)];

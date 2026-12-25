@@ -104,7 +104,9 @@ impl Griffe {
                 }
                 // Whoever clears a camp lays its poles and boards on both sides.
                 let lager = if id.0 == 2 && w.buch.rein[g] > rein[g] { 2.5 } else { 0. };
-                if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)) + lager)) {
+                // A tree that fell across a plot stays there as its first trunk: whoever trims it stands at the other end.
+                let baum = if g == Ware::Stamm as usize && w.buch.rein[g] > rein[g] && n.2.and_then(|i| w.bau(i)).is_some_and(|b| !b.fertig()) { 1.5 } else { 0. };
+                if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)) + lager + baum)) {
                     let nah = w.leute.iter().map(|m| abstand(n.0, m.ort)).fold(f32::MAX, f32::min);
                     alle.push(format!("{}: {} {} -> {} bei {} {id:?} {:.1?}, der Nächste {nah:.1} m weg", uhr(), Ware::ALLE[g].name(), a.1[g], n.1[g], art(n.2), n.0));
                 }

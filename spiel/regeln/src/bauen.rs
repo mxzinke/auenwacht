@@ -829,10 +829,11 @@ impl Welt {
         match self.stapel(b, w) {
             Some((p, v)) => ([p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()], p),
             // A wall is served from our side of it, unless only the other one can be reached.
-            None => {
+            None if b.wehr.is_some() => {
                 let [innen, aussen] = [b.tuer(), [2. * b.ort[0] - b.tuer()[0], 2. * b.ort[1] - b.tuer()[1]]];
-                (if b.wehr.is_some() && !self.karte.frei(innen) && self.karte.frei(aussen) { aussen } else { innen }, b.ort)
+                (if !self.karte.frei(innen) && self.karte.frei(aussen) { aussen } else { innen }, b.ort)
             }
+            None => b.eingabe(w).filter(|_| b.fertig()).unwrap_or((b.tuer(), b.ort)),
         }
     }
     pub fn bau(&self, id: u32) -> Option<&Bau> {
