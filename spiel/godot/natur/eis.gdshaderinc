@@ -89,7 +89,7 @@ vec3 eisfarbe(Eis e,vec2 p,vec3 wasser,vec3 spiegel,float fresnel,float abend) {
     c=mix(c,spiegel,blank*min(1.,.10+.90*fresnel+.22*abend*tageslicht));
     // The same snow as on the land around, only ribbed by the wind.
     vec3 pulver=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),smoothstep(.2,.95,e.schnee))*(.92+.20*e.wolke.g);
-    pulver*=mix(vec3(1.),vec3(.70,.73,.80),tageslicht)*(1.+.20*e.wehe*tageslicht);
+    pulver*=mix(vec3(1.),vec3(.605,.65,.73),tageslicht)*(1.+.24*e.wehe*tageslicht);
     c=mix(c,pulver,e.schnee*.95);
     // Thaw: grey, wet, darker in the puddles, light along the broken edges.
     float grau=smoothstep(.04,.45,tau);

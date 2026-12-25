@@ -27,6 +27,9 @@ impl Form {
         self.farbe.extend(c);
     }
     fn dazu(self, m: &mut Gd<ArrayMesh>, stoff: &Gd<StandardMaterial3D>) {
+        if self.ort.is_empty() {
+            return;
+        }
         let mut d = VarArray::new();
         d.resize(A::MAX.ord() as usize, &Variant::nil());
         d.set(A::VERTEX.ord() as usize, &PackedVector3Array::from(self.ort).to_variant());

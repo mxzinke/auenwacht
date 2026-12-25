@@ -155,6 +155,10 @@ impl Welt {
                 continue;
             }
             let Some(ufer) = self.karte.nah(m.ort).map(Land::ort) else { continue };
+            // Cutting a corner through the shallows is not being out on the ice.
+            if !m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) && (self.eis.dick <= 0. || abstand(m.ort, ufer) < 1.5) {
+                continue;
+            }
             let weg = self.eisdicke(m.ort) <= 0.;
             let mut m = std::mem::take(&mut self.leute[i]);
             self.verwerfen(&mut m);
