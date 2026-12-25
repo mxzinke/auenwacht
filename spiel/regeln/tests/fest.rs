@@ -1,5 +1,6 @@
 //! A feast is something to look at: who comes, what stands there, and when everybody is home again.
 use regeln::fest::Anlass;
+use regeln::leute::{Tun, Wirkung};
 use regeln::vorfall::Sache;
 use regeln::{welt::Was, *};
 
@@ -29,6 +30,9 @@ fn pruefe(v: &[(f32, usize, usize, usize, bool)], wo: &str) {
 }
 fn alle_daheim(w: &Welt, wo: &str) {
     let draussen = w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none() && !m.krank).count();
+    for m in w.dorf().filter(|_| std::env::var("LAUT").is_ok()).filter(|m| m.drin.is_none()) {
+        println!("  {wo} {} {:?} {:?} {:?} {:?}", m.name, m.haltung, m.festlast, m.plan, m.ort);
+    }
     assert!(w.feiert().is_none() && draussen * 5 <= w.einwohner(), "{wo}: um {:.1} sind noch {draussen} draußen", w.stunde());
 }
 #[test]
@@ -125,6 +129,7 @@ fn geheiratet_wird_vor_allen_leuten() {
 }
 
 /// Benches, barrels and lamps go the way they came: through somebody's hands, and before midnight.
+/// The stage on a square may wait for the morning, see below.
 #[test]
 fn nach_dem_fest_raeumt_jemand_auf() {
     for saat in 1..=4 {
@@ -154,4 +159,73 @@ fn nach_dem_fest_raeumt_jemand_auf() {
         assert!(hatte >= 6 && geist == 0 && leer > 22. && leer < 24., "Saat {saat}: {hatte} Dinge, {geist} von selbst weg, leer um {leer}");
         w.bilanz().unwrap();
     }
+}
+
+/// Stage, tree and chains stand because somebody carried and hammered: every step of it has hands beside it.
+fn aufbau(w: &mut Welt, wo: &str, erwartet: f32) {
+    while !(9. ..9.1).contains(&w.stunde()) {
+        w.schritt();
+    }
+    w.feste(Anlass::Wein);
+    let stand = |w: &Welt| w.feier.iter().flat_map(|f| &f.dinge).map(|a| (a.ort, a.stand, a.geholt)).collect::<Vec<_>>();
+    let (mut vorher, mut geist, mut traegt, mut oben, mut hebt, mut um_fuenf, mut beginn, mut buehne) = (stand(w), 0, 0, 0, 0, 0f32, 0., false);
+    let mut ganz = 0f32;
+    let mut leer = None;
+    for i in 0..(30. / 24. * TAG / SCHRITT) as usize {
+        w.schritt();
+        let jetzt = stand(w);
+        for ((o, s, n), (o2, s2, n2)) in vorher.iter().zip(&jetzt) {
+            if o == o2 && (s != s2 || n != n2) && !w.leute.iter().any(|m| m.drin.is_none() && abstand(m.ort, *o) < 7.2 && (m.seit < 0.3 || matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..) | Wirkung::Festheben(..)))))) {
+                geist += 1;
+            }
+        }
+        traegt = traegt.max(w.leute.iter().filter(|m| m.festlast.is_some()).count());
+        oben += w.leute.iter().any(|m| m.hoch >= 1. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..))))) as u32;
+        hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
+        let teil = jetzt.iter().map(|x| x.1).sum::<f32>() / jetzt.len().max(1) as f32;
+        ganz = ganz.max(teil);
+        buehne |= w.buehne().is_some();
+        if beginn == 0. && w.feiert().is_some() {
+            (beginn, um_fuenf) = (w.stunde(), teil);
+        }
+        if i > 3000 && leer.is_none() && w.feier.is_none() {
+            leer = Some(w.stunde());
+        }
+        if i % 450 == 0 && std::env::var("LAUT").is_ok() {
+            println!("{wo} {:.1}: {:.2} {:?} trupp {:?}", w.stunde(), teil, jetzt.iter().map(|x| ((x.1 * 100.) as i32, x.2)).collect::<Vec<_>>(), w.feier.as_ref().map(|f| f.trupp.len()));
+        }
+        vorher = jetzt;
+    }
+    println!("{wo}: um fünf {um_fuenf:.2}, höchstens {ganz:.2}, {geist} von selbst, {traegt} tragen, {oben} auf der Leiter, {hebt} heben, Beginn {beginn:.2}, leer {leer:?}, Bühne {buehne}");
+    assert!(geist == 0, "{wo}: {geist} Mal ohne Hand");
+    assert!((16.95..17.2).contains(&beginn), "{wo}: Beginn um {beginn}");
+    assert!(um_fuenf >= erwartet && ganz > 0.99, "{wo}: um fünf {um_fuenf}, höchstens {ganz}");
+    assert!(traegt > 0 && leer.is_some(), "{wo}: {leer:?}");
+    assert!(w.leute.iter().all(|m| m.festlast.is_none() && (m.hoch <= 0. || w.ist_wache(m))), "{wo}: noch etwas in der Hand");
+    w.bilanz().unwrap();
+}
+#[test]
+fn das_fest_bauen_die_leute_auf_dem_markt() {
+    std::thread::scope(|s| {
+        for saat in 1..=3 {
+            s.spawn(move || {
+                let mut w = Welt::neu(saat);
+                w.ohne_vorfaelle = true;
+                w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+                aufbau(&mut w, &format!("Markt {saat}"), 0.85);
+            });
+        }
+    });
+}
+#[test]
+fn das_fest_bauen_die_leute_auf_der_wiese() {
+    std::thread::scope(|s| {
+        for saat in 1..=3 {
+            s.spawn(move || {
+                let mut w = Welt::neu(saat);
+                w.ohne_vorfaelle = true;
+                aufbau(&mut w, &format!("Wiese {saat}"), 0.9);
+            });
+        }
+    });
 }

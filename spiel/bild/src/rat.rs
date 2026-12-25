@@ -540,7 +540,7 @@ fn auftrag(welt: &Welt) -> Option<Rat> {
             Some(Rat { text: dazu(&format!("{h} wartet auf {}.", w.name()), &hilft), warum: ("grund", "wort".into()), ..hilft })
         }
         Ziel::Waren(..) => None,
-        Ziel::Fest if welt.fest <= 0. && welt.feier.is_none() => {
+        Ziel::Fest if welt.fest <= 0. && !welt.fest_steht_an() => {
             if welt.bestand(Ware::Wein) > 0 {
                 return r(format!("{h} kommt {wann} und will ein Fest. Das Fass steht bereit. Ich hab es nur kurz probiert."), ("knopf", "fest".into()), Wunsch::Tu(Befehl::Fest));
             }

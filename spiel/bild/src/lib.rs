@@ -6,6 +6,7 @@ mod aufbau;
 mod blickfeld;
 mod beobachten;
 mod eisloch;
+mod festplatz;
 mod formen;
 mod geschichten;
 mod haeuser;
@@ -68,6 +69,7 @@ struct Teile {
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
     aufbau: aufbau::Aufbauten,
+    fest: festplatz::Festplatz,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
     kamera: kamera::Kamera,
@@ -669,6 +671,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
+        t.fest.zeige(&self.welt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         drop(p);
         let p = profil::teil("Höfe");
@@ -846,14 +849,17 @@ impl Spiel {
         let mut wirkung = wirkung::Wirkung::neu(&mut b);
         wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
         natur.gluehen(self.schein);
+        let haeuser = haeuser::Haeuser::neu(&mut b);
+        haeuser::geraete_dazu(festplatz::eigenes(&haeuser.stoffe));
         self.teile = Some(Teile {
             natur,
-            haeuser: haeuser::Haeuser::neu(&mut b),
+            haeuser,
             leute: leute::Leute::neu(&mut b),
             tiere: tiere::Tiere::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
+            fest: festplatz::Festplatz::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
             kamera,
@@ -2130,7 +2136,7 @@ impl Spiel {
         let m = p.iter().fold([0f32; 2], |s, p| [s[0] + p[0] / n, s[1] + p[1] / n]);
         let weit = p.iter().map(|p| abstand(*p, m)).fold(0f32, f32::max);
         k.springe(m[0], m[1]);
-        k.soll.weit = k.soll.weit.max(weit * 2.7).min(120.);
+        k.soll.weit = k.soll.weit.max(weit * 2.7).min(kamera::WEIT);
         k.soll.neig = k.soll.neig.max(0.85);
     }
     /// What is only staked out goes at once; a wall that stands wants a second click.

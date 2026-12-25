@@ -1,0 +1,147 @@
+//! The feast between the first pole and the last: what lies ready beside it, the tree on its way up, the end of a chain
+//! in somebody's hands, and the ladder. How far it all is, the rules say (festbau.rs).
+use crate::formen::{Stoffe, lage, netz, sicht};
+use crate::haeuser::geraet;
+use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::fest::{Aufbau, Festding};
+use regeln::festbau::{Festlast, haengt, neigung};
+use regeln::{Ort, Welt};
+use std::collections::HashMap;
+use zimmerei::Zier;
+
+/// What it looks like in the hands and on the ground.
+pub fn lastbild(l: Festlast) -> &'static str {
+    match l {
+        Festlast::Balken => "tragbrett",
+        Festlast::Bretter => "tragbretter",
+        Festlast::Tuch => "tuchrolle_rot",
+        Festlast::Stange => "stamm",
+        Festlast::Kranz => "girlande",
+        Festlast::Kette => "kettenkorb",
+        Festlast::Fass => "fass",
+        Festlast::Holz => "brennholz",
+        Festlast::Leiter => "leiter",
+    }
+}
+/// Carried on the shoulder like a log, like boards, or in both arms.
+pub fn trageweise(l: Festlast) -> &'static str {
+    match l {
+        Festlast::Balken | Festlast::Bretter => "bretter",
+        Festlast::Tuch | Festlast::Kette | Festlast::Holz => "arme",
+        _ => "schulter",
+    }
+}
+/// How much of the drawing is there: its parts are numbered in the order in which they are built.
+pub fn teil(a: &Aufbau) -> f32 {
+    use regeln::festbau::LIEGT;
+    match a.was {
+        // The ribbons only fall once it stands upright.
+        Festding::Maibaum if a.stand < 0.985 => (a.stand / LIEGT).min(1.) * 0.74,
+        Festding::Kette => (a.stand * 1.5).min(1.),
+        _ => a.stand,
+    }
+}
+pub fn ziere(was: Festding) -> Zier {
+    match was {
+        Festding::Feuer => Zier::Lagerfeuer,
+        Festding::Stamm => Zier::Sitzstamm,
+        Festding::Tisch => Zier::Fasstisch,
+        Festding::Fahne => Zier::Marktfaehnchen,
+        Festding::Maibaum => Zier::Maibaum,
+        Festding::Laterne => Zier::Laterne,
+        Festding::Buehne => Zier::Buehne,
+        Festding::Kette => Zier::Lichterkette,
+    }
+}
+/// The tree leans, the rope hangs from one post while its other end is still below.
+pub fn stellung(was: Zier, a: &Aufbau, t: Transform3D) -> Transform3D {
+    match was {
+        Zier::Maibaum => Transform3D::new(t.basis * Basis::from_axis_angle(Vector3::RIGHT, neigung(a.stand)), t.origin),
+        Zier::Kettenseil => {
+            let s = 3.55 / 7.52 * haengt(a.stand);
+            // Sheared, not turned: the lanterns keep hanging straight down.
+            let b = Basis::from_cols(Vector3::new(1., -s, 0.), Vector3::UP, Vector3::BACK);
+            Transform3D::new(t.basis * b, t.origin - Vector3::UP * 3.758 * s)
+        }
+        _ => t,
+    }
+}
+pub struct Festplatz {
+    wurzel: Gd<Node3D>,
+    /// By piece and load, 100 and up for the ladders.
+    alle: HashMap<(usize, u8), (&'static str, Gd<MeshInstance3D>)>,
+}
+impl Festplatz {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Festplatz");
+        eltern.add_child(&wurzel);
+        Self { wurzel, alle: HashMap::new() }
+    }
+    pub fn zeige(&mut self, welt: &Welt) {
+        let mut soll: HashMap<(usize, u8), (&'static str, Transform3D)> = HashMap::new();
+        let auf = |o: Ort, h: f32| Vector3::new(o[0], welt.land.y(o) + h, o[1]);
+        for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
+            let lasten = a.was.lasten();
+            for nr in a.was.verbaut(a.stand)..a.geholt.min(lasten.len() as u8) {
+                let was = lastbild(lasten[nr as usize]);
+                let o = welt.ablage(a, nr + 1);
+                let (hoch, liegt) = match was {
+                    "stamm" => (0.27, true),
+                    "tragbrett" | "tragbretter" => (0.12, true),
+                    "girlande" => (0.07, false),
+                    "brennholz" => (0.13, true),
+                    _ => (0.02, true),
+                };
+                let mut t = lage(o, auf(o, 0.).y + hoch + 0.07 * (nr / 2) as f32, a.dreh + 0.25 * nr as f32);
+                if !liegt {
+                    t.basis = t.basis * Basis::from_axis_angle(Vector3::BACK, std::f32::consts::FRAC_PI_2);
+                }
+                soll.insert((k, nr), (was, t));
+            }
+            if let Some(nr) = a.leiter {
+                let [fuss, _, dort] = a.leiterplatz(nr);
+                // One stands before the rungs, not in them.
+                let vor = Vector3::new(dort[0] - fuss[0], 0., dort[1] - fuss[1]).normalized();
+                let u = auf(fuss, 0.) + vor * 0.32;
+                let o = auf(dort, 0.) - vor * 0.1 + Vector3::UP * 3.55;
+                let hoch = (o - u).normalized();
+                let quer = Vector3::UP.cross(hoch).normalized();
+                soll.insert((k, 100), ("leiter", Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u)));
+            }
+        }
+        self.alle.retain(|id, x| {
+            let da = soll.get(id).is_some_and(|s| s.0 == x.0);
+            if !da {
+                x.1.queue_free();
+            }
+            da
+        });
+        for (id, (was, t)) in soll {
+            match self.alle.get_mut(&id) {
+                Some((_, m)) if m.get_transform() == t => {}
+                Some((_, m)) => m.set_transform(t),
+                None => {
+                    let Some(netz) = geraet(was) else { continue };
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(&netz);
+                    m.set_transform(t);
+                    m.set_cast_shadows_setting(Wurf::ON);
+                    sicht(&m, 0., 110.);
+                    self.wurzel.add_child(&m);
+                    self.alle.insert(id, (was, m));
+                }
+            }
+        }
+    }
+}
+/// Garland, basket of lights and ladder come from the carpenter, not from the box of tools.
+pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
+    vec![
+        ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
+        ("kettenkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 0).nah, stoffe)),
+        ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
+    ]
+}
