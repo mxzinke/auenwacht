@@ -168,6 +168,8 @@ pub enum Wirkung {
     Uebergabe(u32, u16),
     /// Puts up a piece of this feast.
     Stellen(u32, u8),
+    /// Takes it down again when the feast is over.
+    Abbauen(u32, u8),
     Umarme(u32),
     /// Goes up to this one with open arms.
     Arme(u32),
@@ -1005,6 +1007,7 @@ impl Welt {
             }
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
             Wirkung::Stellen(id, k) => self.stell_hin(id, k),
+            Wirkung::Abbauen(id, k) => self.bau_ab(id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
             Wirkung::Arme(id) => self.arme(m, id),
             Wirkung::Aus(id) => self.klein_aus(Some(m), id),

@@ -3,6 +3,7 @@
 import json
 import struct
 from math import degrees
+from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
@@ -45,7 +46,16 @@ def tierfuss(f, tat, c, t, p):
     return rutschen
 
 
+def verzeichnet(namen, tiere):
+    """What nobody has looked at does not go into the game."""
+    liste = (Path(__file__).parent / "PRUEFUNG.md").read_text().split("## Verzeichnis")[1]
+    fehlt = sorted({n if tiere else n.split("_", 1)[1] for n in namen} - set(liste.split("`")[1::2]))
+    if fehlt:
+        raise ValueError(f"Nicht in PRUEFUNG.md, also ungesehen: {', '.join(fehlt)}")
+
+
 def pruefen(pfad, infos, figuren, griff=None):
+    verzeichnet(infos, griff is None)
     b = pfad.read_bytes()
     ende = 20 + struct.unpack_from("<I", b, 12)[0]
     d = json.loads(b[20:ende])

@@ -52,6 +52,9 @@ pub struct Feier {
     pub laeuft: bool,
     /// When everybody cheered.
     pub hoch: Option<f64>,
+    /// It is over, the last ones take down what stands there.
+    #[serde(default)]
+    pub raeumt: bool,
 }
 /// Work ends early on such a day: everybody comes while there is still light.
 const BEGINN: f32 = 17.;
@@ -68,6 +71,13 @@ fn um(o: Ort, w: f32, r: f32) -> Ort {
 }
 fn richtung(von: Ort, nach: Ort) -> f32 {
     (nach[0] - von[0]).atan2(nach[1] - von[1])
+}
+/// What the hands do at it: stooping over logs and barrels, standing at a post. No bench comes along for that.
+fn griff(was: Festding) -> Haltung {
+    match was {
+        Festding::Feuer | Festding::Stamm | Festding::Tisch => Haltung::Jaeten,
+        Festding::Fahne | Festding::Maibaum | Festding::Laterne => Haltung::Klopfen,
+    }
 }
 impl Welt {
     /// The feast that is going on right now.
@@ -86,6 +96,10 @@ impl Welt {
     pub(crate) fn feier_fuer(&mut self, anlass: Anlass, paar: Option<(u32, u32)>, ware: Option<(Ware, u16)>) -> bool {
         let h = self.stunde();
         let heute = h < 20.;
+        // What is left of the last one makes room.
+        if self.feier.as_ref().is_some_and(|f| f.raeumt) {
+            self.feier = None;
+        }
         if let Some(f) = &mut self.feier {
             // Two reasons, one feast.
             if paar.is_some() {
@@ -99,7 +113,7 @@ impl Welt {
         self.naechste += 1;
         let ort = self.festmitte();
         let bis = self.schluss(ab);
-        self.feier = Some(Feier { id: self.naechste, anlass, ort, ab, bis, dinge: vec![], musik: ort, paar, ware, gebracht: 0, laeuft: false, hoch: None });
+        self.feier = Some(Feier { id: self.naechste, anlass, ort, ab, bis, dinge: vec![], musik: ort, paar, ware, gebracht: 0, laeuft: false, hoch: None, raeumt: false });
         if wann <= 0. {
             self.fest_beginnt();
         }
@@ -225,6 +239,9 @@ impl Welt {
             }
         }
         let Some(f) = self.feier.clone() else { return };
+        if f.raeumt {
+            return self.fest_raeumen(f);
+        }
         if !f.laeuft {
             if self.zeit < f.ab {
                 return;
@@ -239,14 +256,16 @@ impl Welt {
         }
         if self.zeit >= f.bis {
             self.fest = 0.;
-            self.feier = None;
+            if let Some(f) = &mut self.feier {
+                (f.laeuft, f.raeumt) = (false, true);
+            }
             // Whoever dances on is told.
             // Not those in the middle of a story of their own.
             let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
             for id in self.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < 12. && !self.ist_wache(m) && !erzaehlt(m.id)).map(|m| m.id).collect::<Vec<_>>() {
                 self.rufe(id, vec![tu(Haltung::Winken, 1.6)]);
             }
-            return;
+            return self.fest_raeumen(f);
         }
         self.fest = ((f.bis - self.zeit) / TAG as f64 * 24.) as f32;
         // Nobody came to put it up: then the first guest does it by the way.
@@ -264,6 +283,46 @@ impl Welt {
             if seit > 30. && paar && (genug && fass || seit > 62.) || seit > 150. {
                 self.hochrufen(f);
             }
+        }
+    }
+    /// The last four take down what stands there, each what is next to him. Nothing goes by itself.
+    fn fest_raeumen(&mut self, f: Feier) {
+        if f.dinge.iter().all(|a| !a.da) || self.alarm() || self.zeit > f.bis + (2.5 / 24. * TAG) as f64 {
+            self.feier = None;
+            return;
+        }
+        let hat = |m: &Mensch, k: usize| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Abbauen(i, j)) if *i == f.id && *j as usize == k));
+        let mut offen: Vec<usize> = (0..f.dinge.len()).filter(|&k| f.dinge[k].da && !self.leute.iter().any(|m| hat(m, k))).collect();
+        if offen.is_empty() {
+            return;
+        }
+        let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
+        let mut wer: Vec<(u32, Ort)> = self
+            .dorf()
+            .filter(|m| m.wer != Wer::Kind && m.drin.is_none() && Self::rufbar(m) && self.gast(m) && !erzaehlt(m.id) && f.paar.is_none_or(|(a, b)| m.id != a && m.id != b))
+            .filter(|m| abstand(m.ort, f.ort) < 40. && !(0..f.dinge.len()).any(|k| hat(m, k)))
+            .map(|m| (m.id, m.ort))
+            .collect();
+        wer.sort_by(|a, b| abstand(a.1, f.ort).total_cmp(&abstand(b.1, f.ort)));
+        wer.truncate(4);
+        let mut plaene: Vec<Vec<Tun>> = vec![vec![]; wer.len()];
+        while !offen.is_empty() && !wer.is_empty() {
+            for (w, plan) in wer.iter_mut().zip(&mut plaene) {
+                let Some(i) = (0..offen.len()).min_by(|&a, &b| abstand(f.dinge[offen[a]].ort, w.1).total_cmp(&abstand(f.dinge[offen[b]].ort, w.1))) else { break };
+                let k = offen.swap_remove(i);
+                let a = f.dinge[k];
+                let hin = um(a.ort, richtung(a.ort, w.1), 1.4);
+                w.1 = hin;
+                plan.extend([Tun::Geh(hin), Tun::Schau(a.ort), tu(griff(a.was), 3.), Tun::Tu(Haltung::Heben, 1.4, Wirkung::Abbauen(f.id, k as u8))]);
+            }
+        }
+        for ((id, _), plan) in wer.into_iter().zip(plaene).filter(|x| !x.1.is_empty()) {
+            self.rufe(id, plan);
+        }
+    }
+    pub(crate) fn bau_ab(&mut self, id: u32, k: u8) {
+        if let Some(a) = self.feier.as_mut().filter(|f| f.id == id).and_then(|f| f.dinge.get_mut(k as usize)) {
+            a.da = false;
         }
     }
     /// Barrels do not come up under somebody's feet.
@@ -347,7 +406,7 @@ impl Welt {
             if let Some(k) = k {
                 let a = f.dinge[k];
                 let hin = um(a.ort, richtung(a.ort, f.ort), 1.5);
-                p.extend([Tun::Geh(hin), Tun::Schau(a.ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Stellen(f.id, k as u8)), tu(Haltung::Haemmern, 4.5)]);
+                p.extend([Tun::Geh(hin), Tun::Schau(a.ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Stellen(f.id, k as u8)), tu(griff(a.was), 4.5)]);
                 return true;
             }
         }

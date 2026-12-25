@@ -526,6 +526,10 @@ impl Welt {
         if !self.erlaubt(art) {
             return Err(Nein::Gesperrt);
         }
+        self.grund_passt(art, ort, dreh)
+    }
+    /// The ground alone, whether somebody knows how to build it yet or not.
+    fn grund_passt(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
         let plan = art.plan();
         let probe = Bau { ort, dreh, ..self.leer(art) };
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
@@ -631,6 +635,19 @@ impl Welt {
             let (r, a) = (weit * ((k + 1) as f32 / 160.).sqrt(), k as f32 * 2.399);
             let p = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
             Land::feld(p).is_some() && self.land.ist_fels(p) && self.land.gebiete[self.land.gebiet(p)].eigen
+        })
+    }
+    /// Would this find a place beside a house put up here? Only its own slope and ground count.
+    pub fn taugt(&self, haus: Art, ort: Ort, art: Art) -> bool {
+        let (weit, plan) = (|a: Art| crate::laenge(a.plan().mass[0], a.plan().mass[1]) / 2., art.plan());
+        let frei = weit(haus) + weit(art) + 0.5;
+        (0..500).any(|k| {
+            let (r, a) = (frei + (k as f32 / 500.).sqrt() * (plan.weit - 4. - frei).max(0.), k as f32 * 2.399);
+            let o = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
+            let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
+            let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+            // The house itself is not there yet, so nothing is near enough.
+            matches!(self.grund_passt(art, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
         })
     }
     /// The nearest places in a growing circle, never two on one spot.

@@ -395,6 +395,8 @@ impl Welt {
     fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
         let tag = self.tag();
         let h = self.stunde();
+        // When the valley has had nothing for minutes, last night but one will do again.
+        let eng = tag < 8 && self.zeit - self.letzter_anlass > 150.;
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
             // Rather a quiet hour than the same thing again. The plan for tomorrow comes every other evening at most.
@@ -403,7 +405,7 @@ impl Welt {
                 // Another stranger may come the next day.
                 _ if n != s.nummer() => 1,
                 // Three nights in between, on whichever side of midnight.
-                _ if s.nachts() => 3 + (h < 12.) as u32,
+                _ if s.nachts() => 3 - eng as u32 + (h < 12.) as u32,
                 _ => 4,
             };
             let fremd = |n: u8| (10..28).contains(&n);
