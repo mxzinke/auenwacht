@@ -650,7 +650,7 @@ impl INode3D for Spiel {
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
-        t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
+        t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         drop(p);
         let p = profil::teil("Tiere");
         t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);

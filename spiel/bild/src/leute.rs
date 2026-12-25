@@ -87,6 +87,8 @@ struct Figur {
     gurtlampe: Option<Gd<MeshInstance3D>>,
     /// Where the flame is that others are to be lit by.
     flamme: Option<Vector3>,
+    /// Which rim shows where something hides them, and what it was put on.
+    rand: Option<(Rand, Tracht)>,
     /// The wool that is off the sheep already.
     ballen: Option<Gd<MeshInstance3D>>,
     tracht: Tracht,
@@ -118,6 +120,13 @@ struct Figur {
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
+}
+/// The colour of the line around whoever is hidden.
+#[derive(Clone, Copy, PartialEq)]
+enum Rand {
+    Gewaehlt,
+    Unser,
+    Feind,
 }
 /// The glass that glows, and the light it gives.
 struct Laterne {
@@ -170,6 +179,28 @@ struct Umkleide {
 /// Everything that belongs to the clothes on these bones.
 fn getragen(gestell: &Gd<Skeleton3D>) -> Vec<Gd<Node>> {
     gestell.get_children().iter_shared().filter(|x| x.is_in_group("kleid")).collect()
+}
+/// The lines for the chosen one, for ours and for the robbers. Bushes, and whoever fights in plain sight, hide nobody.
+fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
+    [None, Some((Color::from_rgb(0.36, 0.68, 1.), 1.5)), Some((Color::from_rgb(1., 0.2, 0.12), 1.5))].map(|f| {
+        let mut maske = lade::<ShaderMaterial>("res://shader/umriss.tres")?;
+        if let Some((farbe, luft)) = f {
+            maske = maske.duplicate_resource();
+            let mut linie = maske.get_next_pass()?.duplicate_resource().cast::<ShaderMaterial>();
+            for x in [&mut maske, &mut linie] {
+                x.set_shader_parameter("farbe", &farbe.to_variant());
+                x.set_shader_parameter("luft", &luft.to_variant());
+            }
+            maske.set_shader_parameter("fuellung", &0.28f32.to_variant());
+            maske.set_next_pass(&linie);
+            let mut sicht = ShaderMaterial::new_gd();
+            sicht.set_shader(&lade::<Shader>("res://shader/umriss_sicht.gdshader")?);
+            sicht.set_render_priority(19);
+            sicht.set_next_pass(&maske);
+            maske = sicht;
+        }
+        Some(maske)
+    })
 }
 /// What somebody has tied to the back or the belt.
 fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
@@ -254,7 +285,7 @@ pub struct Leute {
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
     traegt: [Option<Transform3D>; 2],
-    umrissen: Option<(u32, Tracht)>,
+    raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
     /// Four at the trunk swing as one.
@@ -467,7 +498,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, umrissen: None, rammtakt: 0., alarm: 0., blicke: Default::default() }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default() }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -616,6 +647,7 @@ impl Leute {
             laterne: None,
             gurtlampe: None,
             flamme: None,
+            rand: None,
             ballen: None,
             tracht: tracht.clone(),
             umziehen: 0.,
@@ -686,23 +718,36 @@ impl Leute {
             }
         }
     }
-    /// Marks the one who is chosen: hidden behind a house one still sees the rim.
-    pub fn umreisse(&mut self, id: Option<u32>) {
-        let tracht = id.and_then(|i| self.figuren.get(&i)).map(|f| f.tracht.clone());
-        let neu = id.zip(tracht);
-        if neu == self.umrissen {
-            return;
-        }
-        let stoff = lade::<Material>("res://shader/umriss.tres");
-        for (id, an) in [(self.umrissen.take().map(|u| u.0), false), (neu.as_ref().map(|n| n.0), true)] {
-            let Some(f) = id.and_then(|i| self.figuren.get(&i)) else { continue };
-            for k in f.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+    /// Hidden behind a house one still sees the rim of the one who is chosen, and of both sides while the horn blows.
+    pub fn umreisse(&mut self, welt: &Welt, gewaehlt: Option<u32>) {
+        let horn = welt.alarm();
+        for m in &welt.leute {
+            let Some(f) = self.figuren.get_mut(&m.id) else { continue };
+            let soll = match m.rolle {
+                _ if gewaehlt == Some(m.id) => Some(Rand::Gewaehlt),
+                _ if !horn || m.tot.is_some() || m.drin.is_some() => None,
+                Rolle::Raeuber(_) if !welt.ist_dieb(m) => Some(Rand::Feind),
+                _ if welt.ist_wache(m) => Some(Rand::Unser),
+                _ => None,
+            };
+            // New clothes need it anew.
+            if match (&f.rand, soll) {
+                (None, None) => true,
+                (Some((r, t)), Some(s)) => *r == s && *t == f.tracht,
+                _ => false,
+            } {
+                continue;
+            }
+            let stoff = soll.and_then(|r| self.raender[r as usize].as_ref());
+            let mut netze = getragen(&f.gestell);
+            netze.extend([&f.ding, &f.ding2].map(|d| d.clone().upcast::<Node>()));
+            for k in netze {
                 if let Ok(mut k) = k.try_cast::<MeshInstance3D>() {
-                    k.set_material_overlay(stoff.as_ref().filter(|_| an));
+                    k.set_material_overlay(stoff);
                 }
             }
+            f.rand = soll.map(|r| (r, f.tracht.clone()));
         }
-        self.umrissen = neu;
     }
     /// How far somebody is with tipping up a cart, 0 to 1.
     pub fn kippt(&self, id: u32) -> Option<f32> {
