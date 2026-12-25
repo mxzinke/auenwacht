@@ -169,3 +169,42 @@ fn niemand_geht_durch_die_neue_mauer() {
     }
     assert!(abstand(w.leute[i].ort, b) < 1.5, "never arrived");
 }
+
+#[test]
+fn auf_geebnetem_grund_geht_es_nach_dem_laden_gleich_weiter() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.offen = 10;
+    w.zeit = 9. * 45.;
+    lauf(&mut w, 1.);
+    // The steepest ground a square may stand on.
+    let steil = |w: &Welt, o: Ort| {
+        let y = [[-9., -9.], [9., -9.], [-9., 9.], [9., 9.]].map(|d: Ort| w.land.y([o[0] + d[0], o[1] + d[1]]));
+        y.iter().fold(f32::MIN, |a, &b| a.max(b)) - y.iter().fold(f32::MAX, |a, &b| a.min(b))
+    };
+    let ort = (0..2000)
+        .map(|i| (14. + (i as f32).sqrt() * 1.5, i as f32 * 2.399))
+        .map(|(r, a)| [r * a.sin(), r * a.cos()])
+        .filter(|&o| w.bauten.iter().all(|b| abstand(b.ort, o) > 32.) && steil(&w, o) < 5.)
+        .filter(|&o| (-6..=6).all(|i| (-6..=6).all(|k| w.karte_frei([o[0] + 2. * i as f32, o[1] + 2. * k as f32]))))
+        .max_by(|a, b| steil(&w, *a).total_cmp(&steil(&w, *b)))
+        .unwrap();
+    w.stelle_hin(Art::Marktplatz, ort, 0.);
+    // Everybody crosses it.
+    for i in 0..w.leute.len() {
+        let v = i as f32;
+        w.leute[i].drin = None;
+        w.leute[i].pfad.clear();
+        w.leute[i].ort = [ort[0] - 8. + v, ort[1] - 10.];
+        w.leute[i].plan = [Tun::Geh([ort[0] - 8. + v, ort[1] - 9.]), Tun::Geh([ort[0] - 8. + v, ort[1] + 9.])].into();
+    }
+    lauf(&mut w, 1.);
+    let mut v = Welt::laden(&w.speichern()).unwrap();
+    for _ in 0..900 {
+        w.schritt();
+        v.schritt();
+        for (a, b) in w.leute.iter().zip(&v.leute) {
+            assert_eq!((a.ort, a.haltung), (b.ort, b.haltung), "{}", a.name);
+        }
+    }
+}

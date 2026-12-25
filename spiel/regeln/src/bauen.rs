@@ -1072,6 +1072,7 @@ impl Welt {
     pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
         use crate::land::N;
         let Some(b) = self.bau(id) else { return };
+        let (mitte, m) = (b.ort, b.mass());
         let halb = N as f32 / 2.;
         let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
         let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
@@ -1103,7 +1104,8 @@ impl Welt {
         if ufer {
             self.land.eis_neu();
         }
-        self.gelaende_neu = true;
+        self.karte.umgegraben(&self.land, mitte, m[0].hypot(m[1]) / 2. + 8.);
+        self.hof_geaendert();
     }
     /// The middle of the thickest wood nearby.
     pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {

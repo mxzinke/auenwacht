@@ -10,7 +10,7 @@ pub struct Karte {
     /// Counts up with every change.
     pub(crate) stand: u32,
     pub kosten: Vec<u8>,
-    /// Slope and water never change, so they are looked up once: 255 is closed.
+    /// Slope and water only change where somebody digs, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
     fels: Vec<bool>,
     /// Fields with cabbages on them: nobody lingers there, and it takes some hurry to cross one.
@@ -117,13 +117,7 @@ impl Karte {
         let (vorher, spuren) = (alt.kosten, alt.spuren);
         let mut grund = alt.grund;
         if grund.is_empty() {
-            grund = (0..N * N)
-                .map(|f| {
-                    let p = Land::ort(f);
-                    let steil = land.steil(p);
-                    if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
-                })
-                .collect();
+            grund = (0..N * N).map(|f| Self::boden(land, f)).collect();
         }
         let mut kosten: Vec<u8> = (0..N * N).map(|f| (!wand[f] && !land.fels[f] && grund[f] != 255) as u8).collect();
         // Pockets nobody can leave or reach do not count as ground.
@@ -178,6 +172,17 @@ impl Karte {
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
+    }
+    fn boden(land: &Land, f: usize) -> u8 {
+        let p = Land::ort(f);
+        let steil = land.steil(p);
+        if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
+    }
+    /// The ground has been dug up around here: slope and water once more, as a loaded save finds them.
+    pub(crate) fn umgegraben(&mut self, land: &Land, mitte: Ort, weit: f32) {
+        for f in (0..self.grund.len()).filter(|&f| abstand(Land::ort(f), mitte) < weit) {
+            self.grund[f] = Self::boden(land, f);
+        }
     }
     fn richtungen(kosten: &[u8]) -> Vec<u8> {
         let kosten = |k: std::ops::Range<usize>| kosten[k].iter().map(|&k| (k > 0) as u8);

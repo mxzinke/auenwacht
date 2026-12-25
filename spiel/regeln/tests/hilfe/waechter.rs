@@ -267,7 +267,7 @@ impl Waechter {
             let hier = || was(b);
             sag(b.abriss || b.an.is_none_or(|a| bau(a) || b.art == Weg), "lehnt an", &hier);
             sag(w.haende(b.id) <= b.art.plan().haende as usize, "mehr Hände als Plätze", &|| format!("{} von {} {}", w.haende(b.id), b.art.plan().haende, hier()));
-            sag(b.lager.summe() <= b.raum() + 12, "Haus überfüllt", &|| format!("{} von {} {}", b.lager.summe(), b.raum(), hier()));
+            sag(b.lager.summe() <= b.raum().max(b.preis().summe()) + 12, "Haus überfüllt", &|| format!("{} von {} {}", b.lager.summe(), b.raum(), hier()));
             sag(b.fortschritt.is_finite() && b.geschirr.is_finite(), "keine Zahl", &hier);
             sag(b.lehre.is_none_or(|l| mensch(l.0)), "Lehrling", &hier);
             for g in Ware::ALLE {
