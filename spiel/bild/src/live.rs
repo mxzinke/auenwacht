@@ -331,6 +331,11 @@ impl Spiel {
         let Some(f) = &mut l.foto else { return false };
         f.gewartet += 1;
         if f.gewartet < 3 || !ruht && f.gewartet < 4000 {
+            if f.gewartet % 500 == 499
+                && let Some(t) = &self.teile
+            {
+                godot_print!("SPUR wartet auf {}, Natur ruht {}", t.haeuser.unruhe(), t.natur.ruht());
+            }
             // Threads need a moment, the loop does not.
             std::thread::sleep(Duration::from_millis(4));
             return true;

@@ -753,6 +753,10 @@ impl Haeuser {
     pub fn ruht(&self, schnee: bool) -> bool {
         self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
+    /// What it still waits for, when a picture will not come.
+    pub fn unruhe(&self) -> String {
+        format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
+    }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
         r.set_amount(22);
@@ -802,6 +806,10 @@ impl Haeuser {
         let Some((art, ort, dreh, gut)) = was else {
             if let Some((_, mut k, _)) = self.vorschau.take() {
                 k.queue_free();
+            }
+            // A shape asked for and put away again before it was ready still gets finished, for the next time.
+            if let Some(a) = self.werkstatt.keys().chain(self.halb.keys()).find(|k| k.1 == 1 && k.0 != Art::Burg).map(|k| k.0) {
+                self.form(a, 1, false);
             }
             return;
         };
