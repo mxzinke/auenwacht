@@ -218,11 +218,13 @@ pub(crate) struct Kurz {
     pub leute: usize,
     pub jahr: u32,
     pub wann: String,
+    /// Which valley. Two villages may bear the same name.
+    pub saat: Option<u64>,
 }
 /// Where a house in the hand would stand, and for which question that is the answer.
 type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt, blick: &str) -> String {
-    format!("{}\n{}\n{}\n{}\n{blick}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1)
+    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat)
 }
 pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     if !gibt_es(i) {
@@ -244,6 +246,7 @@ pub(crate) fn kurz(i: u32) -> Option<Kurz> {
         leute: z.next()?.parse().ok()?,
         jahr: z.next()?.parse().ok()?,
         wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
+        saat: z.nth(1).and_then(|s| s.parse().ok()),
     })
 }
 pub(crate) fn staende_stempel() -> u64 {
@@ -1232,7 +1235,7 @@ impl Spiel {
                 }
                 Wunsch::Speichern(i) => {
                     // Only the second click writes over another village.
-                    let fremd = kurz(i).filter(|k| k.name != self.welt.ortsname() || k.jahr > self.welt.jahr() + 1);
+                    let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.jahr > self.welt.jahr() + 1);
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
@@ -1256,7 +1259,10 @@ impl Spiel {
                 }
                 Wunsch::Neu(saat) => {
                     self.beiseite();
-                    self.beginne(Welt::neu(saat));
+                    let mut welt = Welt::neu(saat);
+                    // Every valley brings a name of its own; the menu changes it.
+                    welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
+                    self.beginne(welt);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible by three: the valleys keep their order.
@@ -2491,11 +2497,11 @@ impl Spiel {
                 setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
                 continue;
             }
-            // Enough in store is good news and shows small; everything else under the mouse only.
-            if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
-                if let Some(n) = tafel::lagebild(l) {
-                    setze(p, "lage", n, if self.ueber == Some(b.id) { 44. } else { 28. });
-                }
+            // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
+            if !zeigt && self.ueber == Some(b.id)
+                && let Some(n) = tafel::lagebild(l)
+            {
+                setze(p, "lage", n, 44.);
             }
             if zeigt && !b.art.reihe() {
                 if let L::Fehlt(w) | L::WartetBau(w) = l {
@@ -2527,7 +2533,7 @@ impl Spiel {
                     let q = p + rechts * ((i as f32 - (da.len() as f32 - 1.) / 2.) * 1.7) + Vector3::new(0., hoch + 1.9, 0.);
                     setze(q, "grund", n, if self.ueber == Some(b.id) || self.wahl == Wahl::Bau(b.id) { 40. } else { 30. });
                 }
-            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && l != L::Genug && self.ueber != Some(b.id) {
+            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
         }
