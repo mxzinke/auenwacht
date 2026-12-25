@@ -13,6 +13,7 @@ mod gefahr;
 mod geschichten;
 mod handelsdorf;
 mod herren;
+mod hofarbeit;
 mod jagd;
 mod kampf;
 mod kirche;

@@ -951,6 +951,8 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_einfahrt();
+        // Only now it is known where one can walk.
+        w.alte_tennen();
         w.posten_pruefen();
         if alt {
             if w.strassen_an_mauern() {
@@ -1484,7 +1486,12 @@ impl Welt {
                 self.verderben();
                 self.felder_wachsen();
             }
-            5 => self.arbeitspforte(),
+            5 => {
+                self.arbeitspforte();
+                for id in self.bauten.iter().filter(|b| b.art == crate::Art::Bauernhof).map(|b| b.id).collect::<Vec<_>>() {
+                    self.tenne_suchen(id);
+                }
+            }
             11 | 17 => self.arbeitspforte(),
             // Before the ranks are judged.
             16 => {

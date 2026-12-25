@@ -766,6 +766,8 @@ impl Haeuser {
                 Art::Mauer | Art::Eckturm => 0.8,
                 // The light at the altar never goes out.
                 Art::Stadtkirche => 0.55,
+                // Somebody is at work in there.
+                Art::Backstube | Art::Schmiede if b.ruhe < 20. => 1.,
                 Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
                 _ => 0.16,
             };

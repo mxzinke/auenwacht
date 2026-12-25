@@ -56,9 +56,13 @@ pub enum Zier {
     Strohmann,
     Pfahlwerk,
     Feuerkorb,
+    Tenne,
+    Misthaufen,
 }
 impl Zier {
-    pub const ALLE: [Self; 51] = [
+    pub const ALLE: [Self; 53] = [
+        Tenne,
+        Misthaufen,
         Pfahlwerk,
         Feuerkorb,
         Strohmann,
@@ -191,6 +195,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kiste => [0.94, 0.727],
         Heuhaufen => [1.82, 1.82],
         Strohmann => [1.24, 0.6],
+        Tenne => [4.6, 3.8],
+        Misthaufen => [2., 1.8],
         Pfahlwerk => [1.9, 1.1],
         Feuerkorb => [0.7, 0.7],
         Holzstoss => [2.11, 0.853],
@@ -249,6 +255,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Fass => land::fass(w, o, 0.426, 1.04),
             Kiste => kiste(w, 0.),
             Heuhaufen => dorf::heuhaufen(w, o, 0.49),
+            Tenne => land::tenne(w),
+            Misthaufen => land::misthaufen(w),
             Holzstoss => {
                 for r in [-1., 1.] {
                     w.pfahl(0.158, X * r * 0.992, 1.062, 0.119);
