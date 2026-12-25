@@ -940,6 +940,11 @@ pub fn kirchenwahl(w: regeln::kirche::Wahl) -> (&'static str, &'static [(&'stati
 }
 /// The same from several houses stands on one slip.
 pub fn meldung_viele(was: &[&Was]) -> Option<String> {
+    // A market morning is one line, not one for every board that changed hands.
+    let taler: Vec<i32> = was.iter().filter_map(|w| if let Was::Verkauf(_, _, t) = w { Some(*t) } else { None }).collect();
+    if taler.len() >= 2 && taler.len() == was.len() {
+        return Some(format!("{MARKT}{} Taler", taler.iter().sum::<i32>()));
+    }
     let mut namen: Vec<&str> = vec![];
     for w in was {
         if let Was::Krank(n) | Was::Gesund(n) | Was::Koffer(n) | Was::Bleibt(n) | Was::Wegzug(n) | Was::Zuzug(n, _) | Was::Tot(n, _) = w
@@ -975,6 +980,8 @@ pub fn meldung_viele(was: &[&Was]) -> Option<String> {
         _ => return None,
     })
 }
+/// How the one line for a morning of sales begins.
+pub const MARKT: &str = "Markt: +";
 /// The slip that says somebody has a story.
 fn anlass(s: Sache, nr: u8, n: &str) -> String {
     match s {
