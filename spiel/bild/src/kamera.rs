@@ -67,6 +67,17 @@ impl Kamera {
             self.soll.dreh += d;
         }
     }
+    /// Where one stood when the village was left, as a line in the notes of a save.
+    pub fn merkzettel(&self) -> String {
+        let b = self.soll;
+        [b.x, b.z, b.weit, b.dreh, b.neig].map(|x| format!("{x:.3}")).join(" ")
+    }
+    pub fn erinnere(&mut self, zeile: &str) {
+        let z: Vec<f32> = zeile.split(' ').filter_map(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
+        if let [x, y, weit, dreh, neig] = z[..] {
+            self.soll = Blick { x: x.clamp(-112., 112.), z: y.clamp(-112., 112.), weit: weit.clamp(5., 120.), dreh, neig: neig.clamp(0.2, 1.35) };
+        }
+    }
     /// Back to the castle gate, the way the village began.
     pub fn heim(&mut self, tor: Ort) {
         self.springe(tor[0], tor[1] + 24.);
@@ -139,7 +150,7 @@ impl Kamera {
             self.zoomen(1. / g.get_factor().max(0.2), unter);
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32) {
+    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32, hindernis: impl Fn(Ort) -> f32) {
         // The edge of the picture pushes.
         if let Some(m) = maus {
             let g = self.knoten.get_viewport().unwrap().get_visible_rect().size;
@@ -176,7 +187,7 @@ impl Kamera {
         let rand = if nah { 0.3 } else { 2.2 };
         let hoch = (0..9)
             .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
-            .map(|p| dach([p.x, p.z]))
+            .map(|p| hindernis([p.x, p.z]))
             .fold(0., f32::max);
         // And high enough to see the spot one looks at.
         let frei = (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {

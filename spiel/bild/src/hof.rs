@@ -156,6 +156,9 @@ impl Hoefe {
         }
         // The youngest first, there the new things lie.
         for _ in 0..4 {
+            if self.offen.is_empty() || landschaft::profil::genug() {
+                break;
+            }
             let Some(id) = self.offen.pop() else { break };
             self.baue(welt, haeuser, um, Some(id));
         }
@@ -166,6 +169,9 @@ impl Hoefe {
             self.schau = self.alle.keys().copied().collect();
         }
         for _ in 0..4 {
+            if self.schau.is_empty() || landschaft::profil::genug() {
+                break;
+            }
             let Some(id) = self.schau.pop() else { break };
             let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
             if self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
@@ -344,8 +350,14 @@ impl Hoefe {
                 // The boat rocks nowhere, it is tied to the stage.
                 let bau = self.stueck(Zier::Ruderboot, 0);
                 let m = b.art.plan().mass;
-                let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(m[0] / 2. + 1.1, 0., m[1] / 2. - 2.2));
-                t.origin.y = 0.12 - null.origin.y;
+                // It lies beside the stage where the water is deepest, or drawn up on the bank.
+                let grund = |x: f32, z: f32| {
+                    [[0., -2.1], [0., -1.], [0., 0.], [0., 1.], [0., 2.1], [0.5, 0.], [-0.5, 0.]].map(|d| null * Vector3::new(x + d[0], 0., z + d[1])).map(|p| welt.land.y([p.x, p.z])).into_iter().fold(f32::MIN, f32::max)
+                };
+                let orte = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
+                let (x, z) = orte.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
+                let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
+                t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
                 dazu(&mut nah, &bau.nah, t);
                 dazu(&mut fern, &bau.fern, t);
             }

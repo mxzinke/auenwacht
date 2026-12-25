@@ -60,12 +60,16 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
         (a, _) => a.name(),
     }
 }
+/// Wendelin's last entry.
+pub fn ende(welt: &regeln::Welt) -> String {
+    format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Das Essen, das Holz, der Winter: eins davon war zu spät dran. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
+}
 /// What the steward has to say when a new trade is open.
 pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
         Forsthuette => {
-            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick in den Wald, dort soll die Forsthütte hin."
+            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick auf die Forsthütte hier unten. Wo sie gut steht, leuchtet der Boden."
         }
         Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller. Wo er hinpasst, leuchtet es.",
         Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
@@ -76,7 +80,7 @@ pub fn vogt(a: Art) -> &'static str {
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
-        Weg => "Schau, wo sie laufen, da stirbt das Gras. Klick auf so einen Pfad, dann leuchtet er. Noch ein Klick, und wir schütten Kies drauf.",
+        Weg => "Wo sie laufen, stirbt das Gras. Klick auf so einen Pfad. Leuchtet er, klick noch mal, dann kommt Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
         Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
@@ -90,7 +94,7 @@ pub fn vogt(a: Art) -> &'static str {
         Braukeller => "Die Taverne ist trocken. Das ist kein Witz, das ist ein Notstand.",
         Vorposten => "Nebenan liegt Land herum und keiner räumt es auf. Ein Vorposten, und es ist unser.",
         Wachturm => "Volle Lager sprechen sich herum. Auch bei den Falschen. Ein Turm wäre gut.",
-        Mauer => "Die spazieren hier rein wie in eine Taverne. Zieh einen Zaun aus Pfählen ums Dorf! Ich hab dir schon einen Ring aufgemalt, klick nur auf den Kreis.",
+        Mauer => "Die spazieren hier rein wie in eine Taverne. Pfähle ums Dorf! Den Ring hab ich schon aufgemalt.",
         Eckturm => "Ein Turm an jeder Ecke. Sonst zieht es.",
         Tor => "Ohne Tor kommt auch keiner mehr raus. Ich hab es ausprobiert.",
         Salzerei => "Fisch hält zwei Tage. Mit Salz hält er bis zum Winter, und keiner freut sich.",
@@ -129,7 +133,7 @@ pub fn meister(a: Art) -> &'static str {
         Braukeller => "Ich trinke nicht, ich probiere. Den ganzen Tag. Gebt mir einen Keller!",
         Vorposten => "Drüben wohnt keiner. Da widerspricht mir auch keiner. Lasst mich hin!",
         Wachturm => "Heut Nacht stand einer vor meinem Fenster. Es war mein Schatten. Aber was, wenn nicht?",
-        Mauer => "Bei mir ist eingebrochen worden. Genommen haben sie nichts, aber sie haben aufgeräumt! Ich will Pfähle ums Dorf. Mit Spitzen.",
+        Mauer => "Bei mir ist eingebrochen worden. Gestohlen haben sie nichts, aber aufgeräumt! Ich will Pfähle. Mit Spitzen.",
         Tor => "Ich steh gern irgendwo und frag, wer da ist. Dafür bräuchte ich ein Tor.",
         Salzerei => "Der Fisch von gestern hat mich heut gegrüßt. Wir sollten ihn einsalzen.",
         Keller => "Meine Milch steht jetzt von allein. Wir brauchen es kühler.",
@@ -157,7 +161,7 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
 }
 /// The first one stands where nothing fits beside it.
 pub fn kein_anbau(a: Art, an: Art) -> String {
-    format!("{} und {}, das wird hier nichts, da ist kein Platz. Such eine bessere Stelle und bau noch einmal. Ich sag's keinem.", an.name(), a.name())
+    format!("{}: Hier ist kein Platz mehr. Bau woanders, erst {}, dann {}.", a.name(), an.name(), a.name())
 }
 /// Nobody here makes it: the dealer brings it on his next day.
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
@@ -353,6 +357,7 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Voll => "Alles voll",
         Lage::Genug => "Genug davon da",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe",
+        Lage::Roden => "Erst roden, dann bauen",
         Lage::Waechst => "Wächst von allein",
         Lage::Winterruhe => "Wartet auf die Saatzeit",
         Lage::Ruht | Lage::Bewohnt => "",
@@ -908,6 +913,18 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Den Tisch haben wir noch. Bis heut Abend.",
         ]);
     }
+    if matches!(m.haltung, Haltung::Hinfallen | Haltung::Aufrappeln) {
+        return aus(&["Das Eis hat angefangen.", "Ich wollte mich eh setzen.", "Hat das wer gesehen? Alle? Gut.", "Das war Absicht. Der Teil mit dem Knie nicht."]);
+    }
+    if welt.auf_dem_eis(m) || m.haltung == Haltung::Schlittern {
+        return aus(match m.wer {
+            Wer::Kind => &["Einmal noch! Einmal noch! Einmal noch!", "Bremsen? Dafür ist Till da.", "Da unten guckt ein Fisch. Der ist neidisch.", "Mama hat nein gesagt. Aber leise."],
+            _ => &["Nur einmal. Zur Prüfung.", "Früher bin ich bis Weiherfeld gerutscht. Rückwärts.", "Es knackt. Das Eis oder ich."],
+        });
+    }
+    if welt.bahn.as_ref().is_some_and(|b| regeln::abstand(m.ort, b.punkt(5., 0.)) < 11.) && matches!(m.haltung, Haltung::Rufen | Haltung::Staunen | Haltung::Zeigen | Haltung::Lachen | Haltung::Stehen) && m.wer != Wer::Kind {
+        return aus(&["Runter da! Gleich! Na gut, nach dem hier.", "Das hält. Ich hab den Schwager vorgeschickt.", "Ich pass nur auf. Ich will gar nicht. Überhaupt nicht.", "Der fällt gleich. Der ... ja."]);
+    }
     if m.wer == Wer::Kind {
         return aus(&[
             "Ich hab einen Frosch. Er heißt Vogt.",
@@ -927,6 +944,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Noch drei Schläge. Das sag ich seit zwanzig Schlägen.",
         ],
         Haltung::Hacken => &["Holz wärmt zweimal. Einmal beim Hacken, einmal, wenn einer anderes es verheizt.", "Den Knorren da lass ich dem Neuen.", "Zack. Fast der Fuß."],
+        Haltung::Eishacken => &["Jeden Morgen dasselbe Loch. Es lernt nichts.", "Klopf, klopf. Fisch da?", "Wenn ich singe, geht es schneller. Sagen die Fische nicht."],
+        Haltung::Angeln if welt.eis.dick >= regeln::eis::TRAEGT => &["Der Fisch kommt nicht. Ihm ist auch kalt.", "Ich warte. Das Loch auch. Es wird schon kleiner.", "Pst. Er überlegt noch."],
         Haltung::Angeln => {
             &["Pst.", "Der Große war so lang. Ungelogen. Fast.", "Er guckt mich an. Ich guck zurück. So geht das seit Stunden.", "Daheim glauben sie, das hier ist Arbeit."]
         }

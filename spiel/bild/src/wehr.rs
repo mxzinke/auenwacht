@@ -162,6 +162,8 @@ pub struct Belagerung {
     ramme: Option<Gd<MeshInstance3D>>,
     /// How the ram is held now, how much of the last hold is left, and where that was.
     wechsel: (u8, f32, Transform3D),
+    /// The gate before which the trunk was last swung.
+    rammtor: Option<u32>,
     schwung: f32,
 }
 impl Belagerung {
@@ -169,7 +171,7 @@ impl Belagerung {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Wehr");
         eltern.add_child(&wurzel);
-        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), ramme: None, wechsel: (0, 0., Transform3D::IDENTITY), schwung: 0. }
+        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), ramme: None, wechsel: (0, 0., Transform3D::IDENTITY), rammtor: None, schwung: 0. }
     }
     fn stelle(&mut self, form: u32, stoffe: &Stoffe, t: Transform3D, weit: f32) -> Gd<MeshInstance3D> {
         let mesh = self.formen.entry(form).or_insert_with(|| {
@@ -193,7 +195,7 @@ impl Belagerung {
     pub fn schwung(&self) -> f32 {
         self.schwung
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], rammtakt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], rammtakt: f32, dt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
             let hoch = (o - u).normalized();
@@ -263,8 +265,11 @@ impl Belagerung {
         }
         // The trunk: on a shoulder, in eight hands, or left lying.
         self.schwung = 0.;
-        let tor = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb).find_map(|b| b.tor).and_then(|t| welt.bau(t));
-        let Some(tor) = tor else {
+        let tor = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb).find_map(|b| b.tor);
+        // The band is gone, the trunk stays: somebody clears it away when nobody looks.
+        let gesehen = self.ramme.as_ref().is_some_and(|m| m.get_viewport().and_then(|v| v.get_camera_3d()).is_some_and(|k| k.is_position_in_frustum(m.get_position())));
+        self.rammtor = tor.or(self.rammtor.filter(|_| gesehen));
+        let Some(tor) = self.rammtor.and_then(|t| welt.bau(t)) else {
             if let Some(mut m) = self.ramme.take() {
                 m.queue_free();
             }
@@ -281,16 +286,44 @@ impl Belagerung {
             art = 2;
             t
         } else {
-            let o = tor.welt([0.1, s * 2.9]);
-            lage(o, welt.land.y(o) + 0.2, tor.dreh + PI * (s > 0.) as u8 as f32 + 0.12)
+            // It drops where it was let go, else it waits before the gate. Beside the fallen, never on them: it rolls to where there is room.
+            let vorn = tor.welt([0.1, s * 2.9]);
+            let ist = self.ramme.as_ref().map_or(lage(vorn, welt.land.y(vorn) + 0.2, tor.dreh + PI * (s > 0.) as u8 as f32 + 0.12), |m| m.get_transform());
+            let (o, z) = (ist.origin, ist.basis.col_c());
+            let (si, c) = z.x.atan2(z.z).sin_cos();
+            let nah = |p: [f32; 2]| regeln::abstand(p, [o.x, o.z]) < 9.;
+            let mut dinge: Vec<([f32; 2], f32)> = welt.land.baeume.iter().filter(|b| nah(b.ort) && b.gefaellt.is_none()).map(|b| (b.ort, 0.6)).collect();
+            for m in welt.leute.iter().filter(|m| m.tot.is_some() && nah(m.ort)) {
+                dinge.extend((0..8).map(|k| k as f32 * 0.25).map(|r| ([m.ort[0] - r * m.blick.sin(), m.ort[1] - r * m.blick.cos()], 0.62)));
+            }
+            let frei = |x: f32| {
+                dinge.iter().all(|&(p, r)| {
+                    let d = [p[0] - o.x, p[1] - o.z];
+                    (d[0] * si + d[1] * c).abs() > 2.3 + r || (d[0] * c - d[1] * si - x).abs() > r
+                })
+            };
+            let x = (0..19).map(|k| (k as f32 / 2.).ceil() * if k % 2 == 0 { -0.35 } else { 0.35 }).find(|&x| frei(x)).unwrap_or(0.);
+            let boden = |t: f32| {
+                let p = [o.x + x * c + t * si, o.z - x * si + t * c];
+                Vector3::new(p[0], welt.land.y(p) + 0.2, p[1])
+            };
+            let (h, v) = (boden(-1.8), boden(1.8));
+            let vor = (v - h).normalized();
+            let quer = Vector3::UP.cross(vor).normalized();
+            let ziel = Transform3D::new(Basis::from_cols(quer, vor.cross(quer), vor), (h + v) * 0.5);
+            let weit = ziel.origin.distance_to(o);
+            let tempo = if o.y - ziel.origin.y > 0.1 { 3.5 } else { 0.8 };
+            let t = ist.interpolate_with(&ziel, if weit > 0.01 { (dt * tempo / weit).min(1.) } else { 1. });
+            Transform3D::new(t.basis.orthonormalized(), t.origin)
         };
         match &mut self.ramme {
             Some(m) => {
                 // Lifted and laid down within half a second, never with a jump.
                 if self.wechsel.0 != art {
-                    self.wechsel = (art, 1., m.get_transform());
+                    // Let go, it falls by itself.
+                    self.wechsel = (art, (art > 0) as u8 as f32, m.get_transform());
                 }
-                self.wechsel.1 = (self.wechsel.1 - self.wurzel.get_process_delta_time() as f32 / 0.5).max(0.);
+                self.wechsel.1 = (self.wechsel.1 - dt / 0.5).max(0.);
                 let u = self.wechsel.1;
                 m.set_transform(if u > 0. { t.interpolate_with(&self.wechsel.2, u * u * (3. - 2. * u)) } else { t });
             }

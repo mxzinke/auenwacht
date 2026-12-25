@@ -34,7 +34,7 @@ pub struct Strasse {
     pub decke: Decke,
 }
 /// Where a way crosses a brook: stepping stones, boards, or an arch.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Bruecke {
     pub von: Ort,
     pub nach: Ort,
@@ -957,7 +957,10 @@ impl Welt {
     }
     /// The ground under the feet, with the bridges and the boards of the stage.
     pub fn boden_hoehe(&self, p: Ort) -> f32 {
-        let y = self.land.y(p) + self.bretter(p);
+        let mut y = self.land.y(p) + self.bretter(p);
+        if y < 0. && self.eis.dick > 0. && self.eisdicke(p) > 0. {
+            y = 0.012;
+        }
         self.bruecken.iter().filter_map(|b| b.hoehe(p)).fold(y, f32::max)
     }
 }

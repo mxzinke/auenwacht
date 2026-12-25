@@ -57,6 +57,8 @@ pub fn schlagzeit(seit: f32, anteil: f32, kontakt: f32) -> f32 {
 pub const HIEB: f32 = 1.5;
 /// Between the two of a pair: here the blades reach body and shield.
 const ABSTAND: f32 = 1.35;
+/// From one pair to everybody else: an arm's length.
+const LUFT: f32 = 1.3;
 /// Whose turn it is not.
 const WARTET: f32 = -9.;
 
@@ -333,6 +335,32 @@ impl Welt {
         let v = if vor(m) > -1.1 { 0.7 } else { -0.7 };
         (drin(a) || drin(b)).then_some([s * v, c * v])
     }
+    /// Which way a pair moves on so that no bench stands between the blades and nobody else in reach. None if it is fine here, or nowhere better.
+    fn kampfplatz(&self, i: usize, j: usize) -> Option<Ort> {
+        let (a, b) = (self.leute[i].ort, self.leute[j].ort);
+        if self.leute[i].hoch > 0. || self.leute[j].hoch > 0. {
+            return None;
+        }
+        let andere: Vec<Ort> =
+            self.leute.iter().enumerate().filter(|&(k, m)| k != i && k != j && m.id != 0 && m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && abstand(m.ort, a) < 7.).map(|x| x.1.ort).collect();
+        // The grid of the paths is too coarse for a bench: ask the thing itself.
+        let dinge: Vec<_> = self.bauten.iter().filter(|h| abstand(h.ort, a) < 45.).flat_map(|h| self.hof(h)).filter(|s| abstand(s.ort, a) < 8.).collect();
+        let passt = |v: Ort| {
+            let (a, b) = ([a[0] + v[0], a[1] + v[1]], [b[0] + v[0], b[1] + v[1]]);
+            [0., 0.33, 0.67, 1.].iter().all(|t| {
+                let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                self.karte.frei(p) && !dinge.iter().any(|s| s.drin(p, 0.45))
+            }) && andere.iter().all(|&o| abstand(a, o) > LUFT && abstand(b, o) > LUFT)
+        };
+        if passt([0.; 2]) {
+            return None;
+        }
+        (0..12 * 10).map(|k| ((k / 12 + 1) as f32 * 0.4, (k % 12) as f32 * 0.5236)).map(|(r, w)| ([r * w.sin(), r * w.cos()], r)).find(|&(v, _)| {
+            let p = |o: Ort| [o[0] + v[0], o[1] + v[1]];
+            passt(v) && self.schlagbahn(a, p(a)) && self.schlagbahn(b, p(b)) && self.schlagbahn(p(a), p(b))
+        })
+        .map(|(v, r)| [v[0] / r, v[1] / r])
+    }
     /// Whoever aims from the wall leans out between the points, a step before the walk.
     fn an_den_zinnen(&self, a: Ort) -> Ort {
         let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).filter(|b| b.art == Mauer) else { return a };
@@ -567,6 +595,18 @@ impl Welt {
                 if self.schlagbahn(p(a), p(b)) {
                     (self.leute[i].ort, self.leute[j].ort) = (p(a), p(b));
                     continue;
+                }
+            }
+            let v = self.kampfplatz(i, j);
+            if v.is_some() || (d - ABSTAND).abs() > 0.2 {
+                let v = v.unwrap_or_default();
+                for k in [i, j] {
+                    let m = &mut self.leute[k];
+                    m.ort = [m.ort[0] + v[0] * dt, m.ort[1] + v[1] * dt];
+                    // Nobody swings on the move, for a while at least.
+                    if (-0.25..0.).contains(&m.schlag) && m.seit < 4. {
+                        m.schlag = -0.25;
+                    }
                 }
             }
             if (d - ABSTAND).abs() < 0.01 {

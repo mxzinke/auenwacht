@@ -26,9 +26,9 @@ void vertex() {
         p=mod(p+flug*TIME-aug,b)+aug-b*.5;
         p.xz+=schneit*.28*vec2(sin(TIME+p.z),cos(TIME+p.x));
         float d=distance(CAMERA_POSITION_WORLD,p);
-        float r=mix(.0082+.004*k,.019+.009*k,schneit)*max(.28,d*.048);
-        p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.024,hoch*r*3.,schneit);
-        farbe=vec4(mix(vec3(.6,.81,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(.29,.75,schneit));
+        float r=mix(.0098+.005*k,.019+.009*k,schneit)*max(.28,d*.048);
+        p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.034,hoch*r*3.,schneit);
+        farbe=vec4(mix(vec3(.6,.81,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(.42,.80,schneit));
     } else if (art==1) {
         float t=fract(TIME*(.14+.07*k)+k);
         p.y+=(1.-t)*6.7*MODEL_MATRIX[0].x;

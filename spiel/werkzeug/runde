@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Fotorunde mit festen Ansichten (ansichten.txt), verglichen mit dem letzten guten Stand.
+  runde [WORT …]        macht alle Ansichten (oder die mit WORT im Namen), Bogen und Vergleich
+  runde gut [WORT …]    erklärt die letzte Runde zum guten Stand
+Auffälliges steht mit * da, ist im Bogen rot gerahmt und in NAME-anders.jpg gezeigt: gut | jetzt | wo."""
+import os, shutil, subprocess, sys, time
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+PY = Path.home() / ".cache/auenwacht-py/bin/python"
+try:
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+except ImportError:
+    if Path(sys.executable) != PY and PY.exists():
+        os.execv(PY, [str(PY), __file__, *sys.argv[1:]])
+    raise
+ABLAGE = Path(os.environ.get("RUNDE", Path.home() / ".cache/auenwacht-ablage/runde"))
+JETZT, GUT = ABLAGE / HIER.parent.parent.name, ABLAGE / "gut"
+FELD = 40  # Kantenlänge eines verglichenen Feldes, im Bild von 1440 x 900
+SCHWELLE = float(os.environ.get("SCHWELLE", 14))  # mittlerer Farbabstand eines Feldes, ab dem es auffällt
+
+
+def ansichten(worte):
+    for z in (HIER / "ansichten.txt").read_text().splitlines():
+        if z.strip() and not z.startswith("#"):
+            name, stand, befehle = (t.strip() for t in z.split("|"))
+            if not worte or any(w in name for w in worte):
+                yield name, stand, befehle
+
+
+def lies(p):
+    return Image.open(p).convert("RGB")
+
+
+def licht(b):
+    """Wie lichtmass.py: Helligkeit bei 2, 25, 50, 75 und 98 von 100, dazu die Sättigung."""
+    a = np.asarray(b.resize((480, 300)), float)
+    y = a @ [0.2126, 0.7152, 0.0722]
+    return [*np.percentile(y, [2, 25, 50, 75, 98]), 100 * ((a.max(2) - a.min(2)) / np.maximum(a.max(2), 1)).mean()]
+
+
+def felder(a, b):
+    """Farbabstand je Feld. Weichgezeichnet, damit Halme und Rauch nicht zählen."""
+    a, b = (np.asarray(x.filter(ImageFilter.GaussianBlur(3)), float) for x in (a, b))
+    d = np.abs(a - b).mean(2)
+    h, w = d.shape[0] // FELD * FELD, d.shape[1] // FELD * FELD
+    return d[:h, :w].reshape(h // FELD, FELD, w // FELD, FELD).mean((1, 3))
+
+
+def main(a):
+    if a[:1] == ["gut"]:
+        GUT.mkdir(parents=True, exist_ok=True)
+        n = [shutil.copy(JETZT / f"{x[0]}.png", GUT) for x in ansichten(a[1:]) if (JETZT / f"{x[0]}.png").exists()]
+        return print(f"{len(n)} Ansichten sind jetzt der gute Stand: {GUT}")
+    ab = time.time()
+    alle = list(ansichten(a))
+    if not alle:
+        sys.exit("keine Ansicht mit diesem Namen")
+    JETZT.mkdir(parents=True, exist_ok=True)
+    befehle = []
+    for name, stand, b in alle:
+        (JETZT / f"{name}.png").unlink(missing_ok=True)
+        befehle += [f"stand {stand}", "tempo 1", b, "raeder", f"foto {JETZT / name}.png"]
+    subprocess.run([str(HIER / "live"), ";".join(befehle)], stdout=open(JETZT / "log", "w"), stderr=subprocess.STDOUT)
+    fotos = time.time() - ab
+    print(f"{'Ansicht':16}{'p2':>5}{'p25':>5}{'p50':>5}{'p75':>5}{'p98':>5}{'Sätt':>5}   gegen den guten Stand")
+    kacheln, schlecht = [], 0
+    for name, *_ in alle:
+        p, g = JETZT / f"{name}.png", GUT / f"{name}.png"
+        if not p.exists():
+            print(f"* {name:14} kein Bild, siehe {JETZT / 'log'}")
+            schlecht += 1
+            continue
+        b = lies(p)
+        w = licht(b)
+        zeile, auffaellig, neu = "".join(f"{v:5.0f}" for v in w), False, "neu, noch kein guter Stand"
+        (JETZT / f"{name}-anders.jpg").unlink(missing_ok=True)
+        if g.exists() and lies(g).size == b.size:
+            alt = lies(g)
+            v = licht(alt)
+            # Der dunkelste und der hellste Wert schwanken schon durch Rauch und Leute.
+            weit = [abs(w[i] - v[i]) / (3 if i in (0, 4) else 1) for i in range(6)]
+            heller = max(range(6), key=weit.__getitem__)
+            f = felder(alt, b)
+            rot = np.argwhere(f > SCHWELLE)
+            auffaellig = len(rot) > 0.015 * f.size or weit[heller] > 1
+            neu = f"{len(rot):3} von {f.size} Feldern anders, stärkstes {f.max():.0f}, {['p2', 'p25', 'p50', 'p75', 'p98', 'Sättigung'][heller]} {w[heller] - v[heller]:+.1f}"
+            if auffaellig:
+                wo = b.copy()
+                d = ImageDraw.Draw(wo)
+                for y, x in rot:
+                    d.rectangle((x * FELD, y * FELD, x * FELD + FELD - 1, y * FELD + FELD - 1), outline=(255, 30, 30), width=2)
+                t = Image.new("RGB", (2160, 450))
+                for i, x in enumerate((alt, b, wo)):
+                    t.paste(x.resize((720, 450), Image.LANCZOS), (720 * i, 0))
+                t.save(JETZT / f"{name}-anders.jpg", quality=88)
+        schlecht += auffaellig
+        print(f"{'*' if auffaellig else ' '} {name:14}{zeile}   {neu}")
+        k = Image.new("RGB", (488, 322), (220, 30, 30) if auffaellig else (30, 30, 30))
+        k.paste(b.resize((480, 300), Image.LANCZOS), (4, 4))
+        ImageDraw.Draw(k).text((8, 306), name, fill=(255, 255, 255))
+        kacheln.append(k)
+    if kacheln:
+        n = 4
+        bogen = Image.new("RGB", (488 * min(n, len(kacheln)), 322 * -(-len(kacheln) // n)))
+        for i, k in enumerate(kacheln):
+            bogen.paste(k, (i % n * 488, i // n * 322))
+        bogen.save(JETZT / "bogen.jpg", quality=90)
+    print(f"{JETZT / 'bogen.jpg'}   {schlecht} auffällig, Bilder nach {fotos:.0f} s, alles nach {time.time() - ab:.0f} s")
+
+
+main(sys.argv[1:])

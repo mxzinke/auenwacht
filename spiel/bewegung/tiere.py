@@ -1,7 +1,7 @@
 """Animal skeletons, gaits and actions. Units are metres and seconds."""
 
 import json
-from math import cos, pi, sin, sqrt, tau
+from math import atan2, cos, pi, sin, sqrt, tau
 
 import numpy as np
 
@@ -13,57 +13,60 @@ from tierbau import Haltung, Tier
 from voegel import Flug, Vogel
 
 ARTEN = {
-    "hund": ("klein", dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2, fressen=3.41)),
-    "katze": ("klein", dict(sitzen=3.5, gehen=0.78, liegen=4.3, fressen=3.21)),
-    "schaf": ("hof", dict(grasen=4.5, gehen=1.08, stehen=4.1, geschoren_werden=3.47)),
-    "ochse": ("hof", dict(stehen=5.1, gehen=1.45, grasen=4.85)),
-    "schwein": ("hof", dict(stehen=3.41, gehen=0.89, wuehlen=2.86, grasen=3.3, fressen=3.76)),
-    "reh": ("wild", dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82)),
-    "huhn": ("", dict(stehen=2.7, picken=1.71, gehen=0.73, flattern=1.42)),
-    "kraehe": ("", dict(sitzen=3.14, picken=2.21, auffliegen=1.15, fliegen=0.57)),
+    "hund": dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2, fressen=3.41),
+    "katze": dict(sitzen=3.5, gehen=0.78, liegen=4.3, fressen=3.21),
+    "schaf": dict(grasen=4.5, gehen=1.08, stehen=4.1, geschoren_werden=3.47),
+    "ochse": dict(stehen=5.1, gehen=1.45, grasen=4.85),
+    "schwein": dict(stehen=3.41, gehen=0.89, wuehlen=2.86, grasen=3.3, fressen=3.76),
+    "reh": dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82),
+    "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, flattern=1.42),
+    "kraehe": dict(sitzen=3.14, picken=2.21, auffliegen=1.15, fliegen=0.57),
 }
+
+# How steeply the muzzle points down while they eat.
+SCHNAUZE = dict(hund=0.98, katze=0.80, schaf=1.15, ochse=1.10, schwein=0.72, reh=1.18)
 
 
 class Vierbeiner(Tier):
     def __init__(self, d, art, vorlage):
-        self.daten = {k[len(art) + 1 :]: vorlage[k] for k in vorlage if k.startswith(art + "_")}
-        if art == "ochse":
-            x, y, z = self.daten["p"].T
-            bauch = (np.abs(x) < 0.135) & (z > -0.642) & (z < -0.277) & (y > 0.38) & (y < 0.601)
-            y[bauch] = np.maximum(y[bauch], 0.552 + 0.017 * (z[bauch] + 0.305))
-        super().__init__(d, art, ARTEN[art][0], *[self.daten[k] for k in ("ort", "namen", "vater")])
+        super().__init__(d, art, vorlage)
         self.h = self.ort[14, 1]
-        self.bogen = 0
-        self.tief = 0
+        # Grazing: the trunk pitches down only as far as neck and muzzle do not reach the ground alone.
+        self.hals = self.kopf = self.sink = 0.0
+        self.probe = False
+        self.duck = {}
         if "nase" in self.daten:
+            v = self.daten["nase"] - self.ort[7]
+            u = self.ort[7] - self.ort[5]
+            self.kopf = SCHNAUZE[art] + atan2(v[1], v[2])
+            weit = 1.36 + atan2(u[1], u[2])
+            self.probe = True
+            boden = (0.10 if art == "schwein" else 0.045) * self.h
 
             def hoehe(x):
-                p = self.ort[4] - 0.164 * self.h * Y
-                for i, w in [(5, 0), (6, 0.65), (7, 0.90), (8, 1)]:
-                    p += rx(0.3 + x * w) @ (self.lokal[i] if i < 8 else self.daten["nase"] - self.ort[7])
-                return p[1]
+                self.hals = x
+                return Gang(self, "grasen", 0.5).nase()[1]
 
-            lo = 0
-            hi = min(np.arange(0, 2.4, 0.04), key=hoehe)
+            for self.sink in np.arange(0.02, 0.6, 0.02) * self.h:
+                if hoehe(weit) < boden:
+                    break
+            lo, hi = 0.0, weit
             for i in range(15):
                 mitte = (lo + hi) * 0.5
-                if hoehe(mitte) > 0.072 * self.h:
-                    lo = mitte
-                else:
-                    hi = mitte
-            self.bogen = hi
-            self.tief = max(0.0, hoehe(hi) - 0.064 * self.h)
-
-    def netz(self, stufe):
-        d = self.daten
-        ids, index = np.unique(d[str(stufe)].ravel(), return_inverse=True)
-        uv = d["uv"][ids] / 65535
-        uv[:, 1] = 1 - uv[:, 1]
-        n = d["n"][ids].astype(float)
-        n /= np.maximum(1, np.linalg.norm(n, axis=1, keepdims=True))
-        w = d["w"][ids].astype(float)
-        w /= w.sum(axis=1, keepdims=True)
-        return index, dict(POSITION=d["p"][ids], NORMAL=n, TEXCOORD_0=uv, JOINTS_0=d["j"][ids], WEIGHTS_0=w)
+                lo, hi = (mitte, hi) if hoehe(mitte) > boden else (lo, mitte)
+            self.hals = hi
+            self.probe = False
+        # The trunk sinks into a gait just as far as the legs need to stay in their joints.
+        for name in ("gehen", "rennen", "fliehen"):
+            if name in ARTEN[art]:
+                lo, hi = 0.0, 0.3
+                for i in range(9):
+                    self.duck[name] = (lo + hi) * 0.5
+                    if max(Gang(self, name, u).fehlt for u in zeitpunkte(art, name, ARTEN[art][name]) / ARTEN[art][name]) > 0.0002:
+                        lo = self.duck[name]
+                    else:
+                        hi = self.duck[name]
+                self.duck[name] = hi
 
     def weg(self, name):
         return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "rennen": 3.35, "fliehen": 2.85}.get(
@@ -76,6 +79,7 @@ class Gang(Haltung):
         super().__init__(f)
         a = tau * u
         h = f.h
+        self.fehlt = 0.0
         weg = f.weg(name)
         schnell = name in ("rennen", "fliehen")
         sitzt = name == "sitzen"
@@ -89,6 +93,8 @@ class Gang(Haltung):
         if name=="fressen":
             weide = senken*(.944+.023*sin(5*a)-.074*max(0,sin(2*a+.63))**6)
             if f.art=="schwein": weide*=.684
+        if f.probe:
+            senken = weide = 1.0
         ruhen = sin(pi * u) ** 2 if liegt else 0.0
         atem = sin(a + 0.28 * sin(a))
         ruf = (
@@ -102,15 +108,17 @@ class Gang(Haltung):
         if weg:
             senk += h * (-0.065 * sin(a) if schnell else 0.019 * cos(2 * a - 0.52))
             neig += 0.118 * sin(a + 1.02) if schnell else 0.018 * sin(2 * a)
-        if name == "fliehen":
-            senk += h * 0.104
+        senk += h * f.duck.get(name, 0)
         if liegt or sitzt:
             neig -= (0.049 if sitzt else 0.029) * atem
+        # The withers sink as the trunk turns about the haunches.
+        beuge = f.sink * weide / abs(f.ort[4, 2] - f.ort[14, 2])
+        senk += beuge * abs(f.ort[14, 2])
         self.p[0] = -senk * Y
         if weg:
             self.p[0, 0] = 0.025 * h * sin(a - 0.37)
 
-        self.fk(1, rx(neig) @ rz(0.027 * sin(a) if weg else 0))
+        self.fk(1, rx(neig + beuge) @ rz(0.027 * sin(a) if weg else 0))
         if sitzt:
             self.p[1] = f.ort[14] * [0, 0.316, 1] + 0.05 * h * Z - self.r[1] @ (f.ort[14] - f.ort[1])
             self.p[1, 0] = 0
@@ -121,13 +129,10 @@ class Gang(Haltung):
             self.p[2] -= 0.057 * h * Y
         if liegt and katze:
             self.p[2] += 0.18 * h * Z
-        self.p[2] -= f.tief * weide * 0.144 * Y
         self.fk(3, rx((flex + bogen) * 0.4))
-        self.p[3] -= f.tief * weide * 0.32 * Y
-        self.fk(4, rx((flex + bogen) * 0.6 + 0.3 * weide))
+        self.fk(4, rx((flex + bogen) * 0.6 ))
         if not weg:
             self.p[4, 1] += h * (0.014 if liegt else 0.009) * atem * (1 - senken)
-        self.p[4] -= (0.133 * h + 0.18 * f.tief) * weide * Y
         blick = (0.036 if weg else 0.21) * sin(a + 0.29) + 0.133 * sin(2 * a) * hebt
         nick = 0.018 * sin(2 * a) - 0.41 * ruf - 0.31 * hebt + (0.78 - bogen) * 0.95 * sitzt - 0.12 * liegt
         if liegt:
@@ -146,9 +151,11 @@ class Gang(Haltung):
             nick += 0.06 * sin(2 * a) + (0.106 if f.art in ("hund", "ochse") else -0.038)
         if schnell and f.art == "reh":
             nick -= 0.171
-        for i, q, s in [(5, 0.65, 0.5), (6, 0.25, 0.3), (7, 0.10, 0.2)]:
-            self.fk(i, ry(s * blick) @ rx(q * weide * f.bogen + s * nick))
-            self.p[i] -= (0.01 * h + 0.164 * f.tief) * weide * Y
+        if f.probe:
+            nick = blick = 0
+        for i, q, s in [(5, 0.70 * f.hals, 0.5), (6, 0.30 * f.hals, 0.3), (7, f.kopf - f.hals, 0.2)]:
+            # The body has turned already.
+            self.fk(i, ry(s * blick) @ rx(q * weide + s * nick - (beuge if i == 5 else 0)))
         self.fk(8, rx(0.453 * ruf + 0.082 * weide * max(0, sin(6 * a))))
         for i, s in [(9, 1), (10, -1)]:
             zuck = 0.29 * max(0, sin(a + s)) ** 16
@@ -172,7 +179,7 @@ class Gang(Haltung):
                     wackel *= 0.48
                 self.fk(
                     i,
-                    rx((0.83 if i == 11 else 0.12) * schnell + 0.07 * sin(a))
+                    rx(((-0.62 if f.art == "hund" else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + 0.07 * sin(a))
                     @ ry(wackel)
                     @ rz(wackel * 0.38),
                 )
@@ -185,13 +192,14 @@ class Gang(Haltung):
             hub = sin(pi * q) ** 1.39 * (1 + 0.149 * cos(pi * q)) if weg else 0
             dz = weg * (stand * 0.5 - t + weich(q))
             if vorn:
-                self.fk(i - 1, rx(-0.305 * dz / h))
+                self.fk(i - 1, rx((-0.40 if schnell else -0.66) * dz / h))
                 if grast:
                     self.r[i - 1] = rx(-0.11 * weide)
-                    self.p[i - 1, 1] += (f.ort[i - 1, 1] - 0.099 * h * weide - self.p[i - 1, 1]) * senken
+                    # The trunk hangs between the shoulder blades.
+                    self.p[i - 1, 1] += 0.25 * f.sink * weide
             self.fk(i)
-            ziel = f.ort[i + 3] + dz * Z + (0.32 if schnell else 0.135) * hub * h * Y
-            knick = (1.02 if vorn else -0.56) * hub - 0.39 * dz / h
+            ziel = f.ort[i + 3] + dz * Z + (0.32 if schnell else 0.105 if f.art in ("ochse", "schwein") else 0.135) * hub * h * Y
+            knick = (1.02 if vorn else -0.56) * hub * (0.72 if f.art in ("ochse", "schwein", "schaf") else 1) - 0.39 * dz / h
             if name == "fliehen" and vorn:
                 knick -= 0.37 * dz / h
             zehe = (0.544 if vorn else 0.46) * hub * (1 + 0.76 * cos(pi * q))
@@ -213,9 +221,24 @@ class Gang(Haltung):
                 if not vorn:
                     ziel[0] *= 1.53
                 knick, zehe = (-1.14, 0.09) if vorn and katze else (-1.12 if katze else -1.218, 0.114)
+            if weg:
+                # A leg at its limit rolls over the toe first, as the heel lifts.
+                weit = 0.9985 * (norm(f.lokal[i + 1]) + norm(f.lokal[i + 2]))
+                offen = lambda e: norm(ziel - rx(knick + e) @ f.lokal[i + 3] - self.p[i]) - weit
+                if offen(0) > 0:
+                    s = 1 if offen(0.02) < offen(-0.02) else -1
+                    lo, hi = 0.0, min(np.arange(0, 0.63, 0.04), key=lambda e: max(offen(s * e), 0)) * s
+                    for _ in range(18 if offen(hi) <= 0 else 0):
+                        e = (lo + hi) * 0.5
+                        lo, hi = (e, hi) if offen(e) > 0 else (lo, e)
+                    self.fehlt = max(self.fehlt, offen(hi))
+                    knick += hi
             self.bein(i, ziel - rx(knick) @ f.lokal[i + 3], (-1 if vorn else 1) * (Z - 0.16 * Y))
             self.r[i + 2] = rx(knick)
             self.fk(i + 3, rx(zehe - knick))
+
+    def nase(self):
+        return self.p[7] + self.r[7] @ (self.f.daten["nase"] - self.f.ort[7])
 
 
 def zeitpunkte(art, name, dauer):
@@ -239,8 +262,11 @@ def tiere():
     clips = {}
     figuren = {}
     with np.load(VORLAGE / "tiere.npz") as quelle:
-        for art, (gruppe, namen) in ARTEN.items():
-            f = Vierbeiner(d, art, quelle) if gruppe else Vogel(d, art)
+        for art, namen in ARTEN.items():
+            if art + "_ort" not in quelle:
+                continue
+            vogel = art in ("huhn", "kraehe")
+            f = (Vogel if vogel else Vierbeiner)(d, art, quelle)
             figuren[art] = f
             if art == "kraehe":
                 for vorher, nachher in [("sitzen", "auffliegen"), ("auffliegen", "fliegen")]:
@@ -248,7 +274,7 @@ def tiere():
                     assert np.allclose(a.p, b.p) and np.allclose(a.r, b.r)
             for name, dauer in namen.items():
                 zeiten = zeitpunkte(art, name, dauer)
-                bilder = [(Gang if gruppe else Flug)(f, name, t / dauer) for t in zeiten]
+                bilder = [(Flug if vogel else Gang)(f, name, t / dauer) for t in zeiten]
                 schleife = name != "auffliegen"
                 animation(d, f, name, zeiten, bilder, range(len(f.ort)))
                 clips[art + "_" + name] = dict(
@@ -262,7 +288,8 @@ def tiere():
                     ort=[0, 0, 0],
                     drehung=[0, 0, 0, 1],
                 )
-    clips["ochse_gehen"].update(geraet="joch", hand="schulter", knochen="ochse_neck1", ort=[0, 0.234, 0.019])
+    if "ochse_gehen" in clips:
+        clips["ochse_gehen"].update(geraet="joch", hand="schulter", knochen="ochse_neck1", ort=[0, 0.341, 0.062])
     d.schreiben("tiere.glb", lambda pfad: pruefen(pfad, clips, figuren))
     (ZIEL / "tiere.json").write_text(
         json.dumps(
@@ -270,3 +297,7 @@ def tiere():
         )
         + "\n"
     )
+
+
+if __name__ == "__main__":
+    tiere()

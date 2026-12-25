@@ -144,9 +144,10 @@ fn steg(w: &mut Werk, bau: &mut Bau) {
     for r in [-1., 1.] {
         for i in 0..4 {
             let p = V(a * r, 0., (t - 0.39) * (i as f32 / 3. - 0.5));
-            let h = if i == 1 || i == 2 { 1.05 } else { 0.7 };
+            // The first pair carries the planks where they meet the bank and stays under them.
+            let h = [0.24, 1.05, 1.05, 0.7][i as usize];
             w.rund(0.038 + 0.029 * i as f32, Balken, EICHE, p - Y * 0.8, p + Y * h, 0.145);
-            if w.nah {
+            if w.nah && i > 0 {
                 for j in 0..3 {
                     let q = p + Y * (h - 0.2 + 0.037 * j as f32);
                     w.rund(0.939, Tuch, HOLZ, q, q + Y * 0.028, 0.155);

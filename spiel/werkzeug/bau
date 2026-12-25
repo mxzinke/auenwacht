@@ -1,0 +1,16 @@
+#!/bin/bash
+# Baut das Spiel dieses Zweiges zum Ausprobieren:  bau [check]     (stellt sich an, Fehler stehen da, sonst die Zeit)
+hier=$(cd "$(dirname "$0")" && pwd); cd "$hier/.." || exit 1
+exec 8>&2
+export PATH=$HOME/.cargo/bin:$PATH
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-ziel/$(basename "$(git rev-parse --show-toplevel)")}
+was=build; [ "$1" = check ] && was=check
+seit=$(date +%s); T=$(mktemp)
+"$hier/saat" schnell
+SAG=8 "$hier/dran" bau cargo $was -j"${KERNE:-4}" --profile schnell -p bild --message-format short > $T 2>&1; gut=$?
+grep -E "error|panicked" $T | head -40; rm -f $T
+[ $gut = 0 ] || exit $gut
+if [ $was = build ]; then
+  mkdir -p godot/bin; cp "$CARGO_TARGET_DIR/schnell/libbild.so" godot/bin/neu.so && mv godot/bin/neu.so godot/bin/libauenwacht.so
+fi
+echo "$was gut nach $(($(date +%s) - seit)) s"

@@ -1,0 +1,12 @@
+# Länger als 7 s (24.12., Last 20, siehe proben zeiten). Der Schnelldurchlauf lässt sie weg, proben voll nicht.
+wochenmarkt::am_markttag_wird_gekauft_geschaut_und_geredet 114 s
+dorf::vom_ersten_stamm_zum_ersten_brot 32 s
+vorfall::jede_geschichte_geht_zu_ende 22 s
+mauer::eine_mauer_lohnt_sich 13 s
+dorf::nichts_wird_gezaubert 11 s
+begegnen::am_markt_liegt_die_ware_wo_man_sie_ablegt 10 s
+gefahr::drei_betriebe_und_dann_nur_ducken 10 s
+plaetze::ein_jahr_unterwegs 10 s
+nacht::keine_nacht_ohne_anlass 8 s
+meister::wer_fragt_bekommt_die_stelle 8 s
+dorf::im_steingrund_ist_auch_die_zweite_ader_erreichbar 7 s

@@ -1,0 +1,332 @@
+//! A game that stays open for whoever builds it. Only in the quick build (cfg werkzeug), only with --live SOCKET.
+//! The socket is a file of this user, no port. One connection brings one batch of orders, a line each: those of
+//! spur.rs and lib.rs, and these:
+//!   stand FILE         another village, without a new start; the same one again is there at once
+//!   foto FILE          waits until nothing is built or drawn beside the game any more, then the picture
+//!   ruhe [PICTURES]    the same without the picture
+//!   sicht X Z TURN DISTANCE TILT   like blick, but the camera has come to rest at once
+//!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
+//!   merke FILE         village, camera and speed, to go on after a new start
+//!   nachladen PATH     a changed picture or shape, takes effect with neu
+//!   frisch             changed shaders (happens before every batch as well)
+//!   raeder             turns sails and wheels back to where they began, for pictures that are compared
+//!   neu                builds the picture anew, with changed pictures and shapes
+//!   suche SECONDS      looks for faults while time passes: bodies in walls, carts and fences, jumps, sliding feet;
+//!                      suche SECONDS regeln: without the picture, a day in seconds
+//! Between two batches the world stands still and costs nothing. Whatever is not looked at is not drawn.
+use crate::*;
+#[path = "../../regeln/pruefer.rs"]
+mod pruefer;
+use std::io::{Read, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::time::{Duration, Instant, SystemTime};
+
+/// Pictures drawn before one is kept: the sky lights the shade over several of them.
+const VORLAUF: i32 = 10;
+/// Whoever is forgotten goes home after a while.
+const FEIERABEND: Duration = Duration::from_secs(40 * 60);
+
+pub struct Live {
+    ohr: UnixListener,
+    wer: Option<UnixStream>,
+    gelesen: SystemTime,
+    seit: Instant,
+    foto: Option<Foto>,
+    halt: Vec<Gd<Resource>>,
+    /// The file the village came from.
+    stand: String,
+    suche: Option<Suche>,
+}
+/// Two pairs of eyes, one for the rules and one for feet and hands in the picture.
+struct Suche {
+    regeln: pruefer::Pruefer,
+    bild: beobachten::Beobachter,
+    noch: f32,
+    zeit: f64,
+    sekunde: f32,
+}
+/// A picture on its way: where to, how many are still to be drawn, the speed of time before.
+struct Foto {
+    wohin: String,
+    noch: i32,
+    tempo: f32,
+    /// Rounds of waiting for what is built beside the game.
+    gewartet: u32,
+}
+impl Live {
+    pub fn neu(wo: &str) -> Option<Self> {
+        let _ = std::fs::remove_file(wo);
+        let ohr = UnixListener::bind(wo).map_err(|e| godot_error!("live: {e}")).ok()?;
+        ohr.set_nonblocking(true).ok()?;
+        // Large things stay in memory, or every other village would read them from the disk again.
+        let halt = ["leute/leute.glb", "leute/tiere.glb", "leute/geraete.glb", "leute/waren.glb"].iter().filter_map(|p| formen::lade::<Resource>(&format!("res://{p}"))).collect();
+        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None })
+    }
+    /// Waits for the next batch. The whole game sleeps meanwhile.
+    fn hoere(&mut self) -> Option<String> {
+        let seit = Instant::now();
+        while seit.elapsed() < FEIERABEND {
+            if let Ok((mut s, _)) = self.ohr.accept() {
+                let mut t = String::new();
+                let _ = s.set_nonblocking(false);
+                let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
+                if s.read_to_string(&mut t).is_ok() {
+                    (self.wer, self.seit) = (Some(s), Instant::now());
+                    return Some(t);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        None
+    }
+}
+/// Every text file of the shaders.
+fn schattierer() -> Vec<String> {
+    ["shader", "natur"]
+        .iter()
+        .flat_map(|o| DirAccess::get_files_at(&format!("res://{o}")).as_slice().iter().map(|n| format!("res://{o}/{n}")).collect::<Vec<_>>())
+        .filter(|n| n.ends_with(".gdshader") || n.ends_with(".gdshaderinc"))
+        .collect()
+}
+fn zeichnen(an: bool) {
+    RenderingServer::singleton().set_render_loop_enabled(an);
+}
+impl Spiel {
+    /// Before every picture: is the last batch done, is there a new one?
+    pub(crate) fn live_weiter(&mut self) {
+        let Some(mut l) = self.live.take() else { return };
+        let offen = l.foto.is_some() || l.suche.is_some() || self.beobachter.is_some() || self.fahrt.is_some() || self.spur.as_ref().is_some_and(|s| !s.zeilen.is_empty() || !s.ereignisse.is_empty() || s.warte > 1);
+        if offen {
+            self.live = Some(l);
+            return;
+        }
+        if let Some(mut s) = l.wer.take() {
+            godot_print!("LIVE fertig nach {:.1} s", l.seit.elapsed().as_secs_f32());
+            let _ = s.write_all(b"fertig\n");
+        }
+        zeichnen(false);
+        match l.hoere() {
+            Some(t) => {
+                self.live_frisch(&mut l);
+                if let Some(s) = &mut self.spur {
+                    s.warte = 0;
+                    s.zeilen = t.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|l| !l.is_empty() && !l[0].starts_with('#')).collect();
+                }
+            }
+            None => self.base().get_tree().quit(),
+        }
+        self.live = Some(l);
+    }
+    /// Changed shaders take effect at once, an included file in all that use it.
+    fn live_frisch(&mut self, l: &mut Live) {
+        let jetzt = SystemTime::now();
+        for p in schattierer() {
+            let echt = ProjectSettings::singleton().globalize_path(&p).to_string();
+            if std::fs::metadata(&echt).and_then(|m| m.modified()).is_ok_and(|m| m > l.gelesen) {
+                let Ok(text) = std::fs::read_to_string(&echt) else { continue };
+                if let Ok(mut s) = try_load::<Shader>(&p) {
+                    s.set_code(&text);
+                } else if let Ok(mut s) = try_load::<ShaderInclude>(&p) {
+                    s.set_code(&text);
+                }
+                godot_print!("SPUR frisch {p}");
+            }
+        }
+        l.gelesen = jetzt;
+    }
+    fn live_ruht(&self) -> bool {
+        let Some(t) = &self.teile else { return true };
+        t.natur.ruht() && t.haeuser.ruht(t.natur.wetter().schnee > 0.)
+    }
+    /// The camera settles without anybody watching.
+    fn live_kamera(&mut self) {
+        if let Some(t) = &mut self.teile {
+            (t.kamera.ist, t.kamera.flug) = (t.kamera.soll, 0.);
+            for _ in 0..40 {
+                t.kamera.zeige(&self.welt, 0.1, None, |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
+            }
+        }
+    }
+    /// One order. False if it is none of ours. Also called while a picture is on its way, with no order.
+    pub(crate) fn live_befehl(&mut self, z: &[String]) -> bool {
+        if self.live.is_none() {
+            return false;
+        }
+        let zahl = |i: usize| z.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
+        let rest = z[1..].join(" ");
+        let json = |w: Result<serde_json::Value, serde_json::Error>| godot_print!("SPUR {}", w.map_or_else(|e| e.to_string(), |w| w.to_string()));
+        match z[0].as_str() {
+            "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
+                Ok(w) => {
+                    self.welt = w;
+                    // The same village once more: every house and tree is there already, only people and goods go back.
+                    let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest);
+                    if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
+                        t.tafel.vergiss(&self.welt);
+                        t.tafel.vogt_sagt = None;
+                        t.tafel.wurzel.set_modulate(Color::WHITE);
+                        t.kamera.unterdach = false;
+                        (self.gemeldet, self.sicherung, self.gemahnt) = (self.welt.gemeldet, self.welt.tag(), String::new());
+                        (self.wahl, self.modus, self.rest, self.gruppe) = (Wahl::Nichts, Modus::Schau, 0., None);
+                    } else {
+                        self.buehne();
+                    }
+                    self.live.iter_mut().for_each(|l| l.stand = rest.clone());
+                    (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
+                }
+                Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
+            },
+            "neu" => {
+                let blick = self.teile.as_ref().map(|t| t.kamera.soll);
+                formen::FERTIG.with(|f| f.borrow_mut().take());
+                self.buehne();
+                if let (Some(t), Some(b)) = (&mut self.teile, blick) {
+                    t.kamera.soll = b;
+                }
+                self.live_kamera();
+            }
+            // Everything a game needs to go on where it was, for a new start with a new library.
+            "merke" => {
+                let Some(t) = &self.teile else { return true };
+                let b = t.kamera.soll;
+                let ohne = if t.tafel.wurzel.get_modulate().a < 0.5 { "ohne\n" } else { "" };
+                let sicht = format!("{ohne}tempo {}\nsicht {} {} {} {} {}\n", self.tempo, b.x, b.z, b.dreh.to_degrees(), b.weit, b.neig);
+                let gut = std::fs::write(&rest, self.welt.speichern()).and_then(|_| std::fs::write(std::path::Path::new(&rest).with_extension("sicht"), sicht));
+                gut.unwrap_or_else(|e| godot_print!("SPUR ERROR merke {rest}: {e}"));
+            }
+            "nachladen" => {
+                let r = ResourceLoader::singleton().load_ex(&rest).cache_mode(resource_loader::CacheMode::REPLACE_DEEP).done();
+                godot_print!("SPUR nachgeladen {rest} {}", if r.is_some() { "gut" } else { "ERROR" });
+                // Godot keeps what nobody holds only for a moment.
+                self.live.iter_mut().for_each(|l| l.halt.extend(r.clone()));
+            }
+            "sicht" => {
+                if let Some(t) = &mut self.teile {
+                    t.kamera.soll = kamera::Blick { x: zahl(1), z: zahl(2), dreh: zahl(3).to_radians(), weit: zahl(4), neig: zahl(5) };
+                }
+                self.live_kamera();
+            }
+            "foto" | "bild" | "ruhe" => {
+                let n = if z[0] == "ruhe" && zahl(1) > 0. { zahl(1) as i32 } else { VORLAUF };
+                let wohin = if z[0] == "ruhe" { String::new() } else { rest };
+                self.live_kamera();
+                if let Some(l) = &mut self.live {
+                    l.foto = Some(Foto { wohin, noch: n, tempo: self.tempo, gewartet: 0 });
+                }
+                self.tempo = 0.;
+            }
+            // With the rules alone a whole day takes seconds.
+            "suche" if z.get(2).is_some_and(|w| w == "regeln") => {
+                let mut p = pruefer::Pruefer::default();
+                for _ in 0..(zahl(1) / SCHRITT) as usize {
+                    self.welt.schritt();
+                    p.schritt(&self.welt);
+                }
+                p.bericht().lines().for_each(|z| godot_print!("SPUR {z}"));
+                godot_print!("SPUR {} Personensekunden draußen", p.sekunden);
+            }
+            "suche" => {
+                if let Some(l) = &mut self.live {
+                    l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), zeit: self.welt.zeit, sekunde: 0. });
+                }
+            }
+            "raeder" => self.teile.iter_mut().for_each(|t| t.haeuser.raeder_zurueck()),
+            "zeichne" => zeichnen(zahl(1) > 0.),
+            "mensch" => json(self.wen(&z[1]).and_then(|i| self.welt.wer(i)).map_or(Ok(serde_json::json!("niemand")), serde_json::to_value)),
+            "bau" => {
+                let gleich = |b: &&regeln::Bau| z[1].parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == z[1];
+                self.welt.bauten.iter().filter(gleich).for_each(|b| json(serde_json::to_value(b)));
+            }
+            "lager" => {
+                let da = self.welt.alles();
+                godot_print!("SPUR {} | Bilanz {:?}", Ware::ALLE.iter().map(|w| format!("{} {}", w.name(), da[*w as usize])).collect::<Vec<_>>().join(", "), self.welt.bilanz());
+            }
+            "zeit" => godot_print!("SPUR Tag {} {:.2} Uhr, Jahreszeit {:.2}, {} Leute, {} Bauten", self.welt.tag(), self.welt.stunde(), self.welt.jahresgang(), self.welt.dorf().count(), self.welt.bauten.len()),
+            "frisch" => {}
+            _ => return false,
+        }
+        true
+    }
+    /// One picture further in the search for faults. True as long as it goes on.
+    pub(crate) fn live_suche(&mut self, dt: f32) -> bool {
+        let Some(mut s) = self.live.as_mut().and_then(|l| l.suche.take()) else { return false };
+        let Some(t) = &self.teile else { return false };
+        let w = &self.welt;
+        s.bild.messen(w, &t.leute, dt);
+        if w.zeit != s.zeit {
+            s.zeit = w.zeit;
+            s.regeln.schritt(w);
+        }
+        s.noch -= dt;
+        s.sekunde += dt;
+        if s.sekunde > 1. {
+            s.sekunde = 0.;
+            let mauer = |o: Ort, heim: u32| w.bauten.iter().find(|b| b.id != heim && b.fertig() && !b.art.offen() && !b.art.reihe() && b.drin(o, -0.15));
+            for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch == 0. && !Welt::oben(m) && m.bahre.is_none()) {
+                // Bridges, stairs and work on a roof or a tree lift people for good reason: only the plain ways count.
+                let geht = matches!(m.haltung, regeln::Haltung::Gehen | regeln::Haltung::Rennen | regeln::Haltung::Stehen);
+                let Some(p) = t.leute.ort(m.id).filter(|_| geht) else { continue };
+                let hoch = p.y - w.land.y([p.x, p.z]).max(0.);
+                if !(-0.25..0.45).contains(&hoch) {
+                    s.regeln.merke(if hoch > 0. { "schwebt" } else { "versinkt" }, format!("{:?}", m.haltung), format!("{hoch:+.2} m {} {} {:.1?}", m.id, m.name, m.ort));
+                }
+            }
+            for (name, heim, o, y, sichtbar) in t.tiere.lagen().filter(|t| t.4) {
+                let _ = sichtbar;
+                if let Some(b) = mauer(o, heim) {
+                    s.regeln.merke("Tier in der Wand", format!("{name} {}", b.art.name()), format!("{o:.1?}"));
+                }
+                let hoch = y - w.land.y(o).max(0.);
+                if name != "kraehe" && !(-0.3..0.5).contains(&hoch) {
+                    s.regeln.merke("Tier schwebt oder versinkt", name.into(), format!("{hoch:+.2} m {o:.1?}"));
+                }
+                if let Some(m) = w.leute.iter().find(|m| m.drin.is_none() && name != "huhn" && name != "kraehe" && abstand(m.ort, o) < 0.3) {
+                    s.regeln.merke("Leib im Tier", format!("{name} / {:?}", m.haltung), format!("{} {} {o:.1?}", m.id, m.name));
+                }
+            }
+        }
+        if s.noch > 0. {
+            if let Some(l) = &mut self.live {
+                l.suche = Some(s);
+            }
+            return true;
+        }
+        for z in s.regeln.bericht().lines() {
+            godot_print!("SPUR {z}");
+        }
+        s.bild.bericht();
+        true
+    }
+    /// A picture on its way. True as long as no other order may begin.
+    pub(crate) fn live_foto(&mut self) -> bool {
+        let ruht = self.live_ruht();
+        let Some(l) = &mut self.live else { return false };
+        let Some(f) = &mut l.foto else { return false };
+        f.gewartet += 1;
+        if f.gewartet < 3 || !ruht && f.gewartet < 4000 {
+            // Threads need a moment, the loop does not.
+            std::thread::sleep(Duration::from_millis(4));
+            return true;
+        }
+        // From here on it only counts pictures, whatever else begins. The new roofs are in the way of the camera.
+        if std::mem::replace(&mut f.gewartet, 4000) < 4000 {
+            self.live_kamera();
+            return true;
+        }
+        zeichnen(true);
+        f.noch -= 1;
+        if f.noch >= 0 {
+            return true;
+        }
+        let (wohin, tempo) = (std::mem::take(&mut f.wohin), f.tempo);
+        l.foto = None;
+        self.tempo = tempo;
+        zeichnen(false);
+        if !wohin.is_empty() {
+            let bild = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image());
+            let gut = bild.is_some_and(|b| b.save_png(&wohin) == godot::global::Error::OK);
+            godot_print!("SPUR foto {wohin} {}", if gut { "gut" } else { "ERROR nicht geschrieben" });
+        }
+        true
+    }
+}

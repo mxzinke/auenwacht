@@ -59,6 +59,8 @@ pub enum Blatt {
     /// How well this machine draws the village.
     Messung,
     Titel,
+    /// Nobody lives here any more.
+    Ende,
 }
 impl Blatt {
     /// Sheets that open from the title as well.
@@ -204,6 +206,7 @@ pub fn lagebild(l: Lage) -> Option<&'static str> {
         Lage::Voll => "voll",
         Lage::Genug => "genug",
         Lage::KeinBaum => "keinbaum",
+        Lage::Roden => "bau",
         Lage::Winterruhe => "feierabend",
         Lage::Waechst | Lage::Ruht | Lage::Bewohnt => return None,
     })
@@ -769,6 +772,7 @@ pub struct Tafel {
     rolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
     /// The same for the sheet in the middle.
     blattrolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
+    nachzug: Option<Nachzug>,
     /// Of the side panel and the sheet: what lies open, how far it was read, for how many pictures to go back there.
     lesestand: [(u64, i32, u8); 2],
 }
@@ -902,6 +906,7 @@ impl Tafel {
             ruf: None,
             rolle: None,
             blattrolle: None,
+            nachzug: None,
             lesestand: [(0, 0, 0); 2],
         };
         tafel.boegen_neu();
@@ -920,7 +925,9 @@ impl Tafel {
         self.wurzel.add_child(&r);
         r.reset_size();
         let (g, k) = (self.wurzel.get_size(), r.get_size());
-        r.set_position(Vector2::new((wo.x + 18.).min(g.x - k.x - 8.), (wo.y - k.y - 6.).max(8.)));
+        // Never over the little map and its buttons.
+        let rechts = if wo.y > g.y - 290. { g.x - 330. } else { g.x - 8. };
+        r.set_position(Vector2::new((wo.x + 18.).min(rechts - k.x), (wo.y - k.y - 6.).max(8.)));
         self.ruf = Some((r, 1.6 + was.chars().count() as f32 * 0.045));
     }
     /// Price, reason or face right beside the mouse, as long as the hand is full.
@@ -1041,7 +1048,9 @@ impl Tafel {
     /// Messages of a loaded village are old news.
     pub fn vergiss(&mut self, welt: &Welt) {
         self.gelesen = welt.gemeldet;
-        self.zettel.clear();
+        // Whoever still waits for an answer waits after the pause as well.
+        let erste = welt.gemeldet - welt.meldungen.len() as u64;
+        self.zettel = welt.meldungen.iter().enumerate().filter(|(_, m)| matches!(m.was, Was::Bitte(_) | Was::Vorfall(..))).map(|(k, _)| (erste + k as u64, 26.)).collect();
     }
     /// Everything is written anew in letters of another size.
     pub fn schrift(&mut self, stufe: usize) {
@@ -1109,6 +1118,14 @@ impl Tafel {
         if s.blatt.is_none() {
             self.boegen_fuellen(welt);
         }
+        if let Some(n) = &mut self.nachzug {
+            if !n.liste.is_instance_valid() || s.blatt != Some(Blatt::Karte) || n.naechstes >= welt.land.gebiete.len() {
+                self.nachzug = None;
+            } else {
+                n.naechstes += 1;
+                self.werk.landzeile(welt, n, n.naechstes - 1);
+            }
+        }
         if self.takt > 0. {
             return;
         }
@@ -1125,7 +1142,8 @@ impl Tafel {
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
         let anfang = crate::profil::faden();
         for nr in 0..10 {
-            if nr > 2 && crate::profil::faden() - anfang > 3. {
+            // A sheet that is asked for never waits.
+            if (nr > 3 || nr == 3 && s.blatt.is_none()) && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
                 self.takt = 0.;
                 break;
             }
@@ -1150,7 +1168,7 @@ impl Tafel {
         self.rolle_anpassen();
     }
     fn rang(&mut self, welt: &Welt) {
-        let koepfe = welt.dorf().count();
+        let koepfe = welt.einwohner();
         let bed = welt.bedingungen();
         let laune = welt.haushalte.iter().map(|h| h.laune).sum::<f32>() / welt.haushalte.len().max(1) as f32;
         let st = stempel(|h| {
@@ -1218,10 +1236,12 @@ impl Tafel {
     }
     fn vorrat(&mut self, welt: &Welt, s: Stand2) {
         // Three to build, two to live, one to pay.
-        let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
-        let koepfe = welt.dorf().count().max(1) as u32;
+        // Food and firewood count wherever they lie: carried home is not gone.
+        let da = |w: Ware| welt.bestand(w) + welt.daheim(w);
+        let essen: u32 = Ware::ESSEN.iter().map(|&w| da(w)).sum();
+        let koepfe = welt.einwohner().max(1) as u32;
         let reicht = essen * 4 / koepfe.max(1);
-        let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, welt.bestand(x)));
+        let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, if x == Ware::Brennholz { da(x) } else { welt.bestand(x) }));
         let markt = !welt.haendler.is_empty();
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
@@ -1237,12 +1257,13 @@ impl Tafel {
             let mut z = w.zeile(14);
             for (x, n) in zahlen {
                 let mut p = w.posten_still(x, n, 36., true);
-                p.set_tooltip_text(&umbrich(&format!("{}\nKlick zeigt, wo es liegt.", texte::ware(x))));
+                let wo = if x == Ware::Brennholz { format!("\n{} im Lager, {} in den Häusern.", welt.bestand(x), welt.daheim(x)) } else { String::new() };
+                p.set_tooltip_text(&umbrich(&format!("{}{wo}\nKlick zeigt, wo es liegt.", texte::ware(x))));
                 w.fuehrt(&mut p, x);
                 z.add_child(&p);
             }
             let mut e = w.posten_still(Ware::Brot, essen, 36., true);
-            e.set_tooltip_text(&format!("Essen im Lager\n{}", Ware::ESSEN.iter().map(|&x| format!("{} {}", welt.bestand(x), x.name())).collect::<Vec<_>>().join("\n")));
+            e.set_tooltip_text(&format!("Essen im Dorf, davon {} in den Häusern\n{}", Ware::ESSEN.iter().map(|&x| welt.daheim(x)).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
             if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
                 w.fuehrt(&mut e, x);
             }
@@ -1776,14 +1797,18 @@ impl Tafel {
                 _ => {}
             }
         });
-        let (rolle, gelesen) = (&mut self.blattrolle, &mut self.lesestand[1]);
+        let (rolle, gelesen, nachzug) = (&mut self.blattrolle, &mut self.lesestand[1], &mut self.nachzug);
         self.mitte.setze(st | 1, || {
             *rolle = None;
             let blatt = s.blatt?;
             // The same sheet again stays where it was read, another one begins at the top.
             merke(gelesen, stempel(|h| format!("{blatt:?}").hash(h)));
             let innen: Gd<Control> = match blatt {
-                Blatt::Karte => w.karte(welt).upcast(),
+                Blatt::Karte => {
+                    let (k, n) = w.karte(welt);
+                    *nachzug = Some(n);
+                    k.upcast()
+                }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Laden => w.staende().upcast(),
@@ -1791,6 +1816,7 @@ impl Tafel {
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => w.namen().upcast(),
                 Blatt::Titel => w.titelblatt().upcast(),
+                Blatt::Ende => w.ende(welt).upcast(),
             };
             let mut r = w.rahmen("tafel", 28.);
             let mut sp = w.stapel(14);
@@ -1812,6 +1838,14 @@ impl Tafel {
             Some(r.upcast())
         });
     }
+}
+/// Side of the map on its sheet.
+const KARTENBREITE: f32 = 630.;
+/// What is still to come on the map sheet.
+struct Nachzug {
+    karte: Gd<TextureRect>,
+    liste: Gd<VBoxContainer>,
+    naechstes: usize,
 }
 /// A button that asks to be pressed.
 fn leuchte(b: &mut Gd<Button>) {
@@ -2914,7 +2948,12 @@ impl Werk {
         let mut r = self.stapel(8);
         r.add_child(&self.ertrag(welt, i, 36.));
         t.add_child(&self.kopf(bild("knopf", "karte"), &r));
-        t.add_child(&self.erwerb(welt, i));
+        // As long as neither coins nor an outpost could win it, it is simply somebody else's.
+        if welt.taler < welt.land.gebiete[i].preis && !welt.erlaubt(Art::Vorposten) && !welt.land.gebiete[i].eigen {
+            t.add_child(&self.satz("Gehört noch nicht uns. Daheim ist erst mal genug zu tun.", 17, 230.));
+        } else {
+            t.add_child(&self.erwerb(welt, i));
+        }
         t
     }
     fn warenplatz(&self, welt: &Welt, w: Ware) -> Gd<PanelContainer> {
@@ -3133,9 +3172,10 @@ impl Werk {
         }
         z
     }
-    fn karte(&self, welt: &Welt) -> Gd<HBoxContainer> {
+    /// The painted sheet comes at once, names and offers follow one territory in each picture.
+    fn karte(&self, welt: &Welt) -> (Gd<HBoxContainer>, Nachzug) {
         let mut z = self.zeile(18);
-        let px = 630.;
+        let px = KARTENBREITE;
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
@@ -3149,37 +3189,6 @@ impl Werk {
             b.set_position(o.position);
             b.set_modulate(Color::from_rgba(1., 1., 1., [0.6, 0.8, 1.][wie]));
         }
-        for (i, g) in welt.land.gebiete.iter().enumerate() {
-            let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
-            b.add_theme_font_size_override("font_size", gross(17));
-            for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
-                let mut k = kasten(name, 3.);
-                for s in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
-                    k.set_texture_margin(s, 9.);
-                }
-                k.set_content_margin(Side::LEFT, 11.);
-                k.set_content_margin(Side::RIGHT, 11.);
-                b.add_theme_stylebox_override(art, &k);
-            }
-            b.set_custom_minimum_size(Vector2::ZERO);
-            if !g.eigen {
-                b.add_theme_color_override("font_color", Color::from_rgb(0.86, 0.8, 0.7));
-            }
-            b.set_tooltip_text(if g.eigen { "Gehört uns" } else if g.lager.is_some() { "Hier sitzen Räuber" } else { "Noch zu haben" });
-            r.add_child(&b);
-            // Never on top of a vein, never beyond the edge.
-            let gr = b.get_combined_minimum_size();
-            let m = zu(g.mitte) - gr / 2.;
-            let m = Vector2::new(m.x.clamp(4., px - gr.x - 4.), m.y);
-            let frei = |p: &Vector2| orte.iter().all(|o| !o.intersects(Rect2::new(*p, gr)));
-            let p = (0..63).map(|k| Vector2::new(((k / 9) as f32 - 3.) * 24., (k % 9 - 4) as f32 * 20.)).map(|d| Vector2::new((m.x + d.x).clamp(4., px - gr.x - 4.), (m.y + d.y).clamp(4., px - gr.y - 4.))).filter(frei).min_by(|a, b| a.distance_to(m).total_cmp(&b.distance_to(m))).unwrap_or(m);
-            b.set_position(p);
-            if g.lager.is_some() {
-                let mut d = self.bild(bild("gesicht", "raeuber"), 40., "Räuberlager");
-                r.add_child(&d);
-                d.set_position(Vector2::new(if p.x > 44. { p.x - 42. } else { p.x + gr.x + 2. }, p.y + gr.y / 2. - 20.));
-            }
-        }
         let post = self.post.clone();
         r.signals().gui_input().connect(move |e| {
             if let Ok(e) = e.try_cast::<InputEventMouseButton>() {
@@ -3190,22 +3199,59 @@ impl Werk {
             }
         });
         z.add_child(&r);
-        let mut s = self.stapel(9);
-        for (i, g) in welt.land.gebiete.iter().enumerate().skip(1) {
-            let mut r = self.rahmen("sprechblase", 9.);
-            r.set_custom_minimum_size(Vector2::new(330., 0.));
-            let mut v = self.stapel(5);
-            let mut k = self.zeile(8);
-            k.add_child(&self.titel(&g.name, 21, false));
-            k.add_child(&self.luft());
-            k.add_child(&self.ertrag(welt, i, 28.));
-            v.add_child(&k);
-            v.add_child(&self.erwerb(welt, i));
-            r.add_child(&v);
-            s.add_child(&r);
-        }
+        let s = self.stapel(9);
         z.add_child(&s);
-        z
+        (z, Nachzug { karte: r, liste: s, naechstes: 0 })
+    }
+    /// Name, camp and offer of one territory.
+    fn landzeile(&self, welt: &Welt, n: &mut Nachzug, i: usize) {
+        let g = &welt.land.gebiete[i];
+        let (px, r) = (KARTENBREITE, &mut n.karte);
+        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
+        let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(15., 15.), Vector2::new(30., 30.))).collect();
+        let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
+        b.add_theme_font_size_override("font_size", gross(17));
+        for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
+            let mut k = kasten(name, 3.);
+            for s in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
+                k.set_texture_margin(s, 9.);
+            }
+            k.set_content_margin(Side::LEFT, 11.);
+            k.set_content_margin(Side::RIGHT, 11.);
+            b.add_theme_stylebox_override(art, &k);
+        }
+        b.set_custom_minimum_size(Vector2::ZERO);
+        if !g.eigen {
+            b.add_theme_color_override("font_color", Color::from_rgb(0.86, 0.8, 0.7));
+        }
+        b.set_tooltip_text(if g.eigen { "Gehört uns" } else if g.lager.is_some() { "Hier sitzen Räuber" } else { "Noch zu haben" });
+        r.add_child(&b);
+        // Never on top of a vein, never beyond the edge.
+        let gr = b.get_combined_minimum_size();
+        let m = zu(g.mitte) - gr / 2.;
+        let m = Vector2::new(m.x.clamp(4., px - gr.x - 4.), m.y);
+        let frei = |p: &Vector2| orte.iter().all(|o| !o.intersects(Rect2::new(*p, gr)));
+        let p = (0..63).map(|k| Vector2::new(((k / 9) as f32 - 3.) * 24., (k % 9 - 4) as f32 * 20.)).map(|d| Vector2::new((m.x + d.x).clamp(4., px - gr.x - 4.), (m.y + d.y).clamp(4., px - gr.y - 4.))).filter(frei).min_by(|a, b| a.distance_to(m).total_cmp(&b.distance_to(m))).unwrap_or(m);
+        b.set_position(p);
+        if g.lager.is_some() {
+            let mut d = self.bild(bild("gesicht", "raeuber"), 40., "Räuberlager");
+            r.add_child(&d);
+            d.set_position(Vector2::new(if p.x > 44. { p.x - 42. } else { p.x + gr.x + 2. }, p.y + gr.y / 2. - 20.));
+        }
+        if i == 0 {
+            return;
+        }
+        let mut r = self.rahmen("sprechblase", 9.);
+        r.set_custom_minimum_size(Vector2::new(330., 0.));
+        let mut v = self.stapel(5);
+        let mut k = self.zeile(8);
+        k.add_child(&self.titel(&g.name, 21, false));
+        k.add_child(&self.luft());
+        k.add_child(&self.ertrag(welt, i, 28.));
+        v.add_child(&k);
+        v.add_child(&self.erwerb(welt, i));
+        r.add_child(&v);
+        n.liste.add_child(&r);
     }
     /// The heading of a sheet, with the purse where it is needed.
     fn blattkopf(&self, blatt: Blatt) -> (Gd<HBoxContainer>, Option<Gd<Label>>) {
@@ -3220,6 +3266,7 @@ impl Werk {
             Blatt::Messung => "Leistung",
             Blatt::Namen => "Mitwirkende",
             Blatt::Titel => "Auenwacht",
+            Blatt::Ende => "Still ist es geworden",
         };
         let mut taler = None;
         let mut z = self.zeile(12);
@@ -3391,6 +3438,32 @@ impl Werk {
             v.add_child(&self.text(z, if i == 0 { 30 } else { 19 }, false));
         }
         v.add_child(&self.satz("Der Text liegt schon in der Zwischenablage.", 17, 420.));
+        v
+    }
+    /// The last page of a village.
+    fn ende(&self, welt: &Welt) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(16);
+        let mut z = self.zeile(18);
+        z.add_child(&self.bild(bild("rang", &schluessel(welt.rang.name())), 96., ""));
+        z.add_child(&self.satz(&texte::ende(welt), 20, 400.));
+        v.add_child(&z);
+        let mut z = self.zeile(26);
+        for (o, n, zahl, wort) in [
+            ("zeit", "sommer", welt.jahr() + 1, "Jahre"),
+            ("knopf", "bauen", welt.bauten.iter().filter(|b| b.fertig()).count() as u32, "Häuser"),
+            ("grund", "fest", welt.geschichte.feste, "Feste"),
+            ("grund", "trauer", welt.geschichte.tote, "Gräber"),
+        ] {
+            let mut p = self.zeile(6);
+            p.add_child(&self.bild(bild(o, n), 38., wort));
+            p.add_child(&self.zahl(&zahl.to_string(), 24, false, wort));
+            z.add_child(&p);
+        }
+        v.add_child(&z);
+        let mut z = self.zeile(10);
+        z.add_child(&self.wortknopf("Neues Dorf", 250., Wunsch::Blatt(Some(Blatt::Tal))));
+        z.add_child(&self.wortknopf("Früherer Stand", 250., Wunsch::Blatt(Some(Blatt::Laden))));
+        v.add_child(&z);
         v
     }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.

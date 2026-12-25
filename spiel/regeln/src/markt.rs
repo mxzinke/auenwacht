@@ -1,7 +1,7 @@
 //! Every fourth day somebody comes with a wagon.
 use crate::bauen::{Art::*, Nein};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
-use crate::welt::Was;
+use crate::welt::{Stelle, Was};
 use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -72,6 +72,9 @@ pub struct Stand {
 pub(crate) const STRASSE: Ort = [-34., 74.];
 /// What the corn dealer lends in winter and what he wants back.
 pub const LEIHE: (u16, u16) = (10, 12);
+/// Hour at which dealers look how far they have to go, and metres a second behind the ox, with all the bends.
+const LOS: u64 = 3;
+const OCHSENGANG: f32 = 0.84;
 /// From this hour the square is cleared.
 const SCHLUSS: f32 = 16.4;
 impl crate::bauen::Bau {
@@ -150,7 +153,14 @@ impl Welt {
     }
     /// Thalers for the next load sold to him.
     pub fn erloes(&self, h: &Haendler, w: Ware) -> i32 {
-        (w.wert() + self.aufschlag(h, w, false)).max(0)
+        // Nobody pays as much as the same thing costs on the next wagon.
+        let kostet = |x: &Haendler| {
+            let mut x = x.clone();
+            x.gehandelt[w as usize] = 0;
+            self.kaufpreis(&x, w)
+        };
+        let deckel = self.haendler.iter().chain([h]).filter(|x| x.gast.bringt().iter().any(|b| b.0 == w)).map(kostet).min().map_or(i32::MAX, |p| p - 1);
+        (w.wert() + self.aufschlag(h, w, false)).min(deckel).max(0)
     }
     /// A good somebody here today would buy and the notch gives free.
     pub(crate) fn fuer_den_markt(&self, w: Ware) -> bool {
@@ -197,19 +207,46 @@ impl Welt {
     }
     pub(crate) fn markt_stunde(&mut self, h: u32) {
         if h == 7 && self.markttag() {
-            let gaeste = self.gaeste(self.tag());
-            for (k, g) in gaeste.into_iter().enumerate() {
-                self.kommen(g, k);
+            // A save from before anybody thought of setting out in time.
+            if self.anreise.is_empty() && self.haendler.iter().all(|h| h.geschlafen) {
+                self.anreise = self.gaeste(self.tag()).into_iter().map(|g| (g, self.zeit)).collect();
             }
         }
-        if h == 7 && self.markttag() {
-            self.staende_vergeben();
-        }
-        if h == 18 {
-            self.staende.clear();
+        if h == 7 && self.markttag() || h == 18 {
+            let vorher = self.griffe();
+            if h == 18 { self.staende.clear() } else { self.staende_vergeben() }
+            self.umlenken(vorher);
         }
         if h == 16 && self.jahrmarkt() && self.haendler.len() > 1 {
             self.feste_feiern(7.);
+        }
+    }
+    /// Where one stands and looks to handle each good on the square.
+    fn griffe(&self) -> Vec<(Ware, (Ort, Ort))> {
+        let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());
+        markt.map_or(vec![], |b| Ware::ALLE.into_iter().map(|w| (w, self.griff(b, w))).collect())
+    }
+    /// The goods have a new place: whoever is on the way with some goes there.
+    fn umlenken(&mut self, vorher: Vec<(Ware, (Ort, Ort))>) {
+        let Some(markt) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.id) else { return };
+        for ((w, (hier, dort)), (_, (neu, blick))) in vorher.into_iter().zip(self.griffe()).filter(|(a, b)| a.1 != b.1) {
+            for m in &mut self.leute {
+                let meint = |t: &Tun| matches!(t, Tun::Tu(Haltung::Ablegen | Haltung::Heben, _, Wirkung::Gib(Stelle::Bau(b), x, _) | Wirkung::Nimm(Stelle::Bau(b), x, _)) if *b == markt && *x == w);
+                let Some(i) = m.plan.iter().position(meint) else { continue };
+                let mut geht = false;
+                for t in m.plan.iter_mut().take(i) {
+                    match t {
+                        Tun::Geh(o) if *o == hier => (*o, geht) = (neu, true),
+                        Tun::Schau(o) if *o == dort => *o = blick,
+                        _ => {}
+                    }
+                }
+                if !geht {
+                    m.plan.insert(i, Tun::Schau(blick));
+                    m.plan.insert(i, Tun::Geh(neu));
+                }
+                m.pfad.clear();
+            }
         }
     }
     /// What we have plenty of is sold by our own people.
@@ -228,7 +265,8 @@ impl Welt {
         gut.sort_by_key(|x| !x.1.essbar());
         let satt = gut.len().min(2);
         gut[satt..].sort_by_key(|x| std::cmp::Reverse(x.0));
-        let frei = self.budenplaetze(b).into_iter().filter(|p| self.haendler.iter().all(|h| crate::abstand(h.platz, *p) > 2.));
+        let vergeben: Vec<Ort> = (0..self.gaeste(self.tag()).len()).map(|k| self.standort(k).0).chain(self.haendler.iter().map(|h| h.platz)).collect();
+        let frei = self.budenplaetze(b).into_iter().filter(|p| vergeben.iter().all(|h| crate::abstand(*h, *p) > 2.));
         let neu = gut.into_iter().take(n).zip(frei).map(|((_, ware), platz)| Stand { ware, platz, blick: b.ort, wer: None, da: false });
         self.staende = neu.collect();
     }
@@ -316,17 +354,36 @@ impl Welt {
         }
         true
     }
-    // Three wagons can arrive together. Prepare one approach per tick.
+    /// Whoever wants to sell at nine sets out in time: before daybreak each looks how long the way is, one per tick.
     pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {
         let tag = crate::TAG as u64 * 10;
-        let k = (takt % tag).wrapping_sub(7 * tag / 24 - 3) as usize;
-        if k >= 3 || !self.markttag() || k >= self.gaeste(self.tag()).len() {
-            return;
+        let gaeste = if self.markttag() { self.gaeste(self.tag()) } else { vec![] };
+        let k = (takt % tag).wrapping_sub(LOS * tag / 24) as usize;
+        if k == 0 {
+            self.anreise.clear();
         }
-        let (platz, blick) = self.standort(k);
-        let von = self.eingang();
-        if let Some(Tun::Geh(ziel)) = self.anfahrt(von, platz, blick).front() {
-            self.karte.fuer_wagen().vormerken(von, *ziel);
+        if let Some(g) = gaeste.get(k) {
+            let (platz, blick) = self.standort(k);
+            let mut o = self.eingang();
+            let mut weit = 0.;
+            for t in self.anfahrt(o, platz, blick) {
+                if let Tun::Geh(z) = t {
+                    let weg = self.karte.fuer_wagen().laufweg(o, z).unwrap_or(vec![o, z]);
+                    weit += weg.windows(2).map(|p| crate::abstand(p[0], p[1])).sum::<f32>();
+                    o = z;
+                }
+            }
+            let oeffnet = (self.tag() as f64 + 8.6 / 24.) * crate::TAG as f64;
+            self.anreise.push((*g, (oeffnet - (weit / OCHSENGANG) as f64).max(self.zeit)));
+        }
+        if takt % 10 == 0 && self.anreise.iter().any(|a| a.1 <= self.zeit) {
+            for (k, (g, wann)) in self.anreise.clone().into_iter().enumerate() {
+                if wann <= self.zeit && k < gaeste.len() {
+                    self.kommen(g, k);
+                    // The seat of the others stays what it was.
+                    self.anreise[k].1 = f64::MAX;
+                }
+            }
         }
     }
     fn anfahrt(&self, von: Ort, o: Ort, c: Ort) -> VecDeque<Tun> {
@@ -380,7 +437,6 @@ impl Welt {
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
             m.fuhre = crate::leute::Fuhre::Ochse;
         }
-        self.melde(Was::Haendler(gast.name().into()), ort);
     }
     pub(crate) fn haendler_plan(&mut self, m: &Mensch, id: u32) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
@@ -397,7 +453,7 @@ impl Welt {
             // Not all three onto the road at once.
             17. + 0.25 * (id % 3) as f32
         };
-        if h >= bis || h < 5. {
+        if h >= bis || h < LOS as f32 {
             if self.haendler[i].da {
                 self.haendler[i].da = false;
                 let n = self.haendler[i].gast.name().to_string();
@@ -444,6 +500,9 @@ impl Welt {
                 return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;
+            if !self.haendler[i].geschlafen {
+                self.melde(Was::Haendler(m.name.clone()), m.ort);
+            }
             p.push_back(Tun::Tu(Haltung::Haemmern, 9., Wirkung::Nichts));
             return p;
         }
@@ -545,7 +604,7 @@ impl Welt {
         if let Some(h) = self.haendler.iter().find(|h| h.wagen[w] > 0) {
             return Some((self.tag(), h.gast));
         }
-        let heute = self.tag() + (self.stunde() >= 7.) as u32;
+        let heute = self.tag() + (self.stunde() >= 9.) as u32;
         (heute..heute + 16).filter(|&t| self.ist_markttag(t)).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
     }
     /// Orders are paid load by load, as far as the purse goes.

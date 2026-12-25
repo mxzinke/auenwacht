@@ -211,9 +211,9 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., probe("sg", 0.84), probe("sb", 0.56)).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.84), probe("sb", 0.56)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
-        let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
+        let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
@@ -292,9 +292,9 @@ fn tonung(g: &mut Gd<godot::classes::Gradient>, tag: f32) {
     g.set_colors(&PackedColorArray::from([
         c([0., 0.002, 0.012], [0.03, 0.034, 0.052]),
         c([0.125, 0.127, 0.145], [0.208, 0.208, 0.222]),
-        c([0.462, 0.443, 0.41], [0.525, 0.505, 0.472]),
-        c([0.85, 0.822, 0.755], [0.838, 0.808, 0.738]),
-        c([1., 0.985, 0.94], [1., 0.985, 0.94]),
+        c([0.455, 0.434, 0.398], [0.525, 0.505, 0.472]),
+        c([0.815, 0.778, 0.7], [0.838, 0.808, 0.738]),
+        c([0.985, 0.955, 0.895], [1., 0.985, 0.94]),
     ]));
 }
 

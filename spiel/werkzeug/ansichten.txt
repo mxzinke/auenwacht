@@ -1,0 +1,17 @@
+# NAME | STAND | Spurbefehle bis zum Bild (foto kommt von selbst). Jede Ansicht beginnt mit ihrem Stand, gleiche Stände stehen beieinander.
+morgen-weit    | hand   | ohne; uhr 1 8 1; warte 12; sicht 0 0 200 75 .62
+mittag-dorf    | hand   | ohne; uhr 1 12 1; warte 12; sicht 6 6 200 40 .5
+abend-dorf     | hand   | ohne; uhr 1 19.2 1; warte 12; sicht 6 6 200 40 .5
+nacht-dorf     | hand   | ohne; uhr 1 23 1; warte 12; sicht 6 6 200 40 .5
+fruehling      | hand   | ohne; uhr 0 10 1; warte 12; sicht 6 6 30 45 .5
+herbst         | hand   | ohne; uhr 2 15 1; warte 12; sicht 6 6 30 45 .5
+regen          | hand   | ohne; regen; warte 40; sicht 6 6 200 40 .5
+markt-mittel   | hand   | ohne; warte 12; sicht -31 40 200 24 .5
+markt-nah      | hand   | ohne; warte 12; nah verkaufen 6 20 .25
+arbeit-nah     | hand   | ohne; warte 12; nah schmiede 6 40 .28
+kind-nah       | hand   | ohne; warte 12; nah kind 5 25 .25
+kampf          | hand   | ohne; uhr 1 12 1; warte 5; raub -20 -5 8 3; warte 40; sicht -23 -2 20 12 .5
+bedienung      | hand   | warte 12; sicht 0 0 200 45 .6; klick 1185 822; warte 20
+winter         | winter | ohne; uhr 3 12 2; warte 12; sicht 0 0 200 55 .55
+ring           | ring   | ohne; uhr 1 11 1; warte 12; sicht 0 -10 210 90 .6
+burg           | stufe4 | ohne; uhr 1 17 1; warte 12; sicht -8 -62 30 55 .45

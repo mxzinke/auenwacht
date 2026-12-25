@@ -107,15 +107,17 @@ impl Welt {
                 }
             }
             18 => self.dunkle_plaene(),
+            // A band comes early: a gate takes its time, and by daylight they have to be gone.
+            22 if self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0) => {
+                let Some(v) = self.vorhaben.take() else { return };
+                self.naechste += 1;
+                self.bande(v.start, v.koepfe, None);
+                self.geschichte.letzter_ueberfall = self.tag();
+                self.melde(Was::Raeuber(v.koepfe), v.start);
+            }
             23 => {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
-                if v.koepfe > 0 {
-                    self.bande(v.start, v.koepfe, None);
-                    self.geschichte.letzter_ueberfall = self.tag();
-                    self.melde(Was::Raeuber(v.koepfe), v.start);
-                    return;
-                }
                 let id = self.naechste;
                 self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
@@ -355,7 +357,7 @@ impl Welt {
     fn dringend(&self) -> Option<Klatsch> {
         let tag = (self.tag() + 1..).find(|t| self.ist_markttag(*t))?;
         let gibt = |w: &Ware| self.bestand(*w) >= 4 || self.bauten.iter().any(|b| b.rezept().is_some_and(|r| r.2.iter().any(|x| x.0 == *w)));
-        let mut v: Vec<(Gast, Ware)> = self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(gibt).map(move |w| (g, w))).collect();
+        let mut v: Vec<(Gast, Ware)> = self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(move |w| g.bringt().iter().all(|b| b.0 != *w)).filter(gibt).map(move |w| (g, w))).collect();
         v.sort_by_key(|x| std::cmp::Reverse(self.bestand(x.1)));
         v.truncate(3);
         (!v.is_empty()).then(|| {

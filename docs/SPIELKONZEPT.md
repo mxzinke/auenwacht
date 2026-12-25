@@ -118,7 +118,7 @@ Jede Ware unterscheidet sich in dem, was man für sie tun muss, nicht nur im Nam
 | Mehl | Mühle | Brot | verdirbt draußen nach einem Tag | weißer Sack |
 | Brot | Backstube | Essen | hält zwei Tage, muss täglich fließen | Korb mit Laiben |
 | Kohl | Hausgarten | Essen | im Herbst, hält den Winter | Köpfe im Beet |
-| Fisch | Fischer | Essen | sofort da, hält einen Tag, im Winter Eis | silbern im Korb |
+| Fisch | Fischer | Essen | sofort da, hält einen Tag, im Winter durchs Loch im Eis | silbern im Korb |
 | Salzfisch | Salzerei | Wintervorrat, Ausfuhr | Salz macht Fisch haltbar | Fass mit Flosse |
 | Bier | Braukeller | Geselligkeit | frisst Brotkorn, braucht Karren | Fass mit Schaum |
 | Wolle | Weide | Ausfuhr | nur im Frühling, leicht und wertvoll | weißer Ballen |
@@ -269,8 +269,8 @@ Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit fest
 1. **Grundbedarf** sind Essen, Wärme und Dach. **Wünsche** machen froh, ihr Fehlen vertreibt niemanden.
 2. Ein Haushalt ist froh, geht so oder unzufrieden. Ein Klick zeigt höchstens drei Gründe als Symbole.
 3. Neue Wünsche kündigen sich einen Markt vorher an: ab 40 Leuten zweierlei Essen und Bier, ab 60 Tuch, ab 100 Wachschutz und ein Fest mit Wein.
-4. **Zuzug** kommt am Markttag, wenn Betten frei sind und Essen für vier Tage da ist: eine bis drei Familien, je nachdem, wie viele Haushalte froh sind.
-5. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach vier Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür. Ein Dorf kann untergehen.
+4. **Zuzug** kommt am Markttag, wenn Betten frei sind und genug Essen da ist: je froher die Haushalte, desto mehr Familien. Bis zum Rang Dorf spricht es sich auch einmal zwischen zwei Markttagen herum.
+5. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach fünf Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür, am vierten hilft es noch, danach zieht die Familie weg, auch krank. Hunger gibt es nur, wenn wirklich nichts mehr da ist: Wer ein leeres Regal hat, isst aus dem nächsten Lager. Ein Dorf kann untergehen.
 6. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter 10 Korn und will am Jahrmarkt 12 zurück.
 
 ## Nicht in der ersten Version

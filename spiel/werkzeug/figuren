@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Baut Figuren, Tiere, Geräte und Waren wie bewegung/bauen.sh, aber nur, was eine Änderung wirklich trifft.
+  figuren            baut, was sich geändert hat, prüft wie immer und sagt, was es war
+  figuren ganz       vergisst alles Gemerkte und baut von vorn
+Jeder Teil (tracht, geraete, waren, tiere, jeder Clip, die Prüfung) merkt sich, welche Zeilen, Tabellenfächer und
+Dateien er gebraucht hat. Ist davon alles gleich, gilt das alte Ergebnis. Das Paket ist Byte für Byte dasselbe."""
+import ast, difflib, hashlib, os, pickle, shutil, sys, time, types
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+QUELLE = Path(os.environ.get("BEWEGUNG", HIER.parent / "bewegung"))
+LAGER = Path(os.environ.get("FIGUREN", Path.home() / ".cache/auenwacht-werk/figuren"))
+if not hasattr(sys, "monitoring") or "UV" not in os.environ:
+    os.environ.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", UV="uv")
+    v = ["uv", "run", "--offline", "--no-project", "--python", "3.12", "--with", "numpy==2.5.5", "--with", "scipy==1.18.1", "--with", "pillow==13.0.0", "python", __file__, *sys.argv[1:]]
+    os.execv(HIER / "dran", [str(HIER / "dran"), "figur", *v])
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(QUELLE))
+import numpy as np
+
+MON, NR = sys.monitoring, 4
+LAGER.mkdir(parents=True, exist_ok=True)
+if sys.argv[1:] == ["ganz"]:
+    for p in LAGER.glob("*.teil"):
+        p.unlink()
+
+
+def summe(x):
+    return hashlib.sha256(x if isinstance(x, bytes) else x.encode()).hexdigest()
+
+
+def abdruck(x):
+    """Ein Wert, so dass Gleiches gleich bleibt, auch über zwei Läufe."""
+    if isinstance(x, np.ndarray):
+        return ("feld", x.dtype.str, x.shape, summe(x.tobytes()))
+    if isinstance(x, dict):
+        return ("dict", [(abdruck(k), abdruck(v)) for k, v in dict.items(x)])
+    if isinstance(x, (set, frozenset)):
+        return ("menge", sorted(map(repr, set.__iter__(x) if isinstance(x, set) else x)))
+    if isinstance(x, (list, tuple)):
+        return (type(x).__name__, [abdruck(v) for v in x])
+    if isinstance(x, types.FunctionType):
+        c = x.__code__
+        return ("fn", summe(c.co_code), abdruck([k for k in c.co_consts if not isinstance(k, types.CodeType)]), c.co_names, abdruck(x.__defaults__))
+    if isinstance(x, type) or isinstance(x, types.ModuleType) or callable(x):
+        return ("name", getattr(x, "__module__", ""), getattr(x, "__qualname__", getattr(x, "__name__", type(x).__name__)))
+    if isinstance(x, (str, int, float, bool, bytes, type(None), complex, np.generic, Path)):
+        return repr(x)
+    return ("ding", type(x).__name__, abdruck(vars(x)) if hasattr(x, "__dict__") else repr(x))
+
+
+GELESEN = None  # was der laufende Teil aus Tabellen nahm: {(tabelle, fach)}, fach None: alles
+
+
+def buchen(name, fach):
+    if GELESEN is not None:
+        GELESEN.add((name, fach))
+
+
+def tabelle(art):
+    """dict und set, die sich merken, nach welchem Fach jemand fragt."""
+    class T(art):
+        def __getitem__(s, k): buchen(s.wer, k); return art.__getitem__(s, k)
+        def __contains__(s, k): buchen(s.wer, k); return art.__contains__(s, k)
+        def get(s, k, d=None): buchen(s.wer, k); return art.get(s, k, d)
+    def alles(n):
+        def f(s, *a, **w): buchen(s.wer, None); return getattr(art, n)(s, *a, **w)
+        return f
+    for n in ("__iter__", "keys", "items", "values", "__len__", "copy", "__or__", "__ror__", "__and__", "__sub__", "union", "intersection", "difference", "issubset", "__eq__", "__reversed__", "isdisjoint", "__le__", "__ge__", "__rsub__", "__rand__", "__xor__", "symmetric_difference"):
+        if hasattr(art, n):
+            setattr(T, n, alles(n))
+    T.__hash__ = None
+    return T
+
+
+BUCH, MENGE = tabelle(dict), tabelle(set)
+import bewegung, glb
+
+MODULE = {m.__file__: m for m in list(sys.modules.values()) if getattr(m, "__file__", None) and Path(m.__file__).parent == QUELLE}
+TEXT = {f: Path(f).read_text() for f in MODULE}
+TABELLEN, ersetzt = {}, {}
+for f, m in sorted(MODULE.items()):
+    for n, w in list(vars(m).items()):
+        if type(w) in (dict, set) and not n.startswith("__"):
+            if id(w) not in ersetzt:
+                t = (BUCH if type(w) is dict else MENGE)(w)
+                t.wer = f"{Path(f).name}:{n}"
+                ersetzt[id(w)] = (w, t)
+                TABELLEN[t.wer] = t
+            setattr(m, n, ersetzt[id(w)][1])
+
+
+def fach(t, k):
+    """Der Abdruck eines Fachs, ohne dass es als gelesen gilt."""
+    if k is None:
+        return summe(repr(abdruck(t)))
+    if isinstance(t, dict):
+        return summe(repr(abdruck(dict.get(t, k)))) if dict.__contains__(t, k) else "fehlt"
+    return str(set.__contains__(t, k))
+
+
+def konstante(datei, name):
+    """Der Wert eines Namens auf oberster Ebene. Tabellen zählen nach Fächern, Funktionen nach Zeilen."""
+    m = MODULE.get(str(QUELLE / datei))
+    w = getattr(m, name, None) if m else None
+    if type(w) in (BUCH, MENGE) or isinstance(w, types.FunctionType) or isinstance(w, types.ModuleType):
+        return "-"
+    if isinstance(w, type) and w.__module__ in {Path(f).stem for f in MODULE}:
+        return summe(repr([(k, abdruck(v)) for k, v in vars(w).items() if not callable(v) and not k.startswith("__") and not isinstance(v, (property, staticmethod, classmethod))]) + repr([b.__qualname__ for b in w.__mro__]))
+    return summe(repr(abdruck(w)))
+
+
+# --- Trifft eine Änderung im Text eine gelaufene Zeile?
+def gelaufen(s, zeilen):
+    return any(z in zeilen for z in range(s.lineno, s.end_lineno + 1))
+
+
+def kopf(s):
+    """Eine Anweisung ohne ihren Rumpf."""
+    return repr([(k, ast.dump(v) if isinstance(v, ast.AST) else [ast.dump(x) if isinstance(x, ast.AST) else x for x in v] if isinstance(v, list) else v) for k, v in ast.iter_fields(s) if k not in ("body", "orelse")])
+
+
+def trifft(alt, neu, zeilen):
+    a, b = [ast.dump(s) for s in alt], [ast.dump(s) for s in neu]
+    if a == b:
+        return False
+    da = any(gelaufen(s, zeilen) for s in alt)
+    for was, i, j, k, l in difflib.SequenceMatcher(None, a, b, False).get_opcodes():
+        if was == "equal":
+            continue
+        if j - i == l - k:
+            for s, n in zip(alt[i:j], neu[k:l]):
+                if isinstance(s, (ast.If, ast.For, ast.While, ast.With, ast.FunctionDef)) and type(s) is type(n) and kopf(s) == kopf(n):
+                    if trifft(s.body, n.body, zeilen) or trifft(getattr(s, "orelse", []), getattr(n, "orelse", []), zeilen):
+                        return True
+                    # Ein neuer Zweig, wo vorher keiner war, könnte jetzt laufen.
+                    if not getattr(s, "orelse", []) and getattr(n, "orelse", []) and gelaufen(s, zeilen):
+                        return True
+                elif gelaufen(s, zeilen):
+                    return True
+        elif da:
+            return True
+    return False
+
+
+BAEUME, URTEILE = {}, {}
+
+
+def funktionen(text):
+    if summe(text) not in BAEUME:
+        aus = {}
+        def geh(rumpf, vor):
+            for s in rumpf:
+                if isinstance(s, ast.FunctionDef):
+                    aus[vor + s.name] = s
+                elif isinstance(s, ast.ClassDef):
+                    geh(s.body, vor + s.name + ".")
+        geh(ast.parse(text).body, "")
+        BAEUME[summe(text)] = aus
+    return BAEUME[summe(text)]
+
+
+def zeilen_gleich(datei, alt, zeilen):
+    neu = TEXT.get(str(QUELLE / datei))
+    if neu is None:
+        return False
+    if neu == alt:
+        return True
+    k = (datei, summe(alt), frozenset(zeilen))
+    if k not in URTEILE:
+        a, b = funktionen(alt), funktionen(neu)
+        URTEILE[k] = all(n in b and kopf(s) == kopf(b[n]) and not trifft(s.body, b[n].body, zeilen) for n, s in a.items() if gelaufen(s, zeilen))
+    return URTEILE[k]
+
+
+# --- Aufzeichnen
+LAUF = None
+
+
+def zeile(code, nr):
+    if LAUF is not None and code.co_filename in MODULE:
+        LAUF["zeilen"].setdefault(Path(code.co_filename).name, set()).add(nr)
+        LAUF["namen"].setdefault(Path(code.co_filename).name, set()).update(code.co_names)
+    return MON.DISABLE
+
+
+def oeffnet(ereignis, a):
+    if LAUF is not None and ereignis == "open" and isinstance(a[0], (str, Path)):
+        p = Path(a[0])
+        if p.parent.name == "vorlage":
+            LAUF["dateien"].add(p.name)
+
+
+MON.use_tool_id(NR, "figuren")
+MON.register_callback(NR, MON.events.LINE, zeile)
+sys.addaudithook(oeffnet)
+TEXTLAGER = {}
+
+
+def text_merken(datei):
+    t = TEXT[str(QUELLE / datei)]
+    p = LAGER / f"{summe(t)[:24]}.py"
+    if not p.exists():
+        p.write_text(t)
+    return p.name
+
+
+def text_holen(name):
+    if name not in TEXTLAGER:
+        TEXTLAGER[name] = (LAGER / name).read_text()
+    return TEXTLAGER[name]
+
+
+NEU, ALT = [], 0
+
+
+def teil(name, eingang, tu):
+    """Holt ein Ergebnis aus dem Lager oder rechnet es und merkt sich, wovon es abhing."""
+    global LAUF, GELESEN, ALT
+    p = LAGER / f"{name}.teil"
+    schluessel = summe(repr(abdruck(eingang)))
+    if p.exists():
+        g = pickle.loads(p.read_bytes())
+        if g["eingang"] == schluessel and gilt(g):
+            ALT += 1
+            return g["wert"]
+    # Was dieser Teil braucht, geht den Rest darum herum nichts an.
+    davor = LAUF, GELESEN
+    LAUF, GELESEN = leer()
+    MON.restart_events()
+    try:
+        wert = tu()
+    finally:
+        lauf, gelesen = LAUF, GELESEN
+        LAUF, GELESEN = davor
+        MON.restart_events()
+    NEU.append(name)
+    ablegen(name, schluessel, wert, lauf, gelesen)
+    return wert
+
+
+def leer():
+    return dict(zeilen={}, namen={}, dateien=set()), set()
+
+
+def gilt(g):
+    return (
+            all(zeilen_gleich(d, text_holen(t), g["zeilen"][d]) for d, t in g["texte"].items())
+            and all(konstante(d, n) == w for (d, n), w in g["konstanten"].items())
+            and all(t in TABELLEN and fach(TABELLEN[t], k) == w for (t, k), w in g["faecher"].items())
+            and all((glb.VORLAGE / d).exists() and summe((glb.VORLAGE / d).read_bytes()) == w for d, w in g["dateien"].items())
+    )
+
+
+def ablegen(name, schluessel, wert, lauf, gelesen):
+    p = LAGER / f"{name}.teil"
+    p.with_suffix(".tmp").write_bytes(pickle.dumps(dict(
+        eingang=schluessel, wert=wert, zeilen=lauf["zeilen"], texte={d: text_merken(d) for d in lauf["zeilen"]},
+        konstanten={(d, n): konstante(d, n) for d, v in lauf["namen"].items() for n in v if hasattr(MODULE[str(QUELLE / d)], n)},
+        faecher={(t, k): fach(TABELLEN[t], k) for t, k in gelesen},
+        dateien={d: summe((glb.VORLAGE / d).read_bytes()) for d in lauf["dateien"]},
+    )))
+    p.with_suffix(".tmp").replace(p)
+
+
+class Mitschrift:
+    """Steht beim Backen eines Clips für die große Datei und merkt sich nur, was hinein soll."""
+    def __init__(self):
+        self.d, self.felder = {}, []
+    def feld(self, werte, anteil=False):
+        self.felder.append((np.array(werte), anteil))
+        return len(self.felder) - 1
+
+
+ZIEL = glb.ZIEL
+
+
+def dateien(name, tu, was):
+    """Ein Teil, der fertige Dateien schreibt."""
+    def lauf():
+        tu()
+        return {n: (ZIEL / n).read_bytes() for n in was}
+    for n, b in teil(name, 0, lauf).items():
+        if not (ZIEL / n).exists() or (ZIEL / n).read_bytes() != b:
+            (ZIEL / n).write_bytes(b)
+
+
+def figur_abdruck(f):
+    return {k: v for k, v in vars(f).items() if k != "start"}
+
+
+backen_echt, pruefen_echt, malen_echt = bewegung.backen, bewegung.pruefen, glb.malen
+
+
+def backen(datei, f, name, clip):
+    def lauf():
+        m, c = Mitschrift(), dict(clip)
+        backen_echt(m, f, name, c)
+        a = m.d["animations"][0]
+        for k in a["channels"]:
+            k["target"]["node"] -= f.start
+        return m.felder, a, c
+    felder, a, c = teil(f"clip_{f.art}_{name}", (figur_abdruck(f), name, clip), lauf)
+    nr = [datei.feld(w, x) for w, x in felder]
+    a = dict(name=a["name"], channels=[dict(sampler=k["sampler"], target=dict(node=k["target"]["node"] + f.start, path=k["target"]["path"])) for k in a["channels"]],
+             samplers=[dict(input=nr[s["input"]], output=nr[s["output"]]) for s in a["samplers"]])
+    datei.d.setdefault("animations", []).append(a)
+    clip.update(c)
+
+
+def pruefen(pfad, clips, figuren, griff):
+    teil("pruefung", summe(pfad.read_bytes()), lambda: pruefen_echt(pfad, clips, figuren, griff) and None)
+
+
+bewegung.backen, bewegung.pruefen = backen, pruefen
+glb.malen = lambda ziel: dateien("tracht", lambda: malen_echt(ziel), ["tracht.png", "tracht_n.png"])
+for n, was in (("geraete", ["geraete.glb"]), ("waren", ["waren.glb"]), ("tiere", ["tiere.glb", "tiere.json"])):
+    setattr(bewegung, n, lambda n=n, tu=getattr(bewegung, n), was=was: dateien(n, tu, was))
+ab = time.time()
+LEUTE = [ZIEL / "leute.glb", ZIEL / "clips.json"]
+
+
+def leute_gelten():
+    """Körper, Kleider, alle Clips und die Prüfung wie beim letzten Mal: dann bleibt leute.glb, wie es ist."""
+    try:
+        r = pickle.loads((LAGER / "rest.teil").read_bytes())
+        return all(p.exists() and summe(p.read_bytes()) == w for p, w in zip(LEUTE, r["wert"][0])) and gilt(r) and all(gilt(pickle.loads((LAGER / f"{n}.teil").read_bytes())) for n in r["wert"][1])
+    except (OSError, EOFError, pickle.UnpicklingError, KeyError):
+        return False
+
+
+MON.set_events(NR, MON.events.LINE)
+if leute_gelten():
+    for n in ("geraete", "waren", "tiere"):
+        getattr(bewegung, n)()
+    glb.malen(ZIEL)
+    NEU.append("leute.glb bleibt") if NEU else None
+else:
+    clips = []
+    merken = backen
+    bewegung.backen = lambda d, f, n, c: (clips.append(f"clip_{f.art}_{n}"), merken(d, f, n, c))
+    LAUF, GELESEN = leer()
+    bewegung.bauen()
+    lauf, gelesen, LAUF, GELESEN = LAUF, GELESEN, None, None
+    ablegen("rest", "", ([summe(p.read_bytes()) for p in LEUTE], clips + ["pruefung"]), lauf, gelesen)
+MON.set_events(NR, 0)
+# Die Bilder der Tiere kopiert sonst der Bau der Tiere selbst.
+for p in glb.VORLAGE.glob("*.png"):
+    if (ZIEL / p.name).exists() and (ZIEL / p.name).read_bytes() != p.read_bytes():
+        shutil.copyfile(p, ZIEL / p.name)
+print(f"neu: {', '.join(NEU) if 0 < len(NEU) <= 12 else len(NEU) or 'nichts'}; aus dem Lager: {ALT}; {time.time() - ab:.0f} s")

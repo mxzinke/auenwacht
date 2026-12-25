@@ -20,6 +20,15 @@ void vertex(){
     vec2 ader=textureLod(erze,p,0.).ga;
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     float k=1.-smoothstep(.10+wurf*.2,.22+wurf*.2,max(weg.r,weg.g));
+    // A boulder keeps its whole width away from walls and fences.
+    float dick=length(MODEL_MATRIX[0].xyz);
+    float eng=0.;
+    if (dick>.6) for (int i=0;i<8;i++) {
+        float a=float(i)*.785;
+        vec4 h=textureLod(grund,p+vec2(sin(a),cos(a))*dick*1.05/256.,0.);
+        eng=max(eng,max(h.r,h.b*4.));
+    }
+    if(eng>.5) k=0.;
     if(hof.b>.02 || hof.r>.22 || strasse>-.9 || bau.a>.1) k=0.;
     ueber=VERTEX.y-fuss.y;
     VERTEX=mix(fuss-vec3(0.,.2,0.),VERTEX,k);
@@ -32,10 +41,23 @@ void fragment(){
     SPECULAR=0.;
     vec3 n=normalize(FRONT_FACING ? NORMAL : -NORMAL);
     n=mat3(INV_VIEW_MATRIX)*n;
+    // Beds and cracks stand out from the stone, not only painted on: the light finds them.
+    float nah=1.-smoothstep(25.,70.,-VERTEX.z);
+    if (nah>.01) {
+        vec4 grob=dreiseitig(ort*.21,n);
+        vec4 fein=dreiseitig(ort*.67+.3,n);
+        // Level beds, each a little further out than the one above.
+        float bank=fract(ort.y*1.05+.10*grob.r+.12*sin(ort.x*.9+ort.z*.7));
+        float hoch=(.10*grob.r-.09*grob.g+.028*fein.r-.022*fein.g+.05*smoothstep(.0,.16,bank)*(1.-.6*bank))*nah;
+        vec3 dx=dFdx(ort),dy=dFdy(ort);
+        vec3 a=cross(dy,n),b=cross(n,dx);
+        float det=dot(dx,a);
+        n=normalize(abs(det)*n-sign(det)*(dFdx(hoch)*a+dFdy(hoch)*b)*1.05);
+    }
     vec3 stein=steinfarbe(ort,n,.55)*COLOR.rgb;
     // Grass and moss climb a hand's breadth.
     stein*=.62+.38*smoothstep(-.05,.45,ueber);
     NORMAL=mat3(VIEW_MATRIX)*n;
-    ALBEDO=mond(mix(stein*(1.-nass*.26),vec3(.63,.69,.79),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
+    ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
     ROUGHNESS=.97;
 }

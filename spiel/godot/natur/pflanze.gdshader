@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambert_wrap;
+render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambert_wrap, alpha_to_coverage;
 #include "baum.gdshaderinc"
 global uniform float nass;
 void fragment() {
@@ -45,7 +45,7 @@ void fragment() {
         float gegen=max(0.,dot(-VIEW,mat3(VIEW_MATRIX)*sonnenlicht));
         EMISSION=c*durch*(vec3(.62,.50,.12)*gegen*gegen+vec3(.045,.050,.035))*tageslicht*(1.-.5*schnee);
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c*(1.-.2*nass),vec3(.63,.69,.79),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
+        c=mix(c*(1.-.2*nass),schneeton(),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));
@@ -53,15 +53,18 @@ void fragment() {
     } else {
         vec3 rinde=texture(borke,UV*vec2(2.,1.)).rgb;
         // Birch: white bark with dark bands across.
-        if (c.r>.80) {
+        if (c.r>.80 || (COLOR.a>.72 && c.b>c.r*.75)) {
             float ring=smoothstep(.60,.70,texture(feld,vec2(UV.x*.23,UV.y*1.7)).g);
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
         } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c,vec3(.63,.69,.79),schnee*smoothstep(.35,.8,oben));
+        c=mix(c,schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     ALBEDO=mond(c);
     ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
     ALPHA_SCISSOR_THRESHOLD=.39;
+    // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.
+    ALPHA_ANTIALIASING_EDGE=0.27;
+    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
 }

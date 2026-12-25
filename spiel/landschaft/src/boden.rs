@@ -59,6 +59,11 @@ pub struct Boden {
     stuecke: Vec<Stueck>,
     erde: Gd<ShaderMaterial>,
     see: Gd<ShaderMaterial>,
+    /// The same lake under ice, and whether it is the one that shows.
+    eis: Gd<ShaderMaterial>,
+    verzug: Gd<ImageTexture>,
+    gefroren: bool,
+    eisstand: (regeln::wetter::Eis, f32),
     spiegel: Vec<u8>,
     stand: u32,
     vorrat: Vec<u16>,
@@ -79,6 +84,9 @@ pub struct Boden {
     neu: bool,
     /// Pictures so far, as long as it matters.
     gezeigt: u8,
+    garten_neu: Option<Vec<u8>>,
+    /// The snow drifts while they grow: how many houses are done.
+    wehenbau: Option<(usize, Netz)>,
     grund: Gd<ImageTexture>,
     /// The next map of the yards and beds, and what it shall show after that.
     grundmaler: Option<mpsc::Receiver<Vec<u8>>>,
@@ -89,6 +97,11 @@ pub struct Boden {
 }
 fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
     Image::create_from_data(b as i32, b as i32, false, Format::RGBA8, &PackedByteArray::from(daten)).unwrap()
+}
+/// How late every field freezes, in quarters of a centimetre.
+fn eiskarte(land: &Land) -> Gd<Image> {
+    let d: Vec<u8> = land.eis.iter().map(|v| (v * 4.) as u8).collect();
+    Image::create_from_data(N as i32, N as i32, false, Format::R8, &PackedByteArray::from(d.as_slice())).unwrap()
 }
 
 impl Boden {
@@ -106,6 +119,20 @@ impl Boden {
         erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
         let mut see = stoff("wasser", &["wellen", "feld", "kies"]);
         see.set_shader_parameter("ufer", &ufer.to_variant());
+        let mut eis = stoff("eis", &["wellen", "feld", "kies"]);
+        let verzug = ImageTexture::create_from_image(&eiskarte(land)).unwrap();
+        eis.set_shader_parameter("ufer", &ufer.to_variant());
+        eis.set_shader_parameter("verzug", &verzug.to_variant());
+        eis.set_shader_parameter("eisbild", &load::<godot::classes::Texture2D>("res://natur/eis.png").to_variant());
+        // One small piece deep in the ground, so that the first frost finds the shader ready.
+        let mut n = Netz::default();
+        let ecken = [[0., 0.], [1., 0.], [1., 1.]].map(|[x, z]| n.punkt(Vector3::new(x, 0., z), Vector3::UP, Color::WHITE, Vector2::ZERO));
+        n.dreieck(ecken[0], ecken[1], ecken[2]);
+        let mut probe = MeshInstance3D::new_alloc();
+        probe.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        probe.set_mesh(&n.fertig(&eis));
+        probe.set_position(Vector3::DOWN * 40.);
+        eltern.add_child(&probe);
         let mut wehen = MeshInstance3D::new_alloc();
         wehen.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         eltern.add_child(&wehen);
@@ -115,12 +142,18 @@ impl Boden {
             pulver: stoff("pulver", &["windbild"]),
             neu: true,
             gezeigt: 0,
+            garten_neu: None,
+            wehenbau: None,
             erze: ImageTexture::create_from_image(&bild(N, &daten)).unwrap(),
             gestalt: land.gestalt,
             hoehe: land.hoehe.clone(),
             stuecke: vec![],
             erde: erde.clone(),
             see,
+            eis,
+            verzug,
+            gefroren: false,
+            eisstand: Default::default(),
             spiegel: vec![],
             stand: 0,
             vorrat: vec![],
@@ -200,7 +233,7 @@ impl Boden {
         k.grund.set_mesh(&boden.fertig(&self.erde));
         k.fluss.set_visible(ufer);
         if ufer {
-            k.fluss.set_mesh(&wasser.fertig(&self.see));
+            k.fluss.set_mesh(&wasser.fertig(if self.gefroren { &self.eis } else { &self.see }));
         }
     }
     pub fn ebnen(&mut self, land: &Land) -> Option<Aenderung> {
@@ -225,6 +258,7 @@ impl Boden {
             }
         }
         if neu {
+            self.verzug.update(&eiskarte(land));
             self.ufer.update(&bild(N, &self.spiegel));
         }
         Some(a)
@@ -237,7 +271,32 @@ impl Boden {
         Land::feld(p).map_or(0., |i| f32::from(self.daten[i * 4 + 2]) / 255.)
     }
     pub fn licht(&mut self, licht: &crate::licht::Licht) {
-        self.see.set_shader_parameter("strahl", &licht.strahl.to_variant());
+        for m in [&mut self.see, &mut self.eis] {
+            m.set_shader_parameter("strahl", &licht.strahl.to_variant());
+        }
+    }
+    /// Ice comes and goes with the rules; as long as there is none, the lake is drawn without a thought of it.
+    fn gefrieren(&mut self, welt: &Welt) {
+        let da = welt.eis.dick > 0.;
+        if da != self.gefroren {
+            self.gefroren = da;
+            let stoff = if da { &self.eis } else { &self.see };
+            for mut m in self.stuecke.iter().filter_map(|s| s.fluss.get_mesh()?.try_cast::<godot::classes::ArrayMesh>().ok()) {
+                m.surface_set_material(0, stoff);
+            }
+        }
+        let glatt = welt.bahn.as_ref().map_or(0., |b| b.glatt);
+        if !da || self.eisstand == (welt.eis, glatt) {
+            return;
+        }
+        self.eisstand = (welt.eis, glatt);
+        self.eis.set_shader_parameter("dicke", &welt.eis.dick.to_variant());
+        self.eis.set_shader_parameter("tau", &welt.eis.tau.to_variant());
+        self.eis.set_shader_parameter("glatt", &glatt.to_variant());
+        if let Some(b) = &welt.bahn {
+            let [an, aus] = [b.punkt(0.3, 0.), b.punkt(8.4, 0.)];
+            self.eis.set_shader_parameter("bahn", &Vector4::new(an[0], an[1], aus[0], aus[1]).to_variant());
+        }
     }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
@@ -250,6 +309,7 @@ impl Boden {
     pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32) {
         let land = &welt.land;
         self.gezeigt = (self.gezeigt + 1).min(3);
+        self.gefrieren(welt);
         self.grundmalen();
         let bau = !self.bauten.iter().copied().eq(haeuser(welt));
         if bau {
@@ -257,21 +317,32 @@ impl Boden {
             self.bauten.extend(haeuser(welt));
             self.neu = true;
         }
-        if self.neu && schnee > 0. {
-            let mut n = Netz::default();
-            let mut da = false;
-            for &(_, art, ort, dreh) in &self.bauten {
+        if self.neu {
+            self.wehenbau = Some((0, Netz::default()));
+            self.neu = false;
+        }
+        // The drifts at walls and fences, a few in every picture.
+        if schnee > 0.
+            && let Some((i, n)) = &mut self.wehenbau
+        {
+            let anfang = crate::profil::faden();
+            let bereit = self.gezeigt < 2 || *i == self.bauten.len() && !crate::profil::genug();
+            while *i < self.bauten.len() && (self.gezeigt < 2 || crate::profil::faden() - anfang < 1.) {
+                let (_, art, ort, dreh) = self.bauten[*i];
                 if matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
-                    wehe(&mut n, land, art, ort, dreh);
-                    da = true;
+                    wehe(n, land, art, ort, dreh);
+                }
+                *i += 1;
+            }
+            // Handing them over gets a picture of its own.
+            if bereit {
+                let (_, n) = self.wehenbau.take().unwrap();
+                if self.bauten.iter().any(|b| matches!(b.1, Art::Mauer | Art::Acker | Art::Weide)) {
+                    self.wehen.set_mesh(&n.fertig(&self.pulver));
+                } else {
+                    self.wehen.set_mesh(godot::obj::Gd::null_arg());
                 }
             }
-            if da {
-                self.wehen.set_mesh(&n.fertig(&self.pulver));
-            } else {
-                self.wehen.set_mesh(godot::obj::Gd::null_arg());
-            }
-            self.neu = false;
         }
         self.wehen.set_visible(schnee > 0.);
         let vorrat = welt.adern.iter().map(|a| a.menge);
@@ -356,11 +427,24 @@ impl Boden {
             }
         }
     }
+    pub fn ruht(&self) -> bool {
+        !self.faellig && self.zeichner.is_none() && self.grundriss.is_none() && self.grundmaler.is_none() && self.strassen.ruht()
+    }
     // Smoothing takes some milliseconds: the first time one waits for it, later it runs beside the game.
     fn zeichne(&mut self, land: &Land) {
         if let Some(neu) = self.zeichner.as_ref().and_then(|z| z.try_recv().ok()) {
             self.zeichner = None;
-            self.lege(&neu);
+            self.wege.update(&bild(M, &neu.wege));
+            // The other map in the next picture, a millisecond or two each.
+            self.garten_neu = Some(neu.garten);
+            return;
+        }
+        if let Some(g) = self.garten_neu.take() {
+            self.garten.update(&bild(N, &g));
+            return;
+        }
+        if crate::profil::genug() && self.gezeichnet.is_some() {
+            return;
         }
         if !self.faellig || self.zeichner.is_some() || self.gezeichnet.is_some_and(|t| t.elapsed().as_secs_f32() < 1.5) {
             return;

@@ -20,6 +20,10 @@ pub struct Baum {
     pub sturz: f32,
 }
 impl Baum {
+    /// Loads of timber in it.
+    pub fn stamm(&self) -> u16 {
+        (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
+    }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > 0.6
     }
@@ -51,6 +55,9 @@ pub struct Land {
     /// How deep the brooks run, follows from the heights.
     #[serde(skip)]
     pub bach: Vec<u8>,
+    /// Centimetres by which the ice of each field lags behind a quiet bay, follows from heights and brooks.
+    #[serde(skip)]
+    pub eis: Vec<f32>,
     /// Lands of older games keep the brooks their bridges were built over.
     #[serde(default)]
     pub bachlauf: u8,
@@ -236,8 +243,9 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
         land.baeche();
+        land.eis_neu();
         for j in 0..N {
             for i in 0..N {
                 let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];

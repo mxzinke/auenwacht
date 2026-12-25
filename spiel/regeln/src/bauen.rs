@@ -232,6 +232,8 @@ pub enum Lage {
     Voll,
     Genug,
     KeinBaum,
+    /// Trees still stand on the plot.
+    Roden,
     /// Corn grows by itself.
     Waechst,
     /// Nothing to sow at this time.
@@ -289,6 +291,9 @@ pub struct Bau {
     pub wuchs: f32,
     /// Loads that stand ripe.
     pub reif: u16,
+    /// Fish and bread that already lay here at midnight.
+    #[serde(default)]
+    pub(crate) gestern: [u16; 2],
     pub schatz: Option<Ware>,
     /// The smith makes weapons instead of tools.
     pub waffen: bool,
@@ -317,6 +322,9 @@ pub struct Bau {
     pub bruecke: bool,
     #[serde(default)]
     pub wehr: Option<crate::ring::Wehr>,
+    /// The day, counted from one, on which each angler last chopped his hole.
+    #[serde(default)]
+    pub loch: [u32; 2],
 }
 impl Bau {
     pub fn fertig(&self) -> bool {
@@ -335,6 +343,15 @@ impl Bau {
             Marktplatz => [0., 2.8],
             Acker | Weide | Weg => [0., 0.],
             Fischer => [0., -m[1] / 2. - 0.6],
+            // Where the carpenters have hung the door, and at the foot of its steps.
+            Wohnhaus => match (self.saat % 8 * 7919 + self.art as u64) % 8 {
+                1 => [-1.25, m[1] / 2. + 1.7],
+                2 => [1.25, m[1] / 2. + 0.9],
+                _ => [-1.25, m[1] / 2. + 0.9],
+            },
+            Handwerkerhaus => [1.93, m[1] / 2. + 1.1],
+            Bauernhof => [2.49, m[1] / 2. + 1.1],
+            Berghuette => [1.68, m[1] / 2. + 2.2],
             _ => [0., m[1] / 2. + 0.9],
         })
     }
@@ -363,6 +380,24 @@ impl Bau {
         let (s, c) = self.dreh.sin_cos();
         let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
+    }
+    /// Where the sails of a mill sweep.
+    pub fn im_fluegel(&self, p: Ort, rand: f32) -> bool {
+        let (s, c) = self.dreh.sin_cos();
+        let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
+        self.art == Muehle && (x * c - z * s).abs() < 6.6 + rand && (3.4 - rand..5.2 + rand).contains(&(x * s + z * c))
+    }
+    /// What grows here has to go for the house, and before a gate for the road as well.
+    pub fn im_weg_steht(&self, p: Ort) -> bool {
+        if self.art == Tor {
+            let (s, c) = self.dreh.sin_cos();
+            let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
+            if (x * c - z * s).abs() < 2.8 && (x * s + z * c).abs() < 9. {
+                return true;
+            }
+        }
+        // The crown is wider than the trunk.
+        self.im_fluegel(p, 2.) || self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
     }
     /// A piece of wall is as long as it was drawn.
     pub fn mass(&self) -> [f32; 2] {
@@ -469,11 +504,16 @@ impl Welt {
         // Only what stands near can be in the way; its garden reaches a little further.
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
         let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
+        // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
+        let flach = |a: Art| matches!(a, Acker | Weide | Weg | Marktplatz);
+        if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32 * 1.1, 4.3]), 1.4))) {
+            return Err(Nein::Belegt);
+        }
         let fuss = |p: Ort| -> Result<f32, Nein> {
             if Land::feld(p).is_none() {
                 return Err(Nein::Fremd);
             }
-            if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) {
+            if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) || !flach(art) && nahe.iter().any(|b| b.im_fluegel(p, 0.5)) {
                 return Err(Nein::Belegt);
             }
             if self.land.fest(p) > 0 && !art.reihe() {
@@ -641,6 +681,7 @@ impl Welt {
             geschirr: 1.,
             wuchs: 0.,
             reif: 0,
+            gestern: [0; 2],
             schatz: None,
             waffen: false,
             eilig: false,
@@ -654,6 +695,7 @@ impl Welt {
             decke: Decke::Kies,
             bruecke: false,
             wehr: None,
+            loch: [0; 2],
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -665,13 +707,18 @@ impl Welt {
     /// Opens the masons' yard beside the gate.
     pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
         let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
-        let b = &self.bauten[0];
-        let (id, dreh) = (b.id, b.dreh);
-        let mut orte = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].map(|p| b.welt(p)).into_iter();
-        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
-        let ort = orte.find(frei).ok_or(Nein::Belegt)?;
+        let ort = self.burg_platz().ok_or(Nein::Belegt)?;
+        let (id, dreh) = (self.bauten[0].id, self.bauten[0].dreh);
         self.setze(art, ort, dreh, Some(id), false);
         Ok(())
+    }
+    /// Beside the gate, else wherever around the hill the village has left a corner.
+    pub(crate) fn burg_platz(&self) -> Option<Ort> {
+        let b = &self.bauten[0];
+        let nah = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].into_iter();
+        let weit = (0..96).map(|i| (17. + (i / 16) as f32 * 3., i as f32 * 0.3927)).map(|(r, w)| [r * w.sin(), r * w.cos()]);
+        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
+        nah.chain(weit).map(|p| b.welt(p)).find(frei)
     }
     /// A finished house at once, for tests only: nobody in the game can do this.
     #[doc(hidden)]
@@ -733,11 +780,16 @@ impl Welt {
                 (k, 1. - (weg + 0.5) / 5.5)
             })
             .collect();
+        let mut ufer = false;
         for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
             let y = &mut self.land.hoehe[k];
+            ufer |= *y < 0.;
             *y += (soll - *y) * g * teil;
         }
         self.land.gestalt += 1;
+        if ufer {
+            self.land.eis_neu();
+        }
         self.gelaende_neu = true;
     }
     /// The middle of the thickest wood nearby.
@@ -824,6 +876,10 @@ impl Welt {
     pub fn bestand(&self, w: Ware) -> u32 {
         self.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Marktplatz)).map(|b| b.lager[w] as u32).sum()
     }
+    /// What the families have carried home already.
+    pub fn daheim(&self, w: Ware) -> u32 {
+        self.bauten.iter().filter(|b| b.fertig() && b.art == Wohnhaus).map(|b| b.lager[w] as u32).sum()
+    }
     /// How much of a good the village wants to have in store.
     pub fn ziel(&self, w: Ware) -> u32 {
         let h = self.haushalte.len() as u32;
@@ -836,9 +892,9 @@ impl Welt {
                 Stein => 14 + h / 2 + self.wehr_bedarf(Stein),
                 Korn => h * 12,
                 Mehl => 4 + h / 2,
-                Brot => 4 + h * 3 / 2,
+                Brot => 4 + h * 5 / 4,
                 Kohl => h * 8,
-                Fisch => 4 + h * 2,
+                Fisch => 4 + h * 3 / 2,
                 Salzfisch => h * 4,
                 Bier => 4 + h,
                 Werkzeug => 4 + h / 3,
@@ -847,6 +903,10 @@ impl Welt {
                 _ => 30,
             }
     }
+    /// Trees that still stand on this plot.
+    pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
+        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.im_weg_steht(t.ort)).map(|x| x.0)
+    }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {
         matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
@@ -854,7 +914,13 @@ impl Welt {
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
         if !b.fertig() {
-            if b.fortschritt < b.deckel() - 1e-3 || b.abriss {
+            if b.abriss {
+                return Lage::Bau;
+            }
+            if self.zu_roden(b).next().is_some() {
+                return Lage::Roden;
+            }
+            if b.fortschritt < b.deckel() - 1e-3 {
                 return Lage::Bau;
             }
             return b.posten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));

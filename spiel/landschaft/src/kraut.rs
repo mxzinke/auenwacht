@@ -18,6 +18,7 @@ struct Gruppe {
     mitte: Vector3,
     anzeigen: Gd<MultiMesh>,
     daten: PackedFloat32Array,
+    seerosen: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -26,6 +27,7 @@ struct Beet {
     gruppen: Vec<Gruppe>,
 }
 pub struct Kraut {
+    frost: bool,
     gruppen: Vec<Gruppe>,
     beete: Vec<Beet>,
     /// Plots that still wait to be planted, a few in every picture.
@@ -171,7 +173,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
     let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -331,6 +333,26 @@ impl Kraut {
                     let h = if matches!(art, FELS | BLOCK) { z.zwischen(0.75, 1.35) } else { z.zwischen(0.8, 1.15) };
                     orte[art].push(halm(pos, z.zahl() * TAU, k, k * h));
                 }
+                // Out of the middle of the rock rise crags: slabs leaning on each other, all along the same strike.
+                for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                    let p = [x + 8. * a as f32 + z.zwischen(1.5, 6.5), v + 8. * b as f32 + z.zwischen(1.5, 6.5)];
+                    let streich = 0.7 + 1.1 * rauschen(p[0] / 40., p[1] / 40., 5113);
+                    let tief = |r: f32| (0..8).all(|k| land.ist_fels([p[0] + r * (k as f32 * 0.785).sin(), p[1] + r * (k as f32 * 0.785).cos()]));
+                    let (gross, zahl) = if tief(5.5) { (1., 6) } else if tief(3.) { (0.6, 4) } else { continue };
+                    for i in 0..zahl {
+                        let l = (i as f32 - (zahl - 1) as f32 / 2.) * 1.5 * gross;
+                        let q = ort(land, [p[0], p[1]]) + radial(streich) * l + radial(streich + 1.57) * z.zwischen(-0.9, 0.9) * gross;
+                        let q = ort(land, [q.x, q.z]);
+                        // Highest in the middle, tapering off to both ends.
+                        let k = gross * z.zwischen(1.7, 2.6) * (1. - 0.12 * l.abs() / gross);
+                        if !(0..4).all(|j| land.ist_fels([q.x + k * (j as f32 * 1.571).sin(), q.z + k * (j as f32 * 1.571).cos()])) {
+                            continue;
+                        }
+                        let art = if i % 2 == 0 { FELS } else { BLOCK };
+                        orte[art].push(halm(q - Vector3::UP * 0.25 * k, streich + 1.57 + z.zwischen(-0.25, 0.25), k, k * z.zwischen(1.0, 1.75)));
+                        boden.abdunkeln(q, k * 1.25, 0.6);
+                    }
+                }
                 // Broken field boundaries follow the contours between the ponds.
                 if land.tal == 1 {
                     for l in 0..15 {
@@ -359,7 +381,9 @@ impl Kraut {
                         GRAS | RISPEN => 90.,
                         _ => 78.,
                     };
+                    let vorher = gruppen.len();
                     pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, bis);
+                    gruppen[vorher..].iter_mut().for_each(|g| g.seerosen = a == SEEROSE);
                 }
             }
         }
@@ -380,7 +404,17 @@ impl Kraut {
             pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 105.);
         }
         boden.flaechen(&[], &[]);
-        Self { feld, buendel, beete: vec![], offen: vec![], gruppen }
+        Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false }
+    }
+    /// Water lilies go down with the ice and come up again once it is gone.
+    pub fn frost(&mut self, eis: f32) {
+        let weg = if self.frost { eis > 0. } else { eis > 6. };
+        if weg != self.frost {
+            self.frost = weg;
+            for g in self.gruppen.iter_mut().filter(|g| g.seerosen) {
+                g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+            }
+        }
     }
     pub fn ebnen(&mut self, land: &Land, a: &crate::boden::Aenderung) {
         for g in self.gruppen.iter_mut().chain(self.beete.iter_mut().flat_map(|b| &mut b.gruppen)) {
@@ -426,6 +460,9 @@ impl Kraut {
         });
     }
     /// Plants some of the waiting plots, at the start all of them.
+    pub fn ruht(&self) -> bool {
+        self.offen.is_empty()
+    }
     pub fn weiter(&mut self, land: &Land) {
         let mut frei = if self.beete.is_empty() { usize::MAX } else { 700 };
         while frei > 0 && !self.offen.is_empty() {
@@ -498,7 +535,9 @@ impl Kraut {
                 let a = i as f32 * weit + if art == KOHL { z.zwischen(-0.04, 0.04) } else { z.zwischen(-0.12, 0.12) };
                 let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
                 let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
-                orte.push(halm(p, z.zahl() * std::f32::consts::TAU, if art == KOHL { k } else { 1. }, k));
+                // Corn stands along the furrows, so the rows also read from above.
+                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.38, 0.38) + if z.zahl() < 0.5 { std::f32::consts::PI } else { 0. } };
+                orte.push(halm(p, dreht, if art == KOHL { k } else { 1. }, k));
                 b += schritt;
             }
         }

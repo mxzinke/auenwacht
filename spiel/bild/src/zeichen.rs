@@ -103,9 +103,14 @@ impl Zeichen {
         self.rahmen(welt, ort, dreh, mass, 0.16, farbe);
     }
     /// A place one is meant to see from afar: a broad edge and a veil inside.
-    pub fn platz(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
+    /// Light rises from its edge and breathes, `hoch` metres.
+    pub fn platz(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color, hoch: f32) {
+        let puls = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 * 0.0032).sin();
+        let mut rund = umlauf(ort, dreh, mass);
+        rund.push(rund[0]);
+        self.schleier(welt, &rund, hoch * (0.75 + 0.25 * puls), Color { a: farbe.a * (0.42 + 0.26 * puls), ..farbe });
         self.rahmen(welt, ort, dreh, mass, 0.34, farbe);
-        let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * 0.28);
+        let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * (0.2 + 0.2 * puls));
         let n = (mass[1] / 1.).round().max(1.) as i32;
         let (s, c) = dreh.sin_cos();
         for k in 0..n {
@@ -115,18 +120,7 @@ impl Zeichen {
         }
     }
     fn rahmen(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], breit: f32, farbe: Color) {
-        let (s, c) = dreh.sin_cos();
-        let (w, t) = (mass[0] / 2., mass[1] / 2.);
-        let ecken = [[-w, -t], [w, -t], [w, t], [-w, t]];
-        let p: Vec<Ort> = (0..4)
-            .flat_map(|i| (0..6).map(move |k| (i, k as f32 / 6.)))
-            .map(|(i, f)| {
-                let (a, b): ([f32; 2], [f32; 2]) = (ecken[i], ecken[(i + 1) % 4]);
-                let q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-                [ort[0] + q[0] * c + q[1] * s, ort[1] - q[0] * s + q[1] * c]
-            })
-            .collect();
-        self.band(welt, &p, breit, farbe, true);
+        self.band(welt, &umlauf(ort, dreh, mass), breit, farbe, true);
     }
     /// Finds the border anew when land was gained or lost, beside the game.
     pub fn vermessen(&mut self, welt: &Welt) {
@@ -205,6 +199,20 @@ impl Zeichen {
         self.farbe.clear();
         self.index.clear();
     }
+}
+/// Round the edge of a plot, six points a side.
+fn umlauf(ort: Ort, dreh: f32, mass: [f32; 2]) -> Vec<Ort> {
+    let (s, c) = dreh.sin_cos();
+    let (w, t) = (mass[0] / 2., mass[1] / 2.);
+    let ecken = [[-w, -t], [w, -t], [w, t], [-w, t]];
+    (0..4)
+        .flat_map(|i| (0..6).map(move |k| (i, k as f32 / 6.)))
+        .map(|(i, f)| {
+            let (a, b): ([f32; 2], [f32; 2]) = (ecken[i], ecken[(i + 1) % 4]);
+            let q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+            [ort[0] + q[0] * c + q[1] * s, ort[1] - q[0] * s + q[1] * c]
+        })
+        .collect()
 }
 /// Where the border crosses the sides of a square it is drawn straight through.
 fn umriss(land: &regeln::Land) -> Vec<Vec<Ort>> {

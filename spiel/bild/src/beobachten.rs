@@ -100,7 +100,8 @@ impl Beobachter {
                     _ => None,
                 };
             }
-            if let Some(a) = &e.alt {
+            // Far from the camera the picture follows only now and then, that is no jump.
+            if let Some(a) = e.alt.as_ref().filter(|a| a.nah && g.nah) {
                 let weit = (g.ort - a.ort).length();
                 if weit > 4.2 * dt + 0.1 {
                     self.ruckt.push(format!("Ort {weit:.2} m, {} {} {:.2?}", m.name, g.clip, m.ort));
@@ -163,7 +164,7 @@ impl Beobachter {
         }
         (self.n, self.blatt) = (0, self.blatt + 1);
     }
-    fn bericht(&mut self) {
+    pub fn bericht(&mut self) {
         let mut je: HashMap<&str, Vec<f32>> = HashMap::new();
         for (w, c) in &self.rutscht {
             je.entry(c).or_default().push(*w * 100.);
@@ -197,7 +198,7 @@ pub fn stoert(welt: &Welt, dach: impl Fn(Ort) -> f32, o: Ort, dreh: f32, weit: f
         }
         // Under an awning one looks from the front or the back.
         wert += welt.staende.iter().filter(|x| x.da && hoch < 3.4 && regeln::abstand(x.platz, p) < 1.7 && (l > 1.8 || regeln::abstand(x.platz, o) > 1.7)).count() as f32 * 12.;
-        wert += welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && regeln::abstand(x.ort, p) < 1.5).count() as f32;
+        wert += welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && regeln::abstand(x.ort, p) < if hoch > 1.8 { 2.6 } else { 0.8 }).count() as f32 * 8.;
     }
     wert
 }

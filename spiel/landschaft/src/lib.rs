@@ -98,6 +98,7 @@ impl Landschaft {
         }
         let p = profil::teil("Land Felder");
         self.kraut.weiter(&welt.land);
+        self.kraut.frost(welt.eis.dick);
         drop(p);
         let p = profil::teil("Land Wald");
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
@@ -114,6 +115,10 @@ impl Landschaft {
             self.flaechen.extend_from_slice(flaechen);
             self.neu = true;
         }
+    }
+    /// Nothing is being drawn beside the game any more.
+    pub fn ruht(&self) -> bool {
+        !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
     }
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);

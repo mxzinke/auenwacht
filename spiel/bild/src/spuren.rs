@@ -81,7 +81,8 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
                 } else if froh {
                     let k = [2, 2, 1, 0][um.jahreszeit as usize % 4];
                     if um.jahreszeit >= 2 || nr % 2 == 0 {
-                        v.push((Spur::Kranz(k), hoch(1.42)));
+                        // Over the door, for the leaf swings in.
+                        v.push((Spur::Kranz(k), hoch(2.2)));
                     }
                 }
             }

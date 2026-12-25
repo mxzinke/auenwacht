@@ -28,5 +28,6 @@ fn main() {
             }
         }
     }
-    println!("voll {voll} s, Lager {:?}", w.bau(id).unwrap().lager[Ware::Stein]);
+    let da: u32 = w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager[Ware::Stein] as u32).sum();
+    println!("voll {voll} s, im Bruch {:?}, im Lager {da}", w.bau(id).unwrap().lager[Ware::Stein]);
 }
