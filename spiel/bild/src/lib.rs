@@ -2140,9 +2140,9 @@ impl Spiel {
         t.haeuser.halte(welt, halten);
         drop(p);
         // Here they strike: send the guard here.
-        if let Some(o) = welt.brennpunkt() {
-            for (r, breit, a) in [(3.4 + 0.5 * puls, 0.3, 0.9), (4.6 + 0.9 * puls, 0.14, 0.45)] {
-                t.zeichen.ring(welt, o, r, breit, Color { a, ..ROT });
+        if let Some(o) = welt.brennpunkt().filter(|&o| t.tafel.wurzel.get_modulate().a > 0.5 && welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1)) {
+            for (r, breit, a) in [(4.4 + 0.5 * puls, 0.16, 0.8), (5.4 + 0.9 * puls, 0.08, 0.4)] {
+                t.zeichen.ring(welt, o, r, breit, Color::from_rgba(0.8, 0.04, 0.02, a));
             }
         }
         if let Some((w, noch)) = self.kette {
@@ -2838,6 +2838,9 @@ impl Spiel {
                     b.lager[Ware::Waffen] = 4;
                 }
                 self.welt.ueberfall([o[0], o[1] - z(4)], z(3) as u16);
+                // Whoever has had enough goes home, and does not vanish on the square.
+                let fern = self.welt.eingang();
+                self.welt.banden.last_mut().unwrap().start = fern;
                 let mut k = 0;
                 for m in self.welt.leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
                     k += 1;
