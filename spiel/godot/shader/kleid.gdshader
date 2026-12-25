@@ -7,6 +7,8 @@ instance uniform float blass=0.;
 // The dye of this one person, for the cloth on top and the one below, as a factor on the painted colour.
 instance uniform vec3 farbe_oben=vec3(1.);
 instance uniform vec3 farbe_unten=vec3(1.);
+// On a head only what is painted in this colour takes the dye: the hood, not the hair.
+instance uniform vec3 kopf_alt=vec3(0.);
 global uniform vec3 sonnenlicht;
 // Every pair of eyes blinks at its own time. While somebody talks, the mouth moves.
 instance uniform float person=0.;
@@ -49,7 +51,8 @@ void fragment() {
     }
     // At the rim of a triangle the values run past their ends. One such pixel, and the glow makes a halo of it.
     vec2 lage=clamp(UV2,0.,1.);
-    vec3 c=min(texture(tuch,ort).rgb*clamp(COLOR.rgb,0.,1.)*mix(vec3(1.),farbe_oben,lage.x)*mix(vec3(1.),farbe_unten,lage.y),vec3(1.));
+    vec3 gugel=kopf_alt.r>0. && !haut && distance(COLOR.rgb,kopf_alt)<.02 ? farbe_oben : vec3(1.);
+    vec3 c=min(texture(tuch,ort).rgb*clamp(COLOR.rgb,0.,1.)*mix(vec3(1.),farbe_oben,lage.x)*mix(vec3(1.),farbe_unten,lage.y)*gugel,vec3(1.));
     c=mix(c,vec3(.075,.018,.014),schwarz);
     // The inside of a skirt or a sleeve lies in its own shade. Eyes are looked at from behind as well.
     if(!FRONT_FACING && !haut) c*=.42;

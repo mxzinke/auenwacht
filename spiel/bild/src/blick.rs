@@ -17,7 +17,12 @@ struct Kopf {
     gestell: InstanceId,
     stark: f32,
     ort: Vector3,
+    /// Who was looked at last, and how much of the nod to them is still to come.
+    wen: u32,
+    nickt: f32,
 }
+/// Down and up again takes so long.
+const NICKEN: f32 = 0.75;
 /// Eyes above the ground.
 fn augen(m: &Mensch) -> f32 {
     let hoch = match m.wer {
@@ -84,9 +89,15 @@ impl Blicke {
                 dreher.set_target_node("Ziel");
                 dreher.set_influence(0.);
                 let vor = f.jetzt + Vector3::new(m.blick.sin(), 0., m.blick.cos()) * 1.5 + Vector3::UP * augen(m);
-                Kopf { dreher, ziel, gestell: f.gestell.instance_id(), stark: 0., ort: vor }
+                Kopf { dreher, ziel, gestell: f.gestell.instance_id(), stark: 0., ort: vor, wen: 0, nickt: 0. }
             });
             if let Some((n, g)) = wen {
+                // Neighbours who meet on the way nod to each other, once. Children stare.
+                if k.wen != n.id && k.stark < 0.3 && m.wer != Wer::Kind && n.wer != Wer::Kind && (m.haltung == Haltung::Gehen || n.haltung == Haltung::Gehen) && !spricht(m) && (m.id + n.id) % 3 != 0 {
+                    // Not before the head has come round.
+                    k.nickt = NICKEN + 0.35;
+                }
+                k.wen = n.id;
                 let soll = g.jetzt + Vector3::UP * augen(n);
                 k.ort = if k.stark < 0.02 { soll } else { k.ort + (soll - k.ort) * (1. - (-6. * dt).exp()) };
             }
@@ -94,7 +105,10 @@ impl Blicke {
             k.stark += (soll - k.stark) * (1. - (-3.6 * dt).exp());
             k.dreher.set_active(k.stark > 0.01);
             k.dreher.set_influence(k.stark);
-            k.ziel.set_global_position(k.ort);
+            k.nickt = (k.nickt - dt).max(0.);
+            let tief = (k.nickt / NICKEN * std::f32::consts::PI).sin().max(0.) * (k.nickt < NICKEN) as u8 as f32;
+            let weit = Vector3::new(k.ort.x - f.jetzt.x, 0., k.ort.z - f.jetzt.z).length();
+            k.ziel.set_global_position(k.ort - Vector3::UP * (0.34 * weit * tief));
         }
     }
 }

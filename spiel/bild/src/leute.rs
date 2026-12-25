@@ -106,6 +106,8 @@ struct Figur {
     laterne: Option<Laterne>,
     /// While the horn blows both hands are needed: the lantern hangs at the belt.
     gurtlampe: Option<Gd<MeshInstance3D>>,
+    /// The hoop of a child.
+    reif: Option<crate::reif::Reif>,
     /// Where the flame is that others are to be lit by.
     flamme: Option<Vector3>,
     /// Which rim shows where something hides them, and what it was put on.
@@ -696,6 +698,10 @@ impl Leute {
             if i == 0 && t.arm {
                 x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
             }
+            if let Some((alt, neu)) = gugel(m, &name) {
+                x.set_instance_shader_parameter("kopf_alt", &alt.to_variant());
+                x.set_instance_shader_parameter("farbe_oben", &neu.to_variant());
+            }
             if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|f| f.0 == name) {
                 x.set_instance_shader_parameter("farbe_oben", &oben.to_variant());
                 x.set_instance_shader_parameter("farbe_unten", &unten.to_variant());
@@ -748,6 +754,7 @@ impl Leute {
             dritte: None,
             laterne: None,
             gurtlampe: None,
+            reif: None,
             flamme: None,
             rand: None,
             ballen: None,
@@ -1333,6 +1340,10 @@ impl Leute {
                                 (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
                             };
                             f.spieler.seek(f.seit as f64);
+                        } else if c.schleife && m.haltung == Haltung::Gehen && m.id % 2 == 1 && laedt.is_none() {
+                            // Two side by side do not march: every other one begins with the other foot.
+                            f.seit = c.dauer * 0.5;
+                            f.spieler.seek(f.seit as f64);
                         }
                     }
                 }
@@ -1583,6 +1594,18 @@ impl Leute {
                 let ort = becken.origin + Basis::from_axis_angle(Vector3::UP, dreh) * GURTLAMPE;
                 g.set_transform(Transform3D::new(hang.scaled(Vector3::ONE * 0.8), ort));
             }
+            let reif = crate::reif::hat(m, !haelt.is_empty() || f.dritte.is_some() || lasten.contains_key(&m.id)) && oben == Oben::Nein && !wand && paarplatz.is_none();
+            if reif && zeigt && f.reif.is_none() {
+                f.reif = Some(crate::reif::Reif::neu(&mut f.knoten));
+            } else if !reif && let Some(r) = f.reif.take() {
+                r.weg();
+            }
+            if zeigt && let Some(r) = &mut f.reif {
+                let i = f.gestell.find_bone(&format!("{art}_hand_r"));
+                if i >= 0 {
+                    r.stelle(f.gestell.get_bone_global_pose(i).origin, m, dt * tempo);
+                }
+            }
             // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
             let nah = zeigt && p.distance_squared_to(auge) < 26. * 26. && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
             if f.fuesse.is_active() != nah {
@@ -1708,6 +1731,23 @@ impl Leute {
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
     }
+}
+/// Hoods and headscarves come from the same few portraits, but not from the same vat: the colour painted on them, and the dye over it.
+fn gugel(m: &Mensch, name: &str) -> Option<(Vector3, Vector3)> {
+    const BAD: [[f32; 3]; 9] = [[0.36, 0.05, 0.03], [0.05, 0.13, 0.26], [0.10, 0.17, 0.05], [0.44, 0.27, 0.06], [0.20, 0.10, 0.045], [0.42, 0.35, 0.24], [0.19, 0.045, 0.10], [0.10, 0.19, 0.19], [0.46, 0.16, 0.035]];
+    let alt = match name {
+        "kind_k1" | "kind_k3" | "kind_k5" => [0.33, 0.05, 0.03],
+        "frau_k0" => [0.16, 0.24, 0.36],
+        "frau_k4" => [0.49, 0.27, 0.07],
+        "mann_k0" => [0.03, 0.18, 0.39],
+        "mann_k4" => [0.03, 0.10, 0.29],
+        _ => return None,
+    };
+    if m.rolle != Rolle::Dorf {
+        return None;
+    }
+    let neu = BAD[(m.id.wrapping_mul(2654435761) >> 13) as usize % BAD.len()];
+    Some((Vector3::from_array(alt), Vector3::from_array([0, 1, 2].map(|i| neu[i] / alt[i]))))
 }
 /// The wheel of a barrow keeps to the way and does not swing round with every turn: it runs ahead over the next corner,
 /// and whoever pushes comes round behind it.
