@@ -1,0 +1,140 @@
+//! What a raid costs, where the loot goes, and how one gets it back.
+use regeln::leute::Rolle;
+use regeln::welt::Was;
+use regeln::*;
+
+/// A village of a few days with a store full of tools and a smithy, robbers on their way from their fire in the wood.
+fn nacht(saat: u64, wachen: usize, koepfe: u16) -> (Welt, u32) {
+    let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = true;
+    let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
+    for x in [Ware::Werkzeug, Ware::Brot, Ware::Wolle] {
+        w.bau_mut(lager).unwrap().lager[x] += 18;
+        w.buch.rein[x as usize] += 18;
+    }
+    let s = w.stelle_hin(Art::Schmiede, [27., -6.], 0.);
+    w.bau_mut(s).unwrap().lager[Ware::Bretter] = 6;
+    w.buch.rein[Ware::Bretter as usize] += 6;
+    if wachen > 0 {
+        let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
+        w.bau_mut(t).unwrap().lager[Ware::Waffen] = 2 * wachen as u16;
+        w.buch.rein[Ware::Waffen as usize] += 2 * wachen as i64;
+        let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(wachen).collect();
+        w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));
+    }
+    while w.stunde() < 21.8 {
+        w.schritt();
+    }
+    (w.taler, w.geschichte.ueberfaelle) = (200, 4);
+    let start = w.versteck();
+    w.ueberfall(start, koepfe);
+    let id = w.banden.last().unwrap().id;
+    (w, id)
+}
+fn bis(w: &mut Welt, stunden: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
+    for k in 0..(stunden * 45. / SCHRITT) as usize {
+        w.schritt();
+        if k % 600 == 0 {
+            w.bilanz().unwrap();
+        }
+        if f(w) {
+            return true;
+        }
+    }
+    false
+}
+fn bande(w: &Welt, id: u32) -> Option<&kampf::Bande> {
+    w.banden.iter().find(|b| b.id == id)
+}
+
+/// They carry it to their fire, sit there all day, and only in the evening it is gone for good.
+#[test]
+fn die_beute_liegt_bis_zum_abend_im_wald() {
+    for saat in 0..3 {
+        let (mut w, id) = nacht(saat, 0, 6);
+        let vorher = w.bestand(Ware::Werkzeug);
+        let start = bande(&w, id).unwrap().start;
+        assert!(w.bauten.iter().filter(|b| b.art != Art::Weg).all(|b| abstand(b.ort, start) > 30.), "Saat {saat}: Feuer im Vorgarten");
+        assert!(bis(&mut w, 10.5, |w| bande(w, id).is_some_and(|b| b.gemeldet)), "Saat {saat}: keine Spur am Morgen");
+        let b = bande(&w, id).unwrap().clone();
+        println!("Saat {saat}: {} Lasten, {} Stück, {} Taler, Brand {:?}, Beulen {}", b.beute, b.hort.summe(), b.truhe, b.brand, b.beulen);
+        assert!(b.rast && b.beute >= 6 && b.truhe >= 30 && b.truhe <= 60);
+        assert!(w.bestand(Ware::Werkzeug) >= vorher / 3 - 3, "sie haben alles genommen");
+        assert!(w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).all(|m| abstand(m.ort, start) < 14.));
+        let taler = w.taler;
+        assert!(bis(&mut w, 20., |w| bande(w, id).is_none()), "Saat {saat}: sie gehen nicht");
+        assert!(w.stunde() > 18. || w.stunde() < 4.);
+        assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Verloren(n, t) if n > 0 && t == b.truhe)));
+        assert!(w.taler <= taler + 20);
+        w.bilanz().unwrap();
+    }
+}
+
+/// With spears one goes there in the morning; what lies there is carried home again.
+#[test]
+fn am_morgen_holt_man_sie_zurueck() {
+    let mut gut = 0;
+    for saat in 0..4 {
+        let (mut w, id) = nacht(saat, 0, 5);
+        assert!(bis(&mut w, 10.5, |w| bande(w, id).is_some_and(|b| b.gemeldet)));
+        let b = bande(&w, id).unwrap().clone();
+        let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
+        w.bau_mut(t).unwrap().lager[Ware::Waffen] = 8;
+        w.buch.rein[Ware::Waffen as usize] += 8;
+        let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(4).collect();
+        w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));
+        w.schritt();
+        w.befehl(Befehl::Nachsetzen(id, false)).unwrap();
+        assert!(w.befehl(Befehl::Nachsetzen(id, false)).is_err(), "zweimal geschickt");
+        // They wait for each other before they go in.
+        let mut nah = 0;
+        bis(&mut w, 8., |w| {
+            if bande(w, id).is_some_and(|b| b.angriff) && nah == 0 {
+                nah = w.dorf().filter(|m| m.posten.is_some() && abstand(m.ort, b.start) < 34.).count();
+            }
+            bande(w, id).is_none_or(|x| !x.verfolgt)
+        });
+        assert!(nah >= 3, "Saat {saat}: nur {nah} am Treffpunkt");
+        if !w.meldungen.iter().any(|m| matches!(m.was, Was::Zurueck(..))) {
+            continue;
+        }
+        gut += 1;
+        let taler = w.taler;
+        assert!(bis(&mut w, 30., |w| w.dinge.iter().all(|d| abstand(d.ort, b.start) > 15.) && w.beutel.is_empty()), "Saat {saat}: die Beute liegt noch da");
+        assert!(w.taler >= taler + b.truhe);
+        assert!(w.dorf().all(|m| m.miliz == 0 && m.posten.is_none()));
+        w.bilanz().unwrap();
+    }
+    assert!(gut >= 3, "nur {gut} von 4 Mal zurückgeholt");
+}
+
+/// Fire on a roof: buckets, a hole, boards, and the smith is back at work.
+#[test]
+fn es_brennt_und_wird_geflickt() {
+    let mut n = 0;
+    for saat in 0..4 {
+        let (mut w, id) = nacht(saat, 0, 6);
+        let mut brennt = None;
+        bis(&mut w, 7., |w| {
+            brennt = w.bauten.iter().find(|b| b.brand > 0.).map(|b| b.id);
+            brennt.is_some()
+        });
+        let Some(haus) = brennt else { continue };
+        n += 1;
+        assert_eq!(w.lage(haus), Lage::Kaputt);
+        assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Brand(_))));
+        let mut eimer = 0;
+        assert!(bis(&mut w, 8., |w| {
+            eimer = eimer.max(w.dorf().filter(|m| m.haltung == Haltung::Giessen && w.bau(haus).is_some_and(|b| abstand(b.ort, m.ort) < 12.)).count());
+            w.bau(haus).unwrap().brand <= 0.
+        }));
+        let schaden = w.bau(haus).unwrap().schaden;
+        println!("Saat {saat}: gelöscht mit {eimer} zugleich, Schaden {schaden:.2}");
+        assert!(eimer >= 1 && schaden < 0.85, "Saat {saat}: niemand löscht");
+        assert!(bis(&mut w, 36., |w| w.bau(haus).unwrap().heil()), "Saat {saat}: nicht geflickt");
+        assert!(w.dorf().all(|m| !m.guss), "die Eimer sind noch unterwegs");
+        assert!(bande(&w, id).is_none_or(|b| b.brand.len() + b.gestoert.len() <= 3));
+        w.bilanz().unwrap();
+    }
+    assert!(n >= 3, "nur {n} Mal Feuer");
+}

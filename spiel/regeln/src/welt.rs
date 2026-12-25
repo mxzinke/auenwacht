@@ -123,13 +123,22 @@ pub enum Was {
     Diebstahl(Ware, u16),
     /// Somebody sneaks between the houses.
     Schleicher,
-    /// A thief was seen, ran, and left his purse.
+    /// He runs, with nothing in his hands.
+    Entwischt(String),
+    /// A thief was caught, and left his purse.
     Erwischt(String, i32),
     Sieg(u16),
     /// A guard has had enough and limps home.
     Verwundet(String),
     /// Robbers were at the chest of the lord.
     Truhe(i32),
+    /// The band sits in the wood with so many goods and thalers of ours; we have it back; it is over the hills.
+    Geraubt(u16, i32),
+    Zurueck(u16, i32),
+    Verloren(u16, i32),
+    /// This house burns; it is whole again.
+    Brand(Art),
+    Heil(Art),
     /// Somebody found a purse.
     Beute(i32),
     /// Somebody has seen fires in the wood, and what comes of it tonight.
@@ -220,6 +229,8 @@ pub struct Welt {
     /// Ram and ladders left before the wall.
     #[serde(default)]
     pub wracks: Vec<crate::wrack::Wrack>,
+    #[serde(default)]
+    pub reste: Vec<crate::wrack::Rest>,
     pub graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
     #[serde(default)]
@@ -329,6 +340,11 @@ pub struct Welt {
     /// How the village has got ready for tonight.
     #[serde(default)]
     pub vorsorge: Option<crate::truppe::Vorsorge>,
+    /// What the lord has called out in this fight, and whether the hurt go home early.
+    #[serde(default)]
+    pub kampfart: crate::gefecht::Kampfart,
+    #[serde(default)]
+    pub schonen: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
     #[serde(default)]
@@ -585,6 +601,7 @@ impl Welt {
             haushalte: vec![],
             dinge: vec![],
             wracks: vec![],
+            reste: vec![],
             graeber: vec![],
             haendler: vec![],
             staende: vec![],
@@ -632,6 +649,8 @@ impl Welt {
             nachtposten: vec![],
             beutel: vec![],
             vorsorge: None,
+            kampfart: Default::default(),
+            schonen: false,
             abbrueche: vec![],
             herren: Default::default(),
             zuerst: None,
@@ -949,6 +968,11 @@ impl Welt {
         for d in &self.dinge {
             s[d.ware as usize] += d.menge as i64;
         }
+        for b in &self.banden {
+            for (fach, n) in s.iter_mut().zip(b.hort.0) {
+                *fach += n as i64;
+            }
+        }
         s
     }
     /// Nothing is conjured: what is there is what came in less what was used.
@@ -1248,10 +1272,12 @@ impl Welt {
         if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
+                self.mit_leeren_haenden(&m);
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
-                        self.gestohlen(m.id, m.ort, w, n);
+                        let laut = !self.raeuber_rastet(&m);
+                        self.gestohlen(m.id, m.ort, w, n, laut);
                     }
                 }
             }
@@ -1340,7 +1366,7 @@ impl Welt {
     }
     /// Somebody dies or leaves: what they carried stays.
     /// Out of reach with it.
-    pub(crate) fn gestohlen(&mut self, wer: u32, wo: Ort, w: Ware, n: u16) {
+    pub(crate) fn gestohlen(&mut self, wer: u32, wo: Ort, w: Ware, n: u16, laut: bool) {
         let tag = self.tag();
         let bau = self.taten.iter_mut().find(|t| t.dieb == wer && !t.weg).map(|t| {
             (t.weg, t.tag) = (true, tag);
@@ -1348,7 +1374,9 @@ impl Welt {
         });
         // One wants to see the shelf, not the edge of the wood.
         let ort = bau.and_then(|b| self.bau(b)).map_or(wo, |b| b.tuer());
-        self.melde(Was::Diebstahl(w, n), ort);
+        if laut {
+            self.melde(Was::Diebstahl(w, n), ort);
+        }
         // They live on it, but not that fast.
         self.geschichte.raubgut.push((w, n));
         let zuviel = self.geschichte.raubgut.len().saturating_sub(10);

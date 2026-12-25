@@ -15,6 +15,13 @@ pub struct Wrack {
     /// The piece of wall on which the ladder still leans.
     pub mauer: Option<u32>,
 }
+/// Where a band has sat: cold ashes, two logs, perhaps tents.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Rest {
+    pub id: u32,
+    pub ort: Ort,
+    pub zelte: u8,
+}
 /// Half the length of the trunk.
 const HALB: f32 = 2.3;
 
@@ -72,7 +79,7 @@ impl Welt {
         let [ramme, leiter] = std::mem::take(&mut self.banden[k].geraet);
         // The last of them may have fallen across it.
         let ramme = ramme.map(|(o, w)| (self.liegeplatz(o, w), w));
-        let lehnt = self.banden[k].leiter.and_then(|l| self.bau(l)).filter(|w| w.wehr.is_some());
+        let lehnt = self.banden[k].leiter.take().and_then(|l| self.bau(l)).filter(|w| w.wehr.is_some());
         let leiter = match lehnt {
             Some(w) => Some((w.welt([0., self.aussen(w) * 2.05]), w.dreh, Some(w.id))),
             None => leiter.map(|(o, w)| (o, w, None)),
@@ -80,9 +87,33 @@ impl Welt {
         self.wracks.extend(ramme.map(|(ort, dreh)| Wrack { id: bande, ramme: true, ort, dreh, mauer: None }));
         self.wracks.extend(leiter.map(|(ort, dreh, mauer)| Wrack { id: bande, ramme: false, ort, dreh, mauer }));
     }
+    /// The fire goes out, the logs stay.
+    pub(crate) fn feuer_aus_im_wald(&mut self, b: &crate::kampf::Bande) {
+        if b.dieb || b.lager.is_none() && !b.rast && !self.rastbar(b.start) {
+            return;
+        }
+        let zelte = if b.lager.is_some() { (1 + b.koepfe as u8 / 2).min(3) } else { 0 };
+        self.reste.push(Rest { id: b.id, ort: b.start, zelte });
+    }
+    /// Neither in the fire nor on a log nor in the tent of a camp.
+    pub(crate) fn lagerfrei(&self, o: Ort) -> bool {
+        let ruhend = self.banden.iter().filter(|b| b.ruht()).map(|b| (b.start, if b.lager.is_some() { 1 + b.koepfe as usize / 2 } else { 0 }));
+        let mut nah = ruhend.chain(self.reste.iter().map(|r| (r.ort, r.zelte as usize))).filter(|x| abstand(x.0, o) < 8.).peekable();
+        nah.peek().is_none()
+            || nah.all(|(f, zelte)| {
+                use crate::kampf::{STAMMKREIS, ZELTE, ZELTKREIS};
+                let d = [o[0] - f[0], o[1] - f[1]];
+                let stamm = |w: f32| {
+                    let (s, c) = w.sin_cos();
+                    (d[0] * s + d[1] * c - STAMMKREIS).abs() < 0.55 && (d[0] * c - d[1] * s).abs() < 1.5
+                };
+                let zelt = |w: f32| abstand(o, [f[0] + ZELTKREIS * w.sin(), f[1] + ZELTKREIS * w.cos()]) < 1.9;
+                abstand(o, f) > 1.2 && !self.lagerstaemme(f).into_iter().any(stamm) && !ZELTE.into_iter().take(zelte).any(zelt)
+            })
+    }
     /// By day, when all is quiet, one pair of hands turns it into timber.
     pub(crate) fn wrack_plan(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if self.wracks.is_empty() || self.alarm() || !(6. ..18.5).contains(&self.stunde()) {
+        if self.wracks.is_empty() && self.reste.is_empty() || self.alarm() || !(6. ..18.5).contains(&self.stunde()) {
             return false;
         }
         for x in &self.wracks {
@@ -100,7 +131,30 @@ impl Welt {
             p.extend([Tun::Geh(o), Tun::Schau(hin), Tun::Tu(h, d, was)]);
             return true;
         }
+        for x in &self.reste {
+            let was = Wirkung::Aufraeumen(x.id);
+            // Not with others of that trade about, and not before the last one has been carried home.
+            if self.feinde().any(|f| abstand(f.ort, x.ort) < 60.) || self.leute.iter().any(|n| n.tot.is_some() && abstand(n.ort, x.ort) < 30. || n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
+                continue;
+            }
+            let w = self.lagerstaemme(x.ort)[0];
+            let Some(o) = [3., 3.4].map(|r| [x.ort[0] + r * w.sin(), x.ort[1] + r * w.cos()]).into_iter().find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { continue };
+            p.extend([Tun::Geh(o), Tun::Schau(x.ort), Tun::Tu(Haltung::Pflastern, 14. + 8. * x.zelte as f32, was)]);
+            return true;
+        }
         false
+    }
+    /// Firewood out of the logs, boards out of the tent poles.
+    pub(crate) fn abgebaut(&mut self, id: u32) -> bool {
+        let Some(k) = self.reste.iter().position(|x| x.id == id) else { return false };
+        let x = self.reste.remove(k);
+        for (w, n, d) in [(Ware::Brennholz, 2, 1.), (Ware::Bretter, x.zelte as u16, -1.)] {
+            if n > 0 {
+                self.buch.rein[w as usize] += n as i64;
+                self.lege_hin([x.ort[0] + d, x.ort[1]], w, n);
+            }
+        }
+        true
     }
     pub(crate) fn zerlegt(&mut self, id: u32, ramme: bool) -> bool {
         let Some(k) = self.wracks.iter().position(|x| x.id == id && x.ramme == ramme) else { return false };

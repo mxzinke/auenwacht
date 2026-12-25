@@ -325,3 +325,62 @@ fn die_pfaehle_lassen_den_weg_frei() {
     assert!(lager > 0 && stuecke > 4 * lager, "{lager} Lager, {stuecke} Stück");
     assert_eq!(da, lager, "nicht jede Wache kam ins Lager");
 }
+
+/// One click each: hold, at them, the hurt go home. It counts for this night only.
+#[test]
+fn ein_wort_im_kampf() {
+    use regeln::gefecht::Kampfart::*;
+    let (mut w, _) = dorf(2, 4, 21.6);
+    assert!(w.befehl(Befehl::Kampfart(Halten)).is_err() && w.befehl(Befehl::Schonen).is_err(), "ohne Alarm");
+    w.geschichte.ueberfaelle = 3;
+    let start = w.versteck();
+    w.ueberfall(start, 6);
+    laufe(&mut w, 1.);
+    w.befehl(Befehl::Kampfart(Halten)).unwrap();
+    let tor = w.bauten[0].tuer();
+    laufe(&mut w, 45.);
+    for _ in 0..300 {
+        w.schritt();
+        let weit: Vec<f32> = w.dorf().filter(|m| w.ist_wache(m) && m.gegner.is_none()).map(|m| abstand(m.ort, tor)).filter(|d| *d > 20.).collect();
+        assert!(weit.is_empty(), "sie laufen davon: {weit:?}");
+    }
+    // The same again takes it back.
+    w.befehl(Befehl::Kampfart(Halten)).unwrap();
+    assert_eq!(w.kampfart, Frei);
+    w.befehl(Befehl::Kampfart(Drauf)).unwrap();
+    let frei = w.dorf().find(|m| w.ist_wache(m) && m.gegner.is_none()).map(|m| m.id);
+    if let Some(id) = frei {
+        w.leute.iter_mut().filter(|m| m.id == id).for_each(|m| m.leben = 0.5);
+        w.befehl(Befehl::Schonen).unwrap();
+        let m = w.wer(id).unwrap();
+        assert!(m.wund > 0 && m.wund < 10, "die Schramme braucht {} Stunden", m.wund);
+    }
+    for _ in 0..(0.6 * TAG / SCHRITT) as usize {
+        w.schritt();
+    }
+    assert!(!w.alarm() && w.kampfart == Frei && !w.schonen, "es gilt noch am Tag");
+    w.bilanz().unwrap();
+}
+/// A third of them down: once they fall back, count heads, shout, and come again.
+#[test]
+fn sie_kommen_ein_zweites_mal() {
+    let mut n = 0;
+    for saat in 0..6 {
+        let (mut w, _) = dorf(saat, 5, 21.6);
+        let start = w.versteck();
+        w.ueberfall(start, 7);
+        let id = w.banden.last().unwrap().id;
+        let (mut weg, mut wieder) = (false, false);
+        for _ in 0..3500 {
+            w.schritt();
+            let Some(b) = w.banden.iter().find(|b| b.id == id && !b.flieht) else { break };
+            let kaempft = w.leute.iter().any(|m| m.rolle == Rolle::Raeuber(id) && m.gegner.is_some());
+            weg |= b.gesammelt && b.atem > 0. && !kaempft;
+            wieder |= weg && b.atem <= 0. && kaempft;
+        }
+        n += (weg && wieder) as u32;
+        w.bilanz().unwrap();
+    }
+    println!("zweite Welle in {n} von 6 Nächten");
+    assert!(n >= 2, "nur {n}");
+}

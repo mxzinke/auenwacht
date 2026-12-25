@@ -148,7 +148,7 @@ impl Welt {
         }
         let h = self.stunde();
         let dienst = !(5.5..19.5).contains(&h) || (14. ..17.).contains(&h);
-        if !self.ist_wache(m) || m.posten.is_some() || !dienst && !self.alarm() || m.hoch < 1. {
+        if !self.ist_wache(m) || m.posten.is_some() || m.ziel.is_some() || !dienst && !self.alarm() || m.hoch < 1. {
             return hinab(self, p);
         }
         let Some(hier) = self.unter_fuss(m.ort) else { return hinab(self, p) };
@@ -266,6 +266,10 @@ impl Welt {
     }
     /// Four swing a trunk, one sets a ladder, the others take the axe to the posts.
     pub(crate) fn belagern(&mut self, m: &Mensch, b: &Bande, p: &mut Plan) -> bool {
+        // There is one trunk in the wood. Whoever comes second has none and waits for the hole.
+        if self.banden.iter().any(|x| x.id < b.id && x.stuermt() && x.tor.is_some_and(|t| self.bau(t).is_some_and(|t| t.haelt()))) {
+            return false;
+        }
         let Some(id) = self.zieltor(m.ort, b) else { return false };
         if let Some(x) = self.banden.iter_mut().find(|x| x.id == b.id) {
             x.tor = Some(id);
@@ -458,7 +462,8 @@ impl Welt {
         }
         // At the gate it lies down while they sort themselves out, it does not jump back onto a shoulder.
         let weg = |&i: &u32| self.leute.iter().any(|x| x.id == i && abstand(x.ort, tor.ort) > 3.7);
-        [alle.first().copied().filter(weg), alle.get(4).copied().filter(|_| b.leiter.is_none())]
+        // Fallen back for a breath: the trunk lies where it was.
+        [alle.first().copied().filter(|i| !b.gesammelt && weg(i)), alle.get(4).copied().filter(|_| b.leiter.is_none())]
     }
     /// Somebody at the ram, and where its head swings: for picture and sound.
     pub fn ramme(&self) -> Option<(u32, usize)> {
