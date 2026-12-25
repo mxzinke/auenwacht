@@ -996,6 +996,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Unter der Brücke wohnt einer. Es gibt keine Brücke. Unheimlich, oder?",
         ]);
     }
+    // Just called off the field: the sickle is still in the hand, the head is elsewhere.
+    let feld = m.arbeit.and_then(|a| welt.bau(a)).is_none_or(|b| b.art == Art::Acker);
     let tut: &[&'static str] = match m.haltung {
         Haltung::Faellen => &[
             "Erst ruf ich, dann fällt er. Meistens.",
@@ -1023,8 +1025,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         Haltung::Jaeten => {
             &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Eine Schnecke. Zwei Schnecken. Eine Versammlung.", "Raus damit. Oder war das der Kohl?"]
         }
-        Haltung::Saeen => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt noch warten. Das kann ich gut."],
-        Haltung::Sicheln => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
+        Haltung::Saeen if feld => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt noch warten. Das kann ich gut."],
+        Haltung::Sicheln if feld => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
         Haltung::Kaufen => &["Was kostet das? Nein, was kostet es wirklich?", "Letzte Woche war es billiger. Und größer.", "Ich schau nur. Das hab ich daheim versprochen."],
         Haltung::Verkaufen => &["Frisch! Von heute! Gut, von gestern!", "Anfassen kostet auch.", "Für dich ein guter Preis. Für mich ein besserer."],
         Haltung::Einschiessen | Haltung::Ausbacken => &["Rein damit. Und Tür zu, es zieht.", "Einer fällt immer hinten runter. Der gehört dann mir.", "Schwarz ist nicht verbrannt. Schwarz ist kräftig."],

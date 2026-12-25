@@ -36,6 +36,8 @@ pub struct Kamera {
     oben: f32,
     /// The feet of whoever is watched: on a roof, a stage, a ladder.
     pub fuesse: Option<f32>,
+    /// One's own tilt, and the steeper one a jump to somebody has borrowed.
+    gekippt: Option<(f32, f32)>,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -51,7 +53,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -61,19 +63,18 @@ impl Kamera {
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
     }
-    /// To a person: turns as far as it takes until no roof stands before them.
+    /// To a person: looks down as steeply as it takes until no roof stands before them. Never turns, or one loses north.
     pub fn suche(&mut self, welt: &Welt, o: Ort, dach: impl Fn(Ort) -> f32) {
         self.springe(o[0], o[1]);
         let y = welt.land.y(o).max(0.) + 1.1;
-        let frei = |w: f32| {
-            let b = self.soll;
-            let (r, h) = (b.neig.cos(), b.neig.sin());
-            (2..(b.weit * 1.6) as i32).map(|k| k as f32 * 0.6).all(|t| dach([o[0] + w.sin() * r * t, o[1] + w.cos() * r * t]) < y + h * t)
-        };
-        let wege = [0., 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3.1];
-        if let Some(d) = wege.into_iter().find(|d| frei(self.soll.dreh + d)) {
-            self.soll.dreh += d;
-        }
+        let b = self.soll;
+        let (s, c) = b.dreh.sin_cos();
+        let frei = |n: f32| (2..(b.weit * 1.6) as i32).map(|k| k as f32 * 0.6).all(|t| dach([o[0] + s * n.cos() * t, o[1] + c * n.cos() * t]) < y + n.sin() * t);
+        // From the last time one was only borrowed the steep look: back to one's own first.
+        let eigen = self.gekippt.filter(|g| g.1 == b.neig).map_or(b.neig, |g| g.0);
+        let steil = std::iter::successors(Some(eigen), |n| Some(n + 0.1)).take_while(|n| *n < 1.25).find(|n| frei(*n)).unwrap_or(eigen.max(1.25));
+        self.soll.neig = steil;
+        self.gekippt = Some((eigen, steil));
     }
     /// Where one stood when the village was left, as a line in the notes of a save.
     pub fn merkzettel(&self) -> String {
@@ -93,15 +94,9 @@ impl Kamera {
         self.vor(dreh);
     }
     /// Before a door, a little from the side, by the shorter turn.
-    pub fn vor(&mut self, dreh: f32) {
+    fn vor(&mut self, dreh: f32) {
         use std::f32::consts::{PI, TAU};
         self.soll.dreh += (dreh + 0.45 - self.soll.dreh + PI).rem_euclid(TAU) - PI;
-    }
-    /// To the side the door is on, and no further: whoever clicks a notice should still know where he is.
-    pub fn seite(&mut self, dreh: f32) {
-        use std::f32::consts::{PI, TAU};
-        let d = (dreh - self.soll.dreh + PI).rem_euclid(TAU) - PI;
-        self.soll.dreh += d.signum() * (d.abs() - 1.1).max(0.);
     }
     pub fn zoomen(&mut self, f: f32, unter: Option<Vector3>) {
         let alt = self.soll.weit;

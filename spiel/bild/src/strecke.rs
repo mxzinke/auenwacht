@@ -23,7 +23,8 @@ pub struct Angebot {
     pub fest: u32,
     pub kies: Option<Preis>,
     pub pflaster: Option<Preis>,
-    pub haupt: bool,
+    /// What the whole main street would take.
+    pub haupt: Option<Preis>,
     pub nein: Option<String>,
 }
 impl Angebot {
@@ -66,7 +67,8 @@ impl Strecke {
             Some(p) if !p.neu.is_empty() && (reicht(p) || kies.neu.is_empty()) => Decke::Pflaster,
             _ => Decke::Kies,
         };
-        let nein = kies.nein.or(pflaster.as_ref().and_then(|p| p.nein)).map(|n| texte::nein(n).to_string());
+        // Nothing is laid yet, so nothing has gone wrong yet either.
+        let nein = kies.nein.or(pflaster.as_ref().and_then(|p| p.nein)).map(|n| if n == regeln::bauen::Nein::Luecke { "Mit Lücke".into() } else { texte::nein(n).to_string() });
         let zeile = |v: &Vorschlag| {
             let [trocken, nass] = welt.gewinn(&v.neu, v.decke).map(|g| g.map(|x| (x * 100.).round() as i32));
             (!v.neu.is_empty()).then(|| Preis {
@@ -82,7 +84,9 @@ impl Strecke {
             fest: welt.befestigt(&self.zuege) as u32,
             kies: zeile(&kies),
             pflaster: pflaster.as_ref().and_then(zeile),
-            haupt: !self.haupt && welt.hauptstrasse_fest() < 0.9 && !welt.hauptstrasse().is_empty(),
+            haupt: (!self.haupt && welt.hauptstrasse_fest() < 0.9 && !welt.hauptstrasse().is_empty())
+                .then(|| zeile(&welt.vorschlag(welt.hauptstrasse(), welt.beste_decke())))
+                .flatten(),
             nein,
         };
     }
