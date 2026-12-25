@@ -252,6 +252,13 @@ impl Welt {
         let ort = self.bauten[0].tuer();
         self.melde(Was::Neu(Mauer), ort);
     }
+    /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
+    pub(crate) fn andere_haelfte(&mut self, art: Art) {
+        let folgt = REIHE[self.offen] == art && self.offen + 1 < self.rang.reicht() && REIHE[self.offen + 1].plan().an.contains(&art);
+        if self.gefuehrt && folgt {
+            self.oeffne();
+        }
+    }
     fn oeffne(&mut self) {
         self.offen += 1;
         // Whoever has a wall has its gate, and perhaps had both already.
@@ -267,7 +274,8 @@ impl Welt {
     }
     pub(crate) fn meister_fuer(&self, art: Art) -> Option<Meister> {
         self.dorf()
-            .filter(|m| m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
+            // Whoever is just taking his step has left an empty place in the list.
+            .filter(|m| m.id != 0 && m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
             .filter(|m| !self.meister.iter().any(|x| x.mensch == m.id))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             // Those without a trade have the better reason.
@@ -371,12 +379,16 @@ impl Welt {
         }
     }
     fn anliegen(&mut self, hoechstens: usize) {
-        let kopf = self.dorf().count();
+        let kopf = self.einwohner();
         let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
         for h in self.haushalte.iter().filter(|h| !self.bitten.iter().any(|b| b.haushalt == h.id && matches!(b.stand, Stand::Offen | Stand::Versprochen))) {
             for (w, a) in self.klagen(h, kopf) {
                 // Hunger may come back the day after next, a fancy only when it is new again.
                 let eilt = w >= 2.5;
+                // With the suitcase packed nobody thinks of beer.
+                if h.koffer && !eilt {
+                    continue;
+                }
                 let ruhe = if eilt { 1.5 } else if hoechstens == 1 { 2.5 } else { 4.5 } * TAG as f64;
                 if !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
                     neu.push((w - h.laune, h.id, a));
@@ -444,7 +456,19 @@ impl Welt {
             Anliegen::Fest => self.fest > 0.,
         }
     }
+    /// Who is dead or gone asks for nothing any more, and nobody lies in bed wishing for a feast.
+    pub(crate) fn bitten_ohne(&mut self) {
+        let leute = &self.leute;
+        for b in self.bitten.iter_mut().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)) {
+            let m = leute.iter().find(|m| m.id == b.mensch && m.tot.is_none() && !m.fort);
+            let dringend = matches!(b.was, Anliegen::Essen | Anliegen::Holz | Anliegen::Dach);
+            if m.is_none_or(|m| m.krank && !dringend && b.stand == Stand::Offen) {
+                b.stand = Stand::Vorbei;
+            }
+        }
+    }
     pub(crate) fn bitten_pruefen(&mut self) {
+        self.bitten_ohne();
         for i in 0..self.bitten.len() {
             if self.bitten[i].stand != Stand::Versprochen {
                 continue;

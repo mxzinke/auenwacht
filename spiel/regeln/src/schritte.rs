@@ -338,8 +338,11 @@ impl Welt {
         }
         let vorbei = self.zeit > v.bis;
         let da = |id: u32, weit: f32| self.wer(id).is_some_and(|m| m.drin.is_none() && abstand(m.ort, v.ort) < weit);
+        let kommt = |id: u32| self.wer(id).is_some_and(|m| matches!(m.plan.front(), Some(Tun::Geh(o)) if abstand(*o, v.ort) < 3.2));
         match v.stand {
             Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2)) && self.requisiten_da(v) => self.oeffentlich(),
+            // Who is already walking there still arrives, the village may have grown.
+            Stand::Kommt if vorbei && self.zeit < v.bis + (TAG / 12.) as f64 && [Some(v.mensch), v.zweiter].into_iter().flatten().any(kommt) => {}
             Stand::Kommt if vorbei => self.ende(),
             Stand::Offen if vorbei => self.stumm(v),
             // Something came between: it still ends somehow.
@@ -453,10 +456,12 @@ impl Welt {
         }
         self.taler += f.taler;
         let ort = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch)).map_or(v.ort, |m| m.ort);
-        // It lies where the story ends, and somebody carries it in.
+        // What comes of it lies at their feet, and somebody carries it to the store.
         if let Some((w, n)) = f.ware {
+            let wer = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch));
+            let vorn = wer.and_then(|m| m.drin).and_then(|id| self.bau(id)).map_or(ort, |b| b.tuer());
             self.mache(w, n as u16);
-            self.lege_hin(ort, w, n as u16);
+            self.lege_hin(vorn, w, n as u16);
         }
         let name = self.namen(&v, m);
         self.ausgang(v.was, name, wie as i32, ort);

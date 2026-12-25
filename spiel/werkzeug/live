@@ -3,6 +3,7 @@
   live an [STAND]              startet es (hand, ring, dorf0 … oder eine Datei); läuft es schon, wird der Stand geladen
   live 'BEFEHL; BEFEHL; …'     Spurbefehle, dazu: stand NAME, foto AUS.png, sicht X Z DREH WEIT NEIG, mensch WER, bau ID, lager, zeit
   live DATEI.txt [STAND]       spielt eine Spur im laufenden Spiel
+  live 'fenster B H; schrift 0-2'  andere Fenstergröße, andere Schriftgröße, ohne Neustart
   live bilder                  liest geänderte Bilder, Stoffe und glb ein und baut das Bild neu auf
   live bau                     baut Rust neu und macht mit Stand und Kamera dort weiter, wo es war
   live neustart | aus | wo

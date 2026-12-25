@@ -1,0 +1,73 @@
+//! Nobody works, sets something down or fetches it inside a wall: every place of the trades against the walls as they are drawn.
+#[path = "../waende.rs"]
+mod waende;
+use regeln::*;
+use waende::{LEIB, Waende};
+
+/// Every place of one trade that has less air to the walls than half a body across the shoulders, and how many there are.
+fn pruefe(art: Art, saaten: u64, versatz: f32) -> (usize, Vec<String>) {
+    let mut plan = Waende::default();
+    let mut schlecht = vec![];
+    let mut n = 0;
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(art, [25., 22.], 0.42);
+    for saat in 0..saaten {
+        w.bau_mut(id).unwrap().saat = saat;
+        let b = w.bau(id).unwrap();
+        let mut orte = vec![("arbeitet", b.werk().map(|w| w.0))];
+        orte.extend(Ware::ALLE.into_iter().map(|x| ("legt ab", b.ausgabe(x).map(|a| a.0))));
+        orte.push(("kommt aus der Tür", (!art.offen() && !art.reihe()).then(|| b.tuer())));
+        for (was, o) in orte {
+            let Some(o) = o else { continue };
+            n += 1;
+            let luft = plan.luft(b, LEIB, [o[0] - versatz * b.dreh.sin(), o[1] - versatz * b.dreh.cos()]);
+            if luft < 0.2 {
+                schlecht.push(format!("{art:?} {saat} {was}: {luft:.1} m"));
+            }
+        }
+    }
+    (n, schlecht)
+}
+#[test]
+fn jeder_werkplatz_ist_frei_von_den_gezeichneten_waenden() {
+    let teile: Vec<_> = std::thread::scope(|s| Art::ALLE.into_iter().map(|art| s.spawn(move || pruefe(art, 8, 0.))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
+    let n: usize = teile.iter().map(|t| t.0).sum();
+    let schlecht: Vec<String> = teile.into_iter().flat_map(|t| t.1).collect();
+    assert!(n > 200, "nur {n} Plätze geprüft");
+    assert!(schlecht.is_empty(), "{n} Plätze, davon in der Wand:\n{}", schlecht.join("\n"));
+}
+/// Troughs, benches and barrels beside the walls stand in the rules as well, or people walk through them.
+#[test]
+fn das_beiwerk_vor_den_haeusern_kennen_die_regeln() {
+    std::thread::scope(|s| {
+        for art in [Art::Marktplatz, Art::Braukeller, Art::Schmiede, Art::Backstube, Art::Salzerei, Art::Saege] {
+            s.spawn(move || {
+                let mut plan = Waende::default();
+                let mut w = Welt::neu(1);
+                let id = w.stelle_hin(art, [25., 22.], 0.);
+                let halb = art.plan().mass.map(|m| m / 2.);
+                for saat in 0..8 {
+                    w.bau_mut(id).unwrap().saat = saat;
+                    let b = w.bau(id).unwrap();
+                    let mut fremd = vec![];
+                    for i in 0..((halb[0] + 1.5) * 20.) as i32 {
+                        for j in 0..((halb[1] + 1.5) * 20.) as i32 {
+                            let p = [i as f32 * 0.1 - halb[0] - 1.5, j as f32 * 0.1 - halb[1] - 1.5];
+                            let haus = if art == Art::Marktplatz { p[0].hypot(p[1]) < 2.05 } else { p[0].abs() < halb[0] + 0.2 && p[1].abs() < halb[1] + 0.2 };
+                            let bekannt = art.beiwerk().iter().any(|&[l, r, h, v]| (l - 0.25..r + 0.25).contains(&p[0]) && (h - 0.25..v + 0.25).contains(&p[1]));
+                            if !haus && !bekannt && plan.luft(b, LEIB, b.welt(p)) <= 0. {
+                                fremd.push(p);
+                            }
+                        }
+                    }
+                    assert!(fremd.len() < 6, "{art:?} {saat}: {} Stellen, z. B. {:.1?}", fremd.len(), fremd[0]);
+                }
+            });
+        }
+    });
+}
+/// The other way round: whoever comes out of the door one step further back stands in the wall, and the test sees it.
+#[test]
+fn ein_platz_in_der_wand_faellt_auf() {
+    assert!(!pruefe(Art::Wohnhaus, 1, 0.9).1.is_empty());
+}

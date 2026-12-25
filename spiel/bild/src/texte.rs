@@ -62,9 +62,26 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
         (a, _) => a.name(),
     }
 }
+/// "Uta, Till und Klaus", and beyond four only how many.
+pub fn und(namen: &[&str]) -> String {
+    match namen {
+        [] => String::new(),
+        [a] => a.to_string(),
+        [v @ .., z] => format!("{} und {z}", v.join(", ")),
+    }
+}
 /// Wendelin's last entry.
 pub fn ende(welt: &regeln::Welt) -> String {
-    format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Das Essen, das Holz, der Winter: eins davon war zu spät dran. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
+    let kinder: Vec<&str> = welt.geschichte.abgeholt.iter().map(|n| n.as_str()).collect();
+    if !kinder.is_empty() {
+        let (wer, wohnt) = match kinder.len() {
+            1 => (kinder[0].to_string(), "wohnt"),
+            2..=4 => (und(&kinder), "wohnen"),
+            n => (format!("Alle {n} Kinder"), "wohnen"),
+        };
+        return format!("{wer} {wohnt} jetzt bei der Muhme, gleich hinter dem Hügel. Ich hab sie bis zum Bach gebracht. Es gibt dort einen warmen Ofen, eine dicke Katze und jeden Abend Suppe. Um die Gräber hier kümmere ich mich. {} war ein gutes Dorf.", welt.ortsname());
+    }
+    format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Irgendwas war zu spät dran: das Essen, das Holz, die Wache oder ich. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
 }
 /// When the next family arrives, as short as a label.
 pub fn ankunft(welt: &Welt) -> String {
@@ -81,7 +98,7 @@ pub fn vogt(a: Art) -> &'static str {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
         }
         Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
-        Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
+        Saege => "Bretter bräuchten wir. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
         Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
@@ -92,7 +109,7 @@ pub fn vogt(a: Art) -> &'static str {
         Weg => "Wo sie laufen, stirbt das Gras. Klick auf so einen Pfad. Leuchtet er, klick noch mal, dann kommt Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
-        Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
+        Muehle => "Korn allein ist wie Kies, nur staubiger. Bau eine Mühle, sonst brauchen wir einen Zahnzieher.",
         Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
         Backstube => "Mehl, Feuer, fertig. Der Bäcker fängt um vier an. Ich nicht.",
         Schmiede => "Die Äxte sind so stumpf, die Bäume lachen schon. Ein Schmied muss her.",
@@ -206,14 +223,64 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
         _ => a,
     }
 }
+/// Houses in a sentence want their article. m, f and n; the round towers are many.
+fn geschlecht(a: Art) -> char {
+    use Art::*;
+    match a {
+        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten | Eckturm | Weg | Bergfried | Palas => 'm',
+        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor => 'n',
+        Rundtuerme => 'p',
+        _ => 'f',
+    }
+}
+pub fn der(a: Art) -> String {
+    let der = match geschlecht(a) {
+        'm' => "der",
+        'n' => "das",
+        _ => "die",
+    };
+    format!("{der} {}", a.name())
+}
+pub fn den(a: Art) -> String {
+    if geschlecht(a) == 'm' { format!("den {}", a.name()) } else { der(a) }
+}
+/// Where somebody works: at the woodcutter's, on the field, in the mill.
+fn bei(a: Art) -> String {
+    use Art::*;
+    let wo = match a {
+        Holzfaeller | Foerster | Fischer => "beim",
+        Acker | Marktplatz | Wachturm | Vorposten => "auf dem",
+        Weide => "auf der",
+        _ if geschlecht(a) == 'f' => "in der",
+        Rundtuerme => "in den",
+        _ => "im",
+    };
+    format!("{wo} {}", a.name())
+}
+fn vorne_gross(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |a| a.to_uppercase().collect::<String>() + c.as_str())
+}
+/// Puts a house into a sentence: {n} the bare name, {der} and {den} with the article, {bei} the place. Large letter, large word.
+pub fn haus(t: &str, a: Art) -> String {
+    let mut t = t.replace("{n}", a.name());
+    for (k, w) in [("der", der(a)), ("den", den(a)), ("bei", bei(a))] {
+        t = t.replace(&format!("{{{k}}}"), &w).replace(&format!("{{{}}}", vorne_gross(k)), &vorne_gross(&w));
+    }
+    t
+}
 /// The first one stands where nothing fits beside it.
 pub fn kein_anbau(a: Art, an: Art) -> String {
-    format!("{}: Hier ist kein Platz mehr. Bau woanders, erst {}, dann {}.", a.name(), an.name(), a.name())
+    format!("{}: Hier ist kein Platz mehr. Bau woanders, erst {}, dann {}.", a.name(), den(an), den(a))
 }
 /// Nobody here makes it: the dealer brings it on his next day.
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
     let wann = in_tagen(tage);
-    format!("{} kommt {wann} und bringt {}, wenn wir es bestellen. Angeschrieben wird nicht. Ich hab gefragt.", g.name(), w.name())
+    format!("{} kommt {wann} und bringt {}, wenn wir bestellen. Angeschrieben wird nicht. Ich hab gefragt.", g.name(), w.name())
+}
+/// The dealer stands there and has it on the wagon.
+pub fn am_stand(w: Ware, g: regeln::markt::Gast, tag: u32) -> String {
+    fassung(tag as u64, &["{g} steht am Markt und hat {w} dabei. Schau hin, bevor der Wagen wieder rollt.", "{g} hat {w} auf dem Wagen. Ich hab schon mal gewunken. Kaufen musst du."]).replace("{g}", g.name()).replace("{w}", w.name())
 }
 pub fn gastbild(g: regeln::markt::Gast) -> &'static str {
     ["haendler_kraemer", "haendler_salz", "haendler_tuch", "haendler_korn"][g as usize]
@@ -254,7 +321,17 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let fehlt = b.posten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
-    let t = if fehlt.is_some() && welt.bestand(w) == 0 {
+    let axt = welt.bauten.iter().any(|b| b.art == Art::Holzfaeller && b.fertig());
+    let t = if fehlt.is_some() && w == Ware::Stamm && !axt && welt.gezaehlt(w)[0] == 0 {
+        reihum(
+            7,
+            tag,
+            &[
+                "{n}: Kein Stamm mehr da, und noch kein Holzfäller. Einer geht mit der alten Axt in den Wald. Sie ist sehr alt.",
+                "{n}: Alles Holz verbaut. Einer fällt jetzt Baum für Baum, mit einer Axt von seinem Opa. Schneller geht es, wenn du was abreißt.",
+            ],
+        )
+    } else if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
         reihum(
             0,
             tag,
@@ -326,7 +403,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
 /// The next version whenever there is something new to say, so that nothing comes twice before all had their turn.
 fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
     thread_local! {
-        static DRAN: std::cell::Cell<[(u64, usize); 6]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 6]) };
+        static DRAN: std::cell::Cell<[(u64, usize); 8]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 8]) };
     }
     let mut d = DRAN.get();
     if d[fach].0 != anlass {
@@ -358,7 +435,7 @@ pub fn fassung<'a>(nr: u64, worte: &[&'a str]) -> &'a str {
 pub fn abriss_frage(welt: &Welt, id: u32) -> String {
     let f = welt.abriss_folgen(id);
     let Some(b) = welt.bau(id) else { return String::new() };
-    let (n, nr) = (b.art.name(), id as u64 + welt.tag() as u64);
+    let nr = id as u64 + welt.tag() as u64;
     if let Some(h) = welt.haushalte.iter().find(|h| h.haus == Some(id)) {
         return fassung(
             nr,
@@ -371,24 +448,22 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
         .replace("{f}", &h.name);
     }
     if f.haende > 0 {
-        return fassung(
+        return haus(fassung(
             nr,
-            &["{n}: Da arbeitet jemand! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Wenn {n} fällt, steht einer mehr bei mir herum. Klick noch mal, wenn du das aushältst.", "{n} abreißen? Ich frag nur, weil da noch einer drin ist. Noch ein Klick."],
-        )
-        .replace("{n}", n);
+            &["{n}: Da arbeitet jemand! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Wenn {der} fällt, steht einer mehr bei mir herum. Klick noch mal, wenn du das aushältst.", "{Den} abreißen? Ich frag nur, weil da noch einer drin ist. Noch ein Klick."],
+        ), b.art);
     }
-    fassung(nr, &["{n} ist nicht leer. Das müssen wir alles tragen. Wir heißt nicht ich. Noch ein Klick.", "Da liegen noch Sachen drin. Gute Sachen. Klick noch mal, wenn es dir ernst ist."]).replace("{n}", n)
+    haus(fassung(nr, &["{Der} ist nicht leer. Das müssen wir alles tragen. Wir heißt nicht ich. Noch ein Klick.", "Da liegen noch Sachen drin. Gute Sachen. Klick noch mal, wenn es dir ernst ist."]), b.art)
 }
 /// The axe has been ordered, or called back.
 pub fn abriss(welt: &Welt, id: u32, bleibt: bool) -> String {
-    let n = welt.bau(id).map_or("", |b| b.art.name());
     let nr = id as u64 + (welt.zeit / 7.) as u64;
     let w: &[&str] = if bleibt {
-        &["{n} bleibt. Hab ich mir gleich gedacht. Die Axt lag auch noch gar nicht da.", "Doch nicht? Gut. Ich hatte es noch keinem gesagt. Nur der Bäckerin. Also allen.", "Alle wieder rein, war nur ein Scherz! Sie lachen nicht."]
+        &["{Der} bleibt. Hab ich mir gleich gedacht. Die Axt lag auch noch gar nicht da.", "Doch nicht? Gut. Ich hatte es noch keinem gesagt. Nur der Bäckerin. Also allen.", "Alle wieder rein, war nur ein Scherz! Sie lachen nicht."]
     } else {
-        &["Also gut, {n} kommt weg. Ich zähl langsam. Falls du es dir überlegst.", "{n}, letzte Worte? Keine. Sie holen schon die Äxte. Sie suchen sie noch.", "Weg damit. Zwei von drei Brettern retten wir, das dritte war schon immer beleidigt."]
+        &["Also gut, {der} kommt weg. Ich zähl langsam. Falls du es dir überlegst.", "{n}, letzte Worte? Keine. Sie holen schon die Äxte. Sie suchen sie noch.", "Weg damit. Zwei von drei Brettern retten wir, das dritte war schon immer beleidigt."]
     };
-    fassung(nr, w).replace("{n}", n)
+    welt.bau(id).map_or(String::new(), |b| haus(fassung(nr, w), b.art))
 }
 thread_local! {
     static VERSUCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -412,7 +487,8 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Voll => &["Hier ist alles besetzt", "Kein Platz mehr an der Werkbank"],
         Nein::Gesperrt => &["Das geht noch nicht", "Dafür ist es zu früh"],
         Nein::Taler => &["Dafür reichen die Taler nicht", "Der Beutel sagt nein", "Zu teuer für uns"],
-        Nein::Ausverkauft => &["So viel hat er nicht dabei", "Der Wagen ist leer"],
+        Nein::Mauer => &["Nur durchs Tor", "Setz erst ein Tor", "Mauer. Köpfe auch"],
+        Nein::Ausverkauft => &["So viel ist nicht auf dem Wagen", "Der Wagen ist leer"],
         Nein::Luecke => &["Da bleibt eine Lücke", "An einer Stelle ging es nicht"],
     };
     fassung(VERSUCH.get(), w)
@@ -423,8 +499,8 @@ pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
         (Jahreszeit, true) => "Teurer um diese Jahreszeit",
         (Jahreszeit, false) => "Billiger um diese Jahreszeit",
         (Handel, true) => "Viel ist nicht mehr da",
-        (Handel, false) => "Davon hat er schon einiges",
-        (Gesucht, _) => "Das braucht er dringend",
+        (Handel, false) => "Davon liegt schon einiges auf dem Wagen",
+        (Gesucht, _) => "Das wird dringend gesucht",
         (Weg, true) => "Schnee auf der langen Straße",
         (Weg, false) => "Auf fester Straße kommt der Wagen leicht her",
     }
@@ -451,6 +527,7 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Arbeitet => "Arbeitet",
         Lage::Feierabend => "Feierabend",
         Lage::Steht => "Steht still",
+        Lage::Leer => "Die Ader ist leer",
         Lage::KeineHand => "Niemand arbeitet hier",
         Lage::Fehlt(_) => "Wartet auf Ware",
         Lage::Voll => "Alles voll",
@@ -459,6 +536,7 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Roden => "Erst roden, dann bauen",
         Lage::Waechst => "Wächst von allein",
         Lage::Winterruhe => "Wartet auf die Saatzeit",
+        Lage::Kaputt => "Angekokelt",
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
@@ -470,6 +548,8 @@ pub fn lage_warum(l: Lage) -> &'static str {
         Lage::Genug => "Es ist genug davon da. Weiter geht es, wenn etwas fehlt.",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe. Such eine andere Stelle im Wald.",
         Lage::Steht => "Steht still, weil du es so wolltest",
+        Lage::Leer => "Hier ist alles heraus. Abreißen gibt das Holz zurück, die nächste Ader zeigt die Bodenschau.",
+        Lage::Kaputt => "Angekokelt. Erst Bretter, dann Arbeit.",
         Lage::Winterruhe => "Gesät wird im Frühling und im Herbst",
         l => lage(l),
     }
@@ -599,7 +679,7 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
                 n => format!("in {n} Tagen"),
             };
             let w = w.name();
-            [format!("{} kommt {wann} und sucht {w}. Der hat schon geweint deswegen.", g.name()), format!("{w}! {} träumt davon, sagt sein Ochse. Er kommt {wann}.", g.name())]
+            [format!("{} kommt {wann} und sucht {w}. Deswegen sind schon Tränen geflossen.", g.name()), format!("{w}! {} träumt davon, sagt der Ochse. Beide kommen {wann}.", g.name())]
                 [nr % 2]
                 .clone()
         }
@@ -613,13 +693,14 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
         }
         Klatsch::Zank(a, b, was) => {
             let (a, b) = (familie(*a), familie(*b));
+            let (as_, bs) = (geschichten::wessen(&a), geschichten::wessen(&b));
             match was {
-                0 => format!("{a}s Ziege hat {b}s Hose gefressen. Er hatte sie noch an."),
-                1 => format!("{b} hat {a}s Kelle geliehen. Zu Ostern. Vor drei Jahren."),
-                2 => format!("{a} sagt, {b}s Gockel kräht mit Absicht."),
-                3 => format!("{b} hat gesagt, {a}s Suppe wäre ein gutes Dichtmittel."),
+                0 => format!("{as_} Ziege hat {bs} Hose gefressen. Es steckte noch einer drin."),
+                1 => format!("{b} hat {as_} Kelle geliehen. Zu Ostern. Vor drei Jahren."),
+                2 => format!("{a} sagt, {bs} Gockel kräht mit Absicht."),
+                3 => format!("{b} hat gesagt, {as_} Suppe wäre ein gutes Dichtmittel."),
                 4 => format!("{a} und {b} streiten um einen Zaun. Er steht auf keinem der beiden Grundstücke."),
-                _ => format!("{a}s Kind hat {b}s Hund blau angemalt. Dem Hund gefällt es."),
+                _ => format!("{as_} Kind hat {bs} Hund blau angemalt. Dem Hund gefällt es."),
             }
         }
     }
@@ -648,13 +729,24 @@ pub fn ware(w: Ware) -> String {
     };
     format!("{}\n{t}", w.name())
 }
+/// When in the year it comes in, for what does not come all year round.
+pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
+    match w {
+        Ware::Korn => &[(2, "Geerntet wird einmal im Jahr, im Herbst. Das muss reichen.")],
+        Ware::Kohl => &[(2, "Kommt im Herbst aus den Gärten, dann aber überall.")],
+        Ware::Wolle => &[(0, "Geschoren wird im Frühling. Die Schafe frieren trotzdem nicht.")],
+        _ => &[],
+    }
+}
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
+    // All parts of the castle share one picture.
+    let hausbild = |a: Art| if a.burgteil() { "burg".to_string() } else { s(a.name()) };
     let gut = |o, b: &str, t: String| Some((o, b.to_string(), t, false));
     let schlecht = |o, b: &str, t: String| Some((o, b.to_string(), t, true));
     match &m.was {
-        Was::Fertig(a) => gut("bau", &s(a.name()), format!("{} fertig", a.name())),
+        Was::Fertig(a) => gut("bau", &hausbild(*a), format!("{} fertig", a.name())),
         Was::Zuzug(n, k) => gut("grund", "dach", format!("Familie {n} zieht ein ({k})")),
         Was::Umzug(n) => gut("grund", "dach", format!("{n}: raus aus der Halle")),
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
@@ -672,7 +764,12 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 }
             ),
         ),
-        Was::Mangel(x) => schlecht("ware", &s(x.name()), format!("{} fehlt", x.name())),
+        Was::Mangel(Ware::Brennholz, n) => schlecht("grund", "eiszapfen", if *n == 1 { "In einem Haus ist der Ofen aus".into() } else { format!("In {n} Häusern ist der Ofen aus") }),
+        Was::Mangel(_, n) => schlecht("grund", "hunger", if *n == 1 { "In einem Haus blieb der Topf leer".into() } else { format!("In {n} Häusern blieb der Topf leer") }),
+        Was::Bleibt(n) => gut("grund", "dach", format!("Familie {n} packt wieder aus")),
+        Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster helfen beim Begraben".into()),
+        Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
+        Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),
         Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat eine Bitte")),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
@@ -685,13 +782,19 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::HaendlerWeg(_) => None,
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
-        Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
+        Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
-        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
+        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
+        Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
-        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} hinkt heim")),
+        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
+        Was::Geraubt(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Rauch im Wald: da liegen {n} Stück und {t} Taler von uns") } else { format!("Rauch im Wald: da liegen {n} Stück von uns") }),
+        Was::Zurueck(n, t) => gut("bau", "lager", if *t > 0 { format!("Wieder unser: {n} Stück, {t} Taler") } else { format!("Wieder unser: {n} Stück") }),
+        Was::Verloren(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Über alle Berge: {n} Stück, {t} Taler") } else { format!("Über alle Berge: {n} Stück") }),
+        Was::Brand(a) => schlecht("bau", &s(a.name()), format!("{} brennt!", a.name())),
+        Was::Heil(a) => gut("bau", &s(a.name()), format!("{} wieder heil", a.name())),
         Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
         Was::Feuerschein(n) => schlecht("knopf", "klatsch", format!("{n} hat im Wald Feuer gesehen")),
         Was::Abschied(namen) => {
@@ -702,20 +805,21 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             };
             schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
         }
-        Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} Lasten")),
+        Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} {}", if *n == 1 { "Last" } else { "Lasten" })),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
         Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("{n} gefunden")),
+        Was::Versiegt(w) => schlecht("ware", &s(w.name()), format!("Die Ader ist leer: {}", w.name())),
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
-        Was::Neu(a) => gut("bau", &s(a.name()), format!("Neu: {}", a.name())),
+        Was::Neu(a) => gut("bau", &hausbild(*a), format!("Neu: {}", a.name())),
         Was::Vorfall(s, n) => gut("knopf", if matches!(s, Sache::Verlaufen | Sache::Nachtsuche) { "suche" } else { "anliegen" }, anlass(*s, m.nr, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),
         Was::Szene(nr, n) => gut("knopf", "suche", geschichten::szene(*nr, m.nr, n)),
         Was::Geschafft(s, n) => match s {
-            Schwung::Holz => gut("ware", "stamm", format!("Vor dem Mittag schon {n} Stämme")),
+            Schwung::Holz => gut("ware", "stamm", format!("Vor dem Mittag schon {}", stueck(*n as u32, Ware::Stamm))),
             Schwung::Essen => gut("ware", "fisch", format!("Vor dem Mittag schon {n} Essen")),
-            Schwung::Bauen => gut("ware", "bretter", format!("{n} haben bis Mittag gebaut")),
+            Schwung::Bauen => gut("ware", "bretter", if *n == 1 { "Einer hat bis Mittag gebaut".into() } else { format!("{n} haben bis Mittag gebaut") }),
         },
         Was::Gegengabe(t) => gut("ware", "taler", format!("Der Nachbar dankt. +{t} Taler")),
         Was::Gesund(n) => gut("grund", "wort", format!("{n} ist wieder gesund")),
@@ -728,9 +832,46 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Ring(_) => gut("bau", "mauer", "Ein Dach für die Wache!".into()),
         Was::Bruch(Art::Tor) => schlecht("bau", "tor", "Das Tor ist hin!".into()),
         Was::Bruch(_) => schlecht("bau", "mauer", "Ein Loch in der Mauer!".into()),
-        Was::Abgezogen(n) => gut("knopf", "wache", format!("{n} Räuber geben auf")),
+        Was::Abgezogen(n) => gut("knopf", "wache", if *n == 1 { "Ein Räuber gibt auf".into() } else { format!("{n} Räuber geben auf") }),
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
+}
+/// The same from several houses stands on one slip.
+pub fn meldung_viele(was: &[&Was]) -> Option<String> {
+    let mut namen: Vec<&str> = vec![];
+    for w in was {
+        if let Was::Krank(n) | Was::Gesund(n) | Was::Koffer(n) | Was::Bleibt(n) | Was::Wegzug(n) | Was::Zuzug(n, _) | Was::Tot(n, _) = w
+            && !namen.contains(&n.as_str())
+        {
+            namen.push(n);
+        }
+    }
+    let n = namen.len();
+    if n < 2 {
+        return None;
+    }
+    let viele = n > 3;
+    let wer = |leute: &str| if viele { format!("{n} {leute}") } else { und(&namen) };
+    let gleich = was.iter().all(|w| matches!((w, was[0]), (Was::Tot(_, a), Was::Tot(_, b)) if a == b));
+    Some(match was[0] {
+        Was::Krank(_) => format!("{} sind krank", wer("Leute")),
+        Was::Gesund(_) => format!("{} sind wieder gesund", wer("Leute")),
+        Was::Koffer(_) => format!("{} packen", wer("Familien")),
+        Was::Bleibt(_) => format!("{} packen wieder aus", wer("Familien")),
+        Was::Wegzug(_) => format!("{} sind fort", wer("Familien")),
+        Was::Zuzug(..) => format!("{} ziehen ein", wer("Familien")),
+        Was::Tot(_, t) => format!(
+            "{} sind {}",
+            wer("Leute"),
+            match t {
+                Tod::Hunger if gleich => "verhungert",
+                Tod::Kaelte if gleich => "erfroren",
+                Tod::Kampf if gleich => "gefallen",
+                _ => "gestorben",
+            }
+        ),
+        _ => return None,
+    })
 }
 /// The slip that says somebody has a story.
 fn anlass(s: Sache, nr: u8, n: &str) -> String {
@@ -744,7 +885,7 @@ fn ausgang(s: Sache, nr: u8, n: &str, k: i32) -> Option<(&'static str, String, S
     if s == Sache::Herold {
         return match k {
             0 => zeile("grund", "wortbruch", format!("{n} fragt jetzt woanders"), true),
-            2 => zeile("grund", "wort", format!("{n} zahlt mehr. Er weint dabei."), false),
+            2 => zeile("grund", "wort", format!("{n} zahlt mehr. Unter Tränen."), false),
             3 => zeile("grund", "wortbruch", format!("{n} nennt uns Krämer"), true),
             _ => zeile("grund", "wort", format!("{n} hat unser Wort"), false),
         };
@@ -883,7 +1024,9 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.contains("Frieder") => &["Mein Publikum ist sehr aufmerksam. Es sind Hühner.", "Die Fiedel ist verstimmt. Ich hab sie gestern beleidigt.", "Lied zwölf handelt von Lied elf."],
             n if n.contains("Bader") => &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."],
             n if n.contains("Humpel") => &["Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.", "Hier riecht es nach Frieden. Und nach Kohl.", "Ich hab das Tor gezählt. Eins."],
-            n if n.contains("Blasius") => &["Ich hab geschwiegen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            n if n.contains("Blasius") => &["Ich hab Schweigen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            n if n.starts_with("Muhme") => &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."],
+            n if n.starts_with("Bruder") => &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Es hat aufgehört zu schneien, als wir kamen. Oder gerade eben."],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],
             _ => &["Mein Pferd steht auf dem Hügel. Es wollte nicht mit rein.", "Drüben ist alles besser. Nur wohnen will da keiner.", "Ich bring nur die Nachrichten. Die schlechten sing ich.", "Mein Herr sagt, beeil dich. Darum steh ich hier so schnell herum."],
         });
@@ -891,6 +1034,13 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
+            _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
+                "Leise singen, haben sie gesagt. Ich kann nur laut.",
+                "Endlich Feierabend. Wer hat das Bier fallen lassen?",
+                "Das Fass wiegt mehr als meine Schwiegermutter. Beide bleiben jetzt hier.",
+                "Heute Abend teilen wir. Ich kann bis drei zählen, das reicht.",
+                "Uns findet hier keiner. Außer der Rauch ist zu sehen.",
+            ]),
             _ => aus(&[
                 "Taler her! Bitte. Nein, ohne bitte.",
                 "Wer hat gesagt, hier wäre keine Wache?",
@@ -900,6 +1050,13 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         };
     }
     let h = welt.haushalt(m.haushalt);
+    // Somewhere the joking stops.
+    if m.wer == Wer::Kind && welt.muhme.is_some() {
+        return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab die Mütze auf. Die von Papa.", "Ist es weit?"]);
+    }
+    if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
+        return aus(&["Ist da jemand?", "Nur kurz die Augen zu.", "Mir ist gar nicht mehr kalt. Komisch.", "Klopft es? Ich hab gedacht, es klopft."]);
+    }
     if m.krank {
         return aus(&[
             "Lass mich. Ich sterbe. Oder ich nies nur.",
@@ -947,6 +1104,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Unter der Brücke wohnt einer. Es gibt keine Brücke. Unheimlich, oder?",
         ]);
     }
+    // Just called off the field: the sickle is still in the hand, the head is elsewhere.
+    let feld = m.arbeit.and_then(|a| welt.bau(a)).is_none_or(|b| b.art == Art::Acker);
     let tut: &[&'static str] = match m.haltung {
         Haltung::Faellen => &[
             "Erst ruf ich, dann fällt er. Meistens.",
@@ -974,8 +1133,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         Haltung::Jaeten => {
             &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Eine Schnecke. Zwei Schnecken. Eine Versammlung.", "Raus damit. Oder war das der Kohl?"]
         }
-        Haltung::Saeen => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt noch warten. Das kann ich gut."],
-        Haltung::Sicheln => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
+        Haltung::Saeen if feld => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt noch warten. Das kann ich gut."],
+        Haltung::Sicheln if feld => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
         Haltung::Kaufen => &["Was kostet das? Nein, was kostet es wirklich?", "Letzte Woche war es billiger. Und größer.", "Ich schau nur. Das hab ich daheim versprochen."],
         Haltung::Verkaufen => &["Frisch! Von heute! Gut, von gestern!", "Anfassen kostet auch.", "Für dich ein guter Preis. Für mich ein besserer."],
         Haltung::Einschiessen | Haltung::Ausbacken => &["Rein damit. Und Tür zu, es zieht.", "Einer fällt immer hinten runter. Der gehört dann mir.", "Schwarz ist nicht verbrannt. Schwarz ist kräftig."],

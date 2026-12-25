@@ -18,6 +18,9 @@ enum Was {
     /// Cloth and carpentry, and what lies on it.
     Stand(u8, Auslage),
     Zier(Zier),
+    /// A fireplace and a basket gone cold.
+    Asche,
+    Kaltkorb,
     /// Length in decimetres, and how many centimetres the far bank lies higher.
     Bruecke(Uebergang, u16, i16),
 }
@@ -276,30 +279,33 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
         her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., if b.art == Art::Mauer { 1.75 } else { 2.6 }]), b.dreh, 10., 1.);
     }
-    for b in welt.banden.iter().filter(|b| b.lager.is_some()) {
-        let mut um = |nr: u64, z: Zier, w: f32, r: f32| {
-            her(5 << 40 | (b.id as u64) << 4 | nr, Was::Zier(z), nr, [b.start[0] + r * w.sin(), b.start[1] + r * w.cos()], w + std::f32::consts::PI, 8., 1.)
-        };
-        um(0, Zier::Lagerfeuer, 0., 0.);
-        for (k, w) in welt.lagerstaemme(b.start).into_iter().enumerate() {
-            um(1 + k as u64, Zier::Sitzstamm, w, regeln::kampf::STAMMKREIS);
+    let staemme = |o: Ort| welt.lagerstaemme(o).into_iter().map(move |w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()]));
+    // A camp in arms, and what is left of one: the same places, but the fire is out.
+    let voll = welt.banden.iter().filter(|b| b.lager.is_some()).map(|b| (b.id, b.start, 1 + b.koepfe as usize / 2, true));
+    let leer = welt.reste.iter().filter(|r| r.zelte > 0).map(|r| (r.id, r.ort, r.zelte as usize, false));
+    for (id, start, zelte, wach) in voll.chain(leer) {
+        let mut um = |nr: u64, w: Was, dreh: f32, r: f32| her(5 << 40 | (id as u64) << 4 | nr, w, nr, [start[0] + r * dreh.sin(), start[1] + r * dreh.cos()], dreh + std::f32::consts::PI, 8., 1.);
+        um(if wach { 0 } else { 9 }, if wach { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0., 0.);
+        for (k, (w, _)) in staemme(start).enumerate() {
+            um(1 + k as u64, Was::Zier(Zier::Sitzstamm), w, regeln::kampf::STAMMKREIS);
         }
-        for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(1 + b.koepfe as usize / 2) {
-            um(4 + k as u64, Zier::Zelt, w, regeln::kampf::ZELTKREIS);
+        for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(zelte) {
+            um(4 + k as u64, Was::Zier(Zier::Zelt), w, regeln::kampf::ZELTKREIS);
         }
-        um(8, Zier::Beutehaufen, 4.7, 4.4);
-        for (k, (o, w)) in welt.pfahlring(b.start).into_iter().enumerate() {
-            her(13 << 40 | (b.id as u64) << 4 | k as u64, Was::Zier(Zier::Pfahlwerk), k as u64, o, w, 8., 1.);
+        for (k, (o, w)) in welt.pfahlring(start).into_iter().enumerate() {
+            her(13 << 40 | (id as u64) << 4 | k as u64, Was::Zier(Zier::Pfahlwerk), k as u64, o, w, 8., 1.);
         }
-        let (o, w) = welt.pfahltor(b.start);
-        her(13 << 40 | (b.id as u64) << 4 | 15, Was::Zier(Zier::Feuerkorb), 0, o, w, 6., 1.);
+        her(5 << 40 | (id as u64) << 4 | 8, Was::Zier(Zier::Beutehaufen), 8, [start[0] + 4.4 * 4.7f32.sin(), start[1] + 4.4 * 4.7f32.cos()], 4.7 + std::f32::consts::PI, 8., 1.);
+        let (o, w) = welt.pfahltor(start);
+        her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, if wach { Was::Zier(Zier::Feuerkorb) } else { Was::Kaltkorb }, 0, o, w, 6., 1.);
     }
-    // Those who mean to come tonight have only a fire and two logs.
-    if let Some((o, _)) = bande {
-        her(12 << 40, Was::Zier(Zier::Lagerfeuer), 0, o, 0., 6., 1.);
-        for (k, w) in welt.lagerstaemme(o).into_iter().enumerate() {
-            let r = regeln::kampf::STAMMKREIS;
-            her(12 << 40 | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, [o[0] + r * w.sin(), o[1] + r * w.cos()], w + std::f32::consts::PI, 5., 1.);
+    // Those who mean to come tonight have only a fire and two logs, and that is where they sit with the loot.
+    let unterwegs = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && welt.rastbar(b.start)).map(|b| (b.start, true));
+    for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
+        let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
+        her(id | if brennt { 0 } else { 3 }, if brennt { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0, o, 0., 6., 1.);
+        for (k, (w, p)) in staemme(o).enumerate() {
+            her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
         }
     }
     // Whoever thinks well of us hangs his pennants before our gate.
@@ -333,13 +339,7 @@ impl Aufbauten {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Aufbauten");
         eltern.add_child(&wurzel);
-        let mut f = StandardMaterial3D::new_gd();
-        f.set_transparency(base_material_3d::Transparency::ALPHA);
-        f.set_blend_mode(base_material_3d::BlendMode::ADD);
-        f.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
-        f.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
-        f.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-        f.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
+        let f = flammenstoff();
         Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: f, takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
@@ -348,6 +348,8 @@ impl Aufbauten {
             let bau = match s.was {
                 Was::Stand(n, _) => zimmerei::stand(n, saat),
                 Was::Zier(z) => zimmerei::ziere(z, saat),
+                Was::Asche => zimmerei::ziere(Zier::Lagerfeuer, saat),
+                Was::Kaltkorb => zimmerei::ziere(Zier::Feuerkorb, saat),
                 Was::Bruecke(art, dm, cm) => {
                     let decke = [None, Some(Decke::Kies), Some(Decke::Pflaster)][art as usize];
                     let lang = dm as f32 / 10.;
@@ -424,6 +426,9 @@ impl Aufbauten {
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
         if brennt {
+            if !korb && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
+                feuer.push(haeuser.rauchsaeule(&mut k, [0., 0.9, 0.]));
+            }
             feuer.push(flammen(&self.flamme, &mut k, if korb { 0.98 } else { 0.22 }));
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
                 s.set_loop(true);
@@ -538,7 +543,17 @@ fn zeige_bis(s: &mut Stueck) {
         t.set_visible(s.steht >= 0.86 + 0.14 * (i as f32 + 1.) / n);
     }
 }
-fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
+pub fn flammenstoff() -> Gd<StandardMaterial3D> {
+    let mut f = StandardMaterial3D::new_gd();
+    f.set_transparency(base_material_3d::Transparency::ALPHA);
+    f.set_blend_mode(base_material_3d::BlendMode::ADD);
+    f.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
+    f.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
+    f.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+    f.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
+    f
+}
+pub fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
     use particle_process_material::Parameter as P;
     let mut r = GpuParticles3D::new_alloc();
     r.set_amount(26);

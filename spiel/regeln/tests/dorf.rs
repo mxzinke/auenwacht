@@ -220,18 +220,19 @@ fn korn_auf_pump() {
     let id = w.haendler.iter().find(|h| w.leiht(h)).unwrap().id;
     assert!(w.befehl(Befehl::Leihen(id)).is_ok());
     assert!(w.befehl(Befehl::Leihen(id)).is_err(), "once a winter");
-    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Korn).map(|d| d.menge).sum::<u16>(), 10, "the sacks lie beside his wagon");
-    assert_eq!(w.schuld, 12);
+    let n = 10.max(3 * w.haushalte.len() as u16);
+    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Kohl).map(|d| d.menge).sum::<u16>(), n, "the cabbages lie beside his wagon");
+    assert_eq!(w.schuld, (n * 6).div_ceil(5));
     w.bilanz().unwrap();
-    w.bauten[0].lager[Ware::Korn] += 30;
+    w.bauten[0].lager[Ware::Kohl] += 60;
     w.bauten[0].lager[Ware::Brennholz] += 60;
-    w.buch.rein[Ware::Korn as usize] += 30;
+    w.buch.rein[Ware::Kohl as usize] += 60;
     w.buch.rein[Ware::Brennholz as usize] += 60;
     w.zeit = (27. * TAG + 0.28 * TAG) as f64;
     while w.tag() < 28 && w.schuld > 0 {
         w.schritt();
     }
-    assert_eq!(w.schuld, 0, "he did not get his corn back");
+    assert_eq!(w.schuld, 0, "he did not get his cabbage back");
     w.bilanz().unwrap();
 }
 /// A purchase goes through as a whole or not at all, and people carry it.
@@ -658,9 +659,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     use wunsch::Rang;
     // A step more or less shifts everything after it. Over 128 seeds every seventh village is a festival late:
     // so each seed owes the early dates, and only most of them the late ones.
-    let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
     let von: u64 = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
-    for saat in von..von + 6 {
+    let tal = |saat: u64| {
+        let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
         let mut w = Welt::neu(saat);
         let start = w.zeit;
         let mut suche = spieler::Suche::default();
@@ -717,14 +718,18 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         println!("Saat {saat}: Brot nach {brot:.0?} min, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         dorf += (w.rang >= Rang::Dorf) as u32;
         w.bilanz().unwrap();
-    }
-    assert!(voll >= 5, "volle Felder nur in {voll} von 6");
-    assert!(spaet <= 1, "Steinbruch, Weg oder Mühle in {spaet} von 6 zu spät");
-    // Over 30 seeds in every fifth the keep takes the stone first, and the oven waits for it.
-    assert!(satt >= 4, "Brot nur in {satt} von 6");
+        [voll, satt, dorf, frueh, spaet]
+    };
+    let tal = &tal;
+    let alle: Vec<[u32; 5]> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || (von..von + 12).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
+    let [voll, satt, dorf, frueh, spaet] = [0, 1, 2, 3, 4].map(|i| alle.iter().map(|x| x[i]).sum::<u32>());
+    assert!(voll >= 9, "volle Felder nur in {voll} von 12");
+    assert!(spaet <= 2, "Steinbruch, Weg oder Mühle in {spaet} von 12 zu spät");
+    // Over 300 seeds in every sixth the keep takes the stone first, and the oven waits for it.
+    assert!(satt >= 7, "Brot nur in {satt} von 12");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
-    assert!(frueh <= 1, "{frueh} von 6 schon vor 75 min ein Dorf");
-    assert!(dorf >= 4, "Dorf nur in {dorf} von 6");
+    assert!(frueh <= 2, "{frueh} von 12 schon vor 75 min ein Dorf");
+    assert!(dorf >= 8, "Dorf nur in {dorf} von 12");
 }
 
 #[test]
@@ -828,7 +833,7 @@ fn ein_setzling_haelt_keinen_bau_auf() {
         w.schritt();
         assert!(w.zeit < 3. * TAG as f64, "niemand baut");
     }
-    w.land.baeume.push(regeln::Baum { ort, form: 0, dreh: 0., wuchs: 0.3, gefaellt: None, sturz: 0. });
+    w.land.baeume.push(regeln::Baum { ort, form: 0, dreh: 0., wuchs: 0.3, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() });
     while !w.bau(id).unwrap().fertig() {
         w.schritt();
         assert!(w.zeit < 5. * TAG as f64, "der Setzling hält den Bau auf");

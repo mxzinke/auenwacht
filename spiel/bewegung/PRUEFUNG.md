@@ -66,6 +66,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `stehen`, `stehen_2`, `warten` | wer wartet, in der Schlange, am Markt | 25.12.2026 |
 | `gehen`, `rennen` | alle Wege, Alarm, Kinder | 25.12.2026 |
 | `krank` | Verletzte und Kranke | 25.12.2026 |
+| `gehen_matt`, `stehen_matt` | Hungrige und Frierende: hängende Schultern, runder Rücken | 25.12.2026 |
 | `hinsetzen`, `sitzen`, `aufstehen` | Bank, Fest, Feierabend | 25.12.2026 |
 | `liegen` | im Haus, nur bei offenem Dach zu sehen | 25.12.2026 |
 | `strecken`, `frieren` | Morgen, Winter | 25.12.2026 |
@@ -88,12 +89,12 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 
 | Bewegung | Wo | Bestanden |
 |---|---|---|
-| `faellen`, `hacken` | Wald, Holzplatz | 25.12.2026 |
+| `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 25.12.2026 |
 | `saegen`, `haemmern` | Säge, Baustelle, Mauer | 25.12.2026 |
 | `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
 | `graben`, `pflastern` | Grube, Wege | 25.12.2026 |
 | `schmieden` | Schmiede | 25.12.2026 |
-| `schoepfen`, `giessen` | Brunnen, Garten, Brand | 25.12.2026 |
+| `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
 | `einschiessen`, `ausbacken` | Backofen | 25.12.2026 |
 | `salzen` | Fischer | 25.12.2026 |

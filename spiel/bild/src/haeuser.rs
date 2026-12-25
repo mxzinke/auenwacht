@@ -203,6 +203,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     rauchstoff: Gd<ShaderMaterial>,
+    saeulenstoff: Gd<ShaderMaterial>,
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
@@ -375,6 +376,8 @@ impl Haeuser {
         let mut schneestoff = ShaderMaterial::new_gd();
         schneestoff.set_shader(&load::<Shader>("res://shader/schneesaum.gdshader"));
         r.set_shader_parameter("rausch", &rausch().to_variant());
+        let mut saeulenstoff = r.duplicate_resource();
+        saeulenstoff.set_shader_parameter("saeule", &1f32.to_variant());
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -389,6 +392,7 @@ impl Haeuser {
             mauerstueck: None,
             alle: HashMap::new(),
             rauchstoff: r,
+            saeulenstoff,
             schneestoff,
             gestapelt: Default::default(),
             vorschau: None,
@@ -831,25 +835,33 @@ impl Haeuser {
         format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
     }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+        self.rauch(k, p, false)
+    }
+    /// Smoke over a fire of robbers: green wood, a column high above the trees that gives them away, by the moon as well.
+    pub fn rauchsaeule(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+        self.rauch(k, p, true)
+    }
+    fn rauch(&self, k: &mut Gd<Node3D>, p: [f32; 3], saeule: bool) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
-        r.set_amount(36);
+        r.set_amount(if saeule { 64 } else { 36 });
         r.set_use_fixed_seed(true);
         r.set_seed(p[0].to_bits() ^ p[2].to_bits());
-        r.set_visibility_aabb(Aabb::new(Vector3::new(-10., -1., -10.), Vector3::new(20., 12., 20.)));
-        r.set_lifetime(6.5);
-        r.set_pre_process_time(3.2);
+        let (weit, hoch, leben) = if saeule { (24., 38., 15.) } else { (10., 11., 6.5) };
+        r.set_visibility_aabb(Aabb::new(Vector3::new(-weit, -1., -weit), Vector3::new(2. * weit, hoch + 1., 2. * weit)));
+        r.set_lifetime(leben);
+        r.set_pre_process_time(if saeule { 14. } else { 3.2 });
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);
-        m.set_spread(7.);
-        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 0.7);
-        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 1.05);
-        m.set_gravity(Vector3::new(0.16, 0.03, 0.09));
+        m.set_spread(if saeule { 4. } else { 7. });
+        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.5 } else { 0.7 });
+        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.9 } else { 1.05 });
+        m.set_gravity(if saeule { Vector3::new(0.03, 0., 0.02) } else { Vector3::new(0.16, 0.03, 0.09) });
         m.set_param_min(particle_process_material::Parameter::ANGLE, -180.);
         m.set_param_max(particle_process_material::Parameter::ANGLE, 180.);
         m.set_param_min(particle_process_material::Parameter::SCALE, 0.7);
         m.set_param_max(particle_process_material::Parameter::SCALE, 1.2);
         let mut wuchs = Curve::new_gd();
-        wuchs.add_point(Vector2::new(0., 0.26));
+        wuchs.add_point(Vector2::new(0., if saeule { 0.16 } else { 0.26 }));
         wuchs.add_point(Vector2::new(1., 1.));
         let mut wt = CurveTexture::new_gd();
         wt.set_curve(&wuchs);
@@ -864,15 +876,22 @@ impl Haeuser {
         m.set_color_ramp(&gt);
         r.set_process_material(&m);
         let mut q = QuadMesh::new_gd();
-        q.set_size(Vector2::new(2.3, 2.3));
-        q.set_material(&self.rauchstoff);
+        q.set_size(Vector2::ONE * if saeule { 5.6 } else { 2.3 });
+        q.set_material(if saeule { &self.saeulenstoff } else { &self.rauchstoff });
         r.set_draw_pass_mesh(0, &q);
         r.set_position(Vector3::new(p[0], p[1], p[2]));
         r.set_emitting(false);
         r.set_cast_shadows_setting(Wurf::OFF);
-        sicht(&r, 0., 150.);
+        sicht(&r, 0., if saeule { 320. } else { 150. });
         k.add_child(&r);
         r
+    }
+    /// Black round this spot of the roof, so far.
+    pub fn russ(&mut self, id: u32, mitte: Vector3, weit: f32) {
+        let Some(h) = self.alle.get_mut(&id) else { return };
+        for t in &mut h.teile {
+            t.set_instance_shader_parameter("russ", &Vector4::new(mitte.x, mitte.y, mitte.z, weit).to_variant());
+        }
     }
     /// The house in the hand, or nothing.
     pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32, bool)>) {
@@ -1055,6 +1074,17 @@ pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
         g.get(name).or_else(|| g.get("korb")).cloned()
     })
 }
+/// The trunk among the goods: its middle in the hand, and half its thickness.
+pub const STAMMITTE: Vector3 = Vector3::new(-0.015, -0.118, -0.29);
+pub const STAMMDICK: f32 = 0.131;
+/// What the rules write down of a trunk, for the shader: 1 and the form of the tree.
+pub fn holzart(holz: u8) -> f32 {
+    if holz == 0 { 0. } else { ((holz - 1) % 8 + 1) as f32 }
+}
+/// How much thicker than the usual one it is.
+pub fn holzdick(holz: u8) -> f32 {
+    if holz == 0 { 1. } else { landschaft::holzdicke((holz - 1) % 8, ((holz - 1) / 8) as usize) / STAMMDICK }
+}
 impl Waren {
     fn neu(wurzel: &mut Gd<Node3D>) -> Self {
         let haufen = Ware::ALLE
@@ -1079,11 +1109,26 @@ impl Waren {
     fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, gestapelt: &std::collections::HashSet<u32>) {
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
+        // A new road or a neighbour's garden may drive the goods inside.
+        welt.land.strassen.len().hash(&mut h);
         for b in &welt.bauten {
-            (b.id, b.lager.0).hash(&mut h);
+            (b.id, b.fertig(), b.lager.0).hash(&mut h);
         }
+        // What somebody just picks up is in their hands already.
+        let gehoben: Vec<(u32, u16)> = welt
+            .leute
+            .iter()
+            .filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none())
+            .filter_map(|m| if let Some(regeln::leute::Tun::Tu(_, _, regeln::leute::Wirkung::Nimm(regeln::welt::Stelle::Ding(id), _, n))) = m.plan.front() { Some((*id, *n)) } else { None })
+            .collect();
+        gehoben.hash(&mut h);
         for d in &welt.dinge {
             (d.id, d.menge).hash(&mut h);
+        }
+        // Beside the fire of those who were here last night.
+        let hort: Vec<_> = welt.banden.iter().filter(|b| b.hort.summe() > 0).flat_map(|b| welt.hortlage(b)).collect();
+        for (w, o, n) in &hort {
+            (*w as u8, o[0].to_bits(), n).hash(&mut h);
         }
         // What lies ready for a lord grows before the castle.
         let auftrag = welt.herren.auftrag.as_ref().and_then(|a| if let regeln::herren::Ziel::Waren(w, _) = a.ziel { Some((a.ort, w, a.gebracht as usize)) } else { None });
@@ -1097,7 +1142,11 @@ impl Waren {
         }
         self.stand = neu;
         let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; Ware::ALLE.len()];
+        // Trunks that remember their tree: which one, and what it was.
+        let mut hoelzer: Vec<(usize, u8)> = vec![];
         for b in &welt.bauten {
+            let ab = orte[Ware::Stamm as usize].len();
+            hoelzer.extend(b.hoelzer.iter().take(b.lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
                 let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();
@@ -1135,6 +1184,8 @@ impl Waren {
                         plaetze = vec![([0.; 3], 0.)];
                         lage(o, welt.land.y(o), dreh)
                     }
+                    // Where nothing may stand before the door it has gone inside.
+                    None if b.art == Art::Wohnhaus && b.fertig() => continue,
                     None => boden,
                 };
                 if plaetze.is_empty() && b.art == Art::Keller && b.fertig() {
@@ -1188,11 +1239,39 @@ impl Waren {
             }
         }
         for d in &welt.dinge {
-            for i in 0..(d.menge as usize).min(6) {
-                let q = in_reihe(d.ware, i);
-                // A felled trunk lies the way it fell.
-                let dreh = if d.ware == Ware::Stamm { d.dreh + std::f32::consts::FRAC_PI_2 } else { d.dreh };
-                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), dreh) * q, true));
+            let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
+            for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
+                let boden = lage(d.ort, welt.land.y(d.ort) + welt.belaghoehe(d.ort), d.dreh);
+                if d.hoch > 0. {
+                    // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
+                    let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
+                    let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
+                    let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), true));
+                    continue;
+                }
+                if d.ware == Ware::Fisch && d.menge == 1 {
+                    // Where the hands set it down, not beside it.
+                    orte[d.ware as usize].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::new(0.18, 0.115, 0.)), true));
+                    continue;
+                }
+                if d.holz > 0 {
+                    // It lies where the tree lay, on the slope of the ground.
+                    let (s, c) = d.dreh.sin_cos();
+                    let y = |r: f32| welt.land.y([d.ort[0] + r * s, d.ort[1] + r * c]);
+                    let dick = holzdick(d.holz);
+                    let neigt = Basis::from_axis_angle(Vector3::RIGHT, -((y(1.1) - y(-1.1)) / 2.2).atan());
+                    let t = Transform3D::new(neigt, Vector3::UP * STAMMDICK * dick) * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), Vector3::ZERO) * Transform3D::new(Basis::IDENTITY, -STAMMITTE);
+                    hoelzer.push((orte[d.ware as usize].len(), d.holz));
+                    orte[d.ware as usize].push((boden * t, true));
+                    continue;
+                }
+                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), true));
+            }
+        }
+        for (w, o, n) in hort {
+            for i in 0..(n as usize).min(6) {
+                orte[w as usize].push((lage(o, welt.land.y(o), o[0] * 3.) * in_reihe(w, i), true));
             }
         }
         if let Some((ort, w, n)) = auftrag {
@@ -1205,7 +1284,7 @@ impl Waren {
                 }
             }
         }
-        for (mm, o) in self.haufen.iter_mut().zip(&orte) {
+        for (w, (mm, o)) in self.haufen.iter_mut().zip(&orte).enumerate() {
             mm.set_instance_count(o.len() as i32);
             for (i, (t, offen)) in o.iter().enumerate() {
                 let i = i as i32;
@@ -1215,7 +1294,8 @@ impl Waren {
                 let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
                 mm.set_instance_color(i, Color::from_rgb(hell * (1. + warm), hell, hell * (1. - warm)));
                 // Rain and snow only where the sky is free.
-                mm.set_instance_custom_data(i, Color::from_rgba(f32::from(*offen), f32::from(!*offen), 0., 0.));
+                let baum = if w == Ware::Stamm as usize { hoelzer.iter().find(|h| h.0 == i as usize).map_or(0, |h| h.1) } else { 0 };
+                mm.set_instance_custom_data(i, Color::from_rgba(f32::from(*offen), f32::from(!*offen), holzart(baum), 0.));
             }
         }
     }

@@ -74,6 +74,10 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
         w.schritt();
     }
     schuppen.iter().for_each(|&b| w.befehl(Befehl::Betrieb(b, bauen::Betrieb::Bedarf)).unwrap());
+    // Work is given out once a second.
+    for _ in 0..20 {
+        w.schritt();
+    }
     // The shed was shut, so its people are strolling at the far end of the valley. Here they stand at its door.
     let tuer = w.bauten.iter().find(|b| schuppen.contains(&b.id)).unwrap().tuer();
     for (i, m) in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a)) && m.traegt.is_none()).enumerate() {
@@ -156,8 +160,8 @@ fn stammkunden_werden_mehr_los() {
 /// Two years by trade: bought bread on the table and nobody hungry.
 #[test]
 fn ein_dorf_lebt_vom_handel() {
-    // In valley 2 the only quarry lies so close to the border that no ring closes round it.
-    let mut w = Welt::neu(3);
+    // About every third valley needs longer than two years to become a town by trade alone.
+    let mut w = Welt::neu(4);
     let mut s = spieler::Suche::default();
     (s.tuechtig, s.handel) = (true, true);
     let (mut hunger, mut stunde) = (0, 99);

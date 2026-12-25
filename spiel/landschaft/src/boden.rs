@@ -92,11 +92,31 @@ pub struct Boden {
     grundmaler: Option<mpsc::Receiver<Vec<u8>>>,
     grundriss: Option<[Vec<Flaeche>; 2]>,
     strassen: Strassen,
+    /// Where something lies in the grass, and what of it is on the map: place and reach in eighths of a metre.
+    liegt: Gd<ImageTexture>,
+    gelegt: Vec<[i16; 3]>,
+    legezeit: Option<Instant>,
     /// Fields under the stretches that are being laid.
     frisch: Vec<usize>,
 }
 fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
     Image::create_from_data(b as i32, b as i32, false, Format::RGBA8, &PackedByteArray::from(daten)).unwrap()
+}
+/// Spots of flat grass, full in the middle and gone at their reach.
+fn druck(orte: &[[i16; 3]]) -> Gd<Image> {
+    let mut d = vec![0u8; B * B];
+    for o in orte {
+        let [x, z, r] = o.map(|v| v as f32 / 8. * R as f32);
+        let (x, z) = (x + 128. * R as f32 - 0.5, z + 128. * R as f32 - 0.5);
+        for j in (z - r).max(0.) as usize..=((z + r).max(0.) as usize).min(B - 1) {
+            for i in (x - r).max(0.) as usize..=((x + r).max(0.) as usize).min(B - 1) {
+                let t = 1. - (x - i as f32).hypot(z - j as f32) / r;
+                let p = &mut d[j * B + i];
+                *p = (*p).max((t * 3. * 255.).clamp(0., 255.) as u8);
+            }
+        }
+    }
+    Image::create_from_data(B as i32, B as i32, false, Format::R8, &PackedByteArray::from(d.as_slice())).unwrap()
 }
 /// How late every field freezes, in quarters of a centimetre.
 fn eiskarte(land: &Land) -> Gd<Image> {
@@ -112,6 +132,7 @@ impl Boden {
         let garten = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let ufer = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
+        let liegt = ImageTexture::create_from_image(&druck(&[])).unwrap();
         let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "pflasterlage", "feld", "gestein", "wellen", "streu"]);
         let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
@@ -164,6 +185,9 @@ impl Boden {
             schatten: Arc::new(vec![0; B * B * 4]),
             daten,
             wege,
+            liegt,
+            gelegt: vec![],
+            legezeit: None,
             garten,
             wild: Arc::new((0..N * N).map(|i| wild(land, Land::ort(i))).collect()),
             zeichner: None,
@@ -310,6 +334,7 @@ impl Boden {
     }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
+        m.set_shader_parameter("liegt", &self.liegt.to_variant());
         m.set_shader_parameter("garten", &self.garten.to_variant());
         m.set_shader_parameter("feld", &load::<godot::classes::Texture2D>("res://natur/feld.png").to_variant());
         m.set_shader_parameter("erze", &self.erze.to_variant());
@@ -321,6 +346,7 @@ impl Boden {
         self.gezeigt = (self.gezeigt + 1).min(3);
         self.gefrieren(welt);
         self.grundmalen();
+        self.druecken(welt);
         let bau = !self.bauten.iter().copied().eq(haeuser(welt));
         if bau {
             self.bauten.clear();
@@ -503,6 +529,39 @@ impl Boden {
             self.grundriss = Some([liste.to_vec(), stege.to_vec()]);
         }
     }
+    /// Grass lies flat under whatever was put down in it, and under whoever lies there.
+    fn druecken(&mut self, welt: &Welt) {
+        if self.legezeit.is_some_and(|t| t.elapsed().as_secs_f32() < 0.4) {
+            return;
+        }
+        self.legezeit = Some(Instant::now());
+        let mut neu = vec![];
+        let mut hin = |[x, z]: [f32; 2], r: f32| neu.push([x * 8., z * 8., r * 8.].map(|v| v.round() as i16));
+        let lang = |o: [f32; 2], w: f32, l: f32| [o[0] + l * w.sin(), o[1] + l * w.cos()];
+        for d in welt.dinge.iter().filter(|d| d.hoch == 0.) {
+            // Trunks and boards lie across.
+            let quer: &[f32] = if matches!(d.ware, regeln::Ware::Stamm | regeln::Ware::Bretter) { &[-0.9, 0., 0.9] } else { &[0.] };
+            quer.iter().for_each(|&l| hin(lang(d.ort, d.dreh + std::f32::consts::FRAC_PI_2, l), 0.85));
+        }
+        for t in welt.tragen.iter().filter(|t| t.da && t.hub < 0.5) {
+            [-1., -0.5, 0., 0.5, 1.].iter().for_each(|l| hin(lang(t.ort, t.blick, l * regeln::trage::HOLM), 0.7));
+        }
+        for m in welt.leute.iter().filter(|m| !m.fort && m.drin.is_none() && matches!(m.haltung, regeln::Haltung::Liegen | regeln::Haltung::Tot)) {
+            [-0.6, 0., 0.6].iter().for_each(|&l| hin(lang(m.ort, m.blick, l), 0.45));
+        }
+        for r in welt.requisiten.iter().filter(|r| r.bei == regeln::requisit::Bei::Boden && r.tempo == 0.) {
+            hin(r.ort, 0.45);
+        }
+        for b in welt.banden.iter().filter(|b| b.hort.summe() > 0) {
+            welt.hortlage(b).into_iter().for_each(|(_, o, _)| hin(o, 0.7));
+        }
+        neu.sort_unstable();
+        neu.dedup();
+        if neu != self.gelegt {
+            self.liegt.update(&druck(&neu));
+            self.gelegt = neu;
+        }
+    }
     fn grundmalen(&mut self) {
         if let Some(neu) = self.grundmaler.as_ref().and_then(|z| z.try_recv().ok()) {
             self.grundmaler = None;
@@ -581,14 +640,16 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     continue;
                 }
                 let (beet, kies) = match f.art {
-                    Belag::Acker { .. } | Belag::Beet { .. } => (255, 0),
+                    Belag::Acker | Belag::Beet => (255, 0),
                     Belag::Bruch => (0, 255),
-                    Belag::Weide => (0, 0),
+                    Belag::Weide | Belag::Grab => (0, 0),
                     Belag::Markt => (0, 75),
                     Belag::Hof | Belag::Gasse => (0, 0),
                 };
                 let rille = if beet > 0 {
-                    ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
+                    // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
+                    // them would draw waves across the field. The shader finds the furrow again from the points around.
+                    ((a / 0.65).rem_euclid(1.) * 255.) as u8
                 } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {
@@ -596,6 +657,8 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 };
                 if f.art == Belag::Weide {
                     p[2] = decke.min(40);
+                } else if f.art == Belag::Grab {
+                    p[2] = p[2].max(decke.min(5));
                 } else {
                     p.copy_from_slice(&[decke, beet, kies, rille]);
                 }

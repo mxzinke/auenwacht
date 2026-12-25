@@ -21,8 +21,9 @@ fn wer_fragt_bekommt_die_stelle() {
                 let m = w.wer(x.mensch).unwrap();
                 am_tor += (abstand(m.ort, w.bauten[0].tuer()) < 9.) as u32;
             }
-            let neu = w.meldungen.back().cloned().filter(|m| m.zeit >= w.zeit - SCHRITT as f64 * 1.5);
-            if let Some(Was::Fertig(a)) = neu.map(|m| m.was) {
+            // The house that has just been finished may call for its other half in the same moment.
+            let neu: Vec<Was> = w.meldungen.iter().rev().take_while(|m| m.zeit >= w.zeit - SCHRITT as f64 * 1.5).map(|m| m.was.clone()).collect();
+            for a in neu.into_iter().filter_map(|m| if let Was::Fertig(a) = m { Some(a) } else { None }) {
                 if let Some(k) = offen.iter().position(|o| o.1 == a && a.plan().haende > 0) {
                     let wer = offen.remove(k).0;
                     let da = w.wer(wer).and_then(|m| m.arbeit).and_then(|id| w.bau(id)).is_some_and(|b| b.art == a);

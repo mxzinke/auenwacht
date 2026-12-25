@@ -125,11 +125,27 @@ pub enum Fuhre {
 pub(crate) fn ausgeschlafen(jetzt: f32, bis: f32) -> bool {
     (jetzt - bis).rem_euclid(24.) < 10.
 }
+/// As far as this one walks for a bench instead of sitting down in the grass.
+const BANKNAH: f32 = 12.;
 impl Mensch {
+    /// On a bench: whoever sits there gets up from it afterwards.
+    pub fn auf_bank(&self) -> bool {
+        matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || self.plan.iter().take(2).any(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..)))
+    }
     /// A trader in bed leaves ox and wagon behind his stall.
     pub fn wagen_steht(&self) -> bool {
         matches!(self.rolle, Rolle::Haendler(_)) && (self.drin.is_some() || self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_) | Wirkung::Karre(_)))))
     }
+}
+/// What an angler does with the basket behind him.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Korb {
+    /// Takes an empty one from the stack.
+    Holen,
+    /// Puts it down.
+    Leer,
+    /// Puts his catch into it.
+    Fisch,
 }
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -142,16 +158,21 @@ pub enum Wirkung {
     Pause,
     Nimm(Stelle, Ware, u16),
     Gib(Stelle, Ware, u16),
-    /// A tree falls; its trunk lies there.
+    /// A tree falls.
     Baum(u32),
+    /// The lying one loses its boughs and becomes logs: up to which place along it.
+    Entasten(u32, u8),
     Rezept(u32),
     /// A step on the way to it.
     Werkt(u32),
     Spalten(u32),
     Fang(u32),
+    Korb(u32, Korb),
     Brocken(u32),
     Setzling(Ort),
     Feld(u32),
+    /// One more thing of this yard stands, or is cleared away.
+    Hof(u32, bool),
     Bauen(u32),
     /// Lays the roof up there.
     Decken(u32),
@@ -214,12 +235,22 @@ pub enum Wirkung {
     Beiseite,
     /// A hand in the chest of the lord.
     Truhe,
+    /// Shoulders as much of the hoard as goes on a back.
+    Schultern,
+    /// The torch is at this roof; a bucket for it; boards laid down at the wall, and nailed on.
+    Brand(u32),
+    Loeschen(u32),
+    Ausbessern(u32, bool),
+    /// This one hits back.
+    Beule(u32),
     /// Picks up this purse.
     Beutel(u32),
     /// An afternoon at the straw man.
     Uebung,
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
+    /// What is left of a camp.
+    Aufraeumen(u32),
     /// This hole at this stage is open for today.
     Eisloch(u32, u8),
     /// This becomes of that thing in the story.
@@ -230,7 +261,7 @@ impl Wirkung {
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Festbau(..) | Festheben(..) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -291,12 +322,18 @@ pub struct Mensch {
     pub tempo: f32,
     #[serde(default)]
     pub weicht: f32,
+    /// Which way round the bush or the corner, 0 as long as none is chosen.
+    #[serde(default)]
+    pub seite: f32,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]
     pub rest: f32,
     pub drin: Option<u32>,
     pub traegt: Option<(Ware, u16)>,
+    /// What tree the trunk on the shoulder comes from, see Ding.
+    #[serde(default)]
+    pub holz: u8,
     /// Something for a feast, no good of the village.
     #[serde(default)]
     pub festlast: Option<crate::festbau::Festlast>,
@@ -467,6 +504,9 @@ impl Welt {
             }
             (m.hand, m.gefasst) = (None, false);
         }
+        if self.raeuber_haengt(m) {
+            self.verwerfen(m);
+        }
         if m.plan.is_empty() {
             m.hand = None;
             // The buckets go home first, wherever the errand ended.
@@ -493,7 +533,8 @@ impl Welt {
             self.merke(&neu, 1);
             m.plan = neu;
             m.pfad.clear();
-            if m.plan.is_empty() {
+            // Going where one is already is no pastime: it would be planned again and again, in mid stride.
+            if m.plan.is_empty() || m.drin.is_none() && m.plan.iter().all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) | Tun::Renn(z) if abstand(*z, m.ort) < 0.01)) {
                 m.plan.push_back(Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts));
             }
         }
@@ -520,11 +561,14 @@ impl Welt {
                                 m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
                             }
                         }
+                        // Onto a stage and off it only at the bank, never across the corner of the water or its thin ice.
+                        let steg = [m.ort, z].map(|p| self.bauten.iter().find(|b| b.art == Fischer && b.drin(p, 0.3) && self.land.nass(p)).map(|b| (b.id, b.tuer())));
                         let direkt = self.bretter(z) <= 0.
                             && self
                                 .bauten
                                 .iter()
-                                .any(|b| b.art.begehbar() && b.drin(m.ort, 1.) && b.drin(z, 1.));
+                                .any(|b| b.art.begehbar() && b.drin(m.ort, 1.) && b.drin(z, 1.))
+                            && steg[0] == steg[1];
                         match if direkt {
                             Some(vec![m.ort, z])
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
@@ -532,21 +576,27 @@ impl Welt {
                         } else if let Some(p) = self.raeuberweg(m, z) {
                             Some(p)
                         } else {
-                            self.treppenweg(m.ort, z, m.fuhre != Fuhre::Hand)
+                            let [ab, auf] = steg.map(|s| s.map(|s| s.1));
+                            self.treppenweg(ab.unwrap_or(m.ort), auf.unwrap_or(z), m.fuhre != Fuhre::Hand).map(|mut p| {
+                                if ab.is_some() {
+                                    p.insert(0, m.ort);
+                                }
+                                p.extend(auf.map(|_| z));
+                                p
+                            })
                         } {
                             Some(mut p) => {
                                 p.reverse();
                                 // The last step may lead under a roof or into a bed of cabbage, for whoever has something to do there.
+                                // Into the water it leads only from a stage.
                                 let ende = p[0];
                                 let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
-                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. {
+                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                 }
                                 p.pop();
                                 m.pfad = p;
                                 m.weicht = 0.;
-                                m.stau = 0;
-                                m.rest = f32::MAX;
                                 if m.pfad.is_empty() {
                                     m.pfad.push(if hin { ende } else { z });
                                 }
@@ -556,6 +606,7 @@ impl Welt {
                                     m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
                                     Self::haltung(m, Haltung::Stehen);
                                 }
+                                (m.stau, m.rest) = if m.rest < 0. { (27, abstand(m.ort, m.pfad[m.pfad.len() - 1])) } else { (0, f32::MAX) };
                             }
                             None => {
                                 self.verwerfen(m);
@@ -567,6 +618,11 @@ impl Welt {
                 }
                 if !fertig && !m.pfad.is_empty() {
                     fertig = self.gehe(m, matches!(tun, Tun::Renn(_)), dt);
+                    // In a story one stops beside whoever stands there and goes on with it.
+                    if !fertig && m.pfad.len() == 1 && m.stau > 12 && abstand(m.ort, z) < 1.4 && self.erzaehlt(m) {
+                        m.pfad.clear();
+                        fertig = true;
+                    }
                     // Someone stands in the last step and stays there: think again.
                     if !fertig && m.steckt() {
                         self.verwerfen(m);
@@ -585,7 +641,7 @@ impl Welt {
                     return;
                 }
                 let vorher = m.blick;
-                fertig = drehen(&mut m.blick, ziel, dt * if m.hand.is_some() { 1.6 } else { 5. });
+                fertig = self.umdrehen(m, ziel, dt);
                 // Who faces it already goes on as before, without a twitch in between.
                 if !fertig || (m.blick - vorher).abs() > 0.1 {
                     Self::haltung(m, Haltung::Stehen);
@@ -719,7 +775,7 @@ impl Welt {
             let geht = a.haltung == Haltung::Gehen || d * k > 0.03;
             Self::haltung(m, if geht { Haltung::Gehen } else { Haltung::Stehen });
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
-            drehen(&mut m.blick, a.blick, dt * 7.);
+            drehen(&mut m.blick, a.blick, dt * 4.);
             m.gefasst = true;
             m.tempo = if geht { a.tempo.max(d * k / dt) } else { 0. };
         } else {
@@ -728,7 +784,7 @@ impl Welt {
             Self::haltung(m, if d > 0.8 { Haltung::Rennen } else { Haltung::Gehen });
             m.tempo = v;
             let k = (v * dt / d).min(1.);
-            drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
+            drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 4.);
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
         }
         true
@@ -739,6 +795,12 @@ impl Welt {
             m.seit = 0.;
         }
         m.tempo = 0.;
+    }
+    /// Has a part in the scene or the story that is just going on, or is on the way to help in it.
+    pub(crate) fn erzaehlt(&self, m: &Mensch) -> bool {
+        self.szene.as_ref().is_some_and(|s| s.mensch == m.id || s.zweiter == Some(m.id))
+            || self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id))
+            || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_))))
     }
     /// Gives up the plan and everything promised with it.
     pub(crate) fn verwerfen(&mut self, m: &mut Mensch) {
@@ -751,15 +813,36 @@ impl Welt {
         let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
         let dieb = self.ist_dieb(m);
         let buehne = self.buehne();
-        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne };
+        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
         if let Some(k) = m.hand {
+            // The one who leads keeps away from the stalls, so that the child does not walk along in the cloth.
+            let quer = |r: f32| [m.ort[0] + r * m.blick.cos(), m.ort[1] - r * m.blick.sin()];
+            if m.tempo > 0. && self.an_der_bude(quer(0.585)) && self.karte.frei(quer(-0.45)) {
+                m.ort = quer(-0.4 * dt);
+            }
             let (z, blick) = (an_seite(m), m.blick);
             if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
                 (k.ort, k.blick) = (z, blick);
             }
         }
         fertig
+    }
+    /// Turns on the spot, long timber only once nobody stands in its sweep.
+    fn umdrehen(&mut self, m: &mut Mensch, ziel: f32, dt: f32) -> bool {
+        use std::f32::consts::{PI, TAU};
+        let buehne = self.buehne();
+        let weit = dt * if m.hand.is_some() { 1.6 } else { crate::platz::wendig(m) };
+        let mut weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
+        let d = crate::rest(ziel - m.blick + PI, TAU) - PI;
+        weg.umsehen(m);
+        // The other way round if this side is taken, and after three seconds they have had their warning.
+        m.stau = if m.seit > 3. { 40 } else { 0 };
+        if weg.wende(m, d.clamp(-weit, weit)) == 0. && d.abs() > 1.6 {
+            weg.wende(m, -weit * d.signum());
+        }
+        m.stau = 0;
+        (crate::rest(ziel - m.blick + PI, TAU) - PI).abs() < 0.001
     }
     /// Where to look instead, if there is a wall right in front.
     fn freie_sicht(&self, m: &Mensch, blick: f32) -> Option<Ort> {
@@ -774,10 +857,10 @@ impl Welt {
         }
         (1..=12).map(|k| blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
     }
-    pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
+    pub(crate) fn weitergehen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad.last() else { return true };
         // Past a corner without a stop.
-        if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12 {
+        if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12f32.max(m.tempo * dt * 1.1) {
             m.pfad.pop();
             m.rest = f32::MAX;
             z = m.pfad[m.pfad.len() - 1];
@@ -787,7 +870,7 @@ impl Welt {
             let platz = t.klopfplatz(m.ort);
             let d = abstand(m.ort, platz);
             let mut frei = m.fuhre == Fuhre::Hand;
-            weg.nachbarn(platz, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72);
+            weg.nachbarn(platz, 0.72, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72);
             m.stau = 0;
             if frei && d > 0.05 {
                 let k = (1.1 * dt / d).min(1.);
@@ -802,17 +885,23 @@ impl Welt {
             drehen(&mut m.blick, t.blick(m.ort), dt * 5.);
             return false;
         }
-        let last = m.traegt.map_or(1., |(w, _)| if matches!(w, Stamm | Stein | Bier | Wein) { 0.72 } else { 0.88 });
+        // Long timber is turned round slowly, and then carried briskly.
+        let last = m.traegt.map_or(1., |(w, _)| match w {
+            Stamm => 0.8,
+            Bretter => 0.98,
+            Stein | Bier | Wein => 0.72,
+            _ => 0.88,
+        });
         let grund = match m.wer {
-            Wer::Mann => 1.5,
-            Wer::Frau => 1.45,
+            Wer::Mann => 1.55,
+            Wer::Frau => 1.5,
             Wer::Kind => 1.35,
         };
         let (pfad, hang, fest) = crate::Land::feld(m.ort).map_or((0., 1., 0), |f| (weg.land.pfad[f], 1. / (1. + 0.9 * weg.karte.steigung(f)), weg.land.belag[f]));
         let karre = m.fuhre != Fuhre::Hand;
         let mut v = grund * if karre { 0.86 } else { last } * hang * crate::strasse::schwung(pfad, fest, karre, weg.nass);
         if rennt {
-            v *= 2.1;
+            v *= if m.wer == Wer::Kind { 2.1 } else { 2.03 };
         }
         if m.krank {
             v *= 0.5;
@@ -820,7 +909,8 @@ impl Welt {
             v *= 0.72;
         }
         if !rennt && dieb {
-            v = 0.95;
+            // On tiptoe in, in a hurry out.
+            v = if m.traegt.is_some() { 1.7 } else { 1.05 };
         }
         // Behind another wagon one stays behind it.
         if karre && weg.kolonne(m) {
@@ -846,14 +936,18 @@ impl Welt {
             },
         );
         let d = abstand(m.ort, z);
-        // First turn, then stride: nobody sets out backwards.
+        // First turn, then stride: nobody sets out backwards, and nobody turns on the foot that carries him.
         if d > 0.3 && kind.is_none() {
             let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
-            v *= (0.35 + 1.1 * vorn).clamp(0.12, 1.);
+            // Whoever runs to a fight has no time for that.
+            v *= if karre || rennt && m.wer != Wer::Kind { (0.35 + 1.1 * vorn).clamp(0.12, 1.) } else if vorn < 0.5 && m.stau < 12 { 0.02 } else { (0.35 + 1.1 * vorn).clamp(0.3, 1.) };
         }
         m.tempo = v;
         let schritt = v * dt;
         let vorher = m.ort;
+        let mut seitlich = false;
+        // How far the feet take the trunk round within this step.
+        let mut wende = dt * if kind.is_some() { 1.6 } else { crate::platz::wendig(m) };
         if d <= schritt {
             m.rest = f32::MAX;
             m.stau = 0;
@@ -864,15 +958,48 @@ impl Welt {
             let gesucht = m.rest == f32::MAX;
             if d < m.rest - 0.18 || m.rest == 0. {
                 m.rest = d;
-                m.stau = 0
+                // Whoever had to push through a crowd keeps on for a good metre, or it closes again at once.
+                m.stau = if m.stau > crate::platz::DURCH { m.stau.saturating_sub(5) } else { 0 };
             } else {
-                m.stau = m.stau.saturating_add(1)
+                m.stau = m.stau.saturating_add(if m.stau == crate::platz::DURCH { 30 } else { 1 })
             }
-            let p = weg.ausweichen(m, z, d, schritt, dt);
-            let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            weg.umsehen(m);
+            let (p, nah) = weg.ausweichen(m, z, d, schritt, dt);
+            // In a crowd one keeps one's eyes on the goal and squeezes past sideways.
+            seitlich = m.stau >= 6 && !karre && kind.is_none() && {
+                let hin = (p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick;
+                hin.cos() < 0.6
+            };
+            let p = if seitlich {
+                [0, 1].map(|k| m.ort[k] + (p[k] - m.ort[k]) * 0.55)
+            } else if kind.is_none() && d > 0.3 {
+                weg.schreite(m, p, schritt, &mut wende)
+            } else {
+                p
+            };
+            // Nobody walks a basket into a face: one waits, and then sidles round.
+            let p = if nah.wer && m.stau <= crate::platz::DURCH && weg.trifft(m, p, m.blick) {
+                seitlich = true;
+                weg.ausweg(m, z, schritt)
+            } else {
+                p
+            };
+            let p = if m.fuhre == Fuhre::Hand && m.stau <= crate::platz::DURCH { weg.am_wagen(m, p) } else { p };
+            // Round the bush and along the wall, never through.
+            let p = if nah.was && m.fuhre != Fuhre::Ochse && m.stau <= crate::platz::DURCH {
+                if m.stau == 0 {
+                    m.seite = 0.;
+                }
+                let q = weg.land.aussen(m.ort, p, z, &mut m.seite, m.stau < 15);
+                // Led aside, the trunk turns along first, and the feet do not slide.
+                let q = if q != p && !seitlich && !karre && kind.is_none() && d > 0.3 { weg.schreite(m, q, schritt, &mut wende) } else { q };
+                if weg.karte.frei(q) || !weg.karte.frei(p) { q } else { m.ort }
+            } else {
+                p
+            };
             // Shoved off the line, the straight way may now lead through a wall: look for another. A corner may still be brushed.
             let weiter = [p[0] + (z[0] - p[0]) * 0.4 / d, p[1] + (z[1] - p[1]) * 0.4 / d];
-            if !gesucht && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
+            if !gesucht && m.stau <= crate::platz::DURCH && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
                 m.pfad.clear();
                 return false;
             }
@@ -883,12 +1010,22 @@ impl Welt {
                 m.pfad.clear();
                 return false;
             }
-            // No corner is cut on the steps of the stage, and none with a wall behind it.
-            let kuerzer = |m: &Mensch| m.stau > 25 && weg.karte.linie(m.ort, m.pfad[m.pfad.len() - 2]).is_some();
-            if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || kuerzer(m)) {
+            // No corner is cut on the steps of the stage.
+            let danach = m.pfad.len().checked_sub(2).map(|k| m.pfad[k]);
+            if let Some(n) = danach.filter(|_| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25)) {
+                // The next corner, or a new way if a house stands between.
+                if m.stau > 25 && !weg.karte.sieht(m.ort, n) {
+                    // Not every time: if that is no better one is allowed through after a while, see `aussen`.
+                    if m.stau % 100 == 26 {
+                        m.pfad.clear();
+                        m.rest = -1.;
+                    }
+                    return false;
+                }
                 m.pfad.pop();
-                m.rest = f32::MAX;
-            } else if m.pfad.len() > 1 && m.stau > 60 {
+                // Given up is not got there: patience runs on.
+                m.rest = if m.stau > 25 { abstand(m.ort, n) } else { f32::MAX };
+            } else if m.pfad.len() > 1 && m.stau > if karre { 60 } else { 100 } {
                 // A wagon now stands on the way, or a stall: nobody circles round a corner that is gone.
                 m.pfad.clear();
                 return false;
@@ -896,11 +1033,11 @@ impl Welt {
         }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);
-        if schritt > 0.002 {
+        if schritt > 0.002 || m.pfad.last() == Some(&z) {
             // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
-            let ziel = if schritt > soll * 0.3 { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
+            let ziel = if schritt > soll * 0.3 && !seitlich { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
             let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
-            drehen(&mut m.blick, ziel, dt * if kind.is_some() { 1.6 } else { 7f32.min(bogen.abs() * 7.) });
+            weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
         }
         m.tempo = schritt / dt;
         // One walker leaves next to nothing, a hundred leave a path.
@@ -929,13 +1066,20 @@ impl Welt {
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
+                // Now comes the fence. Older saves think it stands already.
+                if b.fortschritt >= 1. && b.hof_steht == crate::bauen::ALLES {
+                    b.hof_steht = 0;
+                }
                 let weg = b.verbauen();
                 let voll = b.fortschritt >= deckel;
                 let mauer = b.hofmauer() && alt <= HOFMAUER;
+                // From here on its walls stand in the way.
+                let steht = alt <= HOFMAUER && b.fortschritt > HOFMAUER;
                 let (fertig, art, tuer) = (b.fortschritt >= 1., b.art, b.tuer());
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
                 }
+                self.gelaende_neu |= steht;
                 if mauer {
                     self.hof_geaendert();
                 }
@@ -945,6 +1089,7 @@ impl Welt {
                     self.stuempfe_weg();
                 } else if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
+                    self.andere_haelfte(art);
                     self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
@@ -978,8 +1123,9 @@ impl Welt {
             }
             Wirkung::Abtragen(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
-                let stand = b.hofmauer();
+                let (stand, alt) = (b.hofmauer(), b.fortschritt);
                 b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
+                let faellt = alt > HOFMAUER && b.fortschritt <= HOFMAUER;
                 b.ruhe = 0.;
                 let mauer = stand != b.hofmauer();
                 // Two thirds of the wood can be used again.
@@ -998,6 +1144,7 @@ impl Welt {
                 for w in neu {
                     self.buch.rein[w as usize] += 1;
                 }
+                self.gelaende_neu |= faellt;
                 if mauer {
                     self.hof_geaendert();
                 }
@@ -1030,11 +1177,19 @@ impl Welt {
                 }
                 false
             }
-            Wirkung::Baum(_) | Wirkung::Setzling(_) => {
+            Wirkung::Baum(_) | Wirkung::Entasten(..) | Wirkung::Setzling(_) => {
+                let mut fertig = false;
+                if let Wirkung::Entasten(i, bis) = w {
+                    // Somebody else was quicker, or the tree is gone.
+                    let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.liegt()) else { return true };
+                    b.arbeit = (b.arbeit - dt).max(0.01);
+                    let offen = b.muehe() - b.abschnitte().nth(bis as usize).unwrap_or(0.);
+                    fertig = b.arbeit <= offen + 0.02;
+                }
                 if let Some(b) = m.arbeit.and_then(|id| self.bau_mut(id)) {
                     b.ruhe = 0.;
                 }
-                false
+                fertig
             }
             _ => false,
         }
@@ -1073,6 +1228,8 @@ impl Welt {
             }
             Wirkung::Flicken(id) => self.geflickt(id),
             Wirkung::Zerlegen(id, ramme) => return self.zerlegt(id, ramme),
+            Wirkung::Aufraeumen(id) => return self.abgebaut(id),
+            Wirkung::Hof(id, auf) => self.hof_getan(id, auf),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
                     // Where the hands put it, not under the own feet.
@@ -1163,6 +1320,7 @@ impl Welt {
                 if n == 0 {
                     return false;
                 }
+                m.holz = if w == Stamm { b.oberster() } else { 0 };
                 m.traegt = Some((w, n));
                 if m.haltung == Haltung::Kaufen {
                     self.geschichte.marktkauf += 1;
@@ -1174,6 +1332,7 @@ impl Welt {
             Wirkung::Nimm(Stelle::Ding(id), w, n) => {
                 let Some(i) = self.dinge.iter().position(|d| d.id == id && d.ware == w) else { return false };
                 let n = n.min(self.dinge[i].menge);
+                m.holz = self.dinge[i].holz;
                 self.dinge[i].menge -= n;
                 if self.dinge[i].menge == 0 {
                     self.dinge.swap_remove(i);
@@ -1188,11 +1347,18 @@ impl Welt {
                             self.verbrauche(w, n);
                             self.ausschenken(m.haushalt);
                         } else {
-                            self.bau_mut(id).unwrap().lager[w] += n;
+                            let b = self.bau_mut(id).unwrap();
+                            b.lager[w] += n;
+                            if w == Stamm {
+                                b.stapelt(m.holz);
+                            }
                         }
                     }
                     _ => {
                         self.lege_hin(m.ort, w, n);
+                        if w == Stamm {
+                            self.dinge.last_mut().unwrap().holz = m.holz;
+                        }
                         return false;
                     }
                 }
@@ -1209,27 +1375,12 @@ impl Welt {
                     return false;
                 }
                 let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.gefaellt.is_none()) else { return false };
-                b.gefaellt = Some(0.);
+                (b.gefaellt, b.sturz) = (Some(0.), m.blick);
+                b.arbeit = b.muehe();
                 self.stuempfe.push(i as usize);
-                b.sturz = m.blick;
-                let (s, c) = m.blick.sin_cos();
-                let (stamm, ort, holz) = (b.ort, [b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.stamm());
                 self.gelaende_neu = true;
-                if holz > 0 {
-                    let n = holz;
-                    self.mache(Stamm, n);
-                    // On a plot the trunk stays where it is wanted.
-                    let platz = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(stamm, 1.3)).map(|h| (h.id, h.fehlt(Stamm).saturating_sub(self.kommt(h.id, Stamm)).min(n)));
-                    if let Some((id, k)) = platz {
-                        self.bau_mut(id).unwrap().lager[Stamm] += k;
-                    }
-                    let n = n - platz.map_or(0, |p| p.1);
-                    if n > 0 {
-                        self.lege_hin(ort, Stamm, n);
-                        self.dinge.last_mut().unwrap().dreh = m.blick;
-                    }
-                }
             }
+            Wirkung::Entasten(i, _) => return self.entastet(i),
             Wirkung::Rezept(id) => {
                 let Some((_, ein, aus)) = self.bau(id).and_then(|b| b.rezept()) else { return false };
                 let b = self.bau_mut(id).unwrap();
@@ -1258,12 +1409,13 @@ impl Welt {
                 let kalt = self.jahreszeit() == 3 && !self.bau(id).is_some_and(|b| b.loch.contains(&(self.tag() + 1)));
                 let n = if kalt && self.zufall.zahl() < 0.45 { 0 } else { 1 };
                 if let Some(b) = self.bau_mut(id) {
-                    b.geschirr -= 0.01;
+                    b.geschirr -= 0.01 / crate::werk::KORBVOLL as f32;
                     if n > 0 {
-                        self.ertrag(m, id, Fisch, n);
+                        self.in_den_korb(m, id);
                     }
                 }
             }
+            Wirkung::Korb(id, was) => self.korb(m, id, was),
             Wirkung::Eisloch(id, i) => {
                 let tag = self.tag() + 1;
                 if let Some(b) = self.bau_mut(id) {
@@ -1289,7 +1441,7 @@ impl Welt {
                 if let Some(b) = self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && abstand(b.ort, ort) < 1.) {
                     (b.gefaellt, b.wuchs, b.form) = (None, 0.25, form);
                 } else {
-                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: 0.25, gefaellt: None, sturz: 0. });
+                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: 0.25, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
@@ -1303,6 +1455,11 @@ impl Welt {
             Wirkung::Stoss(z) => self.stoss(m, z),
             Wirkung::Beiseite => self.beiseite(m),
             Wirkung::Truhe => self.truhe_auf(m),
+            Wirkung::Schultern => self.schultern(m),
+            Wirkung::Brand(id) => self.angezuendet(m, id),
+            Wirkung::Loeschen(id) => self.geloescht(id),
+            Wirkung::Ausbessern(id, legt) => return self.ausgebessert(m, id, legt),
+            Wirkung::Beule(d) => self.beule(m, d),
             Wirkung::Beutel(id) => self.beutel_auf(id, m.ort),
             Wirkung::Uebung => {
                 m.geuebt = (m.geuebt + 1).min(crate::truppe::GEUEBT);
@@ -1328,6 +1485,24 @@ impl Welt {
             let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, self.stapel(b, w).map_or(b.ort, |s| s.0)));
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau(z));
+        } else if let Stelle::Ding(id) = von
+            && let Some(d) = self.dinge.iter().find(|d| d.id == id && (d.holz > 0 || d.hoch > 0.))
+        {
+            // Beside the log and along it, so that it goes up on the right shoulder. A trestle has feet that stand out.
+            let r = if d.hoch > 0. { 0.62 } else { 0.41 };
+            let neben = |a: f32| [d.ort[0] + r * a.cos(), d.ort[1] - r * a.sin()];
+            let w = [d.dreh, d.dreh + std::f32::consts::PI].into_iter().find(|&a| self.karte.frei(neben(a))).unwrap_or(d.dreh);
+            let o = neben(w);
+            plan.push_back(Tun::Geh(o));
+            plan.push_back(Tun::Schau([o[0] + 2. * w.sin(), o[1] + 2. * w.cos()]));
+        } else if let Stelle::Ding(id) = von
+            && let Some(d) = self.dinge.iter().find(|d| d.id == id && d.ware == Fisch)
+        {
+            // A basket is lifted from before the feet.
+            let vor = |a: f32| [d.ort[0] + 0.48 * a.sin(), d.ort[1] + 0.48 * a.cos()];
+            let w = (0..8).map(|k| d.dreh + k as f32 * std::f32::consts::FRAC_PI_4).find(|&a| self.karte.frei(vor(a))).unwrap_or(d.dreh);
+            plan.push_back(Tun::Geh(vor(w)));
+            plan.push_back(Tun::Schau(d.ort));
         } else {
             // A house may have gone up over it since: from the edge one still reaches it.
             let o = self.legeplatz(ort);
@@ -1336,7 +1511,9 @@ impl Welt {
                 plan.push_back(Tun::Schau(ort));
             }
         }
-        plan.push_back(Tun::Tu(Haltung::Heben, zeit_fuer(w), Wirkung::Nimm(von, w, n)));
+        // From the trestle nobody has to bend down.
+        let hoch = matches!(von, Stelle::Ding(id) if self.dinge.iter().any(|d| d.id == id && d.hoch > 0.));
+        plan.push_back(Tun::Tu(Haltung::Heben, if hoch { 0.6 } else { zeit_fuer(w) }, Wirkung::Nimm(von, w, n)));
     }
     pub(crate) fn bringe(&self, plan: &mut Plan, id: u32, w: Ware, n: u16) {
         let Some(b) = self.bau(id) else { return };
@@ -1414,8 +1591,11 @@ impl Welt {
             Rolle::Fremder => return self.fremder_plan(m),
             Rolle::Dorf => {}
         }
+        if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
+            return p;
+        }
         // The horn: the load down, then off. Supper has to wait.
-        if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
+        if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.im_zug(m) || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
             return p;
         }
         if let Some((w, n)) = m.traegt {
@@ -1464,7 +1644,8 @@ impl Welt {
         if !wache {
             m.posten = None;
         }
-        if wache && (h < 11. || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
+        // An order goes before supper.
+        if wache && (h < 11. || m.marsch || m.ziel.is_some() || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
             return p;
         }
         if self.fruehschicht(m, &mut p) {
@@ -1494,11 +1675,19 @@ impl Welt {
                 return p;
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
-                p.extend(self.abseits(m).map(Tun::Geh));
-                // With a bench near by nobody eats on the ground beside it.
-                if m.fuhre == Fuhre::Hand && self.jahreszeit() != 3 && crate::wetter::nass(self.zeit) < 0.1 && let Some((o, blick)) = self.sitzplatz(m.id, m.ort, 9.) {
-                    p.extend([Tun::Geh(o), Tun::Schau(blick)]);
+                // Whoever would sit down to it takes a bench, if one is near. The others stand.
+                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && crate::wetter::nass(self.zeit) < 0.1 && m.id % 4 != 0;
+                if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
+                    p.extend([Tun::Geh(o), Tun::Schau(blick), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts)]);
+                    p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
+                    p.push_back(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+                    if !m.tagwerk.pause {
+                        p.push_back(Tun::Geh([0, 1].map(|k| o[k] + (blick[k] - o[k]) * 0.2)));
+                        p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
+                    }
+                    return p;
                 }
+                p.extend(self.abseits(m).map(Tun::Geh));
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {
                     p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
@@ -1546,7 +1735,7 @@ impl Welt {
         }
         if self.arbeitszeit() || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
-                if b.betrieb != Betrieb::Steht && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {
+                if b.betrieb != Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {
                     if b.kalt_bis > 0 {
                         self.anlernen(m.id, &b, &mut p);
                     }
@@ -1609,7 +1798,7 @@ impl Welt {
             wunsch.splice(vorn..vorn, [Kohle, Brennholz]);
         }
         let hh = self.haushalt(m.haushalt);
-        if self.dorf().count() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager[Tuch] + kommt(Tuch) == 0 {
+        if self.einwohner() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager[Tuch] + kommt(Tuch) == 0 {
             wunsch.push(Tuch);
         }
         let von = b.tuer();
@@ -1790,7 +1979,7 @@ impl Welt {
                     .land
                     .baeume
                     .iter()
-                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)))
+                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)) && !self.land.am_bach(t.ort, 0.9))
                     .map(|t| t.ort)
                     .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
                 // Nothing to replant: a few tries for an open spot, otherwise there is other work.
@@ -1798,7 +1987,7 @@ impl Welt {
                     (0..12).find_map(|_| {
                         let (w, r) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(2., 30.));
                         let o = [b.revier[0] + r * w.sin(), b.revier[1] + r * w.cos()];
-                        let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.));
+                        let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.)) || self.land.am_bach(o, 0.9) || self.an_der_kapelle(o, 3.);
                         (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some(o)
                     })
                 });
@@ -1810,6 +1999,7 @@ impl Welt {
             Weise::Angeln => {
                 let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
                 let x = ANGLER[i];
+                self.leerer_korb(b, p);
                 p.push_back(Tun::Geh(platz([x, 3.151])));
                 let loch = b.eisloch(i);
                 let eis = self.eis_haelt(loch, 90.);
@@ -1822,7 +2012,7 @@ impl Welt {
                 }
                 p.push_back(Tun::Schau(platz([x, 12.])));
                 let geduld = if eis { WINTERGEDULD } else { 1. };
-                p.push_back(Tun::Tu(Haltung::Angeln, (66. + 14. * self.zufall.zahl()) * zaeh * geduld - 2.5, Wirkung::Nichts));
+                p.push_back(Tun::Tu(Haltung::Angeln, (58. + 14. * self.zufall.zahl()) * zaeh * geduld / crate::werk::KORBVOLL as f32 - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
             Weise::Bruch | Weise::Stollen => {
@@ -1856,9 +2046,10 @@ impl Welt {
         let mut beste = None;
         let mut weit = f32::INFINITY;
         for (i, b) in self.land.baeume.iter().enumerate() {
-            if b.reif() && (b.ort[0] - revier[0]).abs() < crate::bauen::REVIER && abstand(b.ort, revier) < crate::bauen::REVIER {
-                let d = abstand(b.ort, von);
-                if d < weit && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(i as u32) && self.faellbar(b.ort) {
+            if (b.reif() || b.liegt()) && (b.ort[0] - revier[0]).abs() < crate::bauen::REVIER && abstand(b.ort, revier) < crate::bauen::REVIER {
+                // One that lies there already is finished first.
+                let d = abstand(b.ort, von) - if b.liegt() { 100. } else { 0. };
+                if d < weit && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(i as u32) && (b.liegt() || self.faellbar(b.ort)) {
                     beste = Some(i);
                     weit = d;
                 }
@@ -1867,12 +2058,16 @@ impl Welt {
         beste
     }
     fn belegt(&self, baum: u32) -> bool {
-        self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i)) if *i == baum)))
+        self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _)) if *i == baum)))
     }
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
+        if self.flicken(m, p) || self.ausbessern(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
+            return true;
+        }
+        // Before a house goes, its fences and sheds are cleared.
+        if self.bauten.iter().any(|b| b.abriss && b.hof_steht > 0) && self.hof_plan(m, p, None) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
@@ -1931,7 +2126,12 @@ impl Welt {
                 return true;
             }
         }
-        self.notschlag(m, p)
+        self.notschlag(m, p) || self.verwaister_stamm(m, p)
+    }
+    /// A tree that was felled and then left lying: whoever has nothing to do cuts it up.
+    fn verwaister_stamm(&self, m: &Mensch, p: &mut Plan) -> bool {
+        let i = self.stuempfe.iter().copied().filter(|&i| self.land.baeume[i].liegt() && self.land.baeume[i].gefaellt > Some(90.) && !self.belegt(i as u32)).min();
+        i.is_some_and(|i| self.faelle(m, i, 0., p))
     }
     /// The last trunk is gone, a site waits for one, and no woodcutter is there to help:
     /// then somebody takes the old axe and fells a single tree, slowly. No village is ever stuck.
@@ -1941,7 +2141,7 @@ impl Welt {
             return false;
         }
         let axt = |b: &Bau| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht && self.haende(b.id) > 0;
-        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_))))) {
+        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..))))) {
             return false;
         }
         // Boards count as well, as long as a saw waits for the trunk.
@@ -1959,17 +2159,20 @@ impl Welt {
             return true;
         }
         // Garden work in its season.
+        let heim = self.haushalt(m.haushalt).and_then(|h| h.haus);
         if self.garten_plan(m, p) {
             return true;
         }
         // Workshops that wait for something.
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
             let Some((_, ein, aus)) = b.rezept() else { continue };
-            if self.tag() < b.kalt_bis || self.haende(b.id) == 0 || self.saege_wartet(b) || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
+            if !b.heil() || self.tag() < b.kalt_bis || self.haende(b.id) == 0 || self.saege_wartet(b) || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
                 continue;
             }
-            for &(w, n) in ein {
-                if b.lager[w] + self.kommt(b.id, w) < n * 2 + 1 && b.frei() > 4 {
+            // What is on its way takes its place already, and one round of goods must still fit.
+            let platz = b.frei() > self.kommt_alles(b.id) + aus[0].1.max(4);
+            for &(w, n) in ein.iter().filter(|_| platz) {
+                if b.lager[w] + self.kommt(b.id, w) < n * 2 + 1 {
                     if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
                         let k = da.min(w.last());
                         let id = b.id;
@@ -2006,7 +2209,8 @@ impl Welt {
         if let Some((_, s, ort, w, n)) = gut {
             return self.schaffe(m, s, ort, w, n, None, p);
         }
-        false
+        // Fences and the garden bed are for idle hands, one's own yard first.
+        heim.is_some() && self.hof_plan(m, p, heim) || self.hof_plan(m, p, None)
     }
     /// From somewhere to the nearest store.
     pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
@@ -2188,11 +2392,12 @@ impl Welt {
                 .into_iter()
                 .take(if ware.is_some() { 5 } else { 3 })
                 .find(|&q| self.frei_fuer(m.id, q))
-                .map(|q| (o, b, ware, q))
+                // The child stands on that side, and at the corner post it would hang in the cloth.
+                .map(|q| (o, b, ware, q, (q[0] - o[0]) * -v[1] + (q[1] - o[1]) * v[0] < 0.7))
         });
-        let Some((o, b, ware, platz)) = frei else { return false };
+        let Some((o, b, ware, platz, zu_zweit)) = frei else { return false };
         // The little ones come along, by the hand.
-        if m.wer != Wer::Kind && p.is_empty() {
+        if m.wer != Wer::Kind && p.is_empty() && zu_zweit {
             let kind = self
                 .leute
                 .iter()
@@ -2236,12 +2441,7 @@ impl Welt {
         if self.vor_dem_tor(m, p) || self.aufspielen(m, p) {
             return;
         }
-        let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt >= 1.);
-        if self.schankplatz(m, p) {
-            return;
-        }
-        if kalt && self.zufall.zahl() < 0.5 {
-            p.push_back(Tun::Tu(Haltung::Frieren, 14., Wirkung::Nichts));
+        if self.schankplatz(m, p) || self.matt(m, p) {
             return;
         }
         // When the tap runs dry, the news still goes round in the yard.
@@ -2414,6 +2614,9 @@ impl Welt {
             p.push_back(Tun::Tu(if h > 20.6 { Haltung::Liegen } else { Haltung::Essen }, 30., Wirkung::Nichts));
             return;
         }
+        if self.matt(m, p) {
+            return;
+        }
         if self.bahn.is_some() && self.zufall.zahl() < 0.6 && self.schlittern(m, p) {
             return;
         }
@@ -2450,6 +2653,8 @@ impl Welt {
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
+        // Not out onto the lake, whether it is water or ice.
+        let ziel = if self.land.nass(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
         match self.zufall.unter(4) {
@@ -2506,10 +2711,19 @@ impl Welt {
                         || fort && matches!(t, Tun::Tu(_, _, Abtragen(a) | Eisloch(a, _) | Nimm(Stelle::Bau(a), ..)) if *a == id)
                 })
             {
+                let bett = m.drin == Some(id) && m.tot.is_some();
                 if m.drin == Some(id) {
                     m.drin = None;
                 }
                 let mut m = std::mem::take(m);
+                // Carried out before the roof comes down, each to a place of their own.
+                if bett {
+                    let neu = self.fall(&m);
+                    (m.ort, m.blick) = (neu.ursprung, neu.blick);
+                    if let Some(b) = &mut m.bahre {
+                        (b.ursprung, b.blick, b.weg) = (neu.ursprung, neu.blick, neu.weg);
+                    }
+                }
                 self.verwerfen(&mut m);
                 self.leute[i] = m;
             }
@@ -2585,7 +2799,9 @@ impl Welt {
                 break;
             }
             let wohnt = |m: &Mensch| self.bau(self.heim(m.haushalt)).map_or(0., |b| abstand(b.ort, ort));
-            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| wohnt(a).total_cmp(&wohnt(b))).map(|m| m.id);
+            // Whoever keeps a stall today has his hands full until the evening.
+            let am_stand = |m: &Mensch| self.staende.iter().any(|s| s.wer == Some(m.id));
+            let wer = self.dorf().filter(|m| m.frei()).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
             if let Some(m) = wer.and_then(|w| self.leute.iter_mut().find(|m| m.id == w)) {
                 m.arbeit = Some(id);
             }
@@ -2604,9 +2820,9 @@ impl Mensch {
         self.tauglich() && self.arbeit.is_none() && !self.fest && !self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
     }
 
-    /// Seven seconds on the spot, one step from the goal.
+    /// Six seconds on the spot on the last stretch, and two more in which he was allowed to push through.
     pub(crate) fn steckt(&self) -> bool {
-        self.pfad.len() == 1 && self.stau > 70
+        self.pfad.len() == 1 && self.stau > 110
     }
     pub fn tauglich(&self) -> bool {
         self.wer != Wer::Kind && self.tot.is_none() && !self.krank && self.wund == 0 && !self.fort
@@ -2643,6 +2859,8 @@ impl Bahre {
         [self.ursprung[0] - Self::MITTE * self.blick.sin(), self.ursprung[1] - Self::MITTE * self.blick.cos()]
     }
 }
+/// From the feet to the crown of somebody who lies there.
+const LAENGE: f32 = 1.8;
 impl Welt {
     pub(crate) fn fall(&self, m: &Mensch) -> Bahre {
         let mut o = m.drin.and_then(|id| self.bau(id)).map_or(m.ort, |b| b.tuer());
@@ -2651,13 +2869,34 @@ impl Welt {
         {
             o = crate::Land::ort(f)
         }
-        let blick = (0..32)
-            .map(|k| m.blick + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.)
-            .find(|&w| {
-                let z = [o[0] - w.sin() * 1.8, o[1] - w.cos() * 1.8];
-                self.schlagbahn(o, z) && self.karte.frei(z) && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || abstand(n.ort, z) > 0.65)
+        // Head to toe on the grass, never where somebody lies already.
+        let kopf = |o: Ort, w: f32| [o[0] - w.sin() * LAENGE, o[1] - w.cos() * LAENGE];
+        let andere: Vec<(Ort, Ort)> = self
+            .leute
+            .iter()
+            .filter(|n| n.id != m.id && n.tot.is_some() && n.drin.is_none())
+            .map(|n| match &n.bahre {
+                Some(b) if b.ursprung == n.ort => (n.ort, kopf(n.ort, n.blick)),
+                _ => ([n.ort[0] + n.blick.sin() * LAENGE / 2., n.ort[1] + n.blick.cos() * LAENGE / 2.], [n.ort[0] - n.blick.sin() * LAENGE / 2., n.ort[1] - n.blick.cos() * LAENGE / 2.]),
             })
-            .unwrap_or(m.blick);
+            .collect();
+        let allein = |o: Ort, z: Ort| {
+            (0..=4).all(|k| {
+                let p = [0, 1].map(|i| o[i] + (z[i] - o[i]) * k as f32 / 4.);
+                andere.iter().all(|a| crate::ring::zur_strecke(p, a.0, a.1).0 > 0.75)
+            })
+        };
+        let blick = |o: Ort| {
+            (0..32).map(|k| m.blick + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.).find(|&w| {
+                let z = kopf(o, w);
+                self.schlagbahn(o, z) && self.karte.frei(z) && allein(o, z) && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || n.tot.is_some() || abstand(n.ort, z) > 0.65)
+            })
+        };
+        let (o, blick) = std::iter::once(o)
+            .chain((1..=8).flat_map(|r| (0..4 * r).map(move |k| (r as f32 * 0.8, k as f32 / (4 * r) as f32 * std::f32::consts::TAU))).map(|(r, w)| [o[0] + r * w.sin(), o[1] + r * w.cos()]))
+            .filter(|&p| p == o || self.karte.gut(p) && self.schlagbahn(o, p))
+            .find_map(|p| Some((p, blick(p)?)))
+            .unwrap_or((o, m.blick));
         let grab = if m.rolle == Rolle::Dorf {
             self.grabplatz().unwrap_or_else(|| self.reihengrab(self.graeber.len() as u32))
         } else {
@@ -2674,12 +2913,15 @@ impl Welt {
         let gut = |o: &Ort| {
             let (s, c) = self.bauten[0].dreh.sin_cos();
             let p = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
-            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p))
+            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p) && !self.an_der_kapelle(p, 0.5))
                 && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p(0., 0.8)) < 1.6)
                 && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
                 && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)
         };
-        (0..90).map(|k| self.reihengrab(k)).find(gut)
+        let alle = || (0..90).map(|k| self.reihengrab(k)).filter(gut);
+        // The bushes are left alone as long as there is room beside them.
+        let (s, c) = self.bauten[0].dreh.sin_cos();
+        alle().find(|o| !self.land.busch_nah([o[0] + 0.8 * s, o[1] + 0.8 * c], 1.2)).or_else(|| alle().next())
     }
     /// Carried by somebody who is no longer there: down it goes.
     pub(crate) fn bestatten(&mut self, m: &mut Mensch) {

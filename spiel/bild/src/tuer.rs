@@ -28,6 +28,13 @@ fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
     fuss.y = h.lage.origin.y - 0.04;
     Some([fuss, h.lage * Vector3::new(x, p[1], p[2] + 0.3), h.lage * Vector3::new(x, p[1], p[2] - 0.75)])
 }
+/// The slope over the steps from the sill to the street, for what is carried over them.
+pub fn rampe(h: &Haus, ort: regeln::Ort) -> Option<f32> {
+    let (p, _, _) = h.plan.bau.blatt?;
+    let o = h.lage.affine_inverse() * Vector3::new(ort[0], 0., ort[1]);
+    let fuss = h.plan.bau.treppe.map_or(p[2] + 0.9, |t| t[1] + t[2] * 0.277 + 0.14);
+    ((o.x - h.plan.bau.tuer[0]).abs() < 1.2 && (p[2] - 3.5..fuss).contains(&o.z)).then(|| h.lage.origin.y + p[1] * ((fuss - o.z) / (fuss - p[2] - 0.3)).clamp(0., 1.))
+}
 /// The handle of the nearest door.
 pub fn klinke(haeuser: &crate::haeuser::Haeuser, ort: regeln::Ort) -> Option<Vector3> {
     let griffe = haeuser.alle.values().filter_map(|h| h.plan.bau.blatt.map(|(p, breit, hoch)| h.lage * Vector3::new(p[0] + breit * 0.5 - 0.12, p[1] + hoch * 0.5, p[2] + 0.14)));

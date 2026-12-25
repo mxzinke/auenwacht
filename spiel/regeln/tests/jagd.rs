@@ -1,513 +1,130 @@
-//! What the hunt with thrown orders has found (tests/hilfe/jagd.rs), each fault as small as it gets.
-use regeln::{abbruch::BEDENKZEIT, leute::Tun, welt::Stelle, *};
+//! A thief, a dog, two lanterns: from the first bark to the broom.
+use regeln::leute::{Haltung, Rolle, Tun};
+use regeln::welt::Was;
+use regeln::*;
 
-fn lauf(w: &mut Welt, sekunden: f64) {
-    let bis = w.zeit + sekunden;
-    while w.zeit < bis {
+#[derive(Debug, Default, Clone)]
+struct Jagd {
+    versteckt: bool,
+    gestellt: bool,
+    entwischt: bool,
+    gestohlen: u16,
+    fegt: bool,
+    /// Seconds from the bark to the news how it ended, and until he is out of the valley.
+    ausgang: f32,
+    fort: f32,
+}
+/// 0 lets it run, 1 shouts at the bark, 2 sends two guards quietly.
+fn jage(saat: u64, wachen: usize, befehl: u8) -> Jagd {
+    let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = true;
+    let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
+    w.bau_mut(lager).unwrap().lager[Ware::Wein] = 12;
+    w.buch.rein[Ware::Wein as usize] += 12;
+    if wachen > 0 {
+        let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
+        w.bau_mut(t).unwrap().lager[Ware::Waffen] = wachen as u16;
+        w.buch.rein[Ware::Waffen as usize] += wachen as i64;
+        let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(wachen).collect();
+        w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));
+    }
+    while w.stunde() < 22.5 {
         w.schritt();
     }
-}
-/// A free place for this near the square.
-fn platz(w: &Welt, art: Art) -> Ort {
-    let o = (0..900).map(|i| (14. + (i as f32).sqrt() * 1.5, i as f32 * 2.399)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
-    o.into_iter().find(|&o| w.pruefe(art, o, 0.).is_ok()).unwrap()
-}
-fn nennt(m: &Mensch, id: u32) -> bool {
-    use leute::Wirkung::*;
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Abtragen(b) | Bauen(b) | Rein(b) | Gib(Stelle::Bau(b), ..) | Nimm(Stelle::Bau(b), ..)) if *b == id))
-}
-
-#[test]
-fn ein_haus_das_weg_ist_nennt_niemand_mehr() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    w.zeit = 9. * 45.;
-    let haus = w.stelle_hin(Art::Wohnhaus, platz(&w, Art::Wohnhaus), 0.);
-    w.befehl(Befehl::Zuerst(haus)).unwrap();
-    w.befehl(Befehl::Abriss(haus)).unwrap();
-    let mut half = 0;
-    while w.bau(haus).is_some() {
-        half = half.max(w.leute.iter().filter(|m| nennt(m, haus)).count());
-        assert!(w.zeit < 3. * TAG as f64, "it never comes down");
+    let start = w.versteck();
+    w.vorhaben = Some(nacht::Vorhaben { start, koepfe: 0, frueh: false });
+    while w.vorhaben.is_some() {
         w.schritt();
     }
-    assert!(half > 1, "only {half} ever at work there");
-    assert!(!w.leute.iter().any(|m| nennt(m, haus)));
-    assert_eq!(w.zuerst, None);
-    w.bilanz().unwrap();
-}
-
-#[test]
-fn ein_anbau_bleibt_nicht_ohne_sein_haus() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    let hof = w.stelle_hin(Art::Bauernhof, platz(&w, Art::Bauernhof), 0.);
-    let (ort, dreh) = w.anbauplaetze(Art::Acker)[0];
-    let feld = w.stelle_hin(Art::Acker, ort, dreh);
-    assert_eq!(w.bau(feld).unwrap().an, Some(hof));
-    w.befehl(Befehl::Abriss(hof)).unwrap();
-    lauf(&mut w, BEDENKZEIT + 1.);
-    assert!(w.bau(feld).unwrap().abriss);
-    // Nothing new leans on what goes, and the field alone cannot be kept.
-    assert!(!w.anbauplaetze(Art::Acker).iter().any(|p| w.pruefe(Art::Acker, p.0, p.1) == Ok(Some(hof))));
-    assert!(w.pruefe(Art::Weide, ort, dreh) != Ok(Some(hof)));
-    w.befehl(Befehl::Abriss(feld)).unwrap();
-    assert!(!w.bau(feld).unwrap().abriss && !w.bau(hof).unwrap().abriss, "house and field stay together");
-}
-
-#[test]
-fn nie_mehr_haende_als_plaetze() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    let turm = w.stelle_hin(Art::Wachturm, [21., 21.], 0.);
-    let voll = Art::Wachturm.plan().haende as usize;
-    let leute: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).collect();
-    let setze = |w: &mut Welt, m: u32| w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(turm) });
-    assert!(leute.len() > voll);
-    for &m in &leute[..voll] {
-        setze(&mut w, m).unwrap();
-    }
-    w.befehl(Befehl::Abriss(turm)).unwrap();
-    lauf(&mut w, BEDENKZEIT + 1.);
-    for &m in &leute[voll..] {
-        setze(&mut w, m).unwrap_err();
-    }
-    w.befehl(Befehl::Abriss(turm)).unwrap();
-    assert_eq!(w.haende(turm), voll);
-}
-
-#[test]
-fn spielende_bleiben_vor_dem_haus_und_am_ufer() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.zeit = 9. * 45.;
-    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
-    lauf(&mut w, 1.);
-    let ufer = (0..4000).map(|i| ((i as f32).sqrt() * 1.6, i as f32 * 2.399)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
-    let see = ufer.into_iter().find(|&o| w.land.nass(o) && (0..12).any(|k| w.karte_frei([o[0] + 5. * (k as f32 * 0.52).sin(), o[1] + 5. * (k as f32 * 0.52).cos()]))).unwrap();
-    for ziel in [w.bau(haus).unwrap().ort, see] {
-        let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
-        let hier = w.leute[i].ort;
-        w.leute[i].drin = None;
-        w.leute[i].pfad.clear();
-        w.leute[i].plan = [Tun::Geh(ziel), Tun::Renn(hier), Tun::Tu(Haltung::Spielen, 2., leute::Wirkung::Nichts)].into();
-        let mut nah = f32::MAX;
-        for _ in 0..3000 {
-            w.schritt();
-            let m = &w.leute[i];
-            nah = nah.min(abstand(m.ort, ziel));
-            assert!(!w.bau(haus).unwrap().drin(m.ort, -0.6), "through the house at {:?}", m.ort);
-            // A field at the bank may have a wet edge.
-            assert!(w.land.y(m.ort) > -0.15, "in the lake at {:?}", m.ort);
-            if !matches!(m.plan.front(), Some(Tun::Geh(_))) {
-                break;
+    let b = w.banden.last().unwrap().clone();
+    let id = w.leute.iter().find(|m| m.rolle == Rolle::Raeuber(b.id)).unwrap().id;
+    let mut j = Jagd::default();
+    let (mut bellt, mut neu) = (None, w.gemeldet);
+    for _ in 0..3500 {
+        w.schritt();
+        for m in w.meldungen.iter().rev().take((w.gemeldet - neu) as usize).cloned().collect::<Vec<_>>() {
+            let seit = bellt.map_or(0., |b| (m.zeit - b) as f32);
+            match m.was {
+                Was::Schleicher => bellt = Some(m.zeit),
+                Was::Erwischt(..) => (j.gestellt, j.ausgang) = (true, seit),
+                Was::Entwischt(_) => (j.entwischt, j.ausgang) = (true, seit),
+                Was::Diebstahl(_, n) => (j.gestohlen, j.ausgang) = (n, seit),
+                _ => {}
             }
         }
-        assert!(nah < 9., "never got near, {nah} m");
-    }
-}
-
-#[test]
-fn ein_steg_wird_vom_ufer_aus_gebaut() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    w.zeit = 6. * 45.;
-    let (ort, dreh) = (0..4000)
-        .map(|i| ((i as f32).sqrt() * 1.2, i as f32 * 2.399))
-        .find_map(|(r, a)| {
-            let o = [r * a.sin(), r * a.cos()];
-            w.pruefe(Art::Uferhaus, o, 0.).is_ok().then_some((o, 0.))
-        })
-        .unwrap();
-    w.stelle_hin(Art::Uferhaus, ort, dreh);
-    let (ort, dreh) = w.anbauplaetze(Art::Fischer)[0];
-    w.befehl(Befehl::Bau { art: Art::Fischer, ort, dreh }).unwrap();
-    let steg = w.bauten.last().unwrap().id;
-    let mut da = 0;
-    while !w.bau(steg).unwrap().fertig() {
-        assert!(w.zeit < 3. * TAG as f64, "never finished");
-        w.schritt();
-        for m in w.leute.iter().filter(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, leute::Wirkung::Bauen(b))) if *b == steg)) {
-            da += 1;
-            assert!(!w.land.nass(m.ort), "hammers in the lake at {:?}", m.ort);
+        let frisch = std::mem::replace(&mut neu, w.gemeldet) != w.gemeldet;
+        if bellt.is_some() && frisch && befehl > 0 && !j.gestellt && !j.entwischt && j.gestohlen == 0 {
+            _ = w.befehl(if befehl == 1 { Befehl::Haltet(id) } else { Befehl::Stellen(id) });
         }
-    }
-    assert!(da > 0);
-}
-
-#[test]
-fn niemand_geht_durch_die_neue_mauer() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.zeit = 9. * 45.;
-    lauf(&mut w, 1.);
-    // Twelve metres of free ground, a way across, and a piece of wall in the middle of it.
-    let (a, b, m) = (0..4000)
-        .map(|i| (18. + (i as f32).sqrt(), i as f32 * 2.399))
-        .map(|(r, v)| [r * v.sin(), r * v.cos()])
-        .map(|[x, y]| ([x, y - 6.], [x, y + 6.], [x, y]))
-        .find(|&(a, _, _)| (0..=24).all(|k| (-8..=8).all(|q| w.karte_frei([a[0] + q as f32 * 0.5, a[1] + k as f32 * 0.5]))))
-        .unwrap();
-    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
-    (w.leute[i].drin, w.leute[i].ort) = (None, a);
-    w.leute[i].pfad.clear();
-    w.leute[i].plan = [Tun::Geh(b), Tun::Tu(Haltung::Stehen, 2., leute::Wirkung::Nichts)].into();
-    lauf(&mut w, 1.);
-    assert!(!w.leute[i].pfad.is_empty());
-    let wand = w.stelle_hin(Art::Mauer, m, 0.);
-    for _ in 0..600 {
-        w.schritt();
-        let p = w.leute[i].ort;
-        assert!(!w.bau(wand).unwrap().drin(p, -0.1), "through the wall at {p:?}");
-        if !matches!(w.leute[i].plan.front(), Some(Tun::Geh(_))) {
+        let Some(m) = w.wer(id) else {
+            j.fort = bellt.map_or(0., |b| (w.zeit - b) as f32);
             break;
+        };
+        if std::env::var("LAUT").is_ok() && w.zeit as f32 % 2. < 0.1 {
+            println!("{saat} {:.0} {:?} {:?} {:?} {:?}", bellt.map_or(-1., |b| w.zeit - b), m.ort, m.haltung, m.traegt, m.plan.iter().take(3).collect::<Vec<_>>());
         }
+        j.versteckt |= w.versteckt(m);
+        j.fegt |= m.haltung == Haltung::Fegen;
     }
-    assert!(abstand(w.leute[i].ort, b) < 1.5, "never arrived");
+    assert!(w.wer(id).is_none(), "Saat {saat}: er ist noch da");
+    for _ in 0..200 {
+        w.schritt();
+    }
+    assert!(w.dorf().all(|m| m.ziel.is_none()), "Saat {saat}: sie suchen noch immer");
+    w.bilanz().unwrap();
+    j
 }
-
 #[test]
-fn auf_geebnetem_grund_geht_es_nach_dem_laden_gleich_weiter() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    w.zeit = 9. * 45.;
-    lauf(&mut w, 1.);
-    // The steepest ground a square may stand on.
-    let steil = |w: &Welt, o: Ort| {
-        let y = [[-9., -9.], [9., -9.], [-9., 9.], [9., 9.]].map(|d: Ort| w.land.y([o[0] + d[0], o[1] + d[1]]));
-        y.iter().fold(f32::MIN, |a, &b| a.max(b)) - y.iter().fold(f32::MAX, |a, &b| a.min(b))
+fn der_dieb_wird_gejagt() {
+    let zahl = |wachen, befehl| {
+        let v: Vec<Jagd> = (0..12).map(|s| jage(s, wachen, befehl)).collect();
+        let n = |f: fn(&Jagd) -> bool| v.iter().filter(|j| f(j)).count();
+        let mut t: Vec<f32> = v.iter().map(|j| j.fort).collect();
+        t.sort_by(f32::total_cmp);
+        println!("{wachen} Wachen, Befehl {befehl}: versteckt {}, gestellt {}, leer entwischt {}, mit Beute {}, fegt {}; fort nach {:.0} / {:.0} / {:.0} s", n(|j| j.versteckt), n(|j| j.gestellt), n(|j| j.entwischt), n(|j| j.gestohlen > 0), n(|j| j.fegt), t[0], t[6], t[11]);
+        // Every hunt has one end and the village is told of it.
+        assert!(v.iter().all(|j| (j.gestellt as u8 + j.entwischt as u8 + (j.gestohlen > 0) as u8) == 1), "{v:?}");
+        assert!(t[11] < 150., "er braucht zu lange: {t:?}");
+        v
     };
-    let ort = (0..2000)
-        .map(|i| (14. + (i as f32).sqrt() * 1.5, i as f32 * 2.399))
-        .map(|(r, a)| [r * a.sin(), r * a.cos()])
-        .filter(|&o| w.bauten.iter().all(|b| abstand(b.ort, o) > 32.) && steil(&w, o) < 5.)
-        .filter(|&o| (-6..=6).all(|i| (-6..=6).all(|k| w.karte_frei([o[0] + 2. * i as f32, o[1] + 2. * k as f32]))))
-        .max_by(|a, b| steil(&w, *a).total_cmp(&steil(&w, *b)))
-        .unwrap();
-    w.stelle_hin(Art::Marktplatz, ort, 0.);
-    // Everybody crosses it.
-    for i in 0..w.leute.len() {
-        let v = i as f32;
-        w.leute[i].drin = None;
-        w.leute[i].pfad.clear();
-        w.leute[i].ort = [ort[0] - 8. + v, ort[1] - 10.];
-        w.leute[i].plan = [Tun::Geh([ort[0] - 8. + v, ort[1] - 9.]), Tun::Geh([ort[0] - 8. + v, ort[1] + 9.])].into();
-    }
-    lauf(&mut w, 1.);
-    let mut v = Welt::laden(&w.speichern()).unwrap();
-    for _ in 0..900 {
-        w.schritt();
-        v.schritt();
-        for (a, b) in w.leute.iter().zip(&v.leute) {
-            assert_eq!((a.ort, a.haltung), (b.ort, b.haltung), "{}", a.name);
-        }
-    }
+    let ohne = zahl(0, 0);
+    assert!(ohne.iter().all(|j| !j.gestellt) && ohne.iter().filter(|j| j.gestohlen > 0).count() >= 8);
+    let rufen = zahl(0, 1);
+    assert!(rufen.iter().all(|j| j.gestohlen == 0), "wer ruft, behält seine Ware");
+    let von_selbst = zahl(4, 0);
+    let geschickt = zahl(4, 2);
+    let n = |v: &[Jagd]| v.iter().filter(|j| j.gestellt).count();
+    assert!(n(&von_selbst) >= 2 && n(&geschickt) >= n(&von_selbst) && n(&geschickt) < 12);
+    assert!(von_selbst.iter().chain(&geschickt).any(|j| j.versteckt));
+    assert!(geschickt.iter().all(|j| !j.gestellt || j.fegt), "ohne Besen kommt keiner davon");
 }
-
-/// A crowd in the narrow place beside a wall: everybody gets past, nobody through it.
 #[test]
-fn im_gedraenge_geht_niemand_durch_die_wand() {
-    let mut w = Welt::neu(1);
+fn erst_der_dieb_dann_die_suppe() {
+    let mut w = Welt::neu(3);
     w.ohne_vorfaelle = true;
-    w.zeit = 9. * 45.;
-    lauf(&mut w, 1.);
-    let m = (0..4000)
-        .map(|i| (18. + (i as f32).sqrt(), i as f32 * 2.399))
-        .map(|(r, v)| [r * v.sin(), r * v.cos()])
-        .find(|&[x, y]| (-14..=14).all(|k| (-14..=14).all(|q| w.karte_frei([x + q as f32 * 0.5, y + k as f32 * 0.5]))))
-        .unwrap();
-    let mauern: Vec<u32> = [-5., 0., 5.].map(|x| w.stelle_hin(Art::Mauer, [m[0] + x, m[1]], 0.)).to_vec();
-    w.nach_dem_laden();
-    let ids: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(16).collect();
-    // Half of them this way, half that way, all round the same end of the wall.
-    for (k, &i) in ids.iter().enumerate() {
-        let s = if k % 2 == 0 { 1. } else { -1. };
-        let x = |k: usize| m[0] + 2. + (k / 2 % 4) as f32;
-        let y = |s: f32| m[1] + s * (1.6 + (k / 8) as f32);
-        let p = &mut w.leute[i];
-        (p.drin, p.ort) = (None, [x(k), y(s)]);
-        p.pfad.clear();
-        p.plan = [Tun::Geh([x(k + 2), y(-s)]), Tun::Geh([x(k), y(s)]), Tun::Geh([x(k + 4), y(-s)]), Tun::Tu(Haltung::Stehen, 500., leute::Wirkung::Nichts)].into();
-    }
-    for _ in 0..1500 {
-        w.schritt();
-        for &i in &ids {
-            let p = &w.leute[i];
-            assert!(p.drin.is_some() || !mauern.iter().any(|&b| w.bau(b).unwrap().drin(p.ort, -0.25)), "{} through the wall at {:?}", p.name, p.ort);
-        }
-    }
-    let da = ids.iter().filter(|&&i| w.leute[i].plan.len() == 1).count();
-    assert!(da > ids.len() / 2, "only {da} of {} got past", ids.len());
-}
-
-#[test]
-fn was_an_einem_verschwundenen_haus_lehnt_laesst_sich_nicht_behalten() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    let hof = w.stelle_hin(Art::Bauernhof, platz(&w, Art::Bauernhof), 0.);
-    let (ort, dreh) = w.anbauplaetze(Art::Acker)[0];
-    let feld = w.stelle_hin(Art::Acker, ort, dreh);
-    w.befehl(Befehl::Abriss(hof)).unwrap();
-    lauf(&mut w, BEDENKZEIT + 1.);
-    // The house is down first, on the field there is still something to clear.
-    let b = w.bau_mut(hof).unwrap();
-    (b.fortschritt, b.verbaut) = (0., Vorrat::default());
-    lauf(&mut w, 2.);
-    assert!(w.bau(hof).is_none());
-    w.befehl(Befehl::Abriss(feld)).unwrap_err();
-    assert!(w.bau(feld).unwrap().abriss);
-}
-
-/// Close to walls the way is short and full of corners: whoever sets out there arrives.
-#[test]
-fn am_brunnen_kommt_jeder_an() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.zeit = 9. * 45.;
-    lauf(&mut w, 1.);
-    let i = haende(&w);
-    // Nobody else at the well to take the place.
-    for (k, m) in w.leute.iter_mut().enumerate().filter(|(k, m)| *k != i && m.id != 0) {
-        (m.drin, m.ort) = (None, [30. + k as f32, 30.]);
-        m.pfad.clear();
-        m.plan = [Tun::Tu(Haltung::Stehen, 5000., leute::Wirkung::Nichts)].into();
-    }
-    let um = |r: f32, k: usize| [hof::PLATZ[0] + r * (k as f32 * 0.785).sin(), hof::PLATZ[1] + r * (k as f32 * 0.785).cos()];
-    for k in 0..8 {
-        for n in 0..8 {
-            let m = &mut w.leute[i];
-            (m.drin, m.ort, m.traegt, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), None, n as f32);
-            m.pfad.clear();
-            m.plan = [Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into();
-            let da = (0..120).any(|_| {
-                w.schritt();
-                abstand(w.leute[i].ort, um(1.53, k)) < 0.05
-            });
-            assert!(da, "from {n} to {k} stands at {:?}", w.leute[i].ort);
-        }
-    }
-}
-
-/// A robber falls beside a wall, his purse behind it: by day somebody still picks it up.
-#[test]
-fn kein_beutel_bleibt_unter_der_mauer() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.zeit = 7. * 45.;
-    lauf(&mut w, 1.);
-    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
-    let b = w.bau(haus).unwrap();
-    let ort = b.welt([0., b.mass()[1] / 2. - 0.6]);
-    w.beutel.push(truppe::Beutel { id: 1_000_000, ort, taler: 4 });
-    let vorher = w.taler;
-    lauf(&mut w, 0.4 * TAG as f64);
-    assert!(w.beutel.is_empty());
-    assert!(w.taler >= vorher + 4);
-}
-
-/// Somebody wanted to go where a wall is, stood on the nearest free spot already and marked time there for ever.
-#[test]
-fn wer_schon_da_ist_tritt_nicht_auf_der_stelle() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.zeit = 9. * 45.;
-    lauf(&mut w, 1.);
-    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
-    let ziel = w.bau(haus).unwrap().welt([0., 1.]);
-    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
-    let geht = |w: &mut Welt| {
-        let m = &mut w.leute[i];
-        (m.drin, m.traegt) = (None, None);
-        m.pfad.clear();
-        m.plan = [Tun::Geh(ziel)].into();
-    };
-    w.leute[i].ort = w.bau(haus).unwrap().welt([0., 9.]);
-    geht(&mut w);
-    lauf(&mut w, 0.2);
-    while matches!(w.leute[i].plan.front(), Some(Tun::Geh(z)) if *z == ziel) {
+    let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(4).collect();
+    w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));
+    while w.stunde() < 22.9 {
         w.schritt();
     }
-    geht(&mut w);
-    w.schritt();
-    assert_eq!(w.leute[i].haltung, Haltung::Stehen);
-    assert!(!w.leute[i].plan.is_empty());
-}
-
-/// A maypole went up behind the counter: the seller could no longer get to the stall, never packed it up and did nothing else.
-#[test]
-fn ein_zugestellter_stand_wird_trotzdem_abgebaut() {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.zeit = 16.6 * 45.;
-    lauf(&mut w, 1.);
-    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
-    let b = w.bau(haus).unwrap();
-    let (platz, blick) = (b.welt([0., b.mass()[1] / 2. - 0.9]), b.welt([0., 9.]));
-    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
-    w.staende.push(markt::Stand { ware: Ware::Brot, platz, blick, wer: Some(w.leute[i].id), da: true });
-    lauf(&mut w, 3. * 45.);
-    assert!(!w.staende.iter().any(|s| s.da), "{:?} {:?}", w.leute[i].ort, w.leute[i].plan);
-}
-
-fn haende(w: &Welt) -> usize {
-    w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap()
-}
-fn morgens(stunde: f64) -> Welt {
-    let mut w = Welt::neu(1);
-    w.ohne_vorfaelle = true;
-    w.offen = 10;
-    w.zeit = stunde * 45.;
-    lauf(&mut w, 1.);
-    w
-}
-fn liegt(w: &mut Welt, ort: Ort, ware: Ware, menge: u16) -> u32 {
-    let id = 2_000_000 + w.dinge.len() as u32;
-    w.buch.rein[ware as usize] += menge as i64;
-    w.dinge.push(Ding { id, ort, dreh: 0., ware, menge, seit: w.zeit, verplant: 0 });
-    id
-}
-
-#[test]
-fn wessen_baum_weg_ist_der_geht_nicht_mehr_hin() {
-    let mut w = morgens(9.);
-    let ort = platz(&w, Art::Wohnhaus);
-    w.stelle_hin(Art::Wohnhaus, ort, 0.);
-    let mut baum = w.land.baeume[0].clone();
-    baum.ort = ort;
-    w.land.baeume.push(baum);
-    let i = haende(&w);
-    w.leute[i].plan = [Tun::Geh(ort), Tun::Tu(Haltung::Faellen, 9., leute::Wirkung::Baum(w.land.baeume.len() as u32 - 1))].into();
-    let w = Welt::laden(&w.speichern()).unwrap();
-    assert!(!w.leute[i].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Baum(k)) if *k as usize >= w.land.baeume.len())), "{:?}", w.leute[i].plan);
-}
-
-/// Saved between the order and the next step: loaded, everybody goes round the new house just the same.
-#[test]
-fn gespeichert_vor_dem_naechsten_schritt_geht_es_genauso_weiter() {
-    let mut w = morgens(9.);
-    let ort = platz(&w, Art::Wohnhaus);
-    let i = haende(&w);
-    (w.leute[i].drin, w.leute[i].ort) = (None, [ort[0] - 9., ort[1]]);
-    w.leute[i].pfad.clear();
-    w.leute[i].plan = [Tun::Geh([ort[0] + 9., ort[1]])].into();
-    lauf(&mut w, 0.5);
-    w.stelle_hin(Art::Wohnhaus, ort, 0.);
-    let mut neu = Welt::laden(&w.speichern()).unwrap();
-    w.schritt();
-    neu.schritt();
-    assert_eq!(w.leute[i].pfad, neu.leute[i].pfad);
-}
-
-#[test]
-fn was_unter_einem_neuen_haus_liegt_wird_vom_rand_geholt() {
-    let mut w = morgens(7.);
-    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
-    let ort = w.bau(haus).unwrap().welt([0.5, 1.]);
-    let id = liegt(&mut w, ort, Ware::Kohl, 4);
-    let mut drin = 0;
-    while w.dinge.iter().any(|d| d.id == id) && w.stunde() < 20. {
-        w.schritt();
-        drin += w.leute.iter().filter(|m| m.drin.is_none() && m.hoch <= 0. && w.bau(haus).unwrap().drin(m.ort, -1.)).count();
+    // Late home, and supper still to come.
+    let mut v = serde_json::from_str::<serde_json::Value>(&w.speichern()).unwrap();
+    for m in v["leute"].as_array_mut().unwrap().iter_mut().filter(|m| ids.contains(&(m["id"].as_u64().unwrap() as u32))) {
+        m["tagwerk"]["abend"] = false.into();
+        (m["drin"], m["haltung"], m["plan"]) = (serde_json::Value::Null, "Stehen".into(), serde_json::json!([]));
     }
-    assert!(!w.dinge.iter().any(|d| d.id == id), "nobody fetches it");
-    assert_eq!(drin, 0);
-}
-
-#[test]
-fn niemand_legt_etwas_ins_wasser() {
-    let mut w = morgens(9.);
-    let i = haende(&w);
-    let nass = (0..9000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&o| w.land.nass(o)).unwrap();
-    w.buch.rein[Ware::Fisch as usize] += 2;
-    let m = &mut w.leute[i];
-    (m.drin, m.ort, m.traegt) = (None, nass, Some((Ware::Fisch, 2)));
-    m.pfad.clear();
-    m.plan = [Tun::Tu(Haltung::Ablegen, 0.1, leute::Wirkung::Gib(Stelle::Ding(0), Ware::Fisch, 2))].into();
-    lauf(&mut w, 1.);
-    let d = w.dinge.iter().find(|d| d.ware == Ware::Fisch).unwrap();
-    assert!(!w.land.nass(d.ort) && abstand(d.ort, nass) < 20.);
-}
-
-/// The goods on a stage do not hang over the lake once it is torn down.
-#[test]
-fn vom_abgerissenen_steg_liegt_nichts_im_wasser() {
-    let mut w = morgens(9.);
-    w.stelle_hin(Art::Uferhaus, platz(&w, Art::Uferhaus), 0.);
-    let (ort, dreh) = w.anbauplaetze(Art::Fischer)[0];
-    let steg = w.stelle_hin(Art::Fischer, ort, dreh);
-    lauf(&mut w, 1.);
-    let o = (0..40).map(|k| w.bau(steg).unwrap().welt([0., 3. - k as f32 * 0.15])).find(|&o| w.land.nass(o)).unwrap();
-    let id = liegt(&mut w, o, Ware::Fisch, 1);
-    w.dinge.last_mut().unwrap().verplant = 1;
-    w.befehl(Befehl::Abriss(steg)).unwrap();
-    lauf(&mut w, BEDENKZEIT + 1.);
-    let b = w.bau_mut(steg).unwrap();
-    (b.fortschritt, b.verbaut) = (0., Vorrat::default());
-    lauf(&mut w, 2.);
-    assert!(w.bau(steg).is_none());
-    let d = w.dinge.iter().find(|d| d.id == id).unwrap();
-    assert!(!w.land.nass(d.ort), "{:?}", d.ort);
-}
-
-/// A sapling in the robbers' camp went when the save was loaded, and stood when it was not.
-#[test]
-fn was_nicht_stehen_darf_spriesst_nicht() {
-    let mut w = morgens(23.8);
-    let lager = w.land.gebiete.iter().find_map(|g| g.lager).unwrap();
-    let mut baum = w.land.baeume[0].clone();
-    (baum.ort, baum.gefaellt) = ([lager[0] + 1., lager[1]], Some(6. * TAG));
-    w.land.baeume.push(baum);
-    lauf(&mut w, 0.4 * 45.);
-    assert!(w.tag() == 1);
-    assert_eq!(w.land.baeume.len(), Welt::laden(&w.speichern()).unwrap().land.baeume.len());
-}
-
-/// Planning the main street takes many times longer than a step may: the order only starts it, a branch comes with every step.
-#[test]
-fn ein_strassenbefehl_plant_nicht_alles_auf_einmal() {
-    let mut w = morgens(9.);
-    w.offen = wunsch::REIHE.len() - 1;
-    let alt = w.hauptstrasse().to_vec();
-    w.stelle_hin(Art::Marktplatz, platz(&w, Art::Marktplatz), 0.);
-    w.befehl(Befehl::Strasse { zuege: alt[..1].to_vec(), decke: Decke::Kies }).unwrap();
-    assert_eq!(w.hauptstrasse(), &alt[..]);
-    let mut neu = Welt::laden(&w.speichern()).unwrap();
-    (0..5).for_each(|_| (w.schritt(), neu.schritt()).0);
-    assert_ne!(w.hauptstrasse(), &alt[..]);
-    assert_eq!(w.hauptstrasse(), neu.hauptstrasse());
-}
-
-/// At the evening bell half the village planned in one and the same step, and that one took ten times as long as the others.
-#[test]
-fn nicht_alle_ueberlegen_im_selben_schritt() {
-    let mut w = morgens(10.);
-    let ids: Vec<u32> = w.leute.iter().filter(|m| m.id != 0 && m.rolle == leute::Rolle::Dorf && m.hand.is_none()).map(|m| m.id).collect();
-    assert!(ids.len() > 20);
-    w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| m.plan.clear());
-    let plant = |w: &Welt| w.leute.iter().filter(|m| ids.contains(&m.id) && !m.plan.is_empty()).count();
-    w.schritt();
-    assert!((1..=12).contains(&plant(&w)), "{} at once", plant(&w));
-    lauf(&mut w, 1.);
-    assert!(plant(&w) + 2 > ids.len(), "only {} of {}", plant(&w), ids.len());
-}
-
-/// A wall goes up where somebody is having a rest: they step aside and do not stand in it.
-#[test]
-fn niemand_bleibt_in_der_neuen_mauer_stehen() {
-    let mut w = morgens(9.);
-    let ort = platz(&w, Art::Wohnhaus);
-    let i = haende(&w);
-    let m = &mut w.leute[i];
-    (m.drin, m.ort) = (None, [ort[0] + 1., ort[1]]);
-    m.pfad.clear();
-    m.plan = [Tun::Tu(Haltung::Stehen, 60., leute::Wirkung::Nichts)].into();
-    let haus = w.stelle_hin(Art::Wohnhaus, ort, 0.);
-    lauf(&mut w, 8.);
-    assert!(!w.bau(haus).unwrap().drin(w.leute[i].ort, -0.3), "{:?}", w.leute[i].ort);
+    let mut w = Welt::laden(&v.to_string()).unwrap();
+    w.vorhaben = Some(nacht::Vorhaben { start: w.versteck(), koepfe: 0, frueh: false });
+    while !w.meldungen.iter().any(|m| matches!(m.was, Was::Schleicher)) {
+        w.schritt();
+    }
+    let dieb = w.leute.iter().find(|m| w.ist_dieb(m)).unwrap().id;
+    _ = w.befehl(Befehl::Stellen(dieb));
+    for _ in 0..30 {
+        w.schritt();
+    }
+    let los: Vec<_> = w.dorf().filter(|m| m.ziel == Some(dieb)).map(|m| (m.haltung, m.plan.clone())).collect();
+    assert!(!los.is_empty() && los.iter().all(|x| matches!(x.0, Haltung::Rennen | Haltung::Gehen | Haltung::Suchen | Haltung::Rufen)), "{los:?}");
+    assert!(w.dorf().filter(|m| m.ziel == Some(dieb)).all(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Essen, ..)))), "sie gehen erst essen");
 }

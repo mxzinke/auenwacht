@@ -341,6 +341,13 @@ impl Werk {
         }
     }
 
+    /// Gives every corner of the face laid last a tone of its own.
+    pub fn toene(&mut self, s: Stoff, c: &[V]) {
+        // Iron and earth share a mesh, see `gebogen`.
+        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Erde && n.stoff == Eisen).unwrap();
+        let i = n.farbe.len() - c.len();
+        n.farbe[i..].iter_mut().zip(c).for_each(|(f, c)| f[..3].copy_from_slice(&c.ort()));
+    }
     /// Replaces the picture coordinates of the face laid last.
     pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
         let n = self.netze.iter_mut().find(|n| n.stoff == s).unwrap();

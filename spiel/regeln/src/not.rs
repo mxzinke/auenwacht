@@ -185,6 +185,7 @@ impl Welt {
         if stunde == 20 {
             self.waisen();
         }
+        let vorher: Vec<f32> = self.haushalte.iter().map(|h| h.hunger).collect();
         for i in 0..self.haushalte.len() {
             if self.haushalte[i].gegessen == self.tag() + 1 {
                 continue;
@@ -205,7 +206,8 @@ impl Welt {
             }
         }
         if stunde >= 23 {
-            self.folgen();
+            let v: Vec<u32> = self.haushalte.iter().zip(vorher).filter(|(h, alt)| h.hunger > *alt).map(|(h, _)| h.id).collect();
+            self.mangel_melden(Brot, &v);
             self.launen();
         }
     }
@@ -314,52 +316,76 @@ impl Welt {
         }
         da
     }
-    /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each is seen.
-    fn folgen(&mut self) {
-        let mut tote = vec![];
-        // A few families pack on the same evening, but the last two hold out.
-        let mut platz = (1 + self.haushalte.len() / 4).min(self.haushalte.iter().filter(|h| !h.koffer).count().saturating_sub(2));
-        for i in 0..self.haushalte.len() {
-            let (id, not) = (self.haushalte[i].id, self.haushalte[i].hunger.max(self.haushalte[i].kalt));
-            let mut krank = 0;
-            for k in 0..self.leute.len() {
-                let m = &self.leute[k];
-                if m.haushalt != id || m.tot.is_some() {
-                    continue;
-                }
-                let (name, ort) = (m.name.clone(), m.ort);
-                if not < 1. {
-                    self.leute[k].krank = false;
-                } else if not >= 2. && !m.krank && self.zufall.zahl() < 0.25 + 0.2 * (not - 2.) {
-                    self.leute[k].krank = true;
-                    self.melde(Was::Krank(name), ort);
-                }
-                krank += self.leute[k].krank as u32;
+    /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each house has its own hour between morning and night.
+    pub(crate) fn folgen(&mut self) {
+        let jetzt = (self.zeit.round() as u64 % TAG as u64) as u32;
+        let stunde = TAG as u32 / 24;
+        let faellig = |h: &crate::Haushalt| jetzt == 6 * stunde + (h.id.wrapping_mul(2654435761) >> 13) % (16 * stunde);
+        // Children alone are cared for until somebody fetches them.
+        if !self.haushalte.iter().any(faellig) || self.nur_kinder_da() {
+            return;
+        }
+        for id in self.haushalte.iter().filter(|h| faellig(h)).map(|h| h.id).collect::<Vec<_>>() {
+            self.folge(id);
+        }
+    }
+    fn folge(&mut self, id: u32) {
+        let Some(i) = self.haushalte.iter().position(|h| h.id == id) else { return };
+        let (ohne_essen, ohne_feuer) = (self.ohne_essen(id), self.ohne_feuer(&self.haushalte[i]));
+        let h = &self.haushalte[i];
+        // Hunger grows at supper only. In between it is reckoned on, so that the hour of the house makes it neither milder nor harder.
+        let seit = (self.stunde() - 23.).rem_euclid(24.) / 24.;
+        let hunger = if h.hunger >= 1. && ohne_essen { h.hunger + seit + 0.5 } else { h.hunger };
+        let (kalt, gut) = (h.kalt, h.hunger.max(h.kalt) < 1.);
+        let not = if gut { 0. } else { hunger.max(kalt) };
+        for k in 0..self.leute.len() {
+            let m = &self.leute[k];
+            if m.haushalt != id || m.tot.is_some() {
+                continue;
             }
-            if not >= 5. && krank > 0 {
-                // The weakest first, one an evening.
-                if let Some(m) = self.leute.iter().find(|m| m.haushalt == id && m.krank && m.tot.is_none()) {
-                    tote.push((m.id, if self.haushalte[i].hunger >= self.haushalte[i].kalt { Tod::Hunger } else { Tod::Kaelte }));
-                }
-            }
-            // Even who is ill drags himself to the road.
-            let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot.is_none());
-            if not >= 3. && kann && !self.haushalte[i].koffer && platz > 0 {
-                self.haushalte[i].koffer = true;
-                platz -= 1;
-                let name = self.haushalte[i].name.clone();
-                let ort = self.bau(self.heim(id)).map_or([0.; 2], |b| b.tuer());
-                self.melde(Was::Koffer(name), ort);
-            } else if not < 1. {
-                self.haushalte[i].koffer = false;
+            let (name, ort) = (m.name.clone(), m.ort);
+            if gut && m.krank {
+                self.leute[k].krank = false;
+                self.melde(Was::Gesund(name), ort);
+            } else if not >= 2. && !m.krank && self.zufall.zahl() < 0.25 + 0.2 * (not - 2.) {
+                self.leute[k].krank = true;
+                self.melde(Was::Krank(name), ort);
             }
         }
-        for (id, woran) in tote {
+        // The weakest first, one a day, and nobody for whom there is a fire or a bowl.
+        let woran = [(hunger, ohne_essen, Tod::Hunger), (kalt, ohne_feuer, Tod::Kaelte)].into_iter().filter(|w| w.0 >= 5. && w.1).max_by(|a, b| a.0.total_cmp(&b.0));
+        let toter = woran.and_then(|w| Some((self.leute.iter().find(|m| m.haushalt == id && m.krank && m.tot.is_none())?.id, w.2)));
+        // Even who is ill drags himself to the road.
+        let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot.is_none());
+        let ort = self.bau(self.heim(id)).map_or([0.; 2], |b| b.tuer());
+        let (heute, koffer, name) = (self.tag() + 1, self.haushalte[i].koffer, self.haushalte[i].name.clone());
+        // A few families pack on the same day, but the last two hold out.
+        let packen = self.haushalte.iter().filter(|h| h.gepackt == heute).count();
+        let platz = packen < 1 + self.haushalte.len() / 4 && self.haushalte.iter().filter(|h| !h.koffer).count() > 2;
+        if not >= 3. && kann && !koffer && platz {
+            (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
+            self.melde(Was::Koffer(name), ort);
+        } else if gut && koffer {
+            self.haushalte[i].koffer = false;
+            self.melde(Was::Bleibt(name), ort);
+        }
+        if let Some((id, woran)) = toter {
             self.sterben(id, woran);
         }
     }
+    /// So many hearths are cold this morning: said once a day, before anybody is ill.
+    pub(crate) fn ofen_kalt(&mut self) {
+        let v: Vec<u32> = self.haushalte.iter().filter(|h| h.glut <= 0. && h.kalt > 0.2).map(|h| h.id).collect();
+        self.mangel_melden(Brennholz, &v);
+    }
+    fn mangel_melden(&mut self, w: Ware, v: &[u32]) {
+        if let Some(&h) = v.first() {
+            let ort = self.bau(self.heim(h)).map_or([0.; 2], |b| b.tuer());
+            self.melde(Was::Mangel(w, v.len() as u32), ort);
+        }
+    }
     pub(crate) fn launen(&mut self) {
-        let leute = self.dorf().count();
+        let leute = self.einwohner();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         // Shoes: only a matter once somebody could do something about it.
@@ -542,7 +568,7 @@ impl Welt {
             match b.art {
                 Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
-                Acker if j == 3 => (b.wuchs, b.reif) = (b.wuchs.min(0.35), 0),
+                Acker if j == 3 => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
                 Wohnhaus if j < 2 && b.fortschritt >= 1. => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = if j == 0 { 1. } else { (b.wuchs + 0.08).min(0.95) },
@@ -555,7 +581,12 @@ impl Welt {
             let garben: Vec<f32> = self.bauten.iter().map(|b| if b.art == Acker { self.garben(b.ort) } else { 0. }).collect();
             for (b, garben) in self.bauten.iter_mut().zip(garben) {
                 match b.art {
-                    Acker if b.reif == 0 && (herbst || b.wuchs > 0.95) => b.reif = (garben * b.wuchs + 0.3) as u16,
+                    Acker if b.reif == 0 && (herbst || b.wuchs > 0.95) => {
+                        b.reif = (garben * b.wuchs + 0.3) as u16;
+                        if b.reif > 0 {
+                            b.garben = b.reif;
+                        }
+                    }
                     Wohnhaus if herbst => b.reif = (10. * b.wuchs + 0.3) as u16,
                     _ => {}
                 }
@@ -577,6 +608,7 @@ impl Welt {
         let Some(b) = self.bau_mut(id) else { return };
         b.geschirr -= 0.008;
         if b.reif > 0 {
+            b.garben = b.ernte();
             b.reif -= 1;
             let w = match b.art {
                 Acker => Korn,
@@ -585,15 +617,49 @@ impl Welt {
             };
             if b.art == Acker {
                 b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - 1. / (GARBEN + 2.)).max(0.02) };
+                let feierabend = b.reif == 0;
+                return self.garbe(m, id, feierabend);
             }
             self.ertrag(m, id, w, 1);
         } else if b.art == Acker && j < 2 {
             b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
+            b.umgraben();
         } else if b.art == Acker {
             b.wuchs = (b.wuchs + 0.05).min(0.3);
+            b.umgraben();
         } else {
             b.wuchs = (b.wuchs + 0.03).min(1.);
         }
+    }
+    /// The bound sheaf stays on the stubble. Five are worth the walks to the gate, and the last ones anyway.
+    fn garbe(&mut self, m: &mut Mensch, id: u32, feierabend: bool) {
+        self.mache(Korn, 1);
+        // Behind him, where nothing stands any more, a little beside the way.
+        let quer = self.zufall.zwischen(-0.6, 0.6);
+        let b = self.bau(id).unwrap();
+        let (o, blick) = b.mahd(b.schnitt().0 - 1.);
+        let neben = [o[0] + quer * blick.cos(), o[1] - quer * blick.sin()];
+        // Where a new strip begins at the far end, it stays at his own heels: nothing is thrown across the field.
+        let hinten = [m.ort[0] - 0.8 * m.blick.sin(), m.ort[1] - 0.8 * m.blick.cos()];
+        let ort = [neben, hinten].into_iter().find(|&p| self.karte.frei(p) && abstand(p, m.ort) < 2.5).unwrap_or(m.ort);
+        self.lege_hin(ort, Korn, 1);
+        let b = self.bau(id).unwrap();
+        let mut da: Vec<_> = self.dinge.iter().filter(|d| d.ware == Korn && d.menge > d.verplant && b.drin(d.ort, 0.)).map(|d| (d.id, d.ort)).collect();
+        if !feierabend && da.len() < 5 {
+            return;
+        }
+        da.sort_by_key(|d| d.0);
+        let Some((o, z)) = b.ausgabe(Korn) else { return };
+        let mut p = VecDeque::new();
+        for &(d, ort) in da.iter().take(4) {
+            self.hole(&mut p, Stelle::Ding(d), ort, Korn, 1);
+            p.push_back(Tun::Geh(o));
+            p.push_back(Tun::Schau(z));
+            p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), Korn, 1)));
+        }
+        self.reserviere(m, &mut p);
+        self.merke(&p, 1);
+        m.plan.extend(p);
     }
     /// Whether there is anything to dig, sow, weed or cut.
     pub(crate) fn acker_ruft(&self, b: &Bau) -> bool {
@@ -650,14 +716,42 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Scheren, 14., Wirkung::Feld(b.id)));
             return true;
         }
+        if b.art == Acker && b.reif > 0 {
+            // Along the edge of the standing corn, two sweeps and a step on.
+            let (von, bis) = b.schnitt();
+            let schritte = ((bis - von) / 1.1).round().clamp(2., 5.) as usize;
+            for k in 0..schritte {
+                let (o, blick) = b.mahd(von + (bis - von) * k as f32 / schritte as f32 - 0.35);
+                p.push_back(Tun::Geh(o));
+                p.push_back(Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]));
+                let was = if k + 1 == schritte { Wirkung::Feld(b.id) } else { Wirkung::Nichts };
+                p.push_back(Tun::Tu(Haltung::Sicheln, 26. / schritte as f32, was));
+            }
+            return true;
+        }
         let mass = b.art.plan().mass;
+        if b.art == Weide && b.reif == 0 {
+            // From sheep to sheep: a look at each, a call, a handful of something good.
+            let was = [Haltung::Suchen, Haltung::Saeen, Haltung::Rufen, Haltung::Zeigen, Haltung::Stehen];
+            let erst = self.zufall.unter(was.len());
+            let (mut w, dreh) = (self.zufall.zahl() * std::f32::consts::TAU, self.zufall.zwischen(1.6, 2.6));
+            for k in 0..3 {
+                let r = self.zufall.zwischen(0.2, 0.36);
+                let ort = b.welt([mass[0] * r * w.sin(), mass[1] * r * w.cos()]);
+                w += dreh;
+                p.push_back(Tun::Geh(ort));
+                p.push_back(Tun::Schau(b.welt([mass[0] * 0.1 * w.sin(), mass[1] * 0.1 * w.cos()])));
+                p.push_back(Tun::Tu(was[(erst + k * 2) % was.len()], self.zufall.zwischen(4., 7.), if k == 2 { Wirkung::Feld(b.id) } else { Wirkung::Nichts }));
+            }
+            return true;
+        }
         let q = [self.zufall.zwischen(-0.42, 0.42) * mass[0], self.zufall.zwischen(-0.42, 0.42) * mass[1]];
         let ort = b.welt(q);
         p.push_back(Tun::Geh(ort));
         p.push_back(Tun::Schau(b.ort));
         let id = b.id;
         if b.reif > 0 {
-            p.push_back(Tun::Tu(if b.art == Acker { Haltung::Sicheln } else { Haltung::Jaeten }, 26., Wirkung::Feld(id)));
+            p.push_back(Tun::Tu(Haltung::Jaeten, 26., Wirkung::Feld(id)));
         } else if b.art == Acker {
             let was = match b.wuchs {
                 w if w < 0.12 => Haltung::Graben,
@@ -724,12 +818,20 @@ impl Welt {
                 self.melde(Was::Umzug(name), ort);
             }
         }
-        let da: Vec<u32> = self.leute.iter().map(|m| m.haushalt).collect();
-        let weg: Vec<String> = self.haushalte.iter().filter(|h| !da.contains(&h.id)).filter(|h| h.koffer).map(|h| h.name.clone()).collect();
+        // Whoever still waits for a grave eats nothing, needs no fire and no roof.
+        let da: Vec<u32> = self.leute.iter().filter(|m| m.tot.is_none()).map(|m| m.haushalt).collect();
         self.haushalte.retain(|h| da.contains(&h.id));
-        for n in weg {
+    }
+    /// The last of a family has left the valley on their own feet.
+    pub(crate) fn weggezogen(&mut self, h: u32) {
+        if self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none()) {
+            return;
+        }
+        let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
+        let h = self.haushalte.remove(i);
+        if h.koffer {
             let ort = self.eingang();
-            self.melde(Was::Wegzug(n), ort);
+            self.melde(Was::Wegzug(h.name), ort);
         }
     }
     pub fn leere_haeuser(&self) -> usize {
@@ -787,7 +889,8 @@ impl Welt {
         self.karte.vormerken([x + (i % 5) as f32 - 2., z + (i / 5) as f32 - 2.], self.bauten[0].tuer());
     }
     pub(crate) fn zuzug(&mut self, h: u32) {
-        if !ANKUNFT[..1 + self.klein() as usize].contains(&h) {
+        // Nobody settles where nobody is left to greet them.
+        if !ANKUNFT[..1 + self.klein() as usize].contains(&h) || self.einwohner() == 0 {
             return;
         }
         let n = self.platz_fuer_zuzug();
@@ -806,7 +909,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < 3.6 || self.nacht() {
+        if h.hunger.max(h.kalt) < 3.6 || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();

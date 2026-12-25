@@ -4,6 +4,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable,filter_linear;
+uniform sampler2D liegt : repeat_disable,filter_linear;
 uniform float reicht=48.;
 
 void vertex(){
@@ -23,6 +24,7 @@ void vertex(){
     k*=1.-smoothstep(.66,1.,distance(CAMERA_POSITION_WORLD,fuss)/reicht+.12*wurf);
     k*=1.-smoothstep(.3,.9,schnee);
     k*=1.-.7*smoothstep(.2,.5,weg.b);
+    k*=1.-.92*textureLod(liegt,p,0.).r;
     float h=VERTEX.y-fuss.y;
     VERTEX=mix(fuss,VERTEX,clamp(k*1.6,0.,1.));
     VERTEX.y=fuss.y+h*k;

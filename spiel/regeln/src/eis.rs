@@ -133,6 +133,11 @@ impl Welt {
         self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).flat_map(move |b| {
             (0..2).filter_map(move |i| {
                 let ort = b.eisloch(i);
+                // Whoever holds a line there holds it into water, whatever the hour has done to the ice.
+                let sitz = b.welt([ANGLER[i], 3.151]);
+                if self.eisdicke(ort) >= 0.6 && self.leute.iter().any(|m| m.haltung == Haltung::Angeln && abstand(m.ort, sitz) < 0.6) {
+                    return Some((ort, true, b.loch[i] > 0));
+                }
                 // In the thaw the floes go their own way, holes and all.
                 let trocken = self.eisdicke(ort) < 0.6 || self.eis.tau > 0.45 || b.loch[i] == 0 && (self.haende(b.id) <= i || self.eis.dick >= TRAEGT + 4.);
                 (!trocken).then(|| (ort, b.loch[i] == tag || !self.eis_haelt(ort, 0.), b.loch[i] > 0))
@@ -258,12 +263,15 @@ impl Welt {
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         let gross = m.wer != Wer::Kind;
         p.push_back(if gross || self.zufall.zahl() < 0.4 { Tun::Geh(b.ufer) } else { Tun::Renn(b.ufer) });
-        let k = (m.id % 4) as f32;
-        let warten = b.punkt(-0.5 - 0.35 * k, 0.55 + 0.55 * (k % 2.));
+        // Everybody waits in a place of their own.
+        let platz = |k: u32| b.punkt(-0.5 - 0.6 * (k / 2) as f32, 0.55 + 0.6 * (k % 2) as f32);
+        let vergeben = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1)));
+        let k = (0..6).map(|i| (m.id + i) % 6).find(|&k| !vergeben(platz(k))).unwrap_or(0);
+        let warten = platz(k);
         for _ in 0..if gross { 1 } else { 2 + self.zufall.unter(3) } {
             p.push_back(Tun::Eis(warten, Haltung::Gehen));
             p.push_back(Tun::Schau(b.aus));
-            p.push_back(if gross || k < 2. { tu(Haltung::Stehen, 1.2) } else { tu(Haltung::Spielen, 1.6) });
+            p.push_back(if gross || k < 2 { tu(Haltung::Stehen, 1.2) } else { tu(Haltung::Spielen, 1.6) });
             // The run waits until the slide is free.
             p.push_back(Tun::Eis(b.an, Haltung::Rennen));
             p.push_back(Tun::Eis(b.punkt(ANLAUF, 0.), Haltung::Rennen));

@@ -180,9 +180,12 @@ impl Welt {
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
+        // With something in the hand they are sent home with it before long.
+        let haelt = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            .filter(|m| m.tauglich() && !szene(m.id) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            // Who is on the way to help in a story is not free for the next errand.
+            .filter(|m| m.tauglich() && !szene(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !haelt(m.id) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -283,7 +286,11 @@ impl Welt {
                         self.kind_heim(false)
                     }
                     Sache::Schlafwandler => self.erwacht(),
-                    Sache::Herold => self.ende(),
+                    // Silence is a no as well: then another lord may ask.
+                    Sache::Herold => {
+                        self.herold_antwort(1);
+                        self.ende()
+                    }
                     _ => self.stumm(&v),
                 }
             }
@@ -397,6 +404,10 @@ impl Welt {
         self.tag() < 8 && self.zeit - self.letzter_anlass > 95.
     }
     fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
+        // Nobody comes to children alone with a bet or a letter.
+        if self.nur_kinder_da() {
+            return vec![];
+        }
         let tag = self.tag();
         let h = self.stunde();
         // When the valley has had nothing for minutes, last night but one will do again.
@@ -888,7 +899,10 @@ impl Welt {
                     self.danke(h, 0.2);
                 }
                 self.ausgang(v.was, v.name, if nass { 0 } else { 1 }, v.ort);
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(if nass { Haltung::Frieren } else { Haltung::Strecken }, if nass { 9. } else { 3.7 }, Wirkung::Nichts)]);
+                // The water itself has already brought the sleeper to their feet.
+                if !nass {
+                    self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts)]);
+                }
             }
             Sache::Schlafwandler | Sache::Nachtsuche => {
                 self.danke_mensch(v.mensch, 0.5);
@@ -902,7 +916,8 @@ impl Welt {
         }
     }
     fn kind_heim(&mut self, gut: bool) {
-        let Some(v) = self.vorfall.clone() else { return };
+        // The second helper comes too late: found is found.
+        let Some(v) = self.vorfall.clone().filter(|v| v.stand != Stand::Heim) else { return };
         let (mutter, kind) = (v.mensch, v.zweiter.unwrap_or(0));
         let haus = self.wer(mutter).map_or(0, |m| m.haushalt);
         self.danke(haus, if gut { 1. } else { -0.2 });
@@ -1202,6 +1217,9 @@ impl Welt {
             return p;
         }
         if self.herrengast_plan(m, &mut p) {
+            return p;
+        }
+        if let Some(p) = self.beistand_plan(m) {
             return p;
         }
         let fort = |w: &Welt| VecDeque::from([Tun::Geh(w.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);

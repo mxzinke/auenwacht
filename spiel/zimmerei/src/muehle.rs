@@ -3,9 +3,12 @@ use super::*;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use turm::{BLAUHOLZ, DACHROT, HONIG, SAND, WERKSTEIN, rundum};
 
-/// Level of the gallery and of the eaves.
-const GALERIE: f32 = 4.32;
-const KAPPE: f32 = 6.62;
+/// Level of the gallery and of the eaves. The tower is as high as the sails need to pass over people's heads:
+/// hub and reach are the ones the rules count with (`bauen::NABE`, `bauen::RUTE`).
+const GALERIE: f32 = 4.72;
+const KAPPE: f32 = 7.52;
+const NABE: f32 = 8.28;
+const RUTE: f32 = 5.86;
 const WEIT: f32 = 3.95;
 
 /// The wall leans in all the way up.
@@ -17,11 +20,11 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
     let n = if w.nah { 32 } else { 12 };
     let profil = |h: &[f32]| h.iter().map(|&y| (wand(y), y)).collect::<Vec<_>>();
-    turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.1] } else { &[-0.8, 1.1, 4.1] }), n);
-    turm::buckel_offen(w, 0.21, o, wand, 0.4, 3.3, 34, 0.45);
-    turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.05, 5.3, KAPPE]), n);
+    turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.5] } else { &[-0.8, 1.1, 4.5] }), n);
+    turm::buckel_offen(w, 0.21, o, wand, 0.4, 3.7, 38, 0.45);
+    turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.45, 5.9, KAPPE]), n);
     // Where the plaster has come off, the wall shows.
-    turm::buckel_offen(w, 0.43, o, wand, 4.7, 6.2, 9, 0.3);
+    turm::buckel_offen(w, 0.43, o, wand, 5.1, 7.1, 11, 0.3);
     // The door stands in a straight doorcase, further out than the foot of the wall.
     w.block(0.2, Bruchstein, SAND, V(0., 1.06, 2.96), V(2.12, 3.72, 1.));
     w.balken(0.22, Erde, WERKSTEIN, V(0., 3.07, 2.6), V(0., 2.93, 3.6), 0.13, 2.3);
@@ -34,11 +37,11 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
         rundum(w, o, a, wand(y) - 0.03, |w| burg::bogen(w, Y * y, 0.26, 0.6, false));
     }
     for a in [0.95, 2.2, -2.2, -0.95] {
-        rundum(w, o, a, wand(4.9) + 0.03, |w| turm::fenster(w, Y * 4.85, 0.62, 1.05, BLAUHOLZ));
+        rundum(w, o, a, wand(5.6) + 0.03, |w| turm::fenster(w, Y * 5.5, 0.62, 1.05, BLAUHOLZ));
     }
-    rundum(w, o, PI, wand(4.6) - 0.02, |w| burg::bogen(w, Y * GALERIE, 0.36, 1.35, true));
+    rundum(w, o, PI, wand(5.) - 0.02, |w| burg::bogen(w, Y * GALERIE, 0.36, 1.35, true));
     kappe(w);
-    let p = V(0., 7.381, 4.387);
+    let p = V(0., NABE, 4.387);
     w.rund(0.691, Balken, EICHE, p - Z * 2.6, p + Z * 0.138, 0.23);
     w.dreh(bau, p, Z, fluegel);
     rutsche(w);
@@ -57,7 +60,7 @@ fn galerie(w: &mut Werk) {
         }
         let d = kreis(TAU * i as f32 / 16.);
         w.brett(0.355, EICHE, d * 2.4 + Y * (y - 0.24), d * (WEIT - 0.03) + Y * (y - 0.24), 0.16);
-        w.brett(0.35, EICHE, d * (wand(3.2) - 0.06) + Y * 3.2, d * (WEIT - 0.25) + Y * (y - 0.3), 0.15);
+        w.brett(0.35, EICHE, d * (wand(3.6) - 0.06) + Y * 3.6, d * (WEIT - 0.25) + Y * (y - 0.3), 0.15);
     }
     let n = if w.nah { 48 } else { 12 };
     if w.nah {
@@ -120,23 +123,23 @@ fn kappe(w: &mut Werk) {
     wetterhahn::wetterhahn(w, p + Y * 0.12, Z, 1.15);
     // The shaft leaves the cap under a little gable.
     let (b, t, z) = (1.36, 0.98, 2.36);
-    w.block(0.548, Balken, HOLZ * 0.7, V(0., 6.9, z), V(b, 0.52, t));
-    w.block(0.549, Brett, HOLZ * 0.95, V(0., 7.45, z), V(b - 0.04, 1.2, t - 0.06));
-    w.flaeche(0.5495, Brett, HOLZ * 0.95, &[V(-b * 0.5, 8.04, z + t * 0.5 - 0.03), V(b * 0.5, 8.04, z + t * 0.5 - 0.03), V(0., 8.04 + b * 0.5, z + t * 0.5 - 0.03)]);
+    w.block(0.548, Balken, HOLZ * 0.7, V(0., KAPPE + 0.28, z), V(b, 0.52, t));
+    w.block(0.549, Brett, HOLZ * 0.95, V(0., KAPPE + 0.83, z), V(b - 0.04, 1.2, t - 0.06));
+    w.flaeche(0.5495, Brett, HOLZ * 0.95, &[V(-b * 0.5, KAPPE + 1.42, z + t * 0.5 - 0.03), V(b * 0.5, KAPPE + 1.42, z + t * 0.5 - 0.03), V(0., KAPPE + 1.42 + b * 0.5, z + t * 0.5 - 0.03)]);
     if w.nah {
         w.lokal(V(0., 0., z + t * 0.5 - 0.03), X, |w| {
             for j in -3..=3 {
-                w.block(0.606, Balken, HOLZ * 0.6, V(j as f32 * 0.21, 7.45, 0.015), V(0.05, 1.16, 0.035));
+                w.block(0.606, Balken, HOLZ * 0.6, V(j as f32 * 0.21, KAPPE + 0.83, 0.015), V(0.05, 1.16, 0.035));
             }
-            w.rund(0.61, Balken, EICHE, V(0., 7.381, -0.02), V(0., 7.381, 0.09), 0.36);
+            w.rund(0.61, Balken, EICHE, V(0., NABE, -0.02), V(0., NABE, 0.09), 0.36);
         });
     }
-    w.lokal(Z * z, X, |w| dach::dach(w, b, t, 8.02, 1., Ziegel, ROT));
+    w.lokal(Z * z, X, |w| dach::dach(w, b, t, KAPPE + 1.4, 1., Ziegel, ROT));
     // Tail pole and its struts, down to the winch on the gallery.
     let unten = V(0., GALERIE + 0.75, -3.62);
-    w.brett(0.56, EICHE, V(0., 7.1, -2.2), unten + (unten - V(0., 7.1, -2.2)).eins() * 0.25, 0.2);
+    w.brett(0.56, EICHE, V(0., KAPPE + 0.48, -2.2), unten + (unten - V(0., KAPPE + 0.48, -2.2)).eins() * 0.25, 0.2);
     for r in [-1., 1.] {
-        w.brett(0.562, EICHE, V(r * 1.9, 6.83, -1.7), unten + V(r * 0.08, 0.05, 0.02), 0.13);
+        w.brett(0.562, EICHE, V(r * 1.9, KAPPE + 0.21, -1.7), unten + V(r * 0.08, 0.05, 0.02), 0.13);
         w.pfahl(0.55, V(r * 0.3, GALERIE - 0.02, -3.5), 0.72, 0.12);
     }
     w.rund(0.555, Balken, HOLZ, V(-0.42, GALERIE + 0.56, -3.5), V(0.42, GALERIE + 0.56, -3.5), 0.13);
@@ -154,28 +157,30 @@ fn kappe(w: &mut Werk) {
 fn fluegel(rad: &mut Werk) {
     rad.rund(0.936, Balken, HOLZ, -Z * 0.156, Z * 0.24, 0.36);
     rad.rund(0.937, Eisen, METALL * 2., Z * 0.23, Z * 0.3, 0.2);
+    // The outermost corner of the lattice, not the tip of the stock, is what has to clear the ground.
+    let lang = RUTE - 0.22;
     for i in 0..4 {
         let a = kreis(PI * 0.25 + i as f32 * FRAC_PI_2);
         let u = V(a.0, a.2, 0.);
         // The lattice stands at an angle to the wind.
         let v = (Z.kreuz(u) - Z * 0.17).eins();
         let vorn = u.kreuz(v).eins();
-        rad.balken(0.942, Balken, HOLZ * 0.72, u * 0.2, u * 3.4, 0.2, 0.2);
-        rad.balken(0.942, Balken, HOLZ * 0.72, u * 3.3, u * 6.42, 0.15, 0.15);
+        rad.balken(0.942, Balken, HOLZ * 0.72, u * 0.2, u * 3.1, 0.2, 0.2);
+        rad.balken(0.942, Balken, HOLZ * 0.72, u * 3., u * (lang + 0.12), 0.15, 0.15);
         for (q, d) in [(-0.3, 0.05), (0.62, 0.05), (1.3, 0.07)] {
-            rad.brett(0.956, HOLZ, u * 1.5 + v * q, u * 6.3 + v * q, d);
+            rad.brett(0.956, HOLZ, u * 1.42 + v * q, u * lang + v * q, d);
         }
         for j in 0..=12 {
-            let q = u * (1.55 + j as f32 * 0.392);
+            let q = u * (1.47 + j as f32 * (lang - 1.52) / 12.);
             rad.brett(0.955, HOLZ * 0.92, q - v * 0.36, q + v * 1.36, 0.06);
         }
         // Reefed differently: every sail has its own mind.
-        let von = [2.55, 3.35, 2.55, 2.95][i];
+        let von = [2.2, 2.95, 2.2, 2.55][i];
         let (laengs, quer) = (9, 3);
         let tuch = |x: i32, y: i32| {
             let (s, t) = (x as f32 / laengs as f32, y as f32 / quer as f32);
             let bauch = 0.03 + 0.05 * (PI * t).sin() + 0.035 * (s * 38.).sin().abs() * (PI * t).sin();
-            u * (von + (6.24 - von) * s) + v * (0.12 + (1.2 + 0.05 * (s * 25.).cos()) * t) + vorn * bauch
+            u * (von + (lang - 0.06 - von) * s) + v * (0.12 + (1.2 + 0.05 * (s * 25.).cos()) * t) + vorn * bauch
         };
         for x in 0..laengs {
             for y in 0..quer {

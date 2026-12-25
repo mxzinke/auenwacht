@@ -20,7 +20,19 @@ pub struct Baum {
     pub gefaellt: Option<f32>,
     /// The angle it fell towards.
     pub sturz: f32,
+    /// Seconds of work the lying tree still takes; below zero the seconds since that was done.
+    #[serde(default = "laengst")]
+    pub arbeit: f32,
 }
+/// So long ago that no brushwood is left of it.
+pub fn laengst() -> f32 {
+    -60.
+}
+/// From one stroke of the axe on the lying tree to the next, and how far into the first it bites.
+pub const HIEB: f32 = 2.35;
+pub const BISS: f32 = 1.02;
+/// Length of a log.
+pub const LANG: f32 = 2.4;
 /// So far around their fire the robbers have felled everything: tents, loot and sparks need room.
 pub const LAGERPLATZ: f32 = 7.5;
 /// How far the branches of a grown tree reach.
@@ -29,6 +41,37 @@ impl Baum {
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
         (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
+    }
+    /// Strokes at each place along the lying tree, from the butt to the top.
+    pub fn hiebe(&self) -> &'static [u8] {
+        [&[1][..], &[4], &[3, 2]][self.stamm() as usize]
+    }
+    /// Where the axe has gone through each place: seconds since the work began.
+    pub fn abschnitte(&self) -> impl Iterator<Item = f32> {
+        self.hiebe().iter().scan(0., |t, &n| {
+            *t += n as f32 * HIEB - 0.75;
+            Some(*t)
+        })
+    }
+    /// All the work a lying tree takes: off with the boughs, then into logs.
+    pub fn muehe(&self) -> f32 {
+        self.abschnitte().last().unwrap()
+    }
+    /// The logs of a felled tree still wait for the axe.
+    pub fn liegt(&self) -> bool {
+        self.gefaellt.is_some() && self.arbeit > 0.
+    }
+    /// A place on the lying trunk, metres from the stump.
+    pub fn am_stamm(&self, r: f32) -> Ort {
+        [self.ort[0] + r * self.sturz.sin(), self.ort[1] + r * self.sturz.cos()]
+    }
+    /// How far the butt jumps off the stump.
+    pub fn absprung(&self) -> f32 {
+        0.5 * (0.16 + 0.84 * self.wuchs)
+    }
+    /// The middle of the i-th log.
+    pub fn stueck(&self, i: u16) -> Ort {
+        self.am_stamm(self.absprung() + LANG / 2. + (LANG + 0.05) * i as f32)
     }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > 0.6
@@ -72,6 +115,14 @@ pub struct Land {
     pub laeufe: Vec<Vec<[f32; 4]>>,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
+    /// Once grown they stay for good.
+    #[serde(default)]
+    pub buesche: Vec<crate::dickicht::Busch>,
+    /// Which of the bushes left were trodden down when somebody last looked, for the same reason as the costs of the map.
+    #[serde(default)]
+    pub(crate) zertreten: Vec<u32>,
+    #[serde(skip)]
+    pub(crate) dickicht: crate::dickicht::Dickicht,
     /// Which of the valleys this is.
     #[serde(default)]
     pub tal: u8,
@@ -252,7 +303,7 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], buesche: vec![], zertreten: vec![], dickicht: Default::default(), tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
         if land.tal == 2 {
             land.graben();
         }
@@ -281,7 +332,7 @@ impl Land {
                 }
                 let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + tal.nadel;
                 let form = if nadel > 0.62 { 3 + z.unter(2) } else { [0, 0, 1, 2][z.unter(4)] };
-                let baum = Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0. };
+                let baum = Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0., arbeit: laengst() };
                 // No trunk stands in running water.
                 if !land.am_bach(p, 0.9) {
                     land.baeume.push(baum);
@@ -302,10 +353,29 @@ impl Land {
                 schatz: schatz.into(),
             })
             .collect();
+        for g in 0..land.gebiete.len() {
+            land.gebiete[g].lager = land.gebiete[g].lager.map(|l| land.lagerplatz(l));
+        }
         // Nobody lights his fire under a fir.
         let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
         land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > LAGERPLATZ));
         land
+    }
+    /// The nearest spot for a camp: tents, logs and fire on dry ground, not too steep to sit on.
+    pub(crate) fn lagerplatz(&self, um: Ort) -> Ort {
+        let g = self.gebiet(um);
+        let gut = |o: &Ort, weit: f32| {
+            let kreis = |r: f32| (0..10).map(move |k| k as f32 * 0.628).map(move |a| [o[0] + r * a.sin(), o[1] + r * a.cos()]);
+            let hoehen = kreis(weit).chain(kreis(2.4)).map(|p| self.y(p));
+            let (tief, hoch) = hoehen.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+            self.gebiet(*o) == g && tief > 0.6 && hoch - tief < 3.6 && !self.am_bach(*o, weit + 0.4) && !kreis(weit * 0.8).chain(kreis(2.)).any(|p| self.ist_fels(p))
+        };
+        let nah = |k: usize| [um[0] + 0.7 * (k as f32).sqrt() * (k as f32 * 2.399).sin(), um[1] + 0.7 * (k as f32).sqrt() * (k as f32 * 2.399).cos()];
+        // Where it is as good as anywhere they stay.
+        if !self.am_bach(um, 6.5) && self.y(um) > 0.6 {
+            return um;
+        }
+        [6.4, 5.2, 4.].into_iter().find_map(|weit| (0..1600).map(nah).find(|o| gut(o, weit))).unwrap_or(um)
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
     pub fn trampelpfad(&self, p: Ort) -> bool {
@@ -625,7 +695,7 @@ impl Land {
         for b in &mut self.baeume {
             match b.gefaellt {
                 // Nothing sprouts through a floor or between the posts of a building site.
-                Some(t) if t > crate::TAG * 5. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
+                Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
                 }
                 None => b.wuchs = (b.wuchs + ZUWACHS).min(1.),

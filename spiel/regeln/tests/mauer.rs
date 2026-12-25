@@ -370,6 +370,8 @@ fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang 
     for _ in 0..4200 {
         w.schritt();
         let neu = w.pfeile.iter().filter(|p| p.hoch > 0. && p.seit <= 0.05);
+        // What lies at their fire is gone from our stores as well.
+        a.beute = a.beute.max(w.banden.iter().map(|b| b.hort.summe() as u32).sum());
         (a.oben, a.treffer) = neu.fold((a.oben, a.treffer), |x, p| (x.0 + 1, x.1 + p.sitzt as u32));
     }
     w.bilanz().unwrap();

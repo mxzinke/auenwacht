@@ -14,6 +14,9 @@ instance uniform float bluete : instance_index(4) = 1.;
 instance uniform float schirm : instance_index(5) = -99.;
 // No two houses had their tiles from the same kiln.
 instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
+// Where it has burnt, and how far.
+instance uniform vec4 russ : instance_index(7) = vec4(0.);
+
 global uniform float schnee;
 varying vec3 ort;
 global uniform float nass;
@@ -24,6 +27,7 @@ varying float oben;
 // Which way it faces: 1 into the weather, that is north west, 0 in its lee.
 varying float luv;
 varying float sockel;
+#include "res://natur/gestein.gdshaderinc"
 
 // Gold tower over a silver river, with an embroidered edge.
 vec3 wappen(vec2 uv) {
@@ -38,7 +42,20 @@ vec3 wappen(vec2 uv) {
 }
 void vertex() {
 	ort=VERTEX;
-	if(UV2.y==6. && UV.x>=300.) {
+	if(UV2.y==6. && UV.x>=1950.) {
+		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
+		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
+		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(wind),.3,1.6);
+		w*=kraft/max(length(w),.001);
+		float a=u*3.1-TIME*(2.3+.17*fract(nr*.618))+nr*1.9, b=u*6.7-TIME*4.1+nr*2.7;
+		float boe=.75+.25*sin(TIME*.7+nr*.35);
+		vec2 q=w*u*(.1+.12*u)*boe+vec2(w.y,-w.x)*u*(.075*sin(a)+.03*sin(b))+w*u*.06*cos(a+.8);
+		VERTEX.xz+=q;
+		VERTEX.y+=dot(q,q)/max(2.*u,.05);
+		NORMAL.xz+=vec2(w.y,-w.x)*(.3*cos(a)+.2*cos(b));
+		NORMAL=normalize(NORMAL);
+	} else if(UV2.y==6. && UV.x>=300.) {
 		// One plant of a flower box.
 		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
 	} else if(UV2.y==6. && UV.x>=32.) {
@@ -88,12 +105,26 @@ void fragment() {
 		vec3 eigen=mix(vec3(1.),brand_eigen,COLOR.b>=COLOR.r ? .3 : uv.z==5. ? .4 : 1.);
 		float wetter=texture(bild,vec3(ort.xz*.045+ort.y*.05+eigen.gb,2.)).r;
 		farbe*=eigen*mix(vec3(.80,.84,.90),vec3(1.16,1.13,1.04),smoothstep(.25,.75,wetter));
+		// The moon takes the colour out of blue tiles, else they glow among the red ones that go black.
+		if (COLOR.b>COLOR.r) farbe=mix(farbe,dot(farbe,vec3(.3,.45,.25))*vec3(.86,.93,1.06),.7*(1.-tageslicht));
+	}
+	// Living rock is the same stone as in the valley, whatever stands around it.
+	bool fels=uv.z==7. && UV.x>=450.;
+	vec3 glatt,rau;
+	if (fels) {
+		vec3 p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+		glatt=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+		rau=felsrelief(p,glatt,1.-smoothstep(25.,70.,-VERTEX.z));
+		farbe=steinfarbe(p,rau,.55)*COLOR.rgb*3.;
 	}
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
 	float frei = step(schirm, ort.y)*step(.475,COLOR.a), feucht = nass * frei;
 	float weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
+	if (fels) weiss=schnee*frei*felsschnee((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,glatt,rau);
+	// On turf it holds where a board has long let it slide.
+	if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 	// Snow also bridges the short risers between the courses of a roof.
 	if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
 	if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
@@ -101,28 +132,40 @@ void fragment() {
 		float naht=smoothstep(.15,.256,UV2.y-uv.z);
 		float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
 		float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
-		weiss*=1.-.8*kamin.y*(1.-smoothstep(.34,.8,dist));
+		// Around a warm chimney it lies thinner, but no bare circle of clay shines out of the white.
+		weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 		// Under a closed cover there is no rime to work out.
 		if (schnee<.98) {
 			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
 			// Spread evenly over red clay it would only turn the roof lilac.
-			// From afar the patches carry it, else every roof turns into a striped awning.
+			// The patches carry it, near and far: a lip that decides alone turns every roof into a striped awning.
 			float fern=smoothstep(26.,75.,-VERTEX.z);
-			float sitz=mix(.34,.17,fern)*smoothstep(.12,.25,UV2.y-uv.z)+.17*luv+mix(.33,.54,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.16*drift;
+			float sitz=.015+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
 			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
 			// White or clay, seldom anything between: half covered, a red roof goes lilac.
 			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
 		}
-	} else if (weiss>.001 && schnee<.98) {
-		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r;
+	} else if (weiss>.001 && schnee<.98 && !fels) {
+		// Turf whitens with the meadow around it, wood and stone later.
+		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r+(uv.z==7. && COLOR.g>COLOR.r ? .22 : 0.);
 		weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
+	}
+	if (russ.w>.0) {
+		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
+		float kohle=1.-smoothstep(russ.w*.55,russ.w,length(ort-russ.xyz)+(rand-1.)*russ.w*.5);
+		farbe=mix(farbe,vec3(.022,.019,.018)*(.6+.9*rand),kohle*.94);
+		weiss*=1.-kohle;
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
 	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.80,.80,.82),vec3(.70,.73,.80),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);
-	NORMAL_MAP = texture(bild_n, uv).rgb;
-	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
+	if (fels) NORMAL=mat3(VIEW_MATRIX)*normalize(mix(rau,glatt,.8*weiss));
+	else {
+		NORMAL_MAP = texture(bild_n, uv).rgb;
+		NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
+	}
 	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
+	if (fels) ROUGHNESS=.97;
 	float dach=(uv.z==4. || uv.z==5. || uv.z==8.) ? 1. : 0.;
 	// Dry clay does not gleam against the light.
 	ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,.96),dach);
@@ -148,7 +191,7 @@ void fragment() {
 		EMISSION+=vec3(1.52,.62,.086)*tief*saum*(.17+.77*gegen*gegen)*(.24+.76*seite);
 	}
 	if (film>.01) {
-		float glanz=1.-abs(dot(NORMAL,VIEW));
+		float glanz=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
 		EMISSION+=vec3(.077,.125,.18)*film*glanz*glanz*(.13+.87*tageslicht);
 	}
 	AO = schatten * mix(.57,1.,sockel);

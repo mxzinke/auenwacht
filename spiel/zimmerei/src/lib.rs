@@ -29,6 +29,7 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
+pub use burg::tuerme as burgtuerme;
 pub use bruecke::{Uebergang, uebergang};
 pub use fachwerk::tuerfluegel;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
@@ -222,7 +223,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
         {
             platz::sockel(w, art, b, t);
         } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen) {
-            w.block(0.02, Erde, BODEN, V(0., -0.395, 0.), V(b - 0.06, 0.81, t - 0.06));
+            schnur(w, b, t);
         }
         match art {
             Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
@@ -236,6 +237,17 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
         }
         zunft::anbringen(w,art);
     })
+}
+/// Stakes and a line where the walls will stand. The earth under them is that of the valley, whatever its slope,
+/// and the floor covers them later.
+fn schnur(w: &mut Werk, b: f32, t: f32) {
+    let (b, t) = (b / 2. - 0.16, t / 2. - 0.16);
+    let rund = [V(-b, 0., -t), V(b, 0., -t), V(b, 0., 0.), V(b, 0., t), V(-b, 0., t), V(-b, 0., 0.)];
+    for (k, &p) in rund.iter().enumerate() {
+        let q = rund[(k + 1) % 6];
+        w.balken(0.02, Balken, HOLZ, p - Y * 0.7, p + Y * 0.33, 0.07, 0.07);
+        w.balken(0.02, Balken, V(1.5, 1.25, 0.8), p + Y * 0.27, q + Y * 0.27, 0.02, 0.02);
+    }
 }
 fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) -> Bau {
     let fertige = |nah| {
@@ -441,8 +453,9 @@ mod tests {
                             let normal = (b - a).kreuz(c - a).eins();
                             for &i in e {
                                 let j = i as usize;
-                                // Round things bend their light.
-                                assert!(normal.punkt(punkt(n.normale[j])) > 0.6, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
+                                // Round things bend their light, living rock most of all.
+                                let rund = if n.uv[j][0] >= 1000. && n.stoff == Erde { 0.3 } else { 0.6 };
+                                assert!(normal.punkt(punkt(n.normale[j])) > rund, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
                                 let f = n.folge[j];
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);

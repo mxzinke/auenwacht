@@ -201,10 +201,10 @@ fn waehrend_der_belagerung_geschieht_immer_etwas() {
 /// The baker who took a spear and fell is missing at the oven, and at home.
 #[test]
 fn faellt_der_baecker_bleibt_der_ofen_kalt() {
-    // In every other valley he gets away.
-    assert!((3..13).any(baecker), "er lebt noch");
+    assert!((3..12).any(der_baecker_faellt), "er lebt noch");
 }
-fn baecker(saat: u64) -> bool {
+/// False if the dice let him limp home.
+fn der_baecker_faellt(saat: u64) -> bool {
     let mut w = dorf(saat, None, 1, 14.);
     // Children only besides: with idle hands about, one of them would take over.
     let alt = w.leute.iter().find(|m| w.ist_wache(m)).unwrap().id;

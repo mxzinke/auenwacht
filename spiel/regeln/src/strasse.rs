@@ -253,6 +253,17 @@ pub struct Wegenetz {
     /// Both ends, and the line between them.
     pub kanten: Vec<(usize, usize, Vec<Ort>)>,
 }
+pub struct Wegegrund {
+    roh: Vec<f32>,
+    frei: Vec<bool>,
+    tueren: Vec<Ort>,
+}
+impl Wegegrund {
+    pub fn netz(self) -> Wegenetz {
+        let m = weich(&self.roh).into_iter().enumerate().map(|(f, v)| v.max(self.roh[f] - 0.06) > 0.24 && self.frei[f]).collect();
+        Wegenetz::aus(m, &self.tueren)
+    }
+}
 impl Wegenetz {
     fn aus(mut m: Vec<bool>, tueren: &[Ort]) -> Self {
         ausduennen(&mut m);
@@ -502,7 +513,15 @@ impl Land {
             let (von, nach) = (punkt(z, a).0, punkt(z, b).0);
             let mitte = [(von[0] + nach[0]) / 2., (von[1] + nach[1]) / 2.];
             // Nobody gets his feet wet beside a bridge.
-            let schon = |x: &Bruecke| naechster(&[x.von, x.nach], mitte).0 < if x.decke > decke { 5. } else { 2. };
+            // And no two decks grow into each other, however the roads run together.
+            let schon = |x: &Bruecke| {
+                let nah = |p: Ort| naechster(&[x.von, x.nach], p).0;
+                nah(mitte) < if x.decke > decke { 5. } else { 2. }
+                    || x.decke.zip(decke).is_some_and(|(d, e)| {
+                        let breit = (d.breite() + e.breite()) / 2. + 0.3;
+                        [von, nach, mitte].into_iter().any(|p| nah(p) < breit) || [x.von, x.nach].into_iter().any(|p| naechster(&[von, nach], p).0 < breit)
+                    })
+            };
             if b - a > 1.4 && !aus.iter().any(schon) {
                 aus.push(Bruecke { von, nach, decke, hoch: [self.y(von), self.y(nach)] });
             }
@@ -552,9 +571,19 @@ pub fn schwung(pfad: f32, fest: u8, karre: bool, nass: f32) -> f32 {
     }
 }
 /// Longest stretch one site covers.
+/// Upper side of the flagstones of the market over the ground.
+const PLATTE: f32 = 0.055;
 const STUECK: f32 = 14.;
 fn versperrt(b: &Bau, p: Ort, rand: f32) -> bool {
-    !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil() && b.drin(p, rand) || b.art == Mauer && b.drin(p, 0.) || b.im_garten(p, rand - 0.35)
+    !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil() && b.drin(p, rand + 0.35) || an_der_mauer(b, p, rand + 0.65) || b.im_garten(p, rand + 0.65)
+}
+/// Within so many metres of a wall or tower. Only the passage of a gate is open, a little door is none for carts.
+fn an_der_mauer(b: &Bau, p: Ort, rand: f32) -> bool {
+    if !b.art.wehr() || b.abriss || !b.drin(p, rand) {
+        return false;
+    }
+    let (s, c) = b.dreh.sin_cos();
+    b.art != Tor || ((p[0] - b.ort[0]) * c - (p[1] - b.ort[1]) * s).abs() > 1.1
 }
 /// Whatever can stand in the way of a road, with the circle it surely keeps to: turning every house for every point takes far longer.
 type Sperren<'a> = Vec<(Ort, f32, &'a Bau)>;
@@ -577,9 +606,13 @@ impl Welt {
         if self.pflaster_erlaubt() { Decke::Pflaster } else { Decke::Kies }
     }
     pub fn wegenetz(&self) -> Wegenetz {
+        self.wegegrund().netz()
+    }
+    /// All the net of ways depends on, quickly copied, so that it can be worked out beside the game.
+    pub fn wegegrund(&self) -> Wegegrund {
         let roh: Vec<f32> = (0..N * N).map(|f| if self.land.belag[f] > 0 { 1. } else { self.land.pfad[f] }).collect();
-        let m = weich(&roh).into_iter().enumerate().map(|(f, v)| v.max(roh[f] - 0.06) > 0.24 && self.karte.frei(Land::ort(f))).collect();
-        Wegenetz::aus(m, &self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.tuer()).collect::<Vec<_>>())
+        let frei = (0..N * N).map(|f| self.karte.frei(Land::ort(f))).collect();
+        Wegegrund { roh, frei, tueren: self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.tuer()).collect() }
     }
     /// The stretch of trail or road under a point, from crossing to crossing.
     pub fn wegstueck(&self, netz: &Wegenetz, o: Ort) -> Option<Vec<Ort>> {
@@ -616,18 +649,18 @@ impl Welt {
     }
     fn passt(&self, p: Ort, rand: f32) -> Result<(), Nein> {
         self.strassengrund(p)?;
-        if abstand(p, PLATZ) < 1.4 || self.bauten.iter().any(|b| versperrt(b, p, rand)) { Err(Nein::Belegt) } else { Ok(()) }
+        if abstand(p, PLATZ) < 1.4 || self.bauten.iter().any(|b| versperrt(b, p, rand)) || self.an_der_kapelle(p, rand + 0.9) { Err(Nein::Belegt) } else { Ok(()) }
     }
     fn passt_bei(&self, sperren: &Sperren, p: Ort, rand: f32) -> Result<(), Nein> {
         self.strassengrund(p)?;
-        if abstand(p, PLATZ) < 1.4 || belegt(sperren, p, rand) { Err(Nein::Belegt) } else { Ok(()) }
+        if abstand(p, PLATZ) < 1.4 || belegt(sperren, p, rand) || self.an_der_kapelle(p, rand + 0.9) { Err(Nein::Belegt) } else { Ok(()) }
     }
     fn sperren(&self) -> Sperren<'_> {
-        let zaehlt = |b: &&Bau| b.art == Mauer || !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil();
+        let zaehlt = |b: &&Bau| b.art.wehr() || !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil();
         // Half the diagonal and the widest margin; the garden lies beside the house.
         let kreis = |b: &Bau| {
             let garten = if b.art == Wohnhaus { abstand(b.garten([0., 0.]), b.ort) + BEET[0].hypot(BEET[1]) } else { 0. };
-            (b.mass()[0].hypot(b.mass()[1]) / 2.).max(garten) + 0.6
+            (b.mass()[0].hypot(b.mass()[1]) / 2.).max(garten) + 1.3
         };
         self.bauten.iter().filter(zaehlt).map(|b| (b.ort, kreis(b).powi(2), b)).collect()
     }
@@ -651,20 +684,31 @@ impl Welt {
         let mut v = Vorschlag { zuege: zuege.to_vec(), decke, ..Vorschlag::default() };
         let sperren = self.sperren();
         for z in zuege.iter().filter(|z| z.len() > 1) {
+            // Through a wall it goes at the gate and nowhere else: half a road on either side helps nobody.
+            if self.durch_mauer(z) {
+                v.nein = Some(Nein::Mauer);
+                continue;
+            }
             let z = gleichmaessig(z, 1.);
             let nein = std::cell::Cell::new(None);
             let im_markt = |p: Ort| self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig() && abstand(b.ort, p) < 7.6);
             let da = |p: Ort| {
-                // A corner that only just reaches in is no hole.
-                let n = self.passt_bei(&sperren, p, -0.35).err();
+                // A little nearer than a proposed road would go, or its own curves would tear holes.
+                let n = self.passt_bei(&sperren, p, 0.).err();
                 nein.set(nein.get().or(n));
                 let baut = self.bauten.iter().any(|b| b.art == Weg && b.decke >= decke && naechster(&b.zug, p).0 < 0.8);
                 n.is_some() || self.land.fest(p) >= decke.stufe() || im_markt(p) || baut
             };
             for s in ohne(&z, da) {
                 // What cannot be built on is left out, not touched.
-                let gut: Vec<Ort> = s.into_iter().filter(|p| self.passt_bei(&sperren, *p, -0.35).is_ok()).collect();
+                let gut: Vec<Ort> = s.into_iter().filter(|p| self.passt_bei(&sperren, *p, 0.).is_ok()).collect();
                 if gut.len() < 2 || laenge(&gut) < 1.2 {
+                    continue;
+                }
+                // A second road right beside the first one is only a wider first one.
+                let fertig = self.land.strassen.iter().filter(|s| s.decke >= decke).map(|s| &s.punkte);
+                let schon: Vec<&Vec<Ort>> = fertig.chain(self.bauten.iter().filter(|b| b.art == Weg && b.decke >= decke && !b.abriss).map(|b| &b.zug)).collect();
+                if laenge(&gut) > 3. && gut.iter().all(|p| schon.iter().any(|s| naechster(s, *p).0 < 2.4)) {
                     continue;
                 }
                 for t in self.stuecke(&gut) {
@@ -679,9 +723,40 @@ impl Welt {
             v.nein = v.nein.or(nein.get());
         }
         if !v.neu.is_empty() {
-            v.nein = v.nein.map(|_| Nein::Luecke);
+            v.nein = v.nein.map(|n| if n == Nein::Mauer { n } else { Nein::Luecke });
         }
         v
+    }
+    /// Does this line run through a wall, with ground on both sides?
+    fn durch_mauer(&self, z: &[Ort]) -> bool {
+        let z = gleichmaessig(z, 0.4);
+        let zu: Vec<bool> = z.iter().map(|p| self.bauten.iter().any(|b| an_der_mauer(b, *p, 0.2))).collect();
+        let (vorn, hinten) = (zu.iter().position(|x| !x), zu.iter().rposition(|x| !x));
+        vorn.zip(hinten).is_some_and(|(a, b)| zu[a..=b].contains(&true))
+    }
+    /// Roads end before a wall that was drawn across them where no gate found room.
+    pub(crate) fn strassen_an_mauern(&mut self) -> bool {
+        let wehr: Vec<Bau> = self.bauten.iter().filter(|b| b.art.wehr() && !b.abriss).cloned().collect();
+        let trifft = |p: Ort| wehr.iter().any(|b| an_der_mauer(b, p, 1.5));
+        let an_mauer = |p: Ort| wehr.iter().any(|b| an_der_mauer(b, p, 0.5));
+        // What only runs along it stays as far as it is not under a tower or the foot of the wall.
+        let drunter = |p: Ort| wehr.iter().any(|b| an_der_mauer(b, p, 0.15));
+        let quer: Vec<(bool, bool)> = self.land.strassen.iter().map(|s| (self.durch_mauer(&s.punkte), gleichmaessig(&s.punkte, 0.4).into_iter().any(drunter))).collect();
+        if !quer.iter().any(|q| q.0 || q.1) {
+            return false;
+        }
+        for (s, (quer, unten)) in std::mem::take(&mut self.land.strassen).into_iter().zip(quer) {
+            if quer || unten {
+                // Unlike `ohne` not even the last point reaches into the stone.
+                let z = gleichmaessig(&s.punkte, 0.4);
+                let rest = z.split(|p| if quer { trifft(*p) } else { an_mauer(*p) }).filter(|z| z.len() > 1 && laenge(z) > 1.2);
+                self.land.strassen.extend(rest.map(|z| Strasse { punkte: gleichmaessig(z, 1.), decke: s.decke }));
+            } else {
+                self.land.strassen.push(s);
+            }
+        }
+        self.land.belag_neu();
+        true
     }
     fn ueber_bach(&self, z: &[Ort]) -> bool {
         gleichmaessig(z, 0.5).iter().any(|p| self.land.im_bach(*p))
@@ -780,6 +855,7 @@ impl Welt {
             self.land.strasse_legen(&b.zug, b.decke);
         }
         self.bauten_fort(&wege.iter().map(|b| b.id).collect::<Vec<_>>());
+        self.strassen_an_mauern();
         self.bruecken_neu();
         self.bitten_pruefen();
         self.gelaende_neu = true;
@@ -806,6 +882,11 @@ impl Welt {
                         zu[g as usize] = (o[0] - p[0]).powi(2) + (o[1] - p[1]).powi(2) < r && versperrt(b, p, 0.25);
                     }
                 }
+            }
+        }
+        if let Some(f) = self.kapelle.and_then(|k| Land::feld(k.0)) {
+            for g in (-6..=6isize).flat_map(|d| (-6..=6isize).map(move |x| f as isize + d * N as isize + x)).filter(|g| (0..(N * N) as isize).contains(g)) {
+                zu[g as usize] |= self.an_der_kapelle(Land::ort(g as usize), 1.15);
             }
         }
         Gelaende { sperren, tritt: weich(&self.land.pfad), zu, wert: vec![0; N * N] }
@@ -985,9 +1066,20 @@ impl Welt {
         }
         aus
     }
+    /// How high the boards of the stage or the flagstones of the market lie on the ground here.
+    pub fn belaghoehe(&self, p: Ort) -> f32 {
+        let platte = |b: &Bau| {
+            let [x, z] = [p[0] - b.ort[0], p[1] - b.ort[1]];
+            let (s, c) = b.dreh.sin_cos();
+            let r = ((x * c - z * s).abs().powi(5) + (x * s + z * c).abs().powi(5)).powf(0.2);
+            // Towards the edge the stones have wandered off.
+            PLATTE * ((8.75 - r) / 0.4).clamp(0., 1.)
+        };
+        self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig() && abstand(b.ort, p) < 11.).map(platte).fold(self.bretter(p), f32::max)
+    }
     /// The ground under the feet, with the bridges and the boards of the stage.
     pub fn boden_hoehe(&self, p: Ort) -> f32 {
-        let mut y = self.land.y(p) + self.bretter(p);
+        let mut y = self.land.y(p) + self.belaghoehe(p);
         if y < 0. && self.eis.dick > 0. && self.eisdicke(p) > 0. {
             y = 0.012;
         }
@@ -999,14 +1091,14 @@ impl Welt {
 #[test]
 fn die_schnelle_sperre_sperrt_dasselbe() {
     let mut w = Welt::neu(3);
-    for (k, art) in [Wohnhaus, Wohnhaus, Bauernhof, Muehle, Steinbruch, Marktplatz, Lager, Taverne].into_iter().enumerate() {
+    for (k, art) in [Wohnhaus, Wohnhaus, Bauernhof, Muehle, Steinbruch, Marktplatz, Lager, Taverne, Mauer, Tor, Wachturm].into_iter().enumerate() {
         let a = k as f32 * 0.785;
         w.stelle_hin(art, [34. * a.sin(), 34. * a.cos()], a * 1.7);
     }
     let sperren = w.sperren();
     for f in 0..N * N * 4 {
         let p = [(f % (2 * N)) as f32 / 2. - 64., (f / (2 * N)) as f32 / 2. - 64.];
-        for rand in [0.25, 0., -0.35] {
+        for rand in [0.25, 0.] {
             assert_eq!(w.passt(p, rand).is_ok(), w.passt_bei(&sperren, p, rand).is_ok(), "{p:?} {rand}");
         }
     }

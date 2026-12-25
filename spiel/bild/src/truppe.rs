@@ -33,9 +33,9 @@ pub struct Truppe {
     zeit: f32,
     beutel: HashMap<u32, Beutel>,
     funkeln: Gd<Texture2D>,
-    /// Where the band sits tonight before it comes, and the place in the rules it was found for.
-    feuer: Option<(Ort, Ort)>,
     faehnchen: Vec<Faehnchen>,
+    /// What a thief pulls over his head when he believes nobody sees him then.
+    sack: Option<(Gd<MeshInstance3D>, f32)>,
 }
 /// A purse in the grass and the glint on its coins.
 struct Beutel {
@@ -80,12 +80,45 @@ impl Truppe {
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
-        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), feuer: None, faehnchen: vec![] }
+        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), faehnchen: vec![], sack: None }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         self.zeit += dt;
         self.leuchten(welt, leute, auge, nacht, dt);
         self.beutel(welt, auge, nacht);
+        self.sack(welt, leute, dt);
+    }
+    /// Whom I do not see, he does not see me either.
+    fn sack(&mut self, welt: &Welt, leute: &Leute, dt: f32) {
+        let kopf = welt.leute.iter().find(|m| welt.versteckt(m)).and_then(|m| Some((leute.kopf(m.id)?, m.blick)));
+        let Some((kopf, blick)) = kopf else {
+            if let Some((mut k, _)) = self.sack.take() {
+                k.queue_free();
+            }
+            return;
+        };
+        let (k, auf) = self.sack.get_or_insert_with(|| {
+            let mut k = MeshInstance3D::new_alloc();
+            if let Some(m) = sackform() {
+                k.set_mesh(&m);
+            }
+            let mut s = StandardMaterial3D::new_gd();
+            s.set_roughness(0.95);
+            s.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+            s.set_flag(base_material_3d::Flags::SRGB_VERTEX_COLOR, true);
+            s.set_cull_mode(base_material_3d::CullMode::DISABLED);
+            k.set_material_override(&s);
+            self.wurzel.add_child(&k);
+            (k, 0.)
+        });
+        // Pulled down in a third of a second. It breathes, and now and then he looks to the other side.
+        *auf += dt;
+        let t = (*auf / 0.35).min(1.);
+        let zieht = 1. - t * t * (3. - 2. * t);
+        let schaut = 0.5 * (*auf * 0.9).sin().signum() * ((*auf * 0.9).sin().abs() * 4.).min(1.);
+        let atem = 1. + 0.018 * (*auf * 4.2).sin();
+        let dreh = Basis::from_axis_angle(Vector3::UP, blick + schaut * t);
+        k.set_transform(Transform3D::new(dreh * Basis::from_scale(Vector3::new(atem, 1. - 0.6 * zieht, atem)), kopf.origin + Vector3::UP * 0.42 * zieht));
     }
     /// Lost in flight, still full: small, but it glints until somebody bends down for it.
     fn beutel(&mut self, welt: &Welt, auge: Vector3, nacht: f32) {
@@ -141,12 +174,8 @@ impl Truppe {
         }
     }
     /// The band that comes tonight sits at its fire, for those who have heard of it.
-    pub fn feuer(&mut self, welt: &Welt) -> Option<(Ort, u16)> {
-        let start = lagert(welt)?;
-        if self.feuer.is_none_or(|f| f.0 != start.0) {
-            self.feuer = Some((start.0, feuerstelle(welt, start.0)));
-        }
-        self.feuer.map(|f| (f.1, start.1))
+    pub fn feuer(&self, welt: &Welt) -> Option<(Ort, u16)> {
+        lagert(welt)
     }
     /// A pennant where guards were sent to: seen while one gives orders, and as long as the horn blows.
     pub fn faehnchen(&mut self, welt: &Welt, zeigt: impl Fn(&Mensch) -> bool, dt: f32) {
@@ -286,23 +315,6 @@ fn lagert(welt: &Welt) -> Option<(Ort, u16)> {
     let v = welt.vorhaben.as_ref().filter(|v| v.koepfe > 0 && welt.stunde() >= 18.)?;
     matches!(welt.gehoertes().or(welt.getuschel())?.was, regeln::nacht::Klatsch::Raeuber(..)).then_some((v.start, v.koepfe))
 }
-/// Nobody makes a fire on the road one is to come along. Near by, where there is room, and as many trees around as can be.
-fn feuerstelle(welt: &Welt, start: Ort) -> Ort {
-    let baeume: Vec<Ort> = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, start) < 24.).map(|b| b.ort).collect();
-    let wert = |o: Ort| {
-        let rund = |r: f32, n: usize| (0..n).map(move |k| k as f32 * std::f32::consts::TAU / n as f32).map(move |w| [o[0] + r * w.sin(), o[1] + r * w.cos()]);
-        let platz = [o].into_iter().chain(rund(1.2, 6)).chain(rund(2.6, 10)).all(|p| welt.karte_frei(p) && welt.strasse_frei(p).is_ok() && welt.land.fest(p) == 0);
-        let eben = rund(2.4, 8).map(|p| (welt.land.y(p) - welt.land.y(o)).abs()).fold(0., f32::max);
-        let nah = baeume.iter().map(|b| abstand(*b, o)).fold(99., f32::min);
-        (platz && eben < 0.5 && nah > 2.9).then(|| baeume.iter().filter(|b| abstand(**b, o) < 9.).count() as f32 - 0.35 * abstand(o, start) - 3. * eben)
-    };
-    (0..140)
-        .map(|k| (k as f32 * 2.4, 1.25 * (k as f32).sqrt()))
-        .map(|(w, r)| [start[0] + r * w.sin(), start[1] + r * w.cos()])
-        .filter_map(|o| Some((wert(o)?, o)))
-        .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map_or(start, |x| x.1)
-}
 /// A thin pole with a blue pennant, the colours of the guard, about as high as a man.
 fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
     let farbe = |c: Color| {
@@ -356,6 +368,49 @@ fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
     tuch.set_material_override(&stoff);
     knoten.add_child(&tuch);
     (knoten, tuch.upcast())
+}
+/// An old sack from the shoulders up, tied at the top, with two holes that do not sit quite level.
+fn sackform() -> Option<Gd<ArrayMesh>> {
+    const RUND: usize = 28;
+    // Height over the neck and radius.
+    const RINGE: [(f32, f32); 12] = [(-0.34, 0.33), (-0.26, 0.325), (-0.15, 0.29), (-0.04, 0.215), (0.05, 0.168), (0.14, 0.166), (0.22, 0.15), (0.275, 0.11), (0.3, 0.05), (0.325, 0.034), (0.36, 0.062), (0.4, 0.085)];
+    let p = |i: usize, k: usize| {
+        let (y, r) = RINGE[i];
+        let w = k as f32 / RUND as f32 * std::f32::consts::TAU;
+        let falte = 1. + (0.05 + 0.05 * (i as f32 / 11.)) * (w * 7. + y * 9.).sin() + 0.025 * (w * 3. - y * 14.).cos();
+        Vector3::new(r * falte * w.sin(), y + 0.012 * (w * 5.).sin(), r * falte * w.cos())
+    };
+    let mut form = SurfaceTool::new_gd();
+    form.begin(mesh::PrimitiveType::TRIANGLES);
+    for i in 0..RINGE.len() - 1 {
+        for k in 0..RUND {
+            for (a, b) in [(i, k), (i + 1, k), (i + 1, k + 1), (i, k), (i + 1, k + 1), (i, k + 1)] {
+                // Rough linen, darker in the folds and with a cord round the neck of it.
+                let w = b as f32 / RUND as f32 * std::f32::consts::TAU;
+                let h = 0.82 + 0.18 * (w * 7. + RINGE[a].0 * 9.).sin() * 0.5;
+                let c = if (8..=9).contains(&a) { Color::from_rgb(0.2, 0.13, 0.07) } else { Color::from_rgb(0.56 * h, 0.44 * h, 0.28 * h) };
+                form.set_color(c);
+                form.set_smooth_group(0);
+                form.add_vertex(p(a, b % RUND));
+            }
+        }
+    }
+    for (x, y, r) in [(-0.066, 0.118, 0.026), (0.062, 0.134, 0.032)] {
+        let auge = |w: f32, q: f32| {
+            let (px, py) = (x + q * w.sin(), y + q * 1.15 * w.cos());
+            Vector3::new(px, py, (0.183f32.powi(2) - px * px).max(0.).sqrt() + 0.004)
+        };
+        for k in 0..12 {
+            let w = |k: i32| k as f32 / 12. * std::f32::consts::TAU;
+            for q in [auge(0., 0.), auge(w(k), r), auge(w(k + 1), r)] {
+                form.set_color(Color::from_rgb(0.015, 0.012, 0.01));
+                form.add_vertex(q);
+            }
+        }
+    }
+    form.index();
+    form.generate_normals();
+    form.commit()
 }
 /// A star of light with four thin rays.
 fn funkeln() -> Gd<Texture2D> {
