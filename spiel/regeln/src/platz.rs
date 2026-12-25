@@ -514,6 +514,12 @@ impl Weg<'_> {
         let laengs = [[c * l.copysign(x), -s * l.copysign(x)], [s * l.copysign(z), c * l.copysign(z)]];
         laengs.iter().map(|a| [von[0] + a[0], von[1] + a[1]]).find(|&p| (hoch(p) - alt).abs() < 0.28).unwrap_or(von)
     }
+    /// Does the straight way lead over the rim of the stage?
+    pub(crate) fn ueber_den_rand(&self, von: Ort, nach: Ort) -> bool {
+        let Some(b) = self.buehne else { return false };
+        let (l, hoch) = (abstand(von, nach).max(0.01), |t: f32| crate::wunsch::bretter(b, [0, 1].map(|k| von[k] + (nach[k] - von[k]) * t)));
+        (0..60).map(|k| k as f32 * 0.12 / l).take_while(|t| *t < 1.).any(|t| (hoch(t) - hoch((t + 0.12 / l).min(1.))).abs() > 0.28)
+    }
     /// Steer early, then slide along the neighbour on the last tight step.
     pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> Ort {
         let (x, y) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);

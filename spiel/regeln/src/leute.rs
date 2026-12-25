@@ -787,6 +787,12 @@ impl Welt {
             let p = weg.ausweichen(m, z, d, schritt, dt);
             let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
             m.ort = weg.an_den_brettern(m.ort, p);
+            // Held up at the stage, one looks for its steps again instead of pushing against the boards.
+            let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
+            if m.stau > 25 && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {
+                m.pfad.clear();
+                return false;
+            }
             // No corner is cut on the steps of the stage.
             if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
