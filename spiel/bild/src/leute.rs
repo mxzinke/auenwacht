@@ -80,6 +80,8 @@ struct Figur {
     tanz: Vector3,
     dreh: f32,
     versatz: duell::Versatz,
+    /// Limping: 1 while all the weight is on the bad leg, -1 on the good one.
+    hinkt: f32,
     wechselzeit: f32,
     blende: f32,
     /// Height of the fallen above the ground, before and now.
@@ -171,6 +173,8 @@ struct Tracht {
     arm: bool,
     /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
     buendel: u8,
+    /// Bandaged until the wound has closed.
+    verband: bool,
     /// Stripes on the sleeve for whoever is well trained, and a scar for whoever stood in a raid.
     rang: bool,
     narbe: bool,
@@ -531,7 +535,9 @@ impl Leute {
         let beruf = format!("{art}_hut_{}", t.kleid);
         // Nobody wears straw in the snow, and not all of a trade buy from the same hatter.
         let berufshut = if t.winter { t.kleid != "bauer" || m.wer == Wer::Frau } else { wehrkleid(t.kleid) || m.id % 3 != 1 };
-        let hut = if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
+        let hut = if t.verband && !kind {
+            Some((format!("{art}_hut_verband"), false))
+        } else if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
             Some((beruf, t.kleid == "baecker"))
         } else if t.winter {
             Some((format!("{art}_hut_winter{}", (m.id / 3) % 3), true))
@@ -544,8 +550,9 @@ impl Leute {
             None if m.id.wrapping_mul(2654435761) >> 24 < if kind { 160 } else { 110 } && da(&format!("{art}_b{i}")) => format!("{art}_b{i}"),
             None => format!("{art}_k{i}"),
         };
+        let binde = (t.verband && !kind).then(|| format!("{art}_verband"));
         let rang = (t.rang && !t.winter).then(|| format!("{art}_rang"));
-        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(rang).chain(umhang).collect()
+        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(rang).chain(binde).chain(umhang).collect()
     }
     /// Nobody buys the same bolt of cloth as the neighbour. Trades keep their colour, only washed more or less often.
     fn faerbung(&self, m: &Mensch, t: &Tracht) -> Option<(String, [Vector3; 2])> {
@@ -655,6 +662,7 @@ impl Leute {
             kerbe: None,
             tanz: Vector3::ZERO,
             versatz: Default::default(),
+            hinkt: 0.,
             dreh: 0.,
             wechselzeit: 1.,
             blende: 0.,
@@ -871,7 +879,7 @@ impl Leute {
             let winter = welt.jahreszeit() == 3;
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
-            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0 };
+            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
@@ -1006,9 +1014,21 @@ impl Leute {
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
-            if zeigt && f.steht != f.lage {
+            // Over the bandaged leg the body sinks to that side, and the step is over quickly.
+            let lahm = m.wund > 0 && m.haltung == Haltung::Gehen && m.fuhre == Fuhre::Hand;
+            if lahm || f.hinkt != 0. {
+                let [links, rechts] = f.fuesse.bind().zehen;
+                let soll = if lahm { ((rechts.y - links.y) / 0.07).clamp(-1., 1.) } else { 0. };
+                f.hinkt += (soll - f.hinkt) * (1. - (-11. * dt * tempo).exp());
+                if !lahm && f.hinkt.abs() < 0.01 {
+                    f.hinkt = 0.;
+                }
+            }
+            if zeigt && (f.steht != f.lage || f.hinkt != 0.) {
                 f.steht = f.lage;
-                f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick) * Basis::from_axis_angle(Vector3::RIGHT, neigt), p));
+                let sinkt = f.hinkt.max(0.);
+                let dreh = Basis::from_axis_angle(Vector3::UP, blick) * Basis::from_axis_angle(Vector3::RIGHT, neigt) * Basis::from_axis_angle(Vector3::BACK, -0.085 * sinkt);
+                f.knoten.set_transform(Transform3D::new(dreh, p));
             }
             let art = sorte(m);
             if f.folge.0 != m.haltung {
@@ -1351,7 +1371,7 @@ impl Leute {
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
             if takt.is_none() {
-                f.offen += dt * f.tempo;
+                f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
             if zeigt && (f.offen > 0. || f.frisch) {
                 f.spieler.advance(f.offen as f64);

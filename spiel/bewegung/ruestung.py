@@ -6,6 +6,8 @@ import numpy as np
 
 KETTE, STREIFEN, BINDE, HELM = 24, 25, 26, 21
 STREIFEN_ORT = ((.36, .45, .0035), (.55, .64, .0035))
+# Wound three times round, each turn over the last.
+BINDE_ORT = ((.20, .42, .003), (.37, .59, .0048), (.54, .77, .0036))
 # Middle of the skull in z, half width, half depth, brow, nape, crown, end of the mail at the neck.
 KOPF = {"mann": (0.056, 0.121, 0.137, 1.676, 1.628, 1.792, 1.475), "frau": (0.046, 0.113, 0.126, 1.504, 1.452, 1.629, 1.325)}
 
@@ -32,6 +34,8 @@ def gitter(p, zu):
 def helm(art, form, stufe):
     """form 'kappe': a plain skull cap. 'helm': a brim all round and mail down to the shoulders. 'wickel': linen, wound."""
     z, bx, bz, vorn, hinten, oben, hals = KOPF[art]
+    if form == "wickel":
+        return wickel(art, stufe)
     if form == "helm":
         # The brim slopes down and would cover the eyes.
         vorn += .03 if art == "frau" else .014
@@ -78,6 +82,29 @@ def helm(art, form, stufe):
             n, d = -n, d[:, ::-1]
         fertig.append((p, n, d, t))
     return fertig
+
+
+def wickel(art, stufe):
+    """A head wrapped by somebody who had plenty of linen: every turn lies askew over the last."""
+    z, bx, bz, vorn, hinten, oben, _ = KOPF[art]
+    w = np.arange(18 if stufe == 0 else 10) * 2 * np.pi / (18 if stufe == 0 else 10)
+    ringe = [np.column_stack([np.sin(w) * (bx - .004), (vorn + hinten) / 2 + (vorn - hinten) / 2 * np.cos(w) - .006, z + np.cos(w) * (bz - .004)])]
+    n = 4 if stufe == 0 else 2
+    for k in range(n):
+        for u0, dick in ((.02, .007), (.8, .0125), (.99, .004))[: 3 if stufe == 0 else 2]:
+            u = (k + u0) / n
+            r = (1 - (u * .985) ** 2.6) ** .5
+            neig = (vorn + hinten) / 2 + (vorn - hinten) / 2 * np.cos(w)
+            schief = .011 * np.sin(w + 1.3 + 2.1 * k) * (1 - u) * (u0 > .1)
+            y = neig + (oben + .004 - neig) * u + schief
+            ringe.append(np.column_stack([np.sin(w) * (bx * r + dick), y, z + np.cos(w) * (bz * r + dick)]))
+    ringe.append(np.column_stack([0 * w, 0 * w + oben + .007, 0 * w + z]))
+    p = np.array(ringe) / 2
+    nn, d = gitter(p, True)
+    p = p.reshape(-1, 3)
+    if ((p - [0, (vorn + hinten) / 4, z / 2]) * nn).sum() < 0:
+        nn, d = -nn, d[:, ::-1]
+    return [(p, nn, d, BINDE)]
 
 
 def saum(p, dreiecke):

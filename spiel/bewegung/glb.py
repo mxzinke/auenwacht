@@ -417,6 +417,12 @@ class Figur:
                         arm = stoff[(p[stoff, 0] * seite).min(axis=1) > (0.098 if art == "mann" else 0.08)]
                         for von, neu, dreiecke in ruestung.streifen(p, normal, arm, alt[a], alt[b_]):
                             dazu(neu, normal[von], dreiecke, ruestung.STREIFEN, gelenk[von], w[von])
+                if nur == "verband":
+                    # The left arm.
+                    aermel = index[teil[index[:, 0]] == nummer_von("gambeson" if art == "mann" else "tunic")]
+                    aermel = aermel[p[aermel, 0].min(axis=1) > (0.098 if art == "mann" else 0.08)]
+                    for von, neu, dreiecke in ruestung.streifen(p, normal, aermel, alt[8], alt[9], ruestung.BINDE_ORT):
+                        dazu(neu, normal[von], dreiecke, ruestung.BINDE, gelenk[von], w[von])
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)

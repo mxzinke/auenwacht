@@ -203,9 +203,9 @@ def stuecke(art, basis):
     for name, (h, f) in huete.items():
         yield stueck(f"{art}_hut_{name}", "hut", oben + [h], farbton=f, hut=h, weit=h == "hood")
     if art != "kind":
-        for name, eisen in (("wache", "kappe"), ("ruestung", "helm")):
+        for name, eisen in (("wache", "kappe"), ("ruestung", "helm"), ("verband", "wickel")):
             yield stueck(f"{art}_hut_{name}", "hut", ["body", "gambeson" if art == "mann" else "tunic", "helm"], hut="helm", eisen=eisen, schulter=.05 * (art == "frau"))
-        for name in ("rang",):
+        for name in ("rang", "verband"):
             yield stueck(f"{art}_{name}", name, ["body", "gambeson" if art == "mann" else "tunic"], schulter=.05 * (art == "frau"))
     for i, f in enumerate(["6f8ea8", "9c5a40", "7d8c58"]):
         yield stueck(f"{art}_umhang{i}", "umhang", oben, schnitt=(0, f, "f2e6cc", f), farbton=f)
@@ -388,6 +388,17 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         f[teil == 13] = farbe("ffd686")
     f[teil == 21] = farbe({"kappe": "6f7884"}.get(tracht.get("eisen"), "939dac"))
     f[teil == STREIFEN] = farbe("e3a934")
+    # Clean linen, but it has soaked through at one spot.
+    binde = teil == BINDE
+    f[binde] = farbe("d8cdb4")
+    if binde.any():
+        oben = binde & (y > mitte)
+        # On the outside of the sleeve, or over the left brow.
+        ort_ = np.array([x[oben].mean() + .045, y[oben].mean(), z[oben].mean() + .03])
+        if tracht.get("eisen"):
+            ort_ = np.array([.075, y[oben].min() + .055, z[oben].mean() + .115])
+        rot = np.clip(1.25 - np.linalg.norm(ort - ort_, axis=1) / .034, 0, 1)[:, None] * binde[:, None]
+        f += (farbe("8e2a1c") - f) * rot
     f[ton == 8] = farbe("796050")
     f[np.isin(teil, [0, 18]) & (ton != 8)] = 1.0
     # Which cloth can be dyed anew: on top, and below the waist.
