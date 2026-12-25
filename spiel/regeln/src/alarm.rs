@@ -9,6 +9,8 @@ use std::collections::VecDeque;
 const SCHEU: f32 = 16.;
 /// Whoever stands at the bench stays at it a little longer.
 const AM_WERK: f32 = 10.;
+/// And how far off they may be when the horn blows in the dark.
+const NACHTS: f32 = 80.;
 
 fn tu(h: Haltung, t: f32, w: Wirkung) -> Tun {
     Tun::Tu(h, t, w)
@@ -30,7 +32,14 @@ impl Bande {
 impl Welt {
     /// Where the band will strike: its gate, else the first of them. For guards and for the eye of the player.
     pub fn brennpunkt(&self) -> Option<Ort> {
-        let b = self.banden.iter().find(|b| b.stuermt())?;
+        self.banden.iter().filter(|b| b.stuermt()).find_map(|b| self.zielt_auf(b))
+    }
+    /// The same for every band that is on its way: which one, where, and how many are left of it.
+    pub fn brennpunkte(&self) -> Vec<(u32, Ort, usize)> {
+        let koepfe = |id: u32| self.leute.iter().filter(|m| m.tot.is_none() && m.rolle == Rolle::Raeuber(id)).count();
+        self.banden.iter().filter(|b| b.stuermt()).filter_map(|b| Some((b.id, self.zielt_auf(b)?, koepfe(b.id)))).collect()
+    }
+    fn zielt_auf(&self, b: &crate::kampf::Bande) -> Option<Ort> {
         let drin = self.leute.iter().find(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_none() && (!self.ring.zu || self.drinnen(m.ort)));
         drin.map(|m| m.ort).filter(|_| self.ring.zu).or_else(|| b.tor.or(b.ziel).and_then(|t| self.bau(t)).filter(|t| t.haelt()).map(|t| t.ort)).or(drin.map(|m| m.ort))
     }
@@ -110,8 +119,12 @@ impl Welt {
     /// Behind the door until the street is quiet. A workshop that was left in peace works on.
     pub(crate) fn bleibt_drin(&self, m: &Mensch) -> bool {
         let gestoert = |a: u32| self.banden.iter().any(|b| b.gestoert.contains(&a));
-        let weit = if m.arbeit.is_none_or(gestoert) { 26. } else { 14. };
+        let weit = if self.nachtalarm() { NACHTS } else if m.arbeit.is_none_or(gestoert) { 26. } else { 14. };
         self.naechster_feind(m.ort).is_some_and(|f| f.2 < weit)
+    }
+    /// The horn in the dark: nobody without a spear has any business in the street now.
+    fn nachtalarm(&self) -> bool {
+        self.alarm() && !(5.5..19.5).contains(&self.stunde())
     }
     /// Is this somebody at the bench, or out and about?
     fn am_werk(&self, m: &Mensch) -> Option<u32> {
@@ -124,6 +137,7 @@ impl Welt {
         if self.naechster_feind([0.; 2]).is_none() {
             return;
         }
+        let nachtalarm = self.nachtalarm();
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
             if m.id == 0 || m.drin.is_some() || m.tot.is_some() || m.fort || m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.ist_wache(m) || self.ist_held(m.id) || Welt::oben(m) || traegt_leiche(m) {
@@ -142,8 +156,17 @@ impl Welt {
             }
             let werk = self.am_werk(m);
             // With a bucket in hand and the roof on fire one is braver than usual.
-            let scheu = if m.wer == Wer::Kind { 1.5 * SCHEU } else if m.guss { 6. } else if werk.is_some() { AM_WERK } else { SCHEU };
-            if d > scheu {
+            let scheu = if m.wer == Wer::Kind { 1.5 * SCHEU } else if m.guss { 4. } else if werk.is_some() { AM_WERK } else { SCHEU };
+            // At the horn everybody makes for home, one a moment after the other.
+            let heim = !m.guss && werk.is_none() && d < NACHTS && nachtalarm && self.zufall.zahl() < 0.25;
+            if d > scheu && !heim {
+                continue;
+            }
+            // The one with the bucket lets them pass and keeps the water. Running away would be the end of the roof.
+            if m.guss && m.wer != Wer::Kind {
+                if self.bedroht(m.ort, 4.).is_some() {
+                    self.ducken(i);
+                }
                 continue;
             }
             // Already running, and nobody stands at that door.

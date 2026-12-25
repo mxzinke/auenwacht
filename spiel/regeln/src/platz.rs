@@ -515,6 +515,14 @@ impl Welt {
         v.retain(|(_, k)| abstand_kasten(o, k).1 < weit);
         v
     }
+    /// So close to a stall of the market that a shoulder would brush its cloth.
+    pub fn an_der_bude(&self, p: Ort) -> bool {
+        let buden = self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick)));
+        buden.into_iter().any(|(o, blick)| {
+            let w = (blick[0] - o[0]).atan2(blick[1] - o[1]);
+            abstand(o, p) < 3. && abstand_kasten(p, &([o[0] + 0.372 * w.sin(), o[1] + 0.372 * w.cos()], w, [3.2, 2.1])).1 < 0.3
+        })
+    }
     /// As near to `x` as a cart in front of its pusher allows, who looks at `hin` or else at the nearest wall.
     pub(crate) fn karrenplatz(&self, x: Ort, hin: Option<Ort>) -> Ort {
         let mut nah = self.hindernisse(x, 6.);
@@ -612,6 +620,7 @@ pub(crate) struct Weg<'a> {
     pub nach: &'a [Mensch],
     /// How muddy the bare ground is.
     pub nass: f32,
+    pub regen: bool,
     /// The stage on the square and the way it faces.
     pub buehne: Option<(Ort, f32)>,
     /// Who is around the walker whose turn it is, see `umsehen`.

@@ -92,6 +92,9 @@ struct Figur {
     kerbe: Option<Gd<Decal>>,
     tanz: Vector3,
     dreh: f32,
+    /// Behind a barrow: how far the figure stands beside where the rules have it, and how much it is turned.
+    schwenk: (Vector3, f32),
+    karrenblick: f32,
     versatz: duell::Versatz,
     /// Limping: 1 while all the weight is on the bad leg, -1 on the good one.
     hinkt: f32,
@@ -190,6 +193,8 @@ struct Tracht {
     /// The people of which lord.
     herr: Option<regeln::herren::Herr>,
     winter: bool,
+    /// The cape over the head while it pours.
+    regen: bool,
     /// Faded cloth for a household that never bought any.
     arm: bool,
     /// Someone else's hat, a pot or a swarm of bees sits up there.
@@ -355,7 +360,7 @@ pub struct Leute {
     pub ruhe: Vec<Ruhe>,
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
-    traegt: [Option<Transform3D>; 2],
+    traegt: [Option<Transform3D>; 3],
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
@@ -630,7 +635,7 @@ impl Leute {
             }
         }
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 2], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -638,7 +643,7 @@ impl Leute {
         let da = |n: &str| self.schrank.contains_key(&format!("{n}_0"));
         let kind = m.wer == Wer::Kind;
         let i = m.gesicht % regeln::leute::koepfe(m.wer);
-        let umhang = t.winter.then(|| format!("{art}_umhang{}", m.id % 3));
+        let umhang = (t.winter || t.regen).then(|| format!("{art}_umhang{}", m.id % 3));
         let fremd = format!("{art}_k_{}", t.kleid);
         if !t.kleid.is_empty() && da(&fremd) {
             return [format!("{art}_{}", t.kleid), fremd].into_iter().chain(umhang).collect();
@@ -790,6 +795,8 @@ impl Leute {
             versatz: Default::default(),
             hinkt: 0.,
             dreh: 0.,
+            schwenk: (Vector3::ZERO, 0.),
+            karrenblick: f32::NAN,
             wechselzeit: 1.,
             blende: 0.,
             hoch: [0.; 2],
@@ -973,7 +980,7 @@ impl Leute {
         let lasten: HashMap<u32, (Zutat, Trage)> = welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
-        self.traegt = [None; 2];
+        self.traegt = [None; 3];
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
@@ -1026,7 +1033,12 @@ impl Leute {
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
             let hemd = kleid == "hemd";
-            let tracht = Tracht { wer: m.wer, kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 }, kleid, herr: welt.herr_von(m), winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
+            // Taken from its hook indoors, hung up again indoors. Two in three own one that is worth it.
+            let regen = match self.figuren.get(&m.id) {
+                Some(f) if m.drin.is_none() => f.tracht.regen,
+                _ => welt.regnet() && m.id % 3 != 0 && !hemd && m.rolle == Rolle::Dorf && !wehrkleid(kleid),
+            };
+            let tracht = Tracht { wer: m.wer, kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 }, herr: welt.herr_von(m), kleid, regen: regen && !winter, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
@@ -1133,6 +1145,22 @@ impl Leute {
                 let v = f.versatz.ort;
                 p += v + Vector3::UP * if m.hoch > 0. { 0. } else { duell::stufe(welt, m.ort, v) };
                 blick += f.versatz.dreh;
+            }
+            if m.fuhre == Fuhre::Karre || f.schwenk != (Vector3::ZERO, 0.) {
+                let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                let (ort, dreh) = if m.fuhre == Fuhre::Karre { schwenk(m, p, blick) } else { (Vector3::ZERO, 0.) };
+                let schritt = dt * tempo;
+                let alt = blick + f.schwenk.1;
+                // What the rules turn at once the barrow has not turned yet.
+                let ruck = if f.karrenblick.is_finite() { bogen(f.karrenblick - alt).clamp(-0.6, 0.6) } else { 0. };
+                let jetzt = f.schwenk.1 + ruck;
+                f.schwenk = (f.schwenk.0.move_toward(ort, schritt * 1.5), jetzt + bogen(dreh - jetzt).clamp(-1.9 * schritt, 1.9 * schritt));
+                p += f.schwenk.0;
+                p.y += welt.boden_hoehe([p.x, p.z]) - welt.boden_hoehe([p.x - f.schwenk.0.x, p.z - f.schwenk.0.z]);
+                blick += f.schwenk.1;
+                f.karrenblick = blick;
+            } else {
+                f.karrenblick = f32::NAN;
             }
             let mut liegt = 0.;
             if m.tot.is_some() {
@@ -1636,7 +1664,7 @@ impl Leute {
             }
         }
     }
-    pub fn traeger(&self) -> [Option<Transform3D>; 2] {
+    pub fn traeger(&self) -> [Option<Transform3D>; 3] {
         self.traegt
     }
     /// Dark figures round the fire of the band that is still to come: two on each log, the others stand behind them.
@@ -1733,6 +1761,39 @@ impl Leute {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
     }
 }
+/// The wheel of a barrow keeps to the way and does not swing round with every turn: it runs ahead over the next corner,
+/// and whoever pushes comes round behind it.
+fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
+    const RAD: f32 = 1.91;
+    if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) || m.pfad.is_empty() {
+        return (Vector3::ZERO, 0.);
+    }
+    let (mut rad, mut rest) = ([p.x, p.z], RAD);
+    for &z in m.pfad.iter().rev() {
+        let d = regeln::abstand(rad, z);
+        if d >= rest {
+            rad = [0, 1].map(|i| rad[i] + (z[i] - rad[i]) * rest / d);
+            rest = 0.;
+            break;
+        }
+        (rad, rest) = (z, rest - d);
+    }
+    // At the end of the way it stands as it has to for loading.
+    let ende = m.pfad[0];
+    let (s, c) = match m.plan.get(1) {
+        Some(Tun::Schau(z)) if matches!(m.plan[0], Tun::Geh(_)) && regeln::abstand(*z, ende) > 0.1 => (z[0] - ende[0]).atan2(z[1] - ende[1]),
+        _ => blick,
+    }
+    .sin_cos();
+    let rad = [rad[0] + rest * s, rad[1] + rest * c];
+    let hin = [rad[0] - p.x, rad[1] - p.z];
+    if hin[0].hypot(hin[1]) < 0.5 {
+        return (Vector3::ZERO, 0.);
+    }
+    let w = hin[0].atan2(hin[1]);
+    let dreh = (w - blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    (Vector3::new(hin[0] - RAD * w.sin(), 0., hin[1] - RAD * w.cos()).limit_length(Some(0.8)), dreh)
+}
 struct Tanz {
     ort: Vector3,
     blick: f32,
@@ -1770,7 +1831,7 @@ fn tanzpaare(welt: &Welt) -> HashMap<u32, Tanz> {
 }
 
 fn hoehe_tanz(welt: &Welt, m: &Mensch) -> f32 {
-    welt.land.y(m.ort) + welt.bretter(m.ort)
+    welt.land.y(m.ort) + welt.belaghoehe(m.ort)
 }
 
 fn verkaufsware(w: Ware) -> &'static str {

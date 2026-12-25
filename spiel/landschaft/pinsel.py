@@ -482,11 +482,37 @@ def gestein():
     """Red: broad planes, green: cracks, blue: grain, alpha: lichen."""
     schicht = feld(4, 40, 1.5, np.exp(-(fx / 14.) ** 2))
     grob, fein = feld(3, 30, 1.7), feld(40, 240, .8)
-    linie = abs(feld(4, 22, 1.5))
-    riss = (1 - stufe(.015, .10, linie)) * stufe(-.1, .8, feld(3, 12))
+    feld(4, 22, 1.5)  # keeps the row of random numbers
+    # Rock breaks along straight joints that meet at corners and peter out.
+    r = Random(4417).uniform
+    y, x = np.mgrid[0:1024, 0:1024] / 1024
+    x, y = x + .009 * grob + .0003 * fein, y + .009 * schicht + .0003 * fein.T
+    orte = [((i + r(.08, .92)) / 5, (j + r(.08, .92)) / 5) for i in range(5) for j in range(5)]
+    nah = np.full((2, 1024, 1024), 9.)
+    wer = np.zeros((2, 1024, 1024), int)
+    alle = [(u + i, v + j) for u, v in orte for i in (-1, 0, 1) for j in (-1, 0, 1)]
+    for k, (u, v) in enumerate(alle):
+        d = (x - u) ** 2 + (y - v) ** 2
+        erster, zweiter = d < nah[0], (d >= nah[0]) & (d < nah[1])
+        nah[1] = np.where(erster, nah[0], np.where(zweiter, d, nah[1]))
+        wer[1] = np.where(erster, wer[0], np.where(zweiter, k, wer[1]))
+        nah[0], wer[0] = np.where(erster, d, nah[0]), np.where(erster, k, wer[0])
+    p = np.array(alle)[wer]
+    kante = (nah[1] - nah[0]) / (2 * np.hypot(*np.moveaxis(p[0] - p[1], -1, 0)) + 1e-9)
+    stark = stufe(-.55, .9, feld(3, 9))
+    riss = (1 - stufe(.0004, .0012 + .0052 * stark, kante)) * stufe(.06, .4, stark)
     h = .16 * schicht + .14 * grob
     flaeche = .5 * relief(h, 1.6) + .06 * grob
     bild(np.dstack([flaeche, riss, .5 + .16 * fein, .5 + .2 * feld(5, 60, 1.2)]) * 255).save(ordner / "gestein.png")
+
+
+def gesteinshang():
+    """Red and green: which way the rock falls off, at its cracks and planes. A step of 1/16 fills the channel."""
+    f, riss = (np.asarray(Image.open(ordner / "gestein.png")).astype(float)[..., i] / 255 for i in (0, 1))
+    tief = np.fft.ifft2(np.fft.fft2(riss) * np.exp(-(frq / 190.) ** 2)).real
+    hoch = .10 * f - .075 * tief
+    sx, sy = ((np.roll(hoch, -1, i) - np.roll(hoch, 1, i)) / 2 for i in (1, 0))
+    bild(np.dstack([.5 + 8 * sx, .5 + 8 * sy, .5 + 0 * sx]) * 255).save(ordner / "gesteinshang.png")
 
 
 def grosse_felder():
@@ -549,7 +575,7 @@ def streu():
 
 for name, mach in [
     ("windbild", windbild), ("wiese", boden_wiese), ("erde", boden_erde), ("kies", boden_kies), ("pflaster", boden_pflaster),
-    ("borke", rinde), ("gestein", gestein), ("feld", grosse_felder), ("wellen", wellen), ("streu", streu),
+    ("borke", rinde), ("gestein", gestein), ("gesteinshang", gesteinshang), ("feld", grosse_felder), ("wellen", wellen), ("streu", streu),
 ]:
     if soll(name):
         mach()

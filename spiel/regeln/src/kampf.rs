@@ -28,6 +28,9 @@ pub struct Bande {
     pub tor: Option<u32>,
     #[serde(default)]
     pub leiter: Option<u32>,
+    /// Belongs to a bigger band and has no trunk: these climb.
+    #[serde(default)]
+    pub zweite: bool,
     /// The gate they are heading for, known as soon as the horn blows.
     #[serde(default)]
     pub ziel: Option<u32>,
@@ -77,6 +80,9 @@ pub struct Bande {
     pub angriff: bool,
     #[serde(default)]
     pub verjagt: bool,
+    /// They have seen somebody with a fork and thought better of it.
+    #[serde(default)]
+    pub umgekehrt: bool,
     /// The lord lets them go.
     #[serde(default)]
     pub entlassen: bool,
@@ -219,6 +225,11 @@ impl Welt {
     /// Robbers at a chosen place, for trying out a fight.
     pub fn ueberfall(&mut self, ort: Ort, n: u16) {
         self.bande(ort, n, None);
+    }
+    /// Those who come quietly from the other side, with nothing but a ladder.
+    pub fn zweite_bande(&mut self, ort: Ort, n: u16) {
+        self.bande(ort, n, None);
+        self.banden.last_mut().unwrap().zweite = true;
     }
     pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
@@ -402,7 +413,7 @@ impl Welt {
         let zur_burg = kommt(self.bauten[0].tuer());
         let mut fackel = VecDeque::new();
         let brennt = zur_burg && self.zuendeln(m, &b, &mut fackel, &kommt);
-        if beute.is_some_and(|x| !x.0) && b.koepfe > crate::streife::KLEIN && self.belagern(m, &b, &mut p) {
+        if beute.is_some_and(|x| !x.0) && (b.zweite || b.koepfe > crate::streife::KLEIN) && self.belagern(m, &b, &mut p) {
             return p;
         }
         let beute = beute.filter(|x| x.0).map(|x| x.1);
@@ -438,12 +449,15 @@ impl Welt {
         }
         let zug = self.im_zug(m);
         if let (true, Some(z)) = (m.marsch && (zug || self.alarm()), m.posten) {
-            if abstand(m.ort, z) > 2.5 {
+            // Round a fire, not into it.
+            let feuer = self.banden.iter().any(|b| b.ruht() && abstand(b.start, z) < 0.1);
+            if abstand(m.ort, z) > if feuer { 4.2 } else { 2.5 } {
                 // To the meeting point in one's own time, each to his own spot.
                 let w = m.id as f32 * 2.4;
-                let platz = [z[0] + 1.8 * w.sin(), z[1] + 1.8 * w.cos()];
+                let r = if feuer { 3.6 } else { 1.8 };
+                let platz = (0..9).map(|k| w + k as f32 * 0.7).map(|w| [z[0] + r * w.sin(), z[1] + r * w.cos()]).find(|&o| self.karte.gut(o) && self.lagerfrei(o)).unwrap_or(z);
                 let ruhig = zug && !self.banden.iter().any(|b| b.angriff);
-                p.push_back(if ruhig { Tun::Geh(if self.karte.gut(platz) { platz } else { z }) } else { Tun::Renn(z) });
+                p.push_back(if ruhig { Tun::Geh(platz) } else { Tun::Renn(if feuer { platz } else { z }) });
                 return true;
             }
             m.marsch = false;
@@ -480,8 +494,8 @@ impl Welt {
             return true;
         }
         let feind =
-            self.feinde().filter(|f| !self.laesst(f) || abstand(f.ort, m.ort) < 7.).filter(|f| !(self.ring.zu && m.posten.is_none()) || self.drinnen(f.ort)).filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| (f.gegner.is_some(), f.ort)).min_by(|a, b| a.0.cmp(&b.0).then(abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort))));
-        if let Some((belegt, f)) = feind {
+            self.feinde().filter(|f| !self.laesst(f) || abstand(f.ort, m.ort) < 7.).filter(|f| !(self.ring.zu && m.posten.is_none()) || self.drinnen(f.ort)).filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| (f.gegner.is_some(), f.ort, f.id)).min_by(|a, b| a.0.cmp(&b.0).then(abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort))));
+        if let Some((belegt, f, fid)) = feind {
             if self.schuetze(m) {
                 let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.sicht(m.ort, x.ort);
                 let ziel = self.feinde().filter(gut).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map(|x| (x.id, x.ort));
@@ -505,8 +519,14 @@ impl Welt {
                 }
             }
             // Approach an open side of the opponent, including through the gate.
-            // Where two are at it already, the third waits a spear's length off.
-            let weit = if belegt { 2.6 } else { ABSTAND };
+            // Where two are at it already, the third stabs from the side; the fourth waits a spear's length off.
+            let seite = belegt && m.hoch <= 0. && !self.schuetze(m) && !self.leute.iter().any(|x| x.id != m.id && x.gegner.is_none() && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stoss(z)) if *z == fid)));
+            if seite && abstand(m.ort, f) < 1.75 && self.schlagbahn(m.ort, f) {
+                let pause = self.zufall.zwischen(0.9, 2.2);
+                Self::von_der_seite(f, fid, pause, p);
+                return true;
+            }
+            let weit = if seite { 1.4 } else if belegt { 2.6 } else { ABSTAND };
             let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
             // Never into the back of somebody else's fight.
             let kampf: Vec<Ort> = self.leute.iter().filter(|x| x.id != m.id && x.gegner.is_some() && abstand(x.ort, f) < 5.).map(|x| x.ort).collect();
@@ -515,7 +535,7 @@ impl Welt {
                     let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 12.;
                     [f[0] + weit * w.sin(), f[1] + weit * w.cos()]
                 })
-                .find(|&q| self.karte.frei(q) && self.lagerfrei(q) && self.frei_fuer(m.id, q) && kampf.iter().all(|&o| abstand(o, q) > 1.2) && self.schlagbahn(q, f));
+                .find(|&q| self.karte.frei(q) && self.lagerfrei(q) && self.frei_fuer(m.id, q) && kampf.iter().all(|&o| abstand(o, q) > 1.2 || seite && o == f) && self.schlagbahn(q, f));
             let ziel = platz.unwrap_or(f);
             if abstand(m.ort, ziel) > 0.12 {
                 // Round other people's fights, not through them.
@@ -1008,7 +1028,7 @@ impl Welt {
                 self.geschichte.wehrlos += 1;
             }
             let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
-            if !gefallen.is_empty() && !self.alarm() {
+            if (!gefallen.is_empty() || b.umgekehrt && b.beute == 0) && !self.alarm() {
                 if b.herr.is_none() {
                     self.melde(Was::Sieg(b.koepfe), b.start);
                 }
@@ -1028,6 +1048,11 @@ impl Welt {
             }
             if b.lager.is_none() && !b.dieb {
                 self.nach_dem_kampf(gefallen.len(), b.gegenwehr, b.beute);
+                if b.beute == 0 && b.truhe <= 0 {
+                    let alt = self.geschichte.nachtwerk.unwrap_or_default();
+                    let n = gefallen.len() as u16;
+                    self.geschichte.nachtwerk = Some((alt.0 + n, alt.1 + b.koepfe.saturating_sub(n)));
+                }
             }
             if let Some(g) = b.lager {
                 self.erwerben(g);

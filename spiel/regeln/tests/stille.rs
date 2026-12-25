@@ -45,3 +45,52 @@ fn nie_lange_ohne_entscheidung_und_neues_einzeln() {
     // Chance leaves a hole now and then; 45 of 48 villages have none.
     assert!(warten <= 1, "{warten} von 8 Dörfern warten länger als drei Minuten");
 }
+/// It pours: whoever has time stands under a roof or goes home, nobody sits down on a wet bench, and work goes on.
+#[test]
+fn bei_regen_unter_das_dach() {
+    let mut w = Welt::neu(3);
+    w.ohne_vorfaelle = true;
+    let (mut nass, mut sitzt, mut dach) = (0., 0., 0.);
+    let ende = w.zeit + 4. * TAG as f64;
+    let mut seit = 0.;
+    while w.zeit < ende {
+        w.schritt();
+        seit = if w.regnet() { seit + SCHRITT } else { 0. };
+        // Those who sat already finish their break.
+        if seit > 45. {
+            nass += SCHRITT;
+            sitzt += w.dorf().filter(|m| m.drin.is_none() && m.haltung == leute::Haltung::Sitzen && m.wer != leute::Wer::Kind).count() as f32 * SCHRITT;
+            dach += w.dorf().filter(|m| m.drin.is_none() && m.tempo == 0. && w.bauten.iter().any(|b| [-1.5, 1.5, -2.3, 2.3].iter().any(|&x| abstand(b.welt([x, b.art.plan().mass[1] / 2. + 0.5]), m.ort) < 0.3))).count() as f32 * SCHRITT;
+        }
+    }
+    println!("{nass:.0} s Regen, {sitzt:.0} s auf nassen Bänken, {dach:.0} s unter dem Dachrand");
+    assert!(nass > 60. && dach > 30. && sitzt < nass * 0.05);
+}
+/// Whoever talks has somebody in front of him, and most of the time that one looks back.
+#[test]
+fn wer_redet_schaut_jemanden_an() {
+    let (mut redet, mut allein, mut zurueck) = (0u32, 0u32, 0u32);
+    for saat in [3, 8] {
+        let mut w = Welt::neu(saat);
+        let ende = w.zeit + 5. * TAG as f64;
+        while w.zeit < ende {
+            for _ in 0..10 {
+                w.schritt();
+            }
+            for m in w.dorf().filter(|m| m.haltung == leute::Haltung::Reden && m.drin.is_none() && m.seit > 1.) {
+                let vor = |a: &leute::Mensch, b: Ort| {
+                    let d = abstand(a.ort, b).max(0.01);
+                    ((b[0] - a.ort[0]) * a.blick.sin() + (b[1] - a.ort[1]) * a.blick.cos()) / d > 0.7
+                };
+                let wem = w.leute.iter().filter(|x| x.id != m.id && x.drin.is_none() && abstand(x.ort, m.ort) < 3.2 && vor(m, x.ort)).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
+                redet += 1;
+                match wem {
+                    None => allein += 1,
+                    Some(x) => zurueck += vor(x, m.ort) as u32,
+                }
+            }
+        }
+    }
+    println!("{redet} s Gespräch, {allein} s ins Leere, {zurueck} s mit Blick zurück");
+    assert!(allein * 6 < redet && zurueck * 2 > redet);
+}

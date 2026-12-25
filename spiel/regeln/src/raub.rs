@@ -46,6 +46,10 @@ impl Welt {
     pub fn schont(&self) -> bool {
         self.geschichte.ueberfaelle < 2 && (self.tag() < 20 || self.haushalte.len() < 9)
     }
+    /// So few, and so new to it, that two forks are enough to turn them round.
+    pub fn feige(&self, koepfe: u16) -> bool {
+        self.schont() && koepfe <= 4
+    }
     pub fn rastbar(&self, start: Ort) -> bool {
         self.bauten.iter().filter(|b| b.art != Weg).all(|b| abstand(b.ort, start) > RASTBAR)
     }
@@ -55,6 +59,16 @@ impl Welt {
         self.versteck_nach(wurf)
     }
     /// One throw for the whole valley, so that an evening without robbers leaves the dice as they were.
+    /// As far off as this, but on the far side of the village: from there the second lot comes with a ladder.
+    pub(crate) fn andere_seite(&self, von: Ort) -> Option<Ort> {
+        let mitte = self.bauten[0].ort;
+        let weit = abstand(von, mitte);
+        let weg = (von[0] - mitte[0]).atan2(von[1] - mitte[1]) + std::f32::consts::PI;
+        let hin = self.karte.von_hier(von);
+        let haus: Vec<Ort> = self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.ort).collect();
+        let da = |o: &Ort| Land::feld(*o).is_some_and(|f| hin[f]) && self.karte.frei(*o) && !self.drinnen(*o) && !self.land.nass(*o) && haus.iter().all(|&h| abstand(h, *o) > 26.);
+        (0..11 * 14).map(|k| (weg + [0., 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1., -1.][k / 14], weit + [0., 5., -5., 10., -10., 15., -15., 20., -20., 25., -25., 30., -30., -35.][k % 14])).map(|(w, r)| [mitte[0] + r * w.sin(), mitte[1] + r * w.cos()]).find(da)
+    }
     pub(crate) fn versteck_nach(&self, wurf: f32) -> Ort {
         let streu = |k: usize| {
             let x = (k as u32 ^ wurf.to_bits()).wrapping_mul(0x9E37_79B1);
@@ -372,7 +386,7 @@ impl Welt {
                     let (wehr, beute) = (b.gegenwehr, b.beute);
                     self.hinterlassen(id);
                     self.nach_dem_kampf(gefallen, wehr, beute);
-                } else if !b.flieht {
+                } else if !b.flieht && !self.kehrt_um(k) {
                     self.beherzt(k);
                 }
                 continue;
@@ -403,6 +417,8 @@ impl Welt {
                 continue;
             }
             if jaeger.is_empty() {
+                // They are back without it. The fire still burns, and there is still time to send others.
+                self.melde(Was::Abgeblasen, start);
                 let b = &mut self.banden[k];
                 (b.verfolgt, b.angriff) = (false, false);
                 self.leute.iter_mut().filter(|m| m.gegner.is_none()).for_each(|m| m.miliz = 0);
@@ -431,6 +447,35 @@ impl Welt {
             }
         }
         self.neu_planen(i);
+    }
+
+    /// Who only tries his luck does not fight for it: two who stand up to them, and they are off.
+    fn kehrt_um(&mut self, k: usize) -> bool {
+        let b = &self.banden[k];
+        if !b.stuermt() || !self.feige(b.koepfe) {
+            return false;
+        }
+        let rolle = Rolle::Raeuber(b.id);
+        let sie: Vec<usize> = (0..self.leute.len()).filter(|&i| self.leute[i].rolle == rolle && self.leute[i].tot.is_none()).collect();
+        let wehr: Vec<(usize, Ort)> = self.leute.iter().enumerate().filter(|(_, m)| m.drin.is_none() && self.ist_wache(m)).filter_map(|(i, m)| sie.iter().map(|&j| self.leute[j].ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort))).filter(|&o| abstand(o, m.ort) < 14.).map(|o| (i, o))).collect();
+        if wehr.len() < 2 || !wehr.iter().any(|(i, o)| abstand(self.leute[*i].ort, *o) < 7.) {
+            return false;
+        }
+        let b = &mut self.banden[k];
+        (b.flieht, b.umgekehrt, b.gegenwehr) = (true, true, true);
+        self.hinterlassen(self.banden[k].id);
+        for i in sie {
+            self.losreissen(i);
+            self.leute[i].loest = 8.;
+            self.leute[i].plan.push_back(tu(Haltung::Erwischt, 0.9));
+        }
+        for (n, (i, o)) in wehr.into_iter().enumerate() {
+            self.neu_planen(i);
+            let m = &mut self.leute[i];
+            m.loest = 8.;
+            m.plan.extend([Tun::Schau(o), tu(if n % 2 == 0 { Haltung::Rufen } else { Haltung::Zeigen }, 1.8), tu(Haltung::Jubeln, 2.4 + (m.id % 4) as f32 * 0.4)]);
+        }
+        true
     }
 
     // Somebody gets hurt
@@ -526,6 +571,10 @@ impl Welt {
             .filter(|x| x.art != Backstube || !allein(x))
             .min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)));
         let Some(x) = ziel else { return false };
+        // Not under the nose of the watch.
+        if self.dorf().any(|w| self.ist_wache(w) && w.drin.is_none() && abstand(w.ort, x.ort) < 36.) {
+            return false;
+        }
         p.extend([Tun::Geh(x.tuer()), Tun::Schau(x.ort), Tun::Tu(Haltung::Suchen, 4.5, Wirkung::Brand(x.id)), tu(Haltung::Lachen, 1.84)]);
         true
     }

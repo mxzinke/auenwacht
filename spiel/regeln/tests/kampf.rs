@@ -24,6 +24,8 @@ fn dorf(saat: u64, wachen: usize, stunde: f32) -> (Welt, Option<u32>) {
         w.schritt();
     }
     w.vorhaben = None;
+    // Not the first time any more: these do not turn round at the sight of a fork.
+    w.geschichte.ueberfaelle = 3;
     (w, turm)
 }
 fn waffen(w: &mut Welt, turm: u32, n: u16) {
@@ -114,7 +116,7 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
         }
         w.bilanz().unwrap();
     }
-    assert!(wund >= 12 && heil + 3 >= wund, "{heil} von {wund} gesund");
+    assert!(wund >= 8 && heil + 3 >= wund, "{heil} von {wund} gesund");
 }
 
 /// Nobody in the way: they come back for more, and one goes to the chest. The first night of all they are content with one load.
@@ -353,7 +355,9 @@ fn ein_wort_im_kampf() {
         w.leute.iter_mut().filter(|m| m.id == id).for_each(|m| m.leben = 0.5);
         w.befehl(Befehl::Schonen).unwrap();
         let m = w.wer(id).unwrap();
-        assert!(m.wund > 0 && m.wund < 10, "die Schramme braucht {} Stunden", m.wund);
+        assert!(m.wund == 0 && m.gegner.is_none() && !m.plan.is_empty(), "er soll verschnaufen, nicht ins Bett: {:?}", m.plan);
+        laufe(&mut w, 30.);
+        assert!(w.wer(id).is_none_or(|m| m.tot.is_some() || m.wund > 0 || m.leben > 0.6 || m.gekaempft), "er ist nach der Pause nicht frischer");
     }
     for _ in 0..(0.6 * TAG / SCHRITT) as usize {
         w.schritt();

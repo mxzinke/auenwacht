@@ -507,6 +507,9 @@ impl Aufbauten {
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
         if brennt {
+            if !korb && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
+                feuer.push(haeuser.rauchsaeule(&mut k, [0., 0.9, 0.]));
+            }
             feuer.push(flammen(&self.flamme, &mut k, if korb { 0.98 } else { 0.22 }));
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
                 s.set_loop(true);

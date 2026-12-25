@@ -331,3 +331,24 @@ fn wild_gebaut(saat: u64) -> (u32, Vec<String>) {
     assert_eq!(auf.bauten.len(), w.bauten.len(), "Saat {saat}: beim Laden verschwindet etwas");
     (haeuser, fehler)
 }
+/// Two stages side by side stand in each other's boats and nets. A house on the shore still has room for more than one.
+#[test]
+fn stege_halten_abstand() {
+    let mut anzahl = vec![];
+    for saat in 1..7 {
+        let mut w = reif(saat);
+        let ufer = (0..60 * 60).map(|k| [(k % 60) as f32 * 2. - 20., (k / 60) as f32 * 2. - 20.]).find(|&o| w.pruefe(Art::Uferhaus, o, 0.).is_ok() && w.taugt(Art::Uferhaus, o, 0., Art::Fischer));
+        let ufer = ufer.expect("kein Platz für ein Uferhaus");
+        w.stelle_hin(Art::Uferhaus, ufer, 0.);
+        // By hand one may put it anywhere along the bank, not only where the game proposes it.
+        let hand = |w: &Welt| (0..32 * 32 * 12).map(|k| ([ufer[0] + (k / 12 % 32) as f32 - 16., ufer[1] + (k / 384) as f32 - 16.], (k % 12) as f32 * 0.5236)).filter(|p| w.land.nass(p.0)).find(|&(o, d)| w.pruefe(Art::Fischer, o, d).is_ok());
+        let mut stege: Vec<Ort> = vec![];
+        while let Some((o, d)) = hand(&w) {
+            assert!(stege.iter().all(|s| regeln::abstand(*s, o) >= 7.), "Saat {saat}: Steg bei {o:?} zu nah an {stege:?}");
+            w.stelle_hin(Art::Fischer, o, d);
+            stege.push(o);
+        }
+        anzahl.push(stege.len());
+    }
+    assert!(anzahl.iter().all(|n| *n > 0) && anzahl.iter().filter(|n| **n > 1).count() > 2, "Stege je Uferhaus: {anzahl:?}");
+}

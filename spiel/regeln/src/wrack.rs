@@ -36,8 +36,13 @@ impl Welt {
             let m = self.wer(t?)?;
             (m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen)).then_some((m.ort, m.blick))
         });
+        if let Some(l) = traeger[2]
+            && let Some(b) = self.banden.iter_mut().find(|b| b.zweite && b.stuermt())
+        {
+            b.geraet[1] = Some(l);
+        }
         // Only one band at a time brings a ram, as in `lasttraeger`.
-        let Some(k) = self.banden.iter().position(|b| b.lager.is_none() && !b.dieb && !b.flieht && b.tor.is_some_and(|t| self.bau(t).is_some())) else { return };
+        let Some(k) = self.banden.iter().position(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite && b.tor.is_some_and(|t| self.bau(t).is_some())) else { return };
         let tor = self.bau(self.banden[k].tor.unwrap()).unwrap();
         let s = self.aussen(tor);
         let dreh = tor.dreh + if s > 0. { std::f32::consts::PI } else { 0. };

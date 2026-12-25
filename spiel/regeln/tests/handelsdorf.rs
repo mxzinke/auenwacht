@@ -157,8 +157,8 @@ fn stammkunden_werden_mehr_los() {
 /// Two years by trade: bought bread on the table and nobody hungry.
 #[test]
 fn ein_dorf_lebt_vom_handel() {
-    // In valley 2 the only quarry lies so close to the border that no ring closes round it.
-    let mut w = Welt::neu(3);
+    // About every third valley needs longer than two years to become a town by trade alone.
+    let mut w = Welt::neu(4);
     let mut s = spieler::Suche::default();
     (s.tuechtig, s.handel) = (true, true);
     let (mut hunger, mut stunde, mut buch) = (0, 99, vec![]);

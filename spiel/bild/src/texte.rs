@@ -547,6 +547,18 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
+/// A house in flames, a hole in the roof, or four walls and a chimney: the sign beside it, and what is to be done.
+pub fn brandlage(b: &regeln::bauen::Bau) -> Option<(&'static str, &'static str)> {
+    if b.brand > 0. {
+        Some(("Brennt!", "Es brennt! Wer Hände frei hat, holt Wasser."))
+    } else if b.schaden >= 0.75 {
+        Some(("Ausgebrannt", "Ausgebrannt. Die Mauern stehen noch. Erst viele Bretter, dann Arbeit."))
+    } else if b.schaden > 0. {
+        Some(("Angekokelt", "Angekokelt. Erst Bretter, dann Arbeit."))
+    } else {
+        None
+    }
+}
 /// The same, and what one can do about it.
 pub fn lage_warum(l: Lage) -> &'static str {
     match l {
@@ -864,6 +876,16 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
+        Was::Leiter(n) => schlecht("knopf", "wache", format!("{n} mit einer Leiter!")),
+        Was::Ueberstanden(n, fort) => gut(
+            "knopf",
+            "wache",
+            match (n, fort) {
+                (0, f) => format!("Nacht überstanden: {} umgekehrt, nichts fehlt", if *f == 1 { "einer".into() } else { f.to_string() }),
+                (n, 0) => format!("Nacht überstanden: {} erschlagen, nichts fehlt", if *n == 1 { "einer".into() } else { format!("alle {n}") }),
+                (n, f) => format!("Nacht überstanden: {n} erschlagen, {f} gerannt, nichts fehlt"),
+            },
+        ),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
@@ -891,6 +913,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
         Was::Geraubt(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Rauch im Wald: da liegen {n} Stück und {t} Taler von uns") } else { format!("Rauch im Wald: da liegen {n} Stück von uns") }),
+        Was::Abgeblasen => schlecht("knopf", "dieb", "Die Verfolger sind umgekehrt. Der Rauch steht noch im Wald".into()),
         Was::Zurueck(n, t) => gut("bau", "lager", if *t > 0 { format!("Wieder unser: {n} Stück, {t} Taler") } else { format!("Wieder unser: {n} Stück") }),
         Was::Verloren(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Über alle Berge: {n} Stück, {t} Taler") } else { format!("Über alle Berge: {n} Stück") }),
         Was::Brand(a) => schlecht("bau", &s(a.name()), format!("{} brennt!", a.name())),
@@ -1127,6 +1150,12 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
             _ if welt.herr_von(m).is_some() && welt.banden.iter().any(|x| x.id == b && x.wartet) => aus(&["Dein Tor ist schief! Das ruf ich jetzt gleich.", "Hoffentlich machen die auf. Laufen kann ich, klettern nicht.", "Die Suppe ist dünn. Drinnen riecht es nach Braten.", "Wir haben drei Schmählieder. Eins davon reimt sich.", "Er zahlt uns nach dem Sieg, sagt er. Wir sind im vierten Jahr."]),
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
+            _ if welt.banden.iter().any(|x| x.id == b && (x.verjagt || x.umgekehrt)) => aus(&[
+                "Mistgabeln! Die haben richtige Mistgabeln!",
+                "Ich hab gleich gesagt, wir nehmen das andere Dorf.",
+                "Lauf nicht so schnell, ich hab nur einen Schuh.",
+                "Wir kommen wieder! Nein, tun wir nicht!",
+            ]),
             _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
                 "Leise singen, haben sie gesagt. Ich kann nur laut.",
                 "Endlich Feierabend. Wer hat das Bier fallen lassen?",

@@ -665,6 +665,7 @@ impl Tiere {
             self.zaehle(welt);
         }
         let nacht = welt.nacht();
+        let regen = welt.regnet();
         let leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()
@@ -681,7 +682,8 @@ impl Tiere {
         let schub = schub(&herde, &leute);
         for (i, t) in herde.iter_mut().enumerate() {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
-            // Hens sleep in their house, pigs too.
+            // Hens sleep in their house, pigs too, and hens do not care for wet feathers.
+            let nacht = nacht || regen && t.sorte == Sorte::Huhn;
             let drin = nacht && matches!(t.sorte, Sorte::Huhn | Sorte::Schwein) && t.ziel.is_none() && t.noch > 100.;
             let da = !drin && fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. };
             if da != t.sichtbar {
@@ -724,7 +726,7 @@ impl Tiere {
             if !t.sichtbar {
                 continue;
             }
-            let mut y = welt.land.y(t.ort) + t.hoch;
+            let mut y = welt.land.y(t.ort) + welt.belaghoehe(t.ort) + t.hoch;
             if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein) {
                 y = crate::tuer::stufe(welt, haeuser, t.ort).map_or(y, |s| y.max(s));
                 // From step to step in a hop, not in a jerk.
@@ -1204,7 +1206,7 @@ impl Tiere {
             let weg = abstand(vorher, t.ort);
             let geht = weg > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
-            let p = Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1]);
+            let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);
             t.lage = Some((p, t.blick));
             if zeigt && t.steht != t.lage {
