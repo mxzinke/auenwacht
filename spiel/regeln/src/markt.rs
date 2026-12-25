@@ -385,14 +385,14 @@ impl Welt {
         let meiner = self.staende.iter().position(|s| s.wer == Some(m.id));
         let Some(i) = meiner.or_else(|| {
             let frei = m.wer != Wer::Kind && m.arbeit.is_none() && (7. ..11.).contains(&h);
-            // The fisher's wife sells the fish. Only what no family brings goes to whoever is about.
+            // The fisher's wife sells the fish, even if she is only back from her first errand at nine. What no family brings goes to whoever is about.
             let macht = |haus: u32, w: Ware| self.leute.iter().any(|x| x.haushalt == haus && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.macht(w)));
             let offen = |s: &&Stand| frei && s.wer.is_none();
             if let Some(i) = self.staende.iter().position(|s| offen(&s) && macht(m.haushalt, s.ware)) {
                 return Some(i);
             }
             let hat = |w: Ware| self.leute.iter().any(|x| x.id != m.id && x.arbeit.is_none() && x.wer != Wer::Kind && x.tauglich() && x.rolle == crate::leute::Rolle::Dorf && macht(x.haushalt, w));
-            let i = self.staende.iter().position(|s| offen(&s) && (h > 8.4 || !hat(s.ware)))?;
+            let i = self.staende.iter().position(|s| offen(&s) && (h > 9.6 || !hat(s.ware)))?;
             // Whoever is far off leaves it to a neighbour, but not for ever.
             (h > 8. || crate::abstand(m.ort, self.staende[i].platz) < 30.).then_some(i)
         }) else {

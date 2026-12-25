@@ -32,6 +32,10 @@ pub fn mager(w: &Welt) -> bool {
     let da = |v: &[Ware]| v.iter().map(|&x| w.bestand(x)).sum::<u32>();
     2 * da(&[Ware::Korn, Ware::Mehl]) + da(&Ware::ESSEN) < 2 * w.haushalte.len() as u32
 }
+/// Only the first of the big things is missing for the next rank: corn for two days instead of five, no iron, salt or cloth, and the rest is saved.
+pub fn spart(w: &Welt) -> bool {
+    w.rang == wunsch::Rang::Marktflecken && w.einwohner() >= 100 && w.vorhaben_fertig() == 0 && !w.bauten.iter().any(|b| b.art.vorhaben())
+}
 /// Orders, notches, and which workshop runs on for the next market.
 pub fn treibe(w: &mut Welt) {
     let h = w.haushalte.len() as u32;
@@ -40,11 +44,13 @@ pub fn treibe(w: &mut Welt) {
     // Corn until he comes again, a load makes two of bread. Before there is an oven cabbage has to do.
     let da = |w: &Welt, v: &[Ware]| v.iter().map(|&x| w.bestand(x)).sum::<u32>();
     let brau = zahl(Art::Braukeller) * 10;
-    let korn = if backt { (5 * h + brau).saturating_sub(da(w, &[Ware::Korn, Ware::Mehl]) + w.bestand(Ware::Brot) / 2) } else { 0 };
+    let spart = spart(w);
+    let vorrat = if spart { 2 } else { 5 };
+    let korn = if backt { (vorrat * h + brau).saturating_sub(da(w, &[Ware::Korn, Ware::Mehl]) + w.bestand(Ware::Brot) / 2) } else { 0 };
     let kohl = if backt { 0 } else { (5 * h).saturating_sub(da(w, &Ware::ESSEN)) };
     let eisen = (zahl(Art::Schmiede) * 5).saturating_sub(w.bestand(Ware::Eisen));
     let salz = (zahl(Art::Salzerei) * 6).saturating_sub(w.bestand(Ware::Salz));
-    let (eisen, salz) = if mager(w) { (0, 0) } else { (eisen, salz) };
+    let (eisen, salz) = if mager(w) || spart { (0, 0) } else { (eisen, salz) };
     for (x, will) in [(Ware::Korn, korn), (Ware::Kohl, kohl), (Ware::Eisen, eisen), (Ware::Salz, salz)] {
         if w.bestellt[x as usize] != will as u16 && w.bringt_wann(x).is_some() {
             let _ = w.befehl(Befehl::Bestelle(x, will as u16));

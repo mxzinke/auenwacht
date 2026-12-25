@@ -16,7 +16,7 @@ fn main() {
         let l = r[0].hypot(r[1]).max(1e-3);
         let quer = [-r[1] / l, r[0] / l];
         let zug = vec![[p[0] - quer[0] * 8., p[1] - quer[1] * 8.], [p[0] + quer[0] * 8., p[1] + quer[1] * 8.]];
-        w.befehl(Befehl::Strasse { zuege: vec![zug], decke: Decke::Kies }).is_ok()
+        matches!(w.befehl(Befehl::Strasse { zuege: vec![zug], decke: Decke::Kies }), Ok(()) | Err(regeln::bauen::Nein::Luecke))
     });
     println!("{} Stellen am Bach auf eigenem Land, Brücke bei {:?}", stellen.len(), da.map(|x| x.0));
     let ende = w.zeit + a.get(2).and_then(|x| x.parse::<f32>().ok()).unwrap_or(2.) as f64 * TAG as f64;

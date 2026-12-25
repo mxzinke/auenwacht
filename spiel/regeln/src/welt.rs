@@ -143,13 +143,22 @@ pub enum Was {
     Diebstahl(Ware, u16),
     /// Somebody sneaks between the houses.
     Schleicher,
-    /// A thief was seen, ran, and left his purse.
+    /// He runs, with nothing in his hands.
+    Entwischt(String),
+    /// A thief was caught, and left his purse.
     Erwischt(String, i32),
     Sieg(u16),
     /// A guard has had enough and limps home.
     Verwundet(String),
     /// Robbers were at the chest of the lord.
     Truhe(i32),
+    /// The band sits in the wood with so many goods and thalers of ours; we have it back; it is over the hills.
+    Geraubt(u16, i32),
+    Zurueck(u16, i32),
+    Verloren(u16, i32),
+    /// This house burns; it is whole again.
+    Brand(Art),
+    Heil(Art),
     /// Somebody found a purse.
     Beute(i32),
     /// Somebody has seen fires in the wood, and what comes of it tonight.
@@ -244,6 +253,8 @@ pub struct Welt {
     /// Ram and ladders left before the wall.
     #[serde(default)]
     pub wracks: Vec<crate::wrack::Wrack>,
+    #[serde(default)]
+    pub reste: Vec<crate::wrack::Rest>,
     pub graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
     #[serde(default)]
@@ -361,6 +372,11 @@ pub struct Welt {
     /// How the village has got ready for tonight.
     #[serde(default)]
     pub vorsorge: Option<crate::truppe::Vorsorge>,
+    /// What the lord has called out in this fight, and whether the hurt go home early.
+    #[serde(default)]
+    pub kampfart: crate::gefecht::Kampfart,
+    #[serde(default)]
+    pub schonen: bool,
     /// The brothers who came to bury the dead, and who fetches the children.
     #[serde(default)]
     pub beistand: Vec<u32>,
@@ -385,6 +401,9 @@ pub struct Welt {
     /// Counts the changes of old saves.
     #[serde(default)]
     pub(crate) fassung: u8,
+    /// Where the chapel stands and which way its door looks.
+    #[serde(default)]
+    pub(crate) kapelle: Option<(Ort, f32)>,
     /// Where strangers come from, if an old wall runs round the end of the road.
     #[serde(default)]
     pub(crate) einfahrt: Option<Ort>,
@@ -628,6 +647,7 @@ impl Welt {
             haushalte: vec![],
             dinge: vec![],
             wracks: vec![],
+            reste: vec![],
             graeber: vec![],
             haendler: vec![],
             staende: vec![],
@@ -681,6 +701,8 @@ impl Welt {
             nachtposten: vec![],
             beutel: vec![],
             vorsorge: None,
+            kampfart: Default::default(),
+            schonen: false,
             abbrueche: vec![],
             herren: Default::default(),
             zuerst: None,
@@ -690,7 +712,8 @@ impl Welt {
             gespielt: None,
             wehrziel: 0,
             wehr_frei: false,
-            fassung: 1,
+            fassung: 2,
+            kapelle: None,
             einfahrt: None,
             ring: Default::default(),
             grund: Default::default(),
@@ -719,6 +742,9 @@ impl Welt {
         }
         w.roden_ringsum();
         w.nach_dem_laden();
+        w.kapelle_setzen();
+        w.hof_geaendert();
+        w.karte_pruefen();
         w.adern_erreichbar();
         for (k, n) in [4, 4, 5, 4, 3, 4].into_iter().enumerate() {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
@@ -776,7 +802,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) })).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -877,6 +903,11 @@ impl Welt {
             w.fassung = 1;
             w.alte_mauern();
         }
+        let alt = w.fassung < 2;
+        if alt {
+            w.fassung = 2;
+            w.alte_lager();
+        }
         w.stuempfe_weg();
         w.alte_stege();
         // Squares from before anybody thought of levelling them.
@@ -889,7 +920,36 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_einfahrt();
+        if alt {
+            if w.strassen_an_mauern() {
+                w.bruecken_neu();
+                w.hauptweg_neu();
+            }
+            w.kapelle_setzen();
+            w.nach_dem_laden();
+        }
         Ok(w)
+    }
+    /// Robbers who lit their fire in the brook move to dry ground, everything they have with them.
+    fn alte_lager(&mut self) {
+        for g in 0..self.land.gebiete.len() {
+            let Some(alt) = self.land.gebiete[g].lager else { continue };
+            let neu = self.land.lagerplatz(alt);
+            let bande = self.banden.iter().position(|b| b.lager == Some(g));
+            let kampf = bande.is_some_and(|k| self.leute.iter().any(|m| m.rolle == Rolle::Raeuber(self.banden[k].id) && m.gegner.is_some()));
+            if neu == alt || kampf {
+                continue;
+            }
+            self.land.gebiete[g].lager = Some(neu);
+            let Some(k) = bande else { continue };
+            self.banden[k].start = neu;
+            let id = self.banden[k].id;
+            for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && abstand(m.ort, alt) < 14.) {
+                m.ort = [m.ort[0] + neu[0] - alt[0], m.ort[1] + neu[1] - alt[1]];
+                m.pfad.clear();
+                m.plan.clear();
+            }
+        }
     }
     /// Stages from before anybody asked for water under them: each moves out along its own line, with whoever stands on it.
     fn alte_stege(&mut self) {
@@ -1002,6 +1062,11 @@ impl Welt {
         }
         for d in &self.dinge {
             s[d.ware as usize] += d.menge as i64;
+        }
+        for b in &self.banden {
+            for (fach, n) in s.iter_mut().zip(b.hort.0) {
+                *fach += n as i64;
+            }
         }
         s
     }
@@ -1323,10 +1388,12 @@ impl Welt {
         if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
+                self.mit_leeren_haenden(&m);
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
-                        self.gestohlen(m.id, m.ort, w, n);
+                        let laut = !self.raeuber_rastet(&m);
+                        self.gestohlen(m.id, m.ort, w, n, laut);
                     }
                 }
             }
@@ -1429,7 +1496,7 @@ impl Welt {
     }
     /// Somebody dies or leaves: what they carried stays.
     /// Out of reach with it.
-    pub(crate) fn gestohlen(&mut self, wer: u32, wo: Ort, w: Ware, n: u16) {
+    pub(crate) fn gestohlen(&mut self, wer: u32, wo: Ort, w: Ware, n: u16, laut: bool) {
         let tag = self.tag();
         let bau = self.taten.iter_mut().find(|t| t.dieb == wer && !t.weg).map(|t| {
             (t.weg, t.tag) = (true, tag);
@@ -1437,7 +1504,9 @@ impl Welt {
         });
         // One wants to see the shelf, not the edge of the wood.
         let ort = bau.and_then(|b| self.bau(b)).map_or(wo, |b| b.tuer());
-        self.melde(Was::Diebstahl(w, n), ort);
+        if laut {
+            self.melde(Was::Diebstahl(w, n), ort);
+        }
         // They live on it, but not that fast.
         self.geschichte.raubgut.push((w, n));
         let zuviel = self.geschichte.raubgut.len().saturating_sub(10);

@@ -126,6 +126,13 @@ pub struct Stueck {
     /// Water, rock or an older wall already keep everybody out here.
     pub natur: bool,
 }
+impl Zug {
+    /// More of it is in the way of something than could stand: that is no wall.
+    pub fn versperrt(&self) -> bool {
+        let lang = |gut: bool| self.stuecke.iter().filter(|s| s.nein.is_none() == gut).map(|s| abstand(s.a, s.b)).sum::<f32>();
+        lang(false) > lang(true)
+    }
+}
 /// What a drawn line comes to.
 #[derive(Clone, Default, Debug)]
 pub struct Zug {
@@ -519,6 +526,18 @@ impl Welt {
         } else {
             mauern(stelle, schluss, &mut z);
         }
+        // A gate or a tower with no wall beside it keeps nobody out.
+        let n = z.stuecke.len();
+        let haengt = |i: usize| {
+            let s = &z.stuecke[i];
+            let da = |k: usize| z.stuecke.get(k).is_some_and(|x| x.natur || x.art == Mauer && x.nein.is_none());
+            let neben = i > 0 && da(i - 1) || da(i + 1) || zu && (i == 0 && da(n - 1) || i + 1 == n && da(0));
+            neben || self.bauten.iter().filter_map(|b| b.wehr.as_ref()).any(|w| [w.a, w.b].iter().any(|&p| abstand(p, s.a) < 1.8 || abstand(p, s.b) < 1.8))
+        };
+        let einsam: Vec<usize> = (0..n).filter(|&i| z.stuecke[i].art != Mauer && z.stuecke[i].nein.is_none() && !z.stuecke[i].natur && !haengt(i)).collect();
+        for i in einsam {
+            z.stuecke[i].nein = Some(Nein::Belegt);
+        }
         let stufe = self.neue_stufe();
         let mut muehe = 0.;
         for s in &z.stuecke {
@@ -593,7 +612,7 @@ impl Welt {
                     let Some(f) = Land::feld(p) else { continue };
                     let p = Land::ort(f);
                     // Nobody walls up a door.
-                    if b.drin(p, 0.55) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
+                    if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.an_der_kapelle(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
                         g[f] = Grund::Voll;
                     }
                 }
@@ -623,6 +642,14 @@ impl Welt {
             })
         {
             return Ok(true);
+        }
+        // No roof hangs over the walk, whichever of the two stood there first.
+        // A tower turns with the walls beside it, which are not settled yet.
+        let probe = |k: i32| Bau { ort: m, dreh: richtung(a, b) + k as f32 * 0.26, wehr: Some(Wehr { a, b, ..Wehr::neu() }), ..self.leer(art) };
+        let proben: Vec<Bau> = (0..if art == Eckturm { 6 } else { 1 }).map(probe).collect();
+        let weit = abstand(a, b) / 2. + 13.;
+        if self.bauten.iter().any(|x| !x.art.wehr() && x.art != Burg && abstand(x.ort, m) < weit && proben.iter().any(|p| x.dach_zu_nah(p))) {
+            return Err(Nein::Belegt);
         }
         let turm = art == Eckturm;
         let quer = if turm { 1.4 } else { 0.6 };
@@ -700,10 +727,17 @@ impl Welt {
     /// Stakes it out. What cannot stand is left out and told.
     pub(crate) fn zug_bauen(&mut self, punkte: &[Ort], zu: bool) -> Result<(), Nein> {
         let z = self.zug(punkte, zu, &self.wege_hinaus());
+        if z.versperrt() {
+            return Err(z.nein.unwrap_or(Nein::Belegt));
+        }
         let mut steht = false;
         for s in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur) {
             self.setze_wehr(s.art, s.a, s.b, s.dreh, self.neue_stufe(), false);
             steht = true;
+        }
+        if self.strassen_an_mauern() {
+            self.bruecken_neu();
+            self.hauptweg_neu();
         }
         match z.nein {
             Some(_) if steht => Err(Nein::Luecke),
@@ -1363,20 +1397,20 @@ impl Welt {
         let dorn = self.dornen();
         let grund = self.baugrund();
         // A close ring round the middle or a wide one round everything: whatever is worth its length.
-        let mut wahl: Vec<(f32, Vec<Ort>)> = vec![];
+        let mut wahl: Vec<(f32, Vec<Ort>, bool, Vec<u32>)> = vec![];
         let mut zahl = 0;
-        for nah in [15.5, 18., 21., 25.] {
+        for (nah, kapelle) in [15.5, 18., 21., 25.].into_iter().flat_map(|n| [(n, true), (n, false)]) {
             let mut kern = self.kern(nah);
-            if kern.len() <= zahl {
+            if kern.len() < zahl || kapelle && kern.len() == zahl || !kapelle && self.kapelle.is_none() {
                 continue;
             }
             zahl = kern.len();
             // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
             for _ in 0..7 {
-                let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund) else { break };
+                let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, kapelle) else { break };
                 // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
                 let zu = neins.is_empty() && self.zug(&p, true, &[]).zu;
-                wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 400. }, p));
+                wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 400. }, p, kapelle, kern.iter().map(|b| b.id).collect()));
                 let vorher = kern.len();
                 kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > 11.5));
                 if neins.is_empty() || kern.len() == vorher {
@@ -1384,7 +1418,11 @@ impl Welt {
                 }
             }
         }
-        wahl.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+        // The chapel belongs to the village, but no ring stays open, leaves a house outside or goes a long way round for its sake.
+        let beste = |v: &mut dyn Iterator<Item = &(f32, Vec<Ort>, bool, Vec<u32>)>| v.min_by(|a, b| a.0.total_cmp(&b.0)).cloned();
+        let ohne = beste(&mut wahl.iter().filter(|x| !x.2 || self.kapelle.is_none()))?;
+        let mit = beste(&mut wahl.iter().filter(|x| x.2 && x.0 < ohne.0 + 60. && ohne.3.iter().all(|b| x.3.contains(b))));
+        Some(mit.unwrap_or(ohne).1)
     }
     /// What a wall on each field would cost us.
     fn dornen(&self) -> Vec<f32> {
@@ -1407,7 +1445,8 @@ impl Welt {
                 for j in -n..=n {
                     let p = [b.ort[0] + i as f32, b.ort[1] + j as f32];
                     let Some(f) = Land::feld(p) else { continue };
-                    if b.drin(p, 2.2) || b.im_garten(p, 1.6) {
+                    let dach = b.art.traufe().map_or(0., |t| t.into_iter().fold(0., f32::max));
+                    if b.drin(p, 2.2 + 0.5 * dach) || b.im_garten(p, 1.6) || b.im_fluegel(p, 1.5) {
                         dorn[f] = dorn[f].max(if matches!(b.art, Acker | Weide) { 1200. } else { 2400. });
                     }
                 }
@@ -1420,7 +1459,7 @@ impl Welt {
         }
         dorn
     }
-    fn ring_um(&self, kern: &[&Bau], dorn: &[f32], grund: &[Grund]) -> Option<(f32, Vec<Ort>, Vec<Ort>)> {
+    fn ring_um(&self, kern: &[&Bau], dorn: &[f32], grund: &[Grund], kapelle: bool) -> Option<(f32, Vec<Ort>, Vec<Ort>)> {
         let mut ecken: Vec<Ort> = vec![];
         for b in kern {
             let [x, z] = b.mass().map(|m| m / 2. + if b.art == Burg { 3.5 } else { 5. });
@@ -1430,6 +1469,9 @@ impl Welt {
                 }
             }
             ecken.push(b.welt([0., z + 3.]));
+        }
+        if let Some((o, _)) = self.kapelle.filter(|_| kapelle) {
+            ecken.extend([[5., 0.], [-5., 0.], [0., 5.], [0., -5.]].map(|d| [o[0] + d[0], o[1] + d[1]]));
         }
         let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
         for e in &ecken {

@@ -101,7 +101,7 @@ pub fn vogt(a: Art) -> &'static str {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
         }
         Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
-        Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
+        Saege => "Bretter bräuchten wir. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
         Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
@@ -112,7 +112,7 @@ pub fn vogt(a: Art) -> &'static str {
         Weg => "Wo sie laufen, stirbt das Gras. Klick auf so einen Pfad. Leuchtet er, klick noch mal, dann kommt Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
-        Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
+        Muehle => "Korn allein ist wie Kies, nur staubiger. Bau eine Mühle, sonst brauchen wir einen Zahnzieher.",
         Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
         Backstube => "Mehl, Feuer, fertig. Der Bäcker fängt um vier an. Ich nicht.",
         Schmiede => "Die Äxte sind so stumpf, die Bäume lachen schon. Ein Schmied muss her.",
@@ -327,7 +327,17 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let fehlt = b.posten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
-    let t = if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
+    let axt = welt.bauten.iter().any(|b| b.art == Art::Holzfaeller && b.fertig());
+    let t = if fehlt.is_some() && w == Ware::Stamm && !axt && welt.gezaehlt(w)[0] == 0 {
+        reihum(
+            7,
+            tag,
+            &[
+                "{n}: Kein Stamm mehr da, und noch kein Holzfäller. Einer geht mit der alten Axt in den Wald. Sie ist sehr alt.",
+                "{n}: Alles Holz verbaut. Einer fällt jetzt Baum für Baum, mit einer Axt von seinem Opa. Schneller geht es, wenn du was abreißt.",
+            ],
+        )
+    } else if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
         reihum(
             0,
             tag,
@@ -399,7 +409,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
 /// The next version whenever there is something new to say, so that nothing comes twice before all had their turn.
 fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
     thread_local! {
-        static DRAN: std::cell::Cell<[(u64, usize); 6]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 6]) };
+        static DRAN: std::cell::Cell<[(u64, usize); 8]> = const { std::cell::Cell::new([(u64::MAX, usize::MAX); 8]) };
     }
     let mut d = DRAN.get();
     if d[fach].0 != anlass {
@@ -483,6 +493,7 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Voll => &["Hier ist alles besetzt", "Kein Platz mehr an der Werkbank"],
         Nein::Gesperrt => &["Das geht noch nicht", "Dafür ist es zu früh"],
         Nein::Taler => &["Dafür reichen die Taler nicht", "Der Beutel sagt nein", "Zu teuer für uns"],
+        Nein::Mauer => &["Nur durchs Tor", "Setz erst ein Tor", "Mauer. Köpfe auch"],
         Nein::Ausverkauft => &["So viel ist nicht auf dem Wagen", "Der Wagen ist leer"],
         Nein::Luecke => &["Da bleibt eine Lücke", "An einer Stelle ging es nicht"],
     };
@@ -530,6 +541,7 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Roden => "Erst roden, dann bauen",
         Lage::Waechst => "Wächst von allein",
         Lage::Winterruhe => "Wartet auf die Saatzeit",
+        Lage::Kaputt => "Angekokelt",
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
@@ -541,6 +553,7 @@ pub fn lage_warum(l: Lage) -> &'static str {
         Lage::Genug => "Es ist genug davon da. Weiter geht es, wenn etwas fehlt.",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe. Such eine andere Stelle im Wald.",
         Lage::Steht => "Steht still, weil du es so wolltest",
+        Lage::Kaputt => "Angekokelt. Erst Bretter, dann Arbeit.",
         Lage::Winterruhe => "Gesät wird im Frühling und im Herbst",
         l => lage(l),
     }
@@ -737,6 +750,15 @@ pub fn taugt(w: Ware) -> (&'static str, &'static str) {
         Ware::Wein => ("knopf", "fest"),
     }
 }
+/// When in the year it comes in, for what does not come all year round.
+pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
+    match w {
+        Ware::Korn => &[(2, "Geerntet wird einmal im Jahr, im Herbst. Das muss reichen.")],
+        Ware::Kohl => &[(2, "Kommt im Herbst aus den Gärten, dann aber überall.")],
+        Ware::Wolle => &[(0, "Geschoren wird im Frühling. Die Schafe frieren trotzdem nicht.")],
+        _ => &[],
+    }
+}
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
@@ -785,10 +807,16 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
-        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
+        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
+        Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
-        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} hinkt heim")),
+        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
+        Was::Geraubt(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Rauch im Wald: da liegen {n} Stück und {t} Taler von uns") } else { format!("Rauch im Wald: da liegen {n} Stück von uns") }),
+        Was::Zurueck(n, t) => gut("bau", "lager", if *t > 0 { format!("Wieder unser: {n} Stück, {t} Taler") } else { format!("Wieder unser: {n} Stück") }),
+        Was::Verloren(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Über alle Berge: {n} Stück, {t} Taler") } else { format!("Über alle Berge: {n} Stück") }),
+        Was::Brand(a) => schlecht("bau", &s(a.name()), format!("{} brennt!", a.name())),
+        Was::Heil(a) => gut("bau", &s(a.name()), format!("{} wieder heil", a.name())),
         Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
         Was::Feuerschein(n) => schlecht("knopf", "klatsch", format!("{n} hat im Wald Feuer gesehen")),
         Was::Abschied(namen) => {
@@ -1004,6 +1032,13 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
+            _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
+                "Leise singen, haben sie gesagt. Ich kann nur laut.",
+                "Endlich Feierabend. Wer hat das Bier fallen lassen?",
+                "Das Fass wiegt mehr als meine Schwiegermutter. Beide bleiben jetzt hier.",
+                "Heute Abend teilen wir. Ich kann bis drei zählen, das reicht.",
+                "Uns findet hier keiner. Außer der Rauch ist zu sehen.",
+            ]),
             _ => aus(&[
                 "Taler her! Bitte. Nein, ohne bitte.",
                 "Wer hat gesagt, hier wäre keine Wache?",

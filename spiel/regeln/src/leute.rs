@@ -239,12 +239,22 @@ pub enum Wirkung {
     Beiseite,
     /// A hand in the chest of the lord.
     Truhe,
+    /// Shoulders as much of the hoard as goes on a back.
+    Schultern,
+    /// The torch is at this roof; a bucket for it; boards laid down at the wall, and nailed on.
+    Brand(u32),
+    Loeschen(u32),
+    Ausbessern(u32, bool),
+    /// This one hits back.
+    Beule(u32),
     /// Picks up this purse.
     Beutel(u32),
     /// An afternoon at the straw man.
     Uebung,
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
+    /// What is left of a camp.
+    Aufraeumen(u32),
     /// This hole at this stage is open for today.
     Eisloch(u32, u8),
     /// This becomes of that thing in the story.
@@ -879,7 +889,8 @@ impl Welt {
             v *= 0.72;
         }
         if !rennt && dieb {
-            v = 0.95;
+            // On tiptoe in, in a hurry out.
+            v = if m.traegt.is_some() { 1.7 } else { 1.05 };
         }
         // Behind another wagon one stays behind it.
         if karre && weg.kolonne(m) {
@@ -1190,6 +1201,7 @@ impl Welt {
             }
             Wirkung::Flicken(id) => self.geflickt(id),
             Wirkung::Zerlegen(id, ramme) => return self.zerlegt(id, ramme),
+            Wirkung::Aufraeumen(id) => return self.abgebaut(id),
             Wirkung::Hof(id, auf) => self.hof_getan(id, auf),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
@@ -1418,6 +1430,11 @@ impl Welt {
             Wirkung::Stoss(z) => self.stoss(m, z),
             Wirkung::Beiseite => self.beiseite(m),
             Wirkung::Truhe => self.truhe_auf(m),
+            Wirkung::Schultern => self.schultern(m),
+            Wirkung::Brand(id) => self.angezuendet(m, id),
+            Wirkung::Loeschen(id) => self.geloescht(id),
+            Wirkung::Ausbessern(id, legt) => return self.ausgebessert(m, id, legt),
+            Wirkung::Beule(d) => self.beule(m, d),
             Wirkung::Beutel(id) => self.beutel_auf(id, m.ort),
             Wirkung::Uebung => {
                 m.geuebt = (m.geuebt + 1).min(crate::truppe::GEUEBT);
@@ -1548,7 +1565,7 @@ impl Welt {
             return p;
         }
         // The horn: the load down, then off. Supper has to wait.
-        if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
+        if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.im_zug(m) || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
             return p;
         }
         if let Some((w, n)) = m.traegt {
@@ -1597,7 +1614,8 @@ impl Welt {
         if !wache {
             m.posten = None;
         }
-        if wache && (h < 11. || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
+        // An order goes before supper.
+        if wache && (h < 11. || m.marsch || m.ziel.is_some() || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
             return p;
         }
         if self.fruehschicht(m, &mut p) {
@@ -1687,7 +1705,7 @@ impl Welt {
         }
         if self.arbeitszeit() || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
-                if b.betrieb != Betrieb::Steht && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {
+                if b.betrieb != Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {
                     if b.kalt_bis > 0 {
                         self.anlernen(m.id, &b, &mut p);
                     }
@@ -1933,7 +1951,7 @@ impl Welt {
                     .land
                     .baeume
                     .iter()
-                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)))
+                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)) && !self.land.am_bach(t.ort, 0.9))
                     .map(|t| t.ort)
                     .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
                 // Nothing to replant: a few tries for an open spot, otherwise there is other work.
@@ -1941,7 +1959,7 @@ impl Welt {
                     (0..12).find_map(|_| {
                         let (w, r) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(2., 30.));
                         let o = [b.revier[0] + r * w.sin(), b.revier[1] + r * w.cos()];
-                        let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.));
+                        let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.)) || self.land.am_bach(o, 0.9) || self.an_der_kapelle(o, 3.);
                         (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some(o)
                     })
                 });
@@ -2017,7 +2035,7 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
+        if self.flicken(m, p) || self.ausbessern(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
             return true;
         }
         // Before a house goes, its fences and sheds are cleared.
@@ -2120,7 +2138,7 @@ impl Welt {
         // Workshops that wait for something.
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
             let Some((_, ein, aus)) = b.rezept() else { continue };
-            if self.tag() < b.kalt_bis || self.haende(b.id) == 0 || self.saege_wartet(b) || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
+            if !b.heil() || self.tag() < b.kalt_bis || self.haende(b.id) == 0 || self.saege_wartet(b) || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
                 continue;
             }
             for &(w, n) in ein {
@@ -2853,7 +2871,7 @@ impl Welt {
         let gut = |o: &Ort| {
             let (s, c) = self.bauten[0].dreh.sin_cos();
             let p = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
-            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p))
+            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p) && !self.an_der_kapelle(p, 0.5))
                 && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p(0., 0.8)) < 1.6)
                 && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
                 && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)

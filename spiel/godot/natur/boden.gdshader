@@ -52,6 +52,23 @@ float relief(sampler2D bild,vec2 uv,vec2 dx,vec2 dy,float hier,float weit){
     vec2 s=sonnenlicht.xz/max(length(sonnenlicht.xz),.001);
     return hier-textureGrad(bild,uv+s*weit,dx,dy).a;
 }
+// The ground map keeps which part of a furrow lies at each of its points. Two neighbours in the same bed tell its direction.
+float furche(vec2 ort,vec2 du,vec2 dv){
+    vec2 q=ort*vec2(textureSize(grund,0));
+    ivec2 i=ivec2(floor(q));
+    vec2 d=q-vec2(i)-.5;
+    vec4 m=texelFetch(grund,i,0);
+    ivec2 s=ivec2(d.x<0. ? -1 : 1,d.y<0. ? -1 : 1);
+    vec4 x=texelFetch(grund,i+ivec2(s.x,0),0),y=texelFetch(grund,i+ivec2(0,s.y),0);
+    vec2 r=vec2(x.a,y.a)-m.a;
+    r-=round(r);
+    // At the rim the neighbour may be no bed at all.
+    r*=step(.99,vec2(x.g,y.g));
+    float phase=m.a+dot(r,abs(d));
+    // Furrows a point of the screen covers.
+    float breit=max(length(du),length(dv))*1.54;
+    return m.g>.99 ? .5+.5*cos(phase*6.2832)*(1.-smoothstep(.30,.75,breit)) : .5;
+}
 void fragment(){
     SPECULAR=0.;
     vec2 du=dFdx(UV);
@@ -113,10 +130,12 @@ void fragment(){
         vec2 schicht=mat2(vec2(.76,.65),vec2(-.65,.76))*UV;
         vec4 gross=texture(gestein,schicht*vec2(.062,.10));
         vec4 scholle=texture(gestein,schicht*vec2(.21,.34)+.4);
-        float hoch=(gross.r+.22*(scholle.r-.5))*17.;
+        // Beds dip one way and are only bent by the noise: taken from the noise alone they drew the contour lines of a map.
+        float hoch=schicht.y*.62+(gross.r-.5)*3.2+(scholle.r-.5)*1.1;
         float stufe=fract(hoch);
         float breit=clamp(fwidth(hoch)*1.4,.04,.5);
-        float scharf=1.-smoothstep(.12,.45,breit);
+        // No ledge runs through the whole quarry, it breaks off and starts again a little further on.
+        float scharf=(1.-smoothstep(.12,.45,breit))*smoothstep(.34,.60,texture(gestein,schicht*vec2(.043,.16)+floor(hoch)*.37).r+.25*(korn.r-.5));
         float falte=1.-smoothstep(.0,.16+breit,min(stufe,1.-stufe));
         float eigen=fract(sin(floor(hoch)*41.7)*17.3);
         stein*=.80+.20*smoothstep(.36,.62,scholle.r)+.26*(eigen-.5)*scharf;
@@ -196,9 +215,11 @@ void fragment(){
         // The brook runs on under the bridge and through the ford.
         trampel=min(trampel,1.-bau.a);
         c=mix(c,schotter.rgb*.95,platz*hof.b);
-        // Dark crumbly soil in clear furrows.
-        vec3 acker=vec3(.120,.078,.048)*(.50+.86*hof.a)*(.72+.56*korn.a)*(.86+.3*fleck.g);
-        c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g);
+        if (hof.g>.01) {
+            // Dark crumbly soil in clear furrows.
+            vec3 acker=vec3(.120,.078,.048)*(.50+.86*furche(ort,du,dv))*(.72+.56*korn.a)*(.86+.3*fleck.g);
+            c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g);
+        }
     }
     float fliesst=0.;
     vec2 kraeuseln=vec2(0.);

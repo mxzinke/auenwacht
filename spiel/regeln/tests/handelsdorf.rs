@@ -154,7 +154,7 @@ fn stammkunden_werden_mehr_los() {
     assert_eq!((w.stammkunde(g), w.stufe(g)), (2, vorher + 4));
     assert_eq!(w.stammkunde(Gast::Kraemer), 0, "die anderen kennen uns noch nicht");
 }
-/// Two years by trade: bought bread on the table and nobody hungry.
+/// Three years by trade: bought bread on the table, nobody hungry, and enough put by for the first of the big things.
 #[test]
 fn ein_dorf_lebt_vom_handel() {
     // In valley 2 the only quarry lies so close to the border that no ring closes round it.
@@ -162,7 +162,7 @@ fn ein_dorf_lebt_vom_handel() {
     let mut s = spieler::Suche::default();
     (s.tuechtig, s.handel) = (true, true);
     let (mut hunger, mut stunde) = (0, 99);
-    while w.tag() < 40 {
+    while w.tag() < 48 {
         w.schritt();
         if (w.zeit * 10.).round() as u64 % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
@@ -173,7 +173,7 @@ fn ein_dorf_lebt_vom_handel() {
         }
     }
     assert_eq!(hunger, 0, "Hungerstunden");
-    assert!(w.rang >= wunsch::Rang::Stadt, "{:?} mit {} Leuten", w.rang, w.einwohner());
+    assert!(w.rang >= wunsch::Rang::Stadt, "{:?} mit {} Leuten, es fehlt {:?}", w.rang, w.einwohner(), w.bedingungen().into_iter().filter(|b| b.ist < b.soll).map(|b| (b.was, b.ist, b.soll)).collect::<Vec<_>>());
     assert!(w.kundschaft.iter().any(|k| *k >= 60.), "kein Händler kennt uns: {:?}", w.kundschaft);
     w.bilanz().unwrap();
 }

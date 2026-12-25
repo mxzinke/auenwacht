@@ -43,6 +43,8 @@ pub struct Zugstand {
     pub tage: i32,
     pub nein: Option<String>,
     pub zu: bool,
+    /// More red than green.
+    pub versperrt: bool,
     pub bereit: bool,
     pub ecken: usize,
     /// 0 nothing to propose, 1 still thinking, 2 there it is.
@@ -211,6 +213,7 @@ impl Entwurf {
             s.tage = z.tage.ceil() as i32;
             s.nein = z.nein.map(|n| texte::nein(n).to_string());
             s.zu = z.zu;
+            s.versperrt = z.versperrt();
         }
         s
     }

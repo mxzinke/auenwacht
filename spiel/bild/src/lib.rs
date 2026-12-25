@@ -4,6 +4,7 @@
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod aufbau;
 mod blickfeld;
+mod brand;
 mod beobachten;
 mod eisloch;
 mod festplatz;
@@ -79,6 +80,7 @@ struct Teile {
     eisloecher: eisloch::Eisloecher,
     geraetschaft: geraetschaft::Geraetschaft,
     aufbau: aufbau::Aufbauten,
+    braende: brand::Braende,
     fest: festplatz::Festplatz,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
@@ -304,6 +306,13 @@ pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort) -> (Ort, f32, bool) {
     }
     (o, d, false)
 }
+/// Neither at the edge nor behind a sheet or the steward's words.
+fn frei_im_bild(t: &Teile, welt: &Welt, o: Ort) -> bool {
+    let g = t.tafel.wurzel.get_size();
+    let p = Vector3::new(o[0], welt.land.y(o), o[1]);
+    let q = t.kamera.knoten.unproject_position(p);
+    !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
+}
 /// The first hut of its kind gets shown where it would do well: near the castle, in reach of wood, water or rock, and without a tree to fell first.
 /// Another one too, if what is wanted next finds no place beside the old one.
 fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
@@ -315,9 +324,18 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         Art::Forsthuette => Art::Saege,
         _ => return vec![],
     };
-    if da(a) && (da(folgt) || !welt.erlaubt(folgt) || !welt.anbauplaetze(folgt).is_empty()) {
-        return vec![];
+    // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
+    let mut alle: Vec<Art> = match a {
+        Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
+        _ => vec![folgt],
+    };
+    if da(a) {
+        alle.retain(|&x| !da(x) && welt.erlaubt(x) && welt.anbauplaetze(x).is_empty());
+        if alle.is_empty() {
+            return vec![];
+        }
     }
+    let mut versuche = 0;
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
@@ -330,6 +348,11 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         }
         let d = blickrichtung(welt, p);
         if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, d, folgt)) {
+            // Rather a hut with room for two than none at all.
+            versuche += 1;
+            if a == Art::Forsthuette && versuche < 80 && !welt.traegt_alle(a, p, d, &alle) {
+                continue;
+            }
             gut.push((p, d));
             if gut.len() == 3 {
                 break;
@@ -711,10 +734,11 @@ impl INode3D for Spiel {
         let bande = t.truppe.feuer(&self.welt);
         t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
         t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
+        t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
         t.fest.zeige(&self.welt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
-        let befiehlt = self.welt.alarm() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
+        let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
         let wahl = self.wahl;
         t.truppe.faehnchen(&self.welt, |m| befiehlt || wahl == Wahl::Mensch(m.id) || m.arbeit.is_some_and(|b| wahl == Wahl::Bau(b)), dt);
         drop(p);
@@ -914,6 +938,7 @@ impl Spiel {
             eisloecher: eisloch::Eisloecher::neu(&mut b),
             geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
+            braende: brand::Braende::neu(),
             fest: festplatz::Festplatz::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
@@ -1143,12 +1168,18 @@ impl Spiel {
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Modus(m) => {
                     self.modus = m;
+                    // He has said his piece, and the good places may lie behind it.
+                    if let (Modus::Bau(_), Some(t)) = (m, &mut self.teile) {
+                        t.tafel.vogt_sagt = None;
+                    }
                     self.gruppe = self.gruppe.filter(|&g| tafel::passt_ins_fach(m, g));
                     self.blatt = None;
                     self.dreh = None;
                     self.linie.clear();
                     self.entwurf = if m == Modus::Zug { zug::Entwurf::neu(&self.welt) } else { Default::default() };
-                    if !matches!(m, Modus::Revier(_) | Modus::Versetzen(_) | Modus::Posten(_)) {
+                    // Whoever told of the danger stays, and shows that the order stands.
+                    let bleibt = m == Modus::Wache && matches!(self.wahl, Wahl::Mensch(_));
+                    if !bleibt && !matches!(m, Modus::Revier(_) | Modus::Versetzen(_) | Modus::Posten(_)) {
                         self.wahl = Wahl::Nichts;
                     }
                 }
@@ -1480,6 +1511,9 @@ impl Spiel {
         if let Some(a) = self.auftrag.filter(|a| self.welt.bauten.iter().any(|b| b.art == *a)) {
             self.auftrag = None;
             t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).filter(|_| self.vogt).map(|t| (t, 14.));
+            if let Some(b) = self.welt.bauten.iter().rev().find(|b| b.art == a).filter(|b| t.tafel.vogt_sagt.is_some() && !frei_im_bild(t, &self.welt, b.ort)) {
+                t.kamera.springe(b.ort[0], b.ort[1]);
+            }
             t.tafel.sofort();
         }
         for m in self.welt.meldungen.iter().skip(self.welt.meldungen.len() - n) {
@@ -1616,7 +1650,7 @@ impl Spiel {
         let auge = k.get_position();
         let durch = |a, r, felder| self.durch(t, a, r, felder);
         // While the horn blows, both sides are outlined through the roofs, and what one sees one can point at.
-        let horn = self.welt.alarm();
+        let horn = self.welt.gefecht();
         let kampf = |m: &regeln::Mensch| horn && m.drin.is_none() && (matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m));
         let nah = self
             .welt
@@ -1706,7 +1740,7 @@ impl Spiel {
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             Modus::Schau if self.schild.is_some_and(|s| (s - self.maus).length() < 40.) => ("schwert", 3., 3.),
             // With a guard chosen, a robber under the mouse is somebody to go for.
-            Modus::Schau if self.welt.alarm() && self.waechter_gewaehlt() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
+            Modus::Schau | Modus::Wache if self.welt.gefecht() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
         self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {
@@ -1878,20 +1912,10 @@ impl Spiel {
     /// Right click with somebody chosen: a guard goes there, everybody else works there.
     fn befiehl(&mut self, ort: Option<Ort>) -> bool {
         // Pointed at a robber it is an attack, not a walk.
-        if self.modus == Modus::Schau {
-            let wer: Vec<u32> = match self.wahl {
-                Wahl::Bau(b) => self.welt.leute.iter().filter(|m| m.arbeit == Some(b) && self.welt.ist_wache(m)).map(|m| m.id).collect(),
-                Wahl::Mensch(id) => self.welt.wer(id).filter(|m| self.welt.ist_wache(m)).map(|m| m.id).into_iter().collect(),
-                _ => vec![],
-            };
-            if !wer.is_empty()
-                && let Some(z) = self.feind_unter_maus()
-                && self.welt.befehl(Befehl::Greif(wer, z)).is_ok()
-            {
-                self.klick("command");
-                self.ziel = self.welt.wer(z).map(|m| (m.ort, self.uhr));
-                return true;
-            }
+        if matches!(self.modus, Modus::Schau | Modus::Wache)
+            && let Some(z) = self.feind_unter_maus()
+        {
+            return self.angreifen(z);
         }
         // A tower in the choice sends its own guards.
         if let (Modus::Schau, Wahl::Bau(id), Some(o)) = (self.modus, self.wahl, ort) {
@@ -1918,19 +1942,60 @@ impl Spiel {
         self.setze_um(id, b);
         true
     }
-    fn waechter_gewaehlt(&self) -> bool {
-        match self.wahl {
-            Wahl::Bau(b) => self.welt.bau(b).is_some_and(|b| b.art == Art::Wachturm),
-            Wahl::Mensch(id) => self.welt.wer(id).is_some_and(|m| self.welt.ist_wache(m)),
-            _ => false,
-        }
-    }
+    /// The robber the mouse points at, or the one a step beside it: they do not stand still.
     fn feind_unter_maus(&mut self) -> Option<u32> {
         let t = self.teile.take()?;
         let wahl = self.treffer(&t);
+        let feind = |m: &&regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none();
+        let nah = || {
+            let k = &t.kamera.knoten;
+            let weit = |m: &regeln::Mensch| {
+                let p = t.leute.ort(m.id).filter(|p| !k.is_position_behind(*p))? + Vector3::UP * 0.9;
+                let handbreit = (k.unproject_position(p) - k.unproject_position(p + k.get_global_basis().col_a() * 1.3)).length();
+                Some((k.unproject_position(p) - self.maus).length()).filter(|d| *d < handbreit.max(16.))
+            };
+            self.welt.leute.iter().filter(feind).filter_map(|m| Some((weit(m)?, m.id))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+        };
+        let id = match wahl {
+            Wahl::Mensch(id) if self.welt.wer(id).as_ref().is_some_and(feind) => Some(id),
+            _ => nah(),
+        };
         self.teile = Some(t);
-        let Wahl::Mensch(id) = wahl else { return None };
-        self.welt.wer(id).filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id)
+        id
+    }
+    /// Those who are chosen go for him, otherwise everybody with a spear.
+    fn angreifen(&mut self, z: u32) -> bool {
+        let Some((ort, rolle)) = self.welt.wer(z).map(|m| (m.ort, m.rolle)) else { return false };
+        let mut wer: Vec<u32> = match self.wahl {
+            _ if self.modus == Modus::Wache => vec![],
+            Wahl::Bau(b) => self.welt.leute.iter().filter(|m| m.arbeit == Some(b) && self.welt.ist_wache(m)).map(|m| m.id).collect(),
+            Wahl::Mensch(id) => self.welt.wer(id).filter(|m| self.welt.ist_wache(m)).map(|m| m.id).into_iter().collect(),
+            _ => vec![],
+        };
+        if wer.is_empty() {
+            wer = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
+        }
+        if wer.is_empty() {
+            self.rufe("Es ist keiner da, der einen Spieß hat.");
+            self.klick("clunk");
+            return true;
+        }
+        let bande = |f: fn(&regeln::kampf::Bande) -> bool| matches!(rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && f(x)));
+        let befehl = if bande(|b| b.dieb) {
+            Befehl::Stellen(z)
+        } else if bande(|b| b.rast && !b.verfolgt) {
+            let Rolle::Raeuber(b) = rolle else { return false };
+            Befehl::Nachsetzen(b, false)
+        } else {
+            Befehl::Greif(wer, z)
+        };
+        let gut = self.welt.befehl(befehl).is_ok();
+        if gut {
+            self.ziel = Some((ort, self.uhr));
+            self.modus = Modus::Schau;
+        }
+        self.klick(if gut { "command" } else { "clunk" });
+        true
     }
     fn faehnchen_unter_maus(&self) -> Option<Vec<u32>> {
         self.teile.as_ref().and_then(|t| t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus)).map(<[u32]>::to_vec)
@@ -2110,7 +2175,9 @@ impl Spiel {
                 }
             }
             Modus::Wache => {
-                if let Some(o) = ort {
+                if let Some(z) = self.feind_unter_maus() {
+                    self.angreifen(z);
+                } else if let Some(o) = ort {
                     let ids: Vec<u32> = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
                     let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
                     self.klick("command");
@@ -2146,10 +2213,6 @@ impl Spiel {
                         }
                     }
                     (Modus::Abriss | Modus::Versetzen(_), _) => self.klick("clunk"),
-                    (_, Wahl::Mensch(id)) if self.welt.wer(id).is_some_and(|m| self.welt.ist_dieb(m)) => {
-                        let gut = self.welt.befehl(Befehl::Haltet(id)).is_ok();
-                        self.klick(if gut { "hurray" } else { "tap" });
-                    }
                     (_, w) => {
                         self.zuhoeren(w);
                         self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
@@ -2406,12 +2469,7 @@ impl Spiel {
             self.plaetze_fuer.1 = stand;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
-            let g = t.tafel.wurzel.get_size();
-            let sieht = |o: Ort| {
-                let p = Vector3::new(o[0], welt.land.y(o), o[1]);
-                let q = t.kamera.knoten.unproject_position(p);
-                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
-            };
+            let sieht = |o: Ort| frei_im_bild(t, welt, o);
             let b = t.kamera.soll;
             if !self.plaetze.iter().any(|p| sieht(p.0))
                 && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
@@ -2723,9 +2781,10 @@ impl Spiel {
         }
         // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
         let mut belegt = vec![];
-        if self.welt.alarm() {
+        if self.welt.gefecht() {
+            let ruht = |b: u32| self.welt.banden.iter().any(|x| x.id == b && x.ruht() && !x.verfolgt);
             for m in &self.welt.leute {
-                let kaempft = m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m);
+                let kaempft = m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(b) if !ruht(b)) || self.welt.ist_wache(m);
                 let Some(p) = t.leute.ort(m.id).filter(|p| kaempft && !k.is_position_behind(*p)) else { continue };
                 let kopf = k.unproject_position(p + Vector3::UP * 1.75);
                 let hoch = (k.unproject_position(p) - kopf).length();

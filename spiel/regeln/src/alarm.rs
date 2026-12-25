@@ -103,7 +103,7 @@ impl Welt {
             .filter_map(|f| {
                 let Rolle::Raeuber(b) = f.rolle else { return None };
                 // Nobody flees from an idle camp.
-                (f.gegner.is_some() || !self.banden.iter().any(|x| x.id == b && x.lager.is_some())).then(|| (b, f.ort, abstand(f.ort, o)))
+                (f.gegner.is_some() || !self.banden.iter().any(|x| x.id == b && x.ruht())).then(|| (b, f.ort, abstand(f.ort, o)))
             })
             .min_by(|a, b| a.2.total_cmp(&b.2))
     }
@@ -126,7 +126,7 @@ impl Welt {
         }
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.id == 0 || m.drin.is_some() || m.tot.is_some() || m.fort || m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.ist_wache(m) || Welt::oben(m) || traegt_leiche(m) {
+            if m.id == 0 || m.drin.is_some() || m.tot.is_some() || m.fort || m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.ist_wache(m) || self.ist_held(m.id) || Welt::oben(m) || traegt_leiche(m) {
                 continue;
             }
             if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) {
@@ -141,7 +141,9 @@ impl Welt {
                 continue;
             }
             let werk = self.am_werk(m);
-            if d > if m.wer == Wer::Kind { 1.5 * SCHEU } else if werk.is_some() { AM_WERK } else { SCHEU } {
+            // With a bucket in hand and the roof on fire one is braver than usual.
+            let scheu = if m.wer == Wer::Kind { 1.5 * SCHEU } else if m.guss { 6. } else if werk.is_some() { AM_WERK } else { SCHEU };
+            if d > scheu {
                 continue;
             }
             // Already running, and nobody stands at that door.

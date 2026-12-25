@@ -285,6 +285,8 @@ pub enum Lage {
     Waechst,
     /// Nothing to sow at this time.
     Winterruhe,
+    /// Burns, or has burnt and waits for boards.
+    Kaputt,
     Ruht,
     Bewohnt,
 }
@@ -301,6 +303,13 @@ pub struct Dach {
     /// The roof is laid while the house grows from here to there.
     pub von: f32,
     pub bis: f32,
+}
+/// The hub of the sails over the floor of the mill, and how far a sail reaches from it. The carpenters build it like this.
+pub const NABE: f32 = 8.28;
+pub const RUTE: f32 = 5.86;
+/// How deep the sails come down so far beside the axle.
+pub fn fluegel_tief(x: f32) -> f32 {
+    NABE - (RUTE * RUTE - x * x).max(0.).sqrt()
 }
 /// Metres a second on a ladder, with a load and without.
 pub const STEIGT: f32 = 0.375;
@@ -381,6 +390,13 @@ pub struct Bau {
     /// The day, counted from one, on which each angler last chopped his hole.
     #[serde(default)]
     pub loch: [u32; 2],
+    /// How high the flames are, how much the fire has eaten, and boards that lie ready to mend it.
+    #[serde(default)]
+    pub brand: f32,
+    #[serde(default)]
+    pub schaden: f32,
+    #[serde(default)]
+    pub(crate) bretter: u16,
     /// What tree each trunk of the pile comes from, see Ding.
     #[serde(default)]
     pub hoelzer: Vec<u8>,
@@ -455,9 +471,10 @@ impl Bau {
     /// On the square every good has its own spot along two edges, and the way it lies there. It stays free if there is none.
     /// Before a dwelling each has its own place in the row beside the door, so nothing jumps when something is added.
     fn stapel(&self, w: Ware) -> Option<(Ort, f32)> {
-        if self.art == Wohnhaus && self.fertig() && w != Brennholz {
-            const ZUERST: [Ware; 6] = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
-            let k = ZUERST.into_iter().chain(Ware::ALLE.into_iter().filter(|x| !ZUERST.contains(x))).position(|x| x == w)?;
+        if self.art == Wohnhaus && self.fertig() {
+            // Two rows of baskets along the wall. Cloth, tools and whatever else would suffer stands in the parlour.
+            const DRAUSSEN: [Ware; 6] = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
+            let k = DRAUSSEN.into_iter().position(|x| x == w)?;
             let m = self.mass();
             let p = [(m[0] / 2. - 0.8 - 1.25 * (k % 3) as f32) * self.reihe(), m[1] / 2. + 0.75 + 0.9 * (k / 3) as f32];
             return Some((self.welt(p), self.dreh + std::f32::consts::PI));
@@ -520,7 +537,7 @@ impl Bau {
     }
     /// Too close even for shortened eaves? Neighbours may saw off half of what they reach out, see `enge_dachraender`;
     /// the castle and the walk along the wall do not give way. More room than that would cost the village its square.
-    fn dach_zu_nah(&self, b: &Bau) -> bool {
+    pub(crate) fn dach_zu_nah(&self, b: &Bau) -> bool {
         if self.art.traufe().is_none() || b.art.traufe().is_none() {
             return false;
         }
@@ -538,7 +555,7 @@ impl Bau {
     pub fn im_fluegel(&self, p: Ort, rand: f32) -> bool {
         let (s, c) = self.dreh.sin_cos();
         let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
-        self.art == Muehle && (x * c - z * s).abs() < 6.6 + rand && (3.4 - rand..5.2 + rand).contains(&(x * s + z * c))
+        self.art == Muehle && (x * c - z * s).abs() < RUTE + 0.15 + rand && (3.4 - rand..5.2 + rand).contains(&(x * s + z * c))
     }
     /// What grows here has to go for the house, and before a gate for the road as well.
     pub fn im_weg_steht(&self, p: Ort) -> bool {
@@ -670,6 +687,8 @@ pub enum Nein {
     Ausverkauft,
     /// Built, but not all of the line.
     Luecke,
+    /// A road meets a wall where there is no gate.
+    Mauer,
 }
 impl Land {
     /// The floor of a house: high enough that no grass grows through it.
@@ -774,8 +793,14 @@ impl Welt {
         ohne
     }
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
+    /// Before a dwelling nothing stands on the road, in somebody's cabbage or in the wet: then it goes inside.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
         let platz = b.stapel(w)?;
+        let p = platz.0;
+        let im_weg = |h: &Bau| h.id != b.id && !matches!(h.art, Weg | Marktplatz) && (h.drin(p, 0.4) || h.im_garten(p, 0.4));
+        if b.art == Wohnhaus && (self.land.fest(p) > 0 || self.land.nass(p) || self.land.am_bach(p, 0.4) || self.bauten.iter().any(im_weg)) {
+            return None;
+        }
         let Some(s) = self.staende.iter().find(|s| s.ware == w && b.art == Marktplatz) else { return Some(platz) };
         let v = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
         let (x, z) = v.sin_cos();
@@ -820,8 +845,15 @@ impl Welt {
         let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
         // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
         let flach = |a: Art| matches!(a, Acker | Weide | Weg | Marktplatz);
-        if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32 * 1.1, 4.3]), 1.4))) {
+        if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32, 4.3]), 1.4))) {
             return Err(Nein::Belegt);
+        }
+        // Between the lowest sail and the ground a man with a sack on his shoulders walks upright.
+        if art == Muehle {
+            let hof = self.land.boden_unter(art, ort, dreh);
+            if (-8..=8).map(|k| k as f32 * 0.5).any(|x| self.land.y(probe.welt([x, 4.4])) - hof > crate::bauen::fluegel_tief(x) - 2.2) {
+                return Err(Nein::Hang);
+            }
         }
         // Roofs keep clear of each other, and of the walk along the wall.
         if !art.reihe() && nahe.iter().any(|b| b.dach_zu_nah(&probe)) {
@@ -864,6 +896,21 @@ impl Welt {
                 nass += (y < 0.2 || self.land.im_bach(p)) as i32;
                 fels += self.land.ist_fels(p) as i32;
                 n += 1;
+            }
+        }
+        // The doorstep and the first steps from it stay dry, and so do the corners.
+        if art.traufe().is_some() && !matches!(art, Mauer | Tor | Eckturm | Stollen) {
+            let d = {
+                let (s, c) = dreh.sin_cos();
+                let d = [probe.tuer()[0] - ort[0], probe.tuer()[1] - ort[1]];
+                [d[0] * c - d[1] * s, d[0] * s + d[1] * c]
+            };
+            // Which side a dwelling has its door on shows only when it stands.
+            let (seiten, weit) = if art == Wohnhaus { ([-1.25, 1.25], t + 2.3) } else { ([d[0]; 2], d[1] + 0.6) };
+            let schwelle = seiten.iter().flat_map(|x| [-0.8, 0.8].map(|q| x + q)).flat_map(|x| [t + 0.4, (t + weit) / 2., weit].map(|z| [x, z]));
+            let ecken = [[-w, -t], [w, -t], [-w, t], [w, t], [-w, 0.], [w, 0.], [0., -t]];
+            if schwelle.chain(ecken).map(|p| probe.welt(p)).any(|p| self.land.y(p) < 0.2 || self.land.am_bach(p, 0.35)) {
+                return Err(Nein::Wasser);
             }
         }
         // A house comes with its garden, on one side or the other.
@@ -954,6 +1001,17 @@ impl Welt {
             let (o, hang) = self.rundum(art, ort, k);
             // The house itself is not there yet, so nothing is near enough.
             [hang, hang + 0.6].iter().any(|&d| matches!(self.grund_passt_mit(art, o, d, Some(&steht)), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)))
+        })
+    }
+    /// Would all of these find room beside it, one after the other? What is still to be learned counts as well.
+    pub fn traegt_alle(&self, haus: Art, ort: Ort, dreh: f32, an: &[Art]) -> bool {
+        let mut w = self.clone();
+        (w.offen, w.rang) = (crate::wunsch::REIHE.len() - 1, crate::wunsch::Rang::Stadt);
+        w.bauten.push(Bau { id: u32::MAX, ort, dreh, fortschritt: 1., ..self.leer(haus) });
+        an.iter().enumerate().all(|(k, &a)| {
+            let Some((ort, dreh)) = w.anbauplaetze(a).into_iter().find(|p| w.grund_passt(a, p.0, p.1) == Ok(Some(u32::MAX))) else { return false };
+            w.bauten.push(Bau { id: u32::MAX - 1 - k as u32, ort, dreh, an: Some(u32::MAX), fortschritt: 1., ..self.leer(a) });
+            true
         })
     }
     /// The places tried around a house, and which way each slopes.
@@ -1091,6 +1149,9 @@ impl Welt {
             abriss: false,
             dach: None,
             ruhe: 999.,
+            brand: 0.,
+            schaden: 0.,
+            bretter: 0,
             kalt_bis: 0,
             lehre: None,
             stufe: 0,
@@ -1357,6 +1418,9 @@ impl Welt {
                 return Lage::Bau;
             }
             return b.posten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
+        }
+        if !b.heil() {
+            return Lage::Kaputt;
         }
         let plan = b.art.plan();
         if plan.haende == 0 {
