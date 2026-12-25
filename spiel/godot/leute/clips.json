@@ -1,6 +1,12 @@
 {
   "achsen": "Meter, +Y oben, +Z vorwärts, +X links. ort und drehung (xyzw) lokal am Knochen.",
   "geraete": {
+    "werkbalken": "Mitte am Boden, Balken längs X, Oberkante Y 0,78, Zapfenloch bei X 0,07",
+    "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
+    "stemmeisen": "+Y Heft, -Y Schneide",
+    "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
+    "salz": "Streuung in X und Z",
+    "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
     "napf": "Mitte am Boden, Hundefutter",
     "fischrest": "Mitte am Boden, Futter für die Katze",
@@ -183,59 +189,6 @@
         0.8412688130850365
       ]
     },
-    "mann_hacken": {
-      "dauer": 3.8,
-      "schleife": true,
-      "tempo": 0,
-      "treffer": [
-        1.32,
-        3.32
-      ],
-      "geraet": "axt",
-      "hand": "rechts",
-      "knochen": "mann_hand_r",
-      "ort": [
-        -0.004692701128743049,
-        -0.07284850843010486,
-        0.08400726702769339
-      ],
-      "drehung": [
-        0.8184948525982236,
-        -0.10414121395085402,
-        0.02534965630612673,
-        0.5644273015652379
-      ],
-      "zusatz": {
-        "geraet": "scheit_links",
-        "knochen": "mann_ladung",
-        "ort": [
-          0,
-          0,
-          0
-        ],
-        "drehung": [
-          0,
-          0,
-          0,
-          1
-        ]
-      },
-      "dritter": {
-        "geraet": "scheit_rechts",
-        "knochen": "mann_eimer_r",
-        "ort": [
-          0,
-          0,
-          0
-        ],
-        "drehung": [
-          0,
-          0,
-          0,
-          1
-        ]
-      }
-    },
     "mann_saegen": {
       "dauer": 2.1,
       "schleife": true,
@@ -273,30 +226,6 @@
           1
         ]
       }
-    },
-    "mann_haemmern": {
-      "dauer": 2.2,
-      "schleife": true,
-      "tempo": 0,
-      "treffer": [
-        0.49,
-        1.16,
-        1.98
-      ],
-      "geraet": "hammer",
-      "hand": "rechts",
-      "knochen": "mann_hand_r",
-      "ort": [
-        -0.004692701128743049,
-        -0.07284850843010486,
-        0.08400726702769339
-      ],
-      "drehung": [
-        0.5129554072217735,
-        -0.10532886971115028,
-        -0.019845067985971458,
-        0.8516975711389273
-      ]
     },
     "mann_graben": {
       "dauer": 3.2,
@@ -1195,6 +1124,26 @@
       ]
     },
     "mann_staunen": {
+      "dauer": 2.5,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_bestaunen": {
       "dauer": 2.5,
       "schleife": false,
       "tempo": 0,
@@ -2339,6 +2288,182 @@
         ]
       }
     },
+    "mann_haemmern": {
+      "dauer": 2.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.49,
+        1.16,
+        1.98
+      ],
+      "geraet": "kluepfel",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.9377519857290777,
+        -0.09386659468566776,
+        0.051740312331033246,
+        0.3303531682051426
+      ],
+      "zusatz": {
+        "geraet": "werkbalken",
+        "knochen": "mann_root",
+        "ort": [
+          0,
+          0,
+          0.62
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "stemmeisen",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.34753564888981564,
+          0.09988113281335047,
+          0.03888131718342563,
+          0.9315207862590822
+        ]
+      }
+    },
+    "mann_hacken": {
+      "dauer": 4.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.32
+      ],
+      "geraet": "axt",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8184948525982236,
+        -0.10414121395085402,
+        0.02534965630612673,
+        0.5644273015652379
+      ],
+      "zusatz": {
+        "geraet": "scheit_links",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "scheit_rechts",
+        "knochen": "mann_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_ruehren": {
+      "dauer": 2.9,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "maischholz",
+      "hand": "arme",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.23352198402630167,
+        -0.09450828291363284,
+        -0.05055869834868217,
+        0.966426140715587
+      ]
+    },
+    "mann_salzen": {
+      "dauer": 2.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "fisch",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "salz",
+        "knochen": "mann_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_trinken": {
       "dauer": 3.21,
       "schleife": true,
@@ -2586,6 +2711,28 @@
         -0.09045425447310201,
         -0.05749804662518201,
         0.9812070749577588
+      ]
+    },
+    "mann_kippen": {
+      "dauer": 1.2,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        0.5
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "mann_kampf_stehen": {
@@ -2921,16 +3068,32 @@
       "hand": "rechts",
       "knochen": "mann_hand_r",
       "ort": [
-        0.06220860523002959,
-        -0.37170615921210437,
-        -0.5934885409125139
+        0.08740344824342078,
+        -0.48425510637950164,
+        -0.8486315486102383
       ],
       "drehung": [
         0.5466039164065406,
         -0.10603820890550911,
         -0.015617162677897407,
         0.8305035587226797
-      ]
+      ],
+      "zusatz": {
+        "geraet": "schild",
+        "hand": "links",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.34753564888981564,
+          0.09988113281335047,
+          0.03888131718342563,
+          0.9315207862590822
+        ]
+      }
     },
     "mann_sturz": {
       "dauer": 1.1,
@@ -3315,59 +3478,6 @@
         0.8223051269589943
       ]
     },
-    "frau_hacken": {
-      "dauer": 3.8,
-      "schleife": true,
-      "tempo": 0,
-      "treffer": [
-        1.32,
-        3.32
-      ],
-      "geraet": "axt",
-      "hand": "rechts",
-      "knochen": "frau_hand_r",
-      "ort": [
-        -0.002449476966799188,
-        -0.06312761632999475,
-        0.06315029554326532
-      ],
-      "drehung": [
-        0.8388771884707847,
-        -0.09624810769213958,
-        0.027126190756882336,
-        0.5350565710315639
-      ],
-      "zusatz": {
-        "geraet": "scheit_links",
-        "knochen": "frau_ladung",
-        "ort": [
-          0,
-          0,
-          0
-        ],
-        "drehung": [
-          0,
-          0,
-          0,
-          1
-        ]
-      },
-      "dritter": {
-        "geraet": "scheit_rechts",
-        "knochen": "frau_eimer_r",
-        "ort": [
-          0,
-          0,
-          0
-        ],
-        "drehung": [
-          0,
-          0,
-          0,
-          1
-        ]
-      }
-    },
     "frau_saegen": {
       "dauer": 2.1,
       "schleife": true,
@@ -3405,30 +3515,6 @@
           1
         ]
       }
-    },
-    "frau_haemmern": {
-      "dauer": 2.2,
-      "schleife": true,
-      "tempo": 0,
-      "treffer": [
-        0.49,
-        1.16,
-        1.98
-      ],
-      "geraet": "hammer",
-      "hand": "rechts",
-      "knochen": "frau_hand_r",
-      "ort": [
-        -0.002449476966799188,
-        -0.06312761632999475,
-        0.06315029554326532
-      ],
-      "drehung": [
-        0.5436346672437752,
-        -0.09887044625966922,
-        -0.014972084547928819,
-        0.8333437586683262
-      ]
     },
     "frau_graben": {
       "dauer": 3.2,
@@ -4327,6 +4413,26 @@
       ]
     },
     "frau_staunen": {
+      "dauer": 2.5,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_bestaunen": {
       "dauer": 2.5,
       "schleife": false,
       "tempo": 0,
@@ -5365,6 +5471,182 @@
         ]
       }
     },
+    "frau_haemmern": {
+      "dauer": 2.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.49,
+        1.16,
+        1.98
+      ],
+      "geraet": "kluepfel",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.9497303586910396,
+        -0.08578372618888315,
+        0.05138755472336849,
+        0.2966693737501273
+      ],
+      "zusatz": {
+        "geraet": "werkbalken",
+        "knochen": "frau_root",
+        "ort": [
+          0,
+          0,
+          0.62
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "stemmeisen",
+        "knochen": "frau_hand_l",
+        "ort": [
+          0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.3810675258889427,
+          0.09442928269233682,
+          0.03290348050749662,
+          0.9191235021767116
+        ]
+      }
+    },
+    "frau_hacken": {
+      "dauer": 4.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.32
+      ],
+      "geraet": "axt",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8388771884707847,
+        -0.09624810769213958,
+        0.027126190756882336,
+        0.5350565710315639
+      ],
+      "zusatz": {
+        "geraet": "scheit_links",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "scheit_rechts",
+        "knochen": "frau_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_ruehren": {
+      "dauer": 2.9,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "maischholz",
+      "hand": "arme",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.268296827329313,
+        -0.08981125905539765,
+        -0.04397119746130098,
+        0.9581321850275818
+      ]
+    },
+    "frau_salzen": {
+      "dauer": 2.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "fisch",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "salz",
+        "knochen": "frau_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "frau_trinken": {
       "dauer": 3.21,
       "schleife": true,
@@ -5612,6 +5894,28 @@
         -0.08626403431641405,
         -0.0505771177782306,
         0.9755421039169122
+      ]
+    },
+    "frau_kippen": {
+      "dauer": 1.2,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        0.5
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "frau_kampf_stehen": {
@@ -5947,16 +6251,32 @@
       "hand": "rechts",
       "knochen": "frau_hand_r",
       "ort": [
-        0.0629250081258118,
-        -0.2894846219608798,
-        -0.5701420324543943
+        0.0900152195005803,
+        -0.38328358833152926,
+        -0.8325689258084638
       ],
       "drehung": [
         0.5765246795523188,
         -0.09939008414073763,
         -0.011006345160568086,
         0.8109375841628008
-      ]
+      ],
+      "zusatz": {
+        "geraet": "schild",
+        "hand": "links",
+        "knochen": "frau_hand_l",
+        "ort": [
+          0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.3810675258889427,
+          0.09442928269233682,
+          0.03290348050749662,
+          0.9191235021767116
+        ]
+      }
     },
     "frau_sturz": {
       "dauer": 1.1,
@@ -6538,6 +6858,26 @@
         1.0
       ]
     },
+    "kind_bestaunen": {
+      "dauer": 2.5,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "kind_winken": {
       "dauer": 2.45,
       "schleife": true,
@@ -6800,6 +7140,28 @@
       "schleife": true,
       "tempo": 1.6948,
       "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_abschlagen": {
+      "dauer": 1.0,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        0.42
+      ],
       "geraet": "",
       "hand": "",
       "knochen": "",

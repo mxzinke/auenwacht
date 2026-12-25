@@ -50,23 +50,25 @@ struct Art {
     faellt: f32,
     leuchtet: f32,
     weich: bool,
-    /// Drops: small round quads drawn out along their flight.
+    /// Drops and sparks: small round quads drawn out along their flight.
     nass: bool,
 }
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 9] = [
-    art("span", [0.86, 0.66, 0.4, 1.], 10, 0.9, 0.05, (1.4, 3.2), 38., -9.),
-    Art { leuchtet: 5., ..art("funke", [1., 0.62, 0.2, 1.], 22, 0.55, 0.022, (1.6, 4.4), 55., -7.) },
+const ARTEN: [Art; 10] = [
+    art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
+    Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
+    // Little clouds: before a broom and under a saw.
+    Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
+    Art { weich: true, ..art("saegemehl", [0.86, 0.68, 0.42, 0.5], 9, 0.45, 0.07, (0.2, 0.7), 40., -5.) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     // A whole bucket at once.
     Art { nass: true, ..art("guss", [0.66, 0.79, 0.88, 0.6], 170, 0.62, 0.05, (1.3, 2.5), 9., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
-    art("saat", [0.93, 0.8, 0.42, 1.], 14, 0.8, 0.028, (1.6, 2.8), 24., -8.),
-    Art { nass: true, ..art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.034, (0.9, 2.9), 34., -9.) },
+    Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 34, 0.7, 0.015, (0.7, 2.9), 30., -9.) },
 ];
 /// A round drop with a soft rim and a bright side.
 fn tropfen() -> Gd<ImageTexture> {
@@ -129,6 +131,7 @@ impl Wirkung {
                 m.set_color_ramp(&gt);
                 let mut s = StandardMaterial3D::new_gd();
                 s.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+                s.set_flag(base_material_3d::Flags::SRGB_VERTEX_COLOR, !a.nass && a.leuchtet == 0.);
                 s.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
                 s.set_cull_mode(base_material_3d::CullMode::DISABLED);
                 if a.nass {
@@ -151,6 +154,8 @@ impl Wirkung {
                     a.groesse
                         * if a.weich {
                             1.
+                        } else if a.leuchtet > 0. {
+                            8.
                         } else if a.nass {
                             2.2
                         } else {
@@ -269,7 +274,7 @@ impl Wirkung {
                     self.spritze(q);
                 }
             }
-            if m.haltung == Haltung::Kneten && lauf % 13 < 3 {
+            if m.haltung == Haltung::Kneten && lauf % 13 < 3 && m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == regeln::Art::Backstube) {
                 self.sende(Staub::Mehl, p + vor * 0.59 + Vector3::UP * 1.12, Vector3::UP * 0.28, 0.87, 0.41);
             }
         }
@@ -294,7 +299,6 @@ impl Wirkung {
                         }
                         (regeln::Art::Muehle, "mehl") if self.takt % 4 == 0 => self.sende(Staub::Mehl, p + Vector3::UP * 0.67, Vector3::UP * 0.23, 1.25, 0.48),
                         (regeln::Art::Saege, "bock") if self.takt % 3 == 0 => {
-                            self.sende(Staub::Weg, p, Vector3::UP * 0.16, 1.14, 0.36);
                             for _ in 0..5 {
                                 let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);
                                 self.sende(Staub::Saegemehl, p, v, 0.48, 0.028);
@@ -420,10 +424,10 @@ impl Wirkung {
         for s in schlaege {
             let vor = |r: f32, h: f32| s.ort + Vector3::new(r * s.blick.sin(), h, r * s.blick.cos());
             match s.was {
-                // Chips fly back at the one who strikes.
-                "axt" => self.wirf("span", vor(0.95, 0.75), s.blick + PI),
+                // Chips fly aside, past the one who strikes.
+                "axt" => self.wirf("span", vor(0.95, 0.75), s.blick + PI * 0.62),
                 "spalten" => self.wirf("span", vor(1.055, 0.601), s.blick),
-                "saege" => self.wirf("staub", vor(0.68, 0.866), s.blick),
+                "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(1., 0.736), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
@@ -433,8 +437,7 @@ impl Wirkung {
                     self.wirf("guss", vor(0.68, 1.02), s.blick);
                     self.wirf("wasser", vor(1.1, 0.5), s.blick);
                 }
-                "saat" => self.wirf("saat", vor(0.5, 1.05), s.blick),
-                "besen" => self.wirf("staub", vor(0.8, 0.1), s.blick),
+                "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),
                 "baum" => {
                     for k in 0..4 {

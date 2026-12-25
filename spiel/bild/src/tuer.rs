@@ -39,7 +39,10 @@ impl Gang {
     pub fn hinein(id: u32, h: &Haus, von: Vector3, blick: f32) -> Option<Self> {
         let [fuss, stufe, innen] = schwelle(h)?;
         let nah = von.distance_to(fuss) < 4.;
-        nah.then(|| Self { haus: id, raus: false, weg: vec![innen, stufe, fuss], ort: von, blick, tempo: SCHRITT })
+        // Whoever has knocked is up there already.
+        let mut weg = vec![innen, stufe, fuss];
+        weg.truncate(if von.distance_to(innen) < fuss.distance_to(innen) - 0.1 { 1 } else { 3 });
+        nah.then(|| Self { haus: id, raus: false, weg, ort: von, blick, tempo: SCHRITT })
     }
     pub fn hinaus(id: u32, h: &Haus, zu: Vector3) -> Option<Self> {
         let [fuss, stufe, innen] = schwelle(h)?;

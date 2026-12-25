@@ -105,6 +105,15 @@ fn holzfaeller(w: &mut Werk, bau: &mut Bau) {
     w.rund(0.951, Balken, EICHE, p, p + Y * 0.57, 0.406);
     w.rund(1., Balken, HOLZ, p + Y * 0.57, p + Y * 0.601, 0.383);
     bau.platz("klotz", p + Y * 0.601, 0.);
+    // Sawn lengths within reach of the left hand.
+    if w.nah {
+        let m = V(-0.13, 0.04, -0.1);
+        for (x, y, z, d) in [(-0.11, 0.095, 0., 0.), (0.1, 0.09, 0.02, 0.2), (0., 0.255, 0., -0.1)] {
+            let l = V(d * 0.6, 0., 0.15);
+            let c = m + V(x, y, z);
+            w.rund(0.9, Balken, HOLZ, c - l, c + l, 0.19);
+        }
+    }
     let m = V(0., 0.04, -1.23);
     for r in [-1., 1.] {
         w.brett(0.931, EICHE, m + V(-1.65, 0.082, r * 0.264), m + V(1.65, 0.082, r * 0.264), 0.164);

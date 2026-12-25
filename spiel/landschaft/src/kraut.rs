@@ -109,8 +109,16 @@ fn form(art: usize) -> Netz {
         MOHN => kreuz(&mut n, feld::MOHN, 2, 0.78, 0.70, hell),
         GRAS => kreuz(&mut n, feld::GRAS, 2, 1.05, 0.84, hell),
         RISPEN => kreuz(&mut n, feld::RISPEN, 2, 1.10, 1.08, hell),
-        KORN => kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, hell),
-        JUNGKORN => kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, Color::from_rgba(1., 1., 1., 0.)),
+        KORN | JUNGKORN => {
+            let ton = if art == KORN { hell } else { Color::from_rgba(1., 1., 1., 0.) };
+            kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, ton);
+            // Heavy ears bow over: seen from above they close the field, where upright stalks are thin lines.
+            // They all lean along the furrow, so the rows stay apart.
+            for (h, seit) in [(0.34, 0.10), (0.20, -0.09)] {
+                let auf = y * 0.52 + z * 0.80 + x * seit;
+                karte(&mut n, feld::AEHREN, y * h + auf * 0.40 - z * 0.22 + x * seit, x * 0.58, auf, y, ton);
+            }
+        }
         SCHILF => kreuz(&mut n, feld::SCHILF, 3, 1.15, 1.45, hell),
         FARN => {
             for i in 0..3 {
@@ -210,6 +218,7 @@ impl Kraut {
             let g = bunt.get_pixel(u, v).g;
             if g > 0.57 { GELB } else if g < 0.41 { MOHN } else { WEISS }
         };
+        let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
@@ -371,6 +380,10 @@ impl Kraut {
                         }
                     }
                 }
+                // Nobody pitches a tent among boulders.
+                for a in [FELS, BLOCK, STEIN, BUSCH] {
+                    orte[a].retain(|t| lager.iter().all(|&l| regeln::abstand(l, [t.origin.x, t.origin.z]) > 6.5 + t.basis.col_a().length()));
+                }
                 for (a, liste) in orte.iter().enumerate() {
                     let bis = match a {
                         FELS | BLOCK => 260.,
@@ -505,7 +518,8 @@ impl Kraut {
             }
         }
         let (art, wuchs, schritt) = match f.art {
-            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, wuchs, 0.36),
+            // Until the sowing is done there is nothing but soil.
+            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, if reif { wuchs } else { (wuchs - 0.24) / 0.76 }, 0.36),
             Belag::Beet { wuchs } => (KOHL, wuchs, 0.58),
             Belag::Weide => (GRAS, 0.67, 1.24),
             _ => return,
@@ -536,9 +550,9 @@ impl Kraut {
                 let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
                 let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
                 // Corn stands along the furrows, so the rows also read from above.
-                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.38, 0.38) + if z.zahl() < 0.5 { std::f32::consts::PI } else { 0. } };
+                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.24, 0.24) };
                 orte.push(halm(p, dreht, if art == KOHL { k } else { 1. }, k));
-                b += schritt;
+                b += schritt * z.zwischen(0.82, 1.18);
             }
         }
         pflanze(gruppen, feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);

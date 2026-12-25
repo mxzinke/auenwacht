@@ -176,7 +176,7 @@ impl Welt {
         Some(v)
     }
     fn nah_dran(&self, v: &Vorfall) -> bool {
-        self.wer(v.mensch).is_some_and(|m| m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < 2.6)
+        self.wer(v.mensch).is_some_and(|m| m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < if self.totenstill() { 40. } else { 2.6 })
     }
     /// Where the one who tells it waits for an answer.
     fn treffpunkt(&self, v: &Vorfall, m: &Mensch) -> Ort {
@@ -382,6 +382,10 @@ impl Welt {
                     Sache::Fruehauf => [Haltung::Strecken, Haltung::Stehen, Haltung::Winken],
                     _ => [Haltung::Stehen, Haltung::Winken, Haltung::Stehen],
                 }[self.zufall.unter(3)];
+                if h == Haltung::Klopfen && let Some(b) = self.wer(v.zweiter.unwrap_or(0)).and_then(|x| self.bau(self.heim(x.haushalt))) {
+                    let [vor, blatt] = b.klopfplatz();
+                    *p = [Tun::Geh(vor), Tun::Schau(blatt)].into();
+                }
                 p.push_back(tu(h, if h == Haltung::Stehen { 6. } else { 3.2 }));
             }
         }

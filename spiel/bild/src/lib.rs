@@ -620,6 +620,7 @@ impl INode3D for Spiel {
             let r = -1.05;
             t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
         }
+        t.leute.gaenger(t.kamera.knoten.get_position());
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         drop(p);
@@ -2364,10 +2365,12 @@ impl Spiel {
         }
         let sicht = self.base().get_viewport();
         if let (Some(t), Some(m), Some(sicht)) = (&mut self.teile, self.welt.wer(b.id), sicht) {
-            let o = t.leute.ort(m.id).map_or(m.ort, |p| [p.x, p.z]);
+            let p = t.leute.ort(m.id);
+            let o = p.map_or(m.ort, |p| [p.x, p.z]);
+            t.kamera.fuesse = p.map(|p| p.y);
             let k = t.kamera.soll;
             let dach = |p| t.haeuser.dach(&self.welt, p);
-            if beobachten::stoert(&self.welt, dach, o, k.dreh, k.weit, k.neig) > 49. {
+            if !b.bleibt && beobachten::stoert(&self.welt, dach, o, k.dreh, k.weit, k.neig) > 49. {
                 let ziel = beobachten::freie_seite(&self.welt, dach, o, k.dreh, k.weit, k.neig);
                 t.kamera.soll.dreh += (ziel - k.dreh).clamp(-1.6 * dt, 1.6 * dt);
             }
@@ -2606,7 +2609,8 @@ impl Spiel {
             }
             return;
         }
-        // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX: the camera walks along, sheets of pictures as PREFIX-0.png …
+        // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX [TURN]: the camera walks along, sheets of pictures as PREFIX-0.png …
+        // With a turn, counted from the face like in nah, it keeps to that side whatever stands there.
         if l[0] == "beobachte" {
             let id = self.wen(&l[1]);
             let Some(m) = id.and_then(|i| self.welt.wer(i)).filter(|_| l.len() > 6) else {
@@ -2615,11 +2619,13 @@ impl Spiel {
             };
             godot_print!("SPUR beobachte {} {} {:?}", m.id, m.name, m.ort);
             if let Some(t) = &mut self.teile {
-                let dreh = beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), m.ort, m.blick + 0.9, z(4), z(5));
+                let dreh = if l.len() > 7 { m.blick + z(7).to_radians() } else { beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), m.ort, m.blick + 0.9, z(4), z(5)) };
                 t.kamera.soll = kamera::Blick { x: m.ort[0], z: m.ort[1], dreh, weit: z(4), neig: z(5) };
                 (t.kamera.ist, t.kamera.unterdach) = (t.kamera.soll, true);
             }
-            self.beobachter = Some(beobachten::Beobachter::neu(m.id, z(2), z(3), l[6].clone()));
+            let mut b = beobachten::Beobachter::neu(m.id, z(2), z(3), l[6].clone());
+            b.bleibt = l.len() > 7;
+            self.beobachter = Some(b);
             self.nah = id;
             return;
         }
@@ -2629,7 +2635,7 @@ impl Spiel {
             }
             return;
         }
-        // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand.
+        // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand, or paar for two side by side.
         if l[0] == "bis" {
             let mut n = 0;
             let v = self.welt.vorfall.as_ref();
@@ -2652,7 +2658,8 @@ impl Spiel {
                     self.nah = Some(h[0]);
                     break;
                 }
-                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand") && tut(m)) {
+                let zu_zweit = |m: &regeln::leute::Mensch| self.welt.leute.iter().any(|n| n.id != m.id && n.haltung == m.haltung && abstand(n.ort, m.ort) < 1.07);
+                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand" || l[1] == "paar" && zu_zweit(m)) && tut(m)) {
                     self.nah = Some(m.id);
                     break;
                 }

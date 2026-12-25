@@ -60,6 +60,50 @@ fn der_vorschlag_schliesst_sich() {
         assert!(!w.drinnen(w.eingang()));
     }
 }
+/// With a field on the end of the road the line once went round outside of it: strangers stepped out of the
+/// grass within the wall, the ring never counted as shut, and nobody was told why.
+#[test]
+fn der_vorschlag_laesst_das_strassenende_draussen() {
+    use Art::*;
+    let mut w = Welt::neu(13);
+    w.wehr_frei = true;
+    w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
+    for (art, ort, dreh) in [
+        (Wohnhaus, [-28.8, 26.8], 2.42),
+        (Wohnhaus, [23.9, 8.6], -2.12),
+        (Wohnhaus, [-31.1, -10.7], 1.42),
+        (Wohnhaus, [-10.2, 22.], 2.79),
+        (Bauernhof, [13.3, 32.7], -2.81),
+        (Acker, [29.6, 45.4], 1.45),
+        (Acker, [2.1, 35.], -2.81),
+        (Acker, [-9.9, 37.2], -2.81),
+        (Muehle, [45., 30.2], -2.25),
+        (Wohnhaus, [28.1, 21.9], -2.35),
+        (Backstube, [40.6, 35.7], -0.68),
+        (Wohnhaus, [-42.3, -7.7], 1.53),
+        (Taverne, [50.2, 11.5], -1.91),
+        (Wohnhaus, [-41., 1.8], 1.76),
+        (Wohnhaus, [-49.7, -26.6], 1.18),
+        (Wohnhaus, [42.8, -34.], -0.99),
+        (Bauernhof, [-25.8, 43.4], 2.66),
+        (Acker, [-35.5, 69.7], 2.66),
+        (Acker, [-39.6, 49.7], -2.66),
+        (Acker, [-18.2, 55.3], 2.66),
+        (Wohnhaus, [11.1, 47.2], -2.94),
+        (Wohnhaus, [58.3, 0.6], -1.68),
+        (Wohnhaus, [53.5, -18.8], -1.34),
+        (Wohnhaus, [-58.4, -16.], 1.4),
+        (Wohnhaus, [50.7, -47.], -0.89),
+        (Wohnhaus, [-65.8, -2.6], 1.62),
+    ] {
+        w.stelle_hin(art, ort, dreh);
+    }
+    w.schritt();
+    let p = w.ring_vorschlag().unwrap();
+    let z = w.zug_hin(&p, true, 0);
+    assert!(z.zu && w.ring.zu, "{:?} {p:.0?}", z.nein);
+    assert!(!w.drinnen(w.eingang()));
+}
 #[test]
 fn wer_eine_mauer_ohne_tor_baut_bekommt_eine_pforte() {
     let mut w = umringt(2, 0);

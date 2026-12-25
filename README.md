@@ -2,7 +2,7 @@
 
 **Ein mittelalterliches Aufbauspiel in einem gemalten Tal.** Eine alte Burg, sechs Familien und ein Lager, in dem das Brennholz zur Neige geht. Daraus wird ein Hofdorf, ein Marktflecken und mit etwas Geschick eine Stadt.
 
-![Ein Marktflecken unter der Burg](docs/bilder/dorf.jpg)
+![Das Dorf unter der Burg](docs/bilder/burg.jpg)
 
 *A medieval settlement builder. The game speaks German; [the contributor guide](CONTRIBUTING.md) is in English.*
 
@@ -16,14 +16,14 @@ Version 0.7 ist ein Neubau und noch in Arbeit. Die alte Fassung für den Browser
 * **Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer.
 * **Wege entstehen, wo man geht.** Aus dem Trampelpfad machst du eine Straße, wenn es sich lohnt.
 * **Die Stadt bekommt ihre Mauer.** Du ziehst den Ring mit der Maus. Erst stehen Palisaden, dann Stein und Wehrgang, nachts gehen die Tore zu.
-* **Ein Jahr hat Gewicht.** Der Winter braucht Holz und Vorrat, der Markttag bringt Händler, manche Nacht bringt Räuber.
+* **Ein Jahr hat Gewicht.** Der Winter braucht Holz und Vorrat, und der See friert zu. Der Markttag bringt Händler, manche Nacht bringt Räuber.
 
 Das Spiel zeigt Kämpfe mit Blut. Im Menü lässt es sich abschalten.
 
 | | |
 |---|---|
-| ![Herbst im Wald](docs/bilder/herbst.jpg) | ![Das Dorf im Schnee](docs/bilder/winter.jpg) |
-| ![Abend am Brunnen](docs/bilder/abend.jpg) | ![Der See im Sommer](docs/bilder/wald.jpg) |
+| ![Markttag am Brunnen](docs/bilder/markt.jpg) | ![Das Dorf mit Mauer und See](docs/bilder/dorf.jpg) |
+| ![Der See friert zu](docs/bilder/winter.jpg) | ![Winterabend](docs/bilder/abend.jpg) |
 
 ## Spielen
 

@@ -204,7 +204,7 @@ impl Welt {
         match (v.was, v.stand) {
             (Sache::Fremder(_) | Sache::Nachbar | Sache::Herold, Stand::Kommt) => {
                 // In the young village they call from afar: there is no crowd yet to call over.
-                let weit = if self.tag() < 8 { 14. } else { 1. };
+                let weit = if self.totenstill() { 90. } else if self.tag() < 8 { 14. } else { 1. };
                 if self.wer(v.mensch).is_some_and(|m| abstand(m.ort, v.ort) < weit) {
                     self.oeffentlich();
                 } else if vorbei {
@@ -337,6 +337,10 @@ impl Welt {
     pub(crate) fn zu_still(&self) -> bool {
         self.tag() < 8 && self.zeit - self.letzter_anlass > 48.
     }
+    /// So quiet that whoever is on the way is heard through the whole valley.
+    pub(crate) fn totenstill(&self) -> bool {
+        self.tag() < 8 && self.zeit - self.letzter_anlass > 95.
+    }
     fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
         let tag = self.tag();
         let h = self.stunde();
@@ -344,12 +348,12 @@ impl Welt {
         let mut wenn = |ja: bool, s: Sache| {
             // What belongs to every evening may come back the night after next, or the next one if it stays too quiet.
             let still = self.zeit - self.letzter_anlass > 160. || self.zu_still();
-            let lange = self.zu_still() && self.zeit - self.letzter_anlass > 100.;
+            let lange = self.zu_still() && self.zeit - self.letzter_anlass > 75.;
             let ruht = |n: u8| match n {
                 _ if s.nachtleben() => 2 - still as u32 - lange as u32,
                 // Another stranger may come sooner than the same one, and in a young village on the same day.
                 n if n != s.nummer() => if self.zu_still() { 0 } else { 2 },
-                _ if self.zu_still() => 2 - lange as u32,
+                _ if self.zu_still() => 2 - lange as u32 - self.totenstill() as u32,
                 _ => 7,
             };
             let fremd = |n: u8| (10..28).contains(&n);
@@ -1096,8 +1100,9 @@ impl Welt {
         if g.wer == Fremd::Bader && abend {
             // From door to door while somebody lies ill.
             if let Some(k) = self.leute.iter().find(|k| k.krank && k.tot.is_none()).map(|k| (k.id, k.haushalt)) {
-                let tuer = self.bau(self.heim(k.1)).map_or(m.ort, |b| b.tuer());
-                p.extend([Tun::Geh(tuer), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
+                let haus = self.heim(k.1);
+                let [tuer, mitte] = self.bau(haus).map_or([m.ort; 2], |b| b.klopfplatz());
+                p.extend([Tun::Geh(tuer), Tun::Schau(mitte), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
                 return p;
             }
         }

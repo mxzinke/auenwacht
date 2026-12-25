@@ -410,6 +410,12 @@ def scheit(w, mitte, achse, lang, r, saat, ganz=False, farbe=(98, 66, 45)):
 
 
 ZUSATZ = {
+    "werkbalken": "Mitte am Boden, Balken längs X, Oberkante Y 0,78, Zapfenloch bei X 0,07",
+    "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
+    "stemmeisen": "+Y Heft, -Y Schneide",
+    "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
+    "salz": "Streuung in X und Z",
+    "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
     "napf": "Mitte am Boden, Hundefutter",
     "fischrest": "Mitte am Boden, Futter für die Katze",
@@ -508,6 +514,48 @@ def ausruestung(w):
             w.flaeche([-0.084 * X + 0.015 * Y, -0.13 * X + 0.012 * Y + 0.036 * s * Z, -0.114 * X + 0.01 * Y], (150, 104, 71), stoff="stroh")
             w.rund(0.07 * X + 0.033 * Y + 0.018 * s * Z, [0.0075, 0.0075, 0.005], (226, 214, 170), 6, "glatt", m=4)
             w.rund(0.072 * X + 0.034 * Y + 0.0215 * s * Z, [0.004, 0.004, 0.003], DUNKEL, 6, "glatt", m=4)
+    elif name == "werkbalken":
+        w.brett(0.695 * Y, [1.56, 0.17, 0.165], (176, 122, 74), fase=0.006, wackel=0.003)
+        for s in (-1, 1):
+            # The tenon at one end, end grain at both.
+            w.brett(s * 0.782 * X + 0.695 * Y, [0.006, 0.158, 0.153], (222, 176, 112), "schnitt")
+            w.brett(s * 0.53 * X + 0.578 * Y, [0.1, 0.075, 0.62], HOLZ, wackel=0.004)
+            for q in (-1, 1):
+                for x in (-1, 1):
+                    stiel(w, s * 0.53 * X + 0.028 * x * X + 0.2 * q * Z + 0.575 * Y, s * 0.53 * X + 0.09 * x * X + 0.33 * q * Z - 0.03 * Y, 0.024, bauch=0.02)
+            w.brett(s * 0.53 * X + 0.22 * Y, [0.036, 0.05, 0.47], RINDE, wackel=0.004)
+        w.brett(-0.8 * X + 0.695 * Y, [0.12, 0.062, 0.15], (206, 154, 94), fase=0.004)
+        w.brett(0.07 * X + 0.7795 * Y, [0.115, 0.003, 0.05], (70, 44, 26))
+        w.brett(-0.34 * X + 0.7795 * Y, [0.115, 0.003, 0.05], (58, 37, 23))
+        for i in range(17):
+            # Chips lie around the hole and below it.
+            oben = i < 6
+            p = (0.07 + (0.13 if oben else 0.4) * sin(i * 2.4)) * X + ((0.781 if oben else 0.006) + 0.004 * (i % 3)) * Y + (0.055 if oben else 0.3) * cos(i * 1.7) * Z
+            w.brett(p, [0.034 + 0.012 * sin(i), 0.004, 0.017], (228, 184, 118), fase=0.001, dreh=kipp(Y, i * 1.3))
+    elif name == "kluepfel":
+        stiel(w, -0.1 * Y, 0.31 * Y, 0.019, 0.0165)
+        w.keil([viereck(0.24 * Y + z * Z, a * X, b * Y) for z, a, b in ((-0.092, 0.041, 0.055), (-0.082, 0.046, 0.061), (0.082, 0.046, 0.061), (0.092, 0.041, 0.055))], (133, 88, 50))
+        for z in (-0.0925, 0.0925):
+            w.brett(0.24 * Y + z * Z, [0.074, 0.1, 0.002], (201, 152, 95), "schnitt")
+    elif name == "stemmeisen":
+        w.rohr([-0.058 * Y, -0.03 * Y, 0.03 * Y, 0.084 * Y, 0.098 * Y], [0.013, 0.0185, 0.0195, 0.0225, 0.018], HOLZ, n=9)
+        w.rohr([0.077 * Y, 0.093 * Y], 0.0235, EISEN, n=9)
+        w.rohr([-0.05 * Y, -0.095 * Y], [0.0145, 0.008], EISEN, n=8)
+        w.keil([viereck(y * Y + z * Z, b * X, t * Z) for y, z, b, t in ((-0.09, 0, 0.0075, 0.006), (-0.13, 0, 0.0145, 0.0045), (-0.2, 0, 0.0155, 0.004), (-0.228, 0.003, 0.0155, 0.0006))], STAHL)
+    elif name == "maischholz":
+        stiel(w, -0.62 * Y, 0.47 * Y, 0.017)
+        for s in (-1, 1):
+            w.brett(s * 0.068 * X - 0.76 * Y, [0.036, 0.29, 0.016], HOLZ, fase=0.004)
+        for y in (-0.63, -0.72, -0.81, -0.89):
+            w.brett(y * Y, [0.17, 0.034, 0.017], HELL, fase=0.004)
+        w.rohr([-0.55 * Y, -0.9 * Y], [0.018, 0.013], HOLZ, n=8)
+    elif name == "salz":
+        for i in range(26):
+            ort = 0.05 * sin(i * 2.7) * X + 0.07 * cos(i * 3.4) * Y + 0.05 * sin(i * 1.3) * Z
+            w.brett(ort, [0.0045, 0.0045, 0.0045], (244, 243, 238), "glatt", fase=0.0005, dreh=kipp(Y, i))
+    elif name == "kohl_hand":
+        w.rohr([-0.035 * Y, 0.02 * Y, 0.05 * Y], [0.014, 0.019, 0.026], (188, 206, 142), "stroh", 8)
+        kohlkopf(w, 0.135 * Y, 0.105, 3)
     elif name == "bahre":
         g = [[np.array([x, -0.004 - 0.011 * (1 - (x / 0.34) ** 2), z]) for x in np.linspace(-0.336, 0.336, 7)] for z in np.linspace(-0.962, 0.962, 7)]
         w.haut(g, (181, 156, 114), "leinen", rund=False)
@@ -752,18 +800,18 @@ def ausruestung(w):
     elif name.startswith("scheit_"):
         s = 1 if name == "scheit_links" else -1
         n = 11
-        rand = np.array([0.143 * (s * sin(i * pi / (n - 1)) * X + cos(i * pi / (n - 1)) * Z) for i in range(n)])
+        rand = np.array([0.105 * (s * sin(i * pi / (n - 1)) * X + cos(i * pi / (n - 1)) * Z) for i in range(n)])
         rand *= (1 + 0.04 * np.sin(np.arange(n) * 1.7))[:, None]
-        w.haut([rand, rand + 0.064 * Y, rand + 0.127 * Y], (112, 76, 51), "rinde", rund=False)
+        w.haut([rand, rand + 0.11 * Y, rand + 0.22 * Y], (112, 76, 51), "rinde", rund=False)
         _aussen(w, 3, s * X, n)
         hell = (226, 178, 112)
-        halb = np.stack([0.5 + s * rand[:, 0] * 3.2 * s, 0.5 + rand[:, 2] * 3.2], 1)
-        for y, r in ((0, -Y), (0.127, Y)):
+        halb = np.stack([0.5 + rand[:, 0] * 4.36, 0.5 + rand[:, 2] * 4.36], 1)
+        for y, r in ((0, -Y), (0.22, Y)):
             k = w.ecken(rand + y * Y, r, hell, halb, "schnitt")
             for i in range(2, n):
                 w.i.extend([k, k + i - 1, k + i])
         # Torn fibres across the split.
-        w.haut([[z * Z + y * Y - s * X * (0.004 * sin(z * 90 + y * 30) if abs(z) < 0.14 else 0) for y in (0, 0.045, 0.09, 0.127)] for z in np.linspace(-0.143, 0.143, 9)], hell, "holz", rund=False, laengs=False)
+        w.haut([[z * Z + y * Y - s * X * (0.004 * sin(z * 90 + y * 30) if abs(z) < 0.1 else 0) for y in (0, 0.07, 0.15, 0.22)] for z in np.linspace(-0.105, 0.105, 9)], hell, "holz", rund=False, laengs=False)
         _aussen(w, 9, -s * X, 4)
     elif name == "glut":
         w.brett(-0.112 * X, [0.27, 0.031, 0.056], (252, 103, 23), "eisen", fase=0.007, wackel=0.002)
@@ -797,9 +845,9 @@ def ausruestung(w):
             v = cos(i * 2.4) * X + sin(i * 2.4) * Z
             q = 0.55 + 0.45 * ((i * 7) % 24) / 23
             a = 0.034 * v * q
-            b = 0.112 * v * q + (0.342 + 0.062 * sin(i * 1.918)) * Y
+            b = 0.105 * v * q + (0.262 + 0.05 * sin(i * 1.918)) * Y
             c = (219 + int(21 * sin(i)), 168 + int(19 * sin(i)), 76)
-            w.rohr([0.074 * v * q - 0.39 * Y, a, b], 0.0042, c, "stroh", 4, enden=False)
+            w.rohr([0.052 * v * q - (0.25 + 0.012 * sin(i * 5)) * Y, a, b], 0.0042, c, "stroh", 4, enden=False)
             aehren(w, b, Y + 0.24 * v * q + 0.05 * sin(i * 3) * X, 0.088, 0.0118, grannen=i % 2 == 0)
         w.reif(0.055 * Y, 0.036, 0.006, (201, 153, 74), "seil", n=9)
     elif name == "knoten":
@@ -984,7 +1032,7 @@ def ausruestung(w):
             w.haut([[k(j, 0.119 + 0.017 * q) + 0.0022 * s * Z, k(j, 0.119 + 0.037 * q) + 0.004 * q * s * Z, k(j, 0.119 + 0.042 * q)] for j, q in zip(t, spitz)], EISEN, rund=False)
             _aussen(w, 15, s * Z, 3)
     elif name == "besen":
-        stiel(w, -0.798 * Y, 0.548 * Y, 0.017)
+        stiel(w, -0.798 * Y, 0.372 * Y, 0.017)
         # A bundled core with single twigs around it.
         w.rohr([-0.64 * Y, -0.69 * Y, -0.8 * Y, -0.92 * Y], [0.03, 0.052, 0.07, 0.088], (150, 104, 56), "stroh", 12, flach=0.62)
         for i in range(30):

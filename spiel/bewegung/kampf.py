@@ -8,6 +8,8 @@ from gelenke import E, kurve, rx, ry, weich
 
 SCHWERT = {"schlag", "schlag_2", "kampf_stehen", "abwehr", "abwehr_stoss", "getroffen", "getroffen_2"}
 KAMPF = SCHWERT | {"stoss", "schuss"}
+# How far up the shaft the hand sits, towards the point.
+VOR = 0.28
 
 
 def gefecht(f, name, t, u, m, hand):
@@ -49,16 +51,13 @@ def gefecht(f, name, t, u, m, hand):
         schild += [0.224 * rumpf - 0.145 * laden, -0.15 * rumpf + 0.07 * laden, -0.16 * rumpf + 0.014 * laden]
         deckung = ry(0.16 + 0.51 * rumpf)
         if stoss:
-            dreh = -0.489 - 0.202 * laden + 0.409 * schlag
-            huefte = -0.18 - 0.08 * laden + 0.228 * schlag
+            # One hand on the shaft, drawn back to the ribs, the shoulder goes with it; the shield stays before the body.
+            dreh = -0.33 - 0.3 * laden + 0.72 * schlag
+            huefte = -0.18 - 0.08 * laden + 0.3 * schlag
             klinge = ry(0.197) @ rx(1.63 - 0.15 * schlag)
-            schwert = (
-                np.array([-0.268, 1.015, 0.15])
-                + np.array([-0.044, -0.03, -0.104]) * laden
-                + np.array([0.064, 0.039, 0.266]) * schlag
-            )
-            schild = schwert + 0.284 / m * (klinge @ np.array([0, 1, 0]))
-            deckung = klinge
+            ruht = np.array([-0.3, 1.03, 0.2])
+            ziel = np.array([-0.204, 1.054, 0.416]) + VOR / m * (ry(0.197) @ rx(1.48))[:, 1]
+            schwert = ruht + np.array([-0.04, -0.04, -0.12]) * laden + (ziel - ruht) * schlag
         else:
             holen = kurve(t, (0, 0), (0.337, 1), (0.48, 0.58), (0.55, 0), (1.5, 0))
             schwert += np.array([-0.253, 0.191, -0.272] if hoch else [-0.279, -0.121, -0.375]) * holen

@@ -50,6 +50,28 @@ impl Welt {
                 .find(|&q| self.karte.gut(q) && frei(q))
         })
     }
+    /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
+    pub(crate) fn abseits(&self, m: &Mensch) -> Option<Ort> {
+        if m.fuhre != Fuhre::Karre {
+            return None;
+        }
+        let tueren: Vec<Ort> = self.bauten.iter().filter(|b| nah(b.ort, m.ort, 22.)).map(|b| b.tuer()).collect();
+        let frei = self.umkreis(m.id, m.ort, 11.);
+        let passt = |o: Ort, w: f32| {
+            [0., 0.8, 1.5].iter().all(|l| {
+                let q = [o[0] + l * w.sin(), o[1] + l * w.cos()];
+                self.karte.gut(q) && frei(q) && !tueren.iter().any(|&t| nah(t, q, 2.6))
+            })
+        };
+        if passt(m.ort, m.blick) {
+            return None;
+        }
+        (0..48).find_map(|i| {
+            let (r, w) = (3. + (i / 12) as f32 * 2., m.blick + (i % 12) as f32 * std::f32::consts::TAU / 12.);
+            let o = [m.ort[0] + r * w.sin(), m.ort[1] + r * w.cos()];
+            (passt(o, w) && self.schlagbahn(m.ort, o)).then_some(o)
+        })
+    }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
         if m.drin.is_none()
             && !p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_))))
@@ -267,9 +289,25 @@ fn entlang(o: Ort, vor: Ort, teile: &[(f32, f32)], nah: &[(&'static str, (Ort, f
 }
 /// What a body takes up on the ground: the cart goes ahead of its pusher, the wagon behind the ox.
 fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
-    let mut v = [(m.ort, breite(m)); 7];
+    let mut v = [(m.ort, breite(m)); 8];
     let n = match m.fuhre {
-        Fuhre::Hand => 1,
+        // The beam on its trestles before the carpenter.
+        Fuhre::Hand if m.haltung == crate::Haltung::Haemmern => {
+            let (s, c) = m.blick.sin_cos();
+            for (p, x) in v[1..].iter_mut().zip([-0.6, 0., 0.6]) {
+                *p = ([m.ort[0] + 0.62 * s + x * c, m.ort[1] + 0.62 * c - x * s], 0.32)
+            }
+            4
+        }
+        Fuhre::Hand => {
+            // Where blades or skirts fly one keeps away.
+            if m.gegner.is_some() {
+                v[0].1 = 0.95;
+            } else if m.haltung == crate::Haltung::Tanzen {
+                v[0].1 = 0.75;
+            }
+            1
+        }
         Fuhre::Karre => {
             let (s, c) = m.blick.sin_cos();
             for (p, (l, r)) in v.iter_mut().zip([(0., 0.4), (0.8, 0.5), (1.5, 0.6)]) {
@@ -282,10 +320,12 @@ fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
             let l = abstand(o, w).max(0.01);
             let (s, c) = ((o[0] - w[0]) / l, (o[1] - w[1]) / l);
             v[0].1 = 0.4;
+            // Nobody steps over the taut rope.
+            v[7] = ([0, 1].map(|k| (m.ort[k] + o[k] + 1.3 * [s, c][k]) / 2.), 0.15);
             for (p, (q, l, r)) in v[1..].iter_mut().zip([(o, 1.3, 0.35), (o, 0.5, 0.5), (o, -0.5, 0.55), (w, 0.3, 0.7), (w, -0.7, 0.9), (w, -1.6, 0.9)]) {
                 *p = ([q[0] + l * s, q[1] + l * c], r)
             }
-            7
+            8
         }
     };
     v.into_iter().take(n).skip((m.drin.is_some() && n > 1) as usize)
@@ -417,7 +457,7 @@ pub(crate) struct Weg<'a> {
 }
 impl Weg<'_> {
     #[inline]
-    fn nachbarn(&self, o: Ort, mut f: impl FnMut(&Mensch)) {
+    pub(crate) fn nachbarn(&self, o: Ort, mut f: impl FnMut(&Mensch)) {
         self.verkehr.nachbarn(o, |i| {
             if i < self.vor.len() {
                 f(&self.vor[i])

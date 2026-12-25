@@ -46,6 +46,8 @@ NEU = {
     "kaufen": (3.37, 0, "muenze", "rechts", [2.38]),
     "huepfen": (1.22, 0),
     "fangen": (0.81, 2.23),
+    "abschlagen": (1.0, 0, "", "", [0.42]),
+    "kippen": (1.2, 0, "", "", [0.5]),
     "kampf_stehen": (2.65, 0, "schwert", "rechts"),
     "schlag": (1.5, 0, "schwert", "rechts", [0.55]),
     "schlag_2": (1.5, 0, "schwert", "rechts", [0.55]),
@@ -61,6 +63,7 @@ NEU = {
 }
 
 AUCH_KIND = {
+    "bestaunen",
     "weinen",
     "umarmen",
     "kind_an_hand",
@@ -80,11 +83,15 @@ AUCH_KIND = {
     "stehen_2",
     "huepfen",
     "fangen",
+    "abschlagen",
 }
 EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
     "verbeugen",
     "staunen",
+    "bestaunen",
     "aufschrecken",
+    "abschlagen",
+    "kippen",
     "umarmen",
     "fang",
     "erwischt",
@@ -226,6 +233,16 @@ class Folge:
         elif name == "schieben":
             for s in (-1, 1):
                 hand(s, s * 0.3 / m, 0.85 / m, 0.385 / m, rx(0.49))
+        elif name == "kippen":
+            # Up with the shafts: the cart turns about its wheels as in bild/src/hof.rs.
+            w = 0.02 + 0.36 * kurve(u, (0.1, 0), (0.42, 1), (0.5, 0.86), (0.58, 1), (0.68, 0.97), (1, 0))
+            hoch = (w - 0.02) / 0.36
+            self.stand = 0.15, 0.17
+            x, y, z = 0, 0.85 - 0.01 * hoch, 0.03 + 0.1 * hoch + 0.5 * (1 - m)
+            huefte, roll, beuge, dreh, neige = 0, 0, 0.36 + (1.6 * (1 - m) - 0.04) * hoch, 0, 0
+            blick, nick = 0, 0.3 + 0.1 * hoch
+            for s in (-1, 1):
+                hand(s, s * 0.3 / m, (0.73 * cos(w) + 1.53 * sin(w)) / m, (1.915 - 1.53 * cos(w) + 0.73 * sin(w)) / m, rx(0.49 - w))
         elif name == "fuehren":
             hand(-1, -0.292, 1.058 + 0.034 * cos(a), 0.36 + 0.037 * sin(a), rx(0.19))
         elif name in ARBEIT:
@@ -261,13 +278,15 @@ class Folge:
                 0.516 + 0.091 * sin(pi * zug),
                 ry(0.77 * zug) @ rx(1.989),
             )
-            hand(1, 0.127 + 0.164 * zug, 0.87 + 0.124 * zug, 0.603)
+            # The left hand holds the stalks above the cut and lays them aside.
+            weg = kurve(u, (0, 0), (0.48, 0), (0.72, 1), (0.86, 1), (1, 0))
+            hand(1, 0.11 + 0.23 * weg, 0.6 + 0.2 * weg, 0.6 - 0.05 * weg)
         elif name == "fegen":
             hub = sin(2 * a + 0.144 * sin(a))
             x, y, z = 0.037 * hub, 0.868 + 0.012 * cos(2 * a), 0.061
-            dreh, beuge, nick = 0.246 * hub, 0.317, 0.648
-            r = rx(-0.241) @ rz(0.269 * hub)
-            p = np.array([-0.087 + 0.086 * hub, 0.965 * (r[1, 1]) / m, 0.451])
+            dreh, beuge, nick = 0.246 * hub, 0.29, 0.56
+            r = rx(-0.21) @ rz(0.269 * hub - 0.15)
+            p = np.array([-0.11 + 0.086 * hub, 0.965 * (r[1, 1]) / m, 0.451])
             hand(-1, *p, r)
             hand(1, *(p + 0.233 / m * r[:, 1]), r)
         elif name == "trauern":
@@ -338,6 +357,15 @@ class Folge:
                     1.116 + 0.208 * s * cos(a) + 0.082 * sin(2 * a),
                     0.354 + 0.152 * s * sin(a),
                 )
+        elif name == "abschlagen":
+            # Out of the run: the arm shoots forward, slaps a shoulder and is drawn back.
+            vor = kurve(t, (0, 0.35), (0.42, 1), (0.5, 0.94), (1, 0))
+            z, y = 0.13 * vor, 0.9 - 0.05 * vor
+            beuge, dreh, huefte = 0.06 + 0.34 * vor, 0.42 * vor, 0.02
+            nick = 0.02 - 0.16 * vor
+            self.stand = 0.13, 0.17
+            hand(-1, -0.2 + 0.13 * vor, 0.9 + 0.42 * vor, 0.1 + 0.66 * vor)
+            hand(1, 0.27 + 0.05 * vor, 0.92 + 0.08 * vor, 0.06 - 0.24 * vor)
         elif name in KAMPF:
             return gefecht(self, name, t, u, m, hand)
         elif name == "aufrappeln":

@@ -2,7 +2,8 @@
 //! Every piece knows its two ends. Neighbours share the point, so nothing gapes.
 use crate::bauen::{Art, Art::*, Bau, Nein, wand};
 use crate::land::{Land, N};
-use crate::leute::{Haltung, Mensch, Rolle};
+use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
+use crate::markt::STRASSE;
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -178,6 +179,11 @@ impl Torzu {
     fn lokal(&self, p: Ort) -> Ort {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         [d[0] * self.cos - d[1] * self.sin, d[0] * self.sin + d[1] * self.cos]
+    }
+    /// Where a fist reaches the wood: the grating in front, behind it the leaf that stays shut at night.
+    pub fn klopfplatz(&self, p: Ort) -> Ort {
+        let [x, z] = if self.lokal(p)[1] > 0. { [0., 1.06] } else { [0.45, -0.9] };
+        [self.ort[0] + x * self.cos + z * self.sin, self.ort[1] - x * self.sin + z * self.cos]
     }
     /// Would the next step lead against the leaves?
     pub fn haelt_auf(&self, p: Ort, ziel: Ort) -> bool {
@@ -1053,9 +1059,10 @@ impl Welt {
                         continue;
                     }
                     let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && z * innen <= 0.;
-                    let klopft = m.haltung == Haltung::Klopfen && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
+                    // With a cart or an ox one cannot get to the wood: the watch sees who waits.
+                    let klopft = (m.haltung == Haltung::Klopfen || m.fuhre != Fuhre::Hand && m.haltung == Haltung::Stehen) && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
                     // Nobody gets a leaf in the back.
-                    let mitten = z.abs() < 0.9 && x.abs() < 1.5 && !fremd;
+                    let mitten = ist > 0.02 && z.abs() < 0.9 && x.abs() < 1.5 && !fremd;
                     if klopft || mitten || ist > 0.2 && !fremd && m.tempo > 0. {
                         soll = f32::max(soll, 0.5);
                     }
@@ -1310,7 +1317,9 @@ impl Welt {
             // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
             for _ in 0..7 {
                 let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund) else { break };
-                wahl.push((w - kern.len() as f32 * 13., p));
+                // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
+                let zu = neins.is_empty() && self.zug(&p, true, &[]).zu;
+                wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 400. }, p));
                 let vorher = kern.len();
                 kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > 11.5));
                 if neins.is_empty() || kern.len() == vorher {
@@ -1386,6 +1395,16 @@ impl Welt {
                 }
             }
         }
+        // Whoever comes into the valley comes from outside: the wall stays on this side of the road's end.
+        let e = [STRASSE[0] - m[0], STRASSE[1] - m[1]];
+        let halt: Vec<f32> = (0..STRAHLEN)
+            .map(|k| {
+                let (s, c) = winkel(k).sin_cos();
+                let (laengs, quer) = (e[0] * s + e[1] * c, e[0] * c - e[1] * s);
+                if laengs > 0. && quer.abs() < 12. { laengs - 8. } else { f32::MAX }
+            })
+            .collect();
+        innen.iter_mut().zip(&halt).for_each(|(r, h)| *r = r.min(*h));
         let r_bei = |k: usize, j: usize| (innen[k] - 14. + j as f32 * 1.1).max(8.);
         let mut kosten = vec![[0f32; STUFEN]; STRAHLEN];
         for (k, zeile) in kosten.iter_mut().enumerate() {
@@ -1399,7 +1418,7 @@ impl Welt {
                         sum += Land::feld(p).map_or(4000., |f| dorn[f]) / 9.;
                     }
                 }
-                *x = sum + if r < innen[k] { (innen[k] - r) * 1.6 } else { (r - innen[k]) * 0.6 };
+                *x = sum + if r > halt[k] { 4000. } else { 0. } + if r < innen[k] { (innen[k] - r) * 1.6 } else { (r - innen[k]) * 0.6 };
             }
         }
         // The best closed line: dynamic programming, once for every radius it could start at.
@@ -1496,6 +1515,28 @@ impl Welt {
                     }
                 }
                 (wert, p[i]) = best;
+            }
+        }
+        // What still stands in the way gets a corner of its own, outside or inside.
+        for r in neins(&p) {
+            let k = (0..p.len()).min_by(|&a, &b| zur_strecke(r, p[a], p[(a + 1) % p.len()]).0.total_cmp(&zur_strecke(r, p[b], p[(b + 1) % p.len()]).0)).unwrap();
+            let d = abstand(r, m).max(1.);
+            let hin = [(r[0] - m[0]) / d, (r[1] - m[1]) / d];
+            let mut best = None;
+            for a in [5., -5., 8., -8., 11., -11., 15., -15.] {
+                let ecke = |b: f32| [r[0] + hin[0] * a + hin[1] * b, r[1] + hin[1] * a - hin[0] * b];
+                // One corner is enough for a hut, a long house needs two.
+                for neu in [vec![ecke(0.)], vec![ecke(7.), ecke(-7.)], vec![ecke(-7.), ecke(7.)]] {
+                    let mut q = p.clone();
+                    q.splice(k + 1..k + 1, neu);
+                    let w = urteil(&q);
+                    if w < best.as_ref().map_or(wert, |b: &(f32, Vec<Ort>)| b.0) {
+                        best = Some((w, q));
+                    }
+                }
+            }
+            if let Some(b) = best {
+                (wert, p) = b;
             }
         }
         let v = neins(&p);
