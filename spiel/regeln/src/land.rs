@@ -63,6 +63,11 @@ pub struct Land {
     pub bachlauf: u8,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
+    /// Once grown they stay for good.
+    #[serde(default)]
+    pub buesche: Vec<crate::dickicht::Busch>,
+    #[serde(skip)]
+    pub(crate) dickicht: crate::dickicht::Dickicht,
     /// Which of the valleys this is.
     #[serde(default)]
     pub tal: u8,
@@ -243,7 +248,7 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], buesche: vec![], dickicht: Default::default(), tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
         land.baeche();
         land.eis_neu();
         for j in 0..N {

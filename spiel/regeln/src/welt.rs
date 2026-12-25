@@ -1053,6 +1053,7 @@ impl Welt {
                         self.raeume_bau(self.bauten[i].id);
                     }
                 }
+                self.dickicht_neu();
                 let mut alt = std::mem::take(&mut self.karte);
                 alt.beet = self.beete();
                 let mut wand = vec![false; crate::land::N * crate::land::N];

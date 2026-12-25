@@ -1,0 +1,115 @@
+//! Loads, bushes and benches: what one carries takes room, a bush is walked round, and a free bench is sat on.
+use regeln::leute::{Fuhre, Haltung, Tun, Wirkung};
+use regeln::*;
+
+/// A few grown-ups on the open green, everybody else gone.
+fn wiese(n: usize) -> (Welt, Vec<u32>) {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let ids: Vec<u32> = w.leute.iter().filter(|m| m.tauglich()).map(|m| m.id).take(n).collect();
+    w.leute.retain(|m| ids.contains(&m.id));
+    for m in &mut w.leute {
+        m.pfad.clear();
+        m.drin = None;
+        m.fuhre = Fuhre::Hand;
+        m.traegt = None;
+    }
+    (w, ids)
+}
+fn winkel(a: f32, b: f32) -> f32 {
+    ((a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI).abs()
+}
+#[test]
+fn bretter_schwenken_nicht_und_treffen_niemanden() {
+    let (mut w, ids) = wiese(5);
+    for (k, m) in w.leute.iter_mut().enumerate() {
+        if m.id == ids[0] {
+            // The goal lies behind: with boards on the shoulder one turns round slowly.
+            m.ort = [28., 16.];
+            m.blick = std::f32::consts::FRAC_PI_2;
+            m.traegt = Some((Ware::Bretter, 2));
+            m.plan = [Tun::Geh([18., 16.]), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        } else {
+            m.ort = [21. + k as f32 * 1.1, 15.4 + 1.2 * (k % 2) as f32];
+            m.plan = [Tun::Tu(Haltung::Reden, 90., Wirkung::Nichts)].into();
+        }
+    }
+    let mut vorher = std::f32::consts::FRAC_PI_2;
+    let mut nah = f32::MAX;
+    for _ in 0..300 {
+        w.schritt();
+        let m = w.wer(ids[0]).unwrap();
+        assert!(winkel(m.blick, vorher) < 0.2, "{:.2} rad in einem Schritt", winkel(m.blick, vorher));
+        vorher = m.blick;
+        let (s, c) = m.blick.sin_cos();
+        for n in w.leute.iter().filter(|n| n.id != ids[0]) {
+            let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
+            let l = (a * s + b * c).clamp(-0.9, 1.);
+            nah = nah.min(abstand(n.ort, [m.ort[0] + l * s - 0.18 * c, m.ort[1] + l * c + 0.18 * s]));
+        }
+    }
+    assert!(abstand(w.wer(ids[0]).unwrap().ort, [18., 16.]) < 0.5, "kommt nicht an: {:?}", w.wer(ids[0]).unwrap().ort);
+    assert!(nah > 0.2, "das Brett geht durch jemanden: {nah:.2} m");
+}
+#[test]
+fn durch_den_busch_geht_niemand() {
+    let (mut w, ids) = wiese(1);
+    w.schritt();
+    let frei = |w: &Welt, p: Ort| w.karte_frei(p) && w.land.gebuesch().all(|b| abstand(b.0, p) > b.halb() + 0.5);
+    let wege: Vec<(Ort, Ort)> = w
+        .land
+        .gebuesch()
+        .filter(|b| b.halb() > 0.6)
+        .flat_map(|b| [([b.0[0] - 4., b.0[1]], [b.0[0] + 4., b.0[1]]), ([b.0[0], b.0[1] - 4.], [b.0[0], b.0[1] + 4.])])
+        .filter(|(a, b)| frei(&w, *a) && frei(&w, *b))
+        .step_by(7)
+        .take(40)
+        .collect();
+    assert!(wege.len() > 20, "nur {} Wege", wege.len());
+    let (mut drin, mut schritte, mut zu_spaet) = (0, 0, 0);
+    for (a, b) in &wege {
+        let m = w.leute.iter_mut().find(|m| m.id == ids[0]).unwrap();
+        (m.ort, m.drin, m.stau) = (*a, None, 0);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(*b), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        for k in 0..300 {
+            w.schritt();
+            let o = w.wer(ids[0]).unwrap().ort;
+            schritte += 1;
+            drin += w.land.gebuesch().any(|b| abstand(b.0, o) < b.halb() * 0.85) as u32;
+            if abstand(o, *b) < 0.3 {
+                break;
+            }
+            zu_spaet += (k == 299) as u32;
+        }
+    }
+    assert!(zu_spaet == 0, "{zu_spaet} kommen nicht an");
+    assert!(drin * 100 <= schritte, "{drin} von {schritte} Schritten im Busch");
+}
+#[test]
+fn mittags_ist_die_bank_besser_als_das_gras() {
+    let (mut w, ids) = wiese(1);
+    let id = w.stelle_hin(Art::Handwerkerhaus, [25., 22.], 0.42);
+    let bank = w.hof(w.bau(id).unwrap()).into_iter().find(|s| s.was == hof::Zeug::Bank).unwrap().ort;
+    w.schritt();
+    w.zeit = 13.5 * TAG as f64 / 24.;
+    let tag = w.tag() + 1;
+    let m = &mut w.leute[0];
+    // One of those who would sit down.
+    m.id = if ids[0] % 4 == 0 { 9001 } else { ids[0] };
+    m.arbeit = None;
+    m.tagwerk = serde_json::from_value(serde_json::json!({ "tag": tag, "auf": true, "arbeit": true, "mittag": false, "pause": false, "abend": false })).unwrap();
+    m.ort = [bank[0] + 1., bank[1] + 5.];
+    m.plan.clear();
+    let mut gesessen = false;
+    for _ in 0..400 {
+        w.schritt();
+        let m = &w.leute[0];
+        if m.haltung == Haltung::Essen {
+            assert!(abstand(m.ort, bank) < 0.8, "isst {:.1} m neben der Bank", abstand(m.ort, bank));
+            assert!(m.auf_bank());
+            gesessen = true;
+        }
+    }
+    assert!(gesessen, "hat nicht gegessen");
+}

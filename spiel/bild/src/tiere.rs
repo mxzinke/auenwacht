@@ -142,7 +142,7 @@ impl Hunger {
 }
 
 /// Who stands in another beast is shoved out of it: the light one gives way, equals share. Metres a second.
-fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
+fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec<Option<Ort>> {
     // Half the length between two circles, their radius, and who yields to whom.
     let leib = |s: Sorte| match s {
         Sorte::Huhn => (0.11, 0.2, 0),
@@ -187,8 +187,22 @@ fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
                     }
                 }
             }
+            // People do not get out of the way of a beast, it gets out of theirs.
+            let mut eilt = 0.7;
+            for (o, ..) in leute.iter().filter(|m| (m.0[0] - t.ort[0]).abs() < 1.6 && (m.0[1] - t.ort[1]).abs() < 1.6) {
+                let (s, c) = t.blick.sin_cos();
+                let laengs = ((o[0] - t.ort[0]) * s + (o[1] - t.ort[1]) * c).clamp(-l, l);
+                let p = [t.ort[0] + laengs * s, t.ort[1] + laengs * c];
+                let (d, soll) = (abstand(p, *o), r + 0.2);
+                if d < soll {
+                    // Astride of it: out to the side.
+                    let hin = if d > 0.03 { [(p[0] - o[0]) / d, (p[1] - o[1]) / d] } else { [c, -s] };
+                    aus = [aus[0] + hin[0] * (soll - d) * 8., aus[1] + hin[1] * (soll - d) * 8.];
+                    eilt = 1.5;
+                }
+            }
             let w = aus[0].hypot(aus[1]);
-            (da[i] && w > 0.02).then(|| aus.map(|x| x * (0.7 / w).min(1.)))
+            (da[i] && w > 0.02).then(|| aus.map(|x| x * (eilt / w).min(1.)))
         })
         .collect()
 }
@@ -659,7 +673,7 @@ impl Tiere {
         self.wolle.extend(herde.iter().filter(|t| t.sorte == Sorte::Schaf).map(|t| (t.heim, t.nr, t.ort, t.ziel.unwrap_or(t.ort))));
         self.muetter.clear();
         self.muetter.extend(herde.iter().filter(|t| t.nr == 1).map(|t| (t.heim, t.sorte, t.ort)));
-        let schub = schub(&herde);
+        let schub = schub(&herde, &leute);
         for (i, t) in herde.iter_mut().enumerate() {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
             // Hens sleep in their house, pigs too.
@@ -807,6 +821,8 @@ impl Tiere {
             Sorte::Reh => 17.,
             Sorte::Kraehe => 6.,
             Sorte::Katze => 0.7,
+            // Sheep let one come close, and trot off only before one steps on them.
+            Sorte::Schaf if !schur => 1.35,
             _ => 0.,
         };
         if scheu > 0. && t.schreck <= 0. {
@@ -816,6 +832,21 @@ impl Tiere {
                 x * x + z * z < scheu * scheu
             }) {
                 let w = (t.ort[0] - l.0[0]).atan2(t.ort[1] - l.0[1]) + (self.z() - 0.5) * 1.1;
+                if t.sorte == Sorte::Schaf {
+                    // Within the fence, not into another, and rather to the side than ahead of the feet.
+                    let ziel = heim.and_then(|b| {
+                        [0., 0.8, -0.8, 1.5, -1.5, 2.2, -2.2].into_iter().map(|d| [t.ort[0] + 1.7 * (w + d).sin(), t.ort[1] + 1.7 * (w + d).cos()]).find(|&p| {
+                            b.drin(p, -0.6) && !am_trog(b, t.ort, p) && leute.iter().all(|m| neben(m.0, t.ort, p) > 0.6 || abstand(m.0, t.ort) < 0.6) && self.wolle.iter().all(|w| w.1 == t.nr && w.0 == t.heim || abstand(w.3, p) > 1.1)
+                        })
+                    });
+                    t.schreck = 1.2;
+                    if ziel.is_some() {
+                        t.hunger.platz = None;
+                        t.hunger.weg.clear();
+                        (t.ziel, t.eilig) = (ziel, true);
+                    }
+                    return self.lebe(t, welt, &[], nacht, dt, schlaege, false);
+                }
                 let r = match t.sorte {
                     Sorte::Reh => 26.,
                     Sorte::Kraehe => 34.,

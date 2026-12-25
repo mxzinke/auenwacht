@@ -115,7 +115,13 @@ pub enum Fuhre {
 pub(crate) fn ausgeschlafen(jetzt: f32, bis: f32) -> bool {
     (jetzt - bis).rem_euclid(24.) < 10.
 }
+/// As far as this one walks for a bench instead of sitting down in the grass.
+const BANKNAH: f32 = 12.;
 impl Mensch {
+    /// On a bench: whoever sits there gets up from it afterwards.
+    pub fn auf_bank(&self) -> bool {
+        matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || matches!(self.plan.get(1), Some(Tun::Tu(Haltung::Aufstehen, ..)))
+    }
     /// A trader in bed leaves ox and wagon behind his stall.
     pub fn wagen_steht(&self) -> bool {
         matches!(self.rolle, Rolle::Haendler(_)) && (self.drin.is_some() || self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_) | Wirkung::Karre(_)))))
@@ -260,6 +266,9 @@ pub struct Mensch {
     pub tempo: f32,
     #[serde(default)]
     pub weicht: f32,
+    /// Which way round the bush or the corner, 0 as long as none is chosen.
+    #[serde(default)]
+    pub seite: f32,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]
@@ -484,11 +493,10 @@ impl Welt {
                                 p.pop();
                                 m.pfad = p;
                                 m.weicht = 0.;
-                                m.stau = 0;
-                                m.rest = f32::MAX;
                                 if m.pfad.is_empty() {
                                     m.pfad.push(z);
                                 }
+                                (m.stau, m.rest) = if m.rest < 0. { (27, abstand(m.ort, m.pfad[m.pfad.len() - 1])) } else { (0, f32::MAX) };
                             }
                             None => {
                                 self.verwerfen(m);
@@ -774,6 +782,13 @@ impl Welt {
             (m.stau, m.rest) = (0, f32::MAX);
             return false;
         }
+        // Nor does the team go through anybody. After a while they have had their warning.
+        if karre && m.stau < 40 && weg.vor_dem_zug(m) {
+            Self::haltung(m, Haltung::Stehen);
+            m.tempo = 0.;
+            m.stau += 1;
+            return false;
+        }
         // Short legs set the pace.
         if let Some(k) = kind {
             v = if abstand(k, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
@@ -815,7 +830,7 @@ impl Welt {
             } else {
                 m.stau = m.stau.saturating_add(1)
             }
-            let p = weg.ausweichen(m, z, d, schritt, dt);
+            let (p, dicht) = weg.ausweichen(m, z, d, schritt, dt);
             // In a crowd one keeps one's eyes on the goal and squeezes past sideways.
             seitlich = m.stau >= 6 && !karre && kind.is_none() && {
                 let hin = (p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick;
@@ -829,9 +844,19 @@ impl Welt {
                 p
             };
             // Nobody walks a basket into a face: one waits, and then sidles round.
-            let p = if m.stau < 60 && weg.trifft(m, p, m.blick) {
+            let p = if dicht && m.stau < 60 && weg.trifft(m, p, m.blick) {
                 seitlich = true;
                 weg.ausweg(m, z, schritt)
+            } else {
+                p
+            };
+            // Round the bush and along the wall, never through.
+            let p = if m.fuhre != Fuhre::Ochse && m.stau < 60 {
+                if m.stau == 0 {
+                    m.seite = 0.;
+                }
+                let q = weg.land.aussen(m.ort, p, z, &mut m.seite, m.stau < 15);
+                if weg.karte.frei(q) || !weg.karte.frei(p) { q } else { m.ort }
             } else {
                 p
             };
@@ -843,10 +868,20 @@ impl Welt {
                 return false;
             }
             // No corner is cut on the steps of the stage.
-            if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
+            let danach = m.pfad.len().checked_sub(2).map(|k| m.pfad[k]);
+            if let Some(n) = danach.filter(|_| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25)) {
+                // The next corner, or a new way if a house stands between.
+                if m.stau > 25 && !weg.karte.sieht(m.ort, n) {
+                    // Once. If that is no better one is allowed through after a while, see `aussen`.
+                    if m.stau == 26 {
+                        m.pfad.clear();
+                        m.rest = -1.;
+                    }
+                    return false;
+                }
                 m.pfad.pop();
                 m.rest = f32::MAX;
-            } else if m.pfad.len() > 1 && m.stau > 60 {
+            } else if m.pfad.len() > 1 && m.stau > if karre { 60 } else { 100 } {
                 // A wagon now stands on the way, or a stall: nobody circles round a corner that is gone.
                 m.pfad.clear();
                 return false;
@@ -1415,6 +1450,18 @@ impl Welt {
                 return p;
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
+                // Whoever would sit down to it takes a bench, if one is near. The others stand.
+                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && m.id % 4 != 0;
+                if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
+                    p.extend([Tun::Geh(o), Tun::Schau(blick), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts)]);
+                    p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
+                    p.push_back(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+                    if !m.tagwerk.pause {
+                        p.push_back(Tun::Geh([0, 1].map(|k| o[k] + (blick[k] - o[k]) * 0.2)));
+                        p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
+                    }
+                    return p;
+                }
                 p.extend(self.abseits(m).map(Tun::Geh));
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {

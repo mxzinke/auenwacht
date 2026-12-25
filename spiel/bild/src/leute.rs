@@ -985,7 +985,7 @@ impl Leute {
                 clip = format!("{art}_{}", t.clip);
             }
             // Out of doors there is no bench at hand: into the grass, or on one's feet where it is cold or the cart waits.
-            if m.haltung == Haltung::Essen && m.drin.is_none() {
+            if m.haltung == Haltung::Essen && m.drin.is_none() && !m.auf_bank() {
                 let sitzt = m.fuhre == Fuhre::Hand && welt.jahreszeit() != 3 && m.id % 4 != 0 && !self.nass;
                 clip = format!("{art}_essen_{}", if sitzt { "boden" } else { "stehen" });
             }

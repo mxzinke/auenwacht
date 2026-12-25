@@ -42,6 +42,8 @@ pub(crate) mod gemerkt {
 /// A trunk is worth a detour of several fields.
 const BAUM: u8 = 100;
 const BEET: u8 = 60;
+/// Through a bush only where there is no other way.
+const BUSCH: u8 = 42;
 type Spur = Vec<(usize, u32)>;
 /// One bit for every eight by eight fields.
 #[derive(Clone, Copy, Default)]
@@ -289,6 +291,15 @@ impl Karte {
                 kosten[f] = kosten[f].saturating_add(BEET);
             }
         }
+        for b in land.gebuesch() {
+            let r = b.halb() + 0.25;
+            let [i, j] = b.0.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
+            for f in (j[0]..=j[1]).flat_map(|j| (i[0]..=i[1]).map(move |i| j * N + i)) {
+                if (1..=50).contains(&kosten[f]) && abstand(Land::ort(f), b.0) < r {
+                    kosten[f] += BUSCH;
+                }
+            }
+        }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
                 if kosten[f] > 0 {
@@ -304,9 +315,9 @@ impl Karte {
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
     }
-    /// Free, and nobody's cabbages.
+    /// Free, nobody's cabbages, no bush and no trunk.
     pub fn gut(&self, p: Ort) -> bool {
-        self.frei(p) && Land::feld(p).is_some_and(|f| !self.beet.contains(&f))
+        Land::feld(p).is_some_and(|f| (1..=50).contains(&self.kosten[f]))
     }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
@@ -332,20 +343,24 @@ impl Karte {
         }
         None
     }
-    /// The dearness of the straight line, or none if something is in the way.
-    fn linie(&self, a: Ort, b: Ort) -> Option<f32> {
+    /// The dearness of the straight line, or none if something is in the way. `streng`: a bush, a trunk or a bed is.
+    fn linie(&self, a: Ort, b: Ort, streng: bool) -> Option<f32> {
         let l = abstand(a, b);
         let n = (l / 0.4).ceil().max(1.) as usize;
         let mut summe = 0.;
         for i in 0..=n {
             let t = i as f32 / n as f32;
             let k = self.kosten[Land::feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])?];
-            if k == 0 {
+            if k == 0 || streng && k > 50 && i > 1 && i + 1 < n {
                 return None;
             }
             summe += k as f32;
         }
         Some(summe / (n + 1) as f32 * l)
+    }
+    /// Is there open ground all along the straight line?
+    pub(crate) fn sieht(&self, a: Ort, b: Ort) -> bool {
+        self.linie(a, b, false).is_some()
     }
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
@@ -377,6 +392,8 @@ impl Karte {
                     (70, 14)
                 } else if kosten[f] > BAUM {
                     (45, 0)
+                } else if kosten[f] > 50 {
+                    (24, 0)
                 } else {
                     continue;
                 };
@@ -498,7 +515,9 @@ impl Karte {
             let mut m = (k + 24).min(felder.len() - 1);
             while m > k + 1 {
                 let feld = (felder[m].1 - felder[k].1) as f32;
-                if self.linie(a, Land::ort(felder[m].0)).is_some_and(|l| l <= feld * 1.03 + 2.) {
+                // What the way over the fields goes round, the straight line does not cut through.
+                let streng = felder[k + 1..m].iter().all(|f| self.kosten[f.0] <= 50);
+                if self.linie(a, Land::ort(felder[m].0), streng).is_some_and(|l| l <= feld * 1.03 + 2.) {
                     break;
                 }
                 m -= 1;

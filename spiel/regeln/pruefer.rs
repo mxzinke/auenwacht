@@ -126,7 +126,9 @@ impl Pruefer {
             if !w.karte_frei(m.ort) && !arbeitet && !matches!(m.haltung, Haltung::Gehen | Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) {
                 merke("steht im Verbauten", was(m), hier(m));
             }
-            if let Some(b) = w.bauten.iter().find(|b| waende.luft(b, LEIB, m.ort) < 0.12) {
+            // On a bench one leans against it, and through the door one goes.
+            let sitzt = matches!(m.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen | Haltung::Essen);
+            if let Some(b) = w.bauten.iter().filter(|b| !sitzt && abstand(b.tuer(), m.ort) > 1.1).find(|b| waende.luft(b, LEIB, m.ort) < 0.12) {
                 merke("in der Hauswand", format!("{} {}", was(m), b.art.name()), hier(m));
             }
             if !arbeitet && w.bauten.iter().any(|b| b.fertig() && b.im_garten(m.ort, -0.2)) {
@@ -134,6 +136,9 @@ impl Pruefer {
             }
             if w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.wuchs > 0.5 && abstand(b.ort, m.ort) < 0.4) {
                 merke("im Baum", was(m), hier(m));
+            }
+            if let Some(b) = w.land.im_busch(m.ort) {
+                merke("im Busch", was(m), format!("{:.1} m breit {}", b, hier(m)));
             }
             if m.haltung == Haltung::Stehen && m.seit > 8. && m.seit < 9. {
                 merke("steht 8 s nur da", format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })), hier(m));
