@@ -1,5 +1,5 @@
 //! People: what they do all day, and every hand that moves a load.
-use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
+use crate::bauen::{Art::*, Bau, Betrieb, HOFMAUER, Lage, Weise};
 use crate::eis::ANGLER;
 use crate::welt::Stelle;
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
@@ -840,9 +840,13 @@ impl Welt {
                 b.ruhe = 0.;
                 let weg = b.verbauen();
                 let voll = b.fortschritt >= deckel;
+                let mauer = b.hofmauer() && alt <= HOFMAUER;
                 let (fertig, art, tuer) = (b.fortschritt >= 1., b.art, b.tuer());
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
+                }
+                if mauer {
+                    self.hof_geaendert();
                 }
                 if fertig && art.wehr() {
                     self.wehr_fertig(id);
@@ -884,8 +888,10 @@ impl Welt {
             }
             Wirkung::Abtragen(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
+                let stand = b.hofmauer();
                 b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
                 b.ruhe = 0.;
+                let mauer = stand != b.hofmauer();
                 // Two thirds of the wood can be used again.
                 let ganz: u16 = b.preis().summe();
                 let bleibt = (b.fortschritt * ganz as f32).ceil() as u16;
@@ -901,6 +907,9 @@ impl Welt {
                 let fertig = b.fortschritt <= 0.;
                 for w in neu {
                     self.buch.rein[w as usize] += 1;
+                }
+                if mauer {
+                    self.hof_geaendert();
                 }
                 fertig
             }
