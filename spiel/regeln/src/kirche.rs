@@ -64,13 +64,17 @@ pub struct Kirchenbau {
     pub pilger: Vec<u32>,
     pub kamen: u32,
     pub opfer: i32,
+    /// What our own people have put aside for the next part.
+    pub kasten: i32,
 }
 impl Default for Kirchenbau {
     fn default() -> Self {
-        Self { bezahlt: 1, krumm: false, hoch: false, gesicht: 0, oben: 0., hub: 0., haken: None, geruest: 0., beginn: 0, fertig: 0, zuletzt: 0, gekostet: 0, wer: None, pilger: vec![], kamen: 0, opfer: 0 }
+        Self { bezahlt: 1, krumm: false, hoch: false, gesicht: 0, oben: 0., hub: 0., haken: None, geruest: 0., beginn: 0, fertig: 0, zuletzt: 0, gekostet: 0, wer: None, pilger: vec![], kamen: 0, opfer: 0, kasten: 0 }
     }
 }
 pub const TEILE: u8 = 6;
+/// More the people do not collect: the rest is for the lord to pay.
+const HALB: i32 = 200;
 /// Metres a second one man in the wheel makes of it.
 const ZUG: f32 = 0.11;
 const NIEDER: f32 = 0.6;
@@ -292,6 +296,11 @@ impl Welt {
     /// What the master asks for the next part: every answer with its price. Nothing while he builds.
     pub fn kirchenangebot(&self) -> Vec<(Wahl, i32)> {
         let Some(b) = self.kirche().filter(|b| b.stufe > 0 && !b.kirche_baut() && !b.abriss) else { return vec![] };
+        let kasten = b.kirche.as_ref().map_or(0, |k| k.kasten);
+        self.kirchenraten().into_iter().map(|(w, n)| (w, (n - kasten).max(0))).collect()
+    }
+    fn kirchenraten(&self) -> Vec<(Wahl, i32)> {
+        let Some(b) = self.kirche() else { return vec![] };
         match b.abschnitt() {
             Some(A::Chor) => vec![(Wahl::GuterStein, 550), (Wahl::KrummerStein, 400)],
             Some(A::Langhaus) => vec![(Wahl::MeinGesicht, 500), (Wahl::Vogtgesicht, 500)],
@@ -309,6 +318,7 @@ impl Welt {
         if self.taler < preis {
             return Err(Nein::Taler);
         }
+        let ganz = self.kirchenraten().into_iter().find(|a| a.0 == wahl).map_or(preis, |a| a.1);
         self.taler -= preis;
         let (b, _) = self.kirchenbau().unwrap();
         let k = b.kirche.as_mut().unwrap();
@@ -320,7 +330,8 @@ impl Welt {
             _ => {}
         }
         k.bezahlt = b.stufe + 1;
-        k.gekostet += preis;
+        k.gekostet += ganz;
+        k.kasten -= ganz - preis;
         b.ruhe = 0.;
         let turm = b.abschnitt() == Some(A::Turm);
         self.kirche_bestellt();
@@ -496,6 +507,13 @@ impl Welt {
             let von = self.eingang();
             let wer = self.mensch(BAUMEISTER, Wer::Mann, 0, Rolle::Fremder, von, MEISTERKOPF);
             self.bau_mut(id).unwrap().kirche.as_mut().unwrap().wer = Some(wer);
+        }
+        // Who is content has something left over for it, one house after the other.
+        if h == 18 && !fertig && stufe > 0 {
+            let tag = self.tag() as usize;
+            let gibt = self.haushalte.iter().enumerate().filter(|(i, x)| (i + tag) % 3 == 0 && x.haus.is_some() && x.laune > 0.2).count() as i32;
+            let k = self.bau_mut(id).unwrap().kirche.as_mut().unwrap();
+            k.kasten = (k.kasten + gibt).min(HALB);
         }
         let mut pilger = k.pilger;
         pilger.retain(|&p| da(self, p));

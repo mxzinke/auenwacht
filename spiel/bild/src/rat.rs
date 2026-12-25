@@ -679,6 +679,7 @@ fn naechster(welt: &Welt) -> Rat {
                 _ => (heute(welt, &["Drei Nachbarn, und keiner schreibt uns zum Geburtstag. Halt dein Wort, wenn ihre Boten kommen.", "Mit den Nachbarn ist es wie mit der Suppe: nicht umrühren, dann setzt es an. Hilf ihnen mal."]), stadt, ("grund", "wort".into()), None, zur_burg),
             }
         }
+        _ if welt.rang == regeln::wunsch::Rang::Reichsstadt => (heute(welt, &["Reichsstadt! Über uns ist jetzt nur noch der Kaiser. Und die Tauben vom Kirchturm.", "Alles läuft. Ich hab einen Mann eingestellt, der nickt, wenn ich was sage.", "Auf unserem Wappen ist jetzt ein Adler. Mein Vorschlag war eine Ente. Die gibt es hier wenigstens."]), ("rang", schluessel(welt.rang.name())), ("lage", "genug".into()), None, Wunsch::Rat),
         _ => (heute(welt, &["Freie Stadt! Ich hab dem Kaiser geschrieben, dass er jetzt auch uns fragen muss.", "Alles läuft. Das macht mich nervös.", "Uns gehört das ganze Tal. Ich hab heut jedem Baum einzeln Guten Morgen gesagt."]), ("rang", schluessel(welt.rang.name())), ("lage", "genug".into()), None, Wunsch::Rat),
     };
     Rat { text, warum, was, art, tu, eilt: false }

@@ -34,7 +34,7 @@ use Stoff::*;
 pub use bruecke::{Uebergang, uebergang};
 pub use fachwerk::tuerfluegel;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
-pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
+pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use kirche::MASS as KIRCHENMASS;
 pub use markt::stand;
 pub use platz::VORPLATZ;

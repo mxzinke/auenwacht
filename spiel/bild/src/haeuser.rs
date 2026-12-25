@@ -390,14 +390,17 @@ impl Haeuser {
         let mut schneestoff = ShaderMaterial::new_gd();
         schneestoff.set_shader(&load::<Shader>("res://shader/schneesaum.gdshader"));
         r.set_shader_parameter("rausch", &rausch().to_variant());
+        #[cfg(werkzeug)]
+        let stoffe = Stoffe::gemerkt();
+        #[cfg(not(werkzeug))]
+        let stoffe = Stoffe::neu();
+        // The goods look for their shapes as soon as they are there.
+        geraete_dazu(crate::festplatz::eigenes(&stoffe));
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             wurzel,
-            #[cfg(werkzeug)]
-            stoffe: Stoffe::gemerkt(),
-            #[cfg(not(werkzeug))]
-            stoffe: Stoffe::neu(),
+            stoffe,
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
             halb: HashMap::new(),
@@ -1089,7 +1092,7 @@ pub fn warenbild(w: Ware) -> &'static str {
         Ware::Tuch => "tuch",
         Ware::Wein => "wein",
         Ware::Kohle => "kohle",
-        Ware::Glas => "glas",
+        Ware::Glas => "glaskiste",
     }
 }
 thread_local!(static GERAETE: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
@@ -1256,6 +1259,10 @@ impl Waren {
                         // On the side of the village.
                         p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];
                     }
+                    if b.kirche.is_some() {
+                        // The second row lies nearer to the crane, not further out in the grass.
+                        p[2] = m[1] / 2. + 0.75 - (stelle / je) as f32 * 1.1;
+                    }
                     if b.art == Art::Burg {
                         // Inside the wall, beside the way from the gate.
                         p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
@@ -1413,7 +1420,7 @@ fn los(i: usize) -> f32 {
 fn fachhoehe(w: Ware) -> usize {
     match w {
         Ware::Stein => 6,
-        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch => 3,
+        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch | Ware::Glas => 3,
         _ => 4,
     }
 }

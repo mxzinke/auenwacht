@@ -65,6 +65,25 @@ fn regeln_und_modell_meinen_dieselbe_kirche() {
     }
     assert_eq!(Art::Stadtkirche.plan().mass, zimmerei::KIRCHENMASS);
 }
+/// Who is content puts something aside, and the next part is cheaper by just that much.
+#[test]
+fn zufriedene_sammeln_fuer_den_naechsten_teil() {
+    let (mut w, id) = stadt(100);
+    setze_auf(&mut w, id, 1);
+    let teuer = w.kirchenangebot()[1].1;
+    for h in &mut w.haushalte {
+        h.laune = 1.;
+    }
+    tage(&mut w, 1.);
+    let kasten = w.bau(id).unwrap().kirche.as_ref().unwrap().kasten;
+    assert!(kasten > 0, "niemand gibt etwas");
+    let (wahl, preis) = w.kirchenangebot()[1];
+    assert_eq!(preis, teuer - kasten);
+    w.taler = preis;
+    w.befehl(Befehl::Kirche(wahl)).unwrap();
+    let k = w.bau(id).unwrap().kirche.clone().unwrap();
+    assert_eq!((w.taler, k.kasten, k.gekostet), (0, 0, 100 + teuer));
+}
 /// Under every mason there is a board, and it is there before he is.
 #[test]
 fn unter_jedem_maurer_liegt_ein_brett() {

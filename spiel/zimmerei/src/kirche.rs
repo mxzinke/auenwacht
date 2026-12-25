@@ -1492,6 +1492,39 @@ pub fn kranlast(sorte: u8) -> Bau {
         }
     })
 }
+/// Coloured panes on their long way, standing in a crate full of straw. It rests on the ground like all goods.
+pub fn glaskiste() -> Bau {
+    modell([0.5, 0.4], Los(21), |w, _| {
+        for s in [-1., 1.] {
+            for i in 0..2 {
+                let c = HOLZ * w.los.zw(0.85, 1.1);
+                w.block(1., Brett, c, V(0., 0.065 + 0.11 * i as f32, s * 0.15), V(0.46, 0.09, 0.025));
+                w.block(1., Brett, c, V(s * 0.215, 0.065 + 0.11 * i as f32, 0.), V(0.025, 0.09, 0.28));
+            }
+            for t in [-1., 1.] {
+                w.block(1., Balken, EICHE, V(s * 0.215, 0.13, t * 0.15), V(0.05, 0.26, 0.05));
+            }
+        }
+        w.block(1., Brett, HOLZ * 0.8, Y * 0.015, V(0.44, 0.03, 0.3));
+        w.block(1., Stroh, STROH, Y * 0.13, V(0.4, 0.13, 0.26));
+        let glas = [V(0.1, 0.34, 0.62), V(0.62, 0.1, 0.07), V(0.78, 0.5, 0.06), V(0.1, 0.42, 0.24)];
+        for i in 0..3 {
+            w.lokal(V(0.02 * i as f32 - 0.02, 0.2, 0.08 * (i as f32 - 1.)), kreis(FRAC_PI_2 + 0.04 * i as f32 - 0.04), |w| {
+                w.block(1., Eisen, METALL, Y * 0.1, V(0.34, 0.3, 0.014));
+                for k in 0..12 {
+                    let (x, y) = ((k % 3) as f32 - 1., (k / 3) as f32 - 1.5);
+                    // Pale panes, and a coloured one here and there.
+                    let c = if (k * 5 + i * 3) % 4 == 0 { glas[(k + i) % 4] * 1.3 } else { V(0.52, 0.66, 0.6) * w.los.zw(0.8, 1.1) };
+                    w.block(1., Putz, c, V(x * 0.107, 0.1 + y * 0.071, 0.), V(0.094, 0.058, 0.024));
+                }
+            });
+        }
+        for i in 0..if w.nah { 9 } else { 0 } {
+            let a = V(w.los.zw(-0.18, 0.18), 0.2, w.los.zw(-0.12, 0.12));
+            w.brett(1., STROH * 1.1, a, a + kreis(i as f32 * 2.1) * 0.1 + Y * 0.02, 0.012);
+        }
+    })
+}
 
 #[cfg(test)]
 mod tests {

@@ -1613,7 +1613,7 @@ impl Tafel {
     }
     fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
-        let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32).hash(h));
+        let st = stempel(|h| (welt.tag(), welt.rang as u8, (s.tempo * 10.) as i32).hash(h));
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
         self.halt.setze(1 + steht as u64, || {
@@ -1645,8 +1645,13 @@ impl Tafel {
             for k in 0..4 {
                 // Four days, the fourth is market day.
                 let heute = welt.tag() % 4;
-                let mut p =
-                    w.bild(if k == 3 { bild("knopf", "markt") } else { bild("rahmen", "balken_voll") }, if k == 3 { 25. } else { 12. }, if k == 3 { "Markttag" } else { "" });
+                // Once a year the fourth is more than that.
+                let reichstag = k == 3 && jz as u32 == regeln::kirche::REICHSTAG / 4 && welt.rang >= regeln::wunsch::Rang::Reichsstadt;
+                let mut p = if reichstag {
+                    w.bild(bild("rang", "reichsstadt"), 29., "Reichstag. Und Markttag, damit es sich lohnt")
+                } else {
+                    w.bild(if k == 3 { bild("knopf", "markt") } else { bild("rahmen", "balken_voll") }, if k == 3 { 25. } else { 12. }, if k == 3 { "Markttag" } else { "" })
+                };
                 p.set_modulate(if k == heute {
                     Color::from_rgb(1., 1., 1.)
                 } else if k < heute {
@@ -1780,6 +1785,11 @@ impl Tafel {
                 (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
                 (b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)), b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.gezaehlt(w)[0].min(n as u32))).collect::<Vec<_>>())), b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt()))).hash(h);
                 (s.frage == Some(id), welt.wird_abgerissen(id)).hash(h);
+                if let Some(k) = &b.kirche {
+                    let angebot = welt.kirchenangebot();
+                    let teuer = angebot.iter().map(|a| a.1).max().unwrap_or(0);
+                    (b.stufe, k.bezahlt, k.kasten, k.kamen, k.opfer, k.wer, b.verbaut.0, angebot.len(), welt.taler.min(teuer)).hash(h);
+                }
                 welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
                 (welt.vorhaben().len(), welt.rang as u8).hash(h);
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
@@ -3322,6 +3332,14 @@ impl Werk {
             satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
             z.add_child(&satz);
             v.add_child(&z);
+            if k.kasten > 0 {
+                let mut z = self.zeile(7);
+                let was = "Von den Leuten gesammelt. Ist schon abgezogen";
+                z.add_child(&self.bild(bild("knopf", "leute"), 27., was));
+                z.add_child(&self.bild(bild("ware", "taler"), 25., was));
+                z.add_child(&self.zahl(&format!("−{}", k.kasten), 18, false, was));
+                v.add_child(&z);
+            }
             for (wahl, preis) in angebot {
                 let reich = welt.taler >= preis;
                 let (wort, folgen) = texte::kirchenwahl(wahl);

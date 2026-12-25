@@ -943,7 +943,6 @@ impl Spiel {
         wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
         natur.gluehen(self.schein);
         let haeuser = haeuser::Haeuser::neu(&mut b);
-        haeuser::geraete_dazu(festplatz::eigenes(&haeuser.stoffe));
         self.teile = Some(Teile {
             natur,
             haeuser,
