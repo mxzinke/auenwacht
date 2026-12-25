@@ -1723,7 +1723,9 @@ impl Welt {
                 }
                 // With rain or snow in the bowl it tastes better against a wall.
                 let trocken = if self.regnet() || self.jahreszeit() == 3 { self.dachkante(m, 24.) } else { None }.filter(|_| m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none());
-                match trocken {
+                // On dry ground one eats where somebody eats already.
+                let dabei = (trocken.is_none() && !self.regnet() && m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none()).then(|| self.beim_essen(m)).flatten();
+                match trocken.or(dabei.map(|(o, bei)| (o, bei, None))) {
                     Some((o, hinaus, wer)) => p.extend([Tun::Geh(o), Tun::Schau(wer.map_or(hinaus, |w| w.1))]),
                     None => p.extend(self.abseits(m).map(Tun::Geh)),
                 }
@@ -2676,6 +2678,21 @@ impl Welt {
         }
     }
     /// Over to a bench, and down onto it.
+    /// A place beside somebody who eats out of doors, off the way, and where they sit.
+    fn beim_essen(&self, m: &Mensch) -> Option<(Ort, Ort)> {
+        let isst = |x: &&Mensch| x.id != m.id && x.drin.is_none() && !x.auf_bank() && abstand(x.ort, m.ort) < 16. && matches!(x.plan.front(), Some(Tun::Tu(Haltung::Essen, d, Wirkung::Mittag)) if d - x.seit > 8.);
+        let x = self.dorf().filter(isst).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))?;
+        // Three make a circle, more stand in the way.
+        if self.dorf().filter(|y| y.haltung == Haltung::Essen && abstand(y.ort, x.ort) < 1.8).count() > 2 {
+            return None;
+        }
+        let w = (m.ort[0] - x.ort[0]).atan2(m.ort[1] - x.ort[1]);
+        [0., 0.7, -0.7, 1.4, -1.4]
+            .map(|q| [x.ort[0] + 1.15 * (w + q).sin(), x.ort[1] + 1.15 * (w + q).cos()])
+            .into_iter()
+            .find(|o| self.karte.gut(*o) && self.frei_fuer(m.id, *o) && self.karte.sieht(*o, x.ort))
+            .map(|o| (o, x.ort))
+    }
     pub(crate) fn setze_hin(&mut self, platz: Option<(Ort, Ort)>, zeit: f32, p: &mut Plan) -> bool {
         let Some((o, blick)) = platz else { return false };
         p.push_back(Tun::Geh(o));

@@ -96,7 +96,7 @@ fn der_dieb_wird_gejagt() {
     let n = |v: &[Jagd]| v.iter().filter(|j| j.gestellt).count();
     assert!(n(&von_selbst) >= 2 && n(&geschickt) >= n(&von_selbst) && n(&geschickt) < 12);
     assert!(von_selbst.iter().chain(&geschickt).any(|j| j.versteckt));
-    assert!(geschickt.iter().all(|j| !j.gestellt || j.fegt), "ohne Besen kommt keiner davon");
+    assert!(geschickt.iter().all(|j| !j.gestellt || j.fegt), "ohne Besen kommt keiner davon: {geschickt:?}");
 }
 #[test]
 fn erst_der_dieb_dann_die_suppe() {
