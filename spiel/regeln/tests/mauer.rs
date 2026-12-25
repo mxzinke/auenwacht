@@ -194,6 +194,29 @@ fn der_holzfaeller_bekommt_eine_tuer() {
     }
     assert!(pforten > 0, "Alle laufen außen herum");
 }
+/// Two before the shut gate, one right at the wood and one at his heels: they waited for each other until the morning.
+#[test]
+fn zu_zweit_vor_dem_nachttor_klopft_der_vordere() {
+    let mut w = umringt(1, 0);
+    while w.stunde() < 21.5 {
+        w.schritt();
+    }
+    let ziel = w.bauten[0].tuer();
+    let t = w.bauten.iter().find(|b| b.art == Art::Tor).unwrap();
+    let aussen = if w.drinnen(t.welt([0., 3.])) { -1. } else { 1. };
+    // Where one knocks: before the grating, or behind it at the leaf.
+    let vorn = if aussen > 0. { t.welt([0., 1.06]) } else { t.welt([0.45, -0.9]) };
+    let hinten = [vorn[0] + 0.5 * aussen * t.dreh.sin(), vorn[1] + 0.5 * aussen * t.dreh.cos()];
+    let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(2).collect();
+    for (id, ort) in ids.iter().zip([vorn, hinten]) {
+        let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
+        (m.ort, m.drin) = (ort, None);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(ziel)].into();
+    }
+    schritte(&mut w, 40.);
+    assert!(ids.iter().all(|&id| w.drinnen(w.wer(id).unwrap().ort)), "{:?}", ids.iter().map(|&id| w.wer(id).map(|m| (m.ort, m.haltung))).collect::<Vec<_>>());
+}
 #[test]
 fn nachts_klopft_man_und_wird_eingelassen() {
     let mut w = umringt(1, 0);

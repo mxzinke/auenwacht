@@ -870,7 +870,8 @@ impl Welt {
             let platz = t.klopfplatz(m.ort);
             let d = abstand(m.ort, platz);
             let mut frei = m.fuhre == Fuhre::Hand;
-            weg.nachbarn(platz, 0.72, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72);
+            // The nearest one knocks: two who each wait for the other to step back stand there until the morning.
+            weg.nachbarn(platz, 0.72, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72f32.min(d));
             m.stau = 0;
             if frei && d > 0.05 {
                 let k = (1.1 * dt / d).min(1.);
@@ -998,8 +999,9 @@ impl Welt {
                 p
             };
             // Shoved off the line, the straight way may now lead through a wall: look for another. A corner may still be brushed.
+            // Whoever is being led round bush and shed gets past with patience, a new search would lead back to the start.
             let weiter = [p[0] + (z[0] - p[0]) * 0.4 / d, p[1] + (z[1] - p[1]) * 0.4 / d];
-            if !gesucht && m.stau <= crate::platz::DURCH && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
+            if !gesucht && (!nah.was || m.seite == 0.) && m.stau <= crate::platz::DURCH && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
                 m.pfad.clear();
                 return false;
             }
