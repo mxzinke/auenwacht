@@ -19,6 +19,9 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;
         gelesen = w.gemeldet;
         for m in w.meldungen.iter().rev().take(neu) {
+            if std::env::var_os("TAGEBUCH").is_some() && matches!(m.was, Was::Tot(..)) {
+                println!("Tag {:.2} Eis {:.0}: {:?} {:?}, auf dem Eis {}", w.zeit / TAG as f64, w.eis.dick, m.was, m.ort, w.leute.iter().filter(|m| w.auf_dem_eis(m)).count());
+            }
             match m.was { Was::Tot(_, t) => l.tot[t as usize] += 1, Was::Wegzug(_) => l.weg += 1, _ => {} }
         }
         if w.stunde() as u32 == h { continue; }
