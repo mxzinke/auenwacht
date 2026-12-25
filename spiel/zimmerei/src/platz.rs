@@ -70,10 +70,23 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     };
     // A continuous foundation below the dry stone edging.
     let m = if w.nah { 40 } else { 20 };
+    // Stones of one length all the way round: a long one at the corner of a slope would stick out of the grass like a wedge.
+    let umriss = |a: f32| {
+        let p = kreis(a);
+        let bogen = if rund { 1. } else { (p.0.powi(10) + p.2.powi(10)).powf(-0.1) };
+        (p, bogen, V(b * 0.5 * bogen * p.0, 0., t * 0.5 * bogen * p.2))
+    };
+    let mut weg = vec![0f32];
+    for k in 0..480 {
+        let schritt = |k: i32| umriss(k as f32 * TAU / 480.).2;
+        weg.push(weg[k as usize] + (schritt(k + 1) - schritt(k)).lang());
+    }
     let rand: Vec<_> = (0..m)
         .map(|i| {
-            let p = kreis(i as f32 * TAU / m as f32);
-            let bogen = if rund { 1. } else { (p.0.powi(10) + p.2.powi(10)).powf(-0.1) };
+            let soll = weg[480] * i as f32 / m as f32;
+            let k = weg.partition_point(|&x| x <= soll).clamp(1, 480);
+            let a = (k as f32 - 1. + (soll - weg[k - 1]) / (weg[k] - weg[k - 1])) * TAU / 480.;
+            let (p, bogen, _) = umriss(a);
             let d = if w.nah { w.los.zw(0.066, 0.156) } else { 0.301 };
             let vorn = if art == Backstube && p.2 > 0. { VORPLATZ } else { 0. };
             V((b * 0.5 + d) * bogen * p.0, hoch, (t * 0.5 + d + vorn) * bogen * p.2)
