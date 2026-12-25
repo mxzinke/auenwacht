@@ -501,7 +501,7 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
         }
         w.block(0.43, Balken, HOLZ, b + V(x, -0.1, 0.), V(0.1, 0.09, 0.78));
     }
-    let umriss = [(0., 0.07), (0.12, 0.1), (0.35, 0.24), (0.62, 0.36), (0.88, 0.38), (1.06, 0.29), (1.15, 0.12)];
+    let umriss = [(0., 0.07), (0.12, 0.15), (0.35, 0.27), (0.62, 0.36), (0.88, 0.38), (1.06, 0.29), (1.15, 0.12)];
     let rand: Vec<V> = umriss.iter().map(|&(x, z)| V(x, 0., z)).chain(umriss.iter().rev().map(|&(x, z)| V(x, 0., -z))).map(|p| b + V(p.0 - 0.57, -0.04, p.2)).collect();
     w.platte(0.698, Brett, HOLZ, rand.iter().rev().copied().collect::<Vec<_>>());
     w.platte(0.698, Brett, HOLZ, rand.iter().map(|&p| p + Y * 0.035).collect::<Vec<_>>());

@@ -39,6 +39,10 @@ pub const FASSPLATZ: (Ort, Ort) = ([-0.25, 0.52], [-0.83, 1.03]);
 pub const LEERFASS: (Ort, Ort) = ([-1.3, 0.28], [-1.95, 0.28]);
 /// The miller at the end of the slide, and the sack under it.
 pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
+/// Before the door of the tavern, where it gets swept.
+pub const SCHWELLE: (Ort, Ort) = ([0.9, 7.9], [-0.6, 7.3]);
+/// Kneeling before the seed beds of the forester.
+pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.24], [1.04, 1.4]);
 /// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
 pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
@@ -108,7 +112,7 @@ impl Bau {
             Schmiede => {
                 // Three heats: into the coals, onto the anvil, at last into the trough.
                 let glut = Schmiede.werkplatz().unwrap().1;
-                let schlaege = (dauer - 37.) / 3. * zaeh;
+                let schlaege = (dauer - 39.5) / 3. * zaeh;
                 let mut p = vec![];
                 for t in [9., 7., 6.] {
                     p.extend([schau(glut), tu(Haltung::Gluehen, t), schau(AMBOSS), tu(Haltung::Schmieden, schlaege)]);
@@ -122,7 +126,7 @@ impl Bau {
                 let [ecke, vor, laibe, korb] = BACKGANG;
                 let (o, z) = self.backofen().unwrap();
                 vec![
-                    tu(Haltung::Kneten, (dauer - 26.) * zaeh),
+                    tu(Haltung::Kneten, (dauer - 27.) * zaeh),
                     geh(ecke),
                     geh(vor),
                     schau(laibe),
@@ -155,7 +159,7 @@ impl Bau {
                     geh(o),
                     schau(z),
                     tu(Haltung::Einmaischen, 5.4),
-                    tu(Haltung::Kneten, (dauer - 48.) * zaeh),
+                    tu(Haltung::Kneten, (dauer - 50.) * zaeh),
                     Tun::Tu(Haltung::Abfuellen, 15., fertig),
                 ]);
                 p
@@ -171,7 +175,7 @@ impl Bau {
                     Tun::Geh(self.tuer()),
                     Tun::Schau(self.ort),
                     Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
-                    tu(Haltung::Kneten, (dauer - 21.5) * zaeh),
+                    tu(Haltung::Kneten, (dauer - 22.5) * zaeh),
                     geh(o),
                     schau(z),
                     Tun::Tu(Haltung::Abfuellen, 10., fertig),

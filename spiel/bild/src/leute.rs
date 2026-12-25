@@ -1114,7 +1114,7 @@ impl Leute {
             let halt = f.stockt > 0.12;
             let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk);
             if haelt == "kohle" && beladen.is_some() {
-                haelt = "erzkorb";
+                haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
             }
             // Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
             let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
@@ -2055,6 +2055,9 @@ fn handlast(m: &Mensch) -> Option<Ware> {
     }
     let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Stehen);
     let fass = noch(m, Haltung::Ablegen) > 0;
+    if bewirtet(m) {
+        return geht.then_some(Ware::Kohle);
+    }
     match griff_als_naechstes(m)? {
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
@@ -2062,6 +2065,10 @@ fn handlast(m: &Mensch) -> Option<Ware> {
         Haltung::Kneten if geht && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))) => Some(Ware::Korn),
         _ => None,
     }
+}
+/// Out with full mugs, from one guest to the next and back in with the board.
+fn bewirtet(m: &Mensch) -> bool {
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Stehen, _, Wirkung::Werkt(id)) if m.arbeit == Some(*id))) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_))))
 }
 /// The smith has iron in the tongs, from the first heat until it is quenched.
 fn am_eisen(m: &Mensch) -> bool {
@@ -2313,6 +2320,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Heben => "heben",
         Ablegen => "ablegen",
         Jaeten => "jaeten",
+        Setzen => "setzen",
         Kneten if werk == Some(Art::Braukeller) => "ruehren",
         Kneten if werk == Some(Art::Salzerei) => "salzen",
         Kneten if werk == Some(Art::Backstube) && formt(m).is_some() => "formen",

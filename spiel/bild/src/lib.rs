@@ -3020,18 +3020,18 @@ impl Spiel {
                 aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
             }
             // Where nobody stands at a bench there is nothing to wait for.
-            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Ausschank)) { 3. } else { 700. };
+            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre )) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
             // A grip of the trade itself, not of an errand, and at the mine where one sees it.
             let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
             let arbeitet = |m: &regeln::leute::Mensch| {
                 use regeln::leute::{Tun, Wirkung::*};
-                matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if *h == m.haltung && !matches!(w, Nimm(..) | Gib(..))) && !(tief && m.haltung == regeln::Haltung::Graben)
+                matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if *h == m.haltung && !matches!(w, Nimm(..) | Gib(..)) && (*h != regeln::Haltung::Stehen || m.drin.is_none() && matches!(w, Werkt(_)))) && !(tief && m.haltung == regeln::Haltung::Graben)
             };
             let ab = self.welt.zeit;
             let wer = loop {
                 let tut = |m: &&regeln::leute::Mensch| {
                     use regeln::Haltung::*;
-                    m.arbeit == Some(id) && m.seit < 0.3 && arbeitet(m) && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Gluehen | Einmaischen | Abfuellen | Brechen | Heben | Jaeten | Saeen | Sicheln)
+                    m.arbeit == Some(id) && m.seit < 0.3 && arbeitet(m) && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Gluehen | Einmaischen | Abfuellen | Brechen | Heben | Jaeten | Setzen | Saeen | Sicheln | Fegen | Stehen)
                 };
                 if let Some(m) = self.welt.leute.iter().find(tut).or_else(|| self.welt.leute.iter().find(|m| m.arbeit == Some(id)).filter(|_| self.welt.zeit > ab + geduld)) {
                     break m.id;
@@ -3046,6 +3046,8 @@ impl Spiel {
                 self.welt.schritt();
             };
             godot_print!("SPUR werkstatt {id}, {} {:?} nach {:.0} s", self.welt.wer(wer).unwrap().name, self.welt.wer(wer).unwrap().haltung, self.welt.zeit - ab);
+            // werkstatt … bei: the camera goes to where the worker is, and looks from before them.
+            let (o, dreh) = self.welt.wer(wer).filter(|_| l.get(8).is_some_and(|x| x == "bei")).map_or((o, dreh), |m| (m.ort, m.blick));
             if let Some(t) = &mut self.teile {
                 t.kamera.unterdach = true;
                 t.kamera.springe(o[0], o[1]);

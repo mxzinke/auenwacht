@@ -24,6 +24,7 @@
     "scheit_links": "+Y stehend, Schnitt bei X=0",
     "scheit_rechts": "+Y stehend, Schnitt bei X=0",
     "garbe": "+Y Ähren, Ursprung in der Faust",
+    "setzling": "+Y Wipfel, Ursprung am Boden",
     "kraut": "-Y Wurzeln, Ursprung am Stängel",
     "erde": "+Y längs auf Spatenblatt",
     "saat": "Streuung in X und Z",
@@ -40,6 +41,7 @@
     "trichter": "steckt im Spundloch, Mitte der Unterseite",
     "maische": "Schaum auf dem Bottich, Radius 0,36, Mitte",
     "erzkorb": "Mitte am Boden, wie korb",
+    "tablett": "wie korb, das Brett auf 0,2",
     "balgdeckel": "oberes Brett des Blasebalgs, +X ab der Düse",
     "balgleder": "Leder darunter, Höhe 1 am Ende, wird gestaucht",
     "balgstange": "+X, Drehpunkt in der Mitte, vorn bei -X das Seil",
@@ -329,6 +331,41 @@
       ],
       "zusatz": {
         "geraet": "kraut",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_setzen": {
+      "dauer": 2.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "setzling",
         "knochen": "mann_ladung",
         "ort": [
           0,
@@ -4192,6 +4229,41 @@
       ],
       "zusatz": {
         "geraet": "kraut",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_setzen": {
+      "dauer": 2.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "setzling",
         "knochen": "frau_ladung",
         "ort": [
           0,

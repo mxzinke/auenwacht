@@ -13,6 +13,7 @@ TEILE = {
     "saeen": ("saat", "saat"),
     "sicheln": ("garbe",),
     "jaeten": ("kraut",),
+    "setzen": ("setzling",),
     "graben": ("erde",),
     "hacken": ("scheit_links", "scheit_rechts"),
     "schmieden": ("glut",),
@@ -76,6 +77,10 @@ def werkstueck(f, name, clip, zeiten, bilder):
                 p = hand(b, 17) - 0.23 * los * X - 0.117 * los * Y
                 r = rz(0.49 * sin(tau * v) + los)
                 mass = 0.002 + weich(v / 0.08) * (1 - weich((v - 0.78) / 0.12))
+            elif teil == "setzling":
+                # It stands in its hole and sways a little while the earth is pressed round it.
+                p = np.array([0, -0.05, 0.62])
+                r = rz(0.05 * sin(2 * tau * u)) @ rx(0.03 * sin(2 * tau * u + 1.5))
             elif teil == "erde":
                 p, r = spaten(b)
                 flug = min(0.48, max(0.0, t - 2.12))

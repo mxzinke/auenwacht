@@ -124,6 +124,8 @@ pub enum Haltung {
     Abfuellen,
     /// With the pick: stone and ore.
     Brechen,
+    /// A young tree is set into its hole and trodden in with the hands.
+    Setzen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -677,6 +679,7 @@ impl Welt {
                         | Haltung::Kneten
                         | Haltung::Schmieden
                         | Haltung::Brechen
+                        | Haltung::Setzen
                         | Haltung::Einmaischen
                         | Haltung::Gluehen
                         | Haltung::Scheren
@@ -1939,9 +1942,20 @@ impl Welt {
                     })
                 });
                 let Some(ort) = ort else { return false };
+                // On the way past the nursery the beds are weeded and what is big enough comes along.
+                let (beet, sieht) = crate::werk::BAUMSCHULE;
+                if abstand(m.ort, platz(beet)) < 12. && self.frei_fuer(m.id, platz(beet)) {
+                    // Round the beds or between them, not across.
+                    let um = [platz([0.05, -0.7]), platz([0.05, 2.2])];
+                    let hinten = |o: Ort| abstand(o, um[0]) < abstand(o, um[1]);
+                    p.extend(um.into_iter().filter(|_| hinten(m.ort)).map(Tun::Geh));
+                    p.extend([Tun::Geh(platz(beet)), Tun::Schau(platz(sieht)), Tun::Tu(Haltung::Jaeten, 7., Wirkung::Werkt(id))]);
+                    p.extend(um.into_iter().rev().filter(|_| hinten(ort)).map(Tun::Geh));
+                }
                 p.push_back(Tun::Geh([ort[0] + 0.7, ort[1]]));
                 p.push_back(Tun::Schau(ort));
-                p.push_back(Tun::Tu(Haltung::Graben, 22. * zaeh, Wirkung::Setzling(ort)));
+                p.push_back(Tun::Tu(Haltung::Graben, 12. * zaeh, Wirkung::Werkt(id)));
+                p.push_back(Tun::Tu(Haltung::Setzen, 6., Wirkung::Setzling(ort)));
             }
             Weise::Angeln => {
                 let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
@@ -1989,7 +2003,12 @@ impl Welt {
                         return true;
                     }
                 }
-                return false;
+                // With beer enough she sweeps before the door, if she is there anyway. Otherwise others need her more.
+                let (steht, sieht) = crate::werk::SCHWELLE;
+                if abstand(m.ort, platz(steht)) > 15. || self.zufall.zahl() > 0.4 || !self.frei_fuer(m.id, platz(steht)) {
+                    return false;
+                }
+                p.extend([Tun::Geh(platz(steht)), Tun::Schau(platz(sieht)), Tun::Tu(Haltung::Fegen, 14., Wirkung::Werkt(id))]);
             }
             _ => return false,
         }
@@ -2391,7 +2410,7 @@ impl Welt {
             return;
         }
         let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt >= 1.);
-        if self.schankplatz(m, p) {
+        if self.bewirten(m, p) || self.schankplatz(m, p) {
             return;
         }
         if kalt && self.zufall.zahl() < 0.5 {

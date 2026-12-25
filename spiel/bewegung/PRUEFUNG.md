@@ -96,6 +96,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `ausschlagen`, `abfuellen` | Braukeller | 25.12.2026 |
 | `absacken` | Mühle, unter der Rutsche | 25.12.2026 |
 | `brechen` | Steinbruch, Halde vor dem Stollen | 25.12.2026 |
+| `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
 | `einschiessen`, `ausbacken`, `gehen_schieber`, `halten_schieber` | Backofen | 25.12.2026 |

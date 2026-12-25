@@ -16,12 +16,23 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 for x in [-1., 1.] {
                     for j in 0..3 {
                         let q = p + V(x * 0.314, 0.296, j as f32 * 0.662 - 0.671);
-                        let h = w.los.zw(0.74, 1.11);
-                        if w.nah {
-                            w.pfahl(0.935, q, h * 0.717, 0.046);
-                            w.kranz(0.969, Pflanze, GRUEN, q, &[(0.244, h * 0.246), (0.115, h * 0.592), (0.205, h * 0.561), (0.077, h * 0.828), (0.127, h * 0.801), (0., h)], 9);
-                        } else {
-                            w.kranz(0.969, Pflanze, GRUEN, q, &[(0.22, 0.), (0., h)], 4);
+                        // The same young trees the forester carries out, some still small.
+                        let (h, w0) = (w.los.zw(0.42, 0.86), w.los.zw(0., TAU));
+                        let gruen = GRUEN * w.los.zw(0.95, 1.35);
+                        if !w.nah {
+                            w.kranz(0.969, Pflanze, gruen, q, &[(0.13, h * 0.2), (0., h)], 4);
+                            continue;
+                        }
+                        w.pfahl(0.935, q, h * 0.96, 0.02);
+                        for k in 0..13 {
+                            let u = k as f32 / 13.;
+                            let a = w0 + k as f32 * 2.4;
+                            let (v, s) = (V(a.sin(), 0., a.cos()), V(a.cos(), 0., -a.sin()));
+                            let l = 0.24 * h.sqrt() * (1.05 - 0.75 * u);
+                            let b = q + Y * (h * (0.2 + 0.78 * u));
+                            let blatt = [b, b + v * (l * 0.5) + Y * (l * 0.3) + s * (l * 0.24), b + v * l + Y * (l * 0.1), b + v * (l * 0.5) + Y * (l * 0.3) - s * (l * 0.24)];
+                            w.flaeche(0.969, Pflanze, gruen * (0.85 + 0.3 * u), &blatt);
+                            w.flaeche(0.969, Pflanze, gruen * 0.75, &[blatt[3], blatt[2], blatt[1], blatt[0]]);
                         }
                     }
                 }

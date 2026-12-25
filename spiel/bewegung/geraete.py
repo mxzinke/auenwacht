@@ -448,6 +448,7 @@ ZUSATZ = {
     "scheit_links": "+Y stehend, Schnitt bei X=0",
     "scheit_rechts": "+Y stehend, Schnitt bei X=0",
     "garbe": "+Y Ähren, Ursprung in der Faust",
+    "setzling": "+Y Wipfel, Ursprung am Boden",
     "kraut": "-Y Wurzeln, Ursprung am Stängel",
     "erde": "+Y längs auf Spatenblatt",
     "saat": "Streuung in X und Z",
@@ -464,6 +465,7 @@ ZUSATZ = {
     "trichter": "steckt im Spundloch, Mitte der Unterseite",
     "maische": "Schaum auf dem Bottich, Radius 0,36, Mitte",
     "erzkorb": "Mitte am Boden, wie korb",
+    "tablett": "wie korb, das Brett auf 0,2",
     "balgdeckel": "oberes Brett des Blasebalgs, +X ab der Düse",
     "balgleder": "Leder darunter, Höhe 1 am Ende, wird gestaucht",
     "balgstange": "+X, Drehpunkt in der Mitte, vorn bei -X das Seil",
@@ -934,6 +936,19 @@ def ausruestung(w):
         for i in range(17):
             a, q = i * 2.4, 0.32 * np.sqrt((i + 0.4) / 17)
             w.rund(q * (cos(a) * X + sin(a) * Z) + 0.014 * Y, [0.05 + 0.03 * sin(i * 1.7), 0.022, 0.045 + 0.02 * cos(i)], (240, 214, 158) if i % 3 else (196, 140, 72), 8, "glatt", beule=0.1, m=4)
+    elif name == "tablett":
+        # The landlady's board: a rim to hold it by and full mugs.
+        w.brett(0.2 * Y, [0.4, 0.022, 0.27], HELL)
+        for s in (-1, 1):
+            w.brett(0.206 * s * X + 0.222 * Y, [0.022, 0.05, 0.27], HOLZ)
+            w.brett(0.136 * s * Z + 0.216 * Y, [0.4, 0.034, 0.014], HOLZ)
+        for i, (x, z) in enumerate(((-0.115, -0.055), (0.0, 0.05), (0.115, -0.05), (-0.1, 0.075), (0.1, 0.075))):
+            p = x * X + z * Z + 0.211 * Y
+            ton = [(164, 88, 48), (148, 78, 44), (176, 100, 56)][i % 3]
+            w.profil(ton, (0.0, 0.037), (0.03, 0.045), (0.085, 0.04), (0.105, 0.044), n=10, stoff="glatt", mitte=p, laengs=False)
+            w.rund(p + 0.104 * Y, [0.04, 0.02, 0.04], (240, 226, 190), 10, "vlies", beule=0.12, m=4)
+            v = cos(i * 2.1) * X + sin(i * 2.1) * Z
+            w.rohr([p + 0.04 * v + 0.085 * Y, p + 0.068 * v + 0.075 * Y, p + 0.068 * v + 0.035 * Y, p + 0.042 * v + 0.025 * Y], 0.007, ton, "glatt", 5)
     elif name == "erzkorb":
         flechtkorb(w, 0 * Y, 0.15, 0.213, 0.24, (134, 96, 60), boden=0.72, n=16)
         for i in range(13):
@@ -983,6 +998,19 @@ def ausruestung(w):
             ort = 0.198 * sin(i * 2.7) * X + 0.095 * cos(i * 3.4) * Y + 0.224 * sin(i * 1.3) * Z
             d = X * cos(i) + Z * sin(i)
             w.rohr([ort, ort + 0.011 * d, ort + 0.024 * d], [0.002, 0.0062, 0.001], (246, 206, 100), "glatt", 5, enden=False)
+    elif name == "setzling":
+        # A thin stem in a small heap of dug earth, a few whorls of leaves.
+        w.rohr([-0.06 * Y, 0.2 * Y + 0.008 * X, 0.52 * Y - 0.006 * X, 0.74 * Y], [0.013, 0.011, 0.008, 0.003], RINDE, "holz", 6)
+        for i in range(17):
+            h = 0.17 + 0.034 * i
+            v = cos(i * 2.4) * X + sin(i * 2.4) * Z
+            u = np.cross(Y, v)
+            lang = 0.2 * (1.12 - h) + 0.02 * sin(i * 1.7)
+            g = [[(h + 0.42 * q * lang - 0.5 * q * q * lang) * Y + (0.006 + q * lang) * v + z * b * u for z in (-1, 0, 1)] for q, b in ((0, 0.004), (0.35, 0.026), (0.72, 0.022), (1.0, 0.002))]
+            w.haut(g, (66 + i * 4, 118 + i * 4, 44), "kohl", rund=False, uv=np.array([[(a, b) for b in (0.1, 0.5, 0.9)] for a in (0, 0.33, 0.66, 1)]))
+        for i in range(9):
+            v = cos(i * 2.4) * X + sin(i * 2.4) * Z
+            w.brocken((0.05 + 0.018 * i) * v + 0.02 * Y, [0.05, 0.03, 0.045], [(92, 66, 44), (108, 78, 52)][i % 2], "erde", 210 + i, 8)
     elif name == "kraut":
         w.rohr([-0.079 * Y, 0.0 * Y, 0.108 * Y + 0.004 * X], [0.009, 0.0075, 0.004], (124, 142, 62), "stroh", 6)
         for i in range(8):

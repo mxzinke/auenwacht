@@ -36,6 +36,7 @@ CLIPS = {
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
     "angeln": (6, 0, "angel", "rechts"),
     "jaeten": (2.8, 0),
+    "setzen": (2.8, 0),
     "sitzen": (4, 0),
     "essen": (3.6, 0, "schuessel", "links"),
     "essen_stehen": (3.6, 0, "schuessel", "links"),
@@ -331,7 +332,7 @@ class Pose:
         if name == "angeln":
             zug = kurve(u, (0, 0), (0.61, 0), (0.71, 1), (0.82, 0.56), (1, 0))
             beuge, nick = 0.119 - 0.213 * zug, 0.31 - 0.23 * zug
-        if name == "jaeten":
+        if name in ("jaeten", "setzen"):
             breit, versatz = 0.231, 0.054
             y, z, beuge, nick = 0.385 + 0.023 * sin(2 * a), -0.116, 1.30 + 0.106 * sin(2 * a), 1.41
             dreh, blick = 0.18 * cos(a), 0.23 * cos(a)
@@ -494,7 +495,7 @@ class Pose:
         if f.art == "frau":
             vorn = min(1.04, 0.28 * vorn + 0.72 * max(0, *saum) + 0.046)
             hinten = min(hinten, min(saum) - 0.021)
-            if name in WECHSEL or name == "jaeten":
+            if name in WECHSEL or name in ("jaeten", "setzen"):
                 vorn *= 0.73
             elif sitzen:
                 vorn = 0.84
@@ -580,7 +581,7 @@ class Pose:
                 # Both fists around the rod, the left one further up.
                 if s > 0:
                     ziel += (r @ Y) * (0.19 * m)
-            if name == "jaeten":
+            if name in ("jaeten", "setzen"):
                 ziel = np.array(
                     [
                         s * (0.17 + 0.065 * max(0.0, sin(2 * a + s)) ** 2),
@@ -722,6 +723,7 @@ class Pose:
                     "sicheln",
                     "saeen",
                     "jaeten",
+                    "setzen",
                 ):
                     hand = r @ basis.T
                 elif self.name == "musizieren":
@@ -879,7 +881,7 @@ class Pose:
         if self.name == "saeen" and s < 0:
             curl = 0.22 + 0.93 * weich((1.015 - self.zeit) / 0.2)
             curl += 0.93 * weich((self.zeit - 1.7) / 0.37)
-        if self.name == "jaeten":
+        if self.name in ("jaeten", "setzen"):
             curl = 0.62 + 0.54 * cos(2 * tau * self.zeit / clip["dauer"] + s)
         if self.name in ("klopfen", "trauern"):
             curl = 1.23
