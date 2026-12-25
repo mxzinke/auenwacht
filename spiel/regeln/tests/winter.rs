@@ -80,7 +80,7 @@ fn der_ofen_kommt_vor_der_mauer() {
 fn bei_leerem_holzstapel_wird_erst_gehackt() {
     let mut w = Welt::neu(2);
     (w.ohne_vorfaelle, w.wehr_frei) = (true, true);
-    w.zeit += 2. * TAG as f64;
+    w.zeit += 9. * TAG as f64;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.stelle_hin(Art::Holzfaeller, platz, 0.);
     let p = w.ring_vorschlag().unwrap();

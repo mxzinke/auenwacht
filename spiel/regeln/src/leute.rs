@@ -1614,8 +1614,9 @@ impl Welt {
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz) && !bau_wartet;
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
                 // With trunks to spare in the store nobody goes to the wood first, nor while the woodpile is low.
-                // Then one splits while the other brings the next trunk.
-                let knapp = self.bestand(Brennholz) < self.holz_reicht();
+                // Then one splits while the other brings the next trunk. Not in spring: the first farm waits for its trunks, and
+                // a field sown a day late feeds nobody in winter.
+                let knapp = self.jahreszeit() >= 2 && self.bestand(Brennholz) < self.holz_reicht();
                 if (kahl || !stamm_fehlt || knapp) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 1 + knapp as u16 && b.frei() >= 4 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
                         self.hole(p, s, ort, Stamm, 1);
