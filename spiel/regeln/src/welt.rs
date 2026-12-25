@@ -947,6 +947,7 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_einfahrt();
+        w.posten_pruefen();
         if alt {
             if w.strassen_an_mauern() {
                 w.bruecken_neu();

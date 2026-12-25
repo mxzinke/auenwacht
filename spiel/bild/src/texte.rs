@@ -458,6 +458,13 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
         )
         .replace("{f}", &h.name);
     }
+    if f.anbauten > 0 {
+        let k = if f.anbauten == 1 { "der Anbau" } else { "alles, was dranhängt," };
+        return haus(fassung(nr, &["{Der} geht nicht allein. Da fällt {k} gleich mit. Noch ein Klick, und ich halte mir die Ohren zu.", "Wenn {der} fällt, fällt {k} hinterher. Aus Treue. Klick noch mal, wenn du das aushältst."]), b.art).replace("{k}", k);
+    }
+    if f.haende > 1 {
+        return haus(fassung(nr, &["{n}: Da arbeiten {k}! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Wenn {der} fällt, stehen {k} mehr bei mir herum. Klick noch mal, wenn du das aushältst."]), b.art).replace("{k}", &f.haende.to_string());
+    }
     if f.haende > 0 {
         return haus(fassung(
             nr,

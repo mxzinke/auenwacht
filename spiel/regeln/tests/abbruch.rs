@@ -101,3 +101,30 @@ fn eine_leere_baustelle_geht_ohne_frage() {
     lauf(&mut w, 1.);
     assert!(w.bau(id).is_none());
 }
+
+/// The axe called back at the shed of a falling house saves the house with it: no shed stands there leaning on nothing.
+#[test]
+fn der_anbau_ueberlebt_das_haupthaus_nicht() {
+    let mut w = Welt::neu(1);
+    let haus = w.stelle_hin(Art::Forsthuette, [21., 21.], 0.3);
+    let anbau = w.stelle_hin(Art::Saege, [27., 21.], 0.3);
+    w.bau_mut(anbau).unwrap().an = Some(haus);
+    w.leute[1].arbeit = Some(anbau);
+    let steht = |w: &Welt| [haus, anbau].map(|i| w.bau(i).is_some_and(|b| !b.abriss));
+    // The shed first by itself, then the whole house.
+    for erst in [&[haus][..], &[anbau, haus]] {
+        for &i in erst {
+            w.befehl(Befehl::Abriss(i)).unwrap();
+            lauf(&mut w, BEDENKZEIT + 0.5);
+        }
+        assert_eq!(steht(&w), [false, false]);
+        w.befehl(Befehl::Abriss(anbau)).unwrap();
+        assert_eq!(steht(&w), [true, true]);
+        assert_eq!(w.leute[1].arbeit, Some(anbau));
+    }
+    // And the next click means it again.
+    w.befehl(Befehl::Abriss(anbau)).unwrap();
+    lauf(&mut w, BEDENKZEIT + 0.5);
+    assert_eq!(steht(&w), [true, false]);
+    w.bilanz().unwrap();
+}
