@@ -365,3 +365,28 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
     }
     assert!(da >= 3 && dicht > 1., "{da} zugleich, Abstand {dicht}");
 }
+/// Coal alone is no quarry: whoever is shown a place for the hut finds rock for the quarry beside it.
+#[test]
+fn neben_die_berghuette_passt_der_steinbruch() {
+    let (mut leer, mut alle) = (0, 0);
+    for saat in 0..8 {
+        let mut w = Welt::neu(saat);
+        w.offen = wunsch::REIHE.len() - 1;
+        let um = w.bauten[0].tuer();
+        let orte: Vec<_> = (0..9000)
+            .map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.15))
+            .map(|(a, l)| [um[0] + l * a.sin(), um[1] + l * a.cos()])
+            .filter(|&o| w.pruefe(Art::Berghuette, o, 0.).is_ok())
+            .step_by(40)
+            .collect();
+        let taugt: Vec<_> = orte.iter().filter(|&&o| w.taugt(Art::Berghuette, o, Art::Steinbruch)).collect();
+        assert!(!taugt.is_empty(), "Saat {saat}: nirgends in der Nähe passt beides");
+        (leer, alle) = (leer + orte.len() - taugt.len(), alle + orte.len());
+        for &&o in taugt.iter().take(4) {
+            let mut w = w.clone();
+            w.stelle_hin(Art::Berghuette, o, 0.);
+            assert!(!w.anbauplaetze(Art::Steinbruch).is_empty(), "Saat {saat}: {o:?} zugesagt, aber kein Platz");
+        }
+    }
+    println!("{leer} von {alle} Plätzen für die Hütte haben keinen für den Steinbruch");
+}

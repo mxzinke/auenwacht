@@ -3,7 +3,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::{Ort, Welt};
+use regeln::{Art, Bau, Ort, Welt};
 use std::sync::mpsc::{Receiver, channel};
 
 type Grenze = (Vec<bool>, Vec<Vec<Ort>>);
@@ -101,6 +101,15 @@ impl Zeichen {
     }
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
         self.rahmen(welt, ort, dreh, mass, 0.16, farbe);
+    }
+    /// The line around a chosen house. The castle stands in a round.
+    pub fn umriss(&mut self, welt: &Welt, b: &Bau, luft: f32, farbe: Color) {
+        let mass = b.art.plan().mass;
+        if b.art == Art::Burg {
+            self.ring(welt, b.ort, mass[0] / 2. + luft / 2., 0.16, farbe);
+        } else {
+            self.viereck(welt, b.ort, b.dreh, mass.map(|x| x + luft), farbe);
+        }
     }
     /// A place one is meant to see from afar: a broad edge and a veil inside.
     /// Light rises from its edge and breathes, `hoch` metres.
