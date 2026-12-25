@@ -468,6 +468,11 @@ impl Hoefe {
                 Some((o, b)) if m.fuhre == Fuhre::Ochse => {
                     // The shaft reaches from the axle to the yoke; the cart swings in behind.
                     let joch = [o[0] - 0.75 * b.sin(), o[1] - 0.75 * b.cos()];
+                    // The rules lead the wagon round posts and fences.
+                    if let Some([_, w]) = m.zug.filter(|_| !k.rollt && m.tempo > 0.) {
+                        let u = if abstand(w, k.ort) > 9. { 1. } else { (8. * dt).min(1.) };
+                        k.ort = [k.ort[0] + (w[0] - k.ort[0]) * u, k.ort[1] + (w[1] - k.ort[1]) * u];
+                    }
                     let d = [joch[0] - k.ort[0], joch[1] - k.ort[1]];
                     let l = d[0].hypot(d[1]).max(0.01);
                     let w = d[0].atan2(d[1]);

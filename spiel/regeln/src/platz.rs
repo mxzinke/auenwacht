@@ -382,10 +382,13 @@ impl Welt {
                 o = nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt });
                 w = nachziehen(w, o, DEICHSEL, f32::MAX);
                 // Round a corner they are drawn against the wall and slide along it, not through.
-                let nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
+                let mut nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
+                // Into the yard of a saw it may look, but not through the corner post.
+                nah.extend(self.bauten.iter().filter(|b| m.tempo > 0. && !ab && matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller) && b.drin(w, 6.) && !b.drin(m.ort, 0.)).map(|b| (b.art.name(), (b.ort, b.dreh, b.mass()))));
                 if !nah.is_empty() {
                     let weg = 2.6 * dt;
-                    o = entlang(o, [0.; 2], &[(0.5, 0.5), (-0.5, 0.55)], &nah, weg);
+                    let l = abstand(o, m.ort).max(0.01);
+                    o = entlang(o, [(m.ort[0] - o[0]) / l, (m.ort[1] - o[1]) / l], &[(1.3, 0.35), (0.4, 0.5), (-0.5, 0.55)], &nah, weg);
                     for _ in 0..3 {
                         let l = abstand(o, w).max(0.01);
                         w = entlang(w, [(o[0] - w[0]) / l, (o[1] - w[1]) / l], &[(0.3, 0.7), (-0.7, 0.9), (-1.6, 0.9)], &nah, weg / 2.);
