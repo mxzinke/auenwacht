@@ -23,14 +23,12 @@ pub struct Baum {
 }
 /// So far around their fire the robbers have felled everything: tents, loot and sparks need room.
 pub const LAGERPLATZ: f32 = 7.5;
+/// How far the branches of a grown tree reach.
+pub const KRONE: f32 = 2.6;
 impl Baum {
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
         (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
-    }
-    /// How far its branches reach.
-    pub fn krone(&self) -> f32 {
-        0.5 + 2.1 * self.wuchs
     }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > 0.6

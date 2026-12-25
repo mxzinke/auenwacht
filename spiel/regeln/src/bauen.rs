@@ -488,8 +488,9 @@ impl Bau {
         self.im_fluegel(p, 2.) || self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
     }
     /// The same for a tree with all its branches: none of them hangs through the battlements or over the walk.
+    /// Nor once it has grown: what is cleared must not depend on when somebody looks.
     pub fn baum_stoert(&self, t: &crate::Baum) -> bool {
-        self.im_weg_steht(t.ort) || self.wehr.is_some() && self.drin(t.ort, t.krone())
+        self.im_weg_steht(t.ort) || self.wehr.is_some() && self.drin(t.ort, crate::land::KRONE)
     }
     /// A piece of wall is as long as it was drawn.
     pub fn mass(&self) -> [f32; 2] {
