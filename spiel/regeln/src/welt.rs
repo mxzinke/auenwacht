@@ -262,6 +262,9 @@ pub struct Welt {
     /// Corn owed to the corn dealer, due at the great market.
     #[serde(default)]
     pub schuld: u16,
+    /// Corn in saves from before he lent cabbage.
+    #[serde(default = "korn")]
+    pub schuldware: Ware,
     #[serde(default)]
     pub geliehen: Option<u32>,
     #[serde(default)]
@@ -610,6 +613,7 @@ impl Welt {
             haendler: vec![],
             staende: vec![],
             schuld: 0,
+            schuldware: Ware::Korn,
             geliehen: None,
             banden: vec![],
             vorhaben: None,
@@ -1446,6 +1450,9 @@ impl Welt {
             self.bitten_ohne();
         }
     }
+}
+fn korn() -> Ware {
+    Ware::Korn
 }
 /// Where goods can lie: a house or the open ground.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]

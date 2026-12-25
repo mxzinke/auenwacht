@@ -159,7 +159,7 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
     if let Some(r) = macher(w).filter(|_| w != Ware::Waffen).and_then(|a| schritt(welt, a)) {
         return Some(Rat { warum: warenbild(w), ..r });
     }
-    let (tag, gast) = welt.bringt_wann(w)?;
+    let (tag, gast) = welt.bringt_wann(w).filter(|_| menge > 0)?;
     Some(Rat {
         text: texte::bestelle(w, gast, tag - welt.tag().min(tag)),
         warum: warenbild(w),
@@ -271,7 +271,7 @@ fn essen_her(welt: &Welt) -> Option<Rat> {
         let a = [(Art::Fischer, 5), (Art::Acker, 6)].into_iter().find(|&(a, je)| welt.erlaubt(a) && zahl(a) > 0 && zahl(a) * je < ganz && hat_platz(welt, a) && welt.bauten.iter().all(|b| b.art != a || b.fertig()))?.0;
         let wer = if a == Art::Fischer { "Der Fischer angelt schon mit beiden Händen." } else { "Der Acker gibt, was er kann, und die Spatzen nehmen es." };
         Some(Rat { text: format!("{wer} Für {ganz} Familien reicht das nicht. Bau noch einen!"), ..neubau(a, false) })
-    }).or_else(|| abhilfe(welt, Ware::Kohl, 12, 0))
+    }).or_else(|| abhilfe(welt, Ware::Kohl, 12.max(2 * ganz as u16), 0))
 }
 /// The axes are busy and still the sites wait, while others stand about: one more woodcutter.
 fn mehr_holz(welt: &Welt) -> Option<Rat> {
@@ -326,7 +326,7 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
     if let Some(m) = toter {
         let n = 1 + liegt.count();
         if welt.zeit >= welt.begraben && traeger >= 2 {
-            let text = if n == 1 { format!("{} liegt noch draußen. Ich hab meinen Mantel darübergelegt. Lass uns heute begraben.", m.name) } else { format!("{n} liegen noch draußen. Ich hab die Namen aufgeschrieben. Lass heute die Arbeit ruhen, dann begraben wir sie.") };
+            let text = if n == 1 && m.drin.is_some() { format!("{} liegt noch daheim im Bett. Ich hab das Fenster aufgemacht. Lass uns heute begraben.", m.name) } else if n == 1 { format!("{} liegt noch draußen. Ich hab meinen Mantel darübergelegt. Lass uns heute begraben.", m.name) } else { format!("{n} sind noch nicht unter der Erde. Ich hab die Namen aufgeschrieben. Lass heute die Arbeit ruhen, dann begraben wir sie.") };
             return rat(text, "trauer", ("knopf", "ja".into()), Wunsch::Tu(Befehl::Begraben));
         }
     }
@@ -339,7 +339,7 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
         for (w, fehlt) in [(Ware::Kohl, essen < koepfe), (Ware::Brennholz, welt.heizbedarf() > 0.5 && (scheite as usize) < welt.haushalte.len())] {
             if let Some((tag, gast)) = welt.bringt_wann(w).filter(|_| fehlt && welt.bestellt[w as usize] == 0) {
                 let text = format!("Es liegen alle im Bett. Ich hab die Betten gezählt, dann meins dazu. {}", texte::bestelle(w, gast, tag - welt.tag().min(tag)));
-                return rat(text, "krank", ("gesicht", texte::gastbild(gast).into()), Wunsch::Tu(Befehl::Bestelle(w, 24)));
+                return rat(text, "krank", ("gesicht", texte::gastbild(gast).into()), Wunsch::Tu(Befehl::Bestelle(w, 24.max(2 * welt.haushalte.len() as u16))));
             }
         }
     }
@@ -389,8 +389,15 @@ fn naechster(welt: &Welt) -> Rat {
             return Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: true, ..r };
         }
     }
+    // The last supper but one is the time to speak up, not the first without.
+    if hungrig == 0 && essen * 2 < welt.einwohner() as u32 {
+        if let Some(r) = essen_her(welt) {
+            let text = heute(welt, &["Bald gibt es zum Tischgebet keinen Tisch mehr, nur noch das Gebet. ", "Ich war im Vorratskeller. Die Maus hat mir was angeboten. ", "Ich hab das Essen gezählt. Es ging schnell. "]);
+            return Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: essen * 4 < welt.einwohner() as u32, ..r };
+        }
+    }
     if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
-        if let Some(r) = abhilfe(welt, Ware::Brennholz, 0, 0).or_else(|| winterholz(welt)) {
+        if let Some(r) = abhilfe(welt, Ware::Brennholz, 2 * ganz as u16, 0).or_else(|| winterholz(welt)) {
             return Rat { text: dazu(&heute(welt, &["Es friert, und zwar drinnen. ", "Mir ist heut Nacht der Bart ans Kissen gefroren. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]), &r), warum: ("grund", "kalt".into()), eilt: true, ..r };
         }
     }

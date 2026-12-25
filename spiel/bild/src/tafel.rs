@@ -3191,12 +3191,13 @@ impl Werk {
     fn leihzeile(&self, welt: &Welt, h: &regeln::markt::Haendler) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
         if welt.leiht(h) {
-            let mut b = self.wortknopf(&format!("{} Korn leihen", regeln::markt::LEIHE.0), 0., Wunsch::Tu(Befehl::Leihen(h.id)));
+            let (n, dann) = welt.leihe(h);
+            let mut b = self.wortknopf(&format!("{n} Kohl leihen"), 0., Wunsch::Tu(Befehl::Leihen(h.id)));
             b.set_tooltip_text("Einmal je Winter, wenn das Essen knapp wird");
             z.add_child(&b);
-            z.add_child(&self.text(&format!("Am Jahrmarkt will er {} zurück.", regeln::markt::LEIHE.1), 18, false));
+            z.add_child(&self.text(&format!("Am Jahrmarkt will er {dann} zurück."), 18, false));
         } else {
-            z.add_child(&self.posten(Ware::Korn, welt.schuld, 34., false));
+            z.add_child(&self.posten(welt.schuldware, welt.schuld, 34., false));
             z.add_child(&self.text("bekommt er noch am Jahrmarkt.", 18, false));
         }
         z

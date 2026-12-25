@@ -220,18 +220,19 @@ fn korn_auf_pump() {
     let id = w.haendler.iter().find(|h| w.leiht(h)).unwrap().id;
     assert!(w.befehl(Befehl::Leihen(id)).is_ok());
     assert!(w.befehl(Befehl::Leihen(id)).is_err(), "once a winter");
-    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Korn).map(|d| d.menge).sum::<u16>(), 10, "the sacks lie beside his wagon");
-    assert_eq!(w.schuld, 12);
+    let n = 10.max(3 * w.haushalte.len() as u16);
+    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Kohl).map(|d| d.menge).sum::<u16>(), n, "the cabbages lie beside his wagon");
+    assert_eq!(w.schuld, (n * 6).div_ceil(5));
     w.bilanz().unwrap();
-    w.bauten[0].lager[Ware::Korn] += 30;
+    w.bauten[0].lager[Ware::Kohl] += 60;
     w.bauten[0].lager[Ware::Brennholz] += 60;
-    w.buch.rein[Ware::Korn as usize] += 30;
+    w.buch.rein[Ware::Kohl as usize] += 60;
     w.buch.rein[Ware::Brennholz as usize] += 60;
     w.zeit = (27. * TAG + 0.28 * TAG) as f64;
     while w.tag() < 28 && w.schuld > 0 {
         w.schritt();
     }
-    assert_eq!(w.schuld, 0, "he did not get his corn back");
+    assert_eq!(w.schuld, 0, "he did not get his cabbage back");
     w.bilanz().unwrap();
 }
 /// A purchase goes through as a whole or not at all, and people carry it.

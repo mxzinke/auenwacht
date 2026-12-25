@@ -132,7 +132,7 @@ impl Stand {
         let schuldet = x.gast == regeln::markt::Gast::Kornhaendler && welt.schuld > 0;
         self.leihe.ort.set_visible(leiht || schuldet);
         if leiht || schuldet {
-            self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
+            self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld, welt.leihe(x)).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
         }
         let am_bau = |g: Ware| welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss).map(|b| b.fehlt(g)).sum::<u16>();
         let mut soll = vec![(SCHILD, 0)];
