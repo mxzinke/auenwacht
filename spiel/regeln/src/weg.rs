@@ -1,8 +1,7 @@
 //! Finding the way: over grass, better over paths, never through walls or water.
 use crate::land::{Land, N};
 use crate::{Ort, abstand};
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::HashMap;
 
 /// What a step onto each field costs in tenths, 0 where nobody can walk.
 #[derive(Clone, Default)]
@@ -77,8 +76,8 @@ struct Eintrag {
 struct Tafel {
     // As long as sixteen bits can count, so no index needs a check.
     feld: Box<[Eintrag; N * N]>,
-    // Group equal A* scores. Within a group the lowest field still wins.
-    faecher: Vec<(u32, BinaryHeap<Reverse<u16>>)>,
+    // Group equal A* scores. Within a group the latest field goes first: it is the furthest on.
+    faecher: Vec<(u32, Vec<u16>)>,
     nr: u32,
     /// Where the last search looked.
     gesehen: Kacheln,
@@ -453,10 +452,10 @@ impl Karte {
         }
         faecher[wert].0 = nr;
         faecher[wert].1.clear();
-        faecher[wert].1.push(Reverse(start as u16));
+        faecher[wert].1.push(start as u16);
         while wert <= ende_fach {
             let (lauf_nr, fach) = &mut faecher[wert];
-            let Some(Reverse(f)) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
+            let Some(f) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
                 wert += 1;
                 continue;
             };
@@ -491,7 +490,7 @@ impl Karte {
                         *lauf_nr = nr;
                         fach.clear();
                     }
-                    fach.push(Reverse(h as u16));
+                    fach.push(h as u16);
                     wert = wert.min(k);
                     ende_fach = ende_fach.max(k);
                 }

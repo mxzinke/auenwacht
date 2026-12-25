@@ -36,6 +36,10 @@ struct Klotz {
 pub struct Dickicht {
     anfang: Vec<u32>,
     klotz: Vec<Klotz>,
+    /// For every field: does one see a bush or a trunk from it, and does one touch anything there?
+    nahe: Vec<u8>,
+    /// What it was made from.
+    stand: u64,
     /// Which bushes no yard and no wall has swallowed.
     frei: Vec<Busch>,
     /// Which of them have not been trodden down, when the map was last looked over.
@@ -65,6 +69,8 @@ const Z: usize = N / 4;
 /// So far one looks ahead for bushes and trunks.
 const REICH: f32 = 1.6 + LEIB;
 const LEIB: f32 = 0.2;
+const SICHT: u8 = 1;
+const TUCHFUEHLUNG: u8 = 2;
 
 impl Klotz {
     /// The way out of it and how far away it is, negative inside.
@@ -189,10 +195,10 @@ impl Land {
     }
     /// How much a walker towards `z`, who lies `d` off in the direction `hin`, steers round bushes and trunks. And whether anything is so near that `aussen` has to look.
     pub(crate) fn umrunden(&self, o: Ort, z: Ort, [x, y]: Ort, d: f32) -> (f32, bool) {
-        let (mut soll, mut nahe) = (0f32, false);
-        for k in self.umher(o, REICH) {
+        let feld = Land::feld(o).and_then(|f| self.dickicht.nahe.get(f)).copied().unwrap_or(0);
+        let mut soll = 0f32;
+        for k in self.umher(o, REICH).take_while(|_| feld & SICHT != 0) {
             let platz = k.weit + LEIB;
-            nahe |= nah(k.ort, o, platz + 0.45);
             let (a, b) = (k.ort[0] - o[0], k.ort[1] - o[1]);
             let (vor, quer) = (a * x + b * y, b * x - a * y);
             if vor > 0. && vor < d && quer.abs() < platz && matches!(k.was, Was::Busch(_) | Was::Baum(_)) && !nah(k.ort, z, platz) && self.steht(k) {
@@ -202,7 +208,7 @@ impl Land {
                 }
             }
         }
-        (soll, nahe)
+        (soll, feld & TUCHFUEHLUNG != 0)
     }
     /// The step from `von` to `p`, led along whatever it would go into. Whoever is in there already may leave, and whoever has to work in there gets there.
     /// `seite` keeps to the way round once chosen.
@@ -252,6 +258,14 @@ impl Welt {
     pub(crate) fn dickicht_neu(&mut self) {
         if self.land.buesche.is_empty() {
             self.land.buesche_neu();
+        }
+        // Mostly only a stall has moved.
+        let stand = self.bauten.iter().fold(self.land.baeume.len() as u64 * 31 + self.adern.len() as u64, |s, b| {
+            let b = [b.id as u64, b.art as u64, b.fertig() as u64 * 2 + (b.fortschritt > 0.07) as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64];
+            b.into_iter().fold(s, |s, x| (s ^ x).wrapping_mul(0x100000001b3))
+        });
+        if self.land.dickicht.stand == stand && !self.land.dickicht.anfang.is_empty() {
+            return;
         }
         let hoefe: Vec<(Ort, f32, Ort)> = self
             .bauten
@@ -313,6 +327,17 @@ impl Welt {
             let [x, z] = b.0.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
             felder.extend((z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * N + x)).filter(|&f| nah(Land::ort(f), b.0, r)).map(|f| (f as u32, i as u32)));
         }
-        self.land.dickicht = Dickicht { anfang, klotz, frei, steht: vec![], felder, beiwerk };
+        let mut nahe = vec![0u8; N * N];
+        for k in &alle {
+            let rund = matches!(k.was, Was::Busch(_) | Was::Baum(_));
+            // Half the diagonal of a field, and as far as one gets in a step.
+            let (nur, r) = (LEIB + 0.45 + 0.71, k.weit + if rund { REICH } else { LEIB + 0.45 } + 0.71);
+            let [x, z] = k.ort.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
+            for f in (z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * N + x)) {
+                let d = k.abstand(Land::ort(f)).1;
+                nahe[f] |= if rund && d < r - k.weit { SICHT } else { 0 } | if d < nur { TUCHFUEHLUNG } else { 0 };
+            }
+        }
+        self.land.dickicht = Dickicht { anfang, klotz, nahe, stand, frei, steht: vec![], felder, beiwerk };
     }
 }

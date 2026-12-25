@@ -265,8 +265,6 @@ pub(crate) struct Verkehr {
     orte: Vec<(Ort, usize)>,
     /// Too long for one place, and never many.
     zuege: Vec<usize>,
-    /// Who is around the walker whose turn it is.
-    nahe: std::cell::RefCell<Vec<usize>>,
 }
 fn streifen(z: f32) -> usize {
     ((z * 0.25 + 33.).max(0.) as usize).min(STREIFEN - 1)
@@ -589,7 +587,11 @@ pub(crate) struct Weg<'a> {
     pub nass: f32,
     /// The stage on the square and the way it faces.
     pub buehne: Option<(Ort, f32)>,
+    /// Who is around the walker whose turn it is, see `umsehen`.
+    pub nahe: ([u32; UMSTEHENDE], usize),
 }
+/// More do not fit around one.
+pub(crate) const UMSTEHENDE: usize = 40;
 /// Is there anybody at all to run into, and anything? Mostly not, and then nobody has to look twice.
 #[derive(Clone, Copy)]
 pub(crate) struct Nah {
@@ -610,18 +612,19 @@ impl Weg<'_> {
         if i < self.vor.len() { self.vor.get(i) } else { self.nach.get(i.checked_sub(self.vor.len() + 1)?) }
     }
     /// Looks once who is around `m`. The questions of this step then only go to them.
-    pub(crate) fn umsehen(&self, m: &Mensch) {
-        let mut nahe = self.verkehr.nahe.borrow_mut();
-        nahe.clear();
+    pub(crate) fn umsehen(&mut self, m: &Mensch) {
+        let (mut nahe, mut n) = ([0; UMSTEHENDE], 0);
         self.verkehr.nachbarn(m.ort, REICH, |i| {
-            if self.wer(i).is_some_and(|n| n.id != 0 && n.id != m.id && nah(n.ort, m.ort, if n.fuhre == Fuhre::Ochse { 12. } else { REICH + 0.4 })) {
-                nahe.push(i)
+            if n < UMSTEHENDE && i != self.vor.len() {
+                nahe[n] = i as u32;
+                n += 1;
             }
         });
+        self.nahe = (nahe, n);
     }
     #[inline]
-    fn umstehende(&self, mut f: impl FnMut(&Mensch)) {
-        self.verkehr.nahe.borrow().iter().filter_map(|&i| self.wer(i)).for_each(&mut f);
+    fn umstehende(&self, f: impl FnMut(&Mensch)) {
+        self.nahe.0[..self.nahe.1].iter().filter_map(|&i| self.wer(i as usize)).for_each(f);
     }
     /// A wagon ahead on the same road that has not left enough room yet.
     pub(crate) fn kolonne(&self, m: &Mensch) -> bool {
