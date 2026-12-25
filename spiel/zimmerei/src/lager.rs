@@ -205,7 +205,7 @@ pub fn pfaehle(w: &mut Werk) {
         let rinde = EICHE * w.los.zw(1.1, 1.6);
         w.rund(0.3 + 0.1 * k as f32, Balken, rinde, fuss, hals, r);
         // Fresh from the axe: the point is pale.
-        let n = if w.nah { 7 } else { 4 };
+        let n = if w.nah { 7 } else { 3 };
         let (a, b) = (vor.kreuz(X).eins(), vor.kreuz(vor.kreuz(X).eins()));
         let ring: Vec<V> = (0..n)
             .map(|i| {
@@ -221,8 +221,11 @@ pub fn pfaehle(w: &mut Werk) {
             w.kranz(0.35, Erde, BODEN * 0.5, V(x, 0., -0.44), &[(0.2, -0.05), (0.12, 0.05), (0., 0.08)], 7);
         }
     }
-    w.rund(0.9, Balken, EICHE * 1.3, V(-0.95, 0.5, -0.1), V(0.95, 0.56, -0.08), 0.042);
-    if w.nah {
+    let (von, bis) = (V(-0.95, 0.5, -0.1), V(0.95, 0.56, -0.08));
+    if !w.nah {
+        w.brett(0.9, EICHE * 1.3, von, bis, 0.07);
+    } else {
+        w.rund(0.9, Balken, EICHE * 1.3, von, bis, 0.042);
         for k in 0..5 {
             let x = (k as f32 - 2.) * 0.39;
             w.rund(0.95, Stroh, STROH * 0.7, V(x - 0.05, 0.53, -0.16), V(x + 0.06, 0.55, -0.02), 0.052);
@@ -232,23 +235,26 @@ pub fn pfaehle(w: &mut Werk) {
 /// An iron basket on three legs, the fire of whoever is on watch.
 pub fn korb(w: &mut Werk, bau: &mut Bau) {
     let eisen = METALL * 1.3;
+    let nah = w.nah;
+    // From afar a stick with four sides will do.
+    let stab = |w: &mut Werk, f: f32, s: Stoff, c: V, a: V, b: V, d: f32| if nah { w.rund(f, s, c, a, b, d) } else { w.balken(f, s, c, a, b, d * 1.7, d * 1.7) };
     let ort = |a: f32, r: f32, y: f32| kreis(a) * r + Y * y;
     for k in 0..3 {
         let a = k as f32 * std::f32::consts::TAU / 3.;
-        w.rund(0.3, Eisen, eisen, ort(a, 0.3, -0.05), ort(a, 0.1, 0.86), 0.016);
+        stab(w, 0.3, Eisen, eisen, ort(a, 0.3, -0.05), ort(a, 0.1, 0.86), 0.016);
     }
-    let n = if w.nah { 8 } else { 5 };
+    let n = if nah { 8 } else { 3 };
     for k in 0..n {
         let a = k as f32 * std::f32::consts::TAU / n as f32;
-        w.rund(0.6, Eisen, eisen, ort(a, 0.13, 0.76), ort(a, 0.23, 1.12), 0.011);
+        stab(w, 0.6, Eisen, eisen, ort(a, 0.13, 0.76), ort(a, 0.23, 1.12), 0.011);
     }
-    for (r, y) in [(0.14, 0.77), (0.19, 0.95), (0.232, 1.11)] {
-        w.kranz(0.7, Eisen, eisen, V(0., 0., 0.), &[(r - 0.004, y - 0.014), (r + 0.01, y), (r - 0.004, y + 0.014)], if w.nah { 14 } else { 7 });
+    for (r, y) in [(0.232, 1.11), (0.19, 0.95), (0.14, 0.77)].into_iter().take(if nah { 3 } else { 1 }) {
+        w.kranz(0.7, Eisen, eisen, V(0., 0., 0.), &[(r - 0.004, y - 0.014), (r + 0.01, y), (r - 0.004, y + 0.014)], if nah { 14 } else { 5 });
     }
-    w.kranz(0.8, Erde, V(0.06, 0.035, 0.03), V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], 8);
-    for k in 0..5 {
+    w.kranz(0.8, Erde, V(0.06, 0.035, 0.03), V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], if nah { 8 } else { 5 });
+    for k in 0..if nah { 5 } else { 3 } {
         let a = k as f32 * 2.4;
-        w.rund(0.9, Balken, EICHE * 0.5, ort(a, 0.15, 0.86), ort(a + 2.7, 0.13, 1.16), 0.03);
+        stab(w, 0.9, Balken, EICHE * 0.5, ort(a, 0.15, 0.86), ort(a + 2.7, 0.13, 1.16), 0.03);
     }
     bau.lichter.push([0., 1.35, 0.]);
 }
