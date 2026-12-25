@@ -233,7 +233,10 @@ impl Welt {
                     return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
                 }
             }
-            Befehl::Wache(ids, ort) => self.wache_senden(&ids, ort),
+            Befehl::Wache(ids, ort) => {
+                let ort = ort.map(|o| self.postenplatz(o)).transpose()?;
+                self.wache_senden(&ids, ort);
+            }
             Befehl::Greif(ids, ziel) => {
                 if !self.greife_an(&ids, ziel) {
                     return Err(Nein::Gesperrt);

@@ -695,6 +695,11 @@ const BLATTBREITE: f32 = 920.;
 const ROLLBALKEN: f32 = 22.;
 /// Between the slips on a sheet.
 const BOGENLUFT: i32 = 12;
+/// Before the price on a tile of the market: what goes, or why nothing does. Below, every button keeps its place.
+fn halt_oben<T: Inherits<Node>>(o: &mut Gd<HBoxContainer>, was: &Gd<T>) {
+    o.add_child(was);
+    o.move_child(was, 4);
+}
 /// Room for a face with its name, and how many of them stand side by side.
 fn kopfbreite() -> f32 {
     ((BLATTBREITE - ROLLBALKEN + 6.) / kopfspalten() as f32 - 6.).floor()
@@ -702,9 +707,11 @@ fn kopfbreite() -> f32 {
 fn kopfspalten() -> i32 {
     ((BLATTBREITE - ROLLBALKEN + 6.) / (94. * SCHRIFT.get() + 6.)) as i32
 }
-/// Inside of a tile on the market: five beside each other after the word before them.
-fn kachelbreite() -> f32 {
-    ((BLATTBREITE - ROLLBALKEN - 88. * SCHRIFT.get()) / 5. - 24.).min(136. * SCHRIFT.get()).floor()
+/// Between the tiles on the market.
+const KACHELLUFT: i32 = 8;
+/// A tile on the market, when so many stand beside each other. It keeps this width whatever is written on it.
+fn kachelbreite(je_reihe: i32) -> f32 {
+    ((BLATTBREITE - ROLLBALKEN - (KACHELLUFT * (je_reihe - 1)) as f32) / je_reihe as f32).floor()
 }
 /// The little map with its buttons at the right, and the build bar below: no sheet covers them.
 const ECKKARTE: f32 = 288.;
@@ -1166,6 +1173,11 @@ impl Tafel {
         let rechts = if wo.y > g.y - 290. { g.x - 330. } else { g.x - 8. };
         r.set_position(Vector2::new((wo.x + 18.).min(rechts - k.x), (wo.y - k.y - 6.).max(8.)));
         self.ruf = Some((r, 1.6 + was.chars().count() as f32 * 0.045));
+    }
+    /// Whether this spot is on the bar with the houses. Right after a click the buttons are new, and Godot does not know yet that the mouse is on one.
+    pub fn auf_leiste(&self, wo: Vector2) -> bool {
+        let k = &self.leiste.knoten;
+        k.get_child_count() > 0 && k.get_global_rect().contains_point(wo)
     }
     /// Price, reason or face right beside the mouse, as long as the hand is full.
     pub fn halte(&mut self, welt: &Welt, was: &Hand, wo: Vector2) {
@@ -1720,7 +1732,7 @@ impl Tafel {
             let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug;
             let knopf = |a: Art| {
                 let m = werkzeug(a);
-                let mut b = w.bauknopf(welt, a, px, an(a), Wunsch::Modus(if an(a) { Modus::Schau } else { m }));
+                let mut b = w.bauknopf(welt, a, px, an(a), Wunsch::Modus(m));
                 if a == neu && frisch {
                     leuchte(&mut b);
                 }
@@ -2846,7 +2858,7 @@ impl Werk {
     fn verlust(&self, welt: &Welt, id: u32, hell: bool) -> Gd<HBoxContainer> {
         let f = welt.abriss_folgen(id);
         let mut z = self.zeile(12);
-        for (n, ordner, name, was) in [(f.leute, "knopf", "leute", "So viele verlieren ihr Dach"), (f.haende, "lage", "keinehand", "So viele verlieren ihre Arbeit"), (f.anbauten, "knopf", "bau", "Das fällt mit")] {
+        for (n, ordner, name, was) in [(f.leute, "knopf", "leute", "So viele verlieren ihr Dach"), (f.haende, "lage", "keinehand", "So viele verlieren ihre Arbeit"), (f.anbauten, "knopf", "bauen", "Das fällt mit")] {
             if n > 0 {
                 let mut k = self.zeile(3);
                 k.add_child(&self.bild(bild(ordner, name), 30., was));
@@ -3842,8 +3854,9 @@ impl Werk {
         z
     }
     /// The one tile for every trade: above the good, how much there is and its price, below what one can do about it.
-    fn handelskachel(&self, oben: &Gd<HBoxContainer>, unten: &mut Gd<HBoxContainer>, geht: bool) -> Gd<PanelContainer> {
+    fn handelskachel(&self, je_reihe: i32, oben: &Gd<HBoxContainer>, unten: &mut Gd<HBoxContainer>, geht: bool) -> Gd<PanelContainer> {
         let mut r = self.rahmen("sprechblase", 8.);
+        r.set_custom_minimum_size(Vector2::new(kachelbreite(je_reihe), 0.));
         let mut v = self.stapel(4);
         v.add_child(oben);
         unten.set_alignment(box_container::AlignmentMode::CENTER);
@@ -3865,7 +3878,7 @@ impl Werk {
             k.add_child(&b);
         }
         k.add_child(&self.wozu(w));
-        self.handelskachel(&self.angebot(w, n, welt.kaufpreis(h, w), &welt.preisgruende(h, w, true), "Preis je Stück", true), &mut k, n > 0)
+        self.handelskachel(5, &self.angebot(w, n, welt.kaufpreis(h, w), &welt.preisgruende(h, w, true), "Preis je Stück", true), &mut k, n > 0)
     }
     fn leihzeile(&self, welt: &Welt, h: &regeln::markt::Haendler) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
@@ -3915,7 +3928,7 @@ impl Werk {
                     Bleibt::Hunger => ("grund", "hunger", "Halt! Hier knurren Mägen. Essen bleibt da, bis alle satt sind.".into()),
                     Bleibt::Frost => ("grund", "kalt", "Halt! Hier klappern Zähne. Brennholz bleibt da, bis alle warm sind.".into()),
                 };
-                k.add_child(&self.bild(bild(ordner, name), 28., &satz));
+                halt_oben(&mut o, &self.bild(bild(ordner, name), 24., &satz));
             } else {
                 // What goes on the wagon, dark when nothing does.
                 let mut z = self.zeile(2);
@@ -3925,7 +3938,7 @@ impl Werk {
                     z.set_modulate(Color::from_rgba(1., 1., 1., 0.45));
                 }
                 self.sag(&z.clone().upcast(), &if mager { format!("Er zahlt weniger, als es wert ist. {} bleiben da.", w.name()) } else { format!("{geht} dürfen weg, solange er gut zahlt") });
-                k.add_child(&z);
+                halt_oben(&mut o, &z);
             }
         } else {
             let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min((da / 2) as u16))));
@@ -3947,18 +3960,22 @@ impl Werk {
             }
             k.add_child(&b);
         }
-        let mut r = self.handelskachel(&o, &mut k, h.is_none() || !mager);
+        let mut r = self.handelskachel(if SCHRIFT.get() > 1.1 { 3 } else { 4 }, &o, &mut k, h.is_none() || !mager);
         if kerbe.is_some() && geht > 0 && !mager {
             r.add_theme_stylebox_override("panel", &kasten("knopf_hell", 16.));
         }
         r
     }
-    /// The word before a row of tiles.
-    fn schild(&self, wort: &str) -> Gd<Label> {
-        let breit = 88. * SCHRIFT.get();
-        let mut l = self.passend(self.text(wort, 18, false), breit);
-        l.set_custom_minimum_size(Vector2::new(breit, 0.));
-        l
+    /// Tiles beside each other, as many as fit, under the word for them.
+    fn kachelreihe(&self, wort: &str) -> (Gd<VBoxContainer>, Gd<HFlowContainer>) {
+        let mut v = self.stapel(2);
+        v.add_child(&self.text(wort, 18, false));
+        let mut k = HFlowContainer::new_alloc();
+        k.add_theme_constant_override("h_separation", KACHELLUFT);
+        k.add_theme_constant_override("v_separation", KACHELLUFT);
+        k.set_mouse_filter(MouseFilter::IGNORE);
+        v.add_child(&k);
+        (v, k)
     }
     /// A dealer who is still on his way: face, day, and what he likes to buy.
     fn gastkopf(&self, welt: &Welt, g: regeln::markt::Gast, tage: u32) -> Gd<HBoxContainer> {
@@ -4009,7 +4026,7 @@ impl Werk {
         k.add_child(&l);
         k.add_child(&self.klein("+", setze(da + 1)));
         k.add_child(&self.wozu(w));
-        self.handelskachel(&o, &mut k, true)
+        self.handelskachel(5, &o, &mut k, true)
     }
     /// A small sign of what a good is used for; the words behind it say more.
     fn wozu(&self, w: Ware) -> Gd<TextureRect> {
@@ -4021,7 +4038,6 @@ impl Werk {
     /// How much there is of a good and what one load costs.
     fn angebot(&self, w: Ware, n: u16, preis: i32, gruende: &[(regeln::markt::Preisgrund, i32)], sonst: &str, kauf: bool) -> Gd<HBoxContainer> {
         let mut z = self.posten(w, n, 38., false);
-        z.set_custom_minimum_size(Vector2::new(kachelbreite(), 0.));
         z.add_child(&self.luft());
         if preis > 0 {
             // Green is good for us, red is not; the reason stands under the mouse.
@@ -4226,6 +4242,15 @@ impl Werk {
         let mut n = self.passend(self.text(vorname, 16, false), breit);
         n.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         n.set_custom_minimum_size(Vector2::new(breit, 0.));
+        // The name belongs to the face and answers like it.
+        n.set_mouse_filter(MouseFilter::STOP);
+        n.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
+        let (post, id) = (self.post.clone(), m.id);
+        n.signals().gui_input().connect(move |e| {
+            if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT) {
+                post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(id)));
+            }
+        });
         k.add_child(&n);
         k
     }

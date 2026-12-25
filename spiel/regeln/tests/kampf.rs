@@ -388,3 +388,33 @@ fn sie_kommen_ein_zweites_mal() {
     println!("zweite Welle in {n} von 6 Nächten");
     assert!(n >= 2, "nur {n}");
 }
+
+/// Sent into the lake, the guards stand on its shore. In the middle of nowhere the order is refused, and an old post in the water moves.
+#[test]
+fn keine_wache_steht_im_see() {
+    let (mut ufer, mut abgelehnt) = (0, 0);
+    for saat in 0..6 {
+        let (mut w, _) = dorf(saat, 3, 12.);
+        let ids: Vec<u32> = w.dorf().filter(|m| w.ist_wache(m)).map(|m| m.id).collect();
+        let nass = (0..14400).map(|k| [(k % 120) as f32 * 2. - 119., (k / 120) as f32 * 2. - 119.]).filter(|&o| w.land.y(o) < -0.3 && !w.karte_frei(o));
+        let mut nass: Vec<Ort> = nass.collect();
+        nass.sort_by(|a, b| abstand(*a, [0., 0.]).total_cmp(&abstand(*b, [0., 0.])));
+        let Some(see) = nass.iter().copied().find(|&o| w.postenplatz(o).is_ok_and(|p| abstand(p, o) > 3.)) else { continue };
+        w.befehl(Befehl::Wache(ids.clone(), Some(see))).unwrap();
+        let post = w.wer(ids[0]).unwrap().posten.unwrap();
+        assert!(w.karte_frei(post), "Saat {saat}: der Posten liegt im Wasser");
+        // The same out of a save from before.
+        w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| m.posten = Some(see));
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        assert_eq!(w.wer(ids[0]).unwrap().posten, Some(post), "Saat {saat}");
+        laufe(&mut w, 150.);
+        assert!(ids.iter().filter_map(|&i| w.wer(i)).all(|m| abstand(m.ort, post) < 10.), "Saat {saat}: nicht alle am Ufer");
+        ufer += 1;
+        if let Some(&weit) = nass.iter().find(|&&o| w.postenplatz(o).is_err()) {
+            assert!(w.befehl(Befehl::Wache(ids.clone(), Some(weit))).is_err());
+            assert_eq!(w.wer(ids[0]).unwrap().posten, Some(post), "Saat {saat}: abgelehnt und doch gegangen");
+            abgelehnt += 1;
+        }
+    }
+    assert!(ufer > 1, "{ufer} Ufer, {abgelehnt} abgelehnt");
+}
