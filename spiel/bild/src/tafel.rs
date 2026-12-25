@@ -81,6 +81,8 @@ pub enum Wunsch {
     ZugFertig,
     /// Down with all of the wall, or with what is only staked out.
     MauerWeg,
+    /// To the hole in the ring, with the line for a new piece in hand.
+    Luecke,
     Wahl(Wahl),
     Blatt(Option<Blatt>),
     Tempo(f32),
@@ -2521,7 +2523,7 @@ impl Werk {
             z.add_child(&self.bild(bild("lage", "bau"), 32., "Stück für Stück, vom Tor aus"));
             z.add_child(&self.text(&format!("{steht}/{alle}"), 18, false));
         } else {
-            z.add_child(&self.bild(bild("grund", "unbewacht"), 34., "Wer sucht, findet den Weg außen herum. Zieh den Ring zu!"));
+            z.add_child(&self.knopf(bild("grund", "unbewacht"), 42., false, "Wer sucht, findet das Loch. Klick zeigt es dir. Dann zieh den Ring zu!", Wunsch::Luecke));
             z.add_child(&self.text("Noch offen", 18, false));
         }
         r.add_child(&z);

@@ -1372,6 +1372,15 @@ impl Spiel {
                     laut = "leaf";
                 }
                 Wunsch::Tempo(v) => self.tempo = v,
+                Wunsch::Luecke => {
+                    if let (Some(o), Some(t)) = (self.welt.luecke(), &mut self.teile) {
+                        t.kamera.springe(o[0], o[1]);
+                        t.kamera.soll.weit = t.kamera.soll.weit.clamp(26., 44.);
+                        t.kamera.soll.neig = t.kamera.soll.neig.max(0.85);
+                    }
+                    self.post.borrow_mut().push(Wunsch::Modus(Modus::Zug));
+                    continue;
+                }
                 Wunsch::Schwenk(o) => {
                     if let Some(t) = &mut self.teile {
                         t.kamera.springe(o[0], o[1]);
