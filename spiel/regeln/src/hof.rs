@@ -40,7 +40,7 @@ impl Zeug {
             Heuhaufen => [1.8, 1.8],
             Laterne => [0.5, 0.5],
             Wegweiser => [0.6, 0.6],
-            Kapellchen => [2.5, 2.5],
+            Kapellchen => [3.5, 4.9],
             Strohmann => [0.7, 0.6],
         }
     }
@@ -113,12 +113,14 @@ impl Welt {
     }
     /// Is there room for the garden on the side the house has it?
     pub(crate) fn garten_passt(&self, b: &Bau) -> bool {
-        [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.), (0.5, 0.), (-0.5, 0.)].into_iter().all(|(x, z)| {
+        (0..35).map(|k| ((k % 5) as f32 / 4. - 0.5, (k / 5) as f32 / 6. - 0.5)).all(|(x, z)| {
             let p = b.garten([x, z]);
             Land::feld(p).is_some()
                 && self.land.y(p) > 0.25
                 && !self.land.ist_fels(p)
                 && self.land.fest(p) == 0
+                && !self.land.im_bach(p)
+                && !self.an_der_kapelle(p, 0.8)
                 && abstand(p, PLATZ) > 4.
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
@@ -199,7 +201,6 @@ impl Welt {
                     let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];
                     v.push(Stueck { was: Bank, ort: o, dreh: w + std::f32::consts::PI });
                 }
-                v.push(Stueck { was: Kapellchen, ort: b.welt([-6.5, -21.5]), dreh: b.dreh - QUER });
                 let o = [-34., 74.];
                 v.push(Stueck { was: Wegweiser, ort: [o[0] + 2.4, o[1] - 1.], dreh: 0.5 });
             }
@@ -216,7 +217,12 @@ impl Welt {
             // Round the well there is room to stand.
             && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
             && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
+            && !self.an_der_kapelle(s.ort, 0.6)
             && nahe.all(|h| {
+                // Where a field has its fence the garden needs none.
+                if matches!(s.was, Flechtzaun | Lattenzaun) && matches!(h.art, Acker | Weide) && h.fertig() && h.zaun_daneben(s) {
+                    return false;
+                }
                 if h.id != b.id && s.was == Strohmann && h.art != Weg && h.drin(s.ort, 2.6) {
                     return false;
                 }
@@ -239,7 +245,10 @@ impl Welt {
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
         let mut puppe = false;
-        v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)));
+        if b.art == Burg {
+            v.extend(self.kapelle());
+        }
+        v.retain(|s| s.was == Kapellchen || self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)));
         // The hens' ladder leads into the open, not through a fence or against a wall: the coop turns until it does.
         for s in v.iter_mut().filter(|s| s.was == Huehnerstall) {
             let frei = |s: &Stueck| {
@@ -323,11 +332,25 @@ impl Welt {
     }
     /// Would a new house stand in a garden, on the square or on a yard?
     pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> bool {
-        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || nahe.iter().any(|b| b.im_garten(p, 0.3))
+        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || self.an_der_kapelle(p, 0.9) || nahe.iter().any(|b| b.im_garten(p, 0.3))
     }
 }
 
 impl Bau {
+    /// Does the fence of this field already run where that stretch would stand, or that stretch end in it?
+    fn zaun_daneben(&self, s: &Stueck) -> bool {
+        let m = self.mass();
+        if abstand(self.ort, s.ort) > m[0].hypot(m[1]) / 2. + 3. {
+            return false;
+        }
+        let enden = [-1., 1.].map(|q| s.welt([q, 0.]));
+        enden.iter().any(|&p| self.drin(p, 0.12))
+            || self.feldzaun()[..5].iter().any(|&(o, dreh, [l, _])| {
+                let (si, c) = dreh.sin_cos();
+                let d = [s.ort[0] - o[0], s.ort[1] - o[1]];
+                (s.dreh - dreh).sin().abs() < 0.35 && (d[0] * si + d[1] * c).abs() < 1.15 && (d[0] * c - d[1] * si).abs() < l / 2. + 0.3
+            })
+    }
     /// The two missing panels in the front fence form the gate.
     pub(crate) fn feldzaun(&self) -> [(Ort, f32, Ort); 7] {
         let [w, t] = self.art.plan().mass.map(|x| x * 0.5 - 0.078);

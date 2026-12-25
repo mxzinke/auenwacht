@@ -413,6 +413,7 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Gesperrt => &["Das geht noch nicht", "Dafür ist es zu früh"],
         Nein::Taler => &["Dafür reichen die Taler nicht", "Der Beutel sagt nein", "Zu teuer für uns"],
         Nein::Ausverkauft => &["So viel hat er nicht dabei", "Der Wagen ist leer"],
+        Nein::Mauer => &["Durch die Mauer geht es nur am Tor", "Da steht die Mauer. Setz erst ein Tor", "Wege enden an der Mauer. Köpfe auch"],
         Nein::Luecke => &["Da bleibt eine Lücke", "An einer Stelle ging es nicht"],
     };
     fassung(VERSUCH.get(), w)
