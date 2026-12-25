@@ -214,7 +214,7 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., probe("sg", 0.87), probe("sb", 0.64)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.855), probe("sb", 0.60)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
@@ -254,7 +254,7 @@ impl Licht {
         }
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        luft.set_tonemap_exposure(probe("bel", 1.15).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
+        luft.set_tonemap_exposure(probe("bel", 1.06).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
         luft.set_ssao_intensity(probe("ssao", 2.2));
         luft.set_glow_intensity(probe("gi", 0.5));
         luft.set_glow_bloom(probe("gl", 0.18));
@@ -298,8 +298,8 @@ fn tonung(g: &mut Gd<godot::classes::Gradient>, tag: f32) {
         c([0., 0.002, 0.012], [0.03, 0.034, 0.052]),
         c([0.125, 0.127, 0.145], [0.208, 0.208, 0.222]),
         c([0.460, 0.443, 0.411], [0.525, 0.505, 0.472]),
-        c([0.832, 0.802, 0.734], [0.838, 0.808, 0.738]),
-        c([1., 0.978, 0.93], [1., 0.985, 0.94]),
+        c([0.822, 0.788, 0.715], [0.838, 0.808, 0.738]),
+        c([0.99, 0.963, 0.908], [1., 0.985, 0.94]),
     ]));
 }
 
