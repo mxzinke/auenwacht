@@ -489,9 +489,15 @@ impl Werk {
     /// A whole row of pictures and words as one button.
     fn zeilenknopf(&self, z: &mut Gd<HBoxContainer>, breit: f32, w: Wunsch) -> Gd<Button> {
         let mut b = self.wortknopf("", breit, w);
-        let g = z.get_combined_minimum_size();
-        b.set_custom_minimum_size(Vector2::new(breit.max(g.x + 32.), g.y + 14.));
         b.add_child(&*z);
+        // The letters only know their size once they hang in the picture.
+        let passt = move |b: &mut Gd<Button>, z: &Gd<HBoxContainer>| {
+            let g = z.get_combined_minimum_size();
+            b.set_custom_minimum_size(Vector2::new(breit.max(g.x + 32.), g.y + 14.));
+        };
+        passt(&mut b, z);
+        let (mut knopf, zeile) = (b.clone(), z.clone());
+        z.signals().minimum_size_changed().connect(move || passt(&mut knopf, &zeile));
         z.set_anchors_and_offsets_preset_ex(LayoutPreset::FULL_RECT).margin(7).done();
         z.set_offset(Side::LEFT, 16.);
         z.set_offset(Side::RIGHT, -16.);
@@ -2035,7 +2041,11 @@ impl Tafel {
                 Blatt::Laden => w.staende().upcast(),
                 Blatt::Tal => w.taeler(s.saat).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
-                Blatt::Namen => w.namen().upcast(),
+                Blatt::Namen => {
+                    let (l, v) = w.namen();
+                    *rolle = Some((l.clone(), v));
+                    l.upcast()
+                }
                 Blatt::Titel => w.titelblatt().upcast(),
                 Blatt::Ende => w.ende(welt).upcast(),
             };
@@ -3831,7 +3841,7 @@ impl Werk {
             z.add_child(&self.luft());
             z.add_child(&self.text(&k.wann, 17, true));
             stumm(&z.clone().upcast());
-            v.add_child(&self.zeilenknopf(&mut z, 620., Wunsch::Laden(i)));
+            v.add_child(&self.zeilenknopf(&mut z, BLATTBREITE, Wunsch::Laden(i)));
         }
         v
     }
@@ -3903,12 +3913,11 @@ impl Werk {
         v
     }
     /// Who made it, and under which licence.
-    fn namen(&self) -> Gd<ScrollContainer> {
+    fn namen(&self) -> (Gd<ScrollContainer>, Gd<Control>) {
         let mut rolle = ScrollContainer::new_alloc();
-        rolle.set_custom_minimum_size(Vector2::new(660., 520.));
         rolle.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
         let mut v = self.stapel(18);
-        v.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        v.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
         let godot = Engine::singleton().get_license_text().to_string();
         let lies = |n: &str| {
             godot::tools::GFile::open(&format!("res://lizenzen/{n}.txt"), file_access::ModeFlags::READ)
@@ -3929,11 +3938,11 @@ impl Werk {
             v.add_child(&self.titel(t, 26, false));
             // One label per paragraph block keeps long texts quick.
             for stueck in text.split("\n\n") {
-                v.add_child(&self.satz(stueck.trim(), 15, 620.));
+                v.add_child(&self.satz(stueck.trim(), 15, (BLATTBREITE - ROLLBALKEN - 20.) / SCHRIFT.get()));
             }
         }
         rolle.add_child(&v);
-        rolle
+        (rolle, v.upcast())
     }
     fn titelblatt(&self) -> Gd<VBoxContainer> {
         let mut v = self.stapel(12);
