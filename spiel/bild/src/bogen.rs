@@ -109,7 +109,7 @@ impl Stand {
     fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
         self.kopf.richte(&[(0, stempel(|h| (welt.tag(), tage, welt.bestellsumme(g), welt.bestellsumme(g) > welt.taler).hash(h)))], noch, |_| w.gastkopf(welt, g, tage).upcast());
         let mut soll = vec![];
-        soll.extend(g.bringt().iter().filter(|x| gefragt(welt, x.0)).map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))));
+        soll.extend(g.bringt().iter().filter(|x| gefragt(welt, x.0) && welt.bestellt_bei(g, x.0)).map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))));
         self.kauf.richte(&soll, noch, |x| w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast());
         self.leihe.ort.set_visible(false);
         // What he likes to buy, and how much of it stays here: settled the evening before.
