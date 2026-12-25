@@ -190,7 +190,11 @@ impl Welt {
                 continue;
             }
             let id = self.haushalte[i].id;
-            if stunde >= 23 {
+            if stunde >= 23 && self.regal_voll(id) && !self.jemand_daheim(id) {
+                // All of them still out: tonight the pot stays cold, and what is on the shelf stays there.
+                self.haushalte[i].gegessen = self.tag() + 1;
+                self.abend_vorbei(i);
+            } else if stunde >= 23 {
                 self.tisch(i);
             } else if self.regal_voll(id) {
                 if self.jemand_daheim(id) {
@@ -255,6 +259,11 @@ impl Welt {
             // Whoever comes home from the feast to an empty pot once is not in need yet.
             self.geschichte.not_im_winter |= winter && h.hunger > 1.;
         }
+        self.abend_vorbei(i);
+    }
+    /// What fades from one evening to the next.
+    fn abend_vorbei(&mut self, i: usize) {
+        let h = &mut self.haushalte[i];
         h.bier = (h.bier - 0.3).max(-1.);
         h.trauer = (h.trauer - 0.25).max(0.);
         h.versprechen *= 0.75;
