@@ -1,5 +1,5 @@
 //! What the hunt with thrown orders has found (tests/hilfe/jagd.rs), each fault as small as it gets.
-use regeln::{abbruch::BEDENKZEIT, leute::{Rolle, Tun}, welt::Stelle, *};
+use regeln::{abbruch::BEDENKZEIT, leute::{self, Haltung, Rolle, Tun}, welt::Stelle, *};
 
 fn lauf(w: &mut Welt, sekunden: f64) {
     let bis = w.zeit + sekunden;
@@ -612,4 +612,27 @@ fn nur_wer_hier_wohnt_bekommt_arbeit() {
     let wer = m.id;
     assert!(w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(haus) }).is_err());
     assert_eq!(w.haende(haus), 0);
+}
+
+/// Seventeen people with a trunk each before one store: with a house right opposite only the door was left, and they shut each other out all night long.
+#[test]
+fn vor_dem_lager_warten_nicht_alle_aufeinander() {
+    let mut w = morgens(8.);
+    let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap();
+    let (haus, tuer, vorn) = (lager.id, lager.tuer(), lager.dreh);
+    let alle: Vec<u32> = w.dorf().filter(|m| m.id != 0 && m.tauglich()).map(|m| m.id).collect();
+    let gegenueber = lager.welt([0., 11.1]);
+    let gasse: Vec<Ort> = (0..40).map(|k| lager.welt([if k % 2 == 0 { 1. } else { -1. } * (0.6 + 0.45 * k as f32), 5.8])).collect();
+    w.stelle_hin(Art::Wohnhaus, gegenueber, vorn);
+    w.schritt();
+    for (k, id) in alle.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
+        (m.ort, m.drin, m.traegt) = (gasse[k], None, Some((Ware::Stamm, 1)));
+        m.pfad.clear();
+        m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 1.8, leute::Wirkung::Gib(Stelle::Bau(haus), Ware::Stamm, 1))].into();
+        w.buch.rein[Ware::Stamm as usize] += 1;
+    }
+    lauf(&mut w, 300.);
+    let steht: Vec<_> = alle.iter().filter_map(|&id| w.wer(id)).filter(|m| m.traegt == Some((Ware::Stamm, 1)) && abstand(m.ort, tuer) < 9.).map(|m| (&m.name, m.ort)).collect();
+    assert!(steht.is_empty(), "{steht:?}");
 }

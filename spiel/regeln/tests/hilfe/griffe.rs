@@ -64,12 +64,13 @@ pub struct Griffe {
     alt: Bild,
     rein: [i64; WAREN],
     banden: usize,
+    feier: bool,
     /// What the robbers have by their fire; when they are gone it lies there in the grass.
     hort: usize,
 }
 impl Griffe {
     pub fn neu(w: &Welt) -> Self {
-        Self { alt: bild(w), rein: w.buch.rein, banden: w.banden.len(), hort: hort(w) }
+        Self { alt: bild(w), rein: w.buch.rein, banden: w.banden.len(), feier: w.feier.is_some(), hort: hort(w) }
     }
     /// After every step: what has moved without a hand.
     pub fn schritt(&mut self, w: &Welt) -> Vec<String> {
@@ -78,7 +79,8 @@ impl Griffe {
         let mut alle = vec![];
         let uhr = || format!("Tag {} {:.1} h", w.tag(), w.stunde());
         // After a fight a shaft is split, and the barrel for the evening is tapped.
-        let vorbei = |g: Ware| w.banden.len() < self.banden && matches!(g, Ware::Waffen | Ware::Bier);
+        let sieg = w.feier.is_some() && !self.feier;
+        let vorbei = |g: Ware| w.banden.len() < self.banden && matches!(g, Ware::Waffen | Ware::Bier) || sieg && g == Ware::Bier;
         let art = |i: Option<u32>| i.and_then(|i| w.bau(i)).map_or("", |b| b.art.name());
         for (id, n) in &neu {
             let leer = (n.0, [0; WAREN], n.2);
@@ -119,7 +121,7 @@ impl Griffe {
                 alle.push(format!("{}: {id:?} ist fort samt {:?}", uhr(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
             }
         }
-        (self.alt, self.rein, self.banden, self.hort) = (neu, w.buch.rein, w.banden.len(), hort(w));
+        (self.alt, self.rein, self.banden, self.feier, self.hort) = (neu, w.buch.rein, w.banden.len(), w.feier.is_some(), hort(w));
         alle
     }
 }

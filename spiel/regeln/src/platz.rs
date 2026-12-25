@@ -166,8 +166,10 @@ impl Welt {
         let vorn = b.mass()[1] / 2.;
         let platz = |x: f32| [b.welt([x, vorn + 3.2]), b.welt([x, vorn + 1.2])];
         let steht = |o: Ort| self.karte.frei(o);
-        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| platz(x).into_iter().all(steht)).collect();
-        if offen.is_empty() {
+        // Seen from the door: a place in the nook behind a neighbour's corner is once round all the houses.
+        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| platz(x).into_iter().all(steht) && self.karte.sieht(b.tuer(), platz(x)[1])).collect();
+        // A house stands right opposite and only the door is left: the nearest one goes, or they shut each other out until the morning.
+        if offen.is_empty() && !self.jemand_naeher(m, b) {
             return;
         }
         let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
@@ -196,6 +198,17 @@ impl Welt {
         if abstand(m.ort, hier) > 1.9 {
             m.plan.push_front(Tun::Geh(vor));
         }
+    }
+    /// Somebody else is nearer to this door, with something to do there or standing before it.
+    fn jemand_naeher(&self, m: &Mensch, b: &crate::bauen::Bau) -> bool {
+        let tuer = b.tuer();
+        let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
+        self.leute.iter().any(|x| {
+            x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && !x.fort && rang(x) < rang(m) && {
+                let will = (0..3).any(|k| self.ladung_am_lager(x.plan.iter().skip(k)).is_some_and(|a| a.id == b.id));
+                will && self.karte.sieht(x.ort, tuer) || !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, tuer, 0.72)
+            }
+        })
     }
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
