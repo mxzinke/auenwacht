@@ -4024,7 +4024,7 @@ impl Werk {
         alles.add_child(&v);
         // What only few need stays small in the corner.
         let mut messen = self.wortknopf("Leistung messen", 190., Wunsch::Messen);
-        messen.set_tooltip_text(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder. Version {}.", env!("CARGO_PKG_VERSION")));
+        messen.hinweis(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder. Version {}.", env!("CARGO_PKG_VERSION")));
         messen.set_modulate(Color::from_rgba(1., 1., 1., 0.75));
         let hoch = messen.get_combined_minimum_size().y;
         messen.set_position(gross - Vector2::new(190. + 22., hoch + 20.));
