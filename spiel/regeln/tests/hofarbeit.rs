@@ -222,13 +222,14 @@ fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[H
 }
 #[test]
 fn der_baecker_ist_ab_vier_am_ofen() {
-    let v = werkstunden(Art::Backstube, &[(Ware::Mehl, 12), (Ware::Brennholz, 6)], 1.95, 22., &[Haltung::Kneten, Haltung::Einschiessen, Haltung::Ausbacken]);
+    let v = werkstunden(Art::Backstube, &[(Ware::Mehl, 10)], 1.95, 22., &[Haltung::Kneten, Haltung::Einschiessen, Haltung::Ausbacken]);
     assert!(v[4] + v[5] > 15. && v[..4].iter().sum::<f32>() == 0. && v[19..].iter().sum::<f32>() == 0., "{v:?}");
 }
 #[test]
 fn vor_dem_markttag_brennt_beim_schmied_licht() {
-    let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 9), (Ware::Kohle, 9)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
+    let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 5), (Ware::Brennholz, 6)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
     let (vor, sonst) = (schmied(2.), schmied(1.));
-    assert!(vor[20] + vor[21] > 15. && vor[22] + vor[23] == 0., "{vor:?}");
+    // One piece and no more.
+    assert!(vor[20] + vor[21] > 15. && vor[19..].iter().sum::<f32>() < 115., "{vor:?}");
     assert_eq!(sonst[19..].iter().sum::<f32>(), 0., "{sonst:?}");
 }

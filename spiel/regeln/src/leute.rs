@@ -1825,7 +1825,9 @@ impl Welt {
         let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
         // In the afternoon somebody sees to the supper, whatever else there is to do.
         let leer = m.fuhre == Fuhre::Hand && (h >= 14. && self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt));
-        if (frei || not || leer || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
+        // Before dawn the oven comes first, the errands have time until it is light.
+        let ofen = baeckt && h < auf.max(5.6) && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.hindernis(b).is_none());
+        if (frei || not || leer || !self.arbeitszeit()) && !ofen && self.besorgung(m, &mut p) {
             return p;
         }
         if self.arbeitszeit() && !(baeckt && self.ausgebacken()) || h < 12. && h > morgens && !frei {

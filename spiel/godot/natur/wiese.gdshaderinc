@@ -23,7 +23,7 @@ vec3 wiesenton(vec2 p,vec4 g){
     c=mix(c,vec3(.132,.134,.042),herb*.50);
     // Within a few steps: clover, moss and dry places.
     c=mix(c,vec3(.034,.082,.024),smoothstep(.54,.70,d.x)*.62);
-    c=mix(c,vec3(.150,.134,.050),smoothstep(.56,.74,d.y)*(.62-.3*g.a));
+    c=mix(c,vec3(.150,.134,.050),smoothstep(.56,.74,d.y)*(.62-.3*g.a)*(1.-.65*g.g));
     c=mix(c,vec3(.098,.128,.036),g.a*.34);
     c=mix(c,vec3(.052,.104,.016),g.g*.42);
     float frueh=1.-smoothstep(.05,.21,jahresgang);

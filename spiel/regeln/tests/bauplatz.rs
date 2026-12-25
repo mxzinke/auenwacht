@@ -352,3 +352,16 @@ fn stege_halten_abstand() {
     }
     assert!(anzahl.iter().all(|n| *n > 0) && anzahl.iter().filter(|n| **n > 1).count() > 2, "Stege je Uferhaus: {anzahl:?}");
 }
+/// Nobody pitches a tent on a slope that he would roll down in his sleep.
+#[test]
+fn das_lager_steht_nicht_am_steilhang() {
+    for saat in 0..24 {
+        let w = Welt::neu(saat);
+        for l in w.land.gebiete.iter().filter_map(|g| g.lager) {
+            let y = (0..24).map(|k| (k as f32 * 0.262, 6.4)).map(|(a, r)| w.land.y([l[0] + r * a.sin(), l[1] + r * a.cos()]));
+            let (tief, hoch) = y.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+            println!("Tal {sait} {l:?} {:.1}", hoch - tief, sait = saat);
+            assert!(hoch - tief < 3.6, "Tal {saat}: Lager {l:?} fällt um {:.1} m", hoch - tief);
+        }
+    }
+}

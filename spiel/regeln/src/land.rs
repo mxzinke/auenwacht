@@ -371,18 +371,15 @@ impl Land {
     /// The nearest spot for a camp: tents, logs and fire on dry ground, not too steep to sit on.
     pub(crate) fn lagerplatz(&self, um: Ort) -> Ort {
         let g = self.gebiet(um);
-        let gut = |o: &Ort, weit: f32| {
+        let gut = |o: &Ort, weit: f32, hang: f32| {
             let kreis = |r: f32| (0..10).map(move |k| k as f32 * 0.628).map(move |a| [o[0] + r * a.sin(), o[1] + r * a.cos()]);
             let hoehen = kreis(weit).chain(kreis(2.4)).map(|p| self.y(p));
             let (tief, hoch) = hoehen.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
-            self.gebiet(*o) == g && tief > 0.6 && hoch - tief < 3.6 && !self.am_bach(*o, weit + 0.4) && !kreis(weit * 0.8).chain(kreis(2.)).any(|p| self.ist_fels(p))
+            self.gebiet(*o) == g && tief > 0.6 && hoch - tief < hang && !self.am_bach(*o, weit + 0.4) && !kreis(weit * 0.8).chain(kreis(2.)).any(|p| self.ist_fels(p))
         };
         let nah = |k: usize| [um[0] + 0.7 * (k as f32).sqrt() * (k as f32 * 2.399).sin(), um[1] + 0.7 * (k as f32).sqrt() * (k as f32 * 2.399).cos()];
-        // Where it is as good as anywhere they stay.
-        if !self.am_bach(um, 6.5) && self.y(um) > 0.6 {
-            return um;
-        }
-        [6.4, 5.2, 4.].into_iter().find_map(|weit| (0..1600).map(nah).find(|o| gut(o, weit))).unwrap_or(um)
+        // Rather a walk to level ground than a night with the feet downhill. Where it is good they stay.
+        [(6.4, 1.9), (6.4, 2.7), (5.2, 2.7), (4., 3.6)].into_iter().find_map(|(weit, hang)| (0..2600).map(nah).find(|o| gut(o, weit, hang))).unwrap_or(um)
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
     pub fn trampelpfad(&self, p: Ort) -> bool {

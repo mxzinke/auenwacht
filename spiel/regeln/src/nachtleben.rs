@@ -513,15 +513,15 @@ impl Welt {
         let Some(b) = bau.and_then(|a| self.bau(a)).cloned() else { return false };
         self.werktag(m, &b, p)
     }
-    /// What the bakers begin before the others they stop before the others.
+    /// What the bakers begin before the others they stop before the others, unless the shelves are half empty.
     pub(crate) fn ausgebacken(&self) -> bool {
         let (auf, ab) = self.sonne();
-        self.stunde() > ab.min(18.6) - 0.2 - (auf.max(5.6) - 1. - BACKZEIT)
+        self.bestand(Brot) * 2 >= self.ziel(Brot) && self.stunde() > ab.min(18.6) - 0.2 - (auf.max(5.6) - 1. - BACKZEIT)
     }
     /// On the eve of a market one smith does not put the hammer down after supper, as long as there is iron on the pile.
     pub(crate) fn spaetschicht(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(19.2..21.9).contains(&h) || !self.ist_markttag(self.tag() + 1) || !m.tagwerk.abend || self.alarm() {
+        if !(19.2..21.).contains(&h) || !self.ist_markttag(self.tag() + 1) || !m.tagwerk.abend || self.alarm() {
             return false;
         }
         let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Schmiede && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis).cloned() else { return false };

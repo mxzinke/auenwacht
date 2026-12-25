@@ -26,16 +26,23 @@ fn luecke(w: &Welt) -> Option<Befehl> {
     enden.retain(|e| alle.iter().filter(|x| abstand(**x, *e) < 0.3).count() == 1);
     let mut paare: Vec<(f32, Ort, Ort)> = enden.iter().enumerate().flat_map(|(i, a)| enden[i + 1..].iter().map(move |b| (abstand(*a, *b), *a, *b))).filter(|x| (2. ..40.).contains(&x.0)).collect();
     paare.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let enge = paare.first().copied();
     for (l, a, b) in paare {
         let quer = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
         for d in [0., 5., -5., 9., -9., 14., -14.] {
             let m = [(a[0] + b[0]) / 2. + quer[0] * d, (a[1] + b[1]) / 2. + quer[1] * d];
             let punkte = if d == 0. { vec![a, b] } else { vec![a, m, b] };
             let z = w.zug(&punkte, false, &[]);
-            if !z.stuecke.is_empty() && z.stuecke.iter().all(|s| s.nein.is_none()) {
+            if z.stuecke.iter().any(|s| !s.natur) && z.stuecke.iter().all(|s| s.nein.is_none()) {
                 return Some(Befehl::Zug { punkte, zu: false });
             }
         }
     }
-    None
+    // No way round: what stands in the gap has to go. It will find another place.
+    let (l, a, b) = enge.filter(|x| x.0 < 16.)?;
+    let im_weg = |o: Ort| {
+        let t = (((o[0] - a[0]) * (b[0] - a[0]) + (o[1] - a[1]) * (b[1] - a[1])) / (l * l)).clamp(0., 1.);
+        abstand(o, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) < 6.
+    };
+    w.bauten.iter().find(|x| x.fertig() && !x.abriss && !w.wird_abgerissen(x.id) && !x.art.wehr() && !x.art.burgteil() && !x.art.vorhaben() && x.art != Art::Weg && im_weg(x.ort)).map(|x| Befehl::Abriss(x.id))
 }

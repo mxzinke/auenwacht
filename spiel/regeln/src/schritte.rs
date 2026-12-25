@@ -341,8 +341,10 @@ impl Welt {
         let vorbei = self.zeit > v.bis;
         let da = |id: u32, weit: f32| self.wer(id).is_some_and(|m| m.drin.is_none() && abstand(m.ort, v.ort) < weit);
         let kommt = |id: u32| self.wer(id).is_some_and(|m| matches!(m.plan.front(), Some(Tun::Geh(o)) if abstand(*o, v.ort) < 3.2));
+        // No room any closer: whoever has stopped and does not come nearer listens from there.
+        let wartet = |id: u32| self.wer(id).is_some_and(|m| m.seit > 1. && matches!(m.plan.front(), Some(Tun::Tu(..))) && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))));
         match v.stand {
-            Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2)) && self.requisiten_da(v) => self.oeffentlich(),
+            Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2) || da(z, 6.) && wartet(z)) && self.requisiten_da(v) => self.oeffentlich(),
             // Who is already walking there still arrives, the village may have grown.
             Stand::Kommt if vorbei && self.zeit < v.bis + (TAG / 12.) as f64 && [Some(v.mensch), v.zweiter].into_iter().flatten().any(kommt) => {}
             Stand::Kommt if vorbei => self.ende(),
