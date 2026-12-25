@@ -219,11 +219,13 @@ pub(crate) struct Kurz {
     pub leute: usize,
     pub jahr: u32,
     pub wann: String,
+    /// Which valley. Two villages may bear the same name.
+    pub saat: Option<u64>,
 }
 /// Where a house in the hand would stand, and for which question that is the answer.
 type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt, blick: &str) -> String {
-    format!("{}\n{}\n{}\n{}\n{blick}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1)
+    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat)
 }
 pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     if !gibt_es(i) {
@@ -245,6 +247,7 @@ pub(crate) fn kurz(i: u32) -> Option<Kurz> {
         leute: z.next()?.parse().ok()?,
         jahr: z.next()?.parse().ok()?,
         wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
+        saat: z.nth(1).and_then(|s| s.parse().ok()),
     })
 }
 pub(crate) fn staende_stempel() -> u64 {
@@ -1239,7 +1242,7 @@ impl Spiel {
                 }
                 Wunsch::Speichern(i) => {
                     // Only the second click writes over another village.
-                    let fremd = kurz(i).filter(|k| k.name != self.welt.ortsname() || k.jahr > self.welt.jahr() + 1);
+                    let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.jahr > self.welt.jahr() + 1);
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
@@ -1263,7 +1266,10 @@ impl Spiel {
                 }
                 Wunsch::Neu(saat) => {
                     self.beiseite();
-                    self.beginne(Welt::neu(saat));
+                    let mut welt = Welt::neu(saat);
+                    // Every valley brings a name of its own; the menu changes it.
+                    welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
+                    self.beginne(welt);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible by three: the valleys keep their order.
@@ -2342,18 +2348,21 @@ impl Spiel {
         if let Some((neu, stand)) = art.and_then(|a| platzsuche::frisch(welt, if a.anbau() && a != Art::Acker { Frage::An(a) } else { Frage::Gut(a) })).filter(|x| x.1 != self.plaetze_fuer.1) {
             self.plaetze_fuer.1 = stand;
             self.plaetze = neu.to_vec();
-            // None of the good places in the picture: over to the nearest, instead of glowing where nobody looks.
+            // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
             let g = t.tafel.wurzel.get_size();
             let sieht = |o: Ort| {
                 let p = Vector3::new(o[0], welt.land.y(o), o[1]);
                 let q = t.kamera.knoten.unproject_position(p);
-                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.08 && q.x < g.x * 0.85 && q.y > g.y * 0.12 && q.y < g.y * 0.85 && !(q.x > g.x - 450. && q.y < 400.)
+                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
             };
             let b = t.kamera.soll;
             if !self.plaetze.iter().any(|p| sieht(p.0))
                 && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
             {
-                t.kamera.springe(o[0], o[1]);
+                // Two that lie close together share the view.
+                let zwei = self.plaetze.iter().map(|p| p.0).filter(|&p| p != o && abstand(p, o) < 32.).min_by(|x, y| abstand(*x, o).total_cmp(&abstand(*y, o)));
+                let m = zwei.map_or(o, |p| [(o[0] + p[0]) / 2., (o[1] + p[1]) / 2.]);
+                t.kamera.springe(m[0], m[1]);
             }
         }
         t.zeichen.vermessen(welt);
@@ -2547,11 +2556,11 @@ impl Spiel {
             if self.welt.zuerst == Some(b.id) && b.fortschritt < 1. {
                 setze(p + Vector3::new(0., if zeigt { 2.4 } else { 0. }, 0.), "knopf", "tempo2", 40.);
             }
-            // Enough in store is good news and shows small; everything else under the mouse only.
-            if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
-                if let Some(n) = tafel::lagebild(l) {
-                    setze(p, "lage", n, if self.ueber == Some(b.id) { 44. } else { 28. });
-                }
+            // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
+            if !zeigt && self.ueber == Some(b.id)
+                && let Some(n) = tafel::lagebild(l)
+            {
+                setze(p, "lage", n, 44.);
             }
             if zeigt && !b.art.reihe() {
                 if let L::Fehlt(w) | L::WartetBau(w) = l {
@@ -2583,7 +2592,7 @@ impl Spiel {
                     let q = p + rechts * ((i as f32 - (da.len() as f32 - 1.) / 2.) * 1.7) + Vector3::new(0., hoch + 1.9, 0.);
                     setze(q, "grund", n, if self.ueber == Some(b.id) || self.wahl == Wahl::Bau(b.id) { 40. } else { 30. });
                 }
-            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && l != L::Genug && self.ueber != Some(b.id) {
+            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
         }
