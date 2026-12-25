@@ -175,9 +175,10 @@ impl Welt {
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
+        let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && !szene(m.id) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));

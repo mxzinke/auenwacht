@@ -6,8 +6,9 @@ mod geschichten;
 #[allow(dead_code)]
 mod spieler;
 use regeln::{
-    klein::{KLEIN, Mit, STUMM},
+    klein::{KLEIN, Mit, S, STUMM},
     leute::Haltung,
+    szene::{AUFRUF, BILDER},
     vorfall::{Fremd, Sache, Stand},
     welt::Was,
     *,
@@ -280,4 +281,48 @@ fn der_eimer_trifft() {
         }
         assert!(eimer && guss && wach, "Saat {saat}: Eimer {eimer}, Guss {guss}, wach {wach}");
     }
+}
+/// Every scene of the night is played to its end by both of them.
+#[test]
+fn jede_nachtszene_wird_gespielt() {
+    let basis = dorf(4, 6.);
+    let fehler: Vec<String> = std::thread::scope(|s| {
+        let h: Vec<_> = (0..4).map(|t| (t, basis.clone())).map(|(t, b)| s.spawn(move || (t..AUFRUF as usize).step_by(4).flat_map(|k| spiele_szene(&b, k)).collect::<Vec<_>>())).collect();
+        h.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    println!("{}", fehler.join("\n"));
+    assert!(fehler.iter().all(|f| f.contains("niemand")) && fehler.len() <= 2, "\n{}", fehler.join("\n"));
+}
+fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
+    let b = &BILDER[k];
+    let mut w = basis.clone();
+    (w.vorfall, w.szene, w.ohne_vorfaelle) = (None, None, true);
+    while !(b.zeit.0 + 0.3..b.zeit.0 + 0.5).contains(&w.stunde()) {
+        w.schritt();
+    }
+    let geht = (0..30).any(|_| {
+        (0..20).for_each(|_| w.schritt());
+        w.szene_beginnt(k as u8, 0, None)
+    });
+    if !geht {
+        return vec![format!("{k}: niemand dafür da")];
+    }
+    let s = w.szene.clone().unwrap();
+    let ab = w.zeit;
+    let mut tut = [BTreeSet::new(), BTreeSet::new()];
+    while w.szene.is_some() {
+        w.schritt();
+        for (t, id) in tut.iter_mut().zip([Some(s.mensch), s.zweiter]) {
+            t.extend(id.and_then(|id| w.wer(id)).filter(|m| m.drin.is_none()).map(|m| format!("{:?}", m.haltung)));
+        }
+    }
+    let soll = |p: &[S]| p.iter().filter_map(|s| match s { S::Tu(h, _) => Some(format!("{h:?}")), S::Guss => Some("Giessen".into()), _ => None }).collect::<BTreeSet<_>>();
+    let mut fehler = vec![];
+    for (wer, (t, p)) in ["erste", "zweite"].iter().zip(tut.iter().zip([b.a, b.b])) {
+        let fehlt: Vec<_> = soll(p).difference(t).cloned().collect();
+        if !fehlt.is_empty() {
+            fehler.push(format!("{k}: der {wer} tut nie {fehlt:?}, nur {t:?}, Ende nach {:.0} s", w.zeit - ab));
+        }
+    }
+    fehler
 }

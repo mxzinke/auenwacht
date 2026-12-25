@@ -17,13 +17,13 @@ pub struct Szene {
     pub zweiter: Option<u32>,
     pub bis: f64,
 }
-struct Bild {
-    zeit: (f32, f32),
-    wer: Wer,
-    mit: Mit,
-    jahr: [bool; 4],
-    a: &'static [S],
-    b: &'static [S],
+pub struct Bild {
+    pub zeit: (f32, f32),
+    pub wer: Wer,
+    pub mit: Mit,
+    pub jahr: [bool; 4],
+    pub a: &'static [S],
+    pub b: &'static [S],
 }
 const B: Bild = Bild { zeit: (20., 4.), wer: Wer::Alle, mit: Mit::Keiner, jahr: [true; 4], a: &[], b: &[] };
 const WARM: [bool; 4] = [true, true, true, false];
@@ -39,7 +39,7 @@ pub const FASSUNGEN: u8 = 2;
 const STILL: f64 = 52.;
 const ABSTAND: f64 = 125.;
 
-const BILDER: &[Bild] = &[
+pub const BILDER: &[Bild] = &[
     // 0 Two who are married sneak out.
     Bild { zeit: (20.5, 0.8), wer: Wer::Mann, mit: Mit::Haus, a: &[Geh(Brunnen), Tu(Reden, 6.), Tu(Lachen, 1.84), Tu(Stehen, 3.), Umarme, Tu(Lachen, 1.84), Geh(Tuer)], b: &[Geh(Ihm), Tu(Stehen, 5.), Tu(Lachen, 1.84), Tu(Stehen, 9.)], ..B },
     // 1 The baker and the oven.
