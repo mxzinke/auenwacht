@@ -709,9 +709,9 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
-    /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
+    /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && (h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) || h.art == Tor && h.im_weg_steht(b.ort)))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { h.fortschritt > 0.1 && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) })).collect();
         if !weg.contains(&true) {
             return;
         }

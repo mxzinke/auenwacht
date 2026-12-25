@@ -487,6 +487,10 @@ impl Bau {
         // The crown is wider than the trunk.
         self.im_fluegel(p, 2.) || self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
     }
+    /// The same for a tree with all its branches: none of them hangs through the battlements or over the walk.
+    pub fn baum_stoert(&self, t: &crate::Baum) -> bool {
+        self.im_weg_steht(t.ort) || self.wehr.is_some() && self.drin(t.ort, t.krone())
+    }
     /// A piece of wall is as long as it was drawn.
     pub fn mass(&self) -> [f32; 2] {
         let m = self.art.plan().mass;
@@ -1178,7 +1182,7 @@ impl Welt {
     }
     /// Trees that still stand on this plot.
     pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
-        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.im_weg_steht(t.ort)).map(|x| x.0)
+        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.baum_stoert(t)).map(|x| x.0)
     }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {

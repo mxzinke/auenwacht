@@ -28,6 +28,10 @@ impl Baum {
     pub fn stamm(&self) -> u16 {
         (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
     }
+    /// How far its branches reach.
+    pub fn krone(&self) -> f32 {
+        0.5 + 2.1 * self.wuchs
+    }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > 0.6
     }

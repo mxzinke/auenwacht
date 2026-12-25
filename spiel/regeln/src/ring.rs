@@ -742,8 +742,9 @@ impl Welt {
         for s in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur) {
             self.setze_wehr(s.art, s.a, s.b, s.dreh, stufe.min(hoechste(s.art)), true);
         }
-        let wehr: Vec<(Ort, Ort)> = self.bauten.iter().filter_map(|b| b.wehr.as_ref()).map(|w| (w.a, w.b)).collect();
-        self.land.baeume.retain(|t| !wehr.iter().any(|w| zur_strecke(t.ort, w.0, w.1).0 < 2.));
+        // Whoever builds fells first, see `zu_roden`.
+        let wehr: Vec<Bau> = self.bauten.iter().filter(|b| b.wehr.is_some()).cloned().collect();
+        self.land.baeume.retain(|t| !wehr.iter().any(|b| b.baum_stoert(t)));
         self.wehrziel = self.wehrziel.max(stufe);
         self.nach_dem_laden();
         z
