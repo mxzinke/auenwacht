@@ -161,7 +161,8 @@ impl Welt {
                     her(Fass, l * (w + 0.5), t - 0.4 - (b.id % 5 == 1) as u8 as f32 * 1.8, 0.);
                 }
             }
-            Wachturm => her(Strohmann, w + 1.5, 0.6, QUER),
+            // On one side or the other, wherever nobody has to squeeze past.
+            Wachturm => [w + 1.5, -w - 1.5].into_iter().for_each(|x| her(Strohmann, x, 0.6, if x > 0. { QUER } else { -QUER })),
             Bauernhof => {
                 her(Heuhaufen, w + 1.3, -1.6, 0.);
                 her(Heuhaufen, w + 1.5, 0.6, 0.);
@@ -216,6 +217,9 @@ impl Welt {
             && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
             && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
             && nahe.all(|h| {
+                if h.id != b.id && s.was == Strohmann && h.art != Weg && h.drin(s.ort, 2.6) {
+                    return false;
+                }
                 h.id == b.id
                     // Even the castle and its door fit within this box.
                     || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
@@ -234,7 +238,8 @@ impl Welt {
         }
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
-        v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()));
+        let mut puppe = false;
+        v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)));
         v
     }
     /// The fences of its garden of which this is true. Asking that first is cheap, whether they stand is not.

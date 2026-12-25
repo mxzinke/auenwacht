@@ -1150,6 +1150,7 @@ impl Spiel {
                     self.wahl = Wahl::Nichts;
                 }
                 Wunsch::Wahl(x) => {
+                    self.zuhoeren(x);
                     self.wahl = x;
                     self.weglegen();
                     if x != Wahl::Nichts {
@@ -2012,15 +2013,7 @@ impl Spiel {
                         self.klick(if gut { "hurray" } else { "tap" });
                     }
                     (_, w) => {
-                        // Whoever is asked whispers it on.
-                        let hier = |g: &regeln::nacht::Geruecht| match w {
-                            Wahl::Mensch(id) => g.mensch == id,
-                            Wahl::Bau(id) => self.welt.bau(id).is_some_and(|b| b.art == Art::Taverne),
-                            _ => false,
-                        };
-                        if self.welt.getuschel().is_some_and(hier) {
-                            let _ = self.welt.befehl(Befehl::Zuhoeren);
-                        }
+                        self.zuhoeren(w);
                         self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
                             Wahl::Nichts
                         } else {
@@ -2034,6 +2027,17 @@ impl Spiel {
                     }
                 }
             }
+        }
+    }
+    /// Whoever is asked whispers it on.
+    fn zuhoeren(&mut self, w: Wahl) {
+        let hier = |g: &regeln::nacht::Geruecht| match w {
+            Wahl::Mensch(id) => g.mensch == id,
+            Wahl::Bau(id) => self.welt.bau(id).is_some_and(|b| b.art == Art::Taverne),
+            _ => false,
+        };
+        if self.welt.getuschel().is_some_and(hier) {
+            let _ = self.welt.befehl(Befehl::Zuhoeren);
         }
     }
     /// Is the mouse on the road that glows?

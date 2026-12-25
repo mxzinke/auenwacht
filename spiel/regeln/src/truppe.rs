@@ -42,7 +42,7 @@ fn tu(h: Haltung, t: f32) -> Tun {
 impl Welt {
     /// The place of a guard in the rack of the tower, from one.
     fn platz_im_gestell(&self, m: &Mensch) -> u16 {
-        self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id <= m.id).count() as u16
+        self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() as u16 + 1
     }
     /// Has a spear, or fights with whatever comes to hand.
     pub fn bewaffnet(&self, m: &Mensch) -> bool {
@@ -143,7 +143,7 @@ impl Welt {
             }
             self.loesen(i);
             let m = &mut self.leute[i];
-            (m.ziel, m.posten) = (Some(ziel), None);
+            (m.ziel, m.posten, m.marsch) = (Some(ziel), None, false);
             m.loest = m.loest.min(1.);
             self.neu_planen(i);
         }
@@ -225,7 +225,8 @@ impl Welt {
     }
     /// One of them knows where the lord keeps his chest.
     pub(crate) fn an_die_truhe(&self, m: &Mensch, b: &crate::kampf::Bande, p: &mut VecDeque<Tun>) -> bool {
-        let erster = self.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none()).map(|x| x.id).min() == Some(m.id);
+        // Whoever plans is not in the list himself.
+        let erster = self.leute.iter().all(|x| x.rolle != m.rolle || x.tot.is_some() || x.id >= m.id);
         if !erster || b.truhe > 0 || b.koepfe < 4 || self.taler < 15 || self.geschichte.ueberfaelle < 2 {
             return false;
         }
@@ -281,6 +282,9 @@ impl Welt {
     /// The band is gone, one way or the other. The village remembers how it went.
     pub(crate) fn nach_dem_kampf(&mut self, gefallen: usize, gegenwehr: bool, beute: u16) {
         self.geschichte.wehrlos = if gegenwehr || beute == 0 { 0 } else { self.geschichte.wehrlos + 1 };
+        if gefallen > 0 && beute == 0 {
+            self.geschichte.sieg = self.tag();
+        }
         let mut zerbrochen = vec![];
         for i in 0..self.leute.len() {
             let m = &mut self.leute[i];

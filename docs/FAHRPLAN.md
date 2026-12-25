@@ -105,10 +105,10 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 
 ## Etappe 4: Oberfläche mit Charme
 
-- [ ] Drei gemalte Entwürfe liegen vor, einer ist ausgewählt, bevor programmiert wird
+- Überholt: „Drei gemalte Entwürfe liegen vor, einer ist ausgewählt.“ Statt der Entwürfe gelten die drei Vorlagen des Auftraggebers vom 24.12.2026
 - [x] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
 - [x] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar (dritte Abnahme: Bauen, Abriss, Straße, Ring, Handel, Umsetzen)
-- [ ] Bei jedem Gebäude sieht man ohne Text, ob es arbeitet, wartet oder was ihm fehlt
+- [ ] Bei jedem Gebäude sieht man ohne Text, ob es wartet oder was ihm fehlt. Kein Zeichen heißt: Es läuft. Ein Zeichen über jedem arbeitenden Haus würde nur flimmern
 - [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
 
 ## Etappe 5: Das Dorf wirtschaftet
@@ -217,6 +217,4 @@ Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länd
 - **Härte** (24.12.2026): Hunger und Kälte können Bewohner töten, ein Dorf kann untergehen
 - **Land** (24.12.2026): feste Gebiete, die man kauft, besiedelt oder erobert
 
-## Offene Entscheidungen
-
-- [ ] Welche Richtung beim Look: A, B oder C. Bis zu einer Antwort gilt B (klar und detailreich)
+- **Look** (24.12.2026): Maßstab sind die drei Vorlagen des Auftraggebers. Der gewisse Realismus bleibt, die Stimmung kommt aus Licht, Kontrast und warmen Kanten
