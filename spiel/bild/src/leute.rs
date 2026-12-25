@@ -964,6 +964,10 @@ impl Leute {
             if m.haltung == Haltung::Staunen && (m.wer == Wer::Kind || clip.ends_with("_staunen")) && !welt.vorfall.as_ref().is_some_and(fund) {
                 clip = format!("{art}_bestaunen");
             }
+            // It comes from the wagon behind: visible once the arms are up, not on the way there.
+            if m.fuhre == Fuhre::Ochse && m.haltung == Haltung::Ablegen && m.seit < 0.3 {
+                haelt = "";
+            }
             if m.haltung == Haltung::Ramme && welt.rammseite(m) {
                 clip = format!("{art}_rammen_2");
             }
@@ -1094,7 +1098,12 @@ impl Leute {
                 0.94 + 0.12 * (m.id % 7) as f32 / 7.
             };
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
-            let wartet = m.haltung == Haltung::Stehen && m.eimer;
+            let am_karren = m.haltung == Haltung::Stehen && f.clip.ends_with("_kippen");
+            if am_karren && f.seit > 0. {
+                f.seit = 0.;
+                f.spieler.seek(0.);
+            }
+            let wartet = m.haltung == Haltung::Stehen && m.eimer || am_karren;
             let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
@@ -1693,7 +1702,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let zwei = m.id % 2 == 1;
     let name = match m.haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
-        Heben | Ablegen if m.fuhre == Fuhre::Karre => "kippen",
+        // Standing, both hands stay on the shafts: the first picture of the clip, held.
+        Stehen | Heben | Ablegen if m.fuhre == Fuhre::Karre && !m.schlaf => "kippen",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
