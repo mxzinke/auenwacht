@@ -41,23 +41,14 @@ void fragment(){
     SPECULAR=0.;
     vec3 n=normalize(FRONT_FACING ? NORMAL : -NORMAL);
     n=mat3(INV_VIEW_MATRIX)*n;
-    // Beds and cracks stand out from the stone, not only painted on: the light finds them.
+    vec3 glatt=n;
     float nah=1.-smoothstep(25.,70.,-VERTEX.z);
-    if (nah>.01) {
-        vec4 grob=dreiseitig(ort*.21,n);
-        vec4 fein=dreiseitig(ort*.67+.3,n);
-        // Level beds, each a little further out than the one above.
-        float bank=fract(ort.y*1.05+.10*grob.r+.12*sin(ort.x*.9+ort.z*.7));
-        float hoch=(.10*grob.r-.09*grob.g+.028*fein.r-.022*fein.g+.05*smoothstep(.0,.16,bank)*(1.-.6*bank))*nah;
-        vec3 dx=dFdx(ort),dy=dFdy(ort);
-        vec3 a=cross(dy,n),b=cross(n,dx);
-        float det=dot(dx,a);
-        n=normalize(abs(det)*n-sign(det)*(dFdx(hoch)*a+dFdy(hoch)*b)*1.05);
-    }
+    if (nah>.01) n=felsrelief(ort,n,nah);
     vec3 stein=steinfarbe(ort,n,.55)*COLOR.rgb;
     // Grass and moss climb a hand's breadth.
     stein*=.62+.38*smoothstep(-.05,.45,ueber);
-    NORMAL=mat3(VIEW_MATRIX)*n;
-    ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
+    float weiss=schnee*felsschnee(ort,glatt,n);
+    NORMAL=mat3(VIEW_MATRIX)*normalize(mix(n,glatt,.8*weiss));
+    ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),weiss));
     ROUGHNESS=.97;
 }
