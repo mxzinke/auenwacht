@@ -107,10 +107,31 @@ impl Welt {
         self.melde(Was::Schuerfer(was.name().into(), !irrtum), ort);
     }
     pub(crate) fn erwerben(&mut self, g: usize) {
-        let x = &mut self.land.gebiete[g];
-        if x.eigen {
+        if self.land.gebiete[g].eigen {
             return;
         }
+        // Whoever was driven out has friends, and left the box with the takings behind.
+        if let Some(o) = self.land.gebiete[g].lager {
+            self.geschichte.rache = (self.zeit / crate::TAG as f64) as u32 + 1;
+            self.naechste += 1;
+            self.beutel.push(crate::truppe::Beutel { id: self.naechste, ort: [o[0] + 1.2, o[1] + 1.2], taler: 24 });
+            // So here it is, our beer.
+            let gut = std::mem::take(&mut self.geschichte.raubgut);
+            let mut n = 0;
+            for (k, (w, m)) in gut.into_iter().enumerate() {
+                let (a, r) = (k as f32 * 2.399, 1.8 + 0.25 * k as f32);
+                let ort = [o[0] + r * a.sin(), o[1] + r * a.cos()];
+                if self.karte.frei(ort) {
+                    self.buch.rein[w as usize] += m as i64;
+                    self.lege_hin(ort, w, m);
+                    n += m;
+                }
+            }
+            if n > 0 {
+                self.melde(Was::Hehlerware(n), o);
+            }
+        }
+        let x = &mut self.land.gebiete[g];
         (x.eigen, x.lager) = (true, None);
         let (name, mitte) = (x.name.clone(), x.mitte);
         self.melde(Was::Gebiet(name), mitte);

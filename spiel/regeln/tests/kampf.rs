@@ -1,0 +1,291 @@
+//! What a lord can do about robbers and thieves: point at one, send the wounded home, get ready on the evening before.
+use regeln::leute::{Rolle, Wirkung, Tun};
+use regeln::*;
+
+/// A village without a ring, `wachen` guards with spears.
+fn dorf(saat: u64, wachen: usize, stunde: f32) -> (Welt, Option<u32>) {
+    let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = true;
+    w.wehr_frei = true;
+    let mut turm = None;
+    if wachen > 0 {
+        let t = (0..900)
+            .map(|k| (6. + (k as f32).sqrt(), k as f32 * 2.399))
+            .map(|(r, a)| [r * a.sin(), -14. + r * a.cos()])
+            .find(|&o| w.land.y(o) > 0.5 && !w.bauten.iter().any(|b| b.drin(o, 4.)))
+            .unwrap();
+        let id = w.stelle_hin(Art::Wachturm, t, 0.);
+        waffen(&mut w, id, wachen as u16);
+        let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(wachen).collect();
+        w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
+        turm = Some(id);
+    }
+    while !(stunde..stunde + 0.5).contains(&w.stunde()) {
+        w.schritt();
+    }
+    w.vorhaben = None;
+    (w, turm)
+}
+fn waffen(w: &mut Welt, turm: u32, n: u16) {
+    w.bau_mut(turm).unwrap().lager[Ware::Waffen] += n;
+    w.buch.rein[Ware::Waffen as usize] += n as i64;
+}
+fn raeuber(w: &Welt) -> Vec<u32> {
+    w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id).collect()
+}
+fn laufe(w: &mut Welt, sekunden: f32) {
+    for _ in 0..(sekunden / SCHRITT) as usize {
+        w.schritt();
+    }
+}
+/// Until steel meets steel.
+fn bis_zum_zweikampf(w: &mut Welt) -> Option<(u32, u32)> {
+    for _ in 0..3000 {
+        w.schritt();
+        if let Some(m) = w.dorf().find(|m| w.ist_wache(m) && m.gegner.is_some()) {
+            return Some((m.id, m.gegner.unwrap()));
+        }
+    }
+    None
+}
+
+/// In the middle of a duel an order counts, for a place and for a man.
+#[test]
+fn ein_befehl_gilt_auch_im_zweikampf() {
+    let (mut fort, mut am_ziel) = (0, 0);
+    for saat in 0..8 {
+        let (mut w, _) = dorf(saat, 3, 21.6);
+        w.ueberfall([24., 20.], 4);
+        let Some((id, feind)) = bis_zum_zweikampf(&mut w) else { continue };
+        fort += 1;
+        if saat % 2 == 0 {
+            let andere = raeuber(&w).into_iter().find(|&r| r != feind).unwrap();
+            w.befehl(Befehl::Greif(vec![id], andere)).unwrap();
+            assert_ne!(w.wer(id).unwrap().gegner, Some(feind), "Saat {saat}: er hört nicht");
+            assert_eq!(w.wer(id).unwrap().ziel, Some(andere));
+            let mut nah = false;
+            for _ in 0..200 {
+                w.schritt();
+                let (Some(m), Some(z)) = (w.wer(id), w.wer(andere)) else { break };
+                nah |= m.gegner == Some(andere) || abstand(m.ort, z.ort) < 2.;
+                if nah || m.tot.is_some() || z.tot.is_some() {
+                    break;
+                }
+            }
+            am_ziel += nah as u32;
+        } else {
+            let ort = w.wer(id).unwrap().ort;
+            let hin = [ort[0] - 6., ort[1] - 6.];
+            w.befehl(Befehl::Wache(vec![id], Some(hin))).unwrap();
+            assert_eq!(w.wer(id).unwrap().gegner, None, "Saat {saat}: er hört nicht");
+            laufe(&mut w, 1.5);
+            let m = w.wer(id).unwrap();
+            am_ziel += (m.tot.is_some() || abstand(m.ort, ort) > 1.) as u32;
+        }
+        w.bilanz().unwrap();
+    }
+    assert!(fort >= 6 && am_ziel + 2 >= fort, "{am_ziel} von {fort}");
+}
+
+/// With the life running out of him a guard breaks away, goes to bed, and is back in a day or so.
+#[test]
+fn der_verwundete_geht_heim_und_wird_gesund() {
+    let (mut wund, mut heil) = (0, 0);
+    for saat in 0..12 {
+        let (mut w, turm) = dorf(saat, 4, 21.6);
+        w.ueberfall([24., 20.], 4);
+        let mut wer = None;
+        for _ in 0..2400 {
+            w.schritt();
+            wer = w.dorf().find(|m| m.wund > 0).map(|m| m.id);
+            if wer.is_some() || w.banden.is_empty() {
+                break;
+            }
+        }
+        let Some(id) = wer else { continue };
+        wund += 1;
+        let m = w.wer(id).unwrap();
+        assert!(m.gegner.is_none() && !m.tauglich() && !w.ist_wache(m), "Saat {saat}");
+        w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
+        laufe(&mut w, 2. * TAG);
+        if let Some(m) = w.wer(id).filter(|m| m.tot.is_none()) {
+            assert!(m.wund == 0 && m.leben > 0.9 && m.arbeit == turm, "Saat {saat}: {} {} {:?}", m.wund, m.leben, m.arbeit);
+            heil += 1;
+        }
+        w.bilanz().unwrap();
+    }
+    assert!(wund >= 4 && heil + 1 >= wund, "{heil} von {wund} gesund");
+}
+
+/// Nobody in the way: they come back for more, and one goes to the chest. The first night of all they are content with one load.
+#[test]
+fn ohne_wache_holen_sie_mehr() {
+    let beute = |bisher: u32| {
+        let (mut last, mut truhe) = (0, 0);
+        for saat in 0..6 {
+            let (mut w, _) = dorf(saat, 0, 22.2);
+            let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
+            w.bau_mut(lager).unwrap().lager[Ware::Werkzeug] = 30;
+            w.buch.rein[Ware::Werkzeug as usize] += 30;
+            (w.taler, w.geschichte.ueberfaelle) = (80, bisher);
+            let vorher = w.gemeldet;
+            w.ueberfall([40., 40.], 4);
+            for _ in 0..(0.3 * TAG / SCHRITT) as usize {
+                w.schritt();
+                if w.banden.is_empty() {
+                    break;
+                }
+            }
+            for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
+                match m.was {
+                    welt::Was::Diebstahl(_, n) => last += n as u32,
+                    welt::Was::Truhe(n) => truhe += n,
+                    _ => {}
+                }
+            }
+            w.bilanz().unwrap();
+        }
+        (last, truhe)
+    };
+    let (erst, dann) = (beute(1), beute(5));
+    println!("beim ersten Mal {erst:?}, später {dann:?}");
+    assert_eq!(erst.1, 0);
+    assert!(dann.0 >= erst.0 * 3 / 2 && dann.1 >= 60, "{erst:?} {dann:?}");
+}
+
+/// Whoever wins finds something in the grass next morning.
+#[test]
+fn wer_gewinnt_findet_etwas() {
+    let mut taler = 0;
+    for saat in 0..6 {
+        let (mut w, _) = dorf(saat, 6, 21.6);
+        w.ueberfall([24., 20.], 3);
+        laufe(&mut w, 0.12 * TAG);
+        let gefallen = w.beutel.len();
+        if gefallen == 0 {
+            continue;
+        }
+        let da: i32 = w.beutel.iter().map(|b| b.taler).sum();
+        w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
+        laufe(&mut w, TAG);
+        assert!(w.beutel.is_empty(), "Saat {saat}: {gefallen} Beutel, {} liegen noch", w.beutel.len());
+        taler += da;
+        w.bilanz().unwrap();
+    }
+    assert!(taler >= 9, "nur {taler} Taler");
+}
+
+/// The shout alone frightens him; caught he is only where a guard reaches him.
+#[test]
+fn den_dieb_faengt_nur_die_wache() {
+    let mut gefangen = [0; 2];
+    for (k, mit) in [false, true].into_iter().enumerate() {
+        for saat in 0..6 {
+            let (mut w, _) = dorf(saat, if mit { 3 } else { 0 }, 23.);
+            w.ueberfall([34., 30.], 1);
+            w.banden[0].dieb = true;
+            let id = raeuber(&w)[0];
+            laufe(&mut w, 8.);
+            if w.wer(id).is_none() || w.befehl(Befehl::Haltet(id)).is_err() {
+                continue;
+            }
+            assert!(w.befehl(Befehl::Haltet(id)).is_err(), "zweimal gerufen");
+            laufe(&mut w, 0.2 * TAG);
+            assert!(w.wer(id).is_none(), "Saat {saat}: er ist noch da");
+            gefangen[k] += w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Erwischt(..))) as u32;
+            w.bilanz().unwrap();
+        }
+    }
+    println!("ohne und mit Wache gefangen: {gefangen:?}");
+    assert_eq!(gefangen[0], 0);
+}
+
+/// On the evening before there is still time: forks, castle or pots, and only one of them.
+#[test]
+fn am_abend_davor_ist_noch_zeit() {
+    use truppe::Vorsorge::*;
+    for was in [Mistgabeln, Burg, Topfdeckel] {
+        let (mut w, _) = dorf(5, 0, 16.5);
+        let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
+        w.bau_mut(lager).unwrap().lager[Ware::Werkzeug] = 12;
+        w.buch.rein[Ware::Werkzeug as usize] += 12;
+        assert!(w.befehl(Befehl::Vorsorge(was)).is_err(), "ohne Nachricht keine Vorsorge");
+        while w.stunde() < 17.8 {
+            w.schritt();
+        }
+        w.vorhaben = Some(nacht::Vorhaben { start: [44., 60.], koepfe: 5, frueh: false });
+        while w.stunde() < 18.3 {
+            w.schritt();
+        }
+        assert!(w.getuschel().is_some(), "niemand hat das Feuer gesehen");
+        assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Feuerschein(_))));
+        w.befehl(Befehl::Vorsorge(was)).unwrap();
+        assert!(w.befehl(Befehl::Vorsorge(was)).is_err(), "nur eins an einem Abend");
+        let burg = w.bauten[0].lager[Ware::Werkzeug];
+        while w.stunde() < 21.9 {
+            w.schritt();
+        }
+        match was {
+            Mistgabeln => {
+                let wer: Vec<u32> = w.dorf().filter(|m| m.miliz > 0).map(|m| m.id).collect();
+                assert_eq!(wer.len(), 4);
+                assert!(w.dorf().all(|m| !w.ist_wache(m)));
+                while w.banden.is_empty() && w.stunde() > 12. {
+                    w.schritt();
+                }
+                laufe(&mut w, 25.);
+                assert_eq!(w.dorf().filter(|m| w.ist_wache(m) && !w.bewaffnet(m)).count() + w.dorf().filter(|m| m.wund > 0).count(), 4);
+                laufe(&mut w, TAG);
+                assert!(w.dorf().all(|m| m.miliz == 0), "die Gabeln stehen noch in der Stube");
+            }
+            Burg => assert!(w.bauten[0].lager[Ware::Werkzeug] > burg, "nichts in der Burg"),
+            Topfdeckel => assert_eq!(w.vorhaben.as_ref().unwrap().koepfe, 3),
+        }
+        w.bilanz().unwrap();
+    }
+}
+
+/// An afternoon at the straw man, one after another, until they know it.
+#[test]
+fn am_strohmann_wird_geuebt() {
+    let (mut w, turm) = dorf(3, 3, 12.);
+    let t = w.bau(turm.unwrap()).unwrap().clone();
+    let [vor, puppe] = w.strohmann(&t).expect("kein Strohmann im Hof");
+    assert!((1. ..1.8).contains(&abstand(vor, puppe)));
+    let mut sticht = 0;
+    for _ in 0..(5. * TAG / SCHRITT) as usize {
+        w.schritt();
+        let ueben: Vec<_> = w.dorf().filter(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))).collect();
+        assert!(ueben.len() < 2, "zwei vor einem Strohmann");
+        sticht += ueben.iter().filter(|m| m.haltung == Haltung::Schlag && abstand(m.ort, puppe) < 1.8).count();
+    }
+    let g: Vec<u8> = w.dorf().filter(|m| m.arbeit == turm).map(|m| m.geuebt).collect();
+    println!("{g:?}, {sticht} Zehntelsekunden am Strohmann");
+    assert!(g.iter().all(|&g| g >= 2) && sticht > 100);
+}
+
+/// Mail costs as much again and keeps men alive.
+#[test]
+fn das_kettenhemd_rettet_leben() {
+    let verluste = |ruestung: bool| {
+        let mut n = 0;
+        for saat in 0..16 {
+            let (mut w, turm) = dorf(saat, 4, 21.6);
+            if ruestung {
+                waffen(&mut w, turm.unwrap(), 4);
+            }
+            w.ueberfall([24., 20.], 6);
+            for _ in 0..3000 {
+                w.schritt();
+                if w.banden.iter().all(|b| b.flieht) {
+                    break;
+                }
+            }
+            n += w.geschichte.tote + w.dorf().filter(|m| m.wund > 0).count() as u32;
+        }
+        n
+    };
+    let (ohne, mit) = (verluste(false), verluste(true));
+    println!("gefallen oder verwundet: ohne {ohne}, mit {mit}");
+    assert!(mit < ohne);
+}

@@ -298,6 +298,9 @@ impl Land {
                 schatz: schatz.into(),
             })
             .collect();
+        // Nobody lights his fire under a fir.
+        let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
+        land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > 5.));
         land
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.

@@ -90,6 +90,7 @@ fn zier(z: Zeug) -> Zier {
         Zeug::Laterne => Zier::Laterne,
         Zeug::Wegweiser => Zier::Wegweiser,
         Zeug::Kapellchen => Zier::Kapellchen,
+        Zeug::Strohmann => Zier::Strohmann,
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.

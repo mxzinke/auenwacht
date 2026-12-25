@@ -689,6 +689,19 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
+        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} hinkt heim")),
+        Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
+        Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
+        Was::Feuerschein(n) => schlecht("knopf", "klatsch", format!("{n} hat im Wald Feuer gesehen")),
+        Was::Abschied(namen) => {
+            let alle = match &namen[..] {
+                [a] => a.clone(),
+                [v @ .., z] => format!("{} und {z}", v.join(", ")),
+                [] => String::new(),
+            };
+            schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
+        }
+        Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} Lasten")),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
         Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("{n} gefunden")),
@@ -1070,4 +1083,19 @@ pub fn talspruch(tal: usize) -> &'static str {
         "Brot, so weit man schaut. Nur woraus baut man die Scheune?",
         "Erz vor der Haustür. Satt wird davon allerdings keiner.",
     ][tal]
+}
+
+/// What somebody with a spear says while it is loud.
+pub fn im_kampf(id: u32) -> &'static str {
+    ["Jetzt nicht!", "Der hat angefangen!", "Ich hab ihn! Oder er mich!", "Mein Fuß! Nein, seiner. Gut."][id as usize % 4]
+}
+/// What the others call somebody who has come through a few nights like that.
+pub fn beiname(siege: u8, id: u32) -> Option<&'static str> {
+    let v: &[&str] = match siege {
+        0 => return None,
+        1 => &["einmal gestolpert, trotzdem gewonnen", "hat die Augen zugehabt", "war der mit dem Eimer", "hat laut geschrien"],
+        2 | 3 => &["der Unerschrockene, meistens", "trifft inzwischen auch Räuber", "zwei Narben, drei Geschichten", "fürchtet nur noch die Schwiegermutter"],
+        _ => &["die Räuber grüßen schon", "schläft mit dem Spieß im Arm", "hat aufgehört zu zählen, bei vier", "wird im Wald mit Vornamen genannt"],
+    };
+    Some(v[id as usize % v.len()])
 }

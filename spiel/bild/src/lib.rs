@@ -110,6 +110,8 @@ struct Spiel {
     maus: Vector2,
     /// The signs over people: where the tip is, how big, whose.
     blasen: Vec<(Vector2, f32, u32)>,
+    /// Where the red shield hangs on the screen.
+    schild: Option<Vector2>,
     unter: Option<Vector3>,
     /// The house under the mouse while the hand is empty; it says how it goes.
     ueber: Option<u32>,
@@ -361,6 +363,7 @@ impl INode3D for Spiel {
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             blasen: vec![],
+            schild: None,
             unter: None,
             ueber: None,
             gedrueckt: None,
@@ -1521,6 +1524,9 @@ impl Spiel {
             }
             haus
         };
+        // While the horn blows, both sides are outlined through the roofs, and what one sees one can point at.
+        let horn = self.welt.alarm();
+        let kampf = |m: &regeln::Mensch| horn && m.drin.is_none() && (matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m));
         let nah = self
             .welt
             .leute
@@ -1538,7 +1544,7 @@ impl Spiel {
                     let r = p - auge;
                     durch(auge, r.normalized(), false).0 > r.length()
                 };
-                (d.length() < 1. && frei()).then_some((d.length(), m.id))
+                (d.length() < 1. && (kampf(m) || frei())).then_some((d.length(), m.id))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, id)) = nah {
@@ -1583,6 +1589,9 @@ impl Spiel {
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
+            Modus::Schau if self.schild.is_some_and(|s| (s - self.maus).length() < 40.) => ("schwert", 3., 3.),
+            // With a guard chosen, a robber under the mouse is somebody to go for.
+            Modus::Schau if self.welt.alarm() && self.waechter_gewaehlt() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
         self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {
@@ -1738,6 +1747,22 @@ impl Spiel {
     }
     /// Right click with somebody chosen: a guard goes there, everybody else works there.
     fn befiehl(&mut self, ort: Option<Ort>) -> bool {
+        // Pointed at a robber it is an attack, not a walk.
+        if self.modus == Modus::Schau {
+            let wer: Vec<u32> = match self.wahl {
+                Wahl::Bau(b) => self.welt.leute.iter().filter(|m| m.arbeit == Some(b) && self.welt.ist_wache(m)).map(|m| m.id).collect(),
+                Wahl::Mensch(id) => self.welt.wer(id).filter(|m| self.welt.ist_wache(m)).map(|m| m.id).into_iter().collect(),
+                _ => vec![],
+            };
+            if !wer.is_empty()
+                && let Some(z) = self.feind_unter_maus()
+                && self.welt.befehl(Befehl::Greif(wer, z)).is_ok()
+            {
+                self.klick("command");
+                self.ziel = self.welt.wer(z).map(|m| (m.ort, self.uhr));
+                return true;
+            }
+        }
         // A tower in the choice sends its own guards.
         if let (Modus::Schau, Wahl::Bau(id), Some(o)) = (self.modus, self.wahl, ort) {
             if self.welt.bau(id).is_some_and(|b| b.art == Art::Wachturm && b.fertig()) && self.welt.haende(id) > 0 {
@@ -1761,6 +1786,36 @@ impl Spiel {
             return false;
         }
         self.setze_um(id, b);
+        true
+    }
+    fn waechter_gewaehlt(&self) -> bool {
+        match self.wahl {
+            Wahl::Bau(b) => self.welt.bau(b).is_some_and(|b| b.art == Art::Wachturm),
+            Wahl::Mensch(id) => self.welt.wer(id).is_some_and(|m| self.welt.ist_wache(m)),
+            _ => false,
+        }
+    }
+    fn feind_unter_maus(&mut self) -> Option<u32> {
+        let t = self.teile.take()?;
+        let wahl = self.treffer(&t);
+        self.teile = Some(t);
+        let Wahl::Mensch(id) = wahl else { return None };
+        self.welt.wer(id).filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id)
+    }
+    /// The red shield: everybody with a spear goes there.
+    fn schild_getroffen(&mut self) -> bool {
+        let Some(o) = self.schild.filter(|s| (*s - self.maus).length() < 40.).and_then(|_| self.welt.brennpunkt()) else { return false };
+        let ids: Vec<u32> = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
+        if ids.is_empty() {
+            self.rufe("Es ist keiner da, der einen Spieß hat.");
+        } else {
+            let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
+        }
+        if let Some(t) = &mut self.teile {
+            t.kamera.springe(o[0], o[1]);
+        }
+        self.klick("command");
+        self.ziel = Some((o, self.uhr));
         true
     }
     /// The guards of one tower take their stand here.
@@ -1825,6 +1880,9 @@ impl Spiel {
     /// The button came up over the world.
     fn los(&mut self, gedrueckt: Option<Ort>, ort: Option<Ort>, zieht: bool) {
         let gemalt = std::mem::take(&mut self.pinsel);
+        if !zieht && self.modus == Modus::Schau && self.schild_getroffen() {
+            return;
+        }
         // A line drawn by hand: a new road, or the glowing one goes on.
         if regeln::strasse::laenge(&gemalt) > 3. {
             match (&mut self.strecke, self.modus) {
@@ -1908,7 +1966,7 @@ impl Spiel {
             }
             Modus::Wache => {
                 if let Some(o) = ort {
-                    let ids: Vec<u32> = self.welt.dorf().filter(|m| m.arbeit.and_then(|a| self.welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm)).map(|m| m.id).collect();
+                    let ids: Vec<u32> = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
                     let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
                     self.klick("command");
                     self.modus = Modus::Schau;
@@ -2476,7 +2534,9 @@ impl Spiel {
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
         self.blasen = blasen;
-        t.tafel.warnen(alarm);
+        self.schild = alarm;
+        let koepfe = self.welt.leute.iter().filter(|m| m.tot.is_none() && matches!(m.rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && x.stuermt()))).count();
+        t.tafel.warnen(alarm, koepfe);
     }
     /// erzaehler, zweiter, nochmal, a number, a posture, a cart, a trade, a role, or whoever carries this ware.
     fn wen(&self, wort: &str) -> Option<u32> {

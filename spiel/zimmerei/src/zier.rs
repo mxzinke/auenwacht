@@ -46,9 +46,11 @@ pub enum Zier {
     Prellstein,
     Sandhaufen,
     Steinstapel,
+    Strohmann,
 }
 impl Zier {
-    pub const ALLE: [Self; 42] = [
+    pub const ALLE: [Self; 43] = [
+        Strohmann,
         Brunnen,
         Zaun,
         Flechtzaun,
@@ -120,6 +122,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Fass => [0.87, 0.87],
         Kiste => [0.94, 0.727],
         Heuhaufen => [1.82, 1.82],
+        Strohmann => [1.24, 0.6],
         Holzstoss => [2.11, 0.853],
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
@@ -150,6 +153,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 let c = STEIN * w.los.zw(0.95, 1.2);
                 w.kranz(0.3, Bruchstein, c, o, &[(0.2, -0.25), (0.175, 0.3), (0.15, 0.52), (0.09, 0.62), (0., 0.65)], n);
             }
+            Strohmann => strohmann(w),
             Sandhaufen => baustelle::sand(w),
             Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),
@@ -236,6 +240,30 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
     })
 }
 
+/// Two poles, an old sack full of straw, and on top the pot nobody cooks in any more. He has never complained.
+fn strohmann(w: &mut Werk) {
+    let n = if w.nah { 12 } else { 6 };
+    w.pfahl(0.31, V(0., 0., 0.), 1.75, 0.055);
+    w.rund(0.42, Balken, EICHE, V(-0.6, 1.27, 0.), V(0.6, 1.3, 0.), 0.038);
+    // The sack, tied at the hip, and the arms of straw.
+    w.kranz(0.2, Stroh, STROH, V(0., 0., 0.), &[(0.02, 0.62), (0.17, 0.7), (0.21, 0.86), (0.165, 0.98), (0.235, 1.14), (0.24, 1.3), (0.13, 1.42), (0.05, 1.45)], n);
+    for r in [-1f32, 1.] {
+        w.rund(0.6, Stroh, STROH * 1.1, V(r * 0.2, 1.27, 0.), V(r * 0.52, 1.29, 0.), 0.085);
+    }
+    w.kranz(0.7, Stroh, STROH * 1.15, V(0., 0., 0.), &[(0.03, 1.44), (0.115, 1.5), (0.135, 1.6), (0.1, 1.7), (0., 1.73)], n);
+    // The pot with its rim.
+    w.kranz(0.5, Eisen, METALL, V(0.02, 0., 0.), &[(0.18, 1.655), (0.15, 1.67), (0.148, 1.76), (0.1, 1.835), (0., 1.85)], n);
+    if w.nah {
+        // Where the spears go in, straw comes out.
+        for j in 0..26 {
+            let a = j as f32 * 2.4;
+            let (h, ab) = (w.los.zw(0.72, 1.36), w.los.zw(-0.09, 0.04));
+            let p = V(a.cos() * 0.2, h, a.sin() * 0.2);
+            w.brett(0.4, STROH * 1.25, p, p + V(a.cos() * 0.1, ab, a.sin() * 0.1), 0.016);
+        }
+        w.kranz(0.9, Balken, EICHE, V(0., 0., 0.), &[(0.18, 0.955), (0.185, 0.985), (0.18, 1.01)], n);
+    }
+}
 fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
     let h = match art {
         Wegweiser => 2.48,

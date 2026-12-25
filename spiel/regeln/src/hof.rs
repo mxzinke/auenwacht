@@ -20,6 +20,7 @@ pub enum Zeug {
     Laterne,
     Wegweiser,
     Kapellchen,
+    Strohmann,
 }
 use Zeug::*;
 impl Zeug {
@@ -40,6 +41,7 @@ impl Zeug {
             Laterne => [0.5, 0.5],
             Wegweiser => [0.6, 0.6],
             Kapellchen => [2.5, 2.5],
+            Strohmann => [0.7, 0.6],
         }
     }
 }
@@ -159,6 +161,7 @@ impl Welt {
                     her(Fass, l * (w + 0.5), t - 0.4 - (b.id % 5 == 1) as u8 as f32 * 1.8, 0.);
                 }
             }
+            Wachturm => her(Strohmann, w + 1.5, 0.6, QUER),
             Bauernhof => {
                 her(Heuhaufen, w + 1.3, -1.6, 0.);
                 her(Heuhaufen, w + 1.5, 0.6, 0.);

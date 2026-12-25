@@ -16,6 +16,8 @@ pub enum Anlass {
     /// A fiddler came through.
     Spielmann,
     Hochzeit,
+    /// The robbers are gone, the beer is still there.
+    Sieg,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Festding {

@@ -26,6 +26,7 @@ pub mod ring;
 pub mod streife;
 pub mod strasse;
 pub mod trage;
+pub mod truppe;
 pub mod vorfall;
 pub mod weg;
 pub mod welt;

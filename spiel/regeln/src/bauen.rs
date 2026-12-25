@@ -624,6 +624,11 @@ impl Welt {
                 !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
             }).count() < 4 => return Err(Nein::Belegt),
             Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
+            // The rails and the heap need dry ground before the mouth.
+            Stollen if (0..15).any(|k| {
+                let p = probe.welt([(k % 3) as f32 * 1.6 - 1.6, t + 0.4 + (k / 3) as f32]);
+                self.land.nass(p) || self.land.im_bach(p) || self.land.am_bach(p, 0.5)
+            }) => return Err(Nein::Wasser),
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}
             // A boulder under a corner goes into the foundation.

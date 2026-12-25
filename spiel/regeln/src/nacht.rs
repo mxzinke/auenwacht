@@ -14,6 +14,9 @@ use std::collections::VecDeque;
 pub struct Vorhaben {
     pub start: Ort,
     pub koepfe: u16,
+    /// In the dusk already, while people are still about.
+    #[serde(default)]
+    pub frueh: bool,
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Klatsch {
@@ -107,12 +110,18 @@ impl Welt {
                 }
             }
             18 => self.dunkle_plaene(),
+            8 if !self.geschichte.gefallene.is_empty() => {
+                let namen = std::mem::take(&mut self.geschichte.gefallene);
+                let ort = self.graeber.iter().rev().find(|g| namen.contains(&g.name)).map_or(self.bauten[0].ort, |g| g.ort);
+                self.melde(Was::Abschied(namen), ort);
+            }
             // A band comes early: a gate takes its time, and by daylight they have to be gone.
-            22 if self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0) => {
+            20 | 22 if self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0 && (h == 22 || v.frueh)) => {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
                 self.bande(v.start, v.koepfe, None);
                 self.geschichte.letzter_ueberfall = self.tag();
+                self.geschichte.ueberfaelle += 1;
                 // The message leads to the gate they are making for, not to where they came from.
                 self.alarmieren();
                 self.melde(Was::Raeuber(v.koepfe), self.brennpunkt().unwrap_or(v.start));
@@ -121,7 +130,7 @@ impl Welt {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![], geraet: [None; 2] });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, dieb: true, gehoert: false, ..Bande::default() });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);
@@ -139,11 +148,21 @@ impl Welt {
         };
         let start = self.karte.nah(wo).map(crate::Land::ort).filter(|&o| !self.drinnen(o)).unwrap_or_else(|| self.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
-        self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe });
+        self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
         if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen) {
-            self.vorhaben = Some(Vorhaben { start, koepfe: 0 });
+            self.vorhaben = Some(Vorhaben { start, koepfe: 0, frueh: false });
         }
+        self.feuerschein();
+    }
+    /// Fires in the wood do not stay a secret: whoever comes home late has seen them, and says so at once.
+    fn feuerschein(&mut self) {
+        let Some(v) = self.vorhaben.as_ref().filter(|v| v.koepfe > 0) else { return };
+        let was = Klatsch::Raeuber(v.start, v.koepfe);
+        let start = v.start;
+        let Some((id, name, ort)) = self.dorf().filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m)).map(|m| (m, abstand(m.ort, start) + if m.drin.is_some() { 100. } else { 0. })).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(m, _)| (m.id, m.name.clone(), m.ort)) else { return };
+        self.geruecht = Some(Geruecht { mensch: id, name: name.clone(), was, gehoert: false, tag: self.tag() });
+        self.melde(Was::Feuerschein(name), ort);
     }
     /// The same night-time assessment is available the morning after.
     pub fn diebstahlgruende(&self, bau: u32) -> Option<Gruende> {
@@ -234,7 +253,7 @@ impl Welt {
     }
     /// Guards see him in the light of their lantern.
     pub(crate) fn diebe_sehen(&mut self) {
-        if !self.banden.iter().any(|b| b.dieb && !b.flieht) {
+        if !self.banden.iter().any(|b| b.dieb && !b.gefasst) {
             return;
         }
         // The dogs hear him while he still has empty hands.
@@ -290,8 +309,8 @@ impl Welt {
     pub(crate) fn haltet_den_dieb(&mut self, id: u32) -> bool {
         let Some(i) = self.leute.iter().position(|m| m.id == id && self.ist_dieb(m)) else { return false };
         let Rolle::Raeuber(b) = self.leute[i].rolle else { return false };
-        let Some(bande) = self.banden.iter_mut().find(|x| x.id == b && !x.flieht) else { return false };
-        bande.flieht = true;
+        let Some(bande) = self.banden.iter_mut().find(|x| x.id == b && !x.gefasst) else { return false };
+        (bande.flieht, bande.gefasst) = (true, true);
         let start = bande.start;
         let plan = std::mem::take(&mut self.leute[i].plan);
         self.merke(&plan, -1);
