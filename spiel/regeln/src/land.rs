@@ -45,6 +45,11 @@ pub struct Gebiet {
     pub lager: Option<Ort>,
     /// What one would gain, guessed from afar.
     pub schatz: String,
+    /// When it was paid for. It is ours when the pennants stand.
+    #[serde(default)]
+    pub kauf: Option<f64>,
+    #[serde(default)]
+    pub marken: Vec<crate::auszug::Marke>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Land {
@@ -300,6 +305,8 @@ impl Land {
                 preis,
                 lager: (preis == 0 && i > 0).then_some([mitte[0] * 0.9, mitte[1] * 0.94]),
                 schatz: schatz.into(),
+                kauf: None,
+                marken: vec![],
             })
             .collect();
         // Nobody lights his fire under a fir.

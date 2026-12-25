@@ -136,6 +136,8 @@ impl Mensch {
 pub enum Wirkung {
     /// Puts the thalers for a kept word on the lord's table.
     Lohn(u32),
+    /// A pennant stands at the border: which land, which of its three.
+    Marke(u8, u8),
     Bahre(u32),
     Ducken(Haltung, f32),
     Nichts,
@@ -1281,6 +1283,7 @@ impl Welt {
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
+            Wirkung::Marke(g, k) => self.marke_steht(g, k),
             Wirkung::Rein(id) => {
                 m.drin = Some(id);
                 m.buendel = false;

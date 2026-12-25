@@ -720,6 +720,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
         }
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} Lasten")),
+        Was::Auszug(n) => gut("knopf", "karte", format!("Drei mit Fähnlein ziehen los und stecken {n} ab")),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
         Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("{n} gefunden")),

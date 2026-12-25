@@ -27,7 +27,7 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return lager(w);
     }
     // Land that is for sale, as soon as the purse allows it.
-    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
+    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
     }

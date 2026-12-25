@@ -141,6 +141,8 @@ pub enum Was {
     /// What had been carried off lies in the camp.
     Hehlerware(u16),
     Gebiet(String),
+    /// Three go and stake out what was bought.
+    Auszug(String),
     Schuerfer(String, bool),
     Fest,
     Neu(Art),
@@ -1280,6 +1282,7 @@ impl Welt {
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
+            self.auszug_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();

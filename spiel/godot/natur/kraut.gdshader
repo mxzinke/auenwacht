@@ -86,7 +86,7 @@ void vertex(){
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
     woge=0.;
     if (art==2) woge=sin(TIME*1.5-dot(fuss.xz,vec2(.42,.30))+.9)*.65+.55*(textureLod(feld,fuss.xz*.031,0.).g-.5)*2.;
-    ton=wiesenton(fuss.xz,g);
+    ton=geschaut(wiesenton(fuss.xz,g),fuss.xz);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
         float herbst=smoothstep(.48,.64,jahresgang);

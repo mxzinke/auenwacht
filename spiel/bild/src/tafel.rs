@@ -3040,6 +3040,12 @@ impl Werk {
         if g.eigen {
             z.add_child(&self.bild(bild("knopf", "ja"), 34., ""));
             z.add_child(&self.text("Gehört uns", 18, false));
+        } else if welt.zieht_aus(i) {
+            let steht = g.marken.iter().filter(|m| m.steht).count();
+            let hin = g.marken.iter().find(|m| !m.steht).map_or(g.mitte, |m| m.ort);
+            z.add_child(&self.knopf(bild("knopf", "karte"), 44., true, "Bezahlt. Unsere Leute stecken das Land mit Fähnlein ab. Klick zeigt, wo.", Wunsch::Hin(hin)));
+            z.add_child(&self.balken(steht as f32 / g.marken.len().max(1) as f32, 110., 14., WEISS));
+            z.add_child(&self.zahl(&format!("{steht}/{}", g.marken.len()), 20, false, "So viele Fähnlein stehen. Beim letzten gehört das Land uns."));
         } else if g.lager.is_some() {
             let n = welt.banden.iter().find(|b| b.lager == Some(i)).map_or(5, |b| b.koepfe);
             let wir = welt.dorf().filter(|m| welt.ist_wache(m)).count();
@@ -3067,12 +3073,34 @@ impl Werk {
             }
             k.add_child(&l);
             stumm(&k.clone().upcast());
-            let mut b = self.zeilenknopf(&mut k, 96., Wunsch::Tu(Befehl::Gebiet(i)));
-            b.set_tooltip_text(&umbrich(&if reich { format!("{} kaufen. Gehört uns sofort.", g.name) } else { format!("Kaufen. Im Beutel sind {} von {} Talern.", welt.taler, g.preis) }));
-            if !reich {
+            // A purse is not opened by a slip of the hand: the price asks back in its own place.
+            let mut b = self.zeilenknopf(&mut k, 96., Wunsch::Sag(String::new()));
+            b.set_tooltip_text(&umbrich(&if reich { format!("{} kaufen. Drei Leute ziehen dann hin und stecken es ab.", g.name) } else { format!("Kaufen. Im Beutel sind {} von {} Talern.", welt.taler, g.preis) }));
+            z.add_child(&b);
+            if reich {
+                let mut frage = self.zeile(7);
+                let mut l = self.zahl(&format!("−{}", g.preis), 23, false, "So viel geht aus dem Beutel");
+                l.add_theme_color_override("font_color", SCHLECHT);
+                frage.add_child(&l);
+                frage.add_child(&self.bild(bild("ware", "taler"), 28., ""));
+                frage.add_child(&self.knopf(bild("knopf", "ja"), 46., false, &format!("Abgemacht. {} wird unser.", g.name), Wunsch::Tu(Befehl::Gebiet(i))));
+                let nein = self.knopf(bild("knopf", "nein"), 46., false, "Doch nicht", Wunsch::Sag(String::new()));
+                frage.add_child(&nein);
+                frage.hide();
+                z.add_child(&frage);
+                let (mut x, mut y) = (b.clone(), frage.clone());
+                b.signals().pressed().connect(move || {
+                    x.hide();
+                    y.show();
+                });
+                let (mut x, mut y) = (b.clone(), frage.clone());
+                nein.signals().pressed().connect(move || {
+                    x.show();
+                    y.hide();
+                });
+            } else {
                 self.matt(&mut b);
             }
-            z.add_child(&b);
             z.add_child(&self.text("oder", 17, false));
             if welt.bauten.iter().any(|b| b.art == Art::Vorposten && welt.land.gebiet(b.ort) == i) {
                 z.add_child(&self.bild(baubild(Art::Vorposten), 48., "Der Vorposten wird schon gebaut. Steht er, gehört das Land uns."));
@@ -3416,14 +3444,29 @@ impl Werk {
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
         let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
-        let adern: Vec<_> = welt.adern.iter().filter(|a| a.menge > 0).collect();
-        let orte: Vec<Rect2> = adern.iter().map(|a| Rect2::new(zu(a.ort) - Vector2::new(15., 15.), Vector2::new(30., 30.))).collect();
-        for (a, o) in adern.iter().zip(&orte) {
+        let adern: Vec<_> = welt.adern.iter().enumerate().filter(|(_, a)| a.menge > 0).collect();
+        for (i, a) in adern {
             let wie = a.wissen as usize;
-            let mut b = self.bild(ware(a.was), 30., &format!("{}, {}", a.was.name(), ["vielleicht", "wahrscheinlich", "ganz sicher"][wie]));
+            let sicher = a.wissen == regeln::gebiet::Wissen::Sicher;
+            let tut = if sicher {
+                "Klick führt hin."
+            } else if a.auftrag {
+                "Der Schürfer ist unterwegs. Noch ein Klick, und er bleibt zu Hause."
+            } else {
+                "Klick schickt den Schürfer. Der gräbt und weiß es dann."
+            };
+            let tu = if sicher { Wunsch::Wahl(Wahl::Ader(i)) } else { Wunsch::Tu(Befehl::Schuerfen(i as u32)) };
+            let mut b = if sicher { Self::medaillon } else { Self::knopf }(self, ware(a.was), 36., a.auftrag, &format!("{}, {}. {tut}", a.was.name(), ["vielleicht", "wahrscheinlich", "ganz sicher"][wie]), tu);
             r.add_child(&b);
-            b.set_position(o.position);
-            b.set_modulate(Color::from_rgba(1., 1., 1., [0.6, 0.8, 1.][wie]));
+            b.set_position(zu(a.ort) - Vector2::new(18., 18.));
+            if !sicher {
+                // On the way: the man with the pick. Else a question mark, the paler the less one knows.
+                let mut z = if a.auftrag { self.bild(bild("knopf", "schuerfer"), 22., "").upcast::<Control>() } else { self.text("?", 17, true).upcast() };
+                z.set_mouse_filter(MouseFilter::IGNORE);
+                b.add_child(&z);
+                z.set_position(Vector2::new(20., if a.auftrag { 17. } else { 11. }));
+                b.add_theme_color_override("icon_normal_color", Color::from_rgba(1., 1., 1., if a.auftrag { 1. } else { [0.5, 0.75, 1.][wie] }));
+            }
         }
         let post = self.post.clone();
         r.signals().gui_input().connect(move |e| {
@@ -3444,7 +3487,7 @@ impl Werk {
         let g = &welt.land.gebiete[i];
         let (px, r) = (KARTENBREITE, &mut n.karte);
         let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
-        let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(15., 15.), Vector2::new(30., 30.))).collect();
+        let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(18., 18.), Vector2::new(36., 36.))).collect();
         let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
         b.add_theme_font_size_override("font_size", gross(17));
         for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
@@ -3460,7 +3503,7 @@ impl Werk {
         if !g.eigen {
             b.add_theme_color_override("font_color", Color::from_rgb(0.86, 0.8, 0.7));
         }
-        b.set_tooltip_text(if g.eigen { "Gehört uns" } else if g.lager.is_some() { "Hier sitzen Räuber" } else { "Noch zu haben" });
+        b.set_tooltip_text(if g.eigen { "Gehört uns" } else if welt.zieht_aus(i) { "Wird gerade abgesteckt" } else if g.lager.is_some() { "Hier sitzen Räuber" } else { "Noch zu haben" });
         r.add_child(&b);
         // Never on top of a vein, never beyond the edge.
         let gr = b.get_combined_minimum_size();
@@ -3788,8 +3831,8 @@ impl Werk {
 fn landstempel(welt: &Welt) -> u64 {
     stempel(|h| {
         (welt.taler, welt.bauten.len(), welt.erlaubt(Art::Vorposten)).hash(h);
-        welt.land.gebiete.iter().for_each(|g| (g.eigen, g.lager.is_some()).hash(h));
-        welt.adern.iter().for_each(|a| (a.menge > 0, a.wissen as u8, a.was as u8).hash(h));
+        welt.land.gebiete.iter().for_each(|g| (g.eigen, g.lager.is_some(), g.kauf.is_some(), g.marken.iter().filter(|m| m.steht).count()).hash(h));
+        welt.adern.iter().for_each(|a| (a.menge > 0, a.auftrag, a.wissen as u8, a.was as u8).hash(h));
         welt.banden.iter().for_each(|b| (b.lager, b.koepfe).hash(h));
         welt.dorf().filter(|m| welt.ist_wache(m)).count().hash(h);
     })

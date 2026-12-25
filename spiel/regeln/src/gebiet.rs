@@ -137,9 +137,9 @@ impl Welt {
         self.melde(Was::Gebiet(name), mitte);
     }
     pub(crate) fn gebiet_kaufen(&mut self, g: usize) -> bool {
-        let Some(x) = self.land.gebiete.get(g).filter(|x| !x.eigen && x.lager.is_none() && x.preis > 0 && x.preis <= self.taler) else { return false };
+        let Some(x) = self.land.gebiete.get(g).filter(|x| !x.eigen && x.kauf.is_none() && x.lager.is_none() && x.preis > 0 && x.preis <= self.taler) else { return false };
         self.taler -= x.preis;
-        self.erwerben(g);
+        self.auszug_beginnen(g);
         true
     }
     pub fn gebiet_name(&self, p: Ort) -> &str {

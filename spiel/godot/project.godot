@@ -80,6 +80,14 @@ planung={
 "type": "float",
 "value": 0.0
 }
+bodenschau={
+"type": "float",
+"value": 0.0
+}
+schaubild={
+"type": "sampler2D",
+"value": ""
+}
 lichtung={
 "type": "float",
 "value": 0.0
