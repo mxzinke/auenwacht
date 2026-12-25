@@ -1,7 +1,8 @@
 //! What a careful player does besides: good neighbours, the whole valley, an end to the robbers' camp.
 use regeln::{herren::Ziel, vorfall::Sache, *};
 
-pub fn naechster(w: &Welt) -> Option<Befehl> {
+/// `rest`: thalers that stay in the purse for something else than land.
+pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     let wein = w.bestand(Ware::Wein) > 0;
     // A lord on a visit expects a feast.
     if let Some(a) = &w.herren.auftrag {
@@ -26,7 +27,7 @@ pub fn naechster(w: &Welt) -> Option<Befehl> {
         return lager(w);
     }
     // Land that is for sale, as soon as the purse allows it.
-    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.lager.is_none() && g.preis > 0 && g.preis + 5 <= w.taler);
+    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
     }

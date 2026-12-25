@@ -107,6 +107,15 @@ pub const ALTE: &[Worte] = &[
     (30, 3, "Es knistert, und {n} flüstert", "Der Mann ohne Kopf! Woran man ihn erkennt? Er grüßt nie. Bleiben wir noch?", "",
         "Leg nach, mir ist kalt|Jetzt kann keiner schlafen", "Alle sind geblieben. Heim traut sich keiner als Erster.|Alle gehen heim. Alle grüßen sehr deutlich.", "Das Feuer ging aus. Einer hat gekreischt. Es war {n}."),
     // Tomorrow first. Ends: wood, food, building.
+    // The shopping list. The first two answers are goods. Ends: nothing wanted.
+    (29, 0, "{n} schreibt einen Zettel", "Morgen kommt der Markt. Ich schreib auf, was fehlt. Ich kann nur ein Wort, welches nehmen wir?", "",
+        "||Die Taler bleiben hier", "{n} hat umsonst schreiben gelernt", "{n} hat den Zettel verloren. Er war auch leer."),
+    (29, 1, "{n} steht mit leerem Korb da", "Letztes Mal hab ich alles vergessen und einen Hut gekauft. Was brauchen wir morgen?", "",
+        "||Den Hut tragen wir auf", "{n} kauft nichts. Der Hut hält noch.", "{n} nimmt morgen einfach, was glänzt"),
+    (29, 2, "Der Bote sattelt schon", "Der Bote reitet gleich los. Was soll morgen auf den Wagen?", "",
+        "||Er kann leer fahren", "Der Bote reitet ohne Zettel. Das Pferd ist erleichtert.", "Der Bote ist los. Er hat nur Äh verstanden."),
+    (29, 3, "{n} zählt an den Fingern ab", "Der Händler bringt alles, was auf dem Zettel steht. Auf dem Zettel steht mein Name.", "",
+        "||Wir haben genug", "Auf dem Zettel steht jetzt nichts. Ordentlich untereinander.", "{n} hat sich den Einkauf gemerkt. Bis zur Haustür."),
     (31, 0, "{n} plant morgen", "Ich kann nicht schlafen, ohne zu wissen, was morgen dran ist. Was denn?", "",
         "Holz machen|Essen holen|Alle bauen", "Morgen zuerst: Holz|Morgen zuerst: Essen|Morgen zuerst: Bauen", "{n} hat nicht geschlafen. Morgen ist einfach morgen."),
     (31, 1, "{n} braucht einen Plan", "Morgen früh steh ich vor denen allen und muss was sagen. Was sag ich?", "",
@@ -453,7 +462,7 @@ fn ende(was: Sache, namen: &str, wie: i32) -> (usize, i32) {
         Sache::Hochzeit => ([3, 2, 0, 1][wie.clamp(0, 3) as usize], 0),
         Sache::Schlafwandler => (if wie < 0 { 2 } else { (wie == 0) as usize }, -wie),
         Sache::Raschelt => (if wie < 0 { 2 } else { (wie == 0) as usize }, -wie),
-        Sache::Fruehauf => (0, 0),
+        Sache::Fruehauf | Sache::Einkauf => (0, 0),
         _ => (wie.max(0) as usize, 0),
     }
 }

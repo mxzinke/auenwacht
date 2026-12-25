@@ -328,7 +328,12 @@ pub struct Bau {
     #[serde(default)]
     pub loch: [u32; 2],
 }
+/// From here on the yard of an open workshop has its dry stone wall.
+pub(crate) const HOFMAUER: f32 = 0.07;
 impl Bau {
+    pub(crate) fn hofmauer(&self) -> bool {
+        matches!(self.art, Holzfaeller | Saege | Foerster | Steinbruch) && self.fortschritt > HOFMAUER
+    }
     pub fn fertig(&self) -> bool {
         self.fortschritt >= 1. && !self.abriss
     }
@@ -478,6 +483,8 @@ pub enum Nein {
     Hang,
     Belegt,
     Fels,
+    /// Across the water or behind the cliff: nobody gets there.
+    KeinWeg,
     KeinWasser,
     KeinFels,
     ZuWeit,
@@ -487,6 +494,23 @@ pub enum Nein {
     Ausverkauft,
     /// Built, but not all of the line.
     Luecke,
+}
+impl Land {
+    /// The floor of a house: high enough that no grass grows through it.
+    pub fn boden_unter(&self, art: Art, ort: Ort, dreh: f32) -> f32 {
+        if art == Fischer {
+            return 0.5;
+        }
+        let m = art.plan().mass;
+        let (s, c) = dreh.sin_cos();
+        let (mut tief, mut hoch) = (f32::MAX, f32::MIN);
+        for (x, z) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.)] {
+            let (x, z) = (x * m[0], z * m[1]);
+            let y = self.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
+            (tief, hoch) = (tief.min(y), hoch.max(y));
+        }
+        hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+    }
 }
 impl Welt {
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
@@ -510,6 +534,10 @@ impl Welt {
     pub fn bau_mut(&mut self, id: u32) -> Option<&mut Bau> {
         self.bauten.binary_search_by_key(&id, |b| b.id).ok().map(|i| &mut self.bauten[i])
     }
+    /// Does any path lead there? The map only knows ground that hangs together.
+    pub(crate) fn erreichbar(&self, b: &Bau) -> bool {
+        self.karte.nah(b.tuer()).is_some()
+    }
     /// Checks a place. For what leans on a house, the house comes back.
     pub fn pruefe(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
         if !self.erlaubt(art) {
@@ -531,6 +559,13 @@ impl Welt {
         if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32 * 1.1, 4.3]), 1.4))) {
             return Err(Nein::Belegt);
         }
+        // Carts turn before the castle gate.
+        let vor_dem_tor = |p: Ort| {
+            let b = &self.bauten[0];
+            let (s, c) = b.dreh.sin_cos();
+            let (x, z) = (p[0] - b.ort[0], p[1] - b.ort[1]);
+            (x * c - z * s).abs() < 3.2 && (0. ..b.mass()[1] / 2. + 8.).contains(&(x * s + z * c))
+        };
         let fuss = |p: Ort| -> Result<f32, Nein> {
             if Land::feld(p).is_none() {
                 return Err(Nein::Fremd);
@@ -538,7 +573,7 @@ impl Welt {
             if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) || !flach(art) && nahe.iter().any(|b| b.im_fluegel(p, 0.5)) {
                 return Err(Nein::Belegt);
             }
-            if self.land.fest(p) > 0 && !art.reihe() {
+            if (self.land.fest(p) > 0 || vor_dem_tor(p)) && !art.reihe() {
                 return Err(Nein::Belegt);
             }
             let g = &self.land.gebiete[self.land.gebiet(p)];
@@ -576,10 +611,23 @@ impl Welt {
                 }
             }
             Steinbruch if fels * 6 < n => return Err(Nein::KeinFels),
+            // The hill begins behind the yard and does not swell through it, and the way in stays open.
+            Steinbruch if {
+                let boden = self.land.boden_unter(art, ort, dreh) + 0.1;
+                (0..54).any(|k| self.land.y(probe.welt([(k % 9) as f32 - 4., (k / 9) as f32 * 0.95 - 0.95])) > boden)
+            } =>
+            {
+                return Err(Nein::Hang);
+            }
+            Steinbruch if (-2..=2).filter(|k| {
+                let p = probe.welt([*k as f32 * 1.5, t + 1.6]);
+                !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
+            }).count() < 4 => return Err(Nein::Belegt),
             Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}
-            _ if fels > 0 => return Err(Nein::Fels),
+            // A boulder under a corner goes into the foundation.
+            _ if fels * 12 > n => return Err(Nein::Fels),
             _ => {}
         }
         if art == Uferhaus && !(0..16).any(|k| self.land.nass([ort[0] + 13. * (k as f32 * 0.393).sin(), ort[1] + 13. * (k as f32 * 0.393).cos()])) {
@@ -598,6 +646,9 @@ impl Welt {
         };
         if hoch - tief > zuviel {
             return Err(Nein::Hang);
+        }
+        if !self.erreichbar(&probe) {
+            return Err(Nein::KeinWeg);
         }
         if !art.anbau() {
             return Ok(None);
@@ -852,7 +903,7 @@ impl Welt {
             wand(w, b.ort, b.dreh, b.art.plan().mass, 0.15);
         }
         // On a slope the yard of an open workshop ends in a dry stone wall. The way in at the front stays level.
-        for b in self.bauten.iter().filter(|b| matches!(b.art, Holzfaeller | Saege | Foerster | Steinbruch) && b.fortschritt > 0.07) {
+        for b in self.bauten.iter().filter(|b| b.hofmauer()) {
             let [x, z] = b.art.plan().mass.map(|l| l / 2.);
             let ecken = [[-x, -z], [x, -z], [-x, z], [x, z], [0., 0.]].map(|p| self.land.y(b.welt(p)));
             let (tief, hoch) = ecken.iter().fold((f32::MAX, f32::MIN), |(t, h), &y| (t.min(y), h.max(y)));

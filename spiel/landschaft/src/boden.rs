@@ -117,9 +117,12 @@ impl Boden {
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
         erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
-        let mut see = stoff("wasser", &["wellen", "feld", "kies"]);
+        let mut see = stoff("wasser", &["wellen", "feld"]);
+        // Before smoke, mist and splashes, which hang above it.
+        see.set_render_priority(-100);
         see.set_shader_parameter("ufer", &ufer.to_variant());
-        let mut eis = stoff("eis", &["wellen", "feld", "kies"]);
+        let mut eis = stoff("eis", &["wellen", "feld"]);
+        eis.set_render_priority(-100);
         let verzug = ImageTexture::create_from_image(&eiskarte(land)).unwrap();
         eis.set_shader_parameter("ufer", &ufer.to_variant());
         eis.set_shader_parameter("verzug", &verzug.to_variant());

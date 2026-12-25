@@ -1653,12 +1653,18 @@ impl Tafel {
     }
     /// What may stand on this spot, right beside the mouse.
     pub fn platzmenue(&mut self, welt: &Welt, wahl: Wahl, strasse: Option<&Angebot>, wo: Option<Vector2>) {
+        let boden = match wahl {
+            Wahl::Platz(o) if strasse.is_none() => Some(boden(welt, o)),
+            _ => None,
+        };
         let arten = match wahl {
-            Wahl::Platz(o) if strasse.is_none() => welt_passt(welt, o),
+            // Where everybody walks nobody builds a house.
+            Wahl::Platz(o) if boden.as_ref().is_some_and(|b| !b.2) => welt_passt(welt, o),
             _ => vec![],
         };
         let st = stempel(|h| {
             arten.iter().for_each(|a| (*a as u8).hash(h));
+            boden.hash(h);
             strasse.hash(h);
         }) | 1;
         if st != self.platz_stempel {
@@ -1666,17 +1672,27 @@ impl Tafel {
             leeren(&self.platz);
             if let Some(s) = strasse {
                 self.platz.add_child(&self.werk.strassenkarte(s));
-            } else if let Wahl::Platz(o) = wahl {
+            } else if let (Wahl::Platz(o), Some((zeichen, was, _))) = (wahl, boden) {
+                let w = self.werk.clone();
+                let mut r = w.rahmen("tafel", 17.);
+                let mut s = w.stapel(6);
+                let mut kopf = w.zeile(8);
+                kopf.add_child(&w.bild(bild(zeichen.0, &zeichen.1), 26., ""));
+                kopf.add_child(&w.text(&was, 19, false));
+                // The frame's post on the right would touch the last letter.
+                let mut luft = Control::new_alloc();
+                luft.set_custom_minimum_size(Vector2::new(4., 0.));
+                kopf.add_child(&luft);
+                s.add_child(&kopf);
                 if !arten.is_empty() {
-                    let w = self.werk.clone();
-                    let mut r = w.rahmen("tafel", 17.);
                     let mut g = w.raster(4.min(arten.len() as i32), 5);
                     for a in arten {
                         g.add_child(&w.bauknopf(welt, a, 66., false, Wunsch::BauHier(a, o)));
                     }
-                    r.add_child(&g);
-                    self.platz.add_child(&r);
+                    s.add_child(&g);
                 }
+                r.add_child(&s);
+                self.platz.add_child(&r);
             }
         }
         if let (Some(p), Some(k)) = (wo, self.platz.get_children().iter_shared().next()) {
@@ -1826,6 +1842,28 @@ fn launenfarbe(l: f32) -> Color {
     }
 }
 /// What belongs on this spot, the houses still missing first.
+/// What one has clicked on where nothing stands, and whether it is a way.
+fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
+    let ringsum = |r: f32, was: &dyn Fn(Ort) -> bool| was(o) || (0..12).any(|k| was([o[0] + r * (k as f32 * 0.5236).sin(), o[1] + r * (k as f32 * 0.5236).cos()]));
+    let baeume = |r: f32| welt.land.baeume.iter().filter(move |b| b.gefaellt.is_none() && regeln::abstand(b.ort, o) < r);
+    if welt.land.trampelpfad(o) {
+        return (("knopf", "schuh".into()), "Trampelpfad".into(), true);
+    }
+    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
+        return (("bau", "weg".into()), "Weg".into(), true);
+    }
+    if ringsum(1.5, &|p| welt.land.ist_fels(p)) {
+        return (rat::warenbild(Ware::Stein), "Fels".into(), false);
+    }
+    if baeume(2.2).next().is_some() || baeume(9.).count() > 4 {
+        let reif = baeume(14.).filter(|b| b.reif()).count();
+        return (rat::warenbild(Ware::Stamm), format!("Wald, {}", texte::stueck(reif as u32, Ware::Stamm)), false);
+    }
+    if ringsum(3., &|p| welt.land.nass(p)) {
+        return (rat::warenbild(Ware::Fisch), "Ufer".into(), false);
+    }
+    (("knopf", "boden".into()), "Wiese".into(), false)
+}
 fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
     let wald = welt.land.baeume.iter().filter(|b| b.reif() && regeln::abstand(b.ort, o) < 14.).count();
     let fels = (0..12).any(|k| welt.land.ist_fels([o[0] + 9. * (k as f32 * 0.52).sin(), o[1] + 9. * (k as f32 * 0.52).cos()]));

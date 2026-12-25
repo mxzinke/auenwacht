@@ -1,5 +1,5 @@
 //! People: what they do all day, and every hand that moves a load.
-use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
+use crate::bauen::{Art::*, Bau, Betrieb, HOFMAUER, Lage, Weise};
 use crate::eis::ANGLER;
 use crate::welt::Stelle;
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
@@ -103,6 +103,9 @@ pub enum Haltung {
     Hinfallen,
     Aufrappeln,
     Eishacken,
+    /// At the baker's oven, with the long peel.
+    Einschiessen,
+    Ausbacken,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -141,6 +144,8 @@ pub enum Wirkung {
     /// A tree falls; its trunk lies there.
     Baum(u32),
     Rezept(u32),
+    /// A step on the way to it.
+    Werkt(u32),
     Spalten(u32),
     Fang(u32),
     Brocken(u32),
@@ -206,7 +211,7 @@ impl Wirkung {
         use Wirkung::*;
         match *self {
             Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) => None,
-            Rezept(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
+            Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
         }
@@ -924,9 +929,13 @@ impl Welt {
                 b.ruhe = 0.;
                 let weg = b.verbauen();
                 let voll = b.fortschritt >= deckel;
+                let mauer = b.hofmauer() && alt <= HOFMAUER;
                 let (fertig, art, tuer) = (b.fortschritt >= 1., b.art, b.tuer());
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
+                }
+                if mauer {
+                    self.hof_geaendert();
                 }
                 if fertig && art.wehr() {
                     self.wehr_fertig(id);
@@ -968,8 +977,10 @@ impl Welt {
             }
             Wirkung::Abtragen(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
+                let stand = b.hofmauer();
                 b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
                 b.ruhe = 0.;
+                let mauer = stand != b.hofmauer();
                 // Two thirds of the wood can be used again.
                 let ganz: u16 = b.preis().summe();
                 let bleibt = (b.fortschritt * ganz as f32).ceil() as u16;
@@ -986,6 +997,9 @@ impl Welt {
                 for w in neu {
                     self.buch.rein[w as usize] += 1;
                 }
+                if mauer {
+                    self.hof_geaendert();
+                }
                 fertig
             }
             // Nobody swings a trunk alone.
@@ -999,7 +1013,7 @@ impl Welt {
                 w.schaden = (w.schaden - dt / 40.).max(0.);
                 w.schaden <= 0.
             }
-            Wirkung::Rezept(id) | Wirkung::Spalten(id) | Wirkung::Fang(id) | Wirkung::Brocken(id) | Wirkung::Feld(id) | Wirkung::Zapfen(id) => {
+            Wirkung::Rezept(id) | Wirkung::Werkt(id) | Wirkung::Spalten(id) | Wirkung::Fang(id) | Wirkung::Brocken(id) | Wirkung::Feld(id) | Wirkung::Zapfen(id) => {
                 if let Some(b) = self.bau_mut(id) {
                     b.ruhe = 0.;
                 }
@@ -1030,9 +1044,12 @@ impl Welt {
     fn wirke(&mut self, m: &mut Mensch, w: Wirkung) -> bool {
         match w {
             Wirkung::Mittag => m.tagwerk.mittag = true,
-            Wirkung::Abend => m.tagwerk.abend = true,
+            Wirkung::Abend => {
+                m.tagwerk.abend = true;
+                self.setzt_sich(m);
+            }
             Wirkung::Pause => m.tagwerk.pause = true,
-            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
+            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle
                     && let Some(b) = self.banden.iter_mut().find(|x| x.id == b)
@@ -1597,6 +1614,12 @@ impl Welt {
         // A new tool when the old one is done.
         if b.geschirr <= 0. {
             if b.lager[Werkzeug] > 0 && b.art != Schmiede {
+                // It lies there, so one goes there for it.
+                if !b.drin(m.ort, 3.) {
+                    p.push_back(Tun::Geh(b.tuer()));
+                    p.push_back(Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nichts));
+                    return true;
+                }
                 let x = self.bau_mut(id).unwrap();
                 x.lager[Werkzeug] -= 1;
                 x.geschirr = 1.;
@@ -1682,7 +1705,15 @@ impl Welt {
                     p.push_back(Tun::Schau(b.ort));
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 }
-                p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
+                if let Some((o, z)) = b.backofen() {
+                    // Kneaded, into the oven, and out again when it smells right.
+                    let am_ofen = [(Haltung::Einschiessen, 4.2, Wirkung::Werkt(id)), (Haltung::Strecken, 3.7, Wirkung::Werkt(id)), (Haltung::Stehen, 3.3, Wirkung::Werkt(id)), (Haltung::Ausbacken, 4.2, Wirkung::Rezept(id))];
+                    p.push_back(Tun::Tu(h, (dauer - 17.) * zaeh, Wirkung::Werkt(id)));
+                    p.extend([Tun::Geh(o), Tun::Schau(z)]);
+                    p.extend(am_ofen.map(|(h, t, w)| Tun::Tu(h, t, w)));
+                } else {
+                    p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
+                }
             }
             Weise::Wald => {
                 // In the warm half of the year a house that waits for its trunks goes before the woodpile, most of all in the first days.
@@ -1690,15 +1721,18 @@ impl Welt {
                 let bau_wartet = self.jahreszeit() < 2 && self.bestand(Brennholz) >= vorrat && self.am_bau_fehlt(Stamm) > 0;
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz) && !bau_wartet;
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
-                // With trunks to spare in the store nobody goes to the wood first.
-                if (kahl || !stamm_fehlt) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
+                // With trunks to spare in the store nobody goes to the wood first, nor while the woodpile is low.
+                // Then one splits while the other brings the next trunk. Not in spring: the first farm waits for its trunks, and
+                // a field sown a day late feeds nobody in winter.
+                let knapp = self.holz_knapp();
+                if (kahl || !stamm_fehlt || knapp) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 1 + knapp as u16 && b.frei() >= 4 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
                         self.hole(p, s, ort, Stamm, 1);
                         self.bringe(p, id, Stamm, 1);
                         return true;
                     }
                 }
-                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
+                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || knapp || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
                     let (o, z) = b.werk().unwrap();
                     if !self.frei_fuer(m.id, o) {
                         return false;
@@ -1709,7 +1743,9 @@ impl Welt {
                     return true;
                 }
                 // Trunks that already lie there are fetched before another tree falls.
-                let liegt = self.dinge.iter().filter(|d| d.ware == Stamm && d.menge > d.verplant).min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)));
+                let liegt = self.dinge.iter().filter(|d| d.ware == Stamm && d.menge > d.verplant).min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)))
+                    // From a far wood others carry, and the axe goes on.
+                    .filter(|d| !(self.weit_im_wald(d.ort) && self.ruecker(m.id) && self.dinge.iter().filter(|x| x.ware == Stamm && x.menge > x.verplant).count() < 5));
                 if let Some(d) = liegt {
                     let (did, dort) = (d.id, d.ort);
                     let hier = holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 3;
@@ -1822,7 +1858,8 @@ impl Welt {
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr());
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
-        for b in zuerst.into_iter().chain(haus).chain(wehr) {
+        // One site nobody gets to must not hold up all the others.
+        for b in zuerst.into_iter().chain(haus).chain(wehr).filter(|b| self.erreichbar(b)) {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
@@ -1847,7 +1884,7 @@ impl Welt {
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 {
+                if fehlt == 0 || bereit && bauer == 0 || w == Stamm && self.ofen_vor_mauer(b) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
@@ -1896,7 +1933,8 @@ impl Welt {
         baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
-        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        // The dealers leave in the evening, the building site stays.
+        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -1950,7 +1988,7 @@ impl Welt {
         false
     }
     /// From somewhere to the nearest store.
-    fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
+    pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
         let ziel = if let Some(b) = platz { self.stapel_platz(b).then_some(b.id) } else { self.senke(ort, w, n).map(|s| s.0) };
@@ -2019,11 +2057,24 @@ impl Welt {
     }
     fn ladung(&self, m: &Mensch, ochse: bool, p: &mut Plan) -> bool {
         let last = |w: Ware| if ochse { if matches!(w, Stamm | Stein | Korn) { 8 } else { 6 } } else { w.last() * 4 };
+        // On market day to the dealers and back with what was bought, before anything that can wait until tomorrow.
+        if self.markt_plan(last, p) {
+            return true;
+        }
+        if self.holzruecken(m, last(Stamm), p) {
+            return true;
+        }
+        let da = |d: &&crate::Ding| d.menge.saturating_sub(d.verplant);
+        if let Some(d) = self.dinge.iter().filter(|d| d.ware != Stamm && da(d) >= 2 * d.ware.last()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
+            && self.schaffe(m, Stelle::Ding(d.id), d.ort, d.ware, da(&d), Some(last(d.ware)), p)
+        {
+            return true;
+        }
         // Sites with a big gap, then the fullest workshop.
-        for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss) {
+        for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
-                if fehlt < 2 {
+                if fehlt < 2 || w == Stamm && self.ofen_vor_mauer(s) {
                     continue;
                 }
                 if let Some((q, ort, da)) = self.quelle(s.ort, w, 2, Some(s.id)) {
@@ -2421,7 +2472,7 @@ impl Welt {
                 || m.drin == Some(id)
                 || m.plan.iter().any(|t| {
                     matches!(t,
-                Tun::Tu(_, _, Rezept(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
+                Tun::Tu(_, _, Rezept(a) | Werkt(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
                     | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
                 })
             {
@@ -2448,7 +2499,7 @@ impl Welt {
     }
     fn anlernen(&mut self, wer: u32, b: &Bau, p: &mut Plan) {
         use Wirkung::*;
-        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rezept(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)))) else { return };
+        let Some(i) = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rezept(_) | Werkt(_) | Feld(_) | Spalten(_) | Baum(_) | Brocken(_) | Setzling(_) | Fang(_)))) else { return };
         let tag = self.tag();
         let betrieb = self.bau_mut(b.id).unwrap();
         let (lehrling, beginn) = *betrieb.lehre.get_or_insert((wer, tag));
@@ -2462,7 +2513,7 @@ impl Welt {
         }
         let Tun::Tu(h, d, w) = p[i] else { return };
         let dauer = if tag == beginn { 12. } else { 6. };
-        if matches!(w, Rezept(_) | Spalten(_) | Brocken(_)) {
+        if matches!(w, Rezept(_) | Werkt(_) | Spalten(_) | Brocken(_)) {
             p[i] = Tun::Tu(h, d * 0.6, w);
             p.insert(i, Tun::Tu(Haltung::Suchen, dauer, Nichts));
             p.insert(i, Tun::Tu(h, d * 0.6, Nichts));

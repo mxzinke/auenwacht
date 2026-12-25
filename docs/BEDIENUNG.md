@@ -31,6 +31,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Links klicken | wählen, bestätigen |
 | Rechts klicken | abbrechen, schließen; ist jemand gewählt: Wachen gehen dorthin, alle anderen übernehmen die Arbeit am angeklickten Haus |
 | Links ziehen oder Bildschirmrand | verschieben |
+| Mittlere Taste ziehen, wer eine hat | verschieben, auch mit einem Haus in der Hand |
 | Rechts ziehen | drehen und neigen |
 | Rad | auf den Mauszeiger zoomen |
 | Trackpad: zwei Finger | verschieben |

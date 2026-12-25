@@ -95,6 +95,12 @@ impl Kamera {
         use std::f32::consts::{PI, TAU};
         self.soll.dreh += (dreh + 0.45 - self.soll.dreh + PI).rem_euclid(TAU) - PI;
     }
+    /// To the side the door is on, and no further: whoever clicks a notice should still know where he is.
+    pub fn seite(&mut self, dreh: f32) {
+        use std::f32::consts::{PI, TAU};
+        let d = (dreh - self.soll.dreh + PI).rem_euclid(TAU) - PI;
+        self.soll.dreh += d.signum() * (d.abs() - 1.1).max(0.);
+    }
     pub fn zoomen(&mut self, f: f32, unter: Option<Vector3>) {
         let alt = self.soll.weit;
         self.soll.weit = (alt * f).clamp(5., 120.);
@@ -125,8 +131,9 @@ impl Kamera {
                 self.flug = 0.;
             }
             let maske = m.get_button_mask();
-            let rechts = maske.is_set(MouseButtonMask::RIGHT) || maske.is_set(MouseButtonMask::MIDDLE);
-            let links = maske.is_set(MouseButtonMask::LEFT) && !malt;
+            let rechts = maske.is_set(MouseButtonMask::RIGHT);
+            // The wheel button moves the map even with a house in the hand.
+            let links = maske.is_set(MouseButtonMask::LEFT) && !malt || maske.is_set(MouseButtonMask::MIDDLE);
             if rechts || links {
                 self.gezogen += w.length();
                 self.zieht = self.gezogen > 5.;
@@ -143,7 +150,7 @@ impl Kamera {
                 MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN if self.flug > 0. => self.flug = 0.,
                 MouseButton::WHEEL_UP if b.is_pressed() => self.zoomen((-0.13 * f).exp(), unter),
                 MouseButton::WHEEL_DOWN if b.is_pressed() => self.zoomen((0.13 * f).exp(), unter),
-                MouseButton::LEFT | MouseButton::RIGHT if b.is_pressed() => {
+                MouseButton::LEFT | MouseButton::RIGHT | MouseButton::MIDDLE if b.is_pressed() => {
                     self.gezogen = 0.;
                     self.zieht = false;
                 }

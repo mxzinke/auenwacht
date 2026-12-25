@@ -36,13 +36,13 @@ fn regale_leeren(w: &mut Welt) {
 #[test]
 fn neben_vollem_lager_hungert_niemand() {
     let mut w = Welt::neu(1);
-    bis(&mut w, 4, 19.95, true);
+    bis(&mut w, 4, 17.95, true);
     regale_leeren(&mut w);
     let weg = |w: &Welt| Ware::ESSEN.iter().map(|&x| w.buch.raus[x as usize]).sum::<i64>();
     let gegessen = weg(&w);
     let (vorher, haeuser) = (essen(&w), w.haushalte.iter().filter(|h| h.haus.is_some()).count());
     assert!(haeuser >= 4 && vorher > 16, "{haeuser} Haushalte, {vorher} Essen");
-    bis(&mut w, 4, 20.005, false);
+    bis(&mut w, 4, 23.005, false);
     assert!(w.haushalte.iter().all(|h| h.hunger == 0.), "{:?}", w.haushalte.iter().map(|h| h.hunger).collect::<Vec<_>>());
     // Everybody had something on the table, and it came from the store.
     let gegessen = weg(&w) - gegessen;
@@ -139,7 +139,7 @@ fn wer_gehen_kann_geht_vorher() {
 fn im_kreis_handeln_bringt_nichts() {
     let mut w = Welt::neu(3);
     let gaeste = [Gast::Kraemer, Gast::Salzfuhrmann, Gast::Tuchhaendlerin, Gast::Kornhaendler];
-    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false };
+    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false, umsatz: 0, auftrag: [0; WAREN] };
     w.haendler = gaeste.iter().enumerate().map(|(k, &g)| stand(9000 + k as u32, g)).collect();
     for tag in 0..16 {
         w.zeit = (tag as f64 + 0.5) * TAG as f64;
@@ -307,4 +307,21 @@ fn neben_vollem_holzlager_friert_niemand() {
         w.schritt();
     }
     assert!(ofen(&w) > 0., "um {:.1} Uhr noch kein Holz im Haus, im Dorf {}", w.stunde(), w.bestand(Ware::Brennholz));
+}
+
+#[test]
+fn kalender_und_sonne_gehen_gleich() {
+    let mut w = Welt::neu(1);
+    assert_eq!(TAG, 18. * 60.);
+    for tag in 0..32 {
+        let mut nacht = 0;
+        for minute in 0..24 * 60 {
+            w.zeit = (tag as f64 + (minute as f64 + 0.5) / 1440.) * TAG as f64;
+            nacht += w.nacht() as u32;
+        }
+        assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, tag / 4 % 4, tag / 16));
+        // Minutes in front of the screen, not in the village.
+        let echt = nacht as f32 / 1440. * TAG / 60.;
+        assert!((6. ..=10.05).contains(&echt), "Tag {tag}: {echt} Minuten Nacht");
+    }
 }

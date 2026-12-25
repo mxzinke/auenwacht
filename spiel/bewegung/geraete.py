@@ -414,6 +414,9 @@ ZUSATZ = {
     "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
     "stemmeisen": "+Y Heft, -Y Schneide",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
+    "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
+    "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
+    "schieberbrot": "wie teiglinge, gebacken",
     "salz": "Streuung in X und Z",
     "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
@@ -549,6 +552,22 @@ def ausruestung(w):
         for y in (-0.63, -0.72, -0.81, -0.89):
             w.brett(y * Y, [0.17, 0.034, 0.017], HELL, fase=0.004)
         w.rohr([-0.55 * Y, -0.9 * Y], [0.018, 0.013], HOLZ, n=8)
+    elif name == "schieber":
+        stiel(w, -0.36 * Y, 1.18 * Y, 0.016)
+        g = [[(1.12 + 0.4 * q) * Y + x * (0.05 + 0.125 * min(1, q * 5) ** 0.6 - 0.05 * max(0, q - 0.75) * 4 * 0.5) * X for x in (-1, 0, 1)] for q in (0, 0.06, 0.2, 0.75, 0.9, 1)]
+        for s in (-1, 1):
+            w.haut([[p + s * 0.007 * Z for p in reihe] for reihe in g], HELL, "holz", rund=False)
+            _aussen(w, 6, s * Z, 3)
+        rand = [r[0] for r in g] + [r[2] for r in g[::-1]]
+        w.haut([[p - 0.007 * Z, p + 0.007 * Z] for p in rand + rand[:1]], HOLZ, "holz", rund=False)
+    elif name in ("teiglinge", "schieberbrot"):
+        # Built standing, then laid down upon the blade.
+        roh = name == "teiglinge"
+        for x, z, dreh in ((0.075, 1.24, 0.2), (-0.075, 1.26, 1.1), (0.005, 1.4, 0.6)):
+            laib(w, np.array([x, 0.026, z]), [0.15, 0.085 if roh else 0.11, 0.135], dreh, 1 if roh else 2, (236, 214, 170) if roh else (198, 116, 46), 4)
+        d = np.array([[1.0, 0, 0], [0, 0, 1], [0, -1, 0]])
+        w.p = [d @ np.asarray(p) for p in w.p]
+        w.n = [d @ np.asarray(n) for n in w.n]
     elif name == "salz":
         for i in range(26):
             ort = 0.05 * sin(i * 2.7) * X + 0.07 * cos(i * 3.4) * Y + 0.05 * sin(i * 1.3) * Z

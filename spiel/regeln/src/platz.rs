@@ -94,7 +94,7 @@ impl Welt {
             }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
-            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren, ..)));
+            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Einschiessen | Ausbacken, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
@@ -148,7 +148,11 @@ impl Welt {
             return;
         }
         let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
-        let frei = offen.into_iter().filter(|&x| self.frei_fuer(m.id, platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
+        // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
+        let tuer = b.tuer();
+        let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));
+        let leer = |o: Ort| !self.belegt_bei(m.id, |z, r| nah(z, o, r) && (an_der_tuer || !nah(z, tuer, 0.02)));
+        let frei = offen.into_iter().filter(|&x| leer(platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
         m.pfad.clear();
         let Some(x) = frei else {
             m.plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
@@ -479,7 +483,7 @@ impl Welt {
             } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
                 v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
             }
-            v.extend(self.hof(b).into_iter().filter(|s| matches!(s.was, crate::hof::Zeug::Flechtzaun | crate::hof::Zeug::Lattenzaun)).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
+            v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
         }
         v.retain(|(_, k)| abstand_kasten(o, k).1 < weit);
         v

@@ -33,6 +33,8 @@ struct Lauf {
     saat: u64,
     summe: u64,
     sekunden: f32,
+    /// Of these the stand-in took so many, the rest is the game.
+    spieler: f32,
     schritte: u64,
     /// Minutes of play until each rank, and until the free town.
     rang: [f64; 6],
@@ -80,7 +82,9 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
         w.schritt();
         l.schritte += 1;
         if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            let denkt = Uhr::neu();
             spieler::regiere(&mut w, &mut s);
+            l.spieler += denkt.elapsed();
         }
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;
         gelesen = w.gemeldet;
@@ -240,5 +244,5 @@ fn main() {
         }
         println!("Wirtschaft: {}", if schief.is_empty() { "im Gleichgewicht".into() } else { format!("nicht im Gleichgewicht, es fehlt {}", schief.join(", ")) });
     }
-    println!("{:.1} s Rechenzeit, je Dorf höchstens {:.1} s", alle.iter().map(|l| l.sekunden).sum::<f32>(), alle.iter().map(|l| l.sekunden).fold(0., f32::max));
+    println!("{:.1} s Rechenzeit, davon der Testspieler {:.1} s, je Dorf höchstens {:.1} s", alle.iter().map(|l| l.sekunden).sum::<f32>(), alle.iter().map(|l| l.spieler).sum::<f32>(), alle.iter().map(|l| l.sekunden).fold(0., f32::max));
 }

@@ -5,6 +5,9 @@
     "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
     "stemmeisen": "+Y Heft, -Y Schneide",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
+    "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
+    "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
+    "schieberbrot": "wie teiglinge, gebacken",
     "salz": "Streuung in X und Z",
     "kohl_hand": "+Y Kopf, -Y Strunk, Ursprung am Strunk",
     "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
@@ -2462,6 +2465,80 @@
           0,
           1
         ]
+      }
+    },
+    "mann_einschiessen": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.9
+      ],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8128097492517261,
+        -0.10438949927168817,
+        0.02430699405114741,
+        0.5725838925461925
+      ],
+      "zusatz": {
+        "knochen": "mann_hand_r",
+        "ort": [
+          -0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.8128097492517261,
+          -0.10438949927168817,
+          0.02430699405114741,
+          0.5725838925461925
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "mann_ausbacken": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        2.1
+      ],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.8128097492517261,
+        -0.10438949927168817,
+        0.02430699405114741,
+        0.5725838925461925
+      ],
+      "zusatz": {
+        "knochen": "mann_hand_r",
+        "ort": [
+          -0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.8128097492517261,
+          -0.10438949927168817,
+          0.02430699405114741,
+          0.5725838925461925
+        ],
+        "geraet": "schieberbrot"
       }
     },
     "mann_trinken": {
@@ -5645,6 +5722,80 @@
           0,
           1
         ]
+      }
+    },
+    "frau_einschiessen": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.9
+      ],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8334847684262259,
+        -0.09651455271341787,
+        0.02616236942299672,
+        0.5434184504984941
+      ],
+      "zusatz": {
+        "knochen": "frau_hand_r",
+        "ort": [
+          -0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.8334847684262259,
+          -0.09651455271341787,
+          0.02616236942299672,
+          0.5434184504984941
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "frau_ausbacken": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        2.1
+      ],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8334847684262259,
+        -0.09651455271341787,
+        0.02616236942299672,
+        0.5434184504984941
+      ],
+      "zusatz": {
+        "knochen": "frau_hand_r",
+        "ort": [
+          -0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.8334847684262259,
+          -0.09651455271341787,
+          0.02616236942299672,
+          0.5434184504984941
+        ],
+        "geraet": "schieberbrot"
       }
     },
     "frau_trinken": {

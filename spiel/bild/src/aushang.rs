@@ -334,12 +334,18 @@ impl Werk {
             wort = format!("{wartende} warten am Burgtor");
         }
         let hell = z.rang >= Rang::Frage;
+        // A new trade is somebody who wants it.
+        let neu = if let Was::Neu(a) = &m.was { welt.meister.iter().find(|x| x.art == *a) } else { None };
+        if let Some((x, wer)) = neu.and_then(|x| Some((x, welt.wer(x.mensch)?))) {
+            wort = format!("{} will {}", wer.name, texte::will(x.art));
+        }
         let mut b = Button::new_alloc();
         self.verdrahte(&mut b, "sprechblase", hin(welt, m));
         merkt(&b, k, geklickt);
         let mut r = self.zeile(8);
         // Whoever asks looks at you.
-        let kopf = z.frage.filter(|&f| f != GATE).and_then(|f| welt.leute.iter().find(|x| x.id == f)).and_then(gesicht);
+        let allein = || welt.bitten.iter().find(|b| b.stand == Stand::Offen && z.frage == Some(GATE) && wartende == 1).map(|b| b.mensch);
+        let kopf = z.frage.filter(|&f| f != GATE).or_else(allein).or(neu.map(|x| x.mensch)).and_then(|f| welt.leute.iter().find(|x| x.id == f)).and_then(gesicht);
         if let Some(t) = kopf {
             r.add_child(&self.bild(Some(t), 46., ""));
         }

@@ -24,6 +24,10 @@ impl Bau {
     pub fn werk(&self) -> Option<(Ort, Ort)> {
         self.art.werkplatz().map(|(o, z)| (self.welt(o), self.welt(z)))
     }
+    /// In front of the oven's mouth, a peel's length away.
+    pub fn backofen(&self) -> Option<(Ort, Ort)> {
+        (self.art == Backstube).then(|| (self.welt([0.26, 3.2]), self.welt([0.26, 1.4])))
+    }
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
         let (q, z) = match (self.art, w) {

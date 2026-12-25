@@ -41,11 +41,11 @@ const FRUEHER: f32 = 1.3;
 impl Sache {
     /// The stories of this file.
     pub fn nachtleben(self) -> bool {
-        matches!(self, Sache::Lagerfeuer | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Raschelt | Sache::Fruehauf | Sache::Hahn)
+        matches!(self, Sache::Lagerfeuer | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Raschelt | Sache::Fruehauf | Sache::Hahn | Sache::Einkauf)
     }
     /// Stories of the dark, which have a count of their own.
     pub fn nachts(self) -> bool {
-        self.nachtleben() || matches!(self, Sache::Schlafwandler | Sache::Nachtsuche)
+        self.nachtleben() && self != Sache::Einkauf || matches!(self, Sache::Schlafwandler | Sache::Nachtsuche)
     }
 }
 fn tu(h: Haltung, t: f32) -> Tun {
@@ -81,12 +81,24 @@ impl Welt {
         };
         wenn((19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize], Sache::Lagerfeuer);
         wenn((abends..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
+        // The afternoon before a dealer comes, when nothing else happens.
+        wenn(still && (13. ..18.5).contains(&h) && !self.zettel().is_empty(), Sache::Einkauf);
         wenn((20. ..22.8).contains(&h) && self.rang >= Rang::Hofdorf && self.dorf().any(|m| self.ist_wache(m)), Sache::Nachtwache);
         wenn(!(1.5..dunkel.min(22.)).contains(&h) || self.fest > 0. && (17.7..19.6).contains(&h), Sache::Zecher);
         wenn(!(4.2..dunkel).contains(&h), Sache::Raschelt);
         wenn((2.4..frueh).contains(&h), Sache::Fruehauf);
         wenn((4.2..7.).contains(&h) && self.haushalte.iter().filter(|h| h.haus.is_some()).count() > 1, Sache::Hahn);
         v
+    }
+    /// Two things worth asking for that come on tomorrow's wagons: what breaks, and what is eaten.
+    pub fn zettel(&self) -> Vec<(Ware, u16)> {
+        let morgen = self.tag() + 1;
+        if !self.ist_markttag(morgen) {
+            return vec![];
+        }
+        let gaeste = self.gaeste(morgen);
+        let kommt = |w: Ware| gaeste.iter().any(|g| g.bringt().iter().any(|b| b.0 == w)) && self.bestellt[w as usize] == 0;
+        [&[(Werkzeug, 2), (Eisen, 4), (Salz, 4)][..], &[(Kohl, 6), (Korn, 6)][..]].into_iter().filter_map(|v| v.iter().copied().find(|x| kommt(x.0))).collect()
     }
     fn feuerstelle(&self) -> Option<Ort> {
         let c = crate::hof::PLATZ;
@@ -122,7 +134,7 @@ impl Welt {
                 von(&v)?
             }
             // Whoever has it far to the wood never lights it before bedtime, and nobody crosses half the valley for a word.
-            Sache::Lagerfeuer | Sache::Morgenplan | Sache::Hahn => {
+            Sache::Lagerfeuer | Sache::Morgenplan | Sache::Einkauf | Sache::Hahn => {
                 let mut v = if wach.is_empty() { frei } else { wach };
                 let tueren: Vec<(u32, Ort)> = self.haushalte.iter().filter_map(|h| Some((h.id, self.bau(h.haus?)?.tuer()))).collect();
                 let weg = |id: &u32| {
@@ -145,7 +157,7 @@ impl Welt {
         };
         let mut v = match was {
             Sache::Lagerfeuer => leer(m, self.feuerstelle()?),
-            Sache::Morgenplan => leer(m, vor_burg(-1.8)),
+            Sache::Morgenplan | Sache::Einkauf => leer(m, vor_burg(-1.8)),
             Sache::Nachtwache => leer(m, vor_burg(1.8)),
             Sache::Zecher => leer(m, self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or([c[0] + 2.4, c[1] + 2.4], |b| b.tuer())),
             Sache::Raschelt => {
@@ -246,6 +258,13 @@ impl Welt {
                 self.ausgang(v.was, v.name.clone(), k as i32, v.ort);
                 // The news goes round at once.
                 self.rufe(v.mensch, vec![tu(Haltung::Rufen, 1.6), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Alle(Haltung::Zeigen, 3.26)), tu(Haltung::Verbeugen, 2.4)]);
+            }
+            (Sache::Einkauf, _) => {
+                let was = self.zettel().get(k as usize).copied().filter(|_| k < 2);
+                if let Some((w, n)) = was {
+                    self.bestellt[w as usize] = n;
+                }
+                self.ausgang(v.was, v.name.clone(), was.map_or(-1, |x| x.0 as i32), v.ort);
             }
             (Sache::Nachtwache, _) => {
                 let wo = match k {

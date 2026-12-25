@@ -56,6 +56,8 @@ const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
 const BERNSTEIN: Color = Color::from_rgba(1., 0.5, 0.03, 0.95);
 /// Deeper than gold, so that it still glows on a sunlit meadow.
 const GLUT: Color = Color::from_rgba(1., 0.56, 0.07, 1.);
+/// Where two would change over.
+const TAUSCH: Color = Color::from_rgba(0.95, 0.55, 0.3, 0.55);
 const GOLD: Color = Color::from_rgba(1., 0.8, 0.36, 0.9);
 
 struct Teile {
@@ -1371,7 +1373,9 @@ impl Spiel {
             let b = &self.welt.bauten[0];
             let tor = abstand(o, b.tuer()) < 7.;
             if tor {
-                t.kamera.vor(b.dreh);
+                // From before the gate, not out of its beams.
+                t.kamera.seite(b.dreh);
+                t.kamera.soll.weit = t.kamera.soll.weit.max(15.);
             }
             let burg = Some(b).filter(|b| tor || !b.drin(o, 0.));
             t.kamera.suche(&self.welt, o, |p| if burg.is_some_and(|b| b.drin(p, 0.) && abstand(p, o) > 2.) { 30. } else { t.haeuser.dach(&self.welt, p) });
@@ -1383,7 +1387,7 @@ impl Spiel {
                 if let (true, Wahl::Bau(id)) = (nah, w)
                     && let Some(b) = self.welt.bau(id)
                 {
-                    t.kamera.vor(b.dreh);
+                    t.kamera.seite(b.dreh);
                 }
             }
         }
@@ -1424,7 +1428,12 @@ impl Spiel {
                 Was::Szene(..) => t.ton.klick("bellSmall", 0.22),
                 Was::Bitte(_) => t.ton.klick("knock", 0.5),
                 Was::Zuzug(..) => t.ton.klick("wheel", 0.5),
-                Was::Fertig(_) => t.ton.bei("hurray", p, 0.35),
+                Was::Fertig(a) => {
+                    t.ton.bei("hurray", p, 0.35);
+                    // What he said about the site is over with it.
+                    let vorn = format!("{}: ", a.name());
+                    t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
+                }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
@@ -1780,9 +1789,17 @@ impl Spiel {
             self.klick("clunk");
             return false;
         }
+        let da: Vec<u32> = self.welt.dorf().filter(|m| m.arbeit == Some(id) && m.id != mensch).map(|m| m.id).collect();
         let gut = self.welt.befehl(Befehl::Umsetzen { mensch, bau: Some(id) });
+        // Where it was full two have changed over, and one says so.
+        let geht = da.into_iter().filter_map(|w| self.welt.wer(w)).find(|m| m.arbeit != Some(id));
+        let tausch = geht.zip(self.welt.wer(mensch)).map(|(a, b)| format!("{} kommt, {} geht", b.name, a.name));
         match gut {
             Err(n) => self.rufe(texte::nein(n)),
+            Ok(()) if tausch.is_some() => {
+                self.ziel = Some((ort, self.uhr));
+                self.rufe(&tausch.unwrap_or_default());
+            }
             Ok(()) if !steht => self.rufe("Fängt an, sobald es steht"),
             Ok(()) => self.ziel = Some((ort, self.uhr)),
         }
@@ -2161,7 +2178,7 @@ impl Spiel {
             let sieht = |o: Ort| {
                 let p = Vector3::new(o[0], welt.land.y(o), o[1]);
                 let q = t.kamera.knoten.unproject_position(p);
-                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.08 && q.x < g.x * 0.85 && q.y > g.y * 0.12 && q.y < g.y * 0.85
+                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.08 && q.x < g.x * 0.85 && q.y > g.y * 0.12 && q.y < g.y * 0.85 && !(q.x > g.x - 450. && q.y < 400.)
             };
             let b = t.kamera.soll;
             if !self.plaetze.iter().any(|p| sieht(p.0))
@@ -2235,8 +2252,9 @@ impl Spiel {
             Modus::Versetzen(_) => {
                 for b in welt.bauten.iter().filter(|b| b.art.plan().haende > 0) {
                     let frei = welt.haende(b.id) < b.art.plan().haende as usize;
+                    // A full house takes one in too, for one who leaves.
                     let farbe = if !frei {
-                        ROT
+                        TAUSCH
                     } else if b.fertig() {
                         hell(GOLD)
                     } else {
@@ -2882,6 +2900,7 @@ impl Spiel {
                     "raschelt" => S::Raschelt,
                     "frueh" => S::Fruehauf,
                     "hahn" => S::Hahn,
+                    "zettel" => S::Einkauf,
                     "herold" => S::Herold,
                     "bader" => S::Fremder(F::Bader),
                     "soldat" => S::Fremder(F::Soldat),

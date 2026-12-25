@@ -33,6 +33,7 @@ pub use bruecke::{Uebergang, uebergang};
 pub use fachwerk::tuerfluegel;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
+pub use platz::VORPLATZ;
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
 pub use spuren::{Spur, spur};
 use werk::*;

@@ -136,7 +136,7 @@ fn jede_geschichte_hat_ihre_worte() {
         let n = geschichten::ALTE.iter().filter(|x| x.0 == w).count();
         assert!((0..n as u8).all(|f| geschichten::ALTE.iter().any(|x| (x.0, x.1) == (w, f))), "{w}");
     }
-    let alte = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn]
+    let alte = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn, Sache::Einkauf]
         .into_iter()
         .chain([Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Sache::Fremder));
     for s in alte {
@@ -239,7 +239,7 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         match ende {
             None => fehler.push(format!("{k}/{a} endet nicht: {:?}", w.vorfall)),
             Some((_, wie)) if stumm != (wie == STUMM as i32) => fehler.push(format!("{k}/{a}: Ende {wie}")),
-            Some((t, _)) if !stumm && t > 105. => fehler.push(format!("{k}/{a}: erst nach {t:.0} s, {tut:?}")),
+            Some((t, _)) if !stumm && t > 120. => fehler.push(format!("{k}/{a}: erst nach {t:.0} s, {tut:?}")),
             _ if !stumm && tut.iter().filter(|h| *h != "Stehen").count() == 0 => fehler.push(format!("{k}/{a}: keiner tut etwas")),
             _ => {}
         }

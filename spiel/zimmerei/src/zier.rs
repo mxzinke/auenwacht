@@ -463,6 +463,22 @@ fn boot(w: &mut Werk) {
         w.balken(0.931, Balken, HOLZ, V(r * 0.242, 0.26, -1.521), V(r * 0.31, 0.26, 1.474), 0.058, 0.058);
         w.block(0.942, Brett, HOLZ, V(r * 0.31, 0.26, 1.477), V(0.204, 0.066, 0.624));
     }
+    // Boards over the bilge, well above the water outside: nobody rows with wet feet.
+    let boden = |j: i32| {
+        let a = j as f32 / n as f32 * 2. - 1.;
+        let h = 0.182 / (0.593 + a * a * 0.283);
+        (0.057 + (0.433 + h * 0.294) * (1. - a * a) + 0.012, a * 2.252)
+    };
+    let latten = if w.nah { 4 } else { 1 };
+    for i in 0..n {
+        let ((b0, z0), (b1, z1)) = (boden(i), boden(i + 1));
+        for k in 0..latten {
+            let (u, v) = (k as f32 / latten as f32 * 2. - 1., (k + 1) as f32 / latten as f32 * 2. - 1.);
+            let c = HOLZ * (0.62 + 0.09 * (k % 2) as f32);
+            let y = -0.025;
+            w.flaeche(0.41 + 0.13 * k as f32, Brett, c, &[V(b1 * u, y, z1), V(b1 * v, y, z1), V(b0 * v, y, z0), V(b0 * u, y, z0)]);
+        }
+    }
     for j in -1..=1 {
         w.block(0.87, Brett, HOLZ, V(0., 0.187, j as f32 * 0.916), V(if j == 0 { 1.32 } else { 1.167 }, 0.088, 0.256));
     }
