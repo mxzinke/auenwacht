@@ -1,0 +1,424 @@
+//! The news above the little map: three places at most, each stays where it is, and nothing changes under the mouse.
+//! A question hangs there until it is answered, danger pushes the rest aside, small things share one strip.
+use super::*;
+use std::cell::Cell;
+
+/// What may push what aside.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Rang {
+    Kram,
+    Kunde,
+    Frage,
+    Gefahr,
+}
+impl Rang {
+    /// How long it hangs. A question waits for its answer.
+    fn dauer(self) -> f32 {
+        match self {
+            Rang::Kram => 9.,
+            Rang::Kunde => 14.,
+            Rang::Frage => f32::MAX,
+            Rang::Gefahr => 30.,
+        }
+    }
+}
+fn rang(w: &Was) -> Rang {
+    match w {
+        Was::Raeuber(_) | Was::Schleicher | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) => Rang::Gefahr,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        _ => Rang::Kunde,
+    }
+}
+/// The same small thing again only counts on.
+fn dazu(alt: &mut Was, neu: &Was) -> bool {
+    match (alt, neu) {
+        (Was::Verkauf(w, n, t), Was::Verkauf(w2, n2, t2)) | (Was::Geliefert(w, n, t), Was::Geliefert(w2, n2, t2)) if w == w2 => (*n, *t) = (*n + n2, *t + t2),
+        (Was::Ernte(w, n), Was::Ernte(w2, n2)) | (Was::Verdorben(w, n), Was::Verdorben(w2, n2)) if w == w2 => *n += n2,
+        (a, b) => return a == b,
+    }
+    true
+}
+struct Zettelchen {
+    rang: Rang,
+    /// The story of this person, or whoever waits at the gate.
+    frage: Option<u32>,
+    /// The news on it, the latest last, and how often.
+    was: Vec<(regeln::welt::Meldung, u32)>,
+    rest: f32,
+    platz: Option<usize>,
+}
+pub struct Aushang {
+    plaetze: [Ecke; PLAETZE],
+    liste: Ecke,
+    offen: Vec<Zettelchen>,
+    gelesen: u64,
+    /// The place that was clicked: read is read.
+    geklickt: Rc<Cell<Option<usize>>>,
+    /// The older news lie open, and how long the mouse has been away from them.
+    nachlese: Option<f32>,
+}
+const PLAETZE: usize = 3;
+/// Above the little map, and how high a place is.
+const UNTEN: f32 = 262.;
+const HOCH: f32 = 68.;
+/// The strip never grows longer than this.
+const KRAM: usize = 5;
+const GATE: u32 = 0;
+
+impl Aushang {
+    pub fn neu(wurzel: &mut Gd<Control>) -> Self {
+        let ecke = |wurzel: &mut Gd<Control>, k: usize| Ecke::neu(wurzel, LayoutPreset::BOTTOM_RIGHT, -12., -UNTEN - k as f32 * HOCH);
+        Self { plaetze: std::array::from_fn(|k| ecke(wurzel, k)), liste: ecke(wurzel, 0), offen: vec![], gelesen: 0, geklickt: Rc::default(), nachlese: None }
+    }
+    pub fn vergiss(&mut self, welt: &Welt) {
+        self.gelesen = welt.gemeldet;
+        self.offen.clear();
+        self.nachlese = None;
+    }
+    /// Everything is written anew; larger letters need higher places.
+    pub fn schrift(&mut self) {
+        for (k, e) in self.plaetze.iter_mut().chain([&mut self.liste]).enumerate() {
+            e.stempel = 0;
+            let y = -UNTEN - (k % PLAETZE) as f32 * HOCH * SCHRIFT.get();
+            e.knoten.set_offset(Side::TOP, y);
+            e.knoten.set_offset(Side::BOTTOM, y);
+        }
+    }
+    /// Beside an open sheet only danger still hangs there; the rest waits and loses no time.
+    pub fn zeigen(&mut self, an: bool, blatt: bool) {
+        for (k, e) in self.plaetze.iter_mut().enumerate() {
+            e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k) && (!blatt || z.rang == Rang::Gefahr)));
+        }
+        self.liste.knoten.set_visible(an && self.nachlese.is_some());
+    }
+    pub fn nachlesen(&mut self) {
+        self.nachlese = if self.nachlese.is_some() { None } else { Some(0.) };
+    }
+    pub fn liest(&self) -> bool {
+        self.nachlese.is_some()
+    }
+    /// Every picture: time runs, but not while the mouse is near or a sheet lies above.
+    pub fn takt(&mut self, dt: f32, maus: Vector2, verdeckt: bool) {
+        let nah = self.nah(maus);
+        if let Some(t) = &mut self.nachlese {
+            *t = if self.liste.knoten.get_global_rect().grow(60.).contains_point(maus) { 0. } else { *t + dt };
+            if *t > 9. || verdeckt {
+                self.nachlese = None;
+            }
+        }
+        if let Some(k) = self.geklickt.take() {
+            for z in self.offen.iter_mut().filter(|z| z.platz == Some(k) && z.rang != Rang::Frage) {
+                z.rest = 0.6;
+            }
+        }
+        if nah || verdeckt || self.nachlese.is_some() {
+            return;
+        }
+        for z in &mut self.offen {
+            z.rest -= dt;
+            if let Some(k) = z.platz {
+                let puls = if z.rang == Rang::Gefahr { 1.12 + 0.2 * (z.rest * 5.).sin() } else { 1. };
+                self.plaetze[k].knoten.set_modulate(Color::from_rgba(puls, puls, puls, (z.rest / 0.6).clamp(0., 1.)));
+            }
+        }
+    }
+    fn nah(&self, maus: Vector2) -> bool {
+        self.offen.iter().filter_map(|z| z.platz).any(|k| self.plaetze[k].knoten.get_global_rect().grow(40.).contains_point(maus))
+    }
+    fn fragen(welt: &Welt) -> Vec<(u32, regeln::welt::Meldung)> {
+        let letzte = |f: &dyn Fn(&Was) -> bool| welt.meldungen.iter().rev().find(|m| f(&m.was)).cloned();
+        let mut v = vec![];
+        if let Some(x) = welt.vorfall_offen()
+            && let Some(m) = letzte(&|w| matches!(w, Was::Vorfall(s, _) if *s == x.was))
+        {
+            v.push((x.mensch, m));
+        }
+        if let Some(m) = letzte(&|w| matches!(w, Was::Bitte(n) if welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == *n))) {
+            v.push((GATE, m));
+        }
+        v
+    }
+    /// Takes in what is new, lets go of what is old and gives every slip its place.
+    pub(super) fn richte(&mut self, w: &Werk, welt: &Welt, maus: Vector2, frei: f32) {
+        let nah = self.nah(maus);
+        let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
+        self.gelesen = welt.gemeldet;
+        for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..)) && texte::meldung(m, welt.ortsname()).is_some() {
+                self.nimm(m, nah);
+            }
+        }
+        // As long as it goes on one may still go there, unless other news want the place.
+        if !self.offen.iter().any(|z| z.platz.is_none()) {
+            let laeuft = |w: &Was| match w {
+                Was::Fest => welt.feiert().is_some(),
+                Was::Szene(nr, _) => welt.szene.as_ref().is_some_and(|s| s.nr == *nr),
+                _ => false,
+            };
+            for z in self.offen.iter_mut().filter(|z| laeuft(&z.was[0].0.was)) {
+                z.rest = z.rest.max(2.);
+            }
+        }
+        let fragen = Self::fragen(welt);
+        for (wer, m) in &fragen {
+            match self.offen.iter_mut().find(|z| z.frage == Some(*wer)) {
+                Some(z) => z.was = vec![(m.clone(), 1)],
+                None => self.offen.push(Zettelchen { rang: Rang::Frage, frage: Some(*wer), was: vec![(m.clone(), 1)], rest: f32::MAX, platz: None }),
+            }
+        }
+        if !nah {
+            self.offen.retain(|z| z.frage.map_or(z.rest > 0., |f| fragen.iter().any(|x| x.0 == f)));
+        }
+        // As many places as fit below the steward.
+        let da = ((frei / (HOCH * SCHRIFT.get())) as usize).clamp(1, PLAETZE);
+        let mut reihe: Vec<usize> = (0..self.offen.len()).filter(|&i| self.offen[i].platz.is_none()).collect();
+        reihe.sort_by_key(|&i| std::cmp::Reverse(self.offen[i].rang));
+        let mut fort = vec![];
+        for i in reihe {
+            let leer = (0..da).find(|&k| self.offen.iter().all(|z| z.platz != Some(k)));
+            let mut platz = leer;
+            // Who gives way: the least important, and of these the one that has hung longest.
+            if platz.is_none() && !nah && self.offen[i].rang >= Rang::Frage {
+                let hier = (0..self.offen.len()).filter(|&j| self.offen[j].platz.is_some() && self.offen[j].rang < self.offen[i].rang);
+                if let Some(j) = hier.min_by(|&a, &b| (self.offen[a].rang, self.offen[a].rest).partial_cmp(&(self.offen[b].rang, self.offen[b].rest)).unwrap()) {
+                    if self.offen[j].rang < Rang::Frage {
+                        fort.push(j);
+                    }
+                    platz = self.offen[j].platz.take();
+                }
+            }
+            self.offen[i].platz = platz;
+        }
+        fort.sort();
+        for j in fort.into_iter().rev() {
+            self.offen.remove(j);
+        }
+        self.male(w, welt);
+        self.male_liste(w, welt);
+    }
+    fn nimm(&mut self, m: &regeln::welt::Meldung, nah: bool) {
+        let r = rang(&m.was);
+        if r == Rang::Kram {
+            if let Some(z) = self.offen.iter_mut().find(|z| z.rang == r) {
+                z.rest = r.dauer();
+                match z.was.iter_mut().find_map(|(x, n)| dazu(&mut x.was, &m.was).then_some((&mut x.ort, n))) {
+                    Some((o, n)) => (*o, *n) = (m.ort, *n + 1),
+                    None => z.was.push((m.clone(), 1)),
+                }
+                if z.was.len() > KRAM && !nah {
+                    z.was.remove(0);
+                }
+                return;
+            }
+        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && z.was[0].0.was == m.was) {
+            z.rest = r.dauer();
+            return;
+        }
+        // Ten things at once are no news any more, but a crowd.
+        if r == Rang::Kunde && self.offen.iter().filter(|z| z.rang == r && z.platz.is_none()).count() >= 3 {
+            let i = self.offen.iter().position(|z| z.rang == r && z.platz.is_none()).unwrap();
+            self.offen.remove(i);
+        }
+        self.offen.push(Zettelchen { rang: r, frage: None, was: vec![(m.clone(), 1)], rest: r.dauer(), platz: None });
+    }
+    fn male(&mut self, w: &Werk, welt: &Welt) {
+        for (k, e) in self.plaetze.iter_mut().enumerate() {
+            let z = self.offen.iter().find(|z| z.platz == Some(k));
+            let wartende = welt.bitten.iter().filter(|b| b.stand == Stand::Offen).count();
+            let st = stempel(|h| {
+                if let Some(z) = z {
+                    (z.rang as u8, z.frage).hash(h);
+                    z.was.iter().for_each(|(m, n)| (format!("{:?}", m.was), n).hash(h));
+                    (z.frage == Some(GATE)).then_some(wartende).hash(h);
+                }
+            });
+            let geklickt = self.geklickt.clone();
+            let mut frisch = false;
+            e.setze(st | 1, || {
+                let z = z?;
+                frisch = true;
+                let mut b: Gd<Control> = match z.rang {
+                    Rang::Kram => w.kram(welt, &z.was, k, &geklickt),
+                    _ => w.anschlag(welt, z, wartende, k, &geklickt).upcast(),
+                };
+                b.set_h_size_flags(SizeFlags::SHRINK_END);
+                Some(b)
+            });
+            if frisch {
+                e.knoten.set_modulate(WEISS);
+            }
+        }
+    }
+    /// The last things that happened, for whoever has missed them.
+    fn male_liste(&mut self, w: &Werk, welt: &Welt) {
+        let auf = self.nachlese.is_some();
+        self.liste.setze(stempel(|h| (auf, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
+            auf.then_some(())?;
+            let mut r = w.rahmen("tafel", 16.);
+            let mut s = w.stapel(3);
+            let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
+            for m in welt.meldungen.iter().rev() {
+                if let Some((.., wort, _)) = texte::meldung(m, welt.ortsname())
+                    && da.len() < 8
+                    && !da.iter().any(|x| x.1 == wort)
+                {
+                    da.push((m, wort));
+                }
+            }
+            for (m, _) in da.iter().rev() {
+                let (ordner, name, wort, schlimm) = texte::meldung(m, welt.ortsname())?;
+                let mut z = w.zeile(8);
+                let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
+                z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 14, false));
+                z.add_child(&w.bild(bild(ordner, &name), 28., ""));
+                let mut l = w.text(&wort, 17, false);
+                if schlimm {
+                    l.add_theme_color_override("font_color", SCHLECHT);
+                }
+                z.add_child(&l);
+                stumm(&z.clone().upcast());
+                let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
+                for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
+                    let mut f = StyleBoxFlat::new_gd();
+                    f.set_bg_color(Color::from_rgba(1., 0.9, 0.65, hell));
+                    f.set_corner_radius_all(5);
+                    b.add_theme_stylebox_override(art, &f);
+                }
+                s.add_child(&b);
+            }
+            r.add_child(&s);
+            Some(r.upcast())
+        });
+    }
+}
+fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt::Tat> {
+    welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.))
+}
+/// Where a click on this news leads.
+fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
+    let da = Wunsch::Hin(m.ort);
+    match &m.was {
+        Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
+        Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
+        Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
+        Was::Fest | Was::Rang(_) | Was::Frei | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
+        Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
+        Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
+        Was::Verkauf(..) | Was::Geliefert(..) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
+        Was::Neu(a) => welt.meister_wartet().find(|x| x.art == *a).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.mensch))),
+        Was::Fertig(a) => welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),
+        _ => da,
+    }
+}
+fn merkt(b: &Gd<Button>, k: usize, geklickt: &Rc<Cell<Option<usize>>>) {
+    let g = geklickt.clone();
+    b.signals().pressed().connect(move || g.set(Some(k)));
+}
+/// The button is as wide as what stands on it, also once the letters are measured on the screen.
+fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f32) {
+    let passe = move |b: &mut Gd<Button>, r: &Gd<HBoxContainer>| {
+        let g = r.get_combined_minimum_size() + rand;
+        b.set_custom_minimum_size(Vector2::new(g.x, g.y.max(hoch)));
+    };
+    passe(b, r);
+    b.add_child(r);
+    let (mut b, i) = (b.clone(), r.clone());
+    r.signals().minimum_size_changed().connect(move || passe(&mut b, &i));
+}
+impl Werk {
+    /// A question on the blue board, danger on the red one, news on parchment.
+    fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Button> {
+        let m = &z.was[0].0;
+        let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
+        if z.frage == Some(GATE) && wartende > 1 {
+            wort = format!("{wartende} warten am Burgtor");
+        }
+        let hell = z.rang >= Rang::Frage;
+        let mut b = Button::new_alloc();
+        self.verdrahte(&mut b, "sprechblase", hin(welt, m));
+        merkt(&b, k, geklickt);
+        let mut r = self.zeile(8);
+        // Whoever asks looks at you.
+        let kopf = z.frage.filter(|&f| f != GATE).and_then(|f| welt.leute.iter().find(|x| x.id == f)).and_then(gesicht);
+        if let Some(t) = kopf {
+            r.add_child(&self.bild(Some(t), 46., ""));
+        }
+        r.add_child(&self.bild(bild(ordner, &name), if hell { 40. } else { 32. }, ""));
+        r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        if let Some(x) = tat(welt, m) {
+            // Why it was so easy stands right behind it.
+            let mut warum = vec![];
+            for (ja, n, wort) in [(x.warum.voll, "vollesregal", texte::VOLL), (x.warum.dunkel, "dunkel", texte::DUNKEL), (x.warum.unbewacht, "unbewacht", texte::UNBEWACHT)] {
+                if ja {
+                    r.add_child(&self.bild(bild("grund", n), 34., ""));
+                    warum.push(wort);
+                }
+            }
+            b.set_tooltip_text(&umbrich(&warum.join("\n")));
+        }
+        stumm(&r.clone().upcast());
+        let rahmen = match z.rang {
+            Rang::Gefahr => "schild_rot",
+            Rang::Frage => "schild",
+            _ => "sprechblase",
+        };
+        let hoch = if hell { 60. } else { 52. } * SCHRIFT.get();
+        umschliesse(&mut b, &r, Vector2::new(32., 12.), hoch);
+        r.set_anchors_and_offsets_preset_ex(LayoutPreset::FULL_RECT).margin(5).done();
+        r.set_offset(Side::LEFT, 15.);
+        r.set_offset(Side::RIGHT, -15.);
+        for (art, hell) in [("normal", 1.), ("hover", 1.14), ("pressed", 1.25)] {
+            let mut k = kasten(rahmen, 6.);
+            let rot = if schlimm && rahmen == "sprechblase" { 0.78 } else { 1. };
+            k.set_modulate(Color::from_rgb(hell, hell * rot, hell * rot.powf(1.4)));
+            b.add_theme_stylebox_override(art, &k);
+        }
+        b
+    }
+    /// Small things side by side: a sign, a number, and the words only under the mouse. New ones join on the left.
+    fn kram(&self, welt: &Welt, was: &[(regeln::welt::Meldung, u32)], k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Control> {
+        let mut r = self.rahmen("leiste", 7.);
+        let mut z = self.zeile(4);
+        for (m, mal) in was.iter().rev() {
+            let Some((ordner, name, wort, schlimm)) = texte::meldung(m, welt.ortsname()) else { continue };
+            let zahl = match &m.was {
+                Was::Verkauf(_, _, t) => format!("+{t}"),
+                Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),
+                Was::Verdorben(_, n) => format!("−{n}"),
+                _ if *mal > 1 => format!("{mal}×"),
+                _ => String::new(),
+            };
+            let mut s = self.zeile(2);
+            s.add_child(&self.bild(bild(ordner, &name), 32., ""));
+            match &m.was {
+                Was::Fertig(_) => s.add_child(&self.bild(bild("knopf", "ja"), 20., "")),
+                Was::Verkauf(..) => s.add_child(&self.bild(bild("ware", "taler"), 22., "")),
+                _ => {}
+            }
+            if !zahl.is_empty() {
+                let mut l = self.text(&zahl, 17, true);
+                if schlimm {
+                    l.add_theme_color_override("font_color", Color::from_rgb(1., 0.62, 0.5));
+                }
+                s.add_child(&l);
+            }
+            stumm(&s.clone().upcast());
+            let mut b = Button::new_alloc();
+            self.verdrahte(&mut b, "leer", hin(welt, m));
+            merkt(&b, k, geklickt);
+            b.set_tooltip_text(&umbrich(&wort));
+            for (art, hell) in [("normal", 0.), ("hover", 0.28), ("pressed", 0.45)] {
+                let mut f = StyleBoxFlat::new_gd();
+                f.set_bg_color(Color::from_rgba(1., 0.85, 0.5, hell));
+                f.set_corner_radius_all(5);
+                b.add_theme_stylebox_override(art, &f);
+            }
+            umschliesse(&mut b, &s, Vector2::new(12., 4.), 36. * SCHRIFT.get());
+            s.set_anchors_and_offsets_preset_ex(LayoutPreset::FULL_RECT).margin(2).done();
+            s.set_offset(Side::LEFT, 5.);
+            z.add_child(&b);
+        }
+        r.add_child(&z);
+        r.upcast()
+    }
+}

@@ -322,7 +322,8 @@ pub struct Welt {
     pub(crate) karte: Karte,
     #[serde(skip, default)]
     pub(crate) verkehr: crate::platz::Verkehr,
-    #[serde(skip)]
+    /// The ways want to be worked out anew at the next step, also when the save falls in between.
+    #[serde(default)]
     pub(crate) gelaende_neu: bool,
     /// The map as robbers see it, as long as no wall changes.
     #[serde(skip)]
@@ -685,7 +686,7 @@ impl Welt {
     }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
-        self.gelaende_neu = true;
+        let faellig = std::mem::replace(&mut self.gelaende_neu, true);
         self.hof_geaendert();
         self.stuempfe = self.land.baeume.iter().enumerate().filter_map(|(i, b)| b.gefaellt.map(|_| i)).collect();
         self.verplant.clear();
@@ -703,7 +704,9 @@ impl Welt {
         let gemerkt = std::mem::take(&mut self.karte.kosten);
         self.gestelle_pruefen();
         self.karte_pruefen();
-        self.karte.erinnern(gemerkt);
+        if !faellig {
+            self.karte.erinnern(gemerkt);
+        }
         if self.nass < 0. {
             self.nass = crate::wetter::nass(self.zeit);
             self.bruecken_neu();
@@ -1087,12 +1090,14 @@ impl Welt {
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
         let buehne = self.buehne();
+        let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
+        let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
-                    Some(t @ (Tun::Geh(_) | Tun::Renn(_))) if !m.pfad.is_empty() && !m.steckt() && !matches!(m.rolle, Rolle::Raeuber(_)) => {
+                    Some(t @ (Tun::Geh(z) | Tun::Renn(z))) if !m.pfad.is_empty() && !m.steckt() && !kommt_an(m, *z) && !matches!(m.rolle, Rolle::Raeuber(_)) => {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();

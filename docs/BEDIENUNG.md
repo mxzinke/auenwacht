@@ -16,7 +16,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Maus über dem Lager zeigt den Bestand | gilt für alles: Darüberfahren zeigt, Klicken öffnet. Fährt man über ein Haus, erscheint darüber, wie es ihm geht: arbeitet, wartet, Feierabend, genug auf Lager |
 | Baumenü mit allen Bauten | nur was man schon bauen darf. Am Anfang ist das ein einziges Haus |
 | Klick auf eine Ware zeigt ihre ganze Kette | genauso: Die Kamera fährt dorthin, wo das meiste liegt. Wer die Ware macht, leuchtet golden, wer sie braucht, blau. Der nächste Klick führt zum nächsten Lagerplatz |
-| Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte stellt auch die Kamera zurück. Eine Meldung führt mit einem Klick an ihren Ort |
+| Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte zeigt die ganze Burg und ihre Tafel mit den Bitten. Eine Meldung führt mit einem Klick an ihren Ort, die Schriftrolle neben der Karte zeigt die letzten acht |
 
 ## Was wir anders machen
 
@@ -37,7 +37,13 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Trackpad: spreizen | zoomen |
 | Trackpad: mit zwei Fingern drücken und ziehen | drehen und neigen |
 
-Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchtet der Boden von selbst.
+Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchten die drei besten Plätze am Hof, die Kamera fährt hin, und an der Maus steht, wie viel Korn dort im Jahr wächst.
+
+**Meldungen** hängen über der Karte, höchstens drei. Blau mit Gesicht ist eine Frage und bleibt, bis sie beantwortet ist. Rot ist Gefahr und verdrängt Unwichtiges. Pergament ist eine Nachricht und geht nach 14 Sekunden. Kleinkram (fertig, verkauft, reif) teilt sich einen Streifen aus Symbolen und Zahlen und geht nach 9 Sekunden. Jede behält ihren Platz. Solange die Maus in der Nähe ist, verschwindet und verrutscht nichts.
+
+**Werkzeug in der Hand:** Wo ein Haus nicht stehen kann, zeigt nur roter Boden das an, kein Haus verdeckt die Leute. Ein Klick auf jemanden, auf ein Haus oder eine Meldung legt das Werkzeug weg. Der Bauvorschlag auf freiem Boden geht, wenn man weiterfährt.
+
+**Zahlen:** Oben und im Vorratsfenster zählt alles im Dorf, auch was gerade getragen wird. Darunter steht mit Lager und Haus, was wo liegt. Beim Verkauf ist die Zahl neben dem Lager die Grenze für Händler, der Hammer daneben zeigt, was die Baustellen noch holen.
 
 Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein Klick auf das zweite tut es oder nimmt das Haus in die Hand. Auch Gründe für Diebstahl, Lehrzeit und Trauer sind Zeichen, ein Klick darauf erklärt sie.
 
