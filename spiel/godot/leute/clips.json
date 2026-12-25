@@ -4,6 +4,13 @@
     "werkbalken": "Mitte am Boden, Balken längs X, Oberkante Y 0,78, Zapfenloch bei X 0,07",
     "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
     "stemmeisen": "+Y Heft, -Y Schneide",
+    "flegel": "+Y Stiel, Riemen bei Y 1,22, zweiter Griff bei +0,24 m",
+    "flegelholz": "+Y ab dem Riemen",
+    "strohbausch": "Mitte, Stroh auf den Zinken",
+    "strohbund": "wie korb, ein Arm voll Stroh, längs X",
+    "garben_lose": "Mitte am Boden, eine aufgeschnittene Garbe, Halme längs X",
+    "strohlage": "Mitte am Boden, gedroschen, längs X",
+    "kornhaufen": "Mitte am Boden, zusammengekehrt",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
     "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
@@ -3138,6 +3145,80 @@
         0.025349656306126744,
         0.5644273015652377
       ]
+    },
+    "mann_dreschen": {
+      "dauer": 1.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.2
+      ],
+      "geraet": "flegel",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8584862871763752,
+        -0.10194901172993992,
+        0.03308166448782272,
+        0.5015110140486705
+      ],
+      "zusatz": {
+        "geraet": "flegelholz",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_gabeln": {
+      "dauer": 3.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.8
+      ],
+      "geraet": "mistgabel",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.9624126143115258,
+        -0.08913507310111289,
+        0.05952256934353184,
+        0.2495475151069593
+      ],
+      "zusatz": {
+        "geraet": "strohbausch",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_trinken": {
       "dauer": 3.21,
@@ -6970,6 +7051,80 @@
         0.02712619075688235,
         0.535056571031564
       ]
+    },
+    "frau_dreschen": {
+      "dauer": 1.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.2
+      ],
+      "geraet": "flegel",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.8766105843542257,
+        -0.09394497922222343,
+        0.034261776635669206,
+        0.4706956075202386
+      ],
+      "zusatz": {
+        "geraet": "flegelholz",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_gabeln": {
+      "dauer": 3.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.8
+      ],
+      "geraet": "mistgabel",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.9714880653509383,
+        -0.08111133469403861,
+        0.05848486849987892,
+        0.21496839400571108
+      ],
+      "zusatz": {
+        "geraet": "strohbausch",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_trinken": {
       "dauer": 3.21,

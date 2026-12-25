@@ -1341,6 +1341,9 @@ impl Leute {
                                 t.seit % c.dauer
                             } else if clip.ends_with("_formen") {
                                 formt(m).unwrap_or(0.) % c.dauer
+                            } else if m.haltung == Haltung::Dreschen {
+                                // Two flails, one beat: the other one falls while this one rises.
+                                ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
                             } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) || clip.ends_with("_entasten") {
                                 m.seit % c.dauer
                             } else {
@@ -1405,7 +1408,7 @@ impl Leute {
             } else if m.gegner.is_some()
                 || f.clip.ends_with("_entasten")
                 || f.clip.ends_with("_formen")
-                || matches!(m.haltung, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Aufnehmen | Haltung::Abschieben | Haltung::Gluehen | Haltung::Abschrecken | Haltung::Einmaischen | Haltung::Abfuellen | Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
+                || matches!(m.haltung, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Aufnehmen | Haltung::Abschieben | Haltung::Gluehen | Haltung::Abschrecken | Haltung::Einmaischen | Haltung::Abfuellen | Haltung::Dreschen | Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
             {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
@@ -1875,6 +1878,7 @@ fn am_gurt(name: &str) -> bool {
             | "spaten"
             | "hacke"
             | "spitzhacke"
+            | "flegel"
             | "kelle"
             | "besen"
             | "nudelholz"
@@ -2140,6 +2144,8 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Einmaischen => "dreschen",
         Haltung::Abfuellen => "kelle",
         Haltung::Brechen => "fels",
+        Haltung::Dreschen => "flegel",
+        Haltung::Gabeln => "gabel",
         Haltung::Rufen => "ruf",
         Haltung::Jubeln => "jubel",
         Haltung::Kaufen => "muenze",
@@ -2583,6 +2589,8 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
         Abfuellen => "absacken",
         Brechen => "brechen",
+        Dreschen => "dreschen",
+        Gabeln => "gabeln",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",

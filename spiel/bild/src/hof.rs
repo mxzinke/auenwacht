@@ -92,6 +92,8 @@ fn zier(z: Zeug) -> Zier {
         Zeug::Wegweiser => Zier::Wegweiser,
         Zeug::Kapellchen => Zier::Kapellchen,
         Zeug::Strohmann => Zier::Strohmann,
+        Zeug::Tenne => Zier::Tenne,
+        Zeug::Misthaufen => Zier::Misthaufen,
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
@@ -329,8 +331,20 @@ impl Hoefe {
                     dazu(&mut f, &bau.fern, Transform3D::IDENTITY, folge);
                     eigen.push((n, f, t, if s.was == Zeug::Kapellchen { 2. * FERN } else { FERN }));
                 } else {
-                    dazu(&mut nah, &bau.nah, t, folge);
-                    dazu(&mut fern, &bau.fern, t, folge);
+                    for (haufen, teile) in [(&mut nah, &bau.nah), (&mut fern, &bau.fern)] {
+                        let von: Vec<usize> = haufen.iter().map(|x: &Netz| x.ort.len()).collect();
+                        dazu(haufen, teile, t, folge);
+                        if s.was != Zeug::Tenne {
+                            continue;
+                        }
+                        // The boards lie on the slope as it is.
+                        for (k, x) in haufen.iter_mut().enumerate() {
+                            for p in &mut x.ort[von.get(k).copied().unwrap_or(0)..] {
+                                let q = null * Vector3::from_array(*p);
+                                p[1] += welt.land.y([q.x, q.z]) - (null * t.origin).y;
+                            }
+                        }
+                    }
                 }
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
             }

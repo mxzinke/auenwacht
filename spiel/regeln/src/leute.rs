@@ -126,6 +126,9 @@ pub enum Haltung {
     Brechen,
     /// A young tree is set into its hole and trodden in with the hands.
     Setzen,
+    /// On the farm, with the flail and with the fork.
+    Dreschen,
+    Gabeln,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -280,6 +283,8 @@ pub enum Wirkung {
     Eisloch(u32, u8),
     /// This becomes of that thing in the story.
     Requisit(u32, u8, crate::requisit::Akt),
+    /// A grip on this farm, or on this field of it.
+    Hofwerk(u32, crate::tenne::Griff),
 }
 impl Wirkung {
     /// For what only shows once the time is up: the workplace that is in use meanwhile.
@@ -712,6 +717,8 @@ impl Welt {
                         | Haltung::Kneten
                         | Haltung::Schmieden
                         | Haltung::Brechen
+                        | Haltung::Dreschen
+                        | Haltung::Gabeln
                         | Haltung::Setzen
                         | Haltung::Einmaischen
                         | Haltung::Gluehen
@@ -1272,6 +1279,7 @@ impl Welt {
             Wirkung::Stellen(id, k) => return self.stell_hin(m, id, k),
             Wirkung::Festlast(l) => m.festlast = Some(l),
             Wirkung::Festweg => m.festlast = None,
+            Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
@@ -1801,6 +1809,11 @@ impl Welt {
                     return p;
                 }
             }
+            // Between two harvests there is the yard.
+            let am_feld = m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Acker | Weide));
+            if am_feld && m.fuhre == Fuhre::Hand && self.arbeitszeit() && self.hoftag(m, &mut p) {
+                return p;
+            }
             // No load far and wide: a breather first, then home with the cart.
             if m.fuhre != Fuhre::Hand {
                 if self.zufall.zahl() < 0.7 {
@@ -1813,6 +1826,9 @@ impl Welt {
             if self.arbeitszeit() && self.helfen(m, &mut p) {
                 return p;
             }
+        }
+        if m.fuhre == Fuhre::Hand && self.arbeitszeit() && self.hoftag(m, &mut p) {
+            return p;
         }
         if frei && h < 12. && self.bauschwung() && self.bauhilfe(m, &mut p) {
             return p;

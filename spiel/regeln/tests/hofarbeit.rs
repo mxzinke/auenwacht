@@ -1,0 +1,115 @@
+//! What a farm does once the corn is in.
+use regeln::hof::Zeug;
+use regeln::leute::{Haltung, Rolle, Tun, Wer, Wirkung};
+use regeln::tenne::{Griff, Lage, NACHLESE};
+use regeln::*;
+
+const HOF: Ort = [25., 26.];
+/// A farm with two fields and a hand for each, on this day of the year at this hour.
+fn hof(tag: u32, stunde: f32, garben: u8) -> (Welt, u32, [u32; 2]) {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Art::Bauernhof, HOF, 0.);
+    let felder = [[8., 22.], [8., 38.]].map(|o| w.stelle_hin(Art::Acker, o, 0.));
+    for f in felder {
+        let b = w.bau_mut(f).unwrap();
+        (b.an, b.wuchs, b.reif) = (Some(id), 0.3, 0);
+    }
+    w.tenne_suchen(id);
+    w.bau_mut(id).unwrap().hof_steht = bauen::ALLES;
+    w.bau_mut(id).unwrap().tenne.as_mut().unwrap().garben = garben;
+    let mut frei = felder.iter();
+    for m in w.leute.iter_mut().filter(|m| m.id != 0 && m.rolle == Rolle::Dorf && m.wer != Wer::Kind) {
+        m.arbeit = frei.next().copied();
+        m.fest = true;
+        m.ort = [HOF[0], HOF[1] + 9.];
+    }
+    w.zeit = ((tag as f32 + stunde / 24.) * TAG) as f64;
+    (w, id, felder)
+}
+fn trocken(tage: std::ops::Range<u32>) -> u32 {
+    tage.clone().find(|t| (0..60).all(|k| !regeln::wetter::faellt(((*t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap_or(tage.start)
+}
+#[test]
+fn im_winter_dreschen_zwei_im_takt_und_kein_korn_entsteht() {
+    let (mut w, id, _) = hof(trocken(12..16), 7.2, 6);
+    assert!(w.tenne(w.bau(id).unwrap()).is_some(), "keine Tenne auf freiem Feld");
+    let korn = w.bestand(Ware::Korn);
+    let (mut zu_zweit, mut stand, mut sack) = (0., vec![], false);
+    for _ in 0..(0.36 * TAG / SCHRITT) as u32 {
+        w.schritt();
+        let s = w.tenne(w.bau(id).unwrap()).unwrap();
+        let da: Vec<_> = w.leute.iter().filter(|m| m.haltung == Haltung::Dreschen && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Dreschen, ..)))).collect();
+        for m in &da {
+            assert!((abstand(m.ort, s.welt(regeln::tenne::MITTE)) - 1.72).abs() < 0.3, "drischt neben der Tenne");
+        }
+        if let [a, b] = da[..] {
+            assert!(w.drischt_dagegen(a) != w.drischt_dagegen(b) && abstand(a.ort, b.ort) > 3.);
+            zu_zweit += SCHRITT;
+        }
+        let t = w.bau(id).unwrap().tenne.as_ref().unwrap();
+        if stand.last() != Some(&t.lage) {
+            stand.push(t.lage);
+        }
+        sack |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Korn));
+    }
+    assert!(zu_zweit > 15., "nur {zu_zweit} s zu zweit");
+    assert!(stand.starts_with(&[Lage::Leer, Lage::Eine, Lage::Zwei, Lage::Stroh, Lage::Korn, Lage::Leer]), "{stand:?}");
+    assert!(sack && w.bau(id).unwrap().tenne.as_ref().unwrap().garben <= 4);
+    assert_eq!(w.bestand(Ware::Korn), korn);
+    w.bilanz().unwrap();
+}
+#[test]
+fn im_fruehling_und_im_regen_ruht_der_flegel() {
+    let nass = (8..16).chain(24..32).chain(40..48).flat_map(|t| (8..14).map(move |h| (t, h as f32))).find(|&(t, h)| (0..12).all(|k| regeln::wetter::faellt(((t as f32 + (h + k as f32 / 12.) / 24.) * TAG) as f64)));
+    let (tag, stunde) = nass.expect("kein nasser Vormittag");
+    for (tag, stunde, sek) in [(trocken(0..4), 7.5, 200.), (tag, stunde, 40.)] {
+        let (mut w, id, _) = hof(tag, stunde, 6);
+        for _ in 0..(sek / SCHRITT) as u32 {
+            w.schritt();
+            assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, Griff::Nimm | Griff::Drisch))))), "Tag {tag}, {stunde} Uhr");
+        }
+        assert_eq!(w.bau(id).unwrap().tenne.as_ref().unwrap().garben, 6);
+    }
+}
+#[test]
+fn vor_dem_umgraben_wird_nachgelesen() {
+    let (mut w, id, felder) = hof(trocken(8..12), 7.2, 0);
+    let b = w.bau_mut(felder[0]).unwrap();
+    (b.garben, b.wuchs) = (14, 0.02);
+    let mut arm_voll = false;
+    for _ in 0..(0.4 * TAG / SCHRITT) as u32 {
+        w.schritt();
+        arm_voll |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Garbe));
+    }
+    let gelesen = w.bau(felder[0]).unwrap().tenne.as_ref().unwrap().garben;
+    assert!(arm_voll && gelesen == NACHLESE, "{gelesen} Garben gelesen");
+    assert!(w.bau(id).unwrap().tenne.as_ref().unwrap().garben + 2 >= NACHLESE);
+    w.bilanz().unwrap();
+}
+/// In the morning somebody finds room for a floor, and it is laid before anybody threshes on it.
+#[test]
+fn eine_tenne_wird_erst_gebaut() {
+    let (mut w, id, _) = hof(trocken(12..16), 4.8, 6);
+    w.bau_mut(id).unwrap().tenne = Some(Default::default());
+    let mut gebaut = false;
+    for _ in 0..(0.3 * TAG / SCHRITT) as u32 {
+        w.schritt();
+        let b = w.bau(id).unwrap();
+        gebaut |= b.tenne.as_ref().unwrap().ort.is_some() && b.hof_steht != bauen::ALLES;
+        assert!(w.tenne(b).is_none() || gebaut);
+    }
+    assert!(gebaut && w.tenne(w.bau(id).unwrap()).is_some());
+}
+/// On most farms of a grown village there is room for a floor, and nothing stands on it.
+#[test]
+fn die_tenne_liegt_frei() {
+    let (w, id, _) = hof(1, 12., 0);
+    let v = w.hof(w.bau(id).unwrap());
+    let s = v.iter().find(|s| s.was == Zeug::Tenne).unwrap();
+    assert_eq!(v.iter().filter(|s| matches!(s.was, Zeug::Tenne | Zeug::Misthaufen)).count(), 2);
+    for p in (0..63).map(|k| [(k % 9) as f32 * 0.55 - 2.2, (k / 9) as f32 * 0.6 - 1.8]).map(|q| s.welt(q)) {
+        assert!(!v.iter().any(|x| x.was != Zeug::Tenne && x.drin(p, 0.05)) && !w.bauten.iter().any(|b| b.drin(p, 0.1)));
+    }
+}

@@ -428,6 +428,13 @@ ZUSATZ = {
     "werkbalken": "Mitte am Boden, Balken längs X, Oberkante Y 0,78, Zapfenloch bei X 0,07",
     "kluepfel": "+Y Stiel, ±Z Bahn bei Y 0,24",
     "stemmeisen": "+Y Heft, -Y Schneide",
+    "flegel": "+Y Stiel, Riemen bei Y 1,22, zweiter Griff bei +0,24 m",
+    "flegelholz": "+Y ab dem Riemen",
+    "strohbausch": "Mitte, Stroh auf den Zinken",
+    "strohbund": "wie korb, ein Arm voll Stroh, längs X",
+    "garben_lose": "Mitte am Boden, eine aufgeschnittene Garbe, Halme längs X",
+    "strohlage": "Mitte am Boden, gedroschen, längs X",
+    "kornhaufen": "Mitte am Boden, zusammengekehrt",
     "maischholz": "+Y Stiel, -Y Blatt mit Löchern, zweiter Griff bei +0,30 m",
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
     "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
@@ -583,6 +590,56 @@ def ausruestung(w):
         w.rohr([0.077 * Y, 0.093 * Y], 0.0235, EISEN, n=9)
         w.rohr([-0.05 * Y, -0.095 * Y], [0.0145, 0.008], EISEN, n=8)
         w.keil([viereck(y * Y + z * Z, b * X, t * Z) for y, z, b, t in ((-0.09, 0, 0.0075, 0.006), (-0.13, 0, 0.0145, 0.0045), (-0.2, 0, 0.0155, 0.004), (-0.228, 0.003, 0.0155, 0.0006))], STAHL)
+    elif name == "flegel":
+        stiel(w, -0.3 * Y, 1.17 * Y, 0.0175, 0.0155)
+        w.rohr([1.1 * Y, 1.13 * Y, 1.18 * Y], [0.0165, 0.0225, 0.0205], LEDER, "leder", 9)
+        w.rohr([1.165 * Y - 0.012 * X, 1.205 * Y - 0.017 * X, 1.235 * Y, 1.205 * Y + 0.017 * X, 1.165 * Y + 0.012 * X], 0.006, LEDER, "leder", 6)
+    elif name == "flegelholz":
+        w.rohr([-0.012 * Y, 0.03 * Y - 0.016 * X, 0.075 * Y - 0.02 * X], 0.006, LEDER, "leder", 6)
+        w.rohr([-0.012 * Y, 0.03 * Y + 0.016 * X, 0.075 * Y + 0.02 * X], 0.006, LEDER, "leder", 6)
+        w.rohr([0.055 * Y, 0.066 * Y, 0.2 * Y, 0.42 * Y, 0.6 * Y, 0.66 * Y, 0.672 * Y], [0.018, 0.0255, 0.028, 0.033, 0.0345, 0.031, 0.02], (150, 98, 54), "holz", 11)
+        for y in (0.1, 0.58):
+            w.band(y * Y, 0.0275 if y < 0.3 else 0.0352, 0.02, LEDER, n=11)
+    elif name in ("strohbausch", "strohbund"):
+        # A tuft for the fork, an armful for the arms: a soft core, and stalks that stick out of it.
+        gross = name == "strohbund"
+        mitte = 0.17 * Y if gross else 0 * Y
+        a, b, c = (0.34, 0.15, 0.19) if gross else (0.21, 0.1, 0.17)
+        for i in range(5 if gross else 3):
+            q = i * 2.4
+            w.rund(mitte + np.array([0.42 * a * cos(q), 0.25 * b * sin(q * 1.7), 0.35 * c * sin(q)]), [a * 0.68, b * 0.82, c * 0.72], [(206, 160, 78), (190, 144, 66), (216, 172, 92)][i % 3], 9, "stroh", beule=0.3, m=6)
+        for i in range(70 if gross else 38):
+            q, h = i * 2.399, 2 * ((i * 0.618) % 1) - 1
+            v = np.array([cos(q) * (1 - h * h) ** 0.5, h, sin(q) * (1 - h * h) ** 0.5])
+            p = mitte + 0.78 * v * [a, b, c]
+            d = eins(np.array([0.9 * cos(q * 1.3), 0.35 * sin(q * 2.1) + 0.3 * h, 0.7 * sin(q * 0.7)]) + 0.5 * v)
+            l = 0.1 + 0.06 * sin(q * 3)
+            w.rohr([p - 0.4 * l * d, p + 0.5 * l * d + 0.01 * v, p + l * d - 0.018 * Y], [0.0042, 0.0038, 0.002], [(226, 184, 100), (204, 156, 72), (236, 200, 126)][i % 3], "stroh", 4, enden=False)
+    elif name in ("garben_lose", "strohlage"):
+        # The stalks of one sheaf side by side, the ears towards the middle; and everything pell-mell when the flails are through.
+        wirr = name == "strohlage"
+        a, c = (0.86, 0.62) if wirr else (0.62, 0.36)
+        w.kissen(0.035 * Y, [2 * a * 0.92, 0.075, 2 * c * 0.9], (196, 150, 72), "stroh", 6, 3.0, beule=0.25)
+        for i in range(120 if wirr else 84):
+            x, z = 2 * ((i * 0.618034) % 1) - 1, 2 * ((i * 0.754878) % 1) - 1
+            if wirr and x * x + z * z > 1.15:
+                continue
+            p = 0.9 * a * x * X + 0.92 * c * z * Z + (0.062 + 0.02 * sin(i * 5.1)) * Y
+            q = (1.5 * sin(i * 2.7)) if wirr else 0.1 * sin(i * 2.7)
+            l = 0.17 + 0.07 * sin(i * 1.9)
+            d = cos(q) * X + sin(q) * Z
+            if not wirr:
+                p = p - (0.9 * a * x) * X + 0.45 * a * x * X
+                l = 0.34 + 0.05 * sin(i * 1.9)
+            b = p + l * d + 0.012 * sin(i * 3.3) * Y
+            w.rohr([p - l * d - 0.012 * Y, p + 0.012 * Y, b], [0.0045, 0.0048, 0.0035], [(222, 178, 92), (204, 158, 76), (236, 198, 118)][i % 3], "stroh", 4, enden=False)
+            if not wirr:
+                w.rohr([b, b + 0.045 * d, b + 0.1 * d - 0.008 * Y], [0.006, 0.0125, 0.003], (214, 158, 62), "stroh", 5)
+    elif name == "kornhaufen":
+        w.profil((206, 148, 62), (-0.004, 0.31), (0.03, 0.27), (0.085, 0.17), (0.13, 0.07), (0.142, 0.01), n=16, stoff="erde", laengs=False)
+        for i in range(40):
+            r, q = 0.26 + 0.2 * ((i * 0.618) % 1), i * 2.4
+            w.rund(r * cos(q) * X + r * sin(q) * Z + 0.006 * Y, [0.011, 0.006, 0.007], [(222, 168, 78), (196, 138, 56)][i % 2], 5, "glatt", m=4)
     elif name == "maischholz":
         stiel(w, -0.62 * Y, 0.47 * Y, 0.017)
         for s in (-1, 1):

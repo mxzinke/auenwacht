@@ -410,6 +410,8 @@ pub struct Bau {
     #[serde(default)]
     pub hoelzer: Vec<u8>,
     #[serde(default)]
+    pub tenne: Option<crate::tenne::Tenne>,
+    #[serde(default)]
     pub kirche: Option<crate::kirche::Kirchenbau>,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
@@ -1182,6 +1184,7 @@ impl Welt {
             wehr: None,
             loch: [0; 2],
             hoelzer: vec![],
+            tenne: Some(Default::default()),
             kirche: None,
         }
     }

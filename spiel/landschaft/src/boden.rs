@@ -555,6 +555,13 @@ impl Boden {
         for b in welt.banden.iter().filter(|b| b.hort.summe() > 0) {
             welt.hortlage(b).into_iter().for_each(|(_, o, _)| hin(o, 0.7));
         }
+        // Nothing grows up between the boards of a threshing floor.
+        for (o, w) in welt.bauten.iter().filter(|b| b.hof_steht == regeln::bauen::ALLES).filter_map(|b| b.tenne.as_ref()?.ort) {
+            let (s, c) = w.sin_cos();
+            for (x, z) in [-1.8, -0.6, 0.6, 1.8].into_iter().flat_map(|x| [-1.4, -0.47, 0.47, 1.4].map(|z| (x, z))) {
+                hin([o[0] + x * c + z * s, o[1] - x * s + z * c], 1.1);
+            }
+        }
         neu.sort_unstable();
         neu.dedup();
         if neu != self.gelegt {

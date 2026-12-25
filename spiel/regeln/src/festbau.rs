@@ -20,6 +20,10 @@ pub enum Festlast {
     Fass,
     Holz,
     Leiter,
+    /// No feast: a sheaf, an armful of straw and a sack of seed, on a farm.
+    Garbe,
+    Stroh,
+    Korn,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.
@@ -389,6 +393,9 @@ impl Welt {
     }
     /// The feast went on without it, or there was an alarm: back to where it came from.
     pub(crate) fn festlast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
+        if m.festlast.is_some_and(Festlast::vom_hof) {
+            return self.hoflast_weg(m, p);
+        }
         self.trage_heim(p, m.ort, 0);
     }
     /// Where a load is put down beside what it is for.

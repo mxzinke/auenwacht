@@ -81,6 +81,8 @@ def anschluss(f, name):
     winkel = {
         "schmieden": -1.08,
         "brechen": -1.22,
+        "dreschen": -1.37,
+        "gabeln": -1.92,
         "abfuellen": 0.8,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
@@ -159,6 +161,10 @@ def anschluss(f, name):
         clip.update(zusatz=teil("korn", "ladung"))
     if name == "abfuellen":
         clip.update(zusatz=teil("bierstrahl", "ladung"))
+    if name == "dreschen":
+        clip.update(zusatz=teil("flegelholz", "ladung"))
+    if name == "gabeln":
+        clip.update(zusatz=teil("strohbausch", "ladung"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
@@ -744,11 +750,13 @@ class Pose:
                     "saeen",
                     "jaeten",
                     "setzen",
+                    "dreschen",
+                    "gabeln",
                 ):
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
-                elif self.name in ("fegen", "ruehren", "tragen_eimer"):
+                elif self.name in ("fegen", "ruehren", "tragen_eimer", "dreschen", "gabeln"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 elif self.name == "saegen":
                     hand = rx(0.34) @ rz(-1.28) @ basis.T
@@ -804,7 +812,7 @@ class Pose:
                 pol = np.array([1.0, -0.51, -1.0])
             if self.name in DIEB:
                 pol = np.array([-0.65, -0.88, -1.0])
-            if self.name in ("faellen", "fegen", "ruehren") and s > 0:
+            if self.name in ("faellen", "fegen", "ruehren", "dreschen", "gabeln") and s > 0:
                 pol = np.array([1.36 if self.name == "faellen" else 1.13, -1.0, -0.45])
             if (self.name in KAMPF or self.name == "bogen_stehen") and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])

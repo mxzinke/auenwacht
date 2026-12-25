@@ -596,6 +596,7 @@ impl Welt {
                         b.reif = (garben * b.wuchs + 0.3) as u16;
                         if b.reif > 0 {
                             b.garben = b.reif;
+                            b.tenne = Some(Default::default());
                         }
                     }
                     Wohnhaus if herbst => b.reif = (10. * b.wuchs + 0.3) as u16,
@@ -710,6 +711,9 @@ impl Welt {
         true
     }
     pub(crate) fn feldtag(&mut self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        if self.nachlese(b, p) {
+            return true;
+        }
         let zu_tun = match b.art {
             Acker => self.acker_ruft(b) && (b.wuchs < 0.25 || b.reif > 0 || self.jahreszeit() == 0 || m.id % 2 == self.tag() % 2),
             _ => true,
