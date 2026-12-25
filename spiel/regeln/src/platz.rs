@@ -340,7 +340,8 @@ fn lastkreise(m: &Mensch, ort: Ort, blick: f32) -> impl Iterator<Item = (Ort, f3
 /// How fast one turns on one's feet: a step at a time, and slower the longer what one carries.
 pub(crate) fn wendig(m: &Mensch) -> f32 {
     match m.traegt {
-        _ if m.fuhre != Fuhre::Hand => 7.,
+        _ if m.fuhre == Fuhre::Karre => 2.2,
+        _ if m.fuhre == Fuhre::Ochse => 4.,
         Some((Ware::Stamm | Ware::Bretter, _)) => 2.4,
         Some(_) => 4.,
         _ if m.eimer => 3.,

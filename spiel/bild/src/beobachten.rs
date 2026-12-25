@@ -113,7 +113,8 @@ impl Beobachter {
             if let Some(a) = e.alt.as_ref().filter(|a| a.nah && g.nah) {
                 let weit = (g.ort - a.ort).length();
                 if weit > 4.2 * dt + 0.1 {
-                    self.ruckt.push(format!("Ort {weit:.2} m, {} {} {:.2?}", m.name, g.clip, m.ort));
+                    let d = g.ort - a.ort;
+                    self.ruckt.push(format!("Ort {weit:.2} m, davon {:+.2} m hoch, {} {} {:.2?}", d.y, m.name, g.clip, m.ort));
                 }
                 e.clip_seit = if g.clip == a.clip { e.clip_seit + dt } else { 0. };
                 let hand = (0..2).map(|k| (g.haende[k] - a.haende[k]).length()).fold(0., f32::max) / dt;

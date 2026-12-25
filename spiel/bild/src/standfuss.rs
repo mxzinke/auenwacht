@@ -5,6 +5,8 @@ use godot::prelude::*;
 
 /// Further away a foot gives up its place.
 const WEIT: f32 = 0.17;
+/// The same while walking: setting out at a run the body is far ahead of the clip.
+const LAUFWEIT: f32 = 0.24;
 const SCHRITT: f32 = 0.26;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -65,6 +67,7 @@ impl ISkeletonModifier3D for Standfuss {
             let r = if geht { r - vor * (r.dot(vor) * 0.5) } else { r };
             (r.rotated(Vector3::UP, (self.dreht * sek).clamp(-0.9, 0.9)) - r).limit_length(Some(0.15))
         };
+        let am_ort = if self.geht { LAUFWEIT } else { WEIT };
         for k in 0..2 {
             let [.., zeh] = self.knochen[k];
             let clip = welt * g.get_bone_global_pose(zeh).origin;
@@ -87,16 +90,16 @@ impl ISkeletonModifier3D for Standfuss {
                 Fuss::Frei if unten => self.fuss[k] = Fuss::Steht(clip + self.rest[k]),
                 Fuss::Steht(_) | Fuss::Setzt(..) if !unten => self.fuss[k] = Fuss::Frei,
                 Fuss::Steht(o) if flach(o - clip).length() > 1. => (self.fuss[k], self.rest[k]) = (Fuss::Frei, Vector3::ZERO),
-                Fuss::Steht(o) if !anderer && flach(o - clip).length() > if self.geht { WEIT - 0.01 } else { 0.09 } => self.fuss[k] = Fuss::Setzt(o, 0.),
+                Fuss::Steht(o) if !anderer && flach(o - clip).length() > if self.geht { LAUFWEIT - 0.01 } else { 0.09 } => self.fuss[k] = Fuss::Setzt(o, 0.),
                 _ => {}
             }
             self.rest[k] = match self.fuss[k] {
                 Fuss::Steht(o) => {
                     let d = flach(o - clip);
-                    if d.length() > WEIT {
-                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * WEIT);
+                    if d.length() > am_ort {
+                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * am_ort);
                     }
-                    d.limit_length(Some(WEIT))
+                    d.limit_length(Some(am_ort))
                 }
                 Fuss::Setzt(o, t) => {
                     let t = t + dt / if self.geht { 0.18 } else { SCHRITT };
@@ -104,7 +107,7 @@ impl ISkeletonModifier3D for Standfuss {
                     heben = 0.055 * (s * std::f32::consts::PI).sin();
                     let s = s * s * (3. - 2. * s);
                     self.fuss[k] = if t >= 1. { Fuss::Steht(clip + vorhalt) } else { Fuss::Setzt(o, t) };
-                    flach(o - clip).limit_length(Some(WEIT)) * (1. - s) + vorhalt * s
+                    flach(o - clip).limit_length(Some(am_ort)) * (1. - s) + vorhalt * s
                 }
                 Fuss::Frei => {
                     let ziel = if self.an && self.geht { vorhalt } else { Vector3::ZERO };
