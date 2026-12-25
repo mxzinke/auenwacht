@@ -14,11 +14,13 @@ pub struct Umstand {
     pub jahreszeit: u32,
     /// Dry daylight outside winter: the washing hangs out.
     pub waesche: bool,
+    /// The onions have more skins than usual.
+    pub zwiebeln: bool,
 }
 impl Umstand {
     pub fn neu(welt: &Welt, regen: f32) -> Self {
         let jahreszeit = welt.jahreszeit();
-        Self { jahreszeit, waesche: jahreszeit != 3 && regen < 0.1 && (8.5..17.5).contains(&welt.stunde()) }
+        Self { jahreszeit, zwiebeln: welt.strenger_winter(), waesche: jahreszeit != 3 && regen < 0.1 && (8.5..17.5).contains(&welt.stunde()) }
     }
 }
 /// How many of the plants in the flower boxes are out, 0 to 1.
@@ -87,6 +89,9 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
                 }
             }
             if let Some(p) = stelle("scheibe") {
+                if um.zwiebeln && !not {
+                    v.push((Spur::Zwiebeln, Transform3D::new(Basis::IDENTITY, Vector3::new(p.x + 0.72, p.y + 0.62, p.z))));
+                }
                 if not {
                     v.push((Spur::Vernagelt, Transform3D::new(Basis::IDENTITY, p)));
                 } else if nr % 3 == 1 && (1..=2).contains(&um.jahreszeit) {

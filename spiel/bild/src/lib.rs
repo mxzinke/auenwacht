@@ -37,6 +37,7 @@ mod truppe;
 mod standfuss;
 mod tuer;
 mod wehr;
+mod winterzeichen;
 mod wirkung;
 mod zeichen;
 mod zettel;
@@ -84,6 +85,7 @@ struct Teile {
     aufbau: aufbau::Aufbauten,
     braende: brand::Braende,
     fest: festplatz::Festplatz,
+    winter: winterzeichen::Winterzeichen,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
     truppe: truppe::Truppe,
@@ -754,6 +756,9 @@ impl INode3D for Spiel {
         t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
         t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
         t.fest.zeige(&self.welt);
+        if let Some(ort) = t.winter.zeige(&self.welt, self.rest * SCHRITT, dt * tempo) {
+            t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
+        }
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
         let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
@@ -958,6 +963,7 @@ impl Spiel {
             aufbau: aufbau::Aufbauten::neu(&mut b),
             braende: brand::Braende::neu(),
             fest: festplatz::Festplatz::neu(&mut b),
+            winter: winterzeichen::Winterzeichen::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
             truppe: truppe::Truppe::neu(&mut b),
@@ -3002,7 +3008,7 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
-            self.welt.eis = regeln::wetter::eis(self.welt.zeit);
+            self.welt.eis = self.welt.eis_um(self.welt.zeit);
             if let Some(t) = &mut self.teile {
                 t.leute.neu_ankleiden();
             }

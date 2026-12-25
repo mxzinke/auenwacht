@@ -783,6 +783,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Laeuft(k) => gut("grund", "wiege", format!("{k} läuft. Drei Schritte, dann der Boden")),
         Was::Erwachsen(n, 0) => gut("knopf", "leute", format!("{n} ist jetzt groß und sucht eine Lehre")),
         Was::Erwachsen(n, k) => gut("knopf", "leute", format!("{n} und {k} mehr sind jetzt groß und suchen eine Lehre")),
+        Was::Gaense => schlecht("grund", "eiszapfen", "Die Gänse ziehen früh. Und die Zwiebeln haben sieben Häute".into()),
+        Was::Woelfe => schlecht("grund", "eiszapfen", "Heute Nacht hat der Wald geheult. Die Spuren gehen einmal ums Haus".into()),
         Was::Muede(n) => gut("grund", "trauer", format!("{n} ist alt und müde und geht noch einmal durchs Dorf")),
         Was::Tot(n, t) => schlecht(
             "grund",
@@ -1076,6 +1078,13 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     }
     if m.gross > 0 && welt.tag() < m.gross + 3 && m.arbeit.is_none() {
         return aus(&["Die Ärmel gehören mir. Beide.", "Ich bin jetzt groß. Der Frosch bleibt trotzdem.", "Bäcker oder Räuber. Der Bäcker hat gesagt, Räuber stehen später auf.", "Alle sagen jetzt Sie. Also einer. Der Hund."]);
+    }
+    if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
+        return if welt.jahreszeit() == 3 {
+            aus(&["Der Wolf hat geheult. Der Hund hat unterm Bett geantwortet.", "Das war bestimmt nur der Wind. Mit Zähnen.", "Oma sagt, zwölfundzwanzig war es kälter. Da war sie drei."])
+        } else {
+            aus(&["Die Zwiebel hat sieben Häute. Meine Hose hat eine.", "Die Gänse sind früh dran. Grüßen hätten sie können.", "Der Vogt hat Knie. Da hackt man besser Holz."])
+        };
     }
     if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
         return aus(&["Ist da jemand?", "Nur kurz die Augen zu.", "Mir ist gar nicht mehr kalt. Komisch.", "Klopft es? Ich hab gedacht, es klopft."]);

@@ -64,9 +64,14 @@ pub enum Zier {
     /// Made before the door, and what lies in it later, bound to a back.
     Wiege,
     Wickelkind,
+    /// Flies towards +z; the wing reaches to +x.
+    Gans,
+    Gansfluegel,
 }
 impl Zier {
-    pub const ALLE: [Self; 56] = [
+    pub const ALLE: [Self; 58] = [
+        Gans,
+        Gansfluegel,
         Wiege,
         Wickelkind,
         Zahltisch,
@@ -184,6 +189,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Scherben => [2.2, 1.6],
         Wiege => [0.92, 0.62],
         Wickelkind => [0.46, 0.5],
+        Gans => [0.4, 1.4],
+        Gansfluegel => [1.1, 0.5],
         Blumenzuber => [0.82, 0.82],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -240,6 +247,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Scherben => scherben(w),
             Wiege => wiege(w),
             Wickelkind => wickelkind(w, saat),
+            Gans => gans(w),
+            Gansfluegel => gansfluegel(w),
             Blumenzuber => platz::zuber(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
@@ -1019,6 +1028,23 @@ fn wickelkind(w: &mut Werk, saat: u64) {
         // One fist has found its way out.
         w.kranz(1., Tuch, V(2.35, 1.42, 0.98), m + V(0.085, 0.1, -0.075), &[(0., -0.022), (0.02, -0.01), (0.02, 0.01), (0., 0.022)], 6);
     }
+}
+/// Neck stretched out, feet tucked in.
+fn gans(w: &mut Werk) {
+    let ring = |z: f32, y: f32, b: f32, h: f32| [V(b, y, z), V(0., y + h, z), V(-b, y, z), V(0., y - h, z)];
+    let (grau, hell, dunkel) = (V(1.9, 1.75, 1.5), V(2.6, 2.5, 2.2), V(0.12, 0.1, 0.09));
+    w.zug(1., Tuch, hell, &[ring(-0.44, 0.03, 0.05, 0.03), ring(-0.27, 0.01, 0.1, 0.1)], false);
+    w.zug(1., Tuch, grau, &[ring(-0.27, 0.01, 0.1, 0.1), ring(-0.08, 0., 0.15, 0.15), ring(0.14, 0., 0.14, 0.14), ring(0.3, 0.02, 0.07, 0.08)], false);
+    w.zug(1., Tuch, dunkel, &[ring(0.29, 0.02, 0.06, 0.065), ring(0.46, 0.035, 0.04, 0.045), ring(0.68, 0.05, 0.038, 0.04), ring(0.75, 0.06, 0.052, 0.055), ring(0.83, 0.055, 0.035, 0.035)], false);
+    w.zug(1., Tuch, V(1.7, 0.7, 0.12), &[ring(0.82, 0.05, 0.026, 0.022), ring(0.92, 0.04, 0.012, 0.008)], false);
+    // The tail is a fan.
+    w.zug(1., Tuch, dunkel, &[ring(-0.6, 0.035, 0.12, 0.006), ring(-0.4, 0.03, 0.045, 0.012)], false);
+}
+fn gansfluegel(w: &mut Werk) {
+    let ring = |x: f32, vorn: f32, hinten: f32, d: f32, y: f32| [V(x, y, vorn), V(x, y + d, (vorn + hinten) / 2.), V(x, y, hinten), V(x, y - d, (vorn + hinten) / 2.)];
+    w.zug(1., Tuch, V(1.75, 1.62, 1.4), &[ring(0., 0.13, -0.2, 0.022, 0.), ring(0.45, 0.17, -0.17, 0.014, 0.03)], false);
+    // The hand of it is black.
+    w.zug(1., Tuch, V(0.13, 0.11, 0.1), &[ring(0.45, 0.17, -0.17, 0.013, 0.03), ring(0.82, 0.06, -0.17, 0.008, 0.015), ring(1.02, -0.08, -0.16, 0.003, -0.01)], false);
 }
 /// Tiles and a stone or two that used to be further up.
 fn scherben(w: &mut Werk) {

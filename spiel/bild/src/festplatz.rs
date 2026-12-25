@@ -145,6 +145,8 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
         ("kettenkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 0).nah, stoffe)),
         ("zahltruhe", netz(&zimmerei::ziere(Zier::Zahltruhe, 1).nah, stoffe)),
+        ("gans", netz(&zimmerei::ziere(Zier::Gans, 0).nah, stoffe)),
+        ("gansfluegel", netz(&zimmerei::ziere(Zier::Gansfluegel, 0).nah, stoffe)),
         ("wiege", netz(&zimmerei::ziere(Zier::Wiege, 0).nah, stoffe)),
         ("wickelkind0", netz(&zimmerei::ziere(Zier::Wickelkind, 0).nah, stoffe)),
         ("wickelkind1", netz(&zimmerei::ziere(Zier::Wickelkind, 1).nah, stoffe)),

@@ -221,6 +221,9 @@ pub enum Was {
     Laeuft(String),
     Erwachsen(String, u8),
     Muede(String),
+    /// The geese leave early, and something has howled in the wood.
+    Gaense,
+    Woelfe,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -301,6 +304,8 @@ pub struct Welt {
     pub plaene: crate::vorhaben::Plaene,
     #[serde(default)]
     pub leben: crate::leben::Leben,
+    #[serde(default)]
+    pub winter: crate::winter::Winter,
     #[serde(default)]
     pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
@@ -713,6 +718,7 @@ impl Welt {
             billig: [false; WAREN],
             plaene: Default::default(),
             leben: Default::default(),
+            winter: Default::default(),
             kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
@@ -1510,6 +1516,7 @@ impl Welt {
         self.vorhaben_stunde(h);
         self.kasse_stunde(h);
         self.leben_stunde(h);
+        self.winter_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

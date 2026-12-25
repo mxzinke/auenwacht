@@ -158,3 +158,75 @@ fn aus_dem_fernen_wald_tragen_die_anderen() {
     assert!(gefaellt >= 6, "in zwei Tagen nur {gefaellt} Bäume");
     w.bilanz().unwrap();
 }
+#[test]
+fn etwa_jeder_dritte_ist_streng_und_nie_der_erste() {
+    for saat in 0..40 {
+        let v: Vec<bool> = (0..31).map(|j| regeln::winter::faellig(saat, j)).collect();
+        assert!(!v[0] && v.iter().filter(|x| **x).count() == 10, "Saat {saat}: {v:?}");
+        assert!(v.windows(2).all(|x| !(x[0] && x[1])), "Saat {saat}: zwei hintereinander");
+    }
+}
+/// A market town on the last day before autumn, in a year that will end hard.
+fn vor_dem_herbst(rang: wunsch::Rang) -> Welt {
+    let mut w = Welt::neu(7);
+    w.ohne_vorfaelle = true;
+    let jahr = (1..4).find(|&j| regeln::winter::faellig(w.saat, j)).unwrap();
+    w.rang = rang;
+    w.zeit = (16 * jahr) as f64 * TAG as f64 + 9. * 45.;
+    let voll = |w: &mut Welt| {
+        for (x, n) in [(Ware::Brot, 60), (Ware::Fisch, 40), (Ware::Kohl, 40), (Ware::Brennholz, 80)] {
+            w.bauten[0].lager[x] += n;
+            w.buch.rein[x as usize] += n as i64;
+        }
+    };
+    voll(&mut w);
+    let ende = w.tag() + 7;
+    while w.tag() < ende {
+        w.schritt();
+    }
+    voll(&mut w);
+    w
+}
+#[test]
+fn der_herbst_sagt_den_strengen_winter_an() {
+    let mut w = vor_dem_herbst(wunsch::Rang::Marktflecken);
+    let herbst = w.tag() / 16 * 16 + 8;
+    assert!(!w.strenger_winter() && w.gaensezug().next().is_none());
+    let (mut ziehen, mut gesagt, mut holz, mut spur, mut eis) = (0, None, [0f32; 2], 0, 0f32);
+    let mut mild = 0f32;
+    while w.tag() < herbst + 8 {
+        w.schritt();
+        if w.zeit as u64 % 45 != 0 {
+            continue;
+        }
+        ziehen += (w.tag() == herbst) as usize * w.gaensezug().count();
+        if w.meldungen.iter().any(|m| m.was == Was::Gaense) {
+            gesagt = gesagt.or(Some(w.tag()));
+        }
+        if w.tag() == herbst + 6 {
+            (holz[0], eis) = (holz[0].max(w.heizbedarf()), eis.max(w.eis.dick));
+            mild = mild.max(wetter::eis(w.zeit, 1.).dick);
+        }
+        spur = spur.max(w.winter.faehrte.len());
+        assert!(w.winter.faehrte.iter().all(|p| w.land.y(*p) > 0.), "Pfoten im See");
+    }
+    holz[1] = 2.;
+    assert!(ziehen > 0 && gesagt == Some(herbst), "Gänse {ziehen}, gesagt {gesagt:?}");
+    assert!(holz[0] > 1.3 * holz[1], "mehr Holz: {holz:?}");
+    assert!(eis > mild + 5., "dickeres Eis: {eis} gegen {mild}");
+    assert!(spur >= 20, "keine Fährte");
+    // Spring comes all the same.
+    let mai = w.tag() + 5;
+    while w.tag() < mai {
+        w.schritt();
+    }
+    assert!(!w.strenger_winter() && w.eis.dick == 0. && w.winter.faehrte.is_empty());
+}
+#[test]
+fn ein_dorf_bleibt_verschont() {
+    let mut w = vor_dem_herbst(wunsch::Rang::Dorf);
+    while w.tag() % 16 < 13 {
+        w.schritt();
+        assert!(!w.strenger_winter() && w.gaensezug().next().is_none());
+    }
+}

@@ -41,7 +41,7 @@ impl Welt {
     fn heizbedarf_am(&self, gang: f32) -> f32 {
         let t = gang * 4.;
         // Middle of spring, summer, autumn, winter.
-        let m = [0.55, 0.2, 0.6, 2.];
+        let m = [0.55, 0.2, 0.6, 2. * self.ofenlast(gang)];
         let u = (t - 0.5).rem_euclid(4.);
         let (i, f) = (u as usize % 4, u.fract());
         m[i] + (m[(i + 1) % 4] - m[i]) * f

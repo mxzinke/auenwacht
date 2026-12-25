@@ -1617,7 +1617,7 @@ impl Tafel {
     }
     fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
-        let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32).hash(h));
+        let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32, welt.strenger_winter()).hash(h));
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
         self.halt.setze(1 + steht as u64, || {
@@ -1635,12 +1635,19 @@ impl Tafel {
         self.uhr.setze(st, || {
             let mut r = w.rahmen("leiste", 10.);
             let mut z = w.zeile(10);
-            let mut blatt = w.bild(bild("zeit", "sonnenuhr"), 92., &format!("Jahr {}, {}, Tag {}", welt.jahr() + 1, texte::JAHRESZEIT[jz], welt.tag() % 4 + 1));
+            let mut blatt = w.bild(bild("zeit", "sonnenuhr"), 92., &format!("Jahr {}, {}, Tag {}{}", welt.jahr() + 1, texte::JAHRESZEIT[jz], welt.tag() % 4 + 1, if welt.strenger_winter() { "\nStrenger Winter: mehr Brennholz" } else { "" }));
             let mut n = w.bild(bild("zeit", "zeiger"), 92., "");
             blatt.add_child(&n);
             n.set_size(Vector2::new(92., 92.));
             n.set_pivot_offset(Vector2::new(46., 46.));
             *zeiger = Some(n);
+            if welt.strenger_winter() {
+                // They hang from the dial long before the first one hangs from a roof.
+                let mut e = w.bild(bild("zeit", "zapfen"), 40., "");
+                blatt.add_child(&e);
+                e.set_size(Vector2::new(108., 36.));
+                e.set_position(Vector2::new(-8., 80.));
+            }
             z.add_child(&blatt);
             let mut sp = w.stapel(6);
             let mut t = w.zeile(5);
