@@ -108,7 +108,7 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 - Überholt: „Drei gemalte Entwürfe liegen vor, einer ist ausgewählt.“ Statt der Entwürfe gelten die drei Vorlagen des Auftraggebers vom 24.12.2026
 - [x] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
 - [x] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar (dritte Abnahme: Bauen, Abriss, Straße, Ring, Handel, Umsetzen)
-- [ ] Bei jedem Gebäude sieht man ohne Text, ob es wartet oder was ihm fehlt. Kein Zeichen heißt: Es läuft. Ein Zeichen über jedem arbeitenden Haus würde nur flimmern
+- [x] Bei jedem Gebäude sieht man ohne Text, ob es wartet oder was ihm fehlt. Kein Zeichen heißt: Es läuft. Ein Zeichen über jedem arbeitenden Haus würde nur flimmern (25.12.: Sanduhr, fehlende Ware, leere Stelle, volles Lager über dem Haus; Haken nur noch unter der Maus)
 - [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
 
 ## Etappe 5: Das Dorf wirtschaftet
@@ -126,7 +126,7 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
 - [x] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
-- [ ] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht
+- [x] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht (25.12.: Zeichen am Haus, rote Zahl in der Kopfleiste mit fehlender Menge und stillstehenden Betrieben, der Vogt rät als Erstes dazu)
 - [x] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
 - [x] Ein Rechenlauf ohne Bild zeigt, ob die Wirtschaft im Gleichgewicht ist: `jahre`. Letzter Lauf am 25.12.2026 über 24 Täler mit je 60 Tagen: 22 werden Marktflecken, 21 Stadt, 14 Freie Stadt, kein Dorf stirbt aus, Frost nur an einem Abend, Hunger in einem Dorf an einem Wintertag. Zur Zeitvorgabe siehe Etappe 1
 - [ ] 150 Bewohner halten auf dem MacBook Air 60 Bilder je Sekunde

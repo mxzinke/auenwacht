@@ -477,7 +477,7 @@ fn naechster(welt: &Welt) -> Rat {
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
         return Rat {
-            text: format!("{} steht am Tor und tritt von einem Bein aufs andere. Klick auf die Burg.", b.name),
+            text: heute(welt, &["{n} steht am Tor und tritt von einem Bein aufs andere. Entweder eine Bitte oder die Blase.", "{n} wartet am Tor und hat sich extra gekämmt. Das wird teuer.", "{n} will was. Ich hab gesagt, du bist beschäftigt. Jetzt will {n} auch noch einen Stuhl."]).replace("{n}", &b.name),
             warum: crate::tafel::anliegen(b.was),
             was: ("knopf", "wunsch".into()),
             art: None,

@@ -1166,7 +1166,7 @@ impl Tafel {
         if s.blatt == Some(Blatt::Titel) {
             taeler_malen(s.saat);
         }
-        let titel = matches!(s.blatt, Some(Blatt::Titel)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
+        let titel = matches!(s.blatt, Some(Blatt::Titel | Blatt::Tal)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
         for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
@@ -1278,6 +1278,11 @@ impl Tafel {
         let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, da(x)));
         // Not enough for two more nights: red, like the bread.
         let frost = da(Ware::Brennholz) as f32 + 3. * (da(Ware::Kohle) as f32) < 2. * welt.heizbedarf() * welt.haushalte.len() as f32 && welt.heizbedarf() > 0.5;
+        // Red when sites wait for more than there is, or a trade stands still for it.
+        let fehlt = zahlen.map(|(x, _)| {
+            let still = welt.bauten.iter().filter(|b| b.fertig() && !b.art.reihe() && welt.lage(b.id) == Lage::Fehlt(x)).count() as u32;
+            ((welt.am_bau_fehlt(x) as u32).saturating_sub(welt.bestand(x)), still)
+        });
         let markt = !welt.haendler.is_empty();
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
@@ -1285,22 +1290,32 @@ impl Tafel {
         let not = [(Ware::Werkzeug, stumpf), (Ware::Waffen, if turm { rat::spiesse(welt).max(1) } else { 0 })].map(|(w, n)| (w, n, welt.bestellt[w as usize]));
         let st = stempel(|h| {
             zahlen.iter().for_each(|z| z.1.hash(h));
-            (essen, reicht, frost, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, welt.tag()).hash(h);
+            (essen, reicht, frost, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, fehlt, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
         self.vorrat.setze(st, || {
             let mut r = w.rahmen("leiste", 9.);
             let mut z = w.zeile(14);
-            for (x, n) in zahlen {
+            for ((x, n), (bau, still)) in zahlen.into_iter().zip(fehlt) {
                 let mut p = w.posten_still(x, n, 36., true);
                 let wo = if x == Ware::Brennholz { {
                     let [lager, haus] = welt.gezaehlt(x);
                     format!("\n{lager} im Lager, {haus} in den Häusern.")
                 } } else { String::new() };
-                p.set_tooltip_text(&umbrich(&format!("{}{wo}\nKlick zeigt, wo es liegt.", texte::ware(x))));
+                let mut not = String::new();
+                if bau + still > 0 {
+                    p.set_modulate(KNAPP);
+                    if bau > 0 {
+                        not += &format!("\nAm Bau fehlen noch {bau}.");
+                    }
+                    if still > 0 {
+                        not += &if still == 1 { "\nEin Betrieb steht deshalb still.".to_string() } else { format!("\n{still} Betriebe stehen deshalb still.") };
+                    }
+                }
+                p.set_tooltip_text(&umbrich(&format!("{}{wo}{not}\nKlick zeigt, wo es liegt.", texte::ware(x))));
                 w.fuehrt(&mut p, x);
                 if x == Ware::Brennholz && frost {
-                    p.set_modulate(Color::from_rgb(1., 0.62, 0.5));
+                    p.set_modulate(KNAPP);
                 }
                 z.add_child(&p);
             }
