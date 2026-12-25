@@ -119,7 +119,7 @@ impl Welt {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None, ziel: None, gerufen: vec![] });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);
@@ -135,7 +135,7 @@ impl Welt {
             let e = self.eingang();
             [-e[0] - 40., -76.]
         };
-        let start = self.karte.nah(wo).map_or(wo, crate::Land::ort);
+        let start = self.karte.nah(wo).map(crate::Land::ort).filter(|&o| !self.drinnen(o)).unwrap_or_else(|| self.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
         self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe });
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));

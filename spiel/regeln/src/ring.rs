@@ -957,7 +957,7 @@ impl Welt {
     }
     /// Robbers are about who did not just come to steal quietly.
     pub fn alarm(&self) -> bool {
-        self.banden.iter().any(|b| b.lager.is_none() && !b.dieb && !b.flieht)
+        self.banden.iter().any(|b| b.stuermt())
     }
     /// Once a second: the next pieces are clad in stone, as many as the masons manage.
     pub(crate) fn wehr_sekunde(&mut self) {
@@ -1042,6 +1042,8 @@ impl Welt {
             if !offen {
                 let (s, c) = b.dreh.sin_cos();
                 let t = Torzu { ort: b.ort, sin: s, cos: c };
+                // The field right behind the leaves belongs to nobody: ask three steps further in.
+                let innen = if self.drinnen(b.welt([0., 3.])) { 1. } else { -1. };
                 for m in &self.leute {
                     if (m.ort[0] - b.ort[0]).abs() > 3. || (m.ort[1] - b.ort[1]).abs() > 3. || m.drin.is_some() || m.tot.is_some() || m.hoch > 0. {
                         continue;
@@ -1050,7 +1052,7 @@ impl Welt {
                     if x.abs() > 2.1 || z.abs() > 1.9 {
                         continue;
                     }
-                    let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && !self.drinnen(m.ort);
+                    let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && z * innen <= 0.;
                     let klopft = m.haltung == Haltung::Klopfen && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
                     // Nobody gets a leaf in the back.
                     let mitten = z.abs() < 0.9 && x.abs() < 1.5 && !fremd;

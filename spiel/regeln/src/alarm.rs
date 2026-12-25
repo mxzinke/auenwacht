@@ -1,0 +1,217 @@
+//! What the horn sets off: guards run for the gate that is threatened, everybody else for a door.
+use crate::bauen::Art::*;
+use crate::kampf::{Bande, zum_weg};
+use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::{Ort, Ware::*, Welt, abstand};
+use std::collections::VecDeque;
+
+/// So near nobody walks past a fight.
+const SCHEU: f32 = 16.;
+/// Whoever stands at the bench stays at it a little longer.
+const AM_WERK: f32 = 10.;
+
+fn tu(h: Haltung, t: f32, w: Wirkung) -> Tun {
+    Tun::Tu(h, t, w)
+}
+/// On the way to a door, and in.
+fn zuflucht(m: &Mensch) -> Option<Ort> {
+    let ziel = m.plan.iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
+}
+fn traegt_leiche(m: &Mensch) -> bool {
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
+}
+impl Bande {
+    /// Comes to rob, and has not had enough yet.
+    pub fn stuermt(&self) -> bool {
+        self.lager.is_none() && !self.dieb && !self.flieht
+    }
+}
+impl Welt {
+    /// Where the band will strike: its gate, else the first of them. For guards and for the eye of the player.
+    pub fn brennpunkt(&self) -> Option<Ort> {
+        let b = self.banden.iter().find(|b| b.stuermt())?;
+        let drin = self.leute.iter().find(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_none() && (!self.ring.zu || self.drinnen(m.ort)));
+        drin.map(|m| m.ort).filter(|_| self.ring.zu).or_else(|| b.tor.or(b.ziel).and_then(|t| self.bau(t)).filter(|t| t.haelt()).map(|t| t.ort)).or(drin.map(|m| m.ort))
+    }
+    /// Every guard hears it, one a moment later than the other, and leaves whatever they are at.
+    pub(crate) fn alarmieren(&mut self) {
+        for k in 0..self.banden.len() {
+            let b = &self.banden[k];
+            if !b.stuermt() {
+                continue;
+            }
+            let ziel = b.tor.or(b.ziel).filter(|&t| self.bau(t).is_some_and(|t| t.haelt())).or_else(|| if self.ring.zu { self.zieltor(b.start, b) } else { None });
+            let b = &mut self.banden[k];
+            if ziel != b.ziel {
+                b.ziel = ziel;
+                b.gerufen.clear();
+            }
+            for i in 0..self.leute.len() {
+                let m = &self.leute[i];
+                if self.banden[k].gerufen.contains(&m.id) || !self.ist_wache(m) || m.gegner.is_some() || m.fuhre != Fuhre::Hand || m.buendel || (0.001..1.).contains(&m.hoch) || traegt_leiche(m) {
+                    continue;
+                }
+                if self.zufall.zahl() < 0.4 {
+                    continue;
+                }
+                self.banden[k].gerufen.push(self.leute[i].id);
+                let id = self.leute[i].id;
+                // The post for a quiet night does not count any more; one the player has given does.
+                if let Some(n) = self.nachtposten.iter().position(|&x| x == id) {
+                    self.nachtposten.remove(n);
+                    self.leute[i].posten = None;
+                }
+                self.abbrechen(i);
+            }
+        }
+        // A robber right in front of somebody with a basket: down with it.
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            let voll = m.traegt.is_some() || m.eimer;
+            if voll && m.fuhre == Fuhre::Hand && m.hoch <= 0. && self.ist_wache(m) && !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Ablegen, ..))) && self.bedroht(m.ort, SCHEU).is_some() {
+                self.abbrechen(i);
+            }
+        }
+    }
+    fn abbrechen(&mut self, i: usize) {
+        let mut m = std::mem::take(&mut self.leute[i]);
+        self.verwerfen(&mut m);
+        (m.hand, m.gefasst, m.schlaf) = (None, false, false);
+        self.leute[i] = m;
+    }
+    /// A guard when it matters: hands free first, then to the wall or at them.
+    pub(crate) fn ans_werk(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
+        self.hand_frei(m, p);
+        if !p.is_empty() {
+            return true;
+        }
+        self.wach_plan(m, p)
+    }
+    /// The load is put down where one stands, and fetched another time.
+    fn hand_frei(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
+        if m.eimer {
+            p.push_back(tu(Haltung::Ablegen, 1.2, Wirkung::Eimer(false)));
+        }
+        if let Some((w, _)) = m.traegt {
+            p.push_back(tu(Haltung::Ablegen, if matches!(w, Stamm | Stein | Bier | Wein) { 1.8 } else { 1.2 }, Wirkung::Fallen));
+        }
+    }
+    /// The next robber on the move.
+    fn naechster_feind(&self, o: Ort) -> Option<(u32, Ort, f32)> {
+        self.feinde()
+            .filter_map(|f| {
+                let Rolle::Raeuber(b) = f.rolle else { return None };
+                // Nobody flees from an idle camp.
+                (f.gegner.is_some() || !self.banden.iter().any(|x| x.id == b && x.lager.is_some())).then(|| (b, f.ort, abstand(f.ort, o)))
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+    }
+    /// Behind the door until the street is quiet. A workshop that was left in peace works on.
+    pub(crate) fn bleibt_drin(&self, m: &Mensch) -> bool {
+        let gestoert = |a: u32| self.banden.iter().any(|b| b.gestoert.contains(&a));
+        let weit = if m.arbeit.is_none_or(gestoert) { 26. } else { 14. };
+        self.naechster_feind(m.ort).is_some_and(|f| f.2 < weit)
+    }
+    /// Is this somebody at the bench, or out and about?
+    fn am_werk(&self, m: &Mensch) -> Option<u32> {
+        let id = m.arbeit?;
+        let schafft = matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if !matches!(h, Haltung::Stehen) && !matches!(w, Wirkung::Nichts | Wirkung::Mittag | Wirkung::Abend | Wirkung::Pause | Wirkung::Nimm(..) | Wirkung::Gib(..)));
+        schafft.then_some(id)
+    }
+    /// Who has no spear drops the work and runs for a door.
+    pub(crate) fn fliehen(&mut self) {
+        if self.naechster_feind([0.; 2]).is_none() {
+            return;
+        }
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            if m.id == 0 || m.drin.is_some() || m.tot.is_some() || m.fort || m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.ist_wache(m) || Welt::oben(m) || traegt_leiche(m) {
+                continue;
+            }
+            if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) {
+                continue;
+            }
+            let Some((bande, f, d)) = self.naechster_feind(m.ort) else { continue };
+            if m.rolle != Rolle::Dorf || m.krank {
+                // Traders do not leave their wares, they get behind them.
+                if d < 4. {
+                    self.ducken(i);
+                }
+                continue;
+            }
+            let werk = self.am_werk(m);
+            if d > if m.wer == Wer::Kind { 1.5 * SCHEU } else if werk.is_some() { AM_WERK } else { SCHEU } {
+                continue;
+            }
+            // Already running, and nobody stands at that door.
+            if let Some(z) = zuflucht(m)
+                && (m.seit < 1. || abstand(m.ort, z) < 3. || self.feinde().all(|f| abstand(f.ort, z) > 6.))
+            {
+                continue;
+            }
+            // Three workshops at most stand still for one raid; the others only duck.
+            if let Some(bau) = werk
+                && let Some(b) = self.banden.iter_mut().find(|b| b.id == bande)
+                && !b.gestoert.contains(&bau)
+            {
+                if b.gestoert.len() >= 3 {
+                    if d < 4. {
+                        self.ducken(i);
+                    }
+                    continue;
+                }
+                b.gestoert.push(bau);
+            }
+            self.renn_weg(i, f, d);
+        }
+    }
+    fn ducken(&mut self, i: usize) {
+        let m = &mut self.leute[i];
+        m.plan.push_front(tu(Haltung::Frieren, 0., Wirkung::Ducken(m.haltung, m.seit)));
+        (m.haltung, m.seit, m.tempo) = (Haltung::Frieren, 0., 0.);
+    }
+    fn renn_weg(&mut self, i: usize, f: Ort, d: f32) {
+        let m = &self.leute[i];
+        let heim = self.heim(m.haushalt);
+        let feinde: Vec<Ort> = self.feinde().filter(|x| abstand(x.ort, m.ort) < 40.).map(|x| x.ort).collect();
+        // The nearest door, home before others, and never past them.
+        let muehe = |id: u32, t: Ort| {
+            let vorbei: f32 = feinde.iter().map(|&o| (7. - zum_weg(m.ort, t, o).min(abstand(m.ort, o) + 1.)).max(0.) * 5. + if abstand(t, o) < 8. { 40. } else { 0. }).fold(0., f32::max);
+            // Whoever stands beside one of them already only has to get away from him.
+            abstand(t, m.ort) * if id == heim { 0.6 } else { 1. } + vorbei + if (t[0] - m.ort[0]) * (f[0] - m.ort[0]) + (t[1] - m.ort[1]) * (f[1] - m.ort[1]) > 0. { 12. } else { 0. }
+        };
+        let tuer = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof)).map(|b| (muehe(b.id, b.tuer()), b.id, b.tuer())).min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, id, tuer)) = tuer else { return };
+        let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
+        let (ruft, wagen) = (m.id % 4 == 0 && m.traegt.is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);
+        let mut p = VecDeque::new();
+        if wagen {
+            // Not without the cart, but an ox does not run.
+            let rennt = m.fuhre == Fuhre::Karre;
+            p.extend(self.wagen_heim(m).into_iter().map(|t| match t {
+                Tun::Geh(z) if rennt => Tun::Renn(z),
+                t => t,
+            }));
+        } else if d > 7. {
+            self.hand_frei(m, &mut p);
+        }
+        let warten = self.zufall.zwischen(12., 25.);
+        self.abbrechen(i);
+        let m = &mut self.leute[i];
+        m.tempo = 0.;
+        // Too near to bend down: it just falls.
+        if p.is_empty() {
+            m.eimer = false;
+            if let Some((w, n)) = m.traegt.take() {
+                let o = m.ort;
+                self.lege_hin(o, w, n);
+            }
+        }
+        if ruft {
+            p.extend([Tun::Schau(f), tu(Haltung::Rufen, 1.2, Wirkung::Nichts)]);
+        }
+        p.extend([Tun::Renn(ziel), tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), tu(Haltung::Stehen, warten, Wirkung::Nichts)]);
+        self.leute[i].plan = p;
+    }
+}

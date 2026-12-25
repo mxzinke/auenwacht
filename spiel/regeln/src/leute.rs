@@ -1183,7 +1183,7 @@ impl Welt {
             }
         }
     }
-    fn wagen_heim(&self, m: &Mensch) -> Plan {
+    pub(crate) fn wagen_heim(&self, m: &Mensch) -> Plan {
         let art = if m.fuhre == Fuhre::Ochse { Ochsenstall } else { Karrenschuppen };
         let stall = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by_key(|b| (m.arbeit != Some(b.id), abstand(b.ort, m.ort) as i32));
         let mut p = Plan::new();
@@ -1237,6 +1237,10 @@ impl Welt {
             Rolle::Fremder => return self.fremder_plan(m),
             Rolle::Dorf => {}
         }
+        // The horn: the load down, then off. Supper has to wait.
+        if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
+            return p;
+        }
         if let Some((w, n)) = m.traegt {
             // Whatever went wrong, the load goes to a store or stays where it is.
             match self.senke(m.ort, w, n) {
@@ -1259,7 +1263,7 @@ impl Welt {
             return p;
         }
         // Nobody steps out while they are at the door.
-        if m.drin.is_some() && !self.ist_wache(m) && self.bedroht(m.ort, 14.).is_some() && m.arbeit.is_none_or(|a| self.banden.iter().any(|b| b.gestoert.contains(&a))) {
+        if m.drin.is_some() && !self.ist_wache(m) && self.bleibt_drin(m) {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
