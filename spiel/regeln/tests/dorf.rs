@@ -832,7 +832,7 @@ fn ein_setzling_haelt_keinen_bau_auf() {
         w.schritt();
         assert!(w.zeit < 3. * TAG as f64, "niemand baut");
     }
-    w.land.baeume.push(regeln::Baum { ort, form: 0, dreh: 0., wuchs: 0.3, gefaellt: None, sturz: 0. });
+    w.land.baeume.push(regeln::Baum { ort, form: 0, dreh: 0., wuchs: 0.3, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() });
     while !w.bau(id).unwrap().fertig() {
         w.schritt();
         assert!(w.zeit < 5. * TAG as f64, "der Setzling hält den Bau auf");

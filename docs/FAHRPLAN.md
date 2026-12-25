@@ -137,10 +137,10 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 
 Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen, Braukeller, Weide, Ochsenstall, Keller und Gästekammer.
 
-- [ ] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es
+- [x] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es (25.12.: Zeichen „voll“ am Haus, der Vogt rät zu Karren, Fahrer oder Lager; Probe `weite_wege_brauchen_einen_karren`)
 - [x] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
 - [x] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer (Abnahme B: Tag 27 ganz angesehen, 8:30 Wagen, 11:40 fünf Stände, 21:20 Tanz, 1:50 leer)
-- [ ] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben
+- [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
 - [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
@@ -153,7 +153,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 - [x] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
 - [x] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
-- [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
+- [x] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit (25.12.: Bodenschau färbt die Erde in drei Stufen und jede Ader in ihrer Farbe, blass bei „vielleicht“, kräftig bei „sicher“)
 - [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
 - [x] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt (Abnahme B: Karte der Ländereien mit Zeichen für Holz, Stein, Erz, Korn, blass heißt vielleicht)
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen

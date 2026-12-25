@@ -151,7 +151,10 @@ fn fang_und_vlies_erst_in_der_hand() {
             }
         }
         assert_eq!(w.bau(id).unwrap().lager[ware], 1);
-        assert!(ablegen && weg > 0.6 && (zeit - if art == Art::Fischer { 2.5 } else { 14. }).abs() < 0.25, "{art:?} {zeit} {weg}");
+        // Three fish fill the basket, each time with a turn towards it.
+        let (soll, spiel) = if art == Art::Fischer { (7.5, 0.7) } else { (14., 0.25) };
+        assert!(ablegen && weg > 0.6 && (zeit - soll).abs() < spiel, "{art:?} {zeit} {weg}");
+        assert_eq!(w.bau(id).unwrap().korb, 0);
     }
 }
 
