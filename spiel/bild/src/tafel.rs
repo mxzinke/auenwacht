@@ -673,10 +673,11 @@ fn passe(ecke: &mut Gd<Control>, rolle: &mut (Gd<ScrollContainer>, Gd<Control>),
 /// A sheet hangs from the common edge, in the middle as long as the little map stays free. Without an edge it floats.
 fn lege(ecke: &mut Gd<Control>, bild: Vector2, oben: Option<f32>) {
     let g = ecke.get_combined_minimum_size();
+    if Engine::singleton().get_process_frames() % 60 < 1 { godot_print!("SPUR BREIT {} {g} {:?}", SCHRIFT.get(), oben); }
     let x = (bild.x - ECKKARTE - (bild.x + g.x) / 2.).min(0.).max((g.x - bild.x) / 2. + LUFT);
     let mitte = (bild.y - g.y) / 2.;
-    // What is taller than the room between the bars moves up.
-    let y = oben.map_or(mitte, |o| if g.y > blattraum(bild, o) { mitte.min(o) } else { o }).max(LUFT);
+    // What is taller than the room between the bars moves up; a hair does not count.
+    let y = oben.map_or(mitte, |o| if g.y > blattraum(bild, o) + 3. { mitte.min(o) } else { o }).max(LUFT);
     let x = if oben.is_some() { x.round() } else { 0. };
     for (s, v) in [(Side::LEFT, x), (Side::RIGHT, x), (Side::TOP, y.round()), (Side::BOTTOM, y.round())] {
         if ecke.get_offset(s) != v {
@@ -1709,7 +1710,7 @@ impl Tafel {
                 k.set_content_margin(Side::TOP, 30.);
                 k
             });
-            r.set_custom_minimum_size(Vector2::new(330., 0.));
+            r.set_custom_minimum_size(Vector2::new(360. + 90. * (SCHRIFT.get() - 1.), 0.));
             let mut l = ScrollContainer::new_alloc();
             l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
             let mut innen = innen;

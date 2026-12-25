@@ -297,6 +297,8 @@ impl Bogen {
 impl Tafel {
     pub(super) fn boegen_neu(&mut self) {
         self.boegen.drain(..).for_each(|mut b| b.ganz.queue_free());
+        // It may still point into a sheet that has just gone.
+        self.blattrolle = None;
         self.boegen = [Blatt::Leute, Blatt::Regal, Blatt::Markt].map(|b| Bogen::neu(&self.werk, b, &mut self.bogenort)).into();
     }
     /// After the start the sheets fill up a row in every picture.
