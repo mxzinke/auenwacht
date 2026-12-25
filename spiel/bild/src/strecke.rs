@@ -61,7 +61,7 @@ impl Strecke {
     fn rechne(&mut self, welt: &Welt) {
         let kies = welt.vorschlag(&self.zuege, Decke::Kies);
         let pflaster = welt.pflaster_erlaubt().then(|| welt.vorschlag(&self.zuege, Decke::Pflaster));
-        let reicht = |v: &Vorschlag| !v.neu.is_empty() && v.kosten.paare().all(|(w, n)| welt.bestand(w) >= n as u32);
+        let reicht = |v: &Vorschlag| !v.neu.is_empty() && v.kosten.paare().all(|(w, n)| welt.gezaehlt(w)[0] >= n as u32);
         // Stone if we can pay for it, else gravel; if there is gravel already, only stone is left.
         let erste = match &pflaster {
             Some(p) if !p.neu.is_empty() && (reicht(p) || kies.neu.is_empty()) => Decke::Pflaster,
@@ -74,7 +74,7 @@ impl Strecke {
             (!v.neu.is_empty()).then(|| Preis {
                 decke: v.decke,
                 meter: v.laenge.round() as u32,
-                preis: v.kosten.paare().map(|(w, n)| (w as u8, n, welt.bestand(w) < n as u32)).collect(),
+                preis: v.kosten.paare().map(|(w, n)| (w as u8, n, welt.gezaehlt(w)[0] < n as u32)).collect(),
                 trocken,
                 nass,
                 erste: v.decke == erste,

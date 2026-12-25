@@ -113,7 +113,7 @@ impl Stand {
         });
         self.kopf.richte(&[(0, st)], noch, |_| w.gastkopf(welt, g, tage).upcast());
         let mut soll = vec![(SCHILD, 0)];
-        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.bestand(x)).hash(h)))));
+        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0]).hash(h)))));
         self.kauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Bestellen").upcast() } else { w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast() });
         self.leihe.ort.set_visible(false);
         self.verkauf.ort.set_visible(false);
@@ -201,17 +201,12 @@ pub const FERN: f32 = 20_000.;
 impl Bogen {
     /// The empty sheet, put aside.
     pub fn neu(w: &Werk, blatt: Blatt, ort: &mut Gd<Control>) -> Self {
-        let mut r = w.rahmen("tafel", 28.);
         let mut ganz = ganzflaeche(ort);
         let mut ecke = Ecke::neu(&mut ganz, LayoutPreset::CENTER_TOP, 0., 0.).knoten;
-        ecke.add_child(&r);
-        let mut sp = w.stapel(14);
-        r.add_child(&sp);
         let (kopf, taler) = w.blattkopf(blatt);
-        sp.add_child(&kopf);
         let mut l = ScrollContainer::new_alloc();
         l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
-        sp.add_child(&l);
+        ecke.add_child(&w.mit_kopf(&kopf, &l.clone().upcast(), 28., 0.));
         let (mut innen, inhalt): (Gd<Control>, _) = if blatt == Blatt::Leute {
             let mut s = w.stapel(14);
             let [krank, frei, kinder] = ["Krank", "Bauen und tragen", "Kinder"].map(|n| Gruppe::neu(w, n));

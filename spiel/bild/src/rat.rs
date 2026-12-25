@@ -295,22 +295,22 @@ fn stau(welt: &Welt) -> Option<Rat> {
     let lager: Vec<_> = welt.bauten.iter().filter(|b| b.art.lager() && b.fertig()).collect();
     let weit = |b: &Bau| lager.iter().map(|l| regeln::abstand(l.ort, b.ort)).fold(f32::MAX, f32::min);
     let b = welt.bauten.iter().filter(voll).max_by(|a, b| weit(a).total_cmp(&weit(b)))?;
-    let (n, m) = (b.art.name(), weit(b));
-    let rat = |worte: &[&str], r: Rat| Some(Rat { text: heute(welt, worte).replace("{n}", n).replace("{m}", &format!("{:.0}", (m / 5.).round() * 5.)), warum: hausbild(b.art), ..r });
+    let m = weit(b);
+    let rat = |worte: &[&str], r: Rat| Some(Rat { text: texte::haus(&heute(welt, worte), b.art).replace("{m}", &format!("{:.0}", (m / 5.).round() * 5.)), warum: hausbild(b.art), ..r });
     let schuppen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Karrenschuppen).collect();
     if m > 40. {
         if let Some(r) = schritt(welt, Karrenschuppen) {
-            return rat(&["{n} ist voll bis unters Dach, und bis zum Lager sind es {m} Meter. Zu Fuß trägt einer genau einen Stein. Und einen Groll. Bau einen Karrenschuppen!", "{n}: Da liegt alles, was wir brauchen. Leider liegt es dort. Ein Karren nimmt vier Stück auf einmal!"], r);
+            return rat(&["{Der} ist voll bis unters Dach, und bis zum Lager sind es {m} Meter. Zu Fuß trägt einer genau einen Stein. Und einen Groll. Bau einen Karrenschuppen!", "{n}: Da liegt alles, was wir brauchen. Leider liegt es dort. Ein Karren nimmt vier Stück auf einmal!"], r);
         }
         if let Some(k) = schuppen.iter().find(|k| k.fertig() && welt.lage(k.id) == Lage::KeineHand) {
-            return rat(&["{n} quillt über, und der Karren steht im Schuppen. Allein fährt er nur bergab. Setz jemanden davor!"], Rat { was: ("lage", "keinehand".into()), art: None, tu: Wunsch::Wahl(Wahl::Bau(k.id)), ..neubau(Karrenschuppen, false) });
+            return rat(&["{Der} quillt über, und der Karren steht im Schuppen. Allein fährt er nur bergab. Setz jemanden davor!"], Rat { was: ("lage", "keinehand".into()), art: None, tu: Wunsch::Wahl(Wahl::Bau(k.id)), ..neubau(Karrenschuppen, false) });
         }
     }
     // One on the way is enough of an answer.
     if schuppen.iter().any(|b| !b.fertig()) || welt.bauten.iter().any(|b| b.art == Lager && !b.fertig()) || !welt.erlaubt(Lager) || !hat_platz(welt, Lager) {
         return None;
     }
-    rat(&["{n} ist voll. Die arbeiten nicht mehr, die stapeln nur noch. Ein Lager gleich daneben, und es geht weiter!", "In {n} kommt keiner mehr an die Werkbank, da steht die Ware von gestern. Bau ein Lager in die Nähe!"], neubau(Lager, false))
+    rat(&["{Der} ist voll. Die arbeiten nicht mehr, die stapeln nur noch. Ein Lager gleich daneben, und es geht weiter!", "{Bei} kommt keiner mehr an die Werkbank, da steht die Ware von gestern. Bau ein Lager in die Nähe!"], neubau(Lager, false))
 }
 /// Wood for the winter, while there is still time to split it.
 fn winterholz(welt: &Welt) -> Option<Rat> {

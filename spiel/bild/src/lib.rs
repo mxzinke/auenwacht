@@ -163,7 +163,7 @@ struct Spiel {
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
     /// The save that is being written right now.
-    schreibt: Option<std::thread::JoinHandle<()>>,
+    schreibt: Option<std::thread::JoinHandle<bool>>,
     bilder: Option<Bild>,
     uhr: f32,
     bildzahl: u32,
@@ -988,12 +988,15 @@ impl Spiel {
             if gut.is_ok() {
                 let _ = std::fs::write(kurz, kurzfassung(&welt, &blick));
             }
+            gut.is_ok()
         }));
     }
     /// Nobody touches the saves while one is being written.
     fn warte_auf_sicherung(&mut self) {
-        if let Some(s) = self.schreibt.take() {
-            let _ = s.join();
+        if let Some(s) = self.schreibt.take()
+            && !s.join().unwrap_or(false)
+        {
+            self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
         }
     }
     fn speichern(&mut self, i: u32) -> bool {
@@ -1076,6 +1079,9 @@ impl Spiel {
         }
     }
     fn wuensche(&mut self) {
+        if self.schreibt.as_ref().is_some_and(|s| s.is_finished()) {
+            self.warte_auf_sicherung();
+        }
         self.vermessen(false);
         self.netz_pflegen();
         if self.vermesser.is_some() {
@@ -1212,6 +1218,8 @@ impl Spiel {
                     if matches!(self.blatt, Some(Blatt::Titel | Blatt::Ende)) && b.is_some_and(Blatt::vorn) {
                         self.tempo = -1.;
                     }
+                    // What opened from the pause goes back there.
+                    let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(Blatt::vorn) { Some(Blatt::Menue) } else { b };
                     self.blatt = if self.blatt == b { None } else { b };
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) {
@@ -1648,8 +1656,11 @@ impl Spiel {
     /// The mouse says what a click would do.
     fn zeigen(&mut self, t: &mut Teile) {
         let zieht = t.kamera.zieht && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
+        // Over a panel the hand holds nothing.
+        let frei = self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());
         let (name, x, y) = match self.modus {
             _ if zieht => ("greifen", 16., 16.),
+            _ if !frei && self.gedrueckt.is_none() => ("hand", 3., 3.),
             Modus::Bau(a) => match self.gedrueckt.or(self.unter.map(|u| [u.x, u.z])) {
                 Some(o) if !self.hand(a, o).2 => ("nein", 16., 16.),
                 _ => ("bauen", 6., 11.),
@@ -1669,8 +1680,6 @@ impl Spiel {
             Some(Wahl::Bau(b)) => Some(b),
             _ => None,
         };
-        // Over a panel the hand holds nothing.
-        let frei = self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Bau(a) => {
@@ -1741,7 +1750,7 @@ impl Spiel {
             return vec![];
         }
         let preis = regeln::ring::kosten(a, self.welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
-        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).collect()
+        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.gezaehlt(w)[0] < (k * n) as u32)).collect()
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // Whoever rolls a list means the list: Godot hands on every turn of the wheel the list had no use for.

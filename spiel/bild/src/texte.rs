@@ -304,7 +304,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let fehlt = b.posten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
-    let t = if fehlt.is_some() && welt.bestand(w) == 0 {
+    let t = if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
         reihum(
             0,
             tag,
@@ -700,10 +700,12 @@ pub fn ware(w: Ware) -> String {
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
+    // All parts of the castle share one picture.
+    let hausbild = |a: Art| if a.burgteil() { "burg".to_string() } else { s(a.name()) };
     let gut = |o, b: &str, t: String| Some((o, b.to_string(), t, false));
     let schlecht = |o, b: &str, t: String| Some((o, b.to_string(), t, true));
     match &m.was {
-        Was::Fertig(a) => gut("bau", &s(a.name()), format!("{} fertig", a.name())),
+        Was::Fertig(a) => gut("bau", &hausbild(*a), format!("{} fertig", a.name())),
         Was::Zuzug(n, k) => gut("grund", "dach", format!("Familie {n} zieht ein ({k})")),
         Was::Umzug(n) => gut("grund", "dach", format!("{n}: raus aus der Halle")),
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
@@ -757,7 +759,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("{n} gefunden")),
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
-        Was::Neu(a) => gut("bau", &s(a.name()), format!("Neu: {}", a.name())),
+        Was::Neu(a) => gut("bau", &hausbild(*a), format!("Neu: {}", a.name())),
         Was::Vorfall(s, n) => gut("knopf", if matches!(s, Sache::Verlaufen | Sache::Nachtsuche) { "suche" } else { "anliegen" }, anlass(*s, m.nr, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),
         Was::Szene(nr, n) => gut("knopf", "suche", geschichten::szene(*nr, m.nr, n)),
@@ -932,7 +934,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.contains("Frieder") => &["Mein Publikum ist sehr aufmerksam. Es sind Hühner.", "Die Fiedel ist verstimmt. Ich hab sie gestern beleidigt.", "Lied zwölf handelt von Lied elf."],
             n if n.contains("Bader") => &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."],
             n if n.contains("Humpel") => &["Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.", "Hier riecht es nach Frieden. Und nach Kohl.", "Ich hab das Tor gezählt. Eins."],
-            n if n.contains("Blasius") => &["Ich hab geschwiegen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            n if n.contains("Blasius") => &["Ich hab Schweigen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],
             _ => &["Mein Pferd steht auf dem Hügel. Es wollte nicht mit rein.", "Drüben ist alles besser. Nur wohnen will da keiner.", "Ich bring nur die Nachrichten. Die schlechten sing ich.", "Mein Herr sagt, beeil dich. Darum steh ich hier so schnell herum."],
         });
