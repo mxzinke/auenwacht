@@ -196,7 +196,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
         Wegweiser => [1.63, 0.592],
-        Kapellchen => [2.478, 2.47],
+        Kapellchen => [3.5, 4.9],
         Bildstock => [0.869, 0.74],
         Hundehuette => [1.197, 1.52],
         Huehnerstall => [2.456, 2.329],
@@ -295,7 +295,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art),
             Ruderboot => boot(w),
             Grabkreuz | Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
-            Kapellchen => kapellchen(w, bau),
+            Kapellchen => kapelle(w, bau),
             Hundehuette | Huehnerstall => huette(w, bau, art),
             Marktstand => dorf::stand(w, farbe),
         }
@@ -688,6 +688,82 @@ fn boot(w: &mut Werk) {
         w.block(0.87, Brett, HOLZ, V(0., 0.187, j as f32 * 0.916), V(if j == 0 { 1.32 } else { 1.167 }, 0.088, 0.256));
     }
 }
+/// The village chapel: rubble foot, plaster with dressed corners, arched windows, slate, and a bell in a turret on the ridge.
+fn kapelle(w: &mut Werk, bau: &mut Bau) {
+    let (b, t, h, k) = (2.8, 4.05, 2.95, 1.3);
+    let stein = STEIN * 1.42;
+    // Deep enough to reach the ground on the side where it falls away.
+    w.block(0.09, Bruchstein, STEIN * 0.92, Y * -0.6, V(b + 0.1, 2.24, t + 0.1));
+    w.block(0.152, Bruchstein, STEIN * 1.25, Y * 0.55, V(b + 0.16, 0.09, t + 0.16));
+    haus::ecksteine(w, b, t, h - 0.05);
+    for j in 0..2 {
+        let j = j as f32;
+        w.block(0.16, Bruchstein, stein * (0.95 + 0.06 * j), V(0., 0.05 + 0.13 * j - 0.8, t / 2. + 0.42 - 0.2 * j), V(1.7 - 0.3 * j, 1.6 + 0.02 * j, 0.42));
+    }
+    for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
+        let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
+        w.lokal(u.kreuz(Y) * (d * 0.5), u, |w| {
+            // Every wall for itself, so that the plaster runs the same way on all of them.
+            w.flaeche(0.3, Putz, KALK, &[V(-l / 2., 0.5, 0.), V(l / 2., 0.5, 0.), V(l / 2., h, 0.), V(-l / 2., h, 0.)]);
+            if i % 2 == 1 {
+                for x in [-1.05, 1.05] {
+                    fachwerk::rundfenster(w, V(x, 1.2, 0.), 0.27, 0.95, stein, true);
+                }
+                // A buttress with a sloping cap between the windows.
+                w.block(0.28, Bruchstein, STEIN * 1.15, V(0., 0.95, 0.09), V(0.42, 2.1, 0.32));
+                w.balken(0.31, Bruchstein, stein, V(0., 1.94, 0.3), V(0., 2.5, 0.), 0.1, 0.5);
+                return;
+            }
+            w.flaeche(0.395, Putz, KALK, &[V(-l / 2., h, 0.), V(l / 2., h, 0.), V(0., h + l * k / 2., 0.)]);
+            // Tie, king post and struts stand in the plaster of the gable as on every house in the lane.
+            w.block(0.41, Balken, EICHE, V(0., h, 0.02), V(l - 0.1, 0.17, 0.14));
+            for r in [-1., 1.] {
+                w.balken(0.42, Balken, EICHE, V(r * 0.95, h + 0.05, 0.02), V(r * 0.36, h + 0.95, 0.02), 0.13, 0.1);
+            }
+            w.block(0.425, Balken, EICHE, V(0., h + 0.95, 0.02), V(l * 0.42, 0.13, 0.12));
+            if i == 0 {
+                burg::bogen(w, Y * 0.17, 0.5, 1.5, true);
+                fachwerk::rundfenster(w, Y * (h + 0.24), 0.17, 0.26, stein, true);
+            } else {
+                fachwerk::rundfenster(w, Y * 1.1, 0.36, 1.05, stein, true);
+            }
+        });
+    }
+    // Here and there the wall shows where the plaster has come off.
+    if w.nah {
+        for (u, x, y) in [(X, 1.02, 0.95), (X, 0.93, 1.16), (-X, -0.72, 0.9), (Z, 1.62, 0.92), (Z, 0.62, 2.55), (Z, 0.45, 2.4), (-Z, -1.6, 0.95), (-Z, -0.55, 2.6)] {
+            let d = if u.0 == 0. { b } else { t };
+            w.lokal(u.kreuz(Y) * (d * 0.5), u, |w| {
+                for (dx, dy, br) in [(0., 0., 0.34), (0.3, 0.03, 0.24), (0.1, 0.2, 0.28)] {
+                    let c = turm::steinton(w) * 0.8;
+                    turm::quader(w, 0.43, c, V(x + dx, y + dy, 0.), br, 0.18, 0.02);
+                }
+            });
+        }
+    }
+    let form = dach::Dach::neu(b, t, h, k).weit(0.34, 0.36);
+    form.decke(w, Schindel, SCHIEFER);
+    // The turret rides on the ridge over the door: a boarded box, four posts, a bell between them, a steep hood.
+    let p = V(0., form.first() - 0.5, t * 0.5 - 0.75);
+    let r = 0.36;
+    w.block(0.9, Brett, HOLZ * 0.75, p + Y * 0.4, V(2. * r + 0.1, 0.95, 2. * r + 0.1));
+    w.block(0.905, Balken, EICHE, p + Y * 0.9, V(2. * r + 0.24, 0.09, 2. * r + 0.24));
+    for x in [-1., 1.] {
+        for z in [-1., 1.] {
+            w.pfahl(0.91, p + V(x * r, 0.92, z * r), 0.82, 0.1);
+        }
+        w.block(0.915, Balken, EICHE, p + V(0., 1.7, x * r), V(2. * r + 0.14, 0.1, 0.1));
+        w.block(0.915, Balken, EICHE, p + V(x * r, 1.7, 0.), V(0.1, 0.1, 2. * r + 0.14));
+    }
+    w.block(0.916, Balken, EICHE, p + Y * 1.66, V(2. * r, 0.08, 0.08));
+    turm::bronze(w, 0.93, p + Y * 1.14, 0.21);
+    turm::kegel(w, p + Y * 1.74, 0.66, 1.35, Schindel, SCHIEFER);
+    let s = p + Y * 3.1;
+    w.brett(0.996, turm::GOLD, s - Y * 0.1, s + Y * 0.62, 0.055);
+    w.block(1., Eisen, turm::GOLD, s + Y * 0.4, V(0.34, 0.055, 0.055));
+    dorf::lampe(w, bau, V(-0.86, 2.05, t / 2. + 0.16));
+}
+
 fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
     let [b, t] = bau.mass;
     let h = if art == Huehnerstall { 1.697 } else { 0.874 };
@@ -706,8 +782,7 @@ fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
             let x = (b / 2. - 0.044) * r;
             for j in 0..13 {
                 let a = V(x, y + 0.036, t * (j as f32 / 13. - 0.465));
-                let c = HOLZ * (0.77 + 0.147 * (j as f32 * 3.71).sin());
-                w.balken(0.662, Brett, c, a, a + Y * (h - y - 0.063), 0.122, t / 13.4);
+                w.balken(0.662, Brett, HOLZ * (0.77 + 0.147 * (j as f32 * 3.71).sin()), a, a + Y * (h - y - 0.063), 0.122, t / 13.4);
             }
             w.brett(0.371, EICHE, V(x, h, -t / 2.), V(x, h, t / 2.), 0.141);
             w.brett(0.379, EICHE, V(x, y, -t / 2.), V(x, y, t / 2.), 0.139);
@@ -743,65 +818,6 @@ fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
             }
         }
     }
-}
-
-/// The chapel behind the castle: plaster over a rubble base, an apse at its back, a bell on the ridge.
-fn kapellchen(w: &mut Werk, bau: &mut Bau) {
-    let [b, t] = bau.mass;
-    let (h, k, sockel) = (2.62, 1.16, 0.82);
-    let first = h + b * k / 2.;
-    let putz = KALK * 0.9;
-    w.block(0.12, Bruchstein, SAND, Y * (sockel / 2. - 0.2), V(b + 0.1, sockel + 0.4, t + 0.1));
-    w.block(0.17, Erde, WERKSTEIN, Y * sockel, V(b + 0.17, 0.09, t + 0.17));
-    w.block(0.42, Putz, putz, Y * ((sockel + h) / 2.), V(b, h - sockel, t));
-    burg::ecksteine(w, 0.4, b, t, sockel + 0.045, h);
-    if !w.nah {
-        for (x, z) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
-            w.block(0.4, Erde, WERKSTEIN, V(x * (b / 2. - 0.185), (sockel + h) / 2., z * (t / 2. - 0.185)), V(0.44, h - sockel, 0.44));
-        }
-    }
-    for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
-        let d = if i % 2 == 0 { t } else { b };
-        w.lokal(u.kreuz(Y) * (d / 2.), u, |w| {
-            if i % 2 == 0 {
-                w.flaeche(0.46, Putz, putz, &[V(-b / 2., h, 0.), V(b / 2., h, 0.), V(0., first, 0.)]);
-                w.block(0.47, Balken, EICHE, V(0., h, 0.01), V(b, 0.13, 0.1));
-            }
-            if i == 0 {
-                w.block(0.193, Erde, WERKSTEIN, V(0., 0.04, 0.3), V(1.35, 0.17, 0.56));
-                burg::bogen(w, V(0., 0.12, 0.085), 0.43, 1.25, true);
-                burg::bogen(w, V(0., h + 0.24, 0.), 0.17, 0.3, false);
-            } else if i % 2 == 1 {
-                for x in [-0.62, 0.62] {
-                    if !w.nah {
-                        w.tafel(0.62, Erde, WERKSTEIN, V(x, 1.6, 0.01), X * 0.32, Y * 0.47);
-                    }
-                    burg::bogen(w, V(x, 1.26, 0.), 0.2, 0.68, false);
-                }
-                w.block(0.309, Bruchstein, SAND, Y * 0.86, V(0.34, 1.72, 0.52));
-                w.balken(0.312, Erde, WERKSTEIN, V(0., 1.66, 0.32), V(0., 2.2, 0.), 0.1, 0.4);
-            }
-        });
-    }
-    // The apse has a roof of its own under the gable.
-    let m = V(0., 0., 0.24 - t / 2.);
-    let n = if w.nah { 16 } else { 8 };
-    w.kranz(0.13, Bruchstein, SAND, m, &[(0.86, -0.4), (0.86, sockel)], n);
-    w.kranz(0.18, Erde, WERKSTEIN, m, &[(0.8, sockel - 0.045), (0.9, sockel - 0.045), (0.9, sockel + 0.045), (0.8, sockel + 0.045)], n);
-    w.kranz(0.43, Putz, putz, m, &[(0.8, sockel), (0.8, 1.98)], n);
-    w.lokal(m - Z * 0.79, -X, |w| burg::bogen(w, Y * 1.08, 0.16, 0.5, false));
-    turm::kegel(w, m + Y * 1.96, 0.98, 1.3, Schindel, SCHIEFER);
-    dach::dach(w, b, t, h, k, Schindel, SCHIEFER);
-    // An open turret with the bell.
-    let p = V(0., first - 0.3, 0.5);
-    w.block(0.9, Brett, HOLZ * 0.9, p + Y * 0.22, V(0.66, 0.5, 0.66));
-    for (x, z) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
-        w.brett(0.91, EICHE, p + V(x * 0.27, 0.4, z * 0.27), p + V(x * 0.27, 1.16, z * 0.27), 0.09);
-    }
-    w.brett(0.915, EICHE, p + V(-0.3, 1.1, 0.), p + V(0.3, 1.1, 0.), 0.08);
-    turm::bronze(w, 0.93, p + Y * 0.62, 0.2);
-    turm::kegel(w, p + Y * 1.14, 0.52, 0.95, Schindel, SCHIEFER);
-    dorf::lampe(w, bau, V(-0.93, 1.75, t / 2. + 0.276));
 }
 
 pub fn kiste(w: &mut Werk, start: f32) {

@@ -588,7 +588,9 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     Belag::Hof | Belag::Gasse => (0, 0),
                 };
                 let rille = if beet > 0 {
-                    ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
+                    // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
+                    // them would draw waves across the field. The shader finds the furrow again from the points around.
+                    ((a / 0.65).rem_euclid(1.) * 255.) as u8
                 } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {

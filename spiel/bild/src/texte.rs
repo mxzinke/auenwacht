@@ -477,6 +477,7 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Voll => &["Hier ist alles besetzt", "Kein Platz mehr an der Werkbank"],
         Nein::Gesperrt => &["Das geht noch nicht", "Dafür ist es zu früh"],
         Nein::Taler => &["Dafür reichen die Taler nicht", "Der Beutel sagt nein", "Zu teuer für uns"],
+        Nein::Mauer => &["Nur durchs Tor", "Setz erst ein Tor", "Mauer. Köpfe auch"],
         Nein::Ausverkauft => &["So viel ist nicht auf dem Wagen", "Der Wagen ist leer"],
         Nein::Luecke => &["Da bleibt eine Lücke", "An einer Stelle ging es nicht"],
     };

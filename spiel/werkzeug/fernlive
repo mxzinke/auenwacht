@@ -5,13 +5,14 @@
 #   fernlive NAME DATEI.txt [STAND]     eine Spur von hier
 #   fernlive NAME aus | neustart | wo
 #   fernlive --aufspielen               bringt das Spiel dieses Zweiges hinüber (nur wer das im Auftrag hat)
-M=$HOME/.config/auenwacht; hier=$(cd "$(dirname "$0")" && pwd)
+# FASSUNG=zwei davor nimmt eine zweite Kopie, damit laufende Spieler ihre behalten.
+F=${FASSUNG:-haupt}; M=$HOME/.config/auenwacht; hier=$(cd "$(dirname "$0")" && pwd)
 [ -s "$M/fern" ] || { echo "kein Leihserver eingerichtet" >&2; exit 3; }
 wo=$(cat "$M/fern"); E="ssh -i $M/hetzner -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=20 -o ControlMaster=auto -o ControlPath=$M/fern-%C -o ControlPersist=300"
 case $1 in
   --aufspielen)
-    rsync -a --delete -e "$E" "$hier/../godot" "$hier" "$wo:spiel/haupt/spiel/" && rsync -az -e "$E" "$HOME/.cache/auenwacht-ablage/briefe/staende/" "$wo:.cache/auenwacht-ablage/briefe/staende/"; exit;;
-  "") sed -n 2,7p "$0"; exit 2;;
+    $E "$wo" "mkdir -p spiel/$F/spiel" && rsync -a --delete -e "$E" "$hier/../godot" "$hier" "$wo:spiel/$F/spiel/" && rsync -az -e "$E" "$HOME/.cache/auenwacht-ablage/briefe/staende/" "$wo:.cache/auenwacht-ablage/briefe/staende/"; exit;;
+  "") sed -n 2,8p "$0"; exit 2;;
 esac
 name=$1; shift; dort=/root/schau/$name; hol=$HOME/.cache/auenwacht-ablage/fern/$name; mkdir -p "$hol"
 # Ein neuer Name erbt die schon übersetzten Shader, sonst dauert der erste Start Minuten.
@@ -22,9 +23,9 @@ if [ $# -gt 1 ] && [ -f "$letzt" ]; then rsync -az -e "$E" "$letzt" "$wo:$dort/"
 pfade() { sed -E "s#(^|[ ;])/[^ ;]*/([^/ ;]+)#\1$dort/\2#g"; }
 umgebung="cd $dort && LIVE_HEIM=/root/.cache/auenwacht-werk/live/$name SPIEL=8 VORLAUF=3 LP_NUM_THREADS=${KERNE:-6} BREIT=${BREIT:-400}"
 if [[ $1 == *.txt && -f $1 ]]; then
-  { [ -n "$2" ] && echo "stand $2"; cat "$1"; } | pfade | $E "$wo" "$umgebung /root/spiel/haupt/spiel/werkzeug/live -"
+  { [ -n "$2" ] && echo "stand $2"; cat "$1"; } | pfade | $E "$wo" "$umgebung /root/spiel/$F/spiel/werkzeug/live -"
 else
-  $E "$wo" "$umgebung /root/spiel/haupt/spiel/werkzeug/live $(for a in "$@"; do printf '%q ' "$(printf %s "$a" | pfade)"; done)"
+  $E "$wo" "$umgebung /root/spiel/$F/spiel/werkzeug/live $(for a in "$@"; do printf '%q ' "$(printf %s "$a" | pfade)"; done)"
 fi
 gut=$?
 rsync -az -e "$E" "$wo:$dort/" "$hol/"; exit $gut

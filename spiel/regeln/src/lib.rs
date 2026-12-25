@@ -20,6 +20,7 @@ pub mod herren;
 pub mod hof;
 mod jagd;
 pub mod kampf;
+mod kapelle;
 pub mod land;
 pub mod leute;
 pub mod markt;
