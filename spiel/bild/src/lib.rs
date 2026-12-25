@@ -840,7 +840,7 @@ impl INode3D for Spiel {
         let p = profil::teil("Ton");
         if self.bilder.is_none() {
             let w = t.natur.wetter();
-            t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
+            t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
         }
         drop(p);
         let p = profil::teil("Sichern");
@@ -1659,7 +1659,7 @@ impl Spiel {
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
-                Was::Bruch(_) => t.ton.bei("baum", p, 1.),
+                Was::Bruch(_) => t.ton.bei("thud", p, 1.),
                 Was::Abgezogen(_) => t.ton.klick("hurray", 0.5),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
                 _ => {}
@@ -3086,6 +3086,41 @@ impl Spiel {
             godot_print!("SPUR los {:.3}", self.uhr);
             return;
         }
+        // fort WORD: hides whatever is drawn with a shader of that name, zurueck shows it again. For measuring what it costs.
+        if l[0] == "fort" || l[0] == "zurueck" {
+            let wort = l.get(1).cloned().unwrap_or_default();
+            let (mut n, mut reihe) = (0, vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()]);
+            while let Some(k) = reihe.pop() {
+                reihe.extend(k.get_children().iter_shared());
+                let stoff = |m: Option<Gd<Material>>| m.and_then(|m| m.try_cast::<ShaderMaterial>().ok()).and_then(|m| m.get_shader()).map(|s| s.get_path().to_string()).unwrap_or_default();
+                let netz = |m: Option<Gd<Mesh>>| m.map(|m| (0..m.get_surface_count()).any(|i| stoff(m.surface_get_material(i)).contains(&wort))).unwrap_or(false);
+                let Ok(mut g) = k.try_cast::<GeometryInstance3D>() else { continue };
+                let hat = stoff(g.get_material_override()).contains(&wort)
+                    || match g.clone().try_cast::<MeshInstance3D>() {
+                        Ok(m) => netz(m.get_mesh()) || (0..m.get_surface_override_material_count()).any(|i| stoff(m.get_surface_override_material(i)).contains(&wort)),
+                        _ => g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh())),
+                    };
+                if hat {
+                    n += 1;
+                    let alt = (g.get_layer_mask(), g.get_cast_shadows_setting());
+                    if l[0] == "fort" {
+                        g.set_meta("fort", &varray![alt.0 as i64, alt.1.ord() as i64].to_variant());
+                        g.set_layer_mask(1 << 19);
+                        g.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
+                    } else if g.has_meta("fort") {
+                        let alt: VarArray = g.get_meta("fort").to();
+                        g.set_layer_mask(alt.at(0).to::<i64>() as u32);
+                        g.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::from_ord(alt.at(1).to::<i64>() as i32));
+                        g.remove_meta("fort");
+                    }
+                }
+            }
+            if l[0] == "fort" {
+                t_kamera_ohne(&mut self.teile);
+            }
+            godot_print!("SPUR {} {wort}: {n}", l[0]);
+            return;
+        }
         // still: no music, a film gets its own.
         if let ("still", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.ton.musik_laut = 0.;
@@ -3774,4 +3809,12 @@ fn merke(teil: &str, name: &str, wert: f32) {
     c.load(EINSTELLUNGEN);
     c.set_value(teil, name, &wert.to_variant());
     c.save(EINSTELLUNGEN);
+}
+
+/// The camera does not look at layer 20: there lies what a measurement has put away.
+fn t_kamera_ohne(teile: &mut Option<Teile>) {
+    if let Some(t) = teile {
+        let m = t.kamera.knoten.get_cull_mask();
+        t.kamera.knoten.set_cull_mask(m & !(1 << 19));
+    }
 }
