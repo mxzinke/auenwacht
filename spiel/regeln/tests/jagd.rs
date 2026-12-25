@@ -271,7 +271,13 @@ fn am_brunnen_kommt_jeder_an() {
     w.ohne_vorfaelle = true;
     w.zeit = 9. * 45.;
     lauf(&mut w, 1.);
-    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
+    let i = haende(&w);
+    // Nobody else at the well to take the place.
+    for (k, m) in w.leute.iter_mut().enumerate().filter(|(k, m)| *k != i && m.id != 0) {
+        (m.drin, m.ort) = (None, [30. + k as f32, 30.]);
+        m.pfad.clear();
+        m.plan = [Tun::Tu(Haltung::Stehen, 5000., leute::Wirkung::Nichts)].into();
+    }
     let um = |r: f32, k: usize| [hof::PLATZ[0] + r * (k as f32 * 0.785).sin(), hof::PLATZ[1] + r * (k as f32 * 0.785).cos()];
     for k in 0..8 {
         for n in 0..8 {
@@ -279,8 +285,11 @@ fn am_brunnen_kommt_jeder_an() {
             (m.drin, m.ort, m.traegt, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), None, n as f32);
             m.pfad.clear();
             m.plan = [Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into();
-            lauf(&mut w, 12.);
-            assert!(!matches!(w.leute[i].plan.front(), Some(Tun::Geh(_))), "from {n} to {k} stands at {:?}", w.leute[i].ort);
+            let da = (0..120).any(|_| {
+                w.schritt();
+                abstand(w.leute[i].ort, um(1.53, k)) < 0.05
+            });
+            assert!(da, "from {n} to {k} stands at {:?}", w.leute[i].ort);
         }
     }
 }
@@ -472,4 +481,19 @@ fn ein_strassenbefehl_plant_nicht_alles_auf_einmal() {
     (0..5).for_each(|_| (w.schritt(), neu.schritt()).0);
     assert_ne!(w.hauptstrasse(), &alt[..]);
     assert_eq!(w.hauptstrasse(), neu.hauptstrasse());
+}
+
+/// A wall goes up where somebody is having a rest: they step aside and do not stand in it.
+#[test]
+fn niemand_bleibt_in_der_neuen_mauer_stehen() {
+    let mut w = morgens(9.);
+    let ort = platz(&w, Art::Wohnhaus);
+    let i = haende(&w);
+    let m = &mut w.leute[i];
+    (m.drin, m.ort) = (None, [ort[0] + 1., ort[1]]);
+    m.pfad.clear();
+    m.plan = [Tun::Tu(Haltung::Stehen, 60., leute::Wirkung::Nichts)].into();
+    let haus = w.stelle_hin(Art::Wohnhaus, ort, 0.);
+    lauf(&mut w, 8.);
+    assert!(!w.bau(haus).unwrap().drin(w.leute[i].ort, -0.3), "{:?}", w.leute[i].ort);
 }

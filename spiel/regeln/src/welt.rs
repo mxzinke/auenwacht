@@ -1213,17 +1213,23 @@ impl Welt {
             return;
         }
         let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
-        for m in self.leute.iter_mut().filter(|m| !m.pfad.is_empty()) {
-            let mut von = m.ort;
-            let quer = m.pfad.iter().rev().any(|&z| {
+        // Who stands or works right there steps out first.
+        for m in self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort)) {
+            let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
+            if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
+                m.plan.push_front(Tun::Geh(Land::ort(o)));
+                m.seit = 0.;
+            }
+        }
+        let quer = |mut von: Ort, pfad: &[Ort]| {
+            pfad.iter().rev().any(|&z| {
                 let n = (abstand(von, z) / 0.4).ceil().max(1.);
                 let (a, b) = (std::mem::replace(&mut von, z), z);
                 (1..=n as u32).any(|k| versperrt([a[0] + (b[0] - a[0]) * k as f32 / n, a[1] + (b[1] - a[1]) * k as f32 / n]))
-            });
-            if quer {
-                m.pfad.clear();
-            }
-        }
+            })
+        };
+        self.leute.iter_mut().filter(|m| quer(m.ort, &m.pfad)).for_each(|m| m.pfad.clear());
+        self.tragen_neu(quer);
     }
     /// A tenth of a second.
     pub fn schritt(&mut self) {

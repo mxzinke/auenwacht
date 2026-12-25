@@ -343,6 +343,20 @@ impl Welt {
             self.loslassen(t);
         }
     }
+    /// Something has just been built across the way of a stretcher: another one, or down with it for now.
+    pub(crate) fn tragen_neu(&mut self, quer: impl Fn(Ort, &[Ort]) -> bool) {
+        for i in 0..self.tragen.len() {
+            let Stufe::Tragen(w) = self.tragen[i].stufe else { continue };
+            if !quer(self.tragen[i].ende(0), &self.tragen[i].pfad) {
+                continue;
+            }
+            let mut t = self.tragen[i].clone();
+            if !self.trageweg(&mut t, w) {
+                self.loslassen(&mut t);
+            }
+            self.tragen[i] = t;
+        }
+    }
     fn loslassen(&mut self, t: &mut Trage) {
         for id in t.helfer.take().into_iter().flatten() {
             if let Some(m) = self.leute.iter_mut().find(|m| m.id == id && m.plan.iter().any(|x| matches!(x, Tun::Tu(_, _, Wirkung::Bahre(i)) if *i == t.id))) {
