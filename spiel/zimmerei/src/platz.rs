@@ -96,7 +96,17 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
         let (a, b) = (rand[i], rand[(i + 1) % m]);
         // On a slope the lower side shows a wall of its own.
         let tief = Y * (hoch + 2.);
-        w.flaeche(0.02, Erde, farbe, &[Y * hoch, a, b]);
+        if w.nah {
+            // In rings, so that snow and rain end where the roof does and not along a slice of the whole floor.
+            let mitte = Y * hoch;
+            let auf = |p: V, t: f32| mitte + (p - mitte) * t;
+            w.flaeche(0.02, Erde, farbe, &[mitte, auf(a, 0.4), auf(b, 0.4)]);
+            for (u, o) in [(0.4, 0.6), (0.6, 0.8), (0.8, 1.)] {
+                w.flaeche(0.02, Erde, farbe, &[auf(a, u), auf(a, o), auf(b, o), auf(b, u)]);
+            }
+        } else {
+            w.flaeche(0.02, Erde, farbe, &[Y * hoch, a, b]);
+        }
         w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
         if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) {
             continue;

@@ -489,6 +489,12 @@ mod tests {
             }
         }
         assert!(alle > 50 && trocken * 100 > alle * 95, "{trocken} von {alle}");
+        // Roof tiles count as roof, so nothing below head height may be made of them.
+        for art in Art::ALLE.into_iter().filter(|&a| !matches!(a, Burg)) {
+            for n in baue(art, 1).nah.iter().filter(|n| n.stoff == Ziegel) {
+                assert!(n.ort.iter().all(|p| p[1] > 1.3), "{art:?}");
+            }
+        }
     }
     #[test]
     fn lod() {
