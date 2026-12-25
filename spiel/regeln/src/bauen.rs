@@ -488,6 +488,23 @@ pub enum Nein {
     /// Built, but not all of the line.
     Luecke,
 }
+impl Land {
+    /// The floor of a house: high enough that no grass grows through it.
+    pub fn boden_unter(&self, art: Art, ort: Ort, dreh: f32) -> f32 {
+        if art == Fischer {
+            return 0.5;
+        }
+        let m = art.plan().mass;
+        let (s, c) = dreh.sin_cos();
+        let (mut tief, mut hoch) = (f32::MAX, f32::MIN);
+        for (x, z) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.)] {
+            let (x, z) = (x * m[0], z * m[1]);
+            let y = self.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
+            (tief, hoch) = (tief.min(y), hoch.max(y));
+        }
+        hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+    }
+}
 impl Welt {
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
@@ -583,6 +600,18 @@ impl Welt {
                 }
             }
             Steinbruch if fels * 6 < n => return Err(Nein::KeinFels),
+            // The hill begins behind the yard and does not swell through it, and the way in stays open.
+            Steinbruch if {
+                let boden = self.land.boden_unter(art, ort, dreh) + 0.1;
+                (0..54).any(|k| self.land.y(probe.welt([(k % 9) as f32 - 4., (k / 9) as f32 * 0.95 - 0.95])) > boden)
+            } =>
+            {
+                return Err(Nein::Hang);
+            }
+            Steinbruch if (-2..=2).filter(|k| {
+                let p = probe.welt([*k as f32 * 1.5, t + 1.6]);
+                !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
+            }).count() < 4 => return Err(Nein::Belegt),
             Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}

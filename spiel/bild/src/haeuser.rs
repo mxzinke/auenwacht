@@ -248,20 +248,9 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
     })
 }
-/// The ground under a house: high enough that no grass grows through the floor.
+/// The ground under a house.
 pub fn boden(welt: &Welt, art: Art, ort: [f32; 2], dreh: f32) -> f32 {
-    if art == Art::Fischer {
-        return 0.5;
-    }
-    let m = art.plan().mass;
-    let (s, c) = dreh.sin_cos();
-    let (mut tief, mut hoch) = (f32::MAX, f32::MIN);
-    for (x, z) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.)] {
-        let (x, z) = (x * m[0], z * m[1]);
-        let y = welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
-        (tief, hoch) = (tief.min(y), hoch.max(y));
-    }
-    hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+    welt.land.boden_unter(art, ort, dreh)
 }
 impl Haus {
     /// Ladder and places in the valley: foot, eaves, and the knees of the roofer with the way they face.

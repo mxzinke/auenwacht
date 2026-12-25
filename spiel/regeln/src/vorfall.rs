@@ -308,7 +308,7 @@ impl Welt {
             Sache::Verlaufen => 4.,
             Sache::Nickerchen => 2.5,
             Sache::Schlafwandler | Sache::Nachtsuche => 2.5,
-            s if s.nachts() => 2.,
+            s if s.nachts() => 3.,
             _ => 3.5,
         };
         v.bis = self.zeit + stunden / 24. * TAG as f64;

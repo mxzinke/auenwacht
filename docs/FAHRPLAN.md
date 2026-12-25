@@ -171,7 +171,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände (dritte Abnahme: von der Forsthütte bis zum Krämer an Tag 3 immer genau ein nächster Schritt)
 - [ ] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten
 - [x] Das Baumenü zeigt nur, was man schon bauen kann (dritte Abnahme, acht Tage lang in jeder Tafel)
-- [ ] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg
+- [x] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg. Belegt: „Fritz will angeln“ steht mit Gesicht am Rand, Fritz geht mit dem Zeichen über dem Kopf zum Burgtor und bekommt später die Stelle. „Wendelin redet“ im Pausemenü schickt den Vogt weg
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen

@@ -36,13 +36,13 @@ fn regale_leeren(w: &mut Welt) {
 #[test]
 fn neben_vollem_lager_hungert_niemand() {
     let mut w = Welt::neu(1);
-    bis(&mut w, 4, 19.95, true);
+    bis(&mut w, 4, 17.95, true);
     regale_leeren(&mut w);
     let weg = |w: &Welt| Ware::ESSEN.iter().map(|&x| w.buch.raus[x as usize]).sum::<i64>();
     let gegessen = weg(&w);
     let (vorher, haeuser) = (essen(&w), w.haushalte.iter().filter(|h| h.haus.is_some()).count());
     assert!(haeuser >= 4 && vorher > 16, "{haeuser} Haushalte, {vorher} Essen");
-    bis(&mut w, 4, 20.005, false);
+    bis(&mut w, 4, 23.005, false);
     assert!(w.haushalte.iter().all(|h| h.hunger == 0.), "{:?}", w.haushalte.iter().map(|h| h.hunger).collect::<Vec<_>>());
     // Everybody had something on the table, and it came from the store.
     let gegessen = weg(&w) - gegessen;

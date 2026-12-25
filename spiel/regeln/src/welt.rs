@@ -34,6 +34,9 @@ pub struct Haushalt {
     pub haus: Option<u32>,
     /// Days without bread, days without a fire.
     pub hunger: f32,
+    /// The day of the last supper, counted from one.
+    #[serde(default)]
+    pub gegessen: u32,
     pub kalt: f32,
     /// What is left of the last log on the hearth, in loads.
     pub glut: f32,
@@ -971,6 +974,7 @@ impl Welt {
             name: name.into(),
             haus,
             hunger: 0.,
+            gegessen: 0,
             kalt: 0.,
             glut: 0.4,
             satt: 0.,
@@ -1200,7 +1204,7 @@ impl Welt {
                 self.hauptweg_neu();
                 self.bruecken_neu();
             }
-            20 => self.abendessen(),
+            20..=23 => self.abendessen(h),
             _ => {}
         }
         // By daylight, so that one sees them come.

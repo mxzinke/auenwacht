@@ -964,7 +964,10 @@ impl Welt {
     fn wirke(&mut self, m: &mut Mensch, w: Wirkung) -> bool {
         match w {
             Wirkung::Mittag => m.tagwerk.mittag = true,
-            Wirkung::Abend => m.tagwerk.abend = true,
+            Wirkung::Abend => {
+                m.tagwerk.abend = true;
+                self.setzt_sich(m);
+            }
             Wirkung::Pause => m.tagwerk.pause = true,
             Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
             Wirkung::Leiter(id) => {
@@ -1519,6 +1522,12 @@ impl Welt {
         // A new tool when the old one is done.
         if b.geschirr <= 0. {
             if b.lager[Werkzeug] > 0 && b.art != Schmiede {
+                // It lies there, so one goes there for it.
+                if !b.drin(m.ort, 3.) {
+                    p.push_back(Tun::Geh(b.tuer()));
+                    p.push_back(Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nichts));
+                    return true;
+                }
                 let x = self.bau_mut(id).unwrap();
                 x.lager[Werkzeug] -= 1;
                 x.geschirr = 1.;

@@ -153,6 +153,44 @@ pub fn meister(a: Art) -> &'static str {
         _ => "Ich hätte da eine Idee. Sie ist groß und aus Stein.",
     }
 }
+/// What somebody at the gate wants, in three words behind their name.
+pub fn will(a: Art) -> &'static str {
+    use Art::*;
+    match a {
+        Forsthuette => "in den Wald",
+        Holzfaeller => "Bäume fällen",
+        Saege => "sägen",
+        Uferhaus => "ans Wasser",
+        Fischer => "angeln",
+        Wohnhaus => "ein Haus",
+        Berghuette => "an den Berg",
+        Steinbruch => "Steine klopfen",
+        Lager => "ein Lager",
+        Weg => "trockene Schuhe",
+        Bauernhof => "einen Hof",
+        Acker => "säen",
+        Muehle => "mahlen",
+        Handwerkerhaus => "eine Werkstatt",
+        Backstube => "backen",
+        Schmiede => "schmieden",
+        Foerster => "Bäume pflanzen",
+        Marktplatz => "einen Markt",
+        Karrenschuppen => "einen Karren",
+        Taverne => "ausschenken",
+        Braukeller => "brauen",
+        Vorposten => "nach drüben",
+        Wachturm => "Wache stehen",
+        Mauer => "Pfähle ums Dorf",
+        Tor => "ein Tor",
+        Salzerei => "Fisch einsalzen",
+        Keller => "einen Keller",
+        Weide => "Schafe",
+        Ochsenstall => "einen Ochsen",
+        Gaestekammer => "Betten für Gäste",
+        Stollen => "in den Berg",
+        _ => "etwas bauen",
+    }
+}
 /// What this trade needs before it: the first missing piece of its chain.
 pub fn grundlage(welt: &Welt, a: Art) -> Art {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
