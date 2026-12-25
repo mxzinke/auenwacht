@@ -554,3 +554,32 @@ fn die_huehnerleiter_bleibt_aus_dem_acker() {
     let s = stall(&w);
     assert!(!acker.drin(s.welt([0., 2.3]), 0.1) && !b.drin(s.welt([0., 2.3]), 0.), "{s:?}");
 }
+
+/// A house close in front left one place with a straight way to it. Whoever had it in mind went a long way round, and half the village stood waiting for days beside free places.
+#[test]
+fn vor_dem_lager_reicht_der_weg_an_der_wand_entlang() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let b = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().clone();
+    let vorn = b.mass()[1] / 2.;
+    w.stelle_hin(Art::Wohnhaus, b.welt([-1.3, vorn + 2.4 + 4.5]), b.dreh);
+    let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
+    for (k, &id) in leute.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.drin, m.traegt) = (None, None);
+        m.pfad.clear();
+        if k == 0 {
+            // Has the one straight place in mind and is far from it.
+            m.ort = b.welt([9., vorn + 14.]);
+            m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts), Tun::Geh(b.welt([3.25, vorn + 1.2]))].into();
+        } else {
+            m.ort = b.welt([-6. - 0.8 * k as f32, vorn + 1.2]);
+            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+        }
+    }
+    let wartet = |w: &Welt| w.leute.iter().filter(|m| leute[1..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    for _ in 0..900 {
+        w.schritt();
+    }
+    assert_eq!(wartet(&w), 0, "nach anderthalb Minuten stehen sie noch da");
+}
