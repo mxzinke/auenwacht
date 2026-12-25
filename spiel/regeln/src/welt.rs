@@ -226,6 +226,9 @@ pub struct Welt {
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     pub bestellt: [u16; WAREN],
+    /// Thalers a visit each dealer is used to turn over with us, the last visit counting half.
+    #[serde(default)]
+    pub kundschaft: [f32; 4],
     #[serde(default)]
     pub taten: Vec<Tat>,
     /// Dealers of this market day and when each sets out.
@@ -315,6 +318,9 @@ pub struct Welt {
     /// Counts the changes of old saves.
     #[serde(default)]
     pub(crate) fassung: u8,
+    /// Where strangers come from, if an old wall runs round the end of the road.
+    #[serde(default)]
+    pub(crate) einfahrt: Option<Ort>,
     #[serde(skip)]
     pub ring: crate::ring::Ring,
     /// Where a wall could go, until the next house changes that.
@@ -346,6 +352,11 @@ pub struct Welt {
     pub eis: crate::wetter::Eis,
     #[serde(default)]
     pub bahn: Option<crate::eis::Bahn>,
+    /// What it looked like when there was no room for one.
+    #[serde(skip)]
+    pub(crate) keine_bahn: u64,
+    #[serde(skip)]
+    pub(crate) ufer: (u32, Vec<(Ort, f32)>),
     #[serde(default)]
     pub(crate) bruecken: Vec<crate::strasse::Bruecke>,
     /// The main street as it should run, and how much of it is firm.
@@ -559,6 +570,7 @@ impl Welt {
             taler: 10,
             kerben: [None; WAREN],
             bestellt: [0; WAREN],
+            kundschaft: [0.; 4],
             anreise: vec![],
             taten: vec![],
             offen: 1,
@@ -581,6 +593,7 @@ impl Welt {
             wehrziel: 0,
             wehr_frei: false,
             fassung: 1,
+            einfahrt: None,
             ring: Default::default(),
             grund: Default::default(),
             karte: Karte::default(),
@@ -592,6 +605,8 @@ impl Welt {
             nass: -1.,
             eis: Default::default(),
             bahn: None,
+            keine_bahn: 0,
+            ufer: (0, vec![]),
             bruecken: vec![],
             hauptweg: Default::default(),
             baenke: None,
@@ -744,6 +759,7 @@ impl Welt {
             w.alte_plaetze();
             w.nach_dem_laden();
         }
+        w.alte_einfahrt();
         Ok(w)
     }
     /// Stages from before anybody asked for water under them: each moves out along its own line, with whoever stands on it.
@@ -908,6 +924,10 @@ impl Welt {
     fn kommt_alles(&self, id: u32) -> u16 {
         self.verplant.get(&id).map_or(0, |v| v.1.summe())
     }
+    /// Two trunks lie at the block then, one for each axe, and nobody clears the second away again.
+    pub(crate) fn holz_knapp(&self) -> bool {
+        self.jahreszeit() >= 2 && self.bestand(Brennholz) < self.holz_reicht()
+    }
     /// May this good be taken out of this house by anybody?
     pub(crate) fn abgabe(&self, b: &Bau, w: Ware) -> bool {
         if b.abriss {
@@ -922,7 +942,7 @@ impl Welt {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             // What lies on a stall is sold there, not cleared back into the store.
             Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
-            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
+            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp()) || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),

@@ -52,6 +52,8 @@ pub enum Sache {
     Fruehauf,
     /// The neighbour's cock crows since three.
     Hahn,
+    /// Tomorrow a dealer comes: what shall he load?
+    Einkauf,
     /// One of the many that are told only once, see klein.rs.
     Klein(u8),
 }
@@ -60,7 +62,7 @@ impl Sache {
     pub fn fassungen(self) -> u8 {
         match self {
             Sache::Nachtsuche | Sache::Raschelt => 5,
-            Sache::Verlaufen | Sache::Nickerchen | Sache::Schlafwandler | Sache::Lagerfeuer | Sache::Zecher | Sache::Fruehauf => 4,
+            Sache::Verlaufen | Sache::Nickerchen | Sache::Schlafwandler | Sache::Lagerfeuer | Sache::Zecher | Sache::Fruehauf | Sache::Einkauf => 4,
             Sache::Morgenplan => 6,
             Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Nachtwache | Sache::Fremder(Fremd::Spielmann) => 3,
             Sache::Fremder(_) | Sache::Hochzeit => 2,
@@ -80,6 +82,7 @@ impl Sache {
             Sache::Nachtsuche => 7,
             Sache::Fremder(f) => 10 + f as u8,
             Sache::Herold => 28,
+            Sache::Einkauf => 29,
             Sache::Lagerfeuer => 30,
             Sache::Morgenplan => 31,
             Sache::Nachtwache => 32,
@@ -669,6 +672,7 @@ impl Welt {
             (Sache::Nachbar | Sache::Hochzeit, 0) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
             (Sache::Fund | Sache::Nickerchen | Sache::Wette | Sache::Morgenplan | Sache::Nachtwache | Sache::Fruehauf | Sache::Herold, 2) => true,
             (Sache::Hahn, 2) => self.taler >= EINSATZ,
+            (Sache::Einkauf, k) => k == 2 || (k as usize) < self.zettel().len(),
             (_, 0 | 1) => true,
             _ => false,
         }

@@ -60,13 +60,11 @@ fn der_vorschlag_schliesst_sich() {
         assert!(!w.drinnen(w.eingang()));
     }
 }
-/// With a field on the end of the road the line once went round outside of it: strangers stepped out of the
-/// grass within the wall, the ring never counted as shut, and nobody was told why.
-#[test]
-fn der_vorschlag_laesst_das_strassenende_draussen() {
+/// A village with a field on the end of the road.
+fn feld_an_der_strasse() -> Welt {
     use Art::*;
     let mut w = Welt::neu(13);
-    w.wehr_frei = true;
+    (w.ohne_vorfaelle, w.wehr_frei) = (true, true);
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
     for (art, ort, dreh) in [
         (Wohnhaus, [-28.8, 26.8], 2.42),
@@ -99,10 +97,46 @@ fn der_vorschlag_laesst_das_strassenende_draussen() {
         w.stelle_hin(art, ort, dreh);
     }
     w.schritt();
+    w
+}
+/// The line once went round outside of it: strangers stepped out of the grass within the wall, the ring never
+/// counted as shut, and nobody was told why.
+#[test]
+fn der_vorschlag_laesst_das_strassenende_draussen() {
+    let mut w = feld_an_der_strasse();
     let p = w.ring_vorschlag().unwrap();
     let z = w.zug_hin(&p, true, 0);
     assert!(z.zu && w.ring.zu, "{:?} {p:.0?}", z.nein);
     assert!(!w.drinnen(w.eingang()));
+}
+/// The very ring that was proposed then. It stands in old saves and stays as it is; the road now begins outside.
+#[test]
+fn ein_alter_ring_um_das_strassenende_heilt_beim_laden() {
+    let ring = [
+        [-3.5, 62.7], [19.3, 57.4], [39.9, 58.9], [56.1, 31.4], [64.7, 15.2], [68.5, -3.1], [66.1, -22.5], [63.7, -41.9], [57.4, -54.2],
+        [45.7, -61.7], [26.5, -62.9], [7.2, -64.1], [-24.2, -59.8], [-39.4, -49.3], [-54.7, -38.9], [-67., -26.2], [-73.6, -15.4],
+        [-74.8, 3.2], [-66.5, 19.2], [-58.1, 35.2], [-52.7, 53.9], [-46.1, 76.7], [-42.4, 80.3], [-34.4, 81.6], [-28.3, 77.9],
+    ];
+    let mut alt = feld_an_der_strasse();
+    assert!(alt.zug_hin(&ring, true, 0).nein.is_none());
+    alt.schritt();
+    let strasse = alt.eingang();
+    assert!(!alt.ring.zu);
+    let mut w = Welt::laden(&alt.speichern()).unwrap();
+    assert!(w.ring.zu && !w.drinnen(w.eingang()) && w.drinnen(strasse));
+    assert_eq!((w.bauten.len(), w.meldungen.len()), (alt.bauten.len(), alt.meldungen.len()));
+    // Once and for all, and whoever comes finds the gate.
+    let e = w.eingang();
+    w = Welt::laden(&w.speichern()).unwrap();
+    assert!(w.ring.zu && w.eingang() == e);
+    let vorher = w.leute.len();
+    w.familie_kommt(4);
+    let neu: Vec<u32> = w.leute[vorher..].iter().map(|m| m.id).collect();
+    assert!(w.leute[vorher..].iter().all(|m| !w.drinnen(m.ort)));
+    schritte(&mut w, 300.);
+    // The rim of the well is no field to stand on, but it lies inside.
+    assert!(w.leute.iter().filter(|m| neu.contains(&m.id)).all(|m| w.drinnen(m.ort) || abstand(m.ort, [0.; 2]) < 30.), "vor dem Tor stehen geblieben");
+    w.bilanz().unwrap();
 }
 #[test]
 fn wer_eine_mauer_ohne_tor_baut_bekommt_eine_pforte() {

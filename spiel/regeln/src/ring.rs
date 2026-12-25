@@ -3,7 +3,6 @@
 use crate::bauen::{Art, Art::*, Bau, Nein, wand};
 use crate::land::{Land, N};
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
-use crate::markt::STRASSE;
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -859,6 +858,33 @@ impl Welt {
             self.melde(Was::Ring(stufe), ort);
         }
     }
+    /// Walls from before the plan kept clear of the end of the road: strangers came out of the grass inside, and the
+    /// ring never counted as shut. The wall stays, they come from farther out.
+    pub(crate) fn alte_einfahrt(&mut self) {
+        if !self.ring.gibt_es || self.ring.zu {
+            return;
+        }
+        let (innen, dabei) = self.karte.erreicht(&self.waende_mit(true), self.bauten[0].tuer(), self.eingang());
+        if !dabei {
+            return;
+        }
+        // On along the road, a good way past the wall.
+        let (b, e) = (self.bauten[0].ort, self.eingang_roh());
+        let l = abstand(b, e).max(1.);
+        let weiter = (0..200).map(|k| k as f32).map(|k| [e[0] + (e[0] - b[0]) / l * k, e[1] + (e[1] - b[1]) / l * k]);
+        let draussen = |p: &Ort| Land::feld(*p).is_some_and(|f| !innen[f] && self.karte.kosten[f] > 0);
+        let vorn: Vec<Ort> = weiter.filter(draussen).collect();
+        let Some(&p) = vorn.get(14).or(vorn.last()) else { return };
+        // Not some corner behind a hedge: the valley itself lies out there, and a gate leads to it.
+        let aussen = self.karte.erreicht(&self.waende_mit(true), p, p).0;
+        if aussen.iter().filter(|x| **x).count() < 4000 {
+            return;
+        }
+        self.einfahrt = Some(p);
+        // Nobody blows a trumpet for a wall that has stood for years.
+        self.geschichte.ring = true;
+        self.nach_dem_laden();
+    }
     /// Whoever walks half round the village to his trees gets a little door in the morning.
     pub(crate) fn arbeitspforte(&mut self) {
         let pforten = self.bauten.iter().filter(|b| b.wehr.as_ref().is_some_and(|w| w.pforte)).count();
@@ -1029,6 +1055,15 @@ impl Welt {
         let offen: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt < 1. && !b.abriss).map(|b| b.fehlt(w) as u32).sum();
         let spaeter: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art))).filter_map(|b| kosten(b.art, b.stufe + 1)).flat_map(|k| k.0).filter(|p| p.0 == w).map(|p| p.1 as u32).sum();
         (offen + spaeter).min(16)
+    }
+    /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together
+    /// do not last a few days the next one is firewood, unless somebody has put this piece first.
+    pub(crate) fn ofen_vor_mauer(&self, b: &Bau) -> bool {
+        b.wehr.is_some() && self.zuerst != Some(b.id) && self.bestand(Brennholz) + 4 * self.bestand(Stamm) < self.holz_reicht()
+    }
+    /// So many billets last a few days.
+    pub(crate) fn holz_reicht(&self) -> u32 {
+        self.haushalte.len() as u32 * if self.jahreszeit() < 2 { 3 } else { 5 }
     }
     /// What a damaged piece wants before anybody can mend it.
     pub fn flickt_mit(b: &Bau) -> Option<Ware> {
@@ -1404,7 +1439,8 @@ impl Welt {
             }
         }
         // Whoever comes into the valley comes from outside: the wall stays on this side of the road's end.
-        let e = [STRASSE[0] - m[0], STRASSE[1] - m[1]];
+        let e = self.eingang_roh();
+        let e = [e[0] - m[0], e[1] - m[1]];
         let halt: Vec<f32> = (0..STRAHLEN)
             .map(|k| {
                 let (s, c) = winkel(k).sin_cos();

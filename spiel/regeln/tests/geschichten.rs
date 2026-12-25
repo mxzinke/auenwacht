@@ -136,7 +136,7 @@ fn jede_geschichte_hat_ihre_worte() {
         let n = geschichten::ALTE.iter().filter(|x| x.0 == w).count();
         assert!((0..n as u8).all(|f| geschichten::ALTE.iter().any(|x| (x.0, x.1) == (w, f))), "{w}");
     }
-    let alte = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn]
+    let alte = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn, Sache::Einkauf]
         .into_iter()
         .chain([Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Sache::Fremder));
     for s in alte {

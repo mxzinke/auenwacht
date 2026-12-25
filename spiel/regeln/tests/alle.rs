@@ -8,6 +8,7 @@ mod eis;
 mod fest;
 mod gefahr;
 mod geschichten;
+mod handelsdorf;
 mod herren;
 mod logik;
 mod mauer;

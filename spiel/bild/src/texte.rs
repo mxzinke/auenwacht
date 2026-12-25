@@ -405,6 +405,7 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Hang => &["Zu steil", "Da rollt der Tisch zur Tür hinaus", "Such was Flacheres"],
         Nein::Belegt => &["Hier ist kein Platz", "Da steht schon was", "Zu eng"],
         Nein::Fels => &["Blanker Fels", "Da bricht der Spaten", "Fels. Der Spaten sagt nein"],
+        Nein::KeinWeg => &["Da führt kein Weg hin", "Hinfliegen kann nur die Krähe"],
         Nein::KeinWasser => &["Das muss ans Wasser", "Hier ist es trocken", "Näher ans Ufer"],
         Nein::KeinFels => &["Das braucht Fels", "Hier ist nur Wiese", "Näher an die Steine"],
         Nein::ZuWeit => &["Zu weit weg", "So weit läuft keiner"],
@@ -734,6 +735,9 @@ fn ausgang(s: Sache, nr: u8, n: &str, k: i32) -> Option<(&'static str, String, S
             _ => zeile("grund", "wort", format!("{n} hat unser Wort"), false),
         };
     }
+    if let (Sache::Einkauf, Some(w)) = (s, Ware::ALLE.get(k as usize)) {
+        return zeile("ware", &crate::tafel::schluessel(w.name()), format!("{} steht auf dem Zettel", w.name()), false);
+    }
     let t = geschichten::ausgang(s, nr, n, k)?;
     match (s, k) {
         _ if t.contains(" Taler") => zeile("ware", "taler", t, false),
@@ -827,6 +831,11 @@ pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String, Op
         Sache::Wette => vec![mit(0, None, -regeln::vorfall::EINSATZ), mit(1, None, -regeln::vorfall::EINSATZ), a(2)],
         Sache::Lagerfeuer => vec![mit(0, Some(Ware::Brennholz), -1), a(1)],
         Sache::Hahn => vec![a(0), a(1), mit(2, None, -regeln::vorfall::EINSATZ)],
+        Sache::Einkauf => {
+            let mut v: Vec<_> = welt.zettel().into_iter().enumerate().map(|(k, (w, n))| (k as u8, w.name().to_string(), Some((Some(w), n as i32)))).collect();
+            v.push(a(2));
+            v
+        }
         Sache::Klein(n) => regeln::klein::KLEIN[n as usize]
             .antworten
             .iter()

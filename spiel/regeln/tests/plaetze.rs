@@ -341,6 +341,27 @@ fn auf_dem_fest_tanzen_paare() {
     println!("{paar} von {tanzt} zu zweit");
     assert!(tanzt > 1000 && paar * 3 > tanzt, "{paar} von {tanzt} zu zweit");
 }
+/// A square was once staked out on a piece of shore nobody could get to. Every idle hand set out for it again and
+/// again, and for forty days nothing else was built.
+#[test]
+fn wohin_kein_weg_fuehrt_wird_nicht_gebaut() {
+    let mut w = Welt::neu(104);
+    w.ohne_vorfaelle = true;
+    w.offen = wunsch::REIHE.len() - 1;
+    w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
+    w.schritt();
+    let insel = [0.19605245, 108.582794];
+    assert!((0..16).all(|k| w.pruefe(Art::Marktplatz, insel, k as f32 * 0.39) != Ok(None)), "auf der Insel ohne Weg darf man bauen");
+    // An old save already has one there: the others go on.
+    let id = w.stelle_hin(Art::Marktplatz, insel, 0.);
+    w.bau_mut(id).unwrap().fortschritt = 0.;
+    let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();
+    while w.tag() < 3 && !w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()) {
+        w.schritt();
+    }
+    assert!(w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()), "eine Baustelle ohne Weg hält alle auf");
+}
 
 #[test]
 fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
@@ -365,6 +386,33 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
     }
     assert!(da >= 3 && dicht > 1., "{da} zugleich, Abstand {dicht}");
 }
+
+/// With only the two places by the door open, everybody saw everybody else's way to the door and waited, all winter long.
+#[test]
+fn vor_dem_lager_wartet_keiner_auf_den_andern() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let b = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().clone();
+    let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
+    for (k, &id) in leute.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.drin, m.traegt) = (None, None);
+        m.pfad.clear();
+        if k < 4 {
+            m.ort = b.welt([[-3.25, -1.95, 1.95, 3.25][k], b.mass()[1] / 2. + 1.2]);
+            m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts)].into();
+        } else {
+            m.ort = b.welt([k as f32 * 2. - 11., b.mass()[1] / 2. + 9.]);
+            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+        }
+    }
+    let wartet = |w: &Welt| w.leute.iter().filter(|m| leute[4..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    for _ in 0..600 {
+        w.schritt();
+    }
+    assert_eq!(wartet(&w), 0, "nach einer Minute stehen sie noch da");
+}
+
 /// Coal alone is no quarry: whoever is shown a place for the hut finds rock for the quarry beside it.
 #[test]
 fn neben_die_berghuette_passt_der_steinbruch() {

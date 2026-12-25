@@ -147,7 +147,11 @@ impl Welt {
             return;
         }
         let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
-        let frei = offen.into_iter().filter(|&x| self.frei_fuer(m.id, platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
+        // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
+        let tuer = b.tuer();
+        let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));
+        let leer = |o: Ort| !self.belegt_bei(m.id, |z| nah(z, o, 0.72) && (an_der_tuer || !nah(z, tuer, 0.02)));
+        let frei = offen.into_iter().filter(|&x| leer(platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
         m.pfad.clear();
         let Some(x) = frei else {
             m.plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
@@ -414,7 +418,7 @@ impl Welt {
             } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
                 v.push((b.art.name(), (b.ort, b.dreh, b.mass())));
             }
-            v.extend(self.hof(b).into_iter().filter(|s| matches!(s.was, crate::hof::Zeug::Flechtzaun | crate::hof::Zeug::Lattenzaun)).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
+            v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
         }
         v.retain(|(_, k)| abstand_kasten(o, k).1 < weit);
         v

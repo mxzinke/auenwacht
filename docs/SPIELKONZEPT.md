@@ -245,7 +245,7 @@ Tore stehen, wo der Weg durchgeht. Nachts sind sie zu, wer zu spät kommt, klopf
 Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
 
 1. **Kerbe:** Am Marktstand oder am Regal setzt man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand.
-2. **Preis:** Je vier Lasten sinkt der Verkaufspreis um einen Taler, der Kaufpreis steigt um einen. Beim nächsten Markt gilt wieder der Grundwert.
+2. **Preis:** Je vier Lasten sinkt der Verkaufspreis um einen Taler, der Kaufpreis steigt um einen. Beim nächsten Markt gilt wieder der Grundwert. Wer viel mit einem Händler umsetzt, wird **Stammkunde**: Dann ändert sich der Preis erst je sechs, acht oder zehn Lasten, und sein Beutel ist voller.
 3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
 4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
 5. **Taler** liegen in einer Truhe, die man sieht. Es gibt keine Steuern und keine privaten Geldbeutel.
@@ -258,9 +258,13 @@ Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise �
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
 - **Kornhändler:** kauft und verkauft Korn, nimmt auch Werkzeug. Jammert über jeden Preis, auch über seinen eigenen.
 
-**Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Mit einer **Gästekammer** bleiben die Händler nach dem Markt über Nacht und handeln am nächsten Vormittag weiter.
+**Bestellen lohnt sich.** Was vor dem Markttag bestellt ist, kostet je Last denselben Preis, egal wie viel. Ab zehn bestellten Lasten kommt ein Händler auch, wenn er gerade nicht an der Reihe wäre.
 
-Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit festen Tauschpreisen ans Burgtor.
+**Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Am Markttag geht das vor allem anderen: zuerst die Fuhre, die am meisten bringt, mit Karren und Ochse, wenn es welche gibt. Für weniger als den halben Wert trägt niemand etwas hin. Mit einer **Gästekammer** bleiben die Händler nach dem Markt über Nacht und handeln am nächsten Vormittag weiter.
+
+Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit festen Tauschpreisen ans Burgtor. Ist der Nachmittag davor still, schreibt jemand einen Zettel und fragt, was er mitbringen soll.
+
+**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, und es muss vor jedem Markttag bestellen, denn sein Brot steht auf dem Wagen eines anderen.
 
 **Beispiel:** Jahrmarkt, 16 Haushalte, sechs davon ohne Tuch. In der Truhe liegen 10 Taler. 12 Bretter (32) und 5 Wolle (30) bringen sie auf 72. Weg gehen 3 Salz (12), 3 Eisen (18) und 5 Tuch (40), 2 Taler bleiben. Ein Haus friert. Wer nur 2 Eisen nimmt, kann alle sechs einkleiden, dafür wird im Winter das Werkzeug knapp.
 

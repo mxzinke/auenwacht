@@ -301,6 +301,7 @@ fn winterholz(welt: &Welt) -> Option<Rat> {
     match welt.vorsorge()? {
         Hand(b) => rat("Beim Holzfäller ist noch eine Axt frei. Schick jemanden hin!", ("lage", "keinehand".into()), Wunsch::Wahl(Wahl::Bau(b))),
         Weiter(b) => rat("Und der Holzfäller hat frei, weil du es gesagt hast. Darf er wieder?", ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b, Betrieb::Bedarf))),
+        Wald(b) => rat("Beim Holzfäller steht kein Baum mehr. Er droht schon dem Gartenzaun. Zeig ihm anderen Wald!", ("lage", "keinbaum".into()), Wunsch::Tu(Befehl::Revier(b, welt.anderer_wald(b)?))),
         Behalten => rat("Und die Händler fahren unser Brennholz spazieren. Behalten wir es!", warenbild(Ware::Brennholz), Wunsch::Tu(Befehl::Kerbe(Ware::Brennholz, None))),
         Zuerst(b) => rat("Die neue Hütte besteht noch aus vier Pflöcken. Die bauen wir zuerst!", hausbild(welt.bau(b)?.art), Wunsch::Tu(Befehl::Zuerst(b))),
         Huette if !hat_platz(welt, Art::Holzfaeller) => {

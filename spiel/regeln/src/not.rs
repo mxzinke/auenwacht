@@ -23,6 +23,8 @@ pub enum Vorsorge {
     Weiter(u32),
     /// The dealers carry off what we shall burn.
     Behalten,
+    /// One that has no tree left, while there is wood elsewhere.
+    Wald(u32),
     /// One more woodcutter, or a second forester's lodge if there is no room left beside the first.
     Huette,
     /// It is staked out, but everybody works at something else.
@@ -52,8 +54,13 @@ impl Welt {
         let n = (tage * 10.).ceil().max(1.);
         let braucht: f32 = (0..n as usize).map(|i| self.heizbedarf_am(1. - (i as f32 + 0.5) / n * tage / ende)).sum::<f32>() * tage / n;
         let da = self.alles();
-        let hacken: usize = self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| self.haende(b.id)).sum();
-        ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - KLAFTER * hacken as f32 * tage) as i32
+        let huetten: Vec<(Ort, usize)> = self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| (b.revier, self.haende(b.id))).filter(|b| b.1 > 0).collect();
+        let hacken: usize = huetten.iter().map(|b| b.1).sum();
+        // The best axe splits nothing where no tree stands, or none that will be ripe in time.
+        let reif = |t: &&crate::Baum| t.gefaellt.is_none() && t.wuchs + crate::land::ZUWACHS * tage > 0.6;
+        let steht = |t: &&crate::Baum| huetten.iter().any(|b| abstand(b.0, t.ort) < crate::bauen::REVIER) && self.land.gebiete[self.land.gebiet(t.ort)].eigen;
+        let staemme = self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + da[Stamm as usize] as f32;
+        ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - (KLAFTER * hacken as f32 * tage).min(4. * staemme)) as i32
     }
     /// The next step against a cold winter. From the height of summer on, as long as it still helps.
     pub fn vorsorge(&self) -> Option<Vorsorge> {
@@ -70,11 +77,19 @@ impl Welt {
         if let Some(b) = huetten().find(|b| b.fertig() && self.haende(b.id) < b.art.plan().haende as usize) {
             return Some(Vorsorge::Hand(b.id));
         }
+        if let Some(b) = huetten().find(|b| b.fertig() && self.anderer_wald(b.id).is_some()) {
+            return Some(Vorsorge::Wald(b.id));
+        }
         // One at a time, and none that would only be ready for the thaw.
         match self.bauten.iter().find(|b| matches!(b.art, Holzfaeller | Forsthuette) && !b.fertig() && !b.abriss) {
             Some(b) => (self.zuerst != Some(b.id)).then_some(Vorsorge::Zuerst(b.id)),
             None => (self.jahresgang() < 0.94).then_some(Vorsorge::Huette),
         }
+    }
+    /// Where a woodcutter without a tree finds the next ones.
+    pub fn anderer_wald(&self, id: u32) -> Option<Ort> {
+        let b = self.bau(id).filter(|b| self.naechster_baum(b.revier, b.ort).is_none())?;
+        self.waldrand(b.ort).filter(|o| abstand(*o, b.ort) <= 90. && abstand(*o, b.revier) > 1.)
     }
     fn kopfzahl(&self, h: u32) -> usize {
         self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).count()
@@ -661,10 +676,10 @@ impl Welt {
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
         let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
-        nah(crate::markt::STRASSE).unwrap_or([0., 40.])
+        nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
-        crate::markt::STRASSE
+        self.einfahrt.unwrap_or(crate::markt::STRASSE)
     }
     /// Whoever moves from the hall into a house of their own takes the supper along.
     fn umzug(&mut self, h: u32) {
