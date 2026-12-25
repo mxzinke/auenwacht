@@ -229,6 +229,15 @@ pub fn anliegen(a: Anliegen) -> (&'static str, String) {
 }
 
 const LEHRLING: &str = "Lernt noch. Am Anfang fragt er oft und trifft selten.";
+/// Does the open row of houses belong to what the hand holds? Only one thing lights up at a time.
+pub fn passt_ins_fach(m: Modus, g: usize) -> bool {
+    match m {
+        Modus::Bau(a) | Modus::Reihe(a) => GRUPPEN[g].contains(&a),
+        Modus::Zug => GRUPPEN[g].contains(&Art::Mauer),
+        Modus::Schau => true,
+        _ => false,
+    }
+}
 /// The build bar when it has grown: what belongs together.
 /// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
 const GRUPPEN: [&[Art]; 8] = [

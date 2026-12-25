@@ -1047,6 +1047,7 @@ impl Spiel {
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Modus(m) => {
                     self.modus = m;
+                    self.gruppe = self.gruppe.filter(|&g| tafel::passt_ins_fach(m, g));
                     self.blatt = None;
                     self.dreh = None;
                     self.linie.clear();
@@ -1279,7 +1280,12 @@ impl Spiel {
                     }
                     self.base().get_tree().quit();
                 }
-                Wunsch::Gruppe(g) => self.gruppe = g,
+                Wunsch::Gruppe(g) => {
+                    self.gruppe = g;
+                    if g.is_some_and(|g| !tafel::passt_ins_fach(self.modus, g)) {
+                        self.weglegen();
+                    }
+                }
                 Wunsch::Nachlese => {
                     if let Some(t) = &mut self.teile {
                         t.tafel.aushang.nachlesen();
