@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from alltag import ball
-from arbeit import ARBEIT, HAMMER, anbau, kniefuss
+from arbeit import ARBEIT, HAMMER, SCHIEBER, ZANGE, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
@@ -36,6 +36,7 @@ CLIPS = {
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
     "angeln": (6, 0, "angel", "rechts"),
     "jaeten": (2.8, 0),
+    "setzen": (2.8, 0),
     "sitzen": (4, 0),
     "essen": (3.6, 0, "schuessel", "links"),
     "essen_stehen": (3.6, 0, "schuessel", "links"),
@@ -52,6 +53,8 @@ CLIPS = {
 KIND = {"gehen_matt", "stehen_matt", "gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "essen_stehen", "essen_boden", "spielen"}
 # On a bench, on two feet, in the grass: how far the bowl is from where it is on the bench.
 ESSEN = {"essen": 0.0, "essen_stehen": 0.27, "essen_boden": -0.4}
+# Nothing in the hands, arms hanging.
+LOSE = {"stehen", "stehen_2", "gehen", "gehen_matt", "stehen_matt"}
 CLIPS.update(NEU)
 CLIPS.update(TRAGEN)
 KIND.update(AUCH_KIND)
@@ -77,6 +80,8 @@ def anschluss(f, name):
     )
     winkel = {
         "schmieden": -1.08,
+        "brechen": -1.22,
+        "abfuellen": 0.8,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
         "sicheln": -1.42,
@@ -84,6 +89,8 @@ def anschluss(f, name):
         "ruehren": 0.24,
         "einschiessen": -1.2,
         "ausbacken": -1.2,
+        "gehen_schieber": -1.2,
+        "halten_schieber": -1.2,
         "saeen": 0.55,
         "kaufen": 0.39,
         "schlag": -1.39,
@@ -106,7 +113,6 @@ def anschluss(f, name):
         "decken_2": 0.48,
         "abwehr": -1.39,
         "abwehr_stoss": -1.11,
-        "kneten": 0.67,
         "schoepfen": 0.53,
         "fang": -0.864,
         "scheren": -0.89,
@@ -145,10 +151,14 @@ def anschluss(f, name):
         clip.update(teil("sack", "beute"))
     if name == "fang":
         clip.update(zusatz=teil("fisch", "ladung"))
-    if name in ("einschiessen", "ausbacken"):
-        clip["zusatz"] = {k: clip[k] for k in ("knochen", "ort", "drehung")} | dict(geraet="teiglinge" if name == "einschiessen" else "schieberbrot")
+    if name in SCHIEBER:
+        clip["zusatz"] = {k: clip[k] for k in ("knochen", "ort", "drehung")} | dict(geraet="teiglinge")
     if name == "schoepfen":
         clip.update(teil("eimer", "ladung"))
+    if name == "ausschlagen":
+        clip.update(zusatz=teil("korn", "ladung"))
+    if name == "abfuellen":
+        clip.update(zusatz=teil("bierstrahl", "ladung"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
@@ -163,7 +173,7 @@ def anschluss(f, name):
         )
     if name in TEILE:
         for i, geraet_teil in enumerate(TEILE[name]):
-            feld = "dritter" if i or name == "schmieden" else "zusatz"
+            feld = "dritter" if i or name in ZANGE else "zusatz"
             clip[feld] = teil(geraet_teil, ("ladung", "eimer_r")[i])
     if name == "steigen_last":
         clip.update(teil("schindelbund", "chest", [-0.148 * m, 0.219 * m, -0.146 * m]))
@@ -185,11 +195,10 @@ def anschluss(f, name):
             clip[feld] = teil("eimer", f.namen[i])
     if name.removesuffix("_tag") in ("wachgang", "wache_stehen"):
         clip["ort"] = (ort - drehung.T @ Y * 0.49).tolist()
-    if name in KAMPF or name in ("schmieden", "wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
+    if name in KAMPF or name in ZANGE or name in ("wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
         ort, basis = griff(f, 10)
         clip["zusatz"] = dict(
-            geraet={
-                "schmieden": "zange",
+            geraet="zange" if name in ZANGE else {
                 "schuss": "bogen",
                 "bogen_stehen": "bogen",
                 "wachgang": "laterne",
@@ -331,7 +340,7 @@ class Pose:
         if name == "angeln":
             zug = kurve(u, (0, 0), (0.61, 0), (0.71, 1), (0.82, 0.56), (1, 0))
             beuge, nick = 0.119 - 0.213 * zug, 0.31 - 0.23 * zug
-        if name == "jaeten":
+        if name in ("jaeten", "setzen"):
             breit, versatz = 0.231, 0.054
             y, z, beuge, nick = 0.385 + 0.023 * sin(2 * a), -0.116, 1.30 + 0.106 * sin(2 * a), 1.41
             dreh, blick = 0.18 * cos(a), 0.23 * cos(a)
@@ -397,6 +406,10 @@ class Pose:
                 neige = -0.095 if name == "gehen_eimer" else 0.02 * sin(a)
                 beuge, dreh = 0.1 + 0.014 * cos(2 * a), dreh * 0.45
                 nick = 0.13 + 0.024 * cos(2 * a - 0.8)
+            elif name == "gehen_schieber":
+                beuge, nick = 0.12 + 0.012 * cos(2 * a), 0.2 + 0.024 * cos(2 * a - 0.8)
+                dreh, huefte = -0.74 + 0.05 * cos(a - 0.34), huefte * 0.5 - 0.2
+                blick = -0.05
             elif name == "gehen_laterne":
                 beuge, nick, dreh = 0.13 + 0.015 * cos(2 * a), 0.21 + 0.03 * cos(2 * a), dreh * 0.6
                 blick = 0.21 * sin(a - 0.3)
@@ -495,7 +508,7 @@ class Pose:
         if f.art == "frau":
             vorn = min(1.04, 0.28 * vorn + 0.72 * max(0, *saum) + 0.046)
             hinten = min(hinten, min(saum) - 0.021)
-            if name in WECHSEL or name == "jaeten":
+            if name in WECHSEL or name in ("jaeten", "setzen"):
                 vorn *= 0.73
             elif sitzen:
                 vorn = 0.84
@@ -543,6 +556,9 @@ class Pose:
                 ziel = np.array([s * 0.216 + x * 0.7, y - 0.088 + 0.01 * seufzer, 0.128 + 0.012 * sin(a + s)])
             elif name == "rennen":
                 ziel = np.array([s * 0.231, y + 0.166 - 0.086 * arm, 0.159 - 0.266 * arm])
+            if f.art == "mann" and name in LOSE:
+                # Clear of the skirt of the tunic.
+                ziel[0] += s * 0.03
             if name in TRAGEN and s < 0:
                 ziel, r = ladung(self, name, u, a, bool(schritt))
                 self.p[38], self.r[38] = self.ladung
@@ -585,7 +601,7 @@ class Pose:
                 # Both fists around the rod, the left one further up.
                 if s > 0:
                     ziel += (r @ Y) * (0.19 * m)
-            if name == "jaeten":
+            if name in ("jaeten", "setzen"):
                 ziel = np.array(
                     [
                         s * (0.17 + 0.065 * max(0.0, sin(2 * a + s)) ** 2),
@@ -669,6 +685,8 @@ class Pose:
             if name in ("eimer_ab", "eimer_auf"):
                 self.los = folge.los
             self.arm(b, s, ziel, r, clip)
+        if name == "kneten":
+            self.teig = folge.teig
         if name in ARBEIT:
             anbau(self, clip, folge, name, t, u)
         eimer(self, f, name, clip, folge, u)
@@ -725,17 +743,16 @@ class Pose:
                     "sicheln",
                     "saeen",
                     "jaeten",
+                    "setzen",
                 ):
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
                 elif self.name in ("fegen", "ruehren", "tragen_eimer"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
-                elif self.name == "kneten":
-                    hand = rx(0.67) @ basis.T
                 elif self.name == "saegen":
                     hand = rx(0.34) @ rz(-1.28) @ basis.T
-                elif clip["geraet"] in ("axt", "spaten", "angel"):
+                elif clip["geraet"] in ("axt", "spitzhacke", "spaten", "angel"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 else:
                     hand = rx(0.93 if self.name in ("heben", "ablegen") else 0.0) @ basis.T
@@ -770,7 +787,7 @@ class Pose:
             if self.name in DIEB:
                 self.ik(b, ziel, np.array([-0.65, -0.88, -1.0]))
                 hand = rahmen(ziel - self.p[b + 1], -X) @ basis.T
-            if self.name in ("einschiessen", "ausbacken") and s > 0:
+            if self.name in SCHIEBER and s > 0:
                 # The front hand carries the pole from below.
                 self.ik(b, ziel, np.array([1.0, -0.9, -0.3]))
                 hand = rahmen(ziel - self.p[b + 1], r[:, 1]) @ basis.T
@@ -826,6 +843,8 @@ class Pose:
         self.ik(b, ende, pol)
         if r is None:
             hand = self.r[h - 1]
+            if self.name in LOSE:
+                hand = self.r[0] @ rz(s * 0.16) @ self.r[0].T @ hand
             if self.name in ESSEN and s < 0:
                 # The wrist bends, the fingertips meet the lips.
                 an = weich(self.bissen / 0.62)
@@ -864,9 +883,9 @@ class Pose:
         if self.name == "erwischt":
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
         if self.name in ("stehen", "stehen_2", "gehen", "rennen", "gehen_matt", "stehen_matt"):
-            curl = 0.802 if self.name != "rennen" else 1.025
+            curl = 0.36 if self.name != "rennen" else 0.86
         if self.name in FREI | HAENGT and r is None:
-            curl = 0.802
+            curl = 0.36
         if self.name in ("eimer_ab", "eimer_auf"):
             curl -= 1.1 * self.los
         if self.name.startswith("umbetten") or self.name == "umarmen_paar":
@@ -884,15 +903,20 @@ class Pose:
         if self.name == "saeen" and s < 0:
             curl = 0.22 + 0.93 * weich((1.015 - self.zeit) / 0.2)
             curl += 0.93 * weich((self.zeit - 1.7) / 0.37)
-        if self.name == "jaeten":
+        if self.name in ("jaeten", "setzen"):
             curl = 0.62 + 0.54 * cos(2 * tau * self.zeit / clip["dauer"] + s)
         if self.name in ("klopfen", "trauern"):
             curl = 1.23
         if self.name in ("winken", "fangen", "tanzen", "tanzen_2", "sturz", "sturz_2", "aufrappeln"):
             curl = 0.16
+        if self.name == "winken":
+            curl = -0.08
         self.fk(h + 1, basis @ ry(-s * curl) @ basis.T)
-        self.fk(h + 2, basis @ ry(-s * curl * 0.92) @ basis.T)
-        self.fk(h + 3, basis @ rx(0.62 if r is not None else 0.437 if curl > 0.7 else 0.16) @ basis.T)
+        self.fk(h + 2, basis @ ry(-s * curl * (1.25 - 0.33 * weich((curl - 0.5) / 0.7))) @ basis.T)
+        # Round a shaft the thumb closes across, at rest it lies along the index finger.
+        an = weich((curl - 0.16) / 0.2)
+        daumen = ry(s * 0.35) @ rx(0.95) if r is not None else rx(0.16 + 0.19 * an) @ ry(s * (0.2 + 0.36 * an))
+        self.fk(h + 3, basis @ daumen @ basis.T)
 
     def schritt(self, s, u, weg, laufen, krank):
         stand = 0.36 if laufen else 0.59

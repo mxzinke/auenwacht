@@ -11,18 +11,45 @@ impl Art {
         Some(match self {
             Holzfaeller => ([0.3, 0.6], [0.3, -0.455]),
             Saege => ([0., 0.2], [0., -0.48]),
-            Schmiede => ([0., 1.2], [0., 0.2]),
-            Backstube => ([-1.11, 3.04], [-1.11, 2.33]),
-            Salzerei => ([-0.785, 0.3], [-1.32, 0.3]),
-            Braukeller => ([0., 1.5], [0., 0.75]),
+            Schmiede => ([0.2, 0.2], [0.2, -1.]),
+            Backstube => ([-1.15, 2.36], [-1.15, 3.08]),
+            Salzerei => ([-0.35, 0.55], [-0.35, 1.085]),
+            Braukeller => ([-0.25, 0.52], [-0.25, 1.27]),
             Weide => ([0., 0.68], [0., 0.]),
-            Steinbruch => ([-2.292, 0.02], [-2.292, -0.913]),
+            Steinbruch => ([-1.95, 0.7], [-2.9, 0.7]),
             _ => return None,
         })
     }
+    /// Round the furniture from the street to the place of work, and from there to where the goods are put down.
+    pub fn gang(self) -> (&'static [Ort], &'static [Ort]) {
+        match self {
+            Schmiede => (&[[-0.85, 1.9], [-0.85, 0.45]], &[[-0.85, 0.45], [-0.85, 1.9]]),
+            Braukeller => (&[[0.72, 1.8], [0.72, 0.4]], &[[0.2, 0.35]]),
+            Salzerei => (&[[0.75, 1.5], [0.6, 0.5]], &[[0.4, 0.2]]),
+            Stollen => (&[], &[[0.95, 3.15]]),
+            _ => (&[], &[]),
+        }
+    }
 }
+/// Anvil and trough of the smith, who stands between them and the fire and only turns round.
+pub const AMBOSS: Ort = [0.2, 1.2];
+pub const TROG: Ort = [1.15, 0.2];
+/// From where the brewer fills and lifts his two casks and where they stand; and the same for the empty ones.
+pub const FASSPLATZ: (Ort, Ort) = ([-0.25, 0.52], [-0.83, 1.03]);
+pub const LEERFASS: (Ort, Ort) = ([-1.3, 0.28], [-1.95, 0.28]);
+/// The miller at the end of the slide, and the sack under it.
+pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
+/// Before the door of the tavern, where it gets swept.
+pub const SCHWELLE: (Ort, Ort) = ([0.9, 7.9], [-0.6, 7.3]);
+/// Kneeling before the seed beds of the forester.
+pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.24], [1.04, 1.4]);
+/// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
+pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
+pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
 /// Top of the trestle in the saw pit's yard.
 pub const BOCKHOCH: f32 = 0.79;
+/// Round the corner of the baker's table, before the loaves on it and where to look there, and from the oven to the baskets.
+pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.945]];
 /// Behind the two anglers, and where the empty baskets are stacked.
 pub const FANGKORB: Ort = [0.169, 2.76];
 pub const LEERGUT: Ort = [-0.93, 2.2];
@@ -37,7 +64,140 @@ impl Bau {
     }
     /// In front of the oven's mouth, a peel's length away.
     pub fn backofen(&self) -> Option<(Ort, Ort)> {
-        (self.art == Backstube).then(|| (self.welt([0.26, 3.2]), self.welt([0.26, 1.4])))
+        (self.art == Backstube).then(|| (self.welt([0., 2.9]), self.welt([0., 1.2])))
+    }
+    /// Where what is worked up here is put down, before the feet.
+    pub fn eingabe(&self, w: Ware) -> Option<(Ort, Ort)> {
+        let (q, z) = match (self.art, w) {
+            (Backstube, Mehl) => ([-2.5, 1.45], [-1.72, 1.45]),
+            (Schmiede, Eisen) => ([1.55, 2.5], [1.55, 1.78]),
+            (Braukeller, Korn) => ([0.85, 1.55], [1.57, 1.55]),
+            (Muehle, Korn) => ([-1.565, 3.71], [-1.565, 2.981]),
+            (Salzerei, Fisch) => ([0.55, 1.25], [1.27, 1.25]),
+            (Salzerei, Salz) => ([0.55, 0.3], [1.27, 0.3]),
+            _ => return None,
+        };
+        Some((self.welt(q), self.welt(z)))
+    }
+    /// Where the finished piece is when the last grip is done, from where it is taken up, and how it is turned. Goods in a pile lie a little beside its middle.
+    fn fertig_bei(&self, m: &Mensch) -> Option<(Ort, Ort, f32)> {
+        const NEBEN: f32 = 0.24;
+        let w = m.blick;
+        match self.art {
+            Braukeller => {
+                let (o, z) = FASSPLATZ;
+                Some((self.welt(o), self.welt(z), self.dreh + std::f32::consts::FRAC_PI_2))
+            }
+            Muehle => {
+                let (o, z) = SACKPLATZ;
+                let (s, c) = self.dreh.sin_cos();
+                let z = self.welt(z);
+                Some((self.welt(o), [z[0] + NEBEN * c, z[1] - NEBEN * s], self.dreh))
+            }
+            Steinbruch | Stollen => {
+                let (s, c) = w.sin_cos();
+                Some((m.ort, [m.ort[0] + 0.55 * s + NEBEN * c, m.ort[1] + 0.55 * c - NEBEN * s], w))
+            }
+            _ => None,
+        }
+    }
+    /// The grips of one piece of work after the worker has come to the place, the last with its result.
+    /// What the ways between them cost is taken off the long one, so that a house makes as much as its recipe says.
+    pub(crate) fn griffe(&self, dauer: f32, zaeh: f32, fertig: Wirkung) -> Vec<Tun> {
+        let id = self.id;
+        let tu = |h, t| Tun::Tu(h, t, Wirkung::Werkt(id));
+        let schau = |o: Ort| Tun::Schau(self.welt(o));
+        let geh = |o: Ort| Tun::Geh(self.welt(o));
+        match self.art {
+            Schmiede => {
+                // Three heats: into the coals, onto the anvil, at last into the trough.
+                let glut = Schmiede.werkplatz().unwrap().1;
+                let schlaege = (dauer - 39.5) / 3. * zaeh;
+                let mut p = vec![];
+                for t in [9., 7., 6.] {
+                    p.extend([schau(glut), tu(Haltung::Gluehen, t), schau(AMBOSS), tu(Haltung::Schmieden, schlaege)]);
+                }
+                // A blade is longer and stays in longer.
+                p.extend([schau(TROG), Tun::Tu(Haltung::Abschrecken, if dauer > 120. { 5.3 } else { 5.2 }, fertig)]);
+                p
+            }
+            Backstube => {
+                // Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
+                let [ecke, vor, laibe, korb] = BACKGANG;
+                let (o, z) = self.backofen().unwrap();
+                vec![
+                    tu(Haltung::Kneten, (dauer - 27.) * zaeh),
+                    geh(ecke),
+                    geh(vor),
+                    schau(laibe),
+                    tu(Haltung::Aufnehmen, 4.2),
+                    Tun::Geh(o),
+                    Tun::Schau(z),
+                    tu(Haltung::Einschiessen, 4.2),
+                    tu(Haltung::Stehen, 6.),
+                    tu(Haltung::Ausbacken, 4.2),
+                    schau(korb),
+                    Tun::Tu(Haltung::Abschieben, 4.2, fertig),
+                ]
+            }
+            Braukeller => {
+                // Beat the sheaf out over the tun, stir, and ladle it into the two casks.
+                let (o, z) = Braukeller.werkplatz().unwrap();
+                let (korn, sieht) = self.eingabe(Korn).unwrap();
+                let hinten = Braukeller.gang().0[1];
+                let (leer, stapel) = LEERFASS;
+                let mut p = vec![];
+                for _ in 0..2 {
+                    p.extend([geh(leer), schau(stapel), tu(Haltung::Heben, 1.2), geh(o), schau(FASSPLATZ.1), tu(Haltung::Ablegen, 1.4)]);
+                }
+                p.extend([
+                    geh(hinten),
+                    Tun::Geh(korn),
+                    Tun::Schau(sieht),
+                    tu(Haltung::Heben, 1.2),
+                    geh(hinten),
+                    geh(o),
+                    schau(z),
+                    tu(Haltung::Einmaischen, 5.4),
+                    tu(Haltung::Kneten, (dauer - 50.) * zaeh),
+                    Tun::Tu(Haltung::Abfuellen, 15., fertig),
+                ]);
+                p
+            }
+            Muehle => {
+                // In with the sheaf, grind, and out at the slide with the sack.
+                let (korn, sieht) = self.eingabe(Korn).unwrap();
+                let (o, z) = SACKPLATZ;
+                vec![
+                    Tun::Geh(korn),
+                    Tun::Schau(sieht),
+                    tu(Haltung::Heben, 1.2),
+                    Tun::Geh(self.tuer()),
+                    Tun::Schau(self.ort),
+                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
+                    tu(Haltung::Kneten, (dauer - 22.5) * zaeh),
+                    geh(o),
+                    schau(z),
+                    Tun::Tu(Haltung::Abfuellen, 10., fertig),
+                ]
+            }
+            Stollen => {
+                // Hewn below, brought up in the basket, and broken on the heap.
+                vec![
+                    Tun::Geh(self.tuer()),
+                    Tun::Schau(self.ort),
+                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
+                    tu(Haltung::Graben, dauer * 0.55 * zaeh),
+                    geh(HALDE[0].0),
+                    schau(HALDE[0].1),
+                    tu(Haltung::Ablegen, 1.2),
+                    Tun::Tu(Haltung::Brechen, (dauer * 0.45 - 5.) * zaeh, fertig),
+                ]
+            }
+            Steinbruch => vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh, fertig)],
+            Saege => vec![Tun::Tu(Haltung::Saegen, dauer * zaeh, fertig)],
+            _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
+        }
     }
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
@@ -48,11 +208,11 @@ impl Bau {
             (Saege, Bretter) => ([1.28, -0.996], [0.58, -0.996]),
             (Holzfaeller, Brennholz) => ([-0.86, -0.51], [-0.86, -1.23]),
             (Schmiede, Werkzeug | Waffen) => ([-1.34, 2.68], [-1.34, 1.942]),
-            (Backstube, Brot) => ([-0.35, 3.04], [-0.35, 2.33]),
+            (Backstube, Brot) => ([1.53, 3.32], [1.53, 2.4]),
             (Muehle, Mehl) => ([1.565, 3.71], [1.565, 2.981]),
-            (Salzerei, Salzfisch) => ([1., -0.9], [1., -1.648]),
-            (Braukeller, Bier) => ([1.2, 1.39], [1.256, 0.693]),
-            (Steinbruch, Stein) => ([-3.02, -0.913], [-2.292, -0.913]),
+            (Salzerei, Salzfisch) => ([0.6, -0.75], [0.6, -1.47]),
+            (Braukeller, Bier) => ([0.85, 0.35], [1.57, 0.35]),
+            (Steinbruch, Stein) => ([-0.4, -1.6], [-1.12, -1.6]),
             (Stollen, Eisen) => ([0.92, 1.946], [0., 1.946]),
             (Stollen, Kohle) => ([-2.32, 2.85], [-2.32, 2.122]),
             _ => return None,
@@ -69,8 +229,15 @@ impl Welt {
         let b = b.clone();
         self.mache(w, n);
         m.traegt = Some((w, hand));
+        if b.art == Backstube {
+            // Off the peel they slid into the baskets.
+            self.bau_mut(id).unwrap().lager[w] += n;
+            m.traegt = None;
+            return;
+        }
         let mut p = VecDeque::new();
         let ablegen = |n, p: &mut VecDeque<Tun>| {
+            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| Tun::Geh(b.welt(q))));
             p.push_back(Tun::Geh(o));
             p.push_back(Tun::Schau(z));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));
@@ -88,6 +255,29 @@ impl Welt {
                     self.hole(&mut p, Stelle::Ding(id), z_bock, w, k);
                     ablegen(k, &mut p);
                 }
+            }
+            self.reserviere(m, &mut p);
+            self.merke(&p, 1);
+            m.plan.extend(p);
+            return;
+        }
+        if let Some((von, z, dreh)) = b.fertig_bei(m) {
+            // It lies or stands where it was made, and is taken up there.
+            self.lege_hin(z, w, n);
+            let d = self.dinge.last_mut().unwrap();
+            d.dreh = dreh;
+            let id = d.id;
+            m.traegt = None;
+            let mut rest = n;
+            while rest > 0 {
+                let k = hand.min(rest);
+                rest -= k;
+                if rest + k < n {
+                    p.extend(b.art.gang().1.iter().rev().map(|&q| Tun::Geh(b.welt(q))));
+                }
+                p.extend([Tun::Geh(von), Tun::Schau(z)]);
+                self.hole(&mut p, Stelle::Ding(id), von, w, k);
+                ablegen(k, &mut p);
             }
             self.reserviere(m, &mut p);
             self.merke(&p, 1);

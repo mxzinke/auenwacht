@@ -1182,6 +1182,9 @@ impl Waren {
         welt.land.strassen.len().hash(&mut h);
         for b in &welt.bauten {
             (b.id, b.fertig(), b.lager.0).hash(&mut h);
+            if b.ruhe < 60. && b.fertig() {
+                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
+            }
         }
         // What somebody just picks up is in their hands already.
         let gehoben: Vec<(u32, u16)> = welt
@@ -1230,7 +1233,8 @@ impl Waren {
                 if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
                     continue;
                 }
-                let mut rest = n as usize;
+                // What is being worked on lies in the tongs or on the table already.
+                let mut rest = n.saturating_sub(crate::gewerk::entnommen(welt, b, w)) as usize;
                 let mut plaetze: Vec<([f32; 3], f32)> = haeuser
                     .get(&b.id)
                     .filter(|_| b.fertig())
@@ -1244,10 +1248,6 @@ impl Waren {
                             .collect()
                     })
                     .unwrap_or_default();
-                // Keep the anvil clear for the tongs and hammer.
-                if b.art == Art::Schmiede && b.fertig() && w == Ware::Eisen {
-                    plaetze = vec![([1.54, 0.013, 1.24], 0.)];
-                }
                 let boden = match welt.stapel(b, w) {
                     Some((o, dreh)) => {
                         plaetze = vec![([0.; 3], 0.)];

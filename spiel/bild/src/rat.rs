@@ -300,6 +300,34 @@ fn geld(welt: &Welt) -> Option<Rat> {
         eilt: false,
     })
 }
+/// More has gone out this week than has come in, and in the store lies something nobody has ever put up for sale.
+fn rotes_buch(welt: &Welt) -> Option<Rat> {
+    if !welt.zahlt_sold() || welt.kassentage() < regeln::JAHRESZEIT as i32 || welt.woche().iter().sum::<i32>() >= 0 {
+        return None;
+    }
+    let essen = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>();
+    let familien = welt.haushalte.len() as u32;
+    // Of food everybody keeps his share, and a good deal has to be there altogether.
+    let bleibt = |w: Ware| if Ware::ESSEN.contains(&w) { 10 + 2 * familien } else { 10 };
+    let uebrig = |w: Ware| welt.bestand(w).saturating_sub(bleibt(w));
+    let zahlt = |w: Ware| {
+        welt.kerben[w as usize].is_none() && welt.uebersaettigt(w) == 0 && !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot) && uebrig(w) >= 15 && (essen >= 5 * familien || !Ware::ESSEN.contains(&w))
+    };
+    let kommt = (welt.tag()..welt.tag() + 9).filter(|&t| welt.ist_markttag(t)).flat_map(|t| welt.gaeste(t));
+    let w = kommt.flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| uebrig(w) as i32 * w.wert())?;
+    let k = bleibt(w);
+    Some(Rat {
+        text: heute(welt, &["Die Woche hat mehr gekostet als gebracht. Dabei stapelt sich {w} bis unters Dach. Verkaufen wir! {k} bleiben hier.", "Ich hab den Beutel gewogen: leichter. Und das Lager: {n} mal {w}. Ich sehe da einen Zusammenhang. {k} behalten wir.", "Für so viel {w} müssten wir ein zweites Dorf einladen. Verkaufen ist billiger. {k} bleiben hier."])
+            .replace("{w}", w.name())
+            .replace("{k}", &k.to_string())
+            .replace("{n}", &welt.bestand(w).to_string()),
+        warum: ("ware", "taler".into()),
+        was: warenbild(w),
+        art: None,
+        tu: Wunsch::Tu(Befehl::Kerbe(w, Some(k as u16))),
+        eilt: false,
+    })
+}
 /// Pay day comes, and the purse is not up to it. Said two days before, not on the day itself.
 fn sold(welt: &Welt) -> Option<Rat> {
     let fehlt = welt.sold_fehlt();
@@ -685,6 +713,9 @@ fn naechster(welt: &Welt) -> Rat {
         if let Some(r) = abhilfe(welt, Ware::Werkzeug, welt.werkzeugnot().min(6) as u16, 2) {
             return Rat { text: dazu("Die Säge hat noch drei Zähne. Ich auch bald.", &r), ..r };
         }
+    }
+    if let Some(r) = rotes_buch(welt) {
+        return r;
     }
     // The mine is empty long before the last bar is used up.
     if let Some(r) = [Ware::Eisen, Ware::Kohle].into_iter().find_map(|w| neue_ader(welt, w)) {

@@ -484,7 +484,7 @@ impl Welt {
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
         // A catch, shearing and the axe contacts have a fixed animation.
-        // The oven keeps its own time, the dough does not.
+        // The oven keeps its own time, the dough does not: in work of many grips only the long ones stretch.
         let teig = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Werkt(_))));
         let i = match p.back() {
             Some(Tun::Tu(..)) if teig.is_some() => teig.unwrap_or_default(),
@@ -493,11 +493,16 @@ impl Welt {
             Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,
             _ => return,
         };
-        let Tun::Tu(_, dauer, was) = &mut p[i] else { return };
-        if !matches!(was, Baum(_)) {
-            *dauer /= 1.15;
+        let lang = |t: &Tun| matches!(t, Tun::Tu(Haltung::Kneten | Haltung::Schmieden | Haltung::Graben | Haltung::Brechen, _, Werkt(_) | Rezept(_) | Brocken(_)));
+        let mut summe = 0.;
+        for (_, t) in p.iter_mut().enumerate().filter(|(k, t)| if teig.is_some() { lang(t) } else { *k == i }) {
+            let Tun::Tu(_, dauer, was) = t else { return };
+            if !matches!(was, Baum(_)) {
+                *dauer /= 1.15;
+            }
+            summe += *dauer;
         }
-        let pause = *dauer * (1.15 / self.arbeitslust(m) - 1.);
+        let pause = summe * (1.15 / self.arbeitslust(m) - 1.);
         if pause < 0.1 {
             return;
         }
@@ -931,6 +936,44 @@ impl Welt {
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
             h.bier = 1.;
         }
+    }
+    /// Who keeps the tavern brings out full mugs, to two guests at a time, as long as there is beer and somebody to drink it.
+    pub(crate) fn bewirten(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) else { return false };
+        if !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
+            return false;
+        }
+        let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
+        let gast = |x: &&Mensch| {
+            let bleibt = matches!(x.plan.front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Anstossen | Haltung::Sitzen, d, _)) if x.plan.len() > 1 || d - x.seit > 5.);
+            x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && bleibt && abstand(x.ort, tuer) < 9.
+        };
+        let mut gaeste: Vec<Ort> = self.dorf().filter(gast).map(|x| x.ort).collect();
+        if gaeste.is_empty() {
+            return false;
+        }
+        // The one she came to last time comes last.
+        gaeste.sort_by(|a, b| abstand(*b, m.ort).total_cmp(&abstand(*a, m.ort)));
+        let mut runde = vec![];
+        for g in gaeste {
+            let l = abstand(g, tuer).max(0.1);
+            let o = [g[0] + (tuer[0] - g[0]) * 0.95 / l, g[1] + (tuer[1] - g[1]) * 0.95 / l];
+            if runde.len() < 2 && self.karte_frei(o) && self.frei_fuer(m.id, o) && runde.iter().all(|&(x, _)| abstand(x, o) > 0.8) {
+                runde.push((o, g));
+            }
+        }
+        if runde.is_empty() {
+            return false;
+        }
+        if m.drin != Some(id) {
+            p.extend([Tun::Geh(tuer), Tun::Schau(mitte), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
+        }
+        p.push_back(Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts));
+        for (o, g) in runde {
+            p.extend([Tun::Geh(o), Tun::Schau(g), Tun::Tu(Haltung::Stehen, 3., Wirkung::Werkt(id))]);
+        }
+        p.extend([Tun::Geh(tuer), Tun::Schau(mitte), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 6., Wirkung::Werkt(id))]);
+        true
     }
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

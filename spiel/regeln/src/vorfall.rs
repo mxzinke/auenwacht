@@ -190,6 +190,11 @@ impl Welt {
     pub(crate) fn rufbar(m: &Mensch) -> bool {
         m.tot.is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
+    /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
+    /// Without this the dead and a captured banner once called the same woman back and forth all day.
+    pub(crate) fn beauftragt(m: &Mensch) -> bool {
+        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_))))
+    }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
@@ -197,8 +202,7 @@ impl Welt {
         let voll = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            // Who is on the way to help in a story is not free for the next errand.
-            .filter(|m| m.tauglich() && !self.liegt_im_sterben(m) && !szene(m.id) && !voll(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && !self.liegt_im_sterben(m) && !szene(m.id) && !voll(m.id) && !Self::beauftragt(m) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));

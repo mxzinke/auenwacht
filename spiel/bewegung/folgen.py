@@ -6,7 +6,7 @@ import numpy as np
 
 from alltag import ALLTAG, leben
 from anliegen import ANLIEGEN, anliegen
-from arbeit import ARBEIT, arbeit
+from arbeit import ARBEIT, TISCH, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
@@ -22,7 +22,7 @@ NEU = {
     **DIEB,
     **DACH,
     **RAMME,
-    "kneten": (2.42, 0, "nudelholz", "arme"),
+    "kneten": (2.6, 0, "", "", [0.65, 1.95]),
     "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
     "winken": (2.45, 0),
     "paartanz": (2.4, 0),
@@ -143,11 +143,23 @@ class Folge:
         if name in ALLTAG:
             return leben(self, name, t, u, m, hand)
         if name == "kneten":
-            hub = 0.5 - 0.5 * cos(2 * a + 0.19 * sin(a))
-            y, z, beuge = 0.87 - 0.038 * hub, 0.036 + 0.063 * hub, 0.33 + 0.259 * hub
-            nick, dreh = 0.72 + 0.08 * hub, 0.07 * sin(2 * a)
+            # Down and away with the weight of the back, fold it over, once more. One hand leads a little.
+            v = (2 * u) % 1
+            druck = kurve(v, (0, 0), (0.2, 0.06), (0.48, 1), (0.6, 0.94), (0.86, 0), (1, 0))
+            hebt = kurve(v, (0, 0.3), (0.12, 0), (0.6, 0), (0.78, 1), (1, 0.3))
+            links = sin(a)
+            y, z, beuge = 0.885 - 0.045 * druck, 0.01 + 0.085 * druck, 0.3 + 0.27 * druck
+            x, roll = 0.018 * links, 0.02 * links
+            nick, dreh = 0.66 + 0.1 * druck, 0.09 * links * druck
+            self.teig = druck, hebt, links
             for s in (-1, 1):
-                hand(s, s * 0.198 / m, (0.924 + 0.012 * (1 - hub)) / m, 0.345 + 0.253 * hub, E)
+                fuehrt = 0.02 * s * links
+                hand(
+                    s,
+                    (s * (0.068 - 0.012 * druck) + 0.012 * links) / m,
+                    (TISCH + 0.128 - 0.058 * druck + 0.055 * hebt) / m,
+                    (0.405 + (0.15 + fuehrt) * druck - 0.02 * hebt) / m,
+                )
         elif name == "schmieden":
             dt = min(((t - h + 1.4) % 2.8 - 1.4 for h in NEU[name][4]), key=abs)
             schlag = kurve(

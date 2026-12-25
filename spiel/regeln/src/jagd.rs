@@ -320,7 +320,8 @@ impl Welt {
         let start = bande.start;
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
-        m.tempo = 0.;
+        // One step from the edge of the valley counts as well.
+        (m.tempo, m.fort) = (0., false);
         let (ort, name) = (m.ort, m.name.clone());
         let platz = self.daneben(id, ort).unwrap_or(ort);
         m.plan.extend([Tun::Tu(Haltung::Erwischt, 1.2, Wirkung::Fallen), Tun::Geh(platz), tu(Haltung::Fegen, 17.), tu(Haltung::Verbeugen, 2.4), Tun::Renn(start), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);

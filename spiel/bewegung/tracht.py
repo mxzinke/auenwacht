@@ -255,11 +255,6 @@ def formen(art,person,ort,teil,daten,bauch,schulter):
     pos[:,0]*=1+kopf*.10
     pos[:,1]+=kopf*.10*(y-(1.414 if frau else 1.59))
     pos[:,2]+=kopf*.10*(z-.065)
-    # Keep fingers near the original grip, widen the palm outwards.
-    hand=np.isin(teil,[0,18])&(abs(x)>(.266 if frau else .33))&(y<brust-.15)
-    pos[hand,0]+= .09*(x[hand]-np.sign(x[hand])*(.33 if frau else .39))
-    pos[hand,1]+= .09*(y[hand]-(.90 if frau else .942))
-    pos[hand,2]+= .08*(z[hand]-(.219 if frau else .285))
     if art=="mann":
         bart=teil==8
         pos[bart,1]+= (1.59-y[bart])*[.27,0,0,.14,.42,0,0,-.17][person]

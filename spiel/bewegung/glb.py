@@ -10,8 +10,9 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+import hand
 import ruestung
-from gelenke import E
+from gelenke import E, norm
 from tracht import DUTT, HAUBEN, kleiden, stuecke
 from stoff import malen
 
@@ -165,6 +166,10 @@ class Figur:
             mass[7:21] = [1.22, 1.33, 1.33]
         mass[[4, 7, 14], 0] *= 0.95 if quelle == "frau" else 0.90
         mass[3, 0] *= 0.96
+        # What lies in the hand hangs on this length, wherever the knuckles are.
+        self.hand = norm((alt[11] - alt[10]) * mass[10])
+        haende = hand.rahmen_von(alt)
+        hand.gelenke_setzen(alt, art)
         self.lokal = np.zeros_like(alt)
         self.ort = np.zeros_like(alt)
         self.start = len(datei.d["nodes"])
@@ -294,12 +299,15 @@ class Figur:
                 index = np.frombuffer(b, "<u4" if lod["index32"] else "<u2", lod["indices"], offset).reshape(
                     -1, 3
                 )
+                gelenk = gelenk.copy()
+                neu, richtung = hand.formen(art, haende, p, gelenk, w, teil, index)
+                normal[neu] = richtung
                 auswahl = index[maske >> teil[index[:, 0]].astype(int) & 1 == 1]
                 if art != "frau" and "thighs" not in tracht["teile"]:
                     # In the base mesh the fingers belong to the thighs. Whoever wears a skirt needs them too.
                     finger = (np.isin(gelenk, [10, 11, 12, 17, 18, 19]) * w).sum(axis=1) > 0.5
-                    hand = (teil[index[:, 0]] == daten["parts"].index("thighs")) & finger[index].all(axis=1)
-                    auswahl = np.concatenate([auswahl, index[hand]])
+                    dazu = (teil[index[:, 0]] == daten["parts"].index("thighs")) & finger[index].all(axis=1)
+                    auswahl = np.concatenate([auswahl, index[dazu]])
                 if nur:
                     kopfteile = [nummer_von(t) for t in (*HAUBEN, "kerchief", "beard", "hair", "felt", "straw", "cap", "braid", "helm")]
                     t = teil[auswahl[:, 0]]
@@ -542,7 +550,7 @@ def animation(datei, f, name, zeiten, bilder, verschieben):
                 q[k] *= -1
         spur(i, "rotation", q)
         if i in (34, 38) and i in verschieben:
-            spur(i, "scale", np.array([[b.groesse.get(i, 1.0)] * 3 for b in bilder]))
+            spur(i, "scale", np.array([np.ones(3) * b.groesse.get(i, 1.0) for b in bilder]))
         # A wing folds its feathers together as well.
         if getattr(bilder[0], "falten", None) and i in bilder[0].falten:
             spur(i, "scale", np.array([b.falten[i] for b in bilder]))
