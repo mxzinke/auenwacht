@@ -218,8 +218,9 @@ impl Welt {
         if anlass != Anlass::Rang {
             self.melde(Was::Fest, ort);
         }
-        // Tools down, but for those who still hammer at the stage.
-        for id in self.dorf().filter(|m| m.drin.is_none() && self.gast(m) && !trupp.contains(&m.id)).map(|m| m.id).collect::<Vec<_>>() {
+        // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first.
+        let erzaehlt = |m: &Mensch| self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id));
+        for id in self.dorf().filter(|m| m.drin.is_none() && self.gast(m) && !trupp.contains(&m.id) && !erzaehlt(m)).map(|m| m.id).collect::<Vec<_>>() {
             self.rufe(id, vec![]);
         }
     }

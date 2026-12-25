@@ -40,6 +40,8 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 | staunen, bestaunen | gestellt | Bestanden. Gebückt wird nur über einem Fund, sonst geht der Kopf in den Nacken. |
 | verbeugen | gestellt | Bestanden. Hand an der Krempe, der Hut bleibt auf. Fingerspitzen kommen kurz durch die Krempe. |
 | suchen, rufen, weinen, trauern, schlafwandeln | gestellt | Bestanden. |
+| singen, Ohren zuhalten | Dorf | Bestanden. Hand auf der Brust, der Kopf geht mit, Noten steigen aus dem Mund. Wer daneben steht, hält sich die Ohren zu. |
+| Tier, Leiter, Eimer, Laib tragen | Dorf | Bestanden. Das Ding liegt zwischen den Händen, die Leiter auf der Schulter. |
 | umarmen | gestellt | Bestanden für die Haltung. Abstand der Hände ist gemessen. |
 | tanzen, Paartanz | Dorf | Bestanden. Wer allein tanzt, bekommt Gesellschaft, beide halten sich an den Händen. Niemand läuft hindurch, niemand tanzt im Pfosten. |
 | musizieren, jonglieren, jubeln | Dorf, gestellt | Bestanden. |
@@ -113,6 +115,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `jubeln`, `staunen`, `bestaunen`, `verbeugen` | Fest, Fund, Besuch | 25.12.2026 |
 | `umarmen`, `umarmen_paar`, `trauern`, `weinen` | Hochzeit, Wiedersehen, Grab | 25.12.2026 |
 | `suchen`, `rufen`, `klopfen` | kleine Geschichten | 25.12.2026 |
+| `singen`, `ohren_zu` | kleine Geschichten, Nacht | 25.12.2026 |
 | `nickerchen`, `aufschrecken` | Schlaf bei der Arbeit | 25.12.2026 |
 | `schlafwandeln`, `schlafhalt` | Nachtgeschichten | 25.12.2026 |
 | `spielen`, `huepfen`, `fangen`, `abschlagen` | Kinder | 25.12.2026 |
@@ -133,6 +136,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | Bewegung | Wo | Bestanden |
 |---|---|---|
 | `hund_stehen`, `hund_gehen`, `hund_rennen`, `hund_sitzen`, `hund_bellen`, `hund_liegen`, `hund_fressen` | Hofhund | 25.12.2026 |
+| `fuchs_stehen`, `fuchs_gehen`, `fuchs_rennen`, `fuchs_sitzen`, `fuchs_lesen` | Fuchs am Weg und im Lager | 25.12.2026 |
 | `katze_sitzen`, `katze_gehen`, `katze_liegen`, `katze_fressen` | Hauskatze | 25.12.2026 |
 | `schaf_grasen`, `schaf_gehen`, `schaf_stehen`, `schaf_geschoren_werden` | Weide | 25.12.2026 |
 | `ochse_stehen`, `ochse_gehen`, `ochse_grasen` | Gespanne, Händler | 25.12.2026 |

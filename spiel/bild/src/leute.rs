@@ -17,7 +17,9 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::kampf::LOSLASSEN;
 use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
-use regeln::vorfall::{Fremd, Sache};
+use regeln::vorfall::Sache;
+use crate::requisiten::{Trage, trage};
+use regeln::requisit::{Bei, Zutat};
 use regeln::{Art, Ort, Ware, Welt};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -171,6 +173,8 @@ struct Tracht {
     winter: bool,
     /// Faded cloth for a household that never bought any.
     arm: bool,
+    /// Someone else's hat, a pot or a swarm of bees sits up there.
+    barhaupt: bool,
     /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
     buendel: u8,
     /// Bandaged until the wound has closed.
@@ -528,14 +532,16 @@ impl Leute {
         if !t.kleid.is_empty() && da(&fremd) {
             return [format!("{art}_{}", t.kleid), fremd].into_iter().chain(umhang).collect();
         }
-        let mut leib = format!("{art}_{}", t.kleid);
+        let mut leib = format!("{art}_{}", if t.kleid == "hemd" { "schaefer" } else { t.kleid });
         if kind || t.kleid.is_empty() || !da(&leib) {
             leib = format!("{art}{i}");
         }
         let beruf = format!("{art}_hut_{}", t.kleid);
         // Nobody wears straw in the snow, and not all of a trade buy from the same hatter.
         let berufshut = if t.winter { t.kleid != "bauer" || m.wer == Wer::Frau } else { wehrkleid(t.kleid) || m.id % 3 != 1 };
-        let hut = if t.verband && !kind {
+        let hut = if t.barhaupt {
+            None
+        } else if t.verband && !kind {
             Some((format!("{art}_hut_verband"), false))
         } else if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
             Some((beruf, t.kleid == "baecker"))
@@ -547,7 +553,7 @@ impl Leute {
         let kopf = match &hut {
             Some((_, haube)) => format!("{art}_{}{i}", if *haube { "o" } else { "h" }),
             // Some leave the hat at home. Below it is the hair from the portrait.
-            None if m.id.wrapping_mul(2654435761) >> 24 < if kind { 160 } else { 110 } && da(&format!("{art}_b{i}")) => format!("{art}_b{i}"),
+            None if (t.barhaupt || m.id.wrapping_mul(2654435761) >> 24 < if kind { 160 } else { 110 }) && da(&format!("{art}_b{i}")) => format!("{art}_b{i}"),
             None => format!("{art}_k{i}"),
         };
         let binde = (t.verband && !kind).then(|| format!("{art}_verband"));
@@ -563,6 +569,9 @@ impl Leute {
         }
         let name = self.stuecke(m, t).swap_remove(0);
         let alt = self.buch.farben.get(&name)?;
+        if t.kleid == "hemd" {
+            return Some((name, alt.map(|a| Vector3::from_array(a.map(|x| 0.72 / x.max(0.004))))));
+        }
         let wuerfel = |k: u32| (m.id.wrapping_mul(2654435761) ^ k.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b) >> 16;
         let ton = |h: u32| [16, 8, 0].map(|s| ((h >> s & 255) as f32 / 255.).powf(2.2));
         let hell = 0.92 + (wuerfel(3) % 100) as f32 * 0.0022;
@@ -832,6 +841,11 @@ impl Leute {
         let paare = tanzpaare(welt);
         self.duelle(welt, anteil, dt * tempo);
         let traeger = welt.lasttraeger();
+        // What the stories put into hands and on heads.
+        let huete: Vec<u32> = welt.requisiten.iter().filter_map(|r| if let Bei::Kopf(id) = r.bei { Some(id) } else { None }).collect();
+        let lasten: HashMap<u32, (Zutat, Trage)> = welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
+        let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
+        let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
         self.traegt = [None; 2];
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
@@ -840,6 +854,8 @@ impl Leute {
             let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld));
             let m = ersatz.as_ref().unwrap_or(m);
             let kleid = match m.rolle {
+                // Out of bed as they are.
+                Rolle::Dorf if im_hemd.contains(&m.id) => "hemd",
                 Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
                 // A band is thrown together from all corners.
                 Rolle::Raeuber(_) => ["raeuber", "raufbold", "strolch", "fuchs", "blech"][m.id as usize % 5],
@@ -879,13 +895,14 @@ impl Leute {
             let winter = welt.jahreszeit() == 3;
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
-            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
+            let hemd = kleid == "hemd";
+            let tracht = Tracht { kleid, winter: winter && !hemd, arm, barhaupt: hemd || huete.contains(&m.id), buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 }, rang, narbe: m.siege > 0, verband: m.wund > 0 };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
                 let feind = matches!(m.rolle, Rolle::Raeuber(_));
                 // Bandits come as they are, and nobody arrives without his bundle.
-                let sofort = feind || m.buendel && f.tracht.buendel == 0;
+                let sofort = feind || m.buendel && f.tracht.buendel == 0 || tracht.barhaupt && !f.tracht.barhaupt;
                 let mitten = f.neu.is_some();
                 if (m.drin.is_some() || f.umziehen > 150. || mitten) && !umgezogen && !landschaft::profil::genug() || sofort {
                     umgezogen = true;
@@ -1069,6 +1086,26 @@ impl Leute {
             if bauernwehr && haelt == "spiess" {
                 haelt = "mistgabel";
             }
+            if let Some((was, art_)) = lasten.get(&m.id) {
+                let stamm = match (art_, m.haltung) {
+                    (Trage::Hand, _) => None,
+                    (Trage::Arme, Haltung::Gehen | Haltung::Rennen) => Some("gehen_arme"),
+                    (_, Haltung::Gehen | Haltung::Rennen) => Some("gehen_bretter"),
+                    (Trage::Arme, Haltung::Stehen | Haltung::Reden | Haltung::Zeigen | Haltung::Staunen | Haltung::Suchen | Haltung::Jubeln | Haltung::Winken | Haltung::Lachen) => Some("halten"),
+                    (_, Haltung::Stehen | Haltung::Reden | Haltung::Zeigen | Haltung::Staunen | Haltung::Suchen | Haltung::Jubeln | Haltung::Winken | Haltung::Lachen) => Some("halten_bretter"),
+                    _ => None,
+                };
+                if let Some(x) = stamm.map(|n| format!("{art}_{n}")).filter(|x| self.buch.clips.contains_key(x)) {
+                    clip = x;
+                }
+                // It is in the hand already, or is what gets eaten.
+                let selbst = matches!((was, haelt), (Zutat::Axt, "axt") | (Zutat::Hammer, "hammer"));
+                if !selbst && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen | Haltung::Reden | Haltung::Zeigen | Haltung::Staunen | Haltung::Suchen | Haltung::Heben | Haltung::Ablegen | Haltung::Essen) {
+                    haelt = "";
+                }
+            } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Requisit(..)))) {
+                haelt = "";
+            }
             if laedt.is_some() {
                 clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
                 haelt = "stamm";
@@ -1193,7 +1230,7 @@ impl Leute {
                     f.ding.add_to_group(&format!("strick_{}", m.id));
                 }
                 // Lips move only while there is something to say.
-                let redet = ["_reden", "_reden_2", "_sitzen_reden", "_rufen", "_verkaufen", "_kaufen", "_lachen", "_jubeln", "_musizieren"].iter().any(|x| clip.ends_with(x));
+                let redet = ["_reden", "_reden_2", "_sitzen_reden", "_rufen", "_verkaufen", "_kaufen", "_lachen", "_jubeln", "_musizieren", "_singen"].iter().any(|x| clip.ends_with(x));
                 for mut x in f.gestell.get_children().iter_shared().filter(|x| x.is_in_group("kopf")).filter_map(|x| x.try_cast::<MeshInstance3D>().ok()) {
                     x.set_instance_shader_parameter("spricht", &(redet as u8 as f32).to_variant());
                 }
@@ -1516,6 +1553,19 @@ impl Leute {
             });
             RenderingServer::singleton().global_shader_parameter_set(name, &Projection::from_cols(c[0], c[1], c[2], c[3]).to_variant());
         }
+    }
+    /// A bone of somebody who is to be seen, in the world.
+    pub fn knochen(&self, id: u32, name: &str) -> Option<Transform3D> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let i = f.gestell.find_bone(&format!("{}_{name}", f.clip.split('_').next()?));
+        (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
+    pub fn clip(&self, id: u32) -> &str {
+        self.figuren.get(&id).map_or("", |f| &f.clip)
+    }
+    /// A lantern, a shield, a pair of tongs.
+    pub fn links_voll(&self, id: u32) -> bool {
+        self.figuren.get(&id).is_some_and(|f| f.ding2.is_visible())
     }
     pub fn blick(&self, id: u32) -> Option<f32> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.1))
@@ -2070,6 +2120,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Jubeln => "jubeln",
         Klopfen => "klopfen",
         Rufen => "rufen",
+        Singen => "singen",
+        OhrenZu => "ohren_zu",
         Kaufen => "kaufen",
         Tot => "sturz_2",
         // Arms wide, knees soft: the long stride of the run, held.

@@ -14,6 +14,7 @@ from voegel import Flug, Vogel
 
 ARTEN = {
     "hund": dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2, fressen=3.41),
+    "fuchs": dict(stehen=3.9, gehen=0.72, rennen=0.42, sitzen=3.6, lesen=5.2),
     "katze": dict(sitzen=3.5, gehen=0.78, liegen=4.3, fressen=3.21),
     "schaf": dict(grasen=4.5, gehen=1.08, stehen=4.1, geschoren_werden=3.47),
     "ochse": dict(stehen=5.1, gehen=1.45, grasen=4.85),
@@ -24,7 +25,7 @@ ARTEN = {
 }
 
 # How steeply the muzzle points down while they eat.
-SCHNAUZE = dict(hund=0.98, katze=0.80, schaf=1.15, ochse=1.10, schwein=0.72, reh=1.18)
+SCHNAUZE = dict(hund=0.98, fuchs=0.98, katze=0.80, schaf=1.15, ochse=1.10, schwein=0.72, reh=1.18)
 
 
 class Vierbeiner(Tier):
@@ -82,9 +83,10 @@ class Gang(Haltung):
         self.fehlt = 0.0
         weg = f.weg(name)
         schnell = name in ("rennen", "fliehen")
-        sitzt = name == "sitzen"
+        liest = name == "lesen"
+        sitzt = name == "sitzen" or liest
         liegt = name == "liegen"
-        katze = f.art == "katze"
+        katze, fuchs = f.art == "katze", f.art == "fuchs"
         grast = name in ("grasen", "aesen", "wuehlen","fressen")
         senken = weich(u / 0.235) * weich((1 - u) / 0.211) if grast else 0.0
         weide = senken * (0.98 + 0.019 * sin(4 * a) - 0.108 * max(0, sin(2 * a + 0.41)) ** 6)
@@ -123,7 +125,7 @@ class Gang(Haltung):
             self.p[1] = f.ort[14] * [0, 0.316, 1] + 0.05 * h * Z - self.r[1] @ (f.ort[14] - f.ort[1])
             self.p[1, 0] = 0
         bogen = 0.316 if katze and (sitzt or liegt) else 0.118 * sitzt
-        flex = (0.207 * sin(a - 0.12) if f.art == "hund" else 0.116 * sin(a)) * schnell
+        flex = (0.207 * sin(a - 0.12) if f.art == "hund" or fuchs else 0.116 * sin(a)) * schnell
         self.fk(2, rx(-flex - 0.451 * sitzt - 0.32 * (liegt and katze)))
         if liegt and not katze:
             self.p[2] -= 0.057 * h * Y
@@ -144,11 +146,17 @@ class Gang(Haltung):
         if name == "wuehlen":
             nick += 0.09 * sin(4 * a) * senken
             blick += 0.31 * sin(3 * a) * senken
+        if liest:
+            # Line by line, and now and then a look over the page.
+            auf = kurve(u, (0, 0), (0.70, 0), (0.76, 1), (0.88, 1), (0.95, 0), (1, 0))
+            zeile = 0.30 * (kurve(u, (0, -1), (0.20, 1), (0.25, -1), (0.45, 1), (0.50, -1), (0.70, 1), (0.76, 0), (0.93, 0), (1, -1)))
+            nick += 0.62 * (1 - auf) + 0.03 * sin(6 * a) * (1 - auf)
+            blick = zeile + 0.38 * auf * sin(a * 4)
         if grast:
             nick -= 0.043 * senken * max(0.0, sin(5 * a))
 
         if weg:
-            nick += 0.06 * sin(2 * a) + (0.106 if f.art in ("hund", "ochse") else -0.038)
+            nick += 0.06 * sin(2 * a) + (0.106 if f.art in ("hund", "ochse", "fuchs") else -0.038)
         if schnell and f.art == "reh":
             nick -= 0.171
         if f.probe:
@@ -159,27 +167,27 @@ class Gang(Haltung):
         self.fk(8, rx(0.453 * ruf + 0.082 * weide * max(0, sin(6 * a))))
         for i, s in [(9, 1), (10, -1)]:
             zuck = 0.29 * max(0, sin(a + s)) ** 16
-            self.fk(i, ry(s * (zuck - 0.61 * schnell)) @ rz(s * (0.19 * hebt - 0.2 * schnell)))
+            self.fk(i, ry(s * (zuck - (0.25 if fuchs else 0.61) * schnell)) @ rz(s * (0.19 * hebt - 0.2 * schnell)) @ rx(-0.55 * schnell * fuchs))
         for i in [11, 12, 13]:
             if sitzt or liegt:
                 self.fk(i)
                 v = (f.ort[i + 1] if i < 13 else f.daten["spitze"]) - f.ort[i]
                 if norm(v) < 1e-5:
                     continue
-                dy = np.clip(0.063 * h - self.p[i, 1], -0.88 * norm(v), 0.7 * norm(v))
+                dy = np.clip((0.17 if fuchs else 0.063) * h - self.p[i, 1], -0.88 * norm(v), 0.7 * norm(v))
                 richtung = ry(
-                    (1.02 if katze else 0.34) * (i - 10)
+                    (1.02 if katze else 0.86 if fuchs else 0.34) * (i - 10)
                     + (0.413 * sin(2 * a - 0.22) if katze and i == 13 else 0)
-                    + (0.31 if katze else 0.16) * sin(a - 0.54 * (i - 11))
+                    + (0.31 if katze else 0.05 if fuchs else 0.16) * sin(a - 0.54 * (i - 11))
                 ) @ (-Z)
                 self.r[i] = rahmen(richtung * sqrt(norm(v) ** 2 - dy * dy) + dy * Y, Y) @ rahmen(v, Y).T
             else:
                 wackel = 0.39 * sin((3 if name == "bellen" else 1) * a - 0.54 * (i - 11))
                 if f.art != "hund":
-                    wackel *= 0.48
+                    wackel *= 0.30 if fuchs else 0.48
                 self.fk(
                     i,
-                    rx(((-0.62 if f.art == "hund" else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + 0.07 * sin(a))
+                    rx(((-0.62 if f.art == "hund" else 0.36 if fuchs else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + 0.07 * sin(a))
                     @ ry(wackel)
                     @ rz(wackel * 0.38),
                 )
