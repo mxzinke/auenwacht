@@ -162,7 +162,10 @@ impl Welt {
             }
             // The others keep an eye on the wood.
             let w = self.zufall.zwischen(0., 6.28);
-            let ort = [b.start[0] + 6.8 * w.sin(), b.start[1] + 6.8 * w.cos()];
+            let da = |w: f32| [b.start[0] + 6.8 * w.sin(), b.start[1] + 6.8 * w.cos()];
+            let frei = |o: Ort| !self.land.ist_fels(o) && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, o) < 1.1);
+            let w = (0..21).map(|k| w + k as f32 * 0.3).find(|&w| frei(da(w))).unwrap_or(w);
+            let ort = da(w);
             p.push_back(Tun::Geh(ort));
             p.push_back(Tun::Schau([ort[0] + 5. * w.sin(), ort[1] + 5. * w.cos()]));
             p.push_back(Tun::Tu([Haltung::Stehen, Haltung::Trinken][self.zufall.unter(2)], zeit * 0.5, Wirkung::Nichts));
