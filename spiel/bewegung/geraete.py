@@ -5,6 +5,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from glb import Datei
+from requisiten import REQUISITEN, requisit
 from werk import EISEN, HELL, HOLZ, LEINEN, MESSING, RINDE, SEIL, STAHL, Werk, X, Y, Z, eins, quer, rauschen
 
 LOECHER = (-0.038, -0.019, 0, 0.019, 0.123, 0.143, 0.167)
@@ -237,6 +238,10 @@ def geraete():
     for name in AUSLAGE:
         w = Werk(d, name)
         auslage(w)
+        w.fertig(boden=True)
+    for name in REQUISITEN:
+        w = Werk(d, name)
+        requisit(w)
         w.fertig(boden=True)
     for name in ZUSATZ:
         w = Werk(d, name)
