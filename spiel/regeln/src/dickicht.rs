@@ -164,6 +164,16 @@ impl Land {
     }
     pub(crate) fn dickicht_pruefen(&mut self) {
         self.dickicht.steht = self.dickicht.frei.iter().map(|b| self.waechst(b.0)).collect();
+        self.zertreten = self.dickicht.steht.iter().enumerate().filter(|b| !b.1).map(|b| b.0 as u32).collect();
+    }
+    /// As it was when the village was saved.
+    pub(crate) fn dickicht_erinnern(&mut self, zertreten: Vec<u32>) {
+        if zertreten.last().is_some_and(|&i| i as usize >= self.dickicht.steht.len()) {
+            return;
+        }
+        self.dickicht.steht.fill(true);
+        zertreten.iter().for_each(|&i| self.dickicht.steht[i as usize] = false);
+        self.zertreten = zertreten;
     }
     /// Fields with a bush on them, some twice.
     pub(crate) fn buschfelder(&self) -> impl Iterator<Item = usize> {
@@ -259,8 +269,9 @@ impl Welt {
         if self.land.buesche.is_empty() {
             self.land.buesche_neu();
         }
-        // Mostly only a stall has moved.
-        let stand = self.bauten.iter().fold(self.land.baeume.len() as u64 * 31 + self.adern.len() as u64, |s, b| {
+        // Mostly only a stall has moved. Trees are known by their number, and a rotten stump moves all after it.
+        let baeume = self.land.baeume.iter().fold(self.adern.len() as u64, |s, b| (s ^ b.ort[0].to_bits() as u64 ^ (b.ort[1].to_bits() as u64) << 32).wrapping_mul(0x100000001b3));
+        let stand = self.bauten.iter().fold(baeume, |s, b| {
             let b = [b.id as u64, b.art as u64, b.fertig() as u64 * 2 + (b.fortschritt > 0.07) as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64];
             b.into_iter().fold(s, |s, x| (s ^ x).wrapping_mul(0x100000001b3))
         });
@@ -274,6 +285,8 @@ impl Welt {
                 let m = match b.art {
                     Art::Burg => [17., 17.],
                     Art::Mauer => [b.mass()[0] + 1., 5.],
+                    // Nobody lets the approach to a gate grow over.
+                    Art::Tor => [b.mass()[0] + 2., 12.],
                     _ => b.mass(),
                 };
                 let garten = (b.art == Art::Wohnhaus).then(|| (b.garten([0., 0.]), b.dreh, [4., 6.4]));

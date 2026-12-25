@@ -118,7 +118,8 @@ fn geheiratet_wird_vor_allen_leuten() {
                     tanz += (x.haltung == Haltung::Tanzen && y.haltung == Haltung::Tanzen) as u32;
                 }
                 assert!(arm && tanz > 200, "Saat {saat}: Umarmung {arm}, Tanz {tanz}");
-                while w.stunde() > 12. {
+                // The last ones are still on their way at midnight.
+                while !(0.25..12.).contains(&w.stunde()) {
                     w.schritt();
                 }
                 alle_daheim(&w, &format!("Saat {saat}"));

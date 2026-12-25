@@ -788,7 +788,7 @@ impl Welt {
     pub(crate) fn weitergehen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad.last() else { return true };
         // Past a corner without a stop.
-        if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12 {
+        if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12f32.max(m.tempo * dt * 1.1) {
             m.pfad.pop();
             m.rest = f32::MAX;
             z = m.pfad[m.pfad.len() - 1];
@@ -909,6 +909,8 @@ impl Welt {
                     m.seite = 0.;
                 }
                 let q = weg.land.aussen(m.ort, p, z, &mut m.seite, m.stau < 15);
+                // Led aside, the trunk turns along first, and the feet do not slide.
+                let q = if q != p && !seitlich && !karre && kind.is_none() && d > 0.3 { weg.schreite(m, q, schritt, &mut wende) } else { q };
                 if weg.karte.frei(q) || !weg.karte.frei(p) { q } else { m.ort }
             } else {
                 p
@@ -933,7 +935,8 @@ impl Welt {
                     return false;
                 }
                 m.pfad.pop();
-                m.rest = f32::MAX;
+                // Given up is not got there: patience runs on.
+                m.rest = if m.stau > 25 { abstand(m.ort, n) } else { f32::MAX };
             } else if m.pfad.len() > 1 && m.stau > if karre { 60 } else { 100 } {
                 // A wagon now stands on the way, or a stall: nobody circles round a corner that is gone.
                 m.pfad.clear();

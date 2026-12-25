@@ -740,6 +740,7 @@ impl Welt {
             *i = neu[*i] as usize;
         }
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
+        self.gelaende_neu = true;
     }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
@@ -759,10 +760,14 @@ impl Welt {
         self.land.eis_neu();
         self.land.strassen_nachtragen();
         let gemerkt = std::mem::take(&mut self.karte.kosten);
+        let zertreten = (!self.land.buesche.is_empty()).then(|| std::mem::take(&mut self.land.zertreten));
         self.gestelle_pruefen();
         self.karte_pruefen();
         if !faellig {
             self.karte.erinnern(gemerkt);
+            if let Some(z) = zertreten {
+                self.land.dickicht_erinnern(z);
+            }
         }
         if self.nass < 0. {
             self.nass = crate::wetter::nass(self.zeit);
@@ -1133,6 +1138,7 @@ impl Welt {
                 self.ring_pruefen(&haeuser);
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
             } else {
+                self.dickicht_neu();
                 self.land.dickicht_pruefen();
                 self.karte.auffrischen(&self.land);
             }

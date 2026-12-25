@@ -96,7 +96,8 @@ impl Welt {
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
             let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Einschiessen | Ausbacken, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
-            let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
+            let steht = !matches!(m.rolle, Rolle::Raeuber(_))
+                && danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
                 && !self.karte.gut(o);
             let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.gut(o);
@@ -562,7 +563,7 @@ impl Welt {
                     let weg = 2.6 * dt;
                     let l = abstand(o, m.ort).max(0.01);
                     o = entlang(o, [(m.ort[0] - o[0]) / l, (m.ort[1] - o[1]) / l], &[(1.3, 0.35), (0.4, 0.5), (-0.5, 0.55)], &nah, weg);
-                    for _ in 0..3 {
+                    for _ in 0..4 {
                         let l = abstand(o, w).max(0.01);
                         w = entlang(w, [(o[0] - w[0]) / l, (o[1] - w[1]) / l], &[(0.3, 0.7), (-0.7, 0.9), (-1.6, 0.9)], &nah, weg / 2.);
                         let l = abstand(o, w).max(0.01);

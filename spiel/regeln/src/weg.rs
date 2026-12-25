@@ -399,11 +399,16 @@ impl Karte {
                     continue;
                 };
                 let (x, y) = (f % N, f / N);
-                let r = if weit > 0 { 2 } else { 1 };
+                // Amid water or rock its neighbours say it all.
+                if weit > 0 && x > 0 && y > 0 && x + 1 < N && y + 1 < N && [f - 1, f + 1, f - N, f + N, f - N - 1, f - N + 1, f + N - 1, f + N + 1].iter().all(|&g| kosten[g] == 0) {
+                    continue;
+                }
+                // The wagon cuts the corners its ox goes round.
+                let r = if weit > 0 { 3 } else { 1 };
                 for j in y.saturating_sub(r)..(y + r + 1).min(N) {
                     for i in x.saturating_sub(r)..(x + r + 1).min(N) {
                         let t = &mut teuer[j * N + i];
-                        *t = (*t).max(if i.abs_diff(x).max(j.abs_diff(y)) < 2 { eng } else { weit });
+                        *t = (*t).max([eng, eng, weit, weit * 3 / 4][i.abs_diff(x).max(j.abs_diff(y))]);
                     }
                 }
             }

@@ -214,7 +214,7 @@ fn der_diebstahl_hat_gruende() {
 #[test]
 fn um_einen_kampf_ist_platz() {
     let (mut alle, mut eng, mut wer) = (0, 0, std::collections::BTreeMap::new());
-    for saat in 1..=8 {
+    for saat in 1..=24 {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(6).collect();
@@ -242,5 +242,5 @@ fn um_einen_kampf_ist_platz() {
         }
     }
     println!("{eng} von {alle} {wer:?}");
-    assert!(alle > 2000 && eng * 60 < alle, "{eng} von {alle} {wer:?}");
+    assert!(alle > 6000 && eng * 60 < alle, "{eng} von {alle} {wer:?}");
 }
