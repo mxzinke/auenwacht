@@ -23,6 +23,7 @@ mod tafel;
 mod texte;
 mod tiere;
 mod ton;
+mod truppe;
 mod standfuss;
 mod tuer;
 mod wehr;
@@ -70,6 +71,7 @@ struct Teile {
     aufbau: aufbau::Aufbauten,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
+    truppe: truppe::Truppe,
     kamera: kamera::Kamera,
     tafel: Tafel,
     ton: ton::Ton,
@@ -670,6 +672,7 @@ impl INode3D for Spiel {
         let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
+        t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
@@ -856,6 +859,7 @@ impl Spiel {
             aufbau: aufbau::Aufbauten::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
+            truppe: truppe::Truppe::neu(&mut b),
             kamera,
             tafel,
             ton,

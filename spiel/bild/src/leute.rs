@@ -82,7 +82,11 @@ struct Figur {
     /// Height of the fallen above the ground, before and now.
     hoch: [f32; 2],
     dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
-    laterne: Option<Gd<OmniLight3D>>,
+    laterne: Option<Laterne>,
+    /// While the horn blows both hands are needed: the lantern hangs at the belt.
+    gurtlampe: Option<Gd<MeshInstance3D>>,
+    /// Where the flame is that others are to be lit by.
+    flamme: Option<Vector3>,
     /// The wool that is off the sheep already.
     ballen: Option<Gd<MeshInstance3D>>,
     tracht: Tracht,
@@ -114,6 +118,11 @@ struct Figur {
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
+}
+/// The glass that glows, and the light it gives.
+struct Laterne {
+    glas: Gd<MeshInstance3D>,
+    licht: Gd<OmniLight3D>,
 }
 /// Somebody between the foot of a ladder and the ridge.
 struct Dachgang {
@@ -229,6 +238,8 @@ impl Stufen {
 }
 /// Where in the run the legs stand farthest apart, for whoever slides on it over the ice.
 const GLEITEN: f32 = 0.93;
+/// Where the lantern hangs, seen from the pelvis.
+const GURTLAMPE: Vector3 = Vector3::new(0.235, 0.02, -0.06);
 const HUELLE: Aabb = Aabb { position: Vector3::new(-2., -0.9, -2.), size: Vector3::new(4., 3.6, 4.) };
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
@@ -248,6 +259,8 @@ pub struct Leute {
     pub nass: bool,
     /// Four at the trunk swing as one.
     pub rammtakt: f32,
+    /// How far the horn has woken everybody, 0 to 1.
+    alarm: f32,
     blicke: blick::Blicke,
 }
 /// One figure each of man, woman and child, with only its own movements.
@@ -454,7 +467,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, umrissen: None, rammtakt: 0., blicke: Default::default() }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, umrissen: None, rammtakt: 0., alarm: 0., blicke: Default::default() }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -601,6 +614,8 @@ impl Leute {
             hoch: [0.; 2],
             dritte: None,
             laterne: None,
+            gurtlampe: None,
+            flamme: None,
             ballen: None,
             tracht: tracht.clone(),
             umziehen: 0.,
@@ -707,6 +722,8 @@ impl Leute {
         self.schlaege.clear();
         self.rammtakt = if welt.leute.iter().any(|m| m.haltung == Haltung::Ramme) { (self.rammtakt + dt * tempo) % crate::wehr::TAKT } else { 0. };
         self.betten_zeigen(welt, anteil, blut);
+        let horn = welt.alarm();
+        self.alarm = (self.alarm + if horn { dt } else { -dt } * 2.5).clamp(0., 1.);
         let leer = Clip::default();
         // Two who hold hands step in time.
         for k in welt.leute.iter().filter(|k| k.gefasst && k.tempo > 0.) {
@@ -916,7 +933,7 @@ impl Leute {
             f.lage = Some((p, blick, neigt));
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
-            let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() { 9. } else { 2. }, 170.) || feld.reihum(m.id);
+            let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 170.) || feld.reihum(m.id);
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
@@ -1207,18 +1224,39 @@ impl Leute {
                 f.ding2.set_visible(an);
             }
             if an && f.laterne.is_none() {
-                let o = nachtlaterne();
-                f.ding2.add_child(&o);
+                let o = Laterne { glas: nachtglas(), licht: nachtlaterne() };
+                f.ding2.add_child(&o.glas);
+                f.ding2.add_child(&o.licht);
                 f.laterne = Some(o);
             }
+            // While the horn blows a few lamps are shared out among all of them, see truppe.rs.
+            let ruf = if wacht != Wacht::Keine { self.alarm } else { 0. };
             if let Some(o) = &mut f.laterne {
-                if an != o.is_visible() {
-                    o.set_visible(an);
+                if an != o.glas.is_visible() {
+                    o.glas.set_visible(an);
                 }
-                if an {
-                    o.set_param(light_3d::Param::ENERGY, 1.2 * nacht);
+                let hell = an && ruf < 1.;
+                if hell != o.licht.is_visible() {
+                    o.licht.set_visible(hell);
+                }
+                if hell {
+                    o.licht.set_param(light_3d::Param::ENERGY, 1.2 * nacht * (1. - ruf));
                 }
             }
+            let am_gurt = horn && nacht > 0.02 && !laterne && welt.ist_wache(m) && m.tot.is_none();
+            if let Some(g) = &mut f.gurtlampe {
+                if g.is_visible() != am_gurt {
+                    g.set_visible(am_gurt);
+                }
+            } else if am_gurt && let Some(mesh) = geraet("laterne") {
+                let mut g = MeshInstance3D::new_alloc();
+                g.set_mesh(&mesh);
+                sicht(&g, 0., 90.);
+                g.add_child(&nachtglas());
+                f.knoten.add_child(&g);
+                f.gurtlampe = Some(g);
+            }
+            f.flamme = (horn && (am_gurt || an && wacht != Wacht::Keine)).then(|| p + Vector3::UP * 0.8);
             if m.haltung == Haltung::Scheren {
                 if f.ballen.is_none()
                     && let Some(mesh) = geraet("wolle")
@@ -1243,6 +1281,17 @@ impl Leute {
             if zeigt && (f.offen > 0. || f.frisch) {
                 f.spieler.advance(f.offen as f64);
                 (f.offen, f.frisch) = (0., false);
+            }
+            if let Some(g) = f.gurtlampe.as_mut().filter(|_| am_gurt && zeigt) {
+                // On the left hip, behind the shield. It hangs straight down and swings with every step.
+                let becken = f.gestell.get_bone_global_pose(1);
+                let takt = f.seit * std::f32::consts::TAU / if c.schleife && c.dauer > 0. { c.dauer } else { 1.5 };
+                let schwung = if m.tempo > 0. { 0.2 } else { 0.06 };
+                let vorn = becken.basis.col_c();
+                let dreh = vorn.x.atan2(vorn.z);
+                let hang = Basis::from_axis_angle(Vector3::RIGHT, schwung * takt.sin()) * Basis::from_axis_angle(Vector3::BACK, 0.14 + 0.4 * schwung * (takt * 0.5).cos());
+                let ort = becken.origin + Basis::from_axis_angle(Vector3::UP, dreh) * GURTLAMPE;
+                g.set_transform(Transform3D::new(hang.scaled(Vector3::ONE * 0.8), ort));
             }
             // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
             let nah = zeigt && p.distance_squared_to(auge) < 26. * 26. && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
@@ -1272,6 +1321,10 @@ impl Leute {
     }
     pub fn traeger(&self) -> [Option<Transform3D>; 2] {
         self.traegt
+    }
+    /// Whoever carries a light while the horn blows, and where it is.
+    pub fn laternen(&self) -> impl Iterator<Item = (u32, Vector3)> {
+        self.figuren.iter().filter(|(_, f)| f.sichtbar).filter_map(|(id, f)| Some((*id, f.flamme?)))
     }
     /// Toes in the world and hands on the body, for the ruler.
     pub fn glieder(&self, id: u32) -> Option<crate::beobachten::Glieder> {
@@ -1915,7 +1968,10 @@ fn nachtlaterne() -> Gd<OmniLight3D> {
     o.set_param(light_3d::Param::ATTENUATION, 0.85);
     o.set_param(light_3d::Param::ENERGY, 0.);
     o.set_visible(false);
-    // The glass glows from within, only as long as the light is on.
+    o
+}
+/// The glass glows from within, only as long as the light is on, and a little beyond itself.
+fn nachtglas() -> Gd<MeshInstance3D> {
     let mut glas = CylinderMesh::new_gd();
     glas.set_top_radius(0.0905);
     glas.set_bottom_radius(0.0905);
@@ -1928,9 +1984,8 @@ fn nachtlaterne() -> Gd<OmniLight3D> {
     glas.set_material(&glut);
     let mut netz = MeshInstance3D::new_alloc();
     netz.set_mesh(&glas);
-    netz.set_position(Vector3::UP * 0.161);
+    netz.set_position(Vector3::DOWN * 0.289);
     netz.set_rotation(Vector3::UP * std::f32::consts::FRAC_PI_6);
     netz.set_cast_shadows_setting(Wurf::OFF);
-    o.add_child(&netz);
-    o
+    netz
 }
