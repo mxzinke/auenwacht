@@ -1439,6 +1439,10 @@ impl Welt {
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
                 p.extend(self.abseits(m).map(Tun::Geh));
+                // With a bench near by nobody eats on the ground beside it.
+                if m.fuhre == Fuhre::Hand && self.jahreszeit() != 3 && crate::wetter::nass(self.zeit) < 0.1 && let Some((o, blick)) = self.sitzplatz(m.id, m.ort, 9.) {
+                    p.extend([Tun::Geh(o), Tun::Schau(blick)]);
+                }
                 p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
                 if !m.tagwerk.pause {
                     p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
