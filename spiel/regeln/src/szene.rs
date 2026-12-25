@@ -126,13 +126,22 @@ impl Welt {
             let neu = |f: &u8| !self.szenen.iter().any(|s| s.0 == nr && s.1 == *f && s.2 + 16 > tag);
             arten.extend((0..FASSUNGEN).find(neu).map(|f| (nr, f)));
         }
-        // Every word has been heard this year: then it is only seen.
-        if arten.is_empty() {
-            arten = (0..BILDER.len() as u8).filter(|&nr| zwischen(h, BILDER[nr as usize].zeit) && BILDER[nr as usize].jahr[self.jahreszeit() as usize] && !self.szenen.iter().any(|s| s.0 == nr && s.2 + 4 > tag)).map(|nr| (nr, STILLE)).collect();
-        }
         while !arten.is_empty() {
             let (nr, f) = arten.swap_remove(self.zufall.unter(arten.len()));
             if self.szene_beginnt(nr, f, None) {
+                return;
+            }
+        }
+        // Every word has been heard this year, or nobody is there for the rest: then it is only seen, without a slip.
+        let mut wieder: Vec<u8> = (0..BILDER.len() as u8)
+            .filter(|&nr| {
+                let b = &BILDER[nr as usize];
+                zwischen(h, b.zeit) && b.jahr[self.jahreszeit() as usize] && !self.szenen.iter().any(|s| s.0 == nr && s.2 + 2 > tag)
+            })
+            .collect();
+        while !wieder.is_empty() {
+            let nr = wieder.swap_remove(self.zufall.unter(wieder.len()));
+            if self.szene_beginnt(nr, STILLE, None) {
                 return;
             }
         }
@@ -156,8 +165,8 @@ impl Welt {
             self.szenen.remove(0);
         }
         self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 140. });
+        // Only seen, not asked: the next question does not wait any longer for it.
         self.letzte_szene = self.zeit;
-        self.anlass();
         if fassung != STILLE {
             self.melde(Was::Szene(nr, namen), ort);
         }

@@ -241,7 +241,9 @@ impl Welt {
             self.fest = 0.;
             self.feier = None;
             // Whoever dances on is told.
-            for id in self.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < 12. && !self.ist_wache(m)).map(|m| m.id).collect::<Vec<_>>() {
+            // Not those in the middle of a story of their own.
+            let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
+            for id in self.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < 12. && !self.ist_wache(m) && !erzaehlt(m.id)).map(|m| m.id).collect::<Vec<_>>() {
                 self.rufe(id, vec![tu(Haltung::Winken, 1.6)]);
             }
             return;

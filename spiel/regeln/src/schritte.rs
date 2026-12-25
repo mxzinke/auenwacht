@@ -73,7 +73,7 @@ impl Welt {
     /// For looking at one: what this story follows from has happened yesterday.
     pub fn vorgeschichte(&mut self, k: u8) {
         let Some(Nach(nr, wahl)) = KLEIN[k as usize].nach else { return };
-        let gross: Vec<_> = self.dorf().filter(|m| m.tauglich() && !self.ist_wache(m)).map(|m| (m.id, m.haushalt)).collect();
+        let gross: Vec<_> = self.dorf().filter(|m| m.tauglich() && !m.krank && !m.buendel && !self.ist_wache(m) && !self.am_tor(m)).map(|m| (m.id, m.haushalt)).collect();
         let paar = gross.iter().find_map(|a| gross.iter().find(|b| b.0 != a.0 && b.1 == a.1).map(|b| (a.0, b.0)));
         if let Some((a, b)) = paar.filter(|_| self.akte(nr).is_none_or(|a| !wahl.contains(&a.wahl))) {
             self.chronik.push(Akte { nr, fassung: 0, wahl: wahl[0], tag: self.tag().saturating_sub(1), mensch: a, zweiter: Some(b) });
@@ -84,9 +84,11 @@ impl Welt {
         let (a, z) = self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los)?;
         let (ort, _) = self.wohin(a, z, self.wer(z.unwrap_or(a))?.ort, x.wo)?;
         // Nobody walks half an hour to say one sentence.
-        if abstand(ort, self.wer(a)?.ort) > 90. || self.karte.suche(self.wer(a)?.ort, ort).is_none() {
+        if abstand(ort, self.wer(a)?.ort) > 90. {
             return None;
         }
+        // Where the way really ends: before some doors stands a barrel.
+        let ort = self.karte.suche(self.wer(a)?.ort, ort)?.last().copied().unwrap_or(ort);
         let mut v = leer(self.wer(a)?, ort);
         v.zweiter = z;
         v.bis = self.zeit + 0.12 * TAG as f64;
@@ -117,8 +119,8 @@ impl Welt {
                 Rolle::Anderer => kann(m) && akte.is_some_and(|a| a.zweiter == Some(m.id)),
             })
             .collect();
-        // In the first days every hand at work counts.
-        let jung = self.tag() < 2 && self.arbeitszeit();
+        // While the village grows every hand at work counts.
+        let jung = self.tag() < 12 && self.arbeitszeit();
         v.sort_by_key(|m| (jung && m.arbeit.is_some(), eben.contains(&m.id), m.haltung == Haltung::Liegen, (m.id as usize ^ los).wrapping_mul(2654435761) >> 7 & 1023));
         let nah = |m: &Mensch, x: &Mensch| abstand(m.ort, x.ort);
         v.into_iter().take(6).find_map(|m| {
