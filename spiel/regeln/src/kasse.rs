@@ -72,6 +72,7 @@ impl Welt {
             return;
         }
         self.taler += n;
+        self.jahr_bucht(n);
         self.kassentag();
         if let Some(t) = self.kasse.tage.back_mut() {
             t[was as usize] += n;

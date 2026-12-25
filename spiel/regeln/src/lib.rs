@@ -23,6 +23,7 @@ pub mod gefecht;
 pub mod herren;
 pub mod hof;
 mod jagd;
+pub mod jahr;
 pub mod kampf;
 mod kapelle;
 pub mod land;

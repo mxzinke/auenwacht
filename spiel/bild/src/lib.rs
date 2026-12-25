@@ -117,6 +117,9 @@ struct Spiel {
     schein: bool,
     /// The steward speaks up by himself.
     vogt: bool,
+    /// He reads out the year by himself, and there is one to read.
+    jahresblatt: bool,
+    neues_jahr: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
     messung: Option<messung::Messung>,
@@ -426,6 +429,8 @@ impl INode3D for Spiel {
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
+            jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
+            neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             blasen: vec![],
@@ -563,6 +568,7 @@ impl INode3D for Spiel {
                     "markt" => Blatt::Markt,
                     "leute" => Blatt::Leute,
                     "beutel" => Blatt::Beutel,
+                    "jahr" => Blatt::Jahr,
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
@@ -593,7 +599,7 @@ impl INode3D for Spiel {
         drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -790,6 +796,7 @@ impl INode3D for Spiel {
             blut: t.wirkung.blut,
             schein: self.schein,
             vogt: self.vogt,
+            jahr: self.jahresblatt,
             vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
@@ -833,6 +840,14 @@ impl INode3D for Spiel {
             self.vorbei = true;
             (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
             self.klick("bell");
+        }
+        // He waits with the book until nobody holds a tool and nobody blows a horn, but not for ever.
+        if self.neues_jahr && self.blatt.is_none() && self.modus == Modus::Schau && !self.welt.alarm() && self.bilder.is_none() && !titel {
+            self.neues_jahr = false;
+            if self.jahresblatt && self.welt.stunde() < 20. {
+                (self.blatt, self.wahl) = (Some(Blatt::Jahr), Wahl::Nichts);
+                self.klick("leaf");
+            }
         }
         // The last page stays, whatever was opened from it. And nobody keeps an empty village over a living one.
         if self.vorbei && !titel && self.blatt.is_none() && self.bilder.is_none() {
@@ -1397,6 +1412,10 @@ impl Spiel {
                         }
                     }
                 }
+                Wunsch::Jahresblatt => {
+                    self.jahresblatt = !self.jahresblatt;
+                    merke("spiel", "jahresblatt", self.jahresblatt as u8 as f32);
+                }
                 Wunsch::Vogt => {
                     self.vogt = !self.vogt;
                     merke("spiel", "vogt", self.vogt as u8 as f32);
@@ -1588,6 +1607,7 @@ impl Spiel {
                         K::Hungrig => {}
                     }
                 }
+                Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),

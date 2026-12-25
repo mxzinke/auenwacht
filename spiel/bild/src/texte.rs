@@ -763,6 +763,32 @@ pub fn taugt(w: Ware) -> (&'static str, &'static str) {
         Ware::Wein => ("knopf", "fest"),
     }
 }
+/// What Wendelin says about a year as a whole: the most important first.
+pub fn jahresspruch(j: &regeln::jahr::Seite) -> String {
+    let (tot, neu, rest) = (j.gestorben.len(), j.geboren.len(), j.ein - j.aus);
+    let aus = |x: &[&'static str]| x[j.jahr as usize % x.len()].to_string();
+    match () {
+        _ if tot >= 5 => aus(&["Ein schweres Jahr. Ich lese die Namen nicht vor, ich kenne sie auswendig.", "Dieses Jahr lese ich leise."]),
+        _ if j.fehde.is_some_and(|f| f.1) => aus(&["Wir haben eine Fehde gewonnen. Der Hof war noch nie so sauber.", "Gewonnen! Ich habe vorn gestanden. Vorn im Keller."]),
+        _ if j.fehde.is_some() => aus(&["Die Fehde lassen wir weg. Ich habe die Seite zugeklebt.", "Verloren haben wir auch. Aber mit Haltung. Ich hatte Rücken."]),
+        _ if j.streng => aus(&["Der Winter war so kalt, dass meine Witze liegen geblieben sind. Hier sind sie.", "Ein harter Winter. Mein Knie hatte recht und ist jetzt unausstehlich."]),
+        _ if rest < -80 => aus(&["Der Beutel ist leichter. Das ist gut für den Rücken.", "Wir haben mehr ausgegeben als gehabt. Das muss man erst einmal können."]),
+        _ if neu >= 4 => aus(&["So viele Kinder! Ich habe beim Zählen Lärm für zwei gerechnet.", "Es gibt mehr Wiegen als Hocker. Ich stehe jetzt."]),
+        _ if j.gebaut.len() >= 12 => aus(&["Gebaut haben wir. Ich habe zweimal nicht heimgefunden.", "Überall Häuser. Wo früher meine Bank stand, wohnt jetzt ein Müller."]),
+        _ => aus(&["Ein ruhiges Jahr. Ich habe es trotzdem aufgeschrieben, die Tinte war offen.", "Nichts ist umgefallen. Ich auch nicht. Ein gutes Jahr.", "Alle sind satt, keiner brennt. So darf es weitergehen."]),
+    }
+}
+/// The one thing everybody still talks about.
+pub fn komisch(k: &regeln::jahr::Komisch) -> Option<String> {
+    meldung(&regeln::welt::Meldung { zeit: 0., was: k.was.clone(), ort: [0.; 2], nr: k.nr }, "").map(|m| if m.2.ends_with(['.', '!', '?']) { m.2 } else { m.2 + "." })
+}
+pub fn aufzaehlung(n: &[String]) -> String {
+    match n {
+        [] => String::new(),
+        [a] => a.clone(),
+        [v @ .., l] => format!("{} und {l}", v.join(", ")),
+    }
+}
 /// What hangs before the castle, in his own words. Spelling mistakes have been put right.
 pub fn fehdebrief(f: &regeln::fehde::Fehde) -> &'static str {
     match (f.herr as u8, f.neid) {
@@ -835,6 +861,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
         Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
         // He reads it himself.
+        Was::Jahr(_) => return None,
         Was::Fehde(h, k) => {
             use regeln::fehde::Kunde as K;
             let wappen = crate::tafel::WAPPEN[*h as usize];

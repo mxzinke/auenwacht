@@ -7,6 +7,7 @@ use crate::wunsch::Rang;
 use crate::{Art::*, JAHRESZEIT, Ort, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
+const KLEIN: &str = "Klein-";
 const JAHR: u32 = 4 * JAHRESZEIT;
 /// Two years in the village make a child a grown-up, give or take the days before a New Year.
 const KINDHEIT: u32 = 2 * JAHR - 3;
@@ -200,7 +201,9 @@ impl Welt {
         let liste = if self.zufall.zahl() < 0.5 { &NAMEN_M } else { &NAMEN_F };
         let von = self.zufall.unter(40);
         let frei = |n: &str| !self.leute.iter().any(|m| m.name == n) && !self.haushalte.iter().any(|h| h.kind.as_ref().is_some_and(|k| k.name == n));
-        let name = (0..40).map(|i| liste[(von + i) % 40]).find(|n| frei(n)).unwrap_or(liste[von]).to_string();
+        // In a town every name is taken. Then there is a second one, and he will be called that at sixty too.
+        let namen = |vor: &str| (0..40).map(|i| format!("{vor}{}", liste[(von + i) % 40])).find(|n| frei(n));
+        let name = namen("").or_else(|| namen(KLEIN)).unwrap_or(liste[von].to_string());
         let ort = self.vor_haus(w.haushalt, 0., 1.);
         let Some(h) = self.haushalte.iter_mut().find(|h| h.id == w.haushalt) else { return };
         h.kind = Some(Saeugling { name: name.clone(), tag, mutter: w.mutter });
@@ -262,7 +265,7 @@ impl Welt {
         v.truncate((alle / 7).clamp(1, 6));
         for (_, id) in v {
             let Some(i) = self.leute.iter().position(|m| m.id == id) else { continue };
-            let wer = if NAMEN_M.contains(&self.leute[i].name.as_str()) { Wer::Mann } else { Wer::Frau };
+            let wer = if NAMEN_M.contains(&self.leute[i].name.trim_start_matches(KLEIN)) { Wer::Mann } else { Wer::Frau };
             let gesicht = self.seltenes_gesicht(wer, &erwachsen(self.leute[i].gesicht, wer));
             for m in self.leute.iter_mut().filter(|m| m.hand == Some(id)) {
                 (m.hand, m.gefasst) = (None, false);

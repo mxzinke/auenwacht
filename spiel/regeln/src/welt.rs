@@ -226,6 +226,8 @@ pub enum Was {
     Woelfe,
     /// A lord has a feud with us, and how it goes.
     Fehde(crate::herren::Herr, crate::fehde::Kunde),
+    /// The steward has a full page to read, and this is the new year.
+    Jahr(u32),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -310,6 +312,8 @@ pub struct Welt {
     pub winter: crate::winter::Winter,
     #[serde(default)]
     pub fehden: crate::fehde::Fehden,
+    #[serde(default)]
+    pub jahrbuch: crate::jahr::Jahrbuch,
     #[serde(default)]
     pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
@@ -724,6 +728,7 @@ impl Welt {
             leben: Default::default(),
             winter: Default::default(),
             fehden: Default::default(),
+            jahrbuch: Default::default(),
             kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
@@ -1078,6 +1083,7 @@ impl Welt {
             Was::Szene(..) => self.szene.as_ref().map_or(0, |s| s.fassung),
             _ => 0,
         };
+        self.notiere(&was, nr);
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort, nr });
         if self.meldungen.len() > 60 {
             self.meldungen.pop_front();
@@ -1524,6 +1530,7 @@ impl Welt {
         self.leben_stunde(h);
         self.winter_stunde(h);
         self.fehde_stunde(h);
+        self.jahr_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

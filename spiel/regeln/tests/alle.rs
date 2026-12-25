@@ -15,6 +15,7 @@ mod geschichten;
 mod handelsdorf;
 mod herren;
 mod jagd;
+mod jahr;
 mod kampf;
 mod kasse;
 mod land;

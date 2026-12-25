@@ -63,6 +63,8 @@ pub enum Blatt {
     Titel,
     /// Nobody lives here any more.
     Ende,
+    /// On the first morning of spring: what the last year was like.
+    Jahr,
 }
 impl Blatt {
     /// Sheets that open from the title as well.
@@ -107,6 +109,8 @@ pub enum Wunsch {
     Grafik(usize),
     /// Wendelin speaks up by himself, or only when asked.
     Vogt,
+    /// He reads out the year on the first morning of spring, or keeps it to himself.
+    Jahresblatt,
     /// Leads to where most of this good lies, the next click to the next place.
     Wo(Ware),
     /// Back to the castle.
@@ -801,6 +805,7 @@ pub struct Stand2 {
     pub blut: bool,
     pub schein: bool,
     pub vogt: bool,
+    pub jahr: bool,
     pub vollbild: bool,
     pub regen: bool,
     pub saat: u64,
@@ -1626,7 +1631,7 @@ impl Tafel {
     }
     fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
-        let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32, welt.strenger_winter()).hash(h));
+        let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h));
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
         self.halt.setze(1 + steht as u64, || {
@@ -1675,6 +1680,10 @@ impl Tafel {
                     Color::from_rgba(0.75, 0.7, 0.6, 0.5)
                 });
                 t.add_child(&p);
+            }
+            if welt.jahrbuch.gelesen.is_some() {
+                w.sag(&t.clone().upcast(), "Das alte Jahr");
+                w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Jahr)));
             }
             sp.add_child(&t);
             let mut t = w.zeile(4);
@@ -2222,6 +2231,7 @@ impl Tafel {
             format!("{:?}", s.blatt).hash(h);
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
+                Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
                 Some(Blatt::Menue) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
@@ -2248,6 +2258,7 @@ impl Tafel {
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
                 Blatt::Beutel => w.beutel(welt).upcast(),
+                Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Laden => w.staende().upcast(),
                 Blatt::Tal => w.taeler(s.saat).upcast(),
@@ -4174,6 +4185,7 @@ impl Werk {
             Blatt::Titel => "",
             Blatt::Ende if !geborgen => "Still ist es geworden",
             Blatt::Ende => "Gut aufgehoben",
+            Blatt::Jahr => "Das alte Jahr",
         };
         self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal | Blatt::Beutel), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
     }
@@ -4392,6 +4404,102 @@ impl Werk {
         }
         v.add_child(&self.satz("Der Text liegt schon in der Zwischenablage.", 17, 420.));
         v
+    }
+    /// The last page of a village.
+    /// Four numbers, how many we are now, and what one laughed about most.
+    fn jahresblatt(&self, welt: &Welt, an: bool) -> Option<Gd<VBoxContainer>> {
+        let j = welt.jahrbuch.gelesen.as_ref()?;
+        let mut v = self.stapel(14);
+        let mut z = self.zeile(14);
+        z.add_child(&self.bild(vogtbild("froh"), 74., "Wendelin"));
+        let mut t = self.satz(&texte::jahresspruch(j), 19, 430.);
+        t.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&t);
+        v.add_child(&z);
+        let mut z = self.zeile(12);
+        let namen = |n: &[String], leer: &str| if n.is_empty() { leer.to_string() } else { texte::aufzaehlung(n) };
+        let rest = j.ein - j.aus;
+        for (o, n, zahl, wort, farbe) in [
+            ("grund", "wiege", j.geboren.len().to_string(), format!("Geboren: {}", namen(&j.geboren, "keiner. Die Wiege steht bereit")), None),
+            ("grund", "trauer", j.gestorben.len().to_string(), format!("Gestorben: {}", namen(&j.gestorben, "keiner. Ich habe zweimal gezählt")), None),
+            ("knopf", "bauen", j.gebaut.len().to_string(), "Gebaut".to_string(), None),
+            ("ware", "taler", format!("{}{}", if rest < 0 { "−" } else { "+" }, rest.abs()), format!("Eingenommen {}, ausgegeben {}", j.ein, j.aus), Some(if rest < 0 { SCHLECHT } else { GUT })),
+        ] {
+            let mut r = self.rahmen("sprechblase", 12.);
+            let mut s = self.stapel(4);
+            s.set_custom_minimum_size(Vector2::new(104., 0.));
+            let mut b = self.bild(bild(o, n), 62., "");
+            b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+            s.add_child(&b);
+            let mut l = self.text(&zahl, 30, false);
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            if let Some(f) = farbe {
+                l.add_theme_color_override("font_color", f);
+            }
+            s.add_child(&l);
+            r.add_child(&s);
+            self.sag(&r.clone().upcast(), &wort);
+            z.add_child(&r);
+        }
+        v.add_child(&z);
+        // How the number of heads went, what else there was, and the newest houses.
+        let mut z = self.zeile(9);
+        let wort = format!("Vor einem Jahr waren wir {}, jetzt sind wir {}", j.koepfe[0], j.koepfe[1]);
+        z.add_child(&self.bild(bild("knopf", "leute"), 36., &wort));
+        z.add_child(&self.zahl(&format!("{} → {}", j.koepfe[0], j.koepfe[1]), 22, false, &wort));
+        z.add_child(&self.luft());
+        if j.streng {
+            z.add_child(&self.bild(bild("grund", "eiszapfen"), 38., "Es war ein strenger Winter"));
+        }
+        if let Some((h, gut)) = j.fehde {
+            let wort = format!("Fehde mit {}: {}", h.name(), if gut { "gewonnen" } else { "verloren" });
+            z.add_child(&self.bild(bild("grund", WAPPEN[h as usize]), 40., &wort));
+            z.add_child(&self.bild(bild("knopf", if gut { "ja" } else { "nein" }), 24., &wort));
+        }
+        let mut gebaut: Vec<(Art, usize)> = vec![];
+        for a in &j.gebaut {
+            match gebaut.iter_mut().find(|g| g.0 == *a) {
+                Some(g) => g.1 += 1,
+                None => gebaut.push((*a, 1)),
+            }
+        }
+        gebaut.sort_by_key(|g| (std::cmp::Reverse(g.0.vorhaben()), g.1));
+        for (a, n) in gebaut.into_iter().take(5) {
+            let wort = if n > 1 { format!("{n} × {}", a.name()) } else { a.name().to_string() };
+            z.add_child(&self.bild(baubild(a), 44., &wort));
+            if n > 1 {
+                z.add_child(&self.zahl(&n.to_string(), 18, false, &wort));
+            }
+        }
+        v.add_child(&z);
+        if let Some((k, t)) = j.komisch.as_ref().and_then(|k| Some((k, texte::komisch(k)?))) {
+            let mut r = self.rahmen("sprechblase", 12.);
+            let mut z = self.zeile(12);
+            let kopf = match k.wer {
+                Some((wer, g)) => bildnis(wer, g),
+                None => match &k.was {
+                    regeln::welt::Was::Fehde(h, _) => bild("grund", WAPPEN[*h as usize]),
+                    _ => bild("grund", "wort"),
+                },
+            };
+            z.add_child(&self.bild(kopf, 70., "Das Komischste vom ganzen Jahr"));
+            let mut s = self.stapel(2);
+            s.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            s.add_child(&self.satz(&t, 20, 400.));
+            z.add_child(&s);
+            let zeit = ["fruehling", "sommer", "herbst", "winter"][(k.tag / regeln::JAHRESZEIT % 4) as usize];
+            let mut b = self.bild(bild("zeit", zeit), 34., "Da war das");
+            b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            z.add_child(&b);
+            r.add_child(&z);
+            v.add_child(&r);
+        }
+        let mut z = self.zeile(12);
+        z.add_child(&self.knopf(bild("knopf", "nachlese"), 46., an, if an { "Liest er an jedem Neujahr vor. Klick: nicht mehr." } else { "Er liest es nicht mehr von selbst vor. Klick: doch wieder." }, Wunsch::Jahresblatt));
+        z.add_child(&self.luft());
+        z.add_child(&self.wortknopf("Auf ein Neues!", 260., Wunsch::Blatt(None)));
+        v.add_child(&z);
+        Some(v)
     }
     fn ende(&self, welt: &Welt) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
