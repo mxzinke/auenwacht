@@ -274,6 +274,14 @@ pub struct Welt {
     /// Whose card lies open: as long as the player reads, nobody runs out of time.
     #[serde(skip)]
     pub liest: Option<u32>,
+    /// The beasts and things the stories speak of.
+    #[serde(default)]
+    pub requisiten: Vec<crate::requisit::Requisit>,
+    #[serde(default)]
+    pub(crate) requisitenzahl: u32,
+    /// The story that was told last: some of it goes on after its end.
+    #[serde(default)]
+    pub(crate) gespielt: Option<crate::vorfall::Vorfall>,
     /// What one may watch at night, and what there has been: which, in which words, when.
     #[serde(default)]
     pub szene: Option<crate::szene::Szene>,
@@ -628,6 +636,9 @@ impl Welt {
             herren: Default::default(),
             zuerst: None,
             naechste: 0,
+            requisiten: vec![],
+            requisitenzahl: 0,
+            gespielt: None,
             wehrziel: 0,
             wehr_frei: false,
             fassung: 1,
@@ -1134,6 +1145,7 @@ impl Welt {
                 self.waende_haeuser(&mut wand);
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
+                self.pfahl_waende(&mut wand);
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.ring_pruefen(&haeuser);
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
@@ -1213,6 +1225,7 @@ impl Welt {
         self.zuege_ziehen(SCHRITT);
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
+        self.requisiten_schritt(SCHRITT);
         if (self.zeit * 10.).round() as u64 % 4 == 0 {
             self.platz_machen();
         }
@@ -1243,6 +1256,7 @@ impl Welt {
             self.ausliefern();
             self.vorfall_sekunde();
             self.szene_sekunde();
+            self.requisiten_sekunde();
             self.fest_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();

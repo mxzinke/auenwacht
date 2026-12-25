@@ -109,6 +109,21 @@ void fragment(){
     if (fels>.03) {
         vec4 platte=texture(gestein,UV*.071);
         vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.86+.22*schotter.a)*(1.-.35*platte.g);
+        // Close by it lies in ledges: light along the upper rim, dark where the next slab rests on it.
+        vec2 schicht=mat2(vec2(.76,.65),vec2(-.65,.76))*UV;
+        vec4 gross=texture(gestein,schicht*vec2(.062,.10));
+        vec4 scholle=texture(gestein,schicht*vec2(.21,.34)+.4);
+        float hoch=(gross.r+.22*(scholle.r-.5))*17.;
+        float stufe=fract(hoch);
+        float breit=clamp(fwidth(hoch)*1.4,.04,.5);
+        float scharf=1.-smoothstep(.12,.45,breit);
+        float falte=1.-smoothstep(.0,.16+breit,min(stufe,1.-stufe));
+        float eigen=fract(sin(floor(hoch)*41.7)*17.3);
+        stein*=.80+.20*smoothstep(.36,.62,scholle.r)+.26*(eigen-.5)*scharf;
+        stein*=1.-.52*falte*scharf*step(.5,stufe);
+        stein*=1.+.30*falte*scharf*step(stufe,.5);
+        stein*=(1.-.55*scholle.g)*(.86+.28*scholle.b);
+        stein=mix(stein,stein*vec3(.80,.94,.52),smoothstep(.50,.72,fleck.g+.25*korn.r-.12)*.7);
         stein=mix(stein,schotter.rgb*.95,smoothstep(.50,.72,korn.g)*.8*(1.-smoothstep(.06,.22,steil)));
         // Seen from afar: long slabs, light on their backs and dark in the clefts between, with grass in the hollows.
         vec2 lang=mat2(vec2(.76,.65),vec2(-.65,.76))*UV;

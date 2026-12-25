@@ -8,6 +8,9 @@ const WEIT: f32 = 0.17;
 /// The same while walking: setting out at a run the body is far ahead of the clip.
 const LAUFWEIT: f32 = 0.24;
 const SCHRITT: f32 = 0.26;
+/// The same for whoever fights.
+const FECHTWEIT: f32 = 0.36;
+const FECHTSCHRITT: f32 = 0.19;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fuss {
@@ -31,6 +34,8 @@ pub struct Standfuss {
     pub an: bool,
     /// In a gait the clip lifts the feet by itself.
     pub geht: bool,
+    /// Lunging and giving way: longer steps, and quicker ones.
+    pub ficht: bool,
     pub dt: f32,
     /// Where the body looked last, and how fast it turns.
     blick: Option<f32>,
@@ -51,6 +56,7 @@ impl ISkeletonModifier3D for Standfuss {
         let Some(mut g) = self.base().get_skeleton() else { return };
         let dt = std::mem::take(&mut self.dt);
         let welt = g.get_global_transform();
+        let (weit, schritt) = if self.ficht { (FECHTWEIT, FECHTSCHRITT) } else if self.geht { (LAUFWEIT, 0.18) } else { (WEIT, SCHRITT) };
         let grund = g.get_parent().and_then(|p| p.try_cast::<Node3D>().ok()).map_or(welt.origin.y, |p| p.get_global_position().y);
         if dt > 0. {
             let blick = welt.basis.col_c().x.atan2(welt.basis.col_c().z);
@@ -67,7 +73,6 @@ impl ISkeletonModifier3D for Standfuss {
             let r = if geht { r - vor * (r.dot(vor) * 0.5) } else { r };
             (r.rotated(Vector3::UP, (self.dreht * sek).clamp(-0.9, 0.9)) - r).limit_length(Some(0.15))
         };
-        let am_ort = if self.geht { LAUFWEIT } else { WEIT };
         for k in 0..2 {
             let [.., zeh] = self.knochen[k];
             let clip = welt * g.get_bone_global_pose(zeh).origin;
@@ -85,10 +90,11 @@ impl ISkeletonModifier3D for Standfuss {
                 self.stand += (self.unten[k].clamp(0.15, 0.9) - self.stand) * 0.5;
                 self.unten[k] = 0.;
             }
-            let vorhalt = spaeter(clip, if self.geht { self.stand * 0.5 } else { 0.2 }, self.geht);
+            let vorhalt = if self.ficht { Vector3::ZERO } else { spaeter(clip, if self.geht { self.stand * 0.5 } else { 0.2 }, self.geht) };
             match self.fuss[k] {
                 Fuss::Frei if unten => self.fuss[k] = Fuss::Steht(clip + self.rest[k]),
-                Fuss::Steht(_) | Fuss::Setzt(..) if !unten => self.fuss[k] = Fuss::Frei,
+                Fuss::Steht(_) if !unten => self.fuss[k] = Fuss::Frei,
+                Fuss::Setzt(..) if !unten && !self.ficht => self.fuss[k] = Fuss::Frei,
                 Fuss::Steht(o) if flach(o - clip).length() > 1. => (self.fuss[k], self.rest[k]) = (Fuss::Frei, Vector3::ZERO),
                 Fuss::Steht(o) if !anderer && flach(o - clip).length() > if self.geht { LAUFWEIT - 0.01 } else { 0.09 } => self.fuss[k] = Fuss::Setzt(o, 0.),
                 _ => {}
@@ -96,18 +102,18 @@ impl ISkeletonModifier3D for Standfuss {
             self.rest[k] = match self.fuss[k] {
                 Fuss::Steht(o) => {
                     let d = flach(o - clip);
-                    if d.length() > am_ort {
-                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * am_ort);
+                    if d.length() > weit {
+                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * weit);
                     }
-                    d.limit_length(Some(am_ort))
+                    d.limit_length(Some(weit))
                 }
                 Fuss::Setzt(o, t) => {
-                    let t = t + dt / if self.geht { 0.18 } else { SCHRITT };
+                    let t = t + dt / schritt;
                     let s = t.min(1.);
                     heben = 0.055 * (s * std::f32::consts::PI).sin();
                     let s = s * s * (3. - 2. * s);
                     self.fuss[k] = if t >= 1. { Fuss::Steht(clip + vorhalt) } else { Fuss::Setzt(o, t) };
-                    flach(o - clip).limit_length(Some(am_ort)) * (1. - s) + vorhalt * s
+                    flach(o - clip).limit_length(Some(weit)) * (1. - s) + vorhalt * s
                 }
                 Fuss::Frei => {
                     let ziel = if self.an && self.geht { vorhalt } else { Vector3::ZERO };

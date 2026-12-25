@@ -111,6 +111,8 @@ impl Welt {
             .filter(|m| match wer {
                 Rolle::Alle => gross(m),
                 Rolle::Mann => gross(m) && m.wer == Wer::Mann,
+                // The faces with a beard, see BART in tracht.py.
+                Rolle::Baertig => gross(m) && m.wer == Wer::Mann && matches!(m.gesicht % 8, 0 | 3 | 4 | 7),
                 Rolle::Frau => gross(m) && m.wer == Wer::Frau,
                 Rolle::Kind => kann(m) && m.wer == Wer::Kind,
                 Rolle::In(Wachturm) => kann(m) && self.ist_wache(m),
@@ -163,6 +165,10 @@ impl Welt {
             Wo::Beet2 => beet(drueben()?)?,
             Wo::Burg => (self.vor_der_burg(-0.56).0, self.bauten[0].tuer()),
             Wo::Brunnen => {
+                // In old villages somebody's garden may lie where it was.
+                if self.bauten.iter().any(|b| b.id != self.bauten[0].id && (b.drin(c, 0.5) || b.im_garten(c, 0.3))) {
+                    return None;
+                }
                 let w = (m.ort[0] - c[0]).atan2(m.ort[1] - c[1]);
                 let ring = (0..8).map(|i| w + [0., 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1][i]).map(|w| [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]);
                 (ring.clone().find(|&o| self.frei_fuer(id, o)).or(ring.clone().next())?, c)
@@ -186,6 +192,10 @@ impl Welt {
                 (ring.filter(|o| self.karte.gut(*o) && !nass(o)).take(400).min_by(|a, b| abstand(*a, w).total_cmp(&abstand(*b, w)))?, w)
             }
             Wo::Ihm => (self.gegenueber(da, m.ort), da),
+            Wo::Zu(i) => {
+                let nr = self.vorfall.as_ref().filter(|v| v.mensch == id || v.zweiter == Some(id)).map(|v| v.id).or(self.szene.as_ref().map(|s| s.requisiten))?;
+                self.wo_requisit(m, nr, i)?
+            }
         })
     }
     /// Turns the steps into a plan. Also tells where the last of it is done: the way home afterwards does not count.
@@ -195,6 +205,9 @@ impl Welt {
         let mut hier = m.ort;
         let mut zuletzt = Wo::Hier;
         let mut tat = None;
+        // The things of a scene go by their own number.
+        let nr = if id == 0 { self.szene.as_ref().map_or(0, |s| s.requisiten) } else { id };
+        let ende = self.vorfall.as_ref().map_or(0, |v| v.zahl);
         // Something happens at the end of the last posture.
         let haenge = |p: &mut Vec<Tun>, w: Wirkung| match p.last_mut() {
             Some(Tun::Tu(_, _, x)) if *x == Wirkung::Nichts => *x = w,
@@ -237,6 +250,15 @@ impl Welt {
                 S::Umarme => haenge(&mut p, anderer.map_or(Wirkung::Nichts, Wirkung::Arme)),
                 S::Aus => haenge(&mut p, Wirkung::Aus(id)),
                 S::Alle(h, t) => haenge(&mut p, Wirkung::Alle(h, t)),
+                S::D(i, akt) => haenge(&mut p, Wirkung::Requisit(nr, i, akt)),
+                S::Nur(e, i, akt) if e as u16 == ende => haenge(&mut p, Wirkung::Requisit(nr, i, akt)),
+                S::Nur(..) => {}
+                S::Hol(wo, i) | S::Bring(wo, i) => {
+                    let b = crate::requisit::haus_dort(self, m, anderer, wo);
+                    let Some(b) = self.bau(b) else { continue };
+                    p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(nr, i, if matches!(s, S::Hol(..)) { crate::requisit::Akt::Nimm } else { crate::requisit::Akt::Fort }))]);
+                    (hier, zuletzt) = (b.tuer(), wo);
+                }
             }
         }
         (p, tat.unwrap_or(hier))
@@ -309,7 +331,7 @@ impl Welt {
         // The story is where its teller has come to a stop, even if the spot itself was taken.
         let steht = self.wer(v.mensch).filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan.is_empty() && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_))));
         if v.stand == Stand::Kommt
-            && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..4.5).contains(&abstand(*o, v.ort)))
+            && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..6.).contains(&abstand(*o, v.ort)))
             && let Some(x) = &mut self.vorfall
         {
             x.ort = o;
@@ -317,7 +339,7 @@ impl Welt {
         let vorbei = self.zeit > v.bis;
         let da = |id: u32, weit: f32| self.wer(id).is_some_and(|m| m.drin.is_none() && abstand(m.ort, v.ort) < weit);
         match v.stand {
-            Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2)) => self.oeffentlich(),
+            Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2)) && self.requisiten_da(v) => self.oeffentlich(),
             Stand::Kommt if vorbei => self.ende(),
             Stand::Offen if vorbei => self.stumm(v),
             // Something came between: it still ends somehow.
@@ -337,6 +359,10 @@ impl Welt {
             return true;
         }
         let x = &KLEIN[k as usize];
+        if erster && let Some(tun) = self.aufbau(v, m).filter(|t| matches!(t[0], Tun::Geh(_)) && !matches!(t.last(), Some(Tun::Tu(Haltung::Ablegen, ..))) || m.drin.is_none() && abstand(m.ort, v.ort) < 1.8) {
+            p.extend(tun);
+            return true;
+        }
         let andere = if erster { v.zweiter } else { Some(v.mensch) };
         let platz = if erster { v.ort } else { self.gegenueber(v.ort, m.ort) };
         if m.drin.is_some() || abstand(m.ort, if erster { platz } else { v.ort }) > if erster { 0.7 } else { 1.7 } {
@@ -344,8 +370,8 @@ impl Welt {
         }
         let zu = andere.and_then(|a| self.wer(a)).filter(|a| a.drin.is_none() && abstand(a.ort, v.ort) < 3.2).map(|a| a.ort);
         // What it is about lies behind them, in front stands whoever listens.
-        let ding = self.wohin(v.mensch, v.zweiter, v.ort, x.wo).map(|x| x.1);
-        let h = if erster { [x.tun[0], x.tun[1], x.tun[0], Haltung::Stehen][self.zufall.unter(4)] } else { [Haltung::Stehen, Haltung::Reden, Haltung::Zeigen, Haltung::Lachen][self.zufall.unter(4)] };
+        let ding = self.blickfang(v.id).or(self.wohin(v.mensch, v.zweiter, v.ort, x.wo).map(|x| x.1));
+        let h = if erster { [x.tun[0], x.tun[1], x.tun[0], Haltung::Stehen][self.zufall.unter(4)] } else { x.dazu.unwrap_or([Haltung::Stehen, Haltung::Reden, Haltung::Zeigen, Haltung::Lachen][self.zufall.unter(4)]) };
         let hin = if h == Haltung::Reden || !erster { zu.or(ding) } else { ding.or(zu) };
         p.extend(hin.filter(|o| abstand(*o, platz) > 0.2).map(Tun::Schau));
         if h == Haltung::Klopfen
@@ -376,9 +402,18 @@ impl Welt {
         if z.is_none() && !a.b.is_empty() {
             z = self.helfer(v.ort, &[v.mensch]).into_iter().find(|&id| self.wer(id).is_some_and(|m| abstand(m.ort, v.ort) < 70.));
         }
-        let bis = self.zeit + 110.;
+        // Whoever fetches something may have a long way home and back.
+        let holt = a.a.iter().chain(a.b).any(|s| matches!(s, S::Hol(..)));
+        let bis = self.zeit + if holt { 240. } else { 110. };
+        // How it ends is settled now: one sees it happen before one reads it.
+        let wie = self.zufall.unter(a.aus.len()) as u16;
         if let Some(v) = &mut self.vorfall {
+            v.zahl = wie;
             (v.stand, v.wahl, v.bis, v.zweiter) = (Stand::Laeuft, Some(k), bis, z);
+        }
+        for r in self.requisiten.iter_mut().filter(|r| r.nr == v.id) {
+            // The first bets on the yellow one, the other on the red one.
+            r.sieger = ((k == 1) != (wie == 1)) as u8;
         }
         // Without a helper the one whose story it is does it alone.
         if z.is_none() && !a.a.iter().any(|s| matches!(s, S::Aus)) {
@@ -407,7 +442,7 @@ impl Welt {
         let k = v.wahl.unwrap_or(0);
         let alle = KLEIN[n as usize].antworten;
         let a = &alle[k as usize];
-        let welche = self.zufall.unter(a.aus.len());
+        let welche = v.zahl as usize % a.aus.len();
         let wie = alle[..k as usize].iter().map(|a| a.aus.len()).sum::<usize>() + welche;
         let f = a.aus[welche];
         let haus = |w: &Welt, id: u32| m.filter(|m| m.id == id).map(|m| m.haushalt).or(w.wer(id).map(|m| m.haushalt));
@@ -450,7 +485,7 @@ impl Welt {
     }
 }
 /// How long one gesture lasts while somebody waits for an answer.
-fn dauer(h: Haltung) -> f32 {
+pub(crate) fn dauer(h: Haltung) -> f32 {
     use Haltung::*;
     match h {
         Zeigen => 3.26,
@@ -460,6 +495,9 @@ fn dauer(h: Haltung) -> f32 {
         Winken => 2.45,
         Klopfen | Staunen => 2.5,
         Strecken => 3.7,
+        Singen => 7.,
+        OhrenZu => 5.,
+        Jaeten => 5.,
         Fang => 2.,
         _ => 4.5,
     }

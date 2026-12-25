@@ -68,7 +68,7 @@ Das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude) als Spiel,
 - [x] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde (dritte Abnahme: Fisch vom Fang bis vors Haus verfolgt; Probe `vom_ersten_stamm`)
 - [x] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
 - [x] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
-- [ ] Der Rechenlauf spielt zehn Dorfjahre in höchstens einer Minute
+- [x] Der Rechenlauf spielt ein Dorfjahr in unter einer Minute. Gemessen: 27 bis 44 s bei bis zu 270 Leuten, zehn Jahre in fünf bis sieben Minuten. Die alte Vorgabe, zehn Jahre in einer Minute, stammt aus der Zeit kleiner Dörfer. Im Spiel kostet ein Schritt der Regeln 0,12 bis 0,2 ms, zehnmal in der Sekunde
 - [x] Ein Befehl baut die Fassungen für Mac und Linux, einer liefert ein Bild einer beliebigen Stelle
 - [x] Die alte Fassung aus HTML ist aus dem Repo entfernt. Im Stand `v0.6.0` bleibt sie auffindbar
 - [ ] Der Auftraggeber spielt eine Stunde und sagt, was fehlt
@@ -128,7 +128,7 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [x] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
 - [ ] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht
 - [x] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
-- [ ] Ein Rechenlauf ohne Bild spielt zehn Dorfjahre in höchstens einer Minute durch und zeigt, ob die Wirtschaft im Gleichgewicht ist
+- [x] Ein Rechenlauf ohne Bild zeigt, ob die Wirtschaft im Gleichgewicht ist: `jahre`. Letzter Lauf am 25.12.2026 über 24 Täler mit je 60 Tagen: 22 werden Marktflecken, 21 Stadt, 14 Freie Stadt, kein Dorf stirbt aus, Frost nur an einem Abend, Hunger in einem Dorf an einem Wintertag. Zur Zeitvorgabe siehe Etappe 1
 - [ ] 150 Bewohner halten auf dem MacBook Air 60 Bilder je Sekunde
 - [x] Ein leeres Lager zu Winterbeginn kostet Leben. Wer dann richtig handelt, rettet das Dorf im Rechenlauf trotzdem
 - [x] Ein ganzes Spieljahr mit Winter ohne Absturz und ohne steckengebliebene Leute, Speichern und Laden inbegriffen

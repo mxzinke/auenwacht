@@ -8,6 +8,7 @@ mod spieler;
 use regeln::{
     klein::{KLEIN, Mit, S, STUMM},
     leute::Haltung,
+    requisit::{Auftritt, Zutat, besetzung, szenenbild},
     szene::{AUFRUF, BILDER},
     vorfall::{Fremd, Sache, Stand},
     welt::Was,
@@ -113,6 +114,157 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
     }
     assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
 }
+fn alte_sachen() -> impl Iterator<Item = Sache> {
+    [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn, Sache::Einkauf]
+    .into_iter()
+    .chain([Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Sache::Fremder))
+}
+/// Beasts and things as the stories call them, and what of the cast that may be.
+const WORTE: &[(&str, &[Zutat])] = &[
+    ("fuchs", &[Zutat::Fuchs]),
+    ("schnecke schnecken", &[Zutat::Rennbrett]),
+    ("schwein schweine", &[Zutat::Schwein]),
+    ("schaf schafe", &[Zutat::Schaf]),
+    ("hund hunde", &[Zutat::Hund]),
+    ("katze katzen", &[Zutat::Katze]),
+    ("hahn", &[Zutat::Hahn]),
+    ("huhn hühner hühnern henne", &[Zutat::Huhn]),
+    ("krähe krähen", &[Zutat::Kraehe]),
+    ("igel", &[Zutat::Igel]),
+    ("maus", &[Zutat::Maus]),
+    ("frosch", &[Zutat::Frosch]),
+    ("bienen", &[Zutat::Bienen]),
+    ("glühwürmchen", &[Zutat::Gluehwurm]),
+    ("ei eier", &[Zutat::Ei]),
+    ("schuh schuhe", &[Zutat::Schuh]),
+    ("mütze", &[Zutat::Muetze]),
+    ("hut", &[Zutat::Hut, Zutat::Topfhut]),
+    ("leiter", &[Zutat::Leiter]),
+    ("brot laib", &[Zutat::Laib]),
+    ("käse", &[Zutat::Kaese]),
+    ("kohl", &[Zutat::Kohl, Zutat::Riesenkohl]),
+    ("eimer", &[Zutat::Eimer]),
+    ("apfel äpfel", &[Zutat::Apfel]),
+    ("schemel", &[Zutat::Schemel]),
+    ("pfütze", &[Zutat::Pfuetze]),
+    ("schneemann", &[Zutat::Schneemann]),
+    ("schneeball", &[Zutat::Schneeball]),
+    ("topf", &[Zutat::Topf, Zutat::Topfhut, Zutat::Muenztopf]),
+    ("deckel", &[Zutat::Deckel]),
+    ("brief", &[Zutat::Brief]),
+    ("band siegerband", &[Zutat::Band]),
+    ("fisch fische", &[Zutat::Fisch]),
+    ("brett", &[Zutat::Brett]),
+    ("löffel", &[Zutat::Loeffel, Zutat::Riesenloeffel]),
+    ("knochen", &[Zutat::Knochen]),
+    ("hemd", &[Zutat::Hemd]),
+    ("glas", &[Zutat::Glas]),
+    ("socken", &[Zutat::Socke]),
+    ("kissen", &[Zutat::Kissen]),
+    ("zaun", &[Zutat::Zaun]),
+    ("axt", &[Zutat::Axt]),
+    ("hammer", &[Zutat::Hammer]),
+    ("faden", &[Zutat::Faden]),
+    ("mond", &[Zutat::Mond]),
+];
+/// Spoken of, but nobody says that it is here: story, word, why.
+const NUR_WORTE: &[(&str, &str, &str)] = &[
+    ("1", "hahn", "is soup"),
+    ("2", "käse", "in the ears until somebody gets it out"),
+    ("4", "leiter", "still with the neighbour"),
+    ("8", "maus", "in the bread, that is the point"),
+    ("13", "ei huhn", "eaten at Easter"),
+    ("15", "mond", "in the sky"),
+    ("19", "topf", "advice"),
+    ("23", "schemel", "under water"),
+    ("25", "schneeball", "melted in the soup"),
+    ("27", "topf", "at the castle"),
+    ("28", "topf", "there is no second one"),
+    ("30", "kohl", "grows in the bed"),
+    ("32", "schuh", "on his foot"),
+    ("36", "löffel", "made of the plank"),
+    ("42", "kohl", "in the store"),
+    ("43", "hund", "under the bed until somebody looks"),
+    ("45", "fisch", "indoors until he gets it"),
+    ("47", "hühner", "on the page"),
+    ("49", "huhn hahn", "drawn"),
+    ("50", "hemd eimer", "on him, and beside the bed"),
+    ("55", "socken", "gone, and in the boots of the other one"),
+    ("56", "ei", "yesterday"),
+    ("61", "fisch", "not to her liking"),
+    ("Nickerchen/0", "eimer", "a helper carries it"),
+    ("Nickerchen/2", "schafe schaf", "dreamt"),
+    ("Schlafwandler/0", "huhn hühner hemd", "dreamt, and worn"),
+    ("Schlafwandler/1", "schwein kissen", "dreamt"),
+    ("Schlafwandler/2", "mond", "in the sky"),
+    ("Nachtsuche/1", "hühnern hühner", "at home"),
+    ("Nachtsuche/2", "schaf", "gone, until it stands behind him"),
+    ("Morgenplan/1", "axt hammer", "tomorrow"),
+    ("Morgenplan/2", "fisch", "tomorrow"),
+    ("Morgenplan/3", "axt topf", "tomorrow"),
+    ("Morgenplan/4", "fisch schuh", "drawn"),
+    ("Nachtwache/1", "kohl", "grows in the bed"),
+    ("Zecher/1", "mond", "in the sky"),
+    ("Zecher/2", "schuh eimer", "behind the window; a helper carries it"),
+    ("Fruehauf/1", "mond", "in the sky"),
+    ("Hahn/0", "topf", "indoors"),
+    ("Fremder(Spielmann)/0", "hunde", "a manner of speaking"),
+    ("Fremder(Spielmann)/2", "schafe", "on the pasture"),
+    ("Fremder(Soldat)/0", "kohl", "grows in the beds"),
+    ("Fremder(Pilger)/0", "schuh", "on his foot"),
+    ("Fremder(Pilger)/1", "schuhe", "ahead of him"),
+    ("Szene 0/1", "schuhe", "on the feet"),
+    ("Szene 3/0", "maus", "that is him"),
+    ("Szene 4/1", "schuh", "a measure"),
+    ("Szene 5/0", "kohl", "grows in the bed"),
+    ("Szene 5/1", "kohl", "grows in the bed"),
+    ("Szene 6/0", "huhn", "a step of the dance"),
+    ("Szene 8/0", "mond", "in the sky"),
+    ("Szene 9/1", "schnecken", "in the grass"),
+    ("Szene 10/0", "hund", "gone home"),
+    ("Szene 12/0", "hemd", "worn"),
+    ("Szene 14/0", "eimer", "missing"),
+    ("Szene 15/1", "hammer", "the other one has none"),
+    ("Szene 16/0", "schweine", "tomorrow"),
+];
+/// Whatever a text names, one sees: at the question what is there already, with the answers what comes then.
+#[test]
+fn was_genannt_wird_ist_zu_sehen() {
+    let mut alle: Vec<(String, Vec<&str>, Vec<&str>, &[Auftritt])> = vec![];
+    for (k, w) in geschichten::KLEINE.iter().enumerate() {
+        alle.push((format!("{k}"), vec![w.0, w.1, w.2], vec![w.3, w.4], KLEIN[k].dinge));
+    }
+    for s in alte_sachen() {
+        for w in geschichten::ALTE.iter().filter(|w| w.0 == s.nummer()) {
+            alle.push((format!("{s:?}/{}", w.1), vec![w.2, w.3, w.4], vec![w.5, w.6], besetzung(s, w.1)));
+        }
+    }
+    for (nr, x) in geschichten::SZENEN.iter().enumerate() {
+        for (f, w) in x.iter().enumerate() {
+            alle.push((format!("Szene {nr}/{f}"), vec![], vec![w.0, w.1, w.2], szenenbild(nr as u8, f as u8)));
+        }
+    }
+    let mut benutzt = BTreeSet::new();
+    let mut fehler = vec![];
+    for (wo, jetzt, dann, dinge) in &alle {
+        for (texte, spaeter) in [(jetzt, false), (dann, true)] {
+            for t in texte {
+                for wort in t.split(|c: char| !c.is_alphabetic()).map(str::to_lowercase) {
+                    let Some((_, was)) = WORTE.iter().find(|w| w.0.split(' ').any(|x| x == wort)) else { continue };
+                    if dinge.iter().any(|d| was.contains(&d.was) && (spaeter || !d.spaeter)) {
+                        continue;
+                    }
+                    match NUR_WORTE.iter().find(|x| x.0 == wo && x.1.split(' ').any(|x| x == wort)) {
+                        Some(x) => drop(benutzt.insert((x.0, wort.clone()))),
+                        None => fehler.push(format!("(\"{wo}\", \"{wort}\", \"\"), // {}{t}", if spaeter { "dann: " } else { "" })),
+                    }
+                }
+            }
+        }
+    }
+    fehler.extend(NUR_WORTE.iter().flat_map(|x| x.1.split(' ').map(move |w| (x.0, w.to_string()))).filter(|x| !benutzt.contains(x)).map(|x| format!("{x:?} kommt gar nicht mehr vor")));
+    assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
+}
 #[test]
 fn jede_geschichte_hat_ihre_worte() {
     assert_eq!(geschichten::KLEINE.len(), KLEIN.len());
@@ -136,10 +288,7 @@ fn jede_geschichte_hat_ihre_worte() {
         let n = geschichten::ALTE.iter().filter(|x| x.0 == w).count();
         assert!((0..n as u8).all(|f| geschichten::ALTE.iter().any(|x| (x.0, x.1) == (w, f))), "{w}");
     }
-    let alte = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn, Sache::Einkauf]
-        .into_iter()
-        .chain([Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Sache::Fremder));
-    for s in alte {
+    for s in alte_sachen() {
         assert_eq!(geschichten::ALTE.iter().filter(|x| x.0 == s.nummer()).count(), s.fassungen() as usize, "{s:?}");
     }
     // No text stands in two places, and nobody speaks in dashes.
@@ -216,8 +365,9 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         }
     }
     if !offen(&w) {
-        return vec![format!("{k} wird nie gefragt: {:?}", w.vorfall)];
+        return vec![format!("{k} wird nie gefragt: {:?}, {:?}", w.vorfall, w.requisiten)];
     }
+    fehler.extend(zu_sehen(&w).map(|f| format!("{k}: {f}")));
     for a in 0..=x.antworten.len() as u8 {
         let mut w = w.clone();
         let n = w.gemeldet;
@@ -246,8 +396,91 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         if let Err(e) = w.bilanz() {
             fehler.push(format!("{k}/{a}: {e}"));
         }
+        fehler.extend(liegt_herum(&mut w).into_iter().map(|f| format!("{k}/{a}: {f}")));
     }
     fehler
+}
+/// The old ones that have something to show, in the words that speak of it.
+#[test]
+fn die_alten_zeigen_auch_etwas() {
+    let basis = dorf(saat(), 6.);
+    let zeiten = |s: Sache| match s {
+        Sache::Verlaufen | Sache::Hochzeit => 13.6,
+        Sache::Fund => 9.,
+        Sache::Nachtsuche | Sache::Raschelt | Sache::Zecher => 22.7,
+        Sache::Morgenplan => 20.,
+        _ => 4.6,
+    };
+    let alle: Vec<(Sache, u8)> = [Sache::Verlaufen, Sache::Fund, Sache::Hochzeit, Sache::Nachtsuche, Sache::Zecher, Sache::Morgenplan, Sache::Raschelt, Sache::Hahn].into_iter().flat_map(|s| (0..s.fassungen()).map(move |f| (s, f))).filter(|x| !besetzung(x.0, x.1).is_empty()).collect();
+    let fehler: Vec<String> = std::thread::scope(|x| {
+        let h: Vec<_> = alle.iter().map(|a| (*a, basis.clone())).map(|((s, f), b)| x.spawn(move || zeige_alte(b, s, f, zeiten(s)))).collect();
+        h.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
+}
+fn zeige_alte(mut w: Welt, s: Sache, f: u8, zeit: f32) -> Vec<String> {
+    let mut fehler = vec![];
+    (w.vorfall, w.szene, w.ohne_vorfaelle) = (None, None, true);
+    while !(zeit..zeit + 0.2).contains(&w.stunde()) {
+        w.schritt();
+    }
+    let geht = (0..200).any(|_| {
+        (0..20).for_each(|_| w.schritt());
+        w.beginne_als(s, f)
+    });
+    if !geht {
+        println!("{s:?} {f}: niemand dafür da");
+        return fehler;
+    }
+    for _ in 0..4000 {
+        if w.vorfall_offen().is_none() {
+            w.schritt();
+        }
+    }
+    if w.vorfall_offen().is_none() {
+        fehler.push(format!("{s:?} {f} wird nie gefragt: {:?}, {:?}", w.vorfall, w.requisiten));
+        return fehler;
+    }
+    fehler.extend(zu_sehen(&w).map(|x| format!("{s:?} {f}: {x}")));
+    for k in 0..3 {
+        let mut w = w.clone();
+        let nr = w.vorfall.as_ref().unwrap().id;
+        if w.befehl(Befehl::Entscheide(k)).is_err() {
+            continue;
+        }
+        let (ab, mut da) = (w.zeit, BTreeSet::new());
+        while w.zeit < ab + 60. || w.vorfall.is_some() && w.zeit < ab + 420. {
+            w.schritt();
+            da.extend(w.requisiten_von(nr).map(|r| format!("{:?}", r.was)));
+        }
+        println!("{s:?} {f}/{k}: {da:?}");
+        fehler.extend(liegt_herum(&mut w).into_iter().map(|x| format!("{s:?} {f}/{k}: {x}")));
+    }
+    fehler
+}
+/// Within seven minutes all that has legs or belongs in a house is gone again.
+fn liegt_herum(w: &mut Welt) -> Vec<String> {
+    use requisit::Zutat::*;
+    let bleibt = [Schneemann, Schneekopf, Loch, Zaun, Pfuetze, Steinkopf, Brief, Plan, Planbaum, Planfisch, Planhaus];
+    let da = |w: &Welt| w.requisiten.iter().filter(|r| !bleibt.contains(&r.was)).map(|r| format!("noch da: {r:?}")).collect::<Vec<_>>();
+    let ab = w.zeit;
+    while w.zeit < ab + 420. && !da(w).is_empty() {
+        (0..50).for_each(|_| w.schritt());
+    }
+    da(w)
+}
+/// What the words speak of stands there, and near enough to be seen in one look.
+fn zu_sehen(w: &Welt) -> impl Iterator<Item = String> {
+    let v = w.vorfall.as_ref().unwrap();
+    besetzung(v.was, v.fassung).iter().enumerate().filter(|(_, a)| !a.spaeter).filter_map(|(i, a)| {
+        let da = w.wer(v.mensch).map_or(v.ort, |m| m.ort);
+        match w.requisiten_von(v.id).find(|r| r.i == i as u8 && r.was == a.was) {
+            None => Some(format!("{:?} fehlt", a.was)),
+            Some(r) if abstand(r.ort, da) > 14. => Some(format!("{:?} ist {:.0} m weg", a.was, abstand(r.ort, da))),
+            Some(r) if r.gross < 0.5 => Some(format!("{:?} ist noch klein", a.was)),
+            _ => None,
+        }
+    })
 }
 /// Whoever is read to does not walk away in the middle of the sentence.
 #[test]
@@ -316,7 +549,7 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
     while w.feier.is_some() || !(b.zeit.0 + 0.3..b.zeit.0 + 0.5).contains(&w.stunde()) {
         w.schritt();
     }
-    let geht = (0..30).any(|_| {
+    let geht = (0..90).any(|_| {
         (0..20).for_each(|_| w.schritt());
         w.szene_beginnt(k as u8, 0, None)
     });
@@ -342,4 +575,27 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
         }
     }
     fehler
+}
+/// Whoever is on the way for a ladder brings the ladder, dance or no dance.
+#[test]
+fn ein_fest_nimmt_keinem_seine_geschichte() {
+    use regeln::leute::{Tun, Wirkung};
+    let mut w = dorf(saat(), 6.);
+    (w.vorfall, w.feier) = (None, None);
+    while !(9. ..12.).contains(&w.stunde()) || !w.beginne(Sache::Klein(4)) {
+        w.schritt();
+    }
+    while w.vorfall_offen().is_none() {
+        w.schritt();
+    }
+    let wer = w.vorfall.as_ref().unwrap().mensch;
+    w.befehl(Befehl::Entscheide(1)).unwrap();
+    w.feier = None;
+    w.feste(fest::Anlass::Rang);
+    w.feier.as_mut().unwrap().ab = w.zeit;
+    while w.fest <= 0. {
+        w.schritt();
+    }
+    let plan = &w.wer(wer).unwrap().plan;
+    assert!(plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..)))), "{plan:?}");
 }

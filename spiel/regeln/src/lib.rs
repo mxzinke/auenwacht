@@ -24,6 +24,7 @@ pub mod nacht;
 pub mod nachtleben;
 pub mod not;
 mod platz;
+pub mod requisit;
 pub mod ring;
 pub mod streife;
 pub mod strasse;

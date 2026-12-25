@@ -4,6 +4,7 @@ use crate::bauen::Art::{Backstube, Fischer, Wachturm};
 use crate::klein::{Mit, S, S::*, Wer, Wo, Wo::*};
 use crate::leute::{Haltung::*, Tun, Wirkung};
 use crate::nachtleben::Schwung;
+use crate::requisit::{Akt, Auftritt, Her, Platz, Regung, Zutat};
 use crate::schritte::zwischen;
 use crate::welt::Was;
 use crate::{Ware, Welt};
@@ -16,6 +17,9 @@ pub struct Szene {
     pub mensch: u32,
     pub zweiter: Option<u32>,
     pub bis: f64,
+    /// Its things go by this number.
+    #[serde(default)]
+    pub requisiten: u32,
 }
 pub struct Bild {
     pub zeit: (f32, f32),
@@ -24,8 +28,12 @@ pub struct Bild {
     pub jahr: [bool; 4],
     pub a: &'static [S],
     pub b: &'static [S],
+    pub dinge: &'static [Auftritt],
 }
-const B: Bild = Bild { zeit: (20., 4.), wer: Wer::Alle, mit: Mit::Keiner, jahr: [true; 4], a: &[], b: &[] };
+const B: Bild = Bild { zeit: (20., 4.), wer: Wer::Alle, mit: Mit::Keiner, jahr: [true; 4], a: &[], b: &[], dinge: &[] };
+const fn d(was: Zutat, her: Her, platz: Platz, regung: Regung, spaeter: bool) -> Auftritt {
+    Auftritt { was, her, platz, regung, spaeter }
+}
 const WARM: [bool; 4] = [true, true, true, false];
 /// The one of the morning plan: called out before the castle, in three wordings, one for each plan.
 pub const AUFRUF: u8 = 23;
@@ -47,7 +55,7 @@ pub const BILDER: &[Bild] = &[
     // 2 The fisher says good morning to the lake.
     Bild { zeit: (2.6, 5.4), wer: Wer::In(Fischer), a: &[Geh(Ufer), Tu(Verbeugen, 2.4), Tu(Winken, 2.45), Tu(Stehen, 4.), Tu(Strecken, 3.7), Tu(Angeln, 16.)], ..B },
     // 3 A child and the store.
-    Bild { zeit: (20.5, 0.5), wer: Wer::Kind, a: &[Renn(Lager), Tu(Suchen, 4.5), Tu(Essen, 8.), Tu(Aufschrecken, 1.2), Renn(Tuer)], ..B },
+    Bild { zeit: (20.5, 0.5), wer: Wer::Kind, a: &[Renn(Lager), Tu(Suchen, 4.5), D(0, Akt::Nimm), Tu(Essen, 8.), D(0, Akt::Fort), Tu(Aufschrecken, 1.2), Renn(Tuer)], dinge: &[d(Zutat::Laib, Her::Hand, Platz::Hand, Regung::Ruht, true)], ..B },
     // 4 The fence walks.
     Bild { zeit: (22., 5.), a: &[Geh(Beet2), Tu(Suchen, 4.5), Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Suchen, 3.), Tu(Strecken, 3.7), Geh(Tuer)], ..B },
     // 5 Counting somebody else's cabbages.
@@ -55,11 +63,11 @@ pub const BILDER: &[Bild] = &[
     // 6 Practises to dance.
     Bild { zeit: (20., 0.5), a: &[Geh(Burg), Tu(Verbeugen, 2.4), Tu(Tanzen, 14.), Tu(Verbeugen, 2.4), Tu(Tanzen, 8.)], ..B },
     // 7 The guard has caught a hedgehog.
-    Bild { zeit: (22., 4.), wer: Wer::In(Wachturm), a: &[Geh(Lager), Tu(Rufen, 1.6), Tu(Suchen, 4.5), Tu(Staunen, 2.5), Tu(Verbeugen, 2.4), Tu(Winken, 2.45)], ..B },
+    Bild { zeit: (22., 4.), wer: Wer::In(Wachturm), a: &[Geh(Lager), Tu(Rufen, 1.6), D(0, Akt::Tut(Regung::Rollt)), Tu(Zeigen, 3.26), Tu(Suchen, 4.5), Tu(Staunen, 2.5), D(0, Akt::Tut(Regung::Ruht)), Tu(Verbeugen, 2.4), D(0, Akt::Geht), Tu(Winken, 2.45)], dinge: &[d(Zutat::Igel, Her::Wald, Platz::Vorn(1., 2.5), Regung::Ruht, false)], ..B },
     // 8 A child shows somebody the moon.
     Bild { zeit: (20.2, 24.), wer: Wer::Kind, mit: Mit::Haus, a: &[Geh(Beet), Tu(Zeigen, 3.26), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Staunen, 5.), Tu(Zeigen, 3.26)], b: &[Geh(Ihm), Tu(Stehen, 4.), Tu(Zeigen, 3.26), Tu(Stehen, 4.), Tu(Lachen, 1.84)], ..B },
     // 9 Sleeps outside because of the snoring.
-    Bild { zeit: (22., 3.), jahr: WARM, mit: Mit::Haus, a: &[Geh(Tuer), Tu(Zeigen, 3.26), Tu(Strecken, 3.7), Tu(Nickerchen, 40.), Tu(Strecken, 3.7)], ..B },
+    Bild { zeit: (22., 3.), jahr: WARM, mit: Mit::Haus, a: &[Geh(Tuer), Tu(Zeigen, 3.26), Tu(Ablegen, 1.2), D(0, Akt::Leg), Tu(Nickerchen, 40.), Tu(Strecken, 3.7)], dinge: &[d(Zutat::Kissen, Her::Hand, Platz::Hand, Regung::Ruht, false)], ..B },
     // 10 Two drink to a third.
     Bild { zeit: (19.8, 0.5), mit: Mit::Kollege, a: &[Geh(Taverne), Tu(Reden, 6.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Reden, 5.), Tu(Lachen, 1.84)], b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Lachen, 1.84), Tu(Trinken, 4.)], ..B },
     // 11 Runs from a shadow.
@@ -69,13 +77,13 @@ pub const BILDER: &[Bild] = &[
     // 13 Late home.
     Bild { zeit: (22.4, 2.), wer: Wer::Mann, mit: Mit::Haus, a: &[Geh(Taverne), Tu(Winken, 2.45), Geh(Tuer), Tu(Klopfen, 2.5), Tu(Verbeugen, 2.4), Tu(Reden, 5.)], b: &[Geh(Tuer), Tu(Stehen, 14.), Tu(Zeigen, 3.26), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Lachen, 1.84)], ..B },
     // 14 A song under a window, and what comes out of it.
-    Bild { zeit: (20.4, 0.5), wer: Wer::Mann, mit: Mit::Nachbar, a: &[Geh(Drueben), Tu(Verbeugen, 2.4), Tu(Musizieren, 45.)], b: &[Tu(Stehen, 9.), Eimer, Geh(Ihm), Guss, Tu(Lachen, 1.84)], ..B },
+    Bild { zeit: (20.4, 0.5), wer: Wer::Mann, mit: Mit::Nachbar, a: &[Geh(Drueben), Tu(Verbeugen, 2.4), Tu(Singen, 45.)], b: &[Tu(Stehen, 9.), Eimer, Geh(Ihm), Guss, Tu(Lachen, 1.84)], ..B },
     // 15 Hammers at bedtime.
     Bild { zeit: (19.9, 23.), mit: Mit::Nachbar, a: &[Geh(Tuer), Tu(Haemmern, 12.), Tu(Verbeugen, 2.4), Tu(Haemmern, 8.)], b: &[Tu(Strecken, 3.7), Geh(Ihm), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Rufen, 1.6)], ..B },
     // 16 A race nobody asked for.
     Bild { zeit: (19.8, 23.4), mit: Mit::Nachbar, a: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Renn(Brunnen), Tu(Jubeln, 2.4)], b: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Tu(Strecken, 3.7)], ..B },
     // 17 Wakes the cock for a change.
-    Bild { zeit: (2.6, 5.4), a: &[Geh(Beet2), Tu(Rufen, 1.6), Tu(Stehen, 2.), Tu(Rufen, 1.6), Tu(Rufen, 1.6), Tu(Lachen, 1.84), Renn(Tuer)], ..B },
+    Bild { zeit: (2.6, 5.4), a: &[Geh(Beet2), Tu(Rufen, 1.6), D(0, Akt::Kommt), Tu(Stehen, 4.), Tu(Rufen, 1.6), Tu(Rufen, 1.6), D(0, Akt::Tut(Regung::Schmollt)), Tu(Lachen, 1.84), Renn(Tuer)], dinge: &[d(Zutat::Hahn, Her::Hof, Platz::Vorn(1.7, 0.4), Regung::Ruht, true)], ..B },
     // 18 Sweeps before somebody else's door.
     Bild { zeit: (19.8, 23.4), a: &[Geh(Drueben), Tu(Fegen, 16.), Tu(Strecken, 3.7), Tu(Fegen, 8.), Geh(Tuer)], ..B },
     // 19 Nobody wants to be the first to go.
@@ -159,12 +167,21 @@ impl Welt {
         let Some(ort) = self.wer(a).map(|m| m.ort) else { return false };
         let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
         let namen = z.map_or(name(a), |z| format!("{}|{}", name(a), name(z)));
-        self.beide(a, z, b.a, b.b, 0);
+        let nummer = self.szenennummer();
+        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 140., requisiten: nummer });
+        let erstes = b.a.iter().find_map(|s| if let Geh(o) | Renn(o) = s { self.wohin(a, z, ort, *o) } else { None });
+        let (platz, hin) = erstes.unwrap_or((ort, crate::hof::PLATZ));
+        self.auftreten(crate::requisit::szenenbild(nr, fassung), nummer, a, z, platz, hin);
+        let sagt: Option<&[S]> = match (nr, fassung) {
+            (AUFRUF, 4) => Some(&[Geh(Burg), Tu(Haemmern, 6.), Alle(Strecken, 3.7), Tu(Rufen, 1.6), Tu(Haemmern, 4.), Tu(Jubeln, 2.4)]),
+            (AUFRUF, 7) => Some(&[Geh(Burg), Tu(Singen, 7.), Alle(Strecken, 3.7), Tu(Singen, 9.), Tu(Jubeln, 2.4)]),
+            _ => None,
+        };
+        self.beide(a, z, sagt.unwrap_or(b.a), b.b, 0);
         self.szenen.push((nr, fassung, self.tag()));
         if self.szenen.len() > 90 {
             self.szenen.remove(0);
         }
-        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 140. });
         // Only seen, not asked: the next question does not wait any longer for it.
         self.letzte_szene = self.zeit;
         if fassung != STILLE {

@@ -141,6 +141,106 @@
         1
       ]
     },
+    "fuchs_stehen": {
+      "dauer": 3.9,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "fuchs_gehen": {
+      "dauer": 0.72,
+      "schleife": true,
+      "tempo": 0.60067,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "fuchs_rennen": {
+      "dauer": 0.42,
+      "schleife": true,
+      "tempo": 2.53643,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "fuchs_sitzen": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "fuchs_lesen": {
+      "dauer": 5.2,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "katze_sitzen": {
       "dauer": 3.5,
       "schleife": true,

@@ -87,6 +87,8 @@ void fragment() {
     // The water itself: turquoise over sand, then green, then a deep blue.
     vec3 c=mix(vec3(.030,.175,.170),vec3(.008,.072,.125),smoothstep(.25,2.4,tiefe));
     c*=.90+.26*(b.b-.5)+.20*(a.b-.5);
+    // By moonlight it is dark, not blue as ink.
+    c*=mix(vec3(.95,.80,.58),vec3(1.),tageslicht);
     float rand=0.;
     vec2 haus=vec2(0.);
     vec3 sicht=reflect(-auge,mix(vec3(0.,1.,0.),n,.30));
@@ -106,8 +108,10 @@ void fragment() {
     rand*=(1.-smoothstep(.42,.80,sicht.y))*.85;
     float fresnel=.06+.76*pow(1.-clamp(dot(n,auge),0.,1.),3.4);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
-    vec3 horizont=mix(vec3(.42,.58,.64),vec3(1.,.56,.27),abend*.9);
-    vec3 oben=mix(vec3(.20,.42,.62),vec3(.60,.40,.40),abend);
+    // In the evening the sky is gold only where the sun goes down, above and behind it is blue already.
+    float zur=smoothstep(-.35,.95,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
+    vec3 horizont=mix(vec3(.42,.58,.64),mix(vec3(.62,.44,.46),vec3(1.05,.56,.24),zur),abend*.9);
+    vec3 oben=mix(vec3(.20,.42,.62),mix(vec3(.23,.34,.52),vec3(.66,.42,.34),zur*.75),abend);
     vec3 himmel=mix(horizont,oben,smoothstep(.05,.8,spiegel.y));
     // Clouds drift over the mirror.
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
@@ -149,7 +153,7 @@ void fragment() {
         schritt*=1.24;
     }
     // A low sun lays the whole sky on the lake, seen from any height.
-    float spiegelt=min(1.,fresnel+.14*rand*ruhe+.34*abend*tageslicht*(1.-fresnel));
+    float spiegelt=min(1.,fresnel+.14*rand*ruhe+.27*abend*tageslicht*(1.-fresnel));
     c=mix(c,bild,spiegelt);
     float echt=treffer.a*min(1.,fresnel*1.25+.20);
     vec3 dach=mix(vec3(.20,.055,.030),vec3(.48,.53,.58),schnee);
