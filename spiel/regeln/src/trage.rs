@@ -254,9 +254,11 @@ impl Welt {
         if (self.zeit * 10.).round() as u64 % 20 == 0 {
             self.tragen_besetzen();
         }
-        let mut alle = std::mem::take(&mut self.tragen);
-        let unterwegs: Vec<(u32, bool, Ort)> = alle.iter().filter(|t| t.da && t.helfer.is_some()).map(|t| (t.id, matches!(t.stufe, Stufe::Tragen(_)), t.ort)).collect();
-        alle.retain_mut(|t| {
+        let unterwegs: Vec<(u32, bool, Ort)> = self.tragen.iter().filter(|t| t.da && t.helfer.is_some()).map(|t| (t.id, matches!(t.stufe, Stufe::Tragen(_)), t.ort)).collect();
+        // The list stays in place meanwhile: each sees whom the others are already fetching.
+        let mut i = 0;
+        while i < self.tragen.len() {
+            let t = &mut self.tragen[i].clone();
             // Two stretchers on one road go one behind the other; who is lifting or setting down comes first.
             let (s, c) = t.blick.sin_cos();
             let wartet = matches!(t.stufe, Stufe::Tragen(_))
@@ -268,10 +270,13 @@ impl Welt {
                     }
                 }
             }
-            wartet || self.trage_schritt(t)
-        });
-        alle.append(&mut self.tragen);
-        self.tragen = alle;
+            if wartet || self.trage_schritt(t) {
+                self.tragen[i] = t.clone();
+                i += 1;
+            } else {
+                self.tragen.remove(i);
+            }
+        }
     }
     fn tragen_besetzen(&mut self) {
         // One that was left lying comes first.
