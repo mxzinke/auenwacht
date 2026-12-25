@@ -19,7 +19,7 @@ void fragment() {
     if (los >= 0.) NORMAL = normalize(NORMAL+(quer*schief.x+cross(quer,NORMAL)*schief.y)*.34);
     vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW,NORMAL);
     float himmel = smoothstep(-.35,.6,r.y);
-    float streif = pow(1.-max(dot(NORMAL,VIEW),0.),2.);
+    float streif = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
     ALBEDO = mix(vec3(.030,.050,.066),vec3(.40,.56,.66),himmel*(.30+.70*streif));
     ALBEDO *= 1.-.84*licht;
     METALLIC = .62*(1.-licht);
