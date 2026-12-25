@@ -22,6 +22,9 @@ struct Hof {
     lampen: Vec<Gd<OmniLight3D>>,
     netze: Vec<Gd<MeshInstance3D>>,
     licht: f32,
+    /// How many of its pieces are on the screen, and of how many.
+    steht: f32,
+    von: usize,
 }
 struct Karren {
     knoten: Gd<Node3D>,
@@ -93,7 +96,8 @@ fn zier(z: Zeug) -> Zier {
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
-fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D) {
+/// Between `folge.0` and `folge.1` it goes up part by part.
+fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32)) {
     for n in teile.iter().filter(|n| !n.index.is_empty()) {
         let i = haufen.iter().position(|h| h.stoff == n.stoff).unwrap_or_else(|| {
             haufen.push(Netz { stoff: n.stoff, ort: vec![], normale: vec![], uv: vec![], farbe: vec![], folge: vec![], index: vec![] });
@@ -105,7 +109,7 @@ fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D) {
         h.normale.extend(n.normale.iter().map(|p| (t.basis * Vector3::new(p[0], p[1], p[2])).normalized().to_array()));
         h.uv.extend(&n.uv);
         h.farbe.extend(&n.farbe);
-        h.folge.extend(n.folge.iter().map(|_| 0.));
+        h.folge.extend(n.folge.iter().map(|f| folge.0 + (folge.1 - folge.0) * f));
         h.index.extend(n.index.iter().map(|i| i + v));
     }
 }
@@ -200,11 +204,18 @@ impl Hoefe {
             }
         }
         let stoffe = &haeuser.stoffe;
-        for h in self.alle.values_mut() {
+        for (id, h) in &mut self.alle {
+            let soll = welt.bau(*id).map_or(0., |b| if b.abriss { h.steht.min(welt.hof_stand(b).0) } else if b.hof_steht == regeln::bauen::ALLES { h.von as f32 } else { welt.hof_stand(b).0 });
+            if soll != h.steht {
+                h.steht += (soll - h.steht).clamp(-1.2 * dt, 0.8 * dt);
+                for m in &mut h.netze {
+                    m.set_instance_shader_parameter("fortschritt", &(h.steht / h.von as f32).to_variant());
+                }
+            }
             if (abend - h.licht).abs() > 0.02 {
                 h.licht = abend;
                 for l in &mut h.lampen {
-                    l.set_visible(abend > 0.03);
+                    l.set_visible(abend > 0.03 && h.steht >= h.von as f32);
                     l.set_param(light_3d::Param::ENERGY, 8.6 * abend);
                 }
                 for m in &mut h.netze {
@@ -222,7 +233,7 @@ impl Hoefe {
             for (i, g) in welt.graeber.iter().enumerate().filter(|g| !g.1.offen) {
                 let t = lage(g.ort, welt.land.y(g.ort) - 0.03 * (i % 3) as f32, welt.bauten[0].dreh + 0.08 * ((i * 7 % 5) as f32 - 2.));
                 let b = self.stueck(Zier::Grabkreuz, i as u64);
-                dazu(&mut n, &b.nah, t);
+                dazu(&mut n, &b.nah, t, (0., 0.));
             }
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(&n, stoffe));
@@ -302,7 +313,8 @@ impl Hoefe {
     /// The yards of houses that are gone go too.
     fn raeume(&mut self, welt: &Welt) {
         self.alle.retain(|id, h| {
-            let bleibt = welt.bau(*id).is_some_and(|b| b.fertig());
+            // A condemned house keeps its yard until somebody has cleared it.
+            let bleibt = welt.bau(*id).is_some_and(|b| b.fertig() || b.abriss && h.steht > 0.);
             if !bleibt {
                 h.knoten.queue_free();
             }
@@ -312,10 +324,11 @@ impl Hoefe {
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
         use std::hash::{Hash, Hasher};
         self.raeume(welt);
+        let anfang = self.alle.is_empty();
         let mut gestapelt = std::mem::take(&mut haeuser.gestapelt);
         let stoffe = &haeuser.stoffe;
-        for b in welt.bauten.iter().filter(|b| b.fertig() && nur.is_none_or(|n| n == b.id)) {
-            let v: Vec<Stueck> = welt.hof(b);
+        for b in welt.bauten.iter().filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
+            let v: Vec<Stueck> = welt.hof_soll(b);
             let mut h = std::hash::DefaultHasher::new();
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
@@ -326,8 +339,12 @@ impl Hoefe {
             {
                 continue;
             }
+            let (soll, von) = welt.hof_stand(b);
+            let von = von.max(1);
+            let mut steht = if anfang || soll >= von as f32 { soll } else { 0. };
             if let Some(h) = self.alle.remove(&b.id) {
                 h.knoten.clone().queue_free();
+                steht = h.steht;
             }
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
@@ -355,16 +372,17 @@ impl Hoefe {
                     Some(r) => self.rest(r, b.saat),
                     None => self.stueck(z, b.saat + i as u64 / 3),
                 };
-                dazu(&mut nah, &bau.nah, t);
-                dazu(&mut fern, &bau.fern, t);
+                let folge = (i as f32 / von as f32, (i + 1) as f32 / von as f32);
+                dazu(&mut nah, &bau.nah, t, folge);
+                dazu(&mut fern, &bau.fern, t, folge);
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
             }
             for (s, t) in reste {
                 let bau = self.rest(s, b.saat);
                 // The yard hangs on the ground at its middle, the house a little above.
                 let t = zurueck * haeuser.alle[&b.id].lage * t;
-                dazu(&mut nah, &bau.nah, t);
-                dazu(&mut fern, &bau.fern, t);
+                dazu(&mut nah, &bau.nah, t, (0.5, 0.95));
+                dazu(&mut fern, &bau.fern, t, (0.5, 0.95));
             }
             if b.art == Art::Fischer {
                 // The boat rocks nowhere, it is tied to the stage.
@@ -378,15 +396,18 @@ impl Hoefe {
                 let (x, z) = orte.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
                 let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
                 t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
-                dazu(&mut nah, &bau.nah, t);
-                dazu(&mut fern, &bau.fern, t);
+                dazu(&mut nah, &bau.nah, t, (0., 0.));
+                dazu(&mut fern, &bau.fern, t, (0., 0.));
             }
             let mut k = Node3D::new_alloc();
             k.set_transform(null);
-            let netze = self.paar(&mut k, &nah, &fern, stoffe);
+            let mut netze = self.paar(&mut k, &nah, &fern, stoffe);
+            for m in &mut netze {
+                m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
+            }
             let lampen = lichter.into_iter().map(|p| crate::formen::lampe(&mut k, p, 7.5, false)).collect();
             self.wurzel.add_child(&k);
-            self.alle.insert(b.id, Hof { knoten: k, stand: neu, spur: abdruck, lampen, netze, licht: -1. });
+            self.alle.insert(b.id, Hof { knoten: k, stand: neu, spur: abdruck, lampen, netze, licht: -1., steht, von });
         }
         haeuser.gestapelt = gestapelt;
     }

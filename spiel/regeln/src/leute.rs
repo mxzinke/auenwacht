@@ -142,6 +142,8 @@ pub enum Wirkung {
     Brocken(u32),
     Setzling(Ort),
     Feld(u32),
+    /// One more thing of this yard stands, or is cleared away.
+    Hof(u32, bool),
     Bauen(u32),
     /// Lays the roof up there.
     Decken(u32),
@@ -856,6 +858,10 @@ impl Welt {
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
+                // Now comes the fence. Older saves think it stands already.
+                if b.fortschritt >= 1. && b.hof_steht == crate::bauen::ALLES {
+                    b.hof_steht = 0;
+                }
                 let weg = b.verbauen();
                 let voll = b.fortschritt >= deckel;
                 let (fertig, art, tuer) = (b.fortschritt >= 1., b.art, b.tuer());
@@ -995,6 +1001,7 @@ impl Welt {
             }
             Wirkung::Flicken(id) => self.geflickt(id),
             Wirkung::Zerlegen(id, ramme) => return self.zerlegt(id, ramme),
+            Wirkung::Hof(id, auf) => self.hof_getan(id, auf),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
                     // Where the hands put it, not under the own feet.
@@ -1752,6 +1759,10 @@ impl Welt {
         if self.flicken(m, p) || self.wrack_plan(m, p) {
             return true;
         }
+        // Before a house goes, its fences and sheds are cleared.
+        if self.bauten.iter().any(|b| b.abriss && b.hof_steht > 0) && self.hof_plan(m, p, None) {
+            return true;
+        }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr());
@@ -1807,7 +1818,7 @@ impl Welt {
                 return true;
             }
         }
-        self.notschlag(m, p) || self.verwaister_stamm(m, p)
+        self.hof_plan(m, p, None) || self.notschlag(m, p) || self.verwaister_stamm(m, p)
     }
     /// A tree that was felled and then left lying: whoever has nothing to do cuts it up.
     fn verwaister_stamm(&self, m: &Mensch, p: &mut Plan) -> bool {
@@ -1839,7 +1850,8 @@ impl Welt {
             return true;
         }
         // Garden work in its season.
-        if self.garten_plan(m, p) {
+        let heim = self.haushalt(m.haushalt).and_then(|h| h.haus);
+        if heim.is_some() && self.hof_plan(m, p, heim) || self.garten_plan(m, p) {
             return true;
         }
         // Workshops that wait for something.

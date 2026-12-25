@@ -41,19 +41,16 @@ const STEIN: usize = 1;
 const HALM: usize = 2;
 const WEISS: usize = 3;
 const FARN: usize = 4;
-const KORN: usize = 5;
-const SCHILF: usize = 6;
-const SEEROSE: usize = 7;
-const KOHL: usize = 8;
-const GELB: usize = 9;
-const JUNGKORN: usize = 10;
-const HOLZ: usize = 11;
-const GRAS: usize = 12;
-const RISPEN: usize = 13;
-const MOHN: usize = 14;
-const FELS: usize = 15;
-const BLOCK: usize = 16;
-const ARTEN: usize = 17;
+const SCHILF: usize = 5;
+const SEEROSE: usize = 6;
+const GELB: usize = 7;
+const HOLZ: usize = 8;
+const GRAS: usize = 9;
+const RISPEN: usize = 10;
+const MOHN: usize = 11;
+const FELS: usize = 12;
+const BLOCK: usize = 13;
+const ARTEN: usize = 14;
 
 fn form(art: usize) -> Netz {
     let mut n = Netz::default();
@@ -109,16 +106,6 @@ fn form(art: usize) -> Netz {
         MOHN => kreuz(&mut n, feld::MOHN, 2, 0.78, 0.70, hell),
         GRAS => kreuz(&mut n, feld::GRAS, 2, 1.05, 0.84, hell),
         RISPEN => kreuz(&mut n, feld::RISPEN, 2, 1.10, 1.08, hell),
-        KORN | JUNGKORN => {
-            let ton = if art == KORN { hell } else { Color::from_rgba(1., 1., 1., 0.) };
-            kreuz(&mut n, feld::AEHREN, 2, 0.96, 1.02, ton);
-            // Heavy ears bow over: seen from above they close the field, where upright stalks are thin lines.
-            // They all lean along the furrow, so the rows stay apart.
-            for (h, seit) in [(0.34, 0.10), (0.20, -0.09)] {
-                let auf = y * 0.52 + z * 0.80 + x * seit;
-                karte(&mut n, feld::AEHREN, y * h + auf * 0.40 - z * 0.22 + x * seit, x * 0.58, auf, y, ton);
-            }
-        }
         SCHILF => kreuz(&mut n, feld::SCHILF, 3, 1.15, 1.45, hell),
         FARN => {
             for i in 0..3 {
@@ -128,40 +115,7 @@ fn form(art: usize) -> Netz {
             }
         }
         SEEROSE => karte(&mut n, feld::SEEROSE, y * 0.027, x * 1.7, z * -1.7, y, hell),
-        _ => {
-            // A cabbage: a firm round head in a wreath of open leaves.
-            for i in 0..9 {
-                let a = i as f32 * 2.4;
-                let d = radial(a);
-                let quer = d.cross(y);
-                let innen = i >= 5;
-                let (weit, hoch, breit) = if innen { (0.17, 0.27, 0.27) } else { (0.36, 0.15, 0.36) };
-                let mut k = 0;
-                for (t, u, h, b) in [(-0.46, 0.10, 0.02, 0.5), (0., 0.72, 0.62, 1.), (0.46, if innen { 0.35 } else { 1.15 }, 1.12, 0.72)] {
-                    for s in [-0.5, 0.5] {
-                        let p = d * weit * u + y * (hoch * h + 0.02) + quer * s * breit * b;
-                        let ton = if innen { 1.18 } else { 0.86 } * (0.74 + 0.4 * (t + 0.46));
-                        k = n.punkt(p, (y + d * 0.5 + quer * s).normalized(), Color::from_rgb(ton, ton, ton), Vector2::new(0.375 + s * b * 0.235, 0.375 - t * 0.25));
-                    }
-                    if t > -0.4 {
-                        n.viereck(k - 3, k - 2, k, k - 1);
-                    }
-                }
-            }
-            let r = 0.155;
-            let mitte = y * 0.165;
-            for i in 0..4 {
-                for j in 0..=8 {
-                    let (w, h) = (j as f32 / 8. * std::f32::consts::TAU, i as f32 / 3. * 1.75);
-                    let d = radial(w) * h.sin() + y * h.cos();
-                    let ton = 0.95 + 0.42 * d.y;
-                    let k = n.punkt(mitte + d * r, d, Color::from_rgb(ton, ton * 1.02, ton * 0.96), Vector2::new(0.375 + d.x * 0.09, 0.40 + d.z * 0.09));
-                    if i > 0 && j > 0 {
-                        n.viereck(k - 10, k - 9, k, k - 1);
-                    }
-                }
-            }
-        }
+        _ => unreachable!(),
     }
     n
 }
@@ -494,7 +448,7 @@ impl Kraut {
     }
     fn bepflanze(&self, land: &Land, f: &Flaeche, feld: &mut Gd<Node3D>, gruppen: &mut Vec<Gruppe>) {
         let (s, c) = f.dreh.sin_cos();
-        if matches!(f.art, Belag::Hof | Belag::Weide | Belag::Markt | Belag::Beet { .. } | Belag::Acker { .. }) {
+        if matches!(f.art, Belag::Hof | Belag::Weide | Belag::Markt | Belag::Beet | Belag::Acker) {
             let mut z = Zufall(0x43f81ef8 + f.ort[0].to_bits() as u64);
             let mut rand: [Vec<Transform3D>; 3] = Default::default();
             let [x, v] = f.mass.map(|m| m * 0.5);
@@ -517,44 +471,18 @@ impl Kraut {
                 pflanze(gruppen, feld, &self.buendel[a], ort(land, f.ort), &rand[j], 70.);
             }
         }
-        let (art, wuchs, schritt) = match f.art {
-            // Until the sowing is done there is nothing but soil.
-            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, if reif { wuchs } else { (wuchs - 0.24) / 0.76 }, 0.36),
-            Belag::Beet { wuchs } => (KOHL, wuchs, 0.58),
-            Belag::Weide => (GRAS, 0.67, 1.24),
-            _ => return,
-        };
-        if wuchs <= 0.01 {
+        if f.art != Belag::Weide {
             return;
         }
         let mut orte = vec![];
         let mut z = Zufall(0xfeba30143172);
         let [x, v] = f.mass.map(|m| m * 0.5 - 0.25);
-        if matches!(f.art, Belag::Weide) {
-            for _ in 0..(x * v * 1.6) as usize {
-                let (a, b) = (z.zwischen(-x, x), z.zwischen(-v, v));
-                let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
-                let k = z.zwischen(0.30, 0.62);
-                orte.push(halm(p, z.zahl() * 6.28, k, k));
-            }
-            pflanze(gruppen, feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
-            return;
+        for _ in 0..(x * v * 1.6) as usize {
+            let (a, b) = (z.zwischen(-x, x), z.zwischen(-v, v));
+            let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
+            let k = z.zwischen(0.30, 0.62);
+            orte.push(halm(p, z.zahl() * 6.28, k, k));
         }
-        // Beds keep clear rows, corn closes to one field.
-        let weit = if art == KOHL { 0.65 } else { 0.47 };
-        let reihen = (x / weit).floor() as i32;
-        for i in -reihen..=reihen {
-            let mut b = -v;
-            while b < v {
-                let a = i as f32 * weit + if art == KOHL { z.zwischen(-0.04, 0.04) } else { z.zwischen(-0.12, 0.12) };
-                let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
-                let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
-                // Corn stands along the furrows, so the rows also read from above.
-                let dreht = if art == KOHL { z.zahl() * std::f32::consts::TAU } else { f.dreh + z.zwischen(-0.24, 0.24) };
-                orte.push(halm(p, dreht, if art == KOHL { k } else { 1. }, k));
-                b += schritt * z.zwischen(0.82, 1.18);
-            }
-        }
-        pflanze(gruppen, feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
+        pflanze(gruppen, feld, &self.buendel[GRAS], ort(land, f.ort), &orte, 114.);
     }
 }

@@ -3,9 +3,11 @@ use godot::classes::{Camera3D, Shader, ShaderMaterial, Texture2D};
 use godot::prelude::*;
 use regeln::Welt;
 
+mod beet;
 mod boden;
 mod form;
 mod kraut;
+mod korn;
 mod licht;
 mod luft;
 mod netz;
@@ -21,8 +23,8 @@ pub use wald::holzdicke;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {
     Hof,
-    Acker { wuchs: f32, reif: bool },
-    Beet { wuchs: f32 },
+    Acker,
+    Beet,
     Weide,
     Markt,
     Bruch,
@@ -49,6 +51,8 @@ pub struct Landschaft {
     boden: boden::Boden,
     wald: wald::Wald,
     kraut: kraut::Kraut,
+    korn: korn::Korn,
+    beete: beet::Beete,
     flaechen: Vec<Flaeche>,
     stege: Vec<Flaeche>,
     neu: bool,
@@ -66,7 +70,9 @@ impl Landschaft {
         let mut boden = boden::Boden::neu(&mut gruppe("Boden"), welt);
         let wald = wald::Wald::neu(&mut gruppe("Wald"), welt);
         let kraut = kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden);
-        Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
+        let korn = korn::Korn::neu(eltern, &boden);
+        let beete = beet::Beete::neu(eltern, &boden);
+        Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, korn, beete, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
         let p = profil::teil("Land ebnen");
@@ -101,6 +107,8 @@ impl Landschaft {
         let p = profil::teil("Land Felder");
         self.kraut.weiter(&welt.land);
         self.kraut.frost(welt.eis.dick);
+        self.korn.zeige(welt, ebnen.as_ref(), dt);
+        self.beete.zeige(welt, ebnen.as_ref(), dt);
         drop(p);
         let p = profil::teil("Land Wald");
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
