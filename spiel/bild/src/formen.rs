@@ -288,6 +288,9 @@ impl Stoffe {
             assert_eq!(lagen.create_from_images(&bilder), godot::global::Error::OK, "{feld}");
             haus.set_shader_parameter(feld, &lagen.to_variant());
         }
+        for bild in ["gestein", "gesteinshang"] {
+            haus.set_shader_parameter(bild, &load::<Texture2D>(&format!("res://natur/{bild}.png")).to_variant());
+        }
         let mut glas = ShaderMaterial::new_gd();
         glas.set_shader(&load::<Shader>("res://shader/glas.gdshader"));
         let mut schein = ShaderMaterial::new_gd();

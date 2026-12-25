@@ -74,6 +74,7 @@ pub(crate) fn stempel(welt: &Welt) -> u64 {
         (welt.saat, welt.offen).hash(h);
         welt.bauten.iter().for_each(|b| (b.id, b.fertig()).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
+        crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);
     })
 }
 /// The latest answer, and whether it still holds.

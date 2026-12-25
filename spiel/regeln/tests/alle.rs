@@ -25,6 +25,7 @@ mod springt;
 mod stille;
 mod strasse;
 mod vorfall;
+mod werkbank;
 mod werkplaetze;
 mod winter;
 mod wochenmarkt;

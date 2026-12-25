@@ -98,7 +98,7 @@ fn kohl() -> Netz {
 /// The same from afar: the wreath as a dish, the head as a cap.
 fn kohl_fern() -> Netz {
     let mut n = Netz::default();
-    huegel(&mut n, 6);
+    huegel(&mut n, 5);
     let uv = Vector2::new(0.332, 0.345);
     let mitte = n.punkt(Vector3::UP * 0.05, Vector3::UP, Color::from_rgb(0.45, 0.45, 0.45), uv);
     let kappe = n.punkt(Vector3::UP * 0.32, Vector3::UP, Color::from_rgb(1.12, 1.14, 1.08), uv);

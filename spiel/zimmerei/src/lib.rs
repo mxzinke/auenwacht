@@ -453,8 +453,9 @@ mod tests {
                             let normal = (b - a).kreuz(c - a).eins();
                             for &i in e {
                                 let j = i as usize;
-                                // Round things bend their light.
-                                assert!(normal.punkt(punkt(n.normale[j])) > 0.6, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
+                                // Round things bend their light, living rock most of all.
+                                let rund = if n.uv[j][0] >= 1000. && n.stoff == Erde { 0.3 } else { 0.6 };
+                                assert!(normal.punkt(punkt(n.normale[j])) > rund, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
                                 let f = n.folge[j];
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);

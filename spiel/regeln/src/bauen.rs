@@ -269,6 +269,8 @@ pub enum Lage {
     Voll,
     Genug,
     KeinBaum,
+    /// The vein below is worked out.
+    Leer,
     /// Trees still stand on the plot.
     Roden,
     /// Corn grows by itself.
@@ -1421,7 +1423,8 @@ impl Welt {
             return if b.art == Wohnhaus && self.haushalte.iter().any(|h| h.haus == Some(id)) { Lage::Bewohnt } else { Lage::Ruht };
         }
         if b.betrieb == Betrieb::Steht {
-            return Lage::Steht;
+            // Not everything that stands still was told to.
+            return if b.art == Stollen && self.ader_bei(b.ort).is_none() { Lage::Leer } else { Lage::Steht };
         }
         if self.tag() < b.kalt_bis || self.haende(id) == 0 {
             return Lage::KeineHand;
@@ -1454,7 +1457,8 @@ impl Welt {
                 if genug(aus[0].0) {
                     return Some(Lage::Genug);
                 }
-                if b.frei() < aus[0].1 {
+                // What goes in makes room for what comes out.
+                if b.frei() + ein.iter().map(|p| p.1.min(b.lager[p.0])).sum::<u16>() < aus[0].1 {
                     return Some(Lage::Voll);
                 }
                 ein.iter().find(|(w, n)| b.lager[*w] < *n && self.quelle(b.ort, *w, 1, Some(b.id)).is_none()).map(|p| Lage::Fehlt(p.0))
