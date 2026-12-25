@@ -524,12 +524,19 @@ impl Welt {
             preis.iter().for_each(|&(w, n)| z.preis[w] += n);
             muehe += m;
         }
-        z.tage = Self::bautage(muehe, z.preis.summe());
+        z.tage = self.bautage(muehe, &z.preis);
         z
     }
-    /// Days for a handful of builders who also have other things to do.
-    fn bautage(muehe: f32, lasten: u16) -> f32 {
-        (muehe / 2.6 + lasten as f32 * 9.) / (0.42 * TAG)
+    /// Days for a handful of builders who also have other things to do. Whatever is not in store yet
+    /// has to be felled and broken first, some three a day for each pair of hands.
+    fn bautage(&self, muehe: f32, preis: &Vorrat) -> f32 {
+        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.42 * TAG);
+        let nachschub = |w: Ware, art: Art| {
+            let fehlt = (preis[w] as f32 - self.bestand(w) as f32).max(0.);
+            let haende: usize = self.bauten.iter().filter(|b| b.art == art).map(|b| self.haende(b.id)).sum();
+            fehlt / (3. * haende.max(2) as f32)
+        };
+        bau.max(nachschub(Ware::Stamm, Holzfaeller)).max(nachschub(Ware::Stein, Steinbruch))
     }
     pub fn neue_stufe(&self) -> u8 {
         self.wehrziel.min(1)
@@ -955,7 +962,8 @@ impl Welt {
             p.iter().for_each(|&(w, n)| v[w] += n);
             muehe += m;
         }
-        (v.summe() > 0).then(|| (ziel, v, Self::bautage(muehe, v.summe())))
+        let tage = self.bautage(muehe, &v);
+        (v.summe() > 0).then_some((ziel, v, tage))
     }
     pub(crate) fn ausbauen(&mut self) -> Result<(), Nein> {
         self.wehrziel = self.ausbau().ok_or(Nein::Gesperrt)?.0;

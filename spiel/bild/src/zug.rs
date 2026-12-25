@@ -32,6 +32,8 @@ pub struct Entwurf {
     /// The ring the steward has drawn: worked out aside, so that nobody waits for it.
     rechnet: Option<Receiver<Option<Vec<Ort>>>>,
     vorschlag: Option<Vec<Ort>>,
+    /// He shows it by himself as soon as it is ready, once, unless the player has begun his own.
+    zeigt: bool,
 }
 /// What pointer and bar say about it.
 #[derive(Clone, PartialEq, Hash, Default)]
@@ -55,6 +57,7 @@ impl Entwurf {
             aus.abbild = Some((w.clone(), Instant::now()));
             std::thread::spawn(move || hin.send(w.ring_vorschlag()));
             aus.rechnet = Some(her);
+            aus.zeigt = true;
         }
         aus
     }
@@ -69,6 +72,15 @@ impl Entwurf {
         let Some(p) = self.vorschlag().cloned() else { return false };
         (self.punkte, self.zu, self.bereit, self.greift) = (p, true, true, None);
         true
+    }
+    /// True in the one moment when the steward unrolls his drawing.
+    pub fn entrollt(&mut self) -> bool {
+        self.zeigt &= self.punkte.is_empty();
+        if self.zeigt && self.schlage_vor() {
+            self.zeigt = false;
+            return true;
+        }
+        false
     }
     /// The corner under the mouse, or a fresh one in the middle of a side.
     fn ecke(&self, o: Ort) -> Option<usize> {

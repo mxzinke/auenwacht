@@ -546,7 +546,7 @@ impl Werk {
             }
             z.add_child(&p);
         }
-        z.add_child(&self.bild(bild("lage", "wartet"), 28., "Tage, bis es steht"));
+        z.add_child(&self.bild(bild("lage", "wartet"), 28., "So viele Tage, bis alles steht. Es wächst Stück für Stück, wie das Holz kommt."));
         z.add_child(&self.text(&format!("{} {}", s.tage, if s.tage == 1 { "Tag" } else { "Tage" }), 19, hell));
     }
     fn regler(&self, wert: f32, was: fn(f32) -> Wunsch) -> Gd<HSlider> {
@@ -764,6 +764,8 @@ pub struct Tafel {
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
     pub vogt_sagt: Option<(String, f32)>,
+    /// The trade he is just introducing: the picture beside his words shows the same.
+    pub neu: Option<Art>,
     /// The advice of the last look.
     faden: String,
     /// A short word beside the mouse, and how long it stays.
@@ -902,6 +904,7 @@ impl Tafel {
             schwebe,
             schwebend: vec![],
             vogt_sagt: None,
+            neu: None,
             faden: String::new(),
             ruf: None,
             rolle: None,
@@ -1542,7 +1545,11 @@ impl Tafel {
         self.zettel.drain(..zuviel);
         let zettel = self.zettel.clone();
         self.vogt_sagt.take_if(|v| v.1 <= 0.);
-        let faden = rat::rat(welt);
+        let mut faden = rat::rat(welt);
+        self.neu.take_if(|a| self.vogt_sagt.as_ref().is_none_or(|v| v.0 != texte::vogt(*a)) || welt.bauten.iter().any(|b| b.art == *a));
+        if let Some(a) = self.neu {
+            faden = rat::neubau(a, false);
+        }
         // What he was just saying about the next step moves on with the step.
         if let Some(v) = self.vogt_sagt.as_mut().filter(|v| v.0 == self.faden) {
             v.0.clone_from(&faden.text);
@@ -2239,8 +2246,15 @@ impl Werk {
                 Some(h) => r.add_child(&self.haushalt(welt, h)),
                 None => {
                     let mut z = self.zeile(7);
-                    z.add_child(&self.bild(bild("grund", "dach"), 30., "Neue Leute kommen am Morgen, wenn es im Dorf satt und warm ist"));
-                    z.add_child(&self.text("Noch leer", 18, false));
+                    use regeln::welt::Grund;
+                    let (b, wort, was) = match welt.zuzug_scheut() {
+                        Some(Grund::Hunger) => ("hunger", "Zu wenig Essen".to_string(), "Solange die Vorräte knapp sind, will hier keiner einziehen"),
+                        Some(Grund::Groll) => ("groll", "Zu viel Ärger".to_string(), "Wer vorbeikommt, sieht die Gesichter und geht weiter"),
+                        Some(_) => ("dach", "Gleich".to_string(), "Die Familie aus der Halle packt schon"),
+                        None => ("dach", texte::ankunft(welt), "Dann kommt eine Familie und sucht genau so ein Haus"),
+                    };
+                    z.add_child(&self.bild(bild("grund", b), 30., was));
+                    z.add_child(&self.zahl(&wort, 18, false, was));
                     r.add_child(&z);
                 }
             }

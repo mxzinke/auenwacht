@@ -164,7 +164,9 @@ impl Welt {
         if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
             self.geschichte.winter_ohne_not = true;
         }
-        if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
+        // A farm without a field is a dead end: what leans on the house just finished is asked for the same evening.
+        let anbau = REIHE.get(self.offen + 1).is_some_and(|a| a.plan().an.contains(&REIHE[self.offen]));
+        if (7..19).contains(&h) || (19..22).contains(&h) && (self.rang == Rang::Weiler || anbau) {
             self.wehr_einfuehren();
             self.naechstes_gewerk();
         }

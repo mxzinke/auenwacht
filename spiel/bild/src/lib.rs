@@ -854,7 +854,8 @@ impl Spiel {
     }
     fn raten(&mut self) {
         let r = rat::rat(&self.welt);
-        self.auftrag = r.art;
+        // Only the first of its kind is news; the third house is not.
+        self.auftrag = r.art.filter(|a| self.welt.bauten.iter().all(|b| b.art != *a));
         if let Some(t) = &mut self.teile {
             t.tafel.vogt_sagt = Some((r.text, 45.));
             t.tafel.sofort();
@@ -1345,6 +1346,7 @@ impl Spiel {
                     self.auftrag = Some(a);
                     if self.vogt {
                         t.tafel.vogt_sagt = Some((texte::vogt(a).into(), 45.));
+                        t.tafel.neu = Some(a);
                     }
                 }
                 Was::Vorfall(was, _) => {
@@ -1554,6 +1556,10 @@ impl Spiel {
             _ => tafel::Hand::Leer,
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
+        if self.modus == Modus::Zug && self.entwurf.entrollt() {
+            self.klick("leaf");
+            self.ring_ins_bild(&mut t.kamera);
+        }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
         t.tafel.zugleiste(leiste.as_ref());
         if name == self.zeiger {
@@ -1946,15 +1952,19 @@ impl Spiel {
     }
     /// All of it comes into the picture, seen from where one stands.
     fn blick_auf_ring(&mut self) {
+        if let Some(mut t) = self.teile.take() {
+            self.ring_ins_bild(&mut t.kamera);
+            self.teile = Some(t);
+        }
+    }
+    fn ring_ins_bild(&self, k: &mut kamera::Kamera) {
         let p = &self.entwurf.punkte;
         let n = p.len().max(1) as f32;
         let m = p.iter().fold([0f32; 2], |s, p| [s[0] + p[0] / n, s[1] + p[1] / n]);
         let weit = p.iter().map(|p| abstand(*p, m)).fold(0f32, f32::max);
-        if let Some(t) = &mut self.teile {
-            t.kamera.springe(m[0], m[1]);
-            t.kamera.soll.weit = t.kamera.soll.weit.max(weit * 1.7).min(130.);
-            t.kamera.soll.neig = t.kamera.soll.neig.max(0.85);
-        }
+        k.springe(m[0], m[1]);
+        k.soll.weit = k.soll.weit.max(weit * 2.7).min(120.);
+        k.soll.neig = k.soll.neig.max(0.85);
     }
     /// What is only staked out goes at once; a wall that stands wants a second click.
     fn mauer_weg(&mut self) -> &'static str {

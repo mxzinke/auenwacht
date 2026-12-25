@@ -97,6 +97,8 @@ pub struct Meldung {
 pub enum Was {
     Fertig(Art),
     Zuzug(String, u32),
+    /// Out of the hall into a house of their own.
+    Umzug(String),
     Wegzug(String),
     Koffer(String),
     Krank(String),
@@ -1141,10 +1143,7 @@ impl Welt {
                 self.verderben();
                 self.felder_wachsen();
             }
-            5 => {
-                self.zuzug();
-                self.arbeitspforte();
-            }
+            5 => self.arbeitspforte(),
             11 | 17 => self.arbeitspforte(),
             // Before the ranks are judged.
             16 => {
@@ -1154,6 +1153,8 @@ impl Welt {
             20 => self.abendessen(),
             _ => {}
         }
+        // By daylight, so that one sees them come.
+        self.zuzug(h);
         self.wuensche_stunde(h);
         self.markt_stunde(h);
         self.gefahr_stunde();
