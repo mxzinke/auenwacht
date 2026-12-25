@@ -135,7 +135,7 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 35.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 45.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![
                 b("leute", leute, 60.),
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),

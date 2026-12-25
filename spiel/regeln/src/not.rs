@@ -682,12 +682,12 @@ impl Welt {
     }
     fn platz_fuer_zuzug(&self) -> usize {
         // The crowd comes along with the traders. One family finds its way on any day,
-        // and to a small village word gets out by the hour.
+        // to a small village one in the morning and one in the afternoon.
         let klein = self.klein();
         if self.zuzug_scheut().is_some() {
             return 0;
         }
-        if !self.markttag() && !klein {
+        if !self.markttag() {
             return self.leere_haeuser().min(1);
         }
         let froh = self.frohe();
