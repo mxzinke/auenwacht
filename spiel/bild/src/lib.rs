@@ -3318,7 +3318,7 @@ impl Spiel {
                 aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
             }
             // Where nobody stands at a bench there is nothing to wait for.
-            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre )) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
+            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Herberge)) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
             // A grip of the trade itself, not of an errand, and at the mine where one sees it.
             let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
             let arbeitet = |m: &regeln::leute::Mensch| {

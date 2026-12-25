@@ -8,6 +8,7 @@ mod dachdecker;
 mod dorf;
 mod fachwerk;
 mod fest;
+pub mod gasthof;
 mod gewerbe;
 mod haus;
 mod hof;
@@ -61,6 +62,7 @@ pub enum Stoff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Art {
+    Gaestehaus,
     Glockenturm,
     Brunnenhaus,
     Marktkreuz,
@@ -98,7 +100,8 @@ pub enum Art {
     Burg,
 }
 impl Art {
-    pub const ALLE: [Art; 35] = [
+    pub const ALLE: [Art; 36] = [
+        Gaestehaus,
         Glockenturm,
         Brunnenhaus,
         Marktkreuz,
@@ -194,6 +197,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
+        Gaestehaus => gasthof::MASS.into(),
         Glockenturm => (4.6f32, 4.6f32),
         Brunnenhaus => (5.2f32, 5.2f32),
         Marktkreuz => (3.4f32, 3.4f32),
@@ -244,6 +248,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller | Vorposten => wehr::baue(w, bau, art),
             Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),

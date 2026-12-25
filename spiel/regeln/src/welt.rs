@@ -133,6 +133,8 @@ pub enum Was {
     Gehalten(String),
     Gebrochen(String),
     Rang(Rang),
+    /// The first guest has paid for his bed.
+    Zeche(String, i32),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -295,6 +297,8 @@ pub struct Welt {
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
+    #[serde(default)]
+    pub herberge: crate::gasthaus::Herberge,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
@@ -756,6 +760,7 @@ impl Welt {
             bruecken: vec![],
             hauptweg: Default::default(),
             baenke: None,
+            herberge: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -1165,6 +1170,8 @@ impl Welt {
             Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp()) || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
+            // The guests' supper.
+            Gaestehaus => !crate::gasthaus::SPEISE.contains(&w),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),
                 _ => true,
@@ -1505,6 +1512,7 @@ impl Welt {
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
         self.kirche_stunde(h);
+        self.gasthaus_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

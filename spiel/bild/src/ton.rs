@@ -178,6 +178,7 @@ impl Ton {
                 Art::Stollen if laeuft => &[("ore", 0.35)],
                 Art::Weide => &[("sheep", 0.3), ("flockBell", 0.25)],
                 Art::Ochsenstall => &[("cow", 0.25)],
+                Art::Gaestehaus if !welt.herberge.zimmer.is_empty() && (17. ..21.5).contains(&h) => &[("mugs", 0.25), ("babble", 0.2)],
                 Art::Taverne if (17. ..23.2).contains(&h) => &[("taproom", 0.5), ("mugs", 0.45), ("babble", 0.4)],
                 _ => continue,
             };

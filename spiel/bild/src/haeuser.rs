@@ -13,7 +13,9 @@ const FERN: f32 = 88.;
 pub struct Haus {
     pub knoten: Gd<Node3D>,
     /// Made when somebody first goes through it.
-    pub tuer: Option<crate::tuer::Tuer>,
+    pub tueren: HashMap<u8, crate::tuer::Tuer>,
+    /// The boots before the chambers of the guest house, and the light in their doors.
+    pub stiefel: Vec<[Gd<MeshInstance3D>; 2]>,
     teile: Vec<Gd<MeshInstance3D>>,
     schnee: Option<Gd<MeshInstance3D>>,
     /// The snow of the eaves is still to come.
@@ -313,6 +315,7 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Tor => Z::Tor,
         Art::Eckturm => Z::Eckturm,
         Art::Brunnenhaus => Z::Brunnenhaus,
+        Art::Gaestehaus => Z::Gaestehaus,
         Art::Glockenturm => Z::Glockenturm,
         Art::Marktkreuz => Z::Marktkreuz,
         Art::Stadtkirche | Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
@@ -359,7 +362,7 @@ impl Haeuser {
             b.dach = Some(regeln::bauen::Dach { fuss: [u.x, u.z], blick: [o.x, o.z], hoch: u.distance_to(o), wege, von: d.von, bis: d.bis });
         }
     }
-    pub fn tueren(&mut self, offen: &std::collections::HashSet<u32>, dt: f32) {
+    pub fn tueren(&mut self, offen: &std::collections::HashSet<(u32, u8)>, dt: f32) {
         crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
     }
     /// Height of the roof over a place, 0 where the sky is free.
@@ -683,7 +686,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, tuer: None, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, geruest, kran, auf: 0., wunde: 0. },
+                    Haus { knoten: k, tueren: HashMap::new(), stiefel: vec![], teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, geruest, kran, auf: 0., wunde: 0. },
                 );
             }
             if let Some(saum) = self.alle.get(&b.id).filter(|h| h.saum_offen).and_then(|h| self.saum(&h.plan)) {
@@ -745,7 +748,7 @@ impl Haeuser {
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne | Art::Marktplatz | Art::Stadtkirche => true,
+                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => welt.haende(b.id) > 0,
             };
@@ -755,12 +758,17 @@ impl Haeuser {
             let wach = match b.art {
                 Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => 1.,
                 Art::Mauer | Art::Eckturm => 0.8,
+                // A lamp for whoever comes late.
+                Art::Gaestehaus => 0.6,
                 // The light at the altar never goes out.
                 Art::Stadtkirche => 0.55,
                 Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
                 _ => 0.16,
             };
             let licht = if bewohnt && (b.fertig() || b.nutzt()) { abend * (1. - ruhe * (1. - wach)) } else { 0. };
+            if b.art == Art::Gaestehaus {
+                crate::tuer::stiefel(welt, h, &self.stoffe);
+            }
             if (licht - h.licht).abs() > 0.02 || (licht == 0. && h.licht != 0.) {
                 neu |= licht > 0. || h.licht > 0.;
                 h.licht = licht;

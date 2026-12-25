@@ -60,6 +60,9 @@ pub struct Haendler {
     /// He has slept in the guest chamber and trades until noon.
     #[serde(default)]
     pub geschlafen: bool,
+    /// In the guest house: rested, he trades until the evening.
+    #[serde(default)]
+    pub ausgeruht: bool,
     /// Thalers that have gone from hand to hand with him on this visit.
     #[serde(default)]
     pub umsatz: i32,
@@ -559,7 +562,7 @@ impl Welt {
             wagen[Kohl] += self.leihmenge();
         }
         let burg = self.bauten[0].ort;
-        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, umsatz: 0, auftrag, gesehen: false });
+        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, ausgeruht: false, umsatz: 0, auftrag, gesehen: false });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
@@ -576,7 +579,7 @@ impl Welt {
             return p;
         };
         let bis = if self.haendler[i].geschlafen {
-            12.
+            crate::gasthaus::haendlertag(self.haendler[i].ausgeruht)
         } else if self.jahrmarkt() {
             21.5
         } else {
@@ -590,6 +593,14 @@ impl Welt {
                 self.melde(Was::HaendlerWeg(n), m.ort);
                 // The stall comes down before the ox pulls.
                 p.push_back(Tun::Tu(Haltung::Heben, 8., Wirkung::Nichts));
+                return p;
+            }
+            if !self.haendler[i].geschlafen
+                && let Some(mut p) = self.nachtquartier(m, None)
+            {
+                let x = &mut self.haendler[i];
+                (x.geschlafen, x.ausgeruht) = (true, true);
+                p.extend([Tun::Geh(x.platz), Tun::Schau(x.blick), Tun::Tu(Haltung::Stehen, 1., Wirkung::Karre(crate::leute::Fuhre::Ochse))]);
                 return p;
             }
             // With a bed at the tavern he stays, and so does his wagon.

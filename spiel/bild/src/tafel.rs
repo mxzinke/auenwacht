@@ -1813,6 +1813,7 @@ impl Tafel {
                 }
                 welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
                 (welt.vorhaben().len(), welt.rang as u8).hash(h);
+                b.art.eq(&Art::Gaestehaus).then(|| (welt.herberge.naechte, welt.herberge.zimmer.iter().map(|z| (z.mensch, z.satt)).collect::<Vec<_>>())).hash(h);
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
@@ -2714,6 +2715,9 @@ impl Werk {
         if b.art == Art::Burg {
             self.vorhaben(welt, &mut t);
         }
+        if b.art == Art::Gaestehaus && b.fertig() {
+            self.kammern(welt, &mut t);
+        }
         if b.art == Art::Taverne {
             if let Some(g) = welt.gehoertes() {
                 t.add_child(&self.klatsch(welt, g, s.modus));
@@ -3244,6 +3248,36 @@ impl Werk {
         r.add_child(&t);
         Some(r)
     }
+    /// Four chambers and who sleeps there, what the nights have brought, and what is in the pot.
+    fn kammern(&self, welt: &Welt, t: &mut Gd<VBoxContainer>) {
+        let mut z = self.zeile(9);
+        for k in 0..4 {
+            let gast = welt.herberge.zimmer.iter().find(|x| x.kammer == k).and_then(|x| welt.wer(x.mensch));
+            match gast {
+                Some(m) => {
+                    let mut v = self.stapel(2);
+                    v.add_child(&self.medaillon(gesicht(m), 52., false, &m.name, Wunsch::Wahl(Wahl::Mensch(m.id))));
+                    let mut l = self.zeile(2);
+                    l.add_child(&self.bild(bild("ware", "taler"), 18., "So viel zahlt der Gast in der Früh"));
+                    l.add_child(&self.zahl(&welt.zeche(m).to_string(), 16, false, "So viel zahlt der Gast in der Früh"));
+                    v.add_child(&l);
+                    z.add_child(&v);
+                }
+                None => {
+                    let mut p = self.bild(bild("bau", "gaestekammer"), 46., "Eine Kammer ist frei");
+                    p.set_modulate(Color::from_rgba(0.4, 0.38, 0.36, 0.4));
+                    z.add_child(&p);
+                }
+            }
+        }
+        t.add_child(&z);
+        let h = &welt.herberge;
+        let mut z = self.zeile(9);
+        z.add_child(&self.bild(bild("ware", "taler"), 28., "Das hat das Haus bisher eingebracht"));
+        z.add_child(&self.zahl(&format!("+{}", h.verdient), 21, false, "Das hat das Haus bisher eingebracht"));
+        z.add_child(&self.zahl(&format!("{} {}", h.naechte, if h.naechte == 1 { "Nacht" } else { "Nächte" }), 17, false, "So oft hat hier jemand geschlafen"));
+        t.add_child(&z);
+    }
     /// Where the thalers can go: what is being built, and at most two offers with price and effect as signs.
     fn vorhaben(&self, welt: &Welt, t: &mut Gd<VBoxContainer>) {
         use regeln::vorhaben::Vorhaben as V;
@@ -3279,6 +3313,7 @@ impl Werk {
                         Art::Brunnenhaus => &[("ware", "brot", "Brot schneller fertig"), ("ware", "bier", "Bier schneller fertig"), ("grund", "krank", "Seltener krank")],
                         Art::Stadtkirche => &[("grund", "dank", "Die Leute gehen gerader"), ("gesicht", "fremd_pilger", "Pilger kommen und lassen etwas da"), ("grund", "sicher", "Zuflucht für die Kinder"), ("rang", "reichsstadt", "Ohne Kirche keine Reichsstadt")],
                         Art::Glockenturm => &[("knopf", "markt", "Händler nehmen 2 Fuhren mehr, ehe der Preis fällt"), ("ware", "taler", "Am Markttag bleibt mehr hängen")],
+                        Art::Gaestehaus => &[("ware", "taler", "Jeder Gast zahlt sein Bett, mit Abendbrot mehr"), ("knopf", "markt", "Händler handeln einen zweiten Tag"), ("knopf", "klatsch", "Gäste bringen Neuigkeiten")],
                         _ => &[("knopf", "markt", "Ein zweiter Jahrmarkt im Frühling"), ("grund", "fest", "Mit Fest am Abend")],
                     },
                 ),

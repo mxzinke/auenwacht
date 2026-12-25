@@ -13,6 +13,7 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | zeit | Gemaltes Zifferblatt und Jahreszeiten, gezeichneter Zeiger mit Drehpunkt bei (128, 128). |
 | rang | Fünf gemalte und einzeln maskierte Wappen mit Eichenblatt, Ähren, Haus, Waage und Burg. |
 | Stadtkirche | Eigene Zeichnungen: `bau/stadtkirche`, `bau/kirche_*` für die sechs Teile, `ware/glas` und das Wappen mit dem Adler `rang/reichsstadt`. |
+| Gästehaus | bau/gaestehaus: Bild des eigenen Modells mit zimmerei/schau/zeichen.py. |
 | zeiger | Gemalte Handschuhe und Werkzeuge mit zusätzlicher Kontur, dazu ein gezeichnetes Verbotszeichen. Die Größen stehen als _32 und _64 im Namen. |
 | Straßen | bau/kiesweg, bau/pflaster, bau/hauptstrasse, grund/strasse: das Wegbild mit den eigenen Bodenbildern aus natur/ belegt. grund/matsch, knopf/schuh, knopf/karre: per Skript gezeichnet. |
 | Eiszapfen | grund/eiszapfen: per Skript gemalt (werkzeug/eiszapfen.py). |

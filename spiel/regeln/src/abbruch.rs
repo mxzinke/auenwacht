@@ -91,6 +91,7 @@ impl Welt {
         Ok(())
     }
     fn abbruch_beginnt(&mut self, id: u32) {
+        self.herberge_raeumen(id);
         let alle = self.mit_anbauten(id);
         let haushalte = self.haushalte.iter_mut().filter(|h| h.haus == Some(id));
         let haushalte = haushalte.map(|h| (h.haus = None, h.id).1).collect();

@@ -158,7 +158,7 @@ mod tests {
                 let bau = baue(art, saat);
                 assert_eq!(
                     bau.dachdecker.is_some(),
-                    matches!(art, Wohnhaus | Gaestekammer | Forsthuette | Uferhaus | Taverne | Handwerkerhaus | Bauernhof | Berghuette),
+                    matches!(art, Wohnhaus | Gaestehaus | Gaestekammer | Forsthuette | Uferhaus | Taverne | Handwerkerhaus | Bauernhof | Berghuette),
                     "{art:?} {saat}"
                 );
                 let Some(d) = bau.dachdecker else { continue };

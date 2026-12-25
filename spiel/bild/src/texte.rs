@@ -55,6 +55,7 @@ pub fn wozu(a: Art) -> &'static str {
         Stadtburg => "Damit die Nachbarn etwas zum Reden haben.",
         Brunnenhaus => "Gutes Wasser. Brot und Bier werden schneller fertig, und wer schwach ist, wird seltener krank.",
         Glockenturm => "Die hört man drei Täler weit. Händler nehmen mehr ab, ehe der Preis fällt.",
+        Gaestehaus => "Vier Kammern für Fremde. Sie zahlen, erzählen und handeln einen Tag länger.",
         Marktkreuz => "Zweimal im Jahr Jahrmarkt, mit Brief und Siegel.",
         Stadtkirche => "Ein Jahr Arbeit, eher zwei. Bezahlt wird Stück für Stück.",
     }
@@ -136,6 +137,7 @@ pub fn vogt(a: Art) -> &'static str {
         Stollen => "Unter dem Berg liegt Erz. Einer muss runter. Ich hab Rücken.",
         Brunnenhaus => "Baut dem Wasser ein Haus! Ich bin schon dreimal hineingefallen. Zweimal im Dunkeln.",
         Glockenturm => "Einer will eine Glocke. Er sagt, sonst verschläft er noch die eigene Beerdigung.",
+        Gaestehaus => "Letzte Nacht schlief ein Händler in meinem Schrank. Er sagt, das Bett war hart und der Wirt war ich.",
         Marktkreuz => "Ein Marktkreuz, Herrschaft! Zweimal im Jahr Jahrmarkt. Und dreimal im Jahr Kopfweh.",
         Stadtkirche => "Ein Baumeister steht am Tor. Er heißt Lotrecht, geht aber etwas schief. Er will uns eine Kirche bauen, so eine richtige.",
         Burg => "",
@@ -860,6 +862,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
         }
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} {}", if *n == 1 { "Last" } else { "Lasten" })),
+        Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} hat gut geschlafen. +{t} Taler")),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
         Was::Auszug(n) => gut("knopf", "karte", format!("Drei mit Fähnlein ziehen los und stecken {n} ab")),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),

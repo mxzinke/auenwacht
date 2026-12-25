@@ -548,9 +548,9 @@ impl Figur {
             let war = std::mem::replace(&mut self.drin, m.drin);
             let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
-                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick)),
+                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
                 // Who carries a stretcher keeps step with it.
-                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
+                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt, m.hoch > 0.5)),
                 _ => None,
             };
         }
@@ -866,10 +866,10 @@ impl Leute {
         Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
     }
     /// Houses whose door is open just now.
-    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<u32> {
+    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<(u32, u8)> {
         let mut auf = crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()));
         // A stretcher needs it open until the last hand is through.
-        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some(t.haus)));
+        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some((t.haus, 0))));
         auf
     }
     /// Which places of a house are empty, because their tool is in use or on its way.
@@ -973,7 +973,7 @@ impl Leute {
                     Some(Art::Steinbruch) => "steinhauer",
                     Some(Art::Berghuette | Art::Stollen) => "schuerfer",
                     Some(Art::Braukeller) => "brauer",
-                    Some(Art::Taverne) => "wirt",
+                    Some(Art::Taverne | Art::Gaestehaus) => "wirt",
                     Some(Art::Weide) => "schaefer",
                     Some(Art::Forsthuette | Art::Foerster) => "foerster",
                     Some(Art::Karrenschuppen | Art::Ochsenstall) => "fuhrmann",

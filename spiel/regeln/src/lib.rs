@@ -16,6 +16,7 @@ pub mod klein;
 pub mod schritte;
 pub mod szene;
 mod fuhre;
+pub mod gasthaus;
 pub mod gebiet;
 pub mod gefecht;
 pub mod herren;

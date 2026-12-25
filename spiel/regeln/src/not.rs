@@ -884,7 +884,7 @@ impl Welt {
         }
         let froh = self.frohe();
         // Whoever has a good word from the neighbours comes besides.
-        let n = 1 + self.herren.siedler.min(2) as usize + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1);
+        let n = 1 + self.herren.siedler.min(2) as usize + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| matches!(b.art, Gaestekammer | Gaestehaus) && b.fertig()).count().min(1);
         self.leere_haeuser().min(if klein { n } else { 2 * n })
     }
     /// Newcomers arrive together within two metres of the road. Spread the

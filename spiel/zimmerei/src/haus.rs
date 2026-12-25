@@ -369,14 +369,14 @@ pub fn gaube(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V) {
     giebel(w, b, k, r, s, c, Giebel { halb: 0.72, hoch: 1.12, aussen: 0.31, laengs: 1.03, fenster: 0.33 });
 }
 /// Half as wide, so high at the sides, so far out of the width of the house and along its ridge.
-struct Giebel {
-    halb: f32,
-    hoch: f32,
-    aussen: f32,
-    laengs: f32,
-    fenster: f32,
+pub struct Giebel {
+    pub halb: f32,
+    pub hoch: f32,
+    pub aussen: f32,
+    pub laengs: f32,
+    pub fenster: f32,
 }
-fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { halb: a, hoch: h, aussen, laengs, fenster }: Giebel) {
+pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { halb: a, hoch: h, aussen, laengs, fenster }: Giebel) {
     let (u, m) = (w.achse, w.ursprung);
     w.achse = u.kreuz(Y) * (-r);
     w.ursprung = m + u * (r * b * aussen) + u.kreuz(Y) * laengs + Y * (TRAUFE + b * (0.5 - aussen) * k + 0.21);

@@ -55,6 +55,7 @@ pub enum Art {
     Marktkreuz,
     /// The work of a year or two: see `kirche`.
     Stadtkirche,
+    Gaestehaus,
 }
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
@@ -78,6 +79,8 @@ pub enum Weise {
     Fuhre,
     Wache,
     Ausschank,
+    /// Beds for whoever is passing through.
+    Herberge,
 }
 pub struct Plan {
     pub name: &'static str,
@@ -93,7 +96,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 41] = [
+    pub const ALLE: [Art; 42] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -135,6 +138,7 @@ impl Art {
         Glockenturm,
         Marktkreuz,
         Stadtkirche,
+        Gaestehaus,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -179,6 +183,7 @@ impl Art {
             Tor => p("Tor", [4.4, 2.4], &[(Stamm, 2), (Bretter, 2)], 90., 0, W::Keine, &[], 0.),
             Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
             Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 70., 0, W::Keine, &[], 0.),
+            Gaestehaus => p("Gästehaus", [11., 9.], &[(Stein, 10), (Stamm, 8), (Bretter, 16)], 900., 1, W::Herberge, &[], 0.),
             Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 520., 0, W::Keine, &[], 0.),
             Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 900., 0, W::Keine, &[], 0.),
             Marktkreuz => p("Marktkreuz", [3.4, 3.4], &[(Stein, 16), (Eisen, 1), (Tuch, 1)], 480., 0, W::Keine, &[], 0.),
@@ -224,6 +229,7 @@ impl Art {
             Tor => [0., 0., 0.4, 0.],
             Eckturm => [0.8; 4],
             Brunnenhaus => [0.35; 4],
+            Gaestehaus => [0.8, 0.84, 0.89, 1.42],
             Glockenturm => [0.2; 4],
             _ => return None,
         })
@@ -466,6 +472,7 @@ impl Bau {
                 _ => [-1.25, m[1] / 2. + 0.9],
             },
             Handwerkerhaus => [1.93, m[1] / 2. + 1.1],
+            Gaestehaus => [crate::gasthaus::KAMMERN[1], m[1] / 2. + 0.9],
             Bauernhof => [2.49, m[1] / 2. + 1.1],
             Berghuette => [1.68, m[1] / 2. + 2.2],
             // The west door, or the one in the boards that close the nave as long as there is no tower.

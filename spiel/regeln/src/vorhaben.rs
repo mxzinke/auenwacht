@@ -25,7 +25,7 @@ pub enum Vorhaben {
 }
 impl Art {
     /// In the order in which they come to somebody's mind.
-    pub const VORHABEN: [Art; 3] = [Brunnenhaus, Glockenturm, Marktkreuz];
+    pub const VORHABEN: [Art; 4] = [Brunnenhaus, Glockenturm, Gaestehaus, Marktkreuz];
     pub fn vorhaben(self) -> bool {
         Self::VORHABEN.contains(&self) || self == Stadtkirche
     }
@@ -34,6 +34,7 @@ impl Art {
         match self {
             Brunnenhaus => 90,
             Glockenturm => 200,
+            Gaestehaus => 240,
             Marktkreuz => 280,
             Stadtkirche => crate::kirche::GRUNDSTEIN,
             _ => 0,
@@ -55,7 +56,7 @@ impl Welt {
         }
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
-        let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 3 };
+        let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 4 };
         let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
         if self.rang >= Rang::Stadt && !da(Stadtkirche) {
@@ -99,11 +100,19 @@ impl Welt {
         for (k, drinnen) in (0..260).map(|k| (k, true)).chain((0..260).map(|k| (k, false))) {
             let (w, r) = (k as f32 * 2.399, 11. + (k as f32).sqrt() * 1.6);
             let o = [m[0] + r * w.sin(), m[1] + r * w.cos()];
-            let dreh = (m[0] - o[0]).atan2(m[1] - o[1]);
+            let mut dreh = (m[0] - o[0]).atan2(m[1] - o[1]);
             if drinnen && self.ring.zu && !self.drinnen(o) {
                 continue;
             }
-            if v.iter().all(|p| abstand(p.0, o) > 12.) && self.pruefe(art, o, dreh).is_ok() {
+            if v.iter().any(|p| abstand(p.0, o) <= 12.) {
+                continue;
+            }
+            // Its stair and gallery want to be seen: no wall and no gable right before them.
+            if art == Gaestehaus {
+                let Some(frei) = [0., 0.8, -0.8, 1.6, -1.6, 3.1].into_iter().map(|d| dreh + d).find(|d| self.pruefe(art, o, *d).is_ok() && self.vorne_frei(o, *d)) else { continue };
+                dreh = frei;
+            }
+            if self.pruefe(art, o, dreh).is_ok() {
                 v.push((o, dreh));
                 if v.len() == 4 {
                     break;
@@ -111,6 +120,12 @@ impl Welt {
             }
         }
         v
+    }
+    fn vorne_frei(&self, o: Ort, dreh: f32) -> bool {
+        (6..=11).all(|r| [-0.35f32, 0., 0.35].iter().all(|w| {
+            let p = [o[0] + r as f32 * (dreh + w).sin(), o[1] + r as f32 * (dreh + w).cos()];
+            self.bauten.iter().all(|b| abstand(b.ort, p) > 30. || !b.drin(p, 0.5))
+        }))
     }
     /// Once an hour by day: somebody has an idea, as soon as the purse is not laughing at it.
     pub(crate) fn vorhaben_stunde(&mut self, h: u32) {
