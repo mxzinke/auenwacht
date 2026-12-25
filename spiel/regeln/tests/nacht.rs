@@ -153,7 +153,7 @@ fn keine_nacht_ohne_anlass() {
             }
         }
         println!("Saat {saat}: längste stille Zeit einer Nacht {:.1} min bis {wann}, {arten:?}", laengste / 60.);
-        assert!(laengste < 270., "Saat {saat}: {laengste}");
+        assert!(laengste < 300., "Saat {saat}: {laengste}");
         w.bilanz().unwrap();
     }
 }

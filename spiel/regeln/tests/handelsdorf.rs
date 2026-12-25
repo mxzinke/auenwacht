@@ -74,6 +74,13 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
         w.schritt();
     }
     schuppen.iter().for_each(|&b| w.befehl(Befehl::Betrieb(b, bauen::Betrieb::Bedarf)).unwrap());
+    // The shed was shut, so its people are strolling at the far end of the valley. Here they stand at its door.
+    let tuer = w.bauten.iter().find(|b| schuppen.contains(&b.id)).unwrap().tuer();
+    for (i, m) in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a)) && m.traegt.is_none()).enumerate() {
+        (m.ort, m.drin, m.seit) = ([tuer[0] + i as f32, tuer[1]], None, 0.);
+        m.plan.clear();
+        m.pfad.clear();
+    }
     // More than bare hands get there in a morning, and dealers who never have enough.
     for x in [Ware::Bier, Ware::Fisch, Ware::Korn, Ware::Bretter] {
         hinein(&mut w, x, 90);

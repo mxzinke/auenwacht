@@ -1506,7 +1506,9 @@ impl Welt {
             return p;
         }
         // Everybody has a while off to go to the market.
-        if self.markttag() && m.fuhre == Fuhre::Hand && m.tagwerk.markt < if self.markt_trocken() { 3 } else { 2 } && (9.2 + (m.id * 5 % 13) as f32 * 0.4..15.6).contains(&h) && self.marktgang(m, &mut p) {
+        // Carters see to the dealers first and buy for themselves in the afternoon.
+        let ab = if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art.weise(), Weise::Fuhre)) { 13. } else { 9.2 };
+        if self.markttag() && m.fuhre == Fuhre::Hand && m.tagwerk.markt < if self.markt_trocken() { 3 } else { 2 } && (ab + (m.id * 5 % 13) as f32 * if ab > 10. { 0.15 } else { 0.4 }..15.6).contains(&h) && self.marktgang(m, &mut p) {
             m.tagwerk.markt += if p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))) { 2 } else { 1 };
             return p;
         }
@@ -1928,7 +1930,7 @@ impl Welt {
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // The dealers leave in the evening, the building site stays.
-        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
+        if self.vorfall_traegt(p) || self.fest_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, true, p) || self.stand_fuellen(p) || self.holzruecken(m, Stamm.last(), p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -2052,7 +2054,7 @@ impl Welt {
     fn ladung(&self, m: &Mensch, ochse: bool, p: &mut Plan) -> bool {
         let last = |w: Ware| if ochse { if matches!(w, Stamm | Stein | Korn) { 8 } else { 6 } } else { w.last() * 4 };
         // On market day to the dealers and back with what was bought, before anything that can wait until tomorrow.
-        if self.markt_plan(last, p) {
+        if self.markt_plan(last, false, p) {
             return true;
         }
         if self.holzruecken(m, last(Stamm), p) {
