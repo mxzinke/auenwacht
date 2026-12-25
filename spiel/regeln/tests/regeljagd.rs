@@ -539,3 +539,39 @@ fn niemand_bleibt_in_der_neuen_mauer_stehen() {
     lauf(&mut w, 8.);
     assert!(!w.bau(haus).unwrap().drin(w.leute[i].ort, -0.3), "{:?}", w.leute[i].ort);
 }
+
+/// Behind this piece of wall everything is built up: its stones are laid down on the other side, not through it.
+#[test]
+fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
+    let mut w = Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen) = (true, 10);
+    w.zeit = 8. * 45.;
+    let m = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]).find(|&[x, y]| (-12..=12).all(|k| (-12..=12).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+    let id = w.stelle_hin(Art::Mauer, m, 0.);
+    let b = w.bau(id).unwrap().clone();
+    let innen = b.tuer();
+    // A house right behind it takes all the room.
+    let hin = [innen[0] - m[0], innen[1] - m[1]];
+    w.stelle_hin(Art::Lager, [m[0] + hin[0] * 3.6, m[1] + hin[1] * 3.6], 0.);
+    w.nach_dem_laden();
+    assert!(!w.karte_frei(innen));
+    let d = w.dorf().find(|m| m.wer == leute::Wer::Mann).unwrap().id;
+    let b = w.bau_mut(id).unwrap();
+    (b.fortschritt, b.stufe) = (0., 1);
+    b.wehr.as_mut().unwrap().steht = Some(0);
+    let p = w.leute.iter_mut().find(|m| m.id == d).unwrap();
+    (p.drin, p.ort, p.arbeit) = (None, [m[0] - hin[0] * 4., m[1] - hin[1] * 4.], None);
+    let lager = w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap();
+    lager.lager[Ware::Stein] += 8;
+    w.buch.rein[Ware::Stein as usize] += 8;
+    let mut trug = 0;
+    for _ in 0..(1. * TAG / SCHRITT) as usize {
+        w.schritt();
+        for p in w.dorf().filter(|p| p.drin.is_none() && p.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Gib(Stelle::Bau(b), ..)) if *b == id))) {
+            trug += 1;
+            let da = (p.ort[0] - m[0]) * hin[0] + (p.ort[1] - m[1]) * hin[1];
+            assert!(da < 0.2 || abstand(p.ort, m) > 2.4, "{} steps through the wall at {:?}", p.name, p.ort);
+        }
+    }
+    assert!(trug > 0, "nobody ever brought a stone");
+}
