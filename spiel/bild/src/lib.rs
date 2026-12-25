@@ -1220,8 +1220,8 @@ impl Spiel {
                     self.blatt = None;
                     if let Some(t) = &mut self.teile {
                         t.kamera.soll.weit = t.kamera.soll.weit.clamp(17., 27.);
-                        t.kamera.suche(&self.welt, o, |p| t.haeuser.dach(&self.welt, p));
                     }
+                    self.suche(o);
                 }
                 Wunsch::Hin(o) => {
                     (self.blatt, self.wahl) = (None, Wahl::Nichts);
@@ -1418,17 +1418,12 @@ impl Spiel {
             Wahl::Gebiet(i) => Some(self.welt.land.gebiete[i].mitte),
             _ => None,
         };
-        if let (Wahl::Mensch(_), Some(o), Some(t)) = (w, ort, &mut self.teile) {
-            // Seen from outside the castle stands in the way as a whole.
-            let b = &self.welt.bauten[0];
-            let tor = abstand(o, b.tuer()) < 7.;
-            if tor {
-                // Not out of the beams of the gate.
+        if let (Wahl::Mensch(_), Some(o)) = (w, ort) {
+            // Not out of the beams of the gate.
+            if let Some(t) = self.teile.as_mut().filter(|_| abstand(o, self.welt.bauten[0].tuer()) < 7.) {
                 t.kamera.soll.weit = t.kamera.soll.weit.max(15.);
             }
-            let burg = Some(b).filter(|b| tor || !b.drin(o, 0.));
-            t.kamera.suche(&self.welt, o, |p| if burg.is_some_and(|b| b.drin(p, 0.) && abstand(p, o) > 2.) { 30. } else { t.haeuser.dach(&self.welt, p) });
-            return;
+            return self.suche(o);
         }
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
             if abstand(o, [t.kamera.soll.x, t.kamera.soll.z]) > t.kamera.soll.weit * 0.45 {
@@ -1524,6 +1519,49 @@ impl Spiel {
         f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
         t.natur.flaechen(&f);
     }
+    /// Over to somebody, so that nothing stands before them.
+    fn suche(&mut self, o: Ort) {
+        let Some(mut t) = self.teile.take() else { return };
+        let von = Vector3::new(o[0], self.welt.boden_hoehe(o).max(0.) + 1.1, o[1]);
+        let weit = t.kamera.soll.weit;
+        let neig = t.kamera.freier_blick(|r| self.durch(&t, von, r, false).0 > weit);
+        t.kamera.hin_zu(o, neig);
+        self.teile = Some(t);
+    }
+    /// The first house on a line. The block of each sorts out most, then the walls and roofs themselves count.
+    fn durch(&self, t: &Teile, a: Vector3, r: Vector3, felder: bool) -> (f32, Option<u32>) {
+        let mut haus = (f32::MAX, None);
+        for b in &self.welt.bauten {
+            let form = t.haeuser.alle.get(&b.id);
+            // Corn hides nobody.
+            if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide)) {
+                continue;
+            }
+            let m = b.art.plan().mass;
+            let h = form.map_or(1., |h| h.plan.bau.hoehe) + 1.;
+            let u = Vector3::new(b.ort[0], self.welt.land.y(b.ort) - 0.4, b.ort[1]);
+            let (s, c) = b.dreh.sin_cos();
+            let lok = |v: Vector3| Vector3::new(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+            let (o, d) = (lok(a - u), lok(r));
+            let (mut t0, mut t1) = (0f32, 500f32);
+            let rand = if form.is_some() { 1.5 } else { 0. };
+            for (o, d, lo, hi) in [(o.x, d.x, -m[0] / 2. - rand, m[0] / 2. + rand), (o.y, d.y, 0., h), (o.z, d.z, -m[1] / 2. - rand, m[1] / 2. + rand)] {
+                let (p, q) = ((lo - o) / d, (hi - o) / d);
+                (t0, t1) = (t0.max(p.min(q)), t1.min(p.max(q)));
+            }
+            if t0 >= t1 || t0 >= haus.0 {
+                continue;
+            }
+            let wo = match form {
+                Some(h) => h.trifft(a, r, b.fortschritt),
+                None => Some(t0),
+            };
+            if let Some(w) = wo.filter(|w| *w < haus.0) {
+                haus = (w, Some(b.id));
+            }
+        }
+        haus
+    }
     /// Which person or house is under the mouse.
     fn treffer(&self, t: &Teile) -> Wahl {
         let blase = |b: &&(Vector2, f32, u32)| (self.maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - self.maus.y));
@@ -1532,40 +1570,7 @@ impl Spiel {
         }
         let k = &t.kamera.knoten;
         let auge = k.get_position();
-        // The block of each house sorts out most, then the walls and roofs themselves count.
-        let durch = |a: Vector3, r: Vector3, felder: bool| {
-            let mut haus = (f32::MAX, None);
-            for b in &self.welt.bauten {
-                let form = t.haeuser.alle.get(&b.id);
-                // Corn hides nobody.
-                if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide)) {
-                    continue;
-                }
-                let m = b.art.plan().mass;
-                let h = form.map_or(1., |h| h.plan.bau.hoehe) + 1.;
-                let u = Vector3::new(b.ort[0], self.welt.land.y(b.ort) - 0.4, b.ort[1]);
-                let (s, c) = b.dreh.sin_cos();
-                let lok = |v: Vector3| Vector3::new(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
-                let (o, d) = (lok(a - u), lok(r));
-                let (mut t0, mut t1) = (0f32, 500f32);
-                let rand = if form.is_some() { 1.5 } else { 0. };
-                for (o, d, lo, hi) in [(o.x, d.x, -m[0] / 2. - rand, m[0] / 2. + rand), (o.y, d.y, 0., h), (o.z, d.z, -m[1] / 2. - rand, m[1] / 2. + rand)] {
-                    let (p, q) = ((lo - o) / d, (hi - o) / d);
-                    (t0, t1) = (t0.max(p.min(q)), t1.min(p.max(q)));
-                }
-                if t0 >= t1 || t0 >= haus.0 {
-                    continue;
-                }
-                let wo = match form {
-                    Some(h) => h.trifft(a, r, b.fortschritt),
-                    None => Some(t0),
-                };
-                if let Some(w) = wo.filter(|w| *w < haus.0) {
-                    haus = (w, Some(b.id));
-                }
-            }
-            haus
-        };
+        let durch = |a, r, felder| self.durch(t, a, r, felder);
         // While the horn blows, both sides are outlined through the roofs, and what one sees one can point at.
         let horn = self.welt.alarm();
         let kampf = |m: &regeln::Mensch| horn && m.drin.is_none() && (matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m));

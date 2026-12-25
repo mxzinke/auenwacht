@@ -63,18 +63,22 @@ impl Kamera {
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
     }
-    /// To a person: looks down as steeply as it takes until no roof stands before them. Never turns, or one loses north.
-    pub fn suche(&mut self, welt: &Welt, o: Ort, dach: impl Fn(Ort) -> f32) {
-        self.springe(o[0], o[1]);
-        let y = welt.land.y(o).max(0.) + 1.1;
+    /// How steeply one must look down until nothing stands before somebody, given the line from them to the eye: one's own tilt, and the one it takes.
+    /// Never turns, or one loses north with every message.
+    pub fn freier_blick(&self, frei: impl Fn(Vector3) -> bool) -> (f32, f32) {
         let b = self.soll;
         let (s, c) = b.dreh.sin_cos();
-        let frei = |n: f32| (2..(b.weit * 1.6) as i32).map(|k| k as f32 * 0.6).all(|t| dach([o[0] + s * n.cos() * t, o[1] + c * n.cos() * t]) < y + n.sin() * t);
         // From the last time one was only borrowed the steep look: back to one's own first.
         let eigen = self.gekippt.filter(|g| g.1 == b.neig).map_or(b.neig, |g| g.0);
-        let steil = std::iter::successors(Some(eigen), |n| Some(n + 0.1)).take_while(|n| *n < 1.25).find(|n| frei(*n)).unwrap_or(eigen.max(1.25));
-        self.soll.neig = steil;
-        self.gekippt = Some((eigen, steil));
+        let sieht = |n: &f32| frei(Vector3::new(s * n.cos(), n.sin(), c * n.cos()));
+        let steil = std::iter::successors(Some(eigen), |n| Some(n + 0.12)).take_while(|n| *n <= eigen.max(1.3)).find(sieht);
+        // Under a roof nothing helps, there the outline must do.
+        (eigen, steil.unwrap_or(eigen))
+    }
+    pub fn hin_zu(&mut self, o: Ort, neig: (f32, f32)) {
+        self.springe(o[0], o[1]);
+        self.soll.neig = neig.1;
+        self.gekippt = Some(neig);
     }
     /// Where one stood when the village was left, as a line in the notes of a save.
     pub fn merkzettel(&self) -> String {
