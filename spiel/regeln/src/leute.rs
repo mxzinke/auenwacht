@@ -150,6 +150,10 @@ pub enum Korb {
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Wirkung {
+    /// Puts the thalers for a kept word on the lord's table.
+    Lohn(u32),
+    /// A pennant stands at the border: which land, which of its three.
+    Marke(u8, u8),
     Bahre(u32),
     Ducken(Haltung, f32),
     Nichts,
@@ -1227,6 +1231,7 @@ impl Welt {
             Wirkung::Alle(h, t) => self.alle_nahen(m, h, t),
             Wirkung::Requisit(nr, i, akt) => self.requisit_tut(m, nr, i, akt),
             Wirkung::Heile(id) => self.heile(id),
+            Wirkung::Lohn(id) => self.lohn(id),
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
                 if let Some(k) = self.leute.iter_mut().find(|k| k.id == id && k.drin.is_none() && k.hand.is_none() && abstand(k.ort, ich) < 1. && matches!(k.plan.front(), Some(Tun::Tu(Haltung::Spielen | Haltung::Stehen | Haltung::Staunen, _, Wirkung::Nichts)))) {
@@ -1415,6 +1420,7 @@ impl Welt {
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
+            Wirkung::Marke(g, k) => self.marke_steht(g, k),
             Wirkung::Rein(id) => {
                 m.drin = Some(id);
                 m.buendel = false;
@@ -1599,7 +1605,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) {
+        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();
@@ -1868,6 +1874,8 @@ impl Welt {
                     Schmiede => Haltung::Schmieden,
                     _ => Haltung::Kneten,
                 };
+                // Good water at hand: dough and mash need no second start.
+                let zaeh = if matches!(b.art, Backstube | Braukeller) && self.hat(Brunnenhaus) { zaeh * 0.8 } else { zaeh };
                 if let Some((o, z)) = b.werk() {
                     if !self.frei_fuer(m.id, o) {
                         return false;

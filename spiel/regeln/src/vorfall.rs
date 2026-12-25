@@ -136,6 +136,10 @@ pub struct Gastbett {
 /// Real seconds without anything to decide before a story may begin.
 const RUHE: f64 = 140.;
 pub const EINSATZ: i32 = 2;
+/// What a lord gives in return for goods he was short of.
+pub(crate) fn gegenwert(w: Ware, n: u16) -> i32 {
+    (w.wert() * n as i32 * 3 / 2).clamp(8, 24)
+}
 /// Between two who hug.
 const NAH: f32 = 0.53;
 const FREMDE: [&str; 5] = ["Fiedel-Frieder", "Bader Beiß", "Hauptmann a. D. Humpel", "Bruder Blasius", "Hans. Einfach Hans"];
@@ -180,10 +184,12 @@ impl Welt {
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
+        // Whoever still has something of the last story in the hand takes that home first.
+        let voll = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
             // Who is on the way to help in a story is not free for the next errand.
-            .filter(|m| m.tauglich() && !szene(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && !szene(m.id) && !voll(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -934,13 +940,23 @@ impl Welt {
     }
     /// Both arms around the other, in the same moment.
     pub(crate) fn umarme(&mut self, m: &mut Mensch, id: u32) {
-        let Some(i) = self.leute.iter().position(|x| x.id == id && Self::rufbar(x) && x.drin.is_none() && abstand(x.ort, m.ort) < NAH + 0.15) else { return };
+        let Some(i) = self.leute.iter().position(|x| x.id == id && Self::rufbar(x) && x.drin.is_none() && abstand(x.ort, m.ort) < 2.) else { return };
         let z = self.leute[i].ort;
         let d = abstand(z, m.ort).max(0.01);
         let (rx, rz) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
+        // Next in the plan, before the way home.
+        let gleich = 1.min(m.plan.len());
+        if d > NAH + 0.15 {
+            // Somebody in passing has pushed the two apart: one more step, as long as the other stands and waits.
+            if !matches!(self.leute[i].haltung, Haltung::Gehen | Haltung::Rennen) {
+                m.plan.insert(gleich, Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(id)));
+                m.plan.insert(gleich, Tun::Geh([z[0] - rx * NAH, z[1] - rz * NAH]));
+            }
+            return;
+        }
         m.ort = [z[0] - rx * NAH, z[1] - rz * NAH];
         m.blick = rx.atan2(rz);
-        m.plan.push_back(Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
+        m.plan.insert(gleich, Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
         let mut x = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut x);
         x.blick = (-rx).atan2(-rz);
@@ -1013,7 +1029,7 @@ impl Welt {
         let Some(v) = self.vorfall.clone() else { return };
         let (w, n) = v.ware.unwrap_or((Brennholz, 0));
         // He pays back more than it was worth, but not at once.
-        let taler = (w.wert() * n as i32 * 3 / 2).clamp(8, 24);
+        let taler = gegenwert(w, n);
         self.gegengabe = Some((self.tag() + 3, taler));
         self.ausgang(v.was, v.name, 1, v.ort);
     }

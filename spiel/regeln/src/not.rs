@@ -338,6 +338,8 @@ impl Welt {
         let hunger = if h.hunger >= 1. && ohne_essen { h.hunger + seit + 0.5 } else { h.hunger };
         let (kalt, gut) = (h.kalt, h.hunger.max(h.kalt) < 1.);
         let not = if gut { 0. } else { hunger.max(kalt) };
+        // Clean water: whoever is weak falls ill half as often.
+        let rein = if self.hat(Brunnenhaus) { 0.5 } else { 1. };
         for k in 0..self.leute.len() {
             let m = &self.leute[k];
             if m.haushalt != id || m.tot.is_some() {
@@ -347,7 +349,7 @@ impl Welt {
             if gut && m.krank {
                 self.leute[k].krank = false;
                 self.melde(Was::Gesund(name), ort);
-            } else if not >= 2. && !m.krank && self.zufall.zahl() < 0.25 + 0.2 * (not - 2.) {
+            } else if not >= 2. && !m.krank && self.zufall.zahl() < (0.25 + 0.2 * (not - 2.)) * rein {
                 self.leute[k].krank = true;
                 self.melde(Was::Krank(name), ort);
             }
@@ -388,6 +390,7 @@ impl Welt {
         let leute = self.einwohner();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
+        let schoen = 0.06 * self.vorhaben_fertig() as f32;
         // Shoes: only a matter once somebody could do something about it.
         let wege = self.erlaubt(Weg);
         let nass = wege && self.regentag();
@@ -446,6 +449,9 @@ impl Welt {
                 g.push((Grund::Stolz, 0.25));
             } else if g_.letzter_ueberfall > 0 && tag.saturating_sub(g_.letzter_ueberfall) < 3 {
                 g.push((Grund::Angst, -0.2));
+            }
+            if schoen > 0. {
+                g.push((Grund::Schoen, schoen));
             }
             if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
                 g.push((Grund::Sicher, 0.15));

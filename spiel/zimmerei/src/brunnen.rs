@@ -4,7 +4,7 @@ use std::f32::consts::{PI, TAU};
 use turm::{BLAUHOLZ, DACHROT, SAND, WERKSTEIN, rundum, steinton};
 
 /// A round shaft of single stones with a rim of slabs. It darkens towards the water far down.
-fn becken(w: &mut Werk, r: f32, h: f32) {
+pub fn becken(w: &mut Werk, r: f32, h: f32) {
     let o = X * 0.;
     let n = if w.nah { 24 } else { 8 };
     w.kranz(0.137, Bruchstein, SAND * 0.6, o, &[(r - 0.03, -0.8), (r - 0.03, h), (r - 0.34, h)], n);

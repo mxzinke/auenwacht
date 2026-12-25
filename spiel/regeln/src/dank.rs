@@ -1,0 +1,156 @@
+//! What a kept word earns and a broken one costs, and what an answer to a story will bring: numbers one can see beforehand.
+use crate::leute::{Haltung, Mensch, Tun, Wirkung};
+use crate::vorfall::{EINSATZ, Fremd, Sache, Vorfall};
+use crate::welt::Was;
+use crate::wunsch::{Anliegen, Bitte, Stand};
+use crate::{TAG, Ware, Ware::*, Welt, abstand};
+use std::collections::VecDeque;
+
+/// Loads of firewood that get a cold house through the night.
+const HOLZ: u16 = 4;
+/// How long somebody shouts at the castle because a word was broken.
+const TROTZ: f64 = 0.22 * TAG as f64;
+impl Anliegen {
+    /// Thalers the family scrapes together when the word was kept.
+    pub fn lohn(self) -> i32 {
+        match self {
+            Anliegen::Dach | Anliegen::Wache => 6,
+            Anliegen::Fest | Anliegen::Tuch | Anliegen::Werkzeug => 4,
+            Anliegen::Weg => 3,
+            _ => 2,
+        }
+    }
+}
+/// One sign beside an answer.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Zug {
+    Taler(i32),
+    Ware(Ware, i32),
+    /// Somebody likes us better for it, or worse.
+    Herz(bool),
+}
+impl Welt {
+    /// How much of what was asked for is there, and how much it has to be.
+    pub fn bitte_menge(&self, b: &Bitte) -> (u16, u16) {
+        let ganz = self.erfuellt(b);
+        let daheim = |essen: bool| self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)).map_or(0, |h| if essen { h.lager.essen() } else { h.lager[Brennholz] });
+        let (da, soll) = match b.was {
+            Anliegen::Holz => (daheim(false), HOLZ),
+            Anliegen::Essen => (daheim(true), self.leute.iter().filter(|m| m.haushalt == b.haushalt && m.tot.is_none()).count().max(1) as u16),
+            _ => (0, 1),
+        };
+        (if ganz { soll } else { da.min(soll) }, soll)
+    }
+    /// Enough on the own shelf counts at once, not only the next evening.
+    pub(crate) fn genug_daheim(&self, b: &Bitte) -> bool {
+        let Some(h) = self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)) else { return false };
+        match b.was {
+            Anliegen::Holz => h.lager[Brennholz] >= HOLZ,
+            Anliegen::Essen => h.lager.essen() as usize >= self.leute.iter().filter(|m| m.haushalt == b.haushalt && m.tot.is_none()).count(),
+            _ => false,
+        }
+    }
+    /// The word was broken: from the next working hour on somebody makes a scene of it.
+    pub(crate) fn trotz_bis(&self) -> f64 {
+        let h = self.stunde();
+        let ab = if h < 7. { 7. - h } else if h > 15. { 31. - h } else { 0. };
+        self.zeit + (ab / 24. * TAG) as f64 + TROTZ
+    }
+    pub fn trotzt(&self, mensch: u32) -> bool {
+        (7. ..20.).contains(&self.stunde()) && self.bitten.iter().any(|b| b.mensch == mensch && b.stand == Stand::Gebrochen && self.zeit < b.trotz)
+    }
+    /// With the thalers to the castle, or with a raised voice.
+    pub(crate) fn dank_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if !(6.8..20.).contains(&self.stunde()) || !m.tauglich() || self.ist_wache(m) || self.alarm() {
+            return false;
+        }
+        let dankt = self.bitten.iter().find(|b| b.mensch == m.id && b.dank).map(|b| b.id);
+        if dankt.is_none() && !self.trotzt(m.id) {
+            return false;
+        }
+        let b = &self.bauten[0];
+        let l = b.art.plan().mass[1] / 2.;
+        let (ort, tor) = (b.welt([if dankt.is_some() { 1.2 } else { -4.6 }, l + if dankt.is_some() { 1.7 } else { 4.4 }]), b.welt([0., l]));
+        if abstand(m.ort, ort) > 0.6 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau(tor));
+        if let Some(id) = dankt {
+            p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Lohn(id)));
+            p.push_back(Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts));
+        } else {
+            let (was, wie) = [(Haltung::Rufen, 1.6), (Haltung::Zeigen, 3.26), (Haltung::Stehen, 5.)][self.zufall.unter(3)];
+            p.push_back(Tun::Tu(was, wie, Wirkung::Nichts));
+        }
+        true
+    }
+    pub(crate) fn lohn(&mut self, id: u32) {
+        let Some(b) = self.bitten.iter_mut().find(|b| b.id == id && b.dank) else { return };
+        b.dank = false;
+        let (name, n) = (b.name.clone(), b.lohn);
+        self.taler += n;
+        let ort = self.bauten[0].tuer();
+        self.melde(Was::Lohn(name, n), ort);
+    }
+    /// What this answer costs and brings as far as anybody can know. The second value says whether it is certain.
+    pub fn zuege(&self, v: &Vorfall, k: u8) -> Vec<(Zug, bool)> {
+        use Zug::{Herz, Taler, Ware as Last};
+        let sicher = |z: &[Zug]| z.iter().map(|&z| (z, true)).collect::<Vec<_>>();
+        let (w, n) = v.ware.unwrap_or((Bier, 3));
+        match (v.was, k) {
+            (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) | (Sache::Verlaufen, 2) => sicher(&[Herz(true)]),
+            (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 1) => sicher(&[Herz(false)]),
+            (Sache::Fremder(f), 0) => {
+                let essen = Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot);
+                let mut z = sicher(&[Last(essen, -1)]);
+                if f != Fremd::Gauner {
+                    z.push((Herz(true), false));
+                }
+                z
+            }
+            (Sache::Nachbar, 0) => sicher(&[Last(w, -(n as i32)), Taler(crate::vorfall::gegenwert(w, n))]),
+            (Sache::Hochzeit, 0) => sicher(&[Last(w, -(n as i32)), Herz(true)]),
+            (Sache::Herold, 0 | 2) => {
+                let t = self.herren.angebot.as_ref().map_or(0, |a| a.taler);
+                vec![(Taler(if k == 2 { t * 3 / 2 } else { t }), k == 0)]
+            }
+            (Sache::Fund, 0) => sicher(&[Taler(v.zahl as i32), Herz(false)]),
+            (Sache::Fund, 1) => sicher(&[Taler(v.zahl as i32 / 2), Herz(true)]),
+            (Sache::Fund, _) => sicher(&[Herz(true)]),
+            (Sache::Wette, 0 | 1) => vec![(Taler(-EINSATZ), true), (Taler(2 * EINSATZ), false)],
+            // The bucket: one is wet, the rest of the village laughs.
+            (Sache::Nickerchen, 2) => sicher(&[Herz(false), Herz(true)]),
+            (Sache::Nickerchen, k) => sicher(&[Herz(k == 1)]),
+            (Sache::Lagerfeuer, 0) => sicher(&[Last(Brennholz, -1), Herz(true)]),
+            (Sache::Raschelt, 0) | (Sache::Fruehauf, 1) => sicher(&[Herz(true)]),
+            (Sache::Fruehauf, 2) => sicher(&[Herz(false)]),
+            (Sache::Hahn, 0) => sicher(&[Herz(true), Herz(false)]),
+            (Sache::Hahn, 1) => sicher(&[Herz(false), Herz(true)]),
+            (Sache::Hahn, _) => sicher(&[Taler(-EINSATZ), Herz(true)]),
+            (Sache::Einkauf, k) => self.zettel().get(k as usize).map_or(vec![], |&(w, n)| sicher(&[Last(w, n as i32), Taler(-(n as i32) * self.bestellpreis(w))])),
+            (Sache::Klein(n), k) => {
+                let Some(a) = crate::klein::KLEIN[n as usize].antworten.get(k as usize) else { return vec![] };
+                let mut z = vec![];
+                if a.taler > 0 {
+                    z.push((Taler(-a.taler), true));
+                }
+                if let Some((w, n)) = a.ware {
+                    z.push((Last(w, -(n as i32)), true));
+                }
+                if let Some(t) = a.aus.iter().map(|f| f.taler).filter(|t| *t != 0).max() {
+                    z.push((Taler(t), a.aus.iter().all(|f| f.taler == t)));
+                }
+                if let Some((w, n)) = a.aus.iter().find_map(|f| f.ware) {
+                    z.push((Last(w, n), a.aus.iter().all(|f| f.ware == Some((w, n)))));
+                }
+                // Hearts only where every way it can end agrees.
+                let herz: Vec<f32> = a.aus.iter().map(|f| f.er + f.sie + 3. * f.dorf).collect();
+                if herz.iter().all(|h| *h > 0.04) || herz.iter().all(|h| *h < -0.04) {
+                    z.push((Herz(herz[0] > 0.), true));
+                }
+                z
+            }
+            _ => vec![],
+        }
+    }
+}

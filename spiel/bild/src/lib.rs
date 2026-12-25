@@ -23,6 +23,7 @@ mod messung;
 mod platzsuche;
 mod rat;
 mod requisiten;
+mod schau;
 mod spur;
 mod spuren;
 mod strecke;
@@ -59,15 +60,6 @@ struct Erweiterung;
 #[gdextension]
 unsafe impl ExtensionLibrary for Erweiterung {}
 
-/// How a vein tints the ground above it.
-fn erzfarbe(w: Ware) -> Color {
-    match w {
-        Ware::Eisen => Color::from_rgb(0.80, 0.30, 0.12),
-        Ware::Salz => Color::from_rgb(0.92, 0.95, 1.),
-        Ware::Kohle => Color::from_rgb(0.06, 0.06, 0.09),
-        _ => Color::from_rgb(0.95, 0.75, 0.25),
-    }
-}
 const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
 /// Gold vanishes on sand.
@@ -97,6 +89,7 @@ struct Teile {
     tafel: Tafel,
     ton: ton::Ton,
     zeichen: zeichen::Zeichen,
+    schau: schau::Schau,
     hinweise: std::collections::HashMap<String, Option<Gd<Texture2D>>>,
 }
 #[derive(GodotClass)]
@@ -707,6 +700,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Landschaft Flächen");
         self.flaechen(&mut t);
+        t.schau.zeige(&self.welt, self.bodenschau, dt);
         drop(p);
         let p = profil::teil("Landschaft");
         t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
@@ -968,6 +962,7 @@ impl Spiel {
             tafel,
             ton,
             zeichen: zeichen::Zeichen::neu(&mut b),
+            schau: schau::Schau::neu(),
             hinweise: Default::default(),
         });
         self.sicherung = self.welt.tag();
@@ -1700,6 +1695,23 @@ impl Spiel {
         if let Some((_, id)) = nah {
             return Wahl::Mensch(id);
         }
+        // Ox and covered wagon belong to the dealer who drives them.
+        let wagen = self.welt.leute.iter().filter(|m| matches!(m.rolle, Rolle::Haendler(_))).filter_map(|m| m.zug.map(|z| (m.id, z))).flat_map(|(id, z)| z.into_iter().zip([1.1f32, 1.7]).map(move |(o, r)| (id, o, r)));
+        let getroffen = wagen
+            .filter_map(|(id, o, r)| {
+                let p = Vector3::new(o[0], self.welt.land.y(o) + 1., o[1]);
+                if !k.is_position_in_frustum(p) || p.distance_to(auge) > 140. {
+                    return None;
+                }
+                let halb = (k.unproject_position(p + Vector3::new(0., r, 0.)) - k.unproject_position(p)).length().max(12.);
+                let d = (k.unproject_position(p) - self.maus).length();
+                let s = p - auge;
+                (d < halb && durch(auge, s.normalized(), false).0 > s.length() - r).then_some((d, id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, id)) = getroffen {
+            return Wahl::Mensch(id);
+        }
         let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), true);
         let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(auge));
         if let Some(id) = haus.1.filter(|_| haus.0 < boden + 1.) {
@@ -1822,7 +1834,8 @@ impl Spiel {
             return vec![];
         }
         let preis = regeln::ring::kosten(a, self.welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
-        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.gezaehlt(w)[0] < (k * n) as u32)).collect()
+        let taler = (a.taler() > 0).then_some((u8::MAX, a.taler() as u16, false));
+        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.gezaehlt(w)[0] < (k * n) as u32)).chain(taler).collect()
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // Whoever rolls a list means the list: Godot hands on every turn of the wheel the list had no use for.
@@ -2623,32 +2636,6 @@ impl Spiel {
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }
-        if self.bodenschau {
-            // Good earth green, poor earth brown, around where one looks. It fades towards the rim.
-            let m = [(t.kamera.ist.x / 3.).round() * 3., (t.kamera.ist.z / 3.).round() * 3.];
-            t.zeichen.tuch(welt, m, 3., 40, |o| {
-                let g = welt.boden(o);
-                let rand = ((60. - abstand(o, m)) / 14.).clamp(0., 1.);
-                // Three steps with soft edges: a field wants to know where it is good, not how good to a hair.
-                let stufe = |x: f32| ((g - x) / 0.07 + 0.5).clamp(0., 1.);
-                let c = Color::from_rgb(0.50, 0.13, 0.02).lerp(Color::from_rgb(0.46, 0.33, 0.02), stufe(0.6).into()).lerp(Color::from_rgb(0.03, 0.36, 0.03), stufe(0.85).into());
-                Color { a: 0.46 * rand * ((g - 0.02) / 0.06).clamp(0., 1.), ..c }
-            });
-            // What lies below shows through: faint if somebody only thinks so, full if the prospector has been there.
-            for a in welt.adern.iter().filter(|a| a.menge > 0) {
-                let (r, dicht) = match a.wissen {
-                    regeln::gebiet::Wissen::Vielleicht => (11., 0.34),
-                    regeln::gebiet::Wissen::Wahrscheinlich => (9., 0.55),
-                    regeln::gebiet::Wissen::Sicher => (7., 0.85),
-                };
-                let f = erzfarbe(a.was);
-                t.zeichen.tuch(welt, a.ort, 1., 2 * r as i32, |o| {
-                    let w = (o[0] - a.ort[0]).atan2(o[1] - a.ort[1]);
-                    let k = r * (0.82 + 0.1 * (3. * w).sin() + 0.08 * (5. * w + a.ort[0]).cos());
-                    Color { a: dicht * ((k - abstand(o, a.ort)) / 2.5).clamp(0., 1.), ..f }
-                });
-            }
-        }
         let _p = profil::teil("Zeichen Netz");
         t.zeichen.fertig();
     }
@@ -2683,13 +2670,15 @@ impl Spiel {
         let mut aus: Vec<(f32, (Vector2, Option<Gd<Texture2D>>, f32))> = vec![];
         let auge = k.get_position();
         let mut blasen = vec![];
+        // Whoever looks for what the land yields looks from high above.
+        let weit = if self.bodenschau { 260. } else { 130. };
         let mut setze = |p: Vector3, ordner: &str, name: &str, px: f32| {
             if k.is_position_behind(p) {
                 return None;
             }
             let d = p.distance_to(auge);
             let q = k.unproject_position(p);
-            if d < 130. && q.x > -40. && q.y > 0. && q.x < gross.x + 40. && q.y < gross.y + 40. {
+            if d < weit && q.x > -40. && q.y > 0. && q.x < gross.x + 40. && q.y < gross.y + 40. {
                 let bild = t.hinweise.entry(format!("{ordner}/{name}")).or_insert_with(|| tafel::bild(ordner, name));
                 let px = px * (42. / d).clamp(0.62, 1.25);
                 aus.push((d, (q, bild.clone(), px)));
@@ -2765,6 +2754,10 @@ impl Spiel {
                 ("knopf", if matches!(v.was, regeln::vorfall::Sache::Verlaufen | regeln::vorfall::Sache::Nachtsuche) { "suche" } else { "anliegen" }, 44.)
             } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
                 ("knopf", "klatsch", 40.)
+            } else if self.welt.trotzt(m.id) {
+                ("grund", "wortbruch", 42.)
+            } else if self.welt.bitten.iter().any(|b| b.mensch == m.id && b.dank) {
+                ("ware", "taler", 32.)
             } else if m.krank && m.tot.is_none() {
                 ("grund", "krank", 30.)
             } else if matches!(m.rolle, Rolle::Haendler(_)) {
@@ -2797,6 +2790,11 @@ impl Spiel {
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
             setze(p, "ware", &tafel::schluessel(a.was.name()), 48.);
+        }
+        if self.bodenschau {
+            for (o, w) in &t.schau.zeichen {
+                setze(Vector3::new(o[0], self.welt.land.y(*o) + 1.2, o[1]), "ware", &tafel::schluessel(w.name()), 58.);
+            }
         }
         // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
         let mut belegt = vec![];

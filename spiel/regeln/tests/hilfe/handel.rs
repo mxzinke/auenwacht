@@ -57,6 +57,12 @@ pub fn treibe(w: &mut Welt) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }
     }
+    // Who lives by it gets rid of more than the best price allows.
+    for x in [Ware::Bier, Ware::Bretter, Ware::Werkzeug, Ware::Kohle, Ware::Salzfisch, Ware::Fisch, Ware::Brot] {
+        if !w.billig[x as usize] {
+            w.befehl(Befehl::Billig(x, true)).unwrap();
+        }
+    }
     // Bread before beer.
     let knapp = 2 * da(w, &[Ware::Korn, Ware::Mehl]) + da(w, &Ware::ESSEN) < 3 * h / 2;
     // Two markets' worth on the pile is enough.

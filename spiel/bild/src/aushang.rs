@@ -28,7 +28,7 @@ fn rang(w: &Was) -> Rang {
     match w {
         Was::Zurueck(..) => Rang::Jetzt,
         Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Lohn(..) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -283,7 +283,7 @@ impl Aushang {
                 if let Some(z) = z {
                     (z.rang as u8, z.frage).hash(h);
                     z.was.iter().for_each(|(m, n)| (format!("{:?}", m.was), n).hash(h));
-                    (z.frage == Some(GATE)).then_some(wartende).hash(h);
+                    (z.frage == Some(GATE)).then(|| (wartende, offene(welt).map(|b| (b.id, stunden(welt, b))).collect::<Vec<_>>())).hash(h);
                 }
             });
             let geklickt = self.geklickt.clone();
@@ -409,7 +409,34 @@ fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f
     let (mut b, i) = (b.clone(), r.clone());
     r.signals().minimum_size_changed().connect(move || passe(&mut b, &i));
 }
+fn offene(welt: &Welt) -> impl Iterator<Item = &regeln::wunsch::Bitte> {
+    welt.bitten.iter().filter(|b| b.stand == Stand::Offen)
+}
+/// Hours until nobody waits for an answer any more.
+fn stunden(welt: &Welt, b: &regeln::wunsch::Bitte) -> i32 {
+    ((b.bis - welt.zeit) / regeln::TAG as f64 * 24. + 22.8).max(0.) as i32
+}
 impl Werk {
+    /// What is asked for, how much, how long and for what: signs and numbers. With several only what they ask for.
+    fn bittzeichen(&self, welt: &Welt, r: &mut Gd<HBoxContainer>, allein: bool) {
+        for b in offene(welt).take(3) {
+            let (ordner, name) = anliegen(b.was);
+            r.add_child(&self.bild(bild(ordner, &name), 34., ""));
+            if !allein {
+                continue;
+            }
+            let (_, soll) = welt.bitte_menge(b);
+            if soll > 1 {
+                r.add_child(&self.text(&format!("{soll}×"), 17, true));
+            }
+            r.add_child(&self.bild(bild("lage", "wartet"), 22., ""));
+            r.add_child(&self.text(&format!("{} h", stunden(welt, b)), 17, true));
+            if b.lohn > 0 {
+                r.add_child(&self.bild(bild("ware", "taler"), 24., ""));
+                r.add_child(&self.text(&format!("+{}", b.lohn), 17, true));
+            }
+        }
+    }
     /// A question on the blue board, danger on the red one, news on parchment.
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Button> {
         let m = &z.was.last().unwrap().0;
@@ -436,6 +463,9 @@ impl Werk {
         }
         r.add_child(&self.bild(bild(ordner, &name), if hell { 40. } else { 32. }, ""));
         r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        if z.frage == Some(GATE) {
+            self.bittzeichen(welt, &mut r, wartende == 1);
+        }
         stumm(&r.clone().upcast());
         if let Some(x) = tat(welt, m) {
             // Why it was so easy stands right behind it.
@@ -477,6 +507,7 @@ impl Werk {
             let zahl = match &m.was {
                 Was::Verkauf(_, _, t) => format!("+{t}"),
                 Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),
+                Was::Lohn(_, t) => format!("+{t}"),
                 Was::Verdorben(_, n) => format!("−{n}"),
                 _ if *mal > 1 => format!("{mal}×"),
                 _ => String::new(),

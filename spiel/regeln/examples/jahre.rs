@@ -52,6 +52,8 @@ struct Lauf {
     jahr: [[i64; 2]; WAREN],
     bestand: [i64; WAREN],
     fehlt: String,
+    /// The purse every evening.
+    beutel: Vec<i32>,
 }
 fn misch(h: &mut u64, x: u64) {
     *h = (*h ^ x).wrapping_mul(0x100000001b3).rotate_left(23);
@@ -121,6 +123,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
             }
             21 => {
                 l.spitze = l.spitze.max(w.dorf().count());
+                l.beutel.push(w.taler);
                 w.bilanz().unwrap_or_else(|e| panic!("Saat {saat} Tag {}: {e}", w.tag()));
                 if w.tag() as usize % TAGE_IM_JAHR == TAGE_IM_JAHR - 1 {
                     for i in 0..WAREN {
@@ -223,6 +226,14 @@ fn main() {
     println!("Zuzugsmorgen je Jahreszeit: frei, Hunger, kein Dach, Laune, kein leeres Haus");
     for j in 0..4 {
         println!("  {} {:?}", ["Frühling", "Sommer  ", "Herbst  ", "Winter  "][j], (0..5).map(|k| alle.iter().map(|l| l.zuzug[j][k]).sum::<u32>()).collect::<Vec<_>>());
+    }
+    println!("Beutel am Abend: Mitte, kleinster, größter");
+    for t in (9..tage as usize).step_by(10) {
+        let mut v: Vec<i32> = alle.iter().filter_map(|l| l.beutel.get(t).copied()).collect();
+        v.sort();
+        if !v.is_empty() {
+            println!("  Tag {:>3} {:5} {:5} {:5}", t + 1, v[v.len() / 2], v[0], v[v.len() - 1]);
+        }
     }
     let jahre = tage as usize / TAGE_IM_JAHR;
     for j in 0..jahre.max(1) {

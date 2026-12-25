@@ -257,7 +257,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);
-        am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
+        // The big bell in its tower makes the small one superfluous.
+        if !welt.hat(Art::Glockenturm) {
+            am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
+        }
         // They stay up all year, so nobody has to conjure them up on a market day.
         for (k, p) in [[-8., 8.], [8., 8.], [-8., -8.]].into_iter().enumerate() {
             am(1 + k as u64, Zier::Marktfaehnchen, p, 0.4 * k as f32, 5.);
@@ -315,6 +318,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let o = burg.welt([x, l + 3.]);
         if welt.karte_frei(o) {
             her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);
+        }
+    }
+    // What was bought is staked out.
+    for (g, x) in welt.land.gebiete.iter().enumerate() {
+        for (k, m) in x.marken.iter().enumerate().filter(|(_, m)| m.steht && welt.karte_frei(m.ort)) {
+            her(14 << 40 | (g as u64) << 4 | k as u64, Was::Zier(Zier::Marktfaehnchen), g as u64, m.ort, (g * 5 + k * 2) as f32, 1.4, 1.);
         }
     }
     // As far as the hands of the helpers have got with it.

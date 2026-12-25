@@ -46,6 +46,10 @@ pub enum Befehl {
     Versprich(u32),
     Ablehnen(u32),
     Kerbe(Ware, Option<u16>),
+    /// May this go to a dealer below its value?
+    Billig(Ware, bool),
+    /// Players, guests and dancing for thalers.
+    Kirchweih,
     Kaufe {
         haendler: u32,
         ware: Ware,
@@ -128,7 +132,11 @@ impl Welt {
             Befehl::Ausbau => return self.ausbauen(),
             Befehl::MauerWeg => return self.mauer_weg(),
             Befehl::Bau { art, ort, dreh } => {
+                if self.erlaubt(art) && art.taler() > self.taler {
+                    return Err(Nein::Taler);
+                }
                 let an = self.pruefe(art, ort, dreh)?;
+                self.taler -= art.taler();
                 self.setze(art, ort, dreh, an, false);
             }
             Befehl::Strasse { zuege, decke } => return self.strasse_bauen(&zuege, decke),
@@ -156,7 +164,10 @@ impl Welt {
                 };
             }
             Befehl::Burg => return self.burg_ausbauen(),
-            Befehl::Abriss(id) => return self.abreissen(id),
+            Befehl::Abriss(id) => {
+                self.vorhaben_zurueck(id);
+                return self.abreissen(id);
+            }
             Befehl::Betrieb(id, was) => {
                 if let Some(b) = self.bau_mut(id) {
                     b.betrieb = was;
@@ -192,6 +203,7 @@ impl Welt {
                 self.versprich(id, matches!(b, Befehl::Versprich(_)));
             }
             Befehl::Kerbe(w, n) => self.kerben[w as usize] = n,
+            Befehl::Billig(w, ja) => self.billig[w as usize] = ja,
             Befehl::Kaufe { haendler, ware, menge } => {
                 return self.kaufe(haendler, ware, menge);
             }
@@ -252,6 +264,12 @@ impl Welt {
             Befehl::Vorsorge(was) => {
                 if !self.vorsorgen(was) {
                     return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Kirchweih => {
+                let teuer = self.vorhaben_preis(crate::vorhaben::Vorhaben::Kirchweih) > self.taler;
+                if !self.kirchweih() {
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
                 }
             }
             Befehl::Fest => {

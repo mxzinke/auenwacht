@@ -330,8 +330,9 @@ impl Ton {
             self.stunde = h as i32;
             // The market is opened and closed by its own bell.
             if let Some(m) = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)) {
-                let o = m.welt([7.8, -7.6]);
-                self.bei("bell", Vector3::new(o[0], 3., o[1]), 0.7);
+                // From its tower it reaches much further.
+                let (o, y, laut) = welt.bauten.iter().find(|b| b.art == Art::Glockenturm && b.fertig()).map_or((m.welt([7.8, -7.6]), 3., 0.7), |b| (b.ort, 8., 1.));
+                self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
             }
             if self.stunde == 12 || self.stunde == 18 {
                 if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Burg) {
