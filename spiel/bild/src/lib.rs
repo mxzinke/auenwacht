@@ -718,6 +718,7 @@ impl INode3D for Spiel {
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
         self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
         t.tafel.blick(t.kamera.ist);
+        t.tafel.streiter(&self.welt);
         let wo = match self.wahl {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
             _ => None,
