@@ -3616,7 +3616,7 @@ impl Werk {
         let mut z = self.zeile(26);
         for (o, n, zahl, wort) in [
             ("zeit", "sommer", welt.jahr() + 1, "Jahre"),
-            ("knopf", "bauen", welt.bauten.iter().filter(|b| b.fertig()).count() as u32, "Häuser"),
+            ("knopf", "bauen", welt.bauten.iter().filter(|b| b.fertig() && !b.art.wehr() && !b.art.reihe()).count() as u32, "Häuser"),
             ("grund", "fest", welt.geschichte.feste, "Feste"),
             ("grund", "trauer", welt.geschichte.tote, "Gräber"),
         ] {

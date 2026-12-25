@@ -81,7 +81,7 @@ pub fn ende(welt: &regeln::Welt) -> String {
         };
         return format!("{wer} {wohnt} jetzt bei der Muhme, gleich hinter dem Hügel. Ich hab sie bis zum Bach gebracht. Es gibt dort einen warmen Ofen, eine dicke Katze und jeden Abend Suppe. Um die Gräber hier kümmere ich mich. {} war ein gutes Dorf.", welt.ortsname());
     }
-    format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Das Essen, das Holz, der Winter: eins davon war zu spät dran. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
+    format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Irgendwas war zu spät dran: das Essen, das Holz, die Wache oder ich. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
 }
 /// When the next family arrives, as short as a label.
 pub fn ankunft(welt: &Welt) -> String {
