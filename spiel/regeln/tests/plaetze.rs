@@ -413,6 +413,33 @@ fn vor_dem_lager_wartet_keiner_auf_den_andern() {
     assert_eq!(wartet(&w), 0, "nach einer Minute stehen sie noch da");
 }
 
+/// Half the village stood behind the store for days: each had a place in front reserved by somebody still far away.
+#[test]
+fn vor_dem_lager_haelt_kein_ferner_den_platz_frei() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let b = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().clone();
+    let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
+    let (vorn, hinten) = (b.mass()[1] / 2. + 1.2, -b.mass()[1] / 2. - 1.5);
+    for (k, &id) in leute.iter().enumerate() {
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.drin, m.traegt) = (None, None);
+        m.pfad.clear();
+        let rampe = b.welt([[-3.25, -1.95, 1.95, 3.25, -0.65, 0.65][k.min(5)], vorn]);
+        let steht = Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts);
+        (m.ort, m.plan) = match k {
+            0..4 => (rampe, [steht].into()),
+            4..6 => (b.welt([k as f32 * 2., 40.]), [steht, Tun::Geh(rampe)].into()),
+            _ => (b.welt([k as f32 * 2. - 13., hinten]), [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into()),
+        };
+    }
+    for _ in 0..600 {
+        w.schritt();
+    }
+    let wartet = w.leute.iter().filter(|m| leute[6..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    assert_eq!(wartet, 0, "they still wait for places nobody stands on");
+}
+
 /// Coal alone is no quarry: whoever is shown a place for the hut finds rock for the quarry beside it.
 #[test]
 fn neben_die_berghuette_passt_der_steinbruch() {

@@ -17,13 +17,17 @@ pub(crate) fn nah(a: Ort, b: Ort, r: f32) -> bool {
 }
 
 impl Welt {
-    fn belegt_bei(&self, wer: u32, mut trifft: impl FnMut(Ort) -> bool) -> bool {
+    fn belegt_bei(&self, wer: u32, trifft: impl FnMut(Ort) -> bool) -> bool {
+        self.belegt_durch(wer, |_| true, trifft)
+    }
+    fn belegt_durch(&self, wer: u32, zaehlt: impl Fn(&Mensch) -> bool, mut trifft: impl FnMut(Ort) -> bool) -> bool {
         self.leute.iter().any(|x| {
             x.id != 0
                 && x.id != wer
                 && !x.fort
                 && x.hoch <= 0.
                 && x.tot.is_none()
+                && zaehlt(x)
                 && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort)
                     || x.fuhre != Fuhre::Hand && x.tempo <= 0. && umriss(x).any(|(o, _)| trifft(o))
                     || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z))))
@@ -152,7 +156,8 @@ impl Welt {
             return;
         }
         let Some(b) = self.ladung_am_lager(m.plan.iter()) else { return };
-        if !nah(b.tuer(), m.ort, ANKUNFT) {
+        // Behind a wall or the store itself one is near and yet far: arrived is who sees the door.
+        if !nah(b.tuer(), m.ort, ANKUNFT) || self.karte.linie(m.ort, b.tuer()).is_none() {
             return;
         }
         let vorn = b.mass()[1] / 2.;
@@ -166,7 +171,8 @@ impl Welt {
         // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
         let tuer = b.tuer();
         let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));
-        let leer = |o: Ort| !self.belegt_bei(m.id, |z| nah(z, o, 0.72) && (an_der_tuer || !nah(z, tuer, 0.02)));
+        // Nor does a cart that only gets here some time later keep a place empty.
+        let leer = |o: Ort| !self.belegt_durch(m.id, |x| nah(x.ort, tuer, 1.5 * ANKUNFT), |z| nah(z, o, 0.72) && (an_der_tuer || !nah(z, tuer, 0.02)));
         let frei = offen.into_iter().filter(|&x| leer(platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
         m.pfad.clear();
         let Some(x) = frei else {
