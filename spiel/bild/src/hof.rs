@@ -349,6 +349,8 @@ impl Hoefe {
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
             let (mut nah, mut fern, mut lichter) = (vec![], vec![], vec![]);
+            // What belongs to the castle stands all over the valley: each place counts its own distance.
+            let mut orte: Vec<(regeln::Ort, Vec<Netz>, Vec<Netz>)> = vec![];
             for (i, s) in v.iter().enumerate() {
                 let z = zier(s.was);
                 // Long things follow the slope.
@@ -373,8 +375,18 @@ impl Hoefe {
                     None => self.stueck(z, b.saat + i as u64 / 3),
                 };
                 let folge = (i as f32 / von as f32, (i + 1) as f32 / von as f32);
-                dazu(&mut nah, &bau.nah, t, folge);
-                dazu(&mut fern, &bau.fern, t, folge);
+                let (nah, fern) = if b.art == Art::Burg {
+                    let k = orte.iter().position(|o| abstand(o.0, s.ort) < 14.).unwrap_or_else(|| {
+                        orte.push((s.ort, vec![], vec![]));
+                        orte.len() - 1
+                    });
+                    let o = &mut orte[k];
+                    (&mut o.1, &mut o.2)
+                } else {
+                    (&mut nah, &mut fern)
+                };
+                dazu(nah, &bau.nah, t, folge);
+                dazu(fern, &bau.fern, t, folge);
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
             }
             for (s, t) in reste {
@@ -392,8 +404,8 @@ impl Hoefe {
                 let grund = |x: f32, z: f32| {
                     [[0., -2.1], [0., -1.], [0., 0.], [0., 1.], [0., 2.1], [0.5, 0.], [-0.5, 0.]].map(|d| null * Vector3::new(x + d[0], 0., z + d[1])).map(|p| welt.land.y([p.x, p.z])).into_iter().fold(f32::MIN, f32::max)
                 };
-                let orte = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
-                let (x, z) = orte.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
+                let plaetze = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
+                let (x, z) = plaetze.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
                 let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
                 t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
                 dazu(&mut nah, &bau.nah, t, (0., 0.));
@@ -402,6 +414,9 @@ impl Hoefe {
             let mut k = Node3D::new_alloc();
             k.set_transform(null);
             let mut netze = self.paar(&mut k, &nah, &fern, stoffe);
+            for (_, nah, fern) in &orte {
+                netze.extend(self.paar(&mut k, nah, fern, stoffe));
+            }
             for m in &mut netze {
                 m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
             }
