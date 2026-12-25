@@ -268,7 +268,7 @@ struct Stufen {
     an: [bool; 4],
 }
 /// From where to where each one shows.
-const WEITEN: [(f32, f32); 4] = [(0., 15.), (15., 46.), (46., 170.), (0., 15.)];
+const WEITEN: [(f32, f32); 4] = [(0., 15.), (15., 46.), (46., 260.), (0., 15.)];
 impl Stufen {
     fn stelle(&mut self, weit: f32) {
         for ((netze, an), (von, bis)) in self.netze.iter_mut().zip(&mut self.an).zip(WEITEN) {
@@ -522,7 +522,7 @@ impl Leute {
         let art = sorte(m);
         let da = |n: &str| self.schrank.contains_key(&format!("{n}_0"));
         let kind = m.wer == Wer::Kind;
-        let i = m.gesicht % if kind { 6 } else { 8 };
+        let i = m.gesicht % regeln::leute::koepfe(m.wer);
         let umhang = t.winter.then(|| format!("{art}_umhang{}", m.id % 3));
         let fremd = format!("{art}_k_{}", t.kleid);
         if !t.kleid.is_empty() && da(&fremd) {
@@ -1010,7 +1010,7 @@ impl Leute {
             f.lage = Some((p, blick, neigt));
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
-            let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 170.) || feld.reihum(m.id);
+            let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
@@ -1072,6 +1072,35 @@ impl Leute {
             if laedt.is_some() {
                 clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
                 haelt = "stamm";
+            }
+            // For the feast there are poles and garlands, and the tree comes up over the shoulders.
+            if let Some(l) = m.festlast.or(match m.plan.front() {
+                Some(Tun::Tu(_, _, Wirkung::Festlast(l))) if m.haltung == Haltung::Heben => Some(*l),
+                _ => None,
+            }) && m.gegner.is_none()
+            {
+                let tut = match m.haltung {
+                    Haltung::Gehen | Haltung::Rennen => "gehen",
+                    Haltung::Stehen => "halten",
+                    Haltung::Heben => "heben",
+                    Haltung::Ablegen => "ablegen",
+                    _ => "",
+                };
+                if !tut.is_empty() {
+                    let wie = crate::festplatz::trageweise(l);
+                    clip = if wie == "arme" { format!("{art}_{}", if tut == "gehen" { "gehen_arme" } else { tut }) } else { format!("{art}_{tut}_{wie}") };
+                    haelt = crate::festplatz::lastbild(l);
+                }
+            }
+            if let Some(h) = welt.stammhoehe(m) {
+                // Low it lies in the arms, then on the shoulder, at last both hands push.
+                let wie = match h {
+                    h if h < 1.2 => ["halten", "halten"],
+                    h if h < 2.2 => ["halten_schulter", "gehen_schulter"],
+                    _ => ["klopfen", "schieben"],
+                };
+                clip = format!("{art}_{}", wie[(m.tempo > 0.05) as usize]);
+                haelt = "";
             }
             // Only a find on the ground makes anybody bend down; the castle or a passer-by is looked up at.
             let fund = |v: &regeln::vorfall::Vorfall| matches!(v.was, regeln::vorfall::Sache::Fund | regeln::vorfall::Sache::Nachtsuche) && regeln::abstand(v.ort, m.ort) < 4.;
@@ -1744,6 +1773,8 @@ fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
         "fass" => Some((0.88, 0.226, -0.085)),
         "mehl" => Some((0.92, 0.20, -0.09)),
         "korn" => Some((0.98, 0.22, -0.08)),
+        "girlande" => Some((1., 0., -0.1)),
+        "leiter" => Some((1., 1.75, 0.02)),
         _ => None,
     }
 }

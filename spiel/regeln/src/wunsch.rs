@@ -486,10 +486,10 @@ impl Welt {
     }
     /// Stage, barrels and stalls come and go. Nobody walks through them, and nobody is lifted or dropped by the boards.
     pub(crate) fn gestelle_pruefen(&mut self) {
-        // It goes up once the ground is clear and down once the last one is off the boards.
-        let frei = |m: &Mensch| m.drin.is_some() || if self.fest > 0. { self.buehnenplatz().is_some_and(|b| abstand(m.ort, b.0) > 2.9) } else { self.bretter(m.ort) <= 0. };
-        if self.buehne.is_none() != (self.fest <= 0.) && self.leute.iter().all(frei) {
-            self.buehne = (self.fest > 0.).then_some(self.zeit);
+        // Boards carry once the last nail is in, and nobody pulls one out while somebody stands on them.
+        let steht = self.feier.iter().flat_map(|f| f.dinge.iter().map(|a| (a, f.raeumt))).any(|(a, ab)| a.was == crate::fest::Festding::Buehne && a.fertig() && !ab);
+        if self.buehne.is_none() == steht && (steht || self.leute.iter().all(|m| m.drin.is_some() || self.bretter(m.ort) <= 0.)) {
+            self.buehne = steht.then_some(self.zeit);
             // Whoever set out before it stood looks for a way around it.
             if let Some((o, _)) = self.buehne() {
                 for m in &mut self.leute {
@@ -501,13 +501,6 @@ impl Welt {
             }
         }
         let mut neu = vec![];
-        let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());
-        if let (Some(m), Some((o, w))) = (markt, self.buehne()) {
-            // Half a field's diagonal more, so that no free field reaches under the boards.
-            neu.push((o, w, [5.3, 3.6]));
-            neu.push(([o[0] + 1.95 * w.sin(), o[1] + 1.95 * w.cos()], w, [2.3, 1.]));
-            neu.extend([(0.56, 7.2, 0.4), (-0.56, 7.4, 0.9), (2.6, 7.2, 0.9)].map(|(w, r, l)| (m.neben_buehne(w, r), 0., [l, l])));
-        }
         let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));
         neu.extend(self.festgestelle());
         for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(staende) {

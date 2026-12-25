@@ -105,7 +105,7 @@ impl Wirkung {
         flug.set_process_material(&prozess);
         let mut staub = ShaderMaterial::new_gd();
         staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
-        staub.set_shader_parameter("wolke", &puff.to_variant());
+        staub.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         let mut flocke = QuadMesh::new_gd();
         flocke.set_material(&staub);
         flug.set_draw_pass_mesh(0, &flocke);

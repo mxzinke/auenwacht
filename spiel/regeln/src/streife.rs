@@ -231,6 +231,9 @@ impl Welt {
     }
     /// The foot of the wall on our side, right below.
     fn innenfuss(&self, ort: Ort) -> Ort {
+        if let Some((fuss, _)) = self.festleiter(ort) {
+            return fuss;
+        }
         let nah = self.bauten.iter().filter(|b| b.wehr.is_some() && b.art != Eckturm).min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)));
         let ziel = nah.map_or(ort, |b| {
             let (s, c) = b.dreh.sin_cos();

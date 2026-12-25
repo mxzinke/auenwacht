@@ -1070,7 +1070,12 @@ impl Welt {
             let r = self.zufall.zwischen(0.5, 2.);
             let mitte = von.unwrap_or(vor);
             let ort = [mitte[0] + r * um.sin(), mitte[1] + r * um.cos()];
-            let gesicht = self.zufall.unter(64) as u8;
+            // A face nobody has yet, or the one that is rarest here.
+            let gesicht = {
+                let (g, n) = (self.zufall.unter(64) as u8, crate::leute::koepfe(wer));
+                let hat = |f: u8| self.leute.iter().filter(|m| m.wer == wer && m.gesicht % n == f % n).map(|m| 1 + 64 * (m.gesicht / n % 4 == f / n % 4) as u32).sum::<u32>();
+                (0..4 * n).map(|k| (g + k) % (4 * n)).min_by_key(|&f| hat(f)).unwrap_or(g)
+            };
             let neu = self.mensch(vorname, wer, id, Rolle::Dorf, ort, gesicht);
             if let Some(m) = self.leute.last_mut().filter(|m| von.is_some() && m.id == neu) {
                 m.buendel = true;

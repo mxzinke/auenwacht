@@ -309,7 +309,7 @@ impl Welt {
         // The story is where its teller has come to a stop, even if the spot itself was taken.
         let steht = self.wer(v.mensch).filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan.is_empty() && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_))));
         if v.stand == Stand::Kommt
-            && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..4.5).contains(&abstand(*o, v.ort)))
+            && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..6.).contains(&abstand(*o, v.ort)))
             && let Some(x) = &mut self.vorfall
         {
             x.ort = o;
