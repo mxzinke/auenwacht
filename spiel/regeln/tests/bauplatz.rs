@@ -331,3 +331,22 @@ fn wild_gebaut(saat: u64) -> (u32, Vec<String>) {
     assert_eq!(auf.bauten.len(), w.bauten.len(), "Saat {saat}: beim Laden verschwindet etwas");
     (haeuser, fehler)
 }
+/// Two stages side by side stand in each other's boats and nets.
+#[test]
+fn stege_halten_abstand() {
+    let mut geprueft = vec![];
+    for saat in 1..5 {
+        let mut w = reif(saat);
+        let nass: Vec<Ort> = (-70..70).flat_map(|x| (-70..70).map(move |z| [x as f32, z as f32])).filter(|o| w.land.nass(*o)).collect();
+        let plaetze = |w: &Welt| -> Vec<(Ort, f32)> { nass.iter().flat_map(|&o| (0..12).map(move |k| (o, k as f32 * 0.5236))).filter(|&(o, d)| w.pruefe(Art::Fischer, o, d).is_ok()).collect() };
+        let vorher = plaetze(&w);
+        let Some(&(ort, dreh)) = vorher.first() else { continue };
+        w.stelle_hin(Art::Fischer, ort, dreh);
+        let nachher = plaetze(&w);
+        assert!(!nachher.is_empty(), "Saat {saat}: für einen zweiten Steg ist nirgends Platz");
+        let eng = nachher.iter().map(|p| regeln::abstand(p.0, ort)).fold(f32::MAX, f32::min);
+        assert!(eng >= 10., "Saat {saat}: zwei Stege dicht an dicht: {eng:.1} m");
+        geprueft.push((saat, nachher.len(), eng));
+    }
+    assert!(geprueft.len() > 1, "zu wenige Ufer mit Platz für einen Steg: {geprueft:?}");
+}
