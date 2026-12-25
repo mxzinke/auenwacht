@@ -18,6 +18,7 @@ pub mod gebiet;
 pub mod herren;
 pub mod hof;
 pub mod kampf;
+mod kapelle;
 pub mod land;
 pub mod leute;
 pub mod markt;

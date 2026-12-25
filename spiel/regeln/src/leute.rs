@@ -1925,7 +1925,7 @@ impl Welt {
                     .land
                     .baeume
                     .iter()
-                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)))
+                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)) && !self.land.am_bach(t.ort, 0.9))
                     .map(|t| t.ort)
                     .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
                 // Nothing to replant: a few tries for an open spot, otherwise there is other work.
@@ -1933,7 +1933,7 @@ impl Welt {
                     (0..12).find_map(|_| {
                         let (w, r) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(2., 30.));
                         let o = [b.revier[0] + r * w.sin(), b.revier[1] + r * w.cos()];
-                        let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.));
+                        let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.)) || self.land.am_bach(o, 0.9) || self.an_der_kapelle(o, 3.);
                         (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some(o)
                     })
                 });
@@ -2845,7 +2845,7 @@ impl Welt {
         let gut = |o: &Ort| {
             let (s, c) = self.bauten[0].dreh.sin_cos();
             let p = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
-            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p))
+            [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.4, 1.], [-0.4, 1.], [0., 2.]].iter().map(|q| p(q[0], q[1])).all(|p| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p) && !self.an_der_kapelle(p, 0.5))
                 && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p(0., 0.8)) < 1.6)
                 && !self.bauten.iter().any(|b| b.drin(*o, 0.8) || b.drin(p(0., 1.8), 0.4))
                 && self.graeber.iter().all(|g| abstand(g.ort, *o) > 0.8)

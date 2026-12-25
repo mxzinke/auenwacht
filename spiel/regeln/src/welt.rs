@@ -372,6 +372,9 @@ pub struct Welt {
     /// Counts the changes of old saves.
     #[serde(default)]
     pub(crate) fassung: u8,
+    /// Where the chapel stands and which way its door looks.
+    #[serde(default)]
+    pub(crate) kapelle: Option<(Ort, f32)>,
     /// Where strangers come from, if an old wall runs round the end of the road.
     #[serde(default)]
     pub(crate) einfahrt: Option<Ort>,
@@ -675,7 +678,8 @@ impl Welt {
             gespielt: None,
             wehrziel: 0,
             wehr_frei: false,
-            fassung: 1,
+            fassung: 2,
+            kapelle: None,
             einfahrt: None,
             ring: Default::default(),
             grund: Default::default(),
@@ -704,6 +708,9 @@ impl Welt {
         }
         w.roden_ringsum();
         w.nach_dem_laden();
+        w.kapelle_setzen();
+        w.hof_geaendert();
+        w.karte_pruefen();
         w.adern_erreichbar();
         for (k, n) in [4, 4, 5, 4, 3, 4].into_iter().enumerate() {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
@@ -761,7 +768,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) })).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -862,6 +869,11 @@ impl Welt {
             w.fassung = 1;
             w.alte_mauern();
         }
+        let alt = w.fassung < 2;
+        if alt {
+            w.fassung = 2;
+            w.alte_lager();
+        }
         w.stuempfe_weg();
         w.alte_stege();
         // Squares from before anybody thought of levelling them.
@@ -874,7 +886,36 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_einfahrt();
+        if alt {
+            if w.strassen_an_mauern() {
+                w.bruecken_neu();
+                w.hauptweg_neu();
+            }
+            w.kapelle_setzen();
+            w.nach_dem_laden();
+        }
         Ok(w)
+    }
+    /// Robbers who lit their fire in the brook move to dry ground, everything they have with them.
+    fn alte_lager(&mut self) {
+        for g in 0..self.land.gebiete.len() {
+            let Some(alt) = self.land.gebiete[g].lager else { continue };
+            let neu = self.land.lagerplatz(alt);
+            let bande = self.banden.iter().position(|b| b.lager == Some(g));
+            let kampf = bande.is_some_and(|k| self.leute.iter().any(|m| m.rolle == Rolle::Raeuber(self.banden[k].id) && m.gegner.is_some()));
+            if neu == alt || kampf {
+                continue;
+            }
+            self.land.gebiete[g].lager = Some(neu);
+            let Some(k) = bande else { continue };
+            self.banden[k].start = neu;
+            let id = self.banden[k].id;
+            for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && abstand(m.ort, alt) < 14.) {
+                m.ort = [m.ort[0] + neu[0] - alt[0], m.ort[1] + neu[1] - alt[1]];
+                m.pfad.clear();
+                m.plan.clear();
+            }
+        }
     }
     /// Stages from before anybody asked for water under them: each moves out along its own line, with whoever stands on it.
     fn alte_stege(&mut self) {
