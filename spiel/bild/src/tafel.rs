@@ -2507,7 +2507,12 @@ impl Werk {
         let ruestung = (b.lager[Ware::Waffen] as usize).saturating_sub(alle.len()).min(alle.len());
         if welt.bauten.iter().any(|x| x.art == Art::Schmiede && x.fertig()) || b.waffen {
             let text = format!("Helm und Kettenhemd für jeden. Der Schmied braucht dafür noch einmal so viel Eisen. {ruestung} von {} haben es an.", alle.len());
-            z.add_child(&self.knopf(bild("grund", "sicher"), 46., b.waffen, &text, Wunsch::Tu(Befehl::Waffen(b.id, !b.waffen))));
+            if b.waffen || ruestung > 0 {
+                let mut l = self.text(&format!("{ruestung}/{}", alle.len()), 18, false);
+                l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+                z.add_child(&l);
+            }
+            z.add_child(&self.knopf(bild("knopf", "helm"), 46., b.waffen, &text, Wunsch::Tu(Befehl::Waffen(b.id, !b.waffen))));
         }
         let an = modus == Modus::Posten(b.id);
         z.add_child(&self.knopf(bild("knopf", "wache"), 46., an, "Posten aufstellen: klick auf die Stelle", Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) })));
