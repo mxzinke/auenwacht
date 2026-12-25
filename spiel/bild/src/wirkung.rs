@@ -379,7 +379,7 @@ impl Wirkung {
             let y = |x, z| welt.land.y([p.x + x, p.z + z]);
             let oben = Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)).normalized();
             let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, oben));
-            let ort = Vector3::new(p.x, y(0., 0.) + welt.bretter([p.x, p.z]) + 0.026, p.z);
+            let ort = Vector3::new(p.x, y(0., 0.) + welt.belaghoehe([p.x, p.z]) + 0.026, p.z);
             self.schatten.set_instance_transform(n, Transform3D::new(b, ort));
             n += 1;
             if n == 192 {

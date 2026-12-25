@@ -561,11 +561,14 @@ impl Welt {
                                 m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
                             }
                         }
+                        // Onto a stage and off it only at the bank, never across the corner of the water or its thin ice.
+                        let steg = [m.ort, z].map(|p| self.bauten.iter().find(|b| b.art == Fischer && b.drin(p, 0.3) && self.land.nass(p)).map(|b| (b.id, b.tuer())));
                         let direkt = self.bretter(z) <= 0.
                             && self
                                 .bauten
                                 .iter()
-                                .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
+                                .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.))
+                            && steg[0] == steg[1];
                         match if direkt {
                             Some(vec![m.ort, z])
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
@@ -573,12 +576,20 @@ impl Welt {
                         } else if let Some(p) = self.raeuberweg(m, z) {
                             Some(p)
                         } else {
-                            self.treppenweg(m.ort, z, m.fuhre != Fuhre::Hand)
+                            let [ab, auf] = steg.map(|s| s.map(|s| s.1));
+                            self.treppenweg(ab.unwrap_or(m.ort), auf.unwrap_or(z), m.fuhre != Fuhre::Hand).map(|mut p| {
+                                if ab.is_some() {
+                                    p.insert(0, m.ort);
+                                }
+                                p.extend(auf.map(|_| z));
+                                p
+                            })
                         } {
                             Some(mut p) => {
                                 p.reverse();
                                 // The last step may lead under a roof or into a bed of cabbage.
-                                if abstand(p[0], z) > 0.1 && abstand(p[0], z) < 9. {
+                                // Into the water it leads only from a stage.
+                                if abstand(p[0], z) > 0.1 && abstand(p[0], z) < 9. && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                 }
                                 p.pop();
@@ -2607,6 +2618,8 @@ impl Welt {
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
+        // Not out onto the lake, whether it is water or ice.
+        let ziel = if self.land.nass(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
         match self.zufall.unter(4) {

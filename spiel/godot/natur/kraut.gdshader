@@ -8,6 +8,7 @@ uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
+uniform sampler2D liegt : repeat_disable,filter_linear;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 varying vec3 ton;
 // 0 leaves its own colour, 1 herbs with the tint of the meadow, 3 bushes.
@@ -53,6 +54,7 @@ void vertex(){
             }
             k*=1.-smoothstep(.25,.45,eng);
         }
+        if (art!=3) k*=1.-textureLod(liegt,p,0.).r;
         if (nr>=8. && nr<=12.) {
             // Flowers wither, tall grass stays short between the houses.
             k*=1.-.45*g.g;

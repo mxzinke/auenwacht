@@ -126,7 +126,17 @@ impl Zeichen {
     pub fn umriss(&mut self, welt: &Welt, b: &Bau, luft: f32, farbe: Color) {
         let mass = b.art.plan().mass;
         if b.art == Art::Burg {
-            self.ring(welt, b.ort, mass[0] / 2. + luft / 2., 0.16, farbe);
+            // Round the wall, and out round every tower that stands in it.
+            let tuerme = zimmerei::burgtuerme(b.stufe);
+            let r = |w: f32| {
+                tuerme.iter().fold(mass[0] / 2. + luft / 2., |r, &([x, z], dick)| {
+                    let (vor, quer) = (x * w.sin() + z * w.cos(), x * w.cos() - z * w.sin());
+                    let halb = (dick + luft * 0.7).powi(2) - quer * quer;
+                    if halb > 0. { r.max(vor + halb.sqrt()) } else { r }
+                })
+            };
+            let p: Vec<Ort> = (0..180).map(|k| k as f32 * std::f32::consts::TAU / 180.).map(|w| b.welt([r(w) * w.sin(), r(w) * w.cos()])).collect();
+            self.band(welt, &p, 0.16, farbe, true);
         } else {
             self.viereck(welt, b.ort, b.dreh, mass.map(|x| x + luft), farbe);
         }

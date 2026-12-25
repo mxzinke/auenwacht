@@ -53,6 +53,8 @@ pub enum Art {
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
+/// So far apart are two stages at least.
+pub const STEGE: f32 = 10.;
 /// How the work of a place goes.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Weise {
@@ -907,6 +909,10 @@ impl Welt {
         }
         match art {
             Fischer => {
+                // Two side by side look like one gone wrong, and the lines tangle.
+                if self.bauten.iter().chain(dazu).any(|b| b.art == Fischer && abstand(b.ort, ort) < STEGE) {
+                    return Err(Nein::Belegt);
+                }
                 // Bank at one end, deep enough water under most of the stage and past its head.
                 let nass = [[-1.2, t], [1.2, t], [0., t + 1.5], [0., t * 0.5], [0., 0.]].iter().all(|p| self.land.nass(probe.welt(*p)));
                 if !nass || self.land.nass(probe.welt([0., -t])) {
