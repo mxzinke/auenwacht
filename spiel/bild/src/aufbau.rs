@@ -5,6 +5,8 @@ use crate::haeuser::{Haeuser, geraet, wolke};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
+use crate::festplatz;
+use regeln::fest::Festding;
 use regeln::markt::Gast;
 use regeln::strasse::{Bruecke, Decke, laenge, punkt};
 use regeln::{AmWeg, Art, Ort, Ware, Welt, Zierde, abstand};
@@ -147,6 +149,8 @@ struct Soll {
 struct Stueck {
     was: Was,
     ort: Ort,
+    /// Where it stands when it stands upright.
+    lage: Transform3D,
     knoten: Gd<Node3D>,
     teile: Vec<Gd<MeshInstance3D>>,
     /// Laid out one after the other once the table stands.
@@ -170,7 +174,13 @@ pub struct Aufbauten {
     /// What stands along the paved roads, looked up now and then.
     zierde: Vec<AmWeg>,
     zierde_takt: f32,
+    /// When the world was last looked at.
+    uhr: f64,
+    /// How far the pictures are ahead of it.
+    voraus: f32,
 }
+/// Pieces of a feast: from here on their place in its list, the ropes 32 further on.
+const FEST: u64 = 11 << 40;
 const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
 fn sorte(g: Gast) -> Was {
@@ -245,19 +255,9 @@ fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);
         am(0, Zier::Marktglocke, [7.8, -7.6], -0.6, 6.);
-        if welt.haendler.iter().any(|h| h.da) || welt.jahrmarkt() || welt.fest > 0. {
-            for (k, p) in [[-8., 8.], [8., 8.], [-8., -8.]].into_iter().enumerate() {
-                am(1 + k as u64, Zier::Marktfaehnchen, p, 0.4 * k as f32, 5.);
-            }
-        }
-        if let Some((o, d)) = welt.buehne() {
-            am(12, Zier::Lichterkette, [0., 8.4], 0., 10.);
-            am(13, Zier::Lichterkette, [8.4, 0.], QUER, 10.);
-            am(14, Zier::Lichterkette, [-8.4, 0.], QUER, 10.);
-            for (nr, z, w, r, zeit) in [(9, Zier::Maibaum, 0.56, 7.2, 14.), (10, Zier::Fasstisch, -0.56, 7.4, 4.), (11, Zier::Fasstisch, 2.6, 7.2, 4.)] {
-                her(2 << 40 | nr, Was::Zier(z), nr, m.neben_buehne(w, r), 0.3 * nr as f32, zeit, 1.);
-            }
-            her(2 << 40 | 8, Was::Zier(Zier::Buehne), 0, o, d, 16., 1.);
+        // They stay up all year, so nobody has to conjure them up on a market day.
+        for (k, p) in [[-8., 8.], [8., 8.], [-8., -8.]].into_iter().enumerate() {
+            am(1 + k as u64, Zier::Marktfaehnchen, p, 0.4 * k as f32, 5.);
         }
     }
     for b in welt.bauten.iter().filter(|b| b.art.burgteil()) {
@@ -298,18 +298,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
             her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);
         }
     }
-    // What the guests have put up for this evening.
-    for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate().filter(|(_, a)| a.da) {
-        use regeln::fest::Festding as F;
-        let (z, zeit) = match a.was {
-            F::Feuer => (Zier::Lagerfeuer, 6.),
-            F::Stamm => (Zier::Sitzstamm, 5.),
-            F::Tisch => (Zier::Fasstisch, 4.),
-            F::Fahne => (Zier::Marktfaehnchen, 5.),
-            F::Maibaum => (Zier::Maibaum, 14.),
-            F::Laterne => (Zier::Laterne, 5.),
-        };
-        her(11 << 40 | k as u64, Was::Zier(z), k as u64, a.ort, a.dreh, zeit, 1.);
+    // As far as the hands of the helpers have got with it.
+    for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate().filter(|(_, a)| a.stand > 0.) {
+        her(FEST | k as u64, Was::Zier(festplatz::ziere(a.was)), k as u64, a.ort, a.dreh, 1.2, festplatz::teil(a));
+        if a.was == Festding::Kette && a.stand > 5. / 6. - 0.002 {
+            her(FEST | 32 | k as u64, Was::Zier(Zier::Kettenseil), k as u64, a.ort, a.dreh, 0.5, 1.);
+        }
     }
     if let Some(f) = &welt.feuer {
         use regeln::nachtleben::{STAEMME, STAMMKREIS};
@@ -333,7 +327,7 @@ impl Aufbauten {
         f.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
         f.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
         f.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
-        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: f, takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0. }
+        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: f, takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;
@@ -357,7 +351,8 @@ impl Aufbauten {
         let ecke = |x: f32, z: f32| welt.land.y([s.ort[0] + x * c + z * si, s.ort[1] - x * si + z * c]);
         // Stands level, so that no post hangs in the air.
         let y = [ecke(0., 0.), ecke(a, b), ecke(-a, b), ecke(a, -b), ecke(-a, -b)].into_iter().fold(0., |t, y| t + y / 5.);
-        k.set_transform(lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh));
+        let wo = lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh);
+        k.set_transform(wo);
         let mut teile = vec![];
         // Bridges are part of the valley, not of the bustle.
         let weit = if matches!(s.was, Was::Bruecke(..)) { 600. } else { 170. };
@@ -428,9 +423,14 @@ impl Aufbauten {
             }
         }
         self.wurzel.add_child(&k);
-        Stueck { was: s.was, ort: s.ort, knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
+        Stueck { was: s.was, ort: s.ort, lage: wo, knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, abend: f32, tempo: f32, dt: f32) {
+        // As much as there is time in the valley, also when the picture leaps an hour.
+        self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
+        let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
+        self.voraus = self.voraus.clamp(-0.3, 0.3);
+        self.uhr = welt.zeit;
         self.takt -= dt;
         self.zeit += dt;
         if self.takt <= 0. {
@@ -462,9 +462,19 @@ impl Aufbauten {
                 self.alle.get_mut(&id).unwrap().ziel = s.bis;
             }
         }
+        for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
+            for id in [FEST | k as u64, FEST | 32 | k as u64] {
+                let Some(s) = self.alle.get_mut(&id) else { continue };
+                let Was::Zier(z @ (Zier::Maibaum | Zier::Kettenseil)) = s.was else { continue };
+                let t = festplatz::stellung(z, a, s.lage);
+                if s.knoten.get_transform() != t {
+                    s.knoten.set_transform(t);
+                }
+            }
+        }
         self.alle.retain(|_, s| {
             if s.steht != s.ziel {
-                let k = dt * tempo / s.zeit;
+                let k = spanne / s.zeit;
                 s.steht += (s.ziel - s.steht).clamp(-k * 1.4, k);
                 zeige_bis(s);
                 if s.steht <= 0. && s.ziel <= 0. {

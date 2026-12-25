@@ -51,13 +51,16 @@ pub fn fahne(w: &mut Werk, c: V) {
 
 pub fn maibaum(w: &mut Werk) {
     let spitze = Y * 6.92;
-    w.rund(0.213, Balken, HOLZ, -Y * 0.427, spitze, 0.124);
+    // Three lengths, scarfed one to the other: more than that nobody carries on a shoulder.
+    for (f, von, bis) in [(0.1, -0.427, 2.1), (0.3, 2.1, 4.5), (0.5, 4.5, 6.92)] {
+        w.rund(f, Balken, HOLZ, Y * von, Y * bis, 0.124);
+    }
     if w.nah {
         let punkt = |j| kreis(j as f32 * 0.391) * 0.132 + Y * (j as f32 * 0.058);
         for i in 0..117 {
             let a = punkt(i);
             let b = punkt(i + 1);
-            w.tafel(0.445, Tuch, if i % 32 < 16 { LEINEN } else { BLAU }, (a + b) * 0.5, (b - a) * 0.5, Y * 0.074);
+            w.tafel((i as f32 * 0.0044).max(0.1) + 0.03, Tuch, if i % 32 < 16 { LEINEN } else { BLAU }, (a + b) * 0.5, (b - a) * 0.5, Y * 0.074);
         }
     }
     let n = if w.nah { 28 } else { 10 };
@@ -95,17 +98,21 @@ pub fn maibaum(w: &mut Werk) {
     burg::wimpel(w, spitze - Y * 0.405, 1.469, OXID);
 }
 
-pub fn kette(w: &mut Werk, bau: &mut Bau) {
+pub fn kette(w: &mut Werk) {
     for s in [-1., 1.] {
         let p = X * (s * 3.758);
-        w.pfahl(0.178, p - Y * 0.327, 4.59, 0.161);
+        let f = if s < 0. { 0.2 } else { 0.55 };
+        w.pfahl(f, p - Y * 0.327, 4.59, 0.161);
         if w.nah {
-            w.kranz(0.082, Bruchstein, STEIN, p, &[(0.243, -0.305), (0.232, 0.271), (0.119, 0.36), (0., 0.36)], 8);
+            w.kranz(f - 0.1, Bruchstein, STEIN, p, &[(0.243, -0.305), (0.232, 0.271), (0.119, 0.36), (0., 0.36)], 8);
             for y in [3.915, 4.163] {
-                w.rund(0.313, Balken, METALL, p + Y * y, p + Y * (y + 0.048), 0.129);
+                w.rund(f + 0.1, Balken, METALL, p + Y * y, p + Y * (y + 0.048), 0.129);
             }
         }
     }
+}
+/// The rope with its lanterns, from post to post. Its left end is the origin's height.
+pub fn kettenseil(w: &mut Werk, bau: &mut Bau) {
     let punkt = |i: i32| {
         let t = i as f32 / 8.;
         V(t * 3.758, 3.307 + t * t * 0.752, 0.)
@@ -188,6 +195,33 @@ pub fn buehne(w: &mut Werk, bau: &mut Bau) {
         }
     }
     bau.platz("gaukler", Y * 0.792, 0.);
+}
+/// A garland rolled up, as one carries it on the shoulder.
+pub fn girlande(w: &mut Werk) {
+    let n = if w.nah { 34 } else { 9 };
+    for i in 0..n {
+        let punkt = |i: i32| {
+            let a = TAU * i as f32 / n as f32 * if w.nah { 2. } else { 1. };
+            let r = 0.36 + 0.035 * (a * 3.).sin();
+            V(0.05 * (a * 0.5).cos(), r * a.cos(), r * a.sin())
+        };
+        let (a, b) = (punkt(i), punkt(i + 1));
+        w.rund(1., Tuch, GRUEN * (0.65 + 0.6 * (i as f32 * 3.71).sin().abs()), a, a + (b - a) * 1.25, if w.nah { 0.06 } else { 0.09 });
+        if w.nah && i % 3 == 0 {
+            let c = [LEINEN, OXID, STROH, BLAU][i as usize / 3 % 4];
+            w.kranz(1., Tuch, c, a + V(0.05, 0., 0.), &[(0.05, -0.03), (0.055, 0.03), (0., 0.06)], 6);
+        }
+    }
+}
+/// The chain of lights in its basket.
+pub fn kettenkorb(w: &mut Werk) {
+    w.kranz(1., Balken, STROH, X * 0., &[(0.15, 0.), (0.23, 0.2), (0.21, 0.2), (0.13, 0.03)], if w.nah { 14 } else { 6 });
+    for i in 0..5 {
+        let p = kreis(i as f32 * 1.257) * 0.115 + Y * 0.12;
+        let c = if i % 2 == 0 { OXID } else { BLAU };
+        w.kranz(1., Glas, STROH, p, &[(0.05, 0.), (0.075, 0.13)], if w.nah { 8 } else { 4 });
+        w.kranz(1., Tuch, c, p, &[(0.095, 0.12), (0.03, 0.2), (0., 0.2)], if w.nah { 8 } else { 4 });
+    }
 }
 pub fn fasstisch(w: &mut Werk) {
     land::fass(w, X * 0., 0.438, 1.011);

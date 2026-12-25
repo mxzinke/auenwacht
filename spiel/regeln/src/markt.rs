@@ -242,10 +242,10 @@ impl Welt {
         }
         if h == 7 && self.markttag() || h == 18 {
             let vorher = self.griffe();
-            if h == 18 { self.staende.clear() } else { self.staende_vergeben() }
+            if h == 18 { self.staende.retain(|s| s.da) } else { self.staende_vergeben() }
             self.umlenken(vorher);
         }
-        if h == 16 && self.jahrmarkt() && self.haendler.len() > 1 {
+        if h == 10 && self.jahrmarkt() && self.haendler.len() > 1 {
             self.feste_feiern(crate::fest::Anlass::Markt);
         }
     }
@@ -354,8 +354,7 @@ impl Welt {
         let kommt = self.kommt(markt.id, ware);
         if h >= SCHLUSS || liegt + kommt == 0 && (quelle.is_none() || da && h > 14.) {
             if da {
-                self.staende[i].da = false;
-                p.push_back(Tun::Tu(Haltung::Heben, 8., Wirkung::Nichts));
+                self.packe_ein(m, i, p);
                 return true;
             }
             self.staende.remove(i);
@@ -381,6 +380,27 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Verkaufen, 9., Wirkung::Nichts));
         }
         true
+    }
+    /// Whoever sold here takes the stall down before anything else, a feast included: nothing is left standing about.
+    pub(crate) fn stand_ab(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if (7. ..SCHLUSS).contains(&self.stunde()) || self.alarm() || self.staende.is_empty() {
+            return false;
+        }
+        // Fallen ill, or worse: a neighbour does it.
+        let verwaist = |s: &Stand| m.tauglich() && crate::abstand(m.ort, s.platz) < 40. && s.wer.and_then(|i| self.wer(i)).is_none_or(|v| !v.tauglich());
+        let Some(i) = self.staende.iter().position(|s| s.da && (s.wer == Some(m.id) || verwaist(s))) else { return false };
+        self.staende[i].wer = Some(m.id);
+        self.packe_ein(m, i, p);
+        true
+    }
+    fn packe_ein(&mut self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) {
+        let Stand { platz, blick, .. } = self.staende[i];
+        if crate::abstand(m.ort, platz) > 0.5 {
+            p.push_back(Tun::Geh(platz));
+            return;
+        }
+        self.staende[i].da = false;
+        p.extend([Tun::Schau(blick), Tun::Tu(Haltung::Heben, 8., Wirkung::Nichts)]);
     }
     /// Whoever wants to sell at nine sets out in time: before daybreak each looks how long the way is, one per tick.
     pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {

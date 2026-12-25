@@ -3,12 +3,14 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 global uniform float tageslicht;
 global uniform vec2 wind;
 global uniform vec3 sonnenlicht;
-uniform sampler2D wolke : filter_linear_mipmap, repeat_disable;
+uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
 varying vec4 dunst;
+varying flat vec3 los;
 
 void vertex() {
     float a = INSTANCE_CUSTOM.x;
     float alter = INSTANCE_CUSTOM.y;
+    los = vec3(fract(float(INSTANCE_ID)*vec2(.618,.382)+a), alter);
     vec2 p = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a))) * VERTEX.xy;
     vec3 ort=MODEL_MATRIX[3].xyz;
     ort.xz+=wind*(5.6*alter*alter+.75*alter);
@@ -21,9 +23,18 @@ void vertex() {
     float abend=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
     float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
     farbe=mix(farbe,vec3(2.16,1.19,.46),abend*(.24+.75*gegen*gegen));
-    dunst = vec4(farbe, COLOR.a * mix(.69,1.+.44*abend,tageslicht) * smoothstep(4.,17.,length(mitte)));
+    dunst = vec4(farbe, COLOR.a * mix(.69,1.+.44*abend,tageslicht) * smoothstep(4.,17.,length(mitte)) * (1.-smoothstep(95.,150.,length(mitte))));
 }
 void fragment() {
-    ALBEDO = dunst.rgb;
-    ALPHA = dunst.a * texture(wolke,UV).a;
+    // Curls inside a torn hull. The older, the more of it has dissolved.
+    float zeit = TIME*.03;
+    float grob = texture(rausch,UV*.5+los.xy+vec2(0.,zeit)).r;
+    float fein = texture(rausch,UV*1.15+los.yx+(grob-.5)*.4-zeit).r;
+    float huelle = 1.-smoothstep(.1,1.,length(UV-.5)*2.+(grob-.5)*.75);
+    // Over the chimney still one column, torn into threads only higher up.
+    float jung = 1.-smoothstep(.0,.35,los.z);
+    float dicht = huelle*mix(.42+1.05*(grob*.45+fein*.55),.80+.35*fein,jung*.75);
+    float fort = .46*los.z;
+    ALBEDO = dunst.rgb*(.80+.36*fein);
+    ALPHA = dunst.a * smoothstep(.02+fort,.86+fort*.6,dicht);
 }

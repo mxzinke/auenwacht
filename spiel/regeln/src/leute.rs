@@ -13,6 +13,10 @@ pub enum Wer {
     Frau,
     Kind,
 }
+/// So many different heads there are.
+pub fn koepfe(w: Wer) -> u8 {
+    if w == Wer::Kind { 6 } else { 8 }
+}
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Rolle {
     #[default]
@@ -179,8 +183,15 @@ pub enum Wirkung {
     Uebergabe(u32, u16),
     /// Puts up a piece of this feast.
     Stellen(u32, u8),
-    /// Takes it down again when the feast is over.
+    /// Takes a load of it away again when the feast is over.
     Abbauen(u32, u8),
+    /// Takes this for the feast out of a house, or puts it back there.
+    Festlast(crate::festbau::Festlast),
+    Festweg,
+    /// Works on this piece of the feast, raises its tree from this place, puts up a ladder there or takes it along.
+    Festbau(u32, u8),
+    Festheben(u32, u8, u8),
+    Festleiter(u32, u8, u8, bool),
     Umarme(u32),
     /// Goes up to this one with open arms.
     Arme(u32),
@@ -220,7 +231,7 @@ impl Wirkung {
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Festbau(..) | Festheben(..) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -290,6 +301,9 @@ pub struct Mensch {
     pub rest: f32,
     pub drin: Option<u32>,
     pub traegt: Option<(Ware, u16)>,
+    /// Something for a feast, no good of the village.
+    #[serde(default)]
+    pub festlast: Option<crate::festbau::Festlast>,
     pub fuhre: Fuhre,
     pub plan: VecDeque<Tun>,
     pub pfad: Vec<Ort>,
@@ -1036,6 +1050,8 @@ impl Welt {
                 }
                 fertig
             }
+            Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
+            Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
@@ -1119,8 +1135,12 @@ impl Welt {
                 self.tat(id);
             }
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
-            Wirkung::Stellen(id, k) => self.stell_hin(id, k),
-            Wirkung::Abbauen(id, k) => self.bau_ab(id, k),
+            Wirkung::Stellen(id, k) => return self.stell_hin(m, id, k),
+            Wirkung::Festlast(l) => m.festlast = Some(l),
+            Wirkung::Festweg => m.festlast = None,
+            Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
+            Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
+            Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
             Wirkung::Arme(id) => self.arme(m, id),
             Wirkung::Aus(id) => self.klein_aus(Some(m), id),
@@ -1447,6 +1467,12 @@ impl Welt {
             }
             return p;
         }
+        if m.festlast.is_some() && !self.festgriff(m, &mut p) {
+            self.festlast_weg(m, &mut p);
+        }
+        if !p.is_empty() {
+            return p;
+        }
         // Cart and ox go back to their shed before supper, not along to the dance.
         if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || m.krank || self.feiert().is_some()) {
             return self.wagen_heim(m);
@@ -1470,7 +1496,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) {
+        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();

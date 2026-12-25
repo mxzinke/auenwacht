@@ -411,7 +411,7 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
             let mut x = x.cast::<MeshInstance3D>();
             let l = x.get_name().to_string().rsplit('_').next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
             let gross = matches!(s, Sorte::Ochse | Sorte::Reh | Sorte::Schaf | Sorte::Schwein);
-            let weiten = if gross { [(0., 13.), (13., 40.), (40., 150.)] } else { [(0., 8.), (8., 24.), (24., 75.)] };
+            let weiten = if gross { [(0., 13.), (13., 40.), (40., 260.)] } else { [(0., 8.), (8., 24.), (24., 75.)] };
             let (von, bis) = weiten[l.min(2)];
             sicht(&x, von, bis + 0.3);
             // From close by the plainest mesh throws the shadow; small ones far away need none.
@@ -727,7 +727,7 @@ impl Tiere {
             }
             let p = Vector3::new(t.ort[0], y, t.ort[1]);
             t.lage = Some((p, t.blick));
-            let zeigt = t.frisch || feld.sieht(p, 1.6, 170.) || feld.reihum(t.heim * 5 + t.nr);
+            let zeigt = t.frisch || feld.sieht(p, 1.6, 260.) || feld.reihum(t.heim * 5 + t.nr);
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
@@ -1198,7 +1198,7 @@ impl Tiere {
             let geht = weg > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
             let p = Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1]);
-            let zeigt = t.frisch || feld.sieht(p, 2.2, 170.) || feld.reihum(m.id);
+            let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);
             t.lage = Some((p, t.blick));
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;

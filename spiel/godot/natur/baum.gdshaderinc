@@ -40,9 +40,11 @@ float maske(vec2 pixel){
 vec4 trieb(vec2 uv,vec3 farbe) {
     vec3 daten=texture(reisig,uv-vec2(1.,0.)).rgb;
     vec2 stoff=daten.gb/max(.015,daten.r);
-    float reif=schnee*smoothstep(.25,.84,stoff.y);
-    vec3 g=vec3(.74,.75,.78)*(.31+stoff.x*stoff.x*1.43);
-    return vec4(mix(g*farbe,vec3(.70,.77,.87),reif*.86),daten.r*2.29);
+    // Snow lies on top of the twigs, their underside stays dark: that is what makes them read as wood.
+    float reif=schnee*smoothstep(.34,.70,stoff.y);
+    vec3 g=vec3(.74,.75,.78)*(.31+stoff.x*stoff.x*1.43)*mix(1.,.60,schnee);
+    // Far off a card is mostly air. It thins out instead of closing to a solid fan.
+    return vec4(mix(g*farbe,vec3(.86,.92,1.),reif*.92),daten.r*mix(1.55,2.29,smoothstep(.25,.7,daten.r)));
 }
 // How far a tree stands in the way: 0 not at all, 1 it steps aside.
 float weicht(vec3 fuss,vec3 oben,mat4 blick,float m){

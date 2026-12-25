@@ -248,6 +248,9 @@ void fragment(){
             float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*fest+.30*sohle));
             // Tufts and stones look out where the cover is thin.
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
+            // The first frost is rime on every blade, not a veil over the meadow.
+            float voll=smoothstep(.62,.97,schnee);
+            weich=mix(.72*smoothstep(.42,.86,weiss*.80+(halme.a-.45)*1.05+rand*.16+(fleck.g-.5)*.45),weich,voll);
             vec3 flocke=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),weich)*(.80+.38*fleck.g);
             // By day the sun does the rest, else the whole valley burns out.
             flocke*=mix(vec3(1.),vec3(.605,.65,.73),tageslicht);
@@ -264,6 +267,7 @@ void fragment(){
             // Dry stalks stand out of it.
             float stoppel=smoothstep(.60,.86,halme.a+(fleck.r-.5)*.7)*(1.-gang);
             flocke=mix(flocke,vec3(.30,.235,.14),stoppel*.42);
+            flocke=mix(vec3(.39,.42,.44)*(.62+.3*fleck.g+.42*halme.a),flocke,max(smoothstep(.45,.74,schnee),1.-tageslicht));
             // Feet mix the snow into the sand.
             c=mix(c,vec3(.225,.205,.188)*(.8+.4*korn.r),schnee*gang*.62);
             c=mix(c,flocke,weich);

@@ -1377,7 +1377,7 @@ impl Tafel {
         });
     }
     fn leiste(&mut self, welt: &Welt, s: Stand2) {
-        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && welt.feier.is_none();
+        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && !welt.fest_steht_an();
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
         let st = stempel(|h| {
             (welt.offen, welt.rang as u8, wein, wache, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
@@ -2062,12 +2062,21 @@ impl Werk {
         z.add_child(&self.text(&wann, 16, false));
         Some(z)
     }
-    fn haendereihe(&self, welt: &Welt, id: u32, modus: Modus) -> Gd<HBoxContainer> {
-        let mut z = self.zeile(6);
+    fn haendereihe(&self, welt: &Welt, id: u32, modus: Modus, namen: bool) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(if namen { 0 } else { 6 });
         let voll = welt.bau(id).map_or(0, |b| b.art.plan().haende as usize);
         let da: Vec<_> = welt.leute.iter().filter(|m| m.arbeit == Some(id)).collect();
         for m in &da {
-            z.add_child(&self.kopfknopf(m, 50., modus == Modus::Versetzen(m.id), &m.name));
+            let mut k = self.kopfknopf(m, 50., modus == Modus::Versetzen(m.id), &m.name);
+            if namen {
+                k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+                let mut s = self.stapel(-2);
+                s.add_child(&k);
+                s.add_child(&self.rufname(m, 14, 66.));
+                z.add_child(&s);
+            } else {
+                z.add_child(&k);
+            }
         }
         for _ in da.len()..voll {
             // An empty place: one click brings the nearest free pair of hands.
@@ -2257,7 +2266,7 @@ impl Werk {
             }
         }
         if b.art.plan().haende > 0 {
-            r.add_child(&self.haendereihe(welt, id, s.modus));
+            r.add_child(&self.haendereihe(welt, id, s.modus, false));
         }
         if b.art.lager() {
             let (n, platz) = (b.lager.summe(), b.raum());
@@ -3387,13 +3396,16 @@ impl Werk {
         let mut b = self.kopfknopf(m, 64., false, &m.name);
         b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
         k.add_child(&b);
-        // The first name is enough under a face.
-        let mut n = self.text(m.name.split(' ').next().unwrap_or(""), 16, false);
-        n.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        n.set_custom_minimum_size(Vector2::new(94., 0.));
-        n.set_clip_text(true);
-        k.add_child(&n);
+        k.add_child(&self.rufname(m, 16, 94.));
         k
+    }
+    /// The first name is enough under a face.
+    fn rufname(&self, m: &regeln::leute::Mensch, px: i32, breit: f32) -> Gd<Label> {
+        let mut n = self.text(m.name.split(' ').next().unwrap_or(""), px, false);
+        n.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        n.set_custom_minimum_size(Vector2::new(breit, 0.));
+        n.set_clip_text(true);
+        n
     }
     fn betriebszeile(&self, welt: &Welt, b: &regeln::bauen::Bau) -> Gd<PanelContainer> {
         let mut r = self.rahmen("sprechblase", 9.);
@@ -3401,7 +3413,7 @@ impl Werk {
         let mut z = self.zeile(10);
         z.add_child(&self.knopf(baubild(b.art), 58., false, "Zum Haus", Wunsch::Wahl(Wahl::Bau(b.id))));
         let mut n = self.stapel(2);
-        n.set_custom_minimum_size(Vector2::new(166., 0.));
+        n.set_custom_minimum_size(Vector2::new(148., 0.));
         n.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         n.add_child(&self.titel(b.art.name(), 20, false));
         let lage = welt.lage(b.id);
@@ -3415,7 +3427,7 @@ impl Werk {
         }
         n.add_child(&k);
         z.add_child(&n);
-        z.add_child(&self.haendereihe(welt, b.id, Modus::Schau));
+        z.add_child(&self.haendereihe(welt, b.id, Modus::Schau, true));
         r.add_child(&z);
         r
     }
@@ -3680,8 +3692,10 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
         }
         _ => {}
     }
-    let n = if art == "kind" { 6 } else { 8 };
-    bild("gesicht", &format!("{art}{}", m.gesicht % n)).or_else(|| bild("knopf", "leute"))
+    let n = regeln::leute::koepfe(m.wer);
+    // Painted once, and three times as a cousin of it by werkzeug/bildnisse.py.
+    let vetter = [String::new(), "_1".into(), "_2".into(), "_3".into()][(m.gesicht / n % 4) as usize].clone();
+    bild("gesicht", &format!("{art}{}{vetter}", m.gesicht % n)).or_else(|| bild("knopf", "leute"))
 }
 /// The valley from above, painted from the rules.
 fn landkarte(welt: &Welt) -> Gd<Texture2D> {
