@@ -58,6 +58,15 @@ struct Erweiterung;
 #[gdextension]
 unsafe impl ExtensionLibrary for Erweiterung {}
 
+/// How a vein tints the ground above it.
+fn erzfarbe(w: Ware) -> Color {
+    match w {
+        Ware::Eisen => Color::from_rgb(0.80, 0.30, 0.12),
+        Ware::Salz => Color::from_rgb(0.92, 0.95, 1.),
+        Ware::Kohle => Color::from_rgb(0.06, 0.06, 0.09),
+        _ => Color::from_rgb(0.95, 0.75, 0.25),
+    }
+}
 const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
 /// Gold vanishes on sand.
@@ -2445,17 +2454,29 @@ impl Spiel {
             _ => {}
         }
         if self.bodenschau {
-            // Good earth green, poor earth brown, around where one looks.
-            let (x, z) = ((t.kamera.ist.x / 6.).round() * 6., (t.kamera.ist.z / 6.).round() * 6.);
-            for j in -7..=7 {
-                for i in -7..=7 {
-                    let o = [x + i as f32 * 6., z + j as f32 * 6.];
-                    let g = welt.boden(o);
-                    if g > 0.05 {
-                        let c = Color::from_rgba(0.95 - 0.6 * g, 0.35 + 0.55 * g, 0.2, 0.75);
-                        t.zeichen.ring(welt, o, 0.4 + g, 0.35, c);
-                    }
-                }
+            // Good earth green, poor earth brown, around where one looks. It fades towards the rim.
+            let m = [(t.kamera.ist.x / 3.).round() * 3., (t.kamera.ist.z / 3.).round() * 3.];
+            t.zeichen.tuch(welt, m, 3., 40, |o| {
+                let g = welt.boden(o);
+                let rand = ((60. - abstand(o, m)) / 14.).clamp(0., 1.);
+                // Three steps with soft edges: a field wants to know where it is good, not how good to a hair.
+                let stufe = |x: f32| ((g - x) / 0.07 + 0.5).clamp(0., 1.);
+                let c = Color::from_rgb(0.50, 0.13, 0.02).lerp(Color::from_rgb(0.46, 0.33, 0.02), stufe(0.6).into()).lerp(Color::from_rgb(0.03, 0.36, 0.03), stufe(0.85).into());
+                Color { a: 0.46 * rand * ((g - 0.02) / 0.06).clamp(0., 1.), ..c }
+            });
+            // What lies below shows through: faint if somebody only thinks so, full if the prospector has been there.
+            for a in welt.adern.iter().filter(|a| a.menge > 0) {
+                let (r, dicht) = match a.wissen {
+                    regeln::gebiet::Wissen::Vielleicht => (11., 0.34),
+                    regeln::gebiet::Wissen::Wahrscheinlich => (9., 0.55),
+                    regeln::gebiet::Wissen::Sicher => (7., 0.85),
+                };
+                let f = erzfarbe(a.was);
+                t.zeichen.tuch(welt, a.ort, 1., 2 * r as i32, |o| {
+                    let w = (o[0] - a.ort[0]).atan2(o[1] - a.ort[1]);
+                    let k = r * (0.82 + 0.1 * (3. * w).sin() + 0.08 * (5. * w + a.ort[0]).cos());
+                    Color { a: dicht * ((k - abstand(o, a.ort)) / 2.5).clamp(0., 1.), ..f }
+                });
             }
         }
         let _p = profil::teil("Zeichen Netz");
@@ -2576,7 +2597,7 @@ impl Spiel {
         }
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
-            setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
+            setze(p, "ware", &tafel::schluessel(a.was.name()), 48.);
         }
         // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
         let mut belegt = vec![];
