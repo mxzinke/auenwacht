@@ -69,11 +69,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         fachwerk::balkon(w, V(0., h + 0.02, tiefe / 2. + vor - 0.05), 2.3, 0.84, vor + 0.02);
     }
     if art != Taverne {
-        let n = if art == Berghuette { 7 } else { 3 };
-        for j in 1..=n {
-            let y = (sockel + 0.63) * j as f32 / n as f32;
-            w.block(0.167, Bruchstein, STEIN, V(tuer, y / 2., z + (n - j) as f32 * 0.291 + 0.132), V(1.46, y, 0.292));
-        }
+        bau.treppe = Some(haus::treppe(w, tuer, t, sockel));
     }
     bau.tuer = [tuer, z + if art == Berghuette { 2.25 } else { 1.15 }];
     lampe(w, bau, V(tuer - 0.92, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));

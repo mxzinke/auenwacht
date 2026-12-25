@@ -1096,7 +1096,18 @@ impl Leute {
             }
             if f.versatz.ort != Vector3::ZERO || f.versatz.dreh != 0. {
                 let v = f.versatz.ort;
-                p += v + Vector3::UP * if m.hoch > 0. { 0. } else { duell::stufe(welt, m.ort, v) };
+                // Whoever is pushed onto the steps of a house fights on them, not in them.
+                let o = [m.ort[0] + v.x, m.ort[1] + v.z];
+                let hinauf = if m.hoch > 0. || v == Vector3::ZERO {
+                    0.
+                } else {
+                    match crate::tuer::stufe(welt, haeuser, o) {
+                        Some(y) => y.max(welt.boden_hoehe(o)) - p.y,
+                        None if crate::tuer::stufe(welt, haeuser, m.ort).is_some() => welt.boden_hoehe(o) - p.y,
+                        None => duell::stufe(welt, m.ort, v),
+                    }
+                };
+                p += v + Vector3::UP * hinauf;
                 blick += f.versatz.dreh;
             }
             if m.fuhre == Fuhre::Karre || f.schwenk != (Vector3::ZERO, 0.) {
