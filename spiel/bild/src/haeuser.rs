@@ -1079,8 +1079,10 @@ impl Waren {
     fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, gestapelt: &std::collections::HashSet<u32>) {
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
+        // A new road or a neighbour's garden may drive the goods inside.
+        welt.land.strassen.len().hash(&mut h);
         for b in &welt.bauten {
-            (b.id, b.lager.0).hash(&mut h);
+            (b.id, b.fertig(), b.lager.0).hash(&mut h);
         }
         for d in &welt.dinge {
             (d.id, d.menge).hash(&mut h);
@@ -1135,6 +1137,8 @@ impl Waren {
                         plaetze = vec![([0.; 3], 0.)];
                         lage(o, welt.land.y(o), dreh)
                     }
+                    // Where nothing may stand before the door it has gone inside.
+                    None if b.art == Art::Wohnhaus && b.fertig() => continue,
                     None => boden,
                 };
                 if plaetze.is_empty() && b.art == Art::Keller && b.fertig() {
