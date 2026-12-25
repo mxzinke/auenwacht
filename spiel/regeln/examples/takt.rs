@@ -5,14 +5,11 @@ fn main() {
     let stand = std::fs::read_to_string(&a[0]).unwrap();
     let mut w = Welt::laden(&stand).unwrap();
     let n = a.get(1).and_then(|x| x.parse::<f32>().ok()).unwrap_or(1080.) as usize * 10;
-    let (mut summe, mut schlimm) = (0f32, vec![]);
     let mut wann = vec![];
     for _ in 0..n {
         let u = std::time::Instant::now();
         w.schritt();
         let t = u.elapsed().as_secs_f32() * 1000.;
-        summe += t;
-        schlimm.push(t);
         wann.push((t, w.stunde()));
     }
     for _ in 1..a.get(2).and_then(|x| x.parse::<usize>().ok()).unwrap_or(1) {
@@ -23,8 +20,8 @@ fn main() {
             wann[i].0 = wann[i].0.min(u.elapsed().as_secs_f32() * 1000.);
         }
     }
-    schlimm = wann.iter().map(|x| x.0).collect();
-    summe = schlimm.iter().sum();
+    let mut schlimm: Vec<f32> = wann.iter().map(|x| x.0).collect();
+    let summe: f32 = schlimm.iter().sum();
     wann.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!("{:.2?}", &wann[..24]);
     for g in [0.02, 0.05, 0.1, 0.3, 1., 3., 100.] {
