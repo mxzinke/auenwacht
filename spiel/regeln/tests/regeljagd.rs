@@ -1,5 +1,5 @@
 //! What the hunt with thrown orders has found (tests/hilfe/jagd.rs), each fault as small as it gets.
-use regeln::{abbruch::BEDENKZEIT, leute::Tun, welt::Stelle, *};
+use regeln::{abbruch::BEDENKZEIT, leute::{Rolle, Tun}, welt::Stelle, *};
 
 fn lauf(w: &mut Welt, sekunden: f64) {
     let bis = w.zeit + sekunden;
@@ -600,4 +600,16 @@ fn fuer_eine_aufgegebene_strasse_traegt_keiner_mehr() {
     w.schritt();
     neu.schritt();
     assert!(w.speichern() == neu.speichern(), "the loaded one goes another way");
+}
+
+/// A robber sent to the bakery held its only place, and the oven stayed cold.
+#[test]
+fn nur_wer_hier_wohnt_bekommt_arbeit() {
+    let mut w = morgens(8.);
+    let haus = w.stelle_hin(Art::Backstube, [21., 21.], 0.);
+    let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+    m.rolle = Rolle::Raeuber(999);
+    let wer = m.id;
+    assert!(w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(haus) }).is_err());
+    assert_eq!(w.haende(haus), 0);
 }
