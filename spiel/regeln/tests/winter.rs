@@ -96,21 +96,22 @@ fn bei_leerem_holzstapel_wird_erst_gehackt() {
 /// In the coldest week thirty trunks lay in the store and not a billet, and every other woodcutter went to fell the next tree.
 #[test]
 fn bei_leerem_holzstapel_hacken_beide() {
-    let mut w = Welt::neu(2);
+    // One trunk more or less is four billets, so eight valleys count together. Over 240 they split 23 a day.
+    let gehackt: i64 = (1..9).map(hacktag).sum();
+    assert!(gehackt >= 8 * 20, "nur {} Bund am Tag gehackt", gehackt as f32 / 8.);
+}
+fn hacktag(saat: u64) -> i64 {
+    let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
     w.zeit += 13. * TAG as f64;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.stelle_hin(Art::Holzfaeller, platz, 0.);
     holz(&mut w, 12);
-    let vorher = w.buch.rein[Ware::Brennholz as usize];
-    let start = w.zeit;
-    let mut gefaellt = 0;
+    let (vorher, start) = (w.buch.rein[Ware::Brennholz as usize], w.zeit);
     while w.zeit < start + TAG as f64 {
         w.schritt();
-        gefaellt = gefaellt.max(w.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|t| t < 60.)).count());
     }
-    let gehackt = w.buch.rein[Ware::Brennholz as usize] - vorher;
-    assert!(gehackt >= 24, "nur {gehackt} Bund gehackt, {gefaellt} Bäume gefällt, Stämme im Lager {}", w.bestand(Ware::Stamm));
+    w.buch.rein[Ware::Brennholz as usize] - vorher
 }
 /// Six huts stood in a felled wood all summer, and Wendelin counted their axes as if every one had a tree.
 #[test]

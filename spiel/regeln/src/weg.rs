@@ -1,8 +1,7 @@
 //! Finding the way: over grass, better over paths, never through walls or water.
 use crate::land::{Land, N};
 use crate::{Ort, abstand};
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::HashMap;
 
 /// What a step onto each field costs in tenths, 0 where nobody can walk.
 #[derive(Clone, Default)]
@@ -42,6 +41,8 @@ pub(crate) mod gemerkt {
 /// A trunk is worth a detour of several fields.
 const BAUM: u8 = 100;
 const BEET: u8 = 60;
+/// Through a bush only where there is no other way.
+const BUSCH: u8 = 42;
 type Spur = Vec<(usize, u32)>;
 /// One bit for every eight by eight fields.
 #[derive(Clone, Copy, Default)]
@@ -75,8 +76,8 @@ struct Eintrag {
 struct Tafel {
     // As long as sixteen bits can count, so no index needs a check.
     feld: Box<[Eintrag; N * N]>,
-    // Group equal A* scores. Within a group the lowest field still wins.
-    faecher: Vec<(u32, BinaryHeap<Reverse<u16>>)>,
+    // Group equal A* scores. Within a group the latest field goes first: it is the furthest on.
+    faecher: Vec<(u32, Vec<u16>)>,
     nr: u32,
     /// Where the last search looked.
     gesehen: Kacheln,
@@ -289,6 +290,17 @@ impl Karte {
                 kosten[f] = kosten[f].saturating_add(BEET);
             }
         }
+        let mut meide = |f: usize| {
+            if (1..=50).contains(&kosten[f]) {
+                kosten[f] += BUSCH;
+            }
+        };
+        land.buschfelder().for_each(&mut meide);
+        for k in &land.dickicht.beiwerk {
+            let r = k.2[0].hypot(k.2[1]) / 2. + 0.3;
+            let [i, j] = k.0.map(|v| [v - r, v + r].map(|v| (v + 128.).clamp(0., N as f32 - 1.) as usize));
+            (j[0]..=j[1]).flat_map(|j| (i[0]..=i[1]).map(move |i| j * N + i)).filter(|&f| crate::platz::abstand_kasten(Land::ort(f), k).1 < 0.3).for_each(&mut meide);
+        }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
                 if kosten[f] > 0 {
@@ -304,9 +316,13 @@ impl Karte {
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
     }
-    /// Free, and nobody's cabbages.
-    pub fn gut(&self, p: Ort) -> bool {
+    /// Free, and nobody's cabbages. A bush may be there.
+    pub fn ohne_beet(&self, p: Ort) -> bool {
         self.frei(p) && Land::feld(p).is_some_and(|f| !self.beet.contains(&f))
+    }
+    /// Free, nobody's cabbages, no bush and no trunk.
+    pub fn gut(&self, p: Ort) -> bool {
+        Land::feld(p).is_some_and(|f| (1..=50).contains(&self.kosten[f]))
     }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
@@ -332,20 +348,24 @@ impl Karte {
         }
         None
     }
-    /// The dearness of the straight line, or none if something is in the way.
-    fn linie(&self, a: Ort, b: Ort) -> Option<f32> {
+    /// The dearness of the straight line, or none if something is in the way. `streng`: a bush, a trunk or a bed is.
+    fn linie(&self, a: Ort, b: Ort, streng: bool) -> Option<f32> {
         let l = abstand(a, b);
         let n = (l / 0.4).ceil().max(1.) as usize;
         let mut summe = 0.;
         for i in 0..=n {
             let t = i as f32 / n as f32;
             let k = self.kosten[Land::feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])?];
-            if k == 0 {
+            if k == 0 || streng && k > 50 && i > 1 && i + 1 < n {
                 return None;
             }
             summe += k as f32;
         }
         Some(summe / (n + 1) as f32 * l)
+    }
+    /// Is there open ground all along the straight line?
+    pub(crate) fn sieht(&self, a: Ort, b: Ort) -> bool {
+        self.linie(a, b, false).is_some()
     }
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
@@ -377,14 +397,22 @@ impl Karte {
                     (70, 14)
                 } else if kosten[f] > BAUM {
                     (45, 0)
+                } else if kosten[f] > 50 {
+                    (24, 0)
                 } else {
                     continue;
                 };
                 let (x, y) = (f % N, f / N);
-                for j in y.saturating_sub(2)..(y + 3).min(N) {
-                    for i in x.saturating_sub(2)..(x + 3).min(N) {
+                // Amid water or rock its neighbours say it all.
+                if weit > 0 && x > 0 && y > 0 && x + 1 < N && y + 1 < N && [f - 1, f + 1, f - N, f + N, f - N - 1, f - N + 1, f + N - 1, f + N + 1].iter().all(|&g| kosten[g] == 0) {
+                    continue;
+                }
+                // The wagon cuts the corners its ox goes round.
+                let r = if weit > 0 { 3 } else { 1 };
+                for j in y.saturating_sub(r)..(y + r + 1).min(N) {
+                    for i in x.saturating_sub(r)..(x + r + 1).min(N) {
                         let t = &mut teuer[j * N + i];
-                        *t = (*t).max(if i.abs_diff(x).max(j.abs_diff(y)) < 2 { eng } else { weit });
+                        *t = (*t).max([eng, eng, weit, weit * 3 / 4][i.abs_diff(x).max(j.abs_diff(y))]);
                     }
                 }
             }
@@ -433,10 +461,10 @@ impl Karte {
         }
         faecher[wert].0 = nr;
         faecher[wert].1.clear();
-        faecher[wert].1.push(Reverse(start as u16));
+        faecher[wert].1.push(start as u16);
         while wert <= ende_fach {
             let (lauf_nr, fach) = &mut faecher[wert];
-            let Some(Reverse(f)) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
+            let Some(f) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
                 wert += 1;
                 continue;
             };
@@ -471,7 +499,7 @@ impl Karte {
                         *lauf_nr = nr;
                         fach.clear();
                     }
-                    fach.push(Reverse(h as u16));
+                    fach.push(h as u16);
                     wert = wert.min(k);
                     ende_fach = ende_fach.max(k);
                 }
@@ -496,9 +524,11 @@ impl Karte {
         while k + 1 < felder.len() {
             let a = if k == 0 { von } else { Land::ort(felder[k].0) };
             let mut m = (k + 24).min(felder.len() - 1);
+            // What the way over the fields goes round, the straight line does not cut through.
+            let teuer = (k + 1..m).find(|&i| self.kosten[felder[i].0] > 50).unwrap_or(m);
             while m > k + 1 {
                 let feld = (felder[m].1 - felder[k].1) as f32;
-                if self.linie(a, Land::ort(felder[m].0)).is_some_and(|l| l <= feld * 1.03 + 2.) {
+                if self.linie(a, Land::ort(felder[m].0), m <= teuer).is_some_and(|l| l <= feld * 1.03 + 2.) {
                     break;
                 }
                 m -= 1;

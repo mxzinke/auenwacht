@@ -78,7 +78,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 ## Etappe 2: Land, Zeit und Maus
 
 - [x] Alles lässt sich nur mit der Maus spielen. Die Tastatur braucht man nur für Namen
-- [ ] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall
+- [x] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall (Abnahme B, 25.12.: Wache wählen und Räuber rechts anklicken, Person wählen und Betrieb rechts anklicken setzt um, Rechtsklick schließt Tafeln)
 - [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
 - [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
@@ -119,7 +119,7 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Alle Betriebe haben die Qualität aus Etappe 3
 - [ ] Jede Ware verlangt etwas anderes vom Spieler: Haltbarkeit, Platz, Last oder Jahreszeit. Man erkennt sie ohne Text
 - [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
-- [ ] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt
+- [x] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt (Abnahme B: Tag 3, feste Preise, der Verkauf wird getragen, 6 auf 74 Taler)
 - [x] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
 - [x] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht. Belegt: 32 von 32 gespielten Tälern, die längste Lücke 135 s (Beispiel `stille 32`)
 - [x] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
@@ -139,11 +139,11 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 
 - [ ] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es
 - [x] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
-- [ ] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer
+- [x] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer (Abnahme B: Tag 27 ganz angesehen, 8:30 Wagen, 11:40 fünf Stände, 21:20 Tanz, 1:50 leer)
 - [ ] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
-- [ ] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor
-- [ ] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist
+- [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
+- [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
 - [x] Mindestens zwei Waren gibt es nur durch Handel, zum Beispiel Salz und Tuch, und beide verändern das Dorf
 - [x] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht. Zwölf Täler über 60 Tage, je einmal so und so: Handel 12 von 12 Städte, 211 Leute, 53 % des Essens gekauft; Selbstversorger 10 von 12, 218 Leute, 8 %. Keine Toten
 
@@ -155,7 +155,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
 - [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
 - [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
-- [ ] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt
+- [x] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt (Abnahme B: Karte der Ländereien mit Zeichen für Holz, Stein, Erz, Korn, blass heißt vielleicht)
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen
 - [x] Diebe und Räuber kommen aus Gründen, die man sieht: volle Lager, dunkle Wege, keine Wache (Probe `der_diebstahl_hat_gruende`)
 - [x] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber (Ring in zwei Klicks, eine Ecke gezogen und er bleibt zu; sechs Täler, größte Lücke unter 2 cm)

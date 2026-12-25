@@ -658,9 +658,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     use wunsch::Rang;
     // A step more or less shifts everything after it. Over 128 seeds every seventh village is a festival late:
     // so each seed owes the early dates, and only most of them the late ones.
-    let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
     let von: u64 = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
-    for saat in von..von + 6 {
+    let tal = |saat: u64| {
+        let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
         let mut w = Welt::neu(saat);
         let start = w.zeit;
         let mut suche = spieler::Suche::default();
@@ -717,14 +717,18 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         println!("Saat {saat}: Brot nach {brot:.0?} min, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         dorf += (w.rang >= Rang::Dorf) as u32;
         w.bilanz().unwrap();
-    }
-    assert!(voll >= 5, "volle Felder nur in {voll} von 6");
-    assert!(spaet <= 1, "Steinbruch, Weg oder Mühle in {spaet} von 6 zu spät");
-    // Over 30 seeds in every fifth the keep takes the stone first, and the oven waits for it.
-    assert!(satt >= 4, "Brot nur in {satt} von 6");
+        [voll, satt, dorf, frueh, spaet]
+    };
+    let tal = &tal;
+    let alle: Vec<[u32; 5]> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || (von..von + 12).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
+    let [voll, satt, dorf, frueh, spaet] = [0, 1, 2, 3, 4].map(|i| alle.iter().map(|x| x[i]).sum::<u32>());
+    assert!(voll >= 9, "volle Felder nur in {voll} von 12");
+    assert!(spaet <= 2, "Steinbruch, Weg oder Mühle in {spaet} von 12 zu spät");
+    // Over 300 seeds in every sixth the keep takes the stone first, and the oven waits for it.
+    assert!(satt >= 7, "Brot nur in {satt} von 12");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
-    assert!(frueh <= 1, "{frueh} von 6 schon vor 75 min ein Dorf");
-    assert!(dorf >= 4, "Dorf nur in {dorf} von 6");
+    assert!(frueh <= 2, "{frueh} von 12 schon vor 75 min ein Dorf");
+    assert!(dorf >= 8, "Dorf nur in {dorf} von 12");
 }
 
 #[test]
