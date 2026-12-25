@@ -3,6 +3,7 @@
 Everything in half metres of the bind pose, like the base mesh. Part 24 is mail, 25 the stripe, 26 a bandage."""
 
 import numpy as np
+from scipy.spatial import ConvexHull
 
 KETTE, STREIFEN, BINDE, HELM = 24, 25, 26, 21
 STREIFEN_ORT = ((.36, .45, .0035), (.55, .64, .0035))
@@ -31,11 +32,11 @@ def gitter(p, zu):
     return n.reshape(-1, 3), np.concatenate([np.column_stack([a, a + m, b]), np.column_stack([b, a + m, b + m])])
 
 
-def helm(art, form, stufe):
+def helm(art, form, stufe, kopf=None):
     """form 'kappe': a plain skull cap. 'helm': a brim all round and mail down to the shoulders. 'wickel': linen, wound."""
     z, bx, bz, vorn, hinten, oben, hals = KOPF[art]
     if form == "wickel":
-        return wickel(art, stufe)
+        return wickel(art, stufe) + kinnband(art, stufe, kopf)
     if form == "helm":
         # The brim slopes down and would cover the eyes.
         vorn += .03 if art == "frau" else .014
@@ -105,6 +106,63 @@ def wickel(art, stufe):
     if ((p - [0, (vorn + hinten) / 4, z / 2]) * nn).sum() < 0:
         nn, d = -nn, d[:, ::-1]
     return [(p, nn, d, BINDE)]
+
+
+def kinnband(art, stufe, kopf):
+    """One turn goes under the chin, as for a toothache, with a knot on the crown whose ends stand up like ears."""
+    z, bx, bz, _, _, oben, _ = KOPF[art]
+    oben, z = oben / 2 + .005, z / 2
+    kinn = kopf[(kopf[:, 2] > z + .3 * bz) & (np.abs(kopf[:, 0]) < .02), 1].min()
+    # From the crown down in front of the ears to the chin.
+    quer = np.array([0, z - .004 - (z + .30 * bz), oben - kinn])
+    lang = np.linalg.norm(quer)
+    hoch, vor = np.array([0, quer[2], quer[1]]) / lang, np.array([0, -quer[1], quer[2]]) / lang
+    m = np.array([0, (oben + kinn) / 2, (2 * z - .004 + .30 * bz) / 2])
+    d = kopf - m
+    nah = d[np.abs(d @ vor) < .014]
+    huelle = np.column_stack([nah[:, 0], nah @ hoch])
+    # The wound linen is part of what it goes round.
+    bogen = np.linspace(0, np.pi, 13)
+    huelle = np.vstack([huelle, np.column_stack([np.cos(bogen) * (bx / 2 + .004), .035 + np.sin(bogen) * (lang / 2 - .035)])])
+    ecken = huelle[ConvexHull(huelle).vertices]
+    n = 24 if stufe == 0 else 12
+    w = np.arange(n) * 2 * np.pi / n
+    strahl = np.column_stack([np.sin(w), np.cos(w)])
+    a, b = ecken, np.roll(ecken, -1, 0)
+    kante = b - a
+    aussen = np.column_stack([kante[:, 1], -kante[:, 0]])
+    weit = (aussen * a).sum(1) / np.maximum(strahl @ aussen.T, 1e-9)
+    r_ = np.where(strahl @ aussen.T > 1e-9, weit, 9).min(1)
+    ringe = [m + (strahl[:, :1] * [1, 0, 0] + strahl[:, 1:] * hoch) * (r_ + e)[:, None] + vor * (v + .0015 * np.sin(3 * w))[:, None] for v, e in ((-.0125, -.002), (-.011, .0035), (0, .0045), (.011, .0035), (.0125, -.002))]
+    q = np.array(ringe)
+    nn, t = gitter(q, True)
+    aus = [(q.reshape(-1, 3), nn, t)]
+    if stufe < 2:
+        scheitel = m + hoch * (r_[0] + .003)
+        for seite, laenge in ((-1, .034), (1, .026)):
+            # A flat end of cloth, narrow at the knot, seen from both sides.
+            s_ = np.linspace(0, 1, 5)
+            mitte = scheitel + np.column_stack([seite * (.004 + laenge * s_ ** .8), laenge * .8 * np.sin(s_ * 2.1), .004 * s_])
+            breit = .0045 + .008 * s_
+            dick = .0022
+            rund = np.array([[0, 1], [1, 0], [0, -1], [-1, 0]])
+            ohr = np.array([[c + [-seite * k[1] * dick * .7, k[1] * dick, k[0] * b_] for k in rund] for c, b_ in zip(mitte, breit)])
+            ohr = np.concatenate([ohr[:1].mean(1, keepdims=True).repeat(4, 1), ohr, ohr[-1:].mean(1, keepdims=True).repeat(4, 1)])
+            nn, t = gitter(ohr, True)
+            aus.append((ohr.reshape(-1, 3), nn, t))
+    fertig = []
+    for q, nn, t in aus:
+        # Triangles that turn the right way enclose a positive volume.
+        c = q.mean(0)
+        if len(fertig) == 0:
+            falsch = ((q - m) * nn).sum() < 0
+        else:
+            u = q[t] - c
+            falsch = np.einsum("ij,ij->i", u[:, 0], np.cross(u[:, 1], u[:, 2])).sum() < 0
+        if falsch:
+            nn, t = -nn, t[:, ::-1]
+        fertig.append((q, nn, t, BINDE))
+    return fertig
 
 
 def saum(p, dreiecke):

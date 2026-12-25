@@ -390,14 +390,14 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     f[teil == STREIFEN] = farbe("e3a934")
     # Clean linen, but it has soaked through at one spot.
     binde = teil == BINDE
-    f[binde] = farbe("d8cdb4")
+    f[binde] = farbe("f1e8d3")
     if binde.any():
         oben = binde & (y > mitte)
         # On the outside of the sleeve, or over the left brow.
         ort_ = np.array([x[oben].mean() + .045, y[oben].mean(), z[oben].mean() + .03])
         if tracht.get("eisen"):
             ort_ = np.array([.075, y[oben].min() + .055, z[oben].mean() + .115])
-        rot = np.clip(1.25 - np.linalg.norm(ort - ort_, axis=1) / .034, 0, 1)[:, None] * binde[:, None]
+        rot = np.clip(1.25 - np.linalg.norm(ort - ort_, axis=1) / .04, 0, 1)[:, None] * binde[:, None]
         f += (farbe("8e2a1c") - f) * rot
     f[ton == 8] = farbe("796050")
     f[np.isin(teil, [0, 18]) & (ton != 8)] = 1.0
