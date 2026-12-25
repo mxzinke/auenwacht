@@ -56,14 +56,20 @@ fn von_selbst(w: &Welt, g: Ware, weniger: bool) -> bool {
     let voll = w.stunde().fract() < 0.01;
     weniger && voll && (g.essbar() && w.stunde() as u32 == 23 || matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5)
 }
+fn hort(w: &Welt) -> usize {
+    w.banden.iter().map(|b| b.hort.summe() as usize).sum()
+}
 /// What lay where one step ago.
 pub struct Griffe {
     alt: Bild,
     rein: [i64; WAREN],
+    banden: usize,
+    /// What the robbers have by their fire; when they are gone it lies there in the grass.
+    hort: usize,
 }
 impl Griffe {
     pub fn neu(w: &Welt) -> Self {
-        Self { alt: bild(w), rein: w.buch.rein }
+        Self { alt: bild(w), rein: w.buch.rein, banden: w.banden.len(), hort: hort(w) }
     }
     /// After every step: what has moved without a hand.
     pub fn schritt(&mut self, w: &Welt) -> Vec<String> {
@@ -71,15 +77,17 @@ impl Griffe {
         let (alt, rein) = (&self.alt, &self.rein);
         let mut alle = vec![];
         let uhr = || format!("Tag {} {:.1} h", w.tag(), w.stunde());
+        // After a fight a shaft is split, and the barrel for the evening is tapped.
+        let vorbei = |g: Ware| w.banden.len() < self.banden && matches!(g, Ware::Waffen | Ware::Bier);
         let art = |i: Option<u32>| i.and_then(|i| w.bau(i)).map_or("", |b| b.art.name());
         for (id, n) in &neu {
             let leer = (n.0, [0; WAREN], n.2);
             let a = alt.get(id).unwrap_or(&leer);
-            if a.1 == n.1 {
+            if a.1 == n.1 || id.0 == 2 && hort(w) < self.hort {
                 continue;
             }
             for g in 0..WAREN {
-                if a.1[g] == n.1[g] || von_selbst(w, Ware::ALLE[g], a.1[g] > n.1[g]) {
+                if a.1[g] == n.1[g] || von_selbst(w, Ware::ALLE[g], a.1[g] > n.1[g]) || a.1[g] > n.1[g] && vorbei(Ware::ALLE[g]) {
                     continue;
                 }
                 // What somebody holds all at once was made just now, or it is gone from a place in reach.
@@ -91,12 +99,12 @@ impl Griffe {
                     let durch = |v: &Haufen| w.bauten.iter().any(|b| b.drin(v.0, arm) && b.drin(n.0, arm));
                     let gab = |i: &(u8, u32), v: &Haufen| i.0 != 0 && weniger(i, v) && durch(v);
                     if !alt.iter().any(|(i, v)| i != id && (fort(i, v) || gab(i, v))) {
-                        alle.push(format!("{}: {} aus dem Nichts bei {id:?}, fort bei {:?}", uhr(), Ware::ALLE[g].name(), alt.iter().filter(|(i, v)| weniger(i, v)).map(|(i, v)| (i, art(v.2), abstand(v.0, n.0))).collect::<Vec<_>>()));
+                        alle.push(format!("{}: {} aus dem Nichts bei {id:?} {:.1?}, fort bei {:?}", uhr(), Ware::ALLE[g].name(), n.0, alt.iter().filter(|(i, v)| weniger(i, v)).map(|(i, v)| (i, art(v.2), abstand(v.0, n.0))).collect::<Vec<_>>()));
                     }
                 }
                 if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)))) {
                     let nah = w.leute.iter().map(|m| abstand(n.0, m.ort)).fold(f32::MAX, f32::min);
-                    alle.push(format!("{}: {} {} -> {} bei {} {id:?}, der Nächste {nah:.1} m weg", uhr(), Ware::ALLE[g].name(), a.1[g], n.1[g], art(n.2)));
+                    alle.push(format!("{}: {} {} -> {} bei {} {id:?} {:.1?}, der Nächste {nah:.1} m weg", uhr(), Ware::ALLE[g].name(), a.1[g], n.1[g], art(n.2), n.0));
                 }
             }
         }
@@ -106,7 +114,7 @@ impl Griffe {
                 alle.push(format!("{}: {id:?} ist fort samt {:?}", uhr(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
             }
         }
-        (self.alt, self.rein) = (neu, w.buch.rein);
+        (self.alt, self.rein, self.banden, self.hort) = (neu, w.buch.rein, w.banden.len(), hort(w));
         alle
     }
 }

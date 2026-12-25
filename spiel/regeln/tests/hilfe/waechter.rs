@@ -98,7 +98,8 @@ impl Waechter {
             aus.push(("Sackgasse: seit zwei Tagen kein Stamm".into(), format!("{huetten:?}")));
         }
         let bruch = w.bauten.iter().any(|b| b.art == Steinbruch && !b.abriss);
-        if tage(1) > 0. && !bruch && self.n % 10000 == 7 {
+        // The first quarry may lie beyond the first border; an outpost takes no stone.
+        if tage(1) > 0. && w.tag() > 6 && !bruch && self.n % 10000 == 7 {
             let geht = |o: Ort| (0..8).any(|k| matches!(w.pruefe(Steinbruch, o, k as f32 * 0.785), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)));
             if !(-60..60).any(|x| (-60..60).any(|z| geht([x as f32 * 2., z as f32 * 2.]))) {
                 aus.push(("Sackgasse: kein Stein und kein Platz für einen Bruch".into(), format!("{} Häuser", w.bauten.len())));
@@ -122,7 +123,10 @@ impl Waechter {
             if !halb {
                 continue;
             }
-            let hier = (frei && m.hoch <= 0.).then_some(m.ort);
+            // The poles of a stretcher swing round corners as they are.
+            let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_))));
+            let traegt = baut || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))));
+            let hier = (frei && m.hoch <= 0. && !traegt).then_some(m.ort);
             if let (Some(p), Some(q)) = (g.halb, hier)
                 && abstand(p, q) < 2.
                 // Round the very end of a piece half a foot is none.
@@ -160,7 +164,10 @@ impl Waechter {
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
             // Through a wall or over a door step is short; through a house takes its time.
             let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_))));
-            let haus = w.bauten.iter().find(|b| !baut && b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
+            // Smithy, bakehouse and cellar are open on one side: there others fetch and bring.
+            let dort = |b: &Bau| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(i), ..) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == b.id));
+            let holt = |b: &Bau| (m.traegt.is_some() || dort(b)) && matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
+            let haus = w.bauten.iter().find(|b| !baut && !holt(b) && b.fertig() && m.arbeit != Some(b.id) && !b.art.offen() && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {
                 aus.push(("läuft durch ein Haus".into(), format!("{} | {}", haus.map(was).unwrap(), wer(m))));
@@ -340,8 +347,8 @@ impl Waechter {
         // One step of grace: some notes are put right on the second.
         let mut jetzt = HashMap::new();
         for (art, was) in tot {
-            let n = self.verweise.get(&(art.clone() + &was[..was.len().min(6)])).copied().unwrap_or(0) + 1;
-            jetzt.insert(art.clone() + &was[..was.len().min(6)], n);
+            let n = self.verweise.get(&(art.clone() + &was.chars().take(6).collect::<String>())).copied().unwrap_or(0) + 1;
+            jetzt.insert(art.clone() + &was.chars().take(6).collect::<String>(), n);
             if n >= 3 {
                 aus.push((art, was));
             }

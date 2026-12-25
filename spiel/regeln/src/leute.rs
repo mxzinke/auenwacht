@@ -999,9 +999,9 @@ impl Welt {
                 p
             };
             // Shoved off the line, the straight way may now lead through a wall: look for another. A corner may still be brushed.
-            // Whoever is being led round bush and shed gets past with patience, a new search would lead back to the start.
+            // Between bush and fence one gets past with patience, a new search would only lead back to the start.
             let weiter = [p[0] + (z[0] - p[0]) * 0.4 / d, p[1] + (z[1] - p[1]) * 0.4 / d];
-            if !gesucht && (!nah.was || m.seite == 0.) && m.stau <= crate::platz::DURCH && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
+            if !gesucht && m.stau <= crate::platz::DURCH && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) && !weg.land.am_geraet(p) {
                 m.pfad.clear();
                 return false;
             }

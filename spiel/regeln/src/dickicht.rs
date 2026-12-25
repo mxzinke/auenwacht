@@ -207,6 +207,10 @@ impl Land {
     pub(crate) fn im_geraet(&self, o: Ort) -> bool {
         self.umher(o, 0.).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < 0. && self.steht(k))
     }
+    /// Is it a fence, a shed or a barrel that closes the field here?
+    pub(crate) fn am_geraet(&self, o: Ort) -> bool {
+        self.umher(o, 0.8).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < 0.8)
+    }
     /// What stands around a spot, in words. For the measuring tools.
     pub fn umstand(&self, o: Ort) -> Vec<String> {
         self.umher(o, REICH).filter(|k| self.steht(k)).map(|k| (k.abstand(o).1, k)).filter(|(d, _)| *d < 3.).map(|(d, k)| format!("{d:.2} {k:.2?}")).collect()
