@@ -219,6 +219,10 @@ impl Art {
     pub fn burgteil(self) -> bool {
         Self::BURG.contains(&self)
     }
+    /// Work goes on inside, on the stage or in the pit: whoever is there steps onto closed ground.
+    pub(crate) fn begehbar(self) -> bool {
+        matches!(self, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle)
+    }
     /// Built in rows with the mouse held down.
     pub fn reihe(self) -> bool {
         matches!(self, Mauer | Tor | Weg | Eckturm)

@@ -357,6 +357,12 @@ fn morgens(stunde: f64) -> Welt {
     lauf(&mut w, 1.);
     w
 }
+fn liegt(w: &mut Welt, ort: Ort, ware: Ware, menge: u16) -> u32 {
+    let id = 2_000_000 + w.dinge.len() as u32;
+    w.buch.rein[ware as usize] += menge as i64;
+    w.dinge.push(Ding { id, ort, dreh: 0., ware, menge, seit: w.zeit, verplant: 0 });
+    id
+}
 
 #[test]
 fn wessen_baum_weg_ist_der_geht_nicht_mehr_hin() {
@@ -387,4 +393,34 @@ fn gespeichert_vor_dem_naechsten_schritt_geht_es_genauso_weiter() {
     w.schritt();
     neu.schritt();
     assert_eq!(w.leute[i].pfad, neu.leute[i].pfad);
+}
+
+#[test]
+fn was_unter_einem_neuen_haus_liegt_wird_vom_rand_geholt() {
+    let mut w = morgens(7.);
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    let ort = w.bau(haus).unwrap().welt([0.5, 1.]);
+    let id = liegt(&mut w, ort, Ware::Kohl, 4);
+    let mut drin = 0;
+    while w.dinge.iter().any(|d| d.id == id) && w.stunde() < 20. {
+        w.schritt();
+        drin += w.leute.iter().filter(|m| m.drin.is_none() && m.hoch <= 0. && w.bau(haus).unwrap().drin(m.ort, -1.)).count();
+    }
+    assert!(!w.dinge.iter().any(|d| d.id == id), "nobody fetches it");
+    assert_eq!(drin, 0);
+}
+
+#[test]
+fn niemand_legt_etwas_ins_wasser() {
+    let mut w = morgens(9.);
+    let i = haende(&w);
+    let nass = (0..9000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&o| w.land.nass(o)).unwrap();
+    w.buch.rein[Ware::Fisch as usize] += 2;
+    let m = &mut w.leute[i];
+    (m.drin, m.ort, m.traegt) = (None, nass, Some((Ware::Fisch, 2)));
+    m.pfad.clear();
+    m.plan = [Tun::Tu(Haltung::Ablegen, 0.1, leute::Wirkung::Gib(Stelle::Ding(0), Ware::Fisch, 2))].into();
+    lauf(&mut w, 1.);
+    let d = w.dinge.iter().find(|d| d.ware == Ware::Fisch).unwrap();
+    assert!(!w.land.nass(d.ort) && abstand(d.ort, nass) < 20.);
 }

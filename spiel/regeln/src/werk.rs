@@ -66,7 +66,8 @@ impl Welt {
         if n > hand {
             // The rest waits at the workplace for the second trip.
             self.lege_hin(m.ort, w, n - hand);
-            self.hole(&mut p, Stelle::Ding(self.dinge.last().unwrap().id), m.ort, w, n - hand);
+            let d = self.dinge.last().unwrap();
+            self.hole(&mut p, Stelle::Ding(d.id), d.ort, w, n - hand);
             ablegen(n - hand, &mut p);
         }
         self.reserviere(m, &mut p);

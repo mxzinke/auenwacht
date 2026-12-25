@@ -1061,7 +1061,15 @@ impl Welt {
             .min_by(|a, b| a.2.total_cmp(&b.2))
             .map(|p| (p.0, p.1))
     }
+    /// Goods lie where one gets at them: not in the water nor under a house, except at a workplace one enters.
+    pub(crate) fn legeplatz(&self, ort: Ort) -> Ort {
+        if self.karte.frei(ort) || self.bauten.iter().any(|b| b.art.begehbar() && b.drin(ort, 1.)) {
+            return ort;
+        }
+        self.karte.nah(ort).map_or(ort, Land::ort)
+    }
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
+        let ort = self.legeplatz(ort);
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
         self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, verplant: 0 });

@@ -524,7 +524,7 @@ impl Welt {
                             && self
                                 .bauten
                                 .iter()
-                                .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
+                                .any(|b| b.art.begehbar() && b.drin(m.ort, 1.) && b.drin(z, 1.));
                         match if direkt {
                             Some(vec![m.ort, z])
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
@@ -1329,7 +1329,12 @@ impl Welt {
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau(z));
         } else {
-            plan.push_back(Tun::Geh(ort));
+            // A house may have gone up over it since: from the edge one still reaches it.
+            let o = self.legeplatz(ort);
+            plan.push_back(Tun::Geh(o));
+            if o != ort {
+                plan.push_back(Tun::Schau(ort));
+            }
         }
         plan.push_back(Tun::Tu(Haltung::Heben, zeit_fuer(w), Wirkung::Nimm(von, w, n)));
     }

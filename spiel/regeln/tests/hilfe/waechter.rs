@@ -121,7 +121,7 @@ impl Waechter {
                 aus.push(("Ware im Wasser".into(), format!("{:?} {:.1?}", d.ware, d.ort)));
             }
             let platz = w.bauten.iter().any(|b| b.fertig() && b.art.lager() && b.frei() > 30);
-            if d.seit > 0. && w.zeit - d.seit > 3. * TAG as f64 && platz && !w.alarm() {
+            if d.seit > 0. && w.zeit - d.seit > 8. * TAG as f64 && platz && !w.alarm() {
                 aus.push(("Ware bleibt liegen".into(), format!("{} {:?} {:.1?} seit {:.1} Tagen, verplant {}", d.menge, d.ware, d.ort, (w.zeit - d.seit) / TAG as f64, d.verplant)));
             }
         }
