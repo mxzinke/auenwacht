@@ -1276,6 +1276,8 @@ impl Tafel {
         let koepfe = welt.einwohner().max(1) as u32;
         let reicht = essen * 4 / koepfe.max(1);
         let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, da(x)));
+        // Not enough for two more nights: red, like the bread.
+        let frost = da(Ware::Brennholz) as f32 + 3. * (da(Ware::Kohle) as f32) < 2. * welt.heizbedarf() * welt.haushalte.len() as f32 && welt.heizbedarf() > 0.5;
         let markt = !welt.haendler.is_empty();
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
@@ -1283,7 +1285,7 @@ impl Tafel {
         let not = [(Ware::Werkzeug, stumpf), (Ware::Waffen, if turm { rat::spiesse(welt).max(1) } else { 0 })].map(|(w, n)| (w, n, welt.bestellt[w as usize]));
         let st = stempel(|h| {
             zahlen.iter().for_each(|z| z.1.hash(h));
-            (essen, reicht, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, welt.tag()).hash(h);
+            (essen, reicht, frost, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
         self.vorrat.setze(st, || {
@@ -1297,6 +1299,9 @@ impl Tafel {
                 } } else { String::new() };
                 p.set_tooltip_text(&umbrich(&format!("{}{wo}\nKlick zeigt, wo es liegt.", texte::ware(x))));
                 w.fuehrt(&mut p, x);
+                if x == Ware::Brennholz && frost {
+                    p.set_modulate(Color::from_rgb(1., 0.62, 0.5));
+                }
                 z.add_child(&p);
             }
             let mut e = w.posten_still(Ware::Brot, essen, 36., true);
@@ -1851,7 +1856,7 @@ impl Tafel {
             };
             let mut r = w.rahmen("tafel", 28.);
             let mut sp = w.stapel(14);
-            let (kopf, beutel) = w.blattkopf(blatt);
+            let (kopf, beutel) = w.blattkopf(blatt, !welt.geschichte.abgeholt.is_empty());
             if let Some(mut b) = beutel {
                 b.set_text(&welt.taler.to_string());
             }
@@ -3409,7 +3414,7 @@ impl Werk {
         n.liste.add_child(&r);
     }
     /// The heading of a sheet, with the purse where it is needed.
-    fn blattkopf(&self, blatt: Blatt) -> (Gd<HBoxContainer>, Option<Gd<Label>>) {
+    fn blattkopf(&self, blatt: Blatt, geborgen: bool) -> (Gd<HBoxContainer>, Option<Gd<Label>>) {
         let titel = match blatt {
             Blatt::Regal => "Vorräte",
             Blatt::Markt => "Markt",
@@ -3421,7 +3426,8 @@ impl Werk {
             Blatt::Messung => "Leistung",
             Blatt::Namen => "Mitwirkende",
             Blatt::Titel => "Auenwacht",
-            Blatt::Ende => "Still ist es geworden",
+            Blatt::Ende if !geborgen => "Still ist es geworden",
+            Blatt::Ende => "Gut aufgehoben",
         };
         let mut taler = None;
         let mut z = self.zeile(12);
@@ -3740,6 +3746,8 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
             let n = [("Krämer", "kraemer"), ("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0));
             return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
         }
+        // An aunt looks like everybody's aunt.
+        (Rolle::Fremder, _) if m.gesicht >= regeln::beistand::MUHME => return bild("gesicht", "frau3_2"),
         (Rolle::Fremder, _) => {
             let n = ["spielmann", "bader", "soldat", "pilger", "gauner"].get((m.gesicht.max(40) as usize - 40) / 7);
             return bild("gesicht", &format!("fremd_{}", n.unwrap_or(&"bote")));

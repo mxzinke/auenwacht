@@ -25,7 +25,7 @@ impl Rang {
 fn rang(w: &Was) -> Rang {
     match w {
         Was::Raeuber(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -37,6 +37,13 @@ fn dazu(alt: &mut Was, neu: &Was) -> bool {
         (a, b) => return a == b,
     }
     true
+}
+/// The same bad luck in another house, or the same number once more.
+fn reiht(alt: &Was, neu: &Was) -> bool {
+    match (alt, neu) {
+        (Was::Mangel(a, _), Was::Mangel(b, _)) => a == b,
+        _ => alt != neu && std::mem::discriminant(alt) == std::mem::discriminant(neu) && matches!(neu, Was::Krank(_) | Was::Koffer(_) | Was::Wegzug(_) | Was::Zuzug(..) | Was::Tot(..)),
+    }
 }
 struct Zettelchen {
     rang: Rang,
@@ -216,6 +223,11 @@ impl Aushang {
                 }
                 return;
             }
+        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && reiht(&z.was[0].0.was, &m.was)) {
+            // One house after the other, all on the same slip; a click leads to the last.
+            z.rest = r.dauer();
+            z.was.push((m.clone(), 1));
+            return;
         } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && z.was[0].0.was == m.was) {
             z.rest = r.dauer();
             return;
@@ -263,16 +275,30 @@ impl Aushang {
             let mut r = w.rahmen("tafel", 16.);
             let mut s = w.stapel(3);
             let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
-            for m in welt.meldungen.iter().rev() {
-                if let Some((.., wort, _)) = texte::meldung(m, welt.ortsname())
+            // A run of the same from house to house is one line, up to the last quarter of a day.
+            let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
+            for (i, m) in welt.meldungen.iter().enumerate().rev() {
+                if let Some((a, k)) = bis
+                    && i >= k
+                    && std::mem::discriminant(&a.was) == std::mem::discriminant(&m.was)
+                {
+                    continue;
+                }
+                let art = |x: &&regeln::welt::Meldung| std::mem::discriminant(&x.was) == std::mem::discriminant(&m.was) && m.zeit - x.zeit < regeln::TAG as f64 / 4.;
+                let lauf: Vec<&Was> = welt.meldungen.iter().take(i + 1).filter(art).map(|x| &x.was).collect();
+                let viele = texte::meldung_viele(&lauf);
+                if viele.is_some() {
+                    bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
+                }
+                if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| viele.unwrap_or(x.2))
                     && da.len() < 8
                     && !da.iter().any(|x| x.1 == wort)
                 {
                     da.push((m, wort));
                 }
             }
-            for (m, _) in da.iter().rev() {
-                let (ordner, name, wort, schlimm) = texte::meldung(m, welt.ortsname())?;
+            for (m, wort) in da.iter().rev() {
+                let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
                 let mut z = w.zeile(8);
                 let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
                 z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 14, false));
@@ -335,8 +361,9 @@ fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f
 impl Werk {
     /// A question on the blue board, danger on the red one, news on parchment.
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Button> {
-        let m = &z.was[0].0;
+        let m = &z.was.last().unwrap().0;
         let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
+        wort = texte::meldung_viele(&z.was.iter().map(|x| &x.0.was).collect::<Vec<_>>()).unwrap_or(wort);
         if z.frage == Some(GATE) && wartende > 1 {
             wort = format!("{wartende} warten am Burgtor");
         }

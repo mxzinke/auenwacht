@@ -529,7 +529,7 @@ impl INode3D for Spiel {
         drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| b == Blatt::Menue || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -758,7 +758,11 @@ impl INode3D for Spiel {
             (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
             self.klick("bell");
         }
-        if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
+        // The last page stays, whatever was opened from it. And nobody keeps an empty village over a living one.
+        if self.vorbei && !titel && self.blatt.is_none() && self.bilder.is_none() {
+            self.blatt = Some(Blatt::Ende);
+        }
+        if !titel && !self.vorbei && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.sichere_nebenbei();
         }
@@ -1705,7 +1709,7 @@ impl Spiel {
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
             self.vermessen(true);
             // Beside an open sheet the click closes it and counts, only the title stays in front.
-            let vorn = self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn());
+            let vorn = self.blatt.is_some_and(|b| matches!(b, Blatt::Titel | Blatt::Ende) || b.vorn());
             if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
                 (self.blatt, self.wahl) = (None, Wahl::Nichts);
                 self.klick("leaf");
@@ -2440,6 +2444,30 @@ impl Spiel {
         let _p = profil::teil("Zeichen Netz");
         t.zeichen.fertig();
     }
+    /// The suitcase, the empty bowl, ice at the eaves, the flask of the sick, and at last the ribbon of mourning.
+    fn not_im_haus(&self, b: &regeln::bauen::Bau) -> Vec<(&'static str, f32)> {
+        let w = &self.welt;
+        let halle = b.id == w.bauten[0].id;
+        let hier: Vec<_> = w.haushalte.iter().filter(|h| if halle { h.haus.is_none() } else { h.haus == Some(b.id) }).collect();
+        let da = |f: &dyn Fn(&regeln::Haushalt) -> bool| hier.iter().any(|h| f(h));
+        let mut v = vec![];
+        if da(&|h| h.koffer) {
+            v.push(("koffer", 46.));
+        }
+        if da(&|h| h.hunger > 0.) {
+            v.push(("hunger", 36.));
+        }
+        if da(&|h| h.glut <= 0. && h.kalt > 0.15) {
+            v.push(("eiszapfen", 36.));
+        }
+        if w.leute.iter().any(|m| m.krank && m.tot.is_none() && m.drin == Some(b.id) && hier.iter().any(|h| h.id == m.haushalt)) {
+            v.push(("krank", 32.));
+        }
+        if v.is_empty() && da(&|h| h.trauer > 0.1) {
+            v.push(("trauer", 32.));
+        }
+        v
+    }
     /// Signs over houses that need something, wishes at the gate, veins of ore.
     fn schweben(&mut self, t: &mut Teile) {
         let k = t.kamera.knoten.clone();
@@ -2490,11 +2518,12 @@ impl Spiel {
             if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
                 setze(p, "knopf", "klatsch", 44.);
             }
-            let heim = self.welt.haushalte.iter().find(|x| x.haus == Some(b.id));
-            if heim.is_some_and(|x| x.koffer) {
-                setze(p, "grund", "koffer", 48.);
-            } else if heim.is_some_and(|x| x.trauer > 0.1) {
-                setze(p, "grund", "trauer", if self.ueber == Some(b.id) { 44. } else { 32. });
+            // What is wrong under this roof hangs there side by side, before anybody has to count it.
+            let not = self.not_im_haus(b);
+            let rechts = k.get_global_basis().col_a();
+            for (i, &(n, px)) in not.iter().enumerate() {
+                let q = p + rechts * ((i as f32 - (not.len() as f32 - 1.) / 2.) * 1.5);
+                setze(q, "grund", n, if self.ueber == Some(b.id) { px.max(44.) } else { px });
             }
             // Stolen from: the thief, and under the mouse the reasons in a row.
             if let Some(x) = self.welt.bestohlen(b.id) {
@@ -2524,7 +2553,7 @@ impl Spiel {
                 ("knopf", if matches!(v.was, regeln::vorfall::Sache::Verlaufen | regeln::vorfall::Sache::Nachtsuche) { "suche" } else { "anliegen" }, 44.)
             } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
                 ("knopf", "klatsch", 40.)
-            } else if m.krank {
+            } else if m.krank && m.tot.is_none() {
                 ("grund", "krank", 30.)
             } else if matches!(m.rolle, Rolle::Haendler(_)) {
                 ("knopf", "markt", 36.)

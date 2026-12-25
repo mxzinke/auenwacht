@@ -310,7 +310,59 @@ fn winterholz(welt: &Welt) -> Option<Rat> {
         Huette => Some(Rat { text: "Bau noch einen Holzfäller, solange er nicht friert!".into(), ..neubau(Art::Holzfaeller, false) }),
     }
 }
+/// Children alone, the dead, the sick and ovens gone cold beside a full store go before everything else.
+/// He jokes about the cold. Never about the dead.
+fn not_zuerst(welt: &Welt) -> Option<Rat> {
+    let rat = |text: String, warum: &'static str, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: ("grund", warum.into()), was, art: None, tu, eilt: true });
+    let suche = || ("knopf", "suche".to_string());
+    if welt.nur_kinder_da() {
+        let (text, ort) = match welt.muhme.as_ref().and_then(|a| welt.wer(a.mensch)) {
+            Some(m) => (format!("{} ist da. Sie hat Mützen dabei, für jedes Kind eine. Ich trag das Gepäck.", m.name), m.ort),
+            None => ("Es sind nur noch die Kinder da. Ich hab ihrer Muhme geschrieben, morgen früh kommt sie. Heut Nacht bleib ich bei ihnen sitzen.".into(), welt.dorf().find(|m| m.tot.is_none())?.ort),
+        };
+        return rat(text, "wort", suche(), Wunsch::Hin(ort));
+    }
+    // Only who has been lying for a while, and nobody is on the way.
+    let mut liegt = welt.dorf().filter(|m| m.tot.is_some_and(|t| t > 60.) && !m.fort && !welt.tragen.iter().any(|t| t.wen == Some(m.id)));
+    if let Some(m) = liegt.next().filter(|_| !welt.alarm()) {
+        let n = 1 + liegt.count();
+        if welt.dorf().filter(|m| m.tauglich()).count() < 2 {
+            let da = !welt.beistand.is_empty();
+            let text = if da { "Die Brüder sind da. Sie machen das gut. Ich bring ihnen etwas Warmes hinaus." } else { "Es hat keiner mehr die Kraft zu tragen. Ich hab ins Kloster geschickt. Am Morgen kommen zwei Brüder und helfen." };
+            return rat(text.into(), "trauer", suche(), Wunsch::Hin(m.ort));
+        }
+        if welt.zeit >= welt.begraben {
+            let text = if n == 1 { format!("{} liegt noch draußen. Ich hab meinen Mantel darübergelegt. Lass uns heute begraben.", m.name) } else { format!("{n} liegen noch draußen. Ich hab die Namen aufgeschrieben. Lass heute die Arbeit ruhen, dann begraben wir sie.") };
+            return rat(text, "trauer", ("knopf", "ja".into()), Wunsch::Tu(Befehl::Begraben));
+        }
+    }
+    // Nobody can get up any more: telling them to work helps nobody.
+    let gross = || welt.dorf().filter(|m| m.tot.is_none() && m.wer != regeln::Wer::Kind);
+    if gross().next().is_some() && gross().all(|m| m.krank || m.wund > 0) {
+        let koepfe = welt.einwohner() as u32;
+        let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
+        let scheite = welt.bestand(Ware::Brennholz) + welt.bestand(Ware::Kohle);
+        for (w, fehlt) in [(Ware::Kohl, essen < koepfe), (Ware::Brennholz, welt.heizbedarf() > 0.5 && (scheite as usize) < welt.haushalte.len())] {
+            if let Some((tag, gast)) = welt.bringt_wann(w).filter(|_| fehlt && welt.bestellt[w as usize] == 0) {
+                let text = format!("Es liegen alle im Bett. Ich hab die Betten gezählt, dann meins dazu. {}", texte::bestelle(w, gast, tag - welt.tag().min(tag)));
+                return rat(text, "krank", ("gesicht", texte::gastbild(gast).into()), Wunsch::Tu(Befehl::Bestelle(w, 24)));
+            }
+        }
+    }
+    let h = welt.haushalt(welt.zu_helfen()?)?;
+    let text = if welt.liegt_danieder(h.id) {
+        heute(welt, &["Bei {n} liegen alle im Bett. Der Hund hat aufgemacht. Schick jemanden mit Holz und Suppe hin!", "Bei {n} niest das ganze Haus, und keiner kann zum Lager. Es sind nur ein paar Schritte. Schick jemanden!"])
+    } else if h.kalt >= h.hunger {
+        heute(welt, &["Bei {n} hängt Eis am Kochlöffel, und wir haben Holz im Lager! Schick jemanden mit einem Bündel hin.", "Wir haben Holz, und bei {n} friert die Suppe. Da fehlt nur einer, der es rüberträgt."])
+    } else {
+        heute(welt, &["Bei {n} ist der Topf leer, und bei uns im Lager stapelt es sich. Schick jemanden hinüber!"])
+    };
+    rat(text.replace("{n}", &h.name), if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }, ("knopf", "ja".into()), Wunsch::Tu(Befehl::Hilf(h.id)))
+}
 pub fn rat(welt: &Welt) -> Rat {
+    if let Some(r) = not_zuerst(welt) {
+        return r;
+    }
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
     let ganz = welt.haushalte.len() as u32;
     let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
