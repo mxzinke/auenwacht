@@ -808,6 +808,11 @@ impl Welt {
         let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
         if let Some(k) = m.hand {
+            // The one who leads keeps away from the stalls, so that the child does not walk along in the cloth.
+            let quer = |r: f32| [m.ort[0] + r * m.blick.cos(), m.ort[1] - r * m.blick.sin()];
+            if m.tempo > 0. && self.an_der_bude(quer(0.585)) && self.karte.frei(quer(-0.45)) {
+                m.ort = quer(-0.4 * dt);
+            }
             let (z, blick) = (an_seite(m), m.blick);
             if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
                 (k.ort, k.blick) = (z, blick);
@@ -2358,11 +2363,12 @@ impl Welt {
                 .into_iter()
                 .take(if ware.is_some() { 5 } else { 3 })
                 .find(|&q| self.frei_fuer(m.id, q))
-                .map(|q| (o, b, ware, q))
+                // The child stands on that side, and at the corner post it would hang in the cloth.
+                .map(|q| (o, b, ware, q, (q[0] - o[0]) * -v[1] + (q[1] - o[1]) * v[0] < 0.7))
         });
-        let Some((o, b, ware, platz)) = frei else { return false };
+        let Some((o, b, ware, platz, zu_zweit)) = frei else { return false };
         // The little ones come along, by the hand.
-        if m.wer != Wer::Kind && p.is_empty() {
+        if m.wer != Wer::Kind && p.is_empty() && zu_zweit {
             let kind = self
                 .leute
                 .iter()
