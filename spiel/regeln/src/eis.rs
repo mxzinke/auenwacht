@@ -133,6 +133,11 @@ impl Welt {
         self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).flat_map(move |b| {
             (0..2).filter_map(move |i| {
                 let ort = b.eisloch(i);
+                // Whoever holds a line there holds it into water, whatever the hour has done to the ice.
+                let sitz = b.welt([ANGLER[i], 3.151]);
+                if self.eisdicke(ort) >= 0.6 && self.leute.iter().any(|m| m.haltung == Haltung::Angeln && abstand(m.ort, sitz) < 0.6) {
+                    return Some((ort, true, b.loch[i] > 0));
+                }
                 // In the thaw the floes go their own way, holes and all.
                 let trocken = self.eisdicke(ort) < 0.6 || self.eis.tau > 0.45 || b.loch[i] == 0 && (self.haende(b.id) <= i || self.eis.dick >= TRAEGT + 4.);
                 (!trocken).then(|| (ort, b.loch[i] == tag || !self.eis_haelt(ort, 0.), b.loch[i] > 0))
