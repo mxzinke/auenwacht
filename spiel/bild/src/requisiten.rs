@@ -263,7 +263,7 @@ impl Requisiten {
             // Let go just now: it lies where the hands were deepest.
             None => l.steht.map(|t| {
                 let o = [t.origin.x, t.origin.z];
-                Transform3D::new(quer(0., r.blick, 0.), Vector3::new(o[0], welt.land.y(o) + welt.bretter(o), o[1]))
+                Transform3D::new(quer(0., r.blick, 0.), Vector3::new(o[0], welt.land.y(o) + welt.belaghoehe(o), o[1]))
             }),
             Some(bei) => {
                 if bei != l.bei {
@@ -402,7 +402,7 @@ impl Requisiten {
         let blick = a.1 + d * anteil;
         let o = [p.x, p.z];
         let brunnen = abstand(o, regeln::hof::PLATZ) < 1.05;
-        let boden = if brunnen { welt.land.y(regeln::hof::PLATZ) } else { welt.land.y(o) + welt.bretter(o) };
+        let boden = if brunnen { welt.land.y(regeln::hof::PLATZ) } else { welt.land.y(o) + welt.belaghoehe(o) };
         let boden = crate::tuer::stufe(welt, haeuser, o).filter(|_| !brunnen).map_or(boden, |s| boden.max(s));
         let mut basis = Basis::from_axis_angle(Vector3::UP, blick);
         if p.y < 0.05 && !r.was.lebt() {

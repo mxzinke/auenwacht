@@ -53,6 +53,8 @@ CLIPS = {
 KIND = {"gehen_matt", "stehen_matt", "gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "essen_stehen", "essen_boden", "spielen"}
 # On a bench, on two feet, in the grass: how far the bowl is from where it is on the bench.
 ESSEN = {"essen": 0.0, "essen_stehen": 0.27, "essen_boden": -0.4}
+# Nothing in the hands, arms hanging.
+LOSE = {"stehen", "stehen_2", "gehen", "gehen_matt", "stehen_matt"}
 CLIPS.update(NEU)
 CLIPS.update(TRAGEN)
 KIND.update(AUCH_KIND)
@@ -554,6 +556,9 @@ class Pose:
                 ziel = np.array([s * 0.216 + x * 0.7, y - 0.088 + 0.01 * seufzer, 0.128 + 0.012 * sin(a + s)])
             elif name == "rennen":
                 ziel = np.array([s * 0.231, y + 0.166 - 0.086 * arm, 0.159 - 0.266 * arm])
+            if f.art == "mann" and name in LOSE:
+                # Clear of the skirt of the tunic.
+                ziel[0] += s * 0.03
             if name in TRAGEN and s < 0:
                 ziel, r = ladung(self, name, u, a, bool(schritt))
                 self.p[38], self.r[38] = self.ladung
@@ -838,6 +843,8 @@ class Pose:
         self.ik(b, ende, pol)
         if r is None:
             hand = self.r[h - 1]
+            if self.name in LOSE:
+                hand = self.r[0] @ rz(s * 0.16) @ self.r[0].T @ hand
             if self.name in ESSEN and s < 0:
                 # The wrist bends, the fingertips meet the lips.
                 an = weich(self.bissen / 0.62)

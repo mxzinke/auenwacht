@@ -23,6 +23,10 @@ fn wandturm(i: usize) -> (V, f32) {
     if i < 2 { (V(r * 11.42, 0., 3.12), 1.7) } else { (V(r * 5.98, 0., -10.2), 1.42) }
 }
 
+/// The towers that stand out of the ring wall: middle and size on the ground.
+pub fn tuerme(stufe: u8) -> Vec<([f32; 2], f32)> {
+    (0..[0, 0, 0, 2, 4][stufe.min(4) as usize]).map(wandturm).map(|(m, r)| ([m.0, m.2], r)).collect()
+}
 pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     let saat = w.los.0;
     let k = w.los.zw(0.98, 1.09);

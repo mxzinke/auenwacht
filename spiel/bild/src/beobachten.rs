@@ -58,6 +58,9 @@ pub struct Beobachter {
     /// Straight ahead: how far the foot went with the body, and how far the body.
     mit: HashMap<String, [f32; 2]>,
     ruckt: Vec<String>,
+    /// The wheels of the barrows, as seen and as the rules have them: where they were, sideways and ahead in metres, and the worst speed sideways.
+    raeder: HashMap<u32, [Ort; 2]>,
+    rad: [[f32; 3]; 2],
     haltung: String,
 }
 impl Beobachter {
@@ -68,6 +71,17 @@ impl Beobachter {
     pub fn messen(&mut self, welt: &Welt, leute: &Leute, dt: f32) {
         if self.steht {
             return;
+        }
+        for m in welt.leute.iter().filter(|m| m.fuhre == regeln::leute::Fuhre::Karre) {
+            let (Some(p), Some(b)) = (leute.ort(m.id), leute.blick(m.id)) else { continue };
+            let rad = [([p.x, p.z], b), (m.ort, m.blick)].map(|(o, b)| [o[0] + 1.91 * b.sin(), o[1] + 1.91 * b.cos()]);
+            let Some(alt) = self.raeder.insert(m.id, rad) else { continue };
+            for (k, b) in [b, m.blick].into_iter().enumerate() {
+                let d = [rad[k][0] - alt[k][0], rad[k][1] - alt[k][1]];
+                let (quer, vor) = ((d[0] * b.cos() - d[1] * b.sin()).abs(), (d[0] * b.sin() + d[1] * b.cos()).abs());
+                let r = &mut self.rad[k];
+                *r = [r[0] + quer, r[1] + vor, r[2].max(quer / dt.max(0.001))];
+            }
         }
         for m in &welt.leute {
             let e = self.mess.entry(m.id).or_insert(Mess { tief: [0.06; 2], clip_seit: 9., ..Default::default() });
@@ -212,6 +226,9 @@ impl Beobachter {
         }
         for (c, [fuss, leib]) in &self.mit {
             godot_print!("SPUR mit dem Leib {c}: Fuß {fuss:.2} m auf {leib:.2} m, {:+.1} %", fuss / leib * 100.);
+        }
+        for (wer, [quer, vor, schnell]) in ["im Bild", "nach den Regeln"].iter().zip(self.rad).filter(|r| r.1[1] > 0.) {
+            godot_print!("SPUR Karrenrad {wer}: {quer:.1} m quer auf {vor:.1} m, höchstens {schnell:.1} m/s quer");
         }
         godot_print!("SPUR ruckt {} Mal", self.ruckt.len());
         for r in self.ruckt.iter().take(40) {

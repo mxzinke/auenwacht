@@ -203,6 +203,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     rauchstoff: Gd<ShaderMaterial>,
+    saeulenstoff: Gd<ShaderMaterial>,
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
@@ -375,6 +376,8 @@ impl Haeuser {
         let mut schneestoff = ShaderMaterial::new_gd();
         schneestoff.set_shader(&load::<Shader>("res://shader/schneesaum.gdshader"));
         r.set_shader_parameter("rausch", &rausch().to_variant());
+        let mut saeulenstoff = r.duplicate_resource();
+        saeulenstoff.set_shader_parameter("saeule", &1f32.to_variant());
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -389,6 +392,7 @@ impl Haeuser {
             mauerstueck: None,
             alle: HashMap::new(),
             rauchstoff: r,
+            saeulenstoff,
             schneestoff,
             gestapelt: Default::default(),
             vorschau: None,
@@ -831,25 +835,33 @@ impl Haeuser {
         format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
     }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+        self.rauch(k, p, false)
+    }
+    /// Smoke over a fire of robbers: green wood, a column high above the trees that gives them away, by the moon as well.
+    pub fn rauchsaeule(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+        self.rauch(k, p, true)
+    }
+    fn rauch(&self, k: &mut Gd<Node3D>, p: [f32; 3], saeule: bool) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
-        r.set_amount(36);
+        r.set_amount(if saeule { 64 } else { 36 });
         r.set_use_fixed_seed(true);
         r.set_seed(p[0].to_bits() ^ p[2].to_bits());
-        r.set_visibility_aabb(Aabb::new(Vector3::new(-10., -1., -10.), Vector3::new(20., 12., 20.)));
-        r.set_lifetime(6.5);
-        r.set_pre_process_time(3.2);
+        let (weit, hoch, leben) = if saeule { (24., 38., 15.) } else { (10., 11., 6.5) };
+        r.set_visibility_aabb(Aabb::new(Vector3::new(-weit, -1., -weit), Vector3::new(2. * weit, hoch + 1., 2. * weit)));
+        r.set_lifetime(leben);
+        r.set_pre_process_time(if saeule { 14. } else { 3.2 });
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);
-        m.set_spread(7.);
-        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 0.7);
-        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 1.05);
-        m.set_gravity(Vector3::new(0.16, 0.03, 0.09));
+        m.set_spread(if saeule { 4. } else { 7. });
+        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.5 } else { 0.7 });
+        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.9 } else { 1.05 });
+        m.set_gravity(if saeule { Vector3::new(0.03, 0., 0.02) } else { Vector3::new(0.16, 0.03, 0.09) });
         m.set_param_min(particle_process_material::Parameter::ANGLE, -180.);
         m.set_param_max(particle_process_material::Parameter::ANGLE, 180.);
         m.set_param_min(particle_process_material::Parameter::SCALE, 0.7);
         m.set_param_max(particle_process_material::Parameter::SCALE, 1.2);
         let mut wuchs = Curve::new_gd();
-        wuchs.add_point(Vector2::new(0., 0.26));
+        wuchs.add_point(Vector2::new(0., if saeule { 0.16 } else { 0.26 }));
         wuchs.add_point(Vector2::new(1., 1.));
         let mut wt = CurveTexture::new_gd();
         wt.set_curve(&wuchs);
@@ -864,13 +876,13 @@ impl Haeuser {
         m.set_color_ramp(&gt);
         r.set_process_material(&m);
         let mut q = QuadMesh::new_gd();
-        q.set_size(Vector2::new(2.3, 2.3));
-        q.set_material(&self.rauchstoff);
+        q.set_size(Vector2::ONE * if saeule { 5.6 } else { 2.3 });
+        q.set_material(if saeule { &self.saeulenstoff } else { &self.rauchstoff });
         r.set_draw_pass_mesh(0, &q);
         r.set_position(Vector3::new(p[0], p[1], p[2]));
         r.set_emitting(false);
         r.set_cast_shadows_setting(Wurf::OFF);
-        sicht(&r, 0., 150.);
+        sicht(&r, 0., if saeule { 320. } else { 150. });
         k.add_child(&r);
         r
     }
@@ -1229,7 +1241,7 @@ impl Waren {
         for d in &welt.dinge {
             let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
             for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
-                let boden = lage(d.ort, welt.land.y(d.ort) + welt.bretter(d.ort), d.dreh);
+                let boden = lage(d.ort, welt.land.y(d.ort) + welt.belaghoehe(d.ort), d.dreh);
                 if d.hoch > 0. {
                     // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
                     let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];

@@ -571,6 +571,8 @@ pub fn schwung(pfad: f32, fest: u8, karre: bool, nass: f32) -> f32 {
     }
 }
 /// Longest stretch one site covers.
+/// Upper side of the flagstones of the market over the ground.
+const PLATTE: f32 = 0.055;
 const STUECK: f32 = 14.;
 fn versperrt(b: &Bau, p: Ort, rand: f32) -> bool {
     !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil() && b.drin(p, rand + 0.35) || an_der_mauer(b, p, rand + 0.65) || b.im_garten(p, rand + 0.65)
@@ -1034,9 +1036,20 @@ impl Welt {
         }
         aus
     }
+    /// How high the boards of the stage or the flagstones of the market lie on the ground here.
+    pub fn belaghoehe(&self, p: Ort) -> f32 {
+        let platte = |b: &Bau| {
+            let [x, z] = [p[0] - b.ort[0], p[1] - b.ort[1]];
+            let (s, c) = b.dreh.sin_cos();
+            let r = ((x * c - z * s).abs().powi(5) + (x * s + z * c).abs().powi(5)).powf(0.2);
+            // Towards the edge the stones have wandered off.
+            PLATTE * ((8.75 - r) / 0.4).clamp(0., 1.)
+        };
+        self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig() && abstand(b.ort, p) < 11.).map(platte).fold(self.bretter(p), f32::max)
+    }
     /// The ground under the feet, with the bridges and the boards of the stage.
     pub fn boden_hoehe(&self, p: Ort) -> f32 {
-        let mut y = self.land.y(p) + self.bretter(p);
+        let mut y = self.land.y(p) + self.belaghoehe(p);
         if y < 0. && self.eis.dick > 0. && self.eisdicke(p) > 0. {
             y = 0.012;
         }

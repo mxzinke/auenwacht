@@ -230,7 +230,8 @@ impl Welt {
                 her(zaun, g - l * 1.1, BEET[1], 0.);
                 her(Holzstoss, l * (w + 0.55), -0.6, QUER);
                 match nr % 4 {
-                    0 | 2 => her(Huehnerstall, l * 0.6, -t - 1.9, std::f32::consts::PI),
+                    // At a corner behind the house, off the windows: here or there, wherever there is room.
+                    0 | 2 => [l, -l].into_iter().for_each(|l| her(Huehnerstall, l * (w + 0.2), -t - 1.9, std::f32::consts::PI)),
                     1 => her(Waescheleine, 0., -t - 1.6, 0.),
                     _ => her(Bienenkorb, g - l * 1.3, -BEET[1] + 0.8, 0.),
                 }
@@ -322,11 +323,11 @@ impl Welt {
         }
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
-        let mut puppe = false;
+        let (mut puppe, mut stall) = (false, false);
         if b.art == Burg {
             v.extend(self.kapelle());
         }
-        v.retain(|s| s.was == Kapellchen || self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)));
+        v.retain(|s| s.was == Kapellchen || self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)) && (s.was != Huehnerstall || !std::mem::replace(&mut stall, true)));
         // The hens' ladder leads into the open, not through a fence or against a wall: the coop turns until it does.
         for s in v.iter_mut().filter(|s| s.was == Huehnerstall) {
             let frei = |s: &Stueck| {

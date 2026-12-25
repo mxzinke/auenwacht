@@ -106,6 +106,7 @@ void fragment(){
     float trampel=0.;
     float fest=0.;
     float nassstein=0.;
+    float belegt=0.;
     vec4 krume=textureGrad(erde,UV*.21,du*.21,dv*.21);
     vec4 schotter=textureGrad(kies,UV*.23,du*.23,dv*.23);
     // Trodden earth, warm and never as pale as flour. Damp hollows are darker, the ridges dry first.
@@ -210,6 +211,7 @@ void fragment(){
             c=mix(c,weite,da);
             fest=max(streu_*.55,da);
             nassstein=da*liegt;
+            belegt=da;
             trampel=max(trampel,max(max(bett,streu_),da));
         }
         // The brook runs on under the bridge and through the ford.
@@ -218,7 +220,7 @@ void fragment(){
         if (hof.g>.01) {
             // Dark crumbly soil in clear furrows.
             vec3 acker=vec3(.120,.078,.048)*(.50+.86*furche(ort,du,dv))*(.72+.56*korn.a)*(.86+.3*fleck.g);
-            c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g);
+            c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g*(1.-belegt));
         }
     }
     float fliesst=0.;

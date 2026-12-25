@@ -92,6 +92,9 @@ struct Figur {
     kerbe: Option<Gd<Decal>>,
     tanz: Vector3,
     dreh: f32,
+    /// Behind a barrow: how far the figure stands beside where the rules have it, and how much it is turned.
+    schwenk: (Vector3, f32),
+    karrenblick: f32,
     versatz: duell::Versatz,
     /// Limping: 1 while all the weight is on the bad leg, -1 on the good one.
     hinkt: f32,
@@ -731,6 +734,8 @@ impl Leute {
             versatz: Default::default(),
             hinkt: 0.,
             dreh: 0.,
+            schwenk: (Vector3::ZERO, 0.),
+            karrenblick: f32::NAN,
             wechselzeit: 1.,
             blende: 0.,
             hoch: [0.; 2],
@@ -1074,6 +1079,22 @@ impl Leute {
                 let v = f.versatz.ort;
                 p += v + Vector3::UP * if m.hoch > 0. { 0. } else { duell::stufe(welt, m.ort, v) };
                 blick += f.versatz.dreh;
+            }
+            if m.fuhre == Fuhre::Karre || f.schwenk != (Vector3::ZERO, 0.) {
+                let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                let (ort, dreh) = if m.fuhre == Fuhre::Karre { schwenk(m, p, blick) } else { (Vector3::ZERO, 0.) };
+                let schritt = dt * tempo;
+                let alt = blick + f.schwenk.1;
+                // What the rules turn at once the barrow has not turned yet.
+                let ruck = if f.karrenblick.is_finite() { bogen(f.karrenblick - alt).clamp(-0.6, 0.6) } else { 0. };
+                let jetzt = f.schwenk.1 + ruck;
+                f.schwenk = (f.schwenk.0.move_toward(ort, schritt * 1.5), jetzt + bogen(dreh - jetzt).clamp(-1.9 * schritt, 1.9 * schritt));
+                p += f.schwenk.0;
+                p.y += welt.boden_hoehe([p.x, p.z]) - welt.boden_hoehe([p.x - f.schwenk.0.x, p.z - f.schwenk.0.z]);
+                blick += f.schwenk.1;
+                f.karrenblick = blick;
+            } else {
+                f.karrenblick = f32::NAN;
             }
             let mut liegt = 0.;
             if m.tot.is_some() {
@@ -1695,6 +1716,39 @@ impl Leute {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
     }
 }
+/// The wheel of a barrow keeps to the way and does not swing round with every turn: it runs ahead over the next corner,
+/// and whoever pushes comes round behind it.
+fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
+    const RAD: f32 = 1.91;
+    if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) || m.pfad.is_empty() {
+        return (Vector3::ZERO, 0.);
+    }
+    let (mut rad, mut rest) = ([p.x, p.z], RAD);
+    for &z in m.pfad.iter().rev() {
+        let d = regeln::abstand(rad, z);
+        if d >= rest {
+            rad = [0, 1].map(|i| rad[i] + (z[i] - rad[i]) * rest / d);
+            rest = 0.;
+            break;
+        }
+        (rad, rest) = (z, rest - d);
+    }
+    // At the end of the way it stands as it has to for loading.
+    let ende = m.pfad[0];
+    let (s, c) = match m.plan.get(1) {
+        Some(Tun::Schau(z)) if matches!(m.plan[0], Tun::Geh(_)) && regeln::abstand(*z, ende) > 0.1 => (z[0] - ende[0]).atan2(z[1] - ende[1]),
+        _ => blick,
+    }
+    .sin_cos();
+    let rad = [rad[0] + rest * s, rad[1] + rest * c];
+    let hin = [rad[0] - p.x, rad[1] - p.z];
+    if hin[0].hypot(hin[1]) < 0.5 {
+        return (Vector3::ZERO, 0.);
+    }
+    let w = hin[0].atan2(hin[1]);
+    let dreh = (w - blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    (Vector3::new(hin[0] - RAD * w.sin(), 0., hin[1] - RAD * w.cos()).limit_length(Some(0.8)), dreh)
+}
 struct Tanz {
     ort: Vector3,
     blick: f32,
@@ -1732,7 +1786,7 @@ fn tanzpaare(welt: &Welt) -> HashMap<u32, Tanz> {
 }
 
 fn hoehe_tanz(welt: &Welt, m: &Mensch) -> f32 {
-    welt.land.y(m.ort) + welt.bretter(m.ort)
+    welt.land.y(m.ort) + welt.belaghoehe(m.ort)
 }
 
 fn verkaufsware(w: Ware) -> &'static str {

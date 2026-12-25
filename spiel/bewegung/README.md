@@ -153,3 +153,11 @@ Bei `tragen_eimer` hängen die zwei `haengeeimer` als `zusatz` und `dritter` an 
 - Was in der Hand liegt, gehört zum Clip (`werkstueck.py`, `geraete.py`). Was im Haus steht und sich dabei ändert (Glut, Blasebalg, Maische, Sack, Stein in der Wand), zeigt `bild/src/gewerk.rs` nach demselben Plan.
 - `gewerk::entnommen` nimmt aus dem Vorrat, was schon in der Hand oder im Feuer ist. Sonst läge die Garbe zweimal da.
 - Namen in `geraete.glb` und `waren.glb` dürfen sich nicht gleichen, die Ware gewinnt.
+
+## Hände
+
+`hand.py` formt die Hand des Grundkörpers um, bevor irgendetwas anderes sie anfasst: Knöchel und Mittelgelenk liegen dort,
+wo die Finger knicken, jeder Finger hat eigene Gelenkhöhen (`FINGER`), das Endglied ist leicht gebeugt, die Finger liegen
+beieinander. `GROESSE` stellt Breite und Länge je Figur ein, `BUND` das Ärmelende am Handgelenk. Der Griffpunkt (`GRIFF`,
+`Figur.hand`) hängt nicht an der Größe: Werkzeuge und Lasten bleiben liegen, wo sie lagen. Wie weit die Finger in einer
+Haltung zugehen, steht als `curl` am Ende von `Pose.arm`, dort auch der Daumen: offen, anliegend oder um den Stiel.
