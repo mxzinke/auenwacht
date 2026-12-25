@@ -56,7 +56,7 @@ fn dazu(grund: &str, r: &Rat) -> String {
     if ganz.chars().count() <= 125 {
         return ganz;
     }
-    if matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))) {
+    if matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..)) | Wunsch::Blatt(Some(Blatt::Markt))) {
         return format!("{} {}", &grund[..satz(grund)], &r.text[..satz(&r.text)]);
     }
     format!("{} {}", &grund[..satz(grund)], r.text)
@@ -139,11 +139,11 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
     let da = |l: Lage| welt.bauten.iter().find(|b| b.fertig() && kette(b, w).1 && std::mem::discriminant(&welt.lage(b.id)) == std::mem::discriminant(&l));
     let rat = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: warenbild(w), was, art: None, tu, eilt: false });
     if let Some(b) = da(Lage::KeineHand) {
-        let t = heute(welt, &["{n}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo. Klick jemanden hinein.", "{n} ist leer. Auf der Werkbank sitzt ein Huhn. Setz lieber einen Menschen hin.", "In {n} brennt Licht, aber keiner ist da. Zu teuer! Schick jemanden hinein."]).replace("{n}", b.art.name());
+        let t = texte::haus(&heute(welt, &["{n}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo. Klick jemanden hinein.", "{Bei} ist keiner. Auf der Werkbank sitzt ein Huhn. Setz lieber einen Menschen hin.", "{Bei} brennt Licht, aber keiner ist da. Zu teuer! Schick jemanden hinein."]), b.art);
         return rat(t, ("lage", "keinehand".into()), Wunsch::Wahl(Wahl::Bau(b.id)));
     }
     if let Some(b) = da(Lage::Steht) {
-        let t = heute(welt, &["{n} steht still. Ich will ja nichts sagen, aber das warst du.", "{n} macht Pause, weil du es gesagt hast. Darf es wieder?", "In {n} drehen sie Däumchen. In beide Richtungen. Lass sie arbeiten."]).replace("{n}", b.art.name());
+        let t = texte::haus(&heute(welt, &["{Der} steht still. Ich will ja nichts sagen, aber das warst du.", "{Der} macht Pause, weil du es gesagt hast. Geht es bald weiter?", "{Bei} drehen sie Däumchen. In beide Richtungen. Lass sie arbeiten."]), b.art);
         return rat(t, ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b.id, Betrieb::Bedarf)));
     }
     let schafft = da(Lage::Arbeitet).or(da(Lage::Feierabend)).is_some();
@@ -158,6 +158,10 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
     // Goods for the guard cannot wait until a smithy stands.
     if let Some(r) = macher(w).filter(|_| w != Ware::Waffen).and_then(|a| schritt(welt, a)) {
         return Some(Rat { warum: warenbild(w), ..r });
+    }
+    // Nobody orders what lies on the stall over there.
+    if let Some(h) = welt.am_stand(w) {
+        return rat(texte::am_stand(w, h.gast, welt.tag()), ("gesicht", texte::gastbild(h.gast).into()), Wunsch::Blatt(Some(Blatt::Markt)));
     }
     let (tag, gast) = welt.bringt_wann(w)?;
     Some(Rat {
@@ -315,12 +319,12 @@ pub fn rat(welt: &Welt) -> Rat {
     {
         let frei = welt.land.gebiete.iter().any(|g| !g.eigen);
         let text = if frei {
-            heute(welt, &["{n}: Ich bin mit dem Zollstock dreimal ums Dorf. Es geht sich nicht aus. Wir brauchen mehr Land!", "Für {n} ist kein Fleck mehr frei. Einer stünde auf meinem Fuß. Schau auf die Karte, nebenan liegt Land.", "{n} passt nirgends mehr hin. Ich hab es mit Schuhlöffel versucht. Wir brauchen mehr Land!"])
+            heute(welt, &["{n}: Ich bin mit dem Zollstock dreimal ums Dorf. Es geht sich nicht aus. Wir brauchen mehr Land!", "Für {den} ist kein Fleck mehr frei. Einer stünde auf meinem Fuß. Schau auf die Karte, nebenan liegt Land.", "{Der} passt nirgends mehr hin. Ich hab es mit Schuhlöffel versucht. Wir brauchen mehr Land!"])
         } else {
-            heute(welt, &["{n} passt nirgends mehr hin, und mehr Land gibt es nicht. Eins von den alten Häusern muss weg.", "Das ganze Tal ist voll. Für {n} reißen wir was ab, oder wir stapeln."])
+            heute(welt, &["{Der} passt nirgends mehr hin, und mehr Land gibt es nicht. Eins von den alten Häusern muss weg.", "Das ganze Tal ist voll. Für {den} reißen wir was ab, oder wir stapeln."])
         };
         let (was, tu) = if frei { (("knopf", "karte".into()), Wunsch::Blatt(Some(Blatt::Karte))) } else { (("knopf", "abriss".into()), Wunsch::Modus(Modus::Abriss)) };
-        return Rat { text: text.replace("{n}", a.name()), warum: hausbild(a), was, art: None, tu, eilt: r.eilt };
+        return Rat { text: texte::haus(&text, a), warum: hausbild(a), was, art: None, tu, eilt: r.eilt };
     }
     r
 }
@@ -431,7 +435,7 @@ fn naechster(welt: &Welt) -> Rat {
     }
     if let Some(b) = welt.bauten.iter().find(|b| matches!(welt.lage(b.id), Lage::KeineHand)) {
         return Rat {
-            text: heute(welt, &["{n}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo.", "{n} sucht jemanden mit zwei Händen. Eine ginge auch.", "In {n} wohnt nur noch der Staub. Der arbeitet nicht."]).replace("{n}", b.art.name()),
+            text: texte::haus(&heute(welt, &["{n}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo.", "{Der} sucht jemanden mit zwei Händen. Eine ginge auch.", "{Bei} wohnt nur noch der Staub. Der arbeitet nicht."]), b.art),
             warum: hausbild(b.art),
             was: ("lage", "keinehand".into()),
             art: None,

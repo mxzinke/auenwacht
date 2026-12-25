@@ -1454,12 +1454,17 @@ impl Tafel {
             w.sag(&t.clone().upcast(), "Taler. Mehr davon gibt es am Markttag, wenn wir etwas verkaufen.");
             z.add_child(&t);
             for (x, n, kommt) in not.into_iter().filter(|x| x.1 > 0) {
-                let wer = if x == Ware::Waffen { "Wachen haben keinen Spieß" } else { "Betriebe haben stumpfes Werkzeug" };
+                let wer = match (x, n) {
+                    (Ware::Waffen, 1) => "Eine Wache hat keinen Spieß".to_string(),
+                    (Ware::Waffen, _) => format!("{n} Wachen haben keinen Spieß"),
+                    (_, 1) => "Ein Betrieb hat stumpfes Werkzeug".into(),
+                    _ => format!("{n} Betriebe haben stumpfes Werkzeug"),
+                };
                 let hilfe = rat::abhilfe(welt, x, n.min(6), 2);
                 let (wort, tu) = match (hilfe, welt.bringt_wann(x)) {
-                    (_, Some((tag, _))) if kommt > 0 => (format!("{n} {wer}. Bestellt, kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal))),
-                    (Some(r), _) => (format!("{n} {wer}. Klick: {}", r.text), r.tu),
-                    _ => (format!("{n} {wer}. Es ist schon etwas in Arbeit."), Wunsch::Blatt(Some(Blatt::Regal))),
+                    (_, Some((tag, _))) if kommt > 0 => (format!("{wer}. Bestellt, kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal))),
+                    (Some(r), _) => (format!("{wer}. Klick: {}", r.text), r.tu),
+                    _ => (format!("{wer}. Es ist schon etwas in Arbeit."), Wunsch::Blatt(Some(Blatt::Regal))),
                 };
                 let mut b = w.knopf(ware(x), 44., false, &wort, tu);
                 b.set_modulate(if kommt > 0 { Color::from_rgb(1.05, 0.95, 0.75) } else { Color::from_rgb(1.35, 0.72, 0.6) });
@@ -2232,11 +2237,22 @@ impl Werk {
     fn bestellung(&self, welt: &Welt, w: Ware, soll: u16) -> Option<Gd<HBoxContainer>> {
         let (tag, gast) = welt.bringt_wann(w)?;
         let da = welt.bestellt[w as usize];
+        // The wagon is here: whoever wants some of it goes to the stall.
+        if let Some(h) = welt.am_stand(w) {
+            let mut z = self.zeile(8);
+            let wort = format!("{} steht am Markt. Klick, und wir schauen hin.", h.gast.name());
+            z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(h.gast)), 48., true, &wort, Wunsch::Blatt(Some(Blatt::Markt))));
+            z.add_child(&self.posten(w, h.wagen[w], 30., false));
+            z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+            z.add_child(&self.zahl(&welt.kaufpreis(h, w).to_string(), 18, false, "Preis je Stück"));
+            z.add_child(&self.bild(bild("knopf", "markt"), 24., "Liegt schon am Stand"));
+            return Some(z);
+        }
         let n = if da > 0 { da } else { soll.max(1) };
         let preis = (w.wert() + 1) * n as i32;
         let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
         let mut z = self.zeile(8);
-        let hinweis = if da > 0 { format!("{} bringt {n} {}. Noch ein Klick, und wir wollen sie doch nicht.", gast.name(), w.name()) } else { format!("{n} {} bei {} bestellen. Bezahlt wird, was der Beutel hergibt.", w.name(), gast.name()) };
+        let hinweis = if da > 0 { format!("{} bringt {n} {}. Noch ein Klick, und die Bestellung ist vom Tisch.", gast.name(), w.name()) } else { format!("{n} {} bei {} bestellen. Bezahlt wird, was der Beutel hergibt.", w.name(), gast.name()) };
         z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(gast)), 48., da > 0, &hinweis, Wunsch::Tu(Befehl::Bestelle(w, if da > 0 { 0 } else { n }))));
         z.add_child(&self.posten(w, n, 30., false));
         let mut p = self.zeile(3);
@@ -2812,7 +2828,7 @@ impl Werk {
             }
             (Rolle::Dorf, None) if m.wer == regeln::leute::Wer::Kind => "Kind",
             (Rolle::Dorf, None) => "Baut und trägt",
-            (Rolle::Haendler(_), _) => "Händler",
+            (Rolle::Haendler(h), _) => if welt.haendler.iter().any(|x| x.id == h && x.gast == regeln::markt::Gast::Tuchhaendlerin) { "Händlerin" } else { "Händler" },
             (Rolle::Raeuber(b), _) => if welt.banden.iter().any(|x| x.id == b && x.dieb) { "Beruflich unterwegs" } else { "Räuber" },
             (Rolle::Fremder, _) => "Nicht von hier",
         };
@@ -3221,11 +3237,14 @@ impl Werk {
         z.add_child(&wo);
         z.add_child(&self.luft());
         // Who brings it, and whether he shall.
-        if let Some((tag, gast)) = welt.bringt_wann(w) {
+        if let Some(h) = welt.am_stand(w) {
+            let wort = format!("{} steht am Markt und hat {} {} dabei. Klick, und wir schauen hin.", h.gast.name(), h.wagen[w], w.name());
+            z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(h.gast)), 44., true, &wort, Wunsch::Blatt(Some(Blatt::Markt))));
+        } else if let Some((tag, gast)) = welt.bringt_wann(w) {
             let da = welt.bestellt[w as usize];
             let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
             let k = if da > 0 {
-                format!("{} bringt {wann} {da} {}. Noch ein Klick, und wir wollen sie doch nicht.", gast.name(), w.name())
+                format!("{} bringt {wann} {da} {}. Noch ein Klick, und die Bestellung ist vom Tisch.", gast.name(), w.name())
             } else {
                 format!("4 {} bei {} bestellen, rund {} Taler. Kommt {wann}.", w.name(), gast.name(), (w.wert() + 1) * 4)
             };
@@ -3287,10 +3306,10 @@ impl Werk {
         let wer = welt.leute.iter().find(|m| m.rolle == Rolle::Haendler(h.id));
         z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(h.gast)), 56., false, texte::haendler(h.gast, welt.tag()), wer.map_or(Wunsch::Sag(h.gast.name().into()), |m| Wunsch::Wahl(Wahl::Mensch(m.id)))));
         z.add_child(&self.titel(h.gast.name(), 24, false));
-        z.add_child(&self.bild(bild("ware", "taler"), 28., "Sein Beutel. Ist er leer, kauft er nichts mehr."));
-        z.add_child(&self.zahl(&h.taler.to_string(), 20, false, "Sein Beutel. Ist er leer, kauft er nichts mehr."));
+        z.add_child(&self.bild(bild("ware", "taler"), 28., "So viel ist im fremden Beutel. Ist er leer, werden wir nichts mehr los."));
+        z.add_child(&self.zahl(&h.taler.to_string(), 20, false, "So viel ist im fremden Beutel. Ist er leer, werden wir nichts mehr los."));
         if !h.da {
-            z.add_child(&self.bild(bild("lage", "wartet"), 28., "Noch unterwegs. Gleich ist er da."));
+            z.add_child(&self.bild(bild("lage", "wartet"), 28., "Noch unterwegs, aber gleich hier."));
         }
         z
     }
@@ -3365,7 +3384,7 @@ impl Werk {
             let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min(da / 2))));
             b.set_custom_minimum_size(Vector2::new(96., 32.));
             b.add_theme_font_size_override("font_size", gross(16));
-            b.set_disabled(zahlt == 0 && da == 0);
+            b.set_disabled(zahlt == 0 || da == 0);
             k.add_child(&b);
         }
         v.add_child(&k);
@@ -3392,10 +3411,10 @@ impl Werk {
         z.add_child(&self.bild(bild("lage", "wartet"), 26., "Noch unterwegs"));
         z.add_child(&self.text(&texte::in_tagen(tage), 19, false));
         z.add_child(&self.luft());
-        z.add_child(&self.bild(bild("knopf", "markt"), 26., "Das kauft er gern"));
+        z.add_child(&self.bild(bild("knopf", "markt"), 26., "Das wird gern gekauft"));
         for &w in g.will() {
             let an = welt.kerben[w as usize].is_some();
-            let mut b = self.knopf(ware(w), 40., an, &format!("{}{}", w.name(), if an { ": Was übrig ist, wird verkauft." } else { " will er haben. Klick, und wir verkaufen, was übrig ist." }), Wunsch::Tu(Befehl::Kerbe(w, if an { None } else { Some((welt.ziel(w) as u16).max(4)) })));
+            let mut b = self.knopf(ware(w), 40., an, &format!("{}{}", w.name(), if an { ": Was übrig ist, wird verkauft." } else { " ist gefragt. Klick, und wir verkaufen, was übrig ist." }), Wunsch::Tu(Befehl::Kerbe(w, if an { None } else { Some((welt.ziel(w) as u16).max(4)) })));
             b.set_h_size_flags(SizeFlags::SHRINK_END);
             z.add_child(&b);
         }
@@ -3418,7 +3437,7 @@ impl Werk {
         let mut weniger = self.klein("−", setze(da.saturating_sub(1)));
         weniger.set_disabled(da == 0);
         k.add_child(&weniger);
-        let mut l = self.zahl(&da.to_string(), 21, false, "So viele bringt er mit. Bezahlt wird, was der Beutel hergibt.");
+        let mut l = self.zahl(&da.to_string(), 21, false, "So viele kommen auf den Wagen. Bezahlt wird, was der Beutel hergibt.");
         l.set_custom_minimum_size(Vector2::new(34., 0.));
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         if da > 0 {

@@ -283,7 +283,7 @@ impl Bogen {
                 let soll: Vec<_> = Ware::ALLE
                     .iter()
                     .map(|&x| {
-                        let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name()));
+                        let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name(), welt.am_stand(x).map(|h| h.wagen[x])));
                         (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
                     })
                     .collect();

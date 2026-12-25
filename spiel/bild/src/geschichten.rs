@@ -434,9 +434,14 @@ fn worte(was: Sache, fassung: u8) -> (&'static str, &'static str, &'static str, 
         }
     }
 }
+/// Whose it is: Gerda has an s, Hannes has only the hook for it.
+pub fn wessen(name: &str) -> String {
+    if name.ends_with(['s', 'x', 'z', 'ß']) { format!("{name}’") } else { format!("{name}s") }
+}
 /// Puts the names in. They come as one word with a bar between.
 pub fn setze(text: &str, namen: &str, zahl: i32) -> String {
     let (n, a) = namen.split_once('|').unwrap_or((namen, "wer"));
+    let text = text.replace("{n}s ", &format!("{} ", wessen(n))).replace("{a}s ", &format!("{} ", wessen(a)));
     text.replace("{n}", n).replace("{a}", a).replace("{t}", &zahl.to_string())
 }
 pub fn zettel(was: Sache, fassung: u8, namen: &str) -> String {
