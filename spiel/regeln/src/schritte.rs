@@ -397,7 +397,7 @@ impl Welt {
     }
     pub(crate) fn klein_entscheide(&mut self, v: &Vorfall, k: u8) {
         let Some(a) = self.klein_antwort(v, k) else { return };
-        self.taler -= a.taler;
+        self.bucht(crate::kasse::Posten::Dank, -a.taler);
         if let Some((w, n)) = a.ware {
             self.nimm_irgendwo(w, n);
         }
@@ -454,7 +454,7 @@ impl Welt {
             let wie = f.dorf + if Some(h) == ha { f.er } else { 0. } + if Some(h) == hz { f.sie } else { 0. };
             self.danke(h, wie);
         }
-        self.taler += f.taler;
+        self.bucht(crate::kasse::Posten::Dank, f.taler);
         let ort = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch)).map_or(v.ort, |m| m.ort);
         // What comes of it lies at their feet, and somebody carries it to the store.
         if let Some((w, n)) = f.ware {

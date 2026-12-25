@@ -51,6 +51,8 @@ pub enum Blatt {
     Karte,
     Markt,
     Leute,
+    /// What comes and goes in a day.
+    Beutel,
     Menue,
     Laden,
     Namen,
@@ -584,12 +586,15 @@ impl Werk {
     }
     /// A click on a number leads to the thing itself.
     fn fuehrt(&self, z: &mut Gd<HBoxContainer>, w: Ware) {
+        self.klickt(z, Wunsch::Wo(w));
+    }
+    fn klickt(&self, z: &mut Gd<HBoxContainer>, w: Wunsch) {
         z.set_mouse_filter(MouseFilter::STOP);
         z.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
         let post = self.post.clone();
         z.signals().gui_input().connect(move |e| {
             if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT) {
-                post.borrow_mut().push(Wunsch::Wo(w));
+                post.borrow_mut().push(w.clone());
             }
         });
     }
@@ -1525,8 +1530,11 @@ impl Tafel {
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
         let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0);
         let not = [(Ware::Werkzeug, stumpf), (Ware::Waffen, if turm { rat::spiesse(welt).max(1) } else { 0 })].map(|(w, n)| (w, n, welt.bestellt[w as usize]));
+        // Only what comes due soon is worth a red number.
+        let sold = if welt.zahltag_in() <= 2 { welt.sold_fehlt() } else { 0 };
         let st = stempel(|h| {
             zahlen.iter().for_each(|z| z.1.hash(h));
+            (sold, welt.zahltag_in(), welt.rang as u8).hash(h);
             (essen, reicht, frost, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, fehlt, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
@@ -1568,7 +1576,16 @@ impl Tafel {
             let mut t = w.zeile(3);
             t.add_child(&w.bild(bild("ware", "taler"), 36., ""));
             t.add_child(&w.text(&welt.taler.to_string(), 22, true));
-            w.sag(&t.clone().upcast(), "Taler. Mehr davon gibt es am Markttag, wenn wir etwas verkaufen.");
+            if welt.rang >= regeln::wunsch::Rang::Marktflecken {
+                if sold > 0 {
+                    knapp(&t);
+                }
+                let wann = texte::in_tagen(welt.zahltag_in());
+                t.hinweis(&umbrich(&if sold > 0 { format!("Zahltag ist {wann}, und es fehlen noch {sold}.\nKlick zeigt, was kommt und geht.") } else { "Taler. Klick zeigt, was kommt und geht.".into() }));
+                w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Beutel)));
+            } else {
+                w.sag(&t.clone().upcast(), "Taler. Mehr davon gibt es am Markttag, wenn wir etwas verkaufen.");
+            }
             z.add_child(&t);
             for (x, n, kommt) in not.into_iter().filter(|x| x.1 > 0) {
                 let wer = match (x, n) {
@@ -2088,6 +2105,7 @@ impl Tafel {
             format!("{:?}", s.blatt).hash(h);
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
+                Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
                 Some(Blatt::Menue) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
@@ -2112,6 +2130,7 @@ impl Tafel {
                     k.upcast()
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
+                Blatt::Beutel => w.beutel(welt).upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Laden => w.staende().upcast(),
                 Blatt::Tal => w.taeler(s.saat).upcast(),
@@ -3948,6 +3967,68 @@ impl Werk {
         r.add_child(&v);
         n.liste.add_child(&r);
     }
+    /// What came in and what went out, per day, and what the next pay day takes.
+    fn beutel(&self, welt: &Welt) -> Gd<VBoxContainer> {
+        use regeln::kasse::Posten as P;
+        let mut t = self.stapel(10);
+        t.set_custom_minimum_size(Vector2::new(330., 0.));
+        let (w, tage) = (welt.woche(), welt.kassentage());
+        let amtag = |n: i32| (n as f32 / tage as f32).round() as i32;
+        let farbe = |mut l: Gd<Label>, n: i32| {
+            l.add_theme_color_override("font_color", if n < 0 { SCHLECHT } else { GUT });
+            l
+        };
+        let zeichen = |n: i32| if n < 0 { format!("−{}", -n) } else { format!("+{n}") };
+        for p in P::ALLE {
+            let (o, n, was) = match p {
+                P::Verkauf => ("knopf", "markt", "Verkauft"),
+                P::Herren => ("rang", "burg", "Lohn der Nachbarn"),
+                P::Dank => ("grund", "dank", "Dank und Funde"),
+                P::Einkauf => ("knopf", "karre", "Eingekauft"),
+                P::Bauen => ("knopf", "karte", "Land und Meister"),
+                P::Sold => ("knopf", "wache", "Sold der Wache"),
+                P::Burg => ("bau", "burg", "Ziegel und Mörtel für die Burg"),
+            };
+            let n_ = w[p as usize];
+            if n_ == 0 {
+                continue;
+            }
+            let mut z = self.zeile(10);
+            let b = if p == P::Herren { bild("knopf", "helm") } else { bild(o, n) };
+            z.add_child(&self.bild(b, 38., was));
+            // As long as the sum is large against the largest.
+            let groesste = w.iter().map(|n| n.abs()).max().unwrap_or(1).max(1);
+            z.add_child(&self.balken(n_.abs() as f32 / groesste as f32, 150., 12., if n_ < 0 { SCHLECHT } else { WEISS }));
+            z.add_child(&self.luft());
+            z.add_child(&farbe(self.zahl(&zeichen(amtag(n_)), 20, false, was), n_));
+            t.add_child(&z);
+        }
+        let summe: i32 = w.iter().sum();
+        let mut z = self.zeile(8);
+        z.add_child(&self.bild(bild("ware", "taler"), 38., "Taler"));
+        z.add_child(&self.text("am Tag", 18, false));
+        z.add_child(&self.luft());
+        z.add_child(&farbe(self.titel(&zeichen(amtag(summe)), 28, false), summe));
+        t.add_child(&self.streifen(&z, summe < 0));
+        if welt.zahlt_sold() {
+            let (sold, burg) = (welt.sold_gesamt(), welt.unterhalt());
+            let fehlt = welt.sold_fehlt() > 0;
+            let mut z = self.zeile(7);
+            z.add_child(&self.bild(bild("lage", "wartet"), 28., "Zahltag"));
+            z.add_child(&self.zahl(&texte::in_tagen(welt.zahltag_in()), 18, false, "Zahltag"));
+            z.add_child(&self.luft());
+            for (o, n, preis, was) in [("knopf", "wache", sold, "Sold der Wache"), ("bau", "burg", burg, "Ziegel und Mörtel für die Burg")] {
+                z.add_child(&self.bild(bild(o, n), 30., was));
+                let mut l = self.zahl(&preis.to_string(), 18, false, was);
+                if fehlt {
+                    l.add_theme_color_override("font_color", SCHLECHT);
+                }
+                z.add_child(&l);
+            }
+            t.add_child(&self.streifen(&z, fehlt));
+        }
+        t
+    }
     /// The heading of a sheet, with the purse where it is needed.
     fn blattkopf(&self, blatt: Blatt, geborgen: bool) -> (Gd<PanelContainer>, Option<Gd<Label>>) {
         let titel = match blatt {
@@ -3955,6 +4036,7 @@ impl Werk {
             Blatt::Markt => "Markt",
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
+            Blatt::Beutel => "Beutel",
             Blatt::Menue => "Pause",
             Blatt::Laden => "Laden",
             Blatt::Tal => "Wohin?",
@@ -3964,7 +4046,7 @@ impl Werk {
             Blatt::Ende if !geborgen => "Still ist es geworden",
             Blatt::Ende => "Gut aufgehoben",
         };
-        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
+        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal | Blatt::Beutel), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
     }
     /// The blue board on top of every panel: the name in the middle, at the right the purse where one pays, and the way out.
     fn kopfbrett(&self, titel: &str, beutel: bool, zu: Option<Wunsch>) -> (Gd<PanelContainer>, Option<Gd<Label>>) {

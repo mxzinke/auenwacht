@@ -230,10 +230,10 @@ fn geld(welt: &Welt) -> Option<Rat> {
     let knapp = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>() < 5 * welt.haushalte.len() as u32;
     let rest = |w: Ware| welt.bestand(w) as i32 - 10;
     // Enough lies ready for them already.
-    if Ware::ALLE.iter().map(|&w| welt.kerben[w as usize].map_or(0, |k| (welt.bestand(w) as i32 - k as i32).max(0) * w.wert())).sum::<i32>() > 40 {
+    if Ware::ALLE.iter().map(|&w| welt.kerben[w as usize].filter(|_| welt.uebersaettigt(w) == 0).map_or(0, |k| (welt.bestand(w) as i32 - k as i32).max(0) * w.wert())).sum::<i32>() > 40 {
         return None;
     }
-    let zahlt = |w: Ware| welt.kerben[w as usize].is_none() && !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot) && (rest(w) > 0 || erste && macht(w)) && !(knapp && Ware::ESSEN.contains(&w));
+    let zahlt = |w: Ware| welt.kerben[w as usize].is_none() && welt.uebersaettigt(w) == 0 && !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot) && (rest(w) > 0 || erste && macht(w)) && !(knapp && Ware::ESSEN.contains(&w));
     let w = (welt.tag()..welt.tag() + 9)
         .filter(|&t| welt.ist_markttag(t))
         .find_map(|t| welt.gaeste(t).into_iter().flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| rest(w).max(1) * w.wert()))?;
@@ -245,6 +245,23 @@ fn geld(welt: &Welt) -> Option<Rat> {
         tu: Wunsch::Tu(Befehl::Kerbe(w, Some(10))),
         eilt: false,
     })
+}
+/// Pay day comes, and the purse is not up to it. Said two days before, not on the day itself.
+fn sold(welt: &Welt) -> Option<Rat> {
+    let fehlt = welt.sold_fehlt();
+    let in_ = welt.zahltag_in();
+    if fehlt <= 0 || in_ > 2 {
+        return None;
+    }
+    let warum = ("grund", "keinsold".to_string());
+    let text = heute(welt, &["{w} ist Zahltag, und es fehlen {n}. Die Wache kann zählen, ich hab es ihr leider beigebracht. ", "Für den Sold fehlen {n} Taler. Ich hab in den Beutel gerufen, es hallte. ", "{w} will die Wache Geld sehen. {n} mehr, als wir haben. "]);
+    let wann = texte::in_tagen(in_);
+    let gross = wann[..1].to_uppercase() + &wann[1..];
+    let text = text.replace("{w}", &gross).replace("{n}", &fehlt.to_string());
+    if let Some(r) = geld(welt) {
+        return Some(Rat { text: dazu(&text, &r), warum, eilt: in_ == 0, ..r });
+    }
+    Some(Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Beutel)), eilt: false })
 }
 /// The wall, one step at a time: the ring, a hole in it, stone, a roof on top.
 fn mauer(welt: &Welt) -> Option<Rat> {
@@ -473,6 +490,9 @@ fn naechster(welt: &Welt) -> Rat {
     if let Some(r) = winterholz(welt) {
         let text = heute(welt, &["Ich hab die Scheite gezählt und dann die Wintertage. Es gibt mehr Wintertage. ", "Mein Knie sagt Schnee voraus. Der Holzstapel sagt: ohne mich. ", "Das Holz reicht bis Mittwinter. Danach verheizen wir meinen Stuhl. "]);
         return Rat { text: dazu(&text, &r), warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
+    }
+    if let Some(r) = sold(welt) {
+        return r;
     }
     // Before the first robber comes, not after the eleventh.
     let n = spiesse(welt);

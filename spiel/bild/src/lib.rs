@@ -15,6 +15,8 @@ mod geschichten;
 mod guss;
 mod haeuser;
 mod hof;
+#[cfg(test)]
+mod jahreslauf;
 mod kamera;
 mod leute;
 #[cfg(werkzeug)]
@@ -558,6 +560,7 @@ impl INode3D for Spiel {
                     "karte" => Blatt::Karte,
                     "markt" => Blatt::Markt,
                     "leute" => Blatt::Leute,
+                    "beutel" => Blatt::Beutel,
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,

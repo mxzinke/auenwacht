@@ -311,6 +311,21 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
         }
     }
+    // Where the guards get their pay, and what has come down from a castle nobody mends.
+    let (tisch, dreh) = welt.zahltisch();
+    if welt.kasse.tisch {
+        her(15 << 40, Was::Zier(Zier::Zahltisch), 0, tisch, dreh, 1.2, 1.);
+        if welt.kasse.truhe {
+            her(15 << 40 | 1, Was::Zier(Zier::Zahltruhe), 0, tisch, dreh, 0.1, 1.);
+        }
+    }
+    for (k, x) in [-5.2f32, 7.4, -8.6].into_iter().enumerate().take(welt.kasse.bruechig as usize) {
+        let b = &welt.bauten[0];
+        let o = b.welt([x, b.art.plan().mass[1] / 2. + 0.9]);
+        if welt.karte_frei(o) {
+            her(15 << 40 | (2 + k as u64), Was::Zier(Zier::Scherben), k as u64, o, b.dreh + k as f32, 0.4, 1.);
+        }
+    }
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
     let l = burg.art.plan().mass[1] / 2.;
@@ -387,6 +402,10 @@ impl Aufbauten {
             sicht(&m, von, bis);
             if let Was::Stand(..) = s.was {
                 m.set_instance_shader_parameter("schirm", &1.7f32.to_variant());
+            }
+            // Whoever counts thalers wipes the snow off first.
+            if let Was::Zier(Zier::Zahltisch | Zier::Zahltruhe) = s.was {
+                m.set_instance_shader_parameter("schirm", &1.5f32.to_variant());
             }
             k.add_child(&m);
             teile.push(m);

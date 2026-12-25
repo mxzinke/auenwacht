@@ -1,0 +1,11 @@
+#!/bin/bash
+# Jahre im Voraus:  jahreslauf TAGE ARTEN [STAND]   mehrere Spieler führen eine Stadt weiter und schreiben Tagebuch
+#   ARTEN: nichts, vogt, fleiss, vogtfleiss, mit Komma getrennt; STAND: Datei hier, sonst b4-tag60
+#   Tagebücher liegen danach in ~/.cache/auenwacht-ablage/jahre/$NAME (NAME=lauf), eine Zeile „D“ je Tag
+hier=$(cd "$(dirname "$0")" && pwd); M=$HOME/.config/auenwacht; wo=$(cat "$M/fern") || exit 3
+zweig=$(basename "$(git -C "$hier" rev-parse --show-toplevel)"); N=${NAME:-lauf}; drueben=/root/schau/$zweig-$N
+stand=${3:-$HOME/.cache/auenwacht-ablage/briefe/staende/b4-tag60.json}
+S="ssh -i $M/hetzner -o IdentitiesOnly=yes -o BatchMode=yes"
+$S "$wo" "mkdir -p $drueben" && rsync -az -e "$S" "$stand" "$wo:$drueben/stand.json" || exit 3
+"$hier/fern" nice -n 5 env STAND="$drueben/stand.json" TAGE="$1" ARTEN="$2" ZIEL="$drueben" cargo test --profile proben -p bild --lib jahreslauf -- --ignored --nocapture 2>&1 | grep -E "^error|panicked|test result" -A3
+mkdir -p ~/.cache/auenwacht-ablage/jahre/"$N" && rsync -az --include '*.txt' --include "${STAENDE:-keine}" --exclude '*' -e "$S" "$wo:$drueben/" ~/.cache/auenwacht-ablage/jahre/"$N"/

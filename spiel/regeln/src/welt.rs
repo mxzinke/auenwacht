@@ -83,6 +83,7 @@ pub enum Grund {
     Eintoenig,
     Bier,
     KeinBier,
+    KeinSold,
     Tuch,
     KeinTuch,
     Wort,
@@ -202,6 +203,13 @@ pub enum Was {
     Auftrag(crate::herren::Herr, i32),
     /// Nothing above us but the sky and the emperor.
     Frei,
+    /// From now on the guards want so many thalers a week.
+    Soldbeginn(i32),
+    /// He has got no pay, for so many weeks; and he will not come any more.
+    Soldlos(String, u8),
+    Abgedankt(String),
+    /// Nobody has paid the masons, so many times in a row.
+    Broeckelt(u8),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -278,12 +286,17 @@ pub struct Welt {
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
+    #[serde(default)]
+    pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     pub bestellt: [u16; WAREN],
     /// Thalers a visit each dealer is used to turn over with us, the last visit counting half.
     #[serde(default)]
     pub kundschaft: [f32; 4],
+    /// Loads of each good the valleys around have bought of us and not used up yet.
+    #[serde(default)]
+    pub absatz: [f32; WAREN],
     #[serde(default)]
     pub taten: Vec<Tat>,
     /// Dealers of this market day and when each sets out.
@@ -684,8 +697,10 @@ impl Welt {
             kerben: [None; WAREN],
             billig: [false; WAREN],
             plaene: Default::default(),
+            kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
+            absatz: [0.; WAREN],
             anreise: vec![],
             taten: vec![],
             offen: 1,
@@ -1425,6 +1440,7 @@ impl Welt {
             self.requisiten_sekunde();
             self.fest_sekunde();
             self.auszug_sekunde();
+            self.maurer_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
@@ -1473,6 +1489,7 @@ impl Welt {
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
+        self.kasse_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

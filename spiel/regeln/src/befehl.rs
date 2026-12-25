@@ -136,7 +136,7 @@ impl Welt {
                     return Err(Nein::Taler);
                 }
                 let an = self.pruefe(art, ort, dreh)?;
-                self.taler -= art.taler();
+                self.bucht(crate::kasse::Posten::Bauen, -art.taler());
                 self.setze(art, ort, dreh, an, false);
             }
             Befehl::Strasse { zuege, decke } => return self.strasse_bauen(&zuege, decke),

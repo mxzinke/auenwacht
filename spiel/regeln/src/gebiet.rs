@@ -142,7 +142,8 @@ impl Welt {
     }
     pub(crate) fn gebiet_kaufen(&mut self, g: usize) -> bool {
         let Some(x) = self.land.gebiete.get(g).filter(|x| !x.eigen && x.kauf.is_none() && x.lager.is_none() && x.preis > 0 && x.preis <= self.taler) else { return false };
-        self.taler -= x.preis;
+        let preis = x.preis;
+        self.bucht(crate::kasse::Posten::Bauen, -preis);
         self.auszug_beginnen(g);
         true
     }

@@ -215,7 +215,7 @@ impl Welt {
         if let Some((tag, taler)) = self.gegengabe.filter(|g| self.tag() >= g.0 && self.stunde() > 10.) {
             let _ = tag;
             self.gegengabe = None;
-            self.taler += taler;
+            self.bucht(crate::kasse::Posten::Dank, taler);
             let ort = self.bauten[0].tuer();
             self.melde(Was::Gegengabe(taler), ort);
         }
@@ -763,7 +763,7 @@ impl Welt {
             }
             (Sache::Fund, _) => {
                 let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
-                self.taler += taler;
+                self.bucht(crate::kasse::Posten::Dank, taler);
                 self.danke_mensch(v.mensch, dank);
                 self.ausgang(v.was, v.name, taler, v.ort);
                 // The pot comes out of the ground, whoever gets it.
@@ -782,7 +782,7 @@ impl Welt {
                 }
             }
             (Sache::Wette, _) => {
-                self.taler -= EINSATZ;
+                self.bucht(crate::kasse::Posten::Dank, -EINSATZ);
                 laeuft(self, (18.2 - self.stunde()).clamp(1., 2.6));
             }
             (Sache::Nachbar, 0) => laeuft(self, 8.),
@@ -970,7 +970,7 @@ impl Welt {
         self.danke_mensch(v.mensch, -0.15);
         // Now and then somebody lost a coin where nobody walks by day.
         let taler = if self.zufall.zahl() < 0.4 { 2 } else { 0 };
-        self.taler += taler;
+        self.bucht(crate::kasse::Posten::Dank, taler);
         self.ausgang(v.was, v.name, -taler, ort);
         self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts)]);
     }
@@ -998,7 +998,7 @@ impl Welt {
             Some(s) if v.wahl == Some(s) => EINSATZ * 2,
             _ => 0,
         };
-        self.taler += gewinn;
+        self.bucht(crate::kasse::Posten::Dank, gewinn);
         if sieger.is_some() {
             self.danke_mensch(id, 0.4);
         }

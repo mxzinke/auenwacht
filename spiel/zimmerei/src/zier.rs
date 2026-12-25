@@ -1,6 +1,7 @@
 use super::*;
 use Zier::*;
 use std::f32::consts::PI;
+use turm::{DACHROT, GOLD};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Zier {
@@ -56,9 +57,16 @@ pub enum Zier {
     Strohmann,
     Pfahlwerk,
     Feuerkorb,
+    /// Where the guards are paid; the chest stands at the height of the table, with another seed on the ground.
+    Zahltisch,
+    Zahltruhe,
+    Scherben,
 }
 impl Zier {
-    pub const ALLE: [Self; 51] = [
+    pub const ALLE: [Self; 54] = [
+        Zahltisch,
+        Zahltruhe,
+        Scherben,
         Pfahlwerk,
         Feuerkorb,
         Strohmann,
@@ -166,6 +174,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Lagerfeuer => [1.64, 1.64],
         Sitzstamm => [1.9, 0.56],
         Beutehaufen => [2.24, 1.56],
+        Zahltisch => [1.7, 0.9],
+        Zahltruhe => [0.64, 0.6],
+        Scherben => [2.2, 1.6],
         Blumenzuber => [0.82, 0.82],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -217,6 +228,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Lagerfeuer => lager::feuer(w, bau),
             Sitzstamm => lager::stamm(w),
             Beutehaufen => lager::beute(w),
+            Zahltisch => zahltisch(w),
+            Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
+            Scherben => scherben(w),
             Blumenzuber => platz::zuber(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
@@ -829,6 +843,93 @@ fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
     }
 }
 
+/// Oak on two trestles, a book and an inkpot, and the rim that keeps thalers from rolling off.
+fn zahltisch(w: &mut Werk) {
+    for r in [-1., 1.] {
+        for j in [-1., 1.] {
+            w.brett(0.2, EICHE, V(r * 0.52, 0., j * 0.33), V(r * 0.6, 0.72, j * 0.2), 0.075);
+        }
+        w.block(0.3, Balken, EICHE, V(r * 0.57, 0.38, 0.), V(0.06, 0.07, 0.56));
+        w.block(0.4, Balken, EICHE, V(r * 0.6, 0.715, 0.), V(0.09, 0.07, 0.72));
+    }
+    if !w.nah {
+        w.block(0.7, Brett, HOLZ, Y * 0.775, V(1.6, 0.05, 0.78));
+        return;
+    }
+    w.block(0.34, Balken, EICHE, Y * 0.38, V(1.2, 0.07, 0.05));
+    for i in 0..4 {
+        let c = HOLZ * w.los.zw(0.85, 1.2);
+        let l = 1.6 + w.los.zw(-0.03, 0.03);
+        w.block(0.5 + 0.08 * i as f32, Brett, c, V(0., 0.775, (i as f32 - 1.5) * 0.193), V(l, 0.05, 0.186));
+    }
+    for r in [-1., 1.] {
+        w.block(0.86, Balken, EICHE, V(r * 0.8, 0.805, 0.), V(0.035, 0.05, 0.78));
+    }
+    // The book lies open, and every guard has his line.
+    for r in [-1., 1.] {
+        w.block(0.94, Tuch, LEINEN * 1.5, V(-0.5 + r * 0.085, 0.812, -0.02), V(0.16, 0.022, 0.24));
+        for i in 0..5 {
+            w.block(0.95, Erde, METALL * 2., V(-0.5 + r * 0.085, 0.8245, -0.1 + i as f32 * 0.04), V(0.11, 0.003, 0.006));
+        }
+    }
+    w.block(0.93, Tuch, V(0.32, 0.1, 0.06), V(-0.5, 0.804, -0.02), V(0.36, 0.012, 0.27));
+    w.kranz(0.96, Eisen, METALL * 1.6, V(-0.26, 0.8, -0.16), &[(0.035, 0.), (0.04, 0.03), (0.02, 0.055), (0.022, 0.065)], 8);
+    w.rund(1., Pflanze, V(2., 1.9, 1.7), V(-0.26, 0.85, -0.16), V(-0.16, 1.06, -0.2), 0.008);
+}
+/// Iron on oak, the lid up, and at the bottom of it what is left.
+fn zahltruhe(w: &mut Werk, y: f32) {
+    let (b, t, h) = (0.56, 0.36, 0.26);
+    let m = |x: f32, hoch: f32, z: f32| V(x, y + hoch, z);
+    let wand = 0.035;
+    w.block(0.2, Brett, EICHE * 1.3, m(0., 0.02, 0.), V(b, 0.04, t));
+    for r in [-1., 1.] {
+        w.block(0.4, Brett, HOLZ, m(0., h / 2., r * (t - wand) / 2.), V(b, h, wand));
+        w.block(0.45, Brett, HOLZ, m(r * (b - wand) / 2., h / 2., 0.), V(wand, h, t - 2. * wand));
+    }
+    // Lid, open towards the castle.
+    w.block(0.6, Brett, HOLZ * 0.9, m(0., h + 0.16, -t / 2. - 0.05), V(b, 0.32, wand));
+    w.block(0.7, Eisen, GOLD, m(0., h * 0.62, 0.), V(b - 0.09, 0.03, t - 0.09));
+    if !w.nah {
+        return;
+    }
+    for r in [-1., 1.] {
+        w.block(0.8, Eisen, METALL * 1.4, m(r * 0.18, h / 2., t / 2. + 0.004), V(0.04, h, 0.012));
+        w.block(0.82, Eisen, METALL * 1.4, m(r * 0.18, h + 0.16, -t / 2. - 0.03), V(0.04, 0.32, 0.012));
+        w.block(0.84, Eisen, METALL * 1.4, m(r * (b / 2. + 0.004), h / 2., 0.), V(0.012, 0.045, t));
+    }
+    w.block(0.86, Eisen, METALL * 2., m(0., h * 0.72, t / 2. + 0.01), V(0.09, 0.1, 0.02));
+    for i in 0..26 {
+        let p = m(w.los.zw(-0.21, 0.21), h * 0.66 + 0.012 * (i % 3) as f32, w.los.zw(-0.11, 0.11));
+        let c = GOLD * w.los.zw(0.9, 1.25);
+        w.kranz(1., Eisen, c, p, &[(0.026, 0.), (0.026, 0.008), (0., 0.009)], 7);
+    }
+    // One pile is counted already.
+    if y > 0. {
+        for i in 0..3 {
+            let n = 3 + 2 * i;
+            w.kranz(1., Eisen, GOLD * 1.1, V(0.13 - 0.08 * i as f32, y, 0.26), &[(0.027, 0.), (0.027, 0.009 * n as f32), (0., 0.009 * n as f32 + 0.001)], 8);
+        }
+    }
+}
+/// Tiles and a stone or two that used to be further up.
+fn scherben(w: &mut Werk) {
+    let n = if w.nah { 26 } else { 5 };
+    for i in 0..n {
+        let (a, r) = (w.los.zw(0., 6.28), w.los.zw(0., 1.).sqrt());
+        let p = V(a.cos() * r * 0.88, 0., a.sin() * r * 0.58);
+        let g = w.los.zw(0.09, 0.17) * if w.nah { 1. } else { 1.7 };
+        let achse = kreis(w.los.zw(0., 6.28));
+        let kipp = w.los.zw(-0.35, 0.35);
+        let (x, z) = (achse + Y * kipp, achse.kreuz(Y));
+        let hoch = 0.03 + (1. - r) * 0.1 + g * kipp.abs();
+        let (c, tief) = (DACHROT * w.los.zw(0.7, 1.15), g * w.los.zw(0.5, 0.8));
+        w.kasten((0.2 + 0.03 * i as f32).min(1.), Erde, c, p + Y * hoch, x * g, Y * 0.014, z * tief);
+    }
+    for (p, g) in [(V(-0.42, 0.1, 0.12), 0.17), (V(0.5, 0.07, -0.2), 0.12), (V(0.16, 0.06, 0.4), 0.1)] {
+        let achse = kreis(w.los.zw(0., 6.28));
+        w.kasten(1., Bruchstein, STEIN * 1.2, p, achse * g, Y * (g * 0.62), achse.kreuz(Y) * (g * 0.8));
+    }
+}
 pub fn kiste(w: &mut Werk, start: f32) {
     let zeit = |f: f32| start + (1. - start) * f;
     w.block(zeit(0.274), Brett, HOLZ, Y * 0.319, V(0.834, 0.634, 0.627));

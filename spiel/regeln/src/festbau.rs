@@ -20,6 +20,8 @@ pub enum Festlast {
     Fass,
     Holz,
     Leiter,
+    /// The lord's thalers, on pay day.
+    Truhe,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.

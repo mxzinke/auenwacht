@@ -246,7 +246,7 @@ impl Welt {
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.truhe == 0) else { return };
         if n > 0 {
             (b.truhe, b.traeger) = (n, m.id);
-            self.taler -= n;
+            self.bucht(crate::kasse::Posten::Dank, -n);
             self.melde(Was::Truhe(n), self.bauten[0].tuer());
         }
     }
@@ -289,7 +289,7 @@ impl Welt {
     pub(crate) fn beutel_auf(&mut self, id: u32, ort: Ort) {
         let Some(k) = self.beutel.iter().position(|b| b.id == id) else { return };
         let b = self.beutel.remove(k);
-        self.taler += b.taler;
+        self.bucht(crate::kasse::Posten::Dank, b.taler);
         self.melde(Was::Beute(b.taler), ort);
     }
     /// The band is gone, one way or the other. The village remembers how it went.

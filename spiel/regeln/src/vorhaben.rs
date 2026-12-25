@@ -77,7 +77,7 @@ impl Welt {
         if !self.vorhaben().contains(&Vorhaben::Kirchweih) || preis > self.taler {
             return false;
         }
-        self.taler -= preis;
+        self.bucht(crate::kasse::Posten::Bauen, -preis);
         self.plaene.kirchweih = self.tag() + 1;
         self.feste_feiern(crate::fest::Anlass::Kirchweih);
         self.nachbar_einladen();
@@ -123,7 +123,8 @@ impl Welt {
     /// Nothing done yet: the master gives the money back, if with a sigh.
     pub(crate) fn vorhaben_zurueck(&mut self, id: u32) {
         if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.fortschritt <= 0. && !b.abriss) {
-            self.taler += b.art.taler();
+            let n = b.art.taler();
+            self.bucht(crate::kasse::Posten::Bauen, n);
         }
     }
 }

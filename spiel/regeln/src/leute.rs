@@ -152,6 +152,12 @@ pub enum Korb {
 pub enum Wirkung {
     /// Puts the thalers for a kept word on the lord's table.
     Lohn(u32),
+    /// Takes his pay, if there is any; mortar for the castle.
+    Sold,
+    Unterhalt,
+    /// The pay table is nailed together; the chest comes on it or off again.
+    Zahltisch,
+    Zahltruhe(bool),
     /// A pennant stands at the border: which land, which of its three.
     Marke(u8, u8),
     Bahre(u32),
@@ -399,6 +405,11 @@ pub struct Mensch {
     pub siege: u8,
     #[serde(default)]
     pub gekaempft: bool,
+    /// The last pay day he was at, counted from one, and how often the purse was empty since.
+    #[serde(default)]
+    pub sold: u32,
+    #[serde(default)]
+    pub offen: u8,
     /// Takes up a pitchfork when the horn blows this night: 0 for no.
     #[serde(default)]
     pub miliz: u32,
@@ -1232,6 +1243,13 @@ impl Welt {
             Wirkung::Requisit(nr, i, akt) => self.requisit_tut(m, nr, i, akt),
             Wirkung::Heile(id) => self.heile(id),
             Wirkung::Lohn(id) => self.lohn(id),
+            Wirkung::Sold => self.auszahlen(m),
+            Wirkung::Unterhalt => self.unterhalten(),
+            Wirkung::Zahltisch => self.kasse.tisch = true,
+            Wirkung::Zahltruhe(da) => {
+                self.kasse.truhe = da;
+                m.festlast = (!da).then_some(crate::festbau::Festlast::Truhe);
+            }
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
                 if let Some(k) = self.leute.iter_mut().find(|k| k.id == id && k.drin.is_none() && k.hand.is_none() && abstand(k.ort, ich) < 1. && matches!(k.plan.front(), Some(Tun::Tu(Haltung::Spielen | Haltung::Stehen | Haltung::Staunen, _, Wirkung::Nichts)))) {
@@ -1613,6 +1631,9 @@ impl Welt {
         let wache = self.ist_wache(m);
         if !wache {
             m.posten = None;
+        }
+        if wache && self.sold_plan(m, &mut p) {
+            return p;
         }
         // An order goes before supper.
         if wache && (h < 11. || m.marsch || m.ziel.is_some() || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
@@ -2738,7 +2759,7 @@ impl Welt {
         }
         let mut stellen: Vec<(u32, Ort, usize)> = vec![];
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
-            if self.tag() < b.kalt_bis {
+            if self.tag() < b.kalt_bis || b.art == Wachturm && self.sold_offen() {
                 continue;
             }
             let soll = b.art.plan().haende as usize;

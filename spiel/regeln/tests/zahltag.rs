@@ -44,7 +44,9 @@ fn verkauft(w: &mut Welt) -> Vec<(u16, i32)> {
 }
 #[test]
 fn nichts_geht_unter_wert_ohne_erlaubnis() {
-    let start = dorf(15);
+    let mut start = dorf(15);
+    // Nobody has whispered that beer is wanted today.
+    start.gesucht = None;
     let tag = |billig: bool, satt: bool| {
         let mut w = start.clone();
         hinein(&mut w, BIER, 80);

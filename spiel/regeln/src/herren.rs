@@ -86,6 +86,12 @@ impl Welt {
             self.herren.siedler += 1;
         }
     }
+    /// A castle that crumbles makes no friends.
+    pub(crate) fn gesunken(&mut self) {
+        for g in &mut self.herren.gunst {
+            *g = (*g - 1).max((*g).min(0));
+        }
+    }
     /// Whoever thinks least of us gets the best place at the parish fair.
     pub(crate) fn nachbar_einladen(&mut self) {
         if self.rang >= Rang::Marktflecken
@@ -160,7 +166,7 @@ impl Welt {
             && let Some(a) = self.herren.auftrag.clone().filter(|a| tag >= a.bis && a.gast.is_none())
         {
             // Half a heap is better than none, but nobody sings about it.
-            self.taler += a.taler * a.gebracht as i32 / (2 * a.menge().max(1)) as i32;
+            self.bucht(crate::kasse::Posten::Herren, a.taler * a.gebracht as i32 / (2 * a.menge().max(1)) as i32);
             self.auftrag_aus(a, 0);
         }
     }
@@ -197,7 +203,7 @@ impl Welt {
         let mehr = if matches!(a.ziel, Ziel::Waren(..)) { 1 } else { 2 };
         self.gunst(a.herr, if wie > 0 { mehr } else { -1 });
         if wie > 0 {
-            self.taler += a.taler;
+            self.bucht(crate::kasse::Posten::Herren, a.taler);
             self.herren.erfuellt += 1;
             for h in &mut self.haushalte {
                 h.dank = (h.dank + 0.15).min(1.);
