@@ -858,6 +858,8 @@ pub struct Tafel {
     rang: Ecke,
     vorrat: Ecke,
     uhr: Ecke,
+    /// Time stands still, and nobody should wonder why.
+    halt: Ecke,
     leiste: Ecke,
     seite: Ecke,
     mitte: Ecke,
@@ -994,6 +996,7 @@ impl Tafel {
         let rang = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 10.);
         let vorrat = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 10.);
         let uhr = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 10.);
+        let halt = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
         let leiste = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -10.);
         let seite = Ecke::neu(&mut wurzel, L::BOTTOM_LEFT, 12., -112.);
         // The slips grow upwards from the little map, the steward talks downwards: neither moves the other.
@@ -1016,6 +1019,7 @@ impl Tafel {
             rang,
             vorrat,
             uhr,
+            halt,
             leiste,
             seite,
             mitte,
@@ -1257,7 +1261,7 @@ impl Tafel {
             t.set_default_font_size(gross(18));
             t.set_font_size("font_size", "Wortknopf", gross(21));
         }
-        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.vogt, &mut self.widerruf, &mut self.zug, &mut self.karte] {
+        for e in [&mut self.hand, &mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.halt, &mut self.leiste, &mut self.seite, &mut self.mitte, &mut self.vogt, &mut self.widerruf, &mut self.zug, &mut self.karte] {
             e.stempel = 0;
         }
         self.aushang.schrift();
@@ -1364,7 +1368,7 @@ impl Tafel {
             taeler_malen(s.saat);
         }
         let titel = matches!(s.blatt, Some(Blatt::Titel | Blatt::Tal)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
-        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
+        for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.halt, &mut self.leiste, &mut self.seite, &mut self.vogt, &mut self.widerruf, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
         self.aushang.zeigen(!titel, s.blatt.is_some());
@@ -1567,6 +1571,18 @@ impl Tafel {
         let jz = welt.jahreszeit() as usize;
         let st = stempel(|h| (welt.tag(), (s.tempo * 10.) as i32).hash(h));
         let w = self.werk.clone();
+        let steht = s.tempo == 0. && s.blatt.is_none();
+        self.halt.setze(1 + steht as u64, || {
+            steht.then(|| {
+                let mut r = w.rahmen("schild", 9.);
+                let mut z = w.zeile(12);
+                z.add_child(&w.bild(bild("knopf", "pause"), 34., ""));
+                z.add_child(&w.titel("Die Zeit steht", 23, true));
+                z.add_child(&w.knopf(bild("knopf", "tempo1"), 40., false, "Weiter", Wunsch::Tempo(1.)));
+                r.add_child(&z);
+                r.upcast()
+            })
+        });
         let zeiger = &mut self.zeiger;
         self.uhr.setze(st, || {
             let mut r = w.rahmen("leiste", 10.);

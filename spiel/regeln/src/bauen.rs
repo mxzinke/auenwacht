@@ -982,6 +982,17 @@ impl Welt {
             [hang, hang + 0.6].iter().any(|&d| matches!(self.grund_passt_mit(art, o, d, Some(&steht)), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)))
         })
     }
+    /// Would all of these find room beside it, one after the other? What is still to be learned counts as well.
+    pub fn traegt_alle(&self, haus: Art, ort: Ort, dreh: f32, an: &[Art]) -> bool {
+        let mut w = self.clone();
+        (w.offen, w.rang) = (crate::wunsch::REIHE.len() - 1, crate::wunsch::Rang::Stadt);
+        w.bauten.push(Bau { id: u32::MAX, ort, dreh, fortschritt: 1., ..self.leer(haus) });
+        an.iter().enumerate().all(|(k, &a)| {
+            let Some((ort, dreh)) = w.anbauplaetze(a).into_iter().find(|p| w.grund_passt(a, p.0, p.1) == Ok(Some(u32::MAX))) else { return false };
+            w.bauten.push(Bau { id: u32::MAX - 1 - k as u32, ort, dreh, an: Some(u32::MAX), fortschritt: 1., ..self.leer(a) });
+            true
+        })
+    }
     /// The places tried around a house, and which way each slopes.
     fn rundum(&self, art: Art, um: Ort, k: usize) -> (Ort, f32) {
         let (r, a) = (6. + (k as f32 / 700.).sqrt() * (art.plan().weit - 4.), k as f32 * 2.399);

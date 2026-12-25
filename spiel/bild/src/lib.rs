@@ -311,6 +311,13 @@ pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort) -> (Ort, f32, bool) {
     }
     (o, d, false)
 }
+/// Neither at the edge nor behind a sheet or the steward's words.
+fn frei_im_bild(t: &Teile, welt: &Welt, o: Ort) -> bool {
+    let g = t.tafel.wurzel.get_size();
+    let p = Vector3::new(o[0], welt.land.y(o), o[1]);
+    let q = t.kamera.knoten.unproject_position(p);
+    !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
+}
 /// The first hut of its kind gets shown where it would do well: near the castle, in reach of wood, water or rock, and without a tree to fell first.
 /// Another one too, if what is wanted next finds no place beside the old one.
 fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
@@ -322,9 +329,18 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         Art::Forsthuette => Art::Saege,
         _ => return vec![],
     };
-    if da(a) && (da(folgt) || !welt.erlaubt(folgt) || !welt.anbauplaetze(folgt).is_empty()) {
-        return vec![];
+    // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
+    let mut alle: Vec<Art> = match a {
+        Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
+        _ => vec![folgt],
+    };
+    if da(a) {
+        alle.retain(|&x| !da(x) && welt.erlaubt(x) && welt.anbauplaetze(x).is_empty());
+        if alle.is_empty() {
+            return vec![];
+        }
     }
+    let mut versuche = 0;
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
@@ -337,6 +353,11 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         }
         let d = blickrichtung(welt, p);
         if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, d, folgt)) {
+            // Rather a hut with room for two than none at all.
+            versuche += 1;
+            if a == Art::Forsthuette && versuche < 80 && !welt.traegt_alle(a, p, d, &alle) {
+                continue;
+            }
             gut.push((p, d));
             if gut.len() == 3 {
                 break;
@@ -1148,6 +1169,10 @@ impl Spiel {
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Modus(m) => {
                     self.modus = m;
+                    // He has said his piece, and the good places may lie behind it.
+                    if let (Modus::Bau(_), Some(t)) = (m, &mut self.teile) {
+                        t.tafel.vogt_sagt = None;
+                    }
                     self.gruppe = self.gruppe.filter(|&g| tafel::passt_ins_fach(m, g));
                     self.blatt = None;
                     self.dreh = None;
@@ -1485,6 +1510,9 @@ impl Spiel {
         if let Some(a) = self.auftrag.filter(|a| self.welt.bauten.iter().any(|b| b.art == *a)) {
             self.auftrag = None;
             t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).filter(|_| self.vogt).map(|t| (t, 14.));
+            if let Some(b) = self.welt.bauten.iter().rev().find(|b| b.art == a).filter(|b| t.tafel.vogt_sagt.is_some() && !frei_im_bild(t, &self.welt, b.ort)) {
+                t.kamera.springe(b.ort[0], b.ort[1]);
+            }
             t.tafel.sofort();
         }
         for m in self.welt.meldungen.iter().skip(self.welt.meldungen.len() - n) {
@@ -2393,12 +2421,7 @@ impl Spiel {
             self.plaetze_fuer.1 = stand;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
-            let g = t.tafel.wurzel.get_size();
-            let sieht = |o: Ort| {
-                let p = Vector3::new(o[0], welt.land.y(o), o[1]);
-                let q = t.kamera.knoten.unproject_position(p);
-                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
-            };
+            let sieht = |o: Ort| frei_im_bild(t, welt, o);
             let b = t.kamera.soll;
             if !self.plaetze.iter().any(|p| sieht(p.0))
                 && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
