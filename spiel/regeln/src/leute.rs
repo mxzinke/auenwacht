@@ -854,6 +854,8 @@ impl Welt {
             m.ort = z;
             m.pfad.pop();
         } else {
+            // The first step of a way just found is taken as it was found, or two searches would answer each other for ever.
+            let gesucht = m.rest == f32::MAX;
             if d < m.rest - 0.18 || m.rest == 0. {
                 m.rest = d;
                 m.stau = 0
@@ -864,7 +866,7 @@ impl Welt {
             let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
             // Shoved off the line, the straight way may now lead through a wall: look for another. A corner may still be brushed.
             let weiter = [p[0] + (z[0] - p[0]) * 0.4 / d, p[1] + (z[1] - p[1]) * 0.4 / d];
-            if weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
+            if !gesucht && weg.karte.frei(m.ort) && weg.karte.frei(z) && !weg.karte.frei(p) && !weg.karte.frei(weiter) {
                 m.pfad.clear();
                 return false;
             }

@@ -511,7 +511,8 @@ impl Karte {
             k = m;
             punkte.push(Land::ort(felder[k].0));
         }
-        if punkte.len() > 1 {
+        // The middle of the last field is left out, unless the straight way to the goal cuts a corner.
+        if punkte.len() > 1 && self.linie(punkte[punkte.len() - 2], ende).is_some() {
             punkte.pop();
         }
         punkte.push(ende);

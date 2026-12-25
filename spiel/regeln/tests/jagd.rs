@@ -263,3 +263,24 @@ fn was_an_einem_verschwundenen_haus_lehnt_laesst_sich_nicht_behalten() {
     w.befehl(Befehl::Abriss(feld)).unwrap_err();
     assert!(w.bau(feld).unwrap().abriss);
 }
+
+/// Close to walls the way is short and full of corners: whoever sets out there arrives.
+#[test]
+fn am_brunnen_kommt_jeder_an() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    lauf(&mut w, 1.);
+    let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
+    let um = |r: f32, k: usize| [hof::PLATZ[0] + r * (k as f32 * 0.785).sin(), hof::PLATZ[1] + r * (k as f32 * 0.785).cos()];
+    for k in 0..8 {
+        for n in 0..8 {
+            let m = &mut w.leute[i];
+            (m.drin, m.ort, m.traegt, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), None, n as f32);
+            m.pfad.clear();
+            m.plan = [Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into();
+            lauf(&mut w, 12.);
+            assert!(!matches!(w.leute[i].plan.front(), Some(Tun::Geh(_))), "from {n} to {k} stands at {:?}", w.leute[i].ort);
+        }
+    }
+}
