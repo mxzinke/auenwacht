@@ -18,6 +18,23 @@ fn umringt(saat: u64, stufe: u8) -> Welt {
     w.schritt();
     w
 }
+/// Walls may cross a brook, nobody may have to wade to the gate or to the door of a tower.
+#[test]
+fn tor_und_turm_stehen_trocken() {
+    let mut ueber = 0;
+    for saat in 1..9 {
+        let mut w = Welt::neu(saat);
+        w.wehr_frei = true;
+        let Some(p) = w.ring_vorschlag() else { continue };
+        w.zug_hin(&p, true, 1);
+        for b in w.bauten.iter().filter(|b| b.art.wehr()) {
+            let nass = (-5..6).any(|k| w.land.bachspiegel(b.welt([k as f32 * b.mass()[0] / 10., 0.])).is_some());
+            ueber += u32::from(nass && b.art == Art::Mauer);
+            assert!(!nass || b.art == Art::Mauer, "Saat {saat}: {:?} bei {:?}", b.art, b.ort);
+        }
+    }
+    assert!(ueber > 0, "kein Bach unter einer Mauer");
+}
 /// Two guards or more, with their weapons.
 fn bewacht(w: &mut Welt, n: usize) -> u32 {
     let t = (0..900)

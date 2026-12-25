@@ -37,11 +37,32 @@ pub struct Wehrbau {
     pub tief: f32,
     /// Where a ladder reaches the walk the rail leaves a gap.
     pub luecke: Option<f32>,
+    /// A brook runs through below: where along the piece, half its width there, and how high its water stands.
+    pub durchlass: Option<[f32; 3]>,
+    /// The ground on the village side: under the boards at both ends, or before the door of a tower.
+    pub innen: [f32; 2],
 }
 impl Wehrbau {
     pub fn neu(teil: Art, stufe: u8, saat: u64) -> Self {
         let laenge = if teil == Tor { 4.4 } else { 5. };
-        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8, luecke: None }
+        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8, luecke: None, durchlass: None, innen: [0.; 2] }
+    }
+    /// The ground on the village side, measured from the foot of this piece.
+    fn boden(&self, x: f32) -> f32 {
+        let t = (x / self.laenge + 0.5).clamp(0., 1.);
+        self.innen[0] + (self.innen[1] - self.innen[0]) * t
+    }
+    /// The arch over the brook, cut off where the piece ends.
+    fn gewoelbe(&self) -> Option<Gewoelbe> {
+        let [m, halb, y] = self.durchlass?;
+        let l = self.laenge * 0.5;
+        let [von, bis] = [(m - halb).max(-l), (m + halb).min(l)];
+        // Not through the little door, and nothing for a splash at the edge.
+        (bis - von > 0.12 && !(self.pforte && von < PFORTE + 0.3 && bis > -PFORTE - 0.3)).then(|| {
+            // It stays below the walk, however high the brook arrives.
+            let kampf = (y + 0.16).min(1.4);
+            Gewoelbe { m, halb, kampf, stich: halb.min(1.05).min(1.95 - kampf), wasser: y, von, bis }
+        })
     }
     /// Everything of it. What moves is in `dreht`: the leaves left and right, then the portcullis.
     pub fn baue(&self) -> Bau {
@@ -144,6 +165,102 @@ impl Wehrbau {
     }
 }
 
+/// A low round arch: middle and half width, where it springs, how high it rises, the water below, and what of it lies in this piece.
+#[derive(Clone, Copy)]
+struct Gewoelbe {
+    m: f32,
+    halb: f32,
+    kampf: f32,
+    stich: f32,
+    wasser: f32,
+    von: f32,
+    bis: f32,
+}
+impl Gewoelbe {
+    fn oben(&self, x: f32) -> f32 {
+        let t = ((x - self.m) / self.halb).clamp(-1., 1.);
+        self.kampf + self.stich * (1. - t * t).sqrt()
+    }
+    /// Is this within so much of the opening?
+    fn bei(&self, x: f32, rand: f32) -> bool {
+        x > self.von - rand && x < self.bis + rand
+    }
+    /// The wall over the opening from the arch up to `hoch`, its underside, a ring of dressed stones and an iron grating.
+    fn mauern(&self, w: &mut Werk, va: f32, vi: f32, hoch: f32) {
+        let n = if w.nah { 12 } else { 6 };
+        let punkt = |i: usize| {
+            let a = PI * (1. - i as f32 / n as f32);
+            (self.m + self.halb * a.cos()).clamp(self.von, self.bis)
+        };
+        for i in 0..n {
+            let (a, b) = (punkt(i), punkt(i + 1));
+            if b - a < 0.01 {
+                continue;
+            }
+            let (ya, yb) = (self.oben(a), self.oben(b));
+            w.flaeche(0.13, Bruchstein, SAND, &[V(a, ya, va), V(b, yb, va), V(b, hoch, va), V(a, hoch, va)]);
+            w.flaeche(0.13, Bruchstein, SAND, &[V(b, yb, vi), V(a, ya, vi), V(a, hoch, vi), V(b, hoch, vi)]);
+            w.flaeche(0.13, Bruchstein, SAND * 0.55, &[V(b, yb, va), V(a, ya, va), V(a, ya, vi), V(b, yb, vi)]);
+        }
+        let steine = if w.nah { 9 } else { 5 };
+        for s in [1., -1.] {
+            // The ring stands out as far as the foot of the wall does.
+            let (z, tief) = (if s > 0. { va } else { vi }, 0.19);
+            let q = |k: usize, r: f32| {
+                let a = PI * (1. - k as f32 / steine as f32);
+                (self.m + (self.halb + r) * a.cos(), self.kampf + (self.stich + r) * a.sin())
+            };
+            for k in 0..steine {
+                let (i0, i1, a0, a1) = (q(k, -0.02), q(k + 1, -0.02), q(k, 0.3), q(k + 1, 0.3));
+                let mitte = (i0.0 + i1.0) * 0.5;
+                if mitte < self.von - 0.05 || mitte > self.bis + 0.05 {
+                    continue;
+                }
+                let c = steinton(w) * if k % 2 == 0 { 1.04 } else { 0.9 };
+                let p = |(x, y): (f32, f32), t: f32| V(x.clamp(self.von - 0.32, self.bis + 0.32), y, z + s * t);
+                let innen = (p(i0, 0.) + p(a1, tief)) * 0.5;
+                let v = [p(i0, tief), p(i1, tief), p(a1, tief), p(a0, tief)];
+                w.aussen(0.15, Erde, c, v, innen - Z * s);
+                for (a, b) in [(i0, i1), (i1, a1), (a1, a0), (a0, i0)] {
+                    w.aussen(0.15, Erde, c * 0.8, [p(a, -0.03), p(b, -0.03), p(b, tief), p(a, tief)], innen);
+                }
+            }
+            // Jambs down into the bed.
+            for (r, da) in [(-1., self.von <= self.m - self.halb + 0.02), (1., self.bis >= self.m + self.halb - 0.02)] {
+                for j in 0..if da { 3 } else { 0 } {
+                    let c = steinton(w);
+                    let h = 0.36;
+                    w.block(0.15, Erde, c, V(self.m + r * (self.halb + 0.13), self.kampf - h * (j as f32 + 0.5), z + s * tief * 0.42), V(0.3, h - 0.015, tief * 1.1));
+                }
+            }
+        }
+        // Upright bars down to the bed: water passes, nobody else.
+        let zahl = (self.halb * 2. / if w.nah { 0.2 } else { 0.42 }).round().max(3.) as usize;
+        let z = va - 0.2;
+        for i in 0..zahl {
+            let x = self.m - self.halb + self.halb * 2. * (i as f32 + 0.5) / zahl as f32;
+            if x < self.von || x > self.bis {
+                continue;
+            }
+            let o = self.oben(x) + 0.03;
+            let u = self.wasser - 0.75;
+            w.block(0.9, Eisen, METALL * 1.7, V(x, (u + o) * 0.5, z), V(0.05, o - u, 0.05));
+        }
+        for y in [self.wasser + 0.14, self.kampf + self.stich * 0.55] {
+            let r = self.halb * (1. - ((y - self.kampf) / self.stich).max(0.).powi(2)).sqrt();
+            let (a, b) = ((self.m - r).max(self.von), (self.m + r).min(self.bis));
+            if b - a > 0.1 {
+                w.block(0.905, Eisen, METALL * 1.9, V((a + b) * 0.5, y, z), V(b - a, 0.07, 0.075));
+            }
+        }
+    }
+}
+/// What is left of a stretch when the opening is taken out.
+fn ohne(von: f32, bis: f32, g: Option<Gewoelbe>) -> Vec<(f32, f32)> {
+    let Some(g) = g.filter(|g| g.von < bis && g.bis > von) else { return vec![(von, bis)] };
+    [(von, g.von), (g.bis, bis)].into_iter().filter(|s| s.1 - s.0 > 0.02).collect()
+}
+
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art, saat: u64) {
     let b = Wehrbau { frei: [true; 2], ..Wehrbau::neu(art, if art == Mauer { 1 + (saat % 3 == 0) as u8 } else { 1 }, saat) };
     match art {
@@ -191,7 +308,8 @@ fn pfaehle(w: &mut Werk, f: (f32, f32), von: f32, bis: f32, hoch: f32, tief: f32
     }
 }
 /// Thrown-up earth along the outside, with grass that has taken to it.
-fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, tief: f32) {
+/// Towards a brook it runs out, or its cut end would stand in the water.
+fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, bach: Option<Gewoelbe>) {
     let n = if w.nah { ((bis - von) / 0.42).ceil() as usize } else { 2 };
     let quer = [(z - 0.1, 0.42), (z + 0.32, 0.36), (z + 0.78, 0.1), (z + 1.02, -0.1f32)];
     let punkt = |i: usize, j: usize| {
@@ -199,7 +317,10 @@ fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, tief: f32) {
         // Quiet at the joints, where the next bank begins.
         let ruhig = ((x - von).min(bis - x) / 0.6).clamp(0., 1.);
         let a = if n > 2 { ruhig * (0.07 * (x * 3.1 + j as f32).sin() + 0.04 * (x * 7.7).cos()) } else { 0. };
-        V(x, quer[j].1 + a * 0.8, quer[j].0 + a)
+        let nah = bach.map_or(9., |g| (g.von - x).max(x - g.bis));
+        let t = (nah / 0.95).clamp(0., 1.);
+        let voll = t * t * (3. - 2. * t);
+        V(x, (quer[j].1 + a * 0.8 + 0.55) * voll - 0.55, z + (quer[j].0 + a - z) * (0.3 + 0.7 * voll))
     };
     for i in 0..n {
         for j in 0..3 {
@@ -213,10 +334,11 @@ fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, tief: f32) {
         for _ in 0..((bis - von) * 5.0) as usize {
             let (x, t) = (w.los.zw(von + 0.1, bis - 0.1), w.los.zw(0.25, 0.9));
             let h = w.los.zw(0.12, 0.27);
-            platz::gras(w, V(x, 0.4 - 0.44 * t, z + t * 0.95), h);
+            if bach.is_none_or(|g| !g.bei(x, 0.9)) {
+                platz::gras(w, V(x, 0.4 - 0.44 * t, z + t * 0.95), h);
+            }
         }
     }
-    let _ = tief;
 }
 /// Boards across, their beams, posts and a rail on the inner side.
 fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen: bool, luecke: Option<f32>) {
@@ -283,12 +405,35 @@ fn heu(w: &mut Werk, p: V, r: f32, h: f32) {
         w.flaeche(0.955, Stroh, c * 0.8, &[m + seite, e, m - seite]);
     }
 }
-/// What people leave under the boards.
-fn kram(w: &mut Werk, l: f32, wahl: u64) {
-    if !w.nah {
+/// What people leave under the boards: on the ground, clear of the foot of the wall by `ab`, and not in the brook.
+fn kram(w: &mut Werk, b: &Wehrbau, wahl: u64, ab: f32) {
+    let x = w.los.zw(-0.2, 0.2) * b.laenge;
+    if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) {
         return;
     }
-    let x = w.los.zw(-0.2, 0.2) * l;
+    // Bending lifts everything by the line between the ends.
+    let t = x / b.laenge + 0.5;
+    let y = b.boden(x) - b.grund[0] * (1. - t) - b.grund[1] * t;
+    w.lokal(V(0., y, -ab), X, |w| dinge(w, x, wahl));
+}
+fn dinge(w: &mut Werk, x: f32, wahl: u64) {
+    if !w.nah {
+        // From afar a block of the same size stands there.
+        let (z, g) = match wahl % 7 {
+            0 => (-1.02, V(1.2, 0.9, 0.56)),
+            1 => (-1.06, V(0.9, 0.6, 0.6)),
+            2 => (-1.04, V(1., 0.8, 1.)),
+            3 => (-1.12, V(1.5, 0.45, 0.4)),
+            4 => (-1.08, V(1.05, 0.6, 0.65)),
+            _ => return,
+        };
+        let ton = if wahl % 7 == 2 { STROH * 0.55 } else { HOLZ * 0.8 };
+        for (m, u, v) in [(Y * g.1 + Z * z, Z, X), (Y * (g.1 / 2.) + Z * (z - g.2 / 2.), -X, Y), (Y * (g.1 / 2.) + Z * z + X * (g.0 / 2.), -Z, Y), (Y * (g.1 / 2.) + Z * z - X * (g.0 / 2.), Z, Y)] {
+            let halb = |a: V| a * ((a.0 * g.0 + a.1 * g.1 + a.2 * g.2).abs() / 2.);
+            w.tafel(0.95, Brett, ton, m + X * x, halb(u), halb(v));
+        }
+        return;
+    }
     match wahl % 7 {
         0 => {
             for (i, d) in [-0.33, 0.33, 0.02].into_iter().enumerate() {
@@ -368,25 +513,39 @@ fn schild(w: &mut Werk, m: V, r: f32, a: V, b: V) {
 
 fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let h = b.laenge * 0.5;
-    wall(w, -h, if b.pforte { -PFORTE - 0.25 } else { h }, 0.1, b.tief);
+    let bach = b.gewoelbe();
+    for (u, o) in ohne(-h, if b.pforte { -PFORTE - 0.25 } else { h }, bach) {
+        wall(w, u, o, 0.1, bach);
+    }
     let hoch = 2.78;
     if b.pforte {
-        wall(w, PFORTE + 0.25, h, 0.1, b.tief);
+        for (u, o) in ohne(PFORTE + 0.25, h, bach) {
+            wall(w, u, o, 0.1, bach);
+        }
         for s in [-1., 1.] {
             let (u, o) = if s < 0. { (-h, -PFORTE - 0.12) } else { (PFORTE + 0.12, h) };
-            pfaehle(w, (0.12, 0.6), u, o, hoch, b.tief);
+            for (u, o) in ohne(u, o, bach) {
+                pfaehle(w, (0.12, 0.6), u, o, hoch, b.tief);
+            }
             w.pfahl(0.11, V(s * (PFORTE + 0.05), -b.tief, 0.), 3.1 + b.tief, 0.2);
         }
         w.block(0.2, Balken, EICHE, V(0., 2.14, 0.), V(PFORTE * 2. + 0.5, 0.2, 0.24));
         pfosten_ueber(w, -PFORTE, PFORTE, 2.24, hoch);
         pforte(w, bau, 2.02, 0.);
     } else {
-        pfaehle(w, (0.12, 0.6), -h, h, hoch, b.tief);
+        for (u, o) in ohne(-h, h, bach) {
+            pfaehle(w, (0.12, 0.6), u, o, hoch, b.tief);
+        }
+    }
+    if let Some(g) = bach {
+        rechen(w, &g, hoch);
     }
     if w.nah {
         // Two rails tie them, wound with rope at every other post.
-        for y in [0.95, 2.36] {
+        for y in [0.95f32, 2.36] {
             for (u, o) in if b.pforte && y < 2. { vec![(-h, -PFORTE), (PFORTE, h)] } else { vec![(-h, h)] } {
+                // Over the brook the lower one lies on the beam of the rake.
+                let y = bach.map_or(y, |g| y.max(g.wasser + 0.62));
                 w.brett(0.61, EICHE, V(u, y, -0.21), V(o, y, -0.21), 0.13);
             }
             for i in 0..3 {
@@ -406,7 +565,7 @@ fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
                 schild(w, V(x, 2.05 + 0.08 * i as f32, 0.2), 0.27, c.0, c.1);
             }
         }
-        3 if !b.pforte => {
+        3 if !b.pforte && bach.is_none() => {
             // Slanting stakes against whoever comes running.
             let n = if w.nah { 7 } else { 3 };
             for i in 0..n {
@@ -429,8 +588,24 @@ fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.pfahl(0.9, V(0.4, GANG[0], RAND + 0.09), 1.7, 0.1);
         laterne(w, bau, V(0.4, GANG[0] + 1.2, RAND + 0.36));
     }
-    kram(w, b.laenge, b.saat / 5);
+    kram(w, b, b.saat / 5, 0.);
     bau.platz("wehrgang", V(0., GANG[0], -0.95), 0.);
+}
+/// Over a brook the trunks hang from a beam and end above the water, thin stakes comb what is left below.
+fn rechen(w: &mut Werk, g: &Gewoelbe, hoch: f32) {
+    let y = g.wasser + 0.42;
+    pfaehle(w, (0.24, 0.6), g.von, g.bis, hoch, -y);
+    let (a, b) = (g.von - 0.25, g.bis + 0.25);
+    for z in [0.2, -0.2] {
+        w.block(0.23, Balken, EICHE, V((a + b) * 0.5, y + 0.04, z), V(b - a, 0.19, 0.15));
+    }
+    let n = ((g.bis - g.von) / if w.nah { 0.21 } else { 0.5 }).round().max(1.) as usize;
+    for i in 0..n {
+        let x = g.von + (g.bis - g.von) * (i as f32 + 0.5) / n as f32;
+        let c = PFAHL * w.los.zw(0.55, 0.85);
+        let schief = w.los.zw(-0.02, 0.02);
+        w.balken(0.61, Balken, c, V(x + schief, g.wasser - 0.75, 0.), V(x, y + 0.02, 0.), 0.075, 0.075);
+    }
 }
 /// Short trunks on a lintel.
 fn pfosten_ueber(w: &mut Werk, von: f32, bis: f32, y: f32, hoch: f32) {
@@ -691,7 +866,9 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let dick = va - vi;
     let mz = (va + vi) * 0.5;
     let teile: &[(f32, f32)] = &if b.pforte { vec![(-h, -PFORTE), (PFORTE, h)] } else { vec![(-h, h)] };
-    for &(u, o) in teile {
+    let bach = b.gewoelbe();
+    let unten: Vec<(f32, f32)> = teile.iter().flat_map(|t| ohne(t.0, t.1, bach)).collect();
+    for &(u, o) in &unten {
         let (m, d) = ((u + o) * 0.5, o - u);
         w.block(0.05, Bruchstein, SAND * 0.95, V(m, (0.42 - b.tief) * 0.5, mz), V(d, b.tief + 0.42, dick + 0.28));
         for (s, z) in [(1., va), (-1., vi)] {
@@ -704,9 +881,12 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let ganz = [(-h, h)];
     for (j, (u, o)) in [(0.1, 1.), (1., 2.12), (2.12, 2.9)].into_iter().enumerate() {
         let f = 0.12 + 0.1 * j as f32;
-        for &(x, y) in if j < 2 { teile } else { &ganz[..] } {
+        for &(x, y) in if j == 0 || j == 1 && bach.is_some() { &unten[..] } else if j == 1 { teile } else { &ganz[..] } {
             w.block(f, Bruchstein, SAND * if j == 1 { 1.02 } else { 0.98 }, V((x + y) * 0.5, (u + o) * 0.5, mz), V(y - x, o - u, dick));
         }
+    }
+    if let Some(g) = bach {
+        g.mauern(w, va, vi, 2.12);
     }
     if b.pforte {
         for (z, s) in [(va, 1.), (vi, -1.)] {
@@ -729,7 +909,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             }
             for i in 0..(l * 4.2) as i32 {
                 let (x, y) = (((i as f32 * 0.7549 + 0.3).fract() - 0.5) * (l - 0.9), 0.82 + (i as f32 * 0.5698).fract() * 1.42);
-                if b.pforte && x.abs() < PFORTE + 0.4 {
+                if b.pforte && x.abs() < PFORTE + 0.4 || bach.is_some_and(|g| g.bei(s * x, 0.6) && y < g.kampf + g.stich + 0.5) {
                     continue;
                 }
                 let c = steinton(w);
@@ -750,7 +930,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             }
         });
     }
-    if b.saat % 4 == 1 && !b.pforte {
+    if b.saat % 4 == 1 && !b.pforte && bach.is_none_or(|g| !g.bei(0., 0.8)) {
         w.lokal(X * 0., X, |w| burg::strebe(w, 0.34, 0., va - 0.01, 2.3));
     }
     // Round arches on corbels carry the breastwork, half ones at both ends.
@@ -800,12 +980,12 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     }
     // What has gathered at the foot over the years.
     let saat = b.saat;
-    if saat % 3 != 1 && !b.pforte {
+    if saat % 3 != 1 && !b.pforte && bach.is_none() {
         let (x, breit) = (w.los.zw(-0.22, 0.22) * l, w.los.zw(1.1, 2.3));
         let hoch = w.los.zw(1.3, 2.6);
         w.lokal(Z * (va + 0.02), X, |w| bewuchs(w, x, breit, hoch));
     }
-    if saat % 4 == 2 {
+    if saat % 4 == 2 && bach.is_none() {
         let x = w.los.zw(-1.2, 1.2);
         let hoch = w.los.zw(1.2, 2.3);
         w.lokal(Z * (vi - 0.02), -X, |w| bewuchs(w, x, 1.4, hoch));
@@ -813,18 +993,21 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     if saat % 2 == 0 {
         for i in 0..1 + saat % 3 {
             let (x, r) = (-h * 0.7 + 1.5 * i as f32 + w.los.zw(-0.2, 0.2), w.los.zw(0.34, 0.5));
-            if !b.pforte || x.abs() > 1.2 {
+            if (!b.pforte || x.abs() > 1.2) && bach.is_none_or(|g| !g.bei(x, 0.7)) {
                 busch(w, V(x, -0.04, 1.06), r);
             }
         }
     }
-    if saat % 5 == 3 && !b.pforte {
+    if saat % 5 == 3 && !b.pforte && bach.is_none_or(|g| !g.bei(0., 0.5)) {
         w.lokal(V(0., 2.36, va + 0.02), X, |w| burg::langbanner(w, X * 0., 0.62, 1.5, if saat % 2 == 0 { BLAU } else { OXID }));
     }
     if w.nah {
         for _ in 0..(l * 2.6) as usize {
             let (x, z) = (w.los.zw(0.2 - h, h - 0.2), w.los.zw(va + 0.12, va + 0.17));
             let hoch = w.los.zw(0.12, 0.3);
+            if bach.is_some_and(|g| g.bei(x, 0.2)) {
+                continue;
+            }
             platz::gras(w, V(x, -0.02, z), hoch);
         }
     }
@@ -832,7 +1015,8 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.pfahl(0.9, V(0.5, g, RAND + 0.09), if gedeckt { 2. } else { 1.7 }, 0.1);
         laterne(w, bau, V(0.5, g + 1.25, RAND + 0.36));
     }
-    kram(w, l, saat / 3);
+    // The foot of the wall stands out, so everything keeps its distance.
+    kram(w, b, saat / 3, 0.22);
     bau.platz("wehrgang", V(0., g, -0.95), 0.);
 }
 
@@ -1148,7 +1332,7 @@ mod tests {
     fn alle() -> impl Iterator<Item = Wehrbau> {
         [(Mauer, 0), (Mauer, 1), (Mauer, 2), (Tor, 0), (Tor, 1), (Eckturm, 0), (Eckturm, 1)]
             .into_iter()
-            .flat_map(|(t, s)| (0..13).map(move |k| Wehrbau { pforte: t == Mauer && k == 12, laenge: if t == Mauer { 3. + 0.25 * k as f32 } else { 4.4 }, ..Wehrbau::neu(t, s, k) }))
+            .flat_map(|(t, s)| (0..17).map(move |k| Wehrbau { pforte: t == Mauer && k == 12, durchlass: (t == Mauer && k > 12).then(|| [[0.2, 1.0, -0.6], [-2.4, 1.2, -0.3], [3.6, 1.1, 0.1], [0., 1.5, -1.]][k as usize - 13]), laenge: if t == Mauer { 3. + 0.25 * k as f32 } else { 4.4 }, ..Wehrbau::neu(t, s, k) }))
     }
     #[test]
     fn jede_gestalt_ist_heil() {
