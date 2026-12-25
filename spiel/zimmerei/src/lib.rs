@@ -277,6 +277,40 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     bau
 }
 impl Bau {
+    /// Pulls in whatever overhangs the walls at head height and above to so many metres: left, right, back and front.
+    /// Where a neighbour stands close the carpenter saws his rafters short.
+    pub fn schmiege(&mut self, grenzen: [Option<f32>; 4]) {
+        const KOPF: f32 = 1.6;
+        for (k, grenze) in grenzen.into_iter().enumerate() {
+            let Some(grenze) = grenze else { continue };
+            let (a, s) = (k / 2 * 2, if k % 2 == 0 { -1. } else { 1. });
+            let halb = self.mass[k / 2] / 2.;
+            let weit = self.nah.iter().chain(&self.fern).flat_map(|n| &n.ort).filter(|p| p[1] > KOPF).map(|p| p[a] * s).fold(halb, f32::max);
+            if weit <= halb + grenze {
+                continue;
+            }
+            let von = halb - 0.15;
+            let eng = (halb + grenze - von) / (weit - von);
+            let rein = |p: &mut [f32; 3]| {
+                let da = p[1] > KOPF && p[a] * s > von;
+                if da {
+                    p[a] = s * (von + (p[a] * s - von) * eng);
+                }
+                da
+            };
+            for n in self.nah.iter_mut().chain(&mut self.fern) {
+                for (p, v) in n.ort.iter_mut().zip(&mut n.normale) {
+                    if rein(p) {
+                        v[a] /= eng.max(0.25);
+                        *v = V(v[0], v[1], v[2]).eins().ort();
+                    }
+                }
+            }
+            for p in self.lichter.iter_mut().chain(&mut self.rauch) {
+                rein(p);
+            }
+        }
+    }
     /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
     pub fn hoehen(&self) -> (usize, Vec<f32>) {
         let [n, m] = self.mass.map(|l| l.ceil() as usize + 2);
@@ -348,6 +382,21 @@ mod tests {
                         }
                     }
                     assert_eq!(ende, 1.);
+                }
+            }
+        }
+    }
+    #[test]
+    fn schmale_traufe() {
+        for art in [Schmiede, Handwerkerhaus, Wohnhaus, Karrenschuppen] {
+            for saat in 0..8 {
+                let mut m = baue(art, saat * 7919 + 3);
+                m.schmiege([Some(0.1), None, Some(0.3), Some(0.)]);
+                for n in m.nah.iter().chain(&m.fern) {
+                    for p in n.ort.iter().filter(|p| p[1] > 1.6) {
+                        assert!(p[0] > -m.mass[0] / 2. - 0.101 && p[2] > -m.mass[1] / 2. - 0.301 && p[2] < m.mass[1] / 2. + 0.001, "{art:?} {p:?}");
+                    }
+                    assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
                 }
             }
         }

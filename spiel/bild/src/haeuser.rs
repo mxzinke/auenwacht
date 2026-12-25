@@ -137,7 +137,12 @@ impl Rohform {
                 (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
                 neu
             }
-            _ => zimmerei::baue(zart(art).unwrap(), saat * 7919 + art as u64),
+            _ => {
+                let (art, los) = (zart(art).unwrap(), saat % 8 * 7919 + art as u64);
+                let mut bau = zimmerei::baue(art, los);
+                bau.schmiege(schmal(saat >> 8));
+                bau
+            }
         };
         let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
         Self { hoehen, ..Self::aus(bau, weg) }
@@ -180,6 +185,15 @@ pub struct Haeuser {
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
+    /// Where everything stands, whose roof has to be narrower for a neighbour.
+    eng: (u64, HashMap<u32, u64>),
+}
+/// Overhangs of a roof in steps of ten centimetres, one byte for each side, 0 where nothing limits it.
+fn packe(u: [f32; 4]) -> u64 {
+    u.iter().enumerate().map(|(k, x)| ((x * 10.).floor() as u64 + 1) << (8 * k)).sum()
+}
+fn schmal(p: u64) -> [Option<f32>; 4] {
+    [0, 1, 2, 3].map(|k| (p >> (8 * k)) & 255).map(|x| (x > 0).then(|| (x - 1) as f32 / 10.))
 }
 // Low windows cast their long pools into the same map, including the mullions.
 fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Vec<u8> {
@@ -341,11 +355,13 @@ impl Haeuser {
             takt: 0.,
             maler: (None, false),
             wehr: Default::default(),
+            eng: Default::default(),
         }
     }
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
+    /// Above the lowest byte the seed carries how far its roof may reach, see `packe`.
     fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
-        let saat = if art == Art::Burg { saat } else { saat % 8 };
+        let saat = if art == Art::Burg { saat } else { saat % 8 + (saat >> 8 << 8) };
         let k = (art, saat);
         if let Some(f) = self.formen.get(&k) {
             return Some(f.clone());
@@ -445,11 +461,18 @@ impl Haeuser {
             });
             self.wehr = (stempel, karte.collect());
         }
+        // Whoever gets a close neighbour shortens the roof on that side.
+        let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64);
+        if self.eng.0 != orte {
+            let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
+            self.eng = (orte, daecher.collect());
+        }
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
-            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
+            let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { eng }, |g| g.1);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
             if !passt && !alles && (landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
                 continue;
@@ -477,7 +500,7 @@ impl Haeuser {
                             Some(self.zusammen(roh, netze))
                         }
                     }
-                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }, alles),
+                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat % 8 + eng }, alles),
                 };
                 let Some(f) = form else { continue };
                 let _p = landschaft::profil::teil("Haus aufstellen");

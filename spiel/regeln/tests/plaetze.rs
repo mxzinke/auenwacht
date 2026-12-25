@@ -489,3 +489,21 @@ fn in_den_vollen_betrieb_wird_getauscht() {
     assert_eq!(w.haende(voll), 1);
     w.bilanz().unwrap();
 }
+/// No roof grows into another: whoever gets a close neighbour builds a narrower one, and new sites keep off.
+#[test]
+fn daecher_bleiben_auseinander() {
+    let mut w = Welt::neu(3);
+    let frei = |w: &Welt, art: Art, von: Ort| (0..3000).map(|k| (3. + 0.25 * k as f32 / 8., k as f32 * 2.399)).map(|(r, a)| [von[0] + r * a.sin(), von[1] + r * a.cos()]).find(|&o| w.pruefe(art, o, 0.4).is_ok());
+    w.offen = wunsch::REIHE.len() - 1;
+    for art in [Art::Handwerkerhaus, Art::Schmiede, Art::Wohnhaus, Art::Lager, Art::Wohnhaus] {
+        let von = w.bauten.last().unwrap().ort;
+        let o = frei(&w, art, von).unwrap_or_else(|| panic!("kein Platz für {art:?}"));
+        w.stelle_hin(art, o, 0.4);
+    }
+    let neu = &w.bauten[w.bauten.len() - 5..];
+    for (i, a) in neu.iter().enumerate() {
+        for b in &neu[i + 1..] {
+            assert!(!a.dach_stoesst_an(b), "{:?} und {:?}", a.art, b.art);
+        }
+    }
+}
