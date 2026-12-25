@@ -14,6 +14,7 @@ mod pfade;
 pub mod profil;
 mod strasse;
 mod wald;
+pub use boden::draussen;
 pub use licht::Wetter;
 
 #[derive(Clone, Copy, PartialEq, Debug)]

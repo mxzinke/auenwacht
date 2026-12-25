@@ -10,9 +10,11 @@ uniform int art;
 uniform float tau;
 // Heights of the ground and of the roofs by the metre, as the lake mirrors them.
 uniform sampler2D ufer : repeat_disable,filter_nearest;
+uniform sampler2D tiefe : hint_depth_texture,repeat_disable,filter_nearest;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying vec4 farbe;
 varying float seehoehe;
+varying float tief;
 void vertex() {
     vec3 p=MODEL_MATRIX[3].xyz;
     float boden=p.y;
@@ -83,10 +85,13 @@ void vertex() {
         p+=rechts*uv.x*(15.+k*12.)+hoch*uv.y*(7.+k*4.)+vec3(0.,1.6,0.);
         float mulde=1.-.52*smoothstep(1.38,4.,boden);
         float abend=smoothstep(.01,.49,-sonnenlicht.x);
-        vec3 streu=mix(vec3(.50,.72,.93),vec3(1.,.72,.44),sonne);
+        // From above one looks through the thin layer, only along the ground it gathers.
+        ferne*=mix(1.,.22,smoothstep(.30,.72,INV_VIEW_MATRIX[2].y));
+        vec3 streu=mix(vec3(.66,.74,.80),vec3(1.,.72,.44),sonne);
         farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.135*tau*ferne*mulde*(.65+.35*k));
     }
     seehoehe=p.y-boden+.34;
+    tief=(VIEW_MATRIX*vec4(p,1.)).z;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
 }
 void fragment(){
@@ -104,7 +109,14 @@ void fragment(){
     }
     if(art==7){
         float schicht=texture(windbild,UV*vec2(.13,.08)-wind*TIME*.006).r;
-        ALPHA*=smoothstep(.0,1.5,seehoehe)*(.17+1.12*schicht);
+        // It thins out towards everything it touches, so no edge shows.
+        vec4 q=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,texture(tiefe,SCREEN_UV).r,1.);
+        // Pale as milk, never the blue of the lake, or the lake seems to stand on the shore.
+        ALBEDO=farbe.rgb*mix(vec3(.20,.24,.29),vec3(1.),tageslicht);
+        vec3 grund=(INV_VIEW_MATRIX*vec4(q.xyz/q.w,1.)).xyz;
+        ALPHA*=mix(1.,.45,smoothstep(.05,.7,grund.y));
+        float dahinter=tief-q.z/q.w;
+        ALPHA*=smoothstep(.0,1.5,seehoehe)*(.17+1.12*schicht)*smoothstep(0.,5.,dahinter);
     }
     if(art==5){
         ALBEDO=farbe.rgb;

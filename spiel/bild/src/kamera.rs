@@ -199,10 +199,12 @@ impl Kamera {
             self.eilt += (v - self.eilt) * (1. - (-8. * dt).exp());
         }
         self.vorher = ort;
+        // Beyond the map the hills rise steeply: the eye stays above them too.
+        let berg = |p: Vector3| if p.x.abs().max(p.z.abs()) > 126. { landschaft::draussen(&welt.land, p.x, p.z) + 3. } else { 0. };
         let hoch_ueber = |ort: Vector3| {
             (0..9)
                 .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
-                .map(|p| hindernis([p.x, p.z]))
+                .map(|p| hindernis([p.x, p.z]).max(berg(p)))
                 .fold(0., f32::max)
         };
         // And high enough to see the spot one looks at.
@@ -212,7 +214,7 @@ impl Kamera {
                 if offen.is_some_and(|b| b.drin([p.x, p.z], 0.4)) {
                     return h;
                 }
-                let d = dach([p.x, p.z]);
+                let d = dach([p.x, p.z]).max(berg(p));
                 if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
             })
         };

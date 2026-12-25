@@ -613,7 +613,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
                     let wald = wildnis(p.x, p.z) * (d / 5.).min(1.);
                     let a = n.punkt(Vector3::new(p.x, h(0., 0.), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
                     if j > 0 && i > 0 {
-                        n.viereck(a - 34, a - 33, a, a - 1);
+                        n.viereck(a - 1, a, a - 33, a - 34);
                     }
                 }
             }
