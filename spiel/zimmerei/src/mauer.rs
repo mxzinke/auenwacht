@@ -646,8 +646,8 @@ fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
         if w.nah {
             // Foot stones keep the wheels off the posts.
-            let c = steinton(w);
-            w.kranz(0.08, Erde, c, V(s * (innen + 0.1), 0., 0.62), &[(0.3, -0.5), (0.27, 0.3), (0.12, 0.52), (0., 0.55)], 7);
+            let c = STEIN * w.los.zw(0.95, 1.2);
+            w.kranz(0.3, Bruchstein, c, V(s * (innen + 0.1), 0., 0.62), &[(0.29, -0.5), (0.26, 0.2), (0.19, 0.4), (0.07, 0.48), (0., 0.49)], 7);
         }
         // Steps up to the bridge.
         let n = if w.nah { 4 } else { 1 };

@@ -24,7 +24,9 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 for r in [-1., 1.] {
                     for j in 0..5 {
                         let y = j as f32 * 0.253;
-                        let v = V(r * (1.944 - y * 0.27), y, 1.687 - y * 0.087);
+                        // No step reaches out through the turf that lies against it, see `boeschung`.
+                        let rasen = 2.42 * (1. - (y + 0.4) / 3.26).powf(1. / 2.3) - 0.38;
+                        let v = V(r * (1.944 - y * 0.27).min(rasen), y, 1.687 - y * 0.087);
                         w.block(0.126 + 0.036 * j as f32, Bruchstein, STEIN * (0.945 + 0.125 * r), v, V(0.658, 0.266, 0.784));
                     }
                 }
