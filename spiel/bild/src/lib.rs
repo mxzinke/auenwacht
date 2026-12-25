@@ -3231,7 +3231,7 @@ impl Spiel {
             let wer = loop {
                 let tut = |m: &&regeln::leute::Mensch| {
                     use regeln::Haltung::*;
-                    m.arbeit == Some(id) && m.seit < 0.3 && arbeitet(m) && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Gluehen | Einmaischen | Abfuellen | Brechen | Heben | Jaeten | Setzen | Saeen | Sicheln | Fegen | Stehen)
+                    m.arbeit == Some(id) && m.seit < 0.3 && arbeitet(m) && matches!(m.haltung, Faellen | Hacken | Saegen | Graben | Angeln | Scheren | Kneten | Schmieden | Gluehen | Einmaischen | Abfuellen | Abschrecken | Brechen | Heben | Jaeten | Setzen | Saeen | Sicheln | Fegen | Stehen)
                 };
                 if let Some(m) = self.welt.leute.iter().find(tut).or_else(|| self.welt.leute.iter().find(|m| m.arbeit == Some(id)).filter(|_| self.welt.zeit > ab + geduld)) {
                     break m.id;
