@@ -174,7 +174,11 @@ impl Welt {
     }
     /// What a dealer who has yet to come will about cost for what is ordered from him.
     pub fn bestellsumme(&self, g: Gast) -> i32 {
-        g.bringt().iter().map(|&(w, _)| self.bestellt[w as usize] as i32 * self.bestellpreis(w)).sum()
+        g.bringt().iter().filter(|x| self.bestellt_bei(g, x.0)).map(|&(w, _)| self.bestellt[w as usize] as i32 * self.bestellpreis(w)).sum()
+    }
+    /// Two of them may bring the same. The order is for whoever comes first, so it stands with him alone.
+    pub fn bestellt_bei(&self, g: Gast, w: Ware) -> bool {
+        self.am_stand(w).is_some() || self.bringt_wann(w).is_none_or(|x| x.1 == g)
     }
     /// One load of it, ordered today.
     pub fn bestellpreis(&self, w: Ware) -> i32 {

@@ -1583,6 +1583,8 @@ impl Spiel {
                     self.gruppe = g;
                 }
                 Wunsch::Nachlese => {
+                    // Under an open sheet nobody would see it.
+                    self.blatt = None;
                     if let Some(t) = &mut self.teile {
                         t.tafel.aushang.nachlesen();
                     }
@@ -2303,13 +2305,13 @@ impl Spiel {
             Modus::Bau(art) => {
                 let Some(p) = gedrueckt else { return };
                 let (o, d, gut) = self.hand(art, p);
-                self.dreh = None;
+                let gedreht = self.dreh.take().is_some();
                 if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
                     // A click on somebody, or on a house, wants them and not the tool.
                     let Some(t) = self.teile.take() else { return };
                     let wen = self.treffer(&t);
                     self.teile = Some(t);
-                    if !gut && matches!(wen, Wahl::Mensch(_) | Wahl::Bau(_)) {
+                    if !gut && !gedreht && matches!(wen, Wahl::Mensch(_) | Wahl::Bau(_)) {
                         self.weglegen();
                         self.wahl = wen;
                         return self.klick(if matches!(wen, Wahl::Mensch(_)) { "babble" } else { "knock" });
@@ -2533,7 +2535,10 @@ impl Spiel {
         let Some((welt, wie)) = (if warten { her.recv().ok() } else { her.try_recv().ok() }) else { return };
         self.vermesser = None;
         if let Err(n) = wie {
-            self.rufe(texte::nein(n));
+            // The bar says why already.
+            if n == regeln::bauen::Nein::Luecke || self.entwurf.zug.as_ref().is_none_or(|z| z.nein.is_none()) {
+                self.rufe(texte::nein(n));
+            }
             if n != regeln::bauen::Nein::Luecke {
                 return self.klick("clunk");
             }
