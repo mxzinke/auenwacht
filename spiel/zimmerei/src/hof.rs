@@ -139,6 +139,7 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
         w.brett(1., EICHE, m + V(-1.11, 0.245, 0.378 * r), m + V(1.11, 0.245, 0.378 * r), 0.123);
     }
     bau.platz("bock", m + Y * 0.866, 0.);
+    bau.platz("saegenhaken", m + V(1.06, 0.775, 0.), 0.);
     for r in [-1., 1.] {
         let p = V(0.959 * r, 0.114, -1.31);
         w.brett(0.944, EICHE, p - Z * 0.753, p + Z * 0.753, 0.148);
@@ -215,4 +216,13 @@ fn steg(w: &mut Werk, bau: &mut Bau) {
     w.rund(1., Erde, BODEN * 0.22, korb + Y * 0.482, korb + Y * 0.49, 0.269);
     bau.platz("korb", korb + Y * 0.49, 0.);
     bau.platz("angeln", V(-0.282, 0.301, 3.151), 0.);
+    // A forked branch beside each angler holds the rod while the hands are busy.
+    for x in [-0.63, 0.97] {
+        let g = V(x, 0.301 + 0.5, 3.52);
+        w.rund(0.93, Balken, EICHE, V(x, 0.29, 3.52), g - Y * 0.05, 0.042);
+        for r in [-1., 1.] {
+            w.rund(0.95, Balken, EICHE, g - Y * 0.07, g + V(0.058 * r, 0.075, 0.), 0.028);
+        }
+        bau.platz("rute", g, 0.);
+    }
 }

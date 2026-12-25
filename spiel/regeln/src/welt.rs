@@ -23,6 +23,12 @@ pub struct Ding {
     pub menge: u16,
     #[serde(default)]
     pub seit: f64,
+    /// A trunk: 1 and the form of its tree, and 8 more for each log it lay further from the butt.
+    #[serde(default)]
+    pub holz: u8,
+    /// How far above the ground it lies: fresh boards are still on the trestle.
+    #[serde(default)]
+    pub hoch: f32,
     #[serde(skip)]
     pub verplant: u16,
 }
@@ -746,7 +752,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) })).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.fertig() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) })).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -760,7 +766,7 @@ impl Welt {
             }
         }
         for t in self.leute.iter_mut().flat_map(|m| m.plan.iter_mut()) {
-            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i)) = t {
+            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i) | crate::leute::Wirkung::Entasten(i, _)) = t {
                 *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
             }
         }
@@ -770,6 +776,7 @@ impl Welt {
             *i = neu[*i] as usize;
         }
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
+        self.gelaende_neu = true;
     }
     /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     fn lager_lichten(&mut self) {
@@ -814,10 +821,14 @@ impl Welt {
         self.land.eis_neu();
         self.land.strassen_nachtragen();
         let gemerkt = std::mem::take(&mut self.karte.kosten);
+        let zertreten = (!self.land.buesche.is_empty()).then(|| std::mem::take(&mut self.land.zertreten));
         self.gestelle_pruefen();
         self.karte_pruefen();
         if !faellig {
             self.karte.erinnern(gemerkt);
+            if let Some(z) = zertreten {
+                self.land.dickicht_erinnern(z);
+            }
         }
         if self.nass < 0. {
             self.nass = crate::wetter::nass(self.zeit);
@@ -1078,7 +1089,7 @@ impl Welt {
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
-        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, verplant: 0 });
+        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, holz: 0, hoch: 0., verplant: 0 });
     }
     // People
     pub(crate) fn familie(&mut self, koepfe: usize, haus: Option<u32>, von: Option<Ort>) -> u32 {
@@ -1181,6 +1192,8 @@ impl Welt {
                         self.raeume_bau(self.bauten[i].id);
                     }
                 }
+                self.dickicht_neu();
+                self.land.dickicht_pruefen();
                 let mut alt = std::mem::take(&mut self.karte);
                 alt.beet = self.beete();
                 let mut wand = vec![false; crate::land::N * crate::land::N];
@@ -1192,6 +1205,8 @@ impl Welt {
                 self.ring_pruefen(&haeuser);
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
             } else {
+                self.dickicht_neu();
+                self.land.dickicht_pruefen();
                 self.karte.auffrischen(&self.land);
             }
         }
@@ -1211,8 +1226,12 @@ impl Welt {
             b.ruhe += SCHRITT;
         }
         self.stuempfe.retain(|&i| {
-            let Some(t) = &mut self.land.baeume[i].gefaellt else { return false };
+            let b = &mut self.land.baeume[i];
+            let Some(t) = &mut b.gefaellt else { return false };
             *t += SCHRITT;
+            if b.arbeit <= 0. {
+                b.arbeit = (b.arbeit - SCHRITT).max(crate::land::laengst());
+            }
             true
         });
         let stunde = self.stunde();
@@ -1230,7 +1249,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, buehne };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();

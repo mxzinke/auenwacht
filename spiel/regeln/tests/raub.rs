@@ -89,12 +89,12 @@ fn am_morgen_holt_man_sie_zurueck() {
         // They wait for each other before they go in.
         let mut nah = 0;
         bis(&mut w, 8., |w| {
-            if bande(w, id).is_some_and(|b| b.angriff) && nah == 0 {
-                nah = w.dorf().filter(|m| m.posten.is_some() && abstand(m.ort, b.start) < 34.).count();
+            if let Some(x) = bande(w, id).filter(|b| b.angriff && nah == 0) {
+                nah = w.dorf().filter(|m| m.posten.is_some() && abstand(m.ort, x.treff) < 6.5).count();
             }
             bande(w, id).is_none_or(|x| !x.verfolgt)
         });
-        assert!(nah >= 3, "Saat {saat}: nur {nah} am Treffpunkt");
+        assert!(nah == 4, "Saat {saat}: nur {nah} am Treffpunkt");
         if !w.meldungen.iter().any(|m| matches!(m.was, Was::Zurueck(..))) {
             continue;
         }

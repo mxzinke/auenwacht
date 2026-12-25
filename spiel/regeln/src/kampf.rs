@@ -229,12 +229,13 @@ impl Welt {
     }
     /// Which way from the fire the logs lie to sit on: turned until neither ends in the rock or a tree.
     pub fn lagerstaemme(&self, feuer: Ort) -> [f32; 2] {
+        let baeume: Vec<Ort> = self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && crate::platz::nah(b.ort, feuer, STAMMKREIS + 2.5)).map(|b| b.ort).collect();
         let frei = |w: f32| {
             let (s, c) = w.sin_cos();
             [-1.3f32, -0.65, 0., 0.65, 1.3].iter().all(|&q| {
                 [STAMMKREIS - 0.6, STAMMKREIS + 0.6].iter().all(|r| {
                     let p = [feuer[0] + r * s + q * c, feuer[1] + r * c - q * s];
-                    !self.land.ist_fels(p) && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 0.5)
+                    !self.land.ist_fels(p) && !baeume.iter().any(|&b| abstand(b, p) < 0.5)
                 })
             })
         };
@@ -310,6 +311,22 @@ impl Welt {
         p.push_back(Tun::Geh(ort));
         p.push_back(Tun::Schau([ort[0] + 5. * w.sin(), ort[1] + 5. * w.cos()]));
         p.push_back(Tun::Tu([Haltung::Stehen, Haltung::Trinken][self.zufall.unter(2)], zeit * 0.5, Wirkung::Nichts));
+    }
+    /// A raider on the way to the loot whom the day has caught up with, or before whom a gate was shut on the way.
+    pub(crate) fn raeuber_haengt(&self, m: &Mensch) -> bool {
+        let Rolle::Raeuber(id) = m.rolle else { return false };
+        if m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))) {
+            return false;
+        }
+        if !self.banden.iter().any(|b| b.id == id && !b.dieb && b.lager.is_none()) || !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) {
+            return false;
+        }
+        let vor_dem_tor = matches!(m.haltung, Haltung::Klopfen | Haltung::Stehen) && !m.pfad.is_empty() && m.tempo == 0. && m.seit > 3.;
+        self.hell() || vor_dem_tor
+    }
+    /// Raiders shun the light.
+    fn hell(&self) -> bool {
+        self.stunde() > 5. && self.stunde() < 20.
     }
     pub(crate) fn raeuber_plan(&mut self, m: &mut Mensch, id: u32) -> VecDeque<Tun> {
         let mut p = VecDeque::new();

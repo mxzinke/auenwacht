@@ -4,6 +4,7 @@ mod alarm;
 pub mod wrack;
 pub mod abbruch;
 pub mod bauen;
+pub mod dickicht;
 pub mod befehl;
 pub mod eis;
 pub mod fest;
@@ -37,7 +38,7 @@ pub mod weg;
 pub mod welt;
 pub mod wetter;
 mod zierde;
-mod werk;
+pub mod werk;
 pub mod wunsch;
 
 pub use zierde::{AmWeg, Zierde};

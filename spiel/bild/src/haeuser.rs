@@ -1062,6 +1062,17 @@ pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
         g.get(name).or_else(|| g.get("korb")).cloned()
     })
 }
+/// The trunk among the goods: its middle in the hand, and half its thickness.
+pub const STAMMITTE: Vector3 = Vector3::new(-0.015, -0.118, -0.29);
+pub const STAMMDICK: f32 = 0.131;
+/// What the rules write down of a trunk, for the shader: 1 and the form of the tree.
+pub fn holzart(holz: u8) -> f32 {
+    if holz == 0 { 0. } else { ((holz - 1) % 8 + 1) as f32 }
+}
+/// How much thicker than the usual one it is.
+pub fn holzdick(holz: u8) -> f32 {
+    if holz == 0 { 1. } else { landschaft::holzdicke((holz - 1) % 8, ((holz - 1) / 8) as usize) / STAMMDICK }
+}
 impl Waren {
     fn neu(wurzel: &mut Gd<Node3D>) -> Self {
         let haufen = Ware::ALLE
@@ -1089,6 +1100,14 @@ impl Waren {
         for b in &welt.bauten {
             (b.id, b.lager.0).hash(&mut h);
         }
+        // What somebody just picks up is in their hands already.
+        let gehoben: Vec<(u32, u16)> = welt
+            .leute
+            .iter()
+            .filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none())
+            .filter_map(|m| if let Some(regeln::leute::Tun::Tu(_, _, regeln::leute::Wirkung::Nimm(regeln::welt::Stelle::Ding(id), _, n))) = m.plan.front() { Some((*id, *n)) } else { None })
+            .collect();
+        gehoben.hash(&mut h);
         for d in &welt.dinge {
             (d.id, d.menge).hash(&mut h);
         }
@@ -1109,7 +1128,11 @@ impl Waren {
         }
         self.stand = neu;
         let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; Ware::ALLE.len()];
+        // Trunks that remember their tree: which one, and what it was.
+        let mut hoelzer: Vec<(usize, u8)> = vec![];
         for b in &welt.bauten {
+            let ab = orte[Ware::Stamm as usize].len();
+            hoelzer.extend(b.hoelzer.iter().take(b.lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
                 let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();
@@ -1200,11 +1223,34 @@ impl Waren {
             }
         }
         for d in &welt.dinge {
-            for i in 0..(d.menge as usize).min(6) {
-                let q = in_reihe(d.ware, i);
-                // A felled trunk lies the way it fell.
-                let dreh = if d.ware == Ware::Stamm { d.dreh + std::f32::consts::FRAC_PI_2 } else { d.dreh };
-                orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), dreh) * q, true));
+            let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
+            for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
+                let boden = lage(d.ort, welt.land.y(d.ort) + welt.bretter(d.ort), d.dreh);
+                if d.hoch > 0. {
+                    // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
+                    let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
+                    let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
+                    let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), true));
+                    continue;
+                }
+                if d.ware == Ware::Fisch && d.menge == 1 {
+                    // Where the hands set it down, not beside it.
+                    orte[d.ware as usize].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::new(0.18, 0.115, 0.)), true));
+                    continue;
+                }
+                if d.holz > 0 {
+                    // It lies where the tree lay, on the slope of the ground.
+                    let (s, c) = d.dreh.sin_cos();
+                    let y = |r: f32| welt.land.y([d.ort[0] + r * s, d.ort[1] + r * c]);
+                    let dick = holzdick(d.holz);
+                    let neigt = Basis::from_axis_angle(Vector3::RIGHT, -((y(1.1) - y(-1.1)) / 2.2).atan());
+                    let t = Transform3D::new(neigt, Vector3::UP * STAMMDICK * dick) * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), Vector3::ZERO) * Transform3D::new(Basis::IDENTITY, -STAMMITTE);
+                    hoelzer.push((orte[d.ware as usize].len(), d.holz));
+                    orte[d.ware as usize].push((boden * t, true));
+                    continue;
+                }
+                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), true));
             }
         }
         for (w, o, n) in hort {
@@ -1222,7 +1268,7 @@ impl Waren {
                 }
             }
         }
-        for (mm, o) in self.haufen.iter_mut().zip(&orte) {
+        for (w, (mm, o)) in self.haufen.iter_mut().zip(&orte).enumerate() {
             mm.set_instance_count(o.len() as i32);
             for (i, (t, offen)) in o.iter().enumerate() {
                 let i = i as i32;
@@ -1232,7 +1278,8 @@ impl Waren {
                 let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
                 mm.set_instance_color(i, Color::from_rgb(hell * (1. + warm), hell, hell * (1. - warm)));
                 // Rain and snow only where the sky is free.
-                mm.set_instance_custom_data(i, Color::from_rgba(f32::from(*offen), f32::from(!*offen), 0., 0.));
+                let baum = if w == Ware::Stamm as usize { hoelzer.iter().find(|h| h.0 == i as usize).map_or(0, |h| h.1) } else { 0 };
+                mm.set_instance_custom_data(i, Color::from_rgba(f32::from(*offen), f32::from(!*offen), holzart(baum), 0.));
             }
         }
     }

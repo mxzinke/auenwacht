@@ -273,10 +273,15 @@ impl Welt {
     pub(crate) fn beutel_plan(&self, p: &mut VecDeque<Tun>) -> bool {
         for b in &self.beutel {
             let was = Wirkung::Beutel(b.id);
-            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) || !self.karte.gut(b.ort) {
+            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
                 continue;
             }
-            p.extend([Tun::Geh(b.ort), Tun::Tu(Haltung::Heben, 1.2, was)]);
+            // Fallen into a bed or against a trunk, it is still within reach from beside it.
+            let ringsum = (0..16).map(|k| (0.6 + 0.4 * (k / 8) as f32, k as f32 * std::f32::consts::FRAC_PI_4)).map(|(r, a)| [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()]);
+            let Some(o) = std::iter::once(b.ort).chain(ringsum).find(|&o| self.karte.ohne_beet(o)) else { continue };
+            p.push_back(Tun::Geh(o));
+            p.extend((o != b.ort).then_some(Tun::Schau(b.ort)));
+            p.push_back(Tun::Tu(Haltung::Heben, 1.2, was));
             return true;
         }
         false

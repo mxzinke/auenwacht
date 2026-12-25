@@ -8,8 +8,11 @@ mod brand;
 mod beobachten;
 mod eisloch;
 mod festplatz;
+mod folgsam;
 mod formen;
+mod geraetschaft;
 mod geschichten;
+mod guss;
 mod haeuser;
 mod hof;
 mod kamera;
@@ -17,6 +20,7 @@ mod leute;
 #[cfg(werkzeug)]
 mod live;
 mod messung;
+mod platzsuche;
 mod rat;
 mod requisiten;
 mod spur;
@@ -42,6 +46,7 @@ use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
 use godot::prelude::*;
 use landschaft::{Belag, Flaeche, Landschaft};
+use platzsuche::Frage;
 use landschaft::profil;
 use regeln::bauen::REVIER;
 use regeln::leute::Rolle;
@@ -54,6 +59,15 @@ struct Erweiterung;
 #[gdextension]
 unsafe impl ExtensionLibrary for Erweiterung {}
 
+/// How a vein tints the ground above it.
+fn erzfarbe(w: Ware) -> Color {
+    match w {
+        Ware::Eisen => Color::from_rgb(0.80, 0.30, 0.12),
+        Ware::Salz => Color::from_rgb(0.92, 0.95, 1.),
+        Ware::Kohle => Color::from_rgb(0.06, 0.06, 0.09),
+        _ => Color::from_rgb(0.95, 0.75, 0.25),
+    }
+}
 const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
 /// Gold vanishes on sand.
@@ -72,6 +86,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    geraetschaft: geraetschaft::Geraetschaft,
     aufbau: aufbau::Aufbauten,
     braende: brand::Braende,
     fest: festplatz::Festplatz,
@@ -138,7 +153,7 @@ struct Spiel {
     /// Where the last order pointed, and when.
     ziel: Option<(Ort, f32)>,
     plaetze: Vec<(Ort, f32)>,
-    plaetze_fuer: (Option<Art>, usize),
+    plaetze_fuer: (Option<Art>, u64),
     gemeldet: u64,
     sicherung: u32,
     /// The last page has been shown.
@@ -215,11 +230,13 @@ pub(crate) struct Kurz {
     pub leute: usize,
     pub jahr: u32,
     pub wann: String,
+    /// Which valley. Two villages may bear the same name.
+    pub saat: Option<u64>,
 }
 /// Where a house in the hand would stand, and for which question that is the answer.
 type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt, blick: &str) -> String {
-    format!("{}\n{}\n{}\n{}\n{blick}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1)
+    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat)
 }
 pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     if !gibt_es(i) {
@@ -241,6 +258,7 @@ pub(crate) fn kurz(i: u32) -> Option<Kurz> {
         leute: z.next()?.parse().ok()?,
         jahr: z.next()?.parse().ok()?,
         wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
+        saat: z.nth(1).and_then(|s| s.parse().ok()),
     })
 }
 pub(crate) fn staende_stempel() -> u64 {
@@ -269,7 +287,7 @@ fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
 /// else turned and shifted a little until it fits.
 pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort) -> (Ort, f32, bool) {
     if art.anbau() {
-        let nah = welt.anbauplaetze(art).into_iter().min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
+        let nah = platzsuche::orte(welt, Frage::An(art)).into_iter().flat_map(|l| l.to_vec()).min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
         if let Some((p, d)) = nah.filter(|p| abstand(p.0, o) < 9.) {
             return (p, d, true);
         }
@@ -656,6 +674,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
         t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -668,8 +687,8 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
-        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
-            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
+        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
             // Under the chest: one falls on his back.
@@ -815,6 +834,7 @@ impl INode3D for Spiel {
     }
     fn exit_tree(&mut self) {
         self.warte_auf_sicherung();
+        platzsuche::ruhe();
         self.teile = None;
         formen::speicher_lassen();
         haeuser::vergiss();
@@ -878,6 +898,7 @@ impl Spiel {
             requisiten: requisiten::Requisiten::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
             eisloecher: eisloch::Eisloecher::neu(&mut b),
+            geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             braende: brand::Braende::neu(),
             fest: festplatz::Festplatz::neu(&mut b),
@@ -1230,7 +1251,7 @@ impl Spiel {
                 }
                 Wunsch::Speichern(i) => {
                     // Only the second click writes over another village.
-                    let fremd = kurz(i).filter(|k| k.name != self.welt.ortsname() || k.jahr > self.welt.jahr() + 1);
+                    let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.jahr > self.welt.jahr() + 1);
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
@@ -1254,7 +1275,10 @@ impl Spiel {
                 }
                 Wunsch::Neu(saat) => {
                     self.beiseite();
-                    self.beginne(Welt::neu(saat));
+                    let mut welt = Welt::neu(saat);
+                    // Every valley brings a name of its own; the menu changes it.
+                    welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
+                    self.beginne(welt);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible by three: the valleys keep their order.
@@ -1494,7 +1518,7 @@ impl Spiel {
         for b in &self.welt.bauten {
             let mass = b.art.plan().mass;
             let art = match b.art {
-                Art::Acker if b.fortschritt >= 1. => Belag::Acker { wuchs: (b.wuchs * 24.).round() / 24., reif: b.reif > 0 },
+                Art::Acker if b.fortschritt >= 1. => Belag::Acker,
                 Art::Weide if b.fortschritt >= 1. => Belag::Weide,
                 Art::Marktplatz => Belag::Markt,
                 Art::Steinbruch | Art::Stollen => Belag::Bruch,
@@ -1504,9 +1528,9 @@ impl Spiel {
             // The castle stands on its own round court.
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
-            if b.art == Art::Wohnhaus && b.fertig() {
-                let wuchs = [0.35, 0.8, 1., 0.1][self.welt.jahreszeit() as usize];
-                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet { wuchs } });
+            // Dug over by hand, see Beete; the ground follows once half of it is done.
+            if b.art == Art::Wohnhaus && self.welt.beet(b) > 0.5 {
+                f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet });
             }
         }
         // Along the inside of the wall runs a lane, trodden by the masons and later by the guard.
@@ -1644,7 +1668,7 @@ impl Spiel {
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
-                    if a.anbau() && self.plaetze.is_empty() { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein).to_string() }
+                    if a.anbau() && self.plaetze.is_empty() && self.plaetze_fuer.1 != 0 { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein).to_string() }
                 });
                 let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
                 tafel::Hand::Preis(self.preis(a, 1), nein, ernte)
@@ -2306,22 +2330,28 @@ impl Spiel {
             Modus::Bau(a) => Some(a),
             _ => None,
         };
-        let fuer = (art, welt.bauten.len());
-        if self.plaetze_fuer != fuer {
-            self.plaetze_fuer = fuer;
-            self.plaetze = art.map(|a| if a == Art::Acker { felder(welt) } else if a.anbau() { welt.anbauplaetze(a) } else { empfohlen(welt, a) }).unwrap_or_default();
-            // None of the good places in the picture: over to the nearest, instead of glowing where nobody looks.
+        // The house is in the hand at once; the places light up as soon as they are found.
+        if self.plaetze_fuer.0 != art {
+            (self.plaetze_fuer, self.plaetze) = ((art, 0), vec![]);
+        }
+        if let Some((neu, stand)) = art.and_then(|a| platzsuche::frisch(welt, if a.anbau() && a != Art::Acker { Frage::An(a) } else { Frage::Gut(a) })).filter(|x| x.1 != self.plaetze_fuer.1) {
+            self.plaetze_fuer.1 = stand;
+            self.plaetze = neu.to_vec();
+            // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
             let g = t.tafel.wurzel.get_size();
             let sieht = |o: Ort| {
                 let p = Vector3::new(o[0], welt.land.y(o), o[1]);
                 let q = t.kamera.knoten.unproject_position(p);
-                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.08 && q.x < g.x * 0.85 && q.y > g.y * 0.12 && q.y < g.y * 0.85 && !(q.x > g.x - 450. && q.y < 400.)
+                !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
             };
             let b = t.kamera.soll;
             if !self.plaetze.iter().any(|p| sieht(p.0))
                 && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
             {
-                t.kamera.springe(o[0], o[1]);
+                // Two that lie close together share the view.
+                let zwei = self.plaetze.iter().map(|p| p.0).filter(|&p| p != o && abstand(p, o) < 32.).min_by(|x, y| abstand(*x, o).total_cmp(&abstand(*y, o)));
+                let m = zwei.map_or(o, |p| [(o[0] + p[0]) / 2., (o[1] + p[1]) / 2.]);
+                t.kamera.springe(m[0], m[1]);
             }
         }
         t.zeichen.vermessen(welt);
@@ -2459,17 +2489,29 @@ impl Spiel {
             _ => {}
         }
         if self.bodenschau {
-            // Good earth green, poor earth brown, around where one looks.
-            let (x, z) = ((t.kamera.ist.x / 6.).round() * 6., (t.kamera.ist.z / 6.).round() * 6.);
-            for j in -7..=7 {
-                for i in -7..=7 {
-                    let o = [x + i as f32 * 6., z + j as f32 * 6.];
-                    let g = welt.boden(o);
-                    if g > 0.05 {
-                        let c = Color::from_rgba(0.95 - 0.6 * g, 0.35 + 0.55 * g, 0.2, 0.75);
-                        t.zeichen.ring(welt, o, 0.4 + g, 0.35, c);
-                    }
-                }
+            // Good earth green, poor earth brown, around where one looks. It fades towards the rim.
+            let m = [(t.kamera.ist.x / 3.).round() * 3., (t.kamera.ist.z / 3.).round() * 3.];
+            t.zeichen.tuch(welt, m, 3., 40, |o| {
+                let g = welt.boden(o);
+                let rand = ((60. - abstand(o, m)) / 14.).clamp(0., 1.);
+                // Three steps with soft edges: a field wants to know where it is good, not how good to a hair.
+                let stufe = |x: f32| ((g - x) / 0.07 + 0.5).clamp(0., 1.);
+                let c = Color::from_rgb(0.50, 0.13, 0.02).lerp(Color::from_rgb(0.46, 0.33, 0.02), stufe(0.6).into()).lerp(Color::from_rgb(0.03, 0.36, 0.03), stufe(0.85).into());
+                Color { a: 0.46 * rand * ((g - 0.02) / 0.06).clamp(0., 1.), ..c }
+            });
+            // What lies below shows through: faint if somebody only thinks so, full if the prospector has been there.
+            for a in welt.adern.iter().filter(|a| a.menge > 0) {
+                let (r, dicht) = match a.wissen {
+                    regeln::gebiet::Wissen::Vielleicht => (11., 0.34),
+                    regeln::gebiet::Wissen::Wahrscheinlich => (9., 0.55),
+                    regeln::gebiet::Wissen::Sicher => (7., 0.85),
+                };
+                let f = erzfarbe(a.was);
+                t.zeichen.tuch(welt, a.ort, 1., 2 * r as i32, |o| {
+                    let w = (o[0] - a.ort[0]).atan2(o[1] - a.ort[1]);
+                    let k = r * (0.82 + 0.1 * (3. * w).sin() + 0.08 * (5. * w + a.ort[0]).cos());
+                    Color { a: dicht * ((k - abstand(o, a.ort)) / 2.5).clamp(0., 1.), ..f }
+                });
             }
         }
         let _p = profil::teil("Zeichen Netz");
@@ -2506,11 +2548,11 @@ impl Spiel {
                 setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
                 continue;
             }
-            // Enough in store is good news and shows small; everything else under the mouse only.
-            if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
-                if let Some(n) = tafel::lagebild(l) {
-                    setze(p, "lage", n, if self.ueber == Some(b.id) { 44. } else { 28. });
-                }
+            // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
+            if !zeigt && self.ueber == Some(b.id)
+                && let Some(n) = tafel::lagebild(l)
+            {
+                setze(p, "lage", n, 44.);
             }
             if zeigt && !b.art.reihe() {
                 if let L::Fehlt(w) | L::WartetBau(w) = l {
@@ -2542,7 +2584,7 @@ impl Spiel {
                     let q = p + rechts * ((i as f32 - (da.len() as f32 - 1.) / 2.) * 1.7) + Vector3::new(0., hoch + 1.9, 0.);
                     setze(q, "grund", n, if self.ueber == Some(b.id) || self.wahl == Wahl::Bau(b.id) { 40. } else { 30. });
                 }
-            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && l != L::Genug && self.ueber != Some(b.id) {
+            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
         }
@@ -2590,7 +2632,7 @@ impl Spiel {
         }
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
-            setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
+            setze(p, "ware", &tafel::schluessel(a.was.name()), 48.);
         }
         // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
         let mut belegt = vec![];
@@ -3322,62 +3364,7 @@ impl Spiel {
             // folge DAYS: does nothing but what Wendelin points at, to see how far that leads.
             "folge" => {
                 let bis = self.welt.tag() + z(1) as u32;
-                let (mut zuletzt, mut rang) = (String::new(), self.welt.rang);
-                while self.welt.tag() < bis {
-                    let r = rat::rat(&self.welt);
-                    let tag = self.welt.zeit / regeln::TAG as f64;
-                    let mut tat = String::new();
-                    match r.tu {
-                        Wunsch::Modus(Modus::Bau(a)) => {
-                            let burg = self.welt.bauten[0].tuer();
-                            let wald = |o: Ort| self.welt.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 14.).count();
-                            let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(|(w, l)| [burg[0] + l * w.sin(), burg[1] + l * w.cos()]);
-                            let gut = orte.filter(|&o| !matches!(a, Art::Forsthuette) || wald(o) > 8).map(|o| setze_hin(&self.welt, a, o)).find(|h| h.2);
-                            let plan = if a.anbau() { self.welt.anbauplaetze(a).first().map(|p| (p.0, p.1, true)) } else { gut };
-                            if let Some((ort, dreh, _)) = plan {
-                                tat = format!("baut {} {:?}", a.name(), self.welt.befehl(Befehl::Bau { art: a, ort, dreh }));
-                            } else {
-                                tat = format!("kein Platz für {}", a.name());
-                            }
-                        }
-                        Wunsch::Modus(Modus::Reihe(a)) => {
-                            let p = self.welt.bauten.iter().rev().find(|b| b.fertig()).map_or([0.; 2], |b| b.tuer());
-                            let q = self.welt.bauten[0].tuer();
-                            tat = format!("zieht {} {:?}", a.name(), self.welt.befehl(Befehl::Reihe { art: a, punkte: vec![p, q] }));
-                        }
-                        Wunsch::Hauptstrasse => {
-                            let decke = self.welt.beste_decke();
-                            let zuege = self.welt.hauptstrasse().to_vec();
-                            tat = format!("Hauptstraße {decke:?} {:?}", self.welt.befehl(Befehl::Strasse { zuege, decke }));
-                        }
-                        Wunsch::Modus(Modus::Zug) if self.welt.ring_fehlt() => {
-                            if let Some(punkte) = self.welt.ring_vorschlag() {
-                                tat = format!("zieht den Ring {:?}", self.welt.befehl(Befehl::Zug { punkte, zu: true }));
-                            }
-                        }
-                        Wunsch::Tu(b) => tat = format!("{b:?} {:?}", self.welt.befehl(b.clone())),
-                        Wunsch::Wahl(Wahl::Bau(id)) if r.was.1 == "keinehand" => {
-                            let wer = self.welt.dorf().find(|m| m.arbeit.is_none() && m.tauglich()).map(|m| m.id);
-                            if let Some(m) = wer {
-                                tat = format!("stellt ein {:?}", self.welt.befehl(Befehl::Umsetzen { mensch: m, bau: Some(id) }));
-                            }
-                        }
-                        _ => {}
-                    }
-                    if r.text != zuletzt || !tat.is_empty() {
-                        godot_print!("SPUR {tag:.2} {} > {} | {tat} | {}", r.warum.1, r.was.1, r.text.chars().take(70).collect::<String>());
-                        zuletzt = r.text;
-                    }
-                    for _ in 0..(45. / SCHRITT) as usize {
-                        self.welt.schritt();
-                    }
-                    if self.welt.rang != rang {
-                        rang = self.welt.rang;
-                        godot_print!("SPUR ===== {}", rang.name());
-                    }
-                }
-                let wachen = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).count();
-                godot_print!("SPUR Ende: {} Leute, {} Taler, {wachen} Wachen, {} Waffen", self.welt.dorf().count(), self.welt.taler, self.welt.bestand(Ware::Waffen));
+                folgsam::folge(&mut self.welt, bis, z(2) > 0., &mut |z| godot_print!("SPUR {z}"));
                 return;
             }
             "bestohlen" => {

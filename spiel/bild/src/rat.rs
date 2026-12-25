@@ -1,7 +1,8 @@
 //! What makes sense next, and why: one picture for the reason, one for the deed, one click to do it.
+use crate::platzsuche::{Frage, orte};
 use crate::tafel::{Blatt, Modus, Wahl, Wunsch, schluessel};
 use crate::texte;
-use regeln::bauen::{Betrieb, Lage, Weise};
+use regeln::bauen::{Bau, Betrieb, Lage, Weise};
 use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
@@ -31,15 +32,9 @@ pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
         return (da(ein), da(aus));
     }
     match b.art.weise() {
-        Weise::Wald => (false, matches!(w, Stamm | Brennholz)),
-        Weise::Angeln => (false, w == Fisch),
-        Weise::Acker => (false, w == Korn),
-        Weise::Weide => (false, w == Wolle),
-        Weise::Bruch => (false, w == Stein),
-        Weise::Stollen => (false, b.schatz == Some(w)),
         Weise::Ausschank => (w == Bier, false),
         Weise::Wache => (w == Waffen, false),
-        _ => (false, false),
+        _ => (false, b.macht(w)),
     }
 }
 /// Not the same joke every day.
@@ -175,24 +170,13 @@ pub fn spiesse(welt: &Welt) -> u16 {
     let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Ware::Waffen])).sum();
     soll.saturating_sub(welt.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Ware::Waffen]).sum())
 }
-thread_local! {
-    /// Looking for room takes a while, and the answer only changes with the houses.
-    static PLATZ: std::cell::RefCell<std::collections::HashMap<Art, (u64, bool)>> = Default::default();
-}
+/// Until the search is through, there is room.
 fn hat_platz(welt: &Welt, a: Art) -> bool {
-    let stand = crate::tafel::stempel(|h| {
-        use std::hash::Hash;
-        welt.saat.hash(h);
-        welt.bauten.iter().for_each(|b| (b.id, b.fertig()).hash(h));
-        welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
-    });
-    PLATZ.with_borrow_mut(|p| {
-        let e = p.entry(a).or_insert((!stand, false));
-        if e.0 != stand {
-            *e = (stand, !welt.anbauplaetze(a).is_empty());
-        }
-        e.1
-    })
+    orte(welt, if a.anbau() { Frage::An(a) } else { Frage::Haus(a) }).is_none_or(|l| !l.is_empty())
+}
+/// Whether the hut a quarry leans on finds a new place with rock beside it, anywhere on our land.
+fn hat_fels(welt: &Welt) -> bool {
+    orte(welt, Frage::Gut(Art::Berghuette)).is_none_or(|l| !l.is_empty())
 }
 /// The way to a house nobody has begun. An annexe waits until the house it leans on stands
 /// (then the site is the news), and needs a second one where the first has no room beside it.
@@ -206,6 +190,10 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
         return Some(neubau(texte::grundlage(welt, a), false));
     }
     if welt.bauten.iter().any(|b| an.contains(&b.art) && !b.fertig()) {
+        return None;
+    }
+    // No rock left to lean on: then stone comes on a wagon.
+    if a == Art::Steinbruch && !hat_fels(welt) {
         return None;
     }
     Some(Rat { text: texte::kein_anbau(a, an[0]), warum: wofuer(a), ..neubau(an[0], false) })
@@ -285,7 +273,9 @@ fn mehr_holz(welt: &Welt) -> Option<Rat> {
     let frei = welt.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
     let huetten = welt.bauten.iter().filter(|b| b.art == Art::Holzfaeller).count();
     let besetzt = welt.bauten.iter().filter(|b| b.art == Art::Holzfaeller).all(|b| b.fertig() && !matches!(welt.lage(b.id), Lage::KeineHand | Lage::Steht | Lage::KeinBaum));
-    if fehlt < 2 || welt.bestand(Ware::Stamm) > 2 || frei < 5 || huetten == 0 || !besetzt || huetten > welt.einwohner() as usize / 16 {
+    // One hut on the way is enough of an answer.
+    let kommt = welt.bauten.iter().any(|b| b.art == Art::Forsthuette && !b.fertig());
+    if kommt || fehlt < 2 || welt.bestand(Ware::Stamm) > 2 || frei < 5 || huetten == 0 || !besetzt || huetten > welt.einwohner() as usize / 16 {
         return None;
     }
     let text = heute(welt, &["{f} Leute stehen herum, und am Bau fehlen {k} Stämme. Da fehlt keine Hand, da fehlt eine Axt. Noch ein Holzfäller!", "Am Bau warten sie auf {k} Stämme. Der Holzfäller hat auch nur zwei Arme, und einer davon schläft ein. Bau ihm Gesellschaft!"])
@@ -293,6 +283,30 @@ fn mehr_holz(welt: &Welt) -> Option<Rat> {
         .replace("{k}", &fehlt.to_string());
     let art = if hat_platz(welt, Art::Holzfaeller) { Art::Holzfaeller } else { Art::Forsthuette };
     Some(Rat { text, warum: warenbild(Ware::Stamm), ..neubau(art, false) })
+}
+/// A bench drowns in its own goods because nobody carries them away: a cart, whoever pulls it, or a store beside it.
+fn stau(welt: &Welt) -> Option<Rat> {
+    use Art::*;
+    let voll = |b: &&Bau| b.fertig() && !b.abriss && !matches!(b.art, Lager | Burg | Wachturm | Karrenschuppen | Ochsenstall) && welt.lage(b.id) == Lage::Voll;
+    let lager: Vec<_> = welt.bauten.iter().filter(|b| b.art.lager() && b.fertig()).collect();
+    let weit = |b: &Bau| lager.iter().map(|l| regeln::abstand(l.ort, b.ort)).fold(f32::MAX, f32::min);
+    let b = welt.bauten.iter().filter(voll).max_by(|a, b| weit(a).total_cmp(&weit(b)))?;
+    let (n, m) = (b.art.name(), weit(b));
+    let rat = |worte: &[&str], r: Rat| Some(Rat { text: heute(welt, worte).replace("{n}", n).replace("{m}", &format!("{:.0}", (m / 5.).round() * 5.)), warum: hausbild(b.art), ..r });
+    let schuppen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Karrenschuppen).collect();
+    if m > 40. {
+        if let Some(r) = schritt(welt, Karrenschuppen) {
+            return rat(&["{n} ist voll bis unters Dach, und bis zum Lager sind es {m} Meter. Zu Fuß trägt einer genau einen Stein. Und einen Groll. Bau einen Karrenschuppen!", "{n}: Da liegt alles, was wir brauchen. Leider liegt es dort. Ein Karren nimmt vier Stück auf einmal!"], r);
+        }
+        if let Some(k) = schuppen.iter().find(|k| k.fertig() && welt.lage(k.id) == Lage::KeineHand) {
+            return rat(&["{n} quillt über, und der Karren steht im Schuppen. Allein fährt er nur bergab. Setz jemanden davor!"], Rat { was: ("lage", "keinehand".into()), art: None, tu: Wunsch::Wahl(Wahl::Bau(k.id)), ..neubau(Karrenschuppen, false) });
+        }
+    }
+    // One on the way is enough of an answer.
+    if schuppen.iter().any(|b| !b.fertig()) || welt.bauten.iter().any(|b| b.art == Lager && !b.fertig()) || !welt.erlaubt(Lager) || !hat_platz(welt, Lager) {
+        return None;
+    }
+    rat(&["{n} ist voll. Die arbeiten nicht mehr, die stapeln nur noch. Ein Lager gleich daneben, und es geht weiter!", "In {n} kommt keiner mehr an die Werkbank, da steht die Ware von gestern. Bau ein Lager in die Nähe!"], neubau(Lager, false))
 }
 /// Wood for the winter, while there is still time to split it.
 fn winterholz(welt: &Welt) -> Option<Rat> {
@@ -311,7 +325,24 @@ fn winterholz(welt: &Welt) -> Option<Rat> {
     }
 }
 pub fn rat(welt: &Welt) -> Rat {
-    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
+    let r = naechster(welt);
+    // A house for which there is no room on all our land: then land comes first.
+    if let Wunsch::Modus(Modus::Bau(a)) = r.tu
+        && !a.anbau()
+        && !hat_platz(welt, a)
+    {
+        let frei = welt.land.gebiete.iter().any(|g| !g.eigen);
+        let text = if frei {
+            heute(welt, &["{n}: Ich bin mit dem Zollstock dreimal ums Dorf. Es geht sich nicht aus. Wir brauchen mehr Land!", "Für {n} ist kein Fleck mehr frei. Einer stünde auf meinem Fuß. Schau auf die Karte, nebenan liegt Land.", "{n} passt nirgends mehr hin. Ich hab es mit Schuhlöffel versucht. Wir brauchen mehr Land!"])
+        } else {
+            heute(welt, &["{n} passt nirgends mehr hin, und mehr Land gibt es nicht. Eins von den alten Häusern muss weg.", "Das ganze Tal ist voll. Für {n} reißen wir was ab, oder wir stapeln."])
+        };
+        let (was, tu) = if frei { (("knopf", "karte".into()), Wunsch::Blatt(Some(Blatt::Karte))) } else { (("knopf", "abriss".into()), Wunsch::Modus(Modus::Abriss)) };
+        return Rat { text: text.replace("{n}", a.name()), warum: hausbild(a), was, art: None, tu, eilt: r.eilt };
+    }
+    r
+}
+fn naechster(welt: &Welt) -> Rat {
     let ganz = welt.haushalte.len() as u32;
     let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
     let hungrig = welt.haushalte.iter().filter(|h| h.hunger > 0.).count();
@@ -361,16 +392,6 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = grund.into_iter().find_map(|a| schritt(welt, a)) {
         return r;
     }
-    let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
-    if let Some(r) = schritt(welt, neu) {
-        return r;
-    }
-    if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)) {
-        return r;
-    }
-    if let Some(r) = mehr_holz(welt) {
-        return r;
-    }
     // A site that waits for something nobody brings.
     for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe()) {
         if let Lage::WartetBau(w) = welt.lage(b.id)
@@ -379,6 +400,19 @@ pub fn rat(welt: &Welt) -> Rat {
         {
             return Rat { text: dazu(&format!("{}: {} ist aus.", b.art.name(), w.name()), &r), ..r };
         }
+    }
+    if let Some(r) = mehr_holz(welt) {
+        return r;
+    }
+    if let Some(r) = stau(welt) {
+        return r;
+    }
+    let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
+    if let Some(r) = schritt(welt, neu) {
+        return r;
+    }
+    if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)) {
+        return r;
     }
     if let Some(t) = texte::baustelle(welt, None) {
         let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe());
@@ -402,7 +436,7 @@ pub fn rat(welt: &Welt) -> Rat {
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
         return Rat {
-            text: format!("{} steht am Tor und tritt von einem Bein aufs andere. Klick auf die Burg.", b.name),
+            text: heute(welt, &["{n} steht am Tor und tritt von einem Bein aufs andere. Entweder eine Bitte oder die Blase.", "{n} wartet am Tor und hat sich extra gekämmt. Das wird teuer.", "{n} will was. Ich hab gesagt, du bist beschäftigt. Jetzt will {n} auch noch einen Stuhl."]).replace("{n}", &b.name),
             warum: crate::tafel::anliegen(b.was),
             was: ("knopf", "wunsch".into()),
             art: None,
