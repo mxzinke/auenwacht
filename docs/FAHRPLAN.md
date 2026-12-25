@@ -141,6 +141,9 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
 - [x] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer (Abnahme B: Tag 27 ganz angesehen, 8:30 Wagen, 11:40 fünf Stände, 21:20 Tanz, 1:50 leer)
 - [ ] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben
+- [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
+- [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
+- [ ] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
 - [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
@@ -153,7 +156,8 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
 - [x] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
 - [x] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
-- [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
+- [x] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit (Bodenschau färbt den Boden selbst, blass heißt vielleicht; Schürfer auch von der Karte aus)
+- [x] Neues Land ist ein Moment: Rückfrage am Preis, drei Leute stecken es mit Fähnchen ab (Proben `land::`)
 - [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
 - [x] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt (Abnahme B: Karte der Ländereien mit Zeichen für Holz, Stein, Erz, Korn, blass heißt vielleicht)
 - [x] Um Land kann man handeln, es besiedeln oder darum kämpfen

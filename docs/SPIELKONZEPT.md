@@ -191,6 +191,7 @@ Je Dorf ist nie alles möglich. Was der Boden nicht hergibt, kommt vom Händler 
 - **Zuerst ist es nur eine Vermutung:** vielleicht, wahrscheinlich, sicher. Ein Schürfer geht hin, gräbt einen Tag und bringt Gewissheit.
 - **Die Landschaft verrät es schon vorher.** Rostrotes Wasser heißt Eisen, grüner Stein Kupfer, schwarze Erde Kohle, Glitzern im Bach Gold oder Silber.
 - **Neues Land hat einen Steckbrief.** Bevor man es kauft, besiedelt oder erobert, sieht man seine wahrscheinlichen Schätze. Das ist der Grund, warum man es haben will.
+- **Land kaufen ist ein Auszug.** Der Preis fragt kurz zurück. Dann gehen drei Leute mit Fähnchen hinaus und stecken die Grenze ab. Erst mit dem dritten gehört das Land uns.
 - **Keine Sackgasse:** Jedes Starttal hat Stein und eine kleine Ader Eisen oder Kohle. Alles andere führt auch ein Händler, nur teurer.
 
 ## Gebäude
@@ -215,9 +216,21 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 |---|---|
 | Weiler | Start mit 24 Leuten |
 | Hofdorf | alle satt, warm und unter Dach |
-| Dorf | 45 Leute, die Hälfte der Haushalte froh |
-| Marktflecken | 60 Leute, ein Winter ohne Mangel, vier Fünftel der Hauptstraße befestigt |
-| Stadt | 120 Leute, drei Viertel der Haushalte froh, ein geschlossener Mauerring |
+| Dorf | 40 Leute, sechs verschiedene Gewerke, die Hälfte der Haushalte froh |
+| Marktflecken | 55 Leute, ein Winter ohne Mangel, vier Fünftel der Hauptstraße befestigt |
+| Stadt | 110 Leute, drei Viertel der Haushalte froh, ein geschlossener Mauerring, ein fertiges Vorhaben |
+| Freie Stadt | 150 Leute, die Stadtburg, das ganze Tal, drei fertige Vorhaben, Ansehen bei den Nachbarn |
+
+Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort geworden ist.
+
+**Vorhaben geben dem Geld ein Ziel.** Ab dem Rang Dorf bietet die Burg höchstens zwei zugleich an, mit Preis und Wirkung als Zeichen. Die Taler bekommt der Meister, die Steine trägt das Dorf selbst hin. Wer abbricht, bevor etwas steht, bekommt die Taler zurück.
+
+| Vorhaben | Taler | Wirkung |
+|---|---|---|
+| Brunnenhaus | 90 | Brot und Bier werden schneller fertig, seltener krank |
+| Glockenturm | 240 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
+| Marktkreuz, ab Marktflecken | 340 | ein zweiter Jahrmarkt im Frühling |
+| Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
 
 **Die Burg wächst mit.** Jeder Rang erlaubt einen Teil mehr: Bergfried, Palas, Rundtürme, Stadtburg. Man bestellt ihn an der Burg, Maurer und Kran arbeiten im Hof, und jeder Stein wird hingetragen. Eine größere Burg lagert mehr und schreckt Räuber ab.
 
@@ -244,7 +257,7 @@ Tore stehen, wo der Weg durchgeht. Nachts sind sie zu, wer zu spät kommt, klopf
 
 Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
 
-1. **Kerbe:** Am Marktstand oder am Regal setzt man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand.
+1. **Kerbe:** Am Marktstand oder am Regal setzt man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand. Am Vorabend steht auf dem Marktblatt, was das morgen einbringt und was die Bestellung kostet. Unter Wert geht nichts weg, außer man erlaubt es für diese Ware. Was eine Baustelle braucht, bleibt hier, bei Hunger auch das Essen und bei Frost das Brennholz.
 2. **Preis:** Je vier Lasten sinkt der Verkaufspreis um einen Taler, der Kaufpreis steigt um einen. Beim nächsten Markt gilt wieder der Grundwert. Wer viel mit einem Händler umsetzt, wird **Stammkunde**: Dann ändert sich der Preis erst je sechs, acht oder zehn Lasten, und sein Beutel ist voller.
 3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
 4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
@@ -273,9 +286,10 @@ Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit fest
 1. **Grundbedarf** sind Essen, Wärme und Dach. **Wünsche** machen froh, ihr Fehlen vertreibt niemanden.
 2. Ein Haushalt ist froh, geht so oder unzufrieden. Ein Klick zeigt höchstens drei Gründe als Symbole.
 3. Neue Wünsche kündigen sich einen Markt vorher an: ab 40 Leuten zweierlei Essen und Bier, ab 60 Tuch, ab 100 Wachschutz und ein Fest mit Wein.
-4. **Zuzug** kommt am Markttag, wenn Betten frei sind und genug Essen da ist: je froher die Haushalte, desto mehr Familien. Bis zum Rang Dorf spricht es sich auch einmal zwischen zwei Markttagen herum.
-5. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach fünf Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür, am vierten hilft es noch, danach zieht die Familie weg, auch krank. Hunger gibt es nur, wenn wirklich nichts mehr da ist: Wer ein leeres Regal hat, isst aus dem nächsten Lager. Ein Dorf kann untergehen.
-6. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter 10 Korn und will am Jahrmarkt 12 zurück.
+4. **Bitten haben eine Zahl.** Am Zettel stehen Menge, Frist und Lohn. Wer sein Wort hält, bekommt die Taler ans Tor gelegt, wer es bricht, hört das Geschrei vor der Burg und behält eine Weile schlechtere Laune im Haus. Antworten auf Geschichten zeigen am Knopf, was sie kosten oder bringen.
+5. **Zuzug** kommt am Markttag, wenn Betten frei sind und genug Essen da ist: je froher die Haushalte, desto mehr Familien. Bis zum Rang Dorf spricht es sich auch einmal zwischen zwei Markttagen herum.
+6. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach fünf Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür, am vierten hilft es noch, danach zieht die Familie weg, auch krank. Hunger gibt es nur, wenn wirklich nichts mehr da ist: Wer ein leeres Regal hat, isst aus dem nächsten Lager. Ein Dorf kann untergehen.
+7. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter 10 Korn und will am Jahrmarkt 12 zurück.
 
 ## Nicht in der ersten Version
 
