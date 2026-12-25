@@ -2,9 +2,12 @@
 use crate::bauen::Art::*;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Tod, Was};
-use crate::{Ort, Ware::*, Welt, abstand};
+use crate::{Ort, Ware::*, Welt, abstand, bauen, land::Land};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+
+/// So far from the click a guard still finds a dry spot to stand on.
+const UMWEG: i32 = 24;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Bande {
@@ -561,7 +564,7 @@ impl Welt {
             return true;
         }
         if let Some(z) = m.posten.or(halt.map(|h| h.0).filter(|_| self.alarm())) {
-            let ort = (0..14).map(|k| (m.id as f32 * 2.4 + k as f32 * 0.9, 1.4 + 0.5 * k as f32)).map(|(w, r)| [z[0] + r * w.sin(), z[1] + r * w.cos()]).find(|&o| self.lagerfrei(o)).unwrap_or(z);
+            let ort = (0..14).map(|k| (m.id as f32 * 2.4 + k as f32 * 0.9, 1.4 + 0.5 * k as f32)).map(|(w, r)| [z[0] + r * w.sin(), z[1] + r * w.cos()]).find(|&o| self.karte.frei(o) && self.lagerfrei(o)).unwrap_or(z);
             if abstand(m.ort, ort) > 1. {
                 p.push_back(if self.alarm() { Tun::Renn(ort) } else { Tun::Geh(ort) });
             }
@@ -791,6 +794,7 @@ impl Welt {
             self.zweite_welle(0.5);
         }
         if self.banden.is_empty() && !self.leute.iter().any(|m| m.gegner.is_some()) {
+            self.alarmposten.clear();
             return;
         }
         if (self.zeit * 10.).round() as u64 % 5 == 0 {
@@ -1059,7 +1063,35 @@ impl Welt {
             }
         }
     }
+    /// Where a guard can really stand when sent to this spot: there, or on the nearest ground people can walk to.
+    pub fn postenplatz(&self, ort: Ort) -> Result<Ort, bauen::Nein> {
+        let hin = self.karte.von_hier(self.bauten[0].tuer());
+        let nah = |weit: i32| {
+            let felder = (-weit..=weit).flat_map(|j| (-weit..=weit).map(move |i| [ort[0] + i as f32, ort[1] + j as f32]));
+            felder.filter_map(Land::feld).filter(|&f| hin[f]).map(Land::ort).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
+        };
+        // On arrival a few steps more or less do not matter, and a camp keeps its own spot.
+        match nah(2).filter(|&p| abstand(p, ort) < 2.4).map(|_| ort).or_else(|| nah(UMWEG)) {
+            Some(p) => Ok(p),
+            None if self.land.y(ort) < 0.4 => Err(bauen::Nein::Wasser),
+            None => Err(bauen::Nein::KeinWeg),
+        }
+    }
+    /// Orders from before anybody looked where they led.
+    pub(crate) fn posten_pruefen(&mut self) {
+        for i in 0..self.leute.len() {
+            let Some(o) = self.leute[i].posten else { continue };
+            let neu = self.postenplatz(o).ok();
+            if neu != Some(o) {
+                (self.leute[i].posten, self.leute[i].marsch) = (neu, neu.is_some());
+            }
+        }
+    }
     pub(crate) fn wache_senden(&mut self, ids: &[u32], ort: Option<Ort>) {
+        self.alarmposten.retain(|i| !ids.contains(i));
+        if ort.is_some() && self.alarm() {
+            self.alarmposten.extend(ids);
+        }
         for i in 0..self.leute.len() {
             if ids.contains(&self.leute[i].id) && self.ist_wache(&self.leute[i]) {
                 (self.leute[i].posten, self.leute[i].ziel, self.leute[i].marsch) = (ort, None, ort.is_some());

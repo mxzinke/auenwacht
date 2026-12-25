@@ -159,14 +159,14 @@ impl Welt {
         // The way up to it has to lie on this side of the wall, or one walks round the whole town for a place four steps away.
         let gerade = |x: f32| platz(x).into_iter().all(steht) && self.karte.sieht(platz(x)[0], platz(x)[1]);
         let mut offen: Vec<f32> = RAMPE.into_iter().filter(|&x| gerade(x)).collect();
-        // Squeezed in between houses and walls one comes along the front instead.
+        // With a house or a wall close in front there is no room to walk straight on. Then one comes along the front: a single place for all would hold up half the village.
         if offen.len() < 3 {
             offen = RAMPE.into_iter().filter(|&x| steht(platz(x)[1])).collect();
         }
         if offen.is_empty() {
             return;
         }
-        let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
+        let weit = |x: &f32| abstand(platz(*x)[if gerade(*x) { 0 } else { 1 }], m.ort);
         // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
         let tuer = b.tuer();
         let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));

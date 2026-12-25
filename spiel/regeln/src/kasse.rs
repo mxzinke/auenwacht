@@ -26,8 +26,11 @@ pub const POSTEN: usize = 7;
 impl Posten {
     pub const ALLE: [Posten; POSTEN] = [Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg];
 }
-/// Thalers a guard gets on each pay day, for the four days since the last.
+/// Thalers a guard gets on each pay day, for the four days since the last. In the first year guards and masons do it for half, among friends.
 pub const SOLD: i32 = 14;
+const FREUNDSCHAFT: u32 = 4 * JAHRESZEIT;
+/// Nobody remembers more than so many weeks that he is still owed: a debt that only grows is never paid.
+const GEDENKT: u8 = 1;
 /// Unpaid so often, one of them hangs up his spear. The time before is for talking.
 const LANGMUT: u8 = 2;
 /// Days until somebody trusts the lord with his services again.
@@ -103,12 +106,20 @@ impl Welt {
     }
     /// Thalers that go on the next pay day, whatever happens: guards, and castle with walls.
     pub fn sold_gesamt(&self) -> i32 {
-        self.dorf().filter(|m| self.im_sold(m)).map(|m| self.lohn_von(m)).sum()
+        let t = self.tag() + self.zahltag_in();
+        self.dorf().filter(|m| self.im_sold(m)).map(|m| self.lohn_von(m, t)).sum()
     }
     /// A bigger castle and a longer wall crumble in more places.
     pub fn unterhalt(&self) -> i32 {
+        self.unterhalt_am(self.tag() + self.zahltag_in())
+    }
+    fn unterhalt_am(&self, tag: u32) -> i32 {
         let mauer: i32 = self.bauten.iter().filter(|b| b.art.wehr() && b.fertig()).map(|b| 1 + b.stufe as i32).sum();
-        (1 + self.kasse.bruechig as i32).min(2) * (5 + 11 * self.bauten[0].stufe as i32 + mauer / 4)
+        (12 + 11 * self.bauten[0].stufe as i32 + mauer / 4) * self.lohn_am(tag) / SOLD
+    }
+    /// What a guard gets on that day.
+    fn lohn_am(&self, tag: u32) -> i32 {
+        if tag + 1 >= self.kasse.ab + FREUNDSCHAFT { SOLD } else { SOLD / 2 }
     }
     pub fn zahlt_sold(&self) -> bool {
         self.kasse.ab > 0
@@ -132,8 +143,8 @@ impl Welt {
         m.tot.is_none() && !m.fort && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
     }
     /// This week and what he has not got yet.
-    fn lohn_von(&self, m: &Mensch) -> i32 {
-        SOLD * (m.offen as i32 + 1)
+    fn lohn_von(&self, m: &Mensch, tag: u32) -> i32 {
+        self.lohn_am(tag) * (m.offen.min(GEDENKT) as i32 + 1)
     }
     /// Somebody has waited for his thalers in vain: nobody else takes up a spear for that.
     pub(crate) fn sold_offen(&self) -> bool {
@@ -164,9 +175,14 @@ impl Welt {
                 self.kasse.ab = (tag / JAHRESZEIT + 1) * JAHRESZEIT + 1;
                 self.kasse.maurer = tag + 1;
                 let ort = self.bauten[0].tuer();
-                self.melde(Was::Soldbeginn(SOLD), ort);
+                self.melde(Was::Soldbeginn(SOLD / 2), ort);
             }
             return;
+        }
+        // The year among friends is over, and that is said four days before.
+        if h == 9 && wachen && tag + 1 + JAHRESZEIT == self.kasse.ab + FREUNDSCHAFT {
+            let ort = self.bauten[0].tuer();
+            self.melde(Was::Soldbeginn(SOLD), ort);
         }
         if h == ZU && self.heute_zahltag() {
             // Whoever lay in bed or stood on the wall gets it brought there.
@@ -200,7 +216,7 @@ impl Welt {
             p.push_back(Tun::Geh(ort));
         }
         p.push_back(Tun::Schau(tor));
-        if self.taler >= self.lohn_von(m) {
+        if self.taler >= self.lohn_von(m, self.tag()) {
             p.extend([Tun::Tu(Haltung::Heben, 1.6, Wirkung::Sold), Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
         } else {
             p.extend([Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Sold), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts), Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts)]);
@@ -213,7 +229,7 @@ impl Welt {
             return;
         }
         m.sold = tag;
-        let n = self.lohn_von(m);
+        let n = self.lohn_von(m, self.tag());
         if self.taler >= n {
             self.bucht(Posten::Sold, -n);
             m.offen = 0;
@@ -239,8 +255,9 @@ impl Welt {
             self.kasse.geht = None;
             return;
         };
-        if self.taler >= SOLD * self.leute[i].offen as i32 {
-            self.bucht(Posten::Sold, -SOLD * self.leute[i].offen as i32);
+        let n = self.lohn_am(self.tag()) * self.leute[i].offen.min(GEDENKT + 1) as i32;
+        if self.taler >= n {
+            self.bucht(Posten::Sold, -n);
             self.leute[i].offen = 0;
             self.kasse.geht = None;
             return;
@@ -279,7 +296,7 @@ impl Welt {
             self.tisch_sekunde();
         }
         let tag = self.tag() + 1;
-        if self.kasse.maurer == tag || !self.heute_zahltag() || !(AUF..17.).contains(&self.stunde()) || self.alarm() || self.taler < self.unterhalt() {
+        if self.kasse.maurer == tag || !self.heute_zahltag() || !(AUF..17.).contains(&self.stunde()) || self.alarm() || self.taler < self.unterhalt_am(self.tag()) {
             return;
         }
         if self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Unterhalt)))) {
@@ -324,7 +341,7 @@ impl Welt {
             return;
         }
         self.kasse.maurer = tag;
-        let n = self.unterhalt();
+        let n = self.unterhalt_am(self.tag());
         if self.taler >= n {
             self.bucht(Posten::Burg, -n);
             self.kasse.bruechig = 0;

@@ -347,6 +347,8 @@ impl Aushang {
             }
             for (m, wort) in da.iter().rev() {
                 let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
+                // Many sales in one line show the coin, not the last ware.
+                let (ordner, name) = if wort.starts_with(texte::MARKT) { ("ware", "taler".to_string()) } else { (ordner, name) };
                 let mut z = w.zeile(8);
                 let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
                 z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 14, false));

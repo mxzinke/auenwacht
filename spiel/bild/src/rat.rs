@@ -384,7 +384,7 @@ fn mauer(welt: &Welt) -> Option<Rat> {
         return None;
     }
     if !welt.ring.zu {
-        return rat(heute(welt, &["Der Ring hat noch ein Loch. Ich bin gestern viermal durchgelaufen, nur zum Spaß.", "Vorne ein Tor mit drei Riegeln, hinten steht alles offen. Zieh den Ring zu!"]), ("bau", "palisade".into()), Wunsch::Modus(Modus::Zug));
+        return rat(heute(welt, &["Der Ring hat noch ein Loch. Ich bin gestern viermal durchgelaufen, nur zum Spaß.", "Vorne ein Tor mit drei Riegeln, hinten steht alles offen. Zieh den Ring zu!"]), ("bau", "palisade".into()), Wunsch::Luecke);
     }
     let (stufe, _, _) = welt.ausbau()?;
     let (was, soll, text) = if stufe == 1 {

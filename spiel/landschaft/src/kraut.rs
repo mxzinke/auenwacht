@@ -261,6 +261,11 @@ impl Kraut {
                     } else {
                         continue;
                     };
+                    // No boulder grows through a trunk or its stump.
+                    let platz = if art == HOLZ { 1.4 * k } else { 0.4 + 0.8 * k };
+                    if matches!(art, STEIN | FELS | BLOCK | HOLZ) && k > 0.3 && land.baeume.iter().any(|b| regeln::abstand(b.ort, p) < platz) {
+                        continue;
+                    }
                     if matches!(art, FELS | BLOCK) {
                         // Rubble and tufts gather around the big ones.
                         for i in 0..6 {

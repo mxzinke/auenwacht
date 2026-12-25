@@ -4,6 +4,8 @@ use regeln::welt::Was;
 use regeln::wunsch::Rang;
 use regeln::*;
 
+/// What it costs in the first year.
+const HALB: i32 = SOLD / 2;
 /// A town with stores and one manned tower.
 fn stadt(rang: Rang, taler: i32) -> Welt {
     let mut w = Welt::neu(7);
@@ -44,7 +46,7 @@ fn vor_dem_marktrecht_kostet_keiner_etwas() {
 fn erst_gesagt_dann_am_tisch_gezahlt() {
     let mut w = stadt(Rang::Marktflecken, 400);
     let v = bis(&mut w, 8, 12.);
-    assert!(v.iter().any(|x| matches!(x, Was::Soldbeginn(SOLD))), "{v:?}");
+    assert!(v.iter().any(|x| matches!(x, Was::Soldbeginn(HALB))), "{v:?}");
     assert!(w.zahltag_in() >= 4, "Zeit zum Verkaufen");
     let (erster, mut truhe, mut am_tisch) = (w.tag() + w.zahltag_in(), false, 0);
     bis(&mut w, erster, 10.);
@@ -60,7 +62,7 @@ fn erst_gesagt_dann_am_tisch_gezahlt() {
         am_tisch = am_tisch.max(w.leute.iter().filter(|m| m.sold == erster + 1 && abstand(m.ort, ort) < 5.).count());
     }
     assert!(truhe && am_tisch > 0, "Truhe {truhe}, am Tisch {am_tisch}");
-    assert_eq!(w.woche()[Posten::Sold as usize], -SOLD * n);
+    assert_eq!(w.woche()[Posten::Sold as usize], -HALB * n);
     assert!(w.woche()[Posten::Burg as usize] < 0);
     assert_eq!(w.taler, vorher + w.woche().iter().sum::<i32>(), "alles steht im Buch");
     bis(&mut w, erster, 21.8);
@@ -115,4 +117,36 @@ fn wer_noch_zahlt_ehe_er_geht_behaelt_ihn() {
     let v = bis(&mut w, erster + 5, 20.);
     assert!(!v.iter().any(|x| matches!(x, Was::Abgedankt(_))) && w.kasse.geht.is_none());
     assert_eq!(wachen(&w), n);
+}
+/// After a year the price among friends is over, and that is said before the next pay day.
+#[test]
+fn nach_einem_jahr_kostet_es_das_doppelte_aber_erst_nach_ansage() {
+    let mut w = stadt(Rang::Marktflecken, 3000);
+    bis(&mut w, 8, 12.);
+    let ab = w.tag() + w.zahltag_in();
+    bis(&mut w, ab + 11, 20.);
+    let burg = w.unterhalt();
+    assert_eq!(w.sold_gesamt(), HALB * wachen(&w));
+    let v = bis(&mut w, ab + 12, 20.);
+    assert_eq!(v.iter().filter(|x| matches!(x, Was::Soldbeginn(SOLD))).count(), 1, "{v:?}");
+    assert_eq!(w.woche()[Posten::Sold as usize], -HALB * wachen(&w));
+    assert!(w.zahltag_in() == 4 && w.sold_gesamt() == SOLD * wachen(&w) && w.unterhalt() >= 2 * burg);
+    let v = bis(&mut w, ab + 16, 20.);
+    assert!(!v.iter().any(|x| matches!(x, Was::Soldbeginn(_))));
+    assert_eq!(w.woche()[Posten::Sold as usize], -SOLD * wachen(&w));
+}
+/// Three empty pay days in a row: what is owed stays payable, and the castle does not get dearer by it.
+#[test]
+fn schulden_wachsen_nicht_ins_uferlose() {
+    let mut w = stadt(Rang::Marktflecken, 0);
+    bis(&mut w, 8, 12.);
+    let burg = w.unterhalt();
+    for t in 9..21 {
+        w.taler = 0;
+        bis(&mut w, t, 10.);
+    }
+    w.taler = 0;
+    bis(&mut w, 20, 20.);
+    assert!(w.kasse.bruechig > 2);
+    assert!(w.unterhalt() == burg && w.sold_gesamt() <= 2 * HALB * wachen(&w), "{} für {} Wachen, Burg {} statt {burg}", w.sold_gesamt(), wachen(&w), w.unterhalt());
 }

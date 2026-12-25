@@ -431,6 +431,9 @@ pub struct Welt {
     pub(crate) verschlafen: Vec<(u32, u32)>,
     #[serde(default)]
     pub(crate) nachtposten: Vec<u32>,
+    /// Guards the player has placed during this raid. They stay, whatever happens elsewhere.
+    #[serde(default)]
+    pub(crate) alarmposten: Vec<u32>,
     /// Purses that lie where robbers fell.
     #[serde(default)]
     pub beutel: Vec<crate::truppe::Beutel>,
@@ -774,6 +777,7 @@ impl Welt {
             schwung: None,
             verschlafen: vec![],
             nachtposten: vec![],
+            alarmposten: vec![],
             beutel: vec![],
             vorsorge: None,
             kampfart: Default::default(),
@@ -998,6 +1002,7 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_einfahrt();
+        w.posten_pruefen();
         if alt {
             if w.strassen_an_mauern() {
                 w.bruecken_neu();

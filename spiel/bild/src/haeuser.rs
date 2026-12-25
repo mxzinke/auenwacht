@@ -362,6 +362,15 @@ impl Haeuser {
     pub fn tueren(&mut self, offen: &std::collections::HashSet<u32>, dt: f32) {
         crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
     }
+    /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
+    pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
+        let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz);
+        welt.bauten.iter().filter(move |b| !offen(b.art) && b.fortschritt > 0.5).filter_map(|b| {
+            // Below the ridge a roof is half air, and the castle is half yard.
+            let voll = if b.art == Art::Burg { 0.4 } else { 0.8 };
+            self.alle.get(&b.id).map(|h| (h.lage, b.mass(), h.plan.bau.hoehe * voll))
+        })
+    }
     /// Height of the roof over a place, 0 where the sky is free.
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten

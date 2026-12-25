@@ -132,13 +132,18 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
         w.herren.gunst = [-3, -3, -3];
         w.fehden.stadt = 1;
         let mut briefe = vec![];
-        bis(&mut w, 32, 0., |w| {
+        while w.tag() < 32 {
+            w.schritt();
+            // Whoever leaves every question open has no quiet hour in which a letter could come.
+            if w.vorfall_offen().is_some() {
+                let _ = (0..3).any(|k| w.befehl(Befehl::Entscheide(k)).is_ok());
+            }
             if let Some(f) = w.fehde()
                 && briefe.last() != Some(&f.seit)
             {
                 briefe.push(f.seit);
             }
-        });
+        }
         assert_eq!(briefe.len(), soll, "{rang:?}: {briefe:?}");
         assert!(briefe.iter().all(|t| t % 16 < 8), "nicht im Schnee: {briefe:?}");
     }
