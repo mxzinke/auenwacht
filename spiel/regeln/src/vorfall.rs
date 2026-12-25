@@ -397,6 +397,10 @@ impl Welt {
         self.tag() < 8 && self.zeit - self.letzter_anlass > 95.
     }
     fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
+        // Nobody comes to children alone with a bet or a letter.
+        if self.nur_kinder_da() {
+            return vec![];
+        }
         let tag = self.tag();
         let h = self.stunde();
         // When the valley has had nothing for minutes, last night but one will do again.
@@ -1203,6 +1207,9 @@ impl Welt {
             return p;
         }
         if self.herrengast_plan(m, &mut p) {
+            return p;
+        }
+        if let Some(p) = self.beistand_plan(m) {
             return p;
         }
         let fort = |w: &Welt| VecDeque::from([Tun::Geh(w.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);

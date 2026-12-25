@@ -62,8 +62,25 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
         (a, _) => a.name(),
     }
 }
+/// "Uta, Till und Klaus", and beyond four only how many.
+pub fn und(namen: &[&str]) -> String {
+    match namen {
+        [] => String::new(),
+        [a] => a.to_string(),
+        [v @ .., z] => format!("{} und {z}", v.join(", ")),
+    }
+}
 /// Wendelin's last entry.
 pub fn ende(welt: &regeln::Welt) -> String {
+    let kinder: Vec<&str> = welt.geschichte.abgeholt.iter().map(|n| n.as_str()).collect();
+    if !kinder.is_empty() {
+        let (wer, wohnt) = match kinder.len() {
+            1 => (kinder[0].to_string(), "wohnt"),
+            2..=4 => (und(&kinder), "wohnen"),
+            n => (format!("Alle {n} Kinder"), "wohnen"),
+        };
+        return format!("{wer} {wohnt} jetzt bei der Muhme, gleich hinter dem Hügel. Ich hab sie bis zum Bach gebracht. Es gibt dort einen warmen Ofen, eine dicke Katze und jeden Abend Suppe. Um die Gräber hier kümmere ich mich. {} war ein gutes Dorf.", welt.ortsname());
+    }
     format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Das Essen, das Holz, der Winter: eins davon war zu spät dran. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
 }
 /// When the next family arrives, as short as a label.
@@ -672,7 +689,12 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 }
             ),
         ),
-        Was::Mangel(x) => schlecht("ware", &s(x.name()), format!("{} fehlt", x.name())),
+        Was::Mangel(Ware::Brennholz, n) => schlecht("grund", "eiszapfen", if *n == 1 { "In einem Haus ist der Ofen aus".into() } else { format!("In {n} Häusern ist der Ofen aus") }),
+        Was::Mangel(_, n) => schlecht("grund", "hunger", if *n == 1 { "In einem Haus blieb der Topf leer".into() } else { format!("In {n} Häusern blieb der Topf leer") }),
+        Was::Bleibt(n) => gut("grund", "dach", format!("Familie {n} packt wieder aus")),
+        Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster helfen beim Begraben".into()),
+        Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
+        Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),
         Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat eine Bitte")),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
@@ -731,6 +753,43 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Abgezogen(n) => gut("knopf", "wache", format!("{n} Räuber geben auf")),
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
+}
+/// The same from several houses stands on one slip.
+pub fn meldung_viele(was: &[&Was]) -> Option<String> {
+    let mut namen: Vec<&str> = vec![];
+    for w in was {
+        if let Was::Krank(n) | Was::Gesund(n) | Was::Koffer(n) | Was::Bleibt(n) | Was::Wegzug(n) | Was::Zuzug(n, _) | Was::Tot(n, _) = w
+            && !namen.contains(&n.as_str())
+        {
+            namen.push(n);
+        }
+    }
+    let n = namen.len();
+    if n < 2 {
+        return None;
+    }
+    let viele = n > 3;
+    let wer = |leute: &str| if viele { format!("{n} {leute}") } else { und(&namen) };
+    let gleich = was.iter().all(|w| matches!((w, was[0]), (Was::Tot(_, a), Was::Tot(_, b)) if a == b));
+    Some(match was[0] {
+        Was::Krank(_) => format!("{} sind krank", wer("Leute")),
+        Was::Gesund(_) => format!("{} sind wieder gesund", wer("Leute")),
+        Was::Koffer(_) => format!("{} packen", wer("Familien")),
+        Was::Bleibt(_) => format!("{} packen wieder aus", wer("Familien")),
+        Was::Wegzug(_) => format!("{} sind fort", wer("Familien")),
+        Was::Zuzug(..) => format!("{} ziehen ein", wer("Familien")),
+        Was::Tot(_, t) => format!(
+            "{} sind {}",
+            wer("Leute"),
+            match t {
+                Tod::Hunger if gleich => "verhungert",
+                Tod::Kaelte if gleich => "erfroren",
+                Tod::Kampf if gleich => "gefallen",
+                _ => "gestorben",
+            }
+        ),
+        _ => return None,
+    })
 }
 /// The slip that says somebody has a story.
 fn anlass(s: Sache, nr: u8, n: &str) -> String {
@@ -884,6 +943,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.contains("Bader") => &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."],
             n if n.contains("Humpel") => &["Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.", "Hier riecht es nach Frieden. Und nach Kohl.", "Ich hab das Tor gezählt. Eins."],
             n if n.contains("Blasius") => &["Ich hab geschwiegen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            n if n.starts_with("Muhme") => &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."],
+            n if n.starts_with("Bruder") => &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Es hat aufgehört zu schneien, als wir kamen. Oder gerade eben."],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],
             _ => &["Mein Pferd steht auf dem Hügel. Es wollte nicht mit rein.", "Drüben ist alles besser. Nur wohnen will da keiner.", "Ich bring nur die Nachrichten. Die schlechten sing ich.", "Mein Herr sagt, beeil dich. Darum steh ich hier so schnell herum."],
         });
@@ -900,6 +961,13 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         };
     }
     let h = welt.haushalt(m.haushalt);
+    // Somewhere the joking stops.
+    if m.wer == Wer::Kind && welt.muhme.is_some() {
+        return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab die Mütze auf. Die von Papa.", "Ist es weit?"]);
+    }
+    if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
+        return aus(&["Ist da jemand?", "Nur kurz die Augen zu.", "Mir ist gar nicht mehr kalt. Komisch.", "Klopft es? Ich hab gedacht, es klopft."]);
+    }
     if m.krank {
         return aus(&[
             "Lass mich. Ich sterbe. Oder ich nies nur.",

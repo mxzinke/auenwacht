@@ -1,5 +1,5 @@
 //! The stretcher comes out of a house, fetches the fallen and goes back where it came from.
-use crate::leute::{Bahre, Fuhre, Haltung, Mensch, Rolle, Tun, Wirkung, drehen};
+use crate::leute::{Bahre, Haltung, Mensch, Rolle, Tun, Wirkung, drehen};
 use crate::{Ort, SCHRITT, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;
@@ -12,6 +12,8 @@ const SEITE: f32 = 0.78;
 pub const UMBETTEN: f32 = 3.6;
 const HEBEN: f32 = 1.4;
 const TEMPO: f32 = 0.95;
+/// Seconds until those with work come as well: two hours of the village.
+const NOTFALLS: f32 = 90.;
 /// How high the cloth lies above the ground, down and up.
 pub const LIEGT: f32 = 0.06;
 pub const TRAEGT: f32 = 0.8;
@@ -102,7 +104,11 @@ fn bereit(m: &Mensch) -> bool {
 }
 impl Welt {
     fn traeger(&mut self, wer: u32, plan: Vec<Tun>, id: u32) {
-        if let Some(m) = self.leute.iter_mut().find(|m| m.id == wer) {
+        if let Some(i) = self.leute.iter().position(|m| m.id == wer) {
+            // What they were about to fetch or bring is free for others again.
+            let alt = std::mem::take(&mut self.leute[i].plan);
+            self.merke(&alt, -1);
+            let m = &mut self.leute[i];
             m.pfad.clear();
             m.plan = plan.into();
             m.plan.push_back(Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(id)));
@@ -208,32 +214,37 @@ impl Welt {
             .filter(|b| self.karte.frei(b.tuer()) && self.schlagbahn(b.tuer(), vor(b.tuer(), b.dreh, 2.)))
             .min_by(|a, b| abstand(a.tuer(), o).total_cmp(&abstand(b.tuer(), o)))
     }
-    /// Two free hands, the nearest first.
-    fn zwei_traeger(&self, o: Ort) -> Option<[u32; 2]> {
+    /// Two pairs of hands: the family first, then who is free, and when nobody comes for hours whoever has work.
+    fn zwei_traeger(&self, o: Ort, wen: Option<u32>) -> Option<[u32; 2]> {
+        let toter = wen.and_then(|id| self.wer(id));
+        // An empty stretcher in the grass has waited long enough.
+        let (familie, wartet) = toter.map_or((0, 2. * NOTFALLS), |m| (m.haushalt, m.tot.unwrap_or(0.)));
+        let wartet = if self.zeit < self.begraben { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
+        let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
         let mut v: Vec<_> = self
             .leute
             .iter()
-            .filter(|x| {
-                x.id != 0
-                    && x.rolle == Rolle::Dorf
-                    && x.tauglich()
-                    && x.arbeit.is_none()
-                    && x.hand.is_none()
-                    && x.traegt.is_none()
-                    && x.gegner.is_none()
-                    && x.fuhre == Fuhre::Hand
-                    && !x.eimer
-                    && !Self::oben(x)
-                    && !self.haushalt(x.haushalt).is_some_and(|h| h.koffer)
-                    && x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts) | Tun::Bis(..)))
+            .filter(|x| x.id != 0 && (x.rolle == Rolle::Dorf || self.beistand.contains(&x.id)) && x.tauglich() && Self::rufbar(x) && !x.schlaf)
+            .filter(|x| !x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..)))))
+            .filter_map(|x| {
+                let koffer = self.haushalt(x.haushalt).is_some_and(|h| h.koffer);
+                let ruht = x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts) | Tun::Bis(..)));
+                let gruppe = match () {
+                    _ if self.ist_wache(x) => (wartet > NOTFALLS && !self.alarm()).then_some(4),
+                    _ if x.arbeit.is_none() && ruht && !koffer => Some((x.haushalt != familie) as u8),
+                    _ if erzaehlt(x.id) => None,
+                    _ if x.haushalt == familie && x.rolle == Rolle::Dorf => Some(0),
+                    _ if koffer => (wartet > 3. * NOTFALLS).then_some(3),
+                    _ => (wartet > NOTFALLS).then_some(2),
+                }?;
+                Some((gruppe, abstand(x.ort, o), x.id))
             })
-            .map(|x| (abstand(x.ort, o), x.id))
             .collect();
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
-        if let [a, b, ..] = v[..] { Some([a.1, b.1]) } else { None }
+        v.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        if let [a, b, ..] = v[..] { Some([a.2, b.2]) } else { None }
     }
     /// Nobody has come for these yet, the nearest first.
-    fn liegt_da(&self, o: Ort) -> Option<u32> {
+    pub(crate) fn liegt_da(&self, o: Ort) -> Option<u32> {
         self.leute
             .iter()
             .filter(|m| m.tot.is_some_and(|t| t > 4.) && m.bahre.is_some() && !m.fort && !self.tragen.iter().any(|t| t.wen == Some(m.id)) && self.bedroht(m.ort, 12.).is_none())
@@ -285,7 +296,7 @@ impl Welt {
             if t.helfer.is_some() || self.bedroht(t.ort, 12.).is_some() {
                 continue;
             }
-            let Some(h) = self.zwei_traeger(t.ort) else { return };
+            let Some(h) = self.zwei_traeger(t.ort, t.wen.or_else(|| self.liegt_da(t.ort))) else { return };
             t.helfer = Some(h);
             self.trage_weiter(&mut t);
             self.tragen[i] = t;
@@ -297,7 +308,7 @@ impl Welt {
         let (wen, o) = (m.id, m.ort);
         let Some(b) = self.haus_nahe(o) else { return };
         let (haus, tuer, dreh) = (b.id, b.tuer(), b.dreh);
-        let Some(h) = self.zwei_traeger(tuer) else { return };
+        let Some(h) = self.zwei_traeger(tuer, Some(wen)) else { return };
         self.naechste += 1;
         let t = Trage {
             id: self.naechste,
