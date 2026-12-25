@@ -136,7 +136,7 @@ fn wer_gehen_kann_geht_vorher() {
 fn im_kreis_handeln_bringt_nichts() {
     let mut w = Welt::neu(3);
     let gaeste = [Gast::Kraemer, Gast::Salzfuhrmann, Gast::Tuchhaendlerin, Gast::Kornhaendler];
-    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false };
+    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false, umsatz: 0, auftrag: [0; WAREN] };
     w.haendler = gaeste.iter().enumerate().map(|(k, &g)| stand(9000 + k as u32, g)).collect();
     for tag in 0..16 {
         w.zeit = (tag as f64 + 0.5) * TAG as f64;

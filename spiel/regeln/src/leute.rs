@@ -1743,7 +1743,8 @@ impl Welt {
         baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
-        if self.vorfall_traegt(p) || self.auftrag_traegt(p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        // The dealers leave in the evening, the building site stays.
+        if self.vorfall_traegt(p) || self.auftrag_traegt(p) || self.markt_plan(Ware::last, p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -1863,6 +1864,16 @@ impl Welt {
     }
     fn ladung(&self, m: &Mensch, ochse: bool, p: &mut Plan) -> bool {
         let last = |w: Ware| if ochse { if matches!(w, Stamm | Stein | Korn) { 8 } else { 6 } } else { w.last() * 4 };
+        // On market day to the dealers and back with what was bought, before anything that can wait until tomorrow.
+        if self.markt_plan(last, p) {
+            return true;
+        }
+        let da = |d: &&crate::Ding| d.menge.saturating_sub(d.verplant);
+        if let Some(d) = self.dinge.iter().filter(|d| d.ware != Stamm && da(d) >= 2 * d.ware.last()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
+            && self.schaffe(m, Stelle::Ding(d.id), d.ort, d.ware, da(&d), Some(last(d.ware)), p)
+        {
+            return true;
+        }
         // Sites with a big gap, then the fullest workshop.
         for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss) {
             for &(w, _) in s.posten().iter() {

@@ -211,6 +211,9 @@ pub struct Welt {
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     pub bestellt: [u16; WAREN],
+    /// Thalers a visit each dealer is used to turn over with us, the last visit counting half.
+    #[serde(default)]
+    pub kundschaft: [f32; 4],
     #[serde(default)]
     pub taten: Vec<Tat>,
     /// Dealers of this market day and when each sets out.
@@ -518,6 +521,7 @@ impl Welt {
             taler: 10,
             kerben: [None; WAREN],
             bestellt: [0; WAREN],
+            kundschaft: [0.; 4],
             anreise: vec![],
             taten: vec![],
             offen: 1,

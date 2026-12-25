@@ -5,6 +5,7 @@ mod begegnen;
 mod dorf;
 mod eis;
 mod gefahr;
+mod handelsdorf;
 mod herren;
 mod logik;
 mod mauer;
