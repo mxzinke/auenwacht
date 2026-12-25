@@ -326,6 +326,9 @@ pub struct Mensch {
     /// Seconds in which nobody gets hold of them, because they have just torn themselves away.
     #[serde(default)]
     pub loest: f32,
+    /// On the way to where the lord has sent them: first there, then fight.
+    #[serde(default)]
+    pub marsch: bool,
     /// Afternoons at the straw man, and the day of the last one, counted from one.
     #[serde(default)]
     pub geuebt: u8,

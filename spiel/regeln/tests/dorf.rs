@@ -373,7 +373,7 @@ fn der_dieb_laesst_alles_fallen() {
                     m.plan.clear();
                     m.pfad.clear();
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
-                    schritte(&mut w, 1.5, false);
+                    schritte(&mut w, 3.5, false);
                     assert!(w.wer(id).unwrap().traegt.is_none() && w.taler > geld);
                     assert!(w.befehl(Befehl::Haltet(id)).is_err());
                 }

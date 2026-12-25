@@ -33,7 +33,7 @@ impl Welt {
                 let w = r as f32 * 2.4;
                 o = [p[0] + r as f32 * 0.45 * w.sin(), p[1] + r as f32 * 0.45 * w.cos()];
                 let s = self.land.steil(o);
-                if !self.land.nass(o) && s > 0.1 && s < 0.62 && self.land.gebiet(o) == self.land.gebiet(p) && abstand(o, BURG) > 24. {
+                if !self.land.nass(o) && s > 0.1 && s < 0.62 && self.land.gebiet(o) == self.land.gebiet(p) && abstand(o, BURG) > 24. && !self.land.am_bach(o, 9.) {
                     break;
                 }
             }

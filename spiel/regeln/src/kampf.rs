@@ -267,6 +267,13 @@ impl Welt {
         if self.auf_ihn(m, p) {
             return true;
         }
+        if let (true, Some(z)) = (m.marsch && self.alarm(), m.posten) {
+            if abstand(m.ort, z) > 2.5 {
+                p.push_back(Tun::Renn(z));
+                return true;
+            }
+            m.marsch = false;
+        }
         let turm = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Wachturm);
         let hier = turm.map_or(m.ort, |t| t.ort);
         let turm = turm.unwrap_or(&self.bauten[0]);
@@ -795,7 +802,7 @@ impl Welt {
     pub(crate) fn wache_senden(&mut self, ids: &[u32], ort: Option<Ort>) {
         for i in 0..self.leute.len() {
             if ids.contains(&self.leute[i].id) && self.ist_wache(&self.leute[i]) {
-                (self.leute[i].posten, self.leute[i].ziel) = (ort, None);
+                (self.leute[i].posten, self.leute[i].ziel, self.leute[i].marsch) = (ort, None, ort.is_some());
                 // An order counts now, not after the fight.
                 if ort.is_some() {
                     self.loesen(i);
