@@ -1,5 +1,5 @@
 //! A feast is something to look at: who comes, what stands there, and when everybody is home again.
-use regeln::fest::Anlass;
+use regeln::fest::{Anlass, Festding};
 use regeln::leute::{Tun, Wirkung};
 use regeln::vorfall::Sache;
 use regeln::{welt::Was, *};
@@ -166,13 +166,14 @@ fn nach_dem_fest_raeumt_jemand_auf() {
 }
 
 /// Stage, tree and chains stand because somebody carried and hammered: every step of it has hands beside it.
-fn aufbau(w: &mut Welt, wo: &str, erwartet: f32) {
+fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
+    w.zeit += (tag as f32 * TAG) as f64;
     while !(9. ..9.1).contains(&w.stunde()) {
         w.schritt();
     }
     w.feste(Anlass::Wein);
     let stand = |w: &Welt| w.feier.iter().flat_map(|f| &f.dinge).map(|a| (a.ort, a.stand, a.geholt)).collect::<Vec<_>>();
-    let (mut vorher, mut geist, mut traegt, mut oben, mut hebt, mut um_fuenf, mut beginn, mut buehne) = (stand(w), 0, 0, 0, 0, 0f32, 0., false);
+    let (mut baum, mut vorher, mut geist, mut traegt, mut oben, mut hebt, mut um_fuenf, mut beginn, mut buehne) = (false, stand(w), 0, 0, 0, 0, 0f32, 0., false);
     let mut ganz = 0f32;
     let mut leer = None;
     for i in 0..(30. / 24. * TAG / SCHRITT) as usize {
@@ -183,6 +184,7 @@ fn aufbau(w: &mut Welt, wo: &str, erwartet: f32) {
                 geist += 1;
             }
         }
+        baum |= w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Maibaum && a.fertig());
         traegt = traegt.max(w.leute.iter().filter(|m| m.festlast.is_some()).count());
         oben += w.leute.iter().any(|m| m.hoch >= 1. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..))))) as u32;
         hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
@@ -204,6 +206,7 @@ fn aufbau(w: &mut Welt, wo: &str, erwartet: f32) {
     assert!(geist == 0, "{wo}: {geist} Mal ohne Hand");
     assert!((16.95..17.2).contains(&beginn), "{wo}: Beginn um {beginn}");
     assert!(um_fuenf >= erwartet && ganz > 0.99, "{wo}: um fünf {um_fuenf}, höchstens {ganz}");
+    assert!(baum == (tag == 2) && (hebt >= 2) == baum, "{wo}: Baum {baum}, {hebt} heben");
     assert!(traegt > 0 && leer.is_some(), "{wo}: {leer:?}");
     assert!(w.leute.iter().all(|m| m.festlast.is_none() && (m.hoch <= 0. || w.ist_wache(m))), "{wo}: noch etwas in der Hand");
     w.bilanz().unwrap();
@@ -216,7 +219,7 @@ fn das_fest_bauen_die_leute_auf_dem_markt() {
                 let mut w = Welt::neu(saat);
                 w.ohne_vorfaelle = true;
                 w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
-                aufbau(&mut w, &format!("Markt {saat}"), 0.85);
+                aufbau(&mut w, [2, 5, 9][saat as usize - 1], &format!("Markt {saat}"), 0.85);
             });
         }
     });
@@ -228,8 +231,36 @@ fn das_fest_bauen_die_leute_auf_der_wiese() {
             s.spawn(move || {
                 let mut w = Welt::neu(saat);
                 w.ohne_vorfaelle = true;
-                aufbau(&mut w, &format!("Wiese {saat}"), 0.9);
+                aufbau(&mut w, [14, 2, 5][saat as usize - 1], &format!("Wiese {saat}"), 0.9);
             });
         }
     });
+}
+
+/// Whatever it is held for: what stands there follows from the day, on the meadow and on the square.
+#[test]
+fn der_maibaum_steht_nur_im_mai() {
+    use Anlass::*;
+    let anlaesse = [Rang, Wein, Markt, Spielmann, Hochzeit, Sieg, Kirchweih, Friede, Grundstein, Kirchweihe, Reichstag];
+    let mut wiese = Welt::neu(2);
+    wiese.ohne_vorfaelle = true;
+    let mut markt = wiese.clone();
+    markt.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    for (wo, welt) in [("Wiese", &wiese), ("Markt", &markt)] {
+        for tag in 0..32 {
+            let mut w = welt.clone();
+            tag_und(&mut w, tag, 17.5);
+            let anlass = anlaesse[tag as usize % anlaesse.len()];
+            w.feste(anlass);
+            let f = w.feiert().unwrap();
+            let baum = f.dinge.iter().any(|a| a.was == Festding::Maibaum);
+            assert_eq!(baum, (2..=3).contains(&(tag % 16)), "{wo}, Tag {}, {anlass:?}", tag + 1);
+            assert_eq!(f.zeit, Some(festzeit::festzeit(tag)));
+            // It keeps what it has over midnight and over the end of the season.
+            let dinge = f.dinge.len();
+            w.zeit += TAG as f64;
+            w.schritt();
+            assert!(w.feier.as_ref().is_some_and(|f| f.zeit == Some(festzeit::festzeit(tag)) && f.dinge.len() == dinge), "{wo}, Tag {}", tag + 1);
+        }
+    }
 }

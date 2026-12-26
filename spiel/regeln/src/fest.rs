@@ -1,5 +1,6 @@
 //! A feast is an evening on one spot: planned, built up, a toast or a wedding in the middle, then everybody goes home.
 use crate::bauen::Art::*;
+use crate::festzeit::{Festzeit, festzeit};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::vorfall::Sache;
 use crate::welt::Was;
@@ -58,6 +59,9 @@ pub struct Aufbau {
 pub struct Feier {
     pub id: u32,
     pub anlass: Anlass,
+    /// Follows from the day it begins, and stays until the last pole is down.
+    #[serde(default)]
+    pub zeit: Option<Festzeit>,
     /// The middle, where the couple stands and the toast is given.
     pub ort: Ort,
     pub ab: f64,
@@ -130,8 +134,10 @@ impl Welt {
         self.naechste += 1;
         let ort = rest.as_ref().map_or_else(|| self.festmitte(), |f| f.ort);
         let bis = self.schluss(ab);
+        // What stands there already is not carried away for one evening.
+        let zeit = rest.as_ref().map_or(Some(festzeit((ab / TAG as f64) as u32)), |f| f.zeit);
         let (dinge, musik) = rest.map_or((vec![], ort), |f| (f.dinge, f.musik));
-        self.feier = Some(Feier { id: self.naechste, anlass, ort, ab, bis, dinge, musik, paar, ware, gebracht: 0, laeuft: false, hoch: None, raeumt: false, trupp: vec![], lager: vec![] });
+        self.feier = Some(Feier { id: self.naechste, anlass, zeit, ort, ab, bis, dinge, musik, paar, ware, gebracht: 0, laeuft: false, hoch: None, raeumt: false, trupp: vec![], lager: vec![] });
         if wann <= 0. {
             self.fest_beginnt();
         }
@@ -160,8 +166,8 @@ impl Welt {
         self.feier.as_ref().map_or_else(|| self.festmitte(), |f| f.ort)
     }
     /// Fire, barrels and flags round the middle, each where it leaves room for the dancers.
-    fn festplan(&self, o: Ort) -> (Vec<Aufbau>, Ort) {
-        if let Some(v) = self.marktbau() {
+    fn festplan(&self, o: Ort, zeit: Festzeit) -> (Vec<Aufbau>, Ort) {
+        if let Some(v) = self.marktbau(zeit) {
             return (v, o);
         }
         let mut v: Vec<Aufbau> = vec![];
@@ -188,7 +194,7 @@ impl Welt {
                 }
             }
         }
-        if self.jahreszeit() < 2 {
+        if zeit.mitte() == Some(Festding::Maibaum) {
             wohin(&mut v, Festding::Maibaum, 1.9, 6., 1.2);
         }
         wohin(&mut v, Festding::Tisch, 1.2, 5.2, 0.9);
@@ -207,9 +213,11 @@ impl Welt {
             return;
         }
         let ort = self.festmitte();
-        let (dinge, musik) = self.festplan(ort);
+        // An alarm may have put it off into another season.
+        let zeit = festzeit((self.zeit.max(self.feier.as_ref().map_or(0., |f| f.ab)) / TAG as f64) as u32);
+        let (dinge, musik) = self.festplan(ort, zeit);
         if let Some(f) = &mut self.feier {
-            (f.ort, f.dinge, f.musik) = (ort, dinge, musik);
+            (f.ort, f.dinge, f.musik, f.zeit) = (ort, dinge, musik, Some(zeit));
         }
     }
     fn fest_beginnt(&mut self) {

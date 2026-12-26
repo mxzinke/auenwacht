@@ -2,6 +2,7 @@
 //! ladder, and raise the tree together. Afterwards everything goes back the same way. What stands there is `stand`.
 use crate::bauen::{Art::*, Bau};
 use crate::fest::{Aufbau, Feier, Festding};
+use crate::festzeit::{Festzeit, festzeit};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Ort, TAG, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -171,12 +172,13 @@ impl Welt {
     pub(crate) fn vorlauf(&self) -> f64 {
         (VORLAUF[self.buehnenplatz().is_some() as usize] / 24. * TAG) as f64
     }
-    /// Stage, tree, chains and barrels on a market square.
-    pub(crate) fn marktbau(&self) -> Option<Vec<Aufbau>> {
+    /// Stage, chains and barrels on a market square, and whatever belongs to the season.
+    pub(crate) fn marktbau(&self, zeit: Festzeit) -> Option<Vec<Aufbau>> {
         let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
         let (o, w) = self.buehnenplatz()?;
         let baum = m.neben_buehne(self.land.strasse(), 0.56, 7.2);
-        let mut v = vec![Aufbau::neu(Festding::Buehne, o, w), Aufbau::neu(Festding::Maibaum, baum, self.baumlage(baum, o))];
+        let mut v = vec![Aufbau::neu(Festding::Buehne, o, w)];
+        v.extend(zeit.mitte().map(|was| Aufbau::neu(was, baum, if was == Festding::Maibaum { self.baumlage(baum, o) } else { w })));
         for (p, d) in [([0., 8.4], 0.), ([8.4, 0.], FRAC_PI_2), ([-8.4, 0.], FRAC_PI_2)] {
             v.push(Aufbau::neu(Festding::Kette, m.welt(p), m.dreh + d));
         }
@@ -273,7 +275,7 @@ impl Welt {
     /// Things from saves of an earlier day, the stage once nobody is in the way of it, and the end of it all.
     pub(crate) fn festbau_sekunde(&mut self) {
         let buehne = self.buehne.is_some();
-        let neu = if self.feier.as_ref().is_some_and(|f| f.laeuft && f.dinge.is_empty()) { self.marktbau() } else { None };
+        let neu = if self.feier.as_ref().is_some_and(|f| f.laeuft && f.dinge.is_empty()) { self.marktbau(festzeit(self.tag())) } else { None };
         let Some(f) = &mut self.feier else { return };
         if let Some(neu) = neu {
             f.dinge = neu;
