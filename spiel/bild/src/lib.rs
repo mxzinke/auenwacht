@@ -851,7 +851,7 @@ impl INode3D for Spiel {
         heil::teil("Höfe", || {
             let regen = t.natur.wetter().regen;
             t.eisloecher.zeige(&self.welt);
-            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, dt);
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

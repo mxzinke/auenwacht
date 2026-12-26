@@ -158,6 +158,8 @@ fn zier(z: Zeug) -> Zier {
         Zeug::Strohmann => Zier::Strohmann,
         Zeug::Tenne => Zier::Tenne,
         Zeug::Misthaufen => Zier::Misthaufen,
+        // Drawn as a trace, see below.
+        Zeug::Hackklotz => Zier::Kiste,
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
@@ -183,7 +185,7 @@ fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau, um: Umstand) -> u6
     let mut h = std::hash::DefaultHasher::new();
     v.iter().for_each(|s| s.0.hash(&mut h));
     if b.art == Art::Wohnhaus {
-        (scheite(b), um.waesche).hash(&mut h);
+        (scheite(b), b.waesche).hash(&mut h);
     }
     h.finish()
 }
@@ -222,9 +224,9 @@ impl Hoefe {
         crate::formen::eine_mitte(&mut v);
         v
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, regen: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, dt: f32) {
         let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
-        let um = Umstand::neu(welt, regen);
+        let um = Umstand::neu(welt);
         let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
         if stand != self.stand {
             self.stand = stand;
@@ -416,7 +418,8 @@ impl Hoefe {
                         haeuser.gestapelt.insert(b.id);
                         Some(Spur::Holz(scheite(b)))
                     }
-                    Zeug::Waescheleine if !um.waesche => Some(Spur::Leine),
+                    Zeug::Waescheleine if !b.waesche => Some(Spur::Leine),
+                    Zeug::Hackklotz => Some(Spur::Klotz),
                     _ => None,
                 };
                 let bau = match ersatz {

@@ -349,9 +349,13 @@ impl Welt {
                 self.anreise = self.gaeste(self.tag()).into_iter().map(|g| (g, self.zeit)).collect();
             }
         }
-        if h == 7 && self.markttag() || h == 18 {
+        if h == 7 || h == 18 {
             let vorher = self.griffe();
-            if h == 18 { self.staende.retain(|s| s.da) } else { self.staende_vergeben() }
+            match h {
+                18 => self.staende.retain(|s| s.da),
+                _ if self.markttag() => self.staende_vergeben(),
+                _ => self.buden_vergeben(),
+            }
             self.umlenken(vorher);
         }
         if h == 10 && self.jahrmarkt() && self.haendler.len() > 1 {
@@ -388,16 +392,26 @@ impl Welt {
     }
     /// What we have plenty of is sold by our own people.
     fn staende_vergeben(&mut self) {
+        self.staende_fuer(1 + (self.rang as usize).saturating_sub(1).min(3) + self.jahrmarkt() as usize, 6);
+    }
+    /// On the days between two markets one stall stays by the well, from a hundred people on two, as long as there is plenty
+    /// of something and somebody without a trade to stand behind it.
+    fn buden_vergeben(&mut self) {
+        let frei = self.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+        let n = (1 + (self.einwohner() >= 100) as usize).min(frei / 5);
+        self.staende_fuer(n, 4 + self.haushalte.len() as u32 / 2);
+    }
+    /// The best `n` goods of which there are at least so many.
+    fn staende_fuer(&mut self, n: usize, genug: u32) {
         self.staende.clear();
         let Some(b) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()) else { return };
         // Plenty is good, a short way and light loads are better.
         let mut gut: Vec<(i32, Ware)> = [Fisch, Brot, Kohl, Bier, Tuch, Werkzeug, Salzfisch]
             .into_iter()
-            .filter(|&w| self.bestand(w) >= 6)
+            .filter(|&w| self.bestand(w) >= genug)
             .filter_map(|w| self.quelle(b.ort, w, 1, Some(b.id)).map(|q| (self.bestand(w).min(24) as i32 + 4 * w.last() as i32 - (0.6 * crate::abstand(q.1, b.ort)) as i32, w)))
             .collect();
         gut.sort_by_key(|x| std::cmp::Reverse(x.0));
-        let n = 1 + (self.rang as usize).saturating_sub(1).min(3) + self.jahrmarkt() as usize;
         // Something to eat at the first two stalls, or the baskets stay empty.
         gut.sort_by_key(|x| !x.1.essbar());
         let satt = gut.len().min(2);

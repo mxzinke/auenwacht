@@ -26,6 +26,8 @@ pub enum Zeug {
     /// The threshing floor, with the sheaves along its back, and the dung heap.
     Tenne,
     Misthaufen,
+    /// Beside the rack of a home, for kindling.
+    Hackklotz,
 }
 use Zeug::*;
 impl Zeug {
@@ -49,6 +51,7 @@ impl Zeug {
             Strohmann => [0.7, 0.6],
             Tenne => [4.6, 3.8],
             Misthaufen => [2., 1.8],
+            Hackklotz => [0.6, 0.6],
         }
     }
 }
@@ -75,6 +78,12 @@ impl Bau {
     pub fn reihe(&self) -> f32 {
         let (t, (s, c)) = (self.tuer(), self.dreh.sin_cos());
         if self.wehr.is_none() && (t[0] - self.ort[0]) * c - (t[1] - self.ort[1]) * s > 0.5 { -1. } else { 1. }
+    }
+}
+impl Bau {
+    /// Two homes in three have a bench under the window.
+    pub fn hausbank(&self) -> bool {
+        self.art == Wohnhaus && (self.saat / 11 + self.id as u64) % 3 != 2
     }
 }
 impl crate::Art {
@@ -254,6 +263,10 @@ impl Welt {
                 if b.id % 5 == 1 {
                     her(Hundehuette, l * (w + 0.9), t - 0.9, l * QUER);
                 }
+                if b.hausbank() {
+                    her(Bank, 0.5 * b.reihe(), t + 0.36, 0.);
+                }
+                her(Hackklotz, l * (w + 0.5), 1.15, l * QUER);
                 if nr % 3 == 0 {
                     her(Fass, l * (w + 0.5), t - 0.4 - (b.id % 5 == 1) as u8 as f32 * 1.8, 0.);
                 }
@@ -426,7 +439,7 @@ impl Welt {
             self.baenke = Some(
                 self.bauten
                     .iter()
-                    .filter(|b| matches!(b.art, Burg | Taverne | Gaestehaus | Handwerkerhaus | Berghuette | Uferhaus))
+                    .filter(|b| matches!(b.art, Burg | Taverne | Gaestehaus | Handwerkerhaus | Berghuette | Uferhaus | Wohnhaus))
                     .flat_map(|b| {
                         // The outer benches at the tables of the tavern belong to its walls.
                         let tische = [-3.13, 3.13].map(|x| Stueck { was: Bank, ort: b.welt([x, 7.72]), dreh: b.dreh + std::f32::consts::PI });

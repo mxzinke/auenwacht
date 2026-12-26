@@ -32,8 +32,8 @@ pub enum Spur {
     Muehlstein,
     Pflug,
     Salzkorb,
-    /// The bench under the window. Its legs reach deep, for the ground slopes.
-    Hausbank,
+    /// The block by the rack of a home, the axe is in somebody's hands or indoors.
+    Klotz,
     /// The butt under the eaves: 0 bare wood, 1 painted blue, 2 weathered.
     Regentonne(u8),
     Leiter,
@@ -294,13 +294,12 @@ fn baue(w: &mut Werk, was: Spur) {
                 }
             }
         }
-        Hausbank => {
-            for r in [-1., 1.] {
-                w.block(0.6, Balken, EICHE, V(r * 0.5, 0.02, 0.), V(0.11, 0.8, 0.34));
-                w.brett(0.65, EICHE, V(r * 0.5, 0.42, -0.14), V(r * 0.5, 0.96, -0.23), 0.08);
+        Klotz => {
+            w.rund(0.4, Balken, EICHE, V(0., -0.12, 0.), Y * 0.42, 0.25);
+            for _ in 0..if w.nah { 20 } else { 0 } {
+                let p = V(los.zw(-0.6, 0.6), 0.01, los.zw(-0.45, 0.6));
+                w.kasten(0.9, Balken, HOLZ * los.zw(1., 1.7), p, X * los.zw(0.02, 0.05), Y * 0.008, Z * los.zw(0.012, 0.03));
             }
-            w.block(0.8, Brett, HOLZ * 1.1, V(0., 0.45, 0.02), V(1.36, 0.07, 0.4));
-            w.kasten(0.9, Brett, HOLZ * 0.95, V(0., 0.82, -0.18), X * 0.68, V(0., 0.13, -0.022), Z * 0.025);
         }
         Trauerflor => {
             let schwarz = V(0.05, 0.05, 0.06);
@@ -608,7 +607,7 @@ mod tests {
     fn klein_und_ganz() {
         for s in [
             Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Kraeuter, Zwiebeln, Besen, Schneeschippe, Spielzeug, Vernagelt, Scherben, Holz(0), Holz(6),
-            Leine, Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Hausbank,
+            Leine, Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Klotz,
             Regentonne(0), Regentonne(1), Leiter, Kisten, Koerbe, Zuber, Schubkarre, Stockrosen(0, 0), Stockrosen(1, 1), Stockrosen(2, 2),
         ] {
             let b = spur(s, 3);
