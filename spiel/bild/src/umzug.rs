@@ -7,14 +7,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use vorhang::Vorhang;
 
-/// What a picture may spend on the village behind the curtain, in milliseconds.
+/// What a picture may spend on the village behind the curtain, in milliseconds. While the opening runs it stays below a sixtieth.
 const HAPPEN: f64 = 26.;
+const HAPPEN_AUFTRITT: f64 = 11.;
 /// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
 const GROSSER_HAPPEN: f64 = 60.;
 /// Two pictures in a row slower than this: nothing moves smoothly here any more, and with small bites the village would take minutes. Then it gets half as much as a picture takes, up to that.
 const ZAEH: (f64, f64) = (200., 250.);
-fn happen(bild: f64, davor: f64) -> f64 {
-    (bild * 0.5).clamp(HAPPEN, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN })
+fn happen(bild: f64, davor: f64, mindestens: f64) -> f64 {
+    (bild * 0.5).clamp(mindestens, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN.min(mindestens * 2.4) })
 }
 /// How much of the way the cart has gone when everything stands, but this machine has yet to learn how to draw it.
 const BAUEN: f32 = 0.55;
@@ -158,17 +159,30 @@ impl Spiel {
             self.buehne();
             return danach(self);
         }
-        self.vorhang_zu();
+        self.vorhang_zu(false);
         let u = self.baustelle(self.welt.clone(), None, true);
         self.umzug = Some(Umzug { danach: Some(Box::new(danach)), ..u });
     }
     /// The town behind the title, right after the start: its picture first.
     pub(crate) fn titelstadt(&mut self) {
         self.haenge(Vorhang::titel());
+        self.oeffne();
         let text = FileAccess::get_file_as_bytes("res://titel.json").to_vec();
         let kommt = std::thread::spawn(move || std::str::from_utf8(&text).map_err(|e| e.to_string()).and_then(|t| Welt::laden(t)));
         self.schaustadt = true;
         self.umzug = Some(self.baustelle(self.welt.clone(), Some(kommt), true));
+    }
+    /// The opening, once after the start. Later only the board comes down again.
+    fn oeffne(&mut self) {
+        if self.auftritt.is_none() {
+            let war_da = einstellung("spiel", "starts").unwrap_or(0.);
+            merke("spiel", "starts", war_da + 1.);
+            let kurz = war_da > 0.5 && !std::env::args().any(|a| a == "--auftritt-lang") || std::env::args().any(|a| a == "--auftritt-kurz");
+            let mut a = auftritt::Auftritt::neu(kurz, war_da as usize);
+            self.base_mut().add_child(&a.schicht());
+            a.los();
+            self.auftritt = Some(a);
+        }
     }
     /// Nothing came of the wish: back to what was there before.
     pub(crate) fn doch_nicht(&mut self) {
@@ -188,9 +202,9 @@ impl Spiel {
         v.stelle();
         self.vorhang = Some(v);
     }
-    pub(crate) fn vorhang_zu(&mut self) {
+    pub(crate) fn vorhang_zu(&mut self, buch: bool) {
         if self.vorhang.as_ref().is_none_or(|v| v.titel || !v.zu()) {
-            let mut v = Vorhang::karte();
+            let mut v = Vorhang::karte(buch);
             if self.kalt {
                 v.erstes_mal();
             }
@@ -208,8 +222,8 @@ impl Spiel {
         self.bildzahl = 0;
         #[cfg(werkzeug)]
         haeuser::vergiss();
-        let schicht = self.vorhang.as_ref().map(|v| v.schicht());
-        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| schicht.as_ref() != Some(k) && !k.is_queued_for_deletion()).map(Weg).collect();
+        let bleibt = [self.vorhang.as_ref().map(|v| v.schicht()), self.auftritt.as_ref().map(|a| a.schicht())];
+        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| !bleibt.iter().flatten().any(|b| b == k) && !k.is_queued_for_deletion()).map(Weg).collect();
         for k in &kinder {
             self.base_mut().remove_child(&k.0);
         }
@@ -226,7 +240,8 @@ impl Spiel {
             // At once, not at the end of the frame: two villages at a time are more than the card has room for, and the second one lost its well.
             lade("Altes abbauen", || {
                 drop(alt);
-                kinder.into_iter().for_each(|k| raeume(k, 3));
+                // A curtain that was let go in the same picture is gone by now.
+                kinder.into_iter().filter(|k| k.0.is_instance_valid()).for_each(|k| raeume(k, 3));
             });
             let mut beiwagen = sanft.then(|| Beiwagen::neu(&mut b));
             if kommt.is_some() {
@@ -355,9 +370,10 @@ impl Spiel {
             return false;
         }
         self.uhr += dt;
+        let mindestens = if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) { HAPPEN_AUFTRITT } else { HAPPEN };
         let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| {
             let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
-            let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild)));
+            let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild), mindestens));
             u.zuletzt = std::time::Instant::now();
             fertig
         }));
@@ -453,7 +469,14 @@ impl Spiel {
             return;
         }
         let Some(mut v) = self.vorhang.take() else { return };
+        let h = self.welt.stunde();
+        v.tag = ((h - 5.) / 2.).min((21. - h) / 2.).clamp(0., 1.);
         let (zu, ruht) = (v.zu(), self.laderuhe());
+        if v.titel && zu && self.auftritt.as_ref().is_some_and(|a| !a.hell()) {
+            v.weiter(1., dt);
+            self.vorhang = Some(v);
+            return;
+        }
         if v.hebe(ruht, dt) {
             if zu && !v.zu() {
                 profil::lademarke("VORHANG AUF");
