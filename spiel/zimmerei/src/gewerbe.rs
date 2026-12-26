@@ -69,6 +69,34 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     }
                 });
             }
+            // On the left rack a new cart: bed and shafts are done, one wheel still lacks its rim.
+            let o = V(-1.374, 0.65, -0.62);
+            for z in [-1.55, 0.15] {
+                w.block(0.949, Balken, EICHE, V(o.0, 0.61, z), V(1.6, 0.08, 0.1));
+            }
+            // Boards across the right one, so that things can be put down there.
+            for i in 0..12 {
+                let c = HOLZ * [0.9, 1.06, 0.97, 0.84][i % 4];
+                w.block(0.949, Brett, c, V(1.374 + [0., 0.03, -0.02][i % 3], 0.588, -2.2 + 0.295 * i as f32), V(1.62, 0.036, 0.27));
+            }
+            for r in [-1., 1.] {
+                w.balken(0.95, Balken, EICHE, o + V(r * 0.36, 0.05, -1.35), o + V(r * 0.36, 0.05, 1.15), 0.075, 0.085);
+                w.block(0.953, Brett, HOLZ * 1.05, o + V(r * 0.45, 0.27, -0.45), V(0.045, 0.26, 1.25));
+            }
+            for (i, z) in [-0.98, -0.77, -0.56, -0.35, -0.14, 0.07].into_iter().enumerate() {
+                w.block(0.951, Brett, HOLZ * [1., 0.88, 1.08][i % 3], o + V(0., 0.115, z), V(0.86, 0.035, 0.2));
+            }
+            w.block(0.953, Brett, HOLZ, o + V(0., 0.27, -1.09), V(0.9, 0.26, 0.045));
+            if w.nah {
+                let nabe = o + V(0.02, 0.17, 0.72);
+                w.kranz(0.954, Balken, EICHE, nabe, &[(0.1, -0.09), (0.115, 0.), (0.1, 0.1), (0., 0.1)], 10);
+                for j in 0..8 {
+                    let d = kreis(j as f32 * TAU / 8. + 0.2);
+                    w.brett(0.955, HOLZ * 1.1, nabe + d * 0.09, nabe + d * 0.45, 0.042);
+                }
+                // Shavings where it was planed.
+                platz::wehe(w, V(0., 0.013, 0.2), 0.55, 0.85, 0.02, V(2., 1.35, 0.72), &platz::Boden::von(art));
+            }
             // The wheelwright's old masterpiece hangs in the gable.
             wagenrad(w, V(0., 4.02, 2.98), 0.62, 0.95);
             bau.platz("karren", V(0., 0., 1.886), 0.);
