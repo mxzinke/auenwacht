@@ -266,6 +266,10 @@ pub fn moment(w: &regeln::welt::Was) -> Option<&'static str> {
 pub fn bestellt_wird(w: Ware, n: u16, preis: i32) -> String {
     format!("{n} {} bestellen, rund {preis} Taler. Bezahlt wird, wenn der Wagen da ist.", w.name())
 }
+/// The neighbours' wagon, paid already.
+pub fn fuhre_kommt(w: Ware, n: u16, tage: u32) -> String {
+    format!("{n} {}, bezahlt. Der Wagen kommt {} über die Straße.", w.name(), in_tagen(tage))
+}
 pub fn bestellt(w: Ware, n: u16, tage: u32) -> String {
     format!("{n} {} bestellt, kommt {}", w.name(), in_tagen(tage))
 }
@@ -997,6 +1001,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Kirche(a) => gut("bau", "stadtkirche", kirchenteil(*a).1.into()),
         Was::Pilger(t) => gut("bau", "stadtkirche", format!("Pilger waren da. +{t} Taler im Kasten")),
         Was::Reichstag => gut("rang", "reichsstadt", "Reichstag! Erst wird geredet, dann gefeiert. Ich komm zu dann.".into()),
+        Was::Fuhre(x, n, false) => gut("knopf", "karre", format!("Der Wagen vom Nachbarn ist im Tal: {n} {}", x.name())),
+        Was::Fuhre(x, n, true) => gut("ware", &s(x.name()), format!("{n} {} abgeladen. Der Fuhrmann hat gezählt, ich hab genickt.", x.name())),
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
 }

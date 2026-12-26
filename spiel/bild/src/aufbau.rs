@@ -356,6 +356,9 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(FEST | 32 | k as u64, Was::Zier(Zier::Kettenseil), k as u64, a.ort, a.dreh, 0.5, 1.);
         }
     }
+    for (k, &o) in welt.eisfeuer().iter().enumerate() {
+        her(7 << 40 | (64 + k as u64), Was::Zier(Zier::Lagerfeuer), 0, o, 0., 6., 1.);
+    }
     if let Some(f) = &welt.feuer {
         use regeln::nachtleben::{STAEMME, STAMMKREIS};
         her(7 << 40, Was::Zier(Zier::Lagerfeuer), 0, f.ort, 0., 6., 1.);

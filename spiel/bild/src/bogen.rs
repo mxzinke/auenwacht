@@ -131,6 +131,43 @@ impl Werk {
         r
     }
 }
+impl Werk {
+    /// The neighbours' wagon: what it could bring and for how much, or where it is.
+    fn fuhrzeile(&self, welt: &Welt) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(8);
+        let mut z = self.zeile(10);
+        z.add_child(&self.bild(bild("knopf", "karre"), 44., "Ein ganzer Wagen vom Nachbarn. Teuer, aber er kommt."));
+        z.add_child(&self.titel("Fuhre vom Nachbarn", 24, false));
+        v.add_child(&z);
+        if let Some(f) = &welt.nachbarfuhre.da {
+            let da = f.mensch.is_some();
+            z.add_child(&self.bild(bild("lage", "wartet"), 26., if da { "Im Tal" } else { "Noch unterwegs" }));
+            z.add_child(&self.text(&if da { "im Tal".into() } else { texte::in_tagen(f.kommt.saturating_sub(welt.tag())) }, 19, false));
+            z.add_child(&self.luft());
+            z.add_child(&self.posten_still(f.ware, f.menge, 38., false));
+            if let Some(m) = f.mensch {
+                z.add_child(&self.knopf(bild("knopf", "suche"), 40., false, "Wo ist er?", Wunsch::Wahl(Wahl::Mensch(m))));
+            }
+            return v;
+        }
+        z.add_child(&self.bild(bild("lage", "wartet"), 26., "So lange braucht er"));
+        z.add_child(&self.text(&texte::in_tagen(regeln::nachbarfuhre::TAGE), 19, false));
+        let (oben, mut kacheln) = self.kachelreihe("Bestellen und gleich bezahlen");
+        for (w, n) in regeln::nachbarfuhre::LADUNG {
+            let Some(preis) = welt.fuhrpreis(w) else { continue };
+            let mut o = self.angebot(w, welt.gezaehlt(w)[0] as u16, preis, &[], true);
+            self.im_lager(&mut o);
+            let mut k = self.zeile(4);
+            k.add_child(&self.zahl(&format!("+{n}"), 21, false, "So viel passt auf den Wagen"));
+            let mut ja = self.knopf(bild("knopf", "ja"), 34., false, &format!("{n} {} für {preis} Taler. Jede weitere Fuhre in dieser Jahreszeit wird teurer.", w.name()), Wunsch::Tu(Befehl::Fuhre(w)));
+            ja.set_disabled(preis > welt.taler);
+            k.add_child(&ja);
+            kacheln.add_child(&self.handelskachel(5, &o, &mut k, preis <= welt.taler));
+        }
+        v.add_child(&oben);
+        v
+    }
+}
 /// One dealer on the market: who he is, what he brings, what he lends, what he takes.
 struct Stand {
     wer: u64,
@@ -229,7 +266,7 @@ fn markt(w: &Werk, welt: &Welt, ort: &mut Gd<VBoxContainer>, staende: &mut Vec<S
     }
 }
 enum Inhalt {
-    Markt { taler: Gd<Label>, ort: Gd<VBoxContainer>, staende: Vec<Stand> },
+    Markt { taler: Gd<Label>, ort: Gd<VBoxContainer>, staende: Vec<Stand>, fuhre: Liste },
     Leute { zuzug: Liste, krank: Gruppe, frei: Gruppe, sinn: Liste, betriebe: Liste, kinder: Gruppe },
     Regal { taler: Gd<Label>, waren: Liste },
 }
@@ -271,7 +308,12 @@ impl Bogen {
             (s.upcast(), Inhalt::Leute { zuzug: Liste::neu(zuzug.upcast()), krank, frei, sinn: Liste::neu(sinn.upcast()), betriebe: Liste::neu(g.upcast()), kinder })
         } else if blatt == Blatt::Markt {
             let s = w.stapel(14);
-            (s.clone().upcast(), Inhalt::Markt { taler: taler.unwrap(), ort: s, staende: vec![] })
+            (s.clone().upcast(), {
+                let mut fuhre = Liste::neu(w.stapel(0).upcast());
+                fuhre.ort.set_visible(false);
+                s.clone().add_child(&fuhre.ort);
+                Inhalt::Markt { taler: taler.unwrap(), ort: s, staende: vec![], fuhre }
+            })
         } else {
             let g = w.raster(4, BOGENLUFT);
             (g.clone().upcast(), Inhalt::Regal { taler: taler.unwrap(), waren: Liste::neu(g.upcast()) })
@@ -317,12 +359,21 @@ impl Bogen {
                 betriebe.richte(&soll, noch, |id| w.betriebszeile(welt, welt.bau(id as u32).unwrap()).upcast());
                 kinder.richte(w, &welt.dorf().filter(|m| !m.krank && m.tot.is_none() && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
             }
-            Inhalt::Markt { taler, ort, staende } => {
+            Inhalt::Markt { taler, ort, staende, fuhre } => {
                 let zahl = welt.taler.to_string();
                 if taler.get_text() != zahl.as_str() {
                     taler.set_text(&zahl);
                 }
                 markt(w, welt, ort, staende, noch);
+                // The dealers come first, below them what the neighbours have.
+                let an = welt.rang >= regeln::wunsch::Rang::Dorf;
+                fuhre.ort.set_visible(an);
+                if an {
+                    let da = welt.nachbarfuhre.da.as_ref().map(|f| (f.ware as u8, f.menge, f.kommt, f.mensch));
+                    let preise = regeln::nachbarfuhre::LADUNG.map(|x| welt.fuhrpreis(x.0).map(|p| (p, p <= welt.taler, welt.gezaehlt(x.0)[0])));
+                    fuhre.richte(&[(0, stempel(|h| (da, preise, welt.tag()).hash(h)))], noch, |_| w.fuhrzeile(welt).upcast());
+                    ort.move_child(&fuhre.ort, -1);
+                }
             }
             Inhalt::Regal { taler, waren } => {
                 let zahl = welt.taler.to_string();

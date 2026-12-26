@@ -149,6 +149,7 @@ struct Spiel {
     zeichenfaden: bool,
     /// He reads out the year by himself, and there is one to read.
     jahresblatt: bool,
+    kenner: bool,
     neues_jahr: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
@@ -576,6 +577,7 @@ impl INode3D for Spiel {
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             zeichenfaden: zeichenfaden::gewaehlt(),
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
+            kenner: false,
             neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
@@ -1207,6 +1209,7 @@ impl Spiel {
             vogt: self.vogt,
             zeichenfaden: self.zeichenfaden,
             jahr: self.jahresblatt,
+            kenner: self.kenner,
             regen: t.is_some_and(|t| t.natur.wetter().regen > 0.3),
             saat: self.saat,
             frage: self.frage.map(|f| f.0),
@@ -1389,6 +1392,10 @@ impl Spiel {
         let gut = f.store_string(&self.welt.speichern());
         f.close();
         let gut = gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK;
+        // Noted once, for the saves are written over.
+        if gut && self.welt.tag() + 1 >= KENNERTAG && einstellung("spiel", "kenner").is_none() {
+            merke("spiel", "kenner", 1.);
+        }
         if let Some(mut f) = FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE).filter(|_| gut) {
             let blick = self.teile.as_ref().map_or(String::new(), |t| t.kamera.merkzettel());
             f.store_string(&kurzfassung(&self.welt, &blick));
@@ -1600,10 +1607,13 @@ impl Spiel {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
                     // At the market the order stands beside the button. Anywhere else it needs a word.
                     let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b { self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag()))) } else { None };
+                    let handel = handel || matches!(b, Befehl::Fuhre(_));
                     if matches!(b, Befehl::Bestelle(..)) {
                         tafel::bogen::schlage_vor(None);
                     }
+                    let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
                     let geht = self.welt.befehl(b);
+                    let bestellt = bestellt.or_else(|| self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag()))));
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
                         t.tafel.rufe(&s, self.maus);
                     }
@@ -1751,6 +1761,11 @@ impl Spiel {
                     // What opened from the pause goes back there.
                     let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(Blatt::vorn) { Some(Blatt::Menue) } else { b };
                     self.blatt = if self.blatt == b { None } else { b };
+                    if self.blatt == Some(Blatt::Tal) {
+                        // Whoever has seen a village through a week knows the trade, unless he says otherwise.
+                        let schon = || (0..=VORIGES).filter_map(kurz).any(|k| k.tag.is_some_and(|t| t + 1 >= KENNERTAG));
+                        self.kenner = einstellung("spiel", "kenner").map_or_else(schon, |k| k > 0.5);
+                    }
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) && spielt {
                         self.speichern(0);
@@ -1843,10 +1858,15 @@ impl Spiel {
                     let p = profil::lade("Tal würfeln");
                     let mut welt = self.hole_neues(saat);
                     drop(p);
+                    welt.kenner = self.kenner;
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // Every valley brings a name of its own; the menu changes it.
                     welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
                     self.beginne(welt, |_| ());
+                }
+                Wunsch::Kenner => {
+                    self.kenner = !self.kenner;
+                    merke("spiel", "kenner", self.kenner as u8 as f32);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible: the gentle valley stays the first.
@@ -4527,6 +4547,8 @@ impl Spiel {
 fn tat(w: &Welt, m: &regeln::Mensch) -> String {
     format!("{:?} {:?} {:?} {:?} {}", m.haltung, m.traegt, m.fuhre, m.rolle, if w.ist_wache(m) { "Wache" } else { "" })
 }
+/// Who has brought a village to its eighth day may build ahead in the next one.
+const KENNERTAG: u32 = 8;
 const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
 fn einstellung(teil: &str, name: &str) -> Option<f32> {
     let mut c = ConfigFile::new_gd();

@@ -19,6 +19,8 @@ pub enum Wer {
     /// The one who had the earlier story, or the other one in it.
     Wieder,
     Anderer,
+    /// Nobody from here: comes up the road through the snow.
+    Wanderer,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mit {
@@ -91,6 +93,16 @@ pub struct Antwort {
     /// How it may end, equally likely.
     pub aus: &'static [Folge],
 }
+/// What the winter asks, once each and never two within two days.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Frage {
+    /// Warm parlours, or logs for later.
+    Holz,
+    /// A bed until he has thawed, or for good.
+    Quartier,
+    /// Fish or fun.
+    Eis,
+}
 /// Only after this story ended with one of these answers.
 #[derive(Clone, Copy, Debug)]
 pub struct Nach(pub u8, pub &'static [u8]);
@@ -111,6 +123,8 @@ pub struct Klein {
     /// Only a town has such troubles.
     pub stadt: bool,
     pub nach: Option<Nach>,
+    /// The winter wants to know, see winterfrage.rs.
+    pub frage: Option<Frage>,
     pub antworten: &'static [Antwort],
 }
 /// Numbers of stories in the chronicle.
@@ -147,7 +161,7 @@ const TAGS: (f32, f32) = (7.5, 17.);
 const ABENDS: (f32, f32) = (18.4, 22.6);
 const NACHTS: (f32, f32) = (21.6, 4.4);
 const MORGENS: (f32, f32) = (4.2, 8.5);
-const K: Klein = Klein { zeit: TAGS, wer: Wer::Alle, mit: Mit::Keiner, wo: Wo::Tuer, tun: [Reden, Zeigen], dazu: None, dinge: &[], jahr: IMMER, regen: false, stadt: false, nach: None, antworten: &[] };
+const K: Klein = Klein { zeit: TAGS, wer: Wer::Alle, mit: Mit::Keiner, wo: Wo::Tuer, tun: [Reden, Zeigen], dazu: None, dinge: &[], jahr: IMMER, regen: false, stadt: false, nach: None, frage: None, antworten: &[] };
 const fn d(was: Zutat, her: Her, platz: Platz, regung: Regung) -> Auftritt {
     Auftritt { was, her, platz, regung, spaeter: false }
 }
@@ -156,7 +170,7 @@ const fn dann(was: Zutat, her: Her, platz: Platz, regung: Regung) -> Auftritt {
     Auftritt { was, her, platz, regung, spaeter: true }
 }
 use Mit::{Haus, Kollege, Nachbar};
-use Wer::{Anderer, Baertig, Frau, In, Kind, Mann, Wieder};
+use Wer::{Anderer, Baertig, Frau, In, Kind, Mann, Wanderer, Wieder};
 use Wo::*;
 use Wo::Wald;
 
@@ -529,5 +543,20 @@ pub const KLEIN: &[Klein] = &[
     Klein { stadt: true, wer: Wieder, wo: Brunnen, tun: [Zeigen, Staunen], dinge: &[d(Zutat::Kraehe, Her::Wald, Vorn(1.3, 0.4), Ruft)], nach: Some(Nach(AB + 69, &[0])), antworten: &[
         a(&[Tu(Verbeugen, 2.4), D(0, Tut(Frisst)), Tu(Stehen, 10.), Aus, Tu(Lachen, 1.84)], &[], &[FROH]),
         a(&[Tu(Reden, 5.), D(0, Akt::Geht), Tu(Staunen, 2.5), Aus, Tu(Winken, 2.45)], &[], &[GUT]),
+    ], ..K },
+    // 73 How many logs tonight.
+    Klein { jahr: KALT, mit: Nachbar, wo: Lager, tun: [Frieren, Zeigen], frage: Some(Frage::Holz), antworten: &[
+        a(&[Tu(Jubeln, 2.4), Tu(Heben, 1.2), Alle(Jubeln, 2.4), Tu(Tanzen, 5.), Aus], &[Tu(Lachen, 1.84), Tu(Heben, 1.2), Tu(Tanzen, 5.)], &[Folge { dorf: 0.22, ..N }]),
+        a(&[Tu(Zeigen, 3.26), Alle(Frieren, 5.), Tu(Reden, 5.), Tu(Verbeugen, 2.4), Aus], &[Tu(Frieren, 6.), Tu(Staunen, 2.5)], &[Folge { dorf: -0.12, ..N }]),
+    ], ..K },
+    // 74 Somebody has thawed at the gate.
+    Klein { zeit: (7.5, 14.), jahr: KALT, wer: Wanderer, wo: Burg, tun: [Frieren, Verbeugen], frage: Some(Frage::Quartier), antworten: &[
+        a(&[Tu(Jubeln, 2.4), Tu(Verbeugen, 2.4), Aus, Tu(Lachen, 1.84)], &[], &[N]),
+        a(&[Tu(Verbeugen, 2.4), Tu(Winken, 2.45), Aus], &[], &[Folge { dorf: 0.12, ..N }]),
+    ], ..K },
+    // 75 The ice holds. He has tried it.
+    Klein { jahr: KALT, wer: In(Fischer), wo: Ufer, tun: [Zeigen, Frieren], frage: Some(Frage::Eis), antworten: &[
+        gibt(Brennholz, crate::winterfrage::EISFEUER, a(&[Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Jubeln, 2.4), Aus], &[], &[GUT])),
+        a(&[Tu(Rufen, 1.6), Alle(Jubeln, 2.4), Tu(Lachen, 1.84), Aus, Tu(Tanzen, 5.)], &[], &[Folge { dorf: 0.15, ..N }]),
     ], ..K },
 ];

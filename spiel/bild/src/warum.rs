@@ -177,14 +177,14 @@ impl Werk {
     }
     /// Who has no bench of their own, and that this is meant so: how many carry, build and rest, and how many the steward always keeps back.
     pub(super) fn haendefrei(&self, welt: &Welt) -> Gd<HBoxContainer> {
-        let [traegt, baut, rest] = freie(welt);
+        let [traegt, baut, daheim, rest] = freie(welt);
         let mut z = self.zeile(6);
-        for (o, n, zahl, was) in [("knopf", "karre", traegt, "Tragen gerade etwas"), ("knopf", "bauen", baut, "Bauen gerade"), ("lage", "feierabend", rest, "Warten auf den nächsten Ruf")] {
+        for (o, n, zahl, was) in [("knopf", "karre", traegt, "Tragen gerade etwas"), ("knopf", "bauen", baut, "Bauen gerade"), ("grund", "dach", daheim, "Haus und Hof: fegen, Wasser holen, weben, Hühner füttern"), ("lage", "feierabend", rest, "Schwatzen, bis jemand ruft")] {
             z.add_child(&self.bild(bild(o, n), 30., was));
             z.add_child(&self.zahl(&zahl.to_string(), 18, false, was));
             z.add_child(&self.spalt(6.));
         }
-        let (frei, soll) = (traegt + baut + rest, regeln::leute::bleibt_frei(welt.haushalte.len()));
+        let (frei, soll) = (traegt + baut + daheim + rest, regeln::leute::bleibt_frei(welt.haushalte.len()));
         let was = format!("Am Strich hört das Einstellen auf: {soll} bleiben immer übrig. Sonst trägt keiner, und keiner baut.");
         z.add_child(&self.latte(frei as f32 / (2 * soll).max(frei) as f32, soll as f32 / (2 * soll).max(frei) as f32, 110., 13., if frei < soll { TRAEGE } else { GELB }, &was));
         z
@@ -275,14 +275,15 @@ impl Werk {
         })
     }
 }
-/// Hands without a bench: how many carry, build and wait.
-pub(super) fn freie(welt: &Welt) -> [usize; 3] {
-    use regeln::leute::{Tun, Wirkung as W};
-    let mut n = [0; 3];
+/// Hands without a bench: how many carry, build, are busy about house and yard, and wait.
+pub(super) fn freie(welt: &Welt) -> [usize; 4] {
+    use regeln::leute::{Haltung as H, Tun, Wirkung as W};
+    let mut n = [0; 4];
     for m in freie_leute(welt) {
         let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Bauen(_) | W::Decken(_) | W::Abtragen(_))));
         let traegt = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Nimm(..) | W::Gib(..) | W::Verkauf(..))));
-        n[if baut { 1 } else if traegt { 0 } else { 2 }] += 1;
+        let daheim = m.eimer || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_)) | Tun::Tu(H::Fegen | H::Schoepfen | H::Weben | H::Naehen | H::Schustern, ..)));
+        n[if baut { 1 } else if traegt { 0 } else if daheim { 2 } else { 3 }] += 1;
     }
     n
 }
@@ -293,4 +294,23 @@ pub(super) fn freie_leute(welt: &Welt) -> impl Iterator<Item = &Mensch> {
 pub(super) fn preisbalken(o: &mut Gd<HBoxContainer>, b: &Gd<ProgressBar>) {
     o.add_child(b);
     o.move_child(b, 3);
+}
+#[cfg(test)]
+mod probe {
+    use super::*;
+    /// Whoever sweeps or fetches water does not count as waiting, and nobody is counted twice.
+    #[test]
+    fn wer_fegt_wartet_nicht() {
+        let mut w = Welt::neu(3);
+        let mut summe = [0; 4];
+        while w.zeit < 1.8 * regeln::TAG as f64 {
+            w.schritt();
+            if w.arbeitszeit() && (w.zeit * 10.) as u64 % 50 == 0 {
+                let n = freie(&w);
+                assert_eq!(n.iter().sum::<usize>(), freie_leute(&w).count());
+                (0..4).for_each(|i| summe[i] += n[i]);
+            }
+        }
+        assert!(summe[2] > 0 && summe[3] > 0, "{summe:?}");
+    }
 }

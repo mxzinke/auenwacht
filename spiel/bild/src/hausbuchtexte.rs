@@ -8,6 +8,7 @@ use regeln::kampf::ATEMPAUSE;
 use regeln::kasse::{SOLD, UNTERHALT};
 use regeln::leben::BETTEN;
 use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_frei, fuhrlast};
+use regeln::winterfrage::{EISFEUER, STUBEN, TAGE as FRAGETAGE};
 use regeln::markt::{GELAEUT, Gast, LEIHE, LOHNT_DEN_WEG, RUF, SATT as SATT_AB, SCHLUSS, STANDGELD, kommen};
 use regeln::nachtleben::BACKZEIT;
 use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_LAST, KARG, LUST, SATT, SCHUR, VERDIRBT, speisekammer};
@@ -75,6 +76,7 @@ pub enum Thema {
     Sold,
     Leben,
     Streng,
+    Winterfragen,
     Fehde,
     Haendler(Gast),
     Strassen,
@@ -224,7 +226,7 @@ impl Kapitel {
                 ("Vom Händler", ware(&[Ware::Salz, Ware::Tuch, Ware::Wein])),
             ],
             Kapitel::Leute => vec![("", thema(&[T::Essen, T::Waerme, T::Not, T::Laune, T::Zuzug, T::Leben, T::Arbeit, T::Bitten]))],
-            Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Streng]))],
+            Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Winterfragen, T::Streng]))],
             Kapitel::Land => vec![("", thema(&[T::Gebiete, T::Adern, T::Wald, T::Boden]))],
             Kapitel::Markt => vec![("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])), ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec())],
             Kapitel::Wege => vec![("", thema(&[T::Strassen, T::Ring]))],
@@ -321,6 +323,7 @@ impl Thema {
             T::Sold => "Sold und Beutel",
             T::Leben => "Wiege und Alter",
             T::Streng => "Strenger Winter",
+            T::Winterfragen => "Der Winter fragt",
             T::Fehde => "Fehde",
             T::Haendler(g) => g.name(),
             T::Strassen => "Straßen",
@@ -368,6 +371,7 @@ impl Thema {
             T::Sold => z("grund", "keinsold"),
             T::Leben => z("grund", "wiege"),
             T::Streng => z("zeit", "zapfen"),
+            T::Winterfragen => z("zeit", "winter"),
             T::Fehde => z("grund", "wappen0"),
             T::Haendler(g) => z("gesicht", texte::gastbild(g)),
             T::Strassen => z("bau", "pflaster"),
@@ -910,8 +914,9 @@ fn thema(x: Thema) -> Eintrag {
                     Bild(z("lage", "bau"), String::new(), "Dann wird gebaut"),
                     leute("bis zu 4"),
                 ],
-            )],
-            "Zuerst fallen die Bäume auf dem Platz, dann kommt das Material, dann wird gebaut. Tragen und bauen tun die Leute ohne feste Arbeit. Mit dem Knopf „zuerst“ kommt eine Baustelle vor allen anderen dran.".into(),
+            ),
+            reihe("Vorbauen", vec![Bild(z("knopf", "bauen"), String::new(), "„Ich kenne das“, bei den Tälern"), Pfeil, Bild(z("rang", "weiler"), String::new(), "Alles, was der Rang erlaubt"), wort("alles, was der Rang erlaubt")])],
+            "Zuerst fallen die Bäume auf dem Platz, dann kommt das Material, dann wird gebaut. Tragen und bauen tun die Leute ohne feste Arbeit. Mit dem Knopf „zuerst“ kommt eine Baustelle vor allen anderen dran. In deinem ersten Dorf kommen die Häuser eins nach dem anderen. Wer schon eines bis zum achten Tag gebracht hat oder beim Tal „Ich kenne das“ wählt, darf gleich alles bauen, was der Rang erlaubt.".into(),
             "Ich hab auch mal gebaut. Das Haus ist jetzt ein Hügel.",
         ),
         T::Betrieb => (
@@ -1160,8 +1165,9 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("So geht es", vec![Bild(z("knopf", "wunsch"), String::new(), "Bestellen"), Pfeil, t(T::Markttag), Pfeil, taler("")]),
                 reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} bestellten Ladungen"))]),
+                reihe("Fuhre vom Nachbarn", vec![geh(Seite::Rang(Rang::Dorf)), w(Ware::Stein, regeln::nachbarfuhre::LADUNG[0].1), Pfeil, taler(200), wort(format!("nach {} Tagen", regeln::nachbarfuhre::TAGE))]),
             ],
-            format!("Bestell im Vorrat oder im Marktblatt, bezahlt wird, wenn der Wagen da ist. Rät der Vogt dazu, liegt die Bestellung im Marktblatt bereit, und erst der Haken schickt sie ab. Der Preis steht dann schon fest, egal wie viel es ist. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch, wenn er gar nicht dran wäre."),
+            format!("Bestell im Vorrat oder im Marktblatt, der Preis steht fest, bezahlt wird am Wagen. Rät der Vogt dazu, schickt erst der Haken die Bestellung ab. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch außer der Reihe. Eilt es, schickt der Nachbar eine ganze Fuhre: gleich bezahlt, bald vor der Burg abgeladen, und jede weitere in derselben Jahreszeit kostet mehr."),
             "Ich hab mal einen Bären bestellt. Es war ein Tippfehler. Im Kopf.",
         ),
         T::Winterkohl => (
@@ -1190,6 +1196,16 @@ fn thema(x: Thema) -> Eintrag {
             ],
             format!("In ein Haus passen {BETTEN} Leute. Groß wird man am ersten Frühlingstag und sucht sich dann eine Lehre. Wer alt ist, sagt zwei Tage vorher Bescheid. Größer wird das Dorf vor allem durch neue Familien."),
             "Ich war auch mal ein Kind. Es gibt keine Zeugen mehr.",
+        ),
+        T::Winterfragen => (
+            "Alle zwei Tage höchstens eine Frage.",
+            vec![
+                reihe("Öfen", vec![w(Ware::Brennholz, format!("×{}", komma(STUBEN[0]))), wort("alle froh"), w(Ware::Brennholz, format!("×{}", komma(STUBEN[1]))), wort("alle brummen")]),
+                reihe("Wanderer", vec![Bild(z("grund", "koffer"), String::new(), "Will ein Bett"), wort("bleibt und packt mit an, oder nur eine Nacht")]),
+                reihe("Eis", vec![w(Ware::Brennholz, EISFEUER), Pfeil, w(Ware::Fisch, ""), wort("beißt schneller, oder alle rutschen")]),
+            ],
+            format!("Jede Antwort gilt {FRAGETAGE} Tage, und man sieht sie: am Rauch, am Ufer, an den Gesichtern. Kräftig einheizen geht nur, wenn das Holz trotzdem bis zum Frühling reicht. Wer nichts sagt, bekommt den Winter wie immer."),
+            "Der Winter fragt mich auch immer was. Meistens, wo meine Handschuhe sind.",
         ),
         T::Streng => (
             "Etwa jeder dritte Winter.",
@@ -1309,7 +1325,7 @@ fn thema(x: Thema) -> Eintrag {
             (
                 "Wofür Taler gut sind.",
                 vec![reihe("Meisterlohn", v), reihe("Auch", vec![t(T::Feste), t(T::Meister), Klebt, taler(meister::HANDGELD), t(T::Bulle), Klebt, taler(bulle::PREIS)])],
-                "Ein fremder Meister kommt, wenn du ihn bezahlst, Steine und Bretter gibt das Dorf dazu. Neue Ideen gibt es eine nach der anderen, du findest sie an der Burg. Jedes fertige hebt für immer die Laune.".into(),
+                format!("Ein fremder Meister kommt, wenn du ihn bezahlst, Steine und Bretter gibt das Dorf dazu. Neue Ideen gibt es eine nach der anderen, ab {} Talern in der Truhe zwei zugleich. Du findest sie an der Burg. Jedes fertige hebt für immer die Laune.", regeln::vorhaben::VOLLE_TRUHE),
                 "Eine Statue von mir war auch im Gespräch. Das Gespräch war kurz.",
             )
         }

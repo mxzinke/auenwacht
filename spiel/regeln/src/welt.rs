@@ -152,6 +152,8 @@ pub enum Was {
     Meister(u8, u8),
     /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
     Vieh(u8, u8),
+    /// The wagon from the neighbours: on the road, or unloaded.
+    Fuhre(Ware, u16, bool),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -348,6 +350,8 @@ pub struct Welt {
     #[serde(default)]
     pub vieh: crate::bulle::Vieh,
     #[serde(default)]
+    pub nachbarfuhre: crate::nachbarfuhre::Nachbarfuhre,
+    #[serde(default)]
     pub leben: crate::leben::Leben,
     #[serde(default)]
     pub winter: crate::winter::Winter,
@@ -440,6 +444,9 @@ pub struct Welt {
     pub buch: Buch,
     /// The first hours come one thing at a time.
     pub gefuehrt: bool,
+    /// Knows the trade: everything the rank allows may be built, asked for or not.
+    #[serde(default)]
+    pub kenner: bool,
     pub geschichte: Geschichte,
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
@@ -835,6 +842,7 @@ impl Welt {
             rang: Rang::Weiler,
             buch: Buch::default(),
             gefuehrt: true,
+            kenner: false,
             geschichte: Geschichte::default(),
             meister: vec![],
             feuer: None,
@@ -880,6 +888,7 @@ impl Welt {
             herberge: Default::default(),
             baumeister: Default::default(),
             vieh: Default::default(),
+            nachbarfuhre: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -1671,6 +1680,7 @@ impl Welt {
             self.auszug_sekunde();
             self.maurer_sekunde();
             self.herren_sekunde();
+            self.fuhre_sekunde();
             self.fehde_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
