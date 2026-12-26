@@ -25,6 +25,7 @@ impl INode3D for Gesichter {
         l.set_color(Color::from_rgb(1., 0.94, 0.82));
         l.set_param(light_3d::Param::ENERGY, 1.5);
         b.add_child(&l);
+        landschaft::licht::atelier(l.get_basis().col_c(), Vector3::new(0.39, 0.45, 0.66));
         let mut u = Environment::new_gd();
         u.set_background(environment::BgMode::COLOR);
         u.set_bg_color(Color::from_rgb(0.80, 0.68, 0.47));

@@ -1,12 +1,10 @@
 shader_type spatial;
-render_mode cull_disabled,specular_disabled;
+render_mode cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/fuge.gdshaderinc"
 // Hides, wool and feathers. Alpha of the paint tells the coat from the markings: each beast dyes both its own way.
 uniform sampler2D tuch : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
-global uniform float tageslicht;
-global uniform float nass;
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 instance uniform vec3 fell = vec3(1.);
 instance uniform vec3 zeichnung = vec3(1.);
 instance uniform float wer = 0.;
@@ -14,16 +12,18 @@ instance uniform float wer = 0.;
 instance uniform float wolle = 0.;
 varying float lid;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex() {
     // Beasts blink slowly, each at its own time.
     float t=TIME+wer*5.17;
     float f=mod(t,3.7+2.3*fract(wer*.618));
     lid=1.-smoothstep(.02,.11,abs(f-.13));
     if (wolle!=0. && COLOR.a>=.5) VERTEX+=NORMAL*wolle*textureLod(tuch,UV,3.).a;
+    SONNENWAERTS
 }
 
 void fragment() {
+    SEITE
     AO=FUGE;
     vec4 b=texture(tuch,UV);
     vec3 c=b.rgb*mix(zeichnung,fell,b.a);
@@ -56,5 +56,5 @@ void fragment() {
     }
     ALBEDO=c;
     NORMAL=erhaben(NORMAL,TANGENT,BINORMAL,haar,1.);
-    HIMMELSLICHT
+    BELICHTE
 }

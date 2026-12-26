@@ -42,6 +42,7 @@ pub mod natur;
 pub mod not;
 pub mod pegel;
 mod platz;
+pub mod raten;
 pub mod raub;
 pub mod requisit;
 pub mod ring;

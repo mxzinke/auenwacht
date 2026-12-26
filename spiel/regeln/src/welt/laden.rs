@@ -86,14 +86,20 @@ impl Welt {
     pub fn speichern(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
+    /// Whatever is wrong with a save comes back as a reason, in words the player can read.
     pub fn laden(text: &str) -> Result<Self, String> {
-        let mut w: Welt = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        super::pruefung::neuer(text)?;
+        let w: Welt = serde_json::from_str(text).map_err(|e| format!("Der Stand ist nicht lesbar ({e})"))?;
+        // What the check does not know of must not take the other saves along.
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.aufbauen())).unwrap_or_else(|_| Err("Der Stand lässt sich nicht aufbauen".into()))
+    }
+    fn aufbauen(self) -> Result<Self, String> {
+        let mut w = self;
+        // Somebody the first builds lost in the middle of a step.
+        w.leute.retain(|m| m.id > 0);
+        w.pruefen()?;
         if w.land.wesen.leer() {
             w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);
-        }
-        let felder = crate::land::N * crate::land::N;
-        if w.land.hoehe.len() != (crate::land::N + 1).pow(2) || w.land.fels.len() != felder || w.land.pfad.len() != felder || w.bauten.is_empty() {
-            return Err("Spielstand unvollständig".into());
         }
         w.bauten.sort_by_key(|b| b.id);
         for b in w.bauten.iter_mut().filter(|b| b.art == Weg && b.zug.is_empty()) {

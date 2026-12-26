@@ -194,6 +194,15 @@ impl Welt {
     pub fn hof(&self, b: &Bau) -> Vec<Stueck> {
         if b.fertig() { self.hof_soll(b) } else { vec![] }
     }
+    /// What of it lies this near. Where the pieces would stand is cheap to ask, whether they do is not.
+    pub(crate) fn hof_bei(&self, b: &Bau, o: Ort, weit: f32) -> Vec<Stueck> {
+        let nah = |s: &Stueck| abstand(s.ort, o) < weit;
+        // The castle's signpost and chapel stand elsewhere.
+        if !b.fertig() || b.art != Burg && !Self::hof_roh(b).iter().any(nah) {
+            return vec![];
+        }
+        self.hof_soll(b).into_iter().filter(nah).collect()
+    }
     /// How much of the yard is there, the piece somebody works on in parts, and of how many. The garden is the last one.
     pub fn hof_stand(&self, b: &Bau) -> (f32, usize) {
         let n = self.hof_soll(b).len() + (b.art == Wohnhaus) as usize;

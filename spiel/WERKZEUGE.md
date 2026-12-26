@@ -29,7 +29,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `anfangsbild` | Malt die dunkle Gasse, die man vor dem ersten Bild sieht, aus den Zahlen in bild/src/dunkel.rs |
 | `auftrittfilm AUS.mp4 [lang\|kurz] [SEK]` | Nimmt den Auftritt beim Start auf, Bild für Bild mit Ton, dazu ein Bogen alle halbe Sekunde. Mit `--titel --spur DATEI` dahinter auch alles, was danach kommt |
 | `schild.py`, `vogtfenster.py`, `buchsiegel.py` | Schnitzen das Schild mit dem Namen, Wendelins Fenster samt Gans, das Buch mit dem Siegel (Python mit numpy, scipy, Pillow) |
-| `schliessen [PHASE …]` | Schließt das Fenster mitten im Laden, je Phase einmal, und prüft: endet sauber, richtiges Dorf im richtigen Fach. `ZUGLEICH=n`, `FREI=0` wie bei `ladezeit` |
+| `schliessen [PHASE …]` | Schließt das Fenster mitten im Laden, je Phase einmal, und prüft: endet sauber, richtiges Dorf in richtigem Alter im richtigen Fach, das alte im Fach davor. `messenesc` und `messenrechts` brechen vorher die Leistungsmessung ab. `ZUGLEICH=n`, `FREI=0` wie bei `ladezeit` |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 
@@ -68,13 +68,13 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 
 `passe SPUR.txt STAND [BREITExHÖHE]` zeigt je Zeichenschritt die Millisekunden, je Abschnitt zählt das schnellste Bild. Es belegt einen Spielplatz und sagt am Ende, wie viele andere Spiele liefen. Dann sind die Zeiten der Schritte verrauscht. Die Spalte »Chip« zählt nur, was der Chip für dieses eine Spiel gearbeitet hat: Sie schwankt auch neben acht anderen Spielen kaum um mehr als 2 ms, damit vergleicht man. Am besten beide Fassungen in einem Lauf, jede mit eigenem `fort NAME`, dazwischen `fort pause`. `ALLES=1` zählt auf, was im Rest steckt. Maß ist seit dem 26.12. 2560x1664, so zeigt es der Mac des Auftraggebers.
 
-- `fort WORT` beginnt einen Abschnitt und blendet aus, dessen Shader so heißt, `zurueck WORT` holt es wieder. Ein Wort ohne Shader ist nur ein Name (`fort mittag`), `fort pause` zählt nicht.
-- `ecken` listet, welche Shader gerade wie viele Dreiecke zeichnen (feinste Stufe), `ecken ding` die einzelnen Stücke dazu. `lampen -1` löscht alle Lampen.
+- `fort WORT` beginnt einen Abschnitt und blendet aus, dessen Shader so heißt, `zurueck WORT` holt es wieder, beides ohne WORT meint alles. Häuser gehen dabei mit ihren Fenstern, nur die Scheiben nimmt `leer glas` weg, `voll glas` bringt sie wieder. `einfarbig 1` malt alles grau und ohne Licht: Was dann noch bleibt, sind Ecken, Durchgänge und Glättung. Ein Wort ohne Shader ist nur ein Name (`fort mittag`), `fort pause` zählt nicht.
+- `ecken` listet, welche Shader gerade wie viele Dreiecke zeichnen (feinste Stufe), mit `Schatten` davor noch einmal, was bis 110 m Schatten wirft. `ecken ding` zählt die einzelnen Stücke auf. Die letzte Zeile nennt, was wirklich gezeichnet wurde. `lampen -1` löscht alle Lampen.
 - `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
-- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` malt den Himmel auch, wo ihn Hügel ganz verdecken.
+- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten` schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` nimmt Godots eigenen Durchgang für Himmel und Dunst dazu.
 - Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
 
 ## Fotorunde

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::rc::Rc;
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 thread_local! {
     static WIE_OFT: RefCell<HashMap<&'static str, u32>> = RefCell::default();
@@ -38,6 +39,21 @@ pub fn abgebrochen(name: &'static str) {
     if erzaehlen(n) {
         godot_error!("Auenwacht: {name} ist abgebrochen, zum {n}. Mal. Das Spiel läuft weiter.");
     }
+}
+/// What somebody works out beside the game. Nothing while they are still at it, and `Err` if they broke off: nobody waits for those for ever.
+/// Either way the post is free again.
+pub fn bote<T>(her: &mut Option<Receiver<T>>, warten: bool) -> Option<Result<T, ()>> {
+    let h = her.as_ref()?;
+    let da = if warten {
+        h.recv().map_err(|_| ())
+    } else {
+        match h.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            da => da.map_err(|_| ()),
+        }
+    };
+    *her = None;
+    Some(da)
 }
 /// The same for whoever holds still in most pictures while `ruht`.
 pub fn regt<R>(ruht: bool, name: &'static str, tu: impl FnOnce() -> R) -> Option<R> {
@@ -101,9 +117,11 @@ impl<T> DerefMut for Leihe<T> {
 pub fn stolpern(name: &str, bilder: u32) {
     STOLPERT.set(Some((name.into(), bilder)));
 }
+pub fn faellt(name: &str) -> bool {
+    STOLPERT.with_borrow_mut(|s| s.as_mut().filter(|s| s.0 == name && s.1 > 0).map(|s| s.1 -= 1).is_some())
+}
 pub fn stolpere(name: &str) {
-    let faellt = STOLPERT.with_borrow_mut(|s| s.as_mut().filter(|s| s.0 == name && s.1 > 0).map(|s| s.1 -= 1).is_some());
-    assert!(!faellt, "{name} stolpert, weil eine Spur es so will");
+    assert!(!faellt(name), "{name} stolpert, weil eine Spur es so will");
 }
 /// Godot writes down every place that breaks off. The same place in every picture is told less and less often.
 pub fn melder() {
@@ -162,6 +180,23 @@ mod proben {
         }
         assert_eq!(dran, ["Leute", "Tafel", "Leute", "Tafel"]);
         assert_eq!(WIE_OFT.with_borrow(|w| w.clone()), HashMap::from([("Tiere", 2)]));
+    }
+    #[test]
+    fn auf_wen_abbricht_wartet_niemand() {
+        let (hin, her) = std::sync::mpsc::channel();
+        let mut her = Some(her);
+        assert_eq!(bote(&mut her, false), None);
+        assert!(her.is_some(), "still at work");
+        hin.send(7).unwrap();
+        assert_eq!(bote(&mut her, false), Some(Ok(7)));
+        assert!(her.is_none() && bote(&mut her, true).is_none());
+        for warten in [false, true] {
+            let (hin, her) = std::sync::mpsc::channel::<u8>();
+            let mut her = Some(her);
+            drop(hin);
+            assert_eq!(bote(&mut her, warten), Some(Err(())));
+            assert!(her.is_none(), "the next one may come");
+        }
     }
     #[test]
     fn die_herde_bleibt_auf_der_weide() {

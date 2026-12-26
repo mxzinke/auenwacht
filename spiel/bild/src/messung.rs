@@ -61,7 +61,7 @@ const MINUTE: f32 = 60.;
 const VERGLEICH: usize = 3;
 /// What is taken away for a moment to see what it costs, and what brings it back. One word a picture, as in a trace.
 /// The last three are how Godot would do it by itself: they tell what our own ways save on this chip.
-const TEILE: [(&str, &[&str], &[&str]); 14] = [
+const TEILE: [(&str, &[&str], &[&str]); 22] = [
     ("Kontaktschatten", &["wert x_ssao 0"], &["wert x_ssao 1"]),
     ("Kantenlicht", &["wert x_kanten 0"], &["wert x_kanten 1"]),
     ("Glühen", &["wert x_glow 0"], &["wert x_glow 1"]),
@@ -69,16 +69,24 @@ const TEILE: [(&str, &[&str], &[&str]); 14] = [
     ("Glättung 2x statt 4x", &["msaa 1"], &["msaa 2"]),
     ("Glättung ganz", &["msaa 0"], &["msaa 2"]),
     ("Halme", &["fort halm"], &["zurueck halm"]),
-    ("Laub", &["fort pflanze"], &["zurueck pflanze"]),
+    ("Kraut und Ranken", &["fort kraut", "fort ranke"], &["zurueck kraut", "zurueck ranke"]),
+    ("Bäume", &["fort pflanze"], &["zurueck pflanze"]),
     ("Häuser", &["fort haus"], &["zurueck haus"]),
+    ("Dinge", &["fort ding"], &["zurueck ding"]),
+    ("Leute", &["fort kleid"], &["zurueck kleid"]),
+    ("Tiere", &["fort fell"], &["zurueck fell"]),
+    ("Fenster", &["leer glas"], &["voll glas"]),
     ("Boden", &["fort boden"], &["zurueck boden"]),
     ("Wasser", &["fort wasser"], &["zurueck wasser"]),
+    ("Alles in einer Farbe", &["einfarbig 1"], &["einfarbig 0"]),
+    ("Alles in einer Farbe ohne Glättung", &["einfarbig 1", "msaa 0"], &["einfarbig 0", "msaa 2"]),
+    ("Nichts im Bild", &["fort"], &["zurueck"]),
     ("Godots Weg: Tiefe zweimal", &["msaa 2 1"], &["msaa 2"]),
     ("Godots Weg: Glühen groß", &["wert x_gross 1", "msaa 1", "msaa 2"], &["wert x_gross 0", "msaa 1", "msaa 2"]),
-    ("Godots Weg: Himmel immer", &["wert x_kuppel 1"], &["wert x_kuppel 0"]),
+    ("Godots Weg: Dunst im eigenen Durchgang", &["wert x_kuppel 1"], &["wert x_kuppel 0"]),
 ];
 /// Seconds: every part once in passing, so that its shaders are there, then to come to rest and to count.
-const PROBE: f32 = 0.7;
+const PROBE: f32 = 0.5;
 const RUHE: f32 = 0.6;
 const ZAEHLT: f32 = 1.1;
 const STAND: Blick = Blick { x: 0., z: 10., weit: 45., dreh: 0.35, neig: 0.6 };

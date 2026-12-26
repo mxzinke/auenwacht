@@ -734,7 +734,7 @@ impl Welt {
             .map(|x| x.1.ort)
             .collect();
         // The grid of the paths is too coarse for a bench: ask the thing itself.
-        let dinge: Vec<_> = self.bauten.iter().filter(|h| abstand(h.ort, a) < 45.).flat_map(|h| self.hof(h)).filter(|s| abstand(s.ort, a) < 8.).collect();
+        let dinge: Vec<_> = self.bauten.iter().filter(|h| abstand(h.ort, a) < 45.).flat_map(|h| self.hof_bei(h, a, 8.)).collect();
         let passt = |v: Ort| {
             let (a, b) = ([a[0] + v[0], a[1] + v[1]], [b[0] + v[0], b[1] + v[1]]);
             [0., 0.33, 0.67, 1.].iter().all(|t| {

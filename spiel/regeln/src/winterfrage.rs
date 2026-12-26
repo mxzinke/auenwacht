@@ -19,8 +19,9 @@ pub const LICHT: f32 = 0.55;
 /// Seconds for each fish on top of the waiting: the hook, the basket, the way with it. And the part of the working day left after meals.
 const HANDGRIFFE: f32 = 23.;
 const AM_WASSER: f32 = 0.83;
-/// Nobody is told of fish that then does not come: of what the reckoning says, so much for certain. In nine played valleys it was 0.55 to 0.83.
-const SICHER: f32 = 0.5;
+/// Nobody is told of fish that then does not come. With luck, ways and full baskets the same fire brought 0.25 to 0.85 of the reckoning in eighteen
+/// played winters, half of it on average: so much is certain.
+const SICHER: f32 = 0.25;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 

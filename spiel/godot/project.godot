@@ -77,6 +77,18 @@ vorabschatten={
 "type": "sampler2D",
 "value": ""
 }
+lampen={
+"type": "sampler2D",
+"value": ""
+}
+lampenkarte={
+"type": "sampler2D",
+"value": ""
+}
+lampenzahl={
+"type": "float",
+"value": 0.0
+}
 kantenlicht={
 "type": "float",
 "value": 1.0

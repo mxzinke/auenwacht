@@ -133,6 +133,7 @@ impl Eisloecher {
             }
             let mut k = MeshInstance3D::new_alloc();
             k.set_mesh(&form((o[0] ^ o[1]) as u32 & 0xffff, offen, brocken, &self.eis, &self.wasser));
+            crate::lampen::bescheint(&mut k);
             k.set_position(Vector3::new(o[0] as f32 / 100., 0., o[1] as f32 / 100.));
             crate::formen::sicht(&k, 0., 90.);
             self.wurzel.add_child(&k);

@@ -25,7 +25,14 @@ pub fn setze(an: bool) {
 pub fn gewaehlt() -> bool {
     moeglich() && FileAccess::file_exists(ZETTEL)
 }
-/// A game that hangs while it starts must not hang for ever: the note is gone until it has proved itself.
+/// A game that hangs while it starts must not hang for ever: the note is gone until it has proved itself. As early as possible, for
+/// the town behind the title is built before the first picture of the game.
+pub fn auf_probe(gewaehlt: bool) {
+    if gewaehlt && landschaft::vorab::nebenher() {
+        setze(false);
+    }
+}
+/// Counts the pictures of the game until it has.
 pub fn anlauf(gewaehlt: bool) {
     static BILD: AtomicU32 = AtomicU32::new(0);
     let bild = BILD.load(Relaxed);
@@ -33,8 +40,8 @@ pub fn anlauf(gewaehlt: bool) {
         return;
     }
     BILD.store(bild + 1, Relaxed);
-    if gewaehlt && (bild == 0 || bild == BEWAEHRT) && landschaft::vorab::nebenher() {
-        setze(bild == BEWAEHRT);
+    if gewaehlt && bild == BEWAEHRT && landschaft::vorab::nebenher() {
+        setze(true);
     }
 }
 /// Whoever gets as far as leaving did not hang either.

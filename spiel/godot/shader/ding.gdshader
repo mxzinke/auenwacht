@@ -1,13 +1,11 @@
 // Goods and tools. The corner colour is the mean of the painted layer in UV2.x, its alpha the open sky.
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/kante.gdshaderinc"
 uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform float schnee;
-global uniform float nass;
 #include "res://natur/schnee.gdshaderinc"
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 // Single things under a canopy.
 instance uniform float trocken = 0.;
 // A trunk off the ground: 1 and the form of its tree.
@@ -25,13 +23,16 @@ const float STAHL = 9.;
 const float KOHLE = 15.;
 const float LICHT = 21.;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex() {
 	lage = round(UV2.x);
 	lager = INSTANCE_CUSTOM.xy;
 	baum = round(max(holz, INSTANCE_CUSTOM.z));
+	SONNENWAERTS
 }
 void fragment() {
+	SEITE
+	float metall = 0.;
 	vec4 n = texture(relief, vec3(UV, lage));
 	vec3 farbe = texture(bild, vec3(UV, lage)).rgb * COLOR.rgb * 2.;
 	if (lage == RINDE && baum > 0.) {
@@ -59,12 +60,12 @@ void fragment() {
 	SPECULAR = .3;
 	if (lage == EISEN || lage == STAHL) {
 		// It has no colour of its own light, only what it mirrors: sun and lamps come from Godot, the sky from below.
-		METALLIC = .82;
+		metall = .82;
 		farbe *= 1.5;
 	}
 	ALBEDO = mix(farbe, schneeton(), weiss);
 	ROUGHNESS = mix(rau, .8, weiss);
-	METALLIC *= 1. - weiss;
+	metall *= 1. - weiss;
 	vec3 flach = NORMAL;
 	NORMAL = erhaben(NORMAL, TANGENT, BINORMAL, n.rg, 1. - .7 * weiss);
 	if (lage == LICHT) {
@@ -73,9 +74,12 @@ void fragment() {
 	KANTEN(NORMAL,flach)
 	AO = min(FUGE, COLOR.a);
 	AO_LIGHT_AFFECT = .35;
-	HIMMELSLICHT
 	vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-	RADIANCE = himmelslicht(r);
+	vec3 spiegelt = himmelslicht(r).rgb;
 	// A bright sky above a dark horizon, not the soft mean of both.
-	if (METALLIC > 0.) RADIANCE.rgb *= mix(1., .34 + .95 * smoothstep(-.12, .62, r.y) + .3 * smoothstep(.05, -.75, r.y), 1. - smoothstep(.2, .9, ROUGHNESS));
+	if (metall > 0.) {
+		spiegelt *= mix(1., .34 + .95 * smoothstep(-.12, .62, r.y) + .3 * smoothstep(.05, -.75, r.y), 1. - smoothstep(.2, .9, ROUGHNESS));
+		spiegelt += .5 * lampenlicht((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz, r);
+	}
+	BELICHTE_BLANK(metall,spiegelt)
 }

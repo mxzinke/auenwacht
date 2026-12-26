@@ -470,6 +470,32 @@ fn was_lange_liegt_wird_auch_von_weit_her_geholt() {
     w.bilanz().unwrap();
 }
 
+/// The stack beside the woodcutter is full and a trunk lies before it: nobody can put it anywhere, and for that everything else lay about for days.
+#[test]
+fn ein_stamm_ohne_platz_haelt_nichts_anderes_auf() {
+    let mut w = morgens(8. * 24. + 7.);
+    w.ohne_vorfaelle = true;
+    let i = haende(&w);
+    let hier = w.leute[i].ort;
+    let frei = |w: &Welt, r: f32| (0..40).map(|k| k as f32 * 2.399).map(|v| [hier[0] + r * v.sin(), hier[1] + r * v.cos()]).find(|&o| w.karte_frei(o)).unwrap();
+    // No store takes as many as lie there, and every one of them is near.
+    for b in w.bauten.iter_mut().filter(|b| b.fertig() && b.art == Art::Holzfaeller) {
+        let n = b.frei();
+        b.lager[Ware::Stamm] += n;
+        w.buch.rein[Ware::Stamm as usize] += n as i64;
+    }
+    for k in 0..8 {
+        let o = frei(&w, 3. + k as f32);
+        liegt(&mut w, o, Ware::Stamm, 1);
+    }
+    let o = frei(&w, 20.);
+    let id = liegt(&mut w, o, Ware::Kohl, 2);
+    while w.dinge.iter().any(|d| d.id == id) && w.stunde() < 19. {
+        w.schritt();
+    }
+    assert!(!w.dinge.iter().any(|d| d.id == id), "keiner holt den Kohl");
+    w.bilanz().unwrap();
+}
 #[test]
 fn was_unter_einem_neuen_haus_liegt_wird_vom_rand_geholt() {
     let mut w = morgens(7.);

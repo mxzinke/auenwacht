@@ -310,6 +310,19 @@ impl Welt {
         if da < soll {
             da += self.aus_dem_lager(id, soll - da, &mut speise);
         }
+        // Nobody goes hungry a second evening while the neighbours have more on the shelf than they eat tomorrow.
+        while da < soll
+            && self.haushalte[i].hunger >= HUNGERT
+            && let Some(b) = self.nachbar_gibt(id)
+        {
+            let w = Ware::ESSEN.into_iter().find(|&w| self.bau(b).is_some_and(|b| b.lager[w] > 0)).unwrap();
+            self.bau_mut(b).unwrap().lager[w] -= 1;
+            self.verbrauche(w, 1);
+            if !speise.contains(&w) {
+                speise.push(w);
+            }
+            da += 1;
+        }
         // Cloth is cut as soon as it is there.
         if self.haushalte[i].tuch <= 0. && self.bau_mut(heim).is_some_and(|b| b.art == Wohnhaus && b.lager.nimm(Tuch, 1) == 1) {
             self.haushalte[i].tuch = 1.;
@@ -329,6 +342,11 @@ impl Welt {
             self.geschichte.not_im_winter |= winter && h.hunger > 1.;
         }
         self.abend_vorbei(i);
+    }
+    /// The house with the most to eat beyond the next supper of its own family.
+    pub(crate) fn nachbar_gibt(&self, h: u32) -> Option<u32> {
+        let mehr = |x: &crate::Haushalt| self.bau(x.haus?).filter(|b| b.lager.essen() > self.portion(x.id)).map(|b| (b.lager.essen() - self.portion(x.id), b.id));
+        self.haushalte.iter().filter(|x| x.id != h).filter_map(mehr).max().map(|x| x.1)
     }
     /// What fades from one evening to the next.
     fn abend_vorbei(&mut self, i: usize) {

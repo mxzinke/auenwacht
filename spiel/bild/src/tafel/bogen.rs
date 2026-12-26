@@ -107,8 +107,7 @@ pub(super) fn vorschlag(w: Ware) -> Option<u16> {
 }
 /// So many of them the purse still pays for, beside what is ordered from the same dealer already.
 pub fn reicht(welt: &Welt, w: Ware, n: u16) -> u16 {
-    let schon = welt.bringt_wann(w).map_or(0, |x| welt.bestellsumme(x.1));
-    n.min(((welt.taler - schon).max(0) / welt.bestellpreis(w).max(1)) as u16)
+    n.min(welt.bezahlbar(w))
 }
 impl Werk {
     /// The tile with an order laid out: less, more, and the tick that makes it one.

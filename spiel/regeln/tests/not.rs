@@ -282,3 +282,65 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
     assert!(w.einwohner() < n, "{} von {n}", w.einwohner());
     assert!(da.einwohner() >= n && packt(&da) == 0, "{} von {n}", da.einwohner());
 }
+/// Everybody lies in bed. Eight fish lie in the houses of two families that have gone, and the people next door starved.
+#[test]
+fn was_die_fortgezogenen_im_regal_lassen_isst_wer_noch_da_ist() {
+    let (mut w, ids) = winter(7);
+    w.zeit = (5. + 9. / 24.) * TAG as f64;
+    let (leer, h) = (haus(&mut w, ids[1], [18., -18.]), ids[0]);
+    let id = haus(&mut w, h, [-18., 18.]);
+    w.leute.retain(|m| m.haushalt == h);
+    w.haushalte.retain(|x| x.id == h);
+    w.bau_mut(leer).unwrap().lager[Ware::Fisch] = 8;
+    w.buch.rein[Ware::Fisch as usize] += 8;
+    let mitte = w.bau(id).unwrap().ort;
+    w.leute.iter_mut().for_each(|m| (m.krank, m.drin, m.ort, m.arbeit) = (true, Some(id), mitte, None));
+    w.haushalte[0].hunger = 4.4;
+    assert_eq!((w.bestand(Ware::Fisch), w.daheim(Ware::Fisch)), (8, 0), "das zählt als Vorrat für alle");
+    let koepfe = w.einwohner();
+    stunden(&mut w, 60., |w| w.bilanz().unwrap());
+    assert_eq!(w.einwohner(), koepfe, "neben acht Fischen verhungert");
+    assert!(w.haushalte[0].hunger < 2., "{}", w.haushalte[0].hunger);
+}
+/// A full shelf next door, none in store: whoever has gone without for a day gets of what the neighbours do not need tomorrow.
+#[test]
+fn der_nachbar_gibt_ab_ehe_jemand_verhungert() {
+    let (mut w, ids) = winter(7);
+    w.zeit = (5. + 9. / 24.) * TAG as f64;
+    let voll = haus(&mut w, ids[1], [18., -18.]);
+    haus(&mut w, ids[0], [-18., 18.]);
+    w.leute.retain(|m| m.haushalt == ids[0] || m.haushalt == ids[1]);
+    w.haushalte.retain(|x| x.id == ids[0] || x.id == ids[1]);
+    w.bau_mut(voll).unwrap().lager[Ware::Kohl] = 12;
+    w.buch.rein[Ware::Kohl as usize] += 12;
+    w.haushalte.iter_mut().find(|x| x.id == ids[0]).unwrap().hunger = 3.4;
+    w.leute.iter_mut().filter(|m| m.haushalt == ids[0]).for_each(|m| m.krank = true);
+    stunden(&mut w, 15., |_| {});
+    let (arm, reich) = (w.haushalt(ids[0]).unwrap().hunger, w.haushalt(ids[1]).unwrap().hunger);
+    assert!(arm < 2. && reich <= 0., "{arm} und {reich}");
+    w.bilanz().unwrap();
+}
+/// Nobody is on his feet and there is nothing left: the brothers do not come for the funeral alone, they bring bread and wood.
+#[test]
+fn die_brueder_kommen_ehe_jemand_stirbt() {
+    let (mut w, ids) = winter(7);
+    let h = ids[0];
+    let id = haus(&mut w, h, [-18., 18.]);
+    w.leute.retain(|m| m.haushalt == h);
+    w.haushalte.retain(|x| x.id == h);
+    let mitte = w.bau(id).unwrap().ort;
+    w.leute.iter_mut().for_each(|m| (m.krank, m.drin, m.ort, m.arbeit) = (true, Some(id), mitte, None));
+    (w.haushalte[0].hunger, w.haushalte[0].kalt, w.haushalte[0].glut) = (2.5, 2.5, 0.);
+    let koepfe = w.einwohner();
+    let mut gemeldet = false;
+    stunden(&mut w, 36., |w| {
+        gemeldet |= w.meldungen.iter().any(|m| matches!(m.was, Was::Brueder));
+        w.bilanz().unwrap();
+    });
+    assert!(gemeldet);
+    assert_eq!(w.einwohner(), koepfe);
+    let x = &w.haushalte[0];
+    assert!(x.hunger < 2.5 && x.kalt < 2.5, "Hunger {}, Kälte {}", x.hunger, x.kalt);
+    stunden(&mut w, 24., |_| {});
+    assert!(w.beistand.is_empty(), "und dann gehen sie wieder heim");
+}

@@ -93,7 +93,7 @@ pub(super) fn flach_ein(v: Vector3) -> Vector3 {
     crate::formen::richtung(Vector3::new(v.x, 0., v.z), Vector3::BACK)
 }
 // Project the split grain onto the bark, whatever the trunk radius.
-pub(super) fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
+pub(super) fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<MeshInstance3D> {
     let mut d = PackedByteArray::new();
     d.resize(128 * 64 * 4);
     for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
@@ -114,11 +114,15 @@ pub(super) fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
     }
     let mut bild = Image::create_from_data(128, 64, false, image::Format::RGBA8, &d).unwrap();
     bild.generate_mipmaps();
-    let mut k = Decal::new_alloc();
-    k.set_texture(decal::DecalTexture::ALBEDO, &ImageTexture::create_from_image(&bild).unwrap());
-    k.set_normal_fade(0.61);
-    knoten.add_child(&k);
-    k
+    // Split wood is far lighter than bark.
+    crate::fleck::Sorte::neu(&ImageTexture::create_from_image(&bild).unwrap()).auf_rinde().lege(
+        knoten,
+        Transform3D::IDENTITY,
+        Vector3::ONE,
+        Color::from_rgb(3.4, 4.2, 5.4),
+        0.61,
+        1e4,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

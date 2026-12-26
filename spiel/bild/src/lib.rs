@@ -9,9 +9,11 @@ mod blickfeld;
 mod brand;
 mod buch;
 mod dunkel;
+mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod fleck;
 mod folgsam;
 mod formen;
 mod geraetschaft;
@@ -32,6 +34,7 @@ mod jahreslauf;
 mod kamera;
 mod kirche;
 mod klickprobe;
+mod lampen;
 #[cfg(test)]
 mod langzeit;
 #[cfg(test)]
@@ -49,6 +52,7 @@ mod reif;
 mod requisiten;
 mod schau;
 mod schein;
+mod schirm;
 mod spiel;
 mod spur;
 mod spuren;
@@ -93,7 +97,18 @@ use wendelin::Spruch;
 
 struct Erweiterung;
 #[gdextension]
-unsafe impl ExtensionLibrary for Erweiterung {}
+unsafe impl ExtensionLibrary for Erweiterung {
+    /// The first thing Godot asks, long before there is a window. The level itself is the usual one.
+    fn min_level() -> godot::init::InitLevel {
+        schirm::vor_dem_fenster();
+        godot::init::InitLevel::Scene
+    }
+    fn on_stage_init(stufe: godot::init::InitStage) {
+        if stufe == godot::init::InitStage::Scene {
+            schirm::nach_dem_fenster();
+        }
+    }
+}
 
 struct Teile {
     natur: Landschaft,
@@ -111,6 +126,7 @@ struct Teile {
     winter: winterzeichen::Winterzeichen,
     wirkung: wirkung::Wirkung,
     gewitter: gewitter::Gewitter,
+    lampen: lampen::Lampen,
     belagerung: wehr::Belagerung,
     truppe: truppe::Truppe,
     kamera: kamera::Kamera,
@@ -433,6 +449,7 @@ impl INode3D for Spiel {
         profil::lademarke("Spiel bereit");
         let _p = profil::lade("Start");
         heil::melder();
+        zeichenfaden::auf_probe(self.zeichenfaden);
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
         // See godot/vorrat.sh.

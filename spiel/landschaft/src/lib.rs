@@ -111,7 +111,7 @@ impl Landschaft {
         drop(p);
         let auge = kamera.get_global_position();
         self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
-        self.licht.kuppel(kamera);
+        self.licht.himmel(kamera);
         self.luft.zeige(welt, auge, self.licht.niederschlag);
         self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
@@ -146,7 +146,7 @@ impl Landschaft {
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
         drop(p);
         let _p = profil::teil("Land Boden");
-        self.boden.zeige(welt, gerodet, self.licht.wetter.schnee);
+        self.boden.zeige(welt, gerodet, self.licht.wetter.schnee, self.licht.schnitt());
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
@@ -175,6 +175,9 @@ impl Landschaft {
     /// The way to the sun, at night to the moon.
     pub fn sonne(&self) -> Vector3 {
         self.licht.richtung
+    }
+    pub fn blitz(&mut self, woher: Vector3, hell: Vector3) {
+        self.licht.blitz(woher, hell);
     }
     /// Lets the weather stand still while the clock runs on, None lets it go again.
     pub fn halte_wetter(&mut self, welt: Option<&Welt>) {
