@@ -436,7 +436,7 @@ impl Welt {
         nah
     }
     /// Every fence of field and garden.
-    pub(crate) fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
+    pub fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
         let feld = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Acker | Weide)).flat_map(|b| b.feldzaun());
         let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
         feld.chain(garten).collect()
@@ -459,7 +459,8 @@ impl Welt {
                     crate::bauen::wand(w, s.welt([0., z]), s.dreh, [s.was.mass()[0], tief], 0.36);
                     continue;
                 }
-                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.41 } else { 0.36 });
+                // Half a field and a bit: along the seam of two rows of fields a fence would close none of them.
+                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.51 - s.was.mass()[1] * 0.5 } else { 0.36 });
             }
         }
         debug_assert!(w.len() == N * N);

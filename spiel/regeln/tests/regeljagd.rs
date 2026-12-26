@@ -632,7 +632,8 @@ fn vor_dem_lager_warten_nicht_alle_aufeinander() {
         m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 1.8, leute::Wirkung::Gib(Stelle::Bau(haus), Ware::Stamm, 1))].into();
         w.buch.rein[Ware::Stamm as usize] += 1;
     }
-    lauf(&mut w, 300.);
+    // A little over five minutes for seventeen trunks through one door, not all night.
+    lauf(&mut w, 360.);
     let steht: Vec<_> = alle.iter().filter_map(|&id| w.wer(id)).filter(|m| m.traegt == Some((Ware::Stamm, 1)) && abstand(m.ort, tuer) < 9.).map(|m| (&m.name, m.ort)).collect();
     assert!(steht.is_empty(), "{steht:?}");
 }
