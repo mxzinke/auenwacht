@@ -1150,7 +1150,10 @@ impl Welt {
             }
             let p = raus.filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
                 let l = abstand(o, m.ort).max(0.01);
-                [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
+                let q = [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l));
+                // That turns the step, it does not make it longer: on the run along a wall one would leap otherwise.
+                let k = (schritt / abstand(q, m.ort).max(0.01)).min(1.);
+                [0, 1].map(|i| m.ort[i] + (q[i] - m.ort[i]) * k)
             });
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
