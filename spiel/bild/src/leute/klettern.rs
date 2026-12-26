@@ -1,0 +1,168 @@
+//! How high somebody stands: on floors, steps and stages, on ladders, roofs and scaffolds.
+use super::*;
+
+/// Somebody between the foot of a ladder and the ridge.
+pub(super) struct Dachgang {
+    pub(super) ort: Vector3,
+    /// The place reached last: -2 on the ladder, -1 at the eaves.
+    pub(super) platz: i32,
+    pub(super) blick: f32,
+    /// How high the boards were when he went up.
+    pub(super) boden: f32,
+}
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Oben {
+    Nein,
+    Klettert,
+    Steht,
+    /// On the boards of the scaffold, upright before a wall.
+    Mauert,
+}
+/// How fast the boards of the wheel run under his feet, for one who treads it.
+pub(super) fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
+    let Some(Tun::Tu(h, _, Wirkung::Treten(_))) = m.plan.front() else { return None };
+    let k = welt.kirche()?.kirche.as_ref().filter(|_| *h == m.haltung)?;
+    Some(k.haken.is_some() as u8 as f32 * 0.7)
+}
+pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
+    let boden = welt.boden_hoehe(m.ort);
+    if m.hoch > 0. {
+        return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
+    }
+    // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
+    for b in welt
+        .bauten
+        .iter()
+        .filter(|b| b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch))
+    {
+        let vorn = if b.art == Art::Backstube { zimmerei::VORPLATZ } else { 0. };
+        if b.drin(m.ort, vorn)
+            && let Some(h) = haeuser.alle.get(&b.id)
+        {
+            let breite = b.art.plan().mass;
+            let lokal = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
+            let rand = (breite[0] * 0.5 - lokal.x.abs()).min(breite[1] * 0.5 - lokal.z.abs() + if lokal.z > 0. { vorn } else { 0. });
+            if rand < 0. {
+                continue;
+            }
+            let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
+            return boden + (y - boden) * (rand / if vorn > 0. { 0.5 } else { 0.8 }).clamp(0., 1.);
+        }
+    }
+    if let Some(y) = im_rad(m, welt).and_then(|_| haeuser.alle.get(&welt.kirche()?.id)).map(|h| h.lage.origin.y + zimmerei::TRITT) {
+        return y;
+    }
+    // Before a door one stands on its steps, not in them.
+    if let Some(y) = crate::tuer::stufe(welt, haeuser, m.ort) {
+        return boden.max(y);
+    }
+    // On the stage over the water one walks on boards.
+    for b in welt.bauten.iter().filter(|b| b.art == Art::Fischer) {
+        if b.drin(m.ort, 0.2) {
+            if let Some(h) = haeuser.alle.get(&b.id) {
+                let steg = h.plan.bau.plaetze.iter().find(|p| p.name == "angeln").map_or(0.4, |p| p.ort[1]);
+                // One step down at its end, where the ice begins.
+                let vorn = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
+                let kante = if welt.eis.dick > 0. { ((vorn.z - 3.9) / 0.35).clamp(0., 1.) } else { 0. };
+                return boden.max((h.lage.origin.y + steg) * (1. - kante));
+            }
+        }
+    }
+    boden
+}
+/// Up the ladder at the church and onto the boards. Whoever is up there stays on his lift when the wall grows past it.
+pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
+    let b = welt.kirche()?;
+    let lage = haeuser.alle.get(&b.id)?.lage;
+    let teil = regeln::kirche::leitern(b.abschnitt()?);
+    let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
+    let hier = m.haltung == Haltung::Decken;
+    let boden = match &f.dach {
+        Some(g) => g.boden,
+        None => b.kirchenboden()?,
+    };
+    let (mut u, o) = crate::kirche::leiter(fuss, platz, boden);
+    u.y = welt.land.y(m.ort) - lage.origin.y;
+    let oben = Vector3::new(platz[0], boden, platz[1]);
+    let dreh = lage.basis.col_c().x.atan2(lage.basis.col_c().z);
+    let richtung = |a: Vector3, z: Vector3| (z.x - a.x).atan2(z.z - a.z) + dreh;
+    let (hin, zur) = (richtung(u, o), richtung(oben, Vector3::new(wand[0], 0., wand[1])));
+    let g = f.dach.get_or_insert_with(|| if hier { Dachgang { ort: lage * oben, platz: 0, blick: zur, boden } } else { Dachgang { ort: lage * u, platz: -2, blick: hin, boden } });
+    let soll = match m.haltung {
+        Haltung::Steigen | Haltung::Decken => 0,
+        _ => -2,
+    };
+    let naechster = g.platz + (soll - g.platz).signum();
+    let ziel = lage * [u, o, oben][(naechster + 2) as usize];
+    let weg = ziel - g.ort;
+    let da = weg.length() <= schritt.max(0.004);
+    if da {
+        (g.ort, g.platz) = (ziel, naechster);
+    } else {
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
+    }
+    let leiter = g.platz.min(naechster) == -2;
+    g.blick = if leiter { hin } else { zur };
+    let neigt = if leiter { 72f32.to_radians() - (o.y - u.y).atan2(Vector2::new(o.x - u.x, o.z - u.z).length()) } else { 0. };
+    f.neigt += (neigt - f.neigt).clamp(-1.8 * schritt / 0.45, 1.8 * schritt / 0.45);
+    Some(if da && naechster == soll && soll == 0 { Oben::Mauert } else { Oben::Klettert })
+}
+/// Along the ladder and over the roof, at the pace the movement was made for.
+pub(super) fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) -> Oben {
+    use regeln::bauen::{KLETTERT, STEIGT};
+    if let Some(o) = aufs_geruest(f, m, welt, haeuser, dt * KLETTERT) {
+        return o;
+    }
+    let bau = welt.bauten.iter().find(|b| b.dach.as_ref().is_some_and(|d| regeln::abstand(d.fuss, m.ort) < 0.5));
+    let Some((b, (fuss, traufe, plaetze))) = bau.and_then(|b| haeuser.alle.get(&b.id).and_then(|h| h.dachwege()).map(|w| (b, w))) else { return Oben::Nein };
+    let grund = (traufe.x - fuss.x).atan2(traufe.z - fuss.z);
+    let auf = m.haltung == Haltung::Steigen;
+    let g = f.dach.get_or_insert_with(|| match m.haltung {
+        Haltung::Steigen => Dachgang { ort: fuss, platz: -2, blick: grund, boden: 0. },
+        // After loading a game he is where he would be by now.
+        _ => {
+            let k = b.dachstelle();
+            Dachgang { ort: plaetze[k].0, platz: k as i32, blick: plaetze[k].1, boden: 0. }
+        }
+    });
+    let soll = match m.haltung {
+        Haltung::Steigen => -1,
+        Haltung::Decken => b.dachstelle() as i32,
+        _ => -2,
+    };
+    // One place after the other.
+    let naechster = if g.platz < soll {
+        g.platz + 1
+    } else if g.platz > soll {
+        g.platz - 1
+    } else {
+        g.platz
+    };
+    let ziel = match naechster {
+        -2 => fuss,
+        -1 => traufe,
+        k => plaetze[k as usize].0,
+    };
+    let weg = ziel - g.ort;
+    let schritt = if auf { STEIGT } else { KLETTERT } * dt;
+    let da = weg.length() <= schritt.max(0.004);
+    if da {
+        (g.ort, g.platz) = (ziel, naechster);
+    } else {
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
+    }
+    let steht = da && naechster == soll;
+    let leiter = g.platz.min(naechster) == -2;
+    let flach = plaetze[naechster.clamp(0, plaetze.len() as i32 - 1) as usize];
+    g.blick = if leiter { grund } else { flach.1 };
+    // The ladder leans by 72 degrees, the work on the roof was made for 45.
+    let neigt = if leiter {
+        0.
+    } else if steht && m.haltung == Haltung::Decken {
+        45f32.to_radians() - flach.2
+    } else {
+        72f32.to_radians() - flach.2
+    };
+    f.neigt += (neigt - f.neigt).clamp(-1.8 * dt, 1.8 * dt);
+    if steht { Oben::Steht } else { Oben::Klettert }
+}

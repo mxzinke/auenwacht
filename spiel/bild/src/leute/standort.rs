@@ -1,0 +1,243 @@
+//! Where somebody is seen: near where the rules have them, but with the weight of a body, round the corners and through the doors.
+use super::*;
+
+/// Seconds a body takes to follow, and to turn.
+pub(super) const TRAEGE: f32 = 0.11;
+pub(super) const WENDIG: f32 = 0.085;
+impl Figur {
+    /// From where the rules have somebody to where they are seen.
+    pub(super) fn folge_nach(&mut self, p: &mut Vector3, blick: &mut f32, traege: f32, sofort: bool, dt: f32) {
+        let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        match &mut self.nach {
+            Some((o, b)) if !sofort && !self.frisch && o.distance_squared_to(*p) < 1.4 => {
+                let alt = *o;
+                *o += (*p - *o) * (1. - (-dt / traege).exp());
+                let wende = if traege < TRAEGE { traege } else { WENDIG };
+                *b = bogen(*b + (bogen(*blick - *b) * (1. - (-dt / wende).exp())).clamp(-9. * dt, 9. * dt));
+                if dt > 0. {
+                    self.fahrt = Vector2::new(o.x - alt.x, o.z - alt.z).length() / dt;
+                }
+                (*p, *blick) = (*o, *b);
+            }
+            n => *n = Some((*p, *blick)),
+        }
+    }
+    /// Between street and hall somebody only walks, whatever the rules already have them do.
+    pub(super) fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld) -> Option<Mensch> {
+        let jetzt = self.vorher.lerp(self.jetzt, anteil);
+        if self.drin != m.drin {
+            let war = std::mem::replace(&mut self.drin, m.drin);
+            let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
+            self.gang = match (war, m.drin, self.lage) {
+                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
+                // Who carries a stretcher keeps step with it.
+                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
+                    haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt, m.hoch > 0.5))
+                }
+                _ => None,
+            };
+        }
+        let g = self.gang.as_mut()?;
+        if m.gegner.is_some() || m.tot.is_some() || !g.weiter(jetzt, m.tempo, dt) {
+            self.gang = None;
+            return None;
+        }
+        let (tempo, buendel) = (g.tempo, self.tracht.buendel > 0);
+        let haltung = if tempo > 1.9 && m.haltung == Haltung::Rennen { Haltung::Rennen } else { Haltung::Gehen };
+        Some(Mensch { drin: None, haltung, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
+    }
+    /// The place between two steps of the rules, with everything only the picture knows of.
+    pub(super) fn ort(&mut self, m: &Mensch, welt: &Welt, haeuser: &Haeuser, anteil: f32, paarplatz: Option<&Tanz>, stamm: Option<&(Vector3, f32)>, dt: f32) -> (Vector3, f32) {
+        let mut p = self.vorher.lerp(self.jetzt, anteil);
+        if let Some(g) = &self.gang {
+            p = g.ort;
+        }
+        if m.wer == Wer::Kind {
+            let ziel = if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. };
+            self.hub += (ziel - self.hub).clamp(-0.14 * dt, 0.14 * dt);
+            p.y += self.hub;
+        }
+        let d = (self.blick[1] - self.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        let mut blick = self.blick[0] + d * anteil;
+        if let Some(g) = &self.gang {
+            blick = g.blick;
+        }
+        if paarplatz.is_some() || self.tanz != Vector3::ZERO || self.dreh != 0. {
+            let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
+            let schritt = dt;
+            self.tanz = self.tanz.move_toward(versatz, schritt * 0.37);
+            let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            self.dreh = bogen(self.dreh + bogen(winkel - self.dreh).clamp(-5.3 * schritt, 5.3 * schritt));
+            if self.dreh.abs() < 0.0001 {
+                self.dreh = 0.;
+            }
+            p += self.tanz;
+            blick += self.dreh;
+        }
+        if self.versatz.ort != Vector3::ZERO || self.versatz.dreh != 0. {
+            let v = self.versatz.ort;
+            // Whoever is pushed onto the steps of a house fights on them, not in them.
+            let o = [m.ort[0] + v.x, m.ort[1] + v.z];
+            let hinauf = if m.hoch > 0. || v == Vector3::ZERO {
+                0.
+            } else {
+                match crate::tuer::stufe(welt, haeuser, o) {
+                    Some(y) => y.max(welt.boden_hoehe(o)) - p.y,
+                    None if crate::tuer::stufe(welt, haeuser, m.ort).is_some() => welt.boden_hoehe(o) - p.y,
+                    None => duell::stufe(welt, m.ort, v),
+                }
+            };
+            p += v + Vector3::UP * hinauf;
+            blick += self.versatz.dreh;
+        }
+        if m.fuhre == Fuhre::Karre || self.schwenk != (Vector3::ZERO, 0.) {
+            let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            let (ort, dreh) = if m.fuhre == Fuhre::Karre { schwenk(m, p, blick) } else { (Vector3::ZERO, 0.) };
+            let schritt = dt;
+            let alt = blick + self.schwenk.1;
+            // What the rules turn at once the barrow has not turned yet.
+            let ruck = if self.karrenblick.is_finite() { bogen(self.karrenblick - alt).clamp(-0.6, 0.6) } else { 0. };
+            let jetzt = self.schwenk.1 + ruck;
+            self.schwenk = (self.schwenk.0.move_toward(ort, schritt * 1.5), jetzt + bogen(dreh - jetzt).clamp(-1.9 * schritt, 1.9 * schritt));
+            p += self.schwenk.0;
+            p.y += welt.boden_hoehe([p.x, p.z]) - welt.boden_hoehe([p.x - self.schwenk.0.x, p.z - self.schwenk.0.z]);
+            blick += self.schwenk.1;
+            self.karrenblick = blick;
+        } else {
+            self.karrenblick = f32::NAN;
+        }
+        if let Some(&(mitte, dick)) = stamm {
+            let soll = Vector3::new(mitte.x, p.y, mitte.z) - Vector3::new(blick.sin(), 0., blick.cos()) * regeln::Baum::hiebweite(dick) - p;
+            self.zum_stamm = self.zum_stamm.move_toward(soll.limit_length(Some(0.6)), dt * 0.55);
+        } else if self.zum_stamm != Vector3::ZERO {
+            self.zum_stamm = self.zum_stamm.move_toward(Vector3::ZERO, dt * 0.55);
+        }
+        p += self.zum_stamm;
+        (p, blick)
+    }
+    /// Shows and hides the figure; the dead fade away unless blood is allowed.
+    pub(super) fn sichtbar(&mut self, m: &Mensch, welt: &Welt, blut: bool) -> bool {
+        let blende = if blut { 0. } else { ((m.tot.unwrap_or(0.) - 25.) / 1.5).clamp(0., 1.) };
+        if blende != self.blende {
+            self.blende = blende;
+            for x in self.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+                x.cast::<MeshInstance3D>().set_transparency(blende);
+            }
+        }
+        let sichtbar = m.drin.is_none() && blende < 1. && !welt.verborgen(m);
+        if sichtbar != self.sichtbar {
+            self.sichtbar = sichtbar;
+            if !sichtbar && let Some((_, mut a)) = self.am_guertel.take() {
+                a.queue_free();
+            }
+            self.knoten.set_visible(sichtbar);
+            self.frisch = true;
+            if sichtbar && !self.clip.is_empty() {
+                self.spieler.play();
+            } else {
+                self.spieler.pause();
+            }
+        }
+        sichtbar
+    }
+    /// Puts the body there, limping if it has to.
+    pub(super) fn stelle(&mut self, m: &Mensch, (p, blick): (Vector3, f32), dt: f32) {
+        // Over the bandaged leg the body sinks to that side, and the step is over quickly.
+        let lahm = m.wund > 0 && m.haltung == Haltung::Gehen && m.fuhre == Fuhre::Hand;
+        if lahm || self.hinkt != 0. {
+            let (links, rechts) = {
+                let b = self.fuesse.bind();
+                (b.zehen[0], b.zehen[1])
+            };
+            let soll = if lahm { ((rechts.y - links.y) / 0.07).clamp(-1., 1.) } else { 0. };
+            self.hinkt += (soll - self.hinkt) * (1. - (-11. * dt).exp());
+            if !lahm && self.hinkt.abs() < 0.01 {
+                self.hinkt = 0.;
+            }
+        }
+        if self.zeigt && (self.steht != self.lage || self.hinkt != 0.) {
+            self.steht = self.lage;
+            let sinkt = self.hinkt.max(0.);
+            let dreh = Basis::from_axis_angle(Vector3::UP, blick) * Basis::from_axis_angle(Vector3::RIGHT, self.neigt) * Basis::from_axis_angle(Vector3::BACK, -0.085 * sinkt);
+            self.knoten.set_transform(Transform3D::new(dreh, p));
+        }
+    }
+    /// Tells the feet whether to stay where they are set down. True if they are near enough to be seen.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn setze_fuesse(&mut self, m: &Mensch, u: &Umstand, haeuser: &Haeuser, feld: &Blickfeld, p: Vector3, wand: bool, dt: f32) -> bool {
+        let (welt, zeigt, neigt) = (u.welt, self.zeigt, self.neigt);
+        // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
+        let nah = zeigt && (feld.alle || p.distance_squared_to(feld.auge) < 26. * 26.) && self.fuesse.bind().da();
+        if self.fuesse.is_active() != nah {
+            self.fuesse.set_active(nah);
+            self.fuesse.bind_mut().vergiss();
+        }
+        if nah {
+            let geht = u.laeuft && !u.halt && m.tempo > 0.;
+            // Lying, sitting high, climbing and dancing in pairs the feet do as the clip has them.
+            let steht = !matches!(
+                m.haltung,
+                Haltung::Liegen
+                    | Haltung::Nickerchen
+                    | Haltung::Tot
+                    | Haltung::Hinfallen
+                    | Haltung::Aufrappeln
+                    | Haltung::Weinen
+                    | Haltung::Steigen
+                    | Haltung::Absteigen
+                    | Haltung::Decken
+                    | Haltung::Schlittern
+                    | Haltung::Aufschrecken
+            ) && self.hub <= 0.01
+                && !self.clip.ends_with("_essen_boden");
+            // In a fight the body moves freely and the feet follow, with long quick steps.
+            let ficht = m.hoch <= 0.
+                && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen)
+                && (m.gegner.is_some() || self.versatz.ort != Vector3::ZERO);
+            let mut b = self.fuesse.bind_mut();
+            b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && u.paarplatz.is_none();
+            b.geht = geht;
+            b.ficht = ficht;
+            b.dt += dt;
+            if self.gang.is_some() {
+                b.auf(|o| crate::tuer::stufe(welt, haeuser, o).unwrap_or_else(|| welt.boden_hoehe(o)), p);
+            } else {
+                b.auf(|o| welt.boden_hoehe(o), p);
+            }
+        }
+        nah
+    }
+}
+/// The wheel of a barrow keeps to the way and does not swing round with every turn: it runs ahead over the next corner,
+/// and whoever pushes comes round behind it.
+pub(super) fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
+    const RAD: f32 = 1.91;
+    if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) || m.pfad.is_empty() {
+        return (Vector3::ZERO, 0.);
+    }
+    let (mut rad, mut rest) = ([p.x, p.z], RAD);
+    for &z in m.pfad.iter().rev() {
+        let d = regeln::abstand(rad, z);
+        if d >= rest {
+            rad = [0, 1].map(|i| rad[i] + (z[i] - rad[i]) * rest / d);
+            rest = 0.;
+            break;
+        }
+        (rad, rest) = (z, rest - d);
+    }
+    // At the end of the way it stands as it has to for loading.
+    let ende = m.pfad[0];
+    let (s, c) = match m.plan.get(1) {
+        Some(Tun::Schau(z)) if matches!(m.plan[0], Tun::Geh(_)) && regeln::abstand(*z, ende) > 0.1 => (z[0] - ende[0]).atan2(z[1] - ende[1]),
+        _ => blick,
+    }
+    .sin_cos();
+    let rad = [rad[0] + rest * s, rad[1] + rest * c];
+    let hin = [rad[0] - p.x, rad[1] - p.z];
+    if hin[0].hypot(hin[1]) < 0.5 {
+        return (Vector3::ZERO, 0.);
+    }
+    let w = hin[0].atan2(hin[1]);
+    let dreh = (w - blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    (Vector3::new(hin[0] - RAD * w.sin(), 0., hin[1] - RAD * w.cos()).limit_length(Some(0.8)), dreh)
+}
