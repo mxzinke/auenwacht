@@ -20,7 +20,10 @@ pub const TRIEB: f32 = 2.;
 /// Seconds of work that must be left on a site before he looks at it.
 const LOHNT: f32 = 400.;
 /// Days between two of them.
-const RUHE: u32 = 3;
+pub const RUHE: u32 = 3;
+/// What an adorned roof does for the mood of everybody, and how many of them count.
+pub const ZIERDE: f32 = 0.02;
+pub const ZIERDEN: usize = 3;
 /// Seconds of work on the roof.
 const SCHMUCKZEIT: f32 = 100.;
 

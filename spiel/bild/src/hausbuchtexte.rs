@@ -16,7 +16,7 @@ use regeln::vorhaben::{KIRCHWEIH, RUHE};
 use regeln::welt::Grund;
 use regeln::winter::OFEN;
 use regeln::wunsch::{Anliegen, Rang};
-use regeln::{Art, Ware, Welt};
+use regeln::{Art, Ware, Welt, bulle, gasthaus, meister};
 
 /// Folder and name of a painted sign.
 pub type Zeichen = (&'static str, String);
@@ -86,6 +86,8 @@ pub enum Thema {
     Nachbarn,
     Vorhaben,
     Feste,
+    Meister,
+    Bulle,
     Waehlen,
     Kamera,
     Werkzeughand,
@@ -210,7 +212,7 @@ impl Kapitel {
                 ("Handwerk", bau(&[Handwerkerhaus, Backstube, Schmiede, Braukeller])),
                 ("Markt", bau(&[Marktplatz, Taverne, Gaestekammer])),
                 ("Land und Wehr", bau(&[Vorposten, Wachturm, Mauer, Tor, Eckturm, Weg])),
-                ("Große Vorhaben", bau(&[Brunnenhaus, Glockenturm, Gaestehaus, Marktkreuz, Stadtkirche])),
+                ("Große Vorhaben", bau(&[Brunnenhaus, Glockenturm, Marktkreuz, Gaestehaus, Stadtkirche])),
                 ("Burg", bau(&Art::BURG)),
             ],
             Kapitel::Waren => vec![
@@ -227,7 +229,7 @@ impl Kapitel {
             Kapitel::Markt => vec![("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])), ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec())],
             Kapitel::Wege => vec![("", thema(&[T::Strassen, T::Ring]))],
             Kapitel::Gefahr => vec![("", thema(&[T::Raeuber, T::Diebe, T::Wachen, T::Feuer, T::Nachbarn, T::Fehde]))],
-            Kapitel::Raenge => vec![("Vom Weiler zur Reichsstadt", Rang::ALLE.map(Seite::Rang).to_vec()), ("Taler ausgeben", thema(&[T::Vorhaben, T::Feste]))],
+            Kapitel::Raenge => vec![("Vom Weiler zur Reichsstadt", Rang::ALLE.map(Seite::Rang).to_vec()), ("Taler ausgeben", thema(&[T::Vorhaben, T::Feste, T::Meister, T::Bulle]))],
             Kapitel::Maus => vec![("", thema(&[T::Waehlen, T::Kamera, T::Werkzeughand, T::Zeichen]))],
         }
     }
@@ -329,6 +331,8 @@ impl Thema {
             T::Nachbarn => "Nachbarn",
             T::Vorhaben => "Große Vorhaben",
             T::Feste => "Feste",
+            T::Meister => "Baumeister auf Zeit",
+            T::Bulle => "Zuchtbulle",
             T::Waehlen => "Wählen und schließen",
             T::Kamera => "Umschauen",
             T::Werkzeughand => "Haus in der Hand",
@@ -374,6 +378,8 @@ impl Thema {
             T::Nachbarn => z("grund", "wort"),
             T::Vorhaben => z("bau", "glockenturm"),
             T::Feste => z("knopf", "fest"),
+            T::Meister => z("bau", "zierde0"),
+            T::Bulle => z("gesicht", "bulle"),
             T::Waehlen => z("zeiger", "hand_64"),
             T::Kamera => z("zeiger", "greifen_64"),
             T::Werkzeughand => z("zeiger", "bauen_64"),
@@ -625,6 +631,32 @@ fn bau(a: Art) -> Eintrag {
     if a.lager() || matches!(a, Taverne | Wohnhaus) {
         reihen.push(reihe("Platz für", vec![Bild(z("lage", "voll"), format!("{} Ladungen", a.platz()), "So viel passt hinein")]));
     }
+    if a == Weide {
+        reihen.push(reihe("Mehr Wolle", vec![t(T::Bulle), Pfeil, w(Ware::Wolle, bulle::WOLLE)]));
+    }
+    if a == Gaestehaus {
+        let [pilger, bote, haendler] = gasthaus::BETT;
+        reihen.push(reihe(
+            "Zahlen",
+            vec![
+                Bild(z("gesicht", "fremd_pilger"), String::new(), "Pilger"),
+                Klebt,
+                taler(pilger),
+                Bild(z("gesicht", "fremd_bote"), String::new(), "Boten und Reisende"),
+                Klebt,
+                taler(bote),
+                Bild(z("gesicht", texte::gastbild(Gast::Kraemer)), String::new(), "Händler"),
+                Klebt,
+                taler(haendler),
+                Zeile,
+                Bild(z("grund", "satt"), String::new(), "Abendbrot"),
+                Klebt,
+                taler(format!("+{}", gasthaus::ZEHRUNG)),
+                wort("mit Abendbrot"),
+            ],
+        ));
+        reihen.push(reihe("Mehr Gäste", vec![t(T::Strassen), b(Glockenturm), b(Stadtkirche), t(T::Meister)]));
+    }
     // Several goods at their work go the same ways: a click leads to whatever helps or hinders.
     let mut schneller: Vec<Stueck> = match a {
         Backstube | Braukeller => vec![b(Brunnenhaus), w(Ware::Werkzeug, "")],
@@ -635,7 +667,8 @@ fn bau(a: Art) -> Eintrag {
         Glockenturm | Marktkreuz => vec![t(T::Preise), t(T::Markttag)],
         Wachturm => vec![w(Ware::Waffen, ""), t(T::Wachen)],
         Taverne => vec![w(Ware::Bier, ""), t(T::Laune)],
-        Marktplatz | Gaestekammer | Gaestehaus => vec![t(T::Markttag), t(T::Zuzug)],
+        Gaestehaus => vec![t(T::Markttag), t(T::Meister)],
+        Marktplatz | Gaestekammer => vec![t(T::Markttag), t(T::Zuzug)],
         Vorposten => vec![t(T::Gebiete)],
         Mauer | Tor | Eckturm => vec![t(T::Ring), t(T::Raeuber), t(T::Diebe)],
         Bergfried | Palas | Rundtuerme | Stadtburg => vec![t(T::Raeuber), b(Burg)],
@@ -645,7 +678,7 @@ fn bau(a: Art) -> Eintrag {
         _ => vec![],
     };
     // Who works there and what makes them quicker is one line, right below the work itself.
-    let mit = p.haende > 0 && !matches!(a, Wachturm | Taverne);
+    let mit = p.haende > 0 && !matches!(a, Wachturm | Taverne | Gaestehaus);
     if !schneller.is_empty() && !mit {
         reihen.push(reihe("Siehe auch", std::mem::take(&mut schneller)));
     }
@@ -684,7 +717,7 @@ fn bau(a: Art) -> Eintrag {
         Braukeller => format!("Braut Bier für die Taverne. Mit einem Brunnenhaus im Dorf geht es {} schneller. Behalt das Korn im Auge.", viertel(AM_BRUNNEN)),
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
         Gaestekammer => "Händler schlafen hier und handeln am nächsten Tag noch bis Mittag. An Markttagen findet eine Familie mehr zu uns.".into(),
-        Gaestehaus => format!("{} Kammern für Händler, Pilger und Boten. Am Morgen zahlen sie, mit Abendbrot mehr, also halt Brot und Bier bereit. Händler handeln einen Tag länger, und auch der Baumeister auf Zeit schläft hier.", regeln::gasthaus::KAMMERN.len()),
+        Gaestehaus => format!("{} Kammern für Händler, Pilger und Boten. Am Morgen zahlen sie, mit Abendbrot mehr, also halt Brot und Bier bereit. Händler handeln einen Tag länger, und auch der Baumeister auf Zeit schläft hier.", gasthaus::KAMMERN.len()),
         Marktplatz => format!("Ohne ihn steht nur Pfiffig am Burgtor. Mit ihm kommen jeden vierten Tag {} Händler, ab dem Marktflecken {}. Und erst mit ihm darfst du pflastern.", kommen(Rang::Dorf), kommen(Rang::Marktflecken)),
         Karrenschuppen => format!("Zwei Leute mit Karren. Jeder schafft {}-mal so viel wie einer zu Fuß, auf Pflaster dazu viel schneller.", fuhrlast(Ware::Bretter, false) / Ware::Bretter.last()),
         Keller => "Fisch und Brot verderben hier nie. Er steht am Lager oder an der Taverne.".into(),
@@ -961,6 +994,7 @@ fn thema(x: Thema) -> Eintrag {
                 vec![
                     reihe("Hebt", gruende(&[(Fest, 1.), (Stolz, 1.), (Wort, 1.), (Satt, 1.), (Abwechslung, 2.), (Bier, 1.), (Tuch, 1.), (Dach, 1.), (Sicher, 1.), (Warm, 1.), (Strasse, 1.), (Schoen, 1.)])),
                     reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
+                    reihe("Schönes Dorf", vec![t(T::Vorhaben), b(Art::Stadtkirche), t(T::Meister)]),
                 ],
                 format!("Jede Familie zählt zusammen, was sie freut und ärgert. Ab {} von 1 gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang.", komma(FROH)),
                 "Ich bin immer gut gelaunt. Man sieht es nur nicht. Schon seit Jahren nicht.",
@@ -1086,7 +1120,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
                 reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
-                reihe("Länger", vec![b(Art::Gaestekammer), b(Art::Gaestehaus), wort("bis zum nächsten Mittag")]),
+                reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag"), Zeile, b(Art::Gaestehaus), wort("bis zum nächsten Abend")]),
                 reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort("und mit"), b(Art::Marktkreuz), wort("auch im Frühling")]),
             ],
             format!("Händler bleiben bis zum Abend, gebracht wird aber nur bis gegen {} Uhr. Auf dem Jahrmarkt nehmen und bringen sie mehr, ehe sich der Preis bewegt.", stunde((SCHLUSS * 2.).round() / 2.)),
@@ -1266,7 +1300,7 @@ fn thema(x: Thema) -> Eintrag {
             }
             (
                 "Wofür Taler gut sind.",
-                vec![reihe("Meisterlohn", v), reihe("Auch", vec![t(T::Feste)])],
+                vec![reihe("Meisterlohn", v), reihe("Auch", vec![t(T::Feste), t(T::Meister), Klebt, taler(meister::HANDGELD), t(T::Bulle), Klebt, taler(bulle::PREIS)])],
                 "Ein fremder Meister kommt, wenn du ihn bezahlst, Steine und Bretter gibt das Dorf dazu. Neue Ideen gibt es eine nach der anderen, du findest sie an der Burg. Jedes fertige hebt für immer die Laune.".into(),
                 "Eine Statue von mir war auch im Gespräch. Das Gespräch war kurz.",
             )
@@ -1280,6 +1314,39 @@ fn thema(x: Thema) -> Eintrag {
             format!("Gefeiert wird am selben Abend, nach 20 Uhr am nächsten. Eine Kirchweih kostet {KIRCHWEIH} Taler und einen für jeden Kopf im Dorf. Sie geht nicht im Winter und höchstens alle {RUHE} Tage."),
             "Ich tanze nur, wenn keiner schaut. Deshalb schauen immer alle.",
         ),
+        T::Meister => (
+            "Treibt eine große Baustelle an.",
+            vec![
+                reihe("Nötig", vec![geh(Seite::Rang(Rang::Marktflecken)), b(Art::Gaestehaus), wort("ein freies Bett")]),
+                reihe("Kostet", vec![taler(meister::HANDGELD), wort("sofort, dann"), taler(meister::TAGELOHN), wort("jeden Morgen")]),
+                reihe("Bringt", vec![t(T::Bauen), wort(format!("×{}, wo er danebensteht", komma(meister::TRIEB)))]),
+                reihe(
+                    "Zum Abschied",
+                    [0, 1, 2]
+                        .map(|i| Bild(("bau", format!("zierde{i}")), String::new(), texte::schmuckname(i)))
+                        .into_iter()
+                        .chain([Pfeil, Bild(z("grund", "schoen"), format!("+{:.0}", meister::ZIERDE * 100.), "Laune für alle"), wort(format!("je Dach, höchstens {} zählen", meister::ZIERDEN))])
+                        .collect(),
+                ),
+            ],
+            format!("Du rufst ihn an der Burg oder an der Baustelle. Zu Mauern, zur Stadtkirche und im Winter kommt er nicht, und nach jedem Besuch ist {} Tage Pause. Fehlt am Morgen sein Lohn, geht er, und das Dach bleibt kahl.", meister::RUHE),
+            "Er hat sich mein Haus angesehen und den Hut abgenommen. So wie auf dem Friedhof.",
+        ),
+        T::Bulle => {
+            let tage = bulle::GEDULD / bulle::LANGWEILIG.len() as f32;
+            (
+                "Macht Kälber, Mist und Ausflüge.",
+                vec![
+                    reihe("Nötig", vec![geh(Seite::Rang(Rang::Marktflecken)), b(Art::Marktkreuz), b(Art::Weide), wort("mit Hirte"), taler(bulle::PREIS)]),
+                    reihe("Kälber", vec![b(Art::Bauernhof), Pfeil, Bild(z("gesicht", "kalb"), "1".into(), "Kalb"), wort(format!("alle {} Tage je Hof, höchstens {} zugleich", bulle::REIF, bulle::KAELBER))]),
+                    reihe("Verkauf", vec![Bild(z("gesicht", "kalb"), String::new(), "Kalb"), wort(format!("nach {} Tagen", bulle::REIF)), Pfeil, t(T::Markttag), Pfeil, taler(bulle::KALB)]),
+                    reihe("Wolle", vec![b(Art::Weide), Pfeil, w(Ware::Wolle, bulle::WOLLE), wort(format!("statt {SCHUR}"))]),
+                    reihe("Reißt aus", vec![wort(format!("mit Hirte alle {tage:.0} Tage, ohne {}-mal so oft", komma(bulle::ALLEIN)))]),
+                ],
+                "Wird ihm langweilig, geht er durchs Dorf und tritt Korn nieder. Zwei Leute fangen ihn wieder ein, sonst kommt er am Abend selbst heim. Im Winter bleibt er auf der Weide.".into(),
+                "Ich hab ihm fest in die Augen geschaut. Danach hab ich ihm mein Brot gegeben.",
+            )
+        }
         T::Waehlen => (
             "Links wählt, rechts schließt.",
             vec![

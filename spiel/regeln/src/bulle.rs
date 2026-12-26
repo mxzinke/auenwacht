@@ -17,11 +17,14 @@ pub const PREIS: i32 = 160;
 pub const KALB: i32 = 20;
 /// Days until it has, and how many there are at most.
 pub const REIF: u32 = 4;
-const KAELBER: usize = 3;
+pub const KAELBER: usize = 3;
 /// Bundles of wool in spring on the pasture he has dunged, elsewhere it is five.
 pub const WOLLE: u16 = 7;
-/// Hours of the working day until he has had enough, with a shepherd beside him. Alone it takes a fifth of that.
-const GEDULD: f32 = 48.;
+/// Hours of the working day until he has had enough, with a shepherd beside him. Alone it goes so much faster.
+pub const GEDULD: f32 = 48.;
+pub const ALLEIN: f32 = 5.;
+/// The hours in which he gets bored.
+pub const LANGWEILIG: std::ops::Range<u32> = 8..16;
 /// From the hand on the rope to the middle of him.
 const STRICK: f32 = 3.2;
 /// Sights in this town.
@@ -277,9 +280,9 @@ impl Welt {
             if self.bau(weide).is_none_or(|b| b.abriss) {
                 // Nobody has asked him before pulling the fence down.
                 self.ausbruch();
-            } else if (8..16).contains(&h) && !winter && !alarm {
+            } else if LANGWEILIG.contains(&h) && !winter && !alarm {
                 let b = self.vieh.bulle.as_mut().unwrap();
-                b.unruhe += if hirte { 1. } else { 5. } / GEDULD;
+                b.unruhe += if hirte { 1. } else { ALLEIN } / GEDULD;
                 if b.unruhe >= 1. {
                     self.ausbruch();
                 }
