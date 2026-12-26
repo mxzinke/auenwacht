@@ -7,6 +7,7 @@ use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
 pub type Zeichen = (&'static str, String);
+#[derive(Clone)]
 pub struct Rat {
     /// What Wendelin says to it.
     pub text: String,
@@ -623,7 +624,33 @@ pub fn rat(welt: &Welt) -> Rat {
         let (was, tu) = if frei { (("knopf", "karte".into()), Wunsch::Blatt(Some(Blatt::Karte))) } else { (("knopf", "abriss".into()), Wunsch::Modus(Modus::Abriss)) };
         return Rat { text: texte::haus(&text, a), warum: hausbild(a), was, art: None, tu, eilt: r.eilt };
     }
-    r
+    if nachts(welt) && !r.eilt { am_abend(welt, r) } else { r }
+}
+/// The first nights are new to everybody. Later one knows what a night is.
+const NAECHTE: u32 = 5;
+pub fn nachts(welt: &Welt) -> bool {
+    welt.tag() < NAECHTE && !welt.arbeitszeit() && !(6. ..18.).contains(&welt.stunde())
+}
+/// Nobody builds in the dark, but one can choose a place, and else let the night run.
+fn am_abend(welt: &Welt, r: Rat) -> Rat {
+    if r.art.is_some() {
+        let text = heute(welt, &["Nachts baut keiner, aber zeigen kannst du es ihnen schon.", "Such im Dunkeln schon den Platz aus, morgen tun wir so, als wär es unsere Idee.", "Stell es jetzt hin, dann wachen sie auf und haben Arbeit."]);
+        // He has introduced himself in the morning.
+        let r = Rat { text: r.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. ", ""), ..r };
+        return Rat { text: dazu(&text, &r), ..r };
+    }
+    if !matches!(r.tu, Wunsch::Wahl(_) | Wunsch::Rat) {
+        return r;
+    }
+    let text = heute(
+        welt,
+        &[
+            "Alles schläft, nur wir zwei nicht. Soll ich die Uhr ein bisschen schubsen? Bis zum Hahn, dann lass ich los.",
+            "Ich kann die Nacht nicht wegzaubern. Aber ich kenn einen, der die Turmuhr dreht. Ich bin es.",
+            "Eine Nacht ist lang, wenn man nicht schnarcht. Ich dreh die Uhr schneller, und morgen weiß ich von nichts.",
+        ],
+    );
+    Rat { text, warum: ("lage", "feierabend".into()), was: ("knopf", "tempo2".into()), art: None, tu: Wunsch::Nachttempo, eilt: false }
 }
 thread_local! {
     /// What he has been saying, and since which day.
@@ -1115,7 +1142,7 @@ fn kirche(welt: &Welt) -> Option<Rat> {
         } else {
             heute(welt, &["Lotrecht will {n} Taler, dann baut er weiter. Ich hab ihm Suppe gegeben. Die hat er auch genommen.", "Für den nächsten Teil der Kirche fehlen Taler. {n} braucht er. Verkauf den Händlern was, am besten viel."]).replace("{n}", &preis.to_string())
         };
-        return Some(Rat { text, warum: hausbild(Art::Stadtkirche), was: if reich { ("knopf", "anliegen".into()) } else { ("ware", "taler".into()) }, art: None, tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Markt)) }, eilt: false });
+        return Some(Rat { text, warum: hausbild(Art::Stadtkirche), was: if reich { ("knopf", "frage".into()) } else { ("ware", "taler".into()) }, art: None, tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Markt)) }, eilt: false });
     }
     let Lage::WartetBau(w) = welt.lage(b.id) else { return None };
     let r = abhilfe(welt, w, b.fehlt(w), 2).filter(|_| welt.baustoff_fehlt(b))?;
@@ -1237,6 +1264,79 @@ mod proben {
         w.befehl(Befehl::Bau { art: Art::Brunnenhaus, ort, dreh }).unwrap();
         w.taler = 500;
         assert!(vorhaben(&w).is_none(), "eins nach dem anderen");
+    }
+    /// The first nights: a place can be chosen, or the clock pushed. What cannot wait still comes first, and by day nobody speaks of it.
+    #[test]
+    fn die_erste_nacht_hat_etwas_zu_tun() {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(3);
+        let tag = rat(&w);
+        assert!(tag.art.is_some() && !nachts(&w));
+        w.zeit = 21. / 24. * regeln::TAG as f64;
+        let abend = rat(&w);
+        assert_eq!(abend.art, tag.art, "das Nächste bleibt das Nächste");
+        assert_ne!(abend.text, tag.text);
+        // One sentence, or the half that matters is cut off.
+        assert!(abend.text.contains("aber zeigen") || abend.text.contains("Idee") || abend.text.contains("wachen sie auf"), "{}", abend.text);
+        assert!(!abend.text.contains("Guten Morgen"), "{}", abend.text);
+        let a = tag.art.unwrap();
+        let (ort, dreh) = crate::platzsuche::leuchtet(&w, a).unwrap().0[0];
+        w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
+        assert!(matches!(rat(&w).tu, Wunsch::Nachttempo), "{}", rat(&w).text);
+    }
+    /// The first money decision is the player's: never more than the purse holds, whatever the steward would like.
+    #[test]
+    fn der_vorschlag_bleibt_im_beutel() {
+        let mut w = Welt::neu(3);
+        for taler in [0, 1, 20, 500] {
+            w.taler = taler;
+            let n = crate::tafel::bogen::reicht(&w, Ware::Kohl, 12);
+            assert!(n <= 12 && n as i32 * w.bestellpreis(Ware::Kohl) <= taler, "{n} für {taler}");
+        }
+        assert_eq!(crate::tafel::bogen::reicht(&w, Ware::Kohl, 12), 12);
+    }
+    /// The row opens with what he asks for in the hand, and with nothing asked for it is what was built last.
+    #[test]
+    fn die_hand_nimmt_was_der_vogt_raet() {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(3);
+        w.zeit = 10. / 24. * regeln::TAG as f64;
+        let a = rat(&w).art.unwrap();
+        let hat = |w: &Welt, a: Art| (0..crate::tafel::GRUPPEN.len()).filter(|&g| crate::tafel::GRUPPEN[g].contains(&a)).any(|g| matches!(crate::tafel::vorwahl(w, g), Some(Modus::Bau(x) | Modus::Reihe(x)) if x == a));
+        assert!(hat(&w, a), "{}", a.name());
+        w.offen = regeln::wunsch::REIHE.len() - 1;
+        let gelassen = |w: &Welt| rat(w).art.is_none_or(|r| r != Art::Lager && r != Art::Wohnhaus);
+        let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Lager).unwrap().0[0];
+        w.befehl(Befehl::Bau { art: Art::Lager, ort, dreh }).unwrap();
+        assert!(!gelassen(&w) || hat(&w, Art::Lager));
+    }
+    /// What he asks for in the first days stands under the same name on the button.
+    #[test]
+    fn was_der_vogt_will_heisst_wie_der_knopf() {
+        for a in [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer, Art::Berghuette, Art::Steinbruch, Art::Acker, Art::Muehle] {
+            assert!(texte::vogt(a).contains(a.name()), "{}: {}", a.name(), texte::vogt(a));
+        }
+    }
+    /// Two logs in the store are not three, whatever he would like to say.
+    #[test]
+    fn zu_wenig_im_lager_heisst_nicht_vorrat() {
+        let mut w = Welt::neu(3);
+        w.zeit = 10. / 24. * regeln::TAG as f64;
+        w.offen = regeln::wunsch::REIHE.len() - 1;
+        crate::platzsuche::sofort(true);
+        let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Wohnhaus).unwrap().0[0];
+        w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh }).unwrap();
+        let b = w.bauten.last().unwrap();
+        let (x, k) = b.posten().iter().map(|&(x, _)| (x, b.fehlt(x))).find(|x| x.1 > 1).unwrap();
+        for b in &mut w.bauten {
+            b.lager[x] = 0;
+        }
+        w.bauten[0].lager[x] = k - 1;
+        let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
+        assert!(t.contains(&(k - 1).to_string()) && !t.contains("Vorrat ist da") && !t.contains("Es liegt im Lager"), "{t}");
+        w.bauten[0].lager[x] = k;
+        let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
+        assert!(!t.contains("nur"), "{t}");
     }
     /// In this valley wood grows right up to the rock. A place for the hut is shown all the same, and a quarry fits beside it.
     #[test]
