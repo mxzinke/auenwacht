@@ -1424,35 +1424,43 @@ impl Welt {
         let grund = self.baugrund();
         // A close ring round the middle or a wide one round everything: whatever is worth its length.
         let mut wahl: Vec<(f32, Vec<Ort>, bool, Vec<u32>)> = vec![];
-        let mut zahl = 0;
-        for (nah, kapelle) in [15.5, 18., 21., 25.].into_iter().flat_map(|n| [(n, true), (n, false)]) {
-            let mut kern = self.kern(nah);
-            if kern.len() < zahl || kapelle && kern.len() == zahl || !kapelle && self.kapelle.is_none() {
-                continue;
+        let mut geschlossen = false;
+        // In a tight spot more houses stay outside, but only if nothing else closes.
+        for rund in [11.5, 20.] {
+            if geschlossen {
+                break;
             }
-            zahl = kern.len();
-            // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
-            let (mut dorn, mut versucht) = (dorn.clone(), 0);
-            for _ in 0..9 {
-                let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, kapelle) else { break };
-                // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
-                let zu = neins.is_empty() && self.zug(&p, true, &[]).zu;
-                wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 400. }, p, kapelle, kern.iter().map(|b| b.id).collect()));
-                let vorher = kern.len();
-                kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > 11.5));
-                if neins.is_empty() {
-                    break;
+            let mut zahl = 0;
+            for (nah, kapelle) in [15.5, 18., 21., 25.].into_iter().flat_map(|n| [(n, true), (n, false)]) {
+                let mut kern = self.kern(nah);
+                if kern.len() < zahl || kapelle && kern.len() == zahl || !kapelle && self.kapelle.is_none() {
+                    continue;
                 }
-                if kern.len() == vorher {
-                    // Nobody to leave outside: the line itself keeps away from where it was refused, a few times.
-                    versucht += 1;
-                    if versucht > 4 {
+                zahl = kern.len();
+                // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
+                let (mut dorn, mut versucht) = (dorn.clone(), 0);
+                for _ in 0..9 {
+                    let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, kapelle) else { break };
+                    // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
+                    let zu = neins.is_empty() && self.zug(&p, true, &[]).zu;
+                    geschlossen |= zu;
+                    wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 400. }, p, kapelle, kern.iter().map(|b| b.id).collect()));
+                    let vorher = kern.len();
+                    kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > rund));
+                    if neins.is_empty() {
                         break;
                     }
-                    for n in &neins {
-                        for (i, j) in (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))).filter(|(i, j)| i * i + j * j < 26) {
-                            if let Some(f) = Land::feld([n[0] + i as f32, n[1] + j as f32]) {
-                                dorn[f] += 900.;
+                    if kern.len() == vorher {
+                        // Nobody to leave outside: the line itself keeps away from where it was refused, a few times.
+                        versucht += 1;
+                        if versucht > 4 {
+                            break;
+                        }
+                        for n in &neins {
+                            for (i, j) in (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))).filter(|(i, j)| i * i + j * j < 26) {
+                                if let Some(f) = Land::feld([n[0] + i as f32, n[1] + j as f32]) {
+                                    dorn[f] += 900.;
+                                }
                             }
                         }
                     }

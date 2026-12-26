@@ -59,7 +59,7 @@ impl Welt {
             return Some("Haus am Wasser");
         }
         // The road: from the rim of the valley to the well, without great detours.
-        let Some(weg) = nah(ein, 3.).then(|| k.suche(ein, PLATZ)).flatten() else { return Some("Straße zu") };
+        let Some(weg) = nah(ein, 1.4).then(|| k.suche(ein, PLATZ)).flatten() else { return Some("Straße zu") };
         let lang: f32 = weg.windows(2).map(|w| abstand(w[0], w[1])).sum();
         if lang > 1.55 * abstand(ein, PLATZ) {
             return Some("Straße krumm");
@@ -92,6 +92,13 @@ impl Welt {
             if !nah([(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.], 1.6) || !nah([f[0], f[1]], 4.) || !nah([f[2], f[3]], 4.) {
                 return Some("Furt zu");
             }
+            // Nothing but gravel and shallow water from bank to bank.
+            if (2..=8).map(|k| k as f32 / 10.).any(|t| { let p = [f[0] + (f[2] - f[0]) * t, f[1] + (f[3] - f[1]) * t]; Land::feld(p).is_none_or(|i| l.sperrt(p, i)) }) {
+                return Some("Furt zu");
+            }
+        }
+        if self.adern.iter().any(|a| l.nass(a.ort)) {
+            return Some("Ader im Wasser");
         }
         let b = self.befund();
         let karg = |a: bool, wort: &'static str| a.then_some(wort);

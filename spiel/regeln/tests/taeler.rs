@@ -175,16 +175,23 @@ fn die_balken_sagen_was_da_ist() {
     assert!(stein[2] > aue[2] + 0.2 && stein[2] > fluss[2], "Erz");
     assert!(fluss[3] > aue[3] && moor[3] > stein[3], "Fisch");
 }
-/// Enemies wade as well as we do: a ring that ends on both sides of a ford is an open one.
+/// Enemies wade as well as we do: the river does the work of a wall, a ford does not.
 #[test]
 fn an_einer_furt_endet_keine_mauer() {
-    for saat in [5003, 5008, 5013] {
-        let w = Welt::neu(saat);
+    let mut gefragt = 0;
+    for saat in [5003, 5008, 5013, 5018, 5023] {
+        let mut w = Welt::neu(saat);
+        w.wehr_frei = true;
+        w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
         for f in &w.land.wesen.furten {
-            let m = [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.];
-            assert_eq!(w.rastet(m, &[]).1, ring::Rast::Frei, "Furt bei {m:?}");
+            let (m, d) = ([(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.], abstand([f[0], f[1]], [f[2], f[3]]));
+            let u = [(f[2] - f[0]) / d * 2., (f[3] - f[1]) / d * 2.];
+            let r = w.pruefe_wehr(Art::Mauer, [m[0] - u[0], m[1] - u[1]], [m[0] + u[0], m[1] + u[1]]);
+            assert_eq!(r, Ok(false), "Saat {saat}, Furt bei {m:?}");
+            gefragt += 1;
         }
         let tief = w.land.wesen.fluss.iter().map(|o| [o[0], o[1]]).filter(|&o| Land::feld(o).is_some()).min_by(|a, b| w.land.y(*a).total_cmp(&w.land.y(*b))).unwrap();
-        assert_eq!(w.rastet(tief, &[]).1, ring::Rast::Natur);
+        assert_eq!(w.pruefe_wehr(Art::Mauer, [tief[0] - 1., tief[1]], [tief[0] + 1., tief[1]]), Ok(true));
     }
+    assert_eq!(gefragt, 10);
 }
