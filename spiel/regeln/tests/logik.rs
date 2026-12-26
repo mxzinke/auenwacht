@@ -232,6 +232,7 @@ fn schweigen_ist_auch_ein_nein() {
         trotz: 0.,
         mal: 0,
         besorgt: false,
+        seit: 0.,
     });
     bis(&mut w, 1, 18.05, false);
     assert!(w.bitten.iter().any(|b| b.id == 77777 && b.stand == Stand::Vorbei));

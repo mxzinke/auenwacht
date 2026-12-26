@@ -141,6 +141,8 @@ struct Spiel {
     /// Back at the title evening falls over the village one comes from.
     abend: bool,
     sanft: bool,
+    /// What one was at when a slip led away from it.
+    rueckweg: Option<spiel::rueckweg::Rueckweg>,
     /// What another thread is reading for the next village, and what it has read.
     vorgelesen: Option<std::thread::JoinHandle<umzug::Vorgelesen>>,
     /// Where the camera stood in the village that is just being built, if somebody closes the window before it stands again.
@@ -414,6 +416,7 @@ impl INode3D for Spiel {
             klick_um: None,
             wischt: None,
             probe: None,
+            rueckweg: None,
             tafel_ms: 0.,
             planung: 0.,
             gleich: None,

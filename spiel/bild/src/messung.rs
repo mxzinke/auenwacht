@@ -234,7 +234,7 @@ pub struct Messung {
 }
 impl Messung {
     fn mit(weg: &'static [Etappe], lang: bool) -> Self {
-        KLICKS.lock().unwrap().clear();
+        KLICKS.lock().unwrap_or_else(|e| e.into_inner()).clear();
         profil::mitschreiben(true);
         let mut m = Self {
             befehle: Default::default(),
@@ -278,7 +278,7 @@ impl Messung {
             let seit = Instant::now();
             // The picture that is just being made does not know of it yet, the next one shows it.
             let danach = Callable::from_sync_fn("klick_kommt", move |_| {
-                let da = Callable::from_sync_fn("klick_da", move |_| KLICKS.lock().unwrap().push(seit.elapsed().as_secs_f32() * 1000.));
+                let da = Callable::from_sync_fn("klick_da", move |_| KLICKS.lock().unwrap_or_else(|e| e.into_inner()).push(seit.elapsed().as_secs_f32() * 1000.));
                 RenderingServer::singleton().request_frame_drawn_callback(&da);
             });
             RenderingServer::singleton().request_frame_drawn_callback(&danach);
@@ -511,7 +511,7 @@ impl Messung {
             let _ = write!(t, "\n{} {}", e.name, komma(stelle(&mut w.uhr, 0.99), 0));
         }
         // What the chip still has to do once the picture is handed over comes on top.
-        let mut k = std::mem::take(&mut *KLICKS.lock().unwrap());
+        let mut k = std::mem::take(&mut *KLICKS.lock().unwrap_or_else(|e| e.into_inner()));
         if !k.is_empty() {
             let _ = write!(t, "\nKlick bis Bild {}", komma(stelle(&mut k, 0.99) + mitte[0], 0));
         }

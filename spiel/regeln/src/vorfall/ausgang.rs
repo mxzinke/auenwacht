@@ -59,7 +59,7 @@ impl Welt {
                     }
                     if i == 0 {
                         // The first one finds the child and leads it home by the hand.
-                        plan.extend([Tun::Geh([v.ort[0] + 1.1, v.ort[1] + 0.3]), Tun::Schau(v.ort), Tun::Tu(Haltung::Stehen, 0.8, Wirkung::AnHand(kind))]);
+                        plan.extend([Tun::Geh(self.gegenueber(v.ort, [v.ort[0] + 1.1, v.ort[1] + 0.3])), Tun::Schau(v.ort), Tun::Tu(Haltung::Stehen, 0.8, Wirkung::AnHand(kind))]);
                         plan.extend([Tun::Geh(tuer), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Tat(v.id))]);
                     }
                     self.rufe(id, plan);
@@ -212,11 +212,10 @@ impl Welt {
     /// The free spot to talk to somebody at this place, on the side one comes from.
     pub(crate) fn gegenueber(&self, ort: Ort, von: Ort) -> Ort {
         let w = (von[0] - ort[0]).atan2(von[1] - ort[1]);
-        [0., 0.6, -0.6, 1.2, -1.2, 2., -2., 3.1]
-            .map(|d: f32| [ort[0] + 1.15 * (w + d).sin(), ort[1] + 1.15 * (w + d).cos()])
-            .into_iter()
-            .find(|&p| self.karte.frei(p))
-            .unwrap_or([ort[0] + 1.15 * w.sin(), ort[1] + 1.15 * w.cos()])
+        let rings = [0., 0.6, -0.6, 1.2, -1.2, 2., -2., 3.1].map(|d: f32| [ort[0] + 1.15 * (w + d).sin(), ort[1] + 1.15 * (w + d).cos()]);
+        // At the edge of a house a field may count as free where one stands in the wall already.
+        let luft = |p: &&Ort| self.karte.frei(**p) && self.bauten.iter().all(|b| b.art.begehbar() || !b.drin(**p, 0.15));
+        *rings.iter().find(luft).or_else(|| rings.iter().find(|&&p| self.karte.frei(p))).unwrap_or(&rings[0])
     }
     pub(crate) fn daneben_stehen(&self, ort: Ort) -> Ort {
         (0..8)

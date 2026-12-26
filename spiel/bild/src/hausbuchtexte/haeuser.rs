@@ -305,9 +305,9 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
                 if r != Rang::Reichsstadt {
                     "Dafür nötig"
                 } else if frei {
-                    "Dann"
+                    "Schritt 2"
                 } else {
-                    "Erst: freie Stadt"
+                    "Schritt 1"
                 },
                 v,
             ));
@@ -323,11 +323,11 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
             "Vier Häuser und ein Huhn. Das Huhn hat das Sagen.",
         ),
         Rang::Hofdorf => (
-            "Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",
+            "Für die ersten Taler gibt es jetzt das Brunnenhaus. Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",
             "Ab jetzt heißen wir Dorf. Fast. Vorn steht noch Hof.",
         ),
         Rang::Dorf => (
-            "Jetzt kommen Markt, Taverne, Wachturm und das erste große Vorhaben. Es kommen aber auch Räuberbanden.",
+            "Jetzt kommen Markt, Taverne, Wachturm und der Glockenturm. Es kommen aber auch Räuberbanden.",
             "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf.",
         ),
         Rang::Marktflecken => (

@@ -28,7 +28,9 @@ fn volle_truhe_zwei_auf_einmal() {
 }
 #[test]
 fn hoechstens_drei_und_der_reihe_nach() {
-    assert!(dorf(Rang::Hofdorf, 2000).vorhaben().is_empty(), "am Anfang gibt es andere Sorgen");
+    assert!(dorf(Rang::Weiler, 2000).vorhaben().is_empty(), "am Anfang gibt es andere Sorgen");
+    assert_eq!(dorf(Rang::Hofdorf, 2000).vorhaben()[0], Vorhaben::Bau(Art::Brunnenhaus), "wohin mit den ersten Talern?");
+    assert!(!dorf(Rang::Hofdorf, 2000).vorhaben().contains(&Vorhaben::Bau(Art::Glockenturm)), "die Glocke braucht ein Dorf");
     let mut w = dorf(Rang::Marktflecken, 2000);
     let mut gesehen = vec![];
     for art in Art::VORHABEN {

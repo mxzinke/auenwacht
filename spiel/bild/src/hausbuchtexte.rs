@@ -510,7 +510,7 @@ mod proben {
     /// The rank in the book is the one at which the game lets us build it.
     #[test]
     fn rang_im_buch_ist_der_rang_im_spiel() {
-        assert!(Art::ALLE.into_iter().filter(|a| a.vorhaben()).all(|a| a.ab() >= Rang::Dorf), "ein Vorhaben ohne Rang");
+        assert!(Art::ALLE.into_iter().filter(|a| a.vorhaben()).all(|a| a.ab() >= Rang::Hofdorf), "ein Vorhaben ohne Rang");
         let mut welt = Welt::neu(1);
         for r in Rang::ALLE {
             (welt.rang, welt.offen) = (r, r.reicht() - 1);

@@ -83,13 +83,15 @@ pub(super) fn pfeilname(richtung: i8) -> Option<&'static str> {
 /// The same in words, for the slip.
 pub(super) fn pfeilwort(welt: &Welt, f: Fach) -> Option<String> {
     match welt.richtung(f) {
-        1 => Some("wird mehr".into()),
+        1 => Some("zurzeit kommt genug nach".into()),
         -1 => Some(match welt.reicht_tage(f) {
             Some(0) => "reicht keinen Tag mehr".into(),
             Some(1) => "reicht noch 1 Tag".into(),
             Some(n) => format!("reicht noch {n} Tage"),
             None => "wird weniger, reicht aber lange".into(),
         }),
+        // Food and fire are worth a word also when nothing moves.
+        _ if matches!(f, Fach::Essen | Fach::Ware(Ware::Brennholz)) => Some("zurzeit bleibt es gleich".into()),
         _ => None,
     }
 }
