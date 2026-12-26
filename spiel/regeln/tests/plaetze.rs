@@ -81,7 +81,8 @@ fn zwei_am_selben_ziel() {
     for id in [a, b] {
         w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();
     }
-    for _ in 0..45 {
+    // Before that they have a stretch, each in his own time.
+    for _ in 0..68 {
         w.schritt();
     }
     for m in &w.leute[..2] {

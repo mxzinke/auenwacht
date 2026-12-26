@@ -1871,7 +1871,10 @@ impl Welt {
                     let b = self.bau(self.heim(m.haushalt)).unwrap();
                     p.push_back(Tun::Geh(b.welt([0., b.art.plan().mass[1] / 2. + 1.9])));
                 }
-                p.push_back(Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts));
+                // Neighbours come out at the same bell: one stretches at once, one after a while, one looks what the weather does.
+                let art = (m.id as usize * 7 + self.tag() as usize) % 5;
+                p.push_back(Tun::Tu(Haltung::Stehen, 0.3 + art as f32 * 0.7, Wirkung::Nichts));
+                p.push_back(if art % 2 == 1 { Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts) } else { Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts) });
                 return p;
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {

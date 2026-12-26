@@ -12,6 +12,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |
 | `runde [WORT …]`, `runde gut` | Feste Ansichten als Bogen, verglichen mit dem letzten guten Stand |
 | `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
+| `glieder NAME [STAND] [SEKUNDEN] [BEFEHLE]` | Misst Füße, Hände und Gelenke aller Leute und Tiere im Tal, Schritt für Schritt: rutschender Fuß, Knick im Gelenk, Sprung eines Gliedes. `TIEF=8` davor nennt die häufigsten Fälle |
 | `bau`, `bau check` | Baut oder prüft das Spiel |
 | `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
 | `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
@@ -69,6 +70,8 @@ Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist 
 - `steht 8 s nur da`: Feldarbeit und Räuber.
 
 Sprünge und rutschende Füße zählt es nur nah an der Kamera, `ORT="X Z" WEIT=20 fehler` stellt sie woanders hin.
+
+Ohne Bild und genauer sucht `cargo run --release -p regeln --example beobachte -- STAND.json` einen Tag ab. Davor als Umgebung: `ZEIGE=durch` druckt jeden Fall, dessen Name so beginnt, `KARTE="X Z R"` malt die Felder um einen Ort (`.` frei, `#` zu, `z` Zaun, `H` Haus), `DREHT=1` die letzten Schritte von jedem, der auf der Stelle tritt, `FOLGE="NUMMER STUNDE"` acht Sekunden einer Person Takt für Takt.
 
 ## Regeltests
 
