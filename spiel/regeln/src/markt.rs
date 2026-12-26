@@ -131,9 +131,14 @@ pub fn kommen(rang: crate::wunsch::Rang) -> usize {
 }
 /// So many loads of one good the valleys around take before everybody has some at home, and what they have used up by the next market.
 pub const SATT: f32 = 28.;
-/// So many more where the bell reaches people.
+/// So many more for each rank beyond the market town: people come from further away.
+pub const RUF: f32 = 12.;
+/// And where the bell reaches them.
 pub const GELAEUT: f32 = 16.;
-pub const VERBRAUCHT: f32 = 0.35;
+pub const VERBRAUCHT: f32 = 0.5;
+/// Thalers each dealer pays for his place on the square, for every rank of the village once more: where more people come by it is worth more.
+/// At the annual fair twice as much. Before the gate nobody asks for any.
+pub const STANDGELD: i32 = 2;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
     pub(crate) fn buehnenseite(&self, strasse: Ort) -> usize {
@@ -236,7 +241,11 @@ impl Welt {
     }
     /// Thalers less for a load, because we have brought so much of it lately. The bell reaches people who have none yet.
     pub fn uebersaettigt(&self, w: Ware) -> i32 {
-        (self.absatz[w as usize] / (SATT + GELAEUT * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
+        (self.absatz[w as usize] / self.satt_ab()) as i32
+    }
+    /// Loads of one good until nobody around us wants to pay the full price for it.
+    pub fn satt_ab(&self) -> f32 {
+        SATT + RUF * (self.rang as u8).saturating_sub(crate::wunsch::Rang::Marktflecken as u8) as f32 + GELAEUT * self.hat(crate::Art::Glockenturm) as u8 as f32
     }
     fn aufschlag(&self, h: &Haendler, w: Ware, kauf: bool) -> i32 {
         self.preisgruende(h, w, kauf).iter().map(|x| x.1).sum()
@@ -699,11 +708,32 @@ impl Welt {
             }
             self.haendler[i].da = true;
             stand_auf(&mut p);
+            if self.standgeld() > 0 && !self.haendler[i].geschlafen {
+                p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Standgeld(id)));
+            }
             return p;
         }
         let was = [Haltung::Reden, Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(4)];
         p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         p
+    }
+    /// What a place on the square costs a dealer today.
+    pub fn standgeld(&self) -> i32 {
+        if self.bau(self.marktort()).is_none_or(|b| b.art != Marktplatz) {
+            return 0;
+        }
+        STANDGELD * self.rang as i32 * if self.jahrmarkt() { 2 } else { 1 }
+    }
+    /// The stall is up: he lays down what the place costs, out of his own purse, before he has sold anything.
+    pub(crate) fn standgeld_zahlen(&mut self, id: u32, ort: Ort) {
+        let soll = self.standgeld();
+        let Some(h) = self.haendler.iter_mut().find(|h| h.id == id && h.da) else { return };
+        let n = soll.min(h.taler).max(0);
+        h.taler -= n;
+        self.bucht(crate::kasse::Posten::Verkauf, n);
+        if n > 0 {
+            self.melde(Was::Standgeld(n), ort);
+        }
     }
     /// Somebody hands him a load: he pays, or takes it for the debt.
     pub(crate) fn verkaufe(&mut self, id: u32, w: Ware, n: u16) -> u16 {

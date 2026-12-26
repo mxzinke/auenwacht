@@ -198,6 +198,8 @@ pub enum Wirkung {
     Vieh(u8),
     Schmuck(u32),
     Zeche,
+    /// What the place on the square costs this dealer.
+    Standgeld(u32),
     Mittag,
     Abend,
     Pause,
@@ -1630,6 +1632,7 @@ impl Welt {
             }
             Wirkung::Abendbrot => self.abendbrot(m),
             Wirkung::Zeche => self.bezahlen(m),
+            Wirkung::Standgeld(id) => self.standgeld_zahlen(id, m.ort),
             Wirkung::Meister(was) => self.meister_wirkt(m, was),
             Wirkung::Vieh(was) => self.vieh_wirkt(m, was),
             Wirkung::Karre(f) => m.fuhre = f,

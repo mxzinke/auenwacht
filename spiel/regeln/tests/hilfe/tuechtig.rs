@@ -34,7 +34,9 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return Some(b);
     }
     // Land that is for sale, as soon as the purse allows it.
-    let g = w.land.gebiete.iter().position(|g| !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
+    // The first of the big things comes before it, once there is a village to have one.
+    let zuerst = w.rang >= wunsch::Rang::Hofdorf && !w.bauten.iter().any(|b| b.art.vorhaben()) && w.tag() < 20;
+    let g = w.land.gebiete.iter().position(|g| !zuerst && !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
     }
@@ -105,4 +107,53 @@ fn lager(w: &Welt) -> Option<Befehl> {
 /// Lords get a yes; everything else is a matter of mood.
 pub fn herold(w: &Welt) -> bool {
     w.vorfall_offen().is_some_and(|v| v.was == Sache::Herold)
+}
+/// Days the stores last, with what is still to become bread.
+pub fn essenstage(w: &Welt) -> f32 {
+    let da = |x: Ware| w.bestand(x) as f32;
+    let brot = if w.hat(Art::Backstube) { 2. * (da(Ware::Mehl) + if w.hat(Art::Muehle) { da(Ware::Korn) } else { 0. }) } else { 0. };
+    (Ware::ESSEN.iter().map(|&x| da(x)).sum::<f32>() + brot) * not::JE_LAST / w.einwohner().max(1) as f32
+}
+/// Buys food when the stores run low, not to fill them: before the winter earlier.
+pub fn knapp(w: &Welt) -> bool {
+    essenstage(w) < if w.jahreszeit() >= 2 { 3. } else { 2. }
+}
+/// Sells what the workshops make beyond our own needs, a little of everything, and lets them run on while hands are idle.
+pub fn verkaufe(w: &mut Welt) {
+    let h = w.haushalte.len() as u16;
+    let mut soll = vec![(Ware::Werkzeug, 6), (Ware::Bier, 8), (Ware::Salzfisch, 2 * h), (Ware::Kohle, 8)];
+    // Trunks lie about by the dozen once the ring stands.
+    if w.bauten.iter().all(|b| !b.art.wehr() || b.fertig()) {
+        soll.push((Ware::Stamm, 16 + h / 2));
+    }
+    for (x, n) in soll {
+        if w.kerben[x as usize] != Some(n) {
+            w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
+        }
+    }
+    let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+    let laeuft = |b: &Bau| frei >= 4 && match b.art {
+        Art::Braukeller => w.bestand(Ware::Bier) < 40 && essenstage(w) > 3.,
+        Art::Schmiede => w.bestand(Ware::Werkzeug) < 24,
+        Art::Saege => w.bestand(Ware::Bretter) < 60 && w.bestand(Ware::Stamm) > 12,
+        Art::Salzerei => w.bestand(Ware::Fisch) > h as u32,
+        _ => false,
+    };
+    let um: Vec<_> = w
+        .bauten
+        .iter()
+        .filter(|b| b.fertig() && matches!(b.art, Art::Braukeller | Art::Schmiede | Art::Salzerei | Art::Saege))
+        .map(|b| (b.id, b.betrieb, if laeuft(b) { bauen::Betrieb::Immer } else { bauen::Betrieb::Bedarf }))
+        .filter(|x| x.1 != x.2)
+        .collect();
+    for (id, _, was) in um {
+        let _ = w.befehl(Befehl::Betrieb(id, was));
+    }
+}
+/// The next of the big things, if nothing of the kind is being built: that is what he saves for.
+pub fn spart_auf(w: &Welt) -> i32 {
+    if w.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig()) {
+        return 0;
+    }
+    w.vorhaben().iter().map(|&v| w.vorhaben_preis(v)).next().unwrap_or(0)
 }

@@ -162,7 +162,7 @@ impl Welt {
             let Vorhaben::Bau(a) = v else { continue };
             let preis = a.taler();
             let (neu, reicht) = (!self.plaene.gesagt.contains(&a), self.taler >= preis + zahltag && !self.plaene.bezahlbar.contains(&a));
-            if neu && (reicht || self.taler >= if a == Stadtkirche { 4 * preis } else { preis / 2 }) {
+            if neu && (reicht || a != Stadtkirche && self.taler >= preis / 2) {
                 self.plaene.gesagt.push(a);
                 if !reicht {
                     self.melde(Was::Vorhaben(a), ort);

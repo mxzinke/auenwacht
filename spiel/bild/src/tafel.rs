@@ -4641,7 +4641,7 @@ impl Werk {
         let zeichen = |n: i32| if n < 0 { format!("−{}", -n) } else { format!("+{n}") };
         for p in P::ALLE {
             let (o, n, was) = match p {
-                P::Verkauf => ("knopf", "markt", "Verkauft"),
+                P::Verkauf => ("knopf", "markt", "Verkauft, dazu Standgeld und Zeche"),
                 P::Herren => ("rang", "burg", "Lohn der Nachbarn"),
                 P::Dank => ("grund", "dank", "Dank und Funde"),
                 P::Einkauf => ("knopf", "karre", "Eingekauft"),

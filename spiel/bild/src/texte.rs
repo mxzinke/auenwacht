@@ -952,6 +952,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 _ => gut("gesicht", "kalb", format!("Ein Kalb! Ganz der Vater, sagt {n}")),
             }
         }
+        Was::Standgeld(t) => gut("knopf", "markt", format!("Standgeld für den Platz am Markt: +{t} Taler")),
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} hat gut geschlafen. +{t} Taler")),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), haus(&format!("{{Der}} kostet {} Taler. Die Hälfte wäre da", a.taler()), *a)),
         Was::Bezahlbar(a) => gut("bau", &s(a.name()), haus("Für {den} reichen die Taler", *a)),
