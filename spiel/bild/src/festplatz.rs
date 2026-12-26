@@ -23,13 +23,28 @@ pub fn lastbild(l: Festlast) -> &'static str {
         Festlast::Fass => "fass",
         Festlast::Holz => "brennholz",
         Festlast::Leiter => "leiter",
+        Festlast::Garbe => "korn",
+        Festlast::Stroh => "strohbund",
+        Festlast::Korn => "mehl",
+        Festlast::Teppich => "teppich",
+        Festlast::Truhe => "zahltruhe",
+        Festlast::Wiege => "wiege",
+        // Whose, only the feud knows: see `banner`.
+        Festlast::Banner => "herrenbanner0",
     }
+}
+/// The pole somebody has over the shoulder: with the letter, with the colours, or with the colours once they have been taken down.
+pub fn banner(welt: &Welt, m: &regeln::leute::Mensch) -> &'static str {
+    use regeln::fehde::{Antwort, Stand};
+    let Some(f) = welt.fehde() else { return "herrenbanner0" };
+    let brief = f.stand == Stand::Brief || f.stand == Stand::Friede && (f.gewonnen || f.antwort == Some(Antwort::Suehne)) && m.rolle == regeln::leute::Rolle::Dorf;
+    [["herrenbanner0", "herrenbanner1", "herrenbanner2"], ["fehdebrief0", "fehdebrief1", "fehdebrief2"]][brief as usize][f.herr as usize]
 }
 /// Carried on the shoulder like a log, like boards, or in both arms.
 pub fn trageweise(l: Festlast) -> &'static str {
     match l {
         Festlast::Balken | Festlast::Bretter => "bretter",
-        Festlast::Tuch | Festlast::Kette | Festlast::Holz => "arme",
+        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh | Festlast::Teppich | Festlast::Truhe | Festlast::Wiege => "arme",
         _ => "schulter",
     }
 }
@@ -142,6 +157,20 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
     vec![
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
         ("kettenkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 0).nah, stoffe)),
+        ("zahltruhe", netz(&zimmerei::ziere(Zier::Zahltruhe, 1).nah, stoffe)),
+        ("gans", netz(&zimmerei::ziere(Zier::Gans, 0).nah, stoffe)),
+        ("gansfluegel", netz(&zimmerei::ziere(Zier::Gansfluegel, 0).nah, stoffe)),
+        ("wiege", netz(&zimmerei::ziere(Zier::Wiege, 0).nah, stoffe)),
+        ("wickelkind0", netz(&zimmerei::ziere(Zier::Wickelkind, 0).nah, stoffe)),
+        ("wickelkind1", netz(&zimmerei::ziere(Zier::Wickelkind, 1).nah, stoffe)),
+        ("wickelkind2", netz(&zimmerei::ziere(Zier::Wickelkind, 2).nah, stoffe)),
+        ("wickelkind3", netz(&zimmerei::ziere(Zier::Wickelkind, 3).nah, stoffe)),
+        ("herrenbanner0", netz(&zimmerei::ziere(Zier::Herrenbanner, 0).nah, stoffe)),
+        ("herrenbanner1", netz(&zimmerei::ziere(Zier::Herrenbanner, 1).nah, stoffe)),
+        ("herrenbanner2", netz(&zimmerei::ziere(Zier::Herrenbanner, 2).nah, stoffe)),
+        ("fehdebrief0", netz(&zimmerei::ziere(Zier::Fehdebrief, 0).nah, stoffe)),
+        ("fehdebrief1", netz(&zimmerei::ziere(Zier::Fehdebrief, 1).nah, stoffe)),
+        ("fehdebrief2", netz(&zimmerei::ziere(Zier::Fehdebrief, 2).nah, stoffe)),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
         ("glaskiste", netz(&zimmerei::glaskiste().nah, stoffe)),
     ]

@@ -20,6 +20,17 @@ pub enum Festlast {
     Fass,
     Holz,
     Leiter,
+    /// No feast: a sheaf, an armful of straw and a sack of seed, on a farm.
+    Garbe,
+    Stroh,
+    Korn,
+    /// Fresh from the loom.
+    Teppich,
+    /// The lord's thalers, on pay day.
+    Truhe,
+    Wiege,
+    /// The colours of a lord on a pole.
+    Banner,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.
@@ -272,10 +283,11 @@ impl Welt {
             }
         }
         // The first boards are there, nobody new walks across. Whoever still stands where the stage goes: one step aside, please.
+        // Not whoever is on an errand there, that one is gone in a moment anyway.
         let Some(a) = f.dinge.iter().find(|a| a.was == Festding::Buehne && a.geholt > 0 && a.stand <= 0.).copied() else { return };
         for (id, p) in self.bauplatz_leute(&a) {
             let hin = [[p[0], 3.4], [3.5f32.copysign(p[0]), p[1]]].map(|p| a.welt(p)).into_iter().find(|&q| self.karte.frei(q));
-            if let Some(hin) = hin.filter(|_| self.wer(id).is_some_and(|m| m.pfad.is_empty() && Self::rufbar(m))) {
+            if let Some(hin) = hin.filter(|_| self.wer(id).is_some_and(|m| m.pfad.is_empty() && Self::rufbar(m) && !Self::beauftragt(m))) {
                 self.rufe(id, vec![Tun::Geh(hin)]);
             }
         }
@@ -389,6 +401,9 @@ impl Welt {
     }
     /// The feast went on without it, or there was an alarm: back to where it came from.
     pub(crate) fn festlast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
+        if m.festlast.is_some_and(Festlast::vom_hof) {
+            return self.hoflast_weg(m, p);
+        }
         self.trage_heim(p, m.ort, 0);
     }
     /// Where a load is put down beside what it is for.

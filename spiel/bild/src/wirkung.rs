@@ -477,6 +477,11 @@ impl Wirkung {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);
                     self.wirf("wasser", vor(0.95, 0.5), s.blick);
                 }
+                "flegel" => {
+                    self.wirf("halm", vor(1.7, 0.12), s.blick);
+                    self.wirf("korn", vor(1.65, 0.1), s.blick);
+                }
+                "gabel" => self.wirf("halm", vor(1.35, 0.3), s.blick),
                 "dreschen" => self.wirf("korn", vor(0.68, 0.72), s.blick),
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),

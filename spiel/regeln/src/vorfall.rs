@@ -125,6 +125,15 @@ pub struct Vorfall {
     /// In which words it is told.
     #[serde(default)]
     pub fassung: u8,
+    /// So often it has been told before.
+    #[serde(default)]
+    pub mal: u8,
+}
+impl Vorfall {
+    /// Wording and count, see geschichten.rs.
+    pub fn worte(&self) -> u8 {
+        self.fassung + crate::schritte::MAL * self.mal
+    }
 }
 /// A stranger who may stay the night.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -181,15 +190,19 @@ impl Welt {
     pub(crate) fn rufbar(m: &Mensch) -> bool {
         m.tot.is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
+    /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
+    /// Without this the dead and a captured banner once called the same woman back and forth all day.
+    pub(crate) fn beauftragt(m: &Mensch) -> bool {
+        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_))))
+    }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
-        // With something in the hand they are sent home with it before long.
-        let haelt = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
+        // Whoever still has something of the last story in the hand takes that home first.
+        let voll = |id: u32| self.requisiten.iter().any(|r| r.bei == crate::requisit::Bei::Hand(id));
         let mut v: Vec<(f32, u32)> = self
             .dorf()
-            // Who is on the way to help in a story is not free for the next errand.
-            .filter(|m| m.tauglich() && !szene(m.id) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_)))) && Self::rufbar(m) && !haelt(m.id) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
+            .filter(|m| m.tauglich() && !self.liegt_im_sterben(m) && !szene(m.id) && !voll(m.id) && !Self::beauftragt(m) && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && !ausser.contains(&m.id))
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -215,7 +228,7 @@ impl Welt {
         if let Some((tag, taler)) = self.gegengabe.filter(|g| self.tag() >= g.0 && self.stunde() > 10.) {
             let _ = tag;
             self.gegengabe = None;
-            self.taler += taler;
+            self.bucht(crate::kasse::Posten::Dank, taler);
             let ort = self.bauten[0].tuer();
             self.melde(Was::Gegengabe(taler), ort);
         }
@@ -488,6 +501,8 @@ impl Welt {
             let klein = self.zufall.zahl() < 0.5;
             let rang = |s: &Sache| match s {
                 Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() => 0,
+                // Rather something new than the goat again.
+                Sache::Klein(_) if self.akte(s.nummer()).is_some() => 3,
                 Sache::Klein(_) => 1 + !klein as u32,
                 _ => 1 + klein as u32,
             };
@@ -516,6 +531,7 @@ impl Welt {
         }
         let Some(mut v) = self.besetze(was) else { return false };
         v.fassung = fassung;
+        v.mal = self.schon_mal(&v);
         if was == Sache::Raschelt {
             // Marten, hedgehog, wind.
             v.zahl = [0, 1, 2, 0, 1][fassung as usize % 5];
@@ -552,6 +568,7 @@ impl Welt {
             punkte: [0; 2],
             wahl: None,
             fassung: 0,
+            mal: 0,
         };
         let szene = self.szene.as_ref().map(|s| (s.mensch, s.zweiter));
         let frei = |m: &&Mensch| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m) && szene.is_none_or(|s| s.0 != m.id && s.1 != Some(m.id));
@@ -685,7 +702,7 @@ impl Welt {
         self.karte.suche(start, platz)?;
         let mensch = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, start, gesicht);
         let bis = self.zeit + 0.3 * TAG as f64;
-        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None, fassung: 0 })
+        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None, fassung: 0, mal: 0 })
     }
     // What the player answers
 
@@ -763,7 +780,7 @@ impl Welt {
             }
             (Sache::Fund, _) => {
                 let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
-                self.taler += taler;
+                self.bucht(crate::kasse::Posten::Dank, taler);
                 self.danke_mensch(v.mensch, dank);
                 self.ausgang(v.was, v.name, taler, v.ort);
                 // The pot comes out of the ground, whoever gets it.
@@ -782,7 +799,7 @@ impl Welt {
                 }
             }
             (Sache::Wette, _) => {
-                self.taler -= EINSATZ;
+                self.bucht(crate::kasse::Posten::Dank, -EINSATZ);
                 laeuft(self, (18.2 - self.stunde()).clamp(1., 2.6));
             }
             (Sache::Nachbar, 0) => laeuft(self, 8.),
@@ -970,7 +987,7 @@ impl Welt {
         self.danke_mensch(v.mensch, -0.15);
         // Now and then somebody lost a coin where nobody walks by day.
         let taler = if self.zufall.zahl() < 0.4 { 2 } else { 0 };
-        self.taler += taler;
+        self.bucht(crate::kasse::Posten::Dank, taler);
         self.ausgang(v.was, v.name, -taler, ort);
         self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts)]);
     }
@@ -998,7 +1015,7 @@ impl Welt {
             Some(s) if v.wahl == Some(s) => EINSATZ * 2,
             _ => 0,
         };
-        self.taler += gewinn;
+        self.bucht(crate::kasse::Posten::Dank, gewinn);
         if sieger.is_some() {
             self.danke_mensch(id, 0.4);
         }
@@ -1230,6 +1247,9 @@ impl Welt {
             }
             return p;
         }
+        if let Some(p) = self.fehde_plan(m) {
+            return p;
+        }
         if self.herrengast_plan(m, &mut p) {
             return p;
         }
@@ -1328,12 +1348,12 @@ fn nichts_kommt_zweimal_in_kurzer_zeit() {
     w.zeit += TAG as f64;
     assert!(w.geschichten(false).contains(&gast));
     for fassung in 0..gast.fassungen() {
-        w.chronik.push(crate::schritte::Akte { nr: gast.nummer(), fassung, wahl: 1, tag: 6, mensch: 0, zweiter: None });
+        w.chronik.push(crate::schritte::Akte { nr: gast.nummer(), fassung, wahl: 1, tag: 6, mensch: 0, zweiter: None, mal: 0 });
     }
     assert!(!w.geschichten(false).contains(&gast));
     // The cock is in the soup; he does not crow again in any year.
     assert_eq!(w.fassungen(Sache::Hahn).len(), 1);
-    w.chronik.push(crate::schritte::Akte { nr: crate::klein::HAHN, fassung: 0, wahl: 0, tag: 6, mensch: 1, zweiter: Some(2) });
+    w.chronik.push(crate::schritte::Akte { nr: crate::klein::HAHN, fassung: 0, wahl: 0, tag: 6, mensch: 1, zweiter: Some(2), mal: 0 });
     w.zeit += 40. * TAG as f64;
     assert!(w.fassungen(Sache::Hahn).is_empty() && !w.fassungen(gast).is_empty());
     w.vorfaelle.push((gast.nummer(), w.tag()));

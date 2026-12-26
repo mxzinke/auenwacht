@@ -376,7 +376,10 @@ impl Ton {
                 "fels" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
                 "balg" => ("bellows", 0.45),
                 "zisch" => ("quench", 0.6),
-                "dreschen" => ("swipe", 0.35),
+                "dreschen" | "gabel" => ("swipe", 0.35),
+                "flegel" => ("thud", 0.3),
+                "webt" => ("thud", 0.12),
+                "leisten" => ("hammer", 0.18),
                 "teig" => ("dough", 0.35),
                 "schieber" => ("oven", 0.3),
                 "kelle" => ("splash", 0.18),
@@ -385,6 +388,7 @@ impl Ton {
                 "plumps" => ("thud", 0.35),
                 "huhn" => ("hen", 0.35),
                 "hund" => ("dog", 0.6),
+                "gaense" => ("geese", 0.5),
                 "hieb" => ("swipe", 0.5),
                 "stroh" => ("swipe", 0.3),
                 "bogen" => ("arrow", 0.7),
@@ -450,14 +454,16 @@ impl Ton {
         // Single callers out of the wood.
         self.naechster_ruf -= dt * still;
         if self.naechster_ruf < 0. {
-            self.naechster_ruf = 5. + 14. * self.zufall();
+            // In a hard winter the wood howls, and every dog has an answer.
+            let heult = nacht > 0.7 && welt.jahreszeit() == 3 && welt.strenger_winter();
+            self.naechster_ruf = if heult { 9. + 9. * self.zufall() } else { 5. + 14. * self.zufall() };
             let z = self.zufall();
             let (w, r) = (self.zufall() * 6.28, 22. + 20. * self.zufall());
             let ort = Vector3::new(b.x + r * w.sin(), 9., b.z + r * w.cos());
             let ruf = if nacht > 0.7 {
                 if j == 0 && z < 0.4 {
                     "nightingale"
-                } else if j == 3 && z < 0.2 {
+                } else if j == 3 && z < if heult { 0.75 } else { 0.2 } {
                     "howl"
                 } else {
                     "owl"
@@ -473,7 +479,10 @@ impl Ton {
                     _ => "hen",
                 }
             };
-            self.bei(ruf, ort, 0.35);
+            self.bei(ruf, ort, if ruf == "howl" && heult { 0.6 } else { 0.35 });
+            if heult && ruf == "howl" && self.zufall() < 0.5 {
+                self.bei("dog", Vector3::new(b.x - 14. * w.sin(), 1., b.z - 14. * w.cos()), 0.3);
+            }
         }
         // The lake talks in its sleep: now and then while it freezes, a lot when it breaks up.
         self.naechstes_eis -= dt * still;

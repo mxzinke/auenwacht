@@ -1144,7 +1144,8 @@ impl Welt {
         }
         let h = self.stunde();
         let alarm = self.alarm();
-        let offen = (5.4..20.8).contains(&h) && !alarm;
+        // With an army on the meadow nobody leaves the door open. Whoever knocks gets in.
+        let offen = (5.4..20.8).contains(&h) && !alarm && !self.banden.iter().any(|b| b.wartet);
         for i in 0..self.bauten.len() {
             let b = &self.bauten[i];
             if b.art != Tor || !b.haelt() {

@@ -199,7 +199,7 @@ fn schweigen_ist_auch_ein_nein() {
     let mut w = Welt::neu(6);
     bis(&mut w, 1, 17.9, false);
     let m = w.dorf().next().unwrap().clone();
-    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was: Anliegen::Fest, stand: Stand::Offen, bis: w.zeit - 0.8 * TAG as f64, lohn: 0, dank: false, trotz: 0. });
+    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was: Anliegen::Fest, stand: Stand::Offen, bis: w.zeit - 0.8 * TAG as f64, lohn: 0, dank: false, trotz: 0., mal: 0 });
     bis(&mut w, 1, 18.05, false);
     assert!(w.bitten.iter().any(|b| b.id == 77777 && b.stand == Stand::Vorbei));
     assert!(w.haushalt(m.haushalt).unwrap().abgewiesen > 0.9);

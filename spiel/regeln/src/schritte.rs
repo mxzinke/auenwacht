@@ -3,6 +3,7 @@ use crate::bauen::Art::*;
 use crate::klein::{AB, KLEIN, Klein, Mit, Nach, S, STUMM, Wer as Rolle, Wo};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::vorfall::{Sache, Stand, Vorfall};
+use crate::wunsch::Rang;
 use crate::{Ort, TAG, Ware, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -16,11 +17,18 @@ pub struct Akte {
     pub tag: u32,
     pub mensch: u32,
     pub zweiter: Option<u32>,
+    /// So often it had been told before.
+    #[serde(default)]
+    pub mal: u8,
 }
+/// Wording and count in one number, as the messages carry it.
+pub const MAL: u8 = 16;
 /// Still open.
 const OFFEN: u8 = 254;
 /// So many days until the same words may be heard again: a year.
 const WORTE: u32 = 16;
+/// And until one of the little ones happens a second time.
+const NOCHMAL: u32 = 2 * WORTE;
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
@@ -33,11 +41,15 @@ impl Welt {
     pub fn chronik(&self) -> &[Akte] {
         &self.chronik
     }
+    /// For trying out: this has been told already.
+    pub fn erinnere(&mut self, akten: impl IntoIterator<Item = Akte>) {
+        self.chronik.extend(akten);
+    }
     pub(crate) fn akte(&self, nr: u8) -> Option<&Akte> {
         self.chronik.iter().rev().find(|a| a.nr == nr)
     }
     pub(crate) fn verzeichne(&mut self, v: &Vorfall) {
-        self.chronik.push(Akte { nr: v.was.nummer(), fassung: v.fassung, wahl: OFFEN, tag: self.tag(), mensch: v.mensch, zweiter: v.zweiter });
+        self.chronik.push(Akte { nr: v.was.nummer(), fassung: v.fassung, wahl: OFFEN, tag: self.tag(), mensch: v.mensch, zweiter: v.zweiter, mal: v.mal });
         if self.chronik.len() > 400 {
             // The early ones have consequences; only what is long over goes.
             self.chronik.remove(0);
@@ -54,6 +66,8 @@ impl Welt {
         let tag = self.tag();
         let abgewiesen = self.akte(nr).is_some_and(|a| a.wahl != 0);
         let frei = |f: &u8| match was {
+            // In a town that has heard everything the goat gets out again. What follows from something happens once.
+            Sache::Klein(k) if self.rang >= Rang::Marktflecken && KLEIN[k as usize].nach.is_none() => self.akte(nr).is_none_or(|a| a.tag + NOCHMAL <= tag),
             // The cock is soup, or lives with the steward: that quarrel is over for good.
             Sache::Hahn | Sache::Klein(_) => self.akte(nr).is_none(),
             // Whoever lives here does not knock; whoever was sent away tries once more.
@@ -62,12 +76,23 @@ impl Welt {
         };
         (0..was.fassungen()).filter(frei).collect()
     }
+    /// How often these words have been heard, or how often this one has had the same thing happen. A small village
+    /// has too much to do to count, and what comes round every week is no news.
+    pub(crate) fn schon_mal(&self, v: &Vorfall) -> u8 {
+        if self.rang < Rang::Marktflecken || matches!(v.was, Sache::Morgenplan | Sache::Nachtwache | Sache::Einkauf | Sache::Herold) {
+            return 0;
+        }
+        let nr = v.was.nummer();
+        let mal = |f: &dyn Fn(&Akte) -> bool| self.chronik.iter().filter(|a| a.nr == nr && f(a)).count();
+        mal(&|a| a.fassung == v.fassung).max(mal(&|a| a.mensch == v.mensch)).min(MAL as usize - 1) as u8
+    }
     /// Whether the hour, the season and what happened before allow this one.
     pub(crate) fn klein_moeglich(&self, k: u8) -> bool {
         let x = &KLEIN[k as usize];
         zwischen(self.stunde(), x.zeit)
             && x.jahr[self.jahreszeit() as usize]
             && (!x.regen || self.nass > 0.5)
+            && (!x.stadt || self.rang >= Rang::Stadt)
             && x.nach.is_none_or(|n| self.akte(n.0).is_some_and(|a| n.1.contains(&a.wahl) && a.tag < self.tag()))
     }
     /// For looking at one: what this story follows from has happened yesterday.
@@ -76,7 +101,7 @@ impl Welt {
         let gross: Vec<_> = self.dorf().filter(|m| m.tauglich() && !m.krank && !m.buendel && !self.ist_wache(m) && !self.am_tor(m)).map(|m| (m.id, m.haushalt)).collect();
         let paar = gross.iter().find_map(|a| gross.iter().find(|b| b.0 != a.0 && b.1 == a.1).map(|b| (a.0, b.0)));
         if let Some((a, b)) = paar.filter(|_| self.akte(nr).is_none_or(|a| !wahl.contains(&a.wahl))) {
-            self.chronik.push(Akte { nr, fassung: 0, wahl: wahl[0], tag: self.tag().saturating_sub(1), mensch: a, zweiter: Some(b) });
+            self.chronik.push(Akte { nr, fassung: 0, wahl: wahl[0], tag: self.tag().saturating_sub(1), mensch: a, zweiter: Some(b), mal: 0 });
         }
     }
     pub(crate) fn klein_besetze(&mut self, k: u8, los: usize, leer: impl Fn(&Mensch, Ort) -> Vorfall) -> Option<Vorfall> {
@@ -401,7 +426,7 @@ impl Welt {
     }
     pub(crate) fn klein_entscheide(&mut self, v: &Vorfall, k: u8) {
         let Some(a) = self.klein_antwort(v, k) else { return };
-        self.taler -= a.taler;
+        self.bucht(crate::kasse::Posten::Dank, -a.taler);
         if let Some((w, n)) = a.ware {
             self.nimm_irgendwo(w, n);
         }
@@ -458,7 +483,7 @@ impl Welt {
             let wie = f.dorf + if Some(h) == ha { f.er } else { 0. } + if Some(h) == hz { f.sie } else { 0. };
             self.danke(h, wie);
         }
-        self.taler += f.taler;
+        self.bucht(crate::kasse::Posten::Dank, f.taler);
         let ort = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch)).map_or(v.ort, |m| m.ort);
         // What comes of it lies at their feet, and somebody carries it to the store.
         if let Some((w, n)) = f.ware {

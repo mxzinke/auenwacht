@@ -48,7 +48,9 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
         }
         dorf::markise(w, V(0., h, -0.807), 2.396, 1.616, farbe, 0.337);
         // Fringed counter cloth.
-        w.tafel(0.635, Tuch, farbe, V(0., 0.634, 0.851), X * 1.036, Y * 0.282);
+        for j in 0..4 {
+            w.tafel(0.605 + 0.01 * j as f32, Tuch, farbe, V(0., 0.8455 - 0.141 * j as f32, 0.851), X * 1.036, Y * 0.0705);
+        }
         if w.nah {
             for y in [0.392, 0.813] {
                 w.tafel(0.649, Tuch, LEINEN, V(0., y, 0.855), X * 1.036, Y * 0.024);
