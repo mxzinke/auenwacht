@@ -292,9 +292,13 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
         Some(maske)
     })
 }
+thread_local!(static TUCH: std::cell::RefCell<Option<Gd<ArrayMesh>>> = const { std::cell::RefCell::new(None) });
+/// Whatever is kept here has to go before the engine does.
+pub fn vergiss() {
+    TUCH.with(|t| t.borrow_mut().take());
+}
 /// The red cloth of the robbers round the neck.
 fn halstuch(m: &Mensch, gestell: &mut Gd<Skeleton3D>) {
-    thread_local!(static TUCH: std::cell::RefCell<Option<Gd<ArrayMesh>>> = const { std::cell::RefCell::new(None) });
     let brust = format!("{}_chest", sorte(m));
     let (knochen, hals) = (gestell.find_bone(&brust), gestell.find_bone(&format!("{}_head", sorte(m))));
     let mesh = TUCH.with(|t| {

@@ -1105,6 +1105,7 @@ impl INode3D for Spiel {
             self.klick_um = Some((std::time::Instant::now(), profil::faden()));
         }
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
+        leute::vergiss();
             self.maus = m.get_position();
         }
         if let Some(t) = self.teile.as_mut().filter(|_| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed())) {
