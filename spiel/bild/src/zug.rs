@@ -23,9 +23,11 @@ pub struct Entwurf {
     pub greift: Option<usize>,
     wege: Arc<Vec<Vec<Ort>>>,
     pub zug: Option<Zug>,
+    /// How many fields it leaves the farm worst off, if it takes any.
+    felder: Option<usize>,
     stand: Option<(Vec<[i32; 2]>, bool, usize)>,
     /// Long lines are worked out aside, on a copy of the valley that is good for a while.
-    laeuft: Option<Receiver<(Zug, f64)>>,
+    laeuft: Option<Receiver<(Zug, Option<usize>, f64)>>,
     abbild: Option<(Arc<Welt>, Instant)>,
     /// What the last one took, in milliseconds.
     dauer: f64,
@@ -42,6 +44,8 @@ pub struct Zugstand {
     pub preis: Vec<(u8, u16, bool)>,
     pub tage: i32,
     pub nein: Option<String>,
+    /// So many fields are left to a farm that wants two.
+    pub felder: Option<usize>,
     pub zu: bool,
     /// More red than green.
     pub versperrt: bool,
@@ -173,11 +177,11 @@ impl Entwurf {
             }
         }
         let stand = (p.iter().map(|p| p.map(|x| (x * 4.) as i32)).collect(), zu, welt.bauten.len());
-        if let Some((zug, dauer)) = self.laeuft.as_ref().and_then(|l| l.try_recv().ok()) {
-            (self.zug, self.dauer, self.laeuft) = (Some(zug), dauer, None);
+        if let Some((zug, felder, dauer)) = self.laeuft.as_ref().and_then(|l| l.try_recv().ok()) {
+            (self.zug, self.felder, self.dauer, self.laeuft) = (Some(zug), felder, dauer, None);
         }
         if p.len() < 2 {
-            (self.zug, self.laeuft, self.stand) = (None, None, Some(stand));
+            (self.zug, self.felder, self.laeuft, self.stand) = (None, None, None, Some(stand));
             return;
         }
         // While one is on its way the old line stays, the newest wish follows it.
@@ -186,9 +190,12 @@ impl Entwurf {
         }
         let neu = self.stand.as_ref().is_some_and(|s| s.2 != stand.2);
         self.stand = Some(stand);
-        if p.len() < 5 && self.dauer < 3. {
+        // Looking for fields takes longer than a picture may: with a farm that could want one everything goes aside.
+        let hof = welt.bauten.iter().any(|b| b.art == Art::Bauernhof);
+        if p.len() < 5 && self.dauer < 3. && !hof {
             let anfang = faden();
-            self.zug = Some(welt.zug(&p, zu, &self.wege));
+            let zug = welt.zug(&p, zu, &self.wege);
+            (self.felder, self.zug) = (None, Some(zug));
             self.dauer = faden() - anfang;
             return;
         }
@@ -201,7 +208,8 @@ impl Entwurf {
         std::thread::spawn(move || {
             let anfang = faden();
             let zug = w.zug(&p, zu, &wege);
-            hin.send((zug, faden() - anfang))
+            let felder = w.felder_nach(&zug);
+            hin.send((zug, felder, faden() - anfang))
         });
     }
     pub fn stand(&mut self, welt: &Welt) -> Zugstand {
@@ -213,6 +221,7 @@ impl Entwurf {
             s.tage = z.tage.ceil() as i32;
             s.nein = z.nein.map(|n| texte::nein(n).to_string());
             s.zu = z.zu;
+            s.felder = self.felder;
             s.versperrt = z.versperrt();
         }
         s

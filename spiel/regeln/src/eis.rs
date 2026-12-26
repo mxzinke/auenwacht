@@ -279,8 +279,10 @@ impl Welt {
         p.push_back(if gross || self.zufall.zahl() < 0.4 { Tun::Geh(b.ufer) } else { Tun::Renn(b.ufer) });
         // Everybody waits in a place of their own.
         let platz = |k: u32| b.punkt(-0.5 - 0.6 * (k / 2) as f32, 0.55 + 0.6 * (k % 2) as f32);
-        let vergeben = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1)));
-        let k = (0..6).map(|i| (m.id + i) % 6).find(|&k| !vergeben(platz(k))).unwrap_or(0);
+        // Whoever stands there already before the last run has no way there in the plan any more.
+        let vergeben = |o: Ort| self.leute.iter().any(|x| x.id != m.id && (x.drin.is_none() && abstand(x.ort, o) < 0.3 || x.plan.iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1))));
+        // On a day when all go sliding there are nine.
+        let k = (0..6).map(|i| (m.id + i) % 6).chain(6..10).find(|&k| !vergeben(platz(k))).unwrap_or(0);
         let warten = platz(k);
         for _ in 0..if gross { 1 } else { 2 + self.zufall.unter(3) } {
             p.push_back(Tun::Eis(warten, Haltung::Gehen));

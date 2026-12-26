@@ -52,6 +52,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
     let (mut kinder, mut stuerze, mut loecher) = (std::collections::BTreeSet::new(), 0, 0);
     let mut zwilling: Option<Welt> = None;
     let mut geprueft = 0;
+    let mut doppelt = vec![];
     while w.zeit < am(17.4) {
         w.schritt();
         if let Some(z) = &mut zwilling {
@@ -78,6 +79,9 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
                 geprueft += 1;
             }
         }
+        // Each waits for his run in a place of his own.
+        let warten: Vec<_> = w.leute.iter().filter(|m| matches!(m.haltung, Haltung::Stehen | Haltung::Spielen) && m.plan.iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern)))).map(|m| m.ort).collect();
+        doppelt.extend((0..warten.len()).flat_map(|i| (0..i).map(move |k| (i, k))).filter(|&(i, k)| abstand(warten[i], warten[k]) < 0.2).map(|(i, _)| (w.tag(), warten[i])));
         if takt % 1200 == 0
             && let Some(z) = zwilling.take()
         {
@@ -87,6 +91,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
             assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) || w.auf_dem_eis(m)), "Saat {saat}: jemand ist noch draußen, obwohl das Eis weg ist");
         }
     }
+    assert!(doppelt.is_empty(), "Saat {saat}: {} Sekunden zu zweit auf einem Fleck: {:?}", doppelt.len(), &doppelt[..doppelt.len().min(5)]);
     // Where the brook runs in the water stays open, and they fish as in summer.
     let offen = w.bauten.iter().filter(|b| b.art == Art::Fischer).all(|b| [0, 1].iter().all(|&i| w.land.eisverzug(b.eisloch(i)) > 12.));
     (kinder.len(), stuerze, loecher, offen)

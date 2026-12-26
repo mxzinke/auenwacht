@@ -13,6 +13,10 @@ const SZENEN: [&str; 4] = ["leute", "tiere", "geraete", "waren"];
 fn lader(was: &str, pfad: &str) -> Variant {
     ResourceLoader::singleton().call(was, &[pfad.to_variant()])
 }
+/// One more file, for whoever needs it soon.
+pub fn bestelle_eins(pfad: &str) {
+    lader("load_threaded_request", pfad);
+}
 /// The pictures of the ground, the houses and the sheets. In this order they are needed.
 const BILDERORDNER: [&str; 11] = ["natur", "stoffe", "tafel/rahmen", "tafel/knopf", "tafel/ware", "tafel/bau", "tafel/grund", "tafel/lage", "tafel/gesicht", "tafel/rang", "tafel/zeit"];
 pub fn bestelle() {

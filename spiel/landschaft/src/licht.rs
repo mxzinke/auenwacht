@@ -26,6 +26,8 @@ pub struct Licht {
     pub strahl: Vector3,
     pub richtung: Vector3,
     zeit: Option<f64>,
+    /// The weather of this moment stays, whatever the sun does: the clock, its hour and its year.
+    haelt: Option<(f64, f32, f32)>,
     licht: Gd<DirectionalLight3D>,
     /// The bright sky and the ground across from the sun, so that no wall drowns in its own shade.
     gegen: Gd<DirectionalLight3D>,
@@ -36,6 +38,9 @@ pub struct Licht {
     getont: f32,
 }
 
+fn stand(welt: &Welt) -> (f64, f32, f32) {
+    (welt.zeit, welt.tag() as f32 * 24. + welt.stunde(), welt.jahresgang())
+}
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
@@ -145,7 +150,7 @@ impl Licht {
         gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
         gegen.set_visible(false);
         eltern.add_child(&gegen);
-        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, zeit: None, haelt: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -194,6 +199,13 @@ impl Licht {
     pub fn gluehen(&mut self, an: bool) {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
     }
+    pub fn halte(&mut self, welt: Option<&Welt>) {
+        self.haelt = welt.map(stand);
+    }
+    /// The clock the weather goes by.
+    pub fn wetterzeit(&self, welt: &Welt) -> f64 {
+        self.haelt.map_or(welt.zeit, |h| h.0)
+    }
     pub fn zeige(&mut self, welt: &Welt, hoehe: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
         let weit = 78. + ((hoehe - 14.) * probe("sw", 3.4)).clamp(0., 170.);
@@ -211,7 +223,8 @@ impl Licht {
         let h = welt.stunde();
         let winkel = if h < auf || h > ab { PI * (1. + (h - ab).rem_euclid(24.) / (24. + auf - ab)) } else { PI * (h - auf) / (ab - auf) };
         let (hoch, ost) = winkel.sin_cos();
-        let (w, flocken) = wetter(welt.tag() as f32 * 24. + h, welt.jahresgang(), hoch, h < 12.);
+        let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
+        let (w, flocken) = wetter(t, jahr, hoch, h < 12.);
         self.wetter = w;
         self.niederschlag = w.regen + flocken;
         // Use hours for twilight so its duration is independent of the season.

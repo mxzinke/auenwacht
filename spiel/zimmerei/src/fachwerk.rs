@@ -270,7 +270,7 @@ pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
 pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
     let r = breit * 0.5 - 0.09;
     let h = hoch - r - 0.1;
-    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
+    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
     let (mut loch, mut blatt) = (neu(), neu());
     let n = 16;
     let mut ecken = vec![V(-r, 0., 0.), V(r, 0., 0.)];

@@ -101,18 +101,18 @@ impl Werk {
         z.add_child(&self.zahl(&koepfe.to_string(), 20, false, "So viele sitzen am Feuer"));
         z.add_child(&self.luft());
         let rest = ((ABMARSCH - welt.stunde()) / (ABMARSCH - 5.5)).clamp(0., 1.);
-        let wort = "So lange sitzen sie noch da. Wenn es dunkel wird, ziehen sie mit allem davon.";
+        let wort = "So lange bleiben sie noch. Abends sind sie über alle Berge.";
         z.add_child(&self.bild(bild("lage", "wartet"), 30., wort));
         z.add_child(&self.messer(rest, 96., 12., if rest < 0.25 { KNAPP } else { WEISS }, wort));
         t.add_child(&z);
-        let warte = || Zusatz { gut: Some(false), ..Zusatz::neu("lage", "wartet", if welt.stunde() < 12. { "Erst wenn es hell ist" } else { "Zu spät für heute" }) };
+        let warte = || Zusatz { gut: Some(false), ..Zusatz::neu("lage", "wartet", if welt.stunde() < 12. { "Erst in der Früh" } else { "Zu spät für heute" }) };
         let gabeln = welt.dorf().any(|m| m.miliz > 0);
         let mut z = self.zeile(12);
         let (mut a, mut c) = (vec![], vec![Zusatz::neu("lage", "feierabend", "Morgen schlafen sie aus")]);
         if wachen == 0 {
             a.push(Zusatz { gut: Some(false), ..Zusatz::neu("bau", "wachturm", "Keine Wachen da. Sie wohnen im Wachturm") });
         } else {
-            a.push(Zusatz::neu("bau", "lager", "Sie bringen alles zurück"));
+            a.push(Zusatz::neu("bau", "lager", "Die Beute zurückholen"));
             c.insert(0, Zusatz::neu("gesicht", "wache", "Die Wachen gehen auch mit"));
         }
         if mutige == 0 {
@@ -124,7 +124,7 @@ impl Werk {
         }
         let (gut, besser) = ((wachen > 0).then(|| welt.aussicht(id, false)), (mutige > 0).then(|| welt.aussicht(id, true)));
         let mut wache = self.knopf_mit(bild("knopf", "wache"), 62., false, "Wachen schicken", self.wagniszettel("Wachen schicken", wachen, koepfe, gut, a), Wunsch::Tu(Befehl::Nachsetzen(id, false)));
-        let mut volk = self.knopf_mit(bild("knopf", "leute"), 62., false, "Das Dorf geht mit", self.wagniszettel("Das Dorf geht mit, mit Mistgabeln", wachen + mutige, koepfe, besser, c), Wunsch::Tu(Befehl::Nachsetzen(id, true)));
+        let mut volk = self.knopf_mit(bild("knopf", "leute"), 62., false, "Das Dorf geht mit", self.wagniszettel("Mit Mistgabeln hinterher", wachen + mutige, koepfe, besser, c), Wunsch::Tu(Befehl::Nachsetzen(id, true)));
         if b.verfolgt {
             self.bestellt(if gabeln { &mut volk } else { &mut wache });
             if gabeln { &mut wache } else { &mut volk }.set_disabled(true);
@@ -138,7 +138,7 @@ impl Werk {
             z.add_child(&self.wagnis(wache, gut, hell && wachen > 0));
             z.add_child(&self.wagnis(volk, besser, hell && mutige > 0));
             z.add_child(&self.luft());
-            let weg = vec![Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "dieb", "Sie nehmen alles mit") }, Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Keiner von uns kriegt was ab") }];
+            let weg = vec![Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "dieb", "Die Beute ist fort") }, Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Keiner von uns kriegt was ab") }];
             z.add_child(&self.wagnis(self.knopf_mit(bild("knopf", "nein"), 62., false, "Ziehen lassen", self.wagniszettel("Ziehen lassen", 0, koepfe, None, weg), Wunsch::Tu(Befehl::Ziehen(id))), None, true));
         }
         t.add_child(&z);
@@ -152,7 +152,7 @@ impl Werk {
             return None;
         }
         let mut z = self.zeile(12);
-        z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Haltet ihn! Er lässt alles fallen und rennt. Dann ist er weg.", Wunsch::Tu(Befehl::Haltet(m.id))));
+        z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Ruf laut! Er lässt die Beute fallen und nimmt Reißaus.", Wunsch::Tu(Befehl::Haltet(m.id))));
         let hinter = welt.dorf().filter(|x| x.ziel == Some(m.id)).count();
         let wachen = welt.dorf().any(|x| welt.ist_wache(x));
         let mut k = self.knopf(bild("knopf", "wache"), 62., false, if hinter > 0 { "Sie schleichen sich an" } else if wachen { "Zwei Wachen, ganz leise. Wen sie kriegen, der fegt." } else { "Dafür braucht es Wachen. Die wohnen im Wachturm." }, Wunsch::Tu(Befehl::Stellen(m.id)));

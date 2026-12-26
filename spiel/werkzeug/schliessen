@@ -68,7 +68,8 @@ def phase(name):
     for i, n in ((0, "b1-tag6"), (2, "b4-tag60")):
         shutil.copy(STAENDE / f"{n}.json", nutzer / f"dorf-{i}.json")
     vorher = {i: kern(nutzer / f"dorf-{i}.json") for i in (0, 2)}
-    (daten / "spur.txt").write_text("\n".join(["eilig", "warte 12", *knoepfe, "warte 100000"]) + "\n")
+    # Der erste Klick überspringt den Auftritt, danach fallen die Bretter erst an ihren Platz.
+    (daten / "spur.txt").write_text("\n".join(["eilig", *(["warte 4", "klick 720 860", "warte 40"] if knoepfe else ["warte 12"]), *knoepfe, "warte 100000"]) + "\n")
     lesen, schreiben = os.pipe()
     x = subprocess.Popen(["Xvfb", "-displayfd", str(schreiben), "-noreset", "-screen", "0", "1440x900x24"], pass_fds=[schreiben], stderr=subprocess.DEVNULL)
     os.close(schreiben)
