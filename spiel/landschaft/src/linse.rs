@@ -7,7 +7,7 @@ use godot::classes::{
 use godot::prelude::*;
 use std::cell::Cell;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Weite {
     /// Metres in front of the eye where it begins and where it is softest.
     pub ab: f32,
@@ -18,8 +18,9 @@ pub struct Weite {
     pub fern: f32,
 }
 thread_local!(static WEITE: Cell<Option<Weite>> = const { Cell::new(None) });
-pub fn stelle(w: Option<Weite>) {
-    WEITE.set(w);
+/// True when it has changed.
+pub fn stelle(w: Option<Weite>) -> bool {
+    WEITE.replace(w) != w
 }
 /// Godot's own lens as it would be set now, to compare. Ours rests as long as the camera has one.
 pub fn godots() -> Option<Gd<CameraAttributesPractical>> {

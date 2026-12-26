@@ -58,6 +58,22 @@ pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<St
             let (ort, dreh, _) = (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 0.9)).map(|(w, l)| setze_hin(welt, art, [ader[0] + l * w.sin(), ader[1] + l * w.cos()])).find(|h| h.2)?;
             tat(format!("neue Ader, baut {}", art.name()), welt.befehl(Befehl::Bau { art, ort, dreh }))
         }
+        // Somebody at the gate: yes to what is there or will be, no to the rest.
+        _ if r.was.1 == "wunsch" => {
+            use regeln::wunsch::{Anliegen as A, Stand};
+            let b = welt.bitten.iter().find(|b| b.stand == Stand::Offen)?;
+            let genug = |w: Ware| welt.bestand(w) as usize > welt.haushalte.len();
+            let ja = match b.was {
+                A::Dach => true,
+                A::Holz => genug(Ware::Brennholz),
+                A::Essen => Ware::ESSEN.into_iter().any(genug),
+                A::Speise(w) => genug(w),
+                A::Wache => welt.bauten.iter().any(|b| b.art == Art::Wachturm),
+                _ => false,
+            };
+            let (id, was) = (b.id, format!("{} {:?}", if ja { "verspricht" } else { "verneint" }, b.was));
+            tat(was, welt.befehl(if ja { Befehl::Versprich(id) } else { Befehl::Ablehnen(id) }))
+        }
         Wunsch::Wahl(Wahl::Bau(id)) if r.was.1 == "keinehand" => {
             let m = welt.dorf().find(|m| m.arbeit.is_none() && m.tauglich()).map(|m| m.id)?;
             tat("stellt ein".into(), welt.befehl(Befehl::Umsetzen { mensch: m, bau: Some(*id) }))
@@ -65,15 +81,17 @@ pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<St
         _ => None,
     }
 }
+/// Seconds between two looks at the advice.
+const BLICK: f64 = 45.;
 /// Plays until that day, one look at the advice every 45 seconds. Gives the longest time a good
 /// was missing on a site while nobody brought any, in days, with its name.
 pub fn folge(welt: &mut Welt, bis: u32, stur: bool, sag: &mut dyn FnMut(String)) -> (f64, String) {
     platzsuche::sofort(true);
-    let e = tage(welt, bis, stur, sag);
+    let e = tage(welt, bis, stur, BLICK, sag, &mut |_| ());
     platzsuche::sofort(false);
     e
 }
-fn tage(welt: &mut Welt, bis: u32, stur: bool, sag: &mut dyn FnMut(String)) -> (f64, String) {
+fn tage(welt: &mut Welt, bis: u32, stur: bool, blick: f64, sag: &mut dyn FnMut(String), seh: &mut dyn FnMut(&Welt)) -> (f64, String) {
     let (mut zuletzt, mut rang) = (String::new(), welt.rang);
     let (mut seit, mut schlimm) = ([None::<f64>; regeln::WAREN], (0., String::new()));
     while welt.tag() < bis {
@@ -94,8 +112,9 @@ fn tage(welt: &mut Welt, bis: u32, stur: bool, sag: &mut dyn FnMut(String)) -> (
                 }
             }
         }
-        for _ in 0..(45. / SCHRITT) as usize {
+        for _ in 0..(blick / SCHRITT as f64) as usize {
             welt.schritt();
+            seh(welt);
         }
         if welt.rang != rang {
             rang = welt.rang;
@@ -107,8 +126,51 @@ fn tage(welt: &mut Welt, bis: u32, stur: bool, sag: &mut dyn FnMut(String)) -> (
     schlimm
 }
 #[cfg(test)]
+#[path = "../../regeln/tests/hilfe/meilen.rs"]
+mod meilen;
+#[cfg(test)]
 mod probe {
     use super::*;
+    /// When the first of everything comes to somebody who only listens to Wendelin. ZAHL, VON, TAGE, BLICK (seconds between two looks), GENAU.
+    #[test]
+    #[ignore = "a measurement, not a test"]
+    fn messreihe() {
+        let zahl = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        let (n, von, tage_, blick) = (zahl("ZAHL", 96), zahl("VON", 0), zahl("TAGE", 18) as u32, zahl("BLICK", 45) as f64);
+        let laut = std::env::var_os("LAUT").is_some();
+        let alle = meilen::viele(von, n, |saat| {
+            platzsuche::sofort(true);
+            let mut w = Welt::neu(saat);
+            let mut m = meilen::Meilen::neu(&w);
+            let mut buch = vec![];
+            tage(&mut w, tage_, false, blick, &mut |z| buch.push(z), &mut |w| m.schau(w));
+            if laut {
+                println!("{}", buch.iter().map(|z| format!("{saat}: {z}")).collect::<Vec<_>>().join("\n"));
+            }
+            m
+        });
+        print!("{}", meilen::bericht(&alle, von));
+    }
+    /// Who does what Wendelin says, one thing after the other and without any hurry, has cut his corn and eats his own bread before the first winter.
+    /// In every valley: here twelve of them, VON for others.
+    #[test]
+    fn wer_dem_vogt_folgt_hat_vor_dem_winter_brot() {
+        let von = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
+        let alle = meilen::viele(von, 12, |saat| {
+            platzsuche::sofort(true);
+            let mut w = Welt::neu(saat);
+            let mut m = meilen::Meilen::neu(&w);
+            tage(&mut w, 3 * regeln::JAHRESZEIT, false, BLICK, &mut |_| (), &mut |w| m.schau(w));
+            m
+        });
+        for (saat, m) in (von..).zip(&alle) {
+            let (was, wann) = m.schritte().into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+            // Twenty minutes to spare: a day before the first snow.
+            assert!(wann < 190., "Saat {saat}: {was} nach {wann:.0} min, {}", m.zeile());
+            assert!(m.ernte.is_some_and(|e| e.1 >= 12), "Saat {saat}: Ernte {:?}", m.ernte);
+            assert_eq!(m.tote.iter().sum::<u32>() + m.weg, 0, "Saat {saat}: Tote {:?}, weggezogen {}", m.tote, m.weg);
+        }
+    }
     /// VON, TAGE and LAUT for a closer look, STAND to go on from a saved village.
     #[test]
     fn wer_auf_den_vogt_hoert_sitzt_nicht_fest() {

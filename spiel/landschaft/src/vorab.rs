@@ -1,7 +1,7 @@
 //! Hands the depth and the picture of everything solid to the shaders that look through something. Without this Godot
 //! settles the smoothed edges a second time and copies both, for something that already exists.
 use godot::classes::{
-    CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude, Texture2Drd, Viewport,
+    CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, ProjectSettings, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude, Texture2Drd, Viewport,
     VisibleOnScreenNotifier3D, compositor_effect::EffectCallbackType, image::Format, rendering_device::{DataFormat, TextureSamples, TextureUsageBits}, rendering_server::ViewportMsaa, viewport::Msaa,
 };
 use godot::prelude::*;
@@ -132,7 +132,16 @@ pub fn wasser(stueck: &mut Gd<MeshInstance3D>) {
     n.set_aabb(stueck.get_aabb());
 }
 
+/// Whether this very game draws on a thread of its own. Then Godot would call the hooks from there, where nothing of ours may be touched.
+pub fn nebenher() -> bool {
+    static WIE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WIE.get_or_init(|| ProjectSettings::singleton().get_setting_with_override("rendering/driver/threads/thread_model").try_to::<i64>().is_ok_and(|w| w == 2))
+}
+
 pub fn haken() -> Array<Gd<CompositorEffect>> {
+    if nebenher() {
+        return Array::new();
+    }
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
@@ -193,7 +202,7 @@ pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, normalen: bool, kopie: boo
     // The shaders hold it, and are compiled anew when its text changes.
     let Some(mut teil) = ResourceLoader::singleton().load("res://natur/vorab.gdshaderinc").and_then(|r| r.try_cast::<ShaderInclude>().ok()) else { return };
     let alt = teil.get_code().to_string();
-    let kopf = match (wie == Msaa::DISABLED || kopie, normalen) {
+    let kopf = match (wie == Msaa::DISABLED || kopie || nebenher(), normalen) {
         (true, _) => "",
         (_, false) => "#define VORAB\n",
         _ => "#define VORAB\n#define NORMALEN\n",

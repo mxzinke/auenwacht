@@ -53,6 +53,11 @@ def start(st):
         env["LD_PRELOAD"] = str(haken)
     befehl = ["xvfb-run", "-a", "-s", "-screen 0 2560x1664x24", GODOT, "--path", "godot", "--audio-driver", "Dummy", "--fixed-fps", "30",
               "--disable-vsync", "--resolution", os.environ.get("GROESSE", "1440x900"), "--", "--spur", "/dev/null", "--live", str(OHR), "--stand", stand(st)]
+    if os.environ.get("KOPFLOS"):
+        # Nichts wird gezeichnet, nur gerechnet: für glieder, ohne Grafikchip und ohne Platz in der Schlange.
+        i = befehl.index(GODOT)
+        befehl = ["nice", GODOT, "--headless", *befehl[i + 1:]]
+        env.pop("LD_PRELOAD", None)
     with open(LOG, "w") as log:
         p = subprocess.Popen(befehl, cwd=SPIEL, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
     PID.write_text(str(p.pid))
@@ -139,7 +144,7 @@ def main(a):
     if not a or a[0] in ("-h", "--help"):
         return print(__doc__)
     # Ein schlafendes Spiel hält keinen Platz: nur wer etwas von ihm will, stellt sich an.
-    if a[0] not in ("wo", "aus", "bau") and "spiel" not in os.environ.get("SCHON_DRAN", "").split():
+    if a[0] not in ("wo", "aus", "bau") and not os.environ.get("KOPFLOS") and "spiel" not in os.environ.get("SCHON_DRAN", "").split():
         os.execv(HIER / "dran", [str(HIER / "dran"), "spiel", sys.executable, str(HIER / "live"), *a])
     ab = time.time()
     if a[0] == "an":

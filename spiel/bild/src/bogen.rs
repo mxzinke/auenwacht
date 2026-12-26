@@ -75,6 +75,17 @@ impl Gruppe {
         ganz.add_child(&g);
         Self { ganz, titel, wort, zahl: None, liste: Liste::neu(g.upcast()) }
     }
+    /// Something beside the heading.
+    fn sinn(&self, was: &Gd<HBoxContainer>) {
+        let (mut ganz, titel) = (self.ganz.clone(), self.titel.clone());
+        let mut z = HBoxContainer::new_alloc();
+        z.add_theme_constant_override("separation", 24);
+        ganz.remove_child(&titel);
+        z.add_child(&titel);
+        z.add_child(was);
+        ganz.add_child(&z);
+        ganz.move_child(&z, 0);
+    }
     fn richte(&mut self, w: &Werk, wer: &[&regeln::leute::Mensch], noch: &mut i32) {
         if self.zahl != Some(wer.len()) {
             self.zahl = Some(wer.len());
@@ -114,11 +125,11 @@ impl Stand {
         self.leihe.ort.set_visible(false);
         // What he likes to buy, and how much of it stays here: settled the evening before.
         let mut soll = vec![];
-        soll.extend(g.will().iter().map(|&x| (x as u64, stempel(|h| (Self::kerbe(welt, x), welt.bestellpreis(x)).hash(h)))));
+        soll.extend(g.will().iter().map(|&x| (x as u64, stempel(|h| (Self::kerbe(welt, x), welt.marktpreis(x)).hash(h)))));
         self.verkauf.richte(&soll, noch, |x| w.verkaufkachel(welt, None, Ware::ALLE[x as usize]).upcast());
     }
     fn kerbe(welt: &Welt, x: Ware) -> impl Hash + use<> {
-        (welt.kerben[x as usize], welt.billig[x as usize], welt.bleibt_hier(x), welt.ziel(x), welt.gezaehlt(x)[0])
+        (welt.druck(x).map(|d| (d * 8.) as i32), welt.kerben[x as usize], welt.billig[x as usize], welt.bleibt_hier(x), welt.ziel(x), welt.gezaehlt(x)[0])
     }
     fn da(&mut self, w: &Werk, welt: &Welt, x: &regeln::markt::Haendler, noch: &mut i32) {
         let wer = welt.leute.iter().find(|m| m.rolle == Rolle::Haendler(x.id)).map(|m| m.id);
@@ -183,7 +194,7 @@ fn markt(w: &Werk, welt: &Welt, ort: &mut Gd<VBoxContainer>, staende: &mut Vec<S
 }
 enum Inhalt {
     Markt { taler: Gd<Label>, ort: Gd<VBoxContainer>, staende: Vec<Stand> },
-    Leute { krank: Gruppe, frei: Gruppe, betriebe: Liste, kinder: Gruppe },
+    Leute { zuzug: Liste, krank: Gruppe, frei: Gruppe, sinn: Liste, betriebe: Liste, kinder: Gruppe },
     Regal { taler: Gd<Label>, waren: Liste },
 }
 pub(super) struct Bogen {
@@ -210,14 +221,18 @@ impl Bogen {
         ecke.add_child(&w.mit_kopf(&kopf, &l.clone().upcast(), 28., 0.));
         let (mut innen, inhalt): (Gd<Control>, _) = if blatt == Blatt::Leute {
             let mut s = w.stapel(14);
-            let [krank, frei, kinder] = ["Krank", "Bauen und tragen", "Kinder"].map(|n| Gruppe::neu(w, n));
+            let [krank, frei, kinder] = ["Krank", "Träger und Bauhelfer", "Kinder"].map(|n| Gruppe::neu(w, n));
+            // Who comes next, or what keeps them away; and beside the free hands what they are for.
+            let [zuzug, sinn] = [0; 2].map(|_| w.zeile(0));
+            s.add_child(&zuzug);
+            frei.sinn(&sinn);
             // Two beside each other: the place, how it goes, and who is there.
             let g = w.raster(2, BOGENLUFT);
             s.add_child(&krank.ganz);
             s.add_child(&frei.ganz);
             s.add_child(&g);
             s.add_child(&kinder.ganz);
-            (s.upcast(), Inhalt::Leute { krank, frei, betriebe: Liste::neu(g.upcast()), kinder })
+            (s.upcast(), Inhalt::Leute { zuzug: Liste::neu(zuzug.upcast()), krank, frei, sinn: Liste::neu(sinn.upcast()), betriebe: Liste::neu(g.upcast()), kinder })
         } else if blatt == Blatt::Markt {
             let s = w.stapel(14);
             (s.clone().upcast(), Inhalt::Markt { taler: taler.unwrap(), ort: s, staende: vec![] })
@@ -245,12 +260,14 @@ impl Bogen {
         use regeln::leute::Wer;
         let noch = &mut noch;
         match &mut self.inhalt {
-            Inhalt::Leute { krank, frei, betriebe, kinder } => {
+            Inhalt::Leute { zuzug, krank, frei, sinn, betriebe, kinder } => {
+                zuzug.richte(&[(0, warum::zuzugstempel(welt))], noch, |_| w.zuzug(&warum::Ankunft::neu(welt)).upcast());
+                sinn.richte(&[(0, stempel(|h| (warum::freie(welt), welt.haushalte.len()).hash(h)))], noch, |_| w.haendefrei(welt).upcast());
                 // Who needs help and who has time come first.
                 let kranke: Vec<_> = welt.dorf().filter(|m| m.krank && m.tot.is_none()).collect();
                 krank.ganz.set_visible(!kranke.is_empty());
                 krank.richte(w, &kranke, noch);
-                frei.richte(w, &welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.tot.is_none() && m.wer != Wer::Kind).collect::<Vec<_>>(), noch);
+                frei.richte(w, &warum::freie_leute(welt).collect::<Vec<_>>(), noch);
                 let haeuser = welt.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0);
                 let soll: Vec<_> = haeuser
                     .map(|b| {

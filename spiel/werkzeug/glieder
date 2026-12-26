@@ -1,0 +1,10 @@
+#!/bin/bash
+# Misst Füße, Griffe und Sprünge aller Leute und Tiere im ganzen Tal, ohne zu zeichnen:
+#   glieder NAME [STAND] [SEKUNDEN] [BEFEHLE VORHER]     BEFEHLE wie bei live, etwa 'lauf 600' oder 'uhr 2 19'
+# Der ganze Bericht: ~/.cache/auenwacht-ablage/bewegung2/NAME.txt, hier nur die Summen. TIEF=n zeigt je Art die n häufigsten Fälle.
+hier=$(cd "$(dirname "$0")" && pwd)
+name=${1:?NAME fehlt}; aus=$HOME/.cache/auenwacht-ablage/bewegung2; mkdir -p "$aus"
+export KOPFLOS=1 BREIT=600 LIVE_HEIM=$HOME/.cache/auenwacht-werk/live/$(git -C "$hier" branch --show-current)-mass-$name
+"$hier/live" "stand ${2:-hand}; ${4:+$4; }warte 10; suche ${3:-60} alle" 2>&1 | sed 's/^SPUR //; /^LIVE/d' > "$aus/$name.txt"
+"$hier/live" aus > /dev/null 2>&1
+awk -v n="${TIEF:-0}" '/^(Gemessen|FÜSSE|GELENK|GLIED)/ {k=n; print; next} /^  / && k>0 {k--; print; next} /^[^ ]/ {k=0} /ERROR|panick/' "$aus/$name.txt" | cut -c1-300

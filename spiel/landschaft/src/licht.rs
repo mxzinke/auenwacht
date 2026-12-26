@@ -110,7 +110,7 @@ impl Licht {
         // Nobody sees the finer enlargement of something that blurred, and it costs a third of the last step.
         rs.environment_glow_set_use_bicubic_upscale(false);
         // Godot's own strengths, one step up: vorab.rs lays the pictures out one step smaller.
-        scheinstufen(&mut luft, 0);
+        scheinstufen(&mut luft, crate::vorab::nebenher() as usize);
         luft.set_glow_blend_mode(env::GlowBlendMode::SOFTLIGHT);
         luft.set_glow_intensity(0.42);
         luft.set_glow_bloom(0.16);
@@ -127,7 +127,9 @@ impl Licht {
         himmel.set_environment(&luft);
         let mut haken = godot::classes::Compositor::new_gd();
         let mut alle = crate::vorab::haken();
-        alle.push(&crate::linse::haken());
+        if !crate::vorab::nebenher() {
+            alle.push(&crate::linse::haken());
+        }
         haken.set_compositor_effects(&alle);
         himmel.set_compositor(&haken);
         eltern.add_child(&himmel);

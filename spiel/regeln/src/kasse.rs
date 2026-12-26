@@ -119,6 +119,10 @@ impl Welt {
         let mauer: i32 = self.bauten.iter().filter(|b| b.art.wehr() && b.fertig()).map(|b| 1 + b.stufe as i32).sum();
         (UNTERHALT[0] + UNTERHALT[1] * self.bauten[0].stufe as i32 + mauer / UNTERHALT[2]) * self.lohn_am(tag) / SOLD
     }
+    /// Left unpaid once more, every neighbour thinks less of us.
+    pub fn unterhalt_ruf(&self) -> bool {
+        self.kasse.bruechig % 2 == 1
+    }
     /// What a guard gets on that day.
     fn lohn_am(&self, tag: u32) -> i32 {
         if tag + 1 >= self.kasse.ab + FREUNDSCHAFT { SOLD } else { SOLD / 2 }

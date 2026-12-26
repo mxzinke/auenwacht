@@ -124,3 +124,46 @@ fn die_bestellung_hat_eine_summe() {
     assert_eq!(w.bestellsumme(Gast::Kraemer), 3 * w.bestellpreis(Ware::Eisen) + 2 * w.bestellpreis(Ware::Werkzeug));
     assert_eq!(w.bestellsumme(Gast::Tuchhaendlerin), 0);
 }
+/// A place on the square costs every dealer something, out of his own purse and once a visit. Before the gate nobody asks for it.
+#[test]
+fn haendler_zahlen_ihren_platz() {
+    let mut w = Welt::neu(3);
+    (w.rang, w.ohne_vorfaelle) = (wunsch::Rang::Marktflecken, true);
+    w.zeit = (3. + 2. / 24.) * TAG as f64;
+    assert_eq!(w.standgeld(), 0, "vor dem Tor fragt keiner");
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    let gaeste = w.gaeste(w.tag()).len() as i32;
+    let soll = w.standgeld();
+    assert_eq!((gaeste, soll), (3, 3 * markt::STANDGELD));
+    let (mut gezahlt, mut gelesen, mut beutel) = (0, w.gemeldet, w.taler);
+    while w.stunde() < 23. {
+        let da: i32 = w.haendler.iter().map(|h| h.taler).sum();
+        w.schritt();
+        for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
+            if let Was::Standgeld(n) = m.was {
+                assert_eq!(n, soll);
+                gezahlt += n;
+                let jetzt: i32 = w.haendler.iter().map(|h| h.taler).sum();
+                assert!(jetzt <= da - n && w.taler >= beutel + n, "aus seinem Beutel in unseren");
+            }
+        }
+        (gelesen, beutel) = (w.gemeldet, w.taler);
+    }
+    assert_eq!(gezahlt, soll * gaeste);
+    w.zeit = 11.5 * TAG as f64;
+    assert_eq!(w.standgeld(), 2 * soll, "zum Jahrmarkt will jeder her");
+}
+
+#[test]
+fn eine_stadt_verkauft_mehr_ehe_die_taeler_satt_sind() {
+    let mut w = Welt::neu(3);
+    let viel = |w: &mut Welt, r| {
+        w.rang = r;
+        w.uebersaettigt(Ware::Bretter)
+    };
+    w.absatz[Ware::Bretter as usize] = markt::SATT + 1.;
+    assert_eq!(viel(&mut w, wunsch::Rang::Marktflecken), 1);
+    assert_eq!(viel(&mut w, wunsch::Rang::Stadt), 0, "in die Stadt kommen sie von weiter her");
+    w.absatz[Ware::Bretter as usize] = markt::SATT + markt::RUF + 1.;
+    assert_eq!(viel(&mut w, wunsch::Rang::Stadt), 1, "aber auch dort ist einmal genug");
+}

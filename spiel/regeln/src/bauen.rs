@@ -1404,6 +1404,10 @@ impl Welt {
     pub fn stumpf(&self, b: &Bau) -> bool {
         b.geschirr <= 0. && b.fertig() && b.art.plan().haende > 0 && !matches!(b.art, Schmiede | Wachturm)
     }
+    /// So many times as long everything takes there. Before the first tool was ever forged here nobody knows better.
+    pub fn bremst(&self, b: &Bau) -> f32 {
+        if self.stumpf(b) && self.geschichte.gemacht[Werkzeug as usize] > 0 { crate::leute::STUMPF } else { 1. }
+    }
     /// Workplaces with worn tools, and nothing in store to replace them.
     pub fn werkzeugnot(&self) -> usize {
         let n = self.bauten.iter().filter(|b| self.stumpf(b)).count();

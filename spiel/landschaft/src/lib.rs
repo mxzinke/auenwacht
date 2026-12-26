@@ -135,6 +135,10 @@ impl Landschaft {
         }
     }
     /// Nothing is being drawn beside the game any more.
+    /// The trunk at this height over the ground: its middle and half its thickness.
+    pub fn stamm(&self, land: &regeln::Land, b: &regeln::Baum, hoch: f32) -> (Vector3, f32) {
+        self.wald.stamm(land, b, hoch)
+    }
     pub fn ruht(&self) -> bool {
         !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
     }
