@@ -1220,7 +1220,7 @@ mod proben {
         let h = w.haushalte.iter().find(|h| h.haus.is_none()).expect("alle haben ein Dach").id;
         let m = w.dorf().find(|m| m.haushalt == h).unwrap();
         let (mensch, name) = (m.id, m.name.clone());
-        w.bitten.push(regeln::wunsch::Bitte { id: 9999, mensch, haushalt: h, name, was: Anliegen::Dach, stand: Stand::Offen, bis: w.zeit, lohn: 0, dank: false, trotz: 0., mal: 0 });
+        w.bitten.push(regeln::wunsch::Bitte { id: 9999, mensch, haushalt: h, name, was: Anliegen::Dach, stand: Stand::Offen, bis: w.zeit, lohn: 0, dank: false, trotz: 0., mal: 0, besorgt: false });
         let r = rat(&w);
         assert_eq!(r.art, Some(Wohnhaus), "{}", r.text);
     }

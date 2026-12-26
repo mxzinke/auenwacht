@@ -87,6 +87,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
     }
+    // The same with a forest hut that has no room for the saw.
+    if zahl(Saege) == 0 && zahl(Forsthuette) == 1 && w.erlaubt(Saege) && w.anbauplaetze(Saege).is_empty() && w.bauten.iter().all(|b| b.art != Forsthuette || b.fertig()) {
+        wunsch.insert(0, Forsthuette);
+    }
     // The same with a farm that has no room for a single field.
     if zahl(Acker) == 0 && zahl(Bauernhof) == 1 && w.erlaubt(Acker) && w.anbauplaetze(Acker).is_empty() && w.bauten.iter().all(|b| b.art != Bauernhof || b.fertig()) {
         wunsch.insert(0, Bauernhof);

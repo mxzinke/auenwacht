@@ -912,8 +912,10 @@ impl Welt {
     /// Families without a roof move into finished houses.
     pub(crate) fn einziehen(&mut self) {
         let leer: Vec<u32> = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).map(|b| b.id).collect();
+        // Whoever has the lord's word for a roof goes first, then whoever has waited longest.
+        let wort: Vec<u32> = self.bitten.iter().filter(|b| b.was == crate::wunsch::Anliegen::Dach && b.stand == crate::wunsch::Stand::Versprochen).map(|b| b.haushalt).collect();
         for haus in leer {
-            let Some(i) = (0..self.haushalte.len()).filter(|&i| self.haushalte[i].haus.is_none() && !self.haushalte[i].koffer && !self.nur_kinder(self.haushalte[i].id)).min_by_key(|&i| self.haushalte[i].seit) else { break };
+            let Some(i) = (0..self.haushalte.len()).filter(|&i| self.haushalte[i].haus.is_none() && !self.haushalte[i].koffer && !self.nur_kinder(self.haushalte[i].id)).min_by_key(|&i| (!wort.contains(&self.haushalte[i].id), self.haushalte[i].seit)) else { break };
             let h = &mut self.haushalte[i];
             h.haus = Some(haus);
             h.glut = h.glut.max(0.5);
@@ -1051,7 +1053,9 @@ impl Welt {
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 {
+        // Whom the lord has promised a beer does not think twice.
+        let wort = self.bitten.iter().any(|b| b.haushalt == m.haushalt && b.was == crate::wunsch::Anliegen::Bier && b.stand == crate::wunsch::Stand::Versprochen);
+        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 && !wort {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))

@@ -106,6 +106,9 @@ pub struct Bitte {
     /// So often this family has asked for just that before.
     #[serde(default)]
     pub mal: u8,
+    /// Since the word was given it has been there for the taking. Then it counts as kept, whatever the family made of it.
+    #[serde(default)]
+    pub besorgt: bool,
 }
 /// Days a family stays away from the gate once it has had its say, from the market town on.
 const PAUSE: f64 = 7.;
@@ -420,7 +423,8 @@ impl Welt {
         let stumpf = self.leute.iter().any(|m| m.haushalt == h.id && self.werkt_stumpf(m));
         wenn(stumpf && g.gemacht[Werkzeug as usize] > 0, 1.2, Anliegen::Werkzeug);
         for w in Ware::ESSEN {
-            wenn(!h.speisen.contains(&w) && g.gemacht[w as usize] > 0 && w != Kohl, 1., Anliegen::Speise(w));
+            let da = h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.lager[w] > 0);
+            wenn(!h.speisen.contains(&w) && !da && g.gemacht[w as usize] > 0 && w != Kohl, 1., Anliegen::Speise(w));
         }
         let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
         wenn(wein && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
@@ -492,7 +496,7 @@ impl Welt {
             self.naechste += 1;
             let mal = self.haushalte.iter_mut().find(|h| h.id == haushalt).map_or(0, |h| h.gebeten_um(was));
             let mal = if gross { mal } else { 0 };
-            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal });
+            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal, besorgt: false });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);
         }
@@ -519,7 +523,8 @@ impl Welt {
             }
         }
     }
-    pub(crate) fn erfuellt(&self, b: &Bitte) -> bool {
+    /// Has what was asked for come true?
+    pub fn erfuellt(&self, b: &Bitte) -> bool {
         let Some(h) = self.haushalt(b.haushalt) else { return false };
         if self.genug_daheim(b) {
             return true;
@@ -528,13 +533,30 @@ impl Welt {
             Anliegen::Dach => h.haus.is_some(),
             Anliegen::Holz => h.kalt < 0.05,
             Anliegen::Essen => h.hunger <= 0.,
-            Anliegen::Speise(w) => h.speisen.last() == Some(&w),
+            // It was not among the last meals when they asked.
+            Anliegen::Speise(w) => h.speisen.contains(&w),
             Anliegen::Bier => h.bier > 0.,
             Anliegen::Tuch => h.tuch > 0.,
             Anliegen::Werkzeug => !self.leute.iter().any(|m| m.haushalt == b.haushalt && self.werkt_stumpf(m)),
             Anliegen::Wache => self.bauten.iter().any(|b| b.art == Wachturm && b.fertig() && self.haende(b.id) > 0),
             Anliegen::Weg => !self.im_matsch(h),
             Anliegen::Fest => self.fest > 0.,
+        }
+    }
+    /// The lord has done his part: it lies there, and only the family has not come for it yet.
+    fn beschafft(&self, was: Anliegen) -> bool {
+        let da = |w: Ware| self.bauten.iter().any(|b| b.lager[w] > 0 && b.fertig() && (b.art == Marktplatz || self.abgabe(b, w)));
+        match was {
+            Anliegen::Holz => da(Brennholz) || da(Kohle),
+            Anliegen::Essen => Ware::ESSEN.into_iter().any(da),
+            Anliegen::Speise(w) => da(w),
+            Anliegen::Tuch => da(Tuch),
+            Anliegen::Werkzeug => da(Werkzeug),
+            Anliegen::Bier => self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0),
+            Anliegen::Fest => self.fest > 0. || self.feier.is_some(),
+            Anliegen::Dach => self.leere_haeuser() > 0,
+            // These count from the moment they stand.
+            Anliegen::Wache | Anliegen::Weg => false,
         }
     }
     /// Who is dead or gone asks for nothing any more, and nobody lies in bed wishing for a feast.
@@ -555,7 +577,8 @@ impl Welt {
                 continue;
             }
             let b = self.bitten[i].clone();
-            let gut = self.erfuellt(&b);
+            self.bitten[i].besorgt |= self.beschafft(b.was);
+            let gut = self.erfuellt(&b) || self.zeit >= b.bis && self.bitten[i].besorgt;
             if !gut && self.zeit < b.bis {
                 continue;
             }

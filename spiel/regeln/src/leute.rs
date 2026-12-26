@@ -1939,6 +1939,9 @@ impl Welt {
         let leer = m.fuhre == Fuhre::Hand && (h >= 14. && self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt));
         // Before dawn the oven comes first, the errands have time until it is light.
         let ofen = baeckt && h < auf.max(5.6) && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.hindernis(b).is_none());
+        if !ofen && m.fuhre == Fuhre::Hand && self.wort_holen(m, &mut p) {
+            return p;
+        }
         if (frei || not || leer || !self.arbeitszeit()) && !ofen && self.besorgung(m, &mut p) {
             return p;
         }

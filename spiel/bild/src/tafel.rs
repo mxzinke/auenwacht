@@ -3347,7 +3347,7 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "ja"), 46., false, "Versprochen! Wer sein Wort bricht, hat morgen jemanden vor der Burg, der schimpft statt arbeitet.", Wunsch::Tu(Befehl::Versprich(x.id))));
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
         } else {
-            z.add_child(&self.bild(bild("grund", "wort"), 38., "Dein Wort gilt"));
+            z.add_child(&self.bild(bild("grund", "wort"), 38., if x.besorgt { "Liegt bereit. Dein Wort ist so gut wie gehalten" } else { "Dein Wort gilt" }));
             if let Some(r) = rat::fuer_anliegen(welt, x.was, x.haushalt) {
                 z.add_child(&self.hilfe(&r, 46.));
             }
