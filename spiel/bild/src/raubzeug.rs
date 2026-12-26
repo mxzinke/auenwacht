@@ -153,7 +153,7 @@ impl Fackel {
         // Fire goes up, also from a torch that lies: along the ground nobody would see it for the grass.
         let t = (self.liegt / 0.55).min(1.);
         let auf = if t > 0. { (kippt * b).inverse() } else { Basis::IDENTITY };
-        self.feuer.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (0.42 + 0.48 * t)), Vector3::UP * 0.42 + auf * Vector3::UP * 0.4 * t));
+        self.feuer.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (0.42 + 0.48 * t)), Vector3::UP * 0.42 + auf * Vector3::UP * 0.2 * t));
         let kraft = (1. - (self.liegt - BRENNT_NACH + 8.) / 8.).clamp(0., 1.);
         self.brennen(kraft > 0.05);
         (kraft > 0.).then(|| (ort + self.achse * LANG + Vector3::UP * 0.2 * t, kraft * (1. - 0.4 * t)))
