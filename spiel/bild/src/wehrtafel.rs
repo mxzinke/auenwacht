@@ -2,6 +2,10 @@
 use super::*;
 use regeln::gefecht::Kampfart;
 use regeln::leute::Mensch;
+use std::rc::Rc;
+
+/// The hour at which they shoulder it and go (`rast_plan`).
+const ABMARSCH: f32 = 18.3;
 
 /// A tick in the corner: this is ordered.
 pub(super) fn hakt(w: &Werk, b: &Gd<Button>) {
@@ -11,6 +15,15 @@ pub(super) fn hakt(w: &Werk, b: &Gd<Button>) {
     h.set_size(Vector2::splat(24.));
     h.set_position(g - Vector2::splat(21.));
 }
+fn aussichtswort(p: f32) -> &'static str {
+    if p < 0.45 {
+        "Schlechte Aussicht"
+    } else if p < 0.75 {
+        "Es wird Beulen geben"
+    } else {
+        "Gute Aussicht"
+    }
+}
 impl Werk {
     /// Ordered: it glows, has its tick and does not go down a second time.
     pub(super) fn bestellt(&self, b: &mut Gd<Button>) {
@@ -18,6 +31,29 @@ impl Werk {
         b.add_theme_stylebox_override("disabled", &rahmenkasten("knopf_an", 6.));
         b.add_theme_color_override("icon_disabled_color", WEISS);
         hakt(self, b);
+    }
+    /// What an order means: who goes against how many, how it would probably end, and what it costs.
+    fn wagniszettel(&self, name: &str, wir: usize, sie: usize, aussicht: Option<f32>, dazu: Vec<Zusatz>) -> Zettel {
+        let (w, name) = (self.clone(), name.to_string());
+        Rc::new(move || {
+            let mut s = w.stapel(6);
+            s.add_child(&w.titel(&name, 21, false));
+            if let Some(p) = aussicht {
+                let mut z = w.zeile(7);
+                z.add_child(&w.bild(bild("gesicht", "wache"), 34., ""));
+                z.add_child(&w.text(&format!("{wir} : {sie}"), 21, false));
+                z.add_child(&w.bild(bild("gesicht", "raeuber"), 34., ""));
+                s.add_child(&z);
+                let mut z = w.zeile(8);
+                let mut k = w.balken(p, 90., 12., if p < 0.45 { KNAPP } else { WEISS });
+                k.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+                z.add_child(&k);
+                z.add_child(&w.text(aussichtswort(p), 17, false));
+                s.add_child(&z);
+            }
+            dazu.iter().for_each(|x| s.add_child(&w.zusatz(x)));
+            s.upcast()
+        })
     }
     /// An order, and below it how it would probably end.
     pub(super) fn wagnis(&self, mut b: Gd<Button>, aussicht: Option<f32>, geht: bool) -> Gd<VBoxContainer> {
@@ -28,7 +64,7 @@ impl Werk {
             let farbe = if p < 0.45 { KNAPP } else { WEISS };
             let mut k = self.balken(p, b.get_custom_minimum_size().x, 11., farbe);
             k.set_modulate(Color::from_rgba(1., 1., 1., if geht { 1. } else { 0.4 }));
-            self.sag(&k.clone().upcast(), if p < 0.45 { "So stehen die Aussichten. Schlecht." } else if p < 0.75 { "So stehen die Aussichten. Es wird Beulen geben." } else { "So stehen die Aussichten. Gut." });
+            self.sag(&k.clone().upcast(), &format!("{}. Je voller der Balken, desto eher geht es gut.", aussichtswort(p)));
             s.add_child(&k);
         }
         s
@@ -58,11 +94,37 @@ impl Werk {
         }
         let [wachen, mutige] = welt.verfolger();
         let hell = welt.nachsetzen_moeglich();
-        let spaet = "Erst wenn es hell ist. Bis zum Abend sitzen sie da.";
+        let koepfe = welt.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none()).count();
+        // So many of them, and how much of the day is left before they are over the hills.
+        let mut z = self.zeile(7);
+        z.add_child(&self.bild(bild("gesicht", "raeuber"), 34., "So viele sitzen am Feuer"));
+        z.add_child(&self.zahl(&koepfe.to_string(), 20, false, "So viele sitzen am Feuer"));
+        z.add_child(&self.luft());
+        let rest = ((ABMARSCH - welt.stunde()) / (ABMARSCH - 5.5)).clamp(0., 1.);
+        let wort = "So lange sitzen sie noch da. Wenn es dunkel wird, ziehen sie mit allem davon.";
+        z.add_child(&self.bild(bild("lage", "wartet"), 30., wort));
+        z.add_child(&self.messer(rest, 96., 12., if rest < 0.25 { KNAPP } else { WEISS }, wort));
+        t.add_child(&z);
+        let warte = || Zusatz { gut: Some(false), ..Zusatz::neu("lage", "wartet", if welt.stunde() < 12. { "Erst wenn es hell ist" } else { "Zu spät für heute" }) };
         let gabeln = welt.dorf().any(|m| m.miliz > 0);
         let mut z = self.zeile(12);
-        let mut wache = self.knopf(bild("knopf", "wache"), 62., false, &if !hell { spaet.to_string() } else if wachen == 0 { "Dafür braucht es Wachen. Die wohnen im Wachturm.".into() } else { format!("Alle {wachen} Wachen holen es zurück") }, Wunsch::Tu(Befehl::Nachsetzen(id, false)));
-        let mut volk = self.knopf(bild("knopf", "leute"), 62., false, &if hell { format!("Mit Mistgabeln: {mutige} Leute gehen mit. Morgen schlafen sie aus.") } else { spaet.into() }, Wunsch::Tu(Befehl::Nachsetzen(id, true)));
+        let (mut a, mut c) = (vec![], vec![Zusatz::neu("lage", "feierabend", "Morgen schlafen sie aus")]);
+        if wachen == 0 {
+            a.push(Zusatz { gut: Some(false), ..Zusatz::neu("bau", "wachturm", "Keine Wachen da. Sie wohnen im Wachturm") });
+        } else {
+            a.push(Zusatz::neu("bau", "lager", "Sie bringen alles zurück"));
+            c.insert(0, Zusatz::neu("gesicht", "wache", "Die Wachen gehen auch mit"));
+        }
+        if mutige == 0 {
+            c = vec![Zusatz { gut: Some(false), ..Zusatz::neu("grund", "angst", "Heute traut sich keiner") }];
+        }
+        if !hell {
+            a.insert(0, warte());
+            c.insert(0, warte());
+        }
+        let (gut, besser) = ((wachen > 0).then(|| welt.aussicht(id, false)), (mutige > 0).then(|| welt.aussicht(id, true)));
+        let mut wache = self.knopf_mit(bild("knopf", "wache"), 62., false, "Wachen schicken", self.wagniszettel("Wachen schicken", wachen, koepfe, gut, a), Wunsch::Tu(Befehl::Nachsetzen(id, false)));
+        let mut volk = self.knopf_mit(bild("knopf", "leute"), 62., false, "Das Dorf geht mit", self.wagniszettel("Das Dorf geht mit, mit Mistgabeln", wachen + mutige, koepfe, besser, c), Wunsch::Tu(Befehl::Nachsetzen(id, true)));
         if b.verfolgt {
             self.bestellt(if gabeln { &mut volk } else { &mut wache });
             if gabeln { &mut wache } else { &mut volk }.set_disabled(true);
@@ -73,10 +135,11 @@ impl Werk {
             z.add_child(&self.zahl(&format!("{da}/{alle}"), 21, false, "So viele sind schon da"));
             if gabeln { wache } else { volk }.free();
         } else {
-            z.add_child(&self.wagnis(wache, (wachen > 0).then(|| welt.aussicht(id, false)), hell && wachen > 0));
-            z.add_child(&self.wagnis(volk, (mutige > 0).then(|| welt.aussicht(id, true)), hell && mutige > 0));
+            z.add_child(&self.wagnis(wache, gut, hell && wachen > 0));
+            z.add_child(&self.wagnis(volk, besser, hell && mutige > 0));
             z.add_child(&self.luft());
-            z.add_child(&self.wagnis(self.knopf(bild("knopf", "nein"), 62., false, "Ziehen lassen. Es war nur Zeug.", Wunsch::Tu(Befehl::Ziehen(id))), None, true));
+            let weg = vec![Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "dieb", "Sie nehmen alles mit") }, Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Keiner von uns kriegt was ab") }];
+            z.add_child(&self.wagnis(self.knopf_mit(bild("knopf", "nein"), 62., false, "Ziehen lassen", self.wagniszettel("Ziehen lassen", 0, koepfe, None, weg), Wunsch::Tu(Befehl::Ziehen(id))), None, true));
         }
         t.add_child(&z);
         Some(t)
@@ -115,7 +178,7 @@ pub(super) fn raeuberstempel(welt: &Welt, m: &Mensch, h: &mut impl Hasher) {
     if b.rast {
         let [w, v] = welt.verfolger();
         let koepfe = welt.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none()).count();
-        (w, v.min(6), koepfe, welt.nachsetzen_moeglich()).hash(h);
+        (w, v.min(6), koepfe, welt.nachsetzen_moeglich(), (welt.stunde() * 2.) as i32).hash(h);
         welt.dorf().filter(|m| m.posten.is_some_and(|p| regeln::abstand(p, m.ort) < 6.)).count().hash(h);
     }
     if b.dieb {
@@ -168,9 +231,14 @@ impl Tafel {
                 }
             }
             if wir == 0 {
-                let mut k = w.knopf(bild("bau", "wachturm"), 54., false, "Keiner da, der sich ihnen in den Weg stellt. Wachen wohnen im Wachturm.", Wunsch::Rat);
-                k.set_disabled(true);
-                z.add_child(&k);
+                // Nobody left to call out to. The next best thing: the tower, or a place for one.
+                let turm = welt.bauten.iter().find(|b| b.art == Art::Wachturm).map(|b| b.id);
+                let (wort, tu) = match turm {
+                    Some(id) => ("Keiner steht mehr. Klick zeigt den Wachturm: Dort holst du neue Wachen", Wunsch::Wahl(Wahl::Bau(id))),
+                    None if welt.erlaubt(Art::Wachturm) => ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm, und der fehlt noch. Klick baut einen", Wunsch::Modus(Modus::Bau(Art::Wachturm))),
+                    None => ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm", Wunsch::Rat),
+                };
+                z.add_child(&w.knopf(bild("bau", "wachturm"), 54., false, wort, tu));
             }
             r.add_child(&z);
             Some(r.upcast())
