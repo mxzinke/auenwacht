@@ -70,6 +70,17 @@ impl Netz {
         karten.sort_by(|a, b| self.orte[b[0] as usize].y.total_cmp(&self.orte[a[0] as usize].y));
         self.kanten.splice(ab..ende, karten.into_iter().flatten());
     }
+    /// Boxes around all of it, one for every square of that many metres that has any.
+    pub fn kaesten(&self, feld: f32) -> Vec<Aabb> {
+        let mut k = std::collections::BTreeMap::<_, Aabb>::new();
+        for d in self.kanten.chunks_exact(3) {
+            let e = [0, 1, 2].map(|i| self.orte[d[i] as usize]);
+            let m = (e[0] + e[1] + e[2]) / (3. * feld);
+            let b = k.entry((m.x.floor() as i32, m.z.floor() as i32)).or_insert(Aabb::new(e[0], Vector3::ZERO));
+            *b = b.expand(e[0]).expand(e[1]).expand(e[2]);
+        }
+        k.into_values().collect()
+    }
     pub fn leer(&self) -> bool {
         self.kanten.is_empty()
     }
@@ -98,6 +109,18 @@ impl Netz {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn kaesten_umschliessen_alles_und_nicht_mehr() {
+        let mut n = Netz::default();
+        for x in [0., 30.] {
+            let i = [[0., 0.], [1., 0.], [1., 1.], [0., 1.]].map(|e| n.punkt(Vector3::new(x + e[0], 0., e[1]), Vector3::UP, Color::WHITE, Vector2::ZERO));
+            n.viereck(i[0], i[1], i[2], i[3]);
+        }
+        let k = n.kaesten(4.);
+        assert_eq!(k.len(), 2);
+        assert!(n.orte.iter().all(|&p| k.iter().any(|k| k.grow(0.01).contains_point(p))));
+        assert!(k.iter().all(|k| k.size.x < 1.5 && k.size.z < 1.5));
+    }
     #[test]
     fn von_oben_stellt_nur_um() {
         let mut n = Netz::default();

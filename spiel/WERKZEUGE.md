@@ -11,6 +11,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `live bau` | Baut Rust, startet neu und macht bei gleichem Stand und gleicher Kamera weiter |
 | `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |
 | `runde [WORT …]`, `runde gut` | Feste Ansichten als Bogen, verglichen mit dem letzten guten Stand |
+| `gleich [WORT …]` | Prüft unser [eigenes Godot](eigenes-godot/LIESMICH.md): malt feste Ansichten im angehaltenen Spiel auf beide Arten und vergleicht Punkt für Punkt. Braucht `GODOT=…` mit dem Patch |
+| `durchgaenge 'BEFEHL; …'` | Zählt, was die Durchgänge eines Bildes zwischen Chip und Hauptspeicher bewegen. `GROESSE=2560x1664` wie auf dem MacBook |
 | `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
 | `glieder NAME [STAND] [SEKUNDEN] [BEFEHLE]` | Misst Füße, Hände und Gelenke aller Leute und Tiere im Tal, Schritt für Schritt: rutschender Fuß, Knick im Gelenk, Sprung eines Gliedes. `TIEF=8` davor nennt die häufigsten Fälle |
 | `bau`, `bau check` | Baut oder prüft das Spiel |
@@ -72,6 +74,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `fort WORT` beginnt einen Abschnitt und blendet aus, dessen Shader so heißt, `zurueck WORT` holt es wieder, beides ohne WORT meint alles. Häuser gehen dabei mit ihren Fenstern, nur die Scheiben nimmt `leer glas` weg, `voll glas` bringt sie wieder. `einfarbig 1` malt alles grau und ohne Licht: Was dann noch bleibt, sind Ecken, Durchgänge und Glättung. Ein Wort ohne Shader ist nur ein Name (`fort mittag`), `fort pause` zählt nicht.
 - `ecken` listet, welche Shader gerade wie viele Dreiecke zeichnen (feinste Stufe), mit `Schatten` davor noch einmal, was bis 110 m Schatten wirft. `ecken ding` zählt die einzelnen Stücke auf. Die letzte Zeile nennt, was wirklich gezeichnet wurde. `lampen -1` löscht alle Lampen.
 - `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
+- `durchgang 0|1 0|1` schaltet im eigenen Godot das Auflösen am Ende des Durchgangs und den gemeinsamen Durchgang, ohne Zahlen sagt es nur, ob Wasser im Blick ist.
+- `starr 1` hält alles an, auch Wasser und Rauch, damit zwei Bilder Punkt für Punkt vergleichbar sind. `starr 0` löst es.
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
