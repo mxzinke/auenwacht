@@ -1169,7 +1169,8 @@ impl Welt {
                 return false;
             }
             // Beside the way after making room, with a fence between here and the next corner: a new way from here, at once.
-            if m.stau % 8 == 3 && abstand(m.ort, vorher) < 0.01 && weg.karte.am_zaun(m.ort, z) && !weg.karte.am_zaun(m.ort, m.ort) {
+            // A new way starts with 27. If that one does not help either, patience runs on, or one stands there for ever.
+            if m.stau < 27 && m.stau % 8 == 3 && abstand(m.ort, vorher) < 0.01 && weg.karte.am_zaun(m.ort, z) && !weg.karte.am_zaun(m.ort, m.ort) {
                 m.pfad.clear();
                 m.rest = -1.;
                 return false;
@@ -3567,6 +3568,50 @@ mod tests {
             }
         }
         assert!(zahl > 600 && fest.is_empty() && lang < 12, "{} von {zahl} hängen fest, längster Weg {lang}: {fest:?}", fest.len());
+    }
+    /// The sawyer stands at his trestle, and past him others go: made room for, one stood askew before the trestle and looked for the same way every second, for ever.
+    #[test]
+    fn am_saegebock_kommt_jeder_vorbei() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        w.leute.truncate(2);
+        // Where the trestle lies between the fields matters, so whole fields only.
+        let frei = |o: Ort| (-6..=6).all(|x| (-6..=11).all(|y| w.karte.gut([o[0] + x as f32, o[1] + y as f32])));
+        let o = (0..3600).map(|k| [(k % 60) as f32 - 30.5, (k / 60) as f32 - 30.5]).filter(|o| o[0].hypot(o[1]) > 18.).find(|&o| frei(o)).unwrap();
+        let bei = |x: f32, y: f32| [o[0] + x, o[1] + y];
+        w.stelle_hin(Saege, bei(0.044418, -0.268803), 1.6);
+        w.nach_dem_laden();
+        let (a, id) = (w.leute[0].id, w.leute[1].id);
+        (w.leute[0].ort, w.leute[0].drin, w.leute[0].arbeit) = (bei(0.24435, -0.274006), None, None);
+        w.leute[0].plan = [Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into();
+        let (mut fest, mut zahl) = (Vec::new(), 0);
+        for (k, q) in (0..9).flat_map(|k| (0..9).map(move |q| (k, q))) {
+            let (von, ziel) = (bei(-0.4 + 0.05 * k as f32, -1.6 + 0.05 * q as f32), bei(0., 9.));
+            if !w.karte.frei(von) || !w.karte.gut(ziel) {
+                continue;
+            }
+            zahl += 1;
+            let mut w = w.clone();
+            let m = &mut w.leute[1];
+            (m.ort, m.drin, m.rest, m.arbeit, m.blick) = (von, None, 0., None, 0.);
+            m.pfad.clear();
+            m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            let (mut still, mut lang) = (0, 0);
+            for _ in 0..250 {
+                let vorher = w.wer(id).unwrap().ort;
+                w.schritt();
+                let m = w.wer(id).unwrap();
+                if m.haltung != Haltung::Gehen {
+                    break;
+                }
+                still = if abstand(m.ort, vorher) < 0.003 { still + 1 } else { 0 };
+                lang = lang.max(still);
+            }
+            if lang > 70 {
+                fest.push((von, ziel, w.wer(id).unwrap().ort, lang));
+            }
+        }
+        assert!(w.wer(a).is_some() && zahl > 40 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
     }
     /// One piece of a wall is still to be built, and more come to help than have room beside it.
     #[test]

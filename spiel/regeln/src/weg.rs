@@ -812,6 +812,11 @@ impl Karte {
                 }
                 m -= 1;
             }
+            // The first step may lead askew over a trestle, though the way from field to field goes past it: then first to the middle of one's own field.
+            let hier = Land::ort(felder[0].0);
+            if k == 0 && self.zaeune.quer(von, Land::ort(felder[m].0)) && !self.zaeune.quer(von, hier) && !self.zaeune.quer(hier, Land::ort(felder[m].0)) {
+                punkte.push(hier);
+            }
             k = m;
             punkte.push(Land::ort(felder[k].0));
         }
