@@ -3417,15 +3417,17 @@ mod tests {
     #[test]
     fn am_stand_nur_kaufen_was_da_ist() {
         let mut w = Welt::neu(1);
-        // On other days nobody comes over just to look.
-        w.zeit = 3.4 * crate::TAG as f64;
         let id = w.stelle_hin(Marktplatz, [24., 12.], 0.);
         let mut m = w.leute.remove(0);
         let heim = w.heim(m.haushalt);
         w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true, ab: 0. });
         w.leute.clear();
         let mut p = Plan::new();
+        // Just to look one comes from this far on market day only.
+        assert!(!w.marktgang(&m, &mut p));
+        let jetzt = std::mem::replace(&mut w.zeit, 3.4 * crate::TAG as f64);
         assert!(w.marktgang(&m, &mut p));
+        w.zeit = jetzt;
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Reden, ..))));
         assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
         w.bau_mut(id).unwrap().lager[Brot] = 1;

@@ -235,9 +235,9 @@ impl Welt {
             let platz = (0..9).map(|k| von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.45 } else { -0.45 }).map(|w| [mitte[0] + r * w.sin(), mitte[1] + r * w.cos()]);
             let frei = platz.into_iter().find(|&q| self.karte.gut(q) && self.frei_fuer(m.id, q) && self.karte.sieht(q, o));
             if let Some(q) = frei.filter(|_| !voll) {
-                p.extend([Tun::Geh(q), Tun::Schau(mitte)]);
+                p.extend([Tun::Geh(q), Tun::Schau(o)]);
                 let t = self.zufall.zwischen(5., 9.);
-                p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Anrede(id, 2. * t + 2.)));
+                p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Anrede(id, t + 2.)));
                 self.rede(t, p);
                 return true;
             }
@@ -258,7 +258,7 @@ impl Welt {
         self.umsehen(m, o, c, t, p);
         true
     }
-    /// A word, a laugh, a finger pointed at something, and on.
+    /// A word, a laugh, a finger pointed at something. Whether it goes on depends on who is still there.
     fn rede(&mut self, t: f32, p: &mut Plan) {
         p.push_back(tu(Haltung::Reden, t));
         match self.zufall.unter(5) {
@@ -266,7 +266,6 @@ impl Welt {
             2 => p.push_back(tu(Haltung::Zeigen, 3.26)),
             _ => p.push_back(tu(Haltung::Stehen, 2.)),
         }
-        p.push_back(tu(Haltung::Reden, t));
     }
     /// Beside a craft in the open, a few steps off and out of its way.
     fn zuschauen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
@@ -287,7 +286,7 @@ impl Welt {
                 0 => tu(Haltung::Zeigen, 3.26),
                 1 => tu(Haltung::Lachen, 1.84),
                 2 => tu(Haltung::Strecken, 3.7),
-                _ => tu(Haltung::Reden, 4.),
+                _ => tu(Haltung::Staunen, 2.5),
             });
             p.push_back(tu(Haltung::Stehen, t));
             return true;
