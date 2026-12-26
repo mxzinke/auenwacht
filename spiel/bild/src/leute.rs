@@ -73,6 +73,8 @@ struct Ablegen {
     ding: Gd<MeshInstance3D>,
     start: Transform3D,
     guertel: bool,
+    /// Short enough to stay there until it is needed again.
+    bleibt: Option<String>,
     /// Back to its place, not to the belt.
     ruhe: Option<Ruhe>,
     zeit: f32,
@@ -95,6 +97,8 @@ struct Figur {
     hand2: Gd<BoneAttachment3D>,
     ding2: Gd<MeshInstance3D>,
     ablegen: Vec<Ablegen>,
+    /// The axe or the hammer on the back, between one job and the next.
+    am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
     nebenzeit: f32,
     kerbe: Option<Gd<Decal>>,
     tanz: Vector3,
@@ -879,6 +883,7 @@ impl Leute {
             hand2,
             ding2,
             ablegen: vec![],
+            am_guertel: None,
             nebenzeit: 1.,
             kerbe: None,
             tanz: Vector3::ZERO,
@@ -1202,6 +1207,9 @@ impl Leute {
             let sichtbar = m.drin.is_none() && blende < 1. && !welt.verborgen(m);
             if sichtbar != f.sichtbar {
                 f.sichtbar = sichtbar;
+                if !sichtbar && let Some((_, mut a)) = f.am_guertel.take() {
+                    a.queue_free();
+                }
                 f.knoten.set_visible(sichtbar);
                 f.frisch = true;
                 if sichtbar && !f.clip.is_empty() {
@@ -2111,6 +2119,8 @@ fn am_gurt(name: &str) -> bool {
     )
 }
 
+/// These stay on the back. The rest is too long for it, or belongs to a place.
+const BLEIBT: [&str; 7] = ["axt", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
 fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
     if !ding.is_visible() {
         return;
@@ -2128,7 +2138,7 @@ fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3
     } else {
         alt.set_global_transform(ding.get_global_transform());
     }
-    aus.push(Ablegen { ding: alt, start, guertel, ruhe: None, zeit: 0. });
+    aus.push(Ablegen { ding: alt, start, guertel, bleibt: None, ruhe: None, zeit: 0. });
 }
 
 /// Between the palms of two arms full.
@@ -2187,14 +2197,20 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
     if wechsel {
         if am_gurt(&f.haelt) {
             verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
+            if let Some(a) = f.ablegen.last_mut().filter(|_| BLEIBT.contains(&f.haelt.as_str())) {
+                a.bleibt = Some(f.haelt.clone());
+            }
             if let (Some(r), Some(a)) = (f.ruhe.take(), f.ablegen.last_mut())
                 && r.lage.origin.distance_squared_to(geruest.origin) < 6.
             {
-                (a.guertel, a.ruhe) = (false, Some(r));
+                (a.guertel, a.bleibt, a.ruhe) = (false, None, Some(r));
             }
         } else if haelt.is_empty() && !uebernommen && f.hand.get_bone_name().to_string().ends_with("_ladung") {
             // Set down it goes over into the store, it does not blink out.
             verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, false);
+        }
+        if am_gurt(haelt) && let Some((_, mut a)) = f.am_guertel.take() {
+            a.queue_free();
         }
         f.erscheint = !haelt.is_empty() && !uebernommen;
         let nah = |r: &&Ruhe| r.lage.origin.distance_squared_to(geruest.origin);
@@ -2241,9 +2257,26 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
         }
         let blende = if a.ruhe.is_some() {
             0.
+        } else if a.bleibt.is_some() {
+            0.
         } else if a.guertel { ((v - 0.64) / 0.36).clamp(0., 1.) } else { v };
         a.ding.set_transparency(blende.max(f.blende));
         if v >= 1. {
+            if let Some(was) = a.bleibt.take().filter(|w| *w != f.haelt) {
+                let mut an = BoneAttachment3D::new_alloc();
+                f.gestell.add_child(&an);
+                an.set_bone_idx(1);
+                let mut ding = MeshInstance3D::new_alloc();
+                if let Some(mesh) = a.ding.get_mesh() {
+                    ding.set_mesh(&mesh);
+                }
+                sicht(&ding, 0., 45.);
+                an.add_child(&ding);
+                ding.set_transform(f.gestell.get_bone_global_pose(1).affine_inverse() * gurt);
+                if let Some((_, mut alt)) = f.am_guertel.replace((was, an)) {
+                    alt.queue_free();
+                }
+            }
             a.ding.queue_free();
         }
         v < 1.
