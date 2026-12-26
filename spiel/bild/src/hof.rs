@@ -180,7 +180,7 @@ fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32
         h.index.extend(n.index.iter().map(|i| i + v));
     }
 }
-fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau, um: Umstand) -> u64 {
+fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     v.iter().for_each(|s| s.0.hash(&mut h));
@@ -258,7 +258,7 @@ impl Hoefe {
             }
             let Some(id) = self.schau.pop() else { break };
             let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
-            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
+            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b)) {
                 self.baue(welt, haeuser, um, Some(id));
                 break;
             }
@@ -408,7 +408,7 @@ impl Hoefe {
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
-            let abdruck = abdruck(&reste, b, um);
+            let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
             if schon == Some((neu, abdruck))
                 || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer
