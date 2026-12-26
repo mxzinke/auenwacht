@@ -143,6 +143,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
 - [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
+- [x] Vorhaben kommen in Reichweite, ohne dass jemand im Geld schwimmt (26.12., je 48 Täler, 60 Tage, Stand daa7608b, `examples/geld.rs`). Vorsichtig gespielt steht das erste im Mittel an Tag 15, das zweite an Tag 29, das dritte an Tag 39 (45 von 48 Tälern), Kasse am Ende 244 Taler. Vorher stand das erste nur in 12 von 48 Tälern, ein zweites nie. Einfach gespielt: Tag 28 und 39. Noch zu lang: zehn Tage vom zweiten zum dritten
 - [x] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus (Proben `gasthaus::`, `baumeister::`, `zuchtbulle::`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
@@ -186,6 +187,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene). Belegt: Flusstal und Moor sind dazugekommen, die Talwahl zeigt Stärken und Schwächen als Balken. Leute nach 40 Tagen: Flusstal 147, Auental 145, Steingrund 136, Moor 120, Weiherfeld 113. Holz bleibt im Weiherfeld knapp, im dritten Jahr friert aber nur noch 1 von 24 statt 8 von 24. Eine Hochebene gibt es nicht
 - [ ] Zweite Meinung zu den Texten: Astra 6.3 liest alle Texte und Sprüche und schlägt Schöneres und Leichteres vor. Übernommen wird, was komischer oder verständlicher ist, jeder Vorschlag ist entschieden
 - [ ] Dritte Meinung zum Spielfluss: Astra 6.3 spielt als fremder Alpha-Spieler ohne Vorwissen und schreibt auf, wo es hakt, langweilt oder freut. Jeder Fund ist behoben oder begründet abgelehnt
+- [ ] Alles passt zur Jahreszeit: Maibaum nur im Mai, Johannisfeuer, Erntedank mit Erntekrone, Weihnachtsmarkt ab Ende November. Eine Probe geht durch das ganze Jahr und prüft Feste, Schmuck, Tiere, Waren und Sprüche
 - [ ] Prüfung des Codes durch Astra 6.3: Aufbau, Schreibregeln und Geschwindigkeit, damit sich das Spiel später gut weiterbauen lässt. Erst nach dem Aufräumen, jeder schwere Fund ist behoben
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden

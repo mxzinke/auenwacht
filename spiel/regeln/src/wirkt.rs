@@ -55,6 +55,8 @@ pub(crate) const MERKT: f32 = 0.1;
 /// So much is left of it after an evening.
 pub(crate) const VERBLASST: f32 = 0.7;
 
+/// Less than this nobody would ever see, so nobody says so.
+pub const UNSICHTBAR: f32 = 0.04;
 impl Welt {
     /// The one with the story first, then the other one, then the rest: always in this order.
     pub fn nachhall(&self, v: &Vorfall, k: u8) -> Vec<Nachhall> {
@@ -122,7 +124,7 @@ impl Welt {
             l.push(Nachhall { wer: Wen::Dorf, wie: dorf });
         }
         // What nobody would ever see is not promised either.
-        l.retain(|n| n.wie.iter().any(|w| w.abs() > 0.04) && n.wer != Wen::Familien(vec![]));
+        l.retain(|n| n.wie.iter().any(|w| w.abs() > UNSICHTBAR) && n.wer != Wen::Familien(vec![]));
         l
     }
     /// The families that hear it when somebody sings here. He sways on, but it is here that he woke them.

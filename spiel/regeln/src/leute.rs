@@ -1150,7 +1150,10 @@ impl Welt {
             }
             let p = raus.filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
                 let l = abstand(o, m.ort).max(0.01);
-                [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
+                let q = [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l));
+                // That turns the step, it does not make it longer: on the run along a wall one would leap otherwise.
+                let k = (schritt / abstand(q, m.ort).max(0.01)).min(1.);
+                [0, 1].map(|i| m.ort[i] + (q[i] - m.ort[i]) * k)
             });
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
@@ -2371,10 +2374,10 @@ impl Welt {
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
-        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && b.kirche.is_none());
+        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
-        // The church has its own people; the others only carry for it, and last of all.
+        // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
         let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
         for b in zuerst.into_iter().chain(haus).chain(wehr).chain(kirche).filter(|b| self.erreichbar(b)) {
             if b.abriss {
@@ -3350,6 +3353,9 @@ mod tests {
         for x in [-5., 0., 5.] {
             w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
         }
+        // Children stay within call of their door.
+        let haus = w.stelle_hin(crate::Art::Wohnhaus, [m[0], m[1] + 16.], std::f32::consts::PI);
+        w.haushalte.iter_mut().for_each(|h| h.haus = Some(haus));
         w.nach_dem_laden();
         w.zeit = 10. * 45.;
         let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
