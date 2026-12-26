@@ -25,9 +25,9 @@ pub struct Ader {
     pub wahr: Option<Ware>,
 }
 impl Welt {
-    pub(crate) fn adern_verteilen(&mut self) {
+    pub(crate) fn adern_verteilen(&mut self, wunsch: &[(Ort, Ware, u16)]) {
         // The first veins lie within reach, the others behind the border.
-        for &(p, was, menge) in crate::land::TAELER[self.land.tal as usize].adern {
+        for &(p, was, menge) in wunsch {
             let mut o = p;
             for r in 0..60 {
                 let w = r as f32 * 2.4;
@@ -83,7 +83,7 @@ impl Welt {
         if self.land.nass(p) || self.land.ist_fels(p) {
             return 0.;
         }
-        let tal = &crate::land::TAELER[self.land.tal as usize];
+        let tal = &self.land.wesen;
         let gut = if self.land.gebiet(p) == tal.kornkammer { tal.boden.max(1.) * 1.3 } else { tal.boden };
         gut * (1.1 - self.land.steil(p) * 3.) * (0.45 + 0.55 * rauschen(p[0] / 28., p[1] / 28., self.saat as u32 + 41))
     }

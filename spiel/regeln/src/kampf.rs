@@ -211,7 +211,7 @@ impl Welt {
         if self.fehde().is_some() {
             return None;
         }
-        let winter = crate::land::TAELER[self.land.tal as usize].raeuber_ab_winter;
+        let winter = self.land.wesen.raeuber_ab_winter;
         if self.tag() < (4 * winter - 1) * crate::JAHRESZEIT || self.rang < crate::wunsch::Rang::Dorf {
             return None;
         }

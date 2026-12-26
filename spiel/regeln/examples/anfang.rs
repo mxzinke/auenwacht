@@ -22,7 +22,7 @@ fn main() {
         let mut bau = std::collections::BTreeMap::new();
         let mut brot = false;
         let mut gelesen = 0;
-        println!("— Saat {saat}, {}", land::TAELER[w.land.tal as usize].name);
+        println!("— Saat {saat}, {}", w.land.gebiete[0].name);
         while w.zeit < stunden * 3600. + start {
             w.schritt();
             if (w.zeit * 10.).round() as u64 % 50 == 0 {

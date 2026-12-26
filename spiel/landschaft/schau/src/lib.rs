@@ -116,8 +116,8 @@ impl INode3D for Schau {
         };
         if self.talbilder {
             let i = self.bild / 7;
-            let tal = welt.land.tal as usize;
-            let [x, z] = regeln::land::TAELER[tal].klippen[0];
+            let tal = welt.land.tal as usize % 3;
+            let [x, z] = welt.land.wesen.klippen[0];
             let orte = [
                 [x + 1., z + 4.8, 11., 0.22, 0.64],
                 [[29., -38., 29.][tal], [27., 26., 29.][tal], 43., [1.4, -1.3, 1.3][tal], 0.61],

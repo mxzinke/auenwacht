@@ -4,6 +4,7 @@ render_mode cull_disabled;
 global uniform float tageslicht;
 instance uniform float glut = 1.;
 varying vec3 ort;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
 	ort = VERTEX;
 }
@@ -16,4 +17,6 @@ void fragment() {
 	ROUGHNESS = .9;
 	SPECULAR = .1;
 	EMISSION = COLOR.rgb * COLOR.rgb * glut * atem * mix(.55, 1., rand) * mix(2.6, 3.4, tageslicht);
+	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 }

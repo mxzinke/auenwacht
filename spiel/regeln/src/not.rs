@@ -861,7 +861,7 @@ impl Welt {
         nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
-        self.einfahrt.unwrap_or(crate::markt::STRASSE)
+        self.einfahrt.unwrap_or(self.land.strasse())
     }
     /// Whoever moves from the hall into a house of their own takes the supper along.
     fn umzug(&mut self, h: u32) {

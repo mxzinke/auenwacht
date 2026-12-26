@@ -3,6 +3,7 @@ render_mode cull_disabled;
 global uniform float schnee;
 global uniform float tageslicht;
 
+#include "res://natur/luftlicht.gdshaderinc"
 // The texture layers of the houses.
 uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 
@@ -32,4 +33,6 @@ void fragment() {
     SPECULAR=.31+.44*eis;
     float saum=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
     EMISSION=eis*vec3(.044,.094,.17)*saum*saum;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 }

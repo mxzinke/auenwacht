@@ -3,17 +3,19 @@ global uniform float regen;
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 global uniform vec2 wind;
+global uniform vec4 talton;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ufer : repeat_disable, filter_linear;
 uniform vec3 strahl;
 // What stands behind and under the surface, and how far away it is.
-uniform sampler2D schirm : hint_screen_texture, repeat_disable, filter_linear;
-uniform sampler2D tiefen : hint_depth_texture, repeat_disable, filter_nearest;
+#define SCHIRM
+#include "res://natur/vorab.gdshaderinc"
 varying vec3 ort;
 #ifdef EIS
 #include "eis.gdshaderinc"
 #endif
+#include "luftlicht.gdshaderinc"
 void vertex(){ort=VERTEX;}
 vec3 dahinter(vec2 uv,mat4 zurueck) {
     vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
@@ -40,6 +42,19 @@ void fragment() {
     vec4 b=texture(wellen,mat2(vec2(.74,.67),vec2(-.67,.74))*p*.101+t*vec2(.009,-.014));
     vec4 f=texture(wellen,mat2(vec2(.31,-.95),vec2(.95,.31))*p*.27+t*vec2(-.021,.017));
     vec2 hang=((a.rg-.5)*.85+(b.rg-.5)*.70+(f.rg-.5)*.45)*(.35+.65*ruhe)*(.8+.4*length(wind));
+    // A river draws its waves along, in two short runs that take turns.
+    float stark=(1.-COLOR.a)*COLOR.b;
+    float strich=0.;
+    if (stark>.02) {
+        vec2 v=normalize(COLOR.rg-.5);
+        vec2 s=vec2(dot(p,v),dot(p,vec2(-v.y,v.x)));
+        float lauf=t*.22;
+        vec2 lage=s*vec2(.11,.23);
+        vec4 r=mix(texture(wellen,lage-vec2(fract(lauf)*.72*(.6+stark),0.)),texture(wellen,lage+.37-vec2(fract(lauf+.5)*.72*(.6+stark),0.)),abs(2.*fract(lauf)-1.));
+        vec2 q=(r.rg-.5)*vec2(.7,1.3);
+        hang=mix(hang,(v*q.x+vec2(-v.y,v.x)*q.y)*1.15,.62*min(stark*1.6,1.));
+        strich=smoothstep(.60,.78,r.b)*stark;
+    }
 #ifdef EIS
     // No wave runs and no ring opens on what is frozen; near its edge the water lies still.
     Eis eis=eisdecke(p,-UV.x,tiefe,sonnenlicht);
@@ -87,6 +102,10 @@ void fragment() {
     // The water itself: turquoise over sand, then green, then a deep blue.
     vec3 c=mix(vec3(.030,.175,.170),vec3(.008,.072,.125),smoothstep(.25,2.4,tiefe));
     c*=.90+.26*(b.b-.5)+.20*(a.b-.5);
+    // Water that comes out of the peat is brown as tea.
+    c=mix(c,vec3(.040,.030,.013),talton.a*.78);
+    klar*=mix(vec3(1.),exp(-(dick*.8+unter*.8)*vec3(.35,.75,1.5)),talton.a);
+    c+=vec3(.045,.060,.058)*strich*tageslicht;
     // By moonlight it is dark, not blue as ink.
     c*=mix(vec3(.95,.80,.58),vec3(1.),tageslicht);
     float rand=0.;
@@ -129,8 +148,12 @@ void fragment() {
     vec3 q=VERTEX;
     // Where next to nothing is mirrored nobody needs to search.
     int suche=fresnel*1.25+.20>.05 && weit<140. ? 18 : 0;
+    float steil=dot(lauf,VIEW_MATRIX[1].xyz), hinauf=0.;
     for (int i=0;i<suche;i++) {
         q+=lauf*schritt;
+        // Above the crowns on the highest hill nothing is left to be met.
+        hinauf+=steil*schritt;
+        if (hinauf>38.) break;
         vec4 h=PROJECTION_MATRIX*vec4(q,1.);
         vec2 u=h.xy/h.w*.5+.5;
         if (h.w<=0. || any(lessThan(u,vec2(0.))) || any(greaterThan(u,vec2(1.)))) break;
@@ -169,6 +192,7 @@ void fragment() {
         schaum=max(schaum,zug*smoothstep(0.,.35,takt)*smoothstep(1.,.80,takt)*smoothstep(.36,.58,spitze+.10*takt));
     }
     schaum=max(schaum,(1.-smoothstep(.0,.045,tiefe))*smoothstep(.40,.62,spitze)*.7);
+    schaum=max(schaum,.55*strich*smoothstep(.62,.12,tiefe)*smoothstep(.0,.06,tiefe));
     // Low light would dye the water brown; it keeps its own blue.
     c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*.8);
     c+=vec3(.42,.52,.52)*ring*.29*(.2+.8*tageslicht);
@@ -185,7 +209,8 @@ void fragment() {
 #endif
     // Sparkle: sharp on the fine waves, wide under a low sun.
     // Lace, not paint: thin where the hem runs out, and grey at night.
-    schaum*=.42+.30*smoothstep(.45,.75,spitze);
+    // On a tarn hardly a wave runs.
+    schaum*=(.42+.30*smoothstep(.45,.75,spitze))*(1.-.7*talton.a);
     float durch=1.-spiegelt;
 #ifdef EIS
     durch*=1.-eis.decke;
@@ -205,4 +230,5 @@ void fragment() {
     ALBEDO=mix(c,weiss,schaum)*(1.-echt);
     EMISSION=((licht_grund+reflex)*(1.-schaum)+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y))*(1.-echt)+treffer.rgb*vec3(.86,.94,.96)*echt;
     ALPHA=haut;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

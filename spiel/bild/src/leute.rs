@@ -6,7 +6,7 @@ mod blick;
 #[path = "duell.rs"]
 mod duell;
 use crate::standfuss::Standfuss;
-use crate::formen::{lade, sicht};
+use crate::formen::{dazwischen, lade, sicht};
 use crate::blickfeld::Blickfeld;
 use crate::tuer::Gang;
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -2094,9 +2094,9 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
         a.zeit += dt;
         let v = (a.zeit / 0.28).min(1.);
         if a.guertel {
-            a.ding.set_transform(a.start.interpolate_with(&gurt, v * v * (3. - 2. * v)));
+            a.ding.set_transform(dazwischen(&a.start, &gurt, v * v * (3. - 2. * v)));
         } else if let Some(r) = &a.ruhe {
-            a.ding.set_transform(a.start.interpolate_with(&(geruest.affine_inverse() * r.lage), v * v * (3. - 2. * v)));
+            a.ding.set_transform(dazwischen(&a.start, &(geruest.affine_inverse() * r.lage), v * v * (3. - 2. * v)));
         }
         let blende = if a.ruhe.is_some() {
             0.
@@ -2115,7 +2115,7 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
             if am_gurt(&z.geraet) {
                 let ziel = griff(z.ort, z.drehung);
                 let start = f.hand2.get_global_transform().affine_inverse() * geruest * gurt;
-                f.ding2.set_transform(start.interpolate_with(&ziel, v * v * (3. - 2. * v)));
+                f.ding2.set_transform(dazwischen(&start, &ziel, v * v * (3. - 2. * v)));
             }
         }
         if let Some((_, d)) = &mut f.dritte {
@@ -2153,11 +2153,11 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
     }
     if let Some(ab) = f.ruhe.as_ref().map(|r| r.lage).or(bock).filter(|_| u < 1.) {
         let start = f.hand.get_global_transform().affine_inverse() * ab;
-        f.ding.set_transform(start.interpolate_with(&ziel, q));
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency(f.blende);
     } else if am_gurt(haelt) && u < 1. {
         let start = f.hand.get_global_transform().affine_inverse() * geruest * gurt;
-        f.ding.set_transform(start.interpolate_with(&ziel, q));
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency((1. - u * 3.).max(0.));
     } else {
         if haelt == "stamm" {
