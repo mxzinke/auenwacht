@@ -1856,7 +1856,7 @@ impl Spiel {
                 Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
-                Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
+                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),

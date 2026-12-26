@@ -146,6 +146,8 @@ pub enum Was {
     Rang(Rang),
     /// The first guest has paid for his bed.
     Zeche(String, i32),
+    /// A dealer has paid for his place on the square.
+    Standgeld(i32),
     /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
     Meister(u8, u8),
     /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
