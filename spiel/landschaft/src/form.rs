@@ -83,12 +83,14 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
     let weit = ballen.iter().map(|(p, r)| (*p - mitte).length() + r.x).fold(0.1, f32::max);
     let hoch = ballen.iter().map(|(p, r)| p.y + r.y).fold(f32::MIN, f32::max);
     let tief = ballen.iter().map(|(p, r)| p.y - r.y).fold(f32::MAX, f32::min);
+    let ab = n.kanten();
     for (i, (p, r)) in ballen.iter().enumerate() {
         for k in 0..if anzahl > 150 { 2 } else { 1 } {
             let o = Vector3::new(z.zwischen(-0.3, 0.3), -0.1 + 0.2 * k as f32, z.zwischen(-0.3, 0.3)) * *r;
             busch(n, art + i % 2 * usize::from(art == feld::LAUB), *p + o, Vector3::UP, r.x * 2.1, z.zwischen(-0.6, 0.6), dunkler(ton, 0.34));
         }
     }
+    let innen = n.kanten();
     let mut k = 0;
     let mut wurf = 0;
     while k < anzahl && wurf < anzahl * 6 {
@@ -110,6 +112,7 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
         let feld = if art == feld::LAUB { wurf / 7 % 2 } else { art };
         busch(n, feld, q, normal, gross * z.zwischen(0.78, 1.22), z.zwischen(-0.55, 0.55) + d.x * 0.3, f);
     }
+    n.von_oben(ab, innen);
 }
 
 /// A bough: root, bend and tip. UV2 lets it draw back to the trunk as one piece.
