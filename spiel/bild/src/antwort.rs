@@ -131,14 +131,17 @@ impl Werk {
         let offen = x.stand == Stand::Offen;
         let (rest, ganz) = fristen(welt, x);
         let mut z = self.zeile(5);
-        z.add_child(&self.bild(if offen { bild("knopf", "frage") } else { bild("grund", "wort") }, 30., ""));
         let knapp = rest < ganz * 0.2;
-        z.add_child(&self.balken(rest / ganz, 46., 11., if knapp { KNAPP } else { WEISS }));
-        let mut l = self.text(&dauerwort(rest), 17, false);
-        if knapp {
-            l.add_theme_color_override("font_color", SCHLECHT);
+        // Two times beside each other are a riddle: how long they wait for an answer matters only once it runs out.
+        if !offen || knapp {
+            z.add_child(&self.bild(if offen { bild("knopf", "frage") } else { bild("grund", "wort") }, 30., ""));
+            z.add_child(&self.balken(rest / ganz, 46., 11., if knapp { KNAPP } else { WEISS }));
+            let mut l = self.text(&dauerwort(rest), 17, false);
+            if knapp {
+                l.add_theme_color_override("font_color", SCHLECHT);
+            }
+            z.add_child(&l);
         }
-        z.add_child(&l);
         // How long one has for it after the yes, said before the yes.
         if offen {
             z.add_child(&self.bild(bild("grund", "wort"), 26., ""));

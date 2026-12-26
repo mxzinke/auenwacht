@@ -1824,21 +1824,7 @@ impl Tafel {
                 let mut k = w.zeile(8);
                 let mut alle = vec![];
                 for b in bed.iter().filter(|b| b.was != "leute") {
-                    let (ordner, name, wort) = match b.was {
-                        "satt" => ("grund", "satt", "Alle satt"),
-                        "warm" => ("grund", "warm", "Alle warm"),
-                        "dach" => ("grund", "dach", "Alle unter eigenem Dach"),
-                        "winter" => ("zeit", "winter", "Ein Winter ohne Not"),
-                        "strasse" => ("bau", "hauptstrasse", "Feste Hauptstraße vom Burgtor über den Markt"),
-                        "burg" => ("bau", "burg", "Ausbau der Burg"),
-                        "land" => ("knopf", "karte", "Gebiete im Tal"),
-                        "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
-                        "gewerke" => ("knopf", "bauen", "Verschiedene Gewerke, die arbeiten"),
-                        "vorhaben" => ("bau", "glockenturm", "Ein großes Vorhaben. In der Burg steht, welche es gibt"),
-                        "ring" => ("knopf", "ring", "Eine Mauer rundum, mit Tor"),
-                        "kirche" => ("bau", "stadtkirche", "Teile der Stadtkirche, die stehen"),
-                        _ => ("grund", "dank", "Zufriedene Haushalte"),
-                    };
+                    let (ordner, name, wort) = bedingung(b.was);
                     let mut sp = w.stapel(2);
                     let zahl = if b.soll > 1. { format!(" {}/{}", b.ist, b.soll) } else if matches!(b.was, "ring" | "vorhaben" | "winter" | "strasse") { String::new() } else { format!(" {:.0} von {:.0} %", b.ist * 100., b.soll * 100.) };
                     alle.push(Zusatz { gut: (b.ist >= b.soll).then_some(true), ..Zusatz::neu(ordner, name, format!("{wort}{zahl}")) });
@@ -2218,6 +2204,8 @@ impl Tafel {
                 (b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)), b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.gezaehlt(w)[0].min(n as u32))).collect::<Vec<_>>())), b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt()))).hash(h);
                 (s.frage == Some(id), welt.wird_abgerissen(id), s.will).hash(h);
                 if b.art == Art::Burg {
+                    welt.fehlt_zum_haus().map(|a| a as u8).hash(h);
+                    welt.bedingungen().iter().for_each(|x| ((x.ist / x.soll * 40.) as i32).hash(h));
                     let preis = Art::BURG[(b.stufe as usize).min(3)].plan().preis;
                     preis.iter().for_each(|&(w, n)| welt.gezaehlt(w)[0].min(n as u32).hash(h));
                 }
@@ -3350,6 +3338,9 @@ impl Werk {
                 t.add_child(&z);
                 t.add_child(&self.wirkt(&burgwirkung(welt)));
             }
+            if b.stufe < 4 {
+                t.add_child(&self.burgweg(welt, b.stufe as usize));
+            }
         }
         for h in familien {
             t.add_child(&self.haushalt(welt, h));
@@ -3579,6 +3570,60 @@ impl Werk {
         }
         s
     }
+    /// The way from the ring of poles to the castle of stone: a part for every rank, and what the next rank still asks for.
+    fn burgweg(&self, welt: &Welt, stufe: usize) -> Gd<VBoxContainer> {
+        use regeln::wunsch::Rang;
+        let mut s = self.stapel(6);
+        s.add_child(&self.titel("Der Weg zur Steinburg", 20, false));
+        let mut z = self.zeile(6);
+        for (i, art) in Art::BURG.into_iter().enumerate() {
+            let rang = Rang::ALLE[i + 1];
+            if i > 0 {
+                z.add_child(&self.text("→", 18, false));
+            }
+            let wort = match i {
+                i if i < stufe => format!("{}: steht", art.name()),
+                _ if welt.rang >= rang => format!("{}: Die Steinmetze sind bereit", art.name()),
+                _ => format!("{}: Sobald {} {} ist, kommen die Steinmetze", art.name(), welt.ortsname(), texte::rangwort(rang)),
+            };
+            let mut b = self.bild(bild("rang", &schluessel(rang.name())), if i == stufe { 58. } else { 44. }, &wort);
+            b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            if i < stufe {
+                let mut ja = self.bild(bild("knopf", "ja"), 22., "");
+                ja.set_position(Vector2::new(24., 24.));
+                b.add_child(&ja);
+            } else if i > stufe {
+                b.set_modulate(Color::from_rgba(1., 1., 1., 0.5));
+            }
+            z.add_child(&b);
+        }
+        s.add_child(&z);
+        if (welt.rang as usize) <= stufe {
+            let (art, rang) = (Art::BURG[stufe], Rang::ALLE[stufe + 1]);
+            let mut k = self.zeile(8);
+            k.add_child(&self.text(&format!("{} ab {}", art.name(), rang.name()), 18, false));
+            k.add_child(&self.luft());
+            s.add_child(&k);
+            let mut k = self.zeile(12);
+            for b in welt.bedingungen_fuer(rang, false).iter() {
+                let (ordner, name, wort) = bedingung(b.was);
+                let gut = b.ist >= b.soll;
+                let zahl = if b.soll > 1. { format!("{:.0}/{:.0}", b.ist, b.soll) } else { format!("{:.0}/{:.0} %", b.ist * 100., b.soll * 100.) };
+                let mut p = self.zeile(3);
+                p.add_child(&self.bild(bild(ordner, name), 32., ""));
+                if gut {
+                    p.add_child(&self.bild(bild("knopf", "ja"), 22., ""));
+                } else {
+                    p.add_child(&self.text(&zahl, 17, false));
+                }
+                stumm(&p.clone().upcast());
+                self.sag(&p.clone().upcast(), &if gut { format!("{wort}: geschafft") } else { format!("{wort}: {zahl}") });
+                k.add_child(&p);
+            }
+            s.add_child(&k);
+        }
+        s
+    }
     /// Somebody at the gate: who, what, how long, and yes or no.
     fn bittsteller(&self, welt: &Welt, x: &regeln::wunsch::Bitte) -> Gd<PanelContainer> {
         let mut v = self.stapel(6);
@@ -3586,9 +3631,14 @@ impl Werk {
         if let Some(m) = welt.wer(x.mensch) {
             z.add_child(&self.kopfknopf(m, 50., false, &x.name));
         }
+        // The name beside the face: whoever moves in later is the one who asked.
+        let mut wer = self.stapel(0);
+        wer.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        wer.add_child(&self.titel(&x.name, 20, false));
         let mut satz = self.satz(&texte::bittet(welt, x), 17, 215.);
         satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        z.add_child(&satz);
+        wer.add_child(&satz);
+        z.add_child(&wer);
         v.add_child(&z);
         let offen = x.stand == Stand::Offen;
         let mut z = self.zeile(8);
@@ -3605,6 +3655,12 @@ impl Werk {
             z.add_child(&self.zahl(&format!("+{}", x.lohn), 17, false, "So viel legt die Familie zusammen, wenn du Wort hältst"));
         }
         z.add_child(&self.luft());
+        // Nobody can build a house yet: said before the promise, not after it.
+        if let Some(a) = welt.fehlt_zum_haus().filter(|_| x.was == regeln::wunsch::Anliegen::Dach) {
+            z.add_child(&self.bild(baubild(a), 34., &format!("Zuerst „{}“, dann können wir Häuser bauen", a.name())));
+            z.add_child(&self.text("→", 20, false));
+            z.add_child(&self.bild(baubild(Art::Wohnhaus), 34., "Ein Haus zu versprechen lohnt sich trotzdem: Die Zeit reicht."));
+        }
         if offen {
             z.add_child(&self.knopf(bild("knopf", "ja"), 46., false, "Versprochen! Wer sein Wort bricht, hat morgen jemanden vor der Burg, der schimpft statt arbeitet.", Wunsch::Tu(Befehl::Versprich(x.id))));
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
@@ -4680,7 +4736,10 @@ impl Werk {
             let mut z = self.zeile(3);
             z.add_child(&self.bild(bild("grund", "vollesregal"), 26., ""));
             z.add_child(&self.text(&n.to_string(), 19, false));
-            self.sag(&z.clone().upcast(), &format!("Mindestens {n} bleiben hier. Nur was darüber liegt, geht zum Händler."));
+            if w.wert() <= 1 || !(mager || billig) {
+                z.add_child(&self.text("bleiben", 16, false));
+            }
+            self.sag(&z.clone().upcast(), &format!("Mindestens {n} bleiben hier. Nur was darüber liegt, geht zum Händler, auch an jedem weiteren Markttag."));
             k.add_child(&z);
             k.add_child(&self.klein("+", setze(Some(if n < 10 { n + 1 } else { n + 5 }))));
             if let Some((warum, menge)) = welt.bleibt_hier(w).filter(|b| b.1 > n as u32) {
@@ -4697,7 +4756,11 @@ impl Werk {
                 mehr.push(Zusatz::neu("knopf", "markt", if geht > 0 { format!("{geht} dürfen auf den Wagen") } else { "nichts übrig für den Wagen".into() }));
             }
         } else {
-            let mut b = self.wortknopf("Verkaufen", 0., setze(Some((welt.ziel(w) as u16).min((da / 2) as u16))));
+            // How many go is said before the click, and how many stay.
+            let bleibt = (welt.ziel(w) as u16).min((da / 2) as u16);
+            let weg = da.saturating_sub(bleibt as u32);
+            let mut b = self.wortknopf(&if weg > 0 { format!("{weg} verkaufen") } else { "Verkaufen".into() }, 0., setze(Some(bleibt)));
+            b.hinweis(&umbrich(&format!("{weg} gehen zum Händler, {bleibt} bleiben hier. Wie viele bleiben, stellst du danach mit − und + ein.")));
             b.set_custom_minimum_size(Vector2::new(96., 34.));
             b.add_theme_font_size_override("font_size", gross(16));
             b.set_disabled(zahlt == 0 || da == 0);
@@ -5600,6 +5663,25 @@ fn folge(ordner: &'static str, name: &'static str, zahl: String, gut: bool, sagt
 fn mehrkosten(welt: &Welt, n: i32) -> Folge {
     let wann = if welt.zahlt_sold() { "an jedem Zahltag" } else { "am Zahltag, sobald es einen gibt" };
     folge("ware", "taler", format!("−{n}"), false, format!("Will gepflegt sein: {n} Taler mehr {wann}"))
+}
+/// What a rank asks for: its picture and its name.
+fn bedingung(was: &str) -> (&'static str, &'static str, &'static str) {
+    match was {
+        "leute" => ("knopf", "leute", "Einwohner"),
+        "satt" => ("grund", "satt", "Alle satt"),
+        "warm" => ("grund", "warm", "Alle warm"),
+        "dach" => ("grund", "dach", "Alle unter eigenem Dach"),
+        "winter" => ("zeit", "winter", "Ein Winter ohne Not"),
+        "strasse" => ("bau", "hauptstrasse", "Feste Hauptstraße vom Burgtor über den Markt"),
+        "burg" => ("bau", "burg", "Ausbau der Burg"),
+        "land" => ("knopf", "karte", "Gebiete im Tal"),
+        "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
+        "gewerke" => ("knopf", "bauen", "Verschiedene Gewerke, die arbeiten"),
+        "vorhaben" => ("bau", "glockenturm", "Ein großes Vorhaben. In der Burg steht, welche es gibt"),
+        "ring" => ("knopf", "ring", "Eine Mauer rundum, mit Tor"),
+        "kirche" => ("bau", "stadtkirche", "Teile der Stadtkirche, die stehen"),
+        _ => ("grund", "dank", "Zufriedene Haushalte"),
+    }
 }
 fn burgwirkung(welt: &Welt) -> Vec<Folge> {
     use regeln::truppe::truhengriff;

@@ -104,7 +104,7 @@ pub fn vogt(a: Art) -> &'static str {
         Forsthuette => {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, Wald und ein Loch im Dach. Klickt unten auf die Forsthütte!"
         }
-        Holzfaeller => "Die Hütte steht. Fehlt wer mit Axt. Klickt auf die Hütte, dann auf den Holzfäller.",
+        Holzfaeller => "Die Hütte steht. Jetzt noch wer mit Axt. Klickt auf die Hütte, nehmt den Holzfäller und setzt ihn gleich daneben.",
         Saege => "Bretter bräuchten wir, also eine Säge. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft, ein Uferhaus! Am Wasser gäbe es Fisch.",
         Fischer => "Am Uferhaus fehlt noch der Fischer. Vom Ufer aus lachen ihn die Fische aus, sagt er.",
@@ -447,6 +447,11 @@ fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
         DRAN.set(d);
     }
     worte[d[fach].1 % worte.len()]
+}
+/// Too far off for something that leans on a house: which house it leans on is worth more than that it is far.
+pub fn zu_weit(a: Art) -> Option<String> {
+    let an = a.plan().an;
+    a.anbau().then(|| an.first().map(|h| format!("Gleich neben „{}“", h.name()))).flatten()
 }
 /// Why an annexe finds no room anywhere: its house is not there, not done, or hemmed in.
 pub fn kein_platz(welt: &Welt, a: Art) -> String {
@@ -907,7 +912,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
         Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),
         Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat {}eine Bitte", if m.nr > 0 { "wieder " } else { "" })),
-        Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
+        Was::Gehalten(n) => gut("grund", "wort", format!("Wort gehalten! {n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
         Was::Rang(r) => gut(
             "rang",

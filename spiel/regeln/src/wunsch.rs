@@ -183,6 +183,10 @@ impl Welt {
         let voraus = |a: Art| a != Burg && REIHE[..self.rang.reicht()].contains(&a);
         self.eingefuehrt(art) || self.kenner && voraus(if art.wehr() { Mauer } else { art })
     }
+    /// What has to stand before anybody can build a house, one after the other.
+    pub fn fehlt_zum_haus(&self) -> Option<Art> {
+        [Forsthuette, Holzfaeller, Saege].into_iter().find(|&a| !self.eingefuehrt(Wohnhaus) && !self.hat(a))
+    }
     /// Whether somebody has asked for it by now. The steward and the people at the gate talk about nothing else, also to one who may build ahead.
     pub fn eingefuehrt(&self, art: Art) -> bool {
         if art.vorhaben() {

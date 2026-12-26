@@ -1786,6 +1786,8 @@ impl Spiel {
                     if matches!(b, Befehl::Bestelle(..)) {
                         tafel::bogen::schlage_vor(None);
                     }
+                    // What was bought need not have a place of its own in the bar: say where it went.
+                    let bestellt = bestellt.or(if let Befehl::Kaufe { ware, menge, .. } = b { Some(format!("+{menge} {}, ins Lager", ware.name())) } else { None });
                     let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
                     let geht = self.welt.befehl(b);
                     let bestellt = bestellt.or_else(|| self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag()))));
@@ -2555,7 +2557,7 @@ impl Spiel {
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
-                    if a.anbau() && self.plaetze.is_empty() && self.plaetze_fuer.1 != 0 { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein).to_string() }
+                    if a.anbau() && self.plaetze.is_empty() && self.plaetze_fuer.1 != 0 { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht".into(), |n| texte::zu_weit(a).filter(|_| n == regeln::bauen::Nein::ZuWeit).unwrap_or_else(|| texte::nein(n).into())) }
                 });
                 let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
                 tafel::Hand::Preis(self.preis(a, 1), nein, ernte)

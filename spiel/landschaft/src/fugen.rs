@@ -36,10 +36,9 @@ pub struct Werk {
 }
 impl Drop for Werk {
     fn drop(&mut self) {
-        let Some(mut chip) = RenderingServer::singleton().get_rendering_device() else { return };
-        // What was made from a shader goes with it.
-        self.schritte.iter().for_each(|s| chip.free_rid(s.0));
-        [self.linse, self.spiegel].into_iter().for_each(|l| chip.free_rid(l));
+        let Some(chip) = RenderingServer::singleton().get_rendering_device() else { return };
+        // What was made from a shader goes with it. The hook may be dropped on another thread than the one that draws.
+        self.schritte.iter().map(|s| s.0).chain([self.linse, self.spiegel]).for_each(|s| crate::linse::gib_frei(&chip, s));
     }
 }
 fn werk(chip: &mut Gd<RenderingDevice>) -> Option<Werk> {
