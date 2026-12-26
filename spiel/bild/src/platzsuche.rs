@@ -77,7 +77,7 @@ pub fn sofort(ja: bool) {
 pub(crate) fn stempel(welt: &Welt) -> u64 {
     crate::tafel::stempel(|h| {
         use std::hash::Hash;
-        (welt.saat, welt.offen).hash(h);
+        (welt.saat, welt.offen, welt.kenner, welt.rang).hash(h);
         welt.bauten.iter().for_each(|b| (b.id, b.fertig(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
         crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);

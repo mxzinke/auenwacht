@@ -213,7 +213,7 @@ impl Spiel {
             v.set_disable_3d(true);
         }
         let tafeln = Rc::new(RefCell::new(None));
-        let (post, schrift, schein, titel, tisch) = (self.post.clone(), self.schrift, self.schein, self.blatt == Some(Blatt::Titel), tafeln.clone());
+        let (post, schrift, titel, tisch) = (self.post.clone(), self.schrift, self.blatt == Some(Blatt::Titel), tafeln.clone());
         let arbeit = Arbeit::neu(move || {
             let ganz = profil::lade("Bühne");
             // At once, not at the end of the frame: two villages at a time are more than the card has room for, and the second one lost its well.
@@ -267,14 +267,9 @@ impl Spiel {
             }
             kamera.stelle(&welt);
             atme();
-            let mut ton = lade("Ton", || ton::Ton::neu(&mut b));
-            ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
-            ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
-            ton.regeln();
+            let ton = lade("Ton", || ton::Ton::neu(&mut b));
             atme();
-            let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
-            wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
-            natur.gluehen(schein);
+            let wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -308,7 +303,7 @@ impl Spiel {
                 lade("Erste Häuser", || haeuser.zeige(&welt, abend, 0., 0.001));
                 weit(0.80);
                 let feld = blickfeld::Blickfeld::neu(&kamera.knoten, natur.sonne(), 0, 0.001);
-                lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, wirkung.blut, &feld));
+                lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, will("blut"), &feld));
                 weit(0.88);
                 atme();
                 lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
@@ -332,6 +327,7 @@ impl Spiel {
     }
     fn zieh_ein(&mut self, teile: Teile) {
         self.teile = Some(teile);
+        self.einrichten();
         self.gemeldet = self.welt.gemeldet;
         self.sicherung = self.welt.tag();
         self.vorbei = false;

@@ -135,6 +135,8 @@ struct Spiel {
     gelesen: umzug::Vorgelesen,
     /// Since when one sees the town behind the title.
     titel_seit: f32,
+    /// The gate the ram is working on.
+    gerammt: Option<u32>,
     fundbuero: heil::Fundbuero<Teile>,
     post: Post,
     tempo: f32,
@@ -155,6 +157,7 @@ struct Spiel {
     zeichenfaden: bool,
     /// He reads out the year by himself, and there is one to read.
     jahresblatt: bool,
+    kenner: bool,
     neues_jahr: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
@@ -231,6 +234,11 @@ struct Spiel {
     moment: f32,
     /// The house that waits for the second click of the axe, and since when.
     frage: Option<(u32, f32)>,
+    /// The same for something large that is to begin.
+    will: Option<(tafel::Vorsatz, f32)>,
+    /// The game says goodbye, and at what time it closes.
+    abschied: Option<f32>,
+    fortgeschritten: bool,
     /// The house the axe pointed at last, and when: a double click is one click.
     axt: (u32, f32),
     /// The village as it came from a save of its own: how old it was and how much stood there.
@@ -559,6 +567,7 @@ impl INode3D for Spiel {
             farbzeit: 0.,
             gelesen: Default::default(),
             titel_seit: 0.,
+            gerammt: None,
             fundbuero: Default::default(),
             post: Post::default(),
             tempo: 1.,
@@ -580,6 +589,7 @@ impl INode3D for Spiel {
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             zeichenfaden: zeichenfaden::gewaehlt(),
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
+            kenner: false,
             neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
@@ -623,6 +633,9 @@ impl INode3D for Spiel {
             nachtfrage: None,
             moment: 0.,
             frage: None,
+            will: None,
+            abschied: None,
+            fortgeschritten: false,
             axt: (0, -9.),
             geladen: None,
             schrift: einstellung("bild", "schrift").unwrap_or(0.) as usize,
@@ -689,7 +702,8 @@ impl INode3D for Spiel {
             if nach("--bild").is_none() && nach("--spur").is_none() {
                 // Narrower than this the bars lie on top of each other.
                 f.set_min_size(Vector2i::new(1024, 640));
-                f.set_mode(if einstellung("bild", "vollbild").unwrap_or(1.) > 0.5 { Mode::FULLSCREEN } else { Mode::MAXIMIZED });
+                let alt = if einstellung("bild", "vollbild").unwrap_or(1.) > 0.5 { 0. } else { 1. };
+                self.stelle_fenster(einstellung("bild", "fenster").unwrap_or(alt) as usize);
             }
         }
         if self.sanft {
@@ -963,6 +977,21 @@ impl INode3D for Spiel {
             if let Some((ort, blick)) = rammt.and_then(|r| wehr::trefferstelle(&self.welt, r.0)) {
                 t.leute.schlaege.push(leute::Schlag { was: "torstoss", ort, blick });
             }
+            // The gate that was rammed a moment ago gives way.
+            if let Some((ort, blick)) = self.gerammt.filter(|id| self.welt.bau(*id).is_some_and(|b| !b.haelt())).and_then(|id| wehr::trefferstelle(&self.welt, id)) {
+                t.leute.schlaege.push(leute::Schlag { was: "torbruch", ort, blick });
+            }
+            self.gerammt = self.welt.ramme().filter(|r| r.1 > 0 && self.welt.bau(r.0).is_some_and(|b| b.haelt())).map(|r| r.0);
+            for s in &t.leute.schlaege {
+                let kraft = match s.was {
+                    "torbruch" => 2.,
+                    "torstoss" => 1.,
+                    "baum" => 0.7,
+                    "sturz" => 0.12,
+                    _ => continue,
+                };
+                t.kamera.trifft(s.ort, kraft);
+            }
             t.leute.gaenger(t.kamera.knoten.get_position());
             t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
             t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
@@ -1191,20 +1220,35 @@ impl Spiel {
             tempo: self.tempo,
             bodenschau: self.bodenschau,
             gruppe: self.gruppe,
-            ton: t.map_or_else(|| einstellung("ton", "klang").unwrap_or(0.), |t| t.ton.laut),
-            musik: t.map_or_else(|| einstellung("ton", "musik").unwrap_or(0.), |t| t.ton.musik_laut),
-            blut: t.is_none_or(|t| t.wirkung.blut),
+            ton: t.map_or_else(|| ton::lautstaerken()[0], |t| t.ton.laut),
+            musik: t.map_or_else(|| ton::lautstaerken()[1], |t| t.ton.musik_laut),
+            blut: t.map_or_else(|| will("blut"), |t| t.wirkung.blut),
+            beben: t.map_or_else(|| will("beben"), |t| t.kamera.bebt),
             schein: self.schein,
             vogt: self.vogt,
             zeichenfaden: self.zeichenfaden,
             jahr: self.jahresblatt,
-            vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
+            kenner: self.kenner,
             regen: t.is_some_and(|t| t.natur.wetter().regen > 0.3),
             saat: self.saat,
             frage: self.frage.map(|f| f.0),
+            will: self.will.map(|f| f.0),
+            stimmen: t.map_or_else(|| ton::lautstaerken()[2], |t| t.ton.stimmen_laut),
+            fenster: self.fenster(),
+            fortgeschritten: self.fortgeschritten,
+            sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
             schrift: self.schrift,
             grafik: self.grafik,
         }
+    }
+    /// What the player has set, for the village that is there. The menu works before there is one.
+    pub(crate) fn einrichten(&mut self) {
+        let Some(t) = &mut self.teile else { return };
+        [t.ton.laut, t.ton.musik_laut, t.ton.stimmen_laut] = ton::lautstaerken();
+        t.ton.regeln();
+        t.wirkung.blut = will("blut");
+        t.kamera.bebt = will("beben");
+        t.natur.gluehen(self.schein);
     }
     /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
     /// on a sharp screen the roofs further off then lose the shade under their tiles.
@@ -1377,6 +1421,10 @@ impl Spiel {
         let gut = f.store_string(&self.welt.speichern());
         f.close();
         let gut = gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK;
+        // Noted once, for the saves are written over.
+        if gut && self.welt.tag() + 1 >= KENNERTAG && einstellung("spiel", "kenner").is_none() {
+            merke("spiel", "kenner", 1.);
+        }
         if let Some(mut f) = FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE).filter(|_| gut) {
             let blick = self.teile.as_ref().map_or(self.merkzettel.clone(), |t| t.kamera.merkzettel());
             f.store_string(&kurzfassung(&self.welt, &blick));
@@ -1437,6 +1485,33 @@ impl Spiel {
         }
     }
     /// Everything back in its place, wherever it was broken off.
+    /// 0 the full screen, 1 the largest window, 2 four fifths of the screen, 3 three fifths.
+    fn stelle_fenster(&mut self, i: usize) {
+        let Some(mut f) = self.base().get_window() else { return };
+        f.set_mode([Mode::FULLSCREEN, Mode::MAXIMIZED][i.min(1)]);
+        if i < 2 {
+            return;
+        }
+        f.set_mode(Mode::WINDOWED);
+        let ds = DisplayServer::singleton();
+        let platz = ds.screen_get_usable_rect_ex().screen(f.get_current_screen()).done();
+        let teil = if i == 2 { 0.8 } else { 0.6 };
+        let g = |n: i32, min: i32| ((n as f32 * teil) as i32).max(min).min(n);
+        let g = Vector2i::new(g(platz.size.x, 1024), g(platz.size.y, 640));
+        f.set_size(g);
+        f.set_position(platz.position + (platz.size - g) / 2);
+    }
+    fn fenster(&self) -> usize {
+        let Some(f) = self.base().get_window() else { return 0 };
+        match f.get_mode() {
+            Mode::FULLSCREEN | Mode::EXCLUSIVE_FULLSCREEN => 0,
+            Mode::MAXIMIZED => 1,
+            _ => {
+                let platz = DisplayServer::singleton().screen_get_usable_rect_ex().screen(f.get_current_screen()).done().size;
+                2 + (f.get_size().x as f32 <= platz.x as f32 * 0.7) as usize
+            }
+        }
+    }
     fn messung_aus(&mut self) {
         self.messung = None;
         for b in messung::zurueck() {
@@ -1493,8 +1568,17 @@ impl Spiel {
         if self.vermesser.is_some() {
             return;
         }
+        if let Some(um) = self.abschied {
+            // The words stay long enough to be read, and nobody clicks any more.
+            self.post.borrow_mut().clear();
+            if self.uhr >= um {
+                self.base().get_tree().quit();
+            }
+            return;
+        }
         // Whoever thinks that long has thought better of it.
         self.frage.take_if(|f| self.uhr - f.1 > 7.);
+        self.will.take_if(|f| self.uhr - f.1 > 7.);
         let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
         if self.uhr - self.blatt_seit < 0.4 {
             alle.retain(|w| !matches!(w, Wunsch::Laden(_) | Wunsch::Neu(_)));
@@ -1518,7 +1602,7 @@ impl Spiel {
                     // Every surface is made anew for it, on a small machine that takes a while.
                     Wunsch::Grafik(_) => "Wir mischen neue Farben",
                     _ => "Wir fegen kurz durch",
-                });
+                }, ("lage", "wartet"));
             }
             profil::lademarke(&format!("KLICK {w:?}"));
             self.gleich = Some((w, 1));
@@ -1527,7 +1611,7 @@ impl Spiel {
         // What needs a village waits for it.
         if self.teile.is_none() {
             use Wunsch::*;
-            let (jetzt, dann) = alle.into_iter().partition(|w| matches!(w, Laden(_) | Neu(_) | Weiter | Messen | Blatt(_) | Buch(_) | BuchZurueck | Wuerfeln | Ende | Vollbild | Jahresblatt | Vogt | Zeichenfaden));
+            let (jetzt, dann) = alle.into_iter().partition(|w| matches!(w, Laden(_) | Neu(_) | Weiter | Messen | Blatt(_) | Buch(_) | BuchZurueck | Wuerfeln | Ende | Fenster(_) | Fortgeschritten | Jahresblatt | Vogt | Zeichenfaden | Kenner | Ton(_) | Musik(_) | Stimmen(_) | Schein | Blut | Beben | Schrift(_)));
             alle = jetzt;
             self.post.borrow_mut().extend::<Vec<_>>(dann);
         }
@@ -1537,14 +1621,18 @@ impl Spiel {
         for w in alle {
             let mut laut = "tap";
             match w {
+                Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "stone",
                 Wunsch::Tu(b) => {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
                     // At the market the order stands beside the button. Anywhere else it needs a word.
                     let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b { self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag()))) } else { None };
+                    let handel = handel || matches!(b, Befehl::Fuhre(_));
                     if matches!(b, Befehl::Bestelle(..)) {
                         tafel::bogen::schlage_vor(None);
                     }
+                    let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
                     let geht = self.welt.befehl(b);
+                    let bestellt = bestellt.or_else(|| self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag()))));
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
                         t.tafel.rufe(&s, self.maus);
                     }
@@ -1692,6 +1780,11 @@ impl Spiel {
                     // What opened from the pause goes back there.
                     let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(Blatt::vorn) { Some(Blatt::Menue) } else { b };
                     self.blatt = if self.blatt == b { None } else { b };
+                    if self.blatt == Some(Blatt::Tal) {
+                        // Whoever has seen a village through a week knows the trade, unless he says otherwise.
+                        let schon = || (0..=VORIGES).filter_map(kurz).any(|k| k.tag.is_some_and(|t| t + 1 >= KENNERTAG));
+                        self.kenner = einstellung("spiel", "kenner").map_or_else(schon, |k| k > 0.5);
+                    }
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) && spielt {
                         self.speichern(0);
@@ -1753,7 +1846,7 @@ impl Spiel {
                 Wunsch::Speichern(i) => {
                     // Only the second click writes over another village.
                     let fremd = kurz(i).filter(|k| k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat) || k.kennung != self.welt.kennung || k.jahr > self.welt.jahr() + 1 || k.tag.is_some_and(|t| t > self.welt.tag()));
-                    let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
+                    let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 7.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
                         self.rufe(&format!("Da liegt schon {}, {}, {} Leute. Noch ein Klick, und es ist weg.", k.name, k.datum(), k.leute));
@@ -1786,27 +1879,30 @@ impl Spiel {
                     let p = profil::lade("Tal würfeln");
                     let mut welt = self.hole_neues(saat);
                     drop(p);
+                    welt.kenner = self.kenner;
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // Every valley brings a name of its own; the menu changes it.
                     welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
                     self.beginne(welt, |_| ());
+                }
+                Wunsch::Kenner => {
+                    self.kenner = !self.kenner;
+                    merke("spiel", "kenner", self.kenner as u8 as f32);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible: the gentle valley stays the first.
                     self.saat = (self.saat + 7 * ARTEN) % 3_000_000_000;
                     laut = "leaf";
                 }
-                Wunsch::Ton(v) | Wunsch::Musik(v) => {
-                    if let Some(t) = &mut self.teile {
-                        if matches!(w, Wunsch::Ton(_)) {
-                            t.ton.laut = v
-                        } else {
-                            t.ton.musik_laut = v
-                        }
-                        t.ton.regeln();
-                        merke("ton", "klang", t.ton.laut);
-                        merke("ton", "musik", t.ton.musik_laut);
-                    }
+                Wunsch::Ton(v) | Wunsch::Musik(v) | Wunsch::Stimmen(v) => {
+                    let mut laut = ton::lautstaerken();
+                    laut[match w {
+                        Wunsch::Ton(_) => 0,
+                        Wunsch::Musik(_) => 1,
+                        _ => 2,
+                    }] = v;
+                    ["klang", "musik", "stimmen"].iter().zip(laut).for_each(|(n, l)| merke("ton", n, l));
+                    self.einrichten();
                     continue;
                 }
                 Wunsch::Schein => {
@@ -1817,6 +1913,11 @@ impl Spiel {
                     }
                 }
                 Wunsch::Messen => {
+                    // The big town takes the place of the running one.
+                    if self.spielt() && !self.speichern(0) {
+                        self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
+                        continue;
+                    }
                     let text = FileAccess::get_file_as_string(messung::DORF).to_string();
                     if let Ok(w) = Welt::laden(&text) {
                         self.beginne(w, |s| {
@@ -1866,36 +1967,46 @@ impl Spiel {
                     self.zeig_hin(self.wahl);
                 }
                 Wunsch::Blut => {
-                    if let Some(t) = &mut self.teile {
-                        t.wirkung.blut = !t.wirkung.blut;
-                        merke("bild", "blut", t.wirkung.blut as u8 as f32);
-                    }
+                    merke("bild", "blut", !will("blut") as u8 as f32);
+                    self.einrichten();
+                }
+                Wunsch::Beben => {
+                    merke("bild", "beben", !will("beben") as u8 as f32);
+                    self.einrichten();
                 }
                 Wunsch::Schrift(i) => {
                     self.schrift = i;
                     merke("bild", "schrift", i as f32);
-                    if let Some(t) = &mut self.teile {
-                        t.tafel.schrift(i);
-                    }
+                    self.auf_dem_tisch(|t| t.schrift(i));
                 }
                 Wunsch::Grafik(i) => {
                     self.grafik = i;
                     merke("bild", "grafik", i as f32);
                     self.malweise();
                 }
-                Wunsch::Vollbild => {
-                    if let Some(mut f) = self.base().get_window() {
-                        let voll = f.get_mode() == Mode::FULLSCREEN;
-                        f.set_mode(if voll { Mode::MAXIMIZED } else { Mode::FULLSCREEN });
-                        merke("bild", "vollbild", if voll { 0. } else { 1. });
-                    }
+                Wunsch::Fenster(i) => {
+                    self.stelle_fenster(i);
+                    merke("bild", "fenster", i as f32);
                 }
+                Wunsch::Fortgeschritten => self.fortgeschritten = !self.fortgeschritten,
                 Wunsch::Ende => {
-                    if self.spielt() {
-                        self.speichern(0);
+                    // From the title there is nothing left to save.
+                    if !self.spielt() {
+                        self.feierabend = true;
+                        self.base().get_tree().quit();
+                        return;
                     }
-                    self.feierabend = true;
-                    return self.base().get_tree().quit();
+                    if self.speichern(0) || self.sicher.take().is_some_and(|s| s.0 == 0 && self.uhr - s.1 < 7.) {
+                        self.abschied = Some(self.uhr + 1.4);
+                        if let Some(t) = &mut self.teile {
+                            t.tafel.moment("Dein Dorf ist gesichert", ("knopf", "speichern"));
+                        }
+                        self.klick("seal");
+                        return;
+                    }
+                    self.sicher = Some((0, self.uhr));
+                    self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll? Noch ein Klick beendet trotzdem.");
+                    laut = "clunk";
                 }
                 Wunsch::Gruppe(g) => {
                     match g.and_then(|g| tafel::vorwahl(&self.welt, g)) {
@@ -2347,8 +2458,14 @@ impl Spiel {
             // Beside an open sheet the click closes it and counts, only the title stays in front.
             let vorn = self.blatt.is_some_and(|b| matches!(b, Blatt::Titel | Blatt::Ende) || b.vorn());
             if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
+                // Out of the pause it only goes back to the game: whoever closes it did not mean what stands behind.
+                let pause = self.blatt == Some(Blatt::Menue);
                 (self.blatt, self.wahl) = (None, Wahl::Nichts);
                 self.klick("leaf");
+                if pause {
+                    (self.links, self.rechts) = (false, false);
+                    return;
+                }
             }
             let welt = self.bilder.is_none() && self.blatt.is_none();
             match (b.get_button_index(), b.is_pressed()) {
@@ -2958,6 +3075,34 @@ impl Spiel {
             self.sagt(texte::abriss(&self.welt, id, !steht), 9.);
         }
         if steht { "groan" } else { "hurray" }
+    }
+    /// Something large asks once when a ware is missing or when it takes more than half of what lies there.
+    fn fragt_nach(&mut self, b: &Befehl) -> bool {
+        let w = &self.welt;
+        let (was, preis) = match b {
+            Befehl::Burg => (tafel::Vorsatz::Burg, w.burg_naechstes().map_or(vec![], |a| a.plan().preis.to_vec())),
+            Befehl::Ausbau => (tafel::Vorsatz::Mauer, w.ausbau().map_or(vec![], |a| a.1.paare().collect())),
+            Befehl::Kirche(k) => (tafel::Vorsatz::Kirche(*k), vec![]),
+            _ => return false,
+        };
+        if self.will.take().is_some_and(|f| f.0 == was) {
+            self.teile.iter_mut().for_each(|t| t.tafel.ruf_weg());
+            return false;
+        }
+        let taler = w.kirchenangebot().into_iter().find(|a| matches!(b, Befehl::Kirche(k) if *k == a.0)).map_or(0, |a| a.1);
+        let da = |x: Ware| w.gezaehlt(x)[0];
+        let fehlt: Vec<String> = preis.iter().filter(|p| da(p.0) < p.1 as u32).map(|p| format!("{} {}", p.1 as u32 - da(p.0), p.0.name())).collect();
+        let viel: Vec<&str> = preis.iter().filter(|p| da(p.0) < 2 * p.1 as u32).map(|p| p.0.name()).chain((taler * 2 > w.taler).then_some("Taler")).collect();
+        let wort = if !fehlt.is_empty() {
+            format!("Es fehlen noch {}. Trotzdem anfangen? Noch ein Klick.", texte::und(&fehlt.iter().map(String::as_str).collect::<Vec<_>>()))
+        } else if !viel.is_empty() {
+            format!("Das frisst mehr als die Hälfte: {}. Noch ein Klick, und es geht los.", texte::und(&viel))
+        } else {
+            return false;
+        };
+        self.will = Some((was, self.uhr));
+        self.rufe(&wort);
+        true
     }
     /// Before the second click. When Wendelin is told to be quiet the question stands beside the mouse.
     fn fragt(&mut self, was: String) {
@@ -4420,7 +4565,13 @@ impl Spiel {
 fn tat(w: &Welt, m: &regeln::Mensch) -> String {
     format!("{:?} {:?} {:?} {:?} {}", m.haltung, m.traegt, m.fuhre, m.rolle, if w.ist_wache(m) { "Wache" } else { "" })
 }
+/// Who has brought a village to its eighth day may build ahead in the next one.
+const KENNERTAG: u32 = 8;
 const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
+/// A switch about the picture. All of them are on until somebody turns them off.
+pub(crate) fn will(was: &str) -> bool {
+    einstellung("bild", was).unwrap_or(1.) > 0.5
+}
 fn einstellung(teil: &str, name: &str) -> Option<f32> {
     let mut c = ConfigFile::new_gd();
     if c.load(EINSTELLUNGEN) != godot::global::Error::OK || !c.has_section_key(teil, name) {

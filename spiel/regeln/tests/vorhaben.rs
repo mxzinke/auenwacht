@@ -16,13 +16,24 @@ fn tage(w: &mut Welt, n: f32) {
     }
 }
 #[test]
-fn hoechstens_zwei_und_eins_nach_dem_andern() {
+fn volle_truhe_zwei_auf_einmal() {
+    let bau = |t: i32| dorf(Rang::Marktflecken, t).vorhaben().iter().filter(|v| matches!(v, Vorhaben::Bau(_))).count();
+    assert_eq!((bau(vorhaben::VOLLE_TRUHE - 1), bau(vorhaben::VOLLE_TRUHE)), (1, 2));
+    let mut w = dorf(Rang::Marktflecken, vorhaben::VOLLE_TRUHE);
+    for art in [Art::Brunnenhaus, Art::Glockenturm] {
+        let (ort, dreh) = w.vorhabenplaetze(art)[0];
+        w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+    }
+    assert_eq!(w.bauten.iter().filter(|b| b.art.vorhaben() && !b.fertig()).count(), 2);
+}
+#[test]
+fn hoechstens_drei_und_der_reihe_nach() {
     assert!(dorf(Rang::Hofdorf, 2000).vorhaben().is_empty(), "am Anfang gibt es andere Sorgen");
     let mut w = dorf(Rang::Marktflecken, 2000);
     let mut gesehen = vec![];
     for art in Art::VORHABEN {
         let v = w.vorhaben();
-        assert!(v.len() <= 2, "{v:?}");
+        assert!(v.len() <= 3, "{v:?}");
         assert!(v.contains(&Vorhaben::Bau(art)), "{art:?} fehlt in {v:?}");
         gesehen.push(art);
         let (ort, dreh) = *w.vorhabenplaetze(art).first().expect("ein Platz am Markt");
