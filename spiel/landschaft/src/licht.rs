@@ -1,5 +1,5 @@
 use godot::classes::{
-    Camera3D, DirectionalLight3D, Environment, MeshInstance3D, QuadMesh, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
+    Camera3D, DirectionalLight3D, Environment, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
@@ -34,8 +34,6 @@ pub struct Licht {
     /// The curve every picture goes through, and the daylight it was drawn for.
     ton: Gd<godot::classes::Gradient>,
     getont: f32,
-    kanten: Gd<ShaderMaterial>,
-    linien: Gd<MeshInstance3D>,
 }
 
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
@@ -107,13 +105,13 @@ impl Licht {
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
         // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
-        crate::fugen::schalte(&mut luft, true);
+        crate::fugen::schalte(true);
         crate::fugen::kraft(&mut luft, 2.4);
         luft.set_glow_enabled(true);
         // Nobody sees the finer enlargement of something that blurred, and it costs a third of the last step.
         rs.environment_glow_set_use_bicubic_upscale(false);
         // Godot's own strengths, one step up: vorab.rs lays the pictures out one step smaller.
-        scheinstufen(&mut luft, crate::vorab::nebenher() as usize);
+        scheinstufen(&mut luft, 0);
         luft.set_glow_blend_mode(env::GlowBlendMode::SOFTLIGHT);
         luft.set_glow_intensity(0.42);
         luft.set_glow_bloom(0.16);
@@ -130,9 +128,7 @@ impl Licht {
         himmel.set_environment(&luft);
         let mut haken = godot::classes::Compositor::new_gd();
         let mut alle = crate::vorab::haken();
-        if !crate::vorab::nebenher() {
-            alle.push(&crate::linse::haken());
-        }
+        alle.push(&crate::linse::haken());
         haken.set_compositor_effects(&alle);
         himmel.set_compositor(&haken);
         eltern.add_child(&himmel);
@@ -149,39 +145,25 @@ impl Licht {
         gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
         gegen.set_visible(false);
         eltern.add_child(&gegen);
-        // Drawn over the finished houses and people, before smoke and glass.
-        let mut flaeche = QuadMesh::new_gd();
-        flaeche.set_size(Vector2::new(2., 2.));
-        let mut kanten = crate::stoff("kanten", &[]);
-        kanten.set_render_priority(-128);
-        flaeche.set_material(&kanten);
-        let mut bild = MeshInstance3D::new_alloc();
-        bild.set_mesh(&flaeche);
-        bild.set_extra_cull_margin(16384.);
-        bild.set_visible(crate::vorab::nebenher());
-        eltern.add_child(&bild);
-        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
     /// Switches a part of the light, to see what it is worth and what it costs.
     pub fn schalte(&mut self, name: &str, an: bool) {
         match name {
-            "x_ssao" => crate::fugen::schalte(&mut self.luft, an),
+            "x_ssao" => crate::fugen::schalte(an),
             "x_glow" => self.luft.set_glow_enabled(an),
             "x_kuppel" => self.immer = an,
             // As Godot lays it out; seen as soon as the smoothing changes.
             "x_gross" => {
-                crate::vorab::GROSS.set(an);
-                scheinstufen(&mut self.luft, (an || crate::vorab::nebenher()) as usize);
+                crate::vorab::GROSS.store(an, std::sync::atomic::Ordering::Relaxed);
+                scheinstufen(&mut self.luft, an as usize);
             }
             "x_schatten" => self.licht.set_shadow(an),
             // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
             "x_gegen" => self.gegen.set_visible(an),
-            "x_kanten" => {
-                RenderingServer::singleton().global_shader_parameter_set("kantenlicht", &(an as u8 as f32).to_variant());
-                self.linien.set_visible(an && crate::vorab::nebenher());
-            }
+            "x_kanten" => RenderingServer::singleton().global_shader_parameter_set("kantenlicht", &(an as u8 as f32).to_variant()),
             "x_himmel" => {
                 self.luft.set_ambient_source(if an { env::AmbientSource::SKY } else { env::AmbientSource::COLOR });
                 self.luft.set_reflection_source(if an { env::ReflectionSource::SKY } else { env::ReflectionSource::DISABLED });
@@ -312,9 +294,6 @@ impl Licht {
         let eigen = Vector3::ONE.lerp(tief, warm * tag) * (1. - 0.17 * (1. - tag).powi(3)) * (1. - 0.07 * wolken.clamp(0., 1.));
         for (name, m) in ["himmel_r", "himmel_g", "himmel_b"].into_iter().zip(himmel.auf_flaechen(eigen, (gegenton * gegenkraft * probe("gf", 1.), gegenrichtung))) {
             rs.global_shader_parameter_set(name, &Projection { cols: m }.to_variant());
-        }
-        for (name, sonst) in [("licht", 1.), ("fuge", 0.45), ("mondlicht", 1.9)] {
-            self.kanten.set_shader_parameter(name, &probe(name, sonst).to_variant());
         }
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);

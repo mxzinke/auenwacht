@@ -312,14 +312,7 @@ impl Kamera {
         // The lowest row in which the ground may lie that far off, even where it falls away.
         let hoch = (sinkt - (ort.y + 6.) / ab) / (rand * quer).max(0.01);
         let weite = an.then(|| landschaft::linse::Weite { ab, bis: ab + lang, anteil: (0.5 - 0.5 * hoch).clamp(0., 1.), nah: self.knoten.get_near(), fern: self.knoten.get_far() });
-        if landschaft::vorab::nebenher() {
-            // Ours cannot work there.
-            if landschaft::linse::stelle(weite) {
-                self.knoten.set_attributes(landschaft::linse::godots().as_ref());
-            }
-        } else {
-            landschaft::linse::stelle(weite.filter(|_| self.knoten.get_attributes().is_none()));
-        }
+        landschaft::linse::stelle(weite.filter(|_| self.knoten.get_attributes().is_none()));
         RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }
     /// Where the mouse touches the ground.

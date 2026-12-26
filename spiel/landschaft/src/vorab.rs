@@ -7,6 +7,7 @@ use godot::classes::{
 use godot::prelude::*;
 use crate::fugen;
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// One picture that is handed on, by the name the shaders know it by.
 struct Blatt {
@@ -57,7 +58,7 @@ impl ICompositorEffect for Vorab {
             }
         }
         // Only water asks for the picture. The end of the frame settles it again with the water in it.
-        if self.farbe && WASSER.with_borrow(|w| w.iter().any(|w| Gd::<VisibleOnScreenNotifier3D>::try_from_instance_id(*w).is_ok_and(|w| w.is_inside_tree() && w.is_on_screen()))) {
+        if self.farbe && NASS.load(Relaxed) {
             if let Some(mut chip) = RenderingServer::singleton().get_rendering_device() {
                 chip.texture_resolve_multisample(puffer.get_color_texture_ex().msaa(true).done(), puffer.get_color_texture());
             }
@@ -69,7 +70,7 @@ impl ICompositorEffect for Vorab {
 /// nothing of that step is ever shown, and that alone is two thirds of the whole bloom. The strengths in licht.rs are moved by one.
 fn schein(puffer: &mut Gd<RenderSceneBuffersRd>) {
     let (ort, gross) = ("render_buffers", puffer.get_internal_size());
-    if GROSS.get() || puffer.has_texture(ort, "blur_0") || gross.x.min(gross.y) < 64 {
+    if GROSS.load(Relaxed) || puffer.has_texture(ort, "blur_0") || gross.x.min(gross.y) < 64 {
         return;
     }
     let stufen = (gross.x.max(gross.y) as u32).ilog2() + 1;
@@ -80,7 +81,7 @@ fn schein(puffer: &mut Gd<RenderSceneBuffersRd>) {
 }
 
 // Only to compare: the bloom as Godot lays it out.
-thread_local!(pub(crate) static GROSS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+pub(crate) static GROSS: AtomicBool = AtomicBool::new(false);
 
 /// The steps of a picture in their order, each named by what has just been done when it is reached.
 pub const STUFEN: [&str; 5] = ["Schatten und Tiefe", "Kontaktschatten und Festes", "Himmel", "Auflösen", "Laub, Wasser und Kanten"];
@@ -118,6 +119,8 @@ impl Vorab {
 // Only the numbers: what is kept here outlives Godot.
 thread_local!(static HAKEN: RefCell<Vec<InstanceId>> = const { RefCell::new(Vec::new()) });
 thread_local!(static WASSER: RefCell<Vec<InstanceId>> = const { RefCell::new(Vec::new()) });
+/// Whether any water is in sight. The hooks may run on another thread than the valley, and must not ask it anything.
+static NASS: AtomicBool = AtomicBool::new(true);
 
 fn alle(mut f: impl FnMut(&mut Vorab)) {
     HAKEN.with_borrow(|h| h.iter().filter_map(|h| Gd::<Vorab>::try_from_instance_id(*h).ok()).for_each(|mut h| f(&mut h.bind_mut())));
@@ -138,16 +141,13 @@ pub fn wasser(stueck: &mut Gd<MeshInstance3D>) {
     n.set_aabb(stueck.get_aabb());
 }
 
-/// Whether this very game draws on a thread of its own. Then Godot would call the hooks from there, where nothing of ours may be touched.
+/// Whether this very game draws on a thread of its own. Then Godot calls the hooks from there: they touch nothing but the chip and what is made for it.
 pub fn nebenher() -> bool {
     static WIE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *WIE.get_or_init(|| ProjectSettings::singleton().get_setting_with_override("rendering/driver/threads/thread_model").try_to::<i64>().is_ok_and(|w| w == 2))
 }
 
 pub fn haken() -> Array<Gd<CompositorEffect>> {
-    if nebenher() {
-        return Array::new();
-    }
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
@@ -167,6 +167,10 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     HAKEN.set(neu.iter().map(|v| v.instance_id()).collect());
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
+        RenderingServer::singleton().signals().frame_pre_draw().connect(|| {
+            let da = |w: &InstanceId| Gd::<VisibleOnScreenNotifier3D>::try_from_instance_id(*w).is_ok_and(|w| w.is_inside_tree() && w.is_on_screen());
+            NASS.store(WASSER.with_borrow(|w| w.iter().any(da)), Relaxed);
+        });
         // In the middle of a frame a change would take the picture from those who are about to draw with it.
         RenderingServer::singleton().signals().frame_post_draw().connect(|| {
             alle(|v| {
@@ -207,8 +211,8 @@ pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, kopie: bool) {
     // The shaders hold it, and are compiled anew when its text changes.
     let Some(mut teil) = ResourceLoader::singleton().load("res://natur/vorab.gdshaderinc").and_then(|r| r.try_cast::<ShaderInclude>().ok()) else { return };
     let alt = teil.get_code().to_string();
-    // Godot's own depth and picture only where no hook runs, or to compare. An unsmoothed picture is still being painted on.
-    let kopf = match (kopie || nebenher(), wie == Msaa::DISABLED) {
+    // Godot's own depth and picture only to compare. An unsmoothed picture is still being painted on.
+    let kopf = match (kopie, wie == Msaa::DISABLED) {
         (true, _) => "",
         (_, true) => "#define VORAB\n",
         _ => "#define VORAB\n#define VORABBILD\n",

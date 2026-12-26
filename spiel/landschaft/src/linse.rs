@@ -5,7 +5,7 @@ use godot::classes::{
     rendering_device::{DataFormat, SamplerFilter, TextureSamples, TextureUsageBits, UniformType}, rendering_server::ViewportMsaa,
 };
 use godot::prelude::*;
-use std::cell::Cell;
+use std::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Weite {
@@ -17,14 +17,15 @@ pub struct Weite {
     pub nah: f32,
     pub fern: f32,
 }
-thread_local!(static WEITE: Cell<Option<Weite>> = const { Cell::new(None) });
+/// The hook may run on another thread than the camera.
+static WEITE: Mutex<Option<Weite>> = Mutex::new(None);
 /// True when it has changed.
 pub fn stelle(w: Option<Weite>) -> bool {
-    WEITE.replace(w) != w
+    std::mem::replace(&mut *WEITE.lock().unwrap(), w) != w
 }
 /// Godot's own lens as it would be set now, to compare. Ours rests as long as the camera has one.
 pub fn godots() -> Option<Gd<CameraAttributesPractical>> {
-    let w = WEITE.get()?;
+    let w = (*WEITE.lock().unwrap())?;
     let mut l = CameraAttributesPractical::new_gd();
     l.set_dof_blur_far_enabled(true);
     l.set_dof_blur_amount(WEICH / 64.);
@@ -46,12 +47,15 @@ pub struct Linse {
     base: Base<CompositorEffect>,
 }
 
+/// Only the thread that draws may give memory of the chip back, and that need not be this one.
+pub fn gib_frei(chip: &Gd<RenderingDevice>, stueck: Rid) {
+    RenderingServer::singleton().call_on_render_thread(&chip.callable("free_rid").bind(&[stueck.to_variant()]));
+}
 impl Drop for Linse {
     fn drop(&mut self) {
-        let (Some(w), Some(mut chip)) = (self.werk.take(), RenderingServer::singleton().get_rendering_device()) else { return };
+        let (Some(w), Some(chip)) = (self.werk.take(), RenderingServer::singleton().get_rendering_device()) else { return };
         // What was made from a shader goes with it.
-        w.schritte.iter().for_each(|s| chip.free_rid(s.0));
-        chip.free_rid(w.linse);
+        w.schritte.iter().map(|s| s.0).chain([w.linse]).for_each(|s| gib_frei(&chip, s));
     }
 }
 #[godot_api]
@@ -60,7 +64,7 @@ impl ICompositorEffect for Linse {
         Self { werk: None, base }
     }
     fn render_callback(&mut self, _wann: i32, was: Option<Gd<RenderData>>) {
-        let Some(w) = WEITE.get() else { return };
+        let Some(w) = *WEITE.lock().unwrap() else { return };
         let Some(mut puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
         let Some(mut chip) = RenderingServer::singleton().get_rendering_device() else { return };
         if self.werk.is_none() {

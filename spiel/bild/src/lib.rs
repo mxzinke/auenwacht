@@ -1277,9 +1277,7 @@ impl Spiel {
         // From here Godot takes what it prepares ahead of time.
         ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
-        if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
-            landschaft::fugen::schalte(&mut luft, g == 2);
-        }
+        landschaft::fugen::schalte(g == 2);
     }
     /// With a word: each piece whose shader is called so.
     fn ecken(&self, wort: &str) {
