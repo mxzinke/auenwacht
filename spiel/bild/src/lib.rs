@@ -2017,7 +2017,10 @@ impl Spiel {
                 Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
                 Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
-                Was::Raeuber(_) => t.ton.klick("horn", 0.8),
+                Was::Raeuber(_) => {
+                    t.ton.klick("horn", 0.8);
+                    t.ton.sturmglocke();
+                }
                 Was::Fehde(_, k) => {
                     use regeln::fehde::Kunde as K;
                     match k {
@@ -2037,7 +2040,7 @@ impl Spiel {
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),
-                Was::Abgezogen(_) => t.ton.klick("hurray", 0.5),
+                Was::Abgezogen(_) | Was::Umgekehrt(..) => t.ton.klick("hurray", 0.5),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
                 _ => {}
             }

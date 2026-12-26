@@ -103,6 +103,8 @@ pub struct Ton {
     naechstes_eis: f32,
     /// Seconds until each of the bells strikes again.
     laeuten: [f32; 2],
+    /// Strokes of the alarm bell still to come, and seconds until the next.
+    sturm: (u8, f32),
     stunde: i32,
     hofklang: f32,
     raeuber: usize,
@@ -235,6 +237,7 @@ impl Ton {
             naechster_ruf: 5.,
             naechstes_eis: 9.,
             laeuten: [0.; 2],
+            sturm: (0, 0.),
             stunde: -1,
             hofklang: 1.,
             raeuber: 0,
@@ -260,6 +263,10 @@ impl Ton {
         let s = self.buch.shots.get(was)?;
         let [von, dauer] = s.cuts[((z * s.cuts.len() as f32) as usize).min(s.cuts.len() - 1)];
         Some((self.dateien.get(&s.file)?.clone(), von, dauer))
+    }
+    /// Robbers: the bell of the castle, seven strokes in a hurry.
+    pub fn sturmglocke(&mut self) {
+        self.sturm = (7, 0.9);
     }
     /// The answer to a click, in the same picture.
     pub fn klick(&mut self, was: &str, laut: f32) {
@@ -537,6 +544,17 @@ impl Ton {
             }
         } else {
             self.laeuten = [0., 0.7];
+        }
+        // The bell of the castle, struck in a hurry.
+        if self.sturm.0 > 0 {
+            self.sturm.1 -= dt;
+            if self.sturm.1 < 0. {
+                self.sturm = (self.sturm.0 - 1, if self.sturm.0 % 2 == 0 { 0.34 } else { 0.46 });
+                if let Some(b) = welt.bauten.first() {
+                    let hoehe = if self.sturm.0 % 2 == 0 { 1. } else { 1.12 };
+                    self.ton_bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 1., hoehe);
+                }
+            }
         }
         // Robbers in the valley: the horn from the tower.
         let r = welt
