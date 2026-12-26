@@ -50,11 +50,11 @@ impl Tiere {
         let mut gestell = gestell.cast::<Skeleton3D>();
         let kopf = gestell.find_bone("ochse_head");
         // The bull is nearly black, the calves are what their mothers were.
-        let fell = if id == BULLE { [0.062, 0.036, 0.028] } else { [[0.42, 0.15, 0.06], [0.68, 0.40, 0.18], [0.24, 0.12, 0.07]][id as usize % 3] };
+        let fell = if id == BULLE { [0.125, 0.055, 0.035] } else { [[0.42, 0.15, 0.06], [0.68, 0.40, 0.18], [0.24, 0.12, 0.07]][id as usize % 3] };
         let mut netze: Vec<_> = t.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared().map(|x| x.cast::<MeshInstance3D>()).collect();
         for x in &mut netze {
             x.set_instance_shader_parameter("fell", &Vector3::from_array(fell).to_variant());
-            x.set_instance_shader_parameter("zeichnung", &(if id == BULLE { Vector3::new(0.17, 0.1, 0.07) } else { Vector3::new(1., 0.95, 0.87) }).to_variant());
+            x.set_instance_shader_parameter("zeichnung", &(if id == BULLE { Vector3::new(0.55, 0.36, 0.22) } else { Vector3::new(1., 0.95, 0.87) }).to_variant());
         }
         if id == BULLE {
             t.groesse = 1.16;

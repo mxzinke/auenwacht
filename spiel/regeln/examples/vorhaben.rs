@@ -153,6 +153,9 @@ fn bulle(mut w: Welt, mut s: spieler::Suche, ordner: &str) {
         }
         if let Some(k) = kalb {
             jetzt.push(if k.folgt.is_some() { "verkauft" } else { "kalb" });
+            if k.folgt.and_then(|id| w.wer(id)).is_some_and(|m| m.tempo > 0. && m.fuhre != leute::Fuhre::Hand && abstand(m.ort, k.gang.ort) < 9.) {
+                jetzt.push("zieht");
+            }
             if w.vieh.kaelber.iter().filter(|k| abstand(k.gang.ort, mitte) < 6.).count() >= 2 && b.lage == Lage::Weide {
                 jetzt.push("zwei");
             }

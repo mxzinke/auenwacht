@@ -23,7 +23,7 @@ pub const WOLLE: u16 = 7;
 /// Hours of the working day until he has had enough, with a shepherd beside him. Alone it takes a fifth of that.
 const GEDULD: f32 = 48.;
 /// From the hand on the rope to the middle of him.
-const STRICK: f32 = 2.6;
+const STRICK: f32 = 3.2;
 /// Sights in this town.
 const SEHENSWERT: u8 = 7;
 
@@ -115,10 +115,10 @@ impl Gang {
             self.blick += dreh.clamp(-2.5 * SCHRITT, 2.5 * SCHRITT);
         }
     }
-    /// How near something is to a body of this half length.
+    /// How near something is to a body of this half length. The neck reaches further than the tail.
     fn nah(&self, p: Ort, halb: f32) -> (f32, Ort) {
         let (s, c) = self.blick.sin_cos();
-        let l = ((p[0] - self.ort[0]) * s + (p[1] - self.ort[1]) * c).clamp(-halb, halb);
+        let l = ((p[0] - self.ort[0]) * s + (p[1] - self.ort[1]) * c).clamp(-halb, halb * 1.7);
         let q = [self.ort[0] + l * s, self.ort[1] + l * c];
         (abstand(p, q), q)
     }
@@ -220,7 +220,7 @@ impl Welt {
         let g = &self.vieh.bulle.as_ref().unwrap().gang;
         let (d, da) = (abstand(m.ort, g.ort), g.ort);
         // As long as he trots nobody throws, he would only pull them along.
-        if d < 3.4 {
+        if d < 3.6 {
             p.extend([Tun::Schau(da), if g.weg.is_empty() || g.tempo < 0.05 { Tun::Tu(Haltung::Winken, 1.2, Wirkung::Vieh(1)) } else { tu(Haltung::Stehen, 0.6) }]);
             return true;
         }
@@ -228,7 +228,7 @@ impl Welt {
         let ziel = g.weg.first().copied().unwrap_or(da);
         let u = [m.ort[0] - ziel[0], m.ort[1] - ziel[1]];
         let l = u[0].hypot(u[1]).max(0.1);
-        let vor = [ziel[0] + u[0] / l * 2., ziel[1] + u[1] / l * 2.];
+        let vor = [ziel[0] + u[0] / l * 2.6, ziel[1] + u[1] / l * 2.6];
         let vor = self.karte.nah(vor).map_or(ziel, Land::ort);
         if abstand(vor, m.ort) < 0.8 {
             p.extend([Tun::Schau(da), tu(Haltung::Winken, 1.5)]);
@@ -252,7 +252,7 @@ impl Welt {
             b.gang.noch = 3.;
             b.faenger.clear();
             self.melde(Was::Vieh(name, if self.ist_viehhaendler(m.id) { 0 } else { 2 }), ort);
-        } else if was == 1 && b.lage == Lage::Los && abstand(m.ort, ort) < 4.2 {
+        } else if was == 1 && b.lage == Lage::Los && abstand(m.ort, ort) < 4.4 {
             if daheim || b.halte < if hirte { 2 } else { 2 + wurf } {
                 // He looks at the rope, and then he is somewhere else.
                 b.scheut += 1;
@@ -371,7 +371,7 @@ impl Welt {
         let mut vorn = false;
         let da = g.ort;
         for m in self.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && (m.ort[0] - da[0]).abs() < 2.5 && (m.ort[1] - da[1]).abs() < 2.5) {
-            let nase = [g.ort[0] + (halb + 0.7) * g.blick.sin(), g.ort[1] + (halb + 0.7) * g.blick.cos()];
+            let nase = [g.ort[0] + (halb * 1.7 + 0.5) * g.blick.sin(), g.ort[1] + (halb * 1.7 + 0.5) * g.blick.cos()];
             vorn |= abstand(m.ort, nase) < 0.8;
             let (d, q) = g.nah(m.ort, halb);
             if d < breit {
