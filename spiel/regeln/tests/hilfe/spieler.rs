@@ -78,10 +78,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             wunsch.push(art);
         }
     }
-    // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
+    // The game shows a place for another hut when the others have none left for their quarry. So he builds one, and does not stop at the second.
     let ohne_bruch = zahl(Steinbruch) == 0;
     let kein_bruch = ohne_bruch && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
-    if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
+    if (1..4).contains(&zahl(Berghuette)) && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
     }
     // What Wendelin calls urgent comes first.

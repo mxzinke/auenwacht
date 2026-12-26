@@ -14,6 +14,8 @@ struct Gang {
     ort: Ort,
     draussen: bool,
     halb: Option<Ort>,
+    /// When they last stood on open ground.
+    offen: f64,
     /// Where somebody has kept to, since when, and how far the feet have gone meanwhile.
     anker: Ort,
     seit: f64,
@@ -133,10 +135,16 @@ impl Waechter {
                 && abstand(p, q) < 2.
                 // Round the very end of a piece half a foot is none.
                 && let Some(x) = self.mauern.iter().find(|x| kreuzt(p, q, x.1, x.2) && [x.1, x.2].iter().all(|&e| abstand(e, p).min(abstand(e, q)) > 0.5))
+                // Through the gap where the next piece has just gone.
+                && [p, [(p[0] + q[0]) / 2., (p[1] + q[1]) / 2.], q].iter().any(|&o| !w.karte_frei(o))
             {
-                aus.push(("läuft durch die Mauer".into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
+                // Whoever stood on closed ground before, say behind a door that was walled up, has to come out somewhere.
+                aus.push((if w.zeit - g.offen < 3. { "läuft durch die Mauer" } else { "kommt aus der Mauer" }.into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
             }
             g.halb = hier;
+            if w.karte_frei(m.ort) {
+                g.offen = w.zeit;
+            }
         }
     }
     fn sekunde(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
@@ -235,7 +243,7 @@ impl Waechter {
                     let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
                     aus.push(("Betrieb hat alles und ruht".into(), format!("{} | {}", was(b), l.join(" | "))));
                 }
-                let offen = b.stellen() > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && frei > 3 + w.haushalte.len() / 6;
+                let offen = b.stellen() > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && !(b.art == Wachturm && w.sold_offen()) && frei > 3 + w.haushalte.len() / 6;
                 r.leer = if offen { r.leer + 5. } else { 0. };
                 if r.leer > 120. {
                     aus.push(("Stelle bleibt leer".into(), format!("{} bei {frei} Freien", was(b))));

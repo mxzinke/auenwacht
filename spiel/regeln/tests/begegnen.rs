@@ -6,7 +6,7 @@ use regeln::vorfall::{Sache, Stand};
 use regeln::*;
 
 fn dorf(tage: f32) -> Welt {
-    let mut w = Welt::neu(4);
+    let mut w = Welt::neu(3);
     let mut s = spieler::Suche::default();
     for k in 0..(tage * TAG / SCHRITT) as usize {
         w.schritt();
