@@ -544,6 +544,8 @@ impl INode3D for Spiel {
         }
     }
     fn ready(&mut self) {
+        profil::lademarke("Spiel bereit");
+        let _p = profil::lade("Start");
         heil::melder();
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -560,6 +562,7 @@ impl INode3D for Spiel {
         }
         // Behind the title lies a town that has grown for two years.
         if nach("--saat").or(nach("--stand")).or(nach("--spur")).or(nach("--bild")).is_none() || args.iter().any(|a| a == "--titel") {
+            let _p = profil::lade("Titelstand lesen");
             let text = FileAccess::get_file_as_string("res://titel.json").to_string();
             match Welt::laden(&text) {
                 Ok(w) => (self.welt, self.schaustadt) = (w, true),
@@ -644,6 +647,7 @@ impl INode3D for Spiel {
         #[cfg(werkzeug)]
         self.live_weiter();
         profil::bild();
+        profil::ladebild(|| self.laderuhe());
         let ganz = profil::teil("Eigenes");
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
@@ -789,6 +793,7 @@ impl INode3D for Spiel {
         self.bildzahl = self.bildzahl.wrapping_add(1);
         zeichenfaden::anlauf(self.zeichenfaden);
         if self.bildzahl == 5 {
+            let _p = profil::lade("Speicher holen");
             formen::speicher_holen();
         }
         #[allow(unused_mut)]
@@ -1039,7 +1044,17 @@ impl INode3D for Spiel {
 }
 impl Spiel {
     /// Builds the whole picture anew, for a new or loaded village.
+    /// Nothing is being built beside the game any more.
+    pub(crate) fn laderuhe(&self) -> bool {
+        self.teile.as_ref().is_none_or(|t| t.natur.ruht() && t.haeuser.ruht(t.natur.wetter().schnee > 0.))
+    }
     fn buehne(&mut self) {
+        fn lade<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
+            let _p = profil::lade(name);
+            tu()
+        }
+        let _p = profil::lade("Bühne");
+        let abbau = profil::lade("Altes abbauen");
         self.fundbuero.heim(&mut self.teile);
         self.teile = None;
         self.bildzahl = 0;
@@ -1049,44 +1064,45 @@ impl Spiel {
             self.base_mut().remove_child(&k);
             k.free();
         }
+        drop(abbau);
         let mut b: Gd<Node3D> = Node3D::new_alloc();
         self.base_mut().add_child(&b);
-        let mut natur = Landschaft::neu(&mut b, &self.welt);
+        let mut natur = lade("Landschaft", || Landschaft::neu(&mut b, &self.welt));
         tafel::schriftgroesse(self.schrift);
-        let mut tafel = Tafel::neu(&mut b, self.post.clone());
+        let mut tafel = lade("Tafel", || Tafel::neu(&mut b, self.post.clone()));
         tafel.vergiss(&self.welt);
         self.gemeldet = self.welt.gemeldet;
         let mut kamera = kamera::Kamera::neu(&mut b);
         kamera.stelle(&self.welt);
-        let mut ton = ton::Ton::neu(&mut b);
+        let mut ton = lade("Ton", || ton::Ton::neu(&mut b));
         ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
         ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
         ton.regeln();
-        let mut wirkung = wirkung::Wirkung::neu(&mut b);
+        let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
         wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
         natur.gluehen(self.schein);
-        let haeuser = haeuser::Haeuser::neu(&mut b);
+        let haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
         self.teile = Some(Teile {
             natur,
             haeuser,
-            leute: leute::Leute::neu(&mut b),
-            tiere: tiere::Tiere::neu(&mut b),
-            requisiten: requisiten::Requisiten::neu(&mut b),
-            hoefe: hof::Hoefe::neu(&mut b),
-            eisloecher: eisloch::Eisloecher::neu(&mut b),
-            geraetschaft: geraetschaft::Geraetschaft::neu(&mut b),
-            gewerke: gewerk::Gewerke::neu(&mut b),
-            aufbau: aufbau::Aufbauten::neu(&mut b),
+            leute: lade("Leute", || leute::Leute::neu(&mut b)),
+            tiere: lade("Tiere", || tiere::Tiere::neu(&mut b)),
+            requisiten: lade("Requisiten", || requisiten::Requisiten::neu(&mut b)),
+            hoefe: lade("Höfe", || hof::Hoefe::neu(&mut b)),
+            eisloecher: lade("Eislöcher", || eisloch::Eisloecher::neu(&mut b)),
+            geraetschaft: lade("Gerätschaft", || geraetschaft::Geraetschaft::neu(&mut b)),
+            gewerke: lade("Gewerke", || gewerk::Gewerke::neu(&mut b)),
+            aufbau: lade("Aufbauten", || aufbau::Aufbauten::neu(&mut b)),
             braende: brand::Braende::neu(),
-            fest: festplatz::Festplatz::neu(&mut b),
-            winter: winterzeichen::Winterzeichen::neu(&mut b),
+            fest: lade("Festplatz", || festplatz::Festplatz::neu(&mut b)),
+            winter: lade("Winterzeichen", || winterzeichen::Winterzeichen::neu(&mut b)),
             wirkung,
-            belagerung: wehr::Belagerung::neu(&mut b),
-            truppe: truppe::Truppe::neu(&mut b),
+            belagerung: lade("Belagerung", || wehr::Belagerung::neu(&mut b)),
+            truppe: lade("Truppe", || truppe::Truppe::neu(&mut b)),
             kamera,
             tafel,
             ton,
-            zeichen: zeichen::Zeichen::neu(&mut b),
+            zeichen: lade("Zeichen", || zeichen::Zeichen::neu(&mut b)),
             schau: schau::Schau::neu(),
             hinweise: Default::default(),
         });
@@ -1245,7 +1261,9 @@ impl Spiel {
     }
     fn laden(&mut self, i: u32) {
         self.warte_auf_sicherung();
+        let p = profil::lade("Stand lesen");
         let gelesen = lies_stand(i);
+        drop(p);
         if gelesen.is_none() {
             if let Some(t) = &mut self.teile {
                 t.tafel.sofort();
@@ -1361,6 +1379,7 @@ impl Spiel {
                     _ => "Wir fegen kurz durch",
                 });
             }
+            profil::lademarke(&format!("KLICK {w:?}"));
             self.gleich = Some((w, 1));
             return self.klick("leaf");
         }
@@ -1597,7 +1616,9 @@ impl Spiel {
                         self.speichern(0);
                     }
                     self.beiseite();
+                    let p = profil::lade("Tal würfeln");
                     let mut welt = Welt::neu(saat);
+                    drop(p);
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // Every valley brings a name of its own; the menu changes it.
                     welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();

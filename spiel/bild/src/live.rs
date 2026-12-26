@@ -142,8 +142,7 @@ impl Spiel {
         l.gelesen = jetzt;
     }
     fn live_ruht(&self) -> bool {
-        let Some(t) = &self.teile else { return true };
-        t.natur.ruht() && t.haeuser.ruht(t.natur.wetter().schnee > 0.)
+        self.laderuhe()
     }
     /// The camera settles without anybody watching.
     fn live_kamera(&mut self) {

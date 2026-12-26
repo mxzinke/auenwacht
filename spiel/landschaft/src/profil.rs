@@ -76,14 +76,68 @@ impl Lauf {
 thread_local!(static LAUF: RefCell<Option<Lauf>> = const { RefCell::new(None) });
 
 /// Measures until it is dropped, if anybody asked.
-pub struct Teil(&'static str, f64);
+pub struct Teil(&'static str, f64, Option<Lade>);
 pub fn teil(name: &'static str) -> Option<Teil> {
-    LAUF.with_borrow(|l| l.is_some()).then(|| Teil(name, faden()))
+    (*LADEZEIT || LAUF.with_borrow(|l| l.is_some())).then(|| Teil(name, faden(), LADEZEIT.then(|| Lade::neu(name, 8.))))
 }
 impl Drop for Teil {
     fn drop(&mut self) {
         let ms = faden() - self.1;
         LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.dazu(self.0, ms)));
+    }
+}
+/// With AUENWACHT_LADEZEIT=1 every long piece of work tells what it took, for werkzeug/ladezeit.
+static LADEZEIT: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("AUENWACHT_LADEZEIT").is_some());
+thread_local!(static TIEFE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+/// One piece of loading: on the wall clock, of this thread, of all threads. Told only from so many milliseconds on.
+pub struct Lade(&'static str, std::time::Instant, [f64; 2], f64);
+impl Lade {
+    fn neu(name: &'static str, ab: f64) -> Self {
+        TIEFE.set(TIEFE.get() + 1);
+        Self(name, std::time::Instant::now(), [uhr(0), uhr(1)], ab)
+    }
+}
+impl Drop for Lade {
+    fn drop(&mut self) {
+        let tief = TIEFE.get() - 1;
+        TIEFE.set(tief);
+        let ms = self.1.elapsed().as_secs_f64() * 1e3;
+        if ms >= self.3 {
+            sage(&format!("{}{}", "  ".repeat(tief), self.0), ms, self.2);
+        }
+    }
+}
+fn sage(was: &str, ms: f64, seit: [f64; 2]) {
+    let jetzt = Time::singleton().get_ticks_msec();
+    godot_print!("LADE {jetzt:>6} {was:<44} Uhr {ms:>7.0}  Faden {:>7.0}  alle {:>7.0}", uhr(0) - seit[0], uhr(1) - seit[1]);
+}
+pub fn lade(name: &'static str) -> Option<Lade> {
+    LADEZEIT.then(|| Lade::neu(name, 1.))
+}
+/// Once a picture: tells those that took long, and when the valley around has come to rest.
+pub fn ladebild(ruht: impl FnOnce() -> bool) {
+    thread_local!(static VOR: std::cell::Cell<Option<(std::time::Instant, [f64; 2], u32, bool)>> = const { std::cell::Cell::new(None) });
+    if !*LADEZEIT {
+        return;
+    }
+    let jetzt = [uhr(0), uhr(1)];
+    let (nr, war) = VOR.get().map_or((0, false), |v| (v.2 + 1, v.3));
+    if let Some((seit, alt, ..)) = VOR.get() {
+        let ms = seit.elapsed().as_secs_f64() * 1e3;
+        if ms > 60. {
+            sage(&format!("Bild {nr}"), ms, alt);
+        }
+    }
+    let ruht = ruht();
+    if ruht != war {
+        sage(&format!("Bild {nr} {}", if ruht { "RUHT" } else { "RUHT NICHT" }), 0., jetzt);
+    }
+    VOR.set(Some((std::time::Instant::now(), jetzt, nr, ruht)));
+}
+/// Marks a moment.
+pub fn lademarke(was: &str) {
+    if *LADEZEIT {
+        sage(was, 0., [uhr(0), uhr(1)]);
     }
 }
 pub fn beginne(name: &str, bilder: usize) {

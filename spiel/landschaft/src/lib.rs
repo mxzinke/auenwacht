@@ -65,18 +65,22 @@ pub struct Landschaft {
 }
 impl Landschaft {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
-        let licht = licht::Licht::neu(eltern, welt);
+        fn lade<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
+            let _p = profil::lade(name);
+            tu()
+        }
+        let licht = lade("Licht", || licht::Licht::neu(eltern, welt));
         let mut gruppe = |name: &str| {
             let mut k = Node3D::new_alloc();
             k.set_name(name);
             eltern.add_child(&k);
             k
         };
-        let mut boden = boden::Boden::neu(&mut gruppe("Boden"), welt);
-        let wald = wald::Wald::neu(&mut gruppe("Wald"), welt);
-        let kraut = kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden);
-        let korn = korn::Korn::neu(eltern, &boden);
-        let beete = beet::Beete::neu(eltern, &boden);
+        let mut boden = lade("Boden", || boden::Boden::neu(&mut gruppe("Boden"), welt));
+        let wald = lade("Wald", || wald::Wald::neu(&mut gruppe("Wald"), welt));
+        let kraut = lade("Kraut", || kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden));
+        let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
+        let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
         Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, korn, beete, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {

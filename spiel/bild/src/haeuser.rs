@@ -988,7 +988,6 @@ impl Haeuser {
         }
     }
     /// Nothing is being built beside the game any more.
-    #[cfg(werkzeug)]
     pub fn ruht(&self, schnee: bool) -> bool {
         self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
