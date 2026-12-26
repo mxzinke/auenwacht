@@ -467,6 +467,7 @@ impl Aufbauten {
             teile.push(m);
         }
         crate::formen::eine_mitte(&mut teile[..2]);
+        crate::schein::dazu(&teile[0], weit);
         let v = |p: [f32; 3]| Vector3::new(p[0], p[1], p[2]);
         let raeder = bau
             .dreht
@@ -603,6 +604,7 @@ impl Aufbauten {
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());
                 }
+                crate::schein::neu(&s.teile[0]);
             }
             for f in &mut s.feuer {
                 if f.is_emitting() != an {
@@ -621,6 +623,9 @@ impl Aufbauten {
 fn zeige_bis(s: &mut Stueck) {
     for t in &mut s.teile {
         t.set_instance_shader_parameter("fortschritt", &s.steht.to_variant());
+    }
+    if s.licht > 0. {
+        crate::schein::neu(&s.teile[0]);
     }
     let n = s.auslage.len() as f32;
     for (i, t) in s.auslage.iter_mut().enumerate() {

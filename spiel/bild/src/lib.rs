@@ -28,11 +28,13 @@ mod leute;
 #[cfg(werkzeug)]
 mod live;
 mod messung;
+mod naht;
 mod platzsuche;
 mod rat;
 mod reif;
 mod requisiten;
 mod schau;
+mod schein;
 mod spur;
 mod spuren;
 mod strecke;
@@ -852,6 +854,7 @@ impl INode3D for Spiel {
             let regen = t.natur.wetter().regen;
             t.eisloecher.zeige(&self.welt);
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+            t.haeuser.schein.zeige();
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
@@ -962,6 +965,9 @@ impl INode3D for Spiel {
                 if let Some(t) = m.bild(cpu as f32, &v) {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
+                    if self.spur.is_some() {
+                        return self.base().get_tree().quit();
+                    }
                     (self.gemessen, self.messung) = (t, None);
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
                 } else if let Some(t) = &mut self.teile {
@@ -3362,6 +3368,11 @@ impl Spiel {
         if let ("fenster", Some(mut f)) = (l[0].as_str(), self.base().get_window()) {
             f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
             return;
+        }
+        // flug: the flight of "Leistung messen" over the village that is there, ends the game with its numbers.
+        if l[0] == "flug" {
+            self.messung = Some(messung::Messung::neu());
+            return self.teile.iter_mut().for_each(|t| t.kamera.flug = 0.);
         }
         // stand sichern|laden|neu N: saves, loads or begins a village, as the menu does.
         if l[0] == "stand" {

@@ -186,6 +186,7 @@ pub struct Rohflaeche {
     art: Stoffart,
     ort: Vec<Vector3>,
     normal: Vec<Vector3>,
+    /// For the glow its plain numbers, see schein.rs.
     tangent: Vec<f32>,
     uv: Vec<Vector2>,
     folge: Vec<Vector2>,
@@ -235,7 +236,7 @@ impl Rohflaeche {
         mesh.surface_set_material(i, match self.art {
             Stoffart::Haus => &stoffe.haus,
             Stoffart::Glas => &stoffe.glas,
-            Stoffart::Schein => &stoffe.schein,
+            Stoffart::Schein => return,
             Stoffart::Schatten => &stoffe.schatten,
         });
     }
@@ -244,6 +245,10 @@ impl Rohflaeche {
 pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
     for f in flaechen {
+        if f.art == Stoffart::Schein {
+            crate::schein::merke(&mut mesh, &f.tangent);
+            continue;
+        }
         mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &f.felder()).lods(&f.stufen()).done();
         f.beziehe(&mut mesh, stoffe);
     }
@@ -270,6 +275,10 @@ impl Einsatz {
             helfer.wait_for_task_completion(a);
             self.auftrag = None;
             flaechen[self.fertig].beziehe(&mut self.mesh, stoffe);
+            self.fertig += 1;
+        }
+        if let Some(f) = flaechen.get(self.fertig).filter(|f| f.art == Stoffart::Schein) {
+            crate::schein::merke(&mut self.mesh, &f.tangent);
             self.fertig += 1;
         }
         let Some(f) = flaechen.get(self.fertig) else { return Some(self.mesh.clone()) };
@@ -361,22 +370,10 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u32>>>) -> Vec<
     aus.extend(schein(netze));
     aus
 }
-// One surface shared by the glowing windows and lanterns of each building.
+// The glow in front of windows and lanterns is drawn for all houses at once, see schein.rs.
 fn schein(netze: &[zimmerei::Netz]) -> Option<Rohflaeche> {
-    let mut f = Rohflaeche::neu(Stoffart::Schein);
-    for s in netze.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(glasflaechen) {
-        let start = f.ort.len() as i32;
-        let x = Vector3::UP.cross(s.aussen);
-        let r = if s.laterne { 0.86 } else { 1.45 };
-        let mitte = s.mitte + s.aussen * 0.14;
-        for (u, v) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
-            f.ort.push(mitte + (x * u + Vector3::UP * v) * r);
-            f.uv.push(Vector2::new(u, v));
-            f.folge.push(Vector2::new(s.folge, f32::from(s.laterne)));
-        }
-        f.index.extend([0, 2, 1, 0, 3, 2].map(|i| i + start));
-    }
-    (!f.index.is_empty()).then_some(f)
+    let flecken: Vec<_> = netze.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(glasflaechen).map(|s| crate::schein::Fleck { mitte: s.mitte, aussen: s.aussen, folge: s.folge, laterne: s.laterne }).collect();
+    (!flecken.is_empty()).then(|| Rohflaeche { tangent: crate::schein::zahlen(&flecken), ..Rohflaeche::neu(Stoffart::Schein) })
 }
 // The silhouette only needs positions and build order, across all materials.
 pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
@@ -401,7 +398,7 @@ pub struct Stoffe {
     schatten: Gd<ShaderMaterial>,
     haus: Gd<ShaderMaterial>,
     glas: Gd<ShaderMaterial>,
-    schein: Gd<ShaderMaterial>,
+    pub schein: Gd<ShaderMaterial>,
 }
 // Putting the layers together takes seconds. The game that stays open does it once.
 #[cfg(werkzeug)]
@@ -437,6 +434,8 @@ impl Stoffe {
         glas.set_shader(&load::<Shader>("res://shader/glas.gdshader"));
         let mut schein = ShaderMaterial::new_gd();
         schein.set_shader(&load::<Shader>("res://shader/schein.gdshader"));
+        // After water and smoke, which would paint over it: it leaves no depth behind.
+        schein.set_render_priority(1);
         let mut shader = Shader::new_gd();
         shader.set_code(
             "shader_type spatial;
