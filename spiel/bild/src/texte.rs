@@ -872,6 +872,16 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 _ => schlecht("gesicht", &kopf, format!("Kein Lohn. {n} geht, das Dach bleibt kahl")),
             }
         }
+        Was::Vieh(n, 4) => gut("gesicht", "kalb", format!("{} verkauft. +{} Taler", if *n == 1 { "Ein Kalb".into() } else { format!("{n} Kälber") }, *n as i32 * regeln::bulle::KALB)),
+        Was::Vieh(i, was) => {
+            let n = regeln::bulle::NAMEN[*i as usize % regeln::bulle::NAMEN.len()];
+            match was {
+                0 => gut("gesicht", "bulle", format!("{n} ist da. Das Gras gehört jetzt ihm")),
+                1 => schlecht("gesicht", "bulle", format!("{n} geht spazieren")),
+                2 => gut("gesicht", "bulle", format!("{n} ist wieder da. Er bereut nichts")),
+                _ => gut("gesicht", "kalb", format!("Ein Kalb! Ganz der Vater, sagt {n}")),
+            }
+        }
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} hat gut geschlafen. +{t} Taler")),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
         Was::Auszug(n) => gut("knopf", "karte", format!("Drei mit Fähnlein ziehen los und stecken {n} ab")),
@@ -1113,6 +1123,14 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             return t;
         }
     }
+    if let Some(b) = welt.vieh.bulle.as_ref().filter(|b| b.faenger.contains(&m.id)) {
+        let n = regeln::bulle::NAMEN[b.name as usize % regeln::bulle::NAMEN.len()];
+        return if welt.am_strick(m.id) {
+            aus(&["Ich führe. Er geht nur zufällig in dieselbe Richtung.", "Nicht umdrehen. Er merkt, wenn man Angst hat.", "Brav. Ganz brav. Das gilt für uns beide."])
+        } else {
+            aus(&["Ganz ruhig, {}. Ganz ruhig. Ich meine mich.", "Er schaut den Strick an, als hätte ich ihn beleidigt.", "{}! Daheim gibt es Heu! Er weiß es. Es ist ihm egal."]).replace("{}", n)
+        };
+    }
     // Whoever is only passing through has no job here and no plans for tomorrow.
     if m.rolle == regeln::leute::Rolle::Fremder {
         return aus(match m.name.as_str() {
@@ -1123,6 +1141,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.ends_with("Schnörkel") => &["Ein Dach ohne Drachen ist nur ein Deckel.", "Gerade Balken? Wo bleibt denn da die Kunst.", "Schneller, Leute! Der Drache wird nicht jünger.", "Die Drachen schauen zur Straße. Dann überlegen es sich die Schwiegermütter."],
             n if n.ends_with("Herzele") => &["Da oben fehlt ein Herz. Da auch.", "Ich hab einmal ein Dach ohne Herz gebaut. Es war traurig.", "Wer mault, bekommt zwei Herzen über die Tür.", "Hübsch! Nochmal, aber hübscher."],
             n if n.ends_with("Windschief") => &["Das Lot lügt. Mein Auge nicht.", "Es steht. Also ist es gerade.", "Meine Türme fallen nie um. Sie lehnen sich nur an die Luft.", "Drei Finger nach links. Vom anderen Links."],
+            n if n.ends_with("Zupf") => &["Lammfromm, der Kerl. Das hab ich auch dem Letzten gesagt.", "Nicht in die Augen schauen. Und nicht in die Hosentasche, da ist sein Apfel.", "Er beißt nicht. Er lehnt sich nur an.", "Umtausch? Er kennt den Weg nicht zurück. Ich schon."],
             n if n.starts_with("Muhme") => &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."],
             n if n.starts_with("Bruder") => &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Es hat aufgehört zu schneien, als wir kamen. Oder gerade eben."],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],

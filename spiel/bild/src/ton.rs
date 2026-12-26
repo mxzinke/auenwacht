@@ -188,6 +188,9 @@ impl Ton {
         for m in welt.leute.iter().filter(|m| m.fuhre == regeln::leute::Fuhre::Ochse && m.tempo > 0. && regeln::abstand(m.ort, mitte) < 30.) {
             quellen.push(("hoof", m.ort, 0.3));
         }
+        for g in welt.vieh.bulle.iter().map(|b| &b.gang).chain(welt.vieh.kaelber.iter().map(|k| &k.gang)).filter(|g| regeln::abstand(g.ort, mitte) < 42.) {
+            quellen.push((if g.tempo > 0. { "hoof" } else { "cow" }, g.ort, 0.3));
+        }
         if quellen.is_empty() {
             return;
         }

@@ -137,6 +137,8 @@ pub enum Was {
     Zeche(String, i32),
     /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
     Meister(u8, u8),
+    /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
+    Vieh(u8, u8),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -303,6 +305,8 @@ pub struct Welt {
     pub herberge: crate::gasthaus::Herberge,
     #[serde(default)]
     pub baumeister: crate::meister::Baumeister,
+    #[serde(default)]
+    pub vieh: crate::bulle::Vieh,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
@@ -766,6 +770,7 @@ impl Welt {
             baenke: None,
             herberge: Default::default(),
             baumeister: Default::default(),
+            vieh: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -1422,6 +1427,7 @@ impl Welt {
         }
         self.zuege_ziehen(SCHRITT);
         self.kirche_schritt(SCHRITT);
+        self.vieh_schritt();
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
@@ -1519,6 +1525,7 @@ impl Welt {
         self.kirche_stunde(h);
         self.gasthaus_stunde(h);
         self.meister_stunde(h);
+        self.vieh_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

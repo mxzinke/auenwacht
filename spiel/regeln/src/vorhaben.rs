@@ -25,6 +25,8 @@ pub enum Vorhaben {
     Bau(Art),
     /// A feast with players from outside. Can be had again and again.
     Kirchweih,
+    /// For the pasture, see bulle.rs.
+    Zuchtbulle,
 }
 impl Art {
     /// In the order in which they come to somebody's mind.
@@ -65,6 +67,9 @@ impl Welt {
         if self.rang >= Rang::Stadt && !da(Stadtkirche) {
             v.push(Vorhaben::Bau(Stadtkirche));
         }
+        if v.len() < 2 && self.bulle_geht() {
+            v.push(Vorhaben::Zuchtbulle);
+        }
         if v.len() < 2 && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
             v.push(Vorhaben::Kirchweih);
         }
@@ -73,6 +78,7 @@ impl Welt {
     pub fn vorhaben_preis(&self, v: Vorhaben) -> i32 {
         match v {
             Vorhaben::Bau(a) => a.taler(),
+            Vorhaben::Zuchtbulle => crate::bulle::PREIS,
             // The more people, the more players, and the more that gets broken.
             Vorhaben::Kirchweih => 40 + self.einwohner() as i32,
         }

@@ -12,6 +12,8 @@ use regeln::leute::{Fuhre, Rolle, Wer};
 use regeln::{Art, Ort, Welt, abstand};
 use std::collections::HashMap;
 
+mod vieh;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Sorte {
     Huhn,
@@ -359,6 +361,10 @@ pub struct Tiere {
     heimkehr: Option<(Ort, f32)>,
     /// Those in a story, by their number there. The rules lead them.
     gaeste: HashMap<u32, Tier>,
+    /// The bull and the calves, their meshes, and who has him on the rope.
+    rinder: HashMap<u32, Tier>,
+    kaelber: HashMap<String, Gd<ArrayMesh>>,
+    am_strick: Option<u32>,
     los: u64,
     gezaehlt: usize,
     takt: f32,
@@ -507,7 +513,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { gaeste: HashMap::new(), heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { gaeste: HashMap::new(), rinder: HashMap::new(), kaelber: HashMap::new(), am_strick: None, heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -666,12 +672,13 @@ impl Tiere {
         }
         let nacht = welt.nacht();
         let regen = welt.regnet();
-        let leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
+        let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()
             .filter(|m| m.drin.is_none() && m.tot.is_none())
             .map(|m| (m.ort, m.tempo, m.wer, m.haushalt, matches!(m.rolle, Rolle::Raeuber(_) | Rolle::Haendler(_))))
             .collect();
+        Self::vieh_leute(welt, &mut leute);
         let zeit = dt * tempo;
         let mut herde = std::mem::take(&mut self.herde);
         // Where the flock stands or is heading: wool needs room.
@@ -757,6 +764,7 @@ impl Tiere {
         }
         self.herde = herde;
         self.gespanne(welt, feld, tempo, dt);
+        self.vieh(welt, feld, tempo, dt);
     }
     fn mahlzeit(&mut self, t: &mut Tier, welt: &Welt, dt: f32) -> bool {
         if t.hunger.platz.is_none() {

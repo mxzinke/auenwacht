@@ -77,6 +77,7 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
         },
         V::Bau(art) if !baut => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
         V::Bau(_) => None,
+        V::Zuchtbulle => (w.taler >= bulle::PREIS + rest + 60).then_some(Befehl::Zuchtbulle),
         // Dancing comes after building.
         V::Kirchweih => (w.taler >= w.vorhaben_preis(v) + rest + 60).then_some(Befehl::Kirchweih),
     })

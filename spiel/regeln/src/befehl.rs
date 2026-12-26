@@ -52,6 +52,8 @@ pub enum Befehl {
     Kirchweih,
     /// The travelling master, for the biggest site.
     Baumeister,
+    /// A breeding bull for the pasture.
+    Zuchtbulle,
     /// The answer to the master of the church, and his thalers.
     Kirche(crate::kirche::Wahl),
     Kaufe {
@@ -274,6 +276,12 @@ impl Welt {
             Befehl::Kirchweih => {
                 let teuer = self.vorhaben_preis(crate::vorhaben::Vorhaben::Kirchweih) > self.taler;
                 if !self.kirchweih() {
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
+                }
+            }
+            Befehl::Zuchtbulle => {
+                let teuer = self.taler < crate::bulle::PREIS;
+                if !self.bulle_kaufen() {
                     return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
                 }
             }

@@ -1,6 +1,7 @@
 //! The lord's projects in a grown town, for pictures: cargo run --release --example vorhaben -- STAND FOLDER
 //! The guest house stands, and the evening, the night and the morning of the fullest day are written down.
 //! With 0, 1 or 2 as third word that travelling master comes for the market cross: on the road, at work, on the roof, leaving.
+//! With "bulle" the breeding bull: on the rope, on the grass, on his walk, caught, his calves and how one is sold.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -21,6 +22,9 @@ fn main() {
     let b = w.gasthaus().unwrap().clone();
     if let Some(wer) = wer {
         return meister(w, s, wer, &a[2]);
+    }
+    if a.get(3).is_some_and(|x| x == "bulle") {
+        return bulle(w, s, &a[2]);
     }
     println!("Ring zu {}, drinnen {}", w.ring.zu, w.drinnen(b.ort));
     println!("Gästehaus {} bei {:.0?} Blick {:.2}", b.id, b.ort, b.dreh);
@@ -99,4 +103,67 @@ fn meister(mut w: Welt, mut s: spieler::Suche, wer: u8, ordner: &str) {
         }
         vorher = phase;
     }
+}
+/// The bull from the road to his first sold calf.
+fn bulle(mut w: Welt, mut s: spieler::Suche, ordner: &str) {
+    use bulle::Lage;
+    if !w.hat(Art::Marktkreuz) {
+        let (ort, dreh) = w.vorhabenplaetze(Art::Marktkreuz)[0];
+        w.stelle_hin(Art::Marktkreuz, ort, dreh);
+    }
+    if !w.bauten.iter().any(|b| b.art == Art::Weide && w.karte_frei(b.ort)) {
+        // The towns of the bot are full. One field too many becomes grass, and the map learns of it by reading it all again.
+        let ort = w.bauten.iter().filter(|b| b.art == Art::Acker && b.fertig() && w.karte_frei(b.ort)).map(|b| b.id).last().unwrap();
+        let b = w.bauten.iter_mut().find(|b| b.id == ort).unwrap();
+        (b.art, b.wuchs, b.reif) = (Art::Weide, 0.5, 0);
+        w.leute.iter_mut().filter(|m| m.arbeit == Some(ort)).for_each(|m| m.arbeit = None);
+        w = Welt::laden(&w.speichern()).unwrap();
+    }
+    let mut da: Vec<String> = vec![];
+    let ende = w.tag() + 16;
+    while w.tag() < ende {
+        w.schritt();
+        w.taler = w.taler.max(200);
+        if w.vieh.bulle.is_none() && (w.zeit * 10.).round() as u64 % 10800 == 4500 {
+            println!("Tag {} noch keiner: {:?}, Hirten {}", w.tag(), w.vorhaben(), w.bauten.iter().filter(|b| b.art == Art::Weide).map(|b| w.haende(b.id)).sum::<usize>());
+        }
+        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.vorhaben().contains(&vorhaben::Vorhaben::Zuchtbulle) {
+                std::fs::write(format!("{ordner}/bulle-angebot.json"), w.speichern()).unwrap();
+                w.befehl(Befehl::Zuchtbulle).unwrap();
+            }
+            spieler::regiere(&mut w, &mut s);
+        }
+        let Some(b) = &w.vieh.bulle else { continue };
+        let mitte = w.bau(b.weide).map_or([0.; 2], |x| x.ort);
+        let weit = abstand(b.gang.ort, mitte);
+        let kalb = w.vieh.kaelber.first();
+        let mut jetzt = vec![];
+        match b.lage {
+            Lage::Strick(_) if b.ausfluege == 0 && weit < 22. => jetzt.push("kommt"),
+            Lage::Strick(_) if b.ausfluege > 0 => jetzt.push("geholt"),
+            Lage::Weide if kalb.is_none() => jetzt.push("weide"),
+            Lage::Los => {
+                jetzt.push("los");
+                if weit > 15. && b.gang.tempo == 0. && !b.faenger.is_empty() {
+                    jetzt.push("schaut");
+                }
+            }
+            _ => {}
+        }
+        if let Some(k) = kalb {
+            jetzt.push(if k.folgt.is_some() { "verkauft" } else { "kalb" });
+            if w.vieh.kaelber.iter().filter(|k| abstand(k.gang.ort, mitte) < 6.).count() >= 2 && b.lage == Lage::Weide {
+                jetzt.push("zwei");
+            }
+        }
+        for n in jetzt {
+            if !da.iter().any(|d| d == n) {
+                da.push(n.into());
+                std::fs::write(format!("{ordner}/bulle-{n}.json"), w.speichern()).unwrap();
+                println!("{n}: Tag {} {:.1} Uhr, {:?} bei {:.0?}, Weide {} bei {mitte:.0?}, {} Kälber, Fänger {:?}", w.tag(), w.stunde(), b.lage, b.gang.ort, b.weide, w.vieh.kaelber.len(), b.faenger);
+            }
+        }
+    }
+    println!("{} Ausflüge, {} Taler", w.vieh.bulle.as_ref().map_or(0, |b| b.ausfluege), w.vieh.verdient);
 }

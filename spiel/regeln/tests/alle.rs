@@ -36,6 +36,7 @@ mod werkplaetze;
 mod winter;
 mod wochenmarkt;
 mod zahltag;
+mod zuchtbulle;
 
 /// A file nobody names here would never be tried.
 #[test]

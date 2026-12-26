@@ -1813,6 +1813,7 @@ impl Tafel {
                 }
                 welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
                 (welt.vorhaben().len(), welt.rang as u8, welt.meister_angebot(), welt.baumeister.da.as_ref().map(|g| (g.wer, g.bau, g.phase as u8))).hash(h);
+                b.art.eq(&Art::Weide).then(|| (welt.vieh.bulle.as_ref().map(|x| (x.weide, x.lage == regeln::bulle::Lage::Los, (x.unruhe * 24.) as i32)), welt.vieh.kaelber.len(), welt.vieh.verdient, welt.haende(id))).hash(h);
                 b.art.eq(&Art::Gaestehaus).then(|| (welt.herberge.naechte, welt.herberge.zimmer.iter().map(|z| (z.mensch, z.satt)).collect::<Vec<_>>())).hash(h);
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
@@ -2812,6 +2813,9 @@ impl Werk {
             }
             t.add_child(&z);
         }
+        if let Some(z) = self.bullenzeile(welt, id) {
+            t.add_child(&z);
+        }
         if b.lager.summe() > 0 && b.art != Art::Wachturm {
             t.add_child(&self.lagerreihe(&b.lager, 5));
         }
@@ -3061,6 +3065,7 @@ impl Werk {
             (Rolle::Dorf, None) => "Baut und trägt",
             (Rolle::Haendler(h), _) => if welt.haendler.iter().any(|x| x.id == h && x.gast == regeln::markt::Gast::Tuchhaendlerin) { "Händlerin" } else { "Händler" },
             (Rolle::Raeuber(b), _) => if welt.banden.iter().any(|x| x.id == b && x.dieb) { "Beruflich unterwegs" } else { "Räuber" },
+            (Rolle::Fremder, _) if m.gesicht == regeln::bulle::KOPF => "Viehhändler",
             (Rolle::Fremder, _) if welt.ist_meister(m.id) => if m.wer == regeln::leute::Wer::Frau { "Baumeisterin" } else { "Baumeister" },
             (Rolle::Fremder, _) => "Nicht von hier",
         };
@@ -3343,6 +3348,14 @@ impl Werk {
                     }
                     (self.knopf(bild("knopf", "fest"), 58., false, kurz, tu), alle)
                 }
+                V::Zuchtbulle => {
+                    let kurz = "Zuchtbulle: steht auf der Weide, Launen inklusive. Ein Hirte hält ihn bei Laune.";
+                    let tu = if reich { Wunsch::Tu(Befehl::Zuchtbulle) } else { Wunsch::Sag(format!("Viehhändler Zupf will {preis} Taler. Da sind {}.", welt.taler)) };
+                    (
+                        self.medaillon(bild("gesicht", "bulle"), 58., false, kurz, tu),
+                        &[("gesicht", "kalb", "Die Kühe der Bauernhöfe kalben. Am Markttag kauft ein Händler die großen Kälber."), ("ware", "taler", "20 Taler für jedes Kalb"), ("ware", "wolle", "Sein Mist macht das Gras fett: zwei Bündel Wolle mehr im Jahr")],
+                    )
+                }
             };
             if !reich {
                 self.matt(&mut b);
@@ -3360,6 +3373,29 @@ impl Werk {
             }
             t.add_child(&self.streifen(&z, false));
         }
+    }
+    /// The bull of this pasture: his mood, his calves and what they have brought.
+    fn bullenzeile(&self, welt: &Welt, id: u32) -> Option<Gd<PanelContainer>> {
+        use regeln::bulle::{Lage, NAMEN, REIF};
+        let b = welt.vieh.bulle.as_ref().filter(|b| b.weide == id)?;
+        let mut z = self.zeile(9);
+        let name = NAMEN[b.name as usize % NAMEN.len()];
+        let [x, y] = b.gang.ort;
+        z.add_child(&self.medaillon(bild("gesicht", "bulle"), 56., false, &format!("{name}. Antippen: hinschauen"), Wunsch::Zeig([x, y])));
+        let allein = welt.haende(id) == 0;
+        let los = b.lage == Lage::Los;
+        let sagt = if los { "Unterwegs. Er kommt wieder, wenn er alles gesehen hat." } else if allein { "Ohne Hirten wird ihm fünfmal so schnell langweilig" } else { "Seine Laune. Leer heißt: Er geht spazieren." };
+        let laune = if los { 0. } else { 1. - b.unruhe.clamp(0., 1.) };
+        z.add_child(&self.messer(laune.max(0.03), 96., 13., if laune < 0.3 { Color::from_rgb(1.7, 0.45, 0.4) } else { Color::from_rgb(1.2, 1., 0.5) }, sagt));
+        if allein {
+            z.add_child(&self.bild(bild("lage", "keinehand"), 30., sagt));
+        }
+        let gross = welt.vieh.kaelber.iter().filter(|k| welt.tag() >= k.tag + REIF).count();
+        z.add_child(&self.bild(bild("gesicht", "kalb"), 40., "Kälber, höchstens drei. Jeder Bauernhof hat Kühe für ihn."));
+        z.add_child(&self.zahl(&format!("{}/3", welt.vieh.kaelber.len()), 19, false, &format!("Groß genug für den Händler: {gross}")));
+        z.add_child(&self.bild(bild("ware", "taler"), 26., "Für Kälber bekommen"));
+        z.add_child(&self.zahl(&format!("+{}", welt.vieh.verdient), 19, false, "Für Kälber bekommen"));
+        Some(self.streifen(&z, los))
     }
     /// The travelling master: what he costs and does, or that he is here. With `bau` only if it is about this site,
     /// without `kopf` where his face is already to be seen.
@@ -4689,6 +4725,7 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
             return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
         }
         (Rolle::Fremder, _) if regeln::meister::kopf(m.gesicht).is_some() => {}
+        (Rolle::Fremder, _) if m.gesicht == regeln::bulle::KOPF => {}
         (Rolle::Fremder, _) if m.gesicht == regeln::kirche::MEISTERKOPF => return bild("gesicht", "mann3"),
         // An aunt looks like everybody's aunt.
         (Rolle::Fremder, _) if m.gesicht >= regeln::beistand::MUHME => return bild("gesicht", "frau3_2"),

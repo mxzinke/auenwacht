@@ -609,8 +609,9 @@ impl Welt {
             }
         }
         if j == 0 && self.tag() % 4 == 0 {
+            let bulle = self.vieh.bulle.as_ref().map(|b| b.weide);
             for b in self.bauten.iter_mut().filter(|b| b.art == Weide) {
-                b.reif = 5;
+                b.reif = if bulle == Some(b.id) { crate::bulle::WOLLE } else { 5 };
             }
         }
     }

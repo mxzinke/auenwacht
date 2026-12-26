@@ -1652,6 +1652,7 @@ impl Spiel {
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
                 Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
+                Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
                 Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),

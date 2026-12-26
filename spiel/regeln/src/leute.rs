@@ -174,6 +174,8 @@ pub enum Wirkung {
     Abendbrot,
     /// The travelling master: puts his cart down and so on, see `meister_wirkt`; at work on a roof.
     Meister(u8),
+    /// The bull and the rope, see `vieh_wirkt`.
+    Vieh(u8),
     Schmuck(u32),
     Zeche,
     Mittag,
@@ -1522,6 +1524,7 @@ impl Welt {
             Wirkung::Abendbrot => self.abendbrot(m),
             Wirkung::Zeche => self.bezahlen(m),
             Wirkung::Meister(was) => self.meister_wirkt(m, was),
+            Wirkung::Vieh(was) => self.vieh_wirkt(m, was),
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),
@@ -1703,7 +1706,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
+        if self.stand_ab(m, &mut p) || self.fang_plan(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();

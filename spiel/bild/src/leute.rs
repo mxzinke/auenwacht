@@ -961,6 +961,7 @@ impl Leute {
                     61..=67 => "pilger",
                     68..=74 => "gauner",
                     regeln::kirche::MEISTERKOPF => "zimmermann",
+                    regeln::bulle::KOPF => "fuhrmann",
                     k if regeln::meister::kopf(k).is_some() => "zimmermann",
                     regeln::beistand::MUHME.. => "",
                     _ => "bote",
@@ -1205,7 +1206,7 @@ impl Leute {
             let tritt = im_rad(m, welt);
             f.stockt = if tritt.is_some_and(|t| t > 0.) { 0. } else if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
             let halt = f.stockt > 0.12 || tritt == Some(0.);
-            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1.);
+            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., welt.am_strick(m.id));
             if haelt == "kohle" && beladen.is_some() {
                 haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
             }
@@ -1361,10 +1362,11 @@ impl Leute {
                         }
                     }
                 }
-                if f.clip.ends_with("_fuehren") {
-                    f.ding.remove_from_group(&format!("strick_{}", m.id));
+                let strick = format!("strick_{}", m.id);
+                if f.ding.is_in_group(&strick) {
+                    f.ding.remove_from_group(&strick);
                 }
-                if clip.ends_with("_fuehren") {
+                if clip.ends_with("_fuehren") || welt.am_strick(m.id) {
                     f.ding.add_to_group(&format!("strick_{}", m.id));
                 }
                 // Lips move only while there is something to say.
@@ -2398,7 +2400,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool, fuehrt: bool) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
@@ -2433,6 +2435,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         // Standing, both hands stay on the shafts: the first picture of the clip, held.
         Stehen | Heben | Ablegen if m.fuhre == Fuhre::Karre && !m.schlaf => "kippen",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
+        Gehen | Rennen if fuehrt => "fuehren",
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",

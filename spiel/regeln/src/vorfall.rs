@@ -1233,6 +1233,9 @@ impl Welt {
         if self.herrengast_plan(m, &mut p) {
             return p;
         }
+        if let Some(p) = self.viehhaendler_plan(m) {
+            return p;
+        }
         if let Some(p) = self.baumeister_plan(m) {
             return p;
         }
