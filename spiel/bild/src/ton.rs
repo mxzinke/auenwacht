@@ -408,6 +408,10 @@ impl Ton {
                 "baum" => ("thud", 1.),
                 "ramme" => ("thud", 1.3),
                 "torstoss" => ("creak", 0.9),
+                "torbruch" => {
+                    self.bei("creak", s.ort, 1.4);
+                    ("thud", 1.6)
+                }
                 "eimer" => ("splash", 0.3),
                 "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Malt das Bild, das beim Start steht, bis die Stadt hinter dem Titel fertig ist:  titelbild
+# Nach jeder Änderung am Aussehen der Titelstadt neu rufen und godot/bilder/titel.webp mit einchecken, sonst springt das Bild beim Überblenden.
+hier=$(cd "$(dirname "$0")" && pwd); cd "$hier/.." || exit 1
+G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+# Der Blick aus TITELBLICK in bild/src/lib.rs, 0,52 im Bogenmaß sind 29,79 Grad.
+printf '%s\n' "tempo 0" "blick -4 0 29.79 60 0.3" "ohne" "warte ${BILDER:-60}" "bild $T/titel.png" "ende" > "$T/spur"
+[ -e ../.local/gpu/node.so ] && export LD_PRELOAD=$PWD/../.local/gpu/node.so
+export MESA_VK_WSI_DEBUG=sw
+"$hier/dran" spiel xvfb-run -a -s "-screen 0 2560x1440x24" "$G" --path godot --audio-driver Dummy --disable-vsync --resolution 2560x1440 -- --stand "$PWD/godot/titel.json" --spur "$T/spur" > "$T/aus" 2>&1
+[ -s "$T/titel.png" ] || { tail -20 "$T/aus"; exit 1; }
+ffmpeg -loglevel error -y -i "$T/titel.png" -c:v libwebp -quality 88 -compression_level 6 godot/bilder/titel.webp && ls -l godot/bilder/titel.webp
+# Dasselbe für die ersten Augenblicke, bevor das Spiel läuft: Godot nimmt dort nur PNG.
+ffmpeg -loglevel error -y -i godot/bilder/titel.webp -vf "scale=1920:1080:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a" -update 1 -frames:v 1 godot/bilder/anfang.png && ls -l godot/bilder/anfang.png
