@@ -256,11 +256,13 @@ impl Boden {
             for x in i..=i + KACHEL {
                 let (u, v) = (x as f32 - 128., z as f32 - 128.);
                 let h = land.hoehe[z * (N + 1) + x];
-                let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
+                let y = |u: f32, v: f32| sohle([u, v], land.y([u, v]));
+                let n = Vector3::new(y(u - 1., v) - y(u + 1., v), 2., y(u, v - 1.) - y(u, v + 1.)).normalized();
                 let uv = Vector2::new(u, v);
                 let bach = if fliesst { self.nass(x, z) } else { 0. };
-                let a = boden.punkt(Vector3::new(u, h, v), n, Color::from_rgb(bach, 0., 0.), uv);
-                wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, stroemung(land, [u, v], h), Vector2::new(h, 0.));
+                let grund = sohle([u, v], h);
+                let a = boden.punkt(Vector3::new(u, grund, v), n, Color::from_rgb(bach, 0., 0.), uv);
+                wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, stroemung(land, [u, v], h), Vector2::new(h, grund));
                 if x > i && z > j {
                     let oben = a - (KACHEL + 1) as i32;
                     boden.viereck(oben - 1, oben, a, a - 1);
@@ -598,6 +600,19 @@ impl Boden {
         std::thread::spawn(move || hin.send(grundriss(schatten.to_vec(), &daten, &liste, &stege)));
     }
 }
+/// The bed of the lake as one sees it: a shelf of gravel that is broad here and narrow there, and only then the deep.
+/// The rules know nothing of it, for them the water is as deep as it always was.
+pub fn sohle(p: [f32; 2], h: f32) -> f32 {
+    if h >= 0. {
+        return h;
+    }
+    let stufe = |a: f32, b: f32, x: f32| {
+        let t = ((x - a) / (b - a)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let flach = 0.75 - 0.53 * stufe(0.35, 0.62, rauschen(p[0] / 9., p[1] / 9., 8101));
+    h * (flach + (1. - flach) * stufe(0.35, 2., -h))
+}
 /// Water runs over the ground somewhere, not only in lakes.
 pub fn hat_bach(land: &Land) -> bool {
     land.wesen.baeche || !land.wesen.furten.is_empty()
@@ -783,7 +798,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
                     let wald = wildnis(p.x + land.wesen.ferne, p.z) * (d / 5.).min(1.) * ((fluss - 6.) / 9.).clamp(0., 1.);
                     if !land.wesen.fluss.is_empty() {
                         let farbe = stroemung(land, [p.x, p.z], hier);
-                        let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, 0.));
+                        let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, sohle([p.x, p.z], hier)));
                         tiefen[j % 2][i as usize] = hier;
                         let i = i as usize;
                         if j > 0 && i > 0 && tiefen.iter().any(|t| t[i] <= 0. || t[i - 1] <= 0.) {
@@ -791,7 +806,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
                             nass = true;
                         }
                     }
-                    let a = n.punkt(Vector3::new(p.x, h(0., 0.), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
+                    let a = n.punkt(Vector3::new(p.x, sohle([p.x, p.z], hier), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
                     if j > 0 && i > 0 {
                         n.viereck(a - 1, a, a - 33, a - 34);
                     }
