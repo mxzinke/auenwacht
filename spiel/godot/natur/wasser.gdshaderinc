@@ -204,7 +204,8 @@ void fragment() {
 #endif
     // Sparkle: sharp on the fine waves, wide under a low sun.
     // Lace, not paint: thin where the hem runs out, and grey at night.
-    schaum*=.42+.30*smoothstep(.45,.75,spitze);
+    // On a tarn hardly a wave runs.
+    schaum*=(.42+.30*smoothstep(.45,.75,spitze))*(1.-.7*talton.a);
     float durch=1.-spiegelt;
 #ifdef EIS
     durch*=1.-eis.decke;

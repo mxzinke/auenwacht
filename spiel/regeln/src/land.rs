@@ -539,6 +539,13 @@ impl Land {
                 h + 1.3 * rauschen(x / 11., y / 11., 7701) + 0.4 * rauschen(x / 4., y / 4., 7702) + 6. * (1. - stufe(20., if self.wesen.einfahrt.is_some() { 58. } else { 46. }, abstand([x, y], [BURG[0], BURG[1] + 22.])))
             })
             .collect();
+        // Round the outcrops, not over them.
+        if self.wesen.einfahrt.is_some() {
+            for (i, h) in hoehe.iter_mut().enumerate() {
+                let p = Land::ort(i);
+                *h += 6. * self.wesen.klippen.iter().map(|k| 1. - stufe(9., 21., abstand(*k, p))).fold(0., f32::max);
+            }
+        }
         let mut nah = vec![false; N * N];
         let mut alle: Vec<Vec<usize>> = vec![];
         for _ in 0..if self.wesen.einfahrt.is_some() { 3 } else { 4 } {

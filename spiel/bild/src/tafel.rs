@@ -5143,6 +5143,13 @@ fn fernes_tal(saat: u64) -> Option<FernesTal> {
 fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     let n = regeln::land::N;
     let mut d = vec![[0u8; 3]; n * n];
+    use regeln::tal::Talart::*;
+    let (wiese, wasser) = match l.talart() {
+        Moor => ([160., 149., 92.], [98., 122., 126.]),
+        Steingrund => ([152., 168., 112.], [92., 140., 156.]),
+        Weiherfeld => ([180., 182., 108.], [92., 140., 156.]),
+        _ => ([166., 178., 110.], [92., 140., 156.]),
+    };
     for (i, p) in d.iter_mut().enumerate() {
         let o = regeln::Land::ort(i);
         let (y, r) = (l.y(o), l.y([o[0] + 1.5, o[1] + 1.5]));
@@ -5150,7 +5157,7 @@ fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
         let c = if l.furt(o) {
             [196., 182., 140.]
         } else if y < 0. || l.im_bach(o) {
-            [92., 140., 156.]
+            wasser
         } else if l.fels[i] {
             [158., 150., 138.]
         } else if l.belag[i] == 2 {
@@ -5158,10 +5165,10 @@ fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
         } else if l.belag[i] > 0 || l.pfad[i] > 0.4 {
             [205., 172., 120.]
         } else {
-            [166., 178., 110.]
+            wiese
         };
         let g = l.gebiet(o);
-        let rand = [[1., 0.], [0., 1.]].iter().any(|d| l.gebiet([o[0] + d[0], o[1] + d[1]]) != g);
+        let rand = y >= 0. && [[1., 0.], [0., 1.]].iter().any(|d| l.gebiet([o[0] + d[0], o[1] + d[1]]) != g);
         let f = if rand {
             0.55
         } else if l.gebiete[g].eigen {

@@ -253,6 +253,8 @@ struct See {
     streck: f32,
     dreh: f32,
     wellen: [f32; 3],
+    /// How much each of the waves counts: one lake is an egg, the next one a kidney, the third all bays.
+    buchten: [f32; 3],
 }
 impl See {
     fn ufer(&self, p: Ort) -> f32 {
@@ -260,8 +262,9 @@ impl See {
         let d = [p[0] - self.mitte[0], p[1] - self.mitte[1]];
         let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
         let w = q[1].atan2(q[0]);
-        let [a, b, e] = self.wellen;
-        q[0].hypot(q[1] * self.streck) - self.r * (1. + 0.13 * (2. * w + a).sin() + 0.12 * (3. * w + b).sin() + 0.07 * (5. * w + e).sin())
+        let ([a, b, e], [x, y, v]) = (self.wellen, self.buchten);
+        let zipfel = 0.5 * self.r.min(16.) * (rauschen(p[0] / 11. + a * 9., p[1] / 11., 6007) - 0.5) * stufe(0.3, 0.8, q[0].hypot(q[1]) / self.r);
+        q[0].hypot(q[1] * self.streck) - self.r * (1. + x * (w + a).sin() + y * (2. * w + b).sin() + v * (3. * w + e).sin()) + zipfel
     }
 }
 /// A ridge of rock from one end to the other, and how high it stands out.
@@ -354,7 +357,7 @@ impl Riss {
         // Water lies anywhere but behind the castle.
         let wasser = z.zwischen(-1.95, 1.95);
         let (mut seen, mut fluss, mut furten, mut weiten) = (vec![], vec![], vec![], vec![]);
-        let see = |z: &mut Zufall, mitte: Ort, r: f32| See { mitte, r, streck: z.zwischen(1., 1.45), dreh: z.zwischen(0., PI), wellen: [0.; 3].map(|_| z.zwischen(0., TAU)) };
+        let see = |z: &mut Zufall, mitte: Ort, r: f32| See { mitte, r, streck: z.zwischen(1., 1.7), dreh: z.zwischen(0., PI), wellen: [0.; 3].map(|_| z.zwischen(0., TAU)), buchten: [z.zwischen(0., 0.12), z.zwischen(0., 0.16), z.zwischen(0., 0.1)] };
         // Out in this direction, so far that it leaves the houses and the castle hill alone.
         let hin = |w: f32, r: f32, luft: f32| {
             (0..80).map(|k| 20. + r + k as f32).map(|l| [dorf[0] + l * w.sin(), dorf[1] + l * w.cos()]).find(|&o| abstand(o, dorf) > r * 1.2 + luft && abstand(o, BURG) > r * 1.2 + 24.).unwrap_or([80., 40.])
@@ -390,11 +393,16 @@ impl Riss {
                 let r = z.zwischen(12., 17.);
                 let o = hin(wasser, r, z.zwischen(20., 26.));
                 seen.push(see(z, o, r));
-                let n = 17 + z.unter(8);
-                for _ in 0..220 {
-                    let r = z.zwischen(3.8, 10.);
-                    let o = richtung(z.zwischen(0., TAU), z.zwischen(38., 116.));
-                    if seen.len() < n && abstand(o, dorf) > r + 30. && abstand(o, BURG) > r + 24. && seen.iter().all(|s: &See| abstand(s.mitte, o) > s.r * 1.15 + r + 9.) {
+                // Puddles by the dozen and a few real tarns, in groups with dry land between them.
+                let n = 20 + z.unter(9);
+                let mut mitte = [60., 60.];
+                for k in 0..320 {
+                    if k % 9 == 0 {
+                        mitte = richtung(z.zwischen(0., TAU), z.zwischen(44., 112.));
+                    }
+                    let r = 3.4 + 8.8 * z.zahl().powi(3);
+                    let o = [mitte[0] + z.zwischen(-24., 24.), mitte[1] + z.zwischen(-24., 24.)];
+                    if seen.len() < n && o.iter().all(|v| v.abs() < 114.) && abstand(o, dorf) > r + 30. && abstand(o, BURG) > r + 24. && seen.iter().all(|s: &See| abstand(s.mitte, o) > s.r * 1.15 + r + 5.5) {
                         seen.push(see(z, o, r));
                     }
                 }
@@ -405,7 +413,7 @@ impl Riss {
                 let (s, c) = wasser.sin_cos();
                 let quer = |l: f32| a1 * (l / l1 + p1).sin() + a2 * (l / l2 + p2).sin();
                 let ort = |weit: f32, l: f32| [dorf[0] + s * (weit + quer(l)) + c * l, dorf[1] + c * (weit + quer(l)) - s * l];
-                let frei = |weit: f32| (-40..=40).map(|k| ort(weit, k as f32 * 3.)).all(|o| abstand(o, dorf) > breit + 27. && abstand(o, BURG) > breit + 27.);
+                let frei = |weit: f32| (-40..=40).map(|k| ort(weit, k as f32 * 3.)).all(|o| abstand(o, dorf) > breit + 32. && abstand(o, BURG) > breit + 30.);
                 let weit = (30..110).map(|k| k as f32).find(|&k| frei(k)).unwrap_or(80.);
                 // Where it comes nearest it is wide and still: that is where one fishes.
                 let nah = (-15..=15).map(|k| k as f32 * 3.).min_by(|a, b| abstand(ort(weit, *a), dorf).total_cmp(&abstand(ort(weit, *b), dorf))).unwrap();
@@ -550,7 +558,7 @@ impl Riss {
         // Crags where the ore lies, so that one sees from afar what it is good for.
         for m in nachbarn.iter().filter(|n| n.fund == Erz).map(|n| n.mitte).collect::<Vec<_>>() {
             let (o, e) = ([m[0] * 0.86, m[1] * 0.86], richtung(z.zwischen(0., PI), z.zwischen(4., 9.)));
-            if nass(&seen, &fluss, o) > 18. {
+            if nass(&seen, &fluss, o) > 24. {
                 klippen.push(Klippe { von: [o[0] - e[0], o[1] - e[1]], nach: [o[0] + e[0], o[1] + e[1]], hoch: z.zwischen(4., 7.) });
             }
         }
@@ -650,7 +658,7 @@ impl Riss {
         let huegel = hoch * (1. - stufe(15., 40., b[0].hypot(b[1]) * (1. + oval * (2. * (winkel(b) - dreh)).cos())));
         let kuppen: f32 = self.kuppen.iter().map(|&(o, r, h)| h * (1. - stufe(0.1 * r, r, abstand(o, p)))).sum();
         let (weit, stein) = self.klippe(p);
-        let land = self.grund + self.wellig * flach * stufe(8., 40., u) * (0.58 + 0.42 * stufe(36., 64., p[0].hypot(p[1] + 8.))) + berg * stufe(2., 30., u) + huegel + kuppen * stufe(4., 20., u) + stein * (1. - stufe(1.5, 6. + stein, weit));
+        let land = self.grund + self.wellig * flach * stufe(8., 40., u) * (0.58 + 0.42 * stufe(36., 64., p[0].hypot(p[1] + 8.))) + berg * stufe(2., 30., u) + huegel * stufe(0., 9., u) + kuppen * stufe(4., 20., u) + stein * (1. - stufe(1.5, 6. + stein, weit)) * stufe(0., 6., u);
         let h = if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land };
         // Where one wades the bed is gravel, a hand under the water.
         self.wesen.furten.iter().fold(h, |h, &f| {

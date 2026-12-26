@@ -55,6 +55,9 @@ impl Welt {
         if !nah(burg, 3.) || !self.bauten.iter().all(|b| nah(b.tuer(), 3.)) {
             return Some("Burg oder Haus zu");
         }
+        if self.bauten.iter().any(|b| [[-6., 0.], [6., 0.], [0., -6.], [0., 6.]].iter().any(|d| l.y([b.ort[0] + d[0], b.ort[1] + d[1]]) < 0.6)) {
+            return Some("Haus am Wasser");
+        }
         // The road: from the rim of the valley to the well, without great detours.
         let Some(weg) = nah(ein, 3.).then(|| k.suche(ein, PLATZ)).flatten() else { return Some("Straße zu") };
         let lang: f32 = weg.windows(2).map(|w| abstand(w[0], w[1])).sum();
@@ -137,10 +140,10 @@ impl Welt {
         let b = self.befund();
         let voll = |x: f32, viel: f32| (x / viel).clamp(0.06, 1.);
         [
-            (Ware::Korn, voll(b.korn[0] + 0.5 * b.korn[1], 9000.)),
-            (Ware::Stamm, voll(b.holz[1] as f32 + 0.3 * (b.holz[2] - b.holz[1]) as f32, 1000.)),
-            (Ware::Eisen, voll(b.erz[0] as f32 + 0.35 * b.erz[1] as f32, 500.)),
-            (Ware::Fisch, voll(b.ufer as f32, 260.)),
+            (Ware::Korn, voll(b.korn[0] + 0.4 * b.korn[1] - 2400., 12000.)),
+            (Ware::Stamm, voll(b.holz[1] as f32 + 0.25 * (b.holz[2] - b.holz[1]) as f32 - 100., 900.)),
+            (Ware::Eisen, voll(b.erz[0] as f32 + 0.3 * b.erz[1] as f32, 480.)),
+            (Ware::Fisch, voll(b.ufer as f32 - 20., 330.)),
         ]
     }
 }

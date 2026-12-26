@@ -32,6 +32,7 @@ mod plaetze;
 mod raub;
 mod springt;
 mod stille;
+mod taeler;
 mod strasse;
 mod vorfall;
 mod vorhaben;

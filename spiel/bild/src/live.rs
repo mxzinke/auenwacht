@@ -187,6 +187,9 @@ impl Spiel {
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
                     godot_print!("SPUR {:?} {}", self.welt.land.talart(), self.welt.land.gebiete.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(", "));
+                    let w = &self.welt.land.wesen;
+                    let mitte = |f: &[f32; 5]| [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.];
+                    godot_print!("SPUR Einfahrt {:.0?}, Furten {:.0?}, Felsen {:.0?}", w.einfahrt, w.furten.iter().map(mitte).collect::<Vec<_>>(), w.klippen);
                 }
             }
             "neu" => {
