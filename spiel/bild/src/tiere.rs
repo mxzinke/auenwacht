@@ -456,8 +456,9 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
     let mut aus = HashMap::new();
     let mut stoffe: HashMap<String, Gd<ShaderMaterial>> = HashMap::new();
     let Some(szene) = crate::formen::szene("tiere") else { return aus };
+    let mut wache = crate::formen::Wache::default();
     for s in Sorte::ALLE {
-        let k = szene.instantiate_as::<Node3D>();
+        let k = wache.nimm(szene.instantiate_as::<Node3D>());
         landschaft::atem::atme();
         for x in Sorte::ALLE {
             if x != s {
@@ -527,7 +528,7 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
         k.set_scene_file_path("");
         for w in Wuchs::ALLE.into_iter().filter(|w| *w == Wuchs::Gross || !w.name(s).is_empty()) {
             landschaft::atem::atme();
-            let v = k.duplicate_node();
+            let v = wache.nimm(k.duplicate_node());
             for x in v.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                 // KIND_[VARIANT_]STEP
                 let name = x.get_name().to_string();
@@ -540,6 +541,7 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
         }
         k.free();
     }
+    wache.abloesen();
     aus
 }
 /// How far a point lies from the way between two others.

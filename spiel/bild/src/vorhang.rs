@@ -68,7 +68,6 @@ impl Vorhang {
         k.set_mouse_filter(MouseFilter::IGNORE);
         s.flaeche.add_child(&k);
         s.karre = Some(k);
-        s.stelle();
         s
     }
     /// The valley on the sheet, as soon as it is known.
@@ -98,10 +97,10 @@ impl Vorhang {
         }
         self.stelle();
     }
-    fn stelle(&mut self) {
+    pub fn stelle(&mut self) {
         self.stoff.set_shader_parameter("uhr", &self.uhr.to_variant());
         let Some(k) = &mut self.karre else { return };
-        let g = self.flaeche.get_size();
+        let g = self.flaeche.get_size().coord_max(self.flaeche.get_viewport_rect().size);
         let seite = g.y * 0.80;
         let mitte = g * 0.5;
         let s = &mut self.stoff;
@@ -121,6 +120,10 @@ impl Vorhang {
         k.set_pivot_offset(Vector2::new(gross * 0.38, gross * 0.8));
         k.set_position(p - Vector2::new(gross * 0.38, gross * (0.80 + 0.045 * holpern)));
         k.set_rotation((self.uhr * 5.5).sin() * 0.05);
+    }
+    /// At once, as far as it had come.
+    pub fn auf(&mut self) {
+        self.hebt.get_or_insert(0.);
     }
     /// The village behind it is finished: still a few pictures, then it lifts. True as long as there is something of it.
     pub fn hebe(&mut self, ruht: bool, dt: f32) -> bool {

@@ -536,8 +536,9 @@ fn vorlagen(buch: &Buch) -> Vorlagen {
     let Some(szene) = crate::formen::szene("leute") else {
         return (aus, schrank, Default::default(), stoff);
     };
+    let mut wache = crate::formen::Wache::default();
     for art in ["mann", "frau", "kind"] {
-        let k = szene.instantiate_as::<Node3D>();
+        let k = wache.nimm(szene.instantiate_as::<Node3D>());
         landschaft::atem::atme();
         for x in ["mann", "frau", "kind"] {
             if x != art {
@@ -605,6 +606,7 @@ fn vorlagen(buch: &Buch) -> Vorlagen {
         k.set_scene_file_path("");
         aus.insert(art, k);
     }
+    wache.abloesen();
     (aus, schrank, std::rc::Rc::new(naht), stoff)
 }
 type Vorlagen = (HashMap<&'static str, Gd<Node3D>>, Schrank, std::rc::Rc<Naht>, Option<Gd<ShaderMaterial>>);

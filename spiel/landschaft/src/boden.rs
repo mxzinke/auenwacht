@@ -133,11 +133,14 @@ impl Boden {
         let wege = ImageTexture::create_from_image(&bild(M, &vec![0; M * M * 4])).unwrap();
         let garten = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let ufer = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
+        crate::atem::atme();
         let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
         let liegt = ImageTexture::create_from_image(&druck(&[])).unwrap();
+        crate::atem::atme();
         let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "pflasterlage", "feld", "gestein", "wellen", "streu"]);
         // Last of all that is solid: under houses, walls and people the chip then has nothing left to paint.
         erde.set_render_priority(1);
+        crate::atem::atme();
         let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
@@ -153,16 +156,19 @@ impl Boden {
             Talart::Moor => Vector4::new(1.08, 0.94, 0.86, 1.),
         };
         godot::classes::RenderingServer::singleton().global_shader_parameter_set("talton", &ton.to_variant());
+        crate::atem::atme();
         let mut see = stoff("wasser", &["wellen", "feld"]);
         // Before smoke, mist and splashes, which hang above it.
         see.set_render_priority(-100);
         see.set_shader_parameter("ufer", &ufer.to_variant());
         let mut eis = stoff("eis", &["wellen", "feld"]);
         eis.set_render_priority(-100);
+        crate::atem::atme();
         let verzug = ImageTexture::create_from_image(&eiskarte(land)).unwrap();
         eis.set_shader_parameter("ufer", &ufer.to_variant());
         eis.set_shader_parameter("verzug", &verzug.to_variant());
         eis.set_shader_parameter("eisbild", &load::<godot::classes::Texture2D>("res://natur/eis.png").to_variant());
+        crate::atem::atme();
         // One small piece deep in the ground, so that the first frost finds the shader ready.
         let mut n = Netz::default();
         let ecken = [[0., 0.], [1., 0.], [1., 1.]].map(|[x, z]| n.punkt(Vector3::new(x, 0., z), Vector3::UP, Color::WHITE, Vector2::ZERO));
@@ -175,6 +181,9 @@ impl Boden {
         let mut wehen = MeshInstance3D::new_alloc();
         wehen.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         eltern.add_child(&wehen);
+        crate::atem::atme();
+        let wilde: Vec<usize> = (0..N).collect();
+        let wilde = crate::atem::viele(&wilde, |j| (0..N).map(|i| wild(land, Land::ort(j * N + i))).collect::<Vec<_>>()).concat();
         let mut s = Self {
             bauten: vec![],
             wehen,
@@ -204,7 +213,7 @@ impl Boden {
             gelegt: vec![],
             legezeit: None,
             garten,
-            wild: Arc::new((0..N * N).map(|i| wild(land, Land::ort(i))).collect()),
+            wild: Arc::new(wilde),
             zeichner: None,
             gezeichnet: None,
             faellig: true,
@@ -218,7 +227,9 @@ impl Boden {
         if hat_bach(land) {
             s.daten.iter_mut().skip(3).step_by(4).zip(&land.bach).for_each(|(d, b)| *d = *b);
         }
+        crate::atem::atme();
         s.zeige(welt, true, 0.);
+        crate::atem::atme();
         s.binde(&mut erde);
         crate::atem::atme();
         let kacheln = crate::atem::viele(&(0..BREITE * BREITE).collect::<Vec<_>>(), |i| Self::kachel(&s.daten, land, *i));
@@ -528,7 +539,7 @@ impl Boden {
             wild: self.wild.clone(),
         };
         if self.gezeichnet.replace(Instant::now()).is_none() {
-            self.lege(&karten(&q));
+            self.lege(&crate::atem::viele(&[q], karten)[0]);
             return;
         }
         let (hin, her) = mpsc::channel();
@@ -537,6 +548,7 @@ impl Boden {
     }
     fn lege(&mut self, k: &Karten) {
         self.wege.update(&bild(M, &k.wege));
+        crate::atem::atme();
         self.garten.update(&bild(N, &k.garten));
     }
     // The alpha channel holds contact shade outside the cultivated beds.
@@ -556,7 +568,9 @@ impl Boden {
     /// Painting takes long: only before the first picture one waits for it.
     pub fn flaechen(&mut self, liste: &[Flaeche], stege: &[Flaeche]) {
         if self.gezeigt < 2 {
-            self.grund.update(&bild(B, &grundriss(self.schatten.to_vec(), &self.daten, liste, stege)));
+            let (schatten, daten) = (&self.schatten, &self.daten);
+            let neu = crate::atem::viele(&[()], |_| grundriss(schatten.to_vec(), daten, liste, stege));
+            self.grund.update(&bild(B, &neu[0]));
         } else {
             self.grundriss = Some([liste.to_vec(), stege.to_vec()]);
         }

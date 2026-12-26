@@ -184,7 +184,13 @@ fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://bilder/vogt_{name}.webp"))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
-    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| crate::formen::hole(p)).clone())
+    if let Some(da) = BILDER.with_borrow(|b| b.get(&pfad).cloned()) {
+        return da;
+    }
+    // While it is on its way the menu may ask for others.
+    let neu = crate::formen::hole(&pfad);
+    BILDER.with_borrow_mut(|b| b.insert(pfad, neu.clone()));
+    neu
 }
 /// The tool behind a button of the build bar.
 pub fn werkzeug(a: Art) -> Modus {

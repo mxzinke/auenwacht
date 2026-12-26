@@ -124,6 +124,10 @@ struct Spiel {
     sanft: bool,
     /// What another thread is reading for the next village, and what it has read.
     vorgelesen: Option<std::thread::JoinHandle<umzug::Vorgelesen>>,
+    /// Where the camera stood in the village that is just being built, if somebody closes the window before it stands again.
+    merkzettel: String,
+    /// The window is closing. Godot still asks for one more picture, and in that nobody shall begin a new village and put the old one aside.
+    feierabend: bool,
     gelesen: umzug::Vorgelesen,
     /// Since when one sees the town behind the title.
     titel_seit: f32,
@@ -545,6 +549,8 @@ impl INode3D for Spiel {
             vorhang: None,
             sanft: false,
             vorgelesen: None,
+            merkzettel: String::new(),
+            feierabend: false,
             gelesen: Default::default(),
             titel_seit: 0.,
             fundbuero: Default::default(),
@@ -742,6 +748,9 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
+        if self.feierabend {
+            return;
+        }
         #[cfg(werkzeug)]
         self.live_weiter();
         profil::bild();
@@ -1094,9 +1103,12 @@ impl INode3D for Spiel {
             self.maus = Vector2::new(-1., -1.);
         }
         // Closing the window is no reason to lose an evening.
-        if was == Node3DNotification::WM_CLOSE_REQUEST && self.spielt() {
-            let gut = self.speichern(0);
-            godot_print!("Fenster zu, gesichert: {gut}");
+        if was == Node3DNotification::WM_CLOSE_REQUEST {
+            if self.spielt() {
+                let gut = self.speichern(0);
+                godot_print!("Fenster zu, gesichert: {gut}");
+            }
+            self.feierabend = true;
         }
     }
     fn exit_tree(&mut self) {
@@ -1261,6 +1273,7 @@ impl Spiel {
     fn beginne(&mut self, welt: Welt, danach: impl FnOnce(&mut Self) + 'static) {
         self.welt = welt;
         self.geladen = None;
+        self.merkzettel.clear();
         (self.netz, self.netzbote) = (Default::default(), None);
         self.schaustadt = false;
         self.blatt = None;
@@ -1358,7 +1371,7 @@ impl Spiel {
         f.close();
         let gut = gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK;
         if let Some(mut f) = FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE).filter(|_| gut) {
-            let blick = self.teile.as_ref().map_or(String::new(), |t| t.kamera.merkzettel());
+            let blick = self.teile.as_ref().map_or(self.merkzettel.clone(), |t| t.kamera.merkzettel());
             f.store_string(&kurzfassung(&self.welt, &blick));
         }
         gut
@@ -1369,14 +1382,7 @@ impl Spiel {
         let gelesen = self.hole_stand(i);
         drop(p);
         if gelesen.is_none() {
-            self.vorhang = None;
-            if self.teile.is_none() {
-                self.blatt = Some(Blatt::Titel);
-                self.titelstadt();
-            }
-            if let Some(t) = &mut self.teile {
-                t.tafel.sofort();
-            }
+            self.doch_nicht();
             self.rufe("Dieser Stand ist zerrissen. Der Hund hat ihn. Nimm einen anderen.");
         }
         if let Some(w) = gelesen {
@@ -1388,6 +1394,7 @@ impl Spiel {
             if !lief && !nur_geschaut && i > 0 && self.laufender().is_some_and(|alt| alt.0 != w.saat) {
                 self.beiseite();
             }
+            let blick = zettel.lines().nth(4).unwrap_or_default().to_string();
             self.beginne(w, move |s| {
                 s.geladen = (1..VORIGES).contains(&i).then_some((s.welt.zeit, s.welt.bauten.len()));
                 if let (Some(t), Some(zeile)) = (&mut s.teile, zettel.lines().nth(4)) {
@@ -1401,6 +1408,7 @@ impl Spiel {
                     DirAccess::remove_absolute(&stand_pfad(VORIGES));
                 }
             });
+            self.merkzettel = blick;
         }
     }
     /// All places with a village in them, the latest first.
@@ -1463,11 +1471,6 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
         }
-    }
-    fn rufe(&mut self, was: &str) {
-        texte::vergeblich();
-        let maus = self.maus;
-        self.auf_dem_tisch(|t| t.rufe(was, maus));
     }
     fn klick(&mut self, was: &str) {
         if let Some(t) = &mut self.teile {
@@ -1764,6 +1767,8 @@ impl Spiel {
                     let gut = self.gelesen.stand.as_ref().map(|s| s.0);
                     if let Some(i) = gut.or_else(|| da.iter().copied().find(|&i| lies_stand(i).is_some())).or(da.first().copied()) {
                         self.laden(i);
+                    } else {
+                        self.doch_nicht();
                     }
                 }
                 Wunsch::Neu(saat) => {
@@ -1808,12 +1813,17 @@ impl Spiel {
                     let text = FileAccess::get_file_as_string(messung::DORF).to_string();
                     if let Ok(w) = Welt::laden(&text) {
                         self.beginne(w, |s| {
+                            s.schaustadt = false;
                             s.messung = Some(messung::Messung::neu());
                             if let Some(t) = &mut s.teile {
                                 t.kamera.flug = 0.;
                                 t.tafel.vogt_sagt = None;
                             }
                         });
+                        // Until it is measured nobody plays in it either: whoever closes the window meanwhile keeps their own village.
+                        self.schaustadt = self.messung.is_none();
+                    } else {
+                        self.doch_nicht();
                     }
                 }
                 Wunsch::Jahresblatt => {
@@ -1877,7 +1887,8 @@ impl Spiel {
                     if self.spielt() {
                         self.speichern(0);
                     }
-                    self.base().get_tree().quit();
+                    self.feierabend = true;
+                    return self.base().get_tree().quit();
                 }
                 Wunsch::Gruppe(g) => {
                     match g.and_then(|g| tafel::vorwahl(&self.welt, g)) {
