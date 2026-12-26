@@ -510,8 +510,6 @@ impl Welt {
             let klein = self.zufall.zahl() < 0.5;
             let rang = |s: &Sache| match s {
                 Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() => 0,
-                // The first evenings ask what comes tomorrow: else there is nothing to decide until the sun is up.
-                Sache::Morgenplan if self.tag() < 3 => 0,
                 // Rather something new than the goat again.
                 Sache::Klein(_) if self.akte(s.nummer()).is_some() => 3,
                 Sache::Klein(_) => 1 + !klein as u32,

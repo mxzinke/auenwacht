@@ -430,12 +430,9 @@ impl Welt {
             Sache::Hahn => {
                 let k = v.wahl.unwrap_or(1) as usize % 3;
                 let (er, nachbar) = [(0.25, -0.3), (-0.25, 0.2), (0.2, 0.2)][k];
-                for (id, wie) in [(Some(v.mensch), er), (v.zweiter, nachbar)] {
-                    match wer.filter(|m| Some(m.id) == id) {
-                        Some(m) => self.danke(m.haushalt, wie),
-                        None => self.danke_mensch(id.unwrap_or(0), wie),
-                    }
-                }
+                // Whoever has just cooked his own cock is not in the village for that moment and is spared the grudge.
+                self.danke_mensch(v.mensch, er);
+                self.danke_mensch(v.zweiter.unwrap_or(0), nachbar);
                 let name = self.namen(v, wer);
                 self.ausgang(v.was, name, k as i32, v.ort);
             }

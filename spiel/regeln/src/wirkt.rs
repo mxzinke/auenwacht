@@ -76,7 +76,8 @@ impl Welt {
             (Sache::Raschelt, 0) => nur(0.2),
             (Sache::Fruehauf, 1) => nur(0.15),
             (Sache::Hahn, k) => {
-                let (er, sie) = [(0.25, -0.3), (-0.25, 0.2), (0.2, 0.2)][k as usize % 3];
+                // The owner cooks it himself and holds it against nobody, see nachtleben_tat.
+                let (er, sie) = [(0.25, 0.), (-0.25, 0.2), (0.2, 0.2)][k as usize % 3];
                 (eins(er), eins(sie), eins(0.))
             }
             (Sache::Zecher, k) => nur([0.05, 0.4, -0.4][k as usize % 3]),
