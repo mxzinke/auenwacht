@@ -706,7 +706,7 @@ fn bau(a: Art) -> Eintrag {
         Foerster => format!("Setzt junge Bäume, zuerst wo gefällt wurde. Nach etwa {:.0} Tagen sind sie groß genug für die Axt.", ((regeln::land::REIF - regeln::land::SETZLING) / regeln::land::ZUWACHS).round()),
         Fischer => format!("Zwei Leute angeln vom Steg, ein Korb fasst drei Fische. Auf dem Eis hacken sie sich ein Loch. Dort dauert es {}-mal so lange.", komma(WINTERGEDULD)),
         Salzerei => "Macht aus Fisch etwas, das nie verdirbt. Salz gibt es nur vom Händler. Bestell es rechtzeitig vor dem Winter.".into(),
-        Acker => "Gesät wird im Frühling, bis zum zweiten Sommertag und wieder im Herbst. Herbstsaat ist schon am dritten Sommertag reif. Was im Winter noch steht, ist verloren. Wie viel wächst, hängt vom Boden ab.".into(),
+        Acker => "Gesät wird im Frühling, bis zum zweiten Sommertag und wieder im Herbst. Ein neuer Acker darf einen Tag länger. Herbstsaat ist schon am dritten Sommertag reif. Was im Winter noch steht, ist verloren. Wie viel wächst, hängt vom Boden ab.".into(),
         Weide => format!("Am ersten Frühlingstag geben die Schafe {SCHUR} Wolle. Den Rest des Jahres wächst sie nach."),
         Ochsenstall => "Ein Ochse mit Wagen schleppt vor allem Schweres: Stämme, Stein und Korn. Auf fester Straße geht es noch einmal deutlich schneller.".into(),
         Steinbruch => format!("Muss am Fels stehen. Der Fels geht nie aus. Liegen {STAPEL} Steine im Hof, wartet er, bis jemand abholt."),

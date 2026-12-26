@@ -652,6 +652,11 @@ impl Welt {
             _ => 0,
         }
     }
+    /// The same for this field. One that has never borne anything has a day of grace: its fence was finished in the last afternoon,
+    /// and a year's bread must not hang on an hour. It stands thinner for it.
+    pub fn saat_fuer(&self, b: &Bau) -> u32 {
+        if self.tag() % 16 == 6 && b.garben == 0 { 0 } else { self.saat_in() }
+    }
     /// Days until what is sown now can be cut.
     pub fn ernte_in(&self) -> u32 {
         match self.tag() % 16 {
@@ -765,7 +770,7 @@ impl Welt {
         let j = self.jahreszeit();
         b.reif > 0
             || match b.wuchs {
-                w if w < 0.25 => self.saat_in() == 0,
+                w if w < 0.25 => self.saat_fuer(b) == 0,
                 w => j < 2 && w < 1.,
             }
     }

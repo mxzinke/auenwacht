@@ -3160,7 +3160,7 @@ impl Werk {
             if b.reif > 0 {
                 z.add_child(&self.zahl(&b.reif.to_string(), 20, false, "Reif und wartet auf die Ernte"));
             } else if b.art == Art::Acker {
-                let (wort, mehr) = match welt.saat_in() {
+                let (wort, mehr) = match welt.saat_fuer(b) {
                     n if b.wuchs < 0.05 && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Gesät wird im Frühling und im Herbst"),
                     _ if b.wuchs >= 0.05 => (format!("{} {}", (welt.garben(b.ort)) as i32, texte::in_tagen(welt.ernte_in())), "Die nächste Ernte, wenn der Acker gut gepflegt wird"),
                     _ => (format!("bis {:.0}", welt.garben(b.ort)), "So viel trägt der Boden hier im Jahr"),
