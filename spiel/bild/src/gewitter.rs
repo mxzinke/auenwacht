@@ -6,7 +6,6 @@ use godot::classes::light_3d::Param;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, AudioStream, AudioStreamPlayer, DirectionalLight3D, MeshInstance3D, StandardMaterial3D, directional_light_3d::SkyMode};
 use godot::prelude::*;
-use regeln::Welt;
 
 /// Metres that sound goes in a second.
 const SCHALL: f32 = 340.;
