@@ -71,7 +71,7 @@ impl Tiere {
                 let v: Vec<Ort> =
                     (0..40).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.4])).filter(|p| leer(p) && !(s == Sorte::Schwein && am_kram(welt, *p))).collect();
                 let bester = |v: &mut dyn Iterator<Item = Ort>| v.max_by(|p, q| platz(p).total_cmp(&platz(q)));
-                bester(&mut v.iter().copied().filter(|p| welt.karte_frei(*p) && !im_mauerwerk(welt, *p, |_| true))).or_else(|| bester(&mut v.iter().copied())).unwrap_or(b.tuer())
+                bester(&mut v.iter().copied().filter(|p| welt.karte_frei(*p) && !im_mauerwerk(welt, *p))).or_else(|| bester(&mut v.iter().copied())).unwrap_or(b.tuer())
             };
             // The ox unhitched at the stable is the same one that then stands there.
             let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);

@@ -31,6 +31,7 @@ impl Tiere {
             t.sinkt -= dt;
         }
         let heim = welt.bau(t.heim);
+        let mauern = &*self.mauern.clone();
         // Shyness first: each kind keeps its distance.
         let scheu = match t.sorte {
             Sorte::Huhn => 1.15,
@@ -67,7 +68,7 @@ impl Tiere {
                     return self.lebe(t, welt, &[], nacht, dt, schlaege, false);
                 }
                 // A deer with its back to the thicket looks for a way past, and without one it freezes.
-                let frei = |w: f32| t.sorte != Sorte::Reh || (1..=6).all(|k| tritt(welt, t, [t.ort[0] + k as f32 * w.sin(), t.ort[1] + k as f32 * w.cos()]));
+                let frei = |w: f32| t.sorte != Sorte::Reh || (1..=6).all(|k| tritt(welt, mauern, t, [t.ort[0] + k as f32 * w.sin(), t.ort[1] + k as f32 * w.cos()]));
                 let Some(w) = [0., 0.5, -0.5, 1., -1., 1.5, -1.5].into_iter().map(|d| w + d).find(|w| frei(*w)) else {
                     t.schreck = 2.;
                     return self.lebe(t, welt, &[], nacht, dt, schlaege, schur);
@@ -156,7 +157,7 @@ impl Tiere {
                 };
                 let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
                 let gast = matches!(t.sorte, Sorte::Schaf | Sorte::Kraehe | Sorte::Ochse);
-                if gast || tritt(welt, t, n) {
+                if gast || tritt(welt, mauern, t, n) {
                     t.ort = n;
                 } else {
                     if futter {
@@ -194,7 +195,7 @@ impl Tiere {
         {
             let weg = (t.ort[0] - l.0[0]).atan2(t.ort[1] - l.0[1]) + self.z() - 0.5;
             let p = [1.1, 0.6].into_iter().flat_map(|r| [0., 0.9, -0.9, 1.8, -1.8].map(|w| [t.ort[0] + r * (weg + w).sin(), t.ort[1] + r * (weg + w).cos()]));
-            t.ziel = p.into_iter().find(|&p| tritt(welt, t, p));
+            t.ziel = p.into_iter().find(|&p| tritt(welt, mauern, t, p));
             if t.ziel.is_some() {
                 (t.eilig, t.noch) = (l.1 > 0.3, 0.2);
                 return;
@@ -226,7 +227,7 @@ impl Tiere {
             let p = [cx + r * w.sin(), cz + r * w.cos()];
             let eng = t.sorte == Sorte::Schwein && am_kram(welt, p);
             // A ford is a way through the water, no place to scratch about.
-            (!eng && welt.karte_frei(p) && !im_mauerwerk(welt, p, |_| true) && !welt.land.am_bach(p, 0.2)).then_some(p)
+            (!eng && welt.karte_frei(p) && !im_mauerwerk(welt, p) && !welt.land.am_bach(p, 0.2)).then_some(p)
         };
         match t.sorte {
             Sorte::Huhn | Sorte::Schwein if nacht => {
@@ -245,7 +246,7 @@ impl Tiere {
             {
                 if abstand(p, t.ort) > 2.6 {
                     let w = t.nr as f32 * 2.4 + z;
-                    t.ziel = futterweg(t.ort, [p[0] + 1.7 * w.sin(), p[1] + 1.7 * w.cos()], |p| tritt(welt, t, p)).pop();
+                    t.ziel = futterweg(t.ort, [p[0] + 1.7 * w.sin(), p[1] + 1.7 * w.cos()], |p| tritt(welt, mauern, t, p)).pop();
                     t.noch = 0.5;
                 } else {
                     self.stelle(t, "picken");
@@ -299,7 +300,7 @@ impl Tiere {
                 match freund.filter(|l| abstand(l.0, t.ort) < 45. && self.z() < 0.85) {
                     Some(l) if abstand(l.0, t.ort) > 2.6 => {
                         let seite = if t.nr % 2 == 0 { 1.1 } else { -1.1 };
-                        let frei = |p| tritt(welt, t, p);
+                        let frei = |p| tritt(welt, mauern, t, p);
                         let weg = futterweg(t.ort, [l.0[0] + seite, l.0[1] + 0.6], frei);
                         // Round the houses, each time as far as the eye reaches.
                         t.ziel = weg.iter().copied().find(|&p| gerade(t.ort, p, frei)).or(weg.last().copied());
@@ -335,7 +336,8 @@ impl Tiere {
                     && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt.is_some_and(|x| x.0 == Ware::Fisch)) =>
             {
                 let l = abstand(p, t.ort);
-                let hin = (l > 2.).then(|| futterweg(t.ort, [p[0] + (t.ort[0] - p[0]) * 1.3 / l, p[1] + (t.ort[1] - p[1]) * 1.3 / l], |p| tritt(welt, t, p)).pop()).flatten();
+                let hin =
+                    (l > 2.).then(|| futterweg(t.ort, [p[0] + (t.ort[0] - p[0]) * 1.3 / l, p[1] + (t.ort[1] - p[1]) * 1.3 / l], |p| tritt(welt, mauern, t, p)).pop()).flatten();
                 if hin.is_some() {
                     (t.ziel, t.noch) = (hin, 0.2);
                 } else if !self.wendet(t, p, dt) {
