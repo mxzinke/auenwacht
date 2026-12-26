@@ -316,6 +316,8 @@ pub enum Wirkung {
     Hofwerk(u32, crate::tenne::Griff),
     /// At the loom and on the bench before this house.
     Stube(u32, crate::stube::Kunst),
+    /// Up on the line of this house, or down again.
+    Waesche(u32, bool),
     Gespann(u32, crate::gespann::Schirr),
 }
 impl Wirkung {
@@ -351,7 +353,7 @@ const KORB: u16 = 6;
 pub struct Tagwerk {
     pub(crate) tag: u32,
     auf: bool,
-    arbeit: bool,
+    pub arbeit: bool,
     mittag: bool,
     pause: bool,
     pub(crate) abend: bool,
@@ -1132,7 +1134,21 @@ impl Welt {
             }
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
-            let p = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort).filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
+            let raus = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
+            // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
+            let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
+            if let Some(o) = raus.filter(|&o| !gesucht && !steg && m.stau <= crate::platz::DURCH && !weg.karte.sieht(o, z) && quer()) {
+                // First out into the open, and the way from there: one looked for from in here is the same straight line again.
+                if let Some(neu) = weg.karte.suche(o, z) {
+                    m.pfad.pop();
+                    m.pfad.extend(neu.into_iter().rev());
+                    m.rest = f32::MAX;
+                } else {
+                    m.pfad.clear();
+                }
+                return false;
+            }
+            let p = raus.filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
                 let l = abstand(o, m.ort).max(0.01);
                 [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
             });
@@ -1144,9 +1160,15 @@ impl Welt {
                 m.pfad.clear();
                 return false;
             }
+            // Beside the way after making room, with a fence between here and the next corner: a new way from here, at once.
+            if m.stau % 8 == 3 && abstand(m.ort, vorher) < 0.01 && weg.karte.am_zaun(m.ort, z) && !weg.karte.am_zaun(m.ort, m.ort) {
+                m.pfad.clear();
+                m.rest = -1.;
+                return false;
+            }
             // No corner is cut on the steps of the stage.
             let danach = m.pfad.len().checked_sub(2).map(|k| m.pfad[k]);
-            if let Some(n) = danach.filter(|_| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25)) {
+            if let Some(n) = danach.filter(|n| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 && !weg.karte.am_zaun(m.ort, *n) || m.stau > 25)) {
                 // The next corner, or a new way if a house stands between.
                 if m.stau > 25 && !weg.karte.sieht(m.ort, n) {
                     // Not every time: if that is no better one is allowed through after a while, see `aussen`.
@@ -1265,7 +1287,8 @@ impl Welt {
                 fertig
             }
             Wirkung::Abtragen(id) => {
-                let Some(b) = self.bau_mut(id) else { return true };
+                // Taken back while the hammer was in the air: the house stays as it is.
+                let Some(b) = self.bau_mut(id).filter(|b| b.abriss) else { return true };
                 let (stand, alt) = (b.hofmauer(), b.fortschritt);
                 b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
                 let faellt = alt > HOFMAUER && b.fortschritt <= HOFMAUER;
@@ -1397,6 +1420,7 @@ impl Welt {
             Wirkung::Festweg => m.festlast = None,
             Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
+            Wirkung::Waesche(id, auf) => self.waesche_wirkt(m, id, auf),
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
@@ -1751,8 +1775,16 @@ impl Welt {
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
         // Spare wheels lean at the cart shed, the cart stops short of them.
         let z = if b.art == Karrenschuppen { z + 0.95 } else { z };
-        let platz = |q: f32| [b.welt([q, z + 4.6]), b.welt([q, z + 2.2]), b.welt([q, 0.])];
-        [x - 0.7, 0.7 - x].map(platz).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.frei(p[1])).unwrap_or(platz(0.))
+        let platz = |q: f32, r: f32| [b.welt([q, z + 4.6]), b.welt([q, z + r]), b.welt([q, 0.])];
+        let seiten = [x - 0.7, 0.7 - x];
+        let t = b.tuer();
+        if let Some(p) = seiten.map(|q| platz(q, 2.2)).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.sieht(t, p[1]) && self.karte.sieht(p[1], p[0])) {
+            return p;
+        }
+        // A wall or a neighbour stands close in front: what is left on this side of it, and be it the doorstep.
+        let eng = [2.2, 1.6, 1.1].into_iter().flat_map(|r| [seiten[0], seiten[1], 0.].map(|q| platz(q, r)));
+        let [_, hier, blick] = eng.into_iter().find(|p| self.karte.frei(p[1]) && self.karte.sieht(t, p[1])).unwrap_or([t, t, b.ort]);
+        [hier, hier, blick]
     }
     /// With a cart one comes straight up to a door and stops before the step: the cart fits in between, the ox stands clear of porch and benches.
     fn zufahrt(&self, m: &Mensch, p: &mut Plan) {
@@ -1881,7 +1913,10 @@ impl Welt {
                     let b = self.bau(self.heim(m.haushalt)).unwrap();
                     p.push_back(Tun::Geh(b.welt([0., b.art.plan().mass[1] / 2. + 1.9])));
                 }
-                p.push_back(Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts));
+                // Neighbours come out at the same bell: one stretches at once, one after a while, one looks what the weather does.
+                let art = (m.id as usize * 7 + self.tag() as usize) % 5;
+                p.push_back(Tun::Tu(Haltung::Stehen, 0.3 + art as f32 * 0.7, Wirkung::Nichts));
+                p.push_back(if art % 2 == 1 { Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts) } else { Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts) });
                 return p;
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
@@ -2637,7 +2672,8 @@ impl Welt {
                             .chain([m])
                             .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
                 }
-                // Food for the days until the next market, and what nobody has at home smells best.
+                // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
+                _ if !self.markttag() => w.essbar() && essen < 3 * viele,
                 _ => w.essbar() && essen < if heim.lager[w] == 0 { 2 * KORB } else { KORB } * viele,
             }
         };
@@ -2652,6 +2688,9 @@ impl Welt {
             .collect();
         if buden.iter().any(|b| b.2.is_some()) {
             buden.retain(|b| b.2.is_some())
+        } else if !self.markttag() && !self.am_markt_daheim(m) {
+            // Just to look, nobody crosses the village on a day like any other.
+            return false;
         } else {
             buden.extend(self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick, None)))
         }
@@ -2719,7 +2758,8 @@ impl Welt {
         if self.vor_dem_tor(m, p) {
             return;
         }
-        if self.regnet() && self.unterstellen(m, p) {
+        // The wash comes in before anybody looks for a dry spot.
+        if self.regnet() && (m.wer == Wer::Frau && m.fuhre == Fuhre::Hand && self.waesche(m, p) || self.unterstellen(m, p)) {
             return;
         }
         if self.aufspielen(m, p) {
@@ -2731,36 +2771,6 @@ impl Welt {
         // When the tap runs dry, the news still goes round in the yard.
         if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) {
             self.tuscheln(m);
-        }
-        // Someone nearby with time for a chat.
-        if self.zufall.zahl() < 0.55 {
-            let wer = self
-                .dorf()
-                .filter(|x| {
-                    x.id != 0
-                        && x.id != m.id
-                        && x.drin.is_none()
-                        && x.tot.is_none()
-                        && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen | Haltung::Lachen | Haltung::Zeigen)
-                })
-                .map(|x| (abstand(x.ort, m.ort), x.ort, x.id))
-                .filter(|x| x.0 < 26. && x.0 > 0.4)
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            // Never across a wall.
-            if let Some((z, id, hier)) = wer.and_then(|(_, z, id)| Some((z, id, self.neben_wem(m, z)?))) {
-                p.push_back(Tun::Geh(hier));
-                p.push_back(Tun::Schau(z));
-                let t = self.zufall.zwischen(5., 12.);
-                p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Anrede(id, 2. * t + 2.)));
-                p.push_back(Tun::Tu(Haltung::Reden, t, Wirkung::Nichts));
-                match self.zufall.unter(5) {
-                    0 | 1 => p.push_back(Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts)),
-                    2 => p.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts)),
-                    _ => {}
-                }
-                p.push_back(Tun::Tu(Haltung::Reden, t, Wirkung::Nichts));
-                return;
-            }
         }
         if self.bahn.is_some() && self.am_eis(m, p) {
             return;
@@ -2774,45 +2784,11 @@ impl Welt {
                 return;
             }
         }
-        // On market day one looks what there is.
-        if self.zufall.zahl() < 0.5 && self.marktgang(m, p) {
+        // Where a stall is up one looks what there is.
+        if self.zufall.zahl() < if self.markttag() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
             return;
         }
-        let z = self.zufall.zahl();
-        if z < 0.2 && m.wer != Wer::Kind {
-            // Water is always needed, and the well on the market square is as good as the old one.
-            let heim = self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer());
-            let c = self.marktleben(heim).filter(|o| abstand(*o, heim) < abstand(crate::hof::PLATZ, heim)).unwrap_or(crate::hof::PLATZ);
-            let start = self.zufall.unter(8);
-            let mut ring = (0..8).map(|i| {
-                let w = (start + i) as f32 * std::f32::consts::TAU / 8.;
-                [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]
-            });
-            let Some(o) = ring.find(|&o| self.frei_fuer(m.id, o)) else { return };
-            // The buckets stand at home, and there they go again.
-            let b = self.bau(self.heim(m.haushalt)).unwrap();
-            let (id, t) = (b.id, b.tuer());
-            if m.drin != Some(id) {
-                p.extend([Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
-            }
-            p.extend([
-                Tun::Tu(Haltung::Stehen, 2., Wirkung::Eimer(true)),
-                Tun::Geh(o),
-                Tun::Schau(c),
-                Tun::Tu(Haltung::Ablegen, 1.1, Wirkung::Eimer(false)),
-                Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Nichts),
-                Tun::Tu(Haltung::Heben, 1.1, Wirkung::Eimer(true)),
-                Tun::Geh(t),
-                Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
-                Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false)),
-            ]);
-            return;
-        }
-        if z < 0.32 && !abends && m.wer == Wer::Frau {
-            let b = self.bau(self.heim(m.haushalt)).unwrap();
-            p.push_back(Tun::Geh(self.fegeplatz(m.id, b)));
-            p.push_back(Tun::Schau(b.tuer()));
-            p.push_back(Tun::Tu(Haltung::Fegen, 17., Wirkung::Nichts));
+        if self.zufall.zahl() < 0.9 && self.zeitvertreib(m, p) {
             return;
         }
         // The well is where one meets, then the own door, the store, the castle.
@@ -2839,9 +2815,9 @@ impl Welt {
         let t = self.zufall.zwischen(8., 20.);
         self.umsehen(m, o, mitte, t, p);
     }
-    /// The middle of the market square, for whoever lives within a short walk, on a day when nobody trades there and by daylight.
-    fn marktleben(&self, von: Ort) -> Option<Ort> {
-        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.staende.iter().any(|s| s.da) && !self.haendler.iter().any(|h| h.da);
+    /// The middle of the market square, for whoever lives within a short walk, on a day without strangers and by daylight.
+    pub(crate) fn marktleben(&self, von: Ort) -> Option<Ort> {
+        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.haendler.iter().any(|h| h.da);
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && frei && abstand(b.ort, von) < 70.).map(|b| b.ort)
     }
     pub fn regnet(&self) -> bool {
@@ -2899,7 +2875,7 @@ impl Welt {
         true
     }
     /// Nobody stares ahead for long: a look at the place, at somebody passing, a stretch, up to the castle.
-    fn umsehen(&self, m: &Mensch, o: Ort, mitte: Ort, zeit: f32, p: &mut Plan) {
+    pub(crate) fn umsehen(&self, m: &Mensch, o: Ort, mitte: Ort, zeit: f32, p: &mut Plan) {
         let wer = self.dorf().filter(|x| x.id != m.id && x.id != 0 && x.drin.is_none() && (2. ..14.).contains(&abstand(x.ort, o))).min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
         let ziele = [Some(mitte), wer.map(|x| x.ort), Some(self.bauten[0].ort)];
         let n = (zeit / 5.).ceil().max(1.);
@@ -3004,38 +2980,40 @@ impl Welt {
             .dorf()
             .filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && (1.8..12.).contains(&abstand(x.ort, m.ort)))
             .filter(|x| matches!(x.plan.front(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if d - x.seit > abstand(x.ort, m.ort) / 2.5 + 0.8))
-            .map(|x| (x.id, x.ort))
+            // Close to a wall the nearest free ground may lie behind it.
+            .map(|x| {
+                let t = 0.7 / abstand(x.ort, m.ort);
+                (x.id, x.ort, [0, 1].map(|k| x.ort[k] + (m.ort[k] - x.ort[k]) * t))
+            })
+            .filter(|x| self.karte.frei(x.2))
             .min_by(|a, b| abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort)));
-        let baustelle = self.bauten.iter().find(|b| !b.fertig()).map(|b| b.welt([b.art.plan().mass[0] / 2. + 3.5, 2.]));
-        let mitte = match (self.zufall.unter(4), anderes, baustelle) {
-            (0 | 1, Some(o), _) => o,
-            (2, _, Some(o)) => o,
-            _ => heim,
+        let baustelle = self.bauten.iter().filter(|b| !b.fertig()).map(|b| b.welt([b.art.plan().mass[0] / 2. + 3.5, 2.])).find(|o| !self.zu_weit(m, *o));
+        let platz = self.spielplatz(m);
+        let mitte = match (self.zufall.unter(8), anderes.filter(|o| !self.zu_weit(m, *o)), baustelle) {
+            (0..=2, Some(o), _) => o,
+            (3, _, Some(o)) => o,
+            (4, ..) => heim,
+            _ => platz,
         };
         // Nothing is as good as market day.
         let mitte = match self.haendler.iter().find(|h| h.da).map(|h| h.blick).or_else(|| self.staende.iter().find(|s| s.da).map(|s| s.blick)) {
-            Some(o) if self.zufall.zahl() < 0.6 => o,
-            _ => mitte,
-        };
-        // Without stalls the paving is the best place to run in circles.
-        let mitte = match self.marktleben(heim) {
-            Some(o) if self.zufall.zahl() < 0.4 => o,
+            Some(o) if (self.markttag() || self.am_markt_daheim(m)) && self.zufall.zahl() < 0.6 => o,
             _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         // Not out onto the lake, whether it is water or ice.
-        let ziel = if self.land.nass(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
+        // And not into a wall, or the round begins on whichever side one comes out.
+        let ziel = if !self.karte.frei(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
         match self.zufall.unter(4) {
             0 => self.umsehen(m, ziel, mitte, t, p),
             // Hopping on the spot is for company. Alone one runs a round or two.
             1 | 2 if faengt.is_some() => {
-                let (id, o) = faengt.unwrap();
-                let d = abstand(m.ort, o).max(0.1);
+                let (id, o, neben) = faengt.unwrap();
                 p.clear();
-                p.push_back(Tun::Renn([o[0] + (m.ort[0] - o[0]) / d * 0.7, o[1] + (m.ort[1] - o[1]) / d * 0.7]));
+                p.push_back(Tun::Renn(neben));
                 p.push_back(Tun::Schau(o));
                 p.push_back(Tun::Tu(Haltung::Abschlagen, 0.5, Wirkung::Gefangen(id)));
                 p.push_back(Tun::Tu(Haltung::Abschlagen, 0.5, Wirkung::Nichts));
@@ -3052,10 +3030,12 @@ impl Welt {
             }
             _ => {
                 let r = self.zufall.zwischen(1.8, 3.4);
+                let mut hier = ziel;
                 for k in 1..4 + self.zufall.unter(4) {
                     let a = w + k as f32 * 1.5;
                     let o = [ziel[0] + r * (a.sin() - w.sin()), ziel[1] + r * (a.cos() - w.cos())];
-                    if self.karte.frei(o) {
+                    if self.karte.frei(o) && self.karte.sieht(hier, o) {
+                        hier = o;
                         p.push_back(Tun::Renn(o));
                     }
                 }
@@ -3332,6 +3312,68 @@ impl Welt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Right beside a wall the place next to somebody lies on closed ground, and the way there led round to the other side and through it.
+    #[test]
+    fn gefangen_wird_nur_wo_man_stehen_kann() {
+        let mut w = Welt::neu(1);
+        let m = [21., 21.];
+        w.stelle_hin(crate::Art::Mauer, m, 0.785);
+        w.nach_dem_laden();
+        let kinder: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].wer == Wer::Kind && w.leute[i].id != 0).take(2).collect();
+        let [a, b] = kinder[..] else { panic!("no two children") };
+        w.leute.iter_mut().filter(|x| x.wer == Wer::Kind).for_each(|x| x.drin = Some(0));
+        w.zeit = 10. * 45.;
+        let mut faengt = 0;
+        for k in 0..400 {
+            let o = [m[0] + (k % 20) as f32 * 0.25 - 2.5, m[1] + (k / 20) as f32 * 0.25 - 2.5];
+            for (i, ort) in [(a, o), (b, [o[0] + 3., o[1] - 3.])] {
+                let x = &mut w.leute[i];
+                (x.ort, x.drin) = (ort, None);
+                x.plan = [Tun::Tu(Haltung::Spielen, 99., Wirkung::Nichts)].into();
+            }
+            let mut ich = w.leute[b].clone();
+            let mut p = Plan::default();
+            w.kinderplan(&mut ich, &mut p);
+            if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gefangen(_)))) {
+                let Some(Tun::Renn(z)) = p.front() else { panic!("{p:?}") };
+                assert!(w.karte.frei(*z), "{z:?} neben {o:?}");
+                faengt += 1;
+            }
+        }
+        assert!(faengt > 20, "{faengt}");
+    }
+    /// A round of running beside the town wall stays on one side of it.
+    #[test]
+    fn keine_runde_fuehrt_durch_die_mauer() {
+        let mut w = Welt::neu(1);
+        let m = [21., 21.];
+        for x in [-5., 0., 5.] {
+            w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
+        }
+        w.nach_dem_laden();
+        w.zeit = 10. * 45.;
+        let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
+        w.leute.iter_mut().filter(|x| x.wer == Wer::Kind).for_each(|x| x.drin = Some(0));
+        let anderes = w.leute.iter().rposition(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
+        assert_ne!(i, anderes);
+        (w.leute[anderes].ort, w.leute[anderes].drin) = ([m[0], m[1] + 2.], None);
+        let mut runden = 0;
+        for _ in 0..2000 {
+            let mut ich = w.leute[i].clone();
+            (ich.ort, ich.drin) = ([m[0] + 8., m[1] + 6.], None);
+            let mut p = Plan::default();
+            w.kinderplan(&mut ich, &mut p);
+            let z: Vec<Ort> = p.iter().filter_map(|t| if let Tun::Renn(z) | Tun::Geh(z) = t { Some(*z) } else { None }).collect();
+            if !matches!(p.back(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if *d == 2.6) || abstand(z[0], m) > 6. {
+                continue;
+            }
+            runden += 1;
+            for o in &z {
+                assert!(w.karte.frei(*o) && (o[1] > m[1]) == (z[0][1] > m[1]), "{o:?} in {z:?}");
+            }
+        }
+        assert!(runden > 20, "{runden}");
+    }
     #[test]
     fn zu_zweit_ins_grab() {
         let mut w = Welt::neu(1);
@@ -3402,6 +3444,81 @@ mod tests {
             let plaudert = p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Anrede(..))));
             if let (true, Some(Tun::Geh(z))) = (plaudert, p.front()) {
                 assert!(w.karte.frei(*z) && w.karte.sieht(*z, w.wer(b).unwrap().ort), "{z:?}");
+            }
+        }
+    }
+    /// The crowd has pushed somebody over the corner of a house, and the straight way on leads through the parlour.
+    #[test]
+    fn um_die_hausecke_und_nicht_durch() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        let b = w.bauten.iter().find(|b| b.art == Wohnhaus).unwrap().clone();
+        let [x, z] = b.mass().map(|l| l / 2.);
+        let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+        for (k, ecke) in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]].into_iter().enumerate() {
+            let mut w = w.clone();
+            let ziel = b.welt([-ecke[0] * (x + 2.5), ecke[1] * (z - 2.5)]);
+            let ziel = w.karte.nah(ziel).map(crate::Land::ort).unwrap();
+            w.leute.retain(|m| m.id == 0 || m.id == id);
+            let m = w.leute.last_mut().unwrap();
+            (m.ort, m.drin, m.rest, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, 50., None);
+            m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            m.pfad = vec![ziel];
+            let mut tief = 0;
+            for _ in 0..120 {
+                w.schritt();
+                tief += b.drin(w.wer(id).unwrap().ort, -0.9) as u32;
+            }
+            let ort = w.wer(id).unwrap().ort;
+            assert!(tief == 0 && !b.drin(ort, 0.) && abstand(ort, b.ort) > 1., "{k}: {tief} Schritte im Haus, {ort:?} nach {ziel:?}");
+        }
+    }
+    /// From the closed ground at a corner the way found is the same straight line through the house, however often one looks.
+    #[test]
+    fn an_der_hausecke_haengt_keiner_fest() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        w.stelle_hin(Braukeller, [37.69728, -2.6552067], -1.9004909);
+        w.nach_dem_laden();
+        let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+        w.leute.retain(|m| m.id == 0 || m.id == id);
+        let ziel = [41.04229, -1.9147899];
+        let (mut fest, mut zahl) = (Vec::new(), 0);
+        for von in (0..8).flat_map(|i| (0..8).map(move |j| [39.3 + 0.1 * i as f32, -5. + 0.1 * j as f32])) {
+            if w.karte.frei(von) {
+                continue;
+            }
+            zahl += 1;
+            let mut w = w.clone();
+            let m = w.leute.last_mut().unwrap();
+            (m.ort, m.drin, m.rest, m.arbeit, m.pfad) = (von, None, 0., None, vec![ziel]);
+            m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            let da = (0..100).any(|_| {
+                w.schritt();
+                abstand(w.wer(id).unwrap().ort, ziel) < 0.3
+            });
+            if !da {
+                fest.push((von, w.wer(id).unwrap().ort));
+            }
+        }
+        assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
+    }
+    /// The town wall runs close past the shed: whoever fetches the cart must not stand in the wall or beyond it.
+    #[test]
+    fn der_karren_steht_diesseits_der_mauer() {
+        for vor in [2., 2.6, 3.2, 3.8, 4.4, 5., 5.6, 6.2] {
+            let mut w = Welt::neu(1);
+            let id = w.stelle_hin(Karrenschuppen, [16., -15.], 0.);
+            let b = w.bau(id).unwrap().clone();
+            let tief = b.mass()[1] / 2.;
+            for x in [-10., -5., 0., 5., 10.] {
+                w.stelle_hin(crate::Art::Mauer, b.welt([x, tief + vor]), 0.);
+            }
+            w.nach_dem_laden();
+            let b = w.bau(id).unwrap();
+            for platz in &w.stellplatz(b)[..2] {
+                let lang = w.karte.suche(b.tuer(), *platz).map(|p| p.iter().fold((0., b.tuer()), |(l, a), &o| (l + abstand(a, o), o)).0);
+                assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
             }
         }
     }
@@ -3504,7 +3621,11 @@ mod tests {
         w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true, ab: 0. });
         w.leute.clear();
         let mut p = Plan::new();
+        // Just to look one comes from this far on market day only.
+        assert!(!w.marktgang(&m, &mut p));
+        let jetzt = std::mem::replace(&mut w.zeit, 3.4 * crate::TAG as f64);
         assert!(w.marktgang(&m, &mut p));
+        w.zeit = jetzt;
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Reden, ..))));
         assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
         w.bau_mut(id).unwrap().lager[Brot] = 1;

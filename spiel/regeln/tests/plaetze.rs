@@ -81,7 +81,8 @@ fn zwei_am_selben_ziel() {
     for id in [a, b] {
         w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();
     }
-    for _ in 0..45 {
+    // Before that they have a stretch, each in his own time.
+    for _ in 0..68 {
         w.schritt();
     }
     for m in &w.leute[..2] {
@@ -386,11 +387,13 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
         m.pfad.clear();
         m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 12., Wirkung::Gib(welt::Stelle::Bau(id), Ware::Stamm, 0))].into();
     }
+    // With firewood at some other door they may stand closer.
+    let am_lager = |m: &Mensch| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(b), ..))) if *b == id);
     let mut dicht = 9f32;
     let mut da = 0;
     for _ in 0..600 {
         w.schritt();
-        let legt: Vec<Ort> = w.leute.iter().filter(|m| vier.contains(&m.id) && m.haltung == Haltung::Ablegen).map(|m| m.ort).collect();
+        let legt: Vec<Ort> = w.leute.iter().filter(|m| vier.contains(&m.id) && m.haltung == Haltung::Ablegen && am_lager(m)).map(|m| m.ort).collect();
         da = da.max(legt.len());
         for (k, a) in legt.iter().enumerate() {
             dicht = legt[..k].iter().map(|b| abstand(*a, *b)).fold(dicht, f32::min);
@@ -513,6 +516,38 @@ fn neben_die_berghuette_passt_der_steinbruch() {
         }
     }
     println!("{leer} von {alle} Plätzen für die Hütte haben keinen für den Steinbruch");
+}
+
+/// Two huts side by side: a place for the quarry counts, whichever of them it leans on in the end. The search around one of them
+/// passed over what lay nearer to the other, and the village got no stone.
+#[test]
+fn der_bruch_darf_auch_an_der_anderen_huette_lehnen() {
+    for saat in 0..4 {
+        let mut w = Welt::neu(saat);
+        w.offen = wunsch::REIHE.len() - 1;
+        let um = w.land.wesen.klippen[0];
+        let huetten = [0, 1].map(|_| {
+            let o = (0..6000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.15)).map(|(a, l)| [um[0] + l * a.sin(), um[1] + l * a.cos()]).find(|&o| w.pruefe(Art::Berghuette, o, 0.).is_ok() && w.taugt(Art::Berghuette, o, 0., Art::Steinbruch)).unwrap();
+            w.stelle_hin(Art::Berghuette, o, 0.);
+            o
+        });
+        // One place after the other is built over, until the game knows no more.
+        let mut zu = 0;
+        while let Some(&(o, d)) = w.anbauplaetze(Art::Steinbruch).first() {
+            w.stelle_hin(Art::Mauer, o, d);
+            zu += 1;
+        }
+        assert!(zu > 1, "Saat {saat}: {zu}");
+        for m in huetten {
+            let frei = (0..700).find_map(|k| {
+                let (r, v) = (6. + (k as f32 / 700.).sqrt() * 36., k as f32 * 2.399);
+                let o = [m[0] + r * v.sin(), m[1] + r * v.cos()];
+                let y = |x: f32, z: f32| w.land.y([o[0] + x, o[1] + z]);
+                w.pruefe(Art::Steinbruch, o, (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.))).is_ok().then_some(o)
+            });
+            assert_eq!(frei, None, "Saat {saat}: neben {m:?} wäre noch Platz, nach {zu}");
+        }
+    }
 }
 
 #[test]
@@ -660,6 +695,10 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
         if (w.zeit * 10.).round() as u64 % 200 == 0 {
             spieler::regiere(&mut w, &mut suche)
         }
+        // Every hour the threshold waits again for whoever has no work. By itself it hardly ever meets two at once.
+        if i % 450 == 0 {
+            w.leute.iter_mut().filter(|m| m.arbeit.is_none()).for_each(|m| m.tagwerk.arbeit = false);
+        }
         if i % 10 != 0 {
             continue;
         }
@@ -671,6 +710,7 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
             }
         }
     }
+    println!("{zu_zweit} times two of one house swept together");
     assert!(zu_zweit > 0, "nobody of one house swept together, the test saw nothing");
     assert_eq!(eng, 0, "{eng} of {zu_zweit} times two of one house swept closer than a metre");
 }

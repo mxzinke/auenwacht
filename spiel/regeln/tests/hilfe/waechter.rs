@@ -14,6 +14,8 @@ struct Gang {
     ort: Ort,
     draussen: bool,
     halb: Option<Ort>,
+    /// When they last stood on open ground.
+    offen: f64,
     /// Where somebody has kept to, since when, and how far the feet have gone meanwhile.
     anker: Ort,
     seit: f64,
@@ -133,10 +135,16 @@ impl Waechter {
                 && abstand(p, q) < 2.
                 // Round the very end of a piece half a foot is none.
                 && let Some(x) = self.mauern.iter().find(|x| kreuzt(p, q, x.1, x.2) && [x.1, x.2].iter().all(|&e| abstand(e, p).min(abstand(e, q)) > 0.5))
+                // Through the gap where the next piece has just gone.
+                && [p, [(p[0] + q[0]) / 2., (p[1] + q[1]) / 2.], q].iter().any(|&o| !w.karte_frei(o))
             {
-                aus.push(("läuft durch die Mauer".into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
+                // Whoever stood on closed ground before, say behind a door that was walled up, has to come out somewhere.
+                aus.push((if w.zeit - g.offen < 3. { "läuft durch die Mauer" } else { "kommt aus der Mauer" }.into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
             }
             g.halb = hier;
+            if w.karte_frei(m.ort) {
+                g.offen = w.zeit;
+            }
         }
     }
     fn sekunde(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
@@ -150,7 +158,7 @@ impl Waechter {
         let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| w.zeit - r.fertig > s || r.fertig == f64::MAX && w.zeit - r.da > 60. + s);
         self.mauern = w.bauten.iter().filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 90.)).filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b))).collect();
         for d in &w.dinge {
-            if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. && !w.bauten.iter().any(|b| b.art == Fischer && b.drin(d.ort, 0.)) {
+            if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. && !w.bauten.iter().any(|b| b.art == Fischer && b.fertig() && b.drin(d.ort, 0.)) {
                 aus.push(("Ware im Wasser".into(), format!("{:?} {:.1?}", d.ware, d.ort)));
             }
             let platz = w.bauten.iter().any(|b| b.fertig() && b.art.lager() && b.frei() > 30);
@@ -230,12 +238,14 @@ impl Waechter {
                 let hand = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.tauglich() && m.fuhre == Fuhre::Hand);
                 let werkt = matches!(b.art.weise(), Weise::Werk(..) | Weise::Wald | Weise::Angeln | Weise::Bruch | Weise::Stollen);
                 let lage = if werkt && b.ruhe > 300. { w.lage(b.id) } else { Lage::Ruht };
-                r.still = if hand && lage == Lage::Arbeitet { r.still + 5. } else { 0. };
+                // Trunks lie scattered all over the valley: whoever brings one from far away is at work too.
+                let holt = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..) | Wirkung::Gib(..)))));
+                r.still = if hand && !holt && lage == Lage::Arbeitet { r.still + 5. } else { 0. };
                 if r.still > 900. {
                     let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
                     aus.push(("Betrieb hat alles und ruht".into(), format!("{} | {}", was(b), l.join(" | "))));
                 }
-                let offen = b.stellen() > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && frei > 3 + w.haushalte.len() / 6;
+                let offen = b.stellen() > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && !(b.art == Wachturm && w.sold_offen()) && frei > 3 + w.haushalte.len() / 6;
                 r.leer = if offen { r.leer + 5. } else { 0. };
                 if r.leer > 120. {
                     aus.push(("Stelle bleibt leer".into(), format!("{} bei {frei} Freien", was(b))));
@@ -296,7 +306,7 @@ impl Waechter {
                         *kommt.entry((b, g)).or_default() += n as u32;
                         bau(b)
                     }
-                    Nimm(Stelle::Bau(b), ..) | Rezept(b) | Werkt(b) | Spalten(b) | Fang(b) | Brocken(b) | Feld(b) | Bauen(b) | Decken(b) | Abtragen(b) | Rein(b) | Zapfen(b) | Flicken(b) | Eisloch(b, _) => bau(b),
+                    Nimm(Stelle::Bau(b), ..) | Rezept(b) | Werkt(b) | Spalten(b) | Fang(b) | Brocken(b) | Feld(b) | Bauen(b) | Decken(b) | Abtragen(b) | Rein(b) | Zapfen(b) | Flicken(b) | Eisloch(b, _) | Gespann(b, _) | Hofwerk(b, _) => bau(b),
                     Nimm(Stelle::Ding(d), ..) => w.dinge.iter().any(|x| x.id == d),
                     Baum(i) => w.land.baeume.get(i as usize).is_some_and(|b| b.gefaellt.is_none()),
                     AnHand(k) | Bahre(k) if matches!(x, AnHand(_)) => mensch(k),
@@ -349,6 +359,19 @@ impl Waechter {
         }
         for g in w.graeber.iter().filter(|g| g.offen) {
             sag(mensch(g.wer), "offenes Grab", &|| g.name.clone());
+        }
+        if let Some(f) = w.fehde() {
+            let hier = || format!("{:?} {:?} seit {} bis {} ab {} heute {}, bote {:?} bande {}", f.herr, f.stand, f.seit, f.bis, f.ab, w.tag(), f.bote.and_then(|b| w.wer(b)).map(wer), f.bande);
+            // A letter runs four days, every stage after it a few more.
+            sag(w.tag() <= f.bis.max(f.ab) + 8, "Fehde kommt nicht voran", &hier);
+            sag(f.freunde.iter().all(|&m| mensch(m)), "Freund in der Fehde", &hier);
+            sag(!matches!(f.stand, regeln::fehde::Stand::Lager | regeln::fehde::Stand::Sturm) || w.banden.iter().any(|b| b.id == f.bande), "Fehde ohne Haufen", &hier);
+        }
+        for &m in &w.fehden.gehen {
+            sag(mensch(m), "Heimkehrer der Fehde", &|| m.to_string());
+        }
+        for b in w.bauten.iter().filter(|b| b.gespann.is_some()) {
+            sag(b.art == Ochsenstall && b.gespann.iter().flatten().flatten().all(|x| x.is_finite()), "Gespann", &|| was(b));
         }
         sag(w.taler >= 0, "Schulden", &|| w.taler.to_string());
         // One step of grace: some notes are put right on the second.

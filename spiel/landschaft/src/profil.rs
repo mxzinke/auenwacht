@@ -114,7 +114,7 @@ impl Lade {
 }
 impl Drop for Lade {
     fn drop(&mut self) {
-        let tief = TIEFE.get() - 1;
+        let tief = TIEFE.get().saturating_sub(1);
         TIEFE.set(tief);
         let ms = self.1.elapsed().as_secs_f64() * 1e3;
         if ms >= self.3 {

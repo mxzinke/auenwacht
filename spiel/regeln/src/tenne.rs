@@ -42,7 +42,7 @@ pub struct Tenne {
     tag: u32,
     runden: u8,
     /// On which day somebody fed the hens, turned the dung, brought hay to the sheep.
-    huehner: u32,
+    pub(crate) huehner: u32,
     mist: u32,
     heu: u32,
 }
@@ -65,7 +65,7 @@ pub enum Griff {
 impl Festlast {
     /// Belongs to a farm or a workshop and to no feast.
     pub fn vom_hof(self) -> bool {
-        matches!(self, Festlast::Garbe | Festlast::Stroh | Festlast::Korn | Festlast::Teppich)
+        matches!(self, Festlast::Garbe | Festlast::Stroh | Festlast::Korn | Festlast::Teppich | Festlast::Waesche)
     }
 }
 impl Welt {
@@ -103,7 +103,7 @@ impl Welt {
         let von = self.bau(self.heim(m.haushalt))?.ort;
         self.bauten.iter().filter(hof).map(|b| (abstand(b.ort, von), b)).filter(|x| x.0 < 45.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
-    fn hofwerkt(&self, id: u32, was: &[Griff]) -> Option<&Mensch> {
+    pub(crate) fn hofwerkt(&self, id: u32, was: &[Griff]) -> Option<&Mensch> {
         self.leute.iter().find(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, g)) if *i == id && was.contains(g))))
     }
     /// Along the stubble for what the sickle has left, before it is dug over.
@@ -288,6 +288,7 @@ impl Welt {
     pub(crate) fn hoflast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
         let art = if m.festlast == Some(Festlast::Teppich) { crate::Art::Handwerkerhaus } else { Bauernhof };
         let hof = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
+        let hof = if m.festlast == Some(Festlast::Waesche) { self.bau(self.heim(m.haushalt)) } else { hof };
         if let Some(b) = hof {
             p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort)]);
         }

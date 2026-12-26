@@ -450,7 +450,7 @@ pub struct Leute {
 }
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
-const MIT_WAFFE: [(&str, &str, &str, &str); 31] = [
+const MIT_WAFFE: [(&str, &str, &str, &str); 39] = [
     ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
     ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
     ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
@@ -461,6 +461,15 @@ const MIT_WAFFE: [(&str, &str, &str, &str); 31] = [
     ("spiess_winken", "winken", "wache_stehen_tag", "~"),
     ("spiess_zeigen", "zeigen", "wache_stehen_tag", "~"),
     ("spiess_rufen", "rufen", "wache_stehen_tag", ""),
+    ("spiess_strecken", "strecken", "wache_stehen_tag", ""),
+    ("spiess_suchen", "suchen", "wache_stehen_tag", ""),
+    ("bogen_strecken", "strecken", "", "bogen_stehen"),
+    ("bogen_suchen", "suchen", "", "bogen_stehen"),
+    ("spiess_jubeln", "jubeln", "wache_stehen_tag", ""),
+    ("bogen_jubeln", "jubeln", "", "bogen_stehen"),
+    // Not everybody throws up both arms in the morning.
+    ("strecken_2", "strecken", "stehen", ""),
+    ("strecken_3", "strecken", "", "stehen"),
     ("bogen_reden", "reden", "", "bogen_stehen"),
     ("bogen_reden_2", "reden_2", "", "bogen_stehen"),
     ("bogen_lachen", "lachen", "", "bogen_stehen"),
@@ -536,8 +545,9 @@ fn vorlagen(buch: &Buch) -> Vorlagen {
     let Some(szene) = crate::formen::szene("leute") else {
         return (aus, schrank, Default::default(), stoff);
     };
+    let mut wache = crate::formen::Wache::default();
     for art in ["mann", "frau", "kind"] {
-        let k = szene.instantiate_as::<Node3D>();
+        let k = wache.nimm(szene.instantiate_as::<Node3D>());
         landschaft::atem::atme();
         for x in ["mann", "frau", "kind"] {
             if x != art {
@@ -605,6 +615,7 @@ fn vorlagen(buch: &Buch) -> Vorlagen {
         k.set_scene_file_path("");
         aus.insert(art, k);
     }
+    wache.abloesen();
     (aus, schrank, std::rc::Rc::new(naht), stoff)
 }
 type Vorlagen = (HashMap<&'static str, Gd<Node3D>>, Schrank, std::rc::Rc<Naht>, Option<Gd<ShaderMaterial>>);
@@ -2969,6 +2980,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         Suchen | Staunen | Stehen | Winken if licht && !kaempft && !m.schlaf => "leuchten",
         Hinsetzen => "hinsetzen",
         Aufstehen => "aufstehen",
+        Strecken if wacht == Wacht::Keine => ["strecken", "strecken_2", "strecken_3"][m.id as usize / 2 % 3],
         Strecken => "strecken",
         Verkaufen => "verkaufen",
         Anstossen => "anstossen",
@@ -3105,6 +3117,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",
+        "strecken_2" | "strecken_3" => "strecken",
         "schlag_2" | "stoss" => "schlag",
         "getroffen_2" => "getroffen",
         "fang" => "angeln",

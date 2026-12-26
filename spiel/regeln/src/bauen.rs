@@ -429,6 +429,9 @@ pub struct Bau {
     pub tenne: Option<crate::tenne::Tenne>,
     #[serde(default)]
     pub stube: Option<crate::stube::Stube>,
+    /// The wash hangs on the line.
+    #[serde(default)]
+    pub waesche: bool,
     /// Where ox and wagon stood when they were last unhitched, and the day the axles were last greased.
     #[serde(default)]
     pub gespann: Option<[crate::Ort; 2]>,
@@ -516,7 +519,9 @@ impl Bau {
             const DRAUSSEN: [Ware; 6] = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
             let k = DRAUSSEN.into_iter().position(|x| x == w)?;
             let m = self.mass();
-            let p = [(m[0] / 2. - 0.8 - 1.25 * (k % 3) as f32) * self.reihe(), m[1] / 2. + 0.75 + 0.9 * (k / 3) as f32];
+            // Beside a bench there is room for two abreast.
+            let (n, weit, tief) = if self.hausbank() { (2, 0.95, 0.85) } else { (3, 1.25, 0.9) };
+            let p = [(m[0] / 2. - 0.8 - weit * (k % n) as f32) * self.reihe(), m[1] / 2. + 0.75 + tief * (k / n) as f32];
             return Some((self.welt(p), self.dreh + std::f32::consts::PI));
         }
         if self.art != Marktplatz || !self.fertig() {
@@ -842,7 +847,9 @@ impl Welt {
         let platz = b.stapel(w)?;
         let p = platz.0;
         let im_weg = |h: &Bau| h.id != b.id && !matches!(h.art, Weg | Marktplatz) && (h.drin(p, 0.4) || h.im_garten(p, 0.4));
-        if b.art == Wohnhaus && (self.land.fest(p) > 0 || self.land.nass(p) || self.land.am_bach(p, 0.4) || self.bauten.iter().any(im_weg)) {
+        // Nor where one would have to stand in a wall or in the neighbour's house to reach them.
+        let zugestellt = || !self.karte.frei(davor(platz));
+        if b.art == Wohnhaus && (self.land.fest(p) > 0 || self.land.nass(p) || self.land.am_bach(p, 0.4) || self.bauten.iter().any(im_weg) || zugestellt()) {
             return None;
         }
         let Some(s) = self.staende.iter().find(|s| s.ware == w && b.art == Marktplatz) else { return Some(platz) };
@@ -853,7 +860,7 @@ impl Welt {
     /// Where one stands to put a good down or to pick it up, and where it lies.
     pub(crate) fn griff(&self, b: &Bau, w: Ware) -> (Ort, Ort) {
         match self.stapel(b, w) {
-            Some((p, v)) => ([p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()], p),
+            Some(s) => (davor(s), s.0),
             // A wall is served from our side of it, unless only the other one can be reached.
             None if b.wehr.is_some() => {
                 let [innen, aussen] = [b.tuer(), [2. * b.ort[0] - b.tuer()[0], 2. * b.ort[1] - b.tuer()[1]]];
@@ -1111,19 +1118,26 @@ impl Welt {
     /// The nearest places in a growing circle, never two on one spot.
     fn ringsum(&self, art: Art, b: &Bau, anzahl: usize, aus: &mut Vec<(Ort, f32)>) {
         let abst = art.plan().mass[0].max(art.plan().mass[1]) + 1.;
-        for k in 0..700 {
-            // Quarry and mine open downhill, fields lie along the slope.
-            let (o, hang) = self.rundum(art, b.ort, k);
-            if aus.iter().any(|p| abstand(p.0, o) < abst) {
-                continue;
-            }
-            for d in if matches!(art, Steinbruch | Stollen) { [hang, hang + 0.6] } else { [b.dreh, hang] } {
-                if self.pruefe(art, o, d) == Ok(Some(b.id)) {
-                    aus.push((o, d));
-                    break;
+        let vorher = aus.len();
+        // What leans on a neighbour in the end is a place all the same, but only where there is no other.
+        for fremd in [false, true] {
+            for k in 0..700 {
+                // Quarry and mine open downhill, fields lie along the slope.
+                let (o, hang) = self.rundum(art, b.ort, k);
+                if aus.iter().any(|p| abstand(p.0, o) < abst) {
+                    continue;
+                }
+                for d in if matches!(art, Steinbruch | Stollen) { [hang, hang + 0.6] } else { [b.dreh, hang] } {
+                    if self.pruefe(art, o, d).is_ok_and(|x| x == Some(b.id) || fremd && x.is_some()) {
+                        aus.push((o, d));
+                        break;
+                    }
+                }
+                if aus.len() >= anzahl {
+                    return;
                 }
             }
-            if aus.len() >= anzahl {
+            if aus.len() > vorher {
                 return;
             }
         }
@@ -1221,6 +1235,7 @@ impl Welt {
             hoelzer: vec![],
             tenne: Some(Default::default()),
             stube: None,
+            waesche: false,
             gespann: None,
             pflege: 0,
             kirche: None,
@@ -1253,6 +1268,11 @@ impl Welt {
     pub fn stelle_hin(&mut self, art: Art, ort: Ort, dreh: f32) -> u32 {
         let an = self.pruefe(art, ort, dreh).ok().flatten();
         self.setze(art, ort, dreh, an, true)
+    }
+    /// A family in this house at once, for tests only as well.
+    #[doc(hidden)]
+    pub fn familie_hin(&mut self, koepfe: usize, haus: u32) {
+        self.familie(koepfe, Some(haus), None);
     }
     pub(crate) fn setze(&mut self, art: Art, ort: Ort, dreh: f32, an: Option<u32>, fertig: bool) -> u32 {
         self.naechste += 1;
@@ -1328,7 +1348,8 @@ impl Welt {
         if ufer {
             self.land.eis_neu();
         }
-        self.karte.umgegraben(&self.land, mitte, m[0].hypot(m[1]) / 2. + 8.);
+        // To the corner of the bank, and as far again as a field asks for its slope.
+        self.karte.umgegraben(&self.land, mitte, (m[0] / 2. + 4.6).hypot(m[1] / 2. + 4.6) + 3.);
         self.hof_geaendert();
     }
     /// The middle of the thickest wood nearby.
@@ -1576,6 +1597,10 @@ impl Bau {
         }
     }
 }
+/// Where one stands to lift what is stacked at this spot, seen in this direction.
+fn davor((p, v): (Ort, f32)) -> Ort {
+    [p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()]
+}
 
 /// Rasterise a rotated rectangle. Compute the axes once per wall.
 pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
@@ -1593,4 +1618,25 @@ pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f3
             }
         }
     }
+}
+
+/// The town wall runs right past the front door: nobody has to stand in it for the baskets there, what does not fit goes inside.
+#[test]
+fn vor_dem_haus_an_der_mauer_steht_niemand_in_ihr() {
+    let mut w = crate::Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen) = (true, 10);
+    let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+    let o = o.into_iter().find(|&[x, y]| (-9..=9).all(|k| (-9..=9).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+    let haus = w.stelle_hin(Wohnhaus, o, 0.);
+    let vorn = w.bau(haus).unwrap().mass()[1] / 2.;
+    let waren = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
+    let drinnen = |w: &crate::Welt| waren.into_iter().filter(|&g| w.stapel(w.bau(haus).unwrap(), g).is_none()).count();
+    assert_eq!(drinnen(&w), 0);
+    w.stelle_hin(Mauer, [o[0], o[1] + vorn + 2.9], 0.);
+    w.nach_dem_laden();
+    for g in waren {
+        let hier = w.griff(w.bau(haus).unwrap(), g).0;
+        assert!(w.karte.frei(hier), "{g:?} bei {hier:?}");
+    }
+    assert!((1..6).contains(&drinnen(&w)), "{}", drinnen(&w));
 }

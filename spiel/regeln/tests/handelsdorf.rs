@@ -48,7 +48,10 @@ fn bestelltes_hat_einen_festen_preis() {
     let bezahlt: i32 = w.meldungen.iter().filter_map(|m| if let Was::Geliefert(Ware::Korn, _, t) = m.was { Some(t) } else { None }).sum();
     assert_eq!(bezahlt, fest);
     // Asked for once he stands here, it is haggled over again.
-    let h = w.haendler.iter().find(|h| h.gast == Gast::Kornhaendler).unwrap().clone();
+    // Others have been at his flour already: with a regular customer the few sacks left might not move the price.
+    let h = w.haendler.iter_mut().find(|h| h.gast == Gast::Kornhaendler).unwrap();
+    h.gehandelt[Ware::Mehl as usize] -= 16;
+    let h = h.clone();
     let n = h.wagen[Ware::Mehl].min(16);
     let (teuer, mehl) = (w.gesamtpreis(&h, Ware::Mehl, n), w.festpreis(&h, Ware::Mehl) * n as i32);
     assert!(teuer > mehl, "{n} Mehl für {teuer}, bestellt {mehl}");

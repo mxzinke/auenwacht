@@ -16,12 +16,14 @@ pub struct Suche {
     pub handel: bool,
     /// No more woodcutters than this by himself, and he listens to Wendelin's warning or does not.
     pub hacker: Option<(usize, bool)>,
+    /// Hears Wendelin name one of the big things and keeps his thalers for it.
+    pub hoert: bool,
     stand: (Vec<(u32, bool)>, Vec<bool>),
     vergebens: [Vec<Art>; 4],
 }
 impl Default for Suche {
     fn default() -> Self {
-        Self { mauern: 2, tuechtig: false, handel: false, hacker: None, stand: Default::default(), vergebens: Default::default() }
+        Self { mauern: 2, tuechtig: false, handel: false, hacker: None, hoert: false, stand: Default::default(), vergebens: Default::default() }
     }
 }
 /// A player without much cleverness, to see whether the numbers hold.
@@ -81,10 +83,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             wunsch.push(art);
         }
     }
-    // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
+    // The game shows a place for another hut when the others have none left for their quarry. So he builds one, and does not stop at the second.
     let (ohne_bruch, ohne_muehle) = (zahl(Steinbruch) == 0, zahl(Muehle) == 0);
     let kein_bruch = ohne_bruch && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
-    if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
+    if (1..4).contains(&zahl(Berghuette)) && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
     }
     // The same with a forest hut that has no room for the saw.
@@ -294,7 +296,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     // Who keeps house well buys bread for the week, not for the shelf, and iron, salt and cloth in small lots while he saves for something.
     let haelt_haus = suche.tuechtig && !suche.handel;
     let (knapp, wenig) = if haelt_haus { (tuechtig::knapp(w), 4) } else { (knapp, u32::MAX) };
-    let spart_auf = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
+    let spart_auf = if haelt_haus || suche.hoert && !w.plaene.gesagt.is_empty() { tuechtig::spart_auf(w) } else { 0 };
     // No iron without a smith, no salt without somebody to salt.
     let wozu = |w: &Welt, x: Ware| !haelt_haus || match x {
         Ware::Eisen => w.hat(Art::Schmiede) && w.bestand(Ware::Werkzeug) < 10,

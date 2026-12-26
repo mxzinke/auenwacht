@@ -203,8 +203,9 @@ impl Welt {
     }
     /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
     /// Without this the dead and a captured banner once called the same woman back and forth all day.
+    /// Who is on the way to a bucket counts too: the sleeper was never wetted because somebody's hat lay about.
     pub(crate) fn beauftragt(m: &Mensch) -> bool {
-        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_))))
+        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_) | Wirkung::Eimer(true))))
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
@@ -223,7 +224,9 @@ impl Welt {
         let b = self.bau(self.heim(haushalt)).unwrap_or(&self.bauten[0]);
         let (t, o) = (b.tuer(), b.ort);
         let l = abstand(t, o).max(0.1);
-        [t[0] + (t[0] - o[0]) / l * 1.4, t[1] + (t[1] - o[1]) / l * 1.4]
+        // In a narrow lane the neighbour's back wall is that near: then right at the door.
+        let platz = |d: f32| [t[0] + (t[0] - o[0]) / l * d, t[1] + (t[1] - o[1]) / l * d];
+        [1.4, 0.9, 0.4].map(platz).into_iter().find(|&p| self.karte.frei(p) && self.karte.sieht(t, p)).unwrap_or(t)
     }
     /// A spot before the castle and the way one looks there, not under somebody's eaves.
     pub(crate) fn vor_der_burg(&self, x: f32) -> (Ort, Ort) {
@@ -1395,4 +1398,19 @@ fn nichts_kommt_zweimal_in_kurzer_zeit() {
     w.vorfaelle.push((gast.nummer(), w.tag()));
     w.letzter_anlass = w.zeit - RUHE - 1.;
     assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
+}
+
+/// Across a narrow lane stands the neighbour's back wall. Whoever came to sing at the door stood in his parlour.
+#[test]
+fn vor_der_tuer_steht_man_nicht_im_nachbarhaus() {
+    let mut w = Welt::neu(1);
+    let h = w.haushalte.iter().find(|h| h.haus.is_some_and(|b| w.bau(b).is_some_and(|b| b.art == crate::Art::Wohnhaus))).unwrap().id;
+    let b = w.bau(w.heim(h)).unwrap().clone();
+    let t = b.tuer();
+    assert!(abstand(w.vor_der_tuer(h), t) > 1.3);
+    let l = abstand(t, b.ort);
+    w.stelle_hin(crate::Art::Wohnhaus, [0, 1].map(|k| t[k] + (t[k] - b.ort[k]) / l * 5.4), b.dreh);
+    w.nach_dem_laden();
+    let p = w.vor_der_tuer(h);
+    assert!(w.karte.frei(p) && w.bauten.iter().all(|b| !b.drin(p, 0.)), "{p:?}");
 }
