@@ -17,7 +17,7 @@ pub const EISFEUER: u16 = 4;
 pub const LICHT: f32 = 0.55;
 /// Fish that one pair of hands lands more in these days beside a fire: measured, for they also walk, carry and sleep.
 /// Rather too few: nobody is told of fish that then does not come.
-const FANG: f32 = 2.5;
+const FANG: f32 = 3.5;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 
@@ -61,6 +61,10 @@ impl Welt {
             Frage::Quartier => self.nachtgast.is_none() && self.freies_bett().is_some() && self.essen() >= 2 * self.haushalte.len() as u32,
             Frage::Eis => self.bauten.iter().any(|b| b.art == Fischer && b.fertig() && self.haende(b.id) > 0 && self.eis_haelt(b.eisloch(0), TAG)),
         }
+    }
+    /// One of them could be asked today.
+    pub(crate) fn winter_fragt(&self) -> bool {
+        self.jahreszeit() == 3 && [Frage::Holz, Frage::Quartier, Frage::Eis].into_iter().any(|f| self.frage_moeglich(f))
     }
     fn essen(&self) -> u32 {
         Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum()

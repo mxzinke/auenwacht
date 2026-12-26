@@ -9,6 +9,10 @@ mod beobachten;
 mod eisloch;
 mod festplatz;
 mod folgsam;
+#[cfg(test)]
+mod langzeit;
+#[cfg(test)]
+mod leerlauf;
 mod formen;
 mod geraetschaft;
 mod gewerk;
