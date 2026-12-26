@@ -313,7 +313,15 @@ impl Spiel {
         // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX [TURN]: the camera walks along, sheets of pictures as PREFIX-0.png …
         // With a turn, counted from the face like in nah, it keeps to that side whatever stands there.
         if l[0] == "beobachte" {
-            let id = self.wen(&l[1]);
+            let mut id = self.wen(&l[1]);
+            // Nobody at it just now: two hours go by without a picture until somebody is.
+            for _ in 0..(regeln::TAG / 12. / regeln::SCHRITT) as usize {
+                if id.is_some() {
+                    break;
+                }
+                self.welt.schritt();
+                id = self.wen(&l[1]);
+            }
             let Some(m) = id.and_then(|i| self.welt.wer(i)).filter(|_| l.len() > 6) else {
                 godot_print!("SPUR beobachte: niemand für {}", l[1]);
                 return;
@@ -332,6 +340,16 @@ impl Spiel {
             b.bleibt = l.len() > 7;
             self.beobachter = Some(b);
             self.nah = id;
+            return;
+        }
+        // zusehen SECONDS EVERY PREFIX [KIND]: whatever passes before the camera as it stands, or the nearest beast of a kind.
+        if let ("zusehen", Some(m)) = (l[0].as_str(), self.welt.leute.first()) {
+            let mut b = beobachten::Beobachter::neu(m.id, z(1), z(2), l[3].clone());
+            (b.werkstatt, b.bleibt, b.tier) = (true, true, l.get(4).cloned().unwrap_or_default());
+            if let Some(t) = &mut self.teile {
+                t.kamera.unterdach = true;
+            }
+            self.beobachter = Some(b);
             return;
         }
         // werkstatt HOUSE SECONDS EVERY DISTANCE TILT PREFIX [TURN [X Z]]: waits for work there, then looks on from one spot.

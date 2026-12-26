@@ -79,6 +79,10 @@ pub(super) fn tritt(welt: &Welt, t: &Tier, nach: Ort) -> bool {
     let wand = || welt.bauten.iter().any(|b| b.fertig() && !b.art.offen() && !b.art.reihe() && b.drin(nach, rand) && abstand(b.ort, nach) < abstand(b.ort, t.ort));
     welt.karte_frei(nach) || !welt.karte_frei(t.ort) && !wand()
 }
+/// Along the walls stand barrows, crates and butts: too narrow for a sow.
+pub(super) fn am_kram(welt: &Welt, p: Ort) -> bool {
+    welt.bauten.iter().any(|b| !b.art.reihe() && b.drin(p, 1.7))
+}
 /// The nearest person who does something an animal is curious about.
 pub(super) fn reiz(welt: &Welt, ort: Ort, weit: f32, was: impl Fn(&Mensch) -> bool) -> Option<Ort> {
     let nah = welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && abstand(m.ort, ort) < weit && was(m));

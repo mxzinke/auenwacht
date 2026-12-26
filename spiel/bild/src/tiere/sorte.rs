@@ -25,6 +25,21 @@ impl Sorte {
     pub(super) fn hoch(self) -> f32 {
         [0.45, 0.65, 0.4, 0.85, 0.8, 1.5, 1.1, 0.7, 0.5][self as usize]
     }
+    /// Seconds from one movement into the next: a dog lets itself down on its haunches, a deer lifts its head from the grass.
+    pub(super) fn uebergang(self, von: &str, zu: &str) -> f32 {
+        let gang = |c: &str| matches!(c, "gehen" | "traben" | "rennen");
+        let unten = |c: &str| matches!(c, "sitzen" | "liegen");
+        match self {
+            _ if matches!(zu, "fliehen" | "geschoren_werden") => 0.25,
+            Sorte::Huhn => 0.22,
+            Sorte::Kraehe => 0.3,
+            _ if gang(von) && gang(zu) => 0.3,
+            Sorte::Hund | Sorte::Katze | Sorte::Fuchs if unten(von) != unten(zu) => 0.75 - 0.3 * gang(zu) as u8 as f32,
+            Sorte::Hund | Sorte::Katze | Sorte::Fuchs => 0.4 + 0.4 * (unten(von) && unten(zu)) as u8 as f32,
+            _ if gang(zu) || gang(von) => 0.45,
+            _ => 0.7,
+        }
+    }
     /// Metres a second of the two ways to move, as the feet are drawn.
     pub(super) fn tempo(self) -> (f32, f32) {
         [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)]

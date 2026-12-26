@@ -176,6 +176,32 @@ impl Welt {
         }
         self.heu_bringen(m, &b, p)
     }
+    /// Nothing else to do: then the yard is swept, the hay is turned, or the hens get another handful.
+    pub(crate) fn hofrunde(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || crate::wetter::faellt(self.zeit) || !(7. ..19.).contains(&self.stunde()) {
+            return false;
+        }
+        let Some(b) = self.eigener_hof(m) else { return false };
+        let vorn = b.art.plan().mass[1] / 2.;
+        let frei = |o: &Ort| self.karte.frei(*o) && self.frei_fuer(m.id, *o);
+        let hof = self.hof(b);
+        let fegt =
+            || [[1.9, 1.5], [-2.4, 1.6], [2.9, 3.]].map(|q| b.welt([q[0], vorn + q[1]])).into_iter().find(frei).map(|o| (o, b.welt([-0.4, vorn + 2.2]), Haltung::Fegen, 13.));
+        let heu = || self.am_heu(m, &hof).map(|(o, z)| (o, z, Haltung::Gabeln, 13.6));
+        let koerner = || Some(b.welt([-0.4, vorn + 1.1])).filter(frei).map(|o| (o, b.welt([-0.4, vorn + 3.]), Haltung::Saeen, 11.));
+        let dran = (self.stunde() * 2.) as u32 + m.id;
+        // Every other round one has earned a rest.
+        let was = match dran % 6 {
+            0 => fegt().or_else(heu),
+            2 => heu().or_else(fegt),
+            4 if self.nacht() => None,
+            4 => koerner().or_else(fegt),
+            _ => None,
+        };
+        let Some((o, z, h, d)) = was else { return false };
+        p.extend([Tun::Geh(o), Tun::Schau(z), Tun::Tu(h, d, Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts), Tun::Tu(h, d, Wirkung::Nichts)]);
+        true
+    }
     /// An armful for the flock, once a day while snow lies on the grass.
     pub(crate) fn heu_bringen(&self, m: &Mensch, hof: &Bau, p: &mut VecDeque<Tun>) -> bool {
         let id = hof.id;

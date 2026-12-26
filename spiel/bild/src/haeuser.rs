@@ -794,6 +794,7 @@ impl Haeuser {
             // Whoever counts the logs has a thin thread over the roof, whoever stuffs the oven a fat one.
             let (dicht, dick) = match welt.stuben() {
                 _ if b.art != Art::Wohnhaus => (1., 1.),
+                _ if welt.glimmt_nur(b.id) => (0.15, 0.6),
                 s if s < 1. => (0.35, 0.8),
                 s => (1., if s > 1. { 1.4 } else { 1. }),
             };

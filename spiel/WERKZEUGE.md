@@ -43,7 +43,11 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
 - Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.
 - `wann SEK` rechnet auf einer Kopie voraus und sagt je Haltung, wann, wo und wer zuerst. Danach mit `bis jemand HALTUNG SEK` hingehen. `bis paar Tanzen 900` wartet auf zwei nebeneinander.
-- `beobachte nochmal SEK ALLE WEIT NEIG PFAD [DREH]` schreibt eine Bildreihe `PFAD-0.png`. DREH zählt vom Gesicht aus (0 vorn, 90 Seite), ohne DREH sucht die Kamera eine freie Seite.
+- `beobachte nochmal SEK ALLE WEIT NEIG PFAD [DREH]` schreibt eine Bildreihe `PFAD-0.png`. DREH zählt vom Gesicht aus (0 vorn, 90 Seite), ohne DREH sucht die Kamera eine freie Seite. Tut es gerade niemand, laufen bis zu zwei Stunden ohne Bild ab, bis es jemand tut (`beobachte Gabeln …`).
+- `zusehen SEK ALLE PFAD [TIERART]` macht dieselben Bögen von dem, was vor der Kamera vorbeikommt, mit TIERART vom nächsten Tier dieser Art (vorher `tier ART …`, damit eins im Bild ist).
+- In solchen Bildreihen stehen Atem, Staub und Rauch still in der Luft, sobald die Leute weitergehen. Das macht nur die Aufnahme, im Spiel ziehen sie mit.
+- `uhr` springt, ohne zu durchleben: Buden und Tannengirlanden vom Tag davor bleiben stehen. Für Bilder einer anderen Jahreszeit einen Stand nehmen, der sie erlebt hat.
+- `BILDRATE=60 live …` rechnet mit 60 statt 30 Bildern je Sekunde Spielzeit.
 - `werkstatt HAUS SEK ALLE WEIT NEIG PFAD [DREH] [X Z|bei]` wartet, bis dort jemand einen Griff des Handwerks beginnt, und schreibt die Bildreihe `PFAD-0.png`. DREH zählt von der Hausfront aus, X Z verschiebt die Mitte im Haus, `bei` geht zum Arbeitenden (Förster, Weide). Einen Stand mit jedem Betrieb einmal, frei und mit Vorrat, macht `cargo run --profile schnell -p regeln --example werkstaetten -- hand.json werk.json`.
 - Ein Fest an jedem Tag des Jahres stellt `cargo run --profile schnell -p regeln --example festbild -- STAND.json TAG STUNDE AUS.json` auf (TAG 1 bis 16). `SCHLEPPT=1` hält an, sobald die Tanne unterwegs ist.
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.

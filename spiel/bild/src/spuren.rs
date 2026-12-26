@@ -81,6 +81,8 @@ fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3
                 && !welt.land.ist_fels(o)
                 && welt.land.y(o) > 0.2
                 && welt.land.fest(o) == 0
+                // Where people have worn a path nobody puts a barrel.
+                && !welt.land.trampelpfad(o)
         });
         if frei {
             let o = haus.lage * Vector3::new(x, 0., z);
