@@ -197,7 +197,7 @@ fn bericht(mut alle: Vec<Lauf>, tage: u32) {
     let fertig = |l: &Lauf| { let mut v: Vec<f32> = l.bauten.iter().filter(|b| b.0 != Art::Stadtkirche).map(|b| b.1[3]).chain([l.bulle[2]]).chain(l.kirche.iter().copied()).filter(|x| x.is_finite()).collect(); v.sort_by(f32::total_cmp); v };
     for l in &alle {
         let d = |x: &Daten| x.map(|x| if x.is_finite() { format!("{x:.0}") } else { "-".into() }).join("/");
-        println!("Saat {:>2} Rang {:.0?} | {} | Bulle {} | Kirchweih {:.0?} | bis zum ersten: Rang {} Geld {} Platz {} Spieler {} Ware {} Hände {} {:?} | Kasse {}", l.saat, &l.rang[1..], l.bauten.iter().map(|(a, x)| format!("{a:?} {}", d(x))).collect::<Vec<_>>().join(", "), d(&l.bulle), l.kirchweih, l.grund[0], l.grund[1], l.grund[2], l.grund[3], l.grund[4], l.grund[5], l.fehlt, l.ziel);
+        println!("Saat {:>2} Rang {:.0?} | {} | Bulle {} | Kirchweih {:.0?} | fertig {:.1?} | bis zum ersten: Rang {} Geld {} Platz {} Spieler {} Ware {} Hände {} {:?} | Kasse {}", l.saat, &l.rang[1..], l.bauten.iter().map(|(a, x)| format!("{a:?} {}", d(x))).collect::<Vec<_>>().join(", "), d(&l.bulle), l.kirchweih, fertig(l), l.grund[0], l.grund[1], l.grund[2], l.grund[3], l.grund[4], l.grund[5], l.fehlt, l.ziel);
     }
     let m = alle.len() as f32;
     let g = |k: usize| alle.iter().map(|l| l.grund[k]).sum::<u32>() as f32 / m;
