@@ -186,6 +186,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene). Belegt: Flusstal und Moor sind dazugekommen, die Talwahl zeigt Stärken und Schwächen als Balken. Leute nach 40 Tagen: Flusstal 147, Auental 145, Steingrund 136, Moor 120, Weiherfeld 113. Holz bleibt im Weiherfeld knapp, im dritten Jahr friert aber nur noch 1 von 24 statt 8 von 24. Eine Hochebene gibt es nicht
 - [ ] Zweite Meinung zu den Texten: Astra 6.3 liest alle Texte und Sprüche und schlägt Schöneres und Leichteres vor. Übernommen wird, was komischer oder verständlicher ist, jeder Vorschlag ist entschieden
 - [ ] Dritte Meinung zum Spielfluss: Astra 6.3 spielt als fremder Alpha-Spieler ohne Vorwissen und schreibt auf, wo es hakt, langweilt oder freut. Jeder Fund ist behoben oder begründet abgelehnt
+- [ ] Alles passt zur Jahreszeit: Maibaum nur im Mai, Johannisfeuer, Erntedank mit Erntekrone, Weihnachtsmarkt ab Ende November. Eine Probe geht durch das ganze Jahr und prüft Feste, Schmuck, Tiere, Waren und Sprüche
 - [ ] Prüfung des Codes durch Astra 6.3: Aufbau, Schreibregeln und Geschwindigkeit, damit sich das Spiel später gut weiterbauen lässt. Erst nach dem Aufräumen, jeder schwere Fund ist behoben
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
