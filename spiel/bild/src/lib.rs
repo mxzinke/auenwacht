@@ -8,13 +8,13 @@ mod beobachten;
 mod blickfeld;
 mod brand;
 mod buch;
+#[cfg(target_os = "linux")]
+mod dunkel;
 mod eisloch;
 mod fenster;
 mod festplatz;
 mod folgsam;
 mod formen;
-#[cfg(target_os = "linux")]
-mod fruehbild;
 mod geraetschaft;
 mod geschichten;
 mod gewerk;
@@ -42,6 +42,7 @@ mod leute;
 mod live;
 mod messung;
 mod naht;
+mod nebenan;
 mod platzsuche;
 mod rat;
 mod raubzeug;
@@ -93,18 +94,7 @@ use wendelin::Spruch;
 
 struct Erweiterung;
 #[gdextension]
-unsafe impl ExtensionLibrary for Erweiterung {
-    #[cfg(target_os = "linux")]
-    fn min_level() -> InitLevel {
-        InitLevel::Servers
-    }
-    #[cfg(target_os = "linux")]
-    fn on_stage_init(wann: InitStage) {
-        if wann == InitStage::Servers {
-            fruehbild::zeige();
-        }
-    }
-}
+unsafe impl ExtensionLibrary for Erweiterung {}
 
 struct Teile {
     natur: Landschaft,
@@ -141,12 +131,13 @@ impl Teile {
 #[class(base=Node3D)]
 struct Spiel {
     base: Base<Node3D>,
-    welt: Welt,
+    welt: nebenan::Nebenan,
     teile: Option<Teile>,
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
     vorhang: Option<vorhang::Vorhang>,
     auftritt: Option<auftritt::Auftritt>,
+    dunkel: Option<dunkel::Dunkel>,
     /// Back at the title evening falls over the village one comes from.
     abend: bool,
     sanft: bool,
@@ -326,11 +317,12 @@ impl INode3D for Spiel {
     fn init(base: Base<Node3D>) -> Self {
         Self {
             base,
-            welt: Welt::neu(1),
+            welt: nebenan::Nebenan::neu(Welt::neu(1)),
             teile: None,
             umzug: None,
             vorhang: None,
             auftritt: None,
+            dunkel: None,
             abend: false,
             sanft: false,
             vorgelesen: None,
@@ -440,8 +432,6 @@ impl INode3D for Spiel {
     }
     fn ready(&mut self) {
         profil::lademarke("Spiel bereit");
-        #[cfg(target_os = "linux")]
-        fruehbild::weg();
         let _p = profil::lade("Start");
         heil::melder();
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
@@ -457,13 +447,13 @@ impl INode3D for Spiel {
         zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = zahl("--saat") {
-            self.welt = Welt::neu(s as u64);
+            *self.welt = Welt::neu(s as u64);
             // The three valleys to choose from are then the same every time as well.
             self.saat = if (s as u64) < regeln::tal::GRUNDTAELER { s as u64 / 3 * 3 } else { s as u64 / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
-                self.welt = w;
+                *self.welt = w;
             }
         }
         // Behind the title lies a town that has grown for two years.
@@ -572,7 +562,7 @@ impl INode3D for Spiel {
         self.warte_auf_sicherung();
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
-        (self.umzug, self.beiwagen, self.vorhang, self.teile) = (None, None, None, None);
+        (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
         formen::speicher_lassen();
         formen::vergiss();
         haeuser::vergiss();

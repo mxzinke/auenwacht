@@ -15,7 +15,7 @@ GODOT=/path/to/godot godot/einlesen.sh                          # imports pictur
 /path/to/godot --path godot
 ```
 
-`spiel/packen.sh` builds the packages for Mac and Linux.
+`spiel/packen.sh` builds the packages for Mac and Linux. Before each release `spiel/werkzeug/fassung N` sets the version to 0.0.1-Build.N.
 
 ## Where things live
 

@@ -1,0 +1,455 @@
+//! What is in the hands: taken from belt, back, shelf or trestle, and put back there.
+use super::*;
+
+/// Where a tool waits while nobody works with it.
+#[derive(Clone)]
+pub struct Ruhe {
+    pub bau: u32,
+    pub geraet: &'static str,
+    pub lage: Transform3D,
+}
+
+pub(super) struct Ablegen {
+    pub(super) ding: Gd<MeshInstance3D>,
+    pub(super) start: Transform3D,
+    pub(super) guertel: bool,
+    /// Short enough to stay there until it is needed again.
+    pub(super) bleibt: Option<String>,
+    /// Back to its place, not to the belt.
+    pub(super) ruhe: Option<Ruhe>,
+    pub(super) zeit: f32,
+}
+
+pub(super) fn verkaufsware(w: Ware) -> &'static str {
+    match w {
+        Ware::Bier => "krug",
+        Ware::Brot => "laib",
+        Ware::Fisch | Ware::Salzfisch => "fisch",
+        Ware::Werkzeug => "hammer",
+        _ => warenbild(w),
+    }
+}
+
+pub(super) fn am_gurt(name: &str) -> bool {
+    matches!(
+        name,
+        "axt"
+            | "hammer"
+            | "kluepfel"
+            | "stemmeisen"
+            | "maischholz"
+            | "saege"
+            | "schmiedehammer"
+            | "schere"
+            | "sichel"
+            | "schwert"
+            | "keule"
+            | "spiess"
+            | "mistgabel"
+            | "angel"
+            | "spaten"
+            | "hacke"
+            | "spitzhacke"
+            | "flegel"
+            | "kelle"
+            | "besen"
+            | "nudelholz"
+            | "floete"
+            | "zange"
+            | "schild"
+            | "bogen"
+            | "laterne"
+            | "schieber"
+    )
+}
+
+/// These stay on the back. The rest is too long for it, or belongs to a place.
+pub(super) const BLEIBT: [&str; 8] = ["axt", "keule", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
+pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
+    if !ding.is_visible() {
+        return;
+    }
+    let Some(mesh) = ding.get_mesh() else { return };
+    let mut alt = MeshInstance3D::new_alloc();
+    alt.set_mesh(&mesh);
+    sicht(&alt, 0., 65.);
+    let start = k.get_global_transform().affine_inverse() * ding.get_global_transform();
+    // What is not hung on the belt stays behind where it was let go.
+    alt.set_as_top_level(!guertel);
+    k.add_child(&alt);
+    if guertel {
+        alt.set_transform(start);
+    } else {
+        alt.set_global_transform(ding.get_global_transform());
+    }
+    aus.push(Ablegen { ding: alt, start, guertel, bleibt: None, ruhe: None, zeit: 0. });
+}
+
+/// Between the palms of two arms full.
+pub(super) const ARMWEIT: f32 = 0.36;
+pub(super) const IM_ARM: [&str; 17] =
+    ["stein", "korn", "mehl", "korb_brot", "kohl", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
+pub(super) fn flach_ein(v: Vector3) -> Vector3 {
+    crate::formen::richtung(Vector3::new(v.x, 0., v.z), Vector3::BACK)
+}
+// Project the split grain onto the bark, whatever the trunk radius.
+pub(super) fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
+    let mut d = PackedByteArray::new();
+    d.resize(128 * 64 * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let x = (i % 128) as f32 / 63.5 - 1.;
+        let y = (i / 128) as f32 / 31.5 - 1. - 0.059 * (x * 9.).sin();
+        let k = 1. - x * x - 0.08 * (x * 53.).cos();
+        if y.abs() > k {
+            continue;
+        }
+        let farbe = if y.abs() < k * 0.158 {
+            [71, 36, 17, 255]
+        } else if y < 0. {
+            [167, 96, 39, 255]
+        } else {
+            [231, 176, 99, 255]
+        };
+        p.copy_from_slice(&farbe);
+    }
+    let mut bild = Image::create_from_data(128, 64, false, image::Format::RGBA8, &d).unwrap();
+    bild.generate_mipmaps();
+    let mut k = Decal::new_alloc();
+    k.set_texture(decal::DecalTexture::ALBEDO, &ImageTexture::create_from_image(&bild).unwrap());
+    k.set_normal_fade(0.61);
+    knoten.add_child(&k);
+    k
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn geraetewechsel(
+    f: &mut Figur,
+    haelt: &str,
+    holz: u8,
+    c: &Clip,
+    clip_neu: bool,
+    uebernommen: bool,
+    dt: f32,
+    ruhe: &[Ruhe],
+    bock: Option<Transform3D>,
+    hin: Option<Transform3D>,
+) {
+    let wechsel = haelt != f.haelt;
+    if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
+        return;
+    }
+    let geruest = f.knoten.get_global_transform();
+    let guertel = Transform3D::new(Basis::from_axis_angle(Vector3::FORWARD, 0.44), Vector3::new(-0.219, 0.043, -0.149));
+    if wechsel {
+        if am_gurt(&f.haelt) {
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
+            if let Some(a) = f.ablegen.last_mut().filter(|_| BLEIBT.contains(&f.haelt.as_str())) {
+                a.bleibt = Some(f.haelt.clone());
+            }
+            if let (Some(r), Some(a)) = (f.ruhe.take(), f.ablegen.last_mut())
+                && r.lage.origin.distance_squared_to(geruest.origin) < 6.
+            {
+                (a.guertel, a.bleibt, a.ruhe) = (false, None, Some(r));
+            }
+        } else if let Some(lage) = hin.filter(|_| f.haelt == "stamm") {
+            // From the shoulder down onto the trestle, where it stays.
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
+            if let Some(a) = f.ablegen.last_mut() {
+                (a.guertel, a.ruhe) = (false, Some(Ruhe { bau: 0, geraet: "", lage }));
+            }
+        } else if haelt.is_empty() && !uebernommen && f.hand.get_bone_name().to_string().ends_with("_ladung") {
+            // Set down it goes over into the store, it does not blink out.
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, false);
+        }
+        if am_gurt(haelt)
+            && let Some((_, mut a)) = f.am_guertel.take()
+        {
+            a.queue_free();
+        }
+        f.erscheint = !haelt.is_empty() && !uebernommen;
+        let nah = |r: &&Ruhe| r.lage.origin.distance_squared_to(geruest.origin);
+        f.ruhe = ruhe.iter().filter(|r| r.geraet == haelt && nah(r) < 2.6).min_by(|a, b| nah(a).total_cmp(&nah(b))).cloned();
+        f.wechselzeit = 0.;
+        haelt.clone_into(&mut f.haelt);
+        if let Some(mesh) = (!haelt.is_empty()).then(|| geraet(haelt)).flatten() {
+            f.ding.set_mesh(&mesh);
+            f.ding.show();
+        } else {
+            f.ding.hide();
+        }
+    }
+    if clip_neu || wechsel {
+        if let Some(mut schnur) = f.ding.try_get_node_as::<Node>("Seil") {
+            f.ding.remove_child(&schnur);
+            schnur.queue_free();
+        }
+        if haelt == "angel" || f.clip.ends_with("_schoepfen") {
+            let aufgabe = if f.clip.ends_with("_fang") {
+                "fang"
+            } else if haelt == "angel" {
+                "angel"
+            } else {
+                "brunnen"
+            };
+            seil(&mut f.ding, aufgabe);
+        }
+        if !haelt.is_empty() && !c.knochen.is_empty() {
+            f.hand.set_bone_name(&c.knochen);
+        }
+    }
+    f.wechselzeit = (f.wechselzeit + dt).min(0.28);
+    let u = f.wechselzeit / 0.28;
+    let q = u * u * (3. - 2. * u);
+    let gurt = Transform3D::new(guertel.basis, f.gestell.get_bone_global_pose(1).origin + guertel.origin);
+    f.ablegen.retain_mut(|a| {
+        a.zeit += dt;
+        let v = (a.zeit / 0.28).min(1.);
+        if a.guertel {
+            a.ding.set_transform(dazwischen(&a.start, &gurt, v * v * (3. - 2. * v)));
+        } else if let Some(r) = &a.ruhe {
+            a.ding.set_transform(dazwischen(&a.start, &(geruest.affine_inverse() * r.lage), v * v * (3. - 2. * v)));
+        }
+        let blende = if a.ruhe.is_some() {
+            0.
+        } else if a.bleibt.is_some() {
+            0.
+        } else if a.guertel {
+            ((v - 0.64) / 0.36).clamp(0., 1.)
+        } else {
+            v
+        };
+        a.ding.set_transparency(blende.max(f.blende));
+        if v >= 1. {
+            if let Some(was) = a.bleibt.take().filter(|w| *w != f.haelt) {
+                let mut an = BoneAttachment3D::new_alloc();
+                f.gestell.add_child(&an);
+                an.set_bone_idx(1);
+                let mut ding = MeshInstance3D::new_alloc();
+                if let Some(mesh) = a.ding.get_mesh() {
+                    ding.set_mesh(&mesh);
+                }
+                sicht(&ding, 0., 45.);
+                an.add_child(&ding);
+                ding.set_transform(f.gestell.get_bone_global_pose(1).affine_inverse() * gurt);
+                if let Some((_, mut alt)) = f.am_guertel.replace((was, an)) {
+                    alt.queue_free();
+                }
+            }
+            a.ding.queue_free();
+        }
+        v < 1.
+    });
+    if f.nebenzeit < 0.28 || clip_neu {
+        f.nebenzeit = (f.nebenzeit + dt).min(0.28);
+        let v = f.nebenzeit / 0.28;
+        if let Some(z) = &c.zusatz {
+            f.ding2.set_transparency((1. - v * 2.).max(f.blende));
+            if am_gurt(&z.geraet) {
+                let ziel = griff(z.ort, z.drehung);
+                let start = f.hand2.get_global_transform().affine_inverse() * geruest * gurt;
+                f.ding2.set_transform(dazwischen(&start, &ziel, v * v * (3. - 2. * v)));
+            }
+        }
+        if let Some((_, d)) = &mut f.dritte {
+            d.set_transparency((1. - v * 2.).max(f.blende));
+        }
+    }
+    if haelt.is_empty() {
+        return;
+    }
+    let mut ziel = griff(c.ort, c.drehung);
+    // The goods of the store have their middle at their foot, the arms take hold at both sides: the bone is at the right hand.
+    if c.knochen.ends_with("_ladung")
+        && c.geraet != "stamm"
+        && IM_ARM.contains(&haelt)
+        && let Some(m) = f.ding.get_mesh()
+    {
+        let a = m.get_aabb();
+        let mass = ((ARMWEIT + 0.006) / a.size.x).clamp(0.72, 1.12);
+        ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::splat(mass)), Vector3::new(ARMWEIT * 0.5, -(a.position.y + a.size.y * 0.36) * mass, 0.));
+    }
+    if matches!(c.geraet.as_str(), "apfel" | "muenze") {
+        let mass = match haelt {
+            "tuch" | "kohl" => 0.41,
+            "fisch" => 0.68,
+            "krug" => 0.82,
+            _ => 1.,
+        };
+        // The customer faces the stall. Keep the handle on the same side.
+        if c.geraet == "muenze" && haelt != "muenze" {
+            ziel.basis = ziel.basis * Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI);
+        }
+        ziel.basis *= mass;
+    }
+    if let ("stamm", Some((mass, mitte, hoch))) = (c.geraet.as_str(), auf_der_schulter(haelt)) {
+        // Laid over: what was up points forward. A banner leans back, for everybody to see.
+        let neig = if haelt == "tannenbaum" {
+            // Butt first, and the top sweeps the snow.
+            -1.84
+        } else if haelt.starts_with("herrenbanner") || haelt.starts_with("fehdebrief") {
+            -0.5
+        } else {
+            std::f32::consts::FRAC_PI_2
+        };
+        let b = Basis::from_axis_angle(Vector3::RIGHT, neig) * mass;
+        ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, 0.) - b * Vector3::UP * mitte);
+    }
+    if matches!(haelt, "spiess" | "mistgabel") && c.geraet == "schwert" {
+        ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
+    }
+    if let Some(ab) = f.ruhe.as_ref().map(|r| r.lage).or(bock).filter(|_| u < 1.) {
+        let start = f.hand.get_global_transform().affine_inverse() * ab;
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
+        f.ding.set_transparency(f.blende);
+    } else if am_gurt(haelt) && u < 1. {
+        let start = f.hand.get_global_transform().affine_inverse() * geruest * gurt;
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
+        f.ding.set_transparency((1. - u * 3.).max(0.));
+    } else {
+        if haelt == "stamm" {
+            // A thick one lies on the same shoulder: its underside stays where it is.
+            use crate::haeuser::{STAMMDICK, STAMMITTE, holzart, holzdick};
+            let dick = holzdick(holz);
+            let halt = STAMMITTE - Vector3::UP * STAMMDICK;
+            ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), halt - halt * Vector3::new(dick, dick, 1.));
+            if wechsel || clip_neu {
+                f.ding.set_instance_shader_parameter("holz", &holzart(holz).to_variant());
+            }
+        }
+        f.ding.set_transform(ziel);
+        // It comes out of the store or the bag while the hands close on it.
+        f.ding.set_transparency(if f.erscheint { 1. - ((u - 0.15) / 0.7).clamp(0., 1.) } else { 0. }.max(f.blende));
+    }
+}
+pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
+    if let (Some(mesh), Some(script)) = (geraet("strick"), lade::<GDScript>("res://leute/seil.gd")) {
+        let mut seil = MeshInstance3D::new_alloc();
+        seil.set_mesh(&mesh);
+        seil.set_name("Seil");
+        seil.set_script(&script);
+        seil.set("gruppe", &StringName::from(aufgabe).to_variant());
+        sicht(&seil, 0., 45.);
+        halter.add_child(&seil);
+    }
+}
+/// Size, middle and height above the log's axis of what lies on a shoulder.
+pub(super) fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
+    match was {
+        "fass" => Some((0.88, 0.226, -0.085)),
+        "mehl" => Some((0.92, 0.20, -0.09)),
+        "korn" => Some((0.98, 0.22, -0.08)),
+        "girlande" => Some((1., 0., -0.1)),
+        "leiter" => Some((1., 1.75, 0.02)),
+        "tannenbaum" => Some((1., 0.62, 0.02)),
+        x if x.starts_with("herrenbanner") => Some((1., 1.05, 0.02)),
+        x if x.starts_with("fehdebrief") => Some((1., 0.9, 0.02)),
+        _ => None,
+    }
+}
+pub(super) fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
+    Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(o[0], o[1], o[2]))
+}
+impl Figur {
+    /// The other hand, the iron in the tongs and the loaves on the peel.
+    pub(super) fn zweite_hand(&mut self, m: &Mensch, welt: &Welt, c: &Clip, clip_neu: bool, haelt: &str, bauernwehr: bool) {
+        if clip_neu {
+            // No clod of earth on the lake.
+            self.ding2.set_visible(c.zusatz.is_some() && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen));
+            if let Some((h, d)) = &mut self.dritte {
+                d.set_visible(c.dritter.is_some());
+                if let Some(z) = &c.dritter {
+                    h.set_bone_name(&z.knochen);
+                    if let Some(x) = geraet(&z.geraet) {
+                        d.set_mesh(&x);
+                    }
+                    d.set_transform(griff(z.ort, z.drehung));
+                }
+            }
+            if let Some(z) = c.dritter.as_ref().filter(|_| self.dritte.is_none()) {
+                let mut h = BoneAttachment3D::new_alloc();
+                self.gestell.add_child(&h);
+                h.set_bone_name(&z.knochen);
+                let mut d = MeshInstance3D::new_alloc();
+                if let Some(x) = geraet(&z.geraet) {
+                    d.set_mesh(&x);
+                }
+                d.set_transform(griff(z.ort, z.drehung));
+                sicht(&d, 0., 60.);
+                h.add_child(&d);
+                self.dritte = Some((h, d));
+            }
+            if let Some(z) = &c.zusatz {
+                self.hand2.set_bone_name(&z.knochen);
+                // Out of a ripe bed comes the cabbage, not the weed.
+                let reif = |id: u32| welt.bau(id).is_some_and(|b| b.reif > 0 && b.art == Art::Wohnhaus);
+                let ernte = z.geraet == "kraut" && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Feld(id))) if reif(*id));
+                let alt = match z.geraet.as_str() {
+                    "schild" if matches!(m.rolle, Rolle::Raeuber(_)) => geraet("schild_alt"),
+                    "schild" if bauernwehr => geraet("fassdeckel"),
+                    _ if ernte => geraet("kohl_hand"),
+                    _ => None,
+                };
+                if let Some(x) = alt.or_else(|| geraet(&z.geraet)) {
+                    self.ding2.set_mesh(&x);
+                }
+                self.ding2.set_transform(griff(z.ort, z.drehung));
+            }
+        }
+        // In the tongs the iron changes its shape under the hammer and its colour in the trough.
+        if let Some(x) = eisen(m).and_then(geraet)
+            && let Some((_, d)) = &mut self.dritte
+            && d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id())
+        {
+            d.set_mesh(&x);
+        }
+        // The dough stays in the oven, the loaves come out of it.
+        if haelt == "schieber" && c.dauer > 0. {
+            let last = auf_dem_schieber(m, self.seit);
+            self.ding2.set_visible(last.is_some());
+            if let Some(x) = last.filter(|_| self.frisch || clip_neu || self.seit < 2.1).and_then(geraet) {
+                self.ding2.set_mesh(&x);
+            }
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn greife(&mut self, m: &Mensch, welt: &Welt, haeuser: &Haeuser, haelt: &str, c: &Clip, clip_neu: bool, uebernommen: bool, blick: f32, dt: f32, ruhe: &[Ruhe]) {
+        // While it is being lifted the trunk still belongs to the pile.
+        let holz = match m.plan.front() {
+            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.traegt.is_none() => welt.dinge.iter().find(|d| d.id == *id).map_or(0, |d| d.holz),
+            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Bau(id), ..))) if m.traegt.is_none() => {
+                welt.bau(*id).and_then(|b| b.hoelzer.get((b.lager[Ware::Stamm] as usize).wrapping_sub(1))).copied().unwrap_or(0)
+            }
+            _ => m.holz,
+        };
+        // Boards that still lie on the trestle go up from there.
+        let bock = vom_bock(m, welt).map(|d| {
+            let ort = Vector3::new(d.ort[0], welt.land.y(d.ort) + d.hoch + 0.05, d.ort[1]);
+            let b = Basis::from_axis_angle(Vector3::UP, blick);
+            Transform3D::new(b, ort + b * Vector3::new(0., 0., 0.22))
+        });
+        let gestell = am_gestell(m, welt, haeuser);
+        let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
+        let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
+        geraetewechsel(self, haelt, holz, c, clip_neu, uebernommen, dt, ruhe, bock, hin);
+    }
+    /// The fleece grows beside whoever shears.
+    pub(super) fn ballen(&mut self, m: &Mensch) {
+        if m.haltung == Haltung::Scheren {
+            if self.ballen.is_none()
+                && let Some(mesh) = geraet("wolle")
+            {
+                let mut o = MeshInstance3D::new_alloc();
+                o.set_mesh(&mesh);
+                o.set_position(Vector3::new(0.62, 0., 0.12));
+                self.knoten.add_child(&o);
+                self.ballen = Some(o);
+            }
+            if let Some(o) = &mut self.ballen {
+                let da = (m.seit / 14.).clamp(0., 1.);
+                o.set_scale(Vector3::ONE * (0.3 + 0.7 * da.sqrt()));
+            }
+        } else if let Some(mut o) = self.ballen.take() {
+            o.queue_free();
+        }
+    }
+}

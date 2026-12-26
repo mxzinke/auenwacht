@@ -74,7 +74,7 @@ impl Spiel {
     }
     /// `danach`: what is left to do once the village stands.
     pub(crate) fn beginne(&mut self, welt: Welt, danach: impl FnOnce(&mut Self) + 'static) {
-        self.welt = welt;
+        *self.welt = welt;
         self.geladen = None;
         self.merkzettel.clear();
         (self.netz, self.netzbote) = (Default::default(), None);

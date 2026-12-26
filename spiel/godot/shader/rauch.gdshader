@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 global uniform float tageslicht;
+global uniform float regen;
 global uniform vec2 wind;
 global uniform vec3 sonnenlicht;
 uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
@@ -10,6 +11,8 @@ uniform float saeule = 0.;
 uniform float dampf = 0.;
 varying vec4 dunst;
 varying flat vec3 los;
+// Where the light comes from, across the puff, and how much it tells its two sides apart.
+varying flat vec3 seite;
 
 void vertex() {
     float a = INSTANCE_CUSTOM.x;
@@ -28,6 +31,8 @@ void vertex() {
     float abend=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
     float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
     farbe=mix(farbe,vec3(2.16,1.19,.46),abend*(.24+.75*gegen*gegen));
+    vec2 l=(VIEW_MATRIX*vec4(sonnenlicht,0.)).xy;
+    seite=vec3(dot(l,vec2(cos(a),sin(a))),dot(l,vec2(sin(a),-cos(a))),mix(.25,1.,tageslicht)*(1.-glut)*(1.-.8*dampf)*(1.-.8*regen));
     dunst = vec4(farbe, COLOR.a * (1.+.8*dampf) * mix(.69+.5*saeule,1.+.44*abend+.3*saeule,tageslicht) * smoothstep(mix(4.,.8,dampf),mix(17.,3.,dampf),length(mitte)) * (1.-smoothstep(95.,150.,length(mitte)*(1.-.53*saeule))));
 }
 void fragment() {
@@ -40,6 +45,8 @@ void fragment() {
     float jung = 1.-smoothstep(.0,.35,los.z);
     float dicht = huelle*mix(.42+1.05*(grob*.45+fein*.55),.80+.35*fein,jung*.75);
     float fort = .46*los.z;
-    ALBEDO = dunst.rgb*(.80+.36*fein);
+    // Every curl has a side in the sun and one in its own shade: a small cloud, no grey rag.
+    float hell = smoothstep(-.75,.80,dot((UV-.5)*2.,seite.xy)+(fein-.5)*1.5+(grob-.5)*.6);
+    ALBEDO = dunst.rgb*(.80+.36*fein)*mix(vec3(1.),mix(vec3(.60,.66,.80),vec3(1.30,1.20,1.04),hell),seite.z);
     ALPHA = dunst.a * smoothstep(.02+fort,.86+fort*.6,dicht);
 }

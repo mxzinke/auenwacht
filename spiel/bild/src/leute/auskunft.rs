@@ -1,0 +1,123 @@
+//! What others want to know of the figures.
+use super::*;
+
+impl Leute {
+    /// How far somebody is with tipping up a cart, 0 to 1.
+    pub fn kippt(&self, id: u32) -> Option<f32> {
+        let f = self.figuren.get(&id).filter(|f| f.clip.ends_with("_kippen"))?;
+        Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
+    }
+    /// Houses whose door is open just now.
+    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<(u32, u8)> {
+        let mut auf = crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()));
+        // A stretcher needs it open until the last hand is through.
+        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some((t.haus, 0))));
+        auf
+    }
+    /// Which places of a house are empty, because their tool is in use or on its way.
+    pub fn genommen(&self, bau: u32) -> Vec<Transform3D> {
+        let f = self.figuren.values();
+        f.flat_map(|f| f.ruhe.iter().chain(f.ablegen.iter().filter_map(|a| a.ruhe.as_ref()))).filter(|r| r.bau == bau).map(|r| r.lage).collect()
+    }
+    pub fn traeger(&self) -> [Option<Transform3D>; 3] {
+        self.traegt
+    }
+    /// Whoever carries a light while the horn blows, and where it is.
+    pub fn laternen(&self) -> impl Iterator<Item = (u32, Vector3)> {
+        self.figuren.iter().filter(|(_, f)| f.sichtbar).filter_map(|(id, f)| Some((*id, f.flamme?)))
+    }
+    /// Toes in the world and hands on the body, for the ruler.
+    pub fn glieder(&self, id: u32) -> Option<crate::beobachten::Glieder> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let art = f.clip.split('_').next()?;
+        let ort = |n: &str| match f.gestell.find_bone(&format!("{art}_{n}")) {
+            i if i >= 0 => f.gestell.get_bone_global_pose(i).origin,
+            _ => Vector3::ZERO,
+        };
+        let welt = f.gestell.get_global_transform();
+        Some(crate::beobachten::Glieder {
+            zehen: if f.fuesse.is_active() {
+                let b = f.fuesse.bind();
+                [b.zehen[0], b.zehen[1]]
+            } else {
+                ["toes_l", "toes_r"].map(|n| welt * ort(n))
+            },
+            haende: ["hand_l", "hand_r"].map(ort),
+            ort: f.knoten.get_position(),
+            clip: f.clip.clone(),
+            nah: f.fuesse.is_active(),
+        })
+    }
+    /// Everybody close enough to be measured, for gliedmass.rs.
+    #[cfg(werkzeug)]
+    pub fn leiber(&self, welt: &Welt) -> Vec<crate::gliedmass::Leib> {
+        let nah = |m: &&Mensch| m.tot.is_none();
+        welt.leute
+            .iter()
+            .filter(nah)
+            .filter_map(|m| self.figuren.get(&m.id).filter(|f| f.sichtbar && f.zeigt && !f.clip.is_empty() && f.fuesse.is_active()).map(|f| (m, f)))
+            .map(|(m, f)| crate::gliedmass::Leib {
+                id: m.id as u64,
+                name: format!("{} {}", m.id, m.name),
+                clip: f.clip.clone(),
+                tut: format!("{:?} {:.2} m/s {:?} dann {:?}{}", m.haltung, m.tempo, m.traegt, m.plan.front(), if f.gang.is_some() { " in der Tür" } else { "" }),
+                gestell: f.gestell.clone(),
+                dinge: [&f.ding, &f.ding2].into_iter().chain(f.dritte.as_ref().map(|d| &d.1)).cloned().collect(),
+                wurzel: f.knoten.get_global_transform(),
+            })
+            .collect()
+    }
+    /// The sixteen nearest to the eye, for the bushes they push through.
+    pub fn gaenger(&self, auge: Vector3) {
+        let mut nah: Vec<(f32, Vector3)> =
+            self.figuren.values().filter(|f| f.sichtbar).filter_map(|f| f.lage).map(|l| (l.0.distance_squared_to(auge), l.0)).filter(|n| n.0 < 45. * 45.).collect();
+        nah.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let platz = |i: usize| nah.get(i).map_or([1e6; 2], |n| [n.1.x, n.1.z]);
+        for (k, name) in ["gaenger", "gaenger2"].into_iter().enumerate() {
+            let c = [0, 1, 2, 3].map(|j| {
+                let (a, b) = (platz(8 * k + 2 * j), platz(8 * k + 2 * j + 1));
+                Vector4::new(a[0], a[1], b[0], b[1])
+            });
+            RenderingServer::singleton().global_shader_parameter_set(name, &Projection::from_cols(c[0], c[1], c[2], c[3]).to_variant());
+        }
+    }
+    /// A bone of somebody who is to be seen, in the world.
+    pub fn knochen(&self, id: u32, name: &str) -> Option<Transform3D> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let i = f.gestell.find_bone(&format!("{}_{name}", f.clip.split('_').next()?));
+        (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
+    pub fn clip(&self, id: u32) -> &str {
+        self.figuren.get(&id).map_or("", |f| &f.clip)
+    }
+    /// A lantern, a shield, a pair of tongs.
+    pub fn links_voll(&self, id: u32) -> bool {
+        self.figuren.get(&id).is_some_and(|f| f.ding2.is_visible())
+    }
+    /// Seconds into the movement one sees, for whatever has to keep step with the hands.
+    pub fn zeit(&self, id: u32) -> Option<f32> {
+        self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.seit)
+    }
+    pub fn blick(&self, id: u32) -> Option<f32> {
+        self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.1))
+    }
+    /// The skull, and how it is turned.
+    pub fn kopf(&self, id: u32) -> Option<Transform3D> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let i = f.gestell.find_bone(&format!("{}_head", f.clip.split('_').next()?));
+        (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
+    /// Where the two fists are that hold a cart: how high and how far ahead of the body.
+    pub fn faeuste(&self, id: u32) -> Option<Vector2> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && (f.clip.ends_with("_schieben") || f.clip.ends_with("_kippen")))?;
+        let art = f.clip.split('_').next()?;
+        let [l, r] = ["l", "r"].map(|s| f.gestell.find_bone(&format!("{art}_fingers_{s}")));
+        (l >= 0 && r >= 0).then(|| {
+            let o = (f.gestell.get_bone_global_pose(l).origin + f.gestell.get_bone_global_pose(r).origin) * 0.5;
+            Vector2::new(o.y + 0.012, o.z - 0.022)
+        })
+    }
+    pub fn ort(&self, id: u32) -> Option<Vector3> {
+        self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
+    }
+}
