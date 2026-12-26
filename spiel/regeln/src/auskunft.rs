@@ -39,7 +39,11 @@ impl Art {
             return Rang::ALLE[i + 1];
         }
         if let Some(i) = Art::VORHABEN.iter().position(|&a| a == self) {
-            return if i < crate::vorhaben::IM_DORF { Rang::Dorf } else { Rang::Marktflecken };
+            return match i {
+                _ if i < crate::vorhaben::IM_HOFDORF => Rang::Hofdorf,
+                _ if i < crate::vorhaben::IM_DORF => Rang::Dorf,
+                _ => Rang::Marktflecken,
+            };
         }
         if self == Stadtkirche {
             return Rang::Stadt;

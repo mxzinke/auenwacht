@@ -7,6 +7,7 @@ use crate::weg::Karte;
 use crate::wunsch::Rang;
 use crate::{Ort, WAREN, Ware, Ware::*, Zufall, abstand};
 use std::collections::VecDeque;
+use std::f32::consts::PI;
 
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -438,7 +439,10 @@ impl Welt {
             let um = self.zufall.zwischen(0., 6.28);
             let r = self.zufall.zwischen(0.5, 2.);
             let mitte = von.unwrap_or(vor);
-            let ort = [mitte[0] + r * um.sin(), mitte[1] + r * um.cos()];
+            // Before the door, not in the wall beside it, and in nobody's place.
+            let um_die_tuer = (0..24).map(|k| (um + (k as f32 * 3.625) * PI, r + 0.7 * (k / 8) as f32)).map(|(w, r)| [mitte[0] + r * w.sin(), mitte[1] + r * w.cos()]);
+            let draussen = |o: &Ort| !self.bauten.iter().any(|b| b.drin(*o, 0.3));
+            let ort = um_die_tuer.clone().find(|o| draussen(o) && self.frei_fuer(0, *o)).or_else(|| um_die_tuer.clone().find(draussen)).unwrap_or(mitte);
             // A face nobody has yet, or the one that is rarest here.
             let gesicht = {
                 let (g, n) = (self.zufall.unter(64) as u8, crate::leute::koepfe(wer));
