@@ -47,7 +47,7 @@ pub enum Urteil {
 /// Thalers on top for what a dealer needs badly.
 pub const DRINGEND: i32 = 2;
 /// How near a guard with a lantern must come to see a thief.
-pub(crate) const LATERNE: f32 = 9.;
+pub const LATERNE: f32 = 9.;
 const LANGFINGER: [&str; 6] = ["Klau-Klaus", "Langfinger-Lutz", "Der leise Lothar", "Greif-Gisbert", "Mopps", "Stibitz-Fritz"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

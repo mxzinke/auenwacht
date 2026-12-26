@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 
 /// So far from the click a guard still finds a dry spot to stand on.
 const UMWEG: i32 = 24;
+/// Nights they stay away after a raid.
+pub const ATEMPAUSE: u32 = 3;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Bande {
@@ -207,7 +209,7 @@ impl Welt {
         // Where nobody stands up to them they soon come back, and bring others.
         let wehrlos = self.geschichte.wehrlos.min(3) as f32;
         let gefahr = self.schutz(false) * (v / 400.).min(0.8) * (1. + 0.4 * wehrlos) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
-        (ruhe >= 3 && self.zufall.zahl() < gefahr).then(|| (2. + v / 160. + 2. * wehrlos).min(3.5 + self.tag() as f32 / 14. + 1.5 * wehrlos).min(10.) as u16)
+        (ruhe >= ATEMPAUSE && self.zufall.zahl() < gefahr).then(|| (2. + v / 160. + 2. * wehrlos).min(3.5 + self.tag() as f32 / 14. + 1.5 * wehrlos).min(10.) as u16)
             .map(|n| n.saturating_sub(self.beschuetzt()).max(2))
     }
     /// Robbers at a chosen place, for trying out a fight.

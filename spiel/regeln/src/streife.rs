@@ -15,14 +15,12 @@ const SCHUSSWEITE: f32 = 24.;
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
 }
+/// What is left of raids and of thieves behind a closed ring of wood, of stone, and with a walk.
+pub const SCHRECKT: [[f32; 3]; 2] = [[0.6, 0.45, 0.35], [0.3, 0.15, 0.1]];
 impl Welt {
     /// How much a closed ring puts off those who come in the dark, by its stage.
     pub fn schutz(&self, dieb: bool) -> f32 {
-        if !self.ring.zu {
-            return 1.;
-        }
-        let k = self.wehrstufe().min(2) as usize;
-        if dieb { [0.3, 0.15, 0.1][k] } else { [0.6, 0.45, 0.35][k] }
+        if self.ring.zu { SCHRECKT[dieb as usize][self.wehrstufe().min(2) as usize] } else { 1. }
     }
     fn wachen(&self) -> Vec<u32> {
         let mut v: Vec<u32> = self.leute.iter().filter(|m| self.ist_wache(m)).map(|m| m.id).collect();

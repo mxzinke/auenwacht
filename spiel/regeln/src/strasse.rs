@@ -23,7 +23,7 @@ impl Decke {
         self as u8 + 1
     }
     /// Seconds of work of one hand for a metre.
-    fn muehe(self) -> f32 {
+    pub fn muehe(self) -> f32 {
         [2.4, 7.][self as usize]
     }
 }
@@ -553,13 +553,15 @@ impl Bau {
         punkt(&self.zug, laenge(&self.zug) * self.fortschritt)
     }
 }
+/// Metres one stone covers.
+pub const JE_STEIN: [f32; 2] = [9., 4.];
 fn kosten(l: f32, decke: Decke, bruecke: bool) -> Vec<(Ware, u16)> {
-    let stein = |je: f32| ((l / je).round() as u16).max(1);
+    let stein = || ((l / JE_STEIN[decke as usize]).round() as u16).max(1);
     match (decke, bruecke) {
-        (Decke::Kies, false) => vec![(Stein, stein(9.))],
-        (Decke::Kies, true) => vec![(Stein, stein(9.)), (Stamm, 2), (Bretter, 3)],
-        (Decke::Pflaster, false) => vec![(Stein, stein(4.))],
-        (Decke::Pflaster, true) => vec![(Stein, stein(4.) + 5)],
+        (Decke::Kies, false) => vec![(Stein, stein())],
+        (Decke::Kies, true) => vec![(Stein, stein()), (Stamm, 2), (Bretter, 3)],
+        (Decke::Pflaster, false) => vec![(Stein, stein())],
+        (Decke::Pflaster, true) => vec![(Stein, stein() + 5)],
     }
 }
 fn muehe(l: f32, decke: Decke, bruecke: bool) -> f32 {

@@ -20,11 +20,11 @@ const SAMMELN: f32 = 24.;
 /// A bucket takes this much off a fire.
 const EIMER: f32 = 0.24;
 /// People with buckets at one fire.
-const LOESCHER: usize = 5;
+pub const LOESCHER: usize = 5;
 /// By day more of them dare to come along.
 const GABELN: usize = 6;
 /// Mended by one board.
-const JE_BRETT: f32 = 0.25;
+pub const JE_BRETT: f32 = 0.25;
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)

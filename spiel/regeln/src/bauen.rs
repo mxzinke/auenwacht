@@ -59,6 +59,10 @@ pub enum Art {
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
+/// Loads more in the cellars of the castle for each part that is added.
+pub const BURGKELLER: u16 = 40;
+/// How many workshops lean on one house.
+pub const ANBAUTEN: usize = 3;
 /// So far apart are two stages at least: both boats lie between them. With more, a house on the shore had room for one only.
 pub const STEGE: f32 = 7.;
 /// How the work of a place goes.
@@ -635,7 +639,7 @@ impl Bau {
     }
     /// Loads that fit in; a grown castle has deeper cellars.
     pub fn raum(&self) -> u16 {
-        self.art.platz() + 40 * self.stufe as u16
+        self.art.platz() + BURGKELLER * self.stufe as u16
     }
     /// The stubble goes under with the first spade, bed by bed.
     pub(crate) fn umgraben(&mut self) {
@@ -1001,7 +1005,7 @@ impl Welt {
             if d > plan.weit + 3. {
                 break;
             }
-            if self.bauten.iter().filter(|b| b.an == Some(id)).count() < 3 {
+            if self.bauten.iter().filter(|b| b.an == Some(id)).count() < ANBAUTEN {
                 return Ok(Some(id));
             }
             nein = Nein::Voll;
@@ -1516,10 +1520,12 @@ impl Welt {
     }
 }
 pub type Rezept = (f32, &'static [(Ware, u16)], &'static [(Ware, u16)]);
+/// What the smith makes when the guards need it.
+pub const WAFFENREZEPT: Rezept = (140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]);
 impl Bau {
     pub fn rezept(&self) -> Option<Rezept> {
         if self.art == Schmiede && (self.waffen || self.eilig) {
-            return Some((140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]));
+            return Some(WAFFENREZEPT);
         }
         match self.art.weise() {
             Weise::Werk(d, e, a) => Some((d, e, a)),

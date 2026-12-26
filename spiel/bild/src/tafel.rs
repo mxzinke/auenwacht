@@ -60,6 +60,8 @@ pub enum Blatt {
     Messung,
     /// Sound, letters and light, before there is a village.
     Einstellungen,
+    /// Wendelin's house book.
+    Hausbuch,
     Titel,
     /// Nobody lives here any more.
     Ende,
@@ -85,6 +87,9 @@ pub enum Wunsch {
     Luecke,
     Wahl(Wahl),
     Blatt(Option<Blatt>),
+    /// Opens the house book at this page, or turns to it.
+    Buch(crate::hausbuchtexte::Seite),
+    BuchZurueck,
     Tempo(f32),
     Hin(Ort),
     /// There as well, but the panel stays.
@@ -198,7 +203,7 @@ fn wehrbild(a: Art, stufe: u8) -> Option<Gd<Texture2D>> {
 fn ware(w: Ware) -> Option<Gd<Texture2D>> {
     bild("ware", &schluessel(w.name()))
 }
-fn grund(g: regeln::welt::Grund) -> String {
+pub fn grund(g: regeln::welt::Grund) -> String {
     use regeln::welt::Grund as G;
     match g {
         G::Abgewiesen => "wortbruch".into(),
@@ -297,6 +302,8 @@ mod aushang;
 pub mod bogen;
 #[path = "wehrtafel.rs"]
 mod wehrtafel;
+#[path = "hausbuch.rs"]
+mod hausbuch;
 /// Small builders for the pieces of a panel.
 #[derive(Clone)]
 pub struct Werk {
@@ -825,6 +832,8 @@ pub struct Stand2 {
     pub schrift: usize,
     pub grafik: usize,
     pub frage: Option<u32>,
+    /// The open page of the house book, and whether there is one before it.
+    pub buch: (crate::hausbuchtexte::Seite, bool),
 }
 /// A layer over the whole picture that catches no mouse.
 fn ganzflaeche(eltern: &mut Gd<Control>) -> Gd<Control> {
@@ -1863,6 +1872,7 @@ impl Tafel {
                 _ => return None,
             };
             let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));
+            w.buch_im_kopf(welt, &kopf, s.wahl);
             let mut l = ScrollContainer::new_alloc();
             l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
             let mut innen = innen;
@@ -1937,6 +1947,7 @@ impl Tafel {
             sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
             sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
             sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            sp.add_child(&w.knopf(bild("knopf", "buch"), 38., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
             z.add_child(&sp);
             let mut r = w.rahmen("leiste", 10.);
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
@@ -2140,6 +2151,7 @@ impl Tafel {
     }
     fn mitte(&mut self, welt: &Welt, s: Stand2, gemessen: &str) {
         let w = self.werk.clone();
+        let buchhoehe = hausbuch::hoehe(self.wurzel.get_size(), self.oben);
         let st = stempel(|h| {
             format!("{:?}", s.blatt).hash(h);
             match s.blatt {
@@ -2147,6 +2159,7 @@ impl Tafel {
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
+                Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
                 _ => {}
             }
@@ -2170,6 +2183,7 @@ impl Tafel {
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
+                Blatt::Hausbuch => w.hausbuch(welt, s.buch.0, s.buch.1, buchhoehe).upcast(),
                 Blatt::Laden => w.staende().upcast(),
                 Blatt::Tal => w.taeler(s.saat).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
@@ -3825,6 +3839,10 @@ impl Werk {
             }
             None => {}
         }
+        if k.is_some() || haus == 0 {
+            z.add_child(&self.luft());
+        }
+        z.add_child(&self.buchknopf(28., crate::hausbuchtexte::Seite::Ware(w)));
         s.add_child(&z);
         r.add_child(&s);
         r.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -4175,6 +4193,7 @@ impl Werk {
             Blatt::Leute => "Leute",
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
+            Blatt::Hausbuch => "Wendelins Hausbuch",
             Blatt::Laden => "Laden",
             Blatt::Tal => "Wohin?",
             Blatt::Messung => "Leistung",
