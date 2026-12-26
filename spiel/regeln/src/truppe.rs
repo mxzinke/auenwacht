@@ -44,7 +44,7 @@ impl Welt {
     }
     /// Has a spear, or fights with whatever comes to hand.
     pub fn bewaffnet(&self, m: &Mensch) -> bool {
-        self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
+        self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
     }
     /// Helmet and mail: what lies in the rack beyond the spears.
     pub fn geruestet(&self, m: &Mensch) -> bool {
@@ -92,7 +92,7 @@ impl Welt {
             return;
         }
         let m = &self.leute[i];
-        if m.rolle != Rolle::Dorf || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
+        if m.rolle != Rolle::Dorf && !self.ist_freund(m) || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
@@ -254,7 +254,7 @@ impl Welt {
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.truhe == 0) else { return };
         if n > 0 {
             (b.truhe, b.traeger) = (n, m.id);
-            self.taler -= n;
+            self.bucht(crate::kasse::Posten::Dank, -n);
             self.melde(Was::Truhe(n), self.bauten[0].tuer());
         }
     }
@@ -298,7 +298,7 @@ impl Welt {
     pub(crate) fn beutel_auf(&mut self, id: u32, ort: Ort) {
         let Some(k) = self.beutel.iter().position(|b| b.id == id) else { return };
         let b = self.beutel.remove(k);
-        self.taler += b.taler;
+        self.bucht(crate::kasse::Posten::Dank, b.taler);
         self.melde(Was::Beute(b.taler), ort);
     }
     /// The band is gone, one way or the other. The village remembers how it went.

@@ -63,6 +63,10 @@ impl Welt {
     pub fn wird_abgerissen(&self, id: u32) -> bool {
         self.abbrueche.iter().any(|a| a.bau == id && !a.laeuft)
     }
+    /// The castle stays, and so does a church once people pray in it.
+    pub fn reissbar(&self, id: u32) -> bool {
+        self.bau(id).is_some_and(|b| b.art != Burg && (b.kirche.is_none() || b.stufe == 0))
+    }
     /// Down with it, or back again.
     pub(crate) fn abreissen(&mut self, id: u32) -> Result<(), bauen::Nein> {
         // A road is given up as a whole, or laid back as a whole.
@@ -78,7 +82,7 @@ impl Welt {
             }
             return Ok(());
         }
-        let Some(b) = self.bau(id).filter(|b| b.art != Burg && (b.kirche.is_none() || b.stufe == 0)) else { return Err(bauen::Nein::Gesperrt) };
+        let Some(b) = self.bau(id).filter(|_| self.reissbar(id)) else { return Err(bauen::Nein::Gesperrt) };
         // What leans on a house that goes only stays together with it.
         if let Some(h) = b.an.filter(|_| b.abriss) {
             match self.bau(h) {
@@ -117,8 +121,13 @@ impl Welt {
         self.hof_geaendert();
     }
     /// The boards stay up, and whoever has found nothing else comes back.
-    fn behalten(&mut self, a: Abbruch) {
-        for i in self.mit_anbauten(a.bau) {
+    fn behalten(&mut self, mut a: Abbruch) {
+        let alle = self.mit_anbauten(a.bau);
+        // Sheds that were to go by themselves stay as well.
+        for x in self.abbrueche.extract_if(.., |x| x.laeuft && alle.contains(&x.bau)) {
+            a.arbeiter.extend(x.arbeiter);
+        }
+        for i in alle {
             self.bau_mut(i).unwrap().abriss = false;
         }
         let voll = self.haushalte.iter().any(|h| h.haus == Some(a.bau));

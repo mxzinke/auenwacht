@@ -106,7 +106,7 @@ impl Welt {
             }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
-            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Setzen | Einschiessen | Ausbacken | Aufnehmen | Abschieben | Gluehen | Abschrecken | Einmaischen | Abfuellen | Brechen, ..)));
+            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Setzen | Einschiessen | Ausbacken | Aufnehmen | Abschieben | Gluehen | Abschrecken | Einmaischen | Abfuellen | Brechen | Dreschen | Gabeln | Schirren | Schmieren | Weben | Naehen | Schustern, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = !matches!(m.rolle, Rolle::Raeuber(_))
                 && danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
@@ -179,7 +179,7 @@ impl Welt {
         if offen.is_empty() && !self.jemand_naeher(m, b) {
             return;
         }
-        let weit = |x: &f32| abstand(platz(*x)[0], m.ort);
+        let weit = |x: &f32| abstand(platz(*x)[if gut(platz(*x)[0]) { 0 } else { 1 }], m.ort);
         // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
         let tuer = b.tuer();
         let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));
@@ -415,9 +415,11 @@ fn breite(m: &Mensch) -> f32 {
         0.36
     }
 }
+/// Half the wheel of a barrow and the stones along the edge of an open workshop.
+pub(crate) const KARRENRAD: f32 = 0.52;
 /// From the hand on the rope to the middle of the ox, and from there to the front of the wagon.
 pub const STRICK: f32 = 2.5;
-const DEICHSEL: f32 = 2.22;
+pub const DEICHSEL: f32 = 2.22;
 /// Ox and wagon keep their own place: they are drawn along and do not swing round with the leader.
 pub(crate) fn zug(m: &Mensch) -> [Ort; 2] {
     m.zug.unwrap_or_else(|| {
@@ -575,10 +577,12 @@ impl Welt {
         let geht = |o: Ort, nah: &[(&str, (Ort, f32, Ort))]| {
             let l = abstand(o, z).max(0.1);
             let v = [(z[0] - o[0]) / l, (z[1] - o[1]) / l];
-            self.karte.frei(o) && [(0.8, 0.5), (1.5, 0.6)].iter().all(|&(l, r)| nah.iter().all(|(_, k)| abstand_kasten([o[0] + l * v[0], o[1] + l * v[1]], k).1 > r - 0.08))
+            let weg = |l: f32, r: f32, k: &(Ort, f32, Ort)| abstand_kasten([o[0] + l * v[0], o[1] + l * v[1]], k).1 > r;
+            // Of a floor the edging stands out as well, and the wheel is the first to run against it.
+            self.karte.frei(o) && nah.iter().enumerate().all(|(i, (_, k))| weg(0.8, 0.42, k) && weg(1.5, 0.52, k) && (i < fest || weg(1.91, KARRENRAD, k)))
         };
         let orte = || (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]);
-        let reicht = |o: Ort| da.iter().all(|k| abstand_kasten(o, k).1 < 2.6);
+        let reicht = |o: Ort| da.iter().all(|k| abstand_kasten(o, k).1 < 2.75);
         let vor = (nah.len() > fest).then(|| orte().find(|&o| reicht(o) && geht(o, &nah))).flatten();
         vor.or_else(|| orte().find(|&o| reicht(o) && geht(o, &nah[..fest]))).or_else(|| orte().find(|&o| geht(o, &nah[..fest]))).unwrap_or(x)
     }
@@ -628,6 +632,11 @@ impl Welt {
             if !laesst {
                 let ab = abstand(o, m.ort) > 9.;
                 o = nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt });
+                // Unhitched the wagon stays.
+                if m.lose {
+                    self.leute[i].zug = Some([o, w]);
+                    continue;
+                }
                 w = nachziehen(w, o, DEICHSEL, f32::MAX);
                 // Round a corner they are drawn against the wall and slide along it, not through.
                 let mut nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };

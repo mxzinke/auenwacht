@@ -26,7 +26,7 @@ fn traegt_leiche(m: &Mensch) -> bool {
 impl Bande {
     /// Comes to rob, and has not had enough yet.
     pub fn stuermt(&self) -> bool {
-        self.lager.is_none() && !self.dieb && !self.flieht
+        self.lager.is_none() && !self.dieb && !self.flieht && !self.wartet
     }
 }
 impl Welt {
@@ -74,11 +74,28 @@ impl Welt {
                 self.abbrechen(i);
             }
         }
+        self.ferne_posten();
         // A robber right in front of somebody with a basket: down with it.
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
             let voll = m.traegt.is_some() || m.eimer;
             if voll && m.fuhre == Fuhre::Hand && m.hoch <= 0. && self.ist_wache(m) && !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Ablegen, ..))) && self.bedroht(m.ort, SCHEU).is_some() {
+                self.abbrechen(i);
+            }
+        }
+    }
+    /// A post from quiet days, far from everything, while they are already between our houses: whoever stands there
+    /// comes running. Posts given during the raid are meant that way.
+    fn ferne_posten(&mut self) {
+        let haus = |o: Ort| self.bauten.iter().any(|b| !b.art.wehr() && !b.art.offen() && abstand(b.ort, o) < 16.);
+        let da: Vec<Ort> = self.feinde().filter(|f| self.banden.iter().any(|b| f.rolle == Rolle::Raeuber(b.id) && b.stuermt())).map(|f| f.ort).filter(|&o| haus(o)).collect();
+        if da.is_empty() {
+            return;
+        }
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            if m.gegner.is_none() && m.posten.is_some_and(|p| da.iter().all(|f| abstand(*f, p) > 35.)) && self.ist_wache(m) && !self.alarmposten.contains(&m.id) && !(0.001..1.).contains(&m.hoch) {
+                (self.leute[i].posten, self.leute[i].marsch) = (None, false);
                 self.abbrechen(i);
             }
         }

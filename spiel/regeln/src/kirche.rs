@@ -319,7 +319,7 @@ impl Welt {
             return Err(Nein::Taler);
         }
         let ganz = self.kirchenraten().into_iter().find(|a| a.0 == wahl).map_or(preis, |a| a.1);
-        self.taler -= preis;
+        self.bucht(crate::kasse::Posten::Bauen, -preis);
         let (b, _) = self.kirchenbau().unwrap();
         let k = b.kirche.as_mut().unwrap();
         match wahl {
@@ -604,7 +604,7 @@ impl Welt {
         k.kamen += 1;
         k.opfer += gabe;
         let erster = k.kamen == 1;
-        self.taler += gabe;
+        self.bucht(crate::kasse::Posten::Dank, gabe);
         if erster {
             self.melde(Was::Pilger(gabe), ort);
         }

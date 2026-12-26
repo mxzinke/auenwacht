@@ -58,6 +58,8 @@ impl Sache {
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
 }
+/// So early the bakers are up: the bread has to be warm when the others wake.
+pub(crate) const BACKZEIT: f32 = 4.;
 impl Welt {
     /// How much earlier or later than usual somebody rises.
     pub(crate) fn weckzeit(&self, m: &Mensch) -> f32 {
@@ -372,7 +374,7 @@ impl Welt {
             }
             (Sache::Hahn, _) => {
                 use crate::klein::{S::*, Wo::*};
-                self.taler -= if k == 2 { crate::vorfall::EINSATZ } else { 0 };
+                self.bucht(crate::kasse::Posten::Dank, if k == 2 { -crate::vorfall::EINSATZ } else { 0 });
                 laeuft(self, 2.);
                 // The neighbour catches him, or lets him be.
                 let fang = [Geh(Zu(0)), Tu(Haltung::Fang, 2.), Tu(Haltung::Fang, 2.), D(0, Akt::Nimm)];
@@ -510,6 +512,29 @@ impl Welt {
         }
         let Some(b) = bau.and_then(|a| self.bau(a)).cloned() else { return false };
         self.werktag(m, &b, p)
+    }
+    /// What the bakers begin before the others they stop before the others, unless the shelves are half empty.
+    pub(crate) fn ausgebacken(&self) -> bool {
+        let (auf, ab) = self.sonne();
+        self.bestand(Brot) * 2 >= self.ziel(Brot) && self.stunde() > ab.min(18.6) - 0.2 - (auf.max(5.6) - 1. - BACKZEIT)
+    }
+    /// On the eve of a market one smith does not put the hammer down after supper, as long as there is iron on the pile.
+    pub(crate) fn spaetschicht(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
+        let h = self.stunde();
+        if !(19.2..21.).contains(&h) || !self.ist_markttag(self.tag() + 1) || !m.tagwerk.abend || self.alarm() {
+            return false;
+        }
+        let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Schmiede && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis).cloned() else { return false };
+        if self.leute.iter().any(|x| x.arbeit == Some(b.id) && x.id < m.id && !x.krank && x.wund == 0) {
+            return false;
+        }
+        let mut q = VecDeque::new();
+        // Not through the dark for a sack of coal.
+        let da = self.werktag(m, &b, &mut q) && q.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(_))));
+        if da {
+            p.append(&mut q);
+        }
+        da
     }
     /// A seat at the fire, and an ear for the story.
     pub(crate) fn am_feuer(&mut self, m: &Mensch, nacht: bool, p: &mut VecDeque<Tun>) -> bool {

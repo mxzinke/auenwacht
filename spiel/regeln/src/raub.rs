@@ -32,7 +32,7 @@ fn tu(h: Haltung, t: f32) -> Tun {
 impl Bande {
     /// Sits at its fire and wants nothing from anybody just now.
     pub fn ruht(&self) -> bool {
-        self.lager.is_some() || self.rast
+        self.lager.is_some() || self.rast || self.wartet
     }
 }
 impl Bau {
@@ -166,13 +166,16 @@ impl Welt {
     pub(crate) fn zum_feuer(&mut self, m: &mut Mensch, b: &Bande, p: &mut Plan) {
         let w = m.id as f32 * 2.4;
         let platz = [b.start[0] + 2.4 * w.sin(), b.start[1] + 2.4 * w.cos()];
+        // Their camp lies in the open: whoever is off is off over the hills.
+        let fort = |w: &Self| if b.herr.is_some() { w.talrand(b.start) } else { b.start };
         if !self.rastbar(b.start) {
-            p.extend([Tun::Renn(b.start), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+            p.extend([Tun::Renn(fort(self)), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
         } else if m.traegt.is_some() {
             self.zum_haufen(m, b, p, true);
         } else if abstand(m.ort, b.start) > 9. {
             p.extend([Tun::Renn(platz), Tun::Schau(b.start), tu(Haltung::Stehen, 0.4)]);
         } else if b.hort.summe() == 0 && b.truhe <= 0 && !self.leute.iter().any(|x| x.rolle == m.rolle && x.traegt.is_some()) {
+            p.extend(b.herr.map(|_| Tun::Geh(fort(self))));
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
         } else {
             self.am_lagerfeuer(m, b, p);
@@ -369,7 +372,7 @@ impl Welt {
     pub(crate) fn raub_takt(&mut self) {
         for k in 0..self.banden.len() {
             let b = &self.banden[k];
-            if b.lager.is_some() || b.dieb {
+            if b.lager.is_some() || b.dieb || b.wartet {
                 continue;
             }
             let (id, start, rolle) = (b.id, b.start, Rolle::Raeuber(b.id));

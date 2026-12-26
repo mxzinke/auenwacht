@@ -378,7 +378,7 @@ fn ein_zugestellter_stand_wird_trotzdem_abgebaut() {
     let b = w.bau(haus).unwrap();
     let (platz, blick) = (b.welt([0., b.mass()[1] / 2. - 0.9]), b.welt([0., 9.]));
     let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
-    w.staende.push(markt::Stand { ware: Ware::Brot, platz, blick, wer: Some(w.leute[i].id), da: true });
+    w.staende.push(markt::Stand { ware: Ware::Brot, platz, blick, wer: Some(w.leute[i].id), da: true, ab: 0. });
     lauf(&mut w, 3. * 45.);
     assert!(!w.staende.iter().any(|s| s.da), "{:?} {:?}", w.leute[i].ort, w.leute[i].plan);
 }

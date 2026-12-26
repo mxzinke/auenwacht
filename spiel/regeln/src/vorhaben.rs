@@ -55,6 +55,7 @@ impl Welt {
         }
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
+        // The cross needs cloth, and only dealers on a real square bring any.
         let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 3 };
         let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
@@ -82,7 +83,7 @@ impl Welt {
         if !self.vorhaben().contains(&Vorhaben::Kirchweih) || preis > self.taler {
             return false;
         }
-        self.taler -= preis;
+        self.bucht(crate::kasse::Posten::Bauen, -preis);
         self.plaene.kirchweih = self.tag() + 1;
         self.feste_feiern(crate::fest::Anlass::Kirchweih);
         self.nachbar_einladen();
@@ -131,7 +132,8 @@ impl Welt {
     /// Nothing done yet: the master gives the money back, if with a sigh.
     pub(crate) fn vorhaben_zurueck(&mut self, id: u32) {
         if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.stufe == 0 && b.fortschritt <= 0. && !b.abriss) {
-            self.taler += b.art.taler();
+            let n = b.art.taler();
+            self.bucht(crate::kasse::Posten::Bauen, n);
         }
     }
 }

@@ -126,19 +126,19 @@ fn der_vorschlag_laesst_das_strassenende_draussen() {
     assert!(z.zu && w.ring.zu, "{:?} {p:.0?}", z.nein);
     assert!(!w.drinnen(w.eingang()));
 }
-/// The very ring that was proposed then. It stands in old saves and stays as it is; the road now begins outside.
+/// A big village grows over the end of the road. A ring round all of it counts as shut; the road now begins outside.
 #[test]
-fn ein_alter_ring_um_das_strassenende_heilt_beim_laden() {
+fn ein_ring_um_das_strassenende_schliesst_sich() {
     let ring = [
         [-3.5, 62.7], [19.3, 57.4], [39.9, 58.9], [56.1, 31.4], [64.7, 15.2], [68.5, -3.1], [66.1, -22.5], [63.7, -41.9], [57.4, -54.2],
         [45.7, -61.7], [26.5, -62.9], [7.2, -64.1], [-24.2, -59.8], [-39.4, -49.3], [-54.7, -38.9], [-67., -26.2], [-73.6, -15.4],
         [-74.8, 3.2], [-66.5, 19.2], [-58.1, 35.2], [-52.7, 53.9], [-46.1, 76.7], [-42.4, 80.3], [-34.4, 81.6], [-28.3, 77.9],
     ];
     let mut alt = feld_an_der_strasse();
+    let strasse = alt.eingang();
     assert!(alt.zug_hin(&ring, true, 0).nein.is_none());
     alt.schritt();
-    let strasse = alt.eingang();
-    assert!(!alt.ring.zu);
+    assert!(alt.ring.zu && alt.luecke().is_none());
     let mut w = Welt::laden(&alt.speichern()).unwrap();
     assert!(w.ring.zu && !w.drinnen(w.eingang()) && w.drinnen(strasse));
     assert_eq!((w.bauten.len(), w.meldungen.len()), (alt.bauten.len(), alt.meldungen.len()));
@@ -154,6 +154,23 @@ fn ein_alter_ring_um_das_strassenende_heilt_beim_laden() {
     // The rim of the well is no field to stand on, but it lies inside.
     assert!(w.leute.iter().filter(|m| neu.contains(&m.id)).all(|m| w.drinnen(m.ort) || abstand(m.ort, [0.; 2]) < 30.), "vor dem Tor stehen geblieben");
     w.bilanz().unwrap();
+}
+/// One piece gone: the game knows where.
+#[test]
+fn das_loch_im_ring_wird_gefunden() {
+    let mut w = umringt(3, 1);
+    assert!(w.luecke().is_none());
+    let weg: Vec<(u32, Ort)> = w.bauten.iter().filter(|b| b.art == Art::Mauer && !b.wehr.as_ref().unwrap().pforte).map(|b| (b.id, b.ort)).step_by(7).collect();
+    for (id, ort) in weg {
+        let mut offen = w.clone();
+        offen.befehl(Befehl::Abriss(id)).unwrap();
+        schritte(&mut offen, 90.);
+        if offen.bau(id).is_some() {
+            continue;
+        }
+        let o = offen.luecke().expect("der Ring gilt noch als zu");
+        assert!(abstand(o, ort) < 6., "Loch bei {ort:.0?}, gezeigt {o:.0?}");
+    }
 }
 #[test]
 fn wer_eine_mauer_ohne_tor_baut_bekommt_eine_pforte() {

@@ -7,6 +7,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::leute::{Tun, Wirkung};
 use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
+use regeln::tenne::{Griff, Lage, MITTE};
 use regeln::werk::{BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -370,17 +371,113 @@ impl Salztisch {
     }
 }
 
+/// The threshing floor: sheaves along the rail, opened ones in the middle, then loose straw, then grain.
+struct Drusch {
+    garben: Vec<Gd<MeshInstance3D>>,
+    lose: Vec<Gd<MeshInstance3D>>,
+    stroh: Gd<MeshInstance3D>,
+    korn: Gd<MeshInstance3D>,
+    flegel: Vec<Gd<MeshInstance3D>>,
+    /// Where the floor is, looked up again now and then: it goes when something is built there.
+    ort: Option<regeln::hof::Stueck>,
+    schaut: f32,
+}
+impl Drusch {
+    fn zeige(&mut self, welt: &Welt, b: &Bau, lage: &Transform3D, dt: f32) {
+        self.schaut -= dt;
+        if self.schaut <= 0. {
+            self.schaut = 1.5;
+            self.ort = welt.tenne(b);
+        }
+        let t = b.tenne.as_ref().filter(|_| self.ort.is_some());
+        let stand = t.map_or(Lage::Leer, |t| t.lage);
+        let zurueck = lage.affine_inverse();
+        let ort = self.ort;
+        let hin = |[x, z]: [f32; 2], hoch: f32, w: f32| {
+            let Some(s) = ort else { return Transform3D::IDENTITY };
+            let o = s.welt([x, z]);
+            zurueck * Transform3D::new(Basis::from_axis_angle(Vector3::UP, s.dreh + w), Vector3::new(o[0], welt.land.y(o) + hoch, o[1]))
+        };
+        let da = t.map_or(0, |t| t.garben);
+        for (i, m) in self.garben.iter_mut().enumerate() {
+            zeig(m, i < da as usize);
+            if i < da as usize {
+                let (o, schief) = regeln::tenne::garbe(i as u8);
+                let mut x = hin(o, 0.03, 2.4 * i as f32);
+                x.basis = x.basis * Basis::from_axis_angle(Vector3::RIGHT, 0.12 * schief) * Basis::from_scale(Vector3::new(1.3, 1.55, 1.3));
+                m.set_transform(x);
+            }
+        }
+        // While the flails go the ears are beaten flat, bit by bit.
+        let drischt = welt.leute.iter().find(|m| m.haltung == Haltung::Dreschen && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Drisch))) if *i == b.id));
+        let u = match drischt.and_then(|m| m.plan.front().map(|t| (m, t))) {
+            Some((m, Tun::Tu(_, d, _))) => (m.seit / d.max(0.1)).clamp(0., 1.),
+            _ => 0.,
+        };
+        let [x, z] = MITTE;
+        for (i, m) in self.lose.iter_mut().enumerate() {
+            zeig(m, stand == Lage::Zwei && u < 0.6 || stand == Lage::Eine && i == 0);
+            let mut t = hin([x + 0.05 - 0.1 * i as f32, z + 0.36 - 0.72 * i as f32], 0.03, std::f32::consts::PI * i as f32);
+            t.basis = t.basis * Basis::from_scale(Vector3::new(1., 1. - 0.7 * u, 1. + 0.25 * u));
+            m.set_transform(t);
+        }
+        zeig(&mut self.stroh, stand == Lage::Stroh || stand == Lage::Zwei && u > 0.15);
+        let breit = if stand == Lage::Stroh { 1. } else { 0.7 + 0.3 * weich(u) };
+        let mut t = hin(MITTE, 0.028, 0.1);
+        t.basis = t.basis * Basis::from_scale(Vector3::new(breit, if stand == Lage::Stroh { 1.25 } else { 0.4 + 0.6 * u }, breit));
+        self.stroh.set_transform(t);
+        // Swept together it gets narrower and higher.
+        let fegt = welt.leute.iter().find(|m| m.haltung == Haltung::Fegen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn)) if *i == b.id)));
+        let v = fegt.map_or(if stand == Lage::Korn { 0. } else { 0.1 }, |m| weich(m.seit / 7.));
+        let nimmt = welt.leute.iter().any(|m| m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn))) if *i == b.id));
+        zeig(&mut self.korn, stand == Lage::Korn);
+        let v = if nimmt { 1. } else { v };
+        let mut t = hin(MITTE, 0.032, 0.);
+        t.basis = t.basis * Basis::from_scale(Vector3::new(2.3 - 1.2 * v, 0.22 + 0.9 * v, 1.9 - 0.8 * v));
+        self.korn.set_transform(t);
+        // The flails lean on the rail until somebody takes them.
+        let genommen = welt.leute.iter().filter(|m| m.haltung == Haltung::Dreschen && ort.is_some_and(|s| regeln::abstand(m.ort, s.ort) < 3.)).count();
+        for (i, m) in self.flegel.iter_mut().enumerate() {
+            zeig(m, ort.is_some() && i >= genommen);
+            let mut t = hin([2.02 - 0.16 * i as f32, -1.62], 0.3, 0.);
+            t.basis = t.basis * Basis::from_axis_angle(Vector3::BACK, 0.1 * i as f32 - 0.08) * Basis::from_axis_angle(Vector3::RIGHT, -0.24);
+            m.set_transform(t);
+        }
+    }
+}
 struct Stoffe {
     glut: Gd<ShaderMaterial>,
     flamme: Gd<StandardMaterial3D>,
 }
+/// The cloth on the upright loom grows downwards to where the shuttle goes, then the beam winds it up.
+struct Webstuhl {
+    tuch: Gd<MeshInstance3D>,
+    rolle: Gd<MeshInstance3D>,
+}
+impl Webstuhl {
+    fn zeige(&mut self, welt: &Welt, b: &Bau) {
+        let bahnen = b.stube.as_ref().map_or(0, |s| s.bahnen) as f32;
+        let webt = welt.leute.iter().filter(|m| m.haltung == Haltung::Weben).find_map(|m| match m.plan.front() {
+            Some(Tun::Tu(_, d, Wirkung::Stube(i, _))) if *i == b.id => Some(m.seit / d.max(0.1)),
+            _ => None,
+        });
+        let u = ((bahnen + webt.unwrap_or(0.).clamp(0., 1.)) / regeln::stube::TEPPICH as f32).min(1.);
+        let [x, z] = regeln::stube::WEBSTUHL;
+        let dick = 0.55 + 0.9 * (u - 0.3).max(0.);
+        self.rolle.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), Vector3::new(x + 0.03, 1.86, z)));
+        let lang = 0.13 + 0.45 * (u / 0.3).min(1.);
+        self.tuch.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(1., lang, 1.)), Vector3::new(x - 0.012, 1.85, z)));
+    }
+}
 enum Stueck {
+    Webstuhl(Webstuhl),
     Backstube(Backwerk),
     Schmiede(Esse),
     Braukeller(Sud),
     Muehle(Sack),
     Bruch(Bruch),
     Salzerei(Salztisch),
+    Tenne(Drusch),
 }
 struct Stand {
     knoten: Gd<Node3D>,
@@ -407,7 +504,7 @@ impl Gewerke {
     #[allow(clippy::too_many_arguments)]
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute, auge: Vector3, abend: f32, tempo: f32, dt: f32) {
         self.zeit = (self.zeit + dt * tempo) % 3600.;
-        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
+        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei | Art::Bauernhof | Art::Handwerkerhaus)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
         self.alle.retain(|id, s| {
             let da = steht(id).is_some_and(|h| h.lage == s.lage);
             if !da {
@@ -431,6 +528,16 @@ impl Gewerke {
                     Art::Steinbruch => Stueck::Bruch(Bruch(je(2, "stein"), false)),
                     Art::Stollen => Stueck::Bruch(Bruch(je(2, "erzkorb"), true)),
                     Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
+                    Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
+                    Art::Bauernhof => Stueck::Tenne(Drusch {
+                        garben: je(regeln::tenne::STOCK as usize, "korn"),
+                        lose: je(2, "garben_lose"),
+                        stroh: je(1, "strohlage").remove(0),
+                        korn: je(1, "kornhaufen").remove(0),
+                        flegel: je(2, "flegel"),
+                        ort: None,
+                        schaut: 0.,
+                    }),
                     _ => Stueck::Backstube(Backwerk::neu(k, &self.stoffe, platz)),
                 };
                 self.alle.insert(b.id, Stand { knoten, lage: h.lage, stueck });
@@ -444,6 +551,8 @@ impl Gewerke {
                 Stueck::Muehle(x) => x.zeige(s),
                 Stueck::Bruch(x) => x.zeige(b, &alle),
                 Stueck::Salzerei(x) => x.zeige(s),
+                Stueck::Webstuhl(x) => x.zeige(welt, b),
+                Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }
         }
     }
