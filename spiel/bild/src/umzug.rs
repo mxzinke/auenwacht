@@ -238,6 +238,8 @@ impl Spiel {
             let mut ton = lade("Ton", || ton::Ton::neu(&mut b));
             ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
             ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
+            // Who has turned the sounds down before there was a slider for voices meant these too.
+            ton.stimmen_laut = einstellung("ton", "stimmen").unwrap_or(ton.laut);
             ton.regeln();
             atme();
             let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));

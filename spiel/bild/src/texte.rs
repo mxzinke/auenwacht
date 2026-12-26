@@ -819,6 +819,21 @@ pub fn fehdebrief(f: &regeln::fehde::Fehde) -> &'static str {
         (_, true) => "„Neid ist eine Sünde, und ihr seid schuld daran. Zahlt, oder wir kommen beten. Laut.“",
     }
 }
+/// How it went, and what is not in our store: only with nothing at their fire is nothing missing.
+fn raubbilanz(tot: u16, fort: u16, am_tag: bool, (stueck, taler): (u16, i32)) -> String {
+    let was = if am_tag { "Überfall überstanden" } else { "Nacht überstanden" };
+    let teile: Vec<String> = [(stueck as i32, "Stück"), (taler, "Taler")].into_iter().filter(|x| x.0 > 0).map(|(n, w)| format!("{n} {w}")).collect();
+    if !teile.is_empty() {
+        return format!("{was}. {} {} noch im Wald", teile.join(" und "), if stueck as i32 + taler == 1 { "liegt" } else { "liegen" });
+    }
+    match (tot, fort) {
+        (0, 1) => format!("{was}: einer umgekehrt, nichts fehlt"),
+        (0, f) => format!("{was}: {f} umgekehrt, nichts fehlt"),
+        (1, 0) => format!("{was}: einer erschlagen, nichts fehlt"),
+        (n, 0) => format!("{was}: alle {n} erschlagen, nichts fehlt"),
+        (n, f) => format!("{was}: {n} erschlagen, {f} gerannt, nichts fehlt"),
+    }
+}
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
@@ -876,15 +891,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
         Was::Leiter(n) => schlecht("knopf", "wache", format!("{n} mit einer Leiter!")),
-        Was::Ueberstanden(n, fort) => gut(
-            "knopf",
-            "wache",
-            match (n, fort) {
-                (0, f) => format!("Nacht überstanden: {} umgekehrt, nichts fehlt", if *f == 1 { "einer".into() } else { f.to_string() }),
-                (n, 0) => format!("Nacht überstanden: {} erschlagen, nichts fehlt", if *n == 1 { "einer".into() } else { format!("alle {n}") }),
-                (n, f) => format!("Nacht überstanden: {n} erschlagen, {f} gerannt, nichts fehlt"),
-            },
-        ),
+        Was::Ueberstanden(n, fort) => gut("knopf", "wache", raubbilanz(*n, *fort, false, (0, 0))),
+        Was::Bilanz { tot, fort, am_tag, im_wald } => Some(("knopf", "wache".into(), raubbilanz(*tot, *fort, *am_tag, *im_wald), *im_wald != (0, 0))),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),

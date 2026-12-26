@@ -659,6 +659,10 @@ impl Bau {
         }
         weg
     }
+    /// Not one stone of it is set.
+    pub fn unberuehrt(&self) -> bool {
+        self.fortschritt <= 0. && self.verbaut.summe() == 0
+    }
     /// Loads that fit in; a grown castle has deeper cellars.
     pub fn raum(&self) -> u16 {
         self.art.platz() + BURGKELLER * self.stufe as u16

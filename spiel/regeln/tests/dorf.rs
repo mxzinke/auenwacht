@@ -180,6 +180,21 @@ fn waisen_finden_ein_zuhause() {
     }
     w.bilanz().unwrap();
 }
+/// Thought better of before the first stone: the yard is gone and nothing is lost.
+#[test]
+fn der_burgausbau_laesst_sich_abblasen() {
+    let mut w = Welt::neu(3);
+    w.rang = regeln::wunsch::Rang::Hofdorf;
+    w.befehl(Befehl::Burg).unwrap();
+    let id = w.bauten.iter().find(|b| b.art.burgteil()).unwrap().id;
+    w.bau_mut(id).unwrap().lager[Ware::Stein] = 3;
+    w.buch.rein[Ware::Stein as usize] += 3;
+    let da = w.alles()[Ware::Stein as usize];
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    assert!(w.bau(id).is_none() && w.burg_naechstes().is_some());
+    assert_eq!(w.alles()[Ware::Stein as usize], da);
+    w.bilanz().unwrap();
+}
 /// The castle grows only out of what was carried to the masons' yard.
 #[test]
 fn die_burg_waechst() {

@@ -30,6 +30,8 @@ pub enum Befehl {
     },
     /// The next stage for the whole wall.
     Ausbau,
+    /// Not after all, as long as none of it is built.
+    AusbauHalt,
     /// Takes back what is staked out; if all of the wall stands, all of it goes.
     MauerWeg,
     /// The castle gets its next part.
@@ -139,6 +141,7 @@ impl Welt {
             Befehl::Bau { art: Art::Tor, ort, .. } if self.tor_moeglich(ort).is_some() => return self.tor_setzen(ort),
             Befehl::Zug { punkte, zu } => return self.zug_bauen(&punkte, zu),
             Befehl::Ausbau => return self.ausbauen(),
+            Befehl::AusbauHalt => return self.ausbau_halten(),
             Befehl::MauerWeg => return self.mauer_weg(),
             Befehl::Bau { art, ort, dreh } => {
                 if self.erlaubt(art) && art.taler() > self.taler {

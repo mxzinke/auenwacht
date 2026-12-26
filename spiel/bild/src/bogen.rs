@@ -334,7 +334,7 @@ impl Bogen {
                     .filter(|&&x| gefragt(welt, x))
                     .map(|&x| {
                         let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name(), welt.am_stand(x).map(|h| h.wagen[x])));
-                        (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
+                        (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), (welt.richtung(Fach::Ware(x)), welt.reicht_tage(Fach::Ware(x))), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
                     })
                     .collect();
                 waren.richte(&soll, noch, |x| w.warenplatz(welt, Ware::ALLE[x as usize]).upcast());

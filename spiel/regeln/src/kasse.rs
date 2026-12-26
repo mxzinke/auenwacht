@@ -116,8 +116,16 @@ impl Welt {
         self.unterhalt_am(self.tag() + self.zahltag_in())
     }
     fn unterhalt_am(&self, tag: u32) -> i32 {
-        let mauer: i32 = self.bauten.iter().filter(|b| b.art.wehr() && b.fertig()).map(|b| 1 + b.stufe as i32).sum();
-        (UNTERHALT[0] + UNTERHALT[1] * self.bauten[0].stufe as i32 + mauer / UNTERHALT[2]) * self.lohn_am(tag) / SOLD
+        self.unterhalt_mit(tag, 0, 0)
+    }
+    /// What it would be more on the next pay day with so many more parts of the castle and stages of wall.
+    pub fn unterhalt_mehr(&self, burg: i32, mauer: i32) -> i32 {
+        let t = self.tag() + self.zahltag_in();
+        self.unterhalt_mit(t, burg, mauer) - self.unterhalt_mit(t, 0, 0)
+    }
+    fn unterhalt_mit(&self, tag: u32, burg: i32, mehr: i32) -> i32 {
+        let stein: i32 = self.bauten.iter().filter(|b| b.art.wehr() && b.fertig()).map(|b| 1 + b.stufe as i32).sum();
+        (UNTERHALT[0] + UNTERHALT[1] * (burg + self.bauten[0].stufe as i32) + (stein + mehr) / UNTERHALT[2]) * self.lohn_am(tag) / SOLD
     }
     /// Left unpaid once more, every neighbour thinks less of us.
     pub fn unterhalt_ruf(&self) -> bool {

@@ -694,7 +694,7 @@ fn bau(a: Art) -> Eintrag {
     }
     let viertel = |x: f32| prozent(1. - x);
     let text = match a {
-        Burg => format!("Lager, Rathaus und Notbett in einem: Familien ohne Haus schlafen in der Halle. Ein Klick auf die Burg zeigt Bitten, Vorhaben und den Ausbau. Jede Stufe bringt {BURGKELLER} Plätze mehr."),
+        Burg => format!("Lager, Rathaus und Notbett in einem: Familien ohne Haus schlafen in der Halle. Ein Klick auf die Burg zeigt Bitten, Vorhaben und den Ausbau. Jede Stufe bringt {BURGKELLER} Plätze mehr. Solange niemand daran gebaut hat, kannst du sie wieder abblasen."),
         Lager => "Hierhin kommt, was übrig ist, und hier holt jeder, was er braucht. Kurze Wege zählen: Bau das Lager neben die Werkstätten. Ist es übervoll, lockt das Diebe.".into(),
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),
@@ -724,7 +724,7 @@ fn bau(a: Art) -> Eintrag {
         Keller => "Fisch und Brot verderben hier nie. Er steht am Lager oder an der Taverne.".into(),
         Vorposten => "Du setzt ihn in ein Gebiet neben deinem. Ist er fertig, gehört das Gebiet dir, ohne Taler. Wo Räuber lagern, geht das nicht.".into(),
         Wachturm => "Vier Wachen. Jede braucht eine Waffe, jede zweite nimmt einen Bogen. Auf Wunsch gibt es eine zweite Waffe als Rüstung.".into(),
-        Mauer => "Klick Ecke für Ecke, bis der Ring zu ist. Erst geschlossen hilft er. Später machst du ihn am Stück zu Stein und setzt einen Wehrgang darauf. Alle Zahlen gelten für ein Stück von etwa 5 m.".into(),
+        Mauer => "Klick Ecke für Ecke, bis der Ring zu ist. Erst geschlossen hilft er. Später machst du ihn am Stück zu Stein und setzt einen Wehrgang darauf. Beides kannst du abblasen, solange niemand daran gebaut hat. Alle Zahlen gelten für ein Stück von etwa 5 m.".into(),
         Tor => "Ohne Tor kommt niemand mehr hinaus. Es setzt sich selbst dorthin, wo die Leute laufen. Räuber gehen meistens aufs Tor los, eines zwischen Steinmauern hält länger.".into(),
         Eckturm => "Setzt sich von selbst an die Ecken der Mauer und wird mit ihr zu Stein.".into(),
         Weg => "Klick auf einen Trampelpfad, dann leuchtet das Stück und zeigt, was es kostet. Oder zieh selbst eine Linie. Über einen Bach gehört die Brücke gleich dazu.".into(),
@@ -1363,7 +1363,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Mit jemandem", vec![Bild(z("knopf", "leute"), String::new(), "Jemand ist gewählt"), Pfeil, Bild(z("knopf", "rechts"), String::new(), "Rechtsklick auf ein Haus"), wort("arbeitet jetzt dort")]),
                 reihe("Darüberfahren", vec![Bild(z("zeiger", "hand_64"), String::new(), "Kurz stillhalten"), wort("sagt, was es ist")]),
             ],
-            "Das Spiel braucht nur die Maus. Auf fast allem kannst du stehen bleiben und erfährst, was es bedeutet. Ein Klick auf eine Ware im Vorrat zeigt, wo sie liegt.".into(),
+            "Das Spiel braucht nur die Maus. Auf fast allem kannst du stehen bleiben und erfährst, was es bedeutet. Ein Klick auf eine Ware im Vorrat zeigt, wo sie liegt. Der kleine Pfeil daneben vergleicht mit gestern: rauf heißt mehr, runter heißt weniger.".into(),
             "Klick mich ruhig an. Ich sag dann was. Meistens was mit Kohl.",
         ),
         T::Kamera => (
@@ -1499,6 +1499,8 @@ const GRUENDE: Liste = &[
     ("grund", "koffer", "Koffer sind gepackt"),
     ("grund", "lehrling", "Lernt noch"),
     ("grund", "fehlt", "Davon fehlt etwas"),
+    ("grund", "steigt", "Wird mehr als gestern"),
+    ("grund", "faellt", "Wird weniger. Stillhalten zeigt, wie lang es reicht"),
     ("grund", "vollesregal", "Volles Regal lockt Diebe"),
     ("grund", "dunkel", "Nachts zu dunkel"),
     ("grund", "unbewacht", "Keine Wache in der Nähe"),
