@@ -68,6 +68,7 @@ impl Grund {
             Grund::Hunger => (-0.35, -0.2),
             Grund::Kalt => (-0.3, -0.2),
             Grund::KeinDach => (0., -0.12),
+            Grund::KeinSold => (-0.15, -0.15),
             Grund::Abwechslung => (0.1, 0.05),
             Grund::Wort | Grund::Groll => (0., 0.35),
             Grund::Wortbruch => (0., 0.45),
@@ -93,7 +94,7 @@ impl Welt {
     fn heizbedarf_am(&self, gang: f32) -> f32 {
         let t = gang * 4.;
         // Middle of spring, summer, autumn, winter.
-        let m = HEIZT;
+        let m = [HEIZT[0], HEIZT[1], HEIZT[2], HEIZT[3] * self.ofenlast(gang)];
         let u = (t - 0.5).rem_euclid(4.);
         let (i, f) = (u as usize % 4, u.fract());
         m[i] + (m[(i + 1) % 4] - m[i]) * f
@@ -447,6 +448,7 @@ impl Welt {
         let wege = self.erlaubt(Weg);
         let nass = wege && self.regentag();
         let matsch: Vec<bool> = self.haushalte.iter().map(|h| wege && self.im_matsch(h)).collect();
+        let ohne_sold: std::collections::HashMap<u32, u8> = self.leute.iter().filter(|m| m.offen > 0 && self.im_sold(m)).map(|m| (m.haushalt, m.offen)).collect();
         for (h, matsch) in self.haushalte.iter_mut().zip(matsch) {
             let mut g = vec![];
             // Most things simply are so: once.
@@ -509,6 +511,9 @@ impl Welt {
             }
             if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
                 g.push(w(Grund::Sicher, 1.));
+            }
+            if let Some(n) = ohne_sold.get(&h.id) {
+                g.push(w(Grund::KeinSold, (*n).min(3) as f32));
             }
             if h.zank > 0. {
                 g.push(w(Grund::Zank, 1.));

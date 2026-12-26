@@ -374,7 +374,7 @@ impl Welt {
             }
             (Sache::Hahn, _) => {
                 use crate::klein::{S::*, Wo::*};
-                self.taler -= if k == 2 { crate::vorfall::EINSATZ } else { 0 };
+                self.bucht(crate::kasse::Posten::Dank, if k == 2 { -crate::vorfall::EINSATZ } else { 0 });
                 laeuft(self, 2.);
                 // The neighbour catches him, or lets him be.
                 let fang = [Geh(Zu(0)), Tu(Haltung::Fang, 2.), Tu(Haltung::Fang, 2.), D(0, Akt::Nimm)];

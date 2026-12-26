@@ -94,15 +94,15 @@ impl Welt {
     }
     /// The fire goes out, the logs stay.
     pub(crate) fn feuer_aus_im_wald(&mut self, b: &crate::kampf::Bande) {
-        if b.dieb || b.lager.is_none() && !b.rast && !self.rastbar(b.start) {
+        let zelte = b.zelte();
+        if b.dieb || zelte == 0 && !b.rast && !self.rastbar(b.start) {
             return;
         }
-        let zelte = if b.lager.is_some() { (1 + b.koepfe as u8 / 2).min(3) } else { 0 };
         self.reste.push(Rest { id: b.id, ort: b.start, zelte });
     }
     /// Neither in the fire nor on a log nor in the tent of a camp.
     pub(crate) fn lagerfrei(&self, o: Ort) -> bool {
-        let ruhend = self.banden.iter().filter(|b| b.ruht()).map(|b| (b.start, if b.lager.is_some() { 1 + b.koepfe as usize / 2 } else { 0 }));
+        let ruhend = self.banden.iter().filter(|b| b.ruht()).map(|b| (b.start, b.zelte() as usize));
         let mut nah = ruhend.chain(self.reste.iter().map(|r| (r.ort, r.zelte as usize))).filter(|x| abstand(x.0, o) < 8.).peekable();
         nah.peek().is_none()
             || nah.all(|(f, zelte)| {

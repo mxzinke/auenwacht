@@ -24,6 +24,7 @@ pub mod schnee;
 mod spuren;
 mod turm;
 mod vorhaben;
+mod wappen;
 mod wehr;
 mod werk;
 mod wetterhahn;
@@ -622,8 +623,8 @@ mod tests {
                     assert!((radius - d.ort[1]).abs() < 0.02);
                 }
                 let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
-                // A stone or a heap has nothing to save.
-                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.nah) < 900, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
+                // What is that light from afar has nothing left to save.
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.fern) < 800, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
                 for lod in [&b.fern, &b.nah] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

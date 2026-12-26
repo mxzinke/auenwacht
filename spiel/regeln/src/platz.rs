@@ -156,12 +156,16 @@ impl Welt {
         let vorn = b.mass()[1] / 2.;
         let platz = |x: f32| [b.welt([x, vorn + 3.2]), b.welt([x, vorn + 1.2])];
         let steht = |o: Ort| self.karte.frei(o);
-        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| steht(platz(x)[1])).collect();
+        // The way up to it has to lie on this side of the wall, or one walks round the whole town for a place four steps away.
+        let gerade = |x: f32| platz(x).into_iter().all(steht) && self.karte.sieht(platz(x)[0], platz(x)[1]);
+        let mut offen: Vec<f32> = RAMPE.into_iter().filter(|&x| gerade(x)).collect();
+        // With a house or a wall close in front there is no room to walk straight on. Then one comes along the front: a single place for all would hold up half the village.
+        if offen.len() < 3 {
+            offen = RAMPE.into_iter().filter(|&x| steht(platz(x)[1])).collect();
+        }
         if offen.is_empty() {
             return;
         }
-        // With a house close in front there is no room to walk straight on. Then one comes along the wall: a single place for all would hold up half the village.
-        let gerade = |x: f32| steht(platz(x)[0]);
         let weit = |x: &f32| abstand(platz(*x)[if gerade(*x) { 0 } else { 1 }], m.ort);
         // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
         let tuer = b.tuer();
@@ -184,7 +188,7 @@ impl Welt {
             *z = b.welt([x, 0.]);
         }
         // Who is as near already does not step back first.
-        if gerade(x) && abstand(m.ort, hier) > 1.9 {
+        if abstand(m.ort, hier) > 1.9 && gerade(x) {
             m.plan.push_front(Tun::Geh(vor));
         }
     }

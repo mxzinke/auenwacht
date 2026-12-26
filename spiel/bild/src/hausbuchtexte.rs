@@ -3,7 +3,10 @@
 use crate::texte;
 use regeln::auskunft::STAPEL;
 use regeln::bauen::{ANBAUTEN, BURGKELLER, REVIER, Rezept, Weise};
+use regeln::fehde::{FRIST, HELFER, STURM};
 use regeln::kampf::ATEMPAUSE;
+use regeln::kasse::{SOLD, UNTERHALT};
+use regeln::leben::BETTEN;
 use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_frei, fuhrlast};
 use regeln::markt::{Gast, LEIHE, LOHNT_DEN_WEG, SCHLUSS, kommen};
 use regeln::nachtleben::BACKZEIT;
@@ -11,6 +14,7 @@ use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_L
 use regeln::strasse::{Decke, JE_STEIN, schwung};
 use regeln::vorhaben::{KIRCHWEIH, RUHE};
 use regeln::welt::Grund;
+use regeln::winter::OFEN;
 use regeln::wunsch::{Anliegen, Rang};
 use regeln::{Art, Ware, Welt};
 
@@ -68,6 +72,10 @@ pub enum Thema {
     Verkaufen,
     Bestellen,
     Winterkohl,
+    Sold,
+    Leben,
+    Streng,
+    Fehde,
     Haendler(Gast),
     Strassen,
     Ring,
@@ -213,12 +221,12 @@ impl Kapitel {
                 ("Schmiede und Wache", ware(&[Ware::Eisen, Ware::Werkzeug, Ware::Waffen])),
                 ("Vom Händler", ware(&[Ware::Salz, Ware::Tuch, Ware::Wein])),
             ],
-            Kapitel::Leute => vec![("", thema(&[T::Essen, T::Waerme, T::Not, T::Laune, T::Zuzug, T::Arbeit, T::Bitten]))],
-            Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr]))],
+            Kapitel::Leute => vec![("", thema(&[T::Essen, T::Waerme, T::Not, T::Laune, T::Zuzug, T::Leben, T::Arbeit, T::Bitten]))],
+            Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Streng]))],
             Kapitel::Land => vec![("", thema(&[T::Gebiete, T::Adern, T::Wald, T::Boden]))],
-            Kapitel::Markt => vec![("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl])), ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec())],
+            Kapitel::Markt => vec![("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])), ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec())],
             Kapitel::Wege => vec![("", thema(&[T::Strassen, T::Ring]))],
-            Kapitel::Gefahr => vec![("", thema(&[T::Raeuber, T::Diebe, T::Wachen, T::Feuer, T::Nachbarn]))],
+            Kapitel::Gefahr => vec![("", thema(&[T::Raeuber, T::Diebe, T::Wachen, T::Feuer, T::Nachbarn, T::Fehde]))],
             Kapitel::Raenge => vec![("Vom Weiler zur Reichsstadt", Rang::ALLE.map(Seite::Rang).to_vec()), ("Taler ausgeben", thema(&[T::Vorhaben, T::Feste]))],
             Kapitel::Maus => vec![("", thema(&[T::Waehlen, T::Kamera, T::Werkzeughand, T::Zeichen]))],
         }
@@ -307,6 +315,10 @@ impl Thema {
             T::Verkaufen => "Verkaufen",
             T::Bestellen => "Bestellen",
             T::Winterkohl => "Kohl auf Borg",
+            T::Sold => "Sold und Beutel",
+            T::Leben => "Wiege und Alter",
+            T::Streng => "Strenger Winter",
+            T::Fehde => "Fehde",
             T::Haendler(g) => g.name(),
             T::Strassen => "Straßen",
             T::Ring => "Mauerring",
@@ -348,6 +360,10 @@ impl Thema {
             T::Verkaufen => z("ware", "bretter"),
             T::Bestellen => z("knopf", "wunsch"),
             T::Winterkohl => z("zeit", "winter"),
+            T::Sold => z("grund", "keinsold"),
+            T::Leben => z("grund", "wiege"),
+            T::Streng => z("zeit", "zapfen"),
+            T::Fehde => z("grund", "wappen0"),
             T::Haendler(g) => z("gesicht", texte::gastbild(g)),
             T::Strassen => z("bau", "pflaster"),
             T::Ring => z("knopf", "ring"),
@@ -915,7 +931,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Hilft", vec![w(Ware::Kohle, "3×"), wort("so lange"), w(Ware::Tuch, "½"), wort("so viel Holz")]),
                 reihe("Ohne Feuer", jahreszeiten(|i| if BISS[i] > 0. { format!("+{} Tag", komma(BISS[i])) } else { "–".into() })),
             ],
-            "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter ein ganzer Tag je Tag. Am warmen Ofen ist sie schnell wieder weg. Leg im Sommer und Herbst Holz zurück.".into(),
+            "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter ein ganzer Tag je Tag. Am warmen Ofen ist sie schnell wieder weg. Ein strenger Winter braucht noch mehr.".into(),
             "Im Winter umarme ich den Ofen. Er ist da nicht so der Typ für.",
         ),
         T::Not => (
@@ -940,7 +956,7 @@ fn thema(x: Thema) -> Eintrag {
                 "Was gute und was schlechte Laune macht.",
                 vec![
                     reihe("Hebt", gruende(&[(Fest, 1.), (Stolz, 1.), (Wort, 1.), (Satt, 1.), (Abwechslung, 2.), (Bier, 1.), (Tuch, 1.), (Dach, 1.), (Sicher, 1.), (Warm, 1.), (Strasse, 1.), (Schoen, 1.)])),
-                    reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Matsch, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
+                    reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
                 ],
                 format!("Jede Familie zählt zusammen, was sie freut und ärgert. Ab {} von 1 gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang.", komma(FROH)),
                 "Ich bin immer gut gelaunt. Man sieht es nur nicht. Schon seit Jahren nicht.",
@@ -1078,9 +1094,10 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Am Anfang", vec![taler("Wert + 1"), wort("beim Kaufen"), taler("Wert"), wort("beim Verkaufen")]),
                 reihe("Bewegt sich", vec![wort(format!("um 1 Taler nach {} Ladungen", regeln::markt::JE_TALER[0])), Zeile, wort(format!("Jahrmarkt: nach {}", regeln::markt::JE_TALER[1]))]),
                 reihe("Länger stabil", vec![b(Art::Glockenturm), wort(format!("+{}", regeln::markt::MEHR)), Bild(z("grund", "wort"), format!("bis +{}", 3 * regeln::markt::MEHR), "Guter Kunde: Wer viel mit einem Händler handelt, bekommt festere Preise")]),
+                reihe("Sinkt", vec![Bild(z("lage", "voll"), String::new(), "Die Täler sind satt"), wort(format!("um 1, wenn {:.0} Ladungen einer Ware verkauft sind", regeln::markt::SATT))]),
                 reihe("Billiger", vec![t(T::Strassen), wort("feste Hauptstraße: Waren von weit her −1")]),
             ],
-            "Verkauf jedem Händler ein bisschen statt einem alles. Nach der Ernte ist Korn billig, im Winter sind Korn, Kohl, Fisch und Brennholz teurer. Wer viel mit demselben handelt, wird Stammkunde. Pfiffigs Preise ändern sich nie.".into(),
+            "Verkauf jedem Händler ein bisschen statt einem alles. Nach der Ernte ist Korn billig, im Winter sind Korn, Kohl, Fisch und Brennholz teurer. Ab dem Marktflecken wird jede Ware billiger, die du dauernd in Massen verkaufst, und erholt sich, wenn du sie behältst.".into(),
             "Ich kann rechnen. Bis zwölf. Dann zieh ich die Schuhe aus.",
         ),
         T::Verkaufen => (
@@ -1107,12 +1124,56 @@ fn thema(x: Thema) -> Eintrag {
             "Das geht nur einmal im Winter, und nur, wenn weniger als vier Mahlzeiten je Familie da sind. Zurück kommt der Kohl beim nächsten Jahrmarkt, bei dem der Kornhändler da ist.".into(),
             "Kohl auf Borg. Er schmeckt auch geborgt.",
         ),
+        T::Sold => (
+            "Was Burg und Wache kosten.",
+            vec![
+                reihe("Ab", vec![geh(Seite::Rang(Rang::Marktflecken)), wort(format!("alle {} Tage", regeln::JAHRESZEIT))]),
+                reihe("Je Wache", vec![Bild(z("gesicht", "wache"), String::new(), "Wache"), taler(SOLD / 2), wort("im ersten Jahr, dann"), taler(SOLD)]),
+                reihe("Maurer", vec![b(Art::Burg), taler(UNTERHALT[0]), Plus, taler(UNTERHALT[1]), wort("je Ausbau"), Zeile, b(Art::Mauer), taler(1), wort(format!("je {} Stück aus Holz, Stein zählt doppelt", UNTERHALT[2])), Zeile, wort("im ersten Jahr die Hälfte")]),
+            ],
+            "Klick oben auf die Taler, dann siehst du, was am Tag kommt und geht. Reicht das Geld nicht, murrt die Wache, und Ziegel fallen. Bleibt der Sold zweimal aus, geht am Tag darauf eine Wache.".into(),
+            "Ich arbeite umsonst. Es hat nur noch keiner gemerkt, dass man es sieht.",
+        ),
+        T::Leben => (
+            "Kinder kommen, Alte gehen.",
+            vec![
+                reihe("Ab", vec![geh(Seite::Rang(Rang::Marktflecken))]),
+                reihe("Wiege", vec![b(Art::Wohnhaus), wort("ein Bett frei, alle satt und warm"), t(T::Laune)]),
+                reihe("Dann", vec![Bild(z("grund", "wiege"), String::new(), "Säugling"), wort("1 Jahr"), Pfeil, wort("Kind, 2 Jahre"), Pfeil, Bild(z("grund", "lehrling"), String::new(), "Lehrling")]),
+                reihe("Alter", vec![Bild(z("grund", "trauer"), String::new(), "Abschied"), wort("höchstens einer im Jahr")]),
+            ],
+            format!("In ein Haus passen {BETTEN} Leute. Groß wird man am ersten Frühlingstag und sucht sich dann eine Lehre. Wer alt ist, sagt zwei Tage vorher Bescheid. Größer wird das Dorf vor allem durch neue Familien."),
+            "Ich war auch mal ein Kind. Es gibt keine Zeugen mehr.",
+        ),
+        T::Streng => (
+            "Etwa jeder dritte Winter.",
+            vec![
+                reihe("Ab", vec![geh(Seite::Rang(Rang::Marktflecken)), wort("nie zwei hintereinander")]),
+                reihe("Vorzeichen", vec![Bild(z("zeit", "herbst"), String::new(), "Am ersten Herbsttag"), wort("Gänse ziehen früh"), Bild(z("zeit", "zapfen"), String::new(), "Eiszapfen"), wort("an der Sonnenuhr")]),
+                reihe("Heizen", vec![t(T::Waerme), w(Ware::Brennholz, format!("×{}", komma(OFEN)))]),
+            ],
+            "Der Herbst verrät ihn. Dann hast du vier Tage, um mehr Holz zu stapeln. Nachts heult es im Wald, aber die Wölfe kommen nicht ins Dorf.".into(),
+            "Mein linkes Knie weiß es zuerst. Das rechte glaubt ihm nie.",
+        ),
+        T::Fehde => (
+            "Ein Herr schickt einen bösen Brief.",
+            vec![
+                reihe("Ab", vec![geh(Seite::Rang(Rang::Stadt)), wort("höchstens einmal im Jahr")]),
+                reihe("Von", vec![Bild(z("grund", "wappen0"), String::new(), "Graf Kuno"), Bild(z("grund", "wappen1"), String::new(), "Frau Walburga"), Bild(z("grund", "wappen2"), String::new(), "Abt Ambros"), wort("wer uns nicht mag oder neidisch ist")]),
+                reihe(
+                    "Antwort",
+                    vec![taler(""), wort("zahlen: Dann ist Ruhe"), Zeile, t(T::Nachbarn), wort(format!("Freund bitten: {HELFER} Leute, kostet 1 Ansehen")), Zeile, t(T::Wachen), wort("standhalten")],
+                ),
+            ],
+            format!("Du hast {FRIST} Tage Zeit. Dann lagern seine Leute vor dem Dorf und greifen um {STURM} Uhr an. Bis dahin kannst du noch zahlen, aber anderthalbmal so viel. Helfer wollen essen, sonst gehen sie wieder."),
+            "Ich hab den Brief dreimal gelesen. Beim vierten Mal war er immer noch für uns.",
+        ),
         T::Haendler(g) => {
             let bringt = g.bringt().iter().map(|&(x, n)| if n > 0 { w(x, format!("bis {n}")) } else { w(x, "auf Bestellung") }).collect();
             let mut reihen = vec![reihe("Bringt", bringt), reihe("Kauft", g.will().iter().map(|&x| w(x, "")).collect())];
             reihen.push(reihe("Wann", if g == Gast::Kraemer { vec![b(Art::Burg), wort("ans Burgtor, solange es keinen Marktplatz gibt")] } else { vec![b(Art::Marktplatz), t(T::Markttag)] }));
             let text = match g {
-                Gast::Kraemer => "Er ist der Erste, der kommt. Er hat von allem etwas, aber wenig. Bei ihm ist jeder Preis das ganze Jahr gleich.".into(),
+                Gast::Kraemer => "Er ist der Erste, der kommt. Er hat von allem etwas, aber wenig. Seine Preise schwanken nicht mit der Jahreszeit.".into(),
                 Gast::Salzfuhrmann => "Ohne ihn gibt es kein Salz und keinen Salzfisch. Er nimmt gern Kohle und Bier.".into(),
                 Gast::Tuchhaendlerin => "Sie bringt, was warm und froh macht, und kauft Wolle und Salzfisch.".into(),
                 Gast::Kornhaendler => "Im Winter kommt er zu jedem Markt. Werden die Vorräte knapp, leiht er Kohl.".into(),
@@ -1341,6 +1402,11 @@ const GRUENDE: Liste = &[
     ("grund", "fest", "Es wurde gefeiert"),
     ("grund", "trauer", "Trauert"),
     ("grund", "angst", "Angst vor Räubern"),
+    ("grund", "keinsold", "Der Sold fehlt"),
+    ("grund", "wiege", "Ein Säugling im Haus"),
+    ("grund", "wappen0", "Graf Kuno"),
+    ("grund", "wappen1", "Frau Walburga"),
+    ("grund", "wappen2", "Abt Ambros"),
     ("grund", "schoen", "Schönes in der Nähe"),
     ("grund", "stolz", "Stolz"),
     ("grund", "sicher", "Fühlt sich sicher"),
@@ -1356,6 +1422,7 @@ const GRUENDE: Liste = &[
     ("grund", "unbewacht", "Keine Wache in der Nähe"),
 ];
 const ZEIT: Liste = &[
+    ("zeit", "zapfen", "Strenger Winter kommt"),
     ("zeit", "sonnenuhr", "Uhrzeit oder Dauer"),
     ("zeit", "fruehling", "Frühling"),
     ("zeit", "sommer", "Sommer"),

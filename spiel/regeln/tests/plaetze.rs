@@ -416,6 +416,35 @@ fn vor_dem_lager_wartet_keiner_auf_den_andern() {
     assert_eq!(wartet(&w), 0, "nach einer Minute stehen sie noch da");
 }
 
+/// A town wall ran past the store so close that only one place kept its run-up, and that lay behind the wall. One man had
+/// taken it and walked round the whole town, and half the village stood waiting for him, for six days and nights.
+#[test]
+fn vor_dem_lager_an_der_mauer_wartet_keiner() {
+    for (e, f) in [(0.5, 1.9), (1., 1.9), (0.75, 2.2)] {
+        let mut w = Welt::neu(1);
+        w.ohne_vorfaelle = true;
+        let b = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().clone();
+        let v = b.mass()[1] / 2.;
+        for (von, bis) in [([-7., v + e], [-2.2, v + f]), ([-2.2, v + 3.2], [2.7, v + 3.2]), ([2.7, v + 3.2], [7.6, v + 3.2])] {
+            let (a, z) = (b.welt(von), b.welt(bis));
+            w.stelle_hin(Art::Mauer, [(a[0] + z[0]) / 2., (a[1] + z[1]) / 2.], (a[1] - z[1]).atan2(z[0] - a[0]));
+        }
+        let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
+        for (k, m) in w.leute.iter_mut().filter(|m| leute.contains(&m.id)).enumerate() {
+            (m.drin, m.traegt) = (None, None);
+            m.pfad.clear();
+            // The first comes from the far side.
+            m.ort = b.welt([k as f32 * 1.2 - 4., if k == 0 { v + 12. } else { -v - 4. }]);
+            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+        }
+        for _ in 0..700 {
+            w.schritt();
+        }
+        let gibt = |m: &&Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id));
+        assert_eq!(w.leute.iter().filter(|m| leute.contains(&m.id)).filter(gibt).count(), 0, "Mauer {e} {f}: nach gut einer Minute stehen sie noch da");
+    }
+}
+
 /// Coal alone is no quarry: whoever is shown a place for the hut finds rock for the quarry beside it.
 #[test]
 fn neben_die_berghuette_passt_der_steinbruch() {
