@@ -32,7 +32,7 @@ void vertex() {
         float d=distance(CAMERA_POSITION_WORLD,p);
         float r=mix(.0098+.005*k,.026+.014*k,schneit)*max(.28,d*mix(.085,.048,schneit));
         p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.055,hoch*r*3.,schneit);
-        farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.5,smoothstep(12.,45.,d)),schneit));
+        farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.27,smoothstep(12.,60.,d)),schneit));
         // Under a roof it is dry.
         vec4 dach=textureLod(ufer,p.xz/256.+.5,0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);

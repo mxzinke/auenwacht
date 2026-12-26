@@ -1882,7 +1882,7 @@ impl Spiel {
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
             if art == Belag::Hof && b.art != Art::Burg {
-                f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [mass[0] + 2.4, mass[1] + 2.4], art: Belag::Saum });
+                f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [mass[0] + 3.2, mass[1] + 3.2], art: Belag::Saum });
                 f.push(Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof });
             }
             // Dug over by hand, see Beete; the ground follows once half of it is done.
