@@ -45,6 +45,7 @@ mod wehr;
 mod winterzeichen;
 mod wirkung;
 mod zeichen;
+mod zeichenfaden;
 mod zettel;
 mod zug;
 
@@ -126,6 +127,8 @@ struct Spiel {
     schein: bool,
     /// The steward speaks up by himself.
     vogt: bool,
+    /// Whether the next start is to draw beside the game.
+    zeichenfaden: bool,
     /// He reads out the year by himself, and there is one to read.
     jahresblatt: bool,
     neues_jahr: bool,
@@ -466,6 +469,7 @@ impl INode3D for Spiel {
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
+            zeichenfaden: zeichenfaden::gewaehlt(),
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
             neues_jahr: false,
             gruppe: None,
@@ -772,6 +776,7 @@ impl INode3D for Spiel {
             t.haeuser.daecher(&mut self.welt);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
+        zeichenfaden::anlauf(self.zeichenfaden);
         if self.bildzahl == 5 {
             formen::speicher_holen();
         }
@@ -851,6 +856,7 @@ impl INode3D for Spiel {
             blut: t.wirkung.blut,
             schein: self.schein,
             vogt: self.vogt,
+            zeichenfaden: self.zeichenfaden,
             jahr: self.jahresblatt,
             vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
@@ -960,6 +966,7 @@ impl INode3D for Spiel {
         }
     }
     fn exit_tree(&mut self) {
+        zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
@@ -1570,6 +1577,10 @@ impl Spiel {
                 Wunsch::Jahresblatt => {
                     self.jahresblatt = !self.jahresblatt;
                     merke("spiel", "jahresblatt", self.jahresblatt as u8 as f32);
+                }
+                Wunsch::Zeichenfaden => {
+                    self.zeichenfaden = !self.zeichenfaden;
+                    zeichenfaden::setze(self.zeichenfaden);
                 }
                 Wunsch::Vogt => {
                     self.vogt = !self.vogt;

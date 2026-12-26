@@ -118,6 +118,7 @@ pub enum Wunsch {
     Grafik(usize),
     /// Wendelin speaks up by himself, or only when asked.
     Vogt,
+    Zeichenfaden,
     /// He reads out the year on the first morning of spring, or keeps it to himself.
     Jahresblatt,
     /// Leads to where most of this good lies, the next click to the next place.
@@ -938,6 +939,7 @@ pub struct Stand2 {
     pub blut: bool,
     pub schein: bool,
     pub vogt: bool,
+    pub zeichenfaden: bool,
     pub jahr: bool,
     pub vollbild: bool,
     pub regen: bool,
@@ -2466,7 +2468,7 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.zeichenfaden, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
@@ -4886,6 +4888,9 @@ impl Werk {
         g.add_child(&self.schalter("Lichtschein", halb, s.schein, "Feuer und Laternen leuchten weicher", Wunsch::Schein));
         g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
         g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
+        if crate::zeichenfaden::moeglich() {
+            g.add_child(&self.schalter("Zeichnet nebenher", halb, s.zeichenfaden, "Entlastet den Rechner, ab dem nächsten Start. Noch in der Erprobung", Wunsch::Zeichenfaden));
+        }
         v.add_child(&g);
         let drittel = (breit - 16.) / 3.;
         let mut z = self.zeile(8);
