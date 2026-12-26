@@ -44,7 +44,20 @@ impl Welt {
         let mut w = haeuser.to_vec();
         self.wehr_waende(&mut w);
         let w = self.waende_auf(w, true);
-        let (innen, dicht) = self.haelt_dicht(&w);
+        let (mut innen, dicht) = self.haelt_dicht(&w);
+        // A house belongs to the side it stands on, and so do its steps and the tub beside the door, although nobody walks there.
+        let mut wehr = vec![false; N * N];
+        self.wehr_waende(&mut wehr);
+        let wehr = self.waende_auf(wehr, true);
+        let mut reihe: Vec<usize> = (0..N * N).filter(|&f| innen[f]).collect();
+        while let Some(f) = reihe.pop() {
+            for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
+                if h < N * N && (h / N == f / N || h % N == f % N) && haeuser[h] && !wehr[h] && !innen[h] {
+                    innen[h] = true;
+                    reihe.push(h);
+                }
+            }
+        }
         // The village has grown over the end of the road: whoever comes to us comes from farther out now.
         if let Ok(Some(p)) = dicht {
             self.einfahrt = Some(p);
