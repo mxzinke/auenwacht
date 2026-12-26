@@ -114,7 +114,7 @@ impl Werk {
             }
             Some(Haelt::Vorrat) => {
                 let (da, soll) = a.essen;
-                let was = if a.winter { "Essen je Familie. Vor dem Winter schauen Fremde erst ins Regal." } else { "Essen je Familie. Ab dem Strich kann wieder jemand zuziehen." };
+                let was = if a.winter { "Essen je Familie. Für die kalten Tage braucht es mehr." } else { "Essen je Familie. Ab dem Strich kann wieder jemand zuziehen." };
                 halt(&mut z, "hunger", was);
                 z.add_child(&self.latte(da / soll * 0.75, 0.75, 96., 13., TRAEGE, was));
                 let mut l = self.zahl(&format!("{}/{}", komma((da * 10.).floor() / 10.), komma(soll)), 18, false, was);
