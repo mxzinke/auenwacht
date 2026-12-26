@@ -1335,12 +1335,12 @@ impl Spiel {
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
-        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], g == 2, false);
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
         // From here Godot takes what it prepares ahead of time.
         ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
-            luft.set_ssao_enabled(g == 2);
+            landschaft::fugen::schalte(&mut luft, g == 2);
         }
     }
     /// With a word: each piece whose shader is called so.
@@ -4132,7 +4132,7 @@ impl Spiel {
             return;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
-            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], self.grafik >= 2, z(2) > 0.);
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return;
         }
         // ohne: the picture alone.

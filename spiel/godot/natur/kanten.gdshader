@@ -1,20 +1,12 @@
-// Light on the edges that stand out, shade in the joints: what a painter adds last.
+// Light on the edges that stand out, shade in the joints: what a painter adds last. Only where the picture is drawn on a thread of its own;
+// everywhere else the things do it themselves (fuge.gdshaderinc).
 shader_type spatial;
 render_mode unshaded,blend_mul,depth_test_inverted,depth_draw_never,cull_disabled,shadows_disabled,fog_disabled;
 #include "res://natur/vorab.gdshaderinc"
-#ifdef NORMALEN
-global uniform sampler2D vorabnormalen : filter_linear,repeat_disable;
-// The sign of the roughness tells Godot what moves.
-vec4 lage(vec2 uv){
-    vec4 n=textureLod(vorabnormalen,uv,0.);
-    return vec4(n.xyz,min(n.a,1.-n.a)*255./127.);
-}
-#else
 uniform sampler2D normalen : hint_normal_roughness_texture,filter_linear,repeat_disable;
 vec4 lage(vec2 uv){
     return textureLod(normalen,uv,0.);
 }
-#endif
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 global uniform float schnee;

@@ -14,3 +14,5 @@ dorf::im_steingrund_ist_auch_die_zweite_ader_erreichbar 7 s
 geschichten::vier_stunden_ohne_ein_wort_doppelt 13 s
 geschichten::jede_kleine_geschichte_laesst_sich_ansehen 8 s
 winterfrage:: 40 s
+vorfall::nach_dem_ersten_winter_kommt_der_markt 60 s
+vorfall::dieselbe_geschichte_kommt_erst_nach_acht_anderen_wieder 110 s

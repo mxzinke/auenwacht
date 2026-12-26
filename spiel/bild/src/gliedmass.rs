@@ -208,7 +208,7 @@ impl Gliedmass {
         if !hier {
             let f = Fuehler::new_alloc();
             l.gestell.clone().add_child(&f);
-            *s = Spur { fuehler: Some(f), seit: 9., clip: l.clip.clone(), tief: vec![0.06; p.fuesse.len()], ..Default::default() };
+            *s = Spur { fuehler: Some(f), seit: 9., clip: l.clip.clone(), tief: p.fuesse.iter().map(|&i| l.gestell.get_bone_global_rest(i as i32).origin.y * l.wurzel.basis.col_b().length()).collect(), ..Default::default() };
             return;
         }
         let f = s.fuehler.as_mut().unwrap();
@@ -238,10 +238,12 @@ impl Gliedmass {
         if ["_flattern", "_fliegen", "_auffliegen", "_liegen"].iter().any(|x| s.clip.ends_with(x)) {
             s.tritt.fill_with(|| None);
         }
+        let fuss = (0..l.gestell.get_child_count()).find_map(|i| l.gestell.get_child(i)?.try_cast::<crate::standfuss::Standfuss>().ok());
         for (k, &i) in p.fuesse.iter().enumerate() {
             let zeh = posen[i].origin;
             // Who leans with the slope has it under him all the same.
-            let hoch = (zeh - o).dot(crate::formen::richtung(l.wurzel.basis.col_b(), Vector3::UP));
+            // And on a slope every foot has ground of its own: over that it is high or low.
+            let hoch = (zeh - o).dot(crate::formen::richtung(l.wurzel.basis.col_b(), Vector3::UP)) - fuss.as_ref().map_or(0., |f| f.bind().grund.get(k).copied().unwrap_or(0.));
             s.tief[k] = hoch.clamp(-0.05, s.tief[k] + 0.01 * dt);
             let mass = p.mass.get(k).copied().unwrap_or(1.) * l.wurzel.basis.col_b().length();
             let unten = hoch < s.tief[k] + 0.014 * mass.max(0.2);
