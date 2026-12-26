@@ -11,7 +11,8 @@ const SCHRITT: f32 = 1.25;
 
 /// Somebody between the foot of the steps and the dark behind the door.
 pub struct Gang {
-    pub haus: u32,
+    /// The house, and which of its doors: nought in front, then the chambers on a gallery.
+    pub haus: (u32, u8),
     raus: bool,
     /// Where to, the last first.
     weg: Vec<Vector3>,
@@ -27,6 +28,13 @@ fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
     let mut fuss = h.lage * Vector3::new(x, 0., z);
     fuss.y = h.lage.origin.y - 0.04;
     Some([fuss, h.lage * Vector3::new(x, p[1], p[2] + 0.3), h.lage * Vector3::new(x, p[1], p[2] - 0.75)])
+}
+/// The same for the nearest chamber on the gallery of the guest house.
+fn kammer(h: &Haus, ort: Vector3) -> Option<(u8, [Vector3; 3])> {
+    use zimmerei::gasthof::{HOCH, KAMMERN, WAND, herzlicht, kammertuer};
+    let x = (h.lage.affine_inverse() * ort).x;
+    let k = (0..4).min_by(|&a, &b| (KAMMERN[a] - x).abs().total_cmp(&(KAMMERN[b] - x).abs()))?;
+    Some((k as u8 + 1, [0.42, 0.2, -0.7].map(|z| h.lage * Vector3::new(KAMMERN[k], HOCH, WAND + z))))
 }
 /// The slope over the steps from the sill to the street, for what is carried over them.
 pub fn rampe(h: &Haus, ort: regeln::Ort) -> Option<f32> {
@@ -48,18 +56,18 @@ pub fn stufe(welt: &regeln::Welt, haeuser: &crate::haeuser::Haeuser, ort: regeln
     })
 }
 impl Gang {
-    pub fn hinein(id: u32, h: &Haus, von: Vector3, blick: f32) -> Option<Self> {
-        let [fuss, stufe, innen] = schwelle(h)?;
+    pub fn hinein(id: u32, h: &Haus, von: Vector3, blick: f32, oben: bool) -> Option<Self> {
+        let (nr, [fuss, stufe, innen]) = if oben { kammer(h, von)? } else { (0, schwelle(h)?) };
         let nah = von.distance_to(fuss) < 4.;
         // Whoever has knocked is up there already.
         let mut weg = vec![innen, stufe, fuss];
         weg.truncate(if von.distance_to(innen) < fuss.distance_to(innen) - 0.1 { 1 } else { 3 });
-        nah.then(|| Self { haus: id, raus: false, weg, ort: von, blick, tempo: SCHRITT })
+        nah.then(|| Self { haus: (id, nr), raus: false, weg, ort: von, blick, tempo: SCHRITT })
     }
-    pub fn hinaus(id: u32, h: &Haus, zu: Vector3) -> Option<Self> {
-        let [fuss, stufe, innen] = schwelle(h)?;
+    pub fn hinaus(id: u32, h: &Haus, zu: Vector3, oben: bool) -> Option<Self> {
+        let (nr, [fuss, stufe, innen]) = if oben { kammer(h, zu)? } else { (0, schwelle(h)?) };
         let blick = (stufe - innen).x.atan2((stufe - innen).z);
-        (zu.distance_to(fuss) < 4.).then(|| Self { haus: id, raus: true, weg: vec![fuss, stufe], ort: innen, blick, tempo: SCHRITT })
+        (zu.distance_to(fuss) < 4.).then(|| Self { haus: (id, nr), raus: true, weg: vec![fuss, stufe], ort: innen, blick, tempo: SCHRITT })
     }
     /// One picture on. `ziel` is where the rules have this person. False once that is reached.
     pub fn weiter(&mut self, ziel: Vector3, schnell: f32, dt: f32) -> bool {
@@ -103,11 +111,11 @@ pub struct Tuer {
     auf: f32,
 }
 impl Tuer {
-    fn neu(haus: &mut Gd<Node3D>, (p, breit, hoch): ([f32; 3], f32, f32), stoffe: &Stoffe) -> Self {
+    fn neu(haus: &mut Gd<Node3D>, (p, breit, hoch): ([f32; 3], f32, f32), kammer: u8, stoffe: &Stoffe) -> Self {
         let mut farbe = StandardMaterial3D::new_gd();
         farbe.set_shading_mode(ShadingMode::UNSHADED);
         farbe.set_flag(Flags::DISABLE_FOG, false);
-        let [loch, blatt] = zimmerei::tuerfluegel(breit, hoch);
+        let [loch, blatt] = if kammer > 0 { zimmerei::gasthof::kammerfluegel(kammer as usize - 1) } else { zimmerei::tuerfluegel(breit, hoch) };
         let mut teil = |n: &[zimmerei::Netz], x: f32, vor: f32| {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(n, stoffe));
@@ -138,18 +146,60 @@ impl Tuer {
         self.farbe.set_albedo(Color::from_rgb(0.03, 0.02, 0.014).lerp(Color::from_rgb(0.36, 0.15, 0.045), licht as f64));
     }
 }
+/// Boots stand before every chamber somebody sleeps in, and a candle shines through the heart in its door.
+pub fn stiefel(welt: &regeln::Welt, h: &mut Haus, stoffe: &Stoffe) {
+    use zimmerei::gasthof::{HOCH, KAMMERN, WAND, herzlicht, kammertuer};
+    for k in 0..4 {
+        let da = welt.in_kammer(k as u8);
+        if h.stiefel.is_empty() && da {
+            let form = netz(&zimmerei::gasthof::stiefel(), stoffe);
+            let herz = netz(&herzlicht(), stoffe);
+            for (k, x) in KAMMERN.into_iter().enumerate() {
+                let mut m = MeshInstance3D::new_alloc();
+                m.set_mesh(&form);
+                m.set_position(Vector3::new(x + 0.42, HOCH + 0.01, WAND + 0.2));
+                m.set_rotation(Vector3::UP * (x * 7.).sin() * 0.5);
+                m.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
+                sicht(&m, 0., 70.);
+                h.knoten.add_child(&m);
+                let mut l = MeshInstance3D::new_alloc();
+                let [x, y, z] = kammertuer(k);
+                l.set_mesh(&herz);
+                l.set_position(Vector3::new(x, y, z + 0.07));
+                l.set_cast_shadows_setting(Wurf::OFF);
+                l.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
+                h.knoten.add_child(&l);
+                h.stiefel.push([m, l]);
+            }
+        }
+        let licht = h.licht.max(0.);
+        if let Some([m, l]) = h.stiefel.get_mut(k) {
+            m.set_visible(da);
+            // It closes again while somebody comes out.
+            l.set_visible(da && licht > 0.03 && h.tueren.get(&(k as u8 + 1)).is_none_or(|t| t.auf <= 0.));
+            l.set_instance_shader_parameter("licht", &(0.3 * licht).to_variant());
+        }
+    }
+}
 /// Doors somebody goes through just now.
-pub fn offene<'a>(gaenge: impl Iterator<Item = &'a Gang>) -> HashSet<u32> {
+pub fn offene<'a>(gaenge: impl Iterator<Item = &'a Gang>) -> HashSet<(u32, u8)> {
     gaenge.filter(|g| g.offen()).map(|g| g.haus).collect()
 }
-pub fn zeige(alle: &mut std::collections::HashMap<u32, Haus>, offen: &HashSet<u32>, stoffe: &Stoffe, dt: f32) {
+pub fn zeige(alle: &mut std::collections::HashMap<u32, Haus>, offen: &HashSet<(u32, u8)>, stoffe: &Stoffe, dt: f32) {
     for (id, h) in alle.iter_mut() {
-        let auf = offen.contains(id);
-        if auf && h.tuer.is_none() {
-            h.tuer = h.plan.bau.blatt.map(|b| Tuer::neu(&mut h.knoten, b, stoffe));
+        if h.tueren.is_empty() && !(0..5).any(|k| offen.contains(&(*id, k))) {
+            continue;
         }
-        if let Some(t) = &mut h.tuer {
-            t.stelle(auf, h.licht, dt);
+        for k in 0..5 {
+            let auf = offen.contains(&(*id, k));
+            if auf && !h.tueren.contains_key(&k) {
+                let blatt = if k > 0 { Some((zimmerei::gasthof::kammertuer(k as usize - 1), 0.84 + 0.18, 0.)) } else { h.plan.bau.blatt };
+                let Some(b) = blatt else { continue };
+                h.tueren.insert(k, Tuer::neu(&mut h.knoten, b, k, stoffe));
+            }
+            if let Some(t) = h.tueren.get_mut(&k) {
+                t.stelle(auf, h.licht, dt);
+            }
         }
     }
 }

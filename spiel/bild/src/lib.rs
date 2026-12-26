@@ -17,6 +17,7 @@ mod geschichten;
 mod gliedmass;
 mod guss;
 mod haeuser;
+mod hausbuchtexte;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;
@@ -62,6 +63,7 @@ use regeln::leute::Rolle;
 use regeln::welt::Was;
 use regeln::wunsch::Stand as Bittstand;
 use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
+use hausbuchtexte::{Kapitel, Seite};
 use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};
 
 struct Erweiterung;
@@ -137,6 +139,8 @@ struct Spiel {
     hoechstens: i32,
     gruppe: Option<usize>,
     maus: Vector2,
+    /// Where it was when it last looked what lies under it.
+    zuletzt: Vector2,
     /// The signs over people: where the tip is, how big, whose.
     blasen: Vec<(Vector2, f32, u32)>,
     /// Where the red shield hangs on the screen.
@@ -201,6 +205,9 @@ struct Spiel {
     sicher: Option<(u32, f32)>,
     /// When the last sheet opened: the second half of a double click must not choose on it.
     blatt_seit: f32,
+    /// The pages turned in the house book, the open one last, and what lay there before it was opened.
+    buch: Vec<Seite>,
+    vor_dem_buch: Option<(Option<Blatt>, Wahl)>,
     /// The town behind the title is not the player's.
     schaustadt: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
@@ -461,6 +468,7 @@ impl INode3D for Spiel {
             neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
+            zuletzt: Vector2::ZERO,
             blasen: vec![],
             schild: vec![],
             unter: None,
@@ -503,6 +511,8 @@ impl INode3D for Spiel {
             mahnuhr: 0.,
             sicher: None,
             blatt_seit: -9.,
+            buch: vec![],
+            vor_dem_buch: None,
             schaustadt: false,
             klick_um: None,
             tafel_ms: 0.,
@@ -605,6 +615,7 @@ impl INode3D for Spiel {
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
+                    "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })
             });
@@ -632,7 +643,7 @@ impl INode3D for Spiel {
         drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -762,7 +773,7 @@ impl INode3D for Spiel {
             formen::speicher_holen();
         }
         #[allow(unused_mut)]
-        let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
+        let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
         #[cfg(werkzeug)]
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         t.leute.nass = t.natur.wetter().regen > 0.3;
@@ -838,6 +849,7 @@ impl INode3D for Spiel {
             wahl: self.wahl,
             modus: self.modus,
             blatt: self.blatt,
+            buch: (self.buch.last().copied().unwrap_or(Seite::Kapitel(Kapitel::Alles)), self.buch.len() > 1),
             tempo: self.tempo,
             bodenschau: self.bodenschau,
             gruppe: self.gruppe,
@@ -1399,10 +1411,35 @@ impl Spiel {
                         self.zeig_hin(x);
                     }
                 }
+                Wunsch::Buch(s) => {
+                    if self.blatt != Some(Blatt::Hausbuch) {
+                        self.vor_dem_buch = Some((self.blatt, self.wahl));
+                        self.buch.clear();
+                    }
+                    if self.buch.last() != Some(&s) {
+                        self.buch.push(s);
+                    }
+                    (self.blatt, self.wahl, self.modus, self.gruppe) = (Some(Blatt::Hausbuch), Wahl::Nichts, Modus::Schau, None);
+                    self.blatt_seit = self.uhr;
+                    laut = "leaf";
+                }
+                Wunsch::BuchZurueck => {
+                    if self.buch.len() > 1 {
+                        self.buch.pop();
+                    }
+                    laut = "leaf";
+                }
+                // Whoever looked something up goes on where they were.
+                Wunsch::Blatt(None) if self.blatt == Some(Blatt::Hausbuch) && self.vor_dem_buch.is_some() => {
+                    (self.blatt, self.wahl) = self.vor_dem_buch.take().unwrap_or_default();
+                    self.blatt_seit = self.uhr;
+                    laut = "leaf";
+                }
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
                 Wunsch::Blatt(b) => {
                     self.blatt_seit = self.uhr;
+                    self.vor_dem_buch = None;
                     let spielt = self.spielt();
                     if let Some(t) = &mut self.teile {
                         t.tafel.ruf_weg();
@@ -1728,7 +1765,9 @@ impl Spiel {
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
-                Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
+                Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
+                Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
+                Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Fehde(_, k) => {
@@ -1811,6 +1850,7 @@ impl Spiel {
     /// The first house on a line. The block of each sorts out most, then the walls and roofs themselves count.
     fn durch(&self, t: &Teile, a: Vector3, r: Vector3, felder: bool) -> (f32, Option<u32>) {
         let mut haus = (f32::MAX, None);
+        let mut reihe = vec![];
         for b in &self.welt.bauten {
             let form = t.haeuser.alle.get(&b.id);
             // Corn hides nobody.
@@ -1829,8 +1869,15 @@ impl Spiel {
                 let (p, q) = ((lo - o) / d, (hi - o) / d);
                 (t0, t1) = (t0.max(p.min(q)), t1.min(p.max(q)));
             }
-            if t0 >= t1 || t0 >= haus.0 {
-                continue;
+            if t0 < t1 {
+                reihe.push((t0, b, form));
+            }
+        }
+        // The nearest block first: behind a wall that was hit nothing needs to be looked at.
+        reihe.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (t0, b, form) in reihe {
+            if t0 >= haus.0 {
+                break;
             }
             let wo = match form {
                 Some(h) => h.trifft(a, r, if b.stufe > 0 { b.fortschritt.max(0.001) } else { b.fortschritt }),
@@ -1945,10 +1992,13 @@ impl Spiel {
             Modus::Schau if self.welt.gefecht() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
-        self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {
-            Some(Wahl::Bau(b)) => Some(b),
-            _ => None,
-        };
+        // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
+        let maus = std::mem::replace(&mut self.zuletzt, self.maus);
+        if name != "hand" || self.blatt.is_some() {
+            self.ueber = None;
+        } else if maus != self.maus || self.bildzahl % 6 == 0 {
+            self.ueber = if let Wahl::Bau(b) = self.treffer(t) { Some(b) } else { None };
+        }
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Bau(a) => {
@@ -3363,6 +3413,27 @@ impl Spiel {
             }
             return;
         }
+        // knoten: which kinds of nodes there are, how many are seen, and who among them works in every picture.
+        if l[0] == "knoten" {
+            let mut arten: std::collections::BTreeMap<String, [usize; 4]> = Default::default();
+            let mut reihe = vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()];
+            while let Some(k) = reihe.pop() {
+                reihe.extend(k.get_children_ex().include_internal(true).done().iter_shared());
+                let n = arten.entry(k.get_class().to_string()).or_default();
+                n[0] += 1;
+                if n[0] == 1 {
+                    godot_print!("KNOTEN {:<28} etwa {}", k.get_class(), k.get_path());
+                }
+                let sieht = k.clone().try_cast::<Node3D>().map(|n| n.is_visible_in_tree()).or_else(|k| k.try_cast::<CanvasItem>().map(|n| n.is_visible_in_tree())).unwrap_or(false);
+                n[1] += sieht as usize;
+                n[2] += (k.is_processing() || k.is_processing_internal()) as usize;
+                n[3] += (k.is_physics_processing() || k.is_physics_processing_internal()) as usize;
+            }
+            for (a, [n, da, tut, takt]) in arten {
+                godot_print!("KNOTEN {a:<28}{n:>6} da, {da:>5} zu sehen, {tut:>5} je Bild, {takt:>5} je Takt");
+            }
+            return;
+        }
         if let ("klein", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
             v.set_scaling_3d_scale(z(1));
             return;
@@ -3481,7 +3552,7 @@ impl Spiel {
                 aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
             }
             // Where nobody stands at a bench there is nothing to wait for.
-            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre )) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
+            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Herberge)) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
             // A grip of the trade itself, not of an errand, and at the mine where one sees it.
             let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
             let arbeitet = |m: &regeln::leute::Mensch| {

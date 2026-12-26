@@ -142,6 +142,12 @@ pub enum Was {
     Gehalten(String),
     Gebrochen(String),
     Rang(Rang),
+    /// The first guest has paid for his bed.
+    Zeche(String, i32),
+    /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
+    Meister(u8, u8),
+    /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
+    Vieh(u8, u8),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -326,6 +332,12 @@ pub struct Welt {
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
+    #[serde(default)]
+    pub herberge: crate::gasthaus::Herberge,
+    #[serde(default)]
+    pub baumeister: crate::meister::Baumeister,
+    #[serde(default)]
+    pub vieh: crate::bulle::Vieh,
     #[serde(default)]
     pub leben: crate::leben::Leben,
     #[serde(default)]
@@ -580,6 +592,11 @@ pub struct Geschichte {
     #[serde(default)]
     pub raubgut: Vec<(Ware, u16)>,
 }
+/// Hours of sunrise and sunset at this point of the year, from nought to one.
+pub fn sonne_am(gang: f32) -> (f32, f32) {
+    let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
+    (5.9 - s, 18.6 + s)
+}
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
     "Heinrich",
@@ -821,6 +838,9 @@ impl Welt {
             hauptplan: None,
             pfortenwahl: None,
             baenke: None,
+            herberge: Default::default(),
+            baumeister: Default::default(),
+            vieh: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -1104,8 +1124,7 @@ impl Welt {
     }
     /// Hours of sunrise and sunset: six to ten minutes of night.
     pub fn sonne(&self) -> (f32, f32) {
-        let s = ((self.jahresgang() - 0.125) * std::f32::consts::TAU).sin();
-        (5.9 - s, 18.6 + s)
+        sonne_am(self.jahresgang())
     }
     pub fn nacht(&self) -> bool {
         let (auf, ab) = self.sonne();
@@ -1248,6 +1267,8 @@ impl Welt {
             Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp()) || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
+            // The guests' supper.
+            Gaestehaus => !crate::gasthaus::SPEISE.contains(&w),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),
                 _ => true,
@@ -1551,6 +1572,7 @@ impl Welt {
         }
         self.zuege_ziehen(SCHRITT);
         self.kirche_schritt(SCHRITT);
+        self.vieh_schritt();
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
@@ -1663,6 +1685,9 @@ impl Welt {
         self.fehde_stunde(h);
         self.jahr_stunde(h);
         self.kirche_stunde(h);
+        self.gasthaus_stunde(h);
+        self.meister_stunde(h);
+        self.vieh_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

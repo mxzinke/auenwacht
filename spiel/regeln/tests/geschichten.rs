@@ -402,10 +402,12 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         let (mut tut, mut ende) = (BTreeSet::new(), None);
         while ende.is_none() && w.zeit < ab + 260. {
             let da = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Lager).map(|b| b.lager.clone()).collect::<Vec<_>>();
-            let (rein, lager) = (w.buch.rein, da(&w));
+            let traegt = |w: &Welt, g: Ware| w.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == g).map(|t| t.1 as i64).sum::<i64>();
+            let (rein, lager, haende) = (w.buch.rein, da(&w), Ware::ALLE.map(|g| traegt(&w, g)));
             w.schritt();
             // What a story gives lies there and is carried in, it does not turn up on the shelf.
-            for g in Ware::ALLE.into_iter().filter(|&g| w.buch.rein[g as usize] > rein[g as usize]) {
+            // Somebody may lay down a fish in the very step in which another is caught.
+            for (g, _) in Ware::ALLE.into_iter().zip(haende).filter(|&(g, vorher)| w.buch.rein[g as usize] > rein[g as usize] && traegt(&w, g) >= vorher) {
                 if da(&w).iter().zip(&lager).any(|(n, a)| (n[g] as i64 - a[g] as i64) == w.buch.rein[g as usize] - rein[g as usize]) {
                     fehler.push(format!("{k}/{a}: {} aus dem Nichts im Lager", g.name()));
                 }

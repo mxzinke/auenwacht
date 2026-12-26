@@ -509,6 +509,7 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
         }
         // The feet are in the hands of standfuss.rs.
         k.find_children_ex("Standbein").owned(false).done().iter_shared().for_each(|x| x.free());
+        crate::formen::gelenke_ruhen(&k);
         // The clothes hang in one wardrobe. A figure takes out only what it wears.
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let x = x.cast::<MeshInstance3D>();
@@ -616,7 +617,7 @@ impl INode3D for Gesichter {
             return;
         };
         if let Some(f) = &mut self.figur {
-            f.spieler.advance(dt);
+            crate::formen::regen(&mut f.spieler, &mut f.gestell, dt as f32);
         }
         self.bild += 1;
         if self.bild % 16 == 1 {
@@ -685,9 +686,9 @@ impl Figur {
             let war = std::mem::replace(&mut self.drin, m.drin);
             let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
-                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick)),
+                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
                 // Who carries a stretcher keeps step with it.
-                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
+                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt, m.hoch > 0.5)),
                 _ => None,
             };
         }
@@ -776,10 +777,16 @@ impl Leute {
         if let Some(h) = t.herr.filter(|_| wehrkleid(t.kleid)) {
             return Some((name, [Vector3::from_array(HERRENFARBE[h as usize]), Vector3::new(0.7, 0.62, 0.55)]));
         }
-        if m.rolle != Rolle::Dorf {
+        let meister = regeln::meister::kopf(m.gesicht).filter(|_| m.rolle == Rolle::Fremder);
+        if m.rolle != Rolle::Dorf && meister.is_none() {
             return None;
         }
         let alt = self.buch.farben.get(&name)?;
+        if let Some(i) = meister {
+            // The guild asks for black. None of the three has ever been back to be told off.
+            let [a, b]: [[f32; 3]; 2] = [[[0.46, 0.055, 0.03], [0.05, 0.12, 0.1]], [[0.5, 0.1, 0.13], [0.09, 0.16, 0.36]], [[0.06, 0.24, 0.25], [0.5, 0.29, 0.05]]][i];
+            return Some((name, [a, b].into_iter().zip(alt).map(|(neu, alt)| Vector3::from_array([0, 1, 2].map(|k| neu[k] / alt[k].max(0.004)))).collect::<Vec<_>>().try_into().ok()?));
+        }
         if t.kleid == "hemd" {
             return Some((name, alt.map(|a| Vector3::from_array(a.map(|x| 0.72 / x.max(0.004))))));
         }
@@ -1015,10 +1022,10 @@ impl Leute {
         Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
     }
     /// Houses whose door is open just now.
-    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<u32> {
+    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<(u32, u8)> {
         let mut auf = crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()));
         // A stretcher needs it open until the last hand is through.
-        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some(t.haus)));
+        auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some((t.haus, 0))));
         auf
     }
     /// Which places of a house are empty, because their tool is in use or on its way.
@@ -1106,6 +1113,8 @@ impl Leute {
                     61..=67 => "pilger",
                     68..=74 => "gauner",
                     regeln::kirche::MEISTERKOPF => "zimmermann",
+                    regeln::bulle::KOPF => "fuhrmann",
+                    k if regeln::meister::kopf(k).is_some() => "zimmermann",
                     regeln::beistand::MUHME.. => "",
                     _ => "bote",
                 },
@@ -1124,7 +1133,7 @@ impl Leute {
                     Some(Art::Steinbruch) => "steinhauer",
                     Some(Art::Berghuette | Art::Stollen) => "schuerfer",
                     Some(Art::Braukeller) => "brauer",
-                    Some(Art::Taverne) => "wirt",
+                    Some(Art::Taverne | Art::Gaestehaus) => "wirt",
                     Some(Art::Weide) => "schaefer",
                     Some(Art::Forsthuette | Art::Foerster) => "foerster",
                     Some(Art::Karrenschuppen | Art::Ochsenstall) => "fuhrmann",
@@ -1315,6 +1324,7 @@ impl Leute {
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
             f.zeigt = zeigt;
+            let regt = zeigt && (f.frisch || laedt.is_some() || feld.regt(m.id, p, 1.7));
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
@@ -1373,7 +1383,7 @@ impl Leute {
             let tritt = im_rad(m, welt);
             f.stockt = if tritt.is_some_and(|t| t > 0.) { 0. } else if laeuft && m.fuhre == Fuhre::Hand && m.tempo < 0.05 && !m.gefasst { f.stockt + dt * tempo } else { 0. };
             let halt = f.stockt > 0.12 || tritt == Some(0.);
-            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe);
+            let (mut clip, mut haelt) = bewegung(m, if halt { Haltung::Stehen } else { m.haltung }, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe, welt.am_strick(m.id));
             if haelt == "kohle" && beladen.is_some() {
                 haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
             }
@@ -1540,10 +1550,11 @@ impl Leute {
                         }
                     }
                 }
-                if f.clip.ends_with("_fuehren") {
-                    f.ding.remove_from_group(&format!("strick_{}", m.id));
+                let strick = format!("strick_{}", m.id);
+                if f.ding.is_in_group(&strick) {
+                    f.ding.remove_from_group(&strick);
                 }
-                if clip.ends_with("_fuehren") {
+                if clip.ends_with("_fuehren") || welt.am_strick(m.id) {
                     f.ding.add_to_group(&format!("strick_{}", m.id));
                 }
                 // Lips move only while there is something to say.
@@ -1624,7 +1635,7 @@ impl Leute {
                 // The clock of the rules sets the place, but the blend from the last clip runs on its own:
                 // step back and play up to it, or whoever falls unseen stands there for good.
                 f.offen += dt * tempo;
-                if zeigt {
+                if regt {
                     f.offen = f.offen.min(t);
                     f.spieler.seek_ex((t - f.offen) as f64).update(f.offen <= 0.).done();
                 }
@@ -1792,8 +1803,35 @@ impl Leute {
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
-            if zeigt && (f.offen > 0. || f.frisch) {
-                f.spieler.advance(f.offen as f64);
+            // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
+            let nah = zeigt && (feld.alle || p.distance_squared_to(auge) < 26. * 26.) && f.fuesse.bind().da();
+            if f.fuesse.is_active() != nah {
+                f.fuesse.set_active(nah);
+                f.fuesse.bind_mut().vergiss();
+            }
+            if nah {
+                let geht = laeuft && !halt && m.tempo > 0.;
+                // Lying, sitting high, climbing and dancing in pairs the feet do as the clip has them.
+                let steht = !matches!(
+                    m.haltung,
+                    Haltung::Liegen | Haltung::Nickerchen | Haltung::Tot | Haltung::Hinfallen | Haltung::Aufrappeln | Haltung::Weinen | Haltung::Steigen | Haltung::Absteigen | Haltung::Decken | Haltung::Schlittern | Haltung::Aufschrecken
+                ) && f.hub <= 0.01
+                    && !f.clip.ends_with("_essen_boden");
+                // In a fight the body moves freely and the feet follow, with long quick steps.
+                let ficht = m.hoch <= 0. && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) && (m.gegner.is_some() || f.versatz.ort != Vector3::ZERO);
+                let mut b = f.fuesse.bind_mut();
+                b.an = (steht && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
+                b.geht = geht;
+                b.ficht = ficht;
+                b.dt += dt * tempo;
+                if f.gang.is_some() {
+                    b.auf(|o| crate::tuer::stufe(welt, haeuser, o).unwrap_or_else(|| welt.boden_hoehe(o)), p);
+                } else {
+                    b.auf(|o| welt.boden_hoehe(o), p);
+                }
+            }
+            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch) {
+                crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }
             if let Some(g) = f.gurtlampe.as_mut().filter(|_| am_gurt && zeigt) {
@@ -1817,33 +1855,6 @@ impl Leute {
                 let i = f.gestell.find_bone(&format!("{art}_hand_r"));
                 if i >= 0 {
                     r.stelle(f.gestell.get_bone_global_pose(i).origin, m, dt * tempo);
-                }
-            }
-            // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
-            let nah = zeigt && (feld.alle || p.distance_squared_to(auge) < 26. * 26.) && f.fuesse.bind().da();
-            if f.fuesse.is_active() != nah {
-                f.fuesse.set_active(nah);
-                f.fuesse.bind_mut().vergiss();
-            }
-            if nah {
-                let geht = laeuft && !halt && m.tempo > 0.;
-                // Lying, sitting high, climbing and dancing in pairs the feet do as the clip has them.
-                let steht = !matches!(
-                    m.haltung,
-                    Haltung::Liegen | Haltung::Nickerchen | Haltung::Tot | Haltung::Hinfallen | Haltung::Aufrappeln | Haltung::Weinen | Haltung::Steigen | Haltung::Absteigen | Haltung::Decken | Haltung::Schlittern | Haltung::Aufschrecken
-                ) && f.hub <= 0.01
-                    && !f.clip.ends_with("_essen_boden");
-                // In a fight the body moves freely and the feet follow, with long quick steps.
-                let ficht = m.hoch <= 0. && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) && (m.gegner.is_some() || f.versatz.ort != Vector3::ZERO);
-                let mut b = f.fuesse.bind_mut();
-                b.an = (steht && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
-                b.geht = geht;
-                b.ficht = ficht;
-                b.dt = dt * tempo;
-                if f.gang.is_some() {
-                    b.auf(|o| crate::tuer::stufe(welt, haeuser, o).unwrap_or_else(|| welt.boden_hoehe(o)), p);
-                } else {
-                    b.auf(|o| welt.boden_hoehe(o), p);
                 }
             }
             if let Some(k) = laedt {
@@ -2621,13 +2632,13 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
         Haltung::Steigen => Dachgang { ort: fuss, platz: -2, blick: grund, boden: 0. },
         // After loading a game he is where he would be by now.
         _ => {
-            let k = b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt));
+            let k = b.dachstelle();
             Dachgang { ort: plaetze[k].0, platz: k as i32, blick: plaetze[k].1, boden: 0. }
         }
     });
     let soll = match m.haltung {
         Haltung::Steigen => -1,
-        Haltung::Decken => b.dach.as_ref().map_or(0, |d| d.stelle(b.fortschritt)) as i32,
+        Haltung::Decken => b.dachstelle() as i32,
         _ => -2,
     };
     // One place after the other.
@@ -2667,7 +2678,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool, krempe: bool) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool, werk: Option<Art>, matt: bool, krempe: bool, fuehrt: bool) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
@@ -2702,6 +2713,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         // Standing, both hands stay on the shafts: the first picture of the clip, held.
         Stehen | Heben | Ablegen if m.fuhre == Fuhre::Karre && !m.schlaf => "kippen",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
+        Gehen | Rennen if fuehrt => "fuehren",
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",

@@ -105,7 +105,7 @@ fn kirchweih_kostet_taler_und_bringt_ein_fest() {
 fn das_tuch_fuers_marktkreuz_wird_kein_hemd() {
     let mut w = dorf(Rang::Marktflecken, 2000);
     let art = Art::Marktkreuz;
-    for a in [Art::Brunnenhaus, Art::Glockenturm] {
+    for a in [Art::Brunnenhaus, Art::Glockenturm, Art::Gaestehaus] {
         let (ort, dreh) = w.vorhabenplaetze(a)[0];
         w.stelle_hin(a, ort, dreh);
     }

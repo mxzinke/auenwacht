@@ -13,6 +13,8 @@ use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
 
+mod vieh;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Sorte {
     Huhn,
@@ -32,6 +34,10 @@ impl Sorte {
     const ALLE: [Sorte; 9] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe, Sorte::Fuchs];
     fn name(self) -> &'static str {
         ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe", "fuchs"][self as usize]
+    }
+    /// Metres from the ground to the back of the head, for a crow from wing to wing.
+    fn hoch(self) -> f32 {
+        [0.45, 0.65, 0.4, 0.85, 0.8, 1.5, 1.1, 0.7, 0.5][self as usize]
     }
     /// Metres a second of the two ways to move, as the feet are drawn.
     fn tempo(self) -> (f32, f32) {
@@ -157,20 +163,24 @@ fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec<Option<Ort
         Sorte::Ochse => (0.75, 0.45, 5),
         Sorte::Kraehe => (0., 0.12, 0),
     };
-    let da: Vec<_> = herde.iter().map(|t| t.sichtbar && t.hoch <= 0.).collect();
+    let da: Vec<_> = herde.iter().enumerate().filter(|(_, t)| t.sichtbar && t.hoch <= 0.).map(|(i, t)| (i, t.ort)).collect();
     (0..herde.len())
         .map(|i| {
             let t = &herde[i];
+            if !t.sichtbar || t.hoch > 0. {
+                return None;
+            }
             let leib = |t: &Tier| match (leib(t.sorte), t.wuchs) {
                 ((l, r, _), Wuchs::Jung) => (l * t.groesse, r * t.groesse, 0),
                 (x, _) => x,
             };
             let (l, r, rang) = leib(t);
             let mut aus = [0f32; 2];
-            for (j, n) in herde.iter().enumerate() {
-                if j == i || !da[j] || (n.ort[0] - t.ort[0]).abs() > 2.4 || (n.ort[1] - t.ort[1]).abs() > 2.4 {
+            for &(j, o) in &da {
+                if (o[0] - t.ort[0]).abs() > 2.4 || (o[1] - t.ort[1]).abs() > 2.4 || j == i {
                     continue;
                 }
+                let n = &herde[j];
                 let (ln, rn, rangn) = leib(n);
                 // Whoever is under way goes round the one that eats or rests.
                 let (geht, steht) = (t.ziel.is_some(), n.ziel.is_none());
@@ -206,7 +216,7 @@ fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec<Option<Ort
                 }
             }
             let w = aus[0].hypot(aus[1]);
-            (da[i] && w > 0.02).then(|| aus.map(|x| x * (eilt / w).min(1.)))
+            (w > 0.02).then(|| aus.map(|x| x * (eilt / w).min(1.)))
         })
         .collect()
 }
@@ -334,6 +344,7 @@ struct Tier {
     heim: u32,
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
+    gestell: Gd<Skeleton3D>,
     ort: Ort,
     hoch: f32,
     blick: f32,
@@ -348,6 +359,8 @@ struct Tier {
     groesse: f32,
     lage: Option<(Vector3, f32)>,
     steht: Option<(Vector3, f32)>,
+    /// Where it last asked, the ground there, and the step of a house.
+    grund: Option<(Ort, f32, Option<f32>)>,
     /// How far the movement is behind, and whether it must show now.
     offen: f32,
     frisch: bool,
@@ -373,6 +386,10 @@ pub struct Tiere {
     heimkehr: Option<(Ort, f32)>,
     /// Those in a story, by their number there. The rules lead them.
     gaeste: HashMap<u32, Tier>,
+    /// The bull and the calves, their meshes, and who has him on the rope.
+    rinder: HashMap<u32, Tier>,
+    kaelber: HashMap<String, Gd<ArrayMesh>>,
+    am_strick: Option<u32>,
     los: u64,
     /// Metres a second for which each gait is drawn.
     gaenge: HashMap<(Sorte, &'static str), f32>,
@@ -383,7 +400,7 @@ impl Tier {
     fn bewege(&mut self, dt: f32, zeigt: bool) {
         self.offen += dt;
         if zeigt && (self.offen != 0. || self.frisch) {
-            self.spieler.advance(self.offen as f64);
+            crate::formen::regen(&mut self.spieler, &mut self.gestell, self.offen);
             (self.offen, self.frisch) = (0., false);
         }
     }
@@ -400,7 +417,7 @@ impl Tier {
             let mut b = self.fuesse.bind_mut();
             b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
             b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && self.v > 0.35 * self.sorte.tempo().0;
-            b.dt = dt;
+            b.dt += dt;
             let o = self.knoten.get_position();
             b.auf(|p| welt.boden_hoehe(p), o);
         }
@@ -451,6 +468,7 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
             sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
         k.find_children_ex("Pfote").owned(false).done().iter_shared().for_each(|x| x.free());
+        crate::formen::gelenke_ruhen(&k);
         let mut netze = vec![];
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let mut x = x.cast::<MeshInstance3D>();
@@ -551,7 +569,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { gaenge: gaenge(), gaeste: HashMap::new(), heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { gaenge: gaenge(), gaeste: HashMap::new(), rinder: HashMap::new(), kaelber: HashMap::new(), am_strick: None, heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -572,6 +590,7 @@ impl Tiere {
             x.set_instance_shader_parameter("wer", &((los % 97) as f32).to_variant());
         }
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
+        let gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
         // No two of a flock are the same size.
         let g = 0.9 + 0.2 * self.z();
         let groesse = if sorte == Sorte::Ochse { 1. } else { g * wuchs.mass(sorte) };
@@ -592,6 +611,7 @@ impl Tiere {
             heim,
             knoten: k,
             spieler,
+            gestell,
             ort,
             hoch: 0.,
             blick: self.z() * 6.3,
@@ -605,6 +625,7 @@ impl Tiere {
             groesse,
             lage: None,
             steht: None,
+            grund: None,
             offen: 0.,
             frisch: true,
             nr,
@@ -759,12 +780,13 @@ impl Tiere {
         }
         let nacht = welt.nacht();
         let regen = welt.regnet();
-        let leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
+        let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()
             .filter(|m| m.drin.is_none() && m.tot.is_none())
             .map(|m| (m.ort, m.tempo, m.wer, m.haushalt, matches!(m.rolle, Rolle::Raeuber(_) | Rolle::Haendler(_))))
             .collect();
+        Self::vieh_leute(welt, &mut leute);
         let zeit = dt * tempo;
         let mut herde = std::mem::take(&mut self.herde);
         // Where the flock stands or is heading: wool needs room.
@@ -821,9 +843,17 @@ impl Tiere {
             if !t.sichtbar {
                 continue;
             }
-            let mut y = welt.land.y(t.ort) + welt.belaghoehe(t.ort) + t.hoch;
-            if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein) {
-                y = crate::tuer::stufe(welt, haeuser, t.ort).map_or(y, |s| y.max(s));
+            let klettert = matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein);
+            // Whoever stays where it is asks now and then what it stands on, whoever walks each time.
+            if t.grund.is_none_or(|g| g.0 != t.ort) || feld.reihum(t.heim * 5 + t.nr) {
+                let y = welt.land.y(t.ort) + welt.belaghoehe(t.ort);
+                let stufe = if klettert { crate::tuer::stufe(welt, haeuser, t.ort) } else { None };
+                t.grund = Some((t.ort, y, stufe));
+            }
+            let (_, y, stufe) = t.grund.unwrap();
+            let mut y = y + t.hoch;
+            if t.hoch <= 0. && klettert {
+                y = stufe.map_or(y, |s| y.max(s));
                 // From step to step in a hop, not in a jerk.
                 y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1. { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
             }
@@ -844,11 +874,12 @@ impl Tiere {
             } else {
                 tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
             };
-            t.bewege(takt * dt, zeigt);
             t.tritt(welt, feld, zeit);
+            t.bewege(takt * dt, zeigt && (t.frisch || feld.regt(t.heim * 5 + t.nr, p, t.sorte.hoch() * t.groesse)));
         }
         self.herde = herde;
         self.gespanne(welt, feld, tempo, dt);
+        self.vieh(welt, feld, tempo, dt);
     }
     fn mahlzeit(&mut self, t: &mut Tier, welt: &Welt, dt: f32) -> bool {
         if t.hunger.platz.is_none() {
@@ -1390,8 +1421,8 @@ impl Tiere {
                 t.steht = t.lage;
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), p));
             }
-            t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt);
             t.tritt(welt, feld, dt * tempo);
+            t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt && (t.frisch || feld.regt(m.id, p, 1.7)));
             self.zug.insert(m.id, t);
         }
     }
@@ -1449,10 +1480,10 @@ impl Tiere {
             "rennen" => t.sorte.tempo().1,
             _ => 0.,
         };
-        t.bewege(if schritt > 0. { weg / (schritt * t.groesse) } else { zeit / t.groesse.sqrt() }, zeigt);
         t.zeigt = zeigt;
         t.v = weg / zeit.max(0.001);
         t.tritt(welt, feld, zeit);
+        t.bewege(if schritt > 0. { weg / (schritt * t.groesse) } else { zeit / t.groesse.sqrt() }, zeigt);
         self.gaeste.insert(id, t);
     }
     /// The head of a guest, and where he looks.

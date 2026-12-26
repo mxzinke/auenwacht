@@ -4,6 +4,7 @@
   live 'BEFEHL; BEFEHL; …'     Spurbefehle, dazu: stand NAME, foto AUS.png, sicht X Z DREH WEIT NEIG, mensch WER, bau ID, lager, zeit
   live DATEI.txt [STAND]       spielt eine Spur im laufenden Spiel
   live 'fenster B H; schrift 0-2'  andere Fenstergröße, andere Schriftgröße, ohne Neustart
+  live 'buch 12'               schlägt Seite 12 im Hausbuch auf, ohne Zahl sagt es, wie viele es sind
   live 'leise 1'               nimmt Tafeln und Meldungen aus dem Bild, leise 0 holt sie zurück
   live bilder                  liest geänderte Bilder, Stoffe und glb ein und baut das Bild neu auf
   live bau                     baut Rust neu und macht mit Stand und Kamera dort weiter, wo es war

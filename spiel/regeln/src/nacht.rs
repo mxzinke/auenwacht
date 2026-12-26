@@ -47,7 +47,7 @@ pub enum Urteil {
 /// Thalers on top for what a dealer needs badly.
 pub const DRINGEND: i32 = 2;
 /// How near a guard with a lantern must come to see a thief.
-pub(crate) const LATERNE: f32 = 9.;
+pub const LATERNE: f32 = 9.;
 const LANGFINGER: [&str; 6] = ["Klau-Klaus", "Langfinger-Lutz", "Der leise Lothar", "Greif-Gisbert", "Mopps", "Stibitz-Fritz"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,7 +72,7 @@ impl Nacht {
             .filter_map(|b| {
                 let radius = match b.art {
                     Burg => 14.,
-                    Taverne => 11.,
+                    Taverne | Gaestehaus => 11.,
                     Wachturm => 10.,
                     Tor => 8.,
                     Wohnhaus if w.haushalte.iter().any(|h| h.haus == Some(b.id)) => 5. + (b.saat % 5) as f32 * 0.5,
@@ -282,8 +282,15 @@ impl Welt {
     }
     /// A guest at the tavern knows something, once an evening.
     pub(crate) fn tuscheln(&mut self, m: &Mensch) {
+        if self.stunde() < 19.9 || self.stunde() > 22.4 || m.rolle != Rolle::Dorf {
+            return;
+        }
+        self.erzaehlen(m);
+    }
+    /// One piece of news an evening, from a neighbour or from whoever comes up the road. Only the village knows who is at odds.
+    pub(crate) fn erzaehlen(&mut self, m: &Mensch) {
         let tag = self.tag();
-        if self.stunde() < 19.9 || self.stunde() > 22.4 || m.rolle != Rolle::Dorf || self.geruecht.as_ref().is_some_and(|g| g.tag == tag) {
+        if self.geruecht.as_ref().is_some_and(|g| g.tag == tag) {
             return;
         }
         let was = match &self.vorhaben {
@@ -294,7 +301,9 @@ impl Welt {
                 let mut v = vec![];
                 v.extend(self.unbekannte_ader(m));
                 v.extend(self.dringend());
-                v.extend(self.streit());
+                if m.rolle == Rolle::Dorf {
+                    v.extend(self.streit());
+                }
                 v.retain(|k| Some(std::mem::discriminant(k)) != alt);
                 if v.is_empty() {
                     return;

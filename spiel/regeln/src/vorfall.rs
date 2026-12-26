@@ -1262,6 +1262,12 @@ impl Welt {
         if self.herrengast_plan(m, &mut p) {
             return p;
         }
+        if let Some(p) = self.viehhaendler_plan(m) {
+            return p;
+        }
+        if let Some(p) = self.baumeister_plan(m) {
+            return p;
+        }
         if let Some(p) = self.beistand_plan(m) {
             return p;
         }
@@ -1269,7 +1275,9 @@ impl Welt {
         if let Some(p) = self.kirchengast_plan(m) {
             return p;
         }
-        let Some(g) = self.nachtgast.filter(|g| g.mensch == m.id) else { return fort(self) };
+        let Some(g) = self.nachtgast.filter(|g| g.mensch == m.id) else {
+            return self.herbergsgast_plan(m).unwrap_or_else(|| fort(self));
+        };
         let h = self.stunde();
         let abend = g.tag == self.tag() && h > 6.;
         if g.wer == Fremd::Bader && abend {
@@ -1301,6 +1309,10 @@ impl Welt {
             return p;
         }
         if m.drin.is_none() && (h > 20. || h < 1.) {
+            // The one with the long fingers leaves before the bill.
+            if let Some(p) = self.nachtquartier(m, (g.wer == Fremd::Gauner).then_some(1.)) {
+                return p;
+            }
             let b = self.bauten.iter().find(|b| b.fertig() && matches!(b.art, Gaestekammer | Taverne)).unwrap_or(&self.bauten[0]);
             p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
             p.push_back(Tun::Bis(Haltung::Liegen, if g.wer == Fremd::Gauner { 1. } else { 6.4 }));

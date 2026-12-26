@@ -65,6 +65,9 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.66, 0.42);
     w.lokal(Y * sockel, X, |w| form.decke(w, s, c));
     dachdecker::plane(w, bau, X, first, &form);
+    if let Some(f) = &mut bau.form {
+        f.boden = sockel;
+    }
     if art != Handwerkerhaus && art != Bauernhof {
         fachwerk::balkon(w, V(0., h + 0.02, tiefe / 2. + vor - 0.05), 2.3, 0.84, vor + 0.02);
     }

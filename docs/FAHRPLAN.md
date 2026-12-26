@@ -16,7 +16,7 @@ Auenwacht 0.6 läuft und kann viel, macht aber noch keinen Spaß: Es ruckelt auf
 Diese Punkte prüft jede Etappe für alles, was in ihr neu dazukommt. Fehlt einer, ist die Etappe nicht fertig.
 
 - [x] **Bewegungen:** Jede verwendete Bewegung wurde einzeln aus der Nähe geprüft, als Film und Bild für Bild: Gewicht, Griff, Füße, Werkzeug, Wirkung, Übergang. Vorbild ist, wie Menschen und Tiere es wirklich tun. Eine Liste im Repo nennt jede Bewegung, wo sie vorkommt und wann sie bestanden hat. Was dort fehlt, kommt nicht ins Spiel. Belegt: [Prüfliste](../spiel/bewegung/PRUEFUNG.md) mit allen 125 Bewegungen der Leute und 36 der Tiere, der Bau bricht ab, wenn eine fehlt
-- [ ] **Nichts wird gezaubert:** Jede Ware liegt immer an genau einem Ort, und jeder Transport ist eine Person oder ein Tier mit sichtbarem Weg und passender Zeit. Häuser wachsen nur aus dem, was angekommen ist. Eine Prüfung zählt mit: Keine Ware springt, keine entsteht oder verschwindet ohne Arbeit
+- [x] **Nichts wird gezaubert:** Jede Ware liegt immer an genau einem Ort, und jeder Transport ist eine Person oder ein Tier mit sichtbarem Weg und passender Zeit. Häuser wachsen nur aus dem, was angekommen ist. Eine Prüfung zählt mit: Keine Ware springt, keine entsteht oder verschwindet ohne Arbeit. Belegt: Proben `keine_ware_springt` (drei Täler, zehn Tage) und `keine_ware_springt_in_der_stadt` (acht Täler, je 26 Tage)
 - [ ] **Look:** leicht gezeichnet wie in Siedler, mit Charme, aber viel höher aufgelöst. Kein Hyperrealismus, kein Plastik. Geprüft wird jede neue Sache neben denselben drei Musterbildern
 - [ ] **Farben, Licht, Teilchen:** Rauch, Funken, Staub, Laub, Regen und Licht sehen aus der Nähe und von weitem so gut aus wie in den besten Aufbauspielen auf Steam. Verglichen wird Bild neben Bild
 - [ ] **Grafikchip:** Das Spiel nutzt Metal auf dem Mac und Vulkan unter Linux direkt. Was der Chip besser kann (viele gleiche Dinge zeichnen, Aussortieren, Teilchen, Verformen der Figuren), macht der Chip
@@ -143,7 +143,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
 - [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
-- [ ] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus
+- [x] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus (Proben `gasthaus::`, `baumeister::`, `zuchtbulle::`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
 - [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
@@ -179,8 +179,8 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
-- [ ] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln
-- [ ] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig
+- [x] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln. Belegt: „Wendelins Hausbuch“, 125 Seiten, eine Probe verlangt einen Eintrag für jeden Bau, jede Ware und jeden Rang
+- [x] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig. Häuserwahl, Markt, Lager, Leute, Person, Burg, Karte und Pausentafel in Bildern bei normaler und großer Schrift geprüft
 - [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
 - [ ] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar
 - [ ] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene)
