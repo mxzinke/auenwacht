@@ -45,7 +45,7 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     // Land that is for sale, as soon as the purse allows it.
     // From the day the first of the big things is on offer he saves for that, and later land and big things take turns.
     let (gross, eigen) = (w.bauten.iter().filter(|b| b.art.vorhaben()).count(), w.land.gebiete.iter().filter(|g| g.eigen || g.kauf.is_some()).count());
-    let zuerst = w.rang >= wunsch::Rang::Dorf && (gross == 0 || eigen > gross + 2 && spart_auf(w) > 0);
+    let zuerst = w.rang >= wunsch::Rang::Dorf && (gross == 0 || eigen > gross + 1 && spart_auf(w) > 0);
     let g = w.land.gebiete.iter().position(|g| !zuerst && !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));

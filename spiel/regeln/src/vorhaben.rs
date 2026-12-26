@@ -44,10 +44,10 @@ impl Art {
     /// Thalers for the master who can do it. The goods are ours to carry.
     pub fn taler(self) -> i32 {
         match self {
-            Brunnenhaus => 70,
-            Glockenturm => 140,
-            Gaestehaus => 200,
-            Marktkreuz => 240,
+            Brunnenhaus => 85,
+            Glockenturm => 120,
+            Gaestehaus => 150,
+            Marktkreuz => 200,
             Stadtkirche => crate::kirche::GRUNDSTEIN,
             _ => 0,
         }

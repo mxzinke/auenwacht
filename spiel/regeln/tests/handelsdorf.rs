@@ -49,11 +49,11 @@ fn bestelltes_hat_einen_festen_preis() {
     assert_eq!(bezahlt, fest);
     // Asked for once he stands here, it is haggled over again.
     let h = w.haendler.iter().find(|h| h.gast == Gast::Kornhaendler).unwrap().clone();
-    let n = h.wagen[Ware::Kohl].min(16);
-    let (teuer, kohl) = (w.gesamtpreis(&h, Ware::Kohl, n), w.festpreis(&h, Ware::Kohl) * n as i32);
-    assert!(teuer > kohl);
+    let n = h.wagen[Ware::Mehl].min(16);
+    let (teuer, mehl) = (w.gesamtpreis(&h, Ware::Mehl, n), w.festpreis(&h, Ware::Mehl) * n as i32);
+    assert!(teuer > mehl, "{n} Mehl für {teuer}, bestellt {mehl}");
     let vorher = w.taler;
-    w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Kohl, menge: n }).unwrap();
+    w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Mehl, menge: n }).unwrap();
     assert_eq!(vorher - w.taler, teuer);
     w.bilanz().unwrap();
 }

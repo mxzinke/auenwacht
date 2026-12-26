@@ -25,6 +25,8 @@ struct Lauf {
     bauten: Vec<(Art, Daten)>,
     bulle: Daten,
     kirchweih: Vec<f32>,
+    /// When each part of the church stood.
+    kirche: Vec<f32>,
     /// Evenings before the first is begun: rank, money, place, nobody has ordered it. Then until it stands: goods, hands.
     grund: [u32; 6],
     fehlt: Vec<(Ware, u32)>,
@@ -35,7 +37,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
     let mut s = spieler::Suche::default();
     s.tuechtig = std::env::var_os("EINFACH").is_none();
     let abende = std::env::var_os("ABENDE").is_some();
-    let mut l = Lauf { saat, rang: [NIE; 6], posten: vec![], verkauft: vec![], gekauft: vec![], uebrig: vec![], stand: vec![], bauten: Art::VORHABEN.into_iter().chain([Art::Stadtkirche]).map(|a| (a, [NIE; 4])).collect(), bulle: [NIE; 4], kirchweih: vec![], grund: [0; 6], fehlt: vec![], ziel: NIE };
+    let mut l = Lauf { saat, rang: [NIE; 6], posten: vec![], verkauft: vec![], gekauft: vec![], uebrig: vec![], stand: vec![], bauten: Art::VORHABEN.into_iter().chain([Art::Stadtkirche]).map(|a| (a, [NIE; 4])).collect(), bulle: [NIE; 4], kirchweih: vec![], kirche: vec![], grund: [0; 6], fehlt: vec![], ziel: NIE };
     let (mut gelesen, mut stunde, mut kw) = (0, 99, 0);
     let mut wagen: std::collections::HashMap<u32, Vorrat> = Default::default();
     let (mut lehrt, mut gestern) = (vec![], [0; WAREN]);
@@ -117,6 +119,9 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
             kw = w.plaene.kirchweih;
             l.kirchweih.push(jetzt);
         }
+        if w.kirche().is_some_and(|b| b.stufe as usize > l.kirche.len()) {
+            l.kirche.push(jetzt);
+        }
         if h == 15 && w.markttag() {
             for h in &w.haendler {
                 l.uebrig[woche][0] += h.taler;
@@ -189,7 +194,7 @@ fn main() {
 fn bericht(mut alle: Vec<Lauf>, tage: u32) {
     alle.sort_by_key(|l| l.saat);
     // Finished works in the order in which they stood.
-    let fertig = |l: &Lauf| { let mut v: Vec<f32> = l.bauten.iter().map(|b| b.1[3]).chain([l.bulle[2]]).filter(|x| x.is_finite()).collect(); v.sort_by(f32::total_cmp); v };
+    let fertig = |l: &Lauf| { let mut v: Vec<f32> = l.bauten.iter().filter(|b| b.0 != Art::Stadtkirche).map(|b| b.1[3]).chain([l.bulle[2]]).chain(l.kirche.iter().copied()).filter(|x| x.is_finite()).collect(); v.sort_by(f32::total_cmp); v };
     for l in &alle {
         let d = |x: &Daten| x.map(|x| if x.is_finite() { format!("{x:.0}") } else { "-".into() }).join("/");
         println!("Saat {:>2} Rang {:.0?} | {} | Bulle {} | Kirchweih {:.0?} | bis zum ersten: Rang {} Geld {} Platz {} Spieler {} Ware {} Hände {} {:?} | Kasse {}", l.saat, &l.rang[1..], l.bauten.iter().map(|(a, x)| format!("{a:?} {}", d(x))).collect::<Vec<_>>().join(", "), d(&l.bulle), l.kirchweih, l.grund[0], l.grund[1], l.grund[2], l.grund[3], l.grund[4], l.grund[5], l.fehlt, l.ziel);
@@ -202,7 +207,7 @@ fn bericht(mut alle: Vec<Lauf>, tage: u32) {
         let v: Vec<f32> = alle.iter().map(|l| l.rang[k]).collect();
         println!("  {:13} {:5.1} {:5.1} {:5.1} {:3}", r.name(), mitte(v.clone(), 0.2), mitte(v.clone(), 0.5), mitte(v.clone(), 0.8), v.iter().filter(|x| x.is_finite()).count());
     }
-    println!("Vorhaben fertig, Tag: 20 %, Mitte, 80 %, Mittel der fertigen, so viele Dörfer");
+    println!("Vorhaben fertig, jeder Abschnitt der Kirche zählt als eines, Tag: 20 %, Mitte, 80 %, Mittel der fertigen, so viele Dörfer");
     for k in 0..7 {
         let v: Vec<f32> = alle.iter().map(|l| fertig(l).get(k).copied().unwrap_or(NIE)).collect();
         let da: Vec<f32> = v.iter().copied().filter(|x| x.is_finite()).collect();

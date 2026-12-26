@@ -153,3 +153,16 @@ fn was_bezahlbar_ist_wird_einmal_gesagt() {
     let rest = w.unterhalt() + w.sold_gesamt();
     assert_eq!(hoere(&mut w, preis + rest, 0.2), [(Art::Brunnenhaus, true)]);
 }
+
+/// On the eve of pay day all of it stays, before the market only half: the dealers bring the rest.
+#[test]
+fn vor_dem_markt_reicht_der_halbe_lohn() {
+    let mut w = dorf(Rang::Marktflecken, 0);
+    w.kasse.ab = 1;
+    let soll = w.unterhalt() + w.sold_gesamt();
+    assert!(soll > 1);
+    for (tag, bleibt) in [(1, soll / 2), (2, soll / 2), (3, soll), (4, soll)] {
+        w.zeit = (tag as f64 + 0.3) * TAG as f64;
+        assert_eq!(w.eiserne_taler(), bleibt, "Tag {tag}, Zahltag in {}", w.zahltag_in());
+    }
+}

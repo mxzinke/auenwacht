@@ -272,7 +272,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     // Who keeps house well buys bread for the week, not for the shelf, and iron, salt and cloth in small lots while he saves for something.
     let haelt_haus = suche.tuechtig && !suche.handel;
     let (knapp, wenig) = if haelt_haus { (tuechtig::knapp(w), 4) } else { (knapp, u32::MAX) };
-    let tuch = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
+    let spart_auf = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
     // No iron without a smith, no salt without somebody to salt.
     let wozu = |w: &Welt, x: Ware| !haelt_haus || match x {
         Ware::Eisen => w.hat(Art::Schmiede) && w.bestand(Ware::Werkzeug) < 10,
@@ -282,7 +282,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 + spart + if x == Ware::Tuch { tuch } else { 0 } && !mager && wozu(w, x) && w.bestand(x) < w.ziel(x).min(wenig) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 + spart + if x == Ware::Tuch || x == Ware::Salz || x == Ware::Eisen && w.bestand(Ware::Werkzeug) > 3 { spart_auf } else { 0 } && !mager && wozu(w, x) && w.bestand(x) < w.ziel(x).min(wenig) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }

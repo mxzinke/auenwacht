@@ -232,10 +232,10 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 
 | Vorhaben | Taler | Wirkung |
 |---|---|---|
-| Brunnenhaus | 70 | Brot und Bier werden schneller fertig, seltener krank |
-| Glockenturm | 140 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
-| Marktkreuz, ab Marktflecken | 240 | ein zweiter Jahrmarkt im Frühling |
-| Gästehaus, ab Marktflecken | 200 | Pilger, Boten und Händler schlafen sichtbar dort, zahlen Bett und Abendbrot, bringen Neuigkeiten; Händler handeln einen zweiten Tag |
+| Brunnenhaus | 85 | Brot und Bier werden schneller fertig, seltener krank |
+| Glockenturm | 120 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
+| Marktkreuz, ab Marktflecken | 200 | ein zweiter Jahrmarkt im Frühling |
+| Gästehaus, ab Marktflecken | 150 | Pilger, Boten und Händler schlafen sichtbar dort, zahlen Bett und Abendbrot, bringen Neuigkeiten; Händler handeln einen zweiten Tag |
 | Baumeister auf Zeit, mit Gästehaus und einer großen Baustelle | 40 und 12 je Tag | Schnörkel, Herzele oder Windschief: Wo er danebensteht, geht es doppelt so schnell, zum Abschied bleibt Zier auf dem Dach. Ohne Lohn geht er und das Dach bleibt kahl |
 | Zuchtbulle, ab Marktkreuz, mit einer Weide und Hirten | 160 | je Bauernhof alle vier Tage ein Kalb, höchstens drei; ein Händler zahlt 20 Taler je großes Kalb; zwei Bündel Wolle mehr im Jahr. Ohne Hirten geht er öfter spazieren |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
