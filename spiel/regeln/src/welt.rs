@@ -178,7 +178,10 @@ pub enum Was {
     /// So many of them come over the wall on another side.
     Leiter(u16),
     /// The morning after a night in which nothing was lost: so many robbers fell, so many ran.
+    /// From saves before the reckoning below.
     Ueberstanden(u16, u16),
+    /// How a raid went: so many fell, so many ran, and the loads and thalers that lie at their fire.
+    Bilanz { tot: u16, fort: u16, am_tag: bool, im_wald: (u16, i32) },
     Zurueck(u16, i32),
     Verloren(u16, i32),
     /// This house burns; it is whole again.
@@ -582,9 +585,12 @@ pub struct Geschichte {
     /// The day on which raiders last went home with nothing.
     #[serde(default)]
     pub sieg: u32,
-    /// How the last raid went, until somebody tells it at breakfast: so many fell, so many ran, and nothing is missing.
+    /// How the last raid went, until somebody tells it: so many fell, so many ran.
     #[serde(default)]
     pub nachtwerk: Option<(u16, u16)>,
+    /// It was in broad daylight.
+    #[serde(default)]
+    pub tagwerk: bool,
     /// The night in which the friends of those we have driven out come.
     #[serde(default)]
     pub rache: u32,
