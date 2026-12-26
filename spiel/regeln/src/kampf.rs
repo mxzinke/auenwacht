@@ -441,6 +441,10 @@ impl Welt {
                 let (quer, w0) = ((m.id % 3) as f32 * 0.75 - 0.75, self.bau(bau).map_or(0., |x| x.dreh));
                 let platz = [ort[0] + quer * w0.cos(), ort[1] - quer * w0.sin()];
                 p.push_back(Tun::Geh(if self.karte.gut(platz) && self.karte.tritt(ort, platz) { platz } else { ort }));
+                // One rummages, the others keep a lookout until it is their turn. All at once they would be gone before anybody comes.
+                if !m.id.is_multiple_of(3) {
+                    p.push_back(Tun::Tu(Haltung::Suchen, (m.id % 3) as f32 * 4., Wirkung::Nichts));
+                }
                 p.push_back(Tun::Schau(self.bau(bau).map_or(ort, |x| x.ort)));
                 p.push_back(Tun::Tu(Haltung::Heben, 3., Wirkung::Nimm(Stelle::Bau(bau), w, n.min(w.last()))));
             }

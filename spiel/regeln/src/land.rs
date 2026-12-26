@@ -86,6 +86,10 @@ impl Baum {
     pub fn hiebweite(dicke: f32) -> f32 {
         1.01 + ((dicke - 0.04).powi(2) - 0.011).max(0.).sqrt()
     }
+    /// Nothing for an axe yet: it is dug out, roots and all.
+    pub fn setzling(&self) -> bool {
+        self.wuchs < 0.35
+    }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > REIF
     }

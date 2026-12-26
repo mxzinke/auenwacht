@@ -46,6 +46,8 @@ pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.24], [1.04, 1.4]);
 /// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
 pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
+/// From the middle of a hole to whoever digs it.
+const GRABWEIT: f32 = 0.75;
 /// Top of the trestle in the saw pit's yard.
 pub const BOCKHOCH: f32 = 0.79;
 /// So long a trunk takes from the shoulder down onto it.
@@ -385,7 +387,8 @@ impl Welt {
         // Cutting it up and the steps along it belong to the same piece of work.
         let dauer = (dauer - b.muehe() - 7.).max(6.);
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
-        let weit = crate::Baum::hiebweite(b.dicke());
+        let jung = b.setzling();
+        let weit = if jung { GRABWEIT } else { crate::Baum::hiebweite(b.dicke()) };
         let frei = self.umkreis(m.id, o, weit);
         // Walls on all sides, as on a plot between houses: then it comes down piece by piece.
         let eng = !self.faellbar(o);
@@ -400,7 +403,9 @@ impl Welt {
             let schlag = [1.14, 2.96, 4.54].into_iter().map(|t| takt + t).find(|&t| t >= dauer).unwrap();
             p.push_back(Tun::Geh(punkt(-weit)));
             p.push_back(Tun::Schau(o));
-            p.push_back(Tun::Tu(Haltung::Faellen, schlag, Wirkung::Baum(i as u32)));
+            // Two spades of earth, and with the third the sapling leans over.
+            let (wie, schlag) = if jung { (Haltung::Graben, 7.6) } else { (Haltung::Faellen, schlag) };
+            p.push_back(Tun::Tu(wie, schlag, Wirkung::Baum(i as u32)));
             // Lets it come to rest first, then walks round the stump and not through it.
             p.push_back(Tun::Tu(Haltung::Stehen, 1.9, Wirkung::Nichts));
             let mut liegend = b.clone();
@@ -520,6 +525,29 @@ mod tests {
             }
         }
         panic!("Baum steht noch");
+    }
+    #[test]
+    fn ein_setzling_kommt_mit_dem_spaten_heraus() {
+        let mut w = Welt::neu(1);
+        w.leute.truncate(1);
+        w.leute[0].ort = [25., 19.];
+        let i = w.land.baeume.len();
+        w.land.baeume.push(crate::Baum { ort: [25., 21.], wuchs: 0.12, dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        let mut p = VecDeque::new();
+        assert!(w.faelle(&w.leute[0], i, 24., &mut p));
+        w.leute[0].plan = p;
+        let mut grub = false;
+        for _ in 0..600 {
+            w.schritt();
+            let steht = w.land.baeume[i].gefaellt.is_none();
+            assert!(!steht || w.leute[0].haltung != Haltung::Faellen);
+            grub |= w.leute[0].haltung == Haltung::Graben;
+            if !steht && !w.land.baeume[i].liegt() {
+                break;
+            }
+        }
+        assert!(grub && w.land.baeume[i].gefaellt.is_some() && !w.land.baeume[i].liegt());
+        w.bilanz().unwrap();
     }
     /// Called away with the very last stroke still to do: the next one gives it, and the village does not stand before that tree for ever.
     #[test]
