@@ -399,6 +399,12 @@ impl Spiel {
                     s.regeln.merke(if hoch > 0. { "schwebt" } else { "versinkt" }, format!("{:?}", m.haltung), format!("{hoch:+.2} m {} {} {:.1?}", m.id, m.name, m.ort));
                 }
             }
+            let hunde: Vec<Ort> = t.tiere.lagen().filter(|t| t.4 && t.0 == "hund").map(|t| t.2).collect();
+            for (i, o) in hunde.iter().enumerate() {
+                if let Some(n) = hunde[..i].iter().find(|n| abstand(**n, *o) < 0.4) {
+                    s.regeln.merke("Hund im Hund", "hund".into(), format!("{o:.1?} {n:.1?}"));
+                }
+            }
             for (name, heim, o, y, sichtbar) in t.tiere.lagen().filter(|t| t.4) {
                 let _ = sichtbar;
                 if let Some(b) = mauer(o, heim) {
