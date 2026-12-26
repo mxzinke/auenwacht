@@ -1,7 +1,7 @@
 //! Finding the way: over grass, better over paths, never through walls or water.
 use crate::land::{Land, N};
 use crate::{Ort, abstand};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// What a step onto each field costs in tenths, 0 where nobody can walk.
 #[derive(Clone, Default)]
@@ -22,6 +22,8 @@ pub struct Karte {
     eng: Vec<Ort>,
     /// Fences thinner than a field: whoever stands close to one does not set out from its other side.
     zaeune: std::sync::Arc<Zaeune>,
+    /// Those of them nobody steps over from field to field either.
+    sperren: std::sync::Arc<Vec<Zaun>>,
     /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
     spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
 }
@@ -153,12 +155,16 @@ impl Zaeune {
     fn quer(&self, a: Ort, b: Ort) -> bool {
         !self.0.is_empty()
             && Self::eimer(a, b).any(|e| {
-                self.0[e].iter().any(|z| {
-                    let breit = (z.0, z.1, z.2.map(|l| l + 0.36));
-                    kreuzt(a, b, &breit) && (kreuzt(a, b, z) || !kreuzt(a, a, &breit) && !kreuzt(b, b, &breit))
-                })
+                self.0[e].iter().any(|z| streift(a, b, z))
             })
     }
+}
+/// What the bits of a field stand for.
+const RICHTUNG: [[i32; 2]; 8] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/// Cuts it, or comes too close to it on the way between two places that are clear of it.
+fn streift(a: Ort, b: Ort, z: &Zaun) -> bool {
+    let breit = (z.0, z.1, z.2.map(|l| l + 0.36));
+    kreuzt(a, b, &breit) && (kreuzt(a, b, z) || !kreuzt(a, a, &breit) && !kreuzt(b, b, &breit))
 }
 /// Does the straight line cross this box? Even a thin, rotated fence counts.
 pub fn kreuzt(a: Ort, z: Ort, &(o, w, mass): &(Ort, f32, Ort)) -> bool {
@@ -242,7 +248,7 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None, eng: alt.eng, zaeune: alt.zaeune };
+        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None, eng: alt.eng, zaeune: alt.zaeune, sperren: alt.sperren };
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
@@ -287,13 +293,15 @@ impl Karte {
     }
     /// A copy without the known routes.
     pub(crate) fn nackt(&self) -> Self {
-        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new(), eng: self.eng.clone(), zaeune: self.zaeune.clone() }
+        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new(), eng: self.eng.clone(), zaeune: self.zaeune.clone(), sperren: self.sperren.clone() }
     }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
         let mut kosten = self.kosten.clone();
         kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None, eng: self.eng.clone(), zaeune: self.zaeune.clone() }
+        let mut k = Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None, eng: self.eng.clone(), zaeune: self.zaeune.clone(), sperren: self.sperren.clone() };
+        k.uebergaenge();
+        k
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
@@ -425,14 +433,19 @@ impl Karte {
     pub fn ohne_beet(&self, p: Ort) -> bool {
         self.frei(p) && Land::feld(p).is_some_and(|f| !self.beet.contains(&f))
     }
-    /// Free, nobody's cabbages, no bush and no trunk.
+    /// Free, nobody's cabbages, no bush, no trunk, and not on a fence or a trestle.
     pub fn gut(&self, p: Ort) -> bool {
-        Land::feld(p).is_some_and(|f| (1..=50).contains(&self.kosten[f]))
+        Land::feld(p).is_some_and(|f| (1..=50).contains(&self.kosten[f])) && !self.zaeune.quer(p, p)
+    }
+    /// One step: the ground is free and no fence between here and there.
+    pub(crate) fn tritt(&self, a: Ort, b: Ort) -> bool {
+        self.frei(b) && !self.zaeune.quer(a, b)
     }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
         let q = [p[0].clamp(-126., 126.), p[1].clamp(-126., 126.)];
-        if let Some(f) = Land::feld(q).filter(|&f| self.kosten[f] > 0) {
+        // The middle of the field may lie on the other side of a fence.
+        if let Some(f) = Land::feld(q).filter(|&f| self.kosten[f] > 0 && !self.zaeune.quer(q, Land::ort(f))) {
             return Some(f);
         }
         self.nah_ohne(q, true).or_else(|| self.nah_ohne(q, false))
@@ -506,8 +519,91 @@ impl Karte {
         let ende = if self.frei(nach) { nach } else { Land::ort(b) };
         Some(self.glaetten(&self.spuren.get(&(a, b))?.0, von, ende))
     }
-    pub(crate) fn umzaeunt(&mut self, zaeune: &[Zaun]) {
+    /// `orte`: what has to stay within reach, doors and places of work. Where a fence would cut one off, it can be stepped over.
+    pub(crate) fn umzaeunt(&mut self, zaeune: &[Zaun], orte: &[Ort]) {
         self.zaeune = std::sync::Arc::new(Zaeune::neu(zaeune));
+        self.sperren = std::sync::Arc::new(zaeune.to_vec());
+        let rand = self.uebergaenge();
+        let mut taschen = self.taschen(rand);
+        let zu: Vec<Ort> = orte.iter().copied().filter(|&o| self.abgeschnitten(o, &taschen)).collect();
+        if !zu.is_empty() {
+            let fern = |z: &&Zaun| zu.iter().all(|&o| !kreuzt(o, o, &(z.0, z.1, z.2.map(|l| l + 7.))));
+            self.sperren = std::sync::Arc::new(zaeune.iter().filter(fern).copied().collect());
+            self.offen = Self::richtungen(&self.kosten);
+            let rand = self.uebergaenge();
+            taschen = self.taschen(rand);
+        }
+        self.zumachen(&taschen);
+    }
+    /// The same fences on a map made anew.
+    pub(crate) fn sperre(&mut self) {
+        let rand = self.uebergaenge();
+        let taschen = self.taschen(rand);
+        self.zumachen(&taschen);
+    }
+    /// Nobody gets in or out, so nobody is sent there.
+    fn zumachen(&mut self, taschen: &HashSet<usize>) {
+        for &f in taschen {
+            (self.kosten[f], self.offen[f]) = (0, 0);
+        }
+    }
+    fn abgeschnitten(&self, o: Ort, taschen: &HashSet<usize>) -> bool {
+        let mut da = false;
+        for (i, j) in (-1..=1).flat_map(|j| (-1..=1).map(move |i| (i as f32, j as f32))) {
+            let Some(f) = Land::feld([o[0] + i, o[1] + j]).filter(|&f| self.kosten[f] > 0) else { continue };
+            if abstand(o, Land::ort(f)) < 1.3 && !self.zaeune.quer(o, Land::ort(f)) {
+                if !taschen.contains(&f) {
+                    return false;
+                }
+                da = true;
+            }
+        }
+        da
+    }
+    /// Fields from which one gets no further than a yard, starting from those beside a fence.
+    fn taschen(&self, rand: Vec<usize>) -> HashSet<usize> {
+        const HOF: usize = 500;
+        let (mut weit, mut taschen) = (HashSet::new(), HashSet::new());
+        for a in rand {
+            if weit.contains(&a) || taschen.contains(&a) {
+                continue;
+            }
+            let (mut da, mut reihe) = (HashSet::from([a]), std::collections::VecDeque::from([a]));
+            let mut hinaus = false;
+            while let Some(f) = reihe.pop_front() {
+                hinaus = da.len() > HOF || weit.contains(&f);
+                if hinaus {
+                    break;
+                }
+                reihe.extend(RICHTUNG.iter().enumerate().filter(|(k, _)| self.offen[f] & 1 << k != 0).map(|(_, &[x, y])| (f as i32 + x + y * N as i32) as usize).filter(|&h| da.insert(h)));
+            }
+            if hinaus { weit.extend(da) } else { taschen.extend(da) }
+        }
+        taschen
+    }
+    /// From field to field nobody steps through a fence either, as thin as it may be. Returns the fields that lost a way.
+    fn uebergaenge(&mut self) -> Vec<usize> {
+        let mut rand = vec![];
+        let sperren = self.sperren.clone();
+        for z in sperren.iter() {
+            let r = z.2[0].hypot(z.2[1]) * 0.5 + 1.6;
+            let von = [z.0[0] - r, z.0[1] - r];
+            let n = (2. * r).ceil() as usize;
+            for (i, j) in (0..=n).flat_map(|j| (0..=n).map(move |i| (i, j))) {
+                let Some(f) = Land::feld([von[0] + i as f32, von[1] + j as f32]).filter(|&f| self.offen[f] != 0) else { continue };
+                let a = Land::ort(f);
+                let vorher = self.offen[f];
+                for (k, [x, y]) in RICHTUNG.into_iter().enumerate() {
+                    if self.offen[f] & 1 << k != 0 && streift(a, [a[0] + x as f32, a[1] + y as f32], z) {
+                        self.offen[f] &= !(1 << k);
+                    }
+                }
+                if self.offen[f] != vorher {
+                    rand.push(f);
+                }
+            }
+        }
+        rand
     }
     pub(crate) fn pforten(&mut self, eng: Vec<Ort>) {
         if self.eng != eng {
@@ -515,7 +611,7 @@ impl Karte {
         }
     }
     pub(crate) fn fuer_wagen(&mut self) -> &mut Self {
-        let Self { kosten, offen, grund, fels, beet, wagen, eng, zaeune, .. } = self;
+        let Self { kosten, offen, grund, fels, beet, wagen, eng, zaeune, sperren, .. } = self;
         wagen.get_or_insert_with(|| {
             let mut teuer = vec![0u8; N * N];
             for f in 0..N * N {
@@ -547,7 +643,7 @@ impl Karte {
                 teuer[f] = u8::MAX;
             }
             let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
-            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None, eng: vec![], zaeune: zaeune.clone() })
+            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None, eng: vec![], zaeune: zaeune.clone(), sperren: sperren.clone() })
         })
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {

@@ -728,3 +728,17 @@ fn am_wirtshaustisch_waechst_kein_busch() {
     }
     assert!(gesehen >= 20);
 }
+/// Deep in the rock there is no free ground within five metres of the quarrymen. Whoever has broken a stone picks it up all the same.
+#[test]
+fn auch_aus_der_engsten_grube_kommt_der_stein() {
+    let mut w = Welt::neu(13);
+    w.ohne_vorfaelle = true;
+    w.stelle_hin(Art::Berghuette, [-52., -39.], 0.);
+    let bruch = w.stelle_hin(Art::Steinbruch, [-48.83, -54.86], -2.8);
+    while w.zeit < 2. * TAG as f64 {
+        w.schritt();
+    }
+    let liegt = w.dinge.iter().filter(|d| d.ware == Ware::Stein).count();
+    let da = w.bestand(Ware::Stein);
+    assert!(da > 5 && liegt < 3, "{da} Steine im Lager, {liegt} liegen noch im Bruch, {:?}", w.lage(bruch));
+}

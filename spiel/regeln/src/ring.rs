@@ -1039,6 +1039,7 @@ impl Welt {
             let mut alt = std::mem::take(&mut self.karte);
             alt.beet = self.beete();
             self.karte = crate::weg::Karte::neu(&self.land, &waende(self), alt);
+            self.karte.sperre();
         }
     }
     pub fn drinnen(&self, p: Ort) -> bool {
@@ -1460,6 +1461,19 @@ impl Welt {
         if !self.erlaubt(Mauer) {
             return None;
         }
+        // Under the rock there is often room for a single quarry: a ring that took it would leave the village without a stone, and so without a mill.
+        let mut w = self.clone();
+        w.grund = Default::default();
+        w.offen = crate::wunsch::REIHE.len() - 1;
+        w.bauten.iter_mut().filter(|b| b.art == Berghuette).for_each(|b| b.fortschritt = 1.);
+        if !w.bauten.iter().any(|b| b.art == Steinbruch)
+            && let Some(&(ort, dreh)) = w.anbauplaetze(Steinbruch).first()
+        {
+            w.bauten.push(Bau { id: u32::MAX, ort, dreh, fortschritt: 1., ..w.leer(Steinbruch) });
+        }
+        w.ring_vorschlagen()
+    }
+    fn ring_vorschlagen(&self) -> Option<Vec<Ort>> {
         let dorn = self.dornen();
         let grund = self.baugrund();
         // A close ring round the middle or a wide one round everything: whatever is worth its length.

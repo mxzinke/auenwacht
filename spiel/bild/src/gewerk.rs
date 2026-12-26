@@ -399,7 +399,8 @@ impl Drusch {
             let o = s.welt([x, z]);
             zurueck * Transform3D::new(Basis::from_axis_angle(Vector3::UP, s.dreh + w), Vector3::new(o[0], welt.land.y(o) + hoch, o[1]))
         };
-        let da = t.map_or(0, |t| t.garben);
+        let greift = |g: Griff| welt.leute.iter().any(|m| m.haltung == Haltung::Heben && crate::festplatz::in_der_hand(m) && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, x))) if *i == b.id && *x == g));
+        let da = t.map_or(0, |t| t.garben).saturating_sub(greift(Griff::Nimm) as u8);
         for (i, m) in self.garben.iter_mut().enumerate() {
             zeig(m, i < da as usize);
             if i < da as usize {
@@ -422,7 +423,7 @@ impl Drusch {
             t.basis = t.basis * Basis::from_scale(Vector3::new(1., 1. - 0.7 * u, 1. + 0.25 * u));
             m.set_transform(t);
         }
-        zeig(&mut self.stroh, stand == Lage::Stroh || stand == Lage::Zwei && u > 0.15);
+        zeig(&mut self.stroh, stand == Lage::Stroh && !greift(Griff::Stroh) || stand == Lage::Zwei && u > 0.15);
         let breit = if stand == Lage::Stroh { 1. } else { 0.7 + 0.3 * weich(u) };
         let mut t = hin(MITTE, 0.028, 0.1);
         t.basis = t.basis * Basis::from_scale(Vector3::new(breit, if stand == Lage::Stroh { 1.25 } else { 0.4 + 0.6 * u }, breit));
@@ -431,7 +432,7 @@ impl Drusch {
         let fegt = welt.leute.iter().find(|m| m.haltung == Haltung::Fegen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn)) if *i == b.id)));
         let v = fegt.map_or(if stand == Lage::Korn { 0. } else { 0.1 }, |m| weich(m.seit / 7.));
         let nimmt = welt.leute.iter().any(|m| m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn))) if *i == b.id));
-        zeig(&mut self.korn, stand == Lage::Korn);
+        zeig(&mut self.korn, (stand == Lage::Korn || stand == Lage::Stroh && greift(Griff::Stroh)) && !greift(Griff::Korn));
         let v = if nimmt { 1. } else { v };
         let mut t = hin(MITTE, 0.032, 0.);
         t.basis = t.basis * Basis::from_scale(Vector3::new(2.3 - 1.2 * v, 0.22 + 0.9 * v, 1.9 - 0.8 * v));

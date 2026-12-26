@@ -176,14 +176,14 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten. Belegt: 32 von 32 Tälern mit höchstens fünf neuen Bauten in der ersten Stunde und nie zwei im Abstand unter 90 s
 - [x] Das Baumenü zeigt nur, was man schon bauen kann (dritte Abnahme, acht Tage lang in jeder Tafel)
 - [x] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg. Belegt: „Fritz will angeln“ steht mit Gesicht am Rand, Fritz geht mit dem Zeichen über dem Kopf zum Burgtor und bekommt später die Stelle. „Wendelin redet“ im Pausemenü schickt den Vogt weg
-- [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
+- [x] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte. Belegt: Ein unbeteiligter Prüfer kam ohne Erklärung nur mit der Maus in drei Klicks zum ersten Haus und an Tag 9 zur Ernte. Seine 14 Funde sind in Arbeit
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
 - [x] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln. Belegt: „Wendelins Hausbuch“, 125 Seiten, eine Probe verlangt einen Eintrag für jeden Bau, jede Ware und jeden Rang
 - [x] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig. Häuserwahl, Markt, Lager, Leute, Person, Burg, Karte und Pausentafel in Bildern bei normaler und großer Schrift geprüft
 - [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
-- [ ] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar
-- [ ] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene)
+- [x] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar. Belegt: 1000 Täler ohne Mangel geprüft, bei 60 Stadtmauern kein Ring offen, nach 40 Tagen 132 Leute gegen 135 in den alten Tälern, alle werden Marktflecken. Die Burg bleibt in der Mitte der Karte, gewürfelt wird das Land um sie herum
+- [x] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene). Belegt: Flusstal und Moor sind dazugekommen, die Talwahl zeigt Stärken und Schwächen als Balken. Leute nach 40 Tagen: Flusstal 147, Auental 145, Steingrund 136, Moor 120, Weiherfeld 113. Holz bleibt im Weiherfeld knapp, im dritten Jahr friert aber nur noch 1 von 24 statt 8 von 24. Eine Hochebene gibt es nicht
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
 

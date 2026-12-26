@@ -53,7 +53,8 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
         Wetter {
             regen: regen * (1. - winter),
             schnee: winter,
-            nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * 0.22,
+            // Rain is grey, falling snow is bright: the air between stays far clearer.
+            nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * (0.22 - 0.14 * winter),
             wind: [kraft * x, kraft * z],
             nass: nass * (1. - winter),
         },
@@ -246,7 +247,8 @@ impl Licht {
         for (name, wert) in [
             ("regen", w.regen),
             ("nass", w.nass),
-            ("schnee", w.schnee),
+            // Fresh snow covers again what the thaw had bared.
+            ("schnee", w.schnee + (1. - w.schnee) * 0.75 * flocken),
             ("nebel", w.nebel),
             ("flocken", flocken),
             ("jahresgang", welt.jahresgang()),
@@ -264,7 +266,7 @@ impl Licht {
         let sonne = v(1., probe("sg", 0.855), probe("sb", 0.67)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = probe("se", 2.85) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
-        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm - 0.2 * winter * (1. - warm)) * wolken);
+        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm - 0.38 * winter * (1. - warm)) * wolken);
         // Under clouds the light comes from everywhere: shadows go pale and lose their edge.
         let truebe = wolken.clamp(0., 1.);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond + 1.7 * truebe);

@@ -51,10 +51,13 @@ void fragment() {
     float netz=1.-abs(w.g-g.b)*5.;
     grund*=1.+max(netz,0.)*max(netz,0.)*.85*smoothstep(.02,.10,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
     vec3 spiegel=reflect(-auge,n);
-    vec3 himmel=mix(mix(vec3(.40,.55,.60),vec3(1.,.58,.30),abend*.9),mix(vec3(.18,.36,.52),vec3(.55,.40,.42),abend),smoothstep(.05,.8,spiegel.y));
+    // As on the lake: warm only towards the sun, cool from above.
+    float zur=smoothstep(.30,1.02,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
+    vec3 himmel=mix(mix(vec3(.40,.55,.60),mix(vec3(.13,.24,.32),vec3(.70,.47,.20),zur),abend*.9),mix(vec3(.18,.36,.52),vec3(.05,.165,.205),abend),smoothstep(.05,mix(.8,.55,abend),spiegel.y));
     himmel*=mix(vec3(.50,.54,.54),vec3(1.,.96,.92),abend);
     himmel=mix(vec3(.040,.066,.116),himmel,tageslicht);
-    vec3 c=mix(vec3(.018,.088,.082)*(.7+.6*w.b),himmel,fresnel);
+    grund*=mix(vec3(1.),vec3(.50,.80,.88),abend*tageslicht);
+    vec3 c=mix(vec3(.018,.088,.082)*(.7+.6*w.b)*mix(vec3(1.),vec3(.36,.98,.98),abend*tageslicht),himmel,fresnel);
     float durch=(1.-fresnel);
     // White where it falls, and a broken thread of it where it rubs along the stones.
     float saum=1.-smoothstep(.0,.075,unter);

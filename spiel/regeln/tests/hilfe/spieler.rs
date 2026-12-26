@@ -173,7 +173,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
                 mitte = b.tuer();
             }
         }
-        if art == Muehle {
+        // By the field first, else anywhere in the village.
+        if art == Muehle && runde % 4 < 2 {
             if let Some(b) = w.bauten.iter().find(|b| b.art == Acker) {
                 mitte = b.ausgabe(Ware::Korn).unwrap().0;
             }
@@ -193,8 +194,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             if bruch && (streng || art == Berghuette && kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, dazu) && (art == Berghuette || w.traegt_alle(art, ort, dreh, &[dazu]))) {
                 continue;
             }
-            // The square is large: whoever turns it in the hand finds room for it.
-            let drehungen = if art == Marktplatz { 4 } else { 1 };
+            // The square is large and the sails reach far: whoever turns them in the hand finds room.
+            let drehungen = if matches!(art, Marktplatz | Muehle) { 4 } else { 1 };
             if (0..drehungen).any(|k| w.befehl(Befehl::Bau { art, ort, dreh: dreh + k as f32 * 0.3927 }).is_ok()) {
                 return;
             }
