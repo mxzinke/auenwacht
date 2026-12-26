@@ -1127,8 +1127,9 @@ impl Welt {
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
             let raus = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
-            // The corner itself is in the way: straight on leads right through the house.
-            if !gesucht && !steg && m.stau <= crate::platz::DURCH && raus.is_some_and(|o| !weg.karte.sieht(o, z)) {
+            // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
+            let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
+            if !gesucht && !steg && m.stau <= crate::platz::DURCH && raus.is_some_and(|o| !weg.karte.sieht(o, z)) && quer() {
                 m.pfad.clear();
                 return false;
             }

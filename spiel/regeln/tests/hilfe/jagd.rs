@@ -371,6 +371,12 @@ fn unterschied(a: &str, b: &str) -> String {
                 let i = x.iter().zip(y).position(|(v, u)| v != u).unwrap_or(x.len().min(y.len()));
                 aus.push(format!("{wo} {} / {} lang, ab {i}: {} / {}", x.len(), y.len(), x.get(i).map_or(String::new(), |v| v.to_string()), y.get(i).map_or(String::new(), |v| v.to_string())));
             }
+            // The maps are one long word each: where does it begin to differ?
+            (serde_json::Value::String(x), serde_json::Value::String(y)) if x.len() > 200 && x.len() == y.len() => {
+                let v: Vec<usize> = (0..x.len()).filter(|&i| x.as_bytes()[i] != y.as_bytes()[i]).collect();
+                let i = v[0] / 2 * 2;
+                aus.push(format!("{wo} {} of {} differ, from {i}: {} / {}", v.len(), x.len(), &x[i..i + 2], &y[i..i + 2]));
+            }
             _ => {
                 let kurz = |v: &serde_json::Value| v.to_string().chars().take(70).collect::<String>();
                 aus.push(format!("{wo} {} / {}", kurz(a), kurz(b)));

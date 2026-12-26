@@ -66,18 +66,17 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
     let v = bis(&mut w, tag, 23.);
     assert!(!v.iter().any(|x| matches!(x.1, Was::Geboren(..))));
     assert!(w.leben.wiege.as_ref().is_none_or(|x| x.stand == 0.) || w.leute.iter().all(|m| m.festlast.is_none()), "abends steht sie nicht mehr draußen");
-    // Somebody else in the village may have the same name.
-    let vorher: Vec<u32> = w.leute.iter().map(|m| m.id).collect();
     let v = bis(&mut w, tag + 1, 9.);
     assert!(v.iter().any(|x| matches!(x.1, Was::Geboren(..))), "{v:?}");
     let name = w.haushalt(h).unwrap().kind.clone().unwrap().name;
     assert_eq!(w.leute.iter().filter(|m| w.traegt_kind(m)).count(), 1, "eine trägt es");
-    assert!(!w.leute.iter().any(|m| m.name == name && !vorher.contains(&m.id)), "noch läuft es nicht");
+    // Somebody else in the village may have the same name.
+    assert!(!w.leute.iter().any(|m| m.name == name && m.haushalt == h), "noch läuft es nicht");
     let v = bis(&mut w, tag + 16, 20.);
     assert!(!v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
     let v = bis(&mut w, tag + 17, 9.);
     assert!(v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
-    let k = w.leute.iter().find(|m| m.name == name && !vorher.contains(&m.id)).unwrap();
+    let k = w.leute.iter().find(|m| m.name == name && m.haushalt == h).unwrap();
     assert!(k.wer == Wer::Kind && k.haushalt == h);
     w.bilanz().unwrap();
 }
