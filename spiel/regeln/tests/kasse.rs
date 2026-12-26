@@ -95,6 +95,10 @@ fn ohne_sold_murrt_die_wache_und_einer_geht_erst_nach_ansage() {
     assert_eq!(wachen(&w), n - 1, "einer, nicht alle, und keiner rückt nach");
     // Paid at last: everybody gets what is still owed, and the castle is whole again.
     w.taler = 900;
+    // With an empty table nobody would sign on, and that is not the question here.
+    let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
+    w.bau_mut(lager).unwrap().lager[Ware::Brot] += 300;
+    w.buch.rein[Ware::Brot as usize] += 300;
     bis(&mut w, erster + 8, 20.);
     assert!(w.leute.iter().all(|m| m.offen == 0) && w.kasse.bruechig == 0);
     bis(&mut w, erster + 15, 12.);

@@ -4,6 +4,7 @@ mod alarm;
 mod anfang;
 mod bauplatz;
 mod begegnen;
+mod belebt;
 mod bitten;
 mod dorf;
 mod eis;

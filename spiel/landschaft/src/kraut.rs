@@ -442,6 +442,7 @@ impl Kraut {
             }
         }
         for (i, orte) in gross.iter().enumerate() {
+            crate::atem::atme();
             let [x, v] = [i / (2 * WEIT), i % (2 * WEIT)].map(|k| (k as f32 - WEIT as f32 + 0.5) * KACHEL);
             let mitte = ort(land, [x, v]);
             pflanze(&mut gruppen, eltern, &buendel[WIESE], mitte, &wiese(orte), 0., 101.);
@@ -467,6 +468,7 @@ impl Kraut {
             }
             pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &[(0, &brocken)], 0., 105.);
         }
+        crate::atem::atme();
         boden.flaechen(&[], &[]);
         Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false, weiss: false }
     }

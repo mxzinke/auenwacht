@@ -12,15 +12,13 @@ use zimmerei::Spur;
 #[derive(Clone, Copy, PartialEq, Hash)]
 pub struct Umstand {
     pub jahreszeit: u32,
-    /// Dry daylight outside winter: the washing hangs out.
-    pub waesche: bool,
     /// The onions have more skins than usual.
     pub zwiebeln: bool,
 }
 impl Umstand {
-    pub fn neu(welt: &Welt, regen: f32) -> Self {
+    pub fn neu(welt: &Welt) -> Self {
         let jahreszeit = welt.jahreszeit();
-        Self { jahreszeit, zwiebeln: welt.strenger_winter(), waesche: jahreszeit != 3 && regen < 0.1 && (8.5..17.5).contains(&welt.stunde()) }
+        Self { jahreszeit, zwiebeln: welt.strenger_winter() }
     }
 }
 /// How many of the plants in the flower boxes are out, 0 to 1.
@@ -110,12 +108,9 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
             if um.jahreszeit == 3 || !fegt {
                 her(if um.jahreszeit == 3 { Spur::Schneeschippe } else { Spur::Besen }, aussen.clamp(-w + 0.35, w - 0.35), t, 0.);
             }
-            if nr % 3 == 1 {
-                her(Spur::Hausbank, innen - x.signum() * 0.5, t + 0.36, 0.);
-            }
             if froh {
                 match um.jahreszeit {
-                    _ if nr % 3 == 1 => {}
+                    _ if b.hausbank() => {}
                     2 if nr % 2 == 0 => her(Spur::Kuerbisse, innen, t + 0.34, 0.),
                     3 => {}
                     z => her(Spur::Kuebel(z as u8), innen, t + 0.32, nr as f32),

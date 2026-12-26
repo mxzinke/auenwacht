@@ -33,6 +33,46 @@ textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
+gluehen={
+"type": "float",
+"value": 1.0
+}
+himmel_r={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+himmel_g={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+himmel_b={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+dunst={
+"type": "vec4",
+"value": Vector4(1e6, 2e6, 1, 0)
+}
+dunstfarbe={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+dunstsonne={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+vorabtiefe={
+"type": "sampler2D",
+"value": ""
+}
+vorabnormalen={
+"type": "sampler2D",
+"value": ""
+}
+vorabbild={
+"type": "sampler2D",
+"value": ""
+}
 regen={
 "type": "float",
 "value": 0.0

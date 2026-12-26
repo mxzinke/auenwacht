@@ -62,6 +62,21 @@ pub fn farben_bestellen() {
         }
     }
 }
+/// Which chip, which driver and which game: for each combination everything is translated once.
+fn farbzettel() -> String {
+    let chip = RenderingServer::singleton();
+    format!("{} {} {} {}", env!("CARGO_PKG_VERSION"), chip.get_video_adapter_name(), chip.get_video_adapter_api_version(), Os::singleton().get_version())
+}
+const FARBZETTEL: &str = "user://farben.txt";
+/// Whether this game has never been drawn on this machine.
+pub fn neue_farben() -> bool {
+    FileAccess::get_file_as_string(FARBZETTEL).to_string() != farbzettel()
+}
+pub fn farben_gemischt() {
+    if let Some(mut f) = FileAccess::open(FARBZETTEL, file_access::ModeFlags::WRITE) {
+        f.store_string(&farbzettel());
+    }
+}
 /// Asks whether Godot's helpers have nothing left to do. As many small errands as there are helpers: each notes who runs it and then adds up a long text for some milliseconds.
 /// Only if everybody had exactly one of them nobody was still busy with something older.
 pub struct Mischer {
@@ -113,6 +128,24 @@ impl Drop for Mischer {
         for z in self.zettel.drain(..) {
             let _ = WorkerThreadPool::singleton().wait_for_task_completion(z.0);
         }
+    }
+}
+/// Watches over figures that stand nowhere yet: if the work on them breaks off halfway, they go.
+#[derive(Default)]
+pub struct Wache(Vec<Gd<Node>>);
+impl Wache {
+    pub fn nimm<T: Inherits<Node>>(&mut self, k: Gd<T>) -> Gd<T> {
+        self.0.push(k.clone().upcast());
+        k
+    }
+    /// They are in good hands now.
+    pub fn abloesen(mut self) {
+        self.0.clear();
+    }
+}
+impl Drop for Wache {
+    fn drop(&mut self) {
+        self.0.drain(..).filter(|k| k.is_instance_valid()).for_each(|k| k.free());
     }
 }
 /// When the game ends.
@@ -358,8 +391,12 @@ impl Rohflaeche {
 }
 /// Hands the numbers to Godot, only in the main thread.
 pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+    einsetzen_mit(flaechen, stoffe, || ())
+}
+fn einsetzen_mit(flaechen: &[Rohflaeche], stoffe: &Stoffe, pause: impl Fn()) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
     for f in flaechen {
+        pause();
         if f.art == Stoffart::Schein {
             crate::schein::merke(&mut mesh, &f.tangent);
             continue;
@@ -375,10 +412,14 @@ struct Einsatz {
     mesh: Gd<ArrayMesh>,
     fertig: usize,
     auftrag: Option<i64>,
+    /// Before the shaders that wait in the same queue.
+    eilt: bool,
 }
+/// Corners of a surface that takes too long for one picture.
+const GROSS: usize = 12_000;
 impl Einsatz {
     fn neu() -> Self {
-        Self { mesh: ArrayMesh::new_gd(), fertig: 0, auftrag: None }
+        Self { mesh: ArrayMesh::new_gd(), fertig: 0, auftrag: None, eilt: false }
     }
     /// Once a picture until the mesh comes, always with the same surfaces.
     fn weiter(&mut self, flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Option<Gd<ArrayMesh>> {
@@ -399,7 +440,7 @@ impl Einsatz {
         let Some(f) = flaechen.get(self.fertig) else { return Some(self.mesh.clone()) };
         // Only calls into Godot run over there, none of ours.
         let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), f.felder().to_variant(), VarArray::new().to_variant(), f.stufen().to_variant()]);
-        self.auftrag = Some(helfer.add_task(&packe));
+        self.auftrag = Some(helfer.add_task_ex(&packe).high_priority(self.eilt).done());
         None
     }
 }
@@ -429,7 +470,20 @@ impl Einsaetze {
     /// Now, whatever it costs.
     pub fn sofort(&mut self, alle: &[&[Rohflaeche]], stoffe: &Stoffe) {
         self.einsatz = None;
-        self.netze.extend(alle[self.netze.len()..].iter().map(|f| einsetzen(f, stoffe)));
+        for f in &alle[self.netze.len()..] {
+            // A single big surface would hold up the picture: Godot's threads pack that one.
+            if landschaft::atem::arbeitet() && f.iter().any(|r| r.ort.len() > GROSS) {
+                let (mut e, mut da) = (Einsatz::neu(), None);
+                e.eilt = true;
+                landschaft::atem::warte(|| {
+                    da = e.weiter(f, stoffe);
+                    da.is_some()
+                });
+                self.netze.extend(da);
+                continue;
+            }
+            self.netze.push(einsetzen_mit(f, stoffe, landschaft::atem::atme));
+        }
     }
 }
 pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {

@@ -10,6 +10,15 @@ use vorhang::Vorhang;
 /// What a picture may spend on the village behind the curtain, in milliseconds. While the opening runs it stays below a sixtieth.
 const HAPPEN: f64 = 26.;
 const HAPPEN_AUFTRITT: f64 = 11.;
+/// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
+const GROSSER_HAPPEN: f64 = 60.;
+/// Two pictures in a row slower than this: nothing moves smoothly here any more, and with small bites the village would take minutes. Then it gets half as much as a picture takes, up to that.
+const ZAEH: (f64, f64) = (200., 250.);
+fn happen(bild: f64, davor: f64, mindestens: f64) -> f64 {
+    (bild * 0.5).clamp(mindestens, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN.min(mindestens * 2.4) })
+}
+/// How much of the way the cart has gone when everything stands, but this machine has yet to learn how to draw it.
+const BAUEN: f32 = 0.55;
 type Fertig = (Welt, Teile, Option<Beiwagen>);
 type Danach = Box<dyn FnOnce(&mut Spiel)>;
 
@@ -17,7 +26,13 @@ pub struct Umzug {
     arbeit: Arbeit<Fertig>,
     /// The sheets come first: over the picture of the town the menu is already there.
     tafel: Rc<RefCell<Option<Tafel>>>,
+    /// When the last share of work ended.
+    zuletzt: std::time::Instant,
+    /// How long the picture before the last one took, in milliseconds.
+    davor: f64,
     danach: Option<Danach>,
+    /// What somebody has to be told as soon as there is a sheet to write it on.
+    ruft: Option<String>,
 }
 /// Read or thrown beside the game, before anything of the old village is touched.
 #[derive(Default)]
@@ -26,7 +41,7 @@ pub struct Vorgelesen {
     pub stand: Option<(u32, Option<Welt>)>,
     /// Seed, day and houses of the running village on the shelf.
     lief: Option<(u64, u32, usize)>,
-    neu: Option<(u64, Welt)>,
+    pub neu: Option<(u64, Welt)>,
     karte: Vec<u8>,
 }
 fn kern(w: &Welt) -> (u64, u32, usize) {
@@ -37,16 +52,23 @@ fn lade<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
     tu()
 }
 /// Takes down leaf after leaf. The whole at once would stand still for a while.
-fn raeume(k: Gd<Node>, tief: usize) {
-    let mut k = k;
+fn raeume(mut k: Weg, tief: usize) {
     if tief > 0 {
-        for x in k.get_children().iter_shared() {
-            k.remove_child(&x);
-            raeume(x, tief - 1);
+        for x in k.0.get_children().iter_shared() {
+            k.0.remove_child(&x);
+            raeume(Weg(x), tief - 1);
             atme();
         }
     }
-    k.free();
+}
+/// Has been taken out of the picture and belongs to nobody any more: it goes, also if the work breaks off before its turn.
+struct Weg(Gd<Node>);
+impl Drop for Weg {
+    fn drop(&mut self) {
+        if self.0.is_instance_valid() {
+            self.0.clone().free();
+        }
+    }
 }
 
 /// Godot works out ahead of time how to draw something new, but only once a picture of its world has been asked for, and only for what a picture has needed before:
@@ -162,13 +184,31 @@ impl Spiel {
             self.auftritt = Some(a);
         }
     }
-    fn haenge(&mut self, v: Vorhang) {
+    /// Nothing came of the wish: back to what was there before.
+    pub(crate) fn doch_nicht(&mut self) {
+        if let Some(t) = &mut self.teile {
+            t.tafel.sofort();
+            if let Some(v) = &mut self.vorhang {
+                v.auf();
+            }
+            return;
+        }
+        self.blatt = Some(Blatt::Titel);
+        self.titelstadt();
+    }
+    fn haenge(&mut self, mut v: Vorhang) {
         self.base_mut().add_child(&v.schicht());
+        // Only in the window does it know how big it is. Without this its first picture is black.
+        v.stelle();
         self.vorhang = Some(v);
     }
     pub(crate) fn vorhang_zu(&mut self, buch: bool) {
         if self.vorhang.as_ref().is_none_or(|v| v.titel || !v.zu()) {
-            self.haenge(Vorhang::karte(buch));
+            let mut v = Vorhang::karte(buch);
+            if self.kalt {
+                v.erstes_mal();
+            }
+            self.haenge(v);
         }
     }
     /// Whether the player sees nothing of the village yet, and it nothing of him.
@@ -183,9 +223,9 @@ impl Spiel {
         #[cfg(werkzeug)]
         haeuser::vergiss();
         let bleibt = [self.vorhang.as_ref().map(|v| v.schicht()), self.auftritt.as_ref().map(|a| a.schicht())];
-        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| !bleibt.iter().flatten().any(|b| b == k)).collect();
+        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| !bleibt.iter().flatten().any(|b| b == k) && !k.is_queued_for_deletion()).map(Weg).collect();
         for k in &kinder {
-            self.base_mut().remove_child(k);
+            self.base_mut().remove_child(&k.0);
         }
         let mut b: Gd<Node3D> = Node3D::new_alloc();
         self.base_mut().add_child(&b);
@@ -194,14 +234,14 @@ impl Spiel {
             v.set_disable_3d(true);
         }
         let tafeln = Rc::new(RefCell::new(None));
-        let (post, schrift, schein, titel, tisch) = (self.post.clone(), self.schrift, self.schein, self.blatt == Some(Blatt::Titel), tafeln.clone());
+        let (post, schrift, titel, tisch) = (self.post.clone(), self.schrift, self.blatt == Some(Blatt::Titel), tafeln.clone());
         let arbeit = Arbeit::neu(move || {
             let ganz = profil::lade("Bühne");
             // At once, not at the end of the frame: two villages at a time are more than the card has room for, and the second one lost its well.
             lade("Altes abbauen", || {
                 drop(alt);
                 // A curtain that was let go in the same picture is gone by now.
-                kinder.into_iter().filter(|k| k.is_instance_valid()).for_each(|k| raeume(k, 3));
+                kinder.into_iter().filter(|k| k.0.is_instance_valid()).for_each(|k| raeume(k, 3));
             });
             let mut beiwagen = sanft.then(|| Beiwagen::neu(&mut b));
             if kommt.is_some() {
@@ -247,20 +287,12 @@ impl Spiel {
             if titel {
                 (kamera.soll, kamera.ist) = (TITELBLICK, TITELBLICK);
             }
-            kamera.bebt = einstellung("bild", "beben").unwrap_or(1.) > 0.5;
             kamera.stelle(&welt);
             atme();
-            let mut ton = lade("Ton", || ton::Ton::neu(&mut b));
-            ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
-            ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
-            // Who has turned the sounds down before there was a slider for voices meant these too.
-            ton.stimmen_laut = einstellung("ton", "stimmen").unwrap_or(ton.laut);
-            ton.regeln();
+            let ton = lade("Ton", || ton::Ton::neu(&mut b));
             atme();
-            let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
-            let gewitter = gewitter::Gewitter::neu(&mut b);
-            wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
-            natur.gluehen(schein);
+            let wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
+            let gewitter = lade("Gewitter", || gewitter::Gewitter::neu(&mut b));
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -294,13 +326,13 @@ impl Spiel {
                 lade("Erste Häuser", || haeuser.zeige(&welt, abend, 0., 0.001));
                 weit(0.80);
                 let feld = blickfeld::Blickfeld::neu(&kamera.knoten, natur.sonne(), 0, 0.001);
-                lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, wirkung.blut, &feld));
+                lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, will("blut"), &feld));
                 weit(0.88);
                 atme();
                 lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
                 weit(0.92);
                 atme();
-                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, natur.wetter().regen, 0.001));
+                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, 0.001));
                 weit(0.97);
                 atme();
                 lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, 0., 0.001));
@@ -314,10 +346,11 @@ impl Spiel {
             drop(ganz);
             (welt, t, beiwagen)
         });
-        Umzug { arbeit, tafel: tafeln, danach: None }
+        Umzug { arbeit, tafel: tafeln, zuletzt: std::time::Instant::now(), davor: 0., danach: None, ruft: None }
     }
     fn zieh_ein(&mut self, teile: Teile) {
         self.teile = Some(teile);
+        self.einrichten();
         self.gemeldet = self.welt.gemeldet;
         self.sicherung = self.welt.tag();
         self.vorbei = false;
@@ -337,8 +370,13 @@ impl Spiel {
             return false;
         }
         self.uhr += dt;
-        let happen = if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) { HAPPEN_AUFTRITT } else { HAPPEN };
-        let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| u.arbeit.weiter(happen)));
+        let mindestens = if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) { HAPPEN_AUFTRITT } else { HAPPEN };
+        let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| {
+            let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
+            let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild), mindestens));
+            u.zuletzt = std::time::Instant::now();
+            fertig
+        }));
         let Some(fertig) = fertig else {
             // Nothing but this village is lost. Another one can still be asked for.
             self.umzug = None;
@@ -349,17 +387,12 @@ impl Spiel {
             return true;
         };
         if let (Some(v), Some(u)) = (&mut self.vorhang, &self.umzug) {
-            v.weiter(u.arbeit.anteil(), dt);
+            v.weiter(u.arbeit.anteil() * if self.kalt { BAUEN } else { 1. }, dt);
         }
         if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
             self.welt = welt;
             self.zieh_ein(teile);
-            // Somebody may have turned it down while the town was still being built.
-            if let Some(t) = &mut self.teile {
-                [t.ton.laut, t.ton.stimmen_laut, t.ton.musik_laut] = crate::ton::gemerkt();
-                t.ton.regeln();
-            }
             if let Some(w) = &mut beiwagen {
                 w.fahrten = 0;
             }
@@ -381,6 +414,9 @@ impl Spiel {
             {
                 t.maus = maus;
                 t.zeige(&self.welt, stand, "", dt);
+                if let Some(was) = self.umzug.as_mut().and_then(|u| u.ruft.take()) {
+                    t.rufe(&was, maus);
+                }
             }
             self.spiele_vor();
         }
@@ -419,9 +455,16 @@ impl Spiel {
                 self.beiwagen = None;
                 self.dreidimensional();
                 profil::lademarke("FARBEN DA");
+                if std::mem::take(&mut self.kalt) {
+                    formen::farben_gemischt();
+                }
+                self.farbzeit = 0.;
+            } else {
+                self.farbzeit += dt;
             }
             if let Some(v) = &mut self.vorhang {
-                v.weiter(1., dt);
+                // Nobody knows how much there is still to do. The cart goes on, ever more slowly, but it does not arrive too early.
+                v.weiter(if self.kalt { 1. - (1. - BAUEN) * (-self.farbzeit / 25.).exp() } else { 1. }, dt);
             }
             return;
         }
@@ -456,6 +499,18 @@ impl Spiel {
             tu(t);
         }
     }
+    /// A word to the player, also if the sheet for it has yet to be made.
+    pub(crate) fn rufe(&mut self, was: &str) {
+        texte::vergeblich();
+        let (maus, mut gesagt) = (self.maus, false);
+        self.auf_dem_tisch(|t| {
+            t.rufe(was, maus);
+            gesagt = true;
+        });
+        if let Some(u) = self.umzug.as_mut().filter(|_| !gesagt) {
+            u.ruft = Some(was.into());
+        }
+    }
     /// Has everything that takes long read beside the game. Then the wish comes back, see `wuensche`.
     pub(crate) fn lies_vor(&mut self, w: &Wunsch) {
         if !self.sanft {
@@ -488,6 +543,15 @@ impl Spiel {
                 let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
                 Vorgelesen { stand: None, lief: lief(), neu: Some((saat, welt)), karte }
             })),
+            // The big town to measure in lies in the parcel. Only Godot can open that, the rest goes beside the game.
+            Wunsch::Messen => {
+                let text = FileAccess::get_file_as_string(messung::DORF).to_string();
+                Some(std::thread::spawn(move || {
+                    let neu = profil::nebenher("Stand lesen", || Welt::laden(&text).ok()).map(|w| (w.saat, w));
+                    let karte = neu.as_ref().map_or(vec![], |n| profil::nebenher("Karte malen", || tafel::karte_von(&n.1)));
+                    Vorgelesen { stand: None, lief: None, neu, karte }
+                }))
+            }
             _ => None,
         };
     }
@@ -520,5 +584,19 @@ impl Spiel {
             }
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn grosse_happen_nur_wenn_es_ohnehin_stockt() {
+        assert_eq!(happen(16., 16.), HAPPEN);
+        assert_eq!(happen(100., 100.), 50.);
+        // One slow picture alone is no reason.
+        assert_eq!(happen(600., 16.), GROSSER_HAPPEN);
+        assert_eq!(happen(400., 600.), 200.);
+        assert_eq!(happen(3000., 3000.), ZAEH.1);
     }
 }

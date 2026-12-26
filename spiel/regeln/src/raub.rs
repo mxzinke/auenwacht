@@ -35,6 +35,15 @@ const SCHRECK: f32 = 6.;
 /// So far from the enemy he keeps. Nearer, and the wounded could not get away any more (`verwundet`).
 const BEISEITE: f32 = 3.2;
 
+/// What made them turn round.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Umkehr {
+    Mauer,
+    Wache,
+    Gabeln,
+    Hell,
+}
+
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
 }
@@ -383,8 +392,89 @@ impl Welt {
         true
     }
 
+    /// Nobody comes unannounced, wherever they have come from: the horn, and where they are making for.
+    pub(crate) fn verkuenden(&mut self) {
+        if self.banden.iter().all(|b| b.verkuendet || !b.stuermt()) {
+            return;
+        }
+        self.alarmieren();
+        let alle: u16 = self.banden.iter().filter(|b| !b.verkuendet && b.stuermt()).map(|b| b.koepfe).sum();
+        for k in 0..self.banden.len() {
+            let b = &self.banden[k];
+            if b.verkuendet || !b.stuermt() {
+                continue;
+            }
+            // The message leads to the gate they are making for, not to where they came from.
+            let hin = b.ziel.and_then(|t| self.bau(t)).map_or(b.start, |t| t.ort);
+            // A lord has himself announced.
+            let was = if b.zweite { Was::Leiter(b.koepfe) } else { Was::Raeuber(alle) };
+            let stumm = b.herr.is_some();
+            self.banden[k].verkuendet = true;
+            if !stumm {
+                self.melde(was, hin);
+            }
+        }
+    }
+    /// They stop short, one points at it, and they go home with nothing. Somebody of ours has seen it and tells it.
+    pub(crate) fn umkehren(&mut self, k: usize, warum: Umkehr, ort: Ort) {
+        let b = &mut self.banden[k];
+        (b.flieht, b.abgezogen) = (true, true);
+        let (id, n) = (b.id, b.koepfe);
+        self.hinterlassen(id);
+        if let Some(name) = self.zeuge(ort, warum) {
+            self.melde(Was::Umgekehrt(n, warum, name), ort);
+        }
+    }
+    /// Who has watched them go: a guard rather than others, somebody out of doors rather than behind a window.
+    fn zeuge(&mut self, ort: Ort, warum: Umkehr) -> Option<String> {
+        let gut = |m: &Mensch| m.rolle == Rolle::Dorf && m.id != 0 && m.wer != Wer::Kind && m.tauglich() && m.gegner.is_none();
+        let fern = |m: &Mensch| abstand(m.ort, ort) + if self.ist_wache(m) { 0. } else { 30. } + if m.drin.is_some() { 60. } else { 0. };
+        let i = (0..self.leute.len()).filter(|&i| gut(&self.leute[i])).min_by(|&a, &b| fern(&self.leute[a]).total_cmp(&fern(&self.leute[b])))?;
+        let m = &self.leute[i];
+        // Whoever has frightened them off has his hands full already, and nobody laughs with a robber's nose in his face.
+        let frei = m.drin.is_none() && m.hoch <= 0. && m.traegt.is_none() && m.fuhre == Fuhre::Hand && (7. ..45.).contains(&abstand(m.ort, ort)) && !matches!(m.plan.front(), Some(Tun::Renn(_)));
+        if frei && matches!(warum, Umkehr::Mauer | Umkehr::Hell) {
+            self.neu_planen(i);
+            self.leute[i].plan.extend([Tun::Schau(ort), tu(Haltung::Zeigen, 1.8), tu(Haltung::Lachen, 1.84)]);
+        }
+        Some(self.leute[i].name.clone())
+    }
+    /// In broad daylight everybody sees them: whoever has nothing yet gives it up.
+    fn tagscheu(&mut self, k: usize) -> bool {
+        let b = &self.banden[k];
+        let rolle = Rolle::Raeuber(b.id);
+        if !(5. ..20.).contains(&self.stunde()) || !b.stuermt() || b.herr.is_some() || b.beute > 0 || b.truhe > 0 || b.hort.summe() > 0 {
+            return false;
+        }
+        let sie: Vec<usize> = (0..self.leute.len()).filter(|&i| self.leute[i].rolle == rolle && self.leute[i].tot.is_none()).collect();
+        if sie.is_empty() || sie.iter().any(|&i| self.leute[i].gegner.is_some() || self.leute[i].traegt.is_some()) {
+            return false;
+        }
+        // Where a spear is near it is up to him.
+        if self.leute.iter().any(|m| m.drin.is_none() && self.ist_wache(m) && sie.iter().any(|&i| abstand(self.leute[i].ort, m.ort) < 30.)) {
+            return false;
+        }
+        let vorn = sie.iter().map(|&i| self.leute[i].ort).min_by(|a, b| abstand(*a, self.bauten[0].ort).total_cmp(&abstand(*b, self.bauten[0].ort))).unwrap();
+        self.umkehren(k, Umkehr::Hell, vorn);
+        self.stutzen(&sie, self.bauten[0].ort);
+        true
+    }
+    /// A start, one of them points, one waves the others off.
+    fn stutzen(&mut self, sie: &[usize], wohin: Ort) {
+        for (n, &i) in sie.iter().enumerate() {
+            if self.leute[i].hoch > 0. || self.leute[i].drin.is_some() {
+                continue;
+            }
+            self.losreissen(i);
+            let m = &mut self.leute[i];
+            m.loest = 8.;
+            m.plan.extend([Tun::Schau(wohin), tu(Haltung::Erwischt, 0.9), tu([Haltung::Zeigen, Haltung::Staunen, Haltung::Stehen][n % 3], 1.6 + (n % 4) as f32 * 0.3)]);
+        }
+    }
+
     /// Twice a second: who sits down with the loot, who goes in, what burns.
     pub(crate) fn raub_takt(&mut self) {
+        self.verkuenden();
         for k in 0..self.banden.len() {
             let b = &self.banden[k];
             if b.lager.is_some() || b.dieb || b.wartet {
@@ -401,7 +491,7 @@ impl Welt {
                     let (wehr, beute) = (b.gegenwehr, b.beute);
                     self.hinterlassen(id);
                     self.nach_dem_kampf(gefallen, wehr, beute);
-                } else if !b.flieht && !self.kehrt_um(k) {
+                } else if !b.flieht && !self.tagscheu(k) && !self.kehrt_um(k) {
                     self.beherzt(k);
                 }
                 continue;
@@ -541,13 +631,11 @@ impl Welt {
             return false;
         }
         let b = &mut self.banden[k];
-        (b.flieht, b.umgekehrt, b.gegenwehr) = (true, true, true);
-        self.hinterlassen(self.banden[k].id);
-        for i in sie {
-            self.losreissen(i);
-            self.leute[i].loest = 8.;
-            self.leute[i].plan.push_back(tu(Haltung::Erwischt, 0.9));
-        }
+        (b.umgekehrt, b.gegenwehr) = (true, true);
+        let gabeln = wehr.iter().filter(|(i, _)| self.leute[*i].miliz > 0).count() * 2 > wehr.len();
+        let ort = self.leute[wehr[0].0].ort;
+        self.umkehren(k, if gabeln { Umkehr::Gabeln } else { Umkehr::Wache }, ort);
+        self.stutzen(&sie, ort);
         for (n, (i, o)) in wehr.into_iter().enumerate() {
             self.neu_planen(i);
             let m = &mut self.leute[i];

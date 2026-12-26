@@ -128,19 +128,19 @@ impl<T: 'static> Arbeit<T> {
     /// Goes on for about so many milliseconds. Something once it is finished; then never call it again.
     pub fn weiter(&mut self, ms: f64) -> Option<T> {
         // Also if the work breaks off.
-        struct Ende(Option<Zug>);
+        struct Ende(Option<Zug>, usize);
         impl Drop for Ende {
             fn drop(&mut self) {
                 ZUG.set(self.0);
+                crate::profil::tiefe(self.1);
             }
         }
-        let _ende = Ende(ZUG.get());
+        let _ende = Ende(ZUG.get(), crate::profil::tiefe(self.tiefe));
         ZUG.set(Some(Zug { gib: self.gib.get(), seit: Instant::now(), faden: crate::profil::faden(), ms }));
-        let tief = crate::profil::tiefe(self.tiefe);
         WEIT.set(self.weit);
         let r = self.lauf.resume(());
         self.weit = WEIT.get();
-        self.tiefe = crate::profil::tiefe(tief);
+        self.tiefe = crate::profil::tiefe(0);
         match r {
             CoroutineResult::Yield(()) => None,
             CoroutineResult::Return(t) => Some(*t),

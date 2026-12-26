@@ -72,3 +72,28 @@ fn nach_dem_mueller_fragt_der_baecker() {
     }
     assert!(w.erlaubt(Art::Backstube), "stattdessen {:?}", wunsch::REIHE[w.offen]);
 }
+
+/// The lord has given the place away while the house was still being built, and the new man drives the last nail himself.
+#[test]
+fn wer_den_letzten_nagel_schlaegt_hat_seine_stelle_schon() {
+    use leute::{Tun, Wirkung};
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    let id = w.stelle_hin(Art::Saege, [21., 21.], 0.3);
+    let (a, b) = {
+        let mut l = w.leute.iter().filter(|m| m.tauglich()).map(|m| m.id);
+        (l.next().unwrap(), l.next().unwrap())
+    };
+    w.bau_mut(id).unwrap().fortschritt = 0.999;
+    w.befehl(Befehl::Umsetzen { mensch: a, bau: Some(id) }).unwrap();
+    w.meister = vec![wunsch::Meister { mensch: b, art: Art::Saege, bis: w.zeit + 9999. }];
+    let m = w.leute.iter_mut().find(|m| m.id == a).unwrap();
+    m.pfad.clear();
+    m.plan = [Tun::Tu(Haltung::Haemmern, 16., Wirkung::Bauen(id))].into();
+    for _ in 0..200 {
+        w.schritt();
+    }
+    assert!(w.bau(id).unwrap().fertig());
+    assert_eq!((w.haende(id), w.wer(a).unwrap().arbeit), (1, Some(id)));
+}

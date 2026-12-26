@@ -47,6 +47,8 @@ fn nichts_geht_unter_wert_ohne_erlaubnis() {
     let mut start = dorf(15);
     // Nobody has whispered that beer is wanted today.
     start.gesucht = None;
+    // This is about the price. Bare hands would leave the beer to a cart until noon, wherever its carter is just then.
+    start.bauten.iter_mut().filter(|b| b.art == Art::Karrenschuppen).for_each(|b| b.betrieb = bauen::Betrieb::Steht);
     let tag = |billig: bool, satt: bool| {
         let mut w = start.clone();
         hinein(&mut w, BIER, 80);

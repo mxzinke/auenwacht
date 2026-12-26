@@ -6,7 +6,7 @@ use regeln::dank::Zug;
 use regeln::klein::KLEIN;
 use regeln::leute::Wer;
 use regeln::vorfall::{Sache, Stand};
-use regeln::wirkt::{Nachhall, Wen, laune, tage};
+use regeln::wirkt::{Nachhall, UNSICHTBAR, Wen, laune, tage};
 use regeln::*;
 use std::collections::BTreeMap;
 
@@ -98,7 +98,8 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
             fehler.push(format!("{was:?}/{k}: {taler:+} Taler, versprochen {fest:+} und vielleicht {dazu:+}"));
         }
         for (h, d) in ist {
-            let [a, b] = soll.get(&h).copied().unwrap_or([0.; 2]);
+            // What is too little to be seen is not promised, but it may come: a whole village shakes its head for a moment.
+            let [a, b] = soll.get(&h).copied().unwrap_or([-UNSICHTBAR, UNSICHTBAR]);
             // An evening may have passed over it.
             if d < a.min(a * 0.7) - 0.02 || d > b.max(b * 0.7) + 0.02 {
                 fremd += 1;

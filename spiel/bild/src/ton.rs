@@ -123,6 +123,8 @@ pub struct Ton {
     naechstes_eis: f32,
     /// Seconds until each of the bells strikes again.
     laeuten: [f32; 2],
+    /// Strokes of the alarm bell still to come, and seconds until the next.
+    sturm: (u8, f32),
     stunde: i32,
     hofklang: f32,
     raeuber: usize,
@@ -192,25 +194,23 @@ fn raeume() {
         s.add_bus_effect(i, &e);
     }
 }
-/// Sounds, voices and music as the player has left them.
-pub(crate) fn gemerkt() -> [f32; 3] {
-    let e = |was| crate::einstellung("ton", was);
-    let klang = e("klang").unwrap_or(LAUT);
-    [klang, e("stimmen").unwrap_or(klang), e("musik").unwrap_or(MUSIK_LAUT)]
+/// Sounds, music and voices as the player has set them. Who has turned the sounds down before there was a slider for voices meant these too.
+pub fn lautstaerken() -> [f32; 3] {
+    let [klang, musik, stimmen] = ["klang", "musik", "stimmen"].map(|n| crate::einstellung("ton", n));
+    [klang.unwrap_or(0.8), musik.unwrap_or(0.5), stimmen.or(klang).unwrap_or(0.8)]
 }
 /// The desks for sounds and music, as loud as the player has set them. Before there is a village the opening already needs them.
 pub(crate) fn pulte() {
     let mut s = AudioServer::singleton();
-    for (n, l) in ["Klang", "Stimmen", "Musik"].into_iter().zip(gemerkt()) {
+    for (n, l) in ["Klang", "Musik", "Stimmen"].into_iter().zip(lautstaerken()) {
         bus(n);
         let i = s.get_bus_index(n);
         s.set_bus_volume_db(i, db(l * l));
     }
 }
-const LAUT: f32 = 0.8;
-const MUSIK_LAUT: f32 = 0.5;
 impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let [laut, musik_laut, stimmen_laut] = lautstaerken();
         bus("Klang");
         bus("Musik");
         bus("Stimmen");
@@ -270,13 +270,14 @@ impl Ton {
             musik,
             stueck: "",
             musikpause: 6.,
-            laut: LAUT,
-            stimmen_laut: LAUT,
-            musik_laut: MUSIK_LAUT,
+            laut,
+            stimmen_laut,
+            musik_laut,
             los: 7,
             naechster_ruf: 5.,
             naechstes_eis: 9.,
             laeuten: [0.; 2],
+            sturm: (0, 0.),
             stunde: -1,
             hofklang: 1.,
             raeuber: 0,
@@ -301,6 +302,10 @@ impl Ton {
         let z = self.zufall();
         let (datei, von, dauer) = self.buch.schnitt(was, z)?;
         Some((self.dateien.get(datei)?.clone(), von, dauer))
+    }
+    /// Robbers: the bell of the castle, seven strokes in a hurry.
+    pub fn sturmglocke(&mut self) {
+        self.sturm = (7, 0.9);
     }
     /// The answer to a click, in the same picture.
     pub fn klick(&mut self, was: &str, laut: f32) {
@@ -585,6 +590,17 @@ impl Ton {
             }
         } else {
             self.laeuten = [0., 0.7];
+        }
+        // The bell of the castle, struck in a hurry.
+        if self.sturm.0 > 0 {
+            self.sturm.1 -= dt;
+            if self.sturm.1 < 0. {
+                self.sturm = (self.sturm.0 - 1, if self.sturm.0 % 2 == 0 { 0.34 } else { 0.46 });
+                if let Some(b) = welt.bauten.first() {
+                    let hoehe = if self.sturm.0 % 2 == 0 { 1. } else { 1.12 };
+                    self.ton_bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 1., hoehe);
+                }
+            }
         }
         // Robbers in the valley: the horn from the tower.
         let r = welt

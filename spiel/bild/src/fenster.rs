@@ -14,6 +14,8 @@ use std::rc::Rc;
 const UNTEN: f32 = 1.05;
 const REDET: f32 = 1.5;
 const BLEIBT: f32 = 2.4;
+/// Good night: from when to when the picture goes dark after the shutters were pulled.
+const LISCHT: [f32; 2] = [0.46, 0.86];
 const GEHT: f32 = 1.5;
 /// The frame in its own measure, and the hole in it.
 const RAHMEN: Vector2 = Vector2::new(600., 720.);
@@ -302,7 +304,7 @@ impl Fenster {
             self.geht = Some(t);
         }
         let weg = self.geht.map_or(0., |a| t - a);
-        if weg > if self.nacht { 0.62 } else { GEHT } {
+        if weg > if self.nacht { LISCHT[1] } else { GEHT } {
             self.fort();
             return toene;
         }
@@ -366,6 +368,11 @@ impl Fenster {
             l.set_position(Vector2::new(-seite * 231., 66. - 28. * a.sin()));
             let h = 0.62 + 0.38 * breit.abs() - if breit < 0. { 0. } else { 0.10 * a.sin() };
             l.set_modulate(Color::from_rgb(h, h, h));
+        }
+
+        if self.nacht {
+            // Behind the closed shutters the candle goes out.
+            self.wurzel.set_modulate(Color::from_rgba(1., 1., 1., 1. - weich(LISCHT[0], LISCHT[1] - 0.03, weg)));
         }
 
         // The face.

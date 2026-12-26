@@ -12,6 +12,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |
 | `runde [WORT …]`, `runde gut` | Feste Ansichten als Bogen, verglichen mit dem letzten guten Stand |
 | `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
+| `glieder NAME [STAND] [SEKUNDEN] [BEFEHLE]` | Misst Füße, Hände und Gelenke aller Leute und Tiere im Tal, Schritt für Schritt: rutschender Fuß, Knick im Gelenk, Sprung eines Gliedes. `TIEF=8` davor nennt die häufigsten Fälle |
 | `bau`, `bau check` | Baut oder prüft das Spiel |
 | `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
 | `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
@@ -27,6 +28,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `titelbild [ORDNER]` | Malt den Titelblick bei Nacht, in der Dämmerung und am Tag, samt Tiefe und Lampen, dazu das Standbild vor dem ersten Bild. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
 | `auftrittfilm AUS.mp4 [lang\|kurz] [SEK]` | Nimmt den Auftritt beim Start auf, Bild für Bild mit Ton, dazu ein Bogen alle halbe Sekunde. Mit `--titel --spur DATEI` dahinter auch alles, was danach kommt |
 | `schild.py`, `vogtfenster.py`, `buchsiegel.py` | Schnitzen das Schild mit dem Namen, Wendelins Fenster samt Gans, das Buch mit dem Siegel (Python mit numpy, scipy, Pillow) |
+| `schliessen [PHASE …]` | Schließt das Fenster mitten im Laden, je Phase einmal, und prüft: endet sauber, richtiges Dorf im richtigen Fach. `ZUGLEICH=n`, `FREI=0` wie bei `ladezeit` |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 
@@ -53,6 +55,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Mit `AUENWACHT_LADEZEIT=1` schreibt das Spiel, was wie lange dauert. `LANG 80 ms von a.rs:10 bis b.rs:20` heißt: zwischen diesen zwei Stellen fehlt eine Atempause.
 - Eine Spur mit `eilig` als erster Zeile drückt Knöpfe und lädt Stände schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
 - `godot/vorrat.sh` rechnet einmal aus, was man von den üblichen Häusern sieht (`haeuser.sicht`, 1,5 MB). `packen.sh` ruft es selbst.
+- `packen.sh linux` übersetzt die Shader vorab mit (braucht `xvfb-run`) und sagt „Shader gebacken“. Für den Mac kann das nur ein Godot auf einem Mac. `FERN=1` baut auf dem Leihserver.
+- Wer den allerersten Start misst: `godot/.godot/shader_cache` vorher löschen, sonst sieht er zu schnell aus.
 
 ## Was der Grafikchip braucht
 
@@ -81,6 +85,8 @@ Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist 
 - `steht 8 s nur da`: Feldarbeit und Räuber.
 
 Sprünge und rutschende Füße zählt es nur nah an der Kamera, `ORT="X Z" WEIT=20 fehler` stellt sie woanders hin.
+
+Ohne Bild und genauer sucht `cargo run --release -p regeln --example beobachte -- STAND.json` einen Tag ab. Davor als Umgebung: `ZEIGE=durch` druckt jeden Fall, dessen Name so beginnt, `KARTE="X Z R"` malt die Felder um einen Ort (`.` frei, `#` zu, `z` Zaun, `H` Haus), `DREHT=1` die letzten Schritte von jedem, der auf der Stelle tritt, `FOLGE="NUMMER STUNDE"` acht Sekunden einer Person Takt für Takt.
 
 ## Regeltests
 
