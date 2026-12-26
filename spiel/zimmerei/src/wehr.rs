@@ -64,9 +64,11 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
 fn boeschung(w: &mut Werk) {
     let (n, m) = if w.nah { (30, 22) } else { (12, 9) };
     let ort = |u: f32, v: f32| {
-        let breit = 2.42 + 0.34 * (v * PI).sin();
+        // Behind the portal its foot runs in and out, dug by hand and washed by the rain.
+        let hinten = (1. - v * 1.25).clamp(0., 1.);
+        let breit = 2.42 + 0.34 * (v * PI).sin() + hinten * (0.13 * (v * 17. + u).sin() + 0.08 * (v * 31.).cos());
         let x = u * breit + 0.07 * (7. * v + 2. * u).sin();
-        let z = -2.45 + 4.27 * v + 0.1 * (u * 5. + v * 3.).cos();
+        let z = -2.45 + 4.27 * v + 0.1 * (u * 5. + v * 3.).cos() + hinten * 0.12 * (u * 9.).sin();
         let k = (v * 1.2).min(1.);
         let rund = 1. - u.abs().powf(2.3);
         let y = 3. * rund * k * k * (3. - 2. * k) - 0.26 * (1. - rund) - 0.26 * (1. - k);
@@ -75,8 +77,10 @@ fn boeschung(w: &mut Werk) {
     // Where it is steep one sees earth, the crown is bleached by the sun.
     let farbe = |p: V, steil: f32| {
         let t = (0.5 + 0.3 * (1.9 * p.0 + p.2).sin() + 0.2 * (4.7 * p.2 - p.0).cos()).clamp(0., 1.);
-        let gras = V(0.215, 0.322, 0.068) + V(0.1, 0.1, 0.02) * t;
-        let k = ((steil - 0.62) * 1.6).clamp(0., 0.42);
+        let gras = V(0.125, 0.235, 0.045) + V(0.105, 0.12, 0.028) * t;
+        // Trodden and washed bare at the foot, in patches further up.
+        let fuss = ((0.5 + 0.22 * (2.3 * p.0 + 3.1 * p.2).sin() - p.1) * 1.9).clamp(0., 0.9);
+        let k = ((steil - 0.62) * 1.6).clamp(0., 0.42).max(fuss);
         gras * (1. - k) + V(0.34, 0.255, 0.15) * k
     };
     let normale = |u: f32, v: f32| {
@@ -96,18 +100,25 @@ fn boeschung(w: &mut Werk) {
             w.toene(Erde, &[ta, tb, tc]);
             w.gebogen(f, Erde, ta, &[a, c, d], &[na, nc, nd], 0.);
             w.toene(Erde, &[ta, tc, td]);
-            if !w.nah {
-                continue;
-            }
-            for _ in 0..3 {
+            for _ in 0..if w.nah { 5 } else { 1 } {
                 let (u, v) = (w.los.zw(0., 1.), w.los.zw(0., 1.));
                 let p = if u < v { a + (b - a) * (v - u) + (c - a) * u } else { a + (d - a) * (u - v) + (c - a) * v };
-                let dicht = 0.42 + 0.3 * (p.0 * 2.7 + p.2 * 1.9).sin();
+                let dicht = 0.5 + 0.34 * (p.0 * 2.7 + p.2 * 1.9).sin();
                 if p.1 > 0.03 && p.2 < 1.62 && w.los.zw(0., 1.) < dicht {
-                    let h = w.los.zw(0.1, 0.24 - 0.1 * (p.1 / 2.9).clamp(0., 1.));
+                    let h = w.los.zw(0.12, 0.34 - 0.12 * (p.1 / 2.9).clamp(0., 1.));
                     platz::gras(w, p - Y * 0.03, h);
                 }
             }
+        }
+    }
+    // The vault breathes through a shaft of boards under a little roof, or everything in it would go mouldy.
+    let p = V(0.34, 1.74, -0.42);
+    w.block(0.72, Balken, HOLZ * 0.8, p + Y * 0.32, V(0.4, 1.14, 0.4));
+    for r in [-1., 1.] {
+        w.kasten(0.74, Brett, HOLZ * (0.92 + 0.1 * r), p + V(r * 0.17, 1.03, 0.), V(0.2, r * -0.13, 0.), V(0.02, 0.03, 0.), Z * 0.34);
+        if w.nah {
+            w.block(0.73, Balken, HOLZ * 0.62, p + V(0., 0.7, r * 0.202), V(0.26, 0.16, 0.02));
+            w.block(0.73, Balken, HOLZ, p + V(r * 0.19, 0.3, 0.), V(0.05, 1.12, 0.44));
         }
     }
     // Stones that rolled down and stayed at the foot.
