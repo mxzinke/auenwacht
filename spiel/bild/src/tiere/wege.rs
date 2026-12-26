@@ -70,24 +70,53 @@ pub(super) fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec
         })
         .collect()
 }
+/// Which walls are near: a search for a way asks for thousands of spots, and the village has hundreds of houses.
+#[derive(Default)]
+pub(super) struct Mauern(Vec<Vec<usize>>);
+impl Mauern {
+    const FELD: f32 = 8.;
+    const N: usize = regeln::land::N / Self::FELD as usize;
+    fn feld(x: f32) -> usize {
+        ((x / Self::FELD + Self::N as f32 / 2.).max(0.) as usize).min(Self::N - 1)
+    }
+    pub(super) fn merke(&mut self, welt: &Welt) {
+        self.0.resize_with(Self::N * Self::N, Vec::new);
+        self.0.iter_mut().for_each(Vec::clear);
+        for (i, b) in welt.bauten.iter().enumerate().filter(|(_, b)| steht(b)) {
+            // Out to the corner, and as wide as the widest beast.
+            let r = b.mass()[0].hypot(b.mass()[1]) / 2. + 1.5;
+            for z in Self::feld(b.ort[1] - r)..=Self::feld(b.ort[1] + r) {
+                for x in Self::feld(b.ort[0] - r)..=Self::feld(b.ort[0] + r) {
+                    self.0[z * Self::N + x].push(i);
+                }
+            }
+        }
+    }
+    fn um<'a>(&self, welt: &'a Welt, p: Ort) -> impl Iterator<Item = &'a regeln::Bau> {
+        self.0.get(Self::feld(p[1]) * Self::N + Self::feld(p[0])).into_iter().flatten().filter_map(|&i| welt.bauten.get(i))
+    }
+}
 /// May a beast step from where it is to there? Out of a spot that is shut on the map of ways it may, but not into a wall.
-pub(super) fn tritt(welt: &Welt, t: &Tier, nach: Ort) -> bool {
+pub(super) fn tritt(welt: &Welt, mauern: &Mauern, t: &Tier, nach: Ort) -> bool {
     let rand = match t.sorte {
         Sorte::Huhn | Sorte::Katze => 0.15,
         _ => 0.5 * t.groesse,
     };
     let naeher = |b: &regeln::Bau| abstand(b.ort, nach) < abstand(b.ort, t.ort);
     if welt.karte_frei(nach) {
-        return !im_mauerwerk(welt, nach, naeher);
+        return !mauern.um(welt, nach).any(|b| in_der_wand(b, nach) && naeher(b));
     }
-    !welt.karte_frei(t.ort) && !waende(welt).any(|b| b.drin(nach, rand) && naeher(b))
+    !welt.karte_frei(t.ort) && !mauern.um(welt, nach).any(|b| b.drin(nach, rand) && naeher(b))
 }
-fn waende(welt: &Welt) -> impl Iterator<Item = &regeln::Bau> {
-    welt.bauten.iter().filter(|b| b.fertig() && !b.art.offen() && !b.art.reihe())
+fn steht(b: &regeln::Bau) -> bool {
+    b.fertig() && !b.art.offen() && !b.art.reihe()
+}
+fn in_der_wand(b: &regeln::Bau, p: Ort) -> bool {
+    b.drin(p, 0.05) && !b.drin(p, -0.75)
 }
 /// The map of ways has fields of a metre: one may be open though a wall runs through its edge.
-pub(super) fn im_mauerwerk(welt: &Welt, p: Ort, gilt: impl Fn(&regeln::Bau) -> bool) -> bool {
-    waende(welt).any(|b| b.drin(p, 0.05) && !b.drin(p, -0.75) && gilt(b))
+pub(super) fn im_mauerwerk(welt: &Welt, p: Ort) -> bool {
+    welt.bauten.iter().any(|b| steht(b) && in_der_wand(b, p))
 }
 /// Along the walls stand barrows, crates and butts: too narrow for a sow.
 pub(super) fn am_kram(welt: &Welt, p: Ort) -> bool {
@@ -153,4 +182,29 @@ pub(super) fn neben(p: Ort, a: Ort, b: Ort) -> f32 {
 pub(super) fn am_trog(b: &regeln::Bau, von: Ort, nach: Ort) -> bool {
     let trog = b.welt(TROG);
     abstand(nach, trog) < 1.3 || abstand(von, trog) > 1.3 && neben(trog, von, nach) < 1.3
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn das_raster_kennt_jede_wand() {
+        let mut welt = Welt::neu(1);
+        for k in 0..40 {
+            let ort = [-105. + 23. * (k % 10) as f32, -100. + 55. * (k / 10) as f32];
+            welt.stelle_hin([Art::Wohnhaus, Art::Stadtkirche, Art::Bauernhof, Art::Muehle][k % 4], ort, k as f32 * 0.7);
+        }
+        let mut mauern = Mauern::default();
+        mauern.merke(&welt);
+        let (mut drin, mut leer) = (0, 0);
+        for k in 0..60_000 {
+            let p = [(k as f32 * 0.6180).fract() * 256. - 128., (k as f32 * 0.7549).fract() * 256. - 128.];
+            let gefragt = |b: &regeln::Bau| in_der_wand(b, p) || b.drin(p, 0.8);
+            let alle: Vec<_> = welt.bauten.iter().filter(|b| steht(b) && gefragt(b)).map(|b| b.id).collect();
+            let nah: Vec<_> = mauern.um(&welt, p).filter(|b| gefragt(b)).map(|b| b.id).collect();
+            assert_eq!(alle, nah, "{p:?}");
+            *if alle.is_empty() { &mut leer } else { &mut drin } += 1;
+        }
+        assert!(drin > 1000 && leer > 1000, "{drin} {leer}");
+    }
 }
