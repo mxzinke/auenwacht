@@ -5,6 +5,7 @@ uniform vec4 farbe : source_color = vec4(0.5, 0.9, 0.4, 0.55);
 // A field lies on the slope: nine by nine heights over its plot.
 uniform float hoehe[81];
 uniform vec2 mass = vec2(0.0);
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
 	if (mass.x > 0.0) {
 		vec2 p = clamp((VERTEX.xz / mass + 0.5) * 8.0, vec2(0.0), vec2(7.999));
@@ -20,4 +21,6 @@ void fragment() {
 	EMISSION = farbe.rgb * (0.12 + 0.5 * rand);
 	ALPHA = farbe.a + 0.25 * rand;
 	ROUGHNESS = 1.0;
+	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 }

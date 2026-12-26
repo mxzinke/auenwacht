@@ -64,13 +64,17 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabbild"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
                         "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
                         "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                         "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
+                        "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
+                        "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
+                        "vorabtiefe" | "vorabbild" => (Typ::SAMPLER2D, Variant::nil()),
+                        "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),
                     };
                     rs.global_shader_parameter_add(name, typ, &wert);
@@ -85,9 +89,9 @@ impl Licht {
         kuppel.set_material(&himmelsstoff);
         luft.set_sky(&kuppel);
         luft.set_background(env::BgMode::SKY);
-        luft.set_ambient_source(env::AmbientSource::SKY);
-        luft.set_ambient_light_sky_contribution(1.);
-        luft.set_reflection_source(env::ReflectionSource::SKY);
+        // Our shaders reckon what the sky sends into the shade, see luftlicht.gdshaderinc. Only Godot's own materials get this one colour.
+        luft.set_ambient_source(env::AmbientSource::COLOR);
+        luft.set_reflection_source(env::ReflectionSource::DISABLED);
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
         // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
@@ -97,6 +101,8 @@ impl Licht {
         luft.set_ssao_power(1.35);
         luft.set_ssao_direct_light_affect(0.12);
         luft.set_glow_enabled(true);
+        // Nobody sees the finer enlargement of something that blurred, and it costs a third of the last step.
+        rs.environment_glow_set_use_bicubic_upscale(false);
         luft.set_glow_blend_mode(env::GlowBlendMode::SOFTLIGHT);
         luft.set_glow_intensity(0.42);
         luft.set_glow_bloom(0.16);
@@ -111,6 +117,9 @@ impl Licht {
         luft.set_fog_mode(env::FogMode::DEPTH);
         let mut himmel = WorldEnvironment::new_alloc();
         himmel.set_environment(&luft);
+        let mut haken = godot::classes::Compositor::new_gd();
+        haken.set_compositor_effects(&crate::vorab::haken());
+        himmel.set_compositor(&haken);
         eltern.add_child(&himmel);
         let mut licht = DirectionalLight3D::new_alloc();
         licht.set_shadow(true);
@@ -123,6 +132,7 @@ impl Licht {
         gegen.set_shadow(false);
         gegen.set_param(Param::SPECULAR, 0.);
         gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
+        gegen.set_visible(false);
         eltern.add_child(&gegen);
         // Drawn over the finished houses and people, before smoke and glass.
         let mut flaeche = QuadMesh::new_gd();
@@ -144,6 +154,7 @@ impl Licht {
             "x_ssao" => self.luft.set_ssao_enabled(an),
             "x_glow" => self.luft.set_glow_enabled(an),
             "x_schatten" => self.licht.set_shadow(an),
+            // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
             "x_gegen" => self.gegen.set_visible(an),
             "x_kanten" => self.linien.set_visible(an),
             "x_himmel" => {
@@ -227,10 +238,13 @@ impl Licht {
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
         let flach = Vector3::new(-richtung.x, 0., -richtung.z).normalized_or_zero();
-        self.gegen.look_at_from_position((flach + Vector3::UP * probe("gh", 0.42)) * 10., Vector3::ZERO);
+        let gegenrichtung = (flach + Vector3::UP * probe("gh", 0.42)).normalized();
+        self.gegen.look_at_from_position(gegenrichtung * 10., Vector3::ZERO);
         let gt = v(probe("gr", 0.55), probe("gg", 0.7), probe("gb", 1.));
-        self.gegen.set_color(farbe(gt.lerp(v(0.72, 0.50, 0.62), warm * tag)));
-        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.85) * tag + probe("gm", 0.2) * mond) * (1. - 0.4 * wolken));
+        let gegenton = gt.lerp(v(0.72, 0.50, 0.62), warm * tag);
+        let gegenkraft = (probe("ge", 0.85) * tag + probe("gm", 0.2) * mond) * (1. - 0.4 * wolken);
+        self.gegen.set_color(farbe(gegenton));
+        self.gegen.set_param(Param::ENERGY, gegenkraft);
         // Keep skylight between the two direct light sources.
         let nacht = v(0.092, 0.122, 0.238) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
@@ -245,13 +259,16 @@ impl Licht {
         let grau = licht.dot(v(0.3, 0.55, 0.15));
         let erde = v(1.12, 0.95, 0.66).lerp(v(0.95, 1., 1.1), winter).lerp(v(0.7, 0.9, 1.3), 1. - tag) * grau;
         let strahlt = ton * energie * 0.3 * (1. - 0.55 * wolken);
-        for (name, wert) in [
-            ("oben", licht * probe("ho", 1.8)),
-            ("rand", licht * probe("hr", 1.)),
-            ("unten", erde * probe("hu", 0.36)),
-            ("schein", strahlt * probe("hs", 1.2)),
-        ] {
+        let himmel = Himmel { oben: licht * probe("ho", 1.8), rand: licht * probe("hr", 1.), unten: erde * probe("hu", 0.36), schein: strahlt * probe("hs", 1.2), sonne: richtung };
+        for (name, wert) in [("oben", himmel.oben), ("rand", himmel.rand), ("unten", himmel.unten), ("schein", himmel.schein)] {
             self.himmel.set_shader_parameter(name, &wert.to_variant());
+        }
+        // Godot's own picture of the sky loses some light at night, under clouds and, most of all blue, under a low sun.
+        // The valley was painted that way: measured from the same spot, hour by hour.
+        let tief = v(1., 0.95, 0.86).lerp(v(0.95, 0.85, 0.76), morgen);
+        let eigen = Vector3::ONE.lerp(tief, warm * tag) * (1. - 0.17 * (1. - tag).powi(3)) * (1. - 0.07 * wolken.clamp(0., 1.));
+        for (name, m) in ["himmel_r", "himmel_g", "himmel_b"].into_iter().zip(himmel.auf_flaechen(eigen, (gegenton * gegenkraft * probe("gf", 1.), gegenrichtung))) {
+            rs.global_shader_parameter_set(name, &Projection { cols: m }.to_variant());
         }
         for (name, sonst) in [("licht", 1.), ("fuge", 0.45), ("mondlicht", 1.9)] {
             self.kanten.set_shader_parameter(name, &probe(name, sonst).to_variant());
@@ -269,18 +286,72 @@ impl Licht {
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         let abend = warm * (1. - morgen) * tag * (1. - winter);
-        luft.set_fog_light_color(farbe(blau.lerp(v(0.45, 0.511, 0.55), abend)));
-        luft.set_fog_sun_scatter(0.13 * tag + 0.11 * abend);
+        let dunstfarbe = blau.lerp(v(0.45, 0.511, 0.55), abend);
+        let streut = 0.13 * tag + 0.11 * abend;
+        luft.set_fog_light_color(farbe(dunstfarbe));
+        luft.set_fog_sun_scatter(streut);
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
         let fern = (hoehe - 70.).max(0.);
-        luft.set_fog_depth_begin(96. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53 + fern * 1.15);
-        luft.set_fog_depth_end(560. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6 + fern * 1.6);
-        luft.set_fog_depth_curve(1.05 - w.nebel * 0.30);
-        luft.set_fog_density(0.88);
+        let von = 96. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53 + fern * 1.15;
+        let bis = 560. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6 + fern * 1.6;
+        let (bogen, dicht) = (1.05 - w.nebel * 0.30, 0.88);
+        luft.set_fog_depth_begin(von);
+        luft.set_fog_depth_end(bis);
+        luft.set_fog_depth_curve(bogen);
+        luft.set_fog_density(dicht);
+        // The same haze for the shaders that reckon it themselves, see luftlicht.gdshaderinc.
+        rs.global_shader_parameter_set("dunst", &Vector4::new(von, bis, bogen, dicht).to_variant());
+        for (name, wert) in [("dunstfarbe", dunstfarbe), ("dunstsonne", ton * energie * PI * streut)] {
+            rs.global_shader_parameter_set(name, &wert.to_variant());
+        }
         luft.set_fog_sky_affect(0.12 + 0.8 * w.nebel);
+    }
+}
+
+/// The colours from which himmel.gdshader paints the sky that lights the shade.
+struct Himmel {
+    oben: Vector3,
+    rand: Vector3,
+    unten: Vector3,
+    schein: Vector3,
+    sonne: Vector3,
+}
+impl Himmel {
+    fn farbe(&self, d: Vector3) -> Vector3 {
+        let l = self.rand.lerp(self.oben, stufe(0.02, 0.75, d.y)).lerp(self.unten, stufe(0.02, -0.35, d.y));
+        let l = l + self.schein * (d.dot(self.sonne) * 0.5 + 0.5).clamp(0., 1.).powi(5) * stufe(-0.25, 0.1, d.y);
+        // The banks of cloud, evened out along the horizon.
+        if d.y < 0. { l } else { l * (1. + 0.35 * stufe(0.55, 0.05, d.y)) }
+    }
+    /// How much of it reaches a face that looks towards `n`: with v = (n, 1) it is v·M·v, one matrix each for red, green and blue.
+    fn auf_flaechen(&self, eigen: Vector3, gegen: (Vector3, Vector3)) -> [[Vector4; 4]; 3] {
+        const N: i32 = 400;
+        // Even, linear and square share in spherical harmonics. A matt face gathers 1, 2/3 and 1/4.
+        // Godot blurs its picture of the sky more than that, and the valley was painted under Godot's: fitted to what it gives at noon.
+        const ANTEIL: [f32; 3] = [1.095, 0.527, 0.169];
+        let anteile = [ANTEIL[0] - 2.5 * ANTEIL[2], 1.5 * ANTEIL[1], 7.5 * ANTEIL[2]];
+        let mut m = [[Vector4::ZERO; 4]; 3];
+        let mut dazu = |d: Vector3, l: Vector3, [gleich, gerade, hohl]: [f32; 3]| {
+            for (m, l) in m.iter_mut().zip([l.x, l.y, l.z]) {
+                for (spalte, k) in m.iter_mut().zip([d.x, d.y, d.z]) {
+                    *spalte += Vector4::new(d.x * hohl * k, d.y * hohl * k, d.z * hohl * k, gerade * k) * l;
+                }
+                m[3] += Vector4::new(d.x * gerade, d.y * gerade, d.z * gerade, gleich) * l;
+            }
+        };
+        // The weak light against the sun throws no shadow: it goes in here and costs nothing for each point.
+        dazu(gegen.1, gegen.0, [3. / 32., 1. / 4., 15. / 32.]);
+        for i in 0..N {
+            let y = 1. - (2 * i + 1) as f32 / N as f32;
+            let (s, c) = (i as f32 * 2.399963).sin_cos();
+            let r = (1. - y * y).sqrt();
+            let d = Vector3::new(r * c, y, r * s);
+            dazu(d, self.farbe(d) * eigen / N as f32, anteile);
+        }
+        m
     }
 }
 
@@ -319,6 +390,28 @@ mod tests {
             assert_eq!(wetter(t, jahr, 0.07, true), (w, f));
             for x in [w.nebel, w.schnee, w.nass, w.regen, w.regen + f] {
                 assert!((0.0..=1.0).contains(&x));
+            }
+        }
+    }
+
+    /// Against what Godot's own picture of the sky gave: noon on a clear day, and the middle of a night.
+    #[test]
+    fn himmelslicht_stimmt() {
+        let v = Vector3::new;
+        let mittag = Himmel { oben: v(0.54, 0.639, 0.828), rand: v(0.3, 0.355, 0.46), unten: v(0.143, 0.121, 0.084), schein: v(1.116, 0.954, 0.67), sonne: v(0.049, 0.859, 0.509) };
+        let nacht = Himmel { oben: v(0.175, 0.232, 0.452), rand: v(0.097, 0.129, 0.251), unten: v(0.035, 0.045, 0.064), schein: v(0.137, 0.181, 0.275), sonne: v(-0.702, 0.59, -0.398) };
+        let richtung = [[-0.007, 0.989, -0.147], [0.033, 0.741, 0.671], [0.048, 0.243, 0.969], [-0.998, -0.049, 0.049], [0.998, -0.049, -0.049], [0.039, -0.596, 0.802], [-0.226, -0.942, 0.25]];
+        let bei_tag = [[0.882, 0.932, 0.997], [0.901, 0.936, 0.974], [0.73, 0.761, 0.79], [0.472, 0.524, 0.587], [0.494, 0.543, 0.601], [0.388, 0.418, 0.441], [0.266, 0.293, 0.31]];
+        let bei_nacht = [[0.193, 0.255, 0.469], [0.165, 0.217, 0.405], [0.125, 0.166, 0.31], [0.129, 0.17, 0.307], [0.104, 0.138, 0.257], [0.07, 0.093, 0.169], [0.051, 0.069, 0.12]];
+        for (himmel, tag, soll) in [(mittag, 1., bei_tag), (nacht, 0., bei_nacht)] {
+            let m = himmel.auf_flaechen(Vector3::ONE * 0.92.lerp(1., tag), (Vector3::ZERO, Vector3::UP));
+            for (n, soll) in richtung.iter().zip(soll) {
+                let w = Vector4::new(n[0], n[1], n[2], 1.);
+                let e = m.map(|m| (m[0] * w.x + m[1] * w.y + m[2] * w.z + m[3]).dot(w));
+                // The brightest face is the measure, in the dark below nobody sees a tenth.
+                for (k, (e, s)) in e.into_iter().zip(soll).enumerate() {
+                    assert!((e - s).abs() < 0.08 * soll[k].max(if tag > 0. { 0.9 } else { 0.4 }), "{n:?} {e} {s}");
+                }
             }
         }
     }

@@ -5,6 +5,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_
 // Height on the ear, below zero on everything else.
 varying float korn;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float s=INSTANCE_CUSTOM.x;
@@ -68,4 +69,5 @@ void fragment(){
         c*=mix(.95,.62+.52*kerbe,1.-smoothstep(.15,.5,fwidth(reihe)))*mix(.86,1.14,korn);
     }
     ALBEDO=mond(mix(c,schneeton(),schnee*.35));
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

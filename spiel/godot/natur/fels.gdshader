@@ -9,6 +9,7 @@ uniform sampler2D erze : repeat_disable,filter_linear;
 varying vec3 ort;
 varying vec3 flanke;
 varying float ueber;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -51,4 +52,5 @@ void fragment(){
     NORMAL=mat3(VIEW_MATRIX)*normalize(mix(n,glatt,.8*weiss));
     ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),weiss));
     ROUGHNESS=.97;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

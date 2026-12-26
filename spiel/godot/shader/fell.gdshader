@@ -11,6 +11,7 @@ instance uniform vec3 zeichnung = vec3(1.);
 instance uniform float wer = 0.;
 varying float lid;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
     // Beasts blink slowly, each at its own time.
     float t=TIME+wer*5.17;
@@ -49,4 +50,5 @@ void fragment() {
         }
     }
     ALBEDO=c;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }
