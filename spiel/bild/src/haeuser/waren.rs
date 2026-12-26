@@ -1,0 +1,478 @@
+//! Every good that lies in or before the houses, and the shapes of tools.
+use super::*;
+
+/// One draw for each good in a square this wide. Smaller ones held one to four things each and cost more than they hid.
+pub(super) const HAUFENFELD: f32 = 48.;
+/// All loads of one good are drawn in one go.
+pub struct Waren {
+    /// By goods and square of the valley, with the numbers it was last given: what is out of sight is not drawn, and what is far off gets by with fewer corners.
+    haufen: HashMap<(usize, i32, i32), (Gd<MultiMeshInstance3D>, Vec<f32>)>,
+    wurzel: Gd<Node3D>,
+    stand: u64,
+    /// What lies in which compartment of each store. It stays there until it is gone.
+    faecher: HashMap<u32, Vec<Option<Ware>>>,
+}
+pub fn warenbild(w: Ware) -> &'static str {
+    match w {
+        Ware::Stamm => "stamm",
+        Ware::Brennholz => "brennholz",
+        Ware::Bretter => "brett",
+        Ware::Stein => "stein",
+        Ware::Korn => "korn",
+        Ware::Mehl => "mehl",
+        Ware::Brot => "korb_brot",
+        Ware::Kohl => "kohl",
+        Ware::Fisch => "korb_fisch",
+        Ware::Salzfisch => "salzfisch",
+        Ware::Bier => "fass",
+        Ware::Wolle => "wolle",
+        Ware::Eisen => "eisen",
+        Ware::Werkzeug => "werkzeug",
+        Ware::Waffen => "waffen",
+        Ware::Salz => "salz",
+        Ware::Tuch => "tuch",
+        Ware::Wein => "wein",
+        Ware::Kohle => "kohle",
+        Ware::Glas => "glaskiste",
+    }
+}
+thread_local!(static GERAETE: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
+/// Godot wants everything back before it ends.
+pub fn vergiss() {
+    GERAETE.with(|g| g.borrow_mut().clear());
+}
+/// The shapes of tools and goods by name, with a basket for what is missing.
+/// More shapes to be carried, made on the spot.
+pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
+    geraet("korb");
+    GERAETE.with(|g| g.borrow_mut().extend(neu.into_iter().map(|(n, m)| (n.to_string(), m.upcast()))));
+}
+/// All of them or none: whoever breaks off in between begins anew the next time.
+pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
+    let mut g = HashMap::new();
+    let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
+    for datei in ["geraete", "waren"] {
+        if let Some(s) = crate::formen::szene(datei) {
+            let mut wache = crate::formen::Wache::default();
+            let k = wache.nimm(s.instantiate_as::<Node>());
+            landschaft::atem::atme();
+            for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+                let m = m.cast::<MeshInstance3D>();
+                if let Some(mut x) = m.get_mesh() {
+                    // The glow of the forge keeps its own material.
+                    if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
+                        x.surface_set_material(0, stoff.as_ref());
+                    }
+                    g.insert(m.get_name().to_string(), x);
+                }
+            }
+        }
+    }
+    g
+}
+pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
+    if GERAETE.with_borrow(|g| g.is_empty()) {
+        let neu = geraete();
+        GERAETE.set(neu);
+    }
+    GERAETE.with_borrow(|g| g.get(name).or_else(|| g.get("korb")).cloned())
+}
+/// The trunk among the goods: its middle in the hand, and half its thickness.
+pub const STAMMITTE: Vector3 = Vector3::new(-0.015, -0.118, -0.29);
+pub const STAMMDICK: f32 = 0.131;
+/// What the rules write down of a trunk, for the shader: 1 and the form of the tree.
+pub fn holzart(holz: u8) -> f32 {
+    if holz == 0 { 0. } else { ((holz - 1) % 8 + 1) as f32 }
+}
+/// How much thicker than the usual one it is.
+pub fn holzdick(holz: u8) -> f32 {
+    if holz == 0 { 1. } else { landschaft::holzdicke((holz - 1) % 8, ((holz - 1) / 8) as usize) / STAMMDICK }
+}
+impl Waren {
+    pub(super) fn neu(wurzel: &mut Gd<Node3D>) -> Self {
+        Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new() }
+    }
+    fn platte(wurzel: &mut Gd<Node3D>, w: Ware) -> Gd<MultiMeshInstance3D> {
+        let mut mm = MultiMesh::new_gd();
+        mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+        mm.set_use_colors(true);
+        mm.set_use_custom_data(true);
+        if let Some(m) = geraet(warenbild(w)) {
+            mm.set_mesh(&m);
+        }
+        let mut k = MultiMeshInstance3D::new_alloc();
+        k.set_multimesh(&mm);
+        sicht(&k, 0., 240.);
+        wurzel.add_child(&k);
+        k
+    }
+    pub(super) fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, gestapelt: &std::collections::HashSet<u32>) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        // A new road or a neighbour's garden may drive the goods inside.
+        welt.land.strassen.len().hash(&mut h);
+        for b in &welt.bauten {
+            (b.id, b.fertig(), b.lager.0).hash(&mut h);
+            if b.ruhe < 60. && b.fertig() {
+                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
+            }
+        }
+        // What somebody just picks up is in their hands already.
+        let gehoben: Vec<(u32, u16)> = welt
+            .leute
+            .iter()
+            .filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none())
+            .filter_map(|m| {
+                if let Some(regeln::leute::Tun::Tu(_, _, regeln::leute::Wirkung::Nimm(regeln::welt::Stelle::Ding(id), _, n))) = m.plan.front() { Some((*id, *n)) } else { None }
+            })
+            .collect();
+        gehoben.hash(&mut h);
+        for d in &welt.dinge {
+            (d.id, d.menge).hash(&mut h);
+        }
+        // Beside the fire of those who were here last night.
+        let hort: Vec<_> = welt.banden.iter().filter(|b| b.hort.summe() > 0).flat_map(|b| welt.hortlage(b)).collect();
+        for (w, o, n) in &hort {
+            (*w as u8, o[0].to_bits(), n).hash(&mut h);
+        }
+        // What lies ready for a lord grows before the castle.
+        let auftrag = welt.herren.auftrag.as_ref().and_then(|a| if let regeln::herren::Ziel::Waren(w, _) = a.ziel { Some((a.ort, w, a.gebracht as usize)) } else { None });
+        auftrag.map(|a| a.2).hash(&mut h);
+        for s in &welt.staende {
+            (s.ware as u8, s.platz[0].to_bits()).hash(&mut h);
+        }
+        let neu = h.finish();
+        if neu == self.stand {
+            return;
+        }
+        self.stand = neu;
+        let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; Ware::ALLE.len()];
+        // Trunks that remember their tree: which one, and what it was.
+        let mut hoelzer: Vec<(usize, u8)> = vec![];
+        for b in &welt.bauten {
+            let ab = orte[Ware::Stamm as usize].len();
+            hoelzer.extend(b.hoelzer.iter().take(b.lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
+            let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
+            if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
+                let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();
+                for (w, t) in eingeraeumt(self.faecher.entry(b.id).or_default(), &regale, b.lager.paare()) {
+                    orte[w as usize].push((boden * t, false));
+                }
+                continue;
+            }
+            let mut stelle = 0;
+            let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) || !b.fertig();
+            for (w, n) in b.lager.paare() {
+                if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
+                    continue;
+                }
+                // What is being worked on lies in the tongs or on the table already.
+                let mut rest = n.saturating_sub(crate::gewerk::entnommen(welt, b, w)) as usize;
+                let mut plaetze: Vec<([f32; 3], f32)> = haeuser
+                    .get(&b.id)
+                    .filter(|_| b.fertig())
+                    .map(|x| {
+                        x.plan
+                            .bau
+                            .plaetze
+                            .iter()
+                            .filter(|p| passt(p.name, w) || b.art == Art::Schmiede && w == Ware::Waffen && p.name == "werkzeug")
+                            .map(|p| (p.ort, p.blick))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let boden = match welt.stapel(b, w) {
+                    Some((o, dreh)) => {
+                        plaetze = vec![([0.; 3], 0.)];
+                        lage(o, welt.land.y(o), dreh)
+                    }
+                    // Where nothing may stand before the door it has gone inside.
+                    None if b.art == Art::Wohnhaus && b.fertig() => continue,
+                    None => boden,
+                };
+                if plaetze.is_empty() && b.art == Art::Keller && b.fertig() {
+                    // It has gone down the stairs, that is what a cellar is for.
+                    continue;
+                }
+                if plaetze.is_empty() {
+                    // No shelf of its own: a tidy row beside the door.
+                    let m = b.art.plan().mass;
+                    let je = if b.reihe() < 0. || b.art == Art::Wohnhaus { 3 } else { 4 };
+                    let x = (m[0] / 2. - 0.8 - (stelle % je) as f32 * 1.25) * b.reihe();
+                    let mut p = [if b.fertig() { x } else { x + 0.4 * b.reihe() }, 0., m[1] / 2. + 0.75 + (stelle / je) as f32 * 0.9];
+                    if b.wehr.is_some() {
+                        // On the side of the village.
+                        p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];
+                    }
+                    if b.kirche.is_some() {
+                        // The second row lies nearer to the crane, not further out in the grass.
+                        p[2] = m[1] / 2. + 0.75 - (stelle / je) as f32 * 1.1;
+                    }
+                    if b.art == Art::Burg {
+                        // Inside the wall, beside the way from the gate.
+                        p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
+                    }
+                    if w == Ware::Stamm && b.wehr.is_none() && b.art != Art::Burg {
+                        // Longer than its place: past the corner is room, over the boards is none.
+                        p[0] += 0.6 * b.reihe();
+                    }
+                    plaetze.push((p, 0.));
+                    stelle += 1;
+                }
+                // On the square sheaves and heads of cabbage are for autumn, later the same comes in sacks and barrels.
+                let w = match w {
+                    Ware::Korn if b.art == Art::Marktplatz && welt.jahreszeit() != 2 => Ware::Mehl,
+                    Ware::Kohl if b.art == Art::Marktplatz && welt.jahreszeit() != 2 => Ware::Bier,
+                    _ => w,
+                };
+                let je = haufenhoehe(w);
+                for (ort, blick) in plaetze.into_iter().take(8) {
+                    if rest == 0 {
+                        break;
+                    }
+                    for i in 0..rest.min(je) {
+                        let q = in_reihe(w, i);
+                        let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+                        let t = Transform3D::new(dreh * q.basis, Vector3::new(ort[0], ort[1], ort[2]) + dreh * q.origin);
+                        let mut t = boden * t;
+                        // What lies outside lies on the ground, whatever the house stands on.
+                        let m = b.art.plan().mass;
+                        let innen = ort[0].abs() < m[0] / 2. - 0.05 && ort[2].abs() < m[1] / 2. - 0.05;
+                        let y = welt.land.y([t.origin.x, t.origin.z]) + ort[1] + q.origin.y;
+                        if !innen && ort[1] < 0.5 {
+                            t.origin.y = y;
+                            if matches!(w, Ware::Stamm | Ware::Bretter | Ware::Brennholz) {
+                                // Long timber lies along the slope, or its lower end would be in the grass and the upper one in the air.
+                                let fuss = boden * Vector3::new(ort[0], 0., ort[2]);
+                                let laengs = boden.basis * dreh * Vector3::RIGHT;
+                                let auf = |r: f32| welt.land.y([fuss.x + r * laengs.x, fuss.z + r * laengs.z]);
+                                let (a, b) = (auf(-1.1), auf(1.1));
+                                let neigt = Basis::from_axis_angle(Vector3::BACK, ((b - a) / 2.2).atan());
+                                let hoch = auf(0.).max((a + b) / 2.) + ort[1];
+                                t = Transform3D::new(boden.basis * dreh * neigt, Vector3::new(fuss.x, hoch, fuss.z)) * q;
+                            }
+                        } else if !b.fertig() || stelle > 0 {
+                            t.origin.y = t.origin.y.max(y);
+                        }
+                        orte[w as usize].push((t, offen || !innen));
+                    }
+                    rest = rest.saturating_sub(je);
+                }
+            }
+        }
+        for d in &welt.dinge {
+            let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
+            for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
+                let boden = lage(d.ort, welt.land.y(d.ort) + welt.belaghoehe(d.ort), d.dreh);
+                if d.hoch > 0. {
+                    // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
+                    let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
+                    let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
+                    let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), false));
+                    continue;
+                }
+                if d.ware == Ware::Fisch && d.menge == 1 {
+                    // Where the hands set it down, not beside it.
+                    orte[d.ware as usize].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::new(0.18, 0.115, 0.)), true));
+                    continue;
+                }
+                if d.holz > 0 {
+                    // It lies where the tree lay, on the slope of the ground.
+                    let (s, c) = d.dreh.sin_cos();
+                    let y = |r: f32| welt.land.y([d.ort[0] + r * s, d.ort[1] + r * c]);
+                    let dick = holzdick(d.holz);
+                    let neigt = Basis::from_axis_angle(Vector3::RIGHT, -((y(1.1) - y(-1.1)) / 2.2).atan());
+                    let t = Transform3D::new(neigt, Vector3::UP * STAMMDICK * dick)
+                        * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), Vector3::ZERO)
+                        * Transform3D::new(Basis::IDENTITY, -STAMMITTE);
+                    hoelzer.push((orte[d.ware as usize].len(), d.holz));
+                    orte[d.ware as usize].push((boden * t, true));
+                    continue;
+                }
+                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), true));
+            }
+        }
+        for (w, o, n) in hort {
+            for i in 0..(n as usize).min(6) {
+                orte[w as usize].push((lage(o, welt.land.y(o), o[0] * 3.) * in_reihe(w, i), true));
+            }
+        }
+        if let Some((ort, w, n)) = auftrag {
+            let dreh = welt.bauten[0].dreh;
+            for k in 0..n.div_ceil(6) {
+                let x = (k as f32 % 3. - 1.) * if w == Ware::Stamm { 2.7 } else { 1.5 };
+                let o = [ort[0] + x * dreh.cos() - (k / 3) as f32 * 1.4 * dreh.sin(), ort[1] - x * dreh.sin() - (k / 3) as f32 * 1.4 * dreh.cos()];
+                for i in 0..(n - 6 * k).min(6) {
+                    orte[w as usize].push((lage(o, welt.land.y(o), dreh) * in_reihe(w, i), true));
+                }
+            }
+        }
+        let mut felder: HashMap<(usize, i32, i32), Vec<(usize, Transform3D, bool)>> = HashMap::new();
+        for (w, o) in orte.iter().enumerate() {
+            for (i, (t, offen)) in o.iter().enumerate() {
+                let [x, z] = [t.origin.x, t.origin.z].map(|v| (v / HAUFENFELD).floor() as i32);
+                felder.entry((w, x, z)).or_default().push((i, *t, *offen));
+            }
+        }
+        self.haufen.retain(|k, n| {
+            let da = felder.contains_key(k);
+            if !da {
+                n.0.queue_free();
+            }
+            da
+        });
+        for (k, o) in &felder {
+            let w = k.0;
+            let mut zahlen = Vec::with_capacity(o.len() * 20);
+            for (i, t, offen) in o {
+                // No two alike: a little lighter, darker, warmer, by where they lie.
+                let los = |k: f32| ((t.origin.x * 12.9898 + t.origin.z * 78.233 + t.origin.y * 37.7 + k).sin() * 43758.547).rem_euclid(1.);
+                let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
+                let baum = if w == Ware::Stamm as usize { hoelzer.iter().find(|h| h.0 == *i).map_or(0, |h| h.1) } else { 0 };
+                let [a, b, c] = t.basis.rows;
+                zahlen.extend([a.x, a.y, a.z, t.origin.x, b.x, b.y, b.z, t.origin.y, c.x, c.y, c.z, t.origin.z]);
+                zahlen.extend([hell * (1. + warm), hell, hell * (1. - warm), 1.]);
+                // Rain and snow only where the sky is free.
+                zahlen.extend([f32::from(*offen), f32::from(!*offen), holzart(baum), 0.]);
+            }
+            let (knoten, alt) = self.haufen.entry(*k).or_insert_with(|| (Self::platte(&mut self.wurzel, Ware::ALLE[w]), vec![]));
+            if *alt == zahlen {
+                continue;
+            }
+            let Some(mut mm) = knoten.get_multimesh() else { continue };
+            if alt.len() != zahlen.len() {
+                mm.set_instance_count(o.len() as i32);
+            }
+            mm.set_buffer(&PackedFloat32Array::from(&zahlen[..]));
+            *alt = zahlen;
+        }
+    }
+}
+/// The shelves of a store, five bays on either side with three boards, each with room along its outer and its inner edge.
+/// Everything has its bay; the outer edge fills first, where one sees it. Trunks lie in the aisle.
+pub(super) fn eingeraeumt(faecher: &mut Vec<Option<Ware>>, regale: &[([f32; 3], f32)], waren: impl Iterator<Item = (Ware, u16)>) -> Vec<(Ware, Transform3D)> {
+    let (waren, mut aus): (Vec<_>, Vec<_>) = (waren.collect(), vec![]);
+    faecher.resize(regale.len() * 2, None);
+    for f in faecher.iter_mut() {
+        f.take_if(|w| !waren.iter().any(|x| x.0 == *w && x.1 > 0));
+    }
+    let wert = |w: Ware, k: usize| {
+        let (feld, brett, seite, innen) = (k / 6 % 5, k / 2 % 3, k / 30, k % 2);
+        let heim = match w {
+            Ware::Brennholz => 1,
+            Ware::Bretter => 2,
+            Ware::Fisch | Ware::Mehl | Ware::Brot => 3,
+            Ware::Kohl | Ware::Salzfisch => 4,
+            _ => 0,
+        };
+        innen * 16 + feld.abs_diff(heim) * 8 + [2, 0, 4][brett] + (seite + w as usize) % 2
+    };
+    for (w, n) in waren.into_iter().filter(|w| w.1 > 0) {
+        if w == Ware::Stamm {
+            // Heaps of four, three, two and one, lengthwise one behind the other.
+            for i in 0..(n as usize).min(30) {
+                let (h, j) = (i / 10, i % 10);
+                let (r, k) = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (3, 0)][j];
+                let o = Vector3::new((k as f32 - 1.5 + 0.5 * r as f32) * 0.29, 0.33 + 0.25 * r as f32, 1.6 - 2.5 * h as f32 + 0.1 * los(i));
+                aus.push((w, Transform3D::new(Basis::IDENTITY, o)));
+            }
+            continue;
+        }
+        let je = fachhoehe(w);
+        let mut meine: Vec<usize> = (0..faecher.len()).filter(|&k| faecher[k] == Some(w)).collect();
+        let soll = (n as usize).div_ceil(je);
+        while meine.len() < soll {
+            let Some(k) = (0..faecher.len()).filter(|&k| faecher[k].is_none()).min_by_key(|&k| wert(w, k)) else { break };
+            faecher[k] = Some(w);
+            meine.push(k);
+        }
+        meine.sort_by_key(|&k| wert(w, k));
+        for k in meine.drain(soll.min(meine.len())..) {
+            faecher[k] = None;
+        }
+        for (i, &k) in (0..n as usize).zip(meine.iter().flat_map(|k| std::iter::repeat_n(k, je))) {
+            let (ort, blick) = regale[k / 2];
+            let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+            let q = im_fach(w, i % je, i);
+            let rand = Vector3::new(0., 0., if k % 2 == 0 { 0.4 } else { -0.38 });
+            aus.push((w, Transform3D::new(dreh * q.basis, Vector3::new(ort[0], ort[1], ort[2]) + dreh * (q.origin + rand))));
+        }
+    }
+    aus
+}
+/// Something small and always the same for the i-th thing, from -0.5 to 0.5.
+pub(super) fn los(i: usize) -> f32 {
+    (i * 37 % 11) as f32 / 11. - 0.5
+}
+pub(super) fn fachhoehe(w: Ware) -> usize {
+    match w {
+        Ware::Stein => 6,
+        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch | Ware::Glas => 3,
+        _ => 4,
+    }
+}
+/// The i-th thing on a piece of shelf 1.5 m long and half as deep.
+pub(super) fn im_fach(w: Ware, i: usize, nr: usize) -> Transform3D {
+    let (x, y, z) = match w {
+        // Shapes made for the hand: their middle is not where they are held.
+        Ware::Brennholz => ([-0.53, 0.18][i % 2], [0.12, 0.35][i / 2], 0.05),
+        Ware::Bretter => (-0.18, [0.1, 0.1, 0.3, 0.3][i], [0.13, -0.09, 0.11, -0.1][i]),
+        Ware::Stein => ([-0.48, 0., 0.48][i % 3], (i / 3) as f32 * 0.24, 0.),
+        _ => {
+            let je = fachhoehe(w) as f32;
+            ((i as f32 - (je - 1.) / 2.) * 1.45 / je, 0., 0.05 * los(nr + 3))
+        }
+    };
+    let schief = match w {
+        Ware::Brennholz | Ware::Bretter | Ware::Stein => 0.06 * los(nr),
+        _ => nr as f32 * 2.4,
+    };
+    let dreh = Basis::from_axis_angle(Vector3::UP, schief);
+    let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
+    Transform3D::new(dreh, Vector3::new(x, y, z) - griff)
+}
+pub(super) fn passt(platz: &str, w: Ware) -> bool {
+    match w {
+        Ware::Bretter => platz == "bretter" || platz == "brett",
+        Ware::Brennholz => matches!(platz, "brennholz" | "holz" | "stapel"),
+        Ware::Fisch => matches!(platz, "fisch" | "korb"),
+        _ => platz == w.name().to_lowercase(),
+    }
+}
+pub(super) fn haufenhoehe(w: Ware) -> usize {
+    match w {
+        Ware::Stamm => 6,
+        Ware::Brennholz | Ware::Bretter | Ware::Stein => 6,
+        _ => 4,
+    }
+}
+/// Where the i-th load of a pile lies: trunks as a pyramid, the rest in layers.
+pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
+    let schief = match w {
+        // Round things stand as they were put down.
+        Ware::Korn | Ware::Mehl | Ware::Brot | Ware::Kohl | Ware::Kohle | Ware::Salz | Ware::Salzfisch | Ware::Bier | Ware::Fisch => i as f32 * 2.4 + w as i32 as f32,
+        Ware::Stamm | Ware::Bretter | Ware::Brennholz => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12,
+        _ => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.16 + (i % 2) as f32 * std::f32::consts::PI,
+    };
+    let (x, y, z) = match w {
+        Ware::Stamm => {
+            let (r, k) = if i < 3 {
+                (0, i)
+            } else if i < 5 {
+                (1, i - 3)
+            } else {
+                (2, 0)
+            };
+            // Modelled for the shoulder: along z and held behind its middle. In a pile it lies across, like the boards.
+            (-0.29, 0.26 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
+        }
+        Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
+        Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
+        _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
+    };
+    let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });
+    // The fish basket hangs by its handle, not by its middle.
+    let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
+    Transform3D::new(dreh, Vector3::new(x, y, z) - griff)
+}
