@@ -1,0 +1,197 @@
+//! What an answer does: whose heart it warms, who sulks and for how long; and how long somebody still waits for it.
+//! Faces, signs and numbers; the words stand under the mouse.
+use super::*;
+use regeln::vorfall::{Sache, Vorfall};
+use regeln::wirkt::{Nachhall, Wen, laune, tage};
+use regeln::wunsch::{Bitte, Stand};
+
+/// Which bubble a story gets: the red one only if something is lost while nobody looks, else a quiet question.
+pub fn blase(s: Sache) -> &'static str {
+    if matches!(s, Sache::Verlaufen | Sache::Raschelt) { "anliegen" } else { "frage" }
+}
+/// Hours, and from a day on half days: nobody counts to fifty-nine.
+pub fn dauerwort(h: f32) -> String {
+    if h < 24. {
+        return format!("{} h", h as i32);
+    }
+    let halbe = (h / 12.) as i32;
+    match (halbe / 2, halbe % 2 == 1) {
+        (1, false) => "1 Tag".into(),
+        (n, false) => format!("{n} Tage"),
+        (n, _) => format!("{n}½ Tage"),
+    }
+}
+fn mit_zeichen(n: i32) -> String {
+    if n < 0 { format!("−{}", -n) } else { format!("+{n}") }
+}
+fn herz(gut: Option<bool>) -> Option<Gd<Texture2D>> {
+    bild("grund", if gut == Some(false) { "groll" } else { "dank" })
+}
+/// Everything a slip about one of them shows, taken down before somebody looks.
+struct Nachklang {
+    koepfe: Vec<Option<Gd<Texture2D>>>,
+    name: String,
+    /// How they stand to us now, and how after the best and the worst end.
+    jetzt: i32,
+    danach: Vec<(i32, u32)>,
+}
+impl Nachklang {
+    fn neu(welt: &Welt, n: &Nachhall) -> Self {
+        let familie = |h: u32| welt.leute.iter().filter(move |m| m.haushalt == h && m.tot.is_none());
+        let eine = |h: u32| welt.haushalt(h).map_or((String::new(), 0.), |h| (h.name.clone(), h.dank));
+        let (koepfe, name, dank) = match &n.wer {
+            Wen::Mensch(id) => {
+                let h = welt.wer(*id).map_or(0, |m| m.haushalt);
+                // The one it is about in front, the family behind.
+                let mut v: Vec<_> = familie(h).collect();
+                v.sort_by_key(|m| (m.id != *id, m.id));
+                let (name, dank) = eine(h);
+                (v.into_iter().take(5).map(gesicht).collect(), name, dank)
+            }
+            Wen::Familien(f) => {
+                let v = f.iter().filter_map(|&h| familie(h).next()).map(gesicht).collect();
+                (v, if let [h] = f[..] { eine(h).0 } else { f.iter().map(|&h| eine(h).0).collect::<Vec<_>>().join(", ") }, 0.)
+            }
+            Wen::Helfer => (vec![bild("lage", "keinehand")], "Wer mit anpackt".into(), 0.),
+            Wen::Dorf => (vec![bild("knopf", "leute")], "Das ganze Dorf".into(), 0.),
+        };
+        let mut danach: Vec<_> = n.wie.iter().rev().map(|w| (dank + w).clamp(-1., 1.)).map(|d| (laune(d), tage(d))).collect();
+        danach.dedup();
+        Self { koepfe, name, jetzt: laune(dank), danach }
+    }
+}
+impl Werk {
+    fn launenzahl(&self, z: &mut Gd<HBoxContainer>, n: i32) {
+        if n != 0 {
+            z.add_child(&self.bild(herz(Some(n > 0)), 30., ""));
+        }
+        let mut l = self.text(&if n == 0 { "0".into() } else { mit_zeichen(n) }, 20, false);
+        l.add_theme_color_override(
+            "font_color",
+            if n > 0 {
+                GUT
+            } else if n < 0 {
+                SCHLECHT
+            } else {
+                TINTE
+            },
+        );
+        z.add_child(&l);
+    }
+    fn nachklang(&self, n: &Nachklang) -> Gd<Control> {
+        let mut s = self.stapel(6);
+        let mut z = self.zeile(6);
+        for k in &n.koepfe {
+            z.add_child(&self.bild(k.clone(), 40., ""));
+        }
+        s.add_child(&z);
+        s.add_child(&self.titel(&n.name, 19, false));
+        for (i, &(danach, tage)) in n.danach.iter().enumerate() {
+            let mut z = self.zeile(7);
+            if i > 0 {
+                z.add_child(&self.text("oder", 17, false));
+            }
+            if n.jetzt != 0 {
+                self.launenzahl(&mut z, n.jetzt);
+                z.add_child(&self.text("→", 20, false));
+            }
+            self.launenzahl(&mut z, danach);
+            if tage > 0 {
+                z.add_child(&self.bild(bild("zeit", "sonnenuhr"), 28., ""));
+                z.add_child(&self.text(&if tage == 1 { "1 Tag".into() } else { format!("{tage} Tage") }, 18, false));
+            }
+            s.add_child(&z);
+        }
+        s.upcast()
+    }
+    /// A face with a heart or a cloud on it, for everybody an answer is about: always the same ones in the same order.
+    pub(super) fn nachhall(&self, welt: &Welt, v: &Vorfall, k: u8, z: &mut Gd<HBoxContainer>) {
+        for n in welt.nachhall(v, k) {
+            let klang = Nachklang::neu(welt, &n);
+            let mut p = self.bild(klang.koepfe.first().cloned().flatten(), 40., "");
+            let mut h = self.bild(herz(n.gut()), 24., "");
+            h.set_size(Vector2::new(24., 24.));
+            h.set_position(Vector2::new(20., 19.));
+            p.add_child(&h);
+            if n.gut().is_none() || n.wie[0] != n.wie[1] {
+                let mut l = self.titel("?", 17, true);
+                l.set_position(Vector2::new(28., -5.));
+                p.add_child(&l);
+            }
+            let w = self.clone();
+            // The same family beside another answer is another slip.
+            let name = format!("{} {k}", klang.name);
+            p.zettel(&name, Rc::new(move || w.nachklang(&klang)));
+            p.set_mouse_filter(MouseFilter::PASS);
+            z.add_child(&p);
+        }
+    }
+    /// How long the answer has time, or the word: two different clocks with two different signs.
+    pub(super) fn frist(&self, welt: &Welt, x: &Bitte) -> Gd<HBoxContainer> {
+        let offen = x.stand == Stand::Offen;
+        let (rest, ganz) = fristen(welt, x);
+        let mut z = self.zeile(5);
+        z.add_child(&self.bild(if offen { bild("knopf", "frage") } else { bild("grund", "wort") }, 30., ""));
+        let knapp = rest < ganz * 0.2;
+        z.add_child(&self.balken(rest / ganz, 46., 11., if knapp { KNAPP } else { WEISS }));
+        let mut l = self.text(&dauerwort(rest), 17, false);
+        if knapp {
+            l.add_theme_color_override("font_color", SCHLECHT);
+        }
+        z.add_child(&l);
+        stumm(&z.clone().upcast());
+        let w = self.clone();
+        let lohn = x.lohn;
+        let name = if offen { "Bis dahin wartet die Antwort" } else { "Bis dahin gilt dein Wort" };
+        z.zettel(name, Rc::new(move || w.fristzettel(offen, lohn).upcast()));
+        z.set_mouse_filter(MouseFilter::PASS);
+        z
+    }
+    /// What comes of keeping it, of breaking it and of saying nothing.
+    fn fristzettel(&self, offen: bool, lohn: i32) -> Gd<VBoxContainer> {
+        use regeln::welt::Grund;
+        let punkte = |g: Grund, n: f32| (g.wiegt(n) * 50.).round() as i32;
+        let mut s = self.stapel(6);
+        s.add_child(&self.titel(if offen { "Ja oder Nein?" } else { "Dein Wort gilt" }, 19, false));
+        let mut zeile = |links: (&str, &str), wort: &str, sinn: (&str, i32), tage: u32, taler: i32| {
+            let mut z = self.zeile(7);
+            z.add_child(&self.bild(bild(links.0, links.1), 28., ""));
+            let mut l = self.text(wort, 17, false);
+            l.set_custom_minimum_size(Vector2::new(104. * SCHRIFT.get(), 0.));
+            z.add_child(&l);
+            z.add_child(&self.bild(bild("grund", sinn.0), 28., ""));
+            let mut l = self.text(&mit_zeichen(sinn.1), 18, false);
+            l.add_theme_color_override("font_color", if sinn.1 > 0 { GUT } else { SCHLECHT });
+            z.add_child(&l);
+            z.add_child(&self.bild(bild("zeit", "sonnenuhr"), 26., ""));
+            z.add_child(&self.text(&format!("{tage} Tage"), 17, false));
+            if taler > 0 {
+                z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+                z.add_child(&self.text(&format!("+{taler}"), 17, false));
+            }
+            s.add_child(&z);
+        };
+        if offen {
+            zeile(("knopf", "nein"), "Nein", ("wortbruch", punkte(Grund::Abgewiesen, 1.)), regeln::wunsch::nachtragend(Grund::Abgewiesen), 0);
+            zeile(("lage", "wartet"), "Keine Antwort", ("wortbruch", punkte(Grund::Abgewiesen, 1.)), regeln::wunsch::nachtragend(Grund::Abgewiesen), 0);
+        }
+        zeile(("knopf", "ja"), if offen { "Ja, gehalten" } else { "Gehalten" }, ("wort", punkte(Grund::Wort, 1.)), regeln::wunsch::nachtragend(Grund::Wort), lohn);
+        zeile(("grund", "wortbruch"), "Gebrochen", ("wortbruch", punkte(Grund::Wortbruch, -1.)), regeln::wunsch::nachtragend(Grund::Wortbruch), 0);
+        s
+    }
+}
+/// Hours that are left, and hours there were.
+pub(super) fn fristen(welt: &Welt, x: &Bitte) -> (f32, f32) {
+    let tag = regeln::TAG as f64;
+    let (bis, ganz) = if x.stand == Stand::Offen { (x.bis + 0.95 * tag, 0.95) } else { (x.bis, x.was.frist(welt.erlaubt(Art::Wohnhaus))) };
+    (((bis - welt.zeit) / tag * 24.).max(0.) as f32, (ganz * 24.) as f32)
+}
+#[test]
+fn neunundfuenfzig_stunden_sind_zwei_tage() {
+    assert_eq!([9.6, 23.9, 24., 36., 59., 60., 108.].map(dauerwort), ["9 h", "23 h", "1 Tag", "1½ Tage", "2 Tage", "2½ Tage", "4½ Tage"]);
+}
+#[test]
+fn rot_ruft_nur_was_eilt() {
+    assert_eq!(blase(Sache::Verlaufen), "anliegen");
+    assert!([Sache::Hahn, Sache::Fund, Sache::Wette, Sache::Nickerchen, Sache::Morgenplan, Sache::Klein(0)].iter().all(|&s| blase(s) == "frage"));
+}

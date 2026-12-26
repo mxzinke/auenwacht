@@ -198,6 +198,10 @@ struct Spiel {
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
+    /// How fast it went before the steward pushed the clock.
+    vor_der_nacht: Option<f32>,
+    /// The evening on which he last spoke of the night.
+    nachtwort: Option<u32>,
     /// The house that waits for the second click of the axe, and since when.
     frage: Option<(u32, f32)>,
     /// The house the axe pointed at last, and when: a double click is one click.
@@ -312,6 +316,10 @@ pub(crate) fn staende_stempel() -> u64 {
 }
 /// Turns the door of a new house towards the nearest trodden path, else to the castle.
 fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
+    zur_strasse(welt, ort).0
+}
+/// Which way the nearest road lies and how far, up to fifteen metres.
+fn zur_strasse(welt: &Welt, ort: Ort) -> (f32, f32) {
     let mut gut = (0., f32::MAX);
     for k in 0..24 {
         let w = k as f32 * std::f32::consts::TAU / 24.;
@@ -324,10 +332,10 @@ fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
         }
     }
     if gut.1 < 90. {
-        return gut.0;
+        return gut;
     }
     let z = welt.bauten.get(1).map_or([0.; 2], |b| b.ort);
-    (z[0] - ort[0]).atan2(z[1] - ort[1])
+    ((z[0] - ort[0]).atan2(z[1] - ort[1]), f32::MAX)
 }
 /// The best place for a house near a point: a free slot of a house it leans on,
 /// else turned and shifted a little until it fits.
@@ -362,6 +370,44 @@ fn frei_im_bild(t: &Teile, welt: &Welt, o: Ort) -> bool {
 /// The first hut of its kind gets shown where it would do well: near the castle, in reach of wood, water or rock, and without a tree to fell first.
 /// Another one too, if what is wanted next finds no place beside the old one.
 fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
+    gute_plaetze(welt, a, false)
+}
+/// Three places where this house stands well: by the road, without a tree to fell, and not in the way of a workshop that wants to lean on its neighbour.
+fn passend(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
+    // A second hut needs wood, water or rock as much as the first.
+    if matches!(a, Art::Forsthuette | Art::Uferhaus | Art::Berghuette) {
+        return gute_plaetze(welt, a, true);
+    }
+    let kreis = |m: Ort, n: usize| (0..n).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.3)).map(move |(w, l)| [m[0] + l * w.sin(), m[1] + l * w.cos()]);
+    let orte: Vec<Ort> = kreis(welt.bauten[0].tuer(), 3000).chain(welt.land.gebiete.iter().filter(|g| g.eigen).flat_map(|g| kreis(g.mitte, 900))).collect();
+    let anbau: Vec<Ort> = Art::ALLE.into_iter().filter(|x| x.anbau() && !matches!(x, Art::Acker | Art::Weide)).flat_map(|x| welt.anbauplaetze(x)).map(|x| x.0).collect();
+    let [breit, tief] = a.plan().mass;
+    let halb = breit.max(tief) / 2.;
+    let mut gut: Vec<(Ort, f32)> = vec![];
+    for streng in [2, 1, 0] {
+        for &p in &orte {
+            if gut.iter().any(|g| abstand(g.0, p) < 9. + halb) {
+                continue;
+            }
+            if streng > 0 && (anbau.iter().any(|&x| abstand(x, p) < 2.5 + halb) || welt.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 1.6 + halb)) {
+                continue;
+            }
+            let (d, weit) = zur_strasse(welt, p);
+            if (streng < 2 || weit < 6. + halb) && welt.pruefe(a, p, d).is_ok() {
+                gut.push((p, d));
+                if gut.len() == 3 {
+                    return gut;
+                }
+            }
+        }
+        if !gut.is_empty() {
+            break;
+        }
+    }
+    gut
+}
+/// `immer`: also where nothing asks for another one.
+fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
     // A store belongs beside whoever drowns in goods.
     if let (Art::Lager, Some(b)) = (a, rat::ueberlauf(welt)) {
         let mut gut: Vec<(Ort, f32)> = vec![];
@@ -396,9 +442,13 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         _ => vec![folgt],
     };
     if da(a) {
+        let ganz = alle.clone();
         alle.retain(|&x| !da(x) && welt.erlaubt(x) && welt.anbauplaetze(x).is_empty());
         if alle.is_empty() {
-            return vec![];
+            if !immer {
+                return vec![];
+            }
+            alle = ganz;
         }
     }
     let mut versuche = 0;
@@ -520,6 +570,8 @@ impl INode3D for Spiel {
             filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
+            vor_der_nacht: None,
+            nachtwort: None,
             frage: None,
             axt: (0, -9.),
             geladen: None,
@@ -1163,6 +1215,7 @@ impl Spiel {
         self.buehne();
         self.blatt = None;
         self.tempo = 1.;
+        (self.vor_der_nacht, self.nachtwort) = (None, None);
         if let Some(t) = &mut self.teile {
             t.kamera.fliege_ein();
         }
@@ -1187,6 +1240,11 @@ impl Spiel {
     }
     /// What cannot wait he says once by himself, not only when asked.
     fn mahnen(&mut self, t: &mut Teile, dt: f32) {
+        // The cock crows: as fast as before.
+        if self.vor_der_nacht.is_some() && self.welt.arbeitszeit() {
+            self.tempo = if self.tempo == 2. { self.vor_der_nacht.unwrap() } else { self.tempo };
+            self.vor_der_nacht = None;
+        }
         self.mahnuhr -= dt;
         if self.mahnuhr > 0. || !self.vogt || self.blatt.is_some() || self.bilder.is_some() {
             return;
@@ -1196,6 +1254,14 @@ impl Spiel {
         // For robbers he interrupts himself, for nothing else.
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
+        }
+        // One evening, one word about the night. The clock he only offers to whoever waits.
+        let abend = self.welt.tag() + (self.welt.stunde() > 12.) as u32;
+        let wartet = r.art.is_some() || matches!(r.tu, Wunsch::Nachttempo) && self.tempo < 2.;
+        if !r.eilt && rat::nachts(&self.welt) && wartet && self.nachtwort != Some(abend) && self.welt.vorfall_offen().is_none() {
+            self.nachtwort = Some(abend);
+            t.tafel.faden.clone_from(&r.text);
+            t.tafel.vogt_sagt = Some((r.text.clone(), 30.));
         }
         let anlass = if r.eilt { r.warum.1.clone() } else { String::new() };
         if r.eilt && anlass != self.gemahnt {
@@ -1528,7 +1594,14 @@ impl Spiel {
                     self.modus = Modus::Schau;
                     laut = "leaf";
                 }
-                Wunsch::Tempo(v) => self.tempo = v,
+                Wunsch::Tempo(v) => (self.tempo, self.vor_der_nacht) = (v, None),
+                Wunsch::Nachttempo => {
+                    self.vor_der_nacht = Some(self.tempo).filter(|v| (1. ..2.).contains(v)).or(Some(1.));
+                    self.tempo = 2.;
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.vogt_sagt = None;
+                    }
+                }
                 Wunsch::Luecke => {
                     if let (Some(o), Some(t)) = (self.welt.luecke(), &mut self.teile) {
                         t.kamera.springe(o[0], o[1]);
@@ -2840,7 +2913,7 @@ impl Spiel {
         if self.plaetze_fuer.0 != art {
             (self.plaetze_fuer, self.plaetze) = ((art, 0), vec![]);
         }
-        if let Some((neu, stand)) = art.and_then(|a| platzsuche::frisch(welt, if a.anbau() && a != Art::Acker { Frage::An(a) } else { Frage::Gut(a) })).filter(|x| x.1 != self.plaetze_fuer.1) {
+        if let Some((neu, stand)) = art.and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
             self.plaetze_fuer.1 = stand;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
@@ -3129,7 +3202,7 @@ impl Spiel {
             } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
                 ("knopf", "wunsch", 42.)
             } else if let Some(v) = self.welt.vorfall_offen().filter(|v| v.mensch == m.id) {
-                ("knopf", if matches!(v.was, regeln::vorfall::Sache::Verlaufen | regeln::vorfall::Sache::Nachtsuche) { "suche" } else { "anliegen" }, 44.)
+                ("knopf", tafel::antwort::blase(v.was), 44.)
             } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
                 ("knopf", "klatsch", 40.)
             } else if self.welt.trotzt(m.id) {

@@ -181,44 +181,6 @@ pub fn meister(a: Art) -> &'static str {
         _ => "Ich hätte da eine Idee. Sie ist groß und aus Stein.",
     }
 }
-/// What somebody at the gate wants, in three words behind their name.
-pub fn will(a: Art) -> &'static str {
-    use Art::*;
-    match a {
-        Forsthuette => "in den Wald",
-        Holzfaeller => "Bäume fällen",
-        Saege => "sägen",
-        Uferhaus => "ans Wasser",
-        Fischer => "angeln",
-        Wohnhaus => "ein Haus",
-        Berghuette => "an den Berg",
-        Steinbruch => "Steine klopfen",
-        Lager => "ein Lager",
-        Weg => "trockene Schuhe",
-        Bauernhof => "einen Hof",
-        Acker => "säen",
-        Muehle => "mahlen",
-        Handwerkerhaus => "eine Werkstatt",
-        Backstube => "backen",
-        Schmiede => "schmieden",
-        Foerster => "Bäume pflanzen",
-        Marktplatz => "einen Markt",
-        Karrenschuppen => "einen Karren",
-        Taverne => "ausschenken",
-        Braukeller => "brauen",
-        Vorposten => "nach drüben",
-        Wachturm => "Wache stehen",
-        Mauer => "Pfähle ums Dorf",
-        Tor => "ein Tor",
-        Salzerei => "Fisch einsalzen",
-        Keller => "einen Keller",
-        Weide => "Schafe",
-        Ochsenstall => "einen Ochsen",
-        Gaestekammer => "Betten für Gäste",
-        Stollen => "in den Berg",
-        _ => "etwas bauen",
-    }
-}
 /// What this trade needs before it: the first missing piece of its chain.
 pub fn grundlage(welt: &Welt, a: Art) -> Art {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
@@ -378,6 +340,17 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
                 "{n}: Ich hab den Träger angefeuert. Er hat gesagt, ich soll lieber anfassen. Frech.",
             ],
         )
+    } else if fehlt.is_some() && welt.gezaehlt(w)[0] < k as u32 {
+        // Some of it is there, but not enough: nobody says the store is full then.
+        reihum(
+            6,
+            tag,
+            &[
+                "{n}: Noch {m}, und es liegen nur {d} da. Ich hab von hinten gezählt, es wurden nicht mehr.",
+                "{n}: {d} da, {m} gebraucht. Den Rest muss erst wer machen.",
+                "{n}: Es fehlen {m}. {d} haben wir. Ich hab den Bauplan umgedreht, da steht dasselbe.",
+            ],
+        )
     } else if fehlt.is_some() && !welt.dorf().any(|m| m.tauglich() && m.arbeit.is_none()) {
         reihum(
             3,
@@ -411,7 +384,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             ],
         )
     };
-    Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)))
+    Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)).replace("{d}", &welt.gezaehlt(w)[0].to_string()))
 }
 /// The next version whenever there is something new to say, so that nothing comes twice before all had their turn.
 fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
@@ -970,9 +943,9 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
         Was::Neu(a) => gut("bau", &hausbild(*a), format!("Neu: {}", a.name())),
-        Was::Vorfall(s, n) => gut("knopf", if matches!(s, Sache::Verlaufen | Sache::Nachtsuche) { "suche" } else { "anliegen" }, anlass(*s, m.nr, n)),
+        Was::Vorfall(s, n) => gut("knopf", crate::tafel::antwort::blase(*s), anlass(*s, m.nr, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),
-        Was::Szene(nr, n) => gut("knopf", "suche", geschichten::szene(*nr, m.nr, n)),
+        Was::Szene(nr, n) => gut("knopf", "plausch", geschichten::szene(*nr, m.nr, n)),
         Was::Geschafft(s, n) => match s {
             Schwung::Holz => gut("ware", "stamm", format!("Vor dem Mittag schon {}", stueck(*n as u32, Ware::Stamm))),
             Schwung::Essen => gut("ware", "fisch", format!("Vor dem Mittag schon {n} Essen")),
@@ -1105,7 +1078,8 @@ fn ausgang(s: Sache, nr: u8, n: &str, k: i32) -> Option<(&'static str, String, S
         (Sache::Nachtwache, 0..=2) => zeile("knopf", "wache", t, false),
         (Sache::Verlaufen | Sache::Wette | Sache::Schlafwandler | Sache::Nachtsuche | Sache::Nachbar, 0) => zeile("grund", "wortbruch", t, true),
         (Sache::Raschelt, ..0) => zeile("grund", "wortbruch", t, true),
-        _ => zeile("grund", "wort", t, false),
+        // It is told, and that was that.
+        _ => zeile("knopf", "plausch", t, false),
     }
 }
 /// Who has the story and who else is in it, as the words want it.

@@ -510,6 +510,8 @@ impl Welt {
             let klein = self.zufall.zahl() < 0.5;
             let rang = |s: &Sache| match s {
                 Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() => 0,
+                // The first evenings ask what comes tomorrow: else there is nothing to decide until the sun is up.
+                Sache::Morgenplan if self.tag() < 3 => 0,
                 // Rather something new than the goat again.
                 Sache::Klein(_) if self.akte(s.nummer()).is_some() => 3,
                 Sache::Klein(_) => 1 + !klein as u32,
@@ -917,7 +919,7 @@ impl Welt {
             .unwrap_or([ort[0] + 1., ort[1]])
     }
     /// A helper has reached the one it is about.
-    pub(crate) fn tat(&mut self, id: u32) {
+    pub(crate) fn tat(&mut self, id: u32, m: Option<&Mensch>) {
         let Some(v) = self.vorfall.clone().filter(|v| v.id == id) else { return };
         match v.was {
             Sache::Verlaufen => self.kind_heim(true),
@@ -942,7 +944,7 @@ impl Welt {
                 let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Requisit(v.id, 0, Akt::Folgt)) };
                 self.rufe(v.mensch, vec![erst]);
             }
-            _ => self.nachtleben_tat(&v),
+            _ => self.nachtleben_tat(&v, m),
         }
     }
     fn kind_heim(&mut self, gut: bool) {

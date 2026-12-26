@@ -95,6 +95,8 @@ pub enum Wunsch {
     Buch(crate::hausbuchtexte::Seite),
     BuchZurueck,
     Tempo(f32),
+    /// Twice as fast until the morning, then as before.
+    Nachttempo,
     Hin(Ort),
     /// There as well, but the panel stays.
     Zeig(Ort),
@@ -351,6 +353,8 @@ mod wehrtafel;
 mod hausbuch;
 #[path = "warum.rs"]
 mod warum;
+#[path = "antwort.rs"]
+pub mod antwort;
 /// Small builders for the pieces of a panel.
 #[derive(Clone)]
 pub struct Werk {
@@ -1079,6 +1083,8 @@ pub struct Tafel {
     /// Of the side panel and the sheet: what lies open, how far it was read, for how many pictures to go back there.
     lesestand: [(u64, i32, u8); 2],
     /// The build bar shows its second row.
+    /// For so many pictures nothing has been under a mouse that rests on the side panel.
+    verdutzt: u8,
     gruppe_offen: bool,
 }
 impl Tafel {
@@ -1227,6 +1233,7 @@ impl Tafel {
             nachzug: None,
             lesestand: [(0, 0, 0); 2],
             gruppe_offen: false,
+            verdutzt: 0,
         };
         tafel.boegen_neu();
         tafel
@@ -1240,8 +1247,19 @@ impl Tafel {
     }
     /// The slip beside whatever the mouse rests on.
     fn hinweisen(&mut self, dt: f32) {
-        let unter = self.wurzel.get_viewport().and_then(|v| v.gui_get_hovered_control()).and_then(zettel::unter);
-        let Some((k, wort)) = unter else {
+        let sicht = self.wurzel.get_viewport();
+        let hier = sicht.as_ref().and_then(|v| v.gui_get_hovered_control());
+        // The panel was written anew under a mouse that rests: Godot only notices when it is told, and the slip waits for that.
+        if hier.is_none() && self.seite.knoten.is_visible() && self.seite.knoten.get_global_rect().contains_point(self.maus) {
+            self.verdutzt += 1;
+            if self.verdutzt < 4 {
+                sicht.unwrap().call_deferred("update_mouse_cursor_state", &[]);
+                return;
+            }
+        } else {
+            self.verdutzt = 0;
+        }
+        let Some((k, wort)) = hier.and_then(zettel::unter) else {
             self.hinweis_weg();
             self.hinweis.0.clear();
             return;
@@ -1510,7 +1528,10 @@ impl Tafel {
         }
         // Larger letters make the plate above taller too.
         if let Some(r) = &mut self.rolle {
-            strecke(r, bild.y - 336. - reihe - 160. * (SCHRIFT.get() - 1.), false);
+            // From the bar at the bottom up to the plate of the village, whatever hangs around the list.
+            let schild = self.rang.knoten.get_position().y + self.rang.knoten.get_combined_minimum_size().y + LUFT;
+            let rest = self.seite.knoten.get_combined_minimum_size().y - r.0.get_combined_minimum_size().y;
+            strecke(r, bild.y - 112. - reihe - schild - rest, false);
         }
         // The sheets that lie ready too, so that they fit the moment they are asked for.
         let frei = blattraum(bild, y);
@@ -3017,7 +3038,9 @@ impl Werk {
         if b.art.lager() {
             let (n, platz) = (b.lager.summe(), b.raum());
             let mut z = self.zeile(8);
-            z.add_child(&self.messer(n as f32 / platz as f32, 140., 13., if n + 8 > platz { Color::from_rgb(1.6, 0.6, 0.45) } else { Color::from_rgb(1.1, 0.95, 0.6) }, "So voll ist es. Ein weiteres Lager oder ein Keller schafft Platz."));
+            // Without the shelf nobody knows what is counted here.
+            z.add_child(&self.bild(bild("grund", "vollesregal"), 34., "Der Vorrat hier drin"));
+            z.add_child(&self.messer(n as f32 / platz as f32, 104., 13., if n + 8 > platz { Color::from_rgb(1.6, 0.6, 0.45) } else { Color::from_rgb(1.1, 0.95, 0.6) }, "So voll ist es. Ein weiteres Lager oder ein Keller schafft Platz."));
             z.add_child(&self.zahl(&format!("{n}/{platz}"), 17, false, "So viel liegt hier, so viel passt hinein"));
             r.add_child(&z);
         }
@@ -3321,10 +3344,7 @@ impl Werk {
         satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
         z.add_child(&satz);
         v.add_child(&z);
-        // An answer has time until the next evening, a word until its day.
         let offen = x.stand == Stand::Offen;
-        let bis = if offen { x.bis + 0.95 * regeln::TAG as f64 } else { x.bis };
-        let rest = ((bis - welt.zeit) / (regeln::TAG as f64) * 24.).max(0.) as i32;
         let mut z = self.zeile(8);
         let (ordner, name) = anliegen(x.was);
         z.add_child(&self.bild(bild(ordner, &name), 42., texte::bitte(x.was)));
@@ -3333,8 +3353,7 @@ impl Werk {
         if soll > 1 {
             z.add_child(&self.zahl(&if offen { format!("{soll}×") } else { format!("{da}/{soll}") }, 18, false, texte::bitte(x.was)));
         }
-        z.add_child(&self.bild(if offen { bild("lage", "wartet") } else { bild("grund", "wort") }, 24., if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
-        z.add_child(&self.zahl(&format!("{rest} h"), 17, false, if offen { "So lange wartet die Antwort" } else { "So lange gilt dein Wort" }));
+        z.add_child(&self.frist(welt, x));
         if x.lohn > 0 {
             z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel legt die Familie zusammen, wenn du Wort hältst"));
             z.add_child(&self.zahl(&format!("+{}", x.lohn), 17, false, "So viel legt die Familie zusammen, wenn du Wort hältst"));
@@ -3344,7 +3363,6 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "ja"), 46., false, "Versprochen! Wer sein Wort bricht, hat morgen jemanden vor der Burg, der schimpft statt arbeitet.", Wunsch::Tu(Befehl::Versprich(x.id))));
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
         } else {
-            z.add_child(&self.bild(bild("grund", "wort"), 38., "Dein Wort gilt"));
             if let Some(r) = rat::fuer_anliegen(welt, x.was, x.haushalt) {
                 z.add_child(&self.hilfe(&r, 46.));
             }
@@ -3598,16 +3616,18 @@ impl Werk {
             let mut b = self.wortknopf(&wort, 186., Wunsch::Tu(Befehl::Entscheide(k)));
             b.set_disabled(!welt.wahl_moeglich(k));
             z.add_child(&b);
+            // Who begins earlier tomorrow, and at what.
+            if v.was == Sache::Morgenplan {
+                let was = format!("Fangen morgen früh über eine Stunde eher an: {}", ["alle im Wald", "alle, die Essen holen", "alle auf dem Bau"][k as usize % 3]);
+                for (o, n) in [("zeit", "sonnenuhr"), [("ware", "stamm"), ("ware", "fisch"), ("knopf", "bauen")][k as usize % 3]] {
+                    z.add_child(&self.bild(bild(o, n), 32., &was));
+                }
+            }
             // What it costs and brings, as far as anybody can know.
             for (zug, sicher) in welt.zuege(v, k) {
-                use regeln::dank::Zug;
                 let (bild, n, satz) = match zug {
-                    Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
-                    Zug::Ware(w, n) => (ware(w), n, w.name()),
-                    Zug::Herz(gut) => {
-                        z.add_child(&self.bild(bild("grund", if gut { "dank" } else { "groll" }), 28., if gut { "Das merkt man sich gern" } else { "Das nimmt dir jemand übel" }));
-                        continue;
-                    }
+                    regeln::dank::Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
+                    regeln::dank::Zug::Ware(w, n) => (ware(w), n, w.name()),
                 };
                 z.add_child(&self.bild(bild, 28., satz));
                 let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
@@ -3615,6 +3635,8 @@ impl Werk {
                 l.add_theme_color_override("font_color", if n > 0 { GUT } else { SCHLECHT });
                 z.add_child(&l);
             }
+            z.add_child(&self.luft());
+            self.nachhall(welt, v, k, &mut z);
             t.add_child(&z);
         }
         r.add_child(&t);

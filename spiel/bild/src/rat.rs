@@ -623,7 +623,31 @@ pub fn rat(welt: &Welt) -> Rat {
         let (was, tu) = if frei { (("knopf", "karte".into()), Wunsch::Blatt(Some(Blatt::Karte))) } else { (("knopf", "abriss".into()), Wunsch::Modus(Modus::Abriss)) };
         return Rat { text: texte::haus(&text, a), warum: hausbild(a), was, art: None, tu, eilt: r.eilt };
     }
-    r
+    if nachts(welt) && !r.eilt { am_abend(welt, r) } else { r }
+}
+/// The first nights are new to everybody. Later one knows what a night is.
+const NAECHTE: u32 = 5;
+pub fn nachts(welt: &Welt) -> bool {
+    welt.tag() < NAECHTE && !welt.arbeitszeit() && !(6. ..18.).contains(&welt.stunde())
+}
+/// Nobody builds in the dark, but one can choose a place, and else let the night run.
+fn am_abend(welt: &Welt, r: Rat) -> Rat {
+    if r.art.is_some() {
+        let text = heute(welt, &["Nachts baut keiner. Aber zeigen kannst du es ihnen schon. ", "Such im Dunkeln den Platz aus. Morgen früh tun wir dann, als wär es unsere Idee gewesen. ", "Stell es jetzt hin. Dann wachen sie auf und haben Arbeit. Ich freu mich auf die Gesichter. "]);
+        return Rat { text: dazu(&text, &r), ..r };
+    }
+    if !matches!(r.tu, Wunsch::Wahl(_) | Wunsch::Rat) {
+        return r;
+    }
+    let text = heute(
+        welt,
+        &[
+            "Alles schläft, nur wir zwei nicht. Soll ich die Uhr ein bisschen schubsen? Bis zum Hahn, dann lass ich los.",
+            "Ich kann die Nacht nicht wegzaubern. Aber ich kenn einen, der die Turmuhr dreht. Ich bin es.",
+            "Eine Nacht ist lang, wenn man nicht schnarcht. Ich dreh die Uhr schneller, und morgen weiß ich von nichts.",
+        ],
+    );
+    Rat { text, warum: ("lage", "feierabend".into()), was: ("knopf", "tempo2".into()), art: None, tu: Wunsch::Nachttempo, eilt: false }
 }
 thread_local! {
     /// What he has been saying, and since which day.
@@ -1237,6 +1261,43 @@ mod proben {
         w.befehl(Befehl::Bau { art: Art::Brunnenhaus, ort, dreh }).unwrap();
         w.taler = 500;
         assert!(vorhaben(&w).is_none(), "eins nach dem anderen");
+    }
+    /// The first nights: a place can be chosen, or the clock pushed. What cannot wait still comes first, and by day nobody speaks of it.
+    #[test]
+    fn die_erste_nacht_hat_etwas_zu_tun() {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(3);
+        let tag = rat(&w);
+        assert!(tag.art.is_some() && !nachts(&w));
+        w.zeit = 21. / 24. * regeln::TAG as f64;
+        let abend = rat(&w);
+        assert_eq!(abend.art, tag.art, "das Nächste bleibt das Nächste");
+        assert_ne!(abend.text, tag.text);
+        let a = tag.art.unwrap();
+        let (ort, dreh) = crate::platzsuche::leuchtet(&w, a).unwrap().0[0];
+        w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
+        assert!(matches!(rat(&w).tu, Wunsch::Nachttempo), "{}", rat(&w).text);
+    }
+    /// Two logs in the store are not three, whatever he would like to say.
+    #[test]
+    fn zu_wenig_im_lager_heisst_nicht_vorrat() {
+        let mut w = Welt::neu(3);
+        w.zeit = 10. / 24. * regeln::TAG as f64;
+        w.offen = regeln::wunsch::REIHE.len() - 1;
+        crate::platzsuche::sofort(true);
+        let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Wohnhaus).unwrap().0[0];
+        w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh }).unwrap();
+        let b = w.bauten.last().unwrap();
+        let (x, k) = b.posten().iter().map(|&(x, _)| (x, b.fehlt(x))).find(|x| x.1 > 1).unwrap();
+        for b in &mut w.bauten {
+            b.lager[x] = 0;
+        }
+        w.bauten[0].lager[x] = k - 1;
+        let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
+        assert!(t.contains(&(k - 1).to_string()) && !t.contains("Vorrat ist da") && !t.contains("Es liegt im Lager"), "{t}");
+        w.bauten[0].lager[x] = k;
+        let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
+        assert!(!t.contains("nur"), "{t}");
     }
     /// In this valley wood grows right up to the rock. A place for the hut is shown all the same, and a quarry fits beside it.
     #[test]
