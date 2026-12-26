@@ -9,7 +9,7 @@ fn t_kamera_ohne(teile: &mut Option<Teile>) {
     }
 }
 impl Spiel {
-    /// With a word: each piece whose shader is called so.
+    /// With a word: each piece whose shader is called so. What throws a shadow is counted once more, wherever it stands around the picture.
     pub(crate) fn ecken(&self, wort: &str) {
         let Some(k) = self.base().get_viewport().and_then(|v| v.get_camera_3d()) else { return };
         let (auge, rand) = (k.get_global_position(), k.get_frustum());
@@ -19,12 +19,13 @@ impl Spiel {
             let kasten = g.get_global_transform() * g.get_aabb();
             let weit = kasten.center().distance_to(auge);
             let (von, bis) = (g.get_visibility_range_begin(), g.get_visibility_range_end());
-            if !g.is_visible_in_tree() || g.get_cast_shadows_setting() == geometry_instance_3d::ShadowCastingSetting::SHADOWS_ONLY || weit < von || bis > 0. && weit > bis {
+            if !g.is_visible_in_tree() || weit < von || bis > 0. && weit > bis {
                 continue;
             }
-            if rand.iter_shared().any(|e| (0..8).all(|i| e.distance_to(kasten.get_corner(i)) > 0.)) {
-                continue;
-            }
+            use geometry_instance_3d::ShadowCastingSetting as Wurf;
+            let wurf = g.get_cast_shadows_setting();
+            let zu_sehen = wurf != Wurf::SHADOWS_ONLY && !rand.iter_shared().any(|e| (0..8).all(|i| e.distance_to(kasten.get_corner(i)) > 0.));
+            let wirft = wurf != Wurf::OFF && weit < 110.;
             let (netz, zahl) = if let Ok(m) = g.clone().try_cast::<MeshInstance3D>() {
                 (m.get_mesh(), 1)
             } else if let Some(m) = g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()) {
@@ -58,8 +59,10 @@ impl Spiel {
                         kasten.size.length()
                     )
                 };
-                let e = summe.entry(format!("{stoff:20} {}{name}", if von > 0. { "fern" } else { "" })).or_default();
-                *e = [e[0] + laenge as i64 / 3 * zahl as i64, e[1] + netz.surface_get_array_len(i) as i64 * zahl as i64, e[2] + 1];
+                for was in [Some("").filter(|_| zu_sehen), Some("Schatten ").filter(|_| wirft)].into_iter().flatten() {
+                    let e = summe.entry(format!("{was}{stoff:20} {}{name}", if von > 0. { "fern" } else { "" })).or_default();
+                    *e = [e[0] + laenge as i64 / 3 * zahl as i64, e[1] + netz.surface_get_array_len(i) as i64 * zahl as i64, e[2] + 1];
+                }
             }
         }
         let mut v: Vec<_> = summe.into_iter().collect();
@@ -129,7 +132,13 @@ impl Spiel {
             heil::stolpern(&l[1..l.len() - 1].join(" "), z(l.len() - 1) as u32);
             return true;
         }
-        // fort WORD: hides whatever is drawn with a shader of that name, zurueck shows it again. For measuring what it costs.
+        // einfarbig 1|0: every surface in one grey and without light, or as it was. Corners, steps and smoothing stay.
+        if l[0] == "einfarbig" {
+            let n = einfarbig::male(self.base().get_tree().get_root().unwrap().upcast(), z(1) > 0.);
+            godot_print!("SPUR einfarbig {}: {n}", z(1));
+            return true;
+        }
+        // fort [WORD]: hides whatever is drawn with a shader of that name or everything, zurueck shows it again. For measuring what it costs.
         if l[0] == "fort" || l[0] == "zurueck" {
             if let Some(s) = &mut self.stufen {
                 s.sag();
@@ -138,19 +147,8 @@ impl Spiel {
             let (mut n, mut reihe) = (0, vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()]);
             while let Some(k) = reihe.pop() {
                 reihe.extend(k.get_children().iter_shared());
-                let stoff = |m: Option<Gd<Material>>| {
-                    m.and_then(|m| m.try_cast::<ShaderMaterial>().ok()).and_then(|m| m.get_shader()).map(|s| s.get_path().to_string()).unwrap_or_default()
-                };
-                let netz = |m: Option<Gd<Mesh>>| m.map(|m| (0..m.get_surface_count()).any(|i| stoff(m.surface_get_material(i)).contains(&wort))).unwrap_or(false);
                 let Ok(mut g) = k.try_cast::<GeometryInstance3D>() else { continue };
-                let hat = stoff(g.get_material_override()).contains(&wort)
-                    || match g.clone().try_cast::<MeshInstance3D>() {
-                        Ok(m) => netz(m.get_mesh()) || (0..m.get_surface_override_material_count()).any(|i| stoff(m.get_surface_override_material(i)).contains(&wort)),
-                        _ => {
-                            g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh()))
-                                || g.clone().try_cast::<GpuParticles3D>().is_ok_and(|p| netz(p.get_draw_pass_mesh(0)))
-                        }
-                    };
+                let hat = einfarbig::stoffe(&g).iter().any(|m| einfarbig::farbe(m).map(|s| s.get_path().to_string()).unwrap_or_default().contains(&wort));
                 if hat {
                     n += 1;
                     let alt = (g.get_layer_mask(), g.get_cast_shadows_setting());
@@ -384,9 +382,13 @@ impl Spiel {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
                     self.messung_aus();
-                    if self.spur.is_some() {
-                        self.base().get_tree().quit();
-                        return true;
+                    // A trace goes on with what stands after `warte`, or it is over.
+                    if let Some(s) = &mut self.spur {
+                        if s.zeilen.is_empty() {
+                            self.base().get_tree().quit();
+                            return true;
+                        }
+                        s.warte = 0;
                     }
                     self.gemessen = t;
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
