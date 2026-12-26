@@ -55,9 +55,9 @@ Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. **Das Aufbaue
 
 Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kurzer Start. Beides wird später erledigt und bleibt Bedingung für die erste spielbare Version:
 
-- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms
+- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms. Stand 26.12.: auf dem Mac 23 Bilder, der Grafikchip braucht 43 ms; seitdem ist einiges billiger geworden, dort aber nicht neu gemessen ([Messung](messungen/2026-12-26-tempo.md))
 - [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 %
-- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden
+- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden. Stand 26.12. auf der P530: einen großen Stand aus dem laufenden Spiel laden 9 bis 12 s
 
 ## Etappe 1: Spielbarer Kern
 
@@ -81,7 +81,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 - [x] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall (Abnahme B, 25.12.: Wache wählen und Räuber rechts anklicken, Person wählen und Betrieb rechts anklicken setzt um, Rechtsklick schließt Tafeln)
 - [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
-- [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
+- [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen. Stand 26.12. auf der P530: Mitte 84 ms, 99 von 100 unter 182 ms, davon arbeitet der Prozessor 10 ms, der Rest wartet auf den Grafikchip
 - [x] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt (25.12.: acht Stellen angeklickt, Unpassendes erscheint nicht mehr)
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
