@@ -3154,7 +3154,7 @@ impl Spiel {
         let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt < 1. && !b.abriss);
         if !baut && !gefragt {
             self.frage = Some((id, self.uhr));
-            self.fragt("Die ganze Mauer? Mitsamt den Türmen? Dann klick noch mal. Ich schau so lang weg.".into());
+            self.fragt("Die ganze Mauer? Mitsamt den Türmen? Klickt noch mal. Ich schau so lang weg.".into());
             return "stone";
         }
         let _ = self.welt.befehl(Befehl::MauerWeg);

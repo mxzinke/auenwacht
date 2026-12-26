@@ -101,21 +101,21 @@ pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
         Forsthuette => {
-            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
+            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, Wald und ein Loch im Dach. Klickt unten auf die Forsthütte!"
         }
-        Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
+        Holzfaeller => "Die Hütte steht. Fehlt wer mit Axt. Klickt auf die Hütte, dann auf den Holzfäller.",
         Saege => "Bretter bräuchten wir, also eine Säge. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft, ein Uferhaus! Am Wasser gäbe es Fisch.",
         Fischer => "Am Uferhaus fehlt noch der Fischer. Vom Ufer aus lachen ihn die Fische aus, sagt er.",
-        Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
+        Wohnhaus => "Meine Base zieht her, mit Mann und Kindern. In meine Kammer kommen sie nicht. Baut ihnen ein Haus!",
         Berghuette => "Am Waldrand steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
-        Weg => "Wo sie laufen, stirbt das Gras. Klick auf so einen Pfad. Leuchtet er, klick noch mal, dann kommt Kies drauf.",
-        Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
+        Weg => "Wo sie laufen, stirbt das Gras. Klickt auf einen Pfad. Leuchtet er, klickt noch mal. Dann kommt Kies drauf.",
+        Bauernhof => "Am Tor steht ein Bauer. Riecht nach Arbeit. Gebt ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Wir säen bis Frühsommer und im Herbst. Jammern geht immer.",
-        Muehle => "Korn allein ist wie Kies, nur staubiger. Bau eine Mühle, sonst brauchen wir einen Zahnzieher.",
+        Muehle => "Korn ist wie Kies, nur staubiger. Baut eine Mühle, sonst brauchen wir einen Zahnzieher.",
         Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
         Backstube => "Baut die Backstube. Um vier bin ich da. Weckt mich halt.",
         Schmiede => "Die Äxte sind so stumpf, die Bäume lachen schon. Ein Schmied muss her.",
@@ -244,7 +244,7 @@ pub fn haus(t: &str, a: Art) -> String {
 }
 /// The first one stands where nothing fits beside it.
 pub fn kein_anbau(a: Art, an: Art) -> String {
-    format!("{}: Hier ist kein Platz mehr. Bau woanders, erst {}, dann {}.", a.name(), den(an), den(a))
+    format!("{}: Hier ist kein Platz. Baut woanders, erst {}, dann {}.", a.name(), den(an), den(a))
 }
 /// Nobody here makes it: the dealer brings it on his next day.
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
@@ -300,7 +300,7 @@ pub fn bestellt(w: Ware, n: u16, tage: u32) -> String {
 }
 /// The dealer stands there and has it on the wagon.
 pub fn am_stand(w: Ware, g: regeln::markt::Gast, tag: u32) -> String {
-    fassung(tag as u64, &["{g} steht am Markt und hat {w} dabei. Schau hin, bevor der Wagen wieder rollt.", "{g} hat {w} auf dem Wagen. Ich hab schon mal gewunken. Kaufen musst du."]).replace("{g}", g.name()).replace("{w}", w.name())
+    fassung(tag as u64, &["{g} steht am Markt und hat {w} dabei. Schaut hin, ehe der Wagen rollt.", "{g} hat {w} dabei. Ich hab schon gewunken. Kaufen müsst Ihr."]).replace("{g}", g.name()).replace("{w}", w.name())
 }
 pub fn gastbild(g: regeln::markt::Gast) -> &'static str {
     ["haendler_kraemer", "haendler_salz", "haendler_tuch", "haendler_korn"][g as usize]
@@ -350,7 +350,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             tag,
             &[
                 "{n}: Kein Stamm mehr da, und noch kein Holzfäller. Einer geht mit der alten Axt in den Wald. Sie ist sehr alt.",
-                "{n}: Alles Holz verbaut. Einer fällt jetzt Baum für Baum, mit einer Axt von seinem Opa. Schneller geht es, wenn du was abreißt.",
+                "{n}: Alles Holz verbaut. Einer fällt Baum für Baum, mit der Axt vom Opa. Wenn Ihr was abreißt, geht es schneller.",
             ],
         )
     } else if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
@@ -404,7 +404,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             tag,
             &[
                 "{n}: Alles läge bereit, aber die Leute haben schon was zu tun. Oder sie tun so.",
-                "{n}: Keiner hat eine Hand frei. Nimm irgendwo jemanden weg, dann trägt er.",
+                "{n}: Keine Hand frei. Zieht jemanden ab, dann kann er tragen.",
                 "{n}: Da fehlt ein Träger. Ich würde ja, aber ich hab ein Amt.",
             ],
         )
@@ -473,8 +473,8 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
         return fassung(
             nr,
             &[
-                "Da wohnt Familie {f}. Noch ein Klick, und du sagst es ihnen. Ich sag so was nicht.",
-                "Familie {f} hat da gerade Suppe auf dem Herd. Wirklich? Dann klick noch mal.",
+                "Da wohnt Familie {f}. Noch ein Klick, und Ihr sagt es ihnen. Ich sag so was nicht.",
+                "Familie {f} hat noch Suppe auf dem Herd. Wirklich? Dann klickt noch mal.",
                 "{f} zahlt nie, singt laut und wohnt genau da. Noch ein Klick, und es ist vorbei mit dem Dach.",
             ],
         )
@@ -482,18 +482,18 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
     }
     if f.anbauten > 0 {
         let k = if f.anbauten == 1 { "der Anbau" } else { "alles, was dranhängt," };
-        return haus(fassung(nr, &["{Der} geht nicht allein. Da fällt {k} gleich mit. Noch ein Klick, und ich halte mir die Ohren zu.", "Wenn {der} fällt, fällt {k} hinterher. Aus Treue. Klick noch mal, wenn du das aushältst."]), b.art).replace("{k}", k);
+        return haus(fassung(nr, &["{Der} geht nicht allein. Da fällt {k} gleich mit. Noch ein Klick, und ich halte mir die Ohren zu.", "Wenn {der} fällt, fällt {k} mit. Aus Treue. Klickt noch mal, wenn Ihr das aushaltet."]), b.art).replace("{k}", k);
     }
     if f.haende > 1 {
-        return haus(fassung(nr, &["{n}: Da arbeiten {k}! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Wenn {der} fällt, stehen {k} mehr bei mir herum. Klick noch mal, wenn du das aushältst."]), b.art).replace("{k}", &f.haende.to_string());
+        return haus(fassung(nr, &["{n}: Da arbeiten {k}! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Fällt {der}, stehen {k} mehr bei mir herum. Klickt noch mal, wenn Ihr das aushaltet."]), b.art).replace("{k}", &f.haende.to_string());
     }
     if f.haende > 0 {
         return haus(fassung(
             nr,
-            &["{n}: Da arbeitet jemand! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Wenn {der} fällt, steht einer mehr bei mir herum. Klick noch mal, wenn du das aushältst.", "{Den} abreißen? Ich frag nur, weil da noch einer drin ist. Noch ein Klick."],
+            &["{n}: Da arbeitet jemand! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Fällt {der}, steht einer mehr bei mir herum. Klickt noch mal, wenn Ihr das aushaltet.", "{Den} abreißen? Ich frag nur, weil da noch einer drin ist. Noch ein Klick."],
         ), b.art);
     }
-    haus(fassung(nr, &["{Der} ist nicht leer. Das müssen wir alles tragen. Wir heißt nicht ich. Noch ein Klick.", "Da liegen noch Sachen drin. Gute Sachen. Klick noch mal, wenn es dir ernst ist."]), b.art)
+    haus(fassung(nr, &["{Der} ist nicht leer. Das müssen wir alles tragen. Wir heißt nicht ich. Noch ein Klick.", "Da liegt noch was drin. Gute Sachen. Klickt noch mal, wenn Ihr’s ernst meint."]), b.art)
 }
 /// The axe has been ordered, or called back.
 pub fn abriss(welt: &Welt, id: u32, bleibt: bool) -> String {
@@ -501,7 +501,7 @@ pub fn abriss(welt: &Welt, id: u32, bleibt: bool) -> String {
     let w: &[&str] = if bleibt {
         &["{Der} bleibt. Hab ich mir gleich gedacht. Die Axt lag auch noch gar nicht da.", "Doch nicht? Gut. Ich hatte es noch keinem gesagt. Nur der Bäckerin. Also allen.", "Alle wieder rein, war nur ein Scherz! Sie lachen nicht."]
     } else {
-        &["Also gut, {der} kommt weg. Ich zähl langsam. Falls du es dir überlegst.", "{n}, letzte Worte? Keine. Sie holen schon die Äxte. Sie suchen sie noch.", "Weg damit. Zwei von drei Brettern retten wir, das dritte war schon immer beleidigt."]
+        &["Gut, {der} kommt weg. Ich zähl langsam. Falls Ihr’s Euch überlegt.", "{n}, letzte Worte? Keine. Sie holen schon die Äxte. Sie suchen sie noch.", "Weg damit. Zwei von drei Brettern retten wir, das dritte war schon immer beleidigt."]
     };
     welt.bau(id).map_or(String::new(), |b| haus(fassung(nr, w), b.art))
 }
@@ -686,7 +686,7 @@ pub fn bittet(welt: &Welt, b: &regeln::wunsch::Bitte) -> String {
     let satz = bittet_um(welt, b.was, b.id, b.mensch);
     match b.mal {
         0 => satz.into(),
-        _ => format!("{} {satz}", ["Ich schon wieder.", "Du kennst mich ja.", "Nicht erschrecken, wieder ich.", "Wie letztes Mal, nur dringender."][b.id as usize % if b.mal > 1 { 3 } else { 4 }]),
+        _ => format!("{} {satz}", ["Ich schon wieder.", "Man kennt mich ja.", "Nicht erschrecken, wieder ich.", "Wie letztes Mal, nur dringender."][b.id as usize % if b.mal > 1 { 3 } else { 4 }]),
     }
 }
 fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
