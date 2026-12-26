@@ -679,8 +679,12 @@ fn der_umbau_laesst_sich_abblasen() {
     while w.bauten.iter().all(|b| b.wehr.as_ref().is_none_or(|x| x.steht.is_none())) {
         w.schritt();
     }
-    // The scaffold is up, the first load may be on its way.
-    (0..90).for_each(|_| w.schritt());
+    // The scaffold is up, the first load may be on its way. Whoever is free builds: nobody is missing there.
+    (0..90).for_each(|_| {
+        w.schritt();
+        let fehlt = |b: &&Bau| b.wehr.is_some() && matches!(w.lage(b.id), bauen::Lage::KeineHand);
+        assert!(w.bauten.iter().filter(|b| b.stellen() == 0).find(fehlt).is_none(), "an der Mauer wird jemand gesucht");
+    });
     if w.ausbau_haltbar() {
         w.befehl(Befehl::AusbauHalt).unwrap();
         assert!(w.bauten.iter().filter(|b| b.wehr.is_some()).all(|b| b.stufe == 0 && b.fertig() && b.haelt() && b.lager.summe() == 0));

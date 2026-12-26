@@ -1514,7 +1514,8 @@ impl Welt {
             if self.zu_roden(b).next().is_some() {
                 return Lage::Roden;
             }
-            if b.stufe > 0 && self.haende(id) == 0 {
+            // Only the lodge has people of its own; a wall is built by whoever is free.
+            if b.stufe > 0 && b.stellen() > 0 && self.haende(id) == 0 {
                 return Lage::KeineHand;
             }
             if b.fortschritt < b.deckel() - 1e-3 {

@@ -16,8 +16,8 @@ pub const EISFEUER: u16 = 4;
 /// How long one waits for a bite with a fire at the bank, against a day in summer.
 pub const LICHT: f32 = 0.55;
 /// Fish that one pair of hands lands more in these days beside a fire: measured, for they also walk, carry and sleep.
-/// Rather too few: nobody is told of fish that then does not come.
-const FANG: f32 = 2.5;
+/// Rather too few: nobody is told of fish that then does not come. In seven valleys it was 2 to 6.5.
+const FANG: usize = 2;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 
@@ -59,8 +59,16 @@ impl Welt {
         match f {
             Frage::Holz => self.holz_uebrig(2),
             Frage::Quartier => self.nachtgast.is_none() && self.freies_bett().is_some() && self.essen() >= 2 * self.haushalte.len() as u32,
-            Frage::Eis => self.bauten.iter().any(|b| b.art == Fischer && b.fertig() && self.haende(b.id) > 0 && self.eis_haelt(b.eisloch(0), TAG)),
+            Frage::Eis => self.eisangler() > 0,
         }
+    }
+    /// Hands at stages where the ice carries: at open water they fish as in summer, and a fire draws nothing.
+    fn eisangler(&self) -> usize {
+        self.bauten.iter().filter(|b| b.art == Fischer && b.fertig() && self.eis_haelt(b.eisloch(0), TAG)).map(|b| self.haende(b.id)).sum()
+    }
+    /// One of them could be asked today.
+    pub(crate) fn winter_fragt(&self) -> bool {
+        self.jahreszeit() == 3 && [Frage::Holz, Frage::Quartier, Frage::Eis].into_iter().any(|f| self.frage_moeglich(f))
     }
     fn essen(&self) -> u32 {
         Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum()
@@ -85,8 +93,8 @@ impl Welt {
                 z
             }
             Frage::Eis if k == 0 => {
-                let angler: usize = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).map(|b| self.haende(b.id)).sum();
-                vec![(Last(Fisch, (angler as f32 * FANG).round() as i32), false)]
+                let n = (self.eisangler() * FANG) as i32;
+                (n > 0).then_some((Last(Fisch, n), false)).into_iter().collect()
             }
             Frage::Eis => vec![],
         }
