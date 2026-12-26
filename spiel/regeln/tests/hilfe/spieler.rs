@@ -45,14 +45,14 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130) + if suche.tuechtig { leute.saturating_sub(130) / 40 } else { 0 };
     // Once it is a village, idle hands are put to something that feeds or sells.
     let muessig = if suche.tuechtig && !suche.handel && w.rang >= wunsch::Rang::Dorf { frei / 8 } else { 0 };
-    holz += muessig.min(3);
+    holz += muessig.min(1);
     if let Some((n, _)) = suche.hacker {
         holz = if dringend { zahl(Holzfaeller) + 1 } else { holz.min(n) };
     }
     for (art, soll) in [
         (Forsthuette, 1 + (leute > 70) as usize + gross(200) + gross(300)),
         (Holzfaeller, holz),
-        (Saege, 1 + (leute > 70 || muessig > 1) as usize),
+        (Saege, 1 + (leute > 70 || muessig > 0) as usize),
         (Uferhaus, 1 + (leute > 60) as usize + gross(110)),
         (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize + mehr + gross(120) + (muessig > 2) as usize),
         (Bauernhof, 1 + (leute > 60) as usize + gross(90) + gross(130)),
@@ -101,10 +101,28 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     } else {
         wunsch.sort_by_key(|&a| a != Marktplatz);
     }
+    // Boards are what every dealer takes: a second saw before one more of anything.
+    let wald_fertig = w.bauten.iter().all(|b| !matches!(b.art, Holzfaeller | Forsthuette | Saege) || b.fertig());
+    let bretter = muessig > 0 && zahl(Saege) == 1 && wald_fertig;
+    if bretter {
+        wunsch.retain(|&a| a != Saege && a != Forsthuette);
+        wunsch.insert(0, if w.anbauplaetze(Saege).is_empty() { Forsthuette } else { Saege });
+    }
     // Everything waits for trunks and half the village stands about: another hut before anything that needs wood.
-    let kahl = muessig > 0 && w.bestand(Ware::Stamm) < 12 && w.bauten.iter().all(|b| b.art != Holzfaeller || b.fertig());
-    if let Some(i) = wunsch.iter().position(|&a| kahl && a == Holzfaeller) {
-        wunsch[..=i].rotate_right(1);
+    let kahl = muessig > 0 && w.bestand(Ware::Stamm) < 12 && zahl(Holzfaeller) < holz && wald_fertig && !bretter;
+    if kahl {
+        wunsch.retain(|&a| a != Holzfaeller && a != Forsthuette);
+        wunsch.insert(0, if w.anbauplaetze(Holzfaeller).is_empty() { Forsthuette } else { Holzfaeller });
+    }
+    // Bought cabbage costs what the boats bring for nothing, as long as somebody has time to row.
+    let boot = muessig > 0 && tuechtig::knapp(w) && zahl(Fischer) < 1 + leute / 18 && w.bauten.iter().all(|b| !matches!(b.art, Fischer | Uferhaus) || b.fertig());
+    if boot {
+        wunsch.retain(|&a| a != Fischer && a != Uferhaus);
+        wunsch.insert(bretter as usize + kahl as usize, if w.anbauplaetze(Fischer).is_empty() { Uferhaus } else { Fischer });
+    }
+    // Saving for something big: from the day before market the saw works for the dealers, only another hut is worth its wood.
+    if suche.tuechtig && !suche.handel && tuechtig::haelt_inne(w) {
+        wunsch.truncate(bretter as usize + kahl as usize + boot as usize);
     }
     // Bought corn is worth nothing without an oven.
     if let Some(i) = wunsch.iter().position(|&a| suche.handel && a == Backstube) {
@@ -118,6 +136,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     let zuzug = leute < 60 || winter && not <= if suche.tuechtig { h / 12 } else { 0 };
     if w.erlaubt(Wohnhaus)
         && (zuzug || zahl(Wohnhaus) < h)
+        && !(suche.tuechtig && !suche.handel && tuechtig::haelt_inne(w))
         // Many families come by now. One empty house is enough until there is a mill.
         && zahl(Wohnhaus) <= h + if leute > 35 && zahl(Muehle) == 0 && w.erlaubt(Berghuette) { 0 } else { 2 }
         && (zahl(Wohnhaus) < 5 || zahl(Bauernhof) > 0 || !w.bauten.iter().any(|b| b.art == Wohnhaus && !b.fertig()))
@@ -131,7 +150,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         wunsch[..=i].rotate_right(1);
     }
     // The church comes next: nothing else takes the ground that is being cleared for it.
-    if suche.tuechtig && w.taler >= Stadtkirche.taler() + tuechtig::ruecklage(w) && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
+    if suche.tuechtig && w.taler >= Stadtkirche.taler() + tuechtig::ruecklage(w) && w.vorhaben_fertig() > 1 && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
         wunsch.retain(|a| a.wehr());
     }
     // When the valley is full, new land.
@@ -173,7 +192,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
                 mitte = b.tuer();
             }
         }
-        if art == Muehle {
+        // By the field first, else anywhere in the village.
+        if art == Muehle && runde % 4 < 2 {
             if let Some(b) = w.bauten.iter().find(|b| b.art == Acker) {
                 mitte = b.ausgabe(Ware::Korn).unwrap().0;
             }
@@ -193,8 +213,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             if bruch && (streng || art == Berghuette && kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, dazu) && (art == Berghuette || w.traegt_alle(art, ort, dreh, &[dazu]))) {
                 continue;
             }
-            // The square is large: whoever turns it in the hand finds room for it.
-            let drehungen = if art == Marktplatz { 4 } else { 1 };
+            // The square is large and the sails reach far: whoever turns them in the hand finds room.
+            let drehungen = if matches!(art, Marktplatz | Muehle) { 4 } else { 1 };
             if (0..drehungen).any(|k| w.befehl(Befehl::Bau { art, ort, dreh: dreh + k as f32 * 0.3927 }).is_ok()) {
                 return;
             }
@@ -214,7 +234,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     } else {
         spiele(w, suche);
     }
-    if !strasse && w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) && w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
+    if !strasse && !(suche.tuechtig && tuechtig::haelt_inne(w)) && w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) && w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
     }
     // A friend first, then the spears, and the purse only if there are too few of them.
@@ -253,17 +273,17 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     // Who keeps house well buys bread for the week, not for the shelf, and iron, salt and cloth in small lots while he saves for something.
     let haelt_haus = suche.tuechtig && !suche.handel;
     let (knapp, wenig) = if haelt_haus { (tuechtig::knapp(w), 4) } else { (knapp, u32::MAX) };
-    let tuch = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
+    let spart_auf = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
     // No iron without a smith, no salt without somebody to salt.
     let wozu = |w: &Welt, x: Ware| !haelt_haus || match x {
-        Ware::Eisen => w.hat(Art::Schmiede),
+        Ware::Eisen => w.hat(Art::Schmiede) && w.bestand(Ware::Werkzeug) < 10,
         Ware::Salz => w.hat(Art::Salzerei),
         _ => true,
     };
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 + spart + if x == Ware::Tuch { tuch } else { 0 } && !mager && wozu(w, x) && w.bestand(x) < w.ziel(x).min(wenig) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 + spart + if x == Ware::Tuch || x == Ware::Salz || x == Ware::Eisen && w.bestand(Ware::Werkzeug) > 3 { spart_auf } else { 0 } && !mager && wozu(w, x) && w.bestand(x) < w.ziel(x).min(wenig) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
@@ -302,7 +322,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
         }
     }
-    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.handel { 6 } else if suche.tuechtig { 3 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else if haelt_haus { 8 } else { 20 })] {
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.handel { 6 } else if suche.tuechtig { 1 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else if haelt_haus { 8 } else { 20 })] {
         if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }

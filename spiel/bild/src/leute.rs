@@ -7,6 +7,7 @@ mod blick;
 mod duell;
 use crate::standfuss::Standfuss;
 use crate::formen::{dazwischen, lade, sicht};
+use crate::naht::Naht;
 use crate::blickfeld::Blickfeld;
 use crate::tuer::Gang;
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -377,6 +378,7 @@ pub struct Leute {
     vorlagen: HashMap<&'static str, Gd<Node3D>>,
     /// Heads, bodies, hats and capes by name and level of detail.
     schrank: Schrank,
+    naht: Naht,
     stoff: Option<Gd<ShaderMaterial>>,
     buch: Buch,
     figuren: HashMap<u32, Figur>,
@@ -471,12 +473,13 @@ fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, l
     Some(a)
 }
 /// One figure each of man, woman and child, with only its own movements.
-fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
+fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Naht, Option<Gd<ShaderMaterial>>) {
     let mut aus = HashMap::new();
     let mut schrank = HashMap::new();
+    let mut naht = Naht::default();
     let mut stoff = None;
     let Some(szene) = lade::<PackedScene>("res://leute/leute.glb") else {
-        return (aus, schrank, stoff);
+        return (aus, schrank, naht, stoff);
     };
     for art in ["mann", "frau", "kind"] {
         let k = szene.instantiate_as::<Node3D>();
@@ -530,7 +533,11 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
                 stoff = Some(s);
             }
             if let (Some(m), Some(h)) = (x.get_mesh(), x.get_skin()) {
-                schrank.insert(x.get_name().to_string(), (m, h));
+                let name = x.get_name().to_string();
+                if let Some(n) = name.strip_suffix("_1") {
+                    naht.dazu(n, &m);
+                }
+                schrank.insert(name, (m, h));
             }
             x.free();
         }
@@ -539,7 +546,7 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
         k.set_scene_file_path("");
         aus.insert(art, k);
     }
-    (aus, schrank, stoff)
+    (aus, schrank, naht, stoff)
 }
 impl Drop for Leute {
     fn drop(&mut self) {
@@ -733,8 +740,8 @@ impl Leute {
                 buch.clips.insert(format!("{art}_{name}"), c);
             }
         }
-        let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
+        let (vorlagen, schrank, naht, stoff) = vorlagen(&buch);
+        Self { wurzel, vorlagen, schrank, naht, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -830,8 +837,22 @@ impl Leute {
         let faerbung = self.faerbung(m, t);
         let wurf = [Wurf::OFF, Wurf::ON, Wurf::ON, Wurf::SHADOWS_ONLY][l];
         let (von, bis) = WEITEN[l];
-        for (i, name) in self.stuecke(m, t).into_iter().enumerate() {
+        let stuecke = self.stuecke(m, t);
+        let kopf = |name: &str| ["_k", "_b", "_h", "_c", "_o"].iter().any(|k| name.contains(k));
+        // The faded cloth of a poor household must not fade the face, so there the body stays on its own.
+        let fest = if t.arm { 1 } else { 0 };
+        let eins = Some(&stuecke[fest..]).filter(|s| matches!(l, 1 | 3) && s.len() > 1).and_then(|s| {
+            let g = s.iter().enumerate().find_map(|(i, n)| gugel(m, n).map(|(alt, neu)| (i, alt, neu)));
+            self.naht.eins(s, g)
+        });
+        for (i, name) in stuecke.iter().enumerate() {
             let Some((mesh, haut)) = self.schrank.get(&format!("{name}_{}", if l == 3 { 1 } else { l })) else { continue };
+            let genaeht = eins.is_some() && i >= fest;
+            let mesh = match &eins {
+                Some(_) if i > fest => continue,
+                Some(m) if i == fest => m,
+                _ => mesh,
+            };
             let mut x = MeshInstance3D::new_alloc();
             x.set_mesh(mesh);
             x.set_skin(haut);
@@ -848,7 +869,8 @@ impl Leute {
             gestell.add_child(&x);
             x.set_skeleton_path("..");
             x.set_instance_shader_parameter("person", &((m.id % 97) as f32).to_variant());
-            if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_c") || name.contains("_o") {
+            // No hand is painted where a face has its mouth or its scar.
+            if genaeht || kopf(name) {
                 x.add_to_group("kopf");
                 x.set_instance_shader_parameter("narbe", &(t.narbe as u8 as f32).to_variant());
             }
@@ -856,11 +878,11 @@ impl Leute {
             if i == 0 && t.arm {
                 x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
             }
-            if let Some((alt, neu)) = gugel(m, &name) {
+            if let Some((alt, neu)) = gugel(m, name).filter(|_| !genaeht) {
                 x.set_instance_shader_parameter("kopf_alt", &alt.to_variant());
                 x.set_instance_shader_parameter("farbe_oben", &neu.to_variant());
             }
-            if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|f| f.0 == name) {
+            if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|f| f.0 == *name) {
                 x.set_instance_shader_parameter("farbe_oben", &oben.to_variant());
                 x.set_instance_shader_parameter("farbe_unten", &unten.to_variant());
             }
@@ -1663,8 +1685,9 @@ impl Leute {
                         Haltung::Faellen => {
                             let k = f.kerbe.get_or_insert_with(|| kerbe(&mut f.knoten));
                             let tiefe = (m.seit / 24.).clamp(0., 1.);
-                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.3, 0.076 + 0.172 * tiefe));
                             let dick = self.staemme.get(&m.id).map_or(0.3, |s| s.1);
+                            // An old oak wants a wide gap before it falls.
+                            k.set_size(Vector3::new(0.132 + 1.15 * dick * tiefe, (0.7 * dick).max(0.3), 0.076 + 0.57 * dick * tiefe));
                             // Where the edge goes in, square to the bark.
                             let mitte = Vector3::new(0., SCHNEIDE.y, regeln::Baum::hiebweite(dick));
                             let hin = flach_ein(SCHNEIDE - mitte);

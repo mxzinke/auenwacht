@@ -469,7 +469,7 @@ impl Welt {
         let Some(v) = self.vorfall.clone().filter(|v| v.id == id && v.stand == Stand::Laeuft) else { return };
         let Sache::Klein(n) = v.was else {
             // The older stories say for themselves how it ends.
-            return self.tat(id);
+            return self.tat(id, m);
         };
         let k = v.wahl.unwrap_or(0);
         let alle = KLEIN[n as usize].antworten;

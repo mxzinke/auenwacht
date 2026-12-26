@@ -93,7 +93,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zugleich das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude): Holzfäller, Säger, Fischer, Trägerin, Bauleute, Kind, Hühner, Hund, dazu Burg, Lager, Wohnhäuser, Forsthütte und Uferhaus.
 
 - [x] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf (Probe `ein_tag_im_dorf`; in der dritten Abnahme eine Person von 6:00 bis 22:10 begleitet)
-- [ ] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen
+- [x] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen. Belegt am 26.12. in Bildreihen: Schläge, Kerbe, Fall, Stamm auf der Schulter, Hacken, Bündel ins Regal und zur Haustür; Angel, Korb am Steg, Lagerbrett, Korb durch den Regen bis ins Haus
 - [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
 - [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge
@@ -176,7 +176,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten. Belegt: 32 von 32 Tälern mit höchstens fünf neuen Bauten in der ersten Stunde und nie zwei im Abstand unter 90 s
 - [x] Das Baumenü zeigt nur, was man schon bauen kann (dritte Abnahme, acht Tage lang in jeder Tafel)
 - [x] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg. Belegt: „Fritz will angeln“ steht mit Gesicht am Rand, Fritz geht mit dem Zeichen über dem Kopf zum Burgtor und bekommt später die Stelle. „Wendelin redet“ im Pausemenü schickt den Vogt weg
-- [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
+- [x] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte. Belegt: Ein unbeteiligter Prüfer kam ohne Erklärung nur mit der Maus in drei Klicks zum ersten Haus und an Tag 9 zur Ernte. Seine 14 Funde sind in Arbeit
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
 - [x] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln. Belegt: „Wendelins Hausbuch“, 125 Seiten, eine Probe verlangt einen Eintrag für jeden Bau, jede Ware und jeden Rang

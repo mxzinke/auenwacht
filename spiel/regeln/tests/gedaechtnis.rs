@@ -89,3 +89,22 @@ fn die_ziege_schon_wieder() {
         w.erinnere([Akte { nr: klein::AB + 5, fassung: 0, wahl: 0, tag: 50, mensch: 0, zweiter: None, mal: soll }]);
     }
 }
+/// Sixty lines of news: small talk makes room first, and what was built is still there in the evening.
+#[test]
+fn geschwaetz_verdraengt_keine_nachricht() {
+    let mut w = ort(Rang::Dorf);
+    w.meldungen.clear();
+    for i in 0..10 {
+        w.melde(Was::Fertig(Art::Wohnhaus), [i as f32, 0.]);
+    }
+    for _ in 0..200 {
+        w.melde(Was::Szene(0, "Gisela".into()), [0., 0.]);
+    }
+    assert_eq!(w.meldungen.len(), 60);
+    assert_eq!(w.meldungen.iter().filter(|m| m.was == Was::Fertig(Art::Wohnhaus)).count(), 10);
+    assert!(w.meldungen.iter().zip(w.meldungen.iter().skip(1)).all(|(a, b)| a.zeit <= b.zeit));
+    for _ in 0..100 {
+        w.melde(Was::Fertig(Art::Lager), [0., 0.]);
+    }
+    assert!(w.meldungen.iter().all(|m| m.was == Was::Fertig(Art::Lager)));
+}

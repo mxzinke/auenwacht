@@ -116,9 +116,10 @@ impl Welt {
             if matches!(danach, Some(Tun::Tu(Heben | Ablegen, _, Wirkung::Werkt(_)))) {
                 continue;
             }
-            // Nobody plans to stand about inside a wall. Whoever has work there knows why.
+            // Nobody plans to stand about inside a wall. Whoever has work there knows why, and so does whoever stays on the spot
+            // to pick up what he has just made: deep in the rock no free ground is near, and the stone would lie there for ever.
             let steht = !matches!(m.rolle, Rolle::Raeuber(_))
-                && danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
+                && danach.is_none_or(|t| matches!(t, Tun::Geh(z) | Tun::Renn(z) if abstand(*z, o) > 0.01))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
                 && (!self.karte.gut(o) || self.land.im_geraet(o));
             let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.gut(o);

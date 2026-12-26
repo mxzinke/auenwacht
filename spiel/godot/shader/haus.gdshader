@@ -18,6 +18,7 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 global uniform float schnee;
+global uniform float flocken;
 varying vec3 ort;
 global uniform float nass;
 global uniform vec2 wind;
@@ -84,10 +85,10 @@ void fragment() {
 	vec3 ton = vec3(1.);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
-		float reihe=floor(UV.y), breit=fwidth(UV.x);
+		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
 		float s=UV.x-500.+.5*mod(reihe,2.);
 		vec2 q=vec2(fract(UV.y),fract(s));
-		float fein=1.-smoothstep(.45,1.3,breit);
+		float fein=1.-smoothstep(.45,1.3,max(breit,hoch));
 		vec2 eck=uv.z==4. ? vec2(.236,.275) : uv.z==5. ? vec2(.088,.124) : vec2(.08,.2);
 		float rest=(1.-q.x)/eck.x+min(q.y,1.-q.y)/eck.y;
 		float loch=1.-smoothstep(1.-breit*2.5,1.+breit*2.5,rest);
@@ -98,7 +99,7 @@ void fragment() {
 		if (uv.z==4. && COLOR.b<COLOR.r) brand=los.y<.16 ? vec3(1.12,1.55,1.25) : los.y<.32 ? vec3(.72,.62,.8) : los.y<.42 ? vec3(.86,1.08,1.25) : vec3(1.);
 		else if (uv.z==5. && COLOR.b<COLOR.r) brand=los.y<.2 ? vec3(1.2,1.25,1.3) : los.y<.36 ? vec3(.74,.68,.66) : vec3(1.);
 		else if (uv.z!=8.) brand=los.y<.12 ? vec3(1.7,1.25,.95) : los.y<.3 ? vec3(.8) : vec3(1.);
-		float fuge=mix(.48,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52,1.,smoothstep(.0,.30,q.x));
+		float fuge=mix(.48,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52+.3*min(hoch,1.),1.,smoothstep(-.5*hoch,.30+.5*hoch,q.x));
 		ton=mix(vec3(.98),brand*(.80+.54*los.x)*fuge*(1.-.35*loch*(1.-smoothstep(.4,1.,rest))),fein);
 		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
 	}
@@ -143,8 +144,8 @@ void fragment() {
 		weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 		// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
-		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht;
-		weiss*=1.-.94*(1.-smoothstep(.41,.435,halt));
+		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht+.15*flocken;
+		weiss*=1.-.94*(1.-smoothstep(.42,.445,halt));
 		// Under a closed cover there is no rime to work out.
 		if (schnee<.98) {
 			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
@@ -154,7 +155,7 @@ void fragment() {
 			float sitz=.015+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
 			// From far off a mottled roof is noise: there one whole side goes white before the next, the weather side first.
 			float ganz=texture(bild,vec3(ort.xz*.014,2.)).r;
-			sitz=mix(sitz,.30*luv+.50*ganz+.05*drift,smoothstep(40.,95.,-VERTEX.z));
+			sitz=mix(sitz,.30*luv+.50*ganz+.05*drift+.15*flocken,smoothstep(40.,95.,-VERTEX.z));
 			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
 			// White or clay, seldom anything between: half covered, a red roof goes lilac.
 			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));

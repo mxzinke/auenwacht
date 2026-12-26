@@ -77,6 +77,25 @@ fn der_vorschlag_schliesst_sich() {
         assert!(!w.drinnen(w.eingang()));
     }
 }
+/// Whoever pulls one corner hears about that corner, not about a tower at the other end of the village.
+#[test]
+fn wer_eine_ecke_zieht_sperrt_nichts_am_anderen_ende() {
+    for saat in 0..6 {
+        let mut w = Welt::neu(saat);
+        w.wehr_frei = true;
+        w.schritt();
+        let (p, wege) = (w.ring_vorschlag().unwrap(), w.wege_hinaus());
+        for i in 0..p.len() {
+            for (dx, dz) in [(8., -2.), (-10., -3.), (0., 4.)] {
+                let mut q = p.clone();
+                q[i] = [p[i][0] + dx, p[i][1] + dz];
+                let z = w.zug(&q, true, &wege);
+                let fern: Vec<_> = z.stuecke.iter().filter(|s| s.nein.is_some() && abstand(s.ort, q[i]) > 25.).map(|s| (s.art, s.nein, s.ort)).collect();
+                assert!(fern.is_empty(), "Saat {saat}, Ecke {i} um {dx} {dz}: {fern:?}");
+            }
+        }
+    }
+}
 /// A village with a field on the end of the road.
 fn feld_an_der_strasse() -> Welt {
     use Art::*;
@@ -627,4 +646,20 @@ fn das_dach_kommt_vor_dem_pfahl() {
         assert!(w.tag() < 2, "das Haus bekommt sein Holz nie: {:?}", w.lage(haus));
     }
     w.bilanz().unwrap();
+}
+/// A village as it really grew until it wanted a ring: the only place for its quarry went under it, and nobody ever had bread there.
+#[test]
+fn der_ring_laesst_platz_fuer_den_steinbruch() {
+    use Art::*;
+    let mut w = Welt::neu(33);
+    w.wehr_frei = true;
+    (w.offen, w.rang) = (wunsch::REIHE.len() - 1, wunsch::Rang::Dorf);
+    let haeuser: [(Art, Ort); 14] = [(Forsthuette, [22., -7.]), (Uferhaus, [11., 27.]), (Wohnhaus, [10., 15.]), (Wohnhaus, [28., 20.]), (Wohnhaus, [-26., -16.]), (Wohnhaus, [-28., 3.]), (Wohnhaus, [-19., 17.]), (Wohnhaus, [-4., 27.]), (Wohnhaus, [33., 5.]), (Bauernhof, [29., -26.]), (Acker, [45., -34.]), (Acker, [52., -23.]), (Acker, [37., -14.]), (Berghuette, [34., -55.])];
+    for (a, o) in haeuser {
+        w.stelle_hin(a, o, (-o[0]).atan2(-6. - o[1]));
+    }
+    assert!(!w.anbauplaetze(Steinbruch).is_empty());
+    let p = w.ring_vorschlag().unwrap();
+    let z = w.zug_hin(&p, true, 1);
+    assert!(z.zu && !w.anbauplaetze(Steinbruch).is_empty(), "der Ring steht im Steinbruch");
 }
