@@ -177,6 +177,23 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
                 mitte = b.tuer();
             }
         }
+        // The first farm goes where the game lights up a place: good soil around, and room for two fields.
+        if art == Bauernhof && !w.bauten.iter().any(|b| b.art == Bauernhof) {
+            let mut gut: Vec<(f32, Ort, f32)> = vec![];
+            for r in 0..1500 {
+                let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
+                let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
+                let dreh = (-ort[0]).atan2(-6. - ort[1]);
+                if gut.len() < 12 && gut.iter().all(|g| abstand(g.1, ort) > 11.) && w.pruefe(art, ort, dreh).is_ok() && w.traegt_alle(art, ort, dreh, &[Acker; 2]) {
+                    let boden = (0..8).map(|k| k as f32 * 0.785).map(|v| w.garben([ort[0] + 17. * v.sin(), ort[1] + 17. * v.cos()])).sum::<f32>() / 8.;
+                    gut.push((boden - l * 0.08, ort, dreh));
+                }
+            }
+            gut.sort_by(|a, b| b.0.total_cmp(&a.0));
+            if gut.into_iter().any(|(_, ort, dreh)| w.befehl(Befehl::Bau { art, ort, dreh }).is_ok()) {
+                return;
+            }
+        }
         // By the field first, else anywhere in the village.
         if art == Muehle && runde % 4 < 2 {
             if let Some(b) = w.bauten.iter().find(|b| b.art == Acker) {

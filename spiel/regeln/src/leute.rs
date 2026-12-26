@@ -1942,6 +1942,10 @@ impl Welt {
         if !ofen && m.fuhre == Fuhre::Hand && self.wort_holen(m, &mut p) {
             return p;
         }
+        // Before the others have emptied the barrel, and before the last log is carried.
+        if h >= 17. && m.traegt.is_none() && m.fuhre == Fuhre::Hand && self.wort_bier(m) && self.schankplatz(m, &mut p) {
+            return p;
+        }
         if (frei || not || leer || !self.arbeitszeit()) && !ofen && self.besorgung(m, &mut p) {
             return p;
         }

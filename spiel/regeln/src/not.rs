@@ -1050,12 +1050,14 @@ impl Welt {
         p.extend([Tun::Geh(tuer), Tun::Schau(mitte), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 6., Wirkung::Werkt(id))]);
         true
     }
+    /// Whom the lord has promised a beer does not think twice.
+    pub(crate) fn wort_bier(&self, m: &Mensch) -> bool {
+        self.haushalt(m.haushalt).is_some_and(|h| h.bier <= 0.) && self.bitten.iter().any(|b| b.haushalt == m.haushalt && b.was == crate::wunsch::Anliegen::Bier && b.stand == crate::wunsch::Stand::Versprochen)
+    }
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        // Whom the lord has promised a beer does not think twice.
-        let wort = self.bitten.iter().any(|b| b.haushalt == m.haushalt && b.was == crate::wunsch::Anliegen::Bier && b.stand == crate::wunsch::Stand::Versprochen);
-        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 && !wort {
+        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 && !self.wort_bier(m) {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
