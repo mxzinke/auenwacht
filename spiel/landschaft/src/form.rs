@@ -463,6 +463,8 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, reisig: bool, fuss: Vecto
             reis(n, art, fuss, lang, quer, normal, ton);
         }
     };
+    // A fruit tree is half as high: the twigs of a beech would reach far out of its crown.
+    let klein = (h / 7.).min(1.);
     // Keep the main forks in place as the camera recedes.
     let mut zweig = Zufall(91237);
     let spitz = |n: &mut Netz, von: Vector3, bis: Vector3, dick: f32, ende: f32| {
@@ -489,19 +491,19 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, reisig: bool, fuss: Vecto
         } else {
             rohr(n, &[(start, dick), (knick, dick * 0.65), (ziel, 0.018)], 3, holz);
         }
-        let laenge = [1.73, 2.1, 2.57][stufe] * z.zwischen(0.82, 1.11);
+        let laenge = [1.73, 2.1, 2.57][stufe] * klein * z.zwischen(0.82, 1.11);
         let w = (d * if hang { 0.2 } else { 0.42 } + y + q * z.zwischen(-0.49, 0.49)).normalized();
         reis(n, art, ziel, w * laenge * 0.86, (q - y * 0.24 + a.sin() * d * 0.31) * laenge, (d + y * 0.4).normalized(), licht);
         for s in [-1., 1.].into_iter().take(if stufe == 2 { 1 } else { 2 }) {
-            let gabel = knick + q * s * weite * 0.38 + d * 0.31 + y * zweig.zwischen(0.31, 1.14);
+            let gabel = knick + q * s * weite * 0.38 + d * 0.31 + y * klein * zweig.zwischen(0.31, 1.14);
             spitz(n, knick, gabel, dick * 0.46, 0.014);
             let richtung = (q * s * 0.52 + y + d * 0.35).normalized();
             reis(n, art, gabel, richtung * laenge * 0.79, (d - q * s * 0.46) * laenge * 0.84, q * s + y * 0.56, licht);
             if stufe == 0 {
                 let mitte = knick.lerp(gabel, 0.48);
-                let spitze = mitte + d * 0.52 + q * s * 0.37 + y * 0.29;
+                let spitze = mitte + (d * 0.52 + q * s * 0.37 + y * 0.29) * klein;
                 ast(n, mitte, spitze, dick * 0.22, 0.008, 3, holz);
-                reis(n, art, spitze, (y + d * 0.65) * 1.12, q * 1.35, d + y * 0.32, licht);
+                reis(n, art, spitze, (y + d * 0.65) * 1.12 * klein, q * 1.35 * klein, d + y * 0.32, licht);
             }
         }
     }
