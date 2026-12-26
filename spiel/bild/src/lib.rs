@@ -2984,6 +2984,18 @@ impl Spiel {
             if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
                 setze(p, "knopf", "klatsch", 44.);
             }
+            // Blunt axes: it goes on, but slowly.
+            if !zeigt && self.welt.bremst(b) > 1. {
+                let rechts = k.get_global_basis().col_a();
+                // Beside the sign for how it goes, if that is there.
+                let p = if self.ueber == Some(b.id) { p + rechts * 1.9 } else { p };
+                setze(p, "ware", "werkzeug", 32.);
+                setze(p + rechts * 0.55 + Vector3::new(0., 0.45, 0.), "grund", "fehlt", 17.);
+            }
+            // Guests upstairs, and nothing in the innkeeper's pots.
+            if !zeigt && b.art == Art::Gaestehaus && !self.welt.herberge.zimmer.is_empty() && self.welt.kueche(b).1.is_some() {
+                setze(p, "grund", "hunger", 36.);
+            }
             // What is wrong under this roof hangs there side by side, before anybody has to count it.
             let not = self.not_im_haus(b);
             let rechts = k.get_global_basis().col_a();
@@ -3005,6 +3017,14 @@ impl Spiel {
             } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
+        }
+        // Nobody looks after him, and he gets ideas.
+        if let Some(b) = self.welt.vieh.bulle.as_ref().filter(|b| b.lage != regeln::bulle::Lage::Los && self.welt.haende(b.weide) == 0) {
+            let o = b.gang.ort;
+            let p = Vector3::new(o[0], self.welt.land.y(o) + 2.4, o[1]);
+            let rechts = k.get_global_basis().col_a();
+            setze(p, "gesicht", "bulle", 40.);
+            setze(p + rechts * 0.8 + Vector3::new(0., 0.6, 0.), "lage", "keinehand", 24.);
         }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();

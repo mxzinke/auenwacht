@@ -935,8 +935,16 @@ fn naechster(welt: &Welt) -> Rat {
         let frei = if leer == 1 { "Ein Haus steht leer".to_string() } else { format!("{leer} Häuser stehen leer") };
         let warum = ("rang", schluessel(welt.naechster_rang().unwrap_or(welt.rang).name()));
         let rat = |text: String, was: Zeichen, tu: Wunsch| Rat { text, warum: warum.clone(), was, art: None, tu, eilt: false };
-        let r = match welt.zuzug_scheut() {
-            Some(regeln::welt::Grund::Hunger) => {
+        use regeln::zuzug::Haelt;
+        let r = match welt.zuzug_haelt() {
+            // The larder is full, only not theirs: he points at the door.
+            Some(Haelt::Hunger(v)) => {
+                let h = v.first().and_then(|&id| welt.haushalt(id));
+                let tu = h.and_then(|h| h.haus).map_or(Wunsch::Blatt(Some(Blatt::Leute)), |b| Wunsch::Wahl(Wahl::Bau(b)));
+                let name = h.map_or("", |h| h.name.as_str());
+                rat(format!("{frei}. Bei {name} knurrt der Magen so laut, da ist die neue Familie samt Ziege wieder umgekehrt."), ("grund", "hunger".into()), tu)
+            }
+            Some(Haelt::Vorrat) => {
                 let r = essen_her(welt);
                 let text = format!("{frei}, die Speisekammer leider auch. So was spricht sich herum. ");
                 match r {

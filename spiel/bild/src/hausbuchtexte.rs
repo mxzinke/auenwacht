@@ -1003,12 +1003,12 @@ fn thema(x: Thema) -> Eintrag {
         T::Zuzug => (
             "Wann neue Familien kommen.",
             vec![
-                reihe("Nötig", vec![b(Art::Wohnhaus), wort("ein leeres Haus"), Zeile, Bild(z("grund", "dach"), String::new(), "Alle haben ein Dach"), wort("niemand schläft in der Halle"), Zeile, t(T::Essen), wort("niemand hungert"), Zeile, t(T::Laune), wort("die Laune ist im Schnitt nicht schlecht")]),
+                reihe("Nötig", vec![b(Art::Wohnhaus), wort("ein leeres Haus"), Zeile, Bild(z("grund", "dach"), String::new(), "Alle haben ein Dach"), wort("niemand schläft in der Halle"), Zeile, t(T::Essen), wort("niemand hungert zwei Abende"), Zeile, t(T::Laune), wort("die Laune ist im Schnitt nicht schlecht")]),
                 reihe("Essen im Lager", vec![Bild(z("zeit", "sommer"), komma(speisekammer(false)), "Frühling und Sommer"), Bild(z("zeit", "winter"), komma(speisekammer(true)), "Herbst und Winter"), wort("Ladungen je Familie")]),
                 reihe("Uhrzeit", vec![Bild(z("zeit", "sonnenuhr"), format!("{} Uhr", ANKUNFT[0]), "Jeden Morgen"), Bild(z("rang", "hofdorf"), format!("auch {} Uhr", ANKUNFT[1]), "Bis zum Hofdorf")]),
                 reihe("Noch mehr", vec![t(T::Markttag), t(T::Laune), b(Art::Gaestekammer), t(T::Nachbarn)]),
             ],
-            "Alle Punkte müssen stimmen: Eine einzige hungrige Familie hält alle anderen ab. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
+            "Alle Punkte müssen stimmen. Ein verpasstes Abendessen verzeihen Fremde, zwei hintereinander nicht. Wer oder was gerade aufhält, siehst du am leeren Haus und oben auf dem Blatt „Leute“. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
             "Neue Leute! Bitte welche, die meine Witze noch nicht kennen.",
         ),
         T::Arbeit => (

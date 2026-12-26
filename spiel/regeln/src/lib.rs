@@ -56,6 +56,7 @@ pub mod wetter;
 pub mod winter;
 pub mod fehde;
 mod zierde;
+pub mod zuzug;
 pub mod werk;
 pub mod wunsch;
 

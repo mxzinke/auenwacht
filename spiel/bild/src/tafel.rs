@@ -347,6 +347,8 @@ pub mod bogen;
 mod wehrtafel;
 #[path = "hausbuch.rs"]
 mod hausbuch;
+#[path = "warum.rs"]
+mod warum;
 /// Small builders for the pieces of a panel.
 #[derive(Clone)]
 pub struct Werk {
@@ -1616,7 +1618,7 @@ impl Tafel {
         let bed = welt.bedingungen();
         let laune = welt.haushalte.iter().map(|h| h.laune).sum::<f32>() / welt.haushalte.len().max(1) as f32;
         let st = stempel(|h| {
-            (koepfe, welt.rang as u8, (laune * 12.) as i32, welt.ortsname()).hash(h);
+            (koepfe, welt.rang as u8, (laune * 12.) as i32, welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
             bed.iter().for_each(|b| ((b.ist / b.soll * 40.) as i32).hash(h));
         });
         let w = self.werk.clone();
@@ -1636,8 +1638,7 @@ impl Tafel {
                 Some(s) => (format!("{koepfe}/{s:.0}"), format!("So viele wohnen hier. Für „{ziel}“ braucht es {s:.0}.")),
                 None => (koepfe.to_string(), "So viele wohnen hier".to_string()),
             };
-            k.add_child(&w.bild(bild("knopf", "leute"), 28., &wort));
-            k.add_child(&w.zahl(&zahl, 21, true, &wort));
+            k.add_child(&w.leutezahl(welt, &zahl, &wort));
             s.add_child(&k);
             let mut k = w.zeile(8);
             k.add_child(&w.bild(bild("grund", if laune > 0. { "dank" } else { "groll" }), 26., ""));
@@ -2041,7 +2042,7 @@ impl Tafel {
                 (welt.vorhaben().len(), welt.rang as u8, welt.meister_angebot(), welt.baumeister.da.as_ref().map(|g| (g.wer, g.bau, g.phase as u8))).hash(h);
                 b.art.eq(&Art::Weide).then(|| (welt.vieh.bulle.as_ref().map(|x| (x.weide, x.lage == regeln::bulle::Lage::Los, (x.unruhe * 24.) as i32)), welt.vieh.kaelber.len(), welt.vieh.verdient, welt.haende(id))).hash(h);
                 b.art.eq(&Art::Gaestehaus).then(|| (welt.herberge.naechte, welt.herberge.zimmer.iter().map(|z| (z.mensch, z.satt)).collect::<Vec<_>>())).hash(h);
-                (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
+                (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32, warum::haltstempel(welt, b)).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
                 klatschstempel(welt, h);
@@ -2230,6 +2231,9 @@ impl Tafel {
                         l.add_theme_color_override("font_color", KNAPP);
                     }
                     s.add_child(&l);
+                    if let (A::Hilfe, Some(h)) = (a, freund.filter(|_| f.freund.is_none())) {
+                        s.add_child(&w.ansehen(1, true, &format!("Kostet Ansehen: {} hat dann einen gut", h.name())));
+                    }
                     z.add_child(&s);
                 }
                 t.add_child(&z);
@@ -3001,19 +3005,7 @@ impl Werk {
         if b.art == Art::Wohnhaus {
             match familien.next() {
                 Some(h) => r.add_child(&self.haushalt(welt, h)),
-                None => {
-                    let mut z = self.zeile(7);
-                    use regeln::welt::Grund;
-                    let (b, wort, was) = match welt.zuzug_scheut() {
-                        Some(Grund::Hunger) => ("hunger", "Zu wenig Essen".to_string(), "Solange die Vorräte knapp sind, will hier keiner einziehen"),
-                        Some(Grund::Groll) => ("groll", "Zu viel Ärger".to_string(), "Wer vorbeikommt, sieht die Gesichter und geht weiter"),
-                        Some(_) => ("dach", "Gleich".to_string(), "Die Familie aus der Halle packt schon"),
-                        None => ("dach", texte::ankunft(welt), "Dann kommt eine Familie und sucht genau so ein Haus"),
-                    };
-                    z.add_child(&self.bild(bild("grund", b), 30., was));
-                    z.add_child(&self.zahl(&wort, 18, false, was));
-                    r.add_child(&z);
-                }
+                None => r.add_child(&self.ankommen(&warum::Ankunft::neu(welt))),
             }
         }
         if b.art.plan().haende > 0 {
@@ -3137,11 +3129,12 @@ impl Werk {
             }
             t.add_child(&z);
         }
+        if let Some(z) = self.schmiedet_fuer(welt, b) {
+            t.add_child(&z);
+        }
         // Tools that are nearly done; nobody needs to watch good ones.
         if b.geschirr < 0.35 && b.art.plan().haende > 0 && !matches!(b.art, Art::Schmiede | Art::Wachturm) && welt.erlaubt(Art::Schmiede) {
-            let mut z = self.zeile(8);
-            z.add_child(&self.bild(ware(Ware::Werkzeug), 32., if welt.stumpf(b) { "Das Werkzeug ist hin. Mit neuem geht es schneller." } else { "Das Werkzeug hält nicht mehr lange" }));
-            z.add_child(&self.messer(b.geschirr.max(0.03), 110., 12., Color::from_rgb(1.7, 0.45, 0.4), "So viel hält das Werkzeug hier noch aus"));
+            let mut z = self.geschirr(welt, b);
             let schmied = welt.bauten.iter().any(|x| x.art == Art::Schmiede && !x.waffen && welt.lage(x.id) == Lage::Arbeitet);
             if welt.bestand(Ware::Werkzeug) == 0 && !schmied {
                 if let Some(o) = self.bestellung(welt, Ware::Werkzeug, 2) {
@@ -3659,6 +3652,9 @@ impl Werk {
         z.add_child(&self.zahl(&format!("+{}", h.verdient), 21, false, "Das hat das Haus bisher eingebracht"));
         z.add_child(&self.zahl(&format!("{} {}", h.naechte, if h.naechte == 1 { "Nacht" } else { "Nächte" }), 17, false, "So oft hat hier jemand geschlafen"));
         t.add_child(&z);
+        if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Gaestehaus) {
+            t.add_child(&self.wirtstisch(welt, b));
+        }
     }
     /// Where the thalers can go: what is being built, and at most two offers with price and effect as signs.
     fn vorhaben(&self, welt: &Welt, t: &mut Gd<VBoxContainer>) {
@@ -3752,6 +3748,9 @@ impl Werk {
         z.add_child(&self.messer(laune.max(0.03), 96., 13., if laune < 0.3 { Color::from_rgb(1.7, 0.45, 0.4) } else { Color::from_rgb(1.2, 1., 0.5) }, sagt));
         if allein {
             z.add_child(&self.bild(bild("lage", "keinehand"), 30., sagt));
+            let mut l = self.zahl(&format!("×{}", regeln::bulle::ALLEIN), 18, false, sagt);
+            l.add_theme_color_override("font_color", SCHLECHT);
+            z.add_child(&l);
         }
         let gross = welt.vieh.kaelber.iter().filter(|k| welt.tag() >= k.tag + REIF).count();
         z.add_child(&self.bild(bild("gesicht", "kalb"), 40., "Kälber, höchstens drei. Jeder Bauernhof hat Kühe für ihn."));
@@ -4377,7 +4376,7 @@ impl Werk {
     fn verkaufkachel(&self, welt: &Welt, h: Option<&regeln::markt::Haendler>, w: Ware) -> Gd<PanelContainer> {
         let da = welt.gezaehlt(w)[0];
         let kerbe = welt.kerben[w as usize];
-        let zahlt = h.map_or(welt.bestellpreis(w) - 1, |h| welt.erloes(h, w));
+        let zahlt = h.map_or(welt.marktpreis(w), |h| welt.erloes(h, w));
         let gruende = h.map_or(vec![], |h| welt.preisgruende(h, w, false));
         let gilt = welt.kerbe_gilt(w).unwrap_or(0);
         let geht = da.saturating_sub(gilt);
@@ -4386,6 +4385,10 @@ impl Werk {
         // He buys from the store only, what lies in the homes is not for sale.
         let mut o = self.angebot(w, da as u16, zahlt, &gruende, false);
         let mut mehr = Zusatz::preis(zahlt, &gruende, false);
+        if let Some((b, x)) = self.saettigung(welt, w) {
+            mehr.push(x);
+            warum::preisbalken(&mut o, &b);
+        }
         let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
         let mut k = self.zeile(4);
         if let Some(n) = kerbe {
@@ -4684,6 +4687,9 @@ impl Werk {
                     l.add_theme_color_override("font_color", SCHLECHT);
                 }
                 z.add_child(&l);
+            }
+            if fehlt && welt.unterhalt_ruf() {
+                z.add_child(&self.ansehen(1, false, "Zum zweiten Mal kein Mörtel: Alle drei Nachbarn sehen es von ihren Fenstern"));
             }
             t.add_child(&self.streifen(&z, fehlt));
         }

@@ -40,6 +40,8 @@ struct Lauf {
     rang: [f64; 7],
     /// Mornings on which families could have come, by what kept them away: nothing, hunger, roof, mood, no house.
     zuzug: [[u32; 5]; 4],
+    /// Of the hungry mornings: an empty larder, one family, several. And mornings on which only a single missed supper was to blame, which is forgiven.
+    hungrig: [u32; 4],
     spitze: usize,
     leute: usize,
     /// Dead of hunger, cold, fight; those who left.
@@ -120,6 +122,12 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
                     None => 0,
                 };
                 l.zuzug[w.jahreszeit() as usize][k] += 1;
+                match w.zuzug_haelt() {
+                    Some(regeln::zuzug::Haelt::Vorrat) => l.hungrig[0] += 1,
+                    Some(regeln::zuzug::Haelt::Hunger(v)) => l.hungrig[1 + (v.len() > 1) as usize] += 1,
+                    None if w.haushalte.iter().any(|h| h.hunger > 0.) => l.hungrig[3] += 1,
+                    _ => {}
+                }
             }
             21 => {
                 l.spitze = l.spitze.max(w.dorf().count());
@@ -227,6 +235,7 @@ fn main() {
     for j in 0..4 {
         println!("  {} {:?}", ["Frühling", "Sommer  ", "Herbst  ", "Winter  "][j], (0..5).map(|k| alle.iter().map(|l| l.zuzug[j][k]).sum::<u32>()).collect::<Vec<_>>());
     }
+    println!("Hungrige Morgen: leere Kammer, eine Familie, mehrere, verziehen {:?}", (0..4).map(|k| alle.iter().map(|l| l.hungrig[k]).sum::<u32>()).collect::<Vec<_>>());
     println!("Beutel am Abend: Mitte, kleinster, größter");
     for t in (9..tage as usize).step_by(10) {
         let mut v: Vec<i32> = alle.iter().filter_map(|l| l.beutel.get(t).copied()).collect();

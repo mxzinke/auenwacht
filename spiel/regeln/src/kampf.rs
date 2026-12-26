@@ -178,10 +178,13 @@ impl Welt {
         let wert: i32 = [Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Tuch, Wein, Brot].iter().map(|&w| self.bestand(w) as i32 * w.wert()).sum();
         wert as f32 + self.taler as f32 * 1.5
     }
-    pub(crate) fn gefahr_stunde(&mut self) {
-        // The racks in the towers are already included in the stock.
+    /// Weapons the towers want and nobody has made yet. The racks are already included in the stock.
+    pub fn waffen_fehlen(&self) -> u32 {
         let soll: u32 = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| self.gestell_soll(b) as u32).sum();
-        let fehlt = soll > self.bestand(Waffen);
+        soll.saturating_sub(self.bestand(Waffen))
+    }
+    pub(crate) fn gefahr_stunde(&mut self) {
+        let fehlt = self.waffen_fehlen() > 0;
         let eilig = fehlt && self.bestand(Werkzeug) >= 2;
         for b in self.bauten.iter_mut().filter(|b| b.art == Schmiede) {
             b.eilig = eilig;
