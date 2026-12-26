@@ -1507,7 +1507,7 @@ impl Tafel {
                 z.add_child(&k);
             }
             if s.bereit {
-                z.add_child(&w.bild(bild("knopf", if s.zu { "ring" } else { "mauer" }), 46., if s.zu { "Rundum zu" } else { "Hier kann man noch außen herum" }));
+                z.add_child(&w.bild(bild("knopf", if s.zu { "ring" } else { "mauer" }), 46., if s.zu { "Rundum zu" } else { "Die Mauer hat noch eine Lücke" }));
                 w.zugzahlen(&mut z, &s, true);
             }
             z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Eine Ecke zurück", Wunsch::ZugZurueck));
@@ -1875,7 +1875,7 @@ impl Tafel {
                     knapp(&t);
                 }
                 let wann = texte::in_tagen(welt.zahltag_in());
-                t.hinweis(&umbrich(&if sold > 0 { format!("Zahltag ist {wann}, und es fehlen noch {sold}.\nKlick zeigt, was kommt und geht.") } else { "Taler. Klick zeigt, was kommt und geht.".into() }));
+                t.hinweis(&umbrich(&if sold > 0 { format!("Zahltag ist {wann}. Uns fehlen {sold} Taler.\nKlick zeigt, wo das Geld bleibt.") } else { "Taler. Klick zeigt, wo sie bleiben.".into() }));
                 w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Beutel)));
             } else {
                 w.sag(&t.clone().upcast(), "Taler. Mehr davon gibt es am Markttag, wenn wir etwas verkaufen.");
@@ -2101,7 +2101,7 @@ impl Tafel {
                 bild("knopf", "abriss"),
                 px,
                 s.modus == Modus::Abriss,
-                "Abreißen: klick auf das Haus. Brett für Brett kommt alles zurück.",
+                "Klick zum Abreißen aufs Haus. Wir retten, was heil bleibt.",
                 Wunsch::Modus(if s.modus == Modus::Abriss { Modus::Schau } else { Modus::Abriss }),
             ));
             if wache {
@@ -2929,7 +2929,7 @@ impl Werk {
         let preis = (w.wert() + 1) * n as i32;
         let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
         let mut z = self.zeile(8);
-        let hinweis = if da > 0 { format!("{} bringt {n} {}. Noch ein Klick, und die Bestellung ist vom Tisch.", gast.name(), w.name()) } else { format!("{n} {} bei {} bestellen. Bezahlt wird, was der Beutel hergibt.", w.name(), gast.name()) };
+        let hinweis = if da > 0 { format!("{} bringt {n} {}. Klick zum Abbestellen.", gast.name(), w.name()) } else { format!("{n} {} bei {} bestellen. Bezahlt wird, was der Beutel hergibt.", w.name(), gast.name()) };
         z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(gast)), 48., da > 0, &hinweis, Wunsch::Tu(Befehl::Bestelle(w, if da > 0 { 0 } else { n }))));
         z.add_child(&self.posten(w, n, 30., false));
         let mut p = self.zeile(3);
@@ -2954,7 +2954,7 @@ impl Werk {
         }
         for _ in da.len()..voll {
             // An empty place: one click brings the nearest free pair of hands.
-            let mut b = self.knopf(bild("lage", "keinehand"), px, false, "Hier fehlt jemand. Klick, und der Nächste kommt.", Wunsch::Einstellen(id));
+            let mut b = self.knopf(bild("lage", "keinehand"), px, false, "Hier fehlt jemand. Klick, der Nächste kommt.", Wunsch::Einstellen(id));
             b.set_modulate(Color::from_rgba(1., 1., 1., 0.85));
             z.add_child(&b);
         }
@@ -2998,7 +2998,7 @@ impl Werk {
             z.add_child(&self.bild(bild("lage", "bau"), 32., "Stück für Stück, vom Tor aus"));
             z.add_child(&self.text(&format!("{steht}/{alle}"), 18, false));
         } else {
-            z.add_child(&self.knopf(bild("grund", "unbewacht"), 42., false, "Wer sucht, findet das Loch. Klick zeigt es dir. Dann zieh den Ring zu!", Wunsch::Luecke));
+            z.add_child(&self.knopf(bild("grund", "unbewacht"), 42., false, "Zeig mir das Loch in der Mauer", Wunsch::Luecke));
             z.add_child(&self.text("Noch offen", 18, false));
         }
         r.add_child(&z);
@@ -3067,7 +3067,7 @@ impl Werk {
         }
         z.add_child(&self.luft());
         let baut = steht < alle && !welt.ring.zu;
-        z.add_child(&self.knopf(bild("knopf", "mauer_weg"), 46., s.frage == Some(b.id), if baut { "Alles zurück, was noch nicht steht" } else { "Die ganze Mauer abreißen. Ein einzelnes Stück geht unten mit dem roten Kreuz." }, Wunsch::MauerWeg));
+        z.add_child(&self.knopf(bild("knopf", "mauer_weg"), 46., s.frage == Some(b.id), if baut { "Nur weg, was noch im Bau ist" } else { "Die ganze Mauer abreißen. Ein einzelnes Stück geht unten mit dem roten Kreuz." }, Wunsch::MauerWeg));
         t.add_child(&z);
         t
     }
@@ -3084,7 +3084,7 @@ impl Werk {
         let mut r = self.stapel(8);
         let mut z = self.zeile(7);
         if b.abriss {
-            z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Brett für Brett kommt alles zurück ins Lager"));
+            z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Was heil bleibt, tragen wir ins Lager"));
             z.add_child(&self.text("Wird abgetragen", 18, false));
         } else if let Lage::Fehlt(w) | Lage::WartetBau(w) = lage {
             z.add_child(&self.bild(bild("lage", "wartet"), 30., texte::lage(lage)));
@@ -3138,7 +3138,7 @@ impl Werk {
             }
             k.add_child(&self.knopf(bild("knopf", "zuerst"), 48., welt.zuerst == Some(id), "Diese Baustelle zuerst", Wunsch::Tu(Befehl::Zuerst(id))));
             k.add_child(&self.luft());
-            k.add_child(&self.knopf(bild("knopf", "abriss"), 48., false, "Nicht bauen. Das Holz kommt zurück", Wunsch::Abriss(id)));
+            k.add_child(&self.knopf(bild("knopf", "abriss"), 48., false, "Bau absagen und Holz retten", Wunsch::Abriss(id)));
             t.add_child(&k);
             return Some(t);
         }
@@ -3716,7 +3716,7 @@ impl Werk {
         if m.tauglich() && m.rolle == Rolle::Dorf {
             let mut z = self.zeile(6);
             let an = s.modus == Modus::Versetzen(id);
-            z.add_child(&self.knopf(bild("knopf", "leute"), 48., an, "Woanders einsetzen: Klick auf das Haus. Ohne diesen Knopf geht es mit der rechten Maustaste.", Wunsch::Modus(if an { Modus::Schau } else { Modus::Versetzen(id) })));
+            z.add_child(&self.knopf(bild("knopf", "leute"), 48., an, "Wo soll die Arbeit weitergehen? Klick aufs Haus. Ohne diesen Knopf geht es mit Rechtsklick.", Wunsch::Modus(if an { Modus::Schau } else { Modus::Versetzen(id) })));
             if m.arbeit.is_some() {
                 z.add_child(&self.knopf(bild("lage", "steht"), 48., false, "Freistellen. Baut und trägt dann.", Wunsch::Tu(Befehl::Umsetzen { mensch: id, bau: None })));
             }
@@ -3863,7 +3863,7 @@ impl Werk {
                     self.bauknopf(welt, a, 58., false, if reich { Wunsch::Modus(Modus::Bau(a)) } else { Wunsch::Sag(format!("{}: {} von {preis} Talern sind da.", a.name(), welt.taler)) }),
                     match a {
                         Art::Brunnenhaus => &[("ware", "brot", "Brot schneller fertig"), ("ware", "bier", "Bier schneller fertig"), ("grund", "krank", "Seltener krank")],
-                        Art::Stadtkirche => &[("grund", "dank", "Die Leute gehen gerader"), ("gesicht", "fremd_pilger", "Pilger kommen und lassen etwas da"), ("grund", "sicher", "Zuflucht für die Kinder"), ("rang", "reichsstadt", "Ohne Kirche keine Reichsstadt")],
+                        Art::Stadtkirche => &[("grund", "dank", "Hebt die Laune im Dorf"), ("gesicht", "fremd_pilger", "Pilger kommen und lassen etwas da"), ("grund", "sicher", "Zuflucht für die Kinder"), ("rang", "reichsstadt", "Ohne Kirche keine Reichsstadt")],
                         Art::Glockenturm => &[("knopf", "markt", "Händler nehmen 2 Fuhren mehr, ehe der Preis fällt"), ("ware", "taler", "Am Markttag bleibt mehr hängen")],
                         Art::Gaestehaus => &[("ware", "taler", "Jeder Gast zahlt sein Bett, mit Abendbrot mehr"), ("knopf", "markt", "Händler handeln einen zweiten Tag"), ("knopf", "klatsch", "Gäste bringen Neuigkeiten")],
                         _ => &[("knopf", "markt", "Ein zweiter Jahrmarkt im Frühling"), ("grund", "fest", "Mit Fest am Abend")],
@@ -3914,7 +3914,7 @@ impl Werk {
         z.add_child(&self.medaillon(bild("gesicht", "bulle"), 56., false, &format!("{name}. Antippen: hinschauen"), Wunsch::Zeig([x, y])));
         let allein = welt.haende(id) == 0;
         let los = b.lage == Lage::Los;
-        let sagt = if los { "Unterwegs. Er kommt wieder, wenn er alles gesehen hat." } else if allein { "Ohne Hirten wird ihm fünfmal so schnell langweilig" } else { "Seine Laune. Leer heißt: Er geht spazieren." };
+        let sagt = if los { "Unterwegs. Er kommt wieder, wenn er alles gesehen hat." } else if allein { "Ohne Hirten wird ihm fünfmal so schnell langweilig" } else { "Ist der Balken leer, büxt er aus." };
         let laune = if los { 0. } else { 1. - b.unruhe.clamp(0., 1.) };
         z.add_child(&self.messer(laune.max(0.03), 96., 13., if laune < 0.3 { Color::from_rgb(1.7, 0.45, 0.4) } else { Color::from_rgb(1.2, 1., 0.5) }, sagt));
         if allein {
@@ -4218,7 +4218,7 @@ impl Werk {
                     let schont = welt.schont();
                     let feige = welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe));
                     for (was, b, text) in [
-                        (V::Mistgabeln, bild("knopf", "leute"), if feige { "Mistgabeln! Vier Leute stellen sich hin. Die wollen nur ihr Glück versuchen und drehen dann um. Morgen wird verschlafen.".into() } else { "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie.".into() }),
+                        (V::Mistgabeln, bild("knopf", "leute"), if feige { "Bis zu vier Leute greifen zur Mistgabel. Das dürfte die Räuber vertreiben. Morgen schlafen die Helfer aus.".into() } else { "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie.".into() }),
                         (V::Burg, bild("bau", "burg"), format!("Das Teuerste in die Burg tragen, sechs Leute.{}", if welt.truhe_lockt() { " An die Truhe kommt dann auch keiner." } else { "" })),
                         (V::Topfdeckel, bild("knopf", "ton"), format!("Topfdeckel! {laerm}{}. Schlafen kann auch keiner.", if schont { "" } else { ", und keiner traut sich mit der Fackel" })),
                     ] {
@@ -4440,7 +4440,7 @@ impl Werk {
             let da = welt.bestellt[w as usize];
             let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
             let k = if da > 0 {
-                format!("{} bringt {wann} {da} {}. Noch ein Klick, und die Bestellung ist vom Tisch.", gast.name(), w.name())
+                format!("{} bringt {wann} {da} {}. Klick zum Abbestellen.", gast.name(), w.name())
             } else {
                 format!("4 {} bei {} bestellen, rund {} Taler. Kommt {wann}.", w.name(), gast.name(), (w.wert() + 1) * 4)
             };
@@ -4469,7 +4469,7 @@ impl Werk {
         match k {
             Some(k) => {
                 z.add_child(&self.klein("−", setze(Some(k.saturating_sub(5)))));
-                let mut l = self.zahl(&k.to_string(), 19, false, "Unter diese Zahl geht kein Händler. Eigene Leute dürfen.");
+                let mut l = self.zahl(&k.to_string(), 19, false, "So viel bleibt für uns. Da darf kein Händler ran.");
                 l.set_custom_minimum_size(Vector2::new(30., 0.));
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 z.add_child(&l);
@@ -4642,7 +4642,7 @@ impl Werk {
         let summe = welt.bestellsumme(g);
         if summe > 0 {
             let reicht = summe <= welt.taler;
-            let satz = if reicht { "So viel kostet die Bestellung ungefähr. Bezahlt wird, wenn er da ist." } else { "Das wird teurer, als der Beutel dick ist. Er lädt dann nur so viel ab, wie wir zahlen können." };
+            let satz = if reicht { "So viel kostet die Bestellung ungefähr. Bezahlt wird, wenn er da ist." } else { "Dafür ist der Beutel zu dünn. Er lädt nur ab, was wir zahlen können." };
             let mut k = self.zeile(4);
             k.add_child(&self.bild(bild("knopf", "wunsch"), 26., ""));
             let mut l = self.text(&format!("−{summe}"), 22, false);
@@ -5130,7 +5130,7 @@ impl Werk {
                 n.set_custom_minimum_size(Vector2::new(platz, 0.));
                 z.add_child(&n);
                 z.add_child(&self.text(&k.datum(), 17, true));
-                format!("Platz {i}: {} Leute, gesichert am {}. Ein Klick sichert dieses Dorf hier.", k.leute, k.wann)
+                format!("Platz {i} überschreiben? Da wohnen schon {} Leute, gesichert am {}.", k.leute, k.wann)
             }
             None if crate::gibt_es(i) => {
                 z.add_child(&self.text("Diese Seite ist zerrissen", 18, true));
@@ -5293,7 +5293,7 @@ impl Werk {
             v.add_child(&r);
         }
         let mut z = self.zeile(12);
-        z.add_child(&self.knopf(bild("knopf", "nachlese"), 46., an, if an { "Liest er an jedem Neujahr vor. Klick: nicht mehr." } else { "Er liest es nicht mehr von selbst vor. Klick: doch wieder." }, Wunsch::Jahresblatt));
+        z.add_child(&self.knopf(bild("knopf", "nachlese"), 46., an, if an { "Wendelin liest zu Neujahr vor. Klick für Ruhe." } else { "Klick, dann liest Wendelin zu Neujahr wieder vor." }, Wunsch::Jahresblatt));
         z.add_child(&self.luft());
         z.add_child(&self.wortknopf("Auf ein Neues!", 260., Wunsch::Blatt(None)));
         v.add_child(&z);
