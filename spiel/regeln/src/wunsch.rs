@@ -674,11 +674,8 @@ impl Welt {
         }
         // Ox and wagon behind the stall of a trader.
         for m in self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Haendler(i) if self.haendler.iter().any(|h| h.id == i && (h.da || m.wagen_steht()) && abstand(h.platz, m.ort) < 1.6 || m.drin.is_some()))) {
-            let Some([o, w]) = m.zug else { continue };
-            let d = (o[0] - w[0]).atan2(o[1] - w[1]);
-            let auf = |q: Ort, l: f32| [q[0] + l * d.sin(), q[1] + l * d.cos()];
-            neu.push((auf(o, 0.4), d, [0.45, 1.3]));
-            neu.push((auf(w, -0.85), d, [1., 1.8]));
+            let Some(zug) = m.zug else { continue };
+            neu.extend(crate::platz::abgestellt(zug));
         }
         if neu != self.gestelle {
             self.gestelle = neu;
