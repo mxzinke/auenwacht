@@ -55,9 +55,9 @@ Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. **Das Aufbaue
 
 Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kurzer Start. Beides wird später erledigt und bleibt Bedingung für die erste spielbare Version:
 
-- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms
+- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms. Stand 26.12., Build.3 auf dem M2: 40 Bilder, 99 von 100 unter 28 ms, der Grafikchip braucht 25 ms (Build.1: 23 Bilder und 43 ms, dort mit einem Viertel mehr Bildpunkten). Schwächste Stelle ist der Winteranfang mit 23 Bildern und 42 ms ([Messung](messungen/2026-12-26-m2-air-build3.txt))
 - [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 %
-- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden
+- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden. Stand 26.12. auf der P530: einen großen Stand aus dem laufenden Spiel laden 9 bis 12 s
 
 ## Etappe 1: Spielbarer Kern
 
@@ -81,7 +81,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 - [x] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall (Abnahme B, 25.12.: Wache wählen und Räuber rechts anklicken, Person wählen und Betrieb rechts anklicken setzt um, Rechtsklick schließt Tafeln)
 - [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
-- [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen
+- [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen. Stand 26.12. auf der P530: Mitte 84 ms, 99 von 100 unter 182 ms, davon arbeitet der Prozessor 10 ms, der Rest wartet auf den Grafikchip. Auf dem M2 mit Build.3: 99 von 100 unter 45 ms, Mitte 21 ms bis das Bild an den Chip geht
 - [x] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt (25.12.: acht Stellen angeklickt, Unpassendes erscheint nicht mehr)
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
@@ -96,11 +96,11 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 - [x] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen. Belegt am 26.12. in Bildreihen: Schläge, Kerbe, Fall, Stamm auf der Schulter, Hacken, Bündel ins Regal und zur Haustür; Angel, Korb am Steg, Lagerbrett, Korb durch den Regen bis ins Haus
 - [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [x] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft (26.12.: jede Bewegung einzeln geprüft, siehe `spiel/bewegung/PRUEFUNG.md`; Abstand nach Stammdicke, Kerbe unter der Schneide)
-- [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge. Stand 26.12. (`werkzeug/glieder`, zwei Stände): über 2 cm rutschen bei Leuten 0,07 und 0,30 % der Auftritte, bei Tieren 0,61 und 0,84 %, einzelne Ausreißer bis 59 cm. Speer und Gabel liegen 3 bis 5 cm neben der Hand, der Kornsack 8 cm. Karren fahren über die Stämme vor der Holzfällerhütte, sie fehlen in `Art::vorbau()`
-- [ ] Übergänge zwischen Bewegungen springen nicht. Stand 26.12.: Sprünge über 25° bei Leuten 0,09 und 0,23 %, bei Tieren 0,79 und 1,31 %; am deutlichsten der Hund vom Stehen ins Sitzen
+- [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge. Stand 26.12. (`werkzeug/glieder`, sieben Stände, je 60 s, vorher und nachher): über 2 cm rutschen bei Leuten 0,12 bis 0,36 % der Auftritte (vorher 0,11 bis 0,40 %), der weiteste Ausreißer 34 statt 77 cm, meist beim Drehen aus dem Stand. Bei Tieren sind es 0,43 bis 0,82 % (vorher 0,25 bis 0,54 %): Rehe und Hunde gehen jetzt im Bogen, statt auf der Stelle zu drehen, das kostet meist 2 bis 4 cm. Hände liegen in Ruhe 1 bis 3 cm am Griff, der Pfeil 5 cm. Karren fahren um die Stämme vor der Holzfällerhütte. Zur Bank am Webstuhl geht nur, wer hinkommt. Kein Huhn, Hund, Schwein und keine Katze steht mehr in einer Wand. Offen: diese Ausreißer, und im vollen Dorf (Stand `kirche`) kommen sich Leute weiter bis auf 45 cm nahe, 94 Treffer in 60 s (vorher 80)
+- [ ] Übergänge zwischen Bewegungen springen nicht. Stand 26.12. (sieben Stände, vorher und nachher): Der Hund setzt sich fließend in 0,9 s. Niemand wird mehr im Gehen versetzt: Am Dorfbrunnen und hinter Haustüren sprang ein ganzer Mensch bis 150 cm in einem Bild, jetzt springt bei Leuten kein Glied weiter als 36 cm, bis auf eine Wache, die vom Turm kommt (293 cm, offen). Bei Tieren höchstens 63 cm statt 187. Gelenke springen über 25° bei Leuten in 0,11 bis 0,26 % der Bilder (vorher 0,10 bis 0,21 %), bei Tieren in 0,67 bis 2,80 % (vorher 0,71 bis 2,93 %, meist schnelle Hühnerbeine). In den Bildreihen fällt davon nichts auf, der Anteil bei den Leuten ist aber nicht besser geworden
 - [x] Alle Bewegungen sind selbst gemacht oder aus freien Quellen, die offen im Repo liegen dürfen
 - [x] Tiere haben Gründe: Hunger, Ruhe, Scheu, Neugier. Das Huhn weicht aus, der Hund läuft mit (26.12.: Hühner kommen zum Dreschen, die Katze geht dem Fisch nach, das Reh sichert)
-- [ ] Zehn Minuten Zusehen aus 6 bis 10 m Abstand, ohne dass etwas unsinnig wirkt
+- [x] Zehn Minuten Zusehen aus 6 bis 10 m Abstand, ohne dass etwas unsinnig wirkt (26.12.: 44 Bildreihen von je 12 bis 15 s, zusammen rund zehn Minuten, zwei Bilder je Sekunde: alle vier Jahreszeiten, Morgen, Abend, Nacht und Regen, Hofarbeit, Werkstätten und Haustüren. Was auffiel, ist behoben. Frühling, Sommer und Haustüren sind mit dem letzten Stand noch einmal gefilmt, ohne Befund. In einigen Bildern steht ein Dach vor der Kamera. Wache auf der Mauer und Kornernte kamen nicht vor die Kamera)
 - [ ] Der Auftraggeber sagt: So soll das ganze Spiel aussehen
 
 ## Etappe 4: Oberfläche mit Charme

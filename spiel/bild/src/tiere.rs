@@ -91,6 +91,8 @@ pub struct Tiere {
     rinder: HashMap<u32, Tier>,
     kaelber: HashMap<String, Gd<ArrayMesh>>,
     am_strick: Option<u32>,
+    /// Shared, for whoever lives also changes the rest of us meanwhile.
+    mauern: std::rc::Rc<Mauern>,
     los: u64,
     /// Metres a second for which each gait is drawn.
     gaenge: HashMap<(Sorte, &'static str), f32>,
@@ -178,6 +180,7 @@ impl Tiere {
                 v
             }),
             muetter: vec![],
+            mauern: Default::default(),
             herde: vec![],
             zug: HashMap::new(),
             los: 0x9e37_79b9_7f4a_7c15,
@@ -319,6 +322,9 @@ impl Tiere {
             .collect();
         Self::vieh_leute(welt, &mut leute);
         let zeit = dt * tempo;
+        if let Some(m) = std::rc::Rc::get_mut(&mut self.mauern) {
+            m.merke(welt);
+        }
         // Where the flock stands or is heading: wool needs room.
         self.wolle.clear();
         self.wolle.extend(herde.iter().filter(|t| t.sorte == Sorte::Schaf).map(|t| (t.heim, t.nr, t.ort, t.ziel.unwrap_or(t.ort))));
@@ -342,7 +348,7 @@ impl Tiere {
             t.stoss = [0, 1].map(|k| t.stoss[k] + (soll[k] - t.stoss[k]) * (1. - (-7. * kurz).exp()));
             if t.stoss[0].hypot(t.stoss[1]) > 0.02 {
                 let p = [t.ort[0] + t.stoss[0] * kurz, t.ort[1] + t.stoss[1] * kurz];
-                if tritt(welt, t, p) {
+                if tritt(welt, &self.mauern, t, p) {
                     t.ort = p;
                 }
             }

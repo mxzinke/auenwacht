@@ -316,7 +316,7 @@ impl Welt {
     }
     /// Nobody takes a stage apart in the dark: whatever needs a ladder on the square waits for the morning.
     fn dran(&self, f: &Feier, a: &Aufbau) -> bool {
-        !f.raeumt || self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || matches!(a.was, Festding::Tisch | Festding::Bude)
+        !f.baut_ab() || self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || matches!(a.was, Festding::Tisch | Festding::Bude)
     }
     /// Once a second, before and after a feast: enough hands, not more than needed.
     pub(crate) fn trupp_rufen(&mut self, f: &Feier) {
@@ -330,14 +330,14 @@ impl Welt {
             .filter(|a| self.dran(f, a))
             .map(|a| {
                 let n = a.was.lasten().len() as f32;
-                if f.raeumt { a.stand * a.was.muehe() * 0.6 + a.geholt as f32 * gang } else { (1. - a.stand) * a.was.muehe() + (n - a.geholt as f32) * gang }
+                if f.baut_ab() { a.stand * a.was.muehe() * 0.6 + a.geholt as f32 * gang } else { (1. - a.stand) * a.was.muehe() + (n - a.geholt as f32) * gang }
             })
             .sum();
-        let zeit = if f.raeumt { 30. } else { (f.ab - self.zeit) as f32 * 0.7 };
+        let zeit = if f.baut_ab() { 30. } else { (f.ab - self.zeit) as f32 * 0.7 };
         let gross = self.dorf().filter(|m| m.tauglich()).count();
         let will = (offen / zeit.max(30.)).ceil().clamp(2., 14.) as usize;
         // In the evening whoever is still there takes something along, by day the village has other work too.
-        let abends = f.raeumt && self.stunde() > 20.;
+        let abends = f.baut_ab() && self.stunde() > 20.;
         let will = will.min(if abends { gross } else { (gross / 2).clamp(2, 10) });
         if trupp.len() < will && offen > 0. {
             let aus: Vec<u32> =
@@ -391,17 +391,17 @@ impl Welt {
     /// The next thing to do for one of the helpers. False if there is nothing left for these hands.
     pub(crate) fn festgriff(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(f) = self.feier.clone().filter(|f| f.trupp.contains(&m.id)) else { return false };
-        let frueh = self.zeit >= f.ab - self.vorlauf();
+        let frueh = f.baut_ab() || self.zeit >= f.ab - self.vorlauf();
         // What is left at midnight stands there until the morning.
-        let wach = !f.raeumt || self.festwach();
+        let wach = !f.baut_ab() || self.festwach();
         if !frueh || !wach || self.alarm() || m.krank || self.bedroht(m.ort, 14.).is_some() {
             return false;
         }
         // Once the feast is on, flute and juggler play, and the others drive in the nails.
-        if self.fest > 0. && !f.raeumt && m.festlast.is_none() && self.spielleute_mit(Some(m)).contains(&Some(m.id)) {
+        if self.fest > 0. && !f.baut_ab() && m.festlast.is_none() && self.spielleute_mit(Some(m)).contains(&Some(m.id)) {
             return false;
         }
-        let ab = f.raeumt;
+        let ab = f.baut_ab();
         let mit_leiter = m.festlast == Some(Leiter);
         let leitern = |k: usize| self.dabei(f.id, k, |w| matches!(w, Wirkung::Festleiter(..)));
         // Up the ladder first: that is what the others wait for.
@@ -558,7 +558,7 @@ impl Welt {
     pub(crate) fn festbau(&mut self, m: &Mensch, id: u32, k: u8, dt: f32) -> bool {
         let buehne = self.buehne.is_some();
         let Some(f) = self.feier.as_mut().filter(|f| f.id == id) else { return true };
-        let ab = f.raeumt;
+        let ab = f.baut_ab();
         let Some(a) = f.dinge.get_mut(k as usize) else { return true };
         if ab && buehne && a.was == Festding::Buehne {
             return false;
@@ -587,7 +587,7 @@ impl Welt {
         let dran = |x: &Mensch| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festheben(i, j, _))) if *i == id && *j == k);
         let n = 1 + self.leute.iter().filter(|x| x.id != m.id && dran(x)).count();
         let Some(f) = self.feier.as_mut().filter(|f| f.id == id) else { return true };
-        let ab = f.raeumt;
+        let ab = f.baut_ab();
         let Some(a) = f.dinge.get_mut(k as usize) else { return true };
         if if ab { a.stand <= LIEGT + EPS } else { a.fertig() } {
             a.stand = if ab { LIEGT } else { 1. };
@@ -617,7 +617,7 @@ impl Welt {
     }
     /// A load has arrived. Barrels do not come up under somebody's feet.
     pub(crate) fn stell_hin(&mut self, m: &mut Mensch, id: u32, k: u8) -> bool {
-        let Some(a) = self.feier.as_mut().filter(|f| f.id == id && !f.raeumt).and_then(|f| f.dinge.get_mut(k as usize)) else { return false };
+        let Some(a) = self.feier.as_mut().filter(|f| f.id == id && !f.baut_ab()).and_then(|f| f.dinge.get_mut(k as usize)) else { return false };
         if m.festlast.take().is_none() || a.geholt as usize >= a.was.lasten().len() {
             return false;
         }

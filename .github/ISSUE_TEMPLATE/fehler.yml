@@ -13,16 +13,16 @@ body:
     id: steps
     attributes:
       label: Wie kommt man dorthin?
-      description: Am meisten hilft ein Spielstand. Im Menü „Als Datei sichern“ wählen, die .auen-Datei in eine ZIP-Datei legen und hier hineinziehen.
+      description: Am meisten hilft Euer Dorf. Es liegt als dorf-1.json bis dorf-4.json auf dem Mac unter ~/Library/Application Support/Auenwacht, unter Linux in ~/.local/share/Auenwacht. Bitte in eine ZIP-Datei legen und hier hineinziehen.
   - type: input
     id: where
     attributes:
       label: Ausgabe und Gerät
-      placeholder: 0.0.1-Build.1, MacBook Air M2, macOS 26
+      placeholder: 0.0.1-Build.3, MacBook Air M2, macOS 26
     validations:
       required: true
   - type: textarea
     id: picture
     attributes:
-      label: Bild oder „Bild messen“-Bericht
-      description: Bei Rucklern bitte den Bericht aus Einstellungen → Bild messen einfügen.
+      label: Bild oder Messbericht
+      description: Bei Rucklern bitte unter Einstellungen „Leistung messen“ wählen und die Datei leistung.txt aus demselben Ordner anhängen.

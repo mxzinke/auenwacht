@@ -4,6 +4,8 @@ global uniform float jahresgang;
 global uniform vec2 wind;
 // What the character of the valley does to the grass; alpha: how much of it is peat and heather.
 global uniform vec4 talton;
+// From high up the turf in the sun is brighter, see licht.rs.
+global uniform float wiesenlicht;
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap;
 // Red: worn grass, green: near houses, blue: flowers, alpha: tall grass.
 uniform sampler2D garten : repeat_disable,filter_linear;
@@ -43,7 +45,7 @@ vec3 wiesenton(vec2 p,vec4 g){
     float herbst=smoothstep(.47,.70,jahresgang);
     c*=mix(vec3(1.),vec3(.88,1.10,1.02),frueh);
     vec3 falb=mix(vec3(.118,.100,.022),vec3(.190,.108,.028),smoothstep(.35,.7,.5*a.g+.5*b.x));
-    return mix(c,falb,herbst*(.62-.22*g.g));
+    return mix(c,falb,herbst*(.62-.22*g.g))*wiesenlicht;
 }
 vec3 geschaut(vec3 c,vec2 p){
     if (bodenschau<.01) return c;

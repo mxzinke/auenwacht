@@ -17,6 +17,8 @@ pub struct Wetter {
 pub struct Licht {
     /// Godot lays its haze over everything behind the valley in a pass of its own, to compare.
     immer: bool,
+    /// How much of the clear distance of a fine day there is, 0 only to measure what it costs.
+    luftig: f32,
     pub wetter: Wetter,
     pub niederschlag: f32,
     tag: f32,
@@ -108,6 +110,7 @@ pub fn angaben() {
             "gluehen",
             "kantenlicht",
             "talton",
+            "wiesenlicht",
             "himmel_r",
             "himmel_g",
             "himmel_b",
@@ -124,7 +127,7 @@ pub fn angaben() {
         ] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
-                    "gluehen" | "kantenlicht" => (Typ::FLOAT, 1f32.to_variant()),
+                    "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                     "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
@@ -197,6 +200,7 @@ impl Licht {
         eltern.add_child(&licht);
         let mut s = Self {
             immer: false,
+            luftig: 1.,
             ton,
             getont: 1.,
             kuppel,
@@ -224,6 +228,7 @@ impl Licht {
             "x_ssao" => crate::fugen::schalte(an),
             "x_glow" => self.luft.set_glow_enabled(an),
             "x_kuppel" => self.immer = an,
+            "x_luftig" => self.luftig = an as u8 as f32,
             // As Godot lays it out; seen as soon as the smoothing changes.
             "x_gross" => {
                 crate::vorab::GROSS.store(an, std::sync::atomic::Ordering::Relaxed);
@@ -394,9 +399,13 @@ impl Licht {
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
         let fern = (hoehe - 70.).max(0.);
-        let von = 96. + 13. * abend - 72. * w.nebel - 12. * dunst - 62. * w.regen + drueber * 0.53 + fern * 1.15;
+        // By day wood, lake and rock behind the village step back a little for whoever looks from high up. It sets in so softly that the
+        // roofs stay clear.
+        let luftig = self.luftig * tag * stufe(28., 50., hoehe) * (1. - w.regen) * (1. - w.nebel);
+        rs.global_shader_parameter_set("wiesenlicht", &(1. + 0.18 * luftig).to_variant());
+        let von = 96. + 13. * abend - 72. * w.nebel - 12. * dunst - 62. * w.regen - 25. * luftig + drueber * 0.53 + fern * 1.15;
         let bis = 560. - 40. * abend - 270. * w.nebel - 30. * dunst - 370. * w.regen + drueber * 1.6 + fern * 1.6;
-        let (bogen, dicht) = (1.05 - w.nebel * 0.30, 0.88);
+        let (bogen, dicht) = (1.05 - w.nebel * 0.30 + luftig * 0.20, 0.88);
         luft.set_fog_depth_begin(von);
         luft.set_fog_depth_end(bis);
         luft.set_fog_depth_curve(bogen);
@@ -469,15 +478,6 @@ fn gib(m: &Flaechenlicht) {
     for (name, m) in ["himmel_r", "himmel_g", "himmel_b"].into_iter().zip(m) {
         rs.global_shader_parameter_set(name, &Projection { cols: halb(m) }.to_variant());
     }
-}
-/// For pictures of single things, away from any valley: `woher` the only light comes and what reaches them from all sides.
-pub fn atelier(woher: Vector3, rings: Vector3) {
-    let mut m = Flaechenlicht::default();
-    m.iter_mut().zip([rings.x, rings.y, rings.z]).for_each(|(m, l)| m[3] = Vector4::new(0., 0., 0., l));
-    gib(&m);
-    let mut rs = RenderingServer::singleton();
-    rs.global_shader_parameter_set("sonnenlicht", &woher.to_variant());
-    rs.global_shader_parameter_set("tageslicht", &1f32.to_variant());
 }
 
 /// Deep, slightly warm shadows by day; the night keeps its open blue ones.
