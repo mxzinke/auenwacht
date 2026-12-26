@@ -29,7 +29,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `anfangsbild` | Malt die dunkle Gasse, die man vor dem ersten Bild sieht, aus den Zahlen in bild/src/dunkel.rs |
 | `auftrittfilm AUS.mp4 [lang\|kurz] [SEK]` | Nimmt den Auftritt beim Start auf, Bild für Bild mit Ton, dazu ein Bogen alle halbe Sekunde. Mit `--titel --spur DATEI` dahinter auch alles, was danach kommt |
 | `schild.py`, `vogtfenster.py`, `buchsiegel.py` | Schnitzen das Schild mit dem Namen, Wendelins Fenster samt Gans, das Buch mit dem Siegel (Python mit numpy, scipy, Pillow) |
-| `schliessen [PHASE …]` | Schließt das Fenster mitten im Laden, je Phase einmal, und prüft: endet sauber, richtiges Dorf in richtigem Alter im richtigen Fach, das alte im Fach davor. `messenesc` und `messenrechts` brechen vorher die Leistungsmessung ab. `ZUGLEICH=n`, `FREI=0` wie bei `ladezeit` |
+| `schliessen [PHASE …]` | Schließt das Fenster mitten im Laden, je Phase einmal, und prüft: endet sauber, richtiges Dorf in richtigem Alter im richtigen Fach, das alte im Fach davor. Den Abbruch der Leistungsmessung prüft `sichern`. `ZUGLEICH=n`, `FREI=0` wie bei `ladezeit` |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 
