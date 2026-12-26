@@ -93,7 +93,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zugleich das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude): Holzfäller, Säger, Fischer, Trägerin, Bauleute, Kind, Hühner, Hund, dazu Burg, Lager, Wohnhäuser, Forsthütte und Uferhaus.
 
 - [x] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf (Probe `ein_tag_im_dorf`; in der dritten Abnahme eine Person von 6:00 bis 22:10 begleitet)
-- [ ] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen
+- [x] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen. Belegt am 26.12. in Bildreihen: Schläge, Kerbe, Fall, Stamm auf der Schulter, Hacken, Bündel ins Regal und zur Haustür; Angel, Korb am Steg, Lagerbrett, Korb durch den Regen bis ins Haus
 - [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
 - [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge
