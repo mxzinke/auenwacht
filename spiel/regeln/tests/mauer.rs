@@ -77,6 +77,25 @@ fn der_vorschlag_schliesst_sich() {
         assert!(!w.drinnen(w.eingang()));
     }
 }
+/// Whoever pulls one corner hears about that corner, not about a tower at the other end of the village.
+#[test]
+fn wer_eine_ecke_zieht_sperrt_nichts_am_anderen_ende() {
+    for saat in 0..6 {
+        let mut w = Welt::neu(saat);
+        w.wehr_frei = true;
+        w.schritt();
+        let (p, wege) = (w.ring_vorschlag().unwrap(), w.wege_hinaus());
+        for i in 0..p.len() {
+            for (dx, dz) in [(8., -2.), (-10., -3.), (0., 4.)] {
+                let mut q = p.clone();
+                q[i] = [p[i][0] + dx, p[i][1] + dz];
+                let z = w.zug(&q, true, &wege);
+                let fern: Vec<_> = z.stuecke.iter().filter(|s| s.nein.is_some() && abstand(s.ort, q[i]) > 25.).map(|s| (s.art, s.nein, s.ort)).collect();
+                assert!(fern.is_empty(), "Saat {saat}, Ecke {i} um {dx} {dz}: {fern:?}");
+            }
+        }
+    }
+}
 /// A village with a field on the end of the road.
 fn feld_an_der_strasse() -> Welt {
     use Art::*;

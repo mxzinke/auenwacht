@@ -167,3 +167,14 @@ fn eine_stadt_verkauft_mehr_ehe_die_taeler_satt_sind() {
     w.absatz[Ware::Bretter as usize] = markt::SATT + markt::RUF + 1.;
     assert_eq!(viel(&mut w, wunsch::Rang::Stadt), 1, "aber auch dort ist einmal genug");
 }
+
+/// Cheap things in bulk are worth the way: he thinks in thalers, not in loads.
+#[test]
+fn von_billigem_nimmt_er_mehr_ehe_der_preis_faellt() {
+    let mut w = Welt::neu(3);
+    let g = Gast::Salzfuhrmann;
+    let [stamm, bretter, bier] = [Ware::Stamm, Ware::Bretter, BIER].map(|x| w.stufe(g, x));
+    assert_eq!((stamm, bretter, bier), (12, 8, 4));
+    w.zeit = 11.5 * TAG as f64;
+    assert_eq!(w.stufe(g, Ware::Stamm), 24, "am Jahrmarkt doppelt so viel");
+}

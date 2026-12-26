@@ -1382,7 +1382,7 @@ impl Welt {
             Wirkung::Tat(id) => {
                 // The poured bucket is still in his hands.
                 (m.hand, m.gefasst, m.eimer) = (None, false, m.eimer && m.guss);
-                self.tat(id);
+                self.tat(id, Some(m));
             }
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
             Wirkung::Stellen(id, k) => return self.stell_hin(m, id, k),
