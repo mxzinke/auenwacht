@@ -159,7 +159,7 @@ fn ring(w: &mut Werk, stufe: u8) {
     let spanne = TAU - 2. * OFFEN;
     // In rings, so that snow and rain reach the yard and end where a roof does: one slice from the middle of the keep to
     // the wall counts as covered, and the yard stayed brown all winter.
-    let ringe: &[f32] = if w.nah { &[0., 0.3, 0.45, 0.6, 0.75, 0.88, 1.] } else { &[0., 0.4, 0.7, 1.] };
+    let ringe: &[f32] = if w.nah { &[0., 0.4, 0.6, 0.8, 1.] } else { &[0., 0.4, 0.7, 1.] };
     w.zertreten(|w| {
         for j in 0..=n {
             let auf = |j: usize| radial(OFFEN + spanne * j as f32 / n as f32) * r;
