@@ -1,0 +1,486 @@
+//! The card in the corner and what stands beside it: what is chosen, the letters, the steward.
+use super::*;
+
+impl Tafel {
+    pub(super) fn seite(&mut self, welt: &Welt, s: Stand2) {
+        let w = self.werk.clone();
+        let st = match s.wahl {
+            Wahl::Bau(id) => stempel(|h| {
+                let Some(b) = welt.bau(id) else { return };
+                (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
+                (
+                    b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)),
+                    b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.gezaehlt(w)[0].min(n as u32))).collect::<Vec<_>>())),
+                    b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt())),
+                )
+                    .hash(h);
+                (s.frage == Some(id), welt.wird_abgerissen(id), s.will).hash(h);
+                if b.art == Art::Burg {
+                    welt.fehlt_zum_haus().map(|a| a as u8).hash(h);
+                    welt.bedingungen().iter().for_each(|x| ((x.ist / x.soll * 40.) as i32).hash(h));
+                    let preis = Art::BURG[(b.stufe as usize).min(3)].plan().preis;
+                    preis.iter().for_each(|&(w, n)| welt.gezaehlt(w)[0].min(n as u32).hash(h));
+                }
+                if b.wehr.is_some() {
+                    welt.ausbau_haltbar().hash(h);
+                }
+                welt.bauten.iter().filter(|x| x.art.burgteil()).for_each(|x| ((x.fortschritt * 40.) as i32, x.unberuehrt()).hash(h));
+                if let Some(k) = &b.kirche {
+                    let angebot = welt.kirchenangebot();
+                    let teuer = angebot.iter().map(|a| a.1).max().unwrap_or(0);
+                    (b.stufe, k.bezahlt, k.kasten, k.kamen, k.opfer, k.wer, b.verbaut.0, angebot.len(), welt.taler.min(teuer)).hash(h);
+                }
+                welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
+                (welt.vorhaben().len(), welt.rang as u8, welt.meister_angebot(), welt.baumeister.da.as_ref().map(|g| (g.wer, g.bau, g.phase as u8))).hash(h);
+                b.art
+                    .eq(&Art::Weide)
+                    .then(|| {
+                        (
+                            welt.vieh.bulle.as_ref().map(|x| (x.weide, x.lage == regeln::bulle::Lage::Los, (x.unruhe * 24.) as i32)),
+                            welt.vieh.kaelber.len(),
+                            welt.vieh.verdient,
+                            welt.haende(id),
+                        )
+                    })
+                    .hash(h);
+                b.art.eq(&Art::Gaestehaus).then(|| (welt.herberge.naechte, welt.herberge.zimmer.iter().map(|z| (z.mensch, z.satt)).collect::<Vec<_>>())).hash(h);
+                (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32, warum::haltstempel(welt, b)).hash(h);
+                welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
+                welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
+                klatschstempel(welt, h);
+                welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer, x.kind.is_some()).hash(h));
+                (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), welt.bestellt, welt.taler, welt.stunde() as i32).hash(h);
+                (
+                    welt.leute.iter().filter(|m| m.arbeit == Some(id) && m.posten.is_some()).count(),
+                    welt.offen,
+                    b.preis().paare().map(|(w, _)| welt.gezaehlt(w)[0] == 0).collect::<Vec<_>>(),
+                )
+                    .hash(h);
+                if let Lage::Fehlt(w) | Lage::WartetBau(w) = welt.lage(id) {
+                    rat::abhilfe(welt, w, 4, 2).map(|r| r.text).hash(h);
+                }
+            }),
+            Wahl::Mensch(id) => stempel(|h| {
+                let Some(m) = welt.wer(id) else { return };
+                klatschstempel(welt, h);
+                wehrtafel::raeuberstempel(welt, m, h);
+                welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
+                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
+                welt.haushalt(m.haushalt).map(|x| ((x.laune * 10.) as i32, x.gruende.len(), x.haus, x.trauer > 0.1, x.koffer)).hash(h);
+                (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager[Ware::Waffen]))).hash(h);
+            }),
+            Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),
+            Wahl::Gebiet(i) => stempel(|h| (4, i, landstempel(welt)).hash(h)),
+            _ => 1,
+        };
+        let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}", s.wahl));
+        if self.seite.stempel != st {
+            *rolle = None;
+        }
+        self.seite.setze(st, || {
+            let (name, innen): (String, Gd<Control>) = match s.wahl {
+                Wahl::Bau(id) => (texte::bauname(welt.bau(id)?).into(), w.bautafel(welt, id, s)?.upcast()),
+                Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
+                Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
+                Wahl::Gebiet(i) => (welt.land.gebiete[i].name.clone(), w.gebietstafel(welt, i).upcast()),
+                _ => return None,
+            };
+            let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));
+            w.buch_im_kopf(welt, &kopf, s.wahl);
+            let mut l = ScrollContainer::new_alloc();
+            l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
+            let mut innen = innen;
+            innen.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            l.add_child(&innen);
+            *rolle = Some((l.clone(), innen));
+            merke(gelesen, stempel(|h| wen.hash(h)));
+            Some(w.mit_kopf(&kopf, &l.upcast(), 22., 360. + 90. * (SCHRIFT.get() - 1.)).upcast())
+        });
+    }
+    pub(super) fn post(&mut self, welt: &Welt, blatt: bool) {
+        self.vogt_sagt.take_if(|v| v.1 <= 0.);
+        let mut faden = rat::rat(welt);
+        let spruch = self.vogt_sagt.as_ref().filter(|_| !blatt && !self.aushang.liest()).map(|v| &v.0);
+        // Keep the new trade beside his words until the first site appears.
+        if let Some(Spruch::Neu(a)) = spruch
+            && !faden.eilt
+            && welt.bauten.iter().all(|b| b.art != *a)
+        {
+            faden = rat::neubau(*a, false);
+        }
+        // He introduces himself in the morning, not after supper.
+        if faden.art == Some(Art::Forsthuette) && welt.stunde() > 10. {
+            faden.text = faden.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt.", "Da ist sie ja wieder, die Herrschaft!");
+        }
+        let sagt = spruch.map(|s| match s {
+            Spruch::Rat | Spruch::Neu(_) => faden.text.as_str(),
+            Spruch::Baustelle(_, t) | Spruch::Abriss(t) => t.as_str(),
+            Spruch::Freude(t) => *t,
+        });
+        let miene = wendelin::miene(spruch, &faden, welt.nacht(), welt.jahreszeit() == 3);
+        let w = self.werk.clone();
+        // Nothing slips away under the mouse, unless the click itself asked for it. A mouse left lying there does not silence him.
+        // Beside an open sheet there is no room for the price.
+        let kosten = if let (false, Wunsch::Tu(Befehl::Bestelle(x, n))) = (blatt, &faden.tu) {
+            {
+                let n = bogen::reicht(welt, *x, *n).max(1);
+                Some((*x, n, welt.bestellpreis(*x) * n as i32, welt.taler))
+            }
+        } else {
+            None
+        };
+        if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
+            self.rede = sagt.map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten).hash(h));
+            // Beside other words the next step would pass for the answer to them.
+            let mit = sagt.is_none_or(|t| t == faden.text);
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten).upcast()));
+        }
+        let g = self.wurzel.get_size();
+        self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 254. - self.rede);
+    }
+    /// A house that is about to go: for a while one hand brings it all back.
+    pub(super) fn widerruf(&mut self, welt: &Welt) {
+        let w = self.werk.clone();
+        let weg = welt.widerruf().filter(|x| welt.bau(x.0).is_some());
+        let st = stempel(|h| weg.map(|x| (x.0, (x.1 * 60.) as i32)).hash(h));
+        self.widerruf.setze(st | 1, || {
+            let (id, rest) = weg?;
+            let b = welt.bau(id)?;
+            let mut r = w.rahmen("schild", 12.);
+            let mut z = w.zeile(12);
+            z.add_child(&w.bild(baubild(b.art), 52., b.art.name()));
+            let mut s = w.stapel(6);
+            s.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
+            s.add_child(&w.verlust(welt, id, true));
+            s.add_child(&w.balken(rest, 220., 12., WEISS));
+            z.add_child(&s);
+            z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Halt! Es bleibt stehen", Wunsch::Abriss(id)));
+            r.add_child(&z);
+            Some(r.upcast())
+        });
+    }
+    /// Whose arms, how many days, and the three answers with their price.
+    pub(super) fn fehde(&mut self, welt: &Welt, blatt: bool) {
+        use regeln::fehde::{Antwort as A, LOESEGELD, Stand};
+        let w = self.werk.clone();
+        let f = welt.fehde().filter(|f| !blatt && (f.pfahl || f.stand != Stand::Brief));
+        let st = stempel(|h| {
+            let Some(f) = f else { return };
+            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen).hash(h);
+            [A::Suehne, A::Hilfe, A::Standhalten].map(|a| welt.fehde_geht(a)).hash(h);
+            (f.stand == Stand::Lager).then(|| (welt.stunde() as i32, welt.banden.iter().find(|b| b.id == f.bande).map(|b| b.koepfe))).hash(h);
+        });
+        self.fehde.setze(st | 1, || {
+            let f = f?;
+            let mut r = w.rahmen(if f.stand == Stand::Lager { "schild_rot" } else { "schild" }, 12.);
+            let mut t = w.stapel(9);
+            let mut z = w.zeile(10);
+            let hin = if matches!(f.stand, Stand::Lager | Stand::Sturm) {
+                f.feld
+            } else if f.stand == Stand::Friede {
+                welt.festplatz()
+            } else {
+                welt.pfahlplatz().0
+            };
+            z.add_child(&w.knopf(bild("grund", WAPPEN[f.herr as usize]), 62., false, f.herr.name(), Wunsch::Nah(hin)));
+            let mut s = w.stapel(3);
+            s.add_child(&w.titel(f.herr.name(), 22, true));
+            let mut k = w.zeile(7);
+            match f.stand {
+                Stand::Brief => {
+                    let n = f.bis.saturating_sub(welt.tag());
+                    let wort = if n == 0 { "Heute kommen seine Leute" } else { "So lange noch, dann stehen seine Leute vor dem Tor" };
+                    k.add_child(&w.bild(bild("lage", "wartet"), 28., wort));
+                    k.add_child(&w.zahl(&if n == 0 { "heute".into() } else { texte::in_tagen(n) }, 19, true, wort));
+                }
+                Stand::Lager => {
+                    let n = welt.banden.iter().find(|b| b.id == f.bande).map_or(0, |b| b.koepfe);
+                    k.add_child(&w.bild(bild("gesicht", "fremd_soldat"), 30., "So viele lagern auf der Wiese"));
+                    k.add_child(&w.zahl(&n.to_string(), 20, true, "So viele lagern auf der Wiese"));
+                    let bis = (regeln::fehde::STURM as f32 - welt.stunde()).ceil().max(0.);
+                    k.add_child(&w.bild(bild("lage", "wartet"), 28., "Wenn es dunkel ist, kommen sie"));
+                    k.add_child(&w.zahl(&format!("{bis:.0} h"), 19, true, "Wenn es dunkel ist, kommen sie"));
+                }
+                Stand::Truhe => {
+                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Die Truhe steht vor der Burg und wird geholt"));
+                    k.add_child(&w.bild(bild("knopf", "ja"), 24., "Die Truhe steht vor der Burg und wird geholt"));
+                }
+                Stand::Pfand => {
+                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Lösegeld für seinen Hauptmann. Bis dahin fegt er den Hof."));
+                    k.add_child(&w.zahl(&format!("+{LOESEGELD}"), 20, true, "Lösegeld für seinen Hauptmann. Bis dahin fegt er den Hof."));
+                }
+                Stand::Friede => {
+                    k.add_child(&w.bild(bild("knopf", "fest"), 32., "Friede. Heute sitzen alle an einem Tisch."));
+                }
+                Stand::Sturm => {
+                    k.add_child(&w.bild(bild("knopf", "wache"), 30., "Sie kommen!"));
+                }
+                Stand::Besiegt => {
+                    k.add_child(&w.bild(bild("grund", "wortbruch"), 30., "Sein Banner steht vor unserer Burg. Zum Glück will er bald wieder heim."));
+                }
+            }
+            s.add_child(&k);
+            z.add_child(&s);
+            t.add_child(&z);
+            if matches!(f.stand, Stand::Brief | Stand::Lager) {
+                if f.stand == Stand::Brief {
+                    let mut l = w.satz(texte::fehdebrief(f), 17, 262.);
+                    l.add_theme_color_override("font_color", Color::from_rgb(1., 0.95, 0.82));
+                    t.add_child(&l);
+                }
+                let mut z = w.zeile(10);
+                let freund = welt.fehdefreund().or(f.freund);
+                let n = welt.suehne();
+                let hilfe = match freund {
+                    Some(h) if f.freund.is_some() || welt.fehde_geht(A::Hilfe) => {
+                        format!("{} um Leute bitten. Fünf kommen zu Fuß, helfen und haben Hunger. Den Gefallen ist man dann los.", h.name())
+                    }
+                    Some(_) => "Dafür ist es zu spät. Die brauchen einen Tag her.".into(),
+                    None => "Leute schickt nur, wer uns mag. Zurzeit mag uns keiner genug.".into(),
+                };
+                for (a, b, zahl, wort) in [
+                    (
+                        A::Suehne,
+                        bild("ware", "taler"),
+                        format!("−{n}"),
+                        if welt.taler >= n { "Sühne zahlen. Dann ist es vergessen, und es gibt ein Fest." } else { "Sühne zahlen. So viel ist nicht im Beutel." }.to_string(),
+                    ),
+                    (A::Hilfe, freund.map_or(bild("knopf", "leute"), |h| bild("grund", WAPPEN[h as usize])), format!("+{}", regeln::fehde::HELFER), hilfe),
+                    (A::Standhalten, bild("knopf", "wache"), String::new(), "Standhalten. Dann zählen Spieße, Türme und Mauern.".into()),
+                ] {
+                    if f.stand == Stand::Lager && a != A::Suehne {
+                        continue;
+                    }
+                    let mut s: Gd<godot::classes::BoxContainer> = if f.stand == Stand::Lager { w.zeile(9).upcast() } else { w.stapel(2).upcast() };
+                    let mut k = w.knopf(b, 62., false, &wort, Wunsch::Tu(Befehl::Fehde(a)));
+                    if f.antwort == Some(a) || a == A::Hilfe && f.freund.is_some() {
+                        w.bestellt(&mut k);
+                    } else {
+                        k.set_disabled(!welt.fehde_geht(a));
+                    }
+                    s.add_child(&k);
+                    let mut l = w.zahl(&zahl, 18, true, &wort);
+                    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+                    if a == A::Suehne && welt.taler < n {
+                        l.add_theme_color_override("font_color", KNAPP);
+                    }
+                    s.add_child(&l);
+                    if let (A::Hilfe, Some(h)) = (a, freund.filter(|_| f.freund.is_none())) {
+                        s.add_child(&w.ansehen(1, true, &format!("Kostet Ansehen: {} hat dann einen gut", h.name())));
+                    }
+                    z.add_child(&s);
+                }
+                t.add_child(&z);
+            }
+            r.add_child(&t);
+            Some(r.upcast())
+        });
+    }
+    /// The valley in the corner with what one looks at, and the buttons for overviews.
+    pub(super) fn eckkarte(&mut self, welt: &Welt, s: Stand2) {
+        let liest = self.aushang.liest();
+        let st = stempel(|h| {
+            (liest, kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count())
+                .hash(h)
+        });
+        let w = self.werk.clone();
+        let (rahmen, streiter) = (&mut self.rahmen, &mut self.streiter);
+        self.karte.setze(st, || {
+            let mut z = w.zeile(5);
+            let mut sp = w.stapel(1);
+            sp.set_v_size_flags(SizeFlags::SHRINK_END);
+            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
+            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
+            sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+            sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            sp.add_child(&w.knopf(
+                bild("knopf", "buch"),
+                38.,
+                s.blatt == Some(Blatt::Hausbuch),
+                "Wendelins Hausbuch: nachschlagen, wie etwas geht",
+                Wunsch::Blatt(Some(Blatt::Hausbuch)),
+            ));
+            z.add_child(&sp);
+            let mut r = w.rahmen("leiste", 10.);
+            let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
+            b.set_mouse_filter(MouseFilter::STOP);
+            b.set_clip_contents(true);
+            let mut p = Panel::new_alloc();
+            let mut k = StyleBoxFlat::new_gd();
+            k.set_draw_center(false);
+            k.set_border_width_all(2);
+            k.set_border_color(Color::from_rgb(1., 0.96, 0.82));
+            p.add_theme_stylebox_override("panel", &k);
+            p.set_mouse_filter(MouseFilter::IGNORE);
+            let mut q = Control::new_alloc();
+            q.set_mouse_filter(MouseFilter::IGNORE);
+            b.add_child(&q);
+            *streiter = Some(q);
+            b.add_child(&p);
+            *rahmen = Some(p);
+            let post = w.post.clone();
+            b.signals().gui_input().connect(move |e| {
+                // The click itself counts, not only the pull.
+                let links = |m: Gd<InputEventMouseButton>| m.is_pressed() && m.get_button_index() == godot::global::MouseButton::LEFT;
+                let gedrueckt = e
+                    .clone()
+                    .try_cast::<InputEventMouseButton>()
+                    .map_or_else(|e| e.try_cast::<InputEventMouse>().is_ok_and(|m| m.get_button_mask().is_set(godot::global::MouseButtonMask::LEFT)), links);
+                if let (true, Ok(e)) = (gedrueckt, e.try_cast::<InputEventMouse>()) {
+                    let p = e.get_position() / KARTE - Vector2::new(0.5, 0.5);
+                    post.borrow_mut().push(Wunsch::Schwenk([p.x * 256., p.y * 256.]));
+                }
+            });
+            r.add_child(&b);
+            z.add_child(&r);
+            Some(z.upcast())
+        });
+    }
+    /// While the horn blows: where they are, dark red, and where our guards are, blue; a ring where they strike. And
+    /// where the fires burn at which our things lie.
+    pub fn streiter(&mut self, welt: &Welt) {
+        let Some(k) = &mut self.streiter else { return };
+        let puls = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
+        let mut wer: Vec<(Ort, Punkt)> = vec![];
+        // Also whoever is already making off again: one wants to see that he goes.
+        let gefecht = welt.gefecht();
+        if !welt.banden.is_empty() {
+            let ruht = |id: u32| welt.banden.iter().any(|b| b.id == id && b.ruht() && !b.verfolgt);
+            let feind = |m: &regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(b) if m.gegner.is_some() || !ruht(b)) && !welt.ist_dieb(m);
+            wer.extend(
+                welt.leute.iter().filter(|m| m.tot.is_none() && (feind(m) || gefecht && welt.ist_wache(m))).map(|m| (m.ort, if feind(m) { Punkt::Feind } else { Punkt::Wache })),
+            );
+        }
+        if gefecht {
+            wer.extend(welt.brennpunkte().into_iter().map(|b| (b.1, Punkt::Ziel)));
+        }
+        wer.extend(welt.banden.iter().filter(|b| b.rast && b.gemeldet && !b.verjagt && !b.entlassen).map(|b| (b.start, Punkt::Feuer)));
+        wer.sort_by_key(|x| x.1 as u8);
+        for i in wer.len() as i32..k.get_child_count() {
+            k.get_child(i).unwrap().cast::<Control>().set_visible(false);
+        }
+        for (i, (o, art)) in wer.into_iter().enumerate() {
+            let mut p = match (i < k.get_child_count() as usize).then(|| k.get_child(i as i32)).flatten() {
+                Some(p) => p.cast::<Panel>(),
+                None => {
+                    let mut p = Panel::new_alloc();
+                    p.set_mouse_filter(MouseFilter::IGNORE);
+                    k.add_child(&p);
+                    p
+                }
+            };
+            // Only another kind needs another look.
+            if !p.has_meta("art") || p.get_meta("art") != (art as u8).to_variant() {
+                p.set_meta("art", &(art as u8).to_variant());
+                let mut s = StyleBoxFlat::new_gd();
+                s.set_bg_color(match art {
+                    Punkt::Wache => Color::from_rgb(0.2, 0.5, 0.95),
+                    Punkt::Feuer => Color::from_rgb(1., 0.55, 0.08),
+                    _ => Color::from_rgb(0.56, 0.02, 0.03),
+                });
+                s.set_draw_center(art != Punkt::Ziel);
+                s.set_corner_radius_all(16);
+                s.set_border_width_all(if matches!(art, Punkt::Wache | Punkt::Feind) { 1 } else { 3 });
+                s.set_border_color(if matches!(art, Punkt::Wache | Punkt::Feind) { Color::from_rgb(1., 0.95, 0.84) } else { Color::from_rgb(0.86, 0.05, 0.03) });
+                p.add_theme_stylebox_override("panel", &s);
+            }
+            let gross = match art {
+                Punkt::Ziel => 20. + 9. * puls,
+                Punkt::Wache => 9.,
+                Punkt::Feind => 11.,
+                Punkt::Feuer => 14. + 3. * puls,
+            };
+            p.set_visible(true);
+            p.set_size(Vector2::splat(gross));
+            // Whoever comes over the rim of the map is seen at its rim.
+            let q = Vector2::new(o[0] / 256. + 0.5, o[1] / 256. + 0.5) * KARTE;
+            p.set_position(Vector2::new(q.x.clamp(6., KARTE - 6.), q.y.clamp(6., KARTE - 6.)) - Vector2::splat(gross * 0.5));
+        }
+    }
+}
+impl Werk {
+    /// The steward, what he says, and always the next sensible step: the reason, then the deed.
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(-6);
+        z.set_h_size_flags(SizeFlags::SHRINK_END);
+        let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
+        b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        let mut v = self.stapel(8);
+        if let Some(t) = sagt {
+            v.add_child(&self.satz(t, 19, 290.));
+        }
+        if let Some(faden) = faden {
+            let mut weg = self.zeile(8);
+            let px = if sagt.is_some() { 48. } else { 42. };
+            weg.set_h_size_flags(SizeFlags::SHRINK_END);
+            weg.add_child(&self.bild(bild(faden.warum.0, &faden.warum.1), px, &faden.text));
+            let tut = !matches!(faden.tu, Wunsch::Rat);
+            if faden.was != faden.warum {
+                weg.add_child(&self.text("→", 26, false));
+                if tut {
+                    let mut k = self.hilfe(faden, px + 10.);
+                    if faden.eilt {
+                        k.set_modulate(Color::from_rgb(1.25, 0.85, 0.72));
+                    }
+                    // How much it would be, and what it will cost.
+                    if let Some((x, n, preis, taler)) = kosten {
+                        weg.add_child(&k);
+                        weg.add_child(&self.posten_still(x, n, 30., false));
+                        let mut p = self.zeile(3);
+                        p.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+                        let mut l = self.text(&format!("−{preis}"), 18, false);
+                        if preis > taler {
+                            l.add_theme_color_override("font_color", SCHLECHT);
+                        }
+                        p.add_child(&l);
+                        weg.add_child(&p);
+                    } else {
+                        weg.add_child(&k);
+                    }
+                } else {
+                    weg.add_child(&self.bild(bild(faden.was.0, &faden.was.1), px, &faden.text));
+                }
+            }
+            v.add_child(&weg);
+        }
+        b.add_child(&v);
+        if sagt.is_some() {
+            let post = self.post.clone();
+            b.signals().gui_input().connect(move |e| {
+                if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed()) {
+                    post.borrow_mut().push(Wunsch::Gelesen);
+                }
+            });
+        }
+        z.add_child(&b);
+        let gross = sagt.is_some();
+        let mut p = self.knopf(
+            vogtbild(miene),
+            if gross { 104. } else { 62. },
+            false,
+            if gross { "Danke, Wendelin." } else { "Was jetzt, Wendelin?" },
+            if gross { Wunsch::Gelesen } else { Wunsch::Rat },
+        );
+        p.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&p);
+        z
+    }
+    /// The first step out of a shortage, as one button.
+    pub(super) fn hilfe(&self, r: &rat::Rat, px: f32) -> Gd<Button> {
+        // Money goes out only with a second click, on the market.
+        let r = &rat::Rat { tu: if let Wunsch::Tu(Befehl::Bestelle(w, n)) = r.tu { Wunsch::Vorschlag(w, n) } else { r.tu.clone() }, ..r.clone() };
+        // On a sheet full of heads the dealer's would pass for one of the hands: there the stall stands for him.
+        let mut b = if r.was.0 != "gesicht" {
+            self.knopf(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone())
+        } else if px < 50. {
+            self.knopf(bild("knopf", "markt"), px, false, &r.text, r.tu.clone())
+        } else {
+            self.medaillon(bild("gesicht", &r.was.1), px, false, &r.text, r.tu.clone())
+        };
+        leuchte(&mut b);
+        b
+    }
+}

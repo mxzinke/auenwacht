@@ -1,0 +1,490 @@
+//! A person: how they are, what they tell, what the neighbours say.
+use super::*;
+
+pub(super) const LEHRLING: &str = "Lernt noch. Am Anfang fragt er oft und trifft selten.";
+pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
+    if let Some(v) = &welt.vorfall {
+        (v.id, v.stand as u8, v.punkte, (0..3).map(|k| welt.wahl_moeglich(k)).collect::<Vec<_>>()).hash(h);
+    }
+    welt.meister_wartet().for_each(|x| (x.mensch, x.art as u8).hash(h));
+    let Some(g) = welt.gehoertes() else { return };
+    (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
+    let wachen = || welt.dorf().filter(|m| welt.ist_wache(m));
+    (welt.vorsorge.map(|v| v as u8), welt.vorsorge_moeglich(), welt.vorhaben.is_some(), wachen().count(), wachen().any(|m| m.posten.is_some())).hash(h);
+    match g.was {
+        regeln::nacht::Klatsch::Ader(i) => welt.adern[i as usize].auftrag.hash(h),
+        regeln::nacht::Klatsch::Markt(_, w, _) => welt.kerben[w as usize].hash(h),
+        _ => {}
+    }
+}
+impl Werk {
+    /// What was stolen last night and why it was so easy; each reason is the way to its cure.
+    pub(super) fn tatort(&self, welt: &Welt, x: &regeln::welt::Tat) -> Gd<PanelContainer> {
+        let mut z = self.zeile(8);
+        z.add_child(&self.bild(bild("gesicht", "dieb"), 46., "Letzte Nacht war einer hier. Er hat nicht gefegt."));
+        let p = self.posten(x.ware, format!("−{}", x.menge), 34., false);
+        rot(&p);
+        z.add_child(&p);
+        z.add_child(&self.luft());
+        let hell = |a: Art| Wunsch::Modus(Modus::Bau(if welt.erlaubt(a) { a } else { Art::Wohnhaus }));
+        let wachen: Vec<u32> = welt.dorf().filter(|m| welt.ist_wache(m)).map(|m| m.id).collect();
+        if x.warum.voll {
+            z.add_child(&self.knopf(bild("grund", "vollesregal"), 46., false, texte::VOLL, hell(Art::Lager)));
+        }
+        if x.warum.dunkel {
+            z.add_child(&self.knopf(bild("grund", "dunkel"), 46., false, texte::DUNKEL, hell(Art::Wachturm)));
+        }
+        if x.warum.unbewacht {
+            let (tu, wort) = match welt.bau(x.bau).filter(|_| !wachen.is_empty()) {
+                Some(b) => (Wunsch::Tu(Befehl::Wache(wachen, Some(b.tuer()))), format!("{} Klick stellt sie hierher.", texte::UNBEWACHT)),
+                None => (hell(Art::Wachturm), texte::UNBEWACHT.to_string()),
+            };
+            z.add_child(&self.knopf(bild("grund", "unbewacht"), 46., false, &wort, tu));
+        }
+        self.streifen(&z, true)
+    }
+    pub(super) fn menschentafel(&self, welt: &Welt, id: u32, s: Stand2) -> Option<Gd<VBoxContainer>> {
+        let m = welt.wer(id)?;
+        let mut t = self.stapel(11);
+        let mut r = self.stapel(8);
+        let mut z = self.zeile(8);
+        let arbeit = m.arbeit.and_then(|a| welt.bau(a));
+        let wort = match (m.rolle, arbeit) {
+            (Rolle::Dorf, Some(b)) => {
+                z.add_child(&self.knopf(baubild(b.art), 44., false, "Zum Arbeitsplatz", Wunsch::Wahl(Wahl::Bau(b.id))));
+                b.art.name()
+            }
+            (Rolle::Dorf, None) if m.wer == regeln::leute::Wer::Kind => "Kind",
+            (Rolle::Dorf, None) => "Baut und trägt",
+            (Rolle::Haendler(h), _) => {
+                if welt.haendler.iter().any(|x| x.id == h && x.gast == regeln::markt::Gast::Tuchhaendlerin) {
+                    "Händlerin"
+                } else {
+                    "Händler"
+                }
+            }
+            (Rolle::Raeuber(b), _) => {
+                if welt.banden.iter().any(|x| x.id == b && x.dieb) {
+                    "Beruflich unterwegs"
+                } else {
+                    "Räuber"
+                }
+            }
+            (Rolle::Fremder, _) if m.gesicht == regeln::bulle::KOPF => "Viehhändler",
+            (Rolle::Fremder, _) if welt.ist_meister(m.id) => {
+                if m.wer == regeln::leute::Wer::Frau {
+                    "Baumeisterin"
+                } else {
+                    "Baumeister"
+                }
+            }
+            (Rolle::Fremder, _) => "Nicht von hier",
+        };
+        z.add_child(&self.text(wort, 18, false));
+        // Mood works: whoever is content gets more done.
+        let lust = ((welt.arbeitslust(m) - 1.) * 100.).round() as i32;
+        if arbeit.is_some() && m.rolle == Rolle::Dorf && lust != 0 {
+            let mut l = self.text(&if lust > 0 { format!("+{lust} %") } else { format!("−{} %", -lust) }, 16, false);
+            l.add_theme_color_override("font_color", if lust > 0 { GUT } else { SCHLECHT });
+            self.sag(
+                &l.clone().upcast(),
+                if lust > 0 { "Schafft mehr am Tag, weil daheim die Stimmung gut ist" } else { "Schafft weniger am Tag, weil daheim die Stimmung schlecht ist" },
+            );
+            z.add_child(&l);
+        }
+        r.add_child(&z);
+        if let Some(b) = texte::beiname(m.siege, m.id).filter(|_| m.rolle == Rolle::Dorf) {
+            r.add_child(&self.satz(b, 15, 230.));
+        }
+        let heim = welt.haushalt(m.haushalt).filter(|_| m.rolle == Rolle::Dorf);
+        let mut z = self.zeile(8);
+        if let Some((w, n)) = m.traegt {
+            z.add_child(&self.posten(w, n, 32., false));
+        }
+        if m.krank {
+            z.add_child(&self.bild(bild("grund", "krank"), 34., "Krank. Essen und Wärme helfen."));
+        }
+        if let Some(k) = heim.and_then(|h| h.kind.as_ref()).filter(|_| welt.traegt_kind(m)) {
+            z.add_child(&self.bild(bild("grund", "wiege"), 34., &format!("{} schläft auf dem Rücken. Bitte leise.", k.name)));
+        }
+        if welt.liegt_im_sterben(m) {
+            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Alt und müde. Dagegen hilft nichts, und das ist in Ordnung."));
+        }
+        if heim.is_some_and(|h| h.trauer > 0.1) {
+            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Trauert. Das braucht ein paar Tage."));
+        }
+        if arbeit.and_then(|b| b.lehre).is_some_and(|l| l.0 == id && welt.tag() < l.1 + 2) {
+            z.add_child(&self.bild(bild("grund", "lehrling"), 34., LEHRLING));
+        }
+        if let Some(b) = arbeit.filter(|b| b.art == Art::Wachturm) {
+            let _ = b;
+            let hat = welt.bewaffnet(m);
+            let mut p = self.bild(ware(Ware::Waffen), 34., if hat { "Hat einen Spieß und weiß, wo vorne ist" } else { "Hat keinen Spieß. Der Turm zeigt, woher einer kommt." });
+            if !hat {
+                p.set_self_modulate(Color::from_rgba(1., 1., 1., 0.55));
+                fehlzeichen(&p.clone().upcast(), 34.);
+            }
+            z.add_child(&p);
+        }
+        if z.get_child_count() > 0 {
+            r.add_child(&z);
+        } else {
+            z.free();
+        }
+        t.add_child(&self.kopf(gesicht(m), &r));
+        if let Some(z) = welt.baumeister.da.as_ref().filter(|g| g.mensch == id).and_then(|_| self.meisterzeile(welt, None, false)) {
+            t.add_child(&z);
+        }
+        if let Some(v) = &welt.vorfall {
+            if let Some(b) = self.geschichte(welt, v, id) {
+                t.add_child(&b);
+                return Some(t);
+            }
+        }
+        if let Some(x) = welt.meister_wartet().find(|x| x.mensch == id) {
+            let mut r = self.rahmen("sprechblase", 11.);
+            let mut s = self.stapel(8);
+            s.add_child(&self.satz(texte::meister(x.art), 17, 262.));
+            let a = texte::grundlage(welt, x.art);
+            let mut z = self.zeile(10);
+            z.add_child(&self.bauknopf(welt, a, 66., false, rat::baue(a)));
+            z.add_child(&self.text(a.name(), 20, false));
+            s.add_child(&z);
+            r.add_child(&s);
+            t.add_child(&r);
+            return Some(t);
+        }
+        if let Some(g) = welt.gehoertes().filter(|g| g.mensch == id) {
+            t.add_child(&self.klatsch(welt, g, s.modus));
+            return Some(t);
+        }
+        if let Rolle::Haendler(_) = m.rolle {
+            if let Some(h) = welt.haendler.iter().find(|h| m.rolle == Rolle::Haendler(h.id)) {
+                t.add_child(&self.satz(texte::haendler(h.gast, welt.tag()), 17, 290.));
+                // What lies on his wagon, each with a word on what it is good for.
+                let mut z = self.zeile(9);
+                for &(w, _) in h.gast.bringt().iter().filter(|x| h.wagen[x.0] > 0) {
+                    z.add_child(&self.posten(w, h.wagen[w], 32., false));
+                }
+                t.add_child(&z);
+            }
+            t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
+            return Some(t);
+        }
+        if let Some(z) = self.diebestafel(welt, m) {
+            t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+            t.add_child(&z);
+            return Some(t);
+        }
+        if let Rolle::Raeuber(b) = m.rolle
+            && m.gegner.is_none()
+            && let Some(x) = self.beutetafel(welt, b)
+        {
+            t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+            t.add_child(&x);
+            return Some(t);
+        }
+        // Who fights has no time for the weather.
+        if welt.alarm() && welt.ist_wache(m) || m.wund > 0 || m.gegner.is_some() {
+            let mut z = self.zeile(9);
+            z.add_child(&self.bild(
+                bild("grund", if m.wund > 0 { "krank" } else { "sicher" }),
+                34.,
+                if m.wund > 0 { "Verwundet. Ein Tag im Bett, dann geht es wieder." } else { "So viel geht noch" },
+            ));
+            z.add_child(&self.balken(m.leben.max(0.), 150., 15., if m.leben < 0.45 { KNAPP } else { WEISS }));
+            if let Some(g) = m.gegner.or(m.ziel).and_then(|g| welt.wer(g)) {
+                z.add_child(&self.bild(bild("gesicht", "raeuber"), 38., "Der Gegner"));
+                z.add_child(&self.balken(g.leben.max(0.), 60., 11., KNAPP));
+            }
+            t.add_child(&z);
+            if m.wund == 0 {
+                t.add_child(&self.satz(texte::im_kampf(m.id), 17, 290.));
+                return Some(t);
+            }
+        }
+        t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+        if let Some(h) = heim {
+            let mut z = self.zeile(8);
+            if let Some(b) = h.haus {
+                z.add_child(&self.knopf(bild("bau", "wohnhaus"), 44., false, "Nach Hause", Wunsch::Wahl(Wahl::Bau(b))));
+            }
+            let mut k = self.familienkopf(h);
+            k.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            z.add_child(&k);
+            t.add_child(&z);
+            t.add_child(&self.gruende(h));
+        }
+        if m.tauglich() && m.rolle == Rolle::Dorf {
+            let mut z = self.zeile(6);
+            let an = s.modus == Modus::Versetzen(id);
+            z.add_child(&self.knopf(
+                bild("knopf", "leute"),
+                48.,
+                an,
+                "Wo soll die Arbeit weitergehen? Klick aufs Haus. Ohne diesen Knopf geht es mit Rechtsklick.",
+                Wunsch::Modus(if an { Modus::Schau } else { Modus::Versetzen(id) }),
+            ));
+            if m.arbeit.is_some() {
+                z.add_child(&self.knopf(bild("lage", "steht"), 48., false, "Freistellen. Baut und trägt dann.", Wunsch::Tu(Befehl::Umsetzen { mensch: id, bau: None })));
+            }
+            if m.posten.is_some() && welt.ist_wache(m) {
+                z.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Zurück auf die Runde", Wunsch::Tu(Befehl::Wache(vec![id], None))));
+            }
+            t.add_child(&z);
+        }
+        Some(t)
+    }
+    /// What this one has on their mind, and the answers with what they cost.
+    pub(super) fn geschichte(&self, welt: &Welt, v: &regeln::vorfall::Vorfall, id: u32) -> Option<Gd<PanelContainer>> {
+        use regeln::vorfall::{Sache, Stand as S};
+        let zweiter = v.zweiter == Some(id);
+        let kind = v.was == Sache::Verlaufen && zweiter && v.stand != S::Heim;
+        if v.mensch != id && !zweiter || !kind && v.stand != S::Offen && (v.was != Sache::Wette || v.stand != S::Laeuft) {
+            return None;
+        }
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut t = self.stapel(8);
+        t.add_child(&self.satz(&texte::erzaehlt(welt, v, zweiter), 17, 262.));
+        if v.stand == S::Laeuft && !kind {
+            // The bet is on: who is ahead?
+            for (k, m) in [Some(v.mensch), v.zweiter].into_iter().flatten().enumerate() {
+                let mut z = self.zeile(8);
+                let m = welt.wer(m)?;
+                z.add_child(&self.kopfknopf(m, 46., false, &m.name));
+                let mut l = self.text(&m.name, 17, false);
+                l.set_custom_minimum_size(Vector2::new(120., 0.));
+                z.add_child(&l);
+                z.add_child(&self.text(&v.punkte[k].to_string(), 24, false));
+                if v.wahl == Some(k as u8) {
+                    z.add_child(&self.bild(bild("ware", "taler"), 28., "Darauf hast du gesetzt"));
+                }
+                t.add_child(&z);
+            }
+            r.add_child(&t);
+            return Some(r);
+        }
+        for (k, wort) in texte::antworten(welt, v, zweiter) {
+            let mut z = self.zeile(8);
+            let mut b = self.wortknopf(&wort, 186., Wunsch::Tu(Befehl::Entscheide(k)));
+            b.set_disabled(!welt.wahl_moeglich(k));
+            z.add_child(&b);
+            // Who begins earlier tomorrow, and at what.
+            if v.was == Sache::Morgenplan {
+                let was = format!("Fangen morgen früh über eine Stunde eher an: {}", ["alle im Wald", "alle, die Essen holen", "alle auf dem Bau"][k as usize % 3]);
+                for (o, n) in [("zeit", "sonnenuhr"), [("ware", "stamm"), ("ware", "fisch"), ("knopf", "bauen")][k as usize % 3]] {
+                    z.add_child(&self.bild(bild(o, n), 32., &was));
+                }
+            }
+            // What it costs and brings, as far as anybody can know.
+            for (zug, sicher) in welt.zuege(v, k) {
+                let (bild, n, satz) = match zug {
+                    regeln::dank::Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
+                    regeln::dank::Zug::Ware(w, n) => (ware(w), n, w.name()),
+                    regeln::dank::Zug::Kopf(n) => (bild("knopf", "leute"), n, "Isst mit und packt mit an"),
+                };
+                z.add_child(&self.bild(bild, 28., satz));
+                let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
+                let mut l = self.text(&zahl, 18, false);
+                l.add_theme_color_override("font_color", if n > 0 { GUT } else { SCHLECHT });
+                z.add_child(&l);
+            }
+            z.add_child(&self.luft());
+            self.nachhall(welt, v, k, &mut z);
+            t.add_child(&z);
+        }
+        r.add_child(&t);
+        Some(r)
+    }
+    /// The three lords and what they think of us, and what we have promised one of them.
+    pub(super) fn nachbarn(&self, welt: &Welt) -> Gd<VBoxContainer> {
+        use regeln::herren::{Herr, SCHICKT, SCHUETZT, Ziel};
+        let mut t = self.stapel(8);
+        let mut z = self.zeile(12);
+        for h in Herr::ALLE {
+            let g = welt.herren.gunst[h as usize];
+            let mut s = self.stapel(3);
+            s.set_custom_minimum_size(Vector2::new(104. * SCHRIFT.get(), 0.));
+            let mut k = self.zeile(5);
+            k.add_child(&self.bild(bild("grund", WAPPEN[h as usize]), 26., ""));
+            k.add_child(&self.text(h.name(), 16, false));
+            s.add_child(&k);
+            s.add_child(&self.balken(g.max(0) as f32 / 5., 92., 10., if g < 0 { SCHLECHT } else { WEISS }));
+            let was = match g {
+                ..0 => "Beleidigt. Hilf beim nächsten Mal.",
+                0 => "Kennt uns kaum",
+                _ if g >= SCHUETZT => "Schickt Familien und hält seine Räuber daheim",
+                _ if g >= SCHICKT => "Schickt uns Familien",
+                _ => "Grüßt schon",
+            };
+            self.sag(&s.clone().upcast(), &format!("{}: {g} von 5. {was}", h.name()));
+            z.add_child(&s);
+        }
+        t.add_child(&z);
+        if let Some(a) = &welt.herren.auftrag {
+            let mut z = self.zeile(8);
+            let (ordner, name) = match a.ziel {
+                Ziel::Waren(w, _) => ("ware", schluessel(w.name())),
+                Ziel::Fest => ("knopf", "fest".into()),
+                Ziel::Lager(_) => ("knopf", "wache".into()),
+                Ziel::Burg(_) => ("bau", "burg".into()),
+            };
+            z.add_child(&self.bild(bild(ordner, &name), 38., &texte::herrenwunsch(welt, a)));
+            if let Ziel::Waren(_, n) = a.ziel {
+                z.add_child(&self.balken(a.gebracht as f32 / n as f32, 90., 12., WEISS));
+                z.add_child(&self.zahl(&format!("{}/{n}", a.gebracht), 17, false, "So viel liegt schon vor der Burg"));
+            } else {
+                z.add_child(&self.text(a.herr.name(), 17, false));
+            }
+            z.add_child(&self.luft());
+            z.add_child(&self.bild(bild("lage", "wartet"), 26., "So lange haben wir Zeit"));
+            z.add_child(&self.zahl(&texte::in_tagen(a.bis.saturating_sub(welt.tag())), 17, false, "So lange haben wir Zeit"));
+            z.add_child(&self.bild(bild("ware", "taler"), 26., "Taler"));
+            z.add_child(&self.text(&format!("+{}", a.taler), 17, false));
+            t.add_child(&self.streifen(&z, false));
+        }
+        t
+    }
+    /// All guards to where the next click goes; a tick once they stand or walk there.
+    fn wache_hin(&self, welt: &Welt, modus: Modus) -> Gd<Button> {
+        let wachen: Vec<_> = welt.dorf().filter(|m| welt.ist_wache(m)).collect();
+        let an = modus == Modus::Wache;
+        let steht = wachen.iter().any(|m| m.posten.is_some());
+        let text = if wachen.is_empty() {
+            "Dafür braucht es Wachen. Die wohnen im Wachturm."
+        } else if an {
+            "Jetzt auf die Stelle klicken"
+        } else if steht {
+            "Sie sind auf dem Posten. Noch einmal, um sie woanders hinzustellen."
+        } else {
+            "Wache schicken: klick auf die Stelle"
+        };
+        let mut b = self.knopf(bild("knopf", "wache"), 46., an, text, Wunsch::Modus(if an { Modus::Schau } else { Modus::Wache }));
+        b.set_disabled(wachen.is_empty());
+        if steht {
+            wehrtafel::hakt(self, &b);
+        }
+        b
+    }
+    /// What was whispered, and what one can do about it at once.
+    pub(super) fn klatsch(&self, welt: &Welt, g: &regeln::nacht::Geruecht, modus: Modus) -> Gd<PanelContainer> {
+        use regeln::nacht::{Klatsch as K, Urteil};
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut t = self.stapel(9);
+        let mut z = self.zeile(9);
+        if let Some(m) = welt.wer(g.mensch) {
+            z.add_child(&self.kopfknopf(m, 50., false, &g.name));
+        }
+        let mut satz = self.satz(&texte::klatsch(welt, &g.was), 17, 235.);
+        satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        z.add_child(&satz);
+        t.add_child(&z);
+        let mut z = self.zeile(8);
+        match &g.was {
+            K::Ader(i) => {
+                let a = &welt.adern[*i as usize];
+                z.add_child(&self.bild(ware(a.was), 40., a.was.name()));
+                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Zeig mir das", Wunsch::Hin(a.ort)));
+                z.add_child(&self.knopf(bild("knopf", "schuerfer"), 46., a.auftrag, "Schürfer schicken", Wunsch::Tu(Befehl::Schuerfen(*i))));
+            }
+            K::Markt(_, w, _) => {
+                let k = welt.kerben[*w as usize];
+                z.add_child(&self.bild(ware(*w), 40., w.name()));
+                z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+                z.add_child(&self.text(&format!("+{}", regeln::nacht::DRINGEND), 20, false));
+                let neu = if k.is_some() { None } else { Some((welt.ziel(*w) as u16).min(welt.bestand(*w) as u16 / 2)) };
+                z.add_child(&self.knopf(bild("knopf", "markt"), 46., k.is_some(), if k.is_some() { "Wird verkauft" } else { "Verkaufen" }, Wunsch::Tu(Befehl::Kerbe(*w, neu))));
+            }
+            K::Raeuber(ort, n) => {
+                z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber"));
+                z.add_child(&self.text(&format!("{n}"), 21, false));
+                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Zeig(*ort)));
+                z.add_child(&self.wache_hin(welt, modus));
+                if welt.vorsorge_moeglich() || welt.vorsorge.is_some() {
+                    use regeln::truppe::Vorsorge as V;
+                    let mut v = self.zeile(8);
+                    let fort = welt.vorhaben.as_ref().map_or(0, |v| v.koepfe) - welt.nach_dem_laerm();
+                    let laerm = ["Der Lärm vertreibt keinen von denen", "Der Lärm vertreibt einen von denen", "Der Lärm vertreibt zwei von denen"][fort.min(2) as usize];
+                    let schont = welt.schont();
+                    let feige = welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe));
+                    for (was, b, text) in [
+                        (
+                            V::Mistgabeln,
+                            bild("knopf", "leute"),
+                            if feige {
+                                "Bis zu vier Leute greifen zur Mistgabel. Das dürfte die Räuber vertreiben. Morgen schlafen die Helfer aus.".into()
+                            } else {
+                                "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie.".into()
+                            },
+                        ),
+                        (
+                            V::Burg,
+                            bild("bau", "burg"),
+                            format!("Das Teuerste in die Burg tragen, sechs Leute.{}", if welt.truhe_lockt() { " An die Truhe kommt dann auch keiner." } else { "" }),
+                        ),
+                        (
+                            V::Topfdeckel,
+                            bild("knopf", "ton"),
+                            format!("Topfdeckel! {laerm}{}. Schlafen kann auch keiner.", if schont { "" } else { ", und keiner traut sich mit der Fackel" }),
+                        ),
+                    ] {
+                        let mut k = self.knopf(b, 54., false, &text, Wunsch::Tu(Befehl::Vorsorge(was)));
+                        let offen = welt.vorsorge_moeglich();
+                        if welt.vorsorge == Some(was) {
+                            self.bestellt(&mut k);
+                            v.add_child(&k);
+                        } else {
+                            v.add_child(&self.wagnis(k, welt.aussicht_heute(was).filter(|_| offen && was != V::Burg), offen));
+                        }
+                    }
+                    t.add_child(&z);
+                    t.add_child(&v);
+                    r.add_child(&t);
+                    return r;
+                }
+            }
+            K::Dieb => {
+                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wenn der Hund bellt: Wachen hinschicken. Ganz leise."));
+                z.add_child(&self.wache_hin(welt, modus));
+            }
+            K::Zank(a, b, _) => {
+                let mut runde = self.knopf(bild("ware", "bier"), 48., false, "Eine Runde für beide", Wunsch::Tu(Befehl::Schlichten(Urteil::Runde)));
+                runde.set_disabled(!welt.runde_moeglich());
+                z.add_child(&runde);
+                for x in [*a, *b] {
+                    if let Some(h) = welt.haushalt(x) {
+                        z.add_child(&self.wortknopf(&h.name, 0., Wunsch::Tu(Befehl::Schlichten(Urteil::Recht(x)))));
+                    }
+                }
+            }
+        }
+        t.add_child(&z);
+        r.add_child(&t);
+        r
+    }
+    /// A face with its name in the list of people.
+    pub(super) fn kopfplatz(&self, m: &regeln::leute::Mensch) -> Gd<VBoxContainer> {
+        let mut k = self.stapel(0);
+        // The name stands below; the slip only tells what does not fit there.
+        let vorname = m.name.split(' ').next().unwrap_or("");
+        let mut b = self.kopfknopf(m, 64., false, if m.name == vorname { "" } else { &m.name });
+        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        k.add_child(&b);
+        // The first name is enough under a face.
+        let breit = kopfbreite();
+        let mut n = self.passend(self.text(vorname, 16, false), breit);
+        n.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        n.set_custom_minimum_size(Vector2::new(breit, 0.));
+        // The name belongs to the face and answers like it.
+        n.set_mouse_filter(MouseFilter::STOP);
+        n.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
+        let (post, id) = (self.post.clone(), m.id);
+        n.signals().gui_input().connect(move |e| {
+            if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT) {
+                post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(id)));
+            }
+        });
+        k.add_child(&n);
+        k
+    }
+}
