@@ -42,6 +42,7 @@ mod leute;
 mod live;
 mod messung;
 mod naht;
+mod nebenan;
 mod platzsuche;
 mod rat;
 mod raubzeug;
@@ -149,7 +150,7 @@ impl Teile {
 #[class(base=Node3D)]
 struct Spiel {
     base: Base<Node3D>,
-    welt: Welt,
+    welt: nebenan::Nebenan,
     teile: Option<Teile>,
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
@@ -600,7 +601,7 @@ impl INode3D for Spiel {
     fn init(base: Base<Node3D>) -> Self {
         Self {
             base,
-            welt: Welt::neu(1),
+            welt: nebenan::Nebenan::neu(Welt::neu(1)),
             teile: None,
             umzug: None,
             vorhang: None,
@@ -730,13 +731,13 @@ impl INode3D for Spiel {
         zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = zahl("--saat") {
-            self.welt = Welt::neu(s as u64);
+            *self.welt = Welt::neu(s as u64);
             // The three valleys to choose from are then the same every time as well.
             self.saat = if (s as u64) < regeln::tal::GRUNDTAELER { s as u64 / 3 * 3 } else { s as u64 / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
-                self.welt = w;
+                *self.welt = w;
             }
         }
         // Behind the title lies a town that has grown for two years.
@@ -911,11 +912,15 @@ impl INode3D for Spiel {
         let mut n = 0;
         // Whoever is being read to waits with the end of the story.
         self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
-        while self.rest >= 1. && self.vermesser.is_none() {
+        // The step that ran beside the last picture counts even if that picture was a little shorter than expected.
+        let mut voraus = self.welt.voraus();
+        while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
             if n <= 4 {
-                heil::teil("Regeln", || self.welt.schritt());
+                if !std::mem::take(&mut voraus) {
+                    heil::teil("Regeln", || self.welt.schritt());
+                }
                 heil::teil("Leute Schritt", || {
                     t.leute.schritt(&self.welt, &t.haeuser);
                     t.requisiten.schritt(&self.welt);
@@ -1105,7 +1110,7 @@ impl INode3D for Spiel {
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
             t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
             t.fest.zeige(&self.welt);
-            if let Some(ort) = t.winter.zeige(&self.welt, self.rest * SCHRITT, dt * tempo) {
+            if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }
             t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
@@ -1206,11 +1211,15 @@ impl INode3D for Spiel {
             let cpu = start.elapsed().as_secs_f64() * 1000.;
             self.knipsen(cpu);
             let sicht = self.base().get_viewport();
-            if let Some(b) = self.messung.as_mut().and_then(|m| m.befehle.pop_front()) {
-                self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+            if let Some(b) = self.messung.as_mut().and_then(|m| m.naechster()) {
+                if b == "leer" {
+                    self.wahl = Wahl::Nichts;
+                } else {
+                    self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+                }
             }
             if let (Some(m), Some(v)) = (&mut self.messung, sicht) {
-                if let Some(t) = m.bild(cpu as f32, &v) {
+                if let Some(t) = m.bild(&v, &mut self.welt) {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
                     self.messung_aus();
@@ -1220,7 +1229,7 @@ impl INode3D for Spiel {
                     self.gemessen = t;
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
                 } else if let Some(t) = &mut self.teile {
-                    t.kamera.soll = m.blick();
+                    t.kamera.soll = m.blick(&self.welt);
                     t.tafel.messzeit(Some(m.rest()));
                 }
             }
@@ -1236,6 +1245,10 @@ impl INode3D for Spiel {
         // A trace counts the pictures somebody sees.
         if !self.hinter_vorhang() {
             self.spielen(dt);
+        }
+        // Is the next step due with the next picture? Then it runs while this one is drawn.
+        if self.rest + dt * tempo / SCHRITT >= 1. && tempo > 0. && self.vermesser.is_none() && self.bilder.is_none() {
+            self.welt.voran();
         }
         profil::weiter();
     }
@@ -1489,7 +1502,7 @@ impl Spiel {
     }
     /// `danach`: what is left to do once the village stands.
     fn beginne(&mut self, welt: Welt, danach: impl FnOnce(&mut Self) + 'static) {
-        self.welt = welt;
+        *self.welt = welt;
         self.geladen = None;
         self.merkzettel.clear();
         (self.netz, self.netzbote) = (Default::default(), None);
@@ -1779,7 +1792,7 @@ impl Spiel {
                 return;
             }
             alle = vec![w];
-        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen | Wunsch::Grafik(_))).cloned() {
+        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_))).cloned() {
             let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_));
             if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
@@ -1790,7 +1803,7 @@ impl Spiel {
                 t.tafel.moment(
                     match w {
                         Wunsch::Neu(_) => "Wir packen den Wagen",
-                        Wunsch::Messen => "Messen",
+                        Wunsch::Messen(_) => "Messen",
                         // Every surface is made anew for it, on a small machine that takes a while.
                         Wunsch::Grafik(_) => "Wir mischen neue Farben",
                         _ => "Wir fegen kurz durch",
@@ -1814,7 +1827,7 @@ impl Spiel {
                     Laden(_)
                         | Neu(_)
                         | Weiter
-                        | Messen
+                        | Messen(_)
                         | Blatt(_)
                         | Buch(_)
                         | BuchZurueck
@@ -2177,7 +2190,7 @@ impl Spiel {
                         t.natur.gluehen(self.schein);
                     }
                 }
-                Wunsch::Messen => {
+                Wunsch::Messen(lang) => {
                     // The big town takes the place of the running one.
                     if self.spielt() && !self.speichern(0) {
                         self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
@@ -2185,9 +2198,9 @@ impl Spiel {
                     }
                     let da = self.gelesen.neu.take().map(|n| n.1);
                     if let Some(w) = da.or_else(|| Welt::laden(&FileAccess::get_file_as_string(messung::DORF).to_string()).ok()) {
-                        self.beginne(w, |s| {
+                        self.beginne(w, move |s| {
                             s.schaustadt = false;
-                            s.messung = Some(messung::Messung::neu());
+                            s.messung = Some(messung::Messung::neu(lang));
                             if let Some(t) = &mut s.teile {
                                 t.kamera.flug = 0.;
                                 t.tafel.vogt_sagt = None;
@@ -3340,7 +3353,7 @@ impl Spiel {
             }
         }
         self.klick("stone");
-        let alt = std::mem::replace(&mut self.welt, welt);
+        let alt = std::mem::replace(&mut *self.welt, welt);
         std::thread::spawn(move || drop(alt));
         (self.modus, self.entwurf) = (Modus::Schau, Default::default());
     }
@@ -4055,13 +4068,13 @@ impl Spiel {
             f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
             return;
         }
-        // messen: the flight that tells how fast this machine draws, as from the menu.
+        // messen [lang]: what tells how fast this machine draws, as from the menu.
         if l[0] == "messen" {
-            return self.post.borrow_mut().push(Wunsch::Messen);
+            return self.post.borrow_mut().push(Wunsch::Messen(rest == "lang"));
         }
-        // flug: the flight of "Leistung messen" over the village that is there, ends the game with its numbers.
+        // flug [lang]: the flight of "Leistung messen" over the village that is there, ends the game with its numbers.
         if l[0] == "flug" {
-            self.messung = Some(messung::Messung::neu());
+            self.messung = Some(if rest == "lang" { messung::Messung::neu(true) } else { messung::Messung::flug() });
             return self.teile.iter_mut().for_each(|t| t.kamera.flug = 0.);
         }
         // stand sichern|laden|neu N: saves, loads or begins a village, as the menu does.

@@ -170,7 +170,7 @@ impl Spiel {
                 Ok(w) => {
                     // Another season is another wardrobe.
                     let kleider = self.welt.jahreszeit() == w.jahreszeit();
-                    self.welt = w;
+                    *self.welt = w;
                     // The same village once more: every house and tree is there already, only people and goods go back.
                     let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
@@ -191,7 +191,7 @@ impl Spiel {
             // A fresh valley by its number: tal 5003
             "tal" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    self.welt = Welt::neu(saat);
+                    *self.welt = Welt::neu(saat);
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);

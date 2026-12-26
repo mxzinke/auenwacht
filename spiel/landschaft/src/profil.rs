@@ -64,6 +64,21 @@ struct Lauf {
     /// What every thread had worked when it began, and when that was.
     faeden: Faeden,
     anfang: Option<std::time::Instant>,
+    /// Keeps only the last picture, for whoever asks after every one.
+    laufend: bool,
+    /// When this picture began on the wall.
+    wand: Option<std::time::Instant>,
+}
+/// One picture from its beginning to that of the next, in ms.
+#[derive(Clone, Default)]
+pub struct Bild {
+    /// On the wall, and what the main thread worked in it.
+    pub uhr: f32,
+    pub faden: f32,
+    /// Rules and preparation of the picture alone.
+    pub eigen: f32,
+    /// The parts that took longest, the longest first. They lie in each other in places.
+    pub teile: Vec<(&'static str, f32)>,
 }
 /// Threads by number: their name and the milliseconds they have worked.
 type Faeden = std::collections::BTreeMap<u32, (String, f64)>;
@@ -229,14 +244,38 @@ pub fn lademarke(was: &str) {
         );
     }
 }
-pub fn beginne(name: &str, bilder: usize) {
+/// Godot tells when it begins to draw and when it is through.
+fn hoere() {
     let (mut vor, mut nach) = (RenderingServer::singleton(), RenderingServer::singleton());
     thread_local!(static HOERT: RefCell<bool> = const { RefCell::new(false) });
     if !HOERT.replace(true) {
         vor.connect("frame_pre_draw", &Callable::from_fn("profil_vor", |_| LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.stueck("Godot: Szene danach")))));
         nach.connect("frame_post_draw", &Callable::from_fn("profil_nach", |_| LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.stueck("Godot: Zeichnen")))));
     }
+}
+pub fn beginne(name: &str, bilder: usize) {
+    hoere();
     LAUF.set(Some(Lauf { name: name.into(), noch: bilder, faeden: faeden(), anfang: Some(std::time::Instant::now()), ..Default::default() }));
+}
+/// Notes every picture from now on, or stops with it. A measurement in a trace goes first.
+pub fn mitschreiben(an: bool) {
+    let frei = LAUF.with_borrow(|l| l.as_ref().is_none_or(|l| l.laufend));
+    if frei {
+        hoere();
+        LAUF.set(an.then(|| Lauf { noch: usize::MAX, laufend: true, ..Default::default() }));
+    }
+}
+/// The last whole picture, once.
+pub fn letztes() -> Option<Bild> {
+    LAUF.with_borrow_mut(|l| {
+        let l = l.as_mut().filter(|l| l.laufend)?;
+        let z = l.zeilen.pop()?;
+        let wie = |n: &str| l.teile.iter().position(|t| *t == n).and_then(|i| z.get(i)).copied().unwrap_or(0.) as f32;
+        let mut teile: Vec<_> =
+            l.teile.iter().zip(&z).map(|(t, ms)| (*t, *ms as f32)).filter(|t| t.1 > 0.5 && !["Hauptfaden", "alle Fäden", "Uhr", "Eigenes"].contains(&t.0)).collect();
+        teile.sort_by(|a, b| b.1.total_cmp(&a.1));
+        Some(Bild { uhr: wie("Uhr"), faden: wie("Hauptfaden"), eigen: wie("Eigenes"), teile })
+    })
 }
 /// At the start of every picture: closes the one before.
 pub fn bild() {
@@ -249,13 +288,19 @@ pub fn bild() {
         if l.alt[0] > 0. {
             l.dazu("Hauptfaden", jetzt[0] - l.alt[0]);
             l.dazu("alle Fäden", jetzt[1] - l.alt[1]);
+            let wand = l.wand.map_or(0., |w| w.elapsed().as_secs_f64() * 1e3);
+            l.dazu("Uhr", wand);
             let zeile = std::mem::take(&mut l.jetzt);
+            if l.laufend {
+                l.zeilen.clear();
+            }
             l.zeilen.push(zeile);
             l.noch -= 1;
         } else {
             l.jetzt.clear();
         }
         l.alt = jetzt;
+        l.wand = Some(std::time::Instant::now());
         (l.noch == 0).then(|| lauf.take()).flatten()
     });
     if let Some(l) = fertig {
@@ -300,12 +345,16 @@ fn drucke(mut l: Lauf) {
     }
     let rs = RenderingServer::singleton();
     let p = Performance::singleton();
+    let mb = |was| rs.get_rendering_info(was) as f64 / 1048576.;
     godot_print!(
-        "PROFIL {} Aufrufe {}, Objekte {}, Dreiecke {}, Knoten {:.0}",
+        "PROFIL {} Aufrufe {}, Objekte {}, Dreiecke {}, Knoten {:.0}, Bildspeicher {:.0} MB (Bilder {:.0}, Ecken und Puffer {:.0})",
         l.name,
         rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME),
         rs.get_rendering_info(RenderingInfo::TOTAL_OBJECTS_IN_FRAME),
         rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME),
         p.get_monitor(performance::Monitor::OBJECT_NODE_COUNT),
+        mb(RenderingInfo::VIDEO_MEM_USED),
+        mb(RenderingInfo::TEXTURE_MEM_USED),
+        mb(RenderingInfo::BUFFER_MEM_USED),
     );
 }

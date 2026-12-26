@@ -145,7 +145,8 @@ pub enum Wunsch {
     /// Back to the castle.
     Burg,
     /// Flies over a known village and counts the pictures.
-    Messen,
+    /// The short one with everything in it, or the long run.
+    Messen(bool),
     /// Opens the folder with its numbers.
     Messdatei,
     Ende,
@@ -5679,17 +5680,22 @@ impl Werk {
         if s.fortgeschritten {
             let mut z = self.zeile(8);
             let sichert = if s.tempo < 0. { "" } else { " Dein Dorf wird vorher gesichert." };
-            let mut b = self.wortknopf("Leistung messen", halb, Wunsch::Messen);
+            let faden = crate::zeichenfaden::moeglich();
+            let breit = if faden { drittel } else { halb };
+            let mut b = self.wortknopf("Leistung messen", breit, Wunsch::Messen(false));
             b.hinweis(&umbrich(&format!(
-                "Dauert {}. Erst ein Flug über eine große Stadt, dann verschwinden kurz einzelne Teile vom Bild: So zeigt sich, was sie kosten.{sichert} Version {}.",
-                crate::messung::dauert(),
+                "Dauert {}. Eine große Stadt bei Tag, Nacht und Regen, dreißig gegen dreißig, dann verschwinden kurz einzelne Teile vom Bild: So zeigt sich, was sie kosten.{sichert} Version {}.",
+                crate::messung::dauert(false),
                 env!("CARGO_PKG_VERSION")
             )));
             z.add_child(&b);
-            if crate::zeichenfaden::moeglich() {
+            let mut b = self.wortknopf("Dauerlauf", breit, Wunsch::Messen(true));
+            b.hinweis(&umbrich(&format!("Dauert {}. Fliegt immer dieselbe Runde und achtet darauf, ob etwas langsamer wird.{sichert}", crate::messung::dauert(true))));
+            z.add_child(&b);
+            if faden {
                 z.add_child(&self.schalter(
                     "Mehr Kerne",
-                    halb,
+                    breit,
                     s.zeichenfaden,
                     "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung",
                     Wunsch::Zeichenfaden,
@@ -5813,7 +5819,7 @@ impl Werk {
         v.add_child(&oben);
         let mut z = self.zeile(34);
         // How long the loading took only stands in the text to send.
-        for t in teile.take(2) {
+        for t in teile.take_while(|t| !t.starts_with("Strecke")).take(2) {
             let mut s = self.stapel(4);
             let mut g = self.raster(2, 2);
             g.add_theme_constant_override("h_separation", 22);

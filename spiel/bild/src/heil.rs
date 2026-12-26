@@ -24,16 +24,20 @@ pub fn teil<R>(name: &'static str, tu: impl FnOnce() -> R) -> Option<R> {
         tu()
     }));
     if gut.is_err() {
-        let n = WIE_OFT.with_borrow_mut(|w| {
-            let n = w.entry(name).or_default();
-            *n += 1;
-            *n
-        });
-        if erzaehlen(n) {
-            godot_error!("Auenwacht: {name} ist abgebrochen, zum {n}. Mal. Das Spiel läuft weiter.");
-        }
+        abgebrochen(name);
     }
     gut.ok()
+}
+/// Tells that this part broke off.
+pub fn abgebrochen(name: &'static str) {
+    let n = WIE_OFT.with_borrow_mut(|w| {
+        let n = w.entry(name).or_default();
+        *n += 1;
+        *n
+    });
+    if erzaehlen(n) {
+        godot_error!("Auenwacht: {name} ist abgebrochen, zum {n}. Mal. Das Spiel läuft weiter.");
+    }
 }
 /// The same for whoever holds still in most pictures while `ruht`.
 pub fn regt<R>(ruht: bool, name: &'static str, tu: impl FnOnce() -> R) -> Option<R> {
