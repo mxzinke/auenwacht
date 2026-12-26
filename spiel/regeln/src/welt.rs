@@ -1354,7 +1354,9 @@ impl Welt {
     }
     /// Goods lie where one gets at them: not in the water nor under a house, except at a workplace one enters. A sheaf stays in the corn.
     pub(crate) fn legeplatz(&self, ort: Ort) -> Ort {
-        if self.karte.frei(ort) || self.bauten.iter().any(|b| (b.art.begehbar() || b.art == Acker) && b.drin(ort, 1.)) {
+        // A stage that is not built yet is nothing but water.
+        let traegt = |b: &Bau| b.art == Acker || b.art.begehbar() && (b.art != Art::Fischer || b.fertig());
+        if self.karte.frei(ort) || self.bauten.iter().any(|b| traegt(b) && b.drin(ort, 1.)) {
             return ort;
         }
         self.karte.nah(ort).map_or(ort, Land::ort)

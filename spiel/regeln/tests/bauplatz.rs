@@ -365,3 +365,38 @@ fn das_lager_steht_nicht_am_steilhang() {
         }
     }
 }
+
+/// Where a stage is only planned the fish lay on the water, as if its boards were there already.
+#[test]
+fn auf_dem_geplanten_steg_liegt_noch_nichts() {
+    let mut w = Welt::neu(1);
+    w.offen = wunsch::REIHE.len() - 1;
+    let wasser = (0..200 * 200).map(|k| [(k % 200) as f32 - 100., (k / 200) as f32 - 100.]);
+    let ufer = wasser.clone().find(|&o| w.pruefe(Art::Uferhaus, o, 0.).is_ok() && w.taugt(Art::Uferhaus, o, 0., Art::Fischer)).unwrap();
+    w.stelle_hin(Art::Uferhaus, ufer, 0.);
+    let (ort, dreh) = w.anbauplaetze(Art::Fischer)[0];
+    w.befehl(Befehl::Bau { art: Art::Fischer, ort, dreh }).unwrap();
+    let id = w.bauten.iter().find(|b| b.art == Art::Fischer).unwrap().id;
+    let kopf = w.bau(id).unwrap().welt([0., 1.]);
+    assert!(w.land.nass(kopf));
+    let wer = w.leute.iter().position(|m| m.tauglich()).unwrap();
+    let lege = |w: &mut Welt| {
+        w.buch.rein[Ware::Fisch as usize] += 1;
+        let m = &mut w.leute[wer];
+        (m.ort, m.drin, m.traegt) = (kopf, None, Some((Ware::Fisch, 1)));
+        m.pfad.clear();
+        m.plan = [leute::Tun::Tu(Haltung::Ablegen, 0.2, leute::Wirkung::Fallen)].into();
+        let da = w.dinge.len();
+        for _ in 0..12 {
+            w.schritt();
+        }
+        assert!(w.dinge.len() > da);
+        w.dinge.last().unwrap().ort
+    };
+    let o = lege(&mut w);
+    assert!(!w.land.nass(o), "{o:?}");
+    w.bau_mut(id).unwrap().fortschritt = 1.;
+    w.nach_dem_laden();
+    let o = lege(&mut w);
+    assert!(w.bau(id).unwrap().drin(o, 1.), "{o:?}");
+}
