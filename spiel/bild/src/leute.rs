@@ -5,7 +5,6 @@ mod blick;
 mod duell;
 mod gefecht;
 mod geraete;
-mod gesichter;
 mod gestalten;
 mod haltung;
 mod handgriffe;
