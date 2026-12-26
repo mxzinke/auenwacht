@@ -16,6 +16,7 @@ pub const EISFEUER: u16 = 4;
 /// How long one waits for a bite with a fire at the bank, against a day in summer.
 pub const LICHT: f32 = 0.55;
 /// Fish that one pair of hands lands more in these days beside a fire: measured, for they also walk, carry and sleep.
+/// Rather too few: nobody is told of fish that then does not come.
 const FANG: f32 = 2.5;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
