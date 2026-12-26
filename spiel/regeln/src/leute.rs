@@ -1124,7 +1124,13 @@ impl Welt {
             }
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
-            let p = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort).filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
+            let raus = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
+            // The corner itself is in the way: straight on leads right through the house.
+            if !gesucht && !steg && m.stau <= crate::platz::DURCH && raus.is_some_and(|o| !weg.karte.sieht(o, z)) {
+                m.pfad.clear();
+                return false;
+            }
+            let p = raus.filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
                 let l = abstand(o, m.ort).max(0.01);
                 [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
             });
@@ -3375,6 +3381,32 @@ mod tests {
             if let (true, Some(Tun::Geh(z))) = (plaudert, p.front()) {
                 assert!(w.karte.frei(*z) && w.karte.sieht(*z, w.wer(b).unwrap().ort), "{z:?}");
             }
+        }
+    }
+    /// The crowd has pushed somebody over the corner of a house, and the straight way on leads through the parlour.
+    #[test]
+    fn um_die_hausecke_und_nicht_durch() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        let b = w.bauten.iter().find(|b| b.art == Wohnhaus).unwrap().clone();
+        let [x, z] = b.mass().map(|l| l / 2.);
+        let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+        for (k, ecke) in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]].into_iter().enumerate() {
+            let mut w = w.clone();
+            let ziel = b.welt([-ecke[0] * (x + 2.5), ecke[1] * (z - 2.5)]);
+            let ziel = w.karte.nah(ziel).map(crate::Land::ort).unwrap();
+            w.leute.retain(|m| m.id == 0 || m.id == id);
+            let m = w.leute.last_mut().unwrap();
+            (m.ort, m.drin, m.rest, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, 50., None);
+            m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            m.pfad = vec![ziel];
+            let mut tief = 0;
+            for _ in 0..120 {
+                w.schritt();
+                tief += b.drin(w.wer(id).unwrap().ort, -0.9) as u32;
+            }
+            let ort = w.wer(id).unwrap().ort;
+            assert!(tief == 0 && !b.drin(ort, 0.) && abstand(ort, b.ort) > 1., "{k}: {tief} Schritte im Haus, {ort:?} nach {ziel:?}");
         }
     }
     /// One piece of a wall is still to be built, and more come to help than have room beside it.
