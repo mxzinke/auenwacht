@@ -275,7 +275,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     let tuch = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
     // No iron without a smith, no salt without somebody to salt.
     let wozu = |w: &Welt, x: Ware| !haelt_haus || match x {
-        Ware::Eisen => w.hat(Art::Schmiede),
+        Ware::Eisen => w.hat(Art::Schmiede) && w.bestand(Ware::Werkzeug) < 10,
         Ware::Salz => w.hat(Art::Salzerei),
         _ => true,
     };

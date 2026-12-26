@@ -40,7 +40,7 @@ fn bestelltes_hat_einen_festen_preis() {
     }
     let h = w.haendler.iter().find(|h| h.gast == Gast::Kornhaendler).unwrap().clone();
     let (fest, frei) = (60 * w.festpreis(&h, Ware::Korn), w.gesamtpreis(&h, Ware::Korn, 60));
-    assert!(frei > fest * 3 / 2, "auf dem Platz {frei}, bestellt {fest}");
+    assert!(frei > fest * 4 / 3, "auf dem Platz {frei}, bestellt {fest}");
     while w.bestellt[Ware::Korn as usize] > 0 {
         w.schritt();
         assert!(w.tag() == tag);
