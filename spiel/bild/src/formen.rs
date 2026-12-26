@@ -24,14 +24,18 @@ pub fn speicher_holen() {
     let mut leer = PackedByteArray::new();
     leer.resize(STUECK);
     let pfand = g.vertex_buffer_create_ex(STUECK as u32).data(&leer).done();
-    stuecke.into_iter().filter(|s| s.is_valid()).for_each(|s| g.free_rid(s));
+    stuecke.into_iter().filter(|s| s.is_valid()).for_each(|s| gib_frei(&g, s));
     // As long as something lies in it the block stays.
     PFAND.set(Some(pfand).filter(|p| p.is_valid()));
 }
 pub fn speicher_lassen() {
-    if let (Some(p), Some(mut g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
-        g.free_rid(p);
+    if let (Some(p), Some(g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
+        gib_frei(&g, p);
     }
+}
+/// Only the thread that draws may give memory back, and that need not be this one.
+fn gib_frei(g: &Gd<RenderingDevice>, stueck: Rid) {
+    RenderingServer::singleton().call_on_render_thread(&g.callable("free_rid").bind(&[stueck.to_variant()]));
 }
 /// Directions of the wood grain for the relief of the materials.
 fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
@@ -159,34 +163,102 @@ impl Rohflaeche {
         Self { art, ort: vec![], normal: vec![], tangent: vec![], uv: vec![], folge: vec![], farbe: vec![], index: vec![] }
     }
 }
-/// Hands the numbers to Godot, only in the main thread.
-pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
-    let mut mesh = ArrayMesh::new_gd();
-    for f in flaechen {
+impl Rohflaeche {
+    fn felder(&self) -> VarArray {
         let mut felder = VarArray::new();
         felder.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
         let mut setze = |k: ArrayType, v: Variant| felder.set(k.ord() as usize, &v);
-        setze(ArrayType::VERTEX, PackedVector3Array::from(&f.ort[..]).to_variant());
-        if !f.normal.is_empty() {
-            setze(ArrayType::NORMAL, PackedVector3Array::from(&f.normal[..]).to_variant());
-            setze(ArrayType::TANGENT, PackedFloat32Array::from(&f.tangent[..]).to_variant());
-            setze(ArrayType::COLOR, PackedColorArray::from(&f.farbe[..]).to_variant());
+        setze(ArrayType::VERTEX, PackedVector3Array::from(&self.ort[..]).to_variant());
+        if !self.normal.is_empty() {
+            setze(ArrayType::NORMAL, PackedVector3Array::from(&self.normal[..]).to_variant());
+            setze(ArrayType::TANGENT, PackedFloat32Array::from(&self.tangent[..]).to_variant());
+            setze(ArrayType::COLOR, PackedColorArray::from(&self.farbe[..]).to_variant());
         }
-        if !f.uv.is_empty() {
-            setze(ArrayType::TEX_UV, PackedVector2Array::from(&f.uv[..]).to_variant());
+        if !self.uv.is_empty() {
+            setze(ArrayType::TEX_UV, PackedVector2Array::from(&self.uv[..]).to_variant());
         }
-        setze(ArrayType::TEX_UV2, PackedVector2Array::from(&f.folge[..]).to_variant());
-        setze(ArrayType::INDEX, PackedInt32Array::from(&f.index[..]).to_variant());
-        mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &felder);
+        setze(ArrayType::TEX_UV2, PackedVector2Array::from(&self.folge[..]).to_variant());
+        setze(ArrayType::INDEX, PackedInt32Array::from(&self.index[..]).to_variant());
+        felder
+    }
+    /// Gives the surface that was added last its material.
+    fn beziehe(&self, mesh: &mut Gd<ArrayMesh>, stoffe: &Stoffe) {
         let i = mesh.get_surface_count() - 1;
-        mesh.surface_set_material(i, match f.art {
+        mesh.surface_set_material(i, match self.art {
             Stoffart::Haus => &stoffe.haus,
             Stoffart::Glas => &stoffe.glas,
             Stoffart::Schein => &stoffe.schein,
             Stoffart::Schatten => &stoffe.schatten,
         });
     }
+}
+/// Hands the numbers to Godot, only in the main thread.
+pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+    let mut mesh = ArrayMesh::new_gd();
+    for f in flaechen {
+        mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &f.felder());
+        f.beziehe(&mut mesh, stoffe);
+    }
     mesh
+}
+/// The same while the game goes on: Godot's own threads pack surface after surface, which takes some milliseconds each.
+/// Nobody else may know the mesh before it is whole.
+struct Einsatz {
+    mesh: Gd<ArrayMesh>,
+    fertig: usize,
+    auftrag: Option<i64>,
+}
+impl Einsatz {
+    fn neu() -> Self {
+        Self { mesh: ArrayMesh::new_gd(), fertig: 0, auftrag: None }
+    }
+    /// Once a picture until the mesh comes, always with the same surfaces.
+    fn weiter(&mut self, flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Option<Gd<ArrayMesh>> {
+        let mut helfer = WorkerThreadPool::singleton();
+        if let Some(a) = self.auftrag {
+            if !helfer.is_task_completed(a) {
+                return None;
+            }
+            helfer.wait_for_task_completion(a);
+            self.auftrag = None;
+            flaechen[self.fertig].beziehe(&mut self.mesh, stoffe);
+            self.fertig += 1;
+        }
+        let Some(f) = flaechen.get(self.fertig) else { return Some(self.mesh.clone()) };
+        // Only calls into Godot run over there, none of ours.
+        let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), f.felder().to_variant()]);
+        self.auftrag = Some(helfer.add_task(&packe));
+        None
+    }
+}
+impl Drop for Einsatz {
+    fn drop(&mut self) {
+        if let Some(a) = self.auftrag {
+            WorkerThreadPool::singleton().wait_for_task_completion(a);
+        }
+    }
+}
+/// Several meshes one after the other.
+#[derive(Default)]
+pub struct Einsaetze {
+    pub netze: Vec<Gd<ArrayMesh>>,
+    einsatz: Option<Einsatz>,
+}
+impl Einsaetze {
+    /// Once a picture, always with the same shapes, until all of them are there.
+    pub fn weiter(&mut self, alle: &[&[Rohflaeche]], stoffe: &Stoffe) -> bool {
+        while let Some(f) = alle.get(self.netze.len()) {
+            let Some(netz) = self.einsatz.get_or_insert_with(Einsatz::neu).weiter(f, stoffe) else { return false };
+            self.einsatz = None;
+            self.netze.push(netz);
+        }
+        true
+    }
+    /// Now, whatever it costs.
+    pub fn sofort(&mut self, alle: &[&[Rohflaeche]], stoffe: &Stoffe) {
+        self.einsatz = None;
+        self.netze.extend(alle[self.netze.len()..].iter().map(|f| einsetzen(f, stoffe)));
+    }
 }
 pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
     let mut aus = vec![];
@@ -353,4 +425,18 @@ pub fn lampe(k: &mut Gd<Node3D>, p: Vector3, reichweite: f32, feuer: bool) -> Gd
     o.set_visible(false);
     k.add_child(&o);
     o
+}
+
+/// Godot runs the modifiers of every skeleton in every picture, also of those that hold still or cannot be seen, and throws
+/// away what comes of it. They run by themselves whenever a pose changes, and that is when they are needed.
+pub fn gelenke_ruhen(k: &Gd<Node3D>) {
+    for g in k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared() {
+        g.cast::<Skeleton3D>().set_modifier_callback_mode_process(skeleton_3d::ModifierCallbackModeProcess::MANUAL);
+    }
+}
+/// Limbs a little further on. What bends joints after the clip leaves a mark in Godot that hides the next movement of a
+/// skeleton that rests, so it is told each time.
+pub fn regen(spieler: &mut Gd<AnimationPlayer>, gestell: &mut Gd<Skeleton3D>, sekunden: f32) {
+    spieler.advance(sekunden as f64);
+    gestell.advance(sekunden as f64);
 }

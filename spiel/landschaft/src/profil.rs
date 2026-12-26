@@ -32,14 +32,16 @@ thread_local! {
     static BILD: std::cell::Cell<(f64, u32, bool)> = const { std::cell::Cell::new((0., 0, false)) };
 }
 /// So much of our own work, and the rest of what can wait does wait: milliseconds of a picture.
-const GENUG: f64 = 5.;
-/// Has this picture worked enough? Whatever could as well come in the next one asks here first. It never waits for long.
+const GENUG: f64 = 7.;
+/// Has this picture worked enough? Whatever could as well come in the next one asks here first. It never waits for long,
+/// but when the wait is over only the first that asks may go on, or everything that has piled up would come in one picture.
 pub fn genug() -> bool {
     let (seit, reihe, _) = BILD.get();
-    let ja = reihe < 8 && faden() - seit > GENUG;
-    if ja {
-        BILD.set((seit, reihe, true));
+    if faden() - seit < GENUG {
+        return false;
     }
+    let ja = reihe < 8;
+    BILD.set((seit, if ja { reihe } else { 0 }, true));
     ja
 }
 #[derive(Default)]

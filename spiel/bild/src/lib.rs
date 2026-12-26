@@ -137,6 +137,8 @@ struct Spiel {
     hoechstens: i32,
     gruppe: Option<usize>,
     maus: Vector2,
+    /// Where it was when it last looked what lies under it.
+    zuletzt: Vector2,
     /// The signs over people: where the tip is, how big, whose.
     blasen: Vec<(Vector2, f32, u32)>,
     /// Where the red shield hangs on the screen.
@@ -464,6 +466,7 @@ impl INode3D for Spiel {
             neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
+            zuletzt: Vector2::ZERO,
             blasen: vec![],
             schild: vec![],
             unter: None,
@@ -767,7 +770,7 @@ impl INode3D for Spiel {
         if self.bildzahl == 5 {
             formen::speicher_holen();
         }
-        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
+        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
         t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
@@ -1833,6 +1836,7 @@ impl Spiel {
     /// The first house on a line. The block of each sorts out most, then the walls and roofs themselves count.
     fn durch(&self, t: &Teile, a: Vector3, r: Vector3, felder: bool) -> (f32, Option<u32>) {
         let mut haus = (f32::MAX, None);
+        let mut reihe = vec![];
         for b in &self.welt.bauten {
             let form = t.haeuser.alle.get(&b.id);
             // Corn hides nobody.
@@ -1851,8 +1855,15 @@ impl Spiel {
                 let (p, q) = ((lo - o) / d, (hi - o) / d);
                 (t0, t1) = (t0.max(p.min(q)), t1.min(p.max(q)));
             }
-            if t0 >= t1 || t0 >= haus.0 {
-                continue;
+            if t0 < t1 {
+                reihe.push((t0, b, form));
+            }
+        }
+        // The nearest block first: behind a wall that was hit nothing needs to be looked at.
+        reihe.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (t0, b, form) in reihe {
+            if t0 >= haus.0 {
+                break;
             }
             let wo = match form {
                 Some(h) => h.trifft(a, r, if b.stufe > 0 { b.fortschritt.max(0.001) } else { b.fortschritt }),
@@ -1967,10 +1978,13 @@ impl Spiel {
             Modus::Schau if self.welt.gefecht() && matches!(self.treffer(t), Wahl::Mensch(id) if self.welt.wer(id).is_some_and(|m| matches!(m.rolle, Rolle::Raeuber(_)))) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
-        self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {
-            Some(Wahl::Bau(b)) => Some(b),
-            _ => None,
-        };
+        // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
+        let maus = std::mem::replace(&mut self.zuletzt, self.maus);
+        if name != "hand" || self.blatt.is_some() {
+            self.ueber = None;
+        } else if maus != self.maus || self.bildzahl % 6 == 0 {
+            self.ueber = if let Wahl::Bau(b) = self.treffer(t) { Some(b) } else { None };
+        }
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Bau(a) => {
@@ -3382,6 +3396,27 @@ impl Spiel {
                 n.set_visible(z(2) > 0.);
             } else {
                 n.set_process_mode(if z(2) > 0. { node::ProcessMode::INHERIT } else { node::ProcessMode::DISABLED });
+            }
+            return;
+        }
+        // knoten: which kinds of nodes there are, how many are seen, and who among them works in every picture.
+        if l[0] == "knoten" {
+            let mut arten: std::collections::BTreeMap<String, [usize; 4]> = Default::default();
+            let mut reihe = vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()];
+            while let Some(k) = reihe.pop() {
+                reihe.extend(k.get_children_ex().include_internal(true).done().iter_shared());
+                let n = arten.entry(k.get_class().to_string()).or_default();
+                n[0] += 1;
+                if n[0] == 1 {
+                    godot_print!("KNOTEN {:<28} etwa {}", k.get_class(), k.get_path());
+                }
+                let sieht = k.clone().try_cast::<Node3D>().map(|n| n.is_visible_in_tree()).or_else(|k| k.try_cast::<CanvasItem>().map(|n| n.is_visible_in_tree())).unwrap_or(false);
+                n[1] += sieht as usize;
+                n[2] += (k.is_processing() || k.is_processing_internal()) as usize;
+                n[3] += (k.is_physics_processing() || k.is_physics_processing_internal()) as usize;
+            }
+            for (a, [n, da, tut, takt]) in arten {
+                godot_print!("KNOTEN {a:<28}{n:>6} da, {da:>5} zu sehen, {tut:>5} je Bild, {takt:>5} je Takt");
             }
             return;
         }

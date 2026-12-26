@@ -1577,15 +1577,14 @@ impl Tafel {
         self.schleier.set_visible(s.blatt.is_some() && !titel);
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
         let anfang = crate::profil::faden();
-        // A sheet that is asked for never waits. The others take turns, or the last ones would never come on a slow machine.
         let fest = if s.blatt.is_some() { 4 } else { 3 };
-        let reihum = 10 - fest;
-        let erster = self.dran.max(fest);
-        for i in 0..10 {
-            let nr = if i < fest { i } else { fest + (erster - fest + i - fest) % reihum };
-            if i > fest && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
+        let rest = 10 - fest;
+        for k in 0..10 {
+            // A sheet that is asked for never waits. The others take turns, so that each gets one however busy it is.
+            let nr = if k < fest { k } else { fest + (self.dran + k - fest) % rest };
+            if k > fest && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
                 self.takt = 0.;
-                self.dran = nr;
+                self.dran = (self.dran + k - fest) % rest;
                 break;
             }
             let _p = crate::profil::teil(["Tafel Seite", "Tafel Mitte", "Tafel Leiste", "Tafel Bögen", "Tafel Post", "Tafel Widerruf", "Tafel Vorrat", "Tafel Uhr", "Tafel Rang", "Tafel Eckkarte"][nr]);
@@ -5281,25 +5280,21 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         if let Some((saat, st, d)) = neu {
             *k = Some((saat, st, als_bild(&d)));
         }
-        match k {
-            Some(x) if x.0 == welt.saat => {
-                if x.1 != st && !maler.1 {
-                    maler.1 = true;
-                    let (saat, land, haeuser, zeit) = (welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
-                    std::thread::spawn(move || {
-                        let d = im_jahr(male_karte(&land, &haeuser), zeit);
-                        *MALER.lock().unwrap() = (Some((saat, st, d)), false);
-                        KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    });
-                }
-                x.2.clone()
-            }
-            _ => {
-                let t = als_bild(&im_jahr(male_karte(&welt.land, &haeuser(welt)), welt.jahreszeit()));
-                *k = Some((welt.saat, st, t.clone()));
-                t
-            }
+        // The very first one is bare green for a few pictures.
+        let x = match k {
+            Some(x) if x.0 == welt.saat => x,
+            _ => k.insert((welt.saat, !st, einfarbig())),
+        };
+        if x.1 != st && !maler.1 {
+            maler.1 = true;
+            let (saat, land, haeuser, zeit) = (welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
+            std::thread::spawn(move || {
+                let d = im_jahr(male_karte(&land, &haeuser), zeit);
+                *MALER.lock().unwrap() = (Some((saat, st, d)), false);
+                KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            });
         }
+        x.2.clone()
     })
 }
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
@@ -5329,6 +5324,11 @@ fn kartenstand() -> u32 {
 }
 /// Side of the painted map in points, three for each field.
 const KARTENSEITE: i32 = regeln::land::N as i32 * 3;
+fn einfarbig() -> Gd<Texture2D> {
+    let mut b = Image::create_empty(4, 4, false, image::Format::RGBA8).unwrap();
+    b.fill(Color::from_rgba8(146, 157, 97, 255));
+    ImageTexture::create_from_image(&b).unwrap().upcast()
+}
 fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()

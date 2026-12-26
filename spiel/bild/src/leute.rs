@@ -454,6 +454,7 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
             sp.add_animation_library("", &neu);
             sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
+        crate::formen::gelenke_ruhen(&k);
         // The clothes hang in one wardrobe. A figure takes out only what it wears.
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let x = x.cast::<MeshInstance3D>();
@@ -561,7 +562,7 @@ impl INode3D for Gesichter {
             return;
         };
         if let Some(f) = &mut self.figur {
-            f.spieler.advance(dt);
+            crate::formen::regen(&mut f.spieler, &mut f.gestell, dt as f32);
         }
         self.bild += 1;
         if self.bild % 16 == 1 {
@@ -1224,6 +1225,7 @@ impl Leute {
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
+            let regt = zeigt && (f.frisch || laedt.is_some() || feld.regt(m.id, p, 1.7));
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
@@ -1526,7 +1528,7 @@ impl Leute {
                 // The clock of the rules sets the place, but the blend from the last clip runs on its own:
                 // step back and play up to it, or whoever falls unseen stands there for good.
                 f.offen += dt * tempo;
-                if zeigt {
+                if regt {
                     f.offen = f.offen.min(t);
                     f.spieler.seek_ex((t - f.offen) as f64).update(f.offen <= 0.).done();
                 }
@@ -1686,8 +1688,8 @@ impl Leute {
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
-            if zeigt && (f.offen > 0. || f.frisch) {
-                f.spieler.advance(f.offen as f64);
+            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch) {
+                crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }
             if let Some(g) = f.gurtlampe.as_mut().filter(|_| am_gurt && zeigt) {

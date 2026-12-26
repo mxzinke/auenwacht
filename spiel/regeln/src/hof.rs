@@ -157,6 +157,10 @@ impl Welt {
         if b.art != Wohnhaus || b.fortschritt < 1. && !b.abriss {
             return 0.;
         }
+        // Finished long ago, as nearly all are: no need to look what stands around the house.
+        if b.hof_steht == ALLES && !b.abriss {
+            return 1.;
+        }
         let (da, n) = self.hof_stand(b);
         (da + 1. - n as f32).clamp(0., 1.)
     }
