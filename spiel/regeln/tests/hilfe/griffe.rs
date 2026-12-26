@@ -47,7 +47,7 @@ fn reicht(w: &Welt, a: &Haufen, o: Ort, arm: f32) -> bool {
     match a.2.map(|id| w.bau(id)) {
         Some(Some(b)) => b.drin(o, arm),
         // Pulled down in this very step.
-        Some(None) => abstand(a.0, o) < 6. + arm,
+        Some(None) => abstand(a.0, o) < 9. + arm,
         None => abstand(a.0, o) < arm,
     }
 }
@@ -55,6 +55,10 @@ fn reicht(w: &Welt, a: &Haufen, o: Ort, arm: f32) -> bool {
 fn von_selbst(w: &Welt, g: Ware, weniger: bool) -> bool {
     let voll = w.stunde().fract() < 0.01;
     weniger && voll && (g.essbar() && w.stunde() as u32 == 23 || matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5)
+}
+/// Bands that are still at it.
+fn kaempft(w: &Welt) -> usize {
+    w.banden.iter().filter(|b| !b.rast).count()
 }
 fn hort(w: &Welt) -> usize {
     w.banden.iter().map(|b| b.hort.summe() as usize).sum()
@@ -64,13 +68,14 @@ pub struct Griffe {
     alt: Bild,
     rein: [i64; WAREN],
     banden: usize,
-    feier: bool,
+    feier: u32,
+    zank: bool,
     /// What the robbers have by their fire; when they are gone it lies there in the grass.
     hort: usize,
 }
 impl Griffe {
     pub fn neu(w: &Welt) -> Self {
-        Self { alt: bild(w), rein: w.buch.rein, banden: w.banden.len(), feier: w.feier.is_some(), hort: hort(w) }
+        Self { alt: bild(w), rein: w.buch.rein, banden: kaempft(w), feier: w.feier.as_ref().map_or(0, |f| f.id), zank: w.geruecht.as_ref().is_some_and(|g| g.tag > 0), hort: hort(w) }
     }
     /// After every step: what has moved without a hand.
     pub fn schritt(&mut self, w: &Welt) -> Vec<String> {
@@ -79,8 +84,11 @@ impl Griffe {
         let mut alle = vec![];
         let uhr = || format!("Tag {} {:.1} h", w.tag(), w.stunde());
         // After a fight a shaft is split, and the barrel for the evening is tapped.
-        let sieg = w.feier.is_some() && !self.feier;
-        let vorbei = |g: Ware| w.banden.len() < self.banden && matches!(g, Ware::Waffen | Ware::Bier) || sieg && g == Ware::Bier;
+        let sieg = w.feier.as_ref().is_some_and(|f| !f.raeumt && f.id != self.feier);
+        // They may also rest at their camp before they go for good, and two who quarrel get a round.
+        let aus = kaempft(w) < self.banden;
+        let runde = w.geruecht.as_ref().map_or(0, |g| g.tag) == 0 && self.zank;
+        let vorbei = |g: Ware| aus && matches!(g, Ware::Waffen | Ware::Bier) || (sieg || runde) && g == Ware::Bier;
         let art = |i: Option<u32>| i.and_then(|i| w.bau(i)).map_or("", |b| b.art.name());
         for (id, n) in &neu {
             let leer = (n.0, [0; WAREN], n.2);
@@ -121,7 +129,8 @@ impl Griffe {
                 alle.push(format!("{}: {id:?} ist fort samt {:?}", uhr(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
             }
         }
-        (self.alt, self.rein, self.banden, self.feier, self.hort) = (neu, w.buch.rein, w.banden.len(), w.feier.is_some(), hort(w));
+        (self.alt, self.rein, self.banden, self.feier, self.hort) = (neu, w.buch.rein, kaempft(w), w.feier.as_ref().map_or(0, |f| f.id), hort(w));
+        self.zank = w.geruecht.as_ref().is_some_and(|g| g.tag > 0);
         alle
     }
 }

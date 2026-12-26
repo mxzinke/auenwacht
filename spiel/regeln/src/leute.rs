@@ -2359,6 +2359,10 @@ impl Welt {
         if plaetze.iter().any(|p| !self.land.nass(p.0)) {
             plaetze.retain(|p| !self.land.nass(p.0));
         }
+        // At the end of a piece of wall stands the next one: whoever works in there comes out on the wrong side.
+        if plaetze.iter().any(|p| self.karte.frei(p.0)) {
+            plaetze.retain(|p| self.karte.frei(p.0));
+        }
         let Some((steht, ziel)) = plaetze
             .into_iter()
             .filter(|&(o, _)| abstand(m.ort, o) > 1. && frei(o))
@@ -3225,6 +3229,33 @@ mod tests {
                 assert!(w.karte.frei(*z) && w.karte.sieht(*z, w.wer(b).unwrap().ort), "{z:?}");
             }
         }
+    }
+    /// One piece of a wall is still to be built, and more come to help than have room beside it.
+    #[test]
+    fn keiner_mauert_im_nachbarstueck() {
+        let mut w = Welt::neu(1);
+        let m = [21., 21.];
+        let ids = [-5., 0., 5.].map(|x| w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.));
+        let b = w.bau_mut(ids[1]).unwrap();
+        (b.fortschritt, b.stufe) = (0.5, 1);
+        b.wehr.as_mut().unwrap().steht = None;
+        w.nach_dem_laden();
+        w.leute.iter_mut().for_each(|x| (x.ort, x.drin) = ([-60., -60.], Some(0)));
+        let b = w.bau(ids[1]).unwrap().clone();
+        let mut da = 0;
+        for i in 0..w.leute.len() {
+            let mut ich = w.leute[i].clone();
+            (ich.ort, ich.drin) = ([m[0] + 9., m[1] + 3.], None);
+            let mut p = Plan::default();
+            if !w.baue(&ich, &b, &mut p, Wirkung::Bauen(b.id)) {
+                break;
+            }
+            let Some(Tun::Geh(z)) = p.front().cloned() else { panic!() };
+            assert!(w.karte.frei(z), "{da}: {z:?}");
+            (w.leute[i].ort, w.leute[i].drin) = (z, None);
+            da += 1;
+        }
+        assert!(da >= 3, "{da}");
     }
     #[test]
     fn nach_dem_baecker() {
