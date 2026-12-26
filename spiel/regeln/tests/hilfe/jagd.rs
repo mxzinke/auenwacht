@@ -109,6 +109,8 @@ fn anfang(l: &Lauf) -> Welt {
 }
 pub enum Tat {
     Befehl(Befehl),
+    /// A lord sends his letter now and not after half a year in peace.
+    Fehde(herren::Herr, bool),
     Laden,
 }
 /// What this throw means in this village.
@@ -213,6 +215,7 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
         87 => Befehl::Revier(bau(z), ort(z)),
         88 => Befehl::Waffen(bau(z), z.zahl() < 0.5),
         89..=90 => Befehl::Zuerst(bau(z)),
+        91 if w.fehde().is_some() => Befehl::Fehde([fehde::Antwort::Suehne, fehde::Antwort::Hilfe, fehde::Antwort::Standhalten][z.unter(3)]),
         91 => Befehl::Vorsorge([truppe::Vorsorge::Mistgabeln, truppe::Vorsorge::Burg, truppe::Vorsorge::Topfdeckel][z.unter(3)]),
         92 => match z.unter(4) {
             0 => Befehl::Fest,
@@ -220,11 +223,26 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
             2 => Befehl::Schlichten(if z.zahl() < 0.4 { nacht::Urteil::Runde } else { nacht::Urteil::Recht(w.haushalte.get(z.unter(w.haushalte.len().max(1)))?.id) }),
             _ => Befehl::Schuerfen(z.unter(w.adern.len().max(1)) as u32),
         },
-        93 => Befehl::Leihen(w.haendler.first()?.id),
-        94 => {
-            let r = w.leute.iter().find(|m| matches!(m.rolle, leute::Rolle::Raeuber(_)))?.id;
-            if z.zahl() < 0.5 { Befehl::Haltet(r) } else { Befehl::Greif(wachen(z), r) }
+        93 if !w.haendler.is_empty() => Befehl::Leihen(w.haendler[0].id),
+        94 if w.leute.iter().any(|m| matches!(m.rolle, leute::Rolle::Raeuber(_))) => {
+            let (r, bande) = w.leute.iter().find_map(|m| if let leute::Rolle::Raeuber(b) = m.rolle { Some((m.id, b)) } else { None })?;
+            match z.unter(8) {
+                0..=1 => Befehl::Haltet(r),
+                2..=3 => Befehl::Greif(wachen(z), r),
+                4 => Befehl::Kampfart([gefecht::Kampfart::Halten, gefecht::Kampfart::Drauf][z.unter(2)]),
+                5 => Befehl::Schonen,
+                6 => Befehl::Nachsetzen(bande, z.zahl() < 0.5),
+                _ => if z.zahl() < 0.5 { Befehl::Ziehen(bande) } else { Befehl::Stellen(r) },
+            }
         }
+        // Neither dealer nor robber: what comes up less often.
+        93..=94 => match z.unter(8) {
+            0..=3 if w.fehde().is_none() && w.rang >= wunsch::Rang::Stadt => return Some(Tat::Fehde(herren::Herr::ALLE[z.unter(3)], z.zahl() < 0.5)),
+            4 => Befehl::Baumeister,
+            5 => Befehl::Zuchtbulle,
+            6 => Befehl::Hilf(von(z, &|b| b.art == Wohnhaus)?),
+            _ => Befehl::Begraben,
+        },
         95 => match z.unter(6) {
             0 => Befehl::Kirchweih,
             1 => Befehl::Billig(ware(z), z.zahl() < 0.7),
@@ -303,6 +321,12 @@ impl Spiel {
                     self.merke(k, "Bilanz", format!("nach {wort}: {e}"));
                 }
                 self.waechter.befohlen(&self.w);
+            }
+            Some(Tat::Fehde(herr, neid)) => {
+                if self.laut {
+                    println!("{k:>6} {:>2}. Tag {:5.2} h Fehdebrief von {}", self.w.tag() + 1, self.w.stunde(), herr.name());
+                }
+                self.w.fehde_sofort(herr, neid);
             }
             Some(Tat::Laden) => self.laden(k),
             None => {}

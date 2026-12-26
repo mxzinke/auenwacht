@@ -306,7 +306,7 @@ impl Waechter {
                         *kommt.entry((b, g)).or_default() += n as u32;
                         bau(b)
                     }
-                    Nimm(Stelle::Bau(b), ..) | Rezept(b) | Werkt(b) | Spalten(b) | Fang(b) | Brocken(b) | Feld(b) | Bauen(b) | Decken(b) | Abtragen(b) | Rein(b) | Zapfen(b) | Flicken(b) | Eisloch(b, _) => bau(b),
+                    Nimm(Stelle::Bau(b), ..) | Rezept(b) | Werkt(b) | Spalten(b) | Fang(b) | Brocken(b) | Feld(b) | Bauen(b) | Decken(b) | Abtragen(b) | Rein(b) | Zapfen(b) | Flicken(b) | Eisloch(b, _) | Gespann(b, _) | Hofwerk(b, _) => bau(b),
                     Nimm(Stelle::Ding(d), ..) => w.dinge.iter().any(|x| x.id == d),
                     Baum(i) => w.land.baeume.get(i as usize).is_some_and(|b| b.gefaellt.is_none()),
                     AnHand(k) | Bahre(k) if matches!(x, AnHand(_)) => mensch(k),
@@ -359,6 +359,19 @@ impl Waechter {
         }
         for g in w.graeber.iter().filter(|g| g.offen) {
             sag(mensch(g.wer), "offenes Grab", &|| g.name.clone());
+        }
+        if let Some(f) = w.fehde() {
+            let hier = || format!("{:?} {:?} seit {} bis {} ab {} heute {}, bote {:?} bande {}", f.herr, f.stand, f.seit, f.bis, f.ab, w.tag(), f.bote.and_then(|b| w.wer(b)).map(wer), f.bande);
+            // A letter runs four days, every stage after it a few more.
+            sag(w.tag() <= f.bis.max(f.ab) + 8, "Fehde kommt nicht voran", &hier);
+            sag(f.freunde.iter().all(|&m| mensch(m)), "Freund in der Fehde", &hier);
+            sag(!matches!(f.stand, regeln::fehde::Stand::Lager | regeln::fehde::Stand::Sturm) || w.banden.iter().any(|b| b.id == f.bande), "Fehde ohne Haufen", &hier);
+        }
+        for &m in &w.fehden.gehen {
+            sag(mensch(m), "Heimkehrer der Fehde", &|| m.to_string());
+        }
+        for b in w.bauten.iter().filter(|b| b.gespann.is_some()) {
+            sag(b.art == Ochsenstall && b.gespann.iter().flatten().flatten().all(|x| x.is_finite()), "Gespann", &|| was(b));
         }
         sag(w.taler >= 0, "Schulden", &|| w.taler.to_string());
         // One step of grace: some notes are put right on the second.
