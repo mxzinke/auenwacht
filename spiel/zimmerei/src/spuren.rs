@@ -127,11 +127,13 @@ fn baue(w: &mut Werk, was: Spur) {
                 for j in 0..9 {
                     let a = j as f32 * TAU / 9. + 0.2;
                     let m = V(a.sin() * r, a.cos() * r, 0.095);
-                    w.laub(m - Y * 0.025, m + Y * 0.03, punkte[j % punkte.len()], 0.031);
+                    // Blossoms are larger than berries, and they get no red ribbon: that belongs to winter.
+                    w.laub(m - Y * 0.025, m + Y * 0.03, punkte[j % punkte.len()], if sorte % 3 == 2 { 0.05 } else { 0.031 });
                 }
+                let band = if sorte % 3 == 2 { V(1.9, 1.35, 0.4) } else { OXID };
                 for s in [-1., 1.] {
-                    w.kasten(0.95, Tuch, OXID, V(0.055 * s, -r - 0.045, 0.1), V(0.055, 0.025 * s, 0.), V(0., 0.032, 0.), Z * 0.01);
-                    w.kasten(0.95, Tuch, OXID, V(0.045 * s, -r - 0.17, 0.095), V(0.024, 0., 0.), V(0.02 * s, 0.1, 0.), Z * 0.006);
+                    w.kasten(0.95, Tuch, band, V(0.055 * s, -r - 0.045, 0.1), V(0.055, 0.025 * s, 0.), V(0., 0.032, 0.), Z * 0.01);
+                    w.kasten(0.95, Tuch, band, V(0.045 * s, -r - 0.17, 0.095), V(0.024, 0., 0.), V(0.02 * s, 0.1, 0.), Z * 0.006);
                 }
             }
         }

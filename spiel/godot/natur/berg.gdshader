@@ -4,7 +4,6 @@ render_mode cull_disabled,specular_disabled,diffuse_lambert;
 #include "wiese.gdshaderinc"
 #include "gestein.gdshaderinc"
 uniform sampler2D wiese : source_color,repeat_enable,filter_linear_mipmap;
-uniform sampler2D wege : repeat_disable,filter_linear;
 uniform float fels;
 varying vec3 ort;
 varying vec3 flanke;
@@ -37,7 +36,7 @@ void fragment(){
     float klippe=smoothstep(.20,.36,1.-n.y+.16*(k.g-.5)+.05*fels);
     if (klippe>0.) c=mix(c,steinfarbe(ort,n,.8),klippe);
     float eis=max(schnee,smoothstep(44.,60.,ort.y+16.*(k.r-.5)));
-    c=mix(c,vec3(.63,.69,.79),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
+    c=mix(c,schneeton(),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
     ALBEDO=mond(c*wolkenschatten(UV)*(.93+.14*k.r));
     ROUGHNESS=1.;
     IRRADIANCE=vec4(himmelsgabe,1.);

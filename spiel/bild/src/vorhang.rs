@@ -139,6 +139,10 @@ impl Vorhang {
     pub fn schicht(&self) -> Gd<Node> {
         self.schicht.clone().upcast()
     }
+    /// Behind the dark there is no need to paint it.
+    pub fn schau(&mut self, da: bool) {
+        self.schicht.set_visible(da);
+    }
     /// Closed: nobody sees the village behind it yet, and its clock stands still.
     pub fn zu(&self) -> bool {
         self.hebt.is_none()

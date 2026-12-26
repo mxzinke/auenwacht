@@ -364,6 +364,8 @@ pub struct Auftritt {
     abschied: Option<(f32, Gd<ColorRect>)>,
     film: bool,
     los: u32,
+    /// Sounds that must not be fetched from the disk in the middle of a picture.
+    toene: Vec<Gd<AudioStream>>,
 }
 impl Auftritt {
     pub fn neu(kurz: bool, starts: usize) -> Self {
@@ -418,7 +420,27 @@ impl Auftritt {
             abschied: None,
             film,
             los: 11,
+            toene: vec![],
         }
+    }
+    /// In the dark, picture `n` of the rehearsal: everything appears once, so that its shaders and pictures are there when it counts. True when that is over.
+    pub fn probe(&mut self, g: Vector2, n: usize) -> bool {
+        const STUNDEN: [f32; 7] = [0.5, 3., 5., 7.6, 9., 11., 13.9];
+        let da = n < STUNDEN.len();
+        if n == 0 {
+            for was in ["knopf", "clunk", "knock"] {
+                self.toene.extend(self.buch.schnitt(was, 0.).and_then(|s| lade::<AudioStream>(&format!("res://klang/{}.mp3", s.0))));
+            }
+            self.toene.extend(lade::<AudioStream>("res://klang/auftritt_kurz.mp3"));
+            self.vogt.probe(self.dran_ist);
+        }
+        let t = STUNDEN.get(n).copied().unwrap_or(0.);
+        STAND.set((t, t, STAND.get().2));
+        self.schild.haken.set_visible(da);
+        self.schild.stelle(g, 2., t, t);
+        self.vogt.zeige_alles(g, da.then_some(n));
+        BRETTER_DA.with_borrow_mut(|b| b.iter_mut().filter(|b| b.knopf.is_instance_valid()).for_each(|b| b.knopf.set_visible(da)));
+        !da
     }
     /// As soon as it hangs in the tree.
     pub fn los(&mut self) {

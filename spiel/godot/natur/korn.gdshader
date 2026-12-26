@@ -43,8 +43,9 @@ void vertex(){
         float weit=min(length(bieg),.8);
         q.xz+=bieg*q.y*q.y*(1.-um);
         q.y-=weit*weit*q.y*.45*(1.-um);
-        vec2 seite=normalize(MODEL_MATRIX[0].xz+vec2(.35)*(wurf-.5));
-        seite*=dot(seite,normalize(wind+vec2(.01)))<0. ? -1. : 1.;
+        vec2 seite=MODEL_MATRIX[0].xz+vec2(.35)*(wurf-.5);
+        seite/=max(length(seite),.001);
+        seite*=dot(seite,wind)<0. ? -1. : 1.;
         float a=um*1.50;
         q=vec3(q.x*cos(a)+seite.x*q.y*sin(a),q.y*cos(a)+.05*um*(1.+wurf),q.z*cos(a)+seite.y*q.y*sin(a));
         q=mix(q,vec3(0.,-.12,0.),auf);
@@ -71,5 +72,5 @@ void fragment(){
         c*=mix(.95,.62+.52*kerbe,1.-smoothstep(.15,.5,fwidth(reihe)))*mix(.86,1.14,korn);
     }
     ALBEDO=mond(mix(c,schneeton(),schnee*.35));
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

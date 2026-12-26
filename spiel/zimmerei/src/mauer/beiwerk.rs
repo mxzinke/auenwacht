@@ -155,13 +155,14 @@ pub(super) fn schild(w: &mut Werk, m: V, r: f32, a: V, b: V) {
 
 /// Leaves climbing up a wall, thick at the foot and thin at the top. The frame lies on the wall.
 pub(crate) fn bewuchs(w: &mut Werk, x: f32, breit: f32, hoch: f32) {
-    let n = if w.nah { (breit * hoch * 68.) as usize } else { 5 };
+    // From afar fewer and larger leaves cover as much of the wall, still small enough to be a shrub and not shards.
+    let n = if w.nah { (breit * hoch * 68.) as usize } else { (breit * hoch * 10.) as usize + 3 };
     for i in 0..n {
         let t = ((i as f32 + 0.5) / n as f32).powf(1.25);
         let u = w.los.zw(-1., 1.);
         let q = x + breit * 0.5 * u * (1. - 0.62 * t) + 0.24 * (t * 5. + x).sin();
         let m = V(q, 0.05 + hoch * t * (1. - 0.25 * u * u), w.los.zw(0.03, 0.12));
-        let r = if w.nah { w.los.zw(0.055, 0.105) } else { breit * 0.32 };
+        let r = if w.nah { w.los.zw(0.055, 0.105) } else { w.los.zw(0.15, 0.25) };
         let farbe = V(0.2, 0.43, 0.055) * w.los.zw(0.5, 1.35);
         let (a, k) = (w.los.zw(-0.6, 0.6), w.los.zw(-0.05, 0.05));
         let (s, c) = a.sin_cos();
@@ -182,7 +183,7 @@ pub(crate) fn bewuchs(w: &mut Werk, x: f32, breit: f32, hoch: f32) {
 }
 /// A low bush of single leaves: lumpy, ragged at the rim, and no two alike.
 pub(super) fn busch(w: &mut Werk, p: V, r: f32) {
-    let n = if w.nah { 120 } else { 9 };
+    let n = if w.nah { 120 } else { 20 };
     let (a, b) = (w.los.zw(0., 6.), w.los.zw(0., 6.));
     for i in 0..n {
         let t = i as f32 * 2.399;
@@ -194,7 +195,7 @@ pub(super) fn busch(w: &mut Werk, p: V, r: f32) {
         let tief = beule * w.los.zw(0.66, 1.08);
         let m = p + d * (r * q * tief) + Y * (r * 0.95 * y * tief + 0.03);
         let farbe = V(0.2, 0.36, 0.06) * w.los.zw(0.6, 1.3) * (0.3 + 0.75 * (tief - 0.5).max(0.) + 0.35 * y);
-        let l = if w.nah { r * w.los.zw(0.17, 0.27) } else { r * 0.62 };
+        let l = if w.nah { r * w.los.zw(0.17, 0.27) } else { r * 0.42 };
         // Every leaf is held its own way, tip outwards and a little down.
         let quer = (Y.kreuz(d) + d * w.los.zw(-0.6, 0.6) + Y * w.los.zw(-0.5, 0.5)).eins();
         let auf = (Y * (q + w.los.zw(-0.5, 0.4)) + d * (0.5 - y * 0.8 + w.los.zw(-0.3, 0.5))).eins();

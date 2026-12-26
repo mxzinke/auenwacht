@@ -249,8 +249,8 @@ impl Werk {
         if v.stand == S::Laeuft && !kind {
             // The bet is on: who is ahead?
             for (k, m) in [Some(v.mensch), v.zweiter].into_iter().flatten().enumerate() {
+                let Some(m) = welt.wer(m) else { continue };
                 let mut z = self.zeile(8);
-                let m = welt.wer(m)?;
                 z.add_child(&self.kopfknopf(m, 46., false, &m.name));
                 let mut l = self.text(&m.name, 17, false);
                 l.set_custom_minimum_size(Vector2::new(120., 0.));

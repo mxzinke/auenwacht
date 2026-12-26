@@ -197,9 +197,19 @@ impl Tafel {
             _ => stempel(|h| was.hash(h)) | 2,
         };
         self.hand.setze(st, || {
+            // Nothing is made before it is sure to be hung up: a row left behind stays until the end.
+            let da = match was {
+                Hand::Leer => false,
+                Hand::Kopf(id) => welt.wer(*id).is_some(),
+                Hand::Umsetzen(id, b, _) => welt.wer(*id).is_some() && welt.bau(*b).is_some(),
+                _ => true,
+            };
+            if !da {
+                return None;
+            }
             let mut z = w.zeile(10);
             match was {
-                Hand::Leer => return None,
+                Hand::Leer => {}
                 Hand::Preis(preis, nein, ernte) => {
                     for &(x, n, fehlt) in preis {
                         let Some(&ware) = Ware::ALLE.get(x as usize) else {
@@ -446,6 +456,12 @@ impl Werk {
         let w = self;
         let mut r = w.rahmen("tafel", 15.);
         let mut z = w.zeile(8);
+        // The main street counts only what it still lacks, so each price says for how many metres.
+        let meter = |n: u32| {
+            let mut m = w.text(&format!("{n} m"), 16, false);
+            m.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            m
+        };
         for (p, name, titel) in [(&s.kies, "kiesweg", "Kiesweg"), (&s.pflaster, "pflaster", "Pflasterstraße")] {
             let Some(p) = p else { continue };
             let mut v = w.stapel(3);
@@ -465,20 +481,20 @@ impl Werk {
             };
             v.add_child(&w.knopf_mit(bild("bau", name), 74., p.erste, titel, Rc::new(zu), Wunsch::Strasse(p.decke)));
             v.add_child(&w.preiszeile(&p.preis));
+            v.add_child(&meter(p.meter));
             z.add_child(&v);
         }
         if let Some(p) = &s.haupt {
             let mut v = w.stapel(3);
             v.add_child(&w.knopf(bild("bau", "hauptstrasse"), 74., false, texte::HAUPTSTRASSE, Wunsch::Hauptstrasse));
             v.add_child(&w.preiszeile(&p.preis));
+            v.add_child(&meter(p.meter));
             z.add_child(&v);
         }
         if s.fest > 0 {
             let mut v = w.stapel(3);
             v.add_child(&w.knopf(bild("knopf", "strasse_weg"), 52., false, "Aufreißen. Die meisten Steine kommen zurück.", Wunsch::Rueckbau));
-            let mut m = w.text(&format!("{} m", s.fest), 16, false);
-            m.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            v.add_child(&m);
+            v.add_child(&meter(s.fest));
             z.add_child(&v);
         }
         // Length and use stand at the pointer.
