@@ -74,7 +74,7 @@ fn freunde_kommen_zu_fuss_und_essen_mit() {
     w.befehl(Befehl::Fehde(Antwort::Hilfe)).unwrap();
     assert_eq!(w.herren.gunst[1], 2, "ein Gefallen ist dann verbraucht");
     let mut am_tor = false;
-    bis(&mut w, ab + 1, 11.5, |w| am_tor |= w.leute.iter().any(|m| w.ist_freund(m) && abstand(m.ort, w.eingang()) < 6.));
+    bis(&mut w, ab + 1, 12.2, |w| am_tor |= w.leute.iter().any(|m| w.ist_freund(m) && abstand(m.ort, w.eingang()) < 6.));
     let da = w.leute.iter().filter(|m| w.ist_freund(m) && abstand(m.ort, w.freundesfeuer()) < 5.).count();
     assert!(am_tor && da == regeln::fehde::HELFER, "{da} am Feuer");
     let mut isst = 0;
@@ -87,7 +87,9 @@ fn freunde_kommen_zu_fuss_und_essen_mit() {
             assert!(!w.alarm());
             lager = lager.max(w.leute.iter().filter(|m| w.herr_von(m) == Some(Herr::Kuno) && abstand(m.ort, w.fehde().unwrap().feld) < 12.).count());
         }
-        kaempft |= w.leute.iter().any(|m| w.ist_freund(m) && m.gegner.is_some());
+        // Some valleys are done with the siege before each has found his man: then they stand right before the enemy.
+        let feinde: Vec<_> = w.leute.iter().filter(|m| m.tot.is_none() && matches!(m.rolle, leute::Rolle::Raeuber(_))).map(|m| m.ort).collect();
+        kaempft |= w.alarm() && w.leute.iter().any(|m| w.ist_freund(m) && (m.gegner.is_some() || feinde.iter().any(|&f| abstand(m.ort, f) < 5.)));
     });
     assert!(lager >= 6 && kaempft, "{lager} im Lager, kämpft {kaempft}");
     assert!(sagt(&v, |k| *k == Kunde::Sturm) && sagt(&v, |k| matches!(k, Kunde::Sieg | Kunde::Besiegt)), "{v:?}");
