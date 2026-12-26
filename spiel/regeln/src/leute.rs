@@ -1138,7 +1138,7 @@ impl Welt {
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
             // Deep inside, every step makes another field the nearest: whoever chose anew each time added one way out to the other and stood there.
-            let raus = (drin && m.ausgang != Some(z)).then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
+            let raus = if drin && m.ausgang == Some(z) { Some(z) } else { drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort) };
             // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
             let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
             if let Some(o) = raus.filter(|&o| !gesucht && !steg && m.stau <= crate::platz::DURCH && !weg.karte.sieht(o, z) && quer()) {

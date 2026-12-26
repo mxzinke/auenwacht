@@ -202,6 +202,13 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
 const HINTEN: f32 = -4.38;
 /// A block of rock: broken in level beds. The shader gives it the stone of the valley, moss and snow.
 fn brocken(w: &mut Werk, p: V, m: V) {
+    berg(w, p, m, false);
+}
+/// How far one looks into the mountain, and how wide and high the way is there.
+const TIEF: f32 = 2.7;
+const GANG: [f32; 2] = [1.72, 3.05];
+/// The rock leaves room for the way in, if there is one.
+fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
     let (n, k) = if w.nah { (13, 7) } else { (7, 3) };
     let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
     let phase = [los.zw(0., TAU), los.zw(0., TAU), los.zw(0., TAU)];
@@ -219,7 +226,16 @@ fn brocken(w: &mut Werk, p: V, m: V) {
                     let y = m.1 * u - if j == 0 { 0.4 } else { 0. } + if j > 0 { m.1 * (0.07 * (2. * a + phase[2]).sin() * u + los.zw(-0.02, 0.02)) } else { 0. };
                     // Behind it stands the wall of the yard: not through that.
                     let x = p.0 + m.0 * ecke * zug * a.sin() + 0.10 * m.0 * u * phase[0].sin();
-                    V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u)
+                    let mut q = V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u);
+                    if hohl && q.1 < GANG[1] + 0.5 {
+                        // Behind its end and beside it too: from there a face would run slantwise through a corner.
+                        if p.0.abs() <= 1. {
+                            q.2 = q.2.min(-TIEF - 0.1);
+                        } else if q.0.abs() < GANG[0] + 0.12 {
+                            q.0 = (GANG[0] + 0.12) * p.0.signum();
+                        }
+                    }
+                    q
                 })
                 .collect()
         })
@@ -253,6 +269,7 @@ fn brocken(w: &mut Werk, p: V, m: V) {
 /// Marks living rock for the shader.
 const LEBEND: f32 = 1000.;
 const FELS: V = V(0.84, 0.75, 0.66);
+const ERZ: [V; 3] = [V(0.4, 0.34, 0.31), V(0.52, 0.3, 0.2), V(0.28, 0.27, 0.28)];
 fn stollen(w: &mut Werk, bau: &mut Bau) {
     // A crag of many broken blocks leans over the recessed timber portal.
     for (x, y, z, b, h, t) in [
@@ -268,7 +285,7 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
         (-2.3, 2.2, -1.6, 0.95, 1.2, 0.95),
         (2.35, 2.0, -1.5, 0.85, 1.25, 0.9),
     ] {
-        brocken(w, V(x, y, z), V(b, h, t));
+        berg(w, V(x, y, z), V(b, h, t), true);
     }
     if w.nah {
         // What broke off lies at the foot.
@@ -279,8 +296,53 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
             w.kranz(0.073, Erde, c, p, &[(r, -0.043), (r * 0.85, r * 0.42), (r * 0.4, r * 0.72), (0., r * 0.78)], 6);
         }
     }
-    w.block(0.102, Erde, BODEN * 0.6, V(0., 1.537, -1.343), V(4.294, 3.074, 1.336));
-    w.block(0.163, Eisen, METALL * 0.166, V(0., 1.51, -0.647), V(3.686, 2.951, 0.071));
+    // The way in: rough rock that loses the daylight within a few steps.
+    let [x, h] = GANG;
+    let n = if w.nah { 5 } else { 1 };
+    let licht = |k: usize| V(1.35, 1.08, 0.85) * (0.24 + 0.76 * (1. - k as f32 / n as f32).powf(1.5));
+    let ring = |k: usize| {
+        let (z, v) = (-0.5 - (TIEF - 0.5) * k as f32 / n as f32, 0.07 * (k as f32 * 2.3).sin());
+        [V(-x, -0.02, z), V(-x + v, h * 0.55, z), V(-x * 0.86, h, z), V(x * 0.86, h - v * 0.5, z), V(x + v, h * 0.55, z), V(x, -0.02, z)]
+    };
+    for k in 0..n {
+        let (a, b) = (ring(k), ring(k + 1));
+        for i in 0..6 {
+            let j = (i + 1) % 6;
+            w.flaeche(0.163, Erde, licht(k), &[b[i], b[j], a[j], a[i]]);
+            w.toene(Erde, &[licht(k + 1), licht(k + 1), licht(k), licht(k)]);
+            if i < 5 {
+                w.bild(Erde, &[[LEBEND, 0.]; 4]);
+            }
+        }
+    }
+    let mut ende = ring(n);
+    ende.reverse();
+    w.flaeche(0.163, Erde, licht(n), &ende);
+    w.bild(Erde, &[[LEBEND, 0.]; 6]);
+    if w.nah {
+        // Where they left off yesterday: the vein runs up the face, and what fell from it lies below.
+        let rand = |j: usize, r: f32| V(-1.5 + 0.375 * j as f32, 0.7 + 0.23 * j as f32 + 0.1 * (j as f32 * 2.7).sin() + r * (0.13 + 0.07 * (j as f32 * 1.9 + r).sin()), -TIEF + 0.02);
+        for j in 0..8 {
+            w.flaeche(0.165, Erde, V(0.62, 0.3, 0.15), &[rand(j, -1.), rand(j + 1, -1.), rand(j + 1, 1.), rand(j, 1.)]);
+            w.bild(Erde, &[[LEBEND, 0.]; 4]);
+        }
+        for j in 0..9 {
+            let u = j as f32;
+            let r = 0.15 + 0.06 * (u * 2.9).sin();
+            w.kranz(0.165, Bruchstein, ERZ[j % 3] * 0.8, V((u * 5.3).sin() * 1.2, -0.03, -TIEF + 0.2 + 0.25 * (u * 1.7).cos().abs()), &[(r, -0.05), (r * 0.94, r * 0.4), (r * 0.5, r * 0.8), (0., r * 0.9)], 5);
+        }
+    }
+    if w.nah {
+        for (i, z) in [-1.2, -1.95].into_iter().enumerate() {
+            let c = 1.05 - 0.4 * i as f32;
+            for r in [-1., 1.] {
+                w.brett(0.28, EICHE * c, V(r * 1.6, 0., z), V(r * 1.42, 2.86, z), 0.22);
+            }
+            w.brett(0.35, HOLZ * c, V(-1.6, 2.88, z), V(1.6, 2.88, z), 0.22);
+        }
+    }
+    // A second light, further in.
+    lampe(w, bau, V(1.18, 2.12, -0.93));
     for r in [-1., 1.] {
         w.block(0.416, Brett, EICHE, V(1.99 * r, 1.465, -0.023), V(0.112, 2.93, 1.19));
         w.block(0.432, Balken, EICHE, V(1.857 * r, 3.081, -0.204), V(0.178, 0.277, 1.964));
@@ -298,21 +360,26 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
         }
         w.block(0.347, Balken, HOLZ, p + Y * 3.097, V(4.298, 0.298, 0.326));
     }
-    for j in 0..9 {
-        if !w.nah && j % 2 != 0 {
+    for j in -4..9 {
+        if !w.nah && (j < 0 || j % 2 != 0) {
             continue;
         }
-        if w.nah {
+        if w.nah && j >= 0 {
             for r in [-1., 1.] {
                 let p = V(r * 0.806, 0.123, j as f32 * 0.486 - 0.404);
                 w.rund(0.222, Eisen, METALL, p, p + Y * 0.037, 0.043);
             }
         }
-        w.block(0.19, Balken, EICHE, V(0., 0.065, j as f32 * 0.486 - 0.404), V(1.863, 0.131, 0.133));
+        w.block(0.19, Balken, EICHE * if j < 0 { 0.6 + 0.14 * j as f32 } else { 1. }, V(0., 0.065, j as f32 * 0.486 - 0.404), V(1.863, 0.131, 0.133));
     }
     for r in [-1., 1.] {
         w.block(0.212, Brett, HOLZ, V(0.622 * r, 0.154, 1.686), V(0.271, 0.064, 4.37));
         w.block(0.226, Eisen, METALL, V(0.622 * r, 0.194, 1.686), V(0.102, 0.019, 4.37));
+        if w.nah {
+            // On into the dark.
+            w.block(0.212, Brett, HOLZ * 0.5, V(0.622 * r, 0.154, -1.5), V(0.271, 0.064, 2.));
+            w.block(0.226, Eisen, METALL * 0.6, V(0.622 * r, 0.194, -1.5), V(0.102, 0.019, 2.));
+        }
         w.pfahl(0.33, V(2.638, 0., r * 0.664), 1.566, 0.138);
         w.lokal(V(r * 0.622, 0.477, 1.946), Z, |w| {
             for j in [-1., 1.] {
@@ -332,16 +399,26 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
     for j in [-1., 1.] {
         w.block(0.974, Eisen, METALL, p + Y * (j * 0.297), V(1.17, 0.098, 1.664));
     }
-    w.block(0.982, Erde, METALL, p + Y * 0.418, V(1.048, 0.017, 1.476));
+    // Heaped with ore, not closed with a lid.
+    w.block(0.982, Erde, METALL, p + Y * 0.36, V(1.048, 0.017, 1.476));
+    let zahl = if w.nah { 46 } else { 6 };
+    for j in 0..zahl {
+        let u = V(w.los.zw(-1., 1.), 0., w.los.zw(-1., 1.));
+        let r = if w.nah { w.los.zw(0.08, 0.15) } else { 0.32 };
+        let hoch = 0.15 * (1. - u.0 * u.0) * (1. - u.2 * u.2);
+        let o = p + V(u.0 * (0.5 - r * 0.8), 0.35 + hoch, u.2 * (0.72 - r * 0.8));
+        let c = ERZ[j % 3] * w.los.zw(0.8, 1.2);
+        w.kranz(0.982, Bruchstein, c, o, &[(r, -0.05), (r * 0.94, r * 0.35), (r * 0.5, r * 0.72), (0., r * 0.8)], if w.nah { 6 } else { 5 });
+    }
     // The heap where the lumps are broken up.
     for j in 0..if w.nah { 34 } else { 7 } {
         let q = ((j as f32 + 0.5) / if w.nah { 34. } else { 7. }).sqrt();
         let d = kreis(j as f32 * 2.4) * q;
-        let c = [V(0.4, 0.34, 0.31), V(0.52, 0.3, 0.2), V(0.28, 0.27, 0.28)][j % 3];
+        let c = ERZ[j % 3];
         let r = if w.nah { 0.2 } else { 0.4 };
         w.kranz(0.074, Bruchstein, c, V(2.12 + d.0 * 0.95, 0.42 * (1. - q * q) - 0.03, 3.4 + d.2 * 0.36), &[(r, -0.06), (r * 0.9, r * 0.4), (r * 0.45, r * 0.75), (0., r * 0.8)], 6);
     }
-    bau.platz("eisen", p + Y * 0.427, 0.);
+    bau.platz("eisen", p + Y * 0.5, 0.);
     bau.platz("kohle", V(-2.32, 0., 2.122), 0.);
     lampe(w, bau, V(-1.54, 2.314, 0.89));
 }

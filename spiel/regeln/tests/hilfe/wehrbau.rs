@@ -7,8 +7,10 @@ pub fn naechster(w: &Welt, bis: u8) -> Option<Befehl> {
         return None;
     }
     if !w.bauten.iter().any(|b| b.art.wehr()) {
-        // Trees first for roofs, then for points.
-        let genug = w.bestand(Ware::Stamm) >= 12 && w.dorf().count() >= 24;
+        // Trees first for roofs, then for points, and the oven before both, the order the trades come in: forty stakes swallow the boards for mill and
+        // oven, and a ring round a farm still going up leaves no room for its fields.
+        let ofen = w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) || w.tag() >= 12;
+        let genug = ofen && w.bestand(Ware::Stamm) >= 12 && w.dorf().count() >= 24;
         return genug.then(|| w.ring_vorschlag()).flatten().map(|punkte| Befehl::Zug { punkte, zu: true });
     }
     // Everything stands and the ring is open: whoever looks sees the hole and closes it.
