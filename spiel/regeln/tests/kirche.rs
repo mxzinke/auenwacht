@@ -169,6 +169,27 @@ fn zurueck_geht_es_nur_vor_dem_ersten_stein() {
     setze_auf(&mut w, id, 1);
     assert!(w.befehl(Befehl::Abriss(id)).is_err());
 }
+/// Before the first part is done the lord may still change his mind. Neither the masons nor the others felt called: the half wall stood there for ever.
+#[test]
+fn eine_angefangene_kirche_wird_auch_abgetragen() {
+    let (mut w, id) = stadt(500);
+    w.ohne_vorfaelle = true;
+    vorrat(&mut w, &[(Ware::Brot, 60), (Ware::Kohl, 60), (Ware::Brennholz, 60)]);
+    liefere(&mut w, id);
+    while w.bau(id).unwrap().fortschritt < 0.2 {
+        w.schritt();
+        assert!(w.zeit < 4. * TAG as f64, "niemand baut: {}", w.bau(id).unwrap().fortschritt);
+    }
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    let ab = w.zeit;
+    while w.bau(id).is_some() && w.zeit < ab + 3. * TAG as f64 {
+        w.schritt();
+    }
+    assert!(w.bau(id).is_none(), "sie steht noch zu {:.2}", w.bau(id).unwrap().fortschritt);
+    tage(&mut w, 1.);
+    assert!(!w.leute.iter().any(|m| m.name == BAUMEISTER && m.tot.is_none()), "der Baumeister wartet noch");
+    w.bilanz().unwrap();
+}
 /// First stone and choir with real people: goods are carried, the crane lifts them, nobody builds higher than what lies up there.
 #[test]
 fn der_chor_waechst_nicht_schneller_als_der_kran_hebt() {

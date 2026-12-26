@@ -2371,10 +2371,10 @@ impl Welt {
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
-        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && b.kirche.is_none());
+        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
-        // The church has its own people; the others only carry for it, and last of all.
+        // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
         let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
         for b in zuerst.into_iter().chain(haus).chain(wehr).chain(kirche).filter(|b| self.erreichbar(b)) {
             if b.abriss {
