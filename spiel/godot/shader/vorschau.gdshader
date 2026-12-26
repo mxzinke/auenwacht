@@ -21,6 +21,6 @@ void fragment() {
 	EMISSION = farbe.rgb * (0.12 + 0.5 * rand);
 	ALPHA = farbe.a + 0.25 * rand;
 	ROUGHNESS = 1.0;
-	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
-	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
+	HIMMELSLICHT
+	SPIEGELLICHT
 }

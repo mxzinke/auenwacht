@@ -1,15 +1,64 @@
-//! A flight over a known village that tells how well this machine draws it.
+//! Tells how well this machine draws and works: a big village by day, by night and in the rain, thirty against thirty,
+//! whatever could make a picture stumble, how quickly a click shows, and what the single parts of the picture cost.
+//! The other choice only flies, for twenty minutes, and watches whether anything gets slower or grows.
 use crate::kamera::Blick;
+use crate::tafel::schluessel;
+use godot::classes::rendering_server::RenderingInfo;
 use godot::classes::*;
 use godot::prelude::*;
+use landschaft::profil;
+use regeln::leute::Rolle;
+use regeln::{Art, Ort, Welt};
+use std::fmt::Write;
+use std::sync::Mutex;
 use std::time::Instant;
 
 pub const DORF: &str = "res://mess/dorf.json";
 /// The numbers once more, to send them to somebody.
 const DATEI: &str = "user://leistung.txt";
-const DAUER: f32 = 40.;
-/// The first seconds build shaders and pull textures in, they do not count.
-const ANLAUF: f32 = 4.;
+/// One piece of the way: how long it lasts, what happens before it, and how many seconds of it do not count, because shaders
+/// are being built or because somebody has just put the clock forward.
+struct Etappe {
+    name: &'static str,
+    dauer: f32,
+    anlauf: f32,
+    befehle: &'static [&'static str],
+    auge: Auge,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Auge {
+    /// Near, over the roofs, from afar, once around.
+    Flug,
+    Steht,
+    /// Over the robbers, wherever they are.
+    Kampf,
+    /// Steady, while a house appears now and then.
+    Bauen,
+    /// Steady, while one house after the other is chosen.
+    Klick,
+}
+const fn etappe(name: &'static str, dauer: f32, anlauf: f32, auge: Auge, befehle: &'static [&'static str]) -> Etappe {
+    Etappe { name, dauer, anlauf, befehle, auge }
+}
+const KURZ: [Etappe; 8] = [
+    etappe("Mittag", 40., 6., Auge::Flug, &["uhr 1 11 1"]),
+    etappe("Nacht", 14., 4., Auge::Flug, &["uhr 1 22 1"]),
+    etappe("Regen", 14., 4., Auge::Flug, &["regen"]),
+    etappe("30 gegen 30", 26., 2., Auge::Kampf, &["uhr 1 11 1", "raub 0 24 30"]),
+    etappe("Winteranfang", 12., 4., Auge::Steht, &["uhr 2 23.88 3"]),
+    etappe("Festaufbau", 12., 3., Auge::Steht, &["uhr 1 16 1", "fest rang"]),
+    etappe("Häuser bauen", 10., 3., Auge::Bauen, &["uhr 1 11 1"]),
+    etappe("Klicks", 9., 2., Auge::Klick, &[]),
+];
+/// From eight in the morning to the same light a day later.
+const LANG: [Etappe; 1] = [etappe("Dauerlauf", 1230., 30., Auge::Flug, &["uhr 1 8 1"])];
+/// Over whatever village is there. Only a trace asks for that.
+const FLUG: [Etappe; 1] = [etappe("Flug", 40., 4., Auge::Flug, &[])];
+/// Seconds of one flight around.
+const RUNDE: f32 = 40.;
+/// So often the long run writes a line, and so much of it is compared, first against last.
+const MINUTE: f32 = 60.;
+const VERGLEICH: usize = 3;
 /// What is taken away for a moment to see what it costs, and what brings it back. One word a picture, as in a trace.
 /// The last three are how Godot would do it by itself: they tell what our own ways save on this chip.
 const TEILE: [(&str, &[&str], &[&str]); 14] = [
@@ -33,6 +82,8 @@ const PROBE: f32 = 0.7;
 const RUHE: f32 = 0.6;
 const ZAEHLT: f32 = 1.1;
 const STAND: Blick = Blick { x: 0., z: 10., weit: 45., dreh: 0.35, neig: 0.6 };
+/// The slowest pictures are told one by one, with what took long in them.
+const SCHLIMMSTE: usize = 12;
 
 /// Which machine it is, as far as the system tells.
 fn rechner() -> String {
@@ -45,32 +96,43 @@ pub fn zeige_datei() {
     let wo = ProjectSettings::singleton().globalize_path(DATEI);
     let _ = Os::singleton().shell_show_in_file_manager(&wo);
 }
-/// How long the whole of it takes at least, in seconds.
-const GANZ: f32 = DAUER + 2. * TEILE.len() as f32 * PROBE + (2 * TEILE.len() + 1) as f32 * (RUHE + ZAEHLT);
-/// The same for the button, in words.
-pub fn dauert() -> String {
-    format!("{:.0} Minuten", (GANZ / 60.).ceil())
+const TEILDAUER: f32 = 2. * TEILE.len() as f32 * PROBE + (2 * TEILE.len() + 1) as f32 * (RUHE + ZAEHLT);
+/// How long the whole of it takes at least, for the button.
+pub fn dauert(lang: bool) -> String {
+    let s: f32 = if lang { LANG[0].dauer } else { KURZ.iter().map(|e| e.dauer).sum::<f32>() + TEILDAUER };
+    format!("{:.0} Minuten", (s / 60.).ceil())
 }
 /// Brings back whatever may still be gone, and the pace of the screen with it.
 pub fn zurueck() -> impl Iterator<Item = &'static str> {
+    profil::mitschreiben(false);
     landschaft::vorab::stoppe(false);
     DisplayServer::singleton().window_set_vsync_mode(display_server::VSyncMode::ENABLED);
     TEILE.iter().flat_map(|t| t.2).copied()
 }
-pub struct Messung {
-    /// What the game shall do before the next picture.
-    pub befehle: std::collections::VecDeque<&'static str>,
-    /// The words about the flight, and what came after it.
-    flug: Option<String>,
-    schritt: usize,
-    um: f32,
-    werte: Vec<Vec<f32>>,
-    stufen: Vec<(String, Vec<f32>)>,
-    zeit: f32,
-    alt: Instant,
-    bilder: Vec<f32>,
-    cpu: Vec<f32>,
-    gpu: Vec<f32>,
+/// Megabytes this game holds, as the task manager of the system counts them.
+#[cfg(target_os = "macos")]
+fn speicher() -> f32 {
+    // The kernel fills in rusage_info_v0: sixteen bytes of name, then ten numbers, the eighth is the footprint.
+    unsafe extern "C" {
+        fn proc_pid_rusage(wer: i32, wie: i32, aus: *mut u64) -> i32;
+    }
+    let mut a = [0u64; 12];
+    let gut = unsafe { proc_pid_rusage(std::process::id() as i32, 0, a.as_mut_ptr()) };
+    if gut == 0 { a[9] as f32 / 1048576. } else { 0. }
+}
+#[cfg(not(target_os = "macos"))]
+fn speicher() -> f32 {
+    let t = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let kb = |n: &str| t.lines().find_map(|z| z.strip_prefix(n)?.trim().strip_suffix("kB")?.trim().parse::<f32>().ok()).unwrap_or(0.);
+    // What only maps a file does not count, the driver throws it out and in as it likes.
+    (kb("RssAnon:") + kb("VmSwap:")) / 1024.
+}
+/// What must not grow: megabytes, megabytes on the chip, objects, nodes, resources.
+fn bestand() -> [f32; 5] {
+    use performance::Monitor as M;
+    let p = Performance::singleton();
+    let n = |m| p.get_monitor(m) as f32;
+    [speicher(), n(M::RENDER_VIDEO_MEM_USED) / 1048576., n(M::OBJECT_COUNT), n(M::OBJECT_NODE_COUNT), n(M::OBJECT_RESOURCE_COUNT)]
 }
 /// As one writes it here.
 fn komma(v: f32, stellen: usize) -> String {
@@ -80,70 +142,331 @@ fn stelle(v: &mut [f32], teil: f32) -> f32 {
     v.sort_by(f32::total_cmp);
     v.get(((v.len() as f32 * teil) as usize).min(v.len().saturating_sub(1))).copied().unwrap_or(0.)
 }
+fn mittel(v: &[f32]) -> f32 {
+    v.iter().sum::<f32>() / v.len().max(1) as f32
+}
+/// Milliseconds of every picture in some stretch.
+#[derive(Default, Clone)]
+struct Werte {
+    uhr: Vec<f32>,
+    faden: Vec<f32>,
+    eigen: Vec<f32>,
+    chip: Vec<f32>,
+}
+impl Werte {
+    fn dazu(&mut self, b: &profil::Bild, chip: f32) {
+        self.uhr.push(b.uhr);
+        self.faden.push(b.faden);
+        self.eigen.push(b.eigen);
+        self.chip.push(chip);
+    }
+    fn je_sekunde(&self) -> f32 {
+        1000. / mittel(&self.uhr).max(0.01)
+    }
+    /// Of a hundred pictures so many come within 20 ms.
+    fn fluessig(&self) -> f32 {
+        self.uhr.iter().filter(|u| **u < 20.).count() as f32 * 100. / self.uhr.len().max(1) as f32
+    }
+    fn zeile(&mut self) -> String {
+        let v = [
+            self.je_sekunde(),
+            stelle(&mut self.uhr, 0.95),
+            stelle(&mut self.uhr, 0.99),
+            self.uhr.last().copied().unwrap_or(0.),
+            self.fluessig(),
+            stelle(&mut self.faden, 0.5),
+            stelle(&mut self.faden, 0.95),
+            stelle(&mut self.eigen, 0.5),
+            stelle(&mut self.eigen, 0.95),
+            stelle(&mut self.chip, 0.5),
+            stelle(&mut self.chip, 0.95),
+        ];
+        v.iter().map(|x| format!("{:>8}", komma(*x, 1))).collect()
+    }
+}
+const SPALTEN: &str = "  Bilder     95%     99%   längst  <20ms%  Faden~ Faden95  Eigen~ Eigen95   Chip~  Chip95";
+/// One line of the long run, or ten seconds of the short one.
+struct Abschnitt {
+    ab: f32,
+    werte: Werte,
+    bestand: [f32; 5],
+}
+struct Schlimm {
+    etappe: &'static str,
+    um: f32,
+    bild: profil::Bild,
+}
+/// When a click was made, and what became of the others: ms until their picture was handed to the chip.
+static KLICKS: Mutex<Vec<f32>> = Mutex::new(Vec::new());
+
+pub struct Messung {
+    /// What the game shall do before the next picture, and when it was thought of.
+    befehle: std::collections::VecDeque<String>,
+    weg: &'static [Etappe],
+    lang: bool,
+    /// The stretch we are in, or past the last one, and the seconds since it began.
+    nr: usize,
+    um: f32,
+    /// Seconds of all that is behind us.
+    zeit: f32,
+    alt: Instant,
+    alle: Werte,
+    je: Vec<(Werte, [f32; 3])>,
+    verlauf: Vec<Abschnitt>,
+    schlimm: Vec<Schlimm>,
+    kampf: Option<Blick>,
+    getan: usize,
+    /// Where houses can go, and how many spots have been looked at.
+    plaetze: Vec<Ort>,
+    gesucht: usize,
+    kopf: String,
+    schritt: usize,
+    werte: Vec<Vec<f32>>,
+    stufen: Vec<(String, Vec<f32>)>,
+}
 impl Messung {
-    pub fn neu() -> Self {
-        Self { befehle: Default::default(), flug: None, schritt: 0, um: 0., werte: vec![], stufen: vec![], zeit: 0., alt: Instant::now(), bilder: vec![], cpu: vec![], gpu: vec![] }
+    fn mit(weg: &'static [Etappe], lang: bool) -> Self {
+        KLICKS.lock().unwrap().clear();
+        profil::mitschreiben(true);
+        let mut m = Self {
+            befehle: Default::default(),
+            weg,
+            lang,
+            nr: 0,
+            um: 0.,
+            zeit: 0.,
+            alt: Instant::now(),
+            alle: Werte::default(),
+            je: vec![],
+            verlauf: vec![],
+            schlimm: vec![],
+            kampf: None,
+            getan: 0,
+            plaetze: vec![],
+            gesucht: 0,
+            kopf: String::new(),
+            schritt: 0,
+            werte: vec![],
+            stufen: vec![],
+        };
+        m.beginne();
+        m
+    }
+    pub fn neu(lang: bool) -> Self {
+        if lang { Self::mit(&LANG, true) } else { Self::mit(&KURZ, false) }
+    }
+    pub fn flug() -> Self {
+        Self::mit(&FLUG, false)
+    }
+    fn beginne(&mut self) {
+        (self.um, self.getan) = (0., 0);
+        self.je.push(Default::default());
+        self.befehle.extend(self.weg[self.nr].befehle.iter().map(|b| b.to_string()));
+    }
+    /// The next order. A click counts from here on.
+    pub fn naechster(&mut self) -> Option<String> {
+        let b = self.befehle.pop_front()?;
+        if b.starts_with("hin ") {
+            let seit = Instant::now();
+            // The picture that is just being made does not know of it yet, the next one shows it.
+            let danach = Callable::from_sync_fn("klick_kommt", move |_| {
+                let da = Callable::from_sync_fn("klick_da", move |_| KLICKS.lock().unwrap().push(seit.elapsed().as_secs_f32() * 1000.));
+                RenderingServer::singleton().request_frame_drawn_callback(&da);
+            });
+            RenderingServer::singleton().request_frame_drawn_callback(&danach);
+        }
+        Some(b)
     }
     /// Seconds until it is through, on a machine that keeps up.
     pub fn rest(&self) -> f32 {
-        if self.flug.is_none() {
-            return GANZ - self.zeit;
+        if self.nr < self.weg.len() {
+            let teile = if self.lang { 0. } else { TEILDAUER };
+            return self.weg[self.nr..].iter().map(|e| e.dauer).sum::<f32>() - self.um + teile;
         }
         let (n, s) = (2 * TEILE.len(), self.schritt);
         (n.saturating_sub(s) as f32 * PROBE + (2 * n + 1 - s.max(n).min(2 * n + 1)) as f32 * (RUHE + ZAEHLT) - self.um).max(0.)
     }
-    /// Where the eye is now: near, over the roofs, from afar, once around.
-    pub fn blick(&self) -> Blick {
-        if self.flug.is_some() {
-            return STAND;
+    /// Where the eye is now.
+    pub fn blick(&mut self, welt: &Welt) -> Blick {
+        match self.weg.get(self.nr).map(|e| e.auge) {
+            Some(Auge::Flug) => {
+                let t = self.um / RUNDE;
+                let weit = 14. + 62. * (0.5 - 0.5 * (t * std::f32::consts::TAU * 2.).cos());
+                Blick { x: 9. * (t * 9.).sin(), z: -14. + 16. * (t * 6.).cos(), weit, dreh: 0.35 + t * std::f32::consts::TAU, neig: 0.42 + weit * 0.005 }
+            }
+            Some(Auge::Kampf) => *self.kampf.get_or_insert_with(|| {
+                let sie: Vec<Ort> = welt.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).map(|m| m.ort).collect();
+                let n = sie.len().max(1) as f32;
+                Blick { x: sie.iter().map(|o| o[0]).sum::<f32>() / n, z: sie.iter().map(|o| o[1]).sum::<f32>() / n, weit: 26., ..STAND }
+            }),
+            _ => STAND,
         }
-        let t = self.zeit / DAUER;
-        let weit = 14. + 62. * (0.5 - 0.5 * (t * std::f32::consts::TAU * 2.).cos());
-        Blick { x: 9. * (t * 9.).sin(), z: -14. + 16. * (t * 6.).cos(), weit, dreh: 0.35 + t * std::f32::consts::TAU, neig: 0.42 + weit * 0.005 }
+    }
+    /// Things that happen in the middle of a stretch.
+    fn tu(&mut self, welt: &mut Welt) {
+        // Looking for places is not what is measured here: a few with every picture that does not count.
+        if self.plaetze.len() < 12 && self.gesucht < 6000 && self.um < self.weg[self.nr].anlauf {
+            for k in self.gesucht..self.gesucht + 40 {
+                let (a, l) = (k as f32 * 2.399, 6. + (k as f32).sqrt() * 0.7);
+                let o = [l * a.sin(), 6. + l * a.cos()];
+                if self.plaetze.iter().all(|&p| regeln::abstand(p, o) > 14.) && welt.pruefe(Art::Backstube, o, 0.3).is_ok() {
+                    self.plaetze.push(o);
+                }
+            }
+            self.gesucht += 40;
+        }
+        let auge = self.weg[self.nr].auge;
+        let takt = if auge == Auge::Klick { 0.5 } else { 2. };
+        if !matches!(auge, Auge::Bauen | Auge::Klick) || self.um < self.weg[self.nr].anlauf + takt * self.getan as f32 {
+            return;
+        }
+        self.getan += 1;
+        if auge == Auge::Klick {
+            let haeuser = [Art::Wohnhaus, Art::Taverne, Art::Schmiede, Art::Backstube, Art::Burg];
+            return self.befehle.push_back(format!("hin {}", schluessel(haeuser[self.getan % haeuser.len()].name())));
+        }
+        let art = [Art::Wohnhaus, Art::Backstube, Art::Wohnhaus][self.getan % 3];
+        if let Some(k) = self.plaetze.iter().position(|&o| welt.pruefe(art, o, 0.3).is_ok()) {
+            welt.stelle_hin(art, self.plaetze.swap_remove(k), 0.3);
+        }
     }
     /// One picture more. At the end the words for the sheet.
-    pub fn bild(&mut self, cpu_ms: f32, sicht: &Gd<Viewport>) -> Option<String> {
+    pub fn bild(&mut self, sicht: &Gd<Viewport>, welt: &mut Welt) -> Option<String> {
         let ms = self.alt.elapsed().as_secs_f32() * 1000.;
         self.alt = Instant::now();
-        self.zeit += (ms / 1000.).min(0.5);
         let mut rs = RenderingServer::singleton();
         let rid = sicht.get_viewport_rid();
-        if self.flug.is_some() {
-            return self.teil(ms, rs.viewport_get_measured_render_time_gpu(rid) as f32, sicht);
+        let chip = rs.viewport_get_measured_render_time_gpu(rid) as f32;
+        if self.nr >= self.weg.len() {
+            return self.teil(ms, chip, sicht);
         }
         rs.viewport_set_measure_render_time(rid, true);
-        if self.zeit > ANLAUF {
-            self.bilder.push(ms);
-            self.cpu.push(cpu_ms);
-            self.gpu.push(rs.viewport_get_measured_render_time_gpu(rid) as f32);
+        // A machine that stands still for a moment must not lose the rest of the way.
+        let dt = (ms / 1000.).min(0.5);
+        (self.um, self.zeit) = (self.um + dt, self.zeit + dt);
+        self.tu(welt);
+        let e = &self.weg[self.nr];
+        if let Some(b) = profil::letztes().filter(|_| self.um > e.anlauf) {
+            let (w, n) = &mut self.je[self.nr];
+            w.dazu(&b, chip);
+            let info = |i| rs.get_rendering_info(i) as f32;
+            for (n, v) in n.iter_mut().zip([info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME), info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME), 1.]) {
+                *n += v;
+            }
+            // The two choices have each their own idea of how it goes on the whole.
+            if e.auge == Auge::Flug {
+                self.alle.dazu(&b, chip);
+            }
+            let je = if self.lang { MINUTE } else { 10. };
+            if self.verlauf.last().is_none_or(|a| self.zeit - a.ab >= je) {
+                self.verlauf.push(Abschnitt { ab: self.zeit, werte: Werte::default(), bestand: bestand() });
+            }
+            self.verlauf.last_mut().unwrap().werte.dazu(&b, chip);
+            if b.uhr > self.schlimm.last().filter(|_| self.schlimm.len() == SCHLIMMSTE).map_or(0., |s| s.bild.uhr) {
+                self.schlimm.push(Schlimm { etappe: e.name, um: self.um, bild: b });
+                self.schlimm.sort_by(|a, b| b.bild.uhr.total_cmp(&a.bild.uhr));
+                self.schlimm.truncate(SCHLIMMSTE);
+            }
         }
-        if self.zeit < DAUER {
+        if self.um < e.dauer {
             return None;
         }
-        let mittel = self.bilder.iter().sum::<f32>() / self.bilder.len().max(1) as f32;
-        let g = DisplayServer::singleton().window_get_size();
-        let hz = Some(DisplayServer::singleton().screen_get_refresh_rate()).filter(|h| h.is_finite() && *h > 0.).map_or(String::new(), |h| format!(", Bildschirm {h:.0} Hz"));
-        let zeit = |v: &mut [f32]| (stelle(v, 0.5), stelle(v, 0.95));
-        let (gpu, cpu) = (zeit(&mut self.gpu), zeit(&mut self.cpu));
-        // Not every driver tells how long the chip took.
-        let chip = if gpu.0 > 0. { format!("{} ms, langsam {} ms", komma(gpu.0, 1), komma(gpu.1, 1)) } else { "sagt keine Zeiten".into() };
-        self.flug = Some(format!(
-            "{:.0} Bilder je Sekunde\n99 von 100 Bildern unter {:.0} ms\nGrafikchip {chip}\nRegeln und Bildvorbereitung {} ms, langsam {} ms\n{} × {} Punkte{hz}\n{}\n{}\nAuenwacht {}",
-            1000. / mittel.max(0.01),
-            stelle(&mut self.bilder, 0.99),
-            komma(cpu.0, 1),
-            komma(cpu.1, 1),
-            g.x,
-            g.y,
-            rs.get_video_adapter_name(),
-            rechner(),
-            env!("CARGO_PKG_VERSION"),
-        ));
+        if e.auge == Auge::Klick {
+            self.befehle.push_back("leer".into());
+        }
+        self.nr += 1;
+        if self.nr < self.weg.len() {
+            self.beginne();
+            return None;
+        }
+        self.um = 0.;
+        profil::mitschreiben(false);
+        self.kopf = self.oben();
+        if self.lang {
+            rs.viewport_set_measure_render_time(rid, false);
+            let (dauer, anhang) = (self.dauerlauf(), self.anhang());
+            let t = format!("{}\n\n{dauer}\n\n{anhang}", self.kopf);
+            schreibe(&t);
+            return Some(t);
+        }
         // A chip that waits for the screen slows its clock down, and then every number is too high.
         DisplayServer::singleton().window_set_vsync_mode(display_server::VSyncMode::DISABLED);
         // What a lower step leaves out could not be taken away.
-        self.befehle.extend(["msaa 2", "wert x_ssao 1"]);
+        self.befehle.extend(["msaa 2".into(), "wert x_ssao 1".into()]);
         None
+    }
+    /// What one reads first.
+    fn oben(&mut self) -> String {
+        let g = DisplayServer::singleton().window_get_size();
+        let hz = Some(DisplayServer::singleton().screen_get_refresh_rate()).filter(|h| h.is_finite() && *h > 0.).map_or(String::new(), |h| format!(", Bildschirm {h:.0} Hz"));
+        let a = &mut self.alle;
+        let zeit = |v: &mut [f32]| (stelle(v, 0.5), stelle(v, 0.95));
+        let (gpu, cpu, eigen) = (zeit(&mut a.chip), zeit(&mut a.faden), zeit(&mut a.eigen));
+        // Not every driver tells how long the chip took.
+        let chip = if gpu.0 > 0. { format!("{} ms, langsam {} ms", komma(gpu.0, 1), komma(gpu.1, 1)) } else { "sagt keine Zeiten".into() };
+        format!(
+            "{:.0} Bilder je Sekunde\n95 von 100 Bildern unter {} ms, 99 unter {} ms\nGrafikchip {chip}\nProzessor {} ms, langsam {} ms, davon Regeln und Bildvorbereitung {} und {}\n{} × {} Punkte{hz}{}\n{}\n{}\nAuenwacht {}",
+            a.je_sekunde(),
+            komma(stelle(&mut a.uhr, 0.95), 0),
+            komma(stelle(&mut a.uhr, 0.99), 0),
+            komma(cpu.0, 1),
+            komma(cpu.1, 1),
+            komma(eigen.0, 1),
+            komma(eigen.1, 1),
+            g.x,
+            g.y,
+            if landschaft::vorab::nebenher() { ", mehr Kerne" } else { "" },
+            RenderingServer::singleton().get_video_adapter_name(),
+            rechner(),
+            env!("CARGO_PKG_VERSION"),
+        )
+    }
+    /// First against last, the same light and the same way.
+    fn dauerlauf(&mut self) -> String {
+        let n = self.verlauf.len();
+        let k = VERGLEICH.min(n / 2).max(1);
+        let mut v = [0, n.saturating_sub(k)].map(|ab| {
+            let mut w = Werte::default();
+            let mut m = [0.; 5];
+            for a in self.verlauf.iter().skip(ab).take(k) {
+                w.uhr.extend(&a.werte.uhr);
+                w.faden.extend(&a.werte.faden);
+                w.chip.extend(&a.werte.chip);
+                m.iter_mut().zip(a.bestand).for_each(|(m, b)| *m += b / k as f32);
+            }
+            (w, m)
+        });
+        let mut t = format!("Vom Anfang zum Ende, je {k} Minuten:");
+        let [a, b] = &mut v;
+        let mut zeile = |was: &str, a: f32, b: f32, stellen: usize| {
+            let _ = write!(t, "\n{was} {}→{}", komma(a, stellen), komma(b, stellen));
+        };
+        zeile("Bilder je Sekunde", a.0.je_sekunde(), b.0.je_sekunde(), 1);
+        zeile("99 von 100 unter, ms", stelle(&mut a.0.uhr, 0.99), stelle(&mut b.0.uhr, 0.99), 1);
+        zeile("Grafikchip, ms", stelle(&mut a.0.chip, 0.5), stelle(&mut b.0.chip, 0.5), 1);
+        zeile("Prozessor, ms", stelle(&mut a.0.faden, 0.5), stelle(&mut b.0.faden, 0.5), 1);
+        for (i, was) in ["Speicher, MB", "Speicher des Chips, MB", "Objekte", "Knoten", "Dateien im Speicher"].into_iter().enumerate() {
+            zeile(was, a.1[i], b.1[i], 0);
+        }
+        t
+    }
+    /// What only stands in the file: for whoever has to find out why.
+    fn anhang(&mut self) -> String {
+        let mut t = format!("{:<14}{SPALTEN}   Aufrufe  Dreiecke", "Strecke, ms");
+        for (e, (w, n)) in self.weg.iter().zip(&mut self.je) {
+            let _ = write!(t, "\n{:<14}{}{:>10.0}{:>10.0}", e.name, w.zeile(), n[0] / n[2].max(1.), n[1] / n[2].max(1.));
+        }
+        t += &format!("\n\n{:<14}{SPALTEN}  Speicher   Chip-MB  Objekte   Knoten  Dateien", "Verlauf ab s");
+        for a in &mut self.verlauf {
+            let _ = write!(t, "\n{:<14.0}{}{}", a.ab, a.werte.zeile(), a.bestand.iter().map(|b| format!("{b:>9.0}")).collect::<String>());
+        }
+        t += "\n\nLängste Bilder: Uhr, Hauptfaden, was darin dauerte";
+        for s in &self.schlimm {
+            let teile: Vec<_> = s.bild.teile.iter().take(5).map(|(n, ms)| format!("{n} {}", komma(*ms, 1))).collect();
+            let _ = write!(t, "\n{} nach {} s: {} ms, {} ms. {}", s.etappe, komma(s.um, 1), komma(s.bild.uhr, 0), komma(s.bild.faden, 1), teile.join(", "));
+        }
+        t += &format!("\n\nLaden, Sekunden seit dem Start:\n{}\n", profil::marken());
+        t
     }
     /// The second half: the camera stands still, and one part after the other goes and comes back.
     fn teil(&mut self, ms: f32, gpu: f32, sicht: &Gd<Viewport>) -> Option<String> {
@@ -170,26 +493,34 @@ impl Messung {
         let i = if warm { s - 1 } else { s - 2 * n - 1 };
         if i < 2 * n {
             let t = &TEILE[i / 2];
-            self.befehle.extend(if i % 2 == 0 { t.1 } else { t.2 });
+            self.befehle.extend(if i % 2 == 0 { t.1 } else { t.2 }.iter().map(|b| b.to_string()));
             return None;
         }
         RenderingServer::singleton().viewport_set_measure_render_time(sicht.get_viewport_rid(), false);
         let mitte: Vec<f32> = self.werte.iter_mut().map(|w| stelle(w, 0.5)).collect();
-        let mut t = self.flug.take()?;
-        t += &format!("\n\nIm Stehen auf höchster Stufe {} ms{}", komma(mitte[0], 2), if self.stufen.is_empty() { "" } else { ", davon:" });
-        for (name, w) in &mut self.stufen {
-            t += &format!("\n{name} {}", komma(stelle(w, 0.5), 2));
+        let mut t = format!("{}\n\n99 von 100 Bildern unter, ms:", std::mem::take(&mut self.kopf));
+        for (e, (w, _)) in self.weg.iter().zip(&mut self.je) {
+            let _ = write!(t, "\n{} {}", e.name, komma(stelle(&mut w.uhr, 0.99), 0));
         }
-        t += "\n\nOhne das wäre es anders um:";
+        // What the chip still has to do once the picture is handed over comes on top.
+        let mut k = std::mem::take(&mut *KLICKS.lock().unwrap());
+        if !k.is_empty() {
+            let _ = write!(t, "\nKlick bis Bild {}", komma(stelle(&mut k, 0.99) + mitte[0], 0));
+        }
+        t += "\n\nOhne das wäre es anders um, ms:";
         for (i, (name, ..)) in TEILE.iter().enumerate() {
             // Against the mean of before and after: a chip gets warm.
             let um = mitte[2 * i + 1] - 0.5 * (mitte[2 * i] + mitte[2 * i + 2]);
-            t += &format!("\n{name} {}{}", if um < 0. { "−" } else { "+" }, komma(um.abs(), 2));
+            let _ = write!(t, "\n{name} {}{}", if um < 0. { "−" } else { "+" }, komma(um.abs(), 2));
         }
-        t += &format!("\n\nLaden, Sekunden seit dem Start:\n{}\n", crate::profil::marken());
-        if let Some(mut f) = FileAccess::open(DATEI, file_access::ModeFlags::WRITE) {
-            f.store_string(&t);
+        let _ = write!(t, "\n\nIm Stehen auf höchster Stufe {} ms{}", komma(mitte[0], 2), if self.stufen.is_empty() { "" } else { ", davon:" });
+        for (name, w) in &mut self.stufen {
+            let _ = write!(t, "\n{name} {}", komma(stelle(w, 0.5), 2));
         }
+        let _ = write!(t, "\n\nKlicks, ms bis das Bild an den Chip geht: {}", k.iter().map(|k| komma(*k, 1)).collect::<Vec<_>>().join(" "));
+        t += "\n\n";
+        t += &self.anhang();
+        schreibe(&t);
         Some(t)
     }
     /// How long the steps of one picture took on the chip.
@@ -214,6 +545,11 @@ impl Messung {
                 None => self.stufen.push((name.clone(), vec![ms])),
             }
         }
+    }
+}
+fn schreibe(t: &str) {
+    if let Some(mut f) = FileAccess::open(DATEI, file_access::ModeFlags::WRITE) {
+        f.store_string(t);
     }
 }
 /// Godot prints one picture a second with --gpu-profile. With PASSE set in the environment this keeps every picture and tells the undisturbed ones: other games on the same chip

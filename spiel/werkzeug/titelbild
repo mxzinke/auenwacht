@@ -1,6 +1,6 @@
 #!/bin/bash
-# Malt den Titelblick zu mehreren Stunden, samt Tiefe und Lampen, und das erste Standbild:  titelbild [ORDNER]
-# Nach jeder Änderung am Aussehen der Titelstadt neu rufen und godot/bilder/{titel*,anfang,auftritt}* mit einchecken, sonst springt das Bild beim Überblenden.
+# Malt den Titelblick zu mehreren Stunden, samt Tiefe und Lampen:  titelbild [ORDNER]
+# Nach jeder Änderung am Aussehen der Titelstadt neu rufen und godot/bilder/{titel*,auftritt}* mit einchecken, sonst springt das Bild beim Überblenden.
 # Die Aufnahmen bleiben in ORDNER liegen (sonst ein flüchtiger). PY ist ein Python mit numpy, scipy und Pillow.
 hier=$(cd "$(dirname "$0")" && pwd); [ -n "$1" ] && A=$(realpath -m "$1"); cd "$hier/.." || exit 1
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
@@ -23,13 +23,4 @@ LD_PRELOAD=$haken "$hier/dran" spiel xvfb-run -a -s "-screen 0 3440x1440x24" "$G
 for n in tag tiefe nacht_an nacht_aus blau gold; do [ -s "$A/$n.png" ] || { tail -20 "$A/aus"; echo "$n fehlt"; exit 1; }; done
 "$PY" "$hier/auftrittbilder.py" "$A" || exit 1
 "$hier/dran" bau godot/einlesen.sh || exit 1
-# Das erste Bild davon steht schon, bevor das Spiel läuft: Godot nimmt dort nur PNG.
-BILDER=10 GROESSE=2580x1080 "$hier/auftrittfilm" "$A/anfang.mp4" lang 1 > "$A/anfang.aus" 2>&1
-"$PY" - "$A/anfang/01.jpg" <<'P'
-import sys
-from PIL import Image
-b = Image.open(sys.argv[1]).convert('RGB').resize((2064, 864), Image.LANCZOS)
-# Volle Farben, sonst springt der Laternenschein. Auf jede vierte Stufe gerundet, das sieht man nicht und spart ein Drittel.
-b.point(lambda v: min(255, (v + 2) // 4 * 4)).save('godot/bilder/anfang.png', optimize=True)
-P
-ls -l godot/bilder/{anfang,titel*,auftritt}*[pn]
+ls -l godot/bilder/{titel*,auftritt}*[pn]

@@ -3,7 +3,6 @@
 // Who walks near the camera, two places to a column.
 global uniform mat4 gaenger;
 global uniform mat4 gaenger2;
-uniform sampler2D wege : repeat_disable,filter_linear;
 uniform float reicht=34.;
 // Height, ripeness, metres of the reapers' way that are cut, and that are dug over.
 instance uniform vec4 stand=vec4(1.,1.,-2.,-4.);

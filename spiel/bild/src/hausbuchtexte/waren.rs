@@ -1,0 +1,188 @@
+//! The pages about goods: where they come from, where they go, what they are worth.
+use super::*;
+
+/// One piece of work: what goes in, how long it takes one pair of hands, what comes out.
+pub(super) fn rezeptreihe((d, ein, aus): Rezept) -> Vec<Stueck> {
+    let mut v = vec![];
+    for (k, &(x, n)) in ein.iter().enumerate() {
+        if k > 0 {
+            v.push(Plus);
+        }
+        v.push(w(x, n));
+    }
+    if d > 0. {
+        v.push(dauer(d));
+    }
+    v.push(Pfeil);
+    v.extend(aus.iter().map(|&(x, n)| w(x, if n > 0 { n.to_string() } else { String::new() })));
+    v
+}
+/// The way of a good up to here: from field, forest or rock through every workshop.
+pub fn herkunft(x: Ware) -> Vec<Stueck> {
+    let Some(a) = x.woher().next() else {
+        return x.haendler().map(|g| t(T::Haendler(g))).chain([Pfeil, w(x, "")]).collect();
+    };
+    let r = a.arbeiten().into_iter().find(|r| r.2.iter().any(|y| y.0 == x)).unwrap_or((0., &[], &[]));
+    let mut v = r.1.first().map_or(vec![], |&(y, _)| {
+        let mut v = herkunft(y);
+        v.push(Pfeil);
+        v
+    });
+    // Other ways are the same good from somebody else.
+    v.extend([b(a), Pfeil, w(x, "")]);
+    v
+}
+/// And on from here, one way for each use, until it is used up.
+pub fn verbleib(x: Ware) -> Vec<Vec<Stueck>> {
+    let mut wege = vec![];
+    for a in x.wohin() {
+        for r in a.arbeiten().into_iter().filter(|r| r.1.iter().any(|y| y.0 == x)) {
+            for &(aus, _) in r.2 {
+                let mut weiter = verbleib(aus);
+                // Where the ways part, its own page goes on.
+                if weiter.len() > 1 {
+                    weiter.clear();
+                }
+                let kopf = || vec![Pfeil, b(a), Pfeil, w(aus, "")];
+                if weiter.is_empty() {
+                    wege.push(kopf());
+                }
+                for rest in weiter {
+                    wege.push(kopf().into_iter().chain(rest).collect());
+                }
+            }
+        }
+    }
+    let ziel = match x {
+        _ if x.essbar() => vec![T::Essen],
+        Ware::Brennholz | Ware::Kohle => vec![T::Waerme],
+        Ware::Tuch => vec![T::Waerme, T::Laune],
+        Ware::Bier => vec![T::Laune],
+        Ware::Wein => vec![T::Feste],
+        Ware::Waffen => vec![T::Wachen],
+        Ware::Werkzeug => vec![T::Betrieb],
+        _ => vec![],
+    };
+    if !ziel.is_empty() {
+        let durch = (x == Ware::Bier).then_some([Pfeil, b(Art::Taverne)]);
+        wege.push(durch.into_iter().flatten().chain([Pfeil]).chain(ziel.into_iter().map(t)).collect());
+    }
+    wege
+}
+pub(super) fn ware(x: Ware) -> Eintrag {
+    let mut reihen = vec![];
+    if x.woher().next().is_some() {
+        reihen.push(reihe("Woher", herkunft(x)));
+    } else {
+        reihen.push(reihe("Woher", x.haendler().map(|g| t(T::Haendler(g))).chain([Pfeil, w(x, "")]).collect()));
+    }
+    let wege = verbleib(x);
+    if !wege.is_empty() {
+        let mut v = vec![];
+        for (k, weg) in wege.into_iter().enumerate() {
+            if k > 0 {
+                v.push(Zeile);
+            }
+            v.push(w(x, ""));
+            v.extend(weg);
+        }
+        reihen.push(reihe("Wohin", v));
+    }
+    let bauten: Vec<_> = x.verbaut_in().map(|a| zu(Seite::Bau(a), a.plan().preis.iter().find(|p| p.0 == x).map_or(0, |p| p.1))).collect();
+    if x == Ware::Glas {
+        reihen.push(reihe("Steckt in", vec![b(Art::Stadtkirche)]));
+    } else if !bauten.is_empty() {
+        reihen.push(reihe("Steckt in", bauten));
+    }
+    let mut preis = vec![];
+    if x.haendler().next().is_some() {
+        preis.extend([taler(x.wert() + 1), wort("kaufen bei")].into_iter().chain(x.haendler().map(|g| t(T::Haendler(g)))));
+    }
+    if x.kaeufer().next().is_some() {
+        if !preis.is_empty() {
+            preis.push(Zeile);
+        }
+        preis.extend([taler(x.wert()), wort("verkaufen an")].into_iter().chain(x.kaeufer().map(|g| t(T::Haendler(g)))));
+    }
+    reihen.push(reihe("Preis", preis));
+    reihen.push(reihe(
+        "Auf einmal",
+        vec![
+            Bild(z("knopf", "schuh"), x.last().to_string(), "So viel trägt einer"),
+            zu(Seite::Bau(Art::Karrenschuppen), fuhrlast(x, false)),
+            zu(Seite::Bau(Art::Ochsenstall), fuhrlast(x, true)),
+        ],
+    ));
+    if let Some(n) = x.haltbar() {
+        reihen.push(reihe(
+            "Hält",
+            vec![Bild(z("lage", "wartet"), format!("ab der {n}. Nacht verdirbt 1 von {VERDIRBT}"), "In jeder weiteren Nacht wieder"), Zeile, b(Art::Keller), wort("hier nie")],
+        ));
+    }
+    let text = match x {
+        Ware::Stamm => format!(
+            "Kommt nur vom Holzfäller. Einer trägt einen einzigen Stamm. Karren und Ochsen lohnen sich also zuerst im Wald. Bei {STAPEL} Stämmen im Hof fällt der Holzfäller nichts mehr, bis jemand abholt."
+        ),
+        Ware::Brennholz => format!(
+            "Aus einem Stamm werden {}. Jede Familie heizt damit, auch Schmiede und Braukeller brauchen es. Im Winter verbrennt ein Haus rund {}-mal so viel wie im Sommer.",
+            SPALTEN.1,
+            (HEIZT[3] / HEIZT[1]).round()
+        ),
+        Ware::Bretter => {
+            "Fast jedes Haus braucht Bretter, und jedes angekokelte auch. Verkaufen lassen sie sich an drei von vier Händlern. Die Baustellen holen sich zuerst, was sie brauchen."
+                .into()
+        }
+        Ware::Stein => format!("Für Mühle, Werkstätten, Straßen und Mauern. Einer trägt nur einen Stein. Bei {STAPEL} Steinen im Hof macht der Steinbruch Pause."),
+        Ware::Korn => "Geerntet wird einmal im Jahr. Das muss für Mühle und Braukeller bis zur nächsten Ernte reichen. Bier und Brot nehmen sich gegenseitig das Korn weg.".into(),
+        Ware::Mehl => "Nur ein Zwischenschritt: Essen kann man es nicht. Im Freien verdirbt es nach einem Tag, im Lager nie.".into(),
+        Ware::Brot => format!("Eine Ladung macht {JE_LAST:.0} Leute satt. Bei mehr als einem Tag Vorrat lohnt sich ein Keller."),
+        Ware::Kohl => format!("Wächst in den Gärten der Wohnhäuser, bis {BEET} im Jahr und Haus. Er verdirbt nie und ist damit der einfachste Wintervorrat."),
+        Ware::Fisch => "Gibt es das ganze Jahr, im Winter weniger. Was ihr nicht gleich esst, gehört in den Keller oder ins Salz.".into(),
+        Ware::Salzfisch => "Verdirbt nie. Auf den Tisch kommt er zuletzt, denn gegessen wird zuerst, was schnell schlecht wird. Räuber mögen ihn auch.".into(),
+        Ware::Bier => "Bier gibt es nur in der Taverne. Es hebt die Laune für ein paar Tage. Ab dem Rang „Dorf“ drückt fehlendes Bier die Stimmung.".into(),
+        Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
+        Ware::Eisen => "Aus dem Stollen, wenn darunter eine Eisenader liegt, sonst vom Händler. Der Schmied macht daraus Werkzeug oder Waffen.".into(),
+        Ware::Werkzeug => format!(
+            "Jeder Arbeitsplatz außer der Schmiede nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.",
+            komma(STUMPF)
+        ),
+        Ware::Waffen => "Jede Wache braucht eine Waffe. Am Turm bestellst du eine zweite als Rüstung. Ohne Spieß bleiben die Fäuste.".into(),
+        Ware::Salz => "Macht hier niemand. Bestell es, bevor der Fisch verdirbt.".into(),
+        Ware::Tuch => {
+            format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT)
+        }
+        Ware::Wein => "Ein Fass reicht für ein Fest mit dem ganzen Dorf. Sobald eins da ist, steht der Knopf dafür unten in der Leiste.".into(),
+        Ware::Kohle => "Brennt dreimal so lange wie Brennholz. Kommt nur aus einer Kohlenader.".into(),
+        Ware::Glas => "Nur für die Fenster der Stadtkirche. Kein Händler hat es von selbst dabei. Bestell es.".into(),
+    };
+    let wendelin = match x {
+        Ware::Stamm => "Zu zweit trägt man ihn leichter. Man muss sich nur einig sein, wohin.",
+        Ware::Brennholz => "Einmal hab ich im Dunkeln nachgelegt. Es war mein Hocker.",
+        Ware::Bretter => "Ein gerades Brett ist etwas Schönes. Ich hab mal eins gesehen.",
+        Ware::Stein => "Steine beschweren sich nie. Ich beschwere mich gern für sie mit.",
+        Ware::Korn => "Entweder Brot oder Bier. Ich hab schon Ehen daran scheitern sehen.",
+        Ware::Mehl => "Einmal geniest, und zwei Tage lang hat man mich für meinen Großvater gehalten.",
+        Ware::Brot => "Die Kruste ist das Beste. Das Innere ist nur da, damit sie nicht umfällt.",
+        Ware::Fisch => "Er schaut einen an, bis zuletzt. Ich esse ihn mit geschlossenen Augen.",
+        Ware::Salzfisch => "Hält ewig. Ich hab einen von meinem Vorgänger. Wir grüßen uns.",
+        Ware::Kohl => "Ich sage nichts. Ich habe schon alles über Kohl gesagt, und meistens hinterher.",
+        Ware::Bier => "Aus demselben Korn wie Brot, nur mit besserer Laune.",
+        Ware::Wolle => "Kratzt. Das Schaf sagt nie, ob es das vorher wusste.",
+        Ware::Eisen => "Ich hab es gebissen, um zu sehen, ob es echt ist. Es war echt. Der Zahn auch.",
+        Ware::Werkzeug => "Wem hab ich den Hammer geliehen? Der Schmied sucht ihn.",
+        Ware::Waffen => "Bitte mit dem spitzen Ende zu den anderen. Man muss es dazusagen.",
+        Ware::Salz => "Ein Sack Salz, und plötzlich ist jeder in der Familie Koch.",
+        Ware::Tuch => "Mein Rock hat schon drei Herren gehabt. Ich glaube, der zweite ist noch drin.",
+        Ware::Wein => "Ich rieche am Becher und sage „Südhang“. Bis jetzt hat keiner nachgefragt.",
+        Ware::Kohle => "Man fasst sie einmal an, und die ganze Woche weiß jeder, wo man sich gekratzt hat.",
+        Ware::Glas => "Das ist Glas? Ich bin schon dreimal dagegengelaufen und hab mich jedes Mal entschuldigt.",
+    };
+    Eintrag { titel: x.name().into(), kurz: String::new(), ab: None, reihen, text, wendelin: wendelin.into() }
+}
+pub(super) fn preisreihe(preis: &[(Ware, u16)], tal: i32) -> Vec<Stueck> {
+    let mut v: Vec<_> = preis.iter().map(|&(x, n)| w(x, n)).collect();
+    if tal > 0 {
+        v.push(taler(tal));
+    }
+    v
+}

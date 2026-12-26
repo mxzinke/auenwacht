@@ -2,13 +2,7 @@ shader_type sky;
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 global uniform float regen;
-global uniform vec2 wind;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
-// What the sky and the ground send back into the shade, from above, from the rim and from below.
-uniform vec3 oben=vec3(.4);
-uniform vec3 rand=vec3(.3);
-uniform vec3 unten=vec3(.15);
-uniform vec3 schein=vec3(0.);
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap;
 // Billows of heaped cloud, flat below and round on top.
 float ballen(vec2 p,float h){
@@ -18,13 +12,8 @@ float ballen(vec2 p,float h){
 }
 void sky(){
     if (AT_CUBEMAP_PASS) {
-        float y=EYEDIR.y;
-        vec3 l=mix(rand,oben,smoothstep(.02,.75,y));
-        l=mix(l,unten,smoothstep(.02,-.35,y));
-        // The half of the sky where the sun or the moon stands is brighter, and so are the clouds.
-        l+=schein*pow(clamp(dot(EYEDIR,sonnenlicht)*.5+.5,0.,1.),5.)*smoothstep(-.25,.1,y);
-        l*=1.+.30*smoothstep(.45,.75,ballen(vec2(atan(EYEDIR.x,EYEDIR.z)/6.28318*2.,y*.62),max(y,0.)))*step(0.,y);
-        COLOR=l;
+        // What it sends into the shade is reckoned, see licht.rs.
+        COLOR=vec3(0.);
     } else {
     float h=max(EYEDIR.y,0.);
     float d=clamp(dot(EYEDIR,sonnenlicht),0.,1.);

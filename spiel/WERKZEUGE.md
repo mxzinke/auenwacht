@@ -25,7 +25,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `wappen.py` | Malt die drei Wappen der Herren für die Tafel, dieselben Formen wie `zimmerei/src/wappen.rs` |
 | `freigabe` | Baut die Bibliothek so, wie Spieler sie bekommen, neben das Projekt. `ladezeit` misst mit ihr |
 | `ladezeit [neu\|klein\|gross\|titel]` | Startet wie ein Doppelklick, klickt sich ins Dorf und sagt je Abschnitt Wanduhr, Prozessorzeit und längstes Bild, mit leerem und vollem Shadervorrat |
-| `titelbild [ORDNER]` | Malt den Titelblick bei Nacht, in der Dämmerung und am Tag, samt Tiefe und Lampen, dazu das Standbild vor dem ersten Bild. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
+| `titelbild [ORDNER]` | Malt den Titelblick bei Nacht, in der Dämmerung und am Tag, samt Tiefe und Lampen. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
+| `anfangsbild` | Malt die dunkle Gasse, die man vor dem ersten Bild sieht, aus den Zahlen in bild/src/dunkel.rs |
 | `auftrittfilm AUS.mp4 [lang\|kurz] [SEK]` | Nimmt den Auftritt beim Start auf, Bild für Bild mit Ton, dazu ein Bogen alle halbe Sekunde. Mit `--titel --spur DATEI` dahinter auch alles, was danach kommt |
 | `schild.py`, `vogtfenster.py`, `buchsiegel.py` | Schnitzen das Schild mit dem Namen, Wendelins Fenster samt Gans, das Buch mit dem Siegel (Python mit numpy, scipy, Pillow) |
 | `schliessen [PHASE …]` | Schließt das Fenster mitten im Laden, je Phase einmal, und prüft: endet sauber, richtiges Dorf im richtigen Fach. `ZUGLEICH=n`, `FREI=0` wie bei `ladezeit` |
@@ -69,7 +70,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
-- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, `x_himmel`, schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` malt den Himmel auch, wo ihn Hügel ganz verdecken. `wert gf 0 x_gegen 1` zeigt das Gegenlicht als eigene Lampe.
+- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` malt den Himmel auch, wo ihn Hügel ganz verdecken.
 - Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
 
 ## Fotorunde
