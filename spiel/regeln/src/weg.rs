@@ -448,7 +448,29 @@ impl Karte {
         if let Some(f) = Land::feld(q).filter(|&f| self.kosten[f] > 0 && !self.zaeune.quer(q, Land::ort(f))) {
             return Some(f);
         }
-        self.nah_ohne(q, true).or_else(|| self.nah_ohne(q, false))
+        let f = self.nah_ohne(q, true).or_else(|| self.nah_ohne(q, false))?;
+        if self.wand(q, Land::ort(f)) == 0 { Some(f) } else { self.nah_diesseits(q).or(Some(f)) }
+    }
+    /// How many closed fields lie on the straight line, not counting the one it starts from.
+    fn wand(&self, a: Ort, b: Ort) -> usize {
+        let n = (abstand(a, b) / 0.2).ceil().max(1.);
+        let mut alt = Land::feld(a);
+        let mut zahl = 0;
+        for i in 1..=n as usize {
+            let f = Land::feld([0, 1].map(|k| a[k] + (b[k] - a[k]) * i as f32 / n));
+            zahl += (f != alt && f.is_some_and(|f| self.kosten[f] == 0)) as usize;
+            alt = f;
+        }
+        zahl
+    }
+    /// Rather a few steps along the fence than over it, and rather over the fence than through a wall.
+    fn nah_diesseits(&self, q: Ort) -> Option<usize> {
+        let felder = (-3..=3).flat_map(|j| (-3..=3).filter_map(move |i| Land::feld([q[0] + i as f32, q[1] + j as f32])));
+        let preis = |f: usize| {
+            let o = Land::ort(f);
+            abstand(o, q) + 5. * self.wand(q, o) as f32 + if self.zaeune.quer(q, o) { 4. } else { 0. }
+        };
+        felder.filter(|&f| self.kosten[f] > 0).map(|f| (preis(f), f)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
     fn nah_ohne(&self, q: Ort, zaun: bool) -> Option<usize> {
         for r in 0..if zaun { 4 } else { 14i32 } {
@@ -848,4 +870,21 @@ fn wo_umgegraben_ist_stimmt_die_neigung() {
         gegraben = w.land.gestalt;
     }
     assert!(gegraben > 20, "{gegraben}");
+}
+
+/// Close to a fence, with the town wall behind one's back: the way must not start beyond the wall.
+#[test]
+fn am_zaun_beginnt_der_weg_nicht_hinter_der_mauer() {
+    let mut k = crate::Welt::neu(1).karte;
+    k.spuren.clear();
+    k.kosten.iter_mut().for_each(|c| *c = 15);
+    for j in -20..20 {
+        k.kosten[Land::feld([56.5, j as f32 + 0.5]).unwrap()] = 0;
+    }
+    k.offen = Karte::richtungen(&k.kosten);
+    k.umzaeunt(&[([55.5, 0.], std::f32::consts::FRAC_PI_2, [6., 0.12])], &[]);
+    for (x, z) in (0..10).flat_map(|i| (0..20).map(move |j| (55.02 + 0.1 * i as f32, 0.05 * j as f32))) {
+        let f = Land::ort(k.nah([x, z]).unwrap());
+        assert!(f[0] < 56., "von {:?} nach {f:?}", [x, z]);
+    }
 }
