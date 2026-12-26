@@ -148,14 +148,16 @@ pub(super) fn zu_spaet(welt: &Welt, r: &Rat) -> bool {
 }
 /// Whoever cannot get up is helped by the monastery, and sooner than by any dealer.
 pub(super) fn kloster(welt: &Welt) -> Option<Rat> {
-    let ort = welt.dorf().find(|m| m.tot.is_none() && m.krank).filter(|_| welt.brueder_kommen())?.ort;
+    let wann = ["Um sieben", "Morgen früh", "Übermorgen früh"][(welt.brueder_kommen()?.saturating_sub(welt.tag()) as usize).min(2)];
+    let ort = welt.dorf().find(|m| m.tot.is_none() && m.krank)?.ort;
     let text = heute(
         welt,
         &[
-            "Es liegen alle im Bett. Ich hab ins Kloster geschickt. Um sieben kommen zwei Brüder mit Brot und Holz.",
-            "Keiner kann mehr tragen, ich auch nicht. Um sieben kommen zwei Brüder vom Kloster, mit Brot und Holz.",
+            "Es liegen alle im Bett. Ich hab ins Kloster geschickt. {wann} kommen zwei Brüder und helfen.",
+            "Keiner kann mehr tragen, ich auch nicht. {wann} kommen zwei Brüder vom Kloster und helfen.",
         ],
-    );
+    )
+    .replace("{wann}", wann);
     Some(Rat { text, warum: ("grund", "krank".into()), was: ("knopf", "suche".into()), art: None, tu: Wunsch::Hin(ort), eilt: true })
 }
 /// Firewood for tonight rather than for next week: a free axe, a wagon that comes in time, the monastery, and else the wagon all the same.

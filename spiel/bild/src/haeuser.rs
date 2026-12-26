@@ -202,26 +202,6 @@ impl Haeuser {
             m.set_rotation(Vector3::ZERO);
         }
     }
-    /// What the rules must know about ladders and roofs of houses that grow.
-    pub fn daecher(&self, welt: &mut Welt) {
-        // Finished houses have forgotten their ladder; the travelling master needs it once more.
-        let wird = welt.baumeister.da.as_ref().map(|g| g.bau);
-        for b in welt.bauten.iter_mut().filter(|b| b.dach.is_none() && (b.fortschritt < 0.7 || Some(b.id) == wird)) {
-            let Some(h) = self.alle.get(&b.id) else { continue };
-            let (Some((u, o, p)), Some(d)) = (h.dachwege(), h.plan.bau.dachdecker.as_ref()) else { continue };
-            let mut weit = 0.;
-            let mut von = o;
-            let wege = p
-                .iter()
-                .map(|x| {
-                    weit += von.distance_to(x.0);
-                    von = x.0;
-                    weit
-                })
-                .collect();
-            b.dach = Some(regeln::bauen::Dach { fuss: [u.x, u.z], blick: [o.x, o.z], hoch: u.distance_to(o), wege, von: d.von, bis: d.bis });
-        }
-    }
     pub fn tueren(&mut self, offen: &std::collections::HashSet<(u32, u8)>, dt: f32) {
         crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
     }

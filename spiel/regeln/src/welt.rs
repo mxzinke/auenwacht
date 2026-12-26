@@ -144,6 +144,8 @@ pub enum Was {
     Bleibt(String),
     /// Two brothers come to bury the dead.
     Brueder,
+    /// They come for the dead alone: this winter the monastery has nothing left to give.
+    BruederLeer,
     /// Somebody comes for the children: who, and how many there are.
     Muhme(String, u32),
     Bitte(String),
@@ -631,6 +633,12 @@ pub struct Geschichte {
     /// The day of the last order from the castle, counted from one.
     #[serde(default)]
     pub befohlen: u32,
+    /// Since when somebody is on the way to the monastery.
+    #[serde(default)]
+    pub bote: Option<f64>,
+    /// The day on which the brothers last brought bread and wood, counted from one.
+    #[serde(default)]
+    pub gaben: u32,
 }
 /// Hours of sunrise and sunset at this point of the year, from nought to one.
 pub fn sonne_am(gang: f32) -> (f32, f32) {
