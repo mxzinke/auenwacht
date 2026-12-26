@@ -45,8 +45,8 @@ impl Art {
     pub fn taler(self) -> i32 {
         match self {
             Brunnenhaus => 85,
-            Glockenturm => 120,
-            Gaestehaus => 150,
+            Glockenturm => 100,
+            Gaestehaus => 130,
             Marktkreuz => 200,
             Stadtkirche => crate::kirche::GRUNDSTEIN,
             _ => 0,

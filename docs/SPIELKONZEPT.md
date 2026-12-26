@@ -233,9 +233,9 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 | Vorhaben | Taler | Wirkung |
 |---|---|---|
 | Brunnenhaus | 85 | Brot und Bier werden schneller fertig, seltener krank |
-| Glockenturm | 120 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
+| Glockenturm | 100 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
 | Marktkreuz, ab Marktflecken | 200 | ein zweiter Jahrmarkt im Frühling |
-| Gästehaus, ab Marktflecken | 150 | Pilger, Boten und Händler schlafen sichtbar dort, zahlen Bett und Abendbrot, bringen Neuigkeiten; Händler handeln einen zweiten Tag |
+| Gästehaus, ab Marktflecken | 130 | Pilger, Boten und Händler schlafen sichtbar dort, zahlen Bett und Abendbrot, bringen Neuigkeiten; Händler handeln einen zweiten Tag |
 | Baumeister auf Zeit, mit Gästehaus und einer großen Baustelle | 40 und 12 je Tag | Schnörkel, Herzele oder Windschief: Wo er danebensteht, geht es doppelt so schnell, zum Abschied bleibt Zier auf dem Dach. Ohne Lohn geht er und das Dach bleibt kahl |
 | Zuchtbulle, ab Marktkreuz, mit einer Weide und Hirten | 160 | je Bauernhof alle vier Tage ein Kalb, höchstens drei; ein Händler zahlt 20 Taler je großes Kalb; zwei Bündel Wolle mehr im Jahr. Ohne Hirten geht er öfter spazieren |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
@@ -284,7 +284,7 @@ Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalte
 3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
 4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
 5. **Taler** liegen in einer Truhe, die man sieht. Es gibt keine Steuern und keine privaten Geldbeutel.
-6. **Standgeld:** Hat ein Händler auf dem Marktplatz aufgebaut, legt er hin, was der Platz kostet: im Hofdorf zwei Taler, im Dorf vier, im Marktflecken sechs, in der Stadt acht, am Jahrmarkt das Doppelte. Er zahlt aus seinem Beutel, hat danach also weniger zum Einkaufen. Am Burgtor kostet es nichts.
+6. **Standgeld:** Hat ein Händler auf dem Marktplatz aufgebaut, legt er hin, was der Platz kostet: im Hofdorf drei Taler, im Dorf sechs, im Marktflecken neun, in der Stadt zwölf, am Jahrmarkt das Doppelte. Er zahlt aus seinem Beutel, hat danach also weniger zum Einkaufen. Am Burgtor kostet es nichts.
 
 **Eigene Stände:** Hat das Dorf von etwas reichlich, baut am Markttag jemand ohne feste Arbeit selbst einen Stand auf. Verkauft wird, was viel da und nah ist: Brot, Fisch, Bier. Andere tragen nach, und jeder nimmt sich eine Weile frei und geht hin.
 
