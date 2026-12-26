@@ -33,6 +33,8 @@ pub struct Beete {
     /// Cabbage, the same from afar, beans, flowers.
     formen: [Gd<ArrayMesh>; 4],
     alle: Vec<Beet>,
+    /// Seconds not yet grown.
+    offen: f32,
 }
 const ERDE: Color = Color::from_rgba(0.115, 0.072, 0.040, 0.);
 
@@ -201,7 +203,7 @@ impl Beete {
         for x in [&mut m, &mut r] {
             x.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
         }
-        Self { wurzel, formen: [kohl().fertig(&m), kohl_fern().fertig(&m), bohne().fertig(&r), flor().fertig(&r)], alle: vec![] }
+        Self { wurzel, formen: [kohl().fertig(&m), kohl_fern().fertig(&m), bohne().fertig(&r), flor().fertig(&r)], alle: vec![], offen: 0. }
     }
     fn neues(&mut self, b: &Bau, land: &Land, ist: Vector3) -> Beet {
         let mitte = ort(land, b.garten([0., 0.]));
@@ -230,6 +232,12 @@ impl Beete {
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
         let anfang = self.alle.is_empty();
+        // Nothing here grows so fast that it needs every picture.
+        self.offen += dt;
+        if self.offen < 0.05 && !anfang && ebnen.is_none() {
+            return;
+        }
+        let dt = std::mem::take(&mut self.offen);
         for b in &w.bauten {
             if w.beet(b) > 0. && !self.alle.iter().any(|x| x.id == b.id) {
                 let ziel = soll(w, b);
