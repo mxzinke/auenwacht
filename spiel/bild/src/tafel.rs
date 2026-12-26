@@ -285,6 +285,11 @@ const GRUPPEN: [&[Art]; 8] = [
 ];
 /// What a kind is about, not its first house: at this size one little roof looks like the next.
 const GRUPPENBILD: [(&str, &str); 8] = [("ware", "stamm"), ("bau", "wohnhaus"), ("ware", "fisch"), ("ware", "korn"), ("ware", "stein"), ("ware", "werkzeug"), ("ware", "taler"), ("knopf", "mauer")];
+/// What it takes, and whether that is missing.
+fn baupreis(welt: &Welt, a: Art) -> Vec<(Ware, u16, bool)> {
+    let preis = regeln::ring::kosten(a, welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
+    preis.iter().map(|&(x, n)| (x, n, welt.gezaehlt(x)[0] < n as u32)).collect()
+}
 /// What a house gives us, as a small sign on its picture.
 fn gibt(a: Art) -> Option<(&'static str, &'static str)> {
     Some(match a {
@@ -539,8 +544,7 @@ impl Werk {
     /// A house to build; the slip under the mouse shows what it costs and what it is for.
     fn bauknopf(&self, welt: &Welt, a: Art, px: f32, an: bool, tu: Wunsch) -> Gd<Button> {
         let w = self.clone();
-        let preis = regeln::ring::kosten(a, welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
-        let preis: Vec<_> = preis.iter().map(|&(x, n)| (x, n, welt.gezaehlt(x)[0] < n as u32)).collect();
+        let preis = baupreis(welt, a);
         let saat = Some(welt.saat_in()).filter(|&n| n > 0 && a == Art::Acker);
         let taler = a.taler();
         let zettel: Zettel = Rc::new(move || {
@@ -1929,23 +1933,48 @@ impl Tafel {
                 }
                 z.add_child(&b);
                 if offen {
-                    let mut r = w.rahmen("leiste", 9.);
-                    let mut z = w.zeile(5);
+                    // Open only while one chooses, so it may be large: picture, name and price at a glance.
+                    let (karte, luft) = (104., 6);
+                    let (viele, ganz) = (meine.len() as f32, platz(GRUPPEN.len()).x + 8. + platz(3).x);
+                    let breit = (122. * SCHRIFT.get()).min((ganz - 28.) / viele - luft as f32);
+                    let mut r = w.rahmen("leiste", 14.);
+                    let mut z = w.zeile(luft);
                     for a in meine {
-                        // Its name below: here one chooses, and has the time to read one word.
-                        let mut s = w.stapel(1);
-                        s.add_child(&knopf(a));
-                        let mut l = w.text(a.name(), 14, true);
+                        let mut s = w.stapel(3);
+                        s.set_custom_minimum_size(Vector2::new(breit, 0.));
+                        let mut b = w.bauknopf(welt, a, karte, an(a), Wunsch::Modus(werkzeug(a)));
+                        if a == neu && frisch {
+                            leuchte(&mut b);
+                        }
+                        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+                        s.add_child(&b);
+                        let mut l = w.passend(w.titel(a.name(), 18, true), breit);
                         l.set_h_size_flags(SizeFlags::SHRINK_CENTER);
                         s.add_child(&l);
-                        s.set_custom_minimum_size(Vector2::new(px + 10., 0.));
-                        s.get_child(0).unwrap().cast::<Control>().set_h_size_flags(SizeFlags::SHRINK_CENTER);
+                        let mut p = w.zeile(8);
+                        p.set_alignment(box_container::AlignmentMode::CENTER);
+                        for (x, n, fehlt) in baupreis(welt, a) {
+                            let q = w.posten_still(x, n, 26., true);
+                            if fehlt {
+                                knapp(&q);
+                            }
+                            p.add_child(&q);
+                        }
+                        if a.taler() > 0 {
+                            p.add_child(&w.bild(bild("ware", "taler"), 26., ""));
+                            p.add_child(&w.text(&a.taler().to_string(), 16, true));
+                        }
+                        p.set_custom_minimum_size(Vector2::new(0., 26.));
+                        s.add_child(&p);
                         z.add_child(&s);
                     }
                     r.add_child(&z);
                     r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+                    // Above its own button, but never wider than the bar below, or that would move.
+                    let reihe = viele * (breit + luft as f32) - luft as f32 + 28.;
+                    let links = (i as f32 * (px + 5.) + px / 2. - reihe / 2.).min(ganz - reihe).max(0.);
                     let mut k = MarginContainer::new_alloc();
-                    k.add_theme_constant_override("margin_left", (i as f32 * (px + 5.)) as i32);
+                    k.add_theme_constant_override("margin_left", links as i32);
                     k.set_mouse_filter(MouseFilter::IGNORE);
                     k.add_child(&r);
                     oben = Some(k);
