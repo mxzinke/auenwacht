@@ -1,7 +1,7 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 use crate::land::{Land, N};
-use crate::strasse::{Decke, naechster};
 use crate::leute::{Tun, Wirkung};
+use crate::strasse::{Decke, naechster};
 use crate::welt::Stelle;
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -987,23 +987,35 @@ impl Welt {
             }
             Steinbruch if fels * 6 < n => return Err(Nein::KeinFels),
             // The hill begins behind the yard and does not swell through it, and the way in stays open.
-            Steinbruch if {
-                let boden = self.land.boden_unter(art, ort, dreh) + 0.1;
-                (0..54).any(|k| self.land.y(probe.welt([(k % 9) as f32 - 4., (k / 9) as f32 * 0.95 - 0.95])) > boden)
-            } =>
+            Steinbruch
+                if {
+                    let boden = self.land.boden_unter(art, ort, dreh) + 0.1;
+                    (0..54).any(|k| self.land.y(probe.welt([(k % 9) as f32 - 4., (k / 9) as f32 * 0.95 - 0.95])) > boden)
+                } =>
             {
                 return Err(Nein::Hang);
             }
-            Steinbruch if (-2..=2).filter(|k| {
-                let p = probe.welt([*k as f32 * 1.5, t + 1.6]);
-                !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
-            }).count() < 4 => return Err(Nein::Belegt),
+            Steinbruch
+                if (-2..=2)
+                    .filter(|k| {
+                        let p = probe.welt([*k as f32 * 1.5, t + 1.6]);
+                        !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
+                    })
+                    .count()
+                    < 4 =>
+            {
+                return Err(Nein::Belegt);
+            }
             Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
             // The rails and the heap need dry ground before the mouth.
-            Stollen if (0..15).any(|k| {
-                let p = probe.welt([(k % 3) as f32 * 1.6 - 1.6, t + 0.4 + (k / 3) as f32]);
-                self.land.nass(p) || self.land.im_bach(p) || self.land.am_bach(p, 0.5)
-            }) => return Err(Nein::Wasser),
+            Stollen
+                if (0..15).any(|k| {
+                    let p = probe.welt([(k % 3) as f32 * 1.6 - 1.6, t + 0.4 + (k / 3) as f32]);
+                    self.land.nass(p) || self.land.im_bach(p) || self.land.am_bach(p, 0.5)
+                }) =>
+            {
+                return Err(Nein::Wasser);
+            }
             _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
             Steinbruch | Stollen => {}
             // A boulder under a corner goes into the foundation.

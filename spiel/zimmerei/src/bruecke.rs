@@ -126,7 +126,13 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
             w.aussen(f(s), mauer, STEIN, [punkt(r * b, u, s), punkt(r * b, v, e), punkt(r * b, i, e), punkt(r * b, h, s)], punkt(0., 0.3, s));
             // The inner face of the parapet looks at the road.
             let k = b - 0.25;
-            w.aussen(0.6, mauer, STEIN * 1.04, [punkt(r * k, p(0., -0.1, s).1, s), punkt(r * k, p(0., -0.1, e).1, e), punkt(r * k, i, e), punkt(r * k, h, s)], punkt(r * (b + 1.), 0.3, s));
+            w.aussen(
+                0.6,
+                mauer,
+                STEIN * 1.04,
+                [punkt(r * k, p(0., -0.1, s).1, s), punkt(r * k, p(0., -0.1, e).1, e), punkt(r * k, i, e), punkt(r * k, h, s)],
+                punkt(r * (b + 1.), 0.3, s),
+            );
         }
         if u > -0.4 && v > -0.4 {
             let l = |x: f32, y: f32, s: f32| V(x, y, s - lang / 2.);

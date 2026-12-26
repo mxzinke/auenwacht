@@ -39,17 +39,40 @@ fn main() {
         };
         for f in 0..N * N {
             let o = Land::ort(f);
-            if w.land.nass(o) { setz(o, '~') } else if w.land.fels[f] { setz(o, '^') } else if w.land.pfad[f] > 0.4 { setz(o, '.') }
+            if w.land.nass(o) {
+                setz(o, '~')
+            } else if w.land.fels[f] {
+                setz(o, '^')
+            } else if w.land.pfad[f] > 0.4 {
+                setz(o, '.')
+            }
         }
         if std::env::var("GRUND").is_ok() {
             for f in 0..N * N {
                 let o = Land::ort(f);
-                match w.wehrgrund(o) { Some(bauen::Nein::Fremd) => setz(o, '%'), Some(_) => setz(o, 'x'), _ => {} }
+                match w.wehrgrund(o) {
+                    Some(bauen::Nein::Fremd) => setz(o, '%'),
+                    Some(_) => setz(o, 'x'),
+                    _ => {}
+                }
             }
         }
         w.bauten.iter().for_each(|b| setz(b.ort, format!("{:?}", b.art).chars().next().unwrap()));
         for s in &z.stuecke {
-            setz(s.ort, if s.nein.is_some() { '!' } else if s.natur { '-' } else { match s.art { Art::Tor => 'T', Art::Eckturm => 'O', _ => '#' } });
+            setz(
+                s.ort,
+                if s.nein.is_some() {
+                    '!'
+                } else if s.natur {
+                    '-'
+                } else {
+                    match s.art {
+                        Art::Tor => 'T',
+                        Art::Eckturm => 'O',
+                        _ => '#',
+                    }
+                },
+            );
         }
         bild.iter().filter(|z| z.iter().any(|c| *c == '#')).for_each(|z| println!("{}", z.iter().collect::<String>().trim_end()));
     }

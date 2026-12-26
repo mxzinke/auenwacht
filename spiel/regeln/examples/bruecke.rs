@@ -5,7 +5,14 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
     let burg = w.bauten[0].ort;
-    let mut stellen: Vec<(Ort, Ort)> = w.land.laeufe.iter().flat_map(|l| l.windows(3)).map(|q| ([q[1][0], q[1][1]], [q[2][0] - q[0][0], q[2][1] - q[0][1]])).filter(|(p, _)| w.land.gebiete[w.land.gebiet(*p)].eigen).collect();
+    let mut stellen: Vec<(Ort, Ort)> = w
+        .land
+        .laeufe
+        .iter()
+        .flat_map(|l| l.windows(3))
+        .map(|q| ([q[1][0], q[1][1]], [q[2][0] - q[0][0], q[2][1] - q[0][1]]))
+        .filter(|(p, _)| w.land.gebiete[w.land.gebiet(*p)].eigen)
+        .collect();
     stellen.sort_by(|a, b| abstand(a.0, burg).total_cmp(&abstand(b.0, burg)));
     let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap_or(&w.bauten[0]).id;
     for (x, n) in [(Ware::Bretter, 30), (Ware::Stein, 60)] {

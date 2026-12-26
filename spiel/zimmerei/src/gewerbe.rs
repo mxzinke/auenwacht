@@ -1,7 +1,7 @@
 use super::*;
 use dorf::{kamin, lampe, tisch};
-use land::{fass, unterstand};
 use fachwerk::GIEBEL as GIEBELTON;
+use land::{fass, unterstand};
 use platz::fleck;
 use std::f32::consts::{PI, TAU};
 
@@ -356,16 +356,31 @@ fn lagen(nah: bool, p: V, m: V) -> (Reihen, V) {
                 .map(|i| {
                     let (vor, kipp, spalt) = bloecke[i];
                     let a = TAU * (i as f32 + 0.35 * (j % 2) as f32 + if nah { los.zw(-0.16, 0.16) } else { 0. }) / n as f32;
-                    let ecke = 1. + 0.12 * (3. * a + phase[1]).sin() + 0.06 * (7. * a + phase[2]).sin() + vor + if nah { los.zw(-0.035, 0.035) } else { 0. } - if spalt { 0.17 } else { 0. };
+                    let ecke = 1. + 0.12 * (3. * a + phase[1]).sin() + 0.06 * (7. * a + phase[2]).sin() + vor + if nah { los.zw(-0.035, 0.035) } else { 0. }
+                        - if spalt { 0.17 } else { 0. };
                     // A ledge lies on top of each bed: the next one stands back, nothing hangs over like a shingle.
-                    let weit = ecke * zug * if r == 1 { 0.99 } else if j == 0 { 1.04 } else { 0.9 };
+                    let weit = ecke
+                        * zug
+                        * if r == 1 {
+                            0.99
+                        } else if j == 0 {
+                            1.04
+                        } else {
+                            0.9
+                        };
                     let y = if j == 0 && r == 0 { -0.4 } else { m.1 * (u + if r == 1 { kipp + 0.02 * (2. * a + phase[2]).sin() } else { 0. }) };
                     let x = p.0 + m.0 * weit * a.sin() + 0.10 * m.0 * u * phase[0].sin();
                     // The beds of the whole hill dip the same way.
                     let y = y + u * (0.2 * m.0 * weit * a.sin() - 0.1 * m.2 * weit * a.cos());
                     // Behind it stands the wall of the yard: not through that.
                     let q = V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * weit * a.cos() - 0.12 * m.2 * u);
-                    let dunkel = if spalt { 0.42 } else if r == 0 && j > 0 { 0.62 } else { 1. };
+                    let dunkel = if spalt {
+                        0.42
+                    } else if r == 0 && j > 0 {
+                        0.62
+                    } else {
+                        1.
+                    };
                     (q, dunkel)
                 })
                 .collect::<Vec<_>>();
@@ -392,7 +407,11 @@ fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
     let (mut reihen, mut mitte) = lagen(w.nah, p, m);
     if !w.nah {
         // Few corners miss the bulges: stretched to the reach of the near one.
-        let weite = |r: &Reihen| r.iter().flatten().fold((V(9e9, 9e9, 9e9), V(-9e9, -9e9, -9e9)), |(u, o), (q, _)| (V(u.0.min(q.0), u.1.min(q.1), u.2.min(q.2)), V(o.0.max(q.0), o.1.max(q.1), o.2.max(q.2))));
+        let weite = |r: &Reihen| {
+            r.iter()
+                .flatten()
+                .fold((V(9e9, 9e9, 9e9), V(-9e9, -9e9, -9e9)), |(u, o), (q, _)| (V(u.0.min(q.0), u.1.min(q.1), u.2.min(q.2)), V(o.0.max(q.0), o.1.max(q.1), o.2.max(q.2))))
+        };
         let ((u, o), (nu, no)) = (weite(&reihen), weite(&lagen(true, p, m).0));
         let zieh = |q: f32, u: f32, o: f32, nu: f32, no: f32| nu + (q - u) / (o - u) * (no - nu);
         for (q, _) in reihen.iter_mut().flatten() {
@@ -522,7 +541,8 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
     w.bild(Erde, &[[LEBEND, 0.]; 6]);
     if w.nah {
         // Where they left off yesterday: the vein runs up the face, and what fell from it lies below.
-        let rand = |j: usize, r: f32| V(-1.5 + 0.375 * j as f32, 0.7 + 0.23 * j as f32 + 0.1 * (j as f32 * 2.7).sin() + r * (0.13 + 0.07 * (j as f32 * 1.9 + r).sin()), -TIEF + 0.02);
+        let rand =
+            |j: usize, r: f32| V(-1.5 + 0.375 * j as f32, 0.7 + 0.23 * j as f32 + 0.1 * (j as f32 * 2.7).sin() + r * (0.13 + 0.07 * (j as f32 * 1.9 + r).sin()), -TIEF + 0.02);
         for j in 0..8 {
             w.flaeche(0.165, Erde, V(0.62, 0.3, 0.15), &[rand(j, -1.), rand(j + 1, -1.), rand(j + 1, 1.), rand(j, 1.)]);
             w.bild(Erde, &[[LEBEND, 0.]; 4]);
@@ -665,7 +685,14 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
             let a = |j: i32| p + kreis(TAU / 32. * (j as f32 - 0.5));
             let (u, v) = (a(j) - p, a(j + 1) - p);
             let (unten, oben) = (Y * haube[0].1, Y * haube[1].1);
-            w.gebogen(0.364, Bruchstein, kuppel * (1. + 0.058 * (j as f32 * 5.2).sin()), &[p + v * 1.892 + unten, p + v * 1.885 + oben, p + u * 1.885 + oben, p + u * 1.892 + unten], &[v, v, u, u], j as f32 * 0.37);
+            w.gebogen(
+                0.364,
+                Bruchstein,
+                kuppel * (1. + 0.058 * (j as f32 * 5.2).sin()),
+                &[p + v * 1.892 + unten, p + v * 1.885 + oben, p + u * 1.885 + oben, p + u * 1.892 + unten],
+                &[v, v, u, u],
+                j as f32 * 0.37,
+            );
         }
         backofen(w, m);
         for i in 0..14 {

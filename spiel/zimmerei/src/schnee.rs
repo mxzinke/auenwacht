@@ -57,7 +57,13 @@ fn rund(k: &Kante, alle: &[Kante]) -> Option<(V, f32)> {
     let aus = d.eins().kreuz(k.normal);
     let quer = V(aus.0, 0., aus.2).eins();
     alle.iter().filter(|q| flach(k) && flach(q) && (q.a.1 - k.a.1).abs() < 0.01).find_map(|q| {
-        let anders = if (q.a - k.b).lang() < 0.02 { q.b } else if (q.b - k.a).lang() < 0.02 { q.a } else { return None };
+        let anders = if (q.a - k.b).lang() < 0.02 {
+            q.b
+        } else if (q.b - k.a).lang() < 0.02 {
+            q.a
+        } else {
+            return None;
+        };
         let e = q.b - q.a;
         let dreh = d.eins().punkt(e.eins()).clamp(-1., 1.).acos();
         if (e.lang() - d.lang()).abs() > 0.03 * d.lang() || !(0.1..0.9).contains(&dreh) {

@@ -152,7 +152,12 @@ fn tuch(w: &mut Werk, f: f32, b: f32, lang: f32, saat: usize, vorn: bool) {
         let x = ((i as f32 + 0.5) / n as f32 * 2. - 1.) * b * 0.96;
         let s = if vorn { 1. } else { -1. };
         let l = w.los.zw(0.055, 0.075);
-        w.flaeche(f, Tuch, NATUR, &[V(x - 0.009 * s, -lang - l, 0.004 * s), V(x + 0.009 * s, -lang - l, 0.004 * s), V(x + 0.004 * s, -lang, 0.007 * s), V(x - 0.004 * s, -lang, 0.007 * s)]);
+        w.flaeche(
+            f,
+            Tuch,
+            NATUR,
+            &[V(x - 0.009 * s, -lang - l, 0.004 * s), V(x + 0.009 * s, -lang - l, 0.004 * s), V(x + 0.004 * s, -lang, 0.007 * s), V(x - 0.004 * s, -lang, 0.007 * s)],
+        );
     }
 }
 /// What is woven so far, from the beam down to where the shuttle goes.

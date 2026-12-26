@@ -21,7 +21,9 @@ struct Vorlage {
 /// To be called before Godot opens its window.
 pub fn zeige() {
     // Without a window there is nothing to paint, and the editor has a picture of its own.
-    if std::env::var_os("DISPLAY").is_none() || std::env::args().any(|a| ["--headless", "--editor", "-e", "--import", "--export-release", "--version", "--help"].contains(&a.as_str())) {
+    if std::env::var_os("DISPLAY").is_none()
+        || std::env::args().any(|a| ["--headless", "--editor", "-e", "--import", "--export-release", "--version", "--help"].contains(&a.as_str()))
+    {
         return;
     }
     let Some(v) = vorlage() else { return };

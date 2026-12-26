@@ -110,7 +110,29 @@ impl Zutat {
     }
     /// Fits a pocket: nobody has to go home for it.
     fn klein(self) -> bool {
-        matches!(self, Ei | Schuh | Hemd | Kaese | Muenze | Brief | Buchseite | Band | Loeffel | Knochen | Socke | Glas | Schneeball | Hut | Muetze | Apfel | Fisch | Brettchen | Laib | Faden | Deckel)
+        matches!(
+            self,
+            Ei | Schuh
+                | Hemd
+                | Kaese
+                | Muenze
+                | Brief
+                | Buchseite
+                | Band
+                | Loeffel
+                | Knochen
+                | Socke
+                | Glas
+                | Schneeball
+                | Hut
+                | Muetze
+                | Apfel
+                | Fisch
+                | Brettchen
+                | Laib
+                | Faden
+                | Deckel
+        )
     }
     /// Stays till everybody sleeps, then the weather has it.
     fn bleibt(self) -> bool {
@@ -364,8 +386,31 @@ impl Welt {
         self.requisitenzahl += 1;
         let id = self.requisitenzahl;
         self.requisiten.push(Requisit {
-            id, was, nr, i, ort, hoch: 0., blick: id as f32 * 2.4, tempo: 0., bei: Bei::Boden, regung: Regung::Ruht, seit: 0., gross: 1., soll: 1., flug: None,
-            weg: vec![], eilt: false, folgt: None, heim: ort, geht: false, wessen, fort: false, gerufen: 0., danach: None, lauf: [0.; 2], sieger: 0,
+            id,
+            was,
+            nr,
+            i,
+            ort,
+            hoch: 0.,
+            blick: id as f32 * 2.4,
+            tempo: 0.,
+            bei: Bei::Boden,
+            regung: Regung::Ruht,
+            seit: 0.,
+            gross: 1.,
+            soll: 1.,
+            flug: None,
+            weg: vec![],
+            eilt: false,
+            folgt: None,
+            heim: ort,
+            geht: false,
+            wessen,
+            fort: false,
+            gerufen: 0.,
+            danach: None,
+            lauf: [0.; 2],
+            sieger: 0,
         });
         self.requisiten.last_mut().unwrap()
     }
@@ -388,7 +433,11 @@ impl Welt {
     /// A free spot on the ground, seen from `o` in direction `w`.
     fn fleck(&self, o: Ort, w: f32, weit: f32) -> Ort {
         let da = |d: f32, r: f32| [o[0] + r * (w + d).sin(), o[1] + r * (w + d).cos()];
-        let frei = |p: &Ort| self.karte.frei(*p) && self.bauten.iter().all(|b| !b.drin(*p, 0.35)) && self.requisiten.iter().all(|r| r.bei != Bei::Boden || r.weg.is_empty() && abstand(r.ort, *p) > 0.4);
+        let frei = |p: &Ort| {
+            self.karte.frei(*p)
+                && self.bauten.iter().all(|b| !b.drin(*p, 0.35))
+                && self.requisiten.iter().all(|r| r.bei != Bei::Boden || r.weg.is_empty() && abstand(r.ort, *p) > 0.4)
+        };
         let mut orte = [1., 0.8, 1.35].iter().flat_map(|k| [0., 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2., -2., 2.7, -2.7].map(|d| da(d, weit * k))).filter(frei);
         // Among the baskets beside a door nobody would see it.
         let erster = orte.next();
@@ -499,7 +548,11 @@ impl Welt {
             Her::Tiefe => PLATZ,
             _ => platz,
         };
-        let weg = if a.was.lebt() && !a.was.fliegt() && matches!(a.her, Her::Stall | Her::Stall2 | Her::Vogt | Her::Hof | Her::Hinten | Her::Wald) && bei == Bei::Boden { self.karte.suche(von, platz).unwrap_or(vec![platz]) } else { vec![] };
+        let weg = if a.was.lebt() && !a.was.fliegt() && matches!(a.her, Her::Stall | Her::Stall2 | Her::Vogt | Her::Hof | Her::Hinten | Her::Wald) && bei == Bei::Boden {
+            self.karte.suche(von, platz).unwrap_or(vec![platz])
+        } else {
+            vec![]
+        };
         let hand = da.ort;
         // Uninvited guests do not live in the store.
         let heim = if a.her == Her::Hof && matches!(a.was, Fuchs | Igel) { self.waldsaum(ort, 20.) } else { von };
@@ -520,7 +573,18 @@ impl Welt {
                 (r.bei, r.danach) = (Bei::Boden, (bei != Bei::Boden).then_some(bei));
             }
             // It has to be carried there first, or is on a head.
-            Her::Hand => (r.ort, r.bei) = (hand, if bei == Bei::Boden && a.platz == Platz::Baum { Bei::Kopf(erster) } else if bei == Bei::Boden { Bei::Hand(erster) } else { bei }),
+            Her::Hand => {
+                (r.ort, r.bei) = (
+                    hand,
+                    if bei == Bei::Boden && a.platz == Platz::Baum {
+                        Bei::Kopf(erster)
+                    } else if bei == Bei::Boden {
+                        Bei::Hand(erster)
+                    } else {
+                        bei
+                    },
+                )
+            }
             _ if !weg.is_empty() => {
                 r.weg = weg.into_iter().rev().collect();
                 r.eilt = abstand(von, platz) > 7.;
@@ -540,7 +604,11 @@ impl Welt {
             match (a.her, r) {
                 (Her::Heim, None) => {
                     let b = self.bau(self.heim(m.haushalt)).unwrap_or(&self.bauten[0]);
-                    return Some(vec![Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(v.id, i, Akt::Nimm))]);
+                    return Some(vec![
+                        Tun::Geh(b.tuer()),
+                        Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)),
+                        Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(v.id, i, Akt::Nimm)),
+                    ]);
                 }
                 (Her::Heim | Her::Hand, Some(r)) if r.bei == Bei::Hand(m.id) && !matches!(a.platz, Platz::Hand | Platz::Tuer) => {
                     let da = self.platz_fuer(a, v.id, v.mensch, v.zweiter, hin, self.schauplatz(v).1).0;
@@ -556,7 +624,9 @@ impl Welt {
                     return Some(p);
                 }
                 // The wind takes it as soon as everybody looks.
-                (Her::Hand, Some(r)) if r.bei == Bei::Kopf(m.id) && a.platz == Platz::Baum => return Some(vec![Tun::Tu(Haltung::Stehen, 1., Wirkung::Requisit(v.id, i, Akt::Wirf(Ziel::Wald)))]),
+                (Her::Hand, Some(r)) if r.bei == Bei::Kopf(m.id) && a.platz == Platz::Baum => {
+                    return Some(vec![Tun::Tu(Haltung::Stehen, 1., Wirkung::Requisit(v.id, i, Akt::Wirf(Ziel::Wald)))]);
+                }
                 _ => {}
             }
         }
@@ -568,7 +638,13 @@ impl Welt {
             a.spaeter
                 || self.requisiten.iter().any(|r| {
                     let trocken = !matches!(r.bei, Bei::Hand(_)) || matches!(a.platz, Platz::Hand | Platz::Hand2 | Platz::Tuer);
-                    r.nr == v.id && r.i == i as u8 && (r.weg.is_empty() || r.folgt.is_some() && self.wer(v.mensch).is_some_and(|m| abstand(m.ort, r.ort) < 4.)) && r.flug.is_none() && r.gross > r.soll - 0.1 && trocken && (a.platz != Platz::Baum || r.bei == Bei::Boden)
+                    r.nr == v.id
+                        && r.i == i as u8
+                        && (r.weg.is_empty() || r.folgt.is_some() && self.wer(v.mensch).is_some_and(|m| abstand(m.ort, r.ort) < 4.))
+                        && r.flug.is_none()
+                        && r.gross > r.soll - 0.1
+                        && trocken
+                        && (a.platz != Platz::Baum || r.bei == Bei::Boden)
                 })
         })
     }
@@ -604,7 +680,13 @@ impl Welt {
                 Akt::Trifft => {
                     let von = self.haus_nahe(m.ort).unwrap_or(&self.bauten[0]).tuer();
                     let r = self.stelle_auf(a.was, nr, i, von, erster);
-                    r.flug = Some(Flug { von: [von[0], 2.1, von[1]], nach: [m.ort[0] + 0.2 * m.blick.sin(), 1.4, m.ort[1] + 0.2 * m.blick.cos()], seit: 0., dauer: (abstand(von, m.ort) / 9.).max(0.4), bogen: 0.6 });
+                    r.flug = Some(Flug {
+                        von: [von[0], 2.1, von[1]],
+                        nach: [m.ort[0] + 0.2 * m.blick.sin(), 1.4, m.ort[1] + 0.2 * m.blick.cos()],
+                        seit: 0.,
+                        dauer: (abstand(von, m.ort) / 9.).max(0.4),
+                        bogen: 0.6,
+                    });
                     r.hoch = 2.1;
                     return;
                 }
@@ -621,14 +703,23 @@ impl Welt {
             Ziel::See => w.seewaerts(von),
             Ziel::Tuer => w.tuer_von(m.haushalt),
             Ziel::Drueben => anderer.map_or(m.ort, |a| w.haustuer(a)),
-            Ziel::Lager => w.bauten.iter().filter(|b| b.fertig() && b.art == crate::Art::Lager).map(|b| b.tuer()).min_by(|a, b| abstand(*a, von).total_cmp(&abstand(*b, von))).unwrap_or(w.bauten[0].tuer()),
+            Ziel::Lager => w
+                .bauten
+                .iter()
+                .filter(|b| b.fertig() && b.art == crate::Art::Lager)
+                .map(|b| b.tuer())
+                .min_by(|a, b| abstand(*a, von).total_cmp(&abstand(*b, von)))
+                .unwrap_or(w.bauten[0].tuer()),
             Ziel::Ding(k) => w.requisit_ort(nr, k).unwrap_or(von),
         };
         let Some(r) = self.requisit(nr, i) else { return };
         let (hier, was, lebt) = (r.ort, r.was, r.was.lebt());
         let vorn = [m.ort[0] + 0.62 * m.blick.sin(), m.ort[1] + 0.62 * m.blick.cos()];
         let vorn = if self.karte.frei(vorn) { vorn } else { self.fleck(m.ort, m.blick, 0.62) };
-        let gehoert = v.as_ref().filter(|v| akt == Akt::Leg && v.stand == crate::vorfall::Stand::Kommt).and_then(|v| Some(self.platz_fuer(besetzung(v.was, v.fassung).get(i as usize)?, nr, v.mensch, v.zweiter, v.ort, self.schauplatz(v).1)));
+        let gehoert = v
+            .as_ref()
+            .filter(|v| akt == Akt::Leg && v.stand == crate::vorfall::Stand::Kommt)
+            .and_then(|v| Some(self.platz_fuer(besetzung(v.was, v.fassung).get(i as usize)?, nr, v.mensch, v.zweiter, v.ort, self.schauplatz(v).1)));
         let daheim = [self.tuer_von(m.haushalt), self.bauten[0].tuer()].into_iter().min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort))).unwrap();
         let nr_auf = if let Akt::Auf(k) = akt { self.requisiten.iter().rev().find(|x| x.nr == nr && x.i == k && !x.fort).map(|x| x.id) } else { None };
         let von = match akt {
@@ -719,7 +810,13 @@ impl Welt {
                     let von = if matches!(akt, Akt::Wirf(_) | Akt::Huepf(_)) { von } else { [hier[0], hoch, hier[1]] };
                     let d = abstand([von[0], von[2]], [n[0], n[2]]);
                     // A hat sails, a snowball does not.
-                    let schnell = if was == Hut { 5. } else if was.fliegt() { 4.5 } else { 9. };
+                    let schnell = if was == Hut {
+                        5.
+                    } else if was.fliegt() {
+                        4.5
+                    } else {
+                        9.
+                    };
                     r.flug = Some(Flug { von, nach: n, seit: 0., dauer: (d / schnell).max(0.55), bogen: if was == Hut { 2.2 } else { 0.35 + d * 0.06 } });
                     r.bei = Bei::Boden;
                     // What falls into water or bursts on somebody is gone.
@@ -813,9 +910,18 @@ impl Welt {
                 } else {
                     r.ort = [r.ort[0] + (z[0] - r.ort[0]) / d * schritt, r.ort[1] + (z[1] - r.ort[1]) / d * schritt];
                 }
-            } else if r.bei == Bei::Boden && r.was.lebt() && r.flug.is_none() && r.folgt.is_none() && let Some(m) = self.wer(r.wessen).filter(|m| m.drin.is_none() && abstand(m.ort, r.ort) < 9.) {
+            } else if r.bei == Bei::Boden
+                && r.was.lebt()
+                && r.flug.is_none()
+                && r.folgt.is_none()
+                && let Some(m) = self.wer(r.wessen).filter(|m| m.drin.is_none() && abstand(m.ort, r.ort) < 9.)
+            {
                 // They face whoever talks about them; the fox has his page, the sulking one his back.
-                let napf = self.requisiten.iter().filter(|x| r.regung == Regung::Frisst && x.nr == r.nr && matches!(x.was, Trog | Napf) && x.bei == Bei::Boden).min_by(|a, b| abstand(a.ort, r.ort).total_cmp(&abstand(b.ort, r.ort)));
+                let napf = self
+                    .requisiten
+                    .iter()
+                    .filter(|x| r.regung == Regung::Frisst && x.nr == r.nr && matches!(x.was, Trog | Napf) && x.bei == Bei::Boden)
+                    .min_by(|a, b| abstand(a.ort, r.ort).total_cmp(&abstand(b.ort, r.ort)));
                 let zu = (m.ort[0] - r.ort[0]).atan2(m.ort[1] - r.ort[1]);
                 let w = match r.regung {
                     Regung::Schmollt => zu + PI,
@@ -923,7 +1029,16 @@ impl Welt {
                     let vor = self.fleck(r.ort, r.blick + 0.7, 0.62);
                     let plan = vec![Tun::Geh(vor), Tun::Schau(r.ort), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Requisit(r.nr, r.i, Akt::Nimm))];
                     if self.banden.iter().all(|b| b.lager.is_some()) {
-                        let frei = |w: &Welt, id: u32| w.wer(id).is_some_and(|m| Self::rufbar(m) && !Self::beauftragt(m) && !m.krank && !w.ist_wache(m) && !w.am_tor(m) && w.vorfall.as_ref().is_none_or(|v| v.mensch != id && v.zweiter != Some(id)));
+                        let frei = |w: &Welt, id: u32| {
+                            w.wer(id).is_some_and(|m| {
+                                Self::rufbar(m)
+                                    && !Self::beauftragt(m)
+                                    && !m.krank
+                                    && !w.ist_wache(m)
+                                    && !w.am_tor(m)
+                                    && w.vorfall.as_ref().is_none_or(|v| v.mensch != id && v.zweiter != Some(id))
+                            })
+                        };
                         for id in wer.into_iter().take(6) {
                             if frei(self, id) && self.rufe(id, plan.clone()) {
                                 break;
@@ -962,7 +1077,12 @@ pub(crate) fn haus_dort(w: &Welt, m: &Mensch, anderer: Option<u32>, wo: Wo) -> u
     let heim = |h: u32| w.heim(h);
     match wo {
         Wo::Burg => w.bauten[0].id,
-        Wo::Lager => w.bauten.iter().filter(|b| b.fertig() && b.art == crate::Art::Lager).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map_or(w.bauten[0].id, |b| b.id),
+        Wo::Lager => w
+            .bauten
+            .iter()
+            .filter(|b| b.fertig() && b.art == crate::Art::Lager)
+            .min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
+            .map_or(w.bauten[0].id, |b| b.id),
         Wo::Drueben => anderer.and_then(|a| w.wer(a)).map_or(heim(m.haushalt), |x| heim(x.haushalt)),
         _ => heim(m.haushalt),
     }

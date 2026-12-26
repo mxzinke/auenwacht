@@ -186,7 +186,8 @@ mod tests {
                                     || p.iter().all(|q| q.punkt(quer) < -0.30)
                                     || p.iter().all(|q| q.punkt(hoch) > (kopf - fuss).lang()),
                                 "{art:?} {saat} {:?} {:?} {fuss:?} {kopf:?}",
-                                n.stoff, p.map(|q| q + fuss)
+                                n.stoff,
+                                p.map(|q| q + fuss)
                             );
                         }
                     }

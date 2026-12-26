@@ -81,7 +81,23 @@ fn sechs_jahre_mit_dem_vogt() {
     });
     alle.sort_by_key(|x| x.0);
     for (saat, v) in &alle {
-        println!("{saat:>3} {}", v.iter().map(|s| format!("{:?} {} L {} T (voll {}, klamm {}, tot {}, weg {}{})", s.rang, s.leute, s.taler, s.voll, s.klamm, s.tot, s.weg, if s.hunger { ", Hunger" } else { "" })).collect::<Vec<_>>().join(" | "));
+        println!(
+            "{saat:>3} {}",
+            v.iter()
+                .map(|s| format!(
+                    "{:?} {} L {} T (voll {}, klamm {}, tot {}, weg {}{})",
+                    s.rang,
+                    s.leute,
+                    s.taler,
+                    s.voll,
+                    s.klamm,
+                    s.tot,
+                    s.weg,
+                    if s.hunger { ", Hunger" } else { "" }
+                ))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
     }
     println!("Jahr | Leute 10/50/90 % | Taler 10/50/90 % | vollster Abend 50/90 % | klamme Abende | tot | weg | Hunger | Ränge");
     for j in 0..(tage / JAHR) as usize {
@@ -102,6 +118,18 @@ fn sechs_jahre_mit_dem_vogt() {
                 None => namen.push((r, 1)),
             }
         }
-        println!("{} | {:?} | {:?} | {} {} | {:.1} | {} | {} | {} | {:?}", j + 1, q(&|s| s.leute as i64), q(&|s| s.taler as i64), voll[1], voll[2], summe(&|s| s.klamm) as f32 / v.len() as f32, summe(&|s| s.tot), summe(&|s| s.weg), summe(&|s| s.hunger as u32), namen);
+        println!(
+            "{} | {:?} | {:?} | {} {} | {:.1} | {} | {} | {} | {:?}",
+            j + 1,
+            q(&|s| s.leute as i64),
+            q(&|s| s.taler as i64),
+            voll[1],
+            voll[2],
+            summe(&|s| s.klamm) as f32 / v.len() as f32,
+            summe(&|s| s.tot),
+            summe(&|s| s.weg),
+            summe(&|s| s.hunger as u32),
+            namen
+        );
     }
 }

@@ -183,7 +183,12 @@ pub enum Was {
     /// From saves before the reckoning below.
     Ueberstanden(u16, u16),
     /// How a raid went: so many fell, so many ran, and the loads and thalers that lie at their fire.
-    Bilanz { tot: u16, fort: u16, am_tag: bool, im_wald: (u16, i32) },
+    Bilanz {
+        tot: u16,
+        fort: u16,
+        am_tag: bool,
+        im_wald: (u16, i32),
+    },
     Zurueck(u16, i32),
     Verloren(u16, i32),
     /// This house burns; it is whole again.
@@ -973,9 +978,21 @@ impl Welt {
         // Thousands of trees against hundreds of houses: first the cheap question. Farthest reaches the road before a gate.
         let steht = |h: &Bau| !h.art.burgteil() && (h.fertig() || h.wehr.is_some() && h.fortschritt > 0.1 || h.kirche.is_some() && h.stufe > 0);
         let hier: Vec<_> = self.bauten.iter().filter(|h| steht(h)).map(|h| (h.ort, h.mass()[0].hypot(h.mass()[1]) / 2. + if h.art == Tor { 9.5 } else { 5.5 }, h)).collect();
-        let im_haus = |b: &crate::Baum| hier.iter().any(|&(o, r, h)| crate::platz::nah(o, b.ort, r) && if h.wehr.is_some() { (h.fertig() || b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) });
+        let im_haus = |b: &crate::Baum| {
+            hier.iter().any(|&(o, r, h)| {
+                crate::platz::nah(o, b.ort, r)
+                    && if h.wehr.is_some() { (h.fertig() || b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }
+            })
+        };
         // Nobody sits on a bench with a trunk through it.
-        let hof: Vec<_> = self.bauten.iter().filter(|b| !b.art.wehr() && !b.art.reihe()).map(|b| (b.ort, self.hof(b))).filter(|(_, s)| !s.is_empty()).map(|(o, s)| (o, s.iter().map(|s| abstand(o, s.ort) + s.was.mass()[0].hypot(s.was.mass()[1]) / 2. + 0.6).fold(0., f32::max), s)).collect();
+        let hof: Vec<_> = self
+            .bauten
+            .iter()
+            .filter(|b| !b.art.wehr() && !b.art.reihe())
+            .map(|b| (b.ort, self.hof(b)))
+            .filter(|(_, s)| !s.is_empty())
+            .map(|(o, s)| (o, s.iter().map(|s| abstand(o, s.ort) + s.was.mass()[0].hypot(s.was.mass()[1]) / 2. + 0.6).fold(0., f32::max), s))
+            .collect();
         let im_hof = |b: &crate::Baum| hof.iter().any(|(o, r, s)| crate::platz::nah(*o, b.ort, *r) && s.iter().any(|s| s.drin(b.ort, 0.4)));
         let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (im_haus(b) || im_hof(b) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8))).collect();
         if !weg.contains(&true) {
@@ -1027,7 +1044,8 @@ impl Welt {
     /// Older saves have graves in the middle of a boulder.
     fn graeber_umbetten(&mut self) {
         for i in 0..self.graeber.len() {
-            if !self.graeber[i].offen && self.land.ist_fels(self.graeber[i].ort)
+            if !self.graeber[i].offen
+                && self.land.ist_fels(self.graeber[i].ort)
                 && let Some(o) = self.grabplatz()
             {
                 self.graeber[i].ort = o;
@@ -1230,8 +1248,20 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..))
-        {
+        if matches!(
+            was,
+            Was::Neu(_)
+                | Was::Bitte(_)
+                | Was::Haendler(_)
+                | Was::Raeuber(_)
+                | Was::Leiter(_)
+                | Was::Schleicher
+                | Was::Feuerschein(_)
+                | Was::Rang(_)
+                | Was::Vorfall(..)
+                | Was::Koffer(_)
+                | Was::Schuerfer(..)
+        ) {
             self.anlass();
         }
         // In which words it is told.
@@ -1346,7 +1376,13 @@ impl Welt {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             // What lies on a stall is sold there, not cleared back into the store.
             Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
-            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp()) || self.bestand(Brennholz) >= self.ziel(Brennholz)),
+            Holzfaeller => {
+                w == Brennholz
+                    || w == Stamm
+                        && (b.betrieb == crate::bauen::Betrieb::Steht
+                            || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp())
+                            || self.bestand(Brennholz) >= self.ziel(Brennholz))
+            }
             Schmiede => matches!(w, Werkzeug | Waffen),
             // The guests' supper.
             Gaestehaus => !crate::gasthaus::SPEISE.contains(&w),
@@ -1559,7 +1595,9 @@ impl Welt {
         }
         let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
         // Who stands or works right there steps out first.
-        for m in self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort)) {
+        for m in
+            self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
+        {
             let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
             if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
                 m.plan.push_front(Tun::Geh(Land::ort(o)));
@@ -1614,7 +1652,18 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, regen, buehne, nahe: ([0; crate::platz::UMSTEHENDE], 0) };
+                        let weg = crate::platz::Weg {
+                            land: &mut self.land,
+                            karte: &self.karte,
+                            verkehr: &self.verkehr,
+                            tore: &self.ring.tore,
+                            vor,
+                            nach,
+                            nass: self.nass,
+                            regen,
+                            buehne,
+                            nahe: ([0; crate::platz::UMSTEHENDE], 0),
+                        };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();

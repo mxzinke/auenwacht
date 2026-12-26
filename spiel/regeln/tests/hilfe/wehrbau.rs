@@ -26,7 +26,8 @@ fn luecke(w: &Welt) -> Option<Befehl> {
     let mut enden: Vec<Ort> = zug.iter().flat_map(|x| [x.0, x.1]).filter(|e| !w.land.nass(*e)).collect();
     let alle = enden.clone();
     enden.retain(|e| alle.iter().filter(|x| abstand(**x, *e) < 0.3).count() == 1);
-    let mut paare: Vec<(f32, Ort, Ort)> = enden.iter().enumerate().flat_map(|(i, a)| enden[i + 1..].iter().map(move |b| (abstand(*a, *b), *a, *b))).filter(|x| (2. ..40.).contains(&x.0)).collect();
+    let mut paare: Vec<(f32, Ort, Ort)> =
+        enden.iter().enumerate().flat_map(|(i, a)| enden[i + 1..].iter().map(move |b| (abstand(*a, *b), *a, *b))).filter(|x| (2. ..40.).contains(&x.0)).collect();
     paare.sort_by(|a, b| a.0.total_cmp(&b.0));
     let enge = paare.first().copied();
     for (l, a, b) in paare {
@@ -46,5 +47,8 @@ fn luecke(w: &Welt) -> Option<Befehl> {
         let t = (((o[0] - a[0]) * (b[0] - a[0]) + (o[1] - a[1]) * (b[1] - a[1])) / (l * l)).clamp(0., 1.);
         abstand(o, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) < 6.
     };
-    w.bauten.iter().find(|x| x.fertig() && !x.abriss && !w.wird_abgerissen(x.id) && !x.art.wehr() && !x.art.burgteil() && !x.art.vorhaben() && x.art != Art::Weg && im_weg(x.ort)).map(|x| Befehl::Abriss(x.id))
+    w.bauten
+        .iter()
+        .find(|x| x.fertig() && !x.abriss && !w.wird_abgerissen(x.id) && !x.art.wehr() && !x.art.burgteil() && !x.art.vorhaben() && x.art != Art::Weg && im_weg(x.ort))
+        .map(|x| Befehl::Abriss(x.id))
 }

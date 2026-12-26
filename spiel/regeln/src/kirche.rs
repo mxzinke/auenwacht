@@ -69,7 +69,25 @@ pub struct Kirchenbau {
 }
 impl Default for Kirchenbau {
     fn default() -> Self {
-        Self { bezahlt: 1, krumm: false, hoch: false, gesicht: 0, oben: 0., hub: 0., haken: None, geruest: 0., beginn: 0, fertig: 0, zuletzt: 0, gekostet: 0, wer: None, pilger: vec![], kamen: 0, opfer: 0, kasten: 0 }
+        Self {
+            bezahlt: 1,
+            krumm: false,
+            hoch: false,
+            gesicht: 0,
+            oben: 0.,
+            hub: 0.,
+            haken: None,
+            geruest: 0.,
+            beginn: 0,
+            fertig: 0,
+            zuletzt: 0,
+            gekostet: 0,
+            wer: None,
+            pilger: vec![],
+            kamen: 0,
+            opfer: 0,
+            kasten: 0,
+        }
     }
 }
 pub const TEILE: u8 = 6;
@@ -161,7 +179,16 @@ impl Kirchenbau {
 }
 /// Where a mason climbs: the foot of the ladder, his place on the boards, and where he looks. In the frame of the church.
 pub fn leitern(a: Abschnitt) -> [(Ort, Ort, Ort); 4] {
-    let vier = |x: f32, o: f32, z: [f32; 2], w: f32| [1., -1., 1., -1.].map(|s| s * x).into_iter().zip([z[0], z[0], z[1], z[1]]).map(|(x, z)| ([x, z], [x.signum() * o, z], [x.signum() * w, z])).collect::<Vec<_>>().try_into().unwrap();
+    let vier = |x: f32, o: f32, z: [f32; 2], w: f32| {
+        [1., -1., 1., -1.]
+            .map(|s| s * x)
+            .into_iter()
+            .zip([z[0], z[0], z[1], z[1]])
+            .map(|(x, z)| ([x, z], [x.signum() * o, z], [x.signum() * w, z]))
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap()
+    };
     match a {
         A::Chor => {
             let [a, b, ..]: [(Ort, Ort, Ort); 4] = vier(5., 3.5, [-6.3, -6.3], 0.);
@@ -224,7 +251,13 @@ impl Bau {
     }
     /// Something lies at the foot of the crane, or already hangs on it.
     pub fn kran_ruft(&self) -> bool {
-        self.stufe > 0 && self.kirche_baut() && self.kirche.as_ref().zip(self.abschnitt()).is_some_and(|(k, a)| k.haken.is_some() || k.oben < 1. && self.deckel() >= (k.oben + 1. / Kirchenbau::huebe(a)).min(1.) - 1e-3)
+        self.stufe > 0
+            && self.kirche_baut()
+            && self
+                .kirche
+                .as_ref()
+                .zip(self.abschnitt())
+                .is_some_and(|(k, a)| k.haken.is_some() || k.oben < 1. && self.deckel() >= (k.oben + 1. / Kirchenbau::huebe(a)).min(1.) - 1e-3)
     }
     /// Which kind of load comes next.
     fn naechste_last(&self) -> u8 {
@@ -467,7 +500,8 @@ impl Welt {
         let werk = Wirkung::Bauen(id);
         // Two dress stones for every one who sets them, and one stirs.
         let am_stein = BANKEISEN.map(platz).into_iter().filter(|o| !frei(o.0)).count();
-        if steine && am_stein < (1 + baut).min(3)
+        if steine
+            && am_stein < (1 + baut).min(3)
             && let Some(o) = BANKEISEN.map(platz).into_iter().find(|o| frei(o.0))
         {
             hin(p, o);
@@ -556,11 +590,19 @@ impl Welt {
                 if abstand(m.ort, b.tuer()) > 14. {
                     return None;
                 }
-                p.extend([Tun::Geh(self.karte.nah(weit).map_or(weit, crate::Land::ort)), Tun::Schau(b.ort), tu(Haltung::Staunen, 5.), tu(Haltung::Verbeugen, 2.4), Tun::Geh(self.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+                p.extend([
+                    Tun::Geh(self.karte.nah(weit).map_or(weit, crate::Land::ort)),
+                    Tun::Schau(b.ort),
+                    tu(Haltung::Staunen, 5.),
+                    tu(Haltung::Verbeugen, 2.4),
+                    Tun::Geh(self.eingang()),
+                    Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort),
+                ]);
                 return Some(p);
             }
             if !(6.3..20.).contains(&h) {
-                let bett = self.bauten.iter().find(|b| b.fertig() && b.art == Gaestekammer).or(self.bauten.iter().find(|b| b.fertig() && b.art == Taverne)).unwrap_or(&self.bauten[0]);
+                let bett =
+                    self.bauten.iter().find(|b| b.fertig() && b.art == Gaestekammer).or(self.bauten.iter().find(|b| b.fertig() && b.art == Taverne)).unwrap_or(&self.bauten[0]);
                 if m.drin.is_none() {
                     p.extend([Tun::Geh(bett.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(bett.id))]);
                 }
@@ -592,7 +634,14 @@ impl Welt {
         }
         let w = self.zufall.zwischen(-2.4, 2.4);
         let vor = b.welt([w, if b.im_turm() { 14.8 } else { 9.6 }]);
-        p.extend([Tun::Geh(vor), Tun::Schau(b.ort), tu(Haltung::Staunen, 5.), tu(Haltung::Zeigen, 3.), tu(Haltung::Verbeugen, 2.4), Tun::Tu(Haltung::Kaufen, 2., Wirkung::Opfer(b.id))]);
+        p.extend([
+            Tun::Geh(vor),
+            Tun::Schau(b.ort),
+            tu(Haltung::Staunen, 5.),
+            tu(Haltung::Zeigen, 3.),
+            tu(Haltung::Verbeugen, 2.4),
+            Tun::Tu(Haltung::Kaufen, 2., Wirkung::Opfer(b.id)),
+        ]);
         if b.steht(A::Langhaus) && b.steht(A::Dach) {
             p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)), tu(Haltung::Stehen, 40.)]);
         }
@@ -676,7 +725,8 @@ impl Welt {
                 if tief < 0.2 || hoch - tief > 4.5 || !punkte().all(unser) {
                     continue;
                 }
-                let stoert: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, o) < 40. && (b.dach_zu_nah(&probe) || punkte().any(|p| b.drin(p, 0.) || b.im_garten(p, 0.3)))).collect();
+                let stoert: Vec<&Bau> =
+                    self.bauten.iter().filter(|b| abstand(b.ort, o) < 40. && (b.dach_zu_nah(&probe) || punkte().any(|p| b.drin(p, 0.) || b.im_garten(p, 0.3)))).collect();
                 let preis: u32 = stoert.iter().map(|b| wert(b)).sum();
                 if preis < 20 {
                     v.push((preis as f32 + r / 60., stoert.iter().map(|b| b.id).collect(), o, dreh));

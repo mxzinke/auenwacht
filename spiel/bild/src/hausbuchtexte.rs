@@ -8,7 +8,6 @@ use regeln::kampf::ATEMPAUSE;
 use regeln::kasse::{SOLD, UNTERHALT};
 use regeln::leben::BETTEN;
 use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_frei, fuhrlast};
-use regeln::winterfrage::{EISFEUER, STUBEN, TAGE as FRAGETAGE};
 use regeln::markt::{GELAEUT, Gast, LEIHE, LOHNT_DEN_WEG, RUF, SATT as SATT_AB, SCHLUSS, STANDGELD, kommen};
 use regeln::nachtleben::BACKZEIT;
 use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_LAST, KARG, LUST, SATT, SCHUR, VERDIRBT, speisekammer};
@@ -16,6 +15,7 @@ use regeln::strasse::{Decke, JE_STEIN, schwung};
 use regeln::vorhaben::{KIRCHWEIH, RUHE};
 use regeln::welt::Grund;
 use regeln::winter::OFEN;
+use regeln::winterfrage::{EISFEUER, STUBEN, TAGE as FRAGETAGE};
 use regeln::wunsch::{Anliegen, Rang};
 use regeln::{Art, Ware, Welt, bulle, gasthaus, meister};
 
@@ -177,7 +177,19 @@ fn prozent(x: f32) -> String {
 }
 
 impl Kapitel {
-    pub const ALLE: [Kapitel; 11] = [Kapitel::Alles, Kapitel::Bauten, Kapitel::Waren, Kapitel::Leute, Kapitel::Zeit, Kapitel::Land, Kapitel::Markt, Kapitel::Wege, Kapitel::Gefahr, Kapitel::Raenge, Kapitel::Maus];
+    pub const ALLE: [Kapitel; 11] = [
+        Kapitel::Alles,
+        Kapitel::Bauten,
+        Kapitel::Waren,
+        Kapitel::Leute,
+        Kapitel::Zeit,
+        Kapitel::Land,
+        Kapitel::Markt,
+        Kapitel::Wege,
+        Kapitel::Gefahr,
+        Kapitel::Raenge,
+        Kapitel::Maus,
+    ];
     pub fn name(self) -> &'static str {
         ["Suchen", "Bauten", "Waren", "Leute", "Zeit", "Land", "Markt", "Weg und Mauer", "Gefahr", "Ränge", "Maus"][self as usize]
     }
@@ -228,10 +240,15 @@ impl Kapitel {
             Kapitel::Leute => vec![("", thema(&[T::Essen, T::Waerme, T::Not, T::Laune, T::Zuzug, T::Leben, T::Arbeit, T::Bitten]))],
             Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Winterfragen, T::Streng]))],
             Kapitel::Land => vec![("", thema(&[T::Gebiete, T::Adern, T::Wald, T::Boden]))],
-            Kapitel::Markt => vec![("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])), ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec())],
+            Kapitel::Markt => vec![
+                ("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])),
+                ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec()),
+            ],
             Kapitel::Wege => vec![("", thema(&[T::Strassen, T::Ring]))],
             Kapitel::Gefahr => vec![("", thema(&[T::Raeuber, T::Diebe, T::Wachen, T::Feuer, T::Nachbarn, T::Fehde]))],
-            Kapitel::Raenge => vec![("Vom Weiler zur Reichsstadt", Rang::ALLE.map(Seite::Rang).to_vec()), ("Taler ausgeben", thema(&[T::Vorhaben, T::Feste, T::Meister, T::Bulle]))],
+            Kapitel::Raenge => {
+                vec![("Vom Weiler zur Reichsstadt", Rang::ALLE.map(Seite::Rang).to_vec()), ("Taler ausgeben", thema(&[T::Vorhaben, T::Feste, T::Meister, T::Bulle]))]
+            }
             Kapitel::Maus => vec![("", thema(&[T::Waehlen, T::Kamera, T::Werkzeughand, T::Zeichen]))],
         }
     }
@@ -498,15 +515,31 @@ fn ware(x: Ware) -> Eintrag {
     reihen.push(reihe("Preis", preis));
     reihen.push(reihe(
         "Auf einmal",
-        vec![Bild(z("knopf", "schuh"), x.last().to_string(), "So viel trägt einer"), zu(Seite::Bau(Art::Karrenschuppen), fuhrlast(x, false)), zu(Seite::Bau(Art::Ochsenstall), fuhrlast(x, true))],
+        vec![
+            Bild(z("knopf", "schuh"), x.last().to_string(), "So viel trägt einer"),
+            zu(Seite::Bau(Art::Karrenschuppen), fuhrlast(x, false)),
+            zu(Seite::Bau(Art::Ochsenstall), fuhrlast(x, true)),
+        ],
     ));
     if let Some(n) = x.haltbar() {
-        reihen.push(reihe("Hält", vec![Bild(z("lage", "wartet"), format!("ab der {n}. Nacht verdirbt 1 von {VERDIRBT}"), "In jeder weiteren Nacht wieder"), Zeile, b(Art::Keller), wort("hier nie")]));
+        reihen.push(reihe(
+            "Hält",
+            vec![Bild(z("lage", "wartet"), format!("ab der {n}. Nacht verdirbt 1 von {VERDIRBT}"), "In jeder weiteren Nacht wieder"), Zeile, b(Art::Keller), wort("hier nie")],
+        ));
     }
     let text = match x {
-        Ware::Stamm => format!("Kommt nur vom Holzfäller. Einer trägt einen einzigen Stamm. Karren und Ochsen lohnen sich also zuerst im Wald. Bei {STAPEL} Stämmen im Hof fällt der Holzfäller nichts mehr, bis jemand abholt."),
-        Ware::Brennholz => format!("Aus einem Stamm werden {}. Jede Familie heizt damit, auch Schmiede und Braukeller brauchen es. Im Winter verbrennt ein Haus rund {}-mal so viel wie im Sommer.", SPALTEN.1, (HEIZT[3] / HEIZT[1]).round()),
-        Ware::Bretter => "Fast jedes Haus braucht Bretter, und jedes angekokelte auch. Verkaufen lassen sie sich an drei von vier Händlern. Die Baustellen holen sich zuerst, was sie brauchen.".into(),
+        Ware::Stamm => format!(
+            "Kommt nur vom Holzfäller. Einer trägt einen einzigen Stamm. Karren und Ochsen lohnen sich also zuerst im Wald. Bei {STAPEL} Stämmen im Hof fällt der Holzfäller nichts mehr, bis jemand abholt."
+        ),
+        Ware::Brennholz => format!(
+            "Aus einem Stamm werden {}. Jede Familie heizt damit, auch Schmiede und Braukeller brauchen es. Im Winter verbrennt ein Haus rund {}-mal so viel wie im Sommer.",
+            SPALTEN.1,
+            (HEIZT[3] / HEIZT[1]).round()
+        ),
+        Ware::Bretter => {
+            "Fast jedes Haus braucht Bretter, und jedes angekokelte auch. Verkaufen lassen sie sich an drei von vier Händlern. Die Baustellen holen sich zuerst, was sie brauchen."
+                .into()
+        }
         Ware::Stein => format!("Für Mühle, Werkstätten, Straßen und Mauern. Einer trägt nur einen Stein. Bei {STAPEL} Steinen im Hof macht der Steinbruch Pause."),
         Ware::Korn => "Geerntet wird einmal im Jahr. Das muss für Mühle und Braukeller bis zur nächsten Ernte reichen. Bier und Brot nehmen sich gegenseitig das Korn weg.".into(),
         Ware::Mehl => "Nur ein Zwischenschritt: Essen kann man es nicht. Im Freien verdirbt es nach einem Tag, im Lager nie.".into(),
@@ -517,10 +550,15 @@ fn ware(x: Ware) -> Eintrag {
         Ware::Bier => "Bier gibt es nur in der Taverne. Es hebt die Laune für ein paar Tage. Ab dem Rang „Dorf“ drückt fehlendes Bier die Stimmung.".into(),
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
         Ware::Eisen => "Aus dem Stollen, wenn darunter eine Eisenader liegt, sonst vom Händler. Der Schmied macht daraus Werkzeug oder Waffen.".into(),
-        Ware::Werkzeug => format!("Jeder Arbeitsplatz außer der Schmiede nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.", komma(STUMPF)),
+        Ware::Werkzeug => format!(
+            "Jeder Arbeitsplatz außer der Schmiede nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.",
+            komma(STUMPF)
+        ),
         Ware::Waffen => "Jede Wache braucht eine Waffe. Am Turm bestellst du eine zweite als Rüstung. Ohne Spieß bleiben die Fäuste.".into(),
         Ware::Salz => "Macht hier niemand. Bestell es, bevor der Fisch verdirbt.".into(),
-        Ware::Tuch => format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT),
+        Ware::Tuch => {
+            format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT)
+        }
         Ware::Wein => "Ein Fass reicht für ein Fest mit dem ganzen Dorf. Sobald eins da ist, steht der Knopf dafür unten in der Leiste.".into(),
         Ware::Kohle => "Brennt dreimal so lange wie Brennholz. Kommt nur aus einer Kohlenader.".into(),
         Ware::Glas => "Nur für die Fenster der Stadtkirche. Kein Händler hat es von selbst dabei. Bestell es.".into(),
@@ -856,7 +894,16 @@ fn rang(r: Rang, welt: &Welt) -> Eintrag {
             }
         }
         if !v.is_empty() {
-            reihen.push(reihe(if r != Rang::Reichsstadt { "Dafür nötig" } else if frei { "Dann" } else { "Erst: freie Stadt" }, v));
+            reihen.push(reihe(
+                if r != Rang::Reichsstadt {
+                    "Dafür nötig"
+                } else if frei {
+                    "Dann"
+                } else {
+                    "Erst: freie Stadt"
+                },
+                v,
+            ));
         }
     }
     let neu: Vec<_> = Art::ALLE.into_iter().filter(|a| *a != Art::Burg && a.ab() == r).map(b).collect();
@@ -864,12 +911,29 @@ fn rang(r: Rang, welt: &Welt) -> Eintrag {
         reihen.push(reihe("Bringt", neu));
     }
     let (text, wendelin) = match r {
-        Rang::Weiler => ("So fängt es an. Neue Meister kommen einer nach dem anderen ans Tor, nie alle auf einmal. Bau, was der letzte wollte, dann kommt bald der nächste.", "Vier Häuser und ein Huhn. Das Huhn hat das Sagen."),
-        Rang::Hofdorf => ("Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.", "Ab jetzt heißen wir Dorf. Fast. Vorn steht noch Hof."),
-        Rang::Dorf => ("Jetzt kommen Markt, Taverne, Wachturm und das erste große Vorhaben. Es kommen aber auch Räuberbanden.", "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf."),
-        Rang::Marktflecken => ("Ein Winter ohne Not heißt: Keine Familie bleibt zwei Abende hungrig, keine friert einen ganzen Tag. Jetzt darfst du Mauern bauen, die Nachbarn melden sich, und zu jedem Markt kommt ein Händler mehr.", "Marktflecken! Der Fleck auf meinem Hemd ist schon da."),
-        Rang::Stadt => ("Jetzt darf die Stadtkirche beginnen. Die Mauer muss ringsum geschlossen sein, ein Tor gehört dazu.", "Stadtluft macht frei. Unsere macht erst mal Husten."),
-        Rang::Reichsstadt => ("Das geht in zwei Schritten: Erst wird die Stadt frei, dann kommt die Kirche dazu. Mehr kann ein Ort hier nicht werden.", "Der Kaiser kennt uns! Er hat gefragt, wo das ist."),
+        Rang::Weiler => (
+            "So fängt es an. Neue Meister kommen einer nach dem anderen ans Tor, nie alle auf einmal. Bau, was der letzte wollte, dann kommt bald der nächste.",
+            "Vier Häuser und ein Huhn. Das Huhn hat das Sagen.",
+        ),
+        Rang::Hofdorf => (
+            "Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",
+            "Ab jetzt heißen wir Dorf. Fast. Vorn steht noch Hof.",
+        ),
+        Rang::Dorf => (
+            "Jetzt kommen Markt, Taverne, Wachturm und das erste große Vorhaben. Es kommen aber auch Räuberbanden.",
+            "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf.",
+        ),
+        Rang::Marktflecken => (
+            "Ein Winter ohne Not heißt: Keine Familie bleibt zwei Abende hungrig, keine friert einen ganzen Tag. Jetzt darfst du Mauern bauen, die Nachbarn melden sich, und zu jedem Markt kommt ein Händler mehr.",
+            "Marktflecken! Der Fleck auf meinem Hemd ist schon da.",
+        ),
+        Rang::Stadt => {
+            ("Jetzt darf die Stadtkirche beginnen. Die Mauer muss ringsum geschlossen sein, ein Tor gehört dazu.", "Stadtluft macht frei. Unsere macht erst mal Husten.")
+        }
+        Rang::Reichsstadt => (
+            "Das geht in zwei Schritten: Erst wird die Stadt frei, dann kommt die Kirche dazu. Mehr kann ein Ort hier nicht werden.",
+            "Der Kaiser kennt uns! Er hat gefragt, wo das ist.",
+        ),
     };
     Eintrag { titel: r.name().into(), kurz: format!("Rang {} von {}.", r as usize + 1, Rang::ALLE.len()), ab: None, reihen, text: text.into(), wendelin: wendelin.into() }
 }
@@ -1628,7 +1692,10 @@ mod proben {
     #[test]
     fn ketten_gehen_bis_zum_ende() {
         let nur = |v: &[Stueck]| v.iter().filter_map(|s| if let Stueck::Zu(s, _) = s { Some(*s) } else { None }).collect::<Vec<_>>();
-        assert_eq!(nur(&herkunft(Ware::Brot)), [Seite::Bau(Art::Acker), Seite::Ware(Ware::Korn), Seite::Bau(Art::Muehle), Seite::Ware(Ware::Mehl), Seite::Bau(Art::Backstube), Seite::Ware(Ware::Brot)]);
+        assert_eq!(
+            nur(&herkunft(Ware::Brot)),
+            [Seite::Bau(Art::Acker), Seite::Ware(Ware::Korn), Seite::Bau(Art::Muehle), Seite::Ware(Ware::Mehl), Seite::Bau(Art::Backstube), Seite::Ware(Ware::Brot)]
+        );
         let korn = verbleib(Ware::Korn);
         assert_eq!(korn.len(), 2);
         assert!(korn.iter().any(|w| nur(w).ends_with(&[Seite::Ware(Ware::Brot), Seite::Thema(T::Essen)])));

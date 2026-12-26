@@ -247,11 +247,24 @@ fn keiner_kommt_unbemerkt() {
         let neu = |w: &Welt| w.meldungen.iter().skip(w.meldungen.len().saturating_sub((w.gemeldet - vorher) as usize)).map(|m| m.was.clone()).collect::<Vec<_>>();
         assert!(bis(&mut w, 0.1, |w| neu(w).contains(&Was::Raeuber(koepfe))), "Tal {saat}: um {stunde} Uhr kommen {koepfe}, und keiner sagt etwas");
         if stunde < 20. {
-            assert!(bis(&mut w, 1., |w| neu(w).iter().any(|x| matches!(x, Was::Umgekehrt(n, raub::Umkehr::Hell, wer) if *n == koepfe && !wer.is_empty()))), "Tal {saat}: am hellen Tag kehren sie nicht um: {:?}", neu(&w));
+            assert!(
+                bis(&mut w, 1., |w| neu(w).iter().any(|x| matches!(x, Was::Umgekehrt(n, raub::Umkehr::Hell, wer) if *n == koepfe && !wer.is_empty()))),
+                "Tal {saat}: am hellen Tag kehren sie nicht um: {:?}",
+                neu(&w)
+            );
         }
-        assert!(bis(&mut w, 34., |w| bande(w, id).is_none()), "Tal {saat}: sie gehen nicht: {:?} {:?} um {}", bande(&w, id).map(|b| (b.lager, b.flieht, b.beute, b.truhe, b.koepfe, b.gemeldet)), w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt, m.tot, m.plan.clone())).collect::<Vec<_>>(), w.stunde());
+        assert!(
+            bis(&mut w, 34., |w| bande(w, id).is_none()),
+            "Tal {saat}: sie gehen nicht: {:?} {:?} um {}",
+            bande(&w, id).map(|b| (b.lager, b.flieht, b.beute, b.truhe, b.koepfe, b.gemeldet)),
+            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt, m.tot, m.plan.clone())).collect::<Vec<_>>(),
+            w.stunde()
+        );
         let v = neu(&w);
-        assert!(v.iter().any(|x| matches!(x, Was::Umgekehrt(..) | Was::Sieg(_) | Was::Geraubt(..) | Was::Zurueck(..) | Was::Verloren(..))), "Tal {saat}: niemand weiß, wie es ausging: {v:?}");
+        assert!(
+            v.iter().any(|x| matches!(x, Was::Umgekehrt(..) | Was::Sieg(_) | Was::Geraubt(..) | Was::Zurueck(..) | Was::Verloren(..))),
+            "Tal {saat}: niemand weiß, wie es ausging: {v:?}"
+        );
         assert_eq!(v.iter().filter(|x| matches!(x, Was::Raeuber(_))).count(), 1, "Tal {saat}: zweimal ins Horn geblasen");
         // Told once is enough: no word in the morning about those everybody has seen turn round.
         bis(&mut w, 1.1, |_| false);

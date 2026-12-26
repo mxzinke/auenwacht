@@ -742,7 +742,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         println!("Saat {saat}: Dorf {dorf:.0?}, Brot {brot:.0?}, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         // What only makes the bread late or scarce, and what is missing altogether.
         let (mut spaet, mut fehlt) = (vec![], vec![]);
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)] {
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)]
+        {
             if !steht(&zeiten, art, frist) {
                 // A field fenced late is sown late: that too costs bread, and only without any at all something is missing.
                 let brotweg = matches!(art, Steinbruch | Muehle | Backstube) || art == Acker && steht(&zeiten, Acker, ENDE);
@@ -768,7 +769,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         (saat, fehlt, brot.is_some_and(|t| t < 185.), dorf.filter(|&t| t < ENDE), weg, spaet, opfer, [acker, brot.unwrap_or(f64::MAX)])
     };
     let tal = &tal;
-    let alle: Vec<_> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || (von..von + 48).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
+    let alle: Vec<_> = std::thread::scope(|s| {
+        (0..4).map(|k| s.spawn(move || (von..von + 48).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
     let arm: Vec<_> = alle.iter().filter(|x| !x.1.is_empty()).map(|x| (x.0, &x.1)).collect();
     assert!(arm.is_empty(), "nicht jedes Tal ernährt seinen Herrn: {arm:?}");
     let opfer: Vec<_> = alle.iter().filter(|x| !x.6.is_empty()).map(|x| (x.0, &x.6)).collect();

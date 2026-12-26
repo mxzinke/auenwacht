@@ -1,6 +1,6 @@
 use super::*;
-use std::f32::consts::{PI, TAU};
 use dorf::lampe;
+use std::f32::consts::{PI, TAU};
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
         Wachturm => turm(w, bau, true),
@@ -271,7 +271,13 @@ fn fisch(w: &mut Werk, p: V, l: f32, a: f32) {
             let q = [ring[t + 1][i], ring[t + 1][j], ring[t][j], ring[t][i]];
             let n = [(t + 1, i), (t + 1, j), (t, j), (t, i)].map(|(t, i)| (ring[t][i] - mitte(t)).eins());
             // A dark back, a pale belly.
-            let c = if matches!(i, 0 | 5) { V(0.34, 0.36, 0.36) } else if matches!(i, 2 | 3) { V(1.5, 1.35, 1.1) } else { V(0.8, 0.76, 0.68) };
+            let c = if matches!(i, 0 | 5) {
+                V(0.34, 0.36, 0.36)
+            } else if matches!(i, 2 | 3) {
+                V(1.5, 1.35, 1.1)
+            } else {
+                V(0.8, 0.76, 0.68)
+            };
             let aussen = (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(n[0]) > 0.;
             if aussen {
                 w.gebogen(0.966, Putz, c, &q, &n, 0.);
@@ -282,7 +288,19 @@ fn fisch(w: &mut Werk, p: V, l: f32, a: f32) {
     }
     let (o, s) = (p - Y * (0.15 * l), v * 0.002);
     for r in [-1., 1.] {
-        w.flaeche(0.966, Putz, V(0.5, 0.48, 0.43), &[o + s * r - u * 0.01, o + s * r + u * (0.1 * l * r), p + s * r + u * (0.13 * l * r) + Y * 0.02, p + s * r - Y * 0.012, p + s * r - u * (0.13 * l * r) + Y * 0.02, o + s * r - u * (0.1 * l * r)]);
+        w.flaeche(
+            0.966,
+            Putz,
+            V(0.5, 0.48, 0.43),
+            &[
+                o + s * r - u * 0.01,
+                o + s * r + u * (0.1 * l * r),
+                p + s * r + u * (0.13 * l * r) + Y * 0.02,
+                p + s * r - Y * 0.012,
+                p + s * r - u * (0.13 * l * r) + Y * 0.02,
+                o + s * r - u * (0.1 * l * r),
+            ],
+        );
     }
 }
 /// The crib: the trough of the water, but full of hay.
@@ -293,7 +311,14 @@ fn krippe(w: &mut Werk, p: V) {
     for j in 0..n {
         let x = (j as f32 + 0.5) / n as f32 * 2. - 1.;
         let r = if w.nah { 0.3 } else { 0.42 };
-        w.kranz(1., Stroh, reet::REET * los.zw(0.95, 1.2), p + V(x * 0.95, 0.42, los.zw(-0.03, 0.03)), &[(r, 0.05), (r * 1.05, 0.2), (r * 0.7, 0.34), (0., 0.4)], if w.nah { 9 } else { 5 });
+        w.kranz(
+            1.,
+            Stroh,
+            reet::REET * los.zw(0.95, 1.2),
+            p + V(x * 0.95, 0.42, los.zw(-0.03, 0.03)),
+            &[(r, 0.05), (r * 1.05, 0.2), (r * 0.7, 0.34), (0., 0.4)],
+            if w.nah { 9 } else { 5 },
+        );
     }
     for _ in 0..if w.nah { 40 } else { 0 } {
         let m = p + V(los.zw(-1.05, 1.05), los.zw(0.6, 0.78), los.zw(-0.3, 0.3));
@@ -400,7 +425,13 @@ fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
             let neigt = w.los.zw(-0.018, 0.018);
             let ende = [w.los.zw(0., 0.07) + mehr, w.los.zw(0., 0.07) + mehr];
             let knoten = |i: i32| {
-                let aus = if i == 0 { -ende[0] } else if i == 6 { ende[1] } else { 0. };
+                let aus = if i == 0 {
+                    -ende[0]
+                } else if i == 6 {
+                    ende[1]
+                } else {
+                    0.
+                };
                 V(b * (i as f32 / 6. - 0.5) + aus, y + neigt * (i as f32 - 3.) / 3., if (i + j) % 2 == 0 { 0.052 } else { -0.052 })
             };
             for i in 0..6 {

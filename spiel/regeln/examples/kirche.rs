@@ -31,7 +31,12 @@ fn main() {
             println!("  ab {r} m: {n:?}");
         }
         let uhr = std::time::Instant::now();
-        println!("Plätze {:?} in {:.0?}, Markt {m:?}, Ring {}", w.kirchenplaetze().iter().map(|p| (p.0, w.drinnen(p.0), abstand(p.0, m))).collect::<Vec<_>>(), uhr.elapsed(), w.ring.zu);
+        println!(
+            "Plätze {:?} in {:.0?}, Markt {m:?}, Ring {}",
+            w.kirchenplaetze().iter().map(|p| (p.0, w.drinnen(p.0), abstand(p.0, m))).collect::<Vec<_>>(),
+            uhr.elapsed(),
+            w.ring.zu
+        );
     }
     let (von, zeile) = (w.tag(), std::env::var("ZEILE").is_ok_and(|z| !z.is_empty()));
     let (mut stufe, mut bezahlt, mut seit, mut mus, mut alle, mut fort) = (0, 1, w.zeit, 0., 0., [false; 3]);
@@ -59,22 +64,62 @@ fn main() {
         }
         let tag = |t: f64| t / TAG as f64;
         if k.bezahlt != bezahlt {
-            println!("  bezahlt nach {:.1} Tagen Warten, bisher {} Taler, {:?} (krumm {}, hoch {}, Gesicht {})", tag(w.zeit - seit), k.gekostet, b.abschnitt(), k.krumm, k.hoch, k.gesicht);
+            println!(
+                "  bezahlt nach {:.1} Tagen Warten, bisher {} Taler, {:?} (krumm {}, hoch {}, Gesicht {})",
+                tag(w.zeit - seit),
+                k.gekostet,
+                b.abschnitt(),
+                k.krumm,
+                k.hoch,
+                k.gesicht
+            );
             (bezahlt, seit) = (k.bezahlt, w.zeit);
         }
         if b.stufe != stufe {
-            println!("Tag {:>3} {:05.2}: {:?} steht, {:.1} Tage gebaut, {:.1} seit dem Anfang, müßig {:.0} %, {warum:?}", w.tag(), w.stunde(), k.folge()[stufe as usize], tag(w.zeit - seit), tag(w.zeit - ab), mus * 100. / f32::max(alle, 1.));
+            println!(
+                "Tag {:>3} {:05.2}: {:?} steht, {:.1} Tage gebaut, {:.1} seit dem Anfang, müßig {:.0} %, {warum:?}",
+                w.tag(),
+                w.stunde(),
+                k.folge()[stufe as usize],
+                tag(w.zeit - seit),
+                tag(w.zeit - ab),
+                mus * 100. / f32::max(alle, 1.)
+            );
             (stufe, seit, mus, alle) = (b.stufe, w.zeit, 0., 0.);
             warum.clear();
         }
         if zeile && takt % 10800 == 0 {
-            println!("   {:>3} {:?} {:.2} oben {:.2} da {:.2} {:?} Leute {}/{} von {} frei {} Taler {} Glas {} Eisen {} Stein {} froh {:.2}", w.tag(), b.abschnitt(), b.fortschritt, k.oben, b.deckel(), w.lage(b.id), w.haende(b.id), b.stellen(), w.dorf().count(), w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count(), w.taler, w.bestand(Ware::Glas), w.bestand(Ware::Eisen), w.bestand(Ware::Stein), w.frohe());
+            println!(
+                "   {:>3} {:?} {:.2} oben {:.2} da {:.2} {:?} Leute {}/{} von {} frei {} Taler {} Glas {} Eisen {} Stein {} froh {:.2}",
+                w.tag(),
+                b.abschnitt(),
+                b.fortschritt,
+                k.oben,
+                b.deckel(),
+                w.lage(b.id),
+                w.haende(b.id),
+                b.stellen(),
+                w.dorf().count(),
+                w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count(),
+                w.taler,
+                w.bestand(Ware::Glas),
+                w.bestand(Ware::Eisen),
+                w.bestand(Ware::Stein),
+                w.frohe()
+            );
         }
         if takt % 10800 == 0 {
             w.bilanz().unwrap();
         }
         let hell = (9. ..15.).contains(&w.stunde());
-        for (i, (name, da)) in [("chor", b.abschnitt() == Some(A::Chor) && b.fortschritt > 0.3), ("turm", b.abschnitt() == Some(A::Turm) && b.fortschritt > 0.4), ("fertig", b.fertig() && k.geruest <= 0.)].into_iter().enumerate() {
+        for (i, (name, da)) in [
+            ("chor", b.abschnitt() == Some(A::Chor) && b.fortschritt > 0.3),
+            ("turm", b.abschnitt() == Some(A::Turm) && b.fortschritt > 0.4),
+            ("fertig", b.fertig() && k.geruest <= 0.),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             if da && hell && !fort[i] && a.len() > 2 {
                 fort[i] = true;
                 std::fs::write(format!("{}/kirche-{name}.json", a[2]), w.speichern()).unwrap();

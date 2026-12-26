@@ -73,7 +73,8 @@ impl Welt {
         // The cross needs cloth, and only dealers on a real square bring any.
         let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { IM_DORF } else { Art::VORHABEN.len() };
         let voll = self.taler >= VOLLE_TRUHE;
-        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1 + voll as usize).map(|a| Vorhaben::Bau(*a)).collect();
+        let mut v: Vec<Vorhaben> =
+            Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1 + voll as usize).map(|a| Vorhaben::Bau(*a)).collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
         if self.rang >= Rang::Stadt && !da(Stadtkirche) {
             v.push(Vorhaben::Bau(Stadtkirche));
@@ -145,10 +146,12 @@ impl Welt {
         v
     }
     fn vorne_frei(&self, o: Ort, dreh: f32) -> bool {
-        (6..=11).all(|r| [-0.35f32, 0., 0.35].iter().all(|w| {
-            let p = [o[0] + r as f32 * (dreh + w).sin(), o[1] + r as f32 * (dreh + w).cos()];
-            self.bauten.iter().all(|b| abstand(b.ort, p) > 30. || !b.drin(p, 0.5))
-        }))
+        (6..=11).all(|r| {
+            [-0.35f32, 0., 0.35].iter().all(|w| {
+                let p = [o[0] + r as f32 * (dreh + w).sin(), o[1] + r as f32 * (dreh + w).cos()];
+                self.bauten.iter().all(|b| abstand(b.ort, p) > 30. || !b.drin(p, 0.5))
+            })
+        })
     }
     /// Once an hour by day: somebody has an idea, as soon as the purse is not laughing at it. The master of the church comes for the
     /// first stone alone: once it lies there everybody puts something aside for the next part, and who waits for four times as much waits for ever.

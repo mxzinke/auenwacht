@@ -472,7 +472,8 @@ pub fn balkon(w: &mut Werk, p: V, breit: f32, tief: f32, vor: f32) {
             w.kranz(0.925, Balken, holzton, p + V(r * (breit * 0.5 - 0.06), 0.98, tief - 0.05), &[(0.04, 0.), (0.085, 0.05), (0.085, 0.1), (0., 0.19)], 8);
         }
     }
-    let seiten = [(p + V(0., 0., tief - 0.05), X, breit - 0.12), (p + V(-breit * 0.5 + 0.06, 0., tief * 0.5), Z, tief - 0.1), (p + V(breit * 0.5 - 0.06, 0., tief * 0.5), -Z, tief - 0.1)];
+    let seiten =
+        [(p + V(0., 0., tief - 0.05), X, breit - 0.12), (p + V(-breit * 0.5 + 0.06, 0., tief * 0.5), Z, tief - 0.1), (p + V(breit * 0.5 - 0.06, 0., tief * 0.5), -Z, tief - 0.1)];
     for (i, (m, u, l)) in seiten.into_iter().enumerate() {
         let hinten = i > 0;
         w.balken(0.93, Balken, holzton, m - u * (l * 0.5) + Y * 0.9, m + u * (l * 0.5) + Y * 0.9, 0.09, 0.12);

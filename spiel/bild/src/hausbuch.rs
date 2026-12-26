@@ -98,7 +98,13 @@ impl Werk {
     /// The way back, the picture, and what it is.
     fn buchkopf(&self, bildchen: Option<Gd<Texture2D>>, titel: &str, kurz: &str, ab: Option<(regeln::wunsch::Rang, bool, bool)>, zurueck: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(12);
-        let mut k = self.knopf(bild("knopf", "zurueck"), 42., false, if zurueck { "Zurück" } else { "Weiter zurück geht es nicht" }, if zurueck { Wunsch::BuchZurueck } else { Wunsch::Sag("Das war die erste Seite.".into()) });
+        let mut k = self.knopf(
+            bild("knopf", "zurueck"),
+            42.,
+            false,
+            if zurueck { "Zurück" } else { "Weiter zurück geht es nicht" },
+            if zurueck { Wunsch::BuchZurueck } else { Wunsch::Sag("Das war die erste Seite.".into()) },
+        );
         if !zurueck {
             self.matt(&mut k);
         }

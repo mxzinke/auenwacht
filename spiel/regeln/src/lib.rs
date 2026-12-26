@@ -1,82 +1,82 @@
 //! The rules of Auenwacht without any picture. The world moves in steps of a
 //! tenth of a second. Nothing appears or vanishes without somebody's work.
+pub mod abbruch;
 mod alarm;
 pub mod auskunft;
 pub mod auszug;
-pub mod wrack;
-pub mod abbruch;
 pub mod bauen;
-pub mod beistand;
-pub mod dickicht;
 pub mod befehl;
+pub mod beistand;
+pub mod bulle;
 pub mod dank;
+pub mod dickicht;
 pub mod eis;
+pub mod fehde;
 pub mod fest;
 pub mod festbau;
 pub mod festzeit;
-pub mod kasse;
-pub mod leben;
-pub mod klein;
-pub mod schritte;
-pub mod szene;
-pub mod gespann;
-pub mod stube;
-pub mod tal;
-pub mod tauglich;
-pub mod tenne;
 mod fuhre;
 pub mod gasthaus;
 pub mod gebiet;
 pub mod gefecht;
+pub mod gespann;
 pub mod herren;
 pub mod hof;
 mod jagd;
 pub mod jahr;
 pub mod kampf;
 mod kapelle;
-mod musse;
+pub mod kasse;
 pub mod kirche;
+pub mod klein;
 pub mod land;
+pub mod leben;
 pub mod leute;
 pub mod markt;
-pub mod bulle;
 pub mod meister;
+mod musse;
 pub mod nachbarfuhre;
 pub mod nacht;
-pub mod natur;
 pub mod nachtleben;
+pub mod natur;
 pub mod not;
 pub mod pegel;
 mod platz;
 pub mod raub;
 pub mod requisit;
 pub mod ring;
-pub mod streife;
+pub mod schritte;
 pub mod strasse;
+pub mod streife;
+pub mod stube;
+pub mod szene;
+pub mod tal;
+pub mod tauglich;
+pub mod tenne;
 pub mod trage;
 pub mod truppe;
 pub mod vorfall;
 pub mod vorhaben;
 pub mod weg;
 pub mod welt;
+pub mod werk;
 pub mod wetter;
 pub mod winter;
 pub mod winterfrage;
 pub mod wirkt;
-pub mod fehde;
+pub mod wrack;
+pub mod wunsch;
 mod zierde;
 pub mod zuzug;
-pub mod werk;
-pub mod wunsch;
 
-pub use zierde::{AmWeg, Zierde};
 pub use bauen::{Art, Bau, Lage};
 pub use befehl::Befehl;
 pub use land::{Baum, Land, N};
-pub use strasse::Decke;
 pub use leute::{Haltung, Mensch, Wer};
 pub use platz::STRICK;
+pub use strasse::Decke;
 pub use welt::{Ding, Haushalt, Meldung, Welt};
+pub use zierde::{AmWeg, Zierde};
 
 use serde::{Deserialize, Serialize};
 
@@ -113,7 +113,8 @@ pub enum Ware {
 }
 use Ware::*;
 impl Ware {
-    pub const ALLE: [Ware; WAREN] = [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle, Glas];
+    pub const ALLE: [Ware; WAREN] =
+        [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle, Glas];
     /// What goes on the table first: what spoils first.
     pub const ESSEN: [Ware; 4] = [Fisch, Brot, Kohl, Salzfisch];
     pub fn name(self) -> &'static str {

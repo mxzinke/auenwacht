@@ -62,7 +62,11 @@ fn im_winter_dreschen_zwei_im_takt_und_kein_korn_entsteht() {
 }
 #[test]
 fn im_fruehling_und_im_regen_ruht_der_flegel() {
-    let nass = (8..16).chain(24..32).chain(40..48).flat_map(|t| (8..14).map(move |h| (t, h as f32))).find(|&(t, h)| (0..12).all(|k| regeln::wetter::faellt(((t as f32 + (h + k as f32 / 12.) / 24.) * TAG) as f64)));
+    let nass = (8..16)
+        .chain(24..32)
+        .chain(40..48)
+        .flat_map(|t| (8..14).map(move |h| (t, h as f32)))
+        .find(|&(t, h)| (0..12).all(|k| regeln::wetter::faellt(((t as f32 + (h + k as f32 / 12.) / 24.) * TAG) as f64)));
     let (tag, stunde) = nass.expect("kein nasser Vormittag");
     for (tag, stunde, sek) in [(trocken(0..4), 7.5, 200.), (tag, stunde, 40.)] {
         let (mut w, id, _) = hof(tag, stunde, 6);
@@ -179,7 +183,16 @@ fn der_ochse_kommt_aus_dem_stall_ins_joch_und_wieder_zurueck() {
         match vorher {
             // Not out of nowhere, and never in a leap.
             None => assert!(abstand(o, Welt::ochsenplatz(&b)) < 0.6, "der Ochse beginnt bei {o:?}"),
-            Some(v) => assert!(abstand(v, o) < 0.6, "der Ochse springt {:.2} m, lose {}, {:?}, drin {:?}, {:?}, Hand {:?}, {v:?} nach {o:?}", abstand(v, o), m.lose, m.haltung, m.drin, m.plan.front(), m.ort),
+            Some(v) => assert!(
+                abstand(v, o) < 0.6,
+                "der Ochse springt {:.2} m, lose {}, {:?}, drin {:?}, {:?}, Hand {:?}, {v:?} nach {o:?}",
+                abstand(v, o),
+                m.lose,
+                m.haltung,
+                m.drin,
+                m.plan.front(),
+                m.ort
+            ),
         }
         vorher = Some(o);
         if m.lose {

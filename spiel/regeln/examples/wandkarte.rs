@@ -15,14 +15,25 @@ fn main() {
             if k % 5 != 0 {
                 continue;
             }
-            for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.bahre.is_none() && !Welt::oben(m) && !m.plan.iter().take(2).any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))) && !matches!(m.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen)) {
+            for m in w.leute.iter().filter(|m| {
+                m.drin.is_none()
+                    && m.tot.is_none()
+                    && m.bahre.is_none()
+                    && !Welt::oben(m)
+                    && !m.plan.iter().take(2).any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_))))
+                    && !matches!(m.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen)
+            }) {
                 for b in w.bauten.iter() {
                     let l = plan.luft(b, waende::LEIB, m.ort);
                     if l < 0.12 {
                         let (s, c) = b.dreh.sin_cos();
                         let d = [m.ort[0] - b.ort[0], m.ort[1] - b.ort[1]];
                         let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
-                        let e = je.entry(format!("{:?}{}", b.art, if b.art == Art::Wohnhaus { format!(" {}", b.saat % 8) } else { String::new() })).or_default().entry((q[0].round() as i32, q[1].round() as i32)).or_default();
+                        let e = je
+                            .entry(format!("{:?}{}", b.art, if b.art == Art::Wohnhaus { format!(" {}", b.saat % 8) } else { String::new() }))
+                            .or_default()
+                            .entry((q[0].round() as i32, q[1].round() as i32))
+                            .or_default();
                         e.0 += 1;
                         e.1 = format!("{:.1?} {:?} {l:.1} {:.1?} in {}", q, m.haltung, m.ort, d_name(&a, &w));
                     }

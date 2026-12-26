@@ -99,7 +99,10 @@ impl Welt {
                 return Some("Furt zu");
             }
             // Nothing but gravel and shallow water from bank to bank.
-            if (2..=8).map(|k| k as f32 / 10.).any(|t| { let p = [f[0] + (f[2] - f[0]) * t, f[1] + (f[3] - f[1]) * t]; Land::feld(p).is_none_or(|i| l.sperrt(p, i)) }) {
+            if (2..=8).map(|k| k as f32 / 10.).any(|t| {
+                let p = [f[0] + (f[2] - f[0]) * t, f[1] + (f[3] - f[1]) * t];
+                Land::feld(p).is_none_or(|i| l.sperrt(p, i))
+            }) {
                 return Some("Furt zu");
             }
         }
@@ -110,7 +113,12 @@ impl Welt {
         let karg = |a: bool, wort: &'static str| a.then_some(wort);
         // Many mouths on good corn land, and every one of them wants a warm hearth: open country may be short of wood, not without.
         let duenn = l.talart() == Talart::Weiherfeld && b.brennholz() < 440.;
-        karg(b.holz[0] < 70 || duenn, "zu wenig Holz").or(karg(b.stollen == 0, "keine Ader")).or(karg(b.stege < 3, "kein Steg")).or(karg(b.brueche < 2, "kein Stein")).or(karg(b.aecker < 7, "kein Acker")).or(karg(b.haeuser < if l.wesen.boden < 0.8 { 20 } else { 24 }, "kein Baugrund"))
+        karg(b.holz[0] < 70 || duenn, "zu wenig Holz")
+            .or(karg(b.stollen == 0, "keine Ader"))
+            .or(karg(b.stege < 3, "kein Steg"))
+            .or(karg(b.brueche < 2, "kein Stein"))
+            .or(karg(b.aecker < 7, "kein Acker"))
+            .or(karg(b.haeuser < if l.wesen.boden < 0.8 { 20 } else { 24 }, "kein Baugrund"))
     }
     pub fn befund(&self) -> Befund {
         let l = &self.land;

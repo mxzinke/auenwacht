@@ -5,7 +5,14 @@ use std::collections::VecDeque;
 
 /// Passing the time, which can be done one step further just as well.
 fn weilt(t: &Tun) -> bool {
-    matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..)))
+    matches!(
+        t,
+        Tun::Tu(
+            Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen,
+            _,
+            Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..)
+        )
+    )
 }
 /// Nothing in what follows ties somebody to the exact spot: any free ground beside it does.
 pub(crate) fn muessig<'a>(danach: impl Iterator<Item = &'a Tun>) -> bool {
@@ -120,7 +127,42 @@ impl Welt {
             }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
-            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Hinsetzen | Steigen | Schoepfen | Scheren | Setzen | Einschiessen | Ausbacken | Aufnehmen | Abschieben | Gluehen | Abschrecken | Einmaischen | Abfuellen | Brechen | Dreschen | Gabeln | Schirren | Schmieren | Weben | Naehen | Schustern, ..)));
+            let fest = danach.is_some_and(|t| {
+                matches!(
+                    t,
+                    Tun::Tu(
+                        Hacken
+                            | Saegen
+                            | Schmieden
+                            | Kneten
+                            | Faellen
+                            | Angeln
+                            | Sitzen
+                            | Hinsetzen
+                            | Steigen
+                            | Schoepfen
+                            | Scheren
+                            | Setzen
+                            | Einschiessen
+                            | Ausbacken
+                            | Aufnehmen
+                            | Abschieben
+                            | Gluehen
+                            | Abschrecken
+                            | Einmaischen
+                            | Abfuellen
+                            | Brechen
+                            | Dreschen
+                            | Gabeln
+                            | Schirren
+                            | Schmieren
+                            | Weben
+                            | Naehen
+                            | Schustern,
+                        ..
+                    )
+                )
+            });
             // Within his own workshop he works round whoever only brings something.
             if matches!(danach, Some(Tun::Tu(Heben | Ablegen, _, Wirkung::Werkt(_)))) {
                 continue;
@@ -248,7 +290,8 @@ impl Welt {
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
         // Somebody comes to them with open arms: they do not step aside just then.
-        let erwartet: Vec<u32> = self.leute.iter().flat_map(|m| m.plan.iter().take(4)).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Umarme(id)) = t { Some(*id) } else { None }).collect();
+        let erwartet: Vec<u32> =
+            self.leute.iter().flat_map(|m| m.plan.iter().take(4)).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Umarme(id)) = t { Some(*id) } else { None }).collect();
         // Position, direction and half the width of what comes along.
         let mut kommt: Vec<(u32, Ort, f32, f32)> = self
             .leute
@@ -595,7 +638,11 @@ impl Welt {
     /// As near to `x` as a cart in front of its pusher allows, who looks at `hin` or else at the nearest wall.
     pub(crate) fn karrenplatz(&self, x: Ort, hin: Option<Ort>) -> Ort {
         let mut nah = self.hindernisse(x, 6.);
-        let Some((n, d)) = nah.iter().map(|(_, k)| abstand_kasten(x, k)).chain(self.offene_boeden(x).map(|(_, k)| abstand_kasten(x, &k))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.2) else { return x };
+        let Some((n, d)) =
+            nah.iter().map(|(_, k)| abstand_kasten(x, k)).chain(self.offene_boeden(x).map(|(_, k)| abstand_kasten(x, &k))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.2)
+        else {
+            return x;
+        };
         let z = hin.unwrap_or([x[0] - n[0] * (d.max(0.) + 0.5), x[1] - n[1] * (d.max(0.) + 0.5)]);
         // The floor of an open workshop is a step up: the cart stays before it, as long as the hand still reaches what lies there.
         let fest = nah.len();
@@ -608,13 +655,17 @@ impl Welt {
             // Of a floor the edging stands out as well, and the wheel is the first to run against it.
             self.karte.frei(o) && nah.iter().enumerate().all(|(i, (_, k))| weg(0.8, 0.42, k) && weg(1.5, 0.52, k) && (i < fest || weg(1.91, KARRENRAD, k)))
         };
-        let orte = || (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]);
+        let orte =
+            || (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]);
         let reicht = |o: Ort| da.iter().all(|k| abstand_kasten(o, k).1 < 2.75);
         let vor = (nah.len() > fest).then(|| orte().find(|&o| reicht(o) && geht(o, &nah))).flatten();
         vor.or_else(|| orte().find(|&o| reicht(o) && geht(o, &nah[..fest]))).or_else(|| orte().find(|&o| geht(o, &nah[..fest]))).unwrap_or(x)
     }
     fn offene_boeden(&self, x: Ort) -> impl Iterator<Item = (&'static str, (Ort, f32, Ort))> + '_ {
-        self.bauten.iter().filter(move |b| matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.fortschritt > 0.07 && b.drin(x, 6.)).map(|b| (b.art.name(), (b.ort, b.dreh, b.mass())))
+        self.bauten
+            .iter()
+            .filter(move |b| matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.fortschritt > 0.07 && b.drin(x, 6.))
+            .map(|b| (b.art.name(), (b.ort, b.dreh, b.mass())))
     }
     /// In what a cart or a team stands right now, where, and how deep. For the tests and the measuring tools.
     pub fn gespann_steckt(&self, m: &Mensch) -> Option<(&'static str, Ort, f32)> {
@@ -668,7 +719,14 @@ impl Welt {
                 // Round a corner they are drawn against the wall and slide along it, not through.
                 let mut nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
                 // Into the yard of a saw it may look, but not through the corner post.
-                nah.extend(self.bauten.iter().filter(|b| m.tempo > 0. && !ab && matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.drin(w, 6.) && !b.drin(m.ort, 0.)).map(|b| (b.art.name(), (b.ort, b.dreh, b.mass()))));
+                nah.extend(
+                    self.bauten
+                        .iter()
+                        .filter(|b| {
+                            m.tempo > 0. && !ab && matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.drin(w, 6.) && !b.drin(m.ort, 0.)
+                        })
+                        .map(|b| (b.art.name(), (b.ort, b.dreh, b.mass()))),
+                );
                 if !nah.is_empty() {
                     let weg = 2.6 * dt;
                     let l = abstand(o, m.ort).max(0.01);
@@ -812,7 +870,8 @@ impl Weg<'_> {
             }
             let er = if n.wer == crate::Wer::Kind { 0.14 } else { 0.18 };
             // Closer than before and too close.
-            let zu = |alt: Ort, neu: Ort, o: Ort, r: f32| nah(neu, o, r) && (neu[0] - o[0]).powi(2) + (neu[1] - o[1]).powi(2) < (alt[0] - o[0]).powi(2) + (alt[1] - o[1]).powi(2) - 1e-5;
+            let zu =
+                |alt: Ort, neu: Ort, o: Ort, r: f32| nah(neu, o, r) && (neu[0] - o[0]).powi(2) + (neu[1] - o[1]).powi(2) < (alt[0] - o[0]).powi(2) + (alt[1] - o[1]).powi(2) - 1e-5;
             da |= zu(m.ort, ort, n.ort, ich.1 + er + if m.stau < 20 { 0.05 } else { -0.03 });
             if ich.0 {
                 for ((neu, r), (alt, _)) in lastkreise(m, ort, blick).zip(lastkreise(m, m.ort, m.blick)) {
@@ -1025,7 +1084,11 @@ impl Weg<'_> {
             }
         });
         // Pushed towards a wall or the boards one stands rather than going through, and before a fence in any case: the way is looked for again soon.
-        if !geht(p) && self.karte.frei(m.ort) && (geht(gerade) || !self.karte.am_zaun(m.ort, m.ort) && self.karte.am_zaun(m.ort, p) && self.karte.am_zaun(m.ort, gerade)) { (m.ort, nah_ist) } else { (p, nah_ist) }
+        if !geht(p) && self.karte.frei(m.ort) && (geht(gerade) || !self.karte.am_zaun(m.ort, m.ort) && self.karte.am_zaun(m.ort, p) && self.karte.am_zaun(m.ort, gerade)) {
+            (m.ort, nah_ist)
+        } else {
+            (p, nah_ist)
+        }
     }
 }
 
@@ -1035,7 +1098,8 @@ fn vom_boden_hebt_man_auf_was_vor_den_fuessen_liegt() {
     let mut w = Welt::neu(1);
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
     let hof = w.bauten[0].clone();
-    let o = (0..1600).map(|i| hof.welt([(i % 40) as f32 * 0.6 - 12., (i / 40) as f32 * 0.6 - 12.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_some_and(|q| !nah(q, o, 3.))).unwrap();
+    let o =
+        (0..1600).map(|i| hof.welt([(i % 40) as f32 * 0.6 - 12., (i / 40) as f32 * 0.6 - 12.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_some_and(|q| !nah(q, o, 3.))).unwrap();
     w.dinge.push(crate::Ding { id: 900_000, ort: o, dreh: 0., ware: Ware::Kohl, menge: 1, seit: 0., holz: 0, hoch: 0., verplant: 0 });
     (w.leute[v[0]].ort, w.leute[v[0]].drin, w.leute[v[0]].plan) = (o, None, [Tun::Tu(Stehen, 9., Wirkung::Nichts)].into());
     let mut p: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Heben, 1.2, Wirkung::Nimm(Stelle::Ding(900_000), Ware::Kohl, 1))].into();

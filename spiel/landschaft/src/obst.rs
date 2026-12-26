@@ -92,7 +92,12 @@ impl Obst {
             if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
                 // Planted as a young tree, for the first market has to have its shade.
                 let wuchs = if gross { 0.8 } else { 0.4 };
-                self.baeume.push(Hausbaum { haus: h.id, baum: Baum { ort: h.welt(BANK), form: LINDE, dreh: h.dreh, wuchs, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() }, reif: 0.8, wuchs });
+                self.baeume.push(Hausbaum {
+                    haus: h.id,
+                    baum: Baum { ort: h.welt(BANK), form: LINDE, dreh: h.dreh, wuchs, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() },
+                    reif: 0.8,
+                    wuchs,
+                });
             }
             let soll = zahl(h);
             let mut z = Zufall(h.saat ^ 0x0b57);

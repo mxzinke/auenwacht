@@ -22,7 +22,8 @@ impl Welt {
         let wunsch = b.welt([-17., 13.]);
         let ring = (17..64).step_by(2).flat_map(|r| (0..40).map(move |k| (r as f32, k as f32 * std::f32::consts::TAU / 40.))).map(|(r, a)| b.welt([r * a.sin(), r * a.cos()]));
         let graeber = |p: Ort| self.graeber.iter().any(|g| abstand(g.ort, p) < 3.4);
-        let mut plaetze: Vec<(f32, Ort)> = std::iter::once(wunsch).chain(ring).map(|o| (abstand(o, wunsch) + if self.ring.zu && !self.drinnen(o) { 200. } else { 0. }, o)).collect();
+        let mut plaetze: Vec<(f32, Ort)> =
+            std::iter::once(wunsch).chain(ring).map(|o| (abstand(o, wunsch) + if self.ring.zu && !self.drinnen(o) { 200. } else { 0. }, o)).collect();
         plaetze.sort_by(|a, b| a.0.total_cmp(&b.0));
         // Its door looks down the hill or to the castle, whichever way there is room to come in.
         let blick = |o: Ort| (b.ort[0] - o[0]).atan2(b.ort[1] - o[1]);
@@ -54,7 +55,9 @@ impl Welt {
                     && !graeber(p)
                     && !self.bauten.iter().any(|h| h.drin(p, 1.) || h.im_garten(p, 0.7) || h.im_fluegel(p, 1.))
             };
-            (-4..=4).all(|x| (-4..=6).all(|z| frei(x, z))) && hoehen.1 - hoehen.0 < hang && (im_wald || !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, ort) < 4.2))
+            (-4..=4).all(|x| (-4..=6).all(|z| frei(x, z)))
+                && hoehen.1 - hoehen.0 < hang
+                && (im_wald || !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, ort) < 4.2))
         };
         // Where the wood comes close to the castle a few trees make room, see `stuempfe_weg`; in a crowded village it takes a slope as well.
         let wahl = |im_wald: bool, hang: f32| plaetze.iter().flat_map(|&(_, o)| [0f32, 1.57, -1.57, 3.14].map(|d| (o, blick(o) + d))).find(|&(o, d)| passt(o, d, im_wald, hang));

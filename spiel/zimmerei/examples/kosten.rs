@@ -20,7 +20,10 @@ fn main() {
             for (x, y) in summe.iter_mut().zip([bau, sehen, decken]) {
                 *x += y;
             }
-            zeilen.push((bau + sehen + decken, format!("{art:?} {s}: bauen {bau:.1?}, sehen {sehen:.1?}, decken {decken:.1?}, {} Dreiecke", b.nah.iter().map(|n| n.index.len() / 3).sum::<usize>())));
+            zeilen.push((
+                bau + sehen + decken,
+                format!("{art:?} {s}: bauen {bau:.1?}, sehen {sehen:.1?}, decken {decken:.1?}, {} Dreiecke", b.nah.iter().map(|n| n.index.len() / 3).sum::<usize>()),
+            ));
         }
     }
     zeilen.sort();

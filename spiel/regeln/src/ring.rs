@@ -3,10 +3,10 @@
 use crate::bauen::{Art, Art::*, Bau, Nein, wand};
 use crate::land::{Land, N};
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
+use crate::weg::Karte;
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
-use crate::weg::Karte;
 use std::collections::{HashMap, VecDeque};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::hash::{Hash, Hasher};
@@ -322,7 +322,10 @@ impl Welt {
         let von = self.bauten[0].tuer();
         let mut ziele = vec![self.eingang()];
         ziele.extend(
-            self.bauten.iter().filter(|b| b.fertig() && !b.art.wehr() && !b.art.reihe() && b.an.is_none() && !matches!(b.art, Wohnhaus | Burg) && abstand(b.ort, von) > 30.).map(|b| b.tuer()),
+            self.bauten
+                .iter()
+                .filter(|b| b.fertig() && !b.art.wehr() && !b.art.reihe() && b.an.is_none() && !matches!(b.art, Wohnhaus | Burg) && abstand(b.ort, von) > 30.)
+                .map(|b| b.tuer()),
         );
         ziele.into_iter().filter_map(|z| self.karte.suche(von, z)).collect()
     }
@@ -358,11 +361,14 @@ impl Welt {
         for (i, s) in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur).enumerate() {
             w.bauten.push(Bau { id: u32::MAX - i as u32, ort: s.ort, dreh: s.dreh, wehr: Some(Wehr { a: s.a, b: s.b, ..Wehr::neu() }), ..w.leer(s.art) });
         }
-        hoefe.into_iter().filter_map(|h| {
-            let platz = |w: &Welt| WILL.min(hat(h) + w.feldplaetze(h, WILL - hat(h)));
-            let danach = platz(&w);
-            (danach < WILL && danach < platz(&vorher)).then_some(danach)
-        }).min()
+        hoefe
+            .into_iter()
+            .filter_map(|h| {
+                let platz = |w: &Welt| WILL.min(hat(h) + w.feldplaetze(h, WILL - hat(h)));
+                let danach = platz(&w);
+                (danach < WILL && danach < platz(&vorher)).then_some(danach)
+            })
+            .min()
     }
     fn zug_roh(&self, grund: &[Grund], punkte: &[Ort], zu: bool, wege: &[Vec<Ort>], weicht: bool) -> Zug {
         let mut z = Zug::default();
@@ -415,7 +421,13 @@ impl Welt {
             s += 0.5;
         }
         // Several who go nearly the same way ask louder.
-        let laut: Vec<f32> = tore.iter().map(|t| t.0.max(tore.iter().filter(|u| bahn.weit(u.1, t.1) < 3.).map(|u| u.0).fold(0., f32::max)) + 0.02 * tore.iter().filter(|u| bahn.weit(u.1, t.1) < 1.6).map(|u| u.0).sum::<f32>()).collect();
+        let laut: Vec<f32> = tore
+            .iter()
+            .map(|t| {
+                t.0.max(tore.iter().filter(|u| bahn.weit(u.1, t.1) < 3.).map(|u| u.0).fold(0., f32::max))
+                    + 0.02 * tore.iter().filter(|u| bahn.weit(u.1, t.1) < 1.6).map(|u| u.0).sum::<f32>()
+            })
+            .collect();
         let mut reihe: Vec<usize> = (0..tore.len()).collect();
         reihe.sort_by(|&a, &b| laut[b].total_cmp(&laut[a]).then(tore[a].1.total_cmp(&tore[b].1)));
         let mut gesetzt: Vec<f32> = vec![];
@@ -423,7 +435,12 @@ impl Welt {
         // A gate with a brook running through it looks silly and wets the feet.
         let bach = |p: Ort| Land::feld(p).is_some_and(|f| self.land.bach.get(f).is_some_and(|b| *b > 40));
         // The road through it stays open on both sides: no brook, no rock, no fence.
-        let am_wasser = |s: f32, rand: f32| [-halb, -halb / 2., 0., halb / 2., halb].iter().any(|d| { let p = bahn.bei(s + d); bach(p) || self.land.im_bach(p) || self.land.am_bach(p, rand) });
+        let am_wasser = |s: f32, rand: f32| {
+            [-halb, -halb / 2., 0., halb / 2., halb].iter().any(|d| {
+                let p = bahn.bei(s + d);
+                bach(p) || self.land.im_bach(p) || self.land.am_bach(p, rand)
+            })
+        };
         // No way about it: the gate itself stands dry at least.
         let durch = |s: f32| !am_wasser(s, 0.7);
         let trocken = |s: f32| {
@@ -435,8 +452,7 @@ impl Welt {
                 let o = [m[0] + quer[0] * t, m[1] + quer[1] * t];
                 !bach(o) && !natur(o) && Land::feld(o).is_some_and(|f| grund[f] != Grund::Voll)
             });
-            offen &&
-            [-halb, -0.8, 0.8, halb].iter().map(|d| bahn.bei(s + d)).all(|p| [-1.6, 1.6].iter().all(|x| !bach([p[0] + x, p[1]]) && !bach([p[0], p[1] + x])))
+            offen && [-halb, -0.8, 0.8, halb].iter().map(|d| bahn.bei(s + d)).all(|p| [-1.6, 1.6].iter().all(|x| !bach([p[0] + x, p[1]]) && !bach([p[0], p[1] + x])))
         };
         let passt = |s: f32, gesetzt: &[f32]| {
             let rand = zu || s > halb + 2.4 && s < ganz - halb - 2.4;
@@ -470,7 +486,13 @@ impl Welt {
             gesetzt.extend(s);
         }
         // Towers at the corners and at loose ends, and never too far apart. None with its feet in a brook: it moves along the wall.
-        let steht_nass = |s: f32| [[0., 0.], [1.5, 0.], [-1.5, 0.], [0., 1.5], [0., -1.5]].iter().any(|d| { let p = bahn.bei(s); let q = [p[0] + d[0], p[1] + d[1]]; bach(q) || self.land.im_bach(q) || self.land.am_bach(q, 0.6) });
+        let steht_nass = |s: f32| {
+            [[0., 0.], [1.5, 0.], [-1.5, 0.], [0., 1.5], [0., -1.5]].iter().any(|d| {
+                let p = bahn.bei(s);
+                let q = [p[0] + d[0], p[1] + d[1]];
+                bach(q) || self.land.im_bach(q) || self.land.am_bach(q, 0.6)
+            })
+        };
         let trockener = |s: f32| (0..13).map(|k| s + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.6 } else { -0.6 }).find(|&s| (zu || s > 0. && s < ganz) && !steht_nass(s));
         let mut tuerme: Vec<(f32, f32)> = vec![];
         for (k, &(i, w)) in ecken.iter().enumerate() {
@@ -499,11 +521,14 @@ impl Welt {
         tuerme = tuerme.into_iter().filter_map(|(s, w)| if steht_nass(s) { trockener(s).map(|s| (s, w)) } else { Some((s, w)) }).collect();
         // A tower finds itself a spot a few steps on. If there is none, the wall goes through without it: pulling one corner must not block the ring at its far side.
         let steht = |s: f32| self.pruefe_auf(grund, Eckturm, bahn.bei(s), bahn.bei(s)).is_ok();
-        tuerme = tuerme.into_iter().filter_map(|(s, w)| {
-            let neben = (0..13).map(|k| s + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.6 } else { -0.6 });
-            let frei = neben.filter(|&s| zu || s > 0. && s < ganz).find(|&s| steht(s) && !steht_nass(s));
-            if !weicht || w >= 9. || steht(s) { Some((s, w)) } else { frei.map(|s| (s, w)) }
-        }).collect();
+        tuerme = tuerme
+            .into_iter()
+            .filter_map(|(s, w)| {
+                let neben = (0..13).map(|k| s + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.6 } else { -0.6 });
+                let frei = neben.filter(|&s| zu || s > 0. && s < ganz).find(|&s| steht(s) && !steht_nass(s));
+                if !weicht || w >= 9. || steht(s) { Some((s, w)) } else { frei.map(|s| (s, w)) }
+            })
+            .collect();
         // Many small bends need no tower each.
         tuerme.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.total_cmp(&b.0)));
         let mut genug: Vec<(f32, f32)> = vec![];
@@ -666,9 +691,12 @@ impl Welt {
         // Asking for a territory is dear: only within reach of the border does it take nine questions.
         let feld: Vec<bool> = (0..N * N).map(|f| eigen(Land::ort(f))).collect();
         let fern = nahe(&feld, 11);
-        let unser = |f: usize| feld[f] || fern[f] && {
-            let p = Land::ort(f);
-            (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]))
+        let unser = |f: usize| {
+            feld[f]
+                || fern[f] && {
+                    let p = Land::ort(f);
+                    (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]))
+                }
         };
         let mut g: Vec<Grund> = (0..N * N)
             .map(|f| {
@@ -827,7 +855,8 @@ impl Welt {
         }
     }
     pub(crate) fn mauer_weg(&mut self) -> Result<(), Nein> {
-        let alle: Vec<(u32, bool)> = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss).map(|b| (b.id, b.fortschritt < 1. && b.wehr.as_ref().is_some_and(|w| w.steht.is_none()))).collect();
+        let alle: Vec<(u32, bool)> =
+            self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss).map(|b| (b.id, b.fortschritt < 1. && b.wehr.as_ref().is_some_and(|w| w.steht.is_none()))).collect();
         let nur_neue = alle.iter().any(|x| x.1);
         for (id, _) in alle.into_iter().filter(|x| x.1 || !nur_neue) {
             if !self.wird_abgerissen(id) && self.bau(id).is_some() {
@@ -913,7 +942,9 @@ impl Welt {
         if self.bauten.iter().any(|b| b.art == Tor && abstand(b.ort, ort) < 9.) {
             return Err(Nein::Belegt);
         }
-        if [-2., 0., 2.].iter().any(|x| [-2., 0., 2.].iter().any(|z| self.land.nass([ort[0] + x, ort[1] + z]) || self.land.im_bach([ort[0] + x, ort[1] + z]))) || self.land.am_bach(ort, 2.4) {
+        if [-2., 0., 2.].iter().any(|x| [-2., 0., 2.].iter().any(|z| self.land.nass([ort[0] + x, ort[1] + z]) || self.land.im_bach([ort[0] + x, ort[1] + z])))
+            || self.land.am_bach(ort, 2.4)
+        {
             return Err(Nein::Wasser);
         }
         Ok(())
@@ -977,7 +1008,10 @@ impl Welt {
         // A ladder beside each gate, where a wall goes on.
         for t in self.bauten.iter().filter(|b| b.art == Tor && b.gangbar()) {
             let tw = t.wehr.as_ref().unwrap();
-            let gut = r.nachbarn[&t.id].iter().filter_map(|&i| self.bau(i)).filter(|m| m.art == Mauer && m.gangbar() && !m.wehr.as_ref().unwrap().pforte && (m.stufe > 0) == (t.stufe > 0));
+            let gut = r.nachbarn[&t.id]
+                .iter()
+                .filter_map(|&i| self.bau(i))
+                .filter(|m| m.art == Mauer && m.gangbar() && !m.wehr.as_ref().unwrap().pforte && (m.stufe > 0) == (t.stufe > 0));
             let mut gut: Vec<_> = gut.filter(|m| abstand(m.wehr.as_ref().unwrap().a, m.wehr.as_ref().unwrap().b) > 2.6).collect();
             gut.sort_by_key(|m| (m.id ^ t.id) % 7);
             if let Some(m) = gut.first() {
@@ -1038,19 +1072,31 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| b.fertig() && !b.art.wehr()) {
             match b.art {
                 Forsthuette | Holzfaeller => {
-                    let mut nah: Vec<Ort> = self.land.baeume.iter().filter(|x| x.reif() && abstand(x.ort, b.ort) < crate::bauen::REVIER && self.land.gebiete[self.land.gebiet(x.ort)].eigen).map(|x| x.ort).collect();
+                    let mut nah: Vec<Ort> = self
+                        .land
+                        .baeume
+                        .iter()
+                        .filter(|x| x.reif() && abstand(x.ort, b.ort) < crate::bauen::REVIER && self.land.gebiete[self.land.gebiet(x.ort)].eigen)
+                        .map(|x| x.ort)
+                        .collect();
                     nah.sort_by(|p, q| abstand(*p, b.ort).total_cmp(&abstand(*q, b.ort)));
                     wege.extend(nah.into_iter().step_by(2).take(4).map(|z| (b.tuer(), z)));
                 }
                 Fischer | Uferhaus | Steinbruch | Berghuette | Bauernhof | Muehle | Stollen | Weide => {
-                    let ziel = self.bauten.iter().filter(|x| matches!(x.art, Lager | Burg) && x.fertig()).map(|x| x.tuer()).min_by(|p, q| abstand(*p, b.ort).total_cmp(&abstand(*q, b.ort)));
+                    let ziel = self
+                        .bauten
+                        .iter()
+                        .filter(|x| matches!(x.art, Lager | Burg) && x.fertig())
+                        .map(|x| x.tuer())
+                        .min_by(|p, q| abstand(*p, b.ort).total_cmp(&abstand(*q, b.ort)));
                     wege.extend(ziel.map(|z| (b.tuer(), z)));
                 }
                 _ => {}
             }
         }
         let tore: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Tor || b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
-        let kann: Vec<&Bau> = self.bauten.iter().filter(|b| b.art == Mauer && tore.iter().all(|t| abstand(*t, b.ort) > 20.) && b.wehr.as_ref().is_some_and(|w| abstand(w.a, w.b) > 3.2)).collect();
+        let kann: Vec<&Bau> =
+            self.bauten.iter().filter(|b| b.art == Mauer && tore.iter().all(|t| abstand(*t, b.ort) > 20.) && b.wehr.as_ref().is_some_and(|w| abstand(w.a, w.b) > 3.2)).collect();
         let kann: Vec<&Bau> = kann.into_iter().filter(|b| [2.5, -2.5].iter().all(|z| self.karte.frei(b.welt([0., *z])))).collect();
         let wert = kann.iter().map(|b| (b.id, 0.)).collect();
         self.pfortenwahl = Some((wege, wert));
@@ -1084,7 +1130,9 @@ impl Welt {
                 w.pforte = w.arbeit;
             }
         }
-        let ziele: Vec<Ort> = std::iter::once(self.eingang_roh()).chain(self.bauten.iter().filter(|b| !b.art.wehr() && b.art != Weg && !b.an.is_some_and(|_| b.art == Fischer)).map(|b| b.tuer())).collect();
+        let ziele: Vec<Ort> = std::iter::once(self.eingang_roh())
+            .chain(self.bauten.iter().filter(|b| !b.art.wehr() && b.art != Weg && !b.an.is_some_and(|_| b.art == Fischer)).map(|b| b.tuer()))
+            .collect();
         let waende = |s: &Self| {
             let mut w = haeuser.to_vec();
             s.wehr_waende(&mut w);
@@ -1126,7 +1174,8 @@ impl Welt {
     /// The next stage for all of it: which, for how much, and how many days.
     pub fn ausbau(&self) -> Option<(u8, Vorrat, f32)> {
         use crate::wunsch::Rang;
-        let ziel = self.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| b.stufe).filter(|s| *s < 2).min().map(|s| s + 1).filter(|_| self.bauten.iter().any(|b| b.art == Mauer))?;
+        let ziel =
+            self.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| b.stufe).filter(|s| *s < 2).min().map(|s| s + 1).filter(|_| self.bauten.iter().any(|b| b.art == Mauer))?;
         let ziel = if self.bauten.iter().any(|b| b.wehr.is_some() && b.stufe < 1) { 1 } else { ziel.max(2) };
         if ziel <= self.wehrziel || self.rang < [Rang::Weiler, Rang::Dorf, Rang::Marktflecken][ziel as usize] || ziel == 1 && !self.erlaubt(Steinbruch) {
             return None;
@@ -1230,7 +1279,15 @@ impl Welt {
             return 0;
         }
         let offen: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt < 1. && !b.abriss).map(|b| b.fehlt(w) as u32).sum();
-        let spaeter: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art))).filter_map(|b| kosten(b.art, b.stufe + 1)).flat_map(|k| k.0).filter(|p| p.0 == w).map(|p| p.1 as u32).sum();
+        let spaeter: u32 = self
+            .bauten
+            .iter()
+            .filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art)))
+            .filter_map(|b| kosten(b.art, b.stufe + 1))
+            .flat_map(|k| k.0)
+            .filter(|p| p.0 == w)
+            .map(|p| p.1 as u32)
+            .sum();
         (offen + spaeter).min(16)
     }
     /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together do not last
@@ -1404,7 +1461,13 @@ impl Welt {
     /// The piece somebody stands on.
     pub(crate) fn unter_fuss(&self, p: Ort) -> Option<u32> {
         let auf = |b: &&Bau| b.art != Eckturm && b.gangbar();
-        self.bauten.iter().filter(auf).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id))).filter(|x| x.0 < 2.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+        self.bauten
+            .iter()
+            .filter(auf)
+            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id)))
+            .filter(|x| x.0 < 2.)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
     }
     /// Off the ladder one steps onto the middle of the boards.
     pub(crate) fn vom_gelaender(&self, a: &Aufgang) -> Ort {
@@ -1540,7 +1603,9 @@ impl Welt {
     /// The houses that belong inside: whatever stands close together around the castle.
     fn kern(&self, nah: f32) -> Vec<&Bau> {
         let draussen = |a: Art| {
-            matches!(a, Acker | Weide | Steinbruch | Stollen | Berghuette | Forsthuette | Holzfaeller | Saege | Foerster | Vorposten | Weg | Fischer | Uferhaus | Salzerei) || a.wehr() || a.burgteil()
+            matches!(a, Acker | Weide | Steinbruch | Stollen | Berghuette | Forsthuette | Holzfaeller | Saege | Foerster | Vorposten | Weg | Fischer | Uferhaus | Salzerei)
+                || a.wehr()
+                || a.burgteil()
         };
         let alle: Vec<&Bau> = self.bauten.iter().filter(|b| !draussen(b.art) && !b.abriss && self.land.gebiete[self.land.gebiet(b.ort)].eigen).collect();
         let mut drin = vec![0usize];
@@ -1599,7 +1664,10 @@ impl Welt {
                 for _ in 0..9 {
                     let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, kapelle, wohin) else { break };
                     // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
-                    let zu = neins.is_empty() && { let z = self.zug_mit(&p, true, &wege, false); z.zu && z.stuecke.iter().all(|s| s.nein.is_none()) };
+                    let zu = neins.is_empty() && {
+                        let z = self.zug_mit(&p, true, &wege, false);
+                        z.zu && z.stuecke.iter().all(|s| s.nein.is_none())
+                    };
                     geschlossen |= zu;
                     wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 1500. }, p, kapelle, kern.iter().map(|b| b.id).collect()));
                     let vorher = kern.len();

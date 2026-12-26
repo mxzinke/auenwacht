@@ -51,7 +51,13 @@ pub struct Meilen {
 }
 impl Meilen {
     pub fn neu(w: &Welt) -> Self {
-        Self { wahl: wahl::Wahl::neu(w), start: w.zeit, gelesen: w.gemeldet, winter: [Winter { tief: [99.; 2], ..Default::default() }, Winter { tief: [99.; 2], ..Default::default() }], ..Default::default() }
+        Self {
+            wahl: wahl::Wahl::neu(w),
+            start: w.zeit,
+            gelesen: w.gemeldet,
+            winter: [Winter { tief: [99.; 2], ..Default::default() }, Winter { tief: [99.; 2], ..Default::default() }],
+            ..Default::default()
+        }
     }
     /// After every step.
     pub fn schau(&mut self, w: &Welt) {
@@ -168,7 +174,18 @@ impl Meilen {
         let z = |x: Option<f64>| x.map_or("–".into(), |x| format!("{x:.0}"));
         let mut v: Vec<_> = self.arten.iter().filter(|a| a.0 != "Burg").collect();
         v.sort_by(|a, b| a.1.offen.or(a.1.begonnen).unwrap_or(0.).total_cmp(&b.1.offen.or(b.1.begonnen).unwrap_or(0.)));
-        v.iter().map(|(a, x)| format!("    {a}: erbeten {} begonnen {} fertig {} | {}", z(x.offen), z(x.begonnen), z(x.fertig), x.fehlt.iter().map(|(k, n)| format!("{k} {:.1}", *n as f32 / 60.)).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join("\n")
+        v.iter()
+            .map(|(a, x)| {
+                format!(
+                    "    {a}: erbeten {} begonnen {} fertig {} | {}",
+                    z(x.offen),
+                    z(x.begonnen),
+                    z(x.fertig),
+                    x.fehlt.iter().map(|(k, n)| format!("{k} {:.1}", *n as f32 / 60.)).collect::<Vec<_>>().join(", ")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 /// Median and worst tenth of every step over many valleys.
@@ -213,9 +230,34 @@ pub fn bericht(alle: &[Meilen], ab: u64) -> String {
     let mut s = String::new();
     for (i, m) in alle.iter().enumerate() {
         let ende = |v: &Vec<usize>| v.last().copied().unwrap_or(0);
-        s += &format!("Saat {:>3} {} | tot {:?} weg {} | Winter {} | Leute {} frei {} Taler {} | {}\n", ab + i as u64, m.zeile(), m.tote, m.weg, m.winter.iter().filter(|w| w.tief[0] < 99.).map(|w| format!("E{}+{} H{} tief {:.1}/{:.1} hung {} an {} Tagen frost {}", w.essen, w.korn, w.holz, w.tief[0], w.tief[1], w.hunger, w.tage.len(), w.frost)).collect::<Vec<_>>().join("; "), ende(&m.leute), ende(&m.frei), m.taler.last().copied().unwrap_or(0), m.rang.iter().map(|r| format!("{} {:.0}", r.0, r.1)).collect::<Vec<_>>().join(" "));
+        s += &format!(
+            "Saat {:>3} {} | tot {:?} weg {} | Winter {} | Leute {} frei {} Taler {} | {}\n",
+            ab + i as u64,
+            m.zeile(),
+            m.tote,
+            m.weg,
+            m.winter
+                .iter()
+                .filter(|w| w.tief[0] < 99.)
+                .map(|w| format!("E{}+{} H{} tief {:.1}/{:.1} hung {} an {} Tagen frost {}", w.essen, w.korn, w.holz, w.tief[0], w.tief[1], w.hunger, w.tage.len(), w.frost))
+                .collect::<Vec<_>>()
+                .join("; "),
+            ende(&m.leute),
+            ende(&m.frei),
+            m.taler.last().copied().unwrap_or(0),
+            m.rang.iter().map(|r| format!("{} {:.0}", r.0, r.1)).collect::<Vec<_>>().join(" ")
+        );
         if genau {
-            s += &format!("{}\n    Rang sperrt {:.0} min: {}\n    Leute {:?}\n    frei {:?}\n    Taler {:?}\n    still {}\n", m.genau(), m.rang_sperrt as f32 / 60., m.rang_wartet.iter().map(|(k, n)| format!("{k} {:.0}", *n as f32 / 60.)).collect::<Vec<_>>().join(", "), m.leute, m.frei, m.taler, m.still().iter().map(|x| format!("{:.1}:{:.0}", x.0, x.1)).collect::<Vec<_>>().join(" "));
+            s += &format!(
+                "{}\n    Rang sperrt {:.0} min: {}\n    Leute {:?}\n    frei {:?}\n    Taler {:?}\n    still {}\n",
+                m.genau(),
+                m.rang_sperrt as f32 / 60.,
+                m.rang_wartet.iter().map(|(k, n)| format!("{k} {:.0}", *n as f32 / 60.)).collect::<Vec<_>>().join(", "),
+                m.leute,
+                m.frei,
+                m.taler,
+                m.still().iter().map(|x| format!("{:.1}:{:.0}", x.0, x.1)).collect::<Vec<_>>().join(" ")
+            );
         }
     }
     s += &tafel(alle);

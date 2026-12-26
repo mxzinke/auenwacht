@@ -24,7 +24,16 @@ fn main() {
                 e.3 += (m.tempo < 0.2) as u32;
                 let _ = n;
             } else if let Some((z, o, s, st)) = alt.remove(&m.id) {
-                println!("Tag {} {:.1}h {} {:?}: {:.0} s, {s:.0} m, steht {:.0} s, Luftlinie {:.0}", w.tag(), w.stunde(), m.name, m.fuhre, w.zeit - z, st as f32 * 0.1, abstand(o, m.ort));
+                println!(
+                    "Tag {} {:.1}h {} {:?}: {:.0} s, {s:.0} m, steht {:.0} s, Luftlinie {:.0}",
+                    w.tag(),
+                    w.stunde(),
+                    m.name,
+                    m.fuhre,
+                    w.zeit - z,
+                    st as f32 * 0.1,
+                    abstand(o, m.ort)
+                );
             }
         }
     }

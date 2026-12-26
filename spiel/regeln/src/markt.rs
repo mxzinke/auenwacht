@@ -480,7 +480,9 @@ impl Welt {
             if let Some(i) = self.staende.iter().position(|s| offen(&s) && macht(m.haushalt, s.ware)) {
                 return Some(i);
             }
-            let hat = |w: Ware| self.leute.iter().any(|x| x.id != m.id && x.arbeit.is_none() && x.wer != Wer::Kind && x.tauglich() && x.rolle == crate::leute::Rolle::Dorf && macht(x.haushalt, w));
+            let hat = |w: Ware| {
+                self.leute.iter().any(|x| x.id != m.id && x.arbeit.is_none() && x.wer != Wer::Kind && x.tauglich() && x.rolle == crate::leute::Rolle::Dorf && macht(x.haushalt, w))
+            };
             let i = self.staende.iter().position(|s| offen(&s) && (h > 9.6 || !hat(s.ware)))?;
             // Whoever is far off leaves it to a neighbour, but not for ever.
             (h > 8. || crate::abstand(m.ort, self.staende[i].platz) < 30.).then_some(i)
@@ -620,7 +622,9 @@ impl Welt {
     }
     fn standort(&self, k: usize) -> (Ort, Ort) {
         let b = self.bau(self.marktort()).unwrap();
-        if b.art == Marktplatz { (self.budenplaetze(b)[k], b.ort) } else {
+        if b.art == Marktplatz {
+            (self.budenplaetze(b)[k], b.ort)
+        } else {
             // Before the gate, on the side where nothing stands yet.
             let frei = [[5.5, 19.], [-5.5, 19.], [5.5, 15.], [-5.5, 15.], [5.5, 23.], [-5.5, 23.]].map(|p| b.welt(p)).into_iter().find(|&o| self.karte.gut(o));
             (frei.unwrap_or(b.welt([5.5, 19.])), b.welt([0., 17.]))
@@ -631,7 +635,8 @@ impl Welt {
         let (tor, burg) = (self.eingang(), self.bauten[0].ort);
         let l = crate::abstand(tor, burg).max(1.);
         let hinten = |r: f32| [tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r];
-        let leer = |o: &Ort| egal || !self.leute.iter().any(|m| m.fuhre == crate::leute::Fuhre::Ochse && m.zug.into_iter().flatten().chain([m.ort]).any(|z| crate::abstand(z, *o) < 8.));
+        let leer =
+            |o: &Ort| egal || !self.leute.iter().any(|m| m.fuhre == crate::leute::Fuhre::Ochse && m.zug.into_iter().flatten().chain([m.ort]).any(|z| crate::abstand(z, *o) < 8.));
         [8.5 * k as f32, 4. * k as f32].map(hinten).into_iter().filter(|&o| self.karte_frei(o)).chain([tor]).find(leer)
     }
     fn kommen(&mut self, gast: Gast, k: usize, ort: Ort) {
@@ -654,7 +659,21 @@ impl Welt {
             wagen[Kohl] += self.leihmenge();
         }
         let burg = self.bauten[0].ort;
-        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, ausgeruht: false, umsatz: 0, auftrag, gesehen: false });
+        self.haendler.push(Haendler {
+            id,
+            gast,
+            wagen,
+            taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32,
+            gehandelt: [0; WAREN],
+            platz,
+            blick,
+            da: false,
+            geschlafen: false,
+            ausgeruht: false,
+            umsatz: 0,
+            auftrag,
+            gesehen: false,
+        });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
@@ -908,7 +927,11 @@ impl Welt {
                     break;
                 }
                 let a = &mut self.haendler[i].auftrag[w as usize];
-                if *a > 0 { *a -= 1 } else { self.haendler[i].gehandelt[w as usize] -= 1 }
+                if *a > 0 {
+                    *a -= 1
+                } else {
+                    self.haendler[i].gehandelt[w as usize] -= 1
+                }
                 self.uebergib(i, w, 1, preis);
                 self.bestellt[w as usize] -= 1;
                 (n, taler) = (n + 1, taler + preis);

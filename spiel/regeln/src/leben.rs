@@ -127,13 +127,27 @@ impl Welt {
         let tag = self.tag();
         let je_jahr = 1 + self.einwohner() as u32 / JE_KIND;
         // New Year has news enough of its own.
-        if self.leben.wiege.is_some() || self.leben.geht.is_some() || tag % JAHR == 0 || tag + 1 < self.leben.letzte + (JAHR / je_jahr).max(2) || self.alarm() || self.feiert().is_some() {
+        if self.leben.wiege.is_some()
+            || self.leben.geht.is_some()
+            || tag % JAHR == 0
+            || tag + 1 < self.leben.letzte + (JAHR / je_jahr).max(2)
+            || self.alarm()
+            || self.feiert().is_some()
+        {
             return;
         }
         let kandidaten: Vec<_> = self
             .haushalte
             .iter()
-            .filter(|h| h.haus.is_some_and(|b| self.bau(b).is_some_and(|b| b.art == Wohnhaus && b.fertig() && !b.abriss)) && !h.koffer && h.kind.is_none() && h.trauer <= 0.1 && h.hunger <= 0. && h.kalt <= 0. && h.laune > 0.25)
+            .filter(|h| {
+                h.haus.is_some_and(|b| self.bau(b).is_some_and(|b| b.art == Wohnhaus && b.fertig() && !b.abriss))
+                    && !h.koffer
+                    && h.kind.is_none()
+                    && h.trauer <= 0.1
+                    && h.hunger <= 0.
+                    && h.kalt <= 0.
+                    && h.laune > 0.25
+            })
             .filter(|h| tag + 1 >= h.geburt + JAHR && self.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).count() < BETTEN)
             .filter_map(|h| {
                 let (er, sie) = self.paar(h.id)?;
@@ -179,7 +193,14 @@ impl Welt {
         if self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Wiege(_))))) {
             return;
         }
-        let plan = vec![Tun::Geh(hin), Tun::Schau(w.ort), Tun::Tu(Haltung::Heben, 1.4, Wirkung::Wiege(0.)), Tun::Geh(davor), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)), Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Festweg)];
+        let plan = vec![
+            Tun::Geh(hin),
+            Tun::Schau(w.ort),
+            Tun::Tu(Haltung::Heben, 1.4, Wirkung::Wiege(0.)),
+            Tun::Geh(davor),
+            Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)),
+            Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Festweg),
+        ];
         let _ = self.rufe(w.vater, plan.clone()) || self.rufe(w.mutter, plan);
     }
     pub(crate) fn wiege_steht(&mut self, m: &mut Mensch, stand: f32) {
@@ -220,14 +241,34 @@ impl Welt {
         let (platz, hin) = (self.vor_haus(h, 0.3, 1.9), self.vor_haus(h, 0.3, 6.));
         let (tuer, wort) = (self.vor_haus(h, 0.3, 0.), |x| Tun::Tu(x, 5., Wirkung::Nichts));
         // It hangs on her back: whoever wants to see it sees hers for a while.
-        let da = vec![Tun::Geh(platz), Tun::Schau(hin), wort(Haltung::Stehen), wort(Haltung::Lachen), Tun::Schau(tuer), wort(Haltung::Stehen), wort(Haltung::Stehen), Tun::Schau(hin), wort(Haltung::Reden), wort(Haltung::Stehen)];
+        let da = vec![
+            Tun::Geh(platz),
+            Tun::Schau(hin),
+            wort(Haltung::Stehen),
+            wort(Haltung::Lachen),
+            Tun::Schau(tuer),
+            wort(Haltung::Stehen),
+            wort(Haltung::Stehen),
+            Tun::Schau(hin),
+            wort(Haltung::Reden),
+            wort(Haltung::Stehen),
+        ];
         if !self.rufe(mutter, da) {
             return;
         }
         let gaffer: Vec<u32> = self.helfer(platz, &[mutter]).into_iter().filter(|&i| self.wer(i).is_some_and(|m| m.haushalt != h && abstand(m.ort, platz) < 60.)).take(2).collect();
         for (k, id) in gaffer.into_iter().enumerate() {
             let vor = self.vor_haus(h, 0.3 + [-0.7, 0.75][k], 3.);
-            self.rufe(id, vec![Tun::Geh(vor), Tun::Schau(platz), Tun::Tu(Haltung::Staunen, 5., Wirkung::Nichts), Tun::Tu([Haltung::Lachen, Haltung::Zeigen][k], 3.26, Wirkung::Nichts), Tun::Tu(Haltung::Winken, 2.5, Wirkung::Nichts)]);
+            self.rufe(
+                id,
+                vec![
+                    Tun::Geh(vor),
+                    Tun::Schau(platz),
+                    Tun::Tu(Haltung::Staunen, 5., Wirkung::Nichts),
+                    Tun::Tu([Haltung::Lachen, Haltung::Zeigen][k], 3.26, Wirkung::Nichts),
+                    Tun::Tu(Haltung::Winken, 2.5, Wirkung::Nichts),
+                ],
+            );
         }
     }
     /// A year in the cloth is enough.
@@ -255,11 +296,8 @@ impl Welt {
         let tag = self.tag();
         let da = |m: &Mensch| if m.da > 0 { m.da - 1 } else { self.haushalt(m.haushalt).map_or(tag, |h| h.seit) };
         let alle = self.dorf().filter(|m| m.wer == Wer::Kind && m.tot.is_none()).count();
-        let mut v: Vec<(u32, u32)> = self
-            .dorf()
-            .filter(|m| m.wer == Wer::Kind && m.tot.is_none() && !m.krank && !m.buendel && m.drin.is_some() && tag >= da(m) + KINDHEIT)
-            .map(|m| (da(m), m.id))
-            .collect();
+        let mut v: Vec<(u32, u32)> =
+            self.dorf().filter(|m| m.wer == Wer::Kind && m.tot.is_none() && !m.krank && !m.buendel && m.drin.is_some() && tag >= da(m) + KINDHEIT).map(|m| (da(m), m.id)).collect();
         v.sort();
         // Not a whole row of beds at once: children who follow each other through the years are part of a village.
         v.truncate((alle / 7).clamp(1, 6));
@@ -279,7 +317,8 @@ impl Welt {
     /// Out into the new day: those who are grown up since this morning, and those who have only just found their feet.
     fn vor_die_tuer(&mut self, kind: bool) {
         let heute = self.tag() + 1;
-        let wer: Vec<(u32, u32, String)> = self.dorf().filter(|m| (if kind { m.laeuft } else { m.gross }) == heute && m.tot.is_none()).map(|m| (m.id, m.haushalt, m.name.clone())).collect();
+        let wer: Vec<(u32, u32, String)> =
+            self.dorf().filter(|m| (if kind { m.laeuft } else { m.gross }) == heute && m.tot.is_none()).map(|m| (m.id, m.haushalt, m.name.clone())).collect();
         if let Some((_, h, name)) = wer.first().filter(|_| !kind) {
             let ort = self.vor_haus(*h, 0., 1.6);
             self.melde(Was::Erwachsen(name.clone(), wer.len() as u8 - 1), ort);
@@ -299,7 +338,16 @@ impl Welt {
             let zusehen: Vec<u32> = self.dorf().filter(|m| m.haushalt == h && m.id != id && m.tauglich() && m.gross != heute && !self.ist_wache(m)).map(|m| m.id).take(2).collect();
             for (k, z) in zusehen.into_iter().enumerate() {
                 let daneben = self.vor_haus(h, 0.2 + [1.15, -1.1][k], 1.7);
-                self.rufe(z, vec![Tun::Geh(daneben), Tun::Schau(platz), wort(Haltung::Staunen, 4.), wort(if kind { Haltung::Lachen } else { Haltung::Jubeln }, 3.), wort([Haltung::Reden, Haltung::Winken][k], 3.)]);
+                self.rufe(
+                    z,
+                    vec![
+                        Tun::Geh(daneben),
+                        Tun::Schau(platz),
+                        wort(Haltung::Staunen, 4.),
+                        wort(if kind { Haltung::Lachen } else { Haltung::Jubeln }, 3.),
+                        wort([Haltung::Reden, Haltung::Winken][k], 3.),
+                    ],
+                );
             }
         }
     }
@@ -324,7 +372,10 @@ impl Welt {
             .dorf()
             .filter(|m| m.id != 0 && m.alt() && m.tauglich() && m.hoch <= 0. && !m.buendel && !self.ist_wache(m) && !self.am_tor(m) && Self::rufbar(m))
             // Nobody is left alone with the children, and nobody who has just buried someone.
-            .filter(|m| gross(m.haushalt) >= if kinder(m.haushalt) { 2 } else { 1 } && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && h.kind.is_none() && !h.koffer && h.hunger <= 0.))
+            .filter(|m| {
+                gross(m.haushalt) >= if kinder(m.haushalt) { 2 } else { 1 }
+                    && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && h.kind.is_none() && !h.koffer && h.hunger <= 0.)
+            })
             .map(|m| (m.id, m.name.clone(), m.ort))
             .collect();
         self.leben.jahr = jahr;
@@ -336,7 +387,17 @@ impl Welt {
         self.leben.geht = Some((id, tag + ABSCHIED));
         // Once more across the village, then home.
         let (platz, hin) = self.vor_der_burg(1.2);
-        self.rufe(id, vec![Tun::Geh(platz), Tun::Schau(self.bauten[0].ort), Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts), Tun::Schau(hin), Tun::Tu(Haltung::Winken, 3., Wirkung::Nichts), Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts)]);
+        self.rufe(
+            id,
+            vec![
+                Tun::Geh(platz),
+                Tun::Schau(self.bauten[0].ort),
+                Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts),
+                Tun::Schau(hin),
+                Tun::Tu(Haltung::Winken, 3., Wirkung::Nichts),
+                Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts),
+            ],
+        );
         self.melde(Was::Muede(name), ort);
     }
     /// Asleep, in their own bed.

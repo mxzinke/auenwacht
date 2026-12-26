@@ -90,7 +90,10 @@ impl Welt {
                 v.push(s);
             }
         };
-        wenn((19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize], Sache::Lagerfeuer);
+        wenn(
+            (19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize],
+            Sache::Lagerfeuer,
+        );
         wenn((abends..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
         // The afternoon before a dealer comes, when nothing else happens.
         wenn(still && (13. ..18.5).contains(&h) && !self.zettel().is_empty(), Sache::Einkauf);
@@ -204,7 +207,15 @@ impl Welt {
         self.wer(v.mensch).is_some_and(|m| {
             // Some doors are blocked: then as close as the way goes.
             let steht = m.pfad.is_empty() && m.haltung != Haltung::Gehen;
-            m.drin.is_none() && abstand(m.ort, self.treffpunkt(v, m)) < if fern { 40. } else if steht { 6. } else { 2.6 }
+            m.drin.is_none()
+                && abstand(m.ort, self.treffpunkt(v, m))
+                    < if fern {
+                        40.
+                    } else if steht {
+                        6.
+                    } else {
+                        2.6
+                    }
         })
     }
     /// Where the one who tells it waits for an answer.
@@ -260,7 +271,8 @@ impl Welt {
                     self.verschlafen.push((id, morgen));
                 }
                 // The one who tells it goes on; somebody who listens fetches the log.
-                let da: Vec<u32> = gaeste.into_iter().filter(|&id| self.wer(id).is_some_and(|m| m.tauglich() && Self::rufbar(m) && m.drin.is_none() && abstand(m.ort, v.ort) < 6.)).collect();
+                let da: Vec<u32> =
+                    gaeste.into_iter().filter(|&id| self.wer(id).is_some_and(|m| m.tauglich() && Self::rufbar(m) && m.drin.is_none() && abstand(m.ort, v.ort) < 6.)).collect();
                 if let Some((id, (s, von, _))) = da.last().copied().zip(self.quelle(v.ort, Brennholz, 1, None)) {
                     let mut p = VecDeque::new();
                     self.hole(&mut p, s, von, Brennholz, 1);
@@ -294,7 +306,10 @@ impl Welt {
                 // Into the empty corner of the drawing.
                 let bild = [Zutat::Planbaum, Zutat::Planfisch, Zutat::Planhaus][k as usize % 3];
                 let malt = if v.fassung == MALT { vec![Tun::Tu(Haltung::Jaeten, 3.5, Wirkung::Requisit(v.id, 0, Akt::Wird(bild)))] } else { vec![] };
-                self.rufe(v.mensch, [malt, vec![tu(Haltung::Rufen, 1.6), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Alle(Haltung::Zeigen, 3.26)), tu(Haltung::Verbeugen, 2.4)]].concat());
+                self.rufe(
+                    v.mensch,
+                    [malt, vec![tu(Haltung::Rufen, 1.6), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Alle(Haltung::Zeigen, 3.26)), tu(Haltung::Verbeugen, 2.4)]].concat(),
+                );
             }
             (Sache::Einkauf, _) => {
                 let was = self.zettel().get(k as usize).copied().filter(|_| k < 2);
@@ -328,7 +343,11 @@ impl Welt {
                 let Some(ort) = self.wer(v.mensch).map(|m| m.ort) else { return };
                 use crate::klein::{S, Wo::Ihm};
                 let wer = self.helfer(ort, &[v.mensch]).first().copied();
-                let steps: &[S] = if k == 2 { &[S::Eimer, S::Geh(Ihm), S::Guss, S::Aus, S::Tu(Haltung::Lachen, 1.84)] } else { &[S::Geh(Ihm), S::Tu(Haltung::Zeigen, 1.4), S::Aus, S::Tu(Haltung::Lachen, 1.84)] };
+                let steps: &[S] = if k == 2 {
+                    &[S::Eimer, S::Geh(Ihm), S::Guss, S::Aus, S::Tu(Haltung::Lachen, 1.84)]
+                } else {
+                    &[S::Geh(Ihm), S::Tu(Haltung::Zeigen, 1.4), S::Aus, S::Tu(Haltung::Lachen, 1.84)]
+                };
                 self.rufe(v.mensch, vec![tu(Haltung::Singen, 60.)]);
                 if let Some(id) = wer {
                     let (plan, _) = self.schritte(id, Some(v.mensch), ort, steps, v.id);
@@ -349,7 +368,11 @@ impl Welt {
                     1 => Wirkung::Requisit(v.id, 0, Akt::Kommt),
                     _ => Wirkung::Nichts,
                 };
-                let plan = vec![Tun::Geh(v.ort), Tun::Tu(Haltung::Suchen, 6., gast), Tun::Tu(if v.zahl == 0 { Haltung::Aufschrecken } else { Haltung::Staunen }, if v.zahl == 1 { 6. } else { 1.8 }, Wirkung::Tat(v.id))];
+                let plan = vec![
+                    Tun::Geh(v.ort),
+                    Tun::Tu(Haltung::Suchen, 6., gast),
+                    Tun::Tu(if v.zahl == 0 { Haltung::Aufschrecken } else { Haltung::Staunen }, if v.zahl == 1 { 6. } else { 1.8 }, Wirkung::Tat(v.id)),
+                ];
                 if let Some(id) = wer.into_iter().find(|&id| self.rufe(id, plan.clone())) {
                     self.verschlafen.push((id, morgen));
                 }
@@ -365,7 +388,9 @@ impl Welt {
                         self.bauten[i].lager[w] -= weg;
                         self.verbrauche(w, weg);
                         // And nobody but the player sees him go, with a loaf in his mouth.
-                        if weg > 0 && let Some(m) = self.wer(v.mensch).cloned() {
+                        if weg > 0
+                            && let Some(m) = self.wer(v.mensch).cloned()
+                        {
                             self.requisit_tut(&m, v.id, 0, Akt::Geht);
                             self.requisit_tut(&m, v.id, 1, Akt::Auf(0));
                         }
@@ -383,7 +408,10 @@ impl Welt {
                 let (a, z): (Vec<_>, Vec<_>) = match k {
                     0 => (vec![Tu(Haltung::Stehen, 6.), Tu(Haltung::Jubeln, 2.4)], [&fang[..], &[Bring(Tuer, 0), Aus, Geh(Tuer), Tu(Haltung::Weinen, 4.)]].concat()),
                     1 => (vec![Tu(Haltung::Weinen, 5.), Aus, Geh(Tuer)], vec![Tu(Haltung::Verbeugen, 2.4), Tu(Haltung::Lachen, 1.84)]),
-                    _ => (vec![Tu(Haltung::Jubeln, 2.4), Tu(Haltung::Winken, 2.45)], [&fang[..], &[Geh(Burg), Tu(Haltung::Ablegen, 1.2), D(0, Akt::Leg), Aus, Tu(Haltung::Winken, 2.45)]].concat()),
+                    _ => (
+                        vec![Tu(Haltung::Jubeln, 2.4), Tu(Haltung::Winken, 2.45)],
+                        [&fang[..], &[Geh(Burg), Tu(Haltung::Ablegen, 1.2), D(0, Akt::Leg), Aus, Tu(Haltung::Winken, 2.45)]].concat(),
+                    ),
                 };
                 self.beide(v.mensch, v.zweiter, &a, &z, v.id);
             }
@@ -417,11 +445,19 @@ impl Welt {
             self.danke(h, sie);
         }
         self.ausgang(v.was, v.name.clone(), wie, ort);
-        self.rufe(v.mensch, match wie {
-            2 => vec![tu(Haltung::Aufschrecken, 1.2), tu(Haltung::Frieren, 6.)],
-            1 if v.fassung == SCHUH => vec![Tun::Tu(Haltung::Singen, 1.5, Wirkung::Requisit(v.id, 0, Akt::Trifft)), tu(Haltung::Singen, 0.8), tu(Haltung::Aufschrecken, 1.2), tu(Haltung::Staunen, 2.5)],
-            _ => vec![],
-        });
+        self.rufe(
+            v.mensch,
+            match wie {
+                2 => vec![tu(Haltung::Aufschrecken, 1.2), tu(Haltung::Frieren, 6.)],
+                1 if v.fassung == SCHUH => vec![
+                    Tun::Tu(Haltung::Singen, 1.5, Wirkung::Requisit(v.id, 0, Akt::Trifft)),
+                    tu(Haltung::Singen, 0.8),
+                    tu(Haltung::Aufschrecken, 1.2),
+                    tu(Haltung::Staunen, 2.5),
+                ],
+                _ => vec![],
+            },
+        );
     }
     /// `m` has just done the last bit and is taken out of the village for that moment.
     pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall, m: Option<&Mensch>) {
@@ -464,7 +500,11 @@ impl Welt {
                 }
                 p.push_back(Tun::Schau(v.ort));
                 let singt = v.fassung == SINGT && v.stand == Stand::Laeuft;
-                p.push_back(if singt { tu(Haltung::Singen, 14.) } else { [tu(Haltung::Reden, 7.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Staunen, 2.5), tu(Haltung::Reden, 5.)][self.zufall.unter(4)].clone() });
+                p.push_back(if singt {
+                    tu(Haltung::Singen, 14.)
+                } else {
+                    [tu(Haltung::Reden, 7.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Staunen, 2.5), tu(Haltung::Reden, 5.)][self.zufall.unter(4)].clone()
+                });
             }
             Sache::Fruehauf if v.stand == Stand::Laeuft => {
                 if !self.fruehschicht(m, p) {
@@ -496,7 +536,9 @@ impl Welt {
                     Sache::Morgenplan if v.fassung == MALT => [Haltung::Jaeten, Haltung::Zeigen, Haltung::Suchen],
                     _ => [Haltung::Stehen, Haltung::Winken, Haltung::Stehen],
                 }[self.zufall.unter(3)];
-                if h == Haltung::Klopfen && let Some(b) = self.wer(v.zweiter.unwrap_or(0)).and_then(|x| self.bau(self.heim(x.haushalt))) {
+                if h == Haltung::Klopfen
+                    && let Some(b) = self.wer(v.zweiter.unwrap_or(0)).and_then(|x| self.bau(self.heim(x.haushalt)))
+                {
                     let [vor, blatt] = b.klopfplatz();
                     *p = [Tun::Geh(vor), Tun::Schau(blatt)].into();
                 }
@@ -526,7 +568,14 @@ impl Welt {
         if !(19.2..21.).contains(&h) || !self.ist_markttag(self.tag() + 1) || !m.tagwerk.abend || self.alarm() {
             return false;
         }
-        let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Schmiede && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis).cloned() else { return false };
+        let Some(b) = m
+            .arbeit
+            .and_then(|a| self.bau(a))
+            .filter(|b| b.art == Schmiede && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis)
+            .cloned()
+        else {
+            return false;
+        };
         if self.leute.iter().any(|x| x.arbeit == Some(b.id) && x.id < m.id && !x.krank && x.wund == 0) {
             return false;
         }

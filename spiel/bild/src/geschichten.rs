@@ -554,7 +554,11 @@ pub fn ausgang(was: Sache, fassung: u8, namen: &str, wie: i32) -> Option<String>
         let t = setze(t, namen, zahl);
         match mal {
             0 => t,
-            _ => format!("{t}{} {}", if t.ends_with(['.', '!', '?', '“']) { "" } else { "." }, NUMMER.get(mal - 1).map_or("Ich zähl nicht mehr mit.".into(), |n| format!("Das war Nummer {n}."))),
+            _ => format!(
+                "{t}{} {}",
+                if t.ends_with(['.', '!', '?', '“']) { "" } else { "." },
+                NUMMER.get(mal - 1).map_or("Ich zähl nicht mehr mit.".into(), |n| format!("Das war Nummer {n}."))
+            ),
         }
     })
 }

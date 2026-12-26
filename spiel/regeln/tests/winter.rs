@@ -29,7 +29,14 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
 }
 #[test]
 fn wer_auf_die_warnung_hoert_friert_nicht() {
-    let laeufe: Vec<_> = std::thread::scope(|s| (0..3).map(|k| [(0, false), (1, true)].map(|(n, folgt)| s.spawn(move || winter(k, n, folgt)))).collect::<Vec<_>>().into_iter().map(|h| h.map(|x| x.join().unwrap())).collect());
+    let laeufe: Vec<_> = std::thread::scope(|s| {
+        (0..3)
+            .map(|k| [(0, false), (1, true)].map(|(n, folgt)| s.spawn(move || winter(k, n, folgt))))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|h| h.map(|x| x.join().unwrap()))
+            .collect()
+    });
     println!("{laeufe:?}");
     for (saat, [taub, hoert]) in laeufe.iter().enumerate() {
         // Before the first snow, with days left to split wood.
@@ -58,7 +65,11 @@ fn der_ofen_kommt_vor_der_mauer() {
     holz(&mut w, 2);
     let p = w.ring_vorschlag().unwrap();
     w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
-    let bis = |w: &mut Welt, h: f32| while w.stunde() < h { w.schritt() };
+    let bis = |w: &mut Welt, h: f32| {
+        while w.stunde() < h {
+            w.schritt()
+        }
+    };
     let start = w.stunde();
     bis(&mut w, start + 4.);
     assert_eq!(w.bestand(Ware::Stamm), 2, "die letzten Stämme stecken in der Palisade");
@@ -71,7 +82,9 @@ fn der_ofen_kommt_vor_der_mauer() {
     holz(&mut w, 40);
     let fertig = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Mauer && b.fertig()).count();
     let vorher = fertig(&w);
-    while w.tag() < 1 { w.schritt() }
+    while w.tag() < 1 {
+        w.schritt()
+    }
     bis(&mut w, 12.);
     assert!(fertig(&w) > vorher + 3, "mit vollem Lager wächst sie nicht");
     w.bilanz().unwrap();
@@ -136,7 +149,14 @@ fn ohne_baum_zaehlt_keine_axt() {
     assert!(w.vorsorge().is_none(), "{:?}: vier Äxte und ein Wald reichen, es fehlen {}", w.vorsorge(), w.holz_fehlt());
     let reviere = huetten.map(|h| w.bau(h).unwrap().revier);
     w.land.baeume.retain(|b| reviere.iter().all(|r| abstand(b.ort, *r) > 45.));
-    assert!(w.vorsorge() == Some(not::Vorsorge::Wald(huetten[0])), "{:?}, es fehlen {}, Lage {:?}, Wald {:?}", w.vorsorge(), w.holz_fehlt(), w.lage(huetten[0]), w.anderer_wald(huetten[0]));
+    assert!(
+        w.vorsorge() == Some(not::Vorsorge::Wald(huetten[0])),
+        "{:?}, es fehlen {}, Lage {:?}, Wald {:?}",
+        w.vorsorge(),
+        w.holz_fehlt(),
+        w.lage(huetten[0]),
+        w.anderer_wald(huetten[0])
+    );
     let hin = w.anderer_wald(huetten[0]).unwrap();
     w.befehl(Befehl::Revier(huetten[0], hin)).unwrap();
     assert!(w.land.baeume.iter().any(|b| b.reif() && abstand(b.ort, hin) < bauen::REVIER));
@@ -155,7 +175,14 @@ fn aus_dem_fernen_wald_tragen_die_anderen() {
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     let id = w.stelle_hin(Art::Holzfaeller, platz, 0.);
     let wald = |o: Ort| w.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 9.).count();
-    let fern = w.land.baeume.iter().map(|b| b.ort).filter(|&o| (52. ..64.).contains(&w.bauten.iter().map(|b| abstand(o, b.ort)).fold(f32::MAX, f32::min))).max_by_key(|&o| wald(o)).unwrap();
+    let fern = w
+        .land
+        .baeume
+        .iter()
+        .map(|b| b.ort)
+        .filter(|&o| (52. ..64.).contains(&w.bauten.iter().map(|b| abstand(o, b.ort)).fold(f32::MAX, f32::min)))
+        .max_by_key(|&o| wald(o))
+        .unwrap();
     w.bau_mut(id).unwrap().revier = fern;
     while w.tag() < 2 {
         w.schritt();

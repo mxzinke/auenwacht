@@ -1,11 +1,11 @@
 //! What the reference book asks. Nothing here moves the village; it reads the numbers the rules themselves work with.
 use crate::bauen::{Rezept, WAFFENREZEPT, Weise};
+pub use crate::fuhre::STAPEL;
 use crate::leute::{ANGELN, BRECHEN, SCHUERFEN, SPALTEN};
 use crate::markt::Gast;
 use crate::werk::KORBVOLL;
 use crate::wunsch::{REIHE, Rang};
 use crate::{Art, Art::*, Ware, Ware::*};
-pub use crate::fuhre::STAPEL;
 
 impl Gast {
     pub const ALLE: [Gast; 4] = [Gast::Kraemer, Gast::Salzfuhrmann, Gast::Tuchhaendlerin, Gast::Kornhaendler];

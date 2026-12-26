@@ -67,7 +67,8 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
     let mut w = dorf(15);
     if !w.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig()) {
         // Some villages get theirs a few days later.
-        let ort = (0..400).map(|k| (k as f32 * 2.4, 12. + 0.1 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Karrenschuppen, p, 0.).is_ok()).unwrap();
+        let ort =
+            (0..400).map(|k| (k as f32 * 2.4, 12. + 0.1 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Karrenschuppen, p, 0.).is_ok()).unwrap();
         w.stelle_hin(Art::Karrenschuppen, ort, 0.);
     }
     // Off to a far building site at eight, a cart is not back before two: the shed opens with the market.
@@ -182,7 +183,11 @@ fn ein_dorf_lebt_vom_handel() {
         }
         w.bilanz().unwrap();
         let kunde = w.kundschaft.iter().any(|k| *k >= 60.);
-        (hunger <= 150 && w.rang >= wunsch::Rang::Marktflecken && kunde, w.rang >= wunsch::Rang::Stadt, format!("Tal {saat}: {hunger} Hungerstunden, {:?} mit {} Leuten, Kundschaft {:?}", w.rang, w.einwohner(), w.kundschaft))
+        (
+            hunger <= 150 && w.rang >= wunsch::Rang::Marktflecken && kunde,
+            w.rang >= wunsch::Rang::Stadt,
+            format!("Tal {saat}: {hunger} Hungerstunden, {:?} mit {} Leuten, Kundschaft {:?}", w.rang, w.einwohner(), w.kundschaft),
+        )
     };
     let alle: Vec<(bool, bool, String)> = std::thread::scope(|s| [4, 5, 6, 7, 8, 9].map(|i| s.spawn(move || lebt(i))).map(|t| t.join().unwrap()).into());
     assert!(alle.iter().filter(|a| a.0).count() >= 4 && alle.iter().filter(|a| a.0 && a.1).count() >= 2, "{alle:#?}");

@@ -24,7 +24,16 @@ fn main() {
             let s = am.to_string() + &format!("{:?} {:?} {:?} {:?}", m.haltung, m.traegt, m.fuhre, m.rolle);
             if a[6..].iter().any(|x| s.contains(x.as_str())) {
                 let bei = m.drin.and_then(|d| w.bau(d)).map(|b| format!("{:?}", b.art)).unwrap_or_default();
-                v.push(format!("{:?}{}{}@{:.0},{:.0}/{:.1}{}", m.haltung, m.traegt.map_or(String::new(), |x| format!("+{x:?}")), if m.fuhre != leute::Fuhre::Hand { format!("+{:?}", m.fuhre) } else { String::new() }, m.ort[0], m.ort[1], m.blick, if bei.is_empty() { bei } else { format!(" in {bei}") }));
+                v.push(format!(
+                    "{:?}{}{}@{:.0},{:.0}/{:.1}{}",
+                    m.haltung,
+                    m.traegt.map_or(String::new(), |x| format!("+{x:?}")),
+                    if m.fuhre != leute::Fuhre::Hand { format!("+{:?}", m.fuhre) } else { String::new() },
+                    m.ort[0],
+                    m.ort[1],
+                    m.blick,
+                    if bei.is_empty() { bei } else { format!(" in {bei}") }
+                ));
             }
         }
         println!("{t:.0}s {:.1}h: {}", w.stunde(), v.join(" | "));

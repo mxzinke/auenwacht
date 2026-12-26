@@ -149,9 +149,31 @@ fn der_vorschlag_laesst_das_strassenende_draussen() {
 #[test]
 fn ein_ring_um_das_strassenende_schliesst_sich() {
     let ring = [
-        [-3.5, 62.7], [19.3, 57.4], [39.9, 58.9], [56.1, 31.4], [64.7, 15.2], [68.5, -3.1], [66.1, -22.5], [63.7, -41.9], [57.4, -54.2],
-        [45.7, -61.7], [26.5, -62.9], [7.2, -64.1], [-24.2, -59.8], [-39.4, -49.3], [-54.7, -38.9], [-67., -26.2], [-73.6, -15.4],
-        [-74.8, 3.2], [-66.5, 19.2], [-58.1, 35.2], [-52.7, 53.9], [-46.1, 76.7], [-42.4, 80.3], [-34.4, 81.6], [-28.3, 77.9],
+        [-3.5, 62.7],
+        [19.3, 57.4],
+        [39.9, 58.9],
+        [56.1, 31.4],
+        [64.7, 15.2],
+        [68.5, -3.1],
+        [66.1, -22.5],
+        [63.7, -41.9],
+        [57.4, -54.2],
+        [45.7, -61.7],
+        [26.5, -62.9],
+        [7.2, -64.1],
+        [-24.2, -59.8],
+        [-39.4, -49.3],
+        [-54.7, -38.9],
+        [-67., -26.2],
+        [-73.6, -15.4],
+        [-74.8, 3.2],
+        [-66.5, 19.2],
+        [-58.1, 35.2],
+        [-52.7, 53.9],
+        [-46.1, 76.7],
+        [-42.4, 80.3],
+        [-34.4, 81.6],
+        [-28.3, 77.9],
     ];
     let mut alt = feld_an_der_strasse();
     let strasse = alt.eingang();
@@ -219,7 +241,13 @@ fn der_holzfaeller_bekommt_eine_tuer() {
         // A hut right behind the wall, as far from the gates as it goes.
         let tore: Vec<Ort> = w.bauten.iter().filter(|b| b.art == Art::Tor).map(|b| b.ort).collect();
         let weit = |p: Ort| tore.iter().map(|t| abstand(*t, p)).fold(f32::MAX, f32::min);
-        let wo = w.bauten.iter().filter(|b| b.art == Art::Mauer).map(|b| b.welt([0., -7.])).filter(|p| w.drinnen(*p) && w.bauten.iter().all(|b| !b.drin(*p, 4.))).max_by(|a, b| weit(*a).total_cmp(&weit(*b)));
+        let wo = w
+            .bauten
+            .iter()
+            .filter(|b| b.art == Art::Mauer)
+            .map(|b| b.welt([0., -7.]))
+            .filter(|p| w.drinnen(*p) && w.bauten.iter().all(|b| !b.drin(*p, 4.)))
+            .max_by(|a, b| weit(*a).total_cmp(&weit(*b)));
         let Some(p) = wo else { continue };
         w.stelle_hin(Art::Holzfaeller, p, 0.);
         schritte(&mut w, TAG * 1.2);
@@ -515,7 +543,10 @@ fn belagerung(saat: u64, stufe: u8, wachen: usize) -> (f32, Option<f32>, usize) 
             erster = Some(w.zeit);
         }
         if w.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|x| x.bruch)) {
-            let da = w.dorf().filter(|m| w.ist_wache(m) && (m.hoch >= 1. || m.gegner.is_some() || w.banden[0].tor.and_then(|t| w.bau(t)).is_some_and(|t| abstand(t.ort, m.ort) < 9.))).count();
+            let da = w
+                .dorf()
+                .filter(|m| w.ist_wache(m) && (m.hoch >= 1. || m.gegner.is_some() || w.banden[0].tor.and_then(|t| w.bau(t)).is_some_and(|t| abstand(t.ort, m.ort) < 9.)))
+                .count();
             return ((erster.unwrap() - start) as f32, Some((w.zeit - erster.unwrap()) as f32), da);
         }
     }
@@ -629,7 +660,11 @@ fn das_dach_kommt_vor_dem_pfahl() {
     w.stelle_hin(Art::Saege, [18., 12.], 0.);
     let p = w.ring_vorschlag().unwrap();
     w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
-    let (ort, dreh) = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(|(a, l)| ([l * a.sin(), l * a.cos() - 6.], a)).find(|h| w.pruefe(Art::Handwerkerhaus, h.0, h.1).is_ok()).unwrap();
+    let (ort, dreh) = (0..3000)
+        .map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4))
+        .map(|(a, l)| ([l * a.sin(), l * a.cos() - 6.], a))
+        .find(|h| w.pruefe(Art::Handwerkerhaus, h.0, h.1).is_ok())
+        .unwrap();
     w.befehl(Befehl::Bau { art: Art::Handwerkerhaus, ort, dreh }).unwrap();
     let haus = w.bauten.last().unwrap().id;
     // Enough for the ovens, and just what the house and its boards need.
@@ -654,7 +689,22 @@ fn der_ring_laesst_platz_fuer_den_steinbruch() {
     let mut w = Welt::neu(33);
     w.wehr_frei = true;
     (w.offen, w.rang) = (wunsch::REIHE.len() - 1, wunsch::Rang::Dorf);
-    let haeuser: [(Art, Ort); 14] = [(Forsthuette, [22., -7.]), (Uferhaus, [11., 27.]), (Wohnhaus, [10., 15.]), (Wohnhaus, [28., 20.]), (Wohnhaus, [-26., -16.]), (Wohnhaus, [-28., 3.]), (Wohnhaus, [-19., 17.]), (Wohnhaus, [-4., 27.]), (Wohnhaus, [33., 5.]), (Bauernhof, [29., -26.]), (Acker, [45., -34.]), (Acker, [52., -23.]), (Acker, [37., -14.]), (Berghuette, [34., -55.])];
+    let haeuser: [(Art, Ort); 14] = [
+        (Forsthuette, [22., -7.]),
+        (Uferhaus, [11., 27.]),
+        (Wohnhaus, [10., 15.]),
+        (Wohnhaus, [28., 20.]),
+        (Wohnhaus, [-26., -16.]),
+        (Wohnhaus, [-28., 3.]),
+        (Wohnhaus, [-19., 17.]),
+        (Wohnhaus, [-4., 27.]),
+        (Wohnhaus, [33., 5.]),
+        (Bauernhof, [29., -26.]),
+        (Acker, [45., -34.]),
+        (Acker, [52., -23.]),
+        (Acker, [37., -14.]),
+        (Berghuette, [34., -55.]),
+    ];
     for (a, o) in haeuser {
         w.stelle_hin(a, o, (-o[0]).atan2(-6. - o[1]));
     }
@@ -712,8 +762,11 @@ fn wer_dem_hof_die_felder_nimmt_erfaehrt_es() {
         w.wehr_frei = true;
         w.schritt();
         w.offen = wunsch::REIHE.iter().position(|a| *a == Art::Acker).unwrap();
-        let orte = |um: Ort, von: f32, n: usize| (0..n).map(move |k| (von + (k as f32).sqrt() * 1.2, k as f32 * 2.399)).map(move |(r, a)| ([um[0] + r * a.sin(), um[1] + r * a.cos()], a));
-        let Some((o, d)) = orte([0., 0.], 16., 900).find(|&(o, d)| w.pruefe(Art::Bauernhof, o, d).is_ok() && w.traegt_alle(Art::Bauernhof, o, d, &[Art::Acker; 2])) else { continue };
+        let orte =
+            |um: Ort, von: f32, n: usize| (0..n).map(move |k| (von + (k as f32).sqrt() * 1.2, k as f32 * 2.399)).map(move |(r, a)| ([um[0] + r * a.sin(), um[1] + r * a.cos()], a));
+        let Some((o, d)) = orte([0., 0.], 16., 900).find(|&(o, d)| w.pruefe(Art::Bauernhof, o, d).is_ok() && w.traegt_alle(Art::Bauernhof, o, d, &[Art::Acker; 2])) else {
+            continue;
+        };
         let hof = w.stelle_hin(Art::Bauernhof, o, d);
         let platz = |w: &Welt| w.anbauplaetze(Art::Acker).len().min(2);
         // Houses crowd in until there is hardly room for one field more.

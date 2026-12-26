@@ -102,7 +102,11 @@ impl Spiel {
     /// Before every picture: is the last batch done, is there a new one?
     pub(crate) fn live_weiter(&mut self) {
         let Some(mut l) = self.live.take() else { return };
-        let offen = l.foto.is_some() || l.suche.is_some() || self.beobachter.is_some() || self.fahrt.is_some() || self.spur.as_ref().is_some_and(|s| !s.zeilen.is_empty() || !s.ereignisse.is_empty() || s.warte > 1);
+        let offen = l.foto.is_some()
+            || l.suche.is_some()
+            || self.beobachter.is_some()
+            || self.fahrt.is_some()
+            || self.spur.as_ref().is_some_and(|s| !s.zeilen.is_empty() || !s.ereignisse.is_empty() || s.warte > 1);
         if offen {
             self.live = Some(l);
             return;
@@ -199,7 +203,11 @@ impl Spiel {
                     let mut tief: Vec<[f32; 2]> = vec![];
                     let mut orte: Vec<_> = (-30..=30).flat_map(|i| (-30..=30).map(move |j| [i as f32 * 4., j as f32 * 4.])).filter(|&p| self.welt.land.y(p) < -0.8).collect();
                     orte.sort_by(|a, b| self.welt.land.y(*a).total_cmp(&self.welt.land.y(*b)));
-                    orte.into_iter().for_each(|p| if tief.iter().all(|&q| regeln::abstand(p, q) > 24.) { tief.push(p) });
+                    orte.into_iter().for_each(|p| {
+                        if tief.iter().all(|&q| regeln::abstand(p, q) > 24.) {
+                            tief.push(p)
+                        }
+                    });
                     godot_print!("SPUR Wasser {tief:.0?}");
                     let ende = |l: &Vec<[f32; 4]>| l.last().map(|q| [q[0], q[1]]);
                     godot_print!("SPUR Mündungen {:.0?}", self.welt.land.laeufe.iter().filter_map(ende).collect::<Vec<_>>());
@@ -244,7 +252,14 @@ impl Spiel {
                     "neu" => vec![Was::Neu(Art::Schmiede)],
                     "rang" => vec![Was::Rang(regeln::wunsch::Rang::Hofdorf)],
                     "korn" => vec![Was::Ernte(Ware::Korn, 8)],
-                    _ => vec![Was::Fertig(Art::Saege), Was::Verkauf(Ware::Bretter, 2, 6), Was::Verkauf(Ware::Bretter, 2, 6), Was::Ernte(Ware::Kohl, 12), Was::Fertig(Art::Wohnhaus), Was::Fertig(Art::Wohnhaus)],
+                    _ => vec![
+                        Was::Fertig(Art::Saege),
+                        Was::Verkauf(Ware::Bretter, 2, 6),
+                        Was::Verkauf(Ware::Bretter, 2, 6),
+                        Was::Ernte(Ware::Kohl, 12),
+                        Was::Fertig(Art::Wohnhaus),
+                        Was::Fertig(Art::Wohnhaus),
+                    ],
                 };
                 was.into_iter().for_each(|w| self.welt.melde(w, o));
             }
@@ -256,7 +271,13 @@ impl Spiel {
             }
             "sicht" => {
                 if let Some(t) = &mut self.teile {
-                    t.kamera.soll = kamera::Blick { x: zahl(1), z: zahl(2), dreh: zahl(3).to_radians(), weit: zahl(4), neig: Some(zahl(5)).map_or(0.75, |n| if n > 1.6 { n.to_radians() } else { n }) };
+                    t.kamera.soll = kamera::Blick {
+                        x: zahl(1),
+                        z: zahl(2),
+                        dreh: zahl(3).to_radians(),
+                        weit: zahl(4),
+                        neig: Some(zahl(5)).map_or(0.75, |n| if n > 1.6 { n.to_radians() } else { n }),
+                    };
                 }
                 self.live_kamera();
             }
@@ -281,7 +302,14 @@ impl Spiel {
             }
             "suche" => {
                 if let Some(l) = &mut self.live {
-                    l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), alle: z.get(2).is_some_and(|w| w == "alle"), zeit: self.welt.zeit, sekunde: 0. });
+                    l.suche = Some(Suche {
+                        regeln: Default::default(),
+                        bild: Default::default(),
+                        noch: zahl(1).max(1.),
+                        alle: z.get(2).is_some_and(|w| w == "alle"),
+                        zeit: self.welt.zeit,
+                        sekunde: 0.,
+                    });
                 }
             }
             "wann" => {
@@ -290,7 +318,9 @@ impl Spiel {
                 for k in 0..(zahl(1) / SCHRITT) as usize {
                     w.schritt();
                     for m in w.leute.iter().filter(|m| m.drin.is_none() && m.seit < SCHRITT * 0.5) {
-                        let e = da.entry(format!("{:?}", m.haltung)).or_insert_with(|| (k as f32 * SCHRITT, 0, format!("{} {} {:.0?} {:?} {:?}", m.id, m.name, m.ort, m.traegt, m.plan.front())));
+                        let e = da
+                            .entry(format!("{:?}", m.haltung))
+                            .or_insert_with(|| (k as f32 * SCHRITT, 0, format!("{} {} {:.0?} {:?} {:?}", m.id, m.name, m.ort, m.traegt, m.plan.front())));
                         e.1 += 1;
                     }
                 }
@@ -307,7 +337,14 @@ impl Spiel {
                 let da = self.welt.alles();
                 godot_print!("SPUR {} | Bilanz {:?}", Ware::ALLE.iter().map(|w| format!("{} {}", w.name(), da[*w as usize])).collect::<Vec<_>>().join(", "), self.welt.bilanz());
             }
-            "zeit" => godot_print!("SPUR Tag {} {:.2} Uhr, Jahreszeit {:.2}, {} Leute, {} Bauten", self.welt.tag(), self.welt.stunde(), self.welt.jahresgang(), self.welt.dorf().count(), self.welt.bauten.len()),
+            "zeit" => godot_print!(
+                "SPUR Tag {} {:.2} Uhr, Jahreszeit {:.2}, {} Leute, {} Bauten",
+                self.welt.tag(),
+                self.welt.stunde(),
+                self.welt.jahresgang(),
+                self.welt.dorf().count(),
+                self.welt.bauten.len()
+            ),
             // The same picture in a window of another shape, or in larger letters.
             "fenster" => {
                 if let Some(mut f) = self.base().get_window() {

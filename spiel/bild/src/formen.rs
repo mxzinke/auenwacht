@@ -18,7 +18,8 @@ pub fn bestelle_eins(pfad: &str) {
     lader("load_threaded_request", pfad);
 }
 /// The pictures of the ground, the houses and the sheets. In this order they are needed.
-const BILDERORDNER: [&str; 11] = ["natur", "stoffe", "tafel/rahmen", "tafel/knopf", "tafel/ware", "tafel/bau", "tafel/grund", "tafel/lage", "tafel/gesicht", "tafel/rang", "tafel/zeit"];
+const BILDERORDNER: [&str; 11] =
+    ["natur", "stoffe", "tafel/rahmen", "tafel/knopf", "tafel/ware", "tafel/bau", "tafel/grund", "tafel/lage", "tafel/gesicht", "tafel/rang", "tafel/zeit"];
 pub fn bestelle() {
     let bestelle = |p: &str| lader("load_threaded_request", p);
     for n in SZENEN {
@@ -115,7 +116,9 @@ impl Mischer {
         self.zettel = (0..n)
             .map(|_| {
                 let (mut gang, wer) = (Expression::new_gd(), StreamPeerBuffer::new_gd());
-                gang.parse_ex("[wer.put_64(os.get_thread_caller_id()), last.sha256_text()]").input_names(&PackedStringArray::from(&["wer".into(), "os".into(), "last".into()])).done();
+                gang.parse_ex("[wer.put_64(os.get_thread_caller_id()), last.sha256_text()]")
+                    .input_names(&PackedStringArray::from(&["wer".into(), "os".into(), "last".into()]))
+                    .done();
                 (helfer.add_task_ex(&gang.callable("execute").bind(&[varray![&wer, &Os::singleton(), &last].to_variant()])).high_priority(true).done(), wer, gang)
             })
             .collect();
@@ -388,13 +391,16 @@ impl Rohflaeche {
     /// Gives the surface that was added last its material.
     fn beziehe(&self, mesh: &mut Gd<ArrayMesh>, stoffe: &Stoffe) {
         let i = mesh.get_surface_count() - 1;
-        mesh.surface_set_material(i, match self.art {
-            Stoffart::Haus => &stoffe.haus,
-            Stoffart::Fels => &stoffe.fels,
-            Stoffart::Glas => &stoffe.glas,
-            Stoffart::Schein => return,
-            Stoffart::Schatten => &stoffe.schatten,
-        });
+        mesh.surface_set_material(
+            i,
+            match self.art {
+                Stoffart::Haus => &stoffe.haus,
+                Stoffart::Fels => &stoffe.fels,
+                Stoffart::Glas => &stoffe.glas,
+                Stoffart::Schein => return,
+                Stoffart::Schatten => &stoffe.schatten,
+            },
+        );
     }
 }
 /// Hands the numbers to Godot, only in the main thread.
@@ -431,7 +437,8 @@ impl Einsatz {
     }
     /// Only calls into Godot run over there, none of ours.
     fn packe(&mut self, felder: VarArray, stufen: VarDictionary) {
-        let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), felder.to_variant(), VarArray::new().to_variant(), stufen.to_variant()]);
+        let packe =
+            self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), felder.to_variant(), VarArray::new().to_variant(), stufen.to_variant()]);
         self.auftrag = Some(WorkerThreadPool::singleton().add_task_ex(&packe).high_priority(self.eilt).done());
     }
     /// The whole mesh behind the curtain, in short breaths.
@@ -581,7 +588,12 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
 }
 // The glow in front of windows and lanterns is drawn for all houses at once, see schein.rs.
 fn schein(netze: &[zimmerei::Netz]) -> Option<Rohflaeche> {
-    let flecken: Vec<_> = netze.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(glasflaechen).map(|s| crate::schein::Fleck { mitte: s.mitte, aussen: s.aussen, folge: s.folge, laterne: s.laterne }).collect();
+    let flecken: Vec<_> = netze
+        .iter()
+        .filter(|n| n.stoff == zimmerei::Stoff::Glas)
+        .flat_map(glasflaechen)
+        .map(|s| crate::schein::Fleck { mitte: s.mitte, aussen: s.aussen, folge: s.folge, laterne: s.laterne })
+        .collect();
     (!flecken.is_empty()).then(|| Rohflaeche { tangent: crate::schein::zahlen(&flecken), ..Rohflaeche::neu(Stoffart::Schein) })
 }
 // The silhouette only needs positions and build order, across all materials.
@@ -592,7 +604,9 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
         s.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
         // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
         let pflanze = |u: f32| if u >= 600. { (((u * 0.5 - 497.5) / 5.).floor() * 0.618 + 0.07).fract() } else { -1. };
-        s.folge.extend(n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })));
+        s.folge.extend(
+            n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })),
+        );
         s.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         if n.stoff == zimmerei::Stoff::Glas {
             s.index.extend(n.index.iter().map(|&i| start + i as i32));

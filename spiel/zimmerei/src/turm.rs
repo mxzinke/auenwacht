@@ -249,7 +249,13 @@ fn sparren(w: &mut Werk, m: V, r: f32, h: f32, bis: f32) {
 pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
     traufkranz(w, m, r);
     sparren(w, m, r, h, 0.97);
-    let mass = if r > 2.4 { 0.46 } else if r > 1.3 { 0.4 } else { 0.32 };
+    let mass = if r > 2.4 {
+        0.46
+    } else if r > 1.3 {
+        0.4
+    } else {
+        0.32
+    };
     let glocke = |t: f32| {
         let (a, y) = schwung(t);
         (r * a, h * y)
@@ -428,7 +434,14 @@ pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen:
 /// A turret that hangs on a corner: a stone cup from `y - 1.2`, a room up to `oben`, its own little roof.
 pub fn erker(w: &mut Werk, m: V, r: f32, y: f32, oben: f32, dach: f32, c: V) {
     let n = if w.nah { 16 } else { 8 };
-    w.kranz(0.37, Erde, WERKSTEIN, m, &[(0., y - 1.25), (r * 0.42, y - 1.05), (r * 0.5, y - 0.8), (r * 0.72, y - 0.72), (r * 0.78, y - 0.42), (r + 0.02, y - 0.3), (r + 0.02, y)], n);
+    w.kranz(
+        0.37,
+        Erde,
+        WERKSTEIN,
+        m,
+        &[(0., y - 1.25), (r * 0.42, y - 1.05), (r * 0.5, y - 0.8), (r * 0.72, y - 0.72), (r * 0.78, y - 0.42), (r + 0.02, y - 0.3), (r + 0.02, y)],
+        n,
+    );
     let stock = ((oben - y) / 2.1).round().max(1.);
     for i in 0..stock as i32 {
         let h = (oben - y) / stock;
@@ -476,7 +489,13 @@ impl Turm {
     pub fn baue(&self, w: &mut Werk) {
         let o = X * 0.;
         let h = self.h;
-        let n = if !w.nah { 10 } else if self.r > 1.7 { 28 } else { 18 };
+        let n = if !w.nah {
+            10
+        } else if self.r > 1.7 {
+            28
+        } else {
+            18
+        };
         // Courses at fixed heights, the last one as high as it comes.
         let mut hoehen = vec![-0.8, 0.12, 0.45, 0.9];
         let mut y = 3.;

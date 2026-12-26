@@ -7,9 +7,9 @@ pub mod atem;
 mod beet;
 mod boden;
 mod form;
-mod kraut;
 pub mod fugen;
 mod korn;
+mod kraut;
 pub mod licht;
 pub mod linse;
 mod luft;
@@ -87,7 +87,20 @@ impl Landschaft {
         let kraut = lade("Kraut", || kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden));
         let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
         let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
-        Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, korn, beete, flaechen: vec![], stege: vec![], tennen: vec![], neu: false, belegung: false }
+        Self {
+            luft: luft::Luft::neu(eltern, welt, boden.daecher()),
+            licht,
+            boden,
+            wald,
+            kraut,
+            korn,
+            beete,
+            flaechen: vec![],
+            stege: vec![],
+            tennen: vec![],
+            neu: false,
+            belegung: false,
+        }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
         let p = profil::teil("Land ebnen");
@@ -101,12 +114,7 @@ impl Landschaft {
         self.licht.kuppel(kamera);
         self.luft.zeige(welt, auge, self.licht.niederschlag);
         self.boden.licht(&self.licht);
-        let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche {
-            ort: b.ort,
-            mass: b.art.plan().mass,
-            dreh: b.dreh,
-            art: Belag::Hof,
-        });
+        let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
         if !self.stege.iter().copied().eq(stege.clone()) {
             self.stege.clear();
             self.stege.extend(stege);
@@ -142,9 +150,7 @@ impl Landschaft {
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
-            self.belegung |=
-                self.flaechen.len() != flaechen.len()
-                    || self.flaechen.iter().zip(flaechen).any(|(a, b)| !a.wo(b));
+            self.belegung |= self.flaechen.len() != flaechen.len() || self.flaechen.iter().zip(flaechen).any(|(a, b)| !a.wo(b));
             self.flaechen.clear();
             self.flaechen.extend_from_slice(flaechen);
             self.neu = true;

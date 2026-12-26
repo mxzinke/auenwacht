@@ -25,7 +25,8 @@ pub fn trage(was: Zutat) -> Trage {
     use Zutat::*;
     match was {
         Leiter | Brett | Riesenloeffel => Trage::Schulter,
-        Hahn | Huhn | Katze | Hund | Fuchs | Schwein | Schaf | Igel | Trog | Napf | Klotz | Holzvogt | Holzmann | Topf | Topfhut | Federtopf | Muenztopf | Zuber | Schemel | Schemel4 | Steinkopf | Kohl | Riesenkohl | Schneekopf | Rennbrett | Kissen => Trage::Arme,
+        Hahn | Huhn | Katze | Hund | Fuchs | Schwein | Schaf | Igel | Trog | Napf | Klotz | Holzvogt | Holzmann | Topf | Topfhut | Federtopf | Muenztopf | Zuber | Schemel
+        | Schemel4 | Steinkopf | Kohl | Riesenkohl | Schneekopf | Rennbrett | Kissen => Trage::Arme,
         _ => Trage::Hand,
     }
 }
@@ -298,7 +299,10 @@ impl Requisiten {
             let q = l.misch * l.misch * (3. - 2. * l.misch);
             // A leap over half the village is none.
             if l.aus.origin.distance_to(ziel.origin) < 3. {
-                ziel = Transform3D::new(Basis::from_quaternion(drehung(&l.aus.basis).get_quaternion().slerp(drehung(&ziel.basis).get_quaternion(), q)), l.aus.origin.lerp(ziel.origin, q));
+                ziel = Transform3D::new(
+                    Basis::from_quaternion(drehung(&l.aus.basis).get_quaternion().slerp(drehung(&ziel.basis).get_quaternion(), q)),
+                    l.aus.origin.lerp(ziel.origin, q),
+                );
             }
         }
         let schritt = von.map_or(0., |v| Vector2::new(v.origin.x - ziel.origin.x, v.origin.z - ziel.origin.z).length());
@@ -565,7 +569,13 @@ fn haltung(r: &Requisit) -> &'static str {
         };
     }
     if r.was == Kraehe {
-        return if r.flug.is_some() { "fliegen" } else if r.regung == Regung::Frisst { "picken" } else { "sitzen" };
+        return if r.flug.is_some() {
+            "fliegen"
+        } else if r.regung == Regung::Frisst {
+            "picken"
+        } else {
+            "sitzen"
+        };
     }
     if r.flug.is_some() {
         return if matches!(r.was, Hahn | Huhn) { "flattern" } else { "rennen" };
@@ -607,7 +617,8 @@ impl Ding {
             }
             Frosch => {
                 // He takes a breath for every croak.
-                let quak = if r.regung == Regung::Ruft { ((uhr * 2.4 + r.id as f32).sin() * 2. - 0.8).clamp(0., 1.) * ((uhr * 0.5 + r.id as f32).sin() + 0.4).clamp(0., 1.) } else { 0. };
+                let quak =
+                    if r.regung == Regung::Ruft { ((uhr * 2.4 + r.id as f32).sin() * 2. - 0.8).clamp(0., 1.) * ((uhr * 0.5 + r.id as f32).sin() + 0.4).clamp(0., 1.) } else { 0. };
                 hub(ziel, 0., Basis::from_scale(Vector3::new(1. + 0.2 * quak, 1. + 0.12 * quak, 1. + 0.05 * quak)));
             }
             Rennbrett => {

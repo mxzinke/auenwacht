@@ -70,12 +70,21 @@ fn fehler(saat: u64) -> Vec<String> {
     soll(lager <= 2 && (lager > 0 || matches!(l.talart(), Talart::Auental | Talart::Moor)), format!("{lager} Lager"));
     soll(l.gebiete[l.wesen.kornkammer].schatz.contains("Acker"), "die Kornkammer ist keine".into());
     let eigen = |o: Ort| l.gebiete[l.gebiet(o)].eigen;
-    soll(w.adern.iter().any(|a| eigen(a.ort) && hin(a.ort, 8.)), format!("keine eigene Ader: {:?}", w.adern.iter().map(|a| (a.ort, eigen(a.ort), hin(a.ort, 8.))).collect::<Vec<_>>()));
+    soll(
+        w.adern.iter().any(|a| eigen(a.ort) && hin(a.ort, 8.)),
+        format!("keine eigene Ader: {:?}", w.adern.iter().map(|a| (a.ort, eigen(a.ort), hin(a.ort, 8.))).collect::<Vec<_>>()),
+    );
     soll(w.adern.iter().all(|a| !l.nass(a.ort)), "eine Ader im Wasser".into());
     soll(w.adern.iter().any(|a| a.was == Ware::Eisen) && w.adern.iter().any(|a| a.was == Ware::Kohle), "nur eine Sorte Erz".into());
-    soll(w.adern.iter().all(|a| (regeln::tal::ADERMENGE[0]..=regeln::tal::ADERMENGE[1]).contains(&a.menge)), format!("Adern mit {:?}", w.adern.iter().map(|a| a.menge).collect::<Vec<_>>()));
+    soll(
+        w.adern.iter().all(|a| (regeln::tal::ADERMENGE[0]..=regeln::tal::ADERMENGE[1]).contains(&a.menge)),
+        format!("Adern mit {:?}", w.adern.iter().map(|a| a.menge).collect::<Vec<_>>()),
+    );
     for b in &w.bauten {
-        soll(hin(b.tuer(), 2.) && !l.im_bach(b.ort) && l.y(b.ort) > 0.6, format!("{:?} steht schlecht: {:?} Tür {} Bach {} Höhe {}", b.art, b.ort, hin(b.tuer(), 2.), l.im_bach(b.ort), l.y(b.ort)));
+        soll(
+            hin(b.tuer(), 2.) && !l.im_bach(b.ort) && l.y(b.ort) > 0.6,
+            format!("{:?} steht schlecht: {:?} Tür {} Bach {} Höhe {}", b.art, b.ort, hin(b.tuer(), 2.), l.im_bach(b.ort), l.y(b.ort)),
+        );
     }
     soll(l.baeume.iter().all(|t| !l.nass(t.ort)), "ein Baum im Wasser".into());
     for f in &l.wesen.furten {
@@ -84,7 +93,19 @@ fn fehler(saat: u64) -> Vec<String> {
     // The river is one, from rim to rim, and only the fords lead over it.
     if l.talart() == Talart::Flusstal {
         let tief = |o: &&[f32; 3]| Land::feld([o[0], o[1]]).is_some() && !l.wesen.furten.iter().any(|f| abstand([(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.], [o[0], o[1]]) < 9.);
-        soll(l.wesen.fluss.iter().filter(tief).all(|o| l.y([o[0], o[1]]) < -0.6 && !w.karte_frei([o[0], o[1]])), format!("der Fluss ist unterbrochen: {:?}", l.wesen.fluss.iter().filter(tief).filter(|o| l.y([o[0], o[1]]) >= -0.6 || w.karte_frei([o[0], o[1]])).map(|o| (o, l.y([o[0], o[1]]), l.wesen.klippen.iter().map(|k| abstand(*k, [o[0], o[1]])).fold(99., f32::min))).collect::<Vec<_>>()));
+        soll(
+            l.wesen.fluss.iter().filter(tief).all(|o| l.y([o[0], o[1]]) < -0.6 && !w.karte_frei([o[0], o[1]])),
+            format!(
+                "der Fluss ist unterbrochen: {:?}",
+                l.wesen
+                    .fluss
+                    .iter()
+                    .filter(tief)
+                    .filter(|o| l.y([o[0], o[1]]) >= -0.6 || w.karte_frei([o[0], o[1]]))
+                    .map(|o| (o, l.y([o[0], o[1]]), l.wesen.klippen.iter().map(|k| abstand(*k, [o[0], o[1]])).fold(99., f32::min)))
+                    .collect::<Vec<_>>()
+            ),
+        );
     }
     let b = w.befund();
     soll(b.haeuser >= 20 && b.aecker >= 7 && b.stege >= 3 && b.brueche >= 2 && b.stollen >= 1 && b.holz[0] >= 70, format!("{b:?}"));
@@ -99,7 +120,11 @@ fn zweihundert_taeler_jeder_art_sind_bewohnbar() {
 fn dieselbe_saat_gibt_dasselbe_tal_und_jede_andere_ein_anderes() {
     let bild = |saat: u64| {
         let w = Welt::neu(saat);
-        (w.land.hoehe.iter().map(|h| h.to_bits()).collect::<Vec<_>>(), w.land.gebiete.iter().map(|g| (g.name.clone(), g.preis)).collect::<Vec<_>>(), w.adern.iter().map(|a| a.menge).collect::<Vec<_>>())
+        (
+            w.land.hoehe.iter().map(|h| h.to_bits()).collect::<Vec<_>>(),
+            w.land.gebiete.iter().map(|g| (g.name.clone(), g.preis)).collect::<Vec<_>>(),
+            w.adern.iter().map(|a| a.menge).collect::<Vec<_>>(),
+        )
     };
     for saat in [1_766_700_000, 5003] {
         assert!(bild(saat) == bild(saat));

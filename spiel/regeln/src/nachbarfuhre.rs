@@ -63,7 +63,11 @@ impl Welt {
     fn abladeplatz(&self) -> Ort {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
-        [[-5.5, 13.], [5.5, 13.], [-5.5, 17.], [5.5, 17.], [0., 15.], [-9., 10.], [9., 10.]].map(|[x, z]| b.welt([x, l + z])).into_iter().find(|&o| self.karte.gut(o)).unwrap_or(b.tuer())
+        [[-5.5, 13.], [5.5, 13.], [-5.5, 17.], [5.5, 17.], [0., 15.], [-9., 10.], [9., 10.]]
+            .map(|[x, z]| b.welt([x, l + z]))
+            .into_iter()
+            .find(|&o| self.karte.gut(o))
+            .unwrap_or(b.tuer())
     }
     /// Once a second: he sets out, and nobody waits for one who will not come any more.
     pub(crate) fn fuhre_sekunde(&mut self) {

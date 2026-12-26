@@ -175,17 +175,34 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
         49..=52 => Befehl::Betrieb(bau(z), [Betrieb::Steht, Betrieb::Bedarf, Betrieb::Immer][z.unter(3)]),
         53..=56 => {
             let n = 1 + z.unter(2);
-            let zuege = (0..n).map(|_| { let k = 1 + z.unter(4); linie(z, k, 18.) }).collect();
+            let zuege = (0..n)
+                .map(|_| {
+                    let k = 1 + z.unter(4);
+                    linie(z, k, 18.)
+                })
+                .collect();
             Befehl::Strasse { zuege, decke: if z.zahl() < 0.6 { Decke::Kies } else { Decke::Pflaster } }
         }
         57..=58 => match w.land.strassen.get(z.unter(w.land.strassen.len().max(1))).filter(|_| z.zahl() < 0.8) {
             Some(s) => Befehl::Rueckbau(s.punkte.clone()),
             None => Befehl::Rueckbau(linie(z, 2, 15.)),
         },
-        59 => Befehl::Reihe { art: [Weg, Mauer, Tor, Eckturm][z.unter(4)], punkte: { let k = 1 + z.unter(3); linie(z, k, 20.) } },
+        59 => Befehl::Reihe {
+            art: [Weg, Mauer, Tor, Eckturm][z.unter(4)],
+            punkte: {
+                let k = 1 + z.unter(3);
+                linie(z, k, 20.)
+            },
+        },
         60..=63 => match z.unter(3) {
             0 => Befehl::Zug { punkte: w.ring_vorschlag()?, zu: true },
-            1 => Befehl::Zug { punkte: { let k = 1 + z.unter(4); linie(z, k, 35.) }, zu: z.zahl() < 0.4 },
+            1 => Befehl::Zug {
+                punkte: {
+                    let k = 1 + z.unter(4);
+                    linie(z, k, 35.)
+                },
+                zu: z.zahl() < 0.4,
+            },
             _ => {
                 let (m, n) = (w.bauten[0].ort, 3 + z.unter(6));
                 let r = z.zwischen(20., 60.);
@@ -232,7 +249,13 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
                 4 => Befehl::Kampfart([gefecht::Kampfart::Halten, gefecht::Kampfart::Drauf][z.unter(2)]),
                 5 => Befehl::Schonen,
                 6 => Befehl::Nachsetzen(bande, z.zahl() < 0.5),
-                _ => if z.zahl() < 0.5 { Befehl::Ziehen(bande) } else { Befehl::Stellen(r) },
+                _ => {
+                    if z.zahl() < 0.5 {
+                        Befehl::Ziehen(bande)
+                    } else {
+                        Befehl::Stellen(r)
+                    }
+                }
             }
         }
         // Neither dealer nor robber: what comes up less often.
@@ -398,7 +421,13 @@ fn unterschied(a: &str, b: &str) -> String {
             (Array(x), Array(y)) if x.len() == y.len() => x.iter().zip(y).enumerate().for_each(|(i, (v, u))| geh(format!("{wo}[{i}]"), v, u, aus)),
             (Array(x), Array(y)) => {
                 let i = x.iter().zip(y).position(|(v, u)| v != u).unwrap_or(x.len().min(y.len()));
-                aus.push(format!("{wo} {} / {} lang, ab {i}: {} / {}", x.len(), y.len(), x.get(i).map_or(String::new(), |v| v.to_string()), y.get(i).map_or(String::new(), |v| v.to_string())));
+                aus.push(format!(
+                    "{wo} {} / {} lang, ab {i}: {} / {}",
+                    x.len(),
+                    y.len(),
+                    x.get(i).map_or(String::new(), |v| v.to_string()),
+                    y.get(i).map_or(String::new(), |v| v.to_string())
+                ));
             }
             // The maps are one long word each: where does it begin to differ?
             (serde_json::Value::String(x), serde_json::Value::String(y)) if x.len() > 200 && x.len() == y.len() => {

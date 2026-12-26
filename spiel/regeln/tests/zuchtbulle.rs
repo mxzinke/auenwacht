@@ -74,11 +74,15 @@ fn er_geht_spazieren_und_wird_geholt() {
     let mut weit = 0f32;
     let mut strick = false;
     let mitte = w.bau(weide).unwrap().ort;
-    assert!(bis(&mut w, 24., |w| {
-        weit = weit.max(abstand(bulle(w).gang.ort, mitte));
-        strick |= matches!(bulle(w).lage, Lage::Strick(_));
-        bulle(w).lage == Lage::Weide
-    }), "{:?}", w.vieh);
+    assert!(
+        bis(&mut w, 24., |w| {
+            weit = weit.max(abstand(bulle(w).gang.ort, mitte));
+            strick |= matches!(bulle(w).lage, Lage::Strick(_));
+            bulle(w).lage == Lage::Weide
+        }),
+        "{:?}",
+        w.vieh
+    );
     assert!(weit > 12., "nur {weit} m weit");
     assert!(strick, "keiner hat ihn geholt");
     assert!(w.bau(weide).unwrap().drin(bulle(&w).gang.ort, 0.5));
@@ -87,17 +91,24 @@ fn er_geht_spazieren_und_wird_geholt() {
 fn kaelber_kommen_wachsen_und_bringen_taler() {
     let mut w = auf_der_weide();
     let mut n = 0;
-    assert!(bis(&mut w, 24. * 6., |w| {
-        w.vieh.bulle.as_mut().unwrap().unruhe = 0.;
-        n = n.max(w.vieh.kaelber.len());
-        n > 0
-    }), "kein Kalb");
+    assert!(
+        bis(&mut w, 24. * 6., |w| {
+            w.vieh.bulle.as_mut().unwrap().unruhe = 0.;
+            n = n.max(w.vieh.kaelber.len());
+            n > 0
+        }),
+        "kein Kalb"
+    );
     let k = w.vieh.kaelber[0].id;
     let ende = 24. * 12.;
-    assert!(bis(&mut w, ende, |w| {
-        w.vieh.bulle.as_mut().unwrap().unruhe = 0.;
-        w.vieh.kaelber.iter().any(|x| x.id == k && x.folgt.is_some())
-    }), "keiner kauft es: {:?}", w.vieh.kaelber);
+    assert!(
+        bis(&mut w, ende, |w| {
+            w.vieh.bulle.as_mut().unwrap().unruhe = 0.;
+            w.vieh.kaelber.iter().any(|x| x.id == k && x.folgt.is_some())
+        }),
+        "keiner kauft es: {:?}",
+        w.vieh.kaelber
+    );
     assert!(w.vieh.verdient >= KALB);
     assert!(bis(&mut w, 48., |w| !w.vieh.kaelber.iter().any(|x| x.id == k)), "geht nicht mit");
     w.bilanz().unwrap();

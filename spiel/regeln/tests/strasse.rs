@@ -15,7 +15,10 @@ fn reich(saat: u64) -> Welt {
 fn hinaus(w: &Welt, weit: f32) -> Vec<Ort> {
     let tor = w.bauten[0].tuer();
     let ziele = (0..40).map(|k| (k as f32 * 2.399).sin_cos()).map(|(s, c)| [tor[0] + weit * s, tor[1] + weit * c]);
-    ziele.filter(|z| w.strasse_frei(*z).is_ok()).find_map(|z| w.trasse(tor, &[z]).filter(|t| t.iter().skip(4).all(|p| w.strasse_frei(*p).is_ok()))).expect("kein Platz für eine Straße")
+    ziele
+        .filter(|z| w.strasse_frei(*z).is_ok())
+        .find_map(|z| w.trasse(tor, &[z]).filter(|t| t.iter().skip(4).all(|p| w.strasse_frei(*p).is_ok())))
+        .expect("kein Platz für eine Straße")
 }
 fn bis_fertig(w: &mut Welt, tage: f64) {
     let ende = w.zeit + tage * TAG as f64;
@@ -127,7 +130,21 @@ fn die_hauptstrasse_verbindet() {
         let an = zuege[..i].iter().any(|a| [z[0], z[z.len() - 1]].iter().any(|e| naechster(a, *e).0 < 1.8));
         assert!(an, "Zug {i} hängt in der Luft");
     }
-    let gast = markt::Haendler { id: 0, gast: markt::Gast::Salzfuhrmann, wagen: Default::default(), taler: 0, gehandelt: Default::default(), platz: [0.; 2], blick: [0.; 2], da: true, geschlafen: false, ausgeruht: false, umsatz: 0, auftrag: [0; WAREN], gesehen: true };
+    let gast = markt::Haendler {
+        id: 0,
+        gast: markt::Gast::Salzfuhrmann,
+        wagen: Default::default(),
+        taler: 0,
+        gehandelt: Default::default(),
+        platz: [0.; 2],
+        blick: [0.; 2],
+        da: true,
+        geschlafen: false,
+        ausgeruht: false,
+        umsatz: 0,
+        auftrag: [0; WAREN],
+        gesehen: true,
+    };
     let vorher = w.kaufpreis(&gast, Ware::Salz);
     w.befehl(Befehl::Strasse { zuege, decke: Decke::Kies }).unwrap();
     bis_fertig(&mut w, 9.);

@@ -85,7 +85,13 @@ impl Welt {
     /// The word was broken: from the next working hour on somebody makes a scene of it.
     pub(crate) fn trotz_bis(&self) -> f64 {
         let h = self.stunde();
-        let ab = if h < 7. { 7. - h } else if h > 15. { 31. - h } else { 0. };
+        let ab = if h < 7. {
+            7. - h
+        } else if h > 15. {
+            31. - h
+        } else {
+            0.
+        };
         self.zeit + (ab / 24. * TAG) as f64 + TROTZ
     }
     pub fn trotzt(&self, mensch: u32) -> bool {

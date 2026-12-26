@@ -2,11 +2,7 @@
 #[path = "hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
-use regeln::{
-    eis::TRAEGT,
-    leute::Tun,
-    *,
-};
+use regeln::{eis::TRAEGT, leute::Tun, *};
 
 fn eis(zeit: f64) -> wetter::Eis {
     wetter::eis(zeit, 1.)
@@ -80,7 +76,12 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
             }
         }
         // Each waits for his run in a place of his own.
-        let warten: Vec<_> = w.leute.iter().filter(|m| matches!(m.haltung, Haltung::Stehen | Haltung::Spielen) && m.plan.iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern)))).map(|m| m.ort).collect();
+        let warten: Vec<_> = w
+            .leute
+            .iter()
+            .filter(|m| matches!(m.haltung, Haltung::Stehen | Haltung::Spielen) && m.plan.iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern))))
+            .map(|m| m.ort)
+            .collect();
         doppelt.extend((0..warten.len()).flat_map(|i| (0..i).map(move |k| (i, k))).filter(|&(i, k)| abstand(warten[i], warten[k]) < 0.2).map(|(i, _)| (w.tag(), warten[i])));
         if takt % 1200 == 0
             && let Some(z) = zwilling.take()

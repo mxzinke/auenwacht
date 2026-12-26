@@ -81,7 +81,17 @@ fn der_dieb_wird_gejagt() {
         let n = |f: fn(&Jagd) -> bool| v.iter().filter(|j| f(j)).count();
         let mut t: Vec<f32> = v.iter().map(|j| j.fort).collect();
         t.sort_by(f32::total_cmp);
-        println!("{wachen} Wachen, Befehl {befehl}: versteckt {}, gestellt {}, leer entwischt {}, mit Beute {}, fegt {}; fort nach {:.0} / {:.0} / {:.0} s", n(|j| j.versteckt), n(|j| j.gestellt), n(|j| j.entwischt), n(|j| j.gestohlen > 0), n(|j| j.fegt), t[0], t[6], t[11]);
+        println!(
+            "{wachen} Wachen, Befehl {befehl}: versteckt {}, gestellt {}, leer entwischt {}, mit Beute {}, fegt {}; fort nach {:.0} / {:.0} / {:.0} s",
+            n(|j| j.versteckt),
+            n(|j| j.gestellt),
+            n(|j| j.entwischt),
+            n(|j| j.gestohlen > 0),
+            n(|j| j.fegt),
+            t[0],
+            t[6],
+            t[11]
+        );
         // Every hunt has one end and the village is told of it.
         assert!(v.iter().all(|j| (j.gestellt as u8 + j.entwischt as u8 + (j.gestohlen > 0) as u8) == 1), "{v:?}");
         assert!(t[11] < if wachen == 0 { 330. } else { 150. }, "er braucht zu lange: {t:?}");

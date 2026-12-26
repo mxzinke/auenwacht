@@ -60,7 +60,15 @@ fn bei_regen_unter_das_dach() {
         if seit > 45. {
             nass += SCHRITT;
             sitzt += w.dorf().filter(|m| m.drin.is_none() && m.haltung == leute::Haltung::Sitzen && m.wer != leute::Wer::Kind).count() as f32 * SCHRITT;
-            dach += w.dorf().filter(|m| m.drin.is_none() && m.tempo == 0. && w.bauten.iter().any(|b| [-1.5, 1.5, -2.3, 2.3].iter().any(|&x| abstand(b.welt([x, b.art.plan().mass[1] / 2. + 0.5]), m.ort) < 0.3))).count() as f32 * SCHRITT;
+            dach += w
+                .dorf()
+                .filter(|m| {
+                    m.drin.is_none()
+                        && m.tempo == 0.
+                        && w.bauten.iter().any(|b| [-1.5, 1.5, -2.3, 2.3].iter().any(|&x| abstand(b.welt([x, b.art.plan().mass[1] / 2. + 0.5]), m.ort) < 0.3))
+                })
+                .count() as f32
+                * SCHRITT;
         }
     }
     println!("{nass:.0} s Regen, {sitzt:.0} s auf nassen Bänken, {dach:.0} s unter dem Dachrand");
@@ -82,7 +90,11 @@ fn wer_redet_schaut_jemanden_an() {
                     let d = abstand(a.ort, b).max(0.01);
                     ((b[0] - a.ort[0]) * a.blick.sin() + (b[1] - a.ort[1]) * a.blick.cos()) / d > 0.7
                 };
-                let wem = w.leute.iter().filter(|x| x.id != m.id && x.drin.is_none() && abstand(x.ort, m.ort) < 3.2 && vor(m, x.ort)).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
+                let wem = w
+                    .leute
+                    .iter()
+                    .filter(|x| x.id != m.id && x.drin.is_none() && abstand(x.ort, m.ort) < 3.2 && vor(m, x.ort))
+                    .min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
                 redet += 1;
                 match wem {
                     None => allein += 1,

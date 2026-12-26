@@ -82,8 +82,25 @@ impl Pruefer {
             if !s.drinnen && weit > 0.6 {
                 merke("springt (>60 cm in 0,1 s)", was(m), format!("{weit:.2} m {}", hier(m)));
             }
-            if !s.drinnen && weit > 0.001 && let Some(k) = zaeune.iter().find(|k| weg::kreuzt(s.zuletzt, m.ort, k)) {
-                merke("durch den Zaun", was(m), format!("{:.1?} {} von {:.2?} nach {:.2?} weicht {:.2} Weg {:.1?} Zaun {:.2} {:?}", k.0, hier(m), s.zuletzt, m.ort, m.weicht, &m.pfad[m.pfad.len().saturating_sub(4)..], k.1, k.2));
+            if !s.drinnen
+                && weit > 0.001
+                && let Some(k) = zaeune.iter().find(|k| weg::kreuzt(s.zuletzt, m.ort, k))
+            {
+                merke(
+                    "durch den Zaun",
+                    was(m),
+                    format!(
+                        "{:.1?} {} von {:.2?} nach {:.2?} weicht {:.2} Weg {:.1?} Zaun {:.2} {:?}",
+                        k.0,
+                        hier(m),
+                        s.zuletzt,
+                        m.ort,
+                        m.weicht,
+                        &m.pfad[m.pfad.len().saturating_sub(4)..],
+                        k.1,
+                        k.2
+                    ),
+                );
             }
             (s.zuletzt, s.drinnen) = (m.ort, false);
             // Turning on the spot.
@@ -103,8 +120,21 @@ impl Pruefer {
             s.gedreht += d.abs();
             s.wende = if zehntel % 10 == 1 { d } else { s.wende + d };
             if dreht {
-                let nah = leute.iter().filter(|n| n.id != m.id).map(|n| (abstand(n.ort, m.ort), n.haltung, [n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]], n.traegt.map(|t| t.0))).min_by(|a, b| a.0.total_cmp(&b.0));
-                s.schritte.push(format!("{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}", m.ort, m.blick, m.stau, m.weicht, m.tempo, m.pfad.last(), m.haltung));
+                let nah = leute
+                    .iter()
+                    .filter(|n| n.id != m.id)
+                    .map(|n| (abstand(n.ort, m.ort), n.haltung, [n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]], n.traegt.map(|t| t.0)))
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                s.schritte.push(format!(
+                    "{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}",
+                    m.ort,
+                    m.blick,
+                    m.stau,
+                    m.weicht,
+                    m.tempo,
+                    m.pfad.last(),
+                    m.haltung
+                ));
             }
             // Fidgeting: many postures in a short time.
             if s.haltung != m.haltung {
@@ -152,7 +182,11 @@ impl Pruefer {
                 merke("im Busch", was(m), format!("{:.1} m breit {}", b, hier(m)));
             }
             if m.haltung == Haltung::Stehen && m.seit > 8. && m.seit < 9. {
-                merke("steht 8 s nur da", format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })), hier(m));
+                merke(
+                    "steht 8 s nur da",
+                    format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })),
+                    hier(m),
+                );
             }
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau >= 30 {
                 if dreht && *steckt < 12 && std::env::var("DREHT").ok().and_then(|n| n.parse::<u32>().ok()).is_none_or(|n| n < 2 || n == m.id) {
@@ -193,12 +227,21 @@ impl Pruefer {
                     let l = ((n.ort[0] - m.ort[0]) * s + (n.ort[1] - m.ort[1]) * c).clamp(von, bis);
                     let d = abstand(n.ort, ort(l));
                     if d < dick + if n.wer == Wer::Kind { 0.13 } else { 0.17 } {
-                        merke("Last im Leib", format!("{ding} {} / {}{}", was(m), was(n), if n.wer == Wer::Kind { " Kind" } else { "" }), format!("{d:.2} m {} | {}", hier(m), hier(n)));
+                        merke(
+                            "Last im Leib",
+                            format!("{ding} {} / {}{}", was(m), was(n), if n.wer == Wer::Kind { " Kind" } else { "" }),
+                            format!("{d:.2} m {} | {}", hier(m), hier(n)),
+                        );
                     }
                 }
                 let hoehe = if hoch || matches!(m.traegt, Some((Ware::Bretter, _))) { SCHULTER } else { LEIB };
                 // At the pile it belongs to a load may touch.
-                if let Some(b) = w.bauten.iter().filter(|_| matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen)).find(|b| (0..=4).any(|k| waende.luft(b, hoehe, ort(von + (bis - von) * k as f32 / 4.)) < dick * 0.7)) {
+                if let Some(b) = w
+                    .bauten
+                    .iter()
+                    .filter(|_| matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen))
+                    .find(|b| (0..=4).any(|k| waende.luft(b, hoehe, ort(von + (bis - von) * k as f32 / 4.)) < dick * 0.7))
+                {
                     merke("Last in der Wand", format!("{ding} {} {}", was(m), b.art.name()), hier(m));
                 }
             }

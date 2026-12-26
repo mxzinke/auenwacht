@@ -66,7 +66,13 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
         turm(&mut w, 4);
     }
     // STUNDE=10.5: by day, when everybody is at work.
-    let bis = if let Some(h) = std::env::var("STUNDE").ok().and_then(|x| x.parse().ok()) { h } else if art == "platz" { 22.5 } else { 21.6 };
+    let bis = if let Some(h) = std::env::var("STUNDE").ok().and_then(|x| x.parse().ok()) {
+        h
+    } else if art == "platz" {
+        22.5
+    } else {
+        21.6
+    };
     while !(bis..bis + 0.5).contains(&w.stunde()) {
         w.schritt();
     }
@@ -95,20 +101,30 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     let tote = w.geschichte.tote;
     let (mut gerufen, mut wund) = (false, std::collections::HashSet::new());
     let (mut gemeldet, mut zuletzt, mut lage) = (w.gemeldet, NIE, String::new());
-    let setze = |x: &mut f32, t: f32| if x.is_nan() { *x = t };
+    let setze = |x: &mut f32, t: f32| {
+        if x.is_nan() {
+            *x = t
+        }
+    };
     while w.zeit < ab + 480. {
         w.schritt();
         let t = (w.zeit - ab) as f32;
         let tor = w.banden.iter().find(|b| b.id == id).and_then(|b| b.tor).and_then(|t| w.bau(t)).map(|b| b.ort);
         if w.leute.iter().any(|m| ist(m) && (tor.is_some_and(|o| abstand(o, m.ort) < 10.) || m.gegner.is_some())) {
-            if l.da.is_nan() { zuletzt = t; }
+            if l.da.is_nan() {
+                zuletzt = t;
+            }
             setze(&mut l.da, t);
         }
-        if let Some(o) = tor && w.dorf().any(|m| w.ist_wache(m) && m.drin.is_none() && abstand(m.ort, o) < 9.) {
+        if let Some(o) = tor
+            && w.dorf().any(|m| w.ist_wache(m) && m.drin.is_none() && abstand(m.ort, o) < 9.)
+        {
             setze(&mut l.wache, t);
         }
         let neu = w.pfeile.iter().filter(|p| p.seit <= 0.05).count() as u32;
-        if neu > 0 { setze(&mut l.pfeil, t); }
+        if neu > 0 {
+            setze(&mut l.pfeil, t);
+        }
         l.pfeile += neu;
         let mut was = neu > 0;
         for m in &w.leute {
@@ -117,11 +133,15 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
                 setze(&mut l.treffer, t);
                 l.sitzt += 1;
                 was = true;
-                if laut { println!("{t:6.1} {} {:?} getroffen, noch {:.2}{}", m.id, m.rolle, m.leben, if m.tot.is_some() { ", fällt" } else { "" }); }
+                if laut {
+                    println!("{t:6.1} {} {:?} getroffen, noch {:.2}{}", m.id, m.rolle, m.leben, if m.tot.is_some() { ", fällt" } else { "" });
+                }
             }
             was |= matches!(m.haltung, Haltung::Schlag | Haltung::Ramme | Haltung::Steigen | Haltung::Schuss) || ist(m) && matches!(m.haltung, Haltung::Faellen | Haltung::Heben);
         }
-        if w.leute.iter().any(|m| ist(m) && m.tot.is_some()) { setze(&mut l.faellt, t); }
+        if w.leute.iter().any(|m| ist(m) && m.tot.is_some()) {
+            setze(&mut l.faellt, t);
+        }
         let neue = (w.gemeldet - gemeldet).min(w.meldungen.len() as u64) as usize;
         gemeldet = w.gemeldet;
         for m in w.meldungen.iter().rev().take(neue) {
@@ -130,13 +150,43 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
                 welt::Was::Diebstahl(_, n) => l.beute += *n as u32,
                 _ => {}
             }
-            if laut { println!("{t:6.1} {:?}", m.was); }
+            if laut {
+                println!("{t:6.1} {:?}", m.was);
+            }
         }
         if laut && (t * 10.).round() as u32 % 50 == 0 {
-            let v: Vec<String> = w.leute.iter().filter(|m| m.tot.is_none() && (ist(m) || w.ist_wache(m))).map(|m| format!("{}{}{:?}{}@{:.0},{:.0}", if ist(m) { "R" } else if w.schuetze(m) { "B" } else { "S" }, m.id, m.haltung, if m.hoch > 0. { "^" } else { "" }, m.ort[0], m.ort[1])).collect();
+            let v: Vec<String> = w
+                .leute
+                .iter()
+                .filter(|m| m.tot.is_none() && (ist(m) || w.ist_wache(m)))
+                .map(|m| {
+                    format!(
+                        "{}{}{:?}{}@{:.0},{:.0}",
+                        if ist(m) {
+                            "R"
+                        } else if w.schuetze(m) {
+                            "B"
+                        } else {
+                            "S"
+                        },
+                        m.id,
+                        m.haltung,
+                        if m.hoch > 0. { "^" } else { "" },
+                        m.ort[0],
+                        m.ort[1]
+                    )
+                })
+                .collect();
             let neu = v.join(" ");
-            if std::env::var_os("PLAN").is_some() { for m in w.leute.iter().filter(|m| w.ist_wache(m)) { println!("       {} {:?} {:?}", m.id, m.posten, m.plan.iter().take(3).collect::<Vec<_>>()); } }
-            if neu != lage { println!("{t:6.1} {neu}"); lage = neu; }
+            if std::env::var_os("PLAN").is_some() {
+                for m in w.leute.iter().filter(|m| w.ist_wache(m)) {
+                    println!("       {} {:?} {:?}", m.id, m.posten, m.plan.iter().take(3).collect::<Vec<_>>());
+                }
+            }
+            if neu != lage {
+                println!("{t:6.1} {neu}");
+                lage = neu;
+            }
         }
         // BEFEHL=halten|drauf|schonen|sammeln: what a lord calls out, two seconds after the first of them is there.
         if !l.da.is_nan() && t - l.da > 2. && !gerufen {
@@ -158,10 +208,13 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
         l.wund = wund.len() as u32;
         // Counted from outside: who was at the bench and now runs from it.
         for m in w.dorf().filter(|m| m.drin.is_none() && !w.ist_wache(m)) {
-            if let (Haltung::Rennen, Some(a), Some(h)) = (m.haltung, m.arbeit, werk.get(&m.id)) && *h > w.zeit - 2. {
+            if let (Haltung::Rennen, Some(a), Some(h)) = (m.haltung, m.arbeit, werk.get(&m.id))
+                && *h > w.zeit - 2.
+            {
                 verlassen.insert(a);
             }
-            if matches!(m.plan.front(), Some(Tun::Tu(_, _, x)) if !matches!(x, leute::Wirkung::Nichts | leute::Wirkung::Nimm(..) | leute::Wirkung::Gib(..) | leute::Wirkung::Mittag | leute::Wirkung::Abend | leute::Wirkung::Pause | leute::Wirkung::Rein(_) | leute::Wirkung::Fallen | leute::Wirkung::Eimer(_))) {
+            if matches!(m.plan.front(), Some(Tun::Tu(_, _, x)) if !matches!(x, leute::Wirkung::Nichts | leute::Wirkung::Nimm(..) | leute::Wirkung::Gib(..) | leute::Wirkung::Mittag | leute::Wirkung::Abend | leute::Wirkung::Pause | leute::Wirkung::Rein(_) | leute::Wirkung::Fallen | leute::Wirkung::Eimer(_)))
+            {
                 werk.insert(m.id, w.zeit);
             }
         }
@@ -180,7 +233,9 @@ fn spiele(art: &str, text: Option<&str>, saat: u64, laut: bool) -> Lauf {
     }
     l.raeuber = l.raeuber.min(koepfe as u32);
     l.dorf = w.geschichte.tote - tote;
-    if let (Err(e), true) = (w.bilanz(), w.bilanz() != vorher) { println!("Saat {saat}: BILANZ {e}"); }
+    if let (Err(e), true) = (w.bilanz(), w.bilanz() != vorher) {
+        println!("Saat {saat}: BILANZ {e}");
+    }
     l
 }
 fn main() {
@@ -195,27 +250,38 @@ fn main() {
     }
     let naechste = AtomicU64::new(0);
     let mut alle: Vec<Lauf> = std::thread::scope(|s| {
-        let h: Vec<_> = (0..std::thread::available_parallelism().map_or(3, |k| k.get().min(8))).map(|_| s.spawn(|| {
-            let mut v = vec![];
-            loop {
-                let k = naechste.fetch_add(1, Relaxed);
-                if k >= n { return v; }
-                v.push(spiele(&art, text.as_deref(), k, false));
-            }
-        })).collect();
+        let h: Vec<_> = (0..std::thread::available_parallelism().map_or(3, |k| k.get().min(8)))
+            .map(|_| {
+                s.spawn(|| {
+                    let mut v = vec![];
+                    loop {
+                        let k = naechste.fetch_add(1, Relaxed);
+                        if k >= n {
+                            return v;
+                        }
+                        v.push(spiele(&art, text.as_deref(), k, false));
+                    }
+                })
+            })
+            .collect();
         h.into_iter().flat_map(|x| x.join().unwrap()).collect()
     });
     alle.sort_by_key(|l| l.saat);
     println!("{art}: Saat Köpfe | da Wache Pfeil Treffer fällt Bruch Ende | still ab | Pfeile sitzt | Räuber tot/fort, Dorf tot, Beute, Betriebe");
     for l in &alle {
-        println!("{:>3} {:>2} | {:>4.0} {:>4.0} {:>4.0} {:>4.0} {:>4.0} {:>4.0} {:>4.0} | {:>4.0} {:>4.0} | {:>3} {:>3} | {} {} {} {}", l.saat, l.koepfe, l.da, l.wache, l.pfeil, l.treffer, l.faellt, l.bruch, l.ende, l.still, l.still_ab, l.pfeile, l.sitzt, l.raeuber, l.dorf, l.beute, l.betriebe);
+        println!(
+            "{:>3} {:>2} | {:>4.0} {:>4.0} {:>4.0} {:>4.0} {:>4.0} {:>4.0} {:>4.0} | {:>4.0} {:>4.0} | {:>3} {:>3} | {} {} {} {}",
+            l.saat, l.koepfe, l.da, l.wache, l.pfeil, l.treffer, l.faellt, l.bruch, l.ende, l.still, l.still_ab, l.pfeile, l.sitzt, l.raeuber, l.dorf, l.beute, l.betriebe
+        );
     }
     let reihe = |f: &dyn Fn(&Lauf) -> f32| {
         let mut v: Vec<f32> = alle.iter().map(f).collect();
         let nie = v.iter().filter(|x| x.is_nan()).count();
         v.retain(|x| !x.is_nan());
         v.sort_by(f32::total_cmp);
-        if v.is_empty() { return format!("nie in {nie}"); }
+        if v.is_empty() {
+            return format!("nie in {nie}");
+        }
         format!("{:.0} / {:.0} / {:.0} / {:.0}{}", v[0], v[v.len() / 2], v[v.len() * 9 / 10], v[v.len() - 1], if nie > 0 { format!(", nie in {nie}") } else { String::new() })
     };
     println!("kürzest / Mitte / 90 % / längst, ab Eintreffen am Tor:");
@@ -225,5 +291,12 @@ fn main() {
     println!("  erster fällt   {}", reihe(&|l| l.faellt - l.da));
     println!("  Ende           {}", reihe(&|l| l.ende - l.da));
     println!("  längste Stille {}", reihe(&|l| l.still));
-    println!("Bruch {}, Beute {}, verwundet {}, Dorf tot {}, Räuber weg {}", alle.iter().filter(|l| !l.bruch.is_nan()).count(), alle.iter().map(|l| l.beute).sum::<u32>(), alle.iter().map(|l| l.wund).sum::<u32>(), alle.iter().map(|l| l.dorf).sum::<u32>(), alle.iter().map(|l| l.raeuber).sum::<u32>());
+    println!(
+        "Bruch {}, Beute {}, verwundet {}, Dorf tot {}, Räuber weg {}",
+        alle.iter().filter(|l| !l.bruch.is_nan()).count(),
+        alle.iter().map(|l| l.beute).sum::<u32>(),
+        alle.iter().map(|l| l.wund).sum::<u32>(),
+        alle.iter().map(|l| l.dorf).sum::<u32>(),
+        alle.iter().map(|l| l.raeuber).sum::<u32>()
+    );
 }

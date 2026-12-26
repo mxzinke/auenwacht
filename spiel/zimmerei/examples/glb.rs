@@ -97,7 +97,15 @@ fn main() -> io::Result<()> {
             if i == 1 {
                 // One heart alone, upright before the one who looks.
                 for n in &mut b.nah {
-                    n.index = n.index.as_chunks::<3>().0.iter().filter(|d| d.iter().all(|&k| n.ort[k as usize][0] > 0. && n.ort[k as usize][2] < 0. && n.farbe[k as usize][0] > n.farbe[k as usize][2] * 4.)).flatten().copied().collect();
+                    n.index = n
+                        .index
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
+                        .filter(|d| d.iter().all(|&k| n.ort[k as usize][0] > 0. && n.ort[k as usize][2] < 0. && n.farbe[k as usize][0] > n.farbe[k as usize][2] * 4.))
+                        .flatten()
+                        .copied()
+                        .collect();
                     n.ort.iter_mut().for_each(|p| *p = [-p[2], p[1] * 1.5, p[0] * 0.1]);
                     n.normale.iter_mut().for_each(|p| *p = [0., 0.2, 0.98]);
                 }
@@ -140,8 +148,33 @@ fn main() -> io::Result<()> {
     tafel.nah.clear();
     tafel.fern.clear();
     for (i, s) in [
-        Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kraeuter, Vernagelt, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Besen, Schneeschippe, Spielzeug, Scherben, Holz(0), Holz(3), Holz(6),
-        Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Klotz,
+        Kranz(0),
+        Kranz(1),
+        Kranz(2),
+        Trauerflor,
+        Kraeuter,
+        Vernagelt,
+        Kuebel(0),
+        Kuebel(1),
+        Kuebel(2),
+        Kuerbisse,
+        Besen,
+        Schneeschippe,
+        Spielzeug,
+        Scherben,
+        Holz(0),
+        Holz(3),
+        Holz(6),
+        Loeschtrog,
+        Schleifstein,
+        Hackklotz,
+        Saegemehl,
+        Reisig,
+        Dauben,
+        Muehlstein,
+        Pflug,
+        Salzkorb,
+        Klotz,
     ]
     .into_iter()
     .enumerate()

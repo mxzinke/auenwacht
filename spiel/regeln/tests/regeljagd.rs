@@ -1,5 +1,10 @@
 //! What the hunt with thrown orders has found (tests/hilfe/jagd.rs), each fault as small as it gets.
-use regeln::{abbruch::BEDENKZEIT, leute::{self, Haltung, Rolle, Tun}, welt::Stelle, *};
+use regeln::{
+    abbruch::BEDENKZEIT,
+    leute::{self, Haltung, Rolle, Tun},
+    welt::Stelle,
+    *,
+};
 
 fn lauf(w: &mut Welt, sekunden: f64) {
     let bis = w.zeit + sekunden;
@@ -546,7 +551,11 @@ fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
     let mut w = Welt::neu(1);
     (w.ohne_vorfaelle, w.offen) = (true, 10);
     w.zeit = 8. * 45.;
-    let m = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]).find(|&[x, y]| (-12..=12).all(|k| (-12..=12).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+    let m = (0..6000)
+        .map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399))
+        .map(|(r, v)| [r * v.sin(), r * v.cos()])
+        .find(|&[x, y]| (-12..=12).all(|k| (-12..=12).all(|q| w.karte_frei([x + q as f32, y + k as f32]))))
+        .unwrap();
     let id = w.stelle_hin(Art::Mauer, m, 0.);
     let b = w.bau(id).unwrap().clone();
     let innen = b.tuer();

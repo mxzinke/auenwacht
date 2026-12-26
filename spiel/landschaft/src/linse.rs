@@ -1,8 +1,11 @@
 //! The far distance softens. Godot's own lens works through the whole picture four times and needs the depth settled once more for it;
 //! here only the rows that are far enough away are touched.
 use godot::classes::{
-    CameraAttributesPractical, CompositorEffect, ICompositorEffect, RdShaderFile, RdUniform, RdSamplerState, RenderData, RenderSceneBuffersRd, RenderingDevice, RenderingServer, UniformSetCacheRd, compositor_effect::EffectCallbackType,
-    rendering_device::{DataFormat, SamplerFilter, TextureSamples, TextureUsageBits, UniformType}, rendering_server::ViewportMsaa,
+    CameraAttributesPractical, CompositorEffect, ICompositorEffect, RdSamplerState, RdShaderFile, RdUniform, RenderData, RenderSceneBuffersRd, RenderingDevice, RenderingServer,
+    UniformSetCacheRd,
+    compositor_effect::EffectCallbackType,
+    rendering_device::{DataFormat, SamplerFilter, TextureSamples, TextureUsageBits, UniformType},
+    rendering_server::ViewportMsaa,
 };
 use godot::prelude::*;
 use std::sync::Mutex;

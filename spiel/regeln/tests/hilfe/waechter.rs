@@ -56,7 +56,22 @@ fn kreuzt(p: Ort, q: Ort, a: Ort, b: Ort) -> bool {
     k(a, b, p) * k(a, b, q) < 0. && k(p, q, a) * k(p, q, b) < 0.
 }
 fn wer(m: &Mensch) -> String {
-    format!("{} {} {:?} {:?} {:.1?} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} fuhre {:?} pfad {:.1?} stau {} plan {:.1?}", m.id, m.name, m.rolle, m.haltung, m.ort, m.hoch, m.drin, m.arbeit, m.traegt, m.fuhre, m.pfad.last(), m.stau, m.plan.iter().take(4).collect::<Vec<_>>())
+    format!(
+        "{} {} {:?} {:?} {:.1?} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} fuhre {:?} pfad {:.1?} stau {} plan {:.1?}",
+        m.id,
+        m.name,
+        m.rolle,
+        m.haltung,
+        m.ort,
+        m.hoch,
+        m.drin,
+        m.arbeit,
+        m.traegt,
+        m.fuhre,
+        m.pfad.last(),
+        m.stau,
+        m.plan.iter().take(4).collect::<Vec<_>>()
+    )
 }
 fn was(b: &Bau) -> String {
     format!("{} {} {:.1?} fertig {:.2} abriss {} lager {:?} ruhe {:.0}", b.id, b.art.name(), b.ort, b.fortschritt, b.abriss, b.lager.paare().collect::<Vec<_>>(), b.ruhe)
@@ -156,14 +171,22 @@ impl Waechter {
             r.fertig = if b.fertig() { r.fertig.min(w.zeit) } else { f64::MAX };
         }
         let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| w.zeit - r.fertig > s || r.fertig == f64::MAX && w.zeit - r.da > 60. + s);
-        self.mauern = w.bauten.iter().filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 90.)).filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b))).collect();
+        self.mauern = w
+            .bauten
+            .iter()
+            .filter(|b| b.art == Mauer && b.haelt() && alt(b.id, 90.))
+            .filter_map(|b| b.wehr.as_ref().filter(|x| !x.pforte && !x.bruch).map(|x| (b.id, x.a, x.b)))
+            .collect();
         for d in &w.dinge {
             if w.land.nass(d.ort) && w.eisdicke(d.ort) <= 0. && !w.bauten.iter().any(|b| b.art == Fischer && b.fertig() && b.drin(d.ort, 0.)) {
                 aus.push(("Ware im Wasser".into(), format!("{:?} {:.1?}", d.ware, d.ort)));
             }
             let platz = w.bauten.iter().any(|b| b.fertig() && b.art.lager() && b.frei() > 30);
             if d.seit > 0. && w.zeit - d.seit > 8. * TAG as f64 && platz && !w.alarm() {
-                aus.push(("Ware bleibt liegen".into(), format!("{} {:?} {:.1?} seit {:.1} Tagen, verplant {}", d.menge, d.ware, d.ort, (w.zeit - d.seit) / TAG as f64, d.verplant)));
+                aus.push((
+                    "Ware bleibt liegen".into(),
+                    format!("{} {:?} {:.1?} seit {:.1} Tagen, verplant {}", d.menge, d.ware, d.ort, (w.zeit - d.seit) / TAG as f64, d.verplant),
+                ));
             }
         }
         for m in w.leute.iter().filter(|m| m.tot.is_none()) {
@@ -177,7 +200,15 @@ impl Waechter {
             let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_) | Wirkung::Bahre(_))));
             // These are open on one side: who fetches, rests or eats with the brewer is no ghost.
             let offen = |b: &Bau| b.art.offen() || matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
-            let haus = w.bauten.iter().find(|b| !baut && !offen(b) && b.fertig() && m.arbeit != Some(b.id) && !b.art.wehr() && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 }) && w.zeit - self.bauten[&b.id].fertig > 40.);
+            let haus = w.bauten.iter().find(|b| {
+                !baut
+                    && !offen(b)
+                    && b.fertig()
+                    && m.arbeit != Some(b.id)
+                    && !b.art.wehr()
+                    && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 })
+                    && w.zeit - self.bauten[&b.id].fertig > 40.
+            });
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {
                 aus.push(("läuft durch ein Haus".into(), format!("{} | {}", haus.map(was).unwrap(), wer(m))));
@@ -246,7 +277,12 @@ impl Waechter {
                     let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
                     aus.push(("Betrieb hat alles und ruht".into(), format!("{} | {}", was(b), l.join(" | "))));
                 }
-                let offen = b.stellen() > 0 && b.betrieb != Betrieb::Steht && w.tag() >= b.kalt_bis && w.haende(b.id) == 0 && !(b.art == Wachturm && w.sold_offen()) && frei > 3 + w.haushalte.len() / 6;
+                let offen = b.stellen() > 0
+                    && b.betrieb != Betrieb::Steht
+                    && w.tag() >= b.kalt_bis
+                    && w.haende(b.id) == 0
+                    && !(b.art == Wachturm && w.sold_offen())
+                    && frei > 3 + w.haushalte.len() / 6;
                 r.leer = if offen { r.leer + 5. } else { 0. };
                 if r.leer > 120. {
                     aus.push(("Stelle bleibt leer".into(), format!("{} bei {frei} Freien", was(b))));
@@ -262,8 +298,23 @@ impl Waechter {
             let geht = b.abriss || !matches!(lage, Lage::WartetBau(_)) || !w.baustoff_fehlt(b);
             r.still = if geht { r.still + 5. } else { 0. };
             if r.still > 1000. {
-                let art = if b.abriss { "Abriss ruht" } else if matches!(lage, Lage::WartetBau(_)) { "Baustoff ist da und keiner bringt ihn" } else { "Baustelle hat alles und ruht" };
-                aus.push((art.into(), format!("{} {lage:?} verbaut {:?} weg {:?}, {frei} Freie: {}", was(b), b.verbaut.paare().collect::<Vec<_>>(), w.karte_frei(b.tuer()), w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).take(3).map(wer).collect::<Vec<_>>().join(" | "))));
+                let art = if b.abriss {
+                    "Abriss ruht"
+                } else if matches!(lage, Lage::WartetBau(_)) {
+                    "Baustoff ist da und keiner bringt ihn"
+                } else {
+                    "Baustelle hat alles und ruht"
+                };
+                aus.push((
+                    art.into(),
+                    format!(
+                        "{} {lage:?} verbaut {:?} weg {:?}, {frei} Freie: {}",
+                        was(b),
+                        b.verbaut.paare().collect::<Vec<_>>(),
+                        w.karte_frei(b.tuer()),
+                        w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).take(3).map(wer).collect::<Vec<_>>().join(" | ")
+                    ),
+                ));
             }
         }
     }
@@ -307,7 +358,22 @@ impl Waechter {
                         *kommt.entry((b, g)).or_default() += n as u32;
                         bau(b)
                     }
-                    Nimm(Stelle::Bau(b), ..) | Rezept(b) | Werkt(b) | Spalten(b) | Fang(b) | Brocken(b) | Feld(b) | Bauen(b) | Decken(b) | Abtragen(b) | Rein(b) | Zapfen(b) | Flicken(b) | Eisloch(b, _) | Gespann(b, _) | Hofwerk(b, _) => bau(b),
+                    Nimm(Stelle::Bau(b), ..)
+                    | Rezept(b)
+                    | Werkt(b)
+                    | Spalten(b)
+                    | Fang(b)
+                    | Brocken(b)
+                    | Feld(b)
+                    | Bauen(b)
+                    | Decken(b)
+                    | Abtragen(b)
+                    | Rein(b)
+                    | Zapfen(b)
+                    | Flicken(b)
+                    | Eisloch(b, _)
+                    | Gespann(b, _)
+                    | Hofwerk(b, _) => bau(b),
                     Nimm(Stelle::Ding(d), ..) => w.dinge.iter().any(|x| x.id == d),
                     Baum(i) => w.land.baeume.get(i as usize).is_some_and(|b| b.gefaellt.is_none()),
                     AnHand(k) | Bahre(k) if matches!(x, AnHand(_)) => mensch(k),
@@ -320,7 +386,9 @@ impl Waechter {
             let hier = || was(b);
             sag(b.abriss || b.an.is_none_or(|a| bau(a) || b.art == Weg), "lehnt an", &hier);
             sag(w.haende(b.id) <= b.stellen(), "mehr Hände als Plätze", &|| format!("{} von {} {}", w.haende(b.id), b.stellen(), hier()));
-            sag(b.lager.summe() <= b.raum().max(b.preis().summe()) + if b.art == Burg { 24 } else { 12 }, "Haus überfüllt", &|| format!("{} von {} {}", b.lager.summe(), b.raum(), hier()));
+            sag(b.lager.summe() <= b.raum().max(b.preis().summe()) + if b.art == Burg { 24 } else { 12 }, "Haus überfüllt", &|| {
+                format!("{} von {} {}", b.lager.summe(), b.raum(), hier())
+            });
             sag(b.fortschritt.is_finite() && b.geschirr.is_finite(), "keine Zahl", &hier);
             sag(b.lehre.is_none_or(|l| mensch(l.0)), "Lehrling", &hier);
             for g in Ware::ALLE {
@@ -362,7 +430,19 @@ impl Waechter {
             sag(mensch(g.wer), "offenes Grab", &|| g.name.clone());
         }
         if let Some(f) = w.fehde() {
-            let hier = || format!("{:?} {:?} seit {} bis {} ab {} heute {}, bote {:?} bande {}", f.herr, f.stand, f.seit, f.bis, f.ab, w.tag(), f.bote.and_then(|b| w.wer(b)).map(wer), f.bande);
+            let hier = || {
+                format!(
+                    "{:?} {:?} seit {} bis {} ab {} heute {}, bote {:?} bande {}",
+                    f.herr,
+                    f.stand,
+                    f.seit,
+                    f.bis,
+                    f.ab,
+                    w.tag(),
+                    f.bote.and_then(|b| w.wer(b)).map(wer),
+                    f.bande
+                )
+            };
             // A letter runs four days, every stage after it a few more.
             sag(w.tag() <= f.bis.max(f.ab) + 8, "Fehde kommt nicht voran", &hier);
             sag(f.freunde.iter().all(|&m| mensch(m)), "Freund in der Fehde", &hier);

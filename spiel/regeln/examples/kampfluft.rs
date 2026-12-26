@@ -38,8 +38,16 @@ fn main() {
                     z[0] += 1;
                     z[1] += dinge.iter().any(|s| s.drin(m.ort, 0.25)) as u32;
                     z[2] += (abstand(m.ort, g) < 1.) as u32;
-                    z[3] += w.leute.iter().any(|x| x.id != 0 && x.id != m.id && Some(x.id) != m.gegner && x.drin.is_none() && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, m.ort) < 0.6) as u32;
-                    z[4] += w.leute.iter().any(|x| x.id != 0 && x.id != m.id && Some(x.id) != m.gegner && x.drin.is_none() && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, m.ort) < 1.) as u32;
+                    z[3] += w
+                        .leute
+                        .iter()
+                        .any(|x| x.id != 0 && x.id != m.id && Some(x.id) != m.gegner && x.drin.is_none() && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, m.ort) < 0.6)
+                        as u32;
+                    z[4] += w
+                        .leute
+                        .iter()
+                        .any(|x| x.id != 0 && x.id != m.id && Some(x.id) != m.gegner && x.drin.is_none() && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, m.ort) < 1.)
+                        as u32;
                 }
             }
             z[5] += w.leute.iter().filter(|m| m.gegner.is_some()).count() as u32;

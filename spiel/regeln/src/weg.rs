@@ -157,10 +157,7 @@ impl Zaeune {
     }
     /// Does the straight line cut a fence, or brush against one it does not start or end at?
     fn quer(&self, a: Ort, b: Ort) -> bool {
-        !self.0.is_empty()
-            && Self::eimer(a, b).any(|e| {
-                self.0[e].iter().any(|z| streift(a, b, z))
-            })
+        !self.0.is_empty() && Self::eimer(a, b).any(|e| self.0[e].iter().any(|z| streift(a, b, z)))
     }
 }
 /// What the bits of a field stand for.
@@ -256,7 +253,21 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None, eng: alt.eng, zaeune: alt.zaeune, sperren: alt.sperren, tasche, mauern: alt.mauern };
+        let mut karte = Self {
+            stand: alt.stand,
+            offen: Self::richtungen(&kosten),
+            kosten,
+            fels: land.fels.clone(),
+            beet: alt.beet,
+            grund,
+            spuren,
+            wagen: None,
+            eng: alt.eng,
+            zaeune: alt.zaeune,
+            sperren: alt.sperren,
+            tasche,
+            mauern: alt.mauern,
+        };
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
@@ -301,13 +312,41 @@ impl Karte {
     }
     /// A copy without the known routes.
     pub(crate) fn nackt(&self) -> Self {
-        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new(), eng: self.eng.clone(), zaeune: self.zaeune.clone(), sperren: self.sperren.clone(), tasche: self.tasche.clone(), mauern: self.mauern.clone() }
+        Self {
+            stand: self.stand,
+            offen: self.offen.clone(),
+            beet: self.beet.clone(),
+            wagen: None,
+            kosten: self.kosten.clone(),
+            fels: self.fels.clone(),
+            grund: self.grund.clone(),
+            spuren: HashMap::new(),
+            eng: self.eng.clone(),
+            zaeune: self.zaeune.clone(),
+            sperren: self.sperren.clone(),
+            tasche: self.tasche.clone(),
+            mauern: self.mauern.clone(),
+        }
     }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
         let mut kosten = self.kosten.clone();
         kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        let mut k = Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None, eng: self.eng.clone(), zaeune: self.zaeune.clone(), sperren: self.sperren.clone(), tasche: self.tasche.clone(), mauern: self.mauern.clone() };
+        let mut k = Self {
+            stand: self.stand,
+            offen: Self::richtungen(&kosten),
+            kosten,
+            fels: self.fels.clone(),
+            beet: self.beet.clone(),
+            grund: self.grund.clone(),
+            spuren: HashMap::new(),
+            wagen: None,
+            eng: self.eng.clone(),
+            zaeune: self.zaeune.clone(),
+            sperren: self.sperren.clone(),
+            tasche: self.tasche.clone(),
+            mauern: self.mauern.clone(),
+        };
         k.uebergaenge();
         k
     }
@@ -631,7 +670,9 @@ impl Karte {
                 if hinaus {
                     break;
                 }
-                reihe.extend(RICHTUNG.iter().enumerate().filter(|(k, _)| self.offen[f] & 1 << k != 0).map(|(_, &[x, y])| (f as i32 + x + y * N as i32) as usize).filter(|&h| da.insert(h)));
+                reihe.extend(
+                    RICHTUNG.iter().enumerate().filter(|(k, _)| self.offen[f] & 1 << k != 0).map(|(_, &[x, y])| (f as i32 + x + y * N as i32) as usize).filter(|&h| da.insert(h)),
+                );
             }
             if hinaus { weit.extend(da) } else { taschen.extend(da) }
         }
@@ -683,7 +724,8 @@ impl Karte {
                 };
                 let (x, y) = (f % N, f / N);
                 // Amid water or rock its neighbours say it all.
-                if weit > 0 && x > 0 && y > 0 && x + 1 < N && y + 1 < N && [f - 1, f + 1, f - N, f + N, f - N - 1, f - N + 1, f + N - 1, f + N + 1].iter().all(|&g| kosten[g] == 0) {
+                if weit > 0 && x > 0 && y > 0 && x + 1 < N && y + 1 < N && [f - 1, f + 1, f - N, f + N, f - N - 1, f - N + 1, f + N - 1, f + N + 1].iter().all(|&g| kosten[g] == 0)
+                {
                     continue;
                 }
                 // The wagon cuts the corners its ox goes round.
@@ -699,7 +741,21 @@ impl Karte {
                 teuer[f] = u8::MAX;
             }
             let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
-            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), tasche: self.tasche.clone(), mauern: self.mauern.clone(), spuren: HashMap::new(), wagen: None, eng: vec![], zaeune: zaeune.clone(), sperren: sperren.clone() })
+            Box::new(Self {
+                stand: 0,
+                kosten,
+                offen: offen.clone(),
+                grund: grund.clone(),
+                fels: fels.clone(),
+                beet: beet.clone(),
+                tasche: self.tasche.clone(),
+                mauern: self.mauern.clone(),
+                spuren: HashMap::new(),
+                wagen: None,
+                eng: vec![],
+                zaeune: zaeune.clone(),
+                sperren: sperren.clone(),
+            })
         })
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {

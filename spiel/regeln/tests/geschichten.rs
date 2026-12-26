@@ -117,7 +117,24 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
     assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
 }
 fn alte_sachen() -> impl Iterator<Item = Sache> {
-    [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn, Sache::Einkauf]
+    [
+        Sache::Verlaufen,
+        Sache::Fund,
+        Sache::Wette,
+        Sache::Nachbar,
+        Sache::Hochzeit,
+        Sache::Nickerchen,
+        Sache::Schlafwandler,
+        Sache::Nachtsuche,
+        Sache::Lagerfeuer,
+        Sache::Morgenplan,
+        Sache::Nachtwache,
+        Sache::Zecher,
+        Sache::Raschelt,
+        Sache::Fruehauf,
+        Sache::Hahn,
+        Sache::Einkauf,
+    ]
     .into_iter()
     .chain([Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Sache::Fremder))
 }
@@ -264,7 +281,9 @@ fn was_genannt_wird_ist_zu_sehen() {
             }
         }
     }
-    fehler.extend(NUR_WORTE.iter().flat_map(|x| x.1.split(' ').map(move |w| (x.0, w.to_string()))).filter(|x| !benutzt.contains(x)).map(|x| format!("{x:?} kommt gar nicht mehr vor")));
+    fehler.extend(
+        NUR_WORTE.iter().flat_map(|x| x.1.split(' ').map(move |w| (x.0, w.to_string()))).filter(|x| !benutzt.contains(x)).map(|x| format!("{x:?} kommt gar nicht mehr vor")),
+    );
     assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
 }
 #[test]
@@ -344,7 +363,11 @@ fn jede_kleine_geschichte_laesst_sich_ansehen() {
     let basis = dorf(saat(), 6.);
     let nr: Vec<u8> = (0..KLEIN.len() as u8).collect();
     let fehler: Vec<String> = std::thread::scope(|s| {
-        let h: Vec<_> = nr.chunks(nr.len().div_ceil(4)).map(|teil| (teil.to_vec(), basis.clone())).map(|(teil, b)| s.spawn(move || teil.into_iter().flat_map(|k| probiere(&b, k)).collect::<Vec<_>>())).collect();
+        let h: Vec<_> = nr
+            .chunks(nr.len().div_ceil(4))
+            .map(|teil| (teil.to_vec(), basis.clone()))
+            .map(|(teil, b)| s.spawn(move || teil.into_iter().flat_map(|k| probiere(&b, k)).collect::<Vec<_>>()))
+            .collect();
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     // What has nobody or no place for it in this village gets its chance in the next one.
@@ -443,7 +466,11 @@ fn die_alten_zeigen_auch_etwas() {
         Sache::Morgenplan => 20.,
         _ => 4.6,
     };
-    let alle: Vec<(Sache, u8)> = [Sache::Verlaufen, Sache::Fund, Sache::Hochzeit, Sache::Nachtsuche, Sache::Zecher, Sache::Morgenplan, Sache::Raschelt, Sache::Hahn].into_iter().flat_map(|s| (0..s.fassungen()).map(move |f| (s, f))).filter(|x| !besetzung(x.0, x.1).is_empty()).collect();
+    let alle: Vec<(Sache, u8)> = [Sache::Verlaufen, Sache::Fund, Sache::Hochzeit, Sache::Nachtsuche, Sache::Zecher, Sache::Morgenplan, Sache::Raschelt, Sache::Hahn]
+        .into_iter()
+        .flat_map(|s| (0..s.fassungen()).map(move |f| (s, f)))
+        .filter(|x| !besetzung(x.0, x.1).is_empty())
+        .collect();
     let fehler: Vec<String> = std::thread::scope(|x| {
         let h: Vec<_> = alle.iter().map(|a| (*a, basis.clone())).map(|((s, f), b)| x.spawn(move || zeige_alte(b, s, f, zeiten(s)))).collect();
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
@@ -525,7 +552,9 @@ fn zu_sehen(w: &Welt) -> impl Iterator<Item = String> {
 fn beim_lesen_laeuft_keine_frist() {
     let mut w = dorf(2, 1.4);
     w.vorfall = None;
-    let k = (0..KLEIN.len() as u8).find(|&k| KLEIN[k as usize].nach.is_none() && KLEIN[k as usize].zeit.0 < 10. && KLEIN[k as usize].zeit.1 > 16. && w.beginne(Sache::Klein(k))).unwrap();
+    let k = (0..KLEIN.len() as u8)
+        .find(|&k| KLEIN[k as usize].nach.is_none() && KLEIN[k as usize].zeit.0 < 10. && KLEIN[k as usize].zeit.1 > 16. && w.beginne(Sache::Klein(k)))
+        .unwrap();
     while w.vorfall_offen().is_none() {
         w.schritt();
     }
@@ -542,7 +571,13 @@ fn beim_lesen_laeuft_keine_frist() {
     (0..2000).for_each(|_| w.schritt());
     assert!(w.vorfall.is_none());
     let neu = (w.gemeldet - n) as usize;
-    assert!(w.meldungen.iter().rev().take(neu).any(|m| m.was == Was::Ausgang(Sache::Klein(k), if let Was::Ausgang(_, n, _) = &m.was { n.clone() } else { String::new() }, STUMM as i32)));
+    assert!(
+        w.meldungen
+            .iter()
+            .rev()
+            .take(neu)
+            .any(|m| m.was == Was::Ausgang(Sache::Klein(k), if let Was::Ausgang(_, n, _) = &m.was { n.clone() } else { String::new() }, STUMM as i32))
+    );
 }
 /// Somebody goes for the bucket, pours it, and the sleeper is on his feet.
 #[test]
@@ -576,7 +611,10 @@ fn jede_nachtszene_wird_gespielt() {
     let fehler = |saat: u64, welche: Vec<usize>| -> Vec<(usize, String)> {
         let basis = dorf(saat, 6.);
         std::thread::scope(|s| {
-            let h: Vec<_> = (0..4).map(|t| (basis.clone(), welche.iter().copied().skip(t).step_by(4).collect::<Vec<_>>())).map(|(b, v)| s.spawn(move || v.into_iter().flat_map(|k| spiele_szene(&b, k).into_iter().map(move |f| (k, f))).collect::<Vec<_>>())).collect();
+            let h: Vec<_> = (0..4)
+                .map(|t| (basis.clone(), welche.iter().copied().skip(t).step_by(4).collect::<Vec<_>>()))
+                .map(|(b, v)| s.spawn(move || v.into_iter().flat_map(|k| spiele_szene(&b, k).into_iter().map(move |f| (k, f))).collect::<Vec<_>>()))
+                .collect();
             h.into_iter().flat_map(|h| h.join().unwrap()).collect()
         })
     };
@@ -620,7 +658,16 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
             t.extend(id.and_then(|id| w.wer(id)).filter(|m| m.drin.is_none() || m.haltung == Haltung::Strecken).map(|m| format!("{:?}", m.haltung)));
         }
     }
-    let soll = |p: &[S]| p.iter().filter_map(|s| match s { S::Tu(h, _) => Some(format!("{h:?}")), S::Guss => Some("Giessen".into()), S::Umarme => Some("Umarmen".into()), _ => None }).collect::<BTreeSet<_>>();
+    let soll = |p: &[S]| {
+        p.iter()
+            .filter_map(|s| match s {
+                S::Tu(h, _) => Some(format!("{h:?}")),
+                S::Guss => Some("Giessen".into()),
+                S::Umarme => Some("Umarmen".into()),
+                _ => None,
+            })
+            .collect::<BTreeSet<_>>()
+    };
     let mut fehler = vec![];
     for (wer, (t, p)) in ["erste", "zweite"].iter().zip(tut.iter().zip([b.a, b.b])) {
         let fehlt: Vec<_> = soll(p).difference(t).cloned().collect();
@@ -679,7 +726,10 @@ fn jede_geschichte_passt_in_ihre_jahreszeit() {
             };
             let n = "Ute|Kunz";
             let worte = [geschichten::zettel(s, f, n), geschichten::sagt(s, f, n, false), geschichten::sagt(s, f, n, true)];
-            let worte = worte.into_iter().chain((0..4).map(|k| geschichten::antwort(s, f, n, k))).chain([0, 1, 2, 3, STUMM as i32].into_iter().filter_map(|k| geschichten::ausgang(s, f, n, k)));
+            let worte = worte
+                .into_iter()
+                .chain((0..4).map(|k| geschichten::antwort(s, f, n, k)))
+                .chain([0, 1, 2, 3, STUMM as i32].into_iter().filter_map(|k| geschichten::ausgang(s, f, n, k)));
             worte.for_each(|t| lies(format!("{s:?}/{f}"), t));
         }
         for (nr, f) in w.szenen_jetzt() {

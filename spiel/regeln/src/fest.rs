@@ -141,7 +141,13 @@ impl Welt {
             }
             return self.zeit + 0.5 * TAG as f64 > f.ab;
         }
-        let wann = if h < BEGINN { BEGINN - h } else if heute { 0. } else { BEGINN + 24. - h };
+        let wann = if h < BEGINN {
+            BEGINN - h
+        } else if heute {
+            0.
+        } else {
+            BEGINN + 24. - h
+        };
         let ab = self.zeit + (wann / 24. * TAG) as f64;
         self.naechste += 1;
         let ort = rest.as_ref().map_or_else(|| self.festmitte(), |f| f.ort);
@@ -149,7 +155,25 @@ impl Welt {
         // What stands there already is not carried away for one evening.
         let zeit = rest.as_ref().map_or(Some(festzeit((ab / TAG as f64) as u32)), |f| f.zeit);
         let (dinge, musik) = rest.map_or((vec![], ort), |f| (f.dinge, f.musik));
-        self.feier = Some(Feier { id: self.naechste, anlass, zeit, steht: false, ort, ab, bis, dinge, musik, paar, ware, gebracht: 0, laeuft: false, hoch: None, raeumt: false, trupp: vec![], lager: vec![] });
+        self.feier = Some(Feier {
+            id: self.naechste,
+            anlass,
+            zeit,
+            steht: false,
+            ort,
+            ab,
+            bis,
+            dinge,
+            musik,
+            paar,
+            ware,
+            gebracht: 0,
+            laeuft: false,
+            hoch: None,
+            raeumt: false,
+            trupp: vec![],
+            lager: vec![],
+        });
         if wann <= 0. {
             self.fest_beginnt();
         }
@@ -365,7 +389,13 @@ impl Welt {
             self.in_die_arme(b, a);
             mitte = vec![a, b];
         }
-        for (id, ort) in self.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < KREIS + 5. && self.gast(m) && !mitte.contains(&m.id)).map(|m| (m.id, m.ort)).collect::<Vec<_>>() {
+        for (id, ort) in self
+            .leute
+            .iter()
+            .filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < KREIS + 5. && self.gast(m) && !mitte.contains(&m.id))
+            .map(|m| (m.id, m.ort))
+            .collect::<Vec<_>>()
+        {
             if abstand(ort, f.ort) < 0.3 || self.spielleute().contains(&Some(id)) {
                 continue;
             }
@@ -478,7 +508,13 @@ impl Welt {
         if m.wer == Wer::Kind || f.paar.is_some_and(|(a, b)| a == m.id || b == m.id) {
             return false;
         }
-        let steht = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Verkaufen, ..))) && (abstand(x.ort, o) < 1.1 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 1.1))));
+        let steht = |o: Ort| {
+            self.leute.iter().any(|x| {
+                x.id != m.id
+                    && x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Verkaufen, ..)))
+                    && (abstand(x.ort, o) < 1.1 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 1.1)))
+            })
+        };
         let frei = f.dinge.iter().filter(|a| a.was == Festding::Bude && a.fertig() && !steht(a.innen())).filter_map(|a| Some((self.hinter_der_theke(a)?, a.ort, a.dreh)));
         let Some((o, hier, w)) = frei.min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort))) else { return false };
         p.extend([Tun::Geh(o), Tun::Schau(um(hier, w, 3.)), tu(Haltung::Verkaufen, 26.)]);
@@ -488,7 +524,10 @@ impl Welt {
     fn vor_der_tanne(&mut self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) -> bool {
         let Some(a) = f.dinge.iter().find(|a| a.was == Festding::Tanne && a.fertig()) else { return false };
         let von = richtung(a.ort, f.ort) + self.zufall.zwischen(-0.9, 0.9);
-        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 3.1)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { return false };
+        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 3.1)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o))
+        else {
+            return false;
+        };
         p.push_back(if m.wer == Wer::Kind { Tun::Renn(o) } else { Tun::Geh(o) });
         p.extend([Tun::Schau(a.ort), tu(Haltung::Staunen, 5.), tu([Haltung::Zeigen, Haltung::Lachen, Haltung::Winken][m.id as usize % 3], 2.4)]);
         true
@@ -623,7 +662,11 @@ impl Welt {
                     (x, [x.ort[0] + (m.ort[0] - x.ort[0]) * k, x.ort[1] + (m.ort[1] - x.ort[1]) * k])
                 })
                 .filter(|(x, z)| {
-                    luftig(self, *z) && !self.leute.iter().any(|y| y.id != x.id && y.id != m.id && (abstand(y.ort, *z) < 1.3 || y.plan.iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, x.ort) < 1.3))))
+                    luftig(self, *z)
+                        && !self
+                            .leute
+                            .iter()
+                            .any(|y| y.id != x.id && y.id != m.id && (abstand(y.ort, *z) < 1.3 || y.plan.iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, x.ort) < 1.3))))
                 })
                 .min_by(|a, b| abstand(a.0.ort, m.ort).total_cmp(&abstand(b.0.ort, m.ort)))
                 .map(|(x, z)| (x.id, x.ort, z));

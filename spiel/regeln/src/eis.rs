@@ -135,7 +135,10 @@ impl Welt {
     /// somewhere, as in summer, nor the anglers at their stage.
     pub fn auf_dem_eis(&self, m: &Mensch) -> bool {
         let will = m.plan.iter().any(|t| matches!(t, Tun::Eis(..)));
-        m.drin.is_none() && m.hoch <= 0. && self.land.y(m.ort) < 0. && !self.karte.frei(m.ort)
+        m.drin.is_none()
+            && m.hoch <= 0.
+            && self.land.y(m.ort) < 0.
+            && !self.karte.frei(m.ort)
             && (will || self.eis.dick > 0. && !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))))
             && !self.bauten.iter().any(|b| b.art == Fischer && b.drin(m.ort, 2.))
             && !self.bruecken.iter().any(|b| b.hoehe(m.ort).is_some())
@@ -256,7 +259,11 @@ impl Welt {
     /// Somebody else runs, slides or sits on it.
     fn bahn_besetzt(&self, wer: u32) -> bool {
         let Some(b) = &self.bahn else { return true };
-        self.leute.iter().any(|x| x.id != wer && x.id != 0 && (matches!(x.plan.front(), Some(Tun::Eis(_, Haltung::Rennen | Haltung::Schlittern))) && x.haltung != Haltung::Stehen || b.drauf(x.ort) && self.land.y(x.ort) < 0.))
+        self.leute.iter().any(|x| {
+            x.id != wer
+                && x.id != 0
+                && (matches!(x.plan.front(), Some(Tun::Eis(_, Haltung::Rennen | Haltung::Schlittern))) && x.haltung != Haltung::Stehen || b.drauf(x.ort) && self.land.y(x.ort) < 0.)
+        })
     }
     /// Is there still time for a few rounds before the ice, the light or the robbers say no?
     fn bahn_frei(&self) -> bool {
@@ -280,7 +287,11 @@ impl Welt {
         // Everybody waits in a place of their own.
         let platz = |k: u32| b.punkt(-0.5 - 0.6 * (k / 2) as f32, 0.55 + 0.6 * (k % 2) as f32);
         // Whoever stands there already before the last run has no way there in the plan any more.
-        let vergeben = |o: Ort| self.leute.iter().any(|x| x.id != m.id && (x.drin.is_none() && abstand(x.ort, o) < 0.3 || x.plan.iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1))));
+        let vergeben = |o: Ort| {
+            self.leute
+                .iter()
+                .any(|x| x.id != m.id && (x.drin.is_none() && abstand(x.ort, o) < 0.3 || x.plan.iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1))))
+        };
         // On a day when all go sliding there are nine.
         let k = (0..6).map(|i| (m.id + i) % 6).chain(6..10).find(|&k| !vergeben(platz(k))).unwrap_or(0);
         let warten = platz(k);
@@ -315,7 +326,9 @@ impl Welt {
         }
         let b = self.bahn.clone().unwrap();
         let mitte = b.punkt(5., 0.);
-        if self.leute.iter().filter(|x| x.wer != Wer::Kind && (abstand(x.ort, mitte) < 11. || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, mitte) < 11.)))).count() >= 4 {
+        if self.leute.iter().filter(|x| x.wer != Wer::Kind && (abstand(x.ort, mitte) < 11. || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, mitte) < 11.)))).count()
+            >= 4
+        {
             return false;
         }
         if self.zufall.zahl() < if rutscht { 0.6 } else { 0.22 } {
@@ -357,7 +370,11 @@ impl Welt {
             // Small steps out here.
             _ => 0.95,
         };
-        if d > 0.15 && !crate::leute::drehen(&mut m.blick, ziel, dt * 6.) && h != Haltung::Schlittern && (crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI).abs() > 1. {
+        if d > 0.15
+            && !crate::leute::drehen(&mut m.blick, ziel, dt * 6.)
+            && h != Haltung::Schlittern
+            && (crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI).abs() > 1.
+        {
             Self::haltung(m, Haltung::Stehen);
             return false;
         }

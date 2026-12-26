@@ -160,6 +160,10 @@ fn das_lager_steht_auf_einer_wiese() {
     let o = w.fehde().unwrap().feld;
     assert!(w.fehde().unwrap().stand == Stand::Lager);
     let eng: Vec<_> = w.bauten.iter().filter(|b| b.drin(o, 6.)).map(|b| (b.art, b.ort)).collect();
-    println!("Lager {o:?}, Baum {:.1}, Tor {:?}", w.land.baeume.iter().filter(|b| b.gefaellt.is_none()).map(|b| abstand(b.ort, o)).fold(99., f32::min), w.bauten.iter().filter(|b| b.art == Art::Tor).map(|b| abstand(b.ort, o) as i32).collect::<Vec<_>>());
+    println!(
+        "Lager {o:?}, Baum {:.1}, Tor {:?}",
+        w.land.baeume.iter().filter(|b| b.gefaellt.is_none()).map(|b| abstand(b.ort, o)).fold(99., f32::min),
+        w.bauten.iter().filter(|b| b.art == Art::Tor).map(|b| abstand(b.ort, o) as i32).collect::<Vec<_>>()
+    );
     assert!(eng.is_empty(), "{o:?}: {eng:?}");
 }

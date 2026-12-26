@@ -33,7 +33,15 @@ fn lauf(saat: u64, text: &str, tage: u32, aus: Option<String>) -> String {
         for b in w.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !bekannt.contains(&b.id)) {
             let wachen = w.dorf().filter(|m| w.ist_wache(m)).count();
             let hin = w.dorf().map(|m| abstand(m.ort, b.start)).fold(f32::MAX, f32::min);
-            o += &format!("Tag {} {:.2} BANDE {} mit {} Köpfen, Wachen {wachen}, Ring zu {}, nächster Mensch {hin:.0} m, ruht {}\n", w.tag(), w.stunde(), b.id, b.koepfe, w.ring.zu, b.ruht());
+            o += &format!(
+                "Tag {} {:.2} BANDE {} mit {} Köpfen, Wachen {wachen}, Ring zu {}, nächster Mensch {hin:.0} m, ruht {}\n",
+                w.tag(),
+                w.stunde(),
+                b.id,
+                b.koepfe,
+                w.ring.zu,
+                b.ruht()
+            );
             if let (Some(p), false) = (&aus, gespeichert) {
                 std::fs::write(format!("{p}-{saat}.json"), &abend).unwrap();
                 gespeichert = true;
@@ -47,7 +55,24 @@ fn lauf(saat: u64, text: &str, tage: u32, aus: Option<String>) -> String {
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;
         gelesen = w.gemeldet;
         for m in w.meldungen.iter().skip(w.meldungen.len() - neu) {
-            if matches!(m.was, Was::Raeuber(_) | Was::Leiter(_) | Was::Ueberstanden(..) | Was::Sieg(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Geraubt(..) | Was::Abgeblasen | Was::Zurueck(..) | Was::Verloren(..) | Was::Abgezogen(_) | Was::Feuerschein(_) | Was::Bruch(_) | Was::Brand(_) | Was::Tot(..)) {
+            if matches!(
+                m.was,
+                Was::Raeuber(_)
+                    | Was::Leiter(_)
+                    | Was::Ueberstanden(..)
+                    | Was::Sieg(_)
+                    | Was::Verwundet(_)
+                    | Was::Truhe(_)
+                    | Was::Geraubt(..)
+                    | Was::Abgeblasen
+                    | Was::Zurueck(..)
+                    | Was::Verloren(..)
+                    | Was::Abgezogen(_)
+                    | Was::Feuerschein(_)
+                    | Was::Bruch(_)
+                    | Was::Brand(_)
+                    | Was::Tot(..)
+            ) {
                 let da = w.leute.iter().filter(|x| matches!(x.rolle, Rolle::Raeuber(b) if w.banden.iter().any(|y| y.id == b && y.lager.is_none())) && x.tot.is_none()).count();
                 o += &format!("  Tag {} {:.2} {:?}  ({da} Räuber da)\n", w.tag(), w.stunde(), m.was);
             }

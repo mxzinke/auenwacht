@@ -220,7 +220,13 @@ pub fn lademarke(was: &str) {
         // Ways to draw that Godot has worked out so far: ahead of time beside the game, and those a picture had to wait for.
         use godot::classes::performance::Monitor as M;
         let n = |m| Performance::singleton().get_monitor(m) as u32;
-        godot_print!("FARBEN voraus {} + {}, im Bild {}, nachgebessert {}", n(M::PIPELINE_COMPILATIONS_MESH), n(M::PIPELINE_COMPILATIONS_SURFACE), n(M::PIPELINE_COMPILATIONS_DRAW), n(M::PIPELINE_COMPILATIONS_SPECIALIZATION));
+        godot_print!(
+            "FARBEN voraus {} + {}, im Bild {}, nachgebessert {}",
+            n(M::PIPELINE_COMPILATIONS_MESH),
+            n(M::PIPELINE_COMPILATIONS_SURFACE),
+            n(M::PIPELINE_COMPILATIONS_DRAW),
+            n(M::PIPELINE_COMPILATIONS_SPECIALIZATION)
+        );
     }
 }
 pub fn beginne(name: &str, bilder: usize) {
@@ -228,11 +234,7 @@ pub fn beginne(name: &str, bilder: usize) {
     thread_local!(static HOERT: RefCell<bool> = const { RefCell::new(false) });
     if !HOERT.replace(true) {
         vor.connect("frame_pre_draw", &Callable::from_fn("profil_vor", |_| LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.stueck("Godot: Szene danach")))));
-        nach.connect("frame_post_draw", &Callable::from_fn("profil_nach", |_| {
-            LAUF.with_borrow_mut(|l| {
-                l.iter_mut().for_each(|l| l.stueck("Godot: Zeichnen"))
-            })
-        }));
+        nach.connect("frame_post_draw", &Callable::from_fn("profil_nach", |_| LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.stueck("Godot: Zeichnen")))));
     }
     LAUF.set(Some(Lauf { name: name.into(), noch: bilder, faeden: faeden(), anfang: Some(std::time::Instant::now()), ..Default::default() }));
 }

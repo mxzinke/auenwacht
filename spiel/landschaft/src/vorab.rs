@@ -1,11 +1,16 @@
 //! Hands the depth and the picture of everything solid to the shaders that look through something. Without this Godot
 //! settles the smoothed edges a second time and copies both, for something that already exists.
+use crate::fugen;
 use godot::classes::{
-    CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, ProjectSettings, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude, Texture2Drd, Viewport,
-    VisibleOnScreenNotifier3D, compositor_effect::EffectCallbackType, image::Format, rendering_device::{DataFormat, TextureSamples, TextureUsageBits}, rendering_server::ViewportMsaa, viewport::Msaa,
+    CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, ProjectSettings, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude,
+    Texture2Drd, Viewport, VisibleOnScreenNotifier3D,
+    compositor_effect::EffectCallbackType,
+    image::Format,
+    rendering_device::{DataFormat, TextureSamples, TextureUsageBits},
+    rendering_server::ViewportMsaa,
+    viewport::Msaa,
 };
 use godot::prelude::*;
-use crate::fugen;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 

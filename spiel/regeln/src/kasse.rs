@@ -1,9 +1,9 @@
 //! The purse: every thaler in and out under its own sign, pay for the guards and masons for the castle.
 //! None of it before the place holds a market, and never without a warning.
+use crate::festbau::Festlast;
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::festbau::Festlast;
 use crate::{Art::*, JAHRESZEIT, Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -239,7 +239,12 @@ impl Welt {
         if self.taler >= self.lohn_von(m, self.tag()) {
             p.extend([Tun::Tu(Haltung::Heben, 1.6, Wirkung::Sold), Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
         } else {
-            p.extend([Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Sold), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts), Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts), Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts)]);
+            p.extend([
+                Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Sold),
+                Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts),
+                Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts),
+                Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts),
+            ]);
         }
         true
     }
@@ -328,7 +333,18 @@ impl Welt {
         let Some((ort, wand)) = platz else { return };
         let Some(id) = self.helfer(ort, &[]).into_iter().next() else { return };
         let klopf = |w| Tun::Tu(Haltung::Haemmern, 12., w);
-        self.rufe(id, vec![Tun::Geh(ort), Tun::Schau(wand), Tun::Tu(Haltung::Suchen, 3., Wirkung::Nichts), klopf(Wirkung::Nichts), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts), klopf(Wirkung::Unterhalt), Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts)]);
+        self.rufe(
+            id,
+            vec![
+                Tun::Geh(ort),
+                Tun::Schau(wand),
+                Tun::Tu(Haltung::Suchen, 3., Wirkung::Nichts),
+                klopf(Wirkung::Nichts),
+                Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts),
+                klopf(Wirkung::Unterhalt),
+                Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts),
+            ],
+        );
     }
     /// Two boards and a chest: carried out, put up, carried in again.
     fn tisch_sekunde(&mut self) {
@@ -346,11 +362,34 @@ impl Welt {
         let davor = [ort[0] + 0.95 * dreh.sin(), ort[1] + 0.95 * dreh.cos()];
         let (tor, hof) = (self.bauten[0].tuer(), self.bauten[0].ort);
         let plan = if !self.kasse.tisch {
-            vec![Tun::Geh(tor), Tun::Schau(hof), Tun::Tu(Haltung::Heben, 1.6, Wirkung::Festlast(Festlast::Bretter)), Tun::Geh(davor), Tun::Schau(ort), Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Festweg), Tun::Tu(Haltung::Haemmern, 14., Wirkung::Zahltisch), Tun::Tu(Haltung::Suchen, 2.5, Wirkung::Nichts)]
+            vec![
+                Tun::Geh(tor),
+                Tun::Schau(hof),
+                Tun::Tu(Haltung::Heben, 1.6, Wirkung::Festlast(Festlast::Bretter)),
+                Tun::Geh(davor),
+                Tun::Schau(ort),
+                Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Festweg),
+                Tun::Tu(Haltung::Haemmern, 14., Wirkung::Zahltisch),
+                Tun::Tu(Haltung::Suchen, 2.5, Wirkung::Nichts),
+            ]
         } else if raus {
-            vec![Tun::Geh(tor), Tun::Schau(hof), Tun::Tu(Haltung::Heben, 1.6, Wirkung::Festlast(Festlast::Truhe)), Tun::Geh(davor), Tun::Schau(ort), Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Zahltruhe(true))]
+            vec![
+                Tun::Geh(tor),
+                Tun::Schau(hof),
+                Tun::Tu(Haltung::Heben, 1.6, Wirkung::Festlast(Festlast::Truhe)),
+                Tun::Geh(davor),
+                Tun::Schau(ort),
+                Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Zahltruhe(true)),
+            ]
         } else {
-            vec![Tun::Geh(davor), Tun::Schau(ort), Tun::Tu(Haltung::Heben, 1.4, Wirkung::Zahltruhe(false)), Tun::Geh(tor), Tun::Schau(hof), Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Festweg)]
+            vec![
+                Tun::Geh(davor),
+                Tun::Schau(ort),
+                Tun::Tu(Haltung::Heben, 1.4, Wirkung::Zahltruhe(false)),
+                Tun::Geh(tor),
+                Tun::Schau(hof),
+                Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Festweg),
+            ]
         };
         self.rufe(id, plan);
     }

@@ -119,6 +119,7 @@ impl Schau {
 }
 /// Mean over five by five.
 fn weich(v: &[f32]) -> Vec<f32> {
-    let reihe = |v: &[f32], s: usize| -> Vec<f32> { (0..S * S).map(|k| (0..5).filter_map(|i| (k + i * s).checked_sub(2 * s)).filter_map(|j| v.get(j)).sum::<f32>() / 5.).collect() };
+    let reihe =
+        |v: &[f32], s: usize| -> Vec<f32> { (0..S * S).map(|k| (0..5).filter_map(|i| (k + i * s).checked_sub(2 * s)).filter_map(|j| v.get(j)).sum::<f32>() / 5.).collect() };
     reihe(&reihe(v, 1), S)
 }

@@ -198,7 +198,13 @@ pub(crate) fn belag_lesen<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D:
         Alt(bool),
         Neu(u8),
     }
-    Ok(Vec::<Feld>::deserialize(d)?.into_iter().map(|f| match f { Feld::Alt(b) => b as u8 * 2, Feld::Neu(n) => n }).collect())
+    Ok(Vec::<Feld>::deserialize(d)?
+        .into_iter()
+        .map(|f| match f {
+            Feld::Alt(b) => b as u8 * 2,
+            Feld::Neu(n) => n,
+        })
+        .collect())
 }
 fn weich(a: &[f32]) -> Vec<f32> {
     let k = [0.06, 0.24, 0.4, 0.24, 0.06];
@@ -535,7 +541,11 @@ impl Bau {
         if self.kirche.is_some() {
             return self.kirchenposten();
         }
-        if self.art == Weg { kosten(laenge(&self.zug), self.decke, self.bruecke).into() } else { crate::ring::kosten(self.art, self.stufe).map_or(self.art.plan().preis, |k| k.0).into() }
+        if self.art == Weg {
+            kosten(laenge(&self.zug), self.decke, self.bruecke).into()
+        } else {
+            crate::ring::kosten(self.art, self.stufe).map_or(self.art.plan().preis, |k| k.0).into()
+        }
     }
     /// Seconds of work of one builder.
     pub fn muehe(&self) -> f32 {
@@ -981,7 +991,13 @@ impl Welt {
         if let Some(((_, s), z)) = nah.filter(|x| x.0.0 < 2.6) {
             // Rather to the end than just beside it.
             let l = laenge(z);
-            let s = if s < 1.5 { 0. } else if s > l - 1.5 { l } else { s };
+            let s = if s < 1.5 {
+                0.
+            } else if s > l - 1.5 {
+                l
+            } else {
+                s
+            };
             return punkt(z, s).0;
         }
         let tueren = self.bauten.iter().filter(|b| !matches!(b.art, Weg | Mauer | Acker | Weide | Marktplatz)).map(|b| b.tuer());

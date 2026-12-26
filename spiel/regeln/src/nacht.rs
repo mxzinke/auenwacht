@@ -173,7 +173,12 @@ impl Welt {
             self.vorhaben = Some(Vorhaben { start: start(self), koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
         }
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
-        if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen) {
+        if self.vorhaben.is_none()
+            && self.rang >= crate::wunsch::Rang::Hofdorf
+            && seit >= 3
+            && self.verlockung() > 60.
+            && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen)
+        {
             self.vorhaben = Some(Vorhaben { start: start(self), koepfe: 0, frueh: false });
         }
         self.feuerschein();
@@ -183,7 +188,15 @@ impl Welt {
         let Some(v) = self.vorhaben.as_ref().filter(|v| v.koepfe > 0) else { return };
         let was = Klatsch::Raeuber(v.start, v.koepfe);
         let start = v.start;
-        let Some((id, name, ort)) = self.dorf().filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m)).map(|m| (m, abstand(m.ort, start) + if m.drin.is_some() { 100. } else { 0. })).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(m, _)| (m.id, m.name.clone(), m.ort)) else { return };
+        let Some((id, name, ort)) = self
+            .dorf()
+            .filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m))
+            .map(|m| (m, abstand(m.ort, start) + if m.drin.is_some() { 100. } else { 0. }))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(m, _)| (m.id, m.name.clone(), m.ort))
+        else {
+            return;
+        };
         self.geruecht = Some(Geruecht { mensch: id, name: name.clone(), was, gehoert: false, tag: self.tag() });
         self.melde(Was::Feuerschein(name), ort);
     }
@@ -338,7 +351,8 @@ impl Welt {
     fn dringend(&self) -> Option<Klatsch> {
         let tag = (self.tag() + 1..).find(|t| self.ist_markttag(*t))?;
         let gibt = |w: &Ware| self.bestand(*w) >= 4 || self.bauten.iter().any(|b| b.rezept().is_some_and(|r| r.2.iter().any(|x| x.0 == *w)));
-        let mut v: Vec<(Gast, Ware)> = self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(move |w| g.bringt().iter().all(|b| b.0 != *w)).filter(gibt).map(move |w| (g, w))).collect();
+        let mut v: Vec<(Gast, Ware)> =
+            self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(move |w| g.bringt().iter().all(|b| b.0 != *w)).filter(gibt).map(move |w| (g, w))).collect();
         v.sort_by_key(|x| std::cmp::Reverse(self.bestand(x.1)));
         v.truncate(3);
         (!v.is_empty()).then(|| {

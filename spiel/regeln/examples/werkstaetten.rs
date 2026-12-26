@@ -32,7 +32,8 @@ fn main() {
                 let b = w.bau(id).unwrap();
                 // Free on the side one looks from.
                 abstand(b.ort, o) > 17. + gross / 2.
-            }) && w.land.bachspiegel(o).is_none() && !matches!(w.pruefe(art, o, dreh), Err(bauen::Nein::Wasser | bauen::Nein::Hang | bauen::Nein::Belegt | bauen::Nein::KeinWeg))
+            }) && w.land.bachspiegel(o).is_none()
+                && !matches!(w.pruefe(art, o, dreh), Err(bauen::Nein::Wasser | bauen::Nein::Hang | bauen::Nein::Belegt | bauen::Nein::KeinWeg))
         });
         let Some(ort) = ort else {
             println!("kein Platz für {art:?}");

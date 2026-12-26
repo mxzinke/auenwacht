@@ -1,8 +1,8 @@
 //! A player who does nothing but what Wendelin points at: shows where his advice leads into a dead end.
-use crate::rat::{self, Rat};
-use crate::tafel::{Blatt, Modus, Wahl, Wunsch};
 use crate::platzsuche::{self, Frage};
+use crate::rat::{self, Rat};
 use crate::setze_hin;
+use crate::tafel::{Blatt, Modus, Wahl, Wunsch};
 use regeln::{Art, Befehl, Ort, SCHRITT, TAG, Ware, Welt, abstand};
 
 /// Where a player would put it: on one of the lit places, else the first that fits around the castle.
@@ -21,7 +21,11 @@ fn irgendwo(welt: &Welt, a: Art) -> Option<(Ort, f32)> {
     let burg = welt.bauten[0].tuer();
     let wald = |o: Ort| welt.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 14.).count();
     let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(|(w, l)| [burg[0] + l * w.sin(), burg[1] + l * w.cos()]);
-    orte.filter(|&o| a != Art::Forsthuette || wald(o) > 8).map(|o| setze_hin(welt, a, o)).find(|h| h.2).map(|h| (h.0, h.1)).or_else(|| platzsuche::orte(welt, Frage::Haus(a)).and_then(|l| l.first().copied()))
+    orte.filter(|&o| a != Art::Forsthuette || wald(o) > 8)
+        .map(|o| setze_hin(welt, a, o))
+        .find(|h| h.2)
+        .map(|h| (h.0, h.1))
+        .or_else(|| platzsuche::orte(welt, Frage::Haus(a)).and_then(|l| l.first().copied()))
 }
 /// Does what the button would do, and says what came of it. Nothing where there was nothing to press.
 pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<String, String>> {
@@ -55,7 +59,8 @@ pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<St
             if welt.bauten.iter().any(|b| b.art == art && !b.fertig()) {
                 return None;
             }
-            let (ort, dreh, _) = (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 0.9)).map(|(w, l)| setze_hin(welt, art, [ader[0] + l * w.sin(), ader[1] + l * w.cos()])).find(|h| h.2)?;
+            let (ort, dreh, _) =
+                (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 0.9)).map(|(w, l)| setze_hin(welt, art, [ader[0] + l * w.sin(), ader[1] + l * w.cos()])).find(|h| h.2)?;
             tat(format!("neue Ader, baut {}", art.name()), welt.befehl(Befehl::Bau { art, ort, dreh }))
         }
         // Somebody at the gate: yes to what is there or will be, no to the rest.
@@ -123,7 +128,14 @@ pub(crate) fn tage(welt: &mut Welt, bis: u32, stur: bool, blick: f64, sag: &mut 
         }
     }
     let wachen = welt.dorf().filter(|m| welt.ist_wache(m)).count();
-    sag(format!("Ende: {} Leute, {} Taler, {wachen} Wachen, {} Stein, am längsten fehlte {} ({:.1} Tage)", welt.einwohner(), welt.taler, welt.bestand(Ware::Stein), schlimm.1, schlimm.0));
+    sag(format!(
+        "Ende: {} Leute, {} Taler, {wachen} Wachen, {} Stein, am längsten fehlte {} ({:.1} Tage)",
+        welt.einwohner(),
+        welt.taler,
+        welt.bestand(Ware::Stein),
+        schlimm.1,
+        schlimm.0
+    ));
     schlimm
 }
 #[cfg(test)]

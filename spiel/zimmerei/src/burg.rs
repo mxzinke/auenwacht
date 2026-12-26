@@ -52,7 +52,13 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         kapelle(w, V(5.576, 0., -2.393));
         bau.lichter.extend([[-0.57, 3.31, 1.06], [5.576, 3.2, 1.72]]);
     }
-    for i in 0..if stufe >= 4 { 4 } else if stufe == 3 { 2 } else { 0 } {
+    for i in 0..if stufe >= 4 {
+        4
+    } else if stufe == 3 {
+        2
+    } else {
+        0
+    } {
         teil(w);
         let (ort, r) = wandturm(i);
         let (h, kopf) = match (stufe, i) {
@@ -245,7 +251,14 @@ fn ring(w: &mut Werk, stufe: u8) {
         }
     }
     let band = if w.nah { h } else { h - 0.14 };
-    mauer(w, (0.162, 0.166), Bruchstein, SAND, &[(vor, band), (vor, h + 0.3), (aussen - 0.34, h + 0.3), (aussen - 0.34, h + 0.02), (innen - 0.05, h + 0.02), (innen - 0.05, h - 0.13), (innen, h - 0.13)], n);
+    mauer(
+        w,
+        (0.162, 0.166),
+        Bruchstein,
+        SAND,
+        &[(vor, band), (vor, h + 0.3), (aussen - 0.34, h + 0.3), (aussen - 0.34, h + 0.02), (innen - 0.05, h + 0.02), (innen - 0.05, h - 0.13), (innen, h - 0.13)],
+        n,
+    );
     let k = 62;
     for i in 0..k {
         let a = OFFEN + 0.03 + (spanne - 0.06) * i as f32 / (k - 1) as f32;
@@ -878,7 +891,13 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
     if !w.nah {
         return;
     }
-    let n = if r < 0.3 { 5 } else if r < 0.6 { 7 } else { 9 };
+    let n = if r < 0.3 {
+        5
+    } else if r < 0.6 {
+        7
+    } else {
+        9
+    };
     let richtung = |i| {
         let a = i as f32 / n as f32 * PI;
         X * a.cos() + Y * a.sin()

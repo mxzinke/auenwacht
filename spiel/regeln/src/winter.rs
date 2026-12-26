@@ -1,7 +1,7 @@
 //! Every third winter or so is a hard one, never the first. Who can read the signs of autumn has the wood for it.
-use crate::{JAHRESZEIT, Ort, TAG, Welt, abstand};
 use crate::welt::Was;
 use crate::wunsch::Rang;
+use crate::{JAHRESZEIT, Ort, TAG, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
 const JAHR: u32 = 4 * JAHRESZEIT;
@@ -103,7 +103,14 @@ impl Welt {
         for k in 0..12u32 {
             let w = (self.tag() * 5 + k * 7) as f32 * 0.5236;
             let (d, q) = ([w.sin(), w.cos()], [w.cos(), -w.sin()]);
-            let Some(b) = self.bauten.iter().filter(|b| b.fertig() && b.art != crate::Art::Weg && !b.art.wehr()).max_by(|a, b| (a.ort[0] * d[0] + a.ort[1] * d[1]).total_cmp(&(b.ort[0] * d[0] + b.ort[1] * d[1]))) else { continue };
+            let Some(b) = self
+                .bauten
+                .iter()
+                .filter(|b| b.fertig() && b.art != crate::Art::Weg && !b.art.wehr())
+                .max_by(|a, b| (a.ort[0] * d[0] + a.ort[1] * d[1]).total_cmp(&(b.ort[0] * d[0] + b.ort[1] * d[1])))
+            else {
+                continue;
+            };
             let ort = |vor: f32, quer: f32| [b.ort[0] + d[0] * vor + q[0] * quer, b.ort[1] + d[1] * vor + q[1] * quer];
             let rand = b.art.plan().mass[1].max(b.art.plan().mass[0]) / 2. + 2.6;
             let halt = [ort(rand + 34., -13.), ort(rand + 15., -8.), ort(rand + 1.5, -6.), ort(rand, 0.), ort(rand + 1.5, 5.), ort(rand + 13., 9.), ort(rand + 34., 8.)];

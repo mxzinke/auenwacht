@@ -27,7 +27,11 @@ pub fn zelt(w: &mut Werk, art: usize) {
             // Pulled at the pegs, slack between them: the folds run fanwise up from every peg.
             let falte = 0.034 * (v * 21. + u * 1.7 * (v - 0.5)).sin() * u * (1. - 0.45 * zwischen);
             let sack = 0.125 * (u * PI).sin().max(0.).powf(1.3) * (0.35 + 0.65 * zwischen);
-            V(r * (1.17 * u.powf(1.06) - sack - falte * 0.6).clamp(0., 1.17), h - (h - 0.087) * u - 0.055 * (u * PI).sin() * zwischen - 0.075 * zwischen * u.powi(3) + falte * 0.4, 2.946 * v - 1.473)
+            V(
+                r * (1.17 * u.powf(1.06) - sack - falte * 0.6).clamp(0., 1.17),
+                h - (h - 0.087) * u - 0.055 * (u * PI).sin() * zwischen - 0.075 * zwischen * u.powi(3) + falte * 0.4,
+                2.946 * v - 1.473,
+            )
         };
         let quer = |u: f32, v: f32| {
             let e = 0.02;
@@ -60,7 +64,9 @@ pub fn zelt(w: &mut Werk, art: usize) {
         }
         if w.nah {
             // Patches of other cloth, sewn on with big stitches, none of them straight.
-            for (k, (u, v, b, dreh)) in [(0.36 + 0.07 * art as f32, 0.30, 0.17, 0.16), (0.63, 0.79, 0.13, -0.24), (0.24, 0.60, 0.11, 0.33)].into_iter().enumerate().skip((r > 0.) as usize * (art % 2)) {
+            for (k, (u, v, b, dreh)) in
+                [(0.36 + 0.07 * art as f32, 0.30, 0.17, 0.16), (0.63, 0.79, 0.13, -0.24), (0.24, 0.60, 0.11, 0.33)].into_iter().enumerate().skip((r > 0.) as usize * (art % 2))
+            {
                 let v = if r > 0. { v } else { 1. - v };
                 let (s, co) = f32::sin_cos(dreh);
                 let e = |x: f32, y: f32, hoch: f32| {

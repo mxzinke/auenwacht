@@ -122,7 +122,21 @@ impl Beobachter {
                         let weit = (alt.x - von.x).hypot(alt.z - von.z);
                         if weit > 0.05 {
                             let (b, t, _) = e.gang[k];
-                            self.schlimm.push((weit, format!("{:.0} cm in {:.2} s, {} {} {} {:.1?}, gedreht {:.0}°, Tempo {t:.2} -> {:.2}, Leib {:.2} m", weit * 100., v.len() as f32 * dt, m.id, m.name, g.clip, m.ort, (m.blick - b).to_degrees(), m.tempo, (leib - da).length())));
+                            self.schlimm.push((
+                                weit,
+                                format!(
+                                    "{:.0} cm in {:.2} s, {} {} {} {:.1?}, gedreht {:.0}°, Tempo {t:.2} -> {:.2}, Leib {:.2} m",
+                                    weit * 100.,
+                                    v.len() as f32 * dt,
+                                    m.id,
+                                    m.name,
+                                    g.clip,
+                                    m.ort,
+                                    (m.blick - b).to_degrees(),
+                                    m.tempo,
+                                    (leib - da).length()
+                                ),
+                            ));
                         }
                         self.rutscht.push((weit, format!("{}{wie}", g.clip)));
                         None

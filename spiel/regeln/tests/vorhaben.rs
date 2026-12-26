@@ -86,10 +86,14 @@ fn glocke_und_kreuz_aendern_den_markt() {
     let vorher = w.stufe(g, Ware::Bier);
     w.stelle_hin(Art::Glockenturm, [40., 24.], 0.);
     assert_eq!(w.stufe(g, Ware::Bier), vorher + 2, "zwei Fuhren mehr, ehe der Preis fällt");
-    let maerkte = |w: &mut Welt| (0..16).filter(|t| {
-        w.zeit = (*t as f64 + 0.5) * TAG as f64;
-        w.jahrmarkt()
-    }).count();
+    let maerkte = |w: &mut Welt| {
+        (0..16)
+            .filter(|t| {
+                w.zeit = (*t as f64 + 0.5) * TAG as f64;
+                w.jahrmarkt()
+            })
+            .count()
+    };
     assert_eq!(maerkte(&mut w), 1);
     w.stelle_hin(Art::Marktkreuz, [40., 34.], 0.);
     assert_eq!(maerkte(&mut w), 2, "zweimal im Jahr Jahrmarkt");
@@ -146,7 +150,11 @@ fn was_bezahlbar_ist_wird_einmal_gesagt() {
             w.schritt();
             let neu = (w.gemeldet - alt) as usize;
             alt = w.gemeldet;
-            v.extend(w.meldungen.iter().rev().take(neu).filter_map(|m| match m.was { Was::Vorhaben(a) => Some((a, false)), Was::Bezahlbar(a) => Some((a, true)), _ => None }));
+            v.extend(w.meldungen.iter().rev().take(neu).filter_map(|m| match m.was {
+                Was::Vorhaben(a) => Some((a, false)),
+                Was::Bezahlbar(a) => Some((a, true)),
+                _ => None,
+            }));
         }
         v
     };

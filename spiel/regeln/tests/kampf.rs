@@ -1,5 +1,5 @@
 //! What a lord can do about robbers and thieves: point at one, send the wounded home, get ready on the evening before.
-use regeln::leute::{Rolle, Wirkung, Tun};
+use regeln::leute::{Rolle, Tun, Wirkung};
 use regeln::*;
 
 /// A village without a ring, `wachen` guards with spears.
@@ -428,7 +428,10 @@ fn ferne_posten_enden_wenn_sie_im_dorf_sind() {
         for im_alarm in [false, true] {
             let (mut w, _) = dorf(saat, 4, 12.);
             let ids: Vec<u32> = w.dorf().filter(|m| w.ist_wache(m)).map(|m| m.id).collect();
-            let fern = (0..72).map(|k| k as f32 * 0.0873).map(|a| [95. * a.sin(), 95. * a.cos()]).find_map(|o| w.postenplatz(o).ok().filter(|&p| w.karte_frei(p) && !w.bauten.iter().any(|b| abstand(b.ort, p) < 45.)));
+            let fern = (0..72)
+                .map(|k| k as f32 * 0.0873)
+                .map(|a| [95. * a.sin(), 95. * a.cos()])
+                .find_map(|o| w.postenplatz(o).ok().filter(|&p| w.karte_frei(p) && !w.bauten.iter().any(|b| abstand(b.ort, p) < 45.)));
             let Some(fern) = fern else { continue };
             w.befehl(Befehl::Wache(ids.clone(), Some(fern))).unwrap();
             laufe(&mut w, 120.);

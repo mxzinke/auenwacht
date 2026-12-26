@@ -37,7 +37,11 @@ impl Welt {
         let drin: Vec<Ort> = self.draussen().filter(|f| self.drinnen(f.ort)).map(|f| f.ort).collect();
         if let Some(&o) = drin.iter().min_by(|a, b| abstand(**a, m.ort).total_cmp(&abstand(**b, m.ort))) {
             let d = abstand(o, m.ort);
-            let naeher = self.leute.iter().filter(|x| x.id != m.id && x.hoch <= 0. && x.gegner.is_none() && self.ist_wache(x) && (!self.schuetze(x) || self.schuetze(m)) && abstand(x.ort, o) < d).count();
+            let naeher = self
+                .leute
+                .iter()
+                .filter(|x| x.id != m.id && x.hoch <= 0. && x.gegner.is_none() && self.ist_wache(x) && (!self.schuetze(x) || self.schuetze(m)) && abstand(x.ort, o) < d)
+                .count();
             if d < 7. || !self.schuetze(m) && naeher < 2 * drin.len() {
                 return false;
             }
@@ -46,7 +50,10 @@ impl Welt {
         // They are still in the wood; whoever is far from the wall may start already.
         let ziele: Vec<_> = self.banden.iter().filter(|b| b.stuermt()).filter_map(|b| b.tor.or(b.ziel)).filter_map(|t| self.bau(t)).filter(|t| t.haelt()).collect();
         // Two bands at two gates: half of the guards for each.
-        let tor = ziele.get(self.wachen().iter().position(|&i| i == m.id).unwrap_or(0) / 2 % ziele.len().max(1)).copied().or_else(|| self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).min_by(|a, b| abstand(a.ort, f).total_cmp(&abstand(b.ort, f))));
+        let tor = ziele
+            .get(self.wachen().iter().position(|&i| i == m.id).unwrap_or(0) / 2 % ziele.len().max(1))
+            .copied()
+            .or_else(|| self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).min_by(|a, b| abstand(a.ort, f).total_cmp(&abstand(b.ort, f))));
         let Some(tor) = tor else { return false };
         if self.schuetze(m) {
             // The ladder that leads soonest to where one can hit them, even if another is nearer.
@@ -288,7 +295,14 @@ impl Welt {
                 p.push_back(Tun::Geh(ort));
             }
             p.push_back(Tun::Schau([ort[0] + tor.ort[0] - tor.welt([0., s])[0], ort[1] + tor.ort[1] - tor.welt([0., s])[1]]));
-            let da = alle.iter().take(4).enumerate().filter(|&(i, &x)| x == m.id && abstand(m.ort, ort) < 0.2 || self.leute.iter().any(|l| l.id == x && l.gegner.is_none() && abstand(l.ort, tor.welt(rammplatz(i, s))) < 0.25)).count();
+            let da = alle
+                .iter()
+                .take(4)
+                .enumerate()
+                .filter(|&(i, &x)| {
+                    x == m.id && abstand(m.ort, ort) < 0.2 || self.leute.iter().any(|l| l.id == x && l.gegner.is_none() && abstand(l.ort, tor.welt(rammplatz(i, s))) < 0.25)
+                })
+                .count();
             // Two can lift it, so nobody waits for the slowest.
             if da >= 2 && da + 1 >= alle.len().min(4) {
                 p.push_back(Tun::Tu(Haltung::Ramme, 6., Wirkung::Ramme(id)));
@@ -303,7 +317,8 @@ impl Welt {
             // One is quick on a ladder and hopes that nobody looks up.
             if let Some(w) = b.leiter.and_then(|l| self.bau(l)).filter(|w| w.haelt()).cloned().or_else(|| {
                 // Over there it has to go on: not into a corner behind somebody's fence.
-                let gut: Vec<_> = nachbarn.iter().filter_map(|&n| self.bau(n)).filter(|b| b.art == Mauer && b.haelt() && self.drinnen(b.welt([0., -2.2 * self.aussen(b)]))).collect();
+                let gut: Vec<_> =
+                    nachbarn.iter().filter_map(|&n| self.bau(n)).filter(|b| b.art == Mauer && b.haelt() && self.drinnen(b.welt([0., -2.2 * self.aussen(b)]))).collect();
                 gut.get(3).or(gut.last()).map(|b| (*b).clone())
             }) {
                 let s = self.aussen(&w);
@@ -443,7 +458,11 @@ impl Welt {
                 let (i, hinten, _) = enden[j];
                 let b = &mut self.bauten[i];
                 let w = b.wehr.as_mut().unwrap();
-                if hinten { w.b = m } else { w.a = m }
+                if hinten {
+                    w.b = m
+                } else {
+                    w.a = m
+                }
                 (b.ort, b.dreh) = ([(w.a[0] + w.b[0]) / 2., (w.a[1] + w.b[1]) / 2.], crate::ring::richtung(w.a, w.b));
             }
         }
@@ -456,7 +475,8 @@ impl Welt {
     /// Who has the trunk on his shoulder on the way to a gate, who the ladder, and who the ladder of the second lot.
     pub fn lasttraeger(&self) -> [Option<u32>; 3] {
         let draussen = |b: &Bande| {
-            let mut alle: Vec<u32> = self.leute.iter().filter(|x| x.rolle == Rolle::Raeuber(b.id) && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
+            let mut alle: Vec<u32> =
+                self.leute.iter().filter(|x| x.rolle == Rolle::Raeuber(b.id) && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
             alle.sort_unstable();
             alle
         };
@@ -465,7 +485,9 @@ impl Welt {
         [ramme, leiter, dort]
     }
     fn rammtraeger(&self, draussen: impl Fn(&Bande) -> Vec<u32>) -> [Option<u32>; 2] {
-        let Some((b, tor)) = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, self.bau(b.tor?)?))) else { return [None; 2] };
+        let Some((b, tor)) = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, self.bau(b.tor?)?))) else {
+            return [None; 2];
+        };
         let alle = draussen(b);
         if !tor.haelt() || self.leute.iter().any(|m| m.haltung == Haltung::Ramme) {
             return [None, alle.get(4).copied().filter(|_| b.leiter.is_none())];

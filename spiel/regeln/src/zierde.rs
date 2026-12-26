@@ -33,7 +33,10 @@ impl Welt {
     fn am_rand_frei(&self, p: Ort, r: f32) -> bool {
         let rund = [[0., 0.], [r, 0.], [-r, 0.], [0., r], [0., -r]].map(|d: Ort| [p[0] + d[0], p[1] + d[1]]);
         rund.iter().all(|&q| self.strasse_frei(q).is_ok() && self.land.fest(q) == 0 && !self.land.im_bach(q) && Land::feld(q).is_some_and(|f| self.land.pfad[f] < 0.38))
-            && !self.bauten.iter().any(|b| b.drin(p, r) || b.art != Art::Weg && abstand(b.tuer(), p) < 1.6 + r || b.art == Art::Weg && naechster(&b.zug, p).0 < b.decke.breite() / 2. + r)
+            && !self
+                .bauten
+                .iter()
+                .any(|b| b.drin(p, r) || b.art != Art::Weg && abstand(b.tuer(), p) < 1.6 + r || b.art == Art::Weg && naechster(&b.zug, p).0 < b.decke.breite() / 2. + r)
             && !self.bruecken().iter().any(|b| naechster(&[b.von, b.nach], p).0 < 2.8 + r)
             && !self.land.baeume.iter().any(|b| abstand(b.ort, p) < 0.7 + r)
     }

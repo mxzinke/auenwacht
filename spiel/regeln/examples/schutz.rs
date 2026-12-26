@@ -70,7 +70,11 @@ fn spiele(text: &str, wie: Wie, saat: u64, koepfe: u16) -> Preis {
     w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| tuerme.contains(&a))).for_each(|m| m.arbeit = None);
     w.bauten.iter_mut().filter(|b| b.art == Art::Wachturm).for_each(|b| b.betrieb = bauen::Betrieb::Steht);
     w.taler = 200;
-    w.leute.iter_mut().for_each(|m| if matches!(m.rolle, Rolle::Raeuber(_)) { m.fort = true });
+    w.leute.iter_mut().for_each(|m| {
+        if matches!(m.rolle, Rolle::Raeuber(_)) {
+            m.fort = true
+        }
+    });
     while !(12. ..12.5).contains(&w.stunde()) {
         w.schritt();
         w.vorhaben = None;
@@ -167,7 +171,10 @@ fn main() {
     let koepfe: u16 = a.get(3).and_then(|x| x.parse().ok()).unwrap_or(8);
     let w = Welt::laden(&text).unwrap();
     println!("Tag {}, {} Leute, 200 Taler, {koepfe} Räuber, je {n} Nächte (Mittelwerte)", w.tag(), w.dorf().count());
-    println!("{:<34} {:>6} {:>6} {:>6} {:>6} {:>6} {:>5} {:>6} {:>6} {:>7} {:>6} {:>7}", "Schutz", "Lasten", "Stück", "Wert", "Taler", "wund", "tot", "Brand", "steht", "R. tot", "Kampf", "zurück");
+    println!(
+        "{:<34} {:>6} {:>6} {:>6} {:>6} {:>6} {:>5} {:>6} {:>6} {:>7} {:>6} {:>7}",
+        "Schutz", "Lasten", "Stück", "Wert", "Taler", "wund", "tot", "Brand", "steht", "R. tot", "Kampf", "zurück"
+    );
     let alle = [
         ("erstes Mal, junges Dorf", Jung),
         ("nichts", Nichts),
@@ -210,7 +217,17 @@ fn main() {
         let m = |f: fn(&Preis) -> f32| v.iter().map(|p| f(p)).sum::<f32>() / v.len() as f32;
         println!(
             "{name:<34} {:>6.1} {:>6.1} {:>6.0} {:>6.0} {:>6.1} {:>5.1} {:>6.1} {:>6.1} {:>7.1} {:>5.0}s {:>6.0}%",
-            m(|p| p.lasten), m(|p| p.stueck), m(|p| p.wert), m(|p| p.taler), m(|p| p.wund), m(|p| p.tot), m(|p| p.brand), m(|p| p.steht), m(|p| p.raeuber), m(|p| p.dauer), m(|p| p.zurueck) * 100.
+            m(|p| p.lasten),
+            m(|p| p.stueck),
+            m(|p| p.wert),
+            m(|p| p.taler),
+            m(|p| p.wund),
+            m(|p| p.tot),
+            m(|p| p.brand),
+            m(|p| p.steht),
+            m(|p| p.raeuber),
+            m(|p| p.dauer),
+            m(|p| p.zurueck) * 100.
         );
     }
 }

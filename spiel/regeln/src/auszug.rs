@@ -1,7 +1,7 @@
 //! Land that was paid for becomes ours when our own people have staked it out: three pennants, carried there and rammed in.
+use crate::festbau::Festlast;
 use crate::land::Land;
 use crate::leute::{Haltung, Tun, Wirkung};
-use crate::festbau::Festlast;
 use crate::welt::Was;
 use crate::{Ort, TAG, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -39,11 +39,20 @@ impl Welt {
         let mitte = self.land.gebiete[g].mitte;
         let frei = |f: usize| {
             let p = Land::ort(f);
-            hin[f] && p[0].abs().max(p[1].abs()) < 116. && self.karte.gut(p) && self.land.gebiet(p) == g && self.land.y(p) > 0.5 && self.trocken(p) && self.land.steil(p) < 0.5 && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 1.6) && self.bauten.iter().all(|b| !b.drin(p, 2.5))
+            hin[f]
+                && p[0].abs().max(p[1].abs()) < 116.
+                && self.karte.gut(p)
+                && self.land.gebiet(p) == g
+                && self.land.y(p) > 0.5
+                && self.trocken(p)
+                && self.land.steil(p) < 0.5
+                && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 1.6)
+                && self.bauten.iter().all(|b| !b.drin(p, 2.5))
         };
         // Every third field is close enough.
         let alle: Vec<Ort> = (0..hin.len()).filter(|f| f % crate::land::N % 3 == 0 && f / crate::land::N % 3 == 0 && frei(*f)).map(Land::ort).collect();
-        let rand: Vec<Ort> = alle.iter().copied().filter(|p| [[5., 0.], [-5., 0.], [0., 5.], [0., -5.]].iter().any(|d| self.land.gebiet([p[0] + d[0], p[1] + d[1]]) != g)).collect();
+        let rand: Vec<Ort> =
+            alle.iter().copied().filter(|p| [[5., 0.], [-5., 0.], [0., 5.], [0., -5.]].iter().any(|d| self.land.gebiet([p[0] + d[0], p[1] + d[1]]) != g)).collect();
         // A pennant is there to be seen: every tree close by counts like a detour.
         let dicht = |p: &Ort| self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, *p) < 8.).count() as f32 * 7.;
         let nah = |v: &[Ort], z: Ort| v.iter().map(|&p| (abstand(p, z) + dicht(&p), p)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);

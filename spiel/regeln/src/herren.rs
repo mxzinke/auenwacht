@@ -158,7 +158,14 @@ impl Welt {
                 }
             }
         }
-        if (8..14).contains(&h) && self.rang >= Rang::Marktflecken && !self.ohne_vorfaelle && self.herren.auftrag.is_none() && self.vorfall.is_none() && self.banden.iter().all(|b| b.lager.is_some()) && self.fest <= 0. {
+        if (8..14).contains(&h)
+            && self.rang >= Rang::Marktflecken
+            && !self.ohne_vorfaelle
+            && self.herren.auftrag.is_none()
+            && self.vorfall.is_none()
+            && self.banden.iter().all(|b| b.lager.is_some())
+            && self.fest <= 0.
+        {
             if self.herren.naechster == 0 {
                 self.herren.naechster = tag + 1;
             }

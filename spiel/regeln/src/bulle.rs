@@ -1,7 +1,7 @@
 //! The breeding bull. A cattle dealer brings him on a rope, he stands on one pasture, the cows of the farms calve, and
 //! now and then he goes for a walk through the town until somebody with a rope is quicker.
-use crate::leute::{Fuhre, Haltung, Rolle, Tun, Wer, Wirkung};
 use crate::kasse::Posten;
+use crate::leute::{Fuhre, Haltung, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
 use crate::{Art::*, Bau, Land, Mensch, Ort, SCHRITT, Welt, abstand};
@@ -140,7 +140,10 @@ impl Welt {
     /// The pasture for him: one with a shepherd, near a farm.
     fn bullenweide(&self) -> Option<&Bau> {
         let hof = |b: &Bau| self.bauten.iter().filter(|h| h.art == Bauernhof && h.fertig()).map(|h| abstand(h.ort, b.ort)).fold(f32::MAX, f32::min);
-        self.bauten.iter().filter(|b| b.art == Weide && b.fertig() && !b.abriss && self.haende(b.id) > 0 && !self.grasplaetze(b).is_empty()).min_by(|a, b| hof(a).total_cmp(&hof(b)))
+        self.bauten
+            .iter()
+            .filter(|b| b.art == Weide && b.fertig() && !b.abriss && self.haende(b.id) > 0 && !self.grasplaetze(b).is_empty())
+            .min_by(|a, b| hof(a).total_cmp(&hof(b)))
     }
     /// How many farms have cows for him.
     pub fn kuhhoefe(&self) -> usize {
@@ -456,10 +459,28 @@ impl Welt {
             return;
         }
         let frei = |m: &&Mensch| {
-            taugt(m) && m.traegt.is_none() && m.festlast.is_none() && m.fuhre == Fuhre::Hand && m.posten.is_none() && m.hoch == 0. && m.gegner.is_none() && !Self::oben(m) && !self.ist_wache(m) && !b.faenger.contains(&m.id)
+            taugt(m)
+                && m.traegt.is_none()
+                && m.festlast.is_none()
+                && m.fuhre == Fuhre::Hand
+                && m.posten.is_none()
+                && m.hoch == 0.
+                && m.gegner.is_none()
+                && !Self::oben(m)
+                && !self.ist_wache(m)
+                && !b.faenger.contains(&m.id)
         };
         let ort = b.gang.ort;
-        let eifer = |m: &Mensch| abstand(m.ort, ort) + if m.arbeit == Some(b.weide) { -200. } else if m.arbeit.is_some() { 25. } else { 0. };
+        let eifer = |m: &Mensch| {
+            abstand(m.ort, ort)
+                + if m.arbeit == Some(b.weide) {
+                    -200.
+                } else if m.arbeit.is_some() {
+                    25.
+                } else {
+                    0.
+                }
+        };
         let Some(id) = self.leute.iter().filter(frei).min_by(|x, y| eifer(x).total_cmp(&eifer(y))).map(|m| m.id) else { return };
         b.faenger.push(id);
         if let Some(i) = self.leute.iter().position(|m| m.id == id) {

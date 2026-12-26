@@ -85,7 +85,7 @@ impl Dach {
     fn y(&self, x: f32) -> f32 {
         let oben = self.h + 0.136 + self.k * (self.b / 2. - x.min(self.fuss));
         let d = (x - self.fuss).max(0.);
-        oben - d * (self.k + self.steigung(x)) / 2. 
+        oben - d * (self.k + self.steigung(x)) / 2.
     }
     pub fn neigung(&self, x: f32) -> f32 {
         self.steigung(x.abs()).atan()
@@ -254,7 +254,14 @@ impl Dach {
             let n = (ganz / 0.27).round() as i32;
             for i in 0..n {
                 let l = |t: f32| ganz * (i as f32 + t) / n as f32;
-                let mut zunge = [p(l(0.04), tief + 0.01, 0.03), p(l(0.04), tief - 0.045, 0.03), p(l(0.3), tief - 0.105, 0.03), p(l(0.7), tief - 0.105, 0.03), p(l(0.96), tief - 0.045, 0.03), p(l(0.96), tief + 0.01, 0.03)];
+                let mut zunge = [
+                    p(l(0.04), tief + 0.01, 0.03),
+                    p(l(0.04), tief - 0.045, 0.03),
+                    p(l(0.3), tief - 0.105, 0.03),
+                    p(l(0.7), tief - 0.105, 0.03),
+                    p(l(0.96), tief - 0.045, 0.03),
+                    p(l(0.96), tief + 0.01, 0.03),
+                ];
                 if r * z < 0. {
                     zunge.reverse();
                 }
@@ -263,7 +270,13 @@ impl Dach {
             let m = p(ganz - 0.03, tief + 0.12, 0.);
             w.rund(zeit(0.543), Balken, ton * 1.1, m - Z * 0.055, m + Z * 0.085, 0.165);
         }
-        let dick = if s == Stroh { 0.27 } else if gross { 0.112 } else { 0.07 };
+        let dick = if s == Stroh {
+            0.27
+        } else if gross {
+            0.112
+        } else {
+            0.07
+        };
         let hoch = LATTE + if s == Stroh { -0.01 } else { 0.022 };
         let halb = |l: f32, d: f32, nah: bool| {
             let winkel: &[f32] = if nah { &[-0.5, 0.35, 1.2, 1.94, 2.8, 3.64] } else { &[-0.4, 1.57, 3.54] };
@@ -305,9 +318,17 @@ impl Dach {
         let k = self.k;
         let ring = |t: f32, d: f32, hub: f32| {
             let (a, d) = (first(t) + Y * hub, d * g);
-            [(0.27, -0.27 * k + 0.02), (0.235, -0.13 * k + 0.05), (0.13, 0.1), (0., 0.15), (-0.13, 0.1), (-0.235, -0.13 * k + 0.05), (-0.27, -0.27 * k + 0.02)].map(|(x, y)| a + V(x * d, y * d, 0.)).to_vec()
+            [(0.27, -0.27 * k + 0.02), (0.235, -0.13 * k + 0.05), (0.13, 0.1), (0., 0.15), (-0.13, 0.1), (-0.235, -0.13 * k + 0.05), (-0.27, -0.27 * k + 0.02)]
+                .map(|(x, y)| a + V(x * d, y * d, 0.))
+                .to_vec()
         };
-        let n = if w.nah { (tiefe * 4.4).ceil() as i32 } else if gross { 4 } else { 1 };
+        let n = if w.nah {
+            (tiefe * 4.4).ceil() as i32
+        } else if gross {
+            4
+        } else {
+            1
+        };
         for j in 0..n {
             let t = |i: f32| 2. * i / n as f32 - 1.;
             let farbe = tonwahl(s, c, &mut w.los) * 1.12;
@@ -391,7 +412,13 @@ pub fn tonwahl(s: Stoff, c: V, los: &mut Los) -> V {
     let c = c * if s == Stroh { los.zw(0.87, 1.12) } else { los.zw(0.8, 1.2) };
     let z = los.zw(0., 1.);
     if c.2 > c.0 {
-        return if z < 0.12 { V(c.0 * 1.7, c.1 * 1.25, c.2 * 0.95) } else if z < 0.3 { c * 0.8 } else { c };
+        return if z < 0.12 {
+            V(c.0 * 1.7, c.1 * 1.25, c.2 * 0.95)
+        } else if z < 0.3 {
+            c * 0.8
+        } else {
+            c
+        };
     }
     match s {
         Stroh => V(c.0, c.1 * (0.96 + 0.09 * z), c.2),

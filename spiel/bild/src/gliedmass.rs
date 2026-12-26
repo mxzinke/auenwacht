@@ -107,7 +107,13 @@ fn plan(g: &Gd<Skeleton3D>) -> Plan {
     let namen: Vec<String> = (0..n).map(|i| g.get_bone_name(i).to_string()).collect();
     let such = |e: &str| namen.iter().position(|n| n.split_once('_').is_some_and(|x| x.1 == e));
     let fuesse = ["toes_l", "toes_r", "hoof_l", "hoof_r", "toe_l", "toe_r", "zehen_l", "zehen_r"].iter().filter_map(|e| such(e)).collect::<Vec<_>>();
-    let mass = ["thigh_l", "thigh_r", "thigh_l", "thigh_r", "upper_l", "upper_r", "bein_l", "bein_r"].iter().zip(["toes", "toes", "hoof", "hoof", "toe", "toe", "zehen", "zehen"]).filter(|(_, e)| such(&format!("{e}_l")).is_some()).filter_map(|(o, _)| such(o)).map(|i| g.get_bone_global_rest(i as i32).origin.y / 0.93).collect();
+    let mass = ["thigh_l", "thigh_r", "thigh_l", "thigh_r", "upper_l", "upper_r", "bein_l", "bein_r"]
+        .iter()
+        .zip(["toes", "toes", "hoof", "hoof", "toe", "toe", "zehen", "zehen"])
+        .filter(|(_, e)| such(&format!("{e}_l")).is_some())
+        .filter_map(|(o, _)| such(o))
+        .map(|i| g.get_bone_global_rest(i as i32).origin.y / 0.93)
+        .collect();
     let haende = [("hand_l", "fingers_l", 1.), ("hand_r", "fingers_r", -1.)]
         .iter()
         .filter_map(|(h, f, s)| {
@@ -208,7 +214,13 @@ impl Gliedmass {
         if !hier {
             let f = Fuehler::new_alloc();
             l.gestell.clone().add_child(&f);
-            *s = Spur { fuehler: Some(f), seit: 9., clip: l.clip.clone(), tief: p.fuesse.iter().map(|&i| l.gestell.get_bone_global_rest(i as i32).origin.y * l.wurzel.basis.col_b().length()).collect(), ..Default::default() };
+            *s = Spur {
+                fuehler: Some(f),
+                seit: 9.,
+                clip: l.clip.clone(),
+                tief: p.fuesse.iter().map(|&i| l.gestell.get_bone_global_rest(i as i32).origin.y * l.wurzel.basis.col_b().length()).collect(),
+                ..Default::default()
+            };
             return;
         }
         let f = s.fuehler.as_mut().unwrap();
@@ -346,7 +358,13 @@ impl Gliedmass {
         let weit = v.iter().map(|x| flach(*x, v[0])).fold(0., f32::max);
         let gedreht = bogen(blick(&l.wurzel) - t.blick);
         let gang = if t.clip != l.clip { format!("{} -> {}", t.clip, l.clip) } else { l.clip.clone() };
-        let wie = if gedreht.abs() > DREHT { " dreht" } else if t.wechsel && t.clip == l.clip { " beginnt" } else { "" };
+        let wie = if gedreht.abs() > DREHT {
+            " dreht"
+        } else if t.wechsel && t.clip == l.clip {
+            " beginnt"
+        } else {
+            ""
+        };
         let leib = flach(l.wurzel.origin, t.leib);
         aus.entry(format!("{gang}{wie}")).or_default().dazu(weit * 100., || format!("{:.2} s, gedreht {:.0}°, Leib {leib:.2} m, {wo}", v.len() as f32 * dt, gedreht.to_degrees()));
     }
@@ -357,7 +375,9 @@ impl Gliedmass {
             v[(v.len() * p / 100).min(v.len() - 1)]
         };
         const TIERE: [&str; 9] = ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe", "fuchs"];
-        for (titel, z, mass) in [("FÜSSE rutschen (cm)", &mut self.rutscht, 2f32), ("GELENK springt (Grad)", &mut self.gelenke, 25.), ("GLIED springt (cm)", &mut self.glieder, 10.)] {
+        for (titel, z, mass) in
+            [("FÜSSE rutschen (cm)", &mut self.rutscht, 2f32), ("GELENK springt (Grad)", &mut self.gelenke, 25.), ("GLIED springt (cm)", &mut self.glieder, 10.)]
+        {
             for (wer, tier) in [("Leute", false), ("Tiere", true)] {
                 let mut z: Vec<_> = z.iter_mut().filter(|z| TIERE.iter().any(|t| z.0.starts_with(t)) == tier).collect();
                 let mut alle: Vec<f32> = z.iter().flat_map(|z| &z.1.werte).copied().collect();
@@ -366,13 +386,40 @@ impl Gliedmass {
                 }
                 // What is always quick is no jump when it is quick.
                 let grenze = |v: &mut Vec<f32>| mass.max(if mass < 5. { 0. } else { (2.5 * teil(v, 50)).min(2. * mass) });
-                let ueber: usize = z.iter_mut().map(|z| { let g = grenze(&mut z.1.werte); z.1.werte.iter().filter(|w| **w > g).count() }).sum();
-                aus.push(format!("{titel} {wer}: {} Mal, Mitte {:.1}, 95 von 100 unter {:.1}, 99 unter {:.1}, höchstens {:.1}; über {mass}: {ueber} ({:.2} %)", alle.len(), teil(&mut alle, 50), teil(&mut alle, 95), teil(&mut alle, 99), alle[alle.len() - 1], ueber as f32 * 100. / alle.len() as f32));
-                let mut z: Vec<_> = z.into_iter().map(|(n, z)| { let g = grenze(&mut z.werte); (z.werte.iter().filter(|w| **w > g).count(), n, z) }).collect();
+                let ueber: usize = z
+                    .iter_mut()
+                    .map(|z| {
+                        let g = grenze(&mut z.1.werte);
+                        z.1.werte.iter().filter(|w| **w > g).count()
+                    })
+                    .sum();
+                aus.push(format!(
+                    "{titel} {wer}: {} Mal, Mitte {:.1}, 95 von 100 unter {:.1}, 99 unter {:.1}, höchstens {:.1}; über {mass}: {ueber} ({:.2} %)",
+                    alle.len(),
+                    teil(&mut alle, 50),
+                    teil(&mut alle, 95),
+                    teil(&mut alle, 99),
+                    alle[alle.len() - 1],
+                    ueber as f32 * 100. / alle.len() as f32
+                ));
+                let mut z: Vec<_> = z
+                    .into_iter()
+                    .map(|(n, z)| {
+                        let g = grenze(&mut z.werte);
+                        (z.werte.iter().filter(|w| **w > g).count(), n, z)
+                    })
+                    .collect();
                 z.sort_by_key(|x| std::cmp::Reverse(x.0));
                 for (n, name, z) in z {
                     if n > 0 {
-                        aus.push(format!("  {n:4} von {:5} {name}: Mitte {:.1}, 95: {:.1} | {:.1} {}", z.werte.len(), teil(&mut z.werte, 50), teil(&mut z.werte, 95), z.schlimm[0].0, z.schlimm[0].1));
+                        aus.push(format!(
+                            "  {n:4} von {:5} {name}: Mitte {:.1}, 95: {:.1} | {:.1} {}",
+                            z.werte.len(),
+                            teil(&mut z.werte, 50),
+                            teil(&mut z.werte, 95),
+                            z.schlimm[0].0,
+                            z.schlimm[0].1
+                        ));
                     }
                 }
             }

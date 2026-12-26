@@ -24,7 +24,8 @@ fn markt_hin(w: &mut Welt) -> u32 {
         let hoch = platz.iter().map(|&p| w.land.y(p));
         platz.iter().all(|&p| !w.land.nass(p) && !w.bauten.iter().any(|b| b.drin(p, 0.5))) && hoch.clone().fold(f32::MIN, f32::max) - hoch.fold(f32::MAX, f32::min) < 2.8
     };
-    let o = (0..3600).map(|k| (k as f32 * 2.4, 0.8 * (k as f32).sqrt())).map(|(a, r)| [-34. + r * a.sin(), 26. + r * a.cos()]).find(|&o| passt(o)).expect("kein Platz für den Markt");
+    let o =
+        (0..3600).map(|k| (k as f32 * 2.4, 0.8 * (k as f32).sqrt())).map(|(a, r)| [-34. + r * a.sin(), 26. + r * a.cos()]).find(|&o| passt(o)).expect("kein Platz für den Markt");
     w.stelle_hin(Art::Marktplatz, o, 0.)
 }
 #[test]
@@ -196,7 +197,17 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
         for m in w.leute.iter().filter(|m| m.drin.is_none()) {
             let y = w.bretter(m.ort);
             let alt = hoch.insert(m.id, y).unwrap_or(0.);
-            assert!((y - alt).abs() < 0.3, "{} springt an {:?} von {alt} auf {y}, Bühne {:?}, {:?} {:?} {:?} stau {}", m.name, m.ort, w.buehne(), m.haltung, m.plan, m.pfad, m.stau);
+            assert!(
+                (y - alt).abs() < 0.3,
+                "{} springt an {:?} von {alt} auf {y}, Bühne {:?}, {:?} {:?} {:?} stau {}",
+                m.name,
+                m.ort,
+                w.buehne(),
+                m.haltung,
+                m.plan,
+                m.pfad,
+                m.stau
+            );
             gespielt += (y > 0.7 && matches!(m.haltung, Haltung::Musizieren | Haltung::Jonglieren)) as u32;
         }
         stand |= w.buehne().is_some();

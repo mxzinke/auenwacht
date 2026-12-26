@@ -127,7 +127,12 @@ fn kappe(w: &mut Werk) {
     let (b, t, z) = (1.36, 0.98, 2.36);
     w.block(0.548, Balken, HOLZ * 0.7, V(0., KAPPE + 0.28, z), V(b, 0.52, t));
     w.block(0.549, Brett, HOLZ * 0.95, V(0., KAPPE + 0.83, z), V(b - 0.04, 1.2, t - 0.06));
-    w.flaeche(0.5495, Brett, HOLZ * 0.95, &[V(-b * 0.5, KAPPE + 1.42, z + t * 0.5 - 0.03), V(b * 0.5, KAPPE + 1.42, z + t * 0.5 - 0.03), V(0., KAPPE + 1.42 + b * 0.5, z + t * 0.5 - 0.03)]);
+    w.flaeche(
+        0.5495,
+        Brett,
+        HOLZ * 0.95,
+        &[V(-b * 0.5, KAPPE + 1.42, z + t * 0.5 - 0.03), V(b * 0.5, KAPPE + 1.42, z + t * 0.5 - 0.03), V(0., KAPPE + 1.42 + b * 0.5, z + t * 0.5 - 0.03)],
+    );
     if w.nah {
         w.lokal(V(0., 0., z + t * 0.5 - 0.03), X, |w| {
             for j in -3..=3 {

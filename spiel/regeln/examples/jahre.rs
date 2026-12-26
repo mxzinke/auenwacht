@@ -96,7 +96,14 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
             match m.was {
                 Was::Rang(r) => l.rang[r as usize] = (m.zeit - start) / 60.,
                 Was::Frei => l.rang[6] = (m.zeit - start) / 60.,
-                Was::Tot(_, t) => l.tote[match t { Tod::Hunger => 0, Tod::Kaelte => 1, Tod::Kampf => 2, Tod::Alter => 3 }] += 1,
+                Was::Tot(_, t) => {
+                    l.tote[match t {
+                        Tod::Hunger => 0,
+                        Tod::Kaelte => 1,
+                        Tod::Kampf => 2,
+                        Tod::Alter => 3,
+                    }] += 1
+                }
                 Was::Wegzug(_) => l.weg += 1,
                 _ => {}
             }
@@ -144,8 +151,21 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
                     let fehlt: Vec<_> = w.bedingungen().iter().filter(|b| b.ist < b.soll).map(|b| format!("{} {:.2}/{}", b.was, b.ist, b.soll)).collect();
                     if w.rang >= Rang::Marktflecken {
                         let wand = w.bauten.iter().filter(|b| b.art.wehr());
-                        println!("{saat:>3} Ring {:?}, Wehrbauten {} davon fertig {}, Türme {:?}", w.ring_vorschlag().map(|r| r.len()), wand.clone().count(), wand.filter(|b| b.fertig()).count(), w.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| (b.fertig(), w.dorf().filter(|m| m.arbeit == Some(b.id)).count())).collect::<Vec<_>>());
-                        println!("{saat:>3} Herren {:?}, {} erfüllt, Auftrag {:?}, Wachen {}, Waffen {}", w.herren.gunst, w.herren.erfuellt, w.herren.auftrag.as_ref().map(|a| (a.ziel, a.gebracht, a.bis)), w.dorf().filter(|m| w.ist_wache(m)).count(), w.bestand(Ware::Waffen));
+                        println!(
+                            "{saat:>3} Ring {:?}, Wehrbauten {} davon fertig {}, Türme {:?}",
+                            w.ring_vorschlag().map(|r| r.len()),
+                            wand.clone().count(),
+                            wand.filter(|b| b.fertig()).count(),
+                            w.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| (b.fertig(), w.dorf().filter(|m| m.arbeit == Some(b.id)).count())).collect::<Vec<_>>()
+                        );
+                        println!(
+                            "{saat:>3} Herren {:?}, {} erfüllt, Auftrag {:?}, Wachen {}, Waffen {}",
+                            w.herren.gunst,
+                            w.herren.erfuellt,
+                            w.herren.auftrag.as_ref().map(|a| (a.ziel, a.gebracht, a.bis)),
+                            w.dorf().filter(|m| w.ist_wache(m)).count(),
+                            w.bestand(Ware::Waffen)
+                        );
                     }
                     println!(
                         "{saat:>3} Tag {:>3} J{} {:?} Leute {} Haush. {} leer {} frei {} froh {:.2} scheut {:?} Taler {} Bau {} | {} | {}",
@@ -265,5 +285,10 @@ fn main() {
         }
         println!("Wirtschaft: {}", if schief.is_empty() { "im Gleichgewicht".into() } else { format!("nicht im Gleichgewicht, es fehlt {}", schief.join(", ")) });
     }
-    println!("{:.1} s Rechenzeit, davon der Testspieler {:.1} s, je Dorf höchstens {:.1} s", alle.iter().map(|l| l.sekunden).sum::<f32>(), alle.iter().map(|l| l.spieler).sum::<f32>(), alle.iter().map(|l| l.sekunden).fold(0., f32::max));
+    println!(
+        "{:.1} s Rechenzeit, davon der Testspieler {:.1} s, je Dorf höchstens {:.1} s",
+        alle.iter().map(|l| l.sekunden).sum::<f32>(),
+        alle.iter().map(|l| l.spieler).sum::<f32>(),
+        alle.iter().map(|l| l.sekunden).fold(0., f32::max)
+    );
 }

@@ -26,7 +26,7 @@ fn main() {
                             continue;
                         }
                         frei += 1;
-                       
+
                         *n.entry(format!("{:?}", m.haltung)).or_default() += 1;
                     }
                 }

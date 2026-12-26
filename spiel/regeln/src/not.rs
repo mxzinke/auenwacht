@@ -121,7 +121,8 @@ impl Welt {
         let n = (tage * 10.).ceil().max(1.);
         let braucht: f32 = (0..n as usize).map(|i| self.heizbedarf_am(1. - (i as f32 + 0.5) / n * tage / ende)).sum::<f32>() * tage / n;
         let da = self.alles();
-        let huetten: Vec<(Ort, usize)> = self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| (b.revier, self.haende(b.id))).filter(|b| b.1 > 0).collect();
+        let huetten: Vec<(Ort, usize)> =
+            self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| (b.revier, self.haende(b.id))).filter(|b| b.1 > 0).collect();
         let hacken: usize = huetten.iter().map(|b| b.1).sum();
         // The best axe splits nothing where no tree stands, or none that will be ripe in time.
         let reif = |t: &&crate::Baum| t.gefaellt.is_none() && t.wuchs + crate::land::ZUWACHS * tage > crate::land::REIF;
@@ -212,12 +213,7 @@ impl Welt {
     }
     /// Children without parents do not stay alone: the neighbours take them in.
     fn waisen(&mut self) {
-        let allein: Vec<u32> = self
-            .haushalte
-            .iter()
-            .map(|h| h.id)
-            .filter(|&h| self.nur_kinder(h))
-            .collect();
+        let allein: Vec<u32> = self.haushalte.iter().map(|h| h.id).filter(|&h| self.nur_kinder(h)).collect();
         for h in allein {
             let ort = self.bau(self.heim(h)).map_or([0.; 2], |b| b.ort);
             let neu = self
@@ -476,7 +472,9 @@ impl Welt {
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         let allein = self.allein();
-        let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32) + self.kirche().map_or(0., |b| b.kirchenglanz()) + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
+        let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32)
+            + self.kirche().map_or(0., |b| b.kirchenglanz())
+            + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
         // Shoes: only a matter once somebody could do something about it.
         let wege = self.eingefuehrt(Weg);
         let nass = wege && self.regentag();
@@ -939,7 +937,12 @@ impl Welt {
         // Whoever has the lord's word for a roof goes first, then whoever has waited longest.
         let wort: Vec<u32> = self.bitten.iter().filter(|b| b.was == crate::wunsch::Anliegen::Dach && b.stand == crate::wunsch::Stand::Versprochen).map(|b| b.haushalt).collect();
         for haus in leer {
-            let Some(i) = (0..self.haushalte.len()).filter(|&i| self.haushalte[i].haus.is_none() && !self.haushalte[i].koffer && !self.nur_kinder(self.haushalte[i].id)).min_by_key(|&i| (!wort.contains(&self.haushalte[i].id), self.haushalte[i].seit)) else { break };
+            let Some(i) = (0..self.haushalte.len())
+                .filter(|&i| self.haushalte[i].haus.is_none() && !self.haushalte[i].koffer && !self.nur_kinder(self.haushalte[i].id))
+                .min_by_key(|&i| (!wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
+            else {
+                break;
+            };
             let h = &mut self.haushalte[i];
             h.haus = Some(haus);
             h.glut = h.glut.max(0.5);
@@ -987,7 +990,11 @@ impl Welt {
         }
         let froh = self.frohe();
         // Whoever has a good word from the neighbours comes besides.
-        let n = 1 + self.herren.siedler.min(2) as usize + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| matches!(b.art, Gaestekammer | Gaestehaus) && b.fertig()).count().min(1);
+        let n = 1
+            + self.herren.siedler.min(2) as usize
+            + (froh > 0.5) as usize
+            + (froh > 0.75) as usize
+            + self.bauten.iter().filter(|b| matches!(b.art, Gaestekammer | Gaestehaus) && b.fertig()).count().min(1);
         self.leere_haeuser().min(if klein { n } else { 2 * n })
     }
     /// Newcomers arrive together within two metres of the road. Spread the
@@ -1044,7 +1051,8 @@ impl Welt {
         }
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
         let gast = |x: &&Mensch| {
-            let bleibt = matches!(x.plan.front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Anstossen | Haltung::Sitzen, d, _)) if x.plan.len() > 1 || d - x.seit > 5.);
+            let bleibt =
+                matches!(x.plan.front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Anstossen | Haltung::Sitzen, d, _)) if x.plan.len() > 1 || d - x.seit > 5.);
             x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && bleibt && abstand(x.ort, tuer) < 9.
         };
         let mut gaeste: Vec<Ort> = self.dorf().filter(gast).map(|x| x.ort).collect();
@@ -1076,7 +1084,8 @@ impl Welt {
     }
     /// Whom the lord has promised a beer does not think twice.
     pub(crate) fn wort_bier(&self, m: &Mensch) -> bool {
-        self.haushalt(m.haushalt).is_some_and(|h| h.bier <= 0.) && self.bitten.iter().any(|b| b.haushalt == m.haushalt && b.was == crate::wunsch::Anliegen::Bier && b.stand == crate::wunsch::Stand::Versprochen)
+        self.haushalt(m.haushalt).is_some_and(|h| h.bier <= 0.)
+            && self.bitten.iter().any(|b| b.haushalt == m.haushalt && b.was == crate::wunsch::Anliegen::Bier && b.stand == crate::wunsch::Stand::Versprochen)
     }
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

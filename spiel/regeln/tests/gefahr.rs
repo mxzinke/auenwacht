@@ -239,7 +239,9 @@ fn um_einen_kampf_ist_platz() {
             w.schritt();
             for (i, a) in w.leute.iter().enumerate().filter(|(_, m)| m.gegner.is_some() && m.hoch < 0.5) {
                 alle += 1;
-                if let Some(m) = w.leute.iter().enumerate().find(|&(k, m)| k != i && a.gegner != Some(m.id) && m.drin.is_none() && m.tot.is_none() && m.hoch < 0.5 && abstand(m.ort, a.ort) < 1.) {
+                if let Some(m) =
+                    w.leute.iter().enumerate().find(|&(k, m)| k != i && a.gegner != Some(m.id) && m.drin.is_none() && m.tot.is_none() && m.hoch < 0.5 && abstand(m.ort, a.ort) < 1.)
+                {
                     eng += 1;
                     *wer.entry(format!("{:?} {:?} {}", m.1.haltung, m.1.rolle == regeln::leute::Rolle::Dorf, m.1.gegner.is_some())).or_insert(0) += 1;
                 }

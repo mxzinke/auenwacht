@@ -36,7 +36,11 @@ fn fuelle(w: &mut Welt, x: Ware, n: u16) {
 }
 fn haus(w: &mut Welt, h: u32, neben: Ort) -> u32 {
     w.offen = 20;
-    let ort = (0..3600).map(|k| [(k % 60) as f32 * 2. - 60., (k / 60) as f32 * 2. - 60.]).filter(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).min_by(|a, b| abstand(*a, neben).total_cmp(&abstand(*b, neben))).unwrap();
+    let ort = (0..3600)
+        .map(|k| [(k % 60) as f32 * 2. - 60., (k / 60) as f32 * 2. - 60.])
+        .filter(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok())
+        .min_by(|a, b| abstand(*a, neben).total_cmp(&abstand(*b, neben)))
+        .unwrap();
     let id = w.stelle_hin(Art::Wohnhaus, ort, 0.);
     w.haushalte.iter_mut().find(|x| x.id == h).unwrap().haus = Some(id);
     id
@@ -103,7 +107,10 @@ fn tote_kommen_unter_die_erde_auch_wenn_alle_arbeiten() {
     let liegt: Vec<[Ort; 2]> = w.leute.iter().filter(|m| m.tot.is_some()).map(|m| [m.ort, [m.ort[0] - 1.8 * m.blick.sin(), m.ort[1] - 1.8 * m.blick.cos()]]).collect();
     for (i, a) in liegt.iter().enumerate() {
         for b in &liegt[..i] {
-            let nah = (0..=6).flat_map(|k| (0..=6).map(move |l| (k as f32 / 6., l as f32 / 6.))).map(|(s, t)| abstand([0, 1].map(|x| a[0][x] + (a[1][x] - a[0][x]) * s), [0, 1].map(|x| b[0][x] + (b[1][x] - b[0][x]) * t))).fold(9., f32::min);
+            let nah = (0..=6)
+                .flat_map(|k| (0..=6).map(move |l| (k as f32 / 6., l as f32 / 6.)))
+                .map(|(s, t)| abstand([0, 1].map(|x| a[0][x] + (a[1][x] - a[0][x]) * s), [0, 1].map(|x| b[0][x] + (b[1][x] - b[0][x]) * t)))
+                .fold(9., f32::min);
             assert!(nah > 0.55, "zwei auf einem Fleck: {nah} m");
         }
     }
@@ -121,7 +128,20 @@ fn wer_im_grab_liegt_zieht_nicht_weg() {
     w.haushalte.iter_mut().find(|h| h.id == ids[0]).unwrap().koffer = true;
     let familie: Vec<u32> = w.leute.iter().filter(|m| m.haushalt == ids[0]).map(|m| m.id).collect();
     let m = w.leute.iter().find(|m| m.id == familie[0]).unwrap().clone();
-    let bitte = |id, stand| Bitte { id, mensch: m.id, haushalt: m.haushalt, name: m.name.clone(), was: Anliegen::Fest, stand, bis: w.zeit + 9e3, lohn: 0, dank: false, trotz: 0., mal: 0, besorgt: false };
+    let bitte = |id, stand| Bitte {
+        id,
+        mensch: m.id,
+        haushalt: m.haushalt,
+        name: m.name.clone(),
+        was: Anliegen::Fest,
+        stand,
+        bis: w.zeit + 9e3,
+        lohn: 0,
+        dank: false,
+        trotz: 0.,
+        mal: 0,
+        besorgt: false,
+    };
     let bitten = [bitte(1, Stand::Offen), bitte(2, Stand::Versprochen)];
     w.bitten.extend(bitten);
     for id in familie {

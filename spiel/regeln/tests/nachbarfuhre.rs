@@ -31,7 +31,11 @@ fn die_fuhre_kommt_mit_dem_wagen_und_wird_abgeladen() {
     }
     assert!(gesehen && nah && halb, "vom Waldrand mit dem Ochsen bis vor die Burg, Arm für Arm: {gesehen} {nah} {halb}");
     w.bilanz().unwrap();
-    let da = |w: &Welt| w.bestand(Ware::Stein) + w.dinge.iter().filter(|d| d.ware == Ware::Stein).map(|d| d.menge as u32).sum::<u32>() + w.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == Ware::Stein).map(|t| t.1 as u32).sum::<u32>();
+    let da = |w: &Welt| {
+        w.bestand(Ware::Stein)
+            + w.dinge.iter().filter(|d| d.ware == Ware::Stein).map(|d| d.menge as u32).sum::<u32>()
+            + w.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == Ware::Stein).map(|t| t.1 as u32).sum::<u32>()
+    };
     assert_eq!(da(&w), vorher + n, "alles ist angekommen");
     for _ in 0..TAG as usize * 3 {
         w.schritt();

@@ -321,8 +321,25 @@ fn wild_gebaut(saat: u64) -> (u32, Vec<String>) {
     }
     for s in &w.land.strassen {
         for p in strasse::gleichmaessig(&s.punkte, 0.5) {
-            if let Some(b) = steht.iter().find(|b| if b.art == Marktplatz { false } else if b.art == Tor { b.drin(p, 0.) && ((p[0] - b.ort[0]) * b.dreh.cos() - (p[1] - b.ort[1]) * b.dreh.sin()).abs() > 1.3 } else { b.drin(p, 0.) || b.im_garten(p, 0.) }) {
-                fehler.push(format!("{saat}: Straße bei {:.1}/{:.1} in {:?} {:.1}/{:.1}, haus {} quer {:.2}", p[0], p[1], b.art, b.ort[0], b.ort[1], b.drin(p, 0.), (p[0] - b.ort[0]) * b.dreh.cos() - (p[1] - b.ort[1]) * b.dreh.sin()));
+            if let Some(b) = steht.iter().find(|b| {
+                if b.art == Marktplatz {
+                    false
+                } else if b.art == Tor {
+                    b.drin(p, 0.) && ((p[0] - b.ort[0]) * b.dreh.cos() - (p[1] - b.ort[1]) * b.dreh.sin()).abs() > 1.3
+                } else {
+                    b.drin(p, 0.) || b.im_garten(p, 0.)
+                }
+            }) {
+                fehler.push(format!(
+                    "{saat}: Straße bei {:.1}/{:.1} in {:?} {:.1}/{:.1}, haus {} quer {:.2}",
+                    p[0],
+                    p[1],
+                    b.art,
+                    b.ort[0],
+                    b.ort[1],
+                    b.drin(p, 0.),
+                    (p[0] - b.ort[0]) * b.dreh.cos() - (p[1] - b.ort[1]) * b.dreh.sin()
+                ));
                 break;
             }
         }
@@ -337,11 +354,18 @@ fn stege_halten_abstand() {
     let mut anzahl = vec![];
     for saat in 1..7 {
         let mut w = reif(saat);
-        let ufer = (0..60 * 60).map(|k| [(k % 60) as f32 * 2. - 20., (k / 60) as f32 * 2. - 20.]).find(|&o| w.pruefe(Art::Uferhaus, o, 0.).is_ok() && w.taugt(Art::Uferhaus, o, 0., Art::Fischer));
+        let ufer = (0..60 * 60)
+            .map(|k| [(k % 60) as f32 * 2. - 20., (k / 60) as f32 * 2. - 20.])
+            .find(|&o| w.pruefe(Art::Uferhaus, o, 0.).is_ok() && w.taugt(Art::Uferhaus, o, 0., Art::Fischer));
         let ufer = ufer.expect("kein Platz für ein Uferhaus");
         w.stelle_hin(Art::Uferhaus, ufer, 0.);
         // By hand one may put it anywhere along the bank, not only where the game proposes it.
-        let hand = |w: &Welt| (0..32 * 32 * 12).map(|k| ([ufer[0] + (k / 12 % 32) as f32 - 16., ufer[1] + (k / 384) as f32 - 16.], (k % 12) as f32 * 0.5236)).filter(|p| w.land.nass(p.0)).find(|&(o, d)| w.pruefe(Art::Fischer, o, d).is_ok());
+        let hand = |w: &Welt| {
+            (0..32 * 32 * 12)
+                .map(|k| ([ufer[0] + (k / 12 % 32) as f32 - 16., ufer[1] + (k / 384) as f32 - 16.], (k % 12) as f32 * 0.5236))
+                .filter(|p| w.land.nass(p.0))
+                .find(|&(o, d)| w.pruefe(Art::Fischer, o, d).is_ok())
+        };
         let mut stege: Vec<Ort> = vec![];
         while let Some((o, d)) = hand(&w) {
             assert!(stege.iter().all(|s| regeln::abstand(*s, o) >= 7.), "Saat {saat}: Steg bei {o:?} zu nah an {stege:?}");

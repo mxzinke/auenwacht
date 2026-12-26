@@ -181,7 +181,12 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
         w.schritt();
         let jetzt = stand(w);
         for ((o, s, n), (o2, s2, n2)) in vorher.iter().zip(&jetzt) {
-            if o == o2 && (s != s2 || n != n2) && !w.leute.iter().any(|m| m.drin.is_none() && abstand(m.ort, *o) < 7.2 && (m.seit < 0.3 || matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..) | Wirkung::Festheben(..)))))) {
+            if o == o2
+                && (s != s2 || n != n2)
+                && !w.leute.iter().any(|m| {
+                    m.drin.is_none() && abstand(m.ort, *o) < 7.2 && (m.seit < 0.3 || matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..) | Wirkung::Festheben(..)))))
+                })
+            {
                 geist += 1;
             }
         }
@@ -199,11 +204,19 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
             leer = Some(w.stunde());
         }
         if i % 450 == 0 && std::env::var("LAUT").is_ok() {
-            println!("{wo} {:.1}: {:.2} {:?} trupp {:?}", w.stunde(), teil, jetzt.iter().map(|x| ((x.1 * 100.) as i32, x.2)).collect::<Vec<_>>(), w.feier.as_ref().map(|f| f.trupp.len()));
+            println!(
+                "{wo} {:.1}: {:.2} {:?} trupp {:?}",
+                w.stunde(),
+                teil,
+                jetzt.iter().map(|x| ((x.1 * 100.) as i32, x.2)).collect::<Vec<_>>(),
+                w.feier.as_ref().map(|f| f.trupp.len())
+            );
         }
         vorher = jetzt;
     }
-    println!("{wo}: um fünf {um_fuenf:.2}, höchstens {ganz:.2}, {geist} von selbst, {traegt} tragen, {oben} auf der Leiter, {hebt} heben, Beginn {beginn:.2}, leer {leer:?}, Bühne {buehne}");
+    println!(
+        "{wo}: um fünf {um_fuenf:.2}, höchstens {ganz:.2}, {geist} von selbst, {traegt} tragen, {oben} auf der Leiter, {hebt} heben, Beginn {beginn:.2}, leer {leer:?}, Bühne {buehne}"
+    );
     assert!(geist == 0, "{wo}: {geist} Mal ohne Hand");
     assert!((16.95..17.2).contains(&beginn), "{wo}: Beginn um {beginn}");
     assert!(um_fuenf >= erwartet && ganz > 0.99, "{wo}: um fünf {um_fuenf}, höchstens {ganz}");

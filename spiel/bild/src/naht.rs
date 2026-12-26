@@ -46,10 +46,17 @@ impl Teil {
         let lage = RenderingServer::singleton().mesh_get_surface(mesh.get_rid(), 0);
         for l in lage.get("lods").and_then(|l| l.try_to::<VarArray>().ok()).into_iter().flat_map(|l| l.iter_shared().collect::<Vec<_>>()) {
             let Ok(l) = l.try_to::<VarDictionary>() else { continue };
-            let (Some(weit), Some(daten)) = (l.get("edge_length").and_then(|w| w.try_to::<f32>().ok()), l.get("index_data").and_then(|d| d.try_to::<PackedByteArray>().ok())) else { continue };
+            let (Some(weit), Some(daten)) = (l.get("edge_length").and_then(|w| w.try_to::<f32>().ok()), l.get("index_data").and_then(|d| d.try_to::<PackedByteArray>().ok()))
+            else {
+                continue;
+            };
             let b = daten.as_slice();
             // Two bytes to a corner as long as they suffice.
-            let i = if n <= 65536 { b.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b) as i32).collect() } else { b.as_chunks::<4>().0.iter().map(|b| i32::from_le_bytes(*b)).collect() };
+            let i = if n <= 65536 {
+                b.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b) as i32).collect()
+            } else {
+                b.as_chunks::<4>().0.iter().map(|b| i32::from_le_bytes(*b)).collect()
+            };
             t.grob.push((weit, i));
         }
         t.grob.sort_by(|a, b| a.0.total_cmp(&b.0));

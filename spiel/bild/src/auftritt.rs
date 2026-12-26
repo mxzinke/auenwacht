@@ -155,9 +155,27 @@ impl Morgen {
         flaeche.add_child(&viele(&quadrat, &rauch, &puffe));
         // Body and tail along x, a wing in two pieces to each side.
         let taube = [
-            [0.24, 0.], [-0.05, 0.075], [-0.05, -0.075], [-0.05, 0.075], [-0.34, 0.09], [-0.34, -0.09], [-0.05, 0.075], [-0.34, -0.09], [-0.05, -0.075],
-            [0.12, 0.04], [0.10, 0.36], [-0.12, 0.05], [0.10, 0.36], [-0.10, 0.70], [-0.12, 0.05],
-            [0.12, -0.04], [0.10, -0.36], [-0.12, -0.05], [0.10, -0.36], [-0.10, -0.70], [-0.12, -0.05],
+            [0.24, 0.],
+            [-0.05, 0.075],
+            [-0.05, -0.075],
+            [-0.05, 0.075],
+            [-0.34, 0.09],
+            [-0.34, -0.09],
+            [-0.05, 0.075],
+            [-0.34, -0.09],
+            [-0.05, -0.075],
+            [0.12, 0.04],
+            [0.10, 0.36],
+            [-0.12, 0.05],
+            [0.10, 0.36],
+            [-0.10, 0.70],
+            [-0.12, 0.05],
+            [0.12, -0.04],
+            [0.10, -0.36],
+            [-0.12, -0.05],
+            [0.10, -0.36],
+            [-0.10, -0.70],
+            [-0.12, -0.05],
         ];
         let seite = taube.map(|e: [f32; 2]| [if e[1].abs() < 0.03 { 0. } else { e[1].signum() * (e[1].abs() > 0.095) as i32 as f32 }, 0.]);
         let mut z = 0.37f32;
@@ -375,7 +393,32 @@ impl Auftritt {
         let i = kurz as usize;
         let film = Os::singleton().has_feature("movie");
         STAND.set((0., 0., if kurz { -1.2 } else { 0. }));
-        Self { schicht, decke, schild, klang, musik, knoepfe, dran: 0, vogt, dran_ist: starts.div_ceil(SELTEN), gruss: if starts % SELTEN == 0 { GRUSS[i] } else { LANGEWEILE }, redselig: true, leise: 1., buch: crate::ton::Buch::lies(), kurz: i, uhr: 0., tag: 0., schlag: SCHLAG[i], bretter: BRETTER[i], eilt: false, laeuft: true, offen: true, abschied: None, film, los: 11 }
+        Self {
+            schicht,
+            decke,
+            schild,
+            klang,
+            musik,
+            knoepfe,
+            dran: 0,
+            vogt,
+            dran_ist: starts.div_ceil(SELTEN),
+            gruss: if starts % SELTEN == 0 { GRUSS[i] } else { LANGEWEILE },
+            redselig: true,
+            leise: 1.,
+            buch: crate::ton::Buch::lies(),
+            kurz: i,
+            uhr: 0.,
+            tag: 0.,
+            schlag: SCHLAG[i],
+            bretter: BRETTER[i],
+            eilt: false,
+            laeuft: true,
+            offen: true,
+            abschied: None,
+            film,
+            los: 11,
+        }
     }
     /// As soon as it hangs in the tree.
     pub fn los(&mut self) {
@@ -530,7 +573,11 @@ impl Auftritt {
             self.uhr
         } else {
             // A night in less than two seconds.
-            self.tag.max(if self.uhr < SCHLAG[1] { lauf(self.uhr, &[(0., 0.), (0.7, 4.6)]) + lauf(self.uhr, &[(0.25, 0.), (SCHLAG[1], 5.)]) } else { 9.6 + (self.uhr - SCHLAG[1]) * 2.2 })
+            self.tag.max(if self.uhr < SCHLAG[1] {
+                lauf(self.uhr, &[(0., 0.), (0.7, 4.6)]) + lauf(self.uhr, &[(0.25, 0.), (SCHLAG[1], 5.)])
+            } else {
+                9.6 + (self.uhr - SCHLAG[1]) * 2.2
+            })
         };
         if self.laeuft && self.uhr > self.bretter + 0.75 && (self.tag >= TAG_DA - 1.2 || self.eilt) {
             self.laeuft = false;
@@ -562,7 +609,7 @@ impl Auftritt {
                 // The dusk only comes out of the dark.
                 if i == 0 {
                     b.knopf.set_modulate(Color::from_rgba(1., 1., 1., (seit / 0.8).clamp(0., 1.)));
-                        b.knopf.set_visible(seit > 0.);
+                    b.knopf.set_visible(seit > 0.);
                     continue;
                 }
                 // The lowest one falls first and draws the others after it.

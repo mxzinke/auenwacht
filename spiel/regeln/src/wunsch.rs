@@ -219,17 +219,8 @@ impl Welt {
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
             Rang::Dorf => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
-            Rang::Marktflecken => vec![
-                b("leute", leute, 55.),
-                b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
-                b("strasse", self.hauptstrasse_fest(), 0.8),
-            ],
-            Rang::Stadt => vec![
-                b("leute", leute, 110.),
-                b("froh", self.frohe(), 0.75),
-                b("ring", self.ring.zu as u8 as f32, 1.),
-                b("vorhaben", self.vorhaben_fertig() as f32, 1.),
-            ],
+            Rang::Marktflecken => vec![b("leute", leute, 55.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.), b("strasse", self.hauptstrasse_fest(), 0.8)],
+            Rang::Stadt => vec![b("leute", leute, 110.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.), b("vorhaben", self.vorhaben_fertig() as f32, 1.)],
             Rang::Reichsstadt if !frei => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
@@ -345,7 +336,8 @@ impl Welt {
     fn wehr_einfuehren(&mut self) {
         let g = &self.geschichte;
         let nacht = g.letzter_dieb > 0 || g.letzter_ueberfall > 0;
-        if self.eingefuehrt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some() {
+        if self.eingefuehrt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some()
+        {
             return;
         }
         self.wehr_frei = true;
@@ -491,7 +483,9 @@ impl Welt {
     /// In the young village somebody comes by day too, when nobody else has a story to tell. Later on after a long quiet.
     pub(crate) fn anliegen_bei_tag(&mut self) {
         // What the winter asks comes before what somebody would like to have.
-        let still = (self.tag() < 8 && self.zeit - self.letzter_anlass > 110. || self.lange_still() && !self.winter_fragt()) && !self.ohne_vorfaelle && self.zeit > crate::welt::BEGINN + 300.;
+        let still = (self.tag() < 8 && self.zeit - self.letzter_anlass > 110. || self.lange_still() && !self.winter_fragt())
+            && !self.ohne_vorfaelle
+            && self.zeit > crate::welt::BEGINN + 300.;
         if still && (6.3..18.).contains(&self.stunde()) && self.vorfall_offen().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen) {
             self.anliegen(1);
         }
@@ -512,7 +506,13 @@ impl Welt {
                 if !eilt && gross && self.bitten.iter().any(|b| b.haushalt == h.id && self.zeit - b.bis < PAUSE * TAG as f64) {
                     continue;
                 }
-                let ruhe = if eilt { 1.5 } else if hoechstens == 1 { 2.5 } else { 4.5 } * TAG as f64;
+                let ruhe = if eilt {
+                    1.5
+                } else if hoechstens == 1 {
+                    2.5
+                } else {
+                    4.5
+                } * TAG as f64;
                 if !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
                     neu.push((w - h.laune, h.id, a));
                 }
@@ -539,7 +539,20 @@ impl Welt {
             self.naechste += 1;
             let mal = self.haushalte.iter_mut().find(|h| h.id == haushalt).map_or(0, |h| h.gebeten_um(was));
             let mal = if gross { mal } else { 0 };
-            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal, besorgt: false });
+            self.bitten.push(Bitte {
+                id: self.naechste,
+                mensch,
+                haushalt,
+                name: name.clone(),
+                was,
+                stand: Stand::Offen,
+                bis: self.zeit,
+                lohn: was.lohn(),
+                dank: false,
+                trotz: 0.,
+                mal,
+                besorgt: false,
+            });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);
         }
@@ -678,7 +691,9 @@ impl Welt {
             neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));
         }
         // Ox and wagon behind the stall of a trader.
-        for m in self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Haendler(i) if self.haendler.iter().any(|h| h.id == i && (h.da || m.wagen_steht()) && abstand(h.platz, m.ort) < 1.6 || m.drin.is_some()))) {
+        for m in self.leute.iter().filter(
+            |m| matches!(m.rolle, Rolle::Haendler(i) if self.haendler.iter().any(|h| h.id == i && (h.da || m.wagen_steht()) && abstand(h.platz, m.ort) < 1.6 || m.drin.is_some())),
+        ) {
             let Some(zug) = m.zug else { continue };
             neu.extend(crate::platz::abgestellt(zug));
         }

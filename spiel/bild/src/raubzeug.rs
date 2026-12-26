@@ -21,7 +21,11 @@ pub fn traegt_waffe(m: &Mensch) -> &'static str {
 }
 /// Both hands are taken, or there is no hand left for a torch.
 fn beschaeftigt(m: &Mensch) -> bool {
-    m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen) || matches!(m.plan.front(), Some(Tun::Steig(..)))
+    m.traegt.is_some()
+        || m.drin.is_some()
+        || m.hoch > 0.
+        || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen)
+        || matches!(m.plan.front(), Some(Tun::Steig(..)))
 }
 
 /// About to climb or to push: no use giving him the light.

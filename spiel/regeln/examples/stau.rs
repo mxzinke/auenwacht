@@ -27,7 +27,19 @@ fn main() {
             if !will || abstand(e.0, m.ort) > 0.3 {
                 let lang = w.zeit - e.1;
                 if lang > 3. && will {
-                    halt.push((lang, w.stunde(), format!("{} {:?} {:?}, davor {}, jetzt {:?}", m.name, m.haltung, m.traegt, plan.get(&m.id).cloned().unwrap_or_default(), m.plan.iter().take(2).collect::<Vec<_>>()), e.0));
+                    halt.push((
+                        lang,
+                        w.stunde(),
+                        format!(
+                            "{} {:?} {:?}, davor {}, jetzt {:?}",
+                            m.name,
+                            m.haltung,
+                            m.traegt,
+                            plan.get(&m.id).cloned().unwrap_or_default(),
+                            m.plan.iter().take(2).collect::<Vec<_>>()
+                        ),
+                        e.0,
+                    ));
                 }
                 *e = (m.ort, w.zeit);
             } else if w.zeit - e.1 > 2.5 {
@@ -35,7 +47,11 @@ fn main() {
             }
         }
     }
-    halt.extend(w.leute.iter().filter_map(|m| da.get(&m.id).filter(|e| w.zeit - e.1 > 3. && m.haltung == Haltung::Gehen).map(|e| (w.zeit - e.1, w.stunde(), format!("{} noch immer", m.name), e.0))));
+    halt.extend(
+        w.leute
+            .iter()
+            .filter_map(|m| da.get(&m.id).filter(|e| w.zeit - e.1 > 3. && m.haltung == Haltung::Gehen).map(|e| (w.zeit - e.1, w.stunde(), format!("{} noch immer", m.name), e.0))),
+    );
     halt.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!("{} Stillstände über 3 s, zusammen {:.0} von {:.0} Personensekunden Gehen", halt.len(), halt.iter().map(|h| h.0).sum::<f64>(), geht as f32 * SCHRITT);
     for (s, h, wer, o) in halt.iter().take(25) {

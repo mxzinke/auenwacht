@@ -198,8 +198,27 @@ impl Land {
                 hoehe.push(riss.hoehe([i as f32 - H, j as f32 - H], s));
             }
         }
-        let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], buesche: vec![], zertreten: vec![], dickicht: Default::default(), tal: riss.art as u8, wesen: riss.wesen.clone(), stand: 0, gestalt: 0, belegt: 0 };
+        let mut land = Land {
+            hoehe,
+            fels: vec![false; N * N],
+            pfad: vec![0.; N * N],
+            belag: vec![0; N * N],
+            strassen: vec![],
+            bach: vec![],
+            eis: vec![],
+            bachlauf: 2,
+            laeufe: vec![],
+            baeume: vec![],
+            gebiete: vec![],
+            buesche: vec![],
+            zertreten: vec![],
+            dickicht: Default::default(),
+            tal: riss.art as u8,
+            wesen: riss.wesen.clone(),
+            stand: 0,
+            gestalt: 0,
+            belegt: 0,
+        };
         if land.wesen.baeche {
             land.graben();
         }
@@ -238,7 +257,16 @@ impl Land {
             }
             j += 3.4;
         }
-        let gebiet = |(name, mitte, preis, schatz): (&str, Ort, i32, &str), eigen: bool| Gebiet { name: name.into(), mitte, eigen, preis, lager: (preis == 0 && !eigen).then_some([mitte[0] * 0.9, mitte[1] * 0.94]), schatz: schatz.into(), kauf: None, marken: vec![] };
+        let gebiet = |(name, mitte, preis, schatz): (&str, Ort, i32, &str), eigen: bool| Gebiet {
+            name: name.into(),
+            mitte,
+            eigen,
+            preis,
+            lager: (preis == 0 && !eigen).then_some([mitte[0] * 0.9, mitte[1] * 0.94]),
+            schatz: schatz.into(),
+            kauf: None,
+            marken: vec![],
+        };
         if let Some(t) = riss.hand() {
             land.gebiete = t.gebiete.iter().enumerate().map(|(i, &g)| gebiet(g, i == 0)).collect();
         } else {
@@ -506,7 +534,10 @@ impl Land {
                     }
                     break;
                 }
-                let grund = (0..9).map(|i| if i == 8 { p } else { [p[0] + 1.2 * (i as f32 * 0.785).cos(), p[1] + 1.2 * (i as f32 * 0.785).sin()] }).map(|q| self.y(q)).fold(f32::MAX, f32::min);
+                let grund = (0..9)
+                    .map(|i| if i == 8 { p } else { [p[0] + 1.2 * (i as f32 * 0.785).cos(), p[1] + 1.2 * (i as f32 * 0.785).sin()] })
+                    .map(|q| self.y(q))
+                    .fold(f32::MAX, f32::min);
                 stand = (stand - 0.002).min(grund - 0.10).max(0.);
                 weg.push([p[0], p[1], stand, 0.86 + 0.40 * stufe(0., 55., k as f32)]);
             }
@@ -556,7 +587,9 @@ impl Land {
             .map(|(i, h)| {
                 let [x, y] = Land::ort(i);
                 // Not over the hill where the castle and its village stand.
-                h + 1.3 * rauschen(x / 11., y / 11., 7701) + 0.4 * rauschen(x / 4., y / 4., 7702) + 6. * (1. - stufe(20., if self.wesen.einfahrt.is_some() { 58. } else { 46. }, abstand([x, y], [BURG[0], BURG[1] + 22.])))
+                h + 1.3 * rauschen(x / 11., y / 11., 7701)
+                    + 0.4 * rauschen(x / 4., y / 4., 7702)
+                    + 6. * (1. - stufe(20., if self.wesen.einfahrt.is_some() { 58. } else { 46. }, abstand([x, y], [BURG[0], BURG[1] + 22.])))
             })
             .collect();
         // Round the outcrops, not over them.

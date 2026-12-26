@@ -75,7 +75,14 @@ pub struct Griffe {
 }
 impl Griffe {
     pub fn neu(w: &Welt) -> Self {
-        Self { alt: bild(w), rein: w.buch.rein, banden: kaempft(w), feier: w.feier.as_ref().map_or(0, |f| f.id), zank: w.geruecht.as_ref().is_some_and(|g| g.tag > 0), hort: hort(w) }
+        Self {
+            alt: bild(w),
+            rein: w.buch.rein,
+            banden: kaempft(w),
+            feier: w.feier.as_ref().map_or(0, |f| f.id),
+            zank: w.geruecht.as_ref().is_some_and(|g| g.tag > 0),
+            hort: hort(w),
+        }
     }
     /// After every step: what has moved without a hand.
     pub fn schritt(&mut self, w: &Welt) -> Vec<String> {
@@ -109,7 +116,13 @@ impl Griffe {
                     let durch = |v: &Haufen| w.bauten.iter().any(|b| b.drin(v.0, arm) && b.drin(n.0, arm));
                     let gab = |i: &(u8, u32), v: &Haufen| i.0 != 0 && weniger(i, v) && durch(v);
                     if !alt.iter().any(|(i, v)| i != id && (fort(i, v) || gab(i, v))) {
-                        alle.push(format!("{}: {} aus dem Nichts bei {id:?} {:.1?}, fort bei {:?}", uhr(), Ware::ALLE[g].name(), n.0, alt.iter().filter(|(i, v)| weniger(i, v)).map(|(i, v)| (i, art(v.2), abstand(v.0, n.0))).collect::<Vec<_>>()));
+                        alle.push(format!(
+                            "{}: {} aus dem Nichts bei {id:?} {:.1?}, fort bei {:?}",
+                            uhr(),
+                            Ware::ALLE[g].name(),
+                            n.0,
+                            alt.iter().filter(|(i, v)| weniger(i, v)).map(|(i, v)| (i, art(v.2), abstand(v.0, n.0))).collect::<Vec<_>>()
+                        ));
                     }
                 }
                 // Whoever clears a camp lays its poles and boards on both sides.

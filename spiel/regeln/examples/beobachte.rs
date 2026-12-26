@@ -49,7 +49,18 @@ fn main() {
                 && (*h..h + 0.267).contains(&w.stunde())
                 && let Some(m) = w.leute.iter().find(|m| m.id == *id)
             {
-                println!("{:.3}h {:.2?} blick {:.2} v {:.2} stau {} weicht {:.2} {:?} plan {:?} pfad {:.1?}", w.stunde(), m.ort, m.blick, m.tempo, m.stau, m.weicht, m.haltung, m.plan.iter().take(2).collect::<Vec<_>>(), m.pfad);
+                println!(
+                    "{:.3}h {:.2?} blick {:.2} v {:.2} stau {} weicht {:.2} {:?} plan {:?} pfad {:.1?}",
+                    w.stunde(),
+                    m.ort,
+                    m.blick,
+                    m.tempo,
+                    m.stau,
+                    m.weicht,
+                    m.haltung,
+                    m.plan.iter().take(2).collect::<Vec<_>>(),
+                    m.pfad
+                );
             }
         }
         println!("## {} – {} Leute, {} Personensekunden draußen\n{}", datei.rsplit('/').next().unwrap(), w.dorf().count(), p.sekunden, p.bericht());

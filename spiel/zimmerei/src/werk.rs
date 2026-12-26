@@ -127,7 +127,13 @@ impl Werk {
             (self.ursprung, self.achse) = (l.ursprung, l.achse);
             // A narrow window makes do with less.
             let klein = l.r < 0.42;
-            let n = if !self.nah { 3 } else if klein { 5 } else { 8 };
+            let n = if !self.nah {
+                3
+            } else if klein {
+                5
+            } else {
+                8
+            };
             let d = |i: i32, r: f32| {
                 let (s, c) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
                 l.p + V(c * r, l.h + s * r, 0.)

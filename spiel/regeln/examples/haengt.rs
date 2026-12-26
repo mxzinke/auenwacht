@@ -27,7 +27,17 @@ fn main() {
                     x.1 += SCHRITT;
                     if (x.1 - 1.).abs() < SCHRITT / 2. {
                         haenger += 1;
-                        println!("Saat {saat}, {:.1} s: {} {:?} hängt bei {:.2}, {:?}, tot {:?}, Gegner {:?}, vorn {:?}", w.zeit, m.name, m.rolle, m.hoch, m.haltung, m.tot, m.gegner, m.plan.front());
+                        println!(
+                            "Saat {saat}, {:.1} s: {} {:?} hängt bei {:.2}, {:?}, tot {:?}, Gegner {:?}, vorn {:?}",
+                            w.zeit,
+                            m.name,
+                            m.rolle,
+                            m.hoch,
+                            m.haltung,
+                            m.tot,
+                            m.gegner,
+                            m.plan.front()
+                        );
                     }
                     laengster = laengster.max(x.1);
                 } else {

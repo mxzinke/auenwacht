@@ -42,12 +42,16 @@ const ERDE: Color = Color::from_rgba(0.115, 0.072, 0.040, 0.);
 fn huegel(n: &mut Netz, ecken: usize) {
     let mut ring = vec![];
     for (r, h, ton) in [(0.40, -0.06, 0.74), (0.30, 0.03, 0.92), (0.15, 0.085, 1.08)] {
-        ring.push((0..=ecken).map(|j| {
-            let w = (j % ecken) as f32;
-            let d = radial(w * TAU / ecken as f32);
-            let c = Color::from_rgba(ERDE.r * ton, ERDE.g * ton, ERDE.b * ton, 0.);
-            n.punkt(d * r * (1. + 0.10 * (w * 2.3).sin()) + Vector3::UP * h, (Vector3::UP + d * (0.25 + 2. * r)).normalized(), c, Vector2::new(r / 0.4, 0.))
-        }).collect::<Vec<_>>());
+        ring.push(
+            (0..=ecken)
+                .map(|j| {
+                    let w = (j % ecken) as f32;
+                    let d = radial(w * TAU / ecken as f32);
+                    let c = Color::from_rgba(ERDE.r * ton, ERDE.g * ton, ERDE.b * ton, 0.);
+                    n.punkt(d * r * (1. + 0.10 * (w * 2.3).sin()) + Vector3::UP * h, (Vector3::UP + d * (0.25 + 2. * r)).normalized(), c, Vector2::new(r / 0.4, 0.))
+                })
+                .collect::<Vec<_>>(),
+        );
     }
     for w in ring.windows(2) {
         for j in 0..ecken {

@@ -11,7 +11,13 @@ fn main() {
     let mut v = format!("P5 {n} {n} 255\n").into_bytes();
     v.extend((0..n * n).map(|i| {
         let h = l.y(Land::ort(i));
-        if h < 0. { 0 } else if l.bach[i] > 40 { 255 - l.bach[i] / 4 } else { 60 + (h * 4.).min(100.) as u8 }
+        if h < 0. {
+            0
+        } else if l.bach[i] > 40 {
+            255 - l.bach[i] / 4
+        } else {
+            60 + (h * 4.).min(100.) as u8
+        }
     }));
     std::fs::write(&a[2], v).unwrap();
 }

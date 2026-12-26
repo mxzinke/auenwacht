@@ -64,13 +64,8 @@ const NAH: f32 = 36.;
 /// One form for all that stands on the meadow: the shader cuts it to the kind of each plant.
 const WIESE: usize = ARTEN + 1;
 /// Kind, picture, width and height.
-const WIESENARTEN: [(usize, usize, f32, f32); 5] = [
-    (WEISS, feld::WEISS, 0.74, 0.66),
-    (GELB, feld::GELB, 0.70, 0.62),
-    (MOHN, feld::MOHN, 0.78, 0.70),
-    (GRAS, feld::GRAS, 1.05, 0.84),
-    (RISPEN, feld::RISPEN, 1.10, 1.08),
-];
+const WIESENARTEN: [(usize, usize, f32, f32); 5] =
+    [(WEISS, feld::WEISS, 0.74, 0.66), (GELB, feld::GELB, 0.70, 0.62), (MOHN, feld::MOHN, 0.78, 0.70), (GRAS, feld::GRAS, 1.05, 0.84), (RISPEN, feld::RISPEN, 1.10, 1.08)];
 /// Metres to a square, and how many squares there are from the middle of the valley to its edge.
 /// The dense blades keep half of it, they change their form with the distance.
 const KACHEL: f32 = 32.;
@@ -252,7 +247,13 @@ impl Kraut {
         let sorte = |p: [f32; 2]| {
             let [u, v] = p.map(|v| ((v * 0.011 + 0.2).rem_euclid(1.) * 1023.) as i32);
             let g = bunt.get_pixel(u, v).g;
-            if g > 0.57 { GELB } else if g < 0.41 { MOHN } else { WEISS }
+            if g > 0.57 {
+                GELB
+            } else if g < 0.41 {
+                MOHN
+            } else {
+                WEISS
+            }
         };
         let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
         let (bach, geroell) = (crate::boden::hat_bach(land), land.talart() == regeln::tal::Talart::Steingrund);
@@ -405,7 +406,13 @@ impl Kraut {
                     let p = [x + 8. * a as f32 + z.zwischen(1.5, 6.5), v + 8. * b as f32 + z.zwischen(1.5, 6.5)];
                     let streich = 0.7 + 1.1 * rauschen(p[0] / 40., p[1] / 40., 5113);
                     let tief = |r: f32| (0..8).all(|k| land.ist_fels([p[0] + r * (k as f32 * 0.785).sin(), p[1] + r * (k as f32 * 0.785).cos()]));
-                    let (gross, zahl) = if tief(5.5) { (1., 6) } else if tief(3.) { (0.6, 4) } else { continue };
+                    let (gross, zahl) = if tief(5.5) {
+                        (1., 6)
+                    } else if tief(3.) {
+                        (0.6, 4)
+                    } else {
+                        continue;
+                    };
                     for i in 0..zahl {
                         let l = (i as f32 - (zahl - 1) as f32 / 2.) * 1.5 * gross;
                         let q = ort(land, [p[0], p[1]]) + radial(streich) * l + radial(streich + 1.57) * z.zwischen(-0.9, 0.9) * gross;
@@ -498,11 +505,13 @@ impl Kraut {
                 let (x, z) = (g.mitte.x + t[3], g.mitte.z + t[11]);
                 let steht = t[0] != 0. || t[2] != 0.;
                 let rand = rand(t[0].hypot(t[8]));
-                if steht && plaetze.iter().any(|f| {
-                    let (s, c) = f.dreh.sin_cos();
-                    let (dx, dz) = (x - f.ort[0], z - f.ort[1]);
-                    (dx * c - dz * s).abs() < f.mass[0] / 2. + rand[0] && (dx * s + dz * c).abs() < f.mass[1] / 2. + rand[1]
-                }) {
+                if steht
+                    && plaetze.iter().any(|f| {
+                        let (s, c) = f.dreh.sin_cos();
+                        let (dx, dz) = (x - f.ort[0], z - f.ort[1]);
+                        (dx * c - dz * s).abs() < f.mass[0] / 2. + rand[0] && (dx * s + dz * c).abs() < f.mass[1] / 2. + rand[1]
+                    })
+                {
                     for i in [0, 1, 2, 4, 5, 6, 8, 9, 10] {
                         t[i] = 0.;
                     }

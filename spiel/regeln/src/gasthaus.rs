@@ -251,7 +251,8 @@ impl Welt {
     /// Travellers a day, without those who come to us anyway.
     pub fn reisende_am_tag(&self) -> f32 {
         let pflaster = self.land.strassen.iter().any(|s| s.decke == crate::Decke::Pflaster);
-        let zieht = 0.5 + 0.4 * pflaster as u8 as f32 + 0.3 * self.hat(Glockenturm) as u8 as f32 + 0.5 * self.hat(Stadtkirche) as u8 as f32 + 0.15 * self.geschmueckt().min(3) as f32;
+        let zieht =
+            0.5 + 0.4 * pflaster as u8 as f32 + 0.3 * self.hat(Glockenturm) as u8 as f32 + 0.5 * self.hat(Stadtkirche) as u8 as f32 + 0.15 * self.geschmueckt().min(3) as f32;
         zieht * if self.jahreszeit() == 3 { 0.4 } else { 1. }
     }
     /// Once an hour: somebody comes up the road as long as it is light.

@@ -11,7 +11,17 @@ fn main() {
         w.schritt();
         if t % 5 == 0 {
             let m = w.wer(z(2) as u32).unwrap();
-            println!("{:.2}h [{:.2}, {:.2}] {:?} blick {:.0} stau {} {:?} pfad {:?}", w.stunde(), m.ort[0], m.ort[1], m.haltung, m.blick.to_degrees(), m.stau, m.plan.front(), &m.pfad[m.pfad.len().saturating_sub(3)..]);
+            println!(
+                "{:.2}h [{:.2}, {:.2}] {:?} blick {:.0} stau {} {:?} pfad {:?}",
+                w.stunde(),
+                m.ort[0],
+                m.ort[1],
+                m.haltung,
+                m.blick.to_degrees(),
+                m.stau,
+                m.plan.front(),
+                &m.pfad[m.pfad.len().saturating_sub(3)..]
+            );
         }
         if t == 0 {
             let m = w.wer(z(2) as u32).unwrap();

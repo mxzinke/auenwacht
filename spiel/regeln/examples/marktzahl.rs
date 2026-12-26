@@ -16,7 +16,13 @@ fn main() {
                 n += 1;
             }
             if !markt && n > 0 {
-                tage.push(format!("Käufe {} Leute {:.1} Stände {:.1}/{:.1}", w.geschichte.marktkauf - vorher, da as f32 / n as f32, stand as f32 / n as f32, soll as f32 / n as f32));
+                tage.push(format!(
+                    "Käufe {} Leute {:.1} Stände {:.1}/{:.1}",
+                    w.geschichte.marktkauf - vorher,
+                    da as f32 / n as f32,
+                    stand as f32 / n as f32,
+                    soll as f32 / n as f32
+                ));
                 (da, n, stand, soll, vorher) = (0, 0, 0, 0, w.geschichte.marktkauf);
             }
         }

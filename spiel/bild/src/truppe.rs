@@ -82,7 +82,18 @@ impl Truppe {
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
-        Self { wurzel, lampen, scheine: HashMap::new(), schein: hof(), fackeln: HashMap::new(), zeit: 0., beutel: HashMap::new(), funkeln: funkeln(), faehnchen: vec![], sack: None }
+        Self {
+            wurzel,
+            lampen,
+            scheine: HashMap::new(),
+            schein: hof(),
+            fackeln: HashMap::new(),
+            zeit: 0.,
+            beutel: HashMap::new(),
+            funkeln: funkeln(),
+            faehnchen: vec![],
+            sack: None,
+        }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
         self.zeit += dt;
@@ -287,10 +298,13 @@ impl Truppe {
             let Some(p) = leute.ort(id) else { continue };
             // A fight stands in the light: from above and between the two both faces are lit.
             let gegner = welt.wer(id).and_then(|m| m.gegner).and_then(|g| leute.ort(g));
-            quellen.insert(id, match gegner {
-                Some(g) => Quelle { ort: (p + g) * 0.5 + Vector3::UP * 2.1, boden: (p + g) * 0.5, weit: 8.5, kampf: true },
-                None => Quelle { ort: ort + Vector3::UP * 0.5, boden: p, weit: 6.5, kampf: false },
-            });
+            quellen.insert(
+                id,
+                match gegner {
+                    Some(g) => Quelle { ort: (p + g) * 0.5 + Vector3::UP * 2.1, boden: (p + g) * 0.5, weit: 8.5, kampf: true },
+                    None => Quelle { ort: ort + Vector3::UP * 0.5, boden: p, weit: 6.5, kampf: false },
+                },
+            );
         }
         let mut reihe: Vec<_> = quellen.iter().map(|(id, q)| (!q.kampf, q.ort.distance_to(auge), *id)).filter(|r| r.1 < 90.).collect();
         reihe.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
@@ -429,7 +443,20 @@ fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
 fn sackform() -> Option<Gd<ArrayMesh>> {
     const RUND: usize = 28;
     // Height over the neck and radius.
-    const RINGE: [(f32, f32); 12] = [(-0.34, 0.33), (-0.26, 0.325), (-0.15, 0.29), (-0.04, 0.215), (0.05, 0.168), (0.14, 0.166), (0.22, 0.15), (0.275, 0.11), (0.3, 0.05), (0.325, 0.034), (0.36, 0.062), (0.4, 0.085)];
+    const RINGE: [(f32, f32); 12] = [
+        (-0.34, 0.33),
+        (-0.26, 0.325),
+        (-0.15, 0.29),
+        (-0.04, 0.215),
+        (0.05, 0.168),
+        (0.14, 0.166),
+        (0.22, 0.15),
+        (0.275, 0.11),
+        (0.3, 0.05),
+        (0.325, 0.034),
+        (0.36, 0.062),
+        (0.4, 0.085),
+    ];
     let p = |i: usize, k: usize| {
         let (y, r) = RINGE[i];
         let w = k as f32 / RUND as f32 * std::f32::consts::TAU;

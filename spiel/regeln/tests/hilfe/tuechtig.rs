@@ -36,8 +36,11 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     }
     // Two smaller things stand, then the first stone of the church before more land: everybody saves for the next part from then on, and so does he.
     let offen = w.kirchenangebot().iter().map(|a| a.1).min();
-    if w.rang >= wunsch::Rang::Stadt && (w.vorhaben_fertig() > 1 || offen.is_some()) && (w.kirche().is_none() || offen.is_some())
-        && let Some(b) = vorhaben(w, rest - ruecklage(w) + w.eiserne_taler()).filter(|b| matches!(b, Befehl::Kirche(_) | Befehl::Abriss(_) | Befehl::Bau { art: Art::Stadtkirche, .. }))
+    if w.rang >= wunsch::Rang::Stadt
+        && (w.vorhaben_fertig() > 1 || offen.is_some())
+        && (w.kirche().is_none() || offen.is_some())
+        && let Some(b) =
+            vorhaben(w, rest - ruecklage(w) + w.eiserne_taler()).filter(|b| matches!(b, Befehl::Kirche(_) | Befehl::Abriss(_) | Befehl::Bau { art: Art::Stadtkirche, .. }))
     {
         return Some(b);
     }
@@ -148,12 +151,15 @@ pub fn verkaufe(w: &mut Welt) {
         }
     }
     let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
-    let laeuft = |b: &Bau| frei >= 4 && match b.art {
-        Art::Braukeller => w.bestand(Ware::Bier) < 40 && essenstage(w) > 3.,
-        Art::Schmiede => w.bestand(Ware::Werkzeug) < 16,
-        Art::Saege => w.bestand(Ware::Bretter) < 60 && w.bestand(Ware::Stamm) > 12,
-        Art::Salzerei => w.bestand(Ware::Fisch) > h as u32,
-        _ => false,
+    let laeuft = |b: &Bau| {
+        frei >= 4
+            && match b.art {
+                Art::Braukeller => w.bestand(Ware::Bier) < 40 && essenstage(w) > 3.,
+                Art::Schmiede => w.bestand(Ware::Werkzeug) < 16,
+                Art::Saege => w.bestand(Ware::Bretter) < 60 && w.bestand(Ware::Stamm) > 12,
+                Art::Salzerei => w.bestand(Ware::Fisch) > h as u32,
+                _ => false,
+            }
     };
     let um: Vec<_> = w
         .bauten

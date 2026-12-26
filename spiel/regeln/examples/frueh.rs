@@ -25,6 +25,16 @@ fn main() {
             }
         }
         let t = |n: &str| z.get(n).copied().unwrap_or(999.);
-        println!("{saat} {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} {brot:.0} {}", t("Saege"), t("Fischer"), t("Bauernhof"), t("Acker"), t("Steinbruch"), t("Weg"), t("Muehle"), w.dorf().count());
+        println!(
+            "{saat} {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} {brot:.0} {}",
+            t("Saege"),
+            t("Fischer"),
+            t("Bauernhof"),
+            t("Acker"),
+            t("Steinbruch"),
+            t("Weg"),
+            t("Muehle"),
+            w.dorf().count()
+        );
     }
 }

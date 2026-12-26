@@ -6,9 +6,9 @@ use crate::leute::{FORMEN, HITZEN, LAIBE, Leute, UEBER, formt, griff_als_naechst
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::leute::{Tun, Wirkung};
-use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
 use regeln::tenne::{Griff, Lage, MITTE};
 use regeln::werk::{BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS};
+use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -188,7 +188,10 @@ impl Backwerk {
                 let ab = weich((t - 0.05 * j as f32) / 0.24);
                 let korb = in_reihe(Ware::Brot, (voll + j % 2).min(3)).origin + Vector3::new([-0.05, 0., 0.05][j], 0.14 + 0.05 * (j / 2) as f32, 0.02);
                 let von = Vector3::new([-0.1, 0., 0.1][j], 0.34, 0.);
-                m.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.9 + 0.8 * j as f32) * Basis::from_scale(Vector3::new(1., 1.28, 1.)), self.korbort + von.lerp(korb, ab)));
+                m.set_transform(Transform3D::new(
+                    Basis::from_axis_angle(Vector3::UP, 0.9 + 0.8 * j as f32) * Basis::from_scale(Vector3::new(1., 1.28, 1.)),
+                    self.korbort + von.lerp(korb, ab),
+                ));
                 m.set_instance_shader_parameter("gebacken", &1f32.to_variant());
             }
         }
@@ -220,7 +223,17 @@ impl Esse {
         let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(0.92, 1.1, 1.7), glut + Vector3::new(0.1, 0.6, 0.35), 4.6);
         feuer.hell = 1.7;
         let mut neu = |was: &str| stelle(k, was, Transform3D::IDENTITY);
-        Self { feuer, deckel: neu("balgdeckel"), leder: neu("balgleder"), stange: neu("balgstange"), griff: neu("balggriff"), zug: neu("strick"), balg: platz("balg"), mitte: platz("stange"), hoch: 0.4 }
+        Self {
+            feuer,
+            deckel: neu("balgdeckel"),
+            leder: neu("balgleder"),
+            stange: neu("balgstange"),
+            griff: neu("balggriff"),
+            zug: neu("strick"),
+            balg: platz("balg"),
+            mitte: platz("stange"),
+            hoch: 0.4,
+        }
     }
     fn zeige(&mut self, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
         let [y, weit, takt, seil] = ZUG;
@@ -367,7 +380,10 @@ impl Salztisch {
             zeig(m, da.is_some() && i != fertig);
             let (x, k) = if i < fertig { (-0.92, i) } else { (0.08, i - fertig.min(i)) };
             let w = if i < fertig { 1.35 } else { 1.75 } + 0.2 * i as f32;
-            m.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, w) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2), Vector3::new(x + 0.07 * k as f32, 0.845 + 0.02 * k as f32, 1.12)));
+            m.set_transform(Transform3D::new(
+                Basis::from_axis_angle(Vector3::UP, w) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2),
+                Vector3::new(x + 0.07 * k as f32, 0.845 + 0.02 * k as f32, 1.12),
+            ));
         }
     }
 }
@@ -399,7 +415,11 @@ impl Drusch {
             let o = s.welt([x, z]);
             zurueck * Transform3D::new(Basis::from_axis_angle(Vector3::UP, s.dreh + w), Vector3::new(o[0], welt.land.y(o) + hoch, o[1]))
         };
-        let greift = |g: Griff| welt.leute.iter().any(|m| m.haltung == Haltung::Heben && crate::festplatz::in_der_hand(m) && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, x))) if *i == b.id && *x == g));
+        let greift = |g: Griff| {
+            welt.leute.iter().any(|m| {
+                m.haltung == Haltung::Heben && crate::festplatz::in_der_hand(m) && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, x))) if *i == b.id && *x == g)
+            })
+        };
         let da = t.map_or(0, |t| t.garben).saturating_sub(greift(Griff::Nimm) as u8);
         for (i, m) in self.garben.iter_mut().enumerate() {
             zeig(m, i < da as usize);
@@ -512,7 +532,27 @@ impl Gewerke {
     #[allow(clippy::too_many_arguments)]
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute, auge: Vector3, abend: f32, tempo: f32, dt: f32) {
         self.zeit = (self.zeit + dt * tempo) % 3600.;
-        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei | Art::Saege | Art::Bauernhof | Art::Handwerkerhaus)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
+        let steht = |id: &u32| {
+            welt.bau(*id)
+                .filter(|b| {
+                    b.fertig()
+                        && matches!(
+                            b.art,
+                            Art::Backstube
+                                | Art::Schmiede
+                                | Art::Braukeller
+                                | Art::Muehle
+                                | Art::Steinbruch
+                                | Art::Stollen
+                                | Art::Salzerei
+                                | Art::Saege
+                                | Art::Bauernhof
+                                | Art::Handwerkerhaus
+                        )
+                })
+                .and_then(|_| haeuser.alle.get(id))
+                .filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT)
+        };
         self.alle.retain(|id, s| {
             let da = steht(id).is_some_and(|h| h.lage == s.lage);
             if !da {

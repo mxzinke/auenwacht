@@ -149,7 +149,13 @@ impl Welt {
             // They eat in front of the house, and come when they are called.
             let o = b.welt([-0.4, vorn + 1.1]);
             if frei(o) {
-                p.extend([Tun::Geh(b.tuer()), Tun::Geh(o), Tun::Schau(b.welt([-0.4, vorn + 3.])), Tun::Tu(Haltung::Rufen, 2.6, Wirkung::Nichts), tu(Haltung::Saeen, 11., Griff::Huehner)]);
+                p.extend([
+                    Tun::Geh(b.tuer()),
+                    Tun::Geh(o),
+                    Tun::Schau(b.welt([-0.4, vorn + 3.])),
+                    Tun::Tu(Haltung::Rufen, 2.6, Wirkung::Nichts),
+                    tu(Haltung::Saeen, 11., Griff::Huehner),
+                ]);
                 return true;
             }
         }
@@ -179,7 +185,13 @@ impl Welt {
         let Some(w) = self.bauten.iter().find(|w| w.art == Weide && w.an == Some(id) && w.fertig()) else { return false };
         // Where no stack found room in the yard it comes from the loft.
         let (o, z) = self.am_heu(m, &self.hof(hof)).unwrap_or((hof.tuer(), hof.ort));
-        p.extend([Tun::Geh(o), Tun::Schau(z), Tun::Tu(Haltung::Heben, 1.4, Wirkung::Festlast(Festlast::Stroh)), Tun::Geh(w.welt([HEUPLATZ[0] + 0.7, HEUPLATZ[1] + 0.7])), Tun::Schau(w.welt(HEUPLATZ))]);
+        p.extend([
+            Tun::Geh(o),
+            Tun::Schau(z),
+            Tun::Tu(Haltung::Heben, 1.4, Wirkung::Festlast(Festlast::Stroh)),
+            Tun::Geh(w.welt([HEUPLATZ[0] + 0.7, HEUPLATZ[1] + 0.7])),
+            Tun::Schau(w.welt(HEUPLATZ)),
+        ]);
         p.extend([Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Hofwerk(id, Griff::Heu)), Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts)]);
         true
     }

@@ -38,19 +38,19 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
-pub use burg::tuerme as burgtuerme;
 pub use bruecke::{Uebergang, uebergang};
-pub use fachwerk::tuerfluegel;
+pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
-pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
-pub use kirche::MASS as KIRCHENMASS;
-pub use markt::stand;
-pub use platz::VORPLATZ;
-pub use weberei::{webrolle, webstueck};
-pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
-pub use spuren::{Spur, spur};
-use werk::*;
+pub use fachwerk::tuerfluegel;
 pub use festzeit::{TANNENBREIT, TANNENHOCH};
+pub use kirche::MASS as KIRCHENMASS;
+pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
+pub use markt::stand;
+pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
+pub use platz::VORPLATZ;
+pub use spuren::{Spur, spur};
+pub use weberei::{webrolle, webstueck};
+use werk::*;
 pub use zier::{Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -411,7 +411,11 @@ impl Bau {
             let halb = self.mass[k / 2] / 2.;
             let frei = |netze: &[Netz], steht: &[(usize, std::ops::Range<usize>)]| {
                 let da = |i: usize, k: usize| steht.iter().any(|(j, r)| *j == i && r.contains(&k));
-                netze.iter().enumerate().flat_map(|(i, n)| n.ort.iter().enumerate().filter(move |(k, p)| p[1] > KOPF && p[a] * s > halb && !da(i, *k)).map(|(_, p)| p[a] * s)).fold(halb, f32::max)
+                netze
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(i, n)| n.ort.iter().enumerate().filter(move |(k, p)| p[1] > KOPF && p[a] * s > halb && !da(i, *k)).map(|(_, p)| p[a] * s))
+                    .fold(halb, f32::max)
             };
             let weit = frei(&self.nah, &self.steht[0]).max(frei(&self.fern, &self.steht[1]));
             if weit <= halb + grenze {
@@ -435,10 +439,10 @@ impl Bau {
                 for (i, n) in netze.iter_mut().enumerate() {
                     let fest = |k: usize| schild.iter().chain(steht).any(|(j, r)| *j == i && r.contains(&k));
                     for (k, (p, v)) in n.ort.iter_mut().zip(&mut n.normale).enumerate() {
-                    if !fest(k) && rein(p) {
-                        v[a] /= eng.max(0.25);
-                        *v = V(v[0], v[1], v[2]).eins().ort();
-                    }
+                        if !fest(k) && rein(p) {
+                            v[a] /= eng.max(0.25);
+                            *v = V(v[0], v[1], v[2]).eins().ort();
+                        }
                     }
                 }
             }
@@ -509,7 +513,12 @@ mod tests {
                         }
                         let len = n.ort.len();
                         assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
-                        assert!(n.ort.iter().flatten().chain(n.normale.iter().flatten()).chain(n.uv.iter().flatten()).chain(n.farbe.iter().flatten()).all(|x| x.is_finite()), "{art:?} {saat} {:?} {:?}", n.stoff, n.ort.iter().zip(&n.normale).zip(&n.folge).find(|((o, n), _)| !o.iter().chain(*n).all(|x| x.is_finite())));
+                        assert!(
+                            n.ort.iter().flatten().chain(n.normale.iter().flatten()).chain(n.uv.iter().flatten()).chain(n.farbe.iter().flatten()).all(|x| x.is_finite()),
+                            "{art:?} {saat} {:?} {:?}",
+                            n.stoff,
+                            n.ort.iter().zip(&n.normale).zip(&n.folge).find(|((o, n), _)| !o.iter().chain(*n).all(|x| x.is_finite()))
+                        );
                         assert!(n.farbe.iter().all(|c| (0.0..=1.0).contains(&c[3])));
                         assert_eq!(n.index.len() % 3, 0);
                         for e in n.index.as_chunks::<3>().0 {

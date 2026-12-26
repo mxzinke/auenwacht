@@ -83,7 +83,9 @@ fn wer_keine_wache_ist_laeuft_ins_haus() {
                 }
                 gesehen += 1;
                 kinder += (m.wer == Wer::Kind) as u32;
-                let ok = matches!(m.haltung, Haltung::Rennen | Haltung::Frieren | Haltung::Rufen) || m.plan.iter().any(|t| matches!(t, Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Rein(_)))) || m.fuhre != Fuhre::Hand;
+                let ok = matches!(m.haltung, Haltung::Rennen | Haltung::Frieren | Haltung::Rufen)
+                    || m.plan.iter().any(|t| matches!(t, Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Rein(_))))
+                    || m.fuhre != Fuhre::Hand;
                 assert!(ok, "Saat {saat}, {:.1} s: {} ({:?}) {:?} {d:.1} m neben einem Räuber, {:?}", k as f32 / 10., m.name, m.wer, m.haltung, m.plan.front());
             }
         }
@@ -115,7 +117,14 @@ fn die_wachen_rennen_sofort_ans_bedrohte_tor() {
                 for (id, weit) in &wachen {
                     let m = w.wer(*id).unwrap();
                     let naeher = abstand(m.ort, ort) < weit - 3. || abstand(m.ort, ort) < 12. || m.hoch > 0. || w.ring.aufgaenge.iter().any(|a| abstand(m.ort, a.fuss) < 1.5);
-                    assert!(naeher || m.haltung == Haltung::Rennen, "Saat {saat}: {} trödelt, {weit:.0} -> {:.0} m, {:?} {:?}", m.name, abstand(m.ort, ort), m.haltung, m.plan.front());
+                    assert!(
+                        naeher || m.haltung == Haltung::Rennen,
+                        "Saat {saat}: {} trödelt, {weit:.0} -> {:.0} m, {:?} {:?}",
+                        m.name,
+                        abstand(m.ort, ort),
+                        m.haltung,
+                        m.plan.front()
+                    );
                 }
             }
             for (x, (id, _)) in angekommen.iter_mut().zip(&wachen) {
@@ -180,7 +189,8 @@ fn waehrend_der_belagerung_geschieht_immer_etwas() {
                     treffer = treffer.or(Some(t));
                     was = true;
                 }
-                was |= matches!(m.haltung, Haltung::Schlag | Haltung::Ramme | Haltung::Steigen | Haltung::Schuss) || ist(m) && matches!(m.haltung, Haltung::Faellen | Haltung::Heben);
+                was |=
+                    matches!(m.haltung, Haltung::Schlag | Haltung::Ramme | Haltung::Steigen | Haltung::Schuss) || ist(m) && matches!(m.haltung, Haltung::Faellen | Haltung::Heben);
             }
             if was {
                 zuletzt = t;
@@ -237,7 +247,12 @@ fn der_baecker_faellt(saat: u64) -> bool {
         w.schritt();
     }
     assert!(w.dorf().filter(|m| m.tot.is_none()).count() < koepfe);
-    assert_eq!((w.haende(ofen), w.haende(turm)), (0, 0), "{:?}", w.leute.iter().filter(|m| m.arbeit == Some(ofen) || m.arbeit == Some(turm)).map(|m| (m.id, &m.name, m.fest, m.tot)).collect::<Vec<_>>());
+    assert_eq!(
+        (w.haende(ofen), w.haende(turm)),
+        (0, 0),
+        "{:?}",
+        w.leute.iter().filter(|m| m.arbeit == Some(ofen) || m.arbeit == Some(turm)).map(|m| (m.id, &m.name, m.fest, m.tot)).collect::<Vec<_>>()
+    );
     assert_eq!(w.bau(ofen).unwrap().lager[Ware::Brot], 0);
     assert!(!w.graeber.is_empty());
     assert!(w.haushalt(heim).is_none_or(|h| h.trauer > 0.), "daheim trauert niemand");

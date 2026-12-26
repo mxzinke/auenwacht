@@ -43,14 +43,17 @@ fn versorgt() -> Welt {
 fn frage(w: &mut Welt, f: Frage, k: u8) {
     w.ohne_vorfaelle = true;
     // By day, as in the game: at ten in the evening robbers may come, and before them every story runs away.
-    assert!((0..1000).any(|_| {
-        (0..20).for_each(|_| w.schritt());
-        let gefragt = (8. ..16.).contains(&w.stunde()) && w.vorfall.is_none() && w.beginne(Sache::Klein(nummer(f)));
-        while gefragt && w.vorfall_offen().is_none() && w.vorfall.is_some() {
-            w.schritt();
-        }
-        gefragt && w.vorfall_offen().is_some()
-    }), "{f:?} wird nie gefragt");
+    assert!(
+        (0..1000).any(|_| {
+            (0..20).for_each(|_| w.schritt());
+            let gefragt = (8. ..16.).contains(&w.stunde()) && w.vorfall.is_none() && w.beginne(Sache::Klein(nummer(f)));
+            while gefragt && w.vorfall_offen().is_none() && w.vorfall.is_some() {
+                w.schritt();
+            }
+            gefragt && w.vorfall_offen().is_some()
+        }),
+        "{f:?} wird nie gefragt"
+    );
     assert!(w.vorfall.as_ref().is_some_and(|v| v.was == Sache::Klein(nummer(f)) && v.stand == Stand::Offen));
     w.befehl(Befehl::Entscheide(k)).unwrap_or_else(|e| panic!("{f:?}/{k}: {e:?}"));
 }
@@ -138,7 +141,9 @@ fn der_wanderer_bleibt_oder_geht() {
 /// The fire costs logs and says so; with it more fish comes out of the hole.
 #[test]
 fn feuer_am_eis_bringt_fisch() {
-    let fisch = |w: &Welt, v: &regeln::vorfall::Vorfall, k| w.zuege(v, k).into_iter().find_map(|(x, sicher)| if let Zug::Ware(Ware::Fisch, n) = x { (!sicher).then_some(n as i64) } else { None });
+    let fisch = |w: &Welt, v: &regeln::vorfall::Vorfall, k| {
+        w.zuege(v, k).into_iter().find_map(|(x, sicher)| if let Zug::Ware(Ware::Fisch, n) = x { (!sicher).then_some(n as i64) } else { None })
+    };
     let offen = versorgt();
     let traegt = |w: &Welt| w.bauten.iter().any(|b| b.art == Art::Fischer && b.fertig() && w.eis_haelt(b.eisloch(0), TAG));
     assert!(!traegt(&offen));

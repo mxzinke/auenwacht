@@ -195,7 +195,8 @@ impl Messung {
     /// How long the steps of one picture took on the chip.
     fn lies(&mut self) {
         let Some(chip) = RenderingServer::singleton().get_rendering_device() else { return };
-        let zeiten: Vec<_> = (0..chip.get_captured_timestamps_count()).map(|i| (chip.get_captured_timestamp_name(i).to_string(), chip.get_captured_timestamp_gpu_time(i))).collect();
+        let zeiten: Vec<_> =
+            (0..chip.get_captured_timestamps_count()).map(|i| (chip.get_captured_timestamp_name(i).to_string(), chip.get_captured_timestamp_gpu_time(i))).collect();
         let stufen = landschaft::vorab::STUFEN;
         // Godot notes a time of its own right before every hook: a step begins where the one before it ended, the first with the picture.
         let Some(erste) = zeiten.iter().position(|z| z.0 == stufen[0]) else { return };

@@ -20,7 +20,11 @@ fn main() {
         leute += v.len() as u64;
         for (i, x) in v.iter().enumerate() {
             for y in &v[i + 1..] {
-                if abstand(x.ort, y.ort) > ENG || matches!((x.haltung, y.haltung), (Haltung::Umarmen | Haltung::Tanzen, Haltung::Umarmen | Haltung::Tanzen)) || x.gegner.is_some() || y.gegner.is_some() {
+                if abstand(x.ort, y.ort) > ENG
+                    || matches!((x.haltung, y.haltung), (Haltung::Umarmen | Haltung::Tanzen, Haltung::Umarmen | Haltung::Tanzen))
+                    || x.gegner.is_some()
+                    || y.gegner.is_some()
+                {
                     continue;
                 }
                 eng += 1;
@@ -33,7 +37,13 @@ fn main() {
             }
         }
     }
-    println!("{:.0} s: im Mittel {:.0} Leute draußen, {:.1} Paarsekunden ineinander, je Mensch und Stunde Spielzeit {:.2} s", sek, leute as f64 / (sek * 10.), eng as f64 / 10., eng as f64 / 10. * 2. / (leute as f64 / 10.) * 45.);
+    println!(
+        "{:.0} s: im Mittel {:.0} Leute draußen, {:.1} Paarsekunden ineinander, je Mensch und Stunde Spielzeit {:.2} s",
+        sek,
+        leute as f64 / (sek * 10.),
+        eng as f64 / 10.,
+        eng as f64 / 10. * 2. / (leute as f64 / 10.) * 45.
+    );
     let mut art: Vec<_> = art.into_iter().collect();
     art.sort_by_key(|x| std::cmp::Reverse(x.1));
     art.iter().take(14).for_each(|(n, k)| println!("{:6.1} s  {n}", *k as f32 / 10.));

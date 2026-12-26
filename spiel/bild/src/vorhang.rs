@@ -58,7 +58,24 @@ impl Vorhang {
         flaeche.set_material(&stoff);
         schicht.add_child(&flaeche);
         flaeche.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
-        Self { schicht, flaeche, stoff, karre: None, zettel: None, morgen: None, buch: None, klang: None, tag: 1., titel, uhr: 0., weit: 0., da: 0., karte: false, wartet: (0., 0), hebt: None }
+        Self {
+            schicht,
+            flaeche,
+            stoff,
+            karre: None,
+            zettel: None,
+            morgen: None,
+            buch: None,
+            klang: None,
+            tag: 1.,
+            titel,
+            uhr: 0.,
+            weit: 0.,
+            da: 0.,
+            karte: false,
+            wartet: (0., 0),
+            hebt: None,
+        }
     }
     /// Beneath the sheets, so that the menu can already be used.
     pub fn titel() -> Self {
@@ -142,7 +159,16 @@ impl Vorhang {
         if self.karte || anteil > 0. {
             let ziel = anteil.clamp(0., 1.);
             // Slows down towards what is really done, but even when nothing is it creeps on a little.
-            let v = ((ziel - self.weit) * 4.).clamp(if self.wartet.1 > 0 { 2. } else if self.weit < 0.93 { if self.zettel.is_some() { 0.006 } else { 0.035 } } else { 0. }, 2.);
+            let v = ((ziel - self.weit) * 4.).clamp(
+                if self.wartet.1 > 0 {
+                    2.
+                } else if self.weit < 0.93 {
+                    if self.zettel.is_some() { 0.006 } else { 0.035 }
+                } else {
+                    0.
+                },
+                2.,
+            );
             self.weit = (self.weit + v * dt).min(1.);
         }
         self.stelle();
@@ -219,7 +245,10 @@ impl Vorhang {
     pub fn hebe(&mut self, ruht: bool, dt: f32) -> bool {
         self.weiter(1., dt);
         self.wartet = (self.wartet.0 + dt, self.wartet.1 + 1);
-        if self.hebt.is_none() && self.wartet.1 >= VORLAUF && (ruht && (self.titel || self.wartet.0 > RUNDEN || self.weit > 0.97 && (self.buch.is_none() || self.uhr > 1.3)) || self.wartet.0 > GEDULD) {
+        if self.hebt.is_none()
+            && self.wartet.1 >= VORLAUF
+            && (ruht && (self.titel || self.wartet.0 > RUNDEN || self.weit > 0.97 && (self.buch.is_none() || self.uhr > 1.3)) || self.wartet.0 > GEDULD)
+        {
             self.hebt = Some(0.);
             if let (Some([_, k]), Some(t)) = (&mut self.klang, lade::<AudioStream>("res://klang/sturz.mp3")) {
                 k.set_stream(&t);

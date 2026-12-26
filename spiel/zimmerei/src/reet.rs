@@ -29,9 +29,18 @@ pub fn first(w: &mut Werk, oben: &dyn Fn(f32) -> V, tiefe: f32, k: f32, c: V) {
     let hoch = (BETT + 0.08) * (1. + k * k).sqrt();
     let ring = |t: f32, weit: f32, hub: f32| {
         let m = oben(t) + Y * (hoch + hub);
-        [(weit, -k * weit - 0.1), (weit - 0.01, -k * weit + 0.06), (0.27, 0.12 - 0.27 * k), (0.1, 0.16 - 0.06 * k), (-0.1, 0.16 - 0.06 * k), (-0.27, 0.12 - 0.27 * k), (0.01 - weit, -k * weit + 0.06), (-weit, -k * weit - 0.1)]
-            .map(|(x, y)| m + V(x, y, 0.))
-            .to_vec()
+        [
+            (weit, -k * weit - 0.1),
+            (weit - 0.01, -k * weit + 0.06),
+            (0.27, 0.12 - 0.27 * k),
+            (0.1, 0.16 - 0.06 * k),
+            (-0.1, 0.16 - 0.06 * k),
+            (-0.27, 0.12 - 0.27 * k),
+            (0.01 - weit, -k * weit + 0.06),
+            (-weit, -k * weit - 0.1),
+        ]
+        .map(|(x, y)| m + V(x, y, 0.))
+        .to_vec()
     };
     let n = if w.nah { (tiefe * 3.4).round() as i32 } else { 4 };
     for j in 0..n {

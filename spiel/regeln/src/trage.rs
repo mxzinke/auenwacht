@@ -224,7 +224,9 @@ impl Welt {
         // An empty stretcher in the grass has waited long enough.
         let (familie, wartet) = toter.map_or((0, 2. * NOTFALLS), |m| (m.haushalt, m.tot.unwrap_or(0.)));
         let wartet = if self.zeit < self.begraben { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
-        let erzaehlt = |id: u32| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
+        let erzaehlt = |id: u32| {
+            self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id))
+        };
         let mut v: Vec<_> = self
             .leute
             .iter()
@@ -251,7 +253,14 @@ impl Welt {
     pub(crate) fn liegt_da(&self, o: Ort, drinnen: bool) -> Option<u32> {
         self.leute
             .iter()
-            .filter(|m| m.tot.is_some_and(|t| t > 4.) && m.bahre.is_some() && !m.fort && (drinnen || m.drin.is_none()) && !self.tragen.iter().any(|t| t.wen == Some(m.id)) && self.bedroht(m.ort, 12.).is_none())
+            .filter(|m| {
+                m.tot.is_some_and(|t| t > 4.)
+                    && m.bahre.is_some()
+                    && !m.fort
+                    && (drinnen || m.drin.is_none())
+                    && !self.tragen.iter().any(|t| t.wen == Some(m.id))
+                    && self.bedroht(m.ort, 12.).is_none()
+            })
             .min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)))
             .map(|m| m.id)
     }

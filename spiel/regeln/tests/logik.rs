@@ -145,7 +145,21 @@ fn wer_gehen_kann_geht_vorher() {
 fn im_kreis_handeln_bringt_nichts() {
     let mut w = Welt::neu(3);
     let gaeste = [Gast::Kraemer, Gast::Salzfuhrmann, Gast::Tuchhaendlerin, Gast::Kornhaendler];
-    let stand = |id: u32, gast: Gast| markt::Haendler { id, gast, wagen: Vorrat::von(gast.bringt()), taler: 100, gehandelt: [0; WAREN], platz: [0.; 2], blick: [0., 1.], da: true, geschlafen: false, ausgeruht: false, umsatz: 0, auftrag: [0; WAREN], gesehen: true };
+    let stand = |id: u32, gast: Gast| markt::Haendler {
+        id,
+        gast,
+        wagen: Vorrat::von(gast.bringt()),
+        taler: 100,
+        gehandelt: [0; WAREN],
+        platz: [0.; 2],
+        blick: [0., 1.],
+        da: true,
+        geschlafen: false,
+        ausgeruht: false,
+        umsatz: 0,
+        auftrag: [0; WAREN],
+        gesehen: true,
+    };
     w.haendler = gaeste.iter().enumerate().map(|(k, &g)| stand(9000 + k as u32, g)).collect();
     for tag in 0..16 {
         w.zeit = (tag as f64 + 0.5) * TAG as f64;
@@ -205,7 +219,20 @@ fn schweigen_ist_auch_ein_nein() {
     let mut w = Welt::neu(6);
     bis(&mut w, 1, 17.9, false);
     let m = w.dorf().next().unwrap().clone();
-    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was: Anliegen::Fest, stand: Stand::Offen, bis: w.zeit - 0.8 * TAG as f64, lohn: 0, dank: false, trotz: 0., mal: 0, besorgt: false });
+    w.bitten.push(Bitte {
+        id: 77777,
+        mensch: m.id,
+        haushalt: m.haushalt,
+        name: m.name,
+        was: Anliegen::Fest,
+        stand: Stand::Offen,
+        bis: w.zeit - 0.8 * TAG as f64,
+        lohn: 0,
+        dank: false,
+        trotz: 0.,
+        mal: 0,
+        besorgt: false,
+    });
     bis(&mut w, 1, 18.05, false);
     assert!(w.bitten.iter().any(|b| b.id == 77777 && b.stand == Stand::Vorbei));
     assert!(w.haushalt(m.haushalt).unwrap().abgewiesen > 0.9);

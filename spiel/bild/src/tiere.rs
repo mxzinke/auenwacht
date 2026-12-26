@@ -1,8 +1,8 @@
 //! Beasts. They belong to the picture, not to the rules, but each has its reasons:
 //! hunger, rest, shyness, curiosity, and the evening that calls them home.
+use crate::blickfeld::Blickfeld;
 use crate::formen::sicht;
 use crate::leute::Schlag;
-use crate::blickfeld::Blickfeld;
 use godot::classes::animation::LoopMode;
 use godot::classes::animation_mixer::AnimationCallbackModeProcess;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
@@ -42,7 +42,8 @@ impl Sorte {
     }
     /// Metres a second of the two ways to move, as the feet are drawn.
     fn tempo(self) -> (f32, f32) {
-        [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)][self as usize]
+        [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)]
+            [self as usize]
     }
 }
 /// What sets one apart from its kind: the cock among the hens, the young, the buck.
@@ -97,10 +98,20 @@ fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
     let v: &[[[f32; 3]; 2]] = match (sorte, wuchs) {
         (Sorte::Huhn, Wuchs::Jung) => &[[[1.; 3]; 2], [[1.; 3], [0.72, 0.58, 0.44]]],
         (Sorte::Huhn, Wuchs::Mann) => &[[[0.55, 0.15, 0.05], [1.; 3]]],
-        (Sorte::Huhn, _) => &[[[0.62, 0.21, 0.06], [1.; 3]], [[1.05, 0.98, 0.84], [1.; 3]], [[0.34, 0.12, 0.045], [1.; 3]], [[0.085, 0.082, 0.085], [1.; 3]], [[0.78, 0.44, 0.15], [1.; 3]]],
-        (Sorte::Hund, _) => &[[[0.62, 0.33, 0.14], HELL], [[0.12, 0.10, 0.09], HELL], [[0.86, 0.62, 0.34], HELL], [[0.40, 0.36, 0.33], HELL], [[0.36, 0.15, 0.06], [0.95, 0.72, 0.46]]],
+        (Sorte::Huhn, _) => {
+            &[[[0.62, 0.21, 0.06], [1.; 3]], [[1.05, 0.98, 0.84], [1.; 3]], [[0.34, 0.12, 0.045], [1.; 3]], [[0.085, 0.082, 0.085], [1.; 3]], [[0.78, 0.44, 0.15], [1.; 3]]]
+        }
+        (Sorte::Hund, _) => {
+            &[[[0.62, 0.33, 0.14], HELL], [[0.12, 0.10, 0.09], HELL], [[0.86, 0.62, 0.34], HELL], [[0.40, 0.36, 0.33], HELL], [[0.36, 0.15, 0.06], [0.95, 0.72, 0.46]]]
+        }
         (Sorte::Katze, _) => &[[[0.46, 0.36, 0.27], HELL], [[0.86, 0.40, 0.12], HELL], [[0.40, 0.42, 0.45], [1.; 3]], [[0.10, 0.09, 0.09], [1.; 3]], [[0.95, 0.80, 0.60], HELL]],
-        (Sorte::Schaf, _) => &[[[1.; 3], [1.; 3]], [[1., 0.97, 0.90], [0.20, 0.155, 0.13]], [[0.98, 0.93, 0.82], [0.92, 0.80, 0.66]], [[1.; 3], [0.13, 0.11, 0.105]], [[0.46, 0.33, 0.23], [0.26, 0.17, 0.12]]],
+        (Sorte::Schaf, _) => &[
+            [[1.; 3], [1.; 3]],
+            [[1., 0.97, 0.90], [0.20, 0.155, 0.13]],
+            [[0.98, 0.93, 0.82], [0.92, 0.80, 0.66]],
+            [[1.; 3], [0.13, 0.11, 0.105]],
+            [[0.46, 0.33, 0.23], [0.26, 0.17, 0.12]],
+        ],
         (Sorte::Schwein, Wuchs::Jung) => &[[[0.50, 0.27, 0.13], [1., 0.86, 0.66]], [[0.40, 0.21, 0.10], [1., 0.82, 0.60]], [[0.64, 0.38, 0.20], [1., 0.90, 0.74]]],
         (Sorte::Schwein, _) => &[[[0.27, 0.14, 0.075], [1., 0.9, 0.82]], [[0.10, 0.088, 0.085], [1., 0.88, 0.80]], [[0.52, 0.26, 0.11], [1., 0.92, 0.82]]],
         (Sorte::Ochse, _) => &[[[0.36, 0.115, 0.045], HELL], [[0.12, 0.075, 0.055], HELL], [[0.62, 0.36, 0.15], HELL]],
@@ -435,14 +446,15 @@ impl Tier {
 impl Tier {
     /// Four legs go with the slope: the back lies along the ground under it.
     fn neige(&mut self, welt: &Welt, p: Vector3, eben: bool, feld: &Blickfeld, zeit: f32) -> Basis {
-        let soll = if eben || self.sorte.hoch() < 0.5 && self.sorte != Sorte::Katze || matches!(self.sorte, Sorte::Kraehe) || !feld.alle && p.distance_squared_to(feld.auge) > 90. * 90. {
-            0.
-        } else {
-            let l = 0.42 * self.sorte.hoch() * self.groesse;
-            let (s, c) = self.blick.sin_cos();
-            let y = |k: f32| welt.boden_hoehe([p.x + k * s, p.z + k * c]);
-            ((y(l) - y(-l)) / (2. * l)).atan().clamp(-0.5, 0.5)
-        };
+        let soll =
+            if eben || self.sorte.hoch() < 0.5 && self.sorte != Sorte::Katze || matches!(self.sorte, Sorte::Kraehe) || !feld.alle && p.distance_squared_to(feld.auge) > 90. * 90. {
+                0.
+            } else {
+                let l = 0.42 * self.sorte.hoch() * self.groesse;
+                let (s, c) = self.blick.sin_cos();
+                let y = |k: f32| welt.boden_hoehe([p.x + k * s, p.z + k * c]);
+                ((y(l) - y(-l)) / (2. * l)).atan().clamp(-0.5, 0.5)
+            };
         self.neigt += (soll - self.neigt) * if self.frisch { 1. } else { 1. - (-7. * zeit).exp() };
         let b = Basis::from_axis_angle(Vector3::UP, self.blick) * Basis::from_axis_angle(Vector3::RIGHT, -self.neigt);
         self.fuesse.bind_mut().eben = b.col_b();
@@ -617,11 +629,27 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { gaenge: gaenge(), gaeste: HashMap::new(), rinder: HashMap::new(), kaelber: HashMap::new(), am_strick: None, heimkehr: None, wolle: vec![], wurzel, vorlagen: VORLAGEN.with_borrow(Clone::clone).unwrap_or_else(|| {
-            let v = vorlagen();
-            VORLAGEN.set(Some(v.clone()));
-            v
-        }), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self {
+            gaenge: gaenge(),
+            gaeste: HashMap::new(),
+            rinder: HashMap::new(),
+            kaelber: HashMap::new(),
+            am_strick: None,
+            heimkehr: None,
+            wolle: vec![],
+            wurzel,
+            vorlagen: VORLAGEN.with_borrow(Clone::clone).unwrap_or_else(|| {
+                let v = vorlagen();
+                VORLAGEN.set(Some(v.clone()));
+                v
+            }),
+            muetter: vec![],
+            herde: vec![],
+            zug: HashMap::new(),
+            los: 0x9e37_79b9_7f4a_7c15,
+            gezaehlt: 0,
+            takt: 0.,
+        }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -1030,7 +1058,10 @@ impl Tiere {
                     // Within the fence, not into another, and rather to the side than ahead of the feet.
                     let ziel = heim.and_then(|b| {
                         [0., 0.8, -0.8, 1.5, -1.5, 2.2, -2.2].into_iter().map(|d| [t.ort[0] + 1.7 * (w + d).sin(), t.ort[1] + 1.7 * (w + d).cos()]).find(|&p| {
-                            b.drin(p, -0.6) && !am_trog(b, t.ort, p) && leute.iter().all(|m| neben(m.0, t.ort, p) > 0.6 || abstand(m.0, t.ort) < 0.6) && self.wolle.iter().all(|w| w.1 == t.nr && w.0 == t.heim || abstand(w.3, p) > 1.1)
+                            b.drin(p, -0.6)
+                                && !am_trog(b, t.ort, p)
+                                && leute.iter().all(|m| neben(m.0, t.ort, p) > 0.6 || abstand(m.0, t.ort) < 0.6)
+                                && self.wolle.iter().all(|w| w.1 == t.nr && w.0 == t.heim || abstand(w.3, p) > 1.1)
                         })
                     });
                     t.schreck = 1.2;
@@ -1183,7 +1214,10 @@ impl Tiere {
                 }
             }
             // Where grain falls the hens are not far.
-            Sorte::Huhn if z < 0.5 && let Some(p) = reiz(welt, t.ort, 9., |m| matches!(m.haltung, Haltung::Dreschen | Haltung::Saeen | Haltung::Fegen)) => {
+            Sorte::Huhn
+                if z < 0.5
+                    && let Some(p) = reiz(welt, t.ort, 9., |m| matches!(m.haltung, Haltung::Dreschen | Haltung::Saeen | Haltung::Fegen)) =>
+            {
                 if abstand(p, t.ort) > 2.6 {
                     let w = t.nr as f32 * 2.4 + z;
                     t.ziel = futterweg(t.ort, [p[0] + 1.7 * w.sin(), p[1] + 1.7 * w.cos()], |p| tritt(welt, t, p)).pop();
@@ -1269,7 +1303,11 @@ impl Tiere {
                 }
             }
             // Fish going by, or somebody angling: a cat sees to that.
-            Sorte::Katze if !nacht && z < 0.8 && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt.is_some_and(|x| x.0 == Ware::Fisch)) => {
+            Sorte::Katze
+                if !nacht
+                    && z < 0.8
+                    && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt.is_some_and(|x| x.0 == Ware::Fisch)) =>
+            {
                 let l = abstand(p, t.ort);
                 let hin = (l > 2.).then(|| futterweg(t.ort, [p[0] + (t.ort[0] - p[0]) * 1.3 / l, p[1] + (t.ort[1] - p[1]) * 1.3 / l], |p| tritt(welt, t, p)).pop()).flatten();
                 if hin.is_some() {
@@ -1417,7 +1455,8 @@ impl Tiere {
             if !self.zug.contains_key(&m.id) {
                 // Out of the stable comes the one that stood there.
                 let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
-                let (ort, blick) = da.or(m.zug.map(|[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])))).unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
+                let (ort, blick) =
+                    da.or(m.zug.map(|[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])))).unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
                 // It keeps the coat it had in the stable.
                 let stall = m.arbeit.filter(|a| welt.bau(*a).is_some_and(|b| b.art == Art::Ochsenstall)).unwrap_or(m.id);
                 let Some(mut t) = self.tier(Sorte::Ochse, None, stall, 0, ort) else { continue };
@@ -1494,7 +1533,8 @@ impl Tiere {
     /// Where the ox of a carter stands, for the cart behind it.
     pub fn ochse(&self, id: u32) -> Option<(Ort, f32)> {
         self.zug.get(&id).map(|t| (t.ort, t.blick))
-    }    /// Keeps only these of the guests.
+    }
+    /// Keeps only these of the guests.
     pub fn gaeste(&mut self, da: &[u32]) {
         self.gaeste.retain(|id, t| {
             if !da.contains(id) {

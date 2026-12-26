@@ -1,5 +1,8 @@
 use godot::classes::{
-    Camera3D, DirectionalLight3D, Environment, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
+    Camera3D, DirectionalLight3D, Environment, RenderingServer, ShaderMaterial, WorldEnvironment,
+    directional_light_3d::{ShadowMode, SkyMode},
+    environment as env,
+    light_3d::Param,
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
@@ -74,7 +77,30 @@ pub fn angaben() {
     let mut rs = RenderingServer::singleton();
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
-        for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "kantenlicht", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
+        for name in [
+            "regen",
+            "schnee",
+            "nebel",
+            "nass",
+            "wind",
+            "jahresgang",
+            "tageslicht",
+            "sonnenlicht",
+            "flocken",
+            "gluehen",
+            "kantenlicht",
+            "talton",
+            "himmel_r",
+            "himmel_g",
+            "himmel_b",
+            "dunst",
+            "dunstfarbe",
+            "dunstsonne",
+            "vorabtiefe",
+            "vorabnormalen",
+            "vorabbild",
+            "vorabschatten",
+        ] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
                     "gluehen" | "kantenlicht" => (Typ::FLOAT, 1f32.to_variant()),
@@ -150,7 +176,24 @@ impl Licht {
         gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
         gegen.set_visible(false);
         eltern.add_child(&gegen);
-        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, zeit: None, haelt: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self {
+            immer: false,
+            ton,
+            getont: 1.,
+            himmel: himmelsstoff,
+            zeit: None,
+            haelt: None,
+            streulicht: Vector3::ZERO,
+            strahl: Vector3::ZERO,
+            richtung: Vector3::UP,
+            niederschlag: 0.,
+            weit: 78.,
+            hoehe: 0.,
+            wetter: Wetter::default(),
+            licht,
+            gegen,
+            luft,
+        };
         s.zeige(welt, 0.);
         s
     }
@@ -435,10 +478,21 @@ mod tests {
     fn himmelslicht_stimmt() {
         let v = Vector3::new;
         let mittag = Himmel { oben: v(0.54, 0.639, 0.828), rand: v(0.3, 0.355, 0.46), unten: v(0.143, 0.121, 0.084), schein: v(1.116, 0.954, 0.67), sonne: v(0.049, 0.859, 0.509) };
-        let nacht = Himmel { oben: v(0.175, 0.232, 0.452), rand: v(0.097, 0.129, 0.251), unten: v(0.035, 0.045, 0.064), schein: v(0.137, 0.181, 0.275), sonne: v(-0.702, 0.59, -0.398) };
-        let richtung = [[-0.007, 0.989, -0.147], [0.033, 0.741, 0.671], [0.048, 0.243, 0.969], [-0.998, -0.049, 0.049], [0.998, -0.049, -0.049], [0.039, -0.596, 0.802], [-0.226, -0.942, 0.25]];
-        let bei_tag = [[0.882, 0.932, 0.997], [0.901, 0.936, 0.974], [0.73, 0.761, 0.79], [0.472, 0.524, 0.587], [0.494, 0.543, 0.601], [0.388, 0.418, 0.441], [0.266, 0.293, 0.31]];
-        let bei_nacht = [[0.193, 0.255, 0.469], [0.165, 0.217, 0.405], [0.125, 0.166, 0.31], [0.129, 0.17, 0.307], [0.104, 0.138, 0.257], [0.07, 0.093, 0.169], [0.051, 0.069, 0.12]];
+        let nacht =
+            Himmel { oben: v(0.175, 0.232, 0.452), rand: v(0.097, 0.129, 0.251), unten: v(0.035, 0.045, 0.064), schein: v(0.137, 0.181, 0.275), sonne: v(-0.702, 0.59, -0.398) };
+        let richtung = [
+            [-0.007, 0.989, -0.147],
+            [0.033, 0.741, 0.671],
+            [0.048, 0.243, 0.969],
+            [-0.998, -0.049, 0.049],
+            [0.998, -0.049, -0.049],
+            [0.039, -0.596, 0.802],
+            [-0.226, -0.942, 0.25],
+        ];
+        let bei_tag =
+            [[0.882, 0.932, 0.997], [0.901, 0.936, 0.974], [0.73, 0.761, 0.79], [0.472, 0.524, 0.587], [0.494, 0.543, 0.601], [0.388, 0.418, 0.441], [0.266, 0.293, 0.31]];
+        let bei_nacht =
+            [[0.193, 0.255, 0.469], [0.165, 0.217, 0.405], [0.125, 0.166, 0.31], [0.129, 0.17, 0.307], [0.104, 0.138, 0.257], [0.07, 0.093, 0.169], [0.051, 0.069, 0.12]];
         for (himmel, tag, soll) in [(mittag, 1., bei_tag), (nacht, 0., bei_nacht)] {
             let m = himmel.auf_flaechen(Vector3::ONE * 0.92.lerp(1., tag), (Vector3::ZERO, Vector3::UP));
             for (n, soll) in richtung.iter().zip(soll) {

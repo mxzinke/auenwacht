@@ -82,7 +82,13 @@ pub fn masse(wurzel: &Gd<Control>, k: f32, wort: f32, taste: f32) -> String {
         }
         let r = c.get_global_rect();
         let mal = c.get_global_transform().scale().x * k;
-        let text = if let Ok(l) = c.clone().try_cast::<Label>() { l.get_text() } else if let Ok(b) = c.clone().try_cast::<Button>() { b.get_text() } else { GString::new() };
+        let text = if let Ok(l) = c.clone().try_cast::<Label>() {
+            l.get_text()
+        } else if let Ok(b) = c.clone().try_cast::<Button>() {
+            b.get_text()
+        } else {
+            GString::new()
+        };
         let da = r.intersects(sicht);
         let kurz: String = text.to_string().chars().take(26).collect();
         if da && !text.is_empty() {

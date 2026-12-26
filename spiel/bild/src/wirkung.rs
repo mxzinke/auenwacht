@@ -276,7 +276,9 @@ impl Wirkung {
                 }
             }
             // Hot wine, from the first evening of the market on.
-            if m.haltung == Haltung::Trinken && lauf % 4 == 0 && (winter || welt.feier.as_ref().is_some_and(|f| f.zeit == Some(regeln::festzeit::Festzeit::Weihnacht)))
+            if m.haltung == Haltung::Trinken
+                && lauf % 4 == 0
+                && (winter || welt.feier.as_ref().is_some_and(|f| f.zeit == Some(regeln::festzeit::Festzeit::Weihnacht)))
                 && let Some(k) = leute.kopf(m.id)
             {
                 let (r, hoch) = (0.1 + 0.05 * self.z(), 0.34 + 0.12 * self.z());
@@ -538,7 +540,11 @@ impl Wirkung {
                     let bricht = s.was == "torbruch";
                     for k in 0..if bricht { 4 } else { 1 } {
                         let seite = Vector3::new(s.blick.cos(), 0., -s.blick.sin()) * (0.6 * k as f32 - 0.9);
-                        self.wirf("spreissel", s.ort + Vector3::UP * (0.1 + 0.3 * k as f32) + if bricht { seite } else { Vector3::ZERO }, s.blick + if bricht && k % 2 == 0 { 0. } else { PI });
+                        self.wirf(
+                            "spreissel",
+                            s.ort + Vector3::UP * (0.1 + 0.3 * k as f32) + if bricht { seite } else { Vector3::ZERO },
+                            s.blick + if bricht && k % 2 == 0 { 0. } else { PI },
+                        );
                     }
                     let n = if bricht { 16 } else { 6 };
                     for k in 0..n {

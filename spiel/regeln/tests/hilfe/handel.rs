@@ -87,7 +87,13 @@ pub fn treibe(w: &mut Welt) {
         .iter()
         .filter(|b| b.fertig() && matches!(b.art, Art::Braukeller | Art::Schmiede | Art::Salzerei | Art::Saege | Art::Muehle | Art::Backstube | Art::Fischer))
         .filter_map(|b| {
-            let soll = if laeuft(b) { Betrieb::Immer } else if b.art == Art::Fischer && satt || b.art == Art::Braukeller && knapp { Betrieb::Steht } else { Betrieb::Bedarf };
+            let soll = if laeuft(b) {
+                Betrieb::Immer
+            } else if b.art == Art::Fischer && satt || b.art == Art::Braukeller && knapp {
+                Betrieb::Steht
+            } else {
+                Betrieb::Bedarf
+            };
             (b.betrieb != soll).then_some((b.id, soll))
         })
         .collect();

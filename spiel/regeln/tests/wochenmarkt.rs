@@ -73,7 +73,14 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
         }
         if w.ist_markttag(w.tag()) && w.stunde() >= 17. && w.stunde() < 17. + 24. * SCHRITT / TAG {
             let n = w.geschichte.marktkauf;
-            println!("Saat {saat} Tag {} {:?}: {} Käufe, {} Haushalte, Stände {:?}, höchstens {meiste} auf dem Platz", w.tag() + 1, w.rang, n - vorher, w.haushalte.len(), w.staende.iter().map(|s| s.ware).collect::<Vec<_>>());
+            println!(
+                "Saat {saat} Tag {} {:?}: {} Käufe, {} Haushalte, Stände {:?}, höchstens {meiste} auf dem Platz",
+                w.tag() + 1,
+                w.rang,
+                n - vorher,
+                w.haushalte.len(),
+                w.staende.iter().map(|s| s.ware).collect::<Vec<_>>()
+            );
             kaeufe.push(n - vorher);
             voll.push(meiste);
             haushalte += w.haushalte.len();

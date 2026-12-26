@@ -67,7 +67,9 @@ fn plan(art: Art, typ: u8) -> Plan {
         (Wohnhaus, 1) => Plan { quer: true, sockel: 0.648, k: 0.93, dach: (Schindel, GRAUHOLZ), wand: (Putz, HONIG * 1.03), laden: BLAU, gaube: true, ..p },
         (Wohnhaus, 2) => Plan { zwei: true, k: 1.06, dach: rot(0.9, 0.85), wand: (Putz, CREME), laden: ROST, balkon: true, gaube: true, ..p },
         (Wohnhaus, 3) => Plan { k: 1.36, dach: rot(1.1, 1.3), wand: (Bruchstein, V(0.62, 0.19, 0.08)), laden: WACHS, gaube: true, ..p },
-        (Wohnhaus, 4) => Plan { quer: true, zwei: true, k: 0.86, dach: (Schindel, V(0.1, 0.25, 0.5)), wand: (Putz, ROSE), laden: WACHS, putzgiebel: true, eck: Eck::Turm, gaube: true, ..p },
+        (Wohnhaus, 4) => {
+            Plan { quer: true, zwei: true, k: 0.86, dach: (Schindel, V(0.1, 0.25, 0.5)), wand: (Putz, ROSE), laden: WACHS, putzgiebel: true, eck: Eck::Turm, gaube: true, ..p }
+        }
         (Wohnhaus, 5) => Plan { k: 1.22, dach: rot(1., 1.), wand: (Putz, ROSE * 1.05), laden: TANNE * 1.3, vordach: true, zwerch: true, ..p },
         (Wohnhaus, 6) => Plan { zwei: true, sockel: 0.3, k: 1.14, dach: rot(1.05, 1.05), wand: (Putz, HONIG), laden: BLAU, eck: Eck::Erker, balkon: true, ..p },
         (Wohnhaus, _) => Plan { quer: true, k: 0.88, dach: rot(0.95, 1.2), wand: (Putz, HIMMEL), laden: ROST, putzgiebel: true, gaube: true, ..p },
@@ -89,7 +91,13 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let traufe = TRAUFE + sockel + if zwei { 1.25 } else { 0. };
     // The upper floor stands out over the street, the boards of the gable a little more.
     let kragt = if zwei { 0.2 } else { 0. };
-    let vor = if putzgiebel { 0. } else if quer { 0.09 } else { 0.16 };
+    let vor = if putzgiebel {
+        0.
+    } else if quer {
+        0.09
+    } else {
+        0.16
+    };
     let tiefe = t + 2. * kragt;
     let (spannweite, first, achse) = if quer { (tiefe, b + 2. * vor, -Z) } else { (b, tiefe + 2. * vor, X) };
     if art == Uferhaus {
@@ -140,7 +148,13 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
             wand = wand.bretter(vor, balkon && i == 0);
         }
         let ziegel = stoff == Bruchstein && i != 0;
-        let (stoff, farbe) = if ziegel { (Putz, CREME) } else if art == Forsthuette && i == 0 { (Putz, KALK) } else { (stoff, putz) };
+        let (stoff, farbe) = if ziegel {
+            (Putz, CREME)
+        } else if art == Forsthuette && i == 0 {
+            (Putz, KALK)
+        } else {
+            (stoff, putz)
+        };
         w.lokal(u.kreuz(Y) * (d / 2. - 0.14) + Y * hoch, u, |w| wand.stelle(w, (i % 2 == 0) != quer, k, stoff, farbe, art != Uferhaus && i < 2 && !(typ == 5 && i == 1)));
     }
     let form = Dach::neu(spannweite, first, traufe, k).weit(0.62, 0.36).mit(zierde);
@@ -150,7 +164,21 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         w.lokal(V(0., traufe + 0.02, tiefe / 2. + vor - 0.05), X, |w| fachwerk::balkon(w, X * 0., 1.9, 0.82, vor + 0.02));
     }
     match eck {
-        Eck::Turm => treppenturm(w, V(b / 2. - 0.5, 0., t / 2. - 0.66), 1., traufe + 1.95, 2.9, if zwerch { (Schindel, V(0.1, 0.25, 0.5)) } else if s == Ziegel { (s, dach::dachton(s, c)) } else { (Ziegel, dach::dachton(Ziegel, ROT)) }, if typ == 4 { CREME } else { HIMMEL * 1.1 }),
+        Eck::Turm => treppenturm(
+            w,
+            V(b / 2. - 0.5, 0., t / 2. - 0.66),
+            1.,
+            traufe + 1.95,
+            2.9,
+            if zwerch {
+                (Schindel, V(0.1, 0.25, 0.5))
+            } else if s == Ziegel {
+                (s, dach::dachton(s, c))
+            } else {
+                (Ziegel, dach::dachton(Ziegel, ROT))
+            },
+            if typ == 4 { CREME } else { HIMMEL * 1.1 },
+        ),
         Eck::Erker => haengeturm(w, V(b / 2. - 0.3, 0., tiefe / 2. - 0.3), 0.8, DECKE + sockel, traufe + 1.8, 2.6, dach::dachton(s, c)),
         Eck::Ohne => {}
     }
@@ -231,7 +259,13 @@ fn erdgeschoss(w: &mut Werk, b: f32, t: f32, sockel: f32, tuer: f32, fenster: f3
     }
 }
 fn stufen(sockel: f32) -> i32 {
-    if sockel > 0.5 { 7 } else if sockel > 0. { 4 } else { 3 }
+    if sockel > 0.5 {
+        7
+    } else if sockel > 0. {
+        4
+    } else {
+        3
+    }
 }
 /// The steps before a door. Gives back where they are: middle, wall, how many and how high.
 pub fn treppe(w: &mut Werk, x: f32, t: f32, sockel: f32) -> [f32; 4] {
@@ -259,7 +293,14 @@ pub fn treppe(w: &mut Werk, x: f32, t: f32, sockel: f32) -> [f32; 4] {
 /// A turret that hangs on the corner of the upper floor, on a cup of dressed stone.
 pub fn haengeturm(w: &mut Werk, m: V, r: f32, y: f32, oben: f32, spitz: f32, c: V) {
     let n = if w.nah { 16 } else { 8 };
-    w.kranz(0.35, Bruchstein, STEIN * 1.35, m, &[(0., y - 1.25), (r * 0.42, y - 1.05), (r * 0.5, y - 0.8), (r * 0.72, y - 0.72), (r * 0.78, y - 0.42), (r + 0.02, y - 0.3), (r + 0.02, y)], n);
+    w.kranz(
+        0.35,
+        Bruchstein,
+        STEIN * 1.35,
+        m,
+        &[(0., y - 1.25), (r * 0.42, y - 1.05), (r * 0.5, y - 0.8), (r * 0.72, y - 0.72), (r * 0.78, y - 0.42), (r + 0.02, y - 0.3), (r + 0.02, y)],
+        n,
+    );
     let mitte = y + 1.5;
     turm::stube(w, m + Y * (y - 0.03), r, mitte - y + 0.03, 7, 2, EICHE * 1.1, HONIG);
     turm::stube(w, m + Y * mitte, r + 0.04, oben - mitte, 7, 1, EICHE * 1.1, HONIG);

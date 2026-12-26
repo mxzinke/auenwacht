@@ -37,7 +37,10 @@ fn main() {
             spieler::regiere(&mut w, &mut s);
         }
         let gast = |m: &&leute::Mensch| w.zimmer(m.id).is_some() && m.drin.is_none();
-        for (name, da) in [("treppe", w.leute.iter().filter(gast).any(|m| m.hoch >= 1. && abstand(m.ort, b.welt([3., 3.7])) < 1.2)), ("tisch", w.leute.iter().filter(gast).any(|m| m.haltung == Haltung::Essen))] {
+        for (name, da) in [
+            ("treppe", w.leute.iter().filter(gast).any(|m| m.hoch >= 1. && abstand(m.ort, b.welt([3., 3.7])) < 1.2)),
+            ("tisch", w.leute.iter().filter(gast).any(|m| m.haltung == Haltung::Essen)),
+        ] {
             if da && !fertig.contains(&name) {
                 fertig.push(name);
                 std::fs::write(format!("{}/gast-{name}.json", a[2]), w.speichern()).unwrap();
@@ -93,7 +96,15 @@ fn meister(mut w: Welt, mut s: spieler::Suche, wer: u8, ordner: &str) {
         if phase != vorher || abends {
             let g = w.baumeister.da.clone();
             let kreuz = w.bauten.iter().find(|b| b.art == Art::Marktkreuz).unwrap();
-            println!("Tag {} {:.1} Uhr {phase:?}, Kreuz {:.2} bei {:.0?}, {} Taler, {:?}", w.tag(), w.stunde(), kreuz.fortschritt, kreuz.ort, w.taler, g.and_then(|g| w.bau(g.bau).map(|b| (b.art, b.ort, b.dreh, g.karren))));
+            println!(
+                "Tag {} {:.1} Uhr {phase:?}, Kreuz {:.2} bei {:.0?}, {} Taler, {:?}",
+                w.tag(),
+                w.stunde(),
+                kreuz.fortschritt,
+                kreuz.ort,
+                w.taler,
+                g.and_then(|g| w.bau(g.bau).map(|b| (b.art, b.ort, b.dreh, g.karren)))
+            );
             let name = if phase == vorher { "Nacht".into() } else { phase.map_or("Fort".into(), |p| format!("{p:?}")) };
             std::fs::write(format!("{ordner}/meister{wer}-{}.json", name.to_lowercase()), w.speichern()).unwrap();
             n += (phase == Some(meister::Phase::Baut) || abends) as i32;
@@ -164,7 +175,16 @@ fn bulle(mut w: Welt, mut s: spieler::Suche, ordner: &str) {
             if !da.iter().any(|d| d == n) {
                 da.push(n.into());
                 std::fs::write(format!("{ordner}/bulle-{n}.json"), w.speichern()).unwrap();
-                println!("{n}: Tag {} {:.1} Uhr, {:?} bei {:.0?}, Weide {} bei {mitte:.0?}, {} Kälber, Fänger {:?}", w.tag(), w.stunde(), b.lage, b.gang.ort, b.weide, w.vieh.kaelber.len(), b.faenger);
+                println!(
+                    "{n}: Tag {} {:.1} Uhr, {:?} bei {:.0?}, Weide {} bei {mitte:.0?}, {} Kälber, Fänger {:?}",
+                    w.tag(),
+                    w.stunde(),
+                    b.lage,
+                    b.gang.ort,
+                    b.weide,
+                    w.vieh.kaelber.len(),
+                    b.faenger
+                );
             }
         }
     }

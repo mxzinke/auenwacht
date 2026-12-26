@@ -4,7 +4,8 @@
 use crate::linse::teil;
 use godot::classes::{
     Environment, RdSamplerState, RdShaderFile, RenderData, RenderSceneBuffersRd, RenderingDevice, RenderingServer, UniformSetCacheRd,
-    rendering_device::{DataFormat, SamplerFilter, SamplerRepeatMode, TextureSamples, TextureUsageBits, UniformType}, rendering_server::ViewportMsaa,
+    rendering_device::{DataFormat, SamplerFilter, SamplerRepeatMode, TextureSamples, TextureUsageBits, UniformType},
+    rendering_server::ViewportMsaa,
 };
 use godot::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
@@ -102,9 +103,7 @@ pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<Render
     let bild = |wo: i32, was: Rid| teil(U::IMAGE, wo, &[was]);
     let sicht = |wo: i32, linse: Rid, was: Rid| teil(U::SAMPLER_WITH_TEXTURE, wo, &[linse, was]);
     let flach = |v: Vector2i| [(v.x + 7) as u32 / 8, (v.y + 7) as u32 / 8];
-    let mut liste = vec![
-        (if glatt { 0 } else { 1 }, array![&sicht(0, w.linse, von), &bild(1, tiefe), &bild(2, normalen), &bild(3, fern)], flach(gross), 1),
-    ];
+    let mut liste = vec![(if glatt { 0 } else { 1 }, array![&sicht(0, w.linse, von), &bild(1, tiefe), &bild(2, normalen), &bild(3, fern)], flach(gross), 1)];
     if an {
         liste.extend([
             (2, array![&sicht(0, w.spiegel, fern), &sicht(1, w.linse, normalen), &bild(2, eins)], flach(klein), 4),

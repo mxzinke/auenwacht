@@ -45,7 +45,22 @@ pub struct Wehrbau {
 impl Wehrbau {
     pub fn neu(teil: Art, stufe: u8, saat: u64) -> Self {
         let laenge = if teil == Tor { 4.4 } else { 5. };
-        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8, luecke: None, durchlass: None, innen: [0.; 2] }
+        Self {
+            teil,
+            stufe,
+            laenge,
+            saat,
+            pforte: false,
+            gehrung: [0.; 2],
+            grund: [0.; 2],
+            frei: [false; 2],
+            arme: [PI * 0.5, -PI * 0.5],
+            aussen: 0.,
+            tief: 0.8,
+            luecke: None,
+            durchlass: None,
+            innen: [0.; 2],
+        }
     }
     /// The ground on the village side, measured from the foot of this piece.
     fn boden(&self, x: f32) -> f32 {
@@ -71,15 +86,13 @@ impl Wehrbau {
             Eckturm => [3.4, 3.4],
             _ => [self.laenge, 1.2],
         };
-        let mut bau = modell(mass, Los(self.saat.wrapping_mul(7919) + 5), |w, bau| {
-            match (self.teil, self.stufe) {
-                (Tor, 0) => holztor(w, bau, self),
-                (Tor, _) => steintor(w, bau, self),
-                (Eckturm, 0) => holzturm(w, bau, self),
-                (Eckturm, _) => steinturm(w, bau, self),
-                (_, 0) => palisade(w, bau, self),
-                _ => mauer(w, bau, self),
-            }
+        let mut bau = modell(mass, Los(self.saat.wrapping_mul(7919) + 5), |w, bau| match (self.teil, self.stufe) {
+            (Tor, 0) => holztor(w, bau, self),
+            (Tor, _) => steintor(w, bau, self),
+            (Eckturm, 0) => holzturm(w, bau, self),
+            (Eckturm, _) => steinturm(w, bau, self),
+            (_, 0) => palisade(w, bau, self),
+            _ => mauer(w, bau, self),
         });
         if self.teil != Eckturm {
             self.biege(&mut bau);
@@ -450,7 +463,12 @@ fn dinge(w: &mut Werk, x: f32, wahl: u64) {
             _ => return,
         };
         let ton = if wahl % 7 == 2 { STROH * 0.55 } else { HOLZ * 0.8 };
-        for (m, u, v) in [(Y * g.1 + Z * z, Z, X), (Y * (g.1 / 2.) + Z * (z - g.2 / 2.), -X, Y), (Y * (g.1 / 2.) + Z * z + X * (g.0 / 2.), -Z, Y), (Y * (g.1 / 2.) + Z * z - X * (g.0 / 2.), Z, Y)] {
+        for (m, u, v) in [
+            (Y * g.1 + Z * z, Z, X),
+            (Y * (g.1 / 2.) + Z * (z - g.2 / 2.), -X, Y),
+            (Y * (g.1 / 2.) + Z * z + X * (g.0 / 2.), -Z, Y),
+            (Y * (g.1 / 2.) + Z * z - X * (g.0 / 2.), Z, Y),
+        ] {
             let halb = |a: V| a * ((a.0 * g.0 + a.1 * g.1 + a.2 * g.2).abs() / 2.);
             w.tafel(0.95, Brett, ton, m + X * x, halb(u), halb(v));
         }
@@ -516,7 +534,25 @@ fn laterne(w: &mut Werk, bau: &mut Bau, p: V) {
     bau.lichter.push((p + V(0., 0.1, -0.2)).ort());
 }
 fn leer() -> Bau {
-    Bau { dachdecker: None, form: None, dreht: vec![], nah: vec![], fern: vec![], mass: [0.; 2], hoehe: 0., tuer: [0.; 2], blatt: None, treppe: None, plaetze: vec![], lichter: vec![], rauch: vec![], stufen: vec![], ohne: 0, schild: Default::default(), steht: Default::default() }
+    Bau {
+        dachdecker: None,
+        form: None,
+        dreht: vec![],
+        nah: vec![],
+        fern: vec![],
+        mass: [0.; 2],
+        hoehe: 0.,
+        tuer: [0.; 2],
+        blatt: None,
+        treppe: None,
+        plaetze: vec![],
+        lichter: vec![],
+        rauch: vec![],
+        stufen: vec![],
+        ohne: 0,
+        schild: Default::default(),
+        steht: Default::default(),
+    }
 }
 fn schild(w: &mut Werk, m: V, r: f32, a: V, b: V) {
     let n = if w.nah { 12 } else { 6 };
@@ -913,7 +949,13 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let ganz = [(-h, h)];
     for (j, (u, o)) in [(0.1, 1.), (1., 2.12), (2.12, 2.9)].into_iter().enumerate() {
         let f = 0.12 + 0.1 * j as f32;
-        for &(x, y) in if j == 0 || j == 1 && bach.is_some() { &unten[..] } else if j == 1 { teile } else { &ganz[..] } {
+        for &(x, y) in if j == 0 || j == 1 && bach.is_some() {
+            &unten[..]
+        } else if j == 1 {
+            teile
+        } else {
+            &ganz[..]
+        } {
             w.block(f, Bruchstein, SAND * if j == 1 { 1.02 } else { 0.98 }, V((x + y) * 0.5, (u + o) * 0.5, mz), V(y - x, o - u, dick));
         }
     }
@@ -978,7 +1020,13 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
                 w.block(0.35, Erde, c, m + V(halb, 2.44, 0.07), V(0.15, 0.24, 0.22));
                 w.tafel(0.36, Bruchstein, SAND, m + V(halb, 2.68, 0.183), X * (halb - 0.169), Y * 0.12);
             }
-            for j in if i == 0 { 0..2 } else if i == n * 2 { 2..4 } else { 0..4 } {
+            for j in if i == 0 {
+                0..2
+            } else if i == n * 2 {
+                2..4
+            } else {
+                0..4
+            } {
                 let p = |j: i32| {
                     let (s, c) = (PI * j as f32 / 4.).sin_cos();
                     m + V(if j == 2 { 0. } else { c * 0.17 }, 2.56 + s * 0.17, 0.18)
@@ -1269,7 +1317,9 @@ pub fn truemmer(stein: bool, saat: u64) -> Bau {
                 let a = w.los.zw(0., PI);
                 let hoch = (1. - t) * if w.nah { 0.45 } else { 0.2 };
                 let kipp = r * w.los.zw(-0.3, 0.3);
-                w.lokal(p + Y * hoch, kreis(a), |w| w.kasten(0.5 + 0.5 * (i + 1) as f32 / n as f32, Erde, c, Y * (r * 0.4), V(r, kipp, 0.), V(0., r * 0.6, r * 0.1), Z * (r * 0.8)));
+                w.lokal(p + Y * hoch, kreis(a), |w| {
+                    w.kasten(0.5 + 0.5 * (i + 1) as f32 / n as f32, Erde, c, Y * (r * 0.4), V(r, kipp, 0.), V(0., r * 0.6, r * 0.1), Z * (r * 0.8))
+                });
             } else if w.nah || i < 4 {
                 let a = w.los.zw(-1., 1.);
                 let q = V(a.cos(), w.los.zw(0., 0.35), a.sin()) * if w.nah { w.los.zw(0.35, 1.2) } else { 1.2 };
@@ -1307,7 +1357,15 @@ pub fn torbruch(viel: bool, saat: u64) -> Bau {
                 for (k, s) in [-0.66f32, 0.02, 0.6].into_iter().enumerate() {
                     let l = w.los.zw(0.1, 0.32);
                     let e = m + x + quer * (halb * s);
-                    w.kasten(0.6, Brett, c * 1.45, e + x.eins() * (l * 0.45), quer * (halb * 0.24), oben * (0.02 - 0.004 * k as f32), x.eins() * (l * 0.5) + quer * (halb * 0.12 * s));
+                    w.kasten(
+                        0.6,
+                        Brett,
+                        c * 1.45,
+                        e + x.eins() * (l * 0.45),
+                        quer * (halb * 0.24),
+                        oben * (0.02 - 0.004 * k as f32),
+                        x.eins() * (l * 0.5) + quer * (halb * 0.12 * s),
+                    );
                 }
                 if i % 5 == 0 {
                     w.kasten(0.7, Eisen, METALL * 1.4, m + oben * 0.034 - x * 0.45, quer * (halb * 1.12), oben * 0.012, x.eins() * 0.05);
@@ -1369,9 +1427,14 @@ pub fn ramme() -> Bau {
 mod tests {
     use super::*;
     fn alle() -> impl Iterator<Item = Wehrbau> {
-        [(Mauer, 0), (Mauer, 1), (Mauer, 2), (Tor, 0), (Tor, 1), (Eckturm, 0), (Eckturm, 1)]
-            .into_iter()
-            .flat_map(|(t, s)| (0..17).map(move |k| Wehrbau { pforte: t == Mauer && k == 12, durchlass: (t == Mauer && k > 12).then(|| [[0.2, 1.0, -0.6], [-2.4, 1.2, -0.3], [3.6, 1.1, 0.1], [0., 1.5, -1.]][k as usize - 13]), laenge: if t == Mauer { 3. + 0.25 * k as f32 } else { 4.4 }, ..Wehrbau::neu(t, s, k) }))
+        [(Mauer, 0), (Mauer, 1), (Mauer, 2), (Tor, 0), (Tor, 1), (Eckturm, 0), (Eckturm, 1)].into_iter().flat_map(|(t, s)| {
+            (0..17).map(move |k| Wehrbau {
+                pforte: t == Mauer && k == 12,
+                durchlass: (t == Mauer && k > 12).then(|| [[0.2, 1.0, -0.6], [-2.4, 1.2, -0.3], [3.6, 1.1, 0.1], [0., 1.5, -1.]][k as usize - 13]),
+                laenge: if t == Mauer { 3. + 0.25 * k as f32 } else { 4.4 },
+                ..Wehrbau::neu(t, s, k)
+            })
+        })
     }
     #[test]
     fn jede_gestalt_ist_heil() {

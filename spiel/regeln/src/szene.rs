@@ -52,49 +52,166 @@ const ABSTAND: f64 = 125.;
 
 pub const BILDER: &[Bild] = &[
     // 0 Two who are married sneak out.
-    Bild { zeit: (20.5, 0.8), wer: Wer::Mann, mit: Mit::Haus, a: &[Geh(Brunnen), Tu(Reden, 6.), Tu(Lachen, 1.84), Tu(Stehen, 3.), Umarme, Tu(Lachen, 1.84), Geh(Tuer)], b: &[Geh(Ihm), Tu(Stehen, 5.), Tu(Lachen, 1.84), Tu(Stehen, 9.)], ..B },
+    Bild {
+        zeit: (20.5, 0.8),
+        wer: Wer::Mann,
+        mit: Mit::Haus,
+        a: &[Geh(Brunnen), Tu(Reden, 6.), Tu(Lachen, 1.84), Tu(Stehen, 3.), Umarme, Tu(Lachen, 1.84), Geh(Tuer)],
+        b: &[Geh(Ihm), Tu(Stehen, 5.), Tu(Lachen, 1.84), Tu(Stehen, 9.)],
+        ..B
+    },
     // 1 The baker and the oven.
     Bild { zeit: (2.4, 5.2), wer: Wer::In(Backstube), a: &[Geh(Arbeit), Tu(Strecken, 3.7), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Kneten, 12.), Tu(Strecken, 3.7)], ..B },
     // 2 The fisher says good morning to the lake.
-    Bild { natur: [&[Natur::OffenesWasser], &[Natur::OffenesWasser, Natur::Muecke]], zeit: (2.6, 5.4), wer: Wer::In(Fischer), a: &[Geh(Ufer), Tu(Verbeugen, 2.4), Tu(Winken, 2.45), Tu(Stehen, 4.), Tu(Strecken, 3.7), Tu(Angeln, 16.)], ..B },
+    Bild {
+        natur: [&[Natur::OffenesWasser], &[Natur::OffenesWasser, Natur::Muecke]],
+        zeit: (2.6, 5.4),
+        wer: Wer::In(Fischer),
+        a: &[Geh(Ufer), Tu(Verbeugen, 2.4), Tu(Winken, 2.45), Tu(Stehen, 4.), Tu(Strecken, 3.7), Tu(Angeln, 16.)],
+        ..B
+    },
     // 3 A child and the store.
-    Bild { zeit: (20.5, 0.5), wer: Wer::Kind, a: &[Renn(Lager), Tu(Suchen, 4.5), D(0, Akt::Nimm), Tu(Essen, 8.), D(0, Akt::Fort), Tu(Aufschrecken, 1.2), Renn(Tuer)], dinge: &[d(Zutat::Laib, Her::Hand, Platz::Hand, Regung::Ruht, true)], ..B },
+    Bild {
+        zeit: (20.5, 0.5),
+        wer: Wer::Kind,
+        a: &[Renn(Lager), Tu(Suchen, 4.5), D(0, Akt::Nimm), Tu(Essen, 8.), D(0, Akt::Fort), Tu(Aufschrecken, 1.2), Renn(Tuer)],
+        dinge: &[d(Zutat::Laib, Her::Hand, Platz::Hand, Regung::Ruht, true)],
+        ..B
+    },
     // 4 The fence walks.
-    Bild { natur: [&[Natur::NichtWinter], &[Natur::NichtWinter]], zeit: (22., 5.), a: &[Geh(Beet2), Tu(Suchen, 4.5), Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Suchen, 3.), Tu(Strecken, 3.7), Geh(Tuer)], ..B },
+    Bild {
+        natur: [&[Natur::NichtWinter], &[Natur::NichtWinter]],
+        zeit: (22., 5.),
+        a: &[Geh(Beet2), Tu(Suchen, 4.5), Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Suchen, 3.), Tu(Strecken, 3.7), Geh(Tuer)],
+        ..B
+    },
     // 5 Counting somebody else's cabbages.
-    Bild { natur: [&[Natur::KohlImBeet], &[Natur::KohlImBeet]], zeit: (20., 1.), jahr: WARM, a: &[Geh(Beet2), Tu(Zeigen, 3.26), Tu(Suchen, 4.5), Tu(Zeigen, 3.26), Tu(Staunen, 2.5), Geh(Tuer)], ..B },
+    Bild {
+        natur: [&[Natur::KohlImBeet], &[Natur::KohlImBeet]],
+        zeit: (20., 1.),
+        jahr: WARM,
+        a: &[Geh(Beet2), Tu(Zeigen, 3.26), Tu(Suchen, 4.5), Tu(Zeigen, 3.26), Tu(Staunen, 2.5), Geh(Tuer)],
+        ..B
+    },
     // 6 Practises to dance.
     Bild { zeit: (20., 0.5), a: &[Geh(Burg), Tu(Verbeugen, 2.4), Tu(Tanzen, 14.), Tu(Verbeugen, 2.4), Tu(Tanzen, 8.)], ..B },
     // 7 The guard has caught a hedgehog.
-    Bild { zeit: (22., 4.), wer: Wer::In(Wachturm), a: &[Geh(Lager), Tu(Rufen, 1.6), D(0, Akt::Tut(Regung::Rollt)), Tu(Zeigen, 3.26), Tu(Suchen, 4.5), Tu(Staunen, 2.5), D(0, Akt::Tut(Regung::Ruht)), Tu(Verbeugen, 2.4), D(0, Akt::Geht), Tu(Winken, 2.45)], dinge: &[d(Zutat::Igel, Her::Wald, Platz::Vorn(1., 2.5), Regung::Ruht, false)], ..B },
+    Bild {
+        zeit: (22., 4.),
+        wer: Wer::In(Wachturm),
+        a: &[
+            Geh(Lager),
+            Tu(Rufen, 1.6),
+            D(0, Akt::Tut(Regung::Rollt)),
+            Tu(Zeigen, 3.26),
+            Tu(Suchen, 4.5),
+            Tu(Staunen, 2.5),
+            D(0, Akt::Tut(Regung::Ruht)),
+            Tu(Verbeugen, 2.4),
+            D(0, Akt::Geht),
+            Tu(Winken, 2.45),
+        ],
+        dinge: &[d(Zutat::Igel, Her::Wald, Platz::Vorn(1., 2.5), Regung::Ruht, false)],
+        ..B
+    },
     // 8 A child shows somebody the moon.
-    Bild { natur: [&[Natur::Sterne], &[Natur::Sterne]], zeit: (20.2, 24.), wer: Wer::Kind, mit: Mit::Haus, a: &[Geh(Beet), Tu(Zeigen, 3.26), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Staunen, 5.), Tu(Zeigen, 3.26)], b: &[Geh(Ihm), Tu(Stehen, 4.), Tu(Zeigen, 3.26), Tu(Stehen, 4.), Tu(Lachen, 1.84)], ..B },
+    Bild {
+        natur: [&[Natur::Sterne], &[Natur::Sterne]],
+        zeit: (20.2, 24.),
+        wer: Wer::Kind,
+        mit: Mit::Haus,
+        a: &[Geh(Beet), Tu(Zeigen, 3.26), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Staunen, 5.), Tu(Zeigen, 3.26)],
+        b: &[Geh(Ihm), Tu(Stehen, 4.), Tu(Zeigen, 3.26), Tu(Stehen, 4.), Tu(Lachen, 1.84)],
+        ..B
+    },
     // 9 Sleeps outside because of the snoring.
-    Bild { natur: [&[Natur::Lauwarm], &[Natur::Lauwarm]], zeit: (22., 3.), jahr: WARM, mit: Mit::Haus, a: &[Geh(Tuer), Tu(Zeigen, 3.26), Tu(Ablegen, 1.2), D(0, Akt::Leg), Tu(Nickerchen, 40.), Tu(Strecken, 3.7)], dinge: &[d(Zutat::Kissen, Her::Hand, Platz::Hand, Regung::Ruht, false)], ..B },
+    Bild {
+        natur: [&[Natur::Lauwarm], &[Natur::Lauwarm]],
+        zeit: (22., 3.),
+        jahr: WARM,
+        mit: Mit::Haus,
+        a: &[Geh(Tuer), Tu(Zeigen, 3.26), Tu(Ablegen, 1.2), D(0, Akt::Leg), Tu(Nickerchen, 40.), Tu(Strecken, 3.7)],
+        dinge: &[d(Zutat::Kissen, Her::Hand, Platz::Hand, Regung::Ruht, false)],
+        ..B
+    },
     // 10 Two drink to a third.
-    Bild { zeit: (19.8, 0.5), mit: Mit::Kollege, a: &[Geh(Taverne), Tu(Reden, 6.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Reden, 5.), Tu(Lachen, 1.84)], b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Lachen, 1.84), Tu(Trinken, 4.)], ..B },
+    Bild {
+        zeit: (19.8, 0.5),
+        mit: Mit::Kollege,
+        a: &[Geh(Taverne), Tu(Reden, 6.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Reden, 5.), Tu(Lachen, 1.84)],
+        b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Anstossen, 2.65), Tu(Trinken, 7.), Tu(Lachen, 1.84), Tu(Trinken, 4.)],
+        ..B
+    },
     // 11 Runs from a shadow.
     Bild { zeit: (21., 5.), a: &[Geh(Brunnen), Tu(Stehen, 3.), Tu(Aufschrecken, 1.2), Renn(Tuer), Tu(Aufschrecken, 1.2), Tu(Klopfen, 2.5), Tu(Klopfen, 2.5)], ..B },
     // 12 Water in the nightshirt.
-    Bild { natur: [&[Natur::NichtWinter], &[Natur::NichtWinter]], zeit: (3.4, 5.8), a: &[Geh(Brunnen), Tu(Frieren, 3.), Tu(Schoepfen, 9.), Tu(Heben, 1.2), Tu(Frieren, 3.), Geh(Tuer)], ..B },
+    Bild {
+        natur: [&[Natur::NichtWinter], &[Natur::NichtWinter]],
+        zeit: (3.4, 5.8),
+        a: &[Geh(Brunnen), Tu(Frieren, 3.), Tu(Schoepfen, 9.), Tu(Heben, 1.2), Tu(Frieren, 3.), Geh(Tuer)],
+        ..B
+    },
     // 13 Late home.
-    Bild { zeit: (22.4, 2.), wer: Wer::Mann, mit: Mit::Haus, a: &[Geh(Taverne), Tu(Winken, 2.45), Geh(Tuer), Tu(Klopfen, 2.5), Tu(Verbeugen, 2.4), Tu(Reden, 5.)], b: &[Geh(Tuer), Tu(Stehen, 14.), Tu(Zeigen, 3.26), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Lachen, 1.84)], ..B },
+    Bild {
+        zeit: (22.4, 2.),
+        wer: Wer::Mann,
+        mit: Mit::Haus,
+        a: &[Geh(Taverne), Tu(Winken, 2.45), Geh(Tuer), Tu(Klopfen, 2.5), Tu(Verbeugen, 2.4), Tu(Reden, 5.)],
+        b: &[Geh(Tuer), Tu(Stehen, 14.), Tu(Zeigen, 3.26), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Lachen, 1.84)],
+        ..B
+    },
     // 14 A song under a window, and what comes out of it.
-    Bild { zeit: (20.4, 0.5), wer: Wer::Mann, mit: Mit::Nachbar, a: &[Geh(Drueben), Tu(Verbeugen, 2.4), Tu(Singen, 45.)], b: &[Tu(Stehen, 9.), Eimer, Geh(Ihm), Guss, Tu(Lachen, 1.84)], ..B },
+    Bild {
+        zeit: (20.4, 0.5),
+        wer: Wer::Mann,
+        mit: Mit::Nachbar,
+        a: &[Geh(Drueben), Tu(Verbeugen, 2.4), Tu(Singen, 45.)],
+        b: &[Tu(Stehen, 9.), Eimer, Geh(Ihm), Guss, Tu(Lachen, 1.84)],
+        ..B
+    },
     // 15 Hammers at bedtime.
-    Bild { zeit: (19.9, 23.), mit: Mit::Nachbar, a: &[Geh(Tuer), Tu(Haemmern, 12.), Tu(Verbeugen, 2.4), Tu(Haemmern, 8.)], b: &[Tu(Strecken, 3.7), Geh(Ihm), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Rufen, 1.6)], ..B },
+    Bild {
+        zeit: (19.9, 23.),
+        mit: Mit::Nachbar,
+        a: &[Geh(Tuer), Tu(Haemmern, 12.), Tu(Verbeugen, 2.4), Tu(Haemmern, 8.)],
+        b: &[Tu(Strecken, 3.7), Geh(Ihm), Tu(Rufen, 1.6), Tu(Zeigen, 3.26), Tu(Rufen, 1.6)],
+        ..B
+    },
     // 16 A race nobody asked for.
-    Bild { zeit: (19.8, 23.4), mit: Mit::Nachbar, a: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Renn(Brunnen), Tu(Jubeln, 2.4)], b: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Tu(Strecken, 3.7)], ..B },
+    Bild {
+        zeit: (19.8, 23.4),
+        mit: Mit::Nachbar,
+        a: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Renn(Brunnen), Tu(Jubeln, 2.4)],
+        b: &[Geh(Burg), Tu(Zeigen, 3.26), Renn(Brunnen), Renn(Tuer), Tu(Strecken, 3.7)],
+        ..B
+    },
     // 17 Wakes the cock for a change.
-    Bild { zeit: (2.6, 5.4), a: &[Geh(Beet2), Tu(Rufen, 1.6), D(0, Akt::Kommt), Tu(Stehen, 4.), Tu(Rufen, 1.6), Tu(Rufen, 1.6), D(0, Akt::Tut(Regung::Schmollt)), Tu(Lachen, 1.84), Renn(Tuer)], dinge: &[d(Zutat::Hahn, Her::Hof, Platz::Vorn(1.7, 0.4), Regung::Ruht, true)], ..B },
+    Bild {
+        zeit: (2.6, 5.4),
+        a: &[Geh(Beet2), Tu(Rufen, 1.6), D(0, Akt::Kommt), Tu(Stehen, 4.), Tu(Rufen, 1.6), Tu(Rufen, 1.6), D(0, Akt::Tut(Regung::Schmollt)), Tu(Lachen, 1.84), Renn(Tuer)],
+        dinge: &[d(Zutat::Hahn, Her::Hof, Platz::Vorn(1.7, 0.4), Regung::Ruht, true)],
+        ..B
+    },
     // 18 Sweeps before somebody else's door.
     Bild { zeit: (19.8, 23.4), a: &[Geh(Drueben), Tu(Fegen, 16.), Tu(Strecken, 3.7), Tu(Fegen, 8.), Geh(Tuer)], ..B },
     // 19 Nobody wants to be the first to go.
-    Bild { zeit: (20.4, 0.8), mit: Mit::Nachbar, a: &[Geh(Brunnen), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 6.)], b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 8.)], ..B },
+    Bild {
+        zeit: (20.4, 0.8),
+        mit: Mit::Nachbar,
+        a: &[Geh(Brunnen), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 6.)],
+        b: &[Geh(Ihm), Tu(Reden, 5.), Tu(Winken, 2.45), Tu(Reden, 7.), Tu(Winken, 2.45), Tu(Reden, 8.)],
+        ..B
+    },
     // 20 Looks for the lantern.
     Bild { zeit: (20.4, 5.2), a: &[Geh(Brunnen), Tu(Suchen, 4.5), Geh(Lager), Tu(Suchen, 4.5), Tu(Staunen, 2.5), Geh(Tuer)], ..B },
     // 21 Two plan something big.
-    Bild { zeit: (19.8, 23.), mit: Mit::Kollege, a: &[Geh(Burg), Tu(Zeigen, 3.26), Tu(Reden, 5.), Tu(Zeigen, 3.26), Tu(Reden, 6.), Tu(Lachen, 1.84)], b: &[Geh(Ihm), Tu(Reden, 4.), Tu(Zeigen, 3.26), Tu(Reden, 5.), Tu(Zeigen, 3.26)], ..B },
+    Bild {
+        zeit: (19.8, 23.),
+        mit: Mit::Kollege,
+        a: &[Geh(Burg), Tu(Zeigen, 3.26), Tu(Reden, 5.), Tu(Zeigen, 3.26), Tu(Reden, 6.), Tu(Lachen, 1.84)],
+        b: &[Geh(Ihm), Tu(Reden, 4.), Tu(Zeigen, 3.26), Tu(Reden, 5.), Tu(Zeigen, 3.26)],
+        ..B
+    },
     // 22 The tongue and the winter.
     Bild { zeit: (20., 5.), jahr: [false, false, false, true], a: &[Geh(Brunnen), Tu(Suchen, 3.), Tu(Frieren, 12.), Tu(Aufschrecken, 1.2), Tu(Frieren, 5.), Renn(Tuer)], ..B },
     // 23 What comes first today.

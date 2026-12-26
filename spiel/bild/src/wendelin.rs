@@ -22,7 +22,13 @@ pub fn miene(spruch: Option<&Spruch>, r: &Rat, nacht: bool, winter: bool) -> &'s
     let Some(spruch) = spruch else { return "vogt" };
     let grund = r.warum.1.as_str();
     let ziel = r.was.1.as_str();
-    let alltag = if nacht { "nacht" } else if winter { "winter" } else { "schelmisch" };
+    let alltag = if nacht {
+        "nacht"
+    } else if winter {
+        "winter"
+    } else {
+        "schelmisch"
+    };
     match spruch {
         _ if grund == "trauer" => "still",
         // The wall and a burning house share the same sign. Only the fire sends him running.
@@ -35,9 +41,18 @@ pub fn miene(spruch: Option<&Spruch>, r: &Rat, nacht: bool, winter: bool) -> &'s
             Wunsch::Luecke => "beleidigt",
             Wunsch::Tu(Befehl::Fehde(_)) => "ernst",
             _ if matches!(grund, "hunger" | "kalt" | "eiszapfen" | "krank" | "keinsold" | "groll" | "brennholz" | "angst" | "unbewacht")
-                || matches!(ziel, "hunger" | "brennholz" | "groll") => "besorgt",
+                || matches!(ziel, "hunger" | "brennholz" | "groll") =>
+            {
+                "besorgt"
+            }
             _ if ziel == "fest" || r.warum.0 == "rang" && ziel == "genug" => "froh",
-            _ if grund == "winter" => if winter { "winter" } else { "besorgt" },
+            _ if grund == "winter" => {
+                if winter {
+                    "winter"
+                } else {
+                    "besorgt"
+                }
+            }
             _ => alltag,
         },
     }
@@ -76,9 +91,13 @@ fn wendelins_mienen() {
     assert_eq!(miene(sagt, &r, false, false), "beleidigt");
     r.tu = Wunsch::Hin([0.; 2]);
     for (grund, eilt, name) in [
-        ("raeuber", true, "erschrocken"), ("angst", true, "erschrocken"),
-        ("trauer", true, "still"), ("wort", true, "besorgt"),
-        ("hunger", false, "besorgt"), ("hunger", true, "besorgt"), ("kalt", true, "besorgt"),
+        ("raeuber", true, "erschrocken"),
+        ("angst", true, "erschrocken"),
+        ("trauer", true, "still"),
+        ("wort", true, "besorgt"),
+        ("hunger", false, "besorgt"),
+        ("hunger", true, "besorgt"),
+        ("kalt", true, "besorgt"),
     ] {
         r.warum.1 = grund.into();
         r.eilt = eilt;

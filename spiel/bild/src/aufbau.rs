@@ -1,11 +1,11 @@
 //! What stands only for a while: market stalls, the feast, masons' yards, robbers' camps.
 //! It is put up piece by piece and taken down the same way.
+use crate::festplatz;
 use crate::formen::{Stoffe, lage, netz, sicht};
 use crate::haeuser::{Haeuser, geraet, wolke};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
-use crate::festplatz;
 use regeln::fest::Festding;
 use regeln::festzeit::{Festzeit, festzeit};
 use regeln::markt::Gast;
@@ -321,12 +321,15 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
         her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., if b.art == Art::Mauer { 1.75 } else { 2.6 }]), b.dreh, 10., 1.);
     }
-    let staemme = |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();
+    let staemme =
+        |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();
     // A camp in arms, and what is left of one: the same places, but the fire is out.
     let voll = welt.banden.iter().filter(|b| b.lager.is_some()).map(|b| (b.id, b.start, 1 + b.koepfe as usize / 2, true));
     let leer = welt.reste.iter().filter(|r| r.zelte > 0).map(|r| (r.id, r.ort, r.zelte as usize, false));
     for (id, start, zelte, wach) in voll.chain(leer) {
-        let mut um = |nr: u64, w: Was, dreh: f32, r: f32| her(5 << 40 | (id as u64) << 4 | nr, w, nr, [start[0] + r * dreh.sin(), start[1] + r * dreh.cos()], dreh + std::f32::consts::PI, 8., 1.);
+        let mut um = |nr: u64, w: Was, dreh: f32, r: f32| {
+            her(5 << 40 | (id as u64) << 4 | nr, w, nr, [start[0] + r * dreh.sin(), start[1] + r * dreh.cos()], dreh + std::f32::consts::PI, 8., 1.)
+        };
         um(if wach { 0 } else { 9 }, if wach { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0., 0.);
         for (k, (w, _)) in staemme(start).into_iter().enumerate() {
             um(1 + k as u64, Was::Zier(Zier::Sitzstamm), w, regeln::kampf::STAMMKREIS);
@@ -541,7 +544,9 @@ impl Aufbauten {
             k.add_child(&m);
             waren.push(m);
         }
-        if s.was == Was::Zier(Zier::Festtanne) && let Some(gruen) = geraet("tannengruen") {
+        if s.was == Was::Zier(Zier::Festtanne)
+            && let Some(gruen) = geraet("tannengruen")
+        {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&gruen);
             m.set_cast_shadows_setting(Wurf::ON);
@@ -564,7 +569,20 @@ impl Aufbauten {
         let lampen = (0..n.min(2))
             .map(|i| {
                 let p = v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]);
-                crate::formen::lampe(&mut k, p, if gross { 16. } else if tanne { 12. } else if brennt { 10. } else { 7. }, brennt)
+                crate::formen::lampe(
+                    &mut k,
+                    p,
+                    if gross {
+                        16.
+                    } else if tanne {
+                        12.
+                    } else if brennt {
+                        10.
+                    } else {
+                        7.
+                    },
+                    brennt,
+                )
             })
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
@@ -572,7 +590,17 @@ impl Aufbauten {
             if !korb && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
                 feuer.push(haeuser.rauchsaeule(&mut k, [0., 0.9, 0.]));
             }
-            let mut f = flammen(&self.flamme, &mut k, if korb { 0.98 } else if gross { 0.75 } else { 0.22 });
+            let mut f = flammen(
+                &self.flamme,
+                &mut k,
+                if korb {
+                    0.98
+                } else if gross {
+                    0.75
+                } else {
+                    0.22
+                },
+            );
             if gross {
                 use particle_process_material::Parameter as P;
                 f.set_amount(130);
@@ -601,7 +629,22 @@ impl Aufbauten {
             feuer.push(haeuser.dampf(&mut k, p.ort));
         }
         self.wurzel.add_child(&k);
-        Stueck { was: s.was, ort: s.ort, lage: wo, knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
+        Stueck {
+            was: s.was,
+            ort: s.ort,
+            lage: wo,
+            knoten: k,
+            teile,
+            auslage: waren,
+            raeder,
+            lampen,
+            feuer,
+            brennt,
+            steht: if sofort { 1. } else { 0. },
+            ziel: 0.,
+            zeit: s.zeit,
+            licht: -1.,
+        }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
@@ -625,11 +668,9 @@ impl Aufbauten {
             for (id, s) in soll(welt, &self.zierde, bande) {
                 let id = match s.was {
                     // The trail over a ford shifts a little from day to day, the stones do not.
-                    Was::Bruecke(art, dm, _) => self
-                        .alle
-                        .iter()
-                        .find(|(_, t)| matches!(t.was, Was::Bruecke(a, d, _) if a == art && d.abs_diff(dm) < 8) && abstand(t.ort, s.ort) < 1.6)
-                        .map_or(id, |t| *t.0),
+                    Was::Bruecke(art, dm, _) => {
+                        self.alle.iter().find(|(_, t)| matches!(t.was, Was::Bruecke(a, d, _) if a == art && d.abs_diff(dm) < 8) && abstand(t.ort, s.ort) < 1.6).map_or(id, |t| *t.0)
+                    }
                     _ => id,
                 };
                 if !self.alle.contains_key(&id) {
@@ -673,7 +714,16 @@ impl Aufbauten {
                 s.licht = hell;
                 for l in &mut s.lampen {
                     l.set_visible(hell > 0.03);
-                    l.set_param(light_3d::Param::ENERGY, if s.was == Was::Zier(Zier::Grossfeuer) { 20. } else if s.brennt { 9.5 } else { 6.8 } * hell);
+                    l.set_param(
+                        light_3d::Param::ENERGY,
+                        if s.was == Was::Zier(Zier::Grossfeuer) {
+                            20.
+                        } else if s.brennt {
+                            9.5
+                        } else {
+                            6.8
+                        } * hell,
+                    );
                 }
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());

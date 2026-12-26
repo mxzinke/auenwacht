@@ -145,7 +145,15 @@ impl Leute {
         for (a, b) in paare {
             let ort = |id: u32, leute: &HashMap<u32, Figur>| leute.get(&id).map(|f| f.vorher.lerp(f.jetzt, anteil));
             let (Some(pa), Some(pb)) = (ort(a.id, &self.figuren), ort(b.id, &self.figuren)) else { continue };
-            let k = self.kreise.entry((a.id, b.id)).or_insert(Kreis { winkel: 0., tempo: 0., seite: if (a.id + b.id) % 2 == 0 { 1. } else { -1. }, ruhe: 0., sinnt: 0.6, los: 0, finte: None });
+            let k = self.kreise.entry((a.id, b.id)).or_insert(Kreis {
+                winkel: 0.,
+                tempo: 0.,
+                seite: if (a.id + b.id) % 2 == 0 { 1. } else { -1. },
+                ruhe: 0.,
+                sinnt: 0.6,
+                los: 0,
+                finte: None,
+            });
             let mitte = (pa + pb) * 0.5;
             let achse = Vector3::new(pb.x - pa.x, 0., pb.z - pa.z);
             let halb = achse.length() * 0.5;

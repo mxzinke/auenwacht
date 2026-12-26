@@ -1,8 +1,8 @@
 //! A lord who cannot stand us, or cannot stand how well we do, sends a letter. Four days later he sends his people.
 //! Everything of it walks: the herald with his pole, the friends who want their supper, the ransom on a cart.
 use crate::bauen::Art::*;
-use crate::festbau::Festlast;
 use crate::fest::Anlass;
+use crate::festbau::Festlast;
 use crate::herren::{Herr, SCHICKT};
 use crate::kampf::Bande;
 use crate::kasse::Posten;
@@ -223,7 +223,8 @@ impl Welt {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let am_weg = self.zierde();
-        let frei = |o: &Ort| self.karte_frei(*o) && am_weg.iter().all(|z| abstand(z.ort, *o) > 1.8) && abstand(*o, self.zahltisch().0) > 2.2 && nicht.is_none_or(|n| abstand(*o, n) > 4.);
+        let frei =
+            |o: &Ort| self.karte_frei(*o) && am_weg.iter().all(|z| abstand(z.ort, *o) > 1.8) && abstand(*o, self.zahltisch().0) > 2.2 && nicht.is_none_or(|n| abstand(*o, n) > 4.);
         let o = [3.6f32, -3.6, 5., -5., 6.4, -6.4, 8., -8.].into_iter().map(|x| b.welt([x, l + 5.6])).find(frei);
         (o.unwrap_or_else(|| self.vor_der_burg(2.4).0), b.dreh)
     }
@@ -245,7 +246,12 @@ impl Welt {
         let l = b.art.plan().mass[1] / 2.;
         let um = b.welt([-7., l + 9.]);
         let ort = |k: i32| [um[0] + (k as f32).sqrt() * 1.3 * (k as f32 * 2.4).sin(), um[1] + (k as f32).sqrt() * 1.3 * (k as f32 * 2.4).cos()];
-        (0..240).map(ort).find(|&p| self.weite(p, 2.6) && (!self.ring.zu || self.drinnen(p)) && self.bauten.iter().all(|b| !b.drin(p, 1.8)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 3.2)).unwrap_or(um)
+        (0..240)
+            .map(ort)
+            .find(|&p| {
+                self.weite(p, 2.6) && (!self.ring.zu || self.drinnen(p)) && self.bauten.iter().all(|b| !b.drin(p, 1.8)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 3.2)
+            })
+            .unwrap_or(um)
     }
     fn weite(&self, p: Ort, r: f32) -> bool {
         self.karte.gut(p) && (0..10).all(|k| self.karte.gut([p[0] + r * (k as f32 * 0.628).sin(), p[1] + r * (k as f32 * 0.628).cos()]))
@@ -257,7 +263,13 @@ impl Welt {
         let mitte = tor.map_or(self.bauten[0].ort, |t| t.ort);
         let hin = self.karte.von_hier(von);
         let w = (von[0] - mitte[0]).atan2(von[1] - mitte[1]);
-        let grund = |p: Ort| crate::Land::feld(p).is_some_and(|f| hin[f]) && !self.drinnen(p) && [6.5, 4.5, 2.5].iter().all(|r| self.weite(p, *r)) && self.land.y(p) > 0.4 && self.land.steil(p) < 0.35;
+        let grund = |p: Ort| {
+            crate::Land::feld(p).is_some_and(|f| hin[f])
+                && !self.drinnen(p)
+                && [6.5, 4.5, 2.5].iter().all(|r| self.weite(p, *r))
+                && self.land.y(p) > 0.4
+                && self.land.steil(p) < 0.35
+        };
         // Nobody pitches a tent in the corn or against a wall. If the wood is dense, they squeeze in between the trees.
         let frei = |p: Ort, luft: f32, wald: f32| self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| b.gefaellt.is_some() || abstand(b.ort, p) > wald);
         for (luft, wald) in [(12., 7.), (9., 5.5), (7.5, 4.), (7., 2.5)] {
@@ -298,7 +310,13 @@ impl Welt {
             // Not in the snow, not in one of the bad years, and not while something else is on.
             let warm = tag % (4 * JAHRESZEIT) + FRIST + 1 < 3 * JAHRESZEIT;
             let ruhig = self.vorfall.is_none() && self.fest <= 0. && self.banden.iter().all(|b| b.lager.is_some()) && self.vorhaben.is_none();
-            if (9..13).contains(&h) && warm && ruhig && !self.ohne_vorfaelle && !self.strenger_winter() && self.fehden.jahr < self.jahr() + 1 && tag + 1 >= self.fehden.stadt + SCHONZEIT
+            if (9..13).contains(&h)
+                && warm
+                && ruhig
+                && !self.ohne_vorfaelle
+                && !self.strenger_winter()
+                && self.fehden.jahr < self.jahr() + 1
+                && tag + 1 >= self.fehden.stadt + SCHONZEIT
                 && let Some((herr, neid, wie)) = self.fehdegrund()
                 && self.zufall.zahl() < wie / 2.
             {
@@ -375,7 +393,28 @@ impl Welt {
         self.fehden.plaetze = Some([pfahl, alt.map_or_else(|| self.hofplatz(Some(pfahl.0)), |p| p[1])]);
         // Sums that hurt a town and do not break it.
         let suehne = (70 + self.einwohner() as i32 + if neid { self.taler / 6 } else { 0 }) / 10 * 10;
-        self.fehden.laeuft = Some(Fehde { herr, neid, stand: Stand::Brief, antwort: None, seit: tag, bis: tag + FRIST, ab: tag, suehne, bote: None, hauptmann: None, freund: None, freunde: vec![], hungrig: 0, pfahl: false, truhe: false, bande: 0, feld: [0.; 2], beute: false, wehr: false, gewonnen: false });
+        self.fehden.laeuft = Some(Fehde {
+            herr,
+            neid,
+            stand: Stand::Brief,
+            antwort: None,
+            seit: tag,
+            bis: tag + FRIST,
+            ab: tag,
+            suehne,
+            bote: None,
+            hauptmann: None,
+            freund: None,
+            freunde: vec![],
+            hungrig: 0,
+            pfahl: false,
+            truhe: false,
+            bande: 0,
+            feld: [0.; 2],
+            beute: false,
+            wehr: false,
+            gewonnen: false,
+        });
         self.bote("Herold", Fuhre::Hand);
     }
     /// For trials.
@@ -404,7 +443,18 @@ impl Welt {
         let ort = self.truhenplatz();
         let Some(id) = self.helfer(tor, &[]).into_iter().next() else { return };
         let davor = self.am_rand(ort);
-        self.rufe(id, vec![Tun::Geh(tor), Tun::Schau(hof), Tun::Tu(Haltung::Heben, 1.6, Wirkung::Festlast(Festlast::Truhe)), Tun::Geh(davor), Tun::Schau(ort), akt(Haltung::Ablegen, 1.4, Akt::TruheHin), tu(Haltung::Strecken, 3.7)]);
+        self.rufe(
+            id,
+            vec![
+                Tun::Geh(tor),
+                Tun::Schau(hof),
+                Tun::Tu(Haltung::Heben, 1.6, Wirkung::Festlast(Festlast::Truhe)),
+                Tun::Geh(davor),
+                Tun::Schau(ort),
+                akt(Haltung::Ablegen, 1.4, Akt::TruheHin),
+                tu(Haltung::Strecken, 3.7),
+            ],
+        );
     }
     /// And in again, with the ransom.
     fn truhe_hinein(&mut self) {
@@ -412,11 +462,18 @@ impl Welt {
         let ort = self.truhenplatz();
         let Some(id) = self.helfer(ort, &[]).into_iter().next() else { return };
         let davor = self.am_rand(ort);
-        self.rufe(id, vec![Tun::Geh(davor), Tun::Schau(ort), akt(Haltung::Heben, 1.4, Akt::TruheWeg), Tun::Geh(tor), Tun::Schau(hof), Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Festweg)]);
+        self.rufe(
+            id,
+            vec![Tun::Geh(davor), Tun::Schau(ort), akt(Haltung::Heben, 1.4, Akt::TruheWeg), Tun::Geh(tor), Tun::Schau(hof), Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Festweg)],
+        );
     }
     fn am_rand(&self, o: Ort) -> Ort {
         let (_, d) = self.pfahlplatz();
-        [[0.9 * d.sin(), 0.9 * d.cos()], [-0.9 * d.sin(), -0.9 * d.cos()], [0.9 * d.cos(), -0.9 * d.sin()]].map(|v| [o[0] + v[0], o[1] + v[1]]).into_iter().find(|p| self.karte.gut(*p)).unwrap_or(o)
+        [[0.9 * d.sin(), 0.9 * d.cos()], [-0.9 * d.sin(), -0.9 * d.cos()], [0.9 * d.cos(), -0.9 * d.sin()]]
+            .map(|v| [o[0] + v[0], o[1] + v[1]])
+            .into_iter()
+            .find(|p| self.karte.gut(*p))
+            .unwrap_or(o)
     }
     fn freunde_kommen(&mut self) {
         let Some(herr) = self.fehde().and_then(|f| f.freund) else { return };
@@ -534,7 +591,18 @@ impl Welt {
             let davor = self.vor(self.fahnenplatz(), 0.8);
             if let Some(id) = self.helfer(feld, &[]).into_iter().next() {
                 let hin = self.karte.nah([feld[0] + 0.8, feld[1]]).map_or(feld, crate::Land::ort);
-                self.rufe(id, vec![Tun::Geh(hin), Tun::Schau(feld), Tun::Tu(Haltung::Heben, 2.4, Wirkung::Festlast(Festlast::Banner)), Tun::Geh(davor), Tun::Schau(spitze), akt(Haltung::Haemmern, 9., Akt::Beutefahne), tu(Haltung::Jubeln, 2.4)]);
+                self.rufe(
+                    id,
+                    vec![
+                        Tun::Geh(hin),
+                        Tun::Schau(feld),
+                        Tun::Tu(Haltung::Heben, 2.4, Wirkung::Festlast(Festlast::Banner)),
+                        Tun::Geh(davor),
+                        Tun::Schau(spitze),
+                        akt(Haltung::Haemmern, 9., Akt::Beutefahne),
+                        tu(Haltung::Jubeln, 2.4),
+                    ],
+                );
             }
         }
         // Theirs comes down when there is peace, ours is a keepsake.
@@ -555,7 +623,8 @@ impl Welt {
             self.fehden.siege += 1;
             // Whoever is nearest with a spear fetches the captain.
             let ziel = haupt.and_then(|h| self.wer(h)).map_or(feld, |m| m.ort);
-            let mut wer: Vec<(f32, u32)> = self.leute.iter().filter(|m| m.rolle == Rolle::Dorf && self.ist_wache(m) && Self::rufbar(m)).map(|m| (abstand(m.ort, ziel), m.id)).collect();
+            let mut wer: Vec<(f32, u32)> =
+                self.leute.iter().filter(|m| m.rolle == Rolle::Dorf && self.ist_wache(m) && Self::rufbar(m)).map(|m| (abstand(m.ort, ziel), m.id)).collect();
             wer.sort_by(|a, b| a.0.total_cmp(&b.0));
             let mut wer: Vec<u32> = wer.into_iter().map(|x| x.1).collect();
             wer.extend(self.helfer(ziel, &[]).into_iter().take(1));
@@ -684,7 +753,15 @@ impl Welt {
                 if abstand(m.ort, davor) > 0.6 {
                     p.extend([Tun::Geh(davor), Tun::Schau(pfahl)]);
                 } else {
-                    p.extend([Tun::Schau(pfahl), akt(Haltung::Haemmern, 9., Akt::Pfahl), Tun::Schau(self.bauten[0].tuer()), tu(Haltung::Rufen, 1.6), tu(Haltung::Zeigen, 3.26), tu(Haltung::Rufen, 1.6), tu(Haltung::Verbeugen, 2.4)]);
+                    p.extend([
+                        Tun::Schau(pfahl),
+                        akt(Haltung::Haemmern, 9., Akt::Pfahl),
+                        Tun::Schau(self.bauten[0].tuer()),
+                        tu(Haltung::Rufen, 1.6),
+                        tu(Haltung::Zeigen, 3.26),
+                        tu(Haltung::Rufen, 1.6),
+                        tu(Haltung::Verbeugen, 2.4),
+                    ]);
                 }
             }
             // For the ones who missed it he says it again, then he is off before somebody throws something.
@@ -759,8 +836,16 @@ impl Welt {
                 // From here he sees everything, and nobody sees him.
                 let hin = self.bauten[0].ort;
                 p.push_back(Tun::Schau(hin));
-                let was = if f.stand == Stand::Sturm { [Haltung::Rufen, Haltung::Zeigen, Haltung::Rufen] } else { [Haltung::Zeigen, Haltung::Trinken, Haltung::Stehen] }[self.zufall.unter(3)];
-                p.push_back(tu(was, match was { Haltung::Rufen => 1.6, Haltung::Zeigen => 3.26, _ => 5. }));
+                let was = if f.stand == Stand::Sturm { [Haltung::Rufen, Haltung::Zeigen, Haltung::Rufen] } else { [Haltung::Zeigen, Haltung::Trinken, Haltung::Stehen] }
+                    [self.zufall.unter(3)];
+                p.push_back(tu(
+                    was,
+                    match was {
+                        Haltung::Rufen => 1.6,
+                        Haltung::Zeigen => 3.26,
+                        _ => 5.,
+                    },
+                ));
             }
             Stand::Pfand | Stand::Friede if f.gewonnen => {
                 m.festlast = None;
@@ -768,7 +853,9 @@ impl Welt {
                     return self.gast_am_tisch(m, p);
                 }
                 // He waits until somebody takes him prisoner. Then he comes along quite willingly.
-                let geholt = abstand(m.ort, self.bauten[0].ort) < 25. || self.leute.iter().any(|x| x.id != m.id && x.rolle == Rolle::Dorf && x.drin.is_none() && abstand(x.ort, m.ort) < 4.) || self.tag() > f.ab;
+                let geholt = abstand(m.ort, self.bauten[0].ort) < 25.
+                    || self.leute.iter().any(|x| x.id != m.id && x.rolle == Rolle::Dorf && x.drin.is_none() && abstand(x.ort, m.ort) < 4.)
+                    || self.tag() > f.ab;
                 if !geholt {
                     p.push_back(tu(Haltung::Erwischt, 2.));
                     return;
@@ -790,7 +877,15 @@ impl Welt {
             Stand::Besiegt if self.fehden.fahne != Some((f.herr, true)) => {
                 let (pfahl, davor) = (self.pfahlplatz().0, self.vor_dem_pfahl(0.8));
                 m.festlast = Some(Festlast::Banner);
-                p.extend([Tun::Geh(davor), Tun::Schau(pfahl), akt(Haltung::Haemmern, 9., Akt::Fahne), Tun::Schau(self.bauten[0].tuer()), tu(Haltung::Rufen, 1.6), tu(Haltung::Lachen, 1.84), tu(Haltung::Zeigen, 3.26)]);
+                p.extend([
+                    Tun::Geh(davor),
+                    Tun::Schau(pfahl),
+                    akt(Haltung::Haemmern, 9., Akt::Fahne),
+                    Tun::Schau(self.bauten[0].tuer()),
+                    tu(Haltung::Rufen, 1.6),
+                    tu(Haltung::Lachen, 1.84),
+                    tu(Haltung::Zeigen, 3.26),
+                ]);
             }
             _ => {
                 m.festlast = None;

@@ -33,7 +33,12 @@ impl Welt {
             let da = |o: Ort| crate::Land::feld(o).is_some_and(|f| hin[f]) && self.karte.frei(o) && !self.drinnen(o) && (27. ..31.).contains(&nah(o));
             // Out of the trees if there are any, not out of a meadow.
             let gebuesch = |o: Ort| self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && b.wuchs > 0.4 && abstand(b.ort, o) < 8.).count() >= 3;
-            let ring = || (0..24 * 16).map(|k| ((k % 24) as f32 * std::f32::consts::TAU / 24., 26. + 2.5 * (k / 24) as f32)).map(|(w, r)| [tuer[0] + r * w.sin(), tuer[1] + r * w.cos()]).filter(|&o| da(o));
+            let ring = || {
+                (0..24 * 16)
+                    .map(|k| ((k % 24) as f32 * std::f32::consts::TAU / 24., 26. + 2.5 * (k / 24) as f32))
+                    .map(|(w, r)| [tuer[0] + r * w.sin(), tuer[1] + r * w.cos()])
+                    .filter(|&o| da(o))
+            };
             if let Some(o) = ring().find(|&o| gebuesch(o)).or_else(|| ring().next()) {
                 return o;
             }
@@ -214,7 +219,11 @@ impl Welt {
     }
     fn schicke(&mut self, dieb: u32, weit: f32, wer: impl Fn(&Mensch) -> bool) -> usize {
         let Some(ort) = self.wer(dieb).map(|d| d.ort) else { return 0 };
-        let mut v: Vec<(f32, usize)> = (0..self.leute.len()).filter(|&i| self.ist_wache(&self.leute[i]) && self.leute[i].tauglich() && wer(&self.leute[i])).map(|i| (abstand(self.leute[i].ort, ort), i)).filter(|x| x.0 < weit).collect();
+        let mut v: Vec<(f32, usize)> = (0..self.leute.len())
+            .filter(|&i| self.ist_wache(&self.leute[i]) && self.leute[i].tauglich() && wer(&self.leute[i]))
+            .map(|i| (abstand(self.leute[i].ort, ort), i))
+            .filter(|x| x.0 < weit)
+            .collect();
         // Those up on the wall have the longer way.
         v.sort_by(|a, b| (a.0 + 30. * self.leute[a.1].hoch).total_cmp(&(b.0 + 30. * self.leute[b.1].hoch)));
         v.truncate(2);
@@ -268,13 +277,25 @@ impl Welt {
             p.push_back(tu(Haltung::Suchen, 2.2));
             return true;
         }
-        let ziel = if weit > 5. { let t = 4. / weit; [d.ort[0] + (m.ort[0] - d.ort[0]) * t, d.ort[1] + (m.ort[1] - d.ort[1]) * t] } else { d.ort };
+        let ziel = if weit > 5. {
+            let t = 4. / weit;
+            [d.ort[0] + (m.ort[0] - d.ort[0]) * t, d.ort[1] + (m.ort[1] - d.ort[1]) * t]
+        } else {
+            d.ort
+        };
         p.push_back(if weit > 28. { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         true
     }
     /// The lantern is on him. He runs, and not everybody can run in the dark.
     fn entdeckt(&mut self, id: u32) {
-        let wer: Vec<usize> = (0..self.leute.len()).filter(|&i| self.ist_wache(&self.leute[i]) && self.leute[i].drin.is_none() && self.leute[i].hoch <= 0. && self.wer(id).is_some_and(|d| abstand(d.ort, self.leute[i].ort) < LATERNE + 4.)).collect();
+        let wer: Vec<usize> = (0..self.leute.len())
+            .filter(|&i| {
+                self.ist_wache(&self.leute[i])
+                    && self.leute[i].drin.is_none()
+                    && self.leute[i].hoch <= 0.
+                    && self.wer(id).is_some_and(|d| abstand(d.ort, self.leute[i].ort) < LATERNE + 4.)
+            })
+            .collect();
         self.auf_und_davon(id, true);
         for i in wer {
             self.leute[i].ziel = Some(id);
@@ -324,7 +345,14 @@ impl Welt {
         (m.tempo, m.fort) = (0., false);
         let (ort, name) = (m.ort, m.name.clone());
         let platz = self.daneben(id, ort).unwrap_or(ort);
-        m.plan.extend([Tun::Tu(Haltung::Erwischt, 1.2, Wirkung::Fallen), Tun::Geh(platz), tu(Haltung::Fegen, 17.), tu(Haltung::Verbeugen, 2.4), Tun::Renn(start), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+        m.plan.extend([
+            Tun::Tu(Haltung::Erwischt, 1.2, Wirkung::Fallen),
+            Tun::Geh(platz),
+            tu(Haltung::Fegen, 17.),
+            tu(Haltung::Verbeugen, 2.4),
+            Tun::Renn(start),
+            Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort),
+        ]);
         self.leute[i] = m;
         for j in 0..self.leute.len() {
             if self.leute[j].ziel != Some(id) {

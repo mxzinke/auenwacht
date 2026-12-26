@@ -266,7 +266,10 @@ impl Welt {
     pub(crate) fn baumlage(&self, o: Ort, weg: Ort) -> f32 {
         let wert = |w: f32| {
             let p = |r: f32, q: f32| [o[0] + r * w.sin() + q * w.cos(), o[1] + r * w.cos() - q * w.sin()];
-            let frei = [(1.5, 0.), (2.5, -0.8), (2.5, 0.8), (3.7, -0.8), (3.7, 0.8), (5.2, -1.4), (5.2, 0.), (5.2, 1.4), (6.8, 0.)].iter().filter(|x| self.karte.frei(p(x.0, x.1))).count();
+            let frei = [(1.5, 0.), (2.5, -0.8), (2.5, 0.8), (3.7, -0.8), (3.7, 0.8), (5.2, -1.4), (5.2, 0.), (5.2, 1.4), (6.8, 0.)]
+                .iter()
+                .filter(|x| self.karte.frei(p(x.0, x.1)))
+                .count();
             frei as f32 + if abstand(p(3.5, 0.), weg) > 5. { 3. } else { 0. }
         };
         (0..16).map(|k| k as f32 / 16. * TAU).max_by(|a, b| wert(*a).total_cmp(&wert(*b))).unwrap_or(0.)
@@ -275,7 +278,9 @@ impl Welt {
     fn festlager(&self, o: Ort, nr: usize) -> &Bau {
         let nahe = self.feier.as_ref().map_or(&[][..], |f| &f.lager);
         let v: Vec<&Bau> = nahe.iter().filter_map(|l| self.bau(l.0)).filter(|b| b.fertig()).collect();
-        v.get(nr % v.len().max(1)).copied().unwrap_or_else(|| self.bauten.iter().filter(|b| b.fertig()).min_by(|a, b| abstand(a.tuer(), o).total_cmp(&abstand(b.tuer(), o))).unwrap_or(&self.bauten[0]))
+        v.get(nr % v.len().max(1))
+            .copied()
+            .unwrap_or_else(|| self.bauten.iter().filter(|b| b.fertig()).min_by(|a, b| abstand(a.tuer(), o).total_cmp(&abstand(b.tuer(), o))).unwrap_or(&self.bauten[0]))
     }
     /// The four nearest houses on foot: behind a row of gables the next door can be a long way off.
     fn festhaeuser(&self, o: Ort) -> Vec<(u32, f32)> {
@@ -335,8 +340,16 @@ impl Welt {
         let abends = f.raeumt && self.stunde() > 20.;
         let will = will.min(if abends { gross } else { (gross / 2).clamp(2, 10) });
         if trupp.len() < will && offen > 0. {
-            let aus: Vec<u32> = trupp.iter().copied().chain(f.paar.iter().flat_map(|p| [p.0, p.1])).chain(self.vorfall.iter().flat_map(|v| [Some(v.mensch), v.zweiter]).flatten()).collect();
-            let neu: Vec<u32> = self.helfer(f.ort, &aus).into_iter().filter(|&i| self.wer(i).is_some_and(|m| !self.am_hackklotz(m) && if abends { m.drin.is_none() && abstand(m.ort, f.ort) < 30. } else { m.drin.is_none() || !self.nacht() })).take(will - trupp.len()).collect();
+            let aus: Vec<u32> =
+                trupp.iter().copied().chain(f.paar.iter().flat_map(|p| [p.0, p.1])).chain(self.vorfall.iter().flat_map(|v| [Some(v.mensch), v.zweiter]).flatten()).collect();
+            let neu: Vec<u32> = self
+                .helfer(f.ort, &aus)
+                .into_iter()
+                .filter(|&i| {
+                    self.wer(i).is_some_and(|m| !self.am_hackklotz(m) && if abends { m.drin.is_none() && abstand(m.ort, f.ort) < 30. } else { m.drin.is_none() || !self.nacht() })
+                })
+                .take(will - trupp.len())
+                .collect();
             for id in neu {
                 if self.rufe(id, vec![]) {
                     trupp.push(id);
@@ -516,7 +529,14 @@ impl Welt {
     /// Where one kneels at it, and what one looks at.
     fn festplatz_fuer(&self, m: &Mensch, a: &Aufbau, nr: usize) -> (Ort, Ort) {
         let stellen: Vec<[Ort; 2]> = match a.was {
-            Festding::Buehne => vec![[[3.15, 0.5], [2.3, 0.5]], [[-3.15, 0.5], [-2.3, 0.5]], [[1.7, 2.5], [1.7, 1.4]], [[-1.7, 2.5], [-1.7, 1.4]], [[3.15, -0.8], [2.3, -0.8]], [[-3.15, -0.8], [-2.3, -0.8]]],
+            Festding::Buehne => vec![
+                [[3.15, 0.5], [2.3, 0.5]],
+                [[-3.15, 0.5], [-2.3, 0.5]],
+                [[1.7, 2.5], [1.7, 1.4]],
+                [[-1.7, 2.5], [-1.7, 1.4]],
+                [[3.15, -0.8], [2.3, -0.8]],
+                [[-3.15, -0.8], [-2.3, -0.8]],
+            ],
             Festding::Maibaum if a.verbaut_fast() => vec![[[1.95, 5.1], [1.3, 5.1]], [[-1.95, 5.1], [-1.3, 5.1]], [[0.9, 3.4], [0., 3.4]]],
             Festding::Maibaum => vec![[[0.85, 1.2], [0., 1.2]], [[-0.85, 2.8], [0., 2.8]], [[0.85, 4.2], [0., 4.2]]],
             Festding::Tanne => vec![[[1.75, 1.5], [0., 1.5]], [[-1.6, 2.6], [0., 2.6]], [[1.2, 4.2], [0., 4.2]], [[-1.2, 4.6], [0., 4.6]]],

@@ -93,7 +93,14 @@ impl Blicke {
             });
             if let Some((n, g)) = wen {
                 // Neighbours who meet on the way nod to each other, once. Children stare.
-                if k.wen != n.id && k.stark < 0.3 && m.wer != Wer::Kind && n.wer != Wer::Kind && (m.haltung == Haltung::Gehen || n.haltung == Haltung::Gehen) && !spricht(m) && (m.id + n.id) % 3 != 0 {
+                if k.wen != n.id
+                    && k.stark < 0.3
+                    && m.wer != Wer::Kind
+                    && n.wer != Wer::Kind
+                    && (m.haltung == Haltung::Gehen || n.haltung == Haltung::Gehen)
+                    && !spricht(m)
+                    && (m.id + n.id) % 3 != 0
+                {
                     // Not before the head has come round.
                     k.nickt = NICKEN + 0.35;
                 }
@@ -101,7 +108,13 @@ impl Blicke {
                 let soll = g.jetzt + Vector3::UP * augen(n);
                 k.ort = if k.stark < 0.02 { soll } else { k.ort + (soll - k.ort) * (1. - (-6. * dt).exp()) };
             }
-            let soll = if wen.is_none() { 0. } else if spricht(m) { 0.8 } else { 0.62 };
+            let soll = if wen.is_none() {
+                0.
+            } else if spricht(m) {
+                0.8
+            } else {
+                0.62
+            };
             k.stark += (soll - k.stark) * (1. - (-3.6 * dt).exp());
             k.dreher.set_active(k.stark > 0.01);
             k.dreher.set_influence(k.stark);

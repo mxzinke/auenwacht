@@ -34,7 +34,22 @@ fn main() {
             }
             if a[0] == "sieh" && k.abs_diff(mitte) <= weit && k % jede == 0 {
                 for m in w.leute.iter().filter(|m| wer.contains(&m.id) || m.drin.is_none() && hier(m.ort) || will(m)) {
-                    println!("{k:>6} {:5.2} h {} {:?} {:.2?} blick {:.2} seit {:.1} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} pfad {:.1?} stau {} plan {:.1?}", w.stunde(), m.name, m.haltung, m.ort, m.blick, m.seit, m.hoch, m.drin, m.arbeit, m.traegt, m.pfad.iter().rev().take(3).collect::<Vec<_>>(), m.stau, m.plan.iter().take(5).collect::<Vec<_>>());
+                    println!(
+                        "{k:>6} {:5.2} h {} {:?} {:.2?} blick {:.2} seit {:.1} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} pfad {:.1?} stau {} plan {:.1?}",
+                        w.stunde(),
+                        m.name,
+                        m.haltung,
+                        m.ort,
+                        m.blick,
+                        m.seit,
+                        m.hoch,
+                        m.drin,
+                        m.arbeit,
+                        m.traegt,
+                        m.pfad.iter().rev().take(3).collect::<Vec<_>>(),
+                        m.stau,
+                        m.plan.iter().take(5).collect::<Vec<_>>()
+                    );
                 }
                 if k == mitte && wo.len() == 2 {
                     println!("{k:>6} ringsum {:?}", w.land.umstand([wo[0], wo[1]]));
@@ -44,7 +59,21 @@ fn main() {
                     }
                 }
                 for b in w.bauten.iter().filter(|b| wer.contains(&b.id) || k == mitte && wo.len() == 2 && b.drin([wo[0], wo[1]], 4.)) {
-                    println!("{k:>6} {:5.2} h {:?} {:.1?} dreh {:.2} fertig {:.3} abriss {} an {:?} lager {:?} {:?} ruhe {:.0} betrieb {:?} {}", w.stunde(), b.art, b.ort, b.dreh, b.fortschritt, b.abriss, b.an, b.lager.paare().collect::<Vec<_>>(), w.lage(b.id), b.ruhe, b.betrieb, b.wehr.as_ref().map_or(String::new(), |x| format!("von {:.1?} bis {:.1?} pforte {}", x.a, x.b, x.pforte)));
+                    println!(
+                        "{k:>6} {:5.2} h {:?} {:.1?} dreh {:.2} fertig {:.3} abriss {} an {:?} lager {:?} {:?} ruhe {:.0} betrieb {:?} {}",
+                        w.stunde(),
+                        b.art,
+                        b.ort,
+                        b.dreh,
+                        b.fortschritt,
+                        b.abriss,
+                        b.an,
+                        b.lager.paare().collect::<Vec<_>>(),
+                        w.lage(b.id),
+                        b.ruhe,
+                        b.betrieb,
+                        b.wehr.as_ref().map_or(String::new(), |x| format!("von {:.1?} bis {:.1?} pforte {}", x.a, x.b, x.pforte))
+                    );
                 }
             }
         });
@@ -63,12 +92,14 @@ fn main() {
         let naechste = AtomicU64::new(0);
         std::thread::scope(|s| {
             for _ in 0..faeden {
-                s.spawn(|| loop {
-                    let k = naechste.fetch_add(1, Ordering::Relaxed);
-                    if k >= n {
-                        return;
+                s.spawn(|| {
+                    loop {
+                        let k = naechste.fetch_add(1, Ordering::Relaxed);
+                        if k >= n {
+                            return;
+                        }
+                        was(k);
                     }
-                    was(k);
                 });
             }
         });

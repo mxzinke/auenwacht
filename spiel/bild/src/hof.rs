@@ -1,5 +1,5 @@
 //! Yards, carts and graves: everything that is neither house nor good.
-use crate::formen::{Rohflaeche, Stoffe, Einsaetze, lage, netz, rohnetz, sicht};
+use crate::formen::{Einsaetze, Rohflaeche, Stoffe, lage, netz, rohnetz, sicht};
 use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
@@ -57,14 +57,18 @@ fn weich(t: f32) -> f32 {
 }
 /// Angle of a cart that is tipped up over its wheels, as the hands go in bewegung/folgen.py.
 fn gekippt(u: f32) -> (f32, f32) {
-    let q = [(0.1, 0.), (0.42, 1.), (0.5, 0.86), (0.58, 1.), (0.68, 0.97), (1., 0.)].windows(2).find(|w| u <= w[1].0).map_or(0., |w| w[0].1 + (w[1].1 - w[0].1) * weich((u - w[0].0) / (w[1].0 - w[0].0)));
+    let q = [(0.1, 0.), (0.42, 1.), (0.5, 0.86), (0.58, 1.), (0.68, 0.97), (1., 0.)]
+        .windows(2)
+        .find(|w| u <= w[1].0)
+        .map_or(0., |w| w[0].1 + (w[1].1 - w[0].1) * weich((u - w[0].0) / (w[1].0 - w[0].0)));
     (0.02 + 0.36 * q, q)
 }
 /// The load leaves the bed over its open front and stays on the ground while the cart comes down again.
 fn rutscht(u: f32, winkel: f32) -> Transform3D {
     let (raus, faellt) = (weich((u - 0.3) / 0.36), weich((u - 0.46) / 0.2));
     let rad = Vector3::new(0., 0., -0.725);
-    let dreh = Transform3D::new(Basis::IDENTITY, rad) * Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, winkel * faellt), Vector3::ZERO) * Transform3D::new(Basis::IDENTITY, -rad);
+    let dreh =
+        Transform3D::new(Basis::IDENTITY, rad) * Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, winkel * faellt), Vector3::ZERO) * Transform3D::new(Basis::IDENTITY, -rad);
     dreh * Transform3D::new(Basis::IDENTITY, Vector3::new(0., -0.62 * faellt, -1.25 * raus))
 }
 type Arbeit = Box<dyn FnOnce() + Send>;
@@ -266,7 +270,15 @@ impl Hoefe {
         self.nimm(welt, &haeuser.stoffe, false);
         let stoffe = &haeuser.stoffe;
         for (id, h) in &mut self.alle {
-            let soll = welt.bau(*id).map_or(0., |b| if b.abriss { h.steht.min(welt.hof_stand(b).0) } else if b.hof_steht == regeln::bauen::ALLES { h.von as f32 } else { welt.hof_stand(b).0 });
+            let soll = welt.bau(*id).map_or(0., |b| {
+                if b.abriss {
+                    h.steht.min(welt.hof_stand(b).0)
+                } else if b.hof_steht == regeln::bauen::ALLES {
+                    h.von as f32
+                } else {
+                    welt.hof_stand(b).0
+                }
+            });
             if soll != h.steht {
                 h.steht += (soll - h.steht).clamp(-1.2 * dt, 0.8 * dt);
                 for m in &mut h.netze {
@@ -410,9 +422,7 @@ impl Hoefe {
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
             let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
-            if schon == Some((neu, abdruck))
-                || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer
-            {
+            if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer {
                 continue;
             }
             let von = welt.hof_stand(b).1.max(1);
@@ -492,7 +502,11 @@ impl Hoefe {
                 let m = b.art.plan().mass;
                 // It lies beside the stage where the water is deepest, or drawn up on the bank.
                 let grund = |x: f32, z: f32| {
-                    [[0., -2.1], [0., -1.], [0., 0.], [0., 1.], [0., 2.1], [0.5, 0.], [-0.5, 0.]].map(|d| null * Vector3::new(x + d[0], 0., z + d[1])).map(|p| welt.land.y([p.x, p.z])).into_iter().fold(f32::MIN, f32::max)
+                    [[0., -2.1], [0., -1.], [0., 0.], [0., 1.], [0., 2.1], [0.5, 0.], [-0.5, 0.]]
+                        .map(|d| null * Vector3::new(x + d[0], 0., z + d[1]))
+                        .map(|p| welt.land.y([p.x, p.z]))
+                        .into_iter()
+                        .fold(f32::MIN, f32::max)
                 };
                 let plaetze = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
                 let (x, z) = plaetze.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();

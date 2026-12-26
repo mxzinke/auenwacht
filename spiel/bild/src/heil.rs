@@ -163,11 +163,15 @@ mod proben {
     fn die_herde_bleibt_auf_der_weide() {
         let mut weide = (vec!["Schaf"], 0);
         let ab = catch_unwind(AssertUnwindSafe(|| {
-            mit(&mut weide, |w| &mut w.0, |w, herde| {
-                w.1 += 1;
-                herde.push("Lamm");
-                panic!("der Wolf");
-            })
+            mit(
+                &mut weide,
+                |w| &mut w.0,
+                |w, herde| {
+                    w.1 += 1;
+                    herde.push("Lamm");
+                    panic!("der Wolf");
+                },
+            )
         }));
         assert!(ab.is_err(), "wer außen steht, erfährt davon");
         assert_eq!(weide, (vec!["Schaf", "Lamm"], 1));

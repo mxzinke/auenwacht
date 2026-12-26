@@ -117,13 +117,15 @@ fn unter_jedem_maurer_liegt_ein_brett() {
                 let Some(y) = b.kirche.as_ref().unwrap().boden(a, f) else { continue };
                 for (_, p, _) in regeln::kirche::leitern(a) {
                     // A top side under one of his feet, seen from above: between two boards there is a gap.
-                    let brett = [-0.15, 0., 0.15].into_iter().flat_map(|x| [-0.15, 0., 0.15].map(|z| [p[0] + x, p[1] + z])).any(|p| haus.nah.iter().flat_map(|n| n.index.chunks(3).map(move |d| (n, d))).any(|(n, d)| {
-                        let [a, b, c] = [0, 1, 2].map(|i| n.ort[d[i] as usize]);
-                        let q = |a: [f32; 3], b: [f32; 3]| (b[0] - a[0]) * (p[1] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]);
-                        let (u, v, w) = (q(a, b), q(b, c), q(c, a));
-                        let drin = u >= 0. && v >= 0. && w >= 0. || u <= 0. && v <= 0. && w <= 0.;
-                        drin && [a, b, c].iter().all(|e| (e[1] - y).abs() < 0.1) && n.folge[d[0] as usize] <= f + 0.05
-                    }));
+                    let brett = [-0.15, 0., 0.15].into_iter().flat_map(|x| [-0.15, 0., 0.15].map(|z| [p[0] + x, p[1] + z])).any(|p| {
+                        haus.nah.iter().flat_map(|n| n.index.chunks(3).map(move |d| (n, d))).any(|(n, d)| {
+                            let [a, b, c] = [0, 1, 2].map(|i| n.ort[d[i] as usize]);
+                            let q = |a: [f32; 3], b: [f32; 3]| (b[0] - a[0]) * (p[1] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]);
+                            let (u, v, w) = (q(a, b), q(b, c), q(c, a));
+                            let drin = u >= 0. && v >= 0. && w >= 0. || u <= 0. && v <= 0. && w <= 0.;
+                            drin && [a, b, c].iter().all(|e| (e[1] - y).abs() < 0.1) && n.folge[d[0] as usize] <= f + 0.05
+                        })
+                    });
                     if !brett {
                         fehlt.push((a, hoch, f, p, y));
                     }
@@ -278,7 +280,7 @@ fn die_letzte_glocke_macht_die_reichsstadt() {
     for x in Ware::ALLE {
         w.buch.raus[x as usize] += preis[x] as i64;
     }
-    w.zeit = (w.zeit / TAG as f64).floor() * TAG as f64 + 7. * 45. ;
+    w.zeit = (w.zeit / TAG as f64).floor() * TAG as f64 + 7. * 45.;
     tage(&mut w, 0.7);
     let b = w.bau(id).unwrap();
     assert!(b.fertig(), "{:.3} {:?}", b.fortschritt, w.lage(id));

@@ -19,13 +19,26 @@ fn main() {
         for m in w.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.fort) {
             faehrt += 1;
             // NAH=1: when is a team beside a field, to go and look.
-            if std::env::var_os("NAH").is_some() && m.fuhre == Fuhre::Ochse && m.tempo > 0. && let Some([_, z]) = m.zug && let Some(b) = w.bauten.iter().find(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(z, 2.)) {
+            if std::env::var_os("NAH").is_some()
+                && m.fuhre == Fuhre::Ochse
+                && m.tempo > 0.
+                && let Some([_, z]) = m.zug
+                && let Some(b) = w.bauten.iter().find(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(z, 2.))
+            {
                 println!("nach {:.0} s, {:.2} Uhr: {} am {} {} {z:.1?}", w.zeit - ab, w.stunde(), m.id, b.art.name(), b.id);
             }
             if let Some((was, o, tief)) = w.gespann_steckt(m) {
                 // WER=ID: the story of one of them.
                 if std::env::var("WER").is_ok_and(|x| x == m.id.to_string()) {
-                    println!("{:.1} s {was} {tief:.2} bei {o:.1?}: {:.1?} Blick {:.2} {:?} {:?} {:.1?}", w.zeit - ab, m.ort, m.blick, m.haltung, m.plan.iter().take(4).collect::<Vec<_>>(), m.zug);
+                    println!(
+                        "{:.1} s {was} {tief:.2} bei {o:.1?}: {:.1?} Blick {:.2} {:?} {:?} {:.1?}",
+                        w.zeit - ab,
+                        m.ort,
+                        m.blick,
+                        m.haltung,
+                        m.plan.iter().take(4).collect::<Vec<_>>(),
+                        m.zug
+                    );
                 }
                 let k = format!("{:?} in {was}", m.fuhre);
                 *zaehlt.entry(k.clone()).or_default() += 1;

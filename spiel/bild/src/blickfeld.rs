@@ -23,7 +23,14 @@ impl Blickfeld {
     pub fn neu(kamera: &Gd<Camera3D>, sonne: Vector3, bild: u32, dt: f32) -> Self {
         let takt = [0., 1. / 30., 1. / 20., 1. / 15.].map(|t| (t / dt.max(0.001)).round().clamp(1., 6.) as u32);
         let schatten = -sonne / sonne.y.max(0.12);
-        Self { ebenen: kamera.get_frustum().iter_shared().collect(), auge: kamera.get_global_position(), schatten: Vector3::new(schatten.x, 0., schatten.z), bild, takt, alle: false }
+        Self {
+            ebenen: kamera.get_frustum().iter_shared().collect(),
+            auge: kamera.get_global_position(),
+            schatten: Vector3::new(schatten.x, 0., schatten.z),
+            bild,
+            takt,
+            alle: false,
+        }
     }
     fn kugel(&self, p: Vector3, r: f32) -> bool {
         self.ebenen.iter().all(|e| e.distance_to(p) < r)

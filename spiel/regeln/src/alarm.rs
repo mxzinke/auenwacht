@@ -58,7 +58,14 @@ impl Welt {
             }
             for i in 0..self.leute.len() {
                 let m = &self.leute[i];
-                if self.banden[k].gerufen.contains(&m.id) || !self.ist_wache(m) || m.gegner.is_some() || m.fuhre != Fuhre::Hand || m.buendel || (0.001..1.).contains(&m.hoch) || traegt_leiche(m) {
+                if self.banden[k].gerufen.contains(&m.id)
+                    || !self.ist_wache(m)
+                    || m.gegner.is_some()
+                    || m.fuhre != Fuhre::Hand
+                    || m.buendel
+                    || (0.001..1.).contains(&m.hoch)
+                    || traegt_leiche(m)
+                {
                     continue;
                 }
                 if self.zufall.zahl() < 0.4 {
@@ -79,7 +86,13 @@ impl Welt {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
             let voll = m.traegt.is_some() || m.eimer;
-            if voll && m.fuhre == Fuhre::Hand && m.hoch <= 0. && self.ist_wache(m) && !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Ablegen, ..))) && self.bedroht(m.ort, SCHEU).is_some() {
+            if voll
+                && m.fuhre == Fuhre::Hand
+                && m.hoch <= 0.
+                && self.ist_wache(m)
+                && !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Ablegen, ..)))
+                && self.bedroht(m.ort, SCHEU).is_some()
+            {
                 self.abbrechen(i);
             }
         }
@@ -94,7 +107,12 @@ impl Welt {
         }
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.gegner.is_none() && m.posten.is_some_and(|p| da.iter().all(|f| abstand(*f, p) > 35.)) && self.ist_wache(m) && !self.alarmposten.contains(&m.id) && !(0.001..1.).contains(&m.hoch) {
+            if m.gegner.is_none()
+                && m.posten.is_some_and(|p| da.iter().all(|f| abstand(*f, p) > 35.))
+                && self.ist_wache(m)
+                && !self.alarmposten.contains(&m.id)
+                && !(0.001..1.).contains(&m.hoch)
+            {
                 (self.leute[i].posten, self.leute[i].marsch) = (None, false);
                 self.abbrechen(i);
             }
@@ -136,7 +154,13 @@ impl Welt {
     /// Behind the door until the street is quiet. A workshop that was left in peace works on.
     pub(crate) fn bleibt_drin(&self, m: &Mensch) -> bool {
         let gestoert = |a: u32| self.banden.iter().any(|b| b.gestoert.contains(&a));
-        let weit = if self.nachtalarm() { NACHTS } else if m.arbeit.is_none_or(gestoert) { 26. } else { 14. };
+        let weit = if self.nachtalarm() {
+            NACHTS
+        } else if m.arbeit.is_none_or(gestoert) {
+            26.
+        } else {
+            14.
+        };
         self.naechster_feind(m.ort).is_some_and(|f| f.2 < weit)
     }
     /// The horn in the dark: nobody without a spear has any business in the street now.
@@ -157,7 +181,17 @@ impl Welt {
         let nachtalarm = self.nachtalarm();
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.id == 0 || m.drin.is_some() || m.tot.is_some() || m.fort || m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) || self.ist_wache(m) || self.ist_held(m.id) || Welt::oben(m) || traegt_leiche(m) {
+            if m.id == 0
+                || m.drin.is_some()
+                || m.tot.is_some()
+                || m.fort
+                || m.gegner.is_some()
+                || matches!(m.rolle, Rolle::Raeuber(_))
+                || self.ist_wache(m)
+                || self.ist_held(m.id)
+                || Welt::oben(m)
+                || traegt_leiche(m)
+            {
                 continue;
             }
             if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) {
@@ -173,7 +207,15 @@ impl Welt {
             }
             let werk = self.am_werk(m);
             // With a bucket in hand and the roof on fire one is braver than usual.
-            let scheu = if m.wer == Wer::Kind { 1.5 * SCHEU } else if m.guss { 4. } else if werk.is_some() { AM_WERK } else { SCHEU };
+            let scheu = if m.wer == Wer::Kind {
+                1.5 * SCHEU
+            } else if m.guss {
+                4.
+            } else if werk.is_some() {
+                AM_WERK
+            } else {
+                SCHEU
+            };
             // At the horn everybody makes for home, one a moment after the other.
             let heim = !m.guss && werk.is_none() && d < NACHTS && nachtalarm && self.zufall.zahl() < 0.25;
             if d > scheu && !heim {
@@ -219,13 +261,21 @@ impl Welt {
         let feinde: Vec<Ort> = self.feinde().filter(|x| abstand(x.ort, m.ort) < 40.).map(|x| x.ort).collect();
         // The nearest door, home before others, and never past them.
         let muehe = |id: u32, t: Ort| {
-            let vorbei: f32 = feinde.iter().map(|&o| (7. - zum_weg(m.ort, t, o).min(abstand(m.ort, o) + 1.)).max(0.) * 5. + if abstand(t, o) < 8. { 40. } else { 0. }).fold(0., f32::max);
+            let vorbei: f32 =
+                feinde.iter().map(|&o| (7. - zum_weg(m.ort, t, o).min(abstand(m.ort, o) + 1.)).max(0.) * 5. + if abstand(t, o) < 8. { 40. } else { 0. }).fold(0., f32::max);
             // Whoever stands beside one of them already only has to get away from him.
-            abstand(t, m.ort) * if id == heim { 0.6 } else { 1. } + vorbei + if (t[0] - m.ort[0]) * (f[0] - m.ort[0]) + (t[1] - m.ort[1]) * (f[1] - m.ort[1]) > 0. { 12. } else { 0. }
+            abstand(t, m.ort) * if id == heim { 0.6 } else { 1. }
+                + vorbei
+                + if (t[0] - m.ort[0]) * (f[0] - m.ort[0]) + (t[1] - m.ort[1]) * (f[1] - m.ort[1]) > 0. { 12. } else { 0. }
         };
         // Thick walls and a door of oak: the little ones run for the church from further away.
         let kirche = if m.wer == Wer::Kind { 0.4 } else { 0.8 };
-        let tuer = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof) || b.nutzbar()).map(|b| (muehe(b.id, b.tuer()) * if b.kirche.is_some() { kirche } else { 1. }, b.id, b.tuer())).min_by(|a, b| a.0.total_cmp(&b.0));
+        let tuer = self
+            .bauten
+            .iter()
+            .filter(|b| b.fertig() && matches!(b.art, Wohnhaus | Burg | Lager | Taverne | Bauernhof) || b.nutzbar())
+            .map(|b| (muehe(b.id, b.tuer()) * if b.kirche.is_some() { kirche } else { 1. }, b.id, b.tuer()))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, id, tuer)) = tuer else { return };
         let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
         let (ruft, wagen) = (m.id % 4 == 0 && m.traegt.is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);

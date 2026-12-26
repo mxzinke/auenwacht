@@ -32,8 +32,30 @@ fn rang(w: &Was) -> Rang {
         // Whoever has read "3 robbers!" wants to know at once that they have gone.
         Was::Umgekehrt(..) => Rang::Gefahr,
         Was::Fehde(_, regeln::fehde::Kunde::Lager(_) | regeln::fehde::Kunde::Sturm | regeln::fehde::Kunde::Besiegt) => Rang::Gefahr,
-        Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Standgeld(_) => Rang::Kram,
+        Was::Raeuber(_)
+        | Was::Leiter(_)
+        | Was::Schleicher
+        | Was::Feuerschein(_)
+        | Was::Verwundet(_)
+        | Was::Truhe(_)
+        | Was::Brand(_)
+        | Was::Verloren(..)
+        | Was::Bruch(_)
+        | Was::Diebstahl(..)
+        | Was::Tot(..)
+        | Was::Abschied(_) => Rang::Gefahr,
+        Was::Fertig(_)
+        | Was::Verkauf(..)
+        | Was::Beute(_)
+        | Was::Geliefert(..)
+        | Was::Ernte(..)
+        | Was::Verdorben(..)
+        | Was::Gesund(_)
+        | Was::Heil(_)
+        | Was::Bleibt(_)
+        | Was::Umzug(_)
+        | Was::Gehalten(_)
+        | Was::Standgeld(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -60,7 +82,11 @@ fn dazu(alt: &mut Was, neu: &Was) -> bool {
 fn reiht(alt: &Was, neu: &Was) -> bool {
     match (alt, neu) {
         (Was::Mangel(a, _), Was::Mangel(b, _)) => a == b,
-        _ => alt != neu && std::mem::discriminant(alt) == std::mem::discriminant(neu) && matches!(neu, Was::Krank(_) | Was::Koffer(_) | Was::Wegzug(_) | Was::Zuzug(..) | Was::Tot(..)),
+        _ => {
+            alt != neu
+                && std::mem::discriminant(alt) == std::mem::discriminant(neu)
+                && matches!(neu, Was::Krank(_) | Was::Koffer(_) | Was::Wegzug(_) | Was::Zuzug(..) | Was::Tot(..))
+        }
     }
 }
 struct Zettelchen {
@@ -103,7 +129,18 @@ const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32:
 impl Aushang {
     pub fn neu(wurzel: &mut Gd<Control>) -> Self {
         let ecke = |wurzel: &mut Gd<Control>, k: usize| Ecke::neu(wurzel, LayoutPreset::BOTTOM_RIGHT, -12., -UNTEN - k as f32 * HOCH);
-        Self { plaetze: std::array::from_fn(|k| ecke(wurzel, k)), liste: ecke(wurzel, 0), offen: vec![], gelesen: 0, geklickt: Rc::default(), haengt: [(0, Rect2::new(Vector2::ZERO, Vector2::ZERO)); PLAETZE], naechster: 0, nachlese: None, leute: false, geblaettert: false }
+        Self {
+            plaetze: std::array::from_fn(|k| ecke(wurzel, k)),
+            liste: ecke(wurzel, 0),
+            offen: vec![],
+            gelesen: 0,
+            geklickt: Rc::default(),
+            haengt: [(0, Rect2::new(Vector2::ZERO, Vector2::ZERO)); PLAETZE],
+            naechster: 0,
+            nachlese: None,
+            leute: false,
+            geblaettert: false,
+        }
     }
     pub fn vergiss(&mut self, welt: &Welt) {
         self.gelesen = welt.gemeldet;
@@ -203,7 +240,11 @@ impl Aushang {
             let mut m = letzte(&|w| art(k, w))?;
             match &mut m.was {
                 // As many as are still on their feet: the same number as on the bar over the fight.
-                Was::Raeuber(n) => *n = welt.leute.iter().filter(|x| x.tot.is_none() && matches!(x.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|y| y.id == b && y.stuermt()))).count().max(1) as u16,
+                Was::Raeuber(n) => {
+                    *n =
+                        welt.leute.iter().filter(|x| x.tot.is_none() && matches!(x.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|y| y.id == b && y.stuermt()))).count().max(1)
+                            as u16
+                }
                 // Two fires in the wood are one slip, with all that lies there.
                 Was::Geraubt(n, t) => (*n, *t) = feuer(welt).fold((0, 0), |s, b| (s.0 + b.hort.summe(), s.1 + b.truhe.max(0))),
                 _ => {}
@@ -218,7 +259,9 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_)) && texte::meldung(m, welt.ortsname()).is_some() {
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
+                && texte::meldung(m, welt.ortsname()).is_some()
+            {
                 self.nimm(m, nah);
             }
         }
@@ -237,7 +280,14 @@ impl Aushang {
         for (wer, m) in &fragen {
             match self.offen.iter_mut().find(|z| z.frage == Some(*wer)) {
                 Some(z) => z.was = vec![(m.clone(), 1)],
-                None => self.offen.push(Zettelchen { rang: if WACH.contains(wer) { Rang::Jetzt } else { Rang::Frage }, frage: Some(*wer), was: vec![(m.clone(), 1)], rest: f32::MAX, nr: 0, platz: None }),
+                None => self.offen.push(Zettelchen {
+                    rang: if WACH.contains(wer) { Rang::Jetzt } else { Rang::Frage },
+                    frage: Some(*wer),
+                    was: vec![(m.clone(), 1)],
+                    rest: f32::MAX,
+                    nr: 0,
+                    platz: None,
+                }),
             }
         }
         // Nobody warns of those who are gone.
@@ -316,7 +366,9 @@ impl Aushang {
             z.rest = r.dauer();
             z.was.push((m.clone(), 1));
             return;
-        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && (z.was[0].0.was == m.was || matches!((&z.was[0].0.was, &m.was), (Was::Verwundet(_), Was::Verwundet(_))))) {
+        } else if let Some(z) =
+            self.offen.iter_mut().find(|z| z.frage.is_none() && (z.was[0].0.was == m.was || matches!((&z.was[0].0.was, &m.was), (Was::Verwundet(_), Was::Verwundet(_)))))
+        {
             dazu(&mut z.was[0].0.was, &m.was);
             z.rest = r.dauer();
             return;
@@ -450,7 +502,30 @@ fn von_leuten(w: &Was) -> bool {
     use Was::*;
     matches!(
         w,
-        Vorfall(..) | Ausgang(..) | Szene(..) | Zuzug(..) | Umzug(_) | Wegzug(_) | Koffer(_) | Bleibt(_) | Brueder | Muhme(..) | Aufgenommen(..) | Auszug(_) | Krank(_) | Gesund(_) | Tot(..) | Abschied(_) | Muede(_) | Wiege(_) | Geboren(..) | Laeuft(_) | Erwachsen(..) | Zeche(..) | Gaense | Woelfe
+        Vorfall(..)
+            | Ausgang(..)
+            | Szene(..)
+            | Zuzug(..)
+            | Umzug(_)
+            | Wegzug(_)
+            | Koffer(_)
+            | Bleibt(_)
+            | Brueder
+            | Muhme(..)
+            | Aufgenommen(..)
+            | Auszug(_)
+            | Krank(_)
+            | Gesund(_)
+            | Tot(..)
+            | Abschied(_)
+            | Muede(_)
+            | Wiege(_)
+            | Geboren(..)
+            | Laeuft(_)
+            | Erwachsen(..)
+            | Zeche(..)
+            | Gaense
+            | Woelfe
     )
 }
 /// In the list the first sentence is enough; the rest stands under the mouse.
@@ -477,7 +552,13 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Raeuber(_) => {
             let b = welt.banden.iter().find(|b| b.stuermt() && b.herr.is_none());
             let ziel = welt.brennpunkt().unwrap_or(m.ort);
-            let vorn = b.and_then(|b| welt.leute.iter().filter(|x| x.tot.is_none() && x.rolle == Rolle::Raeuber(b.id)).map(|x| x.ort).min_by(|p, q| regeln::abstand(*p, ziel).total_cmp(&regeln::abstand(*q, ziel))));
+            let vorn = b.and_then(|b| {
+                welt.leute
+                    .iter()
+                    .filter(|x| x.tot.is_none() && x.rolle == Rolle::Raeuber(b.id))
+                    .map(|x| x.ort)
+                    .min_by(|p, q| regeln::abstand(*p, ziel).total_cmp(&regeln::abstand(*q, ziel)))
+            });
             vorn.map_or(da, Wunsch::Hin)
         }
         Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),

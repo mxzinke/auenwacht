@@ -342,7 +342,11 @@ impl Ton {
         let zu_hoeren = laut * (8. / weg.max(8.));
         let Some((s, von, dauer)) = self.schnitt(was) else { return };
         let frei = self.stimmen.iter().position(|k| k.rest <= 0.);
-        let Some(i) = frei.or_else(|| (0..self.stimmen.len()).min_by(|&a, &b| self.stimmen[a].zu_hoeren.total_cmp(&self.stimmen[b].zu_hoeren)).filter(|&i| self.stimmen[i].zu_hoeren < zu_hoeren)) else { return };
+        let Some(i) = frei.or_else(|| {
+            (0..self.stimmen.len()).min_by(|&a, &b| self.stimmen[a].zu_hoeren.total_cmp(&self.stimmen[b].zu_hoeren)).filter(|&i| self.stimmen[i].zu_hoeren < zu_hoeren)
+        }) else {
+            return;
+        };
         let raum = raum(was, umbaut(&self.kloetze, ort), self.schnee);
         let k = &mut self.stimmen[i];
         k.rest = dauer;
@@ -509,7 +513,9 @@ impl Ton {
                     "leaves" => 0.1 * wald * kurve(&[0., 0.3, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.9, 1., 1., 0.6, 0., 0., 0., 0.], welt.zeit),
                     "dawn" => 0.1 * frueh * leben,
                     "birds" => 0.08 * (1. - nacht) * (1. - frueh) * leben * (0.45 + 0.55 * wald) * (1. - 0.8 * wetter.regen),
-                    "crickets" => 0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * kurve(&[0., 0., 0., 0.35, 0.8, 1., 1., 1., 0.8, 0.35, 0., 0., 0., 0., 0., 0.], welt.zeit) * (1. - wetter.regen),
+                    "crickets" => {
+                        0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * kurve(&[0., 0., 0., 0.35, 0.8, 1., 1., 1., 0.8, 0.35, 0., 0., 0., 0., 0., 0.], welt.zeit) * (1. - wetter.regen)
+                    }
                     "rain" => 0.16 * wetter.regen.powf(0.8),
                     "lake" => (0.1 * wasser * (1. - 0.6 * hoch) * (1. - welt.eis.dick / 12.).clamp(0.06, 1.)).max(0.09 * bach),
                     _ => {

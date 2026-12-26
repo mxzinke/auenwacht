@@ -181,7 +181,15 @@ pub fn bruchholz(n: &mut Netz) {
     let braun = Color::from_rgb(0.30, 0.21, 0.135);
     let hell = Color::from_rgb(0.60, 0.42, 0.23);
     // Thick at the root, sunk a little into the leaves, slightly bent.
-    let zug = [(-1.62, 0.12, 0.02, 0.215), (-1.30, 0.125, 0.0, 0.188), (-0.7, 0.13, -0.035, 0.174), (-0.05, 0.125, -0.03, 0.163), (0.6, 0.11, 0.03, 0.142), (1.12, 0.10, 0.09, 0.122), (1.34, 0.105, 0.125, 0.112)];
+    let zug = [
+        (-1.62, 0.12, 0.02, 0.215),
+        (-1.30, 0.125, 0.0, 0.188),
+        (-0.7, 0.13, -0.035, 0.174),
+        (-0.05, 0.125, -0.03, 0.163),
+        (0.6, 0.11, 0.03, 0.142),
+        (1.12, 0.10, 0.09, 0.122),
+        (1.34, 0.105, 0.125, 0.112),
+    ];
     let weg: Vec<(Vector3, f32)> = zug.iter().map(|&(a, h, q, r)| (x * a + y * h + z * q, r)).collect();
     let e = 12;
     let mut rand = [vec![], vec![]];
@@ -192,7 +200,13 @@ pub fn bruchholz(n: &mut Netz) {
             let d = y * a.cos() + z * a.sin();
             // Bark is never a pipe: flat furrows run along the trunk.
             let beule = 1. + 0.055 * (a * 3. + 0.7).sin() + 0.045 * (a * 5. + i as f32 * 0.8).sin();
-            let zacke = if !ende { 0. } else if i == 0 { -0.05 * (a * 2.).sin() } else { 0.10 * (a * 4. + 1.).sin() + 0.06 * (a * 7.).cos() };
+            let zacke = if !ende {
+                0.
+            } else if i == 0 {
+                -0.05 * (a * 2.).sin()
+            } else {
+                0.10 * (a * 4. + 1.).sin() + 0.06 * (a * 7.).cos()
+            };
             let nass = smooth(0.05, 1.05, d.y + 0.5 * (i as f32 * 1.9 + a * 2.).sin());
             let k = 1. - 0.40 * smooth(0.1, -0.7, d.y);
             let c = Color::from_rgb((braun.r + (0.098 - braun.r) * nass) * k, (braun.g + (0.140 - braun.g) * nass) * k, (braun.b + (0.028 - braun.b) * nass) * k);
@@ -639,15 +653,31 @@ fn r_ast(b: f32, f: f32) -> f32 {
 /// A boulder: a ball with planes cut off. `fein` splits its faces, so that the edges are rounded.
 pub fn brocken(saat: u64, fein: usize, schnitte: usize) -> Netz {
     let t = (1. + 5f32.sqrt()) / 2.;
-    let mut orte: Vec<Vector3> = [
-        (-1., t, 0.), (1., t, 0.), (-1., -t, 0.), (1., -t, 0.), (0., -1., t), (0., 1., t),
-        (0., -1., -t), (0., 1., -t), (t, 0., -1.), (t, 0., 1.), (-t, 0., -1.), (-t, 0., 1.),
-    ]
-    .map(|(x, y, z)| Vector3::new(x, y, z).normalized())
-    .to_vec();
+    let mut orte: Vec<Vector3> =
+        [(-1., t, 0.), (1., t, 0.), (-1., -t, 0.), (1., -t, 0.), (0., -1., t), (0., 1., t), (0., -1., -t), (0., 1., -t), (t, 0., -1.), (t, 0., 1.), (-t, 0., -1.), (-t, 0., 1.)]
+            .map(|(x, y, z)| Vector3::new(x, y, z).normalized())
+            .to_vec();
     let mut ecken: Vec<[usize; 3]> = vec![
-        [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-        [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+        [0, 11, 5],
+        [0, 5, 1],
+        [0, 1, 7],
+        [0, 7, 10],
+        [0, 10, 11],
+        [1, 5, 9],
+        [5, 11, 4],
+        [11, 10, 2],
+        [10, 7, 6],
+        [7, 1, 8],
+        [3, 9, 4],
+        [3, 4, 2],
+        [3, 2, 6],
+        [3, 6, 8],
+        [3, 8, 9],
+        [4, 9, 5],
+        [2, 4, 11],
+        [6, 2, 10],
+        [8, 6, 7],
+        [9, 8, 1],
     ];
     for _ in 0..fein {
         let mut mitten = std::collections::BTreeMap::new();

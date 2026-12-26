@@ -43,7 +43,11 @@ impl Welt {
         }
         self.kampfart = if self.kampfart == art { Kampfart::Frei } else { art };
         for i in 0..self.leute.len() {
-            if self.ist_wache(&self.leute[i]) && self.leute[i].gegner.is_none() && !schnauft(&self.leute[i]) && !matches!(self.leute[i].plan.front(), Some(Tun::Tu(Haltung::Schuss, ..))) {
+            if self.ist_wache(&self.leute[i])
+                && self.leute[i].gegner.is_none()
+                && !schnauft(&self.leute[i])
+                && !matches!(self.leute[i].plan.front(), Some(Tun::Tu(Haltung::Schuss, ..)))
+            {
                 self.neu_planen(i);
             }
         }
@@ -72,12 +76,19 @@ impl Welt {
         }
         let (id, ort, gegner) = (m.id, m.ort, m.gegner);
         let f = gegner.and_then(|g| self.wer(g)).map(|f| f.ort);
-        if gegner.is_some() && !self.leute.iter().any(|x| x.id != id && x.gegner.is_none() && x.loest <= 0. && x.hoch <= 0. && x.drin.is_none() && x.leben >= BLUTET && abstand(x.ort, ort) < SPRUNG && self.ist_wache(x)) {
+        if gegner.is_some()
+            && !self.leute.iter().any(|x| {
+                x.id != id && x.gegner.is_none() && x.loest <= 0. && x.hoch <= 0. && x.drin.is_none() && x.leben >= BLUTET && abstand(x.ort, ort) < SPRUNG && self.ist_wache(x)
+            })
+        {
             return false;
         }
         let von = f.or_else(|| self.naechster_feind(ort).map(|f| f.1)).unwrap_or(ort);
         let w = (ort[0] - von[0]).atan2(ort[1] - von[1]);
-        let platz = (0..18).map(|k| (w + ((k % 9 + 1) / 2) as f32 * if k % 2 == 0 { 0.35 } else { -0.35 }, 8. - 3. * (k / 9) as f32)).map(|(w, r)| [ort[0] + r * w.sin(), ort[1] + r * w.cos()]).find(|&q| self.karte.frei(q) && self.frei_fuer(id, q) && self.schlagbahn(ort, q));
+        let platz = (0..18)
+            .map(|k| (w + ((k % 9 + 1) / 2) as f32 * if k % 2 == 0 { 0.35 } else { -0.35 }, 8. - 3. * (k / 9) as f32))
+            .map(|(w, r)| [ort[0] + r * w.sin(), ort[1] + r * w.cos()])
+            .find(|&q| self.karte.frei(q) && self.frei_fuer(id, q) && self.schlagbahn(ort, q));
         if let Some(z) = gegner.and_then(|g| self.leute.iter_mut().find(|x| x.id == g)) {
             (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
             z.plan.clear();
@@ -88,7 +99,13 @@ impl Welt {
         (m.gegner, m.haltung, m.schlag, m.loest) = (None, Haltung::Stehen, 0., 40.);
         let still = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         m.plan.extend(platz.map(Tun::Renn));
-        m.plan.extend([Tun::Schau(von), still(Haltung::Stehen, 5.), still(Haltung::Trinken, 4.), still(Haltung::Stehen, 4.), Tun::Tu(Haltung::Strecken, 2.4, Wirkung::Verschnaufen)]);
+        m.plan.extend([
+            Tun::Schau(von),
+            still(Haltung::Stehen, 5.),
+            still(Haltung::Trinken, 4.),
+            still(Haltung::Stehen, 4.),
+            Tun::Tu(Haltung::Strecken, 2.4, Wirkung::Verschnaufen),
+        ]);
         self.leute[i] = m;
         true
     }
@@ -106,7 +123,11 @@ impl Welt {
             _ if m.rolle != Rolle::Dorf => 1.,
             Kampfart::Frei => 1.,
             // A shield counts for as much as the one beside it.
-            Kampfart::Halten if self.leute.iter().any(|x| x.id != m.id && x.id != 0 && x.rolle == Rolle::Dorf && x.drin.is_none() && abstand(x.ort, m.ort) < 5. && self.ist_wache(x)) => 0.5,
+            Kampfart::Halten
+                if self.leute.iter().any(|x| x.id != m.id && x.id != 0 && x.rolle == Rolle::Dorf && x.drin.is_none() && abstand(x.ort, m.ort) < 5. && self.ist_wache(x)) =>
+            {
+                0.5
+            }
             Kampfart::Halten => 0.8,
             Kampfart::Drauf => 1.25,
         }
@@ -160,10 +181,13 @@ impl Welt {
                 continue;
             }
             // Not with the trunk halfway to the gate.
-            if let Some(t) = b.tor.and_then(|t| self.bau(t)) && b.geraet[0].is_none_or(|g| abstand(g.0, t.ort) > 5.) {
+            if let Some(t) = b.tor.and_then(|t| self.bau(t))
+                && b.geraet[0].is_none_or(|g| abstand(g.0, t.ort) > 5.)
+            {
                 continue;
             }
-            let vorn = self.leute.iter().filter(|m| m.rolle == rolle && m.tot.is_none()).map(|m| m.ort).fold([0.; 2], |s, o| [s[0] + o[0] / lebt as f32, s[1] + o[1] / lebt as f32]);
+            let vorn =
+                self.leute.iter().filter(|m| m.rolle == rolle && m.tot.is_none()).map(|m| m.ort).fold([0.; 2], |s, o| [s[0] + o[0] / lebt as f32, s[1] + o[1] / lebt as f32]);
             let mitte = b.tor.and_then(|t| self.bau(t)).map_or(vorn, |t| t.ort);
             let d = abstand(b.start, mitte).max(1.);
             let r = ABSTAND.min(d);

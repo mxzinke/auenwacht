@@ -5,10 +5,10 @@ use crate::{
     stoff,
     strasse::{Strassen, frisch},
 };
-use std::{sync::Arc, sync::mpsc, time::Instant};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
 use regeln::{Art, Land, N, Ware, Welt, land::rauschen, tal::Talart};
+use std::{sync::Arc, sync::mpsc, time::Instant};
 
 /// So much more worn than at the last painting, and a way is painted again.
 const SPRUNG: f32 = 0.03;
@@ -854,9 +854,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
         let seite = achse.cross(Vector3::UP);
         let mut n = Netz::default();
         let (mut wasser, mut nass, mut tiefen) = (Netz::default(), false, [[0f32; 33]; 2]);
-        for (j, d) in
-            [0., 1., 2., 4., 6., 8., 11., 14., 17., 20., 24., 29., 35., 42., 51., 62., 76., 94., 116., 149., 190., 245., 315.].into_iter().enumerate()
-        {
+        for (j, d) in [0., 1., 2., 4., 6., 8., 11., 14., 17., 20., 24., 29., 35., 42., 51., 62., 76., 94., 116., 149., 190., 245., 315.].into_iter().enumerate() {
             for i in 0..=32 {
                 let p = (achse + seite * ((k * 32 + i) as f32 / 128.)) * (128. + d);
                 let h = |u: f32, v: f32| draussen(land, p.x + u, p.z + v);
@@ -900,10 +898,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
 }
 
 fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {
-    welt.bauten
-        .iter()
-        .filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen))
-        .map(|b| (b.id, b.art, b.ort, b.dreh))
+    welt.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen)).map(|b| (b.id, b.art, b.ort, b.dreh))
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.
@@ -949,9 +944,7 @@ fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
             let z = ort[1] - s * a + c * quer;
             let tor = if !mauer && seite == 0 { (a.abs() - 1.6).clamp(0., 1.) } else { 1. };
             let k = (0.24 + rauschen(x * 0.42, z * 0.42, 435)) * tor * if mauer { 1.2 } else { 0.86 * (0.35 + (lang - a.abs()) * 0.8).min(1.) };
-            for (j, (u, h, neigung)) in
-                [(-0.75, -0.1, -0.3), (-0.26, 0.18, -0.53), (0.08, 0.30, 0.04), (0.45, 0.16, 0.49), (1.15, -0.11, 0.19)].into_iter().enumerate()
-            {
+            for (j, (u, h, neigung)) in [(-0.75, -0.1, -0.3), (-0.26, 0.18, -0.53), (0.08, 0.30, 0.04), (0.45, 0.16, 0.49), (1.15, -0.11, 0.19)].into_iter().enumerate() {
                 let v = u * k;
                 let p = [x + s * v, z + c * v];
                 let pos = Vector3::new(p[0], land.y(p) - 0.02, p[1]);

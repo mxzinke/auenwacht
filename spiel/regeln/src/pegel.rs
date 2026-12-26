@@ -44,7 +44,13 @@ impl Pegel {
             // It turns up late and goes late, so that it does not flicker between two numbers.
             let genug = SPUERBAR.max(0.05 * self.jetzt(i));
             let alt = self.pfeile[i] as f32;
-            self.pfeile[i] = if n * alt > genug * 0.5 { alt } else if n.abs() >= genug { n.signum() } else { 0. } as i8;
+            self.pfeile[i] = if n * alt > genug * 0.5 {
+                alt
+            } else if n.abs() >= genug {
+                n.signum()
+            } else {
+                0.
+            } as i8;
         }
     }
     fn jetzt(&self, i: usize) -> f32 {

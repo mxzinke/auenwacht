@@ -57,7 +57,15 @@ impl Art {
     /// What the carpenters put beside the walls of a house, in its own frame: from where to where across, and along. The test `werkplaetze` holds it against the drawing.
     pub fn beiwerk(self) -> &'static [[f32; 4]] {
         match self {
-            Art::Marktplatz => &[[-8.75, -6.75, 5., 7.], [7.95, 9.3, -5.2, -2.6], [-1.75, 1., -9.2, -8.3], [-1., 1.75, 8.3, 9.3], [-9., -7.75, -4.75, -3.5], [6.25, 7., 5.75, 6.5], [7.5, 9., 5.75, 6.5]],
+            Art::Marktplatz => &[
+                [-8.75, -6.75, 5., 7.],
+                [7.95, 9.3, -5.2, -2.6],
+                [-1.75, 1., -9.2, -8.3],
+                [-1., 1.75, 8.3, 9.3],
+                [-9., -7.75, -4.75, -3.5],
+                [6.25, 7., 5.75, 6.5],
+                [7.5, 9., 5.75, 6.5],
+            ],
             Art::Braukeller => &[[1.6, 2.7, 3.8, 4.45]],
             Art::Schmiede => &[[-2.5, -1.5, 3.8, 4.45]],
             Art::Backstube => &[[-2.7, -1., 3.8, 4.45], [-2.7, -0.25, 2.4, 3.6], [1.1, 2.5, 2., 3.]],
@@ -161,7 +169,8 @@ impl Land {
     fn waechst(&self, p: Ort) -> bool {
         let wurf = (p[0] * 0.736 + p[1] * 0.367).rem_euclid(1.);
         let grund = |d: Ort| Land::feld([p[0] + d[0], p[1] + d[1]]);
-        grund([0., 0.]).is_some_and(|f| self.pfad[f] < 0.10 + wurf * 0.16) && [[-0.9, 0.], [0.9, 0.], [0., -0.9], [0., 0.9]].into_iter().filter_map(grund).all(|f| self.belag[f] == 0)
+        grund([0., 0.]).is_some_and(|f| self.pfad[f] < 0.10 + wurf * 0.16)
+            && [[-0.9, 0.], [0.9, 0.], [0., -0.9], [0., 0.9]].into_iter().filter_map(grund).all(|f| self.belag[f] == 0)
     }
     /// The bushes that stand right now.
     pub fn gebuesch(&self) -> impl Iterator<Item = &Busch> {
@@ -261,7 +270,13 @@ impl Land {
                     let quer = [-n[1], n[0]];
                     let hin = (von[0] - k.ort[0]) * quer[0] + (von[1] - k.ort[1]) * quer[1];
                     let ziel = (z[0] - von[0]) * quer[0] + (z[1] - von[1]) * quer[1];
-                    let s = if *seite != 0. { *seite } else if ziel.abs() > 0.6 { ziel } else { hin + 0.01 };
+                    let s = if *seite != 0. {
+                        *seite
+                    } else if ziel.abs() > 0.6 {
+                        ziel
+                    } else {
+                        hin + 0.01
+                    };
                     *seite = 1f32.copysign(s);
                     p = [0, 1].map(|i| von[i] + quer[i] * weg.copysign(s) + n[i] * (LEIB - k.abstand(von).1).clamp(0., weg));
                     // Wedged between two of them.
@@ -289,7 +304,9 @@ impl Welt {
         // Mostly only a stall has moved. Trees are known by their number, and a rotten stump moves all after it.
         let baeume = self.land.baeume.iter().fold(self.adern.len() as u64, |s, b| (s ^ b.ort[0].to_bits() as u64 ^ (b.ort[1].to_bits() as u64) << 32).wrapping_mul(0x100000001b3));
         let misch = |s: u64, x: u64| (s ^ x).wrapping_mul(0x100000001b3);
-        let grund = |s: u64, b: &crate::Bau| [b.id as u64, b.art as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64, b.saat].into_iter().fold(s, misch);
+        let grund = |s: u64, b: &crate::Bau| {
+            [b.id as u64, b.art as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64, b.saat].into_iter().fold(s, misch)
+        };
         let natur = self.bauten.iter().fold(misch(baeume, self.land.buesche.len() as u64), grund);
         let stand = self.bauten.iter().fold(natur, |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt > 0.07) as u64));
         if self.land.dickicht.stand == stand && !self.land.dickicht.anfang.is_empty() {
@@ -328,7 +345,8 @@ impl Welt {
             let kachel = |o: Ort| o.map(|v| ((v + 128.) / 16.).clamp(0., 15.) as usize);
             let steht = |b: &Busch| {
                 let [x, z] = kachel(b.0);
-                nahbei[z * 16 + x].iter().map(|&i| &hoefe[i]).all(|(h, weit)| (h.0[0] - b.0[0]).powi(2) + (h.0[1] - b.0[1]).powi(2) > *weit || abstand_kasten(b.0, h).1 > 1.5) && self.adern.iter().all(|a| abstand(a.ort, b.0) > 3.5)
+                nahbei[z * 16 + x].iter().map(|&i| &hoefe[i]).all(|(h, weit)| (h.0[0] - b.0[0]).powi(2) + (h.0[1] - b.0[1]).powi(2) > *weit || abstand_kasten(b.0, h).1 > 1.5)
+                    && self.adern.iter().all(|a| abstand(a.ort, b.0) > 3.5)
             };
             self.land.buesche.iter().copied().filter(steht).collect()
         };
@@ -345,7 +363,9 @@ impl Welt {
             if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 {
                 alle.push(kasten(b.ort, b.dreh, b.mass(), Was::Haus));
             }
-            for s in self.hof(b).into_iter().filter(|s| matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun | Zeug::Holzstoss | Zeug::Huehnerstall | Zeug::Hundehuette | Zeug::Fass | Zeug::Kiste | Zeug::Heuhaufen)) {
+            for s in self.hof(b).into_iter().filter(|s| {
+                matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun | Zeug::Holzstoss | Zeug::Huehnerstall | Zeug::Hundehuette | Zeug::Fass | Zeug::Kiste | Zeug::Heuhaufen)
+            }) {
                 alle.push(kasten(s.ort, s.dreh, s.was.mass(), Was::Hof));
             }
         }
@@ -419,7 +439,13 @@ impl Welt {
 #[test]
 fn gemerktes_dickicht_ist_wie_neu() {
     let mut w = Welt::neu(2);
-    let platz = |w: &Welt| (0..900).map(|i| (14. + (i as f32).sqrt() * 1.5, i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]).find(|&o| w.bauten.iter().all(|b| abstand(b.ort, o) > 14.) && (-3..=3).all(|k| (-3..=3).all(|q| w.karte_frei([o[0] + k as f32, o[1] + q as f32])))).unwrap();
+    let platz = |w: &Welt| {
+        (0..900)
+            .map(|i| (14. + (i as f32).sqrt() * 1.5, i as f32 * 2.399))
+            .map(|(r, v)| [r * v.sin(), r * v.cos()])
+            .find(|&o| w.bauten.iter().all(|b| abstand(b.ort, o) > 14.) && (-3..=3).all(|k| (-3..=3).all(|q| w.karte_frei([o[0] + k as f32, o[1] + q as f32]))))
+            .unwrap()
+    };
     for (i, art) in [Art::Lager, Art::Wohnhaus, Art::Forsthuette, Art::Wohnhaus].into_iter().enumerate() {
         let id = w.stelle_hin(art, platz(&w), 0.);
         for stand in [0., 0.5, 1.] {

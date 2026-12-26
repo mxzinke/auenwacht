@@ -214,7 +214,10 @@ fn form(dinge: &[Ding]) -> Option<Gd<ArrayMesh>> {
     for &(name, [x, y, z], w, gross) in dinge {
         let Some(m) = geraet(if name == "schaufel" { "spaten" } else { name }) else { continue };
         let [dreh, vor, quer] = w.map(f32::to_radians);
-        let b = Basis::from_axis_angle(Vector3::UP, dreh) * Basis::from_axis_angle(Vector3::RIGHT, vor) * Basis::from_axis_angle(Vector3::BACK, quer) * Basis::from_scale(Vector3::ONE * gross);
+        let b = Basis::from_axis_angle(Vector3::UP, dreh)
+            * Basis::from_axis_angle(Vector3::RIGHT, vor)
+            * Basis::from_axis_angle(Vector3::BACK, quer)
+            * Basis::from_scale(Vector3::ONE * gross);
         for s in 0..m.get_surface_count() {
             let Some(d) = m.surface_get_material(s).and_then(|d| d.try_cast::<ShaderMaterial>().ok()) else { continue };
             // By what it really is, not by the box round it: a leaning fork would hang in the air.

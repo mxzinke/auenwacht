@@ -159,7 +159,13 @@ impl Werk {
             self.im_lager(&mut o);
             let mut k = self.zeile(4);
             k.add_child(&self.zahl(&format!("+{n}"), 21, false, "So viel passt auf den Wagen"));
-            let mut ja = self.knopf(bild("knopf", "ja"), 34., false, &format!("{n} {} für {preis} Taler. Jede weitere Fuhre in dieser Jahreszeit wird teurer.", w.name()), Wunsch::Tu(Befehl::Fuhre(w)));
+            let mut ja = self.knopf(
+                bild("knopf", "ja"),
+                34.,
+                false,
+                &format!("{n} {} für {preis} Taler. Jede weitere Fuhre in dieser Jahreszeit wird teurer.", w.name()),
+                Wunsch::Tu(Befehl::Fuhre(w)),
+            );
             ja.set_disabled(preis > welt.taler);
             k.add_child(&ja);
             kacheln.add_child(&self.handelskachel(5, &o, &mut k, preis <= welt.taler));
@@ -193,7 +199,12 @@ impl Stand {
     fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
         self.kopf.richte(&[(0, stempel(|h| (welt.tag(), tage, welt.bestellsumme(g), welt.bestellsumme(g) > welt.taler).hash(h)))], noch, |_| w.gastkopf(welt, g, tage).upcast());
         let mut soll = vec![];
-        soll.extend(g.bringt().iter().filter(|x| gefragt(welt, x.0) && welt.bestellt_bei(g, x.0)).map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x), vorschlag(x), welt.taler).hash(h)))));
+        soll.extend(
+            g.bringt()
+                .iter()
+                .filter(|x| gefragt(welt, x.0) && welt.bestellt_bei(g, x.0))
+                .map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x), vorschlag(x), welt.taler).hash(h)))),
+        );
         self.kauf.richte(&soll, noch, |x| w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast());
         self.leihe.ort.set_visible(false);
         // What he likes to buy, and how much of it stays here: settled the evening before.
@@ -385,7 +396,21 @@ impl Bogen {
                     .filter(|&&x| gefragt(welt, x))
                     .map(|&x| {
                         let kommt = welt.bringt_wann(x).map(|(tag, gast)| (tag, gast.name(), welt.am_stand(x).map(|h| h.wagen[x])));
-                        (x as u64, stempel(|h| (welt.gezaehlt(x), welt.ziel(x), (welt.richtung(Fach::Ware(x)), welt.reicht_tage(Fach::Ware(x))), kommt, welt.bestellt[x as usize], welt.kerben[x as usize], welt.tag()).hash(h)))
+                        (
+                            x as u64,
+                            stempel(|h| {
+                                (
+                                    welt.gezaehlt(x),
+                                    welt.ziel(x),
+                                    (welt.richtung(Fach::Ware(x)), welt.reicht_tage(Fach::Ware(x))),
+                                    kommt,
+                                    welt.bestellt[x as usize],
+                                    welt.kerben[x as usize],
+                                    welt.tag(),
+                                )
+                                    .hash(h)
+                            }),
+                        )
                     })
                     .collect();
                 waren.richte(&soll, noch, |x| w.warenplatz(welt, Ware::ALLE[x as usize]).upcast());

@@ -179,7 +179,12 @@ impl Werk {
     pub(super) fn haendefrei(&self, welt: &Welt) -> Gd<HBoxContainer> {
         let [traegt, baut, daheim, rest] = freie(welt);
         let mut z = self.zeile(6);
-        for (o, n, zahl, was) in [("knopf", "karre", traegt, "Tragen gerade etwas"), ("knopf", "bauen", baut, "Bauen gerade"), ("grund", "dach", daheim, "Haus und Hof: fegen, Wasser holen, weben, Hühner füttern"), ("lage", "feierabend", rest, "Schwatzen, bis jemand ruft")] {
+        for (o, n, zahl, was) in [
+            ("knopf", "karre", traegt, "Tragen gerade etwas"),
+            ("knopf", "bauen", baut, "Bauen gerade"),
+            ("grund", "dach", daheim, "Haus und Hof: fegen, Wasser holen, weben, Hühner füttern"),
+            ("lage", "feierabend", rest, "Schwatzen, bis jemand ruft"),
+        ] {
             z.add_child(&self.bild(bild(o, n), 30., was));
             z.add_child(&self.zahl(&zahl.to_string(), 18, false, was));
             z.add_child(&self.spalt(6.));
@@ -193,7 +198,13 @@ impl Werk {
     pub(super) fn geschirr(&self, welt: &Welt, b: &Bau) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
         let mal = welt.bremst(b);
-        let was = if mal > 1. { "Stumpf. Jeder Handgriff dauert so viel länger." } else if welt.stumpf(b) { "Stumpf wie ein Löffel. Noch kennt es hier keiner besser." } else { "So viel hält das Werkzeug hier noch aus" };
+        let was = if mal > 1. {
+            "Stumpf. Jeder Handgriff dauert so viel länger."
+        } else if welt.stumpf(b) {
+            "Stumpf wie ein Löffel. Noch kennt es hier keiner besser."
+        } else {
+            "So viel hält das Werkzeug hier noch aus"
+        };
         let w = self.bild(ware(Ware::Werkzeug), 32., was);
         z.add_child(&w);
         if mal > 1. {
@@ -271,7 +282,17 @@ impl Werk {
             let ganz = heute.max(3.);
             let b = self.latte(heute / ganz, dann / ganz, 36., 10., TRAEGE, "");
             stumm(&b.clone().upcast());
-            (b, Zusatz { gut: Some((dann as i32) < jetzt), ..Zusatz::neu("knopf", "markt", if dann < 1. { format!("Heute −{jetzt}, nächstes Mal normal") } else { format!("Heute −{jetzt}, nächstes Mal −{}", dann as i32) }) })
+            (
+                b,
+                Zusatz {
+                    gut: Some((dann as i32) < jetzt),
+                    ..Zusatz::neu(
+                        "knopf",
+                        "markt",
+                        if dann < 1. { format!("Heute −{jetzt}, nächstes Mal normal") } else { format!("Heute −{jetzt}, nächstes Mal −{}", dann as i32) },
+                    )
+                },
+            )
         })
     }
 }
@@ -282,8 +303,19 @@ pub(super) fn freie(welt: &Welt) -> [usize; 4] {
     for m in freie_leute(welt) {
         let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Bauen(_) | W::Decken(_) | W::Abtragen(_))));
         let traegt = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Nimm(..) | W::Gib(..) | W::Verkauf(..))));
-        let daheim = m.eimer || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_)) | Tun::Tu(H::Fegen | H::Schoepfen | H::Weben | H::Naehen | H::Schustern, ..)));
-        n[if baut { 1 } else if traegt { 0 } else if daheim { 2 } else { 3 }] += 1;
+        let daheim = m.eimer
+            || m.plan.iter().any(|t| {
+                matches!(t, Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_)) | Tun::Tu(H::Fegen | H::Schoepfen | H::Weben | H::Naehen | H::Schustern, ..))
+            });
+        n[if baut {
+            1
+        } else if traegt {
+            0
+        } else if daheim {
+            2
+        } else {
+            3
+        }] += 1;
     }
     n
 }

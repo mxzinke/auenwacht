@@ -14,5 +14,7 @@ jobs:
         working-directory: spiel
     steps:
       - uses: actions/checkout@v5
+      - run: cargo fmt --all --check && (cd zimmerei && cargo fmt --all --check) && (cd landschaft && cargo fmt --all --check)
       - run: cargo test --release -p regeln
       - run: cargo check -p bild
+      - run: cargo test --release --manifest-path zimmerei/Cargo.toml

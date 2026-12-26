@@ -107,12 +107,25 @@ impl Welt {
             let Some((w, (s, ort, da))) = waren.iter().find_map(|&w| Some((w, self.quelle(tuer, w, 1, Some(heim))?))) else { continue };
             let Some((wer, krank)) = self.wer_hilft(h, ort) else { continue };
             // Whoever is ill himself drags home one log.
-            let n = da.min(if krank { 1 } else if w.essbar() { self.portion(h).max(2) } else { w.last().max(3) });
+            let n = da.min(if krank {
+                1
+            } else if w.essbar() {
+                self.portion(h).max(2)
+            } else {
+                w.last().max(3)
+            });
             let mut p = VecDeque::new();
             self.hole(&mut p, s, ort, w, n);
             self.bringe(&mut p, heim, w, n);
             if self.wer(wer).is_some_and(|m| m.haushalt != h) {
-                p.extend([Tun::Geh(platz), Tun::Schau(mitte), Tun::Tu(Haltung::Klopfen, 2.5, Wirkung::Nichts), Tun::Geh(tuer), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim)), Tun::Tu(Haltung::Stehen, 9., Wirkung::Nichts)]);
+                p.extend([
+                    Tun::Geh(platz),
+                    Tun::Schau(mitte),
+                    Tun::Tu(Haltung::Klopfen, 2.5, Wirkung::Nichts),
+                    Tun::Geh(tuer),
+                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim)),
+                    Tun::Tu(Haltung::Stehen, 9., Wirkung::Nichts),
+                ]);
             }
             geht |= self.rufe(wer, p.into());
         }
@@ -121,11 +134,31 @@ impl Welt {
     /// One of the family who can stand, a neighbour, and if there is nobody else whoever lies there ill.
     fn wer_hilft(&self, h: u32, ort: Ort) -> Option<(u32, bool)> {
         self.dorf()
-            .filter(|m| m.id != 0 && m.wer != Wer::Kind && Self::rufbar(m) && !m.buendel && !m.schlaf && !self.ist_wache(m) && (m.haushalt == h || self.haushalt(m.haushalt).is_none_or(|x| !x.koffer)))
+            .filter(|m| {
+                m.id != 0
+                    && m.wer != Wer::Kind
+                    && Self::rufbar(m)
+                    && !m.buendel
+                    && !m.schlaf
+                    && !self.ist_wache(m)
+                    && (m.haushalt == h || self.haushalt(m.haushalt).is_none_or(|x| !x.koffer))
+            })
             .filter(|m| m.tauglich() || m.haushalt == h)
             .filter(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nimm(..) | Wirkung::Gib(..) | Wirkung::Tat(_)))))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
-            .map(|m| (if !m.tauglich() { 3 } else if m.haushalt == h { 0 } else { 1 + m.arbeit.is_some() as u8 }, abstand(m.ort, ort), m.id))
+            .map(|m| {
+                (
+                    if !m.tauglich() {
+                        3
+                    } else if m.haushalt == h {
+                        0
+                    } else {
+                        1 + m.arbeit.is_some() as u8
+                    },
+                    abstand(m.ort, ort),
+                    m.id,
+                )
+            })
             .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
             .map(|m| (m.2, m.0 == 3))
     }

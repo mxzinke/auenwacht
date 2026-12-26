@@ -6,7 +6,7 @@ use crate::{
     stoff,
 };
 use godot::classes::{
-    ArrayMesh, Camera3D, MultiMesh, MultiMeshInstance3D, ShaderMaterial, MeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat,
+    ArrayMesh, Camera3D, MeshInstance3D, MultiMesh, MultiMeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat,
 };
 use godot::prelude::*;
 use regeln::{
@@ -336,7 +336,10 @@ impl Wald {
                 let t = self.stumpf_lage(land, b);
                 self.stumpf.set_instance_transform(j, t);
                 // The bark of the tree that stood there.
-                self.stumpf.set_instance_color(j, [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize]);
+                self.stumpf.set_instance_color(
+                    j,
+                    [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize],
+                );
                 j += 1;
             }
         }
@@ -349,7 +352,14 @@ impl Wald {
             let k = b.ort.map(f32::to_bits);
             let Some(&(_, form)) = self.formen.get(&k) else { continue };
             let kahl = laub(form) && !(0.015..0.74).contains(&jahr);
-            let stufe = stufen(auge.distance_to(ort(land, b.ort))).0 + if kahl { 5 } else if laub(form) && jahr > 0.60 { HERBST } else { 0 };
+            let stufe = stufen(auge.distance_to(ort(land, b.ort))).0
+                + if kahl {
+                    5
+                } else if laub(form) && jahr > 0.60 {
+                    HERBST
+                } else {
+                    0
+                };
             let mut l = da.remove(&k).unwrap_or_else(|| Liegender { knoten: vec![], form, stufe: 99, zeit, ab: entastet(b) });
             if l.stufe != stufe || l.form != form {
                 (l.stufe, l.form) = (stufe, form);
@@ -385,15 +395,7 @@ impl Wald {
         }
         da.into_values().flat_map(|l| l.knoten).for_each(|mut k| k.queue_free());
     }
-    pub fn zeige(
-        &mut self,
-        welt: &regeln::Welt,
-        kamera: &Gd<Camera3D>,
-        dt: f32,
-        jahr: f32,
-        licht: &crate::licht::Licht,
-        ebnen: Option<&crate::boden::Aenderung>,
-    ) -> bool {
+    pub fn zeige(&mut self, welt: &regeln::Welt, kamera: &Gd<Camera3D>, dt: f32, jahr: f32, licht: &crate::licht::Licht, ebnen: Option<&crate::boden::Aenderung>) -> bool {
         let land = &welt.land;
         let mut obst = std::mem::take(&mut self.obst);
         obst.zeige(welt, dt);
@@ -428,7 +430,14 @@ impl Wald {
             let (stufe, anteil) = stufen(d);
             // From the first yellow leaf on the boughs behind the leaves are the real ones.
             let herbst = laub(g.form) && !kahl && jahr > 0.60;
-            let stufe = stufe + if kahl { 5 } else if herbst { HERBST } else { 0 };
+            let stufe = stufe
+                + if kahl {
+                    5
+                } else if herbst {
+                    HERBST
+                } else {
+                    0
+                };
             let gewechselt = g.stufe != stufe;
             if gewechselt {
                 g.satz.set_mesh(&self.holz[g.form][stufe]);

@@ -4,7 +4,10 @@ use crate::{
     stoff,
     wald::{ort, satz},
 };
-use godot::{classes::{ImageTexture, MultiMesh}, prelude::*};
+use godot::{
+    classes::{ImageTexture, MultiMesh},
+    prelude::*,
+};
 use regeln::{Welt, Zufall, natur::Natur};
 
 pub struct Luft {

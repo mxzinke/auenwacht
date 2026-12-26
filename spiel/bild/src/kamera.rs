@@ -62,7 +62,28 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: Vector2::ZERO, zieht: false, gefuehrt: 0., folgt: GELASSEN, wischt_nah: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None, beben: [[0.; 2]; 2], bebt: true }
+        Self {
+            knoten: k,
+            ist: b,
+            soll: b,
+            gezogen: Vector2::ZERO,
+            zieht: false,
+            gefuehrt: 0.,
+            folgt: GELASSEN,
+            wischt_nah: false,
+            hebt: 0.,
+            steigt: 0.,
+            vorher: Vector3::ZERO,
+            eilt: Vector3::ZERO,
+            lichtung: 0.,
+            flug: 0.,
+            unterdach: false,
+            oben: 0.,
+            fuesse: None,
+            gekippt: None,
+            beben: [[0.; 2]; 2],
+            bebt: true,
+        }
     }
     /// Something heavy lands at this place, 1 is a ram against the gate. From afar one only sees it.
     pub fn trifft(&mut self, ort: Vector3, kraft: f32) {

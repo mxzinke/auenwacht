@@ -328,7 +328,13 @@ fn fries(w: &mut Werk, f: f32, c: V, von: f32, bis: f32, y: f32) {
     }
     for i in 0..=n {
         let x = von + b * i as f32;
-        let e = if i == 0 { 0.04 } else if i == n { -0.04 } else { 0. };
+        let e = if i == 0 {
+            0.04
+        } else if i == n {
+            -0.04
+        } else {
+            0.
+        };
         w.tafel(f, Bruchstein, c, V(x + e, y - 0.18, vor), X * if e == 0. { 0.081 } else { 0.041 }, Y * 0.18);
         let s = steinton(w);
         w.block(f, Erde, s, V(x + e, y - 0.44, 0.08), V(if e == 0. { 0.2 } else { 0.12 }, 0.2, 0.22));
@@ -676,7 +682,9 @@ fn chor(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
         let t = g(p[0]);
         ringwand(w, (t, t), Bruchstein, c, Z * CH, &[(r, p[0]), (r, p[1]), (r - dick, p[1]), (r - dick, p[0])], FRAC_PI_2, FRAC_PI_2 * 3., n);
     }
-    let bank = |w: &mut Werk, f: f32, y: f32, aus: f32| ringwand(w, (f, f), Erde, WERKSTEIN * 0.95, Z * CH, &[(r - 0.05, y - 0.12), (r + aus, y - 0.05), (r + aus, y + 0.05), (r - 0.05, y + 0.17)], FRAC_PI_2, FRAC_PI_2 * 3., n);
+    let bank = |w: &mut Werk, f: f32, y: f32, aus: f32| {
+        ringwand(w, (f, f), Erde, WERKSTEIN * 0.95, Z * CH, &[(r - 0.05, y - 0.12), (r + aus, y - 0.05), (r + aus, y + 0.05), (r - 0.05, y + 0.17)], FRAC_PI_2, FRAC_PI_2 * 3., n)
+    };
     bank(w, g(1.4) + 0.01, 1.4, 0.12);
     bank(w, 0.35, AT - 0.08, 0.2);
     for i in 0..3 {
@@ -1088,7 +1096,13 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
         }
         for j in 0..3 {
             let (t, y) = (0.34 * (3 - j) as f32, 0.1 * (j + 1) as f32);
-            w.block(0.36 + 0.004 * j as f32, Erde, WERKSTEIN * if j % 2 == 0 { 0.92 } else { 1. }, V(0., y * 0.5 - 0.1, vor + t * 0.5 - 0.35), V(3.1 + 0.3 * (3 - j) as f32, y + 0.2, t + 0.7));
+            w.block(
+                0.36 + 0.004 * j as f32,
+                Erde,
+                WERKSTEIN * if j % 2 == 0 { 0.92 } else { 1. },
+                V(0., y * 0.5 - 0.1, vor + t * 0.5 - 0.35),
+                V(3.1 + 0.3 * (3 - j) as f32, y + 0.2, t + 0.7),
+            );
         }
         for s in [-1., 1.] {
             dorf::lampe(w, bau, V(s * 1.6, 2.3, vor + 0.17));
@@ -1143,7 +1157,15 @@ fn dachwerk(w: &mut Werk, _k: &Kirche) {
     for (j, n) in w.netze.iter_mut().enumerate() {
         let deckt = matches!(n.stoff, Schindel);
         // Finished tiles are known by their time, see `schnee`.
-        n.folge[vorher.get(j).copied().unwrap_or(0)..].iter_mut().for_each(|f| *f = if deckt { 0.9 + (*f - 0.7) * 0.05 } else if *f < 0.89 { 0.895 + (*f - 0.4) * 0.01 } else { 0.91 + (*f - 0.89) * 0.8 });
+        n.folge[vorher.get(j).copied().unwrap_or(0)..].iter_mut().for_each(|f| {
+            *f = if deckt {
+                0.9 + (*f - 0.7) * 0.05
+            } else if *f < 0.89 {
+                0.895 + (*f - 0.4) * 0.01
+            } else {
+                0.91 + (*f - 0.89) * 0.8
+            }
+        });
     }
 }
 
@@ -1345,7 +1367,17 @@ fn geruest(w: &mut Werk, k: &Kirche, a: Abschnitt) {
                 if i != 2 {
                     w.lokal(m + u.kreuz(Y) * T, u, |w| {
                         let l = if i == 0 { T + 0.9 } else { T - 0.9 };
-                        w.lokal(X * if i == 1 { 0.55 } else if i == 3 { -0.55 } else { 0. }, X, |w| ruestung(w, &f, -l, l, k.stube().1 - 1., if i == 0 { 1.3 } else { 0.78 }));
+                        w.lokal(
+                            X * if i == 1 {
+                                0.55
+                            } else if i == 3 {
+                                -0.55
+                            } else {
+                                0.
+                            },
+                            X,
+                            |w| ruestung(w, &f, -l, l, k.stube().1 - 1., if i == 0 { 1.3 } else { 0.78 }),
+                        );
                     });
                 }
             }
@@ -1577,7 +1609,13 @@ mod tests {
         for (krumm, hoch) in [(false, false), (true, true)] {
             for stufe in 1..6 {
                 let (a, b) = (Kirche { stufe, krumm, hoch, gesicht: 1 }, Kirche { stufe: stufe + 1, krumm, hoch, gesicht: 1 });
-                let fertig = |k: Kirche| kirche(k).fern.iter().flat_map(|n| n.ort.iter().zip(&n.folge).filter(|p| *p.1 < 0.001).map(|p| p.0.map(|x| (x * 100.) as i32)).collect::<Vec<_>>()).collect::<std::collections::HashSet<_>>();
+                let fertig = |k: Kirche| {
+                    kirche(k)
+                        .fern
+                        .iter()
+                        .flat_map(|n| n.ort.iter().zip(&n.folge).filter(|p| *p.1 < 0.001).map(|p| p.0.map(|x| (x * 100.) as i32)).collect::<Vec<_>>())
+                        .collect::<std::collections::HashSet<_>>()
+                };
                 let (x, y) = (fertig(a), fertig(b));
                 assert!(x.is_subset(&y) && y.len() > x.len(), "{a:?}");
             }

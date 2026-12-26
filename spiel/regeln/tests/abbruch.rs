@@ -1,5 +1,9 @@
 //! Tearing down: think twice, and take it back whole.
-use regeln::{abbruch::BEDENKZEIT, leute::{Tun, Wirkung}, *};
+use regeln::{
+    abbruch::BEDENKZEIT,
+    leute::{Tun, Wirkung},
+    *,
+};
 
 /// A house with a family and full stores, a bakery with a baker.
 fn dorf() -> (Welt, u32, u32) {
@@ -71,7 +75,9 @@ fn nach_dem_widerruf_faellt_kein_brett_mehr() {
         w.zeit = 9. * 45.;
         let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
         w.befehl(Befehl::Abriss(haus)).unwrap();
-        let dran = |w: &Welt| w.leute.iter().any(|m| m.seit > 0. && matches!(m.plan.front(), Some(Tun::Tu(h, _, x)) if *h == m.haltung && match x { Wirkung::Abtragen(_) => !hof, Wirkung::Hof(_, auf) => hof && !auf, _ => false }));
+        let dran = |w: &Welt| {
+            w.leute.iter().any(|m| m.seit > 0. && matches!(m.plan.front(), Some(Tun::Tu(h, _, x)) if *h == m.haltung && match x { Wirkung::Abtragen(_) => !hof, Wirkung::Hof(_, auf) => hof && !auf, _ => false }))
+        };
         while !dran(&w) {
             w.schritt();
             assert!(w.zeit < 4. * TAG as f64, "nobody comes");

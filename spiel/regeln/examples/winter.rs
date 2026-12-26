@@ -37,7 +37,15 @@ fn winter(saat: u64, hacker: Option<(usize, bool)>) -> (Option<f32>, usize, usiz
             }
             if std::env::var_os("STUNDEN").is_some() && h == 12 && w.tag() > 4 {
                 let huetten: Vec<_> = w.bauten.iter().filter(|b| b.art == Art::Holzfaeller && b.fertig()).map(|b| w.haende(b.id)).collect();
-                println!("{saat} {hacker:?} Tag {} fehlt {} Rat {:?} Hütten {huetten:?} Holz {} Stämme {} Haushalte {}", w.tag(), w.holz_fehlt(), w.vorsorge(), w.alles()[Ware::Brennholz as usize], w.bestand(Ware::Stamm), w.haushalte.len());
+                println!(
+                    "{saat} {hacker:?} Tag {} fehlt {} Rat {:?} Hütten {huetten:?} Holz {} Stämme {} Haushalte {}",
+                    w.tag(),
+                    w.holz_fehlt(),
+                    w.vorsorge(),
+                    w.alles()[Ware::Brennholz as usize],
+                    w.bestand(Ware::Stamm),
+                    w.haushalte.len()
+                );
             }
         }
     }
@@ -67,9 +75,17 @@ fn main() {
     alle.sort_by_key(|x| (x.0, x.1));
     for (a, (name, _)) in arten.iter().enumerate() {
         let v: Vec<_> = alle.iter().filter(|x| x.0 == a).collect();
-        println!("{name}: Frost in {} von {n}, Tote {}, weggezogen {}", v.iter().filter(|x| x.2.1 > 0).count(), v.iter().map(|x| x.2.3).sum::<usize>(), v.iter().map(|x| x.2.4).sum::<usize>());
+        println!(
+            "{name}: Frost in {} von {n}, Tote {}, weggezogen {}",
+            v.iter().filter(|x| x.2.1 > 0).count(),
+            v.iter().map(|x| x.2.3).sum::<usize>(),
+            v.iter().map(|x| x.2.4).sum::<usize>()
+        );
         for (_, s, (warnung, frost, stunden, tot, weg, leute)) in v {
-            println!("  Saat {s:>2}: Warnung Tag {}, Frost {frost} Haushalte, {stunden} Stunden, tot {tot}, weg {weg}, Leute {leute}", warnung.map_or("nie".into(), |t| format!("{:.1}", t + 1.)));
+            println!(
+                "  Saat {s:>2}: Warnung Tag {}, Frost {frost} Haushalte, {stunden} Stunden, tot {tot}, weg {weg}, Leute {leute}",
+                warnung.map_or("nie".into(), |t| format!("{:.1}", t + 1.))
+            );
         }
     }
 }

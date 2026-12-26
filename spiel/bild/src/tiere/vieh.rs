@@ -148,10 +148,13 @@ impl Tiere {
                 t.noch = if frisst { 9. + 8. * self.z() } else { 3. + 3. * self.z() };
             }
             if let Some(l) = lage {
-                self.strick(&mut t, match l {
-                    Lage::Strick(id) => Some(id),
-                    _ => None,
-                });
+                self.strick(
+                    &mut t,
+                    match l {
+                        Lage::Strick(id) => Some(id),
+                        _ => None,
+                    },
+                );
             }
             let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.4 * t.groesse, 260.) || feld.reihum(id);

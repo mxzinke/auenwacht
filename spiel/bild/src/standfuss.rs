@@ -1,8 +1,8 @@
 //! Feet that stay where they were set down, for people and for beasts. The clip says when a foot is on the ground, this
 //! holds it there while the body turns, stops, sets out or changes over to another movement. When the leg gets too far
 //! behind it takes a step of its own, and the hips give way as far as the legs need it.
-use godot::classes::{ISkeletonModifier3D, Skeleton3D, SkeletonModifier3D};
 use crate::formen::richtung;
+use godot::classes::{ISkeletonModifier3D, Skeleton3D, SkeletonModifier3D};
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -94,7 +94,8 @@ fn flach(v: Vector3) -> Vector3 {
 impl Standfuss {
     /// Finds the legs. Their names say whose they are.
     pub fn beine(&mut self, g: &Gd<Skeleton3D>) {
-        const BEINE: [[&str; 4]; 4] = [["thigh", "calf", "foot", "toes"], ["thigh", "shin", "hock", "hoof"], ["upper", "fore", "cannon", "toe"], ["bein", "lauf", "zehen", "zehen"]];
+        const BEINE: [[&str; 4]; 4] =
+            [["thigh", "calf", "foot", "toes"], ["thigh", "shin", "hock", "hoof"], ["upper", "fore", "cannon", "toe"], ["bein", "lauf", "zehen", "zehen"]];
         let art = g.get_bone_name(0).to_string();
         let art = art.split('_').next().unwrap_or_default().to_string();
         self.glieder.clear();
@@ -202,7 +203,11 @@ impl ISkeletonModifier3D for Standfuss {
                 l.ruht = if (r - l.war).length() < 0.07 * mass * dt { l.ruht + dt } else { 0. };
                 l.war = r;
                 if an {
-                    l.tief = if !geht && l.ruht > 0.12 && hoch < 0.28 * mass { hoch } else { hoch.clamp(-0.05, (l.tief + 0.012 * dt).max((l.tief + if geht { 0.08 } else { 0. } * dt).min(tiefster)).max(-0.05)) };
+                    l.tief = if !geht && l.ruht > 0.12 && hoch < 0.28 * mass {
+                        hoch
+                    } else {
+                        hoch.clamp(-0.05, (l.tief + 0.012 * dt).max((l.tief + if geht { 0.08 } else { 0. } * dt).min(tiefster)).max(-0.05))
+                    };
                 }
                 // A foot on its way up the slope would otherwise run into it.
                 l.hang += (hang - l.hang) * (1. - (if matches!(l.fuss, Fuss::Frei) { -40. } else { -16. } * dt).exp());

@@ -24,7 +24,13 @@ pub fn becken(w: &mut Werk, r: f32, h: f32) {
                 let (t, u) = (j as f32 * 0.17, (j + 1) as f32 * 0.17);
                 let b = |t: f32| 0.075 * (1. - (t / 0.7).powi(2)).max(0.);
                 let ecken = [p(t, s - b(t)), p(t, s + b(t)), p(u, s + b(u)), p(u, s - b(u))];
-                let ecken: Vec<V> = if j == -4 { vec![ecken[0], ecken[2], ecken[3]] } else if j == 3 { ecken[..3].to_vec() } else { ecken.to_vec() };
+                let ecken: Vec<V> = if j == -4 {
+                    vec![ecken[0], ecken[2], ecken[3]]
+                } else if j == 3 {
+                    ecken[..3].to_vec()
+                } else {
+                    ecken.to_vec()
+                };
                 w.flaeche(0.182, Erde, V(0.13, 0.21, 0.27), &ecken);
             }
         }

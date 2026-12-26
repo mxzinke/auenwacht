@@ -421,7 +421,12 @@ fn vor_dem_lager_wartet_keiner_auf_den_andern() {
             m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
         }
     }
-    let wartet = |w: &Welt| w.leute.iter().filter(|m| leute[4..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    let wartet = |w: &Welt| {
+        w.leute
+            .iter()
+            .filter(|m| leute[4..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
+            .count()
+    };
     for _ in 0..600 {
         w.schritt();
     }
@@ -451,7 +456,11 @@ fn vor_dem_lager_haelt_kein_ferner_den_platz_frei() {
     for _ in 0..600 {
         w.schritt();
     }
-    let wartet = w.leute.iter().filter(|m| leute[6..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    let wartet = w
+        .leute
+        .iter()
+        .filter(|m| leute[6..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
+        .count();
     assert_eq!(wartet, 0, "they still wait for places nobody stands on");
 }
 
@@ -506,7 +515,10 @@ fn neben_die_berghuette_passt_der_steinbruch() {
             w.stelle_hin(Art::Berghuette, o, 0.);
             assert!(!w.anbauplaetze(Art::Steinbruch).is_empty(), "Saat {saat}: {o:?} zugesagt, aber kein Platz");
             // Nor does a hut that already stands there spoil the promise for the next one.
-            let zweite = (0..200).map(|k| (k as f32 * 2.399, 7. + k as f32 * 0.05)).map(|(a, r)| [o[0] + r * a.sin(), o[1] + r * a.cos()]).find(|&p| w.pruefe(Art::Berghuette, p, 0.).is_ok() && w.taugt(Art::Berghuette, p, 0., Art::Steinbruch));
+            let zweite = (0..200)
+                .map(|k| (k as f32 * 2.399, 7. + k as f32 * 0.05))
+                .map(|(a, r)| [o[0] + r * a.sin(), o[1] + r * a.cos()])
+                .find(|&p| w.pruefe(Art::Berghuette, p, 0.).is_ok() && w.taugt(Art::Berghuette, p, 0., Art::Steinbruch));
             if let Some(p) = zweite {
                 let id = w.stelle_hin(Art::Berghuette, p, 0.);
                 w.bauten.retain(|b| b.id == id || b.ort != o);
@@ -527,7 +539,11 @@ fn der_bruch_darf_auch_an_der_anderen_huette_lehnen() {
         w.offen = wunsch::REIHE.len() - 1;
         let um = w.land.wesen.klippen[0];
         let huetten = [0, 1].map(|_| {
-            let o = (0..6000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.15)).map(|(a, l)| [um[0] + l * a.sin(), um[1] + l * a.cos()]).find(|&o| w.pruefe(Art::Berghuette, o, 0.).is_ok() && w.taugt(Art::Berghuette, o, 0., Art::Steinbruch)).unwrap();
+            let o = (0..6000)
+                .map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.15))
+                .map(|(a, l)| [um[0] + l * a.sin(), um[1] + l * a.cos()])
+                .find(|&o| w.pruefe(Art::Berghuette, o, 0.).is_ok() && w.taugt(Art::Berghuette, o, 0., Art::Steinbruch))
+                .unwrap();
             w.stelle_hin(Art::Berghuette, o, 0.);
             o
         });
@@ -576,7 +592,17 @@ fn das_brot_kommt_aus_dem_ofen() {
     }
     let brote = w.geschichte.gemacht[Ware::Brot as usize];
     assert!(brote > 2, "{brote} Brote, {folge:?}");
-    assert!(folge.windows(2).all(|p| matches!(p, [Haltung::Kneten, Haltung::Aufnehmen] | [Haltung::Aufnehmen, Haltung::Einschiessen] | [Haltung::Einschiessen, Haltung::Ausbacken] | [Haltung::Ausbacken, Haltung::Abschieben] | [Haltung::Abschieben, Haltung::Kneten])), "{folge:?}");
+    assert!(
+        folge.windows(2).all(|p| matches!(
+            p,
+            [Haltung::Kneten, Haltung::Aufnehmen]
+                | [Haltung::Aufnehmen, Haltung::Einschiessen]
+                | [Haltung::Einschiessen, Haltung::Ausbacken]
+                | [Haltung::Ausbacken, Haltung::Abschieben]
+                | [Haltung::Abschieben, Haltung::Kneten]
+        )),
+        "{folge:?}"
+    );
     w.bilanz().unwrap();
 }
 
@@ -604,7 +630,9 @@ fn in_den_vollen_betrieb_wird_getauscht() {
 #[test]
 fn daecher_bleiben_auseinander() {
     let mut w = Welt::neu(3);
-    let frei = |w: &Welt, art: Art, von: Ort| (0..3000).map(|k| (3. + 0.25 * k as f32 / 8., k as f32 * 2.399)).map(|(r, a)| [von[0] + r * a.sin(), von[1] + r * a.cos()]).find(|&o| w.pruefe(art, o, 0.4).is_ok());
+    let frei = |w: &Welt, art: Art, von: Ort| {
+        (0..3000).map(|k| (3. + 0.25 * k as f32 / 8., k as f32 * 2.399)).map(|(r, a)| [von[0] + r * a.sin(), von[1] + r * a.cos()]).find(|&o| w.pruefe(art, o, 0.4).is_ok())
+    };
     w.offen = wunsch::REIHE.len() - 1;
     for art in [Art::Handwerkerhaus, Art::Schmiede, Art::Wohnhaus, Art::Lager, Art::Wohnhaus] {
         let von = w.bauten.last().unwrap().ort;
@@ -677,7 +705,12 @@ fn vor_dem_lager_reicht_der_weg_an_der_wand_entlang() {
             m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
         }
     }
-    let wartet = |w: &Welt| w.leute.iter().filter(|m| leute[1..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id))).count();
+    let wartet = |w: &Welt| {
+        w.leute
+            .iter()
+            .filter(|m| leute[1..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
+            .count()
+    };
     for _ in 0..900 {
         w.schritt();
     }
@@ -702,7 +735,8 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
         if i % 10 != 0 {
             continue;
         }
-        let fegt: Vec<_> = w.leute.iter().filter(|m| m.haltung == Haltung::Fegen && m.drin.is_none() && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Fegen, _, Wirkung::Nichts)))).collect();
+        let fegt: Vec<_> =
+            w.leute.iter().filter(|m| m.haltung == Haltung::Fegen && m.drin.is_none() && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Fegen, _, Wirkung::Nichts)))).collect();
         for (k, a) in fegt.iter().enumerate() {
             for b in fegt[k + 1..].iter().filter(|b| b.haushalt == a.haushalt) {
                 zu_zweit += 1;

@@ -341,7 +341,31 @@ impl Spiel {
                 atme();
             }
             let tafel = tisch.take().expect("the sheets lie on the table");
-            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, gewitter, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
+            let t = Teile {
+                natur,
+                haeuser,
+                leute,
+                tiere,
+                requisiten,
+                hoefe,
+                eisloecher,
+                geraetschaft,
+                gewerke,
+                aufbau,
+                braende: brand::Braende::neu(),
+                fest,
+                winter,
+                wirkung,
+                gewitter,
+                belagerung,
+                truppe,
+                kamera,
+                tafel,
+                ton,
+                zeichen,
+                schau: schau::Schau::neu(),
+                hinweise: Default::default(),
+            };
             drop(ganz);
             (welt, t, beiwagen)
         });
@@ -370,12 +394,14 @@ impl Spiel {
         }
         self.uhr += dt;
         let mindestens = if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) { HAPPEN_AUFTRITT } else { HAPPEN };
-        let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| {
-            let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
-            let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild), mindestens));
-            u.zuletzt = std::time::Instant::now();
-            fertig
-        }));
+        let fertig = heil::teil("Umzug", || {
+            self.umzug.as_mut().and_then(|u| {
+                let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
+                let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild), mindestens));
+                u.zuletzt = std::time::Instant::now();
+                fertig
+            })
+        });
         let Some(fertig) = fertig else {
             // Nothing but this village is lost. Another one can still be asked for.
             self.umzug = None;

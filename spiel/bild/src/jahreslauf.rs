@@ -36,7 +36,9 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
             let _ = writeln!(aus, "  M {}.{:05.2} {t} | {}", w.tag(), w.stunde(), texte::meldung(m, "").map_or("-".into(), |x| x.2));
             *worte.entry(t.split('(').next().unwrap().into()).or_default() += 1;
         }
-        if let Some(v) = &w.vorfall && v.id != letzte {
+        if let Some(v) = &w.vorfall
+            && v.id != letzte
+        {
             letzte = v.id;
             let n = format!("{:?}/{}", v.was, v.fassung);
             *geschichten.entry(n.clone()).or_default() += 1;
@@ -66,7 +68,11 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
         if takt % 50 == 0 {
             for b in w.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0) {
                 let e = voll.entry(b.id).or_insert((w.zeit, 0.));
-                if w.lage(b.id) != Lage::Voll { e.0 = w.zeit; } else { e.1 = e.1.max(w.zeit - e.0); }
+                if w.lage(b.id) != Lage::Voll {
+                    e.0 = w.zeit;
+                } else {
+                    e.1 = e.1.max(w.zeit - e.0);
+                }
             }
         }
         // Whoever stands outdoors on one spot for long.
@@ -97,12 +103,46 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
             w.haushalte.iter().filter_map(|h| h.haus).for_each(|h| *haus.entry(h).or_default() += 1);
             let gross = w.haushalte.iter().map(|h| w.dorf().filter(|m| m.haushalt == h.id).count()).max().unwrap_or(0);
             let ohne = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
-            let _ = write!(z, "D {tag} j{} | {} Leute, {kinder} Kinder, {} HH (größter {gross}), dachlos {}, leer {}, doppelt {}, ohne Arbeit {ohne} | krank {a} tot {b} | hunger {} kalt {} froh {:.2} | {} Taler, Ansehen {}, {:?}, Land {}/{} | Kasse {:?} Sold {} Burg {} offen {} |", w.jahreszeit(), w.einwohner(), w.haushalte.len(), w.haushalte.iter().filter(|h| h.haus.is_none()).count(), w.leere_haeuser(), haus.values().filter(|n| **n > 1).count(), w.haushalte.iter().filter(|h| h.hunger > 0.).count(), w.haushalte.iter().filter(|h| h.kalt > 0.3).count(), w.frohe(), w.taler, w.ansehen(), w.rang, w.land.gebiete.iter().filter(|g| g.eigen).count(), w.land.gebiete.len(), w.woche(), w.sold_gesamt(), w.unterhalt(), w.leute.iter().map(|m| m.offen as u32).sum::<u32>());
+            let _ = write!(
+                z,
+                "D {tag} j{} | {} Leute, {kinder} Kinder, {} HH (größter {gross}), dachlos {}, leer {}, doppelt {}, ohne Arbeit {ohne} | krank {a} tot {b} | hunger {} kalt {} froh {:.2} | {} Taler, Ansehen {}, {:?}, Land {}/{} | Kasse {:?} Sold {} Burg {} offen {} |",
+                w.jahreszeit(),
+                w.einwohner(),
+                w.haushalte.len(),
+                w.haushalte.iter().filter(|h| h.haus.is_none()).count(),
+                w.leere_haeuser(),
+                haus.values().filter(|n| **n > 1).count(),
+                w.haushalte.iter().filter(|h| h.hunger > 0.).count(),
+                w.haushalte.iter().filter(|h| h.kalt > 0.3).count(),
+                w.frohe(),
+                w.taler,
+                w.ansehen(),
+                w.rang,
+                w.land.gebiete.iter().filter(|g| g.eigen).count(),
+                w.land.gebiete.len(),
+                w.woche(),
+                w.sold_gesamt(),
+                w.unterhalt(),
+                w.leute.iter().map(|m| m.offen as u32).sum::<u32>()
+            );
             for x in Ware::ALLE {
                 let _ = write!(z, " {} {}", x.name(), w.bestand(x));
             }
             let offen: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| format!("{:?}{:.1}{}", b.art, b.fortschritt, if b.abriss { "X" } else { "" })).collect();
-            let _ = write!(z, " | Bauten {} offen {offen:?} | Dinge {} Wracks {} Tragen {} Gräber {} Requisiten {} Banden {} Szenen-/Bitten {} | {:?} | {:.0} s", w.bauten.len(), w.dinge.len(), w.wracks.len(), w.tragen.len(), w.graeber.len(), w.requisiten.len(), w.banden.len(), w.bitten.len(), w.bilanz(), uhr.elapsed().as_secs_f32());
+            let _ = write!(
+                z,
+                " | Bauten {} offen {offen:?} | Dinge {} Wracks {} Tragen {} Gräber {} Requisiten {} Banden {} Szenen-/Bitten {} | {:?} | {:.0} s",
+                w.bauten.len(),
+                w.dinge.len(),
+                w.wracks.len(),
+                w.tragen.len(),
+                w.graeber.len(),
+                w.requisiten.len(),
+                w.banden.len(),
+                w.bitten.len(),
+                w.bilanz(),
+                uhr.elapsed().as_secs_f32()
+            );
             uhr = std::time::Instant::now();
             let _ = writeln!(aus, "{z}");
             println!("{art} {z}");
@@ -117,7 +157,15 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
                         let alle: u32 = l.values().sum();
                         let gut = l.get("Arbeitet").copied().unwrap_or(0) as f32 / alle as f32;
                         if b.art != Art::Acker || gut < 0.35 {
-                            let _ = writeln!(aus, "  L {tag} {:?} {id} arbeitet {:.0} %, sonst {l:?}, Hände {}, am längsten voll {:.0} s, Lager {:?}", b.art, gut * 100., w.haende(*id), voll.get(id).map_or(0., |v| v.1), Ware::ALLE.iter().filter(|x| b.lager[**x] > 0).map(|x| format!("{} {}", x.name(), b.lager[*x])).collect::<Vec<_>>());
+                            let _ = writeln!(
+                                aus,
+                                "  L {tag} {:?} {id} arbeitet {:.0} %, sonst {l:?}, Hände {}, am längsten voll {:.0} s, Lager {:?}",
+                                b.art,
+                                gut * 100.,
+                                w.haende(*id),
+                                voll.get(id).map_or(0., |v| v.1),
+                                Ware::ALLE.iter().filter(|x| b.lager[**x] > 0).map(|x| format!("{} {}", x.name(), b.lager[*x])).collect::<Vec<_>>()
+                            );
                         }
                     }
                 }
@@ -132,7 +180,9 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
                 let mut c = w.clone();
                 (0..2000).for_each(|_| c.schritt());
                 let (ta, tc) = (a.speichern(), c.speichern());
-                let was: Vec<String> = if ta == tc { vec![] } else {
+                let was: Vec<String> = if ta == tc {
+                    vec![]
+                } else {
                     let (va, vc): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&ta).unwrap(), serde_json::from_str(&tc).unwrap());
                     va.as_object().unwrap().iter().filter(|(k, v)| vc.get(k.as_str()) != Some(v)).map(|(k, _)| k.clone()).collect()
                 };
@@ -142,8 +192,16 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
         }
     }
     let _ = writeln!(aus, "RAETE {raete:#?}\nMELDUNGEN {worte:#?}\nGESCHICHTEN {geschichten:#?}");
-    let bauten = w.bauten.iter().fold(BTreeMap::<String, u32>::new(), |mut m, b| { *m.entry(format!("{:?}", b.art)).or_default() += 1; m });
-    let _ = writeln!(aus, "BAUTEN {bauten:?}\nLAND {:?}\nADERN {:?}", w.land.gebiete.iter().map(|g| (g.name.clone(), g.eigen, g.lager.is_some(), g.preis)).collect::<Vec<_>>(), w.adern.iter().map(|a| (a.was, a.menge, format!("{:?}", a.wissen))).collect::<Vec<_>>());
+    let bauten = w.bauten.iter().fold(BTreeMap::<String, u32>::new(), |mut m, b| {
+        *m.entry(format!("{:?}", b.art)).or_default() += 1;
+        m
+    });
+    let _ = writeln!(
+        aus,
+        "BAUTEN {bauten:?}\nLAND {:?}\nADERN {:?}",
+        w.land.gebiete.iter().map(|g| (g.name.clone(), g.eigen, g.lager.is_some(), g.preis)).collect::<Vec<_>>(),
+        w.adern.iter().map(|a| (a.was, a.menge, format!("{:?}", a.wissen))).collect::<Vec<_>>()
+    );
 }
 #[test]
 #[ignore = "hours of play, see werkzeug/jahreslauf"]
@@ -151,6 +209,10 @@ fn jahreslauf() {
     platzsuche::sofort(true);
     let v = |n: &str, d: &str| std::env::var(n).unwrap_or(d.into());
     let arten = v("ARTEN", "nichts,vogt,fleiss,vogtfleiss");
-    let f: Vec<_> = arten.split(',').map(|a| (a.to_string(), v("STAND", ""), v("TAGE", "48").parse().unwrap(), v("ZIEL", "/tmp"))).map(|(a, s, t, z)| std::thread::spawn(move || lauf(a, s, t, z))).collect();
+    let f: Vec<_> = arten
+        .split(',')
+        .map(|a| (a.to_string(), v("STAND", ""), v("TAGE", "48").parse().unwrap(), v("ZIEL", "/tmp")))
+        .map(|(a, s, t, z)| std::thread::spawn(move || lauf(a, s, t, z)))
+        .collect();
     f.into_iter().for_each(|f| f.join().unwrap());
 }

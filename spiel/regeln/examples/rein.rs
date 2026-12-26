@@ -16,10 +16,24 @@ fn main() {
             }
             let Some(b) = m.drin.or(alt).and_then(|id| w.bau(id)) else { continue };
             if t < bis * 10 {
-                println!("{:5.1} s {:?} {} {} {:?} {:?} {:.2} Saat {}", t as f32 / 10., m.wer, if m.drin.is_some() { "rein" } else { "raus" }, m.id, b.art, b.tuer(), b.dreh.to_degrees(), b.saat % 8);
+                println!(
+                    "{:5.1} s {:?} {} {} {:?} {:?} {:.2} Saat {}",
+                    t as f32 / 10.,
+                    m.wer,
+                    if m.drin.is_some() { "rein" } else { "raus" },
+                    m.id,
+                    b.art,
+                    b.tuer(),
+                    b.dreh.to_degrees(),
+                    b.saat % 8
+                );
             }
             let e = z.entry(format!("{:?}", b.art)).or_default();
-            if m.drin.is_some() { e.0 += 1 } else { e.1 += 1 }
+            if m.drin.is_some() {
+                e.0 += 1
+            } else {
+                e.1 += 1
+            }
             e.2 = e.2.max(abstand(m.ort, b.tuer()));
         }
     }

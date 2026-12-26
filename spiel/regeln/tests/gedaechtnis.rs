@@ -69,7 +69,12 @@ fn was_nur_eine_stadt_hat_kommt_erst_in_der_stadt() {
 fn die_ziege_schon_wieder() {
     for (rang, tag, soll) in [(Rang::Dorf, 10, 0), (Rang::Stadt, 30, 0), (Rang::Stadt, 10, 2)] {
         let mut w = ort(rang);
-        let alle = (0..KLEIN.len() as u8).flat_map(|k| [Akte { nr: klein::AB + k, fassung: 0, wahl: 0, tag: tag - 5, mensch: 0, zweiter: None, mal: 0 }, Akte { nr: klein::AB + k, fassung: 0, wahl: 0, tag, mensch: 0, zweiter: None, mal: 1 }]);
+        let alle = (0..KLEIN.len() as u8).flat_map(|k| {
+            [
+                Akte { nr: klein::AB + k, fassung: 0, wahl: 0, tag: tag - 5, mensch: 0, zweiter: None, mal: 0 },
+                Akte { nr: klein::AB + k, fassung: 0, wahl: 0, tag, mensch: 0, zweiter: None, mal: 1 },
+            ]
+        });
         w.erinnere(alle);
         let v: Vec<_> = erzaehlt(&mut w, 8).into_iter().filter(|x| matches!(x.0, Sache::Klein(_))).collect();
         assert_eq!(v.is_empty(), soll == 0, "{rang:?}: {v:?}");

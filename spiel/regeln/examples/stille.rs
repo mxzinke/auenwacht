@@ -24,7 +24,12 @@ fn spiele(saat: u64) -> Ergebnis {
         w.schritt();
         let takt = (w.zeit * 10.).round() as u64;
         if w.stunde() > 19.01 && w.stunde() < 19.013 && std::env::var_os("BITTEN").is_some() && w.tag() < 8 {
-            println!("{saat} Tag {} {:?} Laune {:.1?}", w.tag() + 1, w.bitten.iter().map(|b| (b.was, b.stand)).collect::<Vec<_>>(), w.haushalte.iter().map(|h| h.laune).collect::<Vec<_>>());
+            println!(
+                "{saat} Tag {} {:?} Laune {:.1?}",
+                w.tag() + 1,
+                w.bitten.iter().map(|b| (b.was, b.stand)).collect::<Vec<_>>(),
+                w.haushalte.iter().map(|h| h.laune).collect::<Vec<_>>()
+            );
         }
         if takt % 50 == 0 {
             wahl.schau(&w);
@@ -54,7 +59,13 @@ fn main() {
     for e in &alle {
         let erste: Vec<_> = e.neu.iter().filter(|x| x.0 < 3600.).collect();
         let eng = e.neu.windows(2).map(|x| x[1].0 - x[0].0).fold(f64::MAX, f64::min);
-        println!("Saat {:>3}: {} neue Bauten in der ersten Stunde, {} in zweien, engster Abstand {eng:.0} s, längste Lücke {:.0} s", e.saat, erste.len(), e.neu.len(), e.laengste.dauer);
+        println!(
+            "Saat {:>3}: {} neue Bauten in der ersten Stunde, {} in zweien, engster Abstand {eng:.0} s, längste Lücke {:.0} s",
+            e.saat,
+            erste.len(),
+            e.neu.len(),
+            e.laengste.dauer
+        );
         for l in &e.luecken {
             println!("    {}", l.ort());
             *stunden.entry((l.ab / 45.) as u32 % 24).or_insert(0) += 1;

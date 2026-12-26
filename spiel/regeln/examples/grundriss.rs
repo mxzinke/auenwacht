@@ -36,7 +36,15 @@ fn main() {
                         .map(|i| {
                             let x = i as f32 / 4.;
                             let voll = [[0., 0.], [0.12, 0.], [0., 0.12], [0.12, 0.12]].iter().any(|d| zu(x + d[0], z + d[1]));
-                            if (x - t[0]).abs() < 0.13 && (z - t[1]).abs() < 0.13 { 'T' } else if voll { '#' } else if x.abs() < halb[0] && z.abs() < halb[1] { '.' } else { ' ' }
+                            if (x - t[0]).abs() < 0.13 && (z - t[1]).abs() < 0.13 {
+                                'T'
+                            } else if voll {
+                                '#'
+                            } else if x.abs() < halb[0] && z.abs() < halb[1] {
+                                '.'
+                            } else {
+                                ' '
+                            }
                         })
                         .collect();
                     println!("{z:6.2} {zeile}");

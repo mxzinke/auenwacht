@@ -31,7 +31,8 @@ fn pruefe(art: Art, saaten: u64, versatz: f32) -> (usize, Vec<String>) {
 }
 #[test]
 fn jeder_werkplatz_ist_frei_von_den_gezeichneten_waenden() {
-    let teile: Vec<_> = std::thread::scope(|s| Art::ALLE.into_iter().map(|art| s.spawn(move || pruefe(art, 8, 0.))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
+    let teile: Vec<_> =
+        std::thread::scope(|s| Art::ALLE.into_iter().map(|art| s.spawn(move || pruefe(art, 8, 0.))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
     let n: usize = teile.iter().map(|t| t.0).sum();
     let schlecht: Vec<String> = teile.into_iter().flat_map(|t| t.1).collect();
     assert!(n > 200, "nur {n} Plätze geprüft");

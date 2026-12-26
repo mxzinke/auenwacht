@@ -25,7 +25,8 @@ pub fn fuss(welt: &Welt, b: &Bau) -> f32 {
 pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
     let w = b.wehr.as_ref().unwrap();
     let y = fuss(welt, b);
-    let nahe = |p: Ort| welt.bauten.iter().filter(move |x| x.id != b.id && x.art != Art::Eckturm && x.wehr.as_ref().is_some_and(|v| abstand(v.a, p) < 0.25 || abstand(v.b, p) < 0.25));
+    let nahe =
+        |p: Ort| welt.bauten.iter().filter(move |x| x.id != b.id && x.art != Art::Eckturm && x.wehr.as_ref().is_some_and(|v| abstand(v.a, p) < 0.25 || abstand(v.b, p) < 0.25));
     let zart = match b.art {
         Art::Tor => zimmerei::Art::Tor,
         Art::Eckturm => zimmerei::Art::Eckturm,
@@ -220,7 +221,17 @@ impl Belagerung {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Wehr");
         eltern.add_child(&wurzel);
-        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), rammen: HashMap::new(), liegende: HashMap::new(), getragen: None, schwung: 0., risse: HashMap::new(), rissbilder: vec![] }
+        Self {
+            wurzel,
+            leitern: HashMap::new(),
+            formen: HashMap::new(),
+            rammen: HashMap::new(),
+            liegende: HashMap::new(),
+            getragen: None,
+            schwung: 0.,
+            risse: HashMap::new(),
+            rissbilder: vec![],
+        }
     }
     fn stelle(&mut self, form: u32, stoffe: &Stoffe, t: Transform3D, weit: f32) -> Gd<MeshInstance3D> {
         let mesh = self.formen.entry(form).or_insert_with(|| {

@@ -2,9 +2,9 @@
 use crate::texte;
 use crate::zeichen::Zeichen;
 use godot::prelude::*;
+use landschaft::profil::faden;
 use regeln::ring::{Rast, Zug};
 use regeln::{Art, Ort, Welt, abstand};
-use landschaft::profil::faden;
 use std::sync::{
     Arc,
     mpsc::{Receiver, channel},

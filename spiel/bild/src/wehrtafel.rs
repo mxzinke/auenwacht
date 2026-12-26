@@ -123,8 +123,22 @@ impl Werk {
             c.insert(0, warte());
         }
         let (gut, besser) = ((wachen > 0).then(|| welt.aussicht(id, false)), (mutige > 0).then(|| welt.aussicht(id, true)));
-        let mut wache = self.knopf_mit(bild("knopf", "wache"), 62., false, "Wachen schicken", self.wagniszettel("Wachen schicken", wachen, koepfe, gut, a), Wunsch::Tu(Befehl::Nachsetzen(id, false)));
-        let mut volk = self.knopf_mit(bild("knopf", "leute"), 62., false, "Das Dorf geht mit", self.wagniszettel("Mit Mistgabeln hinterher", wachen + mutige, koepfe, besser, c), Wunsch::Tu(Befehl::Nachsetzen(id, true)));
+        let mut wache = self.knopf_mit(
+            bild("knopf", "wache"),
+            62.,
+            false,
+            "Wachen schicken",
+            self.wagniszettel("Wachen schicken", wachen, koepfe, gut, a),
+            Wunsch::Tu(Befehl::Nachsetzen(id, false)),
+        );
+        let mut volk = self.knopf_mit(
+            bild("knopf", "leute"),
+            62.,
+            false,
+            "Das Dorf geht mit",
+            self.wagniszettel("Mit Mistgabeln hinterher", wachen + mutige, koepfe, besser, c),
+            Wunsch::Tu(Befehl::Nachsetzen(id, true)),
+        );
         if b.verfolgt {
             self.bestellt(if gabeln { &mut volk } else { &mut wache });
             if gabeln { &mut wache } else { &mut volk }.set_disabled(true);
@@ -138,8 +152,15 @@ impl Werk {
             z.add_child(&self.wagnis(wache, gut, hell && wachen > 0));
             z.add_child(&self.wagnis(volk, besser, hell && mutige > 0));
             z.add_child(&self.luft());
-            let weg = vec![Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "dieb", "Die Beute ist fort") }, Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Keiner von uns kriegt was ab") }];
-            z.add_child(&self.wagnis(self.knopf_mit(bild("knopf", "nein"), 62., false, "Ziehen lassen", self.wagniszettel("Ziehen lassen", 0, koepfe, None, weg), Wunsch::Tu(Befehl::Ziehen(id))), None, true));
+            let weg = vec![
+                Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "dieb", "Die Beute ist fort") },
+                Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Keiner von uns kriegt was ab") },
+            ];
+            z.add_child(&self.wagnis(
+                self.knopf_mit(bild("knopf", "nein"), 62., false, "Ziehen lassen", self.wagniszettel("Ziehen lassen", 0, koepfe, None, weg), Wunsch::Tu(Befehl::Ziehen(id))),
+                None,
+                true,
+            ));
         }
         t.add_child(&z);
         Some(t)
@@ -155,7 +176,19 @@ impl Werk {
         z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Ruf laut! Er lässt die Beute fallen und nimmt Reißaus.", Wunsch::Tu(Befehl::Haltet(m.id))));
         let hinter = welt.dorf().filter(|x| x.ziel == Some(m.id)).count();
         let wachen = welt.dorf().any(|x| welt.ist_wache(x));
-        let mut k = self.knopf(bild("knopf", "wache"), 62., false, if hinter > 0 { "Sie schleichen sich an" } else if wachen { "Zwei Wachen, ganz leise. Wen sie kriegen, der fegt." } else { "Dafür braucht es Wachen. Die wohnen im Wachturm." }, Wunsch::Tu(Befehl::Stellen(m.id)));
+        let mut k = self.knopf(
+            bild("knopf", "wache"),
+            62.,
+            false,
+            if hinter > 0 {
+                "Sie schleichen sich an"
+            } else if wachen {
+                "Zwei Wachen, ganz leise. Wen sie kriegen, der fegt."
+            } else {
+                "Dafür braucht es Wachen. Die wohnen im Wachturm."
+            },
+            Wunsch::Tu(Befehl::Stellen(m.id)),
+        );
         if hinter > 0 {
             self.bestellt(&mut k);
         } else {
@@ -219,9 +252,19 @@ impl Tafel {
                 let sammelt = s.modus == Modus::Wache;
                 for (b, an, text, tu) in [
                     (bild("knopf", "wache"), sammelt, "Sammeln: alle Wachen dorthin, wo du hinklickst", Wunsch::Modus(if sammelt { Modus::Schau } else { Modus::Wache })),
-                    (bild("knopf", "mauer"), welt.kampfart == Kampfart::Halten, "Halten! Schild an Schild, keiner läuft hinterher. Spart Blut. Wer weiter weg klaut, klaut in Ruhe.", Wunsch::Tu(Befehl::Kampfart(Kampfart::Halten))),
+                    (
+                        bild("knopf", "mauer"),
+                        welt.kampfart == Kampfart::Halten,
+                        "Halten! Schild an Schild, keiner läuft hinterher. Spart Blut. Wer weiter weg klaut, klaut in Ruhe.",
+                        Wunsch::Tu(Befehl::Kampfart(Kampfart::Halten)),
+                    ),
                     (bild("ware", "waffen"), welt.kampfart == Kampfart::Drauf, "Drauf! Geht schneller. Tut auch schneller weh.", Wunsch::Tu(Befehl::Kampfart(Kampfart::Drauf))),
-                    (bild("grund", "krank"), welt.schonen, "Verwundete zurück! Wer blutet, tritt hinter die anderen und verschnauft, solange einer für ihn einspringt.", Wunsch::Tu(Befehl::Schonen)),
+                    (
+                        bild("grund", "krank"),
+                        welt.schonen,
+                        "Verwundete zurück! Wer blutet, tritt hinter die anderen und verschnauft, solange einer für ihn einspringt.",
+                        Wunsch::Tu(Befehl::Schonen),
+                    ),
                 ] {
                     let k = w.knopf(b, 54., an, text, tu);
                     if an {
@@ -235,7 +278,9 @@ impl Tafel {
                 let turm = welt.bauten.iter().find(|b| b.art == Art::Wachturm).map(|b| b.id);
                 let (wort, tu) = match turm {
                     Some(id) => ("Keiner steht mehr. Klick zeigt den Wachturm: Dort holst du neue Wachen", Wunsch::Wahl(Wahl::Bau(id))),
-                    None if welt.erlaubt(Art::Wachturm) => ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm, und der fehlt noch. Klick baut einen", Wunsch::Modus(Modus::Bau(Art::Wachturm))),
+                    None if welt.erlaubt(Art::Wachturm) => {
+                        ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm, und der fehlt noch. Klick baut einen", Wunsch::Modus(Modus::Bau(Art::Wachturm)))
+                    }
                     None => ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm", Wunsch::Rat),
                 };
                 z.add_child(&w.knopf(bild("bau", "wachturm"), 54., false, wort, tu));

@@ -139,11 +139,15 @@ impl Welt {
         for x in &self.reste {
             let was = Wirkung::Aufraeumen(x.id);
             // Not with others of that trade about, and not before the last one has been carried home.
-            if self.feinde().any(|f| abstand(f.ort, x.ort) < 60.) || self.leute.iter().any(|n| n.tot.is_some() && abstand(n.ort, x.ort) < 30. || n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
+            if self.feinde().any(|f| abstand(f.ort, x.ort) < 60.)
+                || self.leute.iter().any(|n| n.tot.is_some() && abstand(n.ort, x.ort) < 30. || n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)))
+            {
                 continue;
             }
             let w = self.lagerstaemme(x.ort)[0];
-            let Some(o) = [3., 3.4].map(|r| [x.ort[0] + r * w.sin(), x.ort[1] + r * w.cos()]).into_iter().find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { continue };
+            let Some(o) = [3., 3.4].map(|r| [x.ort[0] + r * w.sin(), x.ort[1] + r * w.cos()]).into_iter().find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else {
+                continue;
+            };
             p.extend([Tun::Geh(o), Tun::Schau(x.ort), Tun::Tu(Haltung::Pflastern, 14. + 8. * x.zelte as f32, was)]);
             return true;
         }

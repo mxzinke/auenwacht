@@ -103,7 +103,24 @@ impl Welt {
     /// Every small story and every wording of the great ones that this hour, this season and the weather allow.
     pub fn jetzt_erzaehlbar(&self) -> Vec<(Sache, u8)> {
         use crate::vorfall::Fremd::*;
-        let gross = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Einkauf, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn];
+        let gross = [
+            Sache::Verlaufen,
+            Sache::Fund,
+            Sache::Wette,
+            Sache::Nachbar,
+            Sache::Hochzeit,
+            Sache::Nickerchen,
+            Sache::Schlafwandler,
+            Sache::Nachtsuche,
+            Sache::Einkauf,
+            Sache::Lagerfeuer,
+            Sache::Morgenplan,
+            Sache::Nachtwache,
+            Sache::Zecher,
+            Sache::Raschelt,
+            Sache::Fruehauf,
+            Sache::Hahn,
+        ];
         let gross = gross.into_iter().chain([Spielmann, Bader, Soldat, Pilger, Gauner].map(Sache::Fremder));
         let klein = (0..KLEIN.len() as u8).filter(|&k| self.klein_passt(k)).map(|k| (Sache::Klein(k), 0));
         gross.flat_map(|s| (0..s.fassungen()).map(move |f| (s, f))).filter(|(s, f)| self.passt_zu(s.natur(*f), &[])).chain(klein).collect()
@@ -141,7 +158,15 @@ impl Welt {
     /// Who has the story, and who is in it with them.
     pub(crate) fn rollen(&self, wer: Rolle, mit: Mit, nach: Option<u8>, los: usize) -> Option<(u32, Option<u32>)> {
         let szene = |id: u32| self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id));
-        let kann = |m: &Mensch| Self::rufbar(m) && !m.krank && !szene(m.id) && !self.am_tor(m) && !m.buendel && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer) && self.feier.as_ref().is_none_or(|f| f.paar.is_none_or(|p| p.0 != m.id && p.1 != m.id));
+        let kann = |m: &Mensch| {
+            Self::rufbar(m)
+                && !m.krank
+                && !szene(m.id)
+                && !self.am_tor(m)
+                && !m.buendel
+                && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)
+                && self.feier.as_ref().is_none_or(|f| f.paar.is_none_or(|p| p.0 != m.id && p.1 != m.id))
+        };
         let gross = |m: &Mensch| kann(m) && m.tauglich() && !self.ist_wache(m);
         let akte = nach.and_then(|n| self.akte(n));
         // Not the same face every time.
@@ -172,7 +197,9 @@ impl Welt {
             let z = match mit {
                 Mit::Keiner => return Some((m.id, None)),
                 Mit::Haus => andere.filter(|x| x.haushalt == m.haushalt).min_by(|a, b| nah(m, a).total_cmp(&nah(m, b))),
-                Mit::Nachbar => andere.filter(|x| x.haushalt != m.haushalt && self.haushalt(x.haushalt).is_some_and(|h| h.haus.is_some())).min_by(|a, b| nah(m, a).total_cmp(&nah(m, b))),
+                Mit::Nachbar => {
+                    andere.filter(|x| x.haushalt != m.haushalt && self.haushalt(x.haushalt).is_some_and(|h| h.haus.is_some())).min_by(|a, b| nah(m, a).total_cmp(&nah(m, b)))
+                }
                 // Of the same trade, else somebody one meets at the well.
                 Mit::Kollege => andere.min_by(|a, b| (a.arbeit != m.arbeit, nah(m, a)).partial_cmp(&(b.arbeit != m.arbeit, nah(m, b))).unwrap()),
             }?;
@@ -228,7 +255,13 @@ impl Welt {
             Wo::Ufer => {
                 // The landing stage of whoever fishes, else the next wet spot.
                 let nass = |o: &Ort| self.land.nass(*o);
-                let von = self.bauten.iter().filter(|b| b.fertig() && b.art == Fischer).map(|b| b.tuer()).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort))).unwrap_or(m.ort);
+                let von = self
+                    .bauten
+                    .iter()
+                    .filter(|b| b.fertig() && b.art == Fischer)
+                    .map(|b| b.tuer())
+                    .min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)))
+                    .unwrap_or(m.ort);
                 let ring = (0..900).map(|i| [von[0] + (i as f32).sqrt() * 2.4 * (i as f32 * 2.399).sin(), von[1] + (i as f32).sqrt() * 2.4 * (i as f32 * 2.399).cos()]);
                 let w = ring.clone().find(nass)?;
                 (ring.filter(|o| self.karte.gut(*o) && !nass(o)).take(400).min_by(|a, b| abstand(*a, w).total_cmp(&abstand(*b, w)))?, w)
@@ -298,7 +331,11 @@ impl Welt {
                 S::Hol(wo, i) | S::Bring(wo, i) => {
                     let b = crate::requisit::haus_dort(self, m, anderer, wo);
                     let Some(b) = self.bau(b) else { continue };
-                    p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(nr, i, if matches!(s, S::Hol(..)) { crate::requisit::Akt::Nimm } else { crate::requisit::Akt::Fort }))]);
+                    p.extend([
+                        Tun::Geh(b.tuer()),
+                        Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)),
+                        Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(nr, i, if matches!(s, S::Hol(..)) { crate::requisit::Akt::Nimm } else { crate::requisit::Akt::Fort })),
+                    ]);
                     (hier, zuletzt) = (b.tuer(), wo);
                 }
             }
@@ -347,7 +384,14 @@ impl Welt {
     pub(crate) fn alle_nahen(&mut self, m: &Mensch, h: Haltung, t: f32) {
         let ids: Vec<u32> = self
             .dorf()
-            .filter(|x| x.id != m.id && x.drin.is_none() && Self::rufbar(x) && !self.ist_wache(x) && abstand(x.ort, m.ort) < 13. && !matches!(x.haltung, Haltung::Liegen | Haltung::Nickerchen))
+            .filter(|x| {
+                x.id != m.id
+                    && x.drin.is_none()
+                    && Self::rufbar(x)
+                    && !self.ist_wache(x)
+                    && abstand(x.ort, m.ort) < 13.
+                    && !matches!(x.haltung, Haltung::Liegen | Haltung::Nickerchen)
+            })
             .filter(|x| x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts | Wirkung::Pause))))
             .map(|x| x.id)
             .take(6)
@@ -373,7 +417,9 @@ impl Welt {
 
     pub(crate) fn klein_sekunde(&mut self, v: &Vorfall) {
         // The story is where its teller has come to a stop, even if the spot itself was taken.
-        let steht = self.wer(v.mensch).filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan.is_empty() && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_))));
+        let steht = self
+            .wer(v.mensch)
+            .filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan.is_empty() && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_))));
         if v.stand == Stand::Kommt
             && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..6.).contains(&abstand(*o, v.ort)))
             && let Some(x) = &mut self.vorfall
@@ -384,7 +430,8 @@ impl Welt {
         let da = |id: u32, weit: f32| self.wer(id).is_some_and(|m| m.drin.is_none() && abstand(m.ort, v.ort) < weit);
         let kommt = |id: u32| self.wer(id).is_some_and(|m| matches!(m.plan.front(), Some(Tun::Geh(o)) if abstand(*o, v.ort) < 3.2));
         // No room any closer: whoever has stopped and does not come nearer listens from there.
-        let wartet = |id: u32| self.wer(id).is_some_and(|m| m.seit > 1. && matches!(m.plan.front(), Some(Tun::Tu(..))) && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))));
+        let wartet =
+            |id: u32| self.wer(id).is_some_and(|m| m.seit > 1. && matches!(m.plan.front(), Some(Tun::Tu(..))) && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))));
         match v.stand {
             Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2) || da(z, 6.) && wartet(z)) && self.requisiten_da(v) => self.oeffentlich(),
             // Who is already walking there still arrives, the village may have grown.
@@ -408,7 +455,11 @@ impl Welt {
             return true;
         }
         let x = &KLEIN[k as usize];
-        if erster && let Some(tun) = self.aufbau(v, m).filter(|t| matches!(t[0], Tun::Geh(_)) && !matches!(t.last(), Some(Tun::Tu(Haltung::Ablegen, ..))) || m.drin.is_none() && abstand(m.ort, v.ort) < 1.8) {
+        if erster
+            && let Some(tun) = self
+                .aufbau(v, m)
+                .filter(|t| matches!(t[0], Tun::Geh(_)) && !matches!(t.last(), Some(Tun::Tu(Haltung::Ablegen, ..))) || m.drin.is_none() && abstand(m.ort, v.ort) < 1.8)
+        {
             p.extend(tun);
             return true;
         }
@@ -420,7 +471,11 @@ impl Welt {
         let zu = andere.and_then(|a| self.wer(a)).filter(|a| a.drin.is_none() && abstand(a.ort, v.ort) < 3.2).map(|a| a.ort);
         // What it is about lies behind them, in front stands whoever listens.
         let ding = self.blickfang(v.id).or(self.wohin(v.mensch, v.zweiter, v.ort, x.wo).map(|x| x.1));
-        let h = if erster { [x.tun[0], x.tun[1], x.tun[0], Haltung::Stehen][self.zufall.unter(4)] } else { x.dazu.unwrap_or([Haltung::Stehen, Haltung::Reden, Haltung::Zeigen, Haltung::Lachen][self.zufall.unter(4)]) };
+        let h = if erster {
+            [x.tun[0], x.tun[1], x.tun[0], Haltung::Stehen][self.zufall.unter(4)]
+        } else {
+            x.dazu.unwrap_or([Haltung::Stehen, Haltung::Reden, Haltung::Zeigen, Haltung::Lachen][self.zufall.unter(4)])
+        };
         let hin = if h == Haltung::Reden || !erster { zu.or(ding) } else { ding.or(zu) };
         p.extend(hin.filter(|o| abstand(*o, platz) > 0.2).map(Tun::Schau));
         if h == Haltung::Klopfen

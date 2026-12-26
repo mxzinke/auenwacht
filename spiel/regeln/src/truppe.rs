@@ -370,7 +370,9 @@ impl Welt {
 
     /// Whether the village can still get ready for tonight.
     pub fn vorsorge_moeglich(&self) -> bool {
-        self.vorsorge.is_none() && self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0) && matches!(self.gehoertes().or(self.getuschel()).map(|g| &g.was), Some(crate::nacht::Klatsch::Raeuber(..)))
+        self.vorsorge.is_none()
+            && self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0)
+            && matches!(self.gehoertes().or(self.getuschel()).map(|g| &g.was), Some(crate::nacht::Klatsch::Raeuber(..)))
     }
     /// How tonight would probably end if the village did this now, from 0 to 1. Nothing where nobody would fight.
     pub fn aussicht_heute(&self, was: Vorsorge) -> Option<f32> {
@@ -391,7 +393,11 @@ impl Welt {
     }
     /// Who would take up a pitchfork: so many who are grown, whole, not a guard already, the strongest names first.
     pub(crate) fn mutige(&self, wie_viele: usize) -> Vec<u32> {
-        let mut v: Vec<_> = self.dorf().filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m) && m.fuhre == crate::leute::Fuhre::Hand && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)).map(|m| (m.siege == 0, m.id.wrapping_mul(7919) % 1009, m.id)).collect();
+        let mut v: Vec<_> = self
+            .dorf()
+            .filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m) && m.fuhre == crate::leute::Fuhre::Hand && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer))
+            .map(|m| (m.siege == 0, m.id.wrapping_mul(7919) % 1009, m.id))
+            .collect();
         v.sort_unstable();
         v.into_iter().map(|x| x.2).take(wie_viele).collect()
     }

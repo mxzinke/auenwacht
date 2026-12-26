@@ -111,10 +111,14 @@ fn an_der_furt([ax, az, bx, bz, breit]: [f32; 5], p: Ort) -> (f32, f32, f32, f32
 }
 fn zum_fluss(fluss: &[[f32; 3]], p: Ort) -> f32 {
     let nah = |w: &&[[f32; 3]]| (w[0][0] - p[0]).abs().max((w[0][1] - p[1]).abs()) < 70.;
-    fluss.windows(2).filter(nah).map(|w| {
-        let (d, t) = zur_strecke([w[0][0], w[0][1]], [w[1][0], w[1][1]], p);
-        d - (w[0][2] + (w[1][2] - w[0][2]) * t)
-    }).fold(500., f32::min)
+    fluss
+        .windows(2)
+        .filter(nah)
+        .map(|w| {
+            let (d, t) = zur_strecke([w[0][0], w[0][1]], [w[1][0], w[1][1]], p);
+            d - (w[0][2] + (w[1][2] - w[0][2]) * t)
+        })
+        .fold(500., f32::min)
 }
 /// Distance to a stretch and how far along it, 0 to 1.
 fn zur_strecke(a: Ort, b: Ort, p: Ort) -> (f32, f32) {
@@ -359,10 +363,21 @@ impl Riss {
         // Water lies anywhere but behind the castle.
         let wasser = z.zwischen(-1.95, 1.95);
         let (mut seen, mut fluss, mut furten, mut weiten) = (vec![], vec![], vec![], vec![]);
-        let see = |z: &mut Zufall, mitte: Ort, r: f32| See { mitte, r, streck: z.zwischen(1., 1.7), dreh: z.zwischen(0., PI), wellen: [0.; 3].map(|_| z.zwischen(0., TAU)), buchten: [z.zwischen(0., 0.12), z.zwischen(0.06, 0.18), z.zwischen(0.03, 0.12)] };
+        let see = |z: &mut Zufall, mitte: Ort, r: f32| See {
+            mitte,
+            r,
+            streck: z.zwischen(1., 1.7),
+            dreh: z.zwischen(0., PI),
+            wellen: [0.; 3].map(|_| z.zwischen(0., TAU)),
+            buchten: [z.zwischen(0., 0.12), z.zwischen(0.06, 0.18), z.zwischen(0.03, 0.12)],
+        };
         // Out in this direction, so far that it leaves the houses and the castle hill alone.
         let hin = |w: f32, r: f32, luft: f32| {
-            (0..80).map(|k| 20. + r + k as f32).map(|l| [dorf[0] + l * w.sin(), dorf[1] + l * w.cos()]).find(|&o| abstand(o, dorf) > r * 1.2 + luft && abstand(o, BURG) > r * 1.2 + 24.).unwrap_or([80., 40.])
+            (0..80)
+                .map(|k| 20. + r + k as f32)
+                .map(|l| [dorf[0] + l * w.sin(), dorf[1] + l * w.cos()])
+                .find(|&o| abstand(o, dorf) > r * 1.2 + luft && abstand(o, BURG) > r * 1.2 + 24.)
+                .unwrap_or([80., 40.])
         };
         match art {
             Auental => {
@@ -404,7 +419,12 @@ impl Riss {
                     }
                     let r = 3.4 + 8.8 * z.zahl().powi(3);
                     let o = [mitte[0] + z.zwischen(-24., 24.), mitte[1] + z.zwischen(-24., 24.)];
-                    if seen.len() < n && o.iter().all(|v| v.abs() < 114.) && abstand(o, dorf) > r + 30. && abstand(o, BURG) > r + 24. && seen.iter().all(|s: &See| abstand(s.mitte, o) > s.r * 1.15 + r + 5.5) {
+                    if seen.len() < n
+                        && o.iter().all(|v| v.abs() < 114.)
+                        && abstand(o, dorf) > r + 30.
+                        && abstand(o, BURG) > r + 24.
+                        && seen.iter().all(|s: &See| abstand(s.mitte, o) > s.r * 1.15 + r + 5.5)
+                    {
                         seen.push(see(z, o, r));
                     }
                 }
@@ -443,7 +463,11 @@ impl Riss {
         let nass = |seen: &[See], fluss: &[[f32; 3]], p: Ort| seen.iter().map(|s| s.ufer(p)).fold(zum_fluss(fluss, p), f32::min);
         // Rock within reach of the first quarry, clear of water and castle.
         let mut klippen: Vec<Klippe> = vec![];
-        let n = match art { Steingrund => 2 + z.unter(2), Auental => 1 + z.unter(2), _ => 1 };
+        let n = match art {
+            Steingrund => 2 + z.unter(2),
+            Auental => 1 + z.unter(2),
+            _ => 1,
+        };
         let stein = |z: &mut Zufall, von: f32, bis: f32, seen: &[See], klippen: &mut Vec<Klippe>| {
             for _ in 0..60 {
                 let (w, r) = (z.zwischen(0., TAU), z.zwischen(von, bis));
@@ -494,7 +518,12 @@ impl Riss {
         if let Some(i) = nimm(&mut offen, &|p| -nass(&seen, &fluss, p)) {
             wer.push((i, Fisch));
         }
-        let lager = match art { Auental => z.unter(2), Weiherfeld | Flusstal => 1, Steingrund => 1 + z.unter(2), Moor => z.unter(2) };
+        let lager = match art {
+            Auental => z.unter(2),
+            Weiherfeld | Flusstal => 1,
+            Steingrund => 1 + z.unter(2),
+            Moor => z.unter(2),
+        };
         // Robbers like it steep and far from the road.
         for _ in 0..lager.min(k - 3) {
             if let Some(i) = nimm(&mut offen, &|p| zwischen(winkel(p), tor) + 0.02 * nass(&seen, &fluss, p).min(20.)) {
@@ -510,13 +539,16 @@ impl Riss {
         }
         for i in offen {
             let w = z.zahl();
-            wer.push((i, match art {
-                Steingrund if w < 0.5 => Erz,
-                Weiherfeld if w < 0.5 => Korn,
-                Flusstal if w < 0.3 => Korn,
-                _ if w < 0.75 => Wald,
-                _ => Weide,
-            }));
+            wer.push((
+                i,
+                match art {
+                    Steingrund if w < 0.5 => Erz,
+                    Weiherfeld if w < 0.5 => Korn,
+                    Flusstal if w < 0.3 => Korn,
+                    _ if w < 0.75 => Wald,
+                    _ => Weide,
+                },
+            ));
         }
         wer.sort_by_key(|x| x.0);
         for (i, f) in wer {
@@ -532,9 +564,18 @@ impl Riss {
             }
         }
         // Veins: at home near the rock, elsewhere where the hills begin.
-        let reich = match art { Auental => 1., Weiherfeld => 0.85, Steingrund => 1.5, Flusstal => 0.75, Moor => 1.05 };
+        let reich = match art {
+            Auental => 1.,
+            Weiherfeld => 0.85,
+            Steingrund => 1.5,
+            Flusstal => 0.75,
+            Moor => 1.05,
+        };
         let mut adern = vec![];
-        let daheim = match art { Steingrund | Moor => 2, _ => 1 + z.unter(2) };
+        let daheim = match art {
+            Steingrund | Moor => 2,
+            _ => 1 + z.unter(2),
+        };
         let zuerst = if art == Moor || z.zahl() < 0.4 { Kohle } else { Eisen };
         for i in 0..daheim {
             for _ in 0..60 {
@@ -548,7 +589,12 @@ impl Riss {
             }
         }
         for n in &nachbarn {
-            let zahl = match n.fund { Erz => 2, Raeuber => 1 + z.unter(2), Wald | Weide => (z.zahl() < 0.3) as usize, _ => 0 };
+            let zahl = match n.fund {
+                Erz => 2,
+                Raeuber => 1 + z.unter(2),
+                Wald | Weide => (z.zahl() < 0.3) as usize,
+                _ => 0,
+            };
             let zuerst = z.zahl() < 0.5;
             for i in 0..zahl {
                 let was = if (i == 0) == zuerst { Eisen } else { Kohle };
@@ -571,19 +617,44 @@ impl Riss {
             Flusstal => ([z.zwischen(74., 84.), z.zwischen(122., 130.)], z.zwischen(13., 21.)),
             Moor => ([z.zwischen(82., 92.), 131.], z.zwischen(8., 14.)),
         };
-        let [grund, wellig] = match art { Auental => [1.1, 1.], Weiherfeld => [1.1, 0.85], Steingrund => [1.2, 0.95], Flusstal => [1.1, 0.8], Moor => [0.95, 0.42] };
+        let [grund, wellig] = match art {
+            Auental => [1.1, 1.],
+            Weiherfeld => [1.1, 0.85],
+            Steingrund => [1.2, 0.95],
+            Flusstal => [1.1, 0.8],
+            Moor => [0.95, 0.42],
+        };
         let kuppen = (0..z.unter(if art == Moor { 2 } else { 5 }))
             .map(|_| (richtung(z.zwischen(0., TAU), z.zwischen(48., 84.)), z.zwischen(15., 26.), z.zwischen(2.5, 6.)))
             .filter(|k| abstand(k.0, einfahrt) > k.1 + 4.)
             .collect();
         let lichtungen = (0..2 + z.unter(5)).map(|_| (richtung(z.zwischen(0., TAU), z.zwischen(55., 112.)), z.zwischen(7., 15.))).collect();
         let wesen = Wesen {
-            boden: match art { Auental => z.zwischen(0.95, 1.1), Weiherfeld => z.zwischen(1.15, 1.3), Steingrund => z.zwischen(0.66, 0.78), Flusstal => z.zwischen(1., 1.12), Moor => z.zwischen(0.62, 0.72) },
+            boden: match art {
+                Auental => z.zwischen(0.95, 1.1),
+                Weiherfeld => z.zwischen(1.15, 1.3),
+                Steingrund => z.zwischen(0.66, 0.78),
+                Flusstal => z.zwischen(1., 1.12),
+                Moor => z.zwischen(0.62, 0.72),
+            },
             kornkammer: nachbarn.iter().position(|n| n.fund == Korn).unwrap_or(0),
-            raeuber_ab_winter: match art { Auental | Moor => 2, _ => 1 },
-            nadel: match art { Auental => z.zwischen(-0.08, 0.08), Weiherfeld => z.zwischen(-0.22, -0.1), Steingrund => z.zwischen(0.22, 0.36), Flusstal => z.zwischen(-0.12, 0.05), Moor => z.zwischen(-0.02, 0.1) },
+            raeuber_ab_winter: match art {
+                Auental | Moor => 2,
+                _ => 1,
+            },
+            nadel: match art {
+                Auental => z.zwischen(-0.08, 0.08),
+                Weiherfeld => z.zwischen(-0.22, -0.1),
+                Steingrund => z.zwischen(0.22, 0.36),
+                Flusstal => z.zwischen(-0.12, 0.05),
+                Moor => z.zwischen(-0.02, 0.1),
+            },
             klippen: klippen.iter().map(|k| [(k.von[0] + k.nach[0]) / 2., (k.von[1] + k.nach[1]) / 2.]).collect(),
-            baeche: match art { Steingrund => true, Auental | Flusstal => z.zahl() < 0.5, _ => false },
+            baeche: match art {
+                Steingrund => true,
+                Auental | Flusstal => z.zahl() < 0.5,
+                _ => false,
+            },
             fluss,
             furten,
             paesse,
@@ -604,10 +675,21 @@ impl Riss {
             wellig,
             burgberg: [z.zwischen(3.8, 6.2), z.zwischen(0., TAU), z.zwischen(0.05, 0.22)],
             kuppen,
-            wald: match art { Auental => z.zwischen(1.1, 1.3), Weiherfeld => z.zwischen(0.55, 0.72), Steingrund => z.zwischen(1.1, 1.3), Flusstal => z.zwischen(0.8, 1.), Moor => z.zwischen(0.5, 0.65) },
+            wald: match art {
+                Auental => z.zwischen(1.1, 1.3),
+                Weiherfeld => z.zwischen(0.55, 0.72),
+                Steingrund => z.zwischen(1.1, 1.3),
+                Flusstal => z.zwischen(0.8, 1.),
+                Moor => z.zwischen(0.5, 0.65),
+            },
             lichtungen,
             waldrand: [z.zwischen(29., 38.), z.zwischen(54., 66.)],
-            laub: match art { Moor => [2, 2, 2, 0], Flusstal => [0, 1, 1, 2], Weiherfeld => [0, 1, 1, 2], _ => [0, 0, 1, 2] },
+            laub: match art {
+                Moor => [2, 2, 2, 0],
+                Flusstal => [0, 1, 1, 2],
+                Weiherfeld => [0, 1, 1, 2],
+                _ => [0, 0, 1, 2],
+            },
             nachbarn,
             adern,
         }
@@ -651,16 +733,23 @@ impl Riss {
         let w = winkel(p);
         // Longer one way than the other, wide where the corn grows, open where the road comes in.
         let korn = self.nachbarn.iter().filter(|n| n.fund == Korn).map(|n| 1. - stufe(0., 0.7, zwischen(winkel(n.mitte), w))).fold(0., f32::max);
-        let r = r * (1. - self.lang[1] * (2. * (w - self.lang[0])).cos()) - 13. * korn + 26. * (rauschen(w.sin() * 2.3 + 50., w.cos() * 2.3 + 50., s + 4) - 0.5) * stufe(40., 80., r);
+        let r =
+            r * (1. - self.lang[1] * (2. * (w - self.lang[0])).cos()) - 13. * korn + 26. * (rauschen(w.sin() * 2.3 + 50., w.cos() * 2.3 + 50., s + 4) - 0.5) * stufe(40., 80., r);
         // Every neighbour lives in a hollow of his own, or nobody would get there.
-        let mulde = self.nachbarn.iter().skip(1).map(|n| (if matches!(n.fund, Erz | Raeuber) { 0.7 } else { 0.8 }) * (1. - stufe(11., 40., abstand(n.mitte, p)))).fold(0., f32::max);
+        let mulde =
+            self.nachbarn.iter().skip(1).map(|n| (if matches!(n.fund, Erz | Raeuber) { 0.7 } else { 0.8 }) * (1. - stufe(11., 40., abstand(n.mitte, p)))).fold(0., f32::max);
         let berg = stufe(innen, aussen, r + unruhig) * zacken * (1. - 0.93 * self.wesen.pass(p)).min(1. - mulde);
         let [hoch, dreh, oval] = self.burgberg;
         let b = [p[0] - BURG[0], p[1] - BURG[1]];
         let huegel = hoch * (1. - stufe(15., 40., b[0].hypot(b[1]) * (1. + oval * (2. * (winkel(b) - dreh)).cos())));
         let kuppen: f32 = self.kuppen.iter().map(|&(o, r, h)| h * (1. - stufe(0.1 * r, r, abstand(o, p)))).sum();
         let (weit, stein) = self.klippe(p);
-        let land = self.grund + self.wellig * flach * stufe(8., 40., u) * (0.58 + 0.42 * stufe(36., 64., p[0].hypot(p[1] + 8.))) + berg * stufe(2., 30., u) + huegel * stufe(0., 9., u) + kuppen * stufe(4., 20., u) + stein * (1. - stufe(1.5, 6. + stein, weit)) * stufe(0., 6., u);
+        let land = self.grund
+            + self.wellig * flach * stufe(8., 40., u) * (0.58 + 0.42 * stufe(36., 64., p[0].hypot(p[1] + 8.)))
+            + berg * stufe(2., 30., u)
+            + huegel * stufe(0., 9., u)
+            + kuppen * stufe(4., 20., u)
+            + stein * (1. - stufe(1.5, 6. + stein, weit)) * stufe(0., 6., u);
         let h = if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land };
         // Where one wades the bed is gravel, a hand under the water.
         self.wesen.furten.iter().fold(h, |h, &f| {
@@ -687,7 +776,14 @@ impl Riss {
         let (mut summe, mut alle) = (0.35, 0.35);
         for n in &self.nachbarn {
             let nah = (1. - abstand(n.mitte, p) / 62.).max(0.).powi(2) * 3.;
-            let viel = match n.fund { Wald => 1.7, Korn => 0.3, Weide => 0.55, Fisch => 0.9, Dorf => 1., Erz | Raeuber => 1.05 };
+            let viel = match n.fund {
+                Wald => 1.7,
+                Korn => 0.3,
+                Weide => 0.55,
+                Fisch => 0.9,
+                Dorf => 1.,
+                Erz | Raeuber => 1.05,
+            };
             summe += nah * viel;
             alle += nah;
         }

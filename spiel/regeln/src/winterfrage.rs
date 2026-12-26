@@ -52,7 +52,8 @@ impl Welt {
     /// Whether the winter has this question today: one every other day, each once a winter, and only where there is a choice.
     pub(crate) fn frage_moeglich(&self, f: Frage) -> bool {
         let tag = self.tag();
-        let eben = |a: &crate::schritte::Akte| KLEIN.get(a.nr.wrapping_sub(crate::klein::AB) as usize).and_then(|k| k.frage).is_some_and(|g| a.tag + if g == f { 8 } else { TAGE } > tag);
+        let eben =
+            |a: &crate::schritte::Akte| KLEIN.get(a.nr.wrapping_sub(crate::klein::AB) as usize).and_then(|k| k.frage).is_some_and(|g| a.tag + if g == f { 8 } else { TAGE } > tag);
         if self.chronik().iter().rev().any(eben) {
             return false;
         }

@@ -235,7 +235,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.3, 2.3],
         Blumenzuber | Tannenzuber => [0.82, 0.82],
-            Futterheu => [1.5, 1.3],
+        Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
         Steinstapel => [1.3, 1.],
@@ -432,12 +432,26 @@ fn strohmann(w: &mut Werk) {
         }
         let aermel: Vec<Vec<V>> = [(0.12, 0.115), (0.24, 0.098), (0.36, 0.082), (0.47, 0.092)]
             .iter()
-            .map(|&(x, d)| (0..=8).map(|i| { let k = kreis(i as f32 * PI / 4. * r); V(x * r, y(x) + k.0 * d, k.2 * d - 0.01) }).collect())
+            .map(|&(x, d)| {
+                (0..=8)
+                    .map(|i| {
+                        let k = kreis(i as f32 * PI / 4. * r);
+                        V(x * r, y(x) + k.0 * d, k.2 * d - 0.01)
+                    })
+                    .collect()
+            })
             .collect();
         w.zug_offen(0.6, Tuch, SACK * 0.95, &aermel);
     }
     // The head: a smaller sack, tied off at the neck.
-    w.kranz(0.7, Tuch, SACK * 1.12, V(0., 0., 0.01), &ringe(&[(0.1, 1.415), (0.062, 1.445), (0.062, 1.462), (0.112, 1.5), (0.138, 1.57), (0.134, 1.65), (0.1, 1.72), (0., 1.74)], &[1, 4, 5]), n);
+    w.kranz(
+        0.7,
+        Tuch,
+        SACK * 1.12,
+        V(0., 0., 0.01),
+        &ringe(&[(0.1, 1.415), (0.062, 1.445), (0.062, 1.462), (0.112, 1.5), (0.138, 1.57), (0.134, 1.65), (0.1, 1.72), (0., 1.74)], &[1, 4, 5]),
+        n,
+    );
     // The pot sits askew, rim, belly and one ear.
     let topf = [(0.146, 1.655), (0.166, 1.65), (0.17, 1.664), (0.15, 1.676), (0.16, 1.74), (0.15, 1.81), (0.105, 1.852), (0., 1.862)];
     let ab = w.netze.iter().map(|n| n.ort.len()).collect::<Vec<_>>();
@@ -481,7 +495,12 @@ fn strohmann(w: &mut Werk) {
         let auge = if r > 0. { 0.013 } else { 0.0165 };
         for i in 0..3 {
             let k = (i as f32 - 1.) * auge * 0.75;
-            strich(w, RUSS, &[vorn(0.05 * r - auge * (1. - (i as f32 - 1.).abs() * 0.35), 1.583 + k), vorn(0.05 * r + auge * (1. - (i as f32 - 1.).abs() * 0.35), 1.583 + k)], auge * 0.42);
+            strich(
+                w,
+                RUSS,
+                &[vorn(0.05 * r - auge * (1. - (i as f32 - 1.).abs() * 0.35), 1.583 + k), vorn(0.05 * r + auge * (1. - (i as f32 - 1.).abs() * 0.35), 1.583 + k)],
+                auge * 0.42,
+            );
         }
         // The moustache turns up at the ends.
         strich(w, RUSS, &[vorn(0.004 * r, 1.545), vorn(0.03 * r, 1.538), vorn(0.055 * r, 1.541), vorn(0.076 * r, 1.556), vorn(0.082 * r, 1.57)], 0.007);
@@ -1052,7 +1071,16 @@ fn wiege(w: &mut Werk) {
     // He could not leave it at that.
     w.lokal(V(x + 0.014, 0.25, 0.), Z * -1., |w| {
         for r in [-1., 1.] {
-            w.platte(1., Tuch, OXID, if r > 0. { [V(0., -0.05, 0.), V(0.05, 0.01, 0.), V(0.028, 0.04, 0.), V(0., 0.02, 0.)] } else { [V(0., -0.05, 0.), V(0., 0.02, 0.), V(-0.028, 0.04, 0.), V(-0.05, 0.01, 0.)] });
+            w.platte(
+                1.,
+                Tuch,
+                OXID,
+                if r > 0. {
+                    [V(0., -0.05, 0.), V(0.05, 0.01, 0.), V(0.028, 0.04, 0.), V(0., 0.02, 0.)]
+                } else {
+                    [V(0., -0.05, 0.), V(0., 0.02, 0.), V(-0.028, 0.04, 0.), V(-0.05, 0.01, 0.)]
+                },
+            );
         }
     });
 }
@@ -1096,7 +1124,13 @@ fn gans(w: &mut Werk) {
     let (grau, hell, dunkel) = (V(1.9, 1.75, 1.5), V(2.6, 2.5, 2.2), V(0.12, 0.1, 0.09));
     w.zug(1., Tuch, hell, &[ring(-0.44, 0.03, 0.05, 0.03), ring(-0.27, 0.01, 0.1, 0.1)], false);
     w.zug(1., Tuch, grau, &[ring(-0.27, 0.01, 0.1, 0.1), ring(-0.08, 0., 0.15, 0.15), ring(0.14, 0., 0.14, 0.14), ring(0.3, 0.02, 0.07, 0.08)], false);
-    w.zug(1., Tuch, dunkel, &[ring(0.29, 0.02, 0.06, 0.065), ring(0.46, 0.035, 0.04, 0.045), ring(0.68, 0.05, 0.038, 0.04), ring(0.75, 0.06, 0.052, 0.055), ring(0.83, 0.055, 0.035, 0.035)], false);
+    w.zug(
+        1.,
+        Tuch,
+        dunkel,
+        &[ring(0.29, 0.02, 0.06, 0.065), ring(0.46, 0.035, 0.04, 0.045), ring(0.68, 0.05, 0.038, 0.04), ring(0.75, 0.06, 0.052, 0.055), ring(0.83, 0.055, 0.035, 0.035)],
+        false,
+    );
     w.zug(1., Tuch, V(1.7, 0.7, 0.12), &[ring(0.82, 0.05, 0.026, 0.022), ring(0.92, 0.04, 0.012, 0.008)], false);
     // The tail is a fan.
     w.zug(1., Tuch, dunkel, &[ring(-0.6, 0.035, 0.12, 0.006), ring(-0.4, 0.03, 0.045, 0.012)], false);
