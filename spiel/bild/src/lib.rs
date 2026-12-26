@@ -8,7 +8,6 @@ mod beobachten;
 mod blickfeld;
 mod brand;
 mod buch;
-#[cfg(target_os = "linux")]
 mod dunkel;
 mod eisloch;
 mod fenster;
