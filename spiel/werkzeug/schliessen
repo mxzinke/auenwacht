@@ -13,7 +13,7 @@ HEIM = CACHE / "auenwacht-werk/ladezeit" / SPIEL.parent.name
 GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
 FREI = HEIM / "godot"
 PROJEKT = FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
-LADEN, NEU, MESSEN, WEITER = ["stand laden 2"], ["knopf Neues Dorf", "warte 6", "knopf Hier anfangen"], ["knopf Leistung messen"], ["knopf Weiterspielen"]
+LADEN, NEU, MESSEN, WEITER = ["stand laden 2"], ["knopf Neues Dorf", "warte 6", "knopf Hier anfangen"], ["knopf Einstellungen", "warte 3", "knopf Fortgeschritten", "warte 3", "knopf Leistung messen"], ["knopf Weiterspielen"]
 # Name: Knöpfe, Marke, Sekunden danach, welcher Stand in Fach 0 liegen soll (0: der alte, 2: der geladene, neu: ein frisches Tal)
 PHASEN = {
     "anfang": ([], "Vulkan", 0.4, 0), "bereit": ([], "Spiel bereit", 0, 0), "menue": ([], "MENÜ", 0, 0), "titelbau": ([], "MENÜ", 6, 0), "titelsteht": ([], "STEHT", 0, 0), "titel": ([], "VORHANG AUF", 1, 0),
@@ -85,7 +85,11 @@ def phase(name):
     da = p.poll() is None and time.time() - seit < 200
     time.sleep(danach)
     klar = {k: v for k, v in env.items() if k != "LD_PRELOAD"}
-    fenster = subprocess.run(["xdotool", "search", "--name", "Auenwacht"], env=klar, capture_output=True, text=True).stdout.split()
+    # Ganz am Anfang nennt Godot die Karte, bevor das Fenster da ist.
+    fenster, bis = [], time.time() + 20
+    while not fenster and p.poll() is None and time.time() < bis:
+        fenster = subprocess.run(["xdotool", "search", "--name", "Auenwacht"], env=klar, capture_output=True, text=True).stdout.split()
+        time.sleep(0.05)
     zu = time.time()
     for f in fenster:
         schliesse(anzeige, int(f))

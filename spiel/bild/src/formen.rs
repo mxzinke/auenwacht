@@ -60,7 +60,7 @@ pub fn farben_bestellen() {
 }
 /// Which chip, which driver and which game: for each combination everything is translated once.
 fn farbzettel() -> String {
-    let mut chip = RenderingServer::singleton();
+    let chip = RenderingServer::singleton();
     format!("{} {} {} {}", env!("CARGO_PKG_VERSION"), chip.get_video_adapter_name(), chip.get_video_adapter_api_version(), Os::singleton().get_version())
 }
 const FARBZETTEL: &str = "user://farben.txt";
