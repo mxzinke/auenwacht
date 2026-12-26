@@ -58,6 +58,21 @@ pub fn farben_bestellen() {
         }
     }
 }
+/// Which chip, which driver and which game: for each combination everything is translated once.
+fn farbzettel() -> String {
+    let mut chip = RenderingServer::singleton();
+    format!("{} {} {} {}", env!("CARGO_PKG_VERSION"), chip.get_video_adapter_name(), chip.get_video_adapter_api_version(), Os::singleton().get_version())
+}
+const FARBZETTEL: &str = "user://farben.txt";
+/// Whether this game has never been drawn on this machine.
+pub fn neue_farben() -> bool {
+    FileAccess::get_file_as_string(FARBZETTEL).to_string() != farbzettel()
+}
+pub fn farben_gemischt() {
+    if let Some(mut f) = FileAccess::open(FARBZETTEL, file_access::ModeFlags::WRITE) {
+        f.store_string(&farbzettel());
+    }
+}
 /// Asks whether Godot's helpers have nothing left to do. As many small errands as there are helpers: each notes who runs it and then adds up a long text for some milliseconds.
 /// Only if everybody had exactly one of them nobody was still busy with something older.
 pub struct Mischer {

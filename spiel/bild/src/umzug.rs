@@ -11,6 +11,8 @@ use vorhang::Vorhang;
 const HAPPEN: f64 = 26.;
 /// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
 const GROSSER_HAPPEN: f64 = 60.;
+/// How much of the way the cart has gone when everything stands, but this machine has yet to learn how to draw it.
+const BAUEN: f32 = 0.55;
 type Fertig = (Welt, Teile, Option<Beiwagen>);
 type Danach = Box<dyn FnOnce(&mut Spiel)>;
 
@@ -181,7 +183,11 @@ impl Spiel {
     }
     pub(crate) fn vorhang_zu(&mut self) {
         if self.vorhang.as_ref().is_none_or(|v| v.titel || !v.zu()) {
-            self.haenge(Vorhang::karte());
+            let mut v = Vorhang::karte();
+            if self.kalt {
+                v.erstes_mal();
+            }
+            self.haenge(v);
         }
     }
     /// Whether the player sees nothing of the village yet, and it nothing of him.
@@ -361,7 +367,7 @@ impl Spiel {
             return true;
         };
         if let (Some(v), Some(u)) = (&mut self.vorhang, &self.umzug) {
-            v.weiter(u.arbeit.anteil(), dt);
+            v.weiter(u.arbeit.anteil() * if self.kalt { BAUEN } else { 1. }, dt);
         }
         if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
@@ -429,9 +435,16 @@ impl Spiel {
                 self.beiwagen = None;
                 self.dreidimensional();
                 profil::lademarke("FARBEN DA");
+                if std::mem::take(&mut self.kalt) {
+                    formen::farben_gemischt();
+                }
+                self.farbzeit = 0.;
+            } else {
+                self.farbzeit += dt;
             }
             if let Some(v) = &mut self.vorhang {
-                v.weiter(1., dt);
+                // Nobody knows how much there is still to do. The cart goes on, ever more slowly, but it does not arrive too early.
+                v.weiter(if self.kalt { 1. - (1. - BAUEN) * (-self.farbzeit / 25.).exp() } else { 1. }, dt);
             }
             return;
         }

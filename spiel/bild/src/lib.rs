@@ -128,6 +128,10 @@ struct Spiel {
     merkzettel: String,
     /// The window is closing. Godot still asks for one more picture, and in that nobody shall begin a new village and put the old one aside.
     feierabend: bool,
+    /// The first time on this machine: most of the wait is for the driver of the chip, see `Umzug`.
+    kalt: bool,
+    /// Seconds since everything stands and only that is missing.
+    farbzeit: f32,
     gelesen: umzug::Vorgelesen,
     /// Since when one sees the town behind the title.
     titel_seit: f32,
@@ -551,6 +555,8 @@ impl INode3D for Spiel {
             vorgelesen: None,
             merkzettel: String::new(),
             feierabend: false,
+            kalt: false,
+            farbzeit: 0.,
             gelesen: Default::default(),
             titel_seit: 0.,
             fundbuero: Default::default(),
@@ -687,6 +693,7 @@ impl INode3D for Spiel {
             }
         }
         if self.sanft {
+            self.kalt = formen::neue_farben();
             self.titelstadt();
         } else {
             self.buehne();
