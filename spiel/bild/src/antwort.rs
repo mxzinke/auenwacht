@@ -147,7 +147,7 @@ impl Werk {
         stumm(&z.clone().upcast());
         let w = self.clone();
         let lohn = x.lohn;
-        let name = if offen { "Bis dahin wartet die Antwort" } else { "Bis dahin gilt dein Wort" };
+        let name = if offen { "So lange warten sie auf dich" } else { "Bis dahin Wort halten" };
         z.zettel(name, Rc::new(move || w.fristzettel(offen, lohn).upcast()));
         z.set_mouse_filter(MouseFilter::PASS);
         z

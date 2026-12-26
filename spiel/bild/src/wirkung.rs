@@ -247,7 +247,7 @@ impl Wirkung {
         }
     }
     pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
-        use regeln::leute::{Fuhre, Haltung, Wer};
+        use regeln::leute::{Fuhre, Haltung};
         self.boden(welt, leute, kamera);
         self.boden = [wetter.nass, wetter.schnee];
         self.rest += dt;

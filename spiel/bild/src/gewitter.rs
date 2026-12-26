@@ -6,7 +6,6 @@ use godot::classes::light_3d::Param;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, AudioStream, AudioStreamPlayer, DirectionalLight3D, MeshInstance3D, StandardMaterial3D, directional_light_3d::SkyMode};
 use godot::prelude::*;
-use regeln::Welt;
 
 /// Metres that sound goes in a second.
 const SCHALL: f32 = 340.;
@@ -78,8 +77,8 @@ impl Gewitter {
         (self.los >> 8) as f32 / (1u32 << 24) as f32
     }
     /// Says whether a close clap has just been heard: the dogs answer that.
-    pub fn zeige(&mut self, welt: &Welt, kamera: &mut Kamera, tempo: f32, dt: f32) -> bool {
-        let stark = regeln::wetter::gewitter(welt.zeit);
+    pub fn zeige(&mut self, zeit: f64, kamera: &mut Kamera, tempo: f32, dt: f32) -> bool {
+        let stark = regeln::wetter::gewitter(zeit);
         if stark > 0.3 && tempo > 0. {
             self.naechster -= dt;
             if self.naechster < 0. {

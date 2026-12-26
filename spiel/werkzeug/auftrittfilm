@@ -1,0 +1,18 @@
+#!/bin/bash
+# Nimmt den Auftritt auf, wie ihn ein Spieler sieht, Bild für Bild mit Ton:  auftrittfilm AUS.mp4 [lang|kurz] [SEKUNDEN] [WEITERE ARGUMENTE]
+# BILDER=30 je Sekunde, GROESSE=1920x1080. Dazu alle halbe Sekunde ein Bild als Bogen in AUS.jpg. Eigene Spieldaten, der echte Stand bleibt unberührt.
+hier=$(cd "$(dirname "$0")" && pwd); aus=$(realpath -m "$1"); wie=${2:-lang}; dauer=${3:-22}; shift 3 2>/dev/null
+cd "$hier/.." || exit 1; mkdir -p "$(dirname "$aus")"
+G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
+g=${GROESSE:-1920x1080}; b=${BILDER:-30}
+T=$(mktemp -d -p "$(dirname "$aus")"); cd "$hier/.."; trap 'cp "$T/log" "${aus%.mp4}.log"; rm -rf "$T" godot/override.cfg' EXIT
+export MESA_VK_WSI_DEBUG=sw XDG_DATA_HOME=${DATEN:-$T/daten}; mkdir -p "$XDG_DATA_HOME"
+printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\n[editor]\nmovie_writer/video_quality=0.95\n' ${g%x*} ${g#*x} > godot/override.cfg
+[ -f ../.local/gpu/node.so ] && haken=$PWD/../.local/gpu/node.so
+LD_PRELOAD=$haken "$hier/dran" spiel xvfb-run -a -s "-screen 0 3440x1664x24" "$G" --path godot --resolution $g --write-movie "$T/roh.avi" --fixed-fps $b --quit-after $((dauer * b)) -- --auftritt-$wie "$@" > "$T/log" 2>&1
+grep -E "panick|ERROR|SPUR" "$T/log" | sort | uniq -c | sort -rn | head -${ZEILEN:-12} | cut -c1-220
+ffmpeg -v error -y -i "$T/roh.avi" -c:v libx264 -crf 19 -preset medium -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart "$aus" || exit 1
+mkdir -p "${aus%.mp4}"; rm -f "${aus%.mp4}"/*.jpg
+ffmpeg -v error -y -i "$T/roh.avi" -vf fps=2 -q:v 2 "${aus%.mp4}/%02d.jpg"
+montage "${aus%.mp4}"/*.jpg -tile 4x -geometry 640x+4+4 -background '#111' "${aus%.mp4}.jpg"
+ls -la "$aus"
