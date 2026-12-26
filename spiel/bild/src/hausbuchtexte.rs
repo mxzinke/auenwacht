@@ -1260,7 +1260,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Schreckt ab", vec![t(T::Wachen), t(T::Ring), b(Art::Bergfried), t(T::Nachbarn)]),
                 reihe("Wie viele", vec![Bild(z("gesicht", "raeuber"), "2 bis 10".into(), "Räuber auf einmal")]),
             ],
-            format!("Sie kommen erst ab dem Dorf und frühestens zum ersten oder zweiten Winter. Nach einem Überfall ist mindestens {ATEMPAUSE} Tage Ruhe, außer du vertreibst Räuber aus ihrem Lager: Dann kommen ihre Freunde. Beute kannst du am nächsten Tag zurückholen."),
+            format!("Sie kommen erst ab dem Dorf und frühestens zum ersten oder zweiten Winter. Nach einem Überfall ist mindestens {ATEMPAUSE} Tage Ruhe, außer du vertreibst Räuber aus ihrem Lager: Dann kommen ihre Freunde. Beute kannst du am nächsten Tag zurückholen. Im Kampf stehen sie einander bei."),
             "Ich hab keine Angst vor Räubern. Ich steh nur gern unter dem Tisch.",
         ),
         T::Diebe => (
