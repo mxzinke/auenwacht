@@ -1593,12 +1593,15 @@ mod proben {
     /// The rank in the book is the one at which the game lets us build it.
     #[test]
     fn rang_im_buch_ist_der_rang_im_spiel() {
+        assert!(Art::ALLE.into_iter().filter(|a| a.vorhaben()).all(|a| a.ab() >= Rang::Dorf), "ein Vorhaben ohne Rang");
         let mut welt = Welt::neu(1);
         for r in Rang::ALLE {
             (welt.rang, welt.offen) = (r, r.reicht() - 1);
             for a in Art::ALLE.into_iter().filter(|a| *a != Art::Burg && !a.burgteil() && !a.vorhaben()) {
                 assert_eq!(welt.erlaubt(a), r >= a.ab(), "{a:?} als {r:?}");
             }
+            // One after the other, so only the first of them can be asked for in an empty valley.
+            assert_eq!(welt.erlaubt(Art::VORHABEN[0]), r >= Art::VORHABEN[0].ab(), "{r:?}");
             for (i, a) in Art::BURG.into_iter().enumerate() {
                 welt.bauten[0].stufe = i as u8;
                 assert_eq!(welt.burg_naechstes() == Some(a), r >= a.ab(), "{a:?} als {r:?}");
