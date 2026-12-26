@@ -1458,9 +1458,19 @@ impl Tafel {
             _ => stempel(|h| was.hash(h)) | 2,
         };
         self.hand.setze(st, || {
+            // Nothing is made before it is sure to be hung up: a row left behind stays until the end.
+            let da = match was {
+                Hand::Leer => false,
+                Hand::Kopf(id) => welt.wer(*id).is_some(),
+                Hand::Umsetzen(id, b, _) => welt.wer(*id).is_some() && welt.bau(*b).is_some(),
+                _ => true,
+            };
+            if !da {
+                return None;
+            }
             let mut z = w.zeile(10);
             match was {
-                Hand::Leer => return None,
+                Hand::Leer => {}
                 Hand::Preis(preis, nein, ernte) => {
                     for &(x, n, fehlt) in preis {
                         let Some(&ware) = Ware::ALLE.get(x as usize) else {
@@ -3014,6 +3024,12 @@ impl Werk {
         let w = self;
         let mut r = w.rahmen("tafel", 15.);
         let mut z = w.zeile(8);
+        // The main street counts only what it still lacks, so each price says for how many metres.
+        let meter = |n: u32| {
+            let mut m = w.text(&format!("{n} m"), 16, false);
+            m.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            m
+        };
         for (p, name, titel) in [(&s.kies, "kiesweg", "Kiesweg"), (&s.pflaster, "pflaster", "Pflasterstraße")] {
             let Some(p) = p else { continue };
             let mut v = w.stapel(3);
@@ -3033,20 +3049,20 @@ impl Werk {
             };
             v.add_child(&w.knopf_mit(bild("bau", name), 74., p.erste, titel, Rc::new(zu), Wunsch::Strasse(p.decke)));
             v.add_child(&w.preiszeile(&p.preis));
+            v.add_child(&meter(p.meter));
             z.add_child(&v);
         }
         if let Some(p) = &s.haupt {
             let mut v = w.stapel(3);
             v.add_child(&w.knopf(bild("bau", "hauptstrasse"), 74., false, texte::HAUPTSTRASSE, Wunsch::Hauptstrasse));
             v.add_child(&w.preiszeile(&p.preis));
+            v.add_child(&meter(p.meter));
             z.add_child(&v);
         }
         if s.fest > 0 {
             let mut v = w.stapel(3);
             v.add_child(&w.knopf(bild("knopf", "strasse_weg"), 52., false, "Aufreißen. Die meisten Steine kommen zurück.", Wunsch::Rueckbau));
-            let mut m = w.text(&format!("{} m", s.fest), 16, false);
-            m.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            v.add_child(&m);
+            v.add_child(&meter(s.fest));
             z.add_child(&v);
         }
         // Length and use stand at the pointer.
@@ -4158,8 +4174,8 @@ impl Werk {
         if v.stand == S::Laeuft && !kind {
             // The bet is on: who is ahead?
             for (k, m) in [Some(v.mensch), v.zweiter].into_iter().flatten().enumerate() {
+                let Some(m) = welt.wer(m) else { continue };
                 let mut z = self.zeile(8);
-                let m = welt.wer(m)?;
                 z.add_child(&self.kopfknopf(m, 46., false, &m.name));
                 let mut l = self.text(&m.name, 17, false);
                 l.set_custom_minimum_size(Vector2::new(120., 0.));
@@ -4376,6 +4392,12 @@ impl Werk {
     /// without `kopf` where his face is already to be seen.
     fn meisterzeile(&self, welt: &Welt, bau: Option<u32>, kopf: bool) -> Option<Gd<PanelContainer>> {
         use regeln::meister::{HANDGELD, MEISTER, Phase, TAGELOHN};
+        let da = welt.baumeister.da.as_ref();
+        let angebot = welt.meister_angebot().filter(|(_, id)| bau.is_none_or(|b| b == *id));
+        // Nothing to say: then no row either, for nobody would ever free it.
+        if da.map_or(angebot.is_none(), |g| welt.wer(g.mensch).is_none() || bau.is_some_and(|b| b != g.bau)) {
+            return None;
+        }
         let mut z = self.zeile(9);
         let taler = |s: &Self| s.bild(bild("ware", "taler"), 28., "Kostet Taler");
         let wirkt = |s: &Self, z: &mut Gd<HBoxContainer>, wer: u8| {
@@ -4386,8 +4408,8 @@ impl Werk {
                 &format!("Zum Abschied: {}. Hübsche Dächer locken Reisende und heben die Laune.", texte::schmuckname(wer)),
             ));
         };
-        if let Some(g) = &welt.baumeister.da {
-            let m = welt.wer(g.mensch).filter(|_| bau.is_none_or(|b| b == g.bau))?;
+        if let Some(g) = da {
+            let m = welt.wer(g.mensch)?;
             if kopf {
                 z.add_child(&self.kopfknopf(m, 52., false, &m.name));
             }
@@ -4405,7 +4427,7 @@ impl Werk {
             wirkt(self, &mut z, g.wer);
             return Some(self.streifen(&z, false));
         }
-        let (wer, id) = welt.meister_angebot().filter(|(_, id)| bau.is_none_or(|b| b == *id))?;
+        let (wer, id) = angebot?;
         let (name, reich) = (MEISTER[wer as usize].0, welt.taler >= HANDGELD);
         let tu = if reich { Wunsch::Tu(Befehl::Baumeister) } else { Wunsch::Sag(format!("{name} will {HANDGELD} Taler Handgeld. Da sind {}.", welt.taler)) };
         let mut kopf = self.medaillon(bild("gesicht", &texte::meisterbild(wer)), 58., false, &format!("{name} kommt mit Karren und treibt den Bau an. Ein Bett ist frei."), tu);
