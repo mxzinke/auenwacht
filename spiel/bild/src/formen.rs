@@ -651,6 +651,8 @@ impl Stoffe {
     pub fn neu() -> Self {
         let mut haus = ShaderMaterial::new_gd();
         haus.set_shader(&load::<Shader>("res://shader/haus.gdshader"));
+        // First of all that is solid: seen from close by, half the wood stands behind houses, and its leaves are dear to sort out.
+        haus.set_render_priority(-2);
         for (feld, ende) in [("bild", ""), ("bild_n", "_n"), ("bild_r", "_r")] {
             let bilder = LAGEN
                 .iter()

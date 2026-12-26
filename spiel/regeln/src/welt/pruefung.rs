@@ -52,6 +52,7 @@ impl Welt {
         // The oldest walls get theirs only from `alte_mauern`.
         let mauer = |b: &crate::Bau| b.wehr.is_some() || !b.art.wehr();
         sonst(self.fassung == 0 || self.bauten.iter().all(mauer), "Der Mauer im Stand fehlt ein Stück")?;
+        sonst(self.bauten.iter().all(|b| b.dach.as_ref().is_none_or(|d| !d.wege.is_empty() && da(d.fuss))), "Einem Dach im Stand fehlt seine Leiter")?;
         let steht = |id: u32| self.bauten.iter().any(|b| b.id == id);
         sonst(einmalig(self.haushalte.iter().map(|h| h.id)), "Die Familien im Stand sind durcheinander")?;
         sonst(self.haushalte.iter().all(|h| h.haus.is_none_or(steht)), "Einer Familie im Stand fehlt ihr Haus")?;

@@ -1,5 +1,6 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 mod art;
+mod dach;
 mod pruefen;
 mod setzen;
 mod stand;

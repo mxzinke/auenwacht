@@ -320,27 +320,59 @@ fn der_nachbar_gibt_ab_ehe_jemand_verhungert() {
     assert!(arm < 2. && reich <= 0., "{arm} und {reich}");
     w.bilanz().unwrap();
 }
-/// Nobody is on his feet and there is nothing left: the brothers do not come for the funeral alone, they bring bread and wood.
-#[test]
-fn die_brueder_kommen_ehe_jemand_stirbt() {
+/// One family in bed in winter, with nothing in the house and nobody else in the valley.
+fn alle_im_bett(not: f32) -> Welt {
     let (mut w, ids) = winter(7);
+    w.zeit = (13. + 5. / 24.) * TAG as f64;
     let h = ids[0];
     let id = haus(&mut w, h, [-18., 18.]);
     w.leute.retain(|m| m.haushalt == h);
     w.haushalte.retain(|x| x.id == h);
     let mitte = w.bau(id).unwrap().ort;
     w.leute.iter_mut().for_each(|m| (m.krank, m.drin, m.ort, m.arbeit) = (true, Some(id), mitte, None));
-    (w.haushalte[0].hunger, w.haushalte[0].kalt, w.haushalte[0].glut) = (2.5, 2.5, 0.);
-    let koepfe = w.einwohner();
-    let mut gemeldet = false;
-    stunden(&mut w, 36., |w| {
-        gemeldet |= w.meldungen.iter().any(|m| matches!(m.was, Was::Brueder));
+    (w.haushalte[0].hunger, w.haushalte[0].kalt, w.haushalte[0].glut) = (not, not, 0.);
+    w
+}
+/// Nobody is on his feet and there is nothing left: the brothers do not come for the funeral alone, they bring bread and wood.
+/// But the word needs a day to get to them.
+#[test]
+fn die_brueder_kommen_ehe_jemand_stirbt() {
+    let mut w = alle_im_bett(2.);
+    let (koepfe, wann) = (w.einwohner(), w.brueder_kommen());
+    assert_eq!(wann, Some(14));
+    let mut da = None;
+    stunden(&mut w, 40., |w| {
+        da = da.or(w.meldungen.iter().any(|m| matches!(m.was, Was::Brueder)).then(|| w.tag()));
         w.bilanz().unwrap();
     });
-    assert!(gemeldet);
-    assert_eq!(w.einwohner(), koepfe);
+    assert_eq!((da, w.einwohner()), (wann, koepfe));
     let x = &w.haushalte[0];
-    assert!(x.hunger < 2.5 && x.kalt < 2.5, "Hunger {}, Kälte {}", x.hunger, x.kalt);
+    assert!(x.hunger < 2. && x.kalt < 2., "Hunger {}, Kälte {}", x.hunger, x.kalt);
     stunden(&mut w, 24., |_| {});
     assert!(w.beistand.is_empty(), "und dann gehen sie wieder heim");
+}
+/// The monastery makes up for one bad week, not for a lord who never does anything: from the fifth day on somebody dies, and in the end the village is empty.
+#[test]
+fn wer_nie_etwas_tut_verliert_sein_dorf() {
+    let mut w = alle_im_bett(4.);
+    let koepfe = w.einwohner();
+    let mut gaben = 0;
+    let mut gesehen = w.gemeldet;
+    let mut toter = None;
+    for _ in 0..10 * 24 {
+        stunden(&mut w, 1., |_| {});
+        let neu = (w.gemeldet - gesehen).min(w.meldungen.len() as u64) as usize;
+        gaben += w.meldungen.iter().rev().take(neu).filter(|m| matches!(m.was, Was::Brueder)).count();
+        gesehen = w.gemeldet;
+        if w.geschichte.tote > 0 && toter.is_none() {
+            toter = Some(w.zeit / TAG as f64 - 13.);
+        }
+        // Whatever somebody might still find or earn: here nothing ever gets into the stores.
+        w.bauten.iter_mut().filter(|b| b.art != Art::Wohnhaus).for_each(|b| b.lager = Default::default());
+        w.land.baeume.clear();
+    }
+    println!("erster Toter nach {toter:?} Tagen, {gaben} mal Gaben, von {koepfe} noch {}", w.einwohner());
+    assert!(toter.is_some_and(|t| t < 2.), "{toter:?}");
+    assert_eq!(gaben, 1);
+    assert!(w.geschichte.tote >= 2, "{}", w.geschichte.tote);
 }
