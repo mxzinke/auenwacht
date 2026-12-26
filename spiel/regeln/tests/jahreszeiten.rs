@@ -47,7 +47,8 @@ impl Kalender {
                 // The last hours of a day may run over into the next one.
                 (Haltung::Scheren, _) => self.sieh(w, "Schafschur".into(), (2..=4).contains(&tag)),
                 (Haltung::Saeen, Some(Art::Acker)) => self.sieh(w, "Aussaat".into(), !(7..8).contains(&tag) && tag < 13),
-                (Haltung::Sicheln, _) => self.sieh(w, "Kornernte".into(), (8..12).contains(&tag)),
+                // Rye is ripe from the second half of July.
+                (Haltung::Sicheln, _) => self.sieh(w, "Kornernte".into(), (6..12).contains(&tag)),
                 (Haltung::Dreschen, _) => self.sieh(w, "Dreschen".into(), tag >= 8),
                 (Haltung::Jaeten, Some(Art::Acker)) => self.sieh(w, "Feldarbeit".into(), tag < 13),
                 (Haltung::Schlittern | Haltung::Eishacken, _) => self.sieh(w, "Eisvergnügen".into(), w.eis.dick > 0. && !(3..11).contains(&tag)),
