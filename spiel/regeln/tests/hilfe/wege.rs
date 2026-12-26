@@ -294,7 +294,7 @@ impl Rat {
             }
             let mitte = match art {
                 Berghuette if zahl(art) > 0 => adern[zahl(art) - 1].1.ort,
-                Berghuette => land::TAELER[w.land.tal as usize].klippen[0],
+                Berghuette => w.land.wesen.klippen[0],
                 Uferhaus => [20., 13.],
                 Bauernhof => [-32., 20.],
                 Marktplatz => [-22., 24.],
@@ -314,13 +314,13 @@ impl Rat {
                 }
             }
             if art == Marktplatz && w.erlaubt(Vorposten) && zahl(Vorposten) == 0 {
-                let t = &land::TAELER[w.land.tal as usize];
-                let g = &w.land.gebiete[t.kornkammer];
+                let kammer = w.land.wesen.kornkammer;
+                let g = &w.land.gebiete[kammer];
                 if g.kauf.is_some() && !g.eigen {
                     return None;
                 }
                 if !g.eigen && w.taler >= g.preis {
-                    return Some(Befehl::Gebiet(t.kornkammer));
+                    return Some(Befehl::Gebiet(kammer));
                 }
                 if !g.eigen && w.pruefe(Vorposten, g.mitte, 0.).is_ok() {
                     return Some(Befehl::Bau { art: Vorposten, ort: g.mitte, dreh: 0. });

@@ -175,7 +175,7 @@ mod proben {
                     reihe.push(f);
                 } else if !f.ends_with("heil.rs") {
                     for (i, z) in std::fs::read_to_string(&f).unwrap().lines().enumerate().filter(|(_, z)| !z.trim_start().starts_with("//")) {
-                        let weg = [".normalized()", ".orthonormalized()", ".interpolate_with(", ".looking_at(", "teile.take()"];
+                        let weg = [".normalized()", ".orthonormalized()", ".interpolate_with(", ".looking_at(", "teile.take()", ".lock().unwrap()"];
                         if weg.iter().any(|w| z.contains(w)) {
                             schlecht.push(format!("{}:{}: {}", f.display(), i + 1, z.trim()));
                         }

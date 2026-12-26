@@ -5076,18 +5076,17 @@ impl Werk {
     fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
         let mut z = self.zeile(18);
-        for i in 0..3 {
-            let tal = &regeln::land::TAELER[i as usize];
+        for saat in regeln::tal::Talart::angebot(saat) {
             let mut r = self.rahmen("sprechblase", 12.);
             let mut s = self.stapel(10);
             // Still being painted: an hourglass on the parchment.
-            let karte = fernes_tal(saat + i);
-            let mut k = self.knopf(karte.or_else(|| bild("lage", "wartet")), 290., false, "Hier anfangen", Wunsch::Neu(saat + i));
+            let (karte, name, gaben) = fernes_tal(saat).map_or((None, "…".into(), [Ware::Korn, Ware::Stamm, Ware::Eisen, Ware::Fisch].map(|w| (w, 0.))), |t| (Some(als_bild(&t.karte)), t.name, t.gaben));
+            let mut k = self.knopf(karte.or_else(|| bild("lage", "wartet")), 290., false, "Hier anfangen", Wunsch::Neu(saat));
             k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
             s.add_child(&k);
-            s.add_child(&self.wortknopf(tal.name, 290., Wunsch::Neu(saat + i)));
+            s.add_child(&self.wortknopf(&name, 290., Wunsch::Neu(saat)));
             let mut g = self.raster(2, 14);
-            for (w, n) in texte::talgaben(i as usize) {
+            for (w, n) in gaben {
                 let mut p = self.zeile(8);
                 p.add_child(&self.bild(ware(w), 34., ""));
                 p.add_child(&self.balken(n, 90., 12., Color::from_rgb(1.15, 1., 0.55)));
@@ -5095,7 +5094,7 @@ impl Werk {
                 g.add_child(&p);
             }
             s.add_child(&g);
-            s.add_child(&self.satz(texte::talspruch(i as usize), 17, 290.));
+            s.add_child(&self.satz(texte::talspruch(regeln::tal::Talart::aus_saat(saat)), 17, 290.));
             r.add_child(&s);
             z.add_child(&r);
         }
@@ -5334,16 +5333,25 @@ fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
 /// Maps of valleys nobody lives in yet, painted beside the game.
-static FERNE: std::sync::Mutex<Vec<(u64, Option<Vec<u8>>)>> = std::sync::Mutex::new(Vec::new());
+static FERNE: std::sync::Mutex<Vec<(u64, Option<FernesTal>)>> = std::sync::Mutex::new(Vec::new());
+#[derive(Clone)]
+struct FernesTal {
+    karte: Vec<u8>,
+    name: String,
+    /// Bread, wood, ore and fish, as they really lie there.
+    gaben: [(Ware, f32); 4],
+}
 /// Has the three valleys painted; how many of them are ready.
 pub fn taeler_malen(saat: u64) -> usize {
     let mut f = FERNE.lock().unwrap_or_else(|e| e.into_inner());
-    for s in saat..saat + 3 {
+    let drei = regeln::tal::Talart::angebot(saat);
+    for s in drei {
         if !f.iter().any(|x| x.0 == s) {
             f.push((s, None));
             std::thread::spawn(move || {
                 let w = Welt::neu(s);
-                let d = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
+                let karte = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
+                let d = FernesTal { karte, name: w.land.gebiete[0].name.clone(), gaben: w.gaben() };
                 if let Some(x) = FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().find(|x| x.0 == s) {
                     x.1 = Some(d);
                 }
@@ -5351,22 +5359,31 @@ pub fn taeler_malen(saat: u64) -> usize {
         }
     }
     if f.len() > 12 {
-        f.retain(|x| (saat..saat + 24).contains(&x.0) || x.1.is_none());
+        f.retain(|x| drei.contains(&x.0) || x.1.is_none());
     }
-    f.iter().filter(|x| (saat..saat + 3).contains(&x.0) && x.1.is_some()).count()
+    f.iter().filter(|x| drei.contains(&x.0) && x.1.is_some()).count()
 }
-fn fernes_tal(saat: u64) -> Option<Gd<Texture2D>> {
-    FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == saat).and_then(|x| x.1.as_deref()).map(als_bild)
+fn fernes_tal(saat: u64) -> Option<FernesTal> {
+    FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == saat).and_then(|x| x.1.clone())
 }
 fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     let n = regeln::land::N;
     let mut d = vec![[0u8; 3]; n * n];
+    use regeln::tal::Talart::*;
+    let (wiese, wasser) = match l.talart() {
+        Moor => ([160., 149., 92.], [98., 122., 126.]),
+        Steingrund => ([152., 168., 112.], [92., 140., 156.]),
+        Weiherfeld => ([180., 182., 108.], [92., 140., 156.]),
+        _ => ([166., 178., 110.], [92., 140., 156.]),
+    };
     for (i, p) in d.iter_mut().enumerate() {
         let o = regeln::Land::ort(i);
         let (y, r) = (l.y(o), l.y([o[0] + 1.5, o[1] + 1.5]));
         let licht = 1. + (y - r) * 0.28;
-        let c = if y < 0. {
-            [92., 140., 156.]
+        let c = if l.furt(o) {
+            [196., 182., 140.]
+        } else if y < 0. || l.im_bach(o) {
+            wasser
         } else if l.fels[i] {
             [158., 150., 138.]
         } else if l.belag[i] == 2 {
@@ -5374,10 +5391,10 @@ fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
         } else if l.belag[i] > 0 || l.pfad[i] > 0.4 {
             [205., 172., 120.]
         } else {
-            [166., 178., 110.]
+            wiese
         };
         let g = l.gebiet(o);
-        let rand = [[1., 0.], [0., 1.]].iter().any(|d| l.gebiet([o[0] + d[0], o[1] + d[1]]) != g);
+        let rand = y >= 0. && [[1., 0.], [0., 1.]].iter().any(|d| l.gebiet([o[0] + d[0], o[1] + d[1]]) != g);
         let f = if rand {
             0.55
         } else if l.gebiete[g].eigen {

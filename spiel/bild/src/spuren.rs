@@ -36,8 +36,57 @@ pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
 pub fn scheite(b: &Bau) -> u8 {
     b.lager[Ware::Brennholz].min(6) as u8
 }
-pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3D)> {
+/// What stands about at every wall, nothing of it a stock of the village: the butt, a ladder, crates, tubs and hollyhocks.
+fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3D)> {
+    use Art::*;
+    if !matches!(b.art, Wohnhaus | Handwerkerhaus | Taverne | Backstube | Schmiede | Bauernhof | Braukeller | Salzerei | Forsthuette | Berghuette | Uferhaus | Lager | Gaestehaus) {
+        return vec![];
+    }
+    let [w, t] = [haus.plan.bau.mass[0] / 2., haus.plan.bau.mass[1] / 2.];
+    let los = |k: u64| (b.saat / 7 + b.id as u64 * 31 + k * 17).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40;
+    let heim = b.art == Wohnhaus;
+    let familie = welt.haushalte.iter().find(|h| h.haus == Some(b.id));
+    let not = heim && familie.is_none_or(|h| h.koffer || h.hunger >= 1. || h.trauer > 0.1);
+    // Side and back walls: the front belongs to the door, and at its corners stand the turrets.
+    let mut orte = vec![(-w, -0.68 * t, -FRAC_PI_2), (w, -0.68 * t, FRAC_PI_2), (-0.55 * w, -t, PI), (0.55 * w, -t, PI), (0., -t, PI), (-w, 0.02 * t, -FRAC_PI_2), (w, 0.02 * t, FRAC_PI_2)];
+    let n = orte.len();
+    for i in (1..n).rev() {
+        orte.swap(i, los(i as u64) as usize % (i + 1));
+    }
+    let blume = Spur::Stockrosen(um.jahreszeit.min(2) as u8, (los(9) % 3) as u8);
+    let mut dinge = vec![Spur::Regentonne((los(8) % 3) as u8)];
+    if heim && !not && um.jahreszeit != 3 {
+        dinge.push(blume);
+    }
+    let sonst = if heim { [Spur::Zuber, Spur::Koerbe, Spur::Leiter, Spur::Schubkarre, Spur::Kisten] } else { [Spur::Kisten, Spur::Leiter, Spur::Schubkarre, Spur::Koerbe, Spur::Kisten] };
+    dinge.extend((0..2).map(|k| sonst[(los(20) as usize + k * 2) % 5]));
+    let hof = welt.hof_soll(b);
+    let nah: Vec<&Bau> = welt.bauten.iter().filter(|h| h.id != b.id && regeln::abstand(h.ort, b.ort) < 22.).collect();
+    let y0 = -haus.lage.origin.y;
     let mut v = vec![];
+    for (x, z, dreh) in orte {
+        let Some(&s) = dinge.first() else { break };
+        // Room for it, sideways and away from the wall.
+        let frei = [-0.6, 0., 0.6].into_iter().flat_map(|q| [0.35, 0.8].map(|d| (q, d))).all(|(q, d)| {
+            let o = haus.lage * Vector3::new(x + d * dreh.sin() + q * dreh.cos(), 0., z + d * dreh.cos() - q * dreh.sin());
+            let o = [o.x, o.z];
+            !hof.iter().any(|s| s.drin(o, 0.1))
+                && (d > 0.5 || !b.im_garten(o, 0.))
+                && !nah.iter().any(|h| h.drin(o, 0.2) || h.im_garten(o, 0.))
+                && !welt.land.ist_fels(o)
+                && welt.land.y(o) > 0.2
+                && welt.land.fest(o) == 0
+        });
+        if frei {
+            let o = haus.lage * Vector3::new(x, 0., z);
+            v.push((s, Transform3D::new(Basis::from_axis_angle(Vector3::UP, dreh), Vector3::new(x, welt.land.y([o.x, o.z]) + y0 - 0.02, z))));
+            dinge.remove(0);
+        }
+    }
+    v
+}
+pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3D)> {
+    let mut v = kram(welt, b, haus, um);
     let plan = &haus.plan.bau;
     let [w, t] = [plan.mass[0] / 2., plan.mass[1] / 2.];
     let y0 = -haus.lage.origin.y;

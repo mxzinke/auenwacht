@@ -359,7 +359,7 @@ fn main() {
             })
         })
         .map(|l| l.join().unwrap());
-    for (i, tal) in land::TAELER.iter().enumerate() {
+    for (i, tal) in tal::TAELER.iter().enumerate() {
         for (weg, d) in &laeufe {
             let d = &d[i];
             let n = d.len();
