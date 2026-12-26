@@ -68,7 +68,8 @@ struct Glied {
 thread_local! {
     /// How high the toes of a kind are when it simply stands, seen from the skeleton. The rest pose does not tell: a child is
     /// modelled on tiptoe. Whoever stands still shows it, for all of its kind.
-    static SOHLEN: RefCell<HashMap<StringName, f32>> = RefCell::default();
+    /// By number: a name of Godot would still be held here when Godot has already left.
+    static SOHLEN: RefCell<HashMap<u32, f32>> = RefCell::default();
 }
 #[derive(GodotClass)]
 #[class(base=SkeletonModifier3D, init, internal)]
@@ -213,7 +214,7 @@ impl ISkeletonModifier3D for Standfuss {
             (r.rotated(Vector3::UP, (dreht * sek).clamp(-0.9, 0.9)) - r).limit_length(Some(weit))
         };
         if dt > 0. {
-            self.sohle = SOHLEN.with_borrow(|s| s.get(&self.art).copied());
+            self.sohle = SOHLEN.with_borrow(|s| s.get(&self.art.hash_u32()).copied());
         }
         let sohle = self.sohle.map(|s| s * gross);
         let n = self.glieder.len();
@@ -252,7 +253,7 @@ impl ISkeletonModifier3D for Standfuss {
                 l.war = r;
                 if an && !geht && l.ruht > 0.3 && self.sohle.is_none_or(|s| pz.origin.y < s - 1e-4) {
                     self.sohle = Some(pz.origin.y);
-                    SOHLEN.with_borrow_mut(|s| s.insert(self.art.clone(), pz.origin.y));
+                    SOHLEN.with_borrow_mut(|s| s.insert(self.art.hash_u32(), pz.origin.y));
                 }
                 if an {
                     l.tief = if !geht && l.ruht > 0.12 && hoch < 0.28 * mass {
