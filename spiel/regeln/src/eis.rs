@@ -115,7 +115,7 @@ impl Welt {
     pub fn eis_haelt(&self, p: Ort, noch: f32) -> bool {
         let v = self.land.eisverzug(p);
         let gut = |e: wetter::Eis| e.dick - v >= TRAEGT && e.tau < MORSCH;
-        gut(self.eis) && (noch <= 0. || gut(wetter::eis(self.zeit + noch as f64)))
+        gut(self.eis) && (noch <= 0. || gut(self.eis_um(self.zeit + noch as f64)))
     }
     /// Out on the lake with nothing but ice under the feet. Not whoever cuts a corner of the bank on his way
     /// somewhere, as in summer, nor the anglers at their stage.
@@ -145,7 +145,7 @@ impl Welt {
         })
     }
     pub(crate) fn eis_sekunde(&mut self, takt: u64) {
-        self.eis = wetter::eis(self.zeit);
+        self.eis = self.eis_um(self.zeit);
         if self.eis.dick <= 0. {
             if self.bahn.take().is_some() {
                 self.bauten.iter_mut().for_each(|b| b.loch = [0; 2]);

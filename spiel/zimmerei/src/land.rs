@@ -441,3 +441,66 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     bau.platz("wache", V(0., 6.103, 1.01), 0.);
     lampe(w, bau, ecke(0) * (weit - 0.14) + V(0., 7.72, 0.5));
 }
+/// Boards let into the ground, with a low rail behind the sheaves. The floor bends with the slope, so no piece is long.
+pub fn tenne(w: &mut Werk) {
+    let (b, t) = (4.5f32, 3.7f32);
+    if !w.nah {
+        w.block(0.4, Brett, GRAUHOLZ * 1.1, Y * -0.03, V(b, 0.12, t));
+        w.brett(0.9, EICHE, V(-b / 2., 0.52, -t / 2.), V(b / 2., 0.52, -t / 2.), 0.09);
+        return;
+    }
+    let n = 16;
+    for i in 0..n {
+        let z = (i as f32 + 0.5) / n as f32 * t - t / 2.;
+        let ton = GRAUHOLZ * w.los.zw(0.9, 1.5);
+        // Every other row is cut in another place.
+        let stoss = if i % 2 == 0 { [-1.05, 0.95] } else { [-0.3, 1.5] };
+        for (l, r) in [(-b / 2., stoss[0]), (stoss[0], stoss[1]), (stoss[1], b / 2.)] {
+            let y = w.los.zw(-0.036, -0.03);
+            let ton = ton * w.los.zw(0.92, 1.08);
+            w.block(0.2 + 0.5 * i as f32 / n as f32, Brett, ton, V((l + r) / 2., y, z), V(r - l - 0.012, 0.13, t / n as f32 - 0.014));
+        }
+    }
+    for s in [-1., 1.] {
+        w.balken(0.75, Balken, EICHE, V(s * (b / 2. + 0.05), 0., -t / 2.), V(s * (b / 2. + 0.05), 0., t / 2.), 0.13, 0.12);
+        w.pfahl(0.8, V(s * b / 2., -0.2, -t / 2. - 0.02), 0.94, 0.11);
+    }
+    w.pfahl(0.8, V(0., -0.2, -t / 2. - 0.02), 0.94, 0.1);
+    for (y, d) in [(0.32, 0.07), (0.62, 0.08)] {
+        w.brett(0.9, HOLZ * 0.8, V(-b / 2. - 0.12, y, -t / 2. + 0.04), V(b / 2. + 0.12, y + 0.02, -t / 2. + 0.04), d);
+    }
+    // Chaff and stalks that stay in the corners.
+    for _ in 0..34 {
+        let p = V(w.los.zw(-0.5, 0.5) * b, 0.036, w.los.zw(-0.5, 0.5) * t);
+        let l = kreis(w.los.zw(0., TAU)) * w.los.zw(0.06, 0.14);
+        let ton = STROH * w.los.zw(0.8, 1.15);
+        w.brett(1., ton, p - l, p + l + Y * 0.006, 0.012);
+    }
+}
+/// Straw and dung from the stable between two boards, a little higher at the back.
+pub fn misthaufen(w: &mut Werk) {
+    let mist = V(0.3, 0.17, 0.075);
+    let n = if w.nah { 14 } else { 7 };
+    w.kranz(0.4, Erde, mist, V(0.08, 0., -0.06), &[(0.86, -0.1), (0.8, 0.2), (0.62, 0.46), (0.36, 0.66), (0., 0.74)], n);
+    w.kranz(0.5, Erde, mist * 1.2, V(-0.34, 0., 0.36), &[(0.5, -0.1), (0.44, 0.18), (0.24, 0.33), (0., 0.38)], n);
+    if !w.nah {
+        return;
+    }
+    for (a, e) in [(V(-0.98, 0., -0.84), V(0.98, 0., -0.84)), (V(0.96, 0., -0.86), V(0.96, 0., 0.4))] {
+        for k in 0..2 {
+            let ton = HOLZ * w.los.zw(0.62, 0.8);
+            w.balken(0.2, Brett, ton, a + Y * (0.12 + 0.24 * k as f32), e + Y * (0.13 + 0.24 * k as f32), 0.22, 0.05);
+        }
+        w.pfahl(0.2, a - Y * 0.2, 0.78, 0.09);
+        w.pfahl(0.2, e - Y * 0.2, 0.74, 0.09);
+    }
+    for j in 0..70 {
+        let u = kreis(j as f32 * 2.4);
+        let r = 0.1 + 0.74 * w.los.zw(0., 1.);
+        let y = 0.76 - 0.86 * r * r;
+        let p = V(0.08, 0., -0.06) + u * r + Y * y.max(0.02);
+        let q = (kreis(w.los.zw(0., TAU)) + Y * w.los.zw(-0.25, 0.3)).eins() * w.los.zw(0.07, 0.16);
+        let ton = STROH * w.los.zw(0.5, 1.);
+        w.brett(1., ton, p - q, p + q, 0.016);
+    }
+}

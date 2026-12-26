@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Setzt Symbole aus den gemalten Bildern zusammen, die für sich nichts sagten.
+# Aufruf aus spiel/: werkzeug/symbole.sh [ZIEL]   (ohne ZIEL direkt nach godot/tafel)
+set -euo pipefail
+T=godot/tafel; Z=${1:-$T}; A=$(mktemp -d); trap 'rm -r -- "$A"' EXIT
+mkdir -p "$Z/knopf" "$Z/grund"
+schatten() { convert "$1" \( +clone -background '#1a0d05' -shadow 90x5+0+0 \) +swap -background none -layers merge +repage -gravity center -extent 256x256 "$2"; }
+# Abreißen: das Ding selbst mit rotem Kreuz. Der Hammer allein sah nach Bauen aus.
+convert $T/knopf/nein.png -trim +repage -resize 150x150 -background none -gravity center -extent 256x256 "$A/x.png"
+schatten "$A/x.png" "$A/kreuz.png"
+for paar in bau/wohnhaus:abriss knopf/mauer:mauer_weg bau/pflaster:strasse_weg; do
+    convert "$T/${paar%:*}.png" -modulate 88,45 -resize 236x236 -background none -gravity north -extent 256x256 "$A/kreuz.png" -geometry +44+46 -composite "$Z/knopf/${paar#*:}.png"
+done
+# Zuerst: eine goldene Eins auf dem blauen Anstrich.
+convert -size 256x256 xc:black -fill white -draw 'circle 128,128 128,26' "$A/rund.png"
+convert \( $T/rahmen/schild.png -gravity center -crop 200x200+0+0 +repage -resize '256x256!' -alpha off \) "$A/rund.png" -alpha off -compose CopyOpacity -composite "$A/scheibe.png"
+convert "$A/scheibe.png" -fill none -stroke '#3a1d09' -strokewidth 20 -draw 'circle 128,128 128,24' -stroke '#c98a3a' -strokewidth 11 -draw 'circle 128,128 128,24' -stroke '#f6d48a' -strokewidth 3 -draw 'arc 27,27 229,229 190,300' "$A/ring.png"
+convert -background none -fill '#ffd36b' -stroke '#4a2609' -strokewidth 5 -font $T/schrift/Alegreya.ttf -weight 900 -pointsize 190 label:1 -trim +repage "$A/eins.png"
+convert "$A/ring.png" \( "$A/eins.png" -resize x128 \) -gravity center -composite "$Z/knopf/zuerst.png"
+# Tempo: ein, zwei, drei Pfeile statt zweimal fast dasselbe.
+convert $T/knopf/tempo1.png -trim +repage "$A/pfeil.png"
+convert -size 256x256 xc:none \( "$A/pfeil.png" -resize x156 \) -gravity center -geometry -52+0 -composite \( "$A/pfeil.png" -resize x156 \) -gravity center -geometry +52+0 -composite "$Z/knopf/tempo15.png"
+convert -size 256x256 xc:none \( "$A/pfeil.png" -resize x128 \) -gravity center -geometry -80+0 -composite \( "$A/pfeil.png" -resize x128 \) -gravity center -geometry +0+0 -composite \( "$A/pfeil.png" -resize x128 \) -gravity center -geometry +80+0 -composite "$Z/knopf/tempo2.png"
+# Schön: Haus mit Blütenzweig. Das Schild stand für zwei verschiedene Dinge.
+convert $T/zeit/fruehling.png -trim +repage -resize 150x150 "$A/zweig.png"
+convert $T/bau/wohnhaus.png \( "$A/zweig.png" \) -gravity southeast -geometry +0+4 -composite "$Z/grund/schoen.png"
+# Anbau: ein goldenes Pluszeichen. Setzling: der Baum aus dem Bild des Försters.
+convert $T/knopf/schliessen.png -background none -rotate 45 -trim +repage -resize 210x210 -gravity center -extent 256x256 "$Z/knopf/anbau.png"
+convert $T/bau/foerster.png -crop 112x190+10+14 +repage -trim +repage -resize 230x230 -background none -gravity center -extent 256x256 "$Z/knopf/setzling.png"

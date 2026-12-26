@@ -23,6 +23,9 @@ pub enum Zeug {
     Wegweiser,
     Kapellchen,
     Strohmann,
+    /// The threshing floor, with the sheaves along its back, and the dung heap.
+    Tenne,
+    Misthaufen,
 }
 use Zeug::*;
 impl Zeug {
@@ -44,6 +47,8 @@ impl Zeug {
             Wegweiser => [0.6, 0.6],
             Kapellchen => [3.5, 4.9],
             Strohmann => [0.7, 0.6],
+            Tenne => [4.6, 3.8],
+            Misthaufen => [2., 1.8],
         }
     }
 }
@@ -79,7 +84,7 @@ impl crate::Art {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
-            Handwerkerhaus => &[(1.42, 5.97, [3.05, 0.85])],
+            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.84, 5.92, [0.16, 1.2])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
             Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],
@@ -250,6 +255,10 @@ impl Welt {
                 her(Huehnerstall, -w - 1.6, -t + 1.6, -QUER);
                 her(Hundehuette, -w - 0.9, t - 0.8, -QUER);
                 her(Holzstoss, -w - 0.6, 0.4, QUER);
+                [[-w - 1.6, -2.1], [-1.8, -t - 1.5], [2., -t - 1.5], [w + 1.5, -3.6], [w + 1.5, 3.4], [-w - 1.6, 3.4]].into_iter().for_each(|[x, z]| her(Misthaufen, x, z, 0.));
+                if let Some((ort, dreh)) = b.tenne.as_ref().and_then(|t| t.ort) {
+                    v.push(Stueck { was: Tenne, ort, dreh });
+                }
             }
             Forsthuette => {
                 her(Holzstoss, w + 0.55, -0.9, QUER);
@@ -271,7 +280,7 @@ impl Welt {
             Handwerkerhaus | Berghuette | Uferhaus => {
                 her(Kiste, w + 0.6, t - 0.9, 0.1);
                 her(Holzstoss, -w - 0.55, 0., QUER);
-                her(Bank, -w + 1.2, t + 0.36, 0.);
+                her(Bank, if b.art == Handwerkerhaus { -1.05 } else { -w + 1.2 }, t + 0.36, 0.);
             }
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
@@ -313,6 +322,45 @@ impl Welt {
                         && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
             })
     }
+    /// Looks for a level place for the threshing floor of this farm, the nearest to its door, and stays with it as long as nothing is built there.
+    pub fn tenne_suchen(&mut self, id: u32) {
+        let Some(b) = self.bau(id).filter(|b| b.art == Bauernhof && b.fertig() && !b.abriss).cloned() else { return };
+        let v = self.hof_soll(&b);
+        if v.iter().any(|s| s.was == Tenne) {
+            return;
+        }
+        let mut wahl = vec![];
+        for (x, z, q) in (0..19 * 19 * 2).map(|k| ((k % 19) as f32 * 1.5 - 13.5, (k / 19 % 19) as f32 * 1.5 - 13.5, k / (19 * 19))) {
+            let s = Stueck { was: Tenne, ort: b.welt([x, z]), dreh: b.dreh + q as f32 * std::f32::consts::FRAC_PI_2 };
+            // Rather beside the house than behind it.
+            wahl.push((abstand(s.ort, b.tuer()) + if z < -3. { 3. } else { 0. } + q as f32 * 0.7, s));
+        }
+        wahl.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| abstand(h.ort, b.ort) < 45.).collect();
+        let rand = |s: &Stueck, r: f32| (0..20).map(|k| [(k % 5) as f32 / 4. - 0.5, (k / 5) as f32 / 3. - 0.5]).map(|q| s.welt([q[0] * (4.6 + r), q[1] * (3.8 + r)])).collect::<Vec<_>>();
+        let gut = |s: &Stueck| {
+            let ecken = rand(s, 0.5);
+            // The wide door stays free, and so does everything else in the yard.
+            abstand(s.ort, b.tuer()) > 4.2
+                && !ecken.iter().any(|&p| nahe.iter().any(|h| h.drin(p, 0.1)) || v.iter().any(|x| x.drin(p, 0.15)) || !self.karte.frei(p))
+                && self.eben(s)
+                && self.steht_frei(&b, s, nahe.iter().copied())
+        };
+        let ort = wahl.iter().map(|x| x.1).find(gut).map(|s| (s.ort, s.dreh));
+        let n = v.len() as u8;
+        let b = self.bau_mut(id).unwrap();
+        b.tenne.get_or_insert_default().ort = ort;
+        // Somebody has to lay the boards first.
+        if ort.is_some() && b.hof_steht == ALLES {
+            b.hof_steht = n;
+        }
+        self.hof_geaendert();
+    }
+    /// A floor to thresh on hardly slopes.
+    fn eben(&self, s: &Stueck) -> bool {
+        let y = [[-2.2, -1.8], [2.2, -1.8], [-2.2, 1.8], [2.2, 1.8]].map(|q| self.land.y(s.welt(q)));
+        y.iter().fold(f32::MIN, |a, b| a.max(*b)) - y.iter().fold(f32::MAX, |a, b| a.min(*b)) < 0.75
+    }
     /// The same, whether the house is finished or about to go.
     pub fn hof_soll(&self, b: &Bau) -> Vec<Stueck> {
         let mut v = Self::hof_roh(b);
@@ -323,11 +371,13 @@ impl Welt {
         }
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
         let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
-        let (mut puppe, mut stall) = (false, false);
+        // Of these one is enough, at the first place that will do.
+        let mut da = vec![];
+        let mut einmal = |s: &Stueck| !matches!(s.was, Strohmann | Huehnerstall | Tenne | Misthaufen) || !da.contains(&s.was) && { da.push(s.was); true };
         if b.art == Burg {
             v.extend(self.kapelle());
         }
-        v.retain(|s| s.was == Kapellchen || self.steht_frei(b, s, nahe.iter().copied()) && (s.was != Strohmann || !std::mem::replace(&mut puppe, true)) && (s.was != Huehnerstall || !std::mem::replace(&mut stall, true)));
+        v.retain(|s| s.was == Kapellchen || self.steht_frei(b, s, nahe.iter().copied()) && einmal(s));
         // The hens' ladder leads into the open, not through a fence or against a wall: the coop turns until it does.
         for s in v.iter_mut().filter(|s| s.was == Huehnerstall) {
             let frei = |s: &Stueck| {
@@ -397,6 +447,12 @@ impl Welt {
                 crate::bauen::wand(w, b.welt([x * b.reihe(), z]), b.dreh, mass, 0.36);
             }
             for s in self.hof(b) {
+                if s.was == Tenne {
+                    // One walks over the floor, but not through the sheaves.
+                    let (z, tief) = crate::tenne::REIHE;
+                    crate::bauen::wand(w, s.welt([0., z]), s.dreh, [s.was.mass()[0], tief], 0.36);
+                    continue;
+                }
                 crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.41 } else { 0.36 });
             }
         }

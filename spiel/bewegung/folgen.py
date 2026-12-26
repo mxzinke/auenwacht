@@ -89,6 +89,8 @@ AUCH_KIND = {
 }
 EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
     "verbeugen",
+    "neigen",
+    "knicks",
     "staunen",
     "bestaunen",
     "aufschrecken",

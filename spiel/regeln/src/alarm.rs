@@ -26,7 +26,7 @@ fn traegt_leiche(m: &Mensch) -> bool {
 impl Bande {
     /// Comes to rob, and has not had enough yet.
     pub fn stuermt(&self) -> bool {
-        self.lager.is_none() && !self.dieb && !self.flieht
+        self.lager.is_none() && !self.dieb && !self.flieht && !self.wartet
     }
 }
 impl Welt {

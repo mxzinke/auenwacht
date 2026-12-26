@@ -24,6 +24,7 @@ pub mod schnee;
 mod spuren;
 mod turm;
 mod vorhaben;
+mod wappen;
 mod wehr;
 mod werk;
 mod wetterhahn;
@@ -445,6 +446,18 @@ mod tests {
         V(x, y, z)
     }
     #[test]
+    fn der_fels_im_bruch_bleibt_hinter_seiner_mauer() {
+        for saat in 0..4 {
+            let bau = baue(Art::Steinbruch, saat);
+            for n in bau.nah.iter().chain(&bau.fern) {
+                let fels = n.ort.iter().zip(&n.uv).filter(|(_, u)| u[0] >= 450. && n.stoff == Stoff::Erde);
+                for (p, _) in fels {
+                    assert!(p[0].abs() < 4.5 && p[2].abs() < 4.5, "Fels bei {p:?}, Saat {saat}");
+                }
+            }
+        }
+    }
+    #[test]
     fn netze() {
         for art in Art::ALLE {
             for saat in [0, 1, 42, 99, u64::MAX] {
@@ -498,6 +511,16 @@ mod tests {
                     assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
                 }
             }
+        }
+    }
+    /// The table for the dough is the one place in the yard of a bakery where no snow stays.
+    #[test]
+    fn der_backtisch_ist_gewischt() {
+        for b in [baue(Backstube, 1).nah, baue(Backstube, 1).fern] {
+            let n = b.iter().find(|n| n.stoff == Brett).unwrap();
+            let auf = |i: &usize| n.normale[*i][1] > 0.9 && (n.ort[*i][0] + 1.1).abs() < 0.81 && (n.ort[*i][2] - 3.083).abs() < 0.43 && (0.9..0.95).contains(&n.ort[*i][1]);
+            let (ja, nein): (Vec<_>, Vec<_>) = (0..n.ort.len()).partition(|&i| n.uv[i][0] > 900.);
+            assert!(ja.iter().filter(|i| auf(i)).count() >= 4 && !nein.iter().any(|i| auf(i)));
         }
     }
     /// Shelves under a roof stay dry, the roof does not.
@@ -600,8 +623,8 @@ mod tests {
                     assert!((radius - d.ort[1]).abs() < 0.02);
                 }
                 let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
-                // A stone or a heap has nothing to save.
-                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.nah) < 900, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
+                // What is that light from afar has nothing left to save.
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.fern) < 800, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
                 for lod in [&b.fern, &b.nah] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

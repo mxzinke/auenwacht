@@ -24,7 +24,7 @@ fn irgendwo(welt: &Welt, a: Art) -> Option<(Ort, f32)> {
     orte.filter(|&o| a != Art::Forsthuette || wald(o) > 8).map(|o| setze_hin(welt, a, o)).find(|h| h.2).map(|h| (h.0, h.1)).or_else(|| platzsuche::orte(welt, Frage::Haus(a)).and_then(|l| l.first().copied()))
 }
 /// Does what the button would do, and says what came of it. Nothing where there was nothing to press.
-fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<String, String>> {
+pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<String, String>> {
     let tat = |was: String, e: Result<(), regeln::bauen::Nein>| Some(e.map(|_| was.clone()).map_err(|n| format!("{was}: {n:?}")));
     match &r.tu {
         Wunsch::Modus(Modus::Bau(a)) => match platz(welt, *a, stur) {

@@ -50,6 +50,8 @@ pub enum Befehl {
     Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
     Kirchweih,
+    /// The answer to a letter of feud.
+    Fehde(crate::fehde::Antwort),
     /// The answer to the master of the church, and his thalers.
     Kirche(crate::kirche::Wahl),
     Kaufe {
@@ -138,7 +140,7 @@ impl Welt {
                     return Err(Nein::Taler);
                 }
                 let an = self.pruefe(art, ort, dreh)?;
-                self.taler -= art.taler();
+                self.bucht(crate::kasse::Posten::Bauen, -art.taler());
                 self.setze(art, ort, dreh, an, false);
             }
             Befehl::Kirche(wahl) => return self.kirche_weiter(wahl),
@@ -270,6 +272,11 @@ impl Welt {
             Befehl::Vorsorge(was) => {
                 if !self.vorsorgen(was) {
                     return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Fehde(a) => {
+                if !self.fehde_antwort(a) {
+                    return Err(if a == crate::fehde::Antwort::Suehne { Nein::Taler } else { Nein::Gesperrt });
                 }
             }
             Befehl::Kirchweih => {
