@@ -124,7 +124,7 @@ impl Drop for Teil {
 static LADEZEIT: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("AUENWACHT_LADEZEIT").is_some());
 thread_local!(static TIEFE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 /// Only the thread that draws may write into the log.
-fn misst_laden() -> bool {
+pub fn misst_laden() -> bool {
     static HAUPT: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
     *LADEZEIT && *HAUPT.get_or_init(|| std::thread::current().id()) == std::thread::current().id()
 }
@@ -132,6 +132,8 @@ fn misst_laden() -> bool {
 pub fn tiefe(neu: usize) -> usize {
     TIEFE.replace(neu)
 }
+// What all pieces of one name took together since the last mark, and how many there were: a hundred houses are never long one by one.
+thread_local!(static SUMMEN: RefCell<std::collections::BTreeMap<&'static str, (f64, u32)>> = const { RefCell::new(std::collections::BTreeMap::new()) });
 /// One piece of loading: on the wall clock, of this thread, of all threads. Told only from so many milliseconds on.
 pub struct Lade(&'static str, std::time::Instant, [f64; 2], f64);
 impl Lade {
@@ -145,6 +147,10 @@ impl Drop for Lade {
         let tief = TIEFE.get().saturating_sub(1);
         TIEFE.set(tief);
         let ms = self.1.elapsed().as_secs_f64() * 1e3;
+        SUMMEN.with_borrow_mut(|s| {
+            let s = s.entry(self.0).or_default();
+            *s = (s.0 + uhr(0) - self.2[0], s.1 + 1);
+        });
         if ms >= self.3 {
             sage(&format!("{}{}", "  ".repeat(tief), self.0), ms, self.2);
         }
@@ -230,6 +236,13 @@ pub fn lademarke(was: &str) {
         m.push((was.into(), Time::singleton().get_ticks_msec() as f64 / 1e3));
     }
     if misst_laden() {
+        let [bilder, gewartet] = crate::atem::stillstand();
+        godot_print!("STAND Bilder {bilder:.0} gewartet {gewartet:.0}");
+        let mut s: Vec<_> = SUMMEN.take().into_iter().filter(|s| s.1.0 >= 4.).collect();
+        s.sort_by(|a, b| b.1.0.total_cmp(&a.1.0));
+        for (name, (ms, mal)) in s {
+            godot_print!("SUMME {name:<30} Faden {ms:>6.0} in {mal}");
+        }
         // From here to the next mark is the difference between the two.
         sage(was, 0., [0.; 2]);
         // Ways to draw that Godot has worked out so far: ahead of time beside the game, and those a picture had to wait for.

@@ -4,6 +4,7 @@
 use corosensei::{Coroutine, CoroutineResult, Yielder, stack::DefaultStack};
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy)]
@@ -25,9 +26,20 @@ thread_local! {
     static ZUG: Cell<Option<Zug>> = const { Cell::new(None) };
     static WEIT: Cell<f32> = const { Cell::new(0.) };
 }
+/// Milliseconds the work stood still so that a picture could be drawn, and those it waited for something beside the game.
+static STAND: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+fn gestanden(was: usize, seit: Instant) {
+    STAND[was].fetch_add(seit.elapsed().as_micros() as u64, Relaxed);
+}
+/// Both since the last time somebody asked.
+pub fn stillstand() -> [f64; 2] {
+    [0, 1].map(|i| STAND[i].swap(0, Relaxed) as f64 / 1e3)
+}
 fn pause(z: Zug) {
+    let seit = Instant::now();
     // The work runs, so its yielder lies on the stack beneath us.
     unsafe { (*z.gib).suspend(()) };
+    gestanden(0, seit);
     crate::profil::atempause();
 }
 /// Whether what runs just now is such work.
@@ -55,7 +67,11 @@ pub fn warte(mut fertig: impl FnMut() -> bool) {
     while !fertig() {
         match ZUG.get() {
             Some(z) if z.seit.elapsed().as_secs_f64() * 1e3 >= z.ms => pause(z),
-            _ => std::thread::sleep(Duration::from_millis(1)),
+            _ => {
+                let seit = Instant::now();
+                std::thread::sleep(Duration::from_millis(1));
+                gestanden(1, seit);
+            }
         }
     }
 }

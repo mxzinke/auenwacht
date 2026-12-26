@@ -82,11 +82,14 @@ impl Landschaft {
             k
         };
         himmel_steht();
+        let mut wiese = gruppe("Kraut");
         let mut boden = lade("Boden", || boden::Boden::neu(&mut gruppe("Boden"), welt));
+        let saat = lade("Saat", || kraut::Saat::neu(welt, &boden));
         let wald = lade("Wald", || wald::Wald::neu(&mut gruppe("Wald"), welt));
-        let kraut = lade("Kraut", || kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden));
         let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
         let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
+        // Last of all: until then it is sown.
+        let kraut = lade("Kraut", || kraut::Kraut::neu(&mut wiese, &mut boden, saat));
         Self {
             luft: luft::Luft::neu(eltern, welt, boden.daecher()),
             licht,
