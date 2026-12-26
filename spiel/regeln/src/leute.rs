@@ -389,6 +389,9 @@ pub struct Mensch {
     /// Which way round the bush or the corner, 0 as long as none is chosen.
     #[serde(default)]
     pub seite: f32,
+    /// Where one comes out of closed ground. Once chosen it stays.
+    #[serde(default)]
+    pub ausgang: Option<Ort>,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]
@@ -1134,7 +1137,8 @@ impl Welt {
             }
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
-            let raus = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
+            // Deep inside, every step makes another field the nearest: whoever chose anew each time added one way out to the other and stood there.
+            let raus = (drin && m.ausgang != Some(z)).then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
             // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
             let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
             if let Some(o) = raus.filter(|&o| !gesucht && !steg && m.stau <= crate::platz::DURCH && !weg.karte.sieht(o, z) && quer()) {
@@ -1142,6 +1146,7 @@ impl Welt {
                 if let Some(neu) = weg.karte.suche(o, z) {
                     m.pfad.pop();
                     m.pfad.extend(neu.into_iter().rev());
+                    m.ausgang = m.pfad.last().copied();
                     m.rest = f32::MAX;
                 } else {
                     m.pfad.clear();
@@ -3527,6 +3532,41 @@ mod tests {
                 assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
             }
         }
+    }
+    /// A house is marked out right on top of him: he picks one way out and takes it.
+    #[test]
+    fn aus_dem_neuen_haus_findet_jeder_hinaus() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+        w.leute.retain(|m| m.id == 0 || m.id == id);
+        let haus = [22., 24.];
+        let b = w.stelle_hin(Wohnhaus, haus, 2.01);
+        w.bau_mut(b).unwrap().fortschritt = 0.;
+        w.nach_dem_laden();
+        let (mut fest, mut zahl, mut lang) = (Vec::new(), 0, 0);
+        for von in (0..441).map(|i| [haus[0] + (i % 21) as f32 * 0.5 - 5., haus[1] + (i / 21) as f32 * 0.5 - 5.]).filter(|&o| !w.karte.frei(o)) {
+            for ziel in (0..4).map(|k| k as f32 * 1.57 + 0.3).map(|a| [haus[0] + 11. * a.sin(), haus[1] + 11. * a.cos()]).filter(|&o| w.karte.gut(o)) {
+                zahl += 1;
+                let mut w = w.clone();
+                let m = w.leute.last_mut().unwrap();
+                (m.ort, m.drin, m.rest, m.arbeit, m.pfad) = (von, None, 0., None, vec![ziel]);
+                m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+                let mut still = 0;
+                let frei = (0..200).any(|_| {
+                    let vorher = w.wer(id).unwrap().ort;
+                    w.schritt();
+                    let m = w.wer(id).unwrap();
+                    lang = lang.max(m.pfad.len());
+                    still += (abstand(m.ort, vorher) < 0.003) as u32;
+                    w.karte.frei(m.ort)
+                });
+                if !frei || still > 40 {
+                    fest.push((von, ziel, w.wer(id).unwrap().ort, still));
+                }
+            }
+        }
+        assert!(zahl > 600 && fest.is_empty() && lang < 12, "{} von {zahl} hängen fest, längster Weg {lang}: {fest:?}", fest.len());
     }
     /// One piece of a wall is still to be built, and more come to help than have room beside it.
     #[test]
