@@ -47,8 +47,8 @@ impl V {
     }
 }
 pub const EICHE: V = V(0.39, 0.178, 0.089);
-pub const KALK: V = V(2.65, 2.1, 1.35);
-pub const ROT: V = V(0.279, 0.084, 0.048);
+pub const KALK: V = V(2.55, 1.95, 1.15);
+pub const ROT: V = V(0.33, 0.085, 0.040);
 // Tarred shingle in the sun: a warm brown.
 pub const GRAUHOLZ: V = V(0.5, 0.235, 0.115);
 pub const STEIN: V = V(0.86, 0.66, 0.475);

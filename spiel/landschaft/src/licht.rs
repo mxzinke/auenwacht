@@ -214,14 +214,14 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., probe("sg", 0.855), probe("sb", 0.60)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.855), probe("sb", 0.67)).lerp(v(1., 0.915, 0.840), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
-        let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
-        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
+        let staerke = probe("se", 2.85) + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
+        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm - 0.2 * winter * (1. - warm)) * wolken);
         // Under clouds the light comes from everywhere: shadows go pale and lose their edge.
         let truebe = wolken.clamp(0., 1.);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond + 1.7 * truebe);
-        self.licht.set_param(Param::SHADOW_OPACITY, 1. - 0.52 * truebe);
+        self.licht.set_param(Param::SHADOW_OPACITY, 1. - 0.82 * truebe);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
@@ -237,7 +237,7 @@ impl Licht {
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(probe("sat", 0.86).lerp(1.1, 1. - tag));
+        luft.set_adjustment_saturation(probe("sat", 0.98).lerp(1.1, 1. - tag));
         luft.set_adjustment_contrast(probe("kon", 1.12).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.
@@ -279,7 +279,7 @@ impl Licht {
         luft.set_fog_depth_end(560. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6 + fern * 1.6);
         luft.set_fog_depth_curve(1.05 - w.nebel * 0.30);
         luft.set_fog_density(0.88);
-        luft.set_fog_sky_affect(0.25 + 0.7 * w.nebel);
+        luft.set_fog_sky_affect(0.12 + 0.8 * w.nebel);
     }
 }
 

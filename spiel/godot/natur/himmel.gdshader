@@ -29,13 +29,13 @@ void sky(){
     float h=max(EYEDIR.y,0.);
     float d=clamp(dot(EYEDIR,sonnenlicht),0.,1.);
     float abend=1.-smoothstep(.07,.53,sonnenlicht.y);
-    vec3 blass=mix(vec3(.74,.82,.80),vec3(1.,.56,.27),abend);
-    vec3 tag=mix(blass,vec3(.16,.40,.60),smoothstep(.0,.55,h));
+    vec3 blass=mix(vec3(.56,.78,.98),vec3(1.,.56,.27),abend);
+    vec3 tag=mix(blass,vec3(.10,.36,.70),smoothstep(.0,.30,h));
     vec2 p=vec2(atan(EYEDIR.x,EYEDIR.z)/6.28318*2.+TIME*.0011,h*.62);
     float w=ballen(p,h);
     float licht=ballen(p+vec2(.012*sign(sonnenlicht.x),.030),h+.03);
-    float dicht=smoothstep(.62,.78,w);
-    vec3 wolke=mix(vec3(.98,.95,.88),vec3(.62,.64,.68),smoothstep(-.02,.13,licht-.62)*.75);
+    float dicht=smoothstep(.60,.74,w);
+    vec3 wolke=mix(vec3(1.9,1.78,1.56),vec3(.84,.90,1.02),smoothstep(-.02,.13,licht-.62)*.75);
     wolke=mix(wolke,wolke*vec3(1.08,.72,.50),abend);
     tag=mix(tag,wolke,dicht*(1.-.35*smoothstep(.0,.05,.05-h)));
     vec3 nacht=mix(vec3(.030,.048,.110),vec3(.006,.010,.040),h);
