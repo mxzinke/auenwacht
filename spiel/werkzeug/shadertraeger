@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""One material for every shader, for Godot to find them when it packs:  shadertraeger ORDNER
+
+Godot translates ahead only what hangs on a saved material, and all of ours are put together while the game runs.
+Written to ORDNER/farben by shaderbacken, never read by the game. What is missing here
+or does not fit any more costs nothing but time: the game translates it at its first start.
+"""
+import pathlib
+import re
+import sys
+
+godot = pathlib.Path(sys.argv[1])
+ziel = godot / "farben"
+ziel.mkdir(exist_ok=True)
+for alt in ziel.glob("*.tres"):
+    alt.unlink()
+
+
+def schreibe(name, text):
+    (ziel / f"{name}.tres").write_text(text)
+
+
+for ordner in ("natur", "shader"):
+    for s in sorted((godot / ordner).glob("*.gdshader")):
+        schreibe(s.stem, f"""[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://{ordner}/{s.name}" id="1"]
+
+[resource]
+shader = ExtResource("1")
+""")
+
+
+def aus_text(name, code):
+    code = code.replace("\\", "\\\\").replace('"', '\\"')
+    schreibe(name, f"""[gd_resource type="ShaderMaterial" format=3]
+
+[sub_resource type="Shader" id="1"]
+code = "{code}"
+
+[resource]
+shader = SubResource("1")
+""")
+
+
+# The two that formen.rs puts together.
+formen = godot.parent / "bild/src/formen.rs"
+haus = (godot / "shader/haus.gdshader").read_text()
+aus_text("haus_fels", haus.replace("render_mode", "#define FELS\nrender_mode", 1))
+if formen.exists():
+    for i, code in enumerate(re.findall(r'set_code\(\s*"(shader_type[^"]*)"', formen.read_text())):
+        aus_text(f"formen{i}", code)
+
+# Godot's own materials, as the code sets them up. Colours and numbers do not matter, only what makes another shader of it.
+DURCHSICHTIG, AUSGESTANZT = {"transparency": 1}, {"transparency": 2}
+GLATT, HEFT, PLUS = {"shading_mode": 0}, {"billboard_mode": 3}, {"blend_mode": 1}
+BEIDSEITIG, ECKENFARBE, SRGB, KLAR = {"cull_mode": 2}, {"vertex_color_use_as_albedo": "true"}, {"vertex_color_is_srgb": "true"}, {"disable_fog": "true"}
+STOFFE = {
+    "einfach": [],  # reif, faden, raubzeug
+    "flammen": [DURCHSICHTIG, PLUS, GLATT, HEFT, ECKENFARBE],
+    "stoss_weich": [DURCHSICHTIG, HEFT, BEIDSEITIG, ECKENFARBE, SRGB],
+    "stoss_hart": [AUSGESTANZT, HEFT, BEIDSEITIG, ECKENFARBE, SRGB],
+    "stoss_glut": [AUSGESTANZT, HEFT, BEIDSEITIG, ECKENFARBE, GLATT],
+    "stoss_nass": [DURCHSICHTIG, BEIDSEITIG, ECKENFARBE],
+    "stoss_funke": [DURCHSICHTIG, BEIDSEITIG, ECKENFARBE, GLATT],
+    "zeichen": [DURCHSICHTIG, GLATT, ECKENFARBE, KLAR, BEIDSEITIG],
+    "blitz": [DURCHSICHTIG, GLATT, ECKENFARBE, KLAR, BEIDSEITIG, PLUS],
+    "tuch": [ECKENFARBE, SRGB, BEIDSEITIG],
+    "eis": [ECKENFARBE],
+    "glut": [{"emission_enabled": "true"}],
+    "blase": [DURCHSICHTIG, {"rim_enabled": "true"}],
+    "scheibe": [DURCHSICHTIG],
+    "mond": [DURCHSICHTIG, GLATT],
+    "wimpel": [BEIDSEITIG],
+    "tuer": [GLATT],
+    # What the files of people, beasts and tools bring along. It is painted over, but Godot translates it as it reads them.
+    "tracht": [BEIDSEITIG, ECKENFARBE, {"normal_enabled": "true"}],
+    "ding": [BEIDSEITIG, ECKENFARBE],
+    "esse": [ECKENFARBE, {"emission_enabled": "true"}],
+}
+for name, teile in STOFFE.items():
+    werte = {k: v for t in teile for k, v in t.items()}
+    schreibe(f"stoff_{name}", '[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\n' + "".join(f"{k} = {v}\n" for k, v in werte.items()))
+
+# Smoke, flames and splashes: which of these a flight has is what makes another shader.
+VERLAUF, WUCHS = 'color_ramp = SubResource("v")\n', 'scale_curve = SubResource("w")\n'
+for name, teile in {"rauch": VERLAUF + WUCHS, "feuer": VERLAUF + WUCHS + "emission_shape = 1\n", "stoss": VERLAUF}.items():
+    schreibe(f"flug_{name}", f"""[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Gradient" id="g"]
+
+[sub_resource type="GradientTexture1D" id="v"]
+gradient = SubResource("g")
+
+[sub_resource type="Curve" id="k"]
+
+[sub_resource type="CurveTexture" id="w"]
+curve = SubResource("k")
+
+[resource]
+{teile}""")
+print(f"{len(list(ziel.glob('*.tres')))} Träger in {ziel}")

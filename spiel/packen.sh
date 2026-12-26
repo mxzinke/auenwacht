@@ -19,7 +19,23 @@ exportiere() { # preset target log command...
   local ziel=$2 log=$3 gut=0; set -- "${@:4}" --path godot --export-release "$1" "$2"
   "$@" > "$log" 2>&1 || gut=$?
   grep -iE "^(SHADER )?ERROR" "$log" | grep -v leaked || true
+  grep "^FARBEN" "$log" || true
   [ $gut = 0 ] && [ -s "$ziel" ] || { echo "Export gescheitert ($gut), siehe $log" >&2; exit 1; }
+}
+# The shaders go along translated, or the first start takes a minute longer. They are the same as long as no shader changes.
+# For Linux they are made here. For the Mac only a Mac can make them: .github/workflows/shader-backen.yml in our Godot,
+# its result belongs into this folder as Mac.zip. What does not fit any more the game translates itself.
+vorrat=${FARBEN:-$HOME/.cache/auenwacht-farben}
+farben() { # preset
+  export AUENWACHT_FARBEN=$aus/farben-$1
+  rm -rf "$AUENWACHT_FARBEN"
+  if [ "$1" = Linux ] && ! diff -q <(unzip -p "$vorrat/$1.zip" stand.txt 2>/dev/null | grep ^shader) <(werkzeug/shaderstand) >/dev/null; then
+    GODOT=$G XVFB=1 werkzeug/shaderbacken "$1" "$vorrat/$1.zip" || echo "Shader NICHT gebacken, der erste Start dauert länger" >&2
+  fi
+  [ -s "$vorrat/$1.zip" ] || { echo "Ohne fertige Shader: $vorrat/$1.zip fehlt" >&2; return 0; }
+  mkdir -p "$AUENWACHT_FARBEN"; unzip -q "$vorrat/$1.zip" -d "$AUENWACHT_FARBEN"
+  local alt; alt=$(diff <(grep ^shader "$AUENWACHT_FARBEN/stand.txt") <(werkzeug/shaderstand) | sed -n 's/^> shader [0-9a-f]* //p' | tr '\n' ' ')
+  if [ -n "$alt" ]; then echo "Fertige Shader für $1 sind älter als: $alt" >&2; fi
 }
 da() { for f; do [ -s "$f" ] || { echo "Im Paket fehlt $f" >&2; exit 1; }; done; }
 
@@ -53,6 +69,7 @@ godot/einlesen.sh
 godot/vorrat.sh
 if [ "$1" != linux ]; then
   rm -rf "$aus/mac" "$aus/Auenwacht-$v-Mac.zip"; mkdir -p "$aus/mac"
+  farben Mac
   exportiere Mac "$aus/mac/spiel.zip" "$aus/mac.log" "$G" --headless
   (cd "$aus/mac" && unzip -q spiel.zip && rm spiel.zip)
   "$sign" sign "$aus/mac/Auenwacht.app" > "$aus/sign.log" 2>&1 || { tail "$aus/sign.log" >&2; exit 1; }
@@ -62,17 +79,8 @@ if [ "$1" != linux ]; then
 fi
 if [ "$1" != mac ]; then
   rm -rf "$aus/linux" "$aus/Auenwacht-$v-Linux.tar.gz"; mkdir -p "$aus/linux/Auenwacht"
-  # The shaders go along translated. For that Godot wants a screen, any will do; without one the game does it at its first start.
-  # What a Mac needs only the editor on a Mac can make.
-  if command -v xvfb-run >/dev/null; then
-    rm -rf godot/.godot/shader_cache
-    exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" xvfb-run -a -s "-screen 0 1280x800x24" "$G" --audio-driver Dummy
-    ls godot/.godot/shader_cache >/dev/null 2>&1 && echo "Shader gebacken" || echo "Shader NICHT gebacken, siehe $aus/linux.log"
-    # Or a new machine would look faster here than it is.
-    rm -rf godot/.godot/shader_cache
-  else
-    exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" "$G" --headless
-  fi
+  farben Linux
+  exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" "$G" --headless
   da "$aus/linux/Auenwacht/"{Auenwacht,Auenwacht.pck,libauenwacht.so}
   tar czf "$aus/halb.tar.gz" -C "$aus/linux" Auenwacht
   mv "$aus/halb.tar.gz" "$aus/Auenwacht-$v-Linux.tar.gz"
