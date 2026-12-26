@@ -99,7 +99,7 @@ pub struct Feier {
     pub lager: Vec<(u32, f32)>,
 }
 /// Work ends early on such a day: everybody comes while there is still light.
-const BEGINN: f32 = 17.;
+pub const BEGINN: f32 = 17.;
 pub const SCHLUSS: f32 = 22.4;
 /// How far apart two stand who dance together.
 const PAAR: f32 = 0.85;

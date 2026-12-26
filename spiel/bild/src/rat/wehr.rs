@@ -1,13 +1,6 @@
 //! Feuds, pay, spears and walls.
 use super::*;
 
-/// Spears missing in all towers together, and the empty places and the sites counted in:
-/// the dealer only comes every few days.
-pub fn spiesse(welt: &Welt) -> u16 {
-    let tuerme = welt.bauten.iter().filter(|b| b.art == Art::Wachturm && !b.abriss);
-    let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Ware::Waffen])).sum();
-    soll.saturating_sub(welt.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Ware::Waffen]).sum())
-}
 /// Pay day comes, and the purse is not up to it. Said two days before, not on the day itself.
 pub(super) fn sold(welt: &Welt) -> Option<Rat> {
     let fehlt = welt.sold_fehlt();

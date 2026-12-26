@@ -550,9 +550,11 @@ impl Werk {
         let an = modus == Modus::Posten(b.id);
         z.add_child(&self.knopf(bild("knopf", "wache"), 46., an, "Posten aufstellen: klick auf die Stelle", Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) })));
         s.add_child(&z);
-        let n = rat::spiesse(welt).max(1);
+        let n = welt.spiesse_fehlen();
         if bar || welt.bestellt[Ware::Waffen as usize] > 0 {
-            if let Some(o) = self.bestellung(welt, Ware::Waffen, n) {
+            // What is on its way to the rack nobody buys twice.
+            let offen = n > 0 || welt.bestellt[Ware::Waffen as usize] > 0;
+            if let Some(o) = Some(n.max(1)).filter(|_| offen).and_then(|n| self.bestellung(welt, Ware::Waffen, n)) {
                 s.add_child(&self.streifen(&o, bar));
             }
             if let Some(x) = welt.bauten.iter().find(|x| x.art == Art::Schmiede && x.fertig()) {

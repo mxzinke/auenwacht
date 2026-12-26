@@ -58,9 +58,12 @@ impl Tafel {
         let koepfe = welt.einwohner();
         let bed = welt.bedingungen();
         let laune = welt.haushalte.iter().map(|h| h.laune).sum::<f32>() / welt.haushalte.len().max(1) as f32;
+        // All ticks are green, and still nothing happens: the feast is in the evening.
+        let aufstieg = welt.rang_steht_an().map(|h| ((welt.stunde() + h) / 24.) as u32);
         let st = stempel(|h| {
             (koepfe, welt.rang as u8, (laune * 12.) as i32, welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
             bed.iter().for_each(|b| ((b.ist / b.soll * 40.) as i32).hash(h));
+            aufstieg.hash(h);
         });
         let w = self.werk.clone();
         self.rang.setze(st, || {
@@ -140,6 +143,13 @@ impl Tafel {
                 );
                 s.add_child(&k);
             }
+            if let Some(tage) = aufstieg {
+                let mut k = w.zeile(8);
+                k.add_child(&w.bild(bild("knopf", "fest"), 26., ""));
+                k.add_child(&w.text(&format!("{} um {:.0} Uhr", texte::in_tagen(tage), regeln::fest::BEGINN), 17, true));
+                w.sag(&k.clone().upcast(), &format!("Alles beisammen für „{ziel}“. Bleibt es so, wird {} gefeiert.", texte::in_tagen(tage)));
+                s.add_child(&k);
+            }
             z.add_child(&s);
             r.add_child(&z);
             Some(r.upcast())
@@ -163,8 +173,11 @@ impl Tafel {
         let markt = !welt.haendler.is_empty();
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
-        let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0);
-        let not = [(Ware::Werkzeug, stumpf), (Ware::Waffen, if turm { rat::spiesse(welt).max(1) } else { 0 })].map(|(w, n)| (w, n, welt.bestellt[w as usize]));
+        let ohne: u16 = welt.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| welt.unbewaffnet(b)).sum();
+        // Spears count as on their way until they stand in the rack.
+        let bestellt = |w: Ware| welt.bestellt[w as usize];
+        let spiesse = if welt.spiesse_fehlen() == 0 { welt.waffen_unterwegs() } else { bestellt(Ware::Waffen) };
+        let not = [(Ware::Werkzeug, stumpf, bestellt(Ware::Werkzeug)), (Ware::Waffen, ohne, spiesse)];
         // Only what comes due soon is worth a red number.
         let sold = if welt.zahltag_in() <= 2 { welt.sold_fehlt() } else { 0 };
         let st = stempel(|h| {
@@ -250,8 +263,9 @@ impl Tafel {
                     (_, 1) => "Ein Betrieb hat stumpfes Werkzeug".into(),
                     _ => format!("{n} Betriebe haben stumpfes Werkzeug"),
                 };
-                let hilfe = rat::abhilfe(welt, x, n.min(6), 2);
+                let hilfe = rat::abhilfe(welt, x, if x == Ware::Waffen { welt.spiesse_fehlen() } else { n.min(6) }, 2);
                 let (wort, tu) = match (hilfe, welt.bringt_wann(x)) {
+                    _ if kommt > 0 && welt.bestellt[x as usize] == 0 => (format!("{wer}. {kommt} sind auf dem Weg zum Turm."), Wunsch::Blatt(Some(Blatt::Regal))),
                     (_, Some((tag, _))) if kommt > 0 => (format!("{wer}. Bestellt, kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal))),
                     (Some(r), _) => (format!("{wer}. Klick: {}", r.text), r.tu),
                     _ => (format!("{wer}. Es ist schon etwas in Arbeit."), Wunsch::Blatt(Some(Blatt::Regal))),

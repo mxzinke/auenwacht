@@ -34,6 +34,7 @@ mod nachbarfuhre;
 mod nacht;
 mod not;
 mod plaetze;
+mod raten;
 mod raub;
 mod regeljagd;
 mod springt;
