@@ -172,9 +172,9 @@ impl Welt {
         }
         let vorn = b.mass()[1] / 2.;
         let platz = |x: f32| [b.welt([x, vorn + 3.2]), b.welt([x, vorn + 1.2])];
-        let steht = |o: Ort| self.karte.frei(o);
         // Seen from the door: a place in the nook behind a neighbour's corner is once round all the houses.
-        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| platz(x).into_iter().all(|o| steht(o) && self.karte.sieht(b.tuer(), o))).collect();
+        let gut = |o: Ort| self.karte.frei(o) && self.karte.sieht(b.tuer(), o);
+        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| gut(platz(x)[1])).collect();
         // A house stands right opposite and only the door is left: the nearest one goes, or they shut each other out until the morning.
         if offen.is_empty() && !self.jemand_naeher(m, b) {
             return;
@@ -203,8 +203,8 @@ impl Welt {
         if let Some(Tun::Schau(z)) = m.plan.get_mut(1) {
             *z = b.welt([x, 0.]);
         }
-        // Who is as near already does not step back first.
-        if abstand(m.ort, hier) > 1.9 {
+        // Who is as near already does not step back first. Where a neighbour stands right opposite, one comes in from the side.
+        if abstand(m.ort, hier) > 1.9 && gut(vor) {
             m.plan.push_front(Tun::Geh(vor));
         }
     }
@@ -1048,4 +1048,28 @@ fn vor_dem_lager_gibt_es_eine_schlange() {
     m.plan.pop_front();
     w.an_die_rampe(&mut m);
     assert!(!wartet(&m), "{:?}", m.plan);
+}
+
+/// A neighbour stands right opposite one half of the store: there one comes in from the side.
+#[test]
+fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
+    let mut w = Welt::neu(1);
+    let b = w.bauten.iter().find(|b| b.art == crate::Art::Lager).unwrap().clone();
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).collect();
+    let vorn = b.mass()[1] / 2.;
+    for k in 0..20 {
+        let f = crate::Land::feld(b.welt([-0.3 - 0.2 * k as f32, vorn + 3.2])).unwrap();
+        w.karte.kosten[f] = 0;
+    }
+    for &i in &v {
+        w.leute[i].drin = Some(1);
+    }
+    for (k, x) in RAMPE.into_iter().filter(|x| *x > 0.).enumerate() {
+        (w.leute[v[k]].ort, w.leute[v[k]].drin, w.leute[v[k]].plan) = (b.welt([x, vorn + 1.2]), None, [Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
+    }
+    let mut m = w.leute[v[7]].clone();
+    (m.ort, m.drin) = (b.welt([1., vorn + 5.]), None);
+    m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))].into();
+    w.an_die_rampe(&mut m);
+    assert!(matches!(m.plan[0], Tun::Geh(z) if w.karte.frei(z)) && m.plan.len() == 2, "{:?}", m.plan);
 }
