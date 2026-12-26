@@ -270,6 +270,13 @@ impl Welt {
             } else {
                 p
             };
+            // The step went where the trunk looks, and that may lead into somebody all the same.
+            let p = if nah.wer && !karre && kind.is_none() && m.stau <= crate::platz::DURCH {
+                let q = weg.schulter(m, p, (m.pfad.len() == 1).then_some(z));
+                if weg.karte.frei(q) || !weg.karte.frei(p) { q } else { m.ort }
+            } else {
+                p
+            };
             // Shoved off the line, the straight way may now lead through a wall: look for another. A corner may still be brushed.
             // Between bush and wall one gets past with patience, a new search would only lead back to the start; so it would on a stage.
             let steg = weg.land.nass(z) || weg.land.nass(m.ort);

@@ -40,7 +40,11 @@ impl Figur {
                 (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
                 // Who carries a stretcher keeps step with it.
                 (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
-                    haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt, m.hoch > 0.5))
+                    let g = haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt, m.hoch > 0.5));
+                    match self.lage {
+                        Some((p, blick, _)) if self.sichtbar => g.map(|g| g.von(p, blick)),
+                        _ => g,
+                    }
                 }
                 _ => None,
             };
@@ -226,6 +230,7 @@ impl Figur {
             b.loest = loest && m.gegner.is_none() && u.oben == Oben::Nein && !wand && neigt == 0. && u.paarplatz.is_none();
             b.geht = geht;
             b.ficht = ficht;
+            b.hub = self.hub;
             b.dt += dt;
             let tuer = self.gang.as_ref().filter(|g| !g.draussen()).and_then(|g| Some((g.haus.1, haeuser.alle.get(&g.haus.0)?)));
             match tuer {

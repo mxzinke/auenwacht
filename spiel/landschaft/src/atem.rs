@@ -200,7 +200,7 @@ mod proben {
         let mut a = Arbeit::neu(move || {
             let mut summe = gross[9] as i32 - 7;
             for i in 0..5 {
-                std::thread::sleep(Duration::from_millis(3));
+                std::thread::sleep(Duration::from_millis(6));
                 summe += i;
                 weit(i as f32 / 4.);
                 atme();

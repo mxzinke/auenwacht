@@ -73,6 +73,8 @@ struct Spur {
     vorher: String,
     seit: f32,
     tief: Vec<f32>,
+    /// Seen on the ground before: nobody is judged from the middle of a step.
+    fest: Vec<bool>,
     tritt: Vec<Option<Tritt>>,
 }
 #[derive(Default)]
@@ -249,8 +251,10 @@ impl Gliedmass {
         let o = l.wurzel.origin;
         let wo = format!("{} [{:.1} {:.1}] {:.2}h {}", l.name, o.x, o.z, uhr, l.tut);
         // Feet.
+        // In the air, on the belly, or on rungs and the boards of the tread wheel, which move: no ground to slide on.
         s.tritt.resize_with(p.fuesse.len(), || None);
-        if ["_flattern", "_fliegen", "_auffliegen", "_liegen"].iter().any(|x| s.clip.ends_with(x)) {
+        s.fest.resize(p.fuesse.len(), false);
+        if ["_flattern", "_fliegen", "_auffliegen", "_liegen", "_steigen", "_absteigen"].iter().any(|x| s.clip.ends_with(x)) {
             s.tritt.fill_with(|| None);
         }
         let fuss = (0..l.gestell.get_child_count()).find_map(|i| l.gestell.get_child(i)?.try_cast::<crate::standfuss::Standfuss>().ok());
@@ -258,10 +262,20 @@ impl Gliedmass {
             let zeh = posen[i].origin;
             // Who leans with the slope has it under him all the same.
             // And on a slope every foot has ground of its own: over that it is high or low.
-            let hoch = (zeh - o).dot(crate::formen::richtung(l.wurzel.basis.col_b(), Vector3::UP)) - fuss.as_ref().map_or(0., |f| f.bind().grund.get(k).copied().unwrap_or(0.));
+            let hoch = (zeh - o).dot(crate::formen::richtung(l.wurzel.basis.col_b(), Vector3::UP))
+                - fuss.as_ref().map_or(0., |f| f.bind().grund.get(k).copied().unwrap_or(0.) - f.bind().hub);
             s.tief[k] = hoch.clamp(-0.05, s.tief[k] + 0.01 * dt);
             let mass = p.mass.get(k).copied().unwrap_or(1.) * l.wurzel.basis.col_b().length();
-            let unten = hoch < s.tief[k] + 0.014 * mass.max(0.2);
+            // A sitting dog holds its paws higher than a walking one: that is not where the ground is.
+            if let Some(f) = fuss.as_ref().filter(|f| f.bind().geht)
+                && let Some(sohle) = f.bind().sohle()
+            {
+                s.tief[k] = s.tief[k].min(sohle * l.wurzel.basis.col_b().length() + 0.01 * mass);
+            }
+            s.fest[k] |= !fuss.as_ref().is_some_and(|f| f.bind().setzt(k));
+            // The feet of a child on a bench dangle.
+            let baumelt = fuss.as_ref().is_some_and(|f| f.bind().hub > 0.02);
+            let unten = s.fest[k] && !baumelt && hoch < s.tief[k] + 0.014 * mass.max(0.2);
             match (&mut s.tritt[k], unten) {
                 (None, true) => s.tritt[k] = Some(Tritt { orte: vec![zeh], blick: blick(&l.wurzel), clip: s.clip.clone(), wechsel: weich, leib: o }),
                 (Some(t), true) => {

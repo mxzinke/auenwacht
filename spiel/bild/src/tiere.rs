@@ -66,6 +66,8 @@ struct Tier {
     nr: u32,
     /// Metres a second just now: it sets out and slows down like a body with weight.
     v: f32,
+    /// How fast it turns, whichever way, radians a second.
+    dreht: f32,
     /// Shoved aside, metres a second.
     stoss: Ort,
     /// Drawn in this picture.
@@ -124,6 +126,12 @@ impl Tier {
     }
 }
 impl Tier {
+    /// How fast the feet go round while the body turns, metres a second.
+    fn schwung(&self) -> f32 {
+        // Two legs are close together, four are a body apart.
+        let weit = if matches!(self.sorte, Sorte::Huhn | Sorte::Kraehe) { 0.1 } else { 0.42 };
+        self.dreht.min(4.) * weit * self.sorte.hoch() * self.groesse
+    }
     /// Four legs go with the slope: the back lies along the ground under it.
     fn neige(&mut self, welt: &Welt, p: Vector3, eben: bool, feld: &Blickfeld, zeit: f32) -> Basis {
         let soll =
@@ -148,10 +156,11 @@ impl Tier {
             self.fuesse.bind_mut().vergiss();
         }
         if nah {
+            let regt = self.v + self.schwung();
             let mut b = self.fuesse.bind_mut();
             b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
             b.loest = matches!(self.clip, "liegen" | "geschoren_werden");
-            b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && self.v > 0.35 * self.sorte.tempo().0;
+            b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && regt > 0.35 * self.sorte.tempo().0;
             b.dt += dt;
             let o = self.knoten.get_position();
             // On the step of a house it stands level.
@@ -249,6 +258,7 @@ impl Tiere {
             frisch: true,
             nr,
             v: 0.,
+            dreht: 0.,
             stoss: [0.; 2],
             zeigt: false,
             fuesse,
@@ -343,7 +353,7 @@ impl Tiere {
                 t.frisch = true;
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
-            let von = t.ort;
+            let (von, sah) = (t.ort, t.blick);
             let (soll, kurz) = (schub[i].unwrap_or([0.; 2]), zeit.min(0.1));
             t.stoss = [0, 1].map(|k| t.stoss[k] + (soll[k] - t.stoss[k]) * (1. - (-7. * kurz).exp()));
             if t.stoss[0].hypot(t.stoss[1]) > 0.02 {
@@ -405,8 +415,13 @@ impl Tiere {
             }
             // Match measured ground speed, including size and slowing into a turn.
             let schritt = self.gaenge.get(&(t.sorte, t.clip)).copied().unwrap_or(0.);
+            if zeit > 0. {
+                let dreh = (t.blick - sah + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                t.dreht += (dreh.abs() / zeit - t.dreht) * (1. - (-10. * zeit).exp());
+            }
             let takt = if schritt > 0. && dt > 0. {
-                abstand(von, t.ort) / (dt * t.groesse * schritt)
+                // In an arc the outer feet go further than the body: more steps, and shorter ones on the inside.
+                (abstand(von, t.ort) / dt + t.schwung() * tempo) / (t.groesse * schritt)
             } else if t.sorte == Sorte::Kraehe {
                 tempo
             } else {

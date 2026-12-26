@@ -779,14 +779,12 @@ impl Welt {
     /// The bound sheaf stays on the stubble. Five are worth the walks to the gate, and the last ones anyway.
     fn garbe(&mut self, m: &mut Mensch, id: u32, feierabend: bool) {
         self.mache(Korn, 1);
-        // Behind him, where nothing stands any more, a little beside the way.
+        // Behind him, where nothing stands any more, a little beside the way, and never beyond the fence.
         let quer = self.zufall.zwischen(-0.6, 0.6);
         let b = self.bau(id).unwrap();
-        let (o, blick) = b.mahd(b.schnitt().0 - 1.);
-        let neben = [o[0] + quer * blick.cos(), o[1] - quer * blick.sin()];
-        // Where a new strip begins at the far end, it stays at his own heels: nothing is thrown across the field.
-        let hinten = [m.ort[0] - 0.8 * m.blick.sin(), m.ort[1] - 0.8 * m.blick.cos()];
-        let ort = [neben, hinten].into_iter().find(|&p| self.karte.frei(p) && abstand(p, m.ort) < 2.5).unwrap_or(m.ort);
+        let (s, c) = m.blick.sin_cos();
+        let ort = [(1.2, quer), (0.8, 0.), (0., 0.)].map(|(z, x)| [m.ort[0] - z * s + x * c, m.ort[1] - z * c - x * s]);
+        let ort = ort.into_iter().find(|&p| b.drin(p, -0.4) && self.karte.frei(p)).unwrap_or(m.ort);
         self.lege_hin(ort, Korn, 1);
         let b = self.bau(id).unwrap();
         let mut da: Vec<_> = self.dinge.iter().filter(|d| d.ware == Korn && d.menge > d.verplant && b.drin(d.ort, 0.)).map(|d| (d.id, d.ort)).collect();

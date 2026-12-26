@@ -143,6 +143,8 @@ struct Figur {
     umziehen: f32,
     /// Seconds without getting anywhere while on the way.
     stockt: f32,
+    /// Whether the watch has set out with a lantern.
+    laterne_mit: Option<bool>,
     /// The next clothes, half put on.
     neu: Option<Umkleide>,
     clip: String,
@@ -345,6 +347,7 @@ impl Leute {
             tracht: tracht.clone(),
             umziehen: 0.,
             stockt: 0.,
+            laterne_mit: None,
             neu: None,
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
@@ -548,7 +551,7 @@ impl Leute {
                 fackel: traegt_licht.is_some(),
                 last: lasten.get(&m.id),
                 beladen: beladen.is_some(),
-                ..Umstand::neu(m, welt, oben, nacht, &sitzen, &mut f.stockt, dt * tempo)
+                ..Umstand::neu(m, welt, oben, nacht, &sitzen, (&mut f.stockt, &mut f.laterne_mit), dt * tempo)
             };
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);

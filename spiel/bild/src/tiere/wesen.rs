@@ -119,13 +119,17 @@ impl Tiere {
                 t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
             }
             let futter = t.hunger.platz.is_some();
-            if l < v * dt + 0.08 {
+            let w = d[0].atan2(d[1]);
+            let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            // Four long legs under a heavy body follow a turn only as they walk: it goes round in an arc.
+            let schwer = matches!(t.sorte, Sorte::Reh | Sorte::Schaf | Sorte::Ochse | Sorte::Schwein) && !t.eilig;
+            // Missed by a step is near enough: nobody circles round a tuft of grass.
+            let daneben = schwer && !futter && !schur && l < 0.8 && dreh.abs() > 0.7;
+            if l < v * dt + 0.08 || daneben {
                 t.flug = 0.;
                 (t.ziel, t.eilig) = (None, false);
                 t.noch = 0.;
             } else {
-                let w = d[0].atan2(d[1]);
-                let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 // The light ones turn on the spot, the heavy ones take their time. The last bit goes slower.
                 let flink = match t.sorte {
                     Sorte::Huhn | Sorte::Katze | Sorte::Kraehe if t.eilig => 7.5,
@@ -134,8 +138,6 @@ impl Tiere {
                     Sorte::Huhn | Sorte::Katze | Sorte::Hund => 4.,
                     _ => 1.5,
                 } * (dreh.abs() / 0.3 + 0.12).min(1.);
-                // Four long legs under a heavy body follow a turn only as they walk: it goes round in an arc.
-                let schwer = matches!(t.sorte, Sorte::Reh | Sorte::Schaf | Sorte::Ochse | Sorte::Schwein) && !t.eilig;
                 let [steht, geht] = if t.sorte == Sorte::Reh { [0.1, 0.25] } else { [0.2, 0.6] };
                 let flink = if schwer { flink.min(steht + geht * t.v / geh.max(0.1)) } else { flink };
                 t.blick += dreh.clamp(-flink * dt, flink * dt);

@@ -1,60 +1,140 @@
-use regeln::{Art::*, Ware::*, Welt, abstand};
-use zimmerei::Art as Z;
+use regeln::werk::{AMBOSS, BACKGANG, BRUCHPLATZ, HALDE, SACKPLATZ, TROG};
+use regeln::{Art::*, Ort, Ware::*, Welt, abstand};
+use zimmerei::{Art as Z, Bau};
 
-#[test]
-fn arbeit_am_werkstueck() {
-    let mut w = Welt::neu(1);
-    let mut fehler = vec![];
-    for (art, modell, name, y) in [
-        (Holzfaeller, Z::Holzfaeller, "klotz", 0.641),
-        (Saege, Z::Saege, "bock", 0.906),
-        (Schmiede, Z::Schmiede, "eisen", 0.749),
-        (Backstube, Z::Backstube, "brot", 0.993),
-        (Braukeller, Z::Braukeller, "bier", 0.),
-        (Salzerei, Z::Salzerei, "salz", 0.02),
-        (Steinbruch, Z::Steinbruch, "stein", 0.008),
-    ] {
-        let bau = zimmerei::baue(modell, 1);
-        let [x, h, z] = bau.plaetze.iter().find(|p| p.name == name).unwrap().ort;
-        let (fuss, ziel) = art.werkplatz().unwrap();
-        let d = abstand([x, z], fuss);
-        if d > 1.06 || abstand(ziel, [x, z]) > 0.01 || (h - y).abs() > 0.01 {
-            fehler.push(format!("{art:?} {fuss:?} → {ziel:?}, Modell [{x}, {h}, {z}], Abstand {d:.3}"));
+/// Where goods lie on their mark: the first four stand in two rows behind it.
+fn haufen(bau: &Bau, name: &str) -> Vec<Ort> {
+    let mitte = |p: &zimmerei::Platz| [p.ort[0] + 0.225 * p.blick.sin(), p.ort[2] + 0.225 * p.blick.cos()];
+    bau.plaetze.iter().filter(|p| p.name == name).map(mitte).collect()
+}
+fn marke(bau: &Bau, name: &str) -> Ort {
+    let p = bau.plaetze.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("keine Marke {name}"));
+    [p.ort[0], p.ort[2]]
+}
+/// How high the model is at this spot, up to the head of a man.
+fn hoch(bau: &Bau, [x, z]: Ort) -> f32 {
+    let mut aus = 0f32;
+    for d in bau.nah.iter().flat_map(|n| n.index.chunks(3).map(|d| [0, 1, 2].map(|i| n.ort[d[i] as usize]))) {
+        let [a, b, c] = d;
+        let flaeche = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+        if flaeche.abs() < 1e-6 {
+            continue;
+        }
+        let u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / flaeche;
+        let v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / flaeche;
+        let y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
+        if u >= 0. && v >= 0. && u + v <= 1. && y < 1.6 {
+            aus = aus.max(y);
         }
     }
-    for (art, modell, ware, name) in [
-        (Holzfaeller, Z::Holzfaeller, Brennholz, "stapel"),
-        (Saege, Z::Saege, Bretter, "bretter"),
-        (Schmiede, Z::Schmiede, Werkzeug, "werkzeug"),
-        (Schmiede, Z::Schmiede, Waffen, "werkzeug"),
-        (Backstube, Z::Backstube, Brot, "brot"),
-        (Salzerei, Z::Salzerei, Salzfisch, "salzfisch"),
-        (Braukeller, Z::Braukeller, Bier, "bier"),
-        (Steinbruch, Z::Steinbruch, Stein, "stein"),
-        (Muehle, Z::Muehle, Mehl, "mehl"),
-        (Stollen, Z::Stollen, Eisen, "eisen"),
-        (Stollen, Z::Stollen, Kohle, "kohle"),
-        (Fischer, Z::Fischer, Fisch, "korb"),
-        (Acker, Z::Acker, Korn, "korn"),
-        (Weide, Z::Weide, Wolle, "wolle"),
+    aus
+}
+
+/// The rules know where hands reach, the models what stands there. Every place that does not fit is listed.
+#[test]
+fn arbeit_am_werkstueck() {
+    let mut fehler = vec![];
+    let modell = |a: regeln::Art| {
+        let z = match a {
+            Holzfaeller => Z::Holzfaeller,
+            Saege => Z::Saege,
+            Schmiede => Z::Schmiede,
+            Backstube => Z::Backstube,
+            Braukeller => Z::Braukeller,
+            Salzerei => Z::Salzerei,
+            Steinbruch => Z::Steinbruch,
+            Stollen => Z::Stollen,
+            Muehle => Z::Muehle,
+            Fischer => Z::Fischer,
+            Acker => Z::Acker,
+            Weide => Z::Weide,
+            _ => unreachable!(),
+        };
+        zimmerei::baue(z, 1)
+    };
+    // Work at something with a mark of its own.
+    let [_, _, laibe, korb] = BACKGANG;
+    for (art, (fuss, ziel), name, nah) in [
+        (Holzfaeller, Holzfaeller.werkplatz().unwrap(), "klotz", 0.01),
+        (Saege, Saege.werkplatz().unwrap(), "bock", 0.01),
+        (Schmiede, Schmiede.werkplatz().unwrap(), "esse", 0.25),
+        (Schmiede, (Schmiede.werkplatz().unwrap().0, AMBOSS), "amboss", 0.45),
+        (Schmiede, (Schmiede.werkplatz().unwrap().0, TROG), "trog", 0.05),
+        (Braukeller, Braukeller.werkplatz().unwrap(), "bottich", 0.01),
+        (Muehle, SACKPLATZ, "sack", 0.01),
+        (Backstube, ([0., 2.9], korb), "brot", 0.45),
+    ] {
+        let m = marke(&modell(art), name);
+        let (d, weit) = (abstand(ziel, m), abstand(fuss, ziel));
+        if d > nah || !(0.4..1.75).contains(&weit) {
+            fehler.push(format!("{art:?} {name}: Hand bei {ziel:?}, Marke {m:?}, {d:.2} m daneben, Füße {weit:.2} m davor"));
+        }
+    }
+    // Work on something the model has there anyway: tables, the heap of ore, the wall of rock behind the block that falls.
+    let bruch = BRUCHPLATZ.map(|(f, z)| [z[0] + 1.2 * (z[0] - f[0]).signum(), z[1]]);
+    for (art, ziel, von, bis) in [
+        (Backstube, Backstube.werkplatz().unwrap().1, 0.8, 1.1),
+        (Backstube, laibe, 0.8, 1.1),
+        (Salzerei, Salzerei.werkplatz().unwrap().1, 0.7, 1.1),
+        (Stollen, HALDE[0].1, 0.1, 0.8),
+        (Stollen, HALDE[1].1, 0.1, 0.8),
+        (Steinbruch, bruch[0], 0.6, 1.6),
+        (Steinbruch, bruch[1], 0.6, 1.6),
+    ] {
+        let h = hoch(&modell(art), ziel);
+        if !(von..bis).contains(&h) {
+            fehler.push(format!("{art:?}: bei {ziel:?} ist das Modell {h:.2} m hoch statt {von} bis {bis}"));
+        }
+    }
+    // Where goods are taken from and put down there they are drawn, too. `breit`: half of a long rack, reached at any place.
+    let mut w = Welt::neu(1);
+    for (art, ware, name, breit, raus) in [
+        (Holzfaeller, Brennholz, "stapel", 1.58, true),
+        (Schmiede, Werkzeug, "werkzeug", 0., true),
+        (Schmiede, Waffen, "werkzeug", 0., true),
+        (Backstube, Brot, "brot", 0., true),
+        (Salzerei, Salzfisch, "salzfisch", 0., true),
+        (Braukeller, Bier, "bier", 0., true),
+        (Steinbruch, Stein, "stein", 0., true),
+        (Muehle, Mehl, "mehl", 0., true),
+        (Stollen, Eisen, "eisen", 0., true),
+        (Stollen, Kohle, "kohle", 0., true),
+        (Fischer, Fisch, "korb", 0., true),
+        (Acker, Korn, "korn", 0., true),
+        (Weide, Wolle, "wolle", 0., true),
+        (Backstube, Mehl, "mehl", 0., false),
+        (Schmiede, Eisen, "eisen", 0., false),
+        (Braukeller, Korn, "korn", 0., false),
+        (Muehle, Korn, "korn", 0., false),
+        (Salzerei, Fisch, "fisch", 0., false),
+        (Salzerei, Salz, "salz", 0., false),
     ] {
         let id = w.stelle_hin(art, [25., 22.], 1.2);
         let b = w.bau(id).unwrap();
-        let bau = zimmerei::baue(modell, 1);
-        let [x, _, z] = bau.plaetze.iter().find(|p| p.name == name).unwrap().ort;
-        let (fuss, ziel) = b.ausgabe(ware).unwrap();
-        // Long racks are reached at the end nearest the worker.
-        let breite = match ware {
-            Brennholz => 1.58,
-            Bretter => 0.96,
-            Brot => 2.257 / 2. - 0.128, // Half table width from the bread marker.
-            _ => 0.,
-        };
-        let rack = [b.welt([x - breite, z]), b.welt([x + breite, z])];
-        let laenge = abstand(rack[0], ziel) + abstand(rack[1], ziel);
-        assert!(laenge <= 2. * breite + 0.01 && abstand(fuss, ziel) < 1., "{art:?} {ware:?}");
+        let (fuss, ziel) = if raus { b.ausgabe(ware) } else { b.eingabe(ware) }.unwrap();
+        let orte = haufen(&modell(art), name);
+        let daneben = |[x, z]: Ort| (-10..=10).map(|k| abstand(b.welt([x + breit * k as f32 / 10., z]), ziel)).fold(f32::MAX, f32::min);
+        let d = orte.iter().map(|&o| daneben(o)).fold(f32::MAX, f32::min);
+        let weit = abstand(fuss, ziel);
+        if d > 0.3 || !(0.5..1.).contains(&weit) {
+            fehler.push(format!("{art:?} {ware:?}: Hand {d:.2} m neben dem Vorrat {orte:?}, Füße {weit:.2} m davor"));
+        }
     }
-    assert!(fehler.is_empty(), "{}", fehler.join("\n"));
+    // Long timber comes off the shoulder sideways: beside the pile, looking along it.
+    let id = w.stelle_hin(Saege, [25., 22.], 1.2);
+    let b = w.bau(id).unwrap();
+    let bau = modell(Saege);
+    for (ware, (fuss, ziel), laengs) in [(Bretter, b.ausgabe(Bretter).unwrap(), [0., 1.]), (Stamm, b.eingabe(Stamm).unwrap(), [1., 0.])] {
+        let m = marke(&bau, if ware == Stamm { "stamm" } else { "bretter" });
+        let (stapel, achse) = (b.welt(m), [b.welt(laengs), b.ort]);
+        let achse = [0, 1].map(|i| achse[0][i] - achse[1][i]);
+        let blick = [0, 1].map(|i| (ziel[i] - fuss[i]) / abstand(fuss, ziel));
+        let (d, schief) = (abstand(fuss, stapel), (achse[0] * blick[1] - achse[1] * blick[0]).abs());
+        if !(0.25..0.8).contains(&d) || schief > 0.02 {
+            fehler.push(format!("Saege {ware:?}: Füße {d:.2} m neben dem Stapel, {schief:.2} schief zu ihm"));
+        }
+    }
+    assert!(fehler.is_empty(), "{} Plätze passen nicht:\n{}", fehler.len(), fehler.join("\n"));
 }
 
 #[test]

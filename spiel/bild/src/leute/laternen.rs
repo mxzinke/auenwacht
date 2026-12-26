@@ -89,7 +89,7 @@ impl Figur {
         } else if let Some(x) = self.fackel.take() {
             x.weg();
         }
-        let an = laterne && nacht > 0.02;
+        let an = laterne && (nacht > 0.02 || wacht != Wacht::Keine);
         if laterne && self.ding2.is_visible() != an {
             self.ding2.set_visible(an);
         }
