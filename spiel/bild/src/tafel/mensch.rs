@@ -17,6 +17,15 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
         _ => {}
     }
 }
+/// So long an answer stands there, in seconds of the village.
+const ANTWORT: f64 = 25.;
+/// Whether this news tells how the story of somebody by this name ended.
+pub(super) fn geht_um(w: &Was, name: &str) -> bool {
+    matches!(w, Was::Ausgang(_, n, _) if n.split('|').any(|n| n == name))
+}
+pub(super) fn letztes_wort<'a>(welt: &'a Welt, m: &regeln::leute::Mensch) -> Option<&'a regeln::welt::Meldung> {
+    welt.meldungen.iter().rev().take_while(|x| welt.zeit - x.zeit < ANTWORT).find(|x| geht_um(&x.was, &m.name))
+}
 impl Werk {
     /// What was stolen last night and why it was so easy; each reason is the way to its cure.
     pub(super) fn tatort(&self, welt: &Welt, x: &regeln::welt::Tat) -> Gd<PanelContainer> {
@@ -203,7 +212,10 @@ impl Werk {
                 return Some(t);
             }
         }
-        t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+        match self.nachwort(welt, m) {
+            Some(z) => t.add_child(&z),
+            None => t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.)),
+        }
         if let Some(h) = heim {
             let mut z = self.zeile(8);
             if let Some(b) = h.haus {
@@ -234,6 +246,18 @@ impl Werk {
             t.add_child(&z);
         }
         Some(t)
+    }
+    /// What came of it, right where one has just decided.
+    fn nachwort(&self, welt: &Welt, m: &regeln::leute::Mensch) -> Option<Gd<PanelContainer>> {
+        let (ordner, name, wort, _) = texte::meldung(letztes_wort(welt, m)?, welt.ortsname())?;
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut z = self.zeile(10);
+        z.add_child(&self.bild(bild(ordner, &name), 40., ""));
+        let mut l = self.satz(&wort, 18, 212.);
+        l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&l);
+        r.add_child(&z);
+        Some(r)
     }
     /// What this one has on their mind, and the answers with what they cost.
     pub(super) fn geschichte(&self, welt: &Welt, v: &regeln::vorfall::Vorfall, id: u32) -> Option<Gd<PanelContainer>> {

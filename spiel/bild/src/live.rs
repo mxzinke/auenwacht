@@ -250,7 +250,7 @@ impl Spiel {
                     "familie" => vec![Was::Zuzug("Igel".into(), 4)],
                     "krank" => vec![Was::Krank("Rudolf".into())],
                     "neu" => vec![Was::Neu(Art::Schmiede)],
-                    "rang" => vec![Was::Rang(regeln::wunsch::Rang::Hofdorf)],
+                    "rang" => vec![Was::Rang(regeln::wunsch::Rang::ALLE[z.get(2).and_then(|n| n.parse().ok()).unwrap_or(1).min(5)])],
                     "korn" => vec![Was::Ernte(Ware::Korn, 8)],
                     _ => vec![
                         Was::Fertig(Art::Saege),

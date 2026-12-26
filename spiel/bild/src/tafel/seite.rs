@@ -63,6 +63,7 @@ impl Tafel {
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
+                letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
                 (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
@@ -137,7 +138,7 @@ impl Tafel {
             self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten).upcast()));
         }
         let g = self.wurzel.get_size();
-        self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 254. - self.rede);
+        self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 264. - self.rede, self.baut || self.aufstieg.is_some());
     }
     /// A house that is about to go: for a while one hand brings it all back.
     pub(super) fn widerruf(&mut self, welt: &Welt) {
@@ -158,6 +159,44 @@ impl Tafel {
             z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Halt! Es bleibt stehen", Wunsch::Abriss(id)));
             r.add_child(&z);
             Some(r.upcast())
+        });
+    }
+    /// Back to what one was at before a slip led away: the picture of it, one click.
+    pub(super) fn rueckweg(&mut self, welt: &Welt, s: Stand2) {
+        let w = self.werk.clone();
+        self.rueck.setze(stempel(|h| format!("{:?}", s.rueckweg).hash(h)) | 1, || {
+            let (modus, wahl) = s.rueckweg?;
+            let bau = |id: u32| welt.bau(id).map(|b| (baubild(b.art), b.art.name().to_string()));
+            let mensch = |id: u32| welt.wer(id).map(|m| (gesicht(m), m.name.clone()));
+            let (t, name) = match (modus, wahl) {
+                (Modus::Bau(a) | Modus::Reihe(a), _) => (baubild(a), a.name().to_string()),
+                (Modus::Zug, _) => (baubild(Art::Mauer), Art::Mauer.name().to_string()),
+                (Modus::Abriss, _) => (bild("knopf", "abriss"), "Abreißen".into()),
+                (Modus::Wache | Modus::Posten(_), _) => (bild("knopf", "wache"), "Wache".into()),
+                (Modus::Versetzen(id), _) | (Modus::Schau, Wahl::Mensch(id)) => mensch(id)?,
+                (Modus::Revier(id), _) | (Modus::Schau, Wahl::Bau(id)) => bau(id)?,
+                _ => (bild("knopf", "karte"), String::new()),
+            };
+            let mut b = Button::new_alloc();
+            w.verdrahte(&mut b, "schild", Wunsch::Rueckweg);
+            b.hinweis("Zurück, wo du eben warst");
+            let mut z = w.zeile(8);
+            z.add_child(&w.bild(bild("knopf", "zurueck"), 38., ""));
+            z.add_child(&w.bild(t, 46., ""));
+            if !name.is_empty() {
+                z.add_child(&w.text(&name, 19, true));
+            }
+            stumm(&z.clone().upcast());
+            aushang::umschliesse(&mut b, &z, Vector2::new(32., 12.), 60. * SCHRIFT.get());
+            z.set_anchors_and_offsets_preset_ex(LayoutPreset::FULL_RECT).margin(5).done();
+            z.set_offset(Side::LEFT, 15.);
+            z.set_offset(Side::RIGHT, -15.);
+            for (art, hell) in [("normal", 1.), ("hover", 1.14), ("pressed", 1.25)] {
+                let mut k = kasten("schild", 6.);
+                k.set_modulate(Color::from_rgb(hell, hell, hell));
+                b.add_theme_stylebox_override(art, &k);
+            }
+            Some(b.upcast())
         });
     }
     /// Whose arms, how many days, and the three answers with their price.

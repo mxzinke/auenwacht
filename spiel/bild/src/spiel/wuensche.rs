@@ -108,7 +108,18 @@ impl Spiel {
         }
         for w in alle {
             let mut laut = "knopf";
+            let w = if let Wunsch::Ruf(w) = w {
+                self.merke_rueckweg(&w);
+                *w
+            } else {
+                w
+            };
             match w {
+                Wunsch::Ruf(_) => {}
+                Wunsch::Rueckweg => {
+                    self.geh_rueckweg();
+                    laut = "swipe";
+                }
                 Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "tafelAuf",
                 Wunsch::Tu(b) => {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
@@ -295,6 +306,9 @@ impl Spiel {
                     }
                     // What opened from the pause goes back there.
                     let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(Blatt::vorn) { Some(Blatt::Menue) } else { b };
+                    if b == Some(Blatt::Hausbuch) && self.blatt != b {
+                        self.schlage_auf();
+                    }
                     self.blatt = if self.blatt == b { None } else { b };
                     if self.blatt == Some(Blatt::Tal) {
                         // Whoever has seen a village through a week knows the trade, unless he says otherwise.
@@ -406,8 +420,8 @@ impl Spiel {
                     drop(p);
                     welt.kenner = self.kenner;
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
-                    // Every valley brings a name of its own; the menu changes it.
-                    welt.name = texte::ORTE[((saat / 3 * 7 + saat % 3 * 5) % texte::ORTE.len() as u64) as usize].into();
+                    // The menu changes it.
+                    welt.name = texte::ortsname(saat).into();
                     self.beginne(welt, |_| ());
                 }
                 Wunsch::Kenner => {
@@ -632,6 +646,17 @@ impl Spiel {
         }
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
+        }
+    }
+    /// Opens the book where it helps: at what is chosen or in the hand, else where one last read, else at what Wendelin asks for.
+    fn schlage_auf(&mut self) {
+        let hier = match self.modus {
+            Modus::Bau(a) | Modus::Reihe(a) => Some(Seite::Bau(a)),
+            Modus::Zug => Some(Seite::Bau(Art::Mauer)),
+            _ => tafel::seite_zu(&self.welt, self.wahl),
+        };
+        if let Some(s) = hier.or_else(|| self.buch.is_empty().then(|| rat::rat(&self.welt).art.map_or(Seite::Kapitel(Kapitel::Bauten), Seite::Bau))) {
+            self.buch = vec![s];
         }
     }
 }
