@@ -170,7 +170,7 @@ impl ISkeletonModifier3D for Standfuss {
             let frei = !partner && setzen * 2 < n;
             let hang = self.hang[k].clamp(-0.22, 0.22);
             let l = &mut self.glieder[k];
-            let mass = (l.lang * gross / MANN).clamp(0.1, 1.6);
+            let mass = (l.lang * gross / MANN).clamp(0.03, 1.6);
             let zeit = mass.sqrt();
             let [_, _, fuss, zeh] = l.knochen;
             let (pf, pz) = (g.get_bone_global_pose(fuss), g.get_bone_global_pose(zeh));
@@ -243,7 +243,7 @@ impl ISkeletonModifier3D for Standfuss {
                 senke = senke.max(v.y - (ganz * ganz - v.x * v.x - v.z * v.z).max(0.).sqrt());
             }
         }
-        let gang = self.glieder.first().map_or(1., |l| (l.lang * gross / MANN).clamp(0.1, 1.6));
+        let gang = self.glieder.first().map_or(1., |l| (l.lang * gross / MANN).clamp(0.03, 1.6));
         let senke = senke.clamp(0., SENKE * gang);
         self.senke += (senke - self.senke).clamp(-0.45 * dt, 1.1 * dt);
         if self.senke > 1e-4 {

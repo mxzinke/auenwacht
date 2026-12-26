@@ -997,7 +997,8 @@ impl Tiere {
                 let flink = match t.sorte {
                     _ if t.eilig => 7.5,
                     Sorte::Huhn | Sorte::Katze | Sorte::Hund => 4.,
-                    _ => 2.4,
+                    Sorte::Reh => 1.9,
+                    _ => 1.5,
                 } * (dreh.abs() / 0.3 + 0.12).min(1.);
                 t.blick += dreh.clamp(-flink * dt, flink * dt);
                 let v = if t.sorte == Sorte::Kraehe {

@@ -235,7 +235,7 @@ impl Gliedmass {
         let wo = format!("{} [{:.1} {:.1}] {:.2}h {}", l.name, o.x, o.z, uhr, l.tut);
         // Feet.
         s.tritt.resize_with(p.fuesse.len(), || None);
-        if ["_flattern", "_fliegen", "_auffliegen"].iter().any(|x| s.clip.ends_with(x)) {
+        if ["_flattern", "_fliegen", "_auffliegen", "_liegen"].iter().any(|x| s.clip.ends_with(x)) {
             s.tritt.fill_with(|| None);
         }
         for (k, &i) in p.fuesse.iter().enumerate() {
