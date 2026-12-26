@@ -168,10 +168,11 @@ fn dieselbe_geschichte_kommt_erst_nach_acht_anderen_wieder() {
     assert!(gezaehlt >= 2, "only {gezaehlt} of 4 became a market town before the second year");
 }
 
-/// After the first winter most valleys have a market town. Of 96 seeds 61 to 62 had one by day 17 and 83 to 87 by day 26, whichever way people walk.
+/// After the first winter most valleys have a market town. The middle of twenty-four is asked, a count out of twelve
+/// throws dice: over three times 96 seeds the middle lay between day 16 and 18, and 20 to 24 of 24 had one by day 25.
 #[test]
 fn nach_dem_ersten_winter_kommt_der_markt() {
-    let faeden: Vec<_> = (1..=12u64)
+    let faeden: Vec<_> = (1..=24u64)
         .map(|saat| {
             std::thread::spawn(move || {
                 let mut w = Welt::neu(saat);
@@ -188,7 +189,9 @@ fn nach_dem_ersten_winter_kommt_der_markt() {
             })
         })
         .collect();
-    let tage: Vec<u32> = faeden.into_iter().map(|f| f.join().unwrap()).collect();
+    let mut tage: Vec<u32> = faeden.into_iter().map(|f| f.join().unwrap()).collect();
+    tage.sort_unstable();
     let bis = |t: u32| tage.iter().filter(|x| **x <= t).count();
-    assert!(bis(17) >= 5 && bis(25) >= 8, "{tage:?}");
+    println!("Marktflecken {tage:?}");
+    assert!(tage[12] <= 20 && bis(25) >= 16, "{tage:?}");
 }
