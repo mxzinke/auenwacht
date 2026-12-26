@@ -237,7 +237,8 @@ impl Bau {
             (Muehle, Mehl) => ([1.565, 3.71], [1.565, 2.981]),
             (Salzerei, Salzfisch) => ([0.6, -0.75], [0.6, -1.47]),
             (Braukeller, Bier) => ([0.85, 0.35], [1.57, 0.35]),
-            (Steinbruch, Stein) => ([-0.4, -1.6], [-1.12, -1.6]),
+            // Under the hook of the crane.
+            (Steinbruch, Stein) => ([-1.55, -0.91], [-2.29, -0.91]),
             (Stollen, Eisen) => ([0.92, 1.946], [0., 1.946]),
             (Stollen, Kohle) => ([-2.32, 2.85], [-2.32, 2.122]),
             _ => return None,

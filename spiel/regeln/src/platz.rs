@@ -918,6 +918,22 @@ impl Weg<'_> {
         let (l, hoch) = (abstand(von, nach).max(0.01), |t: f32| crate::wunsch::bretter(b, [0, 1].map(|k| von[k] + (nach[k] - von[k]) * t)));
         (0..60).map(|k| k as f32 * 0.12 / l).take_while(|t| *t < 1.).any(|t| (hoch(t) - hoch((t + 0.12 / l).min(1.))).abs() > 0.28)
     }
+    /// Shoulder to shoulder is close enough: rather along the other than through. Who stands where the way ends does not count.
+    pub(crate) fn schulter(&self, m: &Mensch, mut p: Ort, ende: Option<Ort>) -> Ort {
+        self.umstehende(|n| {
+            let vorbei = n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some() || n.fuhre != Fuhre::Hand;
+            if vorbei || !nah(p, n.ort, 0.5) || ende.is_some_and(|z| nah(z, n.ort, 0.55)) {
+                return;
+            }
+            let (alt, neu) = (abstand(m.ort, n.ort), abstand(p, n.ort));
+            if neu < alt && alt > 0.01 {
+                let (a, b) = ((m.ort[0] - n.ort[0]) / alt, (m.ort[1] - n.ort[1]) / alt);
+                let rein = (p[0] - m.ort[0]) * a + (p[1] - m.ort[1]) * b;
+                p = [p[0] - a * rein, p[1] - b * rein];
+            }
+        });
+        p
+    }
     /// Steer early, then slide along the neighbour on the last tight step. Also says what is near enough to be looked at closely.
     pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> (Ort, Nah) {
         let (x, y) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
@@ -1071,18 +1087,9 @@ impl Weg<'_> {
         if !geht(p) && geht(gerade) {
             p = gerade
         }
-        // Shoulder to shoulder is close enough: rather along the other than through.
-        self.umstehende(|n| {
-            if !eng || vorbei(n) || n.fuhre != Fuhre::Hand || !nah(p, n.ort, 0.5) || ende && nah(z, n.ort, 0.55) {
-                return;
-            }
-            let (alt, neu) = (abstand(m.ort, n.ort), abstand(p, n.ort));
-            if neu < alt && alt > 0.01 {
-                let (a, b) = ((m.ort[0] - n.ort[0]) / alt, (m.ort[1] - n.ort[1]) / alt);
-                let rein = (p[0] - m.ort[0]) * a + (p[1] - m.ort[1]) * b;
-                p = [p[0] - a * rein, p[1] - b * rein];
-            }
-        });
+        if eng {
+            p = self.schulter(m, p, ende.then_some(z));
+        }
         // Pushed towards a wall or the boards one stands rather than going through, and before a fence in any case: the way is looked for again soon.
         if !geht(p) && self.karte.frei(m.ort) && (geht(gerade) || !self.karte.am_zaun(m.ort, m.ort) && self.karte.am_zaun(m.ort, p) && self.karte.am_zaun(m.ort, gerade)) {
             (m.ort, nah_ist)

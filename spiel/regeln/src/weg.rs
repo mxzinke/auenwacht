@@ -437,13 +437,23 @@ impl Karte {
         self.wagen = None;
         let Self { kosten, grund, beet, .. } = self;
         let boden = grund.iter().zip(&land.pfad).zip(&land.belag);
+        // As wide as the brook is, not only down its middle.
+        let nass: HashSet<usize> = land
+            .laeufe
+            .iter()
+            .flatten()
+            .flat_map(|&[x, z, _, r]| {
+                (-1..=1).flat_map(move |i| (-1..=1).map(move |j| [x + i as f32, z + j as f32])).filter_map(Land::feld).filter(move |&f| abstand(Land::ort(f), [x, z]) < r)
+            })
+            .collect();
         for (f, (k, ((&g, &pfad), &belag))) in kosten.iter_mut().zip(boden).enumerate() {
             if *k == 0 {
                 continue;
             }
-            // The middle of a field lies in a brook if the field does.
-            let bach = belag == 0 && land.bach.get(f).is_some_and(|b| *b > 100);
-            *k = (15. + g as f32 * 0.1 - 4. * pfad - [0., 1.5, 3.][belag as usize] + if bach { 9. } else { 0. }) as u8;
+            let bach = belag == 0 && (nass.contains(&f) || land.bach.get(f).is_some_and(|b| *b > 100));
+            // Across a brook, yes, but nobody walks along in it. Above 50 it would count as overgrown.
+            let trocken = 15. + g as f32 * 0.1 - 4. * pfad - [0., 1.5, 3.][belag as usize];
+            *k = if bach { (trocken + 26.).min(50.) } else { trocken } as u8;
         }
         for &f in beet.iter() {
             if kosten[f] > 0 {

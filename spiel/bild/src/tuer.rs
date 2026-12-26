@@ -105,6 +105,14 @@ impl Gang {
         let weg = vec![rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)];
         (zu.distance_to(fuss) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, wartet: 0., spur: VecDeque::new() })
     }
+    /// Turned round on the steps: out again from here, not from behind the door.
+    pub fn von(mut self, ort: Vector3, blick: f32) -> Self {
+        let weit = |a: Vector3| Vector2::new(a.x - self.innen.x, a.z - self.innen.z).length();
+        let hier = weit(ort);
+        self.weg.retain(|w| weit(*w) > hier + 0.05);
+        (self.ort, self.blick) = (ort, blick);
+        self
+    }
     pub fn stand(&self, wer: u32) -> Durchgang {
         let flach = |a: Vector3, b: Vector3| Vector2::new(a.x - b.x, a.z - b.z).length();
         let weit = flach(self.ort, self.innen);
