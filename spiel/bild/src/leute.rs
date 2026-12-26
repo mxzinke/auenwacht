@@ -1861,8 +1861,12 @@ impl Leute {
                 let i = f.gestell.find_bone(&format!("{art}_hand_l"));
                 if let (Some(x), true) = (&mut f.fackel, i >= 0) {
                     let faust = f.gestell.get_bone_global_pose(i) * FAUST;
-                    if let Some((licht, hell)) = x.halte(m, faust, dt * tempo) {
-                        let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+                    let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+                    let boden = |o: Vector3| {
+                        let q = p + dreh * o;
+                        welt.boden_hoehe([q.x, q.z]) - p.y
+                    };
+                    if let Some((licht, hell)) = x.halte(m, faust, boden, dt * tempo) {
                         self.feuer.push((bande, p + dreh * licht, p, hell));
                     }
                 }

@@ -123,7 +123,7 @@ impl Fackel {
     }
     /// In the fist of a figure whose frame this is. Upright whatever the arm does, leaning to where he looks, with the flame
     /// blown back when he runs. Gives back where the light is, and how strong.
-    pub fn halte(&mut self, m: &Mensch, faust: Vector3, dt: f32) -> Option<(Vector3, f32)> {
+    pub fn halte(&mut self, m: &Mensch, faust: Vector3, boden: impl Fn(Vector3) -> f32, dt: f32) -> Option<(Vector3, f32)> {
         let vor = match m.haltung {
             // At the thatch it is held out low.
             Haltung::Suchen => 1.05,
@@ -137,9 +137,13 @@ impl Fackel {
             self.liegt += dt;
             // Out of the hand and to the ground beside him.
             let t = (self.liegt / 0.55).min(1.);
-            ort = faust.lerp(Vector3::new(0.95, 0.05, 0.25), t * t);
-            ort.y = faust.y + (0.05 - faust.y) * t * t;
-            soll = richtung(Vector3::new(0.8, 1.1 * (1. - t), 0.75), Vector3::UP);
+            let ziel = Vector3::new(0.95, 0., 0.25);
+            let kopf = ziel + Vector3::new(0.73, 0., 0.68) * LANG;
+            // Along the slope: on a level of its own the head would be in the hillside.
+            let (unten, oben) = (boden(ziel) + 0.05, boden(kopf) + 0.07);
+            ort = faust.lerp(ziel, t * t);
+            ort.y = faust.y + (unten - faust.y) * t * t;
+            soll = richtung(kopf - ziel + Vector3::UP * (oben - unten + 0.7 * (1. - t)), Vector3::UP);
         } else {
             self.liegt = 0.;
         }
@@ -149,7 +153,7 @@ impl Fackel {
         // Fire goes up, also from a torch that lies: along the ground nobody would see it for the grass.
         let t = (self.liegt / 0.55).min(1.);
         let auf = if t > 0. { b.inverse() } else { Basis::IDENTITY };
-        self.feuer.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (0.42 + 0.33 * t)), Vector3::UP * 0.42 + auf * Vector3::UP * 0.14 * t));
+        self.feuer.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (0.42 + 0.33 * t)), Vector3::UP * 0.42 + auf * Vector3::UP * 0.16 * t));
         let kraft = (1. - (self.liegt - BRENNT_NACH + 8.) / 8.).clamp(0., 1.);
         self.brennen(kraft > 0.05);
         (kraft > 0.).then(|| (ort + self.achse * LANG + Vector3::UP * 0.2 * t, kraft * (1. - 0.4 * t)))
