@@ -836,6 +836,9 @@ impl Welt {
             }
             return true;
         }
+        if b.art == Weide && b.an.and_then(|id| self.bau(id)).filter(|h| h.fertig()).is_some_and(|h| self.heu_bringen(m, h, p)) {
+            return true;
+        }
         let mass = b.art.plan().mass;
         if b.art == Weide && b.reif == 0 {
             // From sheep to sheep: a look at each, a call, a handful of something good.

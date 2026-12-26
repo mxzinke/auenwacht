@@ -125,8 +125,8 @@ impl Welt {
                     // Only what lies there beyond our own supper: nobody waits six days for a heap that never grows.
                     .filter(|&w| self.bestand(w) as usize >= self.bleibt(w) + 6)
                     .filter(|&w| self.herren.letzte != Some(w))
-                    // Nobody gives away his fire before the winter.
-                    .filter(|&w| w != Brennholz || self.jahreszeit() < 2)
+                    // Nobody gives away his fire before the winter, and in summer nobody asks for it.
+                    .filter(|&w| w != Brennholz || self.jahreszeit() == 0)
                     .collect();
                 let w = *kann.get(los / 5 % kann.len().max(1))?;
                 self.herren.letzte = Some(w);

@@ -655,3 +655,43 @@ fn ein_fest_nimmt_keinem_seine_geschichte() {
     let plan = &w.wer(wer).unwrap().plan;
     assert!(plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..)))), "{plan:?}");
 }
+/// Once through three years, hour by hour: what can be told just then speaks of nothing that is not about,
+/// and nothing has become so particular that its hour never comes.
+#[test]
+fn jede_geschichte_passt_in_ihre_jahreszeit() {
+    use regeln::natur::passt;
+    let mut w = Welt::neu(7);
+    let (mut klein, mut szenen, mut gross) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    let mut falsch = BTreeSet::new();
+    for h in 0..3 * 16 * 24 {
+        w.zeit = (h as f64 + 0.6) / 24. * TAG as f64;
+        w.eis = w.eis_um(w.zeit);
+        w.nass = regeln::wetter::nass(w.zeit);
+        let mut lies = |wo: String, t: String| {
+            if !passt(&t, w.zeit) {
+                falsch.insert(format!("Tag {} {wo}: {t}", w.tag() % 16));
+            }
+        };
+        for (s, f) in w.jetzt_erzaehlbar() {
+            match s {
+                Sache::Klein(k) => klein.insert(k as u32),
+                _ => gross.insert((s.nummer(), f)),
+            };
+            let n = "Ute|Kunz";
+            let worte = [geschichten::zettel(s, f, n), geschichten::sagt(s, f, n, false), geschichten::sagt(s, f, n, true)];
+            let worte = worte.into_iter().chain((0..4).map(|k| geschichten::antwort(s, f, n, k))).chain([0, 1, 2, 3, STUMM as i32].into_iter().filter_map(|k| geschichten::ausgang(s, f, n, k)));
+            worte.for_each(|t| lies(format!("{s:?}/{f}"), t));
+        }
+        for (nr, f) in w.szenen_jetzt() {
+            szenen.insert((nr, f));
+            for t in [geschichten::szene(nr, f, "Ute|Kunz"), geschichten::szene_denkt(nr, f, "Ute|Kunz", false), geschichten::szene_denkt(nr, f, "Ute|Kunz", true)] {
+                lies(format!("Szene {nr}/{f}"), t);
+            }
+        }
+    }
+    assert!(falsch.is_empty(), "{falsch:#?}");
+    let fehlt: Vec<_> = (0..KLEIN.len() as u32).filter(|k| !klein.contains(k)).collect();
+    assert!(fehlt.is_empty(), "Kommt nie: {fehlt:?}");
+    assert_eq!(szenen.len(), (AUFRUF as usize) * 2, "{szenen:?}");
+    assert!(gross.len() > 50, "{}", gross.len());
+}

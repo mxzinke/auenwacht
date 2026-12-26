@@ -479,7 +479,7 @@ impl Welt {
         wenn(arbeit && (7.5..12.5).contains(&h) && self.taler >= EINSATZ, Sache::Wette);
         wenn(arbeit && (9. ..14.).contains(&h) && self.rang >= Rang::Hofdorf, Sache::Nachbar);
         wenn((13.5..18.).contains(&h) && self.rang >= Rang::Hofdorf, Sache::Hochzeit);
-        wenn(arbeit && (8.6..17.5).contains(&h), Sache::Nickerchen);
+        wenn(arbeit && (8.6..17.5).contains(&h) && self.jahreszeit() != 3, Sache::Nickerchen);
         wenn(!(3. ..22.6).contains(&h), Sache::Schlafwandler);
         wenn(!(2. ..21.8).contains(&h), Sache::Nachtsuche);
         self.nachtleben_arten(h).into_iter().for_each(|s| wenn(true, s));

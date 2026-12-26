@@ -42,6 +42,7 @@ pub mod bulle;
 pub mod meister;
 pub mod nachbarfuhre;
 pub mod nacht;
+pub mod natur;
 pub mod nachtleben;
 pub mod not;
 pub mod pegel;

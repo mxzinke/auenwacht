@@ -234,3 +234,17 @@ fn vor_dem_markttag_brennt_beim_schmied_licht() {
     assert!(vor[20] + vor[21] > 15. && vor[19..].iter().sum::<f32>() < 115., "{vor:?}");
     assert_eq!(sonst[19..].iter().sum::<f32>(), 0., "{sonst:?}");
 }
+/// Nobody grazes on snow: the shepherd brings an armful from the farm every winter morning, and none in summer.
+#[test]
+fn im_schnee_bekommen_die_schafe_heu() {
+    for (tag, liegt) in [(13, true), (14, true), (5, false)] {
+        let (mut w, id, felder) = hof(tag, 7.2, 0);
+        w.bau_mut(felder[0]).unwrap().art = Art::Weide;
+        let mut da = false;
+        for _ in 0..(0.35 * TAG / SCHRITT) as u32 {
+            w.schritt();
+            da |= w.heu_liegt(w.bau(felder[0]).unwrap());
+        }
+        assert_eq!(da, liegt, "Tag {tag}, Hof {id}");
+    }
+}
