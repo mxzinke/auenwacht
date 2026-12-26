@@ -52,6 +52,8 @@ mod wehr;
 mod winterzeichen;
 mod wirkung;
 mod gewitter;
+#[cfg(target_os = "linux")]
+mod fruehbild;
 mod zeichen;
 mod zeichenfaden;
 mod zettel;
@@ -77,7 +79,18 @@ use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};
 
 struct Erweiterung;
 #[gdextension]
-unsafe impl ExtensionLibrary for Erweiterung {}
+unsafe impl ExtensionLibrary for Erweiterung {
+    #[cfg(target_os = "linux")]
+    fn min_level() -> InitLevel {
+        InitLevel::Servers
+    }
+    #[cfg(target_os = "linux")]
+    fn on_stage_init(wann: InitStage) {
+        if wann == InitStage::Servers {
+            fruehbild::zeige();
+        }
+    }
+}
 
 const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
@@ -663,6 +676,8 @@ impl INode3D for Spiel {
     }
     fn ready(&mut self) {
         profil::lademarke("Spiel bereit");
+        #[cfg(target_os = "linux")]
+        fruehbild::weg();
         let _p = profil::lade("Start");
         heil::melder();
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
