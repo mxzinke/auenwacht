@@ -42,6 +42,19 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
 
+## Was der Grafikchip braucht
+
+`passe SPUR.txt STAND [BREITExHÖHE]` zeigt je Zeichenschritt die Millisekunden, je Abschnitt zählt das schnellste Bild. Es belegt einen Spielplatz und sagt am Ende, wie viele andere Spiele liefen. Dann sind die Zahlen verrauscht: alt und neu abwechselnd messen. `ALLES=1` zählt auf, was im Rest steckt.
+
+- `fort WORT` beginnt einen Abschnitt und blendet aus, dessen Shader so heißt, `zurueck WORT` holt es wieder. Ein Wort ohne Shader ist nur ein Name (`fort mittag`), `fort pause` zählt nicht.
+- `ecken` listet, welche Shader gerade wie viele Dreiecke zeichnen (feinste Stufe), `ecken ding` die einzelnen Stücke dazu. `lampen -1` löscht alle Lampen.
+- `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
+- `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
+- `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
+- `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
+- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, `x_himmel`, schalten Teile des Lichts. `wert gf 0 x_gegen 1` zeigt das Gegenlicht als eigene Lampe.
+- Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
+
 ## Fotorunde
 
 Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist für alle Zweige derselbe und liegt mit den Bögen in `~/.cache/auenwacht-ablage/runde/`. Ein Stern heißt: über 1,5 % der Felder anders oder ein Helligkeitswert um mehr als 1 verschoben (p2 und p98 um mehr als 3). Dann zeigt `NAME-anders.jpg` gut, jetzt und wo. Ohne Änderung blieben es höchstens acht von 792 Feldern, meist Leute und Tiere. `runde gut` erst rufen, wenn man die Bilder angesehen hat.

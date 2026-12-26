@@ -1080,11 +1080,53 @@ impl Spiel {
         r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         let Some(mut v) = self.base().get_viewport() else { return };
-        v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g]);
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
             luft.set_ssao_enabled(g == 2);
         }
+    }
+    /// With a word: each piece whose shader is called so.
+    fn ecken(&self, wort: &str) {
+        let Some(k) = self.base().get_viewport().and_then(|v| v.get_camera_3d()) else { return };
+        let (auge, rand) = (k.get_global_position(), k.get_frustum());
+        let mut summe: std::collections::BTreeMap<String, [i64; 3]> = Default::default();
+        for n in self.base().find_children_ex("*").type_("GeometryInstance3D").owned(false).done().iter_shared() {
+            let g = n.cast::<GeometryInstance3D>();
+            let kasten = g.get_global_transform() * g.get_aabb();
+            let weit = kasten.center().distance_to(auge);
+            let (von, bis) = (g.get_visibility_range_begin(), g.get_visibility_range_end());
+            if !g.is_visible_in_tree() || g.get_cast_shadows_setting() == geometry_instance_3d::ShadowCastingSetting::SHADOWS_ONLY || weit < von || bis > 0. && weit > bis {
+                continue;
+            }
+            if rand.iter_shared().any(|e| (0..8).all(|i| e.distance_to(kasten.get_corner(i)) > 0.)) {
+                continue;
+            }
+            let (netz, zahl) = if let Ok(m) = g.clone().try_cast::<MeshInstance3D>() {
+                (m.get_mesh(), 1)
+            } else if let Some(m) = g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()) {
+                (m.get_mesh(), if m.get_visible_instance_count() < 0 { m.get_instance_count() } else { m.get_visible_instance_count() })
+            } else {
+                continue;
+            };
+            let Some(netz) = netz.and_then(|n| n.try_cast::<ArrayMesh>().ok()) else { continue };
+            for i in 0..netz.get_surface_count() {
+                let stoff = g.get_material_override().or_else(|| netz.surface_get_material(i)).and_then(|m| m.try_cast::<ShaderMaterial>().ok()).and_then(|m| m.get_shader()).map(|s| s.get_path().get_file().to_string()).unwrap_or_default();
+                let laenge = match netz.surface_get_array_index_len(i) {
+                    0 => netz.surface_get_array_len(i),
+                    n => n,
+                };
+                if !stoff.contains(wort) {
+                    continue;
+                }
+                let name = if wort.is_empty() { String::new() } else { format!("{} {}x{zahl} {:.1} m, {weit:.0} m weg", g.get_path().to_string().chars().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect::<String>(), laenge / 3, kasten.size.length()) };
+                let e = summe.entry(format!("{stoff:20} {}{name}", if von > 0. { "fern" } else { "" })).or_default();
+                *e = [e[0] + laenge as i64 / 3 * zahl as i64, e[1] + netz.surface_get_array_len(i) as i64 * zahl as i64, e[2] + 1];
+            }
+        }
+        let mut v: Vec<_> = summe.into_iter().collect();
+        v.sort_by_key(|e| -e.1[0]);
+        v.iter().for_each(|(n, [d, e, z])| godot_print!("SPUR ecken {n:26} {d:9} Dreiecke {e:9} Ecken {z:5} Aufrufe"));
     }
     /// A village of one's own is on the table, not the town behind the title.
     fn spielt(&self) -> bool {
@@ -3323,6 +3365,68 @@ impl Spiel {
             godot_print!("SPUR {} {wort}: {n}", l[0]);
             return;
         }
+        // guete schatten QUALITY | blende QUALITY SHAPE | gluehen BICUBIC [LEVEL STRENGTH …] | ssao QUALITY HALF BLUR: what a finer or coarser finish costs.
+        if l[0] == "guete" {
+            use rendering_server::*;
+            let mut r = RenderingServer::singleton();
+            let luft = self.base().get_viewport().and_then(|v| v.find_world_3d()).and_then(|w| w.get_environment());
+            match l.get(1).map_or("", |s| s) {
+                "blende" => {
+                    r.camera_attributes_set_dof_blur_quality(DofBlurQuality::from_ord(z(2) as i32), false);
+                    r.camera_attributes_set_dof_blur_bokeh_shape(DofBokehShape::from_ord(z(3) as i32));
+                }
+                "gluehen" => {
+                    r.environment_glow_set_use_bicubic_upscale(z(2) > 0.);
+                    if let Some(mut u) = luft {
+                        (3..l.len()).step_by(2).for_each(|i| u.set_glow_level(z(i) as i32, z(i + 1)));
+                        godot_print!("SPUR gluehen {:?} {}", (0..7).map(|i| u.get_glow_level(i)).collect::<Vec<_>>(), u.is_glow_normalized());
+                    }
+                }
+                "ssao" => r.environment_set_ssao_quality(EnvironmentSsaoQuality::from_ord(z(2) as i32), z(3) > 0., 0.5, z(4) as i32, 50., 300.),
+                "schatten" => r.directional_soft_shadow_filter_set_quality(ShadowQuality::from_ord(z(2) as i32)),
+                // How many points a coarser shape may be off. 0: always the finest.
+                "stufen" => drop(self.base().get_viewport().map(|mut v| v.set_mesh_lod_threshold(z(2)))),
+                _ => {}
+            }
+            return;
+        }
+        // lampen SPECULAR: how much the lamps gleam, below 0 they are out.
+        if l[0] == "lampen" {
+            for o in self.base().find_children_ex("*").type_("OmniLight3D").owned(false).done().iter_shared() {
+                let mut o = o.cast::<godot::classes::OmniLight3D>();
+                o.set_param(light_3d::Param::SPECULAR, z(1).max(0.));
+                if z(1) < 0. {
+                    o.set_cull_mask(0);
+                    o.set_layer_mask(0);
+                    o.set_param(light_3d::Param::RANGE, 0.001);
+                }
+            }
+            return;
+        }
+        // shader natur/boden FILE: paints with the text of this file from now on. Two versions in one run, from the same spot.
+        if l[0] == "shader" {
+            let gut = std::fs::read_to_string(l.get(2).map_or("", |s| s)).map(|t| load::<Shader>(&format!("res://{}.gdshader", l[1])).set_code(&t));
+            godot_print!("SPUR {rest} {}", gut.is_ok());
+            return;
+        }
+        // grenze 88 60: whatever changes its form 88 metres away does so at 60.
+        if l[0] == "grenze" {
+            for g in self.base().find_children_ex("*").type_("GeometryInstance3D").owned(false).done().iter_shared() {
+                let mut g = g.cast::<GeometryInstance3D>();
+                if g.get_visibility_range_begin() == z(1) && z(1) > 0. {
+                    g.set_visibility_range_begin(z(2));
+                }
+                if g.get_visibility_range_end() == z(1) {
+                    g.set_visibility_range_end(z(2));
+                }
+            }
+            return;
+        }
+        // ecken: how many triangles the camera sees, by shader and mesh. What costs most stands first.
+        if l[0] == "ecken" {
+            self.ecken(&rest);
+            return;
+        }
         // still: no music, a film gets its own.
         if let ("still", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.ton.musik_laut = 0.;
@@ -3463,7 +3567,7 @@ impl Spiel {
             return;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
-            v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3]);
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return;
         }
         // ohne: the picture alone.

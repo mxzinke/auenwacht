@@ -24,6 +24,7 @@ const float STAHL = 9.;
 const float KOHLE = 15.;
 const float LICHT = 21.;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
 	lage = round(UV2.x);
 	lager = INSTANCE_CUSTOM.xy;
@@ -77,4 +78,6 @@ void fragment() {
 	}
 	AO = COLOR.a;
 	AO_LIGHT_AFFECT = .45;
+	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 }

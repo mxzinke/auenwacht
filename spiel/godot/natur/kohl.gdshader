@@ -11,6 +11,7 @@ instance uniform vec3 stand=vec3(1.,0.,1.);
 varying float fenster;
 varying vec3 ort;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=INSTANCE_CUSTOM.y;
@@ -65,4 +66,5 @@ void fragment(){
     NORMAL=normalize(mix(mat3(VIEW_MATRIX)*vec3(0.,1.,0.),FRONT_FACING ? NORMAL : -NORMAL,rund));
     ALBEDO=mond(mix(c,schneeton(),weiss));
     if (tageslicht<1.) EMISSION=vec3(1.,.44,.125)*fenster*(c+.03)*1.55*(1.-smoothstep(.97,1.,tageslicht));
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

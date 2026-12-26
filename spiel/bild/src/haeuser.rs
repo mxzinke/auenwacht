@@ -130,7 +130,7 @@ impl Rohform {
             let bau = zimmerei::kirche(k);
             let hoehen = bau.hoehen();
             let geruest = zimmerei::kirche_geruest(k).map(|g| rohnetz(&g.nah));
-            return Self { hoehen, geruest, ..Self::aus(bau, zimmerei::kirche_notwand(k).map(|n| n.nah)) };
+            return Self { hoehen, geruest, ..Self::gebaut(bau, zimmerei::kirche_notwand(k).map(|n| n.nah), true) };
         }
         let bau = match art {
             // While the masons are at work only what the next stage keeps.
@@ -164,7 +164,7 @@ impl Rohform {
             }
         };
         let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
-        Self { hoehen, ..Self::aus(bau, weg) }
+        Self { hoehen, ..Self::gebaut(bau, weg, true) }
     }
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
     fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
@@ -188,6 +188,10 @@ impl Rohform {
         Self::aus(bau, None)
     }
     fn aus(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>) -> Self {
+        Self::gebaut(bau, weg, false)
+    }
+    /// `fest`: worked out beside the game, so there is time to find out what nobody sees of it.
+    fn gebaut(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>, fest: bool) -> Self {
         let v = |a: [f32; 3]| Vector3::from_array(a);
         let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), crate::formen::richtung(v(d.achse), Vector3::UP))).collect();
         let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
@@ -200,7 +204,7 @@ impl Rohform {
             .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
         let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
         let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
-        Self { scheiben, traufe, nah: rohnetz(&bau.nah), fern: rohnetz(&bau.fern), schatten: rohschatten(&bau.fern), dreht, weg: weg.map(|w| rohnetz(&w)), geruest: None, bau, hoehen: Default::default() }
+        Self { scheiben, traufe, nah: if fest { crate::formen::rohnetz_haus(&bau.nah) } else { rohnetz(&bau.nah) }, fern: rohnetz(&bau.fern), schatten: rohschatten(&bau.fern), dreht, weg: weg.map(|w| rohnetz(&w)), geruest: None, bau, hoehen: Default::default() }
     }
 }
 pub struct Haeuser {
@@ -212,6 +216,8 @@ pub struct Haeuser {
     werkstatt: HashMap<(Art, u64), std::sync::mpsc::Receiver<Rohform>>,
     /// Those that have arrived and are handed to Godot, one mesh in each picture.
     halb: HashMap<(Art, u64), (Rohform, Einsaetze)>,
+    /// Worked out all at once while a village loads.
+    vorrat: HashMap<(Art, u64), Rohform>,
     /// The piece of a wall that is being handed over, for which site and stage.
     mauerstueck: Option<((u32, u64), (Rohform, Einsaetze))>,
     pub alle: HashMap<u32, Haus>,
@@ -230,6 +236,10 @@ pub struct Haeuser {
     eng: (u64, HashMap<u32, u64>),
     /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
     haenge: ((u32, usize), HashMap<u32, u64>),
+}
+/// One key for all houses of the same shape.
+fn schluessel(art: Art, saat: u64) -> (Art, u64) {
+    (art, if matches!(art, Art::Burg | Art::Stadtkirche) { saat } else { saat % 8 + (saat >> 8 << 8) })
 }
 /// Overhangs of a roof in steps of ten centimetres, one byte for each side, 0 where nothing limits it.
 fn packe(u: [f32; 4]) -> u64 {
@@ -459,6 +469,7 @@ impl Haeuser {
             stoffe,
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
+            vorrat: HashMap::new(),
             halb: HashMap::new(),
             mauerstueck: None,
             alle: HashMap::new(),
@@ -477,8 +488,8 @@ impl Haeuser {
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
     /// Above the lowest byte the seed carries how far its roof may reach, see `packe`, or the stretches of fence a field leaves out.
     fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
-        let saat = if matches!(art, Art::Burg | Art::Stadtkirche) { saat } else { saat % 8 + (saat >> 8 << 8) };
-        let k = (art, saat);
+        let k = schluessel(art, saat);
+        let saat = k.1;
         if let Some(f) = self.formen.get(&k) {
             return Some(f.clone());
         }
@@ -486,7 +497,8 @@ impl Haeuser {
             zart(art)?;
         }
         if warten {
-            let f = self.fertige(Rohform::neu(art, saat));
+            let roh = self.vorrat.remove(&k).unwrap_or_else(|| Rohform::neu(art, saat));
+            let f = self.fertige(roh);
             self.formen.insert(k, f.clone());
             return Some(f);
         }
@@ -555,6 +567,28 @@ impl Haeuser {
             geruest: r.geruest.map(|w| m(&w)),
         })
     }
+    /// Works out the houses of a whole village on all cores, before they are put up one after the other.
+    fn vorarbeiten(&mut self, welt: &Welt, umbau: bool) {
+        let offen = welt.bauten.iter().filter(|b| b.kirche.is_none() && b.art != Art::Stadtkirche && zart(b.art).is_some() && !self.wehr.1.contains_key(&b.id) && !self.haenge.1.contains_key(&b.id));
+        let mut wer: Vec<_> = offen
+            .map(|b| {
+                let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+                schluessel(b.art, if b.art == Art::Burg { b.stufe as u64 + if umbau { UMBAU } else { eng } } else { b.saat % 8 + eng })
+            })
+            .filter(|k| !self.formen.contains_key(k))
+            .collect();
+        let mut da = std::collections::HashSet::new();
+        wer.retain(|k| da.insert(*k));
+        let (naechster, kerne) = (std::sync::atomic::AtomicUsize::new(0), std::thread::available_parallelism().map_or(2, |n| n.get()));
+        let arbeite = || {
+            let hole = || wer.get(naechster.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+            std::iter::from_fn(hole).map(|&k| (k, Rohform::neu(k.0, k.1))).collect::<Vec<_>>()
+        };
+        self.vorrat = std::thread::scope(|s| {
+            let faeden: Vec<_> = (0..kerne.min(wer.len())).map(|_| s.spawn(arbeite)).collect();
+            faeden.into_iter().flat_map(|f| f.join().unwrap_or_default()).collect()
+        });
+    }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
         let mut neu = false;
@@ -591,6 +625,9 @@ impl Haeuser {
         }
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
+        if alles {
+            self.vorarbeiten(welt, umbau);
+        }
         let mut mauert = false;
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
@@ -798,6 +835,8 @@ impl Haeuser {
                 }
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("fortschritt", &steht.to_variant());
+                    // Without its roof one sees the rafters, see `rohnetz_haus`.
+                    t.set_lod_bias(if steht < 1. { 1e4 } else { 1. });
                 }
             }
             let bewohnt = match b.art {
@@ -1142,7 +1181,9 @@ pub fn wolke() -> Gd<ImageTexture> {
 
 /// All loads of one good are drawn in one go.
 pub struct Waren {
-    haufen: Vec<Gd<MultiMesh>>,
+    /// By goods and square of the valley: what is out of sight is not drawn, and what is far off gets by with fewer corners.
+    haufen: HashMap<(usize, i32, i32), Gd<MultiMeshInstance3D>>,
+    wurzel: Gd<Node3D>,
     stand: u64,
     /// What lies in which compartment of each store. It stays there until it is gone.
     faecher: HashMap<u32, Vec<Option<Ware>>>,
@@ -1220,24 +1261,21 @@ pub fn holzdick(holz: u8) -> f32 {
 }
 impl Waren {
     fn neu(wurzel: &mut Gd<Node3D>) -> Self {
-        let haufen = Ware::ALLE
-            .iter()
-            .map(|&w| {
-                let mut mm = MultiMesh::new_gd();
-                mm.set_transform_format(TransformFormat::TRANSFORM_3D);
-                mm.set_use_colors(true);
-                mm.set_use_custom_data(true);
-                if let Some(m) = geraet(warenbild(w)) {
-                    mm.set_mesh(&m);
-                }
-                let mut k = MultiMeshInstance3D::new_alloc();
-                k.set_multimesh(&mm);
-                sicht(&k, 0., 240.);
-                wurzel.add_child(&k);
-                mm
-            })
-            .collect();
-        Self { haufen, stand: 0, faecher: HashMap::new() }
+        Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new() }
+    }
+    fn platte(wurzel: &mut Gd<Node3D>, w: Ware) -> Gd<MultiMeshInstance3D> {
+        let mut mm = MultiMesh::new_gd();
+        mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+        mm.set_use_colors(true);
+        mm.set_use_custom_data(true);
+        if let Some(m) = geraet(warenbild(w)) {
+            mm.set_mesh(&m);
+        }
+        let mut k = MultiMeshInstance3D::new_alloc();
+        k.set_multimesh(&mm);
+        sicht(&k, 0., 240.);
+        wurzel.add_child(&k);
+        k
     }
     fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, gestapelt: &std::collections::HashSet<u32>) {
         use std::hash::{Hash, Hasher};
@@ -1421,18 +1459,34 @@ impl Waren {
                 }
             }
         }
-        for (w, (mm, o)) in self.haufen.iter_mut().zip(&orte).enumerate() {
-            mm.set_instance_count(o.len() as i32);
+        let mut felder: HashMap<(usize, i32, i32), Vec<(usize, Transform3D, bool)>> = HashMap::new();
+        for (w, o) in orte.iter().enumerate() {
             for (i, (t, offen)) in o.iter().enumerate() {
-                let i = i as i32;
-                mm.set_instance_transform(i, *t);
+                let [x, z] = [t.origin.x, t.origin.z].map(|v| (v / 16.).floor() as i32);
+                felder.entry((w, x, z)).or_default().push((i, *t, *offen));
+            }
+        }
+        self.haufen.retain(|k, n| {
+            let da = felder.contains_key(k);
+            if !da {
+                n.queue_free();
+            }
+            da
+        });
+        for (k, o) in &felder {
+            let w = k.0;
+            let Some(mut mm) = self.haufen.entry(*k).or_insert_with(|| Self::platte(&mut self.wurzel, Ware::ALLE[w])).get_multimesh() else { continue };
+            mm.set_instance_count(o.len() as i32);
+            for (n, (i, t, offen)) in o.iter().enumerate() {
+                let n = n as i32;
+                mm.set_instance_transform(n, *t);
                 // No two alike: a little lighter, darker, warmer, by where they lie.
                 let los = |k: f32| ((t.origin.x * 12.9898 + t.origin.z * 78.233 + t.origin.y * 37.7 + k).sin() * 43758.547).rem_euclid(1.);
                 let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
-                mm.set_instance_color(i, Color::from_rgb(hell * (1. + warm), hell, hell * (1. - warm)));
+                mm.set_instance_color(n, Color::from_rgb(hell * (1. + warm), hell, hell * (1. - warm)));
                 // Rain and snow only where the sky is free.
-                let baum = if w == Ware::Stamm as usize { hoelzer.iter().find(|h| h.0 == i as usize).map_or(0, |h| h.1) } else { 0 };
-                mm.set_instance_custom_data(i, Color::from_rgba(f32::from(*offen), f32::from(!*offen), holzart(baum), 0.));
+                let baum = if w == Ware::Stamm as usize { hoelzer.iter().find(|h| h.0 == *i).map_or(0, |h| h.1) } else { 0 };
+                mm.set_instance_custom_data(n, Color::from_rgba(f32::from(*offen), f32::from(!*offen), holzart(baum), 0.));
             }
         }
     }

@@ -3,20 +3,22 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://lqoljewiv3mq"
-path="res://.godot/imported/ding_n.png-672e83340d5c00cf4a7f49f280988059.ctexarray"
+path.bptc="res://.godot/imported/ding_n.png-672e83340d5c00cf4a7f49f280988059.bptc.ctexarray"
+path.astc="res://.godot/imported/ding_n.png-672e83340d5c00cf4a7f49f280988059.astc.ctexarray"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://stoffe/ding_n.png"
-dest_files=["res://.godot/imported/ding_n.png-672e83340d5c00cf4a7f49f280988059.ctexarray"]
+dest_files=["res://.godot/imported/ding_n.png-672e83340d5c00cf4a7f49f280988059.bptc.ctexarray", "res://.godot/imported/ding_n.png-672e83340d5c00cf4a7f49f280988059.astc.ctexarray"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
