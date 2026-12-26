@@ -1158,7 +1158,7 @@ impl INode3D for Spiel {
             self.neues_jahr = false;
             if self.jahresblatt && self.welt.stunde() < 20. {
                 (self.blatt, self.wahl) = (Some(Blatt::Jahr), Wahl::Nichts);
-                self.klick("leaf");
+                self.klick("jahresblatt");
             }
         }
         // The last page stays, whatever was opened from it. And nobody keeps an empty village over a living one.
@@ -1740,6 +1740,7 @@ impl Spiel {
         if self.uhr - self.blatt_seit < 0.4 {
             alle.retain(|w| !matches!(w, Wunsch::Laden(_) | Wunsch::Neu(_)));
         }
+        let schon_gehoert = self.gleich.is_some();
         if let Some((w, noch)) = self.gleich.take() {
             if noch > 0 || !self.ist_vorgelesen() {
                 self.gleich = Some((w, noch.saturating_sub(1)));
@@ -1763,7 +1764,7 @@ impl Spiel {
             }
             profil::lademarke(&format!("KLICK {w:?}"));
             self.gleich = Some((w, 1));
-            return self.klick("leaf");
+            return self.klick("knopf");
         }
         // What needs a village waits for it.
         if self.teile.is_none() {
@@ -1776,7 +1777,7 @@ impl Spiel {
             return;
         }
         for w in alle {
-            let mut laut = "tap";
+            let mut laut = "knopf";
             match w {
                 Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "stone",
                 Wunsch::Tu(b) => {
@@ -1865,7 +1866,7 @@ impl Spiel {
                 }
                 Wunsch::RingVorschlag => {
                     if self.entwurf.schlage_vor() {
-                        laut = "leaf";
+                        laut = "entrollen";
                         self.blick_auf_ring();
                     } else {
                         laut = "clunk";
@@ -1900,6 +1901,7 @@ impl Spiel {
                     }
                 }
                 Wunsch::Buch(s) => {
+                    laut = if self.blatt == Some(Blatt::Hausbuch) { "seite" } else { "buchAuf" };
                     if self.blatt != Some(Blatt::Hausbuch) {
                         self.vor_dem_buch = Some((self.blatt, self.wahl));
                         self.buch.clear();
@@ -1909,23 +1911,33 @@ impl Spiel {
                     }
                     (self.blatt, self.wahl, self.modus, self.gruppe) = (Some(Blatt::Hausbuch), Wahl::Nichts, Modus::Schau, None);
                     self.blatt_seit = self.uhr;
-                    laut = "leaf";
                 }
                 Wunsch::BuchZurueck => {
                     if self.buch.len() > 1 {
                         self.buch.pop();
                     }
-                    laut = "leaf";
+                    laut = "seite";
                 }
                 // Whoever looked something up goes on where they were.
                 Wunsch::Blatt(None) if self.blatt == Some(Blatt::Hausbuch) && self.vor_dem_buch.is_some() => {
                     (self.blatt, self.wahl) = self.vor_dem_buch.take().unwrap_or_default();
                     self.blatt_seit = self.uhr;
-                    laut = "leaf";
+                    laut = "buchZu";
                 }
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
                 Wunsch::Blatt(b) => {
+                    laut = if self.blatt == Some(Blatt::Hausbuch) {
+                        "buchZu"
+                    } else if b.is_none() || b == self.blatt {
+                        "tafelZu"
+                    } else if b == Some(Blatt::Hausbuch) {
+                        "buchAuf"
+                    } else if self.blatt.is_some() && b.is_some_and(Blatt::vorn) {
+                        "knopf"
+                    } else {
+                        "tafelAuf"
+                    };
                     tafel::bogen::schlage_vor(None);
                     self.blatt_seit = self.uhr;
                     self.vor_dem_buch = None;
@@ -1959,7 +1971,6 @@ impl Spiel {
                     }
                     self.wahl = Wahl::Nichts;
                     self.modus = Modus::Schau;
-                    laut = "leaf";
                 }
                 Wunsch::Tempo(v) => (self.tempo, self.vor_der_nacht) = (v, None),
                 Wunsch::Nachttempo => {
@@ -2056,7 +2067,7 @@ impl Spiel {
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible: the gentle valley stays the first.
                     self.saat = (self.saat + 7 * ARTEN) % 3_000_000_000;
-                    laut = "leaf";
+                    laut = "entrollen";
                 }
                 Wunsch::Ton(v) | Wunsch::Musik(v) | Wunsch::Stimmen(v) => {
                     let mut laut = ton::lautstaerken();
@@ -2206,7 +2217,7 @@ impl Spiel {
                     if self.blatt != Some(Blatt::Markt) {
                         (self.blatt, self.blatt_seit, self.vor_dem_buch) = (Some(Blatt::Markt), self.uhr, None);
                         (self.wahl, self.modus, self.gruppe) = (Wahl::Nichts, Modus::Schau, None);
-                        laut = "leaf";
+                        laut = "tafelAuf";
                     }
                 }
                 Wunsch::Nachlese => {
@@ -2256,7 +2267,9 @@ impl Spiel {
                     }
                 }
             }
-            self.klick(laut);
+            if !schon_gehoert {
+                self.klick(laut);
+            }
         }
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
@@ -2600,7 +2613,7 @@ impl Spiel {
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
         if self.modus == Modus::Zug && self.entwurf.entrollt() {
-            self.klick("leaf");
+            self.klick("entrollen");
             self.ring_ins_bild(&mut t.kamera);
         }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
@@ -2657,8 +2670,9 @@ impl Spiel {
             if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
                 // Out of the pause it only goes back to the game: whoever closes it did not mean what stands behind.
                 let pause = self.blatt == Some(Blatt::Menue);
+                let buch = self.blatt == Some(Blatt::Hausbuch);
                 (self.blatt, self.wahl) = (None, Wahl::Nichts);
-                self.klick("leaf");
+                self.klick(if buch { "buchZu" } else { "tafelZu" });
                 if pause {
                     (self.links, self.rechts) = (false, false);
                     return;

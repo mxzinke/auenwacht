@@ -1,6 +1,6 @@
 """What one hears while the title opens, and the piece of music under it.
 
-  auftritt.py [musik] [lang] [kurz] [uebergang]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
+  auftritt.py [musik] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
 
 Every sound is one the game has already (godot/klang), the music is played by the sampler. The times are those of
 bild/src/auftritt.rs: whoever moves one there moves it here.
@@ -251,7 +251,7 @@ def sturz():
         band = sosfilt(butter(1, [f * 0.6, f * 1.6], 'bandpass', fs=RATE, output='sos'), r, axis=0)
         w += band * np.exp(-(((t - um) / (0.22 + 0.10 * (t > um))) ** 2))[:, None] * (500 / f) ** 0.25
     s.put(w, 0.0, 0.5, 0, 0.3)
-    s.shot('leaf', 0.02, 0.30, 0, 0.1, index=0, pitch=1.2)
+    s.shot('entrollen', 0.02, 0.30, 0, 0.1, index=0, pitch=1.2)
     s.finish('sturz', -20)
 
 
@@ -265,7 +265,7 @@ def buch():
         s.shot('tap', a, 0.10 - 0.015 * k, 0.3 * (-1) ** k, 0.1, 0.2, k, 1.5)
     s.shot('creak', 0.50, 0.30, -0.1, 0.12, 0.25, 1, 0.85)
     s.shot('thud', 1.06, 0.50, -0.45, 0.15, 0.3, 1, 0.9)
-    s.shot('leaf', 0.92, 0.40, 0.0, 0.1, 0.0, 0, 1.0)
+    s.shot('seite', 0.92, 0.40, 0.0, 0.1, 0.0, 0, 1.0)
     s.finish('buchauf', -21)
 
 
@@ -288,4 +288,6 @@ if __name__ == '__main__':
     if 'kurz' in was:
         kurz()
     if 'uebergang' in was:
-        uebergang(), sturz(), buch()
+        uebergang()
+    if 'uebergang' in was or 'wechsel' in was:
+        sturz(), buch()

@@ -14,6 +14,8 @@ use std::collections::HashMap;
 struct Schnitt {
     file: String,
     cuts: Vec<[f32; 2]>,
+    #[serde(skip)]
+    zuletzt: Option<usize>,
 }
 #[derive(Deserialize, Default)]
 pub(crate) struct Buch {
@@ -25,9 +27,17 @@ impl Buch {
         serde_json::from_str(&FileAccess::get_file_as_string("res://klang/sounds.json").to_string()).unwrap_or_default()
     }
     /// One of the recordings of this sound: in which file, from where, how long.
-    pub(crate) fn schnitt(&self, was: &str, zufall: f32) -> Option<(&str, f32, f32)> {
-        let s = self.shots.get(was)?;
-        let [von, dauer] = s.cuts[((zufall * s.cuts.len() as f32) as usize).min(s.cuts.len() - 1)];
+    pub(crate) fn schnitt(&mut self, was: &str, zufall: f32) -> Option<(&str, f32, f32)> {
+        let s = self.shots.get_mut(was)?;
+        // Draw from all takes except the one just heard.
+        let n = s.cuts.len();
+        let frei = n - usize::from(n > 1 && s.zuletzt.is_some());
+        let mut i = (zufall * frei as f32) as usize;
+        if n > 1 && s.zuletzt.is_some_and(|k| i >= k) {
+            i += 1;
+        }
+        let [von, dauer] = *s.cuts.get(i)?;
+        s.zuletzt = Some(i);
         Some((&s.file, von, dauer))
     }
 }
