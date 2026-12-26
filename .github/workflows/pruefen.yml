@@ -15,8 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: cargo fmt --all --check && (cd zimmerei && cargo fmt --all --check) && (cd landschaft && cargo fmt --all --check)
+      - run: python3 lizenzen.py pruefen
       - run: cargo test --release -p regeln
-      - run: cargo check -p bild
+      - run: cargo test --release -p bild --lib
       # Was nur auf einem System fehlt, fällt sonst erst beim Packen auf.
       - run: rustup target add aarch64-apple-darwin && cargo check -p bild --target aarch64-apple-darwin
       - run: cargo test --release --manifest-path zimmerei/Cargo.toml
+      - run: cargo test --release --manifest-path landschaft/Cargo.toml --lib
