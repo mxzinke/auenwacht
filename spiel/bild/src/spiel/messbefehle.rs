@@ -68,6 +68,11 @@ impl Spiel {
         let mut v: Vec<_> = summe.into_iter().collect();
         v.sort_by_key(|e| -e.1[0]);
         v.iter().for_each(|(n, [d, e, z])| godot_print!("SPUR ecken {n:26} {d:9} Dreiecke {e:9} Ecken {z:5} Aufrufe"));
+        // The lines above count every mesh in full. This is what was really drawn, with the coarser shapes further off.
+        use rendering_server::{ViewportRenderInfo as Was, ViewportRenderInfoType as Wo};
+        let sicht = self.base().get_viewport().map(|v| v.get_viewport_rid()).unwrap_or(Rid::Invalid);
+        let [bild, schatten] = [Wo::VISIBLE, Wo::SHADOW].map(|wo| RenderingServer::singleton().viewport_get_render_info(sicht, wo, Was::PRIMITIVES_IN_FRAME));
+        godot_print!("SPUR ecken gezeichnet: {bild} Dreiecke im Bild, {schatten} in den Schatten");
     }
     pub(crate) fn messung_aus(&mut self) {
         self.messung = None;
