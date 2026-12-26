@@ -7,7 +7,7 @@ Spielt im echten Spiel nach, was beim Sichern schiefgehen kann, jeder Fall mit e
   verzicht                      dasselbe, dann „Ohne Sicherung weiter“: Es endet, der alte Stand ist unberührt
   kaputt                        Fach 0 ist zerrissen: Weiterspielen nimmt das nächste, das zerrissene bleibt Byte für Byte da
 BAU=DATEI.so prüft einen anderen Bau. Bilder und Protokolle liegen in ~/.cache/auenwacht-ablage/sichern/NAME/."""
-import concurrent.futures, ctypes, hashlib, json, os, re, shutil, subprocess, sys, time
+import concurrent.futures, ctypes, hashlib, json, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 SPIEL = Path(__file__).resolve().parent.parent
@@ -16,8 +16,22 @@ STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
 AUS = CACHE / "auenwacht-ablage/sichern"
 GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
 BAU = os.environ.get("BAU")
+# Nur übersetzte Shader und Häuserformen, kein Dorf und keine Einstellung: Ohne sie lädt jeder Fall minutenlang.
+VORRAT = CACHE / "auenwacht-werk/sichern" / (SPIEL.parent.name + ("-vorher" if BAU else ""))
 if "spiel" not in os.environ.get("SCHON_DRAN", "").split():
     os.execv(SPIEL / "werkzeug/dran", ["dran", "spiel", sys.executable, *sys.argv])
+KINDER = []
+
+
+def ende(*_):
+    """Wer das Werkzeug abbricht, lässt kein Spiel und keinen Bildschirm zurück."""
+    for p in KINDER:
+        p.poll() is None and p.kill()
+    os._exit(1)
+
+
+signal.signal(signal.SIGTERM, ende)
+signal.signal(signal.SIGINT, ende)
 
 
 class Spiel:
@@ -26,6 +40,9 @@ class Spiel:
         shutil.rmtree(self.aus, ignore_errors=True)
         self.nutzer = self.aus / "daten/Auenwacht"
         self.nutzer.mkdir(parents=True)
+        for v in ("shader_cache", "vulkan", "sicht"):
+            if (VORRAT / v).exists():
+                shutil.copytree(VORRAT / v, self.nutzer / v)
         for i, s in staende.items():
             (self.nutzer / f"dorf-{i}.json").write_bytes(s)
         projekt = SPIEL / "godot"
@@ -44,21 +61,23 @@ class Spiel:
         (self.aus / "spur.txt").write_text("\n".join(["eilig", "warte 4", "klick 720 860", "warte 60", *spur, "warte 1000000"]).replace("AUS", str(self.aus)) + "\n")
         lesen, schreiben = os.pipe()
         self.x = subprocess.Popen(["Xvfb", "-displayfd", str(schreiben), "-noreset", "-screen", "0", "1440x900x24"], pass_fds=[schreiben], stderr=subprocess.DEVNULL)
+        KINDER.append(self.x)
         os.close(schreiben)
         self.anzeige = ":" + os.fdopen(lesen).readline().strip()
         self.klar = dict(os.environ, DISPLAY=self.anzeige)
         self.kreuz(None)
-        env = dict(self.klar, MESA_VK_WSI_DEBUG="sw", XDG_DATA_HOME=str(self.aus / "daten"))
+        env = dict(self.klar, MESA_VK_WSI_DEBUG="sw", AUENWACHT_LADEZEIT="1", XDG_DATA_HOME=str(self.aus / "daten"))
         if (haken := SPIEL.parent / ".local/gpu/node.so").exists():
             env["LD_PRELOAD"] = str(haken)
         self.log = self.aus / "log"
         self.p = subprocess.Popen([GODOT, "--path", str(projekt), "--audio-driver", "Dummy", "--disable-vsync", "--resolution", "1440x900", "--", "--titel", "--spur", str(self.aus / "spur.txt")],
                                   env=env, stdout=self.log.open("w"), stderr=subprocess.STDOUT)
+        KINDER.append(self.p)
 
     def text(self):
         return self.log.read_text(errors="replace")
 
-    def bis(self, marke, frist=150):
+    def bis(self, marke, frist=240):
         """Wartet, bis die Spur so weit ist."""
         ab = time.time()
         while not re.search(f"SPUR.*{marke}", self.text()):
@@ -119,6 +138,15 @@ class Spiel:
             self.p.wait()
         self.x.terminate()
         self.x.wait()
+        if not VORRAT.exists() and "MENÜ" in self.text():
+            neu = VORRAT.with_name(f"{VORRAT.name}.{os.getpid()}.{self.aus.name}")
+            for v in ("shader_cache", "vulkan", "sicht"):
+                if (self.nutzer / v).exists():
+                    shutil.copytree(self.nutzer / v, neu / v)
+            try:
+                neu.rename(VORRAT)
+            except OSError:
+                shutil.rmtree(neu)
 
 
 def stand(name, kennung):
