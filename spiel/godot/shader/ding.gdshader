@@ -6,7 +6,7 @@ uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float schnee;
 global uniform float nass;
-global uniform float tageslicht;
+#include "res://natur/schnee.gdshaderinc"
 global uniform vec3 sonnenlicht;
 // Single things under a canopy.
 instance uniform float trocken = 0.;
@@ -50,7 +50,6 @@ void fragment() {
 		}
 	}
 	farbe *= mix(vec3(1.), vec3(.86, .52, .24), gebacken);
-	NORMAL_MAP = vec3(n.rg, 1.);
 	vec3 welt = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float weiss = schnee * lager.x * smoothstep(.35, .75, welt.y + .25 * (COLOR.a - .6));
 	float naesse = nass * (1. - max(lager.y, trocken)) * (1. - weiss);
@@ -59,27 +58,24 @@ void fragment() {
 	rau = mix(rau, rau * .55 + .04, naesse * smoothstep(-.2, .6, welt.y));
 	SPECULAR = .3;
 	if (lage == EISEN || lage == STAHL) {
-		// Metal mirrors a bright sky above a dark horizon, dulled by its roughness.
-		vec2 beule = n.rg * 2. - 1.;
-		vec3 norm = normalize(NORMAL + TANGENT * beule.x + BINORMAL * beule.y);
-		vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, norm);
-		float blank = 1. - smoothstep(.2, .75, rau);
-		float himmel = smoothstep(-.12, .62, r.y);
-		float boden = smoothstep(.05, -.75, r.y);
-		float glanz = pow(max(dot(r, sonnenlicht), 0.), mix(9., 42., blank)) * tageslicht;
-		farbe *= mix(1., .34 + .82 * himmel + .3 * boden, .35 + .65 * blank);
-		farbe += glanz * COLOR.a * mix(.1, .62, blank) * vec3(.95, .87, .72);
-		SPECULAR = .5;
+		// It has no colour of its own light, only what it mirrors: sun and lamps come from Godot, the sky from below.
+		METALLIC = .82;
+		farbe *= 1.5;
 	}
-	ALBEDO = mix(farbe, vec3(.82, .87, .93), weiss);
+	ALBEDO = mix(farbe, schneeton(), weiss);
 	ROUGHNESS = mix(rau, .8, weiss);
-	NORMAL_MAP_DEPTH = 1. - .7 * weiss;
+	METALLIC *= 1. - weiss;
+	vec3 flach = NORMAL;
+	NORMAL = erhaben(NORMAL, TANGENT, BINORMAL, n.rg, 1. - .7 * weiss);
 	if (lage == LICHT) {
 		EMISSION = COLOR.rgb * (.15 + 1.9 * (1. - tageslicht)) * (.55 + .45 * abs(dot(NORMAL, VIEW)));
 	}
-	KANTEN(normalize(NORMAL+(TANGENT*(n.r*2.-1.)+BINORMAL*(n.g*2.-1.))*NORMAL_MAP_DEPTH),NORMAL)
+	KANTEN(NORMAL,flach)
 	AO = min(FUGE, COLOR.a);
-	AO_LIGHT_AFFECT = .45;
-	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
-	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
+	AO_LIGHT_AFFECT = .35;
+	HIMMELSLICHT
+	vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+	RADIANCE = himmelslicht(r);
+	// A bright sky above a dark horizon, not the soft mean of both.
+	if (METALLIC > 0.) RADIANCE.rgb *= mix(1., .34 + .95 * smoothstep(-.12, .62, r.y) + .3 * smoothstep(.05, -.75, r.y), 1. - smoothstep(.2, .9, ROUGHNESS));
 }

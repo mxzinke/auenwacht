@@ -16,18 +16,28 @@ fn lader(was: &str, pfad: &str) -> Variant {
 /// One more file, for whoever needs it soon.
 pub fn bestelle_eins(pfad: &str) {
     lader("load_threaded_request", pfad);
+    BESTELLT.with_borrow_mut(|b| b.push(pfad.to_string()));
+}
+thread_local!(static BESTELLT: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) });
+/// Whoever reads an ordered file by himself, as the ground does, leaves the order lying, and with it the file for good.
+pub fn bestellungen_abholen() {
+    for p in BESTELLT.take() {
+        if lader("load_threaded_get_status", &p).try_to::<i64>().unwrap_or(0) == 0 {
+            continue;
+        }
+        hole::<Resource>(&p);
+    }
 }
 /// The pictures of the ground, the houses and the sheets. In this order they are needed.
 const BILDERORDNER: [&str; 11] =
     ["natur", "stoffe", "tafel/rahmen", "tafel/knopf", "tafel/ware", "tafel/bau", "tafel/grund", "tafel/lage", "tafel/gesicht", "tafel/rang", "tafel/zeit"];
 pub fn bestelle() {
-    let bestelle = |p: &str| lader("load_threaded_request", p);
     for n in SZENEN {
-        bestelle(&format!("res://leute/{n}.glb"));
+        bestelle_eins(&format!("res://leute/{n}.glb"));
     }
     for o in BILDERORDNER {
         for n in ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice().iter().map(|n| n.to_string()).filter(|n| n.ends_with(".png")) {
-            bestelle(&format!("res://{o}/{n}"));
+            bestelle_eins(&format!("res://{o}/{n}"));
         }
     }
 }

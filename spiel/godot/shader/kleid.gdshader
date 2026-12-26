@@ -75,7 +75,7 @@ void fragment() {
         c=mix(c,c*(1.15+.37*oben)+kante+.035*oben,1.-tageslicht);
     }
     ALBEDO=c;
-    NORMAL_MAP=texture(relief,UV).rgb;
+    vec2 falten=texture(relief,UV).rg;
     // One tells the edge light to stay away: on something as small as a head all is edge.
     ROUGHNESS=1.;
     if (haut) {
@@ -93,9 +93,9 @@ void fragment() {
         float himmel=smoothstep(-.12,.62,r.y);
         float boden=smoothstep(.05,-.75,r.y);
         float glanz=pow(max(dot(r,sonnenlicht),0.),34.);
-        ALBEDO=COLOR.rgb*(.16+.42*himmel+.13*boden)+glanz*vec3(.62,.58,.48);
+        ALBEDO=COLOR.rgb*(.16+.42*himmel+.13*boden)+glanz*vec3(.62,.58,.48)*mix(.3,1.,tageslicht);
         NORMAL=beule;
-        NORMAL_MAP=vec3(.5,.5,1.);
+        falten=vec2(.5);
         ROUGHNESS=.4;
     }
     else if(COLOR.a<.85) {
@@ -109,10 +109,11 @@ void fragment() {
         vec3 n=normalize(NORMAL+vec3(z.x,-z.y,0.)*ring*nah*.9);
         vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,n);
         float himmel=smoothstep(-.35,.75,r.y);
-        ALBEDO=COLOR.rgb*vec3(1.1,1.,.88)*hell*(.5+.6*himmel)+pow(max(dot(r,sonnenlicht),0.),18.)*vec3(.34,.32,.27)*hell;
+        ALBEDO=COLOR.rgb*vec3(1.1,1.,.88)*hell*(.5+.6*himmel)+pow(max(dot(r,sonnenlicht),0.),18.)*vec3(.34,.32,.27)*hell*mix(.3,1.,tageslicht);
         NORMAL=n;
-        NORMAL_MAP=vec3(.5,.5,1.);
+        falten=vec2(.5);
         ROUGHNESS=.55;
     }
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    NORMAL=erhaben(NORMAL,TANGENT,BINORMAL,falten,1.);
+    HIMMELSLICHT
 }

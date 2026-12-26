@@ -14,6 +14,10 @@ global uniform float bodenschau;
 global uniform sampler2D schaubild : repeat_disable,filter_linear,hint_default_transparent;
 const vec3 HALME=vec3(.144,.200,.034);
 
+// What the windows throw on the ground at night, in the colour of a lantern. `karte` comes from haeuser.rs.
+vec3 fensterlicht(float karte,vec3 c){
+    return vec3(1.,.54,.17)*(c+vec3(.030,.026,.018))*karte*1.45*(1.-smoothstep(.97,1.,tageslicht));
+}
 // Large soft clouds of colour instead of speckles.
 vec3 wiesenton(vec2 p,vec4 g){
     vec2 a=textureLod(feld,p*.0052,1.).rg;

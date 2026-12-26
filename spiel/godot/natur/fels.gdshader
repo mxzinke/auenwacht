@@ -55,6 +55,6 @@ void fragment(){
     ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),weiss));
     AO=FUGE;
     ROUGHNESS=.97;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
     KANTEN(NORMAL,mat3(VIEW_MATRIX)*glatt)
 }

@@ -155,7 +155,8 @@ void vertex() {
             // A bough of a spruce is one piece and falls to one side.
             float wo=UV2.x>9. ? (los>.5 ? 1. : -1.)*(.75+.5*fract(los*7.))-neben*.62 : sign(neben)*.55-neben*.42;
             VERTEX+=seite*wo*ab;
-            NORMAL=normalize(mix(NORMAL,vec3(0.,1.,0.),.8*ab));
+            NORMAL=mix(NORMAL,vec3(0.,1.,0.),.8*ab);
+            NORMAL/=max(length(NORMAL),.001);
             VERTEX.y=mix(VERTEX.y,boden+.03+.17*los*los,ab);
             if (kippt>0.) VERTEX.y=max(VERTEX.y,mix(VERTEX.y,boden+.05+.22*los,kippt));
             VERTEX.y-=faul*(UV2==vec2(0.) ? .9 : .12);

@@ -12,11 +12,8 @@ uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 varying vec3 ort;
 varying vec2 lauf;
 #include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/spiegel.gdshaderinc"
 void vertex(){ort=VERTEX;lauf=COLOR.rg*2.-1.;}
-vec3 dahinter(vec2 uv,mat4 zurueck) {
-    vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
-    return q.xyz/q.w;
-}
 void fragment() {
     vec2 p=ort.xz;
     // Two short descents in turn, so that the waves follow every bend without stretching.
@@ -42,7 +39,7 @@ void fragment() {
     vec3 n=normalize(vec3(-hang.x*.42,1.,-hang.y*.42));
     vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
     float fresnel=.05+.72*pow(1.-clamp(dot(n,auge),0.,1.),3.2);
-    float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
+    float abend=abendhimmel(sonnenlicht);
     // The bed, greener the deeper it lies, with the light the waves gather on it.
     vec3 klar=exp(-(dick*1.1+unter*3.2)*vec3(1.30,.44,.62));
     vec3 grund=textureLod(schirm,uv,0.).rgb*vec3(.88,.95,.84);
@@ -51,11 +48,7 @@ void fragment() {
     float netz=1.-abs(w.g-g.b)*5.;
     grund*=1.+max(netz,0.)*max(netz,0.)*.85*smoothstep(.02,.10,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
     vec3 spiegel=reflect(-auge,n);
-    // As on the lake: warm only towards the sun, cool from above.
-    float zur=smoothstep(.30,1.02,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
-    vec3 himmel=mix(mix(vec3(.40,.55,.60),mix(vec3(.13,.24,.32),vec3(.70,.47,.20),zur),abend*.9),mix(vec3(.18,.36,.52),vec3(.05,.165,.205),abend),smoothstep(.05,mix(.8,.55,abend),spiegel.y));
-    himmel*=mix(vec3(.50,.54,.54),vec3(1.,.96,.92),abend);
-    himmel=mix(vec3(.040,.066,.116),himmel,tageslicht);
+    vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.);
     grund*=mix(vec3(1.),vec3(.50,.80,.88),abend*tageslicht);
     vec3 c=mix(vec3(.018,.088,.082)*(.7+.6*w.b)*mix(vec3(1.),vec3(.36,.98,.98),abend*tageslicht),himmel,fresnel);
     float durch=(1.-fresnel);
@@ -80,5 +73,5 @@ void fragment() {
     EMISSION=(grund*klar*durch+reflex)*(1.-schaum);
     NORMAL=normalize(mat3(VIEW_MATRIX)*n);
     ALPHA=haut;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

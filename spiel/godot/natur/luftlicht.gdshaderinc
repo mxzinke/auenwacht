@@ -13,6 +13,9 @@ vec4 himmelslicht(vec3 n) {
     vec4 v=vec4(n*inversesqrt(max(dot(n,n),.0001)),1.);
     return vec4(max(vec3(dot(v,himmel_r*v),dot(v,himmel_g*v),dot(v,himmel_b*v)),0.),1.);
 }
+// What every lit material sets at the end, when its NORMAL is there. The second only for what is smooth enough to mirror the sky.
+#define HIMMELSLICHT IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+#define SPIEGELLICHT RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 // p seen from the camera, `sonne` in the world. Most of what is near lies before the haze and is done at once.
 vec4 dunstig(vec3 p,mat4 zurueck,vec3 sonne) {
     float d=length(p);

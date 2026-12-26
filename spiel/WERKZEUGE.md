@@ -70,7 +70,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
-- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, `x_himmel`, schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` malt den Himmel auch, wo ihn Hügel ganz verdecken. `wert gf 0 x_gegen 1` zeigt das Gegenlicht als eigene Lampe.
+- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` malt den Himmel auch, wo ihn Hügel ganz verdecken.
 - Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
 
 ## Fotorunde

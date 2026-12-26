@@ -32,5 +32,5 @@ void fragment(){
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     ALBEDO=mond(mix(rinde,schneeton(),smoothstep(.31,.87,oben)*schnee));
     ROUGHNESS=1.;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

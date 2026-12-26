@@ -396,6 +396,7 @@ impl Spiel {
                 weit(1.);
                 atme();
             }
+            lade("Bestellungen", formen::bestellungen_abholen);
             let tafel = tisch.take().expect("the sheets lie on the table");
             let t = Teile {
                 natur,

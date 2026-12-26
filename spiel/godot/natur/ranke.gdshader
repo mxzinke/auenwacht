@@ -33,10 +33,10 @@ void fragment(){
     vec3 c=mix(f.rgb*.92,mix(vec3(.31),f.rgb,.78)*3.,busch)*COLOR.rgb;
     NORMAL=normalize(mix(mat3(VIEW_MATRIX)*vec3(0.,1.,0.),FRONT_FACING ? NORMAL : -NORMAL,.55*busch));
     ALBEDO=mond(mix(c,schneeton(),schnee*.5));
-    if (tageslicht<1.) EMISSION=vec3(1.,.44,.125)*fenster*(c+.03)*1.55*(1.-smoothstep(.97,1.,tageslicht));
+    if (tageslicht<1.) EMISSION=fensterlicht(fenster,c);
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;
     ALPHA_ANTIALIASING_EDGE=.3;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

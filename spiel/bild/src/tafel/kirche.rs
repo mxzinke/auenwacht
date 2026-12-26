@@ -6,6 +6,12 @@ impl Werk {
     /// without `kopf` where his face is already to be seen.
     pub(super) fn meisterzeile(&self, welt: &Welt, bau: Option<u32>, kopf: bool) -> Option<Gd<PanelContainer>> {
         use regeln::meister::{HANDGELD, MEISTER, Phase, TAGELOHN};
+        let da = welt.baumeister.da.as_ref();
+        let angebot = welt.meister_angebot().filter(|(_, id)| bau.is_none_or(|b| b == *id));
+        // Nothing to say: then no row either, for nobody would ever free it.
+        if da.map_or(angebot.is_none(), |g| welt.wer(g.mensch).is_none() || bau.is_some_and(|b| b != g.bau)) {
+            return None;
+        }
         let mut z = self.zeile(9);
         let taler = |s: &Self| s.bild(bild("ware", "taler"), 28., "Kostet Taler");
         let wirkt = |s: &Self, z: &mut Gd<HBoxContainer>, wer: u8| {
@@ -16,8 +22,8 @@ impl Werk {
                 &format!("Zum Abschied: {}. Hübsche Dächer locken Reisende und heben die Laune.", texte::schmuckname(wer)),
             ));
         };
-        if let Some(g) = &welt.baumeister.da {
-            let m = welt.wer(g.mensch).filter(|_| bau.is_none_or(|b| b == g.bau))?;
+        if let Some(g) = da {
+            let m = welt.wer(g.mensch)?;
             if kopf {
                 z.add_child(&self.kopfknopf(m, 52., false, &m.name));
             }
@@ -35,7 +41,7 @@ impl Werk {
             wirkt(self, &mut z, g.wer);
             return Some(self.streifen(&z, false));
         }
-        let (wer, id) = welt.meister_angebot().filter(|(_, id)| bau.is_none_or(|b| b == *id))?;
+        let (wer, id) = angebot?;
         let (name, reich) = (MEISTER[wer as usize].0, welt.taler >= HANDGELD);
         let tu = if reich { Wunsch::Tu(Befehl::Baumeister) } else { Wunsch::Sag(format!("{name} will {HANDGELD} Taler Handgeld. Da sind {}.", welt.taler)) };
         let mut kopf = self.medaillon(bild("gesicht", &texte::meisterbild(wer)), 58., false, &format!("{name} kommt mit Karren und treibt den Bau an. Ein Bett ist frei."), tu);
