@@ -8,13 +8,13 @@ mod beobachten;
 mod blickfeld;
 mod brand;
 mod buch;
+#[cfg(target_os = "linux")]
+mod dunkel;
 mod eisloch;
 mod fenster;
 mod festplatz;
 mod folgsam;
 mod formen;
-#[cfg(target_os = "linux")]
-mod fruehbild;
 mod geraetschaft;
 mod geschichten;
 mod gewerk;
@@ -93,18 +93,7 @@ use wendelin::Spruch;
 
 struct Erweiterung;
 #[gdextension]
-unsafe impl ExtensionLibrary for Erweiterung {
-    #[cfg(target_os = "linux")]
-    fn min_level() -> InitLevel {
-        InitLevel::Servers
-    }
-    #[cfg(target_os = "linux")]
-    fn on_stage_init(wann: InitStage) {
-        if wann == InitStage::Servers {
-            fruehbild::zeige();
-        }
-    }
-}
+unsafe impl ExtensionLibrary for Erweiterung {}
 
 struct Teile {
     natur: Landschaft,
@@ -147,6 +136,7 @@ struct Spiel {
     umzug: Option<umzug::Umzug>,
     vorhang: Option<vorhang::Vorhang>,
     auftritt: Option<auftritt::Auftritt>,
+    dunkel: Option<dunkel::Dunkel>,
     /// Back at the title evening falls over the village one comes from.
     abend: bool,
     sanft: bool,
@@ -329,6 +319,7 @@ impl INode3D for Spiel {
             umzug: None,
             vorhang: None,
             auftritt: None,
+            dunkel: None,
             abend: false,
             sanft: false,
             vorgelesen: None,
@@ -437,8 +428,6 @@ impl INode3D for Spiel {
     }
     fn ready(&mut self) {
         profil::lademarke("Spiel bereit");
-        #[cfg(target_os = "linux")]
-        fruehbild::weg();
         let _p = profil::lade("Start");
         heil::melder();
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
@@ -569,7 +558,7 @@ impl INode3D for Spiel {
         self.warte_auf_sicherung();
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
-        (self.umzug, self.beiwagen, self.vorhang, self.teile) = (None, None, None, None);
+        (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
         formen::speicher_lassen();
         formen::vergiss();
         haeuser::vergiss();

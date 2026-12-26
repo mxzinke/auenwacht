@@ -52,6 +52,10 @@ impl Spiel {
         }
         // A film counts in pictures of a thirtieth, also when a trial run shows only every third.
         let takt = if Os::singleton().has_feature("movie") { (dt * 30.).round().clamp(1., 6.) as i32 } else { 1 };
+        // Whoever clicks in the dark only asks for haste.
+        if self.dunkel.as_ref().is_some_and(|d| !d.hebt()) {
+            return;
+        }
         let Some(l) = self.spur.as_mut().and_then(|s| (0..takt).find_map(|_| s.naechste())) else { return };
         #[cfg(werkzeug)]
         if self.live_befehl(&l) {

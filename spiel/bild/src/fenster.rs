@@ -86,6 +86,8 @@ pub struct Fenster {
     /// Which sounds have been made already.
     gemacht: usize,
     film: bool,
+    /// The faces of the greeting: nobody blinks for as long as the disk takes.
+    gesichter: Vec<Gd<Texture2D>>,
 }
 /// How long the lids take, and when they are closed.
 const LIDSCHLAG: f32 = 0.19;
@@ -217,6 +219,7 @@ impl Fenster {
             nacht: false,
             gemacht: 0,
             film: Os::singleton().has_feature("movie"),
+            gesichter: vec![],
         }
     }
     pub fn da(&self) -> bool {
@@ -228,6 +231,24 @@ impl Fenster {
     }
     fn dauer(&self) -> f32 {
         self.zeilen.get(self.rede.nr).map_or(0., |z| z.dauer.min(self.rede.bis))
+    }
+    /// Fetches whatever the greeting of this start needs.
+    pub fn probe(&mut self, gruss: usize) {
+        self.rede = GRUESSE[gruss % GRUESSE.len()];
+        let mienen = self.zeilen.get(self.rede.nr).map_or(vec![], |z| z.teile.iter().map(|t| wendelin::bildname(&t.1)).collect());
+        self.gesichter = mienen.iter().map(String::as_str).chain(self.rede.gans.map(|g| g.1)).filter_map(malerei).collect();
+        self.lade_stimme();
+    }
+    /// Everything at once for picture `n` in the dark, or nothing of it.
+    pub fn zeige_alles(&mut self, g: Vector2, n: Option<usize>) {
+        if let Some(b) = n.and_then(|n| self.gesichter.get(n % self.gesichter.len().max(1))) {
+            self.bild.set_shader_parameter("jetzt", &b.to_variant());
+            self.wurzel.set_position(g * 0.5);
+            self.gans.set_position(g * 0.5);
+        }
+        for mut k in [self.wurzel.clone().upcast::<CanvasItem>(), self.gans.clone().upcast(), self.tafel.clone().upcast()] {
+            k.set_visible(n.is_some());
+        }
     }
     /// The greeting of this start.
     pub fn komm(&mut self, gruss: usize) {

@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Malt godot/bilder/gasse.png, das erste Bild nach dem Doppelklick:  anfangsbild
+Es ist die Gasse aus bild/src/dunkel.rs, noch ohne Licht, damit beim Übergang nichts springt. Nach jeder Änderung an HAEUSER neu rufen. Braucht Pillow."""
+import re
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+SPIEL = Path(__file__).resolve().parent.parent
+q = (SPIEL / "bild/src/dunkel.rs").read_text()
+haeuser = [[float(z) for z in r.split(",") if z.strip()] for r in re.findall(r"\[([^\[\]]+)\]", q[q.index("const HAEUSER") : q.index("\n];", q.index("const HAEUSER"))].split("=", 1)[1])]
+farbe = lambda n: tuple(round(float(v) * 255) for v in re.search(rf"const {n}: Color = Color::from_rgb\(([^)]+)\)", q)[1].split(","))
+M, GLATT = 2, 4
+b = Image.new("RGB", (1440 * M * GLATT, 900 * M * GLATT))
+z = ImageDraw.Draw(b)
+ort = lambda x, y: ((720 + 18 + x) * M * GLATT, (round(900 * 0.56) + y) * M * GLATT)
+for x, breit, traufe, first, fx, fy, nah in haeuser:
+    wand = tuple(round(w * nah) for w in farbe("WAND"))
+    l, r, h = (0.47, 0.53, 16) if first > breit * 2 else (0.66, 0.78, 6)
+    z.polygon([ort(x + breit * a, y) for a, y in [(l, -traufe), (l, -first - h), (r, -first - h), (r, -traufe)]], fill=wand)
+    z.polygon([ort(x + dx, y) for dx, y in [(0, 0), (0, -traufe), (-4, -traufe), (breit / 2, -first), (breit + 4, -traufe), (breit, -traufe), (breit, 0)]], fill=wand)
+    for i in range(2):
+        for j in range(2):
+            l, u = x + fx + i * 6, -fy - j * 7
+            z.polygon([ort(l, u), ort(l + 5, u), ort(l + 5, u - 6), ort(l, u - 6)], fill=farbe("DUNKLE_SCHEIBE"))
+b.resize((1440 * M, 900 * M), Image.BOX).save(SPIEL / "godot/bilder/gasse.png", optimize=True)

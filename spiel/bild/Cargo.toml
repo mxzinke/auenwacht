@@ -15,7 +15,3 @@ zimmerei = { path = "../zimmerei" }
 landschaft = { path = "../landschaft" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# The first picture, before Godot can draw one. See fruehbild.rs.
-[target.'cfg(target_os = "linux")'.dependencies]
-x11rb = "0.13"

@@ -10,12 +10,17 @@ use vorhang::Vorhang;
 /// What a picture may spend on the village behind the curtain, in milliseconds. While the opening runs it stays below a sixtieth.
 const HAPPEN: f64 = 26.;
 const HAPPEN_AUFTRITT: f64 = 11.;
+/// In the dark nothing moves that could stutter.
+const HAPPEN_DUNKEL: f64 = 100.;
+/// So many pictures of the finished town are drawn in the dark, and so many seconds it waits for stragglers.
+const WARM: u32 = 5;
+const NACHZUEGLER: f32 = 4.;
 /// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
 const GROSSER_HAPPEN: f64 = 60.;
 /// Two pictures in a row slower than this: nothing moves smoothly here any more, and with small bites the village would take minutes. Then it gets half as much as a picture takes, up to that.
 const ZAEH: (f64, f64) = (200., 250.);
 fn happen(bild: f64, davor: f64, mindestens: f64) -> f64 {
-    (bild * 0.5).clamp(mindestens, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN.min(mindestens * 2.4) })
+    (bild * 0.5).clamp(mindestens, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN.min(mindestens * 2.4).max(mindestens) })
 }
 /// How much of the way the cart has gone when everything stands, but this machine has yet to learn how to draw it.
 const BAUEN: f32 = 0.55;
@@ -179,9 +184,60 @@ impl Spiel {
             let kurz = war_da > 0.5 && !std::env::args().any(|a| a == "--auftritt-lang") || std::env::args().any(|a| a == "--auftritt-kurz");
             let mut a = auftritt::Auftritt::neu(kurz, war_da as usize);
             self.base_mut().add_child(&a.schicht());
-            a.los();
+            if Os::singleton().has_feature("movie") {
+                a.los();
+            } else {
+                let d = dunkel::Dunkel::neu(self.kalt);
+                self.base_mut().add_child(&d.schicht());
+                self.dunkel = Some(d);
+                self.vorhang.iter_mut().for_each(|v| v.schau(false));
+            }
             self.auftritt = Some(a);
         }
+    }
+    /// Everything is read, built and drawn once before the opening begins, and that then has the machine to itself.
+    pub(crate) fn im_dunkeln(&mut self, g: Vector2, dt: f32) {
+        let Some(mut d) = self.dunkel.take() else { return };
+        if d.hebt() {
+            self.dunkel = d.vergeht(dt).then_some(d);
+            return;
+        }
+        let farben = if self.kalt { 1. - (1. - BAUEN) * (-self.farbzeit / 25.).exp() } else { 0.95 };
+        let anteil = match &self.umzug {
+            Some(u) => u.arbeit.anteil() * if self.kalt { BAUEN } else { 0.9 },
+            None if self.beiwagen.is_some() => farben,
+            None => 1.,
+        };
+        d.weiter(g, anteil, dt);
+        if self.umzug.is_none() && self.beiwagen.is_none() {
+            d.gewartet += dt;
+            if self.laderuhe() || d.gewartet > NACHZUEGLER {
+                d.bilder += 1;
+            }
+            if d.bilder == WARM {
+                self.vorhang.iter_mut().for_each(|v| v.schau(true));
+            }
+            if d.bilder > WARM
+                && let Some(a) = &mut self.auftritt
+                && a.probe(g, (d.bilder - WARM - 1) as usize)
+            {
+                profil::lademarke("AUFTRITT");
+                a.los();
+                if d.eilig {
+                    a.ueberspringe();
+                }
+                d.hebe();
+                // The painting covers the town until the morning has come.
+                if let Some(mut v) = self.base().get_viewport() {
+                    v.set_disable_3d(true);
+                }
+            }
+        }
+        self.dunkel = Some(d);
+    }
+    /// Whether the opening hides the finished town completely. Then the town rests.
+    pub(crate) fn verdeckt(&self) -> bool {
+        self.dunkel.as_ref().is_none_or(|d| d.hebt()) && self.vorhang.as_ref().is_some_and(|v| v.titel && v.zu()) && self.auftritt.as_ref().is_some_and(|a| !a.hell())
     }
     /// Nothing came of the wish: back to what was there before.
     pub(crate) fn doch_nicht(&mut self) {
@@ -221,7 +277,7 @@ impl Spiel {
         self.bildzahl = 0;
         #[cfg(werkzeug)]
         haeuser::vergiss();
-        let bleibt = [self.vorhang.as_ref().map(|v| v.schicht()), self.auftritt.as_ref().map(|a| a.schicht())];
+        let bleibt = [self.vorhang.as_ref().map(|v| v.schicht()), self.auftritt.as_ref().map(|a| a.schicht()), self.dunkel.as_ref().map(|d| d.schicht())];
         let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| !bleibt.iter().flatten().any(|b| b == k) && !k.is_queued_for_deletion()).map(Weg).collect();
         for k in &kinder {
             self.base_mut().remove_child(&k.0);
@@ -393,7 +449,13 @@ impl Spiel {
             return false;
         }
         self.uhr += dt;
-        let mindestens = if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) { HAPPEN_AUFTRITT } else { HAPPEN };
+        let mindestens = if self.dunkel.is_some() {
+            HAPPEN_DUNKEL
+        } else if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) {
+            HAPPEN_AUFTRITT
+        } else {
+            HAPPEN
+        };
         let fertig = heil::teil("Umzug", || {
             self.umzug.as_mut().and_then(|u| {
                 let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
@@ -447,8 +509,25 @@ impl Spiel {
         }
         true
     }
+    /// One picture of the opening: only the sheets are alive.
+    pub(crate) fn nur_menue(&mut self, dt: f32) {
+        self.uhr += dt;
+        heil::teil("Wünsche", || self.wuensche());
+        let stand = self.stand2(self.teile.as_ref());
+        if let Some(t) = &mut self.teile {
+            t.tafel.maus = self.maus;
+            t.tafel.zeige(&self.welt, stand, "", dt);
+        }
+        if let Some(v) = &mut self.vorhang {
+            v.weiter(1., dt);
+        }
+        self.spiele_vor();
+    }
     /// A trace in a hurry: of all its orders only buttons and `stand laden` mean anything before the town stands.
     fn spiele_vor(&mut self) {
+        if self.dunkel.as_ref().is_some_and(|d| !d.hebt()) {
+            return;
+        }
         let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
         let Some(s) = self.spur.as_mut().filter(|s| s.eilig) else { return };
         s.mass = mass;
@@ -502,14 +581,21 @@ impl Spiel {
             self.vorhang = Some(v);
             return;
         }
+        // The opening had the machine to itself, now the town moves on.
+        if zu {
+            self.dreidimensional();
+        }
         if v.hebe(ruht, dt) {
             if zu && !v.zu() {
                 profil::lademarke("VORHANG AUF");
-                self.titel_seit = self.uhr;
                 // The flight over the valley begins when somebody sees it.
                 if let Some(t) = self.teile.as_mut().filter(|t| !v.titel && t.kamera.flug > 0.) {
                     t.kamera.fliege_ein();
                 }
+            }
+            if v.titel {
+                // The eye rests as long as painting and town lie over each other, or everything would be seen twice.
+                self.titel_seit = self.uhr;
             }
             self.vorhang = Some(v);
         }
@@ -623,5 +709,8 @@ mod tests {
         assert_eq!(happen(600., 16., HAPPEN), GROSSER_HAPPEN);
         assert_eq!(happen(400., 600., HAPPEN), 200.);
         assert_eq!(happen(3000., 3000., HAPPEN), ZAEH.1);
+        // In the dark a bite is larger than any other, only a crawling machine gets more.
+        assert_eq!(happen(16., 16., HAPPEN_DUNKEL), HAPPEN_DUNKEL);
+        assert_eq!(happen(900., 900., HAPPEN_DUNKEL), ZAEH.1);
     }
 }

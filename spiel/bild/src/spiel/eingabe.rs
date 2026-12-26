@@ -502,6 +502,12 @@ impl Spiel {
             }
             return;
         }
+        // In the dark a click means: no opening, please.
+        if let Some(d) = self.dunkel.as_mut().filter(|d| !d.hebt()) {
+            d.eilig |= drueckt(&e);
+            self.verschluckt();
+            return;
+        }
         // Wendelin falls silent, and the click still does what it was meant for.
         if let Some(a) = self.auftritt.as_mut().filter(|a| !a.laeuft() && drueckt(&e)) {
             a.still();

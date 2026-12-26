@@ -32,11 +32,17 @@ impl Spiel {
                 }
                 return;
             }
-            a.redselig = self.vogt;
-            a.weiter(g, titel, dt);
+            if self.dunkel.as_ref().is_none_or(|d| d.hebt()) {
+                a.redselig = self.vogt;
+                a.weiter(g, titel, dt);
+            }
         }
+        self.im_dunkeln(g, dt);
         if self.unterwegs(dt) {
             return;
+        }
+        if self.verdeckt() && self.umzug.is_none() && self.beiwagen.is_none() {
+            return self.nur_menue(dt);
         }
         self.uhr += dt;
         let zu = self.hinter_vorhang() && self.vorhang.as_ref().is_some_and(|v| !v.titel);
