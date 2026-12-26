@@ -181,8 +181,9 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
         RenderingServer::singleton().signals().frame_post_draw().connect(|| {
             alle(|v| {
                 let neu = v.blaetter.iter_mut().filter_map(|b| {
+                    let neu = b.neu.take()?;
                     let mut bild = Texture2Drd::new_gd();
-                    bild.set_texture_rd_rid(b.neu.take()?);
+                    bild.set_texture_rd_rid(neu);
                     Some(b.bild.replace(bild))
                 });
                 let alt: Vec<_> = neu.collect();
