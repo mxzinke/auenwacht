@@ -1,3 +1,5 @@
+#define VORAB
+#define NORMALEN
 // What stands behind the pane that is being drawn, and how far away it is. With smoothed edges vorab.rs hands on what
 // the chip has settled already (VORAB); asked for in the usual way Godot settles and copies both once more.
 #ifdef VORAB

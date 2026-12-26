@@ -181,8 +181,14 @@ fn raeume() {
         s.add_bus_effect(i, &e);
     }
 }
+/// Sounds, music and voices as the player has set them. Who has turned the sounds down before there was a slider for voices meant these too.
+pub fn lautstaerken() -> [f32; 3] {
+    let [klang, musik, stimmen] = ["klang", "musik", "stimmen"].map(|n| crate::einstellung("ton", n));
+    [klang.unwrap_or(0.8), musik.unwrap_or(0.5), stimmen.or(klang).unwrap_or(0.8)]
+}
 impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let [laut, musik_laut, stimmen_laut] = lautstaerken();
         bus("Klang");
         bus("Musik");
         bus("Stimmen");
@@ -242,9 +248,9 @@ impl Ton {
             musik,
             stueck: "",
             musikpause: 6.,
-            laut: 0.8,
-            stimmen_laut: 0.8,
-            musik_laut: 0.5,
+            laut,
+            stimmen_laut,
+            musik_laut,
             los: 7,
             naechster_ruf: 5.,
             naechstes_eis: 9.,

@@ -199,7 +199,13 @@ fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://bilder/vogt_{name}.webp"))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
-    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| crate::formen::hole(p)).clone())
+    if let Some(da) = BILDER.with_borrow(|b| b.get(&pfad).cloned()) {
+        return da;
+    }
+    // While it is on its way the menu may ask for others.
+    let neu = crate::formen::hole(&pfad);
+    BILDER.with_borrow_mut(|b| b.insert(pfad, neu.clone()));
+    neu
 }
 /// The tool behind a button of the build bar.
 pub fn werkzeug(a: Art) -> Modus {
@@ -872,6 +878,18 @@ fn schrift(name: &str, dick: f32) -> Gd<FontVariation> {
     }
     f.set_variation_opentype(&d);
     f
+}
+/// One line on the bare table, in the middle.
+pub fn zettel(was: &str) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(was);
+    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+    l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+    l.set_mouse_filter(MouseFilter::IGNORE);
+    l.add_theme_font_override("font", &schrift("SourceSans3", 620.));
+    l.add_theme_font_size_override("font_size", 21);
+    l.add_theme_color_override("font_color", Color::from_rgb(0.93, 0.80, 0.56));
+    l
 }
 /// Between a sheet and what hangs around it.
 const LUFT: f32 = 8.;

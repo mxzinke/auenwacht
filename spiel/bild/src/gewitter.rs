@@ -67,7 +67,11 @@ impl Gewitter {
             k
         });
         let klang = [(260., "nah"), (1300., "mittel"), (f32::MAX, "fern")].map(|(bis, n)| (bis, lade::<AudioStream>(&format!("res://klang/donner_{n}.mp3"))));
-        Self { licht, linie, farbe, klang, stimmen, blitz: None, donner: vec![], naechster: 4., los: 77, haelt: 0. }
+        let mut g = Self { licht, linie, farbe, klang, stimmen, blitz: None, donner: vec![], naechster: 4., los: 77, haelt: 0. };
+        // A line from the start, though nobody sees it: so its way of drawing is translated behind the curtain and not at the first flash.
+        let probe = g.zacken(Vector3::ZERO, Vector3::BACK * 300., 300.);
+        g.linie.set_mesh(&probe);
+        g
     }
     fn zufall(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
