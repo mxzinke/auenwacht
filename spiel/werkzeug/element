@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Ein Element des Spiels von allen Seiten, nach seinem Blatt in spiel/elemente (Aufbau: README.md dort).
+  element NAME [WORT …]                        stellt die Ansichten des Blattes nach (oder die mit WORT im Namen)
+  element rund NAME STAND X Z WEIT [BEFEHLE]   acht Seiten, von oben und aus Spielhöhe, sonst Sommermittag, trocken
+  element zustaende NAME STAND "sicht …" [WORT …]   derselbe Blick in vier Jahreszeiten, zu vier Tageszeiten, bei Regen, Sturm, Nebel, Schneefall
+  element merke NAME                           was da ist, ist ab jetzt das Vorher
+  element liste | offen [WORT] | luecken [WORT]     alle Blätter | alle offenen Punkte | was im Code steht und in keinem Blatt
+Bilder: ~/.cache/auenwacht-ablage/elemente/NAME/{vorher,jetzt}, dazu ein Bogen und, wo es ein Vorher gibt, vergleich-….jpg.
+FERN=1 davor nimmt den Leihserver (bringt das Spiel dieses Baumes vorher hinüber, FASSUNG ist sein Name)."""
+import json, os, re, shutil, struct, subprocess, sys, time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+spec = spec_from_loader("runde", SourceFileLoader("runde", str(HIER / "runde")))
+runde = module_from_spec(spec)
+try:
+    import numpy, PIL  # noqa: F401
+except ImportError:
+    # Sonst startet runde sich selbst neu und nicht uns.
+    if Path(sys.executable) != (py := Path.home() / ".cache/auenwacht-py/bin/python") and py.exists():
+        os.execv(py, [str(py), __file__, *sys.argv[1:]])
+    raise
+spec.loader.exec_module(runde)
+from PIL import Image, ImageDraw, ImageFont
+
+SPIEL = HIER.parent
+BLAETTER = SPIEL / "elemente"
+ABLAGE = Path.home() / ".cache/auenwacht-ablage"
+FERN = bool(os.environ.get("FERN"))
+VOR = "ohne; tempo 1"
+SCHRIFT = ImageFont.load_default(20)
+# Name | Uhr und Wetter. Tage ohne Fest, siehe README.
+ZUSTAENDE = [
+    ("fruehling", "uhr 0 11 1; trocken"),
+    ("sommer", "uhr 1 10 1; trocken"),
+    ("herbst", "uhr 2 11 2; trocken"),
+    ("winter", "uhr 3 11 2; trocken"),
+    ("morgens", "uhr 1 6 1; trocken"),
+    ("mittags", "uhr 1 13 1; trocken"),
+    ("abends", "uhr 1 19.5 1; trocken"),
+    ("nachts", "uhr 1 23.5 1; trocken"),
+    ("regen", "uhr 1 8 1; regen"),
+    ("sturm", "uhr 1 8 1; gewitter; wind 2.2 90"),
+    ("nebel", "uhr 2 7.5 2; trocken; nebel .64"),
+    ("schneefall", "uhr 3 8 1; schneefall"),
+]
+
+
+def blatt(name):
+    p = BLAETTER / f"{name}.md"
+    if not p.exists():
+        sys.exit(f"Kein Blatt {p}. Da sind: {' '.join(b.stem for b in blaetter())}")
+    return p.read_text()
+
+
+def blaetter():
+    return sorted(p for p in BLAETTER.glob("*.md") if p.name != "README.md")
+
+
+def teil(text, titel):
+    """Was unter einer Überschrift des Blattes steht."""
+    m = re.search(rf"^## {titel}[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m[1].strip() if m else ""
+
+
+def punkte(text):
+    """Die Stichpunkte unter Offen, jeder auf einer Zeile."""
+    p = [" ".join(t.split()) for t in re.split(r"^[-*] ", teil(text, "Offen"), flags=re.M)[1:]]
+    return [t for t in p if not re.match(r"(nichts|keine[rs]?)\b", t, re.I)]
+
+
+def beschriftet(b, breit, text):
+    b = b.resize((breit, round(b.height * breit / b.width)), Image.LANCZOS)
+    k = Image.new("RGB", (breit + 4, b.height + 30), (24, 24, 24))
+    k.paste(b, (2, 28))
+    ImageDraw.Draw(k).text((8, 2), text, fill=(255, 255, 255), font=SCHRIFT)
+    return k
+
+
+def tafel(kacheln, n):
+    b, h = kacheln[0].size
+    t = Image.new("RGB", (b * min(n, len(kacheln)), h * -(-len(kacheln) // n)))
+    for i, k in enumerate(kacheln):
+        t.paste(k, (i % n * b, i // n * h))
+    return t
+
+
+def spielen(name, befehle):
+    umgebung = dict(os.environ, FRISCH="1")
+    if not FERN:
+        subprocess.run([str(HIER / "live"), ";".join(befehle)], env=umgebung)
+        return
+    umgebung |= dict(FASSUNG=os.environ.get("FASSUNG") or SPIEL.parent.name, WEG="1")
+    if umgebung["FASSUNG"] != "haupt" and subprocess.run([str(HIER / "fernlive"), "--aufspielen"], env=umgebung).returncode:
+        sys.exit("Der Leihserver nimmt das Spiel nicht an.")
+    subprocess.run([str(HIER / "fernlive"), name, ";".join(befehle)], env=umgebung)
+
+
+def bilder(name, was, liste):
+    """Macht zu jeder Zeile (Bild, Stand, Befehle) ein Bild, einen Bogen und den Vergleich mit dem Vorher."""
+    ab, jetzt, vorher = time.time(), ABLAGE / "elemente" / name / "jetzt", ABLAGE / "elemente" / name / "vorher"
+    if not liste:
+        sys.exit("keine Ansicht mit diesem Namen")
+    jetzt.mkdir(parents=True, exist_ok=True)
+    # Der Leihserver legt alles in einen Ordner, die Namen bleiben.
+    roh = ABLAGE / "fern" / name if FERN else jetzt
+    befehle = []
+    for bild, stand, b in liste:
+        (jetzt / f"{bild}.jpg").unlink(missing_ok=True)
+        (roh / f"{bild}.png").unlink(missing_ok=True)
+        # Ohne Stand: dieselbe Minute wie das Bild davor.
+        befehle += ([f"stand {stand}", VOR] if stand else []) + [b, "raeder", f"foto {roh / bild}.png"]
+    spielen(name, befehle)
+    kacheln, fehlt = [], []
+    for bild, *_ in liste:
+        p, alt = roh / f"{bild}.png", vorher / f"{bild}.jpg"
+        (jetzt / f"vergleich-{bild}.jpg").unlink(missing_ok=True)
+        if not p.exists():
+            fehlt.append(bild)
+            continue
+        b = runde.lies(p)
+        b.save(jetzt / f"{bild}.jpg", quality=92)
+        p.unlink()
+        kacheln.append(beschriftet(b, 640, bild))
+        if alt.exists():
+            v = tafel([beschriftet(runde.lies(alt), 960, f"{bild}   vorher"), beschriftet(b, 960, "jetzt")], 2)
+            v.save(jetzt / f"vergleich-{bild}.jpg", quality=90)
+            print(f"  {jetzt / f'vergleich-{bild}.jpg'}")
+    # Zwölf auf einen Bogen, sonst werden sie beim Ansehen zu klein.
+    for i in range(0, len(kacheln), 12):
+        p = jetzt / f"bogen-{was}{i // 12 + 1 if len(kacheln) > 12 else ''}.jpg"
+        tafel(kacheln[i:i + 12], 3).save(p, quality=90)
+        print(p)
+    print(f"{len(kacheln)} Bilder nach {time.time() - ab:.0f} s")
+    if fehlt:
+        sys.exit(f"Ohne Bild geblieben: {' '.join(fehlt)}. Was das Spiel dazu sagt, steht oben.")
+
+
+def ansichten(name, worte):
+    block = re.search(r"```[^\n]*\n(.*?)```", teil(blatt(name), "Ansichten"), re.S)
+    if not block:
+        sys.exit("Unter »## Ansichten« steht kein Codeblock.")
+    bilder(name, "ansichten", list(runde.ansichten(worte, block[1].splitlines())))
+
+
+def rund(name, stand, x, z, weit, *dazu):
+    vor = "; ".join(dazu) or "uhr 1 11 1; trocken"
+    seiten = [(f"rund-{d:03}", f"{d} {weit} .3") for d in range(0, 360, 45)]
+    seiten += [("rund-oben", f"0 {weit} 1.5"), ("rund-spiel-020", "20 42 .6"), ("rund-spiel-200", "200 42 .6")]
+    bilder(name, "rund", [(n, "" if i else stand, ("" if i else f"{vor}; warte 12; ") + f"sicht {x} {z} {s}") for i, (n, s) in enumerate(seiten)])
+
+
+def zustaende(name, stand, sicht, *worte):
+    alle = [z for z in ZUSTAENDE if not worte or any(w in z[0] for w in worte)]
+    bilder(name, "zustaende", [(f"zustand-{n}", stand, f"{b}; warte 12; {sicht}") for n, b in alle])
+
+
+def merke(name):
+    o = ABLAGE / "elemente" / name
+    neu = [p for p in (o / "jetzt").glob("*.jpg") if not p.name.startswith("vergleich-")]
+    if not neu:
+        sys.exit(f"In {o / 'jetzt'} liegt nichts.")
+    (o / "vorher").mkdir(exist_ok=True)
+    # Eine Ansicht, die diesmal niemand gemacht hat, behält ihr altes Vorher.
+    for p in neu:
+        shutil.move(p, o / "vorher" / p.name)
+    print(f"{len(neu)} Bilder sind jetzt das Vorher: {o / 'vorher'}")
+
+
+def liste():
+    for p in blaetter():
+        t = p.read_text()
+        n = len(punkte(t))
+        satz = re.split(r"(?<=[.!])\s", " ".join(teil(t, "Was es ist").split()))[0]
+        print(f"{p.stem:24}{f'{n} offen' if n else '':10}{satz[:110]}")
+    print(f"{len(blaetter())} Blätter")
+
+
+def offen(*worte):
+    n = 0
+    for p in blaetter():
+        if not worte or any(w in p.stem for w in worte):
+            for z in punkte(p.read_text()):
+                n += 1
+                print(f"{p.stem}: {z}")
+    print(f"{n} offene Punkte")
+
+
+def aufzaehlung(datei, name):
+    m = re.search(rf"\benum {name} \{{\n(.*?)^\}}", (SPIEL / datei).read_text(), re.M | re.S)
+    if not m:
+        sys.exit(f"{name} steht nicht mehr in {datei}, bitte in werkzeug/element nachziehen.")
+    return re.findall(r"^    ([A-Z]\w*)", m[1], re.M)
+
+
+def glb(datei):
+    with open(SPIEL / datei, "rb") as f:
+        f.seek(12)
+        return [n["name"] for n in json.loads(f.read(struct.unpack("<II", f.read(8))[0]))["meshes"]]
+
+
+# Was es im Spiel gibt: so heißt es im Blatt (Art::Muehle), und so findet man es im Code. Neues kommt mit einer Zeile dazu.
+QUELLEN = {
+    "Art": lambda: aufzaehlung("regeln/src/bauen/art.rs", "Art"),
+    "Sorte": lambda: aufzaehlung("bild/src/tiere/sorte.rs", "Sorte"),
+    "Festding": lambda: aufzaehlung("regeln/src/fest.rs", "Festding"),
+    "Festlast": lambda: aufzaehlung("regeln/src/festbau.rs", "Festlast"),
+    "Zier": lambda: aufzaehlung("zimmerei/src/zier.rs", "Zier"),
+    "Zierde": lambda: aufzaehlung("regeln/src/zierde.rs", "Zierde"),
+    "Zutat": lambda: aufzaehlung("regeln/src/requisit.rs", "Zutat"),
+    "Natur": lambda: aufzaehlung("regeln/src/natur.rs", "Natur"),
+    "Haltung": lambda: aufzaehlung("regeln/src/leute.rs", "Haltung"),
+    "Fuhre": lambda: aufzaehlung("regeln/src/leute.rs", "Fuhre"),
+    "Ware": lambda: aufzaehlung("regeln/src/lib.rs", "Ware"),
+    "Geraet": lambda: glb("godot/leute/geraete.glb"),
+    "Shader": lambda: [p.name for o in ("shader", "natur") for p in sorted((SPIEL / "godot" / o).glob("*.gdshader"))],
+}
+
+
+def luecken(*worte):
+    text = "\n".join(p.read_text() for p in blaetter())
+    # Art::Muehle, Art::{Acker, Weide} und Art::* zählen, Shader mit ihrem Dateinamen.
+    da = {(a, n.strip()) for a, viele, eins in re.findall(r"\b([A-Z]\w+)::(?:\{([^}]*)\}|(\w+|\*))", text) for n in (viele or eins).split(",")}
+    da |= {("Shader", n) for n in re.findall(r"[a-z_]+\.gdshader\b", text)}
+    for art, quelle in QUELLEN.items():
+        if worte and not any(w.lower() == art.lower() for w in worte):
+            continue
+        alle = quelle()
+        fehlt = [n for n in alle if (art, n) not in da and (art, "*") not in da]
+        print(f"{art}: {len(fehlt)} von {len(alle)} ohne Blatt" + (f"\n    {' '.join(fehlt)}" if fehlt else ""))
+
+
+def main(a):
+    # Name: (Kommando, wie viele Angaben es mindestens braucht)
+    kann = dict(rund=(rund, 5), zustaende=(zustaende, 3), merke=(merke, 1), liste=(liste, 0), offen=(offen, 0), luecken=(luecken, 0))
+    if not a or a[0] in ("-h", "--help"):
+        return print(__doc__)
+    if a[0] not in kann:
+        return ansichten(a[0], a[1:])
+    f, n = kann[a[0]]
+    if len(a) <= n:
+        sys.exit(__doc__)
+    f(*a[1:])
+
+
+main(sys.argv[1:])

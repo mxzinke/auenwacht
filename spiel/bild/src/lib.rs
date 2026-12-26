@@ -526,6 +526,9 @@ impl INode3D for Spiel {
         #[cfg(werkzeug)]
         if let Some(wo) = nach("--live") {
             self.live = live::Live::neu(&wo);
+            // Nobody looks before the first order: without a graphics chip every picture takes half a minute.
+            beobachten::zeichnen(self.live.is_none());
+            self.spur.iter_mut().for_each(|s| s.warte = 0);
         }
         if let Some(aus) = nach("--bild") {
             self.blatt = None;

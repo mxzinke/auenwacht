@@ -11,6 +11,16 @@ const SPALTEN: i32 = 6;
 const ZEILEN: i32 = 5;
 const FELD: Vector2i = Vector2i::new(320, 300);
 
+/// Whether the valley is drawn. With the loop alone switched off Godot draws on as long as a picture or mesh waits for the chip, and
+/// without a graphics chip that takes twenty seconds each time.
+pub fn zeichnen(an: bool) {
+    use godot::classes::rendering_server::ViewportUpdateMode as Wann;
+    let mut rs = RenderingServer::singleton();
+    rs.set_render_loop_enabled(an);
+    if let Some(w) = godot::classes::Engine::singleton().get_main_loop().and_then(|m| m.try_cast::<SceneTree>().ok()).and_then(|b| b.get_root()) {
+        rs.viewport_set_update_mode(w.get_viewport_rid(), if an { Wann::WHEN_VISIBLE } else { Wann::DISABLED });
+    }
+}
 /// Feet and hands of one figure in one picture.
 pub struct Glieder {
     pub zehen: [Vector3; 2],
@@ -168,7 +178,7 @@ impl Beobachter {
         self.rest -= dt;
         self.noch -= dt;
         let Some(m) = welt.wer(self.id).filter(|_| self.noch > 0.) else {
-            RenderingServer::singleton().set_render_loop_enabled(true);
+            zeichnen(true);
             self.ablegen();
             self.bericht();
             return true;
@@ -179,14 +189,13 @@ impl Beobachter {
             self.haltung = jetzt;
         }
         // Only the picture that is kept gets drawn: the one after this step, taken before the next.
-        let mut rs = RenderingServer::singleton();
         if !self.gezeichnet {
             self.gezeichnet = self.rest <= dt;
-            rs.set_render_loop_enabled(self.gezeichnet);
+            zeichnen(self.gezeichnet);
             return false;
         }
         self.gezeichnet = false;
-        rs.set_render_loop_enabled(false);
+        zeichnen(false);
         self.rest += self.alle;
         let Some(mut b) = sicht.get_texture().and_then(|t| t.get_image()) else { return false };
         b.convert(Format::RGB8);

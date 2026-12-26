@@ -183,6 +183,11 @@ impl Landschaft {
     pub fn halte_wetter(&mut self, welt: Option<&Welt>) {
         self.licht.halte(welt);
     }
+    /// Changes the weather by hand, for pictures.
+    pub fn zwinge(&mut self, wie: impl FnOnce(&mut licht::Zwang)) {
+        wie(&mut self.licht.zwang);
+        self.licht.nochmal();
+    }
     pub fn wetterzeit(&self, welt: &Welt) -> f64 {
         self.licht.wetterzeit(welt)
     }

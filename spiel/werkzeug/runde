@@ -21,8 +21,8 @@ FELD = 40  # Kantenlänge eines verglichenen Feldes, im Bild von 1440 x 900
 SCHWELLE = float(os.environ.get("SCHWELLE", 14))  # mittlerer Farbabstand eines Feldes, ab dem es auffällt
 
 
-def ansichten(worte):
-    for z in (HIER / "ansichten.txt").read_text().splitlines():
+def ansichten(worte, zeilen=None):
+    for z in (HIER / "ansichten.txt").read_text().splitlines() if zeilen is None else zeilen:
         if z.strip() and not z.startswith("#"):
             name, stand, befehle = (t.strip() for t in z.split("|"))
             if not worte or any(w in name for w in worte):
@@ -112,4 +112,5 @@ def main(a):
     print(f"{JETZT / 'bogen.jpg'}   {schlecht} auffällig, Bilder nach {fotos:.0f} s, alles nach {time.time() - ab:.0f} s")
 
 
-main(sys.argv[1:])
+if __name__ == "__main__":
+    main(sys.argv[1:])

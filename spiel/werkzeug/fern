@@ -16,7 +16,8 @@ esac
 wo=$(cat "$A"); zweig=$(basename "$(git -C "$hier" rev-parse --show-toplevel)"); ziel=auenwacht/$zweig/spiel
 export -f schale; export M
 schale "$wo" "mkdir -p $ziel" || { echo "Leihserver antwortet nicht" >&2; exit 3; }
-rsync -az --delete --exclude target --include '/Cargo.*' --include '/regeln/***' --include '/bild/***' --include '/zimmerei/***' --include '/landschaft/***' --include '/werkzeug/***' --exclude '*' \
+rsync -az --delete --exclude target --include '/Cargo.*' --include '/regeln/***' --include '/bild/***' --include '/zimmerei/***' --include '/landschaft/***' --include '/werkzeug/***' \
+  --include /godot/ --include /godot/klang/ --include /godot/klang/vogt.json --exclude '*' \
   -e "ssh -i $M/hetzner -o IdentitiesOnly=yes -o BatchMode=yes -o ControlPath=$M/fern-%C" "$hier/../" "$wo:$ziel/" || exit 3
 befehl=$(printf '%q ' "$@")
 if [ -n "$KASTEN" ]; then
