@@ -53,6 +53,13 @@ def mix(ms, peak, *parts):
     return norm(x) * peak
 
 
+def detail(name, i, start, ms, high=5600):
+    x = clip(name, i).mean(axis=1)
+    first = round(start * RATE / 1000)
+    x = band(x[first:first + round(ms * RATE / 1000)], 80, high)
+    return norm(x * np.interp(np.linspace(0, 1, len(x)), [0, 0.02, 0.5, 1], [0, 1, 0.92, 0]))
+
+
 def year(i):
     bell = clip('bellSmall', i).mean(axis=1)[:RATE]
     return mix(1060, 0.33, (8, 1, norm(bell * np.linspace(1, 0, RATE)**2)), (135, 0.39, paper(394, 0.75)))
@@ -77,6 +84,10 @@ def takes():
                           *[(a, 0.62, paper(98, 0.91)) for a in (51, 179, 273, 346)],
                           (412, 1, wood(i+1, 0.79, 138))) for i in range(3)],
         'jahresblatt': [year(i) for i in range(2)],
+        'fehler': [mix(161, 0.34, (5, 1, detail('clunk', i, 0, 136, 1700))) for i in [0, 1, 3]],
+        'bauplatz': [mix(327, 0.38, (4, 1, detail('logs', 1, a, 213)),
+                         (131, 0.72, wood(i, 0.88, 158))) for i, a in enumerate([32, 326, 610])],
+        'taler': [mix(260, 0.34, (4, 1, detail('coins', i, a, 230, 8500))) for i, a in [(0, 354), (1, 270), (0, 621)]],
     }
 
 

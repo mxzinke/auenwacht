@@ -252,21 +252,21 @@ def sturz():
         w += band * np.exp(-(((t - um) / (0.22 + 0.10 * (t > um))) ** 2))[:, None] * (500 / f) ** 0.25
     s.put(w, 0.0, 0.5, 0, 0.3)
     s.shot('entrollen', 0.02, 0.30, 0, 0.1, index=0, pitch=1.2)
-    s.finish('sturz', -20)
+    s.finish('sturz', -23)
 
 
 def buch():
     """The wax breaks, the strap tears, the lid falls open and the leaves settle."""
     s = Scene(2.6)
-    s.shot('iceCrack', 0.18, 0.55, 0.0, 0.1, 0.1, 2, 1.7)
+    s.shot('knopf', 0.18, 0.47, 0.0, 0.06, 0.1, 2, 1.2)
     s.shot('stoneCut', 0.19, 0.22, 0.0, 0.1, 0.2, 1, 1.6)
-    s.shot('letter', 0.24, 0.34, 0.0, 0.1, 0.0, 0, 1.25)
+    s.shot('tafelAuf', 0.24, 0.31, 0.0, 0.05, 0.0, 0, 0.85)
     for k, a in enumerate((0.46, 0.55, 0.61, 0.70)):
-        s.shot('tap', a, 0.10 - 0.015 * k, 0.3 * (-1) ** k, 0.1, 0.2, k, 1.5)
+        s.shot('knopf', a, 0.10 - 0.015 * k, 0.3 * (-1) ** k, 0.1, 0.2, k, 1.5)
     s.shot('creak', 0.50, 0.30, -0.1, 0.12, 0.25, 1, 0.85)
     s.shot('thud', 1.06, 0.50, -0.45, 0.15, 0.3, 1, 0.9)
     s.shot('seite', 0.92, 0.40, 0.0, 0.1, 0.0, 0, 1.0)
-    s.finish('buchauf', -21)
+    s.finish('buchauf', -24)
 
 
 # So that the bell stands in the key of the piece, see `python auftritt.py glocke`.

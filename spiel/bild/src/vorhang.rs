@@ -94,7 +94,7 @@ impl Vorhang {
             if let Some(t) = lade::<AudioStream>(&format!("res://klang/{n}.mp3")) {
                 k.set_stream(&t);
             }
-            k.set_autoplay(n == "karte" || buch);
+            k.set_autoplay((n == "buchauf") == buch);
             s.schicht.add_child(&k);
             k
         });
@@ -129,6 +129,12 @@ impl Vorhang {
     pub fn weiter(&mut self, anteil: f32, dt: f32) {
         let dt = dt.min(0.1);
         self.uhr += dt;
+        // The cart sets off only once the lid has landed.
+        if self.buch.is_some() && self.hebt.is_none() && self.uhr >= 1.4 && self.uhr - dt < 1.4 {
+            if let Some([k, _]) = &mut self.klang {
+                k.play();
+            }
+        }
         if self.karte {
             self.da = (self.da + dt * 4.).min(1.);
         }

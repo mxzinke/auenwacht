@@ -308,6 +308,8 @@ struct Spiel {
     /// The left button went down over the world, not over a panel.
     links: bool,
     rechts: bool,
+    /// Closing a sheet already answered this press. Its release may still select something.
+    blatt_geschlossen: bool,
     /// What the steward is asking for right now.
     auftrag: Option<Art>,
     /// Whom the last recorded close-up showed.
@@ -700,6 +702,7 @@ impl INode3D for Spiel {
             beiwagen: None,
             links: false,
             rechts: false,
+            blatt_geschlossen: false,
             auftrag: None,
             nah: None,
             #[cfg(werkzeug)]
@@ -1710,6 +1713,9 @@ impl Spiel {
         true
     }
     fn klick(&mut self, was: &str) {
+        if was.is_empty() {
+            return;
+        }
         if let Some(t) = &mut self.teile {
             t.ton.klick(was, 0.5);
         } else if let Some(a) = &mut self.auftritt {
@@ -1748,7 +1754,8 @@ impl Spiel {
             }
             alle = vec![w];
         } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen | Wunsch::Grafik(_))).cloned() {
-            if self.sanft && !matches!(w, Wunsch::Grafik(_)) {
+            let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_));
+            if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
                 self.umzug = None;
                 self.vorhang_zu(matches!(w, Wunsch::Laden(_) | Wunsch::Weiter));
@@ -1764,7 +1771,10 @@ impl Spiel {
             }
             profil::lademarke(&format!("KLICK {w:?}"));
             self.gleich = Some((w, 1));
-            return self.klick("knopf");
+            if !mit_vorhang {
+                self.klick("knopf");
+            }
+            return;
         }
         // What needs a village waits for it.
         if self.teile.is_none() {
@@ -1779,7 +1789,7 @@ impl Spiel {
         for w in alle {
             let mut laut = "knopf";
             match w {
-                Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "stone",
+                Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "tafelAuf",
                 Wunsch::Tu(b) => {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
                     // At the market the order stands beside the button. Anywhere else it needs a word.
@@ -1800,11 +1810,11 @@ impl Spiel {
                         t.tafel.rufe(texte::nein(n), self.maus);
                     }
                     laut = if geht.is_err() {
-                        "clunk"
+                        "fehler"
                     } else if handel {
-                        "coins"
+                        "taler"
                     } else {
-                        "knock"
+                        "knopf"
                     };
                 }
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
@@ -1823,6 +1833,9 @@ impl Spiel {
                     let bleibt = m == Modus::Wache && matches!(self.wahl, Wahl::Mensch(_));
                     if !bleibt && !matches!(m, Modus::Revier(_) | Modus::Versetzen(_) | Modus::Posten(_)) {
                         self.wahl = Wahl::Nichts;
+                    }
+                    if m == Modus::Zug && self.welt.ring_fehlt() {
+                        continue; // The drawing announces itself when it arrives.
                     }
                 }
                 // The trail is already there, it only wants stones.
@@ -1857,7 +1870,7 @@ impl Spiel {
                         gut |= self.welt.befehl(Befehl::Rueckbau(z)).is_ok();
                     }
                     self.wahl = Wahl::Nichts;
-                    laut = if gut { "stone" } else { "clunk" };
+                    laut = if gut { "stone" } else { "fehler" };
                 }
                 Wunsch::BauHier(Art::Mauer, o) => {
                     (self.modus, self.wahl) = (Modus::Zug, Wahl::Nichts);
@@ -1869,7 +1882,7 @@ impl Spiel {
                         laut = "entrollen";
                         self.blick_auf_ring();
                     } else {
-                        laut = "clunk";
+                        laut = "fehler";
                     }
                 }
                 Wunsch::ZugZurueck => {
@@ -1878,7 +1891,10 @@ impl Spiel {
                         self.modus = Modus::Schau;
                     }
                 }
-                Wunsch::ZugFertig => laut = self.ziehe_mauer(),
+                Wunsch::ZugFertig => {
+                    self.ziehe_mauer();
+                    continue;
+                }
                 Wunsch::MauerWeg => laut = self.mauer_weg(),
                 Wunsch::BauHier(a, o) if a.reihe() => {
                     (self.modus, self.wahl) = (Modus::Reihe(a), Wahl::Nichts);
@@ -1887,7 +1903,9 @@ impl Spiel {
                 Wunsch::BauHier(a, o) => {
                     let (o, d, gut) = setze_hin(&self.welt, a, o);
                     if gut && self.welt.befehl(Befehl::Bau { art: a, ort: o, dreh: d }).is_ok() {
-                        laut = "logs";
+                        laut = "bauplatz";
+                    } else {
+                        laut = "fehler";
                     }
                     self.wahl = Wahl::Nichts;
                 }
@@ -1933,6 +1951,8 @@ impl Spiel {
                         "tafelZu"
                     } else if b == Some(Blatt::Hausbuch) {
                         "buchAuf"
+                    } else if matches!(b, Some(Blatt::Karte | Blatt::Tal)) {
+                        "entrollen"
                     } else if self.blatt.is_some() && b.is_some_and(Blatt::vorn) {
                         "knopf"
                     } else {
@@ -2025,14 +2045,14 @@ impl Spiel {
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
                         self.rufe(&format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, k.datum(), k.leute));
-                        laut = "clunk";
+                        laut = "fehler";
                     } else if self.speichern(i) {
                         self.blatt = None;
                         self.rufe(&format!("{} liegt sicher auf Platz {i}.", self.welt.ortsname().to_string()));
                         laut = "seal";
                     } else {
                         self.rufe("Das ging nicht. Ist die Platte voll?");
-                        laut = "clunk";
+                        laut = "fehler";
                     }
                 }
                 Wunsch::Laden(i) => self.laden(i),
@@ -2139,7 +2159,7 @@ impl Spiel {
                     orte.sort_by(|a, b| b.cmp(a));
                     let jetzt = orte.iter().position(|o| self.wahl == Wahl::Bau(o.1)).map_or(0, |i| i + 1);
                     let Some(&(_, id)) = orte.get(jetzt % orte.len().max(1)) else {
-                        self.klick("clunk");
+                        self.klick("fehler");
                         continue;
                     };
                     self.blatt = None;
@@ -2195,19 +2215,21 @@ impl Spiel {
                     }
                     self.sicher = Some((0, self.uhr));
                     self.rufe("Ich konnte das Dorf nicht sichern. Noch ein Klick beendet das Spiel ohne Sicherung.");
-                    laut = "clunk";
+                    laut = "fehler";
                 }
                 Wunsch::Gruppe(g) => {
-                    match g.and_then(|g| tafel::vorwahl(&self.welt, g)) {
-                        Some(m) => self.post.borrow_mut().push(Wunsch::Modus(m)),
-                        None => self.weglegen(),
-                    }
                     self.gruppe = g;
                     if g.is_some() {
                         self.wahl = Wahl::Nichts;
                     }
+                    if let Some(m) = g.and_then(|g| tafel::vorwahl(&self.welt, g)) {
+                        self.post.borrow_mut().push(Wunsch::Modus(m));
+                        continue;
+                    }
+                    self.weglegen();
                 }
                 Wunsch::Nachlesen(leute) => {
+                    laut = "seite";
                     if let Some(t) = &mut self.teile {
                         t.tafel.aushang.blaettern(leute);
                     }
@@ -2239,7 +2261,10 @@ impl Spiel {
                     let _ = self.welt.befehl(Befehl::Name(n));
                     continue;
                 }
-                Wunsch::Einstellen(id) => laut = self.einstellen(id),
+                Wunsch::Einstellen(id) => {
+                    self.einstellen(id);
+                    continue;
+                }
                 Wunsch::Besiedeln(g) => {
                     (self.modus, self.wahl, self.blatt) = (Modus::Bau(Art::Vorposten), Wahl::Nichts, None);
                     if let Some(t) = &mut self.teile {
@@ -2321,7 +2346,7 @@ impl Spiel {
             match &m.was {
                 // What the thalers are enough for now he says once, like a new trade.
                 Was::Neu(a) | Was::Bezahlbar(a) => {
-                    t.ton.klick("knock", 0.5);
+                    t.ton.klick("tafelAuf", 0.37);
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
                     if self.vogt {
@@ -2334,17 +2359,17 @@ impl Spiel {
                     let (was, laut) = match was {
                         S::Fremder(_) | S::Nachbar => ("dog", 0.4),
                         S::Herold => ("rider", 0.5),
-                        S::Fund => ("coins", 0.45),
+                        S::Fund => ("taler", 0.45),
                         S::Hochzeit | S::Wette | S::Lagerfeuer => ("hurray", 0.4),
-                        _ => ("bellSmall", 0.5),
+                        _ => ("tafelAuf", 0.4),
                     };
                     t.ton.klick(was, laut);
                 }
-                Was::Szene(..) => t.ton.klick("bellSmall", 0.22),
-                Was::Bitte(_) => t.ton.klick("knock", 0.5),
-                Was::Zuzug(..) => t.ton.klick("wheel", 0.5),
+                Was::Szene(..) => t.ton.klick("seite", 0.27),
+                Was::Bitte(_) => t.ton.klick("knock", 0.32),
+                Was::Zuzug(..) => t.ton.bei("wheel", p, 0.33),
                 Was::Fertig(a) => {
-                    t.ton.bei("hurray", p, 0.35);
+                    t.ton.bei("hammer", p, 0.36);
                     // What he said about the site is over with it.
                     let vorn = format!("{}: ", a.name());
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
@@ -2355,7 +2380,7 @@ impl Spiel {
                     if ernte && self.welt.geschichte.gemacht[Ware::Korn as usize] > 0 {
                         continue;
                     }
-                    t.ton.klick("cheer", 0.7);
+                    t.ton.klick("cheer", 0.5);
                     if let Some(s) = texte::moment(&m.was).filter(|_| self.vogt) {
                         t.tafel.vogt_sagt = Some((s.into(), 14.));
                     }
@@ -2368,7 +2393,7 @@ impl Spiel {
                 Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
                 Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
                 Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
-                Was::Reichstag => t.ton.klick("cheer", 0.7),
+                Was::Reichstag => t.ton.klick("cheer", 0.5),
                 Was::Raeuber(_) => {
                     t.ton.klick("horn", 0.8);
                     t.ton.sturmglocke();
@@ -2376,19 +2401,19 @@ impl Spiel {
                 Was::Fehde(_, k) => {
                     use regeln::fehde::Kunde as K;
                     match k {
-                        K::Brief => t.ton.bei("hammer", p, 0.8),
+                        K::Brief => t.ton.bei("seal", p, 0.45),
                         K::Lager(_) | K::Sturm => t.ton.klick("horn", 0.8),
                         K::Helfer => t.ton.klick("rider", 0.4),
-                        K::Sieg | K::Friede => t.ton.klick("cheer", 0.7),
+                        K::Sieg | K::Friede => t.ton.klick("cheer", 0.5),
                         K::Besiegt => t.ton.klick("bell", 0.5),
                         K::Loesegeld(_) | K::Suehne(_) => t.ton.bei("coins", p, 0.7),
                         K::Hungrig => {}
                     }
                 }
                 Was::Jahr(_) => self.neues_jahr = true,
-                Was::Haendler(_) => t.ton.klick("rider", 0.5),
-                Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
-                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("coins", p, 0.6),
+                Was::Haendler(_) => t.ton.bei("rider", p, 0.38),
+                Was::Auftrag(_, 1) => t.ton.klick("seal", 0.35),
+                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("taler", p, 0.33),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),
@@ -2613,7 +2638,7 @@ impl Spiel {
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
         if self.modus == Modus::Zug && self.entwurf.entrollt() {
-            self.klick("entrollen");
+            t.ton.klick("entrollen", 0.5);
             self.ring_ins_bild(&mut t.kamera);
         }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
@@ -2664,6 +2689,9 @@ impl Spiel {
             // A tap on a trackpad arrives together with the way there: the spot is the one under the mouse now, not the one of the last picture.
             if let Some(t) = &self.teile {
                 self.unter = t.kamera.boden(&self.welt, self.maus);
+            }
+            if b.is_pressed() && b.get_button_index() == MouseButton::LEFT {
+                self.blatt_geschlossen = self.blatt.is_some();
             }
             // Beside an open sheet the click closes it and counts, only the title stays in front.
             let vorn = self.blatt.is_some_and(|b| matches!(b, Blatt::Titel | Blatt::Ende) || b.vorn());
@@ -2815,7 +2843,7 @@ impl Spiel {
         // With robbers in the street nobody walks off to a camp in the hills because of one click.
         if wer.is_empty() && self.welt.alarm() && matches!(rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && x.lager.is_some())) {
             self.rufe("Erst die Räuber im Dorf!");
-            self.klick("clunk");
+            self.klick("fehler");
             return true;
         }
         if wer.is_empty() {
@@ -2823,7 +2851,7 @@ impl Spiel {
         }
         if wer.is_empty() {
             self.rufe("Es ist keiner da, der einen Spieß hat.");
-            self.klick("clunk");
+            self.klick("fehler");
             return true;
         }
         let bande = |f: fn(&regeln::kampf::Bande) -> bool| matches!(rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && f(x)));
@@ -2840,7 +2868,7 @@ impl Spiel {
             self.ziel = Some((ort, self.uhr));
             self.modus = Modus::Schau;
         }
-        self.klick(if gut { "command" } else { "clunk" });
+        self.klick(if gut { "command" } else { "fehler" });
         true
     }
     fn faehnchen_unter_maus(&self) -> Option<Vec<u32>> {
@@ -2869,7 +2897,7 @@ impl Spiel {
                 true
             }
             Err(n) => {
-                self.klick("clunk");
+                self.klick("fehler");
                 self.rufe(texte::nein(n));
                 false
             }
@@ -2881,15 +2909,15 @@ impl Spiel {
         self.schicke(ids, o);
     }
     /// The nearest free pair of hands comes to this place.
-    fn einstellen(&mut self, id: u32) -> &'static str {
-        let Some(ort) = self.welt.bau(id).map(|b| b.ort) else { return "clunk" };
+    fn einstellen(&mut self, id: u32) {
+        let Some(ort) = self.welt.bau(id).map(|b| b.ort) else { return self.klick("fehler") };
         let frei = self.welt.dorf().filter(|m| m.arbeit.is_none() && m.tauglich() && !m.krank);
         let Some(m) = frei.min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort))).map(|m| m.id) else {
             self.rufe("Alle Hände sind vergeben. Nimm jemanden von woanders.");
             self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Leute)));
-            return "clunk";
+            return;
         };
-        if self.setze_um(m, id) { "knock" } else { "clunk" }
+        self.setze_um(m, id);
     }
     /// With somebody chosen and the mouse on a house: who, where to, and whether one there would have to go.
     fn umsetzbar(&self) -> Option<(u32, u32, bool)> {
@@ -2903,7 +2931,7 @@ impl Spiel {
         let (steht, ort) = (b.fertig(), b.ort);
         if b.stellen() == 0 {
             self.rufe("Hier gibt es nichts zu tun");
-            self.klick("clunk");
+            self.klick("fehler");
             return false;
         }
         let da: Vec<u32> = self.welt.dorf().filter(|m| m.arbeit == Some(id) && m.id != mensch).map(|m| m.id).collect();
@@ -2920,7 +2948,7 @@ impl Spiel {
             Ok(()) if !steht => self.rufe("Fängt an, sobald es steht"),
             Ok(()) => self.ziel = Some((ort, self.uhr)),
         }
-        self.klick(if gut.is_ok() { "knock" } else { "clunk" });
+        self.klick(if gut.is_ok() { "knopf" } else { "fehler" });
         gut.is_ok()
     }
     /// Whoever turns to something else has no tool in the hand any more.
@@ -2957,7 +2985,7 @@ impl Spiel {
                 _ => self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![self.welt.freihand(&gemalt)], false)),
             }
             self.zeig_strecke(gemalt[gemalt.len() - 1]);
-            return self.klick("tap");
+            return self.klick("knopf");
         }
         match self.modus {
             Modus::Reihe(Art::Weg) => {
@@ -2968,7 +2996,7 @@ impl Spiel {
                 } else {
                     self.linie = vec![o];
                 }
-                self.klick("tap");
+                self.klick("knopf");
             }
             Modus::Bau(art) => {
                 let Some(p) = gedrueckt else { return };
@@ -2982,13 +3010,13 @@ impl Spiel {
                     if !gut && !gedreht && matches!(wen, Wahl::Mensch(_) | Wahl::Bau(_)) {
                         self.weglegen();
                         self.wahl = wen;
-                        return self.klick(if matches!(wen, Wahl::Mensch(_)) { "babble" } else { "knock" });
+                        return self.klick("knopf");
                     }
                     // Why not stands beside the mouse already.
                     texte::vergeblich();
-                    return self.klick("clunk");
+                    return self.klick("fehler");
                 }
-                self.klick("logs");
+                self.klick("bauplatz");
                 // Of fields and houses one wants several: they stay in the hand until the right button.
                 if !matches!(art, Art::Acker | Art::Wohnhaus) {
                     self.modus = Modus::Schau;
@@ -3003,7 +3031,7 @@ impl Spiel {
                     self.linie.push(o);
                     let p = self.linie[n - 1..].to_vec();
                     let gut = self.welt.befehl(Befehl::Reihe { art, punkte: p });
-                    self.klick(if matches!(gut, Ok(()) | Err(regeln::bauen::Nein::Luecke)) { "stone" } else { "clunk" });
+                    self.klick(if matches!(gut, Ok(()) | Err(regeln::bauen::Nein::Luecke)) { "stone" } else { "fehler" });
                     // Nothing at all: the reason hangs at the mouse. A gap is worth a word of its own.
                     if gut == Err(regeln::bauen::Nein::Luecke) {
                         self.rufe(texte::nein(regeln::bauen::Nein::Luecke));
@@ -3017,17 +3045,17 @@ impl Spiel {
             Modus::Revier(id) => {
                 if let Some(o) = ort {
                     let gut = self.welt.befehl(Befehl::Revier(id, o)).is_ok();
-                    self.klick(if gut { "tap" } else { "clunk" });
+                    self.klick(if gut { "knopf" } else { "fehler" });
                     if gut {
                         self.modus = Modus::Schau;
                     }
                 }
             }
-            Modus::Zug if self.entwurf.lass_los() => self.klick("stone"),
+            Modus::Zug if self.entwurf.lass_los() => self.klick("knopf"),
             _ if zieht => {}
             Modus::Zug => {
                 let Some(o) = ort else { return };
-                let laut = if self.entwurf.klick(&self.welt, o) { "stone" } else { "clunk" };
+                let laut = if self.entwurf.klick(&self.welt, o) { "knopf" } else { "fehler" };
                 self.klick(laut);
             }
             Modus::Posten(id) => {
@@ -3055,14 +3083,15 @@ impl Spiel {
                     let laut = self.lege_strasse(None);
                     return self.klick(laut);
                 }
+                let auswahl = if self.blatt_geschlossen { "" } else { "knopf" };
                 if let (Modus::Schau, Wahl::Platz(o)) = (modus, wahl) {
                     if self.welt.erlaubt(Art::Weg) && self.pfad_bei(o, 1.7) {
                         self.zeig_strecke(o);
-                        return self.klick("tap");
+                        return self.klick(auswahl);
                     }
                     if self.strecke.take().is_some() {
                         self.wahl = Wahl::Nichts;
-                        return self.klick("tap");
+                        return self.klick(auswahl);
                     }
                 }
                 match (modus, wahl) {
@@ -3078,14 +3107,14 @@ impl Spiel {
                     // A road: which stretch, and what comes back, stands on its own card.
                     (Modus::Abriss, Wahl::Platz(o)) if self.pfad_bei(o, 1.7) && self.strecke.as_ref().is_some_and(|s| s.angebot.fest > 0) => {
                         self.zeig_strecke(o);
-                        self.klick("tap");
+                        self.klick("knopf");
                     }
                     (Modus::Abriss, w) => {
                         self.strecke = None;
                         self.rufe(if matches!(w, Wahl::Mensch(_)) { "Leute reißen wir nicht ab" } else { "Da steht nichts. Also fertig" });
-                        self.klick("clunk");
+                        self.klick("fehler");
                     }
-                    (Modus::Versetzen(_), _) => self.klick("clunk"),
+                    (Modus::Versetzen(_), _) => self.klick("fehler"),
                     (_, w) => {
                         self.zuhoeren(w);
                         self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
@@ -3093,11 +3122,7 @@ impl Spiel {
                         } else {
                             w
                         };
-                        self.klick(match w {
-                            Wahl::Mensch(_) => "babble",
-                            Wahl::Bau(_) => "knock",
-                            _ => "tap",
-                        });
+                        self.klick(auswahl);
                     }
                 }
             }
@@ -3174,23 +3199,23 @@ impl Spiel {
     }
     /// The glowing stretch is staked out. Returns the sound.
     fn lege_strasse(&mut self, decke: Option<regeln::Decke>) -> &'static str {
-        let Some(s) = self.strecke.take() else { return "clunk" };
+        let Some(s) = self.strecke.take() else { return "fehler" };
         self.wahl = Wahl::Nichts;
         let decke = decke.or(s.angebot.erste().map(|p| p.decke)).unwrap_or_default();
         match self.welt.befehl(Befehl::Strasse { zuege: s.zuege, decke }) {
-            Ok(()) | Err(regeln::bauen::Nein::Luecke) => "logs",
+            Ok(()) | Err(regeln::bauen::Nein::Luecke) => "stone",
             Err(n) => {
                 self.rufe(texte::nein(n));
-                "clunk"
+                "fehler"
             }
         }
     }
     /// The drawn line becomes a row of sites.
     /// Staking out a whole ring takes the rules several pictures: they do it on a copy, and time stands still meanwhile.
-    fn ziehe_mauer(&mut self) -> &'static str {
+    fn ziehe_mauer(&mut self) {
         let e = &self.entwurf;
         if e.punkte.len() < 2 {
-            return "clunk";
+            return self.klick("fehler");
         }
         let befehl = Befehl::Zug { punkte: e.punkte.clone(), zu: e.zu };
         let mut welt = self.welt.clone();
@@ -3200,7 +3225,6 @@ impl Spiel {
             let wie = welt.befehl(befehl);
             hin.send((welt, wie))
         });
-        "logs"
     }
     /// Takes over what the rules have worked out beside the game.
     fn vermessen(&mut self, warten: bool) {
@@ -3213,9 +3237,10 @@ impl Spiel {
                 self.rufe(texte::nein(n));
             }
             if n != regeln::bauen::Nein::Luecke {
-                return self.klick("clunk");
+                return self.klick("fehler");
             }
         }
+        self.klick("stone");
         let alt = std::mem::replace(&mut self.welt, welt);
         std::thread::spawn(move || drop(alt));
         (self.modus, self.entwurf) = (Modus::Schau, Default::default());
@@ -3240,7 +3265,7 @@ impl Spiel {
     fn mauer_weg(&mut self) -> &'static str {
         let id = match self.wahl {
             Wahl::Bau(id) => id,
-            _ => return "clunk",
+            _ => return "fehler",
         };
         if self.doppelt(id) {
             return "";
@@ -3250,7 +3275,7 @@ impl Spiel {
         if !baut && !gefragt {
             self.frage = Some((id, self.uhr));
             self.fragt("Die ganze Mauer? Mitsamt den Türmen? Klickt noch mal. Ich schau so lang weg.".into());
-            return "stone";
+            return "tafelAuf";
         }
         let _ = self.welt.befehl(Befehl::MauerWeg);
         self.wahl = Wahl::Nichts;
@@ -3268,24 +3293,24 @@ impl Spiel {
         }
         if !self.welt.reissbar(id) {
             self.rufe(if self.welt.bau(id).is_some_and(|b| b.art == Art::Burg) { "Die Burg? Da wohnst du" } else { "Die bleibt. Da schaut einer von oben zu" });
-            return "clunk";
+            return "fehler";
         }
         let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
         let steht = self.welt.bau(id).is_some_and(|b| !b.abriss) && !self.welt.wird_abgerissen(id);
         if steht && !gefragt && self.welt.will_frage(id) {
             self.frage = Some((id, self.uhr));
             self.fragt(texte::abriss_frage(&self.welt, id));
-            return "stone";
+            return "tafelAuf";
         }
         let gut = self.welt.befehl(Befehl::Abriss(id));
         if let Err(n) = gut {
             self.rufe(texte::nein(n));
-            return "clunk";
+            return "fehler";
         }
         if self.welt.bau(id).is_some_and(|b| b.fertig()) {
             self.sagt(texte::abriss(&self.welt, id, !steht), 9.);
         }
-        if steht { "groan" } else { "hurray" }
+        if steht { "groan" } else { "knopf" }
     }
     /// Something large asks once when a ware is missing or when it takes more than half of what lies there.
     fn fragt_nach(&mut self, b: &Befehl) -> bool {
