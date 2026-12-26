@@ -162,11 +162,23 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
     w.brett(0.972, HOLZ, kopf, kopf - Y * 4.366, 0.051);
     for i in 0..6 {
         let m = V(-1.35 + 1.316 * (i % 3) as f32, 0.36 + 0.706 * (i / 3) as f32, -3.55);
-        w.block(0.726, Bruchstein, STEIN, m, V(1.292, 0.685, 1.162));
-        if w.nah {
-            for j in [-1., 1.] {
-                w.block(0.743, Bruchstein, STEIN * 1.145, m + X * (0.317 * j) + Y * 0.349, V(0.581, 0.035, 0.98));
-            }
+        werkstein(w, 0.726, m, V(1.27, 0.68, 1.12), i);
+    }
+    if w.nah {
+        // Split off the face and waiting: a row of holes for the wedges shows where they go apart next.
+        rohblock(w, V(3.62, 0., 0.5), V(0.82, 0.62, 0.62), 0.12);
+        rohblock(w, V(3.72, 0., 1.27), V(0.6, 0.48, 0.55), -0.35);
+        // The one in work lies on two timbers, dressed as far as they got.
+        let m = V(0.1, 0., 3.3);
+        for x in [-0.32, 0.32] {
+            w.block(0.735, Balken, EICHE, m + V(x, 0.07, 0.), V(0.13, 0.14, 0.78));
+        }
+        werkstein(w, 0.74, m + V(-0.2, 0.4, 0.), V(0.56, 0.52, 0.56), 1);
+        rohblock(w, m + V(0.27, 0.14, 0.), V(0.44, 0.56, 0.6), 0.04);
+        for _ in 0..34 {
+            let (a, r) = (kreis(w.los.zw(0., TAU)), w.los.zw(0.3, 1.));
+            let g = w.los.zw(0.018, 0.05);
+            bruchstueck(w, 0.75, m + V(a.0 * r * 0.95, 0.013, a.2 * r * 0.75), g, V(1.25, 1.15, 1.), true);
         }
     }
     // The face itself, in two beds, where the two of them stand and strike.
@@ -193,10 +205,83 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
         for j in 0..30 {
             let p = V(w.los.zw(-3.3, -2.75), 0., w.los.zw(-0.4, 3.6));
             let r = if j % 4 == 0 { w.los.zw(0.12, 0.2) } else { w.los.zw(0.04, 0.1) };
-            w.kranz(0.164, Bruchstein, STEIN, p, &[(r, 0.), (r * 0.687, r * 0.812), (0., r)], 6);
+            bruchstueck(w, 0.164, p, r, V(1.05, 1., 0.94), true);
         }
     }
     w.block(1., Eisen, METALL, kopf - Y * 4.379, V(0.119, 0.282, 0.127));
+}
+/// A dressed block: straight, its edges broken a little, and no two of quite the same tone.
+fn werkstein(w: &mut Werk, f: f32, m: V, d: V, nr: usize) {
+    let c = V(1.3, 1.1, 0.86) * [1., 0.86, 1.08, 0.93, 1.03, 0.82][nr % 6];
+    if !w.nah {
+        w.block(f, Erde, c, m, d);
+        return;
+    }
+    let k = 0.03;
+    let halb = [d.0 * 0.5, d.1 * 0.5, d.2 * 0.5];
+    let achse = [X, Y, Z];
+    let ecke = |s: [f32; 3], vorn: usize| (0..3).fold(m, |p, i| p + achse[i] * (s[i] * (halb[i] - if i == vorn { 0. } else { k })));
+    for i in 0..3 {
+        let (j, l) = ((i + 1) % 3, (i + 2) % 3);
+        for s in [-1., 1.] {
+            let p = |a: f32, b: f32| {
+                let mut q = [0.; 3];
+                (q[i], q[j], q[l]) = (s, a * s, b);
+                ecke(q, i)
+            };
+            w.flaeche(f, Erde, c, &[p(-1., -1.), p(1., -1.), p(1., 1.), p(-1., 1.)]);
+            // Worn towards the lower edge, and paler where the chisel went last.
+            w.toene(Erde, &[c * 0.84, c * 0.93, c * 1.06, c * 0.98]);
+            // The broken edge to the next side.
+            for r in [-1., 1.] {
+                let e = |b: f32, vorn: usize| {
+                    let mut q = [0.; 3];
+                    (q[i], q[j], q[l]) = (s, r, b);
+                    ecke(q, vorn)
+                };
+                let mut v = [e(-1., i), e(-1., j), e(1., j), e(1., i)];
+                if s * r < 0. {
+                    v.reverse();
+                }
+                w.flaeche(f, Erde, c * 1.12, &v);
+            }
+        }
+    }
+    for x in [-1., 1.] {
+        for y in [-1., 1.] {
+            for z in [-1., 1.] {
+                let mut v = [ecke([x, y, z], 0), ecke([x, y, z], 1), ecke([x, y, z], 2)];
+                if x * y * z < 0. {
+                    v.reverse();
+                }
+                w.flaeche(f, Erde, c * 1.12, &v);
+            }
+        }
+    }
+}
+/// A block as it came from the face, standing on the ground at `m`.
+fn rohblock(w: &mut Werk, m: V, d: V, dreh: f32) {
+    w.lokal(m, kreis(PI * 0.5 + dreh), |w| {
+        let e: [V; 8] = std::array::from_fn(|i| {
+            let s = |k: usize| if i >> k & 1 == 1 { 1. } else { -1. };
+            let j = 0.09;
+            V(s(0) * d.0 * (0.5 + w.los.zw(-j, j)), if i & 2 == 0 { -0.04 } else { d.1 * (1. + w.los.zw(-j, j)) }, s(2) * d.2 * (0.5 + w.los.zw(-j, j)))
+        });
+        for q in [[4, 5, 7, 6], [1, 0, 2, 3], [5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2]] {
+            let mitte = q.iter().fold(X * 0., |s, &i| s + e[i]) * 0.25;
+            let quer = (e[q[1]] - e[q[0]]).kreuz(e[q[3]] - e[q[0]]).eins();
+            let mitte = mitte + quer * w.los.zw(-0.03, 0.04);
+            for i in 0..4 {
+                let c = V(1.18, 1.1, 0.98) * w.los.zw(0.88, 1.08);
+                w.flaeche(0.73, Erde, c, &[e[q[i]], e[q[(i + 1) % 4]], mitte]);
+                w.bild(Erde, &[[LEBEND, 0.]; 3]);
+            }
+        }
+        for i in 0..5 {
+            let x = d.0 * (-0.36 + 0.18 * i as f32);
+            w.block(0.731, Eisen, METALL * 0.12, V(x, d.1 * 0.93, d.2 * 0.06), V(0.045, d.1 * 0.2, 0.022));
+        }
+    });
 }
 /// As far as rock may bulge towards the wall round the quarry.
 const HINTEN: f32 = -4.38;
