@@ -647,7 +647,8 @@ impl Figur {
             return None;
         }
         let (tempo, buendel) = (g.tempo, self.tracht.buendel > 0);
-        Some(Mensch { drin: None, haltung: Haltung::Gehen, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
+        let haltung = if tempo > 1.9 && m.haltung == Haltung::Rennen { Haltung::Rennen } else { Haltung::Gehen };
+        Some(Mensch { drin: None, haltung, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
     }
 }
 impl Leute {
@@ -1759,6 +1760,11 @@ impl Leute {
                 b.geht = geht;
                 b.ficht = ficht;
                 b.dt = dt * tempo;
+                if f.gang.is_some() {
+                    b.auf(|o| crate::tuer::stufe(welt, haeuser, o).unwrap_or_else(|| welt.boden_hoehe(o)), p);
+                } else {
+                    b.auf(|o| welt.boden_hoehe(o), p);
+                }
             }
             if let Some(k) = laedt {
                 f.ding.hide();

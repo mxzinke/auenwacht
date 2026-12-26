@@ -235,6 +235,9 @@ impl Gliedmass {
         let wo = format!("{} [{:.1} {:.1}] {:.2}h {}", l.name, o.x, o.z, uhr, l.tut);
         // Feet.
         s.tritt.resize_with(p.fuesse.len(), || None);
+        if ["_flattern", "_fliegen", "_auffliegen"].iter().any(|x| s.clip.ends_with(x)) {
+            s.tritt.fill_with(|| None);
+        }
         for (k, &i) in p.fuesse.iter().enumerate() {
             let zeh = posen[i].origin;
             let hoch = zeh.y - o.y;
@@ -358,11 +361,13 @@ impl Gliedmass {
                 if alle.is_empty() {
                     continue;
                 }
-                let ueber = alle.iter().filter(|w| **w > mass).count();
+                // What is always quick is no jump when it is quick.
+                let grenze = |v: &mut Vec<f32>| mass.max(if mass < 5. { 0. } else { (2.5 * teil(v, 50)).min(2. * mass) });
+                let ueber: usize = z.iter_mut().map(|z| { let g = grenze(&mut z.1.werte); z.1.werte.iter().filter(|w| **w > g).count() }).sum();
                 aus.push(format!("{titel} {wer}: {} Mal, Mitte {:.1}, 95 von 100 unter {:.1}, 99 unter {:.1}, höchstens {:.1}; über {mass}: {ueber} ({:.2} %)", alle.len(), teil(&mut alle, 50), teil(&mut alle, 95), teil(&mut alle, 99), alle[alle.len() - 1], ueber as f32 * 100. / alle.len() as f32));
-                z.sort_by_key(|x| std::cmp::Reverse(x.1.werte.iter().filter(|w| **w > mass).count()));
-                for (name, z) in z {
-                    let n = z.werte.iter().filter(|w| **w > mass).count();
+                let mut z: Vec<_> = z.into_iter().map(|(n, z)| { let g = grenze(&mut z.werte); (z.werte.iter().filter(|w| **w > g).count(), n, z) }).collect();
+                z.sort_by_key(|x| std::cmp::Reverse(x.0));
+                for (n, name, z) in z {
                     if n > 0 {
                         aus.push(format!("  {n:4} von {:5} {name}: Mitte {:.1}, 95: {:.1} | {:.1} {}", z.werte.len(), teil(&mut z.werte, 50), teil(&mut z.werte, 95), z.schlimm[0].0, z.schlimm[0].1));
                     }

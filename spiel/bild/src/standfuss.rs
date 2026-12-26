@@ -115,6 +115,14 @@ impl Standfuss {
         self.zehen = vec![Vector3::ZERO; self.glieder.len()];
         self.hang = vec![0.; self.glieder.len()];
     }
+    /// On a slope and at the kerb every foot has a height of its own. Not for those who stand on something else.
+    pub fn auf(&mut self, boden: impl Fn([f32; 2]) -> f32, o: Vector3) {
+        let hier = boden([o.x, o.z]);
+        let frei = self.an && (hier - o.y).abs() < 0.04;
+        for (h, z) in self.hang.iter_mut().zip(&self.zehen) {
+            *h = if frei && (z.x - o.x).hypot(z.z - o.z) < 1.5 { boden([z.x, z.z]) - hier } else { 0. };
+        }
+    }
     pub fn da(&self) -> bool {
         !self.glieder.is_empty()
     }

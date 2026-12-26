@@ -384,7 +384,7 @@ impl Tier {
 }
 impl Tier {
     /// Feet stay where they are set down, as far as an eye can follow them.
-    fn tritt(&mut self, feld: &Blickfeld, dt: f32) {
+    fn tritt(&mut self, welt: &Welt, feld: &Blickfeld, dt: f32) {
         let nah = self.zeigt && (feld.alle || self.knoten.get_position().distance_squared_to(feld.auge) < 24. * 24.);
         if self.fuesse.is_active() != nah {
             self.fuesse.set_active(nah);
@@ -395,6 +395,8 @@ impl Tier {
             b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
             b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && self.v > 0.35 * self.sorte.tempo().0;
             b.dt = dt;
+            let o = self.knoten.get_position();
+            b.auf(|p| welt.boden_hoehe(p), o);
         }
     }
 }
@@ -827,7 +829,7 @@ impl Tiere {
                 tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
             };
             t.bewege(takt * dt, zeigt);
-            t.tritt(feld, zeit);
+            t.tritt(welt, feld, zeit);
         }
         self.herde = herde;
         self.gespanne(welt, feld, tempo, dt);
@@ -982,9 +984,23 @@ impl Tiere {
             } else {
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-                let flink = if t.eilig { 9. } else { 3.2 };
+                // The light ones turn on the spot, the heavy ones take their time. The last bit goes slower.
+                let flink = match t.sorte {
+                    _ if t.eilig => 7.5,
+                    Sorte::Huhn | Sorte::Katze | Sorte::Hund => 4.,
+                    _ => 2.4,
+                } * (dreh.abs() / 0.3 + 0.12).min(1.);
                 t.blick += dreh.clamp(-flink * dt, flink * dt);
-                    let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
+                let v = if t.sorte == Sorte::Kraehe {
+                    v * (1. - dreh.abs() * 0.45).max(0.1)
+                } else {
+                    let zieht = if t.eilig { 7. } else { 1.6 } * (0.4 + geh);
+                    let bremst = if t.hunger.weg.is_empty() { (2. * zieht * l).sqrt().max(0.25 * geh) } else { v };
+                    let soll = if dreh.abs() > 1.15 { 0. } else { v * (1. - dreh.abs() * 0.6).max(0.1) }.min(bremst);
+                    t.v += (soll - t.v).clamp(-2. * zieht * dt, zieht * dt);
+                    t.v
+                };
+                let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
                 let gast = matches!(t.sorte, Sorte::Schaf | Sorte::Kraehe | Sorte::Ochse);
                 if gast || tritt(welt, t, n) {
                     t.ort = n;
@@ -1318,7 +1334,7 @@ impl Tiere {
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), p));
             }
             t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt);
-            t.tritt(feld, dt * tempo);
+            t.tritt(welt, feld, dt * tempo);
             self.zug.insert(m.id, t);
         }
     }
@@ -1379,7 +1395,7 @@ impl Tiere {
         t.bewege(if schritt > 0. { weg / (schritt * t.groesse) } else { zeit / t.groesse.sqrt() }, zeigt);
         t.zeigt = zeigt;
         t.v = weg / zeit.max(0.001);
-        t.tritt(feld, zeit);
+        t.tritt(welt, feld, zeit);
         self.gaeste.insert(id, t);
     }
     /// The head of a guest, and where he looks.
