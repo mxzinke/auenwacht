@@ -358,6 +358,24 @@ impl Spiel {
             }
             return true;
         }
+        // starr 1: nothing moves any more, not even water and smoke. Two pictures of it can be compared point by point.
+        if l[0] == "starr" {
+            Engine::singleton().set_time_scale(1. - z(1).min(1.) as f64);
+            return true;
+        }
+        // durchgang [0|1 0|1]: with our own Godot, settle the edges within the pass, and draw everything in one. Without numbers it only tells.
+        if l[0] == "durchgang" {
+            if l.len() > 2 {
+                landschaft::vorab::durchgaenge(z(1) > 0., z(2) > 0.);
+            }
+            let (nass, stuecke) = landschaft::vorab::nass();
+            godot_print!(
+                "SPUR eigenes Godot: {}, Wasser im Blick: {} ({stuecke} Kästen im Tal)",
+                if landschaft::vorab::eigenes() { "ja" } else { "nein" },
+                if nass { "ja" } else { "nein" }
+            );
+            return true;
+        }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
             landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return true;

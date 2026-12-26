@@ -60,8 +60,8 @@ const RUNDE: f32 = 40.;
 const MINUTE: f32 = 60.;
 const VERGLEICH: usize = 3;
 /// What is taken away for a moment to see what it costs, and what brings it back. One word a picture, as in a trace.
-/// The last three are how Godot would do it by itself: they tell what our own ways save on this chip.
-const TEILE: [(&str, &[&str], &[&str]); 22] = [
+/// Those called „Godots Weg“ are how Godot would do it by itself: they tell what our own ways save on this chip.
+const TEILE: [(&str, &[&str], &[&str]); 24] = [
     ("Kontaktschatten", &["wert x_ssao 0"], &["wert x_ssao 1"]),
     ("Kantenlicht", &["wert x_kanten 0"], &["wert x_kanten 1"]),
     ("Glühen", &["wert x_glow 0"], &["wert x_glow 1"]),
@@ -84,7 +84,13 @@ const TEILE: [(&str, &[&str], &[&str]); 22] = [
     ("Godots Weg: Tiefe zweimal", &["msaa 2 1"], &["msaa 2"]),
     ("Godots Weg: Glühen groß", &["wert x_gross 1", "msaa 1", "msaa 2"], &["wert x_gross 0", "msaa 1", "msaa 2"]),
     ("Godots Weg: Dunst im eigenen Durchgang", &["wert x_kuppel 1"], &["wert x_kuppel 0"]),
+    ("Eigenes Godot: Festes und Laub getrennt", &["durchgang 1 0"], &["durchgang 1 1"]),
+    ("Eigenes Godot: wie von der Stange", &["durchgang 0 0"], &["durchgang 1 1"]),
 ];
+/// The last two ask for our own Godot, see spiel/eigenes-godot.
+fn teile() -> &'static [(&'static str, &'static [&'static str], &'static [&'static str])] {
+    &TEILE[..TEILE.len() - if landschaft::vorab::eigenes() { 0 } else { 2 }]
+}
 /// Seconds: every part once in passing, so that its shaders are there, then to come to rest and to count.
 const PROBE: f32 = 0.5;
 const RUHE: f32 = 0.6;
@@ -104,10 +110,13 @@ pub fn zeige_datei() {
     let wo = ProjectSettings::singleton().globalize_path(DATEI);
     let _ = Os::singleton().shell_show_in_file_manager(&wo);
 }
-const TEILDAUER: f32 = 2. * TEILE.len() as f32 * PROBE + (2 * TEILE.len() + 1) as f32 * (RUHE + ZAEHLT);
+fn teildauer() -> f32 {
+    let n = 2 * teile().len();
+    n as f32 * PROBE + (n + 1) as f32 * (RUHE + ZAEHLT)
+}
 /// How long the whole of it takes at least, for the button.
 pub fn dauert(lang: bool) -> String {
-    let s: f32 = if lang { LANG[0].dauer } else { KURZ.iter().map(|e| e.dauer).sum::<f32>() + TEILDAUER };
+    let s: f32 = if lang { LANG[0].dauer } else { KURZ.iter().map(|e| e.dauer).sum::<f32>() + teildauer() };
     format!("{:.0} Minuten", (s / 60.).ceil())
 }
 /// Brings back whatever may still be gone, and the pace of the screen with it.
@@ -115,7 +124,7 @@ pub fn zurueck() -> impl Iterator<Item = &'static str> {
     profil::mitschreiben(false);
     landschaft::vorab::stoppe(false);
     DisplayServer::singleton().window_set_vsync_mode(display_server::VSyncMode::ENABLED);
-    TEILE.iter().flat_map(|t| t.2).copied()
+    teile().iter().flat_map(|t| t.2).copied()
 }
 /// Megabytes this game holds, as the task manager of the system counts them.
 #[cfg(target_os = "macos")]
@@ -288,10 +297,10 @@ impl Messung {
     /// Seconds until it is through, on a machine that keeps up.
     pub fn rest(&self) -> f32 {
         if self.nr < self.weg.len() {
-            let teile = if self.lang { 0. } else { TEILDAUER };
+            let teile = if self.lang { 0. } else { teildauer() };
             return self.weg[self.nr..].iter().map(|e| e.dauer).sum::<f32>() - self.um + teile;
         }
-        let (n, s) = (2 * TEILE.len(), self.schritt);
+        let (n, s) = (2 * teile().len(), self.schritt);
         (n.saturating_sub(s) as f32 * PROBE + (2 * n + 1 - s.max(n).min(2 * n + 1)) as f32 * (RUHE + ZAEHLT) - self.um).max(0.)
     }
     /// Where the eye is now.
@@ -479,7 +488,7 @@ impl Messung {
     /// The second half: the camera stands still, and one part after the other goes and comes back.
     fn teil(&mut self, ms: f32, gpu: f32, sicht: &Gd<Viewport>) -> Option<String> {
         self.um += ms / 1000.;
-        let n = TEILE.len();
+        let n = teile().len();
         // First everything in passing, then the single steps of the picture, then in turns with and without.
         let dauer = if self.schritt < 2 * n { PROBE } else { RUHE + ZAEHLT };
         if self.schritt >= 2 * n && self.um > RUHE {
@@ -500,7 +509,7 @@ impl Messung {
         let (s, warm) = (self.schritt, self.schritt <= 2 * n);
         let i = if warm { s - 1 } else { s - 2 * n - 1 };
         if i < 2 * n {
-            let t = &TEILE[i / 2];
+            let t = &teile()[i / 2];
             self.befehle.extend(if i % 2 == 0 { t.1 } else { t.2 }.iter().map(|b| b.to_string()));
             return None;
         }
@@ -516,7 +525,7 @@ impl Messung {
             let _ = write!(t, "\nKlick bis Bild {}", komma(stelle(&mut k, 0.99) + mitte[0], 0));
         }
         t += "\n\nOhne das wäre es anders um, ms:";
-        for (i, (name, ..)) in TEILE.iter().enumerate() {
+        for (i, (name, ..)) in teile().iter().enumerate() {
             // Against the mean of before and after: a chip gets warm.
             let um = mitte[2 * i + 1] - 0.5 * (mitte[2 * i] + mitte[2 * i + 2]);
             let _ = write!(t, "\n{name} {}{}", if um < 0. { "−" } else { "+" }, komma(um.abs(), 2));
