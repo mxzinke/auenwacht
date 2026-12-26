@@ -2,6 +2,7 @@
 //! ladder, and raise the tree together. Afterwards everything goes back the same way. What stands there is `stand`.
 use crate::bauen::{Art::*, Bau};
 use crate::fest::{Aufbau, Feier, Festding};
+use crate::festzeit::{Festzeit, festzeit};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Ort, TAG, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,10 @@ pub enum Festlast {
     Wiege,
     /// The colours of a lord on a pole.
     Banner,
+    /// A whole fir by its butt over the shoulder, the top drags behind.
+    Tanne,
+    /// Stars, apples, candles; or what is laid at the foot of the crown.
+    Korb,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.
@@ -58,14 +63,26 @@ impl Festding {
             Festding::Stamm | Festding::Laterne => &[Stange],
             Festding::Tisch => &[Fass],
             Festding::Fahne => &[Balken],
+            Festding::Grossfeuer => &[Holz, Holz, Holz, Holz],
+            Festding::Kranzpfahl => &[Stange, Kranz],
+            Festding::Krone => &[Stange, Garbe, Kranz],
+            Festding::Gaben => &[Garbe, Korb],
+            Festding::Tanne => &[Tanne, Korb, Korb],
+            Festding::Bude => &[Balken, Bretter, Bretter, Kranz],
         }
+    }
+    /// Put together lying down and raised by several.
+    pub fn baum(self) -> bool {
+        matches!(self, Festding::Maibaum | Festding::Tanne)
     }
     /// Seconds of work for one, without the carrying.
     fn muehe(self) -> f32 {
         match self {
             Festding::Buehne => 56.,
             Festding::Maibaum => 40.,
-            Festding::Kette => 24.,
+            Festding::Kette | Festding::Tanne => 24.,
+            Festding::Bude => 26.,
+            Festding::Krone | Festding::Grossfeuer => 14.,
             _ => 5.,
         }
     }
@@ -74,7 +91,8 @@ impl Festding {
         match self {
             Festding::Buehne => 4,
             Festding::Maibaum => 3,
-            Festding::Kette => 2,
+            Festding::Tanne => 3,
+            Festding::Kette | Festding::Bude | Festding::Grossfeuer => 2,
             _ => 1,
         }
     }
@@ -83,18 +101,16 @@ impl Festding {
         let n = n as f32;
         match self {
             Festding::Buehne => (n / 5.).min(0.8),
-            Festding::Maibaum => LIEGT * n / 4.,
+            Festding::Maibaum | Festding::Tanne => LIEGT * n / self.lasten().len() as f32,
             Festding::Kette => n.min(2.) / 3.,
-            _ => n,
+            _ => n / self.lasten().len() as f32,
         }
     }
     /// How many loads are part of it at this stage.
     pub fn verbaut(self, stand: f32) -> u8 {
         let n = match self {
-            Festding::Buehne => stand * 5.,
-            Festding::Maibaum => stand.min(LIEGT) / LIEGT * 4.,
-            Festding::Kette => stand * 3.,
-            _ => stand,
+            Festding::Maibaum | Festding::Tanne => stand.min(LIEGT) / LIEGT * self.lasten().len() as f32,
+            _ => stand * self.lasten().len() as f32,
         };
         (n - 4. * EPS).ceil().max(0.) as u8
     }
@@ -113,7 +129,9 @@ fn hebeplatz(a: &Aufbau, k: u8) -> Ort {
     let auf = FRAC_PI_2 - neigung(a.stand);
     let vorn = k < 2;
     let u = 1. - neigung(a.stand) / (FRAC_PI_2 - SCHRAEG);
-    let r = ((if vorn { 3.7 } else { 2.5 }) * auf.cos()).min(1.42 / auf.tan().max(0.01)).max(if vorn { 1.15 } else { 0.62 });
+    // From below the boughs of a fir nobody gets closer.
+    let nah = if a.was == Festding::Tanne { [1.75, 1.45] } else { [1.15, 0.62] };
+    let r = ((if vorn { 3.7 } else { 2.5 }) * auf.cos()).min(1.42 / auf.tan().max(0.01)).max(nah[!vorn as usize]);
     let quer = (if vorn { 0.27 } else { 0.27 + 0.33 * u }) * if k % 2 == 0 { 1. } else { -1. };
     let (s, c) = a.dreh.sin_cos();
     [a.ort[0] + r * s + quer * c, a.ort[1] + r * c - quer * s]
@@ -125,8 +143,20 @@ impl Aufbau {
     pub fn fertig(&self) -> bool {
         self.stand >= 1. - EPS
     }
+    /// Behind the counter of a booth.
+    pub fn innen(&self) -> Ort {
+        self.welt([0.1, -0.2])
+    }
+    /// Where one stands with a mug, and what one looks at.
+    pub(crate) fn theke(&self) -> Vec<(Ort, Ort)> {
+        match self.was {
+            Festding::Tisch => (0..6).map(|k| k as f32 * TAU / 6.).map(|w| (self.welt([1.35 * w.sin(), 1.35 * w.cos()]), self.ort)).collect(),
+            Festding::Bude => [0., -0.85, 0.85].into_iter().flat_map(|x| [([x, 1.72], x), ([x * 1.4 + 0.4, 2.6], x)]).map(|(p, x)| (self.welt(p), self.welt([x, 0.6]))).collect(),
+            _ => vec![],
+        }
+    }
     /// From its frame to the valley.
-    fn welt(&self, p: Ort) -> Ort {
+    pub(crate) fn welt(&self, p: Ort) -> Ort {
         let (s, c) = self.dreh.sin_cos();
         [self.ort[0] + p[0] * c + p[1] * s, self.ort[1] - p[0] * s + p[1] * c]
     }
@@ -171,19 +201,66 @@ impl Welt {
     pub(crate) fn vorlauf(&self) -> f64 {
         (VORLAUF[self.buehnenplatz().is_some() as usize] / 24. * TAG) as f64
     }
-    /// Stage, tree, chains and barrels on a market square.
-    pub(crate) fn marktbau(&self) -> Option<Vec<Aufbau>> {
+    /// Stage, chains and barrels on a market square, and whatever belongs to the season.
+    pub(crate) fn marktbau(&self, zeit: Festzeit) -> Option<Vec<Aufbau>> {
         let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
         let (o, w) = self.buehnenplatz()?;
         let baum = m.neben_buehne(self.land.strasse(), 0.56, 7.2);
-        let mut v = vec![Aufbau::neu(Festding::Buehne, o, w), Aufbau::neu(Festding::Maibaum, baum, self.baumlage(baum, o))];
+        let mitte = self.festmitte_ding(zeit, baum);
+        let mut v = vec![Aufbau::neu(Festding::Buehne, o, w), Aufbau::neu(mitte, baum, if mitte.baum() { self.baumlage(baum, o) } else { w })];
+        if let Some(was) = zeit.beiwerk() {
+            for (w2, r) in if was == Festding::Gaben { [(0.76, 7.2), (0.36, 7.4)] } else { [(-0.42, 6.3), (0.95, 7.)] } {
+                v.push(Aufbau::neu(was, m.neben_buehne(self.land.strasse(), w2, r), w));
+            }
+        }
         for (p, d) in [([0., 8.4], 0.), ([8.4, 0.], FRAC_PI_2), ([-8.4, 0.], FRAC_PI_2)] {
             v.push(Aufbau::neu(Festding::Kette, m.welt(p), m.dreh + d));
         }
         for (k, w, r) in [(10., -0.56, 7.4), (11., 2.6, 7.2)] {
-            v.push(Aufbau::neu(Festding::Tisch, m.neben_buehne(self.land.strasse(), w, r), 0.3 * k));
+            let o = m.neben_buehne(self.land.strasse(), w, r);
+            let zur_mitte = (m.ort[0] - o[0]).atan2(m.ort[1] - o[1]);
+            v.push(Aufbau::neu(zeit.tisch(), o, if zeit.tisch() == Festding::Tisch { 0.3 * k } else { zur_mitte }));
         }
         Some(v)
+    }
+    /// Without a fir in the wood there is a fire instead.
+    pub(crate) fn festmitte_ding(&self, zeit: Festzeit, o: Ort) -> Festding {
+        match zeit.mitte() {
+            Festding::Tanne if self.festtanne(o).is_none() => Festding::Feuer,
+            was => was,
+        }
+    }
+    /// The fir that is felled for the square: grown, not far, with room to fall and a way to it.
+    fn festtanne(&self, o: Ort) -> Option<usize> {
+        let mut v: Vec<(f32, usize)> = (self.land.baeume.iter().enumerate())
+            .filter(|(i, b)| b.form >= 3 && b.reif() && !self.belegt(*i as u32))
+            .map(|(i, b)| (abstand(b.ort, o), i))
+            .filter(|x| (14. ..110.).contains(&x.0))
+            .collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.into_iter().take(12).map(|x| x.1).find(|&i| self.faellbar(self.land.baeume[i].ort) && self.karte.suche(o, self.land.baeume[i].ort).is_some())
+    }
+    /// Out into the wood with an axe, and back with the whole tree over the shoulder.
+    fn hole_tanne(&self, m: &Mensch, p: &mut VecDeque<Tun>, o: Ort) -> bool {
+        let Some(i) = self.festtanne(o) else { return false };
+        let mut q = VecDeque::new();
+        if !self.faelle(m, i, 16., &mut q) {
+            return false;
+        }
+        // Only down with it: boughs and top are what it is wanted for.
+        let ab = q.iter().position(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_)))).map_or(0, |k| k + 1);
+        q.truncate(ab);
+        p.extend(q);
+        p.extend([tu(Haltung::Stehen, 2.6, Wirkung::Nichts), tu(Haltung::Heben, 2.2, Wirkung::Festtanne(i as u32))]);
+        true
+    }
+    /// The butt is on the shoulder. What is left is the stump.
+    pub(crate) fn festtanne_auf(&mut self, m: &mut Mensch, i: u32) -> bool {
+        let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.liegt()) else { return false };
+        b.arbeit = crate::land::laengst();
+        m.festlast = Some(Tanne);
+        self.gelaende_neu = true;
+        true
     }
     /// Which way there is room for a tree of seven metres on the ground, away from this spot.
     pub(crate) fn baumlage(&self, o: Ort, weg: Ort) -> f32 {
@@ -234,7 +311,7 @@ impl Welt {
     }
     /// Nobody takes a stage apart in the dark: whatever needs a ladder on the square waits for the morning.
     fn dran(&self, f: &Feier, a: &Aufbau) -> bool {
-        !f.raeumt || self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || a.was == Festding::Tisch
+        !f.raeumt || self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || matches!(a.was, Festding::Tisch | Festding::Bude)
     }
     /// Once a second, before and after a feast: enough hands, not more than needed.
     pub(crate) fn trupp_rufen(&mut self, f: &Feier) {
@@ -273,7 +350,7 @@ impl Welt {
     /// Things from saves of an earlier day, the stage once nobody is in the way of it, and the end of it all.
     pub(crate) fn festbau_sekunde(&mut self) {
         let buehne = self.buehne.is_some();
-        let neu = if self.feier.as_ref().is_some_and(|f| f.laeuft && f.dinge.is_empty()) { self.marktbau() } else { None };
+        let neu = if self.feier.as_ref().is_some_and(|f| f.laeuft && f.dinge.is_empty()) { self.marktbau(festzeit(self.tag())) } else { None };
         let Some(f) = &mut self.feier else { return };
         if let Some(neu) = neu {
             f.dinge = neu;
@@ -344,7 +421,7 @@ impl Welt {
             let weit = abstand(a.ort, m.ort) * 0.5 + 3. * k as f32;
             let baut = self.dabei(f.id, k, |w| matches!(w, Wirkung::Festbau(..)));
             let ebenerdig = if ab { a.stand > EPS && a.steigt(true).is_none() } else { a.stand < a.was.deckel(a.geholt) - EPS };
-            let baum = a.was == Festding::Maibaum && if ab { a.stand > LIEGT + EPS } else { a.geholt == n && a.stand >= LIEGT - EPS && !a.fertig() };
+            let baum = a.was.baum() && if ab { a.stand > LIEGT + EPS } else { a.geholt == n && a.stand >= LIEGT - EPS && !a.fertig() };
             if baum {
                 let heben = self.dabei(f.id, k, |w| matches!(w, Wirkung::Festheben(..)));
                 if heben < 4 {
@@ -355,7 +432,9 @@ impl Welt {
             }
             let geht = self.dabei(f.id, k, |w| matches!(w, Wirkung::Stellen(..) | Wirkung::Abbauen(..))) as u8;
             let trage = if ab { a.geholt.saturating_sub(a.was.verbaut(a.stand)) > geht } else { a.geholt + geht < n };
-            if trage {
+            // Stars and candles wait for the tree, or they would be taken for it.
+            let erst = !ab && a.was == Festding::Tanne && a.geholt == 0 && geht > 0;
+            if trage && !erst {
                 wahl.push((weit + if ab { 0. } else { 12. }, k, 0));
             }
         }
@@ -372,6 +451,7 @@ impl Welt {
                 let (hin, dort) = self.festplatz_fuer(m, &a, self.dabei(id, k, |w| matches!(w, Wirkung::Festbau(..))));
                 let h = match a.was {
                     Festding::Feuer | Festding::Stamm | Festding::Tisch => Haltung::Jaeten,
+                    Festding::Tanne | Festding::Gaben | Festding::Grossfeuer => Haltung::Jaeten,
                     Festding::Maibaum if a.stand > LIEGT * 0.7 => Haltung::Jaeten,
                     _ => Haltung::Haemmern,
                 };
@@ -384,7 +464,10 @@ impl Welt {
             }
             _ => {
                 let nr = (a.geholt as usize + self.dabei(id, k, |w| matches!(w, Wirkung::Stellen(..)))).min(a.was.lasten().len() - 1);
-                self.hole_last(m, p, a.ort, k + nr, a.was.lasten()[nr]);
+                let was = a.was.lasten()[nr];
+                if was != Tanne || m.festlast.is_some() || !self.hole_tanne(m, p, a.ort) {
+                    self.hole_last(m, p, a.ort, k + nr, was);
+                }
                 let hin = self.neben(m, &a, nr as u8 + 1);
                 p.extend([Tun::Geh(hin), Tun::Schau(a.ort), tu(Haltung::Ablegen, 1.4, Wirkung::Stellen(id, k8))]);
             }
@@ -414,6 +497,9 @@ impl Welt {
             Festding::Buehne => (a.dreh + if nr % 2 == 0 { FRAC_PI_2 } else { -FRAC_PI_2 }, 3.),
             Festding::Maibaum => (a.dreh + PI + 0.5 * (nr as f32 - 2.), 1.1),
             Festding::Kette => (a.dreh + if nr % 2 == 0 { FRAC_PI_2 } else { -FRAC_PI_2 }, 3.),
+            Festding::Bude => (a.dreh + [0.5, -0.5, PI, 0.][nr as usize % 4], 2.),
+            Festding::Tanne if nr > 1 => (a.dreh + 1.2 * if nr % 2 == 0 { 1. } else { -1. }, 2.2),
+            Festding::Grossfeuer | Festding::Krone => (a.dreh + 1.6 * nr as f32, 1.3),
             _ => return a.ort,
         };
         [a.ort[0] + r * w.sin(), a.ort[1] + r * w.cos()]
@@ -433,6 +519,8 @@ impl Welt {
             Festding::Buehne => vec![[[3.15, 0.5], [2.3, 0.5]], [[-3.15, 0.5], [-2.3, 0.5]], [[1.7, 2.5], [1.7, 1.4]], [[-1.7, 2.5], [-1.7, 1.4]], [[3.15, -0.8], [2.3, -0.8]], [[-3.15, -0.8], [-2.3, -0.8]]],
             Festding::Maibaum if a.verbaut_fast() => vec![[[1.95, 5.1], [1.3, 5.1]], [[-1.95, 5.1], [-1.3, 5.1]], [[0.9, 3.4], [0., 3.4]]],
             Festding::Maibaum => vec![[[0.85, 1.2], [0., 1.2]], [[-0.85, 2.8], [0., 2.8]], [[0.85, 4.2], [0., 4.2]]],
+            Festding::Tanne => vec![[[1.75, 1.5], [0., 1.5]], [[-1.6, 2.6], [0., 2.6]], [[1.2, 4.2], [0., 4.2]], [[-1.2, 4.6], [0., 4.6]]],
+            Festding::Bude => vec![[[1.9, 0.2], [1.3, 0.2]], [[-1.9, 0.2], [-1.3, 0.2]], [[0.3, 1.5], [0.3, 0.7]], [[-0.3, -1.6], [-0.3, -0.8]]],
             Festding::Kette => {
                 let x = if a.stand < 1. / 3. - EPS { -3.758 } else { 3.758 };
                 vec![[[x, 0.9], [x, 0.]], [[x, -0.9], [x, 0.]]]
@@ -464,7 +552,7 @@ impl Welt {
             return a.stand == if ab { von } else { bis };
         }
         if ab {
-            if a.steigt(true).is_some() || a.was == Festding::Maibaum && a.stand > LIEGT + EPS {
+            if a.steigt(true).is_some() || a.was.baum() && a.stand > LIEGT + EPS {
                 return true;
             }
             a.stand = (a.stand - v * 1.7).max(0.);
@@ -551,7 +639,22 @@ impl Welt {
                     }
                     [0.4, 0.4]
                 }
+                Festding::Tanne if a.fertig() => [2.2, 2.2],
+                Festding::Tanne => {
+                    if a.stand < LIEGT - 2. * EPS {
+                        v.push((a.welt([0., 3.2]), a.dreh, [1.6, 4.6]));
+                    }
+                    [0.4, 0.4]
+                }
+                Festding::Bude => {
+                    // Only the counter, as at any stall, or nobody could get behind it.
+                    v.push((a.welt([0., 0.72]), a.dreh, [2.1, 0.7]));
+                    continue;
+                }
                 Festding::Kette => continue,
+                Festding::Grossfeuer => [2.2, 2.2],
+                Festding::Gaben => [1.1, 1.],
+                Festding::Krone | Festding::Kranzpfahl => [0.3, 0.3],
                 Festding::Feuer => [1.2, 1.2],
                 Festding::Stamm => [1.7, 0.3],
                 Festding::Tisch => [0.8, 0.8],

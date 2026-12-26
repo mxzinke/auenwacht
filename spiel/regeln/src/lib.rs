@@ -13,6 +13,7 @@ pub mod dank;
 pub mod eis;
 pub mod fest;
 pub mod festbau;
+pub mod festzeit;
 pub mod kasse;
 pub mod leben;
 pub mod klein;

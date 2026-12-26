@@ -1,5 +1,6 @@
 //! A feast is an evening on one spot: planned, built up, a toast or a wedding in the middle, then everybody goes home.
 use crate::bauen::Art::*;
+use crate::festzeit::{Festzeit, festzeit};
 use crate::leute::{Fuhre, Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::vorfall::Sache;
 use crate::welt::Was;
@@ -37,6 +38,15 @@ pub enum Festding {
     Laterne,
     Buehne,
     Kette,
+    /// Midsummer: more wood than one carries, and wreaths of flowers on poles.
+    Grossfeuer,
+    Kranzpfahl,
+    /// Harvest: the crown of ears, sheaves and pumpkins at its foot.
+    Krone,
+    Gaben,
+    /// Before Christmas: a fir from our own wood, and booths with somebody behind the counter.
+    Tanne,
+    Bude,
 }
 /// Something that stands there for one evening, once somebody has put it up. How that goes: festbau.rs.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -58,6 +68,12 @@ pub struct Aufbau {
 pub struct Feier {
     pub id: u32,
     pub anlass: Anlass,
+    /// Follows from the day it begins, and stays until the last pole is down.
+    #[serde(default)]
+    pub zeit: Option<Festzeit>,
+    /// It has had its first evening and stays for the next one, open all day.
+    #[serde(default)]
+    pub steht: bool,
     /// The middle, where the couple stands and the toast is given.
     pub ort: Ort,
     pub ab: f64,
@@ -130,8 +146,10 @@ impl Welt {
         self.naechste += 1;
         let ort = rest.as_ref().map_or_else(|| self.festmitte(), |f| f.ort);
         let bis = self.schluss(ab);
+        // What stands there already is not carried away for one evening.
+        let zeit = rest.as_ref().map_or(Some(festzeit((ab / TAG as f64) as u32)), |f| f.zeit);
         let (dinge, musik) = rest.map_or((vec![], ort), |f| (f.dinge, f.musik));
-        self.feier = Some(Feier { id: self.naechste, anlass, ort, ab, bis, dinge, musik, paar, ware, gebracht: 0, laeuft: false, hoch: None, raeumt: false, trupp: vec![], lager: vec![] });
+        self.feier = Some(Feier { id: self.naechste, anlass, zeit, steht: false, ort, ab, bis, dinge, musik, paar, ware, gebracht: 0, laeuft: false, hoch: None, raeumt: false, trupp: vec![], lager: vec![] });
         if wann <= 0. {
             self.fest_beginnt();
         }
@@ -160,8 +178,8 @@ impl Welt {
         self.feier.as_ref().map_or_else(|| self.festmitte(), |f| f.ort)
     }
     /// Fire, barrels and flags round the middle, each where it leaves room for the dancers.
-    fn festplan(&self, o: Ort) -> (Vec<Aufbau>, Ort) {
-        if let Some(v) = self.marktbau() {
+    fn festplan(&self, o: Ort, zeit: Festzeit) -> (Vec<Aufbau>, Ort) {
+        if let Some(v) = self.marktbau(zeit) {
             return (v, o);
         }
         let mut v: Vec<Aufbau> = vec![];
@@ -176,23 +194,32 @@ impl Welt {
         let wohin = |v: &mut Vec<Aufbau>, was: Festding, w: f32, r: f32, luft: f32| {
             let ort = (0..16).map(|k| w + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.3 } else { -0.3 }).flat_map(|w| [um(o, w, r), um(o, w, r + 0.8)]).find(|&p| platz(v, p, luft));
             if let Some(ort) = ort {
-                v.push(Aufbau::neu(was, ort, if was == Festding::Maibaum { self.baumlage(ort, o) } else { richtung(ort, o) }));
+                v.push(Aufbau::neu(was, ort, if was.baum() { self.baumlage(ort, o) } else { richtung(ort, o) }));
             }
         };
-        wohin(&mut v, Festding::Feuer, std::f32::consts::PI, 4.7, 1.1);
+        let gross = zeit == Festzeit::Johanni;
+        let (feuer, luft, sitz) = if gross { (Festding::Grossfeuer, 1.7, 0.7) } else { (Festding::Feuer, 1.1, 0.) };
+        wohin(&mut v, feuer, std::f32::consts::PI, 4.7 + sitz, luft);
         if let Some(f) = v.first().copied() {
             for d in [0.9f32, -0.9, std::f32::consts::PI] {
-                let p = um(f.ort, f.dreh + d, crate::nachtleben::STAMMKREIS);
+                let p = um(f.ort, f.dreh + d, crate::nachtleben::STAMMKREIS + sitz);
                 if platz(&[], p, 0.7) {
                     v.push(Aufbau::neu(Festding::Stamm, p, richtung(p, f.ort)));
                 }
             }
         }
-        if self.jahreszeit() < 2 {
-            wohin(&mut v, Festding::Maibaum, 1.9, 6., 1.2);
+        match self.festmitte_ding(zeit, o) {
+            was @ Festding::Tanne => wohin(&mut v, was, 1.9, 6.4, 1.7),
+            was @ (Festding::Maibaum | Festding::Krone) => wohin(&mut v, was, 1.9, 6., 1.2),
+            _ => {}
         }
-        wohin(&mut v, Festding::Tisch, 1.2, 5.2, 0.9);
-        wohin(&mut v, Festding::Tisch, -1.3, 5.2, 0.9);
+        let (r, luft) = if zeit == Festzeit::Weihnacht { (5.8, 1.7) } else { (5.2, 0.9) };
+        wohin(&mut v, zeit.tisch(), 1.2, r, luft);
+        wohin(&mut v, zeit.tisch(), -1.3, r, luft);
+        if let Some(was) = zeit.beiwerk().filter(|w| *w != Festding::Laterne) {
+            wohin(&mut v, was, 0.1, 5.6, 0.6);
+            wohin(&mut v, was, -0.4, 5.6, 0.6);
+        }
         wohin(&mut v, Festding::Laterne, 0.5, 4.8, 0.4);
         wohin(&mut v, Festding::Laterne, -0.6, 4.8, 0.4);
         wohin(&mut v, Festding::Laterne, -2., 4.8, 0.4);
@@ -207,9 +234,11 @@ impl Welt {
             return;
         }
         let ort = self.festmitte();
-        let (dinge, musik) = self.festplan(ort);
+        // An alarm may have put it off into another season.
+        let zeit = festzeit((self.zeit.max(self.feier.as_ref().map_or(0., |f| f.ab)) / TAG as f64) as u32);
+        let (dinge, musik) = self.festplan(ort, zeit);
         if let Some(f) = &mut self.feier {
-            (f.ort, f.dinge, f.musik) = (ort, dinge, musik);
+            (f.ort, f.dinge, f.musik, f.zeit) = (ort, dinge, musik, Some(zeit));
         }
     }
     fn fest_beginnt(&mut self) {
@@ -218,12 +247,12 @@ impl Welt {
         let Some(f) = &mut self.feier else { return };
         (f.bis, f.laeuft) = (bis, true);
         let (ort, trupp) = (f.ort, f.trupp.clone());
-        let anlass = f.anlass;
+        let (anlass, steht) = (f.anlass, f.steht);
         self.fest = ((bis - self.zeit) / TAG as f64 * 24.) as f32;
-        self.geschichte.feste += 1;
+        self.geschichte.feste += !steht as u32;
         self.geschichte.letztes_fest = self.tag();
         // The rank has a message of its own.
-        if anlass != Anlass::Rang {
+        if anlass != Anlass::Rang && !steht {
             self.melde(Was::Fest, ort);
         }
         // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first.
@@ -286,9 +315,15 @@ impl Welt {
         }
         if self.zeit >= f.bis {
             self.fest = 0.;
+            let bleibt = f.zeit == Some(Festzeit::Weihnacht) && festzeit(self.tag() + 1) == Festzeit::Weihnacht;
+            let morgen = (self.tag() + 1) as f64 * TAG as f64 + (BEGINN / 24. * TAG) as f64;
             if let Some(f) = &mut self.feier {
-                (f.laeuft, f.raeumt) = (false, true);
+                (f.laeuft, f.raeumt) = (false, !bleibt);
                 f.trupp.clear();
+                if bleibt {
+                    (f.ab, f.bis, f.hoch, f.paar, f.ware, f.gebracht) = (morgen, morgen + 1., None, None, None, 0);
+                    (f.anlass, f.steht) = (Anlass::Markt, true);
+                }
             }
             // Whoever dances on is told.
             // Not those in the middle of a story of their own.
@@ -340,7 +375,7 @@ impl Welt {
     pub(crate) fn fest_traegt(&mut self, p: &mut VecDeque<Tun>) -> bool {
         let Some(f) = &self.feier else { return false };
         let Some((w, n)) = f.ware else { return false };
-        let ort = f.dinge.iter().find(|a| a.was == Festding::Tisch).map_or(um(f.ort, 1.2, 4.4), |a| a.ort);
+        let ort = f.dinge.iter().find(|a| matches!(a.was, Festding::Tisch | Festding::Bude)).map_or(um(f.ort, 1.2, 4.4), |a| a.ort);
         let (id, mitte) = (f.id, f.ort);
         let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
         let fehlt = n.saturating_sub(f.gebracht + gehen);
@@ -430,10 +465,59 @@ impl Welt {
         }
         p.push_back(Tun::Schau(vorn));
     }
+    /// The squares of the map lie crosswise to most booths, so one of them has to be found that the counter leaves free.
+    fn hinter_der_theke(&self, a: &Aufbau) -> Option<Ort> {
+        [[0.1, -0.2], [-0.4, -0.25], [0.5, -0.25], [0., -0.5], [-0.6, -0.5], [0.6, -0.5]].into_iter().map(|p| a.welt(p)).find(|&o| self.karte.frei(o))
+    }
+    /// Somebody has to stand behind the counter, one after the other.
+    fn budendienst(&self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) -> bool {
+        if m.wer == Wer::Kind || f.paar.is_some_and(|(a, b)| a == m.id || b == m.id) {
+            return false;
+        }
+        let steht = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Verkaufen, ..))) && (abstand(x.ort, o) < 1.1 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 1.1))));
+        let frei = f.dinge.iter().filter(|a| a.was == Festding::Bude && a.fertig() && !steht(a.innen())).filter_map(|a| Some((self.hinter_der_theke(a)?, a.ort, a.dreh)));
+        let Some((o, hier, w)) = frei.min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort))) else { return false };
+        p.extend([Tun::Geh(o), Tun::Schau(um(hier, w, 3.)), tu(Haltung::Verkaufen, 26.)]);
+        true
+    }
+    /// The candles, the stars, and how high it is.
+    fn vor_der_tanne(&mut self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) -> bool {
+        let Some(a) = f.dinge.iter().find(|a| a.was == Festding::Tanne && a.fertig()) else { return false };
+        let von = richtung(a.ort, f.ort) + self.zufall.zwischen(-0.9, 0.9);
+        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 2.7)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { return false };
+        p.push_back(if m.wer == Wer::Kind { Tun::Renn(o) } else { Tun::Geh(o) });
+        p.extend([Tun::Schau(a.ort), tu(Haltung::Staunen, 5.), tu([Haltung::Zeigen, Haltung::Lachen, Haltung::Winken][m.id as usize % 3], 2.4)]);
+        true
+    }
+    /// The market before Christmas is open all day: whoever has time buys something hot and looks at the tree.
+    pub(crate) fn weihnachtsmarkt(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        let Some(f) = self.feier.as_ref().filter(|f| f.zeit == Some(Festzeit::Weihnacht) && !f.laeuft && !f.raeumt).cloned() else { return false };
+        if !(8.5..22.).contains(&self.stunde()) || self.alarm() || !self.gast(m) || !f.dinge.iter().any(|a| a.was == Festding::Bude && a.fertig()) {
+            return false;
+        }
+        if self.budendienst(m, &f, p) {
+            return true;
+        }
+        let z = self.zufall.zahl();
+        if z > 0.6 {
+            return false;
+        }
+        if m.wer == Wer::Kind || z < 0.15 {
+            return self.vor_der_tanne(m, &f, p);
+        }
+        let hier = f.dinge.iter().filter(|a| a.was == Festding::Bude && a.fertig()).flat_map(Aufbau::theke).filter(|x| self.karte.frei(x.0) && self.frei_fuer(m.id, x.0));
+        let Some((o, dort)) = hier.min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort))) else { return false };
+        p.extend([Tun::Geh(o), Tun::Schau(dort), tu([Haltung::Trinken, Haltung::Essen][self.zufall.unter(2)], 8.)]);
+        p.push_back([tu(Haltung::Reden, 6.), tu(Haltung::Lachen, 1.84), tu(Haltung::Zeigen, 3.26)][self.zufall.unter(3)].clone());
+        true
+    }
     /// Dance, drink, sit by the fire, eat something in between.
     fn feiern(&mut self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) {
         let platz = f.ort;
         let jung = m.wer == Wer::Kind;
+        if f.zeit == Some(Festzeit::Weihnacht) && self.budendienst(m, f, p) {
+            return;
+        }
         // Flute and juggler, the others around them.
         if let Some(k) = self.spielleute_mit(Some(m)).iter().position(|x| *x == Some(m.id)) {
             self.auftritt(m, 0.8 - 1.6 * k as f32, p);
@@ -465,6 +549,9 @@ impl Welt {
             return;
         }
         let abends = self.stunde() > 18.2 && !m.tagwerk.abend;
+        if jung && self.zufall.zahl() < 0.5 && self.vor_der_tanne(m, f, p) {
+            return;
+        }
         if jung {
             // Once round everybody.
             let n = self.zufall.unter(4);
@@ -494,7 +581,7 @@ impl Welt {
             }
         }
         if abends || z < 0.2 {
-            let tisch = f.dinge.iter().filter(|a| a.fertig() && a.was == Festding::Tisch).flat_map(|a| (0..6).map(|k| (um(a.ort, a.dreh + k as f32 * 1.047, 1.35), a.ort)));
+            let tisch = f.dinge.iter().filter(|a| a.fertig()).flat_map(Aufbau::theke);
             let hier = tisch.into_iter().filter(|x| self.karte.frei(x.0) && self.frei_fuer(m.id, x.0)).min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort)));
             if let Some((o, z)) = hier {
                 p.extend([Tun::Geh(o), Tun::Schau(z)]);

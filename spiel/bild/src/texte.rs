@@ -2,6 +2,7 @@
 use crate::geschichten;
 use regeln::bauen::Lage;
 use regeln::bauen::Nein;
+use regeln::festzeit::{Festzeit, festzeit};
 use regeln::kirche::Abschnitt;
 use regeln::leute::{Haltung, Mensch, Wer};
 use regeln::nacht::Klatsch;
@@ -1001,7 +1002,13 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("{n} gefunden")),
         Was::Versiegt(w) => schlecht("ware", &s(w.name()), format!("Die Ader ist leer: {}", w.name())),
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
-        Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
+        Was::Fest => {
+            let text = match festzeit((m.zeit / regeln::TAG as f64) as u32) {
+                Festzeit::Schlicht => "Heute wird am Feuer gefeiert".into(),
+                z => format!("Heute ist {}", z.name()),
+            };
+            gut("knopf", "fest", text)
+        }
         Was::Neu(a) => gut("bau", &hausbild(*a), format!("Neu: {}", a.name())),
         Was::Vorfall(s, n) => gut("knopf", crate::tafel::antwort::blase(*s), anlass(*s, m.nr, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),

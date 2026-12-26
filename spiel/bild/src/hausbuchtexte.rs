@@ -1334,6 +1334,22 @@ fn thema(x: Thema) -> Eintrag {
             "Ein Abend, von dem alle reden.",
             vec![
                 reihe("Anlässe", vec![w(Ware::Wein, 1), wort("ein Fass aufmachen"), Zeile, t(T::Markttag), wort("Jahrmarkt"), Zeile, geh(Seite::Rang(Rang::Dorf)), wort("ein neuer Rang"), Zeile, Bild(z("knopf", "fest"), String::new(), "Kirchweih"), wort("Kirchweih, sobald ein Brunnenhaus begonnen ist")]),
+                reihe(
+                    "Im Jahr",
+                    vec![
+                        Bild(z("zeit", "fruehling"), "3–4".into(), "Frühling"),
+                        wort("Maitanz"),
+                        Zeile,
+                        Bild(z("zeit", "sommer"), String::new(), "Sommer"),
+                        wort("Johannisfeuer"),
+                        Zeile,
+                        Bild(z("zeit", "herbst"), "1–3".into(), "Herbst"),
+                        wort("Erntedank"),
+                        Zeile,
+                        Bild(z("zeit", "winter"), String::new(), "Winter"),
+                        wort("Weihnachtsmarkt, vom letzten Herbsttag bis zum 2. Wintertag"),
+                    ],
+                ),
                 reihe("Bringt", vec![Stueck::Wiegt(z("grund", "fest"), "gute Laune", Grund::Fest.wiegt(1.)), wort("drei Tage lang")]),
             ],
             format!("Ab 20 Uhr feiern wir erst am nächsten Abend, sonst noch heute. Kirchweih kostet {KIRCHWEIH} Taler und einen je Einwohner. Sie geht nur alle {RUHE} Tage und nie im Winter."),

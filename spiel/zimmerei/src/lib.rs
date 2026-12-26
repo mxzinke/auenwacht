@@ -9,6 +9,7 @@ mod dachdecker;
 mod dorf;
 mod fachwerk;
 mod fest;
+mod festzeit;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
@@ -49,6 +50,7 @@ pub use weberei::{webrolle, webstueck};
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
 pub use spuren::{Spur, spur};
 use werk::*;
+pub use festzeit::{TANNENBREIT, TANNENHOCH};
 pub use zier::{Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]

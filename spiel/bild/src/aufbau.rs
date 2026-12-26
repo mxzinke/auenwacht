@@ -7,6 +7,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use crate::festplatz;
 use regeln::fest::Festding;
+use regeln::festzeit::{Festzeit, festzeit};
 use regeln::markt::Gast;
 use regeln::strasse::{Bruecke, Decke, laenge, punkt};
 use regeln::{AmWeg, Art, Ort, Ware, Welt, Zierde, abstand};
@@ -29,6 +30,9 @@ enum Auslage {
     Fisch,
     Brot,
     Gemuese,
+    /// What is left of it once the harvest is over: barrels, jugs and sacks.
+    Kraut,
+    Saecke,
     Bier,
     Tuch,
     Werkzeug,
@@ -72,6 +76,21 @@ fn auslage(a: Auslage) -> Vec<Lage> {
             ("ruebenbund", [-0.14, 0.085, 0.5], 0.05, 0.1, 1.1),
             ("apfelkorb", [0.36, 0., 0.4], 0.4, 0., 1.05),
             ("apfelkorb", [0.8, 0., 0.34], 2.4, 0., 0.95),
+        ],
+        Auslage::Kraut => vec![
+            ("fass", [-0.72, 0.058, 0.3], 0.15, 0., 0.95),
+            ("fass", [0.02, 0.058, 0.3], -0.6, 0., 0.95),
+            ("krug", [-0.36, 0.09, 0.68], -0.5, 0., 1.1),
+            ("krug", [-0.13, 0.09, 0.64], 0.6, 0., 1.1),
+            ("salz", [0.66, 0., 0.32], 0.5, 0., 0.7),
+            ("krug", [0.42, 0.09, 0.68], 2., 0., 1.1),
+        ],
+        Auslage::Saecke => vec![
+            ("mehl", [-0.8, 0., 0.42], 0.3, 0., 0.95),
+            ("mehl", [-0.4, 0., 0.36], 1.7, 0., 1.),
+            ("mehl", [-0.02, 0., 0.45], 3.1, 0., 0.9),
+            ("fass", [0.62, 0.058, 0.32], 0.3, 0., 1.),
+            ("krug", [0.3, 0.09, 0.7], 1.2, 0., 1.1),
         ],
         Auslage::Bier => vec![
             ("fass", [-0.6, 0.058, 0.3], 0.15, 0., 1.05),
@@ -186,12 +205,12 @@ pub struct Aufbauten {
 const FEST: u64 = 11 << 40;
 const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
-fn sorte(g: Gast) -> Was {
+fn sorte(g: Gast, herbst: bool) -> Was {
     match g {
         Gast::Kraemer => Was::Stand(5, Auslage::Kram),
         Gast::Salzfuhrmann => Was::Stand(0, Auslage::Salz),
         Gast::Tuchhaendlerin => Was::Stand(4, Auslage::Tuch),
-        Gast::Kornhaendler => Was::Stand(2, Auslage::Korn),
+        Gast::Kornhaendler => Was::Stand(2, if herbst { Auslage::Korn } else { Auslage::Saecke }),
     }
 }
 fn uebergang(b: &Bruecke) -> Was {
@@ -240,13 +259,14 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for h in welt.haendler.iter().filter(|h| h.da) {
         let dreh = (h.blick[0] - h.platz[0]).atan2(h.blick[1] - h.platz[1]);
         let o = [h.platz[0] + 0.372 * dreh.sin(), h.platz[1] + 0.372 * dreh.cos()];
-        her(1 << 40 | h.id as u64, sorte(h.gast), h.id as u64, o, dreh, regeln::markt::STANDBAU, 1.);
+        her(1 << 40 | h.id as u64, sorte(h.gast, welt.jahreszeit() == 2), h.id as u64, o, dreh, regeln::markt::STANDBAU, 1.);
     }
     for s in welt.staende.iter().filter(|s| s.da) {
         let dreh = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
         let was = match s.ware {
             Ware::Brot => Was::Stand(1, Auslage::Brot),
-            Ware::Kohl => Was::Stand(2, Auslage::Gemuese),
+            // Fresh heads in autumn, out of the barrel for the rest of the year.
+            Ware::Kohl => Was::Stand(2, if welt.jahreszeit() == 2 { Auslage::Gemuese } else { Auslage::Kraut }),
             Ware::Bier => Was::Stand(3, Auslage::Bier),
             Ware::Tuch => Was::Stand(4, Auslage::Tuch),
             Ware::Werkzeug => Was::Stand(5, Auslage::Werkzeug),
@@ -254,6 +274,15 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         };
         let o = [s.platz[0] + 0.372 * dreh.sin(), s.platz[1] + 0.372 * dreh.cos()];
         her(6 << 40 | s.ware as u64, was, welt.tag() as u64 + s.ware as u64, o, dreh, regeln::markt::STANDBAU, 1.);
+    }
+    // In the weeks before Christmas the stalls of the traders are green as well.
+    if festzeit(welt.tag()) == Festzeit::Weihnacht {
+        let staende = welt.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(welt.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick)));
+        for (p, b) in staende {
+            let dreh = (b[0] - p[0]).atan2(b[1] - p[1]);
+            let nr = (p[0] * 4.).round() as i64 as u64 % 4096 * 4096 + (p[1] * 4.).round() as i64 as u64 % 4096;
+            her(17 << 40 | nr, Was::Zier(Zier::Budenschmuck), 0, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, 2. * regeln::markt::STANDBAU, 1.);
+        }
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);
@@ -454,7 +483,9 @@ impl Aufbauten {
         let mut teile = vec![];
         // Bridges are part of the valley, not of the bustle.
         let weit = if matches!(s.was, Was::Bruecke(..)) { 600. } else { 170. };
-        for (mesh, von, bis, wurf) in [(&*nah, 0., 42., Wurf::OFF), (&*fern, 42., weit, Wurf::OFF), (&*fern, 0., 90., Wurf::SHADOWS_ONLY)] {
+        // The tree is what everybody looks at, also from the next roof.
+        let nahe = if s.was == Was::Zier(Zier::Festtanne) { 100. } else { 42. };
+        for (mesh, von, bis, wurf) in [(&*nah, 0., nahe, Wurf::OFF), (&*fern, nahe, weit, Wurf::OFF), (&*fern, 0., 90., Wurf::SHADOWS_ONLY)] {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(mesh);
             m.set_cast_shadows_setting(wurf);
@@ -502,14 +533,23 @@ impl Aufbauten {
             k.add_child(&m);
             waren.push(m);
         }
+        if s.was == Was::Zier(Zier::Festtanne) && let Some(gruen) = geraet("tannengruen") {
+            let mut m = MeshInstance3D::new_alloc();
+            m.set_mesh(&gruen);
+            m.set_cast_shadows_setting(Wurf::ON);
+            sicht(&m, 0., weit);
+            k.add_child(&m);
+            waren.push(m);
+        }
         let korb = s.was == Was::Zier(Zier::Feuerkorb);
-        let brennt = korb || s.was == Was::Zier(Zier::Lagerfeuer);
+        let gross = s.was == Was::Zier(Zier::Grossfeuer);
+        let brennt = korb || gross || s.was == Was::Zier(Zier::Lagerfeuer);
         // A string of lights needs two lamps, not eight.
         let n = bau.lichter.len();
         let lampen = (0..n.min(2))
             .map(|i| {
                 let p = v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]);
-                crate::formen::lampe(&mut k, p, if brennt { 10. } else { 7. }, brennt)
+                crate::formen::lampe(&mut k, p, if gross { 16. } else if brennt { 10. } else { 7. }, brennt)
             })
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
@@ -517,7 +557,20 @@ impl Aufbauten {
             if !korb && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
                 feuer.push(haeuser.rauchsaeule(&mut k, [0., 0.9, 0.]));
             }
-            feuer.push(flammen(&self.flamme, &mut k, if korb { 0.98 } else { 0.22 }));
+            let mut f = flammen(&self.flamme, &mut k, if korb { 0.98 } else if gross { 0.75 } else { 0.22 });
+            if gross {
+                use particle_process_material::Parameter as P;
+                f.set_amount(130);
+                f.set_lifetime(1.05);
+                if let Some(mut m) = f.get_process_material().and_then(|m| m.try_cast::<ParticleProcessMaterial>().ok()) {
+                    m.set_emission_sphere_radius(0.55);
+                    m.set_param_max(P::INITIAL_LINEAR_VELOCITY, 3.2);
+                    m.set_param_min(P::INITIAL_LINEAR_VELOCITY, 1.3);
+                    m.set_param_max(P::SCALE, 2.6);
+                    m.set_param_min(P::SCALE, 1.3);
+                }
+            }
+            feuer.push(f);
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
                 s.set_loop(true);
                 let mut t = AudioStreamPlayer3D::new_alloc();
@@ -528,6 +581,9 @@ impl Aufbauten {
                 t.set_autoplay(true);
                 k.add_child(&t);
             }
+        }
+        for p in bau.plaetze.iter().filter(|p| p.name == "dampf") {
+            feuer.push(haeuser.dampf(&mut k, p.ort));
         }
         self.wurzel.add_child(&k);
         Stueck { was: s.was, ort: s.ort, lage: wo, knoten: k, teile, auslage: waren, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }
@@ -572,7 +628,7 @@ impl Aufbauten {
         for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
             for id in [FEST | k as u64, FEST | 32 | k as u64] {
                 let Some(s) = self.alle.get_mut(&id) else { continue };
-                let Was::Zier(z @ (Zier::Maibaum | Zier::Kettenseil)) = s.was else { continue };
+                let Was::Zier(z @ (Zier::Maibaum | Zier::Festtanne | Zier::Kettenseil)) = s.was else { continue };
                 let t = festplatz::stellung(z, a, s.lage);
                 if s.knoten.get_transform() != t {
                     s.knoten.set_transform(t);
@@ -602,7 +658,7 @@ impl Aufbauten {
                 s.licht = hell;
                 for l in &mut s.lampen {
                     l.set_visible(hell > 0.03);
-                    l.set_param(light_3d::Param::ENERGY, if s.brennt { 9.5 } else { 6.8 } * hell);
+                    l.set_param(light_3d::Param::ENERGY, if s.was == Was::Zier(Zier::Grossfeuer) { 20. } else if s.brennt { 9.5 } else { 6.8 } * hell);
                 }
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());
@@ -632,7 +688,8 @@ fn zeige_bis(s: &mut Stueck) {
     }
     let n = s.auslage.len() as f32;
     for (i, t) in s.auslage.iter_mut().enumerate() {
-        t.set_visible(s.steht >= 0.86 + 0.14 * (i as f32 + 1.) / n);
+        // The tree is there before anything is tied to it.
+        t.set_visible(s.steht >= if s.was == Was::Zier(Zier::Festtanne) { 0.03 } else { 0.86 + 0.14 * (i as f32 + 1.) / n });
     }
 }
 pub fn flammenstoff() -> Gd<StandardMaterial3D> {

@@ -22,7 +22,7 @@ pub mod vorab;
 mod wald;
 pub use boden::draussen;
 pub use licht::Wetter;
-pub use wald::holzdicke;
+pub use wald::{festtanne, holzdicke};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {

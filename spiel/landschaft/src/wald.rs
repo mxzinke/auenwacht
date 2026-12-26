@@ -15,6 +15,11 @@ use regeln::{
 };
 use std::collections::{BTreeMap, HashMap};
 
+/// The boughs of a spruce cut down to this height, for the feast. The trunk is the carpenter's.
+pub fn festtanne(hoch: f32, breit: f32) -> Gd<ArrayMesh> {
+    baum(4, 0, 0).zweige(breit, hoch / 13.).fertig(&stoff("pflanze", &["blatt", "borke", "feld", "streu", "reisig"]))
+}
+
 pub struct Wald {
     grund: Gd<Node3D>,
     nah: Gd<ShaderMaterial>,

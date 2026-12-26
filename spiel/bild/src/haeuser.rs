@@ -1062,6 +1062,15 @@ impl Haeuser {
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         self.rauch(k, p, false)
     }
+    /// What rises from a kettle in the cold: gone before it is above the roof.
+    pub fn dampf(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+        let mut r = self.rauch(k, p, false);
+        r.set_amount(16);
+        r.set_lifetime(2.2);
+        r.set_scale(Vector3::new(0.42, 0.55, 0.42));
+        sicht(&r, 0., 60.);
+        r
+    }
     /// Smoke over a fire of robbers: green wood, a column high above the trees that gives them away, by the moon as well.
     pub fn rauchsaeule(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         self.rauch(k, p, true)
@@ -1458,6 +1467,12 @@ impl Waren {
                     plaetze.push((p, 0.));
                     stelle += 1;
                 }
+                // On the square sheaves and heads of cabbage are for autumn, later the same comes in sacks and barrels.
+                let w = match w {
+                    Ware::Korn if b.art == Art::Marktplatz && welt.jahreszeit() != 2 => Ware::Mehl,
+                    Ware::Kohl if b.art == Art::Marktplatz && welt.jahreszeit() != 2 => Ware::Bier,
+                    _ => w,
+                };
                 let je = haufenhoehe(w);
                 for (ort, blick) in plaetze.into_iter().take(8) {
                     if rest == 0 {

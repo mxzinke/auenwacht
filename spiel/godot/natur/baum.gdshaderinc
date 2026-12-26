@@ -73,7 +73,9 @@ void vertex() {
     vec3 oben = MODEL_MATRIX[1].xyz;
     float gross=length(oben);
     float art = COLOR.a;
-    float t = fract(dot(fuss.xz,vec2(.361,.713)));
+    // A cut one, dressed or on a shoulder: stiff, never out of the way, and of one colour wherever it is carried.
+    bool steif=art>.93 && art<.97;
+    float t = steif ? .5 : fract(dot(fuss.xz,vec2(.361,.713)));
     float jahr = jahresgang + .023*t;
     // The whole leaf card shares this number, so it opens and closes as one.
     float los=fract(sin(dot(VERTEX-fuss,vec3(12.99,78.23,37.72)))*4375.85);
@@ -85,7 +87,7 @@ void vertex() {
     float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,abs(PROJECTION_MATRIX[1][1])));
     duckt=min(duckt,1.-.82*f);
 #endif
-    if (holzlang!=0.) duckt=1.;
+    if (holzlang!=0. || steif) duckt=1.;
     oben*=duckt;
     gross*=duckt;
     VERTEX=fuss+(VERTEX-fuss)*duckt;

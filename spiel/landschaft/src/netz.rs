@@ -4,6 +4,9 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+/// In the alpha of a tree: no wind, and it never ducks out of the way, see baum.gdshaderinc.
+const STEIF: f32 = 0.95;
+
 #[derive(Default)]
 pub struct Netz {
     orte: Vec<Vector3>,
@@ -35,6 +38,16 @@ impl Netz {
     #[cfg(test)]
     pub fn dreiecke(&self) -> usize {
         self.kanten.len() / 3
+    }
+    /// The boughs alone, on their own scale and stiff: whatever is tied to them must not be left behind by the wind.
+    pub fn zweige(&self, r: f32, hoch: f32) -> Self {
+        let mut n = Self { kanten: self.kanten.chunks(3).filter(|k| self.uv[k[0] as usize].x > 0.).flatten().copied().collect(), ..Default::default() };
+        n.orte = self.orte.iter().map(|&p| p * Vector3::new(r, hoch, r)).collect();
+        n.normalen = self.normalen.clone();
+        n.farben = self.farben.iter().map(|&c| Color { a: STEIF, ..c }).collect();
+        n.uv = self.uv.clone();
+        n.ecken = self.ecken.iter().map(|&e| if e.x > 9. { Vector2::new(e.x, e.y * hoch) } else { e * hoch }).collect();
+        n
     }
     pub fn leer(&self) -> bool {
         self.kanten.is_empty()

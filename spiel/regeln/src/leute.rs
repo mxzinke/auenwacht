@@ -256,6 +256,8 @@ pub enum Wirkung {
     Abbauen(u32, u8),
     /// Takes this for the feast out of a house, or puts it back there.
     Festlast(crate::festbau::Festlast),
+    /// A felled fir, whole, onto the shoulder.
+    Festtanne(u32),
     Festweg,
     /// Works on this piece of the feast, raises its tree from this place, puts up a ladder there or takes it along.
     Festbau(u32, u8),
@@ -1426,6 +1428,7 @@ impl Welt {
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
             Wirkung::Stellen(id, k) => return self.stell_hin(m, id, k),
             Wirkung::Festlast(l) => m.festlast = Some(l),
+            Wirkung::Festtanne(i) => return self.festtanne_auf(m, i),
             Wirkung::Festweg => m.festlast = None,
             Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
@@ -2366,7 +2369,7 @@ impl Welt {
         beste
     }
     pub(crate) fn belegt(&self, baum: u32) -> bool {
-        self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _)) if *i == baum)))
+        self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _) | Wirkung::Festtanne(i)) if *i == baum)))
     }
     /// Idle hands carry, build and clear away.
     fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
@@ -2771,7 +2774,7 @@ impl Welt {
         if self.regnet() && (m.wer == Wer::Frau && m.fuhre == Fuhre::Hand && self.waesche(m, p) || self.unterstellen(m, p)) {
             return;
         }
-        if self.aufspielen(m, p) {
+        if self.aufspielen(m, p) || self.weihnachtsmarkt(m, p) {
             return;
         }
         if self.bewirten(m, p) || self.schankplatz(m, p) || self.matt(m, p) {
