@@ -169,7 +169,7 @@ impl Licht {
             // As Godot lays it out; seen as soon as the smoothing changes.
             "x_gross" => {
                 crate::vorab::GROSS.set(an);
-                scheinstufen(&mut self.luft, an as usize);
+                scheinstufen(&mut self.luft, (an || crate::vorab::nebenher()) as usize);
             }
             "x_schatten" => self.licht.set_shadow(an),
             // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
@@ -319,7 +319,8 @@ impl Licht {
             tonung(&mut self.ton, tag);
         }
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
-        luft.set_bg_color(farbe(blau));
+        // Only where the picture is not yet painted while it is mirrored: leaves come after the water. Black as under the sky, see `kuppel`.
+        luft.set_bg_color(Color::BLACK);
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         let dunstfarbe = blau.lerp(v(0.45, 0.511, 0.55), abend);
         let streut = 0.13 * tag + 0.11 * abend;

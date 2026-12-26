@@ -32,6 +32,12 @@ const RUHE: f32 = 0.6;
 const ZAEHLT: f32 = 1.1;
 const STAND: Blick = Blick { x: 0., z: 10., weit: 45., dreh: 0.35, neig: 0.6 };
 
+/// Brings back whatever may still be gone, and the pace of the screen with it.
+pub fn zurueck() -> impl Iterator<Item = &'static str> {
+    landschaft::vorab::stoppe(false);
+    DisplayServer::singleton().window_set_vsync_mode(display_server::VSyncMode::ENABLED);
+    TEILE.iter().flat_map(|t| t.2).copied()
+}
 pub struct Messung {
     /// What the game shall do before the next picture.
     pub befehle: std::collections::VecDeque<&'static str>,
@@ -103,6 +109,8 @@ impl Messung {
         ));
         // A chip that waits for the screen slows its clock down, and then every number is too high.
         DisplayServer::singleton().window_set_vsync_mode(display_server::VSyncMode::DISABLED);
+        // What a lower step leaves out could not be taken away.
+        self.befehle.extend(["msaa 2", "wert x_ssao 1"]);
         None
     }
     /// The second half: the camera stands still, and one part after the other goes and comes back.
@@ -134,10 +142,9 @@ impl Messung {
             return None;
         }
         RenderingServer::singleton().viewport_set_measure_render_time(sicht.get_viewport_rid(), false);
-        DisplayServer::singleton().window_set_vsync_mode(display_server::VSyncMode::ENABLED);
         let mitte: Vec<f32> = self.werte.iter_mut().map(|w| stelle(w, 0.5)).collect();
         let mut t = self.flug.take()?;
-        t += &format!("\n\nIm Stehen {:.2} ms, davon:", mitte[0]);
+        t += &format!("\n\nIm Stehen auf höchster Stufe {:.2} ms, davon:", mitte[0]);
         for (name, w) in &mut self.stufen {
             t += &format!("\n{name} {:.2}", stelle(w, 0.5));
         }
@@ -187,10 +194,15 @@ impl Stufen {
             self.2.push([nr as f64, z]);
         }
         let z: Vec<_> = (0..chip.get_captured_timestamps_count()).map(|i| (chip.get_captured_timestamp_name(i).to_string(), chip.get_captured_timestamp_gpu_time(i))).collect();
+        // Small pictures inside the picture take the same steps under the same names: what counts is all of them together.
+        let mut summe = std::collections::BTreeMap::<&str, f32>::new();
         for w in z.windows(2) {
             if !w[0].0.starts_with(['<', '>']) && w[1].1 > w[0].1 {
-                self.0.entry(w[0].0.clone()).or_default().push(w[1].1.saturating_sub(w[0].1) as f32 / 1e6);
+                *summe.entry(&w[0].0).or_default() += (w[1].1 - w[0].1) as f32 / 1e6;
             }
+        }
+        for (name, ms) in summe {
+            self.0.entry(name.to_string()).or_default().push(ms);
         }
     }
     pub fn sag(&mut self) {

@@ -656,10 +656,7 @@ impl INode3D for Spiel {
             let k = (g.x as f32 / 1440.).min(g.y as f32 / 900.).clamp(0.7, 4.);
             if (f.get_content_scale_factor() - k).abs() > 0.005 {
                 f.set_content_scale_factor(k);
-                // A coarser shape may be off by as much of the picture as in a small window, not by one point of a screen that has four times as many.
-                if let Some(mut v) = self.base().get_viewport() {
-                    v.set_mesh_lod_threshold(k.clamp(1., 2.));
-                }
+                self.feinheit();
             }
         }
         let anfang = std::time::Instant::now();
@@ -974,7 +971,8 @@ impl INode3D for Spiel {
                 if let Some(t) = m.bild(cpu as f32, &v) {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
-                    (self.gemessen, self.messung) = (t, None);
+                    self.gemessen = t;
+                    self.messung_aus();
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
                 } else if let Some(t) = &mut self.teile {
                     t.kamera.soll = m.blick();
@@ -1108,12 +1106,20 @@ impl Spiel {
         self.malweise();
     }
     /// How richly the picture is painted. Every step keeps the full number of points.
+    /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
+    /// on a sharp screen the roofs further off then lose the shade under their tiles.
+    fn feinheit(&self) {
+        if let (Some(f), Some(mut v)) = (self.base().get_window(), self.base().get_viewport()) {
+            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) });
+        }
+    }
     fn malweise(&mut self) {
         use godot::classes::rendering_server::ShadowQuality as Q;
         let g = self.grafik.min(2);
         let mut r = RenderingServer::singleton();
         r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
+        self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
         landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], g == 2, false);
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
@@ -1297,6 +1303,14 @@ impl Spiel {
             DirAccess::rename_absolute(&kurz_pfad(0), &kurz_pfad(VORIGES));
         }
     }
+    /// Everything back in its place, wherever it was broken off.
+    fn messung_aus(&mut self) {
+        self.messung = None;
+        for b in messung::zurueck() {
+            self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+        }
+        self.malweise();
+    }
     /// One step back: a sheet, then the tool, then the choice, then the open row of houses.
     fn zurueck(&mut self) {
         // Whatever the left hand still holds is dropped as well.
@@ -1304,7 +1318,8 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             t.kamera.zieht = false;
         }
-        if self.messung.take().is_some() {
+        if self.messung.is_some() {
+            self.messung_aus();
             return self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Titel)));
         }
         if self.blatt == Some(Blatt::Titel) {
@@ -3378,6 +3393,10 @@ impl Spiel {
         if let ("fenster", Some(mut f)) = (l[0].as_str(), self.base().get_window()) {
             f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
             return;
+        }
+        // messen: the flight that tells how fast this machine draws, as from the menu.
+        if l[0] == "messen" {
+            return self.post.borrow_mut().push(Wunsch::Messen);
         }
         // stand sichern|laden|neu N: saves, loads or begins a village, as the menu does.
         if l[0] == "stand" {

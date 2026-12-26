@@ -167,9 +167,9 @@ fn ziegelkoerper(n: &zimmerei::Netz) -> std::collections::HashSet<u32> {
     let platten = n.index.as_chunks::<3>().0.iter().filter(|d| d[1] == d[0] + 4 && d[2] == d[0] + 5 && n.normale[d[0] as usize][1] > 0.2);
     platten.flat_map(|d| [d[0] + 6, d[0] + 14]).collect()
 }
-/// Metres that cover one point of the screen when a coarser shape takes over, on 900 lines 17, 34 and 62 m away:
+/// Metres that cover one point of the screen when a coarser shape takes over, on 900 lines 11, 34 and 62 m away:
 /// first without what is never seen from outside, then without the short lips, last without what never covers more than a point.
-const STUFEN: [f32; 3] = [0.012, 0.025, 0.045];
+const STUFEN: [f32; 3] = [0.008, 0.025, 0.045];
 
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     einsetzen(&rohnetz(netze), stoffe)
