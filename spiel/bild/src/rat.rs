@@ -633,7 +633,9 @@ pub fn nachts(welt: &Welt) -> bool {
 /// Nobody builds in the dark, but one can choose a place, and else let the night run.
 fn am_abend(welt: &Welt, r: Rat) -> Rat {
     if r.art.is_some() {
-        let text = heute(welt, &["Nachts baut keiner. Aber zeigen kannst du es ihnen schon. ", "Such im Dunkeln den Platz aus. Morgen früh tun wir dann, als wär es unsere Idee gewesen. ", "Stell es jetzt hin. Dann wachen sie auf und haben Arbeit. Ich freu mich auf die Gesichter. "]);
+        let text = heute(welt, &["Nachts baut keiner, aber zeigen kannst du es ihnen schon.", "Such im Dunkeln schon den Platz aus, morgen tun wir so, als wär es unsere Idee.", "Stell es jetzt hin, dann wachen sie auf und haben Arbeit."]);
+        // He has introduced himself in the morning.
+        let r = Rat { text: r.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. ", ""), ..r };
         return Rat { text: dazu(&text, &r), ..r };
     }
     if !matches!(r.tu, Wunsch::Wahl(_) | Wunsch::Rat) {
@@ -1273,6 +1275,9 @@ mod proben {
         let abend = rat(&w);
         assert_eq!(abend.art, tag.art, "das Nächste bleibt das Nächste");
         assert_ne!(abend.text, tag.text);
+        // One sentence, or the half that matters is cut off.
+        assert!(abend.text.contains("aber zeigen") || abend.text.contains("Idee") || abend.text.contains("wachen sie auf"), "{}", abend.text);
+        assert!(!abend.text.contains("Guten Morgen"), "{}", abend.text);
         let a = tag.art.unwrap();
         let (ort, dreh) = crate::platzsuche::leuchtet(&w, a).unwrap().0[0];
         w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
