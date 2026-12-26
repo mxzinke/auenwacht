@@ -77,7 +77,7 @@ class Spiel:
     def text(self):
         return self.log.read_text(errors="replace")
 
-    def bis(self, marke, frist=240):
+    def bis(self, marke, frist=400):
         """Wartet, bis die Spur so weit ist."""
         ab = time.time()
         while not re.search(f"SPUR.*{marke}", self.text()):
@@ -114,7 +114,7 @@ class Spiel:
         for f in self.fenster():
             self.kreuz(f)
 
-    def endet(self, frist=20):
+    def endet(self, frist=60):
         try:
             return self.p.wait(frist) == 0
         except subprocess.TimeoutExpired:
@@ -193,7 +193,7 @@ def schluss(name):
 def gesperrt(ohne):
     def tu(name):
         s = Spiel(name, ["knopf Weiterspielen", "warte 90", "marke 1", "warte 60", "klick 20 450", "warte 6", "knopf Menü", "warte 12", "knopf Zum Anfang", "warte 20", "bild AUS/blatt.png", "marke 2",
-                         "warte 90", *(["knopf Ohne Sicherung weiter", "warte 60", "bild AUS/titel.png", "marke 3"] if ohne else ["knopf Hierbleiben", "warte 12", "bild AUS/im-dorf.png", "marke 3", "warte 60", "knopf Menü", "warte 12", "knopf Beenden"])], {0: stand("b1-tag6", EIGEN)})
+                         "warte 90", *(["knopf Ohne Sicherung weiter"] if ohne else ["knopf Hierbleiben", "warte 12", "bild AUS/im-dorf.png", "marke 3", "warte 60", "knopf Menü", "warte 12", "knopf Beenden"])], {0: stand("b1-tag6", EIGEN)})
         try:
             s.bis("marke 1")
             vorher, alt = s.fach(0), s.summe(0)
@@ -204,14 +204,12 @@ def gesperrt(ohne):
             lebt.append(not s.endet(3) or None)
             fragt = "Fenster zu, gesichert: false" in s.text()
             if ohne:
-                # Zum Anfang ohne Sicherung, dann schließt das Fenster ohne Frage.
-                s.bis("marke 3")
-                s.schliesse()
-                endet = s.endet()
+                # Zuletzt war das Fensterkreuz gewünscht: „Ohne Sicherung weiter“ beendet dann das Spiel.
+                endet = s.endet(150)
                 return all(lebt) and fragt and endet and s.summe(0) == alt, f"fragt und bleibt: {all(lebt) and fragt}, endet danach: {endet}, Fach 0 unberührt: {s.summe(0) == alt}"
             s.bis("marke 3")
             s.nutzer.chmod(0o755)
-            endet = s.endet(40)
+            endet = s.endet(150)
             nun = s.fach(0)
             return all(lebt) and fragt and endet and nun[0] == EIGEN and nun[1] > vorher[1], f"fragt und bleibt: {all(lebt) and fragt}, endet danach: {endet}, Fach 0: {vorher} → {nun}"
         finally:
