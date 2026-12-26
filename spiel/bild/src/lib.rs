@@ -13,6 +13,8 @@ mod formen;
 mod geraetschaft;
 mod gewerk;
 mod geschichten;
+#[cfg(werkzeug)]
+mod gliedmass;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
@@ -780,9 +782,21 @@ impl INode3D for Spiel {
         if self.bildzahl == 5 {
             formen::speicher_holen();
         }
-        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
+        #[allow(unused_mut)]
+        let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
+        #[cfg(werkzeug)]
+        self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         heil::teil("Leute", || {
             t.leute.nass = t.natur.wetter().regen > 0.3;
+            t.leute.staemme.clear();
+            for m in &self.welt.leute {
+                if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
+                    && m.haltung == regeln::Haltung::Faellen
+                    && let Some(b) = self.welt.land.baeume.get(*i as usize)
+                {
+                    t.leute.staemme.insert(m.id, t.natur.stamm(&self.welt.land, b, leute::HIEBHOCH));
+                }
+            }
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);

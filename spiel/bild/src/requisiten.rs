@@ -306,7 +306,7 @@ impl Requisiten {
         l.steht = Some(ziel);
         if gross(r.was) {
             let clip = haltung(r);
-            tiere.gast(r.id, r.was, ziel, clip, if r.bei == Bei::Boden { schritt } else { 0. }, zeit, r.gross, feld);
+            tiere.gast(r.id, r.was, ziel, clip, if r.bei == Bei::Boden { schritt } else { 0. }, zeit, r.gross, welt, feld);
             return;
         }
         let gerollt = r.regung == Regung::Rollt && r.tempo <= 0.;

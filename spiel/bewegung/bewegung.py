@@ -304,10 +304,13 @@ class Pose:
             )
             breit, versatz = 0.188, 0.119
             x = -0.035 + 0.023 * schlag
-            y, z = 0.894 - 0.078 * schlag, 0.09 * schlag - 0.05
-            dreh = -0.71 + 0.83 * schlag
+            # Low, or a man's height of stump would be left standing.
+            y, z = 0.894 - 0.128 * schlag, 0.06 * schlag - 0.05
+            # The wind-up goes back over the right shoulder, not only to the side.
+            hol = weich((0.34 - schlag) / 0.28)
+            dreh = -0.71 + 0.83 * schlag - 0.3 * hol
             huefte = dreh * 0.37
-            beuge = 0.125 + 0.24 * schlag
+            beuge = 0.125 + 0.54 * schlag
             blick, nick = -0.14, 0.31 + 0.22 * schlag
         if name == "saegen":
             hub = -cos(2 * a + 0.13 * sin(a) + 0.105 * sin(2 * a))
@@ -595,8 +598,8 @@ class Pose:
                     ziel = stutz / m * (1 - frei) + ziel * frei + 0.196 * Z * sin(pi * frei)
                     r = E
             if name == "faellen":
-                r = ry(-1.35 + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 + 0.405 * schlag) @ ry(1.47)
-                ziel = np.array([-0.294 + 0.24 * schlag, 1.304 - 0.324 * schlag, 0.275 + 0.12 * schlag])
+                r = ry(-1.35 - 0.5 * hol + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 - 0.6 * hol + 0.7 * schlag) @ ry(1.47)
+                ziel = np.array([-0.294 + 0.24 * schlag, 1.304 + 0.12 * hol - 0.46 * schlag, 0.275 - 0.03 * hol + 0.12 * schlag])
                 if s > 0:
                     ziel += (r @ Y) * (0.192 - 0.027 * schlag)
             if name == "saegen":

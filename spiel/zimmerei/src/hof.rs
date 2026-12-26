@@ -141,11 +141,14 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
     bau.platz("bock", m + Y * 0.866, 0.);
     bau.platz("saegenhaken", m + V(1.06, 0.775, 0.), 0.);
     for r in [-1., 1.] {
-        let p = V(0.959 * r, 0.114, -1.31);
-        w.brett(0.944, EICHE, p - Z * 0.753, p + Z * 0.753, 0.148);
+        let p = V(0.959 * r, 0.114, -1.95);
+        w.brett(0.944, EICHE, p - Z * 0.46, p + Z * 0.46, 0.148);
+        // What is sawn lies at the side, clear of the trestle and of the way round it.
+        let p = V(1.5, 0.09, 0.75 + 0.62 * r);
+        w.brett(0.944, EICHE, p - X * 0.2, p + X * 0.2, 0.1);
     }
-    bau.platz("stamm", V(0., 0.188, -1.728), 0.);
-    bau.platz("bretter", V(0., 0.188, -0.996), 0.);
+    bau.platz("stamm", V(0., 0.188, -1.95), 0.);
+    bau.platz("bretter", V(1.5, 0.14, 0.75), FRAC_PI_2);
 }
 
 fn steg(w: &mut Werk, bau: &mut Bau) {

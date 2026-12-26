@@ -1473,6 +1473,7 @@ impl Welt {
                 self.pfahl_waende(&mut wand);
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
+                self.karte.umzaeunt(&self.zaeune());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
                 // What lay on a stage that is gone now lies ashore.

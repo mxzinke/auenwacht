@@ -13,6 +13,7 @@
 //!   raeder             turns sails and wheels back to where they began, for pictures that are compared
 //!   neu                builds the picture anew, with changed pictures and shapes
 //!   suche SECONDS      looks for faults while time passes: bodies in walls, carts and fences, jumps, sliding feet;
+//!                      suche SECONDS alle: everybody in the valley, not only those before the camera;
 //!                      suche SECONDS regeln: without the picture, a day in seconds
 //! Between two batches the world stands still and costs nothing. Whatever is not looked at is not drawn.
 use crate::*;
@@ -41,8 +42,10 @@ pub struct Live {
 /// Two pairs of eyes, one for the rules and one for feet and hands in the picture.
 struct Suche {
     regeln: pruefer::Pruefer,
-    bild: beobachten::Beobachter,
+    bild: gliedmass::Gliedmass,
     noch: f32,
+    /// Everybody in the valley, not only those before the camera.
+    alle: bool,
     zeit: f64,
     sekunde: f32,
 }
@@ -62,6 +65,9 @@ impl Live {
         // Large things stay in memory, or every other village would read them from the disk again.
         let halt = ["leute/leute.glb", "leute/tiere.glb", "leute/geraete.glb", "leute/waren.glb"].iter().filter_map(|p| formen::lade::<Resource>(&format!("res://{p}"))).collect();
         Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None })
+    }
+    pub fn sucht_alle(&self) -> bool {
+        self.suche.as_ref().is_some_and(|s| s.alle)
     }
     /// Waits for the next batch. The whole game sleeps meanwhile.
     fn hoere(&mut self) -> Option<String> {
@@ -264,7 +270,7 @@ impl Spiel {
             }
             "suche" => {
                 if let Some(l) = &mut self.live {
-                    l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), zeit: self.welt.zeit, sekunde: 0. });
+                    l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), alle: z.get(2).is_some_and(|w| w == "alle"), zeit: self.welt.zeit, sekunde: 0. });
                 }
             }
             "wann" => {
@@ -324,7 +330,9 @@ impl Spiel {
         let Some(mut s) = self.live.as_mut().and_then(|l| l.suche.take()) else { return false };
         let Some(t) = &self.teile else { return false };
         let w = &self.welt;
-        s.bild.messen(w, &t.leute, dt);
+        let auge = (!s.alle).then(|| t.kamera.knoten.get_global_position());
+        let leiber = t.leute.leiber(w).into_iter().chain(t.tiere.leiber(auge)).collect();
+        s.bild.messen(leiber, w.stunde(), dt);
         if w.zeit != s.zeit {
             s.zeit = w.zeit;
             s.regeln.schritt(w);
@@ -366,7 +374,7 @@ impl Spiel {
         for z in s.regeln.bericht().lines() {
             godot_print!("SPUR {z}");
         }
-        s.bild.bericht();
+        s.bild.bericht().iter().for_each(|z| godot_print!("SPUR {z}"));
         true
     }
     /// A picture on its way. True as long as no other order may begin.

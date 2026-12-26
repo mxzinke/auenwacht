@@ -160,8 +160,13 @@ fn fang_und_vlies_erst_in_der_hand() {
 
 #[test]
 fn ein_tag_im_dorf() {
+    // One late evening is chance, so three valleys have to show it.
+    let spaet: Vec<u32> = [1, 2, 3].into_iter().map(ein_tag).collect();
+    assert!(spaet.iter().sum::<u32>() <= 3, "{spaet:?}");
+}
+fn ein_tag(saat: u64) -> u32 {
     use Haltung::*;
-    let mut w = Welt::neu(1);
+    let mut w = Welt::neu(saat);
     let mut protokoll = BTreeMap::new();
     for m in w.dorf().filter(|m| m.tauglich()) {
         protokoll.insert(m.id, Vec::new());
@@ -202,7 +207,7 @@ fn ein_tag_im_dorf() {
         // Whoever is home late misses supper with the others or is still up at midnight.
         spaet += (v.len() < 8) as u32;
     }
-    assert!(spaet <= 1, "{spaet}");
+    spaet
 }
 
 #[test]
