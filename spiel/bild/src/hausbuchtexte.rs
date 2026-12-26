@@ -353,7 +353,7 @@ impl Thema {
             T::Laune => z("grund", "dank"),
             T::Zuzug => z("grund", "koffer"),
             T::Arbeit => z("lage", "keinehand"),
-            T::Bitten => z("knopf", "anliegen"),
+            T::Bitten => z("knopf", "frage"),
             T::Tag => z("zeit", "sonnenuhr"),
             T::Jahr => z("zeit", "herbst"),
             T::Gebiete => z("knopf", "karte"),
@@ -1024,7 +1024,13 @@ fn thema(x: Thema) -> Eintrag {
         ),
         T::Bitten => (
             "Wer am Burgtor wartet, will etwas.",
-            vec![reihe("Dank", lohn(&[Anliegen::Dach, Anliegen::Wache, Anliegen::Fest, Anliegen::Tuch, Anliegen::Werkzeug, Anliegen::Weg, Anliegen::Holz, Anliegen::Essen, Anliegen::Bier]))],
+            vec![
+                reihe("Dank", lohn(&[Anliegen::Dach, Anliegen::Wache, Anliegen::Fest, Anliegen::Tuch, Anliegen::Werkzeug, Anliegen::Weg, Anliegen::Holz, Anliegen::Essen, Anliegen::Bier])),
+                reihe("Zeit", vec![
+                    Bild(z("knopf", "frage"), "1 Tag".into(), "So lange wartet jemand auf Ja oder Nein"),
+                    Bild(z("grund", "wort"), format!("{} bis {}", crate::tafel::antwort::dauerwort(Anliegen::Holz.frist(true) as f32 * 24.), crate::tafel::antwort::dauerwort(Anliegen::Fest.frist(true) as f32 * 24.)), "So lange gilt dein Wort"),
+                ]),
+            ],
             "Sag nur ja, wenn du es schaffst. Gehaltenes Wort bringt Taler und viel gute Laune. Gebrochenes Wort ärgert mehr als ein Nein. Gar keine Antwort zählt als Nein.".into(),
             "Gestern wollte einer meine Mütze. Ich hab gesagt, das prüfen wir.",
         ),
@@ -1155,7 +1161,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("So geht es", vec![Bild(z("knopf", "wunsch"), String::new(), "Bestellen"), Pfeil, t(T::Markttag), Pfeil, taler("")]),
                 reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} bestellten Ladungen"))]),
             ],
-            format!("Bestell im Vorrat oder im Marktblatt, bezahlt wird, wenn der Wagen da ist. Der Preis steht dann schon fest, egal wie viel es ist. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch, wenn er gar nicht dran wäre."),
+            format!("Bestell im Vorrat oder im Marktblatt, bezahlt wird, wenn der Wagen da ist. Rät der Vogt dazu, liegt die Bestellung im Marktblatt bereit, und erst der Haken schickt sie ab. Der Preis steht dann schon fest, egal wie viel es ist. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch, wenn er gar nicht dran wäre."),
             "Ich hab mal einen Bären bestellt. Es war ein Tippfehler. Im Kopf.",
         ),
         T::Winterkohl => (
@@ -1377,6 +1383,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Bauen", vec![Bild(z("knopf", "bauen"), String::new(), "Haus wählen"), Pfeil, Bild(z("zeiger", "bauen_64"), String::new(), "Platz suchen"), Pfeil, wort("klicken")]),
                 reihe("Geht nicht", vec![Bild(z("zeiger", "nein_64"), String::new(), "Hier nicht"), wort("roter Boden, der Grund steht daneben")]),
+                reihe("Bleibt in der Hand", vec![Bild(z("bau", "wohnhaus"), String::new(), "Wohnhaus"), Bild(z("bau", "acker"), String::new(), "Acker")]),
                 reihe("Weglegen", vec![Bild(z("knopf", "rechts"), String::new(), "Rechtsklick"), wort("Rechtsklick")]),
             ],
             "Ein Klick auf freien Boden schlägt gleich ein Haus vor. Anbauten leuchten dort auf, wo sie passen. Mauern setzt du Ecke für Ecke, Straßen ziehst du oder klickst auf einen Trampelpfad.".into(),
@@ -1424,7 +1431,9 @@ const KNOEPFE: Liste = &[
     ("knopf", "markt", "Markt und Verkaufen"),
     ("knopf", "leute", "Leute"),
     ("knopf", "nachlese", "Was war los?"),
-    ("knopf", "anliegen", "Jemand will etwas sagen"),
+    ("knopf", "anliegen", "Eilt. Da braucht dich jemand"),
+    ("knopf", "frage", "Jemand fragt dich etwas"),
+    ("knopf", "plausch", "Nur eine Geschichte"),
     ("knopf", "wunsch", "Eine Bitte oder Bestellung"),
     ("knopf", "klatsch", "Getuschel, hör zu"),
     ("knopf", "schuerfer", "Schürfer schicken"),

@@ -27,3 +27,20 @@ convert $T/bau/wohnhaus.png \( "$A/zweig.png" \) -gravity southeast -geometry +0
 # Anbau: ein goldenes Pluszeichen. Setzling: der Baum aus dem Bild des Försters.
 convert $T/knopf/schliessen.png -background none -rotate 45 -trim +repage -resize 210x210 -gravity center -extent 256x256 "$Z/knopf/anbau.png"
 convert $T/bau/foerster.png -crop 112x190+10+14 +repage -trim +repage -resize 230x230 -background none -gravity center -extent 256x256 "$Z/knopf/setzling.png"
+# Die ruhigen Sprechblasen: „?“ fragt dich etwas, „…“ ist nur eine Geschichte. Das rote „!“ bleibt für das, was eilt.
+convert $T/knopf/anliegen.png -crop 50x100+46+62 +repage "$A/l.png"
+convert \( "$A/l.png" -flop \) "$A/l.png" +append -resize '104x212!' "$A/mitte.png"
+convert -size 104x212 xc:black -fill white -draw 'roundrectangle 10,10 93,201 24,24' -blur 0x5 "$A/weich.png"
+convert "$A/mitte.png" "$A/weich.png" -alpha off -compose CopyOpacity -composite "$A/flick.png"
+convert $T/knopf/anliegen.png "$A/flick.png" -geometry +76+18 -composite "$A/leer.png"
+# Nur innerhalb der Blase, der braune Rand bleibt der gemalte.
+convert "$A/leer.png" \( $T/knopf/anliegen.png -alpha extract -morphology Erode Disk:9 -blur 0x1 \) -alpha off -compose CopyOpacity -composite "$A/innen.png"
+convert $T/knopf/anliegen.png "$A/innen.png" -composite "$A/blase.png"
+blase() { # Zeichen, Grad, Farbe, Rand, Strich, Höhe, Ziel
+    convert -background none -font $T/schrift/Alegreya.ttf -weight 900 -pointsize "$2" -fill "$4" -stroke "$4" -strokewidth "$(($5 + 9))" label:"$1" "$A/aussen.png"
+    convert -background none -font $T/schrift/Alegreya.ttf -weight 900 -pointsize "$2" -fill "$3" -stroke "$3" -strokewidth "$5" label:"$1" "$A/farbe.png"
+    convert "$A/aussen.png" "$A/farbe.png" -gravity center -composite -trim +repage "$A/z.png"
+    convert "$A/blase.png" "$A/z.png" -gravity center -geometry "+4$6" -composite "$Z/knopf/$7.png"
+}
+blase '?' 190 '#2f7fa6' '#0f2a3a' 14 -14 frage
+blase '…' 210 '#8a5a2a' '#3a1d09' 6 -14 plausch

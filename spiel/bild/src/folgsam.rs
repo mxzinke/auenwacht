@@ -15,7 +15,7 @@ fn platz(welt: &Welt, a: Art, stur: bool) -> Option<(Ort, f32)> {
     if a.anbau() && a != Art::Acker {
         return erste(Frage::An(a));
     }
-    erste(Frage::Gut(a)).or_else(|| irgendwo(welt, a))
+    platzsuche::leuchtet(welt, a).and_then(|l| l.0.first().copied()).or_else(|| irgendwo(welt, a))
 }
 fn irgendwo(welt: &Welt, a: Art) -> Option<(Ort, f32)> {
     let burg = welt.bauten[0].tuer();
