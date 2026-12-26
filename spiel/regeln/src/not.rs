@@ -443,7 +443,7 @@ impl Welt {
         let leute = self.einwohner();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
-        let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32) + self.kirche().map_or(0., |b| b.kirchenglanz()) + 0.02 * self.geschmueckt().min(3) as f32;
+        let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32) + self.kirche().map_or(0., |b| b.kirchenglanz()) + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
         // Shoes: only a matter once somebody could do something about it.
         let wege = self.erlaubt(Weg);
         let nass = wege && self.regentag();

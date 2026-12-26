@@ -16,8 +16,10 @@ pub const WAND: f32 = 3.;
 
 /// What comes onto the table, best first.
 pub const SPEISE: [Ware; 4] = [Brot, Fisch, Salzfisch, Bier];
+/// Thalers for a bed: pilgrim, messenger, dealer.
+pub const BETT: [i32; 3] = [3, 4, 5];
 /// Thalers more for whoever had supper.
-const ZEHRUNG: i32 = 2;
+pub const ZEHRUNG: i32 = 2;
 /// The foot of the stair, on the paving and on the street.
 const ANTRITT: [Ort; 2] = [[5.1, MITTE], [5.1, 5.5]];
 /// One keeps to the right: up along the rail, down along the wall.
@@ -213,9 +215,9 @@ impl Welt {
             return 0;
         }
         let bett = match (m.rolle, m.gesicht) {
-            (Rolle::Haendler(_), _) => 5,
-            (_, 61..=67) => 3,
-            _ => 4,
+            (Rolle::Haendler(_), _) => BETT[2],
+            (_, 61..=67) => BETT[0],
+            _ => BETT[1],
         };
         bett + if self.zimmer(m.id).is_some_and(|z| z.satt) { ZEHRUNG } else { 0 }
     }
