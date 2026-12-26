@@ -98,17 +98,18 @@ pub(super) fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<MeshInstance3D> {
     d.resize(128 * 64 * 4);
     for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
         let x = (i % 128) as f32 / 63.5 - 1.;
-        let y = (i / 128) as f32 / 31.5 - 1. - 0.059 * (x * 9.).sin();
+        let y = (i / 128) as f32 / 31.5 - 1.3 - 0.03 * (x * 9.).sin();
         let k = 1. - x * x - 0.08 * (x * 53.).cos();
-        if y.abs() > k {
+        // The axe comes down at a slant: a tall face in its own shade above, a narrow floor below.
+        if y < -1.2 * k || y > 0.55 * k {
             continue;
         }
-        let farbe = if y.abs() < k * 0.158 {
-            [71, 36, 17, 255]
+        let farbe = if y.abs() < k * 0.09 {
+            [84, 52, 32, 255]
         } else if y < 0. {
-            [167, 96, 39, 255]
+            [178, 146, 100, 255]
         } else {
-            [231, 176, 99, 255]
+            [228, 192, 136, 255]
         };
         p.copy_from_slice(&farbe);
     }

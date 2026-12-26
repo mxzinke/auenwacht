@@ -12,7 +12,7 @@ sed 's/^instance uniform float licht : instance_index(2).*/instance uniform floa
 { printf 'shader_type spatial;\n#define TROCKEN\n'; sed '/texture(lichtkarte,ort)/d' godot/natur/boden.gdshaderinc; } > "$A/boden.gdshader"
 # Der Blick aus TITELBLICK in bild/src/lib.rs, 0,52 im Bogenmaß sind 29,79 Grad. Ohne Leute und Rauch, die kommen im Auftritt dazu.
 # Der Morgen ist der Abend rückwärts: So bleibt die Sonne, wo sie im Titelbild steht.
-printf '%s\n' "tempo 0" "blick -4 0 29.79 60 0.3" "ohne" "warte 40" "fort rauch" "fort kleid" "warte 12" "bild $A/tag.png" \
+printf '%s\n' "tempo 0" "blick -4 0 29.79 60 0.3" "ohne" "warte 40" "fort rauch" "fort Leute" "warte 12" "bild $A/tag.png" \
   "tiefe 1" "warte 6" "bild $A/tiefe.png" "tiefe 0" "uhr heute 22" "warte 20" "bild $A/nacht_an.png" \
   "shader shader/glas $A/glas.gdshader" "shader natur/boden_trocken $A/boden.gdshader" "lampen -1" "fort schein" "fort glut" "warte 20" "bild $A/nacht_aus.png" \
   "uhr heute 19.45" "warte 20" "bild $A/blau.png" "uhr heute 18.75" "warte 20" "bild $A/gold.png" "ende" > "$A/spur"

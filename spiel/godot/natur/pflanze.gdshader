@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
+#include "rand.gdshaderinc"
 #include "res://natur/sonne.gdshaderinc"
 #define FERNE
 varying vec4 ferne;
@@ -79,9 +80,6 @@ void fragment() {
     FOG=ferne;
     ALBEDO=mond(c);
     ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
-    ALPHA_SCISSOR_THRESHOLD=.39;
-    // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.
-    ALPHA_ANTIALIASING_EDGE=0.27;
-    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    BLATTRAND(.39,.27,UV*vec2(textureSize(blatt,0)))
     BELICHTE_LAUB
 }
