@@ -15,6 +15,7 @@ varying vec3 ton;
 varying flat int art;
 varying flat float rispe;
 varying flat float kohl;
+varying flat float schilf;
 // Twigs give way to a body and close behind it.
 vec2 weicht(vec2 p,vec2 wer){
     vec2 d=p-wer;
@@ -35,6 +36,7 @@ void vertex(){
     art=nr<4. ? 3 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;
     rispe=float(nr==9.);
     kohl=float(nr==15.);
+    schilf=float(nr==14.);
     float h=max(0.,VERTEX.y-fuss.y);
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     vec2 ader=textureLod(erze,p,0.).ga;
@@ -77,7 +79,10 @@ void vertex(){
     float a=TIME*1.72+dot(fuss.xz,vec2(1.17,.82));
     float wogt=sin(a)+.21*sin(a*3.1);
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
-    ton=geschaut(wiesenton(fuss.xz,g),fuss.xz);
+    ton=wiesenton(fuss.xz,g);
+    // Reed stands dry and yellow from the late autumn until the new shoots come.
+    if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
+    ton=geschaut(ton,fuss.xz);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
         float herbst=smoothstep(.48,.64,jahresgang);
@@ -114,7 +119,7 @@ void fragment(){
     float oben=n.y;
     IRRADIANCE=himmelslicht(n);
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
-    ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : .28)));
+    ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : .28-.18*schilf)));
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;
     // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.

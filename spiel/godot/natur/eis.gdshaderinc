@@ -48,10 +48,10 @@ Eis eisdecke(vec2 p,float tief,vec4 zug,vec3 sonne) {
     // Before that it rots: holes open in the middle of the plates, and around them the ice stands full of water.
     float faul=0.;
     if (tau>.2) {
-        float wo=.50*zug.r+.30*zug.a+.20*e.wolke.g+.10*(e.fein.a-.5)+.05*(e.fein.r-.3);
+        float wo=.62*zug.r+.18*zug.g+.20*e.wolke.g;
         float ab=mix(.70,.50,smoothstep(.2,.75,tau));
         faul=smoothstep(ab-.09,ab,wo);
-        float loch=smoothstep(ab,ab+.018,wo);
+        float loch=smoothstep(ab,ab+.035,wo);
         haut*=1.-loch;
         e.rand*=1.-loch;
     }
