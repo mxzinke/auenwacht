@@ -10,8 +10,9 @@ mod reihe;
 mod vorhaben;
 mod waren;
 mod wehr;
-use self::reihe::*;
-pub use self::{vorhaben::*, waren::*, wehr::*};
+pub use self::wehr::auf_dem_weg;
+use self::{reihe::*, wehr::*};
+pub use self::{vorhaben::*, waren::*};
 
 pub type Zeichen = (&'static str, String);
 #[derive(Clone)]
@@ -391,6 +392,67 @@ mod proben {
         w.zeit += regeln::TAG as f64 / 6.;
         assert!(w.stunde() > 11. && w.sold_fehlt() > 0);
         assert!(!mahnt(&w));
+    }
+    /// A winter morning, cabbage for six days, not a log anywhere, and twelve thalers.
+    fn kalter_morgen() -> Welt {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(1);
+        w.ohne_vorfaelle = true;
+        w.zeit = (12. + 9. / 24.) * regeln::TAG as f64;
+        w.taler = 12;
+        w.leute.iter_mut().for_each(|m| (m.plan, m.traegt) = (Default::default(), None));
+        for x in Ware::ESSEN.into_iter().chain([Ware::Brennholz, Ware::Kohle]) {
+            w.bauten.iter_mut().for_each(|b| b.lager[x] = 0);
+            w.dinge.retain(|d| d.ware != x);
+        }
+        while w.essen_reicht() < 6. {
+            w.bauten[0].lager[Ware::Kohl] += 1;
+        }
+        w
+    }
+    /// Cold and fed: the purse goes for wood, as much as it bears, and not for more cabbage.
+    #[test]
+    fn am_kalten_ofen_kauft_er_keinen_kohl() {
+        let mut w = kalter_morgen();
+        w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (1., 0.));
+        for krank in [false, true] {
+            w.leute.iter_mut().for_each(|m| m.krank = krank);
+            let r = rat(&w);
+            let Wunsch::Tu(Befehl::Bestelle(x, n)) = r.tu else { panic!("{}", r.text) };
+            println!("{} ({n})", r.text);
+            assert_eq!(x, Ware::Brennholz, "{}", r.text);
+            assert!(n > 0 && n as i32 * w.bestellpreis(x) <= w.taler, "{n} für {}", w.taler);
+        }
+    }
+    /// Everybody lies in bed and the dealer comes after the funeral: he does not sell that as help, he has sent to the monastery.
+    #[test]
+    fn was_zu_spaet_kommt_raet_er_nicht() {
+        let mut w = kalter_morgen();
+        while w.bringt_wann(Ware::Brennholz).unwrap().0 < w.tag() + 2 {
+            w.zeit += regeln::TAG as f64;
+        }
+        w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (4.5, 0.));
+        w.leute.iter_mut().for_each(|m| m.krank = true);
+        let r = rat(&w);
+        println!("{}", r.text);
+        assert!(w.brueder_kommen() && r.text.contains("Kloster") && !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))), "{}", r.text);
+    }
+    /// Spears for the whole tower are on order: he does not ask for the same ones again, not even while somebody carries them to the tower.
+    #[test]
+    fn bestellte_spiesse_bestellt_er_nicht_noch_einmal() {
+        use Art::*;
+        let mut w = mit(1, Fischer, &[Forsthuette, Holzfaeller, Saege, Uferhaus, Fischer, Wachturm]);
+        w.taler = 300;
+        let turm = w.bauten.iter().find(|b| b.art == Wachturm).unwrap().id;
+        w.leute.iter_mut().filter(|m| m.tauglich()).take(3).for_each(|m| m.arbeit = Some(turm));
+        let spiess = |w: &Welt| abhilfe(w, Ware::Waffen, w.spiesse_fehlen(), 1).is_some();
+        assert!(w.spiesse_fehlen() >= 3 && spiess(&w));
+        let n = w.spiesse_fehlen();
+        w.befehl(Befehl::Bestelle(Ware::Waffen, n)).unwrap();
+        assert!(w.spiesse_fehlen() == 0 && !spiess(&w));
+        w.bestellt[Ware::Waffen as usize] = 0;
+        w.leute[0].traegt = Some((Ware::Waffen, n));
+        assert!(w.spiesse_fehlen() == 0 && !spiess(&w));
     }
     /// Where the master has died today nobody can be sent, and nobody is asked for.
     #[test]

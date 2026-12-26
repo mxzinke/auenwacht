@@ -13,6 +13,7 @@ mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod fleck;
 mod folgsam;
 mod formen;
 mod geraetschaft;
@@ -33,6 +34,7 @@ mod jahreslauf;
 mod kamera;
 mod kirche;
 mod klickprobe;
+mod lampen;
 #[cfg(test)]
 mod langzeit;
 #[cfg(test)]
@@ -50,6 +52,7 @@ mod reif;
 mod requisiten;
 mod schau;
 mod schein;
+mod schirm;
 mod spiel;
 mod spur;
 mod spuren;
@@ -94,7 +97,18 @@ use wendelin::Spruch;
 
 struct Erweiterung;
 #[gdextension]
-unsafe impl ExtensionLibrary for Erweiterung {}
+unsafe impl ExtensionLibrary for Erweiterung {
+    /// The first thing Godot asks, long before there is a window. The level itself is the usual one.
+    fn min_level() -> godot::init::InitLevel {
+        schirm::vor_dem_fenster();
+        godot::init::InitLevel::Scene
+    }
+    fn on_stage_init(stufe: godot::init::InitStage) {
+        if stufe == godot::init::InitStage::Scene {
+            schirm::nach_dem_fenster();
+        }
+    }
+}
 
 struct Teile {
     natur: Landschaft,
@@ -112,6 +126,7 @@ struct Teile {
     winter: winterzeichen::Winterzeichen,
     wirkung: wirkung::Wirkung,
     gewitter: gewitter::Gewitter,
+    lampen: lampen::Lampen,
     belagerung: wehr::Belagerung,
     truppe: truppe::Truppe,
     kamera: kamera::Kamera,

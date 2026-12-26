@@ -189,7 +189,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         }
         Was::Mangel(_, n) => schlecht("grund", "hunger", if *n == 1 { "In einem Haus blieb der Topf leer".into() } else { format!("In {n} Häusern blieb der Topf leer") }),
         Was::Bleibt(n) => gut("grund", "dach", format!("Familie {n} packt wieder aus")),
-        Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster helfen beim Begraben".into()),
+        Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster kommen helfen, mit Brot und Holz".into()),
         Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
         Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),
         Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat {}eine Bitte", if m.nr > 0 { "wieder " } else { "" })),
@@ -295,9 +295,12 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Versiegt(w) => schlecht("ware", &s(w.name()), format!("Die Ader ist leer: {}", w.name())),
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => {
-            let text = match festzeit((m.zeit / regeln::TAG as f64) as u32) {
-                Festzeit::Schlicht => "Heute wird am Feuer gefeiert".into(),
-                z => format!("Heute ist {}", z.name()),
+            let tag = (m.zeit / regeln::TAG as f64) as u32;
+            let text = match festzeit(tag) {
+                Festzeit::Schlicht => "Heute Abend wird am Feuer gefeiert".into(),
+                // The stalls stay where they are and open again the next evening.
+                Festzeit::Weihnacht if festzeit(tag + 1) == Festzeit::Weihnacht => format!("Weihnachtsmarkt! Ab heute jeden Abend ab {:.0} Uhr", regeln::fest::BEGINN),
+                z => format!("Heute Abend ist {}", z.name()),
             };
             gut("knopf", "fest", text)
         }

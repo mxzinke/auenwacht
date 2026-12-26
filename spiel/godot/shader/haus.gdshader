@@ -1,6 +1,6 @@
 // Every part of a house knows when it is built. Colours come divided by three.
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_back,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/kante.gdshaderinc"
 uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bild_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -18,12 +18,10 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 // Where it has burnt, and how far.
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
-global uniform float schnee;
 global uniform float flocken;
 varying vec3 ort;
-global uniform float nass;
 global uniform vec2 wind;
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 #include "res://natur/schnee.gdshaderinc"
 varying float oben;
 // Which way it faces: 1 into the weather, that is north west, 0 in its lee.
@@ -31,7 +29,7 @@ varying float luv;
 varying float sockel;
 varying float hoehe;
 #include "res://natur/gestein.gdshaderinc"
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 
 // Gold tower over a silver river, with an embroidered edge.
 vec3 wappen(vec2 uv) {
@@ -80,8 +78,10 @@ void vertex() {
 	vec3 welt = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	oben = welt.y;
 	luv = clamp(.5 - dot(welt.xz, vec2(.62, .94)), 0., 1.);
+	SONNENWAERTS
 }
 void fragment() {
+	SEITE
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 ton = vec3(1.);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
@@ -134,46 +134,49 @@ void fragment() {
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
 	float frei = step(schirm, ort.y)*step(.475,COLOR.a), feucht = nass * frei;
-	float weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
-	if (fels) weiss=schnee*frei*felsschnee((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,glatt,rau);
-	// A table that is wiped (Werk::gewischt).
-	if (uv.z==1. && UV.x>=450.) weiss=0.;
-	// On turf it holds where a board has long let it slide.
-	if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
-	// Snow also bridges the short risers between the courses of a roof.
-	if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
-	if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
-		// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
-		float naht=smoothstep(.15,.256,UV2.y-uv.z);
-		float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
-		float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
-		// Around a warm chimney it lies thinner, but no bare circle of clay shines out of the white.
-		weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
-		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
-		// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
-		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht+.15*flocken;
-		weiss*=1.-.94*(1.-smoothstep(.42,.445,halt));
-		// Under a closed cover there is no rime to work out.
-		if (schnee<.98) {
-			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
-			// Spread evenly over red clay it would only turn the roof lilac.
-			// The patches carry it, near and far: a lip that decides alone turns every roof into a striped awning.
-			float fern=smoothstep(26.,75.,-VERTEX.z);
-			float sitz=.015+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
-			// From far off a mottled roof is noise: there one whole side goes white before the next, the weather side first.
-			float ganz=texture(bild,vec3(ort.xz*.014,2.)).r;
-			sitz=mix(sitz,.30*luv+.50*ganz+.05*drift+.15*flocken,smoothstep(40.,95.,-VERTEX.z));
-			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
-			// White or clay, seldom anything between: half covered, a red roof goes lilac.
-			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
+	float weiss = 0.;
+	if (schnee>0.) {
+		weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
+		if (fels) weiss=schnee*frei*felsschnee((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,glatt,rau);
+		// A table that is wiped (Werk::gewischt).
+		if (uv.z==1. && UV.x>=450.) weiss=0.;
+		// On turf it holds where a board has long let it slide.
+		if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
+		// Snow also bridges the short risers between the courses of a roof.
+		if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
+			// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
+			float naht=smoothstep(.15,.256,UV2.y-uv.z);
+			float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
+			float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
+			// Around a warm chimney it lies thinner, but no bare circle of clay shines out of the white.
+			weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
+			weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
+			// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
+			float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht+.15*flocken;
+			weiss*=1.-.94*(1.-smoothstep(.42,.445,halt));
+			// Under a closed cover there is no rime to work out.
+			if (schnee<.98) {
+				// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
+				// Spread evenly over red clay it would only turn the roof lilac.
+				// The patches carry it, near and far: a lip that decides alone turns every roof into a striped awning.
+				float fern=smoothstep(26.,75.,-VERTEX.z);
+				float sitz=.015+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
+				// From far off a mottled roof is noise: there one whole side goes white before the next, the weather side first.
+				float ganz=texture(bild,vec3(ort.xz*.014,2.)).r;
+				sitz=mix(sitz,.30*luv+.50*ganz+.05*drift+.15*flocken,smoothstep(40.,95.,-VERTEX.z));
+				weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
+				// White or clay, seldom anything between: half covered, a red roof goes lilac.
+				weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
+			}
+		} else if (weiss>.001 && schnee<.98 && !fels) {
+			// Turf whitens with the meadow around it, wood and stone later.
+			float sitz=texture(bild,vec3(ort.xz*.31,2.)).r+(uv.z==7. && COLOR.g>COLOR.r ? .22 : 0.);
+			weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 		}
-	} else if (weiss>.001 && schnee<.98 && !fels) {
-		// Turf whitens with the meadow around it, wood and stone later.
-		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r+(uv.z==7. && COLOR.g>COLOR.r ? .22 : 0.);
-		weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
+		// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
+		if (uv.z==7. && UV.y>=450.) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
 	}
-	// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
-	if (uv.z==7. && UV.y>=450.) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
 	if (russ.w>.0) {
 		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
 		float kohle=1.-smoothstep(russ.w*.55,russ.w,length(ort-russ.xyz)+(rand-1.)*russ.w*.5);
@@ -223,7 +226,8 @@ void fragment() {
 	KANTEN(NORMAL,flach)
 	AO = min(FUGE, schatten * mix(.57,1.,sockel));
 	AO_LIGHT_AFFECT = 0.35;
-	HIMMELSLICHT
-	SPIEGELLICHT
+	// Dry clay and plaster have no gleam worth reckoning, and what is only smooth throws back the light around it.
+	if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
+	else BELICHTE
 	FOG = dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
 }

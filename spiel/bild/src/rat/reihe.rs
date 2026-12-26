@@ -130,14 +130,19 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
     // Nobody can get up any more: telling them to work helps nobody.
     let gross = || welt.dorf().filter(|m| m.tot.is_none() && m.wer != regeln::Wer::Kind);
     if gross().next().is_some() && gross().all(|m| m.krank || m.wund > 0) {
-        let koepfe = welt.einwohner() as u32;
-        let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
-        let scheite = welt.bestand(Ware::Brennholz) + welt.bestand(Ware::Kohle);
-        for (w, fehlt) in [(Ware::Kohl, essen < koepfe), (Ware::Brennholz, welt.heizbedarf() > 0.5 && (scheite as usize) < welt.haushalte.len())] {
-            if let Some((tag, gast)) = welt.bringt_wann(w).filter(|_| fehlt && welt.bestellt[w as usize] == 0) {
-                let text = format!("Es liegen alle im Bett. Ich hab die Betten gezählt, dann meins dazu. {}", texte::bestelle(w, gast, tag - welt.tag().min(tag)));
-                return rat(text, "krank", ("gesicht", texte::gastbild(gast).into()), Wunsch::Tu(Befehl::Bestelle(w, 24.max(2 * welt.haushalte.len() as u16))));
-            }
+        // Whatever runs out sooner is ordered first: with cabbage for a week and cold ovens nobody buys cabbage.
+        let mut fehlt = [(Ware::Kohl, welt.essen_reicht() < 4.), (Ware::Brennholz, welt.feuer_reicht() < 4.)];
+        if welt.holz_vor_essen() {
+            fehlt.reverse();
+        }
+        let wagen = |w| wagen(welt, w, 24.max(2 * welt.haushalte.len() as u16)).filter(|r| matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))) && !zu_spaet(welt, r));
+        if let Some(r) = fehlt.into_iter().filter(|x| x.1 && welt.bestellt[x.0 as usize] == 0).find_map(|x| wagen(x.0)) {
+            return rat(format!("Es liegen alle im Bett. Ich hab die Betten gezählt, dann meins dazu. {}", r.text), "krank", r.was, r.tu);
+        }
+        if welt.zu_helfen().is_none()
+            && let Some(r) = kloster(welt)
+        {
+            return Some(r);
         }
     }
     let Some(h) = welt.zu_helfen().and_then(|h| welt.haushalt(h)) else {
@@ -174,8 +179,8 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
 pub(super) fn naechster(welt: &Welt) -> Rat {
     dringend(welt).or_else(|| zu_tun(welt)).unwrap_or_else(|| zum_rang(welt))
 }
-/// What hurts now or before the week is over: hunger, cold, a feud, empty hands on the tower, an empty purse.
-fn dringend(welt: &Welt) -> Option<Rat> {
+/// Empty plates now, or the day after tomorrow.
+fn hungert(welt: &Welt) -> Option<Rat> {
     let ganz = welt.haushalte.len() as u32;
     let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
     let hungrig = welt.haushalte.iter().filter(|h| h.hunger > 0.).count();
@@ -217,8 +222,13 @@ fn dringend(welt: &Welt) -> Option<Rat> {
             }
         }
     }
+    None
+}
+/// Cold ovens, and nothing in store to light them with.
+fn friert(welt: &Welt) -> Option<Rat> {
+    let ganz = welt.haushalte.len() as u32;
     if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
-        if let Some(r) = abhilfe(welt, Ware::Brennholz, 2 * ganz as u16, 0).or_else(|| winterholz(welt)) {
+        if let Some(r) = holz_her(welt) {
             let r = Rat {
                 text: dazu(&heute(welt, &["Der Ofen ist kalt. ", "Ich trag jetzt die Mütze im Bett. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]), &r),
                 warum: ("grund", "kalt".into()),
@@ -229,6 +239,15 @@ fn dringend(welt: &Welt) -> Option<Rat> {
                 return Some(r);
             }
         }
+    }
+    None
+}
+/// What hurts now or before the week is over: hunger, cold, a feud, empty hands on the tower, an empty purse.
+fn dringend(welt: &Welt) -> Option<Rat> {
+    // Whatever ends sooner hurts first, and the purse is there only once.
+    let zwei: [fn(&Welt) -> Option<Rat>; 2] = if welt.holz_vor_essen() { [friert, hungert] } else { [hungert, friert] };
+    if let Some(r) = zwei.into_iter().find_map(|f| f(welt)) {
+        return Some(r);
     }
     // The winter announces itself, unlike the robbers.
     if let Some(r) = winterholz(welt) {
@@ -260,7 +279,7 @@ fn dringend(welt: &Welt) -> Option<Rat> {
         return Some(r);
     }
     // Before the first robber comes, not after the eleventh.
-    let n = spiesse(welt);
+    let n = welt.spiesse_fehlen();
     let teuer: i32 = Ware::ALLE.iter().map(|&w| welt.bestellt[w as usize] as i32 * (w.wert() + 1)).sum();
     let leer = welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0);
     if n > 0 && (leer || welt.bauten.iter().any(|b| b.art == Art::Wachturm && !b.fertig())) {

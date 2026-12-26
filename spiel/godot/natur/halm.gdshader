@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/fuge.gdshaderinc"
 #include "wiese.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
@@ -8,6 +8,7 @@ uniform sampler2D erze : repeat_disable,filter_linear;
 uniform sampler2D liegt : repeat_disable,filter_linear;
 uniform float reicht=48.;
 
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
@@ -44,15 +45,14 @@ void vertex(){
         c=geschaut(c,fuss.xz);
         COLOR.rgb*=c*(1.-.42*weg.b)*wolkenschatten(fuss.xz)*(1.-.24*nass)*(1.-.5*hof.a*(1.-hof.g));
     }
+    NORMAL=sonnenlicht;
 }
-#include "res://natur/luftlicht.gdshaderinc"
-global uniform vec3 sonnenlicht;
 void fragment(){
     AO=FUGE;
     SPECULAR=0.;
-    IRRADIANCE=himmelslicht(vec3(0.,1.,0.));
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
     NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
     ALBEDO=mond(COLOR.rgb);
     ROUGHNESS=1.;
+    BELICHTE
 }

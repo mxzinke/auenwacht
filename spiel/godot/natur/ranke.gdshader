@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap,alpha_to_coverage;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
 #include "wiese.gdshaderinc"
 // Beans and flowers between the cabbages: the same bed, the same numbers, but made of leaves on cards.
 // Light from the windows, as it falls on the ground.
@@ -10,7 +10,7 @@ instance uniform vec3 stand=vec3(1.,0.,1.);
 varying flat float busch;
 varying float fenster;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=INSTANCE_CUSTOM.y;
@@ -25,8 +25,10 @@ void vertex(){
     VERTEX.y-=schnee*.05;
     fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;
     COLOR.rgb*=(.86+.26*wurf)*wolkenschatten(fuss.xz)*(1.-.22*nass);
+    SONNENWAERTS_WELT
 }
 void fragment(){
+    SEITE
     SPECULAR=0.;
     ROUGHNESS=.9;
     vec4 f=texture(blatt,UV);
@@ -38,5 +40,5 @@ void fragment(){
     ALPHA_SCISSOR_THRESHOLD=.38;
     ALPHA_ANTIALIASING_EDGE=.3;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
-    HIMMELSLICHT
+    BELICHTE_LAUB
 }

@@ -1,16 +1,15 @@
 shader_type spatial;
-render_mode cull_disabled,specular_disabled;
+render_mode cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/fuge.gdshaderinc"
 uniform sampler2D tuch : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap,repeat_enable;
-global uniform float tageslicht;
 instance uniform float blass=0.;
 // The dye of this one person, for the cloth on top and the one below, as a factor on the painted colour.
 instance uniform vec3 farbe_oben=vec3(1.);
 instance uniform vec3 farbe_unten=vec3(1.);
 // On a head only what is painted in this colour takes the dye: the hood, not the hair.
 instance uniform vec3 kopf_alt=vec3(0.);
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 // Every pair of eyes blinks at its own time. While somebody talks, the mouth moves.
 instance uniform float person=0.;
 instance uniform float spricht=0.;
@@ -19,7 +18,7 @@ instance uniform float narbe=0.;
 varying float lid;
 varying float mund;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex() {
     float t=TIME+person*7.31;
     float takt=3.1+1.9*fract(person*.618);
@@ -28,9 +27,11 @@ void vertex() {
     float zwei=step(.7,fract(floor(t/takt)*.37+person));
     lid=max(1.-smoothstep(.0,.075,abs(f-.09)),zwei*(1.-smoothstep(.0,.075,abs(f-.37))));
     mund=spricht*max(0.,sin(t*8.7)*.6+sin(t*13.9+person)*.55)*smoothstep(-.35,.1,sin(t*1.9+person));
+    SONNENWAERTS
 }
 
 void fragment() {
+    SEITE
     AO=FUGE;
     vec2 ort=UV;
     bool haut=UV.y>.75;
@@ -115,5 +116,5 @@ void fragment() {
         ROUGHNESS=.55;
     }
     NORMAL=erhaben(NORMAL,TANGENT,BINORMAL,falten,1.);
-    HIMMELSLICHT
+    BELICHTE
 }

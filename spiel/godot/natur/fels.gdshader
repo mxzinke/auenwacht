@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/kante.gdshaderinc"
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 #include "wiese.gdshaderinc"
 #include "gestein.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
@@ -9,9 +9,8 @@ uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable,filter_linear;
 varying vec3 ort;
-varying vec3 flanke;
 varying float ueber;
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -38,12 +37,12 @@ void vertex(){
     COLOR.rgb*=mix(vec3(.90,.93,1.),vec3(1.06,1.,.92),fract(wurf*7.3))*wolkenschatten(fuss.xz);
     COLOR.rgb*=mix(vec3(1.),mix(vec3(.16,.17,.20),vec3(1.10,.60,.40),step(ader.y,ader.x)),smoothstep(.06,.39,max(ader.x,ader.y)));
     ort=VERTEX;
-    flanke=NORMAL;
+    SONNENWAERTS_WELT
 }
 void fragment(){
     SPECULAR=0.;
-    vec3 n=normalize(FRONT_FACING ? NORMAL : -NORMAL);
-    n=mat3(INV_VIEW_MATRIX)*n;
+    SEITE
+    vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
     vec3 glatt=n;
     float nah=1.-smoothstep(25.,70.,-VERTEX.z);
     if (nah>.01) n=felsrelief(ort,n,nah);
@@ -55,6 +54,6 @@ void fragment(){
     ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),weiss));
     AO=FUGE;
     ROUGHNESS=.97;
-    HIMMELSLICHT
+    BELICHTE
     KANTEN(NORMAL,mat3(VIEW_MATRIX)*glatt)
 }

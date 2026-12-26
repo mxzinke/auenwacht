@@ -99,6 +99,7 @@ impl Fackel {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&c);
             m.set_position(Vector3::UP * mitte);
+            crate::lampen::bescheint(&mut m);
             sicht(&m, 0., 60.);
             knoten.add_child(&m);
             m

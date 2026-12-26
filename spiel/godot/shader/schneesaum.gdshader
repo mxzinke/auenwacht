@@ -1,8 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://natur/fuge.gdshaderinc"
-global uniform float schnee;
-global uniform float tageslicht;
+#include "res://natur/stand.gdshaderinc"
 
 #include "res://natur/luftlicht.gdshaderinc"
 // The texture layers of the houses.

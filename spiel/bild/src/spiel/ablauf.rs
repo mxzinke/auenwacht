@@ -192,6 +192,7 @@ impl Spiel {
                 let b = t.kamera.ist;
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }
+            t.natur.blitz(t.gewitter.schein.0, t.gewitter.schein.1);
         });
         heil::regt(ruht, "Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
@@ -212,6 +213,7 @@ impl Spiel {
             t.eisloecher.zeige(&self.welt);
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, dt);
             t.haeuser.schein.zeige();
+            t.lampen.zeige(t.kamera.knoten.get_position());
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

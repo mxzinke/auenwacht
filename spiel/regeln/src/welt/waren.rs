@@ -95,7 +95,7 @@ impl Welt {
         if b.abriss {
             return true;
         }
-        if !b.fertig() || matches!(b.art, Wohnhaus | Taverne) {
+        if !b.fertig() || b.art == Taverne || b.art == Wohnhaus && self.bewohnt(b.id) {
             return false;
         }
         match b.art {

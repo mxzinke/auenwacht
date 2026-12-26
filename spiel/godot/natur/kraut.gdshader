@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap, alpha_to_coverage;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
 #include "wiese.gdshaderinc"
 // Who walks near the camera, two places to a column.
 global uniform mat4 gaenger;
@@ -25,6 +25,7 @@ vec2 weicht(vec2 p,vec2 wer){
     float l=length(d);
     return l<.80 ? d/max(l,.05)*(.80-l) : vec2(0.);
 }
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -107,10 +108,10 @@ void vertex(){
     }
     COLOR.rgb*=(.86+.26*wurf)*schatten*(1.-.22*nass);
     if (art!=3) VERTEX.y-=schnee*.45*h;
+    SONNENWAERTS_WELT
 }
-#include "res://natur/luftlicht.gdshaderinc"
-global uniform vec3 sonnenlicht;
 void fragment(){
+    SEITE
     SPECULAR=0.;
     vec4 f=texture(blatt,UV);
     vec3 c=f.rgb;
@@ -132,7 +133,6 @@ void fragment(){
     if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
     float oben=n.y;
-    IRRADIANCE=himmelslicht(n);
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
     ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : .28-.18*schilf)));
     ALPHA=f.a;
@@ -141,4 +141,5 @@ void fragment(){
     ALPHA_ANTIALIASING_EDGE=0.26;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
     ROUGHNESS=art==3 ? .55 : 0.;
+    BELICHTE_LAUB
 }

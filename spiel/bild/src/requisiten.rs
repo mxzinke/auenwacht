@@ -453,6 +453,7 @@ impl Requisiten {
             let mut x = MeshInstance3D::new_alloc();
             x.set_mesh(&m);
             x.set_material_override(s);
+            crate::lampen::bescheint(&mut x);
             x.set_cast_shadows_setting(Wurf::OFF);
             sicht(&x, 0., 90.);
             k.add_child(&x);
@@ -486,6 +487,7 @@ impl Requisiten {
                 o.set_param(light_3d::Param::RANGE, 1.9);
                 o.set_param(light_3d::Param::ATTENUATION, 1.6);
                 knoten.add_child(&o);
+                crate::lampen::melde(&mut o);
                 (licht, stoff) = (Some(o), Some(s));
             }
             Zutat::Mond | Zutat::Pfuetze => {

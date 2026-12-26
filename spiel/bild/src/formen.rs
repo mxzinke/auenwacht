@@ -731,6 +731,7 @@ pub fn lampe(k: &mut Gd<Node3D>, p: Vector3, reichweite: f32, feuer: bool) -> Gd
     o.set_position(p);
     o.set_visible(false);
     k.add_child(&o);
+    crate::lampen::melde(&mut o);
     o
 }
 

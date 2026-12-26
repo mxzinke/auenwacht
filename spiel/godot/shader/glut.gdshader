@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://natur/fuge.gdshaderinc"
-global uniform float tageslicht;
+#include "res://natur/stand.gdshaderinc"
 instance uniform float glut = 1.;
 varying vec3 ort;
 #include "res://natur/luftlicht.gdshaderinc"
