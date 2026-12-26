@@ -192,12 +192,17 @@ fn raeume() {
         s.add_bus_effect(i, &e);
     }
 }
+/// Sounds, voices and music as the player has left them.
+pub(crate) fn gemerkt() -> [f32; 3] {
+    let e = |was| crate::einstellung("ton", was);
+    let klang = e("klang").unwrap_or(LAUT);
+    [klang, e("stimmen").unwrap_or(klang), e("musik").unwrap_or(MUSIK_LAUT)]
+}
 /// The desks for sounds and music, as loud as the player has set them. Before there is a village the opening already needs them.
 pub(crate) fn pulte() {
     let mut s = AudioServer::singleton();
-    for (n, was, sonst) in [("Klang", "klang", LAUT), ("Stimmen", "stimmen", LAUT), ("Musik", "musik", MUSIK_LAUT)] {
+    for (n, l) in ["Klang", "Stimmen", "Musik"].into_iter().zip(gemerkt()) {
         bus(n);
-        let l = crate::einstellung("ton", was).or_else(|| crate::einstellung("ton", "klang").filter(|_| was == "stimmen")).unwrap_or(sonst);
         let i = s.get_bus_index(n);
         s.set_bus_volume_db(i, db(l * l));
     }

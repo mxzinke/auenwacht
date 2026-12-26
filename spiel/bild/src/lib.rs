@@ -1270,8 +1270,8 @@ impl Spiel {
             tempo: self.tempo,
             bodenschau: self.bodenschau,
             gruppe: self.gruppe,
-            ton: t.map_or_else(|| einstellung("ton", "klang").unwrap_or(0.), |t| t.ton.laut),
-            musik: t.map_or_else(|| einstellung("ton", "musik").unwrap_or(0.), |t| t.ton.musik_laut),
+            ton: t.map_or_else(|| ton::gemerkt()[0], |t| t.ton.laut),
+            musik: t.map_or_else(|| ton::gemerkt()[2], |t| t.ton.musik_laut),
             blut: t.is_none_or(|t| t.wirkung.blut),
             beben: t.is_none_or(|t| t.kamera.bebt),
             schein: self.schein,
@@ -1283,7 +1283,7 @@ impl Spiel {
             saat: self.saat,
             frage: self.frage.map(|f| f.0),
             will: self.will.map(|f| f.0),
-            stimmen: t.map_or_else(|| einstellung("ton", "stimmen").or(einstellung("ton", "klang")).unwrap_or(0.), |t| t.ton.stimmen_laut),
+            stimmen: t.map_or_else(|| ton::gemerkt()[1], |t| t.ton.stimmen_laut),
             fenster: self.fenster(),
             fortgeschritten: self.fortgeschritten,
             sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
@@ -1968,6 +1968,10 @@ impl Spiel {
                         merke("ton", "stimmen", t.ton.stimmen_laut);
                         merke("ton", "klang", t.ton.laut);
                         merke("ton", "musik", t.ton.musik_laut);
+                    } else {
+                        // The opening is heard long before the town stands.
+                        merke("ton", match w { Wunsch::Ton(_) => "klang", Wunsch::Stimmen(_) => "stimmen", _ => "musik" }, v);
+                        ton::pulte();
                     }
                     continue;
                 }

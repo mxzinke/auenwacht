@@ -354,6 +354,11 @@ impl Spiel {
             let danach = self.umzug.take().and_then(|u| u.danach);
             self.welt = welt;
             self.zieh_ein(teile);
+            // Somebody may have turned it down while the town was still being built.
+            if let Some(t) = &mut self.teile {
+                [t.ton.laut, t.ton.stimmen_laut, t.ton.musik_laut] = crate::ton::gemerkt();
+                t.ton.regeln();
+            }
             if let Some(w) = &mut beiwagen {
                 w.fahrten = 0;
             }
