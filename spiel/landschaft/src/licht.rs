@@ -64,10 +64,11 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
                         "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
+                        "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                         "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),

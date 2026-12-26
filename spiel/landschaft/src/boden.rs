@@ -8,7 +8,7 @@ use crate::{
 use std::{sync::Arc, sync::mpsc, time::Instant};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
-use regeln::{Art, Land, N, Ware, Welt, land::rauschen};
+use regeln::{Art, Land, N, Ware, Welt, land::rauschen, tal::Talart};
 
 const KACHEL: usize = 32;
 const R: usize = 4;
@@ -57,6 +57,8 @@ pub struct Boden {
     gestalt: u32,
     hoehe: Vec<f32>,
     stuecke: Vec<Stueck>,
+    /// The river beyond the map.
+    draussen: Vec<Gd<MeshInstance3D>>,
     erde: Gd<ShaderMaterial>,
     see: Gd<ShaderMaterial>,
     /// The same lake under ice, and whether it is the one that shows.
@@ -137,8 +139,18 @@ impl Boden {
         let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
-        erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
-        erde.set_shader_parameter("gegraben", &(!land.laeufe.is_empty()).to_variant());
+        erde.set_shader_parameter("baeche", &hat_bach(land).to_variant());
+        erde.set_shader_parameter("gegraben", &(!land.laeufe.is_empty() || !land.wesen.furten.is_empty()).to_variant());
+        // A tint for grass and water of each character, and how much of the ground is peat and heather.
+        let ton = match land.talart() {
+            _ if land.wesen.einfahrt.is_none() => Vector4::new(1., 1., 1., 0.),
+            Talart::Auental => Vector4::new(1., 1., 1., 0.),
+            Talart::Weiherfeld => Vector4::new(1.09, 1.03, 0.92, 0.),
+            Talart::Steingrund => Vector4::new(0.92, 0.95, 1.02, 0.),
+            Talart::Flusstal => Vector4::new(0.93, 1.06, 0.94, 0.),
+            Talart::Moor => Vector4::new(1.08, 0.94, 0.86, 1.),
+        };
+        godot::classes::RenderingServer::singleton().global_shader_parameter_set("talton", &ton.to_variant());
         let mut see = stoff("wasser", &["wellen", "feld"]);
         // Before smoke, mist and splashes, which hang above it.
         see.set_render_priority(-100);
@@ -173,6 +185,7 @@ impl Boden {
             gestalt: land.gestalt,
             hoehe: land.hoehe.clone(),
             stuecke: vec![],
+            draussen: vec![],
             erde: erde.clone(),
             see,
             eis,
@@ -200,7 +213,7 @@ impl Boden {
             strassen: Strassen::neu(eltern),
             frisch: vec![],
         };
-        if land.tal == 2 {
+        if hat_bach(land) {
             s.daten.iter_mut().skip(3).step_by(4).zip(&land.bach).for_each(|(d, b)| *d = *b);
         }
         s.zeige(welt, true, 0.);
@@ -216,7 +229,7 @@ impl Boden {
             s.baue(land, i);
         }
         baeche(eltern, land);
-        berge(eltern, land, &s);
+        s.draussen = berge(eltern, land, &s);
         s
     }
     /// How deep the brook is at a corner. Rounded off over the corners around it: water knows no stairs.
@@ -238,15 +251,16 @@ impl Boden {
         let mut boden = Netz::default();
         let mut wasser = Netz::default();
         let mut ufer = false;
+        let fliesst = hat_bach(land);
         for z in j..=j + KACHEL {
             for x in i..=i + KACHEL {
                 let (u, v) = (x as f32 - 128., z as f32 - 128.);
                 let h = land.hoehe[z * (N + 1) + x];
                 let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
                 let uv = Vector2::new(u, v);
-                let bach = if land.tal == 2 { self.nass(x, z) } else { 0. };
+                let bach = if fliesst { self.nass(x, z) } else { 0. };
                 let a = boden.punkt(Vector3::new(u, h, v), n, Color::from_rgb(bach, 0., 0.), uv);
-                wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, Color::WHITE, Vector2::new(h, 0.));
+                wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, stroemung(land, [u, v], h), Vector2::new(h, 0.));
                 if x > i && z > j {
                     let oben = a - (KACHEL + 1) as i32;
                     boden.viereck(oben - 1, oben, a, a - 1);
@@ -311,7 +325,7 @@ impl Boden {
         if da != self.gefroren {
             self.gefroren = da;
             let stoff = if da { &self.eis } else { &self.see };
-            for mut m in self.stuecke.iter().filter_map(|s| s.fluss.get_mesh()?.try_cast::<godot::classes::ArrayMesh>().ok()) {
+            for mut m in self.stuecke.iter().map(|s| &s.fluss).chain(&self.draussen).filter_map(|s| s.get_mesh()?.try_cast::<godot::classes::ArrayMesh>().ok()) {
                 m.surface_set_material(0, stoff);
             }
         }
@@ -584,6 +598,32 @@ impl Boden {
         std::thread::spawn(move || hin.send(grundriss(schatten.to_vec(), &daten, &liste, &stege)));
     }
 }
+/// Water runs over the ground somewhere, not only in lakes.
+pub fn hat_bach(land: &Land) -> bool {
+    land.wesen.baeche || !land.wesen.furten.is_empty()
+}
+/// Which way the river runs and how fast: red and green the direction, blue the speed. White is still water.
+fn stroemung(land: &Land, p: [f32; 2], h: f32) -> Color {
+    let nah = |w: &&[[f32; 3]]| (w[0][0] - p[0]).abs().max((w[0][1] - p[1]).abs()) < 26.;
+    if land.wesen.fluss.is_empty() || h > 0.8 {
+        return Color::WHITE;
+    }
+    // Every stretch around has its say, so that the current bends as one piece.
+    let (mut v, mut breit, mut summe) = (Vector2::ZERO, 0., 0.);
+    for w in land.wesen.fluss.windows(2).filter(nah) {
+        let weit = regeln::abstand([w[0][0], w[0][1]], p);
+        let g = (-(weit / 8.).powi(2)).exp();
+        v += Vector2::new(w[1][0] - w[0][0], w[1][1] - w[0][1]) * g;
+        breit += w[0][2] * g;
+        summe += g;
+    }
+    let im = land.wesen.zum_fluss(p);
+    if summe < 0.05 || im > 4. {
+        return Color::WHITE;
+    }
+    let v = v.normalized();
+    Color::from_rgba(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, (4.6 * summe / breit).clamp(0.2, 1.) * (1. - im / 4.).clamp(0., 1.), 0.)
+}
 /// The water of the brooks, in short pieces, so that only what is seen is drawn.
 fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
     let mut stoff = stoff("bach", &["wellen", "feld"]);
@@ -689,22 +729,40 @@ pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 2] {
 
 /// The hills beyond the map. The first ring shares every boundary vertex with the playable terrain.
 pub fn draussen(land: &Land, x: f32, z: f32) -> f32 {
-    let stein = if land.tal == 2 { 1. } else { 0. };
+    let stein = (land.talart() == Talart::Steingrund) as u8 as f32;
     let d = (x.abs().max(z.abs()) - 128.).max(0.);
     let nah = land.y([x, z]);
-    let kamm = rauschen(x / 34., z / 34., 511) + 0.36 * rauschen(x / 13., z / 13., 739);
+    let w = &land.wesen;
+    let kamm = rauschen((x + w.ferne) / 34., z / 34., 511) + 0.36 * rauschen((x + w.ferne) / 13., z / 13., 739);
+    let stufe = |a: f32, b: f32, x: f32| {
+        let t = ((x - a) / (b - a)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    // Where the road comes in the hills stand back, as far as one sees along it.
+    let offen = if w.paesse.is_empty() { 0. } else { 0.82 * w.pass([x, z]) * (1. - stufe(110., 190., d)) };
     // Broad shoulders and then a wall of rock.
     let h = 7. + (25. + stein * 13.) * kamm + 0.05 * d + 26. * ((d - 40.) / 90.).clamp(0., 1.).powi(2) * (0.4 + kamm);
+    let h = h + (3. - h) * offen;
     let f = (d / 32.).min(1.);
-    nah + (h - nah) * f * f * (3. - 2. * f)
+    let mut land = nah + (h - nah) * f * f * (3. - 2. * f);
+    if !w.fluss.is_empty() {
+        // The river has cut its way through them, wider the farther off, so that the coarse ground out there still holds it.
+        let u = w.zum_fluss([x, z]) - 0.06 * d;
+        if u < 50. {
+            let sohle = if u < 6. { -3.2 + 4.3 * stufe(-13., 6., u) } else { 1.1 + 0.03 * (u - 6.) };
+            land += (sohle - land) * (1. - stufe(5., 50., u)) * stufe(0., 9., d);
+        }
+    }
+    land
 }
 /// How thick the wood stands out there.
 pub fn wildnis(x: f32, z: f32) -> f32 {
     let w = 0.7 * rauschen(x / 29., z / 29., 4711) + 0.3 * rauschen(x / 9., z / 9., 4712);
     ((w - 0.22) * 3.4).clamp(0., 1.)
 }
-fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
-    let stein = if land.tal == 2 { 1. } else { 0. };
+fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInstance3D>> {
+    let stein = (land.talart() == Talart::Steingrund) as u8 as f32;
+    let mut fluesse = vec![];
     let mut m = stoff("berg", &["gestein", "wiese"]);
     m.set_shader_parameter("fels", &stein.to_variant());
     boden.binde(&mut m);
@@ -712,6 +770,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
         let seite = achse.cross(Vector3::UP);
         for k in -4..4 {
             let mut n = Netz::default();
+            let (mut wasser, mut nass, mut tiefen) = (Netz::default(), false, [[0f32; 33]; 2]);
             for (j, d) in
                 [0., 1., 2., 4., 6., 8., 11., 14., 17., 20., 24., 29., 35., 42., 51., 62., 76., 94., 116., 149., 190., 245., 315.].into_iter().enumerate()
             {
@@ -719,7 +778,19 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
                     let p = (achse + seite * ((k * 32 + i) as f32 / 128.)) * (128. + d);
                     let h = |u: f32, v: f32| draussen(land, p.x + u, p.z + v);
                     let normale = Vector3::new(h(-1., 0.) - h(1., 0.), 2., h(0., -1.) - h(0., 1.)).normalized();
-                    let wald = wildnis(p.x, p.z) * (d / 5.).min(1.);
+                    let hier = h(0., 0.);
+                    let fluss = if land.wesen.fluss.is_empty() { 99. } else { land.wesen.zum_fluss([p.x, p.z]) };
+                    let wald = wildnis(p.x + land.wesen.ferne, p.z) * (d / 5.).min(1.) * ((fluss - 6.) / 9.).clamp(0., 1.);
+                    if !land.wesen.fluss.is_empty() {
+                        let farbe = stroemung(land, [p.x, p.z], hier);
+                        let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, 0.));
+                        tiefen[j % 2][i as usize] = hier;
+                        let i = i as usize;
+                        if j > 0 && i > 0 && tiefen.iter().any(|t| t[i] <= 0. || t[i - 1] <= 0.) {
+                            wasser.viereck(b - 1, b, b - 33, b - 34);
+                            nass = true;
+                        }
+                    }
                     let a = n.punkt(Vector3::new(p.x, h(0., 0.), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
                     if j > 0 && i > 0 {
                         n.viereck(a - 1, a, a - 33, a - 34);
@@ -730,8 +801,16 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
             k.set_mesh(&n.fertig(&m));
             k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             eltern.add_child(&k);
+            if nass {
+                let mut k = MeshInstance3D::new_alloc();
+                k.set_mesh(&wasser.fertig(&boden.see));
+                k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+                eltern.add_child(&k);
+                fluesse.push(k);
+            }
         }
     }
+    fluesse
 }
 
 fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {

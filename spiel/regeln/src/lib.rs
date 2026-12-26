@@ -20,6 +20,8 @@ pub mod schritte;
 pub mod szene;
 pub mod gespann;
 pub mod stube;
+pub mod tal;
+pub mod tauglich;
 pub mod tenne;
 mod fuhre;
 pub mod gasthaus;

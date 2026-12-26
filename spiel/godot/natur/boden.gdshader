@@ -20,7 +20,7 @@ uniform sampler2D lichtkarte : repeat_disable, filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 // The brook has a bed and water of its own; otherwise both are painted.
 uniform bool gegraben=false;
-uniform int tal;
+uniform bool baeche=false;
 varying vec2 ader;
 varying float hoehe;
 varying float wolke;
@@ -159,9 +159,11 @@ void fragment(){
         stein=mix(stein,gruen*.82,mulde*.72);
         c=mix(c,stein,smoothstep(.34,.60,fels+rand*.19));
     }
-    float ufer=1.-smoothstep(.34,.86,hoehe+rand*.16);
+    // Round a tarn lies no beach, only a narrow hem of black peat.
+    float ufer=1.-smoothstep(.34,.86-.22*talton.a,hoehe+rand*(.16+.2*talton.a));
     if (ufer>0.) {
         vec3 strand=mix(sand*vec3(.62,.62,.62),schotter.rgb*.95,smoothstep(.48,.66,korn.g+.3*schotter.a-.12)*.7);
+        strand*=mix(vec3(1.),vec3(.40,.36,.34),talton.a);
         c=mix(c,strand,ufer);
         c*=1.-.44*(1.-smoothstep(.05,.30,hoehe+rand*.05));
     }
@@ -231,7 +233,7 @@ void fragment(){
     }
     float fliesst=0.;
     vec2 kraeuseln=vec2(0.);
-    if (tal==2 && COLOR.r>.01) {
+    if (baeche && COLOR.r>.01) {
         // Feet tread a ford into it, they do not dam it.
         float furt=trampel*(1.-fest);
         float bett=COLOR.r*(1.-max(hof.r*hof.g,mix(trampel,trampel*.10,furt)));
