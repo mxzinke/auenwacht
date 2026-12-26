@@ -1,7 +1,6 @@
 //! What makes a band visible: the torch that lights its way, the red cloth round every neck, and the arms that lie
 //! about when it is over.
 use crate::formen::{dazwischen, drehung, richtung, sicht};
-use crate::haeuser::geraet;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
@@ -25,6 +24,11 @@ fn beschaeftigt(m: &Mensch) -> bool {
     m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen) || matches!(m.plan.front(), Some(Tun::Steig(..)))
 }
 
+/// About to climb or to push: no use giving him the light.
+fn gleich_beschaeftigt(m: &Mensch) -> bool {
+    m.plan.iter().take(6).any(|t| matches!(t, Tun::Steig(..) | Tun::Tu(Haltung::Ramme | Haltung::Steigen | Haltung::Heben, ..)))
+}
+
 /// Who carries the light of each band. It changes hands only when it must.
 #[derive(Default)]
 pub struct Fackeln {
@@ -43,16 +47,21 @@ impl Fackeln {
                 let gut = m.is_some_and(|m| m.tot.is_none() && !beschaeftigt(m));
                 let leer = if gut { 0. } else { leer + dt };
                 self.traeger.insert(b.id, (id, leer));
-                if leer < if m.is_some_and(|m| m.tot.is_some()) { 6. } else { 0.8 } {
+                if leer < if m.is_some_and(|m| m.tot.is_some()) { 6. } else { 0.2 } {
                     continue;
                 }
             }
-            // The second in the row: he is the one who sets fire to a roof as well.
+            // It goes to the next pair of free hands. At first to the second in the row: he sets fire to a roof as well.
+            let her = alt.and_then(|(id, _)| welt.wer(id)).map(|m| m.ort);
             let mut reihe: Vec<_> = welt.leute.iter().filter(da).filter(|m| m.tot.is_none()).collect();
             reihe.sort_by_key(|m| m.id);
             if reihe.len() > 1 {
                 reihe.swap(0, 1);
             }
+            if let Some(o) = her {
+                reihe.sort_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
+            }
+            reihe.sort_by_key(|m| gleich_beschaeftigt(m));
             if let Some(m) = reihe.iter().find(|m| !beschaeftigt(m)) {
                 self.traeger.insert(b.id, (m.id, 0.));
             }
@@ -137,9 +146,13 @@ impl Fackel {
         self.achse = richtung(self.achse.lerp(soll, 1. - (-if m.tot.is_some() { 14f32 } else { 7. } * dt).exp()), Vector3::UP);
         let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, self.achse));
         self.knoten.set_transform(Transform3D::new(b, ort));
+        // Fire goes up, also from a torch that lies: along the ground nobody would see it for the grass.
+        let t = (self.liegt / 0.55).min(1.);
+        let auf = if t > 0. { b.inverse() } else { Basis::IDENTITY };
+        self.feuer.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (0.42 + 0.33 * t)), Vector3::UP * 0.42 + auf * Vector3::UP * 0.14 * t));
         let kraft = (1. - (self.liegt - BRENNT_NACH + 8.) / 8.).clamp(0., 1.);
         self.brennen(kraft > 0.05);
-        (kraft > 0.).then(|| (ort + self.achse * LANG, kraft))
+        (kraft > 0.).then(|| (ort + self.achse * LANG + Vector3::UP * 0.2 * t, kraft * (1. - 0.4 * t)))
     }
     fn brennen(&mut self, an: bool) {
         if self.an != an {

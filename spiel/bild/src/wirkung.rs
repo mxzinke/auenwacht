@@ -62,10 +62,12 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 16] = [
+const ARTEN: [Art; 17] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
+    // Long slivers off the planks of a gate, thrown wide past the head of the ram.
+    art("spreissel", [0.86, 0.62, 0.36, 1.], 12, 1., 0.042, (2., 5.2), 78., -9.),
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
@@ -170,6 +172,8 @@ impl Wirkung {
                             8.
                         } else if a.name == "halm" {
                             9.
+                        } else if a.name == "spreissel" {
+                            6.
                         } else if a.nass {
                             2.2
                         } else {
@@ -526,13 +530,12 @@ impl Wirkung {
                 }
                 // Splinters fly back at those who push, and dust comes out of every joint of the gate.
                 "torstoss" => {
-                    self.wirf("fetzen", s.ort, s.blick + PI);
-                    self.wirf("splitter", s.ort + Vector3::UP * 0.15, s.blick + PI * 0.8);
+                    self.wirf("spreissel", s.ort + Vector3::UP * 0.1, s.blick + PI);
                     for k in 0..6 {
                         let quer = (k as f32 / 5. - 0.5) * 2.3;
                         let p = s.ort + Vector3::new(quer * s.blick.cos(), 0.35 + 1.1 * self.z(), -quer * s.blick.sin());
-                        let v = Vector3::new(-s.blick.sin() * 0.35, -0.25, -s.blick.cos() * 0.35);
-                        self.sende(Staub::Kampf, p, v, 1.1, 0.3);
+                        let v = Vector3::new(-s.blick.sin() * 0.7, -0.3, -s.blick.cos() * 0.7);
+                        self.sende(Staub::Kampf, p, v, 1.3, 0.5);
                     }
                 }
                 "boden" => {

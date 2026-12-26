@@ -52,6 +52,7 @@ NEU = {
     "schlag": (1.5, 0, "schwert", "rechts", [0.55]),
     "schlag_2": (1.5, 0, "schwert", "rechts", [0.55]),
     "abwehr_stoss": (1.5, 0, "schwert", "rechts", [0.55]),
+    "ausweichen": (1.5, 0, "schwert", "rechts", [0.55]),
     "aufrappeln": (1.7, 0),
     "abwehr": (1.5, 0, "schwert", "rechts", [0.55]),
     "getroffen": (1.26, 0, "schwert", "rechts", [0.55]),

@@ -2022,7 +2022,7 @@ impl Leute {
             let staemme = welt.lagerstaemme(o);
             for k in 0..n.min(7) as usize {
                 let sitzt = k < 4;
-                let (w, r, q) = if sitzt { (staemme[k % 2], STAMMKREIS - 0.15, if k < 2 { -0.47 } else { 0.47 }) } else { (staemme[k % 2] + 1.25 + 0.55 * (k / 2) as f32, 1.9 + 0.35 * (k % 3) as f32, 0.) };
+                let (w, r, q) = if sitzt { (staemme[k % 2], STAMMKREIS - 0.15, if k < 2 { -0.56 } else { 0.56 }) } else { (staemme[k % 2] + 1.25 + 0.55 * (k / 2) as f32, 1.9 + 0.35 * (k % 3) as f32, 0.) };
                 let (s, c) = w.sin_cos();
                 let p = [o[0] + r * s + q * c, o[1] + r * c - q * s];
                 if !welt.karte_frei(p) && !sitzt {

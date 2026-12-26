@@ -296,9 +296,14 @@ impl Welt {
     pub fn pfahltor(&self, lager: Ort) -> (Ort, f32) {
         let hin = (-lager[0]).atan2(-lager[1]);
         let ort = |k: f32, r: f32| [lager[0] + r * (hin + k * PFAHLKREIS_SCHRITT).sin(), lager[1] + r * (hin + k * PFAHLKREIS_SCHRITT).cos()];
-        let o = [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 3., -3.].map(|k| ort(k, PFAHLKREIS - 1.2)).into_iter().find(|&o| {
-            self.pfahlgrund(o, 1.3) && ZELTE.iter().all(|w| abstand(o, [lager[0] + ZELTKREIS * w.sin(), lager[1] + ZELTKREIS * w.cos()]) > 3.4)
-        });
+        // Nobody lights a basket behind a bush: from outside there would only be a glow in the grass.
+        let offen = |o: Ort| self.land.buesche.iter().all(|b| abstand(b.0, o) > b.1 + 1.1);
+        let gut: Vec<Ort> = [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 3., -3.]
+            .into_iter()
+            .flat_map(|k| [1.2, 2.].map(|r| ort(k, PFAHLKREIS - r)))
+            .filter(|&o| self.pfahlgrund(o, 1.3) && ZELTE.iter().all(|w| abstand(o, [lager[0] + ZELTKREIS * w.sin(), lager[1] + ZELTKREIS * w.cos()]) > 3.4))
+            .collect();
+        let o = gut.iter().find(|&&o| offen(o)).or(gut.first()).copied();
         (o.unwrap_or(ort(1.3, PFAHLKREIS - 1.2)), hin)
     }
     /// Firm ground without a road, a house or a trunk this near.
@@ -332,7 +337,7 @@ impl Welt {
         let zeit = self.zufall.zwischen(20., 60.);
         let mut sitze = self.lagerstaemme(b.start).into_iter().flat_map(|w| {
             let (s, c) = w.sin_cos();
-            [-0.47f32, 0.47].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
+            [-0.56f32, 0.56].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
         });
         let sitz = sitze.find(|&o| self.frei_fuer(m.id, o)).map(|o| (o, b.start));
         if self.zufall.zahl() < 0.6 && self.setze_hin(sitz, zeit, p) {

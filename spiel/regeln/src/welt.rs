@@ -1793,6 +1793,9 @@ impl Welt {
             p.drin = None;
         }
         p.bahre = Some(Box::new(bahre));
+        if woran == Tod::Kampf && matches!(m.rolle, Rolle::Raeuber(_)) {
+            self.erschrecken(&m);
+        }
         if m.rolle == Rolle::Dorf {
             self.geschichte.tote += 1;
             if woran == Tod::Kampf {

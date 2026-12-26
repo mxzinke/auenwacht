@@ -6,7 +6,7 @@ import numpy as np
 
 from gelenke import E, kurve, rx, ry, weich
 
-SCHWERT = {"schlag", "schlag_2", "kampf_stehen", "abwehr", "abwehr_stoss", "getroffen", "getroffen_2"}
+SCHWERT = {"schlag", "schlag_2", "kampf_stehen", "abwehr", "abwehr_stoss", "ausweichen", "getroffen", "getroffen_2"}
 KAMPF = SCHWERT | {"stoss", "schuss"}
 # How far up the shaft the hand sits, towards the point.
 VOR = 0.28
@@ -93,6 +93,25 @@ def gefecht(f, name, t, u, m, hand):
         schild += [0.028 * druck, -0.053 * druck, -0.069 * druck]
         deckung = ry(0.16 * (1 - schild_vor) - 0.08 * druck) @ rx(-0.168 * druck)
         schwert += [-0.072 * tritt, 0.058 * druck, -0.294 * tritt]
+    elif name == "ausweichen":
+        # Out of the way of the blade: hips back, the chest turns off the line, the shield swings wide for balance.
+        ahnt = kurve(t, (0, 0), (0.16, 1), (0.34, 0), (1.5, 0))
+        weg = kurve(t, (0, 0), (0.2, 0.02), (0.49, 1), (0.71, 0.93), (1.24, 0))
+        fangen = kurve(t, (0, 0), (0.6, 0), (0.86, 1), (1.32, 0))
+        tritt = weich((t - 0.2) / 0.27) * weich((1.4 - t) / 0.42)
+        f.fuss[-1] = np.array([-0.052 * tritt, 0.115 * sin(pi * tritt), -0.336 * tritt])
+        x += -0.046 * weg + 0.03 * fangen
+        y -= 0.055 * ahnt + 0.112 * weg - 0.03 * fangen
+        z -= 0.248 * weg - 0.06 * fangen
+        beuge += 0.09 * ahnt - 0.4 * weg + 0.27 * fangen
+        neige += -0.05 * ahnt + 0.24 * weg - 0.09 * fangen
+        dreh -= 0.42 * weg - 0.2 * fangen
+        huefte -= 0.12 * weg
+        nick += 0.19 * weg
+        schild += [0.128 * weg, -0.06 * weg - 0.05 * fangen, -0.262 * weg]
+        deckung = ry(0.16 + 0.42 * weg)
+        schwert += [-0.142 * weg, -0.07 * weg + 0.05 * fangen, -0.33 * weg]
+        klinge = ry(0.27 - 0.46 * weg) @ rx(0.48 + 0.31 * weg - 0.12 * fangen)
     elif name == "abwehr":
         hoch = kurve(t, (0, 0), (0.158, 0.04), (0.496, 1), (0.641, 1), (0.87, 0.86), (1.43, 0))
         stoss = kurve(t, (0, 0), (0.55, 0), (0.644, 1), (0.79, 0.43), (1.29, 0))
