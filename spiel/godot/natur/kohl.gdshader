@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
+#include "rand.gdshaderinc"
 #include "wiese.gdshaderinc"
 // Light from the windows, as it falls on the ground.
 uniform sampler2D lichtkarte : filter_linear,repeat_disable;
@@ -62,9 +63,7 @@ void fragment(){
         rund=.25;
     }
     // The sheet is wider than the leaf painted on it.
-    ALPHA_SCISSOR_THRESHOLD=.38;
-    ALPHA_ANTIALIASING_EDGE=.26;
-    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    BLATTRAND(.38,.26,UV*vec2(textureSize(blatt,0)))
     NORMAL=normalize(mix(mat3(VIEW_MATRIX)*vec3(0.,1.,0.),FRONT_FACING ? NORMAL : -NORMAL,rund));
     ALBEDO=mond(mix(c,schneeton(),weiss));
     if (tageslicht<1.) EMISSION=fensterlicht(fenster,c);

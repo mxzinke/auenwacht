@@ -58,6 +58,18 @@ impl Netz {
         self.uv.extend(b.uv);
         self.ecken.extend(b.ecken);
     }
+    pub fn kanten(&self) -> usize {
+        self.kanten.len()
+    }
+    /// Only the order in which the cards from `ab` on are painted: what is high up first, what hides in the middle (`ab` to `innen`) last.
+    /// The eye looks down on a wood, so the chip then finds most of what is behind already covered.
+    pub fn von_oben(&mut self, ab: usize, innen: usize) {
+        self.kanten[ab..].rotate_left(innen - ab);
+        let ende = self.kanten.len() - (innen - ab);
+        let mut karten: Vec<[i32; 6]> = self.kanten[ab..ende].chunks_exact(6).map(|k| k.try_into().unwrap()).collect();
+        karten.sort_by(|a, b| self.orte[b[0] as usize].y.total_cmp(&self.orte[a[0] as usize].y));
+        self.kanten.splice(ab..ende, karten.into_iter().flatten());
+    }
     pub fn leer(&self) -> bool {
         self.kanten.is_empty()
     }
@@ -80,5 +92,25 @@ impl Netz {
         m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &daten);
         m.surface_set_material(0, stoff);
         m
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn von_oben_stellt_nur_um() {
+        let mut n = Netz::default();
+        for y in [9., 5., 1., 3., 2.] {
+            let i = [0; 4].map(|_| n.punkt(Vector3::UP * y, Vector3::UP, Color::WHITE, Vector2::ZERO));
+            n.viereck(i[0], i[1], i[2], i[3]);
+        }
+        let mut vorher = n.kanten.clone();
+        n.von_oben(6, 12);
+        let hoehen: Vec<_> = n.kanten.chunks(6).map(|k| n.orte[k[0] as usize].y).collect();
+        assert_eq!(hoehen, [9., 3., 2., 1., 5.], "the first is none of its business, the inner one comes last");
+        vorher.sort();
+        n.kanten.sort();
+        assert_eq!(vorher, n.kanten);
     }
 }

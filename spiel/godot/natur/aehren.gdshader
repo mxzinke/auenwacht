@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
+#include "rand.gdshaderinc"
 #include "korn.gdshaderinc"
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 uniform float nah=34.;
@@ -39,8 +40,6 @@ void fragment(){
     NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     ALBEDO=mond(mix(c*COLOR.rgb,schneeton(),schnee*.35));
     ALPHA=f.a*step(hoch,bis);
-    ALPHA_SCISSOR_THRESHOLD=.38;
-    ALPHA_ANTIALIASING_EDGE=.26;
-    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    BLATTRAND(.38,.26,UV*vec2(textureSize(blatt,0)))
     BELICHTE_LAUB
 }

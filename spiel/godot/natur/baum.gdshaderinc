@@ -189,7 +189,7 @@ void vertex() {
     COLOR.rgb *= (.84+.24*t)*(1.-.20*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
     einfall=streulicht+strahl*.24;
 #ifdef FERNE
-    // By the corner: a leaf is small against the haze. In the fragment the chip here drew black specks along the leaves.
+    // By the corner: a leaf is small against the haze.
     ferne=dunstig(VERTEX-CAMERA_POSITION_WORLD,mat4(1.),sonnenlicht);
     SONNENWAERTS_WELT
 #endif
