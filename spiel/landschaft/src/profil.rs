@@ -187,8 +187,20 @@ pub fn ladebild(ruht: impl FnOnce() -> bool) {
     }
     VOR.set(Some((std::time::Instant::now(), jetzt, nr, ruht)));
 }
+/// What moments of loading there were, in seconds since the start. Whoever measures sends them along.
+static MARKEN: std::sync::Mutex<Vec<(String, f64)>> = std::sync::Mutex::new(Vec::new());
+pub fn marken() -> String {
+    let m = MARKEN.lock().unwrap();
+    m.iter().map(|(was, s)| format!("{was} {s:.1}").replace('.', ",")).collect::<Vec<_>>().join("\n")
+}
 /// Marks a moment.
 pub fn lademarke(was: &str) {
+    if let Ok(mut m) = MARKEN.lock() {
+        if m.len() >= 40 {
+            m.remove(0);
+        }
+        m.push((was.into(), Time::singleton().get_ticks_msec() as f64 / 1e3));
+    }
     if misst_laden() {
         // From here to the next mark is the difference between the two.
         sage(was, 0., [0.; 2]);

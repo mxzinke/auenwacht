@@ -1126,6 +1126,7 @@ impl INode3D for Spiel {
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
                 } else if let Some(t) = &mut self.teile {
                     t.kamera.soll = m.blick();
+                    t.tafel.messzeit(Some(m.rest()));
                 }
             }
         }
@@ -1521,6 +1522,9 @@ impl Spiel {
     }
     fn messung_aus(&mut self) {
         self.messung = None;
+        if let Some(t) = &mut self.teile {
+            t.tafel.messzeit(None);
+        }
         for b in messung::zurueck() {
             self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
         }
@@ -1941,6 +1945,7 @@ impl Spiel {
                         self.doch_nicht();
                     }
                 }
+                Wunsch::Messdatei => messung::zeige_datei(),
                 Wunsch::Jahresblatt => {
                     self.jahresblatt = !self.jahresblatt;
                     merke("spiel", "jahresblatt", self.jahresblatt as u8 as f32);
