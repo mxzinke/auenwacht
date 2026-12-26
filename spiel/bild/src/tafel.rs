@@ -5224,7 +5224,7 @@ impl Werk {
         alles.set_mouse_filter(MouseFilter::IGNORE);
         // Dusk from the left, so that the letters stand out before any roof.
         let mut g = Gradient::new_gd();
-        g.set_color(0, Color::from_rgba(0.05, 0.025, 0.02, 0.8));
+        g.set_color(0, Color::from_rgba(0.05, 0.025, 0.02, 0.62));
         g.set_color(1, Color::from_rgba(0.05, 0.025, 0.02, 0.));
         let mut t = GradientTexture2D::new_gd();
         t.set_gradient(&g);
@@ -5234,22 +5234,25 @@ impl Werk {
         schatten.set_mouse_filter(MouseFilter::IGNORE);
         schatten.set_size(Vector2::new((gross.x * 0.62).min(1000.), gross.y));
         alles.add_child(&schatten);
-        let mut v = self.stapel(10);
-        let mut name = self.titel("Auenwacht", 104, true);
-        name.add_theme_color_override("font_color", Color::from_rgb(1., 0.86, 0.55));
-        name.add_theme_color_override("font_outline_color", Color::from_rgb(0.20, 0.07, 0.03));
-        name.add_theme_constant_override("outline_size", 14);
-        name.add_theme_color_override("font_shadow_color", Color::from_rgba(0., 0., 0., 0.75));
-        name.add_theme_constant_override("shadow_offset_y", 7);
-        name.add_theme_constant_override("shadow_outline_size", 18);
-        v.add_child(&name);
-        let mut luft = Control::new_alloc();
-        luft.set_custom_minimum_size(Vector2::new(0., 14.));
-        v.add_child(&luft);
+        crate::auftritt::abnehmen();
+        crate::auftritt::haenge(&schatten.clone().upcast(), Vector2::ZERO);
+        // The boards hang below the one with the name, each on the chains of the one before.
+        let (oben, breit) = crate::auftritt::schildplatz(gross);
+        let mut y = oben.y + breit * 0.4 + 16.;
         let mut zeile = |wort: &str, w: Wunsch| {
-            let mut b = self.wortknopf(wort, 300., w);
-            b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
-            v.add_child(&b);
+            let mut b = self.wortknopf(wort, 312., w);
+            let g = Vector2::new(312., b.get_combined_minimum_size().y);
+            b.set_size(g);
+            for x in [0.14, 0.86] {
+                let mut k = crate::auftritt::kette(Vector2::new(g.x * x, -26.), Vector2::new(g.x * x, 7.), 9.);
+                k.set_draw_behind_parent(true);
+                b.add_child(&k);
+            }
+            let ort = Vector2::new((oben.x - g.x * 0.5).round(), y.round());
+            b.set_position(ort);
+            y += g.y + 13.;
+            crate::auftritt::haenge(&b.clone().upcast(), ort);
+            alles.add_child(&b);
         };
         if (0..=crate::VORIGES).any(crate::gibt_es) {
             zeile("Weiterspielen", Wunsch::Weiter);
@@ -5261,15 +5264,12 @@ impl Werk {
         zeile("Einstellungen", Wunsch::Blatt(Some(Blatt::Einstellungen)));
         zeile("Mitwirkende", Wunsch::Blatt(Some(Blatt::Namen)));
         zeile("Beenden", Wunsch::Ende);
-        let hoch = v.get_combined_minimum_size().y;
-        v.set_position(Vector2::new((gross.x * 0.065).min(120.), (gross.y - hoch) * 0.46));
-        alles.add_child(&v);
         // What only few need stays small in the corner.
         let mut messen = self.wortknopf("Leistung messen", 190., Wunsch::Messen);
         messen.hinweis(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder. Version {}.", env!("CARGO_PKG_VERSION")));
-        messen.set_modulate(Color::from_rgba(1., 1., 1., 0.75));
         let m = messen.get_combined_minimum_size();
         messen.set_position(gross - Vector2::new(m.x.max(190.) + 22., m.y + 20.));
+        crate::auftritt::haenge(&messen.clone().upcast(), -Vector2::ONE);
         alles.add_child(&messen);
         alles
     }

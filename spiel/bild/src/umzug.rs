@@ -7,8 +7,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use vorhang::Vorhang;
 
-/// What a picture may spend on the village behind the curtain, in milliseconds.
+/// What a picture may spend on the village behind the curtain, in milliseconds. While the opening runs it stays below a sixtieth.
 const HAPPEN: f64 = 26.;
+const HAPPEN_AUFTRITT: f64 = 11.;
 type Fertig = (Welt, Teile, Option<Beiwagen>);
 type Danach = Box<dyn FnOnce(&mut Spiel)>;
 
@@ -143,10 +144,23 @@ impl Spiel {
     /// The town behind the title, right after the start: its picture first.
     pub(crate) fn titelstadt(&mut self) {
         self.haenge(Vorhang::titel());
+        self.oeffne();
         let text = FileAccess::get_file_as_bytes("res://titel.json").to_vec();
         let kommt = std::thread::spawn(move || std::str::from_utf8(&text).map_err(|e| e.to_string()).and_then(|t| Welt::laden(t)));
         self.schaustadt = true;
         self.umzug = Some(self.baustelle(self.welt.clone(), Some(kommt), true));
+    }
+    /// The opening, once after the start. Later only the board comes down again.
+    fn oeffne(&mut self) {
+        if self.auftritt.is_none() {
+            let war_da = einstellung("spiel", "starts").unwrap_or(0.);
+            merke("spiel", "starts", war_da + 1.);
+            let kurz = war_da > 0.5 && !std::env::args().any(|a| a == "--auftritt-lang") || std::env::args().any(|a| a == "--auftritt-kurz");
+            let mut a = auftritt::Auftritt::neu(kurz);
+            self.base_mut().add_child(&a.schicht());
+            a.los();
+            self.auftritt = Some(a);
+        }
     }
     fn haenge(&mut self, v: Vorhang) {
         self.base_mut().add_child(&v.schicht());
@@ -168,8 +182,8 @@ impl Spiel {
         self.bildzahl = 0;
         #[cfg(werkzeug)]
         haeuser::vergiss();
-        let schicht = self.vorhang.as_ref().map(|v| v.schicht());
-        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| schicht.as_ref() != Some(k)).collect();
+        let bleibt = [self.vorhang.as_ref().map(|v| v.schicht()), self.auftritt.as_ref().map(|a| a.schicht())];
+        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| !bleibt.iter().flatten().any(|b| b == k)).collect();
         for k in &kinder {
             self.base_mut().remove_child(k);
         }
@@ -318,7 +332,8 @@ impl Spiel {
             return false;
         }
         self.uhr += dt;
-        let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| u.arbeit.weiter(HAPPEN)));
+        let happen = if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) { HAPPEN_AUFTRITT } else { HAPPEN };
+        let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| u.arbeit.weiter(happen)));
         let Some(fertig) = fertig else {
             // Nothing but this village is lost. Another one can still be asked for.
             self.umzug = None;
@@ -402,6 +417,11 @@ impl Spiel {
         }
         let Some(mut v) = self.vorhang.take() else { return };
         let (zu, ruht) = (v.zu(), self.laderuhe());
+        if v.titel && zu && self.auftritt.as_ref().is_some_and(|a| !a.hell()) {
+            v.weiter(1., dt);
+            self.vorhang = Some(v);
+            return;
+        }
         if v.hebe(ruht, dt) {
             if zu && !v.zu() {
                 profil::lademarke("VORHANG AUF");

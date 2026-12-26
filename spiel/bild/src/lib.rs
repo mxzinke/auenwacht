@@ -2,6 +2,7 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod auftritt;
 mod aufbau;
 mod blickfeld;
 mod brand;
@@ -121,6 +122,7 @@ struct Spiel {
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
     vorhang: Option<vorhang::Vorhang>,
+    auftritt: Option<auftritt::Auftritt>,
     sanft: bool,
     /// What another thread is reading for the next village, and what it has read.
     vorgelesen: Option<std::thread::JoinHandle<umzug::Vorgelesen>>,
@@ -543,6 +545,7 @@ impl INode3D for Spiel {
             teile: None,
             umzug: None,
             vorhang: None,
+            auftritt: None,
             sanft: false,
             vorgelesen: None,
             gelesen: Default::default(),
@@ -757,6 +760,11 @@ impl INode3D for Spiel {
                 f.set_content_scale_factor(k);
                 self.feinheit();
             }
+        }
+        let g = self.base().get_viewport().map_or(Vector2::new(1440., 900.), |v| v.get_visible_rect().size);
+        let titel = self.blatt == Some(Blatt::Titel) && self.vorhang.as_ref().is_none_or(|v| v.titel);
+        if let Some(a) = &mut self.auftritt {
+            a.weiter(g, titel, dt);
         }
         if self.unterwegs(dt) {
             return;
@@ -1118,6 +1126,19 @@ impl INode3D for Spiel {
     }
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
+        // Any button of the mouse, any key: enough of the opening.
+        if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) {
+            let drueckt = e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed()) || e.clone().try_cast::<godot::classes::InputEventKey>().is_ok_and(|k| k.is_pressed() && !k.is_echo());
+            if drueckt {
+                if let Some(a) = &mut self.auftritt {
+                    a.ueberspringe();
+                }
+                if let Some(mut v) = self.base().get_viewport() {
+                    v.set_input_as_handled();
+                }
+            }
+            return;
+        }
         // Behind the curtain there is nothing to click on.
         if self.hinter_vorhang() && self.vorhang.as_ref().is_some_and(|v| !v.titel) {
             if let Some(mut v) = self.base().get_viewport().filter(|_| e.clone().try_cast::<InputEventMouseMotion>().is_err()) {
@@ -1472,6 +1493,8 @@ impl Spiel {
     fn klick(&mut self, was: &str) {
         if let Some(t) = &mut self.teile {
             t.ton.klick(was, 0.5);
+        } else if let Some(a) = &mut self.auftritt {
+            a.klick(was, 0.5);
         }
     }
     fn wuensche(&mut self) {
@@ -3591,7 +3614,7 @@ impl Spiel {
                 let hat = stoff(g.get_material_override()).contains(&wort)
                     || match g.clone().try_cast::<MeshInstance3D>() {
                         Ok(m) => netz(m.get_mesh()) || (0..m.get_surface_override_material_count()).any(|i| stoff(m.get_surface_override_material(i)).contains(&wort)),
-                        _ => g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh())),
+                        _ => g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh())) || g.clone().try_cast::<GpuParticles3D>().is_ok_and(|p| netz(p.get_draw_pass_mesh(0))),
                     };
                 if hat {
                     n += 1;
@@ -3658,6 +3681,42 @@ impl Spiel {
             }
             return;
         }
+        // tiefe 0|1: how far away everything is instead of the picture, three bytes a point. Says where the camera stands and where it smokes, see werkzeug/auftritt.
+        if l[0] == "tiefe" {
+            let mut ich = self.base_mut();
+            if let Some(mut k) = ich.get_node_or_null("Tiefenblatt") {
+                k.queue_free();
+                k.set_name("weg");
+            }
+            if z(1) > 0. {
+                let mut s = Shader::new_gd();
+                s.set_code("shader_type canvas_item; global uniform sampler2D vorabtiefe : filter_nearest; void fragment() { float d = clamp(textureLod(vorabtiefe, SCREEN_UV, 0.0).r, 0.0, 0.9999999); vec3 b = fract(d * vec3(1.0, 256.0, 65536.0)); COLOR = vec4(floor(b * 256.0) / 255.0, 1.0); }");
+                let mut m = ShaderMaterial::new_gd();
+                m.set_shader(&s);
+                let mut f = ColorRect::new_alloc();
+                f.set_material(&m);
+                let mut c = CanvasLayer::new_alloc();
+                c.set_name("Tiefenblatt");
+                c.set_layer(120);
+                c.add_child(&f);
+                ich.add_child(&c);
+                f.set_anchors_and_offsets_preset(control::LayoutPreset::FULL_RECT);
+            }
+            drop(ich);
+            if let Some(t) = &self.teile {
+                let k = &t.kamera.knoten;
+                let g = k.get_global_transform();
+                godot_print!("SPUR Auge {:?} {:?} {:?} {:?} {} {}", g.origin, g.basis.col_a(), g.basis.col_b(), g.basis.col_c(), k.get_fov(), k.get_near());
+                for r in self.base().find_children_ex("*").type_("GPUParticles3D").owned(false).done().iter_shared() {
+                    let r = r.cast::<GpuParticles3D>();
+                    let p = r.get_global_position();
+                    if r.is_visible_in_tree() && !k.is_position_behind(p) {
+                        godot_print!("SPUR Kamin {:?} {:?} {}", p, k.unproject_position(p), r.is_emitting());
+                    }
+                }
+            }
+            return;
+        }
         // shader natur/boden FILE: paints with the text of this file from now on. Two versions in one run, from the same spot.
         if l[0] == "shader" {
             let gut = std::fs::read_to_string(l.get(2).map_or("", |s| s)).map(|t| load::<Shader>(&format!("res://{}.gdshader", l[1])).set_code(&t));
@@ -3698,6 +3757,11 @@ impl Spiel {
         // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.
         if l[0] == "uhr" {
             let tag = regeln::TAG as f64;
+            // uhr heute HOUR: the same day, and the same weather front.
+            if l.get(1).is_some_and(|w| w == "heute") {
+                self.welt.zeit = tag * (self.welt.tag() as f64 + z(2) as f64 / 24.);
+                return;
+            }
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;

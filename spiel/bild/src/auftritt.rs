@@ -1,0 +1,495 @@
+//! The opening: a night over the town turns into a morning, the board with the name falls into its chains, and the menu unrolls below it.
+//! Everything hangs on one clock, and that one follows the sound. Nothing here waits for the village, which is being built meanwhile.
+//! Times and sounds belong together with klangwerk/auftritt.py, the pictures come from werkzeug/titelbild.
+use crate::formen::lade;
+use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::line_2d::LineTextureMode;
+use godot::classes::*;
+use godot::prelude::*;
+use std::cell::{Cell, RefCell};
+
+/// When the board has fallen into its chains, in the long opening and in the short one, and when the menu follows.
+const SCHLAG: [f32; 2] = [9.6, 2.4];
+const BRETTER: [f32; 2] = [11.35, 3.5];
+/// From here on the morning stands still and the town may take its place.
+const TAG_DA: f32 = 14.2;
+/// How far into the piece of music the board falls.
+const MUSIK_SCHLAG: f32 = 6.;
+const TAU: f32 = std::f32::consts::TAU;
+
+thread_local! {
+    /// The hour of the picture, in seconds of the long opening, and the clock everything else runs by.
+    static STAND: Cell<(f32, f32, f32)> = const { Cell::new((TAG_DA, 0., -99.)) };
+    static BRETTER_DA: RefCell<Vec<Brett>> = const { RefCell::new(Vec::new()) };
+    static MUSIK_BIS: Cell<f32> = const { Cell::new(0.) };
+}
+/// Whether the music of the opening still plays; then nothing else may begin.
+pub fn musiziert() -> bool {
+    MUSIK_BIS.get() > 0.
+}
+
+/// A value over time: through these points, soft at each of them.
+fn lauf(t: f32, p: &[(f32, f32)]) -> f32 {
+    if t <= p[0].0 {
+        return p[0].1;
+    }
+    for w in p.windows(2) {
+        if t < w[1].0 {
+            let u = (t - w[0].0) / (w[1].0 - w[0].0);
+            return w[0].1 + (w[1].1 - w[0].1) * u * u * (3. - 2. * u);
+        }
+    }
+    p[p.len() - 1].1
+}
+fn farblauf(t: f32, p: &[(f32, [f32; 3])]) -> Vector3 {
+    let k = |i: usize| lauf(t, &p.iter().map(|p| (p.0, p.1[i])).collect::<Vec<_>>());
+    Vector3::new(k(0), k(1), k(2))
+}
+
+#[derive(serde::Deserialize)]
+struct Blick {
+    auge: [f32; 3],
+    achsen: [[f32; 3]; 3],
+    fov: f32,
+    seiten: f32,
+    kamine: Vec<[f32; 3]>,
+}
+/// The painted town, with smoke and pigeons. Hangs in the curtain and goes with it.
+pub struct Morgen {
+    stoff: Gd<ShaderMaterial>,
+    rauch: Gd<ShaderMaterial>,
+    voegel: Gd<ShaderMaterial>,
+    schwarm: Gd<MultiMeshInstance2D>,
+}
+const PUFFE: usize = 34;
+const TAUBEN: i32 = 38;
+fn stoff(name: &str) -> Gd<ShaderMaterial> {
+    let mut m = ShaderMaterial::new_gd();
+    if let Some(s) = lade::<Shader>(&format!("res://shader/{name}.gdshader")) {
+        m.set_shader(&s);
+    }
+    m
+}
+fn malerei(name: &str) -> Option<Gd<Texture2D>> {
+    lade::<Texture2D>(&format!("res://bilder/{name}.webp"))
+}
+fn viele(netz: &Gd<ArrayMesh>, stoff: &Gd<ShaderMaterial>, werte: &[[f32; 4]]) -> Gd<MultiMeshInstance2D> {
+    let mut m = MultiMesh::new_gd();
+    m.set_transform_format(multi_mesh::TransformFormat::TRANSFORM_2D);
+    m.set_use_custom_data(true);
+    m.set_mesh(netz);
+    m.set_instance_count(werte.len() as i32);
+    for (i, w) in werte.iter().enumerate() {
+        m.set_instance_transform_2d(i as i32, Transform2D::IDENTITY);
+        m.set_instance_custom_data(i as i32, Color::from_rgba(w[0], w[1], w[2], w[3]));
+    }
+    let mut k = MultiMeshInstance2D::new_alloc();
+    k.set_multimesh(&m);
+    k.set_material(stoff);
+    // The shader puts every piece in its place, Godot only knows where they were laid down.
+    RenderingServer::singleton().canvas_item_set_custom_rect_ex(k.get_canvas_item(), true).rect(Rect2::new(Vector2::splat(-1e5), Vector2::splat(2e5))).done();
+    k
+}
+fn netz(ecken: &[[f32; 2]], uv: &[[f32; 2]]) -> Gd<ArrayMesh> {
+    let mut a = VarArray::new();
+    a.resize(mesh::ArrayType::MAX.ord() as usize, &Variant::nil());
+    let p: PackedVector2Array = ecken.iter().map(|e| Vector2::new(e[0], e[1])).collect();
+    let u: PackedVector2Array = uv.iter().map(|e| Vector2::new(e[0], e[1])).collect();
+    a.set(mesh::ArrayType::VERTEX.ord() as usize, &p.to_variant());
+    a.set(mesh::ArrayType::TEX_UV.ord() as usize, &u.to_variant());
+    let mut n = ArrayMesh::new_gd();
+    n.add_surface_from_arrays(mesh::PrimitiveType::TRIANGLES, &a);
+    n
+}
+impl Morgen {
+    pub fn neu(flaeche: &mut Gd<Control>) -> Option<(Self, Gd<ShaderMaterial>)> {
+        let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
+        let mut boden = stoff("titelbild");
+        // The night is all that is seen at first, the others come from another core.
+        for (feld, name) in [("nacht", "titel_nacht"), ("licht", "titel_licht"), ("karte", "titel_karte"), ("rausch", "rauschen"), ("blau", "titel_blau"), ("gold", "titel_gold")] {
+            if let Some(t) = malerei(name) {
+                boden.set_shader_parameter(feld, &t.to_variant());
+            }
+        }
+        let karte = malerei("titel_karte").to_variant();
+        let (mut rauch, mut voegel) = (stoff("titelrauch"), stoff("titelvoegel"));
+        rauch.set_shader_parameter("rausch", &malerei("rauschen").to_variant());
+        let achsen = Basis::from_rows(
+            Vector3::new(b.achsen[0][0], b.achsen[1][0], b.achsen[2][0]),
+            Vector3::new(b.achsen[0][1], b.achsen[1][1], b.achsen[2][1]),
+            Vector3::new(b.achsen[0][2], b.achsen[1][2], b.achsen[2][2]),
+        );
+        for m in [&mut boden, &mut rauch, &mut voegel] {
+            m.set_shader_parameter("karte", &karte);
+            m.set_shader_parameter("auge", &Vector3::from_array(b.auge).to_variant());
+            m.set_shader_parameter("achsen", &achsen.to_variant());
+            m.set_shader_parameter("seiten", &b.seiten.to_variant());
+            m.set_shader_parameter("brenn", &(1. / (b.fov * 0.5).to_radians().tan()).to_variant());
+        }
+        let puffe: Vec<[f32; 4]> = b.kamine.iter().flat_map(|k| (0..PUFFE).map(|i| [k[0], k[1], k[2], ((i as f32 + 0.5) / PUFFE as f32 + k[0].abs() * 0.37).fract()])).collect();
+        let vier = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+        let quadrat = netz(&vier, &vier.map(|e: [f32; 2]| [e[0] + 0.5, e[1] + 0.5]));
+        flaeche.add_child(&viele(&quadrat, &rauch, &puffe));
+        // Body and tail along x, a wing in two pieces to each side.
+        let taube = [
+            [0.24, 0.], [-0.05, 0.075], [-0.05, -0.075], [-0.05, 0.075], [-0.34, 0.09], [-0.34, -0.09], [-0.05, 0.075], [-0.34, -0.09], [-0.05, -0.075],
+            [0.12, 0.04], [0.10, 0.36], [-0.12, 0.05], [0.10, 0.36], [-0.10, 0.70], [-0.12, 0.05],
+            [0.12, -0.04], [0.10, -0.36], [-0.12, -0.05], [0.10, -0.36], [-0.10, -0.70], [-0.12, -0.05],
+        ];
+        let seite = taube.map(|e: [f32; 2]| [if e[1].abs() < 0.03 { 0. } else { e[1].signum() * (e[1].abs() > 0.095) as i32 as f32 }, 0.]);
+        let mut z = 0.37f32;
+        let mut los = || {
+            z = (z * 97.13 + 0.271).fract();
+            z
+        };
+        let tauben: Vec<[f32; 4]> = (0..TAUBEN).map(|_| [los(), los(), los(), los()]).collect();
+        let schwarm = viele(&netz(&taube, &seite), &voegel, &tauben);
+        flaeche.add_child(&schwarm);
+        Some((Self { stoff: boden.clone(), rauch, voegel, schwarm }, boden))
+    }
+    /// As it looks at this moment of the opening.
+    pub fn stelle(&mut self, g: Vector2) {
+        let (t, uhr, feuer) = STAND.get();
+        // From close over the roofs back to where the eye stays.
+        let weg = 1. - lauf(t, &[(0., 0.), (3., 0.13), (12.8, 1.)]);
+        let fahrt = Vector3::new(0.8, -0.5, -5.5) * weg;
+        let stunde = lauf(t, &[(3.2, 0.), (6.6, 1.)]) + lauf(t, &[(6.65, 0.), (6.7, 1.)]) + lauf(t, &[(9.4, 0.), (13.8, 1.)]);
+        let s = &mut self.stoff;
+        let mut setze = |n: &str, v: Variant| s.set_shader_parameter(n, &v);
+        setze("uhr", uhr.to_variant());
+        setze("breit", (g.x / g.y.max(1.)).to_variant());
+        setze("fahrt", fahrt.to_variant());
+        setze("stunde", stunde.to_variant());
+        setze("sonne", lauf(t, &[(6.7, 23.), (8., 12.5), (10.9, -9.)]).to_variant());
+        setze("lampen", (lauf(t, &[(1., 0.), (1.15, 0.04), (1.8, 0.07)]) + lauf(t, &[(1.8, 0.), (4.9, 1.05)])).to_variant());
+        setze("lampen_aus", lauf(t, &[(7.2, 0.), (10.6, 1.25)]).to_variant());
+        setze("dunkel", lauf(t, &[(0., 1.), (3., 0.82), (5.6, 0.)]).to_variant());
+        setze("nebel", lauf(t, &[(0., 0.30), (3., 0.42), (6., 0.95), (8.2, 0.66), (TAG_DA - 0.2, 0.)]).to_variant());
+        let nebel = farblauf(t, &[(2.4, [0.012, 0.022, 0.048]), (6.2, [0.13, 0.17, 0.26]), (8.6, [0.60, 0.38, 0.20]), (12., [0.66, 0.52, 0.34])]);
+        setze("nebelfarbe", nebel.to_variant());
+        setze("strahlen", lauf(t, &[(6.9, 0.), (8.8, 1.), (TAG_DA - 0.2, 0.)]).to_variant());
+        let rauch = farblauf(t, &[(2.4, [0.10, 0.12, 0.17]), (6.4, [0.42, 0.46, 0.56]), (8.8, [1.0, 0.80, 0.58]), (13., [0.93, 0.87, 0.78])]);
+        for m in [&mut self.rauch, &mut self.voegel] {
+            m.set_shader_parameter("mass", &g.to_variant());
+            m.set_shader_parameter("fahrt", &fahrt.to_variant());
+        }
+        self.rauch.set_shader_parameter("uhr", &uhr.to_variant());
+        self.rauch.set_shader_parameter("feuer", &feuer.to_variant());
+        self.rauch.set_shader_parameter("farbe", &Color::from_rgb(rauch.x, rauch.y, rauch.z).to_variant());
+        let fliegt = t - 7.4;
+        self.schwarm.set_visible((0. ..8.).contains(&fliegt));
+        self.voegel.set_shader_parameter("seit", &fliegt.to_variant());
+    }
+}
+
+/// A board of the menu on its chain.
+struct Brett {
+    knopf: Gd<Control>,
+    ort: Vector2,
+    /// When it was touched last and which way it swings.
+    stoss: (f32, f32),
+    beruehrt: bool,
+    klang: bool,
+}
+/// The dusk behind the menu is one of them, it only fades in.
+pub fn haenge(knopf: &Gd<Control>, ort: Vector2) {
+    let mut knopf = knopf.clone();
+    knopf.set_visible(false);
+    BRETTER_DA.with_borrow_mut(|b| b.push(Brett { knopf, ort, stoss: (-99., 0.), beruehrt: false, klang: false }));
+}
+pub fn abnehmen() {
+    BRETTER_DA.with_borrow_mut(|b| b.clear());
+}
+/// Where the board with the name hangs: its middle at the top, and how wide it is.
+pub fn schildplatz(g: Vector2) -> (Vector2, f32) {
+    let breit = 540f32.min(g.x * 0.42);
+    (Vector2::new((g.x * 0.055).min(110.) + breit * 0.5, g.y * 0.075), breit)
+}
+/// Two chains from here to there, drawn behind whatever carries them.
+pub fn kette(von: Vector2, nach: Vector2, breit: f32) -> Gd<Line2D> {
+    let mut l = Line2D::new_alloc();
+    if let Some(t) = malerei("kette") {
+        l.set_texture(&t);
+    }
+    l.set_texture_mode(LineTextureMode::TILE);
+    l.set_texture_repeat(canvas_item::TextureRepeat::ENABLED);
+    l.set_width(breit);
+    l.add_point(von);
+    l.add_point(nach);
+    l
+}
+
+struct Schild {
+    haken: Gd<Node2D>,
+    brett: Gd<Node2D>,
+    stoff: Gd<ShaderMaterial>,
+    ketten: [Gd<Line2D>; 2],
+    breit: f32,
+}
+/// The picture of the board is this much higher than wide, and here are its rings.
+const SCHILDMASS: Vector2 = Vector2::new(1280., 512.);
+const RINGE: [Vector2; 2] = [Vector2::new(152., 50.), Vector2::new(1128., 50.)];
+impl Schild {
+    fn neu(schicht: &mut Gd<CanvasLayer>) -> Self {
+        let mut haken = Node2D::new_alloc();
+        schicht.add_child(&haken);
+        let ketten = [0, 1].map(|_| {
+            let k = kette(Vector2::ZERO, Vector2::ONE, 13.);
+            haken.add_child(&k);
+            k
+        });
+        let mut brett = Node2D::new_alloc();
+        haken.add_child(&brett);
+        let mut m = stoff("schild");
+        m.set_shader_parameter("form", &malerei("schild_form").to_variant());
+        let mut b = Sprite2D::new_alloc();
+        if let Some(t) = malerei("schild") {
+            b.set_texture(&t);
+        }
+        b.set_centered(false);
+        b.set_position(Vector2::new(-SCHILDMASS.x * 0.5, 0.));
+        b.set_material(&m);
+        brett.add_child(&b);
+        Self { haken, brett, stoff: m, ketten, breit: 0. }
+    }
+    /// `s` seconds after it has fallen into its chains.
+    fn stelle(&mut self, g: Vector2, s: f32, uhr: f32, tag: f32) {
+        let (ort, breit) = schildplatz(g);
+        let k = breit / SCHILDMASS.x;
+        self.breit = breit;
+        // Falls freely, is caught, springs a little, swings to rest. One chain is taut before the other.
+        let hoch = SCHILDMASS.y * k + ort.y + 40.;
+        let fall = 0.46;
+        let ab = (-s).max(0.) / fall;
+        let da = s.max(0.);
+        let tief = if s < 0. { -hoch * (1. - (1. - ab).max(0.).powi(2)) } else { 15. * (-5.2 * da).exp() * (da * 21.).sin() };
+        let ruck = if s < 0. { -0.035 * (1. - ab).max(0.) } else { 0.075 * (-2.1 * da).exp() * (da * TAU / 0.58 - 0.5).sin() };
+        let pendel = if s < 0. { 0. } else { 0.062 * (-0.62 * da).exp() * (da * TAU / 1.9).sin() } + 0.0035 * (uhr * 0.83).sin() * (uhr * 0.31).cos();
+        let kipp = if s < 0. { -0.25 } else { 0.55 * (-1.05 * da).exp() * (da * TAU / 1.24 + 0.4).cos() } + 0.02 * (uhr * 0.6).sin();
+        self.haken.set_position(Vector2::new(ort.x, -120.));
+        self.haken.set_rotation(pendel);
+        let oben = ort.y + 120. + tief;
+        self.brett.set_position(Vector2::new(0., oben));
+        self.brett.set_rotation(ruck);
+        self.brett.set_scale(Vector2::new(k, k * kipp.cos()));
+        for (l, r) in self.ketten.iter_mut().zip(RINGE) {
+            let r = Vector2::new((r.x - SCHILDMASS.x * 0.5) * k, r.y * k * kipp.cos());
+            let r = Vector2::new(0., oben) + r.rotated(ruck);
+            l.set_point_position(0, Vector2::new(r.x * 0.97, -260. + tief));
+            l.set_point_position(1, r + Vector2::new(0., 5.));
+        }
+        let m = &mut self.stoff;
+        m.set_shader_parameter("kipp", &kipp.to_variant());
+        m.set_shader_parameter("dreh", &(pendel + ruck).to_variant());
+        // The sun wanders over the gold once when it hangs still, and later now and then.
+        let blitz = da - 1.9;
+        let blitz = if blitz < 2.5 { blitz } else { (blitz - 2.5) % 11. - 7. };
+        m.set_shader_parameter("blitz", &(blitz / 1.5).to_variant());
+        m.set_shader_parameter("tag", &lauf(tag, &[(6.8, 0.), (9.2, 1.)]).to_variant());
+    }
+}
+
+pub struct Auftritt {
+    schicht: Gd<CanvasLayer>,
+    decke: Gd<Control>,
+    schild: Schild,
+    klang: Gd<AudioStreamPlayer>,
+    musik: Gd<AudioStreamPlayer>,
+    knopf: Gd<AudioStreamPlayer>,
+    knopf_rest: f32,
+    buch: crate::ton::Buch,
+    kurz: usize,
+    uhr: f32,
+    tag: f32,
+    schlag: f32,
+    bretter: f32,
+    /// Skipped: the picture runs ahead to its morning.
+    eilt: bool,
+    laeuft: bool,
+    offen: bool,
+    film: bool,
+    los: u32,
+}
+impl Auftritt {
+    pub fn neu(kurz: bool) -> Self {
+        crate::ton::pulte();
+        let mut schicht = CanvasLayer::new_alloc();
+        schicht.set_layer(2);
+        let schild = Schild::neu(&mut schicht);
+        // Whatever is clicked while it runs only means: go on.
+        let mut decke = Control::new_alloc();
+        decke.set_mouse_filter(MouseFilter::STOP);
+        schicht.add_child(&decke);
+        decke.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
+        let mut spieler = |b: &str, pfad: &str| {
+            let mut k = AudioStreamPlayer::new_alloc();
+            k.set_bus(b);
+            if let Some(s) = Some(pfad).filter(|p| !p.is_empty()).and_then(lade::<AudioStream>) {
+                k.set_stream(&s);
+            }
+            schicht.add_child(&k);
+            k
+        };
+        let klang = spieler("Klang", if kurz { "res://klang/auftritt_kurz.mp3" } else { "res://klang/auftritt.mp3" });
+        let musik = spieler("Musik", "res://musik/auftakt.mp3");
+        let knopf = spieler("Klang", "");
+        let i = kurz as usize;
+        let film = Os::singleton().has_feature("movie");
+        STAND.set((0., 0., if kurz { -1.2 } else { 0. }));
+        Self { schicht, decke, schild, klang, musik, knopf, knopf_rest: 0., buch: crate::ton::Buch::lies(), kurz: i, uhr: 0., tag: 0., schlag: SCHLAG[i], bretter: BRETTER[i], eilt: false, laeuft: true, offen: true, film, los: 11 }
+    }
+    /// As soon as it hangs in the tree.
+    pub fn los(&mut self) {
+        self.klang.play();
+    }
+    pub fn schicht(&self) -> Gd<Node> {
+        self.schicht.clone().upcast()
+    }
+    /// Nobody can use the menu yet, and the town must wait.
+    pub fn laeuft(&self) -> bool {
+        self.laeuft
+    }
+    /// The morning has come, whatever is behind the picture may show itself.
+    pub fn hell(&self) -> bool {
+        self.tag >= TAG_DA
+    }
+    fn wuerfel(&mut self) -> f32 {
+        self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.los >> 8) as f32 / (1u32 << 24) as f32
+    }
+    /// A sound of the menu, also while nothing else can make one yet.
+    pub fn klick(&mut self, was: &str, laut: f32) {
+        let z = self.wuerfel();
+        let Some((datei, von, dauer)) = self.buch.schnitt(was, z) else { return };
+        let Some(s) = lade::<AudioStream>(&format!("res://klang/{datei}.mp3")) else { return };
+        self.knopf.set_stream(&s);
+        self.knopf.set_volume_db(crate::ton::db(laut));
+        self.knopf.play_ex().from_position(von).done();
+        self.knopf_rest = dauer;
+    }
+    /// Enough of it: board and menu fall at once, the sun is up.
+    pub fn ueberspringe(&mut self) {
+        if !self.laeuft || self.uhr >= self.schlag {
+            // Only the rest of the menu is still missing.
+            self.bretter = self.bretter.min(self.uhr);
+            self.eilt = self.laeuft;
+            return;
+        }
+        self.eilt = true;
+        self.schlag = self.uhr + 0.20;
+        self.bretter = self.uhr + 0.12;
+        let kurz = lade::<AudioStream>("res://klang/auftritt_kurz.mp3");
+        if let Some(k) = kurz {
+            self.klang.set_stream(&k);
+        }
+        self.klang.play_ex().from_position(SCHLAG[1] - 0.22).done();
+        self.musik.play_ex().from_position(MUSIK_SCHLAG - 0.22).done();
+        self.kurz = 1;
+    }
+    /// The title is seen or not. When it comes back the board falls again, only faster.
+    pub fn weiter(&mut self, g: Vector2, titel: bool, dt: f32) {
+        let dt = dt.min(0.1);
+        self.uhr += dt;
+        if self.klang.is_playing() && !self.film && self.laeuft && !self.eilt {
+            // What is seen follows what is heard.
+            let gehoert = self.klang.get_playback_position() + AudioServer::singleton().get_time_since_last_mix() as f32;
+            let ab = gehoert - self.uhr;
+            self.uhr += if ab.abs() > 0.4 { ab } else { ab * (dt * 3.).min(1.) };
+        }
+        if self.knopf_rest > 0. {
+            self.knopf_rest -= dt;
+            if self.knopf_rest <= 0. {
+                self.knopf.stop();
+            }
+        }
+        let i = self.kurz;
+        if self.laeuft && !self.eilt && !self.musik.is_playing() && self.uhr >= self.schlag - if i == 0 { MUSIK_SCHLAG } else { SCHLAG[1] - 0.3 } && self.uhr < self.schlag {
+            self.musik.play_ex().from_position(MUSIK_SCHLAG - (self.schlag - self.uhr)).done();
+        }
+        MUSIK_BIS.set(if self.musik.is_playing() { 1. } else { 0. });
+        self.tag = if self.eilt {
+            (self.tag + dt * 30.).min(TAG_DA)
+        } else if i == 0 {
+            self.uhr
+        } else {
+            // A night in two seconds.
+            self.tag.max(if self.uhr < 2.4 { lauf(self.uhr, &[(0., 0.), (0.9, 4.6)]) + lauf(self.uhr, &[(0.35, 0.), (2.4, 5.)]) } else { 9.6 + (self.uhr - 2.4) * 1.55 })
+        };
+        if self.laeuft && self.uhr > self.bretter + 0.9 && (self.tag >= TAG_DA - 1.2 || self.eilt) {
+            self.laeuft = false;
+            self.decke.set_mouse_filter(MouseFilter::IGNORE);
+        }
+        STAND.set((self.tag.min(TAG_DA), self.uhr, STAND.get().2));
+        if titel != self.offen {
+            self.offen = titel;
+            if titel && !self.laeuft {
+                self.schlag = self.uhr + 0.34;
+                self.bretter = self.uhr + 0.02;
+                BRETTER_DA.with_borrow_mut(|b| b.iter_mut().for_each(|b| b.klang = false));
+            }
+        }
+        self.schild.haken.set_visible(titel && self.uhr > self.schlag - 0.6);
+        if !titel {
+            return;
+        }
+        self.schild.stelle(g, self.uhr - self.schlag, self.uhr, self.tag);
+        self.stelle_bretter();
+    }
+    fn stelle_bretter(&mut self) {
+        let (uhr, seit) = (self.uhr, self.uhr - self.bretter);
+        let mut klang = None;
+        BRETTER_DA.with_borrow_mut(|alle| {
+            alle.retain(|b| b.knopf.is_instance_valid());
+            let n = alle.len();
+            for (i, b) in alle.iter_mut().enumerate() {
+                // The dusk and the small one in the corner only come out of the dark.
+                if i == 0 || b.ort.x < 0. {
+                    b.knopf.set_modulate(Color::from_rgba(1., 1., 1., (seit / 0.8).clamp(0., 1.) * if i == 0 { 1. } else { 0.75 }));
+                    b.knopf.set_visible(seit > 0.);
+                    continue;
+                }
+                // The lowest one falls first and draws the others after it.
+                let s = seit - 0.075 * (n - 1 - i) as f32;
+                b.knopf.set_visible(s > 0.);
+                if s <= 0. {
+                    continue;
+                }
+                let weg = b.ort.y * 0.55 + 30.;
+                let fall = 0.10 + 0.032 * i as f32;
+                let u = (s / fall).min(1.);
+                let nach = (s - fall).max(0.);
+                let y = if s < fall { -weg * (1. - u * u) } else { 9. * (-8. * nach).exp() * (nach * 30.).sin() };
+                if s >= fall && !b.klang {
+                    b.klang = true;
+                    if !self.laeuft {
+                        klang = Some(("knock", 0.22));
+                    }
+                }
+                let ueber = b.knopf.clone().try_cast::<BaseButton>().is_ok_and(|k| k.is_hovered());
+                if ueber && !b.beruehrt && nach > 0.25 {
+                    let maus = b.knopf.get_local_mouse_position().x / b.knopf.get_size().x.max(1.) - 0.5;
+                    b.stoss = (uhr, if maus < 0. { -1. } else { 1. });
+                    klang = Some(("tap", 0.10));
+                }
+                b.beruehrt = ueber;
+                let seit = uhr - b.stoss.0;
+                let dreh = 0.045 * (-3.2 * nach).exp() * (nach * 11. + i as f32 * 1.3).sin() + b.stoss.1 * 0.016 * (-3.4 * seit).exp() * (seit * 15.).sin();
+                let g = b.knopf.get_size();
+                b.knopf.set_pivot_offset(Vector2::new(g.x * 0.5, -12.));
+                b.knopf.set_rotation(dreh);
+                b.knopf.set_position(b.ort + Vector2::new(0., y + if ueber { 1.5 } else { 0. }));
+            }
+        });
+        if let Some((was, laut)) = klang {
+            self.klick(was, laut);
+        }
+    }
+}
+impl Drop for Auftritt {
+    fn drop(&mut self) {
+        MUSIK_BIS.set(0.);
+        if self.schicht.is_instance_valid() {
+            self.schicht.queue_free();
+        }
+    }
+}

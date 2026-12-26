@@ -2,13 +2,15 @@
 //! before any other village its map, which draws itself by lantern light while our cart rolls in.
 use crate::formen::lade;
 use godot::classes::control::{LayoutPreset, MouseFilter};
-use godot::classes::texture_rect::{ExpandMode, StretchMode};
+use crate::auftritt::Morgen;
+use godot::classes::texture_rect::ExpandMode;
 use godot::classes::*;
 use godot::prelude::*;
 
 pub const TITELBILD: &str = "res://bilder/titel.webp";
-/// Seconds until the curtain is gone.
+/// Seconds until the curtain is gone. Over the title people come out of the picture, that may take its time.
 const HEBEN: f32 = 0.7;
+const HEBEN_TITEL: f32 = 1.8;
 /// So many pictures of the finished valley come to nothing behind it, and it waits no longer than this for what is still missing.
 const VORLAUF: u32 = 4;
 const GEDULD: f32 = 2.5;
@@ -18,6 +20,7 @@ pub struct Vorhang {
     flaeche: Gd<Control>,
     stoff: Gd<ShaderMaterial>,
     karre: Option<Gd<TextureRect>>,
+    morgen: Option<Morgen>,
     pub titel: bool,
     uhr: f32,
     /// How far the drawing has come. It never stands still and never jumps.
@@ -42,7 +45,7 @@ impl Vorhang {
         flaeche.set_material(&stoff);
         schicht.add_child(&flaeche);
         flaeche.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
-        Self { schicht, flaeche, stoff, karre: None, titel, uhr: 0., weit: 0., da: 0., karte: false, wartet: (0., 0), hebt: None }
+        Self { schicht, flaeche, stoff, karre: None, morgen: None, titel, uhr: 0., weit: 0., da: 0., karte: false, wartet: (0., 0), hebt: None }
     }
     /// Beneath the sheets, so that the menu can already be used.
     pub fn titel() -> Self {
@@ -51,9 +54,13 @@ impl Vorhang {
             b.set_texture(&t);
         }
         b.set_expand_mode(ExpandMode::IGNORE_SIZE);
-        b.set_stretch_mode(StretchMode::KEEP_ASPECT_COVERED);
         b.set_mouse_filter(MouseFilter::IGNORE);
-        Self::neu(true, 0, b.upcast(), stoff("titelbild"))
+        let mut f = b.upcast();
+        let (morgen, stoff) = Morgen::neu(&mut f).map_or_else(|| (None, stoff("titelbild")), |(m, s)| (Some(m), s));
+        let mut s = Self::neu(true, 0, f, stoff);
+        s.morgen = morgen;
+        s.stelle();
+        s
     }
     /// Over everything, and no click gets through.
     pub fn karte() -> Self {
@@ -99,6 +106,9 @@ impl Vorhang {
         self.stelle();
     }
     fn stelle(&mut self) {
+        if let Some(m) = &mut self.morgen {
+            return m.stelle(self.flaeche.get_size());
+        }
         self.stoff.set_shader_parameter("uhr", &self.uhr.to_variant());
         let Some(k) = &mut self.karre else { return };
         let g = self.flaeche.get_size();
@@ -131,11 +141,12 @@ impl Vorhang {
         }
         if let Some(h) = &mut self.hebt {
             *h += dt.min(0.05);
-            let a = 1. - (*h / HEBEN).min(1.);
+            let lang = if self.titel { HEBEN_TITEL } else { HEBEN };
+            let a = 1. - (*h / lang).min(1.);
             let a = a * a * (3. - 2. * a);
             self.flaeche.set_modulate(Color::from_rgba(1., 1., 1., a));
             self.flaeche.set_mouse_filter(MouseFilter::IGNORE);
-            return *h < HEBEN;
+            return *h < lang;
         }
         true
     }
