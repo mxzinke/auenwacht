@@ -38,6 +38,7 @@ mod raten;
 mod raub;
 mod regeljagd;
 mod springt;
+mod stand;
 mod stille;
 mod strasse;
 mod taeler;

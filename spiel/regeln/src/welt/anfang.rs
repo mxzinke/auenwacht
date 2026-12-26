@@ -250,7 +250,7 @@ impl Welt {
             gespielt: None,
             wehrziel: 0,
             wehr_frei: false,
-            fassung: 2,
+            fassung: super::pruefung::FASSUNG,
             kapelle: None,
             einfahrt: None,
             ring: Default::default(),

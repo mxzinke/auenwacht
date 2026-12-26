@@ -1,6 +1,7 @@
 //! The whole state of a village and how time passes over it.
 mod anfang;
 mod laden;
+mod pruefung;
 mod takt;
 mod waren;
 use crate::bauen::{Art, Bau};
