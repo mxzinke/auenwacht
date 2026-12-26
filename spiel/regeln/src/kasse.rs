@@ -138,6 +138,12 @@ impl Welt {
         let ab = (t + vorbei as u32).max(self.kasse.ab.saturating_sub(1));
         (ab.div_ceil(JAHRESZEIT) * JAHRESZEIT) - t
     }
+    /// What a careful lord leaves in the purse before he begins something big: all of the pay when it is due tomorrow,
+    /// half of it as long as a market comes first.
+    pub fn eiserne_taler(&self) -> i32 {
+        let soll = if self.zahlt_sold() { self.sold_gesamt() + self.unterhalt() } else { 0 };
+        if self.zahltag_in() < 2 { soll } else { soll / 2 }
+    }
     /// So many thalers will be missing then, if nothing comes in.
     pub fn sold_fehlt(&self) -> i32 {
         if self.zahlt_sold() { (self.sold_gesamt() + self.unterhalt() - self.taler).max(0) } else { 0 }

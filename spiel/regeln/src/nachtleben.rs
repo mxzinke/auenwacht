@@ -60,6 +60,8 @@ fn tu(h: Haltung, t: f32) -> Tun {
 }
 /// So early the bakers are up: the bread has to be warm when the others wake.
 pub const BACKZEIT: f32 = 4.;
+/// So many families cannot sleep when somebody sings.
+pub(crate) const NACHBARN: usize = 3;
 impl Welt {
     /// How much earlier or later than usual somebody rises.
     pub(crate) fn weckzeit(&self, m: &Mensch) -> f32 {
@@ -237,7 +239,7 @@ impl Welt {
                 self.ausgang(v.was, name, 1, ort);
             }
             // The morning came sooner than the ones who were sent.
-            (Sache::Hahn, Stand::Laeuft) if vorbei => self.nachtleben_tat(v),
+            (Sache::Hahn, Stand::Laeuft) if vorbei => self.nachtleben_tat(v, None),
             (_, Stand::Offen) if vorbei => self.stumm(v),
             _ if vorbei => self.ende(),
             _ => {}
@@ -408,11 +410,10 @@ impl Welt {
     }
     fn gesang_aus(&mut self, v: &Vorfall, wie: i32) {
         let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
-        let mut nah: Vec<(f32, u32)> = self.haushalte.iter().filter_map(|h| Some((abstand(self.bau(h.haus?)?.ort, ort), h.id))).collect();
-        nah.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let nah = self.wohnen_nah(v);
         let (er, sie) = [(0.05, 0.05), (0.4, -0.15), (-0.4, 0.2)][wie as usize % 3];
         self.danke_mensch(v.mensch, er);
-        for (_, h) in nah.into_iter().take(3) {
+        for h in nah {
             self.danke(h, sie);
         }
         self.ausgang(v.was, v.name.clone(), wie, ort);
@@ -422,15 +423,17 @@ impl Welt {
             _ => vec![],
         });
     }
-    pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall) {
+    /// `wer` has just done the last bit and is taken out of the village for that moment.
+    pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall, wer: Option<&Mensch>) {
         match v.was {
             Sache::Zecher => self.gesang_aus(v, if v.wahl == Some(2) { 2 } else { 0 }),
             Sache::Hahn => {
                 let k = v.wahl.unwrap_or(1) as usize % 3;
                 let (er, nachbar) = [(0.25, -0.3), (-0.25, 0.2), (0.2, 0.2)][k];
+                // Whoever has just cooked his own cock is not in the village for that moment and is spared the grudge.
                 self.danke_mensch(v.mensch, er);
                 self.danke_mensch(v.zweiter.unwrap_or(0), nachbar);
-                let name = self.namen(v, None);
+                let name = self.namen(v, wer);
                 self.ausgang(v.was, name, k as i32, v.ort);
             }
             Sache::Raschelt => {
