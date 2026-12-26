@@ -574,7 +574,7 @@ impl Werk {
         let an = modus == Modus::Posten(b.id);
         z.add_child(&self.knopf(bild("knopf", "wache"), 46., an, "Posten aufstellen: klick auf die Stelle", Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) })));
         s.add_child(&z);
-        let n = rat::spiesse(welt);
+        let n = welt.spiesse_fehlen();
         if bar && n > 0 || bestellt > 0 {
             if let Some(o) = self.bestellung(welt, Ware::Waffen, n.max(1)) {
                 s.add_child(&self.streifen(&o, bar));

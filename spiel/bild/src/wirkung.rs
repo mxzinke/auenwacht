@@ -31,8 +31,8 @@ struct Stoss {
 }
 pub struct Wirkung {
     arten: Vec<Stoss>,
-    flecken: Vec<(Gd<Decal>, f32)>,
-    fleck: Gd<ImageTexture>,
+    flecken: Vec<(Gd<MeshInstance3D>, f32)>,
+    fleck: crate::fleck::Sorte,
     wurzel: Gd<Node3D>,
     pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
@@ -231,7 +231,8 @@ impl Wirkung {
         fuss.set_cast_shadows_setting(Wurf::OFF);
         wurzel.add_child(&fuss);
         let fleck = fleckbild();
-        let guesse = crate::guss::Guesse::neu(&mut wurzel, fleck.clone());
+        let guesse = crate::guss::Guesse::neu(&mut wurzel, &fleck);
+        let fleck = crate::fleck::Sorte::neu(&fleck);
         Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck, wurzel, guesse, blut: true, boden: [0.; 2], los: 7 }
     }
     // Only the emitters live on the CPU. The GPU integrates and retires the particles.
@@ -580,7 +581,7 @@ impl Wirkung {
         self.flecken.retain_mut(|(d, alter)| {
             *alter += dt * tempo;
             if *alter > 150. {
-                d.set_albedo_mix(((240. - *alter) / 90.).max(0.));
+                crate::fleck::faerbe(d, Color { a: ((240. - *alter) / 90.).max(0.), ..BLUT });
             }
             let bleibt = self.blut && *alter < 240.;
             if !bleibt {
@@ -597,18 +598,12 @@ impl Wirkung {
         if self.flecken.len() > 40 {
             self.flecken.remove(0).0.queue_free();
         }
-        let mut d = Decal::new_alloc();
-        d.set_texture(decal::DecalTexture::ALBEDO, &self.fleck);
-        d.set_modulate(Color::from_rgb(0.3, 0.012, 0.01));
-        d.set_size(Vector3::new(gross, 0.8, gross));
-        d.set_position(Vector3::new(o[0], welt.land.y(o), o[1]));
-        d.set_rotation(Vector3::new(0., self.z() * 6.28, 0.));
-        d.set_enable_distance_fade(true);
-        d.set_distance_fade_begin(55.);
-        self.wurzel.add_child(&d);
+        let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, self.z() * 6.28), Vector3::new(o[0], welt.land.y(o), o[1]));
+        let d = self.fleck.lege(&mut self.wurzel, wo, Vector3::new(gross, 0.8, gross), BLUT, 0., 55.);
         self.flecken.push((d, 0.));
     }
 }
+const BLUT: Color = Color::from_rgb(0.5, 0.02, 0.03);
 /// An uneven stain with drops around it.
 fn fleckbild() -> Gd<ImageTexture> {
     let n = 96usize;

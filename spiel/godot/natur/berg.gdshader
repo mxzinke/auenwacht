@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled,specular_disabled,diffuse_lambert;
+render_mode cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,diffuse_lambert;
 #include "res://natur/fuge.gdshaderinc"
 #include "wiese.gdshaderinc"
 #include "gestein.gdshaderinc"
@@ -39,5 +39,5 @@ void fragment(){
     c=mix(c,schneeton(),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
     ALBEDO=mond(c*wolkenschatten(UV)*(.93+.14*k.r));
     ROUGHNESS=1.;
-    IRRADIANCE=vec4(himmelsgabe,1.);
+    EMISSION=ALBEDO*AO*himmelsgabe;
 }

@@ -604,19 +604,33 @@ impl Karte {
         let rand = self.uebergaenge();
         let mut taschen = self.taschen(rand);
         let zu: Vec<Ort> = orte.iter().copied().filter(|&o| self.abgeschnitten(o, &taschen)).collect();
-        if !zu.is_empty() {
-            // Of the fences around it only those give way without which nobody gets there. What is thick stays first: nobody walks through a trestle.
-            let nah = |z: &Zaun| zu.iter().any(|&o| kreuzt(o, o, &(z.0, z.1, z.2.map(|l| l + 7.))));
+        // Of the fences around it only those give way without which nobody gets there. What is thick stays first: nobody walks through a trestle.
+        // The gardens of several houses together may fence in a whole yard: then those further off have to give way too.
+        let (mut stehen, mut frei) = (zaeune.to_vec(), 0);
+        for weit in [7., 18., 45.] {
+            if frei == zu.len() {
+                break;
+            }
+            let nah = |z: &Zaun| zu.iter().any(|&o| kreuzt(o, o, &(z.0, z.1, z.2.map(|l| l + weit))));
             let (mut probe, mut bleibt): (Vec<Zaun>, Vec<Zaun>) = zaeune.iter().partition(|z| nah(z));
+            let ohne = self.versuche(&bleibt);
+            // What no fence shuts off no missing fence opens.
+            let hilft: Vec<Ort> = zu.iter().copied().filter(|&o| !self.abgeschnitten(o, &ohne)).collect();
+            if hilft.len() <= frei {
+                continue;
+            }
             probe.sort_by(|a, b| b.2[0].min(b.2[1]).total_cmp(&a.2[0].min(a.2[1])));
             for z in probe {
                 bleibt.push(z);
-                taschen = self.versuche(&bleibt);
-                if zu.iter().any(|&o| self.abgeschnitten(o, &taschen)) {
+                let taschen = self.versuche(&bleibt);
+                if hilft.iter().any(|&o| self.abgeschnitten(o, &taschen)) {
                     bleibt.pop();
                 }
             }
-            taschen = self.versuche(&bleibt);
+            (stehen, frei) = (bleibt, hilft.len());
+        }
+        if !zu.is_empty() {
+            taschen = self.versuche(&stehen);
         }
         self.zumachen(&taschen);
     }
@@ -1030,4 +1044,25 @@ fn am_rand_des_tals_beginnt_der_weg_wo_man_steht() {
         zahl += 1;
     }
     assert!(zahl > 100, "{zahl}");
+}
+#[cfg(test)]
+mod proben {
+    use super::*;
+    /// The gardens of several houses closed off a yard of twelve metres with two doors in it: everybody who wanted home stood before the fence for days.
+    #[test]
+    fn auch_ein_grosser_hof_bleibt_offen() {
+        let land = &crate::Welt::neu(7).land;
+        let eben = |o: Ort| (-12..=12).all(|j| (-12..=12).all(|i| Land::feld([o[0] + i as f32, o[1] + j as f32]).is_some_and(|f| !land.fels[f] && Karte::boden(land, f) != 255)));
+        let mitte = (0..1600).map(|k| [(k % 40) as f32 * 4. - 79.5, (k / 40) as f32 * 4. - 79.5]).find(|&o| eben(o)).unwrap();
+        let ring =
+            |r: f32| [[0., -r], [0., r], [-r, 0.], [r, 0.]].map(|d| ([mitte[0] + d[0], mitte[1] + d[1]], 0., if d[0] == 0. { [2. * r + 0.2, 0.1] } else { [0.1, 2. * r + 0.2] }));
+        for r in [2.3, 6.3, 10.3] {
+            let mut karte = Karte::neu(land, &vec![false; N * N], Karte::default());
+            karte.umzaeunt(&ring(r), &[mitte]);
+            let weg = karte.suche([mitte[0] - 16., mitte[1]], mitte).unwrap();
+            let bis = abstand(*weg.last().unwrap(), mitte);
+            assert!(bis < 1.3, "Hof von {r} m: der Weg endet {bis} m davor");
+            assert_eq!(karte.sperren.len(), 3, "mehr Zäune als nötig weg");
+        }
+    }
 }

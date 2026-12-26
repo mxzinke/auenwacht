@@ -15,6 +15,8 @@ pub struct Muhme {
 }
 const MUHMEN: [&str; 3] = ["Muhme Grete", "Muhme Lene", "Muhme Walburg"];
 const BRUEDER: [&str; 2] = ["Bruder Anselm", "Bruder Beda"];
+/// What each of them has on his back.
+const GABEN: [(Ware, u16); 2] = [(Brot, 6), (Brennholz, 6)];
 /// The faces of pilgrims, and of women from the valley next door.
 const KUTTE: u8 = 61;
 pub const MUHME: u8 = 75;
@@ -40,9 +42,9 @@ impl Welt {
         let von = self.bau(heim).map_or([0.; 2], |b| b.tuer());
         waren.iter().any(|&w| self.quelle(von, w, 1, Some(heim)).is_some())
     }
-    /// Nobody starves or freezes to death beside a store that has what is missing.
+    /// Nobody starves or freezes to death beside a store that has what is missing, or next door to a full shelf.
     pub(crate) fn ohne_essen(&self, h: u32) -> bool {
-        self.topf_leer(h) && !self.gibt_es(h, &Ware::ESSEN)
+        self.topf_leer(h) && !self.gibt_es(h, &Ware::ESSEN) && self.nachbar_gibt(h).is_none()
     }
     pub(crate) fn ohne_feuer(&self, h: &Haushalt) -> bool {
         h.glut <= 0. && self.holz_im_haus(h.id) == 0 && !self.gibt_es(h.id, &[Kohle, Brennholz])
@@ -204,17 +206,25 @@ impl Welt {
         let mut da = self.dorf().filter(|m| m.id != 0 && m.tot.is_none() && !m.fort).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
     }
+    /// Nobody left to carry: tomorrow at seven the monastery sends two. Not only for the dead: where everybody lies in bed
+    /// nobody fetches anything, and the loaf must come while it still helps.
+    pub fn brueder_kommen(&self) -> bool {
+        let liegt = || self.dorf().any(|m| m.tot.is_some_and(|t| t > TAG / 6.));
+        let elend = || self.haushalte.iter().any(|h| h.hunger.max(h.kalt) >= crate::not::FOLGEN[0] && self.liegt_danieder(h.id));
+        self.beistand.is_empty() && self.dorf().filter(|m| m.tauglich() && m.wer != Wer::Kind).count() < 2 && (liegt() || elend())
+    }
     /// In the morning, along the road.
     pub(crate) fn beistand_stunde(&mut self, h: u32) {
         if h != 7 || self.einwohner() == 0 {
             return;
         }
         let von = self.eingang();
-        let liegt = self.dorf().any(|m| m.tot.is_some_and(|t| t > TAG / 6.));
-        if liegt && self.beistand.is_empty() && self.dorf().filter(|m| m.tauglich()).count() < 2 {
-            for n in BRUEDER {
+        if self.brueder_kommen() {
+            for (n, (w, menge)) in BRUEDER.into_iter().zip(GABEN) {
                 let id = self.mensch(n, Wer::Mann, 0, Rolle::Fremder, von, KUTTE);
                 self.beistand.push(id);
+                self.leute.last_mut().unwrap().traegt = Some((w, menge));
+                self.buch.rein[w as usize] += menge as i64;
             }
             self.melde(Was::Brueder, von);
         }
@@ -233,6 +243,14 @@ impl Welt {
     pub(crate) fn beistand_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         if self.beistand.contains(&m.id) {
+            // First what they have brought, to whoever wants for it most.
+            if let Some((w, n)) = m.traegt {
+                let arg = |h: &&Haushalt| if w.essbar() { h.hunger } else { h.kalt };
+                let heim = self.haushalte.iter().max_by(|a, b| arg(a).total_cmp(&arg(b))).map_or(self.bauten[0].id, |h| self.heim(h.id));
+                let mut p = VecDeque::new();
+                self.bringe(&mut p, heim, w, n);
+                return Some(p);
+            }
             let naechster = self.liegt_da(m.ort, true).or_else(|| self.tragen.iter().find_map(|t| t.wen));
             let Some(o) = naechster.and_then(|id| self.wer(id)).map(|t| t.ort) else {
                 self.beistand.retain(|&id| id != m.id);

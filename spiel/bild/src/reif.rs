@@ -48,6 +48,7 @@ impl Reif {
             let mut o = MeshInstance3D::new_alloc();
             o.set_mesh(form);
             o.set_material_override(&stoff);
+            crate::lampen::bescheint(&mut o);
             o.set_visibility_range_end(weit);
             knoten.add_child(&o);
             o

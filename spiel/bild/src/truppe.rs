@@ -79,6 +79,7 @@ impl Truppe {
                 licht.set_param(Param::ATTENUATION, 0.9);
                 licht.set_visible(false);
                 wurzel.add_child(&licht);
+                crate::lampen::melde(&mut licht);
                 Lampe { licht, wer: None, kraft: 0. }
             })
             .collect();
@@ -122,6 +123,7 @@ impl Truppe {
             s.set_flag(base_material_3d::Flags::SRGB_VERTEX_COLOR, true);
             s.set_cull_mode(base_material_3d::CullMode::DISABLED);
             k.set_material_override(&s);
+            crate::lampen::bescheint(&mut k);
             self.wurzel.add_child(&k);
             (k, 0.)
         });
@@ -257,6 +259,7 @@ impl Truppe {
                 licht.set_param(Param::RANGE, 11.);
                 licht.set_position(*ort);
                 self.wurzel.add_child(&licht);
+                crate::lampen::melde(&mut licht);
                 let mut d = Decal::new_alloc();
                 d.set_texture(DecalTexture::ALBEDO, &self.schein);
                 d.set_texture(DecalTexture::EMISSION, &self.schein);
@@ -436,6 +439,7 @@ fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
         tuch.set_mesh(&m);
     }
     tuch.set_material_override(&stoff);
+    crate::lampen::bescheint(&mut tuch);
     knoten.add_child(&tuch);
     (knoten, tuch.upcast())
 }

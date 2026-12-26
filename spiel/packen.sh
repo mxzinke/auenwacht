@@ -12,6 +12,16 @@ G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
 sign=${RCODESIGN:-$HOME/.cache/auenwacht-sign/rcodesign}
 v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' godot/project.godot)
 mkdir -p "$aus" godot/bin
+python3 lizenzen.py pruefen
+
+# Godot reports success over many a failure: what counts is what lies there afterwards.
+exportiere() { # preset target log command...
+  local ziel=$2 log=$3 gut=0; set -- "${@:4}" --path godot --export-release "$1" "$2"
+  "$@" > "$log" 2>&1 || gut=$?
+  grep -iE "^(SHADER )?ERROR" "$log" | grep -v leaked || true
+  [ $gut = 0 ] && [ -s "$ziel" ] || { echo "Export gescheitert ($gut), siehe $log" >&2; exit 1; }
+}
+da() { for f; do [ -s "$f" ] || { echo "Im Paket fehlt $f" >&2; exit 1; }; done; }
 
 if [ "$1" != mac ]; then
   if [ -n "$FERN" ]; then
@@ -43,25 +53,28 @@ godot/einlesen.sh
 godot/vorrat.sh
 if [ "$1" != linux ]; then
   rm -rf "$aus/mac" "$aus/Auenwacht-$v-Mac.zip"; mkdir -p "$aus/mac"
-  "$G" --headless --path godot --export-release Mac "$aus/mac/spiel.zip" 2>&1 | grep -iE "^ERROR" | grep -v leaked || true
+  exportiere Mac "$aus/mac/spiel.zip" "$aus/mac.log" "$G" --headless
   (cd "$aus/mac" && unzip -q spiel.zip && rm spiel.zip)
-  "$sign" sign "$aus/mac/Auenwacht.app" 2>&1 | tail -1
-  (cd "$aus/mac" && zip -qry "../Auenwacht-$v-Mac.zip" Auenwacht.app)
+  "$sign" sign "$aus/mac/Auenwacht.app" > "$aus/sign.log" 2>&1 || { tail "$aus/sign.log" >&2; exit 1; }
+  da "$aus/mac/Auenwacht.app/Contents/"{Info.plist,MacOS/Auenwacht,Resources/Auenwacht.pck,Frameworks/libauenwacht.dylib,_CodeSignature/CodeResources}
+  # Under its last name only once it is whole.
+  (cd "$aus/mac" && zip -qry ../halb.zip Auenwacht.app && mv ../halb.zip "../Auenwacht-$v-Mac.zip")
 fi
 if [ "$1" != mac ]; then
-  rm -rf "$aus/linux"; mkdir -p "$aus/linux/Auenwacht"
+  rm -rf "$aus/linux" "$aus/Auenwacht-$v-Linux.tar.gz"; mkdir -p "$aus/linux/Auenwacht"
   # The shaders go along translated. For that Godot wants a screen, any will do; without one the game does it at its first start.
   # What a Mac needs only the editor on a Mac can make.
   if command -v xvfb-run >/dev/null; then
     rm -rf godot/.godot/shader_cache
-    xvfb-run -a -s "-screen 0 1280x800x24" "$G" --audio-driver Dummy --path godot --export-release Linux "$aus/linux/Auenwacht/Auenwacht" > "$aus/linux/log" 2>&1 || true
-    grep -iE "^(SHADER )?ERROR" "$aus/linux/log" | grep -v leaked || true
-    ls godot/.godot/shader_cache >/dev/null 2>&1 && echo "Shader gebacken" || echo "Shader NICHT gebacken, siehe $aus/linux/log"
+    exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" xvfb-run -a -s "-screen 0 1280x800x24" "$G" --audio-driver Dummy
+    ls godot/.godot/shader_cache >/dev/null 2>&1 && echo "Shader gebacken" || echo "Shader NICHT gebacken, siehe $aus/linux.log"
     # Or a new machine would look faster here than it is.
     rm -rf godot/.godot/shader_cache
   else
-    "$G" --headless --path godot --export-release Linux "$aus/linux/Auenwacht/Auenwacht" 2>&1 | grep -iE "^ERROR" | grep -v leaked || true
+    exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" "$G" --headless
   fi
-  tar czf "$aus/Auenwacht-$v-Linux.tar.gz" -C "$aus/linux" Auenwacht
+  da "$aus/linux/Auenwacht/"{Auenwacht,Auenwacht.pck,libauenwacht.so}
+  tar czf "$aus/halb.tar.gz" -C "$aus/linux" Auenwacht
+  mv "$aus/halb.tar.gz" "$aus/Auenwacht-$v-Linux.tar.gz"
 fi
 ls -lh "$aus"

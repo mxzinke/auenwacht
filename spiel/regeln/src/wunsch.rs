@@ -264,16 +264,16 @@ impl Welt {
             self.wehr_einfuehren();
             self.naechstes_gewerk();
         }
-        if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
-            // Free first, that is a day of its own: see `freie_stadt`.
-            if let Some(r) = self.naechster_rang().filter(|r| *r != Rang::Reichsstadt || self.geschichte.frei > 0) {
+        // Once a day, for a feast goes with it: see `rang_steht_an`.
+        if h == crate::fest::BEGINN as u32 {
+            if self.tag() >= crate::raten::ERSTER_RANG
+                && let Some(r) = self.rang_reif()
+            {
                 self.rang = r;
                 self.feste_feiern(crate::fest::Anlass::Rang);
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Rang(r), ort);
             }
-        }
-        if h == 17 {
             self.freie_stadt();
         }
         if h == 19 {

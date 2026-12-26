@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambert_wrap, alpha_to_coverage;
-#include "res://natur/luftlicht.gdshaderinc"
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
+#include "res://natur/sonne.gdshaderinc"
 #define FERNE
 varying vec4 ferne;
 #include "baum.gdshaderinc"
-global uniform float nass;
 void fragment() {
+    SEITE
     SPECULAR=0.;
     vec3 c=COLOR.rgb;
     float a=1.;
@@ -76,7 +76,6 @@ void fragment() {
         c=mix(c,schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*n);
     FOG=ferne;
     ALBEDO=mond(c);
     ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
@@ -84,4 +83,5 @@ void fragment() {
     // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.
     ALPHA_ANTIALIASING_EDGE=0.27;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    BELICHTE_LAUB
 }

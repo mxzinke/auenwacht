@@ -1,7 +1,7 @@
 //! What an autumn and a hard winter let one see: geese across the valley, and tracks around the last house.
 use crate::formen::sicht;
 use crate::haeuser::geraet;
-use godot::classes::{Decal, Image, ImageTexture, MeshInstance3D, decal::DecalTexture, geometry_instance_3d::ShadowCastingSetting as Wurf, image};
+use godot::classes::{Image, ImageTexture, MeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, image};
 use godot::prelude::*;
 use regeln::Welt;
 
@@ -17,9 +17,9 @@ struct Gans {
 pub struct Winterzeichen {
     wurzel: Gd<Node3D>,
     zuege: Vec<(u32, Vec<Gans>)>,
-    pfoten: Vec<Gd<Decal>>,
+    pfoten: Vec<Gd<MeshInstance3D>>,
     fuer: Vec<regeln::Ort>,
-    bild: Gd<ImageTexture>,
+    bild: crate::fleck::Sorte,
     schreit: f32,
     zeit: f32,
 }
@@ -28,7 +28,7 @@ impl Winterzeichen {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Winterzeichen");
         eltern.add_child(&wurzel);
-        Self { wurzel, zuege: vec![], pfoten: vec![], fuer: vec![], bild: pfoten(), schreit: 0., zeit: 0. }
+        Self { wurzel, zuege: vec![], pfoten: vec![], fuer: vec![], bild: crate::fleck::Sorte::neu(&pfoten()), schreit: 0., zeit: 0. }
     }
     /// `voraus`: seconds since the last step of the rules. Gives back where a skein calls.
     pub fn zeige(&mut self, welt: &Welt, voraus: f32, dt: f32) -> Option<Vector3> {
@@ -89,17 +89,9 @@ impl Winterzeichen {
         for p in soll.chunks(2).filter(|p| p.len() == 2) {
             let (dx, dz) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
             let o = [(p[0][0] + p[1][0]) / 2., (p[0][1] + p[1][1]) / 2.];
-            let mut d = Decal::new_alloc();
-            d.set_texture(DecalTexture::ALBEDO, &self.bild);
-            d.set_size(Vector3::new(0.62, 0.6, 1.82));
-            d.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, dx.atan2(dz)), Vector3::new(o[0], welt.land.y(o), o[1])));
+            let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, dx.atan2(dz)), Vector3::new(o[0], welt.land.y(o), o[1]));
             // On the snow, not up a wall.
-            d.set_normal_fade(0.5);
-            d.set_enable_distance_fade(true);
-            d.set_distance_fade_begin(48.);
-            d.set_modulate(Color::from_rgba(0.17, 0.21, 0.34, 0.95));
-            self.wurzel.add_child(&d);
-            self.pfoten.push(d);
+            self.pfoten.push(self.bild.lege(&mut self.wurzel, wo, Vector3::new(0.62, 0.6, 1.82), Color::from_rgba(0.06, 0.08, 0.16, 0.95), 0.5, 48.));
         }
     }
 }

@@ -1,10 +1,7 @@
 // Running water in its bed: clear over the stones, white where it falls, open in the middle when the edges freeze.
 shader_type spatial;
 render_mode cull_disabled,diffuse_lambert,specular_disabled;
-global uniform float schnee;
-global uniform float regen;
-global uniform float tageslicht;
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 #define SCHIRM

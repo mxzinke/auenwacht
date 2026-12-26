@@ -19,6 +19,7 @@ PHASEN = {
     "anfang": ([], "Vulkan", 0.4, 0), "bereit": ([], "Spiel bereit", 0, 0), "menue": ([], "MENÜ", 0, 0), "titelbau": ([], "MENÜ", 6, 0), "titelsteht": ([], "STEHT", 0, 0), "titel": ([], "VORHANG AUF", 1, 0),
     "laden": (LADEN, "KLICK", 0, 0), "ladenbau": (LADEN, "KLICK.*Altes abbauen", 0.5, 2), "ladensteht": (LADEN, "KLICK.*STEHT", 0, 2), "geladen": (LADEN, "KLICK.*VORHANG AUF", 1, 2),
     "neu": (NEU, "KLICK Neu", 0, 0), "neubau": (NEU, "KLICK Neu.*Altes abbauen", 0.5, "neu"), "neusteht": (NEU, "KLICK Neu.*STEHT", 0, "neu"),
+    "messenesc": (MESSEN, "KLICK Messen.*VORHANG AUF", 5, 0), "messenrechts": (MESSEN, "KLICK Messen.*VORHANG AUF", 5, 0),
     "messen": (MESSEN, "KLICK Messen", 0, 0), "messenbau": (MESSEN, "KLICK Messen.*Altes abbauen", 0.5, 0), "messensteht": (MESSEN, "KLICK Messen.*STEHT", 0, 0), "messung": (MESSEN, "KLICK Messen.*VORHANG AUF", 3, 0),
     "weiter": (WEITER, "KLICK Weiter", 3, 0), "weitersteht": (WEITER, "KLICK Weiter.*VORHANG AUF", 1, 0),
 }
@@ -47,10 +48,14 @@ def schliesse(anzeige, fenster=None):
     x.XCloseDisplay(d)
 
 
+TAG = float(re.search(r"pub const TAG: f32 = ([\d.]+);", (SPIEL / "regeln/src/lib.rs").read_text())[1])
+
+
 def kern(p):
+    """Welches Dorf (Tal, Kennung), wie alt in Tagen, wie viele Bauten."""
     try:
         w = json.loads(p.read_text())
-        return w["saat"], int(w["zeit"] // 720) if "zeit" in w else 0, len(w["bauten"])
+        return w["saat"], w.get("kennung", 0), round(w.get("zeit", 0) / TAG, 2), len(w["bauten"])
     except FileNotFoundError:
         return None
     except Exception as e:
@@ -91,6 +96,14 @@ def phase(name):
     while not fenster and p.poll() is None and time.time() < bis:
         fenster = subprocess.run(["xdotool", "search", "--name", "Auenwacht"], env=klar, capture_output=True, text=True).stdout.split()
         time.sleep(0.05)
+    # Erst abbrechen, dann schließen, sobald der Titel wieder steht.
+    if abbruch := {"messenesc": ["key", "Escape"], "messenrechts": ["mousemove", "900", "450", "click", "3"]}.get(name):
+        vorhaenge = log.read_text(errors="replace").count("VORHANG AUF")
+        subprocess.run(["xdotool", *abbruch], env=klar)
+        bis = time.time() + 90
+        while p.poll() is None and time.time() < bis and log.read_text(errors="replace").count("VORHANG AUF") == vorhaenge:
+            time.sleep(0.1)
+        da = da and time.time() < bis
     zu = time.time()
     for f in fenster:
         schliesse(anzeige, int(f))
@@ -104,13 +117,17 @@ def phase(name):
     x.wait()
     text = log.read_text(errors="replace")
     boese = [z[:160] for z in text.splitlines() if re.search(r"panic|fatal|SCRIPT ERROR|signal|^ERROR", z) and not re.search(r"ERROR: [1-3] RID", z)]
-    nun = {i: kern(nutzer / f"dorf-{i}.json") for i in (0, 2)}
-    erwartet = vorher.get(soll)
-    gut = da and wie == 0 and nun[2] == vorher[2] and not boese and (nun[0][0] == erwartet[0] and nun[0][2] == erwartet[2] if erwartet else isinstance(nun[0], tuple) and nun[0][0] not in (vorher[0][0], vorher[2][0]))
-    rest = sorted(q.name for q in nutzer.glob("dorf-*") if q.name not in ("dorf-0.json", "dorf-2.json"))
+    nun = {i: kern(nutzer / f"dorf-{i}.json") for i in (0, 2, 4)}
+    # Weiter gespielt ist höchstens so viel, wie die Probe dauert; verloren gehen darf nichts.
+    gleich = lambda a, b: isinstance(a, tuple) and a[:2] == b[:2] and a[3] == b[3] and -0.01 <= a[2] - b[2] < 0.3
+    richtig = gleich(nun[0], vorher[soll]) if soll in vorher else isinstance(nun[0], tuple) and nun[0][0] not in (vorher[0][0], vorher[2][0])
+    # Kommt ein anderes Dorf ins Fach 0, muss das alte als „das Dorf davor“ dastehen, sonst bleibt Fach 4 leer.
+    davor = nun[4] is None if soll == 0 else gleich(nun[4], vorher[0])
+    gut = da and wie == 0 and nun[2] == vorher[2] and not boese and richtig and davor
+    rest = sorted(q.name for q in nutzer.glob("dorf-*") if q.name not in ("dorf-0.json", "dorf-2.json", "dorf-4.json"))
     if gut:
         shutil.rmtree(daten)
-    return f"{'gut   ' if gut else 'FALSCH'} {name:<12} endet nach {dauer} mit {wie}{'' if da else ', Marke kam nie'}{'' if fenster else ', kein Fenster'}   Fach 0: {vorher[0]} → {nun[0]}   {' '.join(rest)}" + "".join(f"\n         {b}" for b in boese[:6]) + ("" if gut else f"\n         {log}"), gut
+    return f"{'gut   ' if gut else 'FALSCH'} {name:<12} endet nach {dauer} mit {wie}{'' if da else ', Marke kam nie'}{'' if fenster else ', kein Fenster'}   Fach 0: {vorher[0]} → {nun[0]}   davor: {nun[4]}   {' '.join(rest)}" + "".join(f"\n         {b}" for b in boese[:6]) + ("" if gut else f"\n         {log}"), gut
 
 
 wer = [a for a in sys.argv[1:] if a in PHASEN] or list(PHASEN)

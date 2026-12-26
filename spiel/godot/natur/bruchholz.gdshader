@@ -1,13 +1,12 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/fuge.gdshaderinc"
 #include "mond.gdshaderinc"
-global uniform float schnee;
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D borke : source_color,repeat_enable,filter_linear_mipmap;
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -23,8 +22,10 @@ void vertex(){
     }
     if(eng>.5) VERTEX=fuss;
     if(UV.x>-7.) UV.y=dot(VERTEX.xz,normalize(MODEL_MATRIX[0].xz))*.48;
+    SONNENWAERTS_WELT
 }
 void fragment(){
+    SEITE
     AO=FUGE;
     SPECULAR=0.;
     // Below -7 lies bare wood: -9 is the heart, -8 the rim, rings between.
@@ -32,5 +33,5 @@ void fragment(){
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     ALBEDO=mond(mix(rinde,schneeton(),smoothstep(.31,.87,oben)*schnee));
     ROUGHNESS=1.;
-    HIMMELSLICHT
+    BELICHTE
 }

@@ -125,6 +125,7 @@ fn tragbett() -> Gd<Node3D> {
         stoff.set_albedo(farbe);
         let mut teil = MeshInstance3D::new_alloc();
         teil.set_material_override(&stoff);
+        crate::lampen::bescheint(&mut teil);
         teil.set_mesh(&holz);
         teil.set_position(Vector3::new(x, -0.037, 0.));
         bett.add_child(&teil);

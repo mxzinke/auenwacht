@@ -912,10 +912,11 @@ impl Welt {
         (heute..heute + 16).filter(|&t| self.ist_markttag(t)).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
     }
     /// Orders are paid load by load, as far as the purse goes.
-    /// What is eaten comes first, then what is burnt: with a thin purse nobody goes hungry over a load of iron.
+    /// What is eaten and what is burnt comes first, and of the two whatever runs out sooner: with a thin purse nobody goes hungry or cold over a load of iron.
     pub(crate) fn ausliefern(&mut self) {
         let mut alle = Ware::ALLE;
-        alle.sort_by_key(|w| if w.essbar() { 0 } else { 1 + (*w != Brennholz) as u8 });
+        let holz = self.holz_vor_essen();
+        alle.sort_by_key(|w| if w.essbar() { holz as u8 } else { if *w == Brennholz { !holz as u8 } else { 2 } });
         for w in alle {
             let (mut n, mut taler, mut spart) = (0, 0, false);
             while self.bestellt[w as usize] > 0 {
