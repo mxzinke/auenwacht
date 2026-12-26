@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Prüft, ob unser eigenes Godot dasselbe Bild malt wie das von der Stange, Punkt für Punkt im angehaltenen Spiel.
+  gleich [WORT …]      alle Ansichten aus gleich.txt oder die mit WORT im Namen
+Je Ansicht drei Bilder: beides aus, beides an, wieder aus. »Rauschen« ist aus gegen aus, »anders« aus gegen an, dazu nur A und nur B.
+Ein paar Punkte flimmern auch von selbst. Auffällig ist eine Ansicht, wenn deutlich mehr Punkte anders sind als beim Rauschen.
+GEGEN=… nimmt dazu ein zweites Godot, etwa das unveränderte, und vergleicht dessen Bild mit »aus«.
+Braucht GODOT=… mit dem Patch, siehe eigenes-godot/LIESMICH.md. Läuft neben »live« her, in eigenem Ordner."""
+import os, subprocess, sys
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+PY = Path.home() / ".cache/auenwacht-py/bin/python"
+try:
+    import numpy as np
+    from PIL import Image
+except ImportError:
+    if Path(sys.executable) != PY and PY.exists():
+        os.execv(PY, [str(PY), __file__, *sys.argv[1:]])
+    raise
+ORT = Path.home() / ".cache/auenwacht-ablage/gleich" / HIER.parent.parent.name
+LAGEN = [("aus", "0 0"), ("an", "1 1"), ("nurA", "1 0"), ("nurB", "0 1"), ("aus2", "0 0")]
+
+
+def spiele(alle, lagen, godot):
+    befehle, vorher = [], None
+    for name, stand, b in alle:
+        befehle += ["starr 0", "msaa 2", "wert x_kuppel 0"] + ([f"stand {stand}", "ohne"] if stand != vorher else []) + [b, "warte 12", "starr 1", "warte 4"]
+        vorher = stand
+        for lage, z in lagen:
+            (ORT / f"{name}-{lage}.png").unlink(missing_ok=True)
+            befehle += [f"durchgang {z}", "warte 4", f"foto {ORT / name}-{lage}.png"]
+    befehle += ["starr 0", "msaa 2", "wert x_kuppel 0", "durchgang 1 1"]
+    env = dict(os.environ, LIVE_HEIM=str(Path.home() / ".cache/auenwacht-werk/gleich" / HIER.parent.parent.name))
+    if godot:
+        env["GODOT"] = godot
+    subprocess.run([HIER / "live", "aus"], env=env, stdout=subprocess.DEVNULL)
+    lauf = subprocess.run([HIER / "live", "; ".join(befehle)], env=env, capture_output=True, text=True)
+    subprocess.run([HIER / "live", "aus"], env=env, stdout=subprocess.DEVNULL)
+    (ORT / f"log-{lagen[0][0]}").write_text(lauf.stdout + lauf.stderr)
+    fehler = sorted({z[:200] for z in lauf.stdout.splitlines() if "ERROR" in z or "panick" in z})
+    if fehler:
+        print("\n".join(fehler))
+    return lauf.stdout
+
+
+def main(a):
+    if a[:1] in (["-h"], ["--help"]):
+        return print(__doc__)
+    ORT.mkdir(parents=True, exist_ok=True)
+    alle = [[t.strip() for t in z.split("|")] for z in (HIER / "gleich.txt").read_text().splitlines() if z.strip() and z[0] != "#"]
+    alle = [z for z in alle if not a or any(w in z[0] for w in a)]
+    raus = spiele(alle, LAGEN, os.environ.get("GODOT", ""))
+    if "eigenes Godot: ja" not in raus:
+        sys.exit(f"Das ist nicht unser Godot, oder es lief nicht: {ORT / 'log-aus'}")
+    lagen, namen = ["aus2", "an", "nurA", "nurB"], ["Rauschen", "A und B", "nur A", "nur B"]
+    if os.environ.get("GEGEN"):
+        # Dieselbe Folge noch einmal, sonst liefe die Welt anders weiter.
+        spiele(alle, [("gegen" + (l if i else ""), z) for i, (l, z) in enumerate(LAGEN)], os.environ["GEGEN"])
+        lagen, namen = lagen + ["gegen"], namen + ["anderes Godot"]
+    print(f"{'größter Abstand / Punkte in 1000 anders':44}" + "".join(f"{n:>16}" for n in namen))
+    schlecht = 0
+    for name, *_ in alle:
+        try:
+            b = {l: np.asarray(Image.open(ORT / f"{name}-{l}.png").convert("RGB"), int) for l in ["aus", *lagen]}
+        except FileNotFoundError as e:
+            print(f"* {name}: kein Bild {e.filename}")
+            schlecht += 1
+            continue
+        w = []
+        for l in lagen:
+            d = np.abs(b["aus"] - b[l]).max(2)
+            w.append((d.max(), 1000 * (d > 0).mean(), (d > 0).sum()))
+        anders = any(n > 100 + 3 * w[0][2] for *_, n in w[1:4])
+        schlecht += anders
+        print(f"{'*' if anders else ' '} {name:42}" + "".join(f"{m:8} {p:7.2f}" for m, p, _ in w))
+    print(f"{schlecht} von {len(alle)} auffällig, Bilder in {ORT}")
+
+
+main(sys.argv[1:])

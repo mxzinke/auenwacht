@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Zählt, was die Durchgänge eines Bildes zwischen Chip und Hauptspeicher bewegen, gerechnet ohne Verdichtung.
+  durchgaenge 'BEFEHL; …' ['BEFEHL; …']   je Angabe das letzte Bild danach, zum Beispiel  'stand hand; ohne; sicht 6 6 200 40 .5; foto a.png'
+GODOT=… nimmt ein anderes Godot, GROESSE=2560x1664 eine andere Größe, ALLES=1 zeigt auch Schattenkarten und Ungeglättetes.
+Läuft neben »live« her, mit eigenem Ordner. Die Zahlen kommen aus einer Vulkan-Schicht (durchgaenge.c), nicht aus Godot."""
+import json, os, re, subprocess, sys
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+QUELLE = HIER / "durchgaenge.c"
+WERK = Path.home() / ".cache/auenwacht-werk/durchgaenge" / HIER.parent.parent.name
+KOPF = Path(os.environ.get("VULKAN_KOPF", Path.home() / ".cache/auenwacht-godot/quelle/thirdparty/vulkan/include"))
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help"):
+        return print(__doc__)
+    WERK.mkdir(parents=True, exist_ok=True)
+    so, mit = WERK / "zaehler.so", WERK / "mitschrift"
+    if not so.exists() or so.stat().st_mtime < QUELLE.stat().st_mtime:
+        subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-fvisibility=hidden", "-I", str(KOPF), str(QUELLE), "-o", str(so)], check=True)
+    name = "VK_LAYER_AUENWACHT_zaehler"
+    (WERK / "zaehler.json").write_text(json.dumps({"file_format_version": "1.0.0", "layer": {
+        "name": name, "type": "GLOBAL", "library_path": str(so), "api_version": "1.4.0", "implementation_version": "1", "description": "zählt Durchgänge"}}))
+    env = dict(os.environ, VK_ADD_LAYER_PATH=str(WERK), VK_INSTANCE_LAYERS=name, DURCHGAENGE=str(mit), LIVE_HEIM=str(WERK / "live"))
+    live = str(HIER / "live")
+    subprocess.run([live, "aus"], env=env, stdout=subprocess.DEVNULL)
+    try:
+        for befehle in a:
+            print(f"== {befehle}", flush=True)
+            subprocess.run([live, befehle], env=env, stderr=subprocess.DEVNULL)
+            # Das letzte ganze Bild, das den großen Tiefendurchgang hat.
+            teile = [t for t in re.split(r"^BILD \d+\n", mit.read_text(), flags=re.M) if "Tiefe" in t]
+            zeige(teile[-1].splitlines() if teile else [])
+    finally:
+        subprocess.run([live, "aus"], env=env, stdout=subprocess.DEVNULL)
+
+
+def zeige(zeilen):
+    summe = [0.0, 0.0, 0.0]
+    for z in zeilen:
+        viel = re.search(r" [248]x,", z)
+        if not viel and not os.environ.get("ALLES"):
+            continue
+        print("  " + z)
+        # Nur was mehrfach geglättet ist, daneben das aufgelöste Bild.
+        for proben, l, s in re.findall(r"(\d)x, lädt ([\d.]+), speichert ([\d.]+)", z):
+            if proben != "1":
+                summe[0] += float(l)
+                summe[1] += float(s)
+        summe[2] += sum(map(float, re.findall(r"schreibt ([\d.]+)", z)))
+    print(f"  Geglättetes: lädt {summe[0]:.0f} MB, speichert {summe[1]:.0f} MB, zusammen {summe[0] + summe[1]:.0f} MB. Aufgelöst geschrieben: {summe[2]:.0f} MB")
+
+
+main(sys.argv[1:])

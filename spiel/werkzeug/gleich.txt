@@ -1,0 +1,28 @@
+# NAME | STAND | Spurbefehle bis zum Bild, siehe gleich
+mittag-dorf   | hand   | uhr 1 12 1; sicht 6 6 200 40 .5
+nah-trocken   | hand   | uhr 1 12 1; sicht 6 6 200 12 .7
+nah-2x        | hand   | uhr 1 12 1; sicht 6 6 200 12 .7; msaa 1
+nah-ohne      | hand   | uhr 1 12 1; sicht 6 6 200 12 .7; msaa 0
+nah-himmel    | hand   | uhr 1 12 1; sicht 6 6 200 12 .2; wert x_kuppel 1
+himmel-2x     | hand   | uhr 1 17 1; sicht 6 6 20 12 .2; wert x_kuppel 1; msaa 1
+wasser        | hand   | uhr 1 11 1; sicht 42 16 60 24 .55
+wasser-2x     | hand   | uhr 1 11 1; sicht 42 16 60 24 .55; msaa 1
+wasser-ohne   | hand   | uhr 1 11 1; sicht 42 16 60 24 .55; msaa 0
+wasser-himmel | hand   | uhr 1 11 1; sicht 42 16 60 24 .55; wert x_kuppel 1
+weit          | hand   | uhr 1 8 1; sicht 0 0 200 110 .62
+abend         | hand   | uhr 1 19.2 1; sicht 6 6 200 40 .5
+nacht         | hand   | uhr 1 23 1; sicht 6 6 200 40 .5
+nacht-nah     | hand   | uhr 1 23 1; sicht 6 6 200 12 .7
+nacht-wasser  | hand   | uhr 1 23 1; sicht 42 16 60 24 .55
+regen-nah     | hand   | uhr 1 12 1; regen; warte 40; sicht 6 6 200 12 .7
+regen-wasser  | hand   | uhr 1 12 1; regen; warte 40; sicht 42 16 60 24 .55
+winter        | winter | uhr 3 12 2; sicht 0 0 200 55 .55
+winter-nah    | winter | uhr 3 12 2; sicht 0 0 200 12 .7
+winter-wasser | winter | uhr 3 12 2; sicht 42 16 60 24 .55
+ring          | ring   | uhr 1 11 1; sicht 0 -10 210 90 .6
+burg          | stufe4 | uhr 1 17 1; sicht -8 -62 30 55 .45
+bach          | b2-tag42-bruecke | uhr 1 11 1; sicht 37 -7 200 14 .7
+bach-abend    | b2-tag42-bruecke | uhr 1 19.2 1; sicht 37 -7 200 14 .7
+fluss         | b2-tag42-bruecke | uhr 1 11 1; sicht -58 10 60 20 .5
+fluss-regen   | b2-tag42-bruecke | uhr 1 14 1; regen; warte 40; sicht -58 10 60 20 .5
+eis           | b2-tag42-bruecke | uhr 3 12 2; warte 60; sicht 37 -7 200 14 .7
