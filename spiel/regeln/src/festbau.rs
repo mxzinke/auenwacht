@@ -173,13 +173,13 @@ impl Welt {
     pub(crate) fn marktbau(&self) -> Option<Vec<Aufbau>> {
         let m = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
         let (o, w) = self.buehnenplatz()?;
-        let baum = m.neben_buehne(0.56, 7.2);
+        let baum = m.neben_buehne(self.land.strasse(), 0.56, 7.2);
         let mut v = vec![Aufbau::neu(Festding::Buehne, o, w), Aufbau::neu(Festding::Maibaum, baum, self.baumlage(baum, o))];
         for (p, d) in [([0., 8.4], 0.), ([8.4, 0.], FRAC_PI_2), ([-8.4, 0.], FRAC_PI_2)] {
             v.push(Aufbau::neu(Festding::Kette, m.welt(p), m.dreh + d));
         }
         for (k, w, r) in [(10., -0.56, 7.4), (11., 2.6, 7.2)] {
-            v.push(Aufbau::neu(Festding::Tisch, m.neben_buehne(w, r), 0.3 * k));
+            v.push(Aufbau::neu(Festding::Tisch, m.neben_buehne(self.land.strasse(), w, r), 0.3 * k));
         }
         Some(v)
     }

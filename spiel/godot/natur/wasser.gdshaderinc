@@ -3,6 +3,7 @@ global uniform float regen;
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 global uniform vec2 wind;
+global uniform vec4 talton;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ufer : repeat_disable, filter_linear;
@@ -40,6 +41,19 @@ void fragment() {
     vec4 b=texture(wellen,mat2(vec2(.74,.67),vec2(-.67,.74))*p*.101+t*vec2(.009,-.014));
     vec4 f=texture(wellen,mat2(vec2(.31,-.95),vec2(.95,.31))*p*.27+t*vec2(-.021,.017));
     vec2 hang=((a.rg-.5)*.85+(b.rg-.5)*.70+(f.rg-.5)*.45)*(.35+.65*ruhe)*(.8+.4*length(wind));
+    // A river draws its waves along, in two short runs that take turns.
+    float stark=(1.-COLOR.a)*COLOR.b;
+    float strich=0.;
+    if (stark>.02) {
+        vec2 v=normalize(COLOR.rg-.5);
+        vec2 s=vec2(dot(p,v),dot(p,vec2(-v.y,v.x)));
+        float lauf=t*.22;
+        vec2 lage=s*vec2(.11,.23);
+        vec4 r=mix(texture(wellen,lage-vec2(fract(lauf)*.72*(.6+stark),0.)),texture(wellen,lage+.37-vec2(fract(lauf+.5)*.72*(.6+stark),0.)),abs(2.*fract(lauf)-1.));
+        vec2 q=(r.rg-.5)*vec2(.7,1.3);
+        hang=mix(hang,(v*q.x+vec2(-v.y,v.x)*q.y)*1.15,.62*min(stark*1.6,1.));
+        strich=smoothstep(.60,.78,r.b)*stark;
+    }
 #ifdef EIS
     // No wave runs and no ring opens on what is frozen; near its edge the water lies still.
     Eis eis=eisdecke(p,-UV.x,tiefe,sonnenlicht);
@@ -87,6 +101,10 @@ void fragment() {
     // The water itself: turquoise over sand, then green, then a deep blue.
     vec3 c=mix(vec3(.030,.175,.170),vec3(.008,.072,.125),smoothstep(.25,2.4,tiefe));
     c*=.90+.26*(b.b-.5)+.20*(a.b-.5);
+    // Water that comes out of the peat is brown as tea.
+    c=mix(c,vec3(.040,.030,.013),talton.a*.78);
+    klar*=mix(vec3(1.),exp(-(dick*.8+unter*.8)*vec3(.35,.75,1.5)),talton.a);
+    c+=vec3(.045,.060,.058)*strich*tageslicht;
     // By moonlight it is dark, not blue as ink.
     c*=mix(vec3(.95,.80,.58),vec3(1.),tageslicht);
     float rand=0.;
@@ -169,6 +187,7 @@ void fragment() {
         schaum=max(schaum,zug*smoothstep(0.,.35,takt)*smoothstep(1.,.80,takt)*smoothstep(.36,.58,spitze+.10*takt));
     }
     schaum=max(schaum,(1.-smoothstep(.0,.045,tiefe))*smoothstep(.40,.62,spitze)*.7);
+    schaum=max(schaum,.55*strich*smoothstep(.62,.12,tiefe)*smoothstep(.0,.06,tiefe));
     // Low light would dye the water brown; it keeps its own blue.
     c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*.8);
     c+=vec3(.42,.52,.52)*ring*.29*(.2+.8*tageslicht);

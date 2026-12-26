@@ -122,7 +122,7 @@ impl Karte {
                 .map(|f| {
                     let p = Land::ort(f);
                     let steil = land.steil(p);
-                    if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
+                    if land.nass(p) && !land.furt(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
                 })
                 .collect();
         }

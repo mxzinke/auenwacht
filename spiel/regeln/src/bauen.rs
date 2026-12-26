@@ -854,7 +854,7 @@ impl Welt {
         self.grund_passt(art, ort, dreh)
     }
     /// The ground alone, whether somebody knows how to build it yet or not.
-    fn grund_passt(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
+    pub(crate) fn grund_passt(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
         self.grund_passt_mit(art, ort, dreh, None)
     }
     /// The same, as if one more house already stood there.
@@ -1052,20 +1052,21 @@ impl Welt {
         (o, (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.)))
     }
     /// A vein on our own land is worth nothing where no mine can stand: it moves on until there is room for one.
+    /// Is there room for a mine at a vein here?
+    pub(crate) fn stollenplatz(&self, a: Ort) -> bool {
+        (0..160).any(|k| {
+            let (r, v) = ((k as f32).sqrt() * 0.62, k as f32 * 2.399);
+            let o = [a[0] + r * v.sin(), a[1] + r * v.cos()];
+            let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
+            let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+            matches!(self.grund_passt(Stollen, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
+        })
+    }
     pub(crate) fn adern_erreichbar(&mut self) {
-        let platz = |w: &Self, a: Ort| {
-            (0..160).any(|k| {
-                let (r, v) = ((k as f32).sqrt() * 0.62, k as f32 * 2.399);
-                let o = [a[0] + r * v.sin(), a[1] + r * v.cos()];
-                let y = |x: f32, z: f32| w.land.y([o[0] + x, o[1] + z]);
-                let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
-                matches!(w.grund_passt(Stollen, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
-            })
-        };
         for i in 0..self.adern.len() {
             let a = self.adern[i].ort;
             let g = self.land.gebiet(a);
-            if !self.land.gebiete[g].eigen || platz(self, a) {
+            if !self.land.gebiete[g].eigen || self.stollenplatz(a) {
                 continue;
             }
             for k in 1..120 {
@@ -1075,7 +1076,7 @@ impl Welt {
                     continue;
                 }
                 self.adern[i].ort = o;
-                if platz(self, o) {
+                if self.stollenplatz(o) {
                     break;
                 }
             }

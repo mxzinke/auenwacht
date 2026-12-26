@@ -20,7 +20,7 @@ uniform sampler2D lichtkarte : repeat_disable, filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 // The brook has a bed and water of its own; otherwise both are painted.
 uniform bool gegraben=false;
-uniform int tal;
+uniform bool baeche=false;
 varying vec2 ader;
 varying float hoehe;
 varying float wolke;
@@ -226,7 +226,7 @@ void fragment(){
     }
     float fliesst=0.;
     vec2 kraeuseln=vec2(0.);
-    if (tal==2 && COLOR.r>.01) {
+    if (baeche && COLOR.r>.01) {
         // Feet tread a ford into it, they do not dam it.
         float furt=trampel*(1.-fest);
         float bett=COLOR.r*(1.-max(hof.r*hof.g,mix(trampel,trampel*.10,furt)));

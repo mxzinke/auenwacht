@@ -74,6 +74,8 @@ impl Land {
             // The bed itself lies below the lake near its mouth: only where it ends does it run in.
             quellen = self.laeufe.iter().filter_map(|l| l.last()).map(|q| [q[0], q[1]]).filter(|&p| self.y(p) < 0.2).collect();
         }
+        // The current over a ford never freezes over.
+        quellen.extend(self.wesen.furten.iter().map(|f| [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.]));
         if quellen.is_empty() {
             // No brook in sight: a spring, on the far side from the castle.
             quellen.extend((0..N * N).filter(|&i| see[i] && (5. ..7.5).contains(&weit[i])).map(Land::ort).max_by(|a, b| abstand(*a, BURG).total_cmp(&abstand(*b, BURG))));

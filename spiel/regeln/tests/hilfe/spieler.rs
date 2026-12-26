@@ -166,7 +166,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             }
         }
         if art == Berghuette {
-            mitte = land::TAELER[w.land.tal as usize].klippen[0];
+            mitte = w.land.wesen.klippen[0];
         }
         // He looks where the game lights up a place that has room for the quarry too, else wherever the hut stands.
         let bruch = art == Berghuette && ohne_bruch;

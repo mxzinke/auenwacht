@@ -654,7 +654,7 @@ impl Welt {
         if Land::feld(p).is_none() {
             return Err(Nein::Fremd);
         }
-        if self.land.y(p) < 0.2 {
+        if self.land.y(p) < 0.2 && !self.land.furt(p) {
             return Err(Nein::Wasser);
         }
         if self.land.ist_fels(p) {

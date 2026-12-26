@@ -101,6 +101,7 @@ impl Land {
         }
         let fein = |x: f32| (x * 100.).round() / 100.;
         let lager: Vec<Ort> = self.gebiete.iter().filter_map(|g| g.lager).collect();
+        let hecken = self.talart() == crate::tal::Talart::Weiherfeld;
         let mut alle = vec![];
         let mut z = Zufall(0x82e713fee14177);
         let mut setze = |p: Ort, k: f32, hoch: f32, dreh: f32| {
@@ -145,7 +146,7 @@ impl Land {
                 let w = v + 8. + (u * 0.093 + v).sin() * 2.2 + v.sin() * 2.35 + z.zwischen(-0.6, 0.6);
                 let (k, hoch, dreh) = (z.zwischen(0.55, 1.45), z.zwischen(0.9, 1.3), z.zahl() * 6.28);
                 let q = [u, w];
-                if self.tal == 1 && (0.8..4.7).contains(&self.y(q)) && !self.ist_fels(q) && rauschen(u * 0.083, v, 336) >= 0.60 {
+                if hecken && (0.8..4.7).contains(&self.y(q)) && !self.ist_fels(q) && rauschen(u * 0.083, v, 336) >= 0.60 {
                     setze(q, k, hoch, dreh);
                 }
             }
