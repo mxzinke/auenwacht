@@ -325,6 +325,11 @@ impl Spiel {
                 let (x, y) = (a.speichern(), b.speichern());
                 if x != y {
                     let was = unterschied(&x, &y);
+                    // ABLAGE: a folder for the two saves, to look into them.
+                    if let Some(o) = std::env::var("ABLAGE").ok().filter(|_| self.laut) {
+                        std::fs::write(format!("{o}/{k}-a.json"), &x).unwrap();
+                        std::fs::write(format!("{o}/{k}-b.json"), &y).unwrap();
+                    }
                     if self.laut {
                         for (m, n) in a.leute.iter().zip(&b.leute).filter(|(m, n)| m.ort != n.ort || m.plan.len() != n.plan.len()).take(4) {
                             for m in [m, n] {
