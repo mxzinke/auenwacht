@@ -3249,6 +3249,12 @@ impl Spiel {
             godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
             return;
         }
+        // wo: where the camera is and what time it is there.
+        if let ("wo", Some(t)) = (l[0].as_str(), &self.teile) {
+            let b = t.kamera.ist;
+            godot_print!("SPUR wo blick {} {} {} {} {}, Zeit {} um {:.3}", b.x, b.z, b.dreh.to_degrees(), b.weit, b.neig, self.welt.zeit, self.welt.stunde());
+            return;
+        }
         // los: the film begins here, whatever came before is cut off.
         if l[0] == "los" {
             godot_print!("SPUR los {:.3}", self.uhr);
