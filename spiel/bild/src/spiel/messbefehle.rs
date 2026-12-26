@@ -285,6 +285,11 @@ impl Spiel {
             self.ecken(&rest);
             return true;
         }
+        // bodenbild X Z WIDTH WIDTH WIDTH [1]: the ground looks its pattern up in pictures that wide, with 1 they are painted anew all the time.
+        if let ("bodenbild", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            t.natur.bodenbild([z(1), z(2)], [z(3), z(4), z(5)], z(6) > 0.);
+            return true;
+        }
         // wert NAME X …: other values of the light, see landschaft::licht.
         if let ("wert", Some(t)) = (l[0].as_str(), &mut self.teile) {
             for p in l[1..].chunks(2) {

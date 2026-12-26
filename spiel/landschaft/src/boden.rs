@@ -65,6 +65,7 @@ pub struct Boden {
     /// The ground for all weathers, for dry ones and for dry days, see boden.gdshaderinc.
     schnitte: [Gd<Shader>; 3],
     schnitt: usize,
+    bilder: Option<crate::bodenbild::Bodenbild>,
     see: Gd<ShaderMaterial>,
     /// The same lake under ice, and whether it is the one that shows.
     eis: Gd<ShaderMaterial>,
@@ -217,6 +218,7 @@ impl Boden {
             erde: erde.clone(),
             schnitte,
             schnitt: 0,
+            bilder: None,
             see,
             eis,
             verzug,
@@ -406,9 +408,22 @@ impl Boden {
         m.set_shader_parameter("grund", &self.grund.to_variant());
         m.set_shader_parameter("strassen", &self.strassen.bild());
     }
+    /// With a width of nothing everything is as before.
+    pub fn bodenbild(&mut self, mitte: [f32; 2], weiten: [f32; 3], immer: bool) {
+        if let Some(b) = self.bilder.take() {
+            b.weg();
+        }
+        self.erde.set_shader(&self.schnitte[self.schnitt]);
+        let Some(mut wo) = self.wehen.get_parent().and_then(|e| e.try_cast::<Node3D>().ok()).filter(|_| weiten[0] > 0.) else { return };
+        let netze: Vec<_> = self.stuecke.iter().filter_map(|s| s.grund.get_mesh()?.try_cast().ok()).collect();
+        self.bilder = Some(crate::bodenbild::Bodenbild::neu(&mut wo, &netze, &self.erde, mitte, weiten, immer));
+    }
     pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32, schnitt: usize) {
         let land = &welt.land;
-        if schnitt != self.schnitt {
+        if let Some(b) = &mut self.bilder {
+            b.weiter(&mut self.erde);
+        }
+        if schnitt != self.schnitt && self.bilder.is_none() {
             self.schnitt = schnitt;
             self.erde.set_shader(&self.schnitte[schnitt]);
         }
