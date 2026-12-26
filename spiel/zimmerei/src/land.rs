@@ -128,7 +128,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             }
             if w.nah {
                 // Straw to lie on, trodden thin where they go in and out.
-                platz::wehe(w, V(0., 0.013, 0.35), 0.98, 2.3, 0.05, STROH * 1.15, BODEN * 1.14);
+                platz::wehe(w, V(0., 0.013, 0.35), 0.98, 2.3, 0.05, STROH * 1.15, &platz::Boden::von(art));
                 let mut los = Los(78);
                 for _ in 0..90 {
                     let (a, r) = (kreis(los.zw(0., 6.283)), los.zw(0.1, 1.08));

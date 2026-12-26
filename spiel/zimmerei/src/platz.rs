@@ -46,8 +46,96 @@ pub fn gras(w: &mut Werk, p: V, h: f32) {
     w.los = danach;
 }
 
+/// The beaten earth of a workshop: dark where people walk every day, stained where they work.
+pub struct Boden {
+    farbe: V,
+    wege: &'static [&'static [[f32; 2]]],
+    /// Middle, reach and how dark: water, tar, dung, fat.
+    flecken: &'static [([f32; 2], f32, f32)],
+}
+impl Boden {
+    /// The ways are those of the rules (regeln::werk), from the street to the work and to where the goods lie.
+    pub fn von(art: Art) -> Self {
+        let farbe = match art {
+            Steinbruch => V(0.943, 0.821, 0.64),
+            Schmiede => BODEN * 0.69,
+            _ => BODEN * 1.14,
+        };
+        let (wege, flecken): (&[&[[f32; 2]]], &[([f32; 2], f32, f32)]) = match art {
+            Salzerei => (&[&[[0.3, 2.9], [0.75, 1.5], [0.6, 0.5], [-0.35, 0.5]], &[[0.5, 0.3], [0.6, -0.9]]], &[([-0.5, 1.2], 0.75, 0.3), ([-0.2, -0.75], 0.8, 0.24), ([-1.25, 0.5], 0.75, 0.3)]),
+            Ochsenstall => (&[&[[0., 3.8], [0., 0.6]], &[[0., 1.], [1.05, -1.3]]], &[([0.1, -0.5], 0.95, 0.36), ([1.35, 1.7], 1., 0.32), ([-0.5, 2.3], 0.5, 0.25)]),
+            Karrenschuppen => (&[&[[0., 3.4], [0., -1.9]], &[[-1.9, 3.2], [1.9, 3.2]]], &[([-1.5, 1.9], 0.55, 0.42), ([1.75, 2.1], 0.4, 0.4), ([0.3, -0.6], 0.7, 0.26)]),
+            Saege => (&[&[[0., 3.], [0., 0.2], [-1.38, 0.3], [-1.38, -1.3], [-0.2, -1.35]], &[[0.1, 1.], [1.05, 1.3]]], &[([1.1, -0.2], 0.5, 0.2)]),
+            Holzfaeller => (&[&[[0.2, 2.4], [0.3, 0.5]], &[[0.3, 0.5], [-0.86, -0.4]]], &[([-1.1, 1.], 0.5, 0.2)]),
+            Schmiede => (&[&[[-0.3, 3.2], [-0.85, 1.9], [-0.85, 0.45], [0.2, 0.2]], &[[-0.85, 2.3], [1.5, 2.5]]], &[([0.2, 0.7], 0.9, 0.4), ([1.15, 0.2], 0.7, 0.4)]),
+            Backstube => (&[&[[0., 4.4], [0., 2.4], [-1.15, 2.36]], &[[0., 2.7], [1.5, 3.3]]], &[([0., 1.9], 0.7, 0.35)]),
+            Braukeller => (&[&[[0.5, 3.2], [0.72, 1.8], [0.72, 0.4], [-1.3, 0.28]]], &[([-0.4, 0.9], 0.8, 0.34), ([0.9, 0.1], 0.6, 0.28)]),
+            Muehle => (&[&[[0., 4.4], [1.5, 3.7], [2.93, 2.29]], &[[0., 4.4], [-1.56, 3.7]]], &[]),
+            Steinbruch => (&[&[[-1., 4.6], [-1.95, 2.2], [-1.95, 0.7], [-0.6, -1.5]], &[[-1., 4.2], [0.6, 2.2], [-0.4, -1.4]]], &[([1.9, 2.1], 0.9, 0.2), ([-2.3, 1.5], 1.2, 0.2)]),
+            Foerster => (&[&[[0.2, 3.], [1.04, 2.24]], &[[0.2, 3.], [-0.9, 2.3]]], &[([1.04, 1.9], 0.6, 0.3)]),
+            _ => (&[], &[]),
+        };
+        Self { farbe, wege, flecken }
+    }
+    /// What the floor looks like at a point.
+    pub fn ton(&self, p: V) -> V {
+        let strecke = |q: &[[f32; 2]]| {
+            let (dx, dz) = (q[1][0] - q[0][0], q[1][1] - q[0][1]);
+            let (x, z) = (p.0 - q[0][0], p.2 - q[0][1]);
+            let u = ((x * dx + z * dz) / (dx * dx + dz * dz)).clamp(0., 1.);
+            (x - dx * u).hypot(z - dz * u)
+        };
+        let weich = |t: f32| t * t * (3. - 2. * t);
+        // No straight rims: the ground is a little uneven everywhere.
+        let wirr = (p.0 * 2.3 + 1.7 * (p.2 * 1.9).sin()).sin() * (p.2 * 2.7 + 1.3 * (p.0 * 1.6).cos()).sin();
+        let weit = self.wege.iter().flat_map(|w| w.windows(2)).map(strecke).fold(9f32, f32::min) + 0.13 * wirr;
+        let weg = 0.6 * weich((1. - (weit - 0.12) / 0.55).clamp(0., 1.));
+        let nass = self.flecken.iter().map(|&(m, r, t)| t * weich((1. - (p.0 - m[0]).hypot(p.2 - m[1]) / r - 0.15 * wirr).clamp(0., 1.))).fold(0., f32::max);
+        let hell = (1. - weg) * (1. - nass) * (1.1 + 0.17 * wirr);
+        // Trodden and wet earth is not only darker but colder too.
+        let kalt = 0.4 * (weg + nass);
+        V(self.farbe.0 * hell * (1. - 0.12 * kalt), self.farbe.1 * hell, self.farbe.2 * hell * (1. + 0.3 * kalt))
+    }
+    /// Left and right in turn along the ways, some to and some fro, most of them half trodden out.
+    fn tritte(&self, w: &mut Werk, hoch: f32, [breit, tief]: [f32; 2], huf: bool) {
+        let mut los = Los(0x7217);
+        for (nr, weg) in self.wege.iter().enumerate() {
+            let mut links = 1.;
+            for q in weg.windows(2) {
+                let (a, b) = (V(q[0][0], hoch, q[0][1]), V(q[1][0], hoch, q[1][1]));
+                let (lang, u) = ((b - a).lang(), (b - a).eins());
+                for j in 0..(lang / 0.31) as usize {
+                    links = -links;
+                    if los.zw(0., 1.) < 0.2 {
+                        continue;
+                    }
+                    let dreh = los.zw(-0.22, 0.22);
+                    let u = (u + Y.kreuz(u) * dreh) * if los.zw(0., 1.) < 0.4 { -1. } else { 1. };
+                    let u = u.eins();
+                    let v = u.kreuz(Y);
+                    let m = a + (b - a).eins() * (0.31 * j as f32 + 0.1) + Y.kreuz(b - a).eins() * (links * 0.1 + los.zw(-0.1, 0.1)) + Y * 0.0035;
+                    if m.0.abs() > breit * 0.5 - 0.15 || m.2 > tief * 0.5 - 0.1 {
+                        continue;
+                    }
+                    let c = self.ton(m) * los.zw(0.5, 0.72);
+                    if huf && nr == 0 {
+                        // Two toes, side by side.
+                        for s in [-1., 1.] {
+                            let o = m + v * (0.034 * s);
+                            w.flaeche(0.934, Erde, c, &[o + u * 0.075 - v * (0.008 * s), o - u * 0.05 + v * 0.022, o - u * 0.02 + v * 0.028, o + u * 0.04 + v * 0.024]);
+                            w.flaeche(0.934, Erde, c, &[o + u * 0.075 - v * (0.008 * s), o + u * 0.04 - v * 0.024, o - u * 0.02 - v * 0.028, o - u * 0.05 - v * 0.022]);
+                        }
+                        continue;
+                    }
+                    w.flaeche(0.934, Erde, c, &[m + u * 0.14, m + u * 0.09 - v * 0.042, m - v * 0.034, m + v * 0.034, m + u * 0.09 + v * 0.042]);
+                    w.flaeche(0.934, Erde, c, &[m - u * 0.03 - v * 0.03, m - u * 0.1 - v * 0.026, m - u * 0.1 + v * 0.026, m - u * 0.03 + v * 0.03]);
+                }
+            }
+        }
+    }
+}
 /// A stain that work has left: full in the middle, and in rings it fades into the floor.
-fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, grund: V) {
+fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, boden: &Boden) {
     let saum: [f32; 14] = std::array::from_fn(|_| w.los.zw(0.72, 1.05));
     let ring = |i: usize, r: f32| {
         let a = kreis(TAU * i as f32 / 14.);
@@ -57,8 +145,11 @@ fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, grund: V) {
         w.flaeche(0.934, Erde, c, &[p, ring(i, 0.3), ring(i + 1, 0.3)]);
         for k in 1..4 {
             let (u, o) = (0.3 + 0.233 * (k as f32 - 1.), 0.3 + 0.233 * k as f32);
-            let t = k as f32 / 4.;
-            w.flaeche(0.934, Erde, c * (1. - t) + grund * t, &[ring(i, u), ring(i, o), ring(i + 1, o), ring(i + 1, u)]);
+            let q = [ring(i, u), ring(i, o), ring(i + 1, o), ring(i + 1, u)];
+            w.flaeche(0.934, Erde, c, &q);
+            let s = (k as f32 - 1.) / 3.;
+            let ton = |p: V, t: f32| c * (1. - t) + boden.ton(p) * t;
+            w.toene(Erde, &[ton(q[0], s), ton(q[1], (k as f32) / 3.), ton(q[2], (k as f32) / 3.), ton(q[3], s)]);
         }
     }
 }
@@ -79,11 +170,8 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     let saat = w.los;
     let hoch = if matches!(art, Saege | Holzfaeller) { 0.04 } else { 0.013 };
     let rund = matches!(art, Muehle | Wachturm);
-    let farbe = match art {
-        Steinbruch => V(0.943, 0.821, 0.64),
-        Schmiede => BODEN * 0.69,
-        _ => BODEN * 1.14,
-    };
+    let boden = Boden::von(art);
+    let farbe = boden.farbe;
     // A continuous foundation below the dry stone edging.
     let m = if w.nah { 40 } else { 20 };
     // Stones of one length all the way round: a long one at the corner of a slope would stick out of the grass like a wedge.
@@ -116,12 +204,19 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             // In rings, so that snow and rain end where the roof does and not along a slice of the whole floor.
             let mitte = Y * hoch;
             let auf = |p: V, t: f32| mitte + (p - mitte) * t;
-            w.flaeche(0.02, Erde, farbe, &[mitte, auf(a, 0.4), auf(b, 0.4)]);
-            for (u, o) in [(0.4, 0.6), (0.6, 0.8), (0.8, 1.)] {
-                w.flaeche(0.02, Erde, farbe, &[auf(a, u), auf(a, o), auf(b, o), auf(b, u)]);
+            // Close enough for a trodden way to show in their tones.
+            let mut lege = |q: &[V]| {
+                w.flaeche(0.02, Erde, farbe, q);
+                let toene: Vec<_> = q.iter().map(|&p| boden.ton(p)).collect();
+                w.toene(Erde, &toene);
+            };
+            lege(&[mitte, auf(a, 0.12), auf(b, 0.12)]);
+            for u in [0.12, 0.23, 0.34, 0.45, 0.56, 0.67, 0.78, 0.89].windows(2) {
+                lege(&[auf(a, u[0]), auf(a, u[1]), auf(b, u[1]), auf(b, u[0])]);
             }
+            lege(&[auf(a, 0.89), a, b, auf(b, 0.89)]);
         } else {
-            w.flaeche(0.02, Erde, farbe, &[Y * hoch, a, b]);
+            w.flaeche(0.02, Erde, farbe * 0.88, &[Y * hoch, a, b]);
         }
         w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
         if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) {
@@ -156,8 +251,11 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             gras(w, p - d * 0.211, 0.284);
         }
     }
+    if w.nah {
+        boden.tritte(w, hoch, [b, if art == Backstube { t + 2. * VORPLATZ } else { t }], art == Ochsenstall);
+    }
     if w.nah && matches!(art, Saege | Holzfaeller) {
-        abfall(w, art, hoch, farbe);
+        abfall(w, art, hoch, &boden);
     } else if w.nah {
         let (grund, c) = match art {
             Muehle | Backstube => (Z * (t * 0.434), KALK),
@@ -169,7 +267,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
         };
         for j in 0..4 {
             let p = grund + V(w.los.zw(-b * 0.23, b * 0.23), hoch + 0.004 + j as f32 * 0.001, w.los.zw(-0.52, 0.133));
-            spur(w, p, X * 0.8, Z * 0.42, farbe * 0.56 + c * 0.44, farbe);
+            spur(w, p, X * 0.8, Z * 0.42, boden.ton(p) * 0.56 + c * 0.44, &boden);
             // Flour and soot lie as dust, thinner and thinner towards the edge.
             let staub = if matches!(art, Muehle | Backstube | Schmiede | Salzerei) { 26 } else { 0 };
             for _ in 0..staub {
@@ -193,7 +291,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
 
 /// Sawdust or chips where they fall: a flat drift with a ragged rim that thins out into the floor.
 /// Every corner has its own tone, so that neither rim nor facets show.
-pub fn wehe(w: &mut Werk, m: V, x: f32, z: f32, h: f32, c: V, grund: V) {
+pub fn wehe(w: &mut Werk, m: V, x: f32, z: f32, h: f32, c: V, boden: &Boden) {
     const N: usize = 26;
     let los: [f32; 4] = std::array::from_fn(|_| w.los.zw(0., TAU));
     let saum = |a: f32| 0.82 + 0.1 * (2. * a + los[0]).sin() + 0.08 * (5. * a + los[1]).sin() + 0.05 * (9. * a + los[2]).sin();
@@ -208,7 +306,7 @@ pub fn wehe(w: &mut Werk, m: V, x: f32, z: f32, h: f32, c: V, grund: V) {
     let ton = |i: usize, k: usize| {
         let t = RING[k].2;
         let bunt = 1. + 0.09 * ((i % N) as f32 * 2.4 + k as f32 * 1.7).sin();
-        c * ((1. - t) * bunt) + grund * t
+        c * ((1. - t) * bunt) + boden.ton(punkt(i, k)) * t
     };
     for i in 0..N {
         w.flaeche(0.934, Erde, c, &[m + Y * (h + 0.003), punkt(i, 0), punkt(i + 1, 0)]);
@@ -220,7 +318,7 @@ pub fn wehe(w: &mut Werk, m: V, x: f32, z: f32, h: f32, c: V, grund: V) {
     }
 }
 /// What saw and axe leave on the floor.
-fn abfall(w: &mut Werk, art: Art, hoch: f32, grund: V) {
+fn abfall(w: &mut Werk, art: Art, hoch: f32, grund: &Boden) {
     let mehl = V(2.5, 1.62, 0.82);
     let boden = Y * hoch;
     if art == Saege {
