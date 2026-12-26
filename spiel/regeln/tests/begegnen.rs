@@ -17,6 +17,16 @@ fn dorf(tage: f32) -> Welt {
     w.ohne_vorfaelle = true;
     w
 }
+/// A square in the west. The village may have laid out a field there itself, and then the steps of the stage would end in the cabbages.
+fn markt_hin(w: &mut Welt) -> u32 {
+    let passt = |o: Ort| {
+        let platz: Vec<Ort> = (0..400).map(|k| [o[0] + (k % 20) as f32 - 9.5, o[1] + (k / 20) as f32 - 9.5]).collect();
+        let hoch = platz.iter().map(|&p| w.land.y(p));
+        platz.iter().all(|&p| !w.land.nass(p) && !w.bauten.iter().any(|b| b.drin(p, 0.5))) && hoch.clone().fold(f32::MIN, f32::max) - hoch.fold(f32::MAX, f32::min) < 2.8
+    };
+    let o = (0..3600).map(|k| (k as f32 * 2.4, 0.8 * (k as f32).sqrt())).map(|(a, r)| [-34. + r * a.sin(), 26. + r * a.cos()]).find(|&o| passt(o)).expect("kein Platz für den Markt");
+    w.stelle_hin(Art::Marktplatz, o, 0.)
+}
 #[test]
 fn der_karre_macht_man_platz() {
     let mut w = Welt::neu(1);
@@ -174,7 +184,7 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
     let mut w = dorf(9.);
     // One square only: a second one finished in the middle of the feast would take the stage along.
     w.bauten.retain(|b| b.art != Art::Marktplatz);
-    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    markt_hin(&mut w);
     while !(14.5..15.).contains(&w.stunde()) {
         w.schritt();
     }
@@ -214,7 +224,7 @@ fn niemand_vertreibt_sich_die_zeit_vor_einer_wand() {
 #[test]
 fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
     let mut w = dorf(9.);
-    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    markt_hin(&mut w);
     let mut n = 0;
     for tag in 0..12 {
         // The village may finish one of its own meanwhile, and the first one is the one in use.

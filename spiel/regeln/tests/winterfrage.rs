@@ -42,14 +42,16 @@ fn versorgt() -> Welt {
 /// Lets this one be asked and answers it. How far the world has got before that is up to the walk.
 fn frage(w: &mut Welt, f: Frage, k: u8) {
     w.ohne_vorfaelle = true;
-    assert!((0..200).any(|_| {
+    // By day, as in the game: at ten in the evening robbers may come, and before them every story runs away.
+    assert!((0..1000).any(|_| {
         (0..20).for_each(|_| w.schritt());
-        w.vorfall.is_none() && w.beginne(Sache::Klein(nummer(f)))
-    }), "{f:?} hat niemanden");
-    while w.vorfall_offen().is_none() && w.vorfall.is_some() {
-        w.schritt();
-    }
-    assert!(w.vorfall.as_ref().is_some_and(|v| v.stand == Stand::Offen), "{f:?} wird nie gefragt");
+        let gefragt = (8. ..16.).contains(&w.stunde()) && w.vorfall.is_none() && w.beginne(Sache::Klein(nummer(f)));
+        while gefragt && w.vorfall_offen().is_none() && w.vorfall.is_some() {
+            w.schritt();
+        }
+        gefragt && w.vorfall_offen().is_some()
+    }), "{f:?} wird nie gefragt");
+    assert!(w.vorfall.as_ref().is_some_and(|v| v.was == Sache::Klein(nummer(f)) && v.stand == Stand::Offen));
     w.befehl(Befehl::Entscheide(k)).unwrap_or_else(|e| panic!("{f:?}/{k}: {e:?}"));
 }
 
