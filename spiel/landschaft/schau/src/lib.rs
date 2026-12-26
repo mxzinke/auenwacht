@@ -86,7 +86,6 @@ impl INode3D for Schau {
         self.base_mut().add_child(&kamera);
         kamera.look_at_from_position(ort, ziel);
         kamera.make_current();
-        RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
         let mut natur = Landschaft::neu(&mut self.to_gd().upcast(), &welt, || ());
         if std::env::var_os("OHNE_SCHATTEN").is_some() {
             for k in self.base().get_children().iter_shared() {
@@ -131,7 +130,6 @@ impl INode3D for Schau {
             let ziel = Vector3::new(x, welt.land.y([x, z]).max(0.) + 0.6, z);
             let auge = ziel + Vector3::new(winkel.sin() * neig.cos(), neig.sin(), winkel.cos() * neig.cos()) * weit;
             k.look_at_from_position(auge, ziel);
-            RenderingServer::singleton().global_shader_parameter_set("blickweite", &weit.to_variant());
             natur.zeige(welt, k, dt as f32);
             self.bild += 1;
             if self.bild.is_multiple_of(7) {
