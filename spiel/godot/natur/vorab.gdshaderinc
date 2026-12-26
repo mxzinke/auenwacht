@@ -1,5 +1,8 @@
+#define VORAB
+#define VORABBILD
 // What stands behind the pane that is being drawn, and how far away it is. fugen.rs and vorab.rs hand on what is known already
-// (VORAB, VORABBILD); asked for in the usual way Godot settles and copies both once more.
+// (VORAB, VORABBILD); asked for in the usual way Godot settles and copies both once more. The two lines above are what the best step
+// needs: the parcel brings the shaders along translated like that, see glaette in vorab.rs.
 #ifdef VORAB
 global uniform sampler2D vorabtiefe : repeat_disable, filter_nearest;
 #define tiefen vorabtiefe

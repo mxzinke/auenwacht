@@ -199,7 +199,13 @@ fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://bilder/vogt_{name}.webp"))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
-    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| crate::formen::hole(p)).clone())
+    if let Some(da) = BILDER.with_borrow(|b| b.get(&pfad).cloned()) {
+        return da;
+    }
+    // While it is on its way the menu may ask for others.
+    let neu = crate::formen::hole(&pfad);
+    BILDER.with_borrow_mut(|b| b.insert(pfad, neu.clone()));
+    neu
 }
 /// The tool behind a button of the build bar.
 pub fn werkzeug(a: Art) -> Modus {
@@ -389,6 +395,14 @@ const TINTE: Color = Color::from_rgb(0.2, 0.12, 0.07);
 const CREME: Color = Color::from_rgb(1., 0.93, 0.78);
 const GUT: Color = Color::from_rgb(0.13, 0.42, 0.1);
 const SCHLECHT: Color = Color::from_rgb(0.68, 0.12, 0.07);
+/// What is marked on the little map, the last on top.
+#[derive(Clone, Copy, PartialEq)]
+enum Punkt {
+    Ziel,
+    Feuer,
+    Wache,
+    Feind,
+}
 /// Not there yet, not enough of it.
 const KNAPP: Color = Color::from_rgb(1.3, 0.55, 0.4);
 const WEISS: Color = Color::from_rgb(1., 1., 1.);
@@ -872,6 +886,18 @@ fn schrift(name: &str, dick: f32) -> Gd<FontVariation> {
     }
     f.set_variation_opentype(&d);
     f
+}
+/// One line on the bare table, in the middle.
+pub fn zettel(was: &str) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(was);
+    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+    l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+    l.set_mouse_filter(MouseFilter::IGNORE);
+    l.add_theme_font_override("font", &schrift("SourceSans3", 620.));
+    l.add_theme_font_size_override("font_size", 21);
+    l.add_theme_color_override("font_color", Color::from_rgb(0.93, 0.80, 0.56));
+    l
 }
 /// Between a sheet and what hangs around it.
 const LUFT: f32 = 8.;
@@ -2408,22 +2434,28 @@ impl Tafel {
             Some(z.upcast())
         });
     }
-    /// While the horn blows: where they are, dark red, and where our guards are, blue.
+    /// While the horn blows: where they are, dark red, and where our guards are, blue; a ring where they strike. And
+    /// where the fires burn at which our things lie.
     pub fn streiter(&mut self, welt: &Welt) {
         let Some(k) = &mut self.streiter else { return };
-        let wer: Vec<(Ort, bool)> = if welt.gefecht() {
+        let puls = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
+        let mut wer: Vec<(Ort, Punkt)> = vec![];
+        // Also whoever is already making off again: one wants to see that he goes.
+        let gefecht = welt.gefecht();
+        if !welt.banden.is_empty() {
             let ruht = |id: u32| welt.banden.iter().any(|b| b.id == id && b.ruht() && !b.verfolgt);
             let feind = |m: &regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(b) if m.gegner.is_some() || !ruht(b)) && !welt.ist_dieb(m);
-            let mut v: Vec<_> = welt.leute.iter().filter(|m| m.tot.is_none() && (feind(m) || welt.ist_wache(m))).map(|m| (m.ort, feind(m))).collect();
-            v.sort_by_key(|x| x.1);
-            v
-        } else {
-            vec![]
-        };
+            wer.extend(welt.leute.iter().filter(|m| m.tot.is_none() && (feind(m) || gefecht && welt.ist_wache(m))).map(|m| (m.ort, if feind(m) { Punkt::Feind } else { Punkt::Wache })));
+        }
+        if gefecht {
+            wer.extend(welt.brennpunkte().into_iter().map(|b| (b.1, Punkt::Ziel)));
+        }
+        wer.extend(welt.banden.iter().filter(|b| b.rast && b.gemeldet && !b.verjagt && !b.entlassen).map(|b| (b.start, Punkt::Feuer)));
+        wer.sort_by_key(|x| x.1 as u8);
         for i in wer.len() as i32..k.get_child_count() {
             k.get_child(i).unwrap().cast::<Control>().set_visible(false);
         }
-        for (i, (o, feind)) in wer.into_iter().enumerate() {
+        for (i, (o, art)) in wer.into_iter().enumerate() {
             let mut p = match (i < k.get_child_count() as usize).then(|| k.get_child(i as i32)).flatten() {
                 Some(p) => p.cast::<Panel>(),
                 None => {
@@ -2433,20 +2465,32 @@ impl Tafel {
                     p
                 }
             };
-            // Only a change of sides needs another colour.
-            if !p.has_meta("feind") || p.get_meta("feind") != feind.to_variant() {
-                p.set_meta("feind", &feind.to_variant());
+            // Only another kind needs another look.
+            if !p.has_meta("art") || p.get_meta("art") != (art as u8).to_variant() {
+                p.set_meta("art", &(art as u8).to_variant());
                 let mut s = StyleBoxFlat::new_gd();
-                s.set_bg_color(if feind { Color::from_rgb(0.56, 0.02, 0.03) } else { Color::from_rgb(0.2, 0.5, 0.95) });
-                s.set_corner_radius_all(6);
-                s.set_border_width_all(1);
-                s.set_border_color(Color::from_rgb(1., 0.95, 0.84));
+                s.set_bg_color(match art {
+                    Punkt::Wache => Color::from_rgb(0.2, 0.5, 0.95),
+                    Punkt::Feuer => Color::from_rgb(1., 0.55, 0.08),
+                    _ => Color::from_rgb(0.56, 0.02, 0.03),
+                });
+                s.set_draw_center(art != Punkt::Ziel);
+                s.set_corner_radius_all(16);
+                s.set_border_width_all(if matches!(art, Punkt::Wache | Punkt::Feind) { 1 } else { 3 });
+                s.set_border_color(if matches!(art, Punkt::Wache | Punkt::Feind) { Color::from_rgb(1., 0.95, 0.84) } else { Color::from_rgb(0.86, 0.05, 0.03) });
                 p.add_theme_stylebox_override("panel", &s);
             }
-            let gross = if feind { 11. } else { 9. };
+            let gross = match art {
+                Punkt::Ziel => 20. + 9. * puls,
+                Punkt::Wache => 9.,
+                Punkt::Feind => 11.,
+                Punkt::Feuer => 14. + 3. * puls,
+            };
             p.set_visible(true);
             p.set_size(Vector2::splat(gross));
-            p.set_position(Vector2::new(o[0] / 256. + 0.5, o[1] / 256. + 0.5) * KARTE - Vector2::splat(gross * 0.5));
+            // Whoever comes over the rim of the map is seen at its rim.
+            let q = Vector2::new(o[0] / 256. + 0.5, o[1] / 256. + 0.5) * KARTE;
+            p.set_position(Vector2::new(q.x.clamp(6., KARTE - 6.), q.y.clamp(6., KARTE - 6.)) - Vector2::splat(gross * 0.5));
         }
     }
     /// Moves the frame on the little map with the eye.
@@ -2537,6 +2581,11 @@ impl Tafel {
             r.set_size(Vector2::new(*px, *px));
             r.set_position(*p - Vector2::new(px / 2., *px));
         }
+    }
+    /// What hangs over the picture already: a shield that calls for help stands beside it, never behind it.
+    pub fn verstellt(&self) -> Vec<Rect2> {
+        let da = |k: &Gd<Control>| k.is_visible_in_tree().then(|| k.get_global_rect()).filter(|r| r.size.x > 1. && r.size.y > 1.);
+        [&self.kampf, &self.halt, &self.vogt, &self.seite].into_iter().filter_map(|e| da(&e.knoten.clone().upcast())).chain(self.aushang.orte()).collect()
     }
     /// A shield on red that breathes, at this spot of the picture.
     pub fn warnen(&mut self, wo: &[(Vector2, usize)]) {

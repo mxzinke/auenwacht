@@ -141,7 +141,7 @@ fn main() -> io::Result<()> {
     tafel.fern.clear();
     for (i, s) in [
         Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kraeuter, Vernagelt, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Besen, Schneeschippe, Spielzeug, Scherben, Holz(0), Holz(3), Holz(6),
-        Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Hausbank,
+        Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Klotz,
     ]
     .into_iter()
     .enumerate()

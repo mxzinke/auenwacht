@@ -158,6 +158,8 @@ fn zier(z: Zeug) -> Zier {
         Zeug::Strohmann => Zier::Strohmann,
         Zeug::Tenne => Zier::Tenne,
         Zeug::Misthaufen => Zier::Misthaufen,
+        // Drawn as a trace, see below.
+        Zeug::Hackklotz => Zier::Kiste,
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
@@ -178,12 +180,12 @@ fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32
         h.index.extend(n.index.iter().map(|i| i + v));
     }
 }
-fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau, um: Umstand) -> u64 {
+fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     v.iter().for_each(|s| s.0.hash(&mut h));
     if b.art == Art::Wohnhaus {
-        (scheite(b), um.waesche).hash(&mut h);
+        (scheite(b), b.waesche).hash(&mut h);
     }
     h.finish()
 }
@@ -223,9 +225,9 @@ impl Hoefe {
         crate::schein::dazu(&v[0], 150f32.max(4. * grenze));
         v
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, regen: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, dt: f32) {
         let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
-        let um = Umstand::neu(welt, regen);
+        let um = Umstand::neu(welt);
         let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
         if stand != self.stand {
             self.stand = stand;
@@ -256,7 +258,7 @@ impl Hoefe {
             }
             let Some(id) = self.schau.pop() else { break };
             let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
-            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
+            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b)) {
                 self.baue(welt, haeuser, um, Some(id));
                 break;
             }
@@ -406,7 +408,7 @@ impl Hoefe {
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
-            let abdruck = abdruck(&reste, b, um);
+            let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
             if schon == Some((neu, abdruck))
                 || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer
@@ -435,7 +437,8 @@ impl Hoefe {
                         haeuser.gestapelt.insert(b.id);
                         Some(Spur::Holz(scheite(b)))
                     }
-                    Zeug::Waescheleine if !um.waesche => Some(Spur::Leine),
+                    Zeug::Waescheleine if !b.waesche => Some(Spur::Leine),
+                    Zeug::Hackklotz => Some(Spur::Klotz),
                     _ => None,
                 };
                 let bau = match ersatz {

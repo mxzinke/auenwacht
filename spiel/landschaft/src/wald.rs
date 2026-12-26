@@ -192,6 +192,7 @@ impl Wald {
         eltern.add_child(&grund);
         let bilder = ["blatt", "borke", "feld", "streu", "reisig"];
         let m = stoff("pflanze", &bilder);
+        crate::atem::atme();
         let reisig = stoff("reisig", &bilder);
         let schatten = ShaderMaterial::new_gd();
         let laubschatten = stoff("schatten", &bilder);
@@ -219,6 +220,7 @@ impl Wald {
             .collect();
         let mut n = Netz::default();
         wurzelfuss(&mut n, 0.29, 0, Color::from_rgb(0.32, 0.21, 0.13), 0.7, 5, true);
+        crate::atem::atme();
         let stamm = n.fertig(&m);
         let (stumpf, mut k) = pflanzung(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
         // A stump hides nothing, so it need not duck.

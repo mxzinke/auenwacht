@@ -503,7 +503,8 @@ impl Welt {
     /// Once an hour: the master is there as long as he is needed, and strangers come to look and to give.
     pub(crate) fn kirche_stunde(&mut self, h: u32) {
         let Some(b) = self.kirche() else { return };
-        let (id, stufe, fertig, k) = (b.id, b.stufe, b.fertig(), b.kirche.clone().unwrap());
+        // For one that comes down again he is needed no more than for one that is done.
+        let (id, stufe, fertig, k) = (b.id, b.stufe, b.fertig() || b.abriss, b.kirche.clone().unwrap());
         self.kirche_bestellt();
         let da = |w: &Welt, id: u32| w.leute.iter().any(|m| m.id == id && m.tot.is_none() && !m.fort);
         if !fertig && (7..18).contains(&h) && k.wer.is_none_or(|w| !da(self, w)) {

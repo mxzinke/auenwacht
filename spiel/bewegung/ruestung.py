@@ -1,11 +1,13 @@
 """Iron for the watch: cap, kettle hat with mail behind it, the hem of a mail shirt and stripes on the sleeve.
 
-Everything in half metres of the bind pose, like the base mesh. Part 24 is mail, 25 the stripe, 26 a bandage."""
+Everything in half metres of the bind pose, like the base mesh. Part 24 is mail, 25 the stripe, 26 a bandage, 27 the tape of a coif."""
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull
 
-KETTE, STREIFEN, BINDE, HELM = 24, 25, 26, 21
+KETTE, STREIFEN, BINDE, BAND, HELM = 24, 25, 26, 27, 21
 STREIFEN_ORT = ((.36, .45, .0035), (.55, .64, .0035))
 # Wound three times round, each turn over the last.
 BINDE_ORT = ((.20, .42, .003), (.37, .59, .0048), (.54, .77, .0036))
@@ -108,12 +110,105 @@ def wickel(art, stufe):
     return [(p, nn, d, BINDE)]
 
 
-def kinnband(art, stufe, kopf):
-    """One turn goes under the chin, as for a toothache, with a knot on the crown whose ends stand up like ears."""
+def lappen(anfang, richtung, laenge, breit, fall, dick=.0018, n=5):
+    """A flat end of cloth, narrow at the knot, seen from both sides. It leaves along richtung and falls."""
+    s_ = np.linspace(0, 1, n)[:, None]
+    richtung = np.array(richtung, float) / np.linalg.norm(richtung)
+    mitte = anfang + richtung * laenge * s_ ** .85 + np.array([0, -1, 0]) * laenge * fall * s_ ** 2
+    lauf = np.gradient(mitte, axis=0)
+    quer = np.cross(lauf, [0, 0, 1.] if abs(richtung[2]) < .8 else [1., 0, 0])
+    quer /= np.linalg.norm(quer, axis=1, keepdims=True)
+    flach = np.cross(lauf, quer)
+    flach /= np.linalg.norm(flach, axis=1, keepdims=True)
+    b = breit * (.35 + .65 * s_)
+    q = np.stack([mitte + quer * b, mitte + flach * dick, mitte - quer * b, mitte - flach * dick], 1)
+    q = np.concatenate([q[:1].mean(1, keepdims=True).repeat(4, 1), q, q[-1:].mean(1, keepdims=True).repeat(4, 1)])
+    nn, t = gitter(q, True)
+    return q.reshape(-1, 3), nn, t
+
+
+def gewendet(q, nn, t):
+    """Triangles that turn the right way enclose a positive volume."""
+    u = q[t] - q.mean(0)
+    if np.einsum("ij,ij->i", u[:, 0], np.cross(u[:, 1], u[:, 2])).sum() < 0:
+        return q, -nn, t[:, ::-1]
+    return q, nn, t
+
+
+def schale(p, dreiecke):
+    """Which triangles belong to the largest piece. The coif of the base mesh trails loose strings beside the neck."""
+    _, q = np.unique(p[dreiecke.ravel()].round(4), axis=0, return_inverse=True)
+    q = q.reshape(-1, 3)
+    n = q.max() + 1
+    _, k = connected_components(coo_matrix((np.ones(2 * len(q)), (q[:, :2].T.ravel(), q[:, 1:].T.ravel())), (n, n)), False)
+    return k[q[:, 0]] == np.bincount(k).argmax()
+
+
+def haube(art, stufe, kopf, tuch):
+    """What makes a coif of a bald pate: a turned-up band over the brow, tapes under the chin with a small bow, a tail at the nape."""
+    z, bx, bz, vorn, _, _, _ = KOPF[art]
+    z, vorn = z / 2, vorn / 2
+    aus = []
+    # The band follows the rim over the brow and runs out above the ears.
+    wo, weit = np.arctan2(tuch[:, 0], tuch[:, 2] - z), np.hypot(tuch[:, 0], tuch[:, 2] - z)
+    w = np.linspace(-1.12, 1.12, 19 if stufe == 0 else 9)
+    rand, r = [], []
+    for a in w:
+        k = (np.abs(wo - a) < (.17 if stufe == 0 else .4)) & (tuch[:, 1] > vorn - .024 - .02 * np.abs(np.sin(a)))
+        rand.append(tuch[k, 1].min() if k.any() else rand[-1] if rand else vorn - .02)
+        nah = k & (tuch[:, 1] < rand[-1] + .022)
+        r.append(weit[nah].max() if nah.any() else bx / 2)
+    glatt = lambda v: np.convolve(np.pad(v, 2, "edge"), [.1, .2, .4, .2, .1], "valid")
+    # Both sides the same, and never up again towards the ears.
+    rand = np.minimum(rand, rand[::-1])
+    for i in range(len(w) // 2 - 1, -1, -1):
+        rand[i] = rand[-1 - i] = min(rand[i], rand[i + 1])
+    rand, r = glatt(rand), glatt((np.array(r) + r[::-1]) / 2)
+    welle = .0006 * np.sin(w * 13)
+    # Towards the ends it sinks into the cloth.
+    aus_ = .0055 * np.clip((np.abs(w) - .78) / .34, 0, 1) ** 1.5
+    aus.append([np.stack([np.sin(w) * (r + e - aus_ + welle * (e > .002)), rand + h, z + np.cos(w) * (r + e - aus_ + welle * (e > .002))], -1) for h, e in ((.001, -.003), (-.002, .0008), (-.0005, .0034), (.006, .0042), (.0125, .0034), (.0145, .0006), (.014, -.003))])
+    m, hoch, vor, r_, wk, strahl = schlinge(art, stufe, kopf)
+    # From behind the jaw down and round, not over the crown.
+    k = np.flatnonzero(np.cos(wk) < .05)
+    # It lies on the cheek, where a taut line would bridge the hollow.
+    d = kopf - m
+    nah = np.abs(d @ vor) < .013
+    d = np.column_stack([d[nah, 0], d[nah] @ hoch])
+    dw, dr = np.arctan2(d[:, 0], d[:, 1]), np.hypot(d[:, 0], d[:, 1])
+    an = np.array([dr[np.abs((dw - a + np.pi) % (2 * np.pi) - np.pi) < .2].max(initial=0) for a in wk])
+    an = np.where(an > .5 * r_, np.minimum(an, r_), r_)
+    r_ = np.convolve(np.pad(an, 1, "wrap"), [.25, .5, .25], "valid")
+    welle = .0008 * np.sin(5 * wk[k])
+    aus.append([m + (strahl[k, :1] * [1, 0, 0] + strahl[k, 1:] * hoch) * (r_[k] + e)[:, None] + vor * (v + welle)[:, None] for v, e in ((-.0068, -.002), (-.0056, .0022), (0, .0032), (.0056, .0022), (.0068, -.002))])
+    fertig = []
+    for ringe in aus:
+        q = np.array(ringe)
+        nn, t = gitter(q, False)
+        q = q.reshape(-1, 3)
+        if ((q - [0, m[1], z]) * nn).sum() < 0:
+            nn, t = -nn, t[:, ::-1]
+        fertig.append((q, nn, t, BAND))
+    # The bow sits aslant under the jaw, so one sees it.
+    j = np.argmin(np.abs(wk - 2.45))
+    knoten = m + (strahl[j, 0] * np.array([1, 0, 0]) + strahl[j, 1] * hoch) * (r_[j] + .004) + vor * .006
+    enden = [((.9, .1, .35), .016, .55), ((-.5, -.5, .5), .014, .5), ((.35, -1, .4), .022, .3), ((-.1, -1, .45), .019, .3)]
+    for richtung, lang, fall in enden[: 4 if stufe == 0 else 2]:
+        fertig.append((*gewendet(*lappen(knoten, richtung, lang, .0052, fall)), BAND))
+    # At the nape the cloth is drawn together and the rest of it hangs out.
+    hinten = tuch[np.abs(wo) > 2.7]
+    unten = hinten[:, 1].min() + .016
+    y = hinten[hinten[:, 1] < unten + .012]
+    nacken = np.array([0, unten, (y[:, 2].min() if len(y) else z - bz / 2) + .002])
+    fertig.append((*gewendet(*lappen(nacken, (.12, -.35, -1), .024, .0125, .9, .0026, 6)), BAND))
+    return fertig
+
+
+def schlinge(art, stufe, kopf):
+    """The line of a band from the crown down in front of the ears to the chin: middle, axes, and how far out it lies at each angle."""
     z, bx, bz, _, _, oben, _ = KOPF[art]
     oben, z = oben / 2 + .005, z / 2
     kinn = kopf[(kopf[:, 2] > z + .3 * bz) & (np.abs(kopf[:, 0]) < .02), 1].min()
-    # From the crown down in front of the ears to the chin.
     quer = np.array([0, z - .004 - (z + .30 * bz), oben - kinn])
     lang = np.linalg.norm(quer)
     hoch, vor = np.array([0, quer[2], quer[1]]) / lang, np.array([0, -quer[1], quer[2]]) / lang
@@ -133,6 +228,12 @@ def kinnband(art, stufe, kopf):
     aussen = np.column_stack([kante[:, 1], -kante[:, 0]])
     weit = (aussen * a).sum(1) / np.maximum(strahl @ aussen.T, 1e-9)
     r_ = np.where(strahl @ aussen.T > 1e-9, weit, 9).min(1)
+    return m, hoch, vor, r_, w, strahl
+
+
+def kinnband(art, stufe, kopf):
+    """One turn goes under the chin, as for a toothache, with a knot on the crown whose ends stand up like ears."""
+    m, hoch, vor, r_, w, strahl = schlinge(art, stufe, kopf)
     ringe = [m + (strahl[:, :1] * [1, 0, 0] + strahl[:, 1:] * hoch) * (r_ + e)[:, None] + vor * (v + .0015 * np.sin(3 * w))[:, None] for v, e in ((-.0125, -.002), (-.011, .0035), (0, .0045), (.011, .0035), (.0125, -.002))]
     q = np.array(ringe)
     nn, t = gitter(q, True)

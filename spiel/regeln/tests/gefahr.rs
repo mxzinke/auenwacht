@@ -21,6 +21,8 @@ fn drei_betriebe_und_dann_nur_ducken() {
             m.haltung = Haltung::Kneten;
         }
         w.ueberfall(z, 1);
+        // Without the horn: this is about the one who bursts in on them.
+        w.banden[0].verkuendet = true;
         w.leute[7].ort = z;
         w.leute[7].plan.push_back(Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts));
         for _ in 0..10 {
@@ -119,6 +121,7 @@ fn pfeil_und_schaden_im_selben_schritt() {
         w.leute.retain(|m| m.tauglich());
         w.leute.truncate(1);
         w.ueberfall([23., 20.], 1);
+        w.banden[0].verkuendet = true;
         let ziel = w.leute[1].id;
         w.leute[1].ort = [23., 20.];
         w.leute[1].plan = [Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into();
@@ -211,11 +214,12 @@ fn der_diebstahl_hat_gruende() {
 }
 
 /// Six guards against five robbers by night: who is not in it himself keeps out of the picture.
-/// 1.9 % over 640 valleys; it was 1.4 % while the crowd still pushed people through the corners of the towers.
+/// 0.9 to 1.2 % over 480 valleys and over these, before and after the last changes to the ways. Forty-eight valleys at a time had 0.7 to 1.9 %: one fight in a narrow
+/// place counts for much. Hence twice as many of them and a limit of 2 %, clear of that swing and still short of twice the mean.
 #[test]
 fn um_einen_kampf_ist_platz() {
     let (mut alle, mut eng, mut wer) = (0, 0, std::collections::BTreeMap::new());
-    for saat in 1..=48 {
+    for saat in 1..=96 {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(6).collect();
@@ -243,5 +247,5 @@ fn um_einen_kampf_ist_platz() {
         }
     }
     println!("{eng} von {alle} {wer:?}");
-    assert!(alle > 12000 && eng * 60 < alle, "{eng} von {alle} {wer:?}");
+    assert!(alle > 24000 && eng * 50 < alle, "{eng} von {alle} {wer:?}");
 }

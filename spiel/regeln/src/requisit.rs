@@ -923,7 +923,7 @@ impl Welt {
                     let vor = self.fleck(r.ort, r.blick + 0.7, 0.62);
                     let plan = vec![Tun::Geh(vor), Tun::Schau(r.ort), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Requisit(r.nr, r.i, Akt::Nimm))];
                     if self.banden.iter().all(|b| b.lager.is_some()) {
-                        let frei = |w: &Welt, id: u32| w.wer(id).is_some_and(|m| Self::rufbar(m) && !m.krank && !w.ist_wache(m) && !w.am_tor(m) && w.vorfall.as_ref().is_none_or(|v| v.mensch != id && v.zweiter != Some(id)));
+                        let frei = |w: &Welt, id: u32| w.wer(id).is_some_and(|m| Self::rufbar(m) && !Self::beauftragt(m) && !m.krank && !w.ist_wache(m) && !w.am_tor(m) && w.vorfall.as_ref().is_none_or(|v| v.mensch != id && v.zweiter != Some(id)));
                         for id in wer.into_iter().take(6) {
                             if frei(self, id) && self.rufe(id, plan.clone()) {
                                 break;
@@ -942,7 +942,7 @@ impl Welt {
             return;
         }
         self.requisiten[k].gerufen = self.zeit;
-        let Some(m) = self.wer(id) else { return };
+        let Some(m) = self.wer(id).filter(|m| !Self::beauftragt(m)) else { return };
         let b = self.bau(self.heim(m.haushalt)).unwrap_or(&self.bauten[0]);
         let plan = vec![Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Requisit(nr, i, Akt::Fort))];
         self.rufe(id, plan);

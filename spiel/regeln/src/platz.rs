@@ -66,7 +66,16 @@ impl Welt {
     /// Before the house, where one sweeps. The next one of the house takes the spot beside the first.
     pub(crate) fn fegeplatz(&self, wer: u32, b: &Bau) -> Ort {
         let platz = |k: f32| b.welt([k * b.reihe(), b.art.plan().mass[1] / 2. + 1.4]);
-        [-1.1, -2.4, -3.7, 1.6, 2.9].into_iter().map(platz).find(|&q| self.karte.gut(q) && self.frei_fuer(wer, q)).or_else(|| self.daneben(wer, platz(-2.4))).unwrap_or(platz(-1.1))
+        // A broom needs more room than elbows.
+        let fegt = |x: &&Mensch| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.) && x.plan.iter().any(|t| matches!(t, Tun::Tu(Fegen, ..)));
+        let besen: Vec<Ort> = self.leute.iter().filter(fegt).map(|x| x.plan.iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort)).collect();
+        let weit = |q: Ort| !besen.iter().any(|&z| nah(z, q, 1.05));
+        [-1.1, -2.4, -3.7, 1.6, 2.9]
+            .into_iter()
+            .map(platz)
+            .find(|&q| self.karte.gut(q) && self.frei_fuer(wer, q) && weit(q))
+            .or_else(|| self.daneben_wo(wer, platz(-2.4), weit))
+            .unwrap_or(platz(-1.1))
     }
     /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
     pub(crate) fn abseits(&self, m: &Mensch) -> Option<Ort> {
@@ -448,6 +457,14 @@ fn am_zug([o, w]: [Ort; 2], p: Ort) -> [(Ort, f32); 2] {
     let v = [(o[0] - w[0]) / l, (o[1] - w[1]) / l];
     // Middle along the shaft and half the length and width.
     [(o, 0.42, 1.32, 0.36), (w, -1., 1.5, 0.92)].map(|(m, vor, lang, breit)| kasten_abstand([p[0] - m[0] - v[0] * vor, p[1] - m[1] - v[1] * vor], v, [breit, lang]))
+}
+/// The same two for the map while they stand: from the nose to the tail with the shaft in between, nobody steps over that.
+/// A little smaller, `wand` adds a hand's breadth all round.
+pub(crate) fn abgestellt([o, w]: [Ort; 2]) -> [(Ort, f32, Ort); 2] {
+    let d = (o[0] - w[0]).atan2(o[1] - w[1]);
+    let auf = |q: Ort, l: f32| [q[0] + l * d.sin(), q[1] + l * d.cos()];
+    let deichsel = abstand(o, w) - 0.5;
+    [(auf(o, (1.65 - deichsel) / 2.), d, [0.55, 1.65 + deichsel]), (auf(w, -0.88), d, [1.4, 2.75])]
 }
 /// Pushed out of whatever stands there, at most `weg`. `teile`: circles before and behind the middle.
 fn entlang(o: Ort, vor: Ort, teile: &[(f32, f32)], nah: &[(&'static str, (Ort, f32, Ort))], weg: f32) -> Ort {
@@ -1007,8 +1024,8 @@ impl Weg<'_> {
                 p = [p[0] - a * rein, p[1] - b * rein];
             }
         });
-        // Pushed towards a wall or the boards one stands rather than going through.
-        if !geht(p) && self.karte.frei(m.ort) && geht(gerade) { (m.ort, nah_ist) } else { (p, nah_ist) }
+        // Pushed towards a wall or the boards one stands rather than going through, and before a fence in any case: the way is looked for again soon.
+        if !geht(p) && self.karte.frei(m.ort) && (geht(gerade) || !self.karte.am_zaun(m.ort, m.ort) && self.karte.am_zaun(m.ort, p) && self.karte.am_zaun(m.ort, gerade)) { (m.ort, nah_ist) } else { (p, nah_ist) }
     }
 }
 
@@ -1093,4 +1110,29 @@ fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
     m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))].into();
     w.an_die_rampe(&mut m);
     assert!(matches!(m.plan[0], Tun::Geh(z) if w.karte.frei(z)) && m.plan.len() == 2, "{:?}", m.plan);
+}
+
+/// A trader sleeps at the inn, his ox and wagon stand across the way. The map knew them too short and with a gap at the shaft: one way ended
+/// at the ox's nose, where he turned back and forth all night, and a handcart was led in between the two.
+#[test]
+fn durch_ein_abgestelltes_gespann_fuehrt_kein_weg() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let orte = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+    let o = orte.into_iter().find(|&[x, y]| (-7..=7).all(|k| (-7..=7).all(|q| w.karte.gut([x + q as f32, y + k as f32])))).unwrap();
+    let mut offen = vec![];
+    for k in 0..24 {
+        let (s, c) = (k as f32 * std::f32::consts::TAU / 24. + 0.1).sin_cos();
+        w.gestelle = abgestellt([o, [o[0] - 2.2 * s, o[1] - 2.2 * c]]).into();
+        w.hof_geaendert();
+        w.karte_pruefen();
+        // Straight across, from the nose to the tail.
+        for vor in (-22..=8).map(|v| v as f32 * 0.2) {
+            let platz = |quer: f32| [o[0] + vor * s + quer * c, o[1] + vor * c - quer * s];
+            if w.karte.sieht(platz(-2.5), platz(2.5)) {
+                offen.push((k, vor));
+            }
+        }
+    }
+    assert!(offen.is_empty(), "{} von 744: {offen:.1?}", offen.len());
 }

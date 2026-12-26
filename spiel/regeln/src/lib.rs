@@ -33,6 +33,7 @@ mod jagd;
 pub mod jahr;
 pub mod kampf;
 mod kapelle;
+mod musse;
 pub mod kirche;
 pub mod land;
 pub mod leute;

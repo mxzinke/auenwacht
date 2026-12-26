@@ -26,6 +26,8 @@ pub enum Festlast {
     Korn,
     /// Fresh from the loom.
     Teppich,
+    /// A basket of linen, for the line behind the house.
+    Waesche,
     /// The lord's thalers, on pay day.
     Truhe,
     Wiege,

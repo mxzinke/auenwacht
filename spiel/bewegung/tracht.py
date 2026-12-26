@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from ruestung import BINDE, KETTE, STREIFEN
+from ruestung import BAND, BINDE, KETTE, STREIFEN
 
 
 def farbe(hexadezimal):
@@ -19,10 +19,14 @@ def matt(h):
 HELL = 0xcf
 
 
+# A coif is bleached. The painted weave takes a third of the light away, so this is no brighter than flour in the sun.
+GEBLEICHT = "f1e4c6"
+
+
 # Trade: pattern, outer cloth, trim, sleeves, hat, hat colour, portliness, shoulders, extras.
 BERUFE = {
     "schmied": (1, "e3c3a0", "56362c", "be876c", "", "", .03, .10, ()),
-    "baecker": (2, "f2dfb8", "ba5f3e", "cdbb95", "coif", "d3c39d", .22, .03, ()),
+    "baecker": (2, "f2dfb8", "ba5f3e", "cdbb95", "coif", GEBLEICHT, .22, .03, ()),
     "mueller": (2, "dce6e3", "6e8994", "cdbb95", "cap", "a7ac9f", .10, .05, ()),
     "holzfaeller": (3, "eea968", "542e26", "d5bf98", "", "", .02, .08, ("pouch",)),
     "saeger": (3, "d9b06a", "5b3a22", "efe0bd", "", "", -.04, .05, ("pouch",)),
@@ -134,7 +138,7 @@ FREMDE = {
 }
 HAUBEN = {"coif", "hood", "veil"}
 # Everybody dyes the own linen: natural, walnut, woad, ochre, madder.
-TUCH = {"mann": {1: "cdbb95", 5: "8a6a4c"}, "frau": {0: "6f86a0", 2: "d3c39d", 4: "b98d4a", 6: "9c5040"}}
+TUCH = {"mann": {1: GEBLEICHT, 5: GEBLEICHT}, "frau": {0: "6f86a0", 2: GEBLEICHT, 4: "b98d4a", 6: "9c5040"}}
 
 
 def stuecke(art, basis):
@@ -168,7 +172,7 @@ def stuecke(art, basis):
 
     def stueck(name, nur, teile, person=0, n=0, g=None, ton="895438", schnitt=(0, "ffffff", "ffffff", "ffffff"), farbton="", bauch=0., schulter=0., **mehr):
         return dict(name=name, nur=nur, teile=teile, person=person, n=n, gesicht=form(person) if g is None else g, haar=ton,
-                    farben=basis[0]["farben"], schnitt=(schnitt[0], *map(matt, schnitt[1:]), matt(farbton or "895438")), bauch=bauch, schulter=schulter, **mehr)
+                    farben=basis[0]["farben"], schnitt=(schnitt[0], *map(matt, schnitt[1:]), farbton if farbton == GEBLEICHT else matt(farbton or "895438")), bauch=bauch, schulter=schulter, **mehr)
 
     for i, (ton, hut, stoff, bauch, schulter, form_, unten_, schaerpe) in enumerate(LEUTE[art]):
         teil, farbton = eigen(i)
@@ -220,7 +224,7 @@ def stuecke(art, basis):
         if hose:
             teile = [t for t in teile if t != "tunic"] + ["wams", "thighs"]
         hut = huete.get(name, ("coif" if art == "frau" else "", "cdbb95"))[0]
-        yield stueck(f"{art}_{name}", "leib", teile, 2, vorn + 2, ton=LEUTE[art][2][0], schnitt=(muster, stoff, saum, arm), farbton=huete.get(name, ("", "cdbb95"))[1],
+        yield stueck(f"{art}_{name}", "leib", teile, 2, vorn + 2, ton=LEUTE[art][2][0], schnitt=(muster, stoff, saum, arm), farbton=huete.get(name, ("", GEBLEICHT))[1],
                      bauch=bauch, schulter=schulter, rolle=name, unten=unten_, schaerpe=schaerpe, weit_hose=hose, stiefel=hose or art == "mann" and name in ("schmied", "steinhauer"),
                      ganz=teile + (["hair"] if hut not in HAUBEN else []) + ([hut] if hut else []))
     if art == "frau":
@@ -383,6 +387,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         f[teil == 13] = farbe("ffd686")
     f[teil == 21] = farbe({"kappe": "6f7884"}.get(tracht.get("eisen"), "939dac"))
     f[teil == STREIFEN] = farbe("e3a934")
+    if "schnitt" in tracht:
+        f[teil == BAND] = farbe(hut) * 0.8
     # Clean linen, but it has soaked through at one spot.
     binde = teil == BINDE
     f[binde] = farbe("f1e8d3")

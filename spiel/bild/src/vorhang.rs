@@ -12,12 +12,16 @@ const HEBEN: f32 = 0.7;
 /// So many pictures of the finished valley come to nothing behind it, and it waits no longer than this for what is still missing.
 const VORLAUF: u32 = 4;
 const GEDULD: f32 = 2.5;
+/// Whoever waits longer than this the first time is told why.
+const ERKLAERT: f32 = 5.;
 
 pub struct Vorhang {
     schicht: Gd<CanvasLayer>,
     flaeche: Gd<Control>,
     stoff: Gd<ShaderMaterial>,
     karre: Option<Gd<TextureRect>>,
+    /// Why it takes so long the first time.
+    zettel: Option<Gd<Label>>,
     pub titel: bool,
     uhr: f32,
     /// How far the drawing has come. It never stands still and never jumps.
@@ -42,7 +46,7 @@ impl Vorhang {
         flaeche.set_material(&stoff);
         schicht.add_child(&flaeche);
         flaeche.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
-        Self { schicht, flaeche, stoff, karre: None, titel, uhr: 0., weit: 0., da: 0., karte: false, wartet: (0., 0), hebt: None }
+        Self { schicht, flaeche, stoff, karre: None, zettel: None, titel, uhr: 0., weit: 0., da: 0., karte: false, wartet: (0., 0), hebt: None }
     }
     /// Beneath the sheets, so that the menu can already be used.
     pub fn titel() -> Self {
@@ -68,8 +72,14 @@ impl Vorhang {
         k.set_mouse_filter(MouseFilter::IGNORE);
         s.flaeche.add_child(&k);
         s.karre = Some(k);
-        s.stelle();
         s
+    }
+    /// The first time on this machine: whoever has to wait longer learns why.
+    pub fn erstes_mal(&mut self) {
+        let mut z = crate::tafel::zettel("Beim ersten Mal mischen wir die Farben. Danach geht es schnell.");
+        z.set_modulate(Color::from_rgba(1., 1., 1., 0.));
+        self.flaeche.add_child(&z);
+        self.zettel = Some(z);
     }
     /// The valley on the sheet, as soon as it is known.
     pub fn zeichne(&mut self, karte: &Gd<Texture2D>) {
@@ -91,19 +101,27 @@ impl Vorhang {
         self.uhr += dt;
         if self.karte {
             self.da = (self.da + dt * 4.).min(1.);
+        }
+        // Without a map the cart rolls all the same. Standing still it would look as if the game had died.
+        if self.karte || anteil > 0. {
             let ziel = anteil.clamp(0., 1.);
             // Slows down towards what is really done, but even when nothing is it creeps on a little.
-            let v = ((ziel - self.weit) * 4.).clamp(if self.wartet.1 > 0 { 2. } else if self.weit < 0.93 { 0.035 } else { 0. }, 2.);
+            let v = ((ziel - self.weit) * 4.).clamp(if self.wartet.1 > 0 { 2. } else if self.weit < 0.93 { if self.zettel.is_some() { 0.006 } else { 0.035 } } else { 0. }, 2.);
             self.weit = (self.weit + v * dt).min(1.);
         }
         self.stelle();
     }
-    fn stelle(&mut self) {
+    pub fn stelle(&mut self) {
         self.stoff.set_shader_parameter("uhr", &self.uhr.to_variant());
         let Some(k) = &mut self.karre else { return };
-        let g = self.flaeche.get_size();
+        let g = self.flaeche.get_size().coord_max(self.flaeche.get_viewport_rect().size);
         let seite = g.y * 0.80;
         let mitte = g * 0.5;
+        if let Some(z) = &mut self.zettel {
+            z.set_size(Vector2::new(g.x, g.y * 0.08));
+            z.set_position(Vector2::new(0., mitte.y + seite * 0.5 + g.y * 0.01));
+            z.set_modulate(Color::from_rgba(1., 1., 1., ((self.uhr - ERKLAERT) * 0.8).clamp(0., 0.85)));
+        }
         let s = &mut self.stoff;
         s.set_shader_parameter("mass", &g.to_variant());
         s.set_shader_parameter("seite", &seite.to_variant());
@@ -121,6 +139,10 @@ impl Vorhang {
         k.set_pivot_offset(Vector2::new(gross * 0.38, gross * 0.8));
         k.set_position(p - Vector2::new(gross * 0.38, gross * (0.80 + 0.045 * holpern)));
         k.set_rotation((self.uhr * 5.5).sin() * 0.05);
+    }
+    /// At once, as far as it had come.
+    pub fn auf(&mut self) {
+        self.hebt.get_or_insert(0.);
     }
     /// The village behind it is finished: still a few pictures, then it lifts. True as long as there is something of it.
     pub fn hebe(&mut self, ruht: bool, dt: f32) -> bool {

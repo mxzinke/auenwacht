@@ -72,7 +72,7 @@ fn der_vorschlag_schliesst_sich() {
         w.zug_hin(&p, true, 0);
         assert!(w.ring.zu);
         for b in w.bauten.iter().filter(|b| matches!(b.art, Art::Wohnhaus | Art::Lager | Art::Burg)) {
-            assert!(w.drinnen(b.tuer()), "{:?} steht draußen", b.art);
+            assert!(w.drinnen(b.tuer()), "Saat {saat}: {:?} bei {:.0?} steht draußen", b.art, b.ort);
         }
         assert!(!w.drinnen(w.eingang()));
     }
@@ -439,7 +439,7 @@ fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang 
         match &m.was {
             welt::Was::Diebstahl(_, n) => a.beute += *n as u32,
             welt::Was::Bruch(_) => a.bruch += 1,
-            welt::Was::Abgezogen(_) => a.abgezogen += 1,
+            welt::Was::Abgezogen(_) | welt::Was::Umgekehrt(_, raub::Umkehr::Mauer, _) => a.abgezogen += 1,
             _ => {}
         }
     }
