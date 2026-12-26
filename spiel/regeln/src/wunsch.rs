@@ -392,10 +392,10 @@ impl Welt {
     pub(crate) fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
         let Some(k) = self.meister.iter().position(|x| x.art == art) else { return };
         let x = self.meister.remove(k);
-        if art.plan().haende == 0 || self.haende(id) >= art.plan().haende as usize {
+        // Whoever drives the last nail is out of the list right now, and may have been given the place long ago.
+        if self.haende(id) + (baut.arbeit == Some(id)) as usize >= art.plan().haende as usize {
             return;
         }
-        // Whoever drives the last nail is out of the list right now.
         let wer = if baut.id == x.mensch { Some(baut) } else { self.leute.iter_mut().find(|m| m.id == x.mensch) };
         if let Some(m) = wer.filter(|m| m.tauglich() && !m.fest) {
             m.arbeit = Some(id);
