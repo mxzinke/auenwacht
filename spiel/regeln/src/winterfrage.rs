@@ -13,6 +13,8 @@ pub const TAGE: u32 = 2;
 pub const STUBEN: [f32; 2] = [1.5, 0.6];
 /// Logs for a fire beside every stage.
 pub const EISFEUER: u16 = 4;
+/// How long one waits for a bite with a fire at the bank, against a day in summer.
+pub const LICHT: f32 = 0.55;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 
@@ -26,7 +28,7 @@ impl Welt {
     fn holz_uebrig(&self, je: u32) -> bool {
         self.bestand(Brennholz) + 3 * self.bestand(Kohle) >= je * self.haushalte.len() as u32
     }
-    /// The fires beside the stages: with warm fingers one catches as in summer.
+    /// The fires beside the stages: the light draws the fish.
     pub fn eisfeuer(&self) -> &[Ort] {
         if self.zeit < self.winter.feuer.1 { &self.winter.feuer.0 } else { &[] }
     }
@@ -71,10 +73,14 @@ impl Welt {
     }
     /// What it will cost or bring in goods.
     pub(crate) fn fragezuege(&self, f: Frage, k: u8) -> Vec<(crate::dank::Zug, bool)> {
-        use crate::dank::Zug::Ware as Last;
+        use crate::dank::Zug::{Kopf, Ware as Last};
         match f {
             Frage::Holz => vec![(Last(Brennholz, -self.stubenholz(k)), false)],
-            Frage::Quartier => vec![(Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1), true)],
+            Frage::Quartier => {
+                let mut z = vec![(Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1), true)];
+                z.extend((k == 0).then_some((Kopf(1), true)));
+                z
+            }
             Frage::Eis => vec![],
         }
     }
@@ -108,7 +114,7 @@ impl Welt {
             }
             (Frage::Eis, 0) => {
                 let stege: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).map(|b| b.tuer()).collect();
-                self.winter.feuer = (stege.into_iter().map(|o| self.im_freien([o[0] + 1.6, o[1] + 1.6], 1.4)).collect(), bis);
+                self.winter.feuer = (stege.into_iter().map(|o| self.im_freien([o[0] + 1.6, o[1] + 1.6], 2.2)).collect(), bis);
             }
             (Frage::Eis, _) => self.winter.rutsch = bis,
         }

@@ -1202,7 +1202,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Öfen", vec![w(Ware::Brennholz, format!("×{}", komma(STUBEN[0]))), wort("alle froh"), w(Ware::Brennholz, format!("×{}", komma(STUBEN[1]))), wort("alle brummen")]),
                 reihe("Wanderer", vec![Bild(z("grund", "koffer"), String::new(), "Will ein Bett"), wort("bleibt und packt mit an, oder nur eine Nacht")]),
-                reihe("Eis", vec![w(Ware::Brennholz, EISFEUER), Pfeil, w(Ware::Fisch, ""), wort("wie im Sommer, oder alle rutschen")]),
+                reihe("Eis", vec![w(Ware::Brennholz, EISFEUER), Pfeil, w(Ware::Fisch, ""), wort("beißt schneller, oder alle rutschen")]),
             ],
             format!("Jede Antwort gilt {FRAGETAGE} Tage, und man sieht sie: am Rauch, am Ufer, an den Gesichtern. Kräftig einheizen geht nur, wenn das Holz trotzdem bis zum Frühling reicht. Wer nichts sagt, bekommt den Winter wie immer."),
             "Der Winter fragt mich auch immer was. Meistens, wo meine Handschuhe sind.",

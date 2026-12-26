@@ -2249,7 +2249,12 @@ impl Welt {
                     p.push_back(Tun::Eis(platz([x, 3.151]), Haltung::Gehen));
                 }
                 p.push_back(Tun::Schau(platz([x, 12.])));
-                let geduld = if eis && self.eisfeuer().is_empty() { WINTERGEDULD } else { 1. };
+                let geduld = match eis {
+                    false => 1.,
+                    true if self.eisfeuer().is_empty() => WINTERGEDULD,
+                    // They come to see what is burning up there.
+                    true => crate::winterfrage::LICHT,
+                };
                 p.push_back(Tun::Tu(Haltung::Angeln, (ANGELN[0] + ANGELN[1] * self.zufall.zahl()) * zaeh * geduld / crate::werk::KORBVOLL as f32 - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }

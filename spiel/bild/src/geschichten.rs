@@ -399,7 +399,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     ("{n} steht im Schnee", "Ich war auf dem Weg nach Süden. Vor drei Wochen. Habt ihr ein Bett? Ich esse wenig. Beim Reden.", "",
         "Bleib, hier gibt es Arbeit|Suppe, Bett, morgen weiter", "{n} bleibt. Er fragt, ob das hier Süden ist.|{n} schläft schon. In der Suppe.", "{n} ist weitergezogen. Nach Norden. Keiner hat was gesagt."),
     // 75 The ice holds.
-    ("{n} ist auf dem Eis gehüpft", "Das Eis hält! Mit einem Feuer am Ufer angeln wir wie im Sommer. Oder wir rutschen alle. Ich rutsch auch im Sitzen.", "",
+    ("{n} ist auf dem Eis gehüpft", "Das Eis hält! Mit einem Feuer am Ufer kommt der halbe See gucken. Oder wir rutschen alle. Ich rutsch auch im Sitzen.", "",
         "Feuer ans Ufer, angelt!|Alle aufs Eis!", "Das Feuer brennt, die Finger biegen sich wieder. Im See spricht es sich rum.|{n} ist losgerutscht. Zwei Tage lang rutscht jeder mal vorbei.", "{n} hüpft noch. Jetzt vor Kälte."),
 ];
 

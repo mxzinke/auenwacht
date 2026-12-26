@@ -26,6 +26,8 @@ impl Anliegen {
 pub enum Zug {
     Taler(i32),
     Ware(Ware, i32),
+    /// One more at the table, with two hands.
+    Kopf(i32),
 }
 impl Welt {
     /// How much of what was asked for is there, and how much it has to be.

@@ -133,7 +133,7 @@ fn der_wanderer_bleibt_oder_geht() {
         w.bilanz().unwrap();
     }
 }
-/// The fire costs logs and says so; with it one waits for a fish no longer than in summer.
+/// The fire costs logs and says so; with it more fish comes out of the hole.
 #[test]
 fn feuer_am_eis_bringt_fisch() {
     let mut w = versorgt();
@@ -147,10 +147,18 @@ fn feuer_am_eis_bringt_fisch() {
     let z = versorgt();
     let vorfall = regeln::vorfall::Vorfall { was: Sache::Klein(nummer(Frage::Eis)), ..w.vorfall.clone().unwrap() };
     assert!(z.zuege(&vorfall, 0).contains(&(Zug::Ware(Ware::Brennholz, -(winterfrage::EISFEUER as i32)), true)));
-    let ab = w.zeit;
-    while w.zeit < ab + 2.1 * TAG as f64 {
-        w.schritt();
-    }
+    // The same two days with cold fingers.
+    let mut kalt = versorgt();
+    frage(&mut kalt, Frage::Eis, 1);
+    let fang = [&mut w, &mut kalt].map(|w| {
+        let (ab, da) = (w.zeit, w.buch.rein[Ware::Fisch as usize]);
+        while w.zeit < ab + 2.1 * TAG as f64 {
+            w.schritt();
+        }
+        w.bilanz().unwrap();
+        w.buch.rein[Ware::Fisch as usize] - da
+    });
+    println!("Fisch mit und ohne Feuer: {fang:?}");
+    assert!(fang[0] >= fang[1] + 3, "{fang:?}");
     assert!(w.eisfeuer().is_empty(), "irgendwann ist es ausgebrannt");
-    w.bilanz().unwrap();
 }

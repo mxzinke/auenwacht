@@ -3667,6 +3667,7 @@ impl Werk {
                 let (bild, n, satz) = match zug {
                     regeln::dank::Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
                     regeln::dank::Zug::Ware(w, n) => (ware(w), n, w.name()),
+                    regeln::dank::Zug::Kopf(n) => (bild("knopf", "leute"), n, "Isst mit und packt mit an"),
                 };
                 z.add_child(&self.bild(bild, 28., satz));
                 let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
