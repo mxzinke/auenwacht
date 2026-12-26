@@ -1376,7 +1376,9 @@ impl Welt {
     }
     /// Goods lie where one gets at them: not in the water nor under a house, except at a workplace one enters. A sheaf stays in the corn.
     pub(crate) fn legeplatz(&self, ort: Ort) -> Ort {
-        if self.karte.frei(ort) || self.bauten.iter().any(|b| (b.art.begehbar() || b.art == Acker) && b.drin(ort, 1.)) {
+        // A stage that is not built yet is nothing but water.
+        let traegt = |b: &Bau| b.art == Acker || b.art.begehbar() && (b.art != Art::Fischer || b.fertig());
+        if self.karte.frei(ort) || self.bauten.iter().any(|b| traegt(b) && b.drin(ort, 1.)) {
             return ort;
         }
         self.karte.nah(ort).map_or(ort, Land::ort)
@@ -1505,6 +1507,8 @@ impl Welt {
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.karte.umzaeunt(&self.zaeune(), &self.arbeitsorte());
+                let steht = |b: &&Bau| matches!(b.art, Art::Mauer | Art::Eckturm) && b.haelt() && b.wehr.as_ref().is_some_and(|w| !w.pforte);
+                self.karte.ummauert(&self.bauten.iter().filter(steht).map(|b| (b.ort, b.dreh, [b.mass()[0] + 0.2, 0.2])).collect::<Vec<_>>());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
                 // What lay on a stage that is gone now lies ashore.

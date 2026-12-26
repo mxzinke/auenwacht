@@ -213,7 +213,8 @@ impl Welt {
         true
     }
     pub(crate) fn hof_getan(&mut self, id: u32, auf: bool) {
-        let Some(n) = self.bau(id).map(|b| self.hof_stand(b).1) else { return };
+        // Taken back in between: what stands stays.
+        let Some(n) = self.bau(id).filter(|b| auf || b.abriss).map(|b| self.hof_stand(b).1) else { return };
         let b = self.bau_mut(id).unwrap();
         let da = (b.hof_steht as usize).min(n);
         b.hof_steht = match auf {

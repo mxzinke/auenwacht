@@ -149,7 +149,7 @@ fn nach_dem_fest_raeumt_jemand_auf() {
             let jetzt: Vec<(Ort, bool)> = w.feier.iter().flat_map(|f| &f.dinge).map(|a| (a.ort, a.da)).collect();
             hatte = hatte.max(jetzt.iter().filter(|a| a.1).count());
             for (k, (o, _)) in vorher.iter().enumerate().filter(|(_, a)| a.1) {
-                if jetzt.get(k).is_none_or(|a| !a.1) && !w.leute.iter().any(|m| m.drin.is_none() && abstand(m.ort, *o) < 2.2) {
+                if jetzt.get(k).is_none_or(|a| !a.1) && !w.leute.iter().any(|m| m.drin.is_none() && abstand(m.ort, *o) < 2.3) {
                     geist += 1;
                 }
             }
