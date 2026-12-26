@@ -150,7 +150,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     }
     // What the bread still lacks comes before one more house: Wendelin says so all day. An oven without a wall to lean on wants the craftsmen first.
     let ohne_wand = w.erlaubt(Backstube) && zahl(Handwerkerhaus) == 0 && w.anbauplaetze(Backstube).is_empty();
-    if let Some(i) = [Acker, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).map(|a| if a == Backstube && ohne_wand { Handwerkerhaus } else { a }).and_then(|a| wunsch.iter().position(|&x| x == a)) {
+    if let Some(i) = [Acker, Berghuette, Steinbruch, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).map(|a| if a == Backstube && ohne_wand { Handwerkerhaus } else { a }).and_then(|a| wunsch.iter().position(|&x| x == a)) {
         wunsch[..=i].rotate_right(1);
     }
     // The church comes next: nothing else takes the ground that is being cleared for it.
