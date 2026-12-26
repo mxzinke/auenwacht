@@ -72,10 +72,11 @@ float furche(vec2 ort,vec2 du,vec2 dv){
     return m.g>.99 ? .5+.5*cos(phase*6.2832)*(1.-smoothstep(.30,.75,breit)) : .5;
 }
 #include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/spiegel.gdshaderinc"
 void fragment(){
     AO=FUGE;
     SPECULAR=0.;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
@@ -253,7 +254,10 @@ void fragment(){
         c=mix(c,schotter.rgb*.95,platz*hof.b);
         if (hof.g>.01) {
             // Dark crumbly soil in clear furrows.
-            vec3 acker=vec3(.120,.078,.048)*(.50+.86*furche(ort,du,dv))*(.72+.56*korn.a)*(.86+.3*fleck.g);
+            // Clods break the edge of each furrow, every one with a side to the sun.
+            float scholle=schotter.a-.5;
+            float damm=clamp(furche(ort,du,dv)+.24*scholle+.20*rand,0.,1.);
+            vec3 acker=vec3(.120,.078,.048)*(.50+.86*damm)*(.62+.76*korn.a)*(.86+.3*fleck.g)*(1.+.12*scholle+.62*steinchen);
             c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g*(1.-belegt));
         }
     }
@@ -329,9 +333,7 @@ void fragment(){
             float breit=texture(feld,UV*.0085).g;
             float feldweiss=.72*smoothstep(.04,.80,weiss*.80+(breit-.5)*.62+(fleck.g-.5)*.10);
             weich=mix(mix(reif,feldweiss,fernsicht),weich,voll);
-            vec3 flocke=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),weich)*(.80+.38*fleck.g);
-            // By day the sun does the rest, else the whole valley burns out.
-            flocke*=mix(vec3(1.),vec3(.605,.65,.73),tageslicht);
+            vec3 flocke=schneeton()*mix(vec3(.65,.69,.76),vec3(.88,.89,.91),weich)*(.80+.38*fleck.g);
             // The west wind draws long drifts, and small ripples across them.
             vec2 zug=vec2(dot(UV,vec2(.94,.34)),dot(UV,vec2(-.34,.94)));
             vec2 licht=sonnenlicht.xz/max(length(sonnenlicht.xz),.001);
@@ -370,12 +372,12 @@ void fragment(){
         }
     }
     EMISSION=vec3(.55,.58,.62)*funkeln*wolke;
-    if (tageslicht < 1.) EMISSION += vec3(1.,.44,.125)*texture(lichtkarte,ort).r*(mix(c,vec3(c.g)*vec3(1.,.95,.55),schnee)+.030)*1.55*(1.-smoothstep(.97,1.,tageslicht));
+    if (tageslicht < 1.) EMISSION+=fensterlicht(texture(lichtkarte,ort).r,mix(c,vec3(c.g)*vec3(1.,.95,.55),schnee));
     // Small puddles stay in the ruts after a shower.
     if (nass*nassstein>.02) {
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         float glanz=pow(1.-max(auge.y,0.),3.);
-        EMISSION+=nass*nassstein*(.35+.65*korn.r)*glanz*mix(vec3(.030,.055,.125),vec3(.34,.42,.48),tageslicht)*.5;
+        EMISSION+=nass*nassstein*(.35+.65*korn.r)*glanz*himmelsbild(reflect(-auge,vec3(0.,1.,0.)),sonnenlicht,tageslicht,regen,0.)*.7;
     }
     if (nass>.12 && band>.30 && hof.g<.2) {
         float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
@@ -385,8 +387,8 @@ void fragment(){
         vec3 n=normalize(vec3(ring.x*(.05+regen*.3),1.,ring.y*(.05+regen*.3)));
         vec3 spiegel=reflect(-auge,n);
         float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
-        vec3 himmel=mix(vec3(.030,.055,.125),vec3(.34,.44,.52),tageslicht);
-        vec3 reflex=himmel*(.36+.62*(1.-auge.y)) + vec3(1.,.74,.35)*glanz*glanz;
+        // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
+        vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.50+.95*(1.-auge.y))+vec3(1.,.74,.35)*glanz*glanz*(1.-regen);
         reflex*=mix(1.,.30,texture(grund,ort+spiegel.xz*.012).r);
         ALBEDO*=1.-wasser*.62;
         EMISSION+=wasser*reflex*(.62-.42*weg.b);
@@ -397,10 +399,8 @@ void fragment(){
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         vec3 n=normalize(vec3(kraeuseln.x*.55,1.,kraeuseln.y*.55));
         float fresnel=.05+.70*pow(1.-clamp(dot(n,auge),0.,1.),3.);
-        float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
-        vec3 himmel=mix(vec3(.040,.066,.116),mix(vec3(.34,.46,.54),vec3(.86,.52,.32),abend*.8),tageslicht);
         float funke=pow(max(0.,dot(reflect(-auge,n),sonnenlicht)),90.)*(1.-regen)*tageslicht;
-        EMISSION+=fliesst*wolke*(himmel*fresnel*(.75-.45*weg.b)+vec3(1.,.90,.70)*funke*.55);
+        EMISSION+=fliesst*wolke*(himmelsbild(reflect(-auge,n),sonnenlicht,tageslicht,regen,0.)*fresnel*(.95-.45*weg.b)+vec3(1.,.90,.70)*funke*.55);
     }
     // The normal stays that of the mesh: the depth pass, which wants only that, then has nothing to work out here.
     ROUGHNESS = 1.;

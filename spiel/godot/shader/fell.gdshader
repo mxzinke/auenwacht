@@ -27,7 +27,7 @@ void fragment() {
     AO=FUGE;
     vec4 b=texture(tuch,UV);
     vec3 c=b.rgb*mix(zeichnung,fell,b.a);
-    NORMAL_MAP=texture(relief,UV).rgb;
+    vec2 haar=texture(relief,UV).rg;
     ROUGHNESS=1.;
     SPECULAR=0.;
     vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
@@ -39,7 +39,7 @@ void fragment() {
         vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
         float himmel=smoothstep(.1,.8,r.y)*.10+pow(clamp(dot(r,sonnenlicht),0.,1.),60.)*.9;
         c=mix(b.rgb+himmel*mix(vec3(.35,.45,.6),vec3(1.),tageslicht),vec3(.09,.055,.04),zu);
-        NORMAL_MAP=vec3(.5,.5,1.);
+        haar=vec2(.5);
         EMISSION=b.rgb*.12*(1.-zu)*mix(.25,1.,tageslicht);
     } else {
         // Wet hair lies dark.
@@ -55,5 +55,6 @@ void fragment() {
         }
     }
     ALBEDO=c;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    NORMAL=erhaben(NORMAL,TANGENT,BINORMAL,haar,1.);
+    HIMMELSLICHT
 }

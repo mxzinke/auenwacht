@@ -9,6 +9,11 @@ global uniform sampler2D vorabtiefe : repeat_disable, filter_nearest;
 #else
 uniform sampler2D tiefen : hint_depth_texture, repeat_disable, filter_nearest;
 #endif
+// Where it stands, seen from the camera.
+vec3 dahinter(vec2 uv,mat4 zurueck) {
+    vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
+    return q.xyz/q.w;
+}
 #ifdef SCHIRM
 #ifdef VORABBILD
 global uniform sampler2D vorabbild : repeat_disable, filter_linear;

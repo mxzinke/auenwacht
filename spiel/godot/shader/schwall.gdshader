@@ -117,6 +117,6 @@ void fragment() {
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.6;
 	ALPHA = a;
-	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
-	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
+	HIMMELSLICHT
+	SPIEGELLICHT
 }

@@ -42,5 +42,5 @@ void fragment(){
     ALPHA_SCISSOR_THRESHOLD=.38;
     ALPHA_ANTIALIASING_EDGE=.26;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

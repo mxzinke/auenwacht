@@ -1,6 +1,6 @@
 global uniform float schnee;
 global uniform float regen;
-global uniform float tageslicht;
+#include "schnee.gdshaderinc"
 global uniform vec3 sonnenlicht;
 global uniform vec2 wind;
 global uniform vec4 talton;
@@ -16,11 +16,8 @@ varying vec3 ort;
 #include "eis.gdshaderinc"
 #endif
 #include "luftlicht.gdshaderinc"
+#include "spiegel.gdshaderinc"
 void vertex(){ort=VERTEX;}
-vec3 dahinter(vec2 uv,mat4 zurueck) {
-    vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
-    return q.xyz/q.w;
-}
 float ferne(vec2 uv,mat4 bild) {
     return -bild[3][2]/(textureLod(tiefen,uv,0.).r+bild[2][2]);
 }
@@ -52,7 +49,8 @@ void fragment() {
     float strich=0.;
     float gischt=0.;
     if (stark>.02) {
-        vec2 v=normalize(COLOR.rg-.5);
+        vec2 v=COLOR.rg-.5;
+        v/=max(length(v),.001);
         vec2 s=vec2(dot(p,v),dot(p,vec2(-v.y,v.x)));
         float lauf=t*.22;
         vec2 lage=s*vec2(.11,.23);
@@ -141,22 +139,11 @@ void fragment() {
     // From high above the shore no longer stands on its head.
     rand*=(1.-smoothstep(.60,.97,sicht.y))*.85;
     float fresnel=.085+.735*pow(1.-clamp(dot(n,auge),0.,1.),3.4);
-    float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
-    // In the evening the sky is gold only where the sun goes down, above and behind it is blue already.
-    float zur=smoothstep(.30,1.02,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
-    // Warm is only what the wave turns to the low sky over the sun. Whoever looks down from above sees the cool one overhead.
-    vec3 horizont=mix(vec3(.42,.58,.64),mix(vec3(.13,.24,.32),vec3(.70,.47,.20),zur),abend*.9);
-    vec3 oben=mix(vec3(.20,.42,.62),vec3(.050,.165,.205),abend);
-    vec3 himmel=mix(horizont,oben,smoothstep(.05,mix(.8,.55,abend),spiegel.y));
-    // Clouds drift over the mirror.
-    himmel*=.86+.40*boe;
+    float abend=abendhimmel(sonnenlicht);
+    float zur=zur_sonne(spiegel,sonnenlicht);
+    // Clouds drift over the mirror, ruffled water is paler, black water swallows half of it.
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
-    himmel=mix(himmel,mix(vec3(.80,.82,.80),mix(vec3(.16,.23,.31),vec3(.56,.42,.24),zur*smoothstep(.75,.25,spiegel.y)),abend),wolke*.28);
-    // The mirror is lit once more like any other surface, so at noon it starts out darker.
-    himmel*=mix(vec3(.46,.56,.64),vec3(1.05,1.,.95),abend);
-    // Black water swallows half of it.
-    himmel*=1.-.50*talton.a;
-    himmel=mix(vec3(.048,.064,.092),himmel,tageslicht);
+    vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,wolke)*(.86+.40*boe)*(1.-.50*talton.a*tageslicht);
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
     // What the camera sees anyway stands in the mirror as it is: stage, boats, trunks, roofs.
     vec3 blick=normalize(VERTEX);
@@ -261,5 +248,5 @@ void fragment() {
     ALBEDO=mix(c,weiss,schaum)*(1.-echt);
     EMISSION=((licht_grund+reflex)*(1.-schaum)+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y))*(1.-echt)+treffer.rgb*vec3(.86,.94,.96)*echt;
     ALPHA=haut;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

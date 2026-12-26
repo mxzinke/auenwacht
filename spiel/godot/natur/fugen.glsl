@@ -92,7 +92,7 @@ const vec3 MUSTER[5] = vec3[](vec3(.78488064, .56661671, 1.5), vec3(.26022232, -
 const float FOLGE[5] = float[](0., 1., 4., 3., 2.);
 
 float deckt(vec3 n, vec3 d, float abfall) {
-	float l = dot(d, d);
+	float l = max(dot(d, d), 1e-8);
 	return max(0., dot(n, d) / sqrt(l) - wie.horizont) * max(0., l * abfall + 1.);
 }
 void nimm(vec2 uv, float bild, vec3 hier, vec3 n, float abfall, float w, inout float summe, inout float gewicht) {

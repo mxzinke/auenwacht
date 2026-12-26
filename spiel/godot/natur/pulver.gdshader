@@ -20,5 +20,5 @@ void fragment(){
     ALPHA=da;
     ALBEDO=mond(schneeton()*(.80+.20*k.g+.10*k.b));
     ROUGHNESS=1.;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
 }

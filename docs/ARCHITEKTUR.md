@@ -26,6 +26,23 @@ Die Regeln kennen Godot nicht. Das Bild ändert den Zustand nie selbst, es schic
 
 Was bisher half: Das Gelände und die feinen Formen werfen keinen Schatten mehr, grobe Formen übernehmen das. Auf dem Entwicklungsrechner sank die Zeit je Bild im Dorf von 68 auf 59 ms, an der Burg von 131 auf 106 ms.
 
+## Der Weg des Lichts
+
+Alles Licht fängt in `landschaft/src/licht.rs` an, `zeige()` rechnet es aus Uhrzeit, Jahr und Wetter. Es rechnet durchgehend linear, nur an den Grenzen zu Godot (`set_color`, Nebelfarbe) wandelt `farbe()` nach sRGB. Farbbilder tragen im Shader `source_color`, Zahlenbilder nie.
+
+1. **Sonne oder Mond** ist eine einzige Lampe. Sie allein wirft Schatten: zwei Stufen, 78 m weit aus der Nähe, bis 248 m aus der Höhe. Was auf eine Fläche fällt, ist Farbe mal Energie mal Kosinus. Regen nimmt ihr das Gold, die Kraft und die scharfen Schatten.
+2. **Himmelslicht** steht im Schatten. `Himmel` beschreibt den Himmel in vier Farben (Scheitel, Rand, Boden, Schein um die Sonne), `auf_flaechen` faltet ihn mit einer matten Fläche und legt drei Matrizen ab. Dazu kommt das schwache Licht gegenüber der Sonne, das keinen Schatten wirft. `himmelslicht_stimmt` prüft das gegen die Summe über den ganzen Himmel: An den Anteilen 1, 2/3, 1/4 wird nie gedreht. Wer den Schatten heller will, ändert die Farben des Himmels.
+3. **Im Shader** setzt `HIMMELSLICHT` das Licht im Schatten, `SPIEGELLICHT` dasselbe entlang des gespiegelten Blicks für alles Glatte. Beides kommt nach der endgültigen `NORMAL`. Ein Relief gehört deshalb mit `erhaben()` in die `NORMAL` und nicht in `NORMAL_MAP`: Die kennt nur die Lampen, im Schatten bliebe die Fläche glatt.
+4. **Laternen, Kerzen, Fenster:** Echte Lampen macht `formen::lampe`. Die Lachen unter den Fenstern malt `fensterlicht()` (`wiese.gdshaderinc`) aus der Lichtkarte, mit derselben Farbe. Den Hof um eine Flamme zeichnet `schein.rs`, das Überstrahlen macht das Glühen.
+5. **Gemalte Zugaben** sind Kantenlicht (`kante.gdshaderinc`), Fugenschatten (`fugen.rs`), der Gegenlichtsaum der Dächer am Abend und der Blick des Auges bei Nacht: `mond()` nimmt der Natur Farbe. Haus, Ding, Kleid und Fell bekommen `mond()` nicht, sie stehen im Laternenlicht und behalten ihre Farbe.
+6. **Wasser, Bach und Pfützen** spiegeln denselben gemalten Himmel, `himmelsbild()` in `spiegel.gdshaderinc`. **Schnee** nimmt überall `schneeton()` aus `schnee.gdshaderinc`.
+7. **Nebel** rechnet Godot nach Tiefe. Boden, Haus, Halm, Kraut und Baum rechnen ihn mit `dunstig()` selbst, gleiche Formel, weil sie so bis 96 m gar nichts rechnen müssen. Einer von beiden, nie beide: Wer `FOG` setzt, schaltet Godots Nebel für sich ab.
+8. **Am Ende** Belichtung (1,05 nachts, 1,11 am Tag), AgX, Glühen, Sättigung und Kontrast, zuletzt die Farbkurve `tonung()`: am Tag tiefe, leicht warme Schatten, nachts offene blaue.
+
+Teuer sind, der Reihe nach: der Boden (bis 30 Bildzugriffe je Punkt, fast alles hinter Verzweigungen), Haus mit Kantenlicht, Wasser mit der Suche nach Spiegelbildern (18 Schritte), Laub wegen der Überdeckung.
+
+Für Metal gilt: kein `normalize` auf etwas, das null sein kann, sondern durch `max(length(v), …)` teilen. Kein `pow` und kein `sqrt` aus Negativem. Ein einziger ungültiger Punkt wird im Glühen zum Fleck.
+
 ## Woran das Bild spart
 
 - **Häuser haben Stufen.** `formen::rohnetz_haus` legt zu jeder Form drei kürzere Eckenlisten an, Godot wechselt, wenn der Unterschied unter einen Bildpunkt fällt. Die erste lässt weg, was von außen nie zu sehen ist: `zimmerei/src/blick.rs` schaut dafür aus 45 Richtungen auf das fertige Haus.
