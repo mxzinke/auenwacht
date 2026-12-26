@@ -20,6 +20,7 @@ struct Gruppe {
     daten: PackedFloat32Array,
     seerosen: bool,
     halme: bool,
+    im_wasser: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -146,7 +147,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
     let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false, halme: false });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false, halme: false, im_wasser: false });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -373,7 +374,7 @@ impl Kraut {
                     } else {
                         pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
                     }
-                    gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.halme) = (a == SEEROSE, a == HALM));
+                    gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.halme, g.im_wasser) = (a == SEEROSE, a == HALM, matches!(a, SEEROSE | SCHILF)));
                 }
             }
         }
@@ -403,6 +404,29 @@ impl Kraut {
             self.frost = weg;
             for g in self.gruppen.iter_mut().filter(|g| g.seerosen) {
                 g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+            }
+        }
+    }
+    /// Whoever builds a stage cuts the reed there, and where the boat lies beside it.
+    pub fn am_steg(&mut self, stege: &[Flaeche]) {
+        for g in self.gruppen.iter_mut().filter(|g| g.im_wasser) {
+            let mut neu = false;
+            for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
+                let (x, z) = (g.mitte.x + t[3], g.mitte.z + t[11]);
+                let steht = t[0] != 0. || t[2] != 0.;
+                if steht && stege.iter().any(|f| {
+                    let (s, c) = f.dreh.sin_cos();
+                    let (dx, dz) = (x - f.ort[0], z - f.ort[1]);
+                    (dx * c - dz * s).abs() < f.mass[0] / 2. + 2.5 && (dx * s + dz * c).abs() < f.mass[1] / 2. + 1.2
+                }) {
+                    for i in [0, 1, 2, 4, 5, 6, 8, 9, 10] {
+                        t[i] = 0.;
+                    }
+                    neu = true;
+                }
+            }
+            if neu {
+                g.anzeigen.set_buffer(&g.daten);
             }
         }
     }

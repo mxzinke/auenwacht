@@ -1013,7 +1013,7 @@ impl Haeuser {
     }
     fn rauch(&self, k: &mut Gd<Node3D>, p: [f32; 3], saeule: bool) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
-        r.set_amount(if saeule { 64 } else { 36 });
+        r.set_amount(if saeule { 104 } else { 52 });
         r.set_use_fixed_seed(true);
         r.set_seed(p[0].to_bits() ^ p[2].to_bits());
         let (weit, hoch, leben) = if saeule { (24., 38., 15.) } else { (10., 11., 6.5) };
@@ -1023,15 +1023,15 @@ impl Haeuser {
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);
         m.set_spread(if saeule { 4. } else { 7. });
-        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.5 } else { 0.7 });
-        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.9 } else { 1.05 });
+        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.64 } else { 0.82 });
+        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.78 } else { 0.93 });
         m.set_gravity(if saeule { Vector3::new(0.03, 0., 0.02) } else { Vector3::new(0.16, 0.03, 0.09) });
         m.set_param_min(particle_process_material::Parameter::ANGLE, -180.);
         m.set_param_max(particle_process_material::Parameter::ANGLE, 180.);
-        m.set_param_min(particle_process_material::Parameter::SCALE, 0.7);
-        m.set_param_max(particle_process_material::Parameter::SCALE, 1.2);
+        m.set_param_min(particle_process_material::Parameter::SCALE, 1.);
+        m.set_param_max(particle_process_material::Parameter::SCALE, 1.75);
         let mut wuchs = Curve::new_gd();
-        wuchs.add_point(Vector2::new(0., if saeule { 0.16 } else { 0.26 }));
+        wuchs.add_point(Vector2::new(0., if saeule { 0.11 } else { 0.18 }));
         wuchs.add_point(Vector2::new(1., 1.));
         let mut wt = CurveTexture::new_gd();
         wt.set_curve(&wuchs);

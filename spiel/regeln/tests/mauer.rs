@@ -628,3 +628,19 @@ fn das_dach_kommt_vor_dem_pfahl() {
     }
     w.bilanz().unwrap();
 }
+/// A village as it really grew until it wanted a ring: the only place for its quarry went under it, and nobody ever had bread there.
+#[test]
+fn der_ring_laesst_platz_fuer_den_steinbruch() {
+    use Art::*;
+    let mut w = Welt::neu(33);
+    w.wehr_frei = true;
+    (w.offen, w.rang) = (wunsch::REIHE.len() - 1, wunsch::Rang::Dorf);
+    let haeuser: [(Art, Ort); 14] = [(Forsthuette, [22., -7.]), (Uferhaus, [11., 27.]), (Wohnhaus, [10., 15.]), (Wohnhaus, [28., 20.]), (Wohnhaus, [-26., -16.]), (Wohnhaus, [-28., 3.]), (Wohnhaus, [-19., 17.]), (Wohnhaus, [-4., 27.]), (Wohnhaus, [33., 5.]), (Bauernhof, [29., -26.]), (Acker, [45., -34.]), (Acker, [52., -23.]), (Acker, [37., -14.]), (Berghuette, [34., -55.])];
+    for (a, o) in haeuser {
+        w.stelle_hin(a, o, (-o[0]).atan2(-6. - o[1]));
+    }
+    assert!(!w.anbauplaetze(Steinbruch).is_empty());
+    let p = w.ring_vorschlag().unwrap();
+    let z = w.zug_hin(&p, true, 1);
+    assert!(z.zu && !w.anbauplaetze(Steinbruch).is_empty(), "der Ring steht im Steinbruch");
+}

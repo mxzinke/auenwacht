@@ -99,6 +99,7 @@ impl Landschaft {
         if !self.stege.iter().copied().eq(stege.clone()) {
             self.stege.clear();
             self.stege.extend(stege);
+            self.kraut.am_steg(&self.stege);
             self.belegung = true;
         }
         if self.belegung {
