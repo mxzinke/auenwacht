@@ -40,6 +40,8 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 
 Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchten die drei besten Plätze am Hof, die Kamera fährt hin, und an der Maus steht, wie viel Korn dort im Jahr wächst.
 
+**Wendelins Hausbuch** erklärt alles, was es im Dorf gibt. Das rote Buch neben der Karte schlägt es auf. Das kleine Buch in den Köpfen der Tafeln und auf den Waren im Vorrat führt gleich zum passenden Eintrag. Links stehen die Kapitel, rechts Bilder, Pfeile und Zahlen, darunter zwei, drei Sätze. Jedes gerahmte Bild führt weiter, der Pfeil oben links zurück. Unter „Suchen“ steht das ganze Buch als Bilderwand, getippt wird nie. Was es im Dorf noch nicht gibt, ist blass und trägt das Wappen, ab dem es kommt. Unter „Maus“ steht, was jedes Zeichen bedeutet. Solange das Buch offen ist, steht die Zeit. Wer es schließt, ist wieder dort, wo er war.
+
 **Meldungen** hängen über der Karte, höchstens drei. Blau mit Gesicht ist eine Frage und bleibt, bis sie beantwortet ist. Rot ist Gefahr und verdrängt Unwichtiges. Pergament ist eine Nachricht und geht nach 14 Sekunden. Kleinkram (fertig, verkauft, reif) teilt sich einen Streifen aus Symbolen und Zahlen und geht nach 9 Sekunden. Jede behält ihren Platz. Solange die Maus in der Nähe ist, verschwindet und verrutscht nichts.
 
 **Werkzeug in der Hand:** Wo ein Haus nicht stehen kann, zeigt nur roter Boden das an, kein Haus verdeckt die Leute. Ein Klick auf jemanden, auf ein Haus oder eine Meldung legt das Werkzeug weg. Der Bauvorschlag auf freiem Boden geht, wenn man weiterfährt.

@@ -59,7 +59,7 @@ fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
 }
 /// So early the bakers are up: the bread has to be warm when the others wake.
-pub(crate) const BACKZEIT: f32 = 4.;
+pub const BACKZEIT: f32 = 4.;
 impl Welt {
     /// How much earlier or later than usual somebody rises.
     pub(crate) fn weckzeit(&self, m: &Mensch) -> f32 {

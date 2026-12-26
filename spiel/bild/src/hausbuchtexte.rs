@@ -6,6 +6,7 @@ use regeln::bauen::{ANBAUTEN, BURGKELLER, REVIER, Rezept, Weise};
 use regeln::kampf::ATEMPAUSE;
 use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_frei, fuhrlast};
 use regeln::markt::{Gast, LEIHE, LOHNT_DEN_WEG, SCHLUSS, kommen};
+use regeln::nachtleben::BACKZEIT;
 use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_LAST, KARG, LUST, SATT, SCHUR, VERDIRBT, speisekammer};
 use regeln::strasse::{Decke, JE_STEIN, schwung};
 use regeln::vorhaben::{KIRCHWEIH, RUHE};
@@ -92,14 +93,16 @@ pub enum Stueck {
     Wort(String),
     Pfeil,
     Plus,
-    /// Good or bad for the mood, from minus one to one.
-    Balken(f32),
+    /// A sign with its word and how good or bad it is for the mood, from minus one to one.
+    Wiegt(Zeichen, &'static str, f32),
     /// A sign with its word, in columns.
     Zelle(Zeichen, &'static str),
+    /// What stands on both sides of it stays together at the end of a line.
+    Klebt,
     /// The next piece begins a new line.
     Zeile,
 }
-use Stueck::{Balken, Bild, Pfeil, Plus, Wort, Zeile};
+use Stueck::{Bild, Klebt, Pfeil, Plus, Wort, Zeile};
 pub struct Reihe {
     pub was: &'static str,
     pub stuecke: Vec<Stueck>,
@@ -222,6 +225,13 @@ impl Kapitel {
     }
 }
 impl Seite {
+    /// The whole book from front to back.
+    pub fn alle() -> Vec<Seite> {
+        let mut v: Vec<Seite> = Kapitel::ALLE.into_iter().flat_map(|k| std::iter::once(Seite::Kapitel(k)).chain(k.inhalt().into_iter().flat_map(|g| g.1))).collect();
+        let mut da = std::collections::HashSet::new();
+        v.retain(|s| da.insert(*s));
+        v
+    }
     /// The chapter it belongs to.
     pub fn kapitel(self) -> Kapitel {
         match self {
@@ -331,7 +341,7 @@ impl Thema {
             T::Jahr => z("zeit", "herbst"),
             T::Gebiete => z("knopf", "karte"),
             T::Adern => z("knopf", "schuerfer"),
-            T::Wald => z("lage", "keinbaum"),
+            T::Wald => z("knopf", "setzling"),
             T::Boden => z("knopf", "boden"),
             T::Markttag => z("knopf", "markt"),
             T::Preise => z("ware", "taler"),
@@ -392,7 +402,11 @@ pub fn verbleib(x: Ware) -> Vec<Vec<Stueck>> {
     for a in x.wohin() {
         for r in a.arbeiten().into_iter().filter(|r| r.1.iter().any(|y| y.0 == x)) {
             for &(aus, _) in r.2 {
-                let weiter = verbleib(aus);
+                let mut weiter = verbleib(aus);
+                // Where the ways part, its own page goes on.
+                if weiter.len() > 1 {
+                    weiter.clear();
+                }
                 let kopf = || vec![Pfeil, b(a), Pfeil, w(aus, "")];
                 if weiter.is_empty() {
                     wege.push(kopf());
@@ -423,6 +437,8 @@ fn ware(x: Ware) -> Eintrag {
     let mut reihen = vec![];
     if x.woher().next().is_some() {
         reihen.push(reihe("Woher", herkunft(x)));
+    } else {
+        reihen.push(reihe("Woher", x.haendler().map(|g| t(T::Haendler(g))).chain([Pfeil, w(x, "")]).collect()));
     }
     let wege = verbleib(x);
     if !wege.is_empty() {
@@ -442,12 +458,15 @@ fn ware(x: Ware) -> Eintrag {
     } else if !bauten.is_empty() {
         reihen.push(reihe("Steckt in", bauten));
     }
-    let mut preis = vec![taler(x.wert())];
+    let mut preis = vec![];
     if x.haendler().next().is_some() {
-        preis.extend([wort("kaufen bei")].into_iter().chain(x.haendler().map(|g| t(T::Haendler(g)))));
+        preis.extend([taler(x.wert() + 1), wort("kaufen bei")].into_iter().chain(x.haendler().map(|g| t(T::Haendler(g)))));
     }
     if x.kaeufer().next().is_some() {
-        preis.extend([wort("verkaufen an")].into_iter().chain(x.kaeufer().map(|g| t(T::Haendler(g)))));
+        if !preis.is_empty() {
+            preis.push(Zeile);
+        }
+        preis.extend([taler(x.wert()), wort("verkaufen an")].into_iter().chain(x.kaeufer().map(|g| t(T::Haendler(g)))));
     }
     reihen.push(reihe("Preis", preis));
     reihen.push(reihe(
@@ -455,7 +474,7 @@ fn ware(x: Ware) -> Eintrag {
         vec![Bild(z("knopf", "schuh"), x.last().to_string(), "So viel trägt einer"), zu(Seite::Bau(Art::Karrenschuppen), fuhrlast(x, false)), zu(Seite::Bau(Art::Ochsenstall), fuhrlast(x, true))],
     ));
     if let Some(n) = x.haltbar() {
-        reihen.push(reihe("Hält", vec![Bild(z("lage", "wartet"), format!("{n} Nächte"), "Danach verdirbt jede Nacht ein Teil"), wort("im Keller immer"), b(Art::Keller)]));
+        reihen.push(reihe("Hält", vec![Bild(z("lage", "wartet"), format!("ab der {n}. Nacht verdirbt 1 von {VERDIRBT}"), "In jeder weiteren Nacht wieder"), Zeile, b(Art::Keller), wort("hier nie")]));
     }
     let text = match x {
         Ware::Stamm => format!("Kommt nur vom Holzfäller. Einer trägt einen einzigen Stamm. Karren und Ochsen lohnen sich also zuerst im Wald. Bei {STAPEL} Stämmen im Hof fällt der Holzfäller nichts mehr, bis jemand abholt."),
@@ -464,9 +483,9 @@ fn ware(x: Ware) -> Eintrag {
         Ware::Stein => format!("Für Mühle, Werkstätten, Straßen und Mauern. Einer trägt nur einen Stein. Bei {STAPEL} Steinen im Hof macht der Steinbruch Pause."),
         Ware::Korn => "Geerntet wird einmal im Jahr. Das muss für Mühle und Braukeller bis zur nächsten Ernte reichen. Bier und Brot nehmen sich gegenseitig das Korn weg.".into(),
         Ware::Mehl => "Nur ein Zwischenschritt: Essen kann man es nicht. Im Freien verdirbt es nach einem Tag, im Lager nie.".into(),
-        Ware::Brot => format!("Eine Ladung macht {JE_LAST:.0} Leute satt. Es verdirbt so schnell wie Fisch: Von dem, was liegen bleibt, ist jede Nacht ein {VERDIRBT}. Teil weg."),
+        Ware::Brot => format!("Eine Ladung macht {JE_LAST:.0} Leute satt. Bei mehr als einem Tag Vorrat lohnt sich ein Keller."),
         Ware::Kohl => format!("Wächst in den Gärten der Wohnhäuser, bis {BEET} im Jahr und Haus. Er verdirbt nie und ist damit der einfachste Wintervorrat."),
-        Ware::Fisch => format!("Gibt es das ganze Jahr, im Winter weniger. Von dem, was liegen bleibt, ist jede Nacht ein {VERDIRBT}. Teil weg. Keller oder Salz helfen."),
+        Ware::Fisch => "Gibt es das ganze Jahr, im Winter weniger. Was ihr nicht gleich esst, gehört in den Keller oder ins Salz.".into(),
         Ware::Salzfisch => "Verdirbt nie. Auf den Tisch kommt er zuletzt, denn gegessen wird zuerst, was schnell schlecht wird. Räuber mögen ihn auch.".into(),
         Ware::Bier => "Wird in der Taverne ausgeschenkt, sonst nirgends. Wer dort trinken war, ist ein paar Tage besser gelaunt. Ab dem Dorf fehlt es den Leuten, wenn es keins gibt.".into(),
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
@@ -479,8 +498,29 @@ fn ware(x: Ware) -> Eintrag {
         Ware::Kohle => "Brennt dreimal so lange wie Brennholz. Kommt nur aus einer Kohlenader.".into(),
         Ware::Glas => "Nur für die Fenster der Stadtkirche. Kein Händler hat es von selbst dabei. Bestell es.".into(),
     };
-    let t = texte::ware(x);
-    Eintrag { titel: x.name().into(), kurz: String::new(), ab: None, reihen, text, wendelin: t.split_once('\n').map_or(String::new(), |t| t.1.into()) }
+    let wendelin = match x {
+        Ware::Stamm => "Zu zweit trägt man ihn leichter. Man muss sich nur einig sein, wohin.",
+        Ware::Brennholz => "Einmal hab ich im Dunkeln nachgelegt. Es war mein Hocker.",
+        Ware::Bretter => "Ein gerades Brett ist etwas Schönes. Ich hab mal eins gesehen.",
+        Ware::Stein => "Steine beschweren sich nie. Ich beschwere mich gern für sie mit.",
+        Ware::Korn => "Entweder Brot oder Bier. Ich hab schon Ehen daran scheitern sehen.",
+        Ware::Mehl => "Einmal geniest, und zwei Tage lang hat man mich für meinen Großvater gehalten.",
+        Ware::Brot => "Die Kruste ist das Beste. Das Innere ist nur da, damit sie nicht umfällt.",
+        Ware::Fisch => "Er schaut einen an, bis zuletzt. Ich esse ihn mit geschlossenen Augen.",
+        Ware::Salzfisch => "Hält ewig. Ich hab einen von meinem Vorgänger. Wir grüßen uns.",
+        Ware::Kohl => "Ich sage nichts. Ich habe schon alles über Kohl gesagt, und meistens hinterher.",
+        Ware::Bier => "Aus demselben Korn wie Brot, nur mit besserer Laune.",
+        Ware::Wolle => "Kratzt. Das Schaf sagt nie, ob es das vorher wusste.",
+        Ware::Eisen => "Ich hab es gebissen, um zu sehen, ob es echt ist. Es war echt. Der Zahn auch.",
+        Ware::Werkzeug => "Wer einen Hammer hat, dem leiht nie wieder jemand einen zurück.",
+        Ware::Waffen => "Bitte mit dem spitzen Ende zu den anderen. Man muss es dazusagen.",
+        Ware::Salz => "Ein Sack Salz, und plötzlich ist jeder in der Familie Koch.",
+        Ware::Tuch => "Mein Rock hat schon drei Herren gehabt. Ich glaube, der zweite ist noch drin.",
+        Ware::Wein => "Ich rieche am Becher und sage „Südhang“. Bis jetzt hat keiner nachgefragt.",
+        Ware::Kohle => "Man fasst sie einmal an, und die ganze Woche weiß jeder, wo man sich gekratzt hat.",
+        Ware::Glas => "Das ist Glas? Ich bin schon dreimal dagegengelaufen und hab mich jedes Mal entschuldigt.",
+    };
+    Eintrag { titel: x.name().into(), kurz: String::new(), ab: None, reihen, text, wendelin: wendelin.into() }
 }
 fn preisreihe(preis: &[(Ware, u16)], tal: i32) -> Vec<Stueck> {
     let mut v: Vec<_> = preis.iter().map(|&(x, n)| w(x, n)).collect();
@@ -490,7 +530,8 @@ fn preisreihe(preis: &[(Ware, u16)], tal: i32) -> Vec<Stueck> {
     v
 }
 fn bauzeit(muehe: f32) -> Vec<Stueck> {
-    vec![leute(1), dauer(muehe), leute(4), dauer(muehe / 4.)]
+    let mit = |sek: f32, wer: &str| Bild(z("zeit", "sonnenuhr"), format!("{} {wer}", uhr(sek)), "So lange dauert es, gemessen an der Sonnenuhr");
+    vec![mit(muehe, "allein"), mit(muehe / 4., "zu viert")]
 }
 fn bau(a: Art) -> Eintrag {
     use Art::*;
@@ -524,9 +565,6 @@ fn bau(a: Art) -> Eintrag {
     if !arbeit.is_empty() {
         reihen.push(reihe(if a == Wohnhaus { "Garten" } else { "Arbeit" }, arbeit));
     }
-    if p.haende > 0 {
-        reihen.push(reihe("Stellen", vec![leute(p.haende)]));
-    }
     if a == Wohnhaus {
         reihen.push(reihe("Darin", vec![leute("3 bis 5")]));
     }
@@ -549,15 +587,16 @@ fn bau(a: Art) -> Eintrag {
             for s in 0..=regeln::ring::hoechste(a) {
                 let Some((preis, muehe)) = regeln::ring::kosten(a, s) else { continue };
                 let mut v = preisreihe(preis, 0);
-                v.extend([leute(1), dauer(muehe)]);
+                v.push(bauzeit(muehe).remove(0));
                 reihen.push(reihe(["Aus Holz", "Aus Stein", "Wehrgang"][s as usize], v));
             }
         }
         Stadtkirche => reihen.extend(kirche()),
         Burg => reihen.push(reihe("Ausbau", Art::BURG.map(b).into())),
         _ => {
-            reihen.push(reihe("Kosten", preisreihe(p.preis, a.taler())));
-            reihen.push(reihe("Bauzeit", bauzeit(p.muehe)));
+            let mut v = preisreihe(p.preis, a.taler());
+            v.extend(bauzeit(p.muehe));
+            reihen.push(reihe("Bau", v));
         }
     }
     if a.anbau() {
@@ -571,7 +610,7 @@ fn bau(a: Art) -> Eintrag {
         reihen.push(reihe("Platz für", vec![Bild(z("lage", "voll"), format!("{} Ladungen", a.platz()), "So viel passt hinein")]));
     }
     // Several goods at their work go the same ways: a click leads to whatever helps or hinders.
-    let schneller: Vec<Stueck> = match a {
+    let mut schneller: Vec<Stueck> = match a {
         Backstube | Braukeller => vec![b(Brunnenhaus), w(Ware::Werkzeug, "")],
         _ if p.haende > 0 && !matches!(a, Wachturm | Taverne) => vec![w(Ware::Werkzeug, ""), t(T::Laune)],
         Brunnenhaus => vec![b(Backstube), b(Braukeller), t(T::Not)],
@@ -587,8 +626,19 @@ fn bau(a: Art) -> Eintrag {
         Wohnhaus => vec![t(T::Zuzug), t(T::Essen), t(T::Waerme)],
         _ => vec![],
     };
-    if !schneller.is_empty() {
-        reihen.push(reihe(if p.haende > 0 && !matches!(a, Wachturm | Taverne) { "Hilft" } else { "Siehe auch" }, schneller));
+    // Who works there and what makes them quicker is one line, right below the work itself.
+    let mit = p.haende > 0 && !matches!(a, Wachturm | Taverne);
+    if !schneller.is_empty() && !mit {
+        reihen.push(reihe("Siehe auch", std::mem::take(&mut schneller)));
+    }
+    if p.haende > 0 {
+        let mut v = vec![leute(p.haende)];
+        if mit {
+            v.push(wort("schneller mit"));
+            v.append(&mut schneller);
+        }
+        let da = reihen.iter().position(|r| r.was == "Arbeit").map_or(0, |i| i + 1);
+        reihen.insert(da, reihe("Stellen", v));
     }
     let viertel = |x: f32| prozent(1. - x);
     let text = match a {
@@ -611,7 +661,7 @@ fn bau(a: Art) -> Eintrag {
         Steinbruch => format!("Muss am Fels stehen. Der Fels geht nie aus. Liegen {STAPEL} Steine im Hof, wartet er, bis jemand abholt."),
         Stollen => "Muss auf einer Ader stehen. Die Ader bestimmt, ob Eisen oder Kohle herauskommt. Ist sie leer, ist Schluss: Dann reiß ihn ab und nimm das Holz mit.".into(),
         Muehle => "Ein Müller mahlt Korn, eines nach dem anderen. Eine Backstube darf direkt an die Mühle gebaut werden. Das spart den Weg.".into(),
-        Backstube => format!("Der Bäcker fängt eine Stunde vor allen anderen an. Mit einem Brunnenhaus im Dorf ist er {} schneller.", viertel(AM_BRUNNEN)),
+        Backstube => format!("Der Bäcker fängt schon um {BACKZEIT:.0} Uhr an und hört früher auf, wenn genug Brot da ist. Mit einem Brunnenhaus im Dorf ist er {} schneller.", viertel(AM_BRUNNEN)),
         Schmiede => "Werkzeug oder Waffen stellst du am Haus ein. Fehlt der Wache etwas und liegen mindestens zwei Werkzeuge bereit, macht der Schmied von selbst Waffen.".into(),
         Braukeller => format!("Braut Bier für die Taverne. Mit einem Brunnenhaus im Dorf geht es {} schneller. Behalt das Korn im Auge.", viertel(AM_BRUNNEN)),
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
@@ -635,16 +685,50 @@ fn bau(a: Art) -> Eintrag {
         }
     };
     let wendelin = match a {
-        Burg => "Ich wohne unter der Treppe. Man hört jeden. Jeden.".into(),
-        Bergfried => "Ganz oben zieht es. Ich weiß es, ich hab mich dort ausgesperrt.".into(),
-        Palas => "Ein Saal für Feste! Vorher haben wir im Stall getanzt. Die Kuh kann es besser.".into(),
-        Rundtuerme => "Zwei Türme, damit sich keiner einsam fühlt.".into(),
-        Stadtburg => "Wenn sie noch größer wird, brauch ich ein Pferd bis zum Abort.".into(),
-        a => texte::meister(a).to_string(),
+        Burg => "Ich wohne unter der Treppe. Man hört jeden. Jeden.",
+        Bergfried => "Ganz oben zieht es. Ich weiß es, ich hab mich dort ausgesperrt.",
+        Palas => "Ein Saal für Feste! Vorher haben wir im Stall getanzt. Die Kuh kann es besser.",
+        Rundtuerme => "Zwei Türme, damit sich keiner einsam fühlt.",
+        Stadtburg => "Wenn sie noch größer wird, brauch ich ein Pferd bis zum Abort.",
+        Forsthuette => "Die Tür klemmt. Der Specht klopft trotzdem jedes Mal an.",
+        Holzfaeller => "Sie rufen „Baum fällt“, damit man weiß, wo man nicht stehen soll. Ich steh immer woanders falsch.",
+        Saege => "Den ganzen Tag dieses Geräusch. Nachts träum ich davon und wach in Scheiben auf.",
+        Foerster => "Er gibt jedem Baum einen Namen. Im Herbst muss er viele Leute grüßen.",
+        Uferhaus => "Wer hier wohnt, wird nie wieder ganz trocken. Ich war einmal zum Essen da.",
+        Fischer => "Ich hab auch geangelt. Gefangen hab ich mein Hosenbein.",
+        Salzerei => "Man riecht sie, bevor man sie sieht. Man riecht auch mich, wenn ich dort war.",
+        Wohnhaus => "Innen riecht es nach Kohl. Außen auch, aber da ist mehr Platz.",
+        Lager => "Alles hat seinen Platz. Nur ich steh immer im Weg.",
+        Keller => "Siebzehn Stufen hinunter, achtzehn hinauf. Ich hab es dreimal gezählt.",
+        Karrenschuppen => "Einmal hab ich mich hineingesetzt. Es ging bergab. Mehr sag ich nicht.",
+        Bauernhof => "Der Hahn kräht um vier. Ich hab mit ihm geredet. Er kräht jetzt um drei.",
+        Acker => "Ich hab der Vogelscheuche guten Morgen gesagt. Sie war netter als die meisten.",
+        Weide => "Schafe zählen hilft beim Einschlafen. Ich musste geweckt werden, bei Schaf zwei.",
+        Ochsenstall => "Er hört auf Gustav. Eigentlich hört er auf niemanden, aber er heißt so.",
+        Muehle => "Man darf nicht zu nah hin, wenn sie sich dreht. Mein Hut war schon oben. Zweimal.",
+        Berghuette => "Schöne Aussicht. Man sieht von hier aus genau, wie weit es nach Hause ist.",
+        Steinbruch => "Jeden Tag machen sie aus großen Steinen kleine. Keiner hat mir je gesagt, warum das Arbeit ist.",
+        Stollen => "Drinnen ist es dunkel, eng und still. Meine Base würde sofort einziehen.",
+        Handwerkerhaus => "Drei Werkstätten an einem Haus. Dem in der Mitte ist immer warm.",
+        Backstube => "Er wirft jeden Morgen einen Laib weg, weil er schief ist. Ich stehe zufällig jeden Morgen dort.",
+        Schmiede => "Fass das nicht an, hat er gesagt. Danach hat er „siehst du“ gesagt.",
+        Braukeller => "Ich prüfe jedes Fass. Danach prüfe ich, ob ich das Fass schon geprüft habe.",
+        Marktplatz => "Ich wollte einen Eimer kaufen. Jetzt hab ich zwei Eimer und keine Schuhe.",
+        Taverne => "Hier hört man alles zuerst. Am nächsten Morgen weiß man es nur nicht mehr.",
+        Gaestekammer => "Ein Händler hat sich über das Bett beschwert. Es war der Schrank.",
+        Vorposten => "Er schreibt, dort sei es sehr ruhig. Der Brief war vier Seiten lang.",
+        Wachturm => "Sie sehen von oben alles. Bitte sag ihnen, dass ich nur kurz am Brunnen saß.",
+        Mauer => "Ich fühl mich viel sicherer, seit ich weiß, auf welcher Seite ich bin.",
+        Tor => "Nachts fragt einer „wer da“. Ich sag dann immer die Wahrheit, und er lässt mich trotzdem warten.",
+        Eckturm => "Oben ist Platz für einen. Zu zweit muss man sich mögen.",
+        Weg => "Früher blieb hier ein Schuh stecken. Heute nur noch Leute, wenn sie reden.",
+        Brunnenhaus => "Seit es ein Dach hat, falle ich nur noch von vorne hinein.",
+        Glockenturm => "Wenn sie läutet, fällt mir jedes Mal ein, was ich vergessen habe. Und sofort wieder heraus.",
+        Marktkreuz => "Zweimal im Jahr kommen alle her. Danach zähle ich Hühner und Löffel.",
+        Stadtkirche => "Der Baumeister sagt, sie wird höher als mein längster Satz.",
     };
-    let wendelin = if wendelin.starts_with("Ich hätte da eine Idee") { texte::vogt(a).to_string() } else { wendelin };
     let ab = Some(a.ab()).filter(|r| *r > Rang::Weiler);
-    Eintrag { titel: a.name().into(), kurz: texte::wozu(a).into(), ab, reihen, text, wendelin }
+    Eintrag { titel: a.name().into(), kurz: texte::wozu(a).into(), ab, reihen, text, wendelin: wendelin.into() }
 }
 fn kirche() -> Vec<Reihe> {
     use regeln::kirche::{Abschnitt as A, GRUNDSTEIN, raten};
@@ -655,6 +739,7 @@ fn kirche() -> Vec<Reihe> {
         let r = raten(Some(teil), stufe);
         let [klein, viel] = [r.iter().map(|x| x.1).min(), r.iter().map(|x| x.1).max()].map(Option::unwrap_or_default);
         rest.push(Bild(z("bau", crate::tafel::kirchenbild(teil)), String::new(), texte::kirchenteil(teil).0));
+        rest.push(Klebt);
         rest.push(taler(if klein == viel { klein.to_string() } else { format!("{klein} bis {viel}") }));
     }
     v.push(reihe("Danach", rest));
@@ -668,7 +753,7 @@ fn bedingung(was: &str) -> (Stueck, &'static str) {
         "warm" => (t(T::Waerme), "alle warm"),
         "dach" => (b(Art::Wohnhaus), "alle unter eigenem Dach"),
         "gewerke" => (t(T::Arbeit), "verschiedene Gewerke an der Arbeit"),
-        "winter" => (geh(Seite::Thema(T::Jahr)), "ein Winter ohne Not"),
+        "winter" => (Bild(z("zeit", "winter"), String::new(), "Winter"), "ein Winter ohne Not"),
         "strasse" => (t(T::Strassen), "der Hauptstraße fest"),
         "ring" => (t(T::Ring), "ein geschlossener Mauerring"),
         "vorhaben" => (t(T::Vorhaben), "große Vorhaben fertig"),
@@ -723,12 +808,12 @@ fn rang(r: Rang, welt: &Welt) -> Eintrag {
     let (text, wendelin) = match r {
         Rang::Weiler => ("So fängt es an. Neue Meister kommen einer nach dem anderen ans Tor, nie alle auf einmal. Bau, was der letzte wollte, dann kommt bald der nächste.", "Vier Häuser und ein Huhn. Das Huhn hat das Sagen."),
         Rang::Hofdorf => ("Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.", "Ab jetzt heißen wir Dorf. Fast. Vorn steht noch Hof."),
-        Rang::Dorf => ("Ab hier lohnen sich Mauern aus Stein, große Vorhaben und Wachen. Ab hier kommen aber auch Räuberbanden.", "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf."),
-        Rang::Marktflecken => ("Ein Winter ohne Not heißt: Keine Familie bleibt zwei Abende hungrig, keine friert einen ganzen Tag. Danach melden sich die Nachbarn, und zu jedem Markt kommt ein Händler mehr.", "Marktflecken! Der Fleck auf meinem Hemd ist schon da."),
+        Rang::Dorf => ("Jetzt kommen Markt, Taverne, Wachturm und das erste große Vorhaben. Es kommen aber auch Räuberbanden.", "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf."),
+        Rang::Marktflecken => ("Ein Winter ohne Not heißt: Keine Familie bleibt zwei Abende hungrig, keine friert einen ganzen Tag. Jetzt darfst du Mauern bauen, die Nachbarn melden sich, und zu jedem Markt kommt ein Händler mehr.", "Marktflecken! Der Fleck auf meinem Hemd ist schon da."),
         Rang::Stadt => ("Jetzt darf die Stadtkirche beginnen. Die Mauer muss ringsum geschlossen sein, ein Tor gehört dazu.", "Stadtluft macht frei. Unsere macht erst mal Husten."),
         Rang::Reichsstadt => ("Das geht in zwei Schritten: Erst wird die Stadt frei, dann kommt die Kirche dazu. Mehr kann ein Ort hier nicht werden.", "Der Kaiser kennt uns! Er hat gefragt, wo das ist."),
     };
-    Eintrag { titel: r.name().into(), kurz: gross(texte::rangwort(r)) + ".", ab: None, reihen, text: text.into(), wendelin: wendelin.into() }
+    Eintrag { titel: r.name().into(), kurz: format!("Rang {} von {}.", r as usize + 1, Rang::ALLE.len()), ab: None, reihen, text: text.into(), wendelin: wendelin.into() }
 }
 fn gross(t: &str) -> String {
     let mut c = t.chars();
@@ -739,7 +824,7 @@ fn jahreszeiten(f: impl Fn(usize) -> String) -> Vec<Stueck> {
 }
 /// Reasons for a mood, each with its weight.
 fn gruende(v: &[(Grund, f32)]) -> Vec<Stueck> {
-    v.iter().flat_map(|&(g, n)| [Bild(("grund", crate::tafel::grund(g)), String::new(), texte::grund(g)), Balken(g.wiegt(n))]).collect()
+    v.iter().map(|&(g, n)| Stueck::Wiegt(("grund", crate::tafel::grund(g)), texte::grund(g), g.wiegt(n))).collect()
 }
 fn zeichenliste(v: &[(&'static str, &'static str, &'static str)]) -> Vec<Stueck> {
     v.iter().map(|&(o, n, was)| Stueck::Zelle(z(o, n), was)).collect()
@@ -748,7 +833,7 @@ fn lohn(v: &[Anliegen]) -> Vec<Stueck> {
     v.iter()
         .flat_map(|&a| {
             let (o, n) = crate::tafel::anliegen(a);
-            [Bild((o, n), String::new(), texte::bitte(a)), taler(a.lohn())]
+            [Bild((o, n), String::new(), texte::bitte(a)), Klebt, taler(a.lohn())]
         })
         .collect()
 }
@@ -791,9 +876,9 @@ fn thema(x: Thema) -> Eintrag {
             "Wohin mit dem Zeug?",
             vec![
                 reihe("Platz für", [Art::Lager, Art::Burg, Art::Keller, Art::Marktplatz].map(|a| zu(Seite::Bau(a), a.platz())).into()),
-                reihe("Verdirbt", vec![w(Ware::Fisch, ""), w(Ware::Brot, ""), Bild(z("lage", "wartet"), format!("1 von {VERDIRBT}"), "So viel jede Nacht"), wort("nie im"), b(Art::Keller)]),
+                reihe("Verdirbt", vec![w(Ware::Fisch, ""), w(Ware::Brot, ""), Bild(z("lage", "wartet"), format!("1 von {VERDIRBT} jede Nacht"), "So viel verdirbt"), Zeile, wort("nie im"), b(Art::Keller)]),
             ],
-            format!("Fisch und Brot halten die erste Nacht. Was dann noch liegt, verliert jede weitere Nacht ein {VERDIRBT}. Teil. In Haus und Keller ist es verschieden: Nur im Keller hält es ewig."),
+            format!("Fisch und Brot halten die erste Nacht. Was dann noch liegt, schrumpft jede weitere Nacht: Von {VERDIRBT} Ladungen verdirbt eine. Nur im Keller hält es ewig."),
             "Der Fisch von vorgestern hat mich gegrüßt. Ich hab zurückgegrüßt.",
         ),
         T::Tragen => (
@@ -835,15 +920,17 @@ fn thema(x: Thema) -> Eintrag {
         ),
         T::Not => (
             "Was Hunger und Kälte anrichten.",
-            vec![reihe(
-                "Nach Tagen",
-                vec![
-                    Bild(z("grund", "krank"), format!("{:.0}", FOLGEN[0]), "Jemand kann krank werden"),
-                    Bild(z("grund", "koffer"), format!("{:.0}", FOLGEN[1]), "Die Familie packt"),
-                    Bild(z("knopf", "weg"), komma(FOLGEN[2]), "Die Familie zieht fort"),
-                    Bild(z("grund", "trauer"), format!("{:.0}", FOLGEN[3]), "Kranke sterben"),
-                ],
-            )],
+            vec![reihe("Nach", {
+                let folge = |n: &str, i: usize, was: &'static str| [Bild(z(if i == 2 { "knopf" } else { "grund" }, n), String::new(), was), wort(format!("{} Tagen: {was}", komma(FOLGEN[i])))];
+                let mut v = vec![];
+                for (n, i, was) in [("krank", 0, "jemand kann krank werden"), ("koffer", 1, "die Familie packt"), ("weg", 2, "sie zieht fort"), ("trauer", 3, "Kranke sterben")] {
+                    if !v.is_empty() {
+                        v.push(Zeile);
+                    }
+                    v.extend(folge(n, i, was));
+                }
+                v
+            })],
             format!("Jeder Abend ohne Essen zählt einen Tag Hunger, ein sattes Abendessen nimmt {ERHOLT:.0} wieder weg. Kranke arbeiten nicht. Sind Hunger und Kälte unter einem Tag, werden alle gesund, und die Koffer werden wieder ausgepackt."),
             "Ich war mal zwei Tage krank. Das Dorf lief besser. Darüber reden wir nicht.",
         ),
@@ -865,9 +952,9 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Nötig", vec![b(Art::Wohnhaus), wort("ein leeres Haus"), Zeile, Bild(z("grund", "dach"), String::new(), "Alle haben ein Dach"), wort("niemand schläft in der Halle"), Zeile, t(T::Essen), wort("niemand hungert"), Zeile, t(T::Laune), wort("die Laune ist im Schnitt nicht schlecht")]),
                 reihe("Essen im Lager", vec![Bild(z("zeit", "sommer"), komma(speisekammer(false)), "Frühling und Sommer"), Bild(z("zeit", "winter"), komma(speisekammer(true)), "Herbst und Winter"), wort("Ladungen je Familie")]),
                 reihe("Uhrzeit", vec![Bild(z("zeit", "sonnenuhr"), format!("{} Uhr", ANKUNFT[0]), "Jeden Morgen"), Bild(z("rang", "hofdorf"), format!("auch {} Uhr", ANKUNFT[1]), "Bis zum Hofdorf")]),
-                reihe("Mehr am Markttag", vec![t(T::Markttag), t(T::Laune), b(Art::Gaestekammer), t(T::Nachbarn)]),
+                reihe("Noch mehr", vec![t(T::Markttag), t(T::Laune), b(Art::Gaestekammer), t(T::Nachbarn)]),
             ],
-            "Es müssen alle Punkte stimmen. Eine einzige hungrige Familie oder eine ohne Haus hält alle anderen ab. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum Familien wegziehen, steht unter „Not und Krankheit“.".into(),
+            "Alle Punkte müssen stimmen: Eine einzige hungrige Familie hält alle anderen ab. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
             "Neue Leute! Bitte welche, die meine Witze noch nicht kennen.",
         ),
         T::Arbeit => (
@@ -915,7 +1002,7 @@ fn thema(x: Thema) -> Eintrag {
                         ],
                     ),
                 ],
-                "Gearbeitet wird, solange es hell ist. Bäcker und Fischer fangen eine Stunde früher an. Im Winter ist der Arbeitstag also deutlich kürzer. Die Zeit läuft an der Sonnenuhr auch schneller oder gar nicht.".into(),
+                format!("Gearbeitet wird, solange es hell ist, im Winter also deutlich kürzer. Fischer stehen eine Stunde früher auf, Bäcker schon um {BACKZEIT:.0} Uhr. An der Sonnenuhr stellst du die Zeit schneller oder hältst sie an."),
                 "Der frühe Vogel fängt den Wurm. Ich mag keinen Wurm.",
             )
         }
@@ -982,14 +1069,13 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag")]),
                 reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort("und mit"), b(Art::Marktkreuz), wort("auch im Frühling")]),
             ],
-            format!("Händler bleiben bis zum Abend, gebracht wird aber nur bis gegen {} Uhr. Auf dem Jahrmarkt nehmen und bringen sie mehr, ehe sich der Preis bewegt.", stunde(SCHLUSS)),
+            format!("Händler bleiben bis zum Abend, gebracht wird aber nur bis gegen {} Uhr. Auf dem Jahrmarkt nehmen und bringen sie mehr, ehe sich der Preis bewegt.", stunde((SCHLUSS * 2.).round() / 2.)),
             "Markttag! Ich halte die Taler fest. Sie halten mich nicht.",
         ),
         T::Preise => (
             "Was den Preis bewegt.",
             vec![
-                reihe("Kaufen", vec![wort("Wert"), Plus, taler(1)]),
-                reihe("Verkaufen", vec![wort("Wert")]),
+                reihe("Am Anfang", vec![taler("Wert + 1"), wort("beim Kaufen"), taler("Wert"), wort("beim Verkaufen")]),
                 reihe("Bewegt sich", vec![wort(format!("um 1 Taler nach {} Ladungen", regeln::markt::JE_TALER[0])), Zeile, wort(format!("Jahrmarkt: nach {}", regeln::markt::JE_TALER[1]))]),
                 reihe("Länger stabil", vec![b(Art::Glockenturm), wort(format!("+{}", regeln::markt::MEHR)), Bild(z("grund", "wort"), format!("bis +{}", 3 * regeln::markt::MEHR), "Guter Kunde: Wer viel mit einem Händler handelt, bekommt festere Preise")]),
                 reihe("Billiger", vec![t(T::Strassen), wort("feste Hauptstraße: Waren von weit her −1")]),
@@ -1031,7 +1117,13 @@ fn thema(x: Thema) -> Eintrag {
                 Gast::Tuchhaendlerin => "Sie bringt, was warm und froh macht, und kauft Wolle und Salzfisch.".into(),
                 Gast::Kornhaendler => "Im Winter kommt er zu jedem Markt. Werden die Vorräte knapp, leiht er Kohl.".into(),
             };
-            ("Händler", reihen, text, texte::haendler(g, 0))
+            let (kurz, wendelin) = match g {
+                Gast::Kraemer => ("Der Erste am Tor.", "Er sagt, er sei ehrlich. Er sagt es sehr oft."),
+                Gast::Salzfuhrmann => ("Bringt, was schwer ist.", "Er redet nicht. Ich hab für ihn mitgeredet. Am Ende hatten wir Streit."),
+                Gast::Tuchhaendlerin => ("Bringt, was schön ist.", "Sie hat gefragt, ob mein Rock Absicht ist. Ich hab ja gesagt."),
+                Gast::Kornhaendler => ("Bringt, was satt macht.", "Er weint bei jedem Preis. Bei seinem auch, aber leiser."),
+            };
+            (kurz, reihen, text, wendelin)
         }
         T::Strassen => (
             "Wie viel schneller als auf dem Trampelpfad.",
@@ -1087,9 +1179,9 @@ fn thema(x: Thema) -> Eintrag {
             "Räuber zünden gern an.",
             vec![
                 reihe("Löschen", vec![Bild(z("knopf", "leute"), format!("bis zu {}", regeln::raub::LOESCHER), "Wer Hände frei hat, holt Wasser"), wort("mit Eimern")]),
-                reihe("Flicken", vec![w(Ware::Bretter, format!("bis {:.0}", 0.9 / regeln::raub::JE_BRETT)), Pfeil, Bild(z("lage", "bau"), String::new(), "Wird repariert")]),
+                reihe("Flicken", vec![w(Ware::Bretter, format!("bis {:.0}", regeln::raub::VERBRANNT / regeln::raub::JE_BRETT)), Pfeil, Bild(z("lage", "bau"), String::new(), "Wird repariert")]),
             ],
-            "Gelöscht wird von selbst, je näher ein Brunnen oder Bach, desto schneller. Regen hilft. Danach braucht das Haus Bretter, vorher arbeitet dort niemand. Eine Wache in der Nähe verhindert, dass überhaupt einer zündelt.".into(),
+            "Gelöscht wird von selbst, je näher ein Brunnen, desto schneller. Ohne Brunnen holen sie das Wasser aus dem Bach. Im Regen geht das Feuer von selbst aus. Danach braucht das Haus Bretter, vorher arbeitet dort niemand. Eine Wache in der Nähe verhindert, dass überhaupt einer zündelt.".into(),
             "Ich hab auch gelöscht. Mit Bier. Es gab Beschwerden.",
         ),
         T::Nachbarn => (
@@ -1105,7 +1197,7 @@ fn thema(x: Thema) -> Eintrag {
         T::Vorhaben => {
             let mut v = vec![];
             for a in Art::VORHABEN.into_iter().chain([Art::Stadtkirche]) {
-                v.extend([b(a), taler(a.taler())]);
+                v.extend([b(a), Klebt, taler(a.taler())]);
             }
             (
                 "Wofür Taler gut sind.",
@@ -1118,7 +1210,7 @@ fn thema(x: Thema) -> Eintrag {
             "Ein Abend, von dem alle reden.",
             vec![
                 reihe("Anlässe", vec![w(Ware::Wein, 1), wort("ein Fass aufmachen"), Zeile, t(T::Markttag), wort("Jahrmarkt"), Zeile, geh(Seite::Rang(Rang::Dorf)), wort("ein neuer Rang"), Zeile, Bild(z("knopf", "fest"), String::new(), "Kirchweih"), wort("Kirchweih, sobald ein Brunnenhaus begonnen ist")]),
-                reihe("Bringt", vec![Bild(z("grund", "fest"), String::new(), "Gute Laune"), Balken(Grund::Fest.wiegt(1.)), wort("drei Tage lang")]),
+                reihe("Bringt", vec![Stueck::Wiegt(z("grund", "fest"), "gute Laune", Grund::Fest.wiegt(1.)), wort("drei Tage lang")]),
             ],
             format!("Gefeiert wird am selben Abend, nach 20 Uhr am nächsten. Eine Kirchweih kostet {KIRCHWEIH} Taler und einen für jeden Kopf im Dorf. Sie geht nicht im Winter und höchstens alle {RUHE} Tage."),
             "Ich tanze nur, wenn keiner schaut. Deshalb schauen immer alle.",
@@ -1186,6 +1278,11 @@ const LAGE: Liste = &[
 const KNOEPFE: Liste = &[
     ("knopf", "bauen", "Bauen"),
     ("knopf", "abriss", "Abreißen"),
+    ("knopf", "mauer_weg", "Mauer abreißen"),
+    ("knopf", "strasse_weg", "Straße aufreißen"),
+    ("knopf", "zuerst", "Diese Baustelle zuerst"),
+    ("knopf", "anbau", "Hier kann etwas angebaut werden"),
+    ("knopf", "setzling", "Pflanzt Bäume nach"),
     ("knopf", "ausbau", "Ausbauen"),
     ("knopf", "buch", "Dieses Buch"),
     ("knopf", "karte", "Ländereien"),
@@ -1244,6 +1341,7 @@ const GRUENDE: Liste = &[
     ("grund", "fest", "Es wurde gefeiert"),
     ("grund", "trauer", "Trauert"),
     ("grund", "angst", "Angst vor Räubern"),
+    ("grund", "schoen", "Schönes in der Nähe"),
     ("grund", "stolz", "Stolz"),
     ("grund", "sicher", "Fühlt sich sicher"),
     ("grund", "zank", "Streit mit den Nachbarn"),
@@ -1271,9 +1369,6 @@ mod proben {
     use std::collections::HashSet;
     use std::path::Path;
 
-    fn alle() -> Vec<Seite> {
-        Kapitel::ALLE.into_iter().flat_map(|k| std::iter::once(Seite::Kapitel(k)).chain(k.inhalt().into_iter().flat_map(|g| g.1))).collect()
-    }
     /// Nothing where only the source is, as on the rented server: there nobody can look for pictures.
     fn bilder() -> Option<std::path::PathBuf> {
         let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../godot/tafel");
@@ -1287,7 +1382,7 @@ mod proben {
     }
     #[test]
     fn alles_steht_im_buch() {
-        let da: HashSet<_> = alle().into_iter().collect();
+        let da: HashSet<_> = Seite::alle().into_iter().collect();
         for a in Art::ALLE {
             assert!(da.contains(&Seite::Bau(a)), "{a:?} steht in keinem Kapitel");
         }
@@ -1301,8 +1396,8 @@ mod proben {
     #[test]
     fn jeder_verweis_hat_ein_ziel_und_jedes_zeichen_ein_bild() {
         let welt = Welt::neu(1);
-        let da: HashSet<_> = alle().into_iter().collect();
-        for s in alle() {
+        let da: HashSet<_> = Seite::alle().into_iter().collect();
+        for s in Seite::alle() {
             assert!(gibt_es(&s.zeichen()), "{s:?}: kein Bild {:?}", s.zeichen());
             let Some(e) = s.eintrag(&welt) else { continue };
             assert!(!e.titel.is_empty() && !e.text.is_empty() && !e.wendelin.is_empty() && !e.reihen.is_empty(), "{s:?} hat eine Lücke");
@@ -1335,6 +1430,14 @@ mod proben {
                 assert!(n == "zeiger" || erklaert.contains(&format!("{ordner}/{n}")), "{ordner}/{n} ist nicht erklärt");
             }
         }
+    }
+    /// What the sentences say in words instead of taking it from the rules.
+    #[test]
+    fn worte_im_text_gelten_noch() {
+        assert_eq!(regeln::TAG, 18. * 60., "Ein Tag dauert 18 Minuten");
+        assert_eq!(regeln::JAHRESZEIT, 4, "Vier Jahreszeiten zu je vier Tagen, Markt jeden vierten");
+        assert_eq!(Art::Wachturm.plan().haende, 4, "Vier Wachen");
+        assert_eq!((Art::Fischer.plan().haende, Art::Karrenschuppen.plan().haende), (2, 2), "Zwei Leute");
     }
     /// The chains follow the recipes from field, forest and rock to the table.
     #[test]

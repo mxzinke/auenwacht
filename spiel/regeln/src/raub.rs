@@ -25,6 +25,8 @@ pub const LOESCHER: usize = 5;
 const GABELN: usize = 6;
 /// Mended by one board.
 pub const JE_BRETT: f32 = 0.25;
+/// More than this never burns: the walls stand.
+pub const VERBRANNT: f32 = 0.9;
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
@@ -597,9 +599,9 @@ impl Welt {
             }
             let dt = 0.5;
             b.brand = (b.brand + dt * if nass > 0.3 { -1. / 90. } else { 1. / 65. }).min(1.);
-            b.schaden = (b.schaden + dt * b.brand / 95.).min(0.9);
+            b.schaden = (b.schaden + dt * b.brand / 95.).min(VERBRANNT);
             // What can burn has burnt; the walls stand.
-            if b.schaden >= 0.9 {
+            if b.schaden >= VERBRANNT {
                 b.brand = 0.;
             }
             let (id, ort, aus) = (b.id, b.ort, b.brand <= 0.);

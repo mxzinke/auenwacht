@@ -17,6 +17,7 @@ pub(super) fn hoehe(bild: Vector2, oben: f32) -> f32 {
 /// Name of a page, and from when on it can be had.
 fn hinweis(s: Seite, welt: &Welt) -> String {
     match s {
+        Seite::Bau(a) if !s.offen(welt) && welt.rang >= a.ab() => format!("{}\nKommt noch", s.name()),
         Seite::Bau(a) if !s.offen(welt) => format!("{}\nGibt es ab {}", s.name(), a.ab().name()),
         _ => s.name().into(),
     }
@@ -95,7 +96,7 @@ impl Werk {
         b
     }
     /// The way back, the picture, and what it is.
-    fn buchkopf(&self, bildchen: Option<Gd<Texture2D>>, titel: &str, kurz: &str, ab: Option<(regeln::wunsch::Rang, bool)>, zurueck: bool) -> Gd<HBoxContainer> {
+    fn buchkopf(&self, bildchen: Option<Gd<Texture2D>>, titel: &str, kurz: &str, ab: Option<(regeln::wunsch::Rang, bool, bool)>, zurueck: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(12);
         let mut k = self.knopf(bild("knopf", "zurueck"), 42., false, if zurueck { "Zurück" } else { "Weiter zurück geht es nicht" }, if zurueck { Wunsch::BuchZurueck } else { Wunsch::Sag("Das war die erste Seite.".into()) });
         if !zurueck {
@@ -112,15 +113,15 @@ impl Werk {
         s.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         s.add_child(&self.titel(titel, 28, false));
         if !kurz.is_empty() {
-            let breit = BREITE - 42. - 76. - 36. - if ab.is_some() { 150. * SCHRIFT.get() } else { 0. };
+            let breit = BREITE - 42. - 76. - 36. - if ab.is_some() { 64. + 124. * SCHRIFT.get() } else { 0. };
             s.add_child(&self.satz(kurz, 18, breit / SCHRIFT.get()));
         }
         z.add_child(&s);
-        if let Some((r, da)) = ab {
+        if let Some((r, _, da)) = ab {
             let mut a = self.zeile(6);
             a.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             a.add_child(&self.knopf(bild("rang", &schluessel(r.name())), 46., false, &format!("Gibt es ab {}", r.name()), Wunsch::Buch(Seite::Rang(r))));
-            let mut l = self.passend(self.text(&format!("ab {}", r.name()), 17, false), 96. * SCHRIFT.get());
+            let mut l = self.passend(self.text(&format!("ab {}", r.name()), 17, false), 124. * SCHRIFT.get());
             if !da {
                 l.add_theme_color_override("font_color", SCHLECHT);
             }
@@ -141,7 +142,7 @@ impl Werk {
                     f.add_child(&self.seitenknopf(welt, s, 42., false));
                     continue;
                 }
-                let breit = 96. * SCHRIFT.get().sqrt();
+                let breit = 104. * SCHRIFT.get().sqrt();
                 let mut t = self.stapel(1);
                 t.set_custom_minimum_size(Vector2::new(breit, 0.));
                 let mut b = self.seitenknopf(welt, s, 66., false);
@@ -170,7 +171,7 @@ impl Werk {
     fn eintrag(&self, welt: &Welt, s: Seite, e: &Eintrag, zurueck: bool) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
         let (o, n) = s.zeichen();
-        v.add_child(&self.buchkopf(bild(o, &n), &e.titel, &e.kurz, e.ab.map(|r| (r, s.offen(welt))), zurueck));
+        v.add_child(&self.buchkopf(bild(o, &n), &e.titel, &e.kurz, e.ab.map(|r| (r, s.offen(welt), welt.rang >= r)), zurueck));
         for r in &e.reihen {
             v.add_child(&self.stueckreihe(welt, s, r));
         }
@@ -207,10 +208,27 @@ impl Werk {
         v.set_h_size_flags(SizeFlags::EXPAND_FILL);
         for zeile in r.stuecke.split(|s| matches!(s, Stueck::Zeile)) {
             let mut f = self.fluss(9);
-            zeile.iter().for_each(|s| f.add_child(&self.stueck(welt, hier, s)));
+            // Pairs are held together by a row of their own.
+            let mut k = 0;
+            while k < zeile.len() {
+                let mut s = self.stueck(welt, hier, &zeile[k]);
+                k += 1;
+                while matches!(zeile.get(k), Some(Stueck::Klebt)) && k + 1 < zeile.len() {
+                    let mut z = self.zeile(6);
+                    z.add_child(&s);
+                    z.add_child(&self.stueck(welt, hier, &zeile[k + 1]));
+                    (s, k) = (z.upcast(), k + 2);
+                }
+                f.add_child(&s);
+            }
             v.add_child(&f);
         }
-        self.buchreihe(r.was, &v.upcast())
+        // Beside a long list the word stands at its head.
+        let z = self.buchreihe(r.was, &v.upcast());
+        if r.stuecke.iter().filter(|s| matches!(s, Stueck::Zelle(..) | Stueck::Wiegt(..))).count() > 3 {
+            z.get_child(0).unwrap().cast::<Control>().set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+        }
+        z
     }
     fn stueck(&self, welt: &Welt, hier: Seite, s: &Stueck) -> Gd<Control> {
         let mit_zahl = |b: Gd<Control>, n: &str| {
@@ -236,14 +254,19 @@ impl Werk {
             Stueck::Wort(t) => self.text(t, 18, false).upcast(),
             Stueck::Pfeil => self.text("→", 24, false).upcast(),
             Stueck::Plus => self.text("+", 22, false).upcast(),
-            Stueck::Balken(x) => {
+            Stueck::Wiegt((o, name), was, x) => {
+                let mut z = self.zeile(7);
+                let breit = 172. * SCHRIFT.get();
+                z.set_custom_minimum_size(Vector2::new(breit, 0.));
+                z.add_child(&self.bild(bild(o, name), 34., was));
+                let mut v = self.stapel(2);
+                v.add_child(&self.satz(was, 16, (breit - 42.) / SCHRIFT.get()));
                 // The strongest reason fills the bar.
-                let teil = (x.abs() / 0.6).min(1.);
-                let mut b = self.balken(teil, 44., 11., if *x > 0. { Color::from_rgb(0.6, 1.25, 0.5) } else { KNAPP });
-                b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-                b.upcast()
+                v.add_child(&self.balken((x.abs() / 0.6).min(1.), 90., 10., if *x > 0. { Color::from_rgb(0.6, 1.25, 0.5) } else { KNAPP }));
+                z.add_child(&v);
+                z.upcast()
             }
-            Stueck::Zeile => unreachable!("lines are split before"),
+            Stueck::Klebt | Stueck::Zeile => unreachable!("lines and pairs are made before"),
         }
     }
 }
