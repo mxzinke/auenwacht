@@ -1,11 +1,6 @@
 use godot::classes::{
-    ArrayMesh, Camera3D, DirectionalLight3D, Environment, MeshInstance3D, RenderingServer, ShaderMaterial, WorldEnvironment,
-    directional_light_3d::{ShadowMode, SkyMode},
-    environment as env,
-    geometry_instance_3d::ShadowCastingSetting,
-    light_3d::Param,
-    mesh,
-    rendering_server::GlobalShaderParameterType as Typ,
+    ArrayMesh, Camera3D, DirectionalLight3D, Environment, MeshInstance3D, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::ShadowMode, environment as env,
+    geometry_instance_3d::ShadowCastingSetting, light_3d::Param, mesh, rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
 use regeln::{Welt, wetter};
