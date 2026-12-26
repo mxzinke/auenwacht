@@ -142,7 +142,7 @@ fn marktkreuz(w: &mut Werk, bau: &mut Bau) {
         w.lokal(d * 0.62, d, |w| burg::wimpel(w, Y * 4.3, 0.95, c));
     }
     for s in [-1., 1.] {
-        w.lokal(V(s * 1.28, 0.2, 0.7), X, |w| platz::zuber(w, o));
+        w.lokal(V(s * 1.28, 0.2, 0.7), X, |w| platz::zuber(w, o, true));
     }
     dorf::lampe(w, bau, V(0.2, 2.5, 0.16));
 }

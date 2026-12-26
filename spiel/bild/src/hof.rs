@@ -496,6 +496,10 @@ impl Hoefe {
                 };
                 let plaetze = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
                 let (x, z) = plaetze.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
+                // In winter it lies on the grass instead, where the bank is just out of the water.
+                let ufer = [1., -1.].into_iter().flat_map(|s| (0..14).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 1.2 - i as f32 * 0.5)));
+                let ufer = ufer.filter(|_| um.zugefroren).filter(|p| grund(p.0, p.1) > 0.3).min_by(|a, b| grund(a.0, a.1).total_cmp(&grund(b.0, b.1)));
+                let (x, z) = ufer.unwrap_or((x, z));
                 let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
                 t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
                 dinge.push((bau, t, (0., 0.)));

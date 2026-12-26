@@ -51,6 +51,10 @@ pub enum Zier {
     Sitzstamm,
     Beutehaufen,
     Blumenzuber,
+    /// The same in the cold months: fir twigs.
+    Tannenzuber,
+    /// An armful of hay on the snow of the pasture.
+    Futterheu,
     Prellstein,
     Sandhaufen,
     Steinstapel,
@@ -84,7 +88,7 @@ pub enum Zier {
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 71] = [
+    pub const ALLE: [Self; 73] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -153,6 +157,8 @@ impl Zier {
         Sitzstamm,
         Beutehaufen,
         Blumenzuber,
+        Tannenzuber,
+        Futterheu,
         Prellstein,
         Sandhaufen,
         Steinstapel,
@@ -228,7 +234,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.3, 2.3],
-        Blumenzuber => [0.82, 0.82],
+        Blumenzuber | Tannenzuber => [0.82, 0.82],
+            Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
         Steinstapel => [1.3, 1.],
@@ -299,7 +306,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Erntegaben => festzeit::erntegaben(w),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
-            Blumenzuber => platz::zuber(w, o),
+            Blumenzuber => platz::zuber(w, o, true),
+            Tannenzuber => platz::zuber(w, o, false),
+            Futterheu => dorf::futterheu(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
                 let c = STEIN * w.los.zw(0.95, 1.2);

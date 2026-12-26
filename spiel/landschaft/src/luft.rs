@@ -5,7 +5,7 @@ use crate::{
     wald::{ort, satz},
 };
 use godot::{classes::{ImageTexture, MultiMesh}, prelude::*};
-use regeln::{Welt, Zufall};
+use regeln::{Welt, Zufall, natur::Natur};
 
 pub struct Luft {
     schauer: Gd<MultiMesh>,
@@ -92,19 +92,19 @@ impl Luft {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
         let tag = welt.stunde();
         let (auf, ab) = welt.sonne();
-        let sommer = (0.22..0.53).contains(&welt.jahresgang()) && niederschlag < 0.24;
+        let jetzt = |n: Natur| n.zeit_im_jahr(welt.zeit);
         let sonne = (auf..ab).contains(&tag);
         let sichtbar = |m: &mut Gd<MultiMesh>, an: bool| m.set_visible_instance_count(if an { -1 } else { 0 });
-        sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && welt.jahresgang() < 0.33);
-        sichtbar(&mut self.funken, sommer && !sonne);
-        sichtbar(&mut self.libellen, sommer && sonne);
+        sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && jetzt(Natur::Pollen));
+        sichtbar(&mut self.funken, jetzt(Natur::Gluehwurm) && niederschlag < 0.24 && !sonne);
+        sichtbar(&mut self.libellen, jetzt(Natur::Libelle) && niederschlag < 0.24 && sonne);
         let tau = seenebel(tag - auf) + 0.09 * (1. - (ab - tag - 0.45).abs()).max(0.) * (1. - niederschlag);
         sichtbar(&mut self.schwaden, tau > 0.);
         if tau > 0. {
             let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();
             m.set_shader_parameter("tau", &tau.to_variant());
         }
-        let herbst = (0.51..0.755).contains(&welt.jahresgang());
+        let herbst = jetzt(Natur::Laubfall);
         if !herbst {
             self.laub.set_visible_instance_count(0);
         }

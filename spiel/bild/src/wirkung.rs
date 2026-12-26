@@ -248,6 +248,7 @@ impl Wirkung {
     }
     pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
         use regeln::leute::{Fuhre, Haltung};
+        use regeln::natur::Natur;
         self.boden(welt, leute, kamera);
         self.boden = [wetter.nass, wetter.schnee];
         self.rest += dt;
@@ -259,8 +260,9 @@ impl Wirkung {
         let auge = kamera.get_global_position();
         let sichtbar = |p: Vector3| p.distance_squared_to(auge) < 39. * 39. && kamera.is_position_in_frustum(p);
         let trocken = wetter.nass < 0.17 && wetter.schnee < 0.12;
-        let winter = welt.jahreszeit() == 3;
-        let falter = welt.nacht() && !winter && wetter.regen < 0.14;
+        // On cold mornings and evenings one sees it from October on.
+        let winter = welt.jahreszeit() == 3 || welt.es_gibt(Natur::Frost) && !(9. ..18.).contains(&welt.stunde());
+        let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14;
         for m in &welt.leute {
             let Some(p) = leute.ort(m.id).filter(|p| sichtbar(*p)) else { continue };
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));

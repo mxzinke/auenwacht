@@ -15,6 +15,15 @@ pub const LUST: f32 = 0.15;
 /// Loads of cabbage a garden bears in a year, and of wool a pasture.
 pub const BEET: u16 = 10;
 pub const SCHUR: u16 = 5;
+/// The day of the year on which the shears come out: the last of spring, in May.
+pub const SCHURTAG: u32 = 3;
+/// How long the wool is by the calendar, 1 on the morning of the shearing.
+fn schurlang(tag: u32) -> f32 {
+    match (tag + 16 - SCHURTAG) % 16 {
+        0 => 1.,
+        n => (0.08 * n as f32).min(0.95),
+    }
+}
 /// The hours at which strangers arrive; small villages see them twice a day.
 pub const ANKUNFT: [u32; 2] = [8, 15];
 /// From this need on they fall ill, pack, leave; from the last on they die.
@@ -665,7 +674,7 @@ impl Welt {
         }
     }
     pub(crate) fn felder_wachsen(&mut self) {
-        let j = self.jahreszeit();
+        let (j, tag) = (self.jahreszeit(), self.tag());
         for b in &mut self.bauten {
             match b.art {
                 Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
@@ -673,7 +682,7 @@ impl Welt {
                 Acker if j == 3 => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
                 Wohnhaus if j < 2 && b.fortschritt >= 1. => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
-                Weide => b.wuchs = if j == 0 { 1. } else { (b.wuchs + 0.08).min(0.95) },
+                Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
                 _ => {}
             }
         }
@@ -700,9 +709,10 @@ impl Welt {
                 self.melde(Was::Ernte(Korn, n), ort);
             }
         }
-        if j == 0 && self.tag() % 4 == 0 {
+        // Not before the nights are mild: nobody sends a naked sheep out into the last snow.
+        if tag % 16 == SCHURTAG {
             let bulle = self.vieh.bulle.as_ref().map(|b| b.weide);
-            for b in self.bauten.iter_mut().filter(|b| b.art == Weide) {
+            for b in self.bauten.iter_mut().filter(|b| b.art == Weide && b.fertig()) {
                 b.reif = if bulle == Some(b.id) { crate::bulle::WOLLE } else { SCHUR };
             }
         }
@@ -724,6 +734,9 @@ impl Welt {
                 let feierabend = b.reif == 0;
                 return self.garbe(m, id, feierabend);
             }
+            if b.art == Weide && b.reif == 0 {
+                b.wuchs = 0.;
+            }
             self.ertrag(m, id, w, 1);
         } else if b.art == Acker && j < 2 {
             b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
@@ -732,7 +745,15 @@ impl Welt {
             b.wuchs = (b.wuchs + 0.05).min(0.3);
             b.umgraben();
         } else {
-            b.wuchs = (b.wuchs + 0.03).min(1.);
+            b.wuchs = (b.wuchs + 0.005).min(0.95);
+        }
+    }
+    /// How thick the coat of the `nr`th sheep is: 1 before the shears, 0 after them. They come up one by one.
+    pub fn wolle(&self, b: &Bau, nr: u32) -> f32 {
+        match b.reif {
+            // Bought in between, they bring their coat along.
+            0 => b.wuchs.max(if self.tag() % 16 == SCHURTAG { 0. } else { schurlang(self.tag()) }),
+            n => (nr < n as u32 || nr as u16 >= SCHUR) as u32 as f32,
         }
     }
     /// The bound sheaf stays on the stubble. Five are worth the walks to the gate, and the last ones anyway.
@@ -834,6 +855,9 @@ impl Welt {
                 let was = if k + 1 == schritte { Wirkung::Feld(b.id) } else { Wirkung::Nichts };
                 p.push_back(Tun::Tu(Haltung::Sicheln, 26. / schritte as f32, was));
             }
+            return true;
+        }
+        if b.art == Weide && b.an.and_then(|id| self.bau(id)).filter(|h| h.fertig()).is_some_and(|h| self.heu_bringen(m, h, p)) {
             return true;
         }
         let mass = b.art.plan().mass;

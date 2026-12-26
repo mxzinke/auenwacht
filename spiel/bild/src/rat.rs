@@ -40,7 +40,7 @@ pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
 }
 /// Not the same joke every day.
 fn heute(welt: &Welt, worte: &[&str]) -> String {
-    texte::fassung(welt.tag() as u64, worte).to_string()
+    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.zeit)).to_string()
 }
 /// Somebody waits at the gate, and he has seen it all before.
 fn bittsteller(b: &regeln::wunsch::Bitte) -> String {

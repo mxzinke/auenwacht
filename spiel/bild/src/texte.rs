@@ -1170,6 +1170,11 @@ pub fn erzaehlt(welt: &Welt, v: &Vorfall, zweiter: bool) -> String {
 pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
     use regeln::herren::Ziel;
     let g = a.grund as usize % 3;
+    // As it was on the day he sent for it.
+    let jetzt = |x: [&'static str; 3], g: usize| {
+        let x = regeln::natur::passende(&x, a.seit as f64 * regeln::TAG as f64);
+        x[g % x.len()]
+    };
     let tage = a.bis.saturating_sub(a.seit);
     let t = match a.ziel {
         Ziel::Waren(w, _) => match w {
@@ -1177,7 +1182,7 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
                 ["{h} hat eine neue Brücke gebaut. Quer zum Fluss wäre besser gewesen. {m} für den zweiten Versuch!", "Der Kapelle von {h} fehlt das Dach. Der Wind hat es, und er gibt es nicht her. {m}!", "{h} baut einen Turm. Höher als eurer, sagt er. Dafür braucht er {m}. Von euch."][g]
             }
             Ware::Brennholz => ["{h} heizt zu wenig, hat der Arzt gesagt. Dann hat er sich eine Decke genommen. {m}, bitte!", "Der Ofen im Schloss von {h} ist aus. {m}, ich trag schon den Vorhang!", "{h} hat seine Möbel verheizt. Zuletzt den Stuhl, auf dem er saß. {m}!"][g],
-            Ware::Werkzeug => ["{h} hat allen Schaufeln versprochen und keine Schaufeln. {m}!", "Bei {h} graben sie mit Löffeln. Seit dem Frühling. {m}, schnell!", "Der Schmied von {h} hat geheiratet und arbeitet nicht mehr. {m}!"][g],
+            Ware::Werkzeug => jetzt(["{h} hat allen Schaufeln versprochen und keine Schaufeln. {m}!", "Bei {h} graben sie mit Löffeln. Seit dem Frühling. {m}, schnell!", "Der Schmied von {h} hat geheiratet und arbeitet nicht mehr. {m}!"], g),
             Ware::Bier => ["{h} feiert Taufe. Das Kind trinkt Milch, die Gäste nicht. {m}!", "Drei Vettern von {h} kommen zu Besuch. Sie bleiben, bis das Fass leer ist. {m}, dann geht es schneller.", "Der Keller von {h} stand unter Wasser. Jetzt steht das Wasser unter Bier. {m}!"][g],
             _ => ["Bei {h} haben sie sich bei der Ernte verzählt. Beim Zehnten leider nicht. {m}, bitte!", "{h} hat hundert Gäste geladen und für zwanzig gekocht. {m}!", "Die Mäuse von {h} sind dick und die Leute dünn. {m}, damit es sich wieder dreht."][g],
         },
@@ -1241,7 +1246,11 @@ pub fn schmuckname(wer: u8) -> &'static str {
 }
 /// What goes through somebody's head right now.
 pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
-    let aus = |x: &[&'static str]| x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string();
+    // What cannot be at this time of the year does not come to anybody's mind.
+    let aus = |x: &[&'static str]| {
+        let x = regeln::natur::passende(x, welt.zeit);
+        x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string()
+    };
     if m.tot.is_some() {
         return "...".into();
     }

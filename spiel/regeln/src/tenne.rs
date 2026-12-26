@@ -3,6 +3,7 @@
 use crate::festbau::Festlast;
 use crate::hof::{Stueck, Zeug};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
+use crate::natur::Natur;
 use crate::{Art::*, Bau, Ort, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -68,7 +69,13 @@ impl Festlast {
         matches!(self, Festlast::Garbe | Festlast::Stroh | Festlast::Korn | Festlast::Teppich | Festlast::Waesche)
     }
 }
+/// Where the hay for the flock lies in winter, on the pasture.
+pub const HEUPLATZ: Ort = [-1.4, 2.2];
 impl Welt {
+    /// The flock has hay before it: what came today, or what is left of yesterday.
+    pub fn heu_liegt(&self, weide: &Bau) -> bool {
+        !Natur::Weidegras.zeit_im_jahr(self.zeit) && weide.an.and_then(|id| self.bau(id)).and_then(|h| h.tenne.as_ref()).is_some_and(|t| t.heu > 0 && t.heu >= self.tag())
+    }
     pub fn tenne(&self, b: &Bau) -> Option<Stueck> {
         b.tenne.as_ref()?.ort?;
         if b.hof_steht != crate::bauen::ALLES {
@@ -161,15 +168,20 @@ impl Welt {
                 }
             }
         }
-        if self.jahreszeit() == 3 && t.heu != heute && self.hofwerkt(id, &[Griff::Heu]).is_none() {
-            let weide = self.bauten.iter().find(|w| w.art == Weide && w.an == Some(id) && w.fertig());
-            if let (Some(w), Some((o, z))) = (weide, self.am_heu(m, &hof)) {
-                let hin = w.welt([0.6, -0.6]);
-                p.extend([Tun::Geh(o), Tun::Schau(z), Tun::Tu(Haltung::Heben, 1.4, Wirkung::Festlast(Festlast::Stroh)), Tun::Geh(hin), Tun::Schau(w.welt([0., 0.])), tu(Haltung::Ablegen, 1.4, Griff::Heu), Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts)]);
-                return true;
-            }
+        self.heu_bringen(m, &b, p)
+    }
+    /// An armful for the flock, once a day while snow lies on the grass.
+    pub(crate) fn heu_bringen(&self, m: &Mensch, hof: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        let id = hof.id;
+        if Natur::Weidegras.zeit_im_jahr(self.zeit) || hof.tenne.as_ref().is_some_and(|t| t.heu == self.tag() + 1) || self.hofwerkt(id, &[Griff::Heu]).is_some() {
+            return false;
         }
-        false
+        let Some(w) = self.bauten.iter().find(|w| w.art == Weide && w.an == Some(id) && w.fertig()) else { return false };
+        // Where no stack found room in the yard it comes from the loft.
+        let (o, z) = self.am_heu(m, &self.hof(hof)).unwrap_or((hof.tuer(), hof.ort));
+        p.extend([Tun::Geh(o), Tun::Schau(z), Tun::Tu(Haltung::Heben, 1.4, Wirkung::Festlast(Festlast::Stroh)), Tun::Geh(w.welt([HEUPLATZ[0] + 0.7, HEUPLATZ[1] + 0.7])), Tun::Schau(w.welt(HEUPLATZ))]);
+        p.extend([Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Hofwerk(id, Griff::Heu)), Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts)]);
+        true
     }
     /// Beside one of the haystacks, and the middle of it.
     fn am_heu(&self, m: &Mensch, hof: &[Stueck]) -> Option<(Ort, Ort)> {

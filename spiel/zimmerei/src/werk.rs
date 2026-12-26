@@ -246,6 +246,16 @@ impl Werk {
             n.uv[vorher..].iter_mut().for_each(|u| u[0] += WISCH);
         }
     }
+    /// Trodden earth. The mark in its v tells haus.gdshader to let the feet show through the snow.
+    pub fn zertreten(&mut self, was: impl FnOnce(&mut Werk)) {
+        // Iron and earth share a mesh, see `gebogen`.
+        let erde = |n: &Netz| matches!(n.stoff, Erde | Eisen);
+        let vorher = self.netze.iter().find(|n| erde(n)).map_or(0, |n| n.uv.len());
+        was(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
+        }
+    }
     pub fn tafel(&mut self, f: f32, s: Stoff, c: V, m: V, x: V, y: V) {
         self.flaeche(f, s, c, &[m - x - y, m + x - y, m + x + y, m - x + y]);
     }

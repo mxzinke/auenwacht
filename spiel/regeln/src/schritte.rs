@@ -76,7 +76,7 @@ impl Welt {
             Sache::Fremder(crate::vorfall::Fremd::Soldat) if *f > 0 && !abgewiesen => false,
             _ => !self.chronik.iter().any(|a| a.nr == nr && a.fassung == *f && a.tag + WORTE > tag),
         };
-        (0..was.fassungen()).filter(frei).collect()
+        (0..was.fassungen()).filter(|&f| self.passt_zu(was.natur(f), &[])).filter(frei).collect()
     }
     /// How often these words have been heard, or how often this one has had the same thing happen. A small village
     /// has too much to do to count, and what comes round every week is no news.
@@ -88,15 +88,25 @@ impl Welt {
         let mal = |f: &dyn Fn(&Akte) -> bool| self.chronik.iter().filter(|a| a.nr == nr && f(a)).count();
         mal(&|a| a.fassung == v.fassung).max(mal(&|a| a.mensch == v.mensch)).min(MAL as usize - 1) as u8
     }
+    fn klein_passt(&self, k: u8) -> bool {
+        let x = &KLEIN[k as usize];
+        zwischen(self.stunde(), x.zeit) && x.jahr[self.jahreszeit() as usize] && self.passt_zu(x.natur, x.dinge) && (!x.regen || self.nass > 0.5)
+    }
     /// Whether the hour, the season and what happened before allow this one.
     pub(crate) fn klein_moeglich(&self, k: u8) -> bool {
         let x = &KLEIN[k as usize];
-        zwischen(self.stunde(), x.zeit)
-            && x.jahr[self.jahreszeit() as usize]
-            && (!x.regen || self.nass > 0.5)
+        self.klein_passt(k)
             && (!x.stadt || self.rang >= Rang::Stadt)
             && x.nach.is_none_or(|n| self.akte(n.0).is_some_and(|a| n.1.contains(&a.wahl) && a.tag < self.tag()))
             && x.frage.is_none_or(|f| self.frage_moeglich(f))
+    }
+    /// Every small story and every wording of the great ones that this hour, this season and the weather allow.
+    pub fn jetzt_erzaehlbar(&self) -> Vec<(Sache, u8)> {
+        use crate::vorfall::Fremd::*;
+        let gross = [Sache::Verlaufen, Sache::Fund, Sache::Wette, Sache::Nachbar, Sache::Hochzeit, Sache::Nickerchen, Sache::Schlafwandler, Sache::Nachtsuche, Sache::Einkauf, Sache::Lagerfeuer, Sache::Morgenplan, Sache::Nachtwache, Sache::Zecher, Sache::Raschelt, Sache::Fruehauf, Sache::Hahn];
+        let gross = gross.into_iter().chain([Spielmann, Bader, Soldat, Pilger, Gauner].map(Sache::Fremder));
+        let klein = (0..KLEIN.len() as u8).filter(|&k| self.klein_passt(k)).map(|k| (Sache::Klein(k), 0));
+        gross.flat_map(|s| (0..s.fassungen()).map(move |f| (s, f))).filter(|(s, f)| self.passt_zu(s.natur(*f), &[])).chain(klein).collect()
     }
     /// For looking at one: what this story follows from has happened yesterday.
     pub fn vorgeschichte(&mut self, k: u8) {

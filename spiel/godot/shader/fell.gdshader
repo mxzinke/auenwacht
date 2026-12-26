@@ -10,6 +10,8 @@ global uniform vec3 sonnenlicht;
 instance uniform vec3 fell = vec3(1.);
 instance uniform vec3 zeichnung = vec3(1.);
 instance uniform float wer = 0.;
+// How far the coat stands off, in metres: a sheep before and after the shears.
+instance uniform float wolle = 0.;
 varying float lid;
 
 #include "res://natur/luftlicht.gdshaderinc"
@@ -18,6 +20,7 @@ void vertex() {
     float t=TIME+wer*5.17;
     float f=mod(t,3.7+2.3*fract(wer*.618));
     lid=1.-smoothstep(.02,.11,abs(f-.13));
+    if (wolle!=0. && COLOR.a>=.5) VERTEX+=NORMAL*wolle*textureLod(tuch,UV,3.).a;
 }
 
 void fragment() {

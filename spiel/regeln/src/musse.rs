@@ -57,6 +57,8 @@ impl Welt {
         }
         let tag = (7. ..17.).contains(&h);
         let abends = h >= 17.;
+        // What still hangs out when the frost comes is taken in.
+        let haengt = self.haushalt(m.haushalt).and_then(|h| h.haus).and_then(|id| self.bau(id)).is_some_and(|b| b.waesche);
         // What begins at the own door is for whoever is there anyway.
         let daheim = m.drin.is_some() || abstand(self.zuhause(m), m.ort) < 14.;
         // As long as the hamlet builds for its first bread, nobody begins in working hours what takes long.
@@ -90,7 +92,7 @@ impl Welt {
             (Zuschauen, if nass || !tag { 0. } else { 1.6 }),
             (Kleinholz, if tag && daheim && m.wer == Wer::Mann && !m.alt() { if winter { 3. } else { 1.4 } } else { 0. }),
             (Huehner, if tag && daheim { 5. } else { 0. }),
-            (Waesche, if m.wer == Wer::Frau && !winter && daheim { 6. } else { 0. }),
+            (Waesche, if m.wer == Wer::Frau && (!winter || haengt) && daheim { 6. } else { 0. }),
             (Fegen, if tag && !nass && !(winter && m.alt()) && daheim { 2.4 } else { 0. }),
             (
                 Wasser,

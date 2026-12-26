@@ -234,3 +234,38 @@ fn vor_dem_markttag_brennt_beim_schmied_licht() {
     assert!(vor[20] + vor[21] > 15. && vor[19..].iter().sum::<f32>() < 115., "{vor:?}");
     assert_eq!(sonst[19..].iter().sum::<f32>(), 0., "{sonst:?}");
 }
+/// Nobody grazes on snow: the shepherd brings an armful from the farm every winter morning, and none in summer.
+#[test]
+fn im_schnee_bekommen_die_schafe_heu() {
+    for (tag, liegt) in [(13, true), (14, true), (5, false)] {
+        let (mut w, id, felder) = hof(tag, 7.2, 0);
+        w.bau_mut(felder[0]).unwrap().art = Art::Weide;
+        let mut da = false;
+        for _ in 0..(0.35 * TAG / SCHRITT) as u32 {
+            w.schritt();
+            da |= w.heu_liegt(w.bau(felder[0]).unwrap());
+        }
+        assert_eq!(da, liegt, "Tag {tag}, Hof {id}");
+    }
+}
+/// Shearing is in May: until then the coats are thick, one sheep after the other loses its own, and by autumn it has grown again.
+#[test]
+fn geschoren_wird_im_mai() {
+    let (mut w, _, felder) = hof(0, 5.5, 0);
+    let id = felder[0];
+    w.bau_mut(id).unwrap().art = Art::Weide;
+    let mut wolle = [0.; 16];
+    let (mut dick, mut zuletzt) = ([0f32; 16], 0);
+    while w.tag() < 16 {
+        w.schritt();
+        let (t, b) = (w.tag().min(15) as usize, w.bau(id).unwrap());
+        dick[t] = (0..6).map(|i| w.wolle(b, i)).sum::<f32>() / 6.;
+        assert!(t == 3 || t == 4 || b.reif == 0, "Tag {t}: {} Schafe warten auf die Schere", b.reif);
+        let da = w.buch.rein[Ware::Wolle as usize];
+        wolle[t] += (da - zuletzt) as f32;
+        zuletzt = da;
+    }
+    assert_eq!(wolle[3] + wolle[4], regeln::not::SCHUR as f32, "{wolle:?}");
+    assert_eq!(wolle.iter().sum::<f32>(), regeln::not::SCHUR as f32, "{wolle:?}");
+    assert!(dick[2] > 0.9 && dick[5] < 0.3 && dick[13] > 0.75, "{dick:?}");
+}

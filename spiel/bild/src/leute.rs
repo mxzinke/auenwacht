@@ -1257,7 +1257,7 @@ impl Leute {
                     _ => "",
                 },
             };
-            let winter = welt.jahreszeit() == 3;
+            let winter = welt.es_gibt(regeln::natur::Natur::Winterkleid);
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
             let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
             let hemd = kleid == "hemd";

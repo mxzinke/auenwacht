@@ -205,6 +205,22 @@ pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
     }
 }
 
+/// Thrown down for the flock: flat, ragged, trodden at the edge. It is fresh every day, so no snow stays on it.
+pub fn futterheu(w: &mut Werk, p: V) {
+    w.gewischt(|w| {
+        w.kranz(0.49, Brett, reet::REET * 1.1, p, &[(0.62, -0.02), (0.5, 0.09), (0.3, 0.2), (0., 0.25)], if w.nah { 11 } else { 6 });
+        for j in 0..if w.nah { 90 } else { 0 } {
+            let weit = ((j as f32 + 0.5) / 90.).sqrt();
+            let r = kreis(j as f32 * 2.4) * (0.7 * weit);
+            let hoch = 0.02 + 0.24 * (1. - weit);
+            let d = kreis(j as f32 * 5.1) * w.los.zw(0.09, 0.2);
+            let ton = STROH * w.los.zw(0.9, 1.4);
+            let auf = w.los.zw(-0.02, 0.07);
+            w.balken(0.49, Brett, ton, p + r + Y * hoch - d, p + r + Y * (hoch + auf) + d, 0.014, 0.014);
+        }
+    });
+}
+
 /// How far the cloth of an awning hangs down at the share `u` of its depth and `x` of its half width.
 fn bauch(u: f32, x: f32) -> f32 {
     0.23 * (PI * u.powf(0.85)).sin() * (1. - x.abs().powf(1.6)) + 0.05 * u * (1. - x * x)

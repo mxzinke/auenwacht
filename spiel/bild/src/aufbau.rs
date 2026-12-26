@@ -9,6 +9,7 @@ use crate::festplatz;
 use regeln::fest::Festding;
 use regeln::festzeit::{Festzeit, festzeit};
 use regeln::markt::Gast;
+use regeln::natur::Natur;
 use regeln::strasse::{Bruecke, Decke, laenge, punkt};
 use regeln::{AmWeg, Art, Ort, Ware, Welt, Zierde, abstand};
 use std::collections::HashMap;
@@ -234,7 +235,8 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let was = match z.was {
             Zierde::Laterne => Zier::Laterne,
             Zierde::Bank => Zier::Bank,
-            Zierde::Blumen => Zier::Blumenzuber,
+            Zierde::Blumen if Natur::Blumen.zeit_im_jahr(welt.zeit) => Zier::Blumenzuber,
+            Zierde::Blumen => Zier::Tannenzuber,
             Zierde::Prellstein => Zier::Prellstein,
             Zierde::Zaun => Zier::Flechtzaun,
         };
@@ -255,6 +257,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
                 her(3 << 40 | (b.id as u64) << 4 | (8 + k), Was::Zier(z), k, o, q, 7., bis);
             }
         }
+    }
+    // What the farm has carried out to the flock today.
+    for b in welt.bauten.iter().filter(|b| b.art == Art::Weide && b.fertig() && welt.heu_liegt(b)) {
+        her(17 << 40 | b.id as u64, Was::Zier(Zier::Futterheu), b.id as u64, b.welt(regeln::tenne::HEUPLATZ), b.dreh, 0.5, 1.);
     }
     for h in welt.haendler.iter().filter(|h| h.da) {
         let dreh = (h.blick[0] - h.platz[0]).atan2(h.blick[1] - h.platz[1]);
@@ -523,6 +529,8 @@ impl Aufbauten {
             _ => (vec![], 0.),
         };
         for (name, [x, y, z], dreh, kipp, mass) in dinge {
+            // Apples keep in the straw until the new year. After that there are turnips.
+            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.zeit) { "ruebenbund" } else { name };
             let Some(mesh) = geraet(name) else { continue };
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&mesh);

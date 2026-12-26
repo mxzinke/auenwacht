@@ -1207,7 +1207,7 @@ fn glocken(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
         w.brett(0.9, GOLD, Z * 0.05, V(0., -0.3, 0.45), 0.045);
     });
     for s in [-1., 1.] {
-        w.lokal(V(s * 2.35, 0.03, TV + 1.35), X, |w| platz::zuber(w, X * 0.));
+        w.lokal(V(s * 2.35, 0.03, TV + 1.35), X, |w| platz::zuber(w, X * 0., true));
     }
     let _ = oben;
 }

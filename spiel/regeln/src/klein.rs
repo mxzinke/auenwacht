@@ -3,6 +3,7 @@
 //! The words stand in the same order in bild/src/geschichten.rs. Saves remember the numbers, so new ones go to the end.
 use crate::bauen::Art::{self, Acker, Backstube, Fischer, Holzfaeller, Saege, Steinbruch};
 use crate::leute::Haltung::{self, *};
+use crate::natur::Natur;
 use crate::requisit::{Akt::{self, *}, Auftritt, Her::{self, *}, Platz::{self, Auf as Am, Baum, Kopf as Obenauf, Kopf2 as Obenauf2, Rand, Scheuche, Vorn, Wasser}, Regung::{self, *}, Ziel, Zutat};
 use crate::{Ware, Ware::*};
 
@@ -119,6 +120,8 @@ pub struct Klein {
     pub dinge: &'static [Auftritt],
     /// Spring, summer, autumn, winter.
     pub jahr: [bool; 4],
+    /// What has to be about besides the things in it, see natur.rs.
+    pub natur: &'static [Natur],
     pub regen: bool,
     /// Only a town has such troubles.
     pub stadt: bool,
@@ -161,7 +164,7 @@ const TAGS: (f32, f32) = (7.5, 17.);
 const ABENDS: (f32, f32) = (18.4, 22.6);
 const NACHTS: (f32, f32) = (21.6, 4.4);
 const MORGENS: (f32, f32) = (4.2, 8.5);
-const K: Klein = Klein { zeit: TAGS, wer: Wer::Alle, mit: Mit::Keiner, wo: Wo::Tuer, tun: [Reden, Zeigen], dazu: None, dinge: &[], jahr: IMMER, regen: false, stadt: false, nach: None, frage: None, antworten: &[] };
+const K: Klein = Klein { zeit: TAGS, wer: Wer::Alle, mit: Mit::Keiner, wo: Wo::Tuer, tun: [Reden, Zeigen], dazu: None, dinge: &[], jahr: IMMER, natur: &[], regen: false, stadt: false, nach: None, frage: None, antworten: &[] };
 const fn d(was: Zutat, her: Her, platz: Platz, regung: Regung) -> Auftritt {
     Auftritt { was, her, platz, regung, spaeter: false }
 }
@@ -199,7 +202,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Haemmern, 2.), D(2, Waechst), Tu(Haemmern, 5.), D(3, Kommt), Tu(Haemmern, 5.), Aus, Tu(Zeigen, 3.26)], &[Tu(Haemmern, 12.), Tu(Zeigen, 3.26)], &[Folge { er: -0.1, sie: -0.1, dorf: 0.05, ..N }]),
     ], ..K },
     // 4 The ladder.
-    Klein { mit: Nachbar, wo: Drueben, tun: [Klopfen, Reden], dinge: &[dann(Zutat::Leiter, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+    Klein { natur: &[Natur::NichtWinter], mit: Nachbar, wo: Drueben, tun: [Klopfen, Reden], dinge: &[dann(Zutat::Leiter, Her::Hand, Platz::Hand, Ruht)], antworten: &[
         a(&[Tu(Winken, 2.45), Tu(Stehen, 9.), Tu(Verbeugen, 2.4)], &[Hol(Tuer, 0), Geh(Ihm), Tu(Reden, 1.2), D(0, Gib), Aus, Tu(Winken, 2.45)], &[IHN]),
         kostet(1, a(&[Hol(Burg, 0), Geh(Burg), Aus, Tu(Stehen, 3.)], &[Tu(Jubeln, 2.4)], &[BEIDE])),
     ], ..K },
@@ -214,7 +217,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Schau(Zu(0)), Tu(Winken, 2.45), D(0, Ab(Ziel::Wald)), Tu(Stehen, 3.), Aus, Tu(Winken, 2.45)], &[], &[SAUER]),
     ], ..K },
     // 7 And comes by for a visit.
-    Klein { wer: Wieder, wo: Tuer, tun: [Zeigen, Staunen], dinge: &[d(Zutat::Schwein, Her::Wald, Vorn(1.9, 0.9), Ruht), d(Zutat::Schwein, Her::Wald, Vorn(1.9, -0.9), Ruht), dann(Zutat::Trog, Her::Hand, Platz::Hand, Ruht)], nach: Some(Nach(AB + 6, &[1])), antworten: &[
+    Klein { natur: &[Natur::NichtFruehling], wer: Wieder, wo: Tuer, tun: [Zeigen, Staunen], dinge: &[d(Zutat::Schwein, Her::Wald, Vorn(1.9, 0.9), Ruht), d(Zutat::Schwein, Her::Wald, Vorn(1.9, -0.9), Ruht), dann(Zutat::Trog, Her::Hand, Platz::Hand, Ruht)], nach: Some(Nach(AB + 6, &[1])), antworten: &[
         a(&[Hol(Tuer, 2), Geh(Tuer), Tu(Ablegen, 1.2), D(2, Leg), D(0, Zum(Ziel::Ding(2))), D(1, Zum(Ziel::Ding(2))), Tu(Rufen, 1.6), D(0, Tut(Frisst)), D(1, Tut(Frisst)), Tu(Stehen, 9.), Aus, Tu(Jubeln, 2.4)], &[Geh(Ihm), Tu(Staunen, 2.5), Tu(Stehen, 9.), Tu(Lachen, 1.84)], &[FROH]),
         a(&[Schau(Zu(0)), Tu(Winken, 2.45), D(0, Ab(Ziel::Wald)), D(1, Ab(Ziel::Wald)), Tu(Verbeugen, 2.4), Aus], &[], &[GUT]),
     ], ..K },
@@ -224,7 +227,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Rufen, 1.6), Alle(Staunen, 2.5), Tu(Verbeugen, 2.4), Aus], &[], &[Folge { er: -0.1, dorf: -0.03, ..N }]),
     ], ..K },
     // 9 The beard.
-    Klein { wer: Baertig, mit: Haus, wo: Brunnen, tun: [Reden, Zeigen], antworten: &[
+    Klein { natur: &[Natur::NichtWinter], wer: Baertig, mit: Haus, wo: Brunnen, tun: [Reden, Zeigen], antworten: &[
         a(&[Schau(Brunnen), Tu(Schoepfen, 8.), Tu(Strecken, 3.7), Aus, Tu(Winken, 2.45)], &[Tu(Staunen, 2.5), Tu(Lachen, 1.84)], &[BEIDE]),
         a(&[Tu(Essen, 7.), Aus, Tu(Lachen, 1.84)], &[Tu(Staunen, 2.5)], &[IHN]),
     ], ..K },
@@ -234,7 +237,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Verbeugen, 2.4), D(1, Kommt), Tu(Staunen, 2.5), Tu(Zeigen, 3.26), Aus, Tu(Lachen, 1.84)], &[], &[N]),
     ], ..K },
     // 11 A wish down the well.
-    Klein { wer: Kind, wo: Brunnen, tun: [Suchen, Weinen], dinge: &[dann(Zutat::Muenze, Her::Hand, Platz::Hand, Ruht), dann(Zutat::Frosch, Tiefe, Rand(0.6), Ruht)], antworten: &[
+    Klein { natur: &[Natur::Frosch], wer: Kind, wo: Brunnen, tun: [Suchen, Weinen], dinge: &[dann(Zutat::Muenze, Her::Hand, Platz::Hand, Ruht), dann(Zutat::Frosch, Tiefe, Rand(0.6), Ruht)], antworten: &[
         kostet(1, a(&[Tu(Jubeln, 2.4), D(0, Nimm), Schau(Brunnen), Tu(Stehen, 1.), Tu(Abschlagen, 0.5), D(0, Wirf(Ziel::Brunnen)), Tu(Suchen, 3.), Aus, Tu(Weinen, 5.)], &[], &[GUT])),
         a(&[Tu(Winken, 2.45), Tu(Jubeln, 2.4), Tu(Stehen, 12.)], &[Geh(Brunnen), Tu(Schoepfen, 8.), D(1, Kommt), Tu(Staunen, 2.5), Tu(Fang, 2.), D(1, Nimm), Geh(Ihm), Tu(Stehen, 0.8), D(1, Gib), Aus, Tu(Lachen, 1.84)], &[t(1)]),
     ], ..K },
@@ -244,7 +247,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Hol(Tuer, 0), Geh(Tuer), Tu(Ablegen, 1.2), D(0, Leg), Tu(Haemmern, 6.), D(0, Wird(Zutat::Holzmann)), Tu(Haemmern, 4.), Aus, Tu(Zeigen, 3.26)], &[Tu(Verbeugen, 2.4), Tu(Lachen, 1.84)], &[SIE]),
     ], ..K },
     // 13 One egg since Easter.
-    Klein { mit: Nachbar, wo: Drueben, tun: [Klopfen, Zeigen], dinge: &[dann(Zutat::Huhn, Her::Hand, Platz::Hand, Ruht), dann(Zutat::Ei, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+    Klein { natur: &[Natur::NichtFruehling], mit: Nachbar, wo: Drueben, tun: [Klopfen, Zeigen], dinge: &[dann(Zutat::Huhn, Her::Hand, Platz::Hand, Ruht), dann(Zutat::Ei, Her::Hand, Platz::Hand, Ruht)], antworten: &[
         a(&[Tu(Winken, 2.45), Tu(Stehen, 9.), Tu(Staunen, 2.5)], &[Hol(Tuer, 0), Geh(Ihm), Tu(Reden, 1.2), D(0, Gib), Aus, Tu(Verbeugen, 2.4)], &[IHN]),
         a(&[Tu(Zeigen, 3.26), Tu(Stehen, 9.), Tu(Staunen, 2.5)], &[Hol(Tuer, 1), Geh(Ihm), Tu(Reden, 1.2), D(1, Gib), Aus, Tu(Jubeln, 2.4)], &[SIE]),
     ], ..K },
@@ -254,7 +257,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Singen, 8.), Aus, Tu(Lachen, 1.84)], &[Tu(OhrenZu, 8.)], &[N]),
     ], ..K },
     // 15 Granny and the full moon.
-    Klein { zeit: ABENDS, wer: Kind, mit: Haus, wo: Tuer, tun: [Zeigen, Staunen], antworten: &[
+    Klein { natur: &[Natur::Sterne], zeit: ABENDS, wer: Kind, mit: Haus, wo: Tuer, tun: [Zeigen, Staunen], antworten: &[
         a(&[Tu(Winken, 2.45), Tu(Stehen, 4.), Aus, Tu(Jubeln, 2.4)], &[Tu(Zeigen, 3.26), Tu(Stehen, 4.)], &[GUT]),
         a(&[Tu(Lachen, 1.84), Tu(Zeigen, 3.26), Aus], &[Tu(Staunen, 5.), Tu(Tanzen, 5.)], &[FROH]),
     ], ..K },
@@ -269,7 +272,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Jaeten, 4.), D(0, Nimm), Bring(Lager, 0), Aus], &[], &[x(Kohl, 2)]),
     ], ..K },
     // 18 A race of snails.
-    Klein { jahr: WARM, mit: Nachbar, wo: Brunnen, tun: [Suchen, Rufen], dinge: &[d(Zutat::Rennbrett, Her::Hand, Vorn(0.8, 2.4), Ruht)], antworten: &[
+    Klein { natur: &[Natur::Schnecke], jahr: WARM, mit: Nachbar, wo: Brunnen, tun: [Suchen, Rufen], dinge: &[d(Zutat::Rennbrett, Her::Hand, Vorn(0.8, 2.4), Ruht)], antworten: &[
         kostet(1, a(&[Tu(Rufen, 1.6), D(0, Tut(Rennt)), Schau(Zu(0)), Tu(Staunen, 2.5), Tu(Rufen, 1.6), Tu(Staunen, 2.5), Tu(Rufen, 1.6), Aus, Tu(Jubeln, 2.4)], &[Schau(Zu(0)), Tu(Staunen, 2.5), Tu(Rufen, 1.6), Tu(Rufen, 1.6), Tu(Staunen, 2.5)], &[t(2), N])),
         kostet(1, a(&[Tu(Rufen, 1.6), D(0, Tut(Rennt)), Schau(Zu(0)), Tu(Staunen, 2.5), Tu(Rufen, 1.6), Tu(Staunen, 2.5), Tu(Rufen, 1.6), Aus], &[Schau(Zu(0)), Tu(Staunen, 2.5), Tu(Rufen, 1.6), Tu(Rufen, 1.6), Tu(Staunen, 2.5), Tu(Jubeln, 2.4)], &[t(2), N])),
         a(&[Tu(Strecken, 3.7), Aus], &[Tu(Strecken, 3.7)], &[SAUER]),
@@ -320,7 +323,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Weinen, 5.), Aus, Tu(Reden, 5.)], &[], &[SAUER]),
     ], ..K },
     // 28 Half of the pot.
-    Klein { wer: Wieder, mit: Haus, wo: Tuer, tun: [Zeigen, Reden], dinge: &[dann(Zutat::Loch, Da, Vorn(0.85, 0.), Ruht)], nach: Some(Nach(1, &[1])), antworten: &[
+    Klein { natur: &[Natur::WeicherBoden], wer: Wieder, mit: Haus, wo: Tuer, tun: [Zeigen, Reden], dinge: &[dann(Zutat::Loch, Da, Vorn(0.85, 0.), Ruht)], nach: Some(Nach(1, &[1])), antworten: &[
         a(&[Tu(Graben, 3.), D(0, Waechst), Tu(Graben, 8.), Tu(Staunen, 2.5), Aus], &[Tu(Zeigen, 3.26), Tu(Lachen, 1.84)], &[BEIDE]),
         a(&[Tu(Verbeugen, 2.4), Aus], &[Tu(Jubeln, 2.4), Geh(Tuer)], &[SIE]),
     ], ..K },
@@ -330,12 +333,12 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Stehen, 1.), D(0, Nimm), Geh(Wo::Wald), Tu(Ablegen, 1.2), D(0, Leg), Tu(Winken, 2.45), Aus], &[], &[GUT]),
     ], ..K },
     // 30 Lost on purpose.
-    Klein { wer: Anderer, mit: Haus, wo: Tuer, tun: [Winken, Zeigen], jahr: WARM, nach: Some(Nach(0, &[0, 2])), antworten: &[
+    Klein { natur: &[Natur::Beeren], wer: Anderer, mit: Haus, wo: Tuer, tun: [Winken, Zeigen], jahr: WARM, nach: Some(Nach(0, &[0, 2])), antworten: &[
         a(&[Renn(Wald), Tu(Suchen, 4.5), Tu(Essen, 6.), Aus, Renn(Tuer)], &[Tu(Winken, 2.45)], &[GUT]),
         a(&[Tu(Weinen, 5.), Renn(Beet), Aus, Renn(Tuer)], &[Tu(Zeigen, 3.26)], &[SAUER]),
     ], ..K },
     // 31 Talks in her sleep, or he does.
-    Klein { wer: Wieder, mit: Haus, wo: Tuer, tun: [Reden, Zeigen], dinge: &[d(Zutat::Schaf, Her::Wald, Vorn(2.2, 2.6), Frisst)], nach: Some(Nach(4, &[0, 1])), antworten: &[
+    Klein { natur: &[Natur::Weidegras], wer: Wieder, mit: Haus, wo: Tuer, tun: [Reden, Zeigen], dinge: &[d(Zutat::Schaf, Her::Wald, Vorn(2.2, 2.6), Frisst)], nach: Some(Nach(4, &[0, 1])), antworten: &[
         a(&[Geh(Zu(0)), D(0, Tut(Ruht)), Tu(Verbeugen, 2.4), Tu(Reden, 5.), Tu(Staunen, 2.5), Aus], &[Tu(Staunen, 2.5)], &[GUT]),
         a(&[Tu(Lachen, 1.84), Umarme, Aus], &[Tu(Lachen, 1.84), Tu(Stehen, 5.)], &[BEIDE]),
     ], ..K },
@@ -355,7 +358,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Reden, 5.), Tu(Reden, 5.), Tu(Verbeugen, 2.4), Aus, Tu(Winken, 2.45)], &[], &[GUT]),
     ], ..K },
     // 35 The big one winked.
-    Klein { wer: In(Fischer), wo: Ufer, tun: [Zeigen, Staunen], dinge: &[d(Zutat::Fisch, Da, Wasser, Springt)], antworten: &[
+    Klein { natur: &[Natur::OffenesWasser], wer: In(Fischer), wo: Ufer, tun: [Zeigen, Staunen], dinge: &[d(Zutat::Fisch, Da, Wasser, Springt)], antworten: &[
         a(&[Tu(Suchen, 4.5), D(0, Tut(Ruht)), Tu(Fang, 2.), Nur(0, 0, Nimm), Aus, Tu(Jubeln, 2.4)], &[], &[x(Fisch, 3), SAUER]),
         a(&[Tu(Winken, 2.45), Tu(Verbeugen, 2.4), Aus, Tu(Winken, 2.45)], &[], &[GUT]),
     ], ..K },
@@ -400,7 +403,7 @@ pub const KLEIN: &[Klein] = &[
         a(&[Tu(Rufen, 1.6), D(0, Kommt), D(1, Kommt), Tu(Stehen, 4.), Tu(Verbeugen, 2.4), Aus], &[Tu(Staunen, 5.), Tu(Lachen, 1.84)], &[GUT]),
     ], ..K },
     // 44 One star is missing.
-    Klein { zeit: NACHTS, wo: Beet, tun: [Zeigen, Staunen], antworten: &[
+    Klein { natur: &[Natur::Sterne], zeit: NACHTS, wo: Beet, tun: [Zeigen, Staunen], antworten: &[
         a(&[Tu(Zeigen, 3.26), Tu(Staunen, 2.5), Tu(Zeigen, 3.26), Aus, Tu(Jubeln, 2.4)], &[], &[GUT]),
         a(&[Geh(Burg), Tu(Klopfen, 2.5), Tu(Rufen, 1.6), Aus], &[], &[FROH]),
     ], ..K },

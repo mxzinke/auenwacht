@@ -62,15 +62,20 @@ fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, grund: V) {
         }
     }
 }
+/// A patch of trodden ground.
 pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
-    let mut ring = [p; 11];
-    for (i, q) in ring.iter_mut().enumerate() {
-        let a = kreis(TAU * i as f32 / 11.);
-        *q = p + (x * a.0 + z * a.2) * w.los.zw(0.67, 1.05);
-    }
-    for i in 0..11 {
-        w.flaeche(0.088, Erde, c, &[p, ring[i], ring[(i + 1) % 11]]);
-    }
+    let weit: [f32; 11] = std::array::from_fn(|_| w.los.zw(0.67, 1.05));
+    // Between two corners once further out, once further in: nobody treads a polygon.
+    let ring: [V; 22] = std::array::from_fn(|i| {
+        let a = kreis(TAU * i as f32 / 22.);
+        let r = if i % 2 == 0 { weit[i / 2] } else { (weit[i / 2] + weit[(i / 2 + 1) % 11]) * if i % 4 == 1 { 0.55 } else { 0.45 } };
+        p + (x * a.0 + z * a.2) * r
+    });
+    w.zertreten(|w| {
+        for i in 0..22 {
+            w.flaeche(0.088, Erde, c, &[p, ring[i], ring[(i + 1) % 22]]);
+        }
+    });
 }
 
 /// The baker works before his house, table and oven on one level.
@@ -270,7 +275,7 @@ pub fn weide(w: &mut Werk) {
     if !w.nah {
         return;
     }
-    for _ in 0..54 {
+    for j in 0..54 {
         let p = V(w.los.zw(-6.46, 6.46), 0., w.los.zw(-6.46, 6.46));
         if (p - trog).lang() < 2.1 || (p.0.abs() < 1.6 && p.2 > 3.7) || (p.0 < -0.5 && p.2 < -1.3) {
             continue;
@@ -285,8 +290,11 @@ pub fn weide(w: &mut Werk) {
         }
         if h > 0.331 {
             let a = p + Y * (1.37 * h);
-            w.brett(0.971, GRUEN, p, a, 0.024);
-            w.kranz(0.984, Pflanze, V(0.884, 0.218, 0.583), a, &[(0.026, -0.052), (0.063, 0.018), (0., 0.089)], 5);
+            // Clover, and none of it under the snow.
+            w.pflanze(j, |w| {
+                w.laub(p, a, GRUEN, 0.03);
+                w.kranz(0.984, Pflanze, V(0.884, 0.218, 0.583), a, &[(0.026, -0.052), (0.063, 0.018), (0., 0.089)], 5);
+            });
         }
     }
 }
@@ -442,7 +450,7 @@ pub fn markt(w: &mut Werk, bau: &mut Bau) {
     for (p, a) in [(V(8.4, boden, -4.2), -PI * 0.36), (V(-0.9, boden, -8.75), 0.), (V(0.7, boden, 8.75), PI)] {
         w.lokal(p, Y.kreuz(kreis(a)), |w| {
             ruhebank(w);
-            zuber(w, V(1.32, 0., -0.02));
+            zuber(w, V(1.32, 0., -0.02), true);
         });
     }
 }
@@ -459,15 +467,25 @@ fn ruhebank(w: &mut Werk) {
 }
 
 /// Half a barrel full of flowers.
-pub fn zuber(w: &mut Werk, p: V) {
+pub fn zuber(w: &mut Werk, p: V, blueht: bool) {
     w.kranz(0.9, Brett, HOLZ * 0.85, p, &[(0.27, -0.02), (0.33, 0.4), (0.28, 0.4), (0.27, 0.34), (0., 0.34)], if w.nah { 14 } else { 5 });
     if !w.nah {
-        w.pflanze(0, |w| w.kranz(0.99, Pflanze, GRUEN * 1.4, p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
+        w.pflanze(0, |w| w.kranz(0.99, Pflanze, if blueht { GRUEN * 1.4 } else { V(0.05, 0.13, 0.055) }, p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
         return;
     }
     for y in [0.07, 0.29] {
         let r = 0.272 + y * 0.145;
         w.kranz(0.905, Eisen, METALL * 1.8, p, &[(r + 0.004, y), (r + 0.013, y + 0.045)], 14);
+    }
+    if !blueht {
+        for j in 0..30 {
+            let d = kreis(j as f32 * 2.4) * (0.26 * ((j as f32 + 0.5) / 30.).sqrt());
+            let a = p + d + Y * 0.32;
+            let b = a + d * 0.9 + Y * w.los.zw(0.14, 0.36);
+            let gruen = V(0.035, 0.105, 0.045) * w.los.zw(0.7, 1.5);
+            w.laub(a, b, gruen, 0.085);
+        }
+        return;
     }
     for j in 0..18 {
         let d = kreis(j as f32 * 2.4) * (0.27 * ((j as f32 + 0.5) / 18.).sqrt());

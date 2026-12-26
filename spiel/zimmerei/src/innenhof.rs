@@ -226,7 +226,8 @@ fn beet(w: &mut Werk, p: V) {
             let m = p + V(j as f32 * 0.431, 0.145, r * 0.221);
             if w.nah {
                 platz::gras(w, m, 0.446);
-                w.kranz(0.978, Pflanze, if j % 2 == 0 { STROH } else { OXID }, m, &[(0.017, 0.), (0.091, 0.317), (0., 0.393)], 6);
+                // In winter only the grass stays in the bed.
+                w.pflanze((j + 2) as usize, |w| w.kranz(0.978, Pflanze, if j % 2 == 0 { STROH } else { OXID }, m, &[(0.017, 0.), (0.091, 0.317), (0., 0.393)], 6));
             } else {
                 w.kranz(0.959, Pflanze, GRUEN, m, &[(0.192, 0.), (0., 0.362)], 5);
             }

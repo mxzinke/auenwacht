@@ -1150,7 +1150,7 @@ fn steintor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     laterne(w, bau, V(1.72, 2.3, z0 - 0.1));
     // A bench for whoever has the watch, and flowers from somebody with taste.
     dorf::bank(w, V(2.55, 0., z0 - 0.42), 1.3);
-    w.lokal(V(-2.35, 0., z0 - 0.4), X, |w| platz::zuber(w, X * 0.));
+    w.lokal(V(-2.35, 0., z0 - 0.4), X, |w| platz::zuber(w, X * 0., true));
     if w.nah {
         let hoch = 2.6 + 0.4 * (b.saat % 3) as f32;
         w.lokal(V(-2.62 + 5.24 * (b.saat % 2) as f32, 0., 1.36), X, |w| bewuchs(w, 0., 0.9, hoch));
