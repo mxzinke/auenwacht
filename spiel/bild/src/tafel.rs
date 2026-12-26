@@ -4142,9 +4142,7 @@ impl Werk {
             }
             None => {}
         }
-        if k.is_some() || haus == 0 {
-            z.add_child(&self.luft());
-        }
+        z.add_child(&self.luft());
         z.add_child(&self.buchknopf(28., crate::hausbuchtexte::Seite::Ware(w)));
         s.add_child(&z);
         r.add_child(&s);
