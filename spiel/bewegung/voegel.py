@@ -92,6 +92,6 @@ class Flug(Haltung):
                     hub = (0.062 if rennt else 0.051) * sin(pi * v) ** 1.4
             ziel = f.ort[i + 2] + hub * Y + z * Z
             if not f.huhn:
-                ziel += max(0, sprung) * Y + offen * (-0.135 * Z + 0.183 * Y)
+                ziel += max(0, sprung) * Y + offen * (-0.116 * Z + 0.1 * Y)
             self.bein(i, ziel, -Z)
             self.r[i + 2] = rx(3.03 * offen if not f.huhn else (hub * 6.2 if tritt else 0))

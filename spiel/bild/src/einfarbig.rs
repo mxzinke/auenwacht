@@ -72,6 +72,31 @@ pub fn male(wurzel: Gd<Node>, an: bool) -> usize {
     n
 }
 
+/// Takes away what is drawn with a shader of that name and leaves the rest of the same mesh: the panes, but not the walls round them.
+pub fn leere(wurzel: Gd<Node>, wort: &str, an: bool) -> usize {
+    let mut nichts = Shader::new_gd();
+    nichts.set_code("shader_type spatial;\nrender_mode unshaded;\nvoid vertex() { POSITION = vec4(0.0, 0.0, 0.0, 1.0); }");
+    let (mut n, mut reihe) = (0, vec![wurzel]);
+    while let Some(k) = reihe.pop() {
+        reihe.extend(k.get_children().iter_shared());
+        let Ok(g) = k.try_cast::<GeometryInstance3D>() else { continue };
+        for mut m in stoffe(&g).into_iter().filter_map(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            if an && !m.has_meta("voll") {
+                let Some(voll) = m.get_shader().filter(|s| s.get_path().to_string().contains(wort)) else { continue };
+                m.set_meta("voll", &voll.to_variant());
+                m.set_shader(&nichts);
+                n += 1;
+            } else if !an && m.has_meta("voll") {
+                let voll = m.get_meta("voll").to::<Gd<Shader>>();
+                m.set_shader(&voll);
+                m.remove_meta("voll");
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -68,6 +68,11 @@ impl Spiel {
         let mut v: Vec<_> = summe.into_iter().collect();
         v.sort_by_key(|e| -e.1[0]);
         v.iter().for_each(|(n, [d, e, z])| godot_print!("SPUR ecken {n:26} {d:9} Dreiecke {e:9} Ecken {z:5} Aufrufe"));
+        // The lines above count every mesh in full. This is what was really drawn, with the coarser shapes further off.
+        use rendering_server::{ViewportRenderInfo as Was, ViewportRenderInfoType as Wo};
+        let sicht = self.base().get_viewport().map(|v| v.get_viewport_rid()).unwrap_or(Rid::Invalid);
+        let [bild, schatten] = [Wo::VISIBLE, Wo::SHADOW].map(|wo| RenderingServer::singleton().viewport_get_render_info(sicht, wo, Was::PRIMITIVES_IN_FRAME));
+        godot_print!("SPUR ecken gezeichnet: {bild} Dreiecke im Bild, {schatten} in den Schatten");
     }
     pub(crate) fn messung_aus(&mut self) {
         self.messung = None;
@@ -136,6 +141,12 @@ impl Spiel {
         if l[0] == "einfarbig" {
             let n = einfarbig::male(self.base().get_tree().get_root().unwrap().upcast(), z(1) > 0.);
             godot_print!("SPUR einfarbig {}: {n}", z(1));
+            return true;
+        }
+        // leer WORD, voll WORD: like fort and zurueck, but only the surfaces with that shader and not the whole mesh they belong to.
+        if let ("leer" | "voll", Some(wort)) = (l[0].as_str(), l.get(1)) {
+            let n = einfarbig::leere(self.base().get_tree().get_root().unwrap().upcast(), wort, l[0] == "leer");
+            godot_print!("SPUR {} {wort}: {n}", l[0]);
             return true;
         }
         // fort [WORD]: hides whatever is drawn with a shader of that name or everything, zurueck shows it again. For measuring what it costs.

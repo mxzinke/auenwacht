@@ -7,6 +7,7 @@ use regeln::*;
 
 // Only this player builds. Until a house is added, finished or removed, and
 // as long as the borders stay put, the same spiral gives the same answer.
+#[derive(Clone)]
 pub struct Suche {
     /// 0 leaves the village open, 1 stops at the palisade.
     pub mauern: u8,

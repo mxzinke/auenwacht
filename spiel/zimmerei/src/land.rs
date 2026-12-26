@@ -372,6 +372,33 @@ pub fn zaunpfosten(w: &mut Werk, p: V) {
         }
     }
 }
+/// One withy, bent from stake to stake without a joint.
+fn rute(w: &mut Werk, f: f32, c: V, knoten: &[V], r: f32) {
+    const SEITEN: usize = 8;
+    let letzter = knoten.len() - 1;
+    let ringe: Vec<[V; SEITEN]> = (0..=letzter)
+        .map(|i| {
+            let laengs = (knoten[(i + 1).min(letzter)] - knoten[i.saturating_sub(1)]).eins();
+            let quer = laengs.kreuz(Y).eins();
+            let hoch = laengs.kreuz(quer);
+            std::array::from_fn(|k| {
+                let (sn, cs) = (k as f32 * TAU / SEITEN as f32).sin_cos();
+                quer * cs + hoch * sn
+            })
+        })
+        .collect();
+    for (i, paar) in ringe.windows(2).enumerate() {
+        let (a, b) = (knoten[i], knoten[i + 1]);
+        for k in 0..SEITEN {
+            let l = (k + 1) % SEITEN;
+            let [p, q, u, v] = [paar[0][l], paar[1][l], paar[1][k], paar[0][k]];
+            w.gebogen(f, Balken, c, &[a + p * r, b + q * r, b + u * r, a + v * r], &[p, q, u, v], 0.);
+        }
+    }
+    let ende = |i: usize, k: usize| knoten[i] + ringe[i][k] * r;
+    w.flaeche(f, Balken, HOLZ, &[0, 1, 2, 3, 4, 5, 6, 7].map(|k| ende(letzter, k)));
+    w.flaeche(f, Balken, HOLZ, &[7, 6, 5, 4, 3, 2, 1, 0].map(|k| ende(0, k)));
+}
 fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
     if !w.nah {
         for r in [-1., 1.] {
@@ -434,9 +461,7 @@ fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
                 };
                 V(b * (i as f32 / 6. - 0.5) + aus, y + neigt * (i as f32 - 3.) / 3., if (i + j) % 2 == 0 { 0.052 } else { -0.052 })
             };
-            for i in 0..6 {
-                w.rund(0.612, Balken, ton, knoten(i), knoten(i + 1), dick);
-            }
+            rute(w, 0.612, ton, &[0, 1, 2, 3, 4, 5, 6].map(knoten), dick);
         }
     } else {
         for i in 0..8 {

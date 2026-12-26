@@ -107,7 +107,7 @@ impl Wehrbau {
         }
         bau
     }
-    /// Pegs, a cord between them and a red rag now and then: here it is going to stand.
+    /// Pegs, a red rag on every other one: here it is going to stand.
     pub fn absteckung(&self) -> Bau {
         let mut bau = modell([self.laenge, 1.2], Los(self.saat.wrapping_mul(7919) + 11), |w, _| {
             let linie: Vec<V> = if self.teil == Eckturm {
@@ -124,23 +124,16 @@ impl Wehrbau {
                 let hell = w.los.zw(0.9, 1.3);
                 w.balken(0., Balken, PFAHL * hell, *p - Y * 0.4, *p + schief + Y * h, 0.075, 0.075);
                 w.balken(0., Balken, HOLZ * 1.7, *p + schief + Y * h, *p + schief + Y * (h + 0.05), 0.09, 0.09);
-                let Some(q) = linie.get(k + 1) else { continue };
-                // A gate keeps its opening free.
-                if tore {
+                if tore || (k as u64 + self.saat) % 2 == 1 {
                     continue;
                 }
-                let punkt = |t: f32| *p + (*q - *p) * t + Y * (0.52 - 0.22 * t * (1. - t));
-                for i in 0..3 {
-                    w.balken(0., Balken, V(1.5, 1.25, 0.8), punkt(i as f32 / 3.), punkt((i + 1) as f32 / 3.), 0.022, 0.022);
-                }
-                if (k as u64 + self.saat) % 2 == 0 {
-                    let o = punkt(0.45);
-                    let d = (*q - *p).eins();
-                    for s in [1., -1.] {
-                        let v = [o - d * 0.09, o - d * 0.05 - Y * 0.24, o + d * 0.07 - Y * 0.17, o + d * 0.09];
-                        let v = if s > 0. { v } else { [v[3], v[2], v[1], v[0]] };
-                        w.flaeche(0., Tuch, V(0.85, 0.12, 0.08), &v);
-                    }
+                // No cord from peg to peg: until the wall stands people go through here every day.
+                let q = if k > 0 { linie[k - 1] } else { linie[1] };
+                let (o, d) = (*p + schief + Y * (h - 0.03), (q - *p).eins());
+                for s in [1., -1.] {
+                    let v = [o, o + d * 0.03 - Y * 0.22, o + d * 0.17 - Y * 0.19, o + d * 0.2 - Y * 0.02];
+                    let v = if s > 0. { v } else { [v[3], v[2], v[1], v[0]] };
+                    w.flaeche(0., Tuch, V(0.85, 0.12, 0.08), &v);
                 }
             }
             if tore {

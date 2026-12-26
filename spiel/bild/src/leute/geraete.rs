@@ -143,7 +143,8 @@ pub(super) fn geraetewechsel(
         return;
     }
     let geruest = f.knoten.get_global_transform();
-    let guertel = Transform3D::new(Basis::from_axis_angle(Vector3::FORWARD, 0.44), Vector3::new(-0.219, 0.043, -0.149));
+    // Behind the right hip, however far the body bends just now.
+    let guertel = Transform3D::new(Basis::from_axis_angle(Vector3::FORWARD, 0.44), f.gestell.get_bone_global_rest(1).origin + Vector3::new(-0.219, 0.043, -0.149));
     if wechsel {
         if am_gurt(&f.haelt) {
             verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
@@ -182,6 +183,13 @@ pub(super) fn geraetewechsel(
             f.ding.hide();
         }
     }
+    if (clip_neu || wechsel) && !haelt.is_empty() && !c.knochen.is_empty() {
+        let bleibt = !wechsel && f.wechselzeit >= 0.28 && f.hand.get_bone_name() == GString::from(&c.knochen);
+        f.umgriff = bleibt.then(|| f.ding.get_transform());
+        if bleibt {
+            (f.wechselzeit, f.erscheint, f.ruhe) = (0., false, None);
+        }
+    }
     if clip_neu || wechsel {
         if let Some(mut schnur) = f.ding.try_get_node_as::<Node>("Seil") {
             f.ding.remove_child(&schnur);
@@ -204,7 +212,8 @@ pub(super) fn geraetewechsel(
     f.wechselzeit = (f.wechselzeit + dt).min(0.28);
     let u = f.wechselzeit / 0.28;
     let q = u * u * (3. - 2. * u);
-    let gurt = Transform3D::new(guertel.basis, f.gestell.get_bone_global_pose(1).origin + guertel.origin);
+    let am_knochen = f.gestell.get_bone_global_rest(1).affine_inverse() * guertel;
+    let gurt = f.gestell.get_bone_global_pose(1) * am_knochen;
     f.ablegen.retain_mut(|a| {
         a.zeit += dt;
         let v = (a.zeit / 0.28).min(1.);
@@ -234,7 +243,7 @@ pub(super) fn geraetewechsel(
                 }
                 sicht(&ding, 0., 45.);
                 an.add_child(&ding);
-                ding.set_transform(f.gestell.get_bone_global_pose(1).affine_inverse() * gurt);
+                ding.set_transform(am_knochen);
                 if let Some((_, mut alt)) = f.am_guertel.replace((was, an)) {
                     alt.queue_free();
                 }
@@ -295,13 +304,28 @@ pub(super) fn geraetewechsel(
         } else {
             std::f32::consts::FRAC_PI_2
         };
-        let b = Basis::from_axis_angle(Vector3::RIGHT, neig) * mass;
-        ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, 0.) - b * Vector3::UP * mitte);
+        // A sheaf is narrow where it is tied, and there the hand takes it: so it lies aslant, the ears outwards.
+        let (quer, schraeg) = if haelt == "korn" { (-0.035, -0.35) } else { (0.045, 0.) };
+        let b = Basis::from_axis_angle(Vector3::UP, schraeg) * Basis::from_axis_angle(Vector3::RIGHT, neig) * mass;
+        ziel = ziel * Transform3D::new(b, Vector3::new(quer, hoch, 0.) - b * Vector3::UP * mitte);
     }
     if matches!(haelt, "spiess" | "mistgabel") && c.geraet == "schwert" {
         ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
     }
-    if let Some(ab) = f.ruhe.as_ref().map(|r| r.lage).or(bock).filter(|_| u < 1.) {
+    if haelt == "stamm" {
+        // A thick one lies on the same shoulder: its underside stays where it is.
+        use crate::haeuser::{STAMMDICK, STAMMITTE, holzart, holzdick};
+        let dick = holzdick(holz);
+        let halt = STAMMITTE - Vector3::UP * STAMMDICK;
+        ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), halt - halt * Vector3::new(dick, dick, 1.));
+        if wechsel || clip_neu {
+            f.ding.set_instance_shader_parameter("holz", &holzart(holz).to_variant());
+        }
+    }
+    if let Some(start) = f.umgriff.filter(|_| u < 1.) {
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
+        f.ding.set_transparency(f.blende);
+    } else if let Some(ab) = f.ruhe.as_ref().map(|r| r.lage).or(bock).filter(|_| u < 1.) {
         let start = f.hand.get_global_transform().affine_inverse() * ab;
         f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency(f.blende);
@@ -310,16 +334,6 @@ pub(super) fn geraetewechsel(
         f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency((1. - u * 3.).max(0.));
     } else {
-        if haelt == "stamm" {
-            // A thick one lies on the same shoulder: its underside stays where it is.
-            use crate::haeuser::{STAMMDICK, STAMMITTE, holzart, holzdick};
-            let dick = holzdick(holz);
-            let halt = STAMMITTE - Vector3::UP * STAMMDICK;
-            ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), halt - halt * Vector3::new(dick, dick, 1.));
-            if wechsel || clip_neu {
-                f.ding.set_instance_shader_parameter("holz", &holzart(holz).to_variant());
-            }
-        }
         f.ding.set_transform(ziel);
         // It comes out of the store or the bag while the hands close on it.
         f.ding.set_transparency(if f.erscheint { 1. - ((u - 0.15) / 0.7).clamp(0., 1.) } else { 0. }.max(f.blende));
@@ -341,7 +355,7 @@ pub(super) fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
     match was {
         "fass" => Some((0.88, 0.226, -0.085)),
         "mehl" => Some((0.92, 0.20, -0.09)),
-        "korn" => Some((0.98, 0.22, -0.08)),
+        "korn" => Some((0.98, 0.185, -0.07)),
         "girlande" => Some((1., 0., -0.1)),
         "leiter" => Some((1., 1.75, 0.02)),
         "tannenbaum" => Some((1., 0.62, 0.02)),

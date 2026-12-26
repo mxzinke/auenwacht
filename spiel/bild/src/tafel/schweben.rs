@@ -6,8 +6,8 @@ use super::*;
 pub enum Hand {
     #[default]
     Leer,
-    /// The price, why not, and what a field would bear.
-    Preis(Vec<(u8, u16, bool)>, Option<String>, Option<u16>),
+    /// What it is, the price, why not, and what a field would bear.
+    Preis(&'static str, Vec<(u8, u16, bool)>, Option<String>, Option<u16>),
     Kopf(u32),
     /// Somebody chosen and a house under the mouse: the right button sends them there, perhaps in exchange for another.
     Umsetzen(u32, u32, bool),
@@ -108,11 +108,15 @@ impl Tafel {
     pub(super) fn hinweisen(&mut self, dt: f32) {
         let sicht = self.wurzel.get_viewport();
         let hier = sicht.as_ref().and_then(|v| v.gui_get_hovered_control());
-        // The panel was written anew under a mouse that rests: Godot only notices when it is told, and the slip waits for that.
-        if hier.is_none() && self.seite.knoten.is_visible() && self.seite.knoten.get_global_rect().contains_point(self.maus) {
-            self.verdutzt += 1;
+        // A panel was written anew under a mouse that rests: Godot only notices when it is told, and the slip waits for that.
+        let tafeln = [&self.seite, &self.vorrat, &self.rang, &self.uhr, &self.leiste, &self.vogt, &self.fehde, &self.kampf, &self.karte];
+        if hier.is_none() && tafeln.iter().any(|e| e.knoten.is_visible() && e.knoten.get_global_rect().contains_point(self.maus)) {
+            self.verdutzt = self.verdutzt.saturating_add(1);
             if self.verdutzt < 4 {
-                sicht.unwrap().call_deferred("update_mouse_cursor_state", &[]);
+                let mut e = InputEventMouseMotion::new_gd();
+                e.set_position(self.maus);
+                e.set_global_position(self.maus);
+                sicht.unwrap().call_deferred("push_input", &[e.to_variant(), true.to_variant()]);
                 return;
             }
         } else {
@@ -133,6 +137,8 @@ impl Tafel {
         if self.hinweis.1 < 0.25 || self.hinweis.2.is_some() {
             return;
         }
+        // One at a time: what was called out for the last thing goes.
+        self.ruf_weg();
         let gemalt = zettel::gemalt(&k);
         let gross = gemalt.is_some();
         let innen = gemalt.map_or_else(|| self.werk.text(&self.hinweis.0, 18, false).upcast(), |z| z());
@@ -147,7 +153,10 @@ impl Tafel {
         let p = if let Some(f) = hier(&self.leiste) {
             Vector2::new(mitte.x, f.position.y - g.y - 6.)
         } else if let Some(f) = [&self.rang, &self.vorrat, &self.uhr].into_iter().find_map(hier) {
-            Vector2::new(mitte.x, f.end().y + 6.)
+            // The steward goes on talking beside it.
+            let vogt = self.vogt.knoten.get_global_rect();
+            let bis = if self.vogt.knoten.get_child_count() > 0 && z.center().x < vogt.position.x { vogt.position.x - g.x - 10. } else { f32::MAX };
+            Vector2::new(mitte.x.min(bis), f.end().y + 6.)
         } else if let Some(f) = hier(&self.karte) {
             Vector2::new(f.position.x - g.x - 6., mitte.y)
         } else if let Some(f) = hier(&self.seite) {
@@ -210,7 +219,8 @@ impl Tafel {
             let mut z = w.zeile(10);
             match was {
                 Hand::Leer => {}
-                Hand::Preis(preis, nein, ernte) => {
+                Hand::Preis(name, preis, nein, ernte) => {
+                    z.add_child(&w.titel(name, 19, true));
                     for &(x, n, fehlt) in preis {
                         let Some(&ware) = Ware::ALLE.get(x as usize) else {
                             // Not a ware: the master's thalers.

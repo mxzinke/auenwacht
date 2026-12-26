@@ -693,8 +693,12 @@ impl Spiel {
         }
         if let Some(v) = self.vorgelesen.take() {
             self.gelesen = v.join().unwrap_or_default();
-            if let Some(v) = self.vorhang.as_mut().filter(|_| !self.gelesen.karte.is_empty()) {
-                v.zeichne(&tafel::als_bild(&std::mem::take(&mut self.gelesen.karte)));
+            let karte = std::mem::take(&mut self.gelesen.karte);
+            if let Some(w) = self.gelesen.stand.as_ref().and_then(|s| s.1.as_ref()).or(self.gelesen.neu.as_ref().map(|n| &n.1)).filter(|_| !karte.is_empty()) {
+                tafel::halte_bereit(w, &karte);
+            }
+            if let Some(v) = self.vorhang.as_mut().filter(|_| !karte.is_empty()) {
+                v.zeichne(&tafel::als_bild(&karte));
             }
         }
         true

@@ -5,9 +5,13 @@ use godot::classes::base_material_3d::{Flags, ShadingMode};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 const SCHRITT: f32 = 1.25;
+/// Between two who go through the same door one behind the other.
+const ABSTAND: f32 = 0.8;
+/// Nobody waits longer than that, whatever is in the way.
+const GEDULD: f32 = 6.;
 
 /// Somebody between the foot of the steps and the dark behind the door.
 pub struct Gang {
@@ -19,6 +23,29 @@ pub struct Gang {
     pub ort: Vector3,
     pub blick: f32,
     pub tempo: f32,
+    innen: Vector3,
+    fuss: Vector3,
+    /// Seconds spent letting others through.
+    wartet: f32,
+    /// Where the rules went meanwhile: round the corners, not through them.
+    spur: VecDeque<Vector3>,
+}
+/// Where somebody else is in a door just now, and who.
+#[derive(Clone, Copy)]
+pub struct Durchgang {
+    pub wer: u32,
+    haus: (u32, u8),
+    raus: bool,
+    ort: Vector3,
+    /// How far from the inside, on the way out more is further on.
+    weit: f32,
+    /// On the steps or in the frame.
+    mitten: bool,
+    tempo: f32,
+}
+/// Who comes out and who goes in both keep to the right.
+fn rechts(h: &Haus, p: Vector3, raus: bool, weit: f32) -> Vector3 {
+    p + h.lage.basis.col_a() * if raus { -weit } else { weit }
 }
 /// Foot of the steps, sill, and inside.
 fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
@@ -55,28 +82,95 @@ pub fn stufe(welt: &regeln::Welt, haeuser: &crate::haeuser::Haeuser, ort: regeln
         h.plan.bau.stufe([o.x, o.z]).map(|y| h.lage.origin.y + y)
     })
 }
+/// What a foot finds on the way through this door: the ground, a step, or the boards behind the sill.
+pub fn tritt(h: &Haus, ort: regeln::Ort) -> Option<f32> {
+    let bau = &h.plan.bau;
+    let o = h.lage.affine_inverse() * Vector3::new(ort[0], 0., ort[1]);
+    let (p, ..) = bau.blatt?;
+    let y = if o.z < p[2] + 0.3 && (o.x - bau.tuer[0]).abs() < 1.2 { Some(p[1]) } else { bau.stufe([o.x, o.z]) };
+    y.map(|y| h.lage.origin.y + y)
+}
 impl Gang {
     pub fn hinein(id: u32, h: &Haus, von: Vector3, blick: f32, oben: bool) -> Option<Self> {
         let (nr, [fuss, stufe, innen]) = if oben { kammer(h, von)? } else { (0, schwelle(h)?) };
         let nah = von.distance_to(fuss) < 4.;
         // Whoever has knocked is up there already.
-        let mut weg = vec![innen, stufe, fuss];
+        let mut weg = vec![innen, rechts(h, stufe, false, 0.24), rechts(h, fuss, false, 0.34)];
         weg.truncate(if von.distance_to(innen) < fuss.distance_to(innen) - 0.1 { 1 } else { 3 });
-        nah.then(|| Self { haus: (id, nr), raus: false, weg, ort: von, blick, tempo: SCHRITT })
+        nah.then(|| Self { haus: (id, nr), raus: false, weg, ort: von, blick, tempo: SCHRITT, innen, fuss, wartet: 0., spur: VecDeque::new() })
     }
     pub fn hinaus(id: u32, h: &Haus, zu: Vector3, oben: bool) -> Option<Self> {
         let (nr, [fuss, stufe, innen]) = if oben { kammer(h, zu)? } else { (0, schwelle(h)?) };
         let blick = (stufe - innen).x.atan2((stufe - innen).z);
-        (zu.distance_to(fuss) < 4.).then(|| Self { haus: (id, nr), raus: true, weg: vec![fuss, stufe], ort: innen, blick, tempo: SCHRITT })
+        let weg = vec![rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)];
+        (zu.distance_to(fuss) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, wartet: 0., spur: VecDeque::new() })
+    }
+    pub fn stand(&self, wer: u32) -> Durchgang {
+        let flach = |a: Vector3, b: Vector3| Vector2::new(a.x - b.x, a.z - b.z).length();
+        let weit = flach(self.ort, self.innen);
+        Durchgang { wer, haus: self.haus, raus: self.raus, ort: self.ort, weit, tempo: self.tempo, mitten: weit > 0.05 && weit < flach(self.fuss, self.innen) - 0.05 }
+    }
+    /// In the street, on the way after the rules.
+    pub fn draussen(&self) -> bool {
+        self.raus && self.weg.is_empty()
+    }
+    /// Still behind the door, where nobody sees anybody wait.
+    pub fn drinnen(&self) -> bool {
+        self.raus && self.ort == self.innen
+    }
+    /// One at a time through the frame: whoever comes out goes first, unless somebody is on the steps already. How fast it goes
+    /// on: nobody treads on the heels of the one ahead.
+    fn hoechstens(&self, wer: u32, andere: &[Durchgang]) -> f32 {
+        // Once in the street nobody queues any more.
+        if self.draussen() {
+            return f32::MAX;
+        }
+        let ich = self.stand(wer);
+        let frei = |x: &Durchgang| {
+            if x.raus == self.raus {
+                let voraus = if x.weit == ich.weit { x.wer < wer } else { (x.weit > ich.weit) == self.raus };
+                let luft = (x.weit - ich.weit).abs().max(Vector2::new(x.ort.x - self.ort.x, x.ort.z - self.ort.z).length());
+                if !voraus || luft > ABSTAND {
+                    f32::MAX
+                } else if self.drinnen() {
+                    0.
+                } else {
+                    x.tempo * (luft / ABSTAND)
+                }
+            } else if self.raus && self.drinnen() && x.mitten || !self.raus && self.weg.len() == 2 && !ich.mitten && (x.mitten || x.weit < 0.05) {
+                0.
+            } else {
+                f32::MAX
+            }
+        };
+        andere.iter().filter(|x| x.wer != wer && x.haus == self.haus).map(frei).fold(f32::MAX, f32::min)
     }
     /// One picture on. `ziel` is where the rules have this person. False once that is reached.
-    pub fn weiter(&mut self, ziel: Vector3, schnell: f32, dt: f32) -> bool {
-        self.tempo = if self.raus { (schnell * 1.35).max(SCHRITT) } else { SCHRITT };
+    pub fn weiter(&mut self, wer: u32, ziel: Vector3, schnell: f32, dt: f32, andere: &[Durchgang]) -> bool {
+        if self.raus && self.spur.back().is_none_or(|p| p.distance_to(ziel) > 0.4) {
+            self.spur.push_back(ziel);
+        }
+        let frei = if self.wartet < GEDULD { self.hoechstens(wer, andere) } else { f32::MAX };
+        if frei < 0.2 {
+            self.wartet += dt;
+            self.tempo = 0.;
+            return true;
+        }
+        // A little faster than the rules, to catch up with them, but no quicker than a body gathers way.
+        // On the steps nobody hurries.
+        let soll = if self.draussen() { (schnell * 1.35).max(SCHRITT) } else { SCHRITT };
+        self.tempo = soll.clamp(self.tempo - 3. * dt, self.tempo.max(0.6) + 2.5 * dt).min(frei);
         let mut rest = self.tempo * dt;
         loop {
             let z = match self.weg.last() {
                 Some(z) => *z,
-                None if self.raus => ziel,
+                None if self.raus => {
+                    // Not back to where the rules came out first.
+                    while self.spur.len() > 1 && self.spur[1].distance_to(self.ort) < self.spur[0].distance_to(self.ort) + 0.1 {
+                        self.spur.pop_front();
+                    }
+                    self.spur.front().copied().unwrap_or(ziel)
+                }
                 None => return false,
             };
             let d = z - self.ort;
@@ -93,7 +187,7 @@ impl Gang {
             }
             self.ort = z;
             rest -= l;
-            if self.weg.pop().is_none() {
+            if self.weg.pop().is_none() && self.spur.pop_front().is_none() {
                 return false;
             }
         }

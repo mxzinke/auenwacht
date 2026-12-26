@@ -69,7 +69,7 @@ impl Spiel {
         if let (Some(t), Some(m), Some(sicht)) = (&mut self.teile, self.welt.wer(b.id), sicht) {
             let p = t.leute.ort(m.id);
             let o = p.map_or(m.ort, |p| [p.x, p.z]);
-            t.kamera.fuesse = p.map(|p| p.y);
+            t.kamera.fuesse = p.map(|p| p.y).filter(|_| !(b.werkstatt && b.bleibt));
             let k = t.kamera.soll;
             let dach = |p| t.haeuser.dach(&self.welt, p);
             if !b.bleibt && !b.steht && beobachten::stoert(&self.welt, dach, o, k.dreh, k.weit, k.neig) > 49. {
@@ -78,6 +78,9 @@ impl Spiel {
             }
             if b.werkstatt {
                 // The workshop stays in view, whoever comes and goes.
+                if let Some(o) = t.tiere.naechstes(&b.tier, [k.x, k.z]) {
+                    (t.kamera.soll.x, t.kamera.soll.z) = (o[0], o[1]);
+                }
             } else if !b.steht {
                 (t.kamera.soll.x, t.kamera.soll.z) = (o[0], o[1]);
             } else if let Some(r) = self.welt.requisiten.iter().rev().find(|r| r.tempo > 0. || r.flug.is_some() || matches!(r.bei, regeln::requisit::Bei::Hand(_)))

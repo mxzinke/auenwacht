@@ -22,7 +22,7 @@ use crate::haeuser::{Haeuser, geraet, warenbild};
 use crate::naht::Naht;
 use crate::requisiten::{Trage, trage};
 use crate::standfuss::Standfuss;
-use crate::tuer::Gang;
+use crate::tuer::{Durchgang, Gang};
 use ablauf::*;
 use geraete::*;
 pub use geraete::{Ruhe, seil};
@@ -121,6 +121,8 @@ struct Figur {
     /// He has hit the ground.
     liegt: bool,
     wechselzeit: f32,
+    /// Where it was in the hand before the movement changed: it turns there along with the arm.
+    umgriff: Option<Transform3D>,
     blende: f32,
     /// Height of the fallen above the ground, before and now.
     hoch: [f32; 2],
@@ -324,6 +326,7 @@ impl Leute {
             schwenk: (Vector3::ZERO, 0.),
             karrenblick: f32::NAN,
             wechselzeit: 1.,
+            umgriff: None,
             blende: 0.,
             hoch: [0.; 2],
             dritte: None,
@@ -444,9 +447,10 @@ impl Leute {
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
+        let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
         for m in &welt.leute {
             landschaft::atem::atme();
-            let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld));
+            let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren));
             let m = ersatz.as_ref().unwrap_or(m);
             let beladen = handlast(m).map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
             let m = beladen.as_ref().unwrap_or(m);
@@ -478,7 +482,7 @@ impl Leute {
                 &mut blick,
                 if !eigen {
                     0.025
-                } else if f.gang.is_some() {
+                } else if f.gang.as_ref().is_some_and(|g| !g.draussen()) {
                     0.06
                 } else {
                     TRAEGE

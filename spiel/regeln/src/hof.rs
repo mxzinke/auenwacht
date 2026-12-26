@@ -81,6 +81,14 @@ impl Bau {
     }
 }
 impl Bau {
+    /// On a high base the steps before the door reach far into the street, with a rail on either side. Middle and size of the
+    /// upper ones; the lowest stay free, there the way to the door begins.
+    fn lange_treppe(&self) -> Option<(Ort, [f32; 2])> {
+        let (t, (s, c), vorn) = (self.tuer(), self.dreh.sin_cos(), self.mass()[1] / 2.);
+        let d = [t[0] - self.ort[0], t[1] - self.ort[1]];
+        let tief = d[0] * s + d[1] * c - vorn - 0.2;
+        (self.art == Wohnhaus && self.fertig() && tief > 1.).then(|| ([d[0] * c - d[1] * s, vorn + tief / 2.], [1.6, tief]))
+    }
     /// Two homes in three have a bench under the window.
     pub fn hausbank(&self) -> bool {
         self.art == Wohnhaus && (self.saat / 11 + self.id as u64) % 3 != 2
@@ -90,7 +98,8 @@ impl crate::Art {
     /// Trestle, heap and boards under a roof on posts.
     pub(crate) fn gestelle(self) -> &'static [(Ort, [f32; 2])] {
         match self {
-            Saege => &[([0., -0.48], [2.2, 0.5]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.6], [0.45, 1.2]), ([1.62, -0.55], [0.35, 1.3])],
+            // The legs of the trestle stand wide: with less than a field between its rims one passed right through them.
+            Saege => &[([0., -0.48], [2.2, 0.9]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.6], [0.45, 1.2]), ([1.62, -0.55], [0.35, 1.3])],
             Holzfaeller => &[([1.5, -0.85], [0.45, 1.6]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65])],
             // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work.
             Steinbruch => &[
@@ -104,6 +113,8 @@ impl crate::Art {
             // What bild::hausrat puts into the corners, whichever order it is.
             Salzerei => &[([-1.2, -1.7], [1.2, 0.5]), ([1.4, -1.72], [0.6, 0.55]), ([-1.35, 1.65], [0.7, 0.6])],
             Stollen => &[([-1.55, 1.45], [0.4, 1.7])],
+            // The table before the oven: customers went right through it.
+            Backstube => &[([-1.1, 3.083], [1.6, 0.95])],
             Ochsenstall => &[([1.6, -2.85], [1.3, 0.65]), ([2.05, -0.1], [0.4, 1.3])],
             _ => &[],
         }
@@ -114,11 +125,28 @@ impl crate::Art {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
-            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95])],
+            // The loom stands across, so its posts are closed one by one.
+            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95]), (-0.85, 6.45, [0.5, 0.5]), (-0.2, 5.6, [0.5, 0.5])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
             Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
+            // The firewood.
+            Schmiede | Braukeller => &[(1.7, 3.75, [1.5, 0.5])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],
             Wohnhaus => &[(2.08, 5.2, [2.2, 0.6])],
+            // The trunks lie a little nearer to the door than that: whoever comes for them has to get at it.
+            Holzfaeller => &[(2.1, 2.75, [1.9, 0.6])],
+            _ => &[],
+        }
+    }
+    /// What leans against the walls, as bild::spuren puts it there: the side, how far from its
+    /// middle, and how big.
+    fn angelehnt(self) -> &'static [(f32, f32, [f32; 2])] {
+        match self {
+            Schmiede => &[(-1., 0.9, [0.5, 1.]), (1., -1.1, [0.6, 0.8])],
+            Holzfaeller => &[(1., 0.2, [0.6, 0.9])],
+            Backstube => &[(-1., 0.1, [0.6, 0.9])],
+            Braukeller => &[(1., 0.4, [0.6, 0.9])],
+            Salzerei => &[(1., 0.6, [0.5, 0.6])],
             _ => &[],
         }
     }
@@ -503,7 +531,9 @@ impl Welt {
         let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
         // What stands in an open workshop is no fence, but nobody walks through it either.
         let bock = self.bauten.iter().filter(|b| b.fertig()).flat_map(|b| b.art.gestelle().iter().map(|&(o, mass)| (b.welt(o), b.dreh, mass)));
-        feld.chain(garten).chain(bock).collect()
+        // From the bench behind it the nearest free field may lie on the far side of the loom.
+        let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
+        feld.chain(garten).chain(bock).chain(webstuhl).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
@@ -515,6 +545,18 @@ impl Welt {
             }
             for &(x, z, mass) in b.fertig().then(|| b.art.vorbau()).unwrap_or_default() {
                 crate::bauen::wand(w, b.welt([x * b.reihe(), z]), b.dreh, mass, 0.36);
+            }
+            if let Some((o, mass)) = b.lange_treppe() {
+                crate::bauen::wand(w, b.welt(o), b.dreh, mass, 0.05);
+            }
+            // The tub of flowers or the pumpkins on the inner side of the door (bild::spuren).
+            if b.art == Wohnhaus && b.fertig() {
+                let (t, (s, c)) = (b.tuer(), b.dreh.sin_cos());
+                let x = (t[0] - b.ort[0]) * c - (t[1] - b.ort[1]) * s;
+                crate::bauen::wand(w, b.welt([x - x.signum() * 1.13, b.mass()[1] / 2. + 0.32]), b.dreh, [0.6, 0.6], 0.2);
+            }
+            for &(seite, z, mass) in b.fertig().then(|| b.art.angelehnt()).unwrap_or_default() {
+                crate::bauen::wand(w, b.welt([seite * (b.mass()[0] / 2. + 0.28), z]), b.dreh, mass, 0.2);
             }
             for &(o, mass) in b.fertig().then(|| b.art.gestelle()).unwrap_or_default() {
                 // The ways between them are narrower than a field: only what is covered by it is closed.

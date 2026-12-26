@@ -53,6 +53,26 @@ fn vor_der_tuer_steht_man_nicht_im_nachbarhaus() {
     let p = w.vor_der_tuer(h);
     assert!(w.karte.frei(p) && w.bauten.iter().all(|b| !b.drin(p, 0.)), "{p:?}");
 }
+/// A child waits right at the wall of the store. Whoever comes to take its hand stands before the wall, not in it.
+#[test]
+fn an_der_wand_steht_man_davor_und_nicht_darin() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(crate::Art::Lager, [21., 21.], 0.4);
+    w.nach_dem_laden();
+    let b = w.bau(id).unwrap().clone();
+    let [breit, tief] = b.mass();
+    let mut n = 0;
+    for k in 0..40 {
+        let q = k as f32 / 40. - 0.5;
+        for (p, von) in [([breit / 2. + 0.45, q * tief], [-breit, 0.]), ([-breit / 2. - 0.45, q * tief], [breit, 0.]), ([q * breit, -tief / 2. - 0.45], [0., tief])] {
+            let (kind, von) = (b.welt(p), b.welt(von));
+            let hier = w.gegenueber(kind, von);
+            n += w.karte.frei(hier) as u32;
+            assert!(!b.drin(hier, 0.1), "{p:?}: {hier:?}");
+        }
+    }
+    assert!(n > 100, "{n}");
+}
 #[test]
 fn auch_spaeter_vergeht_kein_halber_tag_ohne_frage() {
     let mut w = Welt::neu(1);

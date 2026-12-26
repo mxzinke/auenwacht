@@ -109,6 +109,9 @@ pub struct Bitte {
     /// Since the word was given it has been there for the taking. Then it counts as kept, whatever the family made of it.
     #[serde(default)]
     pub besorgt: bool,
+    /// When they came with it.
+    #[serde(default)]
+    pub seit: f64,
 }
 impl Anliegen {
     /// Days a word has time.
@@ -137,6 +140,8 @@ pub fn nachtragend(g: crate::welt::Grund) -> u32 {
 }
 /// Days a family stays away from the gate once it has had its say, from the market town on.
 const PAUSE: f64 = 7.;
+/// So long nobody else comes with what somebody has just asked for.
+const NOCHMAL: f64 = 1.2 * TAG as f64;
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
 const AM_TOR: f64 = 150.;
@@ -513,7 +518,9 @@ impl Welt {
                 } else {
                     4.5
                 } * TAG as f64;
-                if !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
+                // Never the same twice in a row: while one waits for it, and the evening after, another family has something else to say.
+                let eben = self.bitten.iter().any(|b| b.was == a && (matches!(b.stand, Stand::Offen | Stand::Versprochen) || self.zeit - b.seit < NOCHMAL));
+                if !eben && !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
                     neu.push((w - h.laune, h.id, a));
                 }
             }
@@ -552,6 +559,7 @@ impl Welt {
                 trotz: 0.,
                 mal,
                 besorgt: false,
+                seit: self.zeit,
             });
             let ort = self.bauten[0].tuer();
             self.melde(Was::Bitte(name), ort);

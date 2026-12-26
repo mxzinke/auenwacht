@@ -352,6 +352,9 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Fegen, 13., Wirkung::Nichts));
             return p;
         }
+        if m.fuhre == Fuhre::Hand && self.arbeitszeit() && self.hofrunde(m, &mut p) {
+            return p;
+        }
         self.musse(m, &mut p);
         p
     }

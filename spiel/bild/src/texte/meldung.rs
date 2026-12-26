@@ -217,7 +217,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             let haupt = regeln::fehde::HAUPTLEUTE[*h as usize];
             match k {
                 K::Brief => schlecht("grund", wappen, format!("{} schreibt uns. Der Brief kommt mit Pfahl", h.name())),
-                K::Helfer => gut("grund", wappen, format!("{} schickt fünf Leute. Sie fragen nach dem Essen", h.name())),
+                K::Helfer => gut("grund", wappen, format!("Fünf Leute von {} sind da. Sie fragen nach dem Essen", h.name())),
                 K::Hungrig => schlecht("grund", "hunger", format!("Die Leute von {} haben nichts zu essen. Sie schauen schon das Schwein an", h.name())),
                 K::Lager(n) => schlecht("grund", wappen, format!("{haupt} lagert mit {n} Leuten vor dem Tor")),
                 K::Sturm => schlecht("grund", wappen, format!("{haupt} ruft: Drauf! Und bleibt sitzen")),
@@ -314,7 +314,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Gesund(n) => gut("grund", "wort", format!("{n} ist wieder gesund")),
         Was::Auftrag(h, 1) => gut("rang", &s(regeln::wunsch::Rang::Stadt.name()), format!("{} ist zufrieden", h.name())),
         Was::Auftrag(h, _) => schlecht("grund", "wortbruch", format!("{} ist beleidigt", h.name())),
-        Was::Frei => gut("rang", &s(regeln::wunsch::Rang::Stadt.name()), format!("{ort} ist freie Stadt!")),
+        Was::Frei => gut("rang", &s(regeln::wunsch::Rang::Stadt.name()), format!("{ort} ist frei! Zur Reichsstadt fehlt noch die Kirche")),
         Was::Verdorben(x, n) => schlecht("ware", &s(x.name()), format!("{n} verdorben")),
         Was::Ring(0) => gut("bau", "mauer", "Der Ring ist zu!".into()),
         Was::Ring(1) => gut("bau", "mauer", "Ringsum Stein!".into()),

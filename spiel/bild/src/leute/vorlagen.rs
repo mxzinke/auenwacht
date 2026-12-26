@@ -3,7 +3,7 @@ use super::*;
 
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
-pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 39] = [
+pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 41] = [
     ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
     ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
     ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
@@ -11,6 +11,8 @@ pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 39] = [
     ("spiess_reden_2", "reden_2", "wache_stehen_tag", ""),
     ("spiess_lachen", "lachen", "wache_stehen_tag", ""),
     ("spiess_staunen", "staunen", "wache_stehen_tag", ""),
+    ("spiess_bestaunen", "bestaunen", "wache_stehen_tag", ""),
+    ("bogen_bestaunen", "bestaunen", "", "bogen_stehen"),
     ("spiess_winken", "winken", "wache_stehen_tag", "~"),
     ("spiess_zeigen", "zeigen", "wache_stehen_tag", "~"),
     ("spiess_rufen", "rufen", "wache_stehen_tag", ""),
