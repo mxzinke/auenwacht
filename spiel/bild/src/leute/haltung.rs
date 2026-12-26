@@ -44,7 +44,10 @@ pub(super) struct Umstand<'a> {
 impl<'a> Umstand<'a> {
     pub(super) fn neu(m: &Mensch, welt: &'a Welt, oben: Oben, nacht: f32, sitzen: &[(u32, Ort)], stockt: &mut f32, dt: f32) -> Self {
         let art = sorte(m);
-        let wacht = match welt.ist_wache(m) {
+        // Whoever lends a hand on the land has left spear and bow at the tower.
+        let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_)) | Tun::Tu(Haltung::Sicheln, ..));
+        let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
+        let wacht = match welt.ist_wache(m) && !auf_dem_feld {
             true if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
             true if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
             _ => Wacht::Keine,
@@ -248,7 +251,8 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     // Only a find on the ground makes anybody bend down; the castle or a passer-by is looked up at.
     let fund = |v: &regeln::vorfall::Vorfall| matches!(v.was, regeln::vorfall::Sache::Fund | regeln::vorfall::Sache::Nachtsuche) && regeln::abstand(v.ort, m.ort) < 4.;
     if m.haltung == Haltung::Staunen && (m.wer == Wer::Kind || clip.ends_with("_staunen")) && !welt.vorfall.as_ref().is_some_and(fund) {
-        clip = format!("{art}_bestaunen");
+        // With the spear or the bow that is in hand.
+        clip = format!("{}bestaunen", clip.strip_suffix("staunen").unwrap_or(&format!("{art}_")));
     }
     // It comes from the wagon behind: visible once the arms are up, not on the way there.
     if m.fuhre == Fuhre::Ochse && m.haltung == Haltung::Ablegen && m.seit < 0.3 {

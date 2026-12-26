@@ -192,6 +192,10 @@ impl Welt {
     pub fn hat_rauch(&self, haus: u32) -> bool {
         self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut > 0.)
     }
+    /// The last log is burning down and there is no other in the house.
+    pub fn glimmt_nur(&self, haus: u32) -> bool {
+        self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut < 1.) && self.bau(haus).is_some_and(|b| b.lager.waerme() == 0)
+    }
     pub(crate) fn nur_kinder(&self, h: u32) -> bool {
         let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)

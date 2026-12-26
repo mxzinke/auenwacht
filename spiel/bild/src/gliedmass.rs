@@ -15,6 +15,8 @@ const DREHT: f32 = 0.12;
 pub struct Fuehler {
     base: Base<SkeletonModifier3D>,
     posen: Vec<Transform3D>,
+    /// Where the skeleton stood then. Whoever asks finds it one step further on.
+    welt: Transform3D,
     neu: bool,
 }
 #[godot_api]
@@ -24,7 +26,7 @@ impl ISkeletonModifier3D for Fuehler {
         let welt = g.get_global_transform();
         self.posen.clear();
         self.posen.extend((0..g.get_bone_count()).map(|i| welt * g.get_bone_global_pose(i)));
-        self.neu = true;
+        (self.welt, self.neu) = (welt, true);
     }
 }
 /// One body in one picture, as whoever owns it sees it.
@@ -206,7 +208,7 @@ impl Gliedmass {
             self.leib(l, uhr, dt);
         }
     }
-    fn leib(&mut self, l: Leib, uhr: f32, dt: f32) {
+    fn leib(&mut self, mut l: Leib, uhr: f32, dt: f32) {
         let art = l.gestell.get_bone_name(0).to_string();
         let p = self.plaene.entry(art).or_insert_with(|| plan(&l.gestell));
         let s = self.spuren.entry(l.id).or_default();
@@ -228,12 +230,12 @@ impl Gliedmass {
         if f.get_index() != l.gestell.get_child_count() - 1 {
             l.gestell.clone().move_child(&*f, -1);
         }
-        let posen = {
+        let (posen, zurueck) = {
             let mut f = f.bind_mut();
             if !std::mem::take(&mut f.neu) {
                 return;
             }
-            f.posen.clone()
+            (f.posen.clone(), f.welt * l.gestell.get_global_transform().affine_inverse())
         };
         if s.clip != l.clip {
             s.vorher = std::mem::replace(&mut s.clip, l.clip.clone());
@@ -243,6 +245,7 @@ impl Gliedmass {
         }
         let weich = s.seit < UEBERGANG;
         let was = if weich { format!("{} -> {}", s.vorher, s.clip) } else { s.clip.clone() };
+        l.wurzel = zurueck * l.wurzel;
         let o = l.wurzel.origin;
         let wo = format!("{} [{:.1} {:.1}] {:.2}h {}", l.name, o.x, o.z, uhr, l.tut);
         // Feet.
@@ -282,7 +285,7 @@ impl Gliedmass {
         for d in l.dinge.iter().filter(|d| d.is_visible()) {
             let Some(m) = d.get_mesh() else { continue };
             let nr = m.instance_id().to_i64();
-            let lage = d.get_global_transform();
+            let lage = zurueck * d.get_global_transform();
             dinge.push((nr, lage));
             let name = m.get_name().to_string();
             let name = if name.is_empty() { m.get_path().to_string() } else { name };

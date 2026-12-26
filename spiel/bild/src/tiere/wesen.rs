@@ -9,7 +9,13 @@ impl Tiere {
         if dreh.abs() < 0.35 {
             return false;
         }
-        t.blick += dreh.clamp(-3.2 * dt, 3.2 * dt);
+        // No faster than the legs can follow.
+        let flink = match t.sorte {
+            Sorte::Huhn | Sorte::Katze | Sorte::Kraehe => 3.2,
+            Sorte::Hund => 2.4,
+            _ => 1.2,
+        } * dt;
+        t.blick += dreh.clamp(-flink, flink);
         t.noch = 0.;
         self.stelle(t, if matches!(t.sorte, Sorte::Katze | Sorte::Kraehe) { "sitzen" } else { "stehen" });
         true
@@ -20,6 +26,10 @@ impl Tiere {
         }
         t.noch -= dt;
         t.schreck = (t.schreck - dt).max(0.);
+        if t.hoch != 0. && t.clip != "fliegen" {
+            t.hoch *= 1. - (dt / t.sinkt.max(dt)).min(1.);
+            t.sinkt -= dt;
+        }
         let heim = welt.bau(t.heim);
         // Shyness first: each kind keeps its distance.
         let scheu = match t.sorte {
@@ -56,6 +66,12 @@ impl Tiere {
                     }
                     return self.lebe(t, welt, &[], nacht, dt, schlaege, false);
                 }
+                // A deer with its back to the thicket looks for a way past, and without one it freezes.
+                let frei = |w: f32| t.sorte != Sorte::Reh || (1..=6).all(|k| tritt(welt, t, [t.ort[0] + k as f32 * w.sin(), t.ort[1] + k as f32 * w.cos()]));
+                let Some(w) = [0., 0.5, -0.5, 1., -1., 1.5, -1.5].into_iter().map(|d| w + d).find(|w| frei(*w)) else {
+                    t.schreck = 2.;
+                    return self.lebe(t, welt, &[], nacht, dt, schlaege, schur);
+                };
                 let r = match t.sorte {
                     Sorte::Reh => 26.,
                     Sorte::Kraehe => 34.,
@@ -104,25 +120,37 @@ impl Tiere {
             let futter = t.hunger.platz.is_some();
             if l < v * dt + 0.08 {
                 t.flug = 0.;
-                (t.ziel, t.eilig, t.hoch) = (None, false, 0.);
+                (t.ziel, t.eilig) = (None, false);
                 t.noch = 0.;
             } else {
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 // The light ones turn on the spot, the heavy ones take their time. The last bit goes slower.
                 let flink = match t.sorte {
-                    _ if t.eilig => 7.5,
+                    Sorte::Huhn | Sorte::Katze | Sorte::Kraehe if t.eilig => 7.5,
+                    Sorte::Reh if t.eilig => 4.,
+                    _ if t.eilig => 3.,
                     Sorte::Huhn | Sorte::Katze | Sorte::Hund => 4.,
-                    Sorte::Reh => 1.9,
                     _ => 1.5,
                 } * (dreh.abs() / 0.3 + 0.12).min(1.);
+                // Four long legs under a heavy body follow a turn only as they walk: it goes round in an arc.
+                let schwer = matches!(t.sorte, Sorte::Reh | Sorte::Schaf | Sorte::Ochse | Sorte::Schwein) && !t.eilig;
+                let [steht, geht] = if t.sorte == Sorte::Reh { [0.1, 0.25] } else { [0.2, 0.6] };
+                let flink = if schwer { flink.min(steht + geht * t.v / geh.max(0.1)) } else { flink };
                 t.blick += dreh.clamp(-flink * dt, flink * dt);
                 let v = if t.sorte == Sorte::Kraehe {
                     v * (1. - dreh.abs() * 0.45).max(0.1)
                 } else {
                     let zieht = if t.eilig { 7. } else { 1.6 } * (0.4 + geh);
                     let bremst = if t.hunger.weg.is_empty() { (2. * zieht * l).sqrt().max(0.25 * geh) } else { v };
-                    let soll = if dreh.abs() > 1.15 { 0. } else { v * (1. - dreh.abs() * 0.6).max(0.1) }.min(bremst);
+                    let soll = if schwer && dreh.abs() > 1.15 && l > 2.2 {
+                        0.5 * geh
+                    } else if dreh.abs() > 1.15 {
+                        0.
+                    } else {
+                        v * (1. - dreh.abs() * 0.6).max(0.1)
+                    }
+                    .min(bremst);
                     t.v += (soll - t.v).clamp(-2. * zieht * dt, zieht * dt);
                     t.v
                 };
@@ -160,6 +188,18 @@ impl Tiere {
             return;
         }
         t.v = 0.;
+        // Nobody sits down on the cat, and it does not wait to be trodden on.
+        if matches!(t.sorte, Sorte::Katze | Sorte::Hund | Sorte::Schwein)
+            && let Some(l) = leute.iter().find(|l| abstand(l.0, t.ort) < if l.1 > 0.3 { 0.75 } else { 0.5 })
+        {
+            let weg = (t.ort[0] - l.0[0]).atan2(t.ort[1] - l.0[1]) + self.z() - 0.5;
+            let p = [1.1, 0.6].into_iter().flat_map(|r| [0., 0.9, -0.9, 1.8, -1.8].map(|w| [t.ort[0] + r * (weg + w).sin(), t.ort[1] + r * (weg + w).cos()]));
+            t.ziel = p.into_iter().find(|&p| tritt(welt, t, p));
+            if t.ziel.is_some() {
+                (t.eilig, t.noch) = (l.1 > 0.3, 0.2);
+                return;
+            }
+        }
         if t.noch > 0. {
             return;
         }
@@ -184,8 +224,9 @@ impl Tiere {
         let um = |s: &mut Self, r0: f32, r1: f32| {
             let (w, r) = (s.z() * 6.283, r0 + (r1 - r0) * s.z());
             let p = [cx + r * w.sin(), cz + r * w.cos()];
+            let eng = t.sorte == Sorte::Schwein && am_kram(welt, p);
             // A ford is a way through the water, no place to scratch about.
-            (welt.karte_frei(p) && !welt.land.am_bach(p, 0.2)).then_some(p)
+            (!eng && welt.karte_frei(p) && !welt.land.am_bach(p, 0.2)).then_some(p)
         };
         match t.sorte {
             Sorte::Huhn | Sorte::Schwein if nacht => {
@@ -273,8 +314,9 @@ impl Tiere {
                         if self.wendet(t, l.0, dt) {
                             return;
                         }
-                        self.stelle(t, if z < 0.5 { "sitzen" } else { "stehen" });
-                        t.noch = rast(1., 2.5);
+                        // Once down it stays down for a while.
+                        self.stelle(t, if z < if t.clip == "sitzen" { 0.85 } else { 0.5 } { "sitzen" } else { "stehen" });
+                        t.noch = rast(1.5, 3.5);
                     }
                     None if abstand(lager, t.ort) > 7. => {
                         t.ziel = futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop();

@@ -7,6 +7,13 @@ pub fn stein(w: &mut Werk, p: V, r: f32, h: f32) {
     w.kranz(0.076, Erde, c * 0.78, p, &[(r * 0.81, -h * 0.8), (r, h * 0.13), (r * 0.68, h * 0.85), (0., h)], 5);
 }
 pub fn gras(w: &mut Werk, p: V, h: f32) {
+    halme(w, p, h, if h > 0.3 { 7 } else { 10 }, 0.06, false);
+}
+/// A tuft among hundreds: fewer blades, a little broader, and pointed below, where the others hide them.
+pub fn rasen(w: &mut Werk, p: V, h: f32) {
+    halme(w, p, h, 6, 0.07, true);
+}
+fn halme(w: &mut Werk, p: V, h: f32, n: usize, breit: f32, spitz: bool) {
     let c = V(0.4, 0.5, 0.1) * w.los.zw(0.84, 1.3);
     if !w.nah {
         for j in 0..7 {
@@ -27,19 +34,25 @@ pub fn gras(w: &mut Werk, p: V, h: f32) {
         (0..21).for_each(|_| _ = los.zw(0., 1.));
         los
     };
-    let n = if h > 0.3 { 7 } else { 10 };
     for j in 0..n {
         let d = kreis(j as f32 * 2.39 + h * 22.);
-        let quer = Y.kreuz(d) * (h * 0.06);
+        let quer = Y.kreuz(d) * (h * breit);
         let a = p + d * (h * 0.2 * (j as f32 / n as f32));
         let (hoch, weit) = (w.los.zw(h * 0.5, h), w.los.zw(h * 0.15, h * 0.75));
-        let m = a + Y * (hoch * 0.62) + d * (weit * 0.38);
+        // Where a pointed blade is broadest it would look like an arrowhead higher up.
+        let (auf, vor) = if spitz { (0.42, 0.2) } else { (0.62, 0.38) };
+        let m = a + Y * (hoch * auf) + d * (weit * vor);
         let e = a + Y * hoch + d * weit;
         let f = c * w.los.zw(0.8, 1.25);
         for (l, r) in [(quer, quer * -1.), (quer * -1., quer)] {
             // Both sides look half to the sky.
             let n = |a: V, b: V, c: V| [((b - a).kreuz(c - a).eins() + Y * 0.5).eins(); 4];
-            w.gebogen(0.96, Pflanze, f * 0.72, &[a + l, m + l * 0.8, m + r * 0.8, a + r], &n(a + l, m + l * 0.8, m + r * 0.8), 0.);
+            let unten = n(a + l, m + l * 0.8, m + r * 0.8);
+            if spitz {
+                w.gebogen(0.96, Pflanze, f * 0.72, &[a, m + l * 0.8, m + r * 0.8], &unten[1..], 0.);
+            } else {
+                w.gebogen(0.96, Pflanze, f * 0.72, &[a + l, m + l * 0.8, m + r * 0.8, a + r], &unten, 0.);
+            }
             w.gebogen(0.96, Pflanze, V(f.0 * 1.3, f.1 * 1.18, f.2 * 1.1), &[m + l * 0.8, e, m + r * 0.8], &n(m + l * 0.8, e, m + r * 0.8), 0.);
         }
     }

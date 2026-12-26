@@ -1,5 +1,50 @@
 use super::*;
 
+/// Before the woodcutter's hut lies a row of trunks: carts drove right over it. The door stays free, whichever way it faces.
+#[test]
+fn ueber_die_staemme_vor_der_huette_fuehrt_kein_weg() {
+    let mut w = crate::Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+    let o = o.into_iter().find(|&[x, y]| (-7..=7).all(|k| (-7..=7).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+    for k in 0..24 {
+        let mut w = w.clone();
+        let id = w.stelle_hin(Holzfaeller, o, k as f32 * 0.2618 + 0.05);
+        w.karte_pruefen();
+        let b = w.bau(id).unwrap();
+        let p = |x: f32, z: f32| b.welt([x * b.reihe(), z]);
+        for x in [1.4, 2., 2.6] {
+            assert!(!w.karte.sieht(p(x, 5.5), p(x, 2.2)), "turned {k}: across the trunks at {x}");
+        }
+        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(Land::ort(f), b.tuer()) < 0.8), "turned {k}: the door is blocked");
+        assert!(w.karte.sieht(p(-1., 6.), p(-0.4, 3.2)), "turned {k}: no way to the door");
+    }
+}
+
+/// Nobody walks through the rail of a long flight of steps, and from the street one still gets to its foot.
+#[test]
+fn quer_ueber_die_lange_haustreppe_fuehrt_kein_weg() {
+    let mut w = crate::Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+    let o = o.into_iter().find(|&[x, y]| (-9..=9).all(|k| (-9..=9).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+    let mut lang = 0;
+    for k in 0..24 {
+        let mut w = w.clone();
+        let id = w.stelle_hin(Wohnhaus, o, k as f32 * 0.2618 + 0.05);
+        // The one kind of house that has it.
+        w.bau_mut(id).unwrap().saat = (0..8).find(|s| (s * 7919 + Wohnhaus as u64) % 8 == 1).unwrap();
+        w.hof_geaendert();
+        w.karte_pruefen();
+        let b = w.bau(id).unwrap();
+        let vorn = b.mass()[1] / 2.;
+        lang += !w.karte.sieht(b.welt([-3.2, vorn + 0.9]), b.welt([0.8, vorn + 0.9])) as u32;
+        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(Land::ort(f), b.tuer()) < 1.), "turned {k}: the door is blocked");
+        assert!(w.karte.sieht(b.welt([-1.25, vorn + 4.5]), b.welt([-1.25, vorn + 2.4])), "turned {k}: no way to the steps");
+    }
+    assert_eq!(lang, 24);
+}
+
 /// The town wall runs right past the front door: nobody has to stand in it for the baskets there, what does not fit goes inside.
 #[test]
 fn vor_dem_haus_an_der_mauer_steht_niemand_in_ihr() {
@@ -19,4 +64,25 @@ fn vor_dem_haus_an_der_mauer_steht_niemand_in_ihr() {
         assert!(w.karte.frei(hier), "{g:?} bei {hier:?}");
     }
     assert!((1..6).contains(&drinnen(&w)), "{}", drinnen(&w));
+}
+
+/// Whoever gets up from the bench beside the loom goes round it, however the house is turned.
+#[test]
+fn von_der_bank_fuehrt_kein_weg_durch_den_webstuhl() {
+    for k in 0..12 {
+        let mut w = crate::Welt::neu(1);
+        (w.ohne_vorfaelle, w.offen) = (true, 10);
+        let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+        let o = o.into_iter().find(|&[x, y]| (-9..=9).all(|k| (-9..=9).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+        let haus = w.stelle_hin(Handwerkerhaus, o, k as f32 * 0.5236);
+        w.nach_dem_laden();
+        let b = w.bau(haus).unwrap().clone();
+        let stuhl = (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]);
+        let vorn = b.mass()[1] / 2. + 0.51;
+        for x in [-1.52, -0.58] {
+            let mut p = vec![b.welt([x, vorn])];
+            p.extend(w.karte.suche(p[0], b.tuer()).unwrap());
+            assert!(!p.windows(2).any(|q| crate::weg::kreuzt(q[0], q[1], &stuhl)), "turned {k}, from {x}: {p:?}");
+        }
+    }
 }

@@ -1,6 +1,6 @@
 use godot::classes::{
-    Camera3D, DirectionalLight3D, Environment, RenderingServer, WorldEnvironment, directional_light_3d::ShadowMode, environment as env, light_3d::Param,
-    rendering_server::GlobalShaderParameterType as Typ,
+    ArrayMesh, Camera3D, DirectionalLight3D, Environment, MeshInstance3D, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::ShadowMode, environment as env,
+    geometry_instance_3d::ShadowCastingSetting, light_3d::Param, mesh, rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
 use regeln::{Welt, wetter};
@@ -15,7 +15,7 @@ pub struct Wetter {
     pub nass: f32,
 }
 pub struct Licht {
-    /// The sky is painted even where nobody sees it, to compare.
+    /// Godot lays its haze over everything behind the valley in a pass of its own, to compare.
     immer: bool,
     pub wetter: Wetter,
     pub niederschlag: f32,
@@ -30,6 +30,7 @@ pub struct Licht {
     haelt: Option<(f64, f32, f32)>,
     licht: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
+    kuppel: Gd<MeshInstance3D>,
     /// The curve every picture goes through, and the daylight it was drawn for.
     ton: Gd<godot::classes::Gradient>,
     getont: f32,
@@ -64,6 +65,26 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
 
 fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
     (0..7).for_each(|i| luft.set_glow_level(i as i32, [0.8, 0.4, 0.1].get(usize::wrapping_sub(i, ab)).copied().unwrap_or(0.)));
+}
+
+/// Nothing behind everything, not even haze. A plain colour or Godot's own sky would be painted in a pass of its own after everything solid.
+/// Nobody ever starts a camera feed, so there is none to show.
+const LEER: env::BgMode = env::BgMode::CAMERA_FEED;
+
+/// One triangle over the whole picture at the far end of everything, see himmel.gdshader.
+fn himmel_flaeche() -> Gd<MeshInstance3D> {
+    let mut felder = VarArray::new();
+    felder.resize(mesh::ArrayType::MAX.ord() as usize, &Variant::nil());
+    let ecken = PackedVector3Array::from([Vector3::new(-1., -1., 0.), Vector3::new(3., -1., 0.), Vector3::new(-1., 3., 0.)]);
+    felder.set(mesh::ArrayType::VERTEX.ord() as usize, &ecken.to_variant());
+    let mut netz = ArrayMesh::new_gd();
+    netz.add_surface_from_arrays(mesh::PrimitiveType::TRIANGLES, &felder);
+    let mut k = MeshInstance3D::new_alloc();
+    k.set_mesh(&netz);
+    k.set_material_override(&crate::stoff("himmel", &["windbild", "feld"]));
+    k.set_custom_aabb(Aabb::new(Vector3::ONE * -5000., Vector3::ONE * 10000.));
+    k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    k
 }
 
 /// What all shaders share has to be there before the first of them is read.
@@ -117,12 +138,7 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         angaben();
         let mut luft = Environment::new_gd();
-        let mut kuppel = godot::classes::Sky::new_gd();
-        kuppel.set_radiance_size(godot::classes::sky::RadianceSize::SIZE_32);
-        kuppel.set_process_mode(godot::classes::sky::ProcessMode::INCREMENTAL);
-        kuppel.set_material(&crate::stoff("himmel", &["windbild", "feld"]));
-        luft.set_sky(&kuppel);
-        luft.set_background(env::BgMode::SKY);
+        luft.set_background(LEER);
         // Our shaders reckon what the sky sends into the shade, see luftlicht.gdshaderinc. Only Godot's own materials get this one colour.
         luft.set_ambient_source(env::AmbientSource::COLOR);
         luft.set_reflection_source(env::ReflectionSource::DISABLED);
@@ -156,6 +172,8 @@ impl Licht {
         haken.set_compositor_effects(&alle);
         himmel.set_compositor(&haken);
         eltern.add_child(&himmel);
+        let kuppel = himmel_flaeche();
+        eltern.add_child(&kuppel);
         let mut licht = DirectionalLight3D::new_alloc();
         licht.set_shadow(true);
         licht.set_shadow_mode(ShadowMode::PARALLEL_2_SPLITS);
@@ -168,6 +186,7 @@ impl Licht {
             immer: false,
             ton,
             getont: 1.,
+            kuppel,
             zeit: None,
             haelt: None,
             streulicht: Vector3::ZERO,
@@ -202,9 +221,9 @@ impl Licht {
     pub fn nochmal(&mut self) {
         self.zeit = None;
     }
-    /// Godot paints the sky in a pass of its own, also when nobody sees it. From above the hills around the valley fill the whole
-    /// picture: as long as the two upper corners hit the ground on this side of their far rim there is no sky to paint.
-    pub fn kuppel(&mut self, kamera: &Gd<Camera3D>) {
+    /// From above the hills around the valley fill the whole picture: as long as the two upper corners hit the ground on this side of
+    /// their far rim there is no sky to paint.
+    pub fn himmel(&mut self, kamera: &Gd<Camera3D>) {
         let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
         let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
         let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
@@ -214,7 +233,10 @@ impl Licht {
             let weit = (o.y + 5.) / -v.y;
             v.y < -0.01 && weit < 540. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < 435.
         });
-        let wie = if land && !self.immer { env::BgMode::COLOR } else { env::BgMode::SKY };
+        if self.kuppel.is_visible() == land {
+            self.kuppel.set_visible(!land);
+        }
+        let wie = if self.immer { env::BgMode::COLOR } else { LEER };
         if self.luft.get_background() != wie {
             self.luft.set_background(wie);
         }
@@ -332,7 +354,7 @@ impl Licht {
             tonung(&mut self.ton, tag);
         }
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
-        // Only where the picture is not yet painted while it is mirrored: leaves come after the water. Black as under the sky, see `kuppel`.
+        // Only where the picture is not yet painted while it is mirrored: leaves come after the water. Black as `LEER` leaves it.
         luft.set_bg_color(Color::BLACK);
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         // In the rain the far side of the village goes under in grey.
@@ -357,7 +379,9 @@ impl Licht {
         for (name, wert) in [("dunstfarbe", dunstfarbe), ("dunstsonne", ton * energie * PI * streut)] {
             rs.global_shader_parameter_set(name, &wert.to_variant());
         }
-        luft.set_fog_sky_affect(0.12 + 0.8 * w.nebel);
+        if let Some(mut m) = self.kuppel.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            m.set_shader_parameter("dunst", &(0.12 + 0.8 * w.nebel).to_variant());
+        }
     }
 }
 

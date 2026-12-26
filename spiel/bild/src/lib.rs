@@ -9,6 +9,7 @@ mod blickfeld;
 mod brand;
 mod buch;
 mod dunkel;
+mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;

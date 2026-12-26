@@ -266,8 +266,9 @@ fn am_saegebock_kommt_jeder_vorbei() {
     (w.leute[0].ort, w.leute[0].drin, w.leute[0].arbeit) = (bei(0.24435, -0.274006), None, None);
     w.leute[0].plan = [Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into();
     let (mut fest, mut zahl) = (Vec::new(), 0);
+    // From all round the trestle; the fields under it are closed.
     for (k, q) in (0..9).flat_map(|k| (0..9).map(move |q| (k, q))) {
-        let (von, ziel) = (bei(-0.4 + 0.05 * k as f32, -1.6 + 0.05 * q as f32), bei(0., 9.));
+        let (von, ziel) = (bei(-1.7 + 0.35 * k as f32, -2.9 + 0.2 * q as f32), bei(0., 9.));
         if !w.karte.frei(von) || !w.karte.gut(ziel) {
             continue;
         }
