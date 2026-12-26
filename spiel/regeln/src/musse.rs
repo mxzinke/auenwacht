@@ -333,7 +333,13 @@ impl Welt {
             return false;
         }
         self.aus_dem_haus(m, id, p);
-        p.extend([Tun::Geh(o), Tun::Schau(hin), tu(Haltung::Rufen, 2.6), Tun::Tu(Haltung::Saeen, 11., Wirkung::Hofwerk(id, Griff::Huehner)), tu(Haltung::Stehen, 6.)]);
+        p.extend([
+            Tun::Geh(o),
+            Tun::Schau(hin),
+            tu(Haltung::Rufen, 2.6),
+            Tun::Tu(Haltung::Saeen, 11., Wirkung::Hofwerk(id, Griff::Huehner)),
+            Tun::Tu(Haltung::Stehen, 6., Wirkung::Hofwerk(id, Griff::Huehner)),
+        ]);
         true
     }
     /// In at the own door to fetch something, unless one is there already.

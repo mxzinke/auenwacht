@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap,alpha_to_coverage;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
 #include "wiese.gdshaderinc"
 // Light from the windows, as it falls on the ground.
 uniform sampler2D lichtkarte : filter_linear,repeat_disable;
@@ -11,7 +11,7 @@ instance uniform vec3 stand=vec3(1.,0.,1.);
 varying float fenster;
 varying vec3 ort;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=INSTANCE_CUSTOM.y;
@@ -34,8 +34,10 @@ void vertex(){
     ort=VERTEX;
     fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;
     COLOR.rgb*=wolkenschatten(fuss.xz)*(1.-.22*nass);
+    SONNENWAERTS_WELT
 }
 void fragment(){
+    SEITE
     SPECULAR=0.;
     ROUGHNESS=.9;
     vec3 c=COLOR.rgb;
@@ -66,5 +68,5 @@ void fragment(){
     NORMAL=normalize(mix(mat3(VIEW_MATRIX)*vec3(0.,1.,0.),FRONT_FACING ? NORMAL : -NORMAL,rund));
     ALBEDO=mond(mix(c,schneeton(),weiss));
     if (tageslicht<1.) EMISSION=fensterlicht(fenster,c);
-    HIMMELSLICHT
+    BELICHTE_LAUB
 }

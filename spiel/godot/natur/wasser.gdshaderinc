@@ -1,7 +1,5 @@
-global uniform float schnee;
-global uniform float regen;
 #include "schnee.gdshaderinc"
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 global uniform vec2 wind;
 global uniform vec4 talton;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -248,5 +246,5 @@ void fragment() {
     ALBEDO=mix(c,weiss,schaum)*(1.-echt);
     EMISSION=((licht_grund+reflex)*(1.-schaum)+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y))*(1.-echt)+treffer.rgb*vec3(.86,.94,.96)*echt;
     ALPHA=haut;
-    HIMMELSLICHT
+    HIMMELSGABE
 }

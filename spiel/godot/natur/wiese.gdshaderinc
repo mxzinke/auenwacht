@@ -2,8 +2,6 @@
 #include "mond.gdshaderinc"
 global uniform float jahresgang;
 global uniform vec2 wind;
-global uniform float schnee;
-global uniform float nass;
 // What the character of the valley does to the grass; alpha: how much of it is peat and heather.
 global uniform vec4 talton;
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap;

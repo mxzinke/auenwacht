@@ -1,7 +1,6 @@
 shader_type spatial;
 render_mode cull_back, specular_disabled, diffuse_lambert;
 #include "mond.gdshaderinc"
-global uniform float schnee;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying float hoch;
 #include "res://natur/luftlicht.gdshaderinc"

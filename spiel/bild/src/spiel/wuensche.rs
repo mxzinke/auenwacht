@@ -1,4 +1,5 @@
 //! What the panels wish for, carried out in one place.
+use crate::ablage::{Anlass, Fremd, Partie};
 use crate::*;
 
 impl Spiel {
@@ -34,7 +35,10 @@ impl Spiel {
         self.will.take_if(|f| self.uhr - f.1 > 7.);
         let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
         if self.uhr - self.blatt_seit < 0.4 {
-            alle.retain(|w| !matches!(w, Wunsch::Laden(_) | Wunsch::Neu(_)));
+            alle.retain(|w| !matches!(w, Wunsch::Laden(_) | Wunsch::Neu(_) | Wunsch::Nochmal | Wunsch::Ohne));
+        }
+        if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Nochmal | Wunsch::Ohne)).cloned() {
+            alle = self.beantwortet(matches!(w, Wunsch::Ohne)).into_iter().collect();
         }
         let schon_gehoert = self.gleich.is_some();
         if let Some((w, noch)) = self.gleich.take() {
@@ -44,6 +48,16 @@ impl Spiel {
             }
             alle = vec![w];
         } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_))).cloned() {
+            // The village goes onto the shelf before anything falls over it: if that fails one is still in the middle of it.
+            let warum = match w {
+                Wunsch::Laden(i) => Some(Anlass::Laden(i)),
+                Wunsch::Neu(_) => Some(Anlass::NeuesDorf),
+                Wunsch::Messen(_) => Some(Anlass::Messen),
+                _ => None,
+            };
+            if warum.is_some_and(|a| !self.verlasse(a, &w)) {
+                return;
+            }
             let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_));
             if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
@@ -115,7 +129,7 @@ impl Spiel {
                 w
             };
             match w {
-                Wunsch::Ruf(_) => {}
+                Wunsch::Ruf(_) | Wunsch::Nochmal | Wunsch::Ohne => {}
                 Wunsch::Rueckweg => {
                     self.geh_rueckweg();
                     laut = "swipe";
@@ -280,6 +294,7 @@ impl Spiel {
                 }
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
+                Wunsch::Blatt(Some(Blatt::Titel)) if self.blatt != Some(Blatt::Titel) && !self.verlasse(Anlass::ZumAnfang, &w) => continue,
                 Wunsch::Blatt(b) => {
                     laut = if self.blatt == Some(Blatt::Hausbuch) {
                         "buchZu"
@@ -297,27 +312,30 @@ impl Spiel {
                     tafel::bogen::schlage_vor(None);
                     self.blatt_seit = self.uhr;
                     self.vor_dem_buch = None;
-                    let spielt = self.spielt();
                     if let Some(t) = &mut self.teile {
                         t.tafel.ruf_weg();
                     }
                     if matches!(self.blatt, Some(Blatt::Titel | Blatt::Ende)) && b.is_some_and(Blatt::vorn) {
                         self.tempo = -1.;
                     }
+                    if self.blatt == Some(Blatt::Ungesichert) {
+                        self.ungesichert = None;
+                    }
                     // What opened from the pause goes back there.
-                    let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(Blatt::vorn) { Some(Blatt::Menue) } else { b };
+                    let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(|b| b.vorn() && b != Blatt::Ungesichert) { Some(Blatt::Menue) } else { b };
                     if b == Some(Blatt::Hausbuch) && self.blatt != b {
                         self.schlage_auf();
                     }
                     self.blatt = if self.blatt == b { None } else { b };
                     if self.blatt == Some(Blatt::Tal) {
                         // Whoever has seen a village through a week knows the trade, unless he says otherwise.
-                        let schon = || (0..=VORIGES).filter_map(kurz).any(|k| k.tag.is_some_and(|t| t + 1 >= KENNERTAG));
+                        let schon = || ablage().belegt().into_iter().filter_map(|i| ablage().kopf(i)).any(|k| k.tag + 1 >= KENNERTAG);
                         self.kenner = einstellung("spiel", "kenner").map_or_else(schon, |k| k > 0.5);
                     }
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
-                    if b == Some(Blatt::Titel) && spielt {
-                        self.speichern(0);
+                    if b == Some(Blatt::Titel) && self.partie == Partie::Eigene {
+                        // From here on it only lives in the picture.
+                        (self.partie, self.verzichtet) = (Partie::Abgelegt, false);
                         self.abend = self.sanft;
                         // The evening comes down on the village as it is, and brings no weather of its own.
                         if let Some(t) = self.teile.as_mut().filter(|_| self.abend) {
@@ -378,43 +396,47 @@ impl Spiel {
                     }
                 }
                 Wunsch::Speichern(i) => {
-                    // Only the second click writes over another village.
-                    let fremd = kurz(i).filter(|k| {
-                        k.saat.map_or(k.name != self.welt.ortsname(), |s| s != self.welt.saat)
-                            || k.kennung != self.welt.kennung
-                            || k.jahr > self.welt.jahr() + 1
-                            || k.tag.is_some_and(|t| t > self.welt.tag())
-                    });
+                    // Only the second click writes over another village, or over one nobody can read.
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 7.);
-                    if let Some(k) = fremd.filter(|_| !gewarnt) {
-                        self.sicher = Some((i, self.uhr));
-                        self.rufe(&format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, k.datum(), k.leute));
-                        laut = "fehler";
-                    } else if self.speichern(i) {
-                        self.blatt = None;
-                        self.rufe(&format!("{} liegt sicher auf Platz {i}.", self.welt.ortsname().to_string()));
-                        laut = "seal";
-                    } else {
-                        self.rufe("Das ging nicht. Ist die Platte voll?");
-                        laut = "fehler";
+                    laut = "fehler";
+                    match ablage().fremd(i, &self.welt).filter(|_| !gewarnt) {
+                        Some(fremd) => {
+                            self.sicher = Some((i, self.uhr));
+                            self.rufe(&match fremd {
+                                Fremd::Dorf(k) => format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, texte::datum(k.tag, k.jahr), k.leute),
+                                Fremd::Unlesbar => "Da liegt ein Dorf, das ich nicht lesen kann. Noch ein Klick überschreibt es.".into(),
+                            });
+                        }
+                        None => match self.sichere(Anlass::VonHand(i)) {
+                            Ok(true) => {
+                                self.blatt = None;
+                                self.rufe(&format!("{} liegt sicher auf Platz {i}.", self.welt.ortsname().to_string()));
+                                laut = "seal";
+                            }
+                            Ok(false) => self.rufe("Hier gibt es nichts zu sichern."),
+                            Err(f) => self.rufe(&format!("Das ging nicht. {}", f.wort())),
+                        },
                     }
                 }
                 Wunsch::Laden(i) => self.laden(i),
                 Wunsch::Weiter => {
-                    // The latest that can still be read.
-                    let da = self.zuletzt_gespielt();
+                    // The latest that can still be read. What cannot is left alone.
+                    let da = ablage().zuletzt_gespielt();
                     let gut = self.gelesen.stand.as_ref().map(|s| s.0);
-                    if let Some(i) = gut.or_else(|| da.iter().copied().find(|&i| lies_stand(i).is_some())).or(da.first().copied()) {
+                    if let Some(i) = gut.or_else(|| da.iter().copied().find(|&i| ablage().lies(i).is_ok())).or(da.first().copied()) {
                         self.laden(i);
                     } else {
                         self.doch_nicht();
                     }
                 }
                 Wunsch::Neu(saat) => {
-                    if self.spielt() && !self.vorbei {
-                        self.speichern(0);
+                    if let Err(grund) = ablage().raeume_tisch()
+                        && !self.verzichtet
+                    {
+                        self.doch_nicht();
+                        self.frage_nach(&w, grund);
+                        continue;
                     }
-                    self.beiseite();
                     let p = profil::lade("Tal würfeln");
                     let mut welt = self.hole_neues(saat);
                     drop(p);
@@ -422,7 +444,7 @@ impl Spiel {
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // The menu changes it.
                     welt.name = texte::ortsname(saat).into();
-                    self.beginne(welt, |_| ());
+                    self.beginne(welt, Partie::Eigene, |_| ());
                 }
                 Wunsch::Kenner => {
                     self.kenner = !self.kenner;
@@ -456,23 +478,16 @@ impl Spiel {
                     }
                 }
                 Wunsch::Messen(lang) => {
-                    // The big town takes the place of the running one.
-                    if self.spielt() && !self.speichern(0) {
-                        self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
-                        continue;
-                    }
                     let da = self.gelesen.neu.take().map(|n| n.1);
                     if let Some(w) = da.or_else(|| Welt::laden(&FileAccess::get_file_as_string(messung::DORF).to_string()).ok()) {
-                        self.beginne(w, move |s| {
-                            s.schaustadt = false;
+                        // It stays the big town until a real village comes, also when the measuring is broken off.
+                        self.beginne(w, Partie::Messstadt, move |s| {
                             s.messung = Some(messung::Messung::neu(lang));
                             if let Some(t) = &mut s.teile {
                                 t.kamera.flug = 0.;
                                 t.tafel.vogt_sagt = None;
                             }
                         });
-                        // Until it is measured nobody plays in it either: whoever closes the window meanwhile keeps their own village.
-                        self.schaustadt = self.messung.is_none();
                     } else {
                         self.doch_nicht();
                     }
@@ -538,28 +553,25 @@ impl Spiel {
                 }
                 Wunsch::Fortgeschritten => self.fortgeschritten = !self.fortgeschritten,
                 Wunsch::Ende => {
-                    // From the title there is nothing left to save.
-                    if !self.spielt() {
-                        if !self.gute_nacht(false) {
-                            self.mach_feierabend();
-                            self.base().get_tree().quit();
-                        }
+                    if !self.verlasse(Anlass::Beenden, &w) {
+                        continue;
+                    }
+                    let gesichert = !self.verzichtet && self.tisch().wohin(Anlass::Beenden).is_some();
+                    self.partie = Partie::Abgelegt;
+                    if self.gute_nacht(gesichert) {
                         return;
                     }
-                    if self.speichern(0) || self.sicher.take().is_some_and(|s| s.0 == 0 && self.uhr - s.1 < 7.) {
-                        if self.gute_nacht(true) {
-                            return;
-                        }
-                        self.abschied = Some(self.uhr + 1.4);
-                        if let Some(t) = &mut self.teile {
-                            t.tafel.moment("Dein Dorf ist gesichert", ("knopf", "speichern"));
-                        }
-                        self.klick("seal");
+                    if !gesichert {
+                        self.mach_feierabend();
+                        self.base().get_tree().quit();
                         return;
                     }
-                    self.sicher = Some((0, self.uhr));
-                    self.rufe("Ich konnte das Dorf nicht sichern. Noch ein Klick beendet das Spiel ohne Sicherung.");
-                    laut = "fehler";
+                    self.abschied = Some(self.uhr + 1.4);
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.moment("Dein Dorf ist gesichert", ("knopf", "speichern"));
+                    }
+                    self.klick("seal");
+                    return;
                 }
                 Wunsch::Gruppe(g) => {
                     self.gruppe = g;

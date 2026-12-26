@@ -143,8 +143,11 @@ impl Zeichen {
     }
     /// Finds the border anew when land was gained or lost, beside the game.
     pub fn vermessen(&mut self, welt: &Welt) {
-        if let Some(neu) = self.vermesser.as_ref().and_then(|v| v.try_recv().ok()) {
-            (self.grenze, self.vermesser) = (neu, None);
+        match crate::heil::bote(&mut self.vermesser, false) {
+            Some(Ok(neu)) => self.grenze = neu,
+            // The old rope stays until land is gained or lost again.
+            Some(Err(())) => self.grenze.0 = welt.land.gebiete.iter().map(|g| g.eigen).collect(),
+            None => (),
         }
         let gleich = self.grenze.0.len() == welt.land.gebiete.len() && self.grenze.0.iter().zip(&welt.land.gebiete).all(|(a, g)| *a == g.eigen);
         if gleich || self.vermesser.is_some() {

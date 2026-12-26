@@ -223,7 +223,7 @@ impl Kamera {
             }
         } else if let Ok(g) = e.clone().try_cast::<InputEventPanGesture>() {
             // Two fingers. Godot says it in points of the screen, whatever the window makes of them, and the other way round: what the system calls natural stays natural.
-            let punkt = DisplayServer::singleton().screen_get_scale() / self.knoten.get_window().map_or(1., |f| f.get_content_scale_factor()).max(0.1);
+            let punkt = DisplayServer::singleton().screen_get_max_scale() / self.knoten.get_window().map_or(1., |f| f.get_content_scale_factor()).max(0.1);
             let w = -g.get_delta() * punkt * fenster;
             self.fuehre();
             if g.is_alt_pressed() {

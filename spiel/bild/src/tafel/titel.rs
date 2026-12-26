@@ -4,7 +4,7 @@ use super::*;
 impl Werk {
     /// A place to save to, written like the rows one loads from.
     pub(super) fn speicherplatz(&self, i: u32, breit: f32, gefragt: bool) -> Gd<Button> {
-        let k = crate::kurz(i);
+        let k = crate::ablage().kopf(i);
         let mut z = self.zeile(10);
         z.add_child(&self.bild(bild("knopf", "speichern"), 28., ""));
         let hinweis = match &k {
@@ -15,12 +15,12 @@ impl Werk {
                 let mut n = self.passend(self.titel(&k.name, 20, true), platz);
                 n.set_custom_minimum_size(Vector2::new(platz, 0.));
                 z.add_child(&n);
-                z.add_child(&self.text(&k.datum(), 17, true));
-                format!("Platz {i} überschreiben? Da wohnen schon {} Leute, gesichert am {}.", k.leute, k.wann)
+                z.add_child(&self.text(&texte::datum(k.tag, k.jahr), 17, true));
+                format!("Platz {i} überschreiben? Da wohnen schon {} Leute, gesichert am {}.", k.leute, crate::wann(i))
             }
-            None if crate::gibt_es(i) => {
+            None if crate::ablage().gibt_es(i) => {
                 z.add_child(&self.text("Diese Seite ist zerrissen", 18, true));
-                format!("Platz {i}. Ein Klick sichert dieses Dorf hier.")
+                format!("Platz {i} überschreiben? Da liegt ein Dorf, das ich nicht lesen kann.")
             }
             None => {
                 let mut l = self.text(&format!("Platz {i} ist frei"), 18, true);
@@ -43,27 +43,21 @@ impl Werk {
     /// Every saved village: its rank, its name, how many live there, and when it was left.
     pub(super) fn staende(&self) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
-        for i in [0, 1, 2, 3, crate::VORIGES] {
-            let Some(k) = crate::kurz(i) else {
+        for i in crate::ablage().belegt() {
+            let platz = match i {
+                crate::ablage::LAUFENDES => "Zuletzt gespielt".to_string(),
+                crate::ablage::VORIGES => "Das Dorf davor".into(),
+                1..=3 => format!("Gesichert unter {i}"),
+                _ => "Zur Seite gelegt".into(),
+            };
+            let Some(k) = crate::ablage().kopf(i) else {
                 // Half a file is still a file: better a torn page than a village that is suddenly gone.
-                if crate::gibt_es(i) {
-                    let mut z = self.zeile(12);
-                    z.add_child(&self.bild(bild("grund", "trauer"), 54., ""));
-                    z.add_child(&self.titel("Diese Seite ist zerrissen", 23, true));
-                    z.add_child(&self.luft());
-                    z.add_child(&self.text(
-                        &if i == 0 {
-                            "Zuletzt gespielt".into()
-                        } else if i == crate::VORIGES {
-                            "Das Dorf davor".into()
-                        } else {
-                            format!("Gesichert unter {i}")
-                        },
-                        16,
-                        true,
-                    ));
-                    v.add_child(&z);
-                }
+                let mut z = self.zeile(12);
+                z.add_child(&self.bild(bild("grund", "trauer"), 54., ""));
+                z.add_child(&self.titel("Diese Seite ist zerrissen", 23, false));
+                z.add_child(&self.luft());
+                z.add_child(&self.text(&platz, 16, false));
+                v.add_child(&z);
                 continue;
             };
             let mut z = self.zeile(12);
@@ -72,20 +66,15 @@ impl Werk {
             n.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             n.set_custom_minimum_size(Vector2::new(230., 0.));
             n.add_child(&self.titel(&k.name, 23, true));
-            let platz = match i {
-                0 => "Zuletzt gespielt".to_string(),
-                crate::VORIGES => "Das Dorf davor".into(),
-                i => format!("Gesichert unter {i}"),
-            };
             n.add_child(&self.text(&platz, 16, true));
             z.add_child(&n);
             z.add_child(&self.bild(bild("knopf", "leute"), 28., ""));
             let mut l = self.text(&k.leute.to_string(), 20, true);
             l.set_custom_minimum_size(Vector2::new(36., 0.));
             z.add_child(&l);
-            z.add_child(&self.text(&k.datum(), 19, true));
+            z.add_child(&self.text(&texte::datum(k.tag, k.jahr), 19, true));
             z.add_child(&self.luft());
-            z.add_child(&self.text(&k.wann, 17, true));
+            z.add_child(&self.text(&crate::wann(i), 17, true));
             stumm(&z.clone().upcast());
             v.add_child(&self.zeilenknopf(&mut z, BLATTBREITE, Wunsch::Laden(i)));
         }
@@ -199,6 +188,31 @@ impl Werk {
         z.add_child(&self.wortknopf("Auf ein Neues!", 260., Wunsch::Blatt(None)));
         v.add_child(&z);
         Some(v)
+    }
+    /// It could not be saved. Nothing is lost as long as one stays.
+    pub(super) fn ungesichert(&self, welt: &Welt, grund: crate::ablage::Fehler) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(16);
+        let mut z = self.zeile(18);
+        z.add_child(&self.bild(bild("grund", "fehlt"), 74., ""));
+        let mut s = self.stapel(4);
+        s.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        s.add_child(&self.satz(grund.wort(), 21, 400.));
+        let da = crate::ablage().kopf(crate::ablage::LAUFENDES).filter(|k| (k.saat, k.kennung) == (welt.saat, welt.kennung));
+        if let Some(k) = da {
+            s.add_child(&self.text(&format!("Zuletzt gesichert: {}", texte::datum(k.tag, k.jahr)), 17, false));
+        }
+        z.add_child(&s);
+        v.add_child(&z);
+        for (wort, w, hinweis) in [
+            ("Noch mal versuchen", Wunsch::Nochmal, "Mach erst Platz, dann klick hier"),
+            ("Hierbleiben", Wunsch::Blatt(None), "Es ist noch alles da"),
+            ("Ohne Sicherung weiter", Wunsch::Ohne, "Was seit dem letzten Sichern geschah, ist dann weg"),
+        ] {
+            let mut b = self.wortknopf(wort, 480., w);
+            b.hinweis(hinweis);
+            v.add_child(&b);
+        }
+        v
     }
     pub(super) fn ende(&self, welt: &Welt) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
@@ -343,7 +357,7 @@ impl Werk {
             crate::auftritt::haenge(&b.clone().upcast(), ort);
             alles.add_child(&b);
         };
-        if (0..=crate::VORIGES).any(crate::gibt_es) {
+        if !crate::ablage().belegt().is_empty() {
             zeile("Weiterspielen", Wunsch::Weiter);
             zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal)));
             zeile("Laden", Wunsch::Blatt(Some(Blatt::Laden)));

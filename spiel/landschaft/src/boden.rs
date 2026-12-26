@@ -5,7 +5,7 @@ use crate::{
     stoff,
     strasse::{Strassen, frisch},
 };
-use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
+use godot::classes::{Image, ImageTexture, MeshInstance3D, Shader, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
 use regeln::{Art, Land, N, Ware, Welt, land::rauschen, tal::Talart};
 use std::{sync::Arc, sync::mpsc, time::Instant};
@@ -62,6 +62,9 @@ pub struct Boden {
     /// The river beyond the map.
     draussen: Vec<Gd<MeshInstance3D>>,
     erde: Gd<ShaderMaterial>,
+    /// The ground for all weathers, for dry ones and for dry days, see boden.gdshaderinc.
+    schnitte: [Gd<Shader>; 3],
+    schnitt: usize,
     see: Gd<ShaderMaterial>,
     /// The same lake under ice, and whether it is the one that shows.
     eis: Gd<ShaderMaterial>,
@@ -152,7 +155,6 @@ impl Boden {
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
         erde.set_shader_parameter("baeche", &hat_bach(land).to_variant());
-        erde.set_shader_parameter("gegraben", &(!land.laeufe.is_empty() || !land.wesen.furten.is_empty()).to_variant());
         // A tint for grass and water of each character, and how much of the ground is peat and heather.
         let ton = match land.talart() {
             _ if land.wesen.einfahrt.is_none() => Vector4::new(1., 1., 1., 0.),
@@ -176,15 +178,23 @@ impl Boden {
         eis.set_shader_parameter("verzug", &verzug.to_variant());
         eis.set_shader_parameter("eisbild", &load::<godot::classes::Texture2D>("res://natur/eis.png").to_variant());
         crate::atem::atme();
-        // One small piece deep in the ground, so that the first frost finds the shader ready.
+        let schnitte = if hat_bach(land) && land.laeufe.is_empty() && land.wesen.furten.is_empty() { ["boden_gemalt"; 3] } else { ["boden", "boden_trocken", "boden_heiter"] };
+        let schnitte = schnitte.map(|n| load::<Shader>(&format!("res://natur/{n}.gdshader")));
+        // Small pieces deep in the ground, so that the first frost and the first change of weather find their shaders ready.
         let mut n = Netz::default();
         let ecken = [[0., 0.], [1., 0.], [1., 1.]].map(|[x, z]| n.punkt(Vector3::new(x, 0., z), Vector3::UP, Color::WHITE, Vector2::ZERO));
         n.dreieck(ecken[0], ecken[1], ecken[2]);
-        let mut probe = MeshInstance3D::new_alloc();
-        probe.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-        probe.set_mesh(&n.fertig(&eis));
-        probe.set_position(Vector3::DOWN * 40.);
-        eltern.add_child(&probe);
+        for stoff in std::iter::once(eis.clone()).chain(schnitte.iter().map(|s| {
+            let mut m = erde.duplicate_resource();
+            m.set_shader(s);
+            m
+        })) {
+            let mut probe = MeshInstance3D::new_alloc();
+            probe.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            probe.set_mesh(&n.fertig(&stoff));
+            probe.set_position(Vector3::DOWN * 40.);
+            eltern.add_child(&probe);
+        }
         let mut wehen = MeshInstance3D::new_alloc();
         wehen.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         eltern.add_child(&wehen);
@@ -205,6 +215,8 @@ impl Boden {
             stuecke: vec![],
             draussen: vec![],
             erde: erde.clone(),
+            schnitte,
+            schnitt: 0,
             see,
             eis,
             verzug,
@@ -238,7 +250,7 @@ impl Boden {
             s.daten.iter_mut().skip(3).step_by(4).zip(&land.bach).for_each(|(d, b)| *d = *b);
         }
         crate::atem::atme();
-        s.zeige(welt, true, 0.);
+        s.zeige(welt, true, 0., 0);
         crate::atem::atme();
         s.binde(&mut erde);
         crate::atem::atme();
@@ -394,8 +406,12 @@ impl Boden {
         m.set_shader_parameter("grund", &self.grund.to_variant());
         m.set_shader_parameter("strassen", &self.strassen.bild());
     }
-    pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32) {
+    pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32, schnitt: usize) {
         let land = &welt.land;
+        if schnitt != self.schnitt {
+            self.schnitt = schnitt;
+            self.erde.set_shader(&self.schnitte[schnitt]);
+        }
         self.gezeigt = (self.gezeigt + 1).min(3);
         self.gefrieren(welt);
         self.grundmalen();

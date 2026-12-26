@@ -199,8 +199,8 @@ impl Spiel {
     }
     /// Keeps the net at hand, so that a click on a trail need not wait for it. A trail is trodden slowly: every few seconds will do.
     pub(crate) fn netz_pflegen(&mut self) {
-        if let Some(n) = self.netzbote.as_ref().and_then(|b| b.try_recv().ok()) {
-            (self.netz.1, self.netzbote) = (n, None);
+        if let Some(Ok(n)) = heil::bote(&mut self.netzbote, false) {
+            self.netz.1 = n;
         }
         let stand = self.welt.land.stand + 1;
         if self.netzbote.is_some() || self.netz.0 == stand || self.netz.0 != 0 && (self.uhr - self.netz_uhr).abs() < 3. || !self.welt.erlaubt(Art::Weg) {
@@ -216,7 +216,7 @@ impl Spiel {
             self.netz_pflegen();
         }
         if self.netz.1.kanten.is_empty()
-            && let Some(n) = self.netzbote.take().and_then(|b| b.recv().ok())
+            && let Some(Ok(n)) = heil::bote(&mut self.netzbote, true)
         {
             self.netz.1 = n;
         }
@@ -277,16 +277,24 @@ impl Spiel {
         let mut welt = self.welt.clone();
         let (hin, her) = std::sync::mpsc::channel();
         self.vermesser = Some(her);
+        let faellt = heil::faellt("Mauer");
         std::thread::spawn(move || {
+            assert!(!faellt, "Mauer stolpert, weil eine Spur es so will");
             let wie = welt.befehl(befehl);
             hin.send((welt, wie))
         });
     }
     /// Takes over what the rules have worked out beside the game.
     pub(crate) fn vermessen(&mut self, warten: bool) {
-        let Some(her) = &self.vermesser else { return };
-        let Some((welt, wie)) = (if warten { her.recv().ok() } else { her.try_recv().ok() }) else { return };
-        self.vermesser = None;
+        let (welt, wie) = match heil::bote(&mut self.vermesser, warten) {
+            None => return,
+            // Only the copy is lost. The village goes on as before, and the line still lies there.
+            Some(Err(())) => {
+                self.rufe("Mir ist der Plan in die Suppe gefallen. Zieht die Mauer bitte noch einmal.");
+                return self.klick("fehler");
+            }
+            Some(Ok(da)) => da,
+        };
         if let Err(n) = wie {
             // The bar says why already.
             if n == regeln::bauen::Nein::Luecke || self.entwurf.zug.as_ref().is_none_or(|z| z.nein.is_none()) {
@@ -409,7 +417,8 @@ impl Spiel {
             };
         }
         let nah = self.plaetze.iter().min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
-        if let Some(&(p, d)) = nah.filter(|p| abstand(p.0, o) < 7.) {
+        // It was found beside the game: meanwhile something may stand there.
+        if let Some(&(p, d)) = nah.filter(|p| abstand(p.0, o) < 7. && self.welt.pruefe(art, p.0, p.1).is_ok()) {
             return (p, d, true);
         }
         setze_hin(&self.welt, art, o)

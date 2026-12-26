@@ -381,9 +381,8 @@ impl Haeuser {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
         let mut neu = false;
         let winter = (0.772..0.97).contains(&welt.jahresgang());
-        let da: Vec<u32> = welt.bauten.iter().map(|b| b.id).collect();
         self.alle.retain(|id, h| {
-            let bleibt = da.contains(id);
+            let bleibt = welt.bau(*id).is_some();
             if !bleibt {
                 neu |= h.licht > 0.;
                 h.knoten.queue_free();

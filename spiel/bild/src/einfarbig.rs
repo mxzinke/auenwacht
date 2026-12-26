@@ -43,7 +43,16 @@ fn grau(code: &str, ordner: &str) -> Option<String> {
 fn zwilling(s: &mut Gd<Shader>) -> Option<Gd<Shader>> {
     if !s.has_meta("grau") {
         let mut neu = Shader::new_gd();
-        neu.set_code(&grau(&s.get_code().to_string(), &s.get_path().get_base_dir().to_string())?);
+        let ordner = s.get_path().get_base_dir().to_string();
+        let mut code = s.get_code().to_string();
+        // Ground, water and ice only choose a variant. Both functions are in the neighbouring file.
+        if !code.contains("void fragment") {
+            let (kopf, datei) = code.trim_end().rsplit_once("#include \"")?;
+            let name = datei.strip_suffix('"')?;
+            let teil = try_load::<godot::classes::ShaderInclude>(&format!("{ordner}/{name}")).ok()?;
+            code = format!("{kopf}{}", teil.get_code());
+        }
+        neu.set_code(&grau(&code, &ordner)?);
         s.set_meta("grau", &neu.to_variant());
     }
     s.get_meta("grau").try_to().ok()

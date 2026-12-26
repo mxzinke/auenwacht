@@ -149,12 +149,12 @@ impl Figur {
                         let tiefe = (m.seit / 24.).clamp(0., 1.);
                         let dick = stamm.map_or(0.3, |s| s.1);
                         // An old oak wants a wide gap before it falls.
-                        k.set_size(Vector3::new(0.132 + 1.15 * dick * tiefe, (0.7 * dick).max(0.3), 0.076 + 0.57 * dick * tiefe));
+                        let gross = Vector3::new(0.132 + 1.15 * dick * tiefe, (0.7 * dick).max(0.3), 0.076 + 0.57 * dick * tiefe);
                         // Where the edge goes in, square to the bark.
                         let mitte = Vector3::new(0., SCHNEIDE.y, regeln::Baum::hiebweite(dick));
                         let hin = flach_ein(SCHNEIDE - mitte);
                         let quer = Vector3::UP.cross(hin);
-                        k.set_transform(Transform3D::new(Basis::from_cols(quer, hin, quer.cross(hin)), mitte + hin * dick));
+                        k.set_transform(Transform3D::new(Basis::from_cols(quer, hin, quer.cross(hin)) * Basis::from_scale(gross), mitte + hin * dick));
                         let seite = Vector3::new(blick.cos(), 0., -blick.sin());
                         ort += Vector3::UP * (SCHNEIDE.y - 0.75) + vor * (SCHNEIDE.z - 0.95) + seite * SCHNEIDE.x;
                     }
