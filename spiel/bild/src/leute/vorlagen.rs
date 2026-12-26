@@ -92,12 +92,12 @@ pub(super) fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rech
     Some(a)
 }
 /// One figure each of man, woman and child, with only its own movements.
-fn vorlagen(buch: &Buch) -> (Vorlagen, Option<Tuch>) {
+fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>) -> (Vorlagen, Option<Tuch>) {
     let mut aus = HashMap::new();
     let mut schrank = HashMap::new();
     let mut naht = Naht::default();
     let mut stoff = None;
-    let Some(szene) = crate::formen::szene("leute") else {
+    let Some(szene) = szene else {
         return ((aus, schrank, Default::default(), None), None);
     };
     let mut wache = crate::formen::Wache::default();
@@ -172,18 +172,31 @@ fn vorlagen(buch: &Buch) -> (Vorlagen, Option<Tuch>) {
 /// Its colours and its weave.
 type Tuch = [Option<Gd<Texture2D>>; 2];
 type Alles = (Buch, (Vorlagen, Option<Tuch>));
-fn lies() -> Alles {
+fn lies(szene: Option<Gd<PackedScene>>) -> Alles {
     let buch = Leute::buch();
-    let v = vorlagen(&buch);
+    let v = vorlagen(&buch, szene);
     (buch, v)
 }
 thread_local!(static VORGRIFF: std::cell::RefCell<Option<crate::vorgriff::Vorgriff<Alles>>> = const { std::cell::RefCell::new(None) });
-/// Puts them together beside the game, as soon as their file is read. For whoever builds a village a little later.
+thread_local!(static GEWOLLT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+/// Has them put together beside the game, as soon as their file is read. For whoever builds a village a little later.
 pub fn vorarbeit() {
-    VORGRIFF.set(Some(crate::vorgriff::Vorgriff::neu(|_| lies())));
+    GEWOLLT.set(true);
+}
+/// Once in every picture. The main thread fetches the file itself: on any other thread Godot waits for the end of the current picture, and when the game closes there is none.
+pub fn vorarbeit_los() {
+    if GEWOLLT.get() && crate::formen::gelesen("leute") {
+        GEWOLLT.set(false);
+        let szene = crate::vorgriff::Hinueber(crate::formen::szene("leute"));
+        VORGRIFF.set(Some(crate::vorgriff::Vorgriff::neu(move |_| {
+            let szene = szene;
+            lies(szene.0)
+        })));
+    }
 }
 pub(super) fn hole() -> (Buch, Vorlagen) {
-    let (buch, (mut v, tuch)) = VORGRIFF.take().and_then(|v| v.hole()).unwrap_or_else(lies);
+    GEWOLLT.set(false);
+    let (buch, (mut v, tuch)) = VORGRIFF.take().and_then(|v| v.hole()).unwrap_or_else(|| lies(crate::formen::szene("leute")));
     v.3 = tuch.map(|[farbe, relief]| {
         let mut s = ShaderMaterial::new_gd();
         s.set_shader(&load::<Shader>("res://shader/kleid.gdshader"));

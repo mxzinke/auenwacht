@@ -36,7 +36,10 @@ impl<T> Drop for Vorgriff<T> {
         self.ab.store(true, Relaxed);
         let Some(f) = self.faden.take() else { return };
         if let Ok(mut r) = REST.lock() {
-            r.push(Box::new(move || drop(f.join())));
+            r.push(Box::new(move || {
+                landschaft::atem::warte(|| f.is_finished());
+                drop(f.join());
+            }));
         }
     }
 }

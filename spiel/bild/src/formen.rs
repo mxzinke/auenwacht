@@ -57,7 +57,10 @@ pub fn hole<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
 }
 /// Whether the figures are read. Godot holds up a picture until it knows how to draw them, so nothing long may stand before them in the queue.
 pub fn figuren_gelesen() -> bool {
-    SZENEN.iter().all(|n| lader("load_threaded_get_status", &format!("res://leute/{n}.glb")).try_to::<i64>().unwrap_or(0) != 1)
+    SZENEN.iter().all(|n| gelesen(n))
+}
+pub fn gelesen(name: &str) -> bool {
+    lader("load_threaded_get_status", &format!("res://leute/{name}.glb")).try_to::<i64>().unwrap_or(0) != 1
 }
 pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
     hole(&format!("res://leute/{name}.glb"))

@@ -458,6 +458,7 @@ impl INode3D for Spiel {
         profil::lademarke("Spiel bereit");
         let _p = profil::lade("Start");
         heil::melder();
+        landschaft::atem::hier_wird_gezeichnet();
         // Whether the window may close is for us to say: the village has to be saved first.
         self.base().get_tree().set_auto_accept_quit(false);
         zeichenfaden::auf_probe(self.zeichenfaden);
@@ -586,6 +587,7 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
+        leute::vorarbeit_los();
         self.naechstes_bild(dt);
     }
     fn on_notification(&mut self, was: Node3DNotification) {

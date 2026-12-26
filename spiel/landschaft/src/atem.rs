@@ -25,6 +25,19 @@ impl Zug {
 thread_local! {
     static ZUG: Cell<Option<Zug>> = const { Cell::new(None) };
     static WEIT: Cell<f32> = const { Cell::new(0.) };
+    static ZEICHNET: Cell<bool> = const { Cell::new(false) };
+}
+/// To be called once from the thread that draws.
+pub fn hier_wird_gezeichnet() {
+    ZEICHNET.set(true);
+}
+/// Whoever builds shapes or reads files on another core sometimes asks the renderer something, and only this thread answers.
+/// Between two pictures that takes a picture each time, and at the end of the game, when none comes any more, for ever.
+fn antworte() {
+    if ZEICHNET.get() {
+        use godot::obj::Singleton;
+        godot::classes::RenderingServer::singleton().force_sync();
+    }
 }
 /// Milliseconds the work stood still so that a picture could be drawn, and those it waited for something beside the game.
 static STAND: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
@@ -69,6 +82,7 @@ pub fn warte(mut fertig: impl FnMut() -> bool) {
             Some(z) if z.seit.elapsed().as_secs_f64() * 1e3 >= z.ms => pause(z),
             _ => {
                 let seit = Instant::now();
+                antworte();
                 std::thread::sleep(Duration::from_millis(1));
                 gestanden(1, seit);
             }

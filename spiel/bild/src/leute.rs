@@ -49,7 +49,7 @@ use standort::*;
 use std::collections::HashMap;
 use umriss::*;
 use vorlagen::*;
-pub use vorlagen::{vergiss, vorarbeit};
+pub use vorlagen::{vergiss, vorarbeit, vorarbeit_los};
 
 #[derive(Deserialize, Clone, Default)]
 struct Clip {
