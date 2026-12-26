@@ -90,7 +90,7 @@ impl crate::Art {
     /// Trestle, heap and boards under a roof on posts.
     pub(crate) fn gestelle(self) -> &'static [(Ort, [f32; 2])] {
         match self {
-            Saege => &[([0., -0.48], [2.2, 0.5]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9])],
+            Saege => &[([0., -0.48], [2.2, 0.5]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.6], [0.45, 1.2])],
             // The foot of the crane, the dressed blocks and the table.
             Steinbruch => &[([1.562, -0.913], [2.75, 2.78]), ([-0.03, -3.55], [3.95, 1.17]), ([2.37, 2.85], [2.52, 0.7])],
             _ => &[],
@@ -102,7 +102,7 @@ impl crate::Art {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
-            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.84, 5.92, [0.16, 1.2])],
+            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
             Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],

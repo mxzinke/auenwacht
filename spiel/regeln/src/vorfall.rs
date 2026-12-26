@@ -387,7 +387,7 @@ impl Welt {
     fn vorfall_sperre(&self) -> Option<&'static str> {
         // By night there are scenes in between.
         let nacht = crate::schritte::zwischen(self.stunde(), (20.5, 5.5));
-        self.sperre(if nacht { 70. } else { [40., 45., RUHE][(self.tag() > 3) as usize + (self.tag() > 7) as usize] })
+        self.sperre(if nacht { 70. } else if self.lange_still() { 0. } else { [40., 45., RUHE][(self.tag() > 3) as usize + (self.tag() > 7) as usize] })
     }
     fn sperre(&self, ruhe: f64) -> Option<&'static str> {
         if self.ohne_vorfaelle {
@@ -421,7 +421,7 @@ impl Welt {
         };
         // However quiet it is: they have to get some work done as well, on the first day most of all.
         let genug = if nacht { 9 } else if tag == 0 { 2 } else { 7 };
-        if heute >= hoechstens && !self.zu_still() || heute >= genug {
+        if heute >= hoechstens && !self.zu_still() && !(self.lange_still() && !nacht && heute < 3) || heute >= genug {
             return Some("Tagesgrenze");
         }
         None
@@ -429,6 +429,10 @@ impl Welt {
     /// While the village is young nobody is left waiting with idle hands.
     pub(crate) fn zu_still(&self) -> bool {
         self.tag() < 8 && self.zeit - self.letzter_anlass > 48.
+    }
+    /// Later on one may look around in peace, but not half a day. Every day a little longer, for there is more to see to.
+    pub(crate) fn lange_still(&self) -> bool {
+        self.tag().checked_sub(8).is_some_and(|t| self.zeit - self.letzter_anlass > 120. + 3. * t as f64)
     }
     /// So quiet that whoever is on the way is heard through the whole valley.
     pub(crate) fn totenstill(&self) -> bool {
@@ -1413,4 +1417,25 @@ fn vor_der_tuer_steht_man_nicht_im_nachbarhaus() {
     w.nach_dem_laden();
     let p = w.vor_der_tuer(h);
     assert!(w.karte.frei(p) && w.bauten.iter().all(|b| !b.drin(p, 0.)), "{p:?}");
+}
+#[test]
+fn auch_spaeter_vergeht_kein_halber_tag_ohne_frage() {
+    let mut w = Welt::neu(1);
+    w.zeit = 10. * TAG as f64 + 13. * TAG as f64 / 24.;
+    let still = |w: &mut Welt, s: f64| {
+        w.letzter_anlass = w.zeit - s;
+        w.vorfall_sperre()
+    };
+    w.vorfaelle.push((Sache::Fund.nummer(), 10));
+    assert_eq!((still(&mut w, 110.), still(&mut w, 150.)), (Some("Ruhezeit"), None));
+    w.vorfaelle.extend([(Sache::Wette.nummer(), 10), (Sache::Nickerchen.nummer(), 10)]);
+    assert_eq!(still(&mut w, 600.), Some("Tagesgrenze"), "drei am Tag sind genug");
+    // Before anybody has a second story to tell, somebody comes to the gate with what he would ask in the evening.
+    let bitten = |w: &mut Welt, s: f64| {
+        still(w, s);
+        w.anliegen_bei_tag();
+        w.bitten.len()
+    };
+    w.haushalte[0].hunger = 1.;
+    assert_eq!((bitten(&mut w, 110.), bitten(&mut w, 150.)), (0, 1));
 }

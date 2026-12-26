@@ -1142,6 +1142,12 @@ impl Welt {
             }
         }
     }
+    /// How many fields find room at this farm, done or not, looked for up to `n`.
+    pub(crate) fn feldplaetze(&self, hof: &Bau, n: usize) -> usize {
+        let mut aus = vec![];
+        self.ringsum(Acker, hof, n, &mut aus);
+        aus.len()
+    }
     /// Places around a house where this could lean: the picture lights them up.
     pub fn anbauplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
         let plan = art.plan();
@@ -1514,7 +1520,8 @@ impl Welt {
             if self.zu_roden(b).next().is_some() {
                 return Lage::Roden;
             }
-            if b.stufe > 0 && self.haende(id) == 0 {
+            // Only the lodge has people of its own; a wall is built by whoever is free.
+            if b.stufe > 0 && b.stellen() > 0 && self.haende(id) == 0 {
                 return Lage::KeineHand;
             }
             if b.fortschritt < b.deckel() - 1e-3 {

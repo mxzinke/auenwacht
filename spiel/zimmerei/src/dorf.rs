@@ -94,10 +94,10 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
             bau.platz("eisen", V(-0.35, 0., z + 0.83), 0.);
         }
         Handwerkerhaus => {
-            markise(w, V(-2.8, 3.124, z), 2.02, 1.612, BLAU, 0.52);
+            w.eigen(|w| markise(w, V(-2.8, 3.124, z), 2.02, 1.612, BLAU, 0.52));
             // Only the goods lie under the awning. Bench and loom stand in the open, where one can see what is done there.
             tisch(w, V(-2.8, 0., z + 0.971), 1.35);
-            webstuhl(w, V(0.7, 0., z + 0.92));
+            w.eigen(|w| weberei::weberei(w, z));
             for (j, name) in ["werkzeug", "eisen", "tuch"].into_iter().enumerate() {
                 bau.platz(name, V(-3.22 + 0.42 * j as f32, 0.935, z + 0.977), 0.);
             }
@@ -187,38 +187,6 @@ pub fn tisch(w: &mut Werk, p: V, b: f32) {
         }
     }
     w.block(0.949, Brett, HOLZ, p + Y * 0.886, V(b, 0.098, 0.853));
-}
-/// An upright loom across the front: the warp hangs from the beam, weighed down with rings of clay. The cloth on it
-/// grows with the work and is drawn there (gewerk.rs).
-fn webstuhl(w: &mut Werk, p: V) {
-    let b = 0.56;
-    for r in [-1., 1.] {
-        w.balken(0.945, Balken, EICHE, p + V(0.07, 0., r * b), p + V(0.07, 1.98, r * b), 0.085, 0.085);
-        w.balken(0.946, Balken, EICHE * 0.9, p + V(0.1, 1.45, r * b), p + V(0.42, 0., r * b), 0.06, 0.06);
-    }
-    w.balken(0.947, Balken, EICHE * 0.8, p + V(0.07, 0.16, -b), p + V(0.07, 0.16, b), 0.06, 0.07);
-    w.balken(0.95, Balken, EICHE * 1.15, p + V(0.03, 1.86, -b - 0.09), p + V(0.03, 1.86, b + 0.09), 0.075, 0.075);
-    w.balken(0.951, Brett, HOLZ, p + V(-0.045, 0.94, -b), p + V(-0.045, 0.94, b), 0.03, 0.03);
-    let n = if w.nah { 26 } else { 7 };
-    for i in 0..n {
-        let z = ((i as f32 + 0.5) / n as f32 - 0.5) * 0.94;
-        let x = if i % 2 == 0 { -0.012 } else { 0.035 };
-        w.brett(0.957, LEINEN * 1.1, p + V(x * 0.3, 1.84, z), p + V(x, 0.34, z), if w.nah { 0.009 } else { 0.03 });
-        if w.nah && i % 2 == 0 {
-            let ton = V(0.4, 0.17, 0.1) * w.los.zw(0.8, 1.15);
-            w.kranz(0.958, Erde, ton, p + V(x, 0.27, z), &[(0.02, 0.), (0.042, 0.03), (0.034, 0.075), (0., 0.085)], 7);
-        }
-    }
-    // The rags for it, torn into strips.
-    let k = p + V(-0.32, 0., -0.68);
-    w.kranz(0.959, Stroh, STROH * 0.7, k, &[(0.13, 0.), (0.17, 0.12), (0.18, 0.26), (0.15, 0.24), (0., 0.2)], if w.nah { 12 } else { 6 });
-    if w.nah {
-        for j in 0..9 {
-            let c = [V(0.5, 0.1, 0.06), BLAU, LEINEN, V(0.55, 0.33, 0.08), V(0.12, 0.25, 0.1)][j % 5];
-            let u = kreis(j as f32 * 2.4) * (0.03 + 0.012 * j as f32);
-            w.kranz(0.96, Tuch, c, k + u + Y * 0.2, &[(0.05, 0.), (0.056, 0.04), (0.03, 0.085), (0., 0.095)], 6);
-        }
-    }
 }
 pub fn bank(w: &mut Werk, p: V, b: f32) {
     for r in [-1., 1.] {

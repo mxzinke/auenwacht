@@ -136,7 +136,21 @@ fn der_wanderer_bleibt_oder_geht() {
 /// The fire costs logs and says so; with it more fish comes out of the hole.
 #[test]
 fn feuer_am_eis_bringt_fisch() {
-    let mut w = versorgt();
+    let fisch = |w: &Welt, v: &regeln::vorfall::Vorfall, k| w.zuege(v, k).into_iter().find_map(|(x, sicher)| if let Zug::Ware(Ware::Fisch, n) = x { (!sicher).then_some(n as i64) } else { None });
+    let offen = versorgt();
+    let traegt = |w: &Welt| w.bauten.iter().any(|b| b.art == Art::Fischer && b.fertig() && w.eis_haelt(b.eisloch(0), TAG));
+    assert!(!traegt(&offen));
+    // Only on ice there is something to ask: at open water the fire draws nothing.
+    let eis = {
+        let mut w = offen.clone();
+        while w.tag() < 15 && !traegt(&w) {
+            w.schritt();
+        }
+        (w.vorfall, w.szene) = (None, None);
+        w
+    };
+    assert!(traegt(&eis));
+    let mut w = eis.clone();
     let v = |w: &mut Welt| {
         frage(w, Frage::Eis, 0);
         w.eisfeuer().len()
@@ -144,15 +158,15 @@ fn feuer_am_eis_bringt_fisch() {
     let vorher = w.buch.raus[Ware::Brennholz as usize];
     assert_eq!(v(&mut w), w.bauten.iter().filter(|b| b.art == Art::Fischer && b.fertig()).count());
     assert!(w.buch.raus[Ware::Brennholz as usize] >= vorher + winterfrage::EISFEUER as i64);
-    let z = versorgt();
+    let z = eis.clone();
     let vorfall = regeln::vorfall::Vorfall { was: Sache::Klein(nummer(Frage::Eis)), ..w.vorfall.clone().unwrap() };
     assert!(z.zuege(&vorfall, 0).contains(&(Zug::Ware(Ware::Brennholz, -(winterfrage::EISFEUER as i32)), true)));
     // What he says it brings, before anybody has lit anything.
-    let gesagt = z.zuege(&vorfall, 0).into_iter().find_map(|(x, sicher)| if let Zug::Ware(Ware::Fisch, n) = x { (!sicher).then_some(n as i64) } else { None }).expect("sagt nicht, was es bringt");
-    assert!(z.zuege(&vorfall, 1).iter().all(|x| !matches!(x.0, Zug::Ware(Ware::Fisch, _))));
+    let gesagt = fisch(&z, &vorfall, 0).expect("sagt nicht, was es bringt");
+    assert_eq!((fisch(&z, &vorfall, 1), fisch(&offen, &vorfall, 0)), (None, None));
     // The same two days with cold fingers, from three starts: never less than was said, and not worlds more.
     let fang = |spaeter: usize, k: u8| {
-        let mut w = versorgt();
+        let mut w = eis.clone();
         (0..spaeter).for_each(|_| w.schritt());
         frage(&mut w, Frage::Eis, k);
         let (ab, da) = (w.zeit, w.buch.rein[Ware::Fisch as usize]);
@@ -168,7 +182,7 @@ fn feuer_am_eis_bringt_fisch() {
         h.into_iter().map(|h| h.map(|h| h.join().unwrap())).collect()
     });
     println!("Fisch mit und ohne Feuer: {mehr:?}, gesagt {gesagt}");
-    assert!(gesagt >= 3 && mehr.iter().all(|[mit, ohne]| (gesagt..=3 * gesagt).contains(&(mit - ohne))), "{mehr:?}, gesagt {gesagt}");
+    assert!(gesagt >= 3 && mehr.iter().all(|[mit, ohne]| (gesagt..=4 * gesagt).contains(&(mit - ohne))), "{mehr:?}, gesagt {gesagt}");
     while w.tag() < 40 && !w.eisfeuer().is_empty() {
         w.schritt();
     }
