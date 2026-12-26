@@ -96,7 +96,8 @@ impl Welt {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
-        if self.feinde().any(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6) {
+        // One who only stands by his comrade does not close the way.
+        if self.feinde().filter(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6).count() > 1 {
             return;
         }
         if let Some(g) = self.leute[i].gegner.take()

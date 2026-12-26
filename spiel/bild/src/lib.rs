@@ -31,6 +31,7 @@ mod messung;
 mod naht;
 mod platzsuche;
 mod rat;
+mod raubzeug;
 mod reif;
 mod requisiten;
 mod schau;
@@ -876,6 +877,7 @@ impl INode3D for Spiel {
         });
         let abend = abend(&self.welt);
         heil::teil("Häuser", || {
+            t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
             t.haeuser.daecher(&mut self.welt);
         });
@@ -919,9 +921,19 @@ impl INode3D for Spiel {
                 t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
             }
             for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
-                // Under the chest: one falls on his back.
-                let r = -1.05;
-                t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
+                // Under the chest: one falls on his back, and not always where the rules have him.
+                let (r, w) = (-1.05, t.leute.blick(m.id).unwrap_or(m.blick));
+                let o = t.leute.ort(m.id).map_or(m.ort, |p| [p.x, p.z]);
+                t.wirkung.klecks([o[0] + r * w.sin(), o[1] + r * w.cos()], 1.3, &self.welt);
+            }
+            // Arrows that miss go into the turf.
+            for p in self.welt.pfeile.iter().filter(|p| !p.sitzt && (p.flug..p.flug + SCHRITT * n as f32).contains(&p.seit)) {
+                let blick = (p.nach[0] - p.von[0]).atan2(p.nach[1] - p.von[1]);
+                t.leute.schlaege.push(leute::Schlag { was: "boden", ort: Vector3::new(p.nach[0], self.welt.land.y(p.nach), p.nach[1]), blick });
+            }
+            let rammt = self.welt.ramme().filter(|r| r.1 > 1 && wehr::seit_stoss(t.leute.rammtakt) < dt * tempo && t.leute.rammtakt > 0.);
+            if let Some((ort, blick)) = rammt.and_then(|r| wehr::trefferstelle(&self.welt, r.0)) {
+                t.leute.schlaege.push(leute::Schlag { was: "torstoss", ort, blick });
             }
             t.leute.gaenger(t.kamera.knoten.get_position());
             t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);

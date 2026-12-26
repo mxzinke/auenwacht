@@ -366,7 +366,11 @@ impl Tafel {
         for b in &mut self.boegen {
             let auf = blatt == Some(b.blatt);
             if auf {
-                b.richte(&self.werk, welt, i32::MAX);
+                // Asked for right after loading it is still empty: the top rows come at once, the others within the next pictures.
+                b.richte(&self.werk, welt, if b.voll { i32::MAX } else { 9 });
+                if !b.voll {
+                    self.takt = 0.;
+                }
                 if !b.offen {
                     b.rolle.0.set_v_scroll(0);
                 }
