@@ -151,6 +151,7 @@ struct Spiel {
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
     messung: Option<messung::Messung>,
+    stufen: Option<messung::Stufen>,
     /// What the last flight of measurement found.
     gemessen: String,
     zaehlt: Option<(String, Vec<f32>)>,
@@ -449,8 +450,9 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
         Art::Muehle if !da(a) => Art::Backstube,
         // Wanted for its wall, because the mill has none left.
         Art::Handwerkerhaus if !da(Art::Backstube) && welt.anbauplaetze(Art::Backstube).is_empty() => Art::Backstube,
-        // The first farm stands where one likes, a second one is only there for the sheep.
+        // The first farm feeds the village, a second one is only there for the sheep.
         Art::Bauernhof if da(a) => Art::Weide,
+        Art::Bauernhof => Art::Acker,
         _ => return vec![],
     };
     // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
@@ -458,6 +460,8 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
         Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
         // A second hut is as often wanted for the gallery as for the quarry.
         Art::Berghuette => vec![Art::Steinbruch, Art::Stollen],
+        // One field does not feed anybody.
+        Art::Bauernhof if folgt == Art::Acker => vec![Art::Acker; 2],
         _ => vec![folgt],
     };
     if da(a) {
@@ -495,10 +499,16 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
                 continue;
             }
             gut.push((p, d));
-            if gut.len() == 3 {
+            if gut.len() == if folgt == Art::Acker { 12 } else { 3 } {
                 break;
             }
         }
+    }
+    if folgt == Art::Acker {
+        // The good soil first, as long as the way there does not eat it up.
+        let wert = |p: Ort| (0..8).map(|k| k as f32 * 0.785).map(|w| welt.garben([p[0] + 17. * w.sin(), p[1] + 17. * w.cos()])).sum::<f32>() / 8. - abstand(p, um) * 0.08;
+        gut.sort_by(|a, b| wert(b.0).total_cmp(&wert(a.0)));
+        gut.truncate(3);
     }
     gut
 }
@@ -549,6 +559,7 @@ impl INode3D for Spiel {
             kette: None,
             messung: None,
             gemessen: String::new(),
+            stufen: std::env::var_os("PASSE").map(|_| Default::default()),
             zaehlt: None,
             saat: Time::singleton().get_unix_time_from_system() as u64 / ARTEN * ARTEN,
             still: 0.,
@@ -744,6 +755,7 @@ impl INode3D for Spiel {
             let k = (g.x as f32 / 1440.).min(g.y as f32 / 900.).clamp(0.7, 4.);
             if (f.get_content_scale_factor() - k).abs() > 0.005 {
                 f.set_content_scale_factor(k);
+                self.feinheit();
             }
         }
         if self.unterwegs(dt) {
@@ -1040,18 +1052,25 @@ impl INode3D for Spiel {
                 self.zaehlt = None;
             }
         }
+        if let Some(s) = &mut self.stufen {
+            s.bild();
+        }
         if let Some(start) = start {
             let cpu = start.elapsed().as_secs_f64() * 1000.;
             self.knipsen(cpu);
             let sicht = self.base().get_viewport();
+            if let Some(b) = self.messung.as_mut().and_then(|m| m.befehle.pop_front()) {
+                self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+            }
             if let (Some(m), Some(v)) = (&mut self.messung, sicht) {
                 if let Some(t) = m.bild(cpu as f32, &v) {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
+                    self.messung_aus();
                     if self.spur.is_some() {
                         return self.base().get_tree().quit();
                     }
-                    (self.gemessen, self.messung) = (t, None);
+                    self.gemessen = t;
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
                 } else if let Some(t) = &mut self.teile {
                     t.kamera.soll = m.blick();
@@ -1168,6 +1187,13 @@ impl Spiel {
             grafik: self.grafik,
         }
     }
+    /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
+    /// on a sharp screen the roofs further off then lose the shade under their tiles.
+    fn feinheit(&self) {
+        if let (Some(f), Some(mut v)) = (self.base().get_window(), self.base().get_viewport()) {
+            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) });
+        }
+    }
     /// How richly the picture is painted. Every step keeps the full number of points.
     fn malweise(&mut self) {
         use godot::classes::rendering_server::ShadowQuality as Q;
@@ -1175,8 +1201,9 @@ impl Spiel {
         let mut r = RenderingServer::singleton();
         r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
+        self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
-        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], g == 2, false);
         // From here Godot takes what it prepares ahead of time.
         ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
@@ -1394,6 +1421,14 @@ impl Spiel {
             DirAccess::rename_absolute(&kurz_pfad(0), &kurz_pfad(VORIGES));
         }
     }
+    /// Everything back in its place, wherever it was broken off.
+    fn messung_aus(&mut self) {
+        self.messung = None;
+        for b in messung::zurueck() {
+            self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+        }
+        self.malweise();
+    }
     /// One step back: a sheet, then the tool, then the choice, then the open row of houses.
     fn zurueck(&mut self) {
         // Whatever the left hand still holds is dropped as well.
@@ -1401,7 +1436,8 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             t.kamera.zieht = false;
         }
-        if self.messung.take().is_some() {
+        if self.messung.is_some() {
+            self.messung_aus();
             return self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Titel)));
         }
         if self.blatt == Some(Blatt::Titel) {
@@ -3450,6 +3486,10 @@ impl Spiel {
         if self.live_befehl(&l) {
             return;
         }
+        self.befehl(&l);
+    }
+    /// One line of a trace.
+    fn befehl(&mut self, l: &[String]) {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
@@ -3499,6 +3539,10 @@ impl Spiel {
             f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
             return;
         }
+        // messen: the flight that tells how fast this machine draws, as from the menu.
+        if l[0] == "messen" {
+            return self.post.borrow_mut().push(Wunsch::Messen);
+        }
         // flug: the flight of "Leistung messen" over the village that is there, ends the game with its numbers.
         if l[0] == "flug" {
             self.messung = Some(messung::Messung::neu());
@@ -3534,6 +3578,9 @@ impl Spiel {
         }
         // fort WORD: hides whatever is drawn with a shader of that name, zurueck shows it again. For measuring what it costs.
         if l[0] == "fort" || l[0] == "zurueck" {
+            if let Some(s) = &mut self.stufen {
+                s.sag();
+            }
             let wort = l.get(1).cloned().unwrap_or_default();
             let (mut n, mut reihe) = (0, vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()]);
             while let Some(k) = reihe.pop() {
@@ -3567,7 +3614,7 @@ impl Spiel {
             godot_print!("SPUR {} {wort}: {n}", l[0]);
             return;
         }
-        // guete schatten QUALITY | blende QUALITY SHAPE | gluehen BICUBIC [LEVEL STRENGTH …] | ssao QUALITY HALF BLUR: what a finer or coarser finish costs.
+        // guete schatten QUALITY | blende QUALITY SHAPE | gluehen BICUBIC [LEVEL STRENGTH …] | ssao QUALITY HALF BLUR | linse 0|1: what a finer or coarser finish costs.
         if l[0] == "guete" {
             use rendering_server::*;
             let mut r = RenderingServer::singleton();
@@ -3585,6 +3632,12 @@ impl Spiel {
                     }
                 }
                 "ssao" => r.environment_set_ssao_quality(EnvironmentSsaoQuality::from_ord(z(2) as i32), z(3) > 0., 0.5, z(4) as i32, 50., 300.),
+                // linse 1: Godot's own, as far as the view needs one.
+                "linse" => {
+                    if let Some(mut k) = self.base().get_viewport().and_then(|v| v.get_camera_3d()) {
+                        k.set_attributes(landschaft::linse::godots().filter(|_| z(2) > 0.).as_ref());
+                    }
+                }
                 "schatten" => r.directional_soft_shadow_filter_set_quality(ShadowQuality::from_ord(z(2) as i32)),
                 // How many points a coarser shape may be off. 0: always the finest.
                 "stufen" => drop(self.base().get_viewport().map(|mut v| v.set_mesh_lod_threshold(z(2)))),
@@ -3769,7 +3822,7 @@ impl Spiel {
             return;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
-            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], self.grafik >= 2, z(2) > 0.);
             return;
         }
         // ohne: the picture alone.
@@ -4301,6 +4354,9 @@ impl Spiel {
                 return;
             }
             "ende" => {
+                if let Some(s) = &mut self.stufen {
+                    s.sag();
+                }
                 self.base().get_tree().quit();
                 return;
             }

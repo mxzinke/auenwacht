@@ -87,6 +87,10 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
     }
+    // The same with a forest hut that has no room for the saw.
+    if zahl(Saege) == 0 && zahl(Forsthuette) == 1 && w.erlaubt(Saege) && w.anbauplaetze(Saege).is_empty() && w.bauten.iter().all(|b| b.art != Forsthuette || b.fertig()) {
+        wunsch.insert(0, Forsthuette);
+    }
     // The same with a farm that has no room for a single field.
     if zahl(Acker) == 0 && zahl(Bauernhof) == 1 && w.erlaubt(Acker) && w.anbauplaetze(Acker).is_empty() && w.bauten.iter().all(|b| b.art != Bauernhof || b.fertig()) {
         wunsch.insert(0, Bauernhof);
@@ -146,7 +150,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     }
     // What the bread still lacks comes before one more house: Wendelin says so all day. An oven without a wall to lean on wants the craftsmen first.
     let ohne_wand = w.erlaubt(Backstube) && zahl(Handwerkerhaus) == 0 && w.anbauplaetze(Backstube).is_empty();
-    if let Some(i) = [Acker, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).map(|a| if a == Backstube && ohne_wand { Handwerkerhaus } else { a }).and_then(|a| wunsch.iter().position(|&x| x == a)) {
+    if let Some(i) = [Acker, Berghuette, Steinbruch, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).map(|a| if a == Backstube && ohne_wand { Handwerkerhaus } else { a }).and_then(|a| wunsch.iter().position(|&x| x == a)) {
         wunsch[..=i].rotate_right(1);
     }
     // The church comes next: nothing else takes the ground that is being cleared for it.
@@ -190,6 +194,23 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         if art == Wohnhaus && !w.bauten.iter().any(|b| b.art == Fischer) {
             if let Some(b) = w.bauten.iter().find(|b| b.art == Uferhaus) {
                 mitte = b.tuer();
+            }
+        }
+        // The first farm goes where the game lights up a place: good soil around, and room for two fields.
+        if art == Bauernhof && !w.bauten.iter().any(|b| b.art == Bauernhof) {
+            let mut gut: Vec<(f32, Ort, f32)> = vec![];
+            for r in 0..1500 {
+                let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
+                let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
+                let dreh = (-ort[0]).atan2(-6. - ort[1]);
+                if gut.len() < 12 && gut.iter().all(|g| abstand(g.1, ort) > 11.) && w.pruefe(art, ort, dreh).is_ok() && w.traegt_alle(art, ort, dreh, &[Acker; 2]) {
+                    let boden = (0..8).map(|k| k as f32 * 0.785).map(|v| w.garben([ort[0] + 17. * v.sin(), ort[1] + 17. * v.cos()])).sum::<f32>() / 8.;
+                    gut.push((boden - l * 0.08, ort, dreh));
+                }
+            }
+            gut.sort_by(|a, b| b.0.total_cmp(&a.0));
+            if gut.into_iter().any(|(_, ort, dreh)| w.befehl(Befehl::Bau { art, ort, dreh }).is_ok()) {
+                return;
             }
         }
         // By the field first, else anywhere in the village.

@@ -275,13 +275,21 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
     [None, Some((Color::from_rgb(0.36, 0.68, 1.), 1.5)), Some((Color::from_rgb(1., 0.2, 0.12), 1.5))].map(|f| {
         let mut maske = lade::<ShaderMaterial>("res://shader/umriss.tres")?;
         if let Some((farbe, luft)) = f {
-            maske = maske.duplicate_resource();
-            let mut linie = maske.get_next_pass()?.duplicate_resource().cast::<ShaderMaterial>();
-            for x in [&mut maske, &mut linie] {
+            // The mask and behind it one line per corner.
+            let mut kette = vec![maske.duplicate_resource()];
+            while let Some(n) = kette[kette.len() - 1].get_next_pass() {
+                kette.push(n.duplicate_resource().cast::<ShaderMaterial>());
+            }
+            for x in &mut kette {
                 x.set_shader_parameter("farbe", &farbe.to_variant());
                 x.set_shader_parameter("luft", &luft.to_variant());
+                x.set_shader_parameter("ab", &15f32.to_variant());
             }
-            maske.set_next_pass(&linie);
+            for i in 1..kette.len() {
+                let hinten = kette[i].clone();
+                kette[i - 1].set_next_pass(&hinten);
+            }
+            maske = kette.swap_remove(0);
             let mut sicht = ShaderMaterial::new_gd();
             sicht.set_shader(&lade::<Shader>("res://shader/umriss_sicht.gdshader")?);
             sicht.set_render_priority(19);

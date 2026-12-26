@@ -276,9 +276,9 @@ fn ziegelkoerper(n: &zimmerei::Netz) -> std::collections::HashSet<u32> {
     let platten = n.index.as_chunks::<3>().0.iter().filter(|d| d[1] == d[0] + 4 && d[2] == d[0] + 5 && n.normale[d[0] as usize][1] > 0.2);
     platten.flat_map(|d| [d[0] + 6, d[0] + 14]).collect()
 }
-/// Metres that cover one point of the screen when a coarser shape takes over, on 900 lines 17, 34 and 62 m away:
+/// Metres that cover one point of the screen when a coarser shape takes over, on 900 lines 11, 34 and 62 m away:
 /// first without what is never seen from outside, then without the short lips, last without what never covers more than a point.
-const STUFEN: [f32; 3] = [0.012, 0.025, 0.045];
+const STUFEN: [f32; 3] = [0.008, 0.025, 0.045];
 
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     einsetzen(&rohnetz(netze), stoffe)
@@ -286,6 +286,7 @@ pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
 #[derive(Clone, Copy, PartialEq)]
 enum Stoffart {
     Haus,
+    Fels,
     Glas,
     Schein,
     Schatten,
@@ -344,6 +345,7 @@ impl Rohflaeche {
         let i = mesh.get_surface_count() - 1;
         mesh.surface_set_material(i, match self.art {
             Stoffart::Haus => &stoffe.haus,
+            Stoffart::Fels => &stoffe.fels,
             Stoffart::Glas => &stoffe.glas,
             Stoffart::Schein => return,
             Stoffart::Schatten => &stoffe.schatten,
@@ -437,10 +439,24 @@ pub fn rohnetz_haus(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
 fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<Rohflaeche> {
     let mut aus = vec![];
     let gedeckt = zimmerei::vorrat::gedeckt(netze);
-    // Glass needs its own shader. Everything else shares one texture array.
-    for glas in [false, true] {
-        let mut f = Rohflaeche::neu(if glas { Stoffart::Glas } else { Stoffart::Haus });
-        for (nr, n) in netze.iter().enumerate().filter(|(_, n)| !n.index.is_empty() && (n.stoff == zimmerei::Stoff::Glas) == glas) {
+    // Glass needs its own shader, and living rock is reckoned so dearly that no other wall should carry it along. Everything
+    // else shares one texture array.
+    for art in [Stoffart::Haus, Stoffart::Fels, Stoffart::Glas] {
+        let glas = art == Stoffart::Glas;
+        let mut f = Rohflaeche::neu(art);
+        for (nr, n) in netze.iter().enumerate() {
+            // Rock carries a mark in its u, see gewerbe.rs.
+            let hier = |d: &[u32; 3]| {
+                art == match n.stoff {
+                    zimmerei::Stoff::Glas => Stoffart::Glas,
+                    zimmerei::Stoff::Erde if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
+                    _ => Stoffart::Haus,
+                }
+            };
+            let dreiecke = n.index.as_chunks::<3>().0;
+            if !dreiecke.iter().any(hier) {
+                continue;
+            }
             let (schicht, kachel) = schicht(n.stoff);
             let start = f.ort.len() as i32;
             f.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
@@ -461,7 +477,7 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
             f.farbe.extend(n.farbe.iter().zip(trocken).map(|(c, &t)| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., if t { c[3] * 0.45 } else { 0.5 + c[3] * 0.5 })));
             let klein = ziegelkoerper(n);
             for (stufe, grob) in f.grob.iter_mut().enumerate() {
-                for (i, d) in n.index.as_chunks::<3>().0.iter().enumerate() {
+                for (i, d) in dreiecke.iter().enumerate().filter(|(_, d)| hier(d)) {
                     let gesehen = gesehen.as_ref().map_or(2, |g| g[nr][i]);
                     if gesehen > [0, 0, 1][stufe] && (stufe == 0 || !klein.contains(&d[0])) {
                         grob.extend([start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]);
@@ -469,7 +485,7 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
                 }
             }
             // Godot sees the front where the corners run clockwise.
-            f.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
+            f.index.extend(dreiecke.iter().filter(|d| hier(d)).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         }
         if !f.index.is_empty() {
             aus.push(f);
@@ -505,6 +521,7 @@ const LAGEN: [&str; 9] = ["balken", "brett", "putz", "bruchstein", "ziegel", "sc
 pub struct Stoffe {
     schatten: Gd<ShaderMaterial>,
     haus: Gd<ShaderMaterial>,
+    fels: Gd<ShaderMaterial>,
     glas: Gd<ShaderMaterial>,
     pub schein: Gd<ShaderMaterial>,
 }
@@ -542,6 +559,10 @@ impl Stoffe {
         for bild in ["gestein", "gesteinshang"] {
             haus.set_shader_parameter(bild, &load::<Texture2D>(&format!("res://natur/{bild}.png")).to_variant());
         }
+        let mut stein = Shader::new_gd();
+        stein.set_code(&haus.get_shader().unwrap().get_code().to_string().replacen("render_mode", "#define FELS\nrender_mode", 1));
+        let mut fels = haus.duplicate_resource();
+        fels.set_shader(&stein);
         let mut glas = ShaderMaterial::new_gd();
         glas.set_shader(&load::<Shader>("res://shader/glas.gdshader"));
         let mut schein = ShaderMaterial::new_gd();
@@ -559,7 +580,7 @@ impl Stoffe {
         );
         let mut schatten = ShaderMaterial::new_gd();
         schatten.set_shader(&shader);
-        Self { haus, glas, schein, schatten }
+        Self { haus, fels, glas, schein, schatten }
     }
 }
 fn schicht(s: zimmerei::Stoff) -> (f32, f32) {

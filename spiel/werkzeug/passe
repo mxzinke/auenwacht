@@ -1,10 +1,11 @@
 #!/bin/bash
 # Was jeder Schritt des Grafikchips kostet:  passe SPUR.txt STAND [BREITExHÖHE]
 # In der Spur trennt »fort WORT« die Abschnitte (blendet alles aus, dessen Shader so heißt). Je Abschnitt zählt das schnellste Bild, ALLES=1 zählt auf, was im Rest steckt.
+# »Chip« ist, was der Grafikchip für dieses Spiel allein je Bild arbeitet. Andere Spiele nebenher stören diese Zahl kaum, die Zeiten der Schritte sehr.
 # Belegt einen Spielplatz wie jedes Spiel. Liefen andere nebenher, steht es darunter: dann alt und neu abwechselnd messen.
 # Ein Wort, das kein Shader trägt, ist nur ein Name (»fort mittag«). Was unter »fort pause« läuft (Kamera, Uhr stellen), zählt nicht.
 cd "$(dirname "$0")/.."
-export MESA_VK_WSI_DEBUG=sw XDG_DATA_HOME=$HOME/.cache/auenwacht-messen
+export PASSE=1 MESA_VK_WSI_DEBUG=sw XDG_DATA_HOME=$HOME/.cache/auenwacht-messen
 [ -f ../.local/gpu/node.so ] && export LD_PRELOAD=$PWD/../.local/gpu/node.so
 T=$(mktemp)
 N=$(mktemp)
@@ -16,14 +17,15 @@ teile=[['Anfang',{}]]
 for l in open(sys.argv[1],errors='replace'):
     if m:=re.match(r'SPUR ((?:fort|zurueck|msaa) .*)',l): teile.append([m[1],{}])
     elif m:=re.match(r'\s+-(.+): ([\d.]+)ms',l): teile[-1][1].setdefault(m[1],[]).append(float(m[2]))
+    elif m:=re.match(r'CHIP ([\d.]+) (\d+)',l): teile[-1][2:]=[float(m[1]),int(m[2])]
     elif 'panick' in l or 'SCRIPT ERROR' in l: print(l[:200])
 kurz={'Render Depth Pre-Pass':'Tiefe','Render Directional/SpotLight Shadows':'Schatten','Process SSAO':'SSAO','Render Opaque Pass':'Dicht','Render 3D Transparent Pass':'Durchs.','Resolve MSAA':'MSAA','Depth of Field':'Schärfe','Glow':'Glühen','Tonemap':'Ton','Render CanvasItems':'Tafel'}
-print('%-26s'%'',*('%8s'%k for k in kurz.values()),'%8s %8s %3s'%('Rest','Summe','n'))
-for name,d in teile:
+print('%-26s'%'',*('%8s'%k for k in kurz.values()),'%8s %8s %8s %3s'%('Rest','Summe','Chip','n'))
+for name,d,*chip in teile:
+    chip=chip or [0,0]
     if not d or name.startswith('fort pause') or name=='Anfang': continue
     v={k:min(x[2:] or x) for k,x in d.items()}
-    n=max(len(x) for x in d.values())
-    print('%-26s'%name[:26],*('%8.1f'%v.get(k,0) for k in kurz),'%8.1f %8.1f %3d'%(sum(x for k,x in v.items() if k not in kurz),sum(v.values()),n))
+    print('%-26s'%name[:26],*('%8.1f'%v.get(k,0) for k in kurz),'%8.1f %8.1f %8.1f %3d'%(sum(x for k,x in v.items() if k not in kurz),sum(v.values()),*chip))
     if os.environ.get('ALLES'): print('    ',', '.join(f'{k} {x:.1f}' for k,x in sorted(v.items(),key=lambda e:-e[1]) if k not in kurz and x>=.05))
 P
 echo "andere Spiele nebenher: $(tr '\n' ' ' < "$N")(Anfang, Ende)"

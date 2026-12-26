@@ -3,7 +3,7 @@ use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::vorfall::{EINSATZ, Sache, Vorfall};
 use crate::welt::Was;
 use crate::wunsch::{Anliegen, Bitte, Stand};
-use crate::{TAG, Ware, Ware::*, Welt, abstand};
+use crate::{Art::Wohnhaus, TAG, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
 /// Loads of firewood that get a cold house through the night.
@@ -34,7 +34,7 @@ impl Welt {
         let daheim = |essen: bool| self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)).map_or(0, |h| if essen { h.lager.essen() } else { h.lager[Brennholz] });
         let (da, soll) = match b.was {
             Anliegen::Holz => (daheim(false), HOLZ),
-            Anliegen::Essen => (daheim(true), self.leute.iter().filter(|m| m.haushalt == b.haushalt && m.tot.is_none()).count().max(1) as u16),
+            Anliegen::Essen => (daheim(true), self.koepfe(b.haushalt)),
             _ => (0, 1),
         };
         (if ganz { soll } else { da.min(soll) }, soll)
@@ -44,9 +44,41 @@ impl Welt {
         let Some(h) = self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)) else { return false };
         match b.was {
             Anliegen::Holz => h.lager[Brennholz] >= HOLZ,
-            Anliegen::Essen => h.lager.essen() as usize >= self.leute.iter().filter(|m| m.haushalt == b.haushalt && m.tot.is_none()).count(),
+            Anliegen::Essen => h.lager.essen() >= self.koepfe(b.haushalt),
+            Anliegen::Speise(w) => h.lager[w] > 0,
             _ => false,
         }
+    }
+    fn koepfe(&self, haushalt: u32) -> u16 {
+        self.leute.iter().filter(|m| m.haushalt == haushalt && m.tot.is_none()).count().max(1) as u16
+    }
+    /// The word is given and the good is there: somebody of the family goes for it at once, however full the shelf is with other things.
+    pub(crate) fn wort_holen(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        let Some(was) = self.bitten.iter().find(|b| b.haushalt == m.haushalt && b.stand == Stand::Versprochen).map(|b| b.was) else { return false };
+        let id = self.heim(m.haushalt);
+        let Some(b) = self.bau(id).filter(|b| b.art == Wohnhaus) else { return false };
+        let da = |w: Ware| b.lager[w] + self.kommt(id, w);
+        let (waren, soll) = match was {
+            Anliegen::Speise(w) => (vec![w], 1),
+            Anliegen::Tuch => (vec![Tuch], 1),
+            Anliegen::Holz => (vec![Brennholz], HOLZ),
+            // Whoever is making this plan is not in the list right now.
+            Anliegen::Essen => (Ware::ESSEN.to_vec(), self.koepfe(m.haushalt) + 1),
+            _ => return false,
+        };
+        let fehlt = soll.saturating_sub(waren.iter().map(|&w| da(w)).sum());
+        if fehlt == 0 {
+            return false;
+        }
+        for w in waren {
+            if let Some((s, ort, liegt)) = self.quelle(b.tuer(), w, 1, Some(id)) {
+                let n = liegt.min(w.last()).min(fehlt);
+                self.hole(p, s, ort, w, n);
+                self.bringe(p, id, w, n);
+                return true;
+            }
+        }
+        false
     }
     /// The word was broken: from the next working hour on somebody makes a scene of it.
     pub(crate) fn trotz_bis(&self) -> f64 {
@@ -107,7 +139,7 @@ impl Welt {
             (Sache::Fund, 0) => sicher(&[Taler(v.zahl as i32)]),
             (Sache::Fund, 1) => sicher(&[Taler(v.zahl as i32 / 2)]),
             (Sache::Wette, 0 | 1) => vec![(Taler(-EINSATZ), true), (Taler(2 * EINSATZ), false)],
-            (Sache::Lagerfeuer, 0) => sicher(&[Last(Brennholz, -1)]),
+            (Sache::Lagerfeuer, 0) => sicher(&[Last(Brennholz, -2)]),
             (Sache::Hahn, 2) => sicher(&[Taler(-EINSATZ)]),
             (Sache::Einkauf, k) => self.zettel().get(k as usize).map_or(vec![], |&(w, n)| sicher(&[Last(w, n as i32), Taler(-(n as i32) * self.bestellpreis(w))])),
             (Sache::Klein(n), k) => {

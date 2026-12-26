@@ -11,6 +11,10 @@ use regeln::{
 };
 
 fn dorf() -> Welt {
+    static DA: std::sync::OnceLock<Welt> = std::sync::OnceLock::new();
+    DA.get_or_init(gewachsen).clone()
+}
+fn gewachsen() -> Welt {
     let mut w = Welt::neu(4);
     let mut s = spieler::Suche::default();
     while w.tag() < 5 || w.stunde() < 8.5 {
@@ -27,7 +31,7 @@ fn dorf() -> Welt {
 /// Somebody who lives in a house of their own asks for this.
 fn bittet(w: &mut Welt, was: Anliegen) -> (u32, u32) {
     let m = w.dorf().find(|m| m.tauglich() && m.arbeit.is_none() && w.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some())).or(w.dorf().find(|m| m.tauglich() && w.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some()))).unwrap().clone();
-    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was, stand: Stand::Offen, bis: w.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal: 0 });
+    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was, stand: Stand::Offen, bis: w.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal: 0, besorgt: false });
     w.befehl(Befehl::Versprich(77777)).unwrap();
     (m.id, m.haushalt)
 }
@@ -95,4 +99,136 @@ fn jede_antwort_sagt_was_sie_kostet() {
     let nachbar = w.zuege(&v(Sache::Nachbar, Some((Ware::Brennholz, 6)), 0), 0);
     assert_eq!(nachbar, [(Zug::Ware(Ware::Brennholz, -6), true), (Zug::Taler(9), true)]);
     w.taler = 0;
+}
+fn leg_hin(w: &mut Welt, haus: u32, x: Ware, n: u16) {
+    let b = w.bauten.iter_mut().find(|b| b.id == haus).unwrap();
+    let da = std::mem::replace(&mut b.lager[x], n);
+    w.buch.rein[x as usize] += n as i64;
+    w.buch.raus[x as usize] += da as i64;
+}
+/// Gives the word and does what was asked. Whoever has done his part never sees a long face, and the wish comes true within `tage`.
+fn wort_halten(was: Anliegen, tage: f64, bereite: impl FnOnce(&mut Welt, u32, u32)) {
+    let mut w = dorf();
+    // Nobody but the store has anything to give.
+    for x in [Ware::Fisch, Ware::Kohl, Ware::Brennholz, Ware::Kohle, Ware::Tuch, Ware::Werkzeug, Ware::Bier] {
+        for id in w.bauten.iter().map(|b| b.id).collect::<Vec<_>>() {
+            leg_hin(&mut w, id, x, 0);
+        }
+    }
+    for b in w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+        // Three suppers of cabbage and three logs: enough not to stir for more.
+        leg_hin(&mut w, b, Ware::Kohl, 3);
+        leg_hin(&mut w, b, Ware::Brennholz, 3);
+    }
+    let (_, haushalt) = bittet(&mut w, was);
+    let haus = w.haushalt(haushalt).unwrap().haus.unwrap();
+    bereite(&mut w, haushalt, haus);
+    let (ab, bis) = (w.zeit, w.bitten[0].bis);
+    let mut erfuellt = None;
+    while w.zeit < bis + 200. {
+        w.schritt();
+        if erfuellt.is_none() && w.erfuellt(&w.bitten[0].clone()) {
+            erfuellt = Some((w.zeit - ab) / TAG as f64);
+        }
+        assert_ne!(w.bitten[0].stand, Stand::Gebrochen, "{was:?}: enttäuscht, obwohl alles da war");
+    }
+    assert_eq!(w.bitten[0].stand, Stand::Gehalten, "{was:?}");
+    assert!(erfuellt.is_some_and(|t| t < tage), "{was:?} wurde nach {erfuellt:?} Tagen wahr");
+}
+fn lager(w: &Welt) -> u32 {
+    w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id
+}
+#[test]
+fn wort_fisch() {
+    wort_halten(Anliegen::Speise(Ware::Fisch), 0.3, |w, h, _| {
+        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().speisen = vec![Ware::Kohl; 4];
+        let l = lager(w);
+        leg_hin(w, l, Ware::Fisch, 5);
+    });
+}
+#[test]
+fn wort_essen() {
+    wort_halten(Anliegen::Essen, 0.5, |w, h, haus| {
+        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().hunger = 2.5;
+        leg_hin(w, haus, Ware::Kohl, 1);
+        let l = lager(w);
+        leg_hin(w, l, Ware::Fisch, 12);
+    });
+}
+#[test]
+fn wort_holz() {
+    wort_halten(Anliegen::Holz, 0.5, |w, h, _| {
+        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().kalt = 1.;
+        let l = lager(w);
+        leg_hin(w, l, Ware::Brennholz, 20);
+    });
+}
+#[test]
+fn wort_tuch() {
+    wort_halten(Anliegen::Tuch, 0.7, |w, h, _| {
+        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().tuch = 0.;
+        let l = lager(w);
+        leg_hin(w, l, Ware::Tuch, 2);
+    });
+}
+#[test]
+fn wort_bier() {
+    wort_halten(Anliegen::Bier, 1.3, |w, h, _| {
+        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().bier = -1.;
+        let t = w.stelle_hin(Art::Taverne, [-34., 30.], 0.);
+        leg_hin(w, t, Ware::Bier, 8);
+    });
+}
+#[test]
+fn wort_werkzeug() {
+    wort_halten(Anliegen::Werkzeug, 0.7, |w, h, _| {
+        let b = w.bauten.iter().find(|b| b.art == Art::Holzfaeller && b.fertig()).unwrap().id;
+        w.leute.iter_mut().filter(|m| m.arbeit == Some(b)).for_each(|m| m.arbeit = None);
+        w.leute.iter_mut().find(|m| m.haushalt == h && m.tauglich()).unwrap().arbeit = Some(b);
+        w.bauten.iter_mut().find(|x| x.id == b).unwrap().geschirr = 0.;
+        w.geschichte.gemacht[Ware::Werkzeug as usize] = 1;
+        let l = lager(w);
+        leg_hin(w, l, Ware::Werkzeug, 2);
+    });
+}
+#[test]
+fn wort_wache() {
+    wort_halten(Anliegen::Wache, 0.5, |w, _, _| {
+        let t = w.stelle_hin(Art::Wachturm, [-34., 30.], 0.);
+        let m = w.dorf().find(|m| m.tauglich() && m.arbeit.is_none()).unwrap().id;
+        w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(t) }).unwrap();
+    });
+}
+/// The feast is called on the last day and begins when the term is over.
+#[test]
+fn wort_fest() {
+    let mut w = dorf();
+    bittet(&mut w, Anliegen::Fest);
+    leg_hin(&mut w, 1, Ware::Wein, 1);
+    w.befehl(Befehl::Fest).unwrap();
+    w.bitten[0].bis = w.zeit + 0.05 * TAG as f64;
+    while w.zeit < w.bitten[0].bis + 200. {
+        w.schritt();
+    }
+    assert_eq!(w.bitten[0].stand, Stand::Gehalten);
+}
+/// Two families in the hall, one house: it goes to the one that has the lord's word, not to whoever came first.
+#[test]
+fn wort_dach() {
+    let mut w = dorf();
+    let (_, haushalt) = bittet(&mut w, Anliegen::Dach);
+    let andere = w.haushalte.iter().find(|h| h.id != haushalt && h.haus.is_some()).unwrap().id;
+    let mut leer = vec![];
+    for h in w.haushalte.iter_mut().filter(|h| h.id == haushalt || h.id == andere) {
+        leer.push(h.haus.take().unwrap());
+        h.seit = if h.id == andere { 0 } else { 3 };
+    }
+    let weg = w.haushalte.iter().filter_map(|h| h.haus).collect::<Vec<_>>();
+    w.bauten.retain(|b| b.id != leer[1] && (b.art != Art::Wohnhaus || !b.fertig() || b.id == leer[0] || weg.contains(&b.id)));
+    let bis = w.bitten[0].bis;
+    while w.zeit < bis {
+        w.schritt();
+    }
+    assert_eq!(w.bitten[0].stand, Stand::Gehalten);
+    assert!(w.haushalt(haushalt).unwrap().haus == Some(leer[0]) && w.haushalt(andere).unwrap().haus != Some(leer[0]));
 }
