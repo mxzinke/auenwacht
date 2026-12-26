@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
+#include "rand.gdshaderinc"
 #include "wiese.gdshaderinc"
 // Who walks near the camera, two places to a column.
 global uniform mat4 gaenger;
@@ -136,10 +137,7 @@ void fragment(){
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
     ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : .28-.18*schilf)));
     ALPHA=f.a;
-    ALPHA_SCISSOR_THRESHOLD=.38;
-    // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.
-    ALPHA_ANTIALIASING_EDGE=0.26;
-    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    BLATTRAND(.38,.26,UV*vec2(textureSize(blatt,0)))
     ROUGHNESS=art==3 ? .55 : 0.;
     BELICHTE_LAUB
 }

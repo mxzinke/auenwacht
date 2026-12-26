@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
+#include "rand.gdshaderinc"
 #include "wiese.gdshaderinc"
 // Beans and flowers between the cabbages: the same bed, the same numbers, but made of leaves on cards.
 // Light from the windows, as it falls on the ground.
@@ -37,8 +38,6 @@ void fragment(){
     ALBEDO=mond(mix(c,schneeton(),schnee*.5));
     if (tageslicht<1.) EMISSION=fensterlicht(fenster,c);
     ALPHA=f.a;
-    ALPHA_SCISSOR_THRESHOLD=.38;
-    ALPHA_ANTIALIASING_EDGE=.3;
-    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    BLATTRAND(.38,.3,UV*vec2(textureSize(blatt,0)))
     BELICHTE_LAUB
 }
