@@ -415,6 +415,14 @@ class Figur:
                     teil = np.where(teil == nummer_von("gambeson" if art == "mann" else "tunic"), ruestung.KETTE, teil)
                     for neu, nn, dreiecke, was in ruestung.helm(art, tracht["eisen"], stufe, p[(gelenk[:, 0] == 6) & (w[:, 0] > .6) & np.isin(teil, [nummer_von("body"), nummer_von("hair")])]):
                         dazu(neu, nn, dreiecke, was, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(neu), 1)), np.tile([1.0, 0, 0, 0], (len(neu), 1)))
+                if "coif" in tracht["teile"] and stufe < 2 and (tracht["hut"] == "coif" if nur == "hut" else nur == "kopf" and tracht.get("ohne") != "coif"):
+                    kopf = p[(gelenk[:, 0] == 6) & (w[:, 0] > .6) & (teil == nummer_von("body"))]
+                    stoff = teil[auswahl[:, 0]] == nummer_von("coif")
+                    ganz = ruestung.schale(p, auswahl[stoff])
+                    tuch = np.unique(auswahl[stoff][ganz])
+                    auswahl = np.concatenate([auswahl[~stoff], auswahl[stoff][ganz]])
+                    for neu, nn, dreiecke, was in ruestung.haube(art, stufe, kopf, p[tuch]):
+                        dazu(neu, nn, dreiecke, was, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(neu), 1)), np.tile([1.0, 0, 0, 0], (len(neu), 1)))
                 if tracht.get("kette") and art == "mann" and stufe < 2:
                     unten = auswahl[(teil[auswahl[:, 0]] == nummer_von("gambeson")) & (schnitt[auswahl, 1].mean(axis=1) < 0.7)]
                     von, neu, dreiecke = ruestung.saum(p, unten)
@@ -440,7 +448,7 @@ class Figur:
                         for t in tracht["teile"]
                         if t in ("cap", "felt", "straw", "hood", "veil", "kerchief", "coif")
                     ]
-                    rand = np.isin(teil[ids], teile)
+                    rand = np.isin(teil[ids], [*teile, ruestung.BAND])
                     j[rand[:, None] & (j == 6)] = 39
                 if art == "mann":
                     # Let the padded hem follow the leading thigh in a lunge.

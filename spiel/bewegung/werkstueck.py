@@ -34,7 +34,7 @@ def werkstueck(f, name, clip, zeiten, bilder):
 
     def spaten(b):
         r = b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
-        return hand(b, 17) + r @ [0, 1.18, -0.045], r
+        return hand(b, 17) + r @ [0, 0.97, -0.045], r
 
     if name in ("kneten", "formen"):
         # The dough gives way under the palms and comes back a little.

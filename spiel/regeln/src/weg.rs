@@ -449,6 +449,10 @@ impl Karte {
     pub(crate) fn tritt(&self, a: Ort, b: Ort) -> bool {
         self.frei(b) && !self.zaeune.quer(a, b)
     }
+    /// Is there a fence or a trestle between here and there?
+    pub(crate) fn am_zaun(&self, a: Ort, b: Ort) -> bool {
+        self.zaeune.quer(a, b)
+    }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
         let q = [p[0].clamp(-127.5, 127.5), p[1].clamp(-127.5, 127.5)];
@@ -562,16 +566,29 @@ impl Karte {
         let mut taschen = self.taschen(rand);
         let zu: Vec<Ort> = orte.iter().copied().filter(|&o| self.abgeschnitten(o, &taschen)).collect();
         if !zu.is_empty() {
-            let fern = |z: &&Zaun| zu.iter().all(|&o| !kreuzt(o, o, &(z.0, z.1, z.2.map(|l| l + 7.))));
-            self.sperren = std::sync::Arc::new(zaeune.iter().filter(fern).copied().collect());
-            self.offen = Self::richtungen(&self.kosten);
-            let rand = self.uebergaenge();
-            taschen = self.taschen(rand);
+            // Of the fences around it only those give way without which nobody gets there. What is thick stays first: nobody walks through a trestle.
+            let nah = |z: &Zaun| zu.iter().any(|&o| kreuzt(o, o, &(z.0, z.1, z.2.map(|l| l + 7.))));
+            let (mut probe, mut bleibt): (Vec<Zaun>, Vec<Zaun>) = zaeune.iter().partition(|z| nah(z));
+            probe.sort_by(|a, b| b.2[0].min(b.2[1]).total_cmp(&a.2[0].min(a.2[1])));
+            for z in probe {
+                bleibt.push(z);
+                taschen = self.versuche(&bleibt);
+                if zu.iter().any(|&o| self.abgeschnitten(o, &taschen)) {
+                    bleibt.pop();
+                }
+            }
+            taschen = self.versuche(&bleibt);
         }
         self.zumachen(&taschen);
     }
     pub(crate) fn ummauert(&mut self, mauern: &[Zaun]) {
         self.mauern = std::sync::Arc::new(Zaeune::neu(mauern));
+    }
+    fn versuche(&mut self, zaeune: &[Zaun]) -> HashSet<usize> {
+        self.sperren = std::sync::Arc::new(zaeune.to_vec());
+        self.offen = Self::richtungen(&self.kosten);
+        let rand = self.uebergaenge();
+        self.taschen(rand)
     }
     /// The same fences on a map made anew.
     pub(crate) fn sperre(&mut self) {

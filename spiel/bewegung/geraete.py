@@ -293,11 +293,13 @@ def handgeraet(w):
         else:
             w.stab(h * Y + 0.05 * Z, h * Y + 0.093 * Z, 0.026, STAHL, 0.031)
     elif name in ("spaten", "hacke"):
-        stiel(w, -0.07 * Y, 1.08 * Y, 0.018)
+        # The spade ends at the breast of whoever bends over it, the hoe reaches further.
+        k = 0.21 if name == "spaten" else 0
+        stiel(w, -0.07 * Y, (1.08 - k) * Y, 0.018)
         if name == "spaten":
             # Wooden blade shod with iron, a little dished.
             def blatt(u, v, d):
-                y = 1.04 + 0.262 * v
+                y = 1.04 - k + 0.262 * v
                 breit = 0.085 + 0.013 * v - 0.075 * max(0, v - 0.72) ** 1.6 * abs(u) ** 2
                 return np.array([u * breit, y - 0.035 * abs(u) ** 2.5 * v**4, d - 0.016 * (1 - u * u) + 0.006 * v])
 
@@ -306,8 +308,8 @@ def handgeraet(w):
                 _aussen(w, 4, s * Z, 7)
                 w.haut([[blatt(u, v, 0.0085 * s * (1 - q)) for u in np.linspace(-1, 1, 7)] for q, v in ((0, 0.66), (0.3, 0.85), (0.93, 1))], EISEN, rund=False)
                 _aussen(w, 3, s * Z, 7)
-            w.brett(1.043 * Y - 0.004 * Z, [0.176, 0.016, 0.03], HOLZ)
-            w.rohr([1.0 * Y, 1.09 * Y - 0.006 * Z, 1.16 * Y - 0.008 * Z], [0.0235, 0.021, 0.006], HOLZ, n=8)
+            w.brett((1.043 - k) * Y - 0.004 * Z, [0.176, 0.016, 0.03], HOLZ)
+            w.rohr([(1.0 - k) * Y, (1.09 - k) * Y - 0.006 * Z, (1.16 - k) * Y - 0.008 * Z], [0.0235, 0.021, 0.006], HOLZ, n=8)
         else:
             w.rohr([1.018 * Y, 1.082 * Y], 0.0265, EISEN, n=8)
             w.keil([viereck((1.05 - y) * Y + z * Z, b * X, t * Y) for z, b, t, y in ((0.015, 0.02, 0.014, 0), (0.06, 0.05, 0.009, -0.004), (0.12, 0.07, 0.006, 0), (0.174, 0.077, 0.0015, 0.012))], EISEN)
