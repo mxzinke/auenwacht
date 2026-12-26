@@ -193,6 +193,8 @@ pub enum Was {
     Auszug(String),
     /// Somebody has an idea what the thalers could be good for.
     Vorhaben(Art),
+    /// The purse is up to it for the first time, the next pay day set aside.
+    Bezahlbar(Art),
     Schuerfer(String, bool),
     /// The last basket of this vein.
     Versiegt(Ware),

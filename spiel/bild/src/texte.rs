@@ -238,8 +238,8 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
 fn geschlecht(a: Art) -> char {
     use Art::*;
     match a {
-        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten | Eckturm | Weg | Bergfried | Palas => 'm',
-        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor => 'n',
+        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten | Eckturm | Weg | Bergfried | Palas | Glockenturm => 'm',
+        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
         Rundtuerme => 'p',
         _ => 'f',
     }
@@ -953,7 +953,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             }
         }
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} hat gut geschlafen. +{t} Taler")),
-        Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
+        Was::Vorhaben(a) => gut("bau", &s(a.name()), haus(&format!("{{Der}} kostet {} Taler. Die Hälfte wäre da", a.taler()), *a)),
+        Was::Bezahlbar(a) => gut("bau", &s(a.name()), haus("Für {den} reichen die Taler", *a)),
         Was::Soldbeginn(n) => gut("ware", "taler", if *n < regeln::kasse::SOLD { format!("Die Wache will Sold: {n} je Kopf, alle vier Tage") } else { format!("Das erste Jahr war Freundschaftspreis. Bald will die Wache {n} je Kopf") }),
         Was::Soldlos(n, 0..2) => schlecht("grund", "keinsold", format!("Der Beutel ist leer. {n} hat dreimal nachgesehen")),
         Was::Soldlos(n, _) => schlecht("grund", "keinsold", format!("{n} geht morgen, wenn kein Sold kommt")),

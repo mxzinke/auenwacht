@@ -1796,7 +1796,8 @@ impl Spiel {
         for m in self.welt.meldungen.iter().skip(self.welt.meldungen.len() - n) {
             let p = Vector3::new(m.ort[0], 3., m.ort[1]);
             match &m.was {
-                Was::Neu(a) => {
+                // What the thalers are enough for now he says once, like a new trade.
+                Was::Neu(a) | Was::Bezahlbar(a) => {
                     t.ton.klick("knock", 0.5);
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
