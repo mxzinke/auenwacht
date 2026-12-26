@@ -10,6 +10,8 @@ use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geomet
 use godot::prelude::*;
 use regeln::{Art, Land, N, Ware, Welt, land::rauschen, tal::Talart};
 
+/// So much more worn than at the last painting, and a way is painted again.
+const SPRUNG: f32 = 0.03;
 const KACHEL: usize = 32;
 const R: usize = 4;
 const B: usize = N * R;
@@ -78,6 +80,11 @@ pub struct Boden {
     zeichner: Option<mpsc::Receiver<Karten>>,
     gezeichnet: Option<Instant>,
     faellig: bool,
+    /// People have walked since. Their ways are painted again once one can see it.
+    begangen: bool,
+    /// The ways and streets as they were painted last.
+    gemalt: (Vec<f32>, Vec<u8>),
+    waldgrund: Option<Arc<Vec<[u8; 2]>>>,
     ufer: Gd<ImageTexture>,
     erze: Gd<ImageTexture>,
     bauten: Vec<(u32, Art, [f32; 2], f32)>,
@@ -217,6 +224,9 @@ impl Boden {
             zeichner: None,
             gezeichnet: None,
             faellig: true,
+            begangen: false,
+            gemalt: Default::default(),
+            waldgrund: None,
             ufer,
             grund,
             grundmaler: None,
@@ -479,7 +489,11 @@ impl Boden {
     }
     fn aktualisiere(&mut self, land: &Land, gerodet: bool) {
         self.stand = land.stand;
-        self.faellig = true;
+        self.begangen = true;
+        if gerodet {
+            self.faellig = true;
+            self.waldgrund = None;
+        }
         for (i, p) in self.daten.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             if gerodet {
                 p[2] = 0;
@@ -514,6 +528,10 @@ impl Boden {
         if let Some(neu) = self.zeichner.as_ref().and_then(|z| z.try_recv().ok()) {
             self.zeichner = None;
             self.wege.update(&bild(M, &neu.wege));
+            // Unless a tree has fallen while it was being painted.
+            if !self.faellig {
+                self.waldgrund = Some(neu.grund);
+            }
             // The other map in the next picture, a millisecond or two each.
             self.garten_neu = Some(neu.garten);
             return;
@@ -525,10 +543,20 @@ impl Boden {
         if crate::profil::genug() && self.gezeichnet.is_some() {
             return;
         }
-        if !self.faellig || self.zeichner.is_some() || self.gezeichnet.is_some_and(|t| t.elapsed().as_secs_f32() < 1.5) {
+        let noch = |t: f32| self.gezeichnet.is_some_and(|g| g.elapsed().as_secs_f32() < t);
+        if !(self.faellig || self.begangen) || self.zeichner.is_some() || noch(1.5) {
             return;
         }
-        self.faellig = false;
+        if !self.faellig && noch(20.) {
+            // Every footstep wears a little. It is painted before anybody could see the way jump.
+            let (pfad, belag) = &self.gemalt;
+            self.begangen = *belag != land.belag || pfad.iter().zip(&land.pfad).any(|(a, b)| (a - b).abs() > SPRUNG);
+            if !self.begangen {
+                return;
+            }
+        }
+        (self.faellig, self.begangen) = (false, false);
+        self.gemalt = (land.pfad.clone(), land.belag.clone());
         let mut belag = land.belag.clone();
         self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
         let q = Quelle {
@@ -537,6 +565,7 @@ impl Boden {
             daten: self.daten.clone(),
             haeuser: self.bauten.iter().filter(|b| !matches!(b.1, Art::Mauer | Art::Weide | Art::Acker)).map(|b| (b.2, b.3, b.1.plan().mass)).collect(),
             wild: self.wild.clone(),
+            grund: self.waldgrund.clone(),
         };
         if self.gezeichnet.replace(Instant::now()).is_none() {
             self.lege(&crate::atem::viele(&[q], karten)[0]);

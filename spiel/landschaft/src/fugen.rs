@@ -7,20 +7,21 @@ use godot::classes::{
     rendering_device::{DataFormat, SamplerFilter, SamplerRepeatMode, TextureSamples, TextureUsageBits, UniformType}, rendering_server::ViewportMsaa,
 };
 use godot::prelude::*;
-use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
 const RADIUS: f32 = 1.6;
 const STEIL: f32 = 1.35;
-thread_local!(static AN: Cell<bool> = const { Cell::new(true) });
-thread_local!(static KRAFT: Cell<f32> = const { Cell::new(2.4) });
+static AN: AtomicBool = AtomicBool::new(true);
+/// The bits of a number, for the hook may run on another thread.
+static KRAFT: AtomicU32 = AtomicU32::new(0);
 
-/// Turns the shade on or off. Where the picture is drawn on a thread of its own no hook of ours may run: there it is Godot's.
-pub fn schalte(luft: &mut Gd<Environment>, an: bool) {
-    AN.set(an);
-    luft.set_ssao_enabled(an && crate::vorab::nebenher());
+/// Turns the shade on or off.
+pub fn schalte(an: bool) {
+    AN.store(an, Relaxed);
 }
+/// Godot's own is told as well, to compare.
 pub fn kraft(luft: &mut Gd<Environment>, wie: f32) {
-    KRAFT.set(wie);
+    KRAFT.store(wie.to_bits(), Relaxed);
     luft.set_ssao_radius(RADIUS);
     luft.set_ssao_power(STEIL);
     luft.set_ssao_intensity(wie);
@@ -84,7 +85,7 @@ pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<Render
     let eins = blatt("eins", DataFormat::R8G8_UNORM, klein, 4);
     let zwei = blatt("zwei", DataFormat::R8G8_UNORM, klein, 4);
     let schatten = blatt(SCHATTEN, DataFormat::R8_UNORM, gross, 1);
-    let an = AN.get();
+    let an = AN.load(Relaxed);
     if neu || !an {
         chip.texture_clear(schatten, Color::WHITE, 0, 1, 0, 1);
     }
@@ -94,7 +95,7 @@ pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<Render
     for z in [gross.x, gross.y, klein.x, klein.y] {
         wie.extend(z.to_le_bytes());
     }
-    for z in [1. / p.cols[0].x, 1. / p.cols[1].y.abs(), p.cols[2].z, p.cols[3].z, RADIUS, KRAFT.get(), STEIL, 0.5, 0.06, 0.02] {
+    for z in [1. / p.cols[0].x, 1. / p.cols[1].y.abs(), p.cols[2].z, p.cols[3].z, RADIUS, f32::from_bits(KRAFT.load(Relaxed)), STEIL, 0.5, 0.06, 0.02] {
         wie.extend(z.to_le_bytes());
     }
     use UniformType as U;

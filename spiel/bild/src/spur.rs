@@ -18,6 +18,8 @@ pub struct Spur {
     pub film: bool,
     /// Goes on while the town behind the title is still being built, as somebody in a hurry would.
     pub eilig: bool,
+    /// Whether the machine may rest while nothing moves: 0 never, 1 as in the game, 2 as in the background.
+    pub rast: u8,
     pub maus: Vector2,
 }
 impl Spur {
@@ -26,7 +28,7 @@ impl Spur {
         let mut zeilen: VecDeque<_> = t.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|l| !l.is_empty() && !l[0].starts_with('#')).collect();
         // eilig, as the first line: goes on while the town behind the title is still being built.
         let eilig = zeilen.pop_front_if(|z| z[0] == "eilig").is_some();
-        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new(), film: false, eilig, maus: Vector2::new(900., 520.) })
+        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new(), film: false, eilig, rast: 0, maus: Vector2::new(900., 520.) })
     }
     /// The next order, once the last one has had its effect.
     pub fn naechste(&mut self) -> Option<Vec<String>> {

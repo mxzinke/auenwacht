@@ -2,6 +2,7 @@
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::*;
 use godot::prelude::*;
+use landschaft::linse::gib_frei;
 
 pub fn lade<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
     ResourceLoader::singleton().exists(pfad).then(|| try_load::<T>(pfad).ok()).flatten()
@@ -198,10 +199,6 @@ pub fn speicher_lassen() {
     if let (Some(p), Some(g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
         gib_frei(&g, p);
     }
-}
-/// Only the thread that draws may give memory back, and that need not be this one.
-fn gib_frei(g: &Gd<RenderingDevice>, stueck: Rid) {
-    RenderingServer::singleton().call_on_render_thread(&g.callable("free_rid").bind(&[stueck.to_variant()]));
 }
 /// Directions of the wood grain for the relief of the materials.
 fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {

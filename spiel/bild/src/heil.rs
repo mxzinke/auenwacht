@@ -35,6 +35,10 @@ pub fn teil<R>(name: &'static str, tu: impl FnOnce() -> R) -> Option<R> {
     }
     gut.ok()
 }
+/// The same for whoever holds still in most pictures while `ruht`.
+pub fn regt<R>(ruht: bool, name: &'static str, tu: impl FnOnce() -> R) -> Option<R> {
+    if ruht { None } else { teil(name, tu) }
+}
 /// Works on something that was taken out, and puts it back even if the work breaks off.
 pub fn mit<T: Default, R, B: ?Sized>(bei: &mut B, wo: impl Fn(&mut B) -> &mut T, tu: impl FnOnce(&mut B, &mut T) -> R) -> R {
     let mut t = std::mem::take(wo(bei));
