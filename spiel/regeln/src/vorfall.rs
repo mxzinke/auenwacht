@@ -203,8 +203,9 @@ impl Welt {
     }
     /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
     /// Without this the dead and a captured banner once called the same woman back and forth all day.
+    /// Who is on the way to a bucket counts too: the sleeper was never wetted because somebody's hat lay about.
     pub(crate) fn beauftragt(m: &Mensch) -> bool {
-        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_))))
+        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_) | Wirkung::Eimer(true))))
     }
     /// Adults with nothing better to do, the nearest first.
     pub(crate) fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
