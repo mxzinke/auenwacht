@@ -366,6 +366,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         Art::Berghuette => Art::Steinbruch,
         Art::Uferhaus => Art::Fischer,
         Art::Forsthuette => Art::Saege,
+        Art::Muehle if !da(a) => Art::Backstube,
         // The first farm stands where one likes, a second one is only there for the sheep.
         Art::Bauernhof if da(a) => Art::Weide,
         _ => return vec![],
@@ -398,7 +399,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
-            if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
+            if (matches!(a, Art::Forsthuette | Art::Muehle) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
                 continue;
             }
             gut.push((p, d));
