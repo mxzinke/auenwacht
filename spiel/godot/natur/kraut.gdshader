@@ -10,6 +10,9 @@ uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 uniform sampler2D liegt : repeat_disable,filter_linear;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
+// Of what stands on the meadow, by its picture: width, height, how far both cards stand off the root; and the painted part.
+uniform vec4 wuchs[16];
+uniform vec4 zuschnitt[16];
 varying vec3 ton;
 // 0 leaves its own colour, 1 herbs with the tint of the meadow, 3 bushes.
 varying flat int art;
@@ -31,6 +34,18 @@ void vertex(){
     // Metres inside of a road; under a bridge nothing big grows either.
     float strasse=(max(bau.r,max(bau.g,bau.b))-.5)*5.;
     vec4 g=textureLod(garten,p,0.);
+    if (INSTANCE_CUSTOM.x>0.) {
+        // One form for all of them: NORMAL is where a card faces, UV its corner, COLOR.a which of the two it is.
+        int w=int(INSTANCE_CUSTOM.x+.5);
+        vec4 m=wuchs[w];
+        vec4 z=zuschnitt[w];
+        vec2 e=mix(z.xy,z.zw,UV);
+        vec3 d=normalize(NORMAL);
+        float y=(e.y+.49)*m.y;
+        VERTEX=fuss+length(MODEL_MATRIX[0].xyz)*(d*(mix(m.w,m.z,COLOR.a)+y*mix(-.12,.12,COLOR.a))+cross(d,vec3(0.,1.,0.))*e.x*m.x);
+        VERTEX.y+=length(MODEL_MATRIX[1].xyz)*y;
+        UV=(vec2(float(w%4),float(w/4))+.5+vec2(e.x,-e.y)*.99)*.25;
+    }
     vec2 zelle=floor(UV*4.);
     float nr=zelle.x+4.*zelle.y;
     art=nr<4. ? 3 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;

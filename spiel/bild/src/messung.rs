@@ -162,12 +162,20 @@ impl Messung {
     fn lies(&mut self) {
         let Some(chip) = RenderingServer::singleton().get_rendering_device() else { return };
         let zeiten: Vec<_> = (0..chip.get_captured_timestamps_count()).map(|i| (chip.get_captured_timestamp_name(i).to_string(), chip.get_captured_timestamp_gpu_time(i))).collect();
-        for z in zeiten.windows(2) {
-            let Some(name) = landschaft::vorab::STUFEN.iter().find(|s| z[1].0 == **s) else { continue };
-            let ms = z[1].1.saturating_sub(z[0].1) as f32 / 1e6;
+        let stufen = landschaft::vorab::STUFEN;
+        // Godot notes a time of its own right before every hook: a step begins where the one before it ended, the first with the picture.
+        let Some(erste) = zeiten.iter().position(|z| z.0 == stufen[0]) else { return };
+        let Some(anfang) = zeiten[..erste].iter().rposition(|z| z.0.starts_with("> Render Viewport")) else { return };
+        let mut vorher = zeiten[anfang].1;
+        for (name, um) in &zeiten[erste..] {
+            if !stufen.contains(&name.as_str()) {
+                continue;
+            }
+            let ms = um.saturating_sub(vorher) as f32 / 1e6;
+            vorher = *um;
             match self.stufen.iter_mut().find(|s| s.0 == *name) {
                 Some(s) => s.1.push(ms),
-                None => self.stufen.push((name.to_string(), vec![ms])),
+                None => self.stufen.push((name.clone(), vec![ms])),
             }
         }
     }
