@@ -2,10 +2,10 @@
 # Nimmt den Auftritt auf, wie ihn ein Spieler sieht, Bild für Bild mit Ton:  auftrittfilm AUS.mp4 [lang|kurz] [SEKUNDEN] [WEITERE ARGUMENTE]
 # BILDER=30 je Sekunde, GROESSE=1920x1080. Dazu alle halbe Sekunde ein Bild als Bogen in AUS.jpg. Eigene Spieldaten, der echte Stand bleibt unberührt.
 hier=$(cd "$(dirname "$0")" && pwd); aus=$(realpath -m "$1"); wie=${2:-lang}; dauer=${3:-22}; shift 3 2>/dev/null
-cd "$hier/.." || exit 1
+cd "$hier/.." || exit 1; mkdir -p "$(dirname "$aus")"
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
 g=${GROESSE:-1920x1080}; b=${BILDER:-30}
-T=$(mktemp -d -p "$HOME/.cache/auenwacht-ablage"); cd "$hier/.."; trap 'cp "$T/log" "${aus%.mp4}.log"; rm -rf "$T" godot/override.cfg' EXIT
+T=$(mktemp -d -p "$(dirname "$aus")"); cd "$hier/.."; trap 'cp "$T/log" "${aus%.mp4}.log"; rm -rf "$T" godot/override.cfg' EXIT
 export MESA_VK_WSI_DEBUG=sw XDG_DATA_HOME=${DATEN:-$T/daten}; mkdir -p "$XDG_DATA_HOME"
 printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\n[editor]\nmovie_writer/video_quality=0.95\n' ${g%x*} ${g#*x} > godot/override.cfg
 [ -f ../.local/gpu/node.so ] && haken=$PWD/../.local/gpu/node.so

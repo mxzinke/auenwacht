@@ -137,7 +137,7 @@ impl Spiel {
             self.buehne();
             return danach(self);
         }
-        self.vorhang_zu();
+        self.vorhang_zu(false);
         let u = self.baustelle(self.welt.clone(), None, true);
         self.umzug = Some(Umzug { danach: Some(Box::new(danach)), ..u });
     }
@@ -156,7 +156,7 @@ impl Spiel {
             let war_da = einstellung("spiel", "starts").unwrap_or(0.);
             merke("spiel", "starts", war_da + 1.);
             let kurz = war_da > 0.5 && !std::env::args().any(|a| a == "--auftritt-lang") || std::env::args().any(|a| a == "--auftritt-kurz");
-            let mut a = auftritt::Auftritt::neu(kurz);
+            let mut a = auftritt::Auftritt::neu(kurz, war_da as usize);
             self.base_mut().add_child(&a.schicht());
             a.los();
             self.auftritt = Some(a);
@@ -166,9 +166,9 @@ impl Spiel {
         self.base_mut().add_child(&v.schicht());
         self.vorhang = Some(v);
     }
-    pub(crate) fn vorhang_zu(&mut self) {
+    pub(crate) fn vorhang_zu(&mut self, buch: bool) {
         if self.vorhang.as_ref().is_none_or(|v| v.titel || !v.zu()) {
-            self.haenge(Vorhang::karte());
+            self.haenge(Vorhang::karte(buch));
         }
     }
     /// Whether the player sees nothing of the village yet, and it nothing of him.
@@ -416,6 +416,8 @@ impl Spiel {
             return;
         }
         let Some(mut v) = self.vorhang.take() else { return };
+        let h = self.welt.stunde();
+        v.tag = ((h - 5.) / 2.).min((21. - h) / 2.).clamp(0., 1.);
         let (zu, ruht) = (v.zu(), self.laderuhe());
         if v.titel && zu && self.auftritt.as_ref().is_some_and(|a| !a.hell()) {
             v.weiter(1., dt);

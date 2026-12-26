@@ -15,6 +15,9 @@ uniform vec2 mitte = vec2(720.0, 450.0);
 uniform vec2 weg_a = vec2(0.05, 0.86);
 uniform vec2 weg_b = vec2(0.52, 0.98);
 uniform vec2 weg_c = vec2(0.5, 0.5);
+/// The fall through the paper and the clouds, and how light it is below.
+uniform float sturz = 0.0;
+uniform float tag = 1.0;
 
 float zufall(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -30,8 +33,35 @@ float wolke(vec2 p) {
 vec2 weg(float t) {
 	return mix(mix(weg_a, weg_b, t), mix(weg_b, weg_c, t), t);
 }
+/// Clouds that fly past the eye: three layers, each comes out of the middle, grows and is gone.
+vec4 wolken(vec2 p, float u) {
+	float a = 0.0, hell = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float f = float(i);
+		float s = (u - 0.10 - f * 0.13) / 0.52;
+		if (s <= 0.0 || s >= 1.0) {
+			continue;
+		}
+		float nah = 0.35 + 3.2 * s * s;
+		vec2 q = p / nah;
+		vec2 dreh = mat2(vec2(cos(f), sin(f)), vec2(-sin(f), cos(f))) * q * 2.6 + f * 17.0;
+		float w = wolke(dreh + 0.7 * vec2(wolke(dreh * 1.7 + 4.0), wolke(dreh * 1.7 + 9.0)));
+		float dick = smoothstep(0.36, 0.66, w + 0.10 - 0.05 * f) * smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.55, 1.0, s));
+		float l = 0.80 + 0.30 * smoothstep(0.45, 0.8, w) - 0.18 * smoothstep(0.1, -0.6, -q.y);
+		hell = mix(hell, l, dick);
+		a = a + dick * (1.0 - a);
+	}
+	return vec4(vec3(hell / max(a, 0.001)), a);
+}
 void fragment() {
 	vec2 p = UV * mass;
+	vec2 aus = (p - mass * 0.5) / mass.y;
+	p = mass * 0.5 + (p - mass * 0.5) / (1.0 + 7.0 * sturz * sturz * sturz);
+	if (sturz > 0.62) {
+		// Nothing but clouds is left of the room.
+		vec4 w = wolken(aus, sturz);
+		COLOR = vec4(w.rgb * mix(vec3(0.16, 0.20, 0.31), vec3(1.0, 0.985, 0.96), tag), w.a * COLOR.a);
+	} else {
 	// The lantern stands at the upper left and is never quite still.
 	float flackern = 1.0 + 0.045 * sin(uhr * 7.3) * sin(uhr * 2.9 + 1.0) + 0.03 * sin(uhr * 13.7);
 	vec2 zur = (p - (mitte + vec2(-0.42, -0.40) * seite)) / seite;
@@ -97,5 +127,18 @@ void fragment() {
 		c = mix(c, blattfarbe, blatt);
 	}
 	// Warm where the lantern reaches, dark in the corners of the room.
-	COLOR = vec4(c * mix(vec3(0.16, 0.10, 0.09), vec3(1.16, 1.0, 0.80), clamp(licht, 0.0, 1.2)), COLOR.a);
+	c *= mix(vec3(0.16, 0.10, 0.09), vec3(1.16, 1.0, 0.80), clamp(licht, 0.0, 1.2));
+	float a = COLOR.a;
+	if (sturz > 0.0) {
+		// The paper gives way from the middle.
+		float loch = smoothstep(0.0, 0.16, sturz * 2.1 - 0.42 - length(aus) - 0.30 * (wolke(aus * 5.0) - 0.5));
+		vec4 w = wolken(aus, sturz);
+		vec3 rand = vec3(1.0, 0.72, 0.40) * smoothstep(0.0, 0.5, loch) * smoothstep(1.0, 0.5, loch);
+		c += rand * 0.35 * tag;
+		float papier = 1.0 - loch;
+		a *= papier + w.a * (1.0 - papier);
+		c = mix(c, w.rgb * mix(vec3(0.16, 0.20, 0.31), vec3(1.0, 0.985, 0.96), tag), w.a);
+	}
+	COLOR = vec4(c, a);
+	}
 }

@@ -1,6 +1,6 @@
 """What one hears while the title opens, and the piece of music under it.
 
-  auftritt.py [musik] [lang] [kurz]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
+  auftritt.py [musik] [lang] [kurz] [uebergang]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
 
 Every sound is one the game has already (godot/klang), the music is played by the sampler. The times are those of
 bild/src/auftritt.rs: whoever moves one there moves it here.
@@ -206,12 +206,75 @@ def kurz():
     s.finish('auftritt_kurz', -21)
 
 
+def feder(rng, dauer, laut=1.0):
+    """One stroke of the quill: paper noise whose colour follows how fast the hand goes."""
+    n = int(dauer * RATE)
+    t = np.linspace(0, 1, n)
+    tempo = np.sin(np.pi * t) ** 0.6 * (0.75 + 0.25 * np.sin(2 * np.pi * (t * rng.uniform(1, 3) + rng.uniform())))
+    r = rng.standard_normal(n)
+    tief = sosfilt(butter(2, [1500, 3600], 'bandpass', fs=RATE, output='sos'), r)
+    hoch = sosfilt(butter(2, [3800, 8500], 'bandpass', fs=RATE, output='sos'), r)
+    # The nib catches in the fibres.
+    korn = np.interp(np.arange(n), np.arange(0, n + 90, 90), rng.uniform(0.35, 1, n // 90 + 2))
+    w = (tief * (1 - 0.6 * tempo) + 1.3 * hoch * tempo) * tempo * korn * laut
+    return np.stack([w, w], axis=1)
+
+
+def uebergang():
+    """While the map draws itself: the quill, our cart on the road, a candle. Runs in a circle."""
+    s = Scene(11)
+    rng = np.random.default_rng(8)
+    t = 0.12
+    while t < 10.2:
+        for k in range(int(rng.integers(2, 7))):
+            d = rng.uniform(0.07, 0.34)
+            if t + d > 10.6:
+                break
+            s.put(feder(rng, d), t, rng.uniform(0.07, 0.17), rng.uniform(-0.35, 0.35), 0.06)
+            t += d + rng.uniform(0.015, 0.07)
+        t += rng.uniform(0.12, 0.5)
+    for k in range(5):
+        s.shot('wheel', 0.1 + 2.05 * k, 0.17, -0.5 + 0.2 * k, 0.12, 0.35, k, 0.95)
+    for k in range(18):
+        s.shot('hoof', 0.3 + 0.56 * k + 0.04 * (k % 2), 0.05, -0.45 + 0.05 * k, 0.12, 0.4, k)
+    s.finish('karte', -25)
+
+
+def sturz():
+    """Through the paper and the clouds down into the valley."""
+    s = Scene(2.6)
+    n = int(1.9 * RATE)
+    t = np.arange(n) / RATE
+    r = np.random.default_rng(4).standard_normal((n, 2))
+    w = np.zeros((n, 2))
+    for f, um in [(260, 0.62), (620, 0.56), (1500, 0.50), (3300, 0.46)]:
+        band = sosfilt(butter(1, [f * 0.6, f * 1.6], 'bandpass', fs=RATE, output='sos'), r, axis=0)
+        w += band * np.exp(-(((t - um) / (0.22 + 0.10 * (t > um))) ** 2))[:, None] * (500 / f) ** 0.25
+    s.put(w, 0.0, 0.5, 0, 0.3)
+    s.shot('leaf', 0.02, 0.30, 0, 0.1, index=0, pitch=1.2)
+    s.finish('sturz', -20)
+
+
+def buch():
+    """The wax breaks, the strap tears, the lid falls open and the leaves settle."""
+    s = Scene(2.6)
+    s.shot('iceCrack', 0.18, 0.55, 0.0, 0.1, 0.1, 2, 1.7)
+    s.shot('stoneCut', 0.19, 0.22, 0.0, 0.1, 0.2, 1, 1.6)
+    s.shot('letter', 0.24, 0.34, 0.0, 0.1, 0.0, 0, 1.25)
+    for k, a in enumerate((0.46, 0.55, 0.61, 0.70)):
+        s.shot('tap', a, 0.10 - 0.015 * k, 0.3 * (-1) ** k, 0.1, 0.2, k, 1.5)
+    s.shot('creak', 0.50, 0.30, -0.1, 0.12, 0.25, 1, 0.85)
+    s.shot('thud', 1.06, 0.50, -0.45, 0.15, 0.3, 1, 0.9)
+    s.shot('leaf', 0.92, 0.40, 0.0, 0.1, 0.0, 0, 1.0)
+    s.finish('buchauf', -21)
+
+
 # So that the bell stands in the key of the piece, see `python auftritt.py glocke`.
 BELL = 0.677
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    was = sys.argv[1:] or ['musik', 'lang', 'kurz']
+    was = sys.argv[1:] or ['musik', 'lang', 'kurz', 'uebergang']
     if 'glocke' in was:
         wave = clip('bell', 0).mean(axis=1)[4000 : 4000 + 2**17]
         spec = np.abs(np.fft.rfft(wave * np.hanning(len(wave))))
@@ -224,3 +287,5 @@ if __name__ == '__main__':
         lang()
     if 'kurz' in was:
         kurz()
+    if 'uebergang' in was:
+        uebergang(), sturz(), buch()

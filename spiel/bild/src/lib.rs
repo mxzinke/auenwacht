@@ -3,9 +3,11 @@
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod auftritt;
+mod fenster;
 mod aufbau;
 mod blickfeld;
 mod brand;
+mod buch;
 mod beobachten;
 mod eisloch;
 mod festplatz;
@@ -13,6 +15,7 @@ mod folgsam;
 mod formen;
 mod geraetschaft;
 mod gewerk;
+mod gewicht;
 mod geschichten;
 #[cfg(werkzeug)]
 mod gliedmass;
@@ -123,6 +126,8 @@ struct Spiel {
     umzug: Option<umzug::Umzug>,
     vorhang: Option<vorhang::Vorhang>,
     auftritt: Option<auftritt::Auftritt>,
+    /// Back at the title evening falls over the village one comes from.
+    abend: bool,
     sanft: bool,
     /// What another thread is reading for the next village, and what it has read.
     vorgelesen: Option<std::thread::JoinHandle<umzug::Vorgelesen>>,
@@ -546,6 +551,7 @@ impl INode3D for Spiel {
             umzug: None,
             vorhang: None,
             auftritt: None,
+            abend: false,
             sanft: false,
             vorgelesen: None,
             gelesen: Default::default(),
@@ -764,6 +770,12 @@ impl INode3D for Spiel {
         let g = self.base().get_viewport().map_or(Vector2::new(1440., 900.), |v| v.get_visible_rect().size);
         let titel = self.blatt == Some(Blatt::Titel) && self.vorhang.as_ref().is_none_or(|v| v.titel);
         if let Some(a) = &mut self.auftritt {
+            if a.verabschiedet() {
+                if a.geht(g, dt) {
+                    self.base().get_tree().quit();
+                }
+                return;
+            }
             a.weiter(g, titel, dt);
         }
         if self.unterwegs(dt) {
@@ -805,6 +817,14 @@ impl INode3D for Spiel {
         heil::stolpere("Bild");
         if let Some(b) = &mut self.beobachter {
             b.messen(&self.welt, &t.leute, dt * tempo);
+        }
+        if self.abend {
+            // The sun goes down in two breaths, then one window after the other. The village itself lies on the shelf already.
+            let h = self.welt.stunde();
+            self.abend = titel && (5. ..23.).contains(&h);
+            let je = if h < 20.4 { 7.5 * ((20.9 - h) / 1.8).clamp(0.3, 1.) } else { 0.42 };
+            self.welt.zeit += (dt * je) as f64 * regeln::TAG as f64 / 24.;
+            self.leute_zeit = self.welt.zeit;
         }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
@@ -1126,10 +1146,17 @@ impl INode3D for Spiel {
     }
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
+        let drueckt = |e: &Gd<InputEvent>| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed()) || e.clone().try_cast::<godot::classes::InputEventKey>().is_ok_and(|k| k.is_pressed() && !k.is_echo());
+        if self.auftritt.as_ref().is_some_and(|a| a.verabschiedet()) {
+            // Whoever is in a hurry may go at once.
+            if drueckt(&e) {
+                self.base().get_tree().quit();
+            }
+            return;
+        }
         // Any button of the mouse, any key: enough of the opening.
         if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) {
-            let drueckt = e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed()) || e.clone().try_cast::<godot::classes::InputEventKey>().is_ok_and(|k| k.is_pressed() && !k.is_echo());
-            if drueckt {
+            if drueckt(&e) {
                 if let Some(a) = &mut self.auftritt {
                     a.ueberspringe();
                 }
@@ -1522,7 +1549,7 @@ impl Spiel {
             if self.sanft && !matches!(w, Wunsch::Grafik(_)) {
                 // Nobody waits for the town behind the title any more.
                 self.umzug = None;
-                self.vorhang_zu();
+                self.vorhang_zu(matches!(w, Wunsch::Laden(_) | Wunsch::Weiter));
                 self.lies_vor(&w);
             } else if let Some(t) = &mut self.teile {
                 t.tafel.moment(match w {
@@ -1708,6 +1735,7 @@ impl Spiel {
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) && spielt {
                         self.speichern(0);
+                        self.abend = self.sanft;
                     }
                     if self.blatt.is_none() && self.tempo < 0. {
                         self.blatt = Some(Blatt::Titel);
@@ -1899,6 +1927,10 @@ impl Spiel {
                 Wunsch::Ende => {
                     if self.spielt() {
                         self.speichern(0);
+                    }
+                    if let Some(a) = self.auftritt.as_mut().filter(|_| self.sanft && (self.spur.is_none() || Os::singleton().has_feature("movie"))) {
+                        a.abschied();
+                        continue;
                     }
                     self.base().get_tree().quit();
                 }

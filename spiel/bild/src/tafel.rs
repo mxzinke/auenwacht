@@ -810,7 +810,7 @@ fn umbrich(t: &str) -> String {
     }
     aus
 }
-fn schrift(name: &str, dick: f32) -> Gd<FontVariation> {
+pub fn schrift(name: &str, dick: f32) -> Gd<FontVariation> {
     let mut f = FontVariation::new_gd();
     if let Some(b) = lade::<Font>(&format!("res://tafel/schrift/{name}.ttf")) {
         f.set_base_font(&b);
@@ -1038,6 +1038,7 @@ pub struct Tafel {
     leiste: Ecke,
     seite: Ecke,
     mitte: Ecke,
+    gewicht: crate::gewicht::Gewicht,
     /// The large sheets that stay, and which of them is looked after next.
     boegen: Vec<bogen::Bogen>,
     bogenort: Gd<Control>,
@@ -1209,6 +1210,7 @@ impl Tafel {
             leiste,
             seite,
             mitte,
+            gewicht: Default::default(),
             aushang,
             maus: Vector2::new(-1., -1.),
             vogt,
@@ -1584,6 +1586,13 @@ impl Tafel {
             }
         }
         self.rolle_anpassen();
+        self.gewicht.weiter(s.blatt, dt);
+        if self.gewicht.faellt() {
+            self.gewicht.stelle(&mut self.mitte.knoten);
+            for b in &mut self.boegen {
+                self.gewicht.stelle(&mut b.ecke);
+            }
+        }
         self.hinweisen(dt);
         if let Some(z) = &mut self.zeiger {
             // Noon stands above, midnight below with the moon.

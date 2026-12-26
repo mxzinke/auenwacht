@@ -1,6 +1,7 @@
 //! The opening: a night over the town turns into a morning, the board with the name falls into its chains, and the menu unrolls below it.
 //! Everything hangs on one clock, and that one follows the sound. Nothing here waits for the village, which is being built meanwhile.
 //! Times and sounds belong together with klangwerk/auftritt.py, the pictures come from werkzeug/titelbild.
+use crate::fenster::Fenster;
 use crate::formen::lade;
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::line_2d::LineTextureMode;
@@ -15,6 +16,9 @@ const BRETTER: [f32; 2] = [11.35, 3.5];
 const TAG_DA: f32 = 14.2;
 /// How far into the piece of music the board falls.
 const MUSIK_SCHLAG: f32 = 6.;
+/// When Wendelin looks in, and after how long in the menu he does it again.
+const GRUSS: [f32; 2] = [13.3, 5.0];
+const LANGEWEILE: f32 = 75.;
 const TAU: f32 = std::f32::consts::TAU;
 
 thread_local! {
@@ -62,15 +66,15 @@ pub struct Morgen {
     schwarm: Gd<MultiMeshInstance2D>,
 }
 const PUFFE: usize = 34;
-const TAUBEN: i32 = 38;
-fn stoff(name: &str) -> Gd<ShaderMaterial> {
+const TAUBEN: i32 = 30;
+pub fn stoff(name: &str) -> Gd<ShaderMaterial> {
     let mut m = ShaderMaterial::new_gd();
     if let Some(s) = lade::<Shader>(&format!("res://shader/{name}.gdshader")) {
         m.set_shader(&s);
     }
     m
 }
-fn malerei(name: &str) -> Option<Gd<Texture2D>> {
+pub fn malerei(name: &str) -> Option<Gd<Texture2D>> {
     lade::<Texture2D>(&format!("res://bilder/{name}.webp"))
 }
 fn viele(netz: &Gd<ArrayMesh>, stoff: &Gd<ShaderMaterial>, werte: &[[f32; 4]]) -> Gd<MultiMeshInstance2D> {
@@ -176,8 +180,8 @@ impl Morgen {
         self.rauch.set_shader_parameter("uhr", &uhr.to_variant());
         self.rauch.set_shader_parameter("feuer", &feuer.to_variant());
         self.rauch.set_shader_parameter("farbe", &Color::from_rgb(rauch.x, rauch.y, rauch.z).to_variant());
-        let fliegt = t - 7.4;
-        self.schwarm.set_visible((0. ..8.).contains(&fliegt));
+        let fliegt = t - 7.2;
+        self.schwarm.set_visible((0. ..7.3).contains(&fliegt));
         self.voegel.set_shader_parameter("seit", &fliegt.to_variant());
     }
 }
@@ -295,8 +299,14 @@ pub struct Auftritt {
     schild: Schild,
     klang: Gd<AudioStreamPlayer>,
     musik: Gd<AudioStreamPlayer>,
-    knopf: Gd<AudioStreamPlayer>,
-    knopf_rest: f32,
+    /// Small sounds, one may still ring while the next begins.
+    knoepfe: [(Gd<AudioStreamPlayer>, f32); 3],
+    dran: usize,
+    vogt: Fenster,
+    /// How many times the game has been started, and when he looks in.
+    starts: usize,
+    gruss: f32,
+    leise: f32,
     buch: crate::ton::Buch,
     kurz: usize,
     uhr: f32,
@@ -307,11 +317,14 @@ pub struct Auftritt {
     eilt: bool,
     laeuft: bool,
     offen: bool,
+    /// The end: how long it has been dark, and the dark itself.
+    abschied: Option<(f32, Gd<ColorRect>)>,
     film: bool,
     los: u32,
 }
 impl Auftritt {
-    pub fn neu(kurz: bool) -> Self {
+    pub fn neu(kurz: bool, starts: usize) -> Self {
+        Fenster::bestelle();
         crate::ton::pulte();
         let mut schicht = CanvasLayer::new_alloc();
         schicht.set_layer(2);
@@ -332,11 +345,12 @@ impl Auftritt {
         };
         let klang = spieler("Klang", if kurz { "res://klang/auftritt_kurz.mp3" } else { "res://klang/auftritt.mp3" });
         let musik = spieler("Musik", "res://musik/auftakt.mp3");
-        let knopf = spieler("Klang", "");
+        let knoepfe = [0; 3].map(|_| (spieler("Klang", ""), 0.));
+        let vogt = Fenster::neu(&mut schicht);
         let i = kurz as usize;
         let film = Os::singleton().has_feature("movie");
         STAND.set((0., 0., if kurz { -1.2 } else { 0. }));
-        Self { schicht, decke, schild, klang, musik, knopf, knopf_rest: 0., buch: crate::ton::Buch::lies(), kurz: i, uhr: 0., tag: 0., schlag: SCHLAG[i], bretter: BRETTER[i], eilt: false, laeuft: true, offen: true, film, los: 11 }
+        Self { schicht, decke, schild, klang, musik, knoepfe, dran: 0, vogt, starts, gruss: GRUSS[i], leise: 1., buch: crate::ton::Buch::lies(), kurz: i, uhr: 0., tag: 0., schlag: SCHLAG[i], bretter: BRETTER[i], eilt: false, laeuft: true, offen: true, abschied: None, film, los: 11 }
     }
     /// As soon as it hangs in the tree.
     pub fn los(&mut self) {
@@ -362,10 +376,12 @@ impl Auftritt {
         let z = self.wuerfel();
         let Some((datei, von, dauer)) = self.buch.schnitt(was, z) else { return };
         let Some(s) = lade::<AudioStream>(&format!("res://klang/{datei}.mp3")) else { return };
-        self.knopf.set_stream(&s);
-        self.knopf.set_volume_db(crate::ton::db(laut));
-        self.knopf.play_ex().from_position(von).done();
-        self.knopf_rest = dauer;
+        self.dran = (self.dran + 1) % self.knoepfe.len();
+        let (k, rest) = &mut self.knoepfe[self.dran];
+        k.set_stream(&s);
+        k.set_volume_db(crate::ton::db(laut));
+        k.play_ex().from_position(von).done();
+        *rest = dauer;
     }
     /// Enough of it: board and menu fall at once, the sun is up.
     pub fn ueberspringe(&mut self) {
@@ -378,6 +394,7 @@ impl Auftritt {
         self.eilt = true;
         self.schlag = self.uhr + 0.20;
         self.bretter = self.uhr + 0.12;
+        self.gruss = self.uhr + 1.6;
         let kurz = lade::<AudioStream>("res://klang/auftritt_kurz.mp3");
         if let Some(k) = kurz {
             self.klang.set_stream(&k);
@@ -385,6 +402,47 @@ impl Auftritt {
         self.klang.play_ex().from_position(SCHLAG[1] - 0.22).done();
         self.musik.play_ex().from_position(MUSIK_SCHLAG - 0.22).done();
         self.kurz = 1;
+    }
+    /// The lights go out, Wendelin has the last word.
+    pub fn abschied(&mut self) {
+        if self.abschied.is_some() {
+            return;
+        }
+        let mut nacht = ColorRect::new_alloc();
+        nacht.set_color(Color::from_rgba(0.012, 0.014, 0.030, 0.));
+        nacht.set_mouse_filter(MouseFilter::STOP);
+        self.schicht.set_layer(90);
+        self.schicht.add_child(&nacht);
+        self.schicht.move_child(&nacht, 0);
+        nacht.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
+        self.schild.haken.set_visible(false);
+        self.vogt.fort();
+        self.vogt.gute_nacht();
+        self.abschied = Some((0., nacht));
+    }
+    pub fn verabschiedet(&self) -> bool {
+        self.abschied.is_some()
+    }
+    /// One picture of it. True when it is over.
+    pub fn geht(&mut self, g: Vector2, dt: f32) -> bool {
+        let dt = dt.min(0.05);
+        let Some((t, nacht)) = &mut self.abschied else { return true };
+        *t += dt;
+        let u = (*t / 0.45).min(1.);
+        nacht.set_color(Color::from_rgba(0.012, 0.014, 0.030, u * (2. - u)));
+        // The village falls silent, he is on a line of his own.
+        let mut s = AudioServer::singleton();
+        for n in ["Klang", "Musik"] {
+            let i = s.get_bus_index(n);
+            if i >= 0 {
+                let l = s.get_bus_volume_db(i);
+                s.set_bus_volume_db(i, l - 60. * dt);
+            }
+        }
+        for (was, laut) in self.vogt.weiter(g, dt) {
+            self.klick(was, laut);
+        }
+        !self.vogt.da()
     }
     /// The title is seen or not. When it comes back the board falls again, only faster.
     pub fn weiter(&mut self, g: Vector2, titel: bool, dt: f32) {
@@ -396,12 +454,31 @@ impl Auftritt {
             let ab = gehoert - self.uhr;
             self.uhr += if ab.abs() > 0.4 { ab } else { ab * (dt * 3.).min(1.) };
         }
-        if self.knopf_rest > 0. {
-            self.knopf_rest -= dt;
-            if self.knopf_rest <= 0. {
-                self.knopf.stop();
+        for (k, rest) in &mut self.knoepfe {
+            if *rest > 0. {
+                *rest -= dt;
+                if *rest <= 0. {
+                    k.stop();
+                }
             }
         }
+        if !titel {
+            self.vogt.fort();
+        }
+        if titel && !self.laeuft && self.uhr >= self.gruss {
+            self.gruss = f32::MAX;
+            self.vogt.komm(self.starts);
+            self.starts += 1;
+        }
+        if self.gruss == f32::MAX && !self.vogt.da() {
+            self.gruss = self.uhr + LANGEWEILE;
+        }
+        for (was, laut) in self.vogt.weiter(g, dt) {
+            self.klick(was, laut);
+        }
+        let leise = if self.vogt.redet() { 0.34 } else { 1. };
+        self.leise += (leise - self.leise) * (dt * 5.).min(1.);
+        self.musik.set_volume_db(crate::ton::db(self.leise));
         let i = self.kurz;
         if self.laeuft && !self.eilt && !self.musik.is_playing() && self.uhr >= self.schlag - if i == 0 { MUSIK_SCHLAG } else { SCHLAG[1] - 0.3 } && self.uhr < self.schlag {
             self.musik.play_ex().from_position(MUSIK_SCHLAG - (self.schlag - self.uhr)).done();
@@ -441,11 +518,13 @@ impl Auftritt {
         BRETTER_DA.with_borrow_mut(|alle| {
             alle.retain(|b| b.knopf.is_instance_valid());
             let n = alle.len();
+            let vogt = self.vogt.da();
             for (i, b) in alle.iter_mut().enumerate() {
                 // The dusk and the small one in the corner only come out of the dark.
                 if i == 0 || b.ort.x < 0. {
                     b.knopf.set_modulate(Color::from_rgba(1., 1., 1., (seit / 0.8).clamp(0., 1.) * if i == 0 { 1. } else { 0.75 }));
-                    b.knopf.set_visible(seit > 0.);
+                    // The corner belongs to Wendelin while he is there.
+                    b.knopf.set_visible(seit > 0. && (i == 0 || !vogt));
                     continue;
                 }
                 // The lowest one falls first and draws the others after it.
