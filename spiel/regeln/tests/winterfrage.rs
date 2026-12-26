@@ -147,6 +147,9 @@ fn feuer_am_eis_bringt_fisch() {
     let z = versorgt();
     let vorfall = regeln::vorfall::Vorfall { was: Sache::Klein(nummer(Frage::Eis)), ..w.vorfall.clone().unwrap() };
     assert!(z.zuege(&vorfall, 0).contains(&(Zug::Ware(Ware::Brennholz, -(winterfrage::EISFEUER as i32)), true)));
+    // What he says it brings, before anybody has lit anything.
+    let gesagt = z.zuege(&vorfall, 0).into_iter().find_map(|(x, sicher)| if let Zug::Ware(Ware::Fisch, n) = x { (!sicher).then_some(n as i64) } else { None }).expect("sagt nicht, was es bringt");
+    assert!(z.zuege(&vorfall, 1).iter().all(|x| !matches!(x.0, Zug::Ware(Ware::Fisch, _))));
     // The same two days with cold fingers.
     let mut kalt = versorgt();
     frage(&mut kalt, Frage::Eis, 1);
@@ -158,7 +161,8 @@ fn feuer_am_eis_bringt_fisch() {
         w.bilanz().unwrap();
         w.buch.rein[Ware::Fisch as usize] - da
     });
-    println!("Fisch mit und ohne Feuer: {fang:?}");
+    println!("Fisch mit und ohne Feuer: {fang:?}, gesagt {gesagt}");
     assert!(fang[0] >= fang[1] + 3, "{fang:?}");
+    assert!((fang[0] - fang[1] - gesagt).abs() <= 2, "{fang:?}, gesagt {gesagt}");
     assert!(w.eisfeuer().is_empty(), "irgendwann ist es ausgebrannt");
 }

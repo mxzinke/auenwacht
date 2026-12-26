@@ -15,6 +15,8 @@ pub const STUBEN: [f32; 2] = [1.5, 0.6];
 pub const EISFEUER: u16 = 4;
 /// How long one waits for a bite with a fire at the bank, against a day in summer.
 pub const LICHT: f32 = 0.55;
+/// Fish that one pair of hands lands more in these days beside a fire: measured, for they also walk, carry and sleep.
+const FANG: f32 = 2.5;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 
@@ -80,6 +82,10 @@ impl Welt {
                 let mut z = vec![(Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1), true)];
                 z.extend((k == 0).then_some((Kopf(1), true)));
                 z
+            }
+            Frage::Eis if k == 0 => {
+                let angler: usize = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).map(|b| self.haende(b.id)).sum();
+                vec![(Last(Fisch, (angler as f32 * FANG).round() as i32), false)]
             }
             Frage::Eis => vec![],
         }
