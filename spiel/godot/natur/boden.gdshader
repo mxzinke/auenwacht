@@ -291,7 +291,12 @@ void fragment(){
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
             // The first frost is rime on every blade, not a veil over the meadow.
             float voll=smoothstep(.62,.97,schnee);
-            weich=mix(.72*smoothstep(.42,.86,weiss*.80+(halme.a-.45)*1.05+rand*.16+(fleck.g-.5)*.45),weich,voll);
+            float reif=.72*smoothstep(.42,.86,weiss*.80+(halme.a-.45)*1.05+rand*.16+(fleck.g-.5)*.45);
+            // From far off single patches are only noise: there it lies in wide soft fields that grow into each other.
+            float fernsicht=smoothstep(30.,85.,-VERTEX.z);
+            float breit=texture(feld,UV*.0085).g;
+            float feldweiss=.72*smoothstep(.04,.80,weiss*.80+(breit-.5)*.62+(fleck.g-.5)*.10);
+            weich=mix(mix(reif,feldweiss,fernsicht),weich,voll);
             vec3 flocke=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),weich)*(.80+.38*fleck.g);
             // By day the sun does the rest, else the whole valley burns out.
             flocke*=mix(vec3(1.),vec3(.605,.65,.73),tageslicht);

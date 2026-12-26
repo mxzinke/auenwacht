@@ -143,7 +143,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
 - [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
-- [ ] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus
+- [x] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus (Proben `gasthaus::`, `baumeister::`, `zuchtbulle::`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
 - [x] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist (Abnahme B: Jahreszeit, Straße und Vorrat stehen beim Antippen als Gründe)
@@ -180,7 +180,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
 - [ ] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln
-- [ ] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig
+- [x] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig. Häuserwahl, Markt, Lager, Leute, Person, Burg, Karte und Pausentafel in Bildern bei normaler und großer Schrift geprüft
 - [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
 - [ ] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar
 - [ ] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene)

@@ -28,7 +28,9 @@ impl Posten {
 }
 /// Thalers a guard gets on each pay day, for the four days since the last. In the first year guards and masons do it for half, among friends.
 pub const SOLD: i32 = 14;
-const FREUNDSCHAFT: u32 = 4 * JAHRESZEIT;
+pub const FREUNDSCHAFT: u32 = 4 * JAHRESZEIT;
+/// Mortar and tiles: for the castle as it stands, for each step of it, and so many pieces of wall for a thaler.
+pub const UNTERHALT: [i32; 3] = [12, 11, 4];
 /// Nobody remembers more than so many weeks that he is still owed: a debt that only grows is never paid.
 const GEDENKT: u8 = 1;
 /// Unpaid so often, one of them hangs up his spear. The time before is for talking.
@@ -115,7 +117,7 @@ impl Welt {
     }
     fn unterhalt_am(&self, tag: u32) -> i32 {
         let mauer: i32 = self.bauten.iter().filter(|b| b.art.wehr() && b.fertig()).map(|b| 1 + b.stufe as i32).sum();
-        (12 + 11 * self.bauten[0].stufe as i32 + mauer / 4) * self.lohn_am(tag) / SOLD
+        (UNTERHALT[0] + UNTERHALT[1] * self.bauten[0].stufe as i32 + mauer / UNTERHALT[2]) * self.lohn_am(tag) / SOLD
     }
     /// What a guard gets on that day.
     fn lohn_am(&self, tag: u32) -> i32 {

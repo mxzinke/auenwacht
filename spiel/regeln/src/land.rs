@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 /// Fields a side, one metre each. The middle of the valley is the origin.
 pub const N: usize = 256;
 /// What a tree grows in a day; from 0.6 on it is ripe.
-pub(crate) const ZUWACHS: f32 = 0.035;
+pub const ZUWACHS: f32 = 0.035;
+/// How big a tree must be for the axe, and how big a sapling is.
+pub const REIF: f32 = 0.6;
+pub const SETZLING: f32 = 0.25;
 const H: f32 = N as f32 / 2.;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -75,7 +78,7 @@ impl Baum {
         self.am_stamm(self.absprung() + LANG / 2. + (LANG + 0.05) * i as f32)
     }
     pub fn reif(&self) -> bool {
-        self.gefaellt.is_none() && self.wuchs > 0.6
+        self.gefaellt.is_none() && self.wuchs > REIF
     }
 }
 #[derive(Clone, Serialize, Deserialize)]

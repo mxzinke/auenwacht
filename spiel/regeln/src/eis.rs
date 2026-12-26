@@ -370,4 +370,5 @@ impl crate::Bau {
     }
 }
 /// The two seats at the end of a stage.
-pub(crate) const ANGLER: [f32; 2] = [-0.282, 0.62];
+/// An arm's length and a rod apart: at 0.9 m the one pulled his catch through the other.
+pub(crate) const ANGLER: [f32; 2] = [-0.55, 0.75];

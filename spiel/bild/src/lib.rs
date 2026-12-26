@@ -15,6 +15,7 @@ mod gewerk;
 mod geschichten;
 mod guss;
 mod haeuser;
+mod hausbuchtexte;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;
@@ -61,6 +62,7 @@ use regeln::tal::ARTEN;
 use regeln::welt::Was;
 use regeln::wunsch::Stand as Bittstand;
 use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
+use hausbuchtexte::{Kapitel, Seite};
 use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};
 
 struct Erweiterung;
@@ -200,6 +202,9 @@ struct Spiel {
     sicher: Option<(u32, f32)>,
     /// When the last sheet opened: the second half of a double click must not choose on it.
     blatt_seit: f32,
+    /// The pages turned in the house book, the open one last, and what lay there before it was opened.
+    buch: Vec<Seite>,
+    vor_dem_buch: Option<(Option<Blatt>, Wahl)>,
     /// The town behind the title is not the player's.
     schaustadt: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
@@ -374,6 +379,8 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
     let mut alle: Vec<Art> = match a {
         Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
+        // A second hut is as often wanted for the gallery as for the quarry.
+        Art::Berghuette => vec![Art::Steinbruch, Art::Stollen],
         _ => vec![folgt],
     };
     if da(a) {
@@ -394,7 +401,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
             continue;
         }
         let d = blickrichtung(welt, p);
-        if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, d, folgt)) {
+        if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
             if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
@@ -500,6 +507,8 @@ impl INode3D for Spiel {
             mahnuhr: 0.,
             sicher: None,
             blatt_seit: -9.,
+            buch: vec![],
+            vor_dem_buch: None,
             schaustadt: false,
             klick_um: None,
             tafel_ms: 0.,
@@ -602,6 +611,7 @@ impl INode3D for Spiel {
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
+                    "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })
             });
@@ -629,7 +639,7 @@ impl INode3D for Spiel {
         drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -823,6 +833,7 @@ impl INode3D for Spiel {
             wahl: self.wahl,
             modus: self.modus,
             blatt: self.blatt,
+            buch: (self.buch.last().copied().unwrap_or(Seite::Kapitel(Kapitel::Alles)), self.buch.len() > 1),
             tempo: self.tempo,
             bodenschau: self.bodenschau,
             gruppe: self.gruppe,
@@ -1384,10 +1395,35 @@ impl Spiel {
                         self.zeig_hin(x);
                     }
                 }
+                Wunsch::Buch(s) => {
+                    if self.blatt != Some(Blatt::Hausbuch) {
+                        self.vor_dem_buch = Some((self.blatt, self.wahl));
+                        self.buch.clear();
+                    }
+                    if self.buch.last() != Some(&s) {
+                        self.buch.push(s);
+                    }
+                    (self.blatt, self.wahl, self.modus, self.gruppe) = (Some(Blatt::Hausbuch), Wahl::Nichts, Modus::Schau, None);
+                    self.blatt_seit = self.uhr;
+                    laut = "leaf";
+                }
+                Wunsch::BuchZurueck => {
+                    if self.buch.len() > 1 {
+                        self.buch.pop();
+                    }
+                    laut = "leaf";
+                }
+                // Whoever looked something up goes on where they were.
+                Wunsch::Blatt(None) if self.blatt == Some(Blatt::Hausbuch) && self.vor_dem_buch.is_some() => {
+                    (self.blatt, self.wahl) = self.vor_dem_buch.take().unwrap_or_default();
+                    self.blatt_seit = self.uhr;
+                    laut = "leaf";
+                }
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
                 Wunsch::Blatt(b) => {
                     self.blatt_seit = self.uhr;
+                    self.vor_dem_buch = None;
                     let spielt = self.spielt();
                     if let Some(t) = &mut self.teile {
                         t.tafel.ruf_weg();
@@ -1586,6 +1622,9 @@ impl Spiel {
                         None => self.weglegen(),
                     }
                     self.gruppe = g;
+                    if g.is_some() {
+                        self.wahl = Wahl::Nichts;
+                    }
                 }
                 Wunsch::Nachlese => {
                     // Under an open sheet nobody would see it.
@@ -1656,6 +1695,11 @@ impl Spiel {
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
             if abstand(o, [t.kamera.soll.x, t.kamera.soll.z]) > t.kamera.soll.weit * 0.45 {
                 t.kamera.springe(o[0], o[1]);
+                // Coming from a close look at a face, the eye would stand inside the walls of a big house.
+                if let Wahl::Bau(id) = w {
+                    let m = self.welt.bau(id).map_or([0.; 2], |b| b.mass());
+                    t.kamera.soll.weit = t.kamera.soll.weit.max(1.5 * m[0].max(m[1]));
+                }
             }
         }
     }
@@ -1705,7 +1749,9 @@ impl Spiel {
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
-                Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
+                Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
+                Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
+                Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Fehde(_, k) => {
@@ -3458,7 +3504,7 @@ impl Spiel {
                 aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
             }
             // Where nobody stands at a bench there is nothing to wait for.
-            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre )) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
+            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Herberge)) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
             // A grip of the trade itself, not of an errand, and at the mine where one sees it.
             let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
             let arbeitet = |m: &regeln::leute::Mensch| {

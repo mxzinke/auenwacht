@@ -442,7 +442,16 @@ impl Welt {
             };
             let fremd = |n: u8| (10..28).contains(&n);
             let gleich = |n: u8| n == s.nummer() || fremd(n) && fremd(s.nummer());
-            if ja && (wiederholen || !self.vorfaelle.iter().any(|v| gleich(v.0) && v.1 + ruht(v.0) > tag) && !self.fassungen(s).is_empty()) {
+            // Once the village has grown, the same thing only comes back after eight others had their turn, or twelve days.
+            // Counted in what was told, not in what began and nobody noticed.
+            let wieder = || {
+                let Some(i) = self.chronik.iter().rposition(|a| a.nr == s.nummer()) else { return true };
+                let mut andere: Vec<u8> = self.chronik[i + 1..].iter().map(|a| a.nr).collect();
+                andere.sort_unstable();
+                andere.dedup();
+                tag < 8 || andere.len() >= 8 || self.chronik[i].tag + 12 <= tag
+            };
+            if ja && (wiederholen || !self.vorfaelle.iter().any(|v| gleich(v.0) && v.1 + ruht(v.0) > tag) && wieder() && !self.fassungen(s).is_empty()) {
                 arten.push(s);
             }
         };
@@ -1253,6 +1262,12 @@ impl Welt {
         if self.herrengast_plan(m, &mut p) {
             return p;
         }
+        if let Some(p) = self.viehhaendler_plan(m) {
+            return p;
+        }
+        if let Some(p) = self.baumeister_plan(m) {
+            return p;
+        }
         if let Some(p) = self.beistand_plan(m) {
             return p;
         }
@@ -1260,7 +1275,9 @@ impl Welt {
         if let Some(p) = self.kirchengast_plan(m) {
             return p;
         }
-        let Some(g) = self.nachtgast.filter(|g| g.mensch == m.id) else { return fort(self) };
+        let Some(g) = self.nachtgast.filter(|g| g.mensch == m.id) else {
+            return self.herbergsgast_plan(m).unwrap_or_else(|| fort(self));
+        };
         let h = self.stunde();
         let abend = g.tag == self.tag() && h > 6.;
         if g.wer == Fremd::Bader && abend {
@@ -1292,6 +1309,10 @@ impl Welt {
             return p;
         }
         if m.drin.is_none() && (h > 20. || h < 1.) {
+            // The one with the long fingers leaves before the bill.
+            if let Some(p) = self.nachtquartier(m, (g.wer == Fremd::Gauner).then_some(1.)) {
+                return p;
+            }
             let b = self.bauten.iter().find(|b| b.fertig() && matches!(b.art, Gaestekammer | Taverne)).unwrap_or(&self.bauten[0]);
             p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
             p.push_back(Tun::Bis(Haltung::Liegen, if g.wer == Fremd::Gauner { 1. } else { 6.4 }));

@@ -1,6 +1,6 @@
 //! Everything the player can order. The picture changes nothing itself.
 use crate::bauen::{Art, Betrieb, Nein};
-use crate::leute::Haltung;
+use crate::leute::{Haltung, Rolle};
 
 use crate::{Ort, Ware, Welt, abstand};
 
@@ -50,6 +50,10 @@ pub enum Befehl {
     Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
     Kirchweih,
+    /// The travelling master, for the biggest site.
+    Baumeister,
+    /// A breeding bull for the pasture.
+    Zuchtbulle,
     /// The answer to a letter of feud.
     Fehde(crate::fehde::Antwort),
     /// The answer to the master of the church, and his thalers.
@@ -194,7 +198,15 @@ impl Welt {
             }
             Befehl::Umsetzen { mensch, bau } => {
                 let Some(ich) = self.leute.iter().position(|m| m.id == mensch && m.tauglich()) else { return Ok(()) };
+                // Neither dealers nor robbers take a place here.
+                if self.leute[ich].rolle != Rolle::Dorf {
+                    return Err(Nein::Gesperrt);
+                }
                 let vorher = self.leute[ich].arbeit;
+                // Nobody is hired where the walls come down.
+                if bau.and_then(|id| self.bau(id)).is_some_and(|b| b.abriss) {
+                    return Err(Nein::Gesperrt);
+                }
                 // Where every place is taken two of them change over. Whoever the lord put there himself goes last.
                 let voll = |b: &&crate::Bau| vorher != bau && self.haende(b.id) >= b.stellen();
                 if let Some(id) = bau.and_then(|id| self.bau(id)).filter(voll).map(|b| b.id) {
@@ -282,6 +294,18 @@ impl Welt {
             Befehl::Kirchweih => {
                 let teuer = self.vorhaben_preis(crate::vorhaben::Vorhaben::Kirchweih) > self.taler;
                 if !self.kirchweih() {
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
+                }
+            }
+            Befehl::Zuchtbulle => {
+                let teuer = self.taler < crate::bulle::PREIS;
+                if !self.bulle_kaufen() {
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
+                }
+            }
+            Befehl::Baumeister => {
+                let teuer = self.taler < crate::meister::HANDGELD;
+                if !self.meister_rufen() {
                     return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
                 }
             }

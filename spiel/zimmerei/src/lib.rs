@@ -8,6 +8,7 @@ mod dachdecker;
 mod dorf;
 mod fachwerk;
 mod fest;
+pub mod gasthof;
 mod gewerbe;
 mod haus;
 mod hof;
@@ -20,6 +21,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+pub mod schmuck;
 pub mod schnee;
 mod spuren;
 mod turm;
@@ -62,6 +64,7 @@ pub enum Stoff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Art {
+    Gaestehaus,
     Glockenturm,
     Brunnenhaus,
     Marktkreuz,
@@ -99,7 +102,8 @@ pub enum Art {
     Burg,
 }
 impl Art {
-    pub const ALLE: [Art; 35] = [
+    pub const ALLE: [Art; 36] = [
+        Gaestehaus,
         Glockenturm,
         Brunnenhaus,
         Marktkreuz,
@@ -164,6 +168,8 @@ pub struct Dreh {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bau {
     pub dachdecker: Option<Dachdecker>,
+    /// The big roof, for whoever wants to put something on it later.
+    pub form: Option<schmuck::Form>,
     pub dreht: Vec<Dreh>,
     pub nah: Vec<Netz>,
     pub fern: Vec<Netz>,
@@ -195,6 +201,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
+        Gaestehaus => gasthof::MASS.into(),
         Glockenturm => (4.6f32, 4.6f32),
         Brunnenhaus => (5.2f32, 5.2f32),
         Marktkreuz => (3.4f32, 3.4f32),
@@ -245,6 +252,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller | Vorposten => wehr::baue(w, bau, art),
             Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
@@ -268,6 +276,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     let fertige = |nah| {
         let mut bau = Bau {
             dachdecker: None,
+            form: None,
             dreht: vec![],
             nah: vec![],
             fern: vec![],

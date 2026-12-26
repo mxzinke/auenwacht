@@ -80,7 +80,7 @@ impl Bau {
 impl crate::Art {
     /// What stands before the front: tables with their benches, the heap of hay, dressed stones, the first goods of the row.
     /// Middle and size, seen from the side of the goods.
-    fn vorbau(self) -> &'static [(f32, f32, [f32; 2])] {
+    pub(crate) fn vorbau(self) -> &'static [(f32, f32, [f32; 2])] {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
@@ -277,6 +277,7 @@ impl Welt {
                 her(Fass, w + 0.55, t - 1.6, 0.);
                 her(Laterne, -w - 0.3, t + 0.7, 0.);
             }
+            Gaestehaus => her(Bank, -3.75, t + 0.42, 0.),
             Handwerkerhaus | Berghuette | Uferhaus => {
                 her(Kiste, w + 0.6, t - 0.9, 0.1);
                 her(Holzstoss, -w - 0.55, 0., QUER);
@@ -414,7 +415,7 @@ impl Welt {
             self.baenke = Some(
                 self.bauten
                     .iter()
-                    .filter(|b| matches!(b.art, Burg | Taverne | Handwerkerhaus | Berghuette | Uferhaus))
+                    .filter(|b| matches!(b.art, Burg | Taverne | Gaestehaus | Handwerkerhaus | Berghuette | Uferhaus))
                     .flat_map(|b| {
                         // The outer benches at the tables of the tavern belong to its walls.
                         let tische = [-3.13, 3.13].map(|x| Stueck { was: Bank, ort: b.welt([x, 7.72]), dreh: b.dreh + std::f32::consts::PI });

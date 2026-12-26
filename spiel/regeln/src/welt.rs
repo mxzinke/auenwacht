@@ -142,6 +142,12 @@ pub enum Was {
     Gehalten(String),
     Gebrochen(String),
     Rang(Rang),
+    /// The first guest has paid for his bed.
+    Zeche(String, i32),
+    /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
+    Meister(u8, u8),
+    /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
+    Vieh(u8, u8),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -326,6 +332,12 @@ pub struct Welt {
     pub billig: [bool; WAREN],
     #[serde(default)]
     pub plaene: crate::vorhaben::Plaene,
+    #[serde(default)]
+    pub herberge: crate::gasthaus::Herberge,
+    #[serde(default)]
+    pub baumeister: crate::meister::Baumeister,
+    #[serde(default)]
+    pub vieh: crate::bulle::Vieh,
     #[serde(default)]
     pub leben: crate::leben::Leben,
     #[serde(default)]
@@ -516,6 +528,12 @@ pub struct Welt {
     /// The main street as it should run, and how much of it is firm.
     #[serde(default)]
     pub(crate) hauptweg: (Vec<Vec<Ort>>, f32),
+    /// The next one while it is being planned: the branch that is due, and those there are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) hauptplan: Option<(u8, Vec<Vec<Ort>>)>,
+    /// Where a postern would help most: the ways still to be looked at, and what each wall has scored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pfortenwahl: Option<(Vec<(Ort, Ort)>, Vec<(u32, f32)>)>,
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -573,6 +591,11 @@ pub struct Geschichte {
     /// What the robbers have carried off and not eaten yet.
     #[serde(default)]
     pub raubgut: Vec<(Ware, u16)>,
+}
+/// Hours of sunrise and sunset at this point of the year, from nought to one.
+pub fn sonne_am(gang: f32) -> (f32, f32) {
+    let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
+    (5.9 - s, 18.6 + s)
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -704,6 +727,8 @@ pub const FAMILIEN: [&str; 44] = [
     "Kuckuck",
     "Hirschmann",
 ];
+/// How many make up their minds in one step.
+const BEDACHT: u32 = 12;
 impl Welt {
     pub fn neu(saat: u64) -> Self {
         Self::gewuerfelt(saat).0
@@ -831,7 +856,12 @@ impl Welt {
             ufer: (0, vec![]),
             bruecken: vec![],
             hauptweg: Default::default(),
+            hauptplan: None,
+            pfortenwahl: None,
             baenke: None,
+            herberge: Default::default(),
+            baumeister: Default::default(),
+            vieh: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -907,9 +937,14 @@ impl Welt {
     }
     /// No stump and no tree in a finished house or through what stands around it, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
+        // Thousands of trees against hundreds of houses: first the cheap question. Farthest reaches the road before a gate.
+        let steht = |h: &Bau| !h.art.burgteil() && (h.fertig() || h.wehr.is_some() && h.fortschritt > 0.1 || h.kirche.is_some() && h.stufe > 0);
+        let hier: Vec<_> = self.bauten.iter().filter(|h| steht(h)).map(|h| (h.ort, h.mass()[0].hypot(h.mass()[1]) / 2. + if h.art == Tor { 9.5 } else { 5.5 }, h)).collect();
+        let im_haus = |b: &crate::Baum| hier.iter().any(|&(o, r, h)| crate::platz::nah(o, b.ort, r) && if h.wehr.is_some() { (h.fertig() || b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) });
         // Nobody sits on a bench with a trunk through it.
-        let hof: Vec<_> = self.bauten.iter().filter(|b| !b.art.wehr() && !b.art.reihe()).flat_map(|b| self.hof(b)).collect();
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (hof.iter().any(|s| s.drin(b.ort, 0.4)) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8) || self.bauten.iter().any(|h| !h.art.burgteil() && if h.wehr.is_some() { (h.fertig() || h.fortschritt > 0.1 && b.gefaellt.is_none()) && h.baum_stoert(b) } else { (h.fertig() || h.kirche.is_some() && h.stufe > 0) && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }))).collect();
+        let hof: Vec<_> = self.bauten.iter().filter(|b| !b.art.wehr() && !b.art.reihe()).map(|b| (b.ort, self.hof(b))).filter(|(_, s)| !s.is_empty()).map(|(o, s)| (o, s.iter().map(|s| abstand(o, s.ort) + s.was.mass()[0].hypot(s.was.mass()[1]) / 2. + 0.6).fold(0., f32::max), s)).collect();
+        let im_hof = |b: &crate::Baum| hof.iter().any(|(o, r, s)| crate::platz::nah(*o, b.ort, *r) && s.iter().any(|s| s.drin(b.ort, 0.4)));
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (im_haus(b) || im_hof(b) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -925,6 +960,14 @@ impl Welt {
         for t in self.leute.iter_mut().flat_map(|m| m.plan.iter_mut()) {
             if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i) | crate::leute::Wirkung::Entasten(i, _)) = t {
                 *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
+            }
+        }
+        // Whose tree is gone has nothing to fell there.
+        for i in 0..self.leute.len() {
+            if self.leute[i].plan.iter().any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(u32::MAX)))) {
+                let mut m = std::mem::take(&mut self.leute[i]);
+                self.verwerfen(&mut m);
+                self.leute[i] = m;
             }
         }
         let mut k = weg.into_iter();
@@ -971,8 +1014,6 @@ impl Welt {
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }
-        self.stuempfe_weg();
-        self.lager_lichten();
         self.land.baeche();
         self.graeber_umbetten();
         self.land.eis_neu();
@@ -981,7 +1022,9 @@ impl Welt {
         let zertreten = (!self.land.buesche.is_empty()).then(|| std::mem::take(&mut self.land.zertreten));
         self.gestelle_pruefen();
         self.karte_pruefen();
-        if !faellig {
+        if faellig {
+            self.wege_neu(&gemerkt);
+        } else {
             self.karte.erinnern(gemerkt);
             if let Some(z) = zertreten {
                 self.land.dickicht_erinnern(z);
@@ -1017,8 +1060,8 @@ impl Welt {
         if alt {
             w.fassung = 2;
             w.alte_lager();
+            w.stuempfe_weg();
         }
-        w.stuempfe_weg();
         w.alte_stege();
         // Squares from before anybody thought of levelling them.
         for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
@@ -1109,8 +1152,7 @@ impl Welt {
     }
     /// Hours of sunrise and sunset: six to ten minutes of night.
     pub fn sonne(&self) -> (f32, f32) {
-        let s = ((self.jahresgang() - 0.125) * std::f32::consts::TAU).sin();
-        (5.9 - s, 18.6 + s)
+        sonne_am(self.jahresgang())
     }
     pub fn nacht(&self) -> bool {
         let (auf, ab) = self.sonne();
@@ -1253,6 +1295,8 @@ impl Welt {
             Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp()) || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
+            // The guests' supper.
+            Gaestehaus => !crate::gasthaus::SPEISE.contains(&w),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),
                 _ => true,
@@ -1299,7 +1343,15 @@ impl Welt {
             .min_by(|a, b| a.2.total_cmp(&b.2))
             .map(|p| (p.0, p.1))
     }
+    /// Goods lie where one gets at them: not in the water nor under a house, except at a workplace one enters. A sheaf stays in the corn.
+    pub(crate) fn legeplatz(&self, ort: Ort) -> Ort {
+        if self.karte.frei(ort) || self.bauten.iter().any(|b| (b.art.begehbar() || b.art == Acker) && b.drin(ort, 1.)) {
+            return ort;
+        }
+        self.karte.nah(ort).map_or(ort, Land::ort)
+    }
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
+        let ort = self.legeplatz(ort);
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
         self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, holz: 0, hoch: 0., verplant: 0 });
@@ -1407,7 +1459,7 @@ impl Welt {
                 self.waende_neu = false;
                 for i in 0..self.bauten.len() {
                     if self.bauten[i].abriss {
-                        self.raeume_bau(self.bauten[i].id);
+                        self.raeume_bau(self.bauten[i].id, false);
                     }
                 }
                 self.dickicht_neu();
@@ -1419,8 +1471,16 @@ impl Welt {
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
                 self.pfahl_waende(&mut wand);
+                let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
+                self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
+                // What lay on a stage that is gone now lies ashore.
+                for i in 0..self.dinge.len() {
+                    if self.land.nass(self.dinge[i].ort) {
+                        self.dinge[i].ort = self.legeplatz(self.dinge[i].ort);
+                    }
+                }
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
             } else {
                 self.dickicht_neu();
@@ -1432,6 +1492,31 @@ impl Welt {
         if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
             self.raub.take();
         }
+    }
+    /// Whoever is on a way that has just been built over looks for another one.
+    fn wege_neu(&mut self, vorher: &[u8]) {
+        let zu: Vec<bool> = vorher.iter().zip(&self.karte.kosten).map(|(a, b)| *a > 0 && *b == 0).collect();
+        if !zu.contains(&true) {
+            return;
+        }
+        let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
+        // Who stands or works right there steps out first.
+        for m in self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort)) {
+            let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
+            if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
+                m.plan.push_front(Tun::Geh(Land::ort(o)));
+                m.seit = 0.;
+            }
+        }
+        let quer = |mut von: Ort, pfad: &[Ort]| {
+            pfad.iter().rev().any(|&z| {
+                let n = (abstand(von, z) / 0.4).ceil().max(1.);
+                let (a, b) = (std::mem::replace(&mut von, z), z);
+                (1..=n as u32).any(|k| versperrt([a[0] + (b[0] - a[0]) * k as f32 / n, a[1] + (b[1] - a[1]) * k as f32 / n]))
+            })
+        };
+        self.leute.iter_mut().filter(|m| quer(m.ort, &m.pfad)).for_each(|m| m.pfad.clear());
+        self.tragen_neu(quer);
     }
     /// A tenth of a second.
     pub fn schritt(&mut self) {
@@ -1455,10 +1540,13 @@ impl Welt {
         let stunde = self.stunde();
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
+        self.hauptweg_weiter();
+        self.pforte_waehlen();
         let buehne = self.buehne();
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
         let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
+        let mut bedacht = 0;
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -1496,12 +1584,22 @@ impl Welt {
                     continue;
                 }
             }
+            // When the bell rings, the whole village thinks at once: a few with every step, the others a moment later.
+            if m.plan.is_empty() && m.rolle == Rolle::Dorf && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
+                if bedacht == BEDACHT {
+                    m.seit += SCHRITT;
+                    m.tempo = 0.;
+                    continue;
+                }
+                bedacht += 1;
+            }
             let mut m = std::mem::take(m);
             self.mensch_schritt(&mut m, SCHRITT);
             self.leute[i] = m;
         }
         self.zuege_ziehen(SCHRITT);
         self.kirche_schritt(SCHRITT);
+        self.vieh_schritt();
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
@@ -1527,6 +1625,10 @@ impl Welt {
             gegangen.dedup();
             gegangen.into_iter().for_each(|h| self.weggezogen(h));
             self.bitten_ohne();
+            self.meister_ohne();
+            // Nobody keeps after a man who has left the valley.
+            let da: std::collections::HashSet<u32> = self.leute.iter().map(|m| m.id).collect();
+            self.leute.iter_mut().filter(|m| m.ziel.is_some_and(|z| !da.contains(&z))).for_each(|m| m.ziel = None);
             let (leute, tag) = (&self.leute, self.tag());
             self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
         }
@@ -1568,8 +1670,9 @@ impl Welt {
                 let mut z = self.zufall.clone();
                 self.land.ein_tag(&mut z, &self.bauten);
                 self.zufall = z;
-                // As after loading: so a loaded village goes on as the one that was saved.
+                // What has sprouted where no tree may stand goes at once, not only when the save is loaded.
                 self.stuempfe_weg();
+                self.lager_lichten();
                 self.verderben();
                 self.felder_wachsen();
             }
@@ -1580,9 +1683,9 @@ impl Welt {
                 }
             }
             11 | 17 => self.arbeitspforte(),
-            // Before the ranks are judged.
-            16 => {
-                self.hauptweg_neu();
+            // Before the ranks are judged at four.
+            15 => {
+                self.hauptweg_planen();
                 self.bruecken_neu();
             }
             7 => self.ofen_kalt(),
@@ -1609,6 +1712,9 @@ impl Welt {
         self.fehde_stunde(h);
         self.jahr_stunde(h);
         self.kirche_stunde(h);
+        self.gasthaus_stunde(h);
+        self.meister_stunde(h);
+        self.vieh_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];
@@ -1618,12 +1724,7 @@ impl Welt {
             }
         }
         if !weg.is_empty() {
-            self.bauten.retain(|b| !weg.contains(&b.id));
-            for h in &mut self.haushalte {
-                h.haus = h.haus.filter(|id| !weg.contains(id));
-            }
-            self.gelaende_neu = true;
-            self.hof_geaendert();
+            self.bauten_fort(&weg);
         }
         self.strassen_fertig();
         let neu: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig()).map(|b| b.ort).collect();

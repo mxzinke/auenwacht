@@ -79,6 +79,34 @@ fn main() -> io::Result<()> {
         }
         return ausgabe("Burg4", burg_stufe(4, 0));
     }
+    if std::env::args().nth(1).as_deref() == Some("schmuck") {
+        let haeuser = (0..8).map(|i| baue(Wohnhaus, i)).chain([Handwerkerhaus, Taverne, Gaestehaus, Bauernhof].map(|a| baue(a, 1)));
+        for (i, mut b) in haeuser.enumerate() {
+            let [nah, fern] = schmuck::schmuck(&b, (i % 3) as u8).unwrap();
+            b.nah.extend(nah);
+            b.fern.extend(fern);
+            ausgabe(&format!("Schmuck{i}"), b)?;
+        }
+        // For the signs: only what he brings.
+        for i in 0..schmuck::ARTEN {
+            // The heart comes from a roof without dormers.
+            let mut b = baue(if i == 1 { Taverne } else { Wohnhaus }, 0);
+            [b.nah, b.fern] = schmuck::schmuck(&b, i).unwrap();
+            b.dachdecker = None;
+            b.plaetze.clear();
+            if i == 1 {
+                // One heart alone, upright before the one who looks.
+                for n in &mut b.nah {
+                    n.index = n.index.as_chunks::<3>().0.iter().filter(|d| d.iter().all(|&k| n.ort[k as usize][0] > 0. && n.ort[k as usize][2] < 0. && n.farbe[k as usize][0] > n.farbe[k as usize][2] * 4.)).flatten().copied().collect();
+                    n.ort.iter_mut().for_each(|p| *p = [-p[2], p[1] * 1.5, p[0] * 0.1]);
+                    n.normale.iter_mut().for_each(|p| *p = [0., 0.2, 0.98]);
+                }
+                b.fern = b.nah.clone();
+            }
+            ausgabe(&format!("Zierde{i}"), b)?;
+        }
+        return Ok(());
+    }
     let saat = std::env::args().nth(1).map(|s| s.parse().unwrap()).unwrap_or(42);
     for art in Art::ALLE {
         ausgabe(&format!("{art:?}"), baue(art, saat))?;

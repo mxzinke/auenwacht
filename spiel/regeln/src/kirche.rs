@@ -85,6 +85,19 @@ pub const GRUNDSTEIN: i32 = 100;
 /// The day of the year on which an imperial town keeps its feast: the last of summer.
 pub const REICHSTAG: u32 = 7;
 
+/// What the master wants for the next part, and what there is to choose.
+pub fn raten(teil: Option<Abschnitt>, stufe: u8) -> Vec<(Wahl, i32)> {
+    match teil {
+        Some(A::Chor) => vec![(Wahl::GuterStein, 550), (Wahl::KrummerStein, 400)],
+        Some(A::Langhaus) => vec![(Wahl::MeinGesicht, 500), (Wahl::Vogtgesicht, 500)],
+        // Which of the two comes next is the question itself.
+        Some(_) if stufe == 3 => vec![(Wahl::HoherTurm, 600), (Wahl::ErstDach, 300)],
+        Some(A::Dach) => vec![(Wahl::Weiter, 300)],
+        Some(A::Turm) => vec![(Wahl::Weiter, 450)],
+        Some(A::Glocken) => vec![(Wahl::Weiter, 250)],
+        _ => vec![],
+    }
+}
 impl Kirchenbau {
     pub(crate) fn neu(tag: u32, fertig: bool) -> Self {
         let k = Self { beginn: tag, gekostet: GRUNDSTEIN, ..Self::default() };
@@ -300,17 +313,7 @@ impl Welt {
         self.kirchenraten().into_iter().map(|(w, n)| (w, (n - kasten).max(0))).collect()
     }
     fn kirchenraten(&self) -> Vec<(Wahl, i32)> {
-        let Some(b) = self.kirche() else { return vec![] };
-        match b.abschnitt() {
-            Some(A::Chor) => vec![(Wahl::GuterStein, 550), (Wahl::KrummerStein, 400)],
-            Some(A::Langhaus) => vec![(Wahl::MeinGesicht, 500), (Wahl::Vogtgesicht, 500)],
-            // Which of the two comes next is the question itself.
-            Some(_) if b.stufe == 3 => vec![(Wahl::HoherTurm, 600), (Wahl::ErstDach, 300)],
-            Some(A::Dach) => vec![(Wahl::Weiter, 300)],
-            Some(A::Turm) => vec![(Wahl::Weiter, 450)],
-            Some(A::Glocken) => vec![(Wahl::Weiter, 250)],
-            _ => vec![],
-        }
+        self.kirche().map_or(vec![], |b| raten(b.abschnitt(), b.stufe))
     }
     pub(crate) fn kirche_weiter(&mut self, wahl: Wahl) -> Result<(), crate::bauen::Nein> {
         use crate::bauen::Nein;

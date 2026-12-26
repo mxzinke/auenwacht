@@ -73,6 +73,7 @@ fn fehler(saat: u64) -> Vec<String> {
     soll(w.adern.iter().any(|a| eigen(a.ort) && hin(a.ort, 8.)), format!("keine eigene Ader: {:?}", w.adern.iter().map(|a| (a.ort, eigen(a.ort), hin(a.ort, 8.))).collect::<Vec<_>>()));
     soll(w.adern.iter().all(|a| !l.nass(a.ort)), "eine Ader im Wasser".into());
     soll(w.adern.iter().any(|a| a.was == Ware::Eisen) && w.adern.iter().any(|a| a.was == Ware::Kohle), "nur eine Sorte Erz".into());
+    soll(w.adern.iter().all(|a| (regeln::tal::ADERMENGE[0]..=regeln::tal::ADERMENGE[1]).contains(&a.menge)), format!("Adern mit {:?}", w.adern.iter().map(|a| a.menge).collect::<Vec<_>>()));
     for b in &w.bauten {
         soll(hin(b.tuer(), 2.) && !l.im_bach(b.ort) && l.y(b.ort) > 0.6, format!("{:?} steht schlecht: {:?} Tür {} Bach {} Höhe {}", b.art, b.ort, hin(b.tuer(), 2.), l.im_bach(b.ort), l.y(b.ort)));
     }

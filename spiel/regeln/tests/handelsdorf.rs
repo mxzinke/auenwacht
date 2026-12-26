@@ -7,7 +7,7 @@ use regeln::{welt::Was, *};
 
 /// A village of twelve days with a market, on the morning of the day the dealers come.
 fn dorf(tag: u32) -> Welt {
-    let mut w = Welt::neu(2);
+    let mut w = Welt::neu(3);
     let mut s = spieler::Suche::default();
     s.tuechtig = true;
     while w.tag() < tag || w.stunde() < 2. {
@@ -95,6 +95,9 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
         for h in &mut w.haendler {
             (h.taler, h.gehandelt) = (400, Default::default());
         }
+        // While the shed was shut they may have taken a stall for the day.
+        let fahrer: Vec<u32> = w.leute.iter().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a))).map(|m| m.id).collect();
+        w.staende.retain(|s| s.wer.is_none_or(|i| !fahrer.contains(&i)));
         w.schritt();
         for m in w.leute.iter().filter(|m| m.fuhre == Fuhre::Karre) {
             if let Some(Tun::Tu(_, _, Wirkung::Verkauf(_, x, n))) = m.plan.front() {

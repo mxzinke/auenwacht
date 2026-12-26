@@ -9,6 +9,8 @@ use std::f32::consts::{PI, TAU};
 pub const GRUNDTAELER: u64 = 1000;
 /// So many characters there are; the seed tells which one it is.
 pub const ARTEN: u64 = 5;
+/// The least and the most a fresh vein holds, whatever the valley.
+pub const ADERMENGE: [u16; 2] = [38, 350];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Talart {

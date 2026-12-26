@@ -401,7 +401,17 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         let ab = w.zeit;
         let (mut tut, mut ende) = (BTreeSet::new(), None);
         while ende.is_none() && w.zeit < ab + 260. {
+            let da = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Lager).map(|b| b.lager.clone()).collect::<Vec<_>>();
+            let traegt = |w: &Welt, g: Ware| w.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == g).map(|t| t.1 as i64).sum::<i64>();
+            let (rein, lager, haende) = (w.buch.rein, da(&w), Ware::ALLE.map(|g| traegt(&w, g)));
             w.schritt();
+            // What a story gives lies there and is carried in, it does not turn up on the shelf.
+            // Somebody may lay down a fish in the very step in which another is caught.
+            for (g, _) in Ware::ALLE.into_iter().zip(haende).filter(|&(g, vorher)| w.buch.rein[g as usize] > rein[g as usize] && traegt(&w, g) >= vorher) {
+                if da(&w).iter().zip(&lager).any(|(n, a)| (n[g] as i64 - a[g] as i64) == w.buch.rein[g as usize] - rein[g as usize]) {
+                    fehler.push(format!("{k}/{a}: {} aus dem Nichts im Lager", g.name()));
+                }
+            }
             for id in [Some(v.mensch), v.zweiter].into_iter().flatten() {
                 tut.extend(w.wer(id).filter(|m| m.drin.is_none()).map(|m| format!("{:?}", m.haltung)));
             }
@@ -446,17 +456,23 @@ fn zeige_alte(mut w: Welt, s: Sache, f: u8, zeit: f32) -> Vec<String> {
     while !(zeit..zeit + 0.2).contains(&w.stunde()) {
         w.schritt();
     }
-    let geht = (0..200).any(|_| {
-        (0..20).for_each(|_| w.schritt());
-        w.beginne_als(s, f)
-    });
-    if !geht {
-        println!("{s:?} {f}: niemand dafür da");
-        return fehler;
-    }
-    for _ in 0..4000 {
-        if w.vorfall_offen().is_none() {
-            w.schritt();
+    // Somebody may be called away before he gets there: then once more.
+    for _ in 0..3 {
+        let geht = (0..200).any(|_| {
+            (0..20).for_each(|_| w.schritt());
+            w.beginne_als(s, f)
+        });
+        if !geht {
+            println!("{s:?} {f}: niemand dafür da");
+            return fehler;
+        }
+        for _ in 0..4000 {
+            if w.vorfall_offen().is_none() && w.vorfall.is_some() {
+                w.schritt();
+            }
+        }
+        if w.vorfall_offen().is_some() {
+            break;
         }
     }
     if w.vorfall_offen().is_none() {
