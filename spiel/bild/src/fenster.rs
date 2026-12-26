@@ -297,7 +297,7 @@ impl Fenster {
             self.wort = t + 0.05;
             self.gemacht = 5;
             self.lade_stimme();
-            toene.push(("tap", 0.12));
+            toene.push(("knopf", 0.18));
         }
         let dauer = if self.gemacht == 5 { self.dauer() } else { dauer };
         if self.geht.is_none() && t > self.wort + dauer + if self.nacht { 0.12 } else { BLEIBT } {
@@ -427,11 +427,17 @@ impl Fenster {
                 rest -= 0.2 * weich(b, b + 0.10, u);
                 klappt = klappt.max(weich(b - 0.16, b - 0.02, u) * (1. - weich(b, b + 0.09, u)));
                 if u >= b && u - dt < b {
-                    toene.push(("leaf", 0.35));
+                    toene.push(("biss", 0.35));
                 }
             }
             if u >= 0.25 && u - dt < 0.25 {
-                toene.push(("geese", 0.16));
+                toene.push(("geese", 0.09));
+            }
+            // Each time the beak closes again, a little less paper.
+            for (at, laut) in [(2.78, 0.23), (3.26, 0.20), (3.75, 0.17), (4.23, 0.12)] {
+                if u >= at && u - dt < at {
+                    toene.push(("kauen", laut));
+                }
             }
             // Afterwards she chews on it.
             if u > 2.75 {
