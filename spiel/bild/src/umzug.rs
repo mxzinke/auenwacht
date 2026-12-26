@@ -243,6 +243,7 @@ impl Spiel {
             ton.regeln();
             atme();
             let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
+            let gewitter = gewitter::Gewitter::neu(&mut b);
             wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
             natur.gluehen(schein);
             atme();
@@ -294,7 +295,7 @@ impl Spiel {
                 atme();
             }
             let tafel = tisch.take().expect("the sheets lie on the table");
-            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
+            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, gewitter, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
             drop(ganz);
             (welt, t, beiwagen)
         });
