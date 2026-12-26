@@ -57,3 +57,18 @@ fn geht_wer_fragt_so_fragt_ein_anderer() {
     assert!(w.meister.iter().any(|m| m.art == x.art) && w.meister.iter().all(|m| w.wer(m.mensch).is_some()), "niemand fragt mehr");
     assert!(w.leute.iter().all(|m| m.ziel.is_none_or(|z| w.wer(z).is_some())), "er sucht ihn noch");
 }
+/// Flour lies in the mill, and only an oven makes bread of it: the baker asks at once, not after two others.
+#[test]
+fn nach_dem_mueller_fragt_der_baecker() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.rang = wunsch::Rang::Hofdorf;
+    w.offen = wunsch::REIHE.iter().position(|&a| a == Art::Muehle).unwrap();
+    w.stelle_hin(Art::Steinbruch, [30., 10.], 0.);
+    w.stelle_hin(Art::Muehle, [24., -20.], 0.);
+    w.zeit += 4. * TAG as f64;
+    for _ in 0..300 {
+        w.schritt();
+    }
+    assert!(w.erlaubt(Art::Backstube), "stattdessen {:?}", wunsch::REIHE[w.offen]);
+}

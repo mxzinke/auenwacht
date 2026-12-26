@@ -43,9 +43,10 @@ pub const REIHE: [Art; 32] = [
     Lager,
     Weg,
     Foerster,
+    // Flour without an oven feeds nobody: the baker asks as soon as the mill turns, before anybody else takes the stone.
     Muehle,
-    Handwerkerhaus,
     Backstube,
+    Handwerkerhaus,
     Schmiede,
     Marktplatz,
     Karrenschuppen,
@@ -282,9 +283,12 @@ impl Welt {
         };
         // When nothing else is going on, the next one comes sooner, and before anybody comes with a story.
         let still = self.offen >= ERSTE && self.zeit - self.letzter_anlass > RUHIG && self.vorfall.is_none();
+        // No wall left where it could lean: then the next house is wanted at once, for it may have one.
+        let an = jetzt.plan().an;
+        let eng = !steht(jetzt) && an.iter().any(|&a| steht(a)) && self.anbauplaetze(jetzt).is_empty();
         // In the first lessons the frame has to stand; only a site that gets no further does not hold up the next one.
         let begonnen = self.offen <= 3 && self.bauten.iter().any(|b| b.art == jetzt && (b.fortschritt > 0.5 || wartet > GEDULD));
-        if lief || still || begonnen || wartet > geduld * TAG as f64 && self.offen > 3 {
+        if lief || still || begonnen || eng || wartet > geduld * TAG as f64 && self.offen > 3 {
             self.oeffne();
         }
     }
