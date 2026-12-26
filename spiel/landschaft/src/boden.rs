@@ -904,6 +904,27 @@ mod tests {
         Aenderung::neu(&vorher, &nachher)
     }
     #[test]
+    fn die_kiesbank_bleibt_unter_wasser() {
+        let (mut breit, mut schmal) = (1f32, 0f32);
+        for k in 0..400 {
+            let p = [(k % 20) as f32 * 11.3 - 110., (k / 20) as f32 * 11.3 - 110.];
+            assert_eq!(sohle(p, 0.7), 0.7);
+            assert_eq!(sohle(p, 0.), 0.);
+            let mut vor = 0.;
+            for t in 1..=32 {
+                // Always deeper towards the middle, never deeper than the rules have it.
+                let h = -0.1 * t as f32;
+                let s = sohle(p, h);
+                assert!(s < vor && s >= h, "{p:?} {h} {s} {vor}");
+                vor = s;
+            }
+            assert!((vor + 3.2).abs() < 0.001);
+            let anteil = sohle(p, -0.5) / -0.5;
+            (breit, schmal) = (breit.min(anteil), schmal.max(anteil));
+        }
+        assert!(breit < 0.35 && schmal > 0.7, "Bank {breit} bis {schmal}");
+    }
+    #[test]
     fn kachelgrenze_teilt_die_neigung() {
         let a = bewegt(128, 128);
         assert_eq!(a.kacheln.count_ones(), 4);

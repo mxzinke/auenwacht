@@ -25,7 +25,7 @@ Eis eisdecke(vec2 p,float tief,vec4 zug,vec3 sonne) {
     e.wolke=texture(feld,p*.021);
     e.fein=texture(eisbild,mat2(vec2(.83,.56),vec2(-.56,.83))*p*.137+.3);
     e.bild=texture(eisbild,p*.041+(e.wolke.rg-.5)*.05);
-    float spaet=texture(verzug,p/256.+.5).r*63.75;
+    float spaet=texture(verzug,(p+(zug.ra-.5)*2.6)/256.+.5).r*63.75;
     // The edge runs out in needles and tongues, not along a contour.
     float zunge=(e.wolke.a-.5)*2.2+(e.wolke.r-.5)*3.+(e.fein.a-.5)*.35;
     e.cm=dicke-spaet;
