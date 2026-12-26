@@ -67,6 +67,9 @@ Eis eisdecke(vec2 p,float tief,vec4 zug,vec3 sonne) {
     float liegt=.55*wehe.b+.45*wehe.r+.16*(e.fein.a-.5)*e.wolke.a+.10*(e.wolke.a-.5);
     float viel=smoothstep(4.5,15.,e.cm)*schnee;
     e.schnee=smoothstep(.65-.15*viel,.80-.15*viel,liegt)*smoothstep(.0,.2,viel);
+    // Along the bank it has drifted onto the ice, so that nowhere bare ice ends at the edge of the meadow.
+    float saum=1.-smoothstep(.05,.42,tief+.40*(e.wolke.g-.5)+.24*(e.fein.a-.5));
+    e.schnee=max(e.schnee,saum*smoothstep(.45,.9,schnee)*smoothstep(1.5,5.,e.cm));
     vec2 a=p-bahn.xy;
     vec2 b=bahn.zw-bahn.xy;
     float l=clamp(dot(a,b)/max(dot(b,b),.01),0.,1.);

@@ -21,6 +21,7 @@ struct Gruppe {
     seerosen: bool,
     halme: bool,
     im_wasser: bool,
+    steine: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -147,7 +148,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
     let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false, halme: false, im_wasser: false });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false, halme: false, im_wasser: false, steine: false });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -374,7 +375,7 @@ impl Kraut {
                     } else {
                         pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
                     }
-                    gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.halme, g.im_wasser) = (a == SEEROSE, a == HALM, matches!(a, SEEROSE | SCHILF)));
+                    gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.halme, g.im_wasser, g.steine) = (a == SEEROSE, a == HALM, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK)));
                 }
             }
         }
@@ -409,15 +410,24 @@ impl Kraut {
     }
     /// Whoever builds a stage cuts the reed there, and where the boat lies beside it.
     pub fn am_steg(&mut self, stege: &[Flaeche]) {
-        for g in self.gruppen.iter_mut().filter(|g| g.im_wasser) {
+        self.raeume(stege, |g| g.im_wasser, |_| [2.5, 1.2]);
+    }
+    /// Boulders get rolled away before the boards of a threshing floor are laid.
+    pub fn an_der_tenne(&mut self, tennen: &[Flaeche]) {
+        self.raeume(tennen, |g| g.steine, |gross| [gross * 1.1 + 0.2; 2]);
+    }
+    /// Takes away what stands on these plots or as near to them as `rand` says for something of this size.
+    fn raeume(&mut self, plaetze: &[Flaeche], welche: impl Fn(&Gruppe) -> bool, rand: impl Fn(f32) -> [f32; 2]) {
+        for g in self.gruppen.iter_mut().filter(|g| welche(g)) {
             let mut neu = false;
             for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
                 let (x, z) = (g.mitte.x + t[3], g.mitte.z + t[11]);
                 let steht = t[0] != 0. || t[2] != 0.;
-                if steht && stege.iter().any(|f| {
+                let rand = rand(t[0].hypot(t[8]));
+                if steht && plaetze.iter().any(|f| {
                     let (s, c) = f.dreh.sin_cos();
                     let (dx, dz) = (x - f.ort[0], z - f.ort[1]);
-                    (dx * c - dz * s).abs() < f.mass[0] / 2. + 2.5 && (dx * s + dz * c).abs() < f.mass[1] / 2. + 1.2
+                    (dx * c - dz * s).abs() < f.mass[0] / 2. + rand[0] && (dx * s + dz * c).abs() < f.mass[1] / 2. + rand[1]
                 }) {
                     for i in [0, 1, 2, 4, 5, 6, 8, 9, 10] {
                         t[i] = 0.;
