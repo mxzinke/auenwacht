@@ -44,8 +44,8 @@ pub(super) struct Umstand<'a> {
 impl<'a> Umstand<'a> {
     pub(super) fn neu(m: &Mensch, welt: &'a Welt, oben: Oben, nacht: f32, sitzen: &[(u32, Ort)], stockt: &mut f32, dt: f32) -> Self {
         let art = sorte(m);
-        // Whoever lends a hand on the land has left spear and bow at the tower.
-        let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_)) | Tun::Tu(Haltung::Sicheln, ..));
+        // Whoever lends a hand on the land or feeds the hens has left spear and bow at the tower.
+        let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln, ..));
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
         let wacht = match welt.ist_wache(m) && !auf_dem_feld {
             true if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,

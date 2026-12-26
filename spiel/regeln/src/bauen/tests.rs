@@ -86,3 +86,31 @@ fn von_der_bank_fuehrt_kein_weg_durch_den_webstuhl() {
         }
     }
 }
+
+/// With a house right across the alley a bench may be shut in by the loom: only seats somebody can get to are offered.
+#[test]
+fn auf_der_verstellten_bank_sitzt_niemand() {
+    let (mut frei, mut zu) = (0, 0);
+    for (k, gasse) in (0..12).flat_map(|k| [1.56, 1.8, 3.].map(|g| (k, g))) {
+        let mut w = crate::Welt::neu(1);
+        (w.ohne_vorfaelle, w.offen) = (true, 10);
+        let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+        let o = o.into_iter().find(|&[x, y]| (-9..=9).all(|k| (-9..=9).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+        let haus = w.stelle_hin(Handwerkerhaus, o, k as f32 * 0.5236);
+        let b = w.bau(haus).unwrap().clone();
+        w.stelle_hin(Lager, b.welt([0., b.mass()[1] / 2. + gasse + Lager.plan().mass[1] / 2.]), b.dreh);
+        w.nach_dem_laden();
+        let b = w.bau(haus).unwrap().clone();
+        let Some(bank) = w.hof(&b).into_iter().find(|s| s.was == crate::hof::Zeug::Bank) else { continue };
+        let stuhl = (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]);
+        let Some((sitz, _)) = w.sitzplatz(w.leute[0].id, bank.ort, 1.2) else {
+            zu += 1;
+            continue;
+        };
+        frei += 1;
+        let mut p = vec![sitz];
+        p.extend(w.karte.suche(sitz, b.tuer()).unwrap());
+        assert!(!p.windows(2).any(|q| crate::weg::kreuzt(q[0], q[1], &stuhl)), "turned {k}, alley {gasse}: {p:?}");
+    }
+    assert!(frei > 5 && zu > 0, "{frei} open, {zu} shut");
+}

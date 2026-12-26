@@ -55,7 +55,8 @@ pub(super) fn neben_der_tuer(b: &regeln::Bau) -> f32 {
 pub(super) fn nachtlager(welt: &Welt, b: &regeln::Bau, sorte: Sorte, nr: u32) -> Ort {
     let q = (nr % 4) as f32 * 0.42 - 0.63;
     let heim = if sorte == Sorte::Hund { regeln::hof::Zeug::Hundehuette } else { regeln::hof::Zeug::Huehnerstall };
-    let vor = |s: &regeln::hof::Stueck, x: f32| (4..18).map(|k| s.welt([x, s.was.mass()[1] / 2. + k as f32 * 0.1])).find(|&p| welt.karte_frei(p));
+    let vor =
+        |s: &regeln::hof::Stueck, x: f32| (4..18).map(|k| s.welt([x, s.was.mass()[1] / 2. + k as f32 * 0.1])).find(|&p| welt.karte_frei(p) && !im_mauerwerk(welt, p, |_| true));
     let eigen = |b: &regeln::Bau| welt.hof(b).into_iter().find(|s| s.was == heim);
     // Hens without a coop of their own go to the neighbours'.
     let nachbar = || {
@@ -101,7 +102,10 @@ pub(super) fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
         Sorte::Huhn => {
             let b = welt.bau(t.heim)?;
             let z = b.art.plan().mass[1] * 0.5;
-            (0..10).map(|i| b.welt([((t.nr + i) % 5) as f32 * 0.91 - 1.82, z + 2.35 + (i / 5) as f32])).find(|&p| welt.karte_frei(p)).and_then(platz)
+            (0..10)
+                .map(|i| b.welt([((t.nr + i) % 5) as f32 * 0.91 - 1.82, z + 2.35 + (i / 5) as f32]))
+                .find(|&p| welt.karte_frei(p) && !im_mauerwerk(welt, p, |_| true))
+                .and_then(platz)
         }
         Sorte::Reh => (welt.karte_frei(ort) && welt.bauten.iter().all(|b| abstand(b.ort, ort) > 20.)).then(|| platz(ort)).flatten(),
         Sorte::Kraehe => {
