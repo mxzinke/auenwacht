@@ -21,6 +21,7 @@ mod herren;
 mod hofarbeit;
 mod jagd;
 mod jahr;
+mod jahreszeiten;
 mod kampf;
 mod kasse;
 mod kenner;

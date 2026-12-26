@@ -5,7 +5,6 @@ mod blick;
 mod duell;
 mod gefecht;
 mod geraete;
-mod gesichter;
 mod gestalten;
 mod haltung;
 mod handgriffe;
@@ -395,10 +394,21 @@ impl Leute {
                 if m.tot.is_none() && m.haltung != Haltung::Schoepfen {
                     for &(b, r) in &brunnen {
                         let d = regeln::abstand(o, b);
-                        if d < r && d > 0.3 {
-                            o = [0, 1].map(|i| b[i] + (o[i] - b[i]) / d * r);
+                        let war = Vector2::new(f.vorher.x - b[0], f.vorher.z - b[1]);
+                        let rand = f.sichtbar && (0.3..r + 0.3).contains(&war.length());
+                        if d < r && (d > 0.3 || rand) {
+                            // Pushed close past its middle one would change sides at a leap: round it on foot.
+                            let (soll, alt) = ((o[0] - b[0]).atan2(o[1] - b[1]), war.x.atan2(war.y));
+                            let bogen = (soll - alt + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                            let w = if rand { alt + bogen.clamp(-SATZ / r, SATZ / r) } else { soll };
+                            o = [b[0] + r * w.sin(), b[1] + r * w.cos()];
                         }
                     }
+                }
+                // Whom the rules move further than legs carry catches up on foot.
+                let weit = regeln::abstand([f.vorher.x, f.vorher.z], o);
+                if f.sichtbar && m.tot.is_none() && (SATZ..2.).contains(&weit) {
+                    o = [0, 1].map(|i| [f.vorher.x, f.vorher.z][i] + (o[i] - [f.vorher.x, f.vorher.z][i]) * SATZ / weit);
                 }
                 f.jetzt = Vector3::new(o[0], hoehe(welt, haeuser, m), o[1]);
                 // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.

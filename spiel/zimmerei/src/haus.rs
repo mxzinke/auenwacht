@@ -398,6 +398,13 @@ pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
 }
 fn efeu(w: &mut Werk, p: V) {
     if !w.nah {
+        // From afar one leaf for four: without them the wall would go bare on the way out.
+        for i in 0..8 {
+            let t = i as f32 * 2. + 1.5;
+            let m = p + V((t * 1.65).sin() * 0.13, t * 0.204, 0.093);
+            let farbe = V(0.186, 0.405, 0.053) * w.los.zw(0.6, 1.1);
+            w.flaeche(0.995, Pflanze, farbe, &[m - Y * 0.26, m + X * 0.19, m + Y * 0.24, m - X * 0.19]);
+        }
         return;
     }
     let mut a = p;

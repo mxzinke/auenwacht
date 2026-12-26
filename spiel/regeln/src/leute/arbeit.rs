@@ -5,7 +5,7 @@ use crate::eis::ANGLER;
 use crate::welt::Stelle;
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 
-/// So many days a thing lies about before it counts as nearer than it is.
+/// So many days a thing lies about before somebody goes for it whatever else there is to do.
 const VERGESSEN: f32 = 4.;
 
 impl Welt {
@@ -397,6 +397,7 @@ impl Welt {
         if self.vorfall_traegt(p)
             || self.fest_traegt(p)
             || self.auftrag_traegt(p)
+            || self.vergessenes(m, p)
             || self.markt_plan(Ware::last, true, p)
             || self.stand_fuellen(p)
             || self.holzruecken(m, Stamm.last(), p)
@@ -451,10 +452,7 @@ impl Welt {
             }
         }
         for d in self.dinge.iter().filter(|d| d.menge > d.verplant) {
-            // After some days it counts as nearer from day to day, and before long goes ahead of any full store: else two logs at the rim of the valley lie there for ever. Not where no way leads, nor what no store takes.
-            let alt = if d.seit > 0. && d.ware != Stamm { ((self.zeit - d.seit) as f32 / TAG - VERGESSEN).max(0.) } else { 0. };
-            let l = abstand(d.ort, m.ort) - if alt > 0. && self.karte.nah(d.ort).is_some() && self.senke(d.ort, d.ware, 1).is_some() { alt * 60. } else { 0. };
-            gut.push((l, Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant));
+            gut.push((abstand(d.ort, m.ort), Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant));
         }
         // A trunk beside a full stack goes nowhere today. What lies behind it does not wait for that.
         gut.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -471,6 +469,15 @@ impl Welt {
         }
         // Fences and the garden bed are for idle hands, one's own yard first.
         heim.is_some() && self.hof_plan(m, p, heim) || self.hof_plan(m, p, None)
+    }
+    /// Some workshop always waits for something, so two logs at the rim of the valley would lie there for ever.
+    fn vergessenes(&self, m: &Mensch, p: &mut Plan) -> bool {
+        let alt = |d: &&crate::welt::Ding| d.menge > d.verplant && d.ware != Stamm && d.seit > 0. && self.zeit - d.seit > (VERGESSEN * TAG) as f64;
+        let mut v: Vec<_> = self.dinge.iter().filter(alt).filter(|d| self.senke(d.ort, d.ware, 1).is_some()).collect();
+        v.sort_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
+        // Not where no way leads. To find that out takes long, so only a few are tried.
+        let Some(d) = v.into_iter().take(3).find(|d| self.karte.suche(m.ort, d.ort).is_some_and(|w| w.last().is_none_or(|&e| abstand(e, d.ort) < 2.5))) else { return false };
+        self.schaffe(m, Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant, None, p)
     }
     /// From somewhere to the nearest store.
     pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {

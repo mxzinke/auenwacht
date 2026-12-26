@@ -173,6 +173,18 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
     }
     let reihen = (lang / mass).round().max(3.) as usize;
     let d = lang / reihen as f32;
+    if ganz && !innen && fein[0].0 > 1.3 {
+        // Boards below: through the wedges between large tiles one would see the sky on the other side. Coarse, for only slivers of them show.
+        let ring = |t: f32| stelle(lang * t) - V(stelle(lang * t).0 * 0.03, 0.05, 0.);
+        for (von, bis) in [(0., 0.2), (0.2, 0.5), (0.5, 1.)] {
+            let (a, b) = (ring(von), ring(bis));
+            for j in 0..5 {
+                let (u, v) = (TAU * j as f32 / 5., TAU * (j + 1) as f32 / 5.);
+                let ecken = [ort(a, u), ort(a, v), ort(b, v), ort(b, u)];
+                w.flaeche(f.0 + (f.1 - f.0) * von, Brett, HOLZ * 0.3, &ecken[..if b.0 < 0.02 { 3 } else { 4 }]);
+            }
+        }
+    }
     for i in 0..reihen {
         let zeit = f.0 + (f.1 - f.0) * i as f32 / reihen as f32;
         let (unten, oben) = (stelle(d * i as f32), stelle((d * (i as f32 + 1.2)).min(lang)));
@@ -233,8 +245,8 @@ fn sparren(w: &mut Werk, m: V, r: f32, h: f32, bis: f32) {
     if !w.nah || r < 1.2 {
         return;
     }
-    for i in 0..6 {
-        let d = kreis(TAU * (i as f32 + 0.5) / 6.);
+    for i in 0..5 {
+        let d = kreis(TAU * (i as f32 + 0.5) / 5.);
         let p = |k: i32| {
             let (a, y) = schwung(bis * [0., 0.36, 1.][k as usize]);
             m + d * (r * a - 0.16).max(0.03) + Y * (h * y - 0.02)
@@ -421,14 +433,16 @@ pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen:
                 w.balken(0.468, Balken, rahmen, V(-b * 0.4, u, 0.01), V(b * 0.4, o, 0.01), 0.11, 0.1);
             }
         });
+        let c = rahmen * w.los.zw(0.9, 1.1);
         if w.nah {
-            let c = rahmen * w.los.zw(0.9, 1.1);
             rundum(w, m, mitte + PI / n as f32, r - 0.03, |w| stiel(w, 0.465, c, Y * (h * 0.5 + 0.05), V(0.16, h - 0.1, 0.17)));
+        } else {
+            // Only their faces. Without them a dark timber room would turn into a white one on the way out.
+            rundum(w, m, mitte + PI / n as f32, r + 0.02, |w| w.tafel(0.465, Balken, c, Y * (h * 0.5 + 0.05), X * 0.1, Y * (h * 0.5 - 0.05)));
         }
     }
-    if w.nah {
-        w.kranz(0.475, Balken, rahmen, m, &[(r - 0.1, h - 0.16), (r + 0.07, h - 0.16), (r + 0.07, h), (r - 0.1, h)], n);
-    }
+    let kopf = [(r - 0.1, h - 0.16), (r + 0.07, h - 0.16), (r + 0.07, h), (r - 0.1, h)];
+    w.kranz(0.475, Balken, rahmen, m, if w.nah { &kopf } else { &kopf[1..3] }, n);
 }
 
 /// A turret that hangs on a corner: a stone cup from `y - 1.2`, a room up to `oben`, its own little roof.
