@@ -240,14 +240,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Heil(a) => gut("bau", &s(a.name()), format!("{} wieder heil", a.name())),
         Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
         Was::Feuerschein(n) => schlecht("knopf", "klatsch", format!("{n} hat im Wald Feuer gesehen")),
-        Was::Abschied(namen) => {
-            let alle = match &namen[..] {
-                [a] => a.clone(),
-                [v @ .., z] => format!("{} und {z}", v.join(", ")),
-                [] => String::new(),
-            };
-            schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
-        }
+        Was::Abschied(namen) => schlecht("grund", "trauer", format!("Am Grab: {}. Heute Nacht für uns gefallen", namen_kurz(namen))),
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} {}", if *n == 1 { "Last" } else { "Lasten" })),
         Was::Meister(i, was) => {
             let n = regeln::meister::MEISTER[*i as usize % 3].0;
@@ -335,6 +328,13 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
 }
+/// What the line leaves out for want of room; it stands under the mouse.
+pub fn meldung_ganz(was: &Was) -> Option<String> {
+    match was {
+        Was::Abschied(namen) if namen.len() > 3 => Some(format!("Gefallen: {}", aufzaehlung(namen))),
+        _ => None,
+    }
+}
 /// The same from several houses stands on one slip.
 pub fn meldung_viele(was: &[&Was]) -> Option<String> {
     // A market morning is one line, not one for every board that changed hands.
@@ -376,4 +376,23 @@ pub fn meldung_viele(was: &[&Was]) -> Option<String> {
         ),
         _ => return None,
     })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn grab(n: usize) -> Was {
+        Was::Abschied((0..n).map(|i| format!("Kunigunde{i}")).collect())
+    }
+    fn zeile(was: Was) -> String {
+        meldung(&regeln::welt::Meldung { zeit: 0., was, ort: [0.; 2], nr: 0 }, "Auenwacht").unwrap().2
+    }
+    /// After a big battle the line once ran across the whole screen.
+    #[test]
+    fn viele_gefallene_bleiben_eine_kurze_zeile() {
+        assert_eq!(zeile(grab(2)), "Am Grab: Kunigunde0 und Kunigunde1. Heute Nacht für uns gefallen");
+        assert!(meldung_ganz(&grab(3)).is_none());
+        assert_eq!(zeile(grab(60)), "Am Grab: Kunigunde0, Kunigunde1 und 58 andere. Heute Nacht für uns gefallen");
+        let ganz = meldung_ganz(&grab(60)).unwrap();
+        assert!((0..60).all(|i| ganz.contains(&format!("Kunigunde{i}"))));
+    }
 }

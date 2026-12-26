@@ -128,6 +128,8 @@ const UNTEN: f32 = 272.;
 const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
+/// A slip with more letters than this takes a second line.
+const LANG: usize = 60;
 const GATE: u32 = 0;
 /// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer, a thief, a roof in flames.
 const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32::MAX - 4];
@@ -495,7 +497,9 @@ impl Aushang {
                 z.add_child(&l);
                 stumm(&z.clone().upcast());
                 let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
-                if kurz(wort) != wort {
+                if let Some(ganz) = texte::meldung_ganz(&m.was) {
+                    b.hinweis(&umbrich(&ganz));
+                } else if kurz(wort) != wort {
                     b.hinweis(&umbrich(wort));
                 }
                 for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
@@ -704,7 +708,12 @@ impl Werk {
         if klein {
             b.hinweis(&umbrich(&wort));
         } else {
-            r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+            // A long one goes on below instead of across the whole picture.
+            let zeilen = if wort.chars().count() > LANG { umbrich(&wort) } else { wort };
+            r.add_child(&self.text(&zeilen, if hell { 19 } else { 17 }, hell));
+        }
+        if let Some(ganz) = texte::meldung_ganz(&m.was) {
+            b.hinweis(&umbrich(&ganz));
         }
         if let Some(n) = wehrtafel::kampfkosten(welt, m) {
             self.kostenzeichen(&mut r, n);
