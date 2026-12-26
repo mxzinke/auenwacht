@@ -12,7 +12,7 @@ Nichts stammt aus kommerziellen Spielen, weder Formen noch Bilder oder Daten.
 | Tiere | vollständig eigene Formen | MIT |
 | Oberflächen von Holz, Putz, Stein, Ziegel | siehe [stoffe/HERKUNFT.md](../spiel/godot/stoffe/HERKUNFT.md) | dort |
 | Tafeln, Knöpfe, Zeichen | siehe [tafel/HERKUNFT.md](../spiel/godot/tafel/HERKUNFT.md) | dort |
-| Bilder des Vogts | gemalt von einem Bildmodell (OpenAI ImageGen) nach eigener Beschreibung. Das Gesicht ist erfunden. | wie das Projekt |
+| Wendelin, der Vogt ([Porträts](../spiel/godot/bilder), `vogt*.webp`) | OpenAI ImageGen nach eigener Beschreibung. Das Gesicht ist erfunden. Die vier ersten Bilder (gelassen, froh, ernst, traurig) dienten demselben Bildgenerator als Vorlage für sechs weitere (schelmisch, besorgt, erschrocken, beleidigt, mit Schlafmütze und im Winter). | wie das Projekt |
 | Schriften Alegreya und Source Sans 3 | [Lizenztexte](../spiel/godot/lizenzen) | SIL OFL 1.1 |
 | Spielwerk | [Godot 4.8](https://godotengine.org/license) mit [gdext](https://github.com/godot-rust/gdext) | MIT und MPL 2.0 |
 

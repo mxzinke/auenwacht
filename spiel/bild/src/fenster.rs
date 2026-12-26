@@ -3,6 +3,7 @@
 //! What he says, when, and with which face stands in klang/vogt.json, see klangwerk/vogt.py.
 use crate::auftritt::{kette, malerei, stoff};
 use crate::formen::lade;
+use crate::wendelin;
 use godot::classes::control::{FocusMode, MouseFilter};
 use godot::classes::*;
 use godot::prelude::*;
@@ -93,6 +94,9 @@ const GESCHLOSSEN: f32 = 0.08;
 fn augen(miene: &str) -> [[f32; 4]; 2] {
     match miene {
         "froh" => [[327., 180.5, 27.5, 8.5], [426., 196.5, 18.5, 8.5]],
+        "beleidigt" => [[326., 180., 28., 11.], [424., 198., 20., 10.]],
+        "besorgt" => [[323., 180., 27., 12.], [418., 193., 21., 12.]],
+        "schelmisch" => [[328., 180., 26., 11.], [424., 200., 18., 7.]],
         "ernst" => [[325., 191., 24., 10.], [422., 199., 19., 9.5]],
         _ => [[329., 180.5, 28., 10.5], [426., 197.5, 17., 9.5]],
     }
@@ -119,7 +123,10 @@ fn knoten(eltern: &mut Gd<Node2D>, ort: Vector2) -> Gd<Node2D> {
 impl Fenster {
     /// What it needs, so that another core can read it meanwhile.
     pub fn bestelle() {
-        for n in ["vogt", "vogt_froh", "vogt_ernst", "vogt_still", "fenster", "laden", "gans", "gans_schnabel", "rede", "liste"] {
+        for name in wendelin::MIENEN {
+            crate::formen::bestelle_eins(&format!("res://bilder/{}.webp", wendelin::bildname(name)));
+        }
+        for n in ["fenster", "laden", "gans", "gans_schnabel", "rede", "liste"] {
             crate::formen::bestelle_eins(&format!("res://bilder/{n}.webp"));
         }
     }
@@ -260,7 +267,7 @@ impl Fenster {
         }
     }
     fn zeig_miene(&mut self) {
-        let name = if self.miene == "vogt" { "vogt".into() } else { format!("vogt_{}", self.miene) };
+        let name = wendelin::bildname(&self.miene);
         self.bild.set_shader_parameter("jetzt", &malerei(&name).to_variant());
         for (n, a) in ["links", "rechts"].iter().zip(augen(&self.miene)) {
             self.bild.set_shader_parameter(*n, &Vector4::new(a[0], a[1], a[2], a[3]).to_variant());
@@ -383,7 +390,8 @@ impl Fenster {
                 if self.blinzelt > LIDSCHLAG {
                     self.blinzelt = 0.;
                 } else if self.blinzelt >= GESCHLOSSEN {
-                    // A hard cut, and nobody sees it.
+                    // Even a long frame must show the new face with its eyes closed first.
+                    self.blinzelt = GESCHLOSSEN - dt;
                     self.miene = miene;
                     self.zeig_miene();
                 }

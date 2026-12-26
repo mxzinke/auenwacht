@@ -818,18 +818,18 @@ pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
     }
 }
 /// What Wendelin says about a year as a whole: the most important first.
-pub fn jahresspruch(j: &regeln::jahr::Seite) -> String {
+pub fn jahresspruch(j: &regeln::jahr::Seite) -> (&'static str, &'static str) {
     let (tot, neu, rest) = (j.gestorben.len(), j.geboren.len(), j.ein - j.aus);
-    let aus = |x: &[&'static str]| x[j.jahr as usize % x.len()].to_string();
+    let aus = |miene, x: &[&'static str]| (miene, x[j.jahr as usize % x.len()]);
     match () {
-        _ if tot >= 5 => aus(&["Ein schweres Jahr. Ich lese die Namen nicht vor, ich kenne sie auswendig.", "Dieses Jahr lese ich leise."]),
-        _ if j.fehde.is_some_and(|f| f.1) => aus(&["Wir haben eine Fehde gewonnen. Der Hof war noch nie so sauber.", "Gewonnen! Ich habe vorn gestanden. Vorn im Keller."]),
-        _ if j.fehde.is_some() => aus(&["Die Fehde lassen wir weg. Ich habe die Seite zugeklebt.", "Verloren haben wir auch. Aber mit Haltung. Ich hatte Rücken."]),
-        _ if j.streng => aus(&["Der Winter war so kalt, dass meine Witze liegen geblieben sind. Hier sind sie.", "Ein harter Winter. Mein Knie hatte recht und ist jetzt unausstehlich."]),
-        _ if rest < -80 => aus(&["Der Beutel ist leichter. Das ist gut für den Rücken.", "Wir haben mehr ausgegeben als gehabt. Das muss man erst einmal können."]),
-        _ if neu >= 4 => aus(&["So viele Kinder! Ich habe beim Zählen Lärm für zwei gerechnet.", "Es gibt mehr Wiegen als Hocker. Ich stehe jetzt."]),
-        _ if j.gebaut.len() >= 12 => aus(&["Gebaut haben wir. Ich habe zweimal nicht heimgefunden.", "Überall Häuser. Wo früher meine Bank stand, wohnt jetzt ein Müller."]),
-        _ => aus(&["Ein ruhiges Jahr. Ich habe es trotzdem aufgeschrieben, die Tinte war offen.", "Nichts ist umgefallen. Ich auch nicht. Ein gutes Jahr.", "Alle sind satt, keiner brennt. So darf es weitergehen."]),
+        _ if tot >= 5 => aus("still", &["Ein schweres Jahr. Ich lese die Namen nicht vor, ich kenne sie auswendig.", "Dieses Jahr lese ich leise."]),
+        _ if j.fehde.is_some_and(|f| f.1) => aus("froh", &["Wir haben eine Fehde gewonnen. Der Hof war noch nie so sauber.", "Gewonnen! Ich habe vorn gestanden. Vorn im Keller."]),
+        _ if j.fehde.is_some() => aus("ernst", &["Die Fehde lassen wir weg. Ich habe die Seite zugeklebt.", "Verloren haben wir auch. Aber mit Haltung. Ich hatte Rücken."]),
+        _ if j.streng => aus("besorgt", &["Der Winter war so kalt, dass meine Witze liegen geblieben sind. Hier sind sie.", "Ein harter Winter. Mein Knie hatte recht und ist jetzt unausstehlich."]),
+        _ if rest < -80 => aus("besorgt", &["Der Beutel ist leichter. Das ist gut für den Rücken.", "Wir haben mehr ausgegeben als gehabt. Das muss man erst einmal können."]),
+        _ if neu >= 4 => aus("froh", &["So viele Kinder! Ich habe beim Zählen Lärm für zwei gerechnet.", "Es gibt mehr Wiegen als Hocker. Ich stehe jetzt."]),
+        _ if j.gebaut.len() >= 12 => aus("froh", &["Gebaut haben wir. Ich habe zweimal nicht heimgefunden.", "Überall Häuser. Wo früher meine Bank stand, wohnt jetzt ein Müller."]),
+        _ => aus("vogt", &["Ein ruhiges Jahr. Ich habe es trotzdem aufgeschrieben, die Tinte war offen.", "Nichts ist umgefallen. Ich auch nicht. Ein gutes Jahr.", "Alle sind satt, keiner brennt. So darf es weitergehen."]),
     }
 }
 /// The one thing everybody still talks about.
