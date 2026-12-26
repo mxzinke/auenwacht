@@ -133,13 +133,7 @@ impl Welt {
                 }
                 self.geschichte.letzter_ueberfall = self.tag();
                 self.geschichte.ueberfaelle += 1;
-                // The message leads to the gate they are making for, not to where they came from.
-                self.alarmieren();
-                self.melde(Was::Raeuber(v.koepfe - leise), self.brennpunkt().unwrap_or(v.start));
-                if let Some(o) = dort {
-                    let hin = self.banden.last().and_then(|b| b.ziel).and_then(|t| self.bau(t)).map_or(o, |t| t.ort);
-                    self.melde(Was::Leiter(leise), hin);
-                }
+                self.verkuenden();
             }
             23 => {
                 let Some(v) = self.vorhaben.take() else { return };

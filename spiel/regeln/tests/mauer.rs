@@ -439,7 +439,7 @@ fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang 
         match &m.was {
             welt::Was::Diebstahl(_, n) => a.beute += *n as u32,
             welt::Was::Bruch(_) => a.bruch += 1,
-            welt::Was::Abgezogen(_) => a.abgezogen += 1,
+            welt::Was::Abgezogen(_) | welt::Was::Umgekehrt(_, raub::Umkehr::Mauer, _) => a.abgezogen += 1,
             _ => {}
         }
     }

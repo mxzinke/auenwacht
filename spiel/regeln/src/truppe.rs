@@ -241,7 +241,9 @@ impl Welt {
     pub(crate) fn an_die_truhe(&self, m: &Mensch, b: &crate::kampf::Bande, p: &mut VecDeque<Tun>) -> bool {
         // Whoever plans is not in the list himself.
         let erster = self.leute.iter().all(|x| x.rolle != m.rolle || x.tot.is_some() || x.id >= m.id);
-        if !erster || b.truhe > 0 || b.koepfe < 4 || self.taler < 15 || self.schont() || self.vorsorge == Some(Vorsorge::Burg) {
+        // One chest a night: what two lots carry off together hurts too much.
+        let leer = self.banden.iter().any(|x| x.id != b.id && x.lager.is_none() && !x.dieb && x.truhe != 0);
+        if !erster || leer || b.truhe > 0 || b.koepfe < 4 || self.taler < 15 || self.schont() || self.vorsorge == Some(Vorsorge::Burg) {
             return false;
         }
         let burg = &self.bauten[0];

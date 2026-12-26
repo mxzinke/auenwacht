@@ -114,6 +114,15 @@ pub struct Bande {
     pub herr: Option<crate::herren::Herr>,
     #[serde(default)]
     pub wartet: bool,
+    /// The horn has blown for them, and it has been told that they went home with nothing.
+    #[serde(default = "ja")]
+    pub verkuendet: bool,
+    #[serde(default)]
+    pub abgezogen: bool,
+}
+/// In villages from before nobody blows the horn a second time.
+fn ja() -> bool {
+    true
 }
 impl Bande {
     /// Whoever means to stay has brought a roof.
@@ -388,6 +397,11 @@ impl Welt {
         }
         if b.lager.is_some() {
             self.am_lagerfeuer(m, &b, &mut p);
+            return p;
+        }
+        // Nobody is gone again before anybody has seen him.
+        if !b.verkuendet {
+            p.push_back(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
             return p;
         }
         // Before the cocks crow nobody sets out once more.
@@ -1043,7 +1057,9 @@ impl Welt {
                 self.geschichte.wehrlos += 1;
             }
             let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
-            if (!gefallen.is_empty() || b.umgekehrt && b.beute == 0) && !self.alarm() {
+            // Whoever was announced is also seen off, unless somebody has told it already.
+            let leer = b.verkuendet && !b.abgezogen && b.lager.is_none() && b.beute == 0 && b.truhe <= 0;
+            if (!gefallen.is_empty() || leer) && !self.alarm() {
                 if b.herr.is_none() {
                     self.melde(Was::Sieg(b.koepfe), b.start);
                 }
