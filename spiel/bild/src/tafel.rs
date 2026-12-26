@@ -109,6 +109,7 @@ pub enum Wunsch {
     Neu(u64),
     /// Shuffles the three valleys on offer.
     Wuerfeln,
+    Kenner,
     Weiter,
     Ton(f32),
     Musik(f32),
@@ -954,6 +955,7 @@ pub struct Stand2 {
     pub vogt: bool,
     pub zeichenfaden: bool,
     pub jahr: bool,
+    pub kenner: bool,
     pub vollbild: bool,
     pub regen: bool,
     pub saat: u64,
@@ -1944,7 +1946,7 @@ impl Tafel {
             let mut oben: Option<Gd<MarginContainer>> = None;
             let mut z = w.zeile(5);
             let da: Vec<Art> = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).collect();
-            let neu = *da.last().unwrap_or(&Art::Lager);
+            let neu = if welt.kenner { REIHE[welt.offen.min(REIHE.len() - 1)] } else { *da.last().unwrap_or(&Art::Lager) };
             let frisch = welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET && !welt.bauten.iter().any(|b| b.art == neu);
             let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug;
             let knopf = |a: Art| {
@@ -2513,7 +2515,7 @@ impl Tafel {
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.zeichenfaden, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
-                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
+                Some(Blatt::Tal) => (s.saat, s.kenner, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
                 _ => {}
@@ -2542,7 +2544,7 @@ impl Tafel {
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
                 Blatt::Hausbuch => w.hausbuch(welt, s.buch.0, s.buch.1, buchhoehe).upcast(),
                 Blatt::Laden => w.staende().upcast(),
-                Blatt::Tal => w.taeler(s.saat).upcast(),
+                Blatt::Tal => w.taeler(s.saat, s.kenner).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => {
                     let (l, v) = w.namen();
@@ -5154,7 +5156,7 @@ impl Werk {
         v
     }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.
-    fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
+    fn taeler(&self, saat: u64, kenner: bool) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
         let mut z = self.zeile(18);
         for saat in regeln::tal::Talart::angebot(saat) {
@@ -5180,9 +5182,15 @@ impl Werk {
             z.add_child(&r);
         }
         v.add_child(&z);
-        let mut k = self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln);
-        k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-        v.add_child(&k);
+        let mut z = self.zeile(18);
+        z.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln));
+        let mut k = self.zeile(8);
+        let hinweis = if kenner { "An: Du baust vom ersten Tag an alles, was der Rang erlaubt. Wendelin rät nur." } else { "Aus: Eins nach dem anderen, Wendelin führt dich. An: gleich alles bauen, was der Rang erlaubt." };
+        k.add_child(&self.knopf(bild("knopf", "bauen"), 46., kenner, hinweis, Wunsch::Kenner));
+        k.add_child(&self.schalter("Ich kenne das", 220., kenner, hinweis, Wunsch::Kenner));
+        z.add_child(&k);
+        v.add_child(&z);
         v
     }
     /// Who made it, and under which licence.

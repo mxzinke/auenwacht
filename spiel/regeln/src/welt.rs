@@ -435,6 +435,9 @@ pub struct Welt {
     pub buch: Buch,
     /// The first hours come one thing at a time.
     pub gefuehrt: bool,
+    /// Knows the trade: everything the rank allows may be built, asked for or not.
+    #[serde(default)]
+    pub kenner: bool,
     pub geschichte: Geschichte,
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
@@ -826,6 +829,7 @@ impl Welt {
             rang: Rang::Weiler,
             buch: Buch::default(),
             gefuehrt: true,
+            kenner: false,
             geschichte: Geschichte::default(),
             meister: vec![],
             feuer: None,

@@ -910,8 +910,9 @@ fn thema(x: Thema) -> Eintrag {
                     Bild(z("lage", "bau"), String::new(), "Dann wird gebaut"),
                     leute("bis zu 4"),
                 ],
-            )],
-            "Zuerst fallen die Bäume auf dem Platz, dann kommt das Material, dann wird gebaut. Tragen und bauen tun die Leute ohne feste Arbeit. Mit dem Knopf „zuerst“ kommt eine Baustelle vor allen anderen dran.".into(),
+            ),
+            reihe("Vorbauen", vec![Bild(z("knopf", "bauen"), String::new(), "„Ich kenne das“, bei den Tälern"), Pfeil, Bild(z("rang", "weiler"), String::new(), "Alles, was der Rang erlaubt"), wort("alles, was der Rang erlaubt")])],
+            "Zuerst fallen die Bäume auf dem Platz, dann kommt das Material, dann wird gebaut. Tragen und bauen tun die Leute ohne feste Arbeit. Mit dem Knopf „zuerst“ kommt eine Baustelle vor allen anderen dran. In deinem ersten Dorf kommen die Häuser eins nach dem anderen. Wer schon eines bis zum achten Tag gebracht hat oder beim Tal „Ich kenne das“ wählt, darf gleich alles bauen, was der Rang erlaubt.".into(),
             "Ich hab auch mal gebaut. Das Haus ist jetzt ein Hügel.",
         ),
         T::Betrieb => (

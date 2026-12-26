@@ -469,7 +469,7 @@ impl Welt {
         let allein = self.allein();
         let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32) + self.kirche().map_or(0., |b| b.kirchenglanz()) + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
         // Shoes: only a matter once somebody could do something about it.
-        let wege = self.erlaubt(Weg);
+        let wege = self.eingefuehrt(Weg);
         let nass = wege && self.regentag();
         let matsch: Vec<bool> = self.haushalte.iter().map(|h| wege && self.im_matsch(h)).collect();
         let ohne_sold: std::collections::HashMap<u32, u8> = self.leute.iter().filter(|m| m.offen > 0 && self.im_sold(m)).map(|m| (m.haushalt, m.offen)).collect();

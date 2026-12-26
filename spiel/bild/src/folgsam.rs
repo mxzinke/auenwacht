@@ -131,6 +131,19 @@ mod meilen;
 #[cfg(test)]
 mod probe {
     use super::*;
+    /// Who may build ahead hears the same advice in the same order as a beginner, as long as he follows it.
+    #[test]
+    fn auch_kennern_raet_er_eins_nach_dem_andern() {
+        let spiel = |kenner: bool| {
+            let (mut w, mut gesagt) = (Welt::neu(3), vec![]);
+            w.kenner = kenner;
+            folge(&mut w, 5, false, &mut |t| gesagt.push(t));
+            gesagt
+        };
+        let (neu, alt) = (spiel(false), spiel(true));
+        let anders = neu.iter().zip(&alt).find(|(a, b)| a != b);
+        assert!(anders.is_none() && neu.len() == alt.len(), "{anders:?}");
+    }
     /// When the first of everything comes to somebody who only listens to Wendelin. ZAHL, VON, TAGE, BLICK (seconds between two looks), GENAU.
     #[test]
     #[ignore = "a measurement, not a test"]

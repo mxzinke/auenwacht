@@ -22,6 +22,7 @@ mod jagd;
 mod jahr;
 mod kampf;
 mod kasse;
+mod kenner;
 mod kirche;
 mod land;
 mod leben;

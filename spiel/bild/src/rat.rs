@@ -149,7 +149,7 @@ pub fn wofuer(a: Art) -> Zeichen {
 /// The main street, once there is a market to lead to and stone to spare: gravel first, paving when we can afford it.
 fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x && b.fertig());
-    if !welt.erlaubt(Art::Weg) || !da(Art::Marktplatz) || welt.bauten.iter().any(|b| b.art == Art::Weg) {
+    if !welt.eingefuehrt(Art::Weg) || !da(Art::Marktplatz) || welt.bauten.iter().any(|b| b.art == Art::Weg) {
         return None;
     }
     let fest = welt.hauptstrasse_fest();
@@ -261,7 +261,7 @@ fn hat_fels(welt: &Welt) -> bool {
 /// (then the site is the news), and needs a second one where the first has no room beside it.
 fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
-    if !welt.erlaubt(a) || da(a) || a.reihe() {
+    if !welt.eingefuehrt(a) || da(a) || a.reihe() {
         return None;
     }
     let an = a.plan().an;
@@ -277,7 +277,7 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
         return None;
     }
     // Nobody builds a second mill for want of a wall to lean the oven on: the house of the craftsmen has one too, and its master comes next.
-    let haus = an.iter().copied().find(|&x| x != Art::Muehle && welt.erlaubt(x))?;
+    let haus = an.iter().copied().find(|&x| x != Art::Muehle && welt.eingefuehrt(x))?;
     Some(Rat { text: texte::kein_anbau(a, haus), warum: wofuer(a), ..neubau(haus, false) })
 }
 /// Coins come from the dealers: what one of the next guests takes and we can spare or make.
@@ -382,7 +382,7 @@ fn mauer(welt: &Welt) -> Option<Rat> {
     }
     if welt.ring_fehlt() {
         // Roofs come before points.
-        let kann = welt.erlaubt(Art::Mauer) && alle == 0 && welt.bestand(Ware::Stamm) >= 16 && welt.einwohner() >= 24;
+        let kann = welt.eingefuehrt(Art::Mauer) && alle == 0 && welt.bestand(Ware::Stamm) >= 16 && welt.einwohner() >= 24;
         return kann.then(|| Rat { was: ("knopf", "ring".into()), ..neubau(Art::Mauer, false) });
     }
     if steht < alle {
@@ -426,7 +426,7 @@ fn essen_her(welt: &Welt) -> Option<Rat> {
     };
     let kohl = || abhilfe(welt, Ware::Kohl, menge, 0);
     selbst(!leer).or_else(|| kohl().filter(|_| leer)).or_else(|| selbst(true)).or_else(|| {
-        let a = [(Art::Fischer, 5), (Art::Acker, 6)].into_iter().find(|&(a, je)| welt.erlaubt(a) && zahl(a) > 0 && zahl(a) * je < ganz && hat_platz(welt, a) && welt.bauten.iter().all(|b| b.art != a || b.fertig()))?.0;
+        let a = [(Art::Fischer, 5), (Art::Acker, 6)].into_iter().find(|&(a, je)| welt.eingefuehrt(a) && zahl(a) > 0 && zahl(a) * je < ganz && hat_platz(welt, a) && welt.bauten.iter().all(|b| b.art != a || b.fertig()))?.0;
         let wer = if a == Art::Fischer { "Der Fischer angelt schon mit beiden Händen." } else { "Der Acker gibt, was er kann, und die Spatzen nehmen es." };
         Some(Rat { text: format!("{wer} Für {ganz} Familien reicht das nicht. Bau noch einen!"), ..neubau(a, false) })
     }).or_else(kohl)
@@ -476,7 +476,7 @@ fn stau(welt: &Welt) -> Option<Rat> {
         }
     }
     // One on the way is enough of an answer.
-    if schuppen.iter().any(|b| !b.fertig()) || welt.bauten.iter().any(|b| b.art == Lager && !b.fertig()) || !welt.erlaubt(Lager) || !hat_platz(welt, Lager) {
+    if schuppen.iter().any(|b| !b.fertig()) || welt.bauten.iter().any(|b| b.art == Lager && !b.fertig()) || !welt.eingefuehrt(Lager) || !hat_platz(welt, Lager) {
         return None;
     }
     rat(&["{Der} ist voll. Die arbeiten nicht mehr, die stapeln nur noch. Ein Lager gleich daneben, und es geht weiter!", "{Bei} kommt keiner mehr an die Werkbank, da steht die Ware von gestern. Bau ein Lager in die Nähe!"], neubau(Lager, false))
@@ -592,7 +592,7 @@ fn gefahr(welt: &Welt) -> Option<Rat> {
     }
     let g = &welt.geschichte;
     let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm);
-    if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.erlaubt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
+    if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.eingefuehrt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
         let text = heute(welt, &["Die kommen wieder. Die haben sich den Weg gemerkt. Bau einen Wachturm!", "Heut Nacht war die ganze Wache ein Igel. Bau einen Wachturm, der Igel will auch mal schlafen!"]);
         return Some(Rat { text, eilt: false, ..neubau(Art::Wachturm, false) });
     }
@@ -915,7 +915,7 @@ fn naechster(welt: &Welt) -> Rat {
         }
     }
     // A roof before the talk at the gate: most who stand there want just that.
-    if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.erlaubt(Wohnhaus) {
+    if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.eingefuehrt(Wohnhaus) {
         {
             let r = Rat { text: heute(welt, &["In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!", "Ich bin heut Nacht in der Halle über drei Leute gestiegen. Über einen zweimal. Bau ihnen ein Haus!", "Die Familie in der Halle hängt schon Wäsche an die Rüstung. Die brauchen ein Haus."]), ..neubau(Wohnhaus, false) };
             if !satt(&r) {
@@ -1177,18 +1177,18 @@ fn auftrag(welt: &Welt) -> Option<Rat> {
 pub fn fuer_anliegen(welt: &Welt, a: Anliegen, haushalt: u32) -> Option<Rat> {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
     match a {
-        Anliegen::Dach => welt.erlaubt(Art::Wohnhaus).then(|| neubau(Art::Wohnhaus, false)),
+        Anliegen::Dach => welt.eingefuehrt(Art::Wohnhaus).then(|| neubau(Art::Wohnhaus, false)),
         Anliegen::Holz => abhilfe(welt, Ware::Brennholz, 0, 0),
         Anliegen::Essen => [Ware::Fisch, Ware::Brot, Ware::Kohl].into_iter().find_map(|w| abhilfe(welt, w, 12, 1)),
         Anliegen::Speise(w) => abhilfe(welt, w, 4, 2),
-        Anliegen::Bier => (welt.erlaubt(Art::Taverne) && !da(Art::Taverne)).then(|| neubau(Art::Taverne, false)).or_else(|| abhilfe(welt, Ware::Bier, 0, 2)),
+        Anliegen::Bier => (welt.eingefuehrt(Art::Taverne) && !da(Art::Taverne)).then(|| neubau(Art::Taverne, false)).or_else(|| abhilfe(welt, Ware::Bier, 0, 2)),
         Anliegen::Tuch => abhilfe(welt, Ware::Tuch, 2, 0),
         Anliegen::Werkzeug => abhilfe(welt, Ware::Werkzeug, 2, 2),
-        Anliegen::Wache => (welt.erlaubt(Art::Wachturm) && !da(Art::Wachturm)).then(|| neubau(Art::Wachturm, false)),
+        Anliegen::Wache => (welt.eingefuehrt(Art::Wachturm) && !da(Art::Wachturm)).then(|| neubau(Art::Wachturm, false)),
         // The path before that very door lights up.
         Anliegen::Weg => {
             let b = welt.haushalt(haushalt).and_then(|h| h.haus).and_then(|id| welt.bau(id))?;
-            welt.erlaubt(Art::Weg).then(|| Rat { was: ("bau", "kiesweg".into()), tu: Wunsch::BauHier(Art::Weg, b.tuer()), ..neubau(Art::Weg, false) })
+            welt.eingefuehrt(Art::Weg).then(|| Rat { was: ("bau", "kiesweg".into()), tu: Wunsch::BauHier(Art::Weg, b.tuer()), ..neubau(Art::Weg, false) })
         }
         Anliegen::Fest if welt.bestand(Ware::Wein) > 0 => {
             Some(Rat { text: String::new(), warum: warenbild(Ware::Wein), was: ("knopf", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Fest), eilt: false })
