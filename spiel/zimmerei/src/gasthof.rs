@@ -162,7 +162,7 @@ pub fn herzlicht() -> Vec<Netz> {
     w.netze
 }
 fn lose() -> Werk {
-    Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] }
+    Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] }
 }
 /// The dark behind the open door of chamber `k`, its middle at the sill, and the leaf with its hinges at the origin.
 pub fn kammerfluegel(k: usize) -> [Vec<Netz>; 2] {

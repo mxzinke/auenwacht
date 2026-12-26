@@ -102,7 +102,7 @@ impl crate::Art {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
-            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.84, 5.92, [0.16, 1.2])],
+            Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
             Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],
