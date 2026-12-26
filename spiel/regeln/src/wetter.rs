@@ -32,6 +32,10 @@ pub fn schuettet(zeit: f64) -> bool {
     let jahr = (tage / (JAHRESZEIT as f64 * 4.)).fract() as f32;
     front((tage * 24.) as f32) * (1. - winter(jahr)) > 0.35
 }
+/// Rain or snow: nothing that has to stay dry lies in the open.
+pub fn faellt(zeit: f64) -> bool {
+    front((zeit / TAG as f64 * 24.) as f32) > 0.35
+}
 /// Ice on a quiet bay: centimetres, and how much of it the thaw has eaten, 0 to 1.
 #[derive(Clone, Copy, Default, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Eis {

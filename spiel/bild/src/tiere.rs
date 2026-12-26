@@ -8,7 +8,8 @@ use godot::classes::animation_mixer::AnimationCallbackModeProcess;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::leute::{Fuhre, Rolle, Wer};
+use regeln::gespann::Schirr;
+use regeln::leute::{Fuhre, Rolle, Tun, Wer, Wirkung};
 use regeln::{Art, Ort, Welt, abstand};
 use std::collections::HashMap;
 
@@ -366,7 +367,7 @@ pub struct Tiere {
 impl Tier {
     fn bewege(&mut self, dt: f32, zeigt: bool) {
         self.offen += dt;
-        if zeigt && (self.offen > 0. || self.frisch) {
+        if zeigt && (self.offen != 0. || self.frisch) {
             self.spieler.advance(self.offen as f64);
             (self.offen, self.frisch) = (0., false);
         }
@@ -496,7 +497,11 @@ fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
                 her(Sorte::Hund, 1);
             }
             Art::Weide => her(Sorte::Schaf, LAMM + 2),
-            Art::Ochsenstall if welt.haende(b.id) == 0 || !welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre == Fuhre::Ochse) => her(Sorte::Ochse, 1),
+            Art::Ochsenstall if welt.haende(b.id) == 0 || !welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre == Fuhre::Ochse) => {
+                her(Sorte::Huhn, 2);
+                her(Sorte::Ochse, 1)
+            }
+            Art::Ochsenstall => her(Sorte::Huhn, 2),
             _ => {}
         }
     }
@@ -623,7 +628,7 @@ impl Tiere {
             };
             // The ox unhitched at the stable is the same one that then stands there.
             let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
-            let p = if s == Sorte::Ochse { zurueck.map_or(b.welt([0., 4.8]), |h| h.0) } else { p };
+            let p = if s == Sorte::Ochse { zurueck.map_or(Welt::ochsenplatz(b), |h| h.0) } else { p };
             // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
             let schlaeft = matches!(s, Sorte::Huhn | Sorte::Schwein) && welt.nacht();
             let p = if schlaeft { nachtlager(welt, b, s, n) } else { p };
@@ -1099,7 +1104,7 @@ impl Tiere {
             Sorte::Fuchs => {}
             Sorte::Ochse => {
                 if let Some(b) = heim {
-                    let p = b.welt([0., 4.8]);
+                    let p = Welt::ochsenplatz(b);
                     if abstand(p, t.ort) > 0.7 {
                         t.ziel = Some(p);
                     }
@@ -1180,7 +1185,11 @@ impl Tiere {
                     k.cast::<Skeleton3D>().add_child(&h);
                     h.set_bone_name("ochse_neck1");
                     let mut j = MeshInstance3D::new_alloc();
-                    j.set_mesh(&joch);
+                    let mut holz = MeshInstance3D::new_alloc();
+                    holz.set_mesh(&joch);
+                    sicht(&holz, 0., 110.);
+                    j.add_child(&holz);
+                    t.napf = Some(holz);
                     j.set_position(Vector3::new(0., 0.234, 0.019));
                     sicht(&j, 0., 110.);
                     h.add_child(&j);
@@ -1189,6 +1198,9 @@ impl Tiere {
                 self.zug.insert(m.id, t);
             }
             let mut t = self.zug.remove(&m.id).unwrap();
+            if let Some(joch) = t.napf.as_mut().filter(|j| j.is_visible() == m.lose) {
+                joch.set_visible(!m.lose);
+            }
             // Drawn along on a rope: it turns towards the hand that leads it.
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
@@ -1204,13 +1216,21 @@ impl Tiere {
                     t.ort = [t.ort[0] + z[0] * k, t.ort[1] + z[1] * k];
                 }
             }
-            if l > STRICK * 0.9 && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
+            // At the shaft it turns its back to the wagon.
+            let schirrt = m.lose && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gespann(_, Schirr::Zurueck | Schirr::An))));
+            if let (true, Some([o, w])) = (schirrt, m.zug) {
+                let soll = (o[0] - w[0]).atan2(o[1] - w[1]);
+                let dreh = (soll - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                t.blick += dreh.clamp(-1.7 * dt * tempo, 1.7 * dt * tempo);
+            } else if (l > STRICK * 0.9 || m.lose && l > 1.2) && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * (7. * dt * tempo).min(1.);
             }
-            let weg = abstand(vorher, t.ort);
-            let geht = weg > 0.00001;
+            // Backwards too.
+            let vor = (t.ort[0] - vorher[0]) * t.blick.sin() + (t.ort[1] - vorher[1]) * t.blick.cos();
+            let weg = abstand(vorher, t.ort).copysign(vor);
+            let geht = weg.abs() > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
             let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);

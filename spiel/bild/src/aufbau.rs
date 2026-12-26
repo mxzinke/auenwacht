@@ -240,7 +240,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for h in welt.haendler.iter().filter(|h| h.da) {
         let dreh = (h.blick[0] - h.platz[0]).atan2(h.blick[1] - h.platz[1]);
         let o = [h.platz[0] + 0.372 * dreh.sin(), h.platz[1] + 0.372 * dreh.cos()];
-        her(1 << 40 | h.id as u64, sorte(h.gast), h.id as u64, o, dreh, 9., 1.);
+        her(1 << 40 | h.id as u64, sorte(h.gast), h.id as u64, o, dreh, regeln::markt::STANDBAU, 1.);
     }
     for s in welt.staende.iter().filter(|s| s.da) {
         let dreh = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
@@ -253,7 +253,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             _ => Was::Stand(0, Auslage::Fisch),
         };
         let o = [s.platz[0] + 0.372 * dreh.sin(), s.platz[1] + 0.372 * dreh.cos()];
-        her(6 << 40 | s.ware as u64, was, welt.tag() as u64 + s.ware as u64, o, dreh, 9., 1.);
+        her(6 << 40 | s.ware as u64, was, welt.tag() as u64 + s.ware as u64, o, dreh, regeln::markt::STANDBAU, 1.);
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
         let mut am = |nr: u64, z: Zier, p: Ort, dreh: f32, zeit: f32| her(2 << 40 | nr, Was::Zier(z), nr, m.welt(p), m.dreh + dreh, zeit, 1.);

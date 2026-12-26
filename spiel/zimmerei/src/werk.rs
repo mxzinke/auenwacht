@@ -218,6 +218,7 @@ impl Werk {
         self.kasten(f, s, c, (a + b) * 0.5, x, y * (h * 0.5), z * (t * 0.5));
     }
 }
+pub const WISCH: f32 = 1000.;
 pub const BLAU: V = V(0.18, 0.44, 0.77);
 pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
 pub const HOLZ: V = V(0.98, 0.46, 0.185);
@@ -227,6 +228,15 @@ pub const FENSTER: V = V(0.036, 0.112, 0.198);
 impl Werk {
     pub fn brett(&mut self, f: f32, c: V, a: V, b: V, d: f32) {
         self.balken(f, Balken, c, a, b, d, d);
+    }
+    /// Boards that are wiped every morning: snow does not stay on them (haus.gdshader).
+    pub fn gewischt(&mut self, was: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| n.stoff == Brett).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        was(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| n.stoff == Brett) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] += WISCH);
+        }
     }
     pub fn tafel(&mut self, f: f32, s: Stoff, c: V, m: V, x: V, y: V) {
         self.flaeche(f, s, c, &[m - x - y, m + x - y, m + x + y, m - x + y]);

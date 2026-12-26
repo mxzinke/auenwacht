@@ -288,6 +288,8 @@ impl Spiel {
                 self.schrift = zahl(1) as usize;
                 self.teile.iter_mut().for_each(|t| t.tafel.schrift(zahl(1) as usize));
             }
+            // Panels and messages out of the picture.
+            "leise" => self.teile.iter_mut().for_each(|t| t.tafel.wurzel.set_visible(zahl(1) == 0.)),
             "frisch" => {}
             _ => return false,
         }

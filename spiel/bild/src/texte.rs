@@ -738,7 +738,11 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
     }
 }
 pub fn ware(w: Ware) -> String {
-    let t = match w {
+    format!("{}\n{}", w.name(), woher(w))
+}
+/// Where a good comes from and what it is good for.
+pub fn woher(w: Ware) -> &'static str {
+    match w {
         Ware::Stamm => "Vom Holzfäller. Für Häuser und die Säge.",
         Ware::Brennholz => "Vom Holzfäller. Jeder Ofen will es.",
         Ware::Bretter => "Aus der Säge. Ohne Bretter ist ein Haus nur ein Platz mit Pfosten.",
@@ -759,32 +763,15 @@ pub fn ware(w: Ware) -> String {
         Ware::Wein => "Vom Markt. Ein Fass, ein Fest.",
         Ware::Kohle => "Aus dem Stollen. Brennt heiß. Der Salzfuhrmann nimmt sie gern.",
         Ware::Glas => "Vom Händler, in viel Stroh. Für die Kirchenfenster. Bitte nicht mit dem Ellbogen darauf zeigen.",
-    };
-    format!("{}\n{t}", w.name())
+    }
 }
 /// When in the year it comes in, for what does not come all year round.
 pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
     match w {
-        Ware::Korn => &[(2, "Geerntet wird einmal im Jahr, im Herbst. Das muss reichen.")],
-        Ware::Kohl => &[(2, "Kommt im Herbst aus den Gärten, dann aber überall.")],
-        Ware::Wolle => &[(0, "Geschoren wird im Frühling. Die Schafe frieren trotzdem nicht.")],
+        Ware::Korn => &[(2, "Ernte einmal im Jahr. Das muss reichen.")],
+        Ware::Kohl => &[(2, "dann aber überall")],
+        Ware::Wolle => &[(0, "Schur. Die Schafe frieren trotzdem nicht.")],
         _ => &[],
-    }
-}
-/// Which sign stands for what a good is used for.
-pub fn taugt(w: Ware) -> (&'static str, &'static str) {
-    match w {
-        Ware::Stamm | Ware::Bretter | Ware::Stein | Ware::Werkzeug | Ware::Glas => ("knopf", "bauen"),
-        Ware::Brennholz | Ware::Kohle | Ware::Tuch => ("grund", "warm"),
-        Ware::Korn => ("bau", "muehle"),
-        Ware::Mehl => ("bau", "backstube"),
-        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Salzfisch => ("grund", "satt"),
-        Ware::Bier => ("bau", "taverne"),
-        Ware::Wolle => ("ware", "taler"),
-        Ware::Eisen => ("bau", "schmiede"),
-        Ware::Waffen => ("knopf", "wache"),
-        Ware::Salz => ("bau", "salzerei"),
-        Ware::Wein => ("knopf", "fest"),
     }
 }
 /// Picture, words, and whether it is bad news.
