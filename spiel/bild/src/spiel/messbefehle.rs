@@ -322,7 +322,7 @@ impl Spiel {
             self.spur.iter_mut().for_each(|s| s.rast = z(1) as u8);
             return true;
         }
-        // profil NAME [PICTURES]: what they cost on the processor. klein SCALE: fewer points, only to measure faster.
+        // profil NAME [PICTURES]: what they cost on the processor.
         if l[0] == "profil" {
             profil::beginne(&l[1], z(2).max(30.) as usize);
             return true;
@@ -356,10 +356,6 @@ impl Spiel {
             for (a, [n, da, tut, takt]) in arten {
                 godot_print!("KNOTEN {a:<28}{n:>6} da, {da:>5} zu sehen, {tut:>5} je Bild, {takt:>5} je Takt");
             }
-            return true;
-        }
-        if let ("klein", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
-            v.set_scaling_3d_scale(z(1));
             return true;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {

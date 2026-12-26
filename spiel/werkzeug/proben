@@ -28,7 +28,7 @@ if [ "$1" = voll ]; then
   cd ..
   for p in ". -p bild" landschaft zimmerei; do
     set -- $p
-    (cd "$1" && SAG=8 "$hier/dran" bau cargo test -q -j"${KERNE:-4}" --profile "$([ "$1" = . ] && echo proben || echo release)" --lib "${@:2}" -- --test-threads="${KERNE:-4}") > "$T" 2>&1 || gut=1
+    (cd "$1" && SAG=8 "$hier/dran" bau cargo test -q -j"${KERNE:-4}" --profile "$([ "$1" = . ] && echo proben || echo release)" --tests "${@:2}" -- --test-threads="${KERNE:-4}") > "$T" 2>&1 || gut=1
     echo "$p:"; grep -E "FAILED|panicked|^test result|^error" -A3 "$T" | grep -v "^--\|^$\|RUST_BACKTRACE"
   done
 fi

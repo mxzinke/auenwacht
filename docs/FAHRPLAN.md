@@ -55,7 +55,7 @@ Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. **Das Aufbaue
 
 Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kurzer Start. Beides wird später erledigt und bleibt Bedingung für die erste spielbare Version:
 
-- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms. Stand 26.12.: auf dem Mac 23 Bilder, der Grafikchip braucht 43 ms; seitdem ist einiges billiger geworden, dort aber nicht neu gemessen ([Messung](messungen/2026-12-26-tempo.md))
+- [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms. Stand 26.12., Build.3 auf dem M2: 40 Bilder, 99 von 100 unter 28 ms, der Grafikchip braucht 25 ms (Build.1: 23 Bilder und 43 ms, dort mit einem Viertel mehr Bildpunkten). Schwächste Stelle ist der Winteranfang mit 23 Bildern und 42 ms ([Messung](messungen/2026-12-26-m2-air-build3.txt))
 - [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 %
 - [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden. Stand 26.12. auf der P530: einen großen Stand aus dem laufenden Spiel laden 9 bis 12 s
 
@@ -81,7 +81,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 - [x] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall (Abnahme B, 25.12.: Wache wählen und Räuber rechts anklicken, Person wählen und Betrieb rechts anklicken setzt um, Rechtsklick schließt Tafeln)
 - [x] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht (dritte Abnahme; mit einem Haus in der Hand schiebt der Rand oder die gedrückte mittlere Taste)
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
-- [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen. Stand 26.12. auf der P530: Mitte 84 ms, 99 von 100 unter 182 ms, davon arbeitet der Prozessor 10 ms, der Rest wartet auf den Grafikchip
+- [ ] Jeder Klick wirkt im nächsten Bild: unter 20 ms vom Eintreffen des Klicks bis zum fertigen Bild, in 99 von 100 Fällen. Stand 26.12. auf der P530: Mitte 84 ms, 99 von 100 unter 182 ms, davon arbeitet der Prozessor 10 ms, der Rest wartet auf den Grafikchip. Auf dem M2 mit Build.3: 99 von 100 unter 45 ms, Mitte 21 ms bis das Bild an den Chip geht
 - [x] Klick auf freien Boden, Wald, Fels oder Weg bietet nur an, was dort passt (25.12.: acht Stellen angeklickt, Unpassendes erscheint nicht mehr)
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [x] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar (dritte Abnahme, alle Jahreszeiten nebeneinander)
@@ -187,7 +187,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene). Belegt: Flusstal und Moor sind dazugekommen, die Talwahl zeigt Stärken und Schwächen als Balken. Leute nach 40 Tagen: Flusstal 147, Auental 145, Steingrund 136, Moor 120, Weiherfeld 113. Holz bleibt im Weiherfeld knapp, im dritten Jahr friert aber nur noch 1 von 24 statt 8 von 24. Eine Hochebene gibt es nicht
 - [x] Zweite Meinung zu den Texten: Astra 6.3 liest alle Texte und Sprüche und schlägt Schöneres und Leichteres vor. Übernommen wird, was komischer oder verständlicher ist, jeder Vorschlag ist entschieden
 - [ ] Dritte Meinung zum Spielfluss: Astra 6.3 spielt als fremder Alpha-Spieler ohne Vorwissen und schreibt auf, wo es hakt, langweilt oder freut. Jeder Fund ist behoben oder begründet abgelehnt. Stand 26.12.: gespielt bis zum ersten Winter, kein Blocker, Kaufurteil noch „nein“. Eingebaut sind der Weg zur Steinburg in der Burgtafel, Namen und nur noch eine Frist bei Bitten, die Verkaufsmenge vor dem Klick und ein Hinweis, neben welches Haus ein Anbau gehört. Offen: der Sommer hat zu wenig Geldziele, Veits Antwort nach dem Handel, Rückweg nach einer Unterbrechung, dieselbe Bitte zweimal hintereinander, Meldungen über Bauplätzen, Verteidigung und Winter ungespielt
-- [ ] Alles passt zur Jahreszeit: Maibaum nur im Mai, Johannisfeuer, Erntedank mit Erntekrone, Weihnachtsmarkt ab Ende November. Eine Probe geht durch das ganze Jahr und prüft Feste, Schmuck, Tiere, Waren und Sprüche
+- [ ] Alles passt zur Jahreszeit: Maibaum nur im Mai, Johannisfeuer, Erntedank mit Erntekrone, Weihnachtsmarkt ab Ende November. Eine Probe geht durch das ganze Jahr und prüft Feste, Schmuck, Tiere, Waren und Sprüche (26.12.: `ein_dorf_lebt_nach_dem_kalender` lebt in vier Tälern je zwei Jahre und prüft Feste, Schmuck, Feldarbeit, Tiere und Eis, ohne Befund. Offen: Waren und Sprüche)
 - [ ] Prüfung des Codes durch Astra 6.3: Aufbau, Schreibregeln und Geschwindigkeit, damit sich das Spiel später gut weiterbauen lässt. Erst nach dem Aufräumen, jeder schwere Fund ist behoben
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
