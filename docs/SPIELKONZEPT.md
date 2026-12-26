@@ -228,7 +228,7 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 
 **Ein Marktflecken braucht einen Herrn.** Ein Dorf kommt allein zurecht. Ab Marktflecken murren die Leute nach vier Tagen ohne jeden Befehl, und ab dem achten packt je Jahreszeit eine satte Familie die Koffer, bis noch 40 Leute da sind. Ein einziges Wort genügt, auch ein Nein am Tor, dann packen sie wieder aus.
 
-**Vorhaben geben dem Geld ein Ziel.** Ab dem Rang Dorf bietet die Burg höchstens zwei zugleich an, mit Preis und Wirkung als Zeichen. Die Taler bekommt der Meister, die Steine trägt das Dorf selbst hin. Wer abbricht, bevor etwas steht, bekommt die Taler zurück.
+**Vorhaben geben dem Geld ein Ziel.** Ab dem Rang Dorf bietet die Burg höchstens zwei zugleich an, mit Preis und Wirkung als Zeichen. Die Taler bekommt der Meister, die Steine trägt das Dorf selbst hin. Wer abbricht, bevor etwas steht, bekommt die Taler zurück. Die Preise steigen mit der Größe: Das Brunnenhaus kann ein Dorf im ersten Jahr bezahlen, für das Marktkreuz muss ein Marktflecken sparen. Wendelin sagt einmal, wenn die Taler reichen, und lässt dabei den Lohn liegen: am Vorabend des Zahltags den ganzen, vor dem Markt den halben.
 
 | Vorhaben | Taler | Wirkung |
 |---|---|---|
