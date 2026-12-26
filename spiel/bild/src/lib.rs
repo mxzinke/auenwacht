@@ -64,6 +64,7 @@ mod gewitter;
 mod fruehbild;
 mod zeichen;
 mod zeichenfaden;
+mod klickprobe;
 mod zettel;
 mod zug;
 
@@ -293,6 +294,9 @@ struct Spiel {
     schaustadt: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
     klick_um: Option<(std::time::Instant, f64)>,
+    /// The last touch of two fingers, and whether the swipe belongs to the valley.
+    wischt: Option<(std::time::Instant, bool)>,
+    probe: Option<klickprobe::Klickprobe>,
     /// The wood thins out while something is planned: 0 to 1.
     planung: f32,
     /// How much of it the panels took.
@@ -687,6 +691,8 @@ impl INode3D for Spiel {
             vor_dem_buch: None,
             schaustadt: false,
             klick_um: None,
+            wischt: None,
+            probe: None,
             tafel_ms: 0.,
             planung: 0.,
             gleich: None,
@@ -1253,6 +1259,7 @@ impl INode3D for Spiel {
     }
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
+        self.probe.iter_mut().for_each(|p| p.kommt(&e));
         let drueckt = |e: &Gd<InputEvent>| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed()) || e.clone().try_cast::<godot::classes::InputEventKey>().is_ok_and(|k| k.is_pressed() && !k.is_echo());
         if self.auftritt.as_ref().is_some_and(|a| a.verabschiedet()) {
             // Whoever is in a hurry may go at once.
@@ -1297,6 +1304,9 @@ impl INode3D for Spiel {
         }
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
             self.maus = m.get_position();
+        }
+        if e.clone().try_cast::<InputEventGesture>().is_ok() {
+            return self.geste(e);
         }
         if let Some(t) = self.teile.as_mut().filter(|_| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed())) {
             t.tafel.hinweis_weg();
@@ -1343,6 +1353,7 @@ impl Spiel {
             musik: t.map_or_else(|| ton::lautstaerken()[1], |t| t.ton.musik_laut),
             blut: t.map_or_else(|| will("blut"), |t| t.wirkung.blut),
             beben: t.map_or_else(|| will("beben"), |t| t.kamera.bebt),
+            wischt_nah: t.map_or_else(wischt_nah, |t| t.kamera.wischt_nah),
             schein: self.schein,
             vogt: self.vogt,
             zeichenfaden: self.zeichenfaden,
@@ -1368,6 +1379,7 @@ impl Spiel {
         t.ton.regeln();
         t.wirkung.blut = will("blut");
         t.kamera.bebt = will("beben");
+        t.kamera.wischt_nah = wischt_nah();
         t.natur.gluehen(self.schein);
     }
     /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
@@ -1755,7 +1767,7 @@ impl Spiel {
         // What needs a village waits for it.
         if self.teile.is_none() {
             use Wunsch::*;
-            let (jetzt, dann) = alle.into_iter().partition(|w| matches!(w, Laden(_) | Neu(_) | Weiter | Messen | Blatt(_) | Buch(_) | BuchZurueck | Wuerfeln | Ende | Fenster(_) | Fortgeschritten | Jahresblatt | Vogt | Zeichenfaden | Kenner | Ton(_) | Musik(_) | Stimmen(_) | Schein | Blut | Beben | Schrift(_)));
+            let (jetzt, dann) = alle.into_iter().partition(|w| matches!(w, Laden(_) | Neu(_) | Weiter | Messen | Blatt(_) | Buch(_) | BuchZurueck | Wuerfeln | Ende | Fenster(_) | Fortgeschritten | Jahresblatt | Vogt | Zeichenfaden | Kenner | Ton(_) | Musik(_) | Stimmen(_) | Schein | Blut | Beben | Wischen | Schrift(_)));
             alle = jetzt;
             self.post.borrow_mut().extend::<Vec<_>>(dann);
         }
@@ -2126,6 +2138,10 @@ impl Spiel {
                 }
                 Wunsch::Beben => {
                     merke("bild", "beben", !will("beben") as u8 as f32);
+                    self.einrichten();
+                }
+                Wunsch::Wischen => {
+                    merke("bild", "wischt_nah", !wischt_nah() as u8 as f32);
                     self.einrichten();
                 }
                 Wunsch::Schrift(i) => {
@@ -2607,16 +2623,32 @@ impl Spiel {
         let taler = (a.taler() > 0).then_some((u8::MAX, a.taler() as u16, false));
         preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.gezaehlt(w)[0] < (k * n) as u32)).chain(taler).collect()
     }
+    /// Two fingers on a trackpad. A swipe belongs to where it began, and so does what still rolls on when the fingers are off:
+    /// a list that closes does not push the valley along, and the valley does not turn pages.
+    fn geste(&mut self, e: Gd<InputEvent>) {
+        let hier = self.blatt.is_none() && self.bilder.is_none() && !self.ueber_tafel();
+        let welt = self.wischt.filter(|w| w.0.elapsed().as_millis() < 200).map_or(hier, |w| w.1);
+        self.wischt = Some((std::time::Instant::now(), welt));
+        if welt && self.blatt.is_none() && let Some(t) = &mut self.teile {
+            t.kamera.ereignis(&e, self.unter, false);
+        }
+        if (welt || hier) && let Some(mut v) = self.base().get_viewport() {
+            v.set_input_as_handled();
+        }
+    }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // Whoever rolls a list means the list: Godot hands on every turn of the wheel the list had no use for.
         let rad = e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| matches!(b.get_button_index(), MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN | MouseButton::WHEEL_LEFT | MouseButton::WHEEL_RIGHT));
-        let geste = e.clone().try_cast::<InputEventGesture>().is_ok();
-        if (rad || geste) && (self.blatt.is_some() || self.ueber_tafel()) {
+        if e.clone().try_cast::<InputEventGesture>().is_ok() || rad && (self.blatt.is_some() || self.ueber_tafel()) {
             return;
         }
         // A click belongs to where it went down; letting go over the world does not count.
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
             self.vermessen(true);
+            // A tap on a trackpad arrives together with the way there: the spot is the one under the mouse now, not the one of the last picture.
+            if let Some(t) = &self.teile {
+                self.unter = t.kamera.boden(&self.welt, self.maus);
+            }
             // Beside an open sheet the click closes it and counts, only the title stays in front.
             let vorn = self.blatt.is_some_and(|b| matches!(b, Blatt::Titel | Blatt::Ende) || b.vorn());
             if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
@@ -3805,6 +3837,17 @@ impl Spiel {
         if let Some(s) = &mut self.spur {
             s.mass = mass;
         }
+        let sicht = self.base().get_viewport().filter(|_| self.probe.is_some());
+        if let (Some(p), Some(sicht)) = (&mut self.probe, sicht) {
+            let leer = self.spur.as_ref().is_none_or(|s| s.ereignisse.is_empty());
+            if p.bild(&sicht, leer) {
+                return;
+            }
+            if p.fertig() {
+                godot_print!("{}", p.zeile());
+                self.probe = None;
+            }
+        }
         // A film counts in pictures of a thirtieth, also when a trial run shows only every third.
         let takt = if Os::singleton().has_feature("movie") { (dt * 30.).round().clamp(1., 6.) as i32 } else { 1 };
         let Some(l) = self.spur.as_mut().and_then(|s| (0..takt).find_map(|_| s.naechste())) else { return };
@@ -4150,6 +4193,18 @@ impl Spiel {
             for p in l[1..].chunks(2) {
                 t.natur.stelle(&p[0], p[1].parse().unwrap_or(0.));
             }
+            return;
+        }
+        // mess NAME: in which picture the next order shows, see klickprobe.rs.
+        if l[0] == "mess" {
+            self.probe = Some(klickprobe::Klickprobe::neu(rest));
+            return;
+        }
+        // masse [WORDS BUTTONS]: what is smaller than that, in points of the window.
+        if let ("masse", Some(t)) = (l[0].as_str(), &self.teile) {
+            let k = self.spur.as_ref().map_or(1., |s| s.mass);
+            let bis = |i: usize, sonst: f32| if z(i) > 0. { z(i) } else { sonst };
+            godot_print!("SPUR Maße {:?}: {}", self.blatt, klickprobe::masse(&t.tafel.wurzel, k, bis(1, 16.), bis(2, 28.)));
             return;
         }
         // zaehle LABEL: the graphics time of the next thirty pictures. msaa N, teil NODE 0|1 to try what costs what.
@@ -4789,6 +4844,10 @@ const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
 /// A switch about the picture. All of them are on until somebody turns them off.
 pub(crate) fn will(was: &str) -> bool {
     einstellung("bild", was).unwrap_or(1.) > 0.5
+}
+/// Two fingers zoom like a wheel instead of moving the map.
+pub(crate) fn wischt_nah() -> bool {
+    einstellung("bild", "wischt_nah").unwrap_or(0.) > 0.5
 }
 fn einstellung(teil: &str, name: &str) -> Option<f32> {
     let mut c = ConfigFile::new_gd();

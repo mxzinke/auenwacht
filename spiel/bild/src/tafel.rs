@@ -129,6 +129,7 @@ pub enum Wunsch {
     Fortgeschritten,
     Blut,
     Beben,
+    Wischen,
     Schein,
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
@@ -1041,6 +1042,7 @@ pub struct Stand2 {
     pub musik: f32,
     pub blut: bool,
     pub beben: bool,
+    pub wischt_nah: bool,
     pub schein: bool,
     pub vogt: bool,
     pub zeichenfaden: bool,
@@ -2447,13 +2449,13 @@ impl Tafel {
             let mut z = w.zeile(5);
             let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
-            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 34., liest, "Was war los?", Wunsch::Nachlese));
-            sp.add_child(&w.knopf(bild("bau", "burg"), 34., false, "Zur Burg", Wunsch::Burg));
-            sp.add_child(&w.knopf(bild("knopf", "karte"), 34., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-            sp.add_child(&w.knopf(bild("knopf", "boden"), 34., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
-            sp.add_child(&w.knopf(bild("knopf", "markt"), 34., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
-            sp.add_child(&w.knopf(bild("knopf", "leute"), 34., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
-            sp.add_child(&w.knopf(bild("knopf", "buch"), 34., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
+            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
+            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
+            sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+            sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            sp.add_child(&w.knopf(bild("knopf", "buch"), 38., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
             z.add_child(&sp);
             let mut r = w.rahmen("leiste", 10.);
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
@@ -2688,7 +2690,7 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.beben, s.schein, s.vogt, s.zeichenfaden, (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.), s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => ((s.blut, s.wischt_nah), s.beben, s.schein, s.vogt, s.zeichenfaden, (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.), s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, s.kenner, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
@@ -4580,7 +4582,7 @@ impl Werk {
             None => {}
         }
         z.add_child(&self.luft());
-        z.add_child(&self.buchknopf(28., crate::hausbuchtexte::Seite::Ware(w)));
+        z.add_child(&self.buchknopf(34., crate::hausbuchtexte::Seite::Ware(w)));
         s.add_child(&z);
         r.add_child(&s);
         r.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -5214,7 +5216,14 @@ impl Werk {
                 z.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
             }
             v.add_child(&z);
-            v.add_child(&self.schalter("Kamera bebt mit", breit, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
+            // Only there do two fingers arrive as two fingers, elsewhere they are a wheel already.
+            let wischt = Os::singleton().has_feature("macos") || DisplayServer::singleton().get_name() == "Wayland" || Os::singleton().has_environment("WISCHT");
+            let mut z = self.zeile(8);
+            z.add_child(&self.schalter("Kamera bebt mit", if wischt { halb } else { breit }, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
+            if wischt {
+                z.add_child(&self.schalter("Wischen zoomt", halb, s.wischt_nah, "Aus: Wischen schiebt das Tal. An: Es holt heran, wie ein Mausrad. Gut für die Magic Mouse", Wunsch::Wischen));
+            }
+            v.add_child(&z);
         }
         v
     }
@@ -5521,7 +5530,7 @@ impl Werk {
             v.add_child(&self.titel(t, 26, false));
             // One label per paragraph block keeps long texts quick.
             for stueck in text.split("\n\n") {
-                v.add_child(&self.satz(stueck.trim(), 15, (BLATTBREITE - ROLLBALKEN - 20.) / SCHRIFT.get()));
+                v.add_child(&self.satz(stueck.trim(), 16, (BLATTBREITE - ROLLBALKEN - 20.) / SCHRIFT.get()));
             }
         }
         rolle.add_child(&v);

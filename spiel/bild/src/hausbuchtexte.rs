@@ -1393,6 +1393,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Links", vec![Bild(z("zeiger", "hand_64"), String::new(), "Linke Taste"), wort("wählen, öffnen, bestätigen")]),
                 reihe("Rechts", vec![Bild(z("knopf", "rechts"), String::new(), "Rechte Taste"), wort("abbrechen, schließen")]),
+                reihe("Zwei Finger", vec![wort("tippen gilt wie die rechte Taste")]),
                 reihe("Mit jemandem", vec![Bild(z("knopf", "leute"), String::new(), "Jemand ist gewählt"), Pfeil, Bild(z("knopf", "rechts"), String::new(), "Rechtsklick auf ein Haus"), wort("arbeitet jetzt dort")]),
                 reihe("Darüberfahren", vec![Bild(z("zeiger", "hand_64"), String::new(), "Kurz stillhalten"), wort("sagt, was es ist")]),
             ],
@@ -1405,7 +1406,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Verschieben", vec![Bild(z("zeiger", "greifen_64"), String::new(), "Links ziehen"), wort("links ziehen, oder an den Bildrand")]),
                 reihe("Drehen", vec![Bild(z("knopf", "rechts"), String::new(), "Rechts ziehen"), wort("rechts ziehen")]),
                 reihe("Näher", vec![Bild(z("knopf", "suche"), String::new(), "Mausrad"), wort("Mausrad")]),
-                reihe("Tastfeld", vec![wort("Mit zwei Fingern ziehen oder spreizen")]),
+                reihe("Zwei Finger", vec![wort("ziehen verschiebt, spreizen holt heran, drücken und ziehen dreht")]),
                 reihe("Zurück", vec![Bild(z("bau", "burg"), String::new(), "Zur Burg, neben der Karte"), wort("Knopf „Zur Burg“ neben der Karte")]),
             ],
             "Du holst die Stelle unter dem Mauszeiger näher heran. Klick auf die kleine Karte, um dorthin zu springen.".into(),
