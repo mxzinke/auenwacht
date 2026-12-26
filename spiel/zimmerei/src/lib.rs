@@ -30,6 +30,7 @@ mod turm;
 mod vorhaben;
 pub mod vorrat;
 mod wappen;
+mod weberei;
 mod wehr;
 mod werk;
 mod wetterhahn;
@@ -45,6 +46,7 @@ pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste,
 pub use kirche::MASS as KIRCHENMASS;
 pub use markt::stand;
 pub use platz::VORPLATZ;
+pub use weberei::{webrolle, webstueck};
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
 pub use spuren::{Spur, spur};
 use werk::*;
@@ -192,6 +194,8 @@ pub struct Bau {
     pub ohne: u32,
     /// The painted board, near and far: which corners of which mesh. It keeps its shape whatever is sawn short.
     schild: [Vec<(usize, std::ops::Range<usize>)>; 2],
+    /// What stands before the wall on its own feet, near and far.
+    steht: [Vec<(usize, std::ops::Range<usize>)>; 2],
 }
 
 /// Stages above four use the city castle.
@@ -294,6 +298,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             plaetze: vec![],
             ohne: 0,
             schild: Default::default(),
+            steht: Default::default(),
             lichter: vec![],
             rauch: vec![],
             stufen: vec![
@@ -308,18 +313,19 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
+        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
         bauen(&mut w, &mut bau);
         w.oeffnen();
         bau.blatt = w.blaetter.first().copied();
         bau.nah = w.netze;
+        bau.steht[0] = w.steht;
         bau
     };
     let mut bau = fertige(true);
     let fern = fertige(false);
     bau.fern = fern.nah;
-    let [schild, _] = fern.schild;
-    bau.schild[1] = schild;
+    let ([schild, _], [steht, _]) = (fern.schild, fern.steht);
+    (bau.schild[1], bau.steht[1]) = (schild, steht);
     bau.hoehe = bau.nah.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
     for rad in &bau.dreht {
         for p in rad.netz.iter().flat_map(|n| &n.ort) {
@@ -403,7 +409,11 @@ impl Bau {
             let Some(grenze) = grenze else { continue };
             let (a, s) = (k / 2 * 2, if k % 2 == 0 { -1. } else { 1. });
             let halb = self.mass[k / 2] / 2.;
-            let weit = self.nah.iter().chain(&self.fern).flat_map(|n| &n.ort).filter(|p| p[1] > KOPF).map(|p| p[a] * s).fold(halb, f32::max);
+            let frei = |netze: &[Netz], steht: &[(usize, std::ops::Range<usize>)]| {
+                let da = |i: usize, k: usize| steht.iter().any(|(j, r)| *j == i && r.contains(&k));
+                netze.iter().enumerate().flat_map(|(i, n)| n.ort.iter().enumerate().filter(move |(k, p)| p[1] > KOPF && p[a] * s > halb && !da(i, *k)).map(|(_, p)| p[a] * s)).fold(halb, f32::max)
+            };
+            let weit = frei(&self.nah, &self.steht[0]).max(frei(&self.fern, &self.steht[1]));
             if weit <= halb + grenze {
                 continue;
             }
@@ -416,14 +426,14 @@ impl Bau {
                 }
                 da
             };
-            for (netze, schild) in [(&mut self.nah, &self.schild[0]), (&mut self.fern, &self.schild[1])] {
+            for (netze, schild, steht) in [(&mut self.nah, &self.schild[0], &self.steht[0]), (&mut self.fern, &self.schild[1], &self.steht[1])] {
                 let aussen = schild.iter().flat_map(|(i, r)| &netze[*i].ort[r.clone()]).map(|p| p[a] * s).fold(von, f32::max);
                 let ruck = s * (von - aussen) * (1. - eng);
                 for (i, r) in schild {
                     netze[*i].ort[r.clone()].iter_mut().for_each(|p| p[a] += ruck);
                 }
                 for (i, n) in netze.iter_mut().enumerate() {
-                    let fest = |k: usize| schild.iter().any(|(j, r)| *j == i && r.contains(&k));
+                    let fest = |k: usize| schild.iter().chain(steht).any(|(j, r)| *j == i && r.contains(&k));
                     for (k, (p, v)) in n.ort.iter_mut().zip(&mut n.normale).enumerate() {
                     if !fest(k) && rein(p) {
                         v[a] /= eng.max(0.25);
@@ -531,12 +541,16 @@ mod tests {
             for saat in 0..8 {
                 let mut m = baue(art, saat * 7919 + 3);
                 m.schmiege([Some(0.1), None, Some(0.3), Some(0.)]);
-                for n in m.nah.iter().chain(&m.fern) {
-                    for p in n.ort.iter().filter(|p| p[1] > 1.6) {
+                let vorn = |i: usize, k: usize| m.steht[i / 100].iter().any(|(j, r)| *j == i % 100 && r.contains(&k));
+                for (i, n) in m.nah.iter().enumerate().chain(m.fern.iter().enumerate().map(|(i, n)| (i + 100, n))) {
+                    for (_, p) in n.ort.iter().enumerate().filter(|(k, p)| p[1] > 1.6 && !vorn(i, *k)) {
                         assert!(p[0] > -m.mass[0] / 2. - 0.101 && p[2] > -m.mass[1] / 2. - 0.301 && p[2] < m.mass[1] / 2. + 0.001, "{art:?} {p:?}");
                     }
                     assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
                 }
+                // Loom and awning stand where they stood.
+                let da = |b: &Bau| b.steht[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
+                assert!(da(&baue(art, saat * 7919 + 3)) == da(&m) && (art != Handwerkerhaus || !da(&m).is_empty()));
                 // The board of the guild stays flat: one layer of paint lies on the other everywhere.
                 let weit = |b: &Bau| b.schild[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
                 let (vorher, jetzt) = (weit(&baue(art, saat * 7919 + 3)), weit(&m));

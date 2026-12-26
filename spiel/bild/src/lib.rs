@@ -2,16 +2,24 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod auftritt;
+mod fenster;
 mod aufbau;
 mod blickfeld;
 mod brand;
+mod buch;
 mod beobachten;
 mod eisloch;
 mod festplatz;
 mod folgsam;
+#[cfg(test)]
+mod langzeit;
+#[cfg(test)]
+mod leerlauf;
 mod formen;
 mod geraetschaft;
 mod gewerk;
+mod gewicht;
 mod geschichten;
 #[cfg(werkzeug)]
 mod gliedmass;
@@ -123,6 +131,9 @@ struct Spiel {
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
     vorhang: Option<vorhang::Vorhang>,
+    auftritt: Option<auftritt::Auftritt>,
+    /// Back at the title evening falls over the village one comes from.
+    abend: bool,
     sanft: bool,
     /// What another thread is reading for the next village, and what it has read.
     vorgelesen: Option<std::thread::JoinHandle<umzug::Vorgelesen>>,
@@ -130,6 +141,8 @@ struct Spiel {
     merkzettel: String,
     /// The window is closing. Godot still asks for one more picture, and in that nobody shall begin a new village and put the old one aside.
     feierabend: bool,
+    /// Since when every sound has been told to stop.
+    verstummt: Option<std::time::Instant>,
     /// The first time on this machine: most of the wait is for the driver of the chip, see `Umzug`.
     kalt: bool,
     /// Seconds since everything stands and only that is missing.
@@ -561,10 +574,13 @@ impl INode3D for Spiel {
             teile: None,
             umzug: None,
             vorhang: None,
+            auftritt: None,
+            abend: false,
             sanft: false,
             vorgelesen: None,
             merkzettel: String::new(),
             feierabend: false,
+            verstummt: None,
             kalt: false,
             farbzeit: 0.,
             gelesen: Default::default(),
@@ -790,6 +806,19 @@ impl INode3D for Spiel {
                 self.feinheit();
             }
         }
+        let g = self.base().get_viewport().map_or(Vector2::new(1440., 900.), |v| v.get_visible_rect().size);
+        let titel = self.blatt == Some(Blatt::Titel) && self.vorhang.as_ref().is_none_or(|v| v.titel);
+        if let Some(a) = &mut self.auftritt {
+            if a.verabschiedet() {
+                if a.geht(g, dt) {
+                    self.mach_feierabend();
+                    self.base().get_tree().quit();
+                }
+                return;
+            }
+            a.redselig = self.vogt;
+            a.weiter(g, titel, dt);
+        }
         if self.unterwegs(dt) {
             return;
         }
@@ -829,6 +858,14 @@ impl INode3D for Spiel {
         heil::stolpere("Bild");
         if let Some(b) = &mut self.beobachter {
             b.messen(&self.welt, &t.leute, dt * tempo);
+        }
+        if self.abend {
+            // The sun goes down in two breaths, then one window after the other. The village itself lies on the shelf already.
+            let h = self.welt.stunde();
+            self.abend = titel && (5. ..23.).contains(&h);
+            let je = if h < 20.4 { 7.5 * ((20.9 - h) / 1.8).clamp(0.3, 1.) } else { 0.42 };
+            self.welt.zeit += (dt * je) as f64 * regeln::TAG as f64 / 24.;
+            self.leute_zeit = self.welt.zeit;
         }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
@@ -999,7 +1036,7 @@ impl INode3D for Spiel {
             t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         });
         heil::teil("Gewitter", || {
-            if t.gewitter.zeige(&self.welt, &mut t.kamera, tempo, dt) {
+            if t.gewitter.zeige(t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
                 let b = t.kamera.ist;
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }
@@ -1151,10 +1188,11 @@ impl INode3D for Spiel {
                 let gut = self.speichern(0);
                 godot_print!("Fenster zu, gesichert: {gut}");
             }
-            self.feierabend = true;
+            self.mach_feierabend();
         }
     }
     fn exit_tree(&mut self) {
+        self.mach_feierabend();
         zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
         platzsuche::ruhe();
@@ -1167,12 +1205,47 @@ impl INode3D for Spiel {
         tiere::vergiss();
         tafel::vergiss();
         formen::FERTIG.take();
+        // The mixer lets go of a sound only in its next round, and Godot does not wait for it.
+        let rest = std::time::Duration::from_millis(60).saturating_sub(self.verstummt.map_or(Default::default(), |v| v.elapsed()));
+        std::thread::sleep(rest);
     }
     fn unhandled_input(&mut self, e: Gd<InputEvent>) {
         self.eingabe(e);
     }
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
+        let drueckt = |e: &Gd<InputEvent>| e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed()) || e.clone().try_cast::<godot::classes::InputEventKey>().is_ok_and(|k| k.is_pressed() && !k.is_echo());
+        if self.auftritt.as_ref().is_some_and(|a| a.verabschiedet()) {
+            // Whoever is in a hurry may go at once.
+            if drueckt(&e) {
+                self.base().get_tree().quit();
+            }
+            return;
+        }
+        // Wendelin falls silent, and the click still does what it was meant for.
+        if let Some(a) = self.auftritt.as_mut().filter(|a| !a.laeuft() && drueckt(&e)) {
+            a.still();
+        }
+        // The second half of a double click belongs to what was there before, not to the sheet that has just come.
+        if self.uhr - self.blatt_seit < 0.6 && e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed() && b.is_double_click()) {
+            if let Some(mut v) = self.base().get_viewport() {
+                v.set_input_as_handled();
+            }
+            return;
+        }
+        // Any button of the mouse, any key: enough of the opening.
+        if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) {
+            if drueckt(&e) {
+                if let Some(a) = &mut self.auftritt {
+                    a.ueberspringe();
+                }
+                self.blatt_seit = self.uhr;
+                if let Some(mut v) = self.base().get_viewport() {
+                    v.set_input_as_handled();
+                }
+            }
+            return;
+        }
         // Behind the curtain there is nothing to click on.
         if self.hinter_vorhang() && self.vorhang.as_ref().is_some_and(|v| !v.titel) {
             if let Some(mut v) = self.base().get_viewport().filter(|_| e.clone().try_cast::<InputEventMouseMotion>().is_err()) {
@@ -1273,12 +1346,12 @@ impl Spiel {
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
-        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], g == 2, false);
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
         // From here Godot takes what it prepares ahead of time.
         ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
-            luft.set_ssao_enabled(g == 2);
+            landschaft::fugen::schalte(&mut luft, g == 2);
         }
     }
     /// With a word: each piece whose shader is called so.
@@ -1445,7 +1518,7 @@ impl Spiel {
         drop(p);
         if gelesen.is_none() {
             self.doch_nicht();
-            self.rufe("Dieser Stand ist zerrissen. Der Hund hat ihn. Nimm einen anderen.");
+            self.rufe("Den Spielstand kann ich nicht lesen. Nimm einen anderen.");
         }
         if let Some(w) = gelesen {
             let zettel = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
@@ -1561,9 +1634,32 @@ impl Spiel {
             t.tafel.sofort();
         }
     }
+    /// The last picture has been drawn: nothing moves any more, and nothing sounds.
+    fn mach_feierabend(&mut self) {
+        self.feierabend = true;
+        if self.verstummt.is_some() {
+            return;
+        }
+        self.verstummt = Some(std::time::Instant::now());
+        for art in ["AudioStreamPlayer", "AudioStreamPlayer3D"] {
+            for mut k in self.base().find_children_ex("*").type_(art).owned(false).done().iter_shared() {
+                k.call("stop", &[]);
+            }
+        }
+    }
+    /// Wendelin has the last word, if somebody is there to hear it.
+    fn gute_nacht(&mut self, gesichert: bool) -> bool {
+        let sanft = self.sanft && (self.spur.is_none() || Os::singleton().has_feature("movie"));
+        let vogt = self.vogt;
+        let Some(a) = self.auftritt.as_mut().filter(|_| sanft && vogt) else { return false };
+        a.abschied(gesichert);
+        true
+    }
     fn klick(&mut self, was: &str) {
         if let Some(t) = &mut self.teile {
             t.ton.klick(was, 0.5);
+        } else if let Some(a) = &mut self.auftritt {
+            a.klick(was, 0.5);
         }
     }
     fn wuensche(&mut self) {
@@ -1600,7 +1696,7 @@ impl Spiel {
             if self.sanft && !matches!(w, Wunsch::Grafik(_)) {
                 // Nobody waits for the town behind the title any more.
                 self.umzug = None;
-                self.vorhang_zu();
+                self.vorhang_zu(matches!(w, Wunsch::Laden(_) | Wunsch::Weiter));
                 self.lies_vor(&w);
             } else if let Some(t) = &mut self.teile {
                 t.tafel.moment(match w {
@@ -1795,6 +1891,11 @@ impl Spiel {
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) && spielt {
                         self.speichern(0);
+                        self.abend = self.sanft;
+                        // The evening comes down on the village as it is, and brings no weather of its own.
+                        if let Some(t) = self.teile.as_mut().filter(|_| self.abend) {
+                            t.natur.halte_wetter(Some(&self.welt));
+                        }
                     }
                     if self.blatt.is_none() && self.tempo < 0. {
                         self.blatt = Some(Blatt::Titel);
@@ -1856,7 +1957,7 @@ impl Spiel {
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 7.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
-                        self.rufe(&format!("Da liegt schon {}, {}, {} Leute. Noch ein Klick, und es ist weg.", k.name, k.datum(), k.leute));
+                        self.rufe(&format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, k.datum(), k.leute));
                         laut = "clunk";
                     } else if self.speichern(i) {
                         self.blatt = None;
@@ -1910,6 +2011,10 @@ impl Spiel {
                     }] = v;
                     ["klang", "musik", "stimmen"].iter().zip(laut).for_each(|(n, l)| merke("ton", n, l));
                     self.einrichten();
+                    if self.teile.is_none() {
+                        // The opening is heard long before the town stands.
+                        ton::pulte();
+                    }
                     continue;
                 }
                 Wunsch::Schein => {
@@ -1999,11 +2104,16 @@ impl Spiel {
                 Wunsch::Ende => {
                     // From the title there is nothing left to save.
                     if !self.spielt() {
-                        self.feierabend = true;
-                        self.base().get_tree().quit();
+                        if !self.gute_nacht(false) {
+                            self.mach_feierabend();
+                            self.base().get_tree().quit();
+                        }
                         return;
                     }
                     if self.speichern(0) || self.sicher.take().is_some_and(|s| s.0 == 0 && self.uhr - s.1 < 7.) {
+                        if self.gute_nacht(true) {
+                            return;
+                        }
                         self.abschied = Some(self.uhr + 1.4);
                         if let Some(t) = &mut self.teile {
                             t.tafel.moment("Dein Dorf ist gesichert", ("knopf", "speichern"));
@@ -2012,7 +2122,7 @@ impl Spiel {
                         return;
                     }
                     self.sicher = Some((0, self.uhr));
-                    self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll? Noch ein Klick beendet trotzdem.");
+                    self.rufe("Ich konnte das Dorf nicht sichern. Noch ein Klick beendet das Spiel ohne Sicherung.");
                     laut = "clunk";
                 }
                 Wunsch::Gruppe(g) => {
@@ -2613,7 +2723,7 @@ impl Spiel {
         };
         // With robbers in the street nobody walks off to a camp in the hills because of one click.
         if wer.is_empty() && self.welt.alarm() && matches!(rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && x.lager.is_some())) {
-            self.rufe("Erst die hier, dann die da oben.");
+            self.rufe("Erst die Räuber im Dorf!");
             self.klick("clunk");
             return true;
         }
@@ -3048,7 +3158,7 @@ impl Spiel {
         let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt < 1. && !b.abriss);
         if !baut && !gefragt {
             self.frage = Some((id, self.uhr));
-            self.fragt("Die ganze Mauer? Mitsamt den Türmen? Dann klick noch mal. Ich schau so lang weg.".into());
+            self.fragt("Die ganze Mauer? Mitsamt den Türmen? Klickt noch mal. Ich schau so lang weg.".into());
             return "stone";
         }
         let _ = self.welt.befehl(Befehl::MauerWeg);
@@ -3765,7 +3875,7 @@ impl Spiel {
                 let hat = stoff(g.get_material_override()).contains(&wort)
                     || match g.clone().try_cast::<MeshInstance3D>() {
                         Ok(m) => netz(m.get_mesh()) || (0..m.get_surface_override_material_count()).any(|i| stoff(m.get_surface_override_material(i)).contains(&wort)),
-                        _ => g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh())),
+                        _ => g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()).is_some_and(|m| netz(m.get_mesh())) || g.clone().try_cast::<GpuParticles3D>().is_ok_and(|p| netz(p.get_draw_pass_mesh(0))),
                     };
                 if hat {
                     n += 1;
@@ -3832,6 +3942,42 @@ impl Spiel {
             }
             return;
         }
+        // tiefe 0|1: how far away everything is instead of the picture, three bytes a point. Says where the camera stands and where it smokes, see werkzeug/auftritt.
+        if l[0] == "tiefe" {
+            let mut ich = self.base_mut();
+            if let Some(mut k) = ich.get_node_or_null("Tiefenblatt") {
+                k.queue_free();
+                k.set_name("weg");
+            }
+            if z(1) > 0. {
+                let mut s = Shader::new_gd();
+                s.set_code("shader_type canvas_item; global uniform sampler2D vorabtiefe : filter_nearest; void fragment() { float d = clamp(textureLod(vorabtiefe, SCREEN_UV, 0.0).r, 0.0, 0.9999999); vec3 b = fract(d * vec3(1.0, 256.0, 65536.0)); COLOR = vec4(floor(b * 256.0) / 255.0, 1.0); }");
+                let mut m = ShaderMaterial::new_gd();
+                m.set_shader(&s);
+                let mut f = ColorRect::new_alloc();
+                f.set_material(&m);
+                let mut c = CanvasLayer::new_alloc();
+                c.set_name("Tiefenblatt");
+                c.set_layer(120);
+                c.add_child(&f);
+                ich.add_child(&c);
+                f.set_anchors_and_offsets_preset(control::LayoutPreset::FULL_RECT);
+            }
+            drop(ich);
+            if let Some(t) = &self.teile {
+                let k = &t.kamera.knoten;
+                let g = k.get_global_transform();
+                godot_print!("SPUR Auge {:?} {:?} {:?} {:?} {} {}", g.origin, g.basis.col_a(), g.basis.col_b(), g.basis.col_c(), k.get_fov(), k.get_near());
+                for r in self.base().find_children_ex("*").type_("GPUParticles3D").owned(false).done().iter_shared() {
+                    let r = r.cast::<GpuParticles3D>();
+                    let p = r.get_global_position();
+                    if r.is_visible_in_tree() && !k.is_position_behind(p) {
+                        godot_print!("SPUR Kamin {:?} {:?} {}", p, k.unproject_position(p), r.is_emitting());
+                    }
+                }
+            }
+            return;
+        }
         // shader natur/boden FILE: paints with the text of this file from now on. Two versions in one run, from the same spot.
         if l[0] == "shader" {
             let gut = std::fs::read_to_string(l.get(2).map_or("", |s| s)).map(|t| load::<Shader>(&format!("res://{}.gdshader", l[1])).set_code(&t));
@@ -3872,6 +4018,11 @@ impl Spiel {
         // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.
         if l[0] == "uhr" {
             let tag = regeln::TAG as f64;
+            // uhr heute HOUR: the same day, and the same weather front.
+            if l.get(1).is_some_and(|w| w == "heute") {
+                self.welt.zeit = tag * (self.welt.tag() as f64 + z(2) as f64 / 24.);
+                return;
+            }
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
@@ -4005,7 +4156,7 @@ impl Spiel {
             return;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
-            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], self.grafik >= 2, z(2) > 0.);
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return;
         }
         // ohne: the picture alone.

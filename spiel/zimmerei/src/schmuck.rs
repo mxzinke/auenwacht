@@ -26,7 +26,7 @@ pub fn schmuck(bau: &Bau, wer: u8) -> Option<[Vec<Netz>; 2]> {
     // Dormers, chimneys and turrets: no tile goes through them.
     let hoch = Hindernis::neu(&bau.nah, if wer == 1 { form.boden + form.dach.h } else { f32::MAX });
     Some([true, false].map(|nah| {
-        let mut w = Werk { netze: vec![], nah, los: Los(5 + wer as u64), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
+        let mut w = Werk { netze: vec![], nah, los: Los(5 + wer as u64), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
         w.lokal(Y * form.boden, achse, |w| match wer {
             0 => drachen(w, &form.dach, form.bett),
             1 => herzen(w, &form.dach, form.bett, &hoch),

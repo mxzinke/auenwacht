@@ -29,6 +29,8 @@ fn rang(w: &Was) -> Rang {
         // Nobody is to blame, and nobody has to run.
         Was::Tot(_, regeln::welt::Tod::Alter) => Rang::Kunde,
         Was::Zurueck(..) => Rang::Jetzt,
+        // Whoever has read "3 robbers!" wants to know at once that they have gone.
+        Was::Umgekehrt(..) => Rang::Gefahr,
         Was::Fehde(_, regeln::fehde::Kunde::Lager(_) | regeln::fehde::Kunde::Sturm | regeln::fehde::Kunde::Besiegt) => Rang::Gefahr,
         Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
         Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Standgeld(_) => Rang::Kram,
@@ -591,7 +593,7 @@ impl Werk {
             }
         }
         let rahmen = match z.rang {
-            Rang::Jetzt if matches!(z.was[0].0.was, Was::Zurueck(..)) => "schild",
+            _ if matches!(z.was[0].0.was, Was::Zurueck(..) | Was::Umgekehrt(..)) => "schild",
             Rang::Gefahr | Rang::Jetzt => "schild_rot",
             Rang::Frage => "schild",
             _ => "sprechblase",

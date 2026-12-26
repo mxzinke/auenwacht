@@ -1087,7 +1087,8 @@ impl Welt {
             }
             if b.lager.is_none() && !b.dieb {
                 self.nach_dem_kampf(gefallen.len(), b.gegenwehr, b.beute);
-                if b.beute == 0 && b.truhe <= 0 {
+                // Who was seen turning round has been told of already; only the dead are news in the morning.
+                if b.beute == 0 && b.truhe <= 0 && !(b.abgezogen && gefallen.is_empty()) {
                     let alt = self.geschichte.nachtwerk.unwrap_or_default();
                     let n = gefallen.len() as u16;
                     self.geschichte.nachtwerk = Some((alt.0 + n, alt.1 + b.koepfe.saturating_sub(n)));

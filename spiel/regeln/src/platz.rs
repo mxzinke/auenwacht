@@ -458,6 +458,14 @@ fn am_zug([o, w]: [Ort; 2], p: Ort) -> [(Ort, f32); 2] {
     // Middle along the shaft and half the length and width.
     [(o, 0.42, 1.32, 0.36), (w, -1., 1.5, 0.92)].map(|(m, vor, lang, breit)| kasten_abstand([p[0] - m[0] - v[0] * vor, p[1] - m[1] - v[1] * vor], v, [breit, lang]))
 }
+/// The same two for the map while they stand: from the nose to the tail with the shaft in between, nobody steps over that.
+/// A little smaller, `wand` adds a hand's breadth all round.
+pub(crate) fn abgestellt([o, w]: [Ort; 2]) -> [(Ort, f32, Ort); 2] {
+    let d = (o[0] - w[0]).atan2(o[1] - w[1]);
+    let auf = |q: Ort, l: f32| [q[0] + l * d.sin(), q[1] + l * d.cos()];
+    let deichsel = abstand(o, w) - 0.5;
+    [(auf(o, (1.65 - deichsel) / 2.), d, [0.55, 1.65 + deichsel]), (auf(w, -0.88), d, [1.4, 2.75])]
+}
 /// Pushed out of whatever stands there, at most `weg`. `teile`: circles before and behind the middle.
 fn entlang(o: Ort, vor: Ort, teile: &[(f32, f32)], nah: &[(&'static str, (Ort, f32, Ort))], weg: f32) -> Ort {
     let mut schub = [0f32; 2];
@@ -1102,4 +1110,29 @@ fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
     m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))].into();
     w.an_die_rampe(&mut m);
     assert!(matches!(m.plan[0], Tun::Geh(z) if w.karte.frei(z)) && m.plan.len() == 2, "{:?}", m.plan);
+}
+
+/// A trader sleeps at the inn, his ox and wagon stand across the way. The map knew them too short and with a gap at the shaft: one way ended
+/// at the ox's nose, where he turned back and forth all night, and a handcart was led in between the two.
+#[test]
+fn durch_ein_abgestelltes_gespann_fuehrt_kein_weg() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let orte = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+    let o = orte.into_iter().find(|&[x, y]| (-7..=7).all(|k| (-7..=7).all(|q| w.karte.gut([x + q as f32, y + k as f32])))).unwrap();
+    let mut offen = vec![];
+    for k in 0..24 {
+        let (s, c) = (k as f32 * std::f32::consts::TAU / 24. + 0.1).sin_cos();
+        w.gestelle = abgestellt([o, [o[0] - 2.2 * s, o[1] - 2.2 * c]]).into();
+        w.hof_geaendert();
+        w.karte_pruefen();
+        // Straight across, from the nose to the tail.
+        for vor in (-22..=8).map(|v| v as f32 * 0.2) {
+            let platz = |quer: f32| [o[0] + vor * s + quer * c, o[1] + vor * c - quer * s];
+            if w.karte.sieht(platz(-2.5), platz(2.5)) {
+                offen.push((k, vor));
+            }
+        }
+    }
+    assert!(offen.is_empty(), "{} von 744: {offen:.1?}", offen.len());
 }

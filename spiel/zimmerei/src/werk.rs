@@ -71,6 +71,8 @@ pub struct Werk {
     pub blaetter: Vec<([f32; 3], f32, f32)>,
     /// Doors and windows that are holes in the masonry long before anything hangs in them.
     pub loecher: Vec<Loch>,
+    /// What stands on feet of its own before the wall, mesh by mesh: it does not give way when a roof has to.
+    pub steht: Vec<(usize, std::ops::Range<usize>)>,
 }
 /// An arched opening: the frame it was built in, the middle of its sill, half its width and the height of its straight part.
 #[derive(Clone, Copy)]
@@ -82,6 +84,12 @@ pub struct Loch {
     h: f32,
 }
 impl Werk {
+    pub fn eigen(&mut self, bauen: impl FnOnce(&mut Werk)) {
+        let vorher: Vec<_> = self.netze.iter().map(|n| n.ort.len()).collect();
+        bauen(self);
+        let neu = self.netze.iter().enumerate().map(|(i, n)| (i, vorher.get(i).copied().unwrap_or(0)..n.ort.len()));
+        self.steht.extend(neu.filter(|(_, r)| !r.is_empty()));
+    }
     pub fn loch(&mut self, p: V, r: f32, h: f32) {
         self.loecher.push(Loch { ursprung: self.ursprung, achse: self.achse, p, r, h });
     }
@@ -273,7 +281,7 @@ pub fn kreis(a: f32) -> V {
 impl Werk {
     pub fn dreh(&self, bau: &mut Bau, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         if self.nah {
-            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
+            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
             bauen(&mut rad);
             bau.dreht.push(Dreh { netz: rad.netze, ort: ort.ort(), achse: achse.ort() });
         }

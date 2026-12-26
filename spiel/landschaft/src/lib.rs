@@ -8,6 +8,7 @@ mod beet;
 mod boden;
 mod form;
 mod kraut;
+pub mod fugen;
 mod korn;
 pub mod licht;
 pub mod linse;
@@ -169,6 +170,13 @@ impl Landschaft {
     /// The way to the sun, at night to the moon.
     pub fn sonne(&self) -> Vector3 {
         self.licht.richtung
+    }
+    /// Lets the weather stand still while the clock runs on, None lets it go again.
+    pub fn halte_wetter(&mut self, welt: Option<&Welt>) {
+        self.licht.halte(welt);
+    }
+    pub fn wetterzeit(&self, welt: &Welt) -> f64 {
+        self.licht.wetterzeit(welt)
     }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter

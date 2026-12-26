@@ -125,6 +125,8 @@ impl Griffe {
         for (id, a) in alt.iter().filter(|x| !neu.contains_key(x.0) && x.1.1.iter().any(|&n| n > 0)) {
             // Flour spoils in the open, fish and bread too.
             let hinaus = id.0 == 3 || id.0 == 2 && Ware::ALLE.iter().all(|&g| a.1[g as usize] == 0 || matches!(g, Ware::Mehl | Ware::Fisch | Ware::Brot));
+            // Who has had no supper by eleven eats from the pile where it lies.
+            let hinaus = hinaus || w.stunde().fract() < 0.01 && w.stunde() as u32 == 23 && Ware::ALLE.iter().all(|&g| a.1[g as usize] == 0 || g.essbar());
             if !hinaus && !w.leute.iter().any(|m| abstand(m.ort, a.0) < 9.) {
                 alle.push(format!("{}: {id:?} ist fort samt {:?}", uhr(), Ware::ALLE.iter().filter(|&&g| a.1[g as usize] > 0).map(|g| g.name()).collect::<Vec<_>>()));
             }

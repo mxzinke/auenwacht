@@ -451,7 +451,7 @@ struct Stoffe {
     glut: Gd<ShaderMaterial>,
     flamme: Gd<StandardMaterial3D>,
 }
-/// The cloth on the upright loom grows downwards to where the shuttle goes, then the beam winds it up.
+/// The cloth on the upright loom hangs down to where the shuttle goes, and the beam winds up what is more.
 struct Webstuhl {
     tuch: Gd<MeshInstance3D>,
     rolle: Gd<MeshInstance3D>,
@@ -465,10 +465,14 @@ impl Webstuhl {
         });
         let u = ((bahnen + webt.unwrap_or(0.).clamp(0., 1.)) / regeln::stube::TEPPICH as f32).min(1.);
         let [x, z] = regeln::stube::WEBSTUHL;
-        let dick = 0.55 + 0.9 * (u - 0.3).max(0.);
-        self.rolle.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(dick, dick, 1.)), Vector3::new(x + 0.03, 1.86, z)));
-        let lang = 0.13 + 0.45 * (u / 0.3).min(1.);
-        self.tuch.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(1., lang, 1.)), Vector3::new(x - 0.012, 1.85, z)));
+        let hin = |mass: Vector3, y: f32, vor: f32| {
+            let dreh = Basis::from_axis_angle(Vector3::UP, regeln::stube::WEBBLICK);
+            Transform3D::new(dreh * Basis::from_scale(mass), Vector3::new(x, y, z) + dreh * Vector3::new(0., 0., vor))
+        };
+        let dick = 0.95 + 0.75 * u;
+        self.rolle.set_transform(hin(Vector3::new(1., dick, dick), 1.86, 0.));
+        // Hands and shuttle keep their height, so the edge that grows does too: the rest goes round the beam.
+        self.tuch.set_transform(hin(Vector3::new(1., 0.86 + 0.14 * (u / 0.3).min(1.), 1.), 1.87, 0.055 * dick));
     }
 }
 enum Stueck {

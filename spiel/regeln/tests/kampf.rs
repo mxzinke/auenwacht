@@ -471,12 +471,18 @@ fn die_bande_steht_einander_bei() {
         }
         let mut droht = 0;
         for _ in 0..300 {
+            let vorher = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_some()).count();
             w.schritt();
             let frei = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_none());
             let kaempft: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_some()).map(|m| m.ort).collect();
             let helfer = frei.filter(|m| m.haltung == Haltung::Schlag && kaempft.iter().any(|&o| abstand(o, m.ort) < 6.)).count();
             droht += (helfer > 0) as u32;
-            zu_viele += (helfer > 2 * kaempft.len()) as u32;
+            // When one of them falls, his helpers still have the arm up in this very step: they were his.
+            let zu_viel = helfer > 2 * kaempft.len().max(vorher);
+            if zu_viel {
+                println!("Saat {saat}, {:.1}: {helfer} helfen bei {} Kämpfen, eben noch {vorher}", w.zeit, kaempft.len());
+            }
+            zu_viele += zu_viel as u32;
         }
         dabei += (droht > 5) as u32;
     }

@@ -91,7 +91,8 @@ pub fn folge(welt: &mut Welt, bis: u32, stur: bool, sag: &mut dyn FnMut(String))
     platzsuche::sofort(false);
     e
 }
-fn tage(welt: &mut Welt, bis: u32, stur: bool, blick: f64, sag: &mut dyn FnMut(String), seh: &mut dyn FnMut(&Welt)) -> (f64, String) {
+/// The same with every step to look at, or to act in.
+pub(crate) fn tage(welt: &mut Welt, bis: u32, stur: bool, blick: f64, sag: &mut dyn FnMut(String), seh: &mut dyn FnMut(&mut Welt)) -> (f64, String) {
     let (mut zuletzt, mut rang) = (String::new(), welt.rang);
     let (mut seit, mut schlimm) = ([None::<f64>; regeln::WAREN], (0., String::new()));
     while welt.tag() < bis {
@@ -135,10 +136,17 @@ mod probe {
     #[test]
     fn auch_kennern_raet_er_eins_nach_dem_andern() {
         let spiel = |kenner: bool| {
-            let (mut w, mut gesagt) = (Welt::neu(3), vec![]);
+            let (mut w, mut gesagt) = (Welt::neu(3), Vec::<String>::new());
             w.kenner = kenner;
-            // He never tells the same joke twice, so only what he points at counts, and what came of it.
-            folge(&mut w, 5, false, &mut |t| gesagt.push(t.rsplit_once(" | ").map_or(t.clone(), |x| x.0.into())));
+            // He never tells the same joke twice, so only what he points at counts, and what came of it: one more joke about the same site is no advice.
+            folge(&mut w, 5, false, &mut |t| {
+                let z = t.rsplit_once(" | ").map_or(&*t, |x| x.0).trim_end();
+                // When something was done counts, when he remarked on it does not.
+                let z = if z.ends_with('|') { z.split_once(' ').map_or(z, |x| x.1) } else { z };
+                if gesagt.last().is_none_or(|l| l != z) {
+                    gesagt.push(z.to_string());
+                }
+            });
             gesagt
         };
         let (neu, alt) = (spiel(false), spiel(true));

@@ -391,6 +391,9 @@ pub struct Mensch {
     /// Which way round the bush or the corner, 0 as long as none is chosen.
     #[serde(default)]
     pub seite: f32,
+    /// Where one comes out of closed ground. Once chosen it stays.
+    #[serde(default)]
+    pub ausgang: Option<Ort>,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]
@@ -1136,7 +1139,8 @@ impl Welt {
             }
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
-            let raus = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
+            // Deep inside, every step makes another field the nearest: whoever chose anew each time added one way out to the other and stood there.
+            let raus = if drin && m.ausgang == Some(z) { Some(z) } else { drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort) };
             // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
             let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
             if let Some(o) = raus.filter(|&o| !gesucht && !steg && m.stau <= crate::platz::DURCH && !weg.karte.sieht(o, z) && quer()) {
@@ -1144,6 +1148,7 @@ impl Welt {
                 if let Some(neu) = weg.karte.suche(o, z) {
                     m.pfad.pop();
                     m.pfad.extend(neu.into_iter().rev());
+                    m.ausgang = m.pfad.last().copied();
                     m.rest = f32::MAX;
                 } else {
                     m.pfad.clear();
@@ -1152,7 +1157,10 @@ impl Welt {
             }
             let p = raus.filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
                 let l = abstand(o, m.ort).max(0.01);
-                [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
+                let q = [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l));
+                // That turns the step, it does not make it longer: on the run along a wall one would leap otherwise.
+                let k = (schritt / abstand(q, m.ort).max(0.01)).min(1.);
+                [0, 1].map(|i| m.ort[i] + (q[i] - m.ort[i]) * k)
             });
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
@@ -1163,7 +1171,8 @@ impl Welt {
                 return false;
             }
             // Beside the way after making room, with a fence between here and the next corner: a new way from here, at once.
-            if m.stau % 8 == 3 && abstand(m.ort, vorher) < 0.01 && weg.karte.am_zaun(m.ort, z) && !weg.karte.am_zaun(m.ort, m.ort) {
+            // A new way starts with 27. If that one does not help either, patience runs on, or one stands there for ever.
+            if m.stau < 27 && m.stau % 8 == 3 && abstand(m.ort, vorher) < 0.01 && weg.karte.am_zaun(m.ort, z) && !weg.karte.am_zaun(m.ort, m.ort) {
                 m.pfad.clear();
                 m.rest = -1.;
                 return false;
@@ -2374,10 +2383,10 @@ impl Welt {
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
-        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && b.kirche.is_none());
+        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
-        // The church has its own people; the others only carry for it, and last of all.
+        // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
         let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
         for b in zuerst.into_iter().chain(haus).chain(wehr).chain(kirche).filter(|b| self.erreichbar(b)) {
             if b.abriss {
@@ -3353,6 +3362,9 @@ mod tests {
         for x in [-5., 0., 5.] {
             w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
         }
+        // Children stay within call of their door.
+        let haus = w.stelle_hin(crate::Art::Wohnhaus, [m[0], m[1] + 16.], std::f32::consts::PI);
+        w.haushalte.iter_mut().for_each(|h| h.haus = Some(haus));
         w.nach_dem_laden();
         w.zeit = 10. * 45.;
         let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
@@ -3524,6 +3536,85 @@ mod tests {
                 assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
             }
         }
+    }
+    /// A house is marked out right on top of him: he picks one way out and takes it.
+    #[test]
+    fn aus_dem_neuen_haus_findet_jeder_hinaus() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+        w.leute.retain(|m| m.id == 0 || m.id == id);
+        let haus = [22., 24.];
+        let b = w.stelle_hin(Wohnhaus, haus, 2.01);
+        w.bau_mut(b).unwrap().fortschritt = 0.;
+        w.nach_dem_laden();
+        let (mut fest, mut zahl, mut lang) = (Vec::new(), 0, 0);
+        for von in (0..441).map(|i| [haus[0] + (i % 21) as f32 * 0.5 - 5., haus[1] + (i / 21) as f32 * 0.5 - 5.]).filter(|&o| !w.karte.frei(o)) {
+            for ziel in (0..4).map(|k| k as f32 * 1.57 + 0.3).map(|a| [haus[0] + 11. * a.sin(), haus[1] + 11. * a.cos()]).filter(|&o| w.karte.gut(o)) {
+                zahl += 1;
+                let mut w = w.clone();
+                let m = w.leute.last_mut().unwrap();
+                (m.ort, m.drin, m.rest, m.arbeit, m.pfad) = (von, None, 0., None, vec![ziel]);
+                m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+                let mut still = 0;
+                let frei = (0..200).any(|_| {
+                    let vorher = w.wer(id).unwrap().ort;
+                    w.schritt();
+                    let m = w.wer(id).unwrap();
+                    lang = lang.max(m.pfad.len());
+                    still += (abstand(m.ort, vorher) < 0.003) as u32;
+                    w.karte.frei(m.ort)
+                });
+                if !frei || still > 40 {
+                    fest.push((von, ziel, w.wer(id).unwrap().ort, still));
+                }
+            }
+        }
+        assert!(zahl > 600 && fest.is_empty() && lang < 12, "{} von {zahl} hängen fest, längster Weg {lang}: {fest:?}", fest.len());
+    }
+    /// The sawyer stands at his trestle, and past him others go: made room for, one stood askew before the trestle and looked for the same way every second, for ever.
+    #[test]
+    fn am_saegebock_kommt_jeder_vorbei() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        w.leute.truncate(2);
+        // Where the trestle lies between the fields matters, so whole fields only.
+        let frei = |o: Ort| (-6..=6).all(|x| (-6..=11).all(|y| w.karte.gut([o[0] + x as f32, o[1] + y as f32])));
+        let o = (0..3600).map(|k| [(k % 60) as f32 - 30.5, (k / 60) as f32 - 30.5]).filter(|o| o[0].hypot(o[1]) > 18.).find(|&o| frei(o)).unwrap();
+        let bei = |x: f32, y: f32| [o[0] + x, o[1] + y];
+        w.stelle_hin(Saege, bei(0.044418, -0.268803), 1.6);
+        w.nach_dem_laden();
+        let (a, id) = (w.leute[0].id, w.leute[1].id);
+        (w.leute[0].ort, w.leute[0].drin, w.leute[0].arbeit) = (bei(0.24435, -0.274006), None, None);
+        w.leute[0].plan = [Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into();
+        let (mut fest, mut zahl) = (Vec::new(), 0);
+        for (k, q) in (0..9).flat_map(|k| (0..9).map(move |q| (k, q))) {
+            let (von, ziel) = (bei(-0.4 + 0.05 * k as f32, -1.6 + 0.05 * q as f32), bei(0., 9.));
+            if !w.karte.frei(von) || !w.karte.gut(ziel) {
+                continue;
+            }
+            zahl += 1;
+            let mut w = w.clone();
+            let m = &mut w.leute[1];
+            (m.ort, m.drin, m.rest, m.arbeit, m.blick) = (von, None, 0., None, 0.);
+            m.pfad.clear();
+            m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            let (mut still, mut lang) = (0, 0);
+            for _ in 0..250 {
+                let vorher = w.wer(id).unwrap().ort;
+                w.schritt();
+                let m = w.wer(id).unwrap();
+                if m.haltung != Haltung::Gehen {
+                    break;
+                }
+                still = if abstand(m.ort, vorher) < 0.003 { still + 1 } else { 0 };
+                lang = lang.max(still);
+            }
+            if lang > 70 {
+                fest.push((von, ziel, w.wer(id).unwrap().ort, lang));
+            }
+        }
+        assert!(w.wer(a).is_some() && zahl > 40 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
     }
     /// One piece of a wall is still to be built, and more come to help than have room beside it.
     #[test]

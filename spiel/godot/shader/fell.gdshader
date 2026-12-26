@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,specular_disabled;
+#include "res://natur/fuge.gdshaderinc"
 // Hides, wool and feathers. Alpha of the paint tells the coat from the markings: each beast dyes both its own way.
 uniform sampler2D tuch : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -20,6 +21,7 @@ void vertex() {
 }
 
 void fragment() {
+    AO=FUGE;
     vec4 b=texture(tuch,UV);
     vec3 c=b.rgb*mix(zeichnung,fell,b.a);
     NORMAL_MAP=texture(relief,UV).rgb;

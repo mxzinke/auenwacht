@@ -484,10 +484,11 @@ impl Welt {
         let t = b.tuer();
         !(-7..=7).any(|x| (-7..=7).any(|z| (x * x + z * z) < 49 && self.land.fest([t[0] + x as f32, t[1] + z as f32]) > 0))
     }
-    /// In the young village somebody comes by day too, when nobody else has a story to tell.
+    /// In the young village somebody comes by day too, when nobody else has a story to tell. Later on after a long quiet.
     pub(crate) fn anliegen_bei_tag(&mut self) {
-        let still = self.zeit - self.letzter_anlass > 110. && !self.ohne_vorfaelle && self.zeit > crate::welt::BEGINN + 300.;
-        if self.tag() < 8 && still && (6.3..18.).contains(&self.stunde()) && self.vorfall_offen().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen) {
+        // What the winter asks comes before what somebody would like to have.
+        let still = (self.tag() < 8 && self.zeit - self.letzter_anlass > 110. || self.lange_still() && !self.winter_fragt()) && !self.ohne_vorfaelle && self.zeit > crate::welt::BEGINN + 300.;
+        if still && (6.3..18.).contains(&self.stunde()) && self.vorfall_offen().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen) {
             self.anliegen(1);
         }
     }
@@ -674,11 +675,8 @@ impl Welt {
         }
         // Ox and wagon behind the stall of a trader.
         for m in self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Haendler(i) if self.haendler.iter().any(|h| h.id == i && (h.da || m.wagen_steht()) && abstand(h.platz, m.ort) < 1.6 || m.drin.is_some()))) {
-            let Some([o, w]) = m.zug else { continue };
-            let d = (o[0] - w[0]).atan2(o[1] - w[1]);
-            let auf = |q: Ort, l: f32| [q[0] + l * d.sin(), q[1] + l * d.cos()];
-            neu.push((auf(o, 0.4), d, [0.45, 1.3]));
-            neu.push((auf(w, -0.85), d, [1., 1.8]));
+            let Some(zug) = m.zug else { continue };
+            neu.extend(crate::platz::abgestellt(zug));
         }
         if neu != self.gestelle {
             self.gestelle = neu;
