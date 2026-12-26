@@ -24,14 +24,18 @@ pub fn speicher_holen() {
     let mut leer = PackedByteArray::new();
     leer.resize(STUECK);
     let pfand = g.vertex_buffer_create_ex(STUECK as u32).data(&leer).done();
-    stuecke.into_iter().filter(|s| s.is_valid()).for_each(|s| g.free_rid(s));
+    stuecke.into_iter().filter(|s| s.is_valid()).for_each(|s| gib_frei(&g, s));
     // As long as something lies in it the block stays.
     PFAND.set(Some(pfand).filter(|p| p.is_valid()));
 }
 pub fn speicher_lassen() {
-    if let (Some(p), Some(mut g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
-        g.free_rid(p);
+    if let (Some(p), Some(g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
+        gib_frei(&g, p);
     }
+}
+/// Only the thread that draws may give memory back, and that need not be this one.
+fn gib_frei(g: &Gd<RenderingDevice>, stueck: Rid) {
+    RenderingServer::singleton().call_on_render_thread(&g.callable("free_rid").bind(&[stueck.to_variant()]));
 }
 /// Directions of the wood grain for the relief of the materials.
 fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
@@ -349,4 +353,12 @@ pub fn lampe(k: &mut Gd<Node3D>, p: Vector3, reichweite: f32, feuer: bool) -> Gd
     o.set_visible(false);
     k.add_child(&o);
     o
+}
+
+/// Godot runs the modifiers of every skeleton in every picture, also of those that hold still or cannot be seen, and throws
+/// away what comes of it. They run by themselves whenever a pose changes, and that is when they are needed.
+pub fn gelenke_ruhen(k: &Gd<Node3D>) {
+    for g in k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared() {
+        g.cast::<Skeleton3D>().set_modifier_callback_mode_process(skeleton_3d::ModifierCallbackModeProcess::MANUAL);
+    }
 }
