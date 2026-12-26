@@ -281,7 +281,7 @@ impl Sud {
     }
     fn zeige(&mut self, welt: &Welt, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
         let (mut stehen, mut soll, mut dreht) = (0, 0.28, 0.);
-        let mut geholt = 0;
+        let geholt;
         if let Some(s) = s {
             // Two empty ones are carried over first, one after the other.
             let kommt = noch(s.wer, Haltung::Ablegen);

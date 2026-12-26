@@ -54,6 +54,7 @@ pub struct Pruefer {
 }
 impl Pruefer {
     /// For what only the picture knows.
+    #[allow(dead_code)]
     pub fn merke(&mut self, art: &'static str, wer: String, wo: String) {
         self.zaehl.entry(art).or_default().entry(wer).or_insert((0, wo)).0 += 1;
     }

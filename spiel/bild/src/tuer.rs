@@ -31,7 +31,7 @@ fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
 }
 /// The same for the nearest chamber on the gallery of the guest house.
 fn kammer(h: &Haus, ort: Vector3) -> Option<(u8, [Vector3; 3])> {
-    use zimmerei::gasthof::{HOCH, KAMMERN, WAND, herzlicht, kammertuer};
+    use zimmerei::gasthof::{HOCH, KAMMERN, WAND};
     let x = (h.lage.affine_inverse() * ort).x;
     let k = (0..4).min_by(|&a, &b| (KAMMERN[a] - x).abs().total_cmp(&(KAMMERN[b] - x).abs()))?;
     Some((k as u8 + 1, [0.42, 0.2, -0.7].map(|z| h.lage * Vector3::new(KAMMERN[k], HOCH, WAND + z))))
