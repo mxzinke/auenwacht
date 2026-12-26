@@ -121,10 +121,15 @@ const OCHSENGANG: f32 = 0.84;
 const IN_SICHT: f32 = 45.;
 /// From this hour the square is cleared.
 pub const SCHLUSS: f32 = 16.4;
-/// Loads before a price moves by a thaler, on a market day and at the annual fair, and how many more
-/// for the bell and for each step of a regular customer.
+/// Thalers a dealer turns over in one good before its price moves by one, on a market day and at the annual fair,
+/// and the fewest loads that takes. So twelve trunks are as easily sold as four casks of beer.
+pub const UMSATZ: [i32; 2] = [24, 48];
 pub const JE_TALER: [i32; 2] = [4, 8];
+/// How many loads more for the bell and for each step of a regular customer.
 pub const MEHR: i32 = 2;
+pub fn je_taler(w: Ware, jahrmarkt: bool) -> i32 {
+    (UMSATZ[jahrmarkt as usize] / w.wert()).max(JE_TALER[jahrmarkt as usize])
+}
 /// How many dealers come on an ordinary market day.
 pub fn kommen(rang: crate::wunsch::Rang) -> usize {
     if rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 }
@@ -172,9 +177,9 @@ impl Welt {
         }
     }
     /// Loads before the price moves by a thaler: whoever trades much with him gets a steady one.
-    pub fn stufe(&self, g: Gast) -> i32 {
+    pub fn stufe(&self, g: Gast, w: Ware) -> i32 {
         // The bell calls people from three valleys: he gets rid of more, so he takes more.
-        JE_TALER[self.jahrmarkt() as usize] + MEHR * self.hat(crate::Art::Glockenturm) as i32 + MEHR * self.stammkunde(g) as i32
+        je_taler(w, self.jahrmarkt()) + MEHR * self.hat(crate::Art::Glockenturm) as i32 + MEHR * self.stammkunde(g) as i32
     }
     /// How well he knows us, from 0 to 3. Two or three good markets make a regular customer, two without trade unmake him.
     pub fn stammkunde(&self, g: Gast) -> u8 {
@@ -225,13 +230,13 @@ impl Welt {
         let n = h.gehandelt[w as usize];
         let mut v = vec![(Preisgrund::Jahreszeit, self.saison(w))];
         if kauf {
-            v.push((Preisgrund::Handel, -n.min(0) / self.stufe(h.gast)));
+            v.push((Preisgrund::Handel, -n.min(0) / self.stufe(h.gast, w)));
             // From far away: snow on the long road makes it dear, a firm main street for the ox makes it cheaper.
             let weit = matches!(w, Salz | Tuch | Wein | Waffen | Eisen | Stein);
             let schnee = self.jahreszeit() == 3 && !matches!(w, Eisen | Stein);
             v.push((Preisgrund::Weg, weit as i32 * (schnee as i32 - (self.hauptstrasse_fest() >= 0.8) as i32)));
         } else {
-            v.push((Preisgrund::Handel, -n.max(0) / self.stufe(h.gast)));
+            v.push((Preisgrund::Handel, -n.max(0) / self.stufe(h.gast, w)));
             v.push((Preisgrund::Gesucht, if self.gesucht == Some((h.gast, w, self.tag())) { crate::nacht::DRINGEND } else { 0 }));
             v.push((Preisgrund::Satt, satt));
         }

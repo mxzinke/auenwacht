@@ -21,6 +21,14 @@ void fragment() {
         // The card's own light and shade, softened so that the round crown leads.
         float w=dot(f.rgb,vec3(.33));
         vec3 blattlicht=mix(vec3(.31),f.rgb,.78)*3.0;
+        // Close by a leaf is a leaf: mottled, with a yellow rim here and there, and never quite black.
+        vec2 stelle=UV*2048.;
+        float nahe=1.-smoothstep(.18,.55,max(length(dFdx(stelle)),length(dFdy(stelle))));
+        if (nahe>0.) {
+            float fleck=texture(feld,UV*17.).r, fein=texture(feld,UV*53.+fleck*.1).g;
+            blattlicht=mix(blattlicht,max(blattlicht,vec3(.42))*(.70+.40*fleck+.22*fein),nahe);
+            c=mix(c,c*vec3(1.30,1.10,.70),nahe*smoothstep(.50,.66,fein)*.7);
+        }
         c*=blattlicht;
         if (bluete>0.) {
             float blume=smoothstep(.10,.50,texture(streu,UV*3.1).r);

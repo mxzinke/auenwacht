@@ -95,6 +95,42 @@ impl Gruppe {
         self.liste.richte(&soll, noch, |id| w.kopfplatz(wer.iter().find(|m| m.id as u64 == id).unwrap()).upcast());
     }
 }
+thread_local! {
+    /// The order the steward would place, as long as nobody has said yes to it.
+    static VORSCHLAG: std::cell::Cell<Option<(Ware, u16)>> = const { std::cell::Cell::new(None) };
+}
+pub fn schlage_vor(v: Option<(Ware, u16)>) {
+    VORSCHLAG.set(v);
+}
+pub(super) fn vorschlag(w: Ware) -> Option<u16> {
+    VORSCHLAG.get().filter(|v| v.0 == w).map(|v| v.1)
+}
+/// So many of them the purse still pays for, beside what is ordered from the same dealer already.
+pub fn reicht(welt: &Welt, w: Ware, n: u16) -> u16 {
+    let schon = welt.bringt_wann(w).map_or(0, |x| welt.bestellsumme(x.1));
+    n.min(((welt.taler - schon).max(0) / welt.bestellpreis(w).max(1)) as u16)
+}
+impl Werk {
+    /// The tile with an order laid out: less, more, and the tick that makes it one.
+    pub(super) fn vorschlagskachel(&self, welt: &Welt, w: Ware, n: u16, oben: &Gd<HBoxContainer>, k: &mut Gd<HBoxContainer>) -> Gd<PanelContainer> {
+        let mut weniger = self.klein("−", Wunsch::Vorschlag(w, n.saturating_sub(1)));
+        weniger.set_disabled(n == 0);
+        k.add_child(&weniger);
+        k.add_child(&self.zahl(&n.to_string(), 21, false, if n > 0 { "Noch nicht bestellt. Der Haken bestellt." } else { "Dafür reicht der Beutel nicht." }));
+        let mut mehr = self.klein("+", Wunsch::Vorschlag(w, n + 1));
+        mehr.set_disabled(reicht(welt, w, n + 1) <= n);
+        k.add_child(&mehr);
+        let mut ja = self.knopf(bild("knopf", "ja"), 34., false, &texte::bestellt_wird(w, n, welt.bestellpreis(w) * n as i32), Wunsch::Tu(Befehl::Bestelle(w, n)));
+        ja.set_disabled(n == 0);
+        if n > 0 {
+            leuchte(&mut ja);
+        }
+        k.add_child(&ja);
+        let mut r = self.handelskachel(5, oben, k, true);
+        r.set_modulate(Color::from_rgb(1.12, 1.08, 0.86));
+        r
+    }
+}
 /// One dealer on the market: who he is, what he brings, what he lends, what he takes.
 struct Stand {
     wer: u64,
@@ -120,7 +156,7 @@ impl Stand {
     fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
         self.kopf.richte(&[(0, stempel(|h| (welt.tag(), tage, welt.bestellsumme(g), welt.bestellsumme(g) > welt.taler).hash(h)))], noch, |_| w.gastkopf(welt, g, tage).upcast());
         let mut soll = vec![];
-        soll.extend(g.bringt().iter().filter(|x| gefragt(welt, x.0) && welt.bestellt_bei(g, x.0)).map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x)).hash(h)))));
+        soll.extend(g.bringt().iter().filter(|x| gefragt(welt, x.0) && welt.bestellt_bei(g, x.0)).map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.gezaehlt(x)[0], welt.bestellpreis(x), vorschlag(x), welt.taler).hash(h)))));
         self.kauf.richte(&soll, noch, |x| w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast());
         self.leihe.ort.set_visible(false);
         // What he likes to buy, and how much of it stays here: settled the evening before.
