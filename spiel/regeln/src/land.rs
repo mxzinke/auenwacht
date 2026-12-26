@@ -321,6 +321,10 @@ impl Land {
     pub fn furt(&self, p: Ort) -> bool {
         !self.wesen.furten.is_empty() && self.wesen.auf_der_furt(p) && (-0.3..0.2).contains(&self.y(p))
     }
+    /// Water and rock keep strangers out like a wall. A ford does not.
+    pub(crate) fn sperrt(&self, p: Ort, feld: usize) -> bool {
+        self.fels[feld] || self.nass(p) && !self.furt(p)
+    }
     pub fn ist_fels(&self, p: Ort) -> bool {
         Self::feld(p).is_none_or(|f| self.fels[f])
     }
@@ -356,7 +360,7 @@ impl Land {
         if !self.wesen.furten.is_empty() {
             for f in 0..N * N {
                 let p = Land::ort(f);
-                if self.y(p) < 0.15 && self.wesen.auf_der_furt(p) {
+                if self.y(p) < 0. && self.wesen.auf_der_furt(p) {
                     self.bach[f] = 172;
                 }
             }

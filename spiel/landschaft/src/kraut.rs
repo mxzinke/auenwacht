@@ -204,7 +204,7 @@ impl Kraut {
                     } else if y < 0.30 {
                         // Belts of reed with open shore between them.
                         let guertel = rauschen(p[0] * 0.09, p[1] * 0.09, 418);
-                        if guertel > 0.47 && wurf < 0.85 {
+                        if guertel > 0.47 && wurf < 0.85 && !land.furt(p) {
                             (SCHILF, z.zwischen(0.70, 1.35))
                         } else if wurf < 0.10 {
                             (STEIN, z.zwischen(0.10, 0.42))

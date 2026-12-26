@@ -364,7 +364,7 @@ impl Welt {
         let ganz = bahn.ganz();
         z.laenge = ganz;
         let anschluss = |p: Ort| self.bauten.iter().any(|b| b.ende(p));
-        let natur = |p: Ort| Land::feld(p).is_none_or(|f| self.land.nass(p) || self.land.fels[f]);
+        let natur = |p: Ort| Land::feld(p).is_none_or(|f| self.land.sperrt(p, f));
         // Where people walk, they shall go on walking.
         let mut tore: Vec<(f32, f32)> = vec![];
         for (k, weg) in wege.iter().enumerate() {
@@ -595,7 +595,7 @@ impl Welt {
                 let p = Land::ort(f);
                 if !unser(p) {
                     Grund::Fremd
-                } else if self.land.fels[f] || self.land.nass(p) {
+                } else if self.land.sperrt(p, f) {
                     Grund::Wild
                 } else {
                     Grund::Frei
@@ -698,7 +698,7 @@ impl Welt {
             return (q, Rast::Wehr);
         }
         let Some(f) = Land::feld(p) else { return (p, Rast::Frei) };
-        let wild = |p: Ort| Land::feld(p).is_some_and(|f| self.land.nass(p) || self.land.fels[f]);
+        let wild = |p: Ort| Land::feld(p).is_some_and(|f| self.land.sperrt(p, f));
         if wild(p) {
             // Not far out into the lake: the wall ends at the bank.
             for r in 1..=8 {

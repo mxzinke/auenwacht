@@ -154,9 +154,11 @@ void fragment(){
         stein=mix(stein,gruen*.82,mulde*.72);
         c=mix(c,stein,smoothstep(.34,.60,fels+rand*.19));
     }
-    float ufer=1.-smoothstep(.34,.86,hoehe+rand*.16);
+    // Round a tarn lies no beach, only a narrow hem of black peat.
+    float ufer=1.-smoothstep(.34,.86-.22*talton.a,hoehe+rand*(.16+.2*talton.a));
     if (ufer>0.) {
         vec3 strand=mix(sand*vec3(.62,.62,.62),schotter.rgb*.95,smoothstep(.48,.66,korn.g+.3*schotter.a-.12)*.7);
+        strand*=mix(vec3(1.),vec3(.40,.36,.34),talton.a);
         c=mix(c,strand,ufer);
         c*=1.-.44*(1.-smoothstep(.05,.30,hoehe+rand*.05));
     }

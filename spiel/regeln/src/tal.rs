@@ -263,7 +263,7 @@ impl See {
         let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
         let w = q[1].atan2(q[0]);
         let ([a, b, e], [x, y, v]) = (self.wellen, self.buchten);
-        let zipfel = 0.5 * self.r.min(16.) * (rauschen(p[0] / 11. + a * 9., p[1] / 11., 6007) - 0.5) * stufe(0.3, 0.8, q[0].hypot(q[1]) / self.r);
+        let zipfel = 0.75 * self.r.min(16.) * (rauschen(p[0] / 13. + a * 9., p[1] / 13., 6007) - 0.5) * stufe(0.3, 0.8, q[0].hypot(q[1]) / self.r);
         q[0].hypot(q[1] * self.streck) - self.r * (1. + x * (w + a).sin() + y * (2. * w + b).sin() + v * (3. * w + e).sin()) + zipfel
     }
 }
@@ -357,7 +357,7 @@ impl Riss {
         // Water lies anywhere but behind the castle.
         let wasser = z.zwischen(-1.95, 1.95);
         let (mut seen, mut fluss, mut furten, mut weiten) = (vec![], vec![], vec![], vec![]);
-        let see = |z: &mut Zufall, mitte: Ort, r: f32| See { mitte, r, streck: z.zwischen(1., 1.7), dreh: z.zwischen(0., PI), wellen: [0.; 3].map(|_| z.zwischen(0., TAU)), buchten: [z.zwischen(0., 0.12), z.zwischen(0., 0.16), z.zwischen(0., 0.1)] };
+        let see = |z: &mut Zufall, mitte: Ort, r: f32| See { mitte, r, streck: z.zwischen(1., 1.7), dreh: z.zwischen(0., PI), wellen: [0.; 3].map(|_| z.zwischen(0., TAU)), buchten: [z.zwischen(0., 0.12), z.zwischen(0.06, 0.18), z.zwischen(0.03, 0.12)] };
         // Out in this direction, so far that it leaves the houses and the castle hill alone.
         let hin = |w: f32, r: f32, luft: f32| {
             (0..80).map(|k| 20. + r + k as f32).map(|l| [dorf[0] + l * w.sin(), dorf[1] + l * w.cos()]).find(|&o| abstand(o, dorf) > r * 1.2 + luft && abstand(o, BURG) > r * 1.2 + 24.).unwrap_or([80., 40.])

@@ -175,3 +175,16 @@ fn die_balken_sagen_was_da_ist() {
     assert!(stein[2] > aue[2] + 0.2 && stein[2] > fluss[2], "Erz");
     assert!(fluss[3] > aue[3] && moor[3] > stein[3], "Fisch");
 }
+/// Enemies wade as well as we do: a ring that ends on both sides of a ford is an open one.
+#[test]
+fn an_einer_furt_endet_keine_mauer() {
+    for saat in [5003, 5008, 5013] {
+        let w = Welt::neu(saat);
+        for f in &w.land.wesen.furten {
+            let m = [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.];
+            assert_eq!(w.rastet(m, &[]).1, ring::Rast::Frei, "Furt bei {m:?}");
+        }
+        let tief = w.land.wesen.fluss.iter().map(|o| [o[0], o[1]]).filter(|&o| Land::feld(o).is_some()).min_by(|a, b| w.land.y(*a).total_cmp(&w.land.y(*b))).unwrap();
+        assert_eq!(w.rastet(tief, &[]).1, ring::Rast::Natur);
+    }
+}
