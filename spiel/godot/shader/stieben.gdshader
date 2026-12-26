@@ -1,11 +1,13 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+// Lamps and torches light the dust, the sky is in its colour already.
+render_mode cull_disabled, depth_draw_never, ambient_light_disabled, specular_disabled, shadows_disabled;
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 uniform sampler2D rausch : filter_linear_mipmap,repeat_enable;
 varying vec4 ton;
 varying flat int art;
 varying flat vec3 los;
+varying flat vec3 faengt; // what it throws back of a torch
 void vertex(){
     art=int(INSTANCE_CUSTOM.x);
     float t=INSTANCE_CUSTOM.y/max(.01,INSTANCE_CUSTOM.z);
@@ -15,6 +17,8 @@ void vertex(){
     float a=1.-smoothstep(.42,1.,t);
     los=vec3(fract(float(INSTANCE_ID)*vec2(.618,.382)),t);
     vec3 licht=mix(vec3(.12,.22,.46),vec3(1.),tageslicht);
+    vec3 trueb=mix(vec3(.15,.19,.28),vec3(1.),tageslicht);
+    faengt=vec3(0.);
     if(art<4 || art==9){
         // Road dust, flour, breath and snow dust.
         r*=.6+2.2*t;
@@ -24,14 +28,16 @@ void vertex(){
         ton=vec4(c*licht+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen),a*smoothstep(0.,.11,t)*(art==2 ? .19 : .46)); // Breath is a haze, not a ball of wool.
         if(art==9){
             // Kicked up in a fight: a low burst that hides the foot for a moment.
-            d.y*=.62;
-            ton=vec4(vec3(.50,.40,.29)*licht+vec3(.62,.36,.15)*gold*(.15+gegen*gegen),a*smoothstep(0.,.06,t)*.36);
+            d.y*=.86;
+            faengt=vec3(.50,.40,.29);
+            ton=vec4(faengt*trueb+vec3(.62,.36,.15)*gold*(.15+gegen*gegen),a*smoothstep(0.,.06,t)*.36);
         }
         if(art==0){
             // What feet stir up stays low and thin; only step after step makes it a trail.
             r*=1.+.55*fract(float(INSTANCE_ID)*.618);
             d.y*=.5;
-            ton=vec4(vec3(.52,.40,.27)*licht+vec3(.62,.36,.15)*gold*(.15+gegen*gegen),a*smoothstep(0.,.2,t)*.17);
+            faengt=vec3(.52,.40,.27);
+            ton=vec4(faengt*trueb+vec3(.62,.36,.15)*gold*(.15+gegen*gegen),a*smoothstep(0.,.2,t)*.17);
         }
     } else if(art==4){
         ton=vec4(5.,1.43-.87*t,.075,a);
@@ -48,17 +54,31 @@ void vertex(){
     }
     POSITION=PROJECTION_MATRIX*vec4(mitte+vec3(d*r,0.),1.);
 }
+void light(){
+    // From all sides alike: a cloud has no face.
+    if(!LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT+=ATTENUATION*LIGHT_COLOR*.16;
+}
 void fragment(){
     vec2 d=abs(UV-.5);
     float f=1.-smoothstep(.14,.49,length(d));
     if(art<4 || art==9){
         // No two puffs alike, and each one comes apart as it drifts.
-        float grob=texture(rausch,UV*.45+los.xy).r;
-        float fein=texture(rausch,UV*.95+los.yx+(grob-.5)*.4+los.z*.12).r;
+        float w=los.x*6.283;
+        vec2 u=mat2(vec2(cos(w),sin(w)),vec2(-sin(w),cos(w)))*(UV-.5);
+        float grob=texture(rausch,u*.45+los.xy).r;
+        float fein=texture(rausch,u*.95+los.yx+(grob-.5)*.4+los.z*.12).r;
         float huelle=1.-smoothstep(.05,1.,length(d)*2.+(grob-.5)*.8);
-        f=smoothstep(.08+.42*los.z,.62+.42*los.z,huelle*(.4+1.1*(grob*.4+fein*.6)));
+        if(art==9){
+            // Knocked loose, not blown up: ragged from the first moment, in rags at the end.
+            float fetzen=texture(rausch,u*2.1+los.xy*3.+(fein-.5)*.5).r;
+            huelle=1.-smoothstep(.0,.96,length(u)*2.+(grob-.5)*1.7+(fetzen-.5)*.7);
+            huelle*=smoothstep(.5,.38,max(d.x,d.y));
+            fein=mix(fein,fetzen,.5);
+        }
+        f=smoothstep(.08+.42*los.z,(art==9 ? .86 : .62)+.42*los.z,huelle*(.4+1.1*(grob*.4+fein*.6)));
     }
     if(art==7) f=1.-smoothstep(.14,.24,length(vec2(d.x-.25,d.y+d.x*.42-.22)));
-    ALBEDO=ton.rgb;
+    ALBEDO=faengt;
+    EMISSION=ton.rgb;
     ALPHA=f*ton.a;
 }
