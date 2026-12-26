@@ -352,19 +352,20 @@ impl Welt {
         // Cutting it up and the steps along it belong to the same piece of work.
         let dauer = (dauer - b.muehe() - 7.).max(6.);
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
-        let frei = self.umkreis(m.id, o, 0.95);
+        let weit = crate::Baum::hiebweite(b.dicke());
+        let frei = self.umkreis(m.id, o, weit);
         // Walls on all sides, as on a plot between houses: then it comes down piece by piece.
         let eng = !self.faellbar(o);
         for k in 0..32 {
             let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.;
             let (s, c) = w.sin_cos();
             let punkt = |r: f32| [o[0] + r * s, o[1] + r * c];
-            if !frei(punkt(-0.95)) || !eng && !self.fall_frei(o, w) {
+            if !frei(punkt(-weit)) || !eng && !self.fall_frei(o, w) {
                 continue;
             }
             let takt = (dauer / 3.4).floor() * 3.4;
             let schlag = [1.14, 2.96, 4.54].into_iter().map(|t| takt + t).find(|&t| t >= dauer).unwrap();
-            p.push_back(Tun::Geh(punkt(-0.95)));
+            p.push_back(Tun::Geh(punkt(-weit)));
             p.push_back(Tun::Schau(o));
             p.push_back(Tun::Tu(Haltung::Faellen, schlag, Wirkung::Baum(i as u32)));
             // Lets it come to rest first, then walks round the stump and not through it.
@@ -479,7 +480,8 @@ mod tests {
                 assert_eq!(m.haltung, Haltung::Faellen);
                 assert!([1.14, 2.96].iter().any(|t| (0. ..=crate::SCHRITT).contains(&(hieb % 3.4 - t))));
                 assert!(w.fall_frei(o, b.sturz));
-                assert!(abstand(o, [m.ort[0] + 0.95 * b.sturz.sin(), m.ort[1] + 0.95 * b.sturz.cos()]) < 0.01);
+                let weit = crate::Baum::hiebweite(b.dicke());
+                assert!(abstand(o, [m.ort[0] + weit * b.sturz.sin(), m.ort[1] + weit * b.sturz.cos()]) < 0.01);
                 w.bilanz().unwrap();
                 return;
             }

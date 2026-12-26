@@ -84,7 +84,7 @@ fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3
     Transform3D::new(basis, ort(land, b.ort) - mitte)
 }
 /// Where the axe parts it from the stump, in metres of the drawn tree.
-const SCHNITT: f32 = 0.42;
+const SCHNITT: f32 = crate::form::SCHNITT - 0.01;
 /// The slope of the ground a tree falls onto.
 fn hang(b: &Baum, land: &Land) -> f32 {
     ((land.y(b.am_stamm(5.)) - land.y(b.ort)) / 5.).clamp(-0.6, 0.6)
@@ -292,11 +292,28 @@ impl Wald {
         self.stumpf.set_instance_count(self.stand.len() as i32);
         self.stuempfe(land);
     }
+    fn form(&self, b: &Baum) -> usize {
+        self.formen.get(&b.ort.map(f32::to_bits)).map_or(b.form as usize * 3, |f| f.1)
+    }
+    /// As thick as the tree that stood on it, and cut where the axe went in.
+    fn stumpf_lage(&self, land: &Land, b: &Baum) -> Transform3D {
+        let (r, k) = mass(b, &self.adern);
+        let dick = crate::form::staerke(self.form(b) / 3, 0, 0.).1 / (0.29 * 1.27);
+        Transform3D::new(Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r * dick, k, r * dick)), ort(land, b.ort))
+    }
+    /// The trunk at this height over the ground: its middle and half its thickness.
+    pub fn stamm(&self, land: &Land, b: &Baum, hoch: f32) -> (Vector3, f32) {
+        let (r, k) = mass(b, &self.adern);
+        let form = self.form(b);
+        let (m, dick) = crate::form::staerke(form / 3, form % 3, hoch / k);
+        (ort(land, b.ort) + (m * Vector3::new(r, k, r)).rotated(Vector3::UP, b.dreh), dick * r)
+    }
     fn stuempfe(&mut self, land: &Land) {
         let mut j = 0;
         for b in &land.baeume {
             if b.gefaellt.is_some() {
-                self.stumpf.set_instance_transform(j, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), ort(land, b.ort)));
+                let t = self.stumpf_lage(land, b);
+                self.stumpf.set_instance_transform(j, t);
                 // The bark of the tree that stood there.
                 self.stumpf.set_instance_color(j, [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize]);
                 j += 1;
@@ -443,7 +460,8 @@ impl Wald {
         } else if let Some(e) = ebnen {
             for (j, b) in land.baeume.iter().filter(|b| b.gefaellt.is_some()).enumerate() {
                 if e.hier(b.ort) {
-                    self.stumpf.set_instance_transform(j as i32, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), ort(land, b.ort)));
+                    let t = self.stumpf_lage(land, b);
+                    self.stumpf.set_instance_transform(j as i32, t);
                 }
             }
         }

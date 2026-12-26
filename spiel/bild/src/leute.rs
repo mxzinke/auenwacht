@@ -81,6 +81,8 @@ struct Ablegen {
 /// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
+    /// The step nearer or back that a trunk of this thickness asks for.
+    zum_stamm: Vector3,
     /// What it holds was not there before.
     erscheint: bool,
     krempe: bool,
@@ -381,6 +383,8 @@ pub struct Leute {
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
+    /// For whoever fells: the middle of the trunk where the axe goes in, and half its thickness.
+    pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
     pub rammtakt: f32,
     /// How far the horn has woken everybody, 0 to 1.
@@ -609,6 +613,9 @@ impl INode3D for Gesichter {
         }
     }
 }
+/// Where the edge of the axe is when it meets the trunk, seen from who fells it.
+pub const HIEBHOCH: f32 = 0.52;
+const SCHNEIDE: Vector3 = Vector3::new(-0.105, 0.5, 1.01);
 /// Seconds a body takes to follow, and to turn.
 const TRAEGE: f32 = 0.11;
 const WENDIG: f32 = 0.085;
@@ -675,7 +682,7 @@ impl Leute {
             }
         }
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -878,6 +885,7 @@ impl Leute {
             nach: None,
             fahrt: 0.,
             erscheint: false,
+            zum_stamm: Vector3::ZERO,
             drin: m.drin,
             gang: None,
         })
@@ -1226,6 +1234,13 @@ impl Leute {
             } else {
                 f.karrenblick = f32::NAN;
             }
+            if let Some(&(mitte, dick)) = self.staemme.get(&m.id) {
+                let soll = Vector3::new(mitte.x, p.y, mitte.z) - Vector3::new(blick.sin(), 0., blick.cos()) * regeln::Baum::hiebweite(dick) - p;
+                f.zum_stamm = f.zum_stamm.move_toward(soll.limit_length(Some(0.6)), dt * tempo * 0.55);
+            } else if f.zum_stamm != Vector3::ZERO {
+                f.zum_stamm = f.zum_stamm.move_toward(Vector3::ZERO, dt * tempo * 0.55);
+            }
+            p += f.zum_stamm;
             let eigen = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.tot.is_none() && m.bahre.is_none() && m.hoch <= 0. && paarplatz.is_none() && f.versatz.ort == Vector3::ZERO && !Welt::oben(m) && !matches!(m.plan.front(), Some(Tun::Steig(..)));
             f.folge_nach(&mut p, &mut blick, if !eigen { 0.025 } else if f.gang.is_some() { 0.06 } else { TRAEGE }, m.tot.is_some(), dt * tempo);
             let mut liegt = 0.;
@@ -1568,12 +1583,19 @@ impl Leute {
                     let mut ort = p;
                     let vor = Vector3::new(blick.sin(), 0., blick.cos());
                     match m.haltung {
-                        Haltung::Faellen if matches!(m.rolle, Rolle::Raeuber(_)) => ort += Vector3::UP * 0.9 + vor * 0.8,
+                        Haltung::Faellen if matches!(m.rolle, Rolle::Raeuber(_)) => ort += Vector3::UP * 0.6 + vor * 0.8,
                         Haltung::Faellen => {
                             let k = f.kerbe.get_or_insert_with(|| kerbe(&mut f.knoten));
                             let tiefe = (m.seit / 24.).clamp(0., 1.);
-                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.64, 0.076 + 0.172 * tiefe));
-                            ort += Vector3::UP * 0.154 - vor * 0.31;
+                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.3, 0.076 + 0.172 * tiefe));
+                            let dick = self.staemme.get(&m.id).map_or(0.3, |s| s.1);
+                            // Where the edge goes in, square to the bark.
+                            let mitte = Vector3::new(0., SCHNEIDE.y, regeln::Baum::hiebweite(dick));
+                            let hin = flach_ein(SCHNEIDE - mitte);
+                            let quer = Vector3::UP.cross(hin);
+                            k.set_transform(Transform3D::new(Basis::from_cols(quer, hin, quer.cross(hin)), mitte + hin * dick));
+                            let seite = Vector3::new(blick.cos(), 0., -blick.sin());
+                            ort += Vector3::UP * (SCHNEIDE.y - 0.75) + vor * (SCHNEIDE.z - 0.95) + seite * SCHNEIDE.x;
                         }
                         Haltung::Hacken if f.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                         Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
@@ -2053,6 +2075,12 @@ fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3
     aus.push(Ablegen { ding: alt, start, guertel, ruhe: None, zeit: 0. });
 }
 
+/// Between the palms of two arms full.
+const ARMWEIT: f32 = 0.36;
+const IM_ARM: [&str; 17] = ["stein", "korn", "mehl", "korb_brot", "kohl", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
+fn flach_ein(v: Vector3) -> Vector3 {
+    Vector3::new(v.x, 0., v.z).normalized()
+}
 // Project the split grain onto the bark, whatever the trunk radius.
 fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
     let mut d = PackedByteArray::new();
@@ -2077,8 +2105,6 @@ fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
     bild.generate_mipmaps();
     let mut k = Decal::new_alloc();
     k.set_texture(decal::DecalTexture::ALBEDO, &ImageTexture::create_from_image(&bild).unwrap());
-    k.set_position(Vector3::new(-0.109, 0.91, 0.683));
-    k.set_rotation(Vector3::new(-std::f32::consts::FRAC_PI_2, 0., 0.086));
     k.set_normal_fade(0.61);
     knoten.add_child(&k);
     k
@@ -2185,8 +2211,11 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
         return;
     }
     let mut ziel = griff(c.ort, c.drehung);
-    if haelt == "wolle" && c.knochen.ends_with("_ladung") {
-        ziel.origin += Vector3::new(0.18, -0.103, 0.);
+    // The goods of the store have their middle at their foot, the arms take hold at both sides: the bone is at the right hand.
+    if c.knochen.ends_with("_ladung") && c.geraet != "stamm" && IM_ARM.contains(&haelt) && let Some(m) = f.ding.get_mesh() {
+        let a = m.get_aabb();
+        let mass = ((ARMWEIT + 0.006) / a.size.x).clamp(0.72, 1.12);
+        ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::splat(mass)), Vector3::new(ARMWEIT * 0.5, -(a.position.y + a.size.y * 0.36) * mass, 0.));
     }
     if matches!(c.geraet.as_str(), "apfel" | "muenze") {
         let mass = match haelt {
