@@ -904,15 +904,16 @@ fn aus_der_tasche_geht_es_ueber_den_zaun() {
     k.kosten.iter_mut().for_each(|c| *c = 15);
     for j in -20..20 {
         k.kosten[Land::feld([56.5, j as f32 + 0.5]).unwrap()] = 0;
-        let f = Land::feld([57.5, j as f32 + 0.5]).unwrap();
-        k.kosten[f] = 0;
-        k.tasche.insert(f);
+        for f in [57.5, 58.5].map(|x| Land::feld([x, j as f32 + 0.5]).unwrap()) {
+            k.kosten[f] = 0;
+            k.tasche.insert(f);
+        }
     }
-    k.zaeune = std::sync::Arc::new(Zaeune::neu(&[([58.1, 0.], std::f32::consts::FRAC_PI_2, [30., 0.12])]));
+    k.zaeune = std::sync::Arc::new(Zaeune::neu(&[([59.1, 0.], std::f32::consts::FRAC_PI_2, [30., 0.12])]));
     for j in 0..20 {
         let p = [57.05 + 0.04 * j as f32, 0.3 * j as f32];
         let f = Land::ort(k.nah(p).unwrap());
-        assert!(f[0] > 58., "von {p:?} nach {f:?}");
+        assert!(f[0] > 59., "von {p:?} nach {f:?}");
     }
 }
 
