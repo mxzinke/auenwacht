@@ -141,6 +141,7 @@ pub fn wofuer(a: Art) -> Zeichen {
         Keller => ("grund", "hunger".into()),
         Weide => warenbild(Ware::Wolle),
         Stollen => warenbild(Ware::Eisen),
+        a if a.vorhaben() => ("ware", "taler".into()),
         _ => ("knopf", "bauen".into()),
     }
 }

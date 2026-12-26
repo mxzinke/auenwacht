@@ -120,3 +120,36 @@ fn das_tuch_fuers_marktkreuz_wird_kein_hemd() {
     w.buch.rein[Ware::Tuch as usize] += 1;
     assert!(w.zu_haben(Ware::Tuch, haus), "was übrig ist, darf ins Hemd");
 }
+/// Half the price is an idea, the whole price is news, and neither is said twice.
+#[test]
+fn was_bezahlbar_ist_wird_einmal_gesagt() {
+    use regeln::welt::Was;
+    let mut w = dorf(Rang::Dorf, Art::Brunnenhaus.taler() / 2);
+    w.ohne_vorfaelle = true;
+    w.zeit = 7.5 / 24. * TAG as f64;
+    let hoere = |w: &mut Welt, taler: i32, n: f32| {
+        let mut v = vec![];
+        let mut alt = w.gemeldet;
+        for _ in 0..(n * TAG as f32 * 10.) as usize {
+            w.taler = taler;
+            w.schritt();
+            let neu = (w.gemeldet - alt) as usize;
+            alt = w.gemeldet;
+            v.extend(w.meldungen.iter().rev().take(neu).filter_map(|m| match m.was { Was::Vorhaben(a) => Some((a, false)), Was::Bezahlbar(a) => Some((a, true)), _ => None }));
+        }
+        v
+    };
+    let preis = Art::Brunnenhaus.taler();
+    assert_eq!(hoere(&mut w, preis / 2, 0.3), [(Art::Brunnenhaus, false)]);
+    assert_eq!(hoere(&mut w, preis, 0.3), [(Art::Brunnenhaus, true)]);
+    assert!(hoere(&mut w, preis + 5, 1.5).is_empty(), "er drängelt");
+    // The guards' pay is not for spending: with it still to come the purse is not up to it.
+    let mut w = dorf(Rang::Marktflecken, preis);
+    w.ohne_vorfaelle = true;
+    w.zeit = 7.5 / 24. * TAG as f64;
+    w.kasse.ab = 1;
+    assert!(w.unterhalt() > 0);
+    assert_eq!(hoere(&mut w, preis, 0.3), [(Art::Brunnenhaus, false)]);
+    let rest = w.unterhalt() + w.sold_gesamt();
+    assert_eq!(hoere(&mut w, preis + rest, 0.2), [(Art::Brunnenhaus, true)]);
+}

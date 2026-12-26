@@ -16,6 +16,9 @@ pub struct Plaene {
     /// What somebody has already come up with at the castle.
     #[serde(default)]
     pub gesagt: Vec<Art>,
+    /// What there have been thalers enough for: that is said once and not again.
+    #[serde(default)]
+    pub bezahlbar: Vec<Art>,
     /// The day of the last parish fair, counted from one.
     #[serde(default)]
     pub kirchweih: u32,
@@ -153,14 +156,21 @@ impl Welt {
             self.plaene.eng = false;
             self.plaene.eng = self.vorhabenplaetze(Gaestehaus).is_empty();
         }
+        let zahltag = if self.zahlt_sold() { self.sold_gesamt() + self.unterhalt() } else { 0 };
+        let ort = self.bauten[0].tuer();
         for v in self.vorhaben() {
-            if let Vorhaben::Bau(a) = v
-                && !self.plaene.gesagt.contains(&a)
-                && self.taler >= if a == Stadtkirche { 4 * a.taler() } else { a.taler() / 2 }
-            {
+            let Vorhaben::Bau(a) = v else { continue };
+            let preis = a.taler();
+            let (neu, reicht) = (!self.plaene.gesagt.contains(&a), self.taler >= preis + zahltag && !self.plaene.bezahlbar.contains(&a));
+            if neu && (reicht || self.taler >= if a == Stadtkirche { 4 * preis } else { preis / 2 }) {
                 self.plaene.gesagt.push(a);
-                let ort = self.bauten[0].tuer();
-                self.melde(Was::Vorhaben(a), ort);
+                if !reicht {
+                    self.melde(Was::Vorhaben(a), ort);
+                }
+            }
+            if reicht {
+                self.plaene.bezahlbar.push(a);
+                self.melde(Was::Bezahlbar(a), ort);
             }
         }
     }
