@@ -1079,7 +1079,7 @@ fn grosses(welt: &Welt) -> Option<Art> {
 }
 /// What pay day takes comes first.
 fn uebrig(welt: &Welt) -> i32 {
-    welt.taler - if welt.zahlt_sold() { welt.sold_gesamt() + welt.unterhalt() } else { 0 }
+    welt.taler - welt.eiserne_taler()
 }
 /// Thalers in the chest warm nobody: as soon as they are there, he knows what for. One big site at a time.
 fn vorhaben(welt: &Welt) -> Option<Rat> {

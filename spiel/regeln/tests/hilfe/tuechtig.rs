@@ -28,23 +28,24 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return lager(w);
     }
     // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
-    // Pay day comes first, but one of them is enough: Wendelin says no different.
-    if w.vorhaben_fertig() == 0
-        && let Some(b) = vorhaben(w, ruecklage(w) * 4 / 5)
+    // Pay day comes first: Wendelin says no different.
+    if w.vorhaben_fertig() < if rest == ruecklage(w) { 9 } else { 1 }
+        && let Some(b) = vorhaben(w, w.eiserne_taler())
     {
         return Some(b);
     }
-    // The first stone of the church before more land: everybody saves for the next part from then on, and so does he.
+    // Two smaller things stand, then the first stone of the church before more land: everybody saves for the next part from then on, and so does he.
     let offen = w.kirchenangebot().iter().map(|a| a.1).min();
-    if w.rang >= wunsch::Rang::Stadt && (w.kirche().is_none() || offen.is_some())
-        && let Some(b) = vorhaben(w, rest).filter(|b| matches!(b, Befehl::Kirche(_) | Befehl::Abriss(_) | Befehl::Bau { art: Art::Stadtkirche, .. }))
+    if w.rang >= wunsch::Rang::Stadt && (w.vorhaben_fertig() > 1 || offen.is_some()) && (w.kirche().is_none() || offen.is_some())
+        && let Some(b) = vorhaben(w, rest - ruecklage(w) + w.eiserne_taler()).filter(|b| matches!(b, Befehl::Kirche(_) | Befehl::Abriss(_) | Befehl::Bau { art: Art::Stadtkirche, .. }))
     {
         return Some(b);
     }
     let rest = rest + offen.unwrap_or(0);
     // Land that is for sale, as soon as the purse allows it.
-    // The first of the big things comes before it, once there is a village to have one.
-    let zuerst = w.rang >= wunsch::Rang::Hofdorf && !w.bauten.iter().any(|b| b.art.vorhaben()) && w.tag() < 20;
+    // From the day the first of the big things is on offer he saves for that, and later land and big things take turns.
+    let (gross, eigen) = (w.bauten.iter().filter(|b| b.art.vorhaben()).count(), w.land.gebiete.iter().filter(|g| g.eigen || g.kauf.is_some()).count());
+    let zuerst = w.rang >= wunsch::Rang::Dorf && (gross == 0 || eigen > gross + 1 && spart_auf(w) > 0);
     let g = w.land.gebiete.iter().position(|g| !zuerst && !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
@@ -83,6 +84,7 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
     }
     let baut = w.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none());
     w.vorhaben().into_iter().filter(|v| w.vorhaben_preis(*v) + rest <= w.taler).find_map(|v| match v {
+        V::Bau(Art::Stadtkirche) if w.vorhaben_fertig() < 2 => None,
         // Looking through the whole valley takes long: once in the morning. If it is full, a field makes room.
         V::Bau(Art::Stadtkirche) if !(8. ..9.).contains(&w.stunde()) => None,
         V::Bau(Art::Stadtkirche) => match w.kirchenplaetze().first() {
@@ -138,10 +140,17 @@ pub fn verkaufe(w: &mut Welt) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }
     }
+    // What lies there by the dozen goes for less than it is worth, before it goes nowhere.
+    for x in [Ware::Stamm, Ware::Bretter, Ware::Bier, Ware::Werkzeug, Ware::Kohle, Ware::Salzfisch] {
+        let viel = w.kerben[x as usize].is_some_and(|k| w.bestand(x) > k as u32 + 8);
+        if w.billig[x as usize] != viel {
+            w.befehl(Befehl::Billig(x, viel)).unwrap();
+        }
+    }
     let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
     let laeuft = |b: &Bau| frei >= 4 && match b.art {
         Art::Braukeller => w.bestand(Ware::Bier) < 40 && essenstage(w) > 3.,
-        Art::Schmiede => w.bestand(Ware::Werkzeug) < 24,
+        Art::Schmiede => w.bestand(Ware::Werkzeug) < 16,
         Art::Saege => w.bestand(Ware::Bretter) < 60 && w.bestand(Ware::Stamm) > 12,
         Art::Salzerei => w.bestand(Ware::Fisch) > h as u32,
         _ => false,
@@ -163,4 +172,9 @@ pub fn spart_auf(w: &Welt) -> i32 {
         return 0;
     }
     w.vorhaben().iter().map(|&v| w.vorhaben_preis(v)).next().unwrap_or(0)
+}
+/// The village has roofs and wants something big it cannot pay yet: what the saw makes before the market is for the dealers.
+pub fn haelt_inne(w: &Welt) -> bool {
+    let ziel = spart_auf(w);
+    w.rang >= wunsch::Rang::Dorf && ziel > 0 && w.taler < ziel + ruecklage(w) && w.tag() % 4 >= 2 && w.stunde() < 20. && w.haushalte.iter().all(|h| h.haus.is_some())
 }

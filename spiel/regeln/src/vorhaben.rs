@@ -44,10 +44,10 @@ impl Art {
     /// Thalers for the master who can do it. The goods are ours to carry.
     pub fn taler(self) -> i32 {
         match self {
-            Brunnenhaus => 90,
-            Glockenturm => 200,
-            Gaestehaus => 240,
-            Marktkreuz => 280,
+            Brunnenhaus => 85,
+            Glockenturm => 120,
+            Gaestehaus => 150,
+            Marktkreuz => 200,
             Stadtkirche => crate::kirche::GRUNDSTEIN,
             _ => 0,
         }
@@ -157,12 +157,12 @@ impl Welt {
             self.plaene.eng = false;
             self.plaene.eng = self.vorhabenplaetze(Gaestehaus).is_empty();
         }
-        let zahltag = if self.zahlt_sold() { self.sold_gesamt() + self.unterhalt() } else { 0 };
+        let bleibt = self.eiserne_taler();
         let ort = self.bauten[0].tuer();
         for v in self.vorhaben() {
             let Vorhaben::Bau(a) = v else { continue };
             let preis = a.taler();
-            let (neu, reicht) = (!self.plaene.gesagt.contains(&a), self.taler >= preis + zahltag && !self.plaene.bezahlbar.contains(&a));
+            let (neu, reicht) = (!self.plaene.gesagt.contains(&a), self.taler >= preis + bleibt && !self.plaene.bezahlbar.contains(&a));
             if neu && (reicht || a != Stadtkirche && self.taler >= preis / 2) {
                 self.plaene.gesagt.push(a);
                 if !reicht {
