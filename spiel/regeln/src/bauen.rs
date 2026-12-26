@@ -242,6 +242,10 @@ impl Art {
     pub fn burgteil(self) -> bool {
         Self::BURG.contains(&self)
     }
+    /// Work goes on inside, on the stage or in the pit: whoever is there steps onto closed ground.
+    pub(crate) fn begehbar(self) -> bool {
+        matches!(self, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle)
+    }
     /// Built in rows with the mouse held down.
     pub fn reihe(self) -> bool {
         matches!(self, Mauer | Tor | Weg | Eckturm)
@@ -837,6 +841,11 @@ impl Welt {
     pub(crate) fn griff(&self, b: &Bau, w: Ware) -> (Ort, Ort) {
         match self.stapel(b, w) {
             Some((p, v)) => ([p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()], p),
+            // A wall is served from our side of it, unless only the other one can be reached.
+            None if b.wehr.is_some() => {
+                let [innen, aussen] = [b.tuer(), [2. * b.ort[0] - b.tuer()[0], 2. * b.ort[1] - b.tuer()[1]]];
+                (if !self.karte.frei(innen) && self.karte.frei(aussen) { aussen } else { innen }, b.ort)
+            }
             None => b.eingabe(w).filter(|_| b.fertig()).unwrap_or((b.tuer(), b.ort)),
         }
     }
@@ -1008,7 +1017,7 @@ impl Welt {
             return Ok(None);
         }
         let mut nein = Nein::ZuWeit;
-        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()).map(|b| (abstand(b.ort, ort), b.id)).collect();
+        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss).map(|b| (abstand(b.ort, ort), b.id)).collect();
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (d, id) in eltern {
             if d > plan.weit + 3. {
@@ -1272,6 +1281,7 @@ impl Welt {
     pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
         use crate::land::N;
         let Some(b) = self.bau(id) else { return };
+        let (mitte, m) = (b.ort, b.mass());
         let halb = N as f32 / 2.;
         let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
         let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
@@ -1303,7 +1313,8 @@ impl Welt {
         if ufer {
             self.land.eis_neu();
         }
-        self.gelaende_neu = true;
+        self.karte.umgegraben(&self.land, mitte, m[0].hypot(m[1]) / 2. + 8.);
+        self.hof_geaendert();
     }
     /// The middle of the thickest wood nearby.
     pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {

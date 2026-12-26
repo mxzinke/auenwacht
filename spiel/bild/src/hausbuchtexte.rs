@@ -506,7 +506,7 @@ fn ware(x: Ware) -> Eintrag {
         Ware::Bier => "Wird in der Taverne ausgeschenkt, sonst nirgends. Wer dort trinken war, ist ein paar Tage besser gelaunt. Ab dem Dorf fehlt es den Leuten, wenn es keins gibt.".into(),
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
         Ware::Eisen => "Aus dem Stollen, wenn darunter eine Eisenader liegt, sonst vom Händler. Der Schmied macht daraus Werkzeug oder Waffen.".into(),
-        Ware::Werkzeug => format!("Jeder Arbeitsplatz nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.", komma(STUMPF)),
+        Ware::Werkzeug => format!("Jeder Arbeitsplatz außer der Schmiede nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.", komma(STUMPF)),
         Ware::Waffen => "Jede Wache braucht eine, mit dem Schalter am Wachturm eine zweite als Rüstung. Ohne kämpft sie mit bloßen Händen.".into(),
         Ware::Salz => "Macht hier niemand. Bestell es, bevor der Fisch verdirbt.".into(),
         Ware::Tuch => format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT),
@@ -628,6 +628,8 @@ fn bau(a: Art) -> Eintrag {
     // Several goods at their work go the same ways: a click leads to whatever helps or hinders.
     let mut schneller: Vec<Stueck> = match a {
         Backstube | Braukeller => vec![b(Brunnenhaus), w(Ware::Werkzeug, "")],
+        // The smith never waits for a tool: he makes his own as he goes.
+        Schmiede => vec![t(T::Laune)],
         _ if p.haende > 0 && !matches!(a, Wachturm | Taverne) => vec![w(Ware::Werkzeug, ""), t(T::Laune)],
         Brunnenhaus => vec![b(Backstube), b(Braukeller), t(T::Not)],
         Glockenturm | Marktkreuz => vec![t(T::Preise), t(T::Markttag)],

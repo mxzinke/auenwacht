@@ -1,6 +1,6 @@
 //! Everything the player can order. The picture changes nothing itself.
 use crate::bauen::{Art, Betrieb, Nein};
-use crate::leute::Haltung;
+use crate::leute::{Haltung, Rolle};
 
 use crate::{Ort, Ware, Welt, abstand};
 
@@ -194,7 +194,15 @@ impl Welt {
             }
             Befehl::Umsetzen { mensch, bau } => {
                 let Some(ich) = self.leute.iter().position(|m| m.id == mensch && m.tauglich()) else { return Ok(()) };
+                // Neither dealers nor robbers take a place here.
+                if self.leute[ich].rolle != Rolle::Dorf {
+                    return Err(Nein::Gesperrt);
+                }
                 let vorher = self.leute[ich].arbeit;
+                // Nobody is hired where the walls come down.
+                if bau.and_then(|id| self.bau(id)).is_some_and(|b| b.abriss) {
+                    return Err(Nein::Gesperrt);
+                }
                 // Where every place is taken two of them change over. Whoever the lord put there himself goes last.
                 let voll = |b: &&crate::Bau| vorher != bau && self.haende(b.id) >= b.stellen();
                 if let Some(id) = bau.and_then(|id| self.bau(id)).filter(voll).map(|b| b.id) {

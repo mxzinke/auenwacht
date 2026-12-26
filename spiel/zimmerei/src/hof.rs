@@ -215,9 +215,9 @@ fn steg(w: &mut Werk, bau: &mut Bau) {
     }
     w.rund(1., Erde, BODEN * 0.22, korb + Y * 0.482, korb + Y * 0.49, 0.269);
     bau.platz("korb", korb + Y * 0.49, 0.);
-    bau.platz("angeln", V(-0.282, 0.301, 3.151), 0.);
+    bau.platz("angeln", V(-0.55, 0.301, 3.151), 0.);
     // A forked branch beside each angler holds the rod while the hands are busy.
-    for x in [-0.63, 0.97] {
+    for x in [-0.9, 0.4] {
         let g = V(x, 0.301 + 0.5, 3.52);
         w.rund(0.93, Balken, EICHE, V(x, 0.29, 3.52), g - Y * 0.05, 0.042);
         for r in [-1., 1.] {

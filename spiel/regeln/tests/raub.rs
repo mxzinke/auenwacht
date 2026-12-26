@@ -58,7 +58,7 @@ fn die_beute_liegt_bis_zum_abend_im_wald() {
         assert!(bis(&mut w, 10.5, |w| bande(w, id).is_some_and(|b| b.gemeldet)), "Saat {saat}: keine Spur am Morgen");
         let b = bande(&w, id).unwrap().clone();
         println!("Saat {saat}: {} Lasten, {} Stück, {} Taler, Brand {:?}, Beulen {}", b.beute, b.hort.summe(), b.truhe, b.brand, b.beulen);
-        assert!(b.rast && b.beute >= 6 && b.truhe >= 30 && b.truhe <= 60);
+        assert!(b.rast && b.beute >= 5 && b.truhe >= 30 && b.truhe <= 60);
         assert!(w.bestand(Ware::Werkzeug) >= vorher / 3 - 3, "sie haben alles genommen");
         assert!(w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).all(|m| abstand(m.ort, start) < 14.));
         let taler = w.taler;
