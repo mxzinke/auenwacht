@@ -328,14 +328,10 @@ mod tests {
     /// 14: the same valley, the same houses by number, the same hour, but another village.
     #[test]
     fn eine_karte_gehoert_zu_ihrem_dorf() {
-        let mut a = Welt::neu(1);
+        let a = Welt::neu(1);
         let mut b = a.clone();
-        let platz =
-            |w: &Welt, n: usize| (0..4000).map(|k| [(k % 63) as f32 * 2. - 62., (k / 63) as f32 * 2. - 62.]).filter(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).nth(n).unwrap();
-        let (hier, dort) = (platz(&a, 0), platz(&a, 1));
-        a.stelle_hin(Art::Wohnhaus, hier, 0.);
-        b.stelle_hin(Art::Wohnhaus, dort, 0.);
-        assert!(a.bauten.iter().map(|b| b.id).eq(b.bauten.iter().map(|b| b.id)));
+        assert_eq!((kartenstempel(&a), crate::platzsuche::stempel(&a)), (kartenstempel(&b), crate::platzsuche::stempel(&b)));
+        b.bauten.last_mut().unwrap().ort[0] += 6.;
         assert_ne!(kartenstempel(&a), kartenstempel(&b));
         assert_ne!(crate::platzsuche::stempel(&a), crate::platzsuche::stempel(&b));
         let mut m = Maler { fertig: None, malt: true, partie: 4 };
