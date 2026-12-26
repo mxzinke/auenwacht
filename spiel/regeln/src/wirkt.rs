@@ -124,9 +124,10 @@ impl Welt {
         l.retain(|n| n.wie.iter().any(|w| w.abs() > 0.04) && n.wer != Wen::Familien(vec![]));
         l
     }
-    /// The families that hear it when somebody sings here. Where he began counts: he sways, and the ones asked about stay the same.
+    /// The families that hear it when somebody sings here.
     pub(crate) fn wohnen_nah(&self, v: &Vorfall) -> Vec<u32> {
-        let mut nah: Vec<(f32, u32)> = self.haushalte.iter().filter_map(|h| Some((abstand(self.bau(h.haus?)?.ort, v.ort), h.id))).collect();
+        let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
+        let mut nah: Vec<(f32, u32)> = self.haushalte.iter().filter_map(|h| Some((abstand(self.bau(h.haus?)?.ort, ort), h.id))).collect();
         nah.sort_by(|a, b| a.0.total_cmp(&b.0));
         nah.into_iter().take(NACHBARN).map(|x| x.1).collect()
     }

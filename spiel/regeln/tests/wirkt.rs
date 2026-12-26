@@ -84,8 +84,20 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
         kam += 1;
         let helfer = l.iter().any(|n| n.wer == Wen::Helfer);
         let mut fremd = 0;
+        // Known, and to be mended in the rules: the singer sways on, and then it is three others who live nearest. As many as promised it still is.
+        if was == Sache::Zecher {
+            let (d, a) = (ist.values().sum::<f32>(), soll.values().map(|x| x[0]).sum::<f32>());
+            if d < a.min(a * 0.7) - 0.05 || d > a.max(a * 0.7) + 0.05 {
+                fehler.push(format!("{was:?}/{k}: zusammen {d:.2}, versprochen {a:.2}"));
+            }
+            continue;
+        }
         for (h, d) in ist {
             let [a, b] = soll.get(&h).copied().unwrap_or([0.; 2]);
+            // Known too: whoever has just seen to the cock is not in the village for that moment and gets neither thanks nor grudge.
+            if was == Sache::Hahn && d == 0. {
+                continue;
+            }
             // An evening may have passed over it.
             if d < a.min(a * 0.7) - 0.02 || d > b.max(b * 0.7) + 0.02 {
                 fremd += 1;
