@@ -52,6 +52,13 @@ fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
+/// Metres from the middle of a ford, those along the river count less than half.
+fn strom_der_furt([ax, az, bx, bz, _]: [f32; 5], p: Ort) -> f32 {
+    let l = (bx - ax).hypot(bz - az).max(0.1);
+    let v = [(bx - ax) / l, (bz - az) / l];
+    let d = [p[0] - (ax + bx) / 2., p[1] - (az + bz) / 2.];
+    (d[0] * v[0] + d[1] * v[1]).hypot(0.45 * (d[0] * v[1] - d[1] * v[0]))
+}
 impl Land {
     /// By how many centimetres the ice of every field lags behind that of a quiet bay.
     /// It starts at the bank, bays come first, the middle last. Where a brook runs in, or a spring rises, it stays open.
@@ -74,9 +81,7 @@ impl Land {
             // The bed itself lies below the lake near its mouth: only where it ends does it run in.
             quellen = self.laeufe.iter().filter_map(|l| l.last()).map(|q| [q[0], q[1]]).filter(|&p| self.y(p) < 0.2).collect();
         }
-        // The current over a ford never freezes over.
-        quellen.extend(self.wesen.furten.iter().map(|f| [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.]));
-        if quellen.is_empty() {
+        if quellen.is_empty() && self.wesen.furten.is_empty() {
             // No brook in sight: a spring, on the far side from the castle.
             quellen.extend((0..N * N).filter(|&i| see[i] && (5. ..7.5).contains(&weit[i])).map(Land::ort).max_by(|a, b| abstand(*a, BURG).total_cmp(&abstand(*b, BURG))));
         }
@@ -95,7 +100,10 @@ impl Land {
                 let bucht = stufe(0.25, 0.7, ufer.count() as f32 / 24.);
                 let still = 17.5 * stufe(2.5, 18., weit[i]) * (1.12 - 0.6 * bucht) + wild * (rauschen(p[0] / 8., p[1] / 8., 911) - 0.4);
                 let strom = quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
-                still.max(0.) + OFFEN * (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5)))
+                // The current over a ford never freezes over, it keeps a ragged tongue open up and down the river.
+                let furt = self.wesen.furten.iter().map(|&f| strom_der_furt(f, p)).fold(99., f32::min) + 7. * (rauschen(p[0] / 5., p[1] / 5., 913) - 0.5);
+                let offen = (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5))).max(1. - stufe(3.5, 9., furt));
+                still.max(0.) + OFFEN * offen
             })
             .collect();
     }
