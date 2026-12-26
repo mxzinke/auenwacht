@@ -43,6 +43,8 @@ pub struct Beobachter {
     pub steht: bool,
     /// A whole workplace from one spot, in larger fields.
     pub werkstatt: bool,
+    /// The camera goes with the nearest of this kind instead.
+    pub tier: String,
     alle: f32,
     rest: f32,
     zeit: f32,

@@ -42,6 +42,8 @@ struct Tier {
     gestell: Gd<Skeleton3D>,
     ort: Ort,
     hoch: f32,
+    /// Seconds until the feet are down after a flight: as long as the wings take to fold.
+    sinkt: f32,
     blick: f32,
     ziel: Option<Ort>,
     flattert: bool,
@@ -146,10 +148,13 @@ impl Tier {
         if nah {
             let mut b = self.fuesse.bind_mut();
             b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
+            b.loest = matches!(self.clip, "liegen" | "geschoren_werden");
             b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && self.v > 0.35 * self.sorte.tempo().0;
             b.dt += dt;
             let o = self.knoten.get_position();
-            b.auf(|p| welt.boden_hoehe(p), o);
+            // On the step of a house it stands level.
+            let stufe = self.grund.and_then(|g| g.2).is_some();
+            b.auf(|p| if stufe { o.y } else { welt.boden_hoehe(p) }, o, false);
         }
     }
 }
@@ -223,6 +228,7 @@ impl Tiere {
             gestell,
             ort,
             hoch: 0.,
+            sinkt: 0.,
             blick: self.z() * 6.3,
             ziel: None,
             flattert: false,
@@ -283,6 +289,10 @@ impl Tiere {
         let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
         let v = self.herde.iter().filter(|t| t.sorte.name() == sorte);
         v.min_by(|a, b| (abstand(a.ort, nach) + !frisst(a) as u8 as f32 * 500.).total_cmp(&(abstand(b.ort, nach) + !frisst(b) as u8 as f32 * 500.))).map(|t| (t.ort, t.blick))
+    }
+    /// Whoever of this kind is nearest, whatever it does.
+    pub fn naechstes(&self, sorte: &str, nach: Ort) -> Option<Ort> {
+        self.herde.iter().filter(|t| t.sorte.name() == sorte).map(|t| t.ort).min_by(|a, b| abstand(*a, nach).total_cmp(&abstand(*b, nach)))
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         self.takt -= dt;
@@ -376,7 +386,7 @@ impl Tiere {
             if t.hoch <= 0. && klettert {
                 y = stufe.map_or(y, |s| y.max(s));
                 // From step to step in a hop, not in a jerk.
-                y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1. { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
+                y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1.6 { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
             }
             let p = Vector3::new(t.ort[0], y, t.ort[1]);
             t.lage = Some((p, t.blick));
@@ -406,7 +416,9 @@ impl Tiere {
         }
         if t.spieler.has_animation(clip) {
             let takt = matches!(t.clip, "gehen" | "traben" | "rennen").then(|| t.spieler.get_current_animation_position() / t.spieler.get_current_animation_length().max(0.01));
-            t.spieler.play_ex().name(clip).custom_blend(if t.clip.is_empty() { 0. } else { 0.3 }).done();
+            let weich = if t.clip.is_empty() { 0. } else { t.sorte.uebergang(t.clip, clip) };
+            t.spieler.play_ex().name(clip).custom_blend(weich as f64).done();
+            t.sinkt = weich;
             (t.offen, t.frisch) = (0., true);
             const GAENGE: [&str; 3] = ["gehen", "traben", "rennen"];
             if GAENGE.contains(&clip) {

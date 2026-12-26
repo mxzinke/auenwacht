@@ -12,6 +12,10 @@ impl Figur {
             Some((o, b)) if !sofort && !self.frisch && o.distance_squared_to(*p) < 1.4 => {
                 let alt = *o;
                 *o += (*p - *o) * (1. - (-dt / traege).exp());
+                if traege >= TRAEGE {
+                    // Up a kerb in a stride, not in a jerk.
+                    o.y = o.y.clamp(alt.y - 2.2 * dt, alt.y + 2.2 * dt);
+                }
                 let wende = if traege < TRAEGE { traege } else { WENDIG };
                 *b = bogen(*b + (bogen(*blick - *b) * (1. - (-dt / wende).exp())).clamp(-9. * dt, 9. * dt));
                 if dt > 0. {
@@ -23,7 +27,7 @@ impl Figur {
         }
     }
     /// Between street and hall somebody only walks, whatever the rules already have them do.
-    pub(super) fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld) -> Option<Mensch> {
+    pub(super) fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld, tueren: &mut Vec<Durchgang>) -> Option<Mensch> {
         let jetzt = self.vorher.lerp(self.jetzt, anteil);
         if self.drin != m.drin {
             let war = std::mem::replace(&mut self.drin, m.drin);
@@ -38,12 +42,24 @@ impl Figur {
             };
         }
         let g = self.gang.as_mut()?;
-        if m.gegner.is_some() || m.tot.is_some() || !g.weiter(jetzt, m.tempo, dt) {
+        let weiter = m.gegner.is_none() && m.tot.is_none() && g.weiter(m.id, jetzt, m.tempo, dt, tueren);
+        tueren.retain(|t| t.wer != m.id);
+        if !weiter {
             self.gang = None;
             return None;
         }
+        tueren.push(g.stand(m.id));
+        if g.drinnen() {
+            return Some(Mensch { drin: Some(g.haus.0), ..m.clone() });
+        }
         let (tempo, buendel) = (g.tempo, self.tracht.buendel > 0);
-        let haltung = if tempo > 1.9 && m.haltung == Haltung::Rennen { Haltung::Rennen } else { Haltung::Gehen };
+        let haltung = if tempo == 0. {
+            Haltung::Stehen
+        } else if tempo > if self.clip.ends_with("_rennen") { 1.6 } else { 2. } && m.haltung == Haltung::Rennen {
+            Haltung::Rennen
+        } else {
+            Haltung::Gehen
+        };
         Some(Mensch { drin: None, haltung, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
     }
     /// The place between two steps of the rules, with everything only the picture knows of.
@@ -51,6 +67,10 @@ impl Figur {
         let mut p = self.vorher.lerp(self.jetzt, anteil);
         if let Some(g) = &self.gang {
             p = g.ort;
+            let y = welt.boden_hoehe([p.x, p.z]);
+            if g.draussen() && (y - p.y).abs() < 0.3 {
+                p.y = y;
+            }
         }
         if m.wer == Wer::Kind {
             let ziel = if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. };
@@ -190,19 +210,25 @@ impl Figur {
                     | Haltung::Aufschrecken
             ) && self.hub <= 0.01
                 && !self.clip.ends_with("_essen_boden");
+            // Down onto the ground or up onto the bench one last step brings the feet under the body.
+            let loest = !steht
+                && !matches!(m.haltung, Haltung::Tot | Haltung::Hinfallen | Haltung::Steigen | Haltung::Absteigen | Haltung::Decken | Haltung::Schlittern | Haltung::Aufschrecken);
             // In a fight the body moves freely and the feet follow, with long quick steps.
             let ficht = m.hoch <= 0.
                 && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen)
                 && (m.gegner.is_some() || self.versatz.ort != Vector3::ZERO);
             let mut b = self.fuesse.bind_mut();
             b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && u.paarplatz.is_none();
+            b.loest = loest && m.gegner.is_none() && u.oben == Oben::Nein && !wand && neigt == 0. && u.paarplatz.is_none();
             b.geht = geht;
             b.ficht = ficht;
             b.dt += dt;
-            if self.gang.is_some() {
-                b.auf(|o| crate::tuer::stufe(welt, haeuser, o).unwrap_or_else(|| welt.boden_hoehe(o)), p);
-            } else {
-                b.auf(|o| welt.boden_hoehe(o), p);
+            let tuer = self.gang.as_ref().filter(|g| !g.draussen()).and_then(|g| Some((g.haus.1, haeuser.alle.get(&g.haus.0)?)));
+            match tuer {
+                // The boards of a gallery are level.
+                Some((1.., _)) => b.auf(|_| p.y, p, true),
+                Some((0, h)) => b.auf(|o| crate::tuer::tritt(h, o).unwrap_or_else(|| welt.boden_hoehe(o)), p, true),
+                None => b.auf(|o| welt.boden_hoehe(o), p, false),
             }
         }
         nah

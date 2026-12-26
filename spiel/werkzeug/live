@@ -51,7 +51,7 @@ def start(st):
     haken = SPIEL.parent / ".local/gpu/node.so"
     if haken.exists():
         env["LD_PRELOAD"] = str(haken)
-    befehl = ["xvfb-run", "-a", "-s", "-screen 0 2560x1664x24", GODOT, "--path", "godot", "--audio-driver", "Dummy", "--fixed-fps", "30",
+    befehl = ["xvfb-run", "-a", "-s", "-screen 0 2560x1664x24", GODOT, "--path", "godot", "--audio-driver", "Dummy", "--fixed-fps", os.environ.get("BILDRATE", "30"),
               "--disable-vsync", "--resolution", os.environ.get("GROESSE", "1440x900"), "--", "--spur", "/dev/null", "--live", str(OHR), "--stand", stand(st)]
     if os.environ.get("KOPFLOS"):
         # Nichts wird gezeichnet, nur gerechnet: für glieder, ohne Grafikchip und ohne Platz in der Schlange.

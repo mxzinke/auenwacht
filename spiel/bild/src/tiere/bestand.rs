@@ -68,7 +68,8 @@ impl Tiere {
                 let leer = |p: &Ort| abstand(*p, trog) > 1.6 && !dinge.iter().any(|d| d.drin(*p, 0.5)) && !welt.bauten.iter().any(|n| n.id != b.id && n.drin(*p, 0.5));
                 let platz = |p: &Ort| andere.iter().map(|o| abstand(*o, *p)).fold(1.5, f32::min);
                 // The roomiest of the free spots. A yard shut in by houses has none on the map of ways, there an empty one will do.
-                let v: Vec<Ort> = (0..40).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.4])).filter(leer).collect();
+                let v: Vec<Ort> =
+                    (0..40).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.4])).filter(|p| leer(p) && !(s == Sorte::Schwein && am_kram(welt, *p))).collect();
                 let bester = |v: &mut dyn Iterator<Item = Ort>| v.max_by(|p, q| platz(p).total_cmp(&platz(q)));
                 bester(&mut v.iter().copied().filter(|p| welt.karte_frei(*p))).or_else(|| bester(&mut v.iter().copied())).unwrap_or(b.tuer())
             };
