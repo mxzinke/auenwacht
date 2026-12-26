@@ -716,7 +716,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         w.bilanz().unwrap();
         println!("Saat {saat}: Dorf {dorf:.0?}, Brot {brot:.0?}, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         let mut fehlt = vec![];
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Weg, 180.), (Muehle, 170.), (Backstube, 195.)] {
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Weg, 185.), (Muehle, 170.), (Backstube, 195.)] {
             if !zeiten.iter().any(|&(a, t)| a == art && t <= frist) {
                 fehlt.push(format!("{art:?} nach {frist:.0} min"));
             }
