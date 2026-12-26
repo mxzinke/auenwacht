@@ -49,7 +49,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 
 - Alles, was ein Dorf braucht, entsteht in einer Arbeit mit Atempausen (`landschaft/src/atem.rs`, `bild/src/umzug.rs`). Wer dort etwas Langes einbaut, ruft dazwischen `atme()` oder `genug()`, sonst ruckt der Vorhang.
 - Mit `AUENWACHT_LADEZEIT=1` schreibt das Spiel, was wie lange dauert. `LANG 80 ms von a.rs:10 bis b.rs:20` heißt: zwischen diesen zwei Stellen fehlt eine Atempause.
-- Eine Spur mit `eilig` als erster Zeile drückt Knöpfe schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
+- Eine Spur mit `eilig` als erster Zeile drückt Knöpfe und lädt Stände schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
 - `godot/vorrat.sh` rechnet einmal aus, was man von den üblichen Häusern sieht (`haeuser.sicht`, 1,5 MB). `packen.sh` ruft es selbst.
 
 ## Was der Grafikchip braucht

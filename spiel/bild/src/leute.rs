@@ -534,6 +534,7 @@ fn vorlagen(buch: &Buch) -> Vorlagen {
                 schrank.insert(name, (m, h));
             }
             x.free();
+            landschaft::atem::atme();
         }
         // Else a copy would load all three figures again.
         let mut k = k;

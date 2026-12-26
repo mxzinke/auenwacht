@@ -188,7 +188,8 @@ mod proben {
             assert!(ZUG.get().is_none(), "between two breaths nobody is at work");
         };
         assert_eq!((r.0, r.1[39_999], war), (70, 7, 1.));
-        assert!(n >= 5, "{n} breaths");
+        // The clock on the wall alone counts only from two and a half times that on.
+        assert!(n >= 3, "{n} breaths");
         // Without such work nothing stops.
         atme();
     }

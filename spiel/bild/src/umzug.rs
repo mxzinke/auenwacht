@@ -86,10 +86,15 @@ impl Beiwagen {
         self.mischer = Default::default();
         self.fahrten += 1;
     }
+    /// Until Godot has translated everything it knows.
+    fn ruhe(&mut self) {
+        let _p = profil::lade("Farben abwarten");
+        self.mischer = Default::default();
+        warte(|| self.mischer.fertig());
+    }
     /// Shows it all that has been built so far.
     fn fahre(&mut self) {
-        let _p = profil::lade("Farben abwarten");
-        warte(|| self.mischer.fertig());
+        self.ruhe();
         self.einmal();
         bild_malen();
     }
@@ -196,8 +201,6 @@ impl Spiel {
                     // The menu does not need the town.
                     tisch.replace(Some(tafel));
                     profil::lademarke("MENÜ");
-                    bild_malen();
-                    lade("Farben bestellen", formen::farben_bestellen);
                     warte(|| k.is_finished());
                     let w = k.join().unwrap_or_else(|_| Err("abgebrochen".into())).unwrap_or_else(|e| {
                         godot_warn!("{e}");
@@ -213,7 +216,17 @@ impl Spiel {
             // Beside the ground the other cores already work on the houses.
             let zimmerleute = sanft.then(|| haeuser::vorarbeit(&welt));
             weit(0.04);
-            let mut natur = lade("Landschaft", || Landschaft::neu(&mut b, &welt));
+            let mut natur = lade("Landschaft", || {
+                Landschaft::neu(&mut b, &welt, || {
+                    let Some(w) = &mut beiwagen else { return };
+                    // Every new thing waits for its own shader, and that one for all that stand before it: so first the sky, then all shaders, and only then the village.
+                    w.himmel();
+                    w.fahre();
+                    lade("Farben bestellen", formen::farben_bestellen);
+                    warte(formen::figuren_gelesen);
+                    w.ruhe();
+                })
+            });
             weit(0.34);
             lade("Bilder", tafel::vorrat_an_bildern);
             let mut kamera = kamera::Kamera::neu(&mut b);
@@ -230,11 +243,6 @@ impl Spiel {
             let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
             wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
             natur.gluehen(schein);
-            if let Some(w) = &mut beiwagen {
-                warte(formen::figuren_gelesen);
-                w.himmel();
-                w.fahre();
-            }
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -354,12 +362,20 @@ impl Spiel {
         }
         true
     }
-    /// A trace in a hurry: of all its orders only buttons mean anything before the town stands.
+    /// A trace in a hurry: of all its orders only buttons and `stand laden` mean anything before the town stands.
     fn spiele_vor(&mut self) {
         let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
         let Some(s) = self.spur.as_mut().filter(|s| s.eilig) else { return };
         s.mass = mass;
-        let Some(z) = s.naechste().filter(|z| z[0] == "knopf") else { return };
+        let Some(z) = s.naechste() else { return };
+        if z[0] == "stand"
+            && let Some(i) = z.get(2).and_then(|i| i.parse().ok())
+        {
+            self.post.borrow_mut().push(Wunsch::Laden(i));
+        }
+        if z[0] != "knopf" {
+            return;
+        }
         let wort = z[1..].join(" ");
         let mut wo = None;
         self.auf_dem_tisch(|t| wo = spur::finde(&t.wurzel, &wort));

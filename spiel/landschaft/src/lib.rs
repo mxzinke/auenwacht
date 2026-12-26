@@ -66,7 +66,8 @@ pub struct Landschaft {
     belegung: bool,
 }
 impl Landschaft {
-    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
+    /// `himmel_steht` comes as soon as sun and sky are there and nothing else.
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt, himmel_steht: impl FnOnce()) -> Self {
         fn lade<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
             let _p = profil::lade(name);
             tu()
@@ -78,6 +79,7 @@ impl Landschaft {
             eltern.add_child(&k);
             k
         };
+        himmel_steht();
         let mut boden = lade("Boden", || boden::Boden::neu(&mut gruppe("Boden"), welt));
         let wald = lade("Wald", || wald::Wald::neu(&mut gruppe("Wald"), welt));
         let kraut = lade("Kraut", || kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden));
