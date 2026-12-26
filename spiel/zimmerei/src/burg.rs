@@ -157,11 +157,24 @@ fn ring(w: &mut Werk, stufe: u8) {
     let n = if w.nah { 60 } else { 30 };
     let h = MAUER[stufe as usize];
     let spanne = TAU - 2. * OFFEN;
-    for j in 0..n {
-        let (d, e) = (radial(OFFEN + spanne * j as f32 / n as f32), radial(OFFEN + spanne * (j + 1) as f32 / n as f32));
-        w.flaeche(0.02, Erde, BODEN * 1.62, &[Y * 0.043, d * r + Y * 0.043, e * r + Y * 0.043]);
-    }
-    w.flaeche(0.02, Erde, BODEN * 1.62, &[Y * 0.043, radial(-OFFEN) * r + Y * 0.043, radial(OFFEN) * r + Y * 0.043]);
+    // In rings, so that snow and rain reach the yard and end where a roof does: one slice from the middle of the keep to
+    // the wall counts as covered, and the yard stayed brown all winter.
+    let ringe: &[f32] = if w.nah { &[0., 0.3, 0.45, 0.6, 0.75, 0.88, 1.] } else { &[0., 0.4, 0.7, 1.] };
+    w.zertreten(|w| {
+        for j in 0..=n {
+            let auf = |j: usize| radial(OFFEN + spanne * j as f32 / n as f32) * r;
+            // The last slice is the way in through the gate.
+            let (d, e) = (auf(j), if j == n { auf(0) } else { auf(j + 1) });
+            for u in ringe.windows(2) {
+                let p = |d: V, t: f32| d * t + Y * 0.043;
+                if u[0] == 0. {
+                    w.flaeche(0.02, Erde, BODEN * 1.62, &[p(d, 0.), p(d, u[1]), p(e, u[1])]);
+                } else {
+                    w.flaeche(0.02, Erde, BODEN * 1.62, &[p(d, u[0]), p(d, u[1]), p(e, u[1]), p(e, u[0])]);
+                }
+            }
+        }
+    });
     if stufe == 0 {
         return palisade(w, h);
     }

@@ -98,10 +98,13 @@ fn hopfen(w: &mut Werk, b: f32, t: f32, h: f32) {
             let p = a + (e - a) * t + V(w.los.zw(-0.12, 0.12), w.los.zw(-0.24, 0.06), w.los.zw(0.05, 0.17));
             let gruen = V(0.26, 0.46, 0.06) * w.los.zw(0.6, 1.4);
             let r = if w.nah { 0.13 } else { 0.24 };
-            w.laub(p - Y * r * 0.9, p + Y * r * 0.7, gruen, r);
-            if w.nah && i % 2 == 0 {
-                w.laub(p + V(0.05, -0.26, 0.05), p + V(0.05, -0.08, 0.05), V(0.95, 1.15, 0.26), 0.055);
-            }
+            // Hops die back in autumn and climb up again in spring.
+            w.pflanze(i as usize, |w| {
+                w.laub(p - Y * r * 0.9, p + Y * r * 0.7, gruen, r);
+                if w.nah && i % 2 == 0 {
+                    w.laub(p + V(0.05, -0.26, 0.05), p + V(0.05, -0.08, 0.05), V(0.95, 1.15, 0.26), 0.055);
+                }
+            });
         }
     };
     let (x, z) = (b / 2. - 0.14, t / 2. - 0.05);

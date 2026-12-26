@@ -62,10 +62,8 @@ fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, grund: V) {
         }
     }
 }
-/// Trodden ground. The mark in its v tells haus.gdshader to let the feet show through the snow.
+/// A patch of trodden ground.
 pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
-    let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Erde | Eisen)).map_or(0, |n| n.uv.len());
-    let vorher = zahl(w);
     let weit: [f32; 11] = std::array::from_fn(|_| w.los.zw(0.67, 1.05));
     // Between two corners once further out, once further in: nobody treads a polygon.
     let ring: [V; 22] = std::array::from_fn(|i| {
@@ -73,12 +71,11 @@ pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
         let r = if i % 2 == 0 { weit[i / 2] } else { (weit[i / 2] + weit[(i / 2 + 1) % 11]) * if i % 4 == 1 { 0.55 } else { 0.45 } };
         p + (x * a.0 + z * a.2) * r
     });
-    for i in 0..22 {
-        w.flaeche(0.088, Erde, c, &[p, ring[i], ring[(i + 1) % 22]]);
-    }
-    if let Some(n) = w.netze.iter_mut().find(|n| matches!(n.stoff, Erde | Eisen)) {
-        n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
-    }
+    w.zertreten(|w| {
+        for i in 0..22 {
+            w.flaeche(0.088, Erde, c, &[p, ring[i], ring[(i + 1) % 22]]);
+        }
+    });
 }
 
 /// The baker works before his house, table and oven on one level.

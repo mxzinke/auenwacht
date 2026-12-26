@@ -421,7 +421,7 @@ impl Tier {
         }
         self.wolle = dick;
         for x in self.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
-            x.cast::<MeshInstance3D>().set_instance_shader_parameter("wolle", &(0.08 * dick - 0.055).to_variant());
+            x.cast::<MeshInstance3D>().set_instance_shader_parameter("wolle", &(0.06 * dick - 0.028).to_variant());
         }
     }
     fn bewege(&mut self, dt: f32, zeigt: bool) {
