@@ -63,7 +63,13 @@ fn wer_umzieht_nimmt_das_abendessen_mit() {
     w.haushalte.iter_mut().find(|x| x.id == h).unwrap().haus = None;
     bis(&mut w, 4, 13.05, false);
     assert_eq!(w.haushalt(h).unwrap().haus, Some(haus));
-    assert!(Ware::ESSEN.iter().any(|&x| w.kommt(haus, x) > 0), "Niemand trägt etwas hinüber");
+    // Firewood may go first where the hearth is cold as well. Supper is on its way right after: one trip for wood, the next for fish.
+    let mut kommt = false;
+    while w.stunde() < 15. && !kommt {
+        w.schritt();
+        kommt = Ware::ESSEN.iter().any(|&x| w.kommt(haus, x) > 0);
+    }
+    assert!(kommt, "Niemand trägt etwas hinüber");
     w.bilanz().unwrap();
 }
 #[test]

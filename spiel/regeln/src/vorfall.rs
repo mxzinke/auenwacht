@@ -442,7 +442,16 @@ impl Welt {
             };
             let fremd = |n: u8| (10..28).contains(&n);
             let gleich = |n: u8| n == s.nummer() || fremd(n) && fremd(s.nummer());
-            if ja && (wiederholen || !self.vorfaelle.iter().any(|v| gleich(v.0) && v.1 + ruht(v.0) > tag) && !self.fassungen(s).is_empty()) {
+            // Once the village has grown, the same thing only comes back after eight others had their turn, or twelve days.
+            // Counted in what was told, not in what began and nobody noticed.
+            let wieder = || {
+                let Some(i) = self.chronik.iter().rposition(|a| a.nr == s.nummer()) else { return true };
+                let mut andere: Vec<u8> = self.chronik[i + 1..].iter().map(|a| a.nr).collect();
+                andere.sort_unstable();
+                andere.dedup();
+                tag < 8 || andere.len() >= 8 || self.chronik[i].tag + 12 <= tag
+            };
+            if ja && (wiederholen || !self.vorfaelle.iter().any(|v| gleich(v.0) && v.1 + ruht(v.0) > tag) && wieder() && !self.fassungen(s).is_empty()) {
                 arten.push(s);
             }
         };

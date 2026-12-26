@@ -298,7 +298,9 @@ impl Welt {
                     _ => b.mass(),
                 };
                 let garten = (b.art == Art::Wohnhaus).then(|| (b.garten([0., 0.]), b.dreh, [4., 6.4]));
-                [(b.ort, b.dreh, m)].into_iter().chain(garten)
+                // Tables, benches and the row of goods before the front: nobody sits down in a bush.
+                let vorn = b.art.vorbau().iter().map(|&(x, z, mass)| (b.welt([x * b.reihe(), z]), b.dreh, mass)).collect::<Vec<_>>();
+                [(b.ort, b.dreh, m)].into_iter().chain(garten).chain(vorn)
             })
             .collect();
         // Thousands of bushes against hundreds of yards: first the cheap question.
