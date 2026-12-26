@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled;
-stencil_mode write,1;
 #include "res://natur/fuge.gdshaderinc"
 instance uniform float fortschritt = 1.0;
 global uniform float tageslicht;

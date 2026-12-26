@@ -13,6 +13,7 @@ const RADIUS: f32 = 1.6;
 const STEIL: f32 = 1.35;
 thread_local!(static AN: Cell<bool> = const { Cell::new(true) });
 thread_local!(static KRAFT: Cell<f32> = const { Cell::new(2.4) });
+thread_local!(pub(crate) static KANTEN: Cell<bool> = const { Cell::new(true) });
 thread_local!(static WERK: RefCell<Option<Werk>> = const { RefCell::new(None) });
 
 /// Turns the shade on or off. Where the picture is drawn on a thread of its own no hook of ours may run: there it is Godot's.
@@ -28,7 +29,7 @@ pub fn kraft(luft: &mut Gd<Environment>, wie: f32) {
 }
 
 struct Werk {
-    /// Depth, depth of an unsmoothed picture, gather, soften, mix.
+    /// Depth, depth of an unsmoothed picture, gather, soften, mix and look for edges.
     schritte: Vec<(Rid, Rid)>,
     linse: Rid,
     spiegel: Rid,
@@ -53,7 +54,7 @@ fn werk(chip: &mut Gd<RenderingDevice>) -> Option<Werk> {
 
 pub const ORT: &str = "fugen";
 pub const TIEFE: &str = "tiefe";
-pub const NORMALEN: &str = "normalen";
+const NORMALEN: &str = "normalen";
 pub const SCHATTEN: &str = "schatten";
 
 /// To be called when the depth is there and nothing else is painted yet.
@@ -69,25 +70,21 @@ pub fn rechne(was: &Gd<RenderData>, puffer: &mut Gd<RenderSceneBuffersRd>) {
         let klein = (gross + Vector2i::new(3, 3)) / 4;
         let glatt = puffer.get_msaa_3d() != ViewportMsaa::DISABLED;
         let wozu = (TextureUsageBits::SAMPLING_BIT | TextureUsageBits::STORAGE_BIT | TextureUsageBits::CAN_COPY_TO_BIT).ord() as u32;
-        let neu = !puffer.has_texture(ORT, SCHATTEN);
         let mut blatt = |name: &str, art: DataFormat, mass: Vector2i, lagen: u32| puffer.create_texture(ORT, name, art, wozu, TextureSamples::SAMPLES_1, mass, lagen, 1, true, false);
         let tiefe = blatt(TIEFE, DataFormat::R32_SFLOAT, gross, 1);
         let normalen = blatt(NORMALEN, DataFormat::R8G8B8A8_UNORM, gross, 1);
         let fern = blatt("fern", DataFormat::R16_SFLOAT, klein, 4);
         let eins = blatt("eins", DataFormat::R8G8_UNORM, klein, 4);
         let zwei = blatt("zwei", DataFormat::R8G8_UNORM, klein, 4);
-        let schatten = blatt(SCHATTEN, DataFormat::R8_UNORM, gross, 1);
+        let schatten = blatt(SCHATTEN, DataFormat::R8G8_UNORM, gross, 1);
         let an = AN.get();
-        if neu || !an {
-            chip.texture_clear(schatten, Color::WHITE, 0, 1, 0, 1);
-        }
         // It comes with the depth the way the chip keeps it.
         let p = lage.get_cam_projection();
         let mut wie = PackedByteArray::new();
         for z in [gross.x, gross.y, klein.x, klein.y] {
             wie.extend(z.to_le_bytes());
         }
-        for z in [1. / p.cols[0].x, 1. / p.cols[1].y.abs(), p.cols[2].z, p.cols[3].z, RADIUS, KRAFT.get(), STEIL, 0.5, 0.06, 0.02] {
+        for z in [1. / p.cols[0].x, 1. / p.cols[1].y.abs(), p.cols[2].z, p.cols[3].z, RADIUS, if an { KRAFT.get() } else { 0. }, STEIL, 0.5, 0.06, 0.02, KANTEN.get() as u8 as f32] {
             wie.extend(z.to_le_bytes());
         }
         use UniformType as U;
@@ -103,9 +100,9 @@ pub fn rechne(was: &Gd<RenderData>, puffer: &mut Gd<RenderSceneBuffersRd>) {
                 (2, array![&sicht(0, w.spiegel, fern), &sicht(1, w.linse, normalen), &bild(2, eins)], flach(klein), 4),
                 (3, array![&sicht(0, w.spiegel, eins), &bild(1, zwei)], flach(klein), 4),
                 (3, array![&sicht(0, w.spiegel, zwei), &bild(1, eins)], flach(klein), 4),
-                (4, array![&sicht(0, w.linse, eins), &bild(1, schatten)], flach(gross), 1),
             ]);
         }
+        liste.push((4, array![&sicht(0, w.linse, eins), &sicht(1, w.linse, normalen), &sicht(2, w.spiegel, tiefe), &bild(3, schatten)], flach(gross), 1));
         let l = chip.compute_list_begin();
         for (nr, teile, [x, y], z) in liste {
             let (stoff, weg) = w.schritte[nr];

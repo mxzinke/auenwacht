@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled;
-stencil_mode write,1;
 #include "res://natur/fuge.gdshaderinc"
 global uniform float schnee;
 global uniform float tageslicht;

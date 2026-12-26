@@ -1,7 +1,6 @@
 // Goods and tools. The corner colour is the mean of the painted layer in UV2.x, its alpha the open sky.
 shader_type spatial;
 render_mode cull_disabled;
-stencil_mode write,1;
 #include "res://natur/fuge.gdshaderinc"
 uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -78,7 +77,9 @@ void fragment() {
 	if (lage == LICHT) {
 		EMISSION = COLOR.rgb * (.15 + 1.9 * (1. - tageslicht)) * (.55 + .45 * abs(dot(NORMAL, VIEW)));
 	}
-	AO = min(FUGE, COLOR.a);
+	vec3 rand=fugenwert(SCREEN_UV,VIEWPORT_SIZE);
+	KANTEN(rand,normalize(NORMAL+(TANGENT*(n.r*2.-1.)+BINORMAL*(n.g*2.-1.))*NORMAL_MAP_DEPTH),NORMAL)
+	AO = min(rand.x, COLOR.a);
 	AO_LIGHT_AFFECT = .45;
 	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));

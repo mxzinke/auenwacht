@@ -71,7 +71,7 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabbild", "vorabschatten"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
                         "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
@@ -80,7 +80,7 @@ impl Licht {
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                         "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                        "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
+                        "vorabtiefe" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
                         "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),
                     };
@@ -153,6 +153,7 @@ impl Licht {
         let mut bild = MeshInstance3D::new_alloc();
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
+        bild.set_visible(crate::vorab::nebenher());
         eltern.add_child(&bild);
         let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
@@ -172,7 +173,10 @@ impl Licht {
             "x_schatten" => self.licht.set_shadow(an),
             // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
             "x_gegen" => self.gegen.set_visible(an),
-            "x_kanten" => self.linien.set_visible(an),
+            "x_kanten" => {
+                crate::fugen::KANTEN.set(an);
+                self.linien.set_visible(an && crate::vorab::nebenher());
+            }
             "x_himmel" => {
                 self.luft.set_ambient_source(if an { env::AmbientSource::SKY } else { env::AmbientSource::COLOR });
                 self.luft.set_reflection_source(if an { env::ReflectionSource::SKY } else { env::ReflectionSource::DISABLED });

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
-stencil_mode write,1;
 #include "res://natur/fuge.gdshaderinc"
+global uniform vec3 sonnenlicht;
 #include "wiese.gdshaderinc"
 #include "gestein.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
@@ -41,7 +41,6 @@ void vertex(){
     flanke=NORMAL;
 }
 void fragment(){
-    AO=FUGE;
     SPECULAR=0.;
     vec3 n=normalize(FRONT_FACING ? NORMAL : -NORMAL);
     n=mat3(INV_VIEW_MATRIX)*n;
@@ -54,6 +53,9 @@ void fragment(){
     float weiss=schnee*felsschnee(ort,glatt,n);
     NORMAL=mat3(VIEW_MATRIX)*normalize(mix(n,glatt,.8*weiss));
     ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),weiss));
+    vec3 rand=fugenwert(SCREEN_UV,VIEWPORT_SIZE);
+    AO=rand.x;
     ROUGHNESS=.97;
     IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    KANTEN(rand,NORMAL,mat3(VIEW_MATRIX)*glatt)
 }

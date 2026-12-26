@@ -25,6 +25,8 @@ layout(push_constant, std430) uniform Wie {
 	float fein;
 	float horizont;
 	float schaerfe;
+	// Nought: no edges.
+	float linie;
 } wie;
 
 float meter(float d) {
@@ -156,12 +158,12 @@ void main() {
 #endif
 
 #ifdef MISCHEN
+// The four pictures together, and the edges: where two faces meet, not where one of them bends.
 layout(set = 0, binding = 0) uniform sampler2DArray von;
-layout(r8, set = 0, binding = 1) uniform restrict writeonly image2D hin;
-void main() {
-	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
-	if (any(greaterThanEqual(p, wie.gross))) return;
-	vec2 e = 1. / vec2(wie.gross);
+layout(set = 0, binding = 1) uniform sampler2D normalen;
+layout(set = 0, binding = 2) uniform sampler2D tiefen;
+layout(rg8, set = 0, binding = 3) uniform restrict writeonly image2D hin;
+float schatten(ivec2 p, vec2 e) {
 	int x = p.x & 1, y = p.y & 1;
 	vec2 hier = texelFetch(von, ivec3(p >> 2, x + 2 * y), 0).xy;
 	vec4 k = kanten(hier.y);
@@ -171,6 +173,34 @@ void main() {
 	float schraeg = textureLod(von, vec3((m + f - .5 + weg) * e, (1 - x) + 2 * (1 - y)), 0.).x;
 	vec4 w = vec4(1., (k.x + k.y) * .5, (k.z + k.w) * .5, 0.);
 	w.w = (w.y + w.z) * .5;
-	imageStore(hin, p, vec4(dot(vec4(hier.x, quer, laengs, schraeg), w) / dot(w, vec4(1.))));
+	return dot(vec4(hier.x, quer, laengs, schraeg), w) / dot(w, vec4(1.));
+}
+vec2 lage(vec2 uv) {
+	return textureLod(normalen, uv, 0.).xy;
+}
+float weit(vec2 uv) {
+	return meter(textureLod(tiefen, uv, 0.).r);
+}
+float kante(ivec2 p, vec2 e) {
+	float d = meter(texelFetch(tiefen, p, 0).r);
+	if (d >= 105.) return 0.;
+	vec2 uv = (vec2(p) + .5) * e, px = max(1., float(wie.gross.y) / 1100.) * mix(1.5, 1., smoothstep(12., 45., d)) * e, b = px * 2.6;
+	vec2 r = uv + vec2(px.x, 0.), l = uv - vec2(px.x, 0.), o = uv - vec2(0., px.y), u = uv + vec2(0., px.y);
+	// Fine and broad together: a thin line with a soft seam.
+	float fein = 2. * (lage(r).x - lage(l).x + lage(o).y - lage(u).y);
+	float breit = 2. * (lage(uv + vec2(b.x, 0.)).x - lage(uv - vec2(b.x, 0.)).x + lage(uv - vec2(0., b.y)).y - lage(uv + vec2(0., b.y)).y);
+	float krumm = .62 * fein + .38 * breit;
+	// Between two tiles there is a rim of a point's width: beyond that one everything faces the same way again.
+	krumm *= smoothstep(.30, .60, max(abs(fein), abs(breit))) * smoothstep(.45, .85, breit * sign(krumm));
+	if (krumm == 0.) return 0.;
+	// Only within one body, never across an outline.
+	float sprung = max(abs(weit(r) + weit(l) - 2. * d), abs(weit(o) + weit(u) - 2. * d));
+	return clamp(krumm, -1., 1.) * (1. - smoothstep(.006 * d + .02, .012 * d + .10, sprung)) * (1. - smoothstep(38., 105., d));
+}
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(p, wie.gross))) return;
+	vec2 e = 1. / vec2(wie.gross);
+	imageStore(hin, p, vec4(wie.kraft > 0. ? schatten(p, e) : 1., wie.linie * (kante(p, e) * 127. + 128.) / 255., 0., 0.));
 }
 #endif

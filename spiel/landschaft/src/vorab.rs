@@ -49,7 +49,6 @@ impl ICompositorEffect for Vorab {
             let fertig = match b.name {
                 BILD => puffer.get_color_texture(),
                 TIEFE => puffer.get_texture(fugen::ORT, fugen::TIEFE),
-                NORMALEN => puffer.get_texture(fugen::ORT, fugen::NORMALEN),
                 _ => puffer.get_texture(fugen::ORT, fugen::SCHATTEN),
             };
             if b.bild.as_ref().is_none_or(|b| b.get_texture_rd_rid() != fertig) {
@@ -95,7 +94,6 @@ pub fn stoppe(an: bool) {
 }
 
 const TIEFE: &str = "vorabtiefe";
-const NORMALEN: &str = "vorabnormalen";
 const BILD: &str = "vorabbild";
 const SCHATTEN: &str = "vorabschatten";
 
@@ -151,7 +149,7 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
-        .chain([(&[TIEFE, NORMALEN, SCHATTEN][..], W::PRE_OPAQUE, ""), (&[BILD], W::PRE_TRANSPARENT, "")])
+        .chain([(&[TIEFE, SCHATTEN][..], W::PRE_OPAQUE, ""), (&[BILD], W::PRE_TRANSPARENT, "")])
         .map(|(namen, wann, stufe)| {
             let mut v = Vorab::new_gd();
             v.set_effect_callback_type(wann);

@@ -1,7 +1,6 @@
 // Every part of a house knows when it is built. Colours come divided by three.
 shader_type spatial;
 render_mode cull_back;
-stencil_mode write,1;
 #include "res://natur/fuge.gdshaderinc"
 uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bild_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -217,7 +216,9 @@ void fragment() {
 		float glanz=clamp(1.-abs(dot(flach,VIEW)),0.,1.);
 		EMISSION+=(farbe*.6+vec3(.022,.028,.034))*film*glanz*glanz*(.13+.87*tageslicht);
 	}
-	AO = min(FUGE, schatten * mix(.57,1.,sockel));
+	vec3 rand=fugenwert(SCREEN_UV,VIEWPORT_SIZE);
+	KANTEN(rand,NORMAL,flach)
+	AO = min(rand.x, schatten * mix(.57,1.,sockel));
 	AO_LIGHT_AFFECT = 0.35;
 	IRRADIANCE = himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 	RADIANCE = himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));

@@ -1,7 +1,6 @@
 // Embers: the corner colour is what they are when the bellows blow, black coal when nobody tends them.
 shader_type spatial;
 render_mode cull_disabled;
-stencil_mode write,1;
 #include "res://natur/fuge.gdshaderinc"
 global uniform float tageslicht;
 instance uniform float glut = 1.;
