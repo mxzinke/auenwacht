@@ -224,6 +224,10 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 
 Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort geworden ist.
 
+**Das erste Brot liegt vor dem ersten Schnee.** Der Bäcker fragt gleich nach dem Müller, vor allen anderen. Der Ring wartet mit seinen Pfählen, solange einem Haus Stämme oder Bretter fehlen. Wer dem Vogt in Ruhe folgt, erntet in jedem Tal in der 145. Minute und isst um die 150. eigenes Brot, eine Stunde vor dem Winter. Bei der Brotprobe schuldet jedes von 48 Tälern Ernte und Brot.
+
+**Ein Marktflecken braucht einen Herrn.** Ein Dorf kommt allein zurecht. Ab Marktflecken murren die Leute nach vier Tagen ohne jeden Befehl, und ab dem achten packt je Jahreszeit eine satte Familie die Koffer, bis noch 40 Leute da sind. Ein einziges Wort genügt, auch ein Nein am Tor, dann packen sie wieder aus.
+
 **Vorhaben geben dem Geld ein Ziel.** Ab dem Rang Dorf bietet die Burg höchstens zwei zugleich an, mit Preis und Wirkung als Zeichen. Die Taler bekommt der Meister, die Steine trägt das Dorf selbst hin. Wer abbricht, bevor etwas steht, bekommt die Taler zurück.
 
 | Vorhaben | Taler | Wirkung |
@@ -236,7 +240,7 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 | Zuchtbulle, ab Marktkreuz, mit einer Weide und Hirten | 160 | je Bauernhof alle vier Tage ein Kalb, höchstens drei; ein Händler zahlt 20 Taler je großes Kalb; zwei Bündel Wolle mehr im Jahr. Ohne Hirten geht er öfter spazieren |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
 
-**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Ist das Tal voll, nennt der Vogt den Acker oder das Haus, das weichen muss. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen.
+**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Ist das Tal voll, nennt der Vogt den Acker oder das Haus, das weichen muss. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen. Darum meldet sich der Baumeister, sobald der Grundstein bezahlbar ist, und nicht erst mit der Rate für den Chor.
 
 | Teil | Taler | Steht er, dann |
 |---|---|---|
