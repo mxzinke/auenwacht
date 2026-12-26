@@ -351,7 +351,7 @@ const KORB: u16 = 6;
 pub struct Tagwerk {
     pub(crate) tag: u32,
     auf: bool,
-    arbeit: bool,
+    pub arbeit: bool,
     mittag: bool,
     pause: bool,
     pub(crate) abend: bool,
@@ -3417,6 +3417,8 @@ mod tests {
     #[test]
     fn am_stand_nur_kaufen_was_da_ist() {
         let mut w = Welt::neu(1);
+        // On other days nobody comes over just to look.
+        w.zeit = 3.4 * crate::TAG as f64;
         let id = w.stelle_hin(Marktplatz, [24., 12.], 0.);
         let mut m = w.leute.remove(0);
         let heim = w.heim(m.haushalt);

@@ -75,7 +75,7 @@ void vertex() {
     } else if(art==6){
         float a=TIME*(.68+k*.66)+k*47.;
         p+=vec3(cos(a),.22*cos(a*3.),sin(a*.6))*(.4+1.4*k);
-        p+=rechts*uv.x*.27+hoch*uv.y*.19;
+        p+=rechts*uv.x*.19+hoch*uv.y*.13;
         farbe=vec4(.11,.69,.74,.94);
     } else {
         p.xz+=vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
@@ -124,7 +124,10 @@ void fragment(){
     }
     if(art==6){
         float fluegel=abs(d.y-d.x*(.24+.31*abs(sin(TIME*52.))));
-        ALPHA=farbe.a*max(1.-smoothstep(.025,.061,d.x),(.76-smoothstep(.35,.52,d.x))*(1.-smoothstep(.03,.085,fluegel)));
-        ALBEDO*=.44+smoothstep(.026,.085,d.x);
+        // A thin bright body between four wings of glass.
+        float koerper=1.-smoothstep(.020,.045,d.x);
+        float glas=(1.-smoothstep(.35,.50,d.x))*(1.-smoothstep(.03,.085,fluegel));
+        ALPHA=farbe.a*max(koerper*(1.-smoothstep(.36,.46,d.y)),glas*.30);
+        ALBEDO=mix(vec3(.70,.80,.80)*mix(.3,1.,tageslicht),ALBEDO*.7,koerper);
     }
 }

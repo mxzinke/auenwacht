@@ -374,10 +374,6 @@ impl Welt {
     }
     fn schwelle(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some(b) = self.bau(self.heim(m.haushalt)).filter(|b| abstand(b.ort, m.ort) < NAH) else { return false };
-        // One broom in each house.
-        if self.dorf().any(|x| x.haushalt == m.haushalt && x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Fegen, ..)))) {
-            return false;
-        }
         p.extend([Tun::Geh(self.fegeplatz(m.id, b)), Tun::Schau(b.tuer()), tu(Haltung::Fegen, 17.)]);
         true
     }
@@ -424,6 +420,10 @@ impl Welt {
         let mut orte =
             (0..3).map(|k| gruen(runde + k)).filter(|o| self.karte.frei(*o)).take(1).chain(self.marktleben(heim)).filter(|o| abstand(*o, heim) < SPIELWEG).collect::<Vec<_>>();
         orte.sort_by(|a, b| abstand(*a, heim).total_cmp(&abstand(*b, heim)));
+        // Now and then the game moves over to the other one.
+        if (runde + m.haushalt) % 12 == 1 {
+            orte.reverse();
+        }
         orte.first().copied().unwrap_or(heim)
     }
     /// Too far for a child, from its own door and from the well.

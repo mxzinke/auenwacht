@@ -386,11 +386,13 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
         m.pfad.clear();
         m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 12., Wirkung::Gib(welt::Stelle::Bau(id), Ware::Stamm, 0))].into();
     }
+    // With firewood at some other door they may stand closer.
+    let am_lager = |m: &Mensch| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(b), ..))) if *b == id);
     let mut dicht = 9f32;
     let mut da = 0;
     for _ in 0..600 {
         w.schritt();
-        let legt: Vec<Ort> = w.leute.iter().filter(|m| vier.contains(&m.id) && m.haltung == Haltung::Ablegen).map(|m| m.ort).collect();
+        let legt: Vec<Ort> = w.leute.iter().filter(|m| vier.contains(&m.id) && m.haltung == Haltung::Ablegen && am_lager(m)).map(|m| m.ort).collect();
         da = da.max(legt.len());
         for (k, a) in legt.iter().enumerate() {
             dicht = legt[..k].iter().map(|b| abstand(*a, *b)).fold(dicht, f32::min);
@@ -660,6 +662,10 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
         if (w.zeit * 10.).round() as u64 % 200 == 0 {
             spieler::regiere(&mut w, &mut suche)
         }
+        // Every hour the threshold waits again for whoever has no work. By itself it hardly ever meets two at once.
+        if i % 450 == 0 {
+            w.leute.iter_mut().filter(|m| m.arbeit.is_none()).for_each(|m| m.tagwerk.arbeit = false);
+        }
         if i % 10 != 0 {
             continue;
         }
@@ -671,6 +677,7 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
             }
         }
     }
+    println!("{zu_zweit} times two of one house swept together");
     assert!(zu_zweit > 0, "nobody of one house swept together, the test saw nothing");
     assert_eq!(eng, 0, "{eng} of {zu_zweit} times two of one house swept closer than a metre");
 }
