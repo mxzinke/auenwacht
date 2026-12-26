@@ -1850,7 +1850,8 @@ impl Leute {
             // The watchman's lantern lights his way, by day it stays at home.
             let laterne = traegt_licht.is_none() && c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
             let verloren = match m.rolle {
-                Rolle::Raeuber(b) if m.tot.is_some() && m.bahre.is_none() && f.fackel.is_some() => Some(b),
+                // Until they lift him it lies beside him.
+                Rolle::Raeuber(b) if m.tot.is_some() && m.bahre.as_ref().is_none_or(|b| b.hub <= 0.) && f.fackel.is_some() => Some(b),
                 _ => None,
             };
             if let Some(bande) = traegt_licht.or(verloren) {
