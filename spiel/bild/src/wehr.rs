@@ -213,8 +213,8 @@ pub struct Belagerung {
     getragen: Option<Transform3D>,
     schwung: f32,
     /// The crack in each battered gate, and how far it has run.
-    risse: HashMap<u32, (Gd<Decal>, usize)>,
-    rissbilder: Vec<Gd<ImageTexture>>,
+    risse: HashMap<u32, (Gd<MeshInstance3D>, usize)>,
+    rissbilder: Vec<crate::fleck::Sorte>,
 }
 impl Belagerung {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -264,26 +264,21 @@ impl Belagerung {
         for b in &welt.bauten {
             let Some(n) = reisst(b) else { continue };
             if self.rissbilder.is_empty() {
-                self.rissbilder = (0..RISSE).map(riss).collect();
+                self.rissbilder = (0..RISSE).map(|n| crate::fleck::Sorte::neu(&riss(n))).collect();
             }
-            let bild = &self.rissbilder[n];
-            let r = self.risse.entry(b.id).or_insert_with(|| {
-                let mut d = Decal::new_alloc();
-                // Thin enough to reach the leaves only, not the grating and not the ram.
-                d.set_size(Vector3::new(2.7, 0.5, 2.7));
-                d.set_upper_fade(0.);
-                d.set_lower_fade(0.);
+            if self.risse.get(&b.id).is_some_and(|r| r.1 != n)
+                && let Some(mut r) = self.risse.remove(&b.id)
+            {
+                r.0.queue_free();
+            }
+            self.risse.entry(b.id).or_insert_with(|| {
                 let z = if b.steht_als() > 0 { -0.3 } else { 0.06 };
                 let o = b.welt([0., z]);
                 let auf = Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2);
-                d.set_transform(Transform3D::new(auf, Vector3::new(o[0], fuss(welt, b) + 1.2, o[1])));
-                self.wurzel.add_child(&d);
-                (d, RISSE)
+                let wo = Transform3D::new(auf, Vector3::new(o[0], fuss(welt, b) + 1.2, o[1]));
+                // Thin enough to reach the leaves only, not the grating and not the ram. The split wood is paler than the leaves.
+                (self.rissbilder[n].lege(&mut self.wurzel, wo, Vector3::new(2.7, 0.5, 2.7), Color::from_rgb(5.5, 8., 14.), 0., 1e4), n)
             });
-            if r.1 != n {
-                r.0.set_texture(decal::DecalTexture::ALBEDO, bild);
-                r.1 = n;
-            }
         }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 3], rammtakt: f32, dt: f32) {

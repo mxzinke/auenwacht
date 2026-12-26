@@ -1,12 +1,12 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/fuge.gdshaderinc"
 #include "korn.gdshaderinc"
 
 // Height on the ear, below zero on everything else.
 varying float korn;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float s=INSTANCE_CUSTOM.x;
@@ -59,8 +59,10 @@ void vertex(){
     }
     // Round ears take the sun on one side, the rest is lit as the field.
     NORMAL=normalize(mix(vec3(0.,1.,0.),NORMAL,teil==1. ? .8 : .0));
+    SONNENWAERTS_WELT
 }
 void fragment(){
+    SEITE
     AO=FUGE;
     SPECULAR=0.;
     ROUGHNESS=1.;
@@ -72,5 +74,5 @@ void fragment(){
         c*=mix(.95,.62+.52*kerbe,1.-smoothstep(.15,.5,fwidth(reihe)))*mix(.86,1.14,korn);
     }
     ALBEDO=mond(mix(c,schneeton(),schnee*.35));
-    HIMMELSLICHT
+    BELICHTE_LAUB
 }

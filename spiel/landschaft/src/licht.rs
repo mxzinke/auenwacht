@@ -19,6 +19,7 @@ pub struct Licht {
     immer: bool,
     pub wetter: Wetter,
     pub niederschlag: f32,
+    tag: f32,
     /// How far the shadows reach.
     weit: f32,
     hoehe: f32,
@@ -34,6 +35,8 @@ pub struct Licht {
     /// The curve every picture goes through, and the daylight it was drawn for.
     ton: Gd<godot::classes::Gradient>,
     getont: f32,
+    himmel: Flaechenlicht,
+    blitzt: bool,
 }
 
 fn stand(welt: &Welt) -> (f64, f32, f32) {
@@ -111,6 +114,9 @@ pub fn angaben() {
             "dunst",
             "dunstfarbe",
             "dunstsonne",
+            "lampen",
+            "lampenkarte",
+            "lampenzahl",
             "vorabtiefe",
             "vorabnormalen",
             "vorabbild",
@@ -124,7 +130,7 @@ pub fn angaben() {
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                    "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
+                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
                     "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                     _ => (Typ::FLOAT, 0f32.to_variant()),
                 };
@@ -134,6 +140,13 @@ pub fn angaben() {
     });
 }
 impl Licht {
+    /// How much the ground has to be ready for. 0: everything, 1: neither snow nor rain, and what fell has dried off, 2: broad day as well, when no lamp shows on it.
+    pub fn schnitt(&self) -> usize {
+        match self.niederschlag.max(self.wetter.schnee) < 0.002 && self.wetter.nass < 0.01 {
+            false => 0,
+            true => 1 + (self.tag > 0.999) as usize,
+        }
+    }
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let mut rs = RenderingServer::singleton();
         angaben();
@@ -193,11 +206,14 @@ impl Licht {
             strahl: Vector3::ZERO,
             richtung: Vector3::UP,
             niederschlag: 0.,
+            tag: 0.,
             weit: 78.,
             hoehe: 0.,
             wetter: Wetter::default(),
             licht,
             luft,
+            himmel: Default::default(),
+            blitzt: false,
         };
         s.zeige(welt, 0.);
         s
@@ -216,6 +232,16 @@ impl Licht {
             "x_schatten" => self.licht.set_shadow(an),
             "x_kanten" => RenderingServer::singleton().global_shader_parameter_set("kantenlicht", &(an as u8 as f32).to_variant()),
             _ => (),
+        }
+    }
+    /// Lightning from there, as bright as this: it reaches every face that looks towards it.
+    pub fn blitz(&mut self, woher: Vector3, hell: Vector3) {
+        if hell != Vector3::ZERO || self.blitzt {
+            let mut m = self.himmel;
+            // A little more on all sides: it is so bright that the dip of the curve beside it would eat up all other light.
+            dazu(&mut m, woher, hell, [0.134, 1. / 4., 15. / 32.]);
+            gib(&m);
+            self.blitzt = hell != Vector3::ZERO;
         }
     }
     pub fn nochmal(&mut self) {
@@ -275,6 +301,7 @@ impl Licht {
         // Use hours for twilight so its duration is independent of the season.
         let rand = (h - auf).min(ab - h);
         let tag = stufe(-1.03, 0.76, rand);
+        self.tag = tag;
         let mond = stufe(-0.65, -1.05, rand);
         let westen = stufe(-0.64, -0.34, rand) * stufe(0.76, 0.02, rand);
         let winter = w.schnee;
@@ -344,9 +371,9 @@ impl Licht {
         let erde = v(1.12, 0.95, 0.66).lerp(v(0.95, 1., 1.1), winter).lerp(v(0.7, 0.9, 1.3), 1. - tag) * grau;
         let strahlt = ton * energie * 0.3 * (1. - 0.55 * wolken);
         let himmel = Himmel { oben: licht * 1.7, rand: licht, unten: erde * 0.40, schein: strahlt * 0.8, sonne: richtung };
-        for (name, m) in ["himmel_r", "himmel_g", "himmel_b"].into_iter().zip(himmel.auf_flaechen((gegenton * gegenkraft, gegenrichtung))) {
-            rs.global_shader_parameter_set(name, &Projection { cols: m }.to_variant());
-        }
+        self.himmel = himmel.auf_flaechen();
+        gerichtet(&mut self.himmel, gegenrichtung, gegenton * gegenkraft);
+        gib(&self.himmel);
         self.streulicht = licht;
         luft.set_tonemap_exposure(1.05 + 0.06 * tag);
         if (self.getont - tag).abs() > 0.02 || (self.getont != tag && (tag == 0. || tag == 1.)) {
@@ -385,6 +412,9 @@ impl Licht {
     }
 }
 
+/// What a face gets, whichever way it looks: one matrix each for red, green and blue, see [`Himmel::auf_flaechen`].
+type Flaechenlicht = [[Vector4; 4]; 3];
+
 /// The sky that lights the shade: overhead, along the rim, what the ground throws back, and the brighter half where sun or moon stands.
 struct Himmel {
     oben: Vector3,
@@ -401,31 +431,53 @@ impl Himmel {
         if d.y < 0. { l } else { l * (1. + 0.35 * stufe(0.55, 0.05, d.y)) }
     }
     /// How much of it reaches a face that looks towards `n`: with v = (n, 1) it is v·M·v, one matrix each for red, green and blue.
-    fn auf_flaechen(&self, gegen: (Vector3, Vector3)) -> [[Vector4; 4]; 3] {
+    fn auf_flaechen(&self) -> Flaechenlicht {
         const N: i32 = 400;
         // Even, linear and square share in spherical harmonics: a matt face gathers 1, 2/3 and 1/4 of them. Written out for one direction
         // that is 4 · max(cos, 0) = 3/8 + 2 cos + 15/8 cos², where the matrix holds the linear part twice.
         const ANTEILE: [f32; 3] = [3. / 8., 1., 15. / 8.];
-        let mut m = [[Vector4::ZERO; 4]; 3];
-        let mut dazu = |d: Vector3, l: Vector3, [gleich, gerade, hohl]: [f32; 3]| {
-            for (m, l) in m.iter_mut().zip([l.x, l.y, l.z]) {
-                for (spalte, k) in m.iter_mut().zip([d.x, d.y, d.z]) {
-                    *spalte += Vector4::new(d.x * hohl * k, d.y * hohl * k, d.z * hohl * k, gerade * k) * l;
-                }
-                m[3] += Vector4::new(d.x * gerade, d.y * gerade, d.z * gerade, gleich) * l;
-            }
-        };
-        // The weak light against the sun throws no shadow: it goes in here and costs nothing for each point.
-        dazu(gegen.1, gegen.0, [3. / 32., 1. / 4., 15. / 32.]);
+        let mut m = Flaechenlicht::default();
         for i in 0..N {
             let y = 1. - (2 * i + 1) as f32 / N as f32;
             let (s, c) = (i as f32 * 2.399963).sin_cos();
             let r = (1. - y * y).sqrt();
             let d = Vector3::new(r * c, y, r * s);
-            dazu(d, self.farbe(d) / N as f32, ANTEILE);
+            dazu(&mut m, d, self.farbe(d) / N as f32, ANTEILE);
         }
         m
     }
+}
+fn dazu(m: &mut Flaechenlicht, d: Vector3, l: Vector3, [gleich, gerade, hohl]: [f32; 3]) {
+    for (m, l) in m.iter_mut().zip([l.x, l.y, l.z]) {
+        for (spalte, k) in m.iter_mut().zip([d.x, d.y, d.z]) {
+            *spalte += Vector4::new(d.x * hohl * k, d.y * hohl * k, d.z * hohl * k, gerade * k) * l;
+        }
+        m[3] += Vector4::new(d.x * gerade, d.y * gerade, d.z * gerade, gleich) * l;
+    }
+}
+/// A light from far away that throws no shadow: in here it costs nothing for each point.
+fn gerichtet(m: &mut Flaechenlicht, woher: Vector3, l: Vector3) {
+    dazu(m, woher, l, [3. / 32., 1. / 4., 15. / 32.]);
+}
+fn gib(m: &Flaechenlicht) {
+    let mut rs = RenderingServer::singleton();
+    // The lower half laid over the upper one: nine products in place of twenty.
+    let halb = |m: &[Vector4; 4]| {
+        let z = |i: usize, k: usize| m[i].to_array()[k] * if i == k { 1. } else { 2. };
+        [Vector4::new(z(0, 0), z(0, 1), z(0, 2), z(0, 3)), Vector4::new(0., z(1, 1), z(1, 2), z(1, 3)), Vector4::new(0., 0., z(2, 2), z(2, 3)), Vector4::new(0., 0., 0., z(3, 3))]
+    };
+    for (name, m) in ["himmel_r", "himmel_g", "himmel_b"].into_iter().zip(m) {
+        rs.global_shader_parameter_set(name, &Projection { cols: halb(m) }.to_variant());
+    }
+}
+/// For pictures of single things, away from any valley: `woher` the only light comes and what reaches them from all sides.
+pub fn atelier(woher: Vector3, rings: Vector3) {
+    let mut m = Flaechenlicht::default();
+    m.iter_mut().zip([rings.x, rings.y, rings.z]).for_each(|(m, l)| m[3] = Vector4::new(0., 0., 0., l));
+    gib(&m);
+    let mut rs = RenderingServer::singleton();
+    rs.global_shader_parameter_set("sonnenlicht", &woher.to_variant());
+    rs.global_shader_parameter_set("tageslicht", &1f32.to_variant());
 }
 
 /// Deep, slightly warm shadows by day; the night keeps its open blue ones.
@@ -473,9 +525,12 @@ mod tests {
             let (s, c) = (i as f32 * 2.399963).sin_cos();
             Vector3::new((1. - y * y).sqrt() * c, y, (1. - y * y).sqrt() * s)
         };
-        let gegen = (v(0.4, 0.5, 0.7), v(-0.3, 0.4, -0.866).normalized());
-        for himmel in [mittag, nacht] {
-            let m = himmel.auf_flaechen(gegen);
+        // The weak light against the sun and against the moon, as strong as they get.
+        let gegen = v(0.55, 0.7, 1.);
+        for (himmel, gegen) in [(mittag, gegen * 0.78), (nacht, gegen * 0.2)] {
+            let gegen = (gegen, v(-0.3, 0.4, -0.866).normalized());
+            let mut m = himmel.auf_flaechen();
+            gerichtet(&mut m, gegen.1, gegen.0);
             let hellste = himmel.oben.x + himmel.schein.x;
             for n in (0..N).step_by(97).map(kugel) {
                 let soll = (0..N).map(kugel).fold(gegen.0 * n.dot(gegen.1).max(0.), |s, d| s + himmel.farbe(d) * 4. * n.dot(d).max(0.) / N as f32);

@@ -1,8 +1,7 @@
 #include "mond.gdshaderinc"
 global uniform vec2 wind;
-global uniform vec3 sonnenlicht;
+#include "res://natur/stand.gdshaderinc"
 global uniform float jahresgang;
-global uniform float schnee;
 uniform sampler2D blatt : source_color, filter_linear_mipmap;
 uniform sampler2D borke : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D feld : filter_linear_mipmap,repeat_enable;
@@ -192,5 +191,6 @@ void vertex() {
 #ifdef FERNE
     // By the corner: a leaf is small against the haze. In the fragment the chip here drew black specks along the leaves.
     ferne=dunstig(VERTEX-CAMERA_POSITION_WORLD,mat4(1.),sonnenlicht);
+    SONNENWAERTS_WELT
 #endif
 }

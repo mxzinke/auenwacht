@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap,alpha_to_coverage;
+render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled,alpha_to_coverage;
 #include "korn.gdshaderinc"
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 uniform float nah=34.;
@@ -8,7 +8,7 @@ varying float hoch;
 // Up to here the card is drawn: near the eye the stalks bring their own ears.
 varying flat float bis;
 
-#include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=INSTANCE_CUSTOM.y;
@@ -26,7 +26,7 @@ void vertex(){
     p.y-=smoothstep(.86,1.,fern/reicht)*1.2;
     VERTEX=fuss+p;
     welle=wogen.y;
-    NORMAL=vec3(0.,1.,0.);
+    NORMAL=sonnenlicht;
     COLOR.rgb=vec3((.88+.24*wurf)*wolkenschatten(fuss.xz)*(1.-.24*nass));
 }
 void fragment(){
@@ -42,5 +42,5 @@ void fragment(){
     ALPHA_SCISSOR_THRESHOLD=.38;
     ALPHA_ANTIALIASING_EDGE=.26;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
-    HIMMELSLICHT
+    BELICHTE_LAUB
 }
