@@ -72,15 +72,24 @@ impl Welt {
         // A road is given up as a whole, or laid back as a whole.
         if let Some(b) = self.bau(id).filter(|b| b.art == Weg) {
             let (zug, weg) = (b.an.unwrap_or(b.id), !b.abriss);
+            let mut stuecke = vec![];
             for b in self.bauten.iter_mut().filter(|b| b.art == Weg && b.an.unwrap_or(b.id) == zug) {
                 b.abriss = weg;
+                stuecke.push(b.id);
+            }
+            if weg {
+                stuecke.into_iter().for_each(|id| self.raeume_bau(id, false));
             }
             return Ok(());
         }
         let Some(b) = self.bau(id).filter(|_| self.reissbar(id)) else { return Err(bauen::Nein::Gesperrt) };
-        // What leans on a falling house falls with it: kept is the house, or nothing.
-        if let Some(haus) = b.an.filter(|&h| b.abriss && self.bau(h).is_some_and(|h| h.abriss)) {
-            return self.abreissen(haus);
+        // What leans on a house that goes only stays together with it.
+        if let Some(h) = b.an.filter(|_| b.abriss) {
+            match self.bau(h) {
+                Some(h) if h.abriss => return self.abreissen(h.id),
+                None => return Err(bauen::Nein::Gesperrt),
+                _ => {}
+            }
         }
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
@@ -127,11 +136,28 @@ impl Welt {
             h.haus = Some(a.bau);
         }
         for (m, b, fest) in a.arbeiter {
-            if self.bau(b).is_some()
+            if self.bau(b).is_some_and(|h| self.haende(b) < h.art.plan().haende.max(1) as usize)
                 && let Some(m) = self.leute.iter_mut().find(|x| x.id == m && x.arbeit.is_none())
             {
                 (m.arbeit, m.fest) = (Some(b), fest);
             }
+        }
+        self.hof_geaendert();
+    }
+    /// Gone for good, and nothing may name them any more. Goods left inside lie before the door.
+    pub(crate) fn bauten_fort(&mut self, weg: &[u32]) {
+        for &id in weg {
+            self.raeume_bau(id, true);
+            let Some(b) = self.bau(id) else { continue };
+            let (tuer, rest) = (b.tuer(), b.lager);
+            for (w, n) in rest.paare() {
+                self.lege_hin(tuer, w, n);
+            }
+        }
+        self.bauten.retain(|b| !weg.contains(&b.id));
+        self.zuerst = self.zuerst.filter(|id| !weg.contains(id));
+        for h in &mut self.haushalte {
+            h.haus = h.haus.filter(|id| !weg.contains(id));
         }
         self.hof_geaendert();
     }

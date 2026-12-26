@@ -373,6 +373,8 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
     let mut alle: Vec<Art> = match a {
         Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
+        // A second hut is as often wanted for the gallery as for the quarry.
+        Art::Berghuette => vec![Art::Steinbruch, Art::Stollen],
         _ => vec![folgt],
     };
     if da(a) {
@@ -393,7 +395,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
             continue;
         }
         let d = blickrichtung(welt, p);
-        if welt.pruefe(a, p, d).is_ok() && (!fels || welt.taugt(a, p, d, folgt)) {
+        if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
             if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
@@ -1585,6 +1587,9 @@ impl Spiel {
                         None => self.weglegen(),
                     }
                     self.gruppe = g;
+                    if g.is_some() {
+                        self.wahl = Wahl::Nichts;
+                    }
                 }
                 Wunsch::Nachlese => {
                     // Under an open sheet nobody would see it.
@@ -1655,6 +1660,11 @@ impl Spiel {
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
             if abstand(o, [t.kamera.soll.x, t.kamera.soll.z]) > t.kamera.soll.weit * 0.45 {
                 t.kamera.springe(o[0], o[1]);
+                // Coming from a close look at a face, the eye would stand inside the walls of a big house.
+                if let Wahl::Bau(id) = w {
+                    let m = self.welt.bau(id).map_or([0.; 2], |b| b.mass());
+                    t.kamera.soll.weit = t.kamera.soll.weit.max(1.5 * m[0].max(m[1]));
+                }
             }
         }
     }

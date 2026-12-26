@@ -339,6 +339,15 @@ impl Welt {
     fn fragt_noch(&self, x: &Meister) -> bool {
         self.zeit < x.bis && !self.bauten.iter().any(|b| b.art == x.art)
     }
+    /// Who asked for a trade and is gone now leaves the asking to another, and the place in the finished house as well.
+    pub(crate) fn meister_ohne(&mut self) {
+        let (da, weg): (Vec<_>, Vec<_>) = std::mem::take(&mut self.meister).into_iter().partition(|x| self.wer(x.mensch).is_some());
+        self.meister = da;
+        for x in weg.into_iter().filter(|x| !self.bauten.iter().any(|b| b.art == x.art && b.fertig())) {
+            let neu = self.meister_fuer(x.art).map(|n| Meister { bis: x.bis, ..n });
+            self.meister.extend(neu);
+        }
+    }
     pub(crate) fn meister_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         if !(6.5..19.).contains(&self.stunde()) || m.traegt.is_some() || m.krank {
             return false;

@@ -589,11 +589,17 @@ impl Welt {
     fn grund_neu(&self) -> Vec<Grund> {
         // A wall may stand a few steps over the border: no neighbour minds a wall that faces him.
         let eigen = |p: Ort| self.land.gebiete[self.land.gebiet(p)].eigen;
-        let unser = |p: Ort| eigen(p) || (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]));
+        // Asking for a territory is dear: only within reach of the border does it take nine questions.
+        let feld: Vec<bool> = (0..N * N).map(|f| eigen(Land::ort(f))).collect();
+        let fern = nahe(&feld, 11);
+        let unser = |f: usize| feld[f] || fern[f] && {
+            let p = Land::ort(f);
+            (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]))
+        };
         let mut g: Vec<Grund> = (0..N * N)
             .map(|f| {
                 let p = Land::ort(f);
-                if !unser(p) {
+                if !unser(f) {
                     Grund::Fremd
                 } else if self.land.fels[f] || self.land.nass(p) {
                     Grund::Wild
@@ -818,11 +824,7 @@ impl Welt {
         let (u, v) = if l < TORWEIT + 1.6 { (a, b) } else { (u, v) };
         self.pruefe_tor(m)?;
         let alt = self.bau(id).unwrap().clone();
-        for (w, n) in alt.lager.paare() {
-            self.lege_hin(alt.tuer(), w, n);
-        }
-        self.raeume_bau(id);
-        self.bauten.retain(|x| x.id != id);
+        self.bauten_fort(&[id]);
         if u != a {
             self.setze_wehr(Mauer, a, u, dreh, stufe, alt.fortschritt >= 1.);
             self.setze_wehr(Mauer, v, b, dreh, stufe, alt.fortschritt >= 1.);
@@ -976,21 +978,27 @@ impl Welt {
         let tore: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Tor || b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
         let kann: Vec<&Bau> = self.bauten.iter().filter(|b| b.art == Mauer && tore.iter().all(|t| abstand(*t, b.ort) > 20.) && b.wehr.as_ref().is_some_and(|w| abstand(w.a, w.b) > 3.2)).collect();
         let kann: Vec<&Bau> = kann.into_iter().filter(|b| [2.5, -2.5].iter().all(|z| self.karte.frei(b.welt([0., *z])))).collect();
-        let mut wert = vec![0f32; kann.len()];
-        for (von, nach) in wege {
-            let luft = abstand(von, nach);
-            let Some(p) = self.karte.suche(von, nach) else { continue };
-            let um = p.windows(2).map(|q| abstand(q[0], q[1])).sum::<f32>() - 1.25 * luft;
-            if um < 12. {
-                continue;
+        let wert = kann.iter().map(|b| (b.id, 0.)).collect();
+        self.pfortenwahl = Some((wege, wert));
+    }
+    /// One of the ways with every step, and after the last the wall that saves the most gets its postern.
+    pub(crate) fn pforte_waehlen(&mut self) {
+        let Some((mut wege, mut wert)) = self.pfortenwahl.take() else { return };
+        if let Some((von, nach)) = wege.pop() {
+            if let Some(p) = self.karte.suche(von, nach) {
+                let um = p.windows(2).map(|q| abstand(q[0], q[1])).sum::<f32>() - 1.25 * abstand(von, nach);
+                for (id, x) in wert.iter_mut().filter(|_| um >= 12.) {
+                    if let Some(b) = self.bau(*id) {
+                        *x += (um - 2.5 * zur_strecke(b.ort, von, nach).0).max(0.);
+                    }
+                }
             }
-            for (b, x) in kann.iter().zip(&mut wert) {
-                *x += (um - 2.5 * zur_strecke(b.ort, von, nach).0).max(0.);
-            }
+            self.pfortenwahl = Some((wege, wert));
+            return;
         }
-        let Some((i, _)) = wert.iter().enumerate().filter(|x| *x.1 > 12.).max_by(|a, b| a.1.total_cmp(b.1)) else { return };
-        let id = kann[i].id;
-        let w = self.bau_mut(id).unwrap().wehr.as_mut().unwrap();
+        let Some((id, _)) = wert.into_iter().filter(|x| x.1 > 12.).max_by(|a, b| a.1.total_cmp(&b.1)) else { return };
+        // The piece may be gone by now, or somebody has begun to take it down.
+        let Some(w) = self.bau_mut(id).filter(|b| b.haelt() && !b.abriss).and_then(|b| b.wehr.as_mut()) else { return };
         (w.pforte, w.arbeit) = (true, true);
         self.hof_geaendert();
     }
@@ -1378,6 +1386,23 @@ impl Wehr {
     }
 }
 /// Fields under a piece. A gate leaves its passage free unless it is shut.
+/// Is one of these fields no further off than `r` fields either way?
+fn nahe(felder: &[bool], r: usize) -> Vec<bool> {
+    let mut quer = vec![false; N * N];
+    for f in (0..N * N).filter(|&f| felder[f]) {
+        let (x, y) = (f % N, f / N);
+        quer[y * N + x.saturating_sub(r)..=y * N + (x + r).min(N - 1)].fill(true);
+    }
+    let mut aus = vec![false; N * N];
+    for y in 0..N {
+        for z in y.saturating_sub(r)..=(y + r).min(N - 1) {
+            for x in 0..N {
+                aus[y * N + x] |= quer[z * N + x];
+            }
+        }
+    }
+    aus
+}
 fn verbaut(felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
     let (m, l) = (mitte(a, b), abstand(a, b));
     match art {
@@ -1713,4 +1738,22 @@ fn vereinfacht(p: &[Ort], eng: f32) -> Vec<Ort> {
         }
     }
     aus
+}
+
+#[test]
+fn der_grund_kennt_die_grenze_wie_feld_fuer_feld() {
+    for saat in 1..7 {
+        let mut w = Welt::neu(saat);
+        for k in 0..3 {
+            let n = w.land.gebiete.len();
+            w.land.gebiete[(saat as usize * 5 + k * 3) % n].eigen = true;
+            let g = w.grund_neu();
+            for f in 0..N * N {
+                let p = Land::ort(f);
+                let eigen = |p: Ort| w.land.gebiete[w.land.gebiet(p)].eigen;
+                let unser = eigen(p) || (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]));
+                assert!(unser == (g[f] != Grund::Fremd) || g[f] == Grund::Voll, "valley {saat} at {p:?}");
+            }
+        }
+    }
 }
