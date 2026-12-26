@@ -8,8 +8,10 @@ uniform float fels;
 varying vec3 ort;
 varying vec3 flanke;
 varying vec3 ton;
+varying vec3 himmelsgabe;
 #include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
+    himmelsgabe=himmelslicht(NORMAL).rgb;
     ort=VERTEX;
     flanke=NORMAL;
     ton=wiesenton(UV,textureLod(garten,UV/256.+.5,0.));
@@ -23,16 +25,18 @@ void fragment(){
     // COLOR carries how thick the wood stands here.
     // Near by the floor shows needles, moss and roots; far off it is only a tone.
     vec4 korn=texture(feld,UV*.39);
-    vec4 fein=texture(feld,UV*1.7);
     float wald=smoothstep(.24,.66,COLOR.r+.25*(k.g-.5)+.34*(korn.r-.5));
-    vec3 moos=vec3(.034,.054,.013)*(.62+.76*halme.g);
-    vec3 nadeln=vec3(.078,.047,.021)*(.45+1.1*fein.a);
-    c=mix(c,mix(moos,nadeln,smoothstep(.40,.60,.45*k.r+.55*korn.g)),wald*.90);
+    // Both, wood and rock, grow out of nothing: at the rim of a branch nobody sees a wrong mip level.
+    if (wald>0.) {
+        vec3 moos=vec3(.034,.054,.013)*(.62+.76*halme.g);
+        vec3 nadeln=vec3(.078,.047,.021)*(.45+1.1*texture(feld,UV*1.7).a);
+        c=mix(c,mix(moos,nadeln,smoothstep(.40,.60,.45*k.r+.55*korn.g)),wald*.90);
+    }
     float klippe=smoothstep(.20,.36,1.-n.y+.16*(k.g-.5)+.05*fels);
-    c=mix(c,steinfarbe(ort,n,.8),klippe);
+    if (klippe>0.) c=mix(c,steinfarbe(ort,n,.8),klippe);
     float eis=max(schnee,smoothstep(44.,60.,ort.y+16.*(k.r-.5)));
     c=mix(c,vec3(.63,.69,.79),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
     ALBEDO=mond(c*wolkenschatten(UV)*(.93+.14*k.r));
     ROUGHNESS=1.;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    IRRADIANCE=vec4(himmelsgabe,1.);
 }

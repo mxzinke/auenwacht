@@ -113,8 +113,12 @@ void fragment() {
 		// The moon takes the colour out of blue tiles, else they glow among the red ones that go black.
 		if (COLOR.b>COLOR.r) farbe=mix(farbe,dot(farbe,vec3(.3,.45,.25))*vec3(.86,.93,1.06),.7*(1.-tageslicht));
 	}
-	// Living rock is the same stone as in the valley, whatever stands around it.
-	bool fels=uv.z==7. && UV.x>=450.;
+	// Living rock is the same stone as in the valley, whatever stands around it. A surface of its own, see formen.rs.
+#ifdef FELS
+	const bool fels=true;
+#else
+	const bool fels=false;
+#endif
 	vec3 glatt,rau;
 	if (fels) {
 		vec3 p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;

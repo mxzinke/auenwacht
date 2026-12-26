@@ -5,13 +5,13 @@ shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 // Only the first of all the folds one behind the other paints a pixel.
 stencil_mode read, write, compare_not_equal, 7;
-uniform sampler2D tiefe : hint_depth_texture, filter_nearest;
+#include "res://natur/vorab.gdshaderinc"
 uniform vec3 farbe : source_color = vec3(1., .86, .52);
 uniform float fuellung = 0.;
 uniform float luft = .12;
 
 void fragment() {
-	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefe, SCREEN_UV).r, 1.);
+	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefen, SCREEN_UV).r, 1.);
 	ALBEDO = farbe;
 	ALPHA = max(.002, fuellung * smoothstep(luft, luft + .18, -VERTEX.z + p.z / p.w));
 }
