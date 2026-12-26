@@ -437,8 +437,9 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
         Art::Muehle if !da(a) => Art::Backstube,
         // Wanted for its wall, because the mill has none left.
         Art::Handwerkerhaus if !da(Art::Backstube) && welt.anbauplaetze(Art::Backstube).is_empty() => Art::Backstube,
-        // The first farm stands where one likes, a second one is only there for the sheep.
+        // The first farm feeds the village, a second one is only there for the sheep.
         Art::Bauernhof if da(a) => Art::Weide,
+        Art::Bauernhof => Art::Acker,
         _ => return vec![],
     };
     // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
@@ -446,6 +447,8 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
         Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
         // A second hut is as often wanted for the gallery as for the quarry.
         Art::Berghuette => vec![Art::Steinbruch, Art::Stollen],
+        // One field does not feed anybody.
+        Art::Bauernhof if folgt == Art::Acker => vec![Art::Acker; 2],
         _ => vec![folgt],
     };
     if da(a) {
@@ -483,10 +486,16 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
                 continue;
             }
             gut.push((p, d));
-            if gut.len() == 3 {
+            if gut.len() == if folgt == Art::Acker { 12 } else { 3 } {
                 break;
             }
         }
+    }
+    if folgt == Art::Acker {
+        // The good soil first, as long as the way there does not eat it up.
+        let wert = |p: Ort| (0..8).map(|k| k as f32 * 0.785).map(|w| welt.garben([p[0] + 17. * w.sin(), p[1] + 17. * w.cos()])).sum::<f32>() / 8. - abstand(p, um) * 0.08;
+        gut.sort_by(|a, b| wert(b.0).total_cmp(&wert(a.0)));
+        gut.truncate(3);
     }
     gut
 }
