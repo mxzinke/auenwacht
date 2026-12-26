@@ -40,13 +40,13 @@
 
 ## Stand der Dinge
 
-Version 0.7 ist ein Neubau und noch in Arbeit. Spielbar ist der Weg vom ersten Holzfäller bis zur Freien Stadt mit über dreißig Bauten, vier Jahreszeiten, Handel, Fehden und Überfällen. Offen sind vor allem die Bildrate auf schwachen Rechnern und der letzte Feinschliff. Was fertig ist und was fehlt, steht im [Fahrplan](docs/FAHRPLAN.md).
+Auenwacht ist eine Alpha und noch in Arbeit. Die Fassungen heißen deshalb 0.0.1-Build.1, 0.0.1-Build.2 und so weiter. Spielbar ist der Weg vom ersten Holzfäller bis zur Freien Stadt mit über dreißig Bauten, vier Jahreszeiten, Handel, Fehden und Überfällen. Offen sind vor allem die Bildrate auf schwachen Rechnern und der letzte Feinschliff. Was fertig ist und was fehlt, steht im [Fahrplan](docs/FAHRPLAN.md).
 
-Die alte Fassung für den Browser bleibt als [Version 0.6](https://github.com/mxzinke/auenwacht/releases/tag/v0.6.0) erhalten.
+Der Code der alten Fassung für den Browser liegt weiter unter der Marke [v0.6.0](https://github.com/mxzinke/auenwacht/tree/v0.6.0).
 
 ## Spielen
 
-Für Mac mit Apple-Chip und Linux auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald es eine erste 0.7 gibt. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
+Für Mac mit Apple-Chip und Linux auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald die erste Alpha öffentlich ist. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
 
 | | |
 |---|---|
