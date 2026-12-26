@@ -58,7 +58,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         (Steinbruch, 1 + gross(35) + gross(90) + w.kirche().is_some_and(|b| !b.fertig()) as usize),
         (Muehle, 1 + gross(110)),
         (Backstube, 1 + (leute > 70) as usize + gross(110)),
-        (Handwerkerhaus, (zahl(Muehle) > 0 && leute >= 40) as usize),
+        (Handwerkerhaus, (zahl(Muehle) > 0 && (leute >= 40 || zahl(Backstube) == 0 && w.erlaubt(Backstube) && w.anbauplaetze(Backstube).is_empty())) as usize),
         (Schmiede, 1 + gross(120)),
         (Foerster, 1),
         (Marktplatz, 1),
@@ -113,12 +113,12 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         let vorne = zahl(Acker) > 0 && zahl(Muehle) > 0 && zahl(Wohnhaus) < 10 && zahl(Backstube) == 0 && !w.erlaubt(Backstube);
         wunsch.insert(if vorne { 0 } else { wunsch.len().min(1) }, Wohnhaus);
     }
-    if zahl(Acker) == 0 && wunsch.contains(&Acker) {
-        wunsch.retain(|&x| x != Acker);
-        wunsch.insert(0, Acker);
+    // What the bread still lacks comes before one more house: Wendelin says so all day.
+    if let Some(i) = [Acker, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).and_then(|a| wunsch.iter().position(|&x| x == a)) {
+        wunsch[..=i].rotate_right(1);
     }
     // The church comes next: nothing else takes the ground that is being cleared for it.
-    if suche.tuechtig && w.taler >= 400 && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
+    if suche.tuechtig && w.taler >= Stadtkirche.taler() + tuechtig::ruecklage(w) && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
         wunsch.retain(|a| a.wehr());
     }
     // When the valley is full, new land.
