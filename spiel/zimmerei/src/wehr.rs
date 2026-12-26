@@ -106,7 +106,7 @@ fn boeschung(w: &mut Werk) {
                 let dicht = 0.5 + 0.34 * (p.0 * 2.7 + p.2 * 1.9).sin();
                 if p.1 > 0.03 && p.2 < 1.62 && w.los.zw(0., 1.) < dicht {
                     let h = w.los.zw(0.12, 0.34 - 0.12 * (p.1 / 2.9).clamp(0., 1.));
-                    platz::gras(w, p - Y * 0.03, h);
+                    platz::rasen(w, p - Y * 0.03, h);
                 }
             }
         }
