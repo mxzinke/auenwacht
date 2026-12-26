@@ -1129,8 +1129,15 @@ impl Welt {
             let raus = drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort);
             // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
             let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
-            if !gesucht && !steg && m.stau <= crate::platz::DURCH && raus.is_some_and(|o| !weg.karte.sieht(o, z)) && quer() {
-                m.pfad.clear();
+            if let Some(o) = raus.filter(|&o| !gesucht && !steg && m.stau <= crate::platz::DURCH && !weg.karte.sieht(o, z) && quer()) {
+                // First out into the open, and the way from there: one looked for from in here is the same straight line again.
+                if let Some(neu) = weg.karte.suche(o, z) {
+                    m.pfad.pop();
+                    m.pfad.extend(neu.into_iter().rev());
+                    m.rest = f32::MAX;
+                } else {
+                    m.pfad.clear();
+                }
                 return false;
             }
             let p = raus.filter(|&o| weg.karte.sieht(o, z)).map_or(p, |o| {
@@ -3450,6 +3457,36 @@ mod tests {
             let ort = w.wer(id).unwrap().ort;
             assert!(tief == 0 && !b.drin(ort, 0.) && abstand(ort, b.ort) > 1., "{k}: {tief} Schritte im Haus, {ort:?} nach {ziel:?}");
         }
+    }
+    /// From the closed ground at a corner the way found is the same straight line through the house, however often one looks.
+    #[test]
+    fn an_der_hausecke_haengt_keiner_fest() {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.4 * crate::TAG as f64;
+        w.stelle_hin(Braukeller, [37.69728, -2.6552067], -1.9004909);
+        w.nach_dem_laden();
+        let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+        w.leute.retain(|m| m.id == 0 || m.id == id);
+        let ziel = [41.04229, -1.9147899];
+        let (mut fest, mut zahl) = (Vec::new(), 0);
+        for von in (0..8).flat_map(|i| (0..8).map(move |j| [39.3 + 0.1 * i as f32, -5. + 0.1 * j as f32])) {
+            if w.karte.frei(von) {
+                continue;
+            }
+            zahl += 1;
+            let mut w = w.clone();
+            let m = w.leute.last_mut().unwrap();
+            (m.ort, m.drin, m.rest, m.arbeit, m.pfad) = (von, None, 0., None, vec![ziel]);
+            m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            let da = (0..100).any(|_| {
+                w.schritt();
+                abstand(w.wer(id).unwrap().ort, ziel) < 0.3
+            });
+            if !da {
+                fest.push((von, w.wer(id).unwrap().ort));
+            }
+        }
+        assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
     }
     /// One piece of a wall is still to be built, and more come to help than have room beside it.
     #[test]
