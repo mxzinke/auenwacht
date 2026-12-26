@@ -175,7 +175,8 @@ void vertex() {
         VERTEX=mix(fuss+oben*dot(VERTEX-fuss,oben)/max(.0001,dot(oben,oben)),VERTEX,.8+.2*offen);
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
         durch=1.;
-        bauch=length(UV2)*.7*gross;
+        // Half the diagonal of the whole field, of which the card shows only the painted part.
+        bauch=length(UV2)/length(fract(UV*4.)-.5)*.49*gross;
     }
     float h = max(0.,VERTEX.y-fuss.y);
     if (art < .72) {
@@ -185,4 +186,8 @@ void vertex() {
     }
     COLOR.rgb *= (.84+.24*t)*(1.-.20*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
     einfall=streulicht+strahl*.24;
+#ifdef FERNE
+    // By the corner: a leaf is small against the haze. In the fragment the chip here drew black specks along the leaves.
+    ferne=dunstig(VERTEX-CAMERA_POSITION_WORLD,mat4(1.),sonnenlicht);
+#endif
 }

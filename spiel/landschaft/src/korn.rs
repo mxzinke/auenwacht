@@ -23,6 +23,8 @@ const BUESCHEL: f32 = 0.36;
 /// From here on the cards alone carry the field. By then a stalk is thinner than a pixel.
 const NAH: f32 = 34.;
 const FERN: f32 = 150.;
+/// Stalks are planted in squares this wide. The shader has sunk all of them at `NAH`, so a square further off need not be drawn.
+const BEET: f32 = 5.;
 
 /// What the shader has to know of a field.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -36,12 +38,18 @@ struct Stand {
 struct Feld {
     id: u32,
     ort: [f32; 2],
-    knoten: Vec<Gd<MultiMeshInstance3D>>,
-    sorten: Vec<Gd<MultiMesh>>,
+    teile: Vec<Teil>,
     ist: Stand,
     kacheln: u64,
     /// Alive in the picture before this one.
     da: bool,
+}
+/// A piece of a field that is drawn or left out as a whole, and which of the tufts stand in it.
+struct Teil {
+    form: usize,
+    knoten: Gd<MultiMeshInstance3D>,
+    satz: Gd<MultiMesh>,
+    wer: Vec<usize>,
 }
 pub struct Korn {
     wurzel: Gd<Node3D>,
@@ -179,7 +187,8 @@ fn bueschel(b: &Bau) -> Vec<([f32; 2], f32)> {
     }
     alle
 }
-fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> PackedFloat32Array {
+/// Sixteen numbers for every tuft.
+fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> Vec<f32> {
     let mut z = Zufall(0x51 ^ b.saat);
     let mut daten = Vec::new();
     for (p, s) in bueschel(b) {
@@ -193,7 +202,17 @@ fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> PackedFloat32Array {
         }
         daten.extend([s, z.zahl(), z.zahl(), 0.]);
     }
-    PackedFloat32Array::from(daten.as_slice())
+    daten
+}
+fn auswahl(daten: &[f32], wer: &[usize]) -> PackedFloat32Array {
+    wer.iter().flat_map(|i| daten[i * 16..][..16].iter().copied()).collect()
+}
+fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
+    let mut m: std::collections::BTreeMap<[i32; 2], Vec<usize>> = Default::default();
+    for (i, d) in daten.chunks_exact(16).enumerate() {
+        m.entry([d[3], d[11]].map(|x| (x / BEET).floor() as i32)).or_default().push(i);
+    }
+    m.into_values().collect()
 }
 
 fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
@@ -253,33 +272,34 @@ impl Korn {
     fn saeen(&mut self, b: &Bau, land: &Land) -> Feld {
         let mitte = ort(land, b.ort);
         let daten = puffer(b, land, mitte);
-        let zahl = daten.len() / 16;
-        let (mut knoten, mut sorten) = (vec![], vec![]);
-        for (form, bis) in self.formen.iter().zip([FERN, NAH, 90.]) {
-            let mut m = MultiMesh::new_gd();
-            m.set_transform_format(TransformFormat::TRANSFORM_3D);
-            m.set_use_custom_data(true);
-            m.set_mesh(form);
-            m.set_instance_count(zahl as i32);
-            m.set_buffer(&daten);
-            let mut k = MultiMeshInstance3D::new_alloc();
-            k.set_multimesh(&m);
-            k.set_position(mitte);
+        let mut teile = vec![];
+        for (form, bis) in [FERN, NAH, 90.].into_iter().enumerate() {
             // The field is as wide as it is, its last corner must be out of reach too.
-            k.set_visibility_range_end(bis + 10.);
-            k.set_cast_shadows_setting(Wurf::OFF);
-            self.wurzel.add_child(&k);
-            knoten.push(k);
-            sorten.push(m);
+            let (stuecke, bis) = if form == 1 { (beete(&daten), bis + BEET * 0.75) } else { (vec![(0..daten.len() / 16).collect()], bis + 10.) };
+            for wer in stuecke {
+                let mut m = MultiMesh::new_gd();
+                m.set_transform_format(TransformFormat::TRANSFORM_3D);
+                m.set_use_custom_data(true);
+                m.set_mesh(&self.formen[form]);
+                m.set_instance_count(wer.len() as i32);
+                m.set_buffer(&auswahl(&daten, &wer));
+                let mut k = MultiMeshInstance3D::new_alloc();
+                k.set_multimesh(&m);
+                k.set_position(mitte);
+                k.set_visibility_range_end(bis);
+                k.set_cast_shadows_setting(Wurf::OFF);
+                self.wurzel.add_child(&k);
+                teile.push(Teil { form, knoten: k, satz: m, wer });
+            }
         }
         let kacheln = bueschel(b).iter().fold(0, |bits, t| bits | Aenderung::kachel(t.0));
-        Feld { id: b.id, ort: b.ort, knoten, sorten, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
+        Feld { id: b.id, ort: b.ort, teile, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
         self.felder.retain_mut(|f| {
             let da = w.bauten.iter().any(|b| b.id == f.id && b.ort == f.ort && b.fertig());
             if !da {
-                f.knoten.iter_mut().for_each(|k| k.queue_free());
+                f.teile.iter_mut().for_each(|t| t.knoten.queue_free());
             }
             da
         });
@@ -291,8 +311,8 @@ impl Korn {
             });
             let f = &mut self.felder[i];
             if ebnen.is_some_and(|a| a.kacheln & f.kacheln != 0) {
-                let daten = puffer(b, &w.land, f.knoten[0].get_position());
-                f.sorten.iter_mut().for_each(|m| m.set_buffer(&daten));
+                let daten = puffer(b, &w.land, f.teile[0].knoten.get_position());
+                f.teile.iter_mut().for_each(|t| t.satz.set_buffer(&auswahl(&daten, &t.wer)));
             }
             let ziel = soll(w, b, f.da.then_some(&f.ist));
             let alt = f.ist;
@@ -312,9 +332,9 @@ impl Korn {
                 let s = f.ist;
                 let wert = Vector4::new(s.hoch, s.gold, s.schnitt, s.grube).to_variant();
                 let steht = s.hoch > 0.004 && s.schnitt < MAHD + 3.;
-                for (k, an) in f.knoten.iter_mut().zip([steht, steht, s.schnitt > -0.5 && s.grube < MAHD]) {
-                    k.set_instance_shader_parameter("stand", &wert);
-                    k.set_visible(an);
+                for t in &mut f.teile {
+                    t.knoten.set_instance_shader_parameter("stand", &wert);
+                    t.knoten.set_visible([steht, steht, s.schnitt > -0.5 && s.grube < MAHD][t.form]);
                 }
             }
             f.da = true;
@@ -361,6 +381,16 @@ mod tests {
             alt = neu;
         }
         assert!(alt.schnitt > MAHD);
+    }
+    #[test]
+    fn jedes_bueschel_steht_in_einem_beet() {
+        let (w, id) = feld();
+        let b = w.bau(id).unwrap();
+        let daten = puffer(b, &w.land, ort(&w.land, b.ort));
+        let mut alle: Vec<_> = beete(&daten).concat();
+        alle.sort();
+        assert_eq!(alle, (0..daten.len() / 16).collect::<Vec<_>>());
+        assert!(beete(&daten).len() < 30);
     }
     #[test]
     fn ein_feld_bleibt_bezahlbar() {

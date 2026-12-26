@@ -10,7 +10,7 @@ uniform int art;
 uniform float tau;
 // Heights of the ground and of the roofs by the metre, as the lake mirrors them.
 uniform sampler2D ufer : repeat_disable,filter_nearest;
-uniform sampler2D tiefe : hint_depth_texture,repeat_disable,filter_nearest;
+#include "res://natur/vorab.gdshaderinc"
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying vec4 farbe;
 varying float seehoehe;
@@ -110,7 +110,7 @@ void fragment(){
     if(art==7){
         float schicht=texture(windbild,UV*vec2(.13,.08)-wind*TIME*.006).r;
         // It thins out towards everything it touches, so no edge shows.
-        vec4 q=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,texture(tiefe,SCREEN_UV).r,1.);
+        vec4 q=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,texture(tiefen,SCREEN_UV).r,1.);
         // Pale as milk, never the blue of the lake, or the lake seems to stand on the shore.
         ALBEDO=farbe.rgb*mix(vec3(.20,.24,.29),vec3(1.),tageslicht);
         vec3 grund=(INV_VIEW_MATRIX*vec4(q.xyz/q.w,1.)).xyz;

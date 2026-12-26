@@ -88,6 +88,8 @@ void vertex(){
     COLOR.rgb*=(.86+.26*wurf)*schatten*(1.-.22*nass);
     if (art!=3) VERTEX.y-=schnee*.45*h;
 }
+#include "res://natur/luftlicht.gdshaderinc"
+global uniform vec3 sonnenlicht;
 void fragment(){
     SPECULAR=0.;
     vec4 f=texture(blatt,UV);
@@ -108,7 +110,10 @@ void fragment(){
     c*=laub;
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
     if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
-    float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+    vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
+    float oben=n.y;
+    IRRADIANCE=himmelslicht(n);
+    FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
     ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : .28)));
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;

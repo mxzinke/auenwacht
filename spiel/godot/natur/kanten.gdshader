@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode unshaded,blend_mul,depth_test_disabled,depth_draw_never,cull_disabled,shadows_disabled,fog_disabled;
 uniform sampler2D normalen : hint_normal_roughness_texture,filter_linear,repeat_disable;
-uniform sampler2D tiefen : hint_depth_texture,filter_nearest,repeat_disable;
+#include "res://natur/vorab.gdshaderinc"
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 global uniform float schnee;
@@ -13,29 +13,33 @@ void vertex(){
     POSITION=vec4(VERTEX.xy,1.,1.);
 }
 float weit(vec2 uv,mat4 zurueck){
-    vec4 p=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
-    return -p.z/p.w;
+    // The two rows of the matrix that matter for the depth.
+    vec2 p=mat2(zurueck[2].zw,zurueck[3].zw)*vec2(textureLod(tiefen,uv,0.).r,1.);
+    return -p.x/p.y;
 }
 vec3 normal(vec2 uv){
     return normalize(textureLod(normalen,uv,0.).xyz*2.-1.);
 }
 void fragment(){
     vec4 hier=textureLod(normalen,SCREEN_UV,0.);
+    // Leaves, grass and ground say with their roughness that they have no edges.
+    if (hier.a<.02 || hier.a>.992) discard;
     float d=weit(SCREEN_UV,INV_PROJECTION_MATRIX);
     float nah=1.-smoothstep(38.,105.,d);
-    // Leaves, grass and ground say with their roughness that they have no edges.
-    if (nah<=0. || hier.a<.02 || hier.a>.992) discard;
+    if (nah<=0.) discard;
     vec2 px=max(1.,VIEWPORT_SIZE.y/1100.)*mix(1.5,1.,smoothstep(12.,45.,d))/VIEWPORT_SIZE;
     vec2 r=SCREEN_UV+vec2(px.x,0.), l=SCREEN_UV-vec2(px.x,0.);
     vec2 o=SCREEN_UV-vec2(0.,px.y), u=SCREEN_UV+vec2(0.,px.y);
-    // Only within one body, never across an outline.
-    vec4 t=vec4(weit(r,INV_PROJECTION_MATRIX),weit(l,INV_PROJECTION_MATRIX),weit(o,INV_PROJECTION_MATRIX),weit(u,INV_PROJECTION_MATRIX));
-    float sprung=max(abs(t.x+t.y-2.*d),abs(t.z+t.w-2.*d));
-    float ganz=1.-smoothstep(.006*d+.02,.012*d+.10,sprung);
     // Fine and broad together: a thin line with a soft seam.
     vec2 b=px*2.6;
     float krumm=.62*((normal(r).x-normal(l).x)+(normal(o).y-normal(u).y))
         +.38*((normal(SCREEN_UV+vec2(b.x,0.)).x-normal(SCREEN_UV-vec2(b.x,0.)).x)+(normal(SCREEN_UV-vec2(0.,b.y)).y-normal(SCREEN_UV+vec2(0.,b.y)).y));
+    // Most points lie on something flat. They are done here, before the depths are asked.
+    if (abs(krumm)<=.06) discard;
+    // Only within one body, never across an outline.
+    vec4 t=vec4(weit(r,INV_PROJECTION_MATRIX),weit(l,INV_PROJECTION_MATRIX),weit(o,INV_PROJECTION_MATRIX),weit(u,INV_PROJECTION_MATRIX));
+    float sprung=max(abs(t.x+t.y-2.*d),abs(t.z+t.w-2.*d));
+    float ganz=1.-smoothstep(.006*d+.02,.012*d+.10,sprung);
     float vor=smoothstep(.06,.90,krumm);
     float tief=smoothstep(.06,.90,-krumm);
     vec3 n=mat3(INV_VIEW_MATRIX)*normalize(hier.xyz*2.-1.);
