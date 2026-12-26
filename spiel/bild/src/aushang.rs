@@ -84,6 +84,9 @@ pub struct Aushang {
     naechster: u64,
     /// The older news lie open, and how long the mouse has been away from them.
     nachlese: Option<f32>,
+    /// The list tells of the people, not of the village.
+    leute: bool,
+    geblaettert: bool,
 }
 const PLAETZE: usize = 3;
 /// Above the little map, and how high a place is.
@@ -98,7 +101,7 @@ const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32:
 impl Aushang {
     pub fn neu(wurzel: &mut Gd<Control>) -> Self {
         let ecke = |wurzel: &mut Gd<Control>, k: usize| Ecke::neu(wurzel, LayoutPreset::BOTTOM_RIGHT, -12., -UNTEN - k as f32 * HOCH);
-        Self { plaetze: std::array::from_fn(|k| ecke(wurzel, k)), liste: ecke(wurzel, 0), offen: vec![], gelesen: 0, geklickt: Rc::default(), haengt: [(0, Rect2::new(Vector2::ZERO, Vector2::ZERO)); PLAETZE], naechster: 0, nachlese: None }
+        Self { plaetze: std::array::from_fn(|k| ecke(wurzel, k)), liste: ecke(wurzel, 0), offen: vec![], gelesen: 0, geklickt: Rc::default(), haengt: [(0, Rect2::new(Vector2::ZERO, Vector2::ZERO)); PLAETZE], naechster: 0, nachlese: None, leute: false, geblaettert: false }
     }
     pub fn vergiss(&mut self, welt: &Welt) {
         self.gelesen = welt.gemeldet;
@@ -120,6 +123,9 @@ impl Aushang {
             e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k) && (!blatt || z.rang >= Rang::Gefahr)));
         }
         self.liste.knoten.set_visible(an && self.nachlese.is_some());
+    }
+    pub fn blaettern(&mut self, leute: bool) {
+        (self.leute, self.geblaettert) = (leute, true);
     }
     pub fn nachlesen(&mut self) {
         self.nachlese = if self.nachlese.is_some() { None } else { Some(0.) };
@@ -264,7 +270,7 @@ impl Aushang {
         }
         self.male(w, welt, maus);
         // The list stands still under the mouse: what is new comes in as soon as nobody aims at a line.
-        if self.nachlese.is_none() || !self.liste.knoten.is_visible() || !self.liste.knoten.get_global_rect().contains_point(maus) {
+        if std::mem::take(&mut self.geblaettert) || self.nachlese.is_none() || !self.liste.knoten.is_visible() || !self.liste.knoten.get_global_rect().contains_point(maus) {
             self.male_liste(w, welt, frei);
         }
     }
@@ -342,14 +348,15 @@ impl Aushang {
         // It never grows up into the steward. Longer news take two lines.
         let passt = ((frei - 86.) / (28. + 17. * SCHRIFT.get())).clamp(3., 8.) as usize;
         const ZEICHEN: usize = 34;
-        self.liste.setze(stempel(|h| (auf, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
+        let leute = self.leute;
+        self.liste.setze(stempel(|h| (auf, leute, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
             auf.then_some(())?;
             let mut s = w.stapel(3);
             let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
             let mut zeilen = 0;
             // A run of the same from house to house is one line, up to the last quarter of a day.
             let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
-            for (i, m) in welt.meldungen.iter().enumerate().rev() {
+            for (i, m) in welt.meldungen.iter().enumerate().rev().filter(|x| von_leuten(&x.1.was) == leute) {
                 if let Some((a, k)) = bis
                     && i >= k
                     && std::mem::discriminant(&a.was) == std::mem::discriminant(&m.was)
@@ -396,10 +403,32 @@ impl Aushang {
                 }
                 s.add_child(&b);
             }
+            if da.is_empty() {
+                s.add_child(&w.text("Noch nichts.", 17, false));
+            }
             let (kopf, _) = w.kopfbrett("Was war los?", false, Some(Wunsch::Nachlese));
-            Some(w.mit_kopf(&kopf, &s.upcast(), 16., 0.).upcast())
+            let mut reiter = w.zeile(6);
+            for (l, n, b, sinn) in [(false, "Dorf", ("bau", "burg"), "Bauen, Ernte, Handel, Bitten"), (true, "Leute", ("knopf", "leute"), "Familien und Geschichten")] {
+                reiter.add_child(&w.knopf(bild(b.0, b.1), 34., leute == l, sinn, Wunsch::Nachlesen(l)));
+                let mut t = w.text(n, 18, false);
+                t.set_h_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
+                t.set_modulate(Color::from_rgba(1., 1., 1., if leute == l { 1. } else { 0.75 }));
+                reiter.add_child(&t);
+            }
+            let mut ganz = w.stapel(8);
+            ganz.add_child(&reiter);
+            ganz.add_child(&s);
+            Some(w.mit_kopf(&kopf, &ganz.upcast(), 16., 300. * SCHRIFT.get().sqrt()).upcast())
         });
     }
+}
+/// Births, visits and nonsense, as against what was built, reaped, sold and decided.
+fn von_leuten(w: &Was) -> bool {
+    use Was::*;
+    matches!(
+        w,
+        Vorfall(..) | Ausgang(..) | Szene(..) | Zuzug(..) | Umzug(_) | Wegzug(_) | Koffer(_) | Bleibt(_) | Brueder | Muhme(..) | Aufgenommen(..) | Auszug(_) | Krank(_) | Gesund(_) | Tot(..) | Abschied(_) | Muede(_) | Wiege(_) | Geboren(..) | Laeuft(_) | Erwachsen(..) | Zeche(..) | Gaense | Woelfe
+    )
 }
 /// In the list the first sentence is enough; the rest stands under the mouse.
 fn kurz(wort: &str) -> &str {
@@ -592,5 +621,20 @@ impl Werk {
         }
         r.add_child(&z);
         r.upcast()
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Harvest and rank belong to the village, the cock and the cradle to its people.
+    #[test]
+    fn dorf_und_leute_sind_zwei_blaetter() {
+        use regeln::vorfall::Sache;
+        for w in [Was::Fertig(Art::Lager), Was::Rang(regeln::wunsch::Rang::Dorf), Was::Neu(Art::Holzfaeller)] {
+            assert!(!von_leuten(&w), "{w:?}");
+        }
+        for w in [Was::Vorfall(Sache::Fund, "Gisela".into()), Was::Szene(0, "Gisela".into()), Was::Geboren("Trudel".into(), "Kohl".into())] {
+            assert!(von_leuten(&w), "{w:?}");
+        }
     }
 }

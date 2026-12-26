@@ -251,6 +251,17 @@ pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
     let wann = in_tagen(tage);
     format!("{} kommt {wann} und bringt {}, wenn wir bestellen. Angeschrieben wird nicht. Ich hab gefragt.", g.name(), w.name())
 }
+/// What the steward says when something happens for the first time that one should not miss.
+pub fn moment(w: &regeln::welt::Was) -> Option<&'static str> {
+    use regeln::{welt::Was, wunsch::Rang::*};
+    Some(match w {
+        Was::Rang(Hofdorf) => "Herrschaft! Wir sind jetzt ein Hofdorf. Ich hab mir schon ein neues Schild für meine Tür gemalt.",
+        Was::Rang(Dorf) => "Ein richtiges Dorf! Meine Mutter hat immer gesagt, aus mir wird nichts. Aus dem Dorf schon.",
+        Was::Rang(_) => "Schon wieder größer! Bald kenn ich die Leute nicht mehr. Es hat auch Vorteile.",
+        Was::Ernte(..) => "Das Korn ist reif! Unser erstes. Ich hab schon mal reingebissen. Man muss es wohl erst mahlen.",
+        _ => return None,
+    })
+}
 /// Before and after the click that orders.
 pub fn bestellt_wird(w: Ware, n: u16, preis: i32) -> String {
     format!("{n} {} bestellen, rund {preis} Taler. Bezahlt wird, wenn der Wagen da ist.", w.name())
@@ -521,6 +532,10 @@ pub fn haendler(g: regeln::markt::Gast, tag: u32) -> &'static str {
     };
     w[(tag / 4) as usize % 3]
 }
+/// At half past four in the morning nobody has knocked off. They sleep.
+pub fn lage_um(l: Lage, stunde: f32) -> &'static str {
+    if l == Lage::Feierabend && !(5. ..21.).contains(&stunde) { "Schläft" } else { lage(l) }
+}
 pub fn lage(l: Lage) -> &'static str {
     match l {
         Lage::Bau => "Im Bau",
@@ -744,7 +759,7 @@ pub fn woher(w: Ware) -> &'static str {
         Ware::Mehl => "Aus der Mühle. Der Bäcker macht Brot daraus und eine weiße Nase.",
         Ware::Brot => "Aus der Backstube. Macht satt.",
         Ware::Kohl => "Aus den Gärten. Macht satt und einsam.",
-        Ware::Fisch => "Vom Steg. Macht satt, hält aber nicht lange.",
+        Ware::Fisch => "Vom Fischer. Macht satt, hält aber nicht lange.",
         Ware::Salzfisch => "Hält den ganzen Winter. Der Geschmack auch.",
         Ware::Bier => "Aus dem Braukeller. Für die Laune in der Taverne.",
         Ware::Wolle => "Von der Weide. Die Tuchhändlerin zahlt gut dafür. Das Schaf bekommt nichts.",

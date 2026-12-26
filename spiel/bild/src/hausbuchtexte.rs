@@ -1161,7 +1161,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("So geht es", vec![Bild(z("knopf", "wunsch"), String::new(), "Bestellen"), Pfeil, t(T::Markttag), Pfeil, taler("")]),
                 reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} bestellten Ladungen"))]),
             ],
-            format!("Bestell im Vorrat oder im Marktblatt, bezahlt wird, wenn der Wagen da ist. Der Preis steht dann schon fest, egal wie viel es ist. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch, wenn er gar nicht dran wäre."),
+            format!("Bestell im Vorrat oder im Marktblatt, bezahlt wird, wenn der Wagen da ist. Rät der Vogt dazu, liegt die Bestellung im Marktblatt bereit, und erst der Haken schickt sie ab. Der Preis steht dann schon fest, egal wie viel es ist. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch, wenn er gar nicht dran wäre."),
             "Ich hab mal einen Bären bestellt. Es war ein Tippfehler. Im Kopf.",
         ),
         T::Winterkohl => (
@@ -1383,6 +1383,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Bauen", vec![Bild(z("knopf", "bauen"), String::new(), "Haus wählen"), Pfeil, Bild(z("zeiger", "bauen_64"), String::new(), "Platz suchen"), Pfeil, wort("klicken")]),
                 reihe("Geht nicht", vec![Bild(z("zeiger", "nein_64"), String::new(), "Hier nicht"), wort("roter Boden, der Grund steht daneben")]),
+                reihe("Bleibt in der Hand", vec![Bild(z("bau", "wohnhaus"), String::new(), "Wohnhaus"), Bild(z("bau", "acker"), String::new(), "Acker")]),
                 reihe("Weglegen", vec![Bild(z("knopf", "rechts"), String::new(), "Rechtsklick"), wort("Rechtsklick")]),
             ],
             "Ein Klick auf freien Boden schlägt gleich ein Haus vor. Anbauten leuchten dort auf, wo sie passen. Mauern setzt du Ecke für Ecke, Straßen ziehst du oder klickst auf einen Trampelpfad.".into(),

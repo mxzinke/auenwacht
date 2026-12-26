@@ -139,6 +139,11 @@ impl Werk {
             l.add_theme_color_override("font_color", SCHLECHT);
         }
         z.add_child(&l);
+        // How long one has for it after the yes, said before the yes.
+        if offen {
+            z.add_child(&self.bild(bild("grund", "wort"), 26., ""));
+            z.add_child(&self.text(&dauerwort(x.was.frist(welt.erlaubt(Art::Wohnhaus)) as f32 * 24.), 17, false));
+        }
         stumm(&z.clone().upcast());
         let w = self.clone();
         let lohn = x.lohn;

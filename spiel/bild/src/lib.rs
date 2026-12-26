@@ -201,7 +201,11 @@ struct Spiel {
     /// How fast it went before the steward pushed the clock.
     vor_der_nacht: Option<f32>,
     /// The evening on which he last spoke of the night.
-    nachtwort: Option<u32>,
+    nachtwort: Option<(u32, bool)>,
+    /// The night runs fast until somebody asks something: the question that was open already.
+    nachtfrage: Option<u32>,
+    /// Seconds left of a moment one should see: the village gets a new name, the first corn is ripe.
+    moment: f32,
     /// The house that waits for the second click of the axe, and since when.
     frage: Option<(u32, f32)>,
     /// The house the axe pointed at last, and when: a double click is one click.
@@ -572,6 +576,8 @@ impl INode3D for Spiel {
             gemahnt: String::new(),
             vor_der_nacht: None,
             nachtwort: None,
+            nachtfrage: None,
+            moment: 0.,
             frage: None,
             axt: (0, -9.),
             geladen: None,
@@ -718,8 +724,9 @@ impl INode3D for Spiel {
         } else if steht {
             0.
         } else {
-            self.tempo.max(0.)
+            self.tempo.max(0.).min(if self.moment > 0. { 0.5 } else { 9. })
         };
+        self.moment = (self.moment - dt).max(0.);
         // Where nothing moves the machine may rest; the first touch of the mouse wakes it.
         self.still += dt;
         self.kette = self.kette.map(|(w, noch)| (w, noch - dt)).filter(|k| k.1 > 0.);
@@ -1240,8 +1247,9 @@ impl Spiel {
     }
     /// What cannot wait he says once by himself, not only when asked.
     fn mahnen(&mut self, t: &mut Teile, dt: f32) {
-        // The cock crows: as fast as before.
-        if self.vor_der_nacht.is_some() && self.welt.arbeitszeit() {
+        // The cock crows, or somebody asks something new: as fast as before.
+        let fragt = self.welt.vorfall_offen().map(|v| v.id);
+        if self.vor_der_nacht.is_some() && (self.welt.arbeitszeit() || fragt.is_some() && fragt != self.nachtfrage) {
             self.tempo = if self.tempo == 2. { self.vor_der_nacht.unwrap() } else { self.tempo };
             self.vor_der_nacht = None;
         }
@@ -1255,11 +1263,11 @@ impl Spiel {
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
         }
-        // One evening, one word about the night. The clock he only offers to whoever waits.
+        // One evening, one word about the place and one about the clock. That he only offers to whoever waits.
         let abend = self.welt.tag() + (self.welt.stunde() > 12.) as u32;
         let wartet = r.art.is_some() || matches!(r.tu, Wunsch::Nachttempo) && self.tempo < 2.;
-        if !r.eilt && rat::nachts(&self.welt) && wartet && self.nachtwort != Some(abend) && self.welt.vorfall_offen().is_none() {
-            self.nachtwort = Some(abend);
+        if !r.eilt && rat::nachts(&self.welt) && wartet && self.nachtwort.is_none_or(|n| n < (abend, r.art.is_none())) && self.welt.vorfall_offen().is_none() {
+            self.nachtwort = Some((abend, r.art.is_none()));
             t.tafel.faden.clone_from(&r.text);
             t.tafel.vogt_sagt = Some((r.text.clone(), 30.));
         }
@@ -1440,6 +1448,9 @@ impl Spiel {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
                     // At the market the order stands beside the button. Anywhere else it needs a word.
                     let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b { self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag()))) } else { None };
+                    if matches!(b, Befehl::Bestelle(..)) {
+                        tafel::bogen::schlage_vor(None);
+                    }
                     let geht = self.welt.befehl(b);
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
                         t.tafel.rufe(&s, self.maus);
@@ -1575,6 +1586,7 @@ impl Spiel {
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
                 Wunsch::Blatt(b) => {
+                    tafel::bogen::schlage_vor(None);
                     self.blatt_seit = self.uhr;
                     self.vor_dem_buch = None;
                     let spielt = self.spielt();
@@ -1603,6 +1615,7 @@ impl Spiel {
                 Wunsch::Nachttempo => {
                     self.vor_der_nacht = Some(self.tempo).filter(|v| (1. ..2.).contains(v)).or(Some(1.));
                     self.tempo = 2.;
+                    self.nachtfrage = self.welt.vorfall_offen().map(|v| v.id);
                     if let Some(t) = &mut self.teile {
                         t.tafel.vogt_sagt = None;
                     }
@@ -1790,6 +1803,19 @@ impl Spiel {
                         self.wahl = Wahl::Nichts;
                     }
                 }
+                Wunsch::Nachlesen(leute) => {
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.aushang.blaettern(leute);
+                    }
+                }
+                Wunsch::Vorschlag(x, n) => {
+                    tafel::bogen::schlage_vor(Some((x, tafel::bogen::reicht(&self.welt, x, n))));
+                    if self.blatt != Some(Blatt::Markt) {
+                        (self.blatt, self.blatt_seit, self.vor_dem_buch) = (Some(Blatt::Markt), self.uhr, None);
+                        (self.wahl, self.modus, self.gruppe) = (Wahl::Nichts, Modus::Schau, None);
+                        laut = "leaf";
+                    }
+                }
                 Wunsch::Nachlese => {
                     // Under an open sheet nobody would see it.
                     self.blatt = None;
@@ -1917,7 +1943,22 @@ impl Spiel {
                     let vorn = format!("{}: ", a.name());
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
                 }
-                Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
+                Was::Rang(_) | Was::Frei | Was::Ernte(Ware::Korn, _) => {
+                    let ernte = matches!(m.was, Was::Ernte(..));
+                    // Only the first corn is a moment. Later it is just harvest.
+                    if ernte && self.welt.geschichte.gemacht[Ware::Korn as usize] > 0 {
+                        continue;
+                    }
+                    t.ton.klick("cheer", 0.7);
+                    if let Some(s) = texte::moment(&m.was).filter(|_| self.vogt) {
+                        t.tafel.vogt_sagt = Some((s.into(), 14.));
+                    }
+                    // Whoever is just building or reading is not carried away.
+                    if self.modus == Modus::Schau && self.wahl == Wahl::Nichts && self.blatt.is_none() && self.bilder.is_none() {
+                        self.moment = 6.;
+                        t.kamera.springe(m.ort[0], m.ort[1]);
+                    }
+                }
                 Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
                 Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
                 Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
@@ -2560,9 +2601,12 @@ impl Spiel {
                     return self.klick("clunk");
                 }
                 self.klick("logs");
-                self.modus = Modus::Schau;
-                // The open row would lie over the new site. Fields one lays out several of.
-                self.gruppe = self.gruppe.filter(|_| art == Art::Acker);
+                // Of fields and houses one wants several: they stay in the hand until the right button.
+                if !matches!(art, Art::Acker | Art::Wohnhaus) {
+                    self.modus = Modus::Schau;
+                }
+                // The open row would lie over the new site.
+                self.gruppe = None;
             }
             Modus::Reihe(art) => {
                 let Some(o) = ort else { return };
@@ -2925,12 +2969,14 @@ impl Spiel {
             (self.plaetze_fuer, self.plaetze) = ((art, 0), vec![]);
         }
         if let Some((neu, stand)) = art.and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
-            self.plaetze_fuer.1 = stand;
+            let erst = std::mem::replace(&mut self.plaetze_fuer.1, stand) == 0;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
             let sieht = |o: Ort| frei_im_bild(t, welt, o);
             let b = t.kamera.soll;
-            if !self.plaetze.iter().any(|p| sieht(p.0))
+            // After the first house of several the view stays: the next one shall stand beside it.
+            if erst
+                && !self.plaetze.iter().any(|p| sieht(p.0))
                 && let Some(&(o, _)) = self.plaetze.iter().min_by(|x, y| abstand(x.0, [b.x, b.z]).total_cmp(&abstand(y.0, [b.x, b.z])))
             {
                 // Two that lie close together share the view.

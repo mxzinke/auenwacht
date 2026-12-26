@@ -7,6 +7,7 @@ use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
 pub type Zeichen = (&'static str, String);
+#[derive(Clone)]
 pub struct Rat {
     /// What Wendelin says to it.
     pub text: String,
@@ -1282,6 +1283,32 @@ mod proben {
         let (ort, dreh) = crate::platzsuche::leuchtet(&w, a).unwrap().0[0];
         w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
         assert!(matches!(rat(&w).tu, Wunsch::Nachttempo), "{}", rat(&w).text);
+    }
+    /// The first money decision is the player's: never more than the purse holds, whatever the steward would like.
+    #[test]
+    fn der_vorschlag_bleibt_im_beutel() {
+        let mut w = Welt::neu(3);
+        for taler in [0, 1, 20, 500] {
+            w.taler = taler;
+            let n = crate::tafel::bogen::reicht(&w, Ware::Kohl, 12);
+            assert!(n <= 12 && n as i32 * w.bestellpreis(Ware::Kohl) <= taler, "{n} für {taler}");
+        }
+        assert_eq!(crate::tafel::bogen::reicht(&w, Ware::Kohl, 12), 12);
+    }
+    /// The row opens with what he asks for in the hand, and with nothing asked for it is what was built last.
+    #[test]
+    fn die_hand_nimmt_was_der_vogt_raet() {
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(3);
+        w.zeit = 10. / 24. * regeln::TAG as f64;
+        let a = rat(&w).art.unwrap();
+        let hat = |w: &Welt, a: Art| (0..crate::tafel::GRUPPEN.len()).filter(|&g| crate::tafel::GRUPPEN[g].contains(&a)).any(|g| matches!(crate::tafel::vorwahl(w, g), Some(Modus::Bau(x) | Modus::Reihe(x)) if x == a));
+        assert!(hat(&w, a), "{}", a.name());
+        w.offen = regeln::wunsch::REIHE.len() - 1;
+        let gelassen = |w: &Welt| rat(w).art.is_none_or(|r| r != Art::Lager && r != Art::Wohnhaus);
+        let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Lager).unwrap().0[0];
+        w.befehl(Befehl::Bau { art: Art::Lager, ort, dreh }).unwrap();
+        assert!(!gelassen(&w) || hat(&w, Art::Lager));
     }
     /// What he asks for in the first days stands under the same name on the button.
     #[test]

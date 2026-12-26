@@ -133,6 +133,10 @@ pub enum Wunsch {
     Bodenschau,
     /// The older news.
     Nachlese,
+    /// Only what the people were up to, or only what became of the village.
+    Nachlesen(bool),
+    /// The market with this order laid out ready, for a second click.
+    Vorschlag(Ware, u16),
     Gruppe(Option<usize>),
     Gelesen,
     /// Asks the steward what to do next.
@@ -274,15 +278,15 @@ pub fn passt_ins_fach(m: Modus, g: usize) -> bool {
         _ => false,
     }
 }
-/// What the hand takes up when a row opens: the trade that is new, else the first. A build button always gives a tool.
+/// What the hand takes up when a row opens: what the steward asks for, else what was built last, else the first. A build button always gives a tool.
 pub fn vorwahl(welt: &Welt, g: usize) -> Option<Modus> {
-    let neu = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).next_back();
-    let frisch = neu.filter(|a| GRUPPEN[g].contains(a) && !welt.bauten.iter().any(|b| b.art == *a));
-    frisch.or_else(|| GRUPPEN[g].iter().copied().find(|a| welt.erlaubt(*a))).map(werkzeug)
+    let hier = |a: &Art| GRUPPEN[g].contains(a) && welt.erlaubt(*a);
+    let zuletzt = || welt.bauten.iter().rev().map(|b| b.art).find(hier);
+    rat::rat(welt).art.filter(hier).or_else(zuletzt).or_else(|| GRUPPEN[g].iter().copied().find(|a| welt.erlaubt(*a))).map(werkzeug)
 }
 /// The build bar when it has grown: what belongs together.
 /// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
-const GRUPPEN: [&[Art]; 8] = [
+pub const GRUPPEN: [&[Art]; 8] = [
     &[Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Foerster],
     &[Art::Wohnhaus, Art::Lager, Art::Weg, Art::Karrenschuppen, Art::Keller],
     &[Art::Uferhaus, Art::Fischer, Art::Salzerei],
@@ -363,7 +367,7 @@ pub struct Werk {
     fett: Gd<FontVariation>,
 }
 /// So many seconds an idle mouse keeps what lies under it.
-const RUHT: f32 = 6.;
+const RUHT: f32 = 3.;
 const KARTE: f32 = 226.;
 const TINTE: Color = Color::from_rgb(0.2, 0.12, 0.07);
 const CREME: Color = Color::from_rgb(1., 0.93, 0.78);
@@ -2141,7 +2145,10 @@ impl Tafel {
         let w = self.werk.clone();
         // Nothing slips away under the mouse, unless the click itself asked for it. A mouse left lying there does not silence him.
         // Beside an open sheet there is no room for the price.
-        let kosten = if let (false, Wunsch::Tu(Befehl::Bestelle(x, n))) = (blatt, &faden.tu) { Some((*x, *n, welt.bestellpreis(*x) * *n as i32, welt.taler)) } else { None };
+        let kosten = if let (false, Wunsch::Tu(Befehl::Bestelle(x, n))) = (blatt, &faden.tu) { {
+            let n = bogen::reicht(welt, *x, *n).max(1);
+            Some((*x, n, welt.bestellpreis(*x) * n as i32, welt.taler))
+        } } else { None };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
             self.rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
             let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was, kosten).hash(h));
@@ -2760,9 +2767,8 @@ impl Werk {
                     if faden.eilt {
                         k.set_modulate(Color::from_rgb(1.25, 0.85, 0.72));
                     }
-                    // This click orders at once: how much, and what it will cost.
+                    // How much it would be, and what it will cost.
                     if let Some((x, n, preis, taler)) = kosten {
-                        k.hinweis(&texte::bestellt_wird(x, n, preis));
                         weg.add_child(&k);
                         weg.add_child(&self.posten_still(x, n, 30., false));
                         let mut p = self.zeile(3);
@@ -2823,6 +2829,8 @@ impl Werk {
     }
     /// The first step out of a shortage, as one button.
     fn hilfe(&self, r: &rat::Rat, px: f32) -> Gd<Button> {
+        // Money goes out only with a second click, on the market.
+        let r = &rat::Rat { tu: if let Wunsch::Tu(Befehl::Bestelle(w, n)) = r.tu { Wunsch::Vorschlag(w, n) } else { r.tu.clone() }, ..r.clone() };
         // On a sheet full of heads the dealer's would pass for one of the hands: there the stall stands for him.
         let mut b = if r.was.0 != "gesicht" { self.knopf(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone()) } else if px < 50. { self.knopf(bild("knopf", "markt"), px, false, &r.text, r.tu.clone()) } else { self.medaillon(bild("gesicht", &r.was.1), px, false, &r.text, r.tu.clone()) };
         leuchte(&mut b);
@@ -3003,7 +3011,7 @@ impl Werk {
                 z.add_child(&self.hilfe(&h, 46.));
             }
         } else if let Some(l) = lagebild(lage) {
-            let (wort, warum) = texte::brandlage(b).filter(|_| lage == Lage::Kaputt).unwrap_or((texte::lage(lage), texte::lage_warum(lage)));
+            let (wort, warum) = texte::brandlage(b).filter(|_| lage == Lage::Kaputt).unwrap_or((texte::lage_um(lage, welt.stunde()), texte::lage_warum(lage)));
             z.add_child(&self.bild(bild("lage", l), 30., warum));
             z.add_child(&self.text(wort, 18, false));
             let eimer = welt.dorf().filter(|m| m.guss).count();
@@ -4539,6 +4547,9 @@ impl Werk {
         self.im_lager(&mut o);
         o.zettel(w.name(), self.warenzettel(welt, w, vec![Zusatz::neu("ware", "taler", format!("ungefähr {preis} je Stück"))]));
         let mut k = self.zeile(4);
+        if let Some(n) = bogen::vorschlag(w).filter(|_| da == 0) {
+            return self.vorschlagskachel(welt, w, n, &o, &mut k);
+        }
         let setze = |n: u16| Wunsch::Tu(Befehl::Bestelle(w, n));
         let mut weniger = self.klein("−", setze(da.saturating_sub(1)));
         weniger.set_disabled(da == 0);
@@ -4864,7 +4875,7 @@ impl Werk {
             Lage::KeineHand => (bild("lage", "keinehand"), "Niemand da"),
             Lage::Waechst if b.art == Art::Weide => (ware(Ware::Wolle), "Weidet"),
             Lage::Waechst | Lage::Ruht | Lage::Bewohnt => (ware(Ware::Korn), if b.wuchs > 0.05 { "Wächst" } else { "Ruht" }),
-            l => (lagebild(l).and_then(|n| bild("lage", n)), texte::lage(l)),
+            l => (lagebild(l).and_then(|n| bild("lage", n)), texte::lage_um(l, welt.stunde())),
         };
         let (wort, warum) = texte::brandlage(b).filter(|_| lage == Lage::Kaputt).unwrap_or((wort, texte::lage_warum(lage)));
         k.add_child(&self.bild(zeichen, 24., if warum.is_empty() { wort } else { warum }));
