@@ -26,11 +26,13 @@ mod leute;
 #[cfg(werkzeug)]
 mod live;
 mod messung;
+mod naht;
 mod platzsuche;
 mod rat;
 mod reif;
 mod requisiten;
 mod schau;
+mod schein;
 mod spur;
 mod spuren;
 mod strecke;
@@ -829,6 +831,7 @@ impl INode3D for Spiel {
             let regen = t.natur.wetter().regen;
             t.eisloecher.zeige(&self.welt);
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+            t.haeuser.schein.zeige();
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

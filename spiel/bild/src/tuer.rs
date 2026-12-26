@@ -169,6 +169,7 @@ pub fn stiefel(welt: &regeln::Welt, h: &mut Haus, stoffe: &Stoffe) {
                 l.set_cast_shadows_setting(Wurf::OFF);
                 l.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
                 h.knoten.add_child(&l);
+                crate::schein::dazu(&l, 0.);
                 h.stiefel.push([m, l]);
             }
         }
@@ -176,7 +177,11 @@ pub fn stiefel(welt: &regeln::Welt, h: &mut Haus, stoffe: &Stoffe) {
         if let Some([m, l]) = h.stiefel.get_mut(k) {
             m.set_visible(da);
             // It closes again while somebody comes out.
-            l.set_visible(da && licht > 0.03 && h.tueren.get(&(k as u8 + 1)).is_none_or(|t| t.auf <= 0.));
+            let an = da && licht > 0.03 && h.tueren.get(&(k as u8 + 1)).is_none_or(|t| t.auf <= 0.);
+            if l.is_visible() != an {
+                l.set_visible(an);
+                crate::schein::neu(l);
+            }
             l.set_instance_shader_parameter("licht", &(0.3 * licht).to_variant());
         }
     }

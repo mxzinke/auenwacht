@@ -208,6 +208,7 @@ impl Rohform {
     }
 }
 pub struct Haeuser {
+    pub schein: crate::schein::Schein,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
@@ -465,6 +466,7 @@ impl Haeuser {
         Self {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
+            schein: crate::schein::Schein::neu(&mut wurzel, &stoffe),
             wurzel,
             stoffe,
             formen: HashMap::new(),
@@ -692,6 +694,7 @@ impl Haeuser {
                     teile.push(m);
                 }
                 crate::formen::eine_mitte(&mut teile[..2]);
+                crate::schein::dazu(&teile[0], 0.);
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
@@ -838,6 +841,9 @@ impl Haeuser {
                     // Without its roof one sees the rafters, see `rohnetz_haus`.
                     t.set_lod_bias(if steht < 1. { 1e4 } else { 1. });
                 }
+                if h.licht > 0. {
+                    crate::schein::neu(&h.teile[0]);
+                }
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
@@ -870,6 +876,7 @@ impl Haeuser {
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("licht", &licht.to_variant());
                 }
+                crate::schein::neu(&h.teile[0]);
                 for l in &mut h.lampen {
                     l.set_visible(licht > 0.03);
                     l.set_param(light_3d::Param::ENERGY, 4.25 * licht);
