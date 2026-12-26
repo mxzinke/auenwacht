@@ -1,5 +1,5 @@
 //! Villages saved a few seconds before something is to be seen in a raid, for pictures.
-//! cargo run --example kampfstand -- offen|jung|STAND.json paare:3|ramme|leiter|pfeile|flucht OUT.json [BEFORE] [SEEDS]
+//! cargo run --example kampfstand -- offen|jung|STAND.json paare:3|ramme|leiter|pfeile|flucht:3 OUT.json [BEFORE] [SEEDS]
 use regeln::leute::Rolle;
 use regeln::*;
 use std::collections::VecDeque;
@@ -26,7 +26,13 @@ fn da(w: &Welt, was: &str) -> bool {
         ("ramme", _) => w.ramme().is_some() && sie().any(|m| m.haltung == Haltung::Ramme),
         ("leiter", _) => sie().filter(|m| m.hoch > 0.3).count() >= 2,
         ("pfeile", n) => w.pfeile.iter().filter(|p| p.seit < p.flug).count() >= n.parse().unwrap(),
-        ("flucht", _) => w.banden.iter().any(|b| b.flieht && b.gegenwehr) && sie().filter(|m| m.haltung == Haltung::Rennen).count() >= 2,
+        // Several at once, and somebody they run from.
+        ("flucht", n) => {
+            let n: usize = n.parse().unwrap();
+            let rennt = |m: &&Mensch| m.haltung == Haltung::Rennen;
+            let wache = |o: Ort| w.dorf().any(|m| w.ist_wache(m) && m.drin.is_none() && abstand(m.ort, o) < 14.);
+            w.banden.iter().any(|b| b.flieht && !b.dieb) && sie().filter(rennt).any(|m| wache(m.ort) && sie().filter(rennt).filter(|x| abstand(x.ort, m.ort) < 14.).count() >= n)
+        }
         _ => panic!("was?"),
     }
 }
