@@ -99,7 +99,9 @@ impl Land {
                 });
                 let bucht = stufe(0.25, 0.7, ufer.count() as f32 / 24.);
                 let still = 17.5 * stufe(2.5, 18., weit[i]) * (1.12 - 0.6 * bucht) + wild * (rauschen(p[0] / 8., p[1] / 8., 911) - 0.4);
-                let strom = quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
+                // In a thrown valley the open water frays out, a round hole would look punched.
+                let fransen = if self.wesen.einfahrt.is_some() { 5.5 * (rauschen(p[0] / 4., p[1] / 4., 914) - 0.45) } else { 0. };
+                let strom = fransen + quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
                 // The current over a ford never freezes over, it keeps a ragged tongue open up and down the river.
                 let furt = self.wesen.furten.iter().map(|&f| strom_der_furt(f, p)).fold(99., f32::min) + 7. * (rauschen(p[0] / 5., p[1] / 5., 913) - 0.5);
                 let offen = (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5))).max(1. - stufe(3.5, 9., furt));

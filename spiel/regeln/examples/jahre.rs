@@ -2,7 +2,7 @@
 //! Whole years without a picture, one line a seed: when each rank came, what kept newcomers away,
 //! who froze, whether goods come in as fast as they go out, and a sum over the whole story.
 //! The same seed must give the same sum before and after a change that only makes things faster.
-//! FADEN=n threads (6), ABENDE=1 one line a day, EINFACH=1 the plain stand-in of the tests instead of the careful one.
+//! FADEN=n threads (6), ABENDE=1 one line a day, SCHRITT=5 only every fifth seed, all of one kind of valley, EINFACH=1 the plain stand-in of the tests instead of the careful one.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -181,6 +181,7 @@ fn main() {
     let zahl = |k: usize, sonst: u64| std::env::args().nth(k).and_then(|x| x.parse().ok()).unwrap_or(sonst);
     let (tage, n, ab) = (zahl(1, 160) as u32, zahl(2, 6), zahl(3, 0));
     let faeden = std::env::var("FADEN").ok().and_then(|x| x.parse().ok()).unwrap_or(6);
+    let schritt = std::env::var("SCHRITT").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
     let naechste = std::sync::atomic::AtomicU64::new(ab);
     let mut alle: Vec<Lauf> = std::thread::scope(|s| {
         let h: Vec<_> = (0..faeden)
@@ -188,8 +189,8 @@ fn main() {
                 s.spawn(|| {
                     let mut v = vec![];
                     loop {
-                        let k = naechste.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        if k >= ab + n {
+                        let k = naechste.fetch_add(schritt, std::sync::atomic::Ordering::Relaxed);
+                        if k >= ab + n * schritt {
                             return v;
                         }
                         v.push(spiele(k, tage));

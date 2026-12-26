@@ -1,6 +1,6 @@
 use crate::{
     Belag, Flaeche,
-    boden::{Boden, wild},
+    boden::{Boden, sohle, wild},
     form::{brocken, bruchholz, feld, karte, krone, radial},
     netz::Netz,
     stoff,
@@ -185,6 +185,8 @@ impl Kraut {
         };
         let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
         let (bach, geroell) = (crate::boden::hat_bach(land), land.talart() == regeln::tal::Talart::Steingrund);
+        // Reed keeps clear of where a brook runs in, and lilies of the current.
+        let frei = |p: [f32; 2]| !land.furt(p) && land.laeufe.iter().filter_map(|l| l.last()).all(|q| regeln::abstand([q[0], q[1]], p) > 3.6);
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
@@ -211,15 +213,27 @@ impl Kraut {
                     let wald = boden.wald(p);
                     let [blume, hoch] = wild(land, p);
                     let (art, k) = if y < -0.40 {
-                        if y < -1.17 || insel < 0.58 || wurf > 0.16 {
+                        // Whole carpets of lilies in a sheltered corner, and a boulder that once rolled down the bank.
+                        if y > -0.75 && rauschen(p[0] / 6., p[1] / 6., 419) > 0.62 && wurf > 0.985 && frei(p) {
+                            pos.y = sohle(p, y) - 0.1;
+                            (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(0.45, 0.95))
+                        } else if y > -1.45 && insel > if land.wesen.fluss.is_empty() || land.wesen.zum_fluss(p) > 2. { 0.56 } else { 0.70 } && wurf < 0.24 {
+                            pos.y = 0.;
+                            (SEEROSE, z.zwischen(0.35, 1.05))
+                        } else if y > -0.62 && rauschen(p[0] * 0.09, p[1] * 0.09, 418) > 0.55 && wurf < 0.6 && frei(p) {
+                            pos.y = sohle(p, y);
+                            (SCHILF, z.zwischen(0.85, 1.45))
+                        } else if y > -0.8 && wurf < 0.05 {
+                            pos.y = sohle(p, y);
+                            (STEIN, z.zwischen(0.15, 0.5))
+                        } else {
                             continue;
                         }
-                        pos.y = 0.;
-                        (SEEROSE, z.zwischen(0.45, 0.95))
                     } else if y < 0.30 {
+                        pos.y = sohle(p, y);
                         // Belts of reed with open shore between them.
                         let guertel = rauschen(p[0] * 0.09, p[1] * 0.09, 418);
-                        if guertel > 0.47 && wurf < 0.85 && !land.furt(p) {
+                        if guertel > 0.47 && wurf < 0.85 && frei(p) {
                             (SCHILF, z.zwischen(0.70, 1.35))
                         } else if wurf < 0.10 {
                             (STEIN, z.zwischen(0.10, 0.42))
@@ -346,7 +360,7 @@ impl Kraut {
                     let bis = match a {
                         FELS | BLOCK => 260.,
                         BUSCH => 150.,
-                        SCHILF | SEEROSE => 120.,
+                        SCHILF | SEEROSE => 190.,
                         STEIN => 85.,
                         HALM => 62.,
                         GRAS | RISPEN => 90.,
@@ -411,7 +425,7 @@ impl Kraut {
             for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
                 let p = [g.mitte.x + t[3], g.mitte.z + t[11]];
                 if a.hier(p) {
-                    let h = land.y(p);
+                    let h = sohle(p, land.y(p));
                     if h < 0. && (g.mitte.y + t[7]).abs() < 0.0001 {
                         continue;
                     }

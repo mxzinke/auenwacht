@@ -116,8 +116,9 @@ void fragment(){
     float fest=0.;
     float nassstein=0.;
     float belegt=0.;
-    // Round a tarn lies no beach, only a narrow hem of black peat.
-    float ufer=1.-smoothstep(.34,.86-.22*talton.a,hoehe+rand*(.16+.2*talton.a));
+    // Along the water: here a broad beach of gravel, there the turf hangs down to it. Round a tarn only a narrow hem of peat.
+    float strandweit=mix(mix(.30,1.02,smoothstep(.36,.64,.7*fleck.b+.3*fleck.r)),.48,talton.a);
+    float ufer=1.-smoothstep(strandweit-.26,strandweit,hoehe+rand*.15);
     float gehalt=max(ader.x,ader.y);
     vec4 bau=texture(strassen,ort);
     // Most of the valley is meadow and wood. Only elsewhere earth and stones come through.
@@ -174,17 +175,29 @@ void fragment(){
         c=mix(c,stein,smoothstep(.34,.60,fels+rand*.19));
     }
     if (ufer>0.) {
-        vec3 strand=mix(sand*vec3(.62,.62,.62),schotter.rgb*.95,smoothstep(.48,.66,korn.g+.3*schotter.a-.12)*.7);
-        strand*=mix(vec3(1.),vec3(.40,.36,.34),talton.a);
+        vec4 grob=textureGrad(kies,UV*.105+fleck.rg*.05,du*.105,dv*.105);
+        float unten=smoothstep(.04,-.10,hoehe);
+        float lage=smoothstep(.44,.62,korn.g+.3*schotter.a-.12+.22*unten);
+        vec3 strand=mix(sand*vec3(.60,.63,.66),schotter.rgb*vec3(.80,.76,.70),lage*.8);
+        // Cobbles lie in the shallows, each with a shadow beside it.
+        float rund=smoothstep(.44,.68,grob.a)*smoothstep(.60,.25,abs(hoehe+.16+.18*rand))*smoothstep(.40,.60,.6*fleck.g+.4*korn.b);
+        float seite=grob.a-textureGrad(kies,UV*.105+fleck.rg*.05+sonnenlicht.xz*.011,du*.105,dv*.105).a;
+        strand=mix(strand*(1.-.35*rund),grob.rgb*vec3(.66,.62,.56)*(.62+.76*korn.a)*(1.+1.3*seite),rund*.85);
+        strand*=mix(vec3(1.),vec3(.40,.36,.34),talton.a)*(1.-.22*unten);
+        // Farther out mud and weeds cover the stones, in patches.
+        float schlick=smoothstep(-.28,-.95,hoehe+rand*.22);
+        strand=mix(strand,mix(vec3(.080,.072,.044),vec3(.034,.066,.026),smoothstep(.40,.60,korn.a+.3*(fleck.g-.5))),schlick*.88);
         c=mix(c,strand,ufer);
-        c*=1.-.44*(1.-smoothstep(.05,.30,hoehe+rand*.05));
+        // The strip the waves keep wet.
+        c*=1.-.46*(1.-smoothstep(.03,.17,hoehe+rand*.045))*(1.-unten);
     }
     float band=weg.r;
     if (max(band,hof.r)>.008 || max(bau.r,max(bau.g,bau.b))>.35) {
         float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
         float platz=smoothstep(.20,.60,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
         c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
-        trampel=smoothstep(.22,.40,saum);
+        // Through a ford it goes on under water, washed out.
+        trampel=smoothstep(.22,.40,saum)*mix(1.,.42,smoothstep(.06,-.05,hoehe));
         // Two ruts run where the wheels go, always as far from the edge.
         float spur=(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
         vec3 wegfarbe=sand*vec3(.74,.73,.72)*(.86+.22*smoothstep(.3,.9,band)+.24*(fleck.r-.5));
@@ -252,7 +265,7 @@ void fragment(){
         // Wet stones along the edge are darker than the dry ones above them.
         vec3 kiesbett=schotter.rgb*vec3(.62,.62,.58)*(.62+.7*schotter.a);
         float feuchtrand=smoothstep(.40,.62,bett+rand*.10);
-        c=mix(c,kiesbett*(1.-.46*feuchtrand),smoothstep(.24,.50,bett+rand*.14));
+        c=mix(c,kiesbett*(1.-.46*feuchtrand*(1.-ufer)),smoothstep(.24,.50,bett+rand*.14)*(1.-.9*ufer*smoothstep(.70,.25,hoehe)));
         if (!gegraben) {
             fliesst=smoothstep(.60,.70,bett+rand*.12);
             vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;

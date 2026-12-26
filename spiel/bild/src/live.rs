@@ -196,6 +196,14 @@ impl Spiel {
                     let w = &self.welt.land.wesen;
                     let mitte = |f: &[f32; 5]| [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.];
                     godot_print!("SPUR Einfahrt {:.0?}, Furten {:.0?}, Felsen {:.0?}", w.einfahrt, w.furten.iter().map(mitte).collect::<Vec<_>>(), w.klippen);
+                    // The deepest spot of every water, to have something to look at.
+                    let mut tief: Vec<[f32; 2]> = vec![];
+                    let mut orte: Vec<_> = (-30..=30).flat_map(|i| (-30..=30).map(move |j| [i as f32 * 4., j as f32 * 4.])).filter(|&p| self.welt.land.y(p) < -0.8).collect();
+                    orte.sort_by(|a, b| self.welt.land.y(*a).total_cmp(&self.welt.land.y(*b)));
+                    orte.into_iter().for_each(|p| if tief.iter().all(|&q| regeln::abstand(p, q) > 24.) { tief.push(p) });
+                    godot_print!("SPUR Wasser {tief:.0?}");
+                    let ende = |l: &Vec<[f32; 4]>| l.last().map(|q| [q[0], q[1]]);
+                    godot_print!("SPUR Mündungen {:.0?}", self.welt.land.laeufe.iter().filter_map(ende).collect::<Vec<_>>());
                 }
             }
             "neu" => {
