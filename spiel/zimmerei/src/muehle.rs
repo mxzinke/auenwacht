@@ -222,6 +222,9 @@ fn rutsche(w: &mut Werk) {
         }
         // What went beside the sack.
         let m = V(0., 0., 3.69);
-        w.kranz(0.925, Erde, KALK * 1.05, m - Z * 0.02, &[(0.52, 0.), (0.4, 0.014), (0., 0.02)], if w.nah { 11 } else { 5 });
+        if w.nah {
+            // Dust, thick under the slide and thinner all round.
+            platz::wehe(w, m + V(0., 0.014, -0.02), 0.62, 0.5, 0.022, KALK * 0.95, &platz::Boden::von(Art::Wachturm));
+        }
     });
 }
