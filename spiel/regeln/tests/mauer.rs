@@ -72,7 +72,7 @@ fn der_vorschlag_schliesst_sich() {
         w.zug_hin(&p, true, 0);
         assert!(w.ring.zu);
         for b in w.bauten.iter().filter(|b| matches!(b.art, Art::Wohnhaus | Art::Lager | Art::Burg)) {
-            assert!(w.drinnen(b.tuer()), "{:?} steht draußen", b.art);
+            assert!(w.drinnen(b.tuer()), "Saat {saat}: {:?} bei {:.0?} steht draußen", b.art, b.ort);
         }
         assert!(!w.drinnen(w.eingang()));
     }

@@ -316,6 +316,8 @@ pub enum Wirkung {
     Hofwerk(u32, crate::tenne::Griff),
     /// At the loom and on the bench before this house.
     Stube(u32, crate::stube::Kunst),
+    /// Up on the line of this house, or down again.
+    Waesche(u32, bool),
     Gespann(u32, crate::gespann::Schirr),
 }
 impl Wirkung {
@@ -351,7 +353,7 @@ const KORB: u16 = 6;
 pub struct Tagwerk {
     pub(crate) tag: u32,
     auf: bool,
-    arbeit: bool,
+    pub arbeit: bool,
     mittag: bool,
     pause: bool,
     pub(crate) abend: bool,
@@ -1418,6 +1420,7 @@ impl Welt {
             Wirkung::Festweg => m.festlast = None,
             Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
+            Wirkung::Waesche(id, auf) => self.waesche_wirkt(m, id, auf),
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
@@ -2669,7 +2672,8 @@ impl Welt {
                             .chain([m])
                             .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
                 }
-                // Food for the days until the next market, and what nobody has at home smells best.
+                // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
+                _ if !self.markttag() => w.essbar() && essen < 3 * viele,
                 _ => w.essbar() && essen < if heim.lager[w] == 0 { 2 * KORB } else { KORB } * viele,
             }
         };
@@ -2684,6 +2688,9 @@ impl Welt {
             .collect();
         if buden.iter().any(|b| b.2.is_some()) {
             buden.retain(|b| b.2.is_some())
+        } else if !self.markttag() && !self.am_markt_daheim(m) {
+            // Just to look, nobody crosses the village on a day like any other.
+            return false;
         } else {
             buden.extend(self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick, None)))
         }
@@ -2751,7 +2758,8 @@ impl Welt {
         if self.vor_dem_tor(m, p) {
             return;
         }
-        if self.regnet() && self.unterstellen(m, p) {
+        // The wash comes in before anybody looks for a dry spot.
+        if self.regnet() && (m.wer == Wer::Frau && m.fuhre == Fuhre::Hand && self.waesche(m, p) || self.unterstellen(m, p)) {
             return;
         }
         if self.aufspielen(m, p) {
@@ -2763,36 +2771,6 @@ impl Welt {
         // When the tap runs dry, the news still goes round in the yard.
         if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) {
             self.tuscheln(m);
-        }
-        // Someone nearby with time for a chat.
-        if self.zufall.zahl() < 0.55 {
-            let wer = self
-                .dorf()
-                .filter(|x| {
-                    x.id != 0
-                        && x.id != m.id
-                        && x.drin.is_none()
-                        && x.tot.is_none()
-                        && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen | Haltung::Lachen | Haltung::Zeigen)
-                })
-                .map(|x| (abstand(x.ort, m.ort), x.ort, x.id))
-                .filter(|x| x.0 < 26. && x.0 > 0.4)
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            // Never across a wall.
-            if let Some((z, id, hier)) = wer.and_then(|(_, z, id)| Some((z, id, self.neben_wem(m, z)?))) {
-                p.push_back(Tun::Geh(hier));
-                p.push_back(Tun::Schau(z));
-                let t = self.zufall.zwischen(5., 12.);
-                p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Anrede(id, 2. * t + 2.)));
-                p.push_back(Tun::Tu(Haltung::Reden, t, Wirkung::Nichts));
-                match self.zufall.unter(5) {
-                    0 | 1 => p.push_back(Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts)),
-                    2 => p.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts)),
-                    _ => {}
-                }
-                p.push_back(Tun::Tu(Haltung::Reden, t, Wirkung::Nichts));
-                return;
-            }
         }
         if self.bahn.is_some() && self.am_eis(m, p) {
             return;
@@ -2806,45 +2784,11 @@ impl Welt {
                 return;
             }
         }
-        // On market day one looks what there is.
-        if self.zufall.zahl() < 0.5 && self.marktgang(m, p) {
+        // Where a stall is up one looks what there is.
+        if self.zufall.zahl() < if self.markttag() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
             return;
         }
-        let z = self.zufall.zahl();
-        if z < 0.2 && m.wer != Wer::Kind {
-            // Water is always needed, and the well on the market square is as good as the old one.
-            let heim = self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer());
-            let c = self.marktleben(heim).filter(|o| abstand(*o, heim) < abstand(crate::hof::PLATZ, heim)).unwrap_or(crate::hof::PLATZ);
-            let start = self.zufall.unter(8);
-            let mut ring = (0..8).map(|i| {
-                let w = (start + i) as f32 * std::f32::consts::TAU / 8.;
-                [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]
-            });
-            let Some(o) = ring.find(|&o| self.frei_fuer(m.id, o)) else { return };
-            // The buckets stand at home, and there they go again.
-            let b = self.bau(self.heim(m.haushalt)).unwrap();
-            let (id, t) = (b.id, b.tuer());
-            if m.drin != Some(id) {
-                p.extend([Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
-            }
-            p.extend([
-                Tun::Tu(Haltung::Stehen, 2., Wirkung::Eimer(true)),
-                Tun::Geh(o),
-                Tun::Schau(c),
-                Tun::Tu(Haltung::Ablegen, 1.1, Wirkung::Eimer(false)),
-                Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Nichts),
-                Tun::Tu(Haltung::Heben, 1.1, Wirkung::Eimer(true)),
-                Tun::Geh(t),
-                Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
-                Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false)),
-            ]);
-            return;
-        }
-        if z < 0.32 && !abends && m.wer == Wer::Frau {
-            let b = self.bau(self.heim(m.haushalt)).unwrap();
-            p.push_back(Tun::Geh(self.fegeplatz(m.id, b)));
-            p.push_back(Tun::Schau(b.tuer()));
-            p.push_back(Tun::Tu(Haltung::Fegen, 17., Wirkung::Nichts));
+        if self.zufall.zahl() < 0.9 && self.zeitvertreib(m, p) {
             return;
         }
         // The well is where one meets, then the own door, the store, the castle.
@@ -2871,9 +2815,9 @@ impl Welt {
         let t = self.zufall.zwischen(8., 20.);
         self.umsehen(m, o, mitte, t, p);
     }
-    /// The middle of the market square, for whoever lives within a short walk, on a day when nobody trades there and by daylight.
-    fn marktleben(&self, von: Ort) -> Option<Ort> {
-        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.staende.iter().any(|s| s.da) && !self.haendler.iter().any(|h| h.da);
+    /// The middle of the market square, for whoever lives within a short walk, on a day without strangers and by daylight.
+    pub(crate) fn marktleben(&self, von: Ort) -> Option<Ort> {
+        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.haendler.iter().any(|h| h.da);
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && frei && abstand(b.ort, von) < 70.).map(|b| b.ort)
     }
     pub fn regnet(&self) -> bool {
@@ -2931,7 +2875,7 @@ impl Welt {
         true
     }
     /// Nobody stares ahead for long: a look at the place, at somebody passing, a stretch, up to the castle.
-    fn umsehen(&self, m: &Mensch, o: Ort, mitte: Ort, zeit: f32, p: &mut Plan) {
+    pub(crate) fn umsehen(&self, m: &Mensch, o: Ort, mitte: Ort, zeit: f32, p: &mut Plan) {
         let wer = self.dorf().filter(|x| x.id != m.id && x.id != 0 && x.drin.is_none() && (2. ..14.).contains(&abstand(x.ort, o))).min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
         let ziele = [Some(mitte), wer.map(|x| x.ort), Some(self.bauten[0].ort)];
         let n = (zeit / 5.).ceil().max(1.);
@@ -3043,20 +2987,17 @@ impl Welt {
             })
             .filter(|x| self.karte.frei(x.2))
             .min_by(|a, b| abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort)));
-        let baustelle = self.bauten.iter().find(|b| !b.fertig()).map(|b| b.welt([b.art.plan().mass[0] / 2. + 3.5, 2.]));
-        let mitte = match (self.zufall.unter(4), anderes, baustelle) {
-            (0 | 1, Some(o), _) => o,
-            (2, _, Some(o)) => o,
-            _ => heim,
+        let baustelle = self.bauten.iter().filter(|b| !b.fertig()).map(|b| b.welt([b.art.plan().mass[0] / 2. + 3.5, 2.])).find(|o| !self.zu_weit(m, *o));
+        let platz = self.spielplatz(m);
+        let mitte = match (self.zufall.unter(8), anderes.filter(|o| !self.zu_weit(m, *o)), baustelle) {
+            (0..=2, Some(o), _) => o,
+            (3, _, Some(o)) => o,
+            (4, ..) => heim,
+            _ => platz,
         };
         // Nothing is as good as market day.
         let mitte = match self.haendler.iter().find(|h| h.da).map(|h| h.blick).or_else(|| self.staende.iter().find(|s| s.da).map(|s| s.blick)) {
-            Some(o) if self.zufall.zahl() < 0.6 => o,
-            _ => mitte,
-        };
-        // Without stalls the paving is the best place to run in circles.
-        let mitte = match self.marktleben(heim) {
-            Some(o) if self.zufall.zahl() < 0.4 => o,
+            Some(o) if (self.markttag() || self.am_markt_daheim(m)) && self.zufall.zahl() < 0.6 => o,
             _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
@@ -3680,7 +3621,11 @@ mod tests {
         w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true, ab: 0. });
         w.leute.clear();
         let mut p = Plan::new();
+        // Just to look one comes from this far on market day only.
+        assert!(!w.marktgang(&m, &mut p));
+        let jetzt = std::mem::replace(&mut w.zeit, 3.4 * crate::TAG as f64);
         assert!(w.marktgang(&m, &mut p));
+        w.zeit = jetzt;
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Reden, ..))));
         assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
         w.bau_mut(id).unwrap().lager[Brot] = 1;

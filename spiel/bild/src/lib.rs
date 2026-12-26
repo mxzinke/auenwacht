@@ -1020,9 +1020,8 @@ impl INode3D for Spiel {
             t.truppe.faehnchen(&self.welt, |m| befiehlt || wahl == Wahl::Mensch(m.id) || m.arbeit.is_some_and(|b| wahl == Wahl::Bau(b)), dt);
         });
         heil::teil("Höfe", || {
-            let regen = t.natur.wetter().regen;
             t.eisloecher.zeige(&self.welt);
-            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, dt);
             t.haeuser.schein.zeige();
         });
         heil::teil("Zeichen", || {

@@ -429,6 +429,9 @@ pub struct Bau {
     pub tenne: Option<crate::tenne::Tenne>,
     #[serde(default)]
     pub stube: Option<crate::stube::Stube>,
+    /// The wash hangs on the line.
+    #[serde(default)]
+    pub waesche: bool,
     /// Where ox and wagon stood when they were last unhitched, and the day the axles were last greased.
     #[serde(default)]
     pub gespann: Option<[crate::Ort; 2]>,
@@ -516,7 +519,9 @@ impl Bau {
             const DRAUSSEN: [Ware; 6] = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
             let k = DRAUSSEN.into_iter().position(|x| x == w)?;
             let m = self.mass();
-            let p = [(m[0] / 2. - 0.8 - 1.25 * (k % 3) as f32) * self.reihe(), m[1] / 2. + 0.75 + 0.9 * (k / 3) as f32];
+            // Beside a bench there is room for two abreast.
+            let (n, weit, tief) = if self.hausbank() { (2, 0.95, 0.85) } else { (3, 1.25, 0.9) };
+            let p = [(m[0] / 2. - 0.8 - weit * (k % n) as f32) * self.reihe(), m[1] / 2. + 0.75 + tief * (k / n) as f32];
             return Some((self.welt(p), self.dreh + std::f32::consts::PI));
         }
         if self.art != Marktplatz || !self.fertig() {
@@ -1230,6 +1235,7 @@ impl Welt {
             hoelzer: vec![],
             tenne: Some(Default::default()),
             stube: None,
+            waesche: false,
             gespann: None,
             pflege: 0,
             kirche: None,
@@ -1262,6 +1268,11 @@ impl Welt {
     pub fn stelle_hin(&mut self, art: Art, ort: Ort, dreh: f32) -> u32 {
         let an = self.pruefe(art, ort, dreh).ok().flatten();
         self.setze(art, ort, dreh, an, true)
+    }
+    /// A family in this house at once, for tests only as well.
+    #[doc(hidden)]
+    pub fn familie_hin(&mut self, koepfe: usize, haus: u32) {
+        self.familie(koepfe, Some(haus), None);
     }
     pub(crate) fn setze(&mut self, art: Art, ort: Ort, dreh: f32, an: Option<u32>, fertig: bool) -> u32 {
         self.naechste += 1;
