@@ -20,24 +20,32 @@ vec3 kantenton(vec2 uv,vec2 gross,vec3 ort,vec3 norm,vec3 flach,mat4 linse,mat3 
     // How far a face bends within itself it knows best. The grain changes within a point or two: over the whole width it would count many times over.
     vec2 biegt=vec2(dFdx(flach.x)-dFdy(flach.y),dFdx(norm.x)-dFdy(norm.y));
     vec3 quer=dFdx(ort), hoch=dFdy(ort);
-    float krumm=clamp(biegt.x*weit*3.2,-.8,.8)+clamp((biegt.y-biegt.x)*1.3,-.5,.5);
     // The sharp edges lie between two faces and are looked for in the picture, the fine ones and the broad ones: a thin line with a soft seam.
     // Most points lie on something flat and are done after the first four looks.
     vec2 px=vec2(weit)/gross, b=px*2.6;
     float breit=2.*(kantenlage(uv,vec2(b.x,0.))+kantenlage(uv,vec2(0.,b.y)));
+    // A twig is thinner than the look is wide: its roundness alone knows nothing of the next one, so there the picture decides.
+    float rund=biegt.x*weit, eng=smoothstep(.14,.30,abs(rund));
+    float krumm=clamp(rund*3.2,-.8,.8);
     // Between two tiles there is a rim of a point's width: beyond it everything faces the same way again.
-    if (abs(breit)>.45) {
+    if (abs(breit)>.35 || eng>0.) {
         float fein=2.*(kantenlage(uv,vec2(px.x,0.))+kantenlage(uv,vec2(0.,px.y)));
-        float k=.62*fein+.38*breit;
+        float bild=clamp(.62*fein+.38*breit,-1.,1.);
         // What is painted round has none between its flat pieces: there it faces another way than the piece itself does.
-        k*=smoothstep(.30,.60,max(abs(fein),abs(breit)))*smoothstep(.45,.85,breit*sign(k))*smoothstep(.955,.99,abs(dot(normalize(cross(quer,hoch)),flach)));
-        if (k!=0.) {
+        // Between two round logs there is a joint all the same, and in it the roundness beside it no longer counts.
+        float gilt=bild>0. ? smoothstep(.30,.60,max(abs(fein),abs(breit)))*smoothstep(.45,.85,breit)*smoothstep(.955,.99,abs(dot(normalize(cross(quer,hoch)),flach)))
+            : smoothstep(.35,.60,-breit);
+        if (gilt+eng>0.) {
             // Only within one body, never across an outline.
             vec2 m=vec2(linse[2].z,linse[3].z);
             float s=max(kantensprung(uv,vec2(px.x,0.),m,d),kantensprung(uv,vec2(0.,px.y),m,d));
-            krumm+=clamp(k,-1.,1.)*(1.-smoothstep(.006*d+.02,.012*d+.10,s));
+            bild*=1.-smoothstep(.006*d+.02,.012*d+.10,s);
+            float k=bild*gilt;
+            if (k<0.) krumm=mix(krumm,min(krumm,0.),min(1.,-3.*k));
+            krumm=mix(krumm+k,bild,eng);
         }
     }
+    krumm+=clamp((biegt.y-biegt.x)*1.3,-.5,.5);
     if (abs(krumm)<=.06) return vec3(1.);
     float nah=1.-smoothstep(38.,105.,d);
     float vor=smoothstep(.06,.90,krumm)*nah, tief=smoothstep(.06,.90,-krumm)*nah;
