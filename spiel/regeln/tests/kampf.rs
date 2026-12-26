@@ -443,3 +443,43 @@ fn ferne_posten_enden_wenn_sie_im_dorf_sind() {
     println!("{gekommen:?}");
     assert!(gekommen[0] >= 8 && gekommen[1] == 0, "{gekommen:?}");
 }
+
+/// Where a band lies in wait it lights a fire: not in a bush.
+#[test]
+fn kein_feuer_im_busch() {
+    let mut im_busch = 0;
+    for saat in 0..12 {
+        let mut w = Welt::neu(saat);
+        for _ in 0..4 {
+            let o = w.versteck();
+            im_busch += w.land.buesche.iter().any(|b| abstand(b.0, o) - b.1 < 0.9) as u32;
+        }
+    }
+    assert!(im_busch <= 2, "{im_busch} von 48 Lagern im Busch");
+}
+
+/// While one of them fights, those with free hands come to his side and threaten. They do not go for a walk.
+#[test]
+fn die_bande_steht_einander_bei() {
+    let (mut dabei, mut zu_viele) = (0, 0);
+    for saat in 0..8 {
+        let (mut w, _) = dorf(saat, 3, 21.6);
+        w.ueberfall([24., 20.], 6);
+        if bis_zum_zweikampf(&mut w).is_none() {
+            continue;
+        }
+        let mut droht = 0;
+        for _ in 0..300 {
+            w.schritt();
+            let frei = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_none());
+            let kaempft: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_some()).map(|m| m.ort).collect();
+            let helfer = frei.filter(|m| m.haltung == Haltung::Schlag && kaempft.iter().any(|&o| abstand(o, m.ort) < 6.)).count();
+            droht += (helfer > 0) as u32;
+            zu_viele += (helfer > 2 * kaempft.len()) as u32;
+        }
+        dabei += (droht > 5) as u32;
+    }
+    println!("in {dabei} von 8 Kämpfen steht jemand bei");
+    assert!(dabei >= 3, "nur in {dabei} von 8 Kämpfen steht jemand bei");
+    assert_eq!(zu_viele, 0);
+}
