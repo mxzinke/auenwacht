@@ -4,6 +4,7 @@ use crate::formen::lade;
 use crate::rat;
 use crate::strecke::Angebot;
 use crate::texte;
+use crate::wendelin::{self, Spruch};
 use crate::zettel::{self, Hinweis, Zettel};
 use crate::zug::Zugstand;
 use godot::builtin::Side;
@@ -199,7 +200,7 @@ pub fn bild(ordner: &str, name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://tafel/{ordner}/{name}.png"))
 }
 fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
-    gemerkt(format!("res://bilder/vogt_{name}.webp"))
+    gemerkt(format!("res://bilder/{}.webp", wendelin::bildname(name)))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
     if let Some(da) = BILDER.with_borrow(|b| b.get(&pfad).cloned()) {
@@ -220,8 +221,10 @@ pub fn werkzeug(a: Art) -> Modus {
 }
 /// Reads all signs at the start, so that no click has to wait for them.
 pub fn vorrat_an_bildern() {
-    vogtbild("froh");
-    vogtbild("still");
+    for name in wendelin::MIENEN {
+        landschaft::atem::atme();
+        vogtbild(name);
+    }
     for ordner in ["ware", "knopf", "bau", "grund", "lage", "gesicht", "rahmen", "rang", "zeit"] {
         for n in ResourceLoader::singleton().list_directory(&format!("res://tafel/{ordner}")).as_slice() {
             if let Some(n) = n.to_string().strip_suffix(".png") {
@@ -1168,7 +1171,7 @@ pub struct Tafel {
     schwebend: Vec<Gd<TextureRect>>,
     /// Where the guard is needed.
     warnung: Vec<Gd<Panel>>,
-    pub vogt_sagt: Option<(String, f32)>,
+    pub vogt_sagt: Option<(Spruch, f32)>,
     /// A click just now: the steward may move even under the mouse.
     geruehrt: bool,
     /// Where the mouse lay last, and for how long it has not stirred.
@@ -1177,10 +1180,6 @@ pub struct Tafel {
     rede: f32,
     /// The common upper edge of the sheets and the steward, right below the bars at the top.
     oben: f32,
-    /// The trade he is just introducing: the picture beside his words shows the same.
-    pub neu: Option<Art>,
-    /// The advice of the last look.
-    pub faden: String,
     /// The slip that explains what the mouse rests on: its words, how long it has rested, the slip itself.
     hinweis: (String, f32, Option<Gd<Control>>),
     /// A short word beside the mouse, and how long it stays.
@@ -1336,8 +1335,6 @@ impl Tafel {
             ruht: (Vector2::ZERO, 0.),
             rede: 80.,
             oben: 146.,
-            neu: None,
-            faden: String::new(),
             hinweis: Default::default(),
             ruf: None,
             rolle: None,
@@ -2273,18 +2270,21 @@ impl Tafel {
     fn post(&mut self, welt: &Welt, blatt: bool) {
         self.vogt_sagt.take_if(|v| v.1 <= 0.);
         let mut faden = rat::rat(welt);
-        self.neu.take_if(|a| self.vogt_sagt.as_ref().is_none_or(|v| v.0 != texte::vogt(*a)) || welt.bauten.iter().any(|b| b.art == *a));
-        if let Some(a) = self.neu {
-            faden = rat::neubau(a, false);
+        let spruch = self.vogt_sagt.as_ref().filter(|_| !blatt && !self.aushang.liest()).map(|v| &v.0);
+        // Keep the new trade beside his words until the first site appears.
+        if let Some(Spruch::Neu(a)) = spruch && !faden.eilt && welt.bauten.iter().all(|b| b.art != *a) {
+            faden = rat::neubau(*a, false);
         }
-        // What he was just saying about the next step moves on with the step.
-        if let Some(v) = self.vogt_sagt.as_mut().filter(|v| v.0 == self.faden) {
-            v.0.clone_from(&faden.text);
+        // He introduces himself in the morning, not after supper.
+        if faden.art == Some(Art::Forsthuette) && welt.stunde() > 10. {
+            faden.text = faden.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt.", "Da ist sie ja wieder, die Herrschaft!");
         }
-        self.faden.clone_from(&faden.text);
-        // Behind an open sheet he waits with his words.
-        // Behind the open news too: they grow up to where he speaks.
-        let sagt = self.vogt_sagt.as_ref().filter(|_| !blatt && !self.aushang.liest()).map(|v| v.0.clone());
+        let sagt = spruch.map(|s| match s {
+            Spruch::Rat | Spruch::Neu(_) => faden.text.as_str(),
+            Spruch::Baustelle(_, t) | Spruch::Abriss(t) => t.as_str(),
+            Spruch::Freude(t) => *t,
+        });
+        let miene = wendelin::miene(spruch, &faden, welt.nacht(), welt.jahreszeit() == 3);
         let w = self.werk.clone();
         // Nothing slips away under the mouse, unless the click itself asked for it. A mouse left lying there does not silence him.
         // Beside an open sheet there is no room for the price.
@@ -2293,11 +2293,11 @@ impl Tafel {
             Some((*x, n, welt.bestellpreis(*x) * n as i32, welt.taler))
         } } else { None };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
-            self.rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-            let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was, kosten).hash(h));
+            self.rede = sagt.map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten).hash(h));
             // Beside other words the next step would pass for the answer to them.
-            let mit = sagt.as_ref().is_none_or(|t| *t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), Some(&faden).filter(|_| mit), kosten).upcast()));
+            let mit = sagt.is_none_or(|t| t == faden.text);
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 254. - self.rede);
@@ -2911,7 +2911,7 @@ impl Werk {
         r
     }
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    fn vogt(&self, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>) -> Gd<HBoxContainer> {
+    fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -2965,9 +2965,7 @@ impl Werk {
         }
         z.add_child(&b);
         let gross = sagt.is_some();
-        // Nobody laughs at a grave, or beside children who are alone.
-        let ernst = faden.is_some_and(|f| f.eilt && matches!(f.warum.1.as_str(), "trauer" | "wort"));
-        let mut p = self.knopf(vogtbild(if gross && !ernst { "froh" } else { "still" }), if gross { 104. } else { 62. }, false, if gross { "Danke, Wendelin." } else { "Was jetzt, Wendelin?" }, if gross { Wunsch::Gelesen } else { Wunsch::Rat });
+        let mut p = self.knopf(vogtbild(miene), if gross { 104. } else { 62. }, false, if gross { "Danke, Wendelin." } else { "Was jetzt, Wendelin?" }, if gross { Wunsch::Gelesen } else { Wunsch::Rat });
         p.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         z.add_child(&p);
         z
@@ -5414,8 +5412,9 @@ impl Werk {
         let j = welt.jahrbuch.gelesen.as_ref()?;
         let mut v = self.stapel(14);
         let mut z = self.zeile(14);
-        z.add_child(&self.bild(vogtbild("froh"), 74., "Wendelin"));
-        let mut t = self.satz(&texte::jahresspruch(j), 19, 430.);
+        let (miene, spruch) = texte::jahresspruch(j);
+        z.add_child(&self.bild(vogtbild(miene), 74., "Wendelin"));
+        let mut t = self.satz(spruch, 19, 430.);
         t.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         z.add_child(&t);
         v.add_child(&z);

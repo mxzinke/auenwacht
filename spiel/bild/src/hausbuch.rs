@@ -180,7 +180,15 @@ impl Werk {
         v.add_child(&self.satz(&e.text, 19, BREITE / SCHRIFT.get()));
         if !e.wendelin.is_empty() {
             let mut z = self.zeile(10);
-            z.add_child(&self.bild(vogtbild("froh"), 58., "Wendelin, der Vogt"));
+            let miene = match s {
+                Seite::Thema(Thema::Feuer | Thema::Raeuber) => "erschrocken",
+                Seite::Thema(Thema::Not | Thema::Essen | Thema::Waerme | Thema::Streng | Thema::Winterkohl) => "besorgt",
+                Seite::Thema(Thema::Diebe | Thema::Fehde | Thema::Sold) => "ernst",
+                Seite::Thema(Thema::Leben) => "vogt",
+                Seite::Rang(_) | Seite::Thema(Thema::Feste) => "froh",
+                _ => "schelmisch",
+            };
+            z.add_child(&self.bild(vogtbild(miene), 58., "Wendelin, der Vogt"));
             let l = self.satz(&e.wendelin, 17, (BREITE - 58. - 60.) / SCHRIFT.get());
             z.add_child(&l);
             v.add_child(&self.streifen(&z, false));

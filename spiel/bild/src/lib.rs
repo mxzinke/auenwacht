@@ -58,6 +58,7 @@ mod vorhang;
 mod standfuss;
 mod tuer;
 mod wehr;
+mod wendelin;
 mod winterzeichen;
 mod wirkung;
 mod gewitter;
@@ -85,6 +86,7 @@ use regeln::welt::Was;
 use regeln::wunsch::Stand as Bittstand;
 use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
 use hausbuchtexte::{Kapitel, Seite};
+use wendelin::Spruch;
 use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};
 
 struct Erweiterung;
@@ -1472,16 +1474,11 @@ impl Spiel {
         });
     }
     fn raten(&mut self) {
-        let mut r = rat::rat(&self.welt);
-        // He introduces himself once, not after every supper.
-        if self.welt.stunde() > 10. {
-            r.text = r.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt.", "Da ist sie ja wieder, die Herrschaft!");
-        }
+        let r = rat::rat(&self.welt);
         // Only the first of its kind is news; the third house is not.
         self.auftrag = r.art.filter(|a| self.welt.bauten.iter().all(|b| b.art != *a));
         if let Some(t) = &mut self.teile {
-            t.tafel.faden.clone_from(&r.text);
-            t.tafel.vogt_sagt = Some((r.text, 45.));
+            t.tafel.vogt_sagt = Some((Spruch::Rat, 45.));
             t.tafel.aushang.zu();
             t.tafel.sofort();
         }
@@ -1509,13 +1506,11 @@ impl Spiel {
         let wartet = r.art.is_some() || matches!(r.tu, Wunsch::Nachttempo) && self.tempo < 2.;
         if !r.eilt && rat::nachts(&self.welt) && wartet && self.nachtwort.is_none_or(|n| n < (abend, r.art.is_none())) && self.welt.vorfall_offen().is_none() {
             self.nachtwort = Some((abend, r.art.is_none()));
-            t.tafel.faden.clone_from(&r.text);
-            t.tafel.vogt_sagt = Some((r.text.clone(), 30.));
+            t.tafel.vogt_sagt = Some((Spruch::Rat, 30.));
         }
         let anlass = if r.eilt { r.warum.1.clone() } else { String::new() };
         if r.eilt && anlass != self.gemahnt {
-            t.tafel.faden.clone_from(&r.text);
-            t.tafel.vogt_sagt = Some((r.text, 30.));
+            t.tafel.vogt_sagt = Some((Spruch::Rat, 30.));
             t.ton.klick("knock", 0.4);
         }
         self.gemahnt = anlass;
@@ -2297,7 +2292,7 @@ impl Spiel {
         // Once the thing stands there as a site he talks of the site.
         if let Some(a) = self.auftrag.filter(|a| self.welt.bauten.iter().any(|b| b.art == *a)) {
             self.auftrag = None;
-            t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).filter(|_| self.vogt).map(|t| (t, 14.));
+            t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).filter(|_| self.vogt).map(|t| (Spruch::Baustelle(a, t), 14.));
             if let Some(b) = self.welt.bauten.iter().rev().find(|b| b.art == a).filter(|b| t.tafel.vogt_sagt.is_some() && !frei_im_bild(t, &self.welt, b.ort)) {
                 t.kamera.springe(b.ort[0], b.ort[1]);
             }
@@ -2312,8 +2307,7 @@ impl Spiel {
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
                     if self.vogt {
-                        t.tafel.vogt_sagt = Some((texte::vogt(a).into(), 45.));
-                        t.tafel.neu = Some(a);
+                        t.tafel.vogt_sagt = Some((Spruch::Neu(a), 45.));
                     }
                 }
                 Was::Vorfall(was, _) => {
@@ -2333,8 +2327,7 @@ impl Spiel {
                 Was::Fertig(a) => {
                     t.ton.bei("hurray", p, 0.35);
                     // What he said about the site is over with it.
-                    let vorn = format!("{}: ", a.name());
-                    t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
+                    t.tafel.vogt_sagt.take_if(|(s, _)| matches!(s, Spruch::Baustelle(art, _) if art == a));
                 }
                 Was::Rang(_) | Was::Frei | Was::Ernte(Ware::Korn, _) => {
                     let ernte = matches!(m.was, Was::Ernte(..));
@@ -2344,7 +2337,7 @@ impl Spiel {
                     }
                     t.ton.klick("cheer", 0.7);
                     if let Some(s) = texte::moment(&m.was).filter(|_| self.vogt) {
-                        t.tafel.vogt_sagt = Some((s.into(), 14.));
+                        t.tafel.vogt_sagt = Some((Spruch::Freude(s), 14.));
                     }
                     // Whoever is just building or reading is not carried away.
                     if self.modus == Modus::Schau && self.wahl == Wahl::Nichts && self.blatt.is_none() && self.bilder.is_none() {
@@ -3311,7 +3304,7 @@ impl Spiel {
     /// Wendelin says something in passing, unless he was told to be quiet.
     fn sagt(&mut self, was: String, dauer: f32) {
         if let Some(t) = self.teile.as_mut().filter(|_| self.vogt) {
-            t.tafel.vogt_sagt = Some((was, dauer));
+            t.tafel.vogt_sagt = Some((Spruch::Abriss(was), dauer));
             t.tafel.sofort();
         }
     }
