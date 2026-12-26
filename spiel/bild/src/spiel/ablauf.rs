@@ -272,7 +272,7 @@ impl Spiel {
     fn fuehre_kamera(&mut self, t: &mut Teile, titel: bool, dt: f32) {
         self.neuigkeiten(t);
         if titel {
-            if self.schaustadt {
+            if self.partie == ablage::Partie::Schaustadt {
                 // Before the finest view the eye only sways a little.
                 let u = (self.uhr - self.titel_seit) * 0.06;
                 t.kamera.soll =
@@ -378,7 +378,7 @@ impl Spiel {
     }
     /// The last page, the page of the year, and the save of every morning.
     fn umblaettern(&mut self, titel: bool) {
-        if !titel && !self.vorbei && self.welt.zeit > 60. && self.welt.einwohner() == 0 {
+        if !titel && !self.vorbei && ablage::ausgestorben(&self.welt) {
             self.vorbei = true;
             (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
             self.klick("bell");
@@ -391,11 +391,11 @@ impl Spiel {
                 self.klick("jahresblatt");
             }
         }
-        // The last page stays, whatever was opened from it. And nobody keeps an empty village over a living one.
+        // The last page stays, whatever was opened from it.
         if self.vorbei && !titel && self.blatt.is_none() && self.bilder.is_none() {
             self.blatt = Some(Blatt::Ende);
         }
-        if !titel && !self.vorbei && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
+        if self.welt.tag() != self.sicherung {
             self.sicherung = self.welt.tag();
             self.sichere_nebenbei();
         }

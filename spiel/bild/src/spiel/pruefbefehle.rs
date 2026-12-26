@@ -821,6 +821,15 @@ impl Spiel {
                 }
                 return;
             }
+            // For werkzeug/sichern: how far a trace has got, and a village without anybody left.
+            "marke" => {
+                godot_print!("SPUR {}", l.join(" "));
+                return;
+            }
+            "aussterben" => {
+                self.welt.leute.clear();
+                return;
+            }
             "lauf" => {
                 for _ in 0..(z(1) / SCHRITT) as usize {
                     self.welt.schritt();
