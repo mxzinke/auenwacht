@@ -22,6 +22,8 @@ pub enum Preisgrund {
     Handel,
     Gesucht,
     Weg,
+    /// Three valleys have enough of it for now.
+    Satt,
 }
 impl Gast {
     pub fn name(self) -> &'static str {
@@ -116,6 +118,9 @@ const OCHSENGANG: f32 = 0.84;
 const IN_SICHT: f32 = 45.;
 /// From this hour the square is cleared.
 const SCHLUSS: f32 = 16.4;
+/// So many loads of one good the valleys around take before everybody has some at home, and what they have used up by the next market.
+const SATT: f32 = 28.;
+const VERBRAUCHT: f32 = 0.35;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
     pub(crate) fn buehnenseite(&self) -> usize {
@@ -194,9 +199,10 @@ impl Welt {
     }
     /// What moves a price today, the strongest first.
     pub fn preisgruende(&self, h: &Haendler, w: Ware, kauf: bool) -> Vec<(Preisgrund, i32)> {
+        let satt = if kauf { 0 } else { -self.uebersaettigt(w) };
         // The pedlar at the gate has one price all year.
         if h.gast == Kraemer {
-            return vec![];
+            return if satt < 0 { vec![(Preisgrund::Satt, satt)] } else { vec![] };
         }
         let n = h.gehandelt[w as usize];
         let mut v = vec![(Preisgrund::Jahreszeit, self.saison(w))];
@@ -209,10 +215,15 @@ impl Welt {
         } else {
             v.push((Preisgrund::Handel, -n.max(0) / self.stufe(h.gast)));
             v.push((Preisgrund::Gesucht, if self.gesucht == Some((h.gast, w, self.tag())) { crate::nacht::DRINGEND } else { 0 }));
+            v.push((Preisgrund::Satt, satt));
         }
         v.retain(|x| x.1 != 0);
         v.sort_by_key(|x| -x.1.abs());
         v
+    }
+    /// Thalers less for a load, because we have brought so much of it lately. The bell reaches people who have none yet.
+    pub fn uebersaettigt(&self, w: Ware) -> i32 {
+        (self.absatz[w as usize] / (SATT + 16. * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
     }
     fn aufschlag(&self, h: &Haendler, w: Ware, kauf: bool) -> i32 {
         self.preisgruende(h, w, kauf).iter().map(|x| x.1).sum()
@@ -298,6 +309,9 @@ impl Welt {
         v
     }
     pub(crate) fn markt_stunde(&mut self, h: u32) {
+        if h == 5 && self.markttag() {
+            self.absatz.iter_mut().for_each(|a| *a *= 1. - VERBRAUCHT);
+        }
         if h == 7 && self.markttag() {
             // A save from before anybody thought of setting out in time.
             if self.anreise.is_empty() && self.haendler.iter().all(|h| h.geschlafen) {
@@ -678,7 +692,11 @@ impl Welt {
                 h.gehandelt[w as usize] += 1;
                 h.taler -= preis;
                 h.umsatz += preis;
-                self.taler += preis;
+                self.bucht(crate::kasse::Posten::Verkauf, preis);
+                // A village is a drop in the bucket, a market town is not.
+                if self.rang >= crate::wunsch::Rang::Marktflecken {
+                    self.absatz[w as usize] += 1.;
+                }
                 taler += preis;
             } else {
                 break;
@@ -762,7 +780,7 @@ impl Welt {
         h.wagen[w] -= menge;
         h.taler += preis;
         h.umsatz += preis;
-        self.taler -= preis;
+        self.bucht(crate::kasse::Posten::Einkauf, -preis);
         self.abladen(i, w, menge);
     }
     /// Who is here and has it for sale. What we have just sold him he does not sell back.

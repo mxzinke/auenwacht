@@ -341,7 +341,7 @@ impl Welt {
             self.leute[j].plan.extend(p);
         }
         let geld = 3 + self.zufall.unter(4) as i32;
-        self.taler += geld;
+        self.bucht(crate::kasse::Posten::Dank, geld);
         self.geschichte.erwischt = self.tag();
         self.melde(Was::Erwischt(name, geld), ort);
     }

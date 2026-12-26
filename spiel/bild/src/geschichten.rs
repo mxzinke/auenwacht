@@ -2,6 +2,7 @@
 //! {n} is whose story it is, {a} the other one in it, {t} a number, {w} goods.
 use regeln::{
     klein::{AB, STUMM},
+    schritte::MAL,
     vorfall::Sache,
 };
 
@@ -358,6 +359,39 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     // 61 The cat.
     ("Eine Katze, zwei Näpfe", "Die Katze wohnt bei mir. Sie heißt Mieze. {a} sagt, sie wohnt drüben und heißt Gertrud.", "Gertrud mag keinen Fisch. Bei mir jedenfalls nicht.",
         "Ruft beide, sie wählt|Jeder eine Hälfte vom Tag", "Die Katze ist zum Vogt gegangen. Da heißt sie Herr Vogt.|Bis Mittag Mieze, danach Gertrud. Abends weiß sie von nichts.", "Die Katze war bei beiden satt und schläft jetzt bei einem dritten"),
+    // 62 The town has grown round the house.
+    ("{n} findet nicht heim", "Mein Haus ist weg! Gestern stand es noch am Rand.", "Es steht noch da. Der Rand ist umgezogen.",
+        "Zeig {n} den Weg|Häng ein Brett ans Haus", "{n} ist daheim. Es waren vierzig Schritte.|Auf dem Brett steht „Hier“. Jetzt wollen alle da wohnen.", "{n} hat bei Fremden geklopft. Es waren die Nachbarn."),
+    // 63 Who goes first.
+    ("Zwei kommen nicht aneinander vorbei", "Ich war zuerst hier. Eine Stadt hat Regeln! Ich kenn sie nur nicht.", "Rechts geht vor. Ich bin von allen Seiten rechts.",
+        "Einer geht woandershin|Wer sich tiefer verbeugt", "{n} steht jetzt am Brunnen im Weg|{a} hat gewonnen und kommt nicht mehr hoch", "Beide sind außen herum. Auf derselben Seite."),
+    // 64 A lane of one's own.
+    ("{n} hat ein Brett beschriftet", "Das ist ab heute die {n}gasse. Sie fängt bei mir an. Und da drüben hört sie auf, auch bei mir.", "",
+        "So soll sie heißen|Nenn sie nach dem Vogt", "Die {n}gasse hat ein Haus und keine Kurve|Jetzt heißt sie Vogtgasse. Sie ist eine Sackgasse.", "{n} wohnt jetzt in der Gasse ohne Namen. Klingt gefährlich."),
+    // 65 The guide.
+    ("{n} zeigt Leuten die Stadt", "Links die Burg. Und wenn du dich umdrehst, ist rechts auch die Burg! Macht einen Taler.", "Ich wohn hier. Aber das mit rechts hab ich nicht gewusst.",
+        "Ich zahl die Führung|Dann schauen alle mit", "{a} hat alles gesehen und fragt nach dem Ausgang|Alle haben die Burg bestaunt. Sie steht da seit Jahren.", "{n} hat sich selbst herumgeführt. Mit Trinkgeld."),
+    // 66 All is asleep.
+    ("{n} ruft die Stunde aus", "Hört, ihr Leute! Es ist Nacht, und alles schläft!", "Hat geschlafen. HAT.",
+        "Flüster es|Ruf was Schönes", "{n} flüstert jetzt. Alle sind wach und horchen.|{n} ruft, dass morgen auch ein Tag ist. Es gab Beifall.", "Alles schläft. {n} auch. Im Stehen."),
+    // 67 Crows for pigeons.
+    ("{n} übt mit drei Krähen", "Eine richtige Stadt hat Tauben. Wir üben erst mal mit Krähen.", "",
+        "Noch mal, mit Gurren|Lass sie gehen", "Sie gurren schon. Es klingt nach Husten.|Die Krähen sind fort. In eine bessere Stadt.", "Die Krähen haben aufgegeben. {n} lernt es nicht."),
+    // 68 A queue.
+    ("Vor der Burg steht man an", "Ich steh hier an. Wofür, weiß ich nicht. Aber ich bin ganz vorn!", "Ich steh an, weil {n} ansteht.",
+        "Gib was aus, irgendwas|Hier gibt es nichts", "Es gab Brot. {a} sagt, letztes Mal war mehr.|Nichts war schnell aus. {a} hat keins mehr bekommen.", "{n} war dran und hat vergessen, womit"),
+    // 69 The monument.
+    ("{n} steht da wie aus Stein", "Eine Stadt braucht ein Denkmal. Ich halt so lang still, bis eins kommt.", "",
+        "Halt durch!|Schreib was drunter", "Eine Krähe hat Platz genommen. Damit ist es amtlich.|Auf dem Brett steht: „Bitte nicht füttern“", "{n} hat gezuckt. Das Denkmal ist abgesagt."),
+    // 70 Number one.
+    ("{n} verteilt Hausnummern", "Jedes Haus kriegt eine Nummer. Alle die Eins! Dann gibt es keinen Streit.", "Ich wohn jetzt in der Eins. Neben der Eins.",
+        "{a} kriegt die Sieben|Lauter Einsen, fertig", "{a} hat die Sieben und sucht die anderen sechs|Der Bote steht vor der Eins. Seit heute früh.", "{n} hat sich verzählt. Bei eins."),
+    // 71 People in towns do not greet.
+    ("{n} grüßt nur noch mit Hut", "In der Stadt grüßt man nicht. Man hebt den Hut. So hoch. Nicht höher.", "Heut früh hat {n} noch mit der Ziege geredet.",
+        "Heb ihn richtig hoch|Gib {a} den Hut", "Der Hut war oben. Drunter war auch nur {n}.|{a} hat den Hut auf und kennt {n} nicht mehr", "{n} hat so lang gewartet, bis {a} zuerst grüßt. Das war am Abend."),
+    // 72 The crow misses its monument.
+    ("Eine Krähe sucht ihr Denkmal", "Die Krähe ist wieder da. Sie glaubt, ich bin ein Baum.", "",
+        "Dann steh ihr noch mal|Sag ihr die Wahrheit", "Die Krähe frisst, {n} steht. So geht Ehe.|Sie hat es längst gewusst. Sie wollte nichts sagen.", "Die Krähe hat ein neues Denkmal. Es ist der Vogt."),
 ];
 
 /// Scenes of the night, in the order of szene.rs: the slip, what is on the mind of the first, and of the second; and again.
@@ -424,7 +458,19 @@ pub const AUFRUF: [(&str, &str); 9] = [
     ("{n} hämmert alle aus dem Bett", "Der erste Nagel sitzt. Im Türrahmen vom Vogt."),
 ];
 
+/// Told once more: what stands on the slip, what they begin with, and what is added at the end.
+const NOCHMAL: [&str; 6] = ["Schon wieder: ", "Zum dritten Mal: ", "Wie immer: ", "Wieder mal: ", "Alle Jahre wieder: ", "Es ist so weit: "];
+const KENNT_MAN: [&str; 6] = ["Das hatten wir schon.", "Nicht lachen. Es ist wieder so weit.", "Du kennst das ja.", "Ich weiß, ich weiß.", "Frag nicht.", "Rate mal."];
+/// Asleep one says it in another way, and a stranger has his own.
+const IM_SCHLAF: &str = "Chrrr ... die schon wieder ...";
+const FREMDER: [&str; 3] = ["Wir kennen uns.", "Ich war schon mal hier.", "Ja, wieder ich."];
+const NUMMER: [&str; 8] = ["zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
+/// The wording, and how often it has been heard before.
+fn teile(nr: u8) -> (u8, usize) {
+    (nr % MAL, (nr / MAL) as usize)
+}
 fn worte(was: Sache, fassung: u8) -> (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str) {
+    let fassung = teile(fassung).0;
     match was {
         Sache::Klein(k) => KLEINE.get(k as usize).copied().unwrap_or_default(),
         _ => {
@@ -445,11 +491,29 @@ pub fn setze(text: &str, namen: &str, zahl: i32) -> String {
     text.replace("{n}", n).replace("{a}", a).replace("{t}", &zahl.to_string())
 }
 pub fn zettel(was: Sache, fassung: u8, namen: &str) -> String {
-    setze(worte(was, fassung).0, namen, 0)
+    let (nr, mal) = teile(fassung);
+    let t = worte(was, fassung).0;
+    let vorn = match mal {
+        0 => "",
+        // It says so itself.
+        _ if t.contains("wieder") => "",
+        1 | 2 => NOCHMAL[mal - 1],
+        _ => NOCHMAL[2 + (mal + nr as usize + was.nummer() as usize) % 4],
+    };
+    vorn.to_string() + &setze(t, namen, 0)
 }
 pub fn sagt(was: Sache, fassung: u8, namen: &str, zweiter: bool) -> String {
     let w = worte(was, fassung);
-    setze(if zweiter { w.2 } else { w.1 }, namen, 0)
+    let text = setze(if zweiter { w.2 } else { w.1 }, namen, 0);
+    let (nr, mal) = teile(fassung);
+    let los = mal + nr as usize + was.nummer() as usize;
+    match was {
+        _ if mal == 0 || text.is_empty() => text,
+        _ if zweiter => format!("Wie letztes Mal: {text}"),
+        Sache::Nickerchen | Sache::Schlafwandler => format!("{IM_SCHLAF} {text}"),
+        Sache::Nachbar | Sache::Fremder(_) => format!("{} {text}", FREMDER[los % FREMDER.len()]),
+        _ => format!("{} {text}", KENNT_MAN[los % KENNT_MAN.len()]),
+    }
 }
 pub fn antwort(was: Sache, fassung: u8, namen: &str, k: u8) -> String {
     setze(worte(was, fassung).3.split('|').nth(k as usize).unwrap_or_default(), namen, 0)
@@ -476,7 +540,14 @@ pub fn ausgang(was: Sache, fassung: u8, namen: &str, wie: i32) -> Option<String>
     let w = worte(was, fassung);
     let (k, zahl) = ende(was, namen, wie);
     let t = if wie == STUMM as i32 { w.5 } else { w.4.split('|').nth(k)? };
-    (!t.is_empty()).then(|| setze(t, namen, zahl))
+    let mal = teile(fassung).1;
+    (!t.is_empty()).then(|| {
+        let t = setze(t, namen, zahl);
+        match mal {
+            0 => t,
+            _ => format!("{t}{} {}", if t.ends_with(['.', '!', '?', '“']) { "" } else { "." }, NUMMER.get(mal - 1).map_or("Ich zähl nicht mehr mit.".into(), |n| format!("Das war Nummer {n}."))),
+        }
+    })
 }
 pub fn szene(nr: u8, fassung: u8, namen: &str) -> String {
     let t = if nr == regeln::szene::AUFRUF { AUFRUF.get(fassung as usize).map(|x| x.0) } else { SZENEN.get(nr as usize).and_then(|s| s.get(fassung as usize)).map(|x| x.0) };

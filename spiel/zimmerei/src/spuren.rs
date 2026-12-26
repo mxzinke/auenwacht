@@ -11,6 +11,8 @@ pub enum Spur {
     Kuebel(u8),
     Kuerbisse,
     Kraeuter,
+    /// A braid of onions with many skins.
+    Zwiebeln,
     Besen,
     Schneeschippe,
     Spielzeug,
@@ -175,6 +177,22 @@ fn baue(w: &mut Werk, was: Spur) {
                 }
                 if w.nah {
                     w.block(0.9, Tuch, STROH, o - Y * 0.08, V(0.06, 0.03, 0.06));
+                }
+            }
+        }
+        Zwiebeln => {
+            w.block(0.3, Balken, EICHE, V(0., 0.02, 0.06), V(0.04, 0.04, 0.13));
+            stab(w, STROH * 0.8, V(0., 0., 0.11), V(0., -0.78, 0.1), 0.018);
+            let n = if w.nah { 9 } else { 5 };
+            for i in 0..12 {
+                let t = i as f32 / 11.;
+                let r = 0.075 - 0.028 * t;
+                let a = i as f32 * 2.2 - 0.6;
+                let p = V(a.sin() * 0.062, -0.1 - 0.66 * t, 0.12 + a.cos().abs() * 0.05);
+                let c = [V(1.15, 0.42, 0.09), V(1.35, 0.6, 0.16), V(0.62, 0.12, 0.13)][i % 3] * los.zw(0.85, 1.15);
+                w.kranz(0.5 + 0.03 * i as f32, Tuch, c, p, &[(0., -r * 0.95), (r * 0.62, -r * 0.72), (r, -r * 0.05), (r * 0.72, r * 0.62), (r * 0.2, r * 1.05), (0., r * 1.35)], n);
+                if w.nah {
+                    w.laub(p + Y * r, p + Y * (r + 0.06) + V(0., 0., -0.03), STROH * 0.7, 0.012);
                 }
             }
         }
@@ -419,7 +437,7 @@ mod tests {
     #[test]
     fn klein_und_ganz() {
         for s in [
-            Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Kraeuter, Besen, Schneeschippe, Spielzeug, Vernagelt, Scherben, Holz(0), Holz(6),
+            Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Kraeuter, Zwiebeln, Besen, Schneeschippe, Spielzeug, Vernagelt, Scherben, Holz(0), Holz(6),
             Leine, Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Hausbank,
         ] {
             let b = spur(s, 3);

@@ -16,6 +16,8 @@ mod geschichten;
 mod guss;
 mod haeuser;
 mod hof;
+#[cfg(test)]
+mod jahreslauf;
 mod kamera;
 mod kirche;
 mod leute;
@@ -38,6 +40,7 @@ mod truppe;
 mod standfuss;
 mod tuer;
 mod wehr;
+mod winterzeichen;
 mod wirkung;
 mod zeichen;
 mod zettel;
@@ -86,6 +89,7 @@ struct Teile {
     aufbau: aufbau::Aufbauten,
     braende: brand::Braende,
     fest: festplatz::Festplatz,
+    winter: winterzeichen::Winterzeichen,
     wirkung: wirkung::Wirkung,
     belagerung: wehr::Belagerung,
     truppe: truppe::Truppe,
@@ -117,6 +121,9 @@ struct Spiel {
     schein: bool,
     /// The steward speaks up by himself.
     vogt: bool,
+    /// He reads out the year by himself, and there is one to read.
+    jahresblatt: bool,
+    neues_jahr: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
     messung: Option<messung::Messung>,
@@ -446,6 +453,8 @@ impl INode3D for Spiel {
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
+            jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
+            neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             blasen: vec![],
@@ -587,6 +596,8 @@ impl INode3D for Spiel {
                     "karte" => Blatt::Karte,
                     "markt" => Blatt::Markt,
                     "leute" => Blatt::Leute,
+                    "beutel" => Blatt::Beutel,
+                    "jahr" => Blatt::Jahr,
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
@@ -617,7 +628,7 @@ impl INode3D for Spiel {
         drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -781,6 +792,9 @@ impl INode3D for Spiel {
         t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
         t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
         t.fest.zeige(&self.welt);
+        if let Some(ort) = t.winter.zeige(&self.welt, self.rest * SCHRITT, dt * tempo) {
+            t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
+        }
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
         let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
@@ -812,6 +826,7 @@ impl INode3D for Spiel {
             blut: t.wirkung.blut,
             schein: self.schein,
             vogt: self.vogt,
+            jahr: self.jahresblatt,
             vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
@@ -855,6 +870,14 @@ impl INode3D for Spiel {
             self.vorbei = true;
             (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
             self.klick("bell");
+        }
+        // He waits with the book until nobody holds a tool and nobody blows a horn, but not for ever.
+        if self.neues_jahr && self.blatt.is_none() && self.modus == Modus::Schau && !self.welt.alarm() && self.bilder.is_none() && !titel {
+            self.neues_jahr = false;
+            if self.jahresblatt && self.welt.stunde() < 20. {
+                (self.blatt, self.wahl) = (Some(Blatt::Jahr), Wahl::Nichts);
+                self.klick("leaf");
+            }
         }
         // The last page stays, whatever was opened from it. And nobody keeps an empty village over a living one.
         if self.vorbei && !titel && self.blatt.is_none() && self.bilder.is_none() {
@@ -1000,6 +1023,7 @@ impl Spiel {
             aufbau: aufbau::Aufbauten::neu(&mut b),
             braende: brand::Braende::neu(),
             fest: festplatz::Festplatz::neu(&mut b),
+            winter: winterzeichen::Winterzeichen::neu(&mut b),
             wirkung,
             belagerung: wehr::Belagerung::neu(&mut b),
             truppe: truppe::Truppe::neu(&mut b),
@@ -1492,6 +1516,10 @@ impl Spiel {
                         }
                     }
                 }
+                Wunsch::Jahresblatt => {
+                    self.jahresblatt = !self.jahresblatt;
+                    merke("spiel", "jahresblatt", self.jahresblatt as u8 as f32);
+                }
                 Wunsch::Vogt => {
                     self.vogt = !self.vogt;
                     merke("spiel", "vogt", self.vogt as u8 as f32);
@@ -1675,6 +1703,19 @@ impl Spiel {
                 Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
+                Was::Fehde(_, k) => {
+                    use regeln::fehde::Kunde as K;
+                    match k {
+                        K::Brief => t.ton.bei("hammer", p, 0.8),
+                        K::Lager(_) | K::Sturm => t.ton.klick("horn", 0.8),
+                        K::Helfer => t.ton.klick("rider", 0.4),
+                        K::Sieg | K::Friede => t.ton.klick("cheer", 0.7),
+                        K::Besiegt => t.ton.klick("bell", 0.5),
+                        K::Loesegeld(_) | K::Suehne(_) => t.ton.bei("coins", p, 0.7),
+                        K::Hungrig => {}
+                    }
+                }
+                Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
@@ -2858,7 +2899,7 @@ impl Spiel {
             }
             // The one site everybody goes to first.
             if self.welt.zuerst == Some(b.id) && b.fortschritt < 1. {
-                setze(p + Vector3::new(0., if zeigt { 2.4 } else { 0. }, 0.), "knopf", "tempo2", 40.);
+                setze(p + Vector3::new(0., if zeigt { 2.4 } else { 0. }, 0.), "knopf", "zuerst", 40.);
             }
             // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
             if !zeigt && self.ueber == Some(b.id)
@@ -3199,7 +3240,7 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
-            self.welt.eis = regeln::wetter::eis(self.welt.zeit);
+            self.welt.eis = self.welt.eis_um(self.welt.zeit);
             if let Some(t) = &mut self.teile {
                 t.leute.neu_ankleiden();
             }
@@ -3713,6 +3754,31 @@ impl Spiel {
             // ueberfall X Z N: a raid from there, and nobody is put anywhere.
             "ueberfall" => {
                 self.welt.ueberfall([z(1), z(2)], z(3) as u16);
+                return;
+            }
+            // vergeht HOURS: that much time passes unseen.
+            "vergeht" => {
+                for _ in 0..(z(1) * 45. / SCHRITT) as usize {
+                    self.welt.schritt();
+                }
+                return;
+            }
+            // fehde NR [neid]: a letter from the first, second or third lord. fehde suehne|hilfe|nein: the answer. fehde: how it stands.
+            "fehde" => {
+                use regeln::fehde::Antwort as A;
+                let a = match l.get(1).map(|x| x.as_ref()) {
+                    Some("suehne") => Some(A::Suehne),
+                    Some("hilfe") => Some(A::Hilfe),
+                    Some("nein") => Some(A::Standhalten),
+                    _ => None,
+                };
+                match a {
+                    Some(a) => godot_print!("SPUR Fehde {a:?} {:?}", self.welt.befehl(Befehl::Fehde(a))),
+                    None if l.len() > 1 => self.welt.fehde_sofort(regeln::herren::Herr::ALLE[z(1) as usize % 3], l.get(2).is_some()),
+                    None => {}
+                }
+                let f = self.welt.fehde();
+                godot_print!("SPUR Fehde {:?} Pfahl {:?} Feld {:?} Feuer {:?}", f.map(|f| (f.stand, f.seit, f.bis)), self.welt.pfahlplatz(), f.map(|f| f.feld), self.welt.freundesfeuer());
                 return;
             }
             "zuzug" => {

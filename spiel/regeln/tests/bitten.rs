@@ -27,7 +27,7 @@ fn dorf() -> Welt {
 /// Somebody who lives in a house of their own asks for this.
 fn bittet(w: &mut Welt, was: Anliegen) -> (u32, u32) {
     let m = w.dorf().find(|m| m.tauglich() && m.arbeit.is_none() && w.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some())).or(w.dorf().find(|m| m.tauglich() && w.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some()))).unwrap().clone();
-    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was, stand: Stand::Offen, bis: w.zeit, lohn: was.lohn(), dank: false, trotz: 0. });
+    w.bitten.push(Bitte { id: 77777, mensch: m.id, haushalt: m.haushalt, name: m.name, was, stand: Stand::Offen, bis: w.zeit, lohn: was.lohn(), dank: false, trotz: 0., mal: 0 });
     w.befehl(Befehl::Versprich(77777)).unwrap();
     (m.id, m.haushalt)
 }
@@ -83,7 +83,7 @@ fn ein_gebrochenes_wort_schimpft_vor_der_burg() {
 #[test]
 fn jede_antwort_sagt_was_sie_kostet() {
     let mut w = dorf();
-    let v = |was: Sache, ware, zahl| vorfall::Vorfall { id: 1, was, stand: vorfall::Stand::Offen, mensch: 1, zweiter: None, name: String::new(), ort: [0.; 2], bis: 0., ware, gebracht: 0, zahl, punkte: [0; 2], wahl: None, fassung: 0 };
+    let v = |was: Sache, ware, zahl| vorfall::Vorfall { id: 1, was, stand: vorfall::Stand::Offen, mensch: 1, zweiter: None, name: String::new(), ort: [0.; 2], bis: 0., ware, gebracht: 0, zahl, punkte: [0; 2], wahl: None, fassung: 0, mal: 0 };
     for (n, k) in klein::KLEIN.iter().enumerate() {
         for (i, a) in k.antworten.iter().enumerate() {
             let z = w.zuege(&v(Sache::Klein(n as u8), None, 0), i as u8);

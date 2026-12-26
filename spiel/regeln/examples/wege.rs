@@ -121,7 +121,7 @@ struct Ergebnis {
     leute: usize,
     froh: f32,
     taler: i32,
-    tote: [u32; 3],
+    tote: [u32; 4],
     frei: f32,
     pause: f64,
     rang: usize,
@@ -190,6 +190,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
                     Tod::Hunger => 0,
                     Tod::Kaelte => 1,
                     Tod::Kampf => 2,
+                    Tod::Alter => 3,
                 }] += 1;
             }
         }
@@ -369,7 +370,7 @@ fn main() {
             let max = |f: fn(&Ergebnis) -> f64| d.iter().map(f).fold(0., f64::max) / 60.;
             let lebt = d.iter().filter(|e| e.leute > 0).count();
             let rang = (0..5).map(|i| d.iter().filter(|e| e.rang == i).count().to_string()).collect::<Vec<_>>().join("/");
-            let tote = [0, 1, 2].map(|i| d.iter().map(|e| e.tote[i]).sum::<u32>().to_string()).join("/");
+            let tote = [0, 1, 2, 3].map(|i| d.iter().map(|e| e.tote[i]).sum::<u32>().to_string()).join("/");
             let weg = format!("{weg:?}");
             let schnitt = |f: fn(&Ergebnis) -> Option<u32>| {
                 let t: Vec<_> = d.iter().filter_map(f).collect();

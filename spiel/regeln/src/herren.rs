@@ -52,7 +52,7 @@ pub struct Auftrag {
 pub struct Herren {
     /// What each thinks of us, -3 to 5, and the day of the last good deed.
     pub gunst: [i32; 3],
-    seit: [u32; 3],
+    pub seit: [u32; 3],
     pub angebot: Option<Auftrag>,
     pub auftrag: Option<Auftrag>,
     naechster: u32,
@@ -84,6 +84,12 @@ impl Welt {
         self.herren.seit[i] = tag;
         if wie > 0 && self.herren.gunst[i] >= SCHICKT {
             self.herren.siedler += 1;
+        }
+    }
+    /// A castle that crumbles makes no friends.
+    pub(crate) fn gesunken(&mut self) {
+        for g in &mut self.herren.gunst {
+            *g = (*g - 1).max((*g).min(0));
         }
     }
     /// They have seen the tower from their own windows.
@@ -164,7 +170,7 @@ impl Welt {
             && let Some(a) = self.herren.auftrag.clone().filter(|a| tag >= a.bis && a.gast.is_none())
         {
             // Half a heap is better than none, but nobody sings about it.
-            self.taler += a.taler * a.gebracht as i32 / (2 * a.menge().max(1)) as i32;
+            self.bucht(crate::kasse::Posten::Herren, a.taler * a.gebracht as i32 / (2 * a.menge().max(1)) as i32);
             self.auftrag_aus(a, 0);
         }
     }
@@ -201,7 +207,7 @@ impl Welt {
         let mehr = if matches!(a.ziel, Ziel::Waren(..)) { 1 } else { 2 };
         self.gunst(a.herr, if wie > 0 { mehr } else { -1 });
         if wie > 0 {
-            self.taler += a.taler;
+            self.bucht(crate::kasse::Posten::Herren, a.taler);
             self.herren.erfuellt += 1;
             for h in &mut self.haushalte {
                 h.dank = (h.dank + 0.15).min(1.);

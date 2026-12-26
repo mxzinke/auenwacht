@@ -1,6 +1,7 @@
 use super::*;
 use Zier::*;
 use std::f32::consts::PI;
+use turm::{DACHROT, GOLD};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Zier {
@@ -58,11 +59,35 @@ pub enum Zier {
     Feuerkorb,
     Tenne,
     Misthaufen,
+    /// Where the guards are paid; the chest stands at the height of the table, with another seed on the ground.
+    Zahltisch,
+    Zahltruhe,
+    Scherben,
+    /// Made before the door, and what lies in it later, bound to a back.
+    Wiege,
+    /// The colours of one of the three lords, the right way up or not, and the post with his letter.
+    Herrenbanner,
+    Beutebanner,
+    Fehdebrief,
+    Wickelkind,
+    /// Flies towards +z; the wing reaches to +x.
+    Gans,
+    Gansfluegel,
 }
 impl Zier {
-    pub const ALLE: [Self; 53] = [
+    pub const ALLE: [Self; 63] = [
         Tenne,
         Misthaufen,
+        Herrenbanner,
+        Beutebanner,
+        Fehdebrief,
+        Gans,
+        Gansfluegel,
+        Wiege,
+        Wickelkind,
+        Zahltisch,
+        Zahltruhe,
+        Scherben,
         Pfahlwerk,
         Feuerkorb,
         Strohmann,
@@ -170,6 +195,15 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Lagerfeuer => [1.64, 1.64],
         Sitzstamm => [1.9, 0.56],
         Beutehaufen => [2.24, 1.56],
+        Zahltisch => [1.7, 0.9],
+        Zahltruhe => [0.64, 0.6],
+        Scherben => [2.2, 1.6],
+        Wiege => [0.92, 0.62],
+        Herrenbanner | Beutebanner => [1.3, 0.6],
+        Fehdebrief => [0.7, 0.4],
+        Wickelkind => [0.46, 0.5],
+        Gans => [0.4, 1.4],
+        Gansfluegel => [1.1, 0.5],
         Blumenzuber => [0.82, 0.82],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -223,6 +257,16 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Lagerfeuer => lager::feuer(w, bau),
             Sitzstamm => lager::stamm(w),
             Beutehaufen => lager::beute(w),
+            Zahltisch => zahltisch(w),
+            Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
+            Scherben => scherben(w),
+            Wiege => wiege(w),
+            Herrenbanner => wappen::banner(w, (saat % 3) as usize, false),
+            Beutebanner => wappen::banner(w, (saat % 3) as usize, true),
+            Fehdebrief => wappen::brief(w, (saat % 3) as usize),
+            Wickelkind => wickelkind(w, saat),
+            Gans => gans(w),
+            Gansfluegel => gansfluegel(w),
             Blumenzuber => platz::zuber(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
@@ -837,6 +881,210 @@ fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
     }
 }
 
+/// Oak on two trestles, a book and an inkpot, and the rim that keeps thalers from rolling off.
+fn zahltisch(w: &mut Werk) {
+    for r in [-1., 1.] {
+        for j in [-1., 1.] {
+            w.brett(0.2, EICHE, V(r * 0.52, 0., j * 0.33), V(r * 0.6, 0.72, j * 0.2), 0.075);
+        }
+        w.block(0.3, Balken, EICHE, V(r * 0.57, 0.38, 0.), V(0.06, 0.07, 0.56));
+        w.block(0.4, Balken, EICHE, V(r * 0.6, 0.715, 0.), V(0.09, 0.07, 0.72));
+    }
+    if !w.nah {
+        w.block(0.7, Brett, HOLZ, Y * 0.775, V(1.6, 0.05, 0.78));
+        return;
+    }
+    w.block(0.34, Balken, EICHE, Y * 0.38, V(1.2, 0.07, 0.05));
+    for i in 0..4 {
+        let c = HOLZ * w.los.zw(0.85, 1.2);
+        let l = 1.6 + w.los.zw(-0.03, 0.03);
+        w.block(0.5 + 0.08 * i as f32, Brett, c, V(0., 0.775, (i as f32 - 1.5) * 0.193), V(l, 0.05, 0.186));
+    }
+    for r in [-1., 1.] {
+        w.block(0.86, Balken, EICHE, V(r * 0.8, 0.805, 0.), V(0.035, 0.05, 0.78));
+    }
+    // The book lies open, and every guard has his line.
+    for r in [-1., 1.] {
+        w.block(0.94, Tuch, LEINEN * 1.5, V(-0.5 + r * 0.085, 0.812, -0.02), V(0.16, 0.022, 0.24));
+        for i in 0..5 {
+            w.block(0.95, Erde, METALL * 2., V(-0.5 + r * 0.085, 0.8245, -0.1 + i as f32 * 0.04), V(0.11, 0.003, 0.006));
+        }
+    }
+    w.block(0.93, Tuch, V(0.32, 0.1, 0.06), V(-0.5, 0.804, -0.02), V(0.36, 0.012, 0.27));
+    w.kranz(0.96, Eisen, METALL * 1.6, V(-0.26, 0.8, -0.16), &[(0.035, 0.), (0.04, 0.03), (0.02, 0.055), (0.022, 0.065)], 8);
+    w.rund(1., Pflanze, V(2., 1.9, 1.7), V(-0.26, 0.85, -0.16), V(-0.16, 1.06, -0.2), 0.008);
+}
+/// Iron on oak, the lid up, and at the bottom of it what is left.
+fn zahltruhe(w: &mut Werk, y: f32) {
+    let (b, t, h) = (0.56, 0.36, 0.26);
+    let m = |x: f32, hoch: f32, z: f32| V(x, y + hoch, z);
+    let wand = 0.035;
+    w.block(0.2, Brett, EICHE * 1.3, m(0., 0.02, 0.), V(b, 0.04, t));
+    for r in [-1., 1.] {
+        w.block(0.4, Brett, HOLZ, m(0., h / 2., r * (t - wand) / 2.), V(b, h, wand));
+        w.block(0.45, Brett, HOLZ, m(r * (b - wand) / 2., h / 2., 0.), V(wand, h, t - 2. * wand));
+    }
+    // Lid, open towards the castle.
+    w.block(0.6, Brett, HOLZ * 0.9, m(0., h + 0.16, -t / 2. - 0.05), V(b, 0.32, wand));
+    w.block(0.7, Eisen, GOLD, m(0., h * 0.62, 0.), V(b - 0.09, 0.03, t - 0.09));
+    if !w.nah {
+        return;
+    }
+    for r in [-1., 1.] {
+        w.block(0.8, Eisen, METALL * 1.4, m(r * 0.18, h / 2., t / 2. + 0.004), V(0.04, h, 0.012));
+        w.block(0.82, Eisen, METALL * 1.4, m(r * 0.18, h + 0.16, -t / 2. - 0.03), V(0.04, 0.32, 0.012));
+        w.block(0.84, Eisen, METALL * 1.4, m(r * (b / 2. + 0.004), h / 2., 0.), V(0.012, 0.045, t));
+    }
+    w.block(0.86, Eisen, METALL * 2., m(0., h * 0.72, t / 2. + 0.01), V(0.09, 0.1, 0.02));
+    for i in 0..26 {
+        let p = m(w.los.zw(-0.21, 0.21), h * 0.66 + 0.012 * (i % 3) as f32, w.los.zw(-0.11, 0.11));
+        let c = GOLD * w.los.zw(0.9, 1.25);
+        w.kranz(1., Eisen, c, p, &[(0.026, 0.), (0.026, 0.008), (0., 0.009)], 7);
+    }
+    // One pile is counted already.
+    if y > 0. {
+        for i in 0..3 {
+            let n = 3 + 2 * i;
+            w.kranz(1., Eisen, GOLD * 1.1, V(0.13 - 0.08 * i as f32, y, 0.26), &[(0.027, 0.), (0.027, 0.009 * n as f32), (0., 0.009 * n as f32 + 0.001)], 8);
+        }
+    }
+}
+/// Rockers and floor, then the sides, then the hood, and last what makes it warm.
+fn wiege(w: &mut Werk) {
+    let (lang, tief) = (0.78, 0.4);
+    let n = if w.nah { 8 } else { 3 };
+    for r in [-1., 1.] {
+        let x = r * 0.27;
+        // Part of a wide circle, turned up at both ends.
+        let bogen = |i: usize| {
+            let a = (i as f32 / n as f32 - 0.5) * 1.5;
+            V(x, 0.42 - 0.4 * a.cos(), 0.4 * a.sin())
+        };
+        for i in 0..n {
+            w.balken(0.05, Balken, EICHE * 1.1, bogen(i), bogen(i + 1), 0.05, 0.045);
+        }
+        w.block(0.1, Balken, EICHE, V(x, 0.085, 0.), V(0.045, 0.06, 0.34));
+    }
+    w.block(0.2, Brett, EICHE * 1.35, Y * 0.125, V(lang, 0.025, tief - 0.08));
+    // The sides lean outwards.
+    for (r, f) in [(1., 0.3), (-1., 0.4)] {
+        for k in 0..2 {
+            let y = 0.18 + 0.1 * k as f32;
+            let z = r * (tief / 2. - 0.035 + 0.16 * (y - 0.13));
+            let hoch = (Y + Z * (r * 0.16)).eins();
+            w.kasten(f + 0.04 * k as f32, Brett, HOLZ * [1.25, 1.1][k], V(0., y, z), X * (lang / 2.), hoch * 0.049, hoch.kreuz(X) * 0.011);
+        }
+    }
+    let x = lang / 2.;
+    w.block(0.5, Brett, HOLZ * 1.2, V(x, 0.23, 0.), V(0.024, 0.2, tief - 0.02));
+    w.block(0.55, Brett, HOLZ * 1.2, V(-x, 0.29, 0.), V(0.024, 0.32, tief));
+    // Hood over the head end.
+    let m = if w.nah { 6 } else { 3 };
+    let dach = |i: usize| {
+        let a = PI * i as f32 / m as f32;
+        V(0., 0.34 + 0.21 * a.sin(), 0.215 * a.cos())
+    };
+    for i in 0..m {
+        let (a, b) = (dach(i), dach(i + 1));
+        let (mitte, quer) = ((a + b) * 0.5, b - a);
+        w.kasten(0.6 + 0.02 * i as f32, Brett, HOLZ * [1.3, 1.12][i % 2], mitte + X * (0.13 - x), X * 0.14, quer * 0.52, X.kreuz(quer.eins()) * 0.01);
+        w.platte(0.72, Brett, HOLZ * 1.05, [V(-x, 0.33, 0.), a + X * (-x), b + X * (-x)]);
+        w.platte(0.72, Brett, HOLZ * 0.8, [V(-x + 0.002, 0.33, 0.), b + X * (0.002 - x), a + X * (0.002 - x)]);
+    }
+    if !w.nah {
+        w.block(0.9, Tuch, OXID, V(0.1, 0.27, 0.), V(0.5, 0.08, 0.34));
+        return;
+    }
+    // Straw sack, pillow, and a blanket made from two old skirts.
+    w.block(0.85, Tuch, LEINEN * 0.9, V(0., 0.19, 0.), V(lang - 0.05, 0.09, tief - 0.13));
+    w.kasten(0.9, Tuch, LEINEN * 1.1, V(-0.24, 0.255, 0.), (X + Y * 0.25) * 0.09, Y * 0.03, Z * 0.13);
+    let farben = [OXID, turm::BLAUHOLZ * 1.2, LEINEN];
+    for i in 0..4 {
+        for j in 0..3 {
+            let g = |i: usize, j: usize| {
+                let (u, v) = (i as f32 / 4., j as f32 / 3. - 0.5);
+                V(-0.12 + 0.48 * u, 0.29 - 0.05 * (2. * v).powi(2) + 0.012 * (7. * u).sin(), 0.33 * v)
+            };
+            w.platte(0.95, Tuch, farben[(i + 2 * j) % 3], [g(i, j), g(i, j + 1), g(i + 1, j + 1), g(i + 1, j)]);
+        }
+    }
+    // He could not leave it at that.
+    w.lokal(V(x + 0.014, 0.25, 0.), Z * -1., |w| {
+        for r in [-1., 1.] {
+            w.platte(1., Tuch, OXID, if r > 0. { [V(0., -0.05, 0.), V(0.05, 0.01, 0.), V(0.028, 0.04, 0.), V(0., 0.02, 0.)] } else { [V(0., -0.05, 0.), V(0., 0.02, 0.), V(-0.028, 0.04, 0.), V(-0.05, 0.01, 0.)] });
+        }
+    });
+}
+/// A small one in a cloth, seen from the middle of the chest that carries it. The face looks back the way they came.
+fn wickelkind(w: &mut Werk, saat: u64) {
+    let tuch = [OXID * 1.1, turm::BLAUHOLZ * 1.3, V(1.5, 0.75, 0.16), V(0.35, 0.5, 0.2)][saat as usize % 4];
+    let n = if w.nah { 12 } else { 6 };
+    let m = V(0., -0.08, -0.2);
+    // The seat of the cloth, with folds that run together at the shoulders.
+    w.kranz(1., Tuch, tuch, m, &[(0., -0.17), (0.075, -0.155), (0.12, -0.09), (0.13, -0.01), (0.115, 0.07), (0.085, 0.125), (0.05, 0.135)], n);
+    // Around the one who carries: over one shoulder, under the other arm.
+    let k = if w.nah { 14 } else { 7 };
+    let gurt = |i: usize| {
+        let a = 2. * PI * i as f32 / k as f32;
+        V(0.235 * a.sin(), 0.035 + 0.15 * a.sin(), 0.175 * a.cos() - 0.015)
+    };
+    for i in 0..k {
+        w.balken(1., Tuch, tuch * [1., 0.88][i % 2], gurt(i), gurt(i + 1), 0.06, 0.018);
+    }
+    let kopf = m + Y * 0.19;
+    let r = 0.078;
+    let kugel: Vec<_> = (0..=6).map(|i| (-PI / 2. + PI * i as f32 / 6., i)).map(|(a, i)| (if i % 6 == 0 { 0. } else { r * a.cos() }, r * a.sin())).collect();
+    w.kranz(1., Tuch, V(2.35, 1.42, 0.98), kopf, &kugel, n);
+    // A bonnet that is a size too large.
+    w.kranz(1., Tuch, LEINEN * 1.05, kopf + V(0., 0.012, 0.014), &[(r * 1.12, -0.02), (r * 1.1, 0.025), (r * 0.8, 0.062), (r * 0.35, 0.082), (0., 0.086)], n);
+    if w.nah {
+        w.kranz(1., Tuch, tuch * 0.9, kopf + V(0., -0.012, 0.012), &[(r * 1.13, 0.), (r * 1.17, 0.008), (r * 1.13, 0.016)], n);
+        for s in [-1., 1.] {
+            w.kasten(1., Eisen, V(0.05, 0.035, 0.03), kopf + V(s * 0.028, -0.018, -0.071), X * 0.008, Y * 0.01, Z * 0.006);
+            w.kasten(1., Tuch, V(2.3, 0.95, 0.65), kopf + V(s * 0.044, -0.04, -0.056), X * 0.012, Y * 0.009, Z * 0.006);
+        }
+        w.kasten(1., Tuch, V(2.4, 1.2, 0.8), kopf + V(0., -0.034, -0.076), X * 0.009, Y * 0.008, Z * 0.008);
+        w.kasten(1., Tuch, V(1.3, 0.35, 0.28), kopf + V(0., -0.053, -0.068), X * 0.013, Y * 0.0035, Z * 0.005);
+        // One fist has found its way out.
+        w.kranz(1., Tuch, V(2.35, 1.42, 0.98), m + V(0.085, 0.1, -0.075), &[(0., -0.022), (0.02, -0.01), (0.02, 0.01), (0., 0.022)], 6);
+    }
+}
+/// Neck stretched out, feet tucked in.
+fn gans(w: &mut Werk) {
+    let ring = |z: f32, y: f32, b: f32, h: f32| [V(b, y, z), V(0., y + h, z), V(-b, y, z), V(0., y - h, z)];
+    let (grau, hell, dunkel) = (V(1.9, 1.75, 1.5), V(2.6, 2.5, 2.2), V(0.12, 0.1, 0.09));
+    w.zug(1., Tuch, hell, &[ring(-0.44, 0.03, 0.05, 0.03), ring(-0.27, 0.01, 0.1, 0.1)], false);
+    w.zug(1., Tuch, grau, &[ring(-0.27, 0.01, 0.1, 0.1), ring(-0.08, 0., 0.15, 0.15), ring(0.14, 0., 0.14, 0.14), ring(0.3, 0.02, 0.07, 0.08)], false);
+    w.zug(1., Tuch, dunkel, &[ring(0.29, 0.02, 0.06, 0.065), ring(0.46, 0.035, 0.04, 0.045), ring(0.68, 0.05, 0.038, 0.04), ring(0.75, 0.06, 0.052, 0.055), ring(0.83, 0.055, 0.035, 0.035)], false);
+    w.zug(1., Tuch, V(1.7, 0.7, 0.12), &[ring(0.82, 0.05, 0.026, 0.022), ring(0.92, 0.04, 0.012, 0.008)], false);
+    // The tail is a fan.
+    w.zug(1., Tuch, dunkel, &[ring(-0.6, 0.035, 0.12, 0.006), ring(-0.4, 0.03, 0.045, 0.012)], false);
+}
+fn gansfluegel(w: &mut Werk) {
+    let ring = |x: f32, vorn: f32, hinten: f32, d: f32, y: f32| [V(x, y, vorn), V(x, y + d, (vorn + hinten) / 2.), V(x, y, hinten), V(x, y - d, (vorn + hinten) / 2.)];
+    w.zug(1., Tuch, V(1.75, 1.62, 1.4), &[ring(0., 0.13, -0.2, 0.022, 0.), ring(0.45, 0.17, -0.17, 0.014, 0.03)], false);
+    // The hand of it is black.
+    w.zug(1., Tuch, V(0.13, 0.11, 0.1), &[ring(0.45, 0.17, -0.17, 0.013, 0.03), ring(0.82, 0.06, -0.17, 0.008, 0.015), ring(1.02, -0.08, -0.16, 0.003, -0.01)], false);
+}
+/// Tiles and a stone or two that used to be further up.
+fn scherben(w: &mut Werk) {
+    let n = if w.nah { 26 } else { 5 };
+    for i in 0..n {
+        let (a, r) = (w.los.zw(0., 6.28), w.los.zw(0., 1.).sqrt());
+        let p = V(a.cos() * r * 0.88, 0., a.sin() * r * 0.58);
+        let g = w.los.zw(0.09, 0.17) * if w.nah { 1. } else { 1.7 };
+        let achse = kreis(w.los.zw(0., 6.28));
+        let kipp = w.los.zw(-0.35, 0.35);
+        let (x, z) = (achse + Y * kipp, achse.kreuz(Y));
+        let hoch = 0.03 + (1. - r) * 0.1 + g * kipp.abs();
+        let (c, tief) = (DACHROT * w.los.zw(0.7, 1.15), g * w.los.zw(0.5, 0.8));
+        w.kasten((0.2 + 0.03 * i as f32).min(1.), Erde, c, p + Y * hoch, x * g, Y * 0.014, z * tief);
+    }
+    for (p, g) in [(V(-0.42, 0.1, 0.12), 0.17), (V(0.5, 0.07, -0.2), 0.12), (V(0.16, 0.06, 0.4), 0.1)] {
+        let achse = kreis(w.los.zw(0., 6.28));
+        w.kasten(1., Bruchstein, STEIN * 1.2, p, achse * g, Y * (g * 0.62), achse.kreuz(Y) * (g * 0.8));
+    }
+}
 pub fn kiste(w: &mut Werk, start: f32) {
     let zeit = |f: f32| start + (1. - start) * f;
     w.block(zeit(0.274), Brett, HOLZ, Y * 0.319, V(0.834, 0.634, 0.627));

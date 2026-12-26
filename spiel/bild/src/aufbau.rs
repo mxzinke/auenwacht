@@ -286,14 +286,14 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
         her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., if b.art == Art::Mauer { 1.75 } else { 2.6 }]), b.dreh, 10., 1.);
     }
-    let staemme = |o: Ort| welt.lagerstaemme(o).into_iter().map(move |w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()]));
+    let staemme = |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();
     // A camp in arms, and what is left of one: the same places, but the fire is out.
     let voll = welt.banden.iter().filter(|b| b.lager.is_some()).map(|b| (b.id, b.start, 1 + b.koepfe as usize / 2, true));
     let leer = welt.reste.iter().filter(|r| r.zelte > 0).map(|r| (r.id, r.ort, r.zelte as usize, false));
     for (id, start, zelte, wach) in voll.chain(leer) {
         let mut um = |nr: u64, w: Was, dreh: f32, r: f32| her(5 << 40 | (id as u64) << 4 | nr, w, nr, [start[0] + r * dreh.sin(), start[1] + r * dreh.cos()], dreh + std::f32::consts::PI, 8., 1.);
         um(if wach { 0 } else { 9 }, if wach { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0., 0.);
-        for (k, (w, _)) in staemme(start).enumerate() {
+        for (k, (w, _)) in staemme(start).into_iter().enumerate() {
             um(1 + k as u64, Was::Zier(Zier::Sitzstamm), w, regeln::kampf::STAMMKREIS);
         }
         for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(zelte) {
@@ -311,10 +311,29 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
         let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
         her(id | if brennt { 0 } else { 3 }, if brennt { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0, o, 0., 6., 1.);
-        for (k, (w, p)) in staemme(o).enumerate() {
+        for (k, (w, p)) in staemme(o).into_iter().enumerate() {
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
         }
     }
+    // Where the guards get their pay, and what has come down from a castle nobody mends.
+    let (tisch, dreh) = welt.zahltisch();
+    if welt.kasse.tisch {
+        her(15 << 40, Was::Zier(Zier::Zahltisch), 0, tisch, dreh, 1.2, 1.);
+        if welt.kasse.truhe {
+            her(15 << 40 | 1, Was::Zier(Zier::Zahltruhe), 0, tisch, dreh, 0.1, 1.);
+        }
+    }
+    for (k, x) in [-5.2f32, 7.4, -8.6].into_iter().enumerate().take(welt.kasse.bruechig as usize) {
+        let b = &welt.bauten[0];
+        let o = b.welt([x, b.art.plan().mass[1] / 2. + 0.9]);
+        if welt.karte_frei(o) {
+            her(15 << 40 | (2 + k as u64), Was::Zier(Zier::Scherben), k as u64, o, b.dreh + k as f32, 0.4, 1.);
+        }
+    }
+    if let Some(w) = welt.leben.wiege.as_ref().filter(|w| w.stand > 0. && !welt.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Wiege))) {
+        her(15 << 40 | 8 | (w.haushalt as u64) << 8, Was::Zier(Zier::Wiege), 0, w.ort, w.dreh, 10., w.stand);
+    }
+    fehde(welt, &staemme, &mut her);
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
     let l = burg.art.plan().mass[1] / 2.;
@@ -346,6 +365,55 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         }
     }
     v
+}
+/// The post with the letter, the chest, the camp on the meadow and the fire of the friends.
+fn fehde(welt: &Welt, staemme: &impl Fn(Ort) -> Vec<(f32, Ort)>, her: &mut impl FnMut(u64, Was, u64, Ort, f32, f32, f32)) {
+    use regeln::fehde::Stand;
+    const NR: u64 = 16 << 40;
+    let pi = std::f32::consts::PI;
+    if let Some((h, recht)) = welt.fehden.fahne {
+        let (o, d) = if recht { welt.pfahlplatz() } else { welt.fahnenplatz() };
+        her(NR, Was::Zier(if recht { Zier::Herrenbanner } else { Zier::Beutebanner }), h as u64, o, d, 0.5, 1.);
+    }
+    let Some(f) = welt.fehde() else { return };
+    if f.pfahl {
+        let (o, d) = welt.pfahlplatz();
+        her(NR | 1, Was::Zier(Zier::Fehdebrief), f.herr as u64, o, d, 0.5, 1.);
+    }
+    if f.truhe {
+        her(NR | 2, Was::Zier(Zier::Zahltruhe), 1, welt.truhenplatz(), welt.pfahlplatz().1, 0.1, 1.);
+    }
+    let nah = |o: Ort, r: f32, wer: &dyn Fn(&regeln::leute::Mensch) -> bool| welt.leute.iter().filter(|m| m.tot.is_none() && wer(m) && regeln::abstand(m.ort, o) < r).count();
+    // Nothing stands before those who carry it have come.
+    if let Some(b) = welt.banden.iter().find(|b| b.id == f.bande && f.bande > 0) {
+        let seins = |m: &regeln::leute::Mensch| m.rolle == regeln::leute::Rolle::Raeuber(b.id);
+        if !b.wartet || nah(b.start, 7., &seins) >= 3 {
+            her(NR | 16, Was::Zier(Zier::Lagerfeuer), 0, b.start, 0., 14., 1.);
+            for (k, (w, p)) in staemme(b.start).into_iter().enumerate() {
+                her(NR | (17 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + pi, 5., 1.);
+            }
+            for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(b.zelte() as usize) {
+                let r = regeln::kampf::ZELTKREIS;
+                her(NR | (24 + k as u64), Was::Zier(Zier::Zelt), 3 * k as u64, [b.start[0] + r * w.sin(), b.start[1] + r * w.cos()], w + pi, 16. + 6. * k as f32, 1.);
+            }
+        }
+    }
+    // His colours stand by the fire, until somebody takes them along.
+    let traegt = welt.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Banner));
+    let hier = f.hauptmann.is_some_and(|h| welt.wer(h).is_some_and(|m| regeln::abstand(m.ort, f.feld) < 5.)) && f.stand == Stand::Lager || f.stand == Stand::Sturm;
+    if !traegt && (hier || welt.banner_im_feld()) {
+        her(NR | 32, Was::Zier(Zier::Herrenbanner), f.herr as u64, f.feld_banner(), 0.4, 0.5, 1.);
+    }
+    if let Some(h) = f.freund {
+        let o = welt.freundesfeuer();
+        if nah(o, 4., &|m| f.freunde.contains(&m.id)) >= 2 {
+            her(NR | 48, Was::Zier(Zier::Lagerfeuer), 0, o, 0., 14., 1.);
+            for (k, (w, p)) in staemme(o).into_iter().enumerate().take(2) {
+                her(NR | (49 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + pi, 5., 1.);
+            }
+            her(NR | 56, Was::Zier(Zier::Herrenbanner), h as u64, [o[0] + 2.6, o[1] - 0.6], 0.2, 2., 1.);
+        }
+    }
 }
 impl Aufbauten {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -390,6 +458,10 @@ impl Aufbauten {
             sicht(&m, von, bis);
             if let Was::Stand(..) = s.was {
                 m.set_instance_shader_parameter("schirm", &1.7f32.to_variant());
+            }
+            // Whoever counts thalers wipes the snow off first.
+            if let Was::Zier(Zier::Zahltisch | Zier::Zahltruhe) = s.was {
+                m.set_instance_shader_parameter("schirm", &1.5f32.to_variant());
             }
             k.add_child(&m);
             teile.push(m);

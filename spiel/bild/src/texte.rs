@@ -518,6 +518,7 @@ pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
         (Jahreszeit, false) => "Billiger um diese Jahreszeit",
         (Handel, true) => "Viel ist nicht mehr da",
         (Handel, false) => "Davon liegt schon einiges auf dem Wagen",
+        (Satt, _) => "Davon haben die Leute drei Täler weiter noch den Keller voll. Bring mal was anderes",
         (Gesucht, _) => "Das wird dringend gesucht",
         (Weg, true) => "Schnee auf der langen Straße",
         (Weg, false) => "Auf fester Straße kommt der Wagen leicht her",
@@ -613,6 +614,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Eintoenig => "Schon wieder dasselbe",
         Grund::Bier => "Bier",
         Grund::KeinBier => "Kein Bier",
+        Grund::KeinSold => "Wartet auf den Sold",
         Grund::Tuch => "Neues Gewand",
         Grund::KeinTuch => "Löcher im Rock",
         Grund::Wort => "Du hast Wort gehalten",
@@ -652,7 +654,15 @@ pub fn bitte(a: Anliegen) -> &'static str {
         Anliegen::Fest => "Will ein Fest",
     }
 }
-pub fn bittet(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
+/// What they say at the gate. Whoever comes with the same thing again knows it.
+pub fn bittet(welt: &Welt, b: &regeln::wunsch::Bitte) -> String {
+    let satz = bittet_um(welt, b.was, b.id, b.mensch);
+    match b.mal {
+        0 => satz.into(),
+        _ => format!("{} {satz}", ["Ich schon wieder.", "Du kennst mich ja.", "Nicht erschrecken, wieder ich.", "Wie letztes Mal, nur dringender."][b.id as usize % if b.mal > 1 { 3 } else { 4 }]),
+    }
+}
+fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
     let w = |x: &[&'static str]| x[nr as usize % x.len()];
     // Whoever makes the thing asks for it in another way.
     let kann = welt.wer(wer).and_then(|m| m.arbeit).and_then(|b| welt.bau(b)).map(|b| b.art);
@@ -774,6 +784,43 @@ pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
         _ => &[],
     }
 }
+/// What Wendelin says about a year as a whole: the most important first.
+pub fn jahresspruch(j: &regeln::jahr::Seite) -> String {
+    let (tot, neu, rest) = (j.gestorben.len(), j.geboren.len(), j.ein - j.aus);
+    let aus = |x: &[&'static str]| x[j.jahr as usize % x.len()].to_string();
+    match () {
+        _ if tot >= 5 => aus(&["Ein schweres Jahr. Ich lese die Namen nicht vor, ich kenne sie auswendig.", "Dieses Jahr lese ich leise."]),
+        _ if j.fehde.is_some_and(|f| f.1) => aus(&["Wir haben eine Fehde gewonnen. Der Hof war noch nie so sauber.", "Gewonnen! Ich habe vorn gestanden. Vorn im Keller."]),
+        _ if j.fehde.is_some() => aus(&["Die Fehde lassen wir weg. Ich habe die Seite zugeklebt.", "Verloren haben wir auch. Aber mit Haltung. Ich hatte Rücken."]),
+        _ if j.streng => aus(&["Der Winter war so kalt, dass meine Witze liegen geblieben sind. Hier sind sie.", "Ein harter Winter. Mein Knie hatte recht und ist jetzt unausstehlich."]),
+        _ if rest < -80 => aus(&["Der Beutel ist leichter. Das ist gut für den Rücken.", "Wir haben mehr ausgegeben als gehabt. Das muss man erst einmal können."]),
+        _ if neu >= 4 => aus(&["So viele Kinder! Ich habe beim Zählen Lärm für zwei gerechnet.", "Es gibt mehr Wiegen als Hocker. Ich stehe jetzt."]),
+        _ if j.gebaut.len() >= 12 => aus(&["Gebaut haben wir. Ich habe zweimal nicht heimgefunden.", "Überall Häuser. Wo früher meine Bank stand, wohnt jetzt ein Müller."]),
+        _ => aus(&["Ein ruhiges Jahr. Ich habe es trotzdem aufgeschrieben, die Tinte war offen.", "Nichts ist umgefallen. Ich auch nicht. Ein gutes Jahr.", "Alle sind satt, keiner brennt. So darf es weitergehen."]),
+    }
+}
+/// The one thing everybody still talks about.
+pub fn komisch(k: &regeln::jahr::Komisch) -> Option<String> {
+    meldung(&regeln::welt::Meldung { zeit: 0., was: k.was.clone(), ort: [0.; 2], nr: k.nr }, "").map(|m| if m.2.ends_with(['.', '!', '?']) { m.2 } else { m.2 + "." })
+}
+pub fn aufzaehlung(n: &[String]) -> String {
+    match n {
+        [] => String::new(),
+        [a] => a.clone(),
+        [v @ .., l] => format!("{} und {l}", v.join(", ")),
+    }
+}
+/// What hangs before the castle, in his own words. Spelling mistakes have been put right.
+pub fn fehdebrief(f: &regeln::fehde::Fehde) -> &'static str {
+    match (f.herr as u8, f.neid) {
+        (0, false) => "„Ihr habt mich dreimal nicht gegrüßt. Ich habe mitgezählt. Zahlt, oder ich komme!“",
+        (0, true) => "„Eure Straße ist gerader als meine. Das ist Absicht. Zahlt, oder ich komme!“",
+        (1, false) => "„So redet man nicht mit mir. Auch nicht, wenn ich nicht da bin. Zahlt, oder ich schicke Hilde.“",
+        (1, true) => "„Meine Gäste reden nur noch von eurem Markt. Bei meinem Kuchen! Zahlt, oder ich schicke Hilde.“",
+        (_, false) => "„Wir vergeben euch. Das kostet aber. Sonst kommen wir und vergeben euch persönlich.“",
+        (_, true) => "„Neid ist eine Sünde, und ihr seid schuld daran. Zahlt, oder wir kommen beten. Laut.“",
+    }
+}
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
@@ -788,6 +835,15 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
         Was::Koffer(n) => schlecht("grund", "koffer", format!("Familie {n} packt")),
         Was::Krank(n) => schlecht("grund", "krank", format!("{n} ist krank")),
+        Was::Tot(n, Tod::Alter) => gut("grund", "trauer", format!("{n} ist im Schlaf gestorben. Ein langes Leben")),
+        Was::Wiege(n) => gut("grund", "wiege", format!("Bei {n} wird eine Wiege gebaut")),
+        Was::Geboren(k, n) => gut("grund", "wiege", format!("{k} ist da! Familie {n} schläft vorerst nicht")),
+        Was::Laeuft(k) => gut("grund", "wiege", format!("{k} läuft. Drei Schritte, dann der Boden")),
+        Was::Erwachsen(n, 0) => gut("knopf", "leute", format!("{n} ist jetzt groß und sucht eine Lehre")),
+        Was::Erwachsen(n, k) => gut("knopf", "leute", format!("{n} und {k} mehr sind jetzt groß und suchen eine Lehre")),
+        Was::Gaense => schlecht("grund", "eiszapfen", "Die Gänse ziehen früh. Und die Zwiebeln haben sieben Häute".into()),
+        Was::Woelfe => schlecht("grund", "eiszapfen", "Heute Nacht hat der Wald geheult. Die Spuren gehen einmal ums Haus".into()),
+        Was::Muede(n) => gut("grund", "trauer", format!("{n} ist alt und müde und geht noch einmal durchs Dorf")),
         Was::Tot(n, t) => schlecht(
             "grund",
             "trauer",
@@ -797,6 +853,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                     Tod::Hunger => "verhungert",
                     Tod::Kaelte => "erfroren",
                     Tod::Kampf => "gefallen",
+                    Tod::Alter => "gestorben",
                 }
             ),
         ),
@@ -806,7 +863,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster helfen beim Begraben".into()),
         Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
         Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),
-        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat eine Bitte")),
+        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} hat {}eine Bitte", if m.nr > 0 { "wieder " } else { "" })),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
         Was::Rang(r) => gut(
@@ -834,6 +891,25 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} am Kragen! +{t} Taler")),
         Was::Entwischt(n) => gut("knopf", "dieb", format!("{n} rennt mit leeren Händen")),
+        // He reads it himself.
+        Was::Jahr(_) => return None,
+        Was::Fehde(h, k) => {
+            use regeln::fehde::Kunde as K;
+            let wappen = crate::tafel::WAPPEN[*h as usize];
+            let haupt = regeln::fehde::HAUPTLEUTE[*h as usize];
+            match k {
+                K::Brief => schlecht("grund", wappen, format!("{} schreibt uns. Der Brief kommt mit Pfahl", h.name())),
+                K::Helfer => gut("grund", wappen, format!("{} schickt fünf Leute. Sie fragen nach dem Essen", h.name())),
+                K::Hungrig => schlecht("grund", "hunger", format!("Die Leute von {} haben nichts zu essen. Sie schauen schon das Schwein an", h.name())),
+                K::Lager(n) => schlecht("grund", wappen, format!("{haupt} lagert mit {n} Leuten vor dem Tor")),
+                K::Sturm => schlecht("grund", wappen, format!("{haupt} ruft: Drauf! Und bleibt sitzen")),
+                K::Sieg => gut("grund", wappen, format!("Gewonnen! {haupt} hat sich ergeben. Dem Ersten, der kam")),
+                K::Besiegt => schlecht("grund", wappen, format!("Verloren. {haupt} stellt sein Banner vor unsere Burg")),
+                K::Loesegeld(n) => gut("ware", "taler", format!("{n} Taler für {haupt}. Gefegt hat er umsonst")),
+                K::Suehne(n) => gut("ware", "taler", format!("{n} Taler gehen hinaus. Die Truhe wollen wir zurück")),
+                K::Friede => gut("knopf", "fest", format!("Friede mit {}! Heute Abend wird angestoßen", h.name())),
+            }
+        }
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
@@ -855,6 +931,12 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         }
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} {}", if *n == 1 { "Last" } else { "Lasten" })),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
+        Was::Soldbeginn(n) => gut("ware", "taler", if *n < regeln::kasse::SOLD { format!("Die Wache will Sold: {n} je Kopf, alle vier Tage") } else { format!("Das erste Jahr war Freundschaftspreis. Bald will die Wache {n} je Kopf") }),
+        Was::Soldlos(n, 0..2) => schlecht("grund", "keinsold", format!("Der Beutel ist leer. {n} hat dreimal nachgesehen")),
+        Was::Soldlos(n, _) => schlecht("grund", "keinsold", format!("{n} geht morgen, wenn kein Sold kommt")),
+        Was::Abgedankt(n) => schlecht("knopf", "wache", format!("{n} hat den Spieß vors Tor gelegt")),
+        Was::Broeckelt(0..2) => schlecht("bau", "burg", "Von der Burg fällt was ab. Der Maurer kam nicht, das Geld auch nicht".into()),
+        Was::Broeckelt(_) => schlecht("bau", "burg", "Die Burg bröckelt weiter. Die Nachbarn gucken schon".into()),
         Was::Auszug(n) => gut("knopf", "karte", format!("Drei mit Fähnlein ziehen los und stecken {n} ab")),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
         Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),
@@ -1013,7 +1095,7 @@ pub fn erzaehlt(welt: &Welt, v: &Vorfall, zweiter: bool) -> String {
         return welt.herren.angebot.as_ref().map_or(String::new(), |a| herrenwunsch(welt, a));
     }
     let (x, n) = v.ware.unwrap_or((Ware::Brennholz, 6));
-    geschichten::sagt(v.was, v.fassung, &namen(welt, v), zweiter).replace("{w}", &stueck(n as u32, x))
+    geschichten::sagt(v.was, v.worte(), &namen(welt, v), zweiter).replace("{w}", &stueck(n as u32, x))
 }
 /// What a lord wants and why. Every reason fits what is asked for.
 pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
@@ -1096,6 +1178,15 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             n if n.contains("Bader") => &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."],
             n if n.contains("Humpel") => &["Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.", "Hier riecht es nach Frieden. Und nach Kohl.", "Ich hab das Tor gezählt. Eins."],
             n if n.contains("Blasius") => &["Ich hab Schweigen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"],
+            "Herold" => &["Vier Tage laufe ich mit diesem Pfahl. Er hat einen Namen. Er heißt Pfahl.", "Ich lese nur vor. Geschrieben hat es ein anderer.", "Gleich rufe ich etwas, und dann gehe ich sehr schnell."],
+            "Fuhrmann" => &["Ich trage nur. Zählen muss ein anderer.", "Leicht ist sie nicht. Schön.", "Mein Herr hat gesagt: nicht hineinschauen. Ich hab hineingeschaut."],
+            "Hauptmann Zwickel" => &["Der Hof hatte es nötig. Die Ecken zuerst!", "Ich wollte Bäcker werden.", "Von hier hinten hat man den besten Überblick."],
+            "Hauptfrau Hilde" => &["Wer nicht folgt, spült.", "So fegt man das. Seht ihr? So.", "Ich hab fünf Söhne. Das hier ist Urlaub."],
+            "Bruder Ingbert" => &["Selig sind die Friedfertigen. Aber der Abt wollte es so.", "Fegen ist Beten mit Besen.", "Ich habe drei von euch gesegnet. Aus Versehen."],
+            "Graf Kuno" => &["Gerade Straßen. Unerhört. Wie macht ihr das?", "Der Streit war gut. Das Bier ist besser.", "Nächstes Jahr wieder?"],
+            "Frau Walburga" => &["Der Kuchen ist gut. Fast wie meiner. Fast.", "Ich trag Pantoffeln. Es ist ja jetzt Friede.", "Wer hat hier gefegt? Das ist ja sauber!"],
+            "Abt Ambros" => &["Ich prüfe das Bier. Ich prüfe gründlich.", "Friede sei mit euch. Und mit dem dritten Krug.", "Neidisch? Ich? Auf dieses Fass? Ja."],
+            n if n.starts_with("Leute von") => &["Wann gibt es Essen?", "Zu Hause hat keiner gesagt, dass die Mauern so hoch sind. Gut so.", "Wir helfen gern. Nach dem Essen.", "Ich kämpfe besser, wenn ich satt bin. Also noch nie."],
             n if n.starts_with("Muhme") => &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."],
             n if n.starts_with("Bruder") => &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Es hat aufgehört zu schneien, als wir kamen. Oder gerade eben."],
             n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],
@@ -1104,6 +1195,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     }
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
+            _ if welt.herr_von(m).is_some() && welt.banden.iter().any(|x| x.id == b && x.wartet) => aus(&["Dein Tor ist schief! Das ruf ich jetzt gleich.", "Hoffentlich machen die auf. Laufen kann ich, klettern nicht.", "Die Suppe ist dünn. Drinnen riecht es nach Braten.", "Wir haben drei Schmählieder. Eins davon reimt sich.", "Er zahlt uns nach dem Sieg, sagt er. Wir sind im vierten Jahr."]),
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
             _ if welt.banden.iter().any(|x| x.id == b && (x.verjagt || x.umgekehrt)) => aus(&[
                 "Mistgabeln! Die haben richtige Mistgabeln!",
@@ -1130,6 +1222,19 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     // Somewhere the joking stops.
     if m.wer == Wer::Kind && welt.muhme.is_some() {
         return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab die Mütze auf. Die von Papa.", "Ist es weit?"]);
+    }
+    if welt.liegt_im_sterben(m) {
+        return aus(&["Der Vogt war auch schon mal jünger.", "Ich hab alles gesehen. Zweimal, wegen dem Nebel.", "Die Suppe war gut. Sagt ihr das. Heute war sie gut.", "Noch einmal zum Brunnen. Der Weg war früher kürzer."]);
+    }
+    if m.gross > 0 && welt.tag() < m.gross + 3 && m.arbeit.is_none() {
+        return aus(&["Die Ärmel gehören mir. Beide.", "Ich bin jetzt groß. Der Frosch bleibt trotzdem.", "Bäcker oder Räuber. Der Bäcker hat gesagt, Räuber stehen später auf.", "Alle sagen jetzt Sie. Also einer. Der Hund."]);
+    }
+    if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
+        return if welt.jahreszeit() == 3 {
+            aus(&["Der Wolf hat geheult. Der Hund hat unterm Bett geantwortet.", "Das war bestimmt nur der Wind. Mit Zähnen.", "Oma sagt, zwölfundzwanzig war es kälter. Da war sie drei."])
+        } else {
+            aus(&["Die Zwiebel hat sieben Häute. Meine Hose hat eine.", "Die Gänse sind früh dran. Grüßen hätten sie können.", "Der Vogt hat Knie. Da hackt man besser Holz."])
+        };
     }
     if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
         return aus(&["Ist da jemand?", "Nur kurz die Augen zu.", "Mir ist gar nicht mehr kalt. Komisch.", "Klopft es? Ich hab gedacht, es klopft."]);

@@ -41,7 +41,7 @@ impl Welt {
     fn heizbedarf_am(&self, gang: f32) -> f32 {
         let t = gang * 4.;
         // Middle of spring, summer, autumn, winter.
-        let m = [0.55, 0.2, 0.6, 2.];
+        let m = [0.55, 0.2, 0.6, 2. * self.ofenlast(gang)];
         let u = (t - 0.5).rem_euclid(4.);
         let (i, f) = (u as usize % 4, u.fract());
         m[i] + (m[(i + 1) % 4] - m[i]) * f
@@ -395,6 +395,7 @@ impl Welt {
         let wege = self.erlaubt(Weg);
         let nass = wege && self.regentag();
         let matsch: Vec<bool> = self.haushalte.iter().map(|h| wege && self.im_matsch(h)).collect();
+        let ohne_sold: std::collections::HashMap<u32, u8> = self.leute.iter().filter(|m| m.offen > 0 && self.im_sold(m)).map(|m| (m.haushalt, m.offen)).collect();
         for (h, matsch) in self.haushalte.iter_mut().zip(matsch) {
             let mut g = vec![];
             g.push(if h.hunger > 0. { (Grund::Hunger, -0.35 - 0.2 * h.hunger) } else { (Grund::Satt, 0.2) });
@@ -455,6 +456,9 @@ impl Welt {
             }
             if self.ring.zu || self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
                 g.push((Grund::Sicher, 0.15));
+            }
+            if let Some(n) = ohne_sold.get(&h.id) {
+                g.push((Grund::KeinSold, -0.15 - 0.15 * (*n).min(3) as f32));
             }
             if h.zank > 0. {
                 g.push((Grund::Zank, -0.2));

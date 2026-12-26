@@ -14,10 +14,12 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `bau`, `bau check` | Baut oder prüft das Spiel |
 | `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
 | `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
+| `jahreslauf TAGE ARTEN [STAND]` | Mehrere Spieler führen einen Stand auf dem Leihserver Jahre weiter: `nichts` rührt keinen Finger, `vogt` tut, was Wendelin rät, `fleiss` baut und handelt. `NAME=x` trennt Läufe. Tagebücher in `~/.cache/auenwacht-ablage/jahre/NAME/`, Zeile `D` je Tag mit Kasse je Posten |
 | `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: erstes Bild 1 bis 2 Minuten, danach rund 10 s je Bild. Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/` |
 | `fern werkzeug/kirchenlauf TAGE SAAT …` | Mehrere Täler über Jahre bis zur fertigen Kirche: Dauer je Teil, Wartezeit auf Taler, Müßiggang. `ZEILE=1` davor (`fern env ZEILE=1 …`) schreibt eine Zeile je Tag |
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
+| `wappen.py` | Malt die drei Wappen der Herren für die Tafel, dieselben Formen wie `zimmerei/src/wappen.rs` |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 

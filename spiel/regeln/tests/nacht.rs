@@ -28,6 +28,9 @@ fn bis(w: &mut Welt, sek: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
 #[test]
 fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
     let mut w = abend(1, 1., 19.8);
+    // The evening is about the fire: whether a log is left over today is a matter of the day.
+    w.bauten[0].lager[Ware::Brennholz] += 4;
+    w.buch.rein[Ware::Brennholz as usize] += 4;
     let holz = w.buch.raus[Ware::Brennholz as usize];
     assert!(w.beginne(Sache::Lagerfeuer));
     // The wood is carried there before anything burns.

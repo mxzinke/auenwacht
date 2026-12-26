@@ -44,14 +44,15 @@ pub struct Eis {
 }
 /// Frost adds up hour by hour. The first centimetres come quickly, under thick ice the water hardly notices the cold.
 /// Clear nights count more than snow clouds and noon. Like the mud it follows from the clock alone.
-pub fn eis(zeit: f64) -> Eis {
+/// In a hard winter it freezes `hart` times as fast.
+pub fn eis(zeit: f64, hart: f32) -> Eis {
     let jahr = JAHRESZEIT as f64 * 4. * 24.;
     let jetzt = zeit / TAG as f64 * 24.;
     let h = jetzt.rem_euclid(jahr);
     let ab = 0.742 * jahr;
     let seit = if h >= ab {
         h - ab
-    } else if h < 40. && jetzt >= jahr {
+    } else if h < 40. * hart as f64 && jetzt >= jahr {
         h + jahr - ab
     } else {
         return Eis::default();
@@ -63,7 +64,7 @@ pub fn eis(zeit: f64) -> Eis {
         let j = (t / jahr).fract() as f32;
         let kalt = winter(j);
         let mittag = ((t % 24. - 14.) as f32 * std::f32::consts::TAU / 24.).cos();
-        frost += teil * kalt * (1. - 0.3 * mittag) * (1. - 0.4 * front(t as f32));
+        frost += hart * teil * kalt * (1. - 0.3 * mittag) * (1. - 0.4 * front(t as f32));
         if !(0.2..0.9).contains(&j) {
             weg += teil * (1. - kalt) * 0.62 * (1. + 0.5 * mittag);
         }
