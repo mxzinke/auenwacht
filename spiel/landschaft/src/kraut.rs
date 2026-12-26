@@ -1,6 +1,6 @@
 use crate::{
     Belag, Flaeche,
-    boden::{Boden, wild},
+    boden::{Boden, sohle, wild},
     form::{brocken, bruchholz, feld, karte, krone, radial},
     netz::Netz,
     stoff,
@@ -19,6 +19,7 @@ struct Gruppe {
     anzeigen: Gd<MultiMesh>,
     daten: PackedFloat32Array,
     seerosen: bool,
+    halme: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -28,6 +29,7 @@ struct Beet {
 }
 pub struct Kraut {
     frost: bool,
+    weiss: bool,
     gruppen: Vec<Gruppe>,
     beete: Vec<Beet>,
     /// Plots that still wait to be planted, a few in every picture.
@@ -51,6 +53,10 @@ const MOHN: usize = 11;
 const FELS: usize = 12;
 const BLOCK: usize = 13;
 const ARTEN: usize = 14;
+/// The same blades from further off, a corner less on either side.
+const HALM_FERN: usize = ARTEN;
+/// Up to here the middle of a square shows the whole blades.
+const NAH: f32 = 36.;
 
 fn form(art: usize) -> Netz {
     let mut n = Netz::default();
@@ -77,7 +83,8 @@ fn form(art: usize) -> Netz {
         FELS => return brocken(90217, 2, 16),
         BLOCK => return brocken(4471, 2, 13),
         HOLZ => bruchholz(&mut n),
-        HALM => {
+        HALM | HALM_FERN => {
+            let mut w = Zufall(0x51f3 + HALM as u64);
             // Seven tapered, arching blades with an independent curl.
             for i in 0..7 {
                 let d = radial(i as f32 * 2.4 + w.zwischen(-0.4, 0.4));
@@ -87,6 +94,14 @@ fn form(art: usize) -> Netz {
                 let knick = start + d * weit * 0.4 + y * h * 0.66;
                 let ende = start + d * weit * 1.3 + y * h + quer * w.zwischen(-0.05, 0.05);
                 let farbe = Color::from_rgb(w.zwischen(0.90, 1.14), 1., w.zwischen(0.8, 1.1));
+                if art == HALM_FERN {
+                    // As much green as the bent one, in a single stroke.
+                    let a = n.punkt(start - quer * 0.031, y, farbe, Vector2::ZERO);
+                    n.punkt(start + quer * 0.031, y, farbe, Vector2::ZERO);
+                    n.punkt(ende, y, farbe, Vector2::RIGHT);
+                    n.dreieck(a, a + 1, a + 2);
+                    continue;
+                }
                 let a = n.punkt(start - quer * 0.024, y, farbe, Vector2::ZERO);
                 n.punkt(start + quer * 0.024, y, farbe, Vector2::ZERO);
                 n.punkt(knick + quer * 0.021, y, farbe, Vector2::new(0.62, 0.));
@@ -131,7 +146,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
     let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false, halme: false });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -149,11 +164,11 @@ impl Kraut {
         boden.binde(&mut gras);
         let mut holz = stoff("bruchholz", &["borke"]);
         boden.binde(&mut holz);
-        let buendel: Vec<_> = (0..ARTEN)
+        let buendel: Vec<_> = (0..=HALM_FERN)
             .map(|a| {
                 form(a).fertig(match a {
                     STEIN | FELS | BLOCK => &fels,
-                    HALM => &gras,
+                    HALM | HALM_FERN => &gras,
                     HOLZ => &holz,
                     _ => &m,
                 })
@@ -169,6 +184,9 @@ impl Kraut {
             if g > 0.57 { GELB } else if g < 0.41 { MOHN } else { WEISS }
         };
         let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
+        let (bach, geroell) = (crate::boden::hat_bach(land), land.talart() == regeln::tal::Talart::Steingrund);
+        // Reed keeps clear of where a brook runs in, and lilies of the current.
+        let frei = |p: [f32; 2]| !land.furt(p) && land.laeufe.iter().filter_map(|l| l.last()).all(|q| regeln::abstand([q[0], q[1]], p) > 3.6);
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
@@ -182,7 +200,7 @@ impl Kraut {
                     // Tussocks stand together, between them the grass is short.
                     let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
                     let pos = ort(land, p);
-                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && (boden.rinne(p) || land.im_bach(p))) {
+                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(bach && (boden.rinne(p) || land.im_bach(p))) {
                         orte[HALM].push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
                     }
                 }
@@ -195,15 +213,27 @@ impl Kraut {
                     let wald = boden.wald(p);
                     let [blume, hoch] = wild(land, p);
                     let (art, k) = if y < -0.40 {
-                        if y < -1.17 || insel < 0.58 || wurf > 0.16 {
+                        // Whole carpets of lilies in a sheltered corner, and a boulder that once rolled down the bank.
+                        if y > -0.75 && rauschen(p[0] / 6., p[1] / 6., 419) > 0.62 && wurf > 0.985 && frei(p) {
+                            pos.y = sohle(p, y) - 0.1;
+                            (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(0.45, 0.95))
+                        } else if y > -1.45 && insel > if land.wesen.fluss.is_empty() || land.wesen.zum_fluss(p) > 2. { 0.56 } else { 0.70 } && wurf < 0.24 {
+                            pos.y = 0.;
+                            (SEEROSE, z.zwischen(0.35, 1.05))
+                        } else if y > -0.62 && rauschen(p[0] * 0.09, p[1] * 0.09, 418) > 0.55 && wurf < 0.6 && frei(p) {
+                            pos.y = sohle(p, y);
+                            (SCHILF, z.zwischen(0.85, 1.45))
+                        } else if y > -0.8 && wurf < 0.05 {
+                            pos.y = sohle(p, y);
+                            (STEIN, z.zwischen(0.15, 0.5))
+                        } else {
                             continue;
                         }
-                        pos.y = 0.;
-                        (SEEROSE, z.zwischen(0.45, 0.95))
                     } else if y < 0.30 {
+                        pos.y = sohle(p, y);
                         // Belts of reed with open shore between them.
                         let guertel = rauschen(p[0] * 0.09, p[1] * 0.09, 418);
-                        if guertel > 0.47 && wurf < 0.85 {
+                        if guertel > 0.47 && wurf < 0.85 && frei(p) {
                             (SCHILF, z.zwischen(0.70, 1.35))
                         } else if wurf < 0.10 {
                             (STEIN, z.zwischen(0.10, 0.42))
@@ -213,8 +243,8 @@ impl Kraut {
                     } else if land.ist_fels(p) {
                         if wurf < 0.022 {
                             (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(1.1, 2.5))
-                        } else if wurf < 0.075 {
-                            (STEIN, z.zwischen(0.14, 0.62))
+                        } else if wurf < if insel > 0.5 { 0.062 } else { 0.03 } {
+                            (STEIN, z.zwischen(0.3, 1.2))
                         } else if wurf < 0.12 {
                             (GRAS, z.zwischen(0.45, 0.85))
                         } else {
@@ -229,7 +259,7 @@ impl Kraut {
                             continue;
                         }
                     // What has leaves keeps its whole width out of the water.
-                    } else if land.tal == 2 && (boden.rinne(p) || land.am_bach(p, 0.6)) {
+                    } else if bach && (boden.rinne(p) || land.am_bach(p, 0.6)) {
                         if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
                     } else if wald > 0.45 {
                         if wurf < 0.003 && land.steil(p) < 0.19 {
@@ -249,11 +279,11 @@ impl Kraut {
                         (FARN, z.zwischen(0.6, 1.1))
                     } else if wurf < 0.0018 && insel > 0.55 {
                         (if insel > 0.68 { FELS } else { BLOCK }, z.zwischen(0.7, 1.7))
-                    } else if land.tal == 2 && y > 4. && wurf < 0.02 && insel > 0.37 {
+                    } else if geroell && y > 4. && wurf < 0.02 && insel > 0.37 {
                         (STEIN, z.zwischen(0.12, 0.72))
-                    } else if wurf < 0.46 * blume {
+                    } else if wurf < 0.62 * blume {
                         (sorte(p), z.zwischen(0.62, 1.12))
-                    } else if wurf < 0.46 * blume + 0.40 * hoch {
+                    } else if wurf < 0.62 * blume + 0.40 * hoch {
                         if insel > 0.78 { (RISPEN, z.zwischen(0.50, 0.85)) } else { (GRAS, z.zwischen(0.60, 1.15)) }
                     } else if wurf > 0.965 - 0.05 * insel {
                         // Daisies and tufts on the green, wherever nobody walks.
@@ -330,15 +360,20 @@ impl Kraut {
                     let bis = match a {
                         FELS | BLOCK => 260.,
                         BUSCH => 150.,
-                        SCHILF | SEEROSE => 120.,
+                        SCHILF | SEEROSE => 190.,
                         STEIN => 85.,
                         HALM => 62.,
                         GRAS | RISPEN => 90.,
                         _ => 78.,
                     };
                     let vorher = gruppen.len();
-                    pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
-                    gruppen[vorher..].iter_mut().for_each(|g| g.seerosen = a == SEEROSE);
+                    if a == HALM {
+                        pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., NAH);
+                        pflanze(&mut gruppen, eltern, &buendel[HALM_FERN], mitte, liste, NAH, bis);
+                    } else {
+                        pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
+                    }
+                    gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.halme) = (a == SEEROSE, a == HALM));
                 }
             }
         }
@@ -359,7 +394,7 @@ impl Kraut {
             pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 0., 105.);
         }
         boden.flaechen(&[], &[]);
-        Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false }
+        Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false, weiss: false }
     }
     /// Water lilies go down with the ice and come up again once it is gone.
     pub fn frost(&mut self, eis: f32) {
@@ -367,6 +402,16 @@ impl Kraut {
         if weg != self.frost {
             self.frost = weg;
             for g in self.gruppen.iter_mut().filter(|g| g.seerosen) {
+                g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+            }
+        }
+    }
+    /// Under deep snow no blade looks out, see halm.gdshader: then none is drawn.
+    pub fn verschneit(&mut self, schnee: f32) {
+        let weg = schnee >= 0.9;
+        if weg != self.weiss {
+            self.weiss = weg;
+            for g in self.gruppen.iter_mut().filter(|g| g.halme) {
                 g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
             }
         }
@@ -380,7 +425,7 @@ impl Kraut {
             for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
                 let p = [g.mitte.x + t[3], g.mitte.z + t[11]];
                 if a.hier(p) {
-                    let h = land.y(p);
+                    let h = sohle(p, land.y(p));
                     if h < 0. && (g.mitte.y + t[7]).abs() < 0.0001 {
                         continue;
                     }

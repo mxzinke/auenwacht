@@ -6,6 +6,7 @@ uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D borke : source_color,repeat_enable,filter_linear_mipmap;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -29,4 +30,5 @@ void fragment(){
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     ALBEDO=mond(mix(rinde,schneeton(),smoothstep(.31,.87,oben)*schnee));
     ROUGHNESS=1.;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

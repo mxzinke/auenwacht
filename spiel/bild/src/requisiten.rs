@@ -1,7 +1,7 @@
 //! The cast of the stories: small beasts and things in hands, on heads and on the ground, and the notes of whoever sings.
 //! Where everything is the rules know (regeln/src/requisit.rs). Here it only looks like it.
 use crate::blickfeld::Blickfeld;
-use crate::formen::sicht;
+use crate::formen::{drehung, sicht};
 use crate::haeuser::{Haeuser, geraet};
 use crate::leute::{Leute, Schlag};
 use crate::tiere::Tiere;
@@ -298,7 +298,7 @@ impl Requisiten {
             let q = l.misch * l.misch * (3. - 2. * l.misch);
             // A leap over half the village is none.
             if l.aus.origin.distance_to(ziel.origin) < 3. {
-                ziel = Transform3D::new(Basis::from_quaternion(l.aus.basis.orthonormalized().get_quaternion().slerp(ziel.basis.orthonormalized().get_quaternion(), q)), l.aus.origin.lerp(ziel.origin, q));
+                ziel = Transform3D::new(Basis::from_quaternion(drehung(&l.aus.basis).get_quaternion().slerp(drehung(&ziel.basis).get_quaternion(), q)), l.aus.origin.lerp(ziel.origin, q));
             }
         }
         let schritt = von.map_or(0., |v| Vector2::new(v.origin.x - ziel.origin.x, v.origin.z - ziel.origin.z).length());
@@ -306,7 +306,7 @@ impl Requisiten {
         l.steht = Some(ziel);
         if gross(r.was) {
             let clip = haltung(r);
-            tiere.gast(r.id, r.was, ziel, clip, if r.bei == Bei::Boden { schritt } else { 0. }, zeit, r.gross, feld);
+            tiere.gast(r.id, r.was, ziel, clip, if r.bei == Bei::Boden { schritt } else { 0. }, zeit, r.gross, welt, feld);
             return;
         }
         let gerollt = r.regung == Regung::Rollt && r.tempo <= 0.;
@@ -352,7 +352,7 @@ impl Requisiten {
         let auf = Basis::from_axis_angle(Vector3::UP, blick);
         if art != Trage::Hand {
             if ["_gehen_arme", "_halten", "_gehen_bretter", "_halten_bretter", "_heben", "_ablegen"].iter().any(|x| clip.ends_with(x)) {
-                return leute.knochen(id, "ladung").map(|k| Transform3D::new(k.basis.orthonormalized(), k.origin) * als_last(r.was));
+                return leute.knochen(id, "ladung").map(|k| Transform3D::new(drehung(&k.basis), k.origin) * als_last(r.was));
             }
             // Any other gesture: it goes along between the two hands.
             let [a, b] = ["hand_l", "hand_r"].map(|n| leute.knochen(id, n));
@@ -409,7 +409,7 @@ impl Requisiten {
             // It lies on the slope, not in the air.
             let q = 0.3;
             let y = |x: f32, z: f32| welt.land.y([o[0] + x, o[1] + z]);
-            let n = Vector3::new(y(-q, 0.) - y(q, 0.), 2. * q, y(0., -q) - y(0., q)).normalized();
+            let n = crate::formen::richtung(Vector3::new(y(-q, 0.) - y(q, 0.), 2. * q, y(0., -q) - y(0., q)), Vector3::UP);
             if let Some(achse) = Vector3::UP.cross(n).try_normalized() {
                 basis = Basis::from_axis_angle(achse, Vector3::UP.angle_to(n)) * basis;
             }
@@ -677,7 +677,7 @@ impl Ding {
                 let p = Vector3::new(ziel.origin.x, wasser, ziel.origin.z) + seite * (q - 0.5) * 1.2;
                 let steigt = 1. - 2. * q;
                 let mut b = Basis::IDENTITY;
-                b.set_col_a(Vector3::new(seite.x * 0.55, steigt * 0.95, seite.z * 0.55).normalized());
+                b.set_col_a(crate::formen::richtung(Vector3::new(seite.x * 0.55, steigt * 0.95, seite.z * 0.55), Vector3::UP));
                 b.set_col_c(seite.cross(Vector3::UP));
                 b.set_col_b(b.col_c().cross(b.col_a()));
                 self.knoten.set_visible(q < 1.);

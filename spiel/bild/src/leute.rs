@@ -6,7 +6,7 @@ mod blick;
 #[path = "duell.rs"]
 mod duell;
 use crate::standfuss::Standfuss;
-use crate::formen::{lade, sicht};
+use crate::formen::{dazwischen, lade, sicht};
 use crate::blickfeld::Blickfeld;
 use crate::tuer::Gang;
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -73,6 +73,8 @@ struct Ablegen {
     ding: Gd<MeshInstance3D>,
     start: Transform3D,
     guertel: bool,
+    /// Short enough to stay there until it is needed again.
+    bleibt: Option<String>,
     /// Back to its place, not to the belt.
     ruhe: Option<Ruhe>,
     zeit: f32,
@@ -81,6 +83,10 @@ struct Ablegen {
 /// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
+    /// The step nearer or back that a trunk of this thickness asks for.
+    zum_stamm: Vector3,
+    /// What it holds was not there before.
+    erscheint: bool,
     krempe: bool,
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
@@ -91,6 +97,8 @@ struct Figur {
     hand2: Gd<BoneAttachment3D>,
     ding2: Gd<MeshInstance3D>,
     ablegen: Vec<Ablegen>,
+    /// The axe or the hammer on the back, between one job and the next.
+    am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
     nebenzeit: f32,
     kerbe: Option<Gd<Decal>>,
     tanz: Vector3,
@@ -147,6 +155,12 @@ struct Figur {
     offen: f32,
     frisch: bool,
     fuesse: Gd<Standfuss>,
+    /// Drawn in this picture, and not one of those behind the eye that only follow now and then.
+    zeigt: bool,
+    /// A body has weight: it follows the rules, but sets out, stops and turns within a few tenths of a second.
+    nach: Option<(Vector3, f32)>,
+    /// How fast it is seen to move.
+    fahrt: f32,
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
@@ -373,6 +387,8 @@ pub struct Leute {
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
+    /// For whoever fells: the middle of the trunk where the axe goes in, and half its thickness.
+    pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
     pub rammtakt: f32,
     /// How far the horn has woken everybody, 0 to 1.
@@ -382,17 +398,54 @@ pub struct Leute {
     /// Those at the fire outside who are not in the rules yet.
     gestalten: Vec<Figur>,
 }
-/// To run with a weapon: the legs run, the arms hold what they hold in these clips. Name, where the grip is written, right arm, left arm.
-const LAEUFE: [(&str, &str, &str, &str); 2] = [("spiesslauf", "wachgang_tag", "wachgang_tag", "schlag"), ("bogenlauf", "bogen_stehen", "bogen_stehen", "bogen_stehen")];
-fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
+/// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
+/// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
+const MIT_WAFFE: [(&str, &str, &str, &str); 16] = [
+    ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
+    ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
+    ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
+    ("spiess_reden", "reden", "wache_stehen_tag", ""),
+    ("spiess_reden_2", "reden_2", "wache_stehen_tag", ""),
+    ("spiess_lachen", "lachen", "wache_stehen_tag", ""),
+    ("spiess_staunen", "staunen", "wache_stehen_tag", ""),
+    ("spiess_winken", "winken", "wache_stehen_tag", "~"),
+    ("spiess_zeigen", "zeigen", "wache_stehen_tag", "~"),
+    ("spiess_rufen", "rufen", "wache_stehen_tag", ""),
+    ("bogen_reden", "reden", "", "bogen_stehen"),
+    ("bogen_reden_2", "reden_2", "", "bogen_stehen"),
+    ("bogen_lachen", "lachen", "", "bogen_stehen"),
+    ("bogen_staunen", "staunen", "", "bogen_stehen"),
+    ("bogen_winken", "winken", "", "bogen_stehen"),
+    ("bogen_zeigen", "zeigen", "", "bogen_stehen"),
+];
+fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
     let hol = |n: &str| alle.get_animation(&StringName::from(&format!("{art}_{n}")));
-    let mut a = hol("rennen")?.duplicate_resource().try_cast::<Animation>().ok()?;
-    for (seite, von) in [("_r", hol(rechts)?), ("_l", hol(links)?)] {
+    let mut a = hol(leib)?.duplicate_resource().try_cast::<Animation>().ok()?;
+    let eigen = hol(leib)?;
+    for (seite, von) in [("_r", rechts), ("_l", links)] {
+        if von.is_empty() {
+            continue;
+        }
+        let spiegel = von == "~";
+        let von = if spiegel { eigen.clone() } else { hol(von)? };
         for t in (0..a.get_track_count()).rev() {
             let pfad = a.track_get_path(t);
             let knochen = pfad.to_string();
             let arm = ["clavicle", "upperarm", "forearm", "hand", "fingers", "tips", "thumb"].iter().any(|k| knochen.ends_with(&format!("{k}{seite}")));
             if !arm || a.track_get_type(t) != animation::TrackType::ROTATION_3D {
+                continue;
+            }
+            if spiegel {
+                // The rest of every bone is the world's: across the body only the signs change.
+                let q = von.find_track(&NodePath::from(&format!("{}_r", knochen.trim_end_matches("_l"))), animation::TrackType::ROTATION_3D);
+                if q >= 0 {
+                    (0..a.track_get_key_count(t)).rev().for_each(|k| a.track_remove_key(t, k));
+                    for k in 0..von.track_get_key_count(q) {
+                        let zeit = von.track_get_key_time(q, k);
+                        let r = von.rotation_track_interpolate(q, zeit);
+                        a.rotation_track_insert_key(t, zeit, Quaternion::new(r.x, -r.y, -r.z, r.w));
+                    }
+                }
                 continue;
             }
             let q = von.find_track(&pfad, animation::TrackType::ROTATION_3D);
@@ -445,8 +498,8 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
                 a.set_loop_mode(if kreis { LoopMode::LINEAR } else { LoopMode::NONE });
                 neu.add_animation(&n, &a);
             }
-            for (name, _, rechts, links) in LAEUFE.into_iter().filter(|_| art != "kind") {
-                if let Some(a) = mit_armen(&neu, art, rechts, links) {
+            for (name, leib, rechts, links) in MIT_WAFFE.into_iter().filter(|_| art != "kind") {
+                if let Some(a) = mit_armen(&neu, art, leib, rechts, links) {
                     neu.add_animation(&StringName::from(&format!("{art}_{name}")), &a);
                 }
             }
@@ -454,6 +507,8 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
             sp.add_animation_library("", &neu);
             sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
+        // The feet are in the hands of standfuss.rs.
+        k.find_children_ex("Standbein").owned(false).done().iter_shared().for_each(|x| x.free());
         crate::formen::gelenke_ruhen(&k);
         // The clothes hang in one wardrobe. A figure takes out only what it wears.
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
@@ -600,7 +655,30 @@ impl INode3D for Gesichter {
         }
     }
 }
+/// Where the edge of the axe is when it meets the trunk, seen from who fells it.
+pub const HIEBHOCH: f32 = 0.52;
+const SCHNEIDE: Vector3 = Vector3::new(-0.105, 0.5, 1.01);
+/// Seconds a body takes to follow, and to turn.
+const TRAEGE: f32 = 0.11;
+const WENDIG: f32 = 0.085;
 impl Figur {
+    /// From where the rules have somebody to where they are seen.
+    fn folge_nach(&mut self, p: &mut Vector3, blick: &mut f32, traege: f32, sofort: bool, dt: f32) {
+        let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        match &mut self.nach {
+            Some((o, b)) if !sofort && !self.frisch && o.distance_squared_to(*p) < 1.4 => {
+                let alt = *o;
+                *o += (*p - *o) * (1. - (-dt / traege).exp());
+                let wende = if traege < TRAEGE { traege } else { WENDIG };
+                *b = bogen(*b + (bogen(*blick - *b) * (1. - (-dt / wende).exp())).clamp(-9. * dt, 9. * dt));
+                if dt > 0. {
+                    self.fahrt = Vector2::new(o.x - alt.x, o.z - alt.z).length() / dt;
+                }
+                (*p, *blick) = (*o, *b);
+            }
+            n => *n = Some((*p, *blick)),
+        }
+    }
     /// Between street and hall somebody only walks, whatever the rules already have them do.
     fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld) -> Option<Mensch> {
         let jetzt = self.vorher.lerp(self.jetzt, anteil);
@@ -620,7 +698,8 @@ impl Figur {
             return None;
         }
         let (tempo, buendel) = (g.tempo, self.tracht.buendel > 0);
-        Some(Mensch { drin: None, haltung: Haltung::Gehen, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
+        let haltung = if tempo > 1.9 && m.haltung == Haltung::Rennen { Haltung::Rennen } else { Haltung::Gehen };
+        Some(Mensch { drin: None, haltung, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
     }
 }
 impl Leute {
@@ -637,15 +716,16 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let mut buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         for art in ["mann", "frau"] {
-            for (name, griff, _, links) in LAEUFE {
+            for (name, leib, rechts, links) in MIT_WAFFE {
                 let hol = |n: &str| buch.clips.get(&format!("{art}_{n}")).cloned();
-                let (Some(lauf), Some(g), Some(l)) = (hol("rennen"), hol(griff), hol(links)) else { continue };
-                let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.zusatz, ..lauf };
+                let Some(lauf) = hol(leib) else { continue };
+                let (g, l) = (hol(rechts).unwrap_or(lauf.clone()), hol(links));
+                let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.and_then(|l| l.zusatz), ..lauf };
                 buch.clips.insert(format!("{art}_{name}"), c);
             }
         }
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -795,7 +875,7 @@ impl Leute {
         ding2.set_visible(false);
         hand2.add_child(&ding2);
         let mut fuesse = Standfuss::new_alloc();
-        fuesse.bind_mut().knochen = ["l", "r"].map(|s| ["thigh", "calf", "foot", "toes"].map(|n| gestell.find_bone(&format!("{art}_{n}_{s}"))));
+        fuesse.bind_mut().beine(&gestell);
         gestell.add_child(&fuesse);
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
@@ -810,6 +890,7 @@ impl Leute {
             hand2,
             ding2,
             ablegen: vec![],
+            am_guertel: None,
             nebenzeit: 1.,
             kerbe: None,
             tanz: Vector3::ZERO,
@@ -850,6 +931,11 @@ impl Leute {
             offen: 0.,
             frisch: true,
             fuesse,
+            zeigt: false,
+            nach: None,
+            fahrt: 0.,
+            erscheint: false,
+            zum_stamm: Vector3::ZERO,
             drin: m.drin,
             gang: None,
         })
@@ -1130,6 +1216,9 @@ impl Leute {
             let sichtbar = m.drin.is_none() && blende < 1. && !welt.verborgen(m);
             if sichtbar != f.sichtbar {
                 f.sichtbar = sichtbar;
+                if !sichtbar && let Some((_, mut a)) = f.am_guertel.take() {
+                    a.queue_free();
+                }
                 f.knoten.set_visible(sichtbar);
                 f.frisch = true;
                 if sichtbar && !f.clip.is_empty() {
@@ -1200,6 +1289,15 @@ impl Leute {
             } else {
                 f.karrenblick = f32::NAN;
             }
+            if let Some(&(mitte, dick)) = self.staemme.get(&m.id) {
+                let soll = Vector3::new(mitte.x, p.y, mitte.z) - Vector3::new(blick.sin(), 0., blick.cos()) * regeln::Baum::hiebweite(dick) - p;
+                f.zum_stamm = f.zum_stamm.move_toward(soll.limit_length(Some(0.6)), dt * tempo * 0.55);
+            } else if f.zum_stamm != Vector3::ZERO {
+                f.zum_stamm = f.zum_stamm.move_toward(Vector3::ZERO, dt * tempo * 0.55);
+            }
+            p += f.zum_stamm;
+            let eigen = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.tot.is_none() && m.bahre.is_none() && m.hoch <= 0. && paarplatz.is_none() && f.versatz.ort == Vector3::ZERO && !Welt::oben(m) && !matches!(m.plan.front(), Some(Tun::Steig(..)));
+            f.folge_nach(&mut p, &mut blick, if !eigen { 0.025 } else if f.gang.is_some() { 0.06 } else { TRAEGE }, m.tot.is_some(), dt * tempo);
             let mut liegt = 0.;
             if m.tot.is_some() {
                 liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
@@ -1225,6 +1323,7 @@ impl Leute {
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
+            f.zeigt = zeigt;
             let regt = zeigt && (f.frisch || laedt.is_some() || feld.regt(m.id, p, 1.7));
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
@@ -1232,7 +1331,7 @@ impl Leute {
             // Over the bandaged leg the body sinks to that side, and the step is over quickly.
             let lahm = m.wund > 0 && m.haltung == Haltung::Gehen && m.fuhre == Fuhre::Hand;
             if lahm || f.hinkt != 0. {
-                let [links, rechts] = f.fuesse.bind().zehen;
+                let (links, rechts) = { let b = f.fuesse.bind(); (b.zehen[0], b.zehen[1]) };
                 let soll = if lahm { ((rechts.y - links.y) / 0.07).clamp(-1., 1.) } else { 0. };
                 f.hinkt += (soll - f.hinkt) * (1. - (-11. * dt * tempo).exp());
                 if !lahm && f.hinkt.abs() < 0.01 {
@@ -1292,6 +1391,14 @@ impl Leute {
             let bauernwehr = wacht == Wacht::Spiess && !welt.bewaffnet(m);
             if bauernwehr && haelt == "spiess" {
                 haelt = "mistgabel";
+            }
+            // What a guard has in hand stays there while he talks, waves and points.
+            if wacht != Wacht::Keine && m.gegner.is_none() && clip.starts_with(art) {
+                let mit = format!("{art}_{}{}", if wacht == Wacht::Spiess { "spiess" } else { "bogen" }, &clip[art.len()..]);
+                if let Some(c) = self.buch.clips.get(&mit) {
+                    haelt = if c.geraet != "spiess" { "" } else if bauernwehr { "mistgabel" } else { "spiess" };
+                    clip = mit;
+                }
             }
             if let Some((was, art_)) = lasten.get(&m.id) {
                 let stamm = match (art_, m.haltung) {
@@ -1485,13 +1592,17 @@ impl Leute {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
-                    Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => (c.dauer - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer,
+                    Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => {
+                        // From the shoulder it only goes down as far as the trestle.
+                        let ganz = if m.haltung == Haltung::Ablegen && noch(m, Haltung::Saegen) > 0 { BOCKTIEF } else { c.dauer };
+                        (ganz - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer
+                    }
                     _ => 1.,
                 }
             } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
                 t / c.tempo
             } else if c.tempo > 0. && m.tempo > 0. {
-                m.tempo / c.tempo
+                if eigen { f.fahrt / c.tempo } else { m.tempo / c.tempo }
             } else if m.gegner.is_some()
                 || f.clip.ends_with("_entasten")
                 || f.clip.ends_with("_formen")
@@ -1541,12 +1652,19 @@ impl Leute {
                     let mut ort = p;
                     let vor = Vector3::new(blick.sin(), 0., blick.cos());
                     match m.haltung {
-                        Haltung::Faellen if matches!(m.rolle, Rolle::Raeuber(_)) => ort += Vector3::UP * 0.9 + vor * 0.8,
+                        Haltung::Faellen if matches!(m.rolle, Rolle::Raeuber(_)) => ort += Vector3::UP * 0.6 + vor * 0.8,
                         Haltung::Faellen => {
                             let k = f.kerbe.get_or_insert_with(|| kerbe(&mut f.knoten));
                             let tiefe = (m.seit / 24.).clamp(0., 1.);
-                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.64, 0.076 + 0.172 * tiefe));
-                            ort += Vector3::UP * 0.154 - vor * 0.31;
+                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.3, 0.076 + 0.172 * tiefe));
+                            let dick = self.staemme.get(&m.id).map_or(0.3, |s| s.1);
+                            // Where the edge goes in, square to the bark.
+                            let mitte = Vector3::new(0., SCHNEIDE.y, regeln::Baum::hiebweite(dick));
+                            let hin = flach_ein(SCHNEIDE - mitte);
+                            let quer = Vector3::UP.cross(hin);
+                            k.set_transform(Transform3D::new(Basis::from_cols(quer, hin, quer.cross(hin)), mitte + hin * dick));
+                            let seite = Vector3::new(blick.cos(), 0., -blick.sin());
+                            ort += Vector3::UP * (SCHNEIDE.y - 0.75) + vor * (SCHNEIDE.z - 0.95) + seite * SCHNEIDE.x;
                         }
                         Haltung::Hacken if f.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                         Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
@@ -1559,7 +1677,7 @@ impl Leute {
             }
             if clip_neu {
                 // No clod of earth on the lake.
-                f.ding2.set_visible(c.zusatz.is_some() && m.haltung != Haltung::Eishacken);
+                f.ding2.set_visible(c.zusatz.is_some() && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen));
                 if let Some((h, d)) = &mut f.dritte {
                     d.set_visible(c.dritter.is_some());
                     if let Some(z) = &c.dritter {
@@ -1684,11 +1802,42 @@ impl Leute {
                 let b = Basis::from_axis_angle(Vector3::UP, blick);
                 Transform3D::new(b, ort + b * Vector3::new(0., 0., 0.22))
             });
-            geraetewechsel(f, haelt, holz, c, clip_neu, dt * tempo, &self.ruhe, bock);
+            let gestell = am_gestell(m, welt, haeuser);
+            let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
+            let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
+            let uebernommen = lasten.contains_key(&m.id) || laedt.is_some() || handel.contains_key(&m.id);
+            geraetewechsel(f, haelt, holz, c, clip_neu, uebernommen, dt * tempo, &self.ruhe, bock, hin);
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
-            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch) {
+            // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
+            let nah = zeigt && (feld.alle || p.distance_squared_to(auge) < 26. * 26.) && f.fuesse.bind().da();
+            if f.fuesse.is_active() != nah {
+                f.fuesse.set_active(nah);
+                f.fuesse.bind_mut().vergiss();
+            }
+            if nah {
+                let geht = laeuft && !halt && m.tempo > 0.;
+                // Lying, sitting high, climbing and dancing in pairs the feet do as the clip has them.
+                let steht = !matches!(
+                    m.haltung,
+                    Haltung::Liegen | Haltung::Nickerchen | Haltung::Tot | Haltung::Hinfallen | Haltung::Aufrappeln | Haltung::Weinen | Haltung::Steigen | Haltung::Absteigen | Haltung::Decken | Haltung::Schlittern | Haltung::Aufschrecken
+                ) && f.hub <= 0.01
+                    && !f.clip.ends_with("_essen_boden");
+                // In a fight the body moves freely and the feet follow, with long quick steps.
+                let ficht = m.hoch <= 0. && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) && (m.gegner.is_some() || f.versatz.ort != Vector3::ZERO);
+                let mut b = f.fuesse.bind_mut();
+                b.an = (steht && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
+                b.geht = geht;
+                b.ficht = ficht;
+                b.dt += dt * tempo;
+                if f.gang.is_some() {
+                    b.auf(|o| crate::tuer::stufe(welt, haeuser, o).unwrap_or_else(|| welt.boden_hoehe(o)), p);
+                } else {
+                    b.auf(|o| welt.boden_hoehe(o), p);
+                }
+            }
+            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }
@@ -1714,25 +1863,6 @@ impl Leute {
                 if i >= 0 {
                     r.stelle(f.gestell.get_bone_global_pose(i).origin, m, dt * tempo);
                 }
-            }
-            // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
-            let nah = zeigt && p.distance_squared_to(auge) < 26. * 26. && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
-            if f.fuesse.is_active() != nah {
-                f.fuesse.set_active(nah);
-            }
-            if nah {
-                let geht = laeuft && !halt && m.tempo > 0.;
-                let steht = matches!(
-                    m.haltung,
-                    Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Reden | Haltung::Zeigen | Haltung::Lachen | Haltung::Winken | Haltung::Rufen | Haltung::Staunen | Haltung::Strecken | Haltung::Verkaufen | Haltung::Kaufen
-                );
-                // In a fight the body moves freely and the feet follow, with long quick steps.
-                let ficht = m.hoch <= 0. && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) && (m.gegner.is_some() || f.versatz.ort != Vector3::ZERO);
-                let mut b = f.fuesse.bind_mut();
-                b.an = (steht && f.seit > 0.1 && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
-                b.geht = geht;
-                b.ficht = ficht;
-                b.dt = dt * tempo;
             }
             if let Some(k) = laedt {
                 f.ding.hide();
@@ -1795,12 +1925,31 @@ impl Leute {
         };
         let welt = f.gestell.get_global_transform();
         Some(crate::beobachten::Glieder {
-            zehen: if f.fuesse.is_active() { f.fuesse.bind().zehen } else { ["toes_l", "toes_r"].map(|n| welt * ort(n)) },
+            zehen: if f.fuesse.is_active() { let b = f.fuesse.bind(); [b.zehen[0], b.zehen[1]] } else { ["toes_l", "toes_r"].map(|n| welt * ort(n)) },
             haende: ["hand_l", "hand_r"].map(ort),
             ort: f.knoten.get_position(),
             clip: f.clip.clone(),
             nah: f.fuesse.is_active(),
         })
+    }
+    /// Everybody close enough to be measured, for gliedmass.rs.
+    #[cfg(werkzeug)]
+    pub fn leiber(&self, welt: &Welt) -> Vec<crate::gliedmass::Leib> {
+        let nah = |m: &&Mensch| m.tot.is_none();
+        welt.leute
+            .iter()
+            .filter(nah)
+            .filter_map(|m| self.figuren.get(&m.id).filter(|f| f.sichtbar && f.zeigt && !f.clip.is_empty() && f.fuesse.is_active()).map(|f| (m, f)))
+            .map(|(m, f)| crate::gliedmass::Leib {
+                id: m.id as u64,
+                name: format!("{} {}", m.id, m.name),
+                clip: f.clip.clone(),
+                tut: format!("{:?} {:.2} m/s {:?} dann {:?}{}", m.haltung, m.tempo, m.traegt, m.plan.front(), if f.gang.is_some() { " in der Tür" } else { "" }),
+                gestell: f.gestell.clone(),
+                dinge: [&f.ding, &f.ding2].into_iter().chain(f.dritte.as_ref().map(|d| &d.1)).cloned().collect(),
+                wurzel: f.knoten.get_global_transform(),
+            })
+            .collect()
     }
     /// The sixteen nearest to the eye, for the bushes they push through.
     pub fn gaenger(&self, auge: Vector3) {
@@ -1840,6 +1989,16 @@ impl Leute {
         let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
         let i = f.gestell.find_bone(&format!("{}_head", f.clip.split('_').next()?));
         (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
+    /// Where the two fists are that hold a cart: how high and how far ahead of the body.
+    pub fn faeuste(&self, id: u32) -> Option<Vector2> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && (f.clip.ends_with("_schieben") || f.clip.ends_with("_kippen")))?;
+        let art = f.clip.split('_').next()?;
+        let [l, r] = ["l", "r"].map(|s| f.gestell.find_bone(&format!("{art}_fingers_{s}")));
+        (l >= 0 && r >= 0).then(|| {
+            let o = (f.gestell.get_bone_global_pose(l).origin + f.gestell.get_bone_global_pose(r).origin) * 0.5;
+            Vector2::new(o.y + 0.012, o.z - 0.022)
+        })
     }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
@@ -1978,6 +2137,8 @@ fn am_gurt(name: &str) -> bool {
     )
 }
 
+/// These stay on the back. The rest is too long for it, or belongs to a place.
+const BLEIBT: [&str; 7] = ["axt", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
 fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
     if !ding.is_visible() {
         return;
@@ -1995,9 +2156,15 @@ fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3
     } else {
         alt.set_global_transform(ding.get_global_transform());
     }
-    aus.push(Ablegen { ding: alt, start, guertel, ruhe: None, zeit: 0. });
+    aus.push(Ablegen { ding: alt, start, guertel, bleibt: None, ruhe: None, zeit: 0. });
 }
 
+/// Between the palms of two arms full.
+const ARMWEIT: f32 = 0.36;
+const IM_ARM: [&str; 17] = ["stein", "korn", "mehl", "korb_brot", "kohl", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
+fn flach_ein(v: Vector3) -> Vector3 {
+    crate::formen::richtung(Vector3::new(v.x, 0., v.z), Vector3::BACK)
+}
 // Project the split grain onto the bark, whatever the trunk radius.
 fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
     let mut d = PackedByteArray::new();
@@ -2022,8 +2189,6 @@ fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
     bild.generate_mipmaps();
     let mut k = Decal::new_alloc();
     k.set_texture(decal::DecalTexture::ALBEDO, &ImageTexture::create_from_image(&bild).unwrap());
-    k.set_position(Vector3::new(-0.109, 0.91, 0.683));
-    k.set_rotation(Vector3::new(-std::f32::consts::FRAC_PI_2, 0., 0.086));
     k.set_normal_fade(0.61);
     knoten.add_child(&k);
     k
@@ -2038,9 +2203,23 @@ fn vom_bock<'a>(m: &Mensch, welt: &'a Welt) -> Option<&'a regeln::welt::Ding> {
 }
 /// Here `heben_bretter` has come up to the top of the trestle.
 const BOCKZEIT: f32 = 0.78;
+/// And here `ablegen_schulter` has come down to it.
+const BOCKTIEF: f32 = 0.52;
+/// Where the trunk lies that is sawn next: on the heap, and on the trestle.
+fn am_gestell(m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, Transform3D)> {
+    if noch(m, Haltung::Saegen) == 0 {
+        return None;
+    }
+    let b = welt.bau(m.arbeit?).filter(|b| b.art == Art::Saege)?;
+    let h = haeuser.alle.get(&b.id)?;
+    let platz = |name: &str| h.plan.bau.plaetze.iter().find(|p| p.name == name).map_or(Vector3::ZERO, |p| Vector3::from_array(p.ort));
+    let oben = crate::haeuser::in_reihe(Ware::Stamm, (b.lager[Ware::Stamm] as usize).saturating_sub(1).min(5));
+    let quer = Transform3D::new(Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2), platz("bock"));
+    Some((h.lage * Transform3D::new(Basis::IDENTITY, platz("stamm")) * oben, h.lage * quer * Transform3D::new(Basis::IDENTITY, -crate::haeuser::STAMMITTE)))
+}
 
 #[allow(clippy::too_many_arguments)]
-fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, dt: f32, ruhe: &[Ruhe], bock: Option<Transform3D>) {
+fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, uebernommen: bool, dt: f32, ruhe: &[Ruhe], bock: Option<Transform3D>, hin: Option<Transform3D>) {
     let wechsel = haelt != f.haelt;
     if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
         return;
@@ -2050,12 +2229,28 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
     if wechsel {
         if am_gurt(&f.haelt) {
             verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
+            if let Some(a) = f.ablegen.last_mut().filter(|_| BLEIBT.contains(&f.haelt.as_str())) {
+                a.bleibt = Some(f.haelt.clone());
+            }
             if let (Some(r), Some(a)) = (f.ruhe.take(), f.ablegen.last_mut())
                 && r.lage.origin.distance_squared_to(geruest.origin) < 6.
             {
-                (a.guertel, a.ruhe) = (false, Some(r));
+                (a.guertel, a.bleibt, a.ruhe) = (false, None, Some(r));
             }
+        } else if let Some(lage) = hin.filter(|_| f.haelt == "stamm") {
+            // From the shoulder down onto the trestle, where it stays.
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
+            if let Some(a) = f.ablegen.last_mut() {
+                (a.guertel, a.ruhe) = (false, Some(Ruhe { bau: 0, geraet: "", lage }));
+            }
+        } else if haelt.is_empty() && !uebernommen && f.hand.get_bone_name().to_string().ends_with("_ladung") {
+            // Set down it goes over into the store, it does not blink out.
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, false);
         }
+        if am_gurt(haelt) && let Some((_, mut a)) = f.am_guertel.take() {
+            a.queue_free();
+        }
+        f.erscheint = !haelt.is_empty() && !uebernommen;
         let nah = |r: &&Ruhe| r.lage.origin.distance_squared_to(geruest.origin);
         f.ruhe = ruhe.iter().filter(|r| r.geraet == haelt && nah(r) < 2.6).min_by(|a, b| nah(a).total_cmp(&nah(b))).cloned();
         f.wechselzeit = 0.;
@@ -2094,15 +2289,32 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
         a.zeit += dt;
         let v = (a.zeit / 0.28).min(1.);
         if a.guertel {
-            a.ding.set_transform(a.start.interpolate_with(&gurt, v * v * (3. - 2. * v)));
+            a.ding.set_transform(dazwischen(&a.start, &gurt, v * v * (3. - 2. * v)));
         } else if let Some(r) = &a.ruhe {
-            a.ding.set_transform(a.start.interpolate_with(&(geruest.affine_inverse() * r.lage), v * v * (3. - 2. * v)));
+            a.ding.set_transform(dazwischen(&a.start, &(geruest.affine_inverse() * r.lage), v * v * (3. - 2. * v)));
         }
         let blende = if a.ruhe.is_some() {
+            0.
+        } else if a.bleibt.is_some() {
             0.
         } else if a.guertel { ((v - 0.64) / 0.36).clamp(0., 1.) } else { v };
         a.ding.set_transparency(blende.max(f.blende));
         if v >= 1. {
+            if let Some(was) = a.bleibt.take().filter(|w| *w != f.haelt) {
+                let mut an = BoneAttachment3D::new_alloc();
+                f.gestell.add_child(&an);
+                an.set_bone_idx(1);
+                let mut ding = MeshInstance3D::new_alloc();
+                if let Some(mesh) = a.ding.get_mesh() {
+                    ding.set_mesh(&mesh);
+                }
+                sicht(&ding, 0., 45.);
+                an.add_child(&ding);
+                ding.set_transform(f.gestell.get_bone_global_pose(1).affine_inverse() * gurt);
+                if let Some((_, mut alt)) = f.am_guertel.replace((was, an)) {
+                    alt.queue_free();
+                }
+            }
             a.ding.queue_free();
         }
         v < 1.
@@ -2115,7 +2327,7 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
             if am_gurt(&z.geraet) {
                 let ziel = griff(z.ort, z.drehung);
                 let start = f.hand2.get_global_transform().affine_inverse() * geruest * gurt;
-                f.ding2.set_transform(start.interpolate_with(&ziel, v * v * (3. - 2. * v)));
+                f.ding2.set_transform(dazwischen(&start, &ziel, v * v * (3. - 2. * v)));
             }
         }
         if let Some((_, d)) = &mut f.dritte {
@@ -2126,8 +2338,11 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
         return;
     }
     let mut ziel = griff(c.ort, c.drehung);
-    if haelt == "wolle" && c.knochen.ends_with("_ladung") {
-        ziel.origin += Vector3::new(0.18, -0.103, 0.);
+    // The goods of the store have their middle at their foot, the arms take hold at both sides: the bone is at the right hand.
+    if c.knochen.ends_with("_ladung") && c.geraet != "stamm" && IM_ARM.contains(&haelt) && let Some(m) = f.ding.get_mesh() {
+        let a = m.get_aabb();
+        let mass = ((ARMWEIT + 0.006) / a.size.x).clamp(0.72, 1.12);
+        ziel = ziel * Transform3D::new(Basis::from_scale(Vector3::splat(mass)), Vector3::new(ARMWEIT * 0.5, -(a.position.y + a.size.y * 0.36) * mass, 0.));
     }
     if matches!(c.geraet.as_str(), "apfel" | "muenze") {
         let mass = match haelt {
@@ -2153,11 +2368,11 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
     }
     if let Some(ab) = f.ruhe.as_ref().map(|r| r.lage).or(bock).filter(|_| u < 1.) {
         let start = f.hand.get_global_transform().affine_inverse() * ab;
-        f.ding.set_transform(start.interpolate_with(&ziel, q));
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency(f.blende);
     } else if am_gurt(haelt) && u < 1. {
         let start = f.hand.get_global_transform().affine_inverse() * geruest * gurt;
-        f.ding.set_transform(start.interpolate_with(&ziel, q));
+        f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency((1. - u * 3.).max(0.));
     } else {
         if haelt == "stamm" {
@@ -2171,7 +2386,8 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
             }
         }
         f.ding.set_transform(ziel);
-        f.ding.set_transparency(f.blende);
+        // It comes out of the store or the bag while the hands close on it.
+        f.ding.set_transparency(if f.erscheint { 1. - ((u - 0.15) / 0.7).clamp(0., 1.) } else { 0. }.max(f.blende));
     }
 }
 pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
@@ -2326,6 +2542,7 @@ fn handlast(m: &Mensch) -> Option<Ware> {
         return geht.then_some(Ware::Kohle);
     }
     match griff_als_naechstes(m)? {
+        Haltung::Heben | Haltung::Ablegen if noch(m, Haltung::Saegen) > 0 => (m.haltung == Haltung::Ablegen || m.haltung == Haltung::Heben || geht && noch(m, Haltung::Heben) == 0).then_some(Ware::Stamm),
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
         Haltung::Einmaischen if geht => Some(Ware::Korn),
@@ -2421,7 +2638,7 @@ fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schri
     if da {
         (g.ort, g.platz) = (ziel, naechster);
     } else {
-        g.ort += weg.normalized() * schritt;
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
     }
     let leiter = g.platz.min(naechster) == -2;
     g.blick = if leiter { hin } else { zur };
@@ -2471,7 +2688,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if da {
         (g.ort, g.platz) = (ziel, naechster);
     } else {
-        g.ort += weg.normalized() * schritt;
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
     }
     let steht = da && naechster == soll;
     let leiter = g.platz.min(naechster) == -2;
@@ -2528,6 +2745,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",
+        Gehen if wacht == Wacht::Bogen && !licht => "bogengang",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         // Between two thrusts the spear stays levelled.
@@ -2706,7 +2924,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         "fangen" => "rennen",
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
         "spiesslauf" | "bogenlauf" => "rennen",
-        "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
+        "bogengang" | "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
         "kippen" => "heben",
         "rammen" => "halten",

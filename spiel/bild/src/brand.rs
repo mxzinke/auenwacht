@@ -83,7 +83,7 @@ impl Braende {
         // Down from above: where the roof is under these spots.
         let dach = |x: f32, z: f32| {
             let von = h.lage * Vector3::new(x, 30., z);
-            let runter = (h.lage.basis * Vector3::DOWN).normalized();
+            let runter = crate::formen::richtung(h.lage.basis * Vector3::DOWN, Vector3::DOWN);
             h.trifft(von, runter, 1.).map(|t| Vector3::new(x, 30. - t, z))
         };
         let seite = if b.saat % 2 == 0 { 1. } else { -1. };

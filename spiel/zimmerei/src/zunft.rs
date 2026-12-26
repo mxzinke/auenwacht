@@ -8,7 +8,8 @@ const BLAU: V = V(0.029, 0.175, 0.359);
 const ROT: V = V(0.82, 0.043, 0.025);
 const GRUEN: V = V(0.026, 0.257, 0.158);
 
-pub fn anbringen(w: &mut Werk, art: Art) {
+/// Gives the corners of the board and of the rod it hangs from, mesh by mesh.
+pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)> {
     // Bolt to the street post, clear of the door, loading area and mill sails.
     let (anker, farbe, breit, hoch) = match art {
         Backstube => (V(-2.12,2.5,2.76),ROT,0.82,0.586),
@@ -28,7 +29,7 @@ pub fn anbringen(w: &mut Werk, art: Art) {
         }
         Salzerei => (V(-1.791,2.478,2.071),BLAU,0.62,0.694),
         Tor => (V(1.941,3.585,1.173),ROT,0.575,0.726),
-        _=>return,
+        _=>return vec![],
     };
     let richtung=if anker.0<0. {1.} else {-1.};
     let ende=anker+V(0.217*richtung,0.,1.24);
@@ -47,6 +48,7 @@ pub fn anbringen(w: &mut Werk, art: Art) {
         }
         w.rund(0.954,Eisen,GOLD,ende+Z*0.123-Y*0.076,ende+Z*0.123+Y*0.091,0.068);
     }
+    let ab:Vec<_>=w.netze.iter().map(|n|n.ort.len()).collect();
     w.brett(0.962,METALL,ende,ort+Y*(hoch-0.09),0.061);
     let achse=V(0.9563,0.,-0.2924*richtung);
     w.lokal(ort,achse,|w|{
@@ -82,6 +84,7 @@ pub fn anbringen(w: &mut Werk, art: Art) {
             });
         }
     });
+    w.netze.iter().enumerate().map(|(i,n)|(i,ab.get(i).copied().unwrap_or(0)..n.ort.len())).filter(|(_,r)|!r.is_empty()).collect()
 }
 
 // One brush stroke per raised layer. Overlaps stay distinct at grazing angles.

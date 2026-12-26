@@ -20,6 +20,8 @@ pub mod schritte;
 pub mod szene;
 pub mod gespann;
 pub mod stube;
+pub mod tal;
+pub mod tauglich;
 pub mod tenne;
 mod fuhre;
 pub mod gasthaus;
@@ -56,6 +58,7 @@ pub mod wetter;
 pub mod winter;
 pub mod fehde;
 mod zierde;
+pub mod zuzug;
 pub mod werk;
 pub mod wunsch;
 

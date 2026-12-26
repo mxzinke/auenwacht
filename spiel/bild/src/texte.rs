@@ -238,8 +238,8 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
 fn geschlecht(a: Art) -> char {
     use Art::*;
     match a {
-        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten | Eckturm | Weg | Bergfried | Palas => 'm',
-        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor => 'n',
+        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten | Eckturm | Weg | Bergfried | Palas | Glockenturm => 'm',
+        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
         Rundtuerme => 'p',
         _ => 'f',
     }
@@ -954,7 +954,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             }
         }
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} hat gut geschlafen. +{t} Taler")),
-        Was::Vorhaben(a) => gut("bau", &s(a.name()), vogt(*a).into()),
+        Was::Vorhaben(a) => gut("bau", &s(a.name()), haus(&format!("{{Der}} kostet {} Taler. Die Hälfte wäre da", a.taler()), *a)),
+        Was::Bezahlbar(a) => gut("bau", &s(a.name()), haus("Für {den} reichen die Taler", *a)),
         Was::Soldbeginn(n) => gut("ware", "taler", if *n < regeln::kasse::SOLD { format!("Die Wache will Sold: {n} je Kopf, alle vier Tage") } else { format!("Das erste Jahr war Freundschaftspreis. Bald will die Wache {n} je Kopf") }),
         Was::Soldlos(n, 0..2) => schlecht("grund", "keinsold", format!("Der Beutel ist leer. {n} hat dreimal nachgesehen")),
         Was::Soldlos(n, _) => schlecht("grund", "keinsold", format!("{n} geht morgen, wenn kein Sold kommt")),
@@ -1462,17 +1463,15 @@ const TICKS: [[&str; 3]; 20] = [
     ["Ich hab vor nichts Angst. Außer vor Gänsen.", "Eine Gans hat mich angesehen. Ich geh heute außen herum.", "Da war sie wieder. Sie hat Freunde mitgebracht."],
 ];
 
-/// How plenty bread, wood, ore and fish are in a valley, 0..1.
-pub fn talgaben(tal: usize) -> [(Ware, f32); 4] {
-    let [korn, holz, erz, fisch] = [[0.6, 0.65, 0.45, 0.9], [1., 0.35, 0.3, 0.6], [0.25, 0.95, 1., 0.35]][tal];
-    [(Ware::Korn, korn), (Ware::Stamm, holz), (Ware::Eisen, erz), (Ware::Fisch, fisch)]
-}
-pub fn talspruch(tal: usize) -> &'static str {
-    [
-        "Von allem etwas. Wer noch nie ein Dorf hatte, fängt hier an.",
-        "Brot, so weit man schaut. Nur woraus baut man die Scheune?",
-        "Erz vor der Haustür. Satt wird davon allerdings keiner.",
-    ][tal]
+pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
+    use regeln::tal::Talart::*;
+    match tal {
+        Auental => "Von allem etwas. Wer noch nie ein Dorf hatte, fängt hier an.",
+        Weiherfeld => "Brot, so weit man schaut. Nur woraus baut man die Scheune?",
+        Steingrund => "Erz vor der Haustür. Satt wird davon allerdings keiner.",
+        Flusstal => "Fette Ufer, ein Fluss mittendurch. Das Beste liegt immer drüben.",
+        Moor => "Torf und Fisch genug. Festen Boden muss man suchen, die Stiefel auch.",
+    }
 }
 
 /// What somebody with a spear says while it is loud.

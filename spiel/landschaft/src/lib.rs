@@ -15,6 +15,7 @@ mod obst;
 mod pfade;
 pub mod profil;
 mod strasse;
+pub mod vorab;
 mod wald;
 pub use boden::draussen;
 pub use licht::Wetter;
@@ -23,6 +24,8 @@ pub use wald::holzdicke;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {
     Hof,
+    /// Around a house, where feet and drops from the eaves leave little of the turf.
+    Saum,
     Acker,
     Beet,
     Weide,
@@ -109,6 +112,7 @@ impl Landschaft {
         let p = profil::teil("Land Felder");
         self.kraut.weiter(&welt.land);
         self.kraut.frost(welt.eis.dick);
+        self.kraut.verschneit(self.licht.wetter.schnee);
         self.korn.zeige(welt, ebnen.as_ref(), dt);
         self.beete.zeige(welt, ebnen.as_ref(), dt);
         drop(p);
@@ -129,6 +133,10 @@ impl Landschaft {
         }
     }
     /// Nothing is being drawn beside the game any more.
+    /// The trunk at this height over the ground: its middle and half its thickness.
+    pub fn stamm(&self, land: &regeln::Land, b: &regeln::Baum, hoch: f32) -> (Vector3, f32) {
+        self.wald.stamm(land, b, hoch)
+    }
     pub fn ruht(&self) -> bool {
         !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
     }

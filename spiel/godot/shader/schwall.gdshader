@@ -33,6 +33,7 @@ vec3 bahn(vec2 u, vec4 z, float streu, float t) {
 	vec3 p = RAND + vec3((u.x - 0.5) * 0.26, -0.07 * (1.0 - 4.0 * (u.x - 0.5) * (u.x - 0.5)), 0.0);
 	return p + wurf(u, z, streu) * t - vec3(0, 4.9 * t * t, 0);
 }
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
 	art = CUSTOM0.x;
 	ecke = UV2;
@@ -116,4 +117,6 @@ void fragment() {
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.6;
 	ALPHA = a;
+	IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+	RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 }

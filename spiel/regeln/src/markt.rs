@@ -136,16 +136,16 @@ pub const GELAEUT: f32 = 16.;
 pub const VERBRAUCHT: f32 = 0.35;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
-    pub(crate) fn buehnenseite(&self) -> usize {
+    pub(crate) fn buehnenseite(&self, strasse: Ort) -> usize {
         let fern = |k: &usize| {
             let (s, c) = (*k as f32 * 1.047 + 0.6).sin_cos();
-            crate::abstand(self.welt([5.8 * s, 5.8 * c]), STRASSE)
+            crate::abstand(self.welt([5.8 * s, 5.8 * c]), strasse)
         };
         (0..6).max_by(|a, b| fern(a).total_cmp(&fern(b))).unwrap_or(0)
     }
     /// A spot on the square, turned so many radians from the stage and so far from the well.
-    pub fn neben_buehne(&self, w: f32, r: f32) -> Ort {
-        let w = self.buehnenseite() as f32 * 1.047 + 0.6 + w;
+    pub fn neben_buehne(&self, strasse: Ort, w: f32, r: f32) -> Ort {
+        let w = self.buehnenseite(strasse) as f32 * 1.047 + 0.6 + w;
         self.welt([r * w.sin(), r * w.cos()])
     }
 }
@@ -236,7 +236,16 @@ impl Welt {
     }
     /// Thalers less for a load, because we have brought so much of it lately. The bell reaches people who have none yet.
     pub fn uebersaettigt(&self, w: Ware) -> i32 {
-        (self.absatz[w as usize] / (SATT + GELAEUT * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
+        self.druck(w)[0] as i32
+    }
+    /// The same in parts of a thaler, today and on the next market day: by then they have eaten and worn a part of it.
+    pub fn druck(&self, w: Ware) -> [f32; 2] {
+        let d = self.absatz[w as usize] / (SATT + GELAEUT * self.hat(crate::Art::Glockenturm) as i32 as f32);
+        [d, d * (1. - VERBRAUCHT)]
+    }
+    /// What a load will probably bring on the next market day, as full as they are then.
+    pub fn marktpreis(&self, w: Ware) -> i32 {
+        (w.wert() + self.saison(w) - self.druck(w)[1] as i32).max(0)
     }
     fn aufschlag(&self, h: &Haendler, w: Ware, kauf: bool) -> i32 {
         self.preisgruende(h, w, kauf).iter().map(|x| x.1).sum()
@@ -392,7 +401,7 @@ impl Welt {
     /// Six places round the square, first those with room for a wagon behind and on the side one arrives from.
     fn budenplaetze(&self, b: &crate::bauen::Bau) -> Vec<Ort> {
         let von = self.eingang();
-        let buehne = b.buehnenseite();
+        let buehne = b.buehnenseite(self.land.strasse());
         let mut v: Vec<(bool, Ort)> = (0..6)
             .filter(|k| *k != buehne)
             .map(|k| {

@@ -10,7 +10,7 @@ uniform int art;
 uniform float tau;
 // Heights of the ground and of the roofs by the metre, as the lake mirrors them.
 uniform sampler2D ufer : repeat_disable,filter_nearest;
-uniform sampler2D tiefe : hint_depth_texture,repeat_disable,filter_nearest;
+#include "res://natur/vorab.gdshaderinc"
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying vec4 farbe;
 varying float seehoehe;
@@ -30,9 +30,9 @@ void vertex() {
         p=mod(p+flug*TIME-aug,b)+aug-b*.5;
         p.xz+=schneit*.28*vec2(sin(TIME+p.z),cos(TIME+p.x));
         float d=distance(CAMERA_POSITION_WORLD,p);
-        float r=mix(.0098+.005*k,.019+.009*k,schneit)*max(.28,d*mix(.115,.048,schneit));
+        float r=mix(.0098+.005*k,.026+.014*k,schneit)*max(.28,d*mix(.085,.048,schneit));
         p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.055,hoch*r*3.,schneit);
-        farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(.40,.80,schneit));
+        farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.5,smoothstep(12.,45.,d)),schneit));
         // Under a roof it is dry.
         vec4 dach=textureLod(ufer,p.xz/256.+.5,0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
@@ -110,7 +110,7 @@ void fragment(){
     if(art==7){
         float schicht=texture(windbild,UV*vec2(.13,.08)-wind*TIME*.006).r;
         // It thins out towards everything it touches, so no edge shows.
-        vec4 q=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,texture(tiefe,SCREEN_UV).r,1.);
+        vec4 q=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,texture(tiefen,SCREEN_UV).r,1.);
         // Pale as milk, never the blue of the lake, or the lake seems to stand on the shore.
         ALBEDO=farbe.rgb*mix(vec3(.20,.24,.29),vec3(1.),tageslicht);
         vec3 grund=(INV_VIEW_MATRIX*vec4(q.xyz/q.w,1.)).xyz;

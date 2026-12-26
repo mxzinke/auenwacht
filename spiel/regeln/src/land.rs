@@ -1,4 +1,5 @@
 //! The valley: heights, water, rock, trees, and how worn the grass is.
+use crate::tal::{GRUNDTAELER, Riss, Talart, Wesen};
 use crate::{Ort, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +77,15 @@ impl Baum {
     pub fn stueck(&self, i: u16) -> Ort {
         self.am_stamm(self.absprung() + LANG / 2. + (LANG + 0.05) * i as f32)
     }
+    /// Half the thickness where the axe goes in.
+    pub fn dicke(&self) -> f32 {
+        let jung = ((self.wuchs - 0.25) / 0.35).clamp(0., 1.);
+        [0.37, 0.5, 0.21, 0.265, 0.24][self.form.min(4) as usize] * (0.16 + 0.84 * self.wuchs) * (0.27 + 0.73 * jung)
+    }
+    /// How far from the middle of a trunk so thick one stands to strike its flank. The edge comes in from the right.
+    pub fn hiebweite(dicke: f32) -> f32 {
+        1.01 + ((dicke - 0.04).powi(2) - 0.011).max(0.).sqrt()
+    }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > REIF
     }
@@ -134,6 +144,8 @@ pub struct Land {
     /// Which of the valleys this is.
     #[serde(default)]
     pub tal: u8,
+    #[serde(default)]
+    pub wesen: Wesen,
     /// Counts up with every change of the paths, for the picture.
     #[serde(skip)]
     pub stand: u32,
@@ -156,163 +168,35 @@ pub fn rauschen(x: f32, y: f32, s: u32) -> f32 {
     let p = |a: i32, b: i32| wuerfel(i as i32 + a, j as i32 + b, s);
     (p(0, 0) * (1. - u) + p(1, 0) * u) * (1. - v) + (p(0, 1) * (1. - u) + p(1, 1) * u) * v
 }
-fn stufe(a: f32, b: f32, x: f32) -> f32 {
+pub(crate) fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 pub const BURG: Ort = [-6., -46.];
-/// Where water, rock and neighbours lie. The village itself starts at the same spot in each of them.
-pub struct Tal {
-    pub name: &'static str,
-    /// Middle and radius of the lakes.
-    seen: &'static [(Ort, f32)],
-    /// The outcrops every village can quarry.
-    pub klippen: &'static [Ort],
-    /// Where the mountains begin and how high they rise.
-    berge: ([f32; 2], f32),
-    /// How dense the woods are, and how many of them are firs.
-    wald: f32,
-    nadel: f32,
-    /// First winter in which raiders can arrive.
-    pub(crate) raeuber_ab_winter: u32,
-    /// How good the soil is.
-    pub boden: f32,
-    /// Whose soil is far better than the rest.
-    pub kornkammer: usize,
-    /// Name, middle, price and what one hopes to find; the last one is held by robbers.
-    gebiete: [(&'static str, Ort, i32, &'static str); 6],
-    /// The veins within reach first, then those behind the border.
-    pub adern: &'static [(Ort, Ware, u16)],
-}
-use crate::Ware::{self, Eisen, Kohle};
-pub const TAELER: [Tal; 3] = [
-    // Lake and forest, a little of everything.
-    Tal {
-        name: "Auental",
-        raeuber_ab_winter: 2,
-        seen: &[([62., 34.], 36.)],
-        klippen: &[[40., -44.]],
-        berge: ([74., 126.], 17.),
-        wald: 1.2,
-        nadel: 0.,
-        boden: 1.,
-        kornkammer: 4,
-        gebiete: [
-            ("Auental", [0., -8.], 0, "Dorf"),
-            ("Königsforst", [-92., -20.], 60, "alter Wald"),
-            ("Rabenstein", [40., -98.], 90, "Fels und Erz"),
-            ("Seewinkel", [104., 38.], 70, "Fisch und Lehm"),
-            ("Moorwiese", [-30., 92.], 50, "guter Ackerboden"),
-            ("Hohe Wacht", [-60., -100.], 0, "Eisen, sagt man"),
-        ],
-        adern: &[
-            ([-38., -56.], Eisen, 60),
-            ([52., -92.], Eisen, 160),
-            ([30., -104.], Kohle, 200),
-            ([64., -76.], Kohle, 120),
-            ([-74., -96.], Eisen, 140),
-            ([-98., -40.], Kohle, 90),
-        ],
-    },
-    // Wide fields between two ponds. Bread is easy, wood and iron are not.
-    Tal {
-        name: "Weiherfeld",
-        raeuber_ab_winter: 1,
-        seen: &[([-58., 26.], 20.), ([56., 46.], 17.)],
-        klippen: &[[-46., -48.]],
-        berge: ([88., 130.], 12.),
-        wald: 0.62,
-        nadel: -0.16,
-        boden: 1.2,
-        kornkammer: 4,
-        gebiete: [
-            ("Weiherfeld", [0., -6.], 0, "Dorf"),
-            ("Eichgrund", [96., -30.], 50, "alter Wald"),
-            ("Kahler Kopf", [-52., -102.], 100, "Fels und Erz"),
-            ("Schilfland", [-106., 40.], 55, "Fisch und Lehm"),
-            ("Goldäcker", [26., 100.], 65, "guter Ackerboden"),
-            ("Galgenhöhe", [52., -102.], 0, "Kohle, sagt man"),
-        ],
-        adern: &[
-            ([44., -54.], Kohle, 50),
-            ([-60., -88.], Eisen, 180),
-            ([-36., -106.], Kohle, 120),
-            ([-84., -70.], Eisen, 110),
-            ([60., -92.], Kohle, 240),
-            ([98., -56.], Eisen, 70),
-        ],
-    },
-    // A narrow valley under the rock. Ore everywhere, and hardly a field that deserves the name.
-    Tal {
-        name: "Steingrund",
-        raeuber_ab_winter: 1,
-        seen: &[([46., 30.], 18.)],
-        klippen: &[[38., -40.], [-52., -22.]],
-        berge: ([62., 108.], 25.),
-        wald: 1.2,
-        nadel: 0.3,
-        boden: 0.72,
-        kornkammer: 3,
-        gebiete: [
-            ("Steingrund", [0., -8.], 0, "Dorf"),
-            ("Tannicht", [-94., 26.], 55, "alter Wald"),
-            ("Eisenkar", [-66., -92.], 90, "Fels und Erz"),
-            ("Kuckucksau", [18., 96.], 80, "guter Ackerboden"),
-            ("Sonnenleite", [104., 24.], 60, "Weide und Wald"),
-            ("Teufelskanzel", [58., -100.], 0, "Eisen, sagt man"),
-        ],
-        adern: &[
-            ([-40., -54.], Eisen, 80),
-            ([-52., -22.], Kohle, 80),
-            ([-70., -84.], Eisen, 260),
-            ([-92., -58.], Kohle, 180),
-            ([60., -88.], Eisen, 200),
-            ([34., -104.], Kohle, 160),
-            ([-100., 8.], Kohle, 90),
-        ],
-    },
-];
-impl Tal {
-    /// Distance from the nearest shore, negative inside the water.
-    fn ufer(&self, p: Ort) -> f32 {
-        self.seen
-            .iter()
-            .map(|&(m, r)| {
-                let w = (p[1] - m[1]).atan2(p[0] - m[0]);
-                let r = r * (1. + 0.14 * (w * 3. + 0.7 + m[0]).sin() + 0.083 * (w * 5. + 2. + m[1]).sin());
-                abstand([p[0], m[1] + (p[1] - m[1]) * 1.25], m) - r
-            })
-            .fold(f32::MAX, f32::min)
-    }
-    fn klippe(&self, p: Ort) -> f32 {
-        self.klippen.iter().map(|k| abstand(p, *k)).fold(f32::MAX, f32::min)
-    }
-}
 impl Land {
     pub fn neu(saat: u64) -> Self {
+        if saat < GRUNDTAELER { Self::aus(Riss::grundtal((saat % 3) as u8, saat), saat) } else { crate::Welt::neu(saat).land }
+    }
+    /// Where the road comes into the valley.
+    pub fn strasse(&self) -> Ort {
+        self.wesen.einfahrt.unwrap_or(crate::markt::STRASSE)
+    }
+    pub fn talart(&self) -> Talart {
+        Talart::von(self.tal)
+    }
+    /// Shapes the ground after the plan, and lets the wood grow on it.
+    pub(crate) fn aus(riss: Riss, saat: u64) -> Self {
         let mut z = Zufall(saat.wrapping_mul(0x9e3779b97f4a7c15) | 1);
-        // The seed tells which valley it is, so that a number is enough to find it again.
-        let nr = (saat % 3) as usize;
-        let tal = &TAELER[nr];
-        let ([innen, aussen], gipfel) = tal.berge;
-        let s = saat as u32;
+        let s = riss.rausch;
         let mut hoehe = Vec::with_capacity((N + 1) * (N + 1));
         for j in 0..=N {
             for i in 0..=N {
-                let p = [i as f32 - H, j as f32 - H];
-                let r = p[0].hypot(p[1]);
-                let flach = rauschen(p[0] / 42., p[1] / 42., s) * 3.2 + rauschen(p[0] / 13., p[1] / 13., s + 1) * 0.55;
-                let rand = stufe(innen, aussen, r + 14. * (rauschen(p[0] / 30., p[1] / 30., s + 2) - 0.5));
-                let berg = rand * (9. + gipfel * rauschen(p[0] / 24., p[1] / 24., s + 3));
-                let huegel = 4.6 * (1. - stufe(15., 40., abstand(p, BURG)));
-                let u = tal.ufer(p);
-                let land = 1.1 + flach * stufe(8., 40., u) + berg * stufe(2., 30., u) + huegel + 3.4 * (1. - stufe(2., 9., tal.klippe(p)));
-                hoehe.push(if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land });
+                hoehe.push(riss.hoehe([i as f32 - H, j as f32 - H], s));
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], buesche: vec![], zertreten: vec![], dickicht: Default::default(), tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
-        if land.tal == 2 {
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], eis: vec![], bachlauf: 2, laeufe: vec![], baeume: vec![], gebiete: vec![], buesche: vec![], zertreten: vec![], dickicht: Default::default(), tal: riss.art as u8, wesen: riss.wesen.clone(), stand: 0, gestalt: 0, belegt: 0 };
+        if land.wesen.baeche {
             land.graben();
         }
         land.baeche();
@@ -321,10 +205,11 @@ impl Land {
             for i in 0..N {
                 let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];
                 let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
-                land.fels[j * N + i] = land.steil(p) > 0.75 || (p[1] < -48. && p[0] * tal.klippen[0][0] > 1000. && g > 0.72) || tal.klippe(p) < 4.5 + 4. * g;
+                land.fels[j * N + i] = land.steil(p) > 0.75 || riss.schrofen(p, g) || riss.klippe(p).0 < 4.5 + 4. * g;
             }
         }
         // Forest where the noise is high, thinner towards the clearing of the village.
+        let [licht, dunkel] = riss.waldrand;
         let mut j = -H + 3.;
         while j < H - 3. {
             let mut i = -H + 3.;
@@ -334,12 +219,13 @@ impl Land {
                 i += 3.4;
                 let frei = p[0].hypot((p[1] + 8.) * 0.95);
                 let wald = rauschen(p[0] / 26., p[1] / 26., s + 7) * 0.75 + rauschen(p[0] / 9., p[1] / 9., s + 8) * 0.25;
-                let dicht = stufe(34., 62., frei) * stufe(0.28, 0.6, wald) + 0.03 * stufe(12., 26., frei);
-                if wuerf > dicht * 0.9 * tal.wald || land.y(p) < 0.75 || land.ist_fels(p) || abstand(p, BURG) < 21. {
+                let dicht = stufe(licht, dunkel, frei) * stufe(0.28, 0.6, wald) + 0.03 * stufe(12., 26., frei);
+                let au = 0.42 * riss.auwald(p) * stufe(26., 44., frei);
+                if wuerf > (dicht * 0.9 * riss.wald * riss.waldig(p)).max(au) || land.y(p) < 0.75 || land.ist_fels(p) || abstand(p, BURG) < 21. {
                     continue;
                 }
-                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + tal.nadel;
-                let form = if nadel > 0.62 { 3 + z.unter(2) } else { [0, 0, 1, 2][z.unter(4)] };
+                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel - au;
+                let form = if nadel > 0.62 { 3 + z.unter(2) } else { riss.laub[z.unter(4)] as usize };
                 let baum = Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0., arbeit: laengst() };
                 // No trunk stands in running water.
                 if !land.am_bach(p, 0.9) {
@@ -348,21 +234,14 @@ impl Land {
             }
             j += 3.4;
         }
-        land.gebiete = tal
-            .gebiete
-            .iter()
-            .enumerate()
-            .map(|(i, &(n, mitte, preis, schatz))| Gebiet {
-                name: n.into(),
-                mitte,
-                eigen: i == 0,
-                preis,
-                lager: (preis == 0 && i > 0).then_some([mitte[0] * 0.9, mitte[1] * 0.94]),
-                schatz: schatz.into(),
-                kauf: None,
-                marken: vec![],
-            })
-            .collect();
+        let gebiet = |(name, mitte, preis, schatz): (&str, Ort, i32, &str), eigen: bool| Gebiet { name: name.into(), mitte, eigen, preis, lager: (preis == 0 && !eigen).then_some([mitte[0] * 0.9, mitte[1] * 0.94]), schatz: schatz.into(), kauf: None, marken: vec![] };
+        if let Some(t) = riss.hand() {
+            land.gebiete = t.gebiete.iter().enumerate().map(|(i, &g)| gebiet(g, i == 0)).collect();
+        } else {
+            let namen = crate::tal::taufen(&riss, &mut z);
+            land.gebiete = riss.nachbarn.iter().zip(namen).enumerate().map(|(i, (n, name))| gebiet((name, n.mitte, 1, ""), i == 0)).collect();
+            land.schaetzen(&riss);
+        }
         for g in 0..land.gebiete.len() {
             land.gebiete[g].lager = land.gebiete[g].lager.map(|l| land.lagerplatz(l));
         }
@@ -370,6 +249,45 @@ impl Land {
         let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
         land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > LAGERPLATZ));
         land
+    }
+    /// What each neighbour asks for his land, after what is really on it.
+    fn schaetzen(&mut self, riss: &Riss) {
+        use crate::tal::Fund;
+        let n = self.gebiete.len();
+        let (mut holz, mut flach, mut ufer) = (vec![0f32; n], vec![0f32; n], vec![0f32; n]);
+        for b in &self.baeume {
+            holz[self.gebiet(b.ort)] += 1.;
+        }
+        for f in (0..N * N).filter(|f| f % 2 == 0 && f / N % 2 == 0) {
+            let p = Self::ort(f);
+            let g = self.gebiet(p);
+            let y = self.y(p);
+            ufer[g] += (-1.2..0.15).contains(&y) as u8 as f32;
+            flach[g] += (y > 0.6 && !self.fels[f] && self.steil(p) < 0.2) as u8 as f32;
+        }
+        for (g, nachbar) in riss.nachbarn.iter().enumerate().skip(1) {
+            let erz: f32 = riss.adern.iter().filter(|a| self.gebiet(a.0) == g).map(|a| a.2 as f32).sum();
+            let korn = if g == self.wesen.kornkammer { 1.3 } else { 1. } * self.wesen.boden;
+            let wert = 22. + 0.06 * holz[g] + 0.018 * flach[g] * korn + 0.03 * ufer[g] + 0.11 * erz;
+            let x = &mut self.gebiete[g];
+            let kohle = riss.adern.iter().find(|a| abstand(a.0, x.mitte) < 40.).is_some_and(|a| a.1 == crate::Ware::Kohle);
+            (x.schatz, x.preis) = (
+                match nachbar.fund {
+                    Fund::Dorf => "Dorf",
+                    Fund::Wald => "alter Wald",
+                    Fund::Erz => "Fels und Erz",
+                    Fund::Fisch => "Fisch und Lehm",
+                    Fund::Korn => "guter Ackerboden",
+                    Fund::Weide => "Weide und Wald",
+                    Fund::Raeuber if kohle => "Kohle, sagt man",
+                    Fund::Raeuber => "Eisen, sagt man",
+                }
+                .into(),
+                if nachbar.fund == Fund::Raeuber { 0 } else { ((wert / 5.).round() as i32 * 5).clamp(40, 120) },
+            );
+            x.lager = (nachbar.fund == Fund::Raeuber).then_some([x.mitte[0] * 0.9, x.mitte[1] * 0.94]);
+        }
+        (self.gebiete[0].schatz, self.gebiete[0].preis) = ("Dorf".into(), 0);
     }
     /// The nearest spot for a camp: tents, logs and fire on dry ground, not too steep to sit on.
     pub(crate) fn lagerplatz(&self, um: Ort) -> Ort {
@@ -411,6 +329,14 @@ impl Land {
     pub fn nass(&self, p: Ort) -> bool {
         self.y(p) < 0.15
     }
+    /// Shallow enough to wade through the river, and gravel under the feet.
+    pub fn furt(&self, p: Ort) -> bool {
+        !self.wesen.furten.is_empty() && self.wesen.auf_der_furt(p) && (-0.3..0.2).contains(&self.y(p))
+    }
+    /// Water and rock keep strangers out like a wall. A ford does not.
+    pub(crate) fn sperrt(&self, p: Ort, feld: usize) -> bool {
+        self.fels[feld] || self.nass(p) && !self.furt(p)
+    }
     pub fn ist_fels(&self, p: Ort) -> bool {
         Self::feld(p).is_none_or(|f| self.fels[f])
     }
@@ -438,11 +364,20 @@ impl Land {
             }
         }
     }
-    /// Rain from the heights gathers into shallow brooks. Only the narrow valley under the rock has them.
+    /// Rain from the heights gathers into shallow brooks. Not every valley has them.
     pub fn baeche(&mut self) {
         self.bach.clear();
         self.bach.resize(N * N, 0);
-        if self.tal != 2 {
+        // Where one wades through the river the water runs like in a brook.
+        if !self.wesen.furten.is_empty() {
+            for f in 0..N * N {
+                let p = Land::ort(f);
+                if self.y(p) < 0. && self.wesen.auf_der_furt(p) {
+                    self.bach[f] = 172;
+                }
+            }
+        }
+        if !self.wesen.baeche {
             return;
         }
         if self.bachlauf > 1 {
@@ -514,6 +449,9 @@ impl Land {
     }
     /// The water of a brook at this very spot, if there is any: how high it stands.
     pub fn bachspiegel(&self, p: Ort) -> Option<f32> {
+        if self.y(p) < 0.1 && self.wesen.auf_der_furt(p) {
+            return Some(0.);
+        }
         if self.laeufe.is_empty() {
             // The painted brooks of the older valleys lie on the ground.
             return self.im_bach(p).then(|| self.y(p));
@@ -539,7 +477,7 @@ impl Land {
         let mut laeufe: Vec<Vec<[f32; 4]>> = vec![];
         for mut lauf in self.bachlaeufe(&hoehe) {
             // Across the beach and a little way out.
-            while let Some(&i) = lauf.last() {
+            while let Some(&i) = lauf.last().filter(|&&i| [i % N, i / N].iter().all(|k| (2..N - 2).contains(k))) {
                 let j = Self::nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
                 if hoehe[i] < -0.6 || hoehe[j] >= hoehe[i] {
                     break;
@@ -614,12 +552,19 @@ impl Land {
             .map(|(i, h)| {
                 let [x, y] = Land::ort(i);
                 // Not over the hill where the castle and its village stand.
-                h + 1.3 * rauschen(x / 11., y / 11., 7701) + 0.4 * rauschen(x / 4., y / 4., 7702) + 6. * (1. - stufe(20., 46., abstand([x, y], [BURG[0], BURG[1] + 22.])))
+                h + 1.3 * rauschen(x / 11., y / 11., 7701) + 0.4 * rauschen(x / 4., y / 4., 7702) + 6. * (1. - stufe(20., if self.wesen.einfahrt.is_some() { 58. } else { 46. }, abstand([x, y], [BURG[0], BURG[1] + 22.])))
             })
             .collect();
+        // Round the outcrops, not over them.
+        if self.wesen.einfahrt.is_some() {
+            for (i, h) in hoehe.iter_mut().enumerate() {
+                let p = Land::ort(i);
+                *h += 6. * self.wesen.klippen.iter().map(|k| 1. - stufe(9., 21., abstand(*k, p))).fold(0., f32::max);
+            }
+        }
         let mut nah = vec![false; N * N];
         let mut alle: Vec<Vec<usize>> = vec![];
-        for _ in 0..4 {
+        for _ in 0..if self.wesen.einfahrt.is_some() { 3 } else { 4 } {
             let (ordnung, menge, wohin) = Self::abfluss(&hoehe, echt);
             // The strongest that comes down to the lake, or into the hollow of another.
             let muendet = |i: usize| !nah[i] && echt[i] >= 1.1 && (nah[wohin[i]] || echt[wohin[i]] < 1.1);

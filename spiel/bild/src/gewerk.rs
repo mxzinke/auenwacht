@@ -49,6 +49,7 @@ pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
         (Art::Braukeller | Art::Muehle, Ware::Korn) => noch(m, Haltung::Heben) == 0 || noch(m, Haltung::Ablegen) == 0 && da && m.seit > 0.4,
         (Art::Schmiede, Ware::Eisen) => noch(m, Haltung::Gluehen) < HITZEN || da,
         (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Kneten) == 0 || da,
+        (Art::Saege, Ware::Stamm) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben,
         (Art::Salzerei, Ware::Fisch) if da => return 3,
         _ => false,
     };
@@ -338,7 +339,7 @@ impl Bruch {
             let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
             zeig(m, s.is_some());
             let Some(s) = s else { continue };
-            let v = Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]).normalized();
+            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
             let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             if self.1 {
                 m.set_position(fuss + v * 0.5);
@@ -478,6 +479,8 @@ enum Stueck {
     Bruch(Bruch),
     Salzerei(Salztisch),
     Tenne(Drusch),
+    /// The trunk on the trestle.
+    Saege(Gd<MeshInstance3D>),
 }
 struct Stand {
     knoten: Gd<Node3D>,
@@ -504,7 +507,7 @@ impl Gewerke {
     #[allow(clippy::too_many_arguments)]
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute, auge: Vector3, abend: f32, tempo: f32, dt: f32) {
         self.zeit = (self.zeit + dt * tempo) % 3600.;
-        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei | Art::Bauernhof | Art::Handwerkerhaus)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
+        let steht = |id: &u32| welt.bau(*id).filter(|b| b.fertig() && matches!(b.art, Art::Backstube | Art::Schmiede | Art::Braukeller | Art::Muehle | Art::Steinbruch | Art::Stollen | Art::Salzerei | Art::Saege | Art::Bauernhof | Art::Handwerkerhaus)).and_then(|_| haeuser.alle.get(id)).filter(|h| h.lage.origin.distance_squared_to(auge) < WEIT * WEIT);
         self.alle.retain(|id, s| {
             let da = steht(id).is_some_and(|h| h.lage == s.lage);
             if !da {
@@ -527,6 +530,7 @@ impl Gewerke {
                     Art::Muehle => Stueck::Muehle(Sack(je(1, "mehl").remove(0), platz("sack"))),
                     Art::Steinbruch => Stueck::Bruch(Bruch(je(2, "stein"), false)),
                     Art::Stollen => Stueck::Bruch(Bruch(je(2, "erzkorb"), true)),
+                    Art::Saege => Stueck::Saege(stelle(k, "saegestamm", Transform3D::new(Basis::IDENTITY, platz("bock")))),
                     Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
                     Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
@@ -550,6 +554,8 @@ impl Gewerke {
                 Stueck::Braukeller(x) => x.zeige(welt, b, s, abend, self.zeit, dt),
                 Stueck::Muehle(x) => x.zeige(s),
                 Stueck::Bruch(x) => x.zeige(b, &alle),
+                // Until it lies there it is still on the way down from the shoulder.
+                Stueck::Saege(x) => zeig(x, s.is_some_and(|s| s.was == Haltung::Saegen && (s.jetzt || s.wer.haltung != Haltung::Ablegen && s.wer.seit > 0.28))),
                 Stueck::Salzerei(x) => x.zeige(s),
                 Stueck::Webstuhl(x) => x.zeige(welt, b),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),

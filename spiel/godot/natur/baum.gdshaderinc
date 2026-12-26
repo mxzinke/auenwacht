@@ -108,18 +108,18 @@ void vertex() {
         }
         COLOR.rgb*=mix(vec3(1.),vec3(1.20,1.26,.98),frueh);
         COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
-        float herbst = smoothstep(.485,.62,jahresgang+.05*(t-.5)+.03*los);
-        vec3 bunt = t<.36 ? vec3(.62,.115,.028) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
+        float herbst = smoothstep(.47,.555,jahresgang+.05*(t-.5)+.03*los);
+        vec3 bunt = t<.36 ? vec3(.74,.17,.038) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
         // Leaves unfold in spring and drop one after the other.
         offen*=smoothstep(.026,.075,jahr-.012*los);
 #ifdef SCHATTEN
-        offen*=1.-smoothstep(.665,.755,jahresgang+.022*los);
+        offen*=1.-smoothstep(.69,.757,jahresgang+.022*los);
 #else
         // The tufts grow thin leaf by leaf, and only the last wisps go as a whole.
-        welk=smoothstep(.655,.745,jahresgang+.03*los);
-        offen*=1.-smoothstep(.725,.750,jahresgang+.012*los);
+        welk=smoothstep(.685,.755,jahresgang+.03*los);
+        offen*=1.-smoothstep(.733,.756,jahresgang+.012*los);
 #endif
     }
     if (liegt.y>0.) {
@@ -175,7 +175,8 @@ void vertex() {
         VERTEX=mix(fuss+oben*dot(VERTEX-fuss,oben)/max(.0001,dot(oben,oben)),VERTEX,.8+.2*offen);
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
         durch=1.;
-        bauch=length(UV2)*.7*gross;
+        // Half the diagonal of the whole field, of which the card shows only the painted part.
+        bauch=length(UV2)/length(fract(UV*4.)-.5)*.49*gross;
     }
     float h = max(0.,VERTEX.y-fuss.y);
     if (art < .72) {
@@ -185,4 +186,8 @@ void vertex() {
     }
     COLOR.rgb *= (.84+.24*t)*(1.-.20*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
     einfall=streulicht+strahl*.24;
+#ifdef FERNE
+    // By the corner: a leaf is small against the haze. In the fragment the chip here drew black specks along the leaves.
+    ferne=dunstig(VERTEX-CAMERA_POSITION_WORLD,mat4(1.),sonnenlicht);
+#endif
 }

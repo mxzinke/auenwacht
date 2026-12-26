@@ -592,7 +592,7 @@ impl Welt {
     }
     pub(crate) fn buehnenplatz(&self) -> Option<(Ort, f32)> {
         let b = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
-        let o = b.neben_buehne(0., 6.8);
+        let o = b.neben_buehne(self.land.strasse(), 0., 6.8);
         Some((o, (b.ort[0] - o[0]).atan2(b.ort[1] - o[1])))
     }
     /// Stage, barrels and stalls come and go. Nobody walks through them, and nobody is lifted or dropped by the boards.

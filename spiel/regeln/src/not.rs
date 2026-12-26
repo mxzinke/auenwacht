@@ -182,7 +182,7 @@ impl Welt {
     pub fn hat_rauch(&self, haus: u32) -> bool {
         self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut > 0.)
     }
-    fn nur_kinder(&self, h: u32) -> bool {
+    pub(crate) fn nur_kinder(&self, h: u32) -> bool {
         let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
     }
@@ -893,7 +893,7 @@ impl Welt {
         nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
-        self.einfahrt.unwrap_or(crate::markt::STRASSE)
+        self.einfahrt.unwrap_or(self.land.strasse())
     }
     /// Whoever moves from the hall into a house of their own takes the supper along.
     fn umzug(&mut self, h: u32) {
@@ -939,27 +939,6 @@ impl Welt {
         if h.koffer {
             let ort = self.eingang();
             self.melde(Was::Wegzug(h.name), ort);
-        }
-    }
-    pub fn leere_haeuser(&self) -> usize {
-        self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count()
-    }
-    /// What strangers have heard about us, and why they stay away.
-    pub fn zuzug_scheut(&self) -> Option<Grund> {
-        let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
-        // Before the cold everybody looks into the larder. In summer they only ask whether we all had supper:
-        // fresh fish does not keep, so nobody has four days of it lying about.
-        let vorrat = SPEISEKAMMER[matches!(self.jahreszeit(), 2 | 3) as usize];
-        if self.haushalte.iter().any(|h| h.haus.is_none() && !self.nur_kinder(h.id)) {
-            Some(Grund::KeinDach)
-        } else if (essen as usize) < self.haushalte.len() * vorrat / 2 || self.haushalte.iter().any(|h| h.hunger > 0.) {
-            Some(Grund::Hunger)
-        } else if self.verlassen() {
-            Some(Grund::Allein)
-        } else if self.haushalte.iter().map(|h| h.laune).sum::<f32>() < 0. {
-            Some(Grund::Groll)
-        } else {
-            None
         }
     }
     /// When the next family could stand at the edge of the valley: days from now, and the hour.

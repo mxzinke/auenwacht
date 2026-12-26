@@ -2,7 +2,7 @@
 //! Whole years without a picture, one line a seed: when each rank came, what kept newcomers away,
 //! who froze, whether goods come in as fast as they go out, and a sum over the whole story.
 //! The same seed must give the same sum before and after a change that only makes things faster.
-//! FADEN=n threads (6), ABENDE=1 one line a day, EINFACH=1 the plain stand-in of the tests instead of the careful one.
+//! FADEN=n threads (6), ABENDE=1 one line a day, SCHRITT=5 only every fifth seed, all of one kind of valley, EINFACH=1 the plain stand-in of the tests instead of the careful one.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -40,6 +40,8 @@ struct Lauf {
     rang: [f64; 7],
     /// Mornings on which families could have come, by what kept them away: nothing, hunger, roof, mood, no house.
     zuzug: [[u32; 5]; 4],
+    /// Of the hungry mornings: an empty larder, one family, several. And mornings on which only a single missed supper was to blame, which is forgiven.
+    hungrig: [u32; 4],
     spitze: usize,
     leute: usize,
     /// Dead of hunger, cold, fight; those who left.
@@ -120,6 +122,12 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
                     None => 0,
                 };
                 l.zuzug[w.jahreszeit() as usize][k] += 1;
+                match w.zuzug_haelt() {
+                    Some(regeln::zuzug::Haelt::Vorrat) => l.hungrig[0] += 1,
+                    Some(regeln::zuzug::Haelt::Hunger(v)) => l.hungrig[1 + (v.len() > 1) as usize] += 1,
+                    None if w.haushalte.iter().any(|h| h.hunger > 0.) => l.hungrig[3] += 1,
+                    _ => {}
+                }
             }
             21 => {
                 l.spitze = l.spitze.max(w.dorf().count());
@@ -173,6 +181,7 @@ fn main() {
     let zahl = |k: usize, sonst: u64| std::env::args().nth(k).and_then(|x| x.parse().ok()).unwrap_or(sonst);
     let (tage, n, ab) = (zahl(1, 160) as u32, zahl(2, 6), zahl(3, 0));
     let faeden = std::env::var("FADEN").ok().and_then(|x| x.parse().ok()).unwrap_or(6);
+    let schritt = std::env::var("SCHRITT").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
     let naechste = std::sync::atomic::AtomicU64::new(ab);
     let mut alle: Vec<Lauf> = std::thread::scope(|s| {
         let h: Vec<_> = (0..faeden)
@@ -180,8 +189,8 @@ fn main() {
                 s.spawn(|| {
                     let mut v = vec![];
                     loop {
-                        let k = naechste.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        if k >= ab + n {
+                        let k = naechste.fetch_add(schritt, std::sync::atomic::Ordering::Relaxed);
+                        if k >= ab + n * schritt {
                             return v;
                         }
                         v.push(spiele(k, tage));
@@ -227,6 +236,7 @@ fn main() {
     for j in 0..4 {
         println!("  {} {:?}", ["Frühling", "Sommer  ", "Herbst  ", "Winter  "][j], (0..5).map(|k| alle.iter().map(|l| l.zuzug[j][k]).sum::<u32>()).collect::<Vec<_>>());
     }
+    println!("Hungrige Morgen: leere Kammer, eine Familie, mehrere, verziehen {:?}", (0..4).map(|k| alle.iter().map(|l| l.hungrig[k]).sum::<u32>()).collect::<Vec<_>>());
     println!("Beutel am Abend: Mitte, kleinster, größter");
     for t in (9..tage as usize).step_by(10) {
         let mut v: Vec<i32> = alle.iter().filter_map(|l| l.beutel.get(t).copied()).collect();

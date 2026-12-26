@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambert_wrap, alpha_to_coverage;
+#include "res://natur/luftlicht.gdshaderinc"
+#define FERNE
+varying vec4 ferne;
 #include "baum.gdshaderinc"
 global uniform float nass;
 void fragment() {
@@ -62,6 +65,8 @@ void fragment() {
         c=mix(c,schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*n);
+    FOG=ferne;
     ALBEDO=mond(c);
     ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
     ALPHA_SCISSOR_THRESHOLD=.39;

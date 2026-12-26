@@ -178,10 +178,13 @@ impl Welt {
         let wert: i32 = [Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Tuch, Wein, Brot].iter().map(|&w| self.bestand(w) as i32 * w.wert()).sum();
         wert as f32 + self.taler as f32 * 1.5
     }
-    pub(crate) fn gefahr_stunde(&mut self) {
-        // The racks in the towers are already included in the stock.
+    /// Weapons the towers want and nobody has made yet. The racks are already included in the stock.
+    pub fn waffen_fehlen(&self) -> u32 {
         let soll: u32 = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| self.gestell_soll(b) as u32).sum();
-        let fehlt = soll > self.bestand(Waffen);
+        soll.saturating_sub(self.bestand(Waffen))
+    }
+    pub(crate) fn gefahr_stunde(&mut self) {
+        let fehlt = self.waffen_fehlen() > 0;
         let eilig = fehlt && self.bestand(Werkzeug) >= 2;
         for b in self.bauten.iter_mut().filter(|b| b.art == Schmiede) {
             b.eilig = eilig;
@@ -211,7 +214,7 @@ impl Welt {
         if self.fehde().is_some() {
             return None;
         }
-        let winter = crate::land::TAELER[self.land.tal as usize].raeuber_ab_winter;
+        let winter = self.land.wesen.raeuber_ab_winter;
         if self.tag() < (4 * winter - 1) * crate::JAHRESZEIT || self.rang < crate::wunsch::Rang::Dorf {
             return None;
         }
@@ -612,27 +615,7 @@ impl Welt {
         self.ist_wache(m) && m.miliz == 0 && m.arbeit.is_some() && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
     }
     pub(crate) fn schlagbahn(&self, a: Ort, z: Ort) -> bool {
-        // Clip the segment in the local frame. Even a thin, rotated fence counts.
-        let kreuzt = |o: Ort, w: f32, mass: Ort| {
-            let (s, c) = w.sin_cos();
-            let lokal = |[x, y]: Ort| [(x - o[0]) * c - (y - o[1]) * s, (x - o[0]) * s + (y - o[1]) * c];
-            let (a, z) = (lokal(a), lokal(z));
-            let (mut von, mut bis) = (0f32, 1f32);
-            for k in 0..2 {
-                let r = mass[k] * 0.5;
-                let d = z[k] - a[k];
-                if d.abs() < 1e-6 {
-                    if a[k].abs() > r {
-                        return false;
-                    }
-                    continue;
-                }
-                let (l, h) = ((-r - a[k]) / d, (r - a[k]) / d);
-                von = von.max(l.min(h));
-                bis = bis.min(l.max(h));
-            }
-            von <= bis
-        };
+        let kreuzt = |o: Ort, w: f32, mass: Ort| crate::weg::kreuzt(a, z, &(o, w, mass));
         !self.bauten.iter().any(|b| {
             if (b.ort[0] - a[0]).abs().max((b.ort[1] - a[1]).abs()) > 22. {
                 return false;

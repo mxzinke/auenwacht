@@ -84,7 +84,7 @@ fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3
     Transform3D::new(basis, ort(land, b.ort) - mitte)
 }
 /// Where the axe parts it from the stump, in metres of the drawn tree.
-const SCHNITT: f32 = 0.42;
+const SCHNITT: f32 = crate::form::SCHNITT - 0.01;
 /// The slope of the ground a tree falls onto.
 fn hang(b: &Baum, land: &Land) -> f32 {
     ((land.y(b.am_stamm(5.)) - land.y(b.ort)) / 5.).clamp(-0.6, 0.6)
@@ -145,7 +145,8 @@ fn stufen(d: f32) -> (usize, f32) {
 /// Beyond the map the wood goes on over the hills, thinner where the rock shows.
 fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -> Vec<(usize, Gd<MultiMesh>)> {
     const KACHEL: f32 = 32.;
-    let nadel = [0., -0.16, 0.3][land.tal as usize % 3];
+    let (nadel, ferne) = (land.wesen.nadel, land.wesen.ferne);
+    let moor = land.talart() == regeln::tal::Talart::Moor;
     let mut z = Zufall(0x7a11e5);
     let mut gruppen: BTreeMap<(i32, i32, usize), Vec<Transform3D>> = BTreeMap::new();
     let schritt = 4.6;
@@ -154,7 +155,7 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
         for i in 0..zahl {
             let [x, v] = [i, j].map(|k| -236. + k as f32 * schritt + z.zwischen(-1.7, 1.7));
             let d = x.abs().max(v.abs()) - 126.;
-            if d < 0. || z.zahl() > wildnis(x, v) * 1.15 {
+            if d < 0. || z.zahl() > wildnis(x + ferne, v) * 1.15 {
                 continue;
             }
             let h = |a: f32, b: f32| draussen(land, x + a, v + b);
@@ -162,8 +163,8 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
             if (h(1.5, 0.) - h(-1.5, 0.)).hypot(h(0., 1.5) - h(0., -1.5)) / 3. > 0.86 || hoehe < 0.8 || hoehe > 56. {
                 continue;
             }
-            let dunkel = rauschen(x / 34., v / 34., 9) + hoehe * 0.016 + nadel;
-            let art = if dunkel > 0.55 { 3 + usize::from(z.zahl() < 0.72) } else { [0, 0, 1, 2][z.unter(4)] };
+            let dunkel = rauschen((x + ferne) / 34., v / 34., 9) + hoehe * 0.016 + nadel;
+            let art = if dunkel > 0.55 { 3 + usize::from(z.zahl() < 0.72) } else { [0, if moor { 2 } else { 0 }, 1, 2][z.unter(4)] };
             let kachel = (((x + 512.) / KACHEL) as i32, ((v + 512.) / KACHEL) as i32);
             let form = art * 3 + (kachel.0 + kachel.1) as usize % 3;
             let k = z.zwischen(0.72, 1.12);
@@ -249,8 +250,8 @@ impl Wald {
         for (i, b) in alle.iter().enumerate() {
             let [x, z] = b.ort.map(|v| (v / 24.).floor() as i32);
             let form = self.formen.get(&schluessel(b)).filter(|f| f.0 == b.form).map(|f| f.1).unwrap_or_else(|| {
-                // Birch groves along the low shore of the Auental.
-                let birke = land.tal == 0 && b.form < 2 && b.ort[0] > 18. && land.y(b.ort) < 1.76 && i % 4 != 0;
+                // Birch groves along the low shore.
+                let birke = (land.wesen.einfahrt.is_some() || land.tal == 0 && b.ort[0] > 18.) && b.form < 2 && land.y(b.ort) < 1.6 && i % 4 != 0;
                 let art = if birke { 2 } else { b.form as usize };
                 // Two of the three variants to a tile: half the draw calls, and turned as they are nobody sees it.
                 art * 3 + ((x + 2 * z).rem_euclid(3) as usize + if i < land.baeume.len() { i % 2 } else { 0 }) % 3
@@ -292,11 +293,28 @@ impl Wald {
         self.stumpf.set_instance_count(self.stand.len() as i32);
         self.stuempfe(land);
     }
+    fn form(&self, b: &Baum) -> usize {
+        self.formen.get(&b.ort.map(f32::to_bits)).map_or(b.form as usize * 3, |f| f.1)
+    }
+    /// As thick as the tree that stood on it, and cut where the axe went in.
+    fn stumpf_lage(&self, land: &Land, b: &Baum) -> Transform3D {
+        let (r, k) = mass(b, &self.adern);
+        let dick = crate::form::staerke(self.form(b) / 3, 0, 0.).1 / (0.29 * 1.27);
+        Transform3D::new(Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r * dick, k, r * dick)), ort(land, b.ort))
+    }
+    /// The trunk at this height over the ground: its middle and half its thickness.
+    pub fn stamm(&self, land: &Land, b: &Baum, hoch: f32) -> (Vector3, f32) {
+        let (r, k) = mass(b, &self.adern);
+        let form = self.form(b);
+        let (m, dick) = crate::form::staerke(form / 3, form % 3, hoch / k);
+        (ort(land, b.ort) + (m * Vector3::new(r, k, r)).rotated(Vector3::UP, b.dreh), dick * r)
+    }
     fn stuempfe(&mut self, land: &Land) {
         let mut j = 0;
         for b in &land.baeume {
             if b.gefaellt.is_some() {
-                self.stumpf.set_instance_transform(j, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), ort(land, b.ort)));
+                let t = self.stumpf_lage(land, b);
+                self.stumpf.set_instance_transform(j, t);
                 // The bark of the tree that stood there.
                 self.stumpf.set_instance_color(j, [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize]);
                 j += 1;
@@ -443,7 +461,8 @@ impl Wald {
         } else if let Some(e) = ebnen {
             for (j, b) in land.baeume.iter().filter(|b| b.gefaellt.is_some()).enumerate() {
                 if e.hier(b.ort) {
-                    self.stumpf.set_instance_transform(j as i32, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), ort(land, b.ort)));
+                    let t = self.stumpf_lage(land, b);
+                    self.stumpf.set_instance_transform(j as i32, t);
                 }
             }
         }

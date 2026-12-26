@@ -38,7 +38,8 @@ struct Karren {
     /// Carries the load, which slides when the cart is tipped.
     bett: Gd<MultiMeshInstance3D>,
     /// How far the shafts are lifted.
-    hebt: f32,
+    /// Where the grips of the shafts are, against the one who holds them: up and ahead.
+    griff: Vector2,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3, f32)>,
     /// Lies on the shaft while the ox is in its stable.
     joch: Gd<MeshInstance3D>,
@@ -77,10 +78,11 @@ impl Faeden {
             let her = her.clone();
             std::thread::spawn(move || {
                 while let Ok(a) = {
-                    let h = her.lock().unwrap();
+                    let h = her.lock().unwrap_or_else(|e| e.into_inner());
                     h.recv()
                 } {
-                    a();
+                    // One yard that cannot be worked out is no reason to lose the helper.
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(a));
                 }
             });
         }
@@ -169,7 +171,7 @@ fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32
         let h = &mut haufen[i];
         let v = h.ort.len() as u32;
         h.ort.extend(n.ort.iter().map(|p| (t * Vector3::new(p[0], p[1], p[2])).to_array()));
-        h.normale.extend(n.normale.iter().map(|p| (t.basis * Vector3::new(p[0], p[1], p[2])).normalized().to_array()));
+        h.normale.extend(n.normale.iter().map(|p| crate::formen::richtung(t.basis * Vector3::new(p[0], p[1], p[2]), Vector3::UP).to_array()));
         h.uv.extend(&n.uv);
         h.farbe.extend(&n.farbe);
         h.folge.extend(n.folge.iter().map(|f| folge.0 + (folge.1 - folge.0) * f));
@@ -377,7 +379,6 @@ impl Hoefe {
         use std::hash::{Hash, Hasher};
         self.raeume(welt);
         let anfang = self.alle.is_empty();
-        let mut gestapelt = std::mem::take(&mut haeuser.gestapelt);
         for b in welt.bauten.iter().filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
             let p = landschaft::profil::teil("Hof Soll");
             let v: Vec<Stueck> = welt.hof_soll(b);
@@ -412,7 +413,7 @@ impl Hoefe {
                 // The rack at a home shows what is in stock, the line is bare at night.
                 let ersatz = match s.was {
                     Zeug::Holzstoss if b.art == Art::Wohnhaus => {
-                        gestapelt.insert(b.id);
+                        haeuser.gestapelt.insert(b.id);
                         Some(Spur::Holz(scheite(b)))
                     }
                     Zeug::Waescheleine if !um.waesche => Some(Spur::Leine),
@@ -485,7 +486,6 @@ impl Hoefe {
         if anfang {
             self.nimm(welt, &haeuser.stoffe, true);
         }
-        haeuser.gestapelt = gestapelt;
     }
     fn rest(&mut self, s: Spur, saat: u64) -> Arc<zimmerei::Bau> {
         self.spuren.entry((s, saat % 3)).or_insert_with(|| Arc::new(spur(s, saat % 3))).clone()
@@ -493,7 +493,7 @@ impl Hoefe {
     fn karren_bauen(&mut self, art: Zier, id: u32, stoffe: &Stoffe, start: (Ort, f32)) -> Karren {
         let bau = self.stueck(art, id as u64);
         let (nah, fern) = (bau.nah.clone(), bau.fern.clone());
-        let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), Vector3::from_array(d.achse).normalized())).collect();
+        let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), crate::formen::richtung(Vector3::from_array(d.achse), Vector3::UP))).collect();
         let mut k = Node3D::new_alloc();
         Self::paar(&mut k, [&netz(&nah, stoffe), &netz(&fern, stoffe)], FERN);
         let raeder = dreht
@@ -522,7 +522,7 @@ impl Hoefe {
         sicht(&joch, 0., 110.);
         k.add_child(&joch);
         self.wurzel.add_child(&k);
-        Karren { joch, knoten: k, ladung: mm, bett: mk, hebt: 0.02, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
+        Karren { joch, knoten: k, ladung: mm, bett: mk, griff: Vector2::ZERO, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
@@ -637,19 +637,28 @@ impl Hoefe {
                 _ => {
                     let p = leute.ort(m.id).unwrap_or(Vector3::new(m.ort[0], 0., m.ort[1]));
                     let b = leute.blick(m.id).unwrap_or(m.blick);
-                    // The grips are at the hands, the load in front.
+                    // The fists have the shafts, and the wheel finds the ground ahead of them, uphill and down. Left alone it stands on its legs.
                     let (s, c) = b.sin_cos();
-                    k.ort = [p.x + 1.19 * s, p.z + 1.19 * c];
+                    let soll = leute.faeuste(m.id).unwrap_or(Vector2::new(0.76, 0.4));
+                    k.griff = if k.griff == Vector2::ZERO { soll } else { k.griff.lerp(soll, (14. * dt).min(1.)) };
+                    const ACHSE: Vector3 = Vector3::new(0., 0.389, -0.725);
+                    // A hand's breadth before the end of the shafts.
+                    const HOLM: Vector3 = Vector3::new(0., 0.734, 0.8);
+                    let arm = Vector2::new(HOLM.y - ACHSE.y, HOLM.z - ACHSE.z);
+                    let hand = p.y + k.griff.x;
+                    let (mut vor, mut y) = (arm.y, 0.);
+                    for _ in 0..3 {
+                        let l = k.griff.y + vor;
+                        y = grund([p.x + l * s, p.z + l * c]) + ACHSE.y;
+                        vor = (arm.length_squared() - (hand - y).powi(2)).max(0.5).sqrt();
+                    }
+                    let l = k.griff.y + vor;
+                    let neigt = arm.x.atan2(arm.y) - (hand - y).atan2(vor);
                     k.blick = b;
-                    let (v, h) = (grund([k.ort[0] + 0.72 * s, k.ort[1] + 0.72 * c]), p.y);
-                    let mut t = lage(k.ort, 0., b + std::f32::consts::PI);
-                    // Standing, it rests on its legs; rolling, the grips are lifted.
-                    let ruht = if m.tempo > 0.05 { 0.07 } else { 0.02 };
-                    k.hebt = kippt.map_or(k.hebt + (ruht - k.hebt).clamp(-0.3 * dt, 0.3 * dt), |(u, _)| gekippt(u).0);
-                    let hebt = k.hebt;
-                    let hang = ((v - h) / 1.95).atan();
-                    t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, hang - hebt);
-                    t.origin.y = v - (t.basis * Vector3::new(0., 0., -0.725)).y;
+                    let mut t = lage([p.x, p.z], 0., b + std::f32::consts::PI);
+                    t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, neigt);
+                    t.origin = Vector3::new(p.x + l * s, y, p.z + l * c) - t.basis * ACHSE;
+                    k.ort = [t.origin.x, t.origin.z];
                     t
                 }
             };
