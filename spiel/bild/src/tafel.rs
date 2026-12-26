@@ -718,7 +718,7 @@ impl Werk {
             s.add_child(&z);
             let mut alle = vec![];
             if let Some(t) = w.haltbar() {
-                alle.push(Zusatz::neu("lage", "wartet", format!("hält {t} Tage")));
+                alle.push(Zusatz::neu("lage", "wartet", format!("hält {t} Tage, dann verdirbt jede Nacht 1 von {}", regeln::not::VERDIRBT)));
             }
             if w.last() == 1 {
                 alle.push(Zusatz::neu("knopf", "karre", "schwer, eins je Gang"));
@@ -3025,6 +3025,22 @@ impl Werk {
             let mut z = self.zeile(8);
             z.add_child(&self.messer(n as f32 / platz as f32, 140., 13., if n + 8 > platz { Color::from_rgb(1.6, 0.6, 0.45) } else { Color::from_rgb(1.1, 0.95, 0.6) }, "So voll ist es. Ein weiteres Lager oder ein Keller schafft Platz."));
             z.add_child(&self.zahl(&format!("{n}/{platz}"), 17, false, "So viel liegt hier, so viel passt hinein"));
+            r.add_child(&z);
+        }
+        // Whoever stacks more than the carters fetch puts the axe down.
+        if let Some(w) = match b.art {
+            Art::Holzfaeller => Some(Ware::Stamm),
+            Art::Steinbruch => Some(Ware::Stein),
+            _ => None,
+        }
+        .filter(|_| b.fertig())
+        {
+            let (n, platz) = (b.lager[w], regeln::auskunft::STAPEL);
+            let wort = "So viel liegt im Hof. Ist der Stapel voll, wartet die Arbeit, bis jemand abholt.";
+            let mut z = self.zeile(6);
+            z.add_child(&self.bild(ware(w), 28., wort));
+            z.add_child(&self.messer((n as f32 / platz as f32).min(1.), 100., 12., if n >= platz { Color::from_rgb(1.6, 0.6, 0.45) } else { Color::from_rgb(1.1, 0.95, 0.6) }, wort));
+            z.add_child(&self.zahl(&format!("{n}/{platz}"), 17, false, wort));
             r.add_child(&z);
         }
         if r.get_child_count() == 0 {

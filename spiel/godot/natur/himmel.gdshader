@@ -34,8 +34,8 @@ void sky(){
     vec2 p=vec2(atan(EYEDIR.x,EYEDIR.z)/6.28318*2.+TIME*.0011,h*.62);
     float w=ballen(p,h);
     float licht=ballen(p+vec2(.012*sign(sonnenlicht.x),.030),h+.03);
-    float dicht=smoothstep(.60,.74,w);
-    vec3 wolke=mix(vec3(1.9,1.78,1.56),vec3(.84,.90,1.02),smoothstep(-.02,.13,licht-.62)*.75);
+    float dicht=smoothstep(.65,.755,w+.10*smoothstep(.10,.34,h));
+    vec3 wolke=mix(vec3(1.75,1.64,1.44),vec3(.66,.74,.90),smoothstep(-.03,.10,licht-.64)*.85);
     wolke=mix(wolke,wolke*vec3(1.08,.72,.50),abend);
     tag=mix(tag,wolke,dicht*(1.-.35*smoothstep(.0,.05,.05-h)));
     vec3 nacht=mix(vec3(.030,.048,.110),vec3(.006,.010,.040),h);
