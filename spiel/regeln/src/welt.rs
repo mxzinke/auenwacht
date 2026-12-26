@@ -356,6 +356,8 @@ pub struct Welt {
     #[serde(default)]
     pub jahrbuch: crate::jahr::Jahrbuch,
     #[serde(default)]
+    pub pegel: crate::pegel::Pegel,
+    #[serde(default)]
     pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
@@ -819,6 +821,7 @@ impl Welt {
             winter: Default::default(),
             fehden: Default::default(),
             jahrbuch: Default::default(),
+            pegel: Default::default(),
             kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
@@ -1721,6 +1724,7 @@ impl Welt {
             self.feierabend_miliz();
         }
         self.nacht_stunde(h);
+        self.pegel_stunde();
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
         self.vorhaben_stunde(h);

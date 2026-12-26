@@ -42,6 +42,7 @@ pub mod meister;
 pub mod nacht;
 pub mod nachtleben;
 pub mod not;
+pub mod pegel;
 mod platz;
 pub mod raub;
 pub mod requisit;
