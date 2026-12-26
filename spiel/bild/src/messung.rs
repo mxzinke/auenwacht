@@ -5,6 +5,8 @@ use godot::prelude::*;
 use std::time::Instant;
 
 pub const DORF: &str = "res://mess/dorf.json";
+/// The numbers once more, to send them to somebody.
+const DATEI: &str = "user://leistung.txt";
 const DAUER: f32 = 40.;
 /// The first seconds build shaders and pull textures in, they do not count.
 const ANLAUF: f32 = 4.;
@@ -32,6 +34,23 @@ const RUHE: f32 = 0.6;
 const ZAEHLT: f32 = 1.1;
 const STAND: Blick = Blick { x: 0., z: 10., weit: 45., dreh: 0.35, neig: 0.6 };
 
+/// Which machine it is, as far as the system tells.
+fn rechner() -> String {
+    let os = Os::singleton();
+    let teile = [os.get_model_name(), os.get_processor_name()].map(|t| t.to_string()).into_iter().filter(|t| !t.is_empty() && t != "GenericDevice");
+    teile.chain([format!("{} Kerne", os.get_processor_count()), format!("{} {}", os.get_name(), os.get_version())]).collect::<Vec<_>>().join(", ")
+}
+/// Opens the folder with the file marked in it: from there it goes into any letter.
+pub fn zeige_datei() {
+    let wo = ProjectSettings::singleton().globalize_path(DATEI);
+    let _ = Os::singleton().shell_show_in_file_manager(&wo);
+}
+/// How long the whole of it takes at least, in seconds.
+const GANZ: f32 = DAUER + 2. * TEILE.len() as f32 * PROBE + (2 * TEILE.len() + 1) as f32 * (RUHE + ZAEHLT);
+/// The same for the button, in words.
+pub fn dauert() -> String {
+    format!("{:.0} Minuten", (GANZ / 60.).ceil())
+}
 /// Brings back whatever may still be gone, and the pace of the screen with it.
 pub fn zurueck() -> impl Iterator<Item = &'static str> {
     landschaft::vorab::stoppe(false);
@@ -53,6 +72,10 @@ pub struct Messung {
     cpu: Vec<f32>,
     gpu: Vec<f32>,
 }
+/// As one writes it here.
+fn komma(v: f32, stellen: usize) -> String {
+    format!("{v:.stellen$}").replace('.', ",")
+}
 fn stelle(v: &mut [f32], teil: f32) -> f32 {
     v.sort_by(f32::total_cmp);
     v.get(((v.len() as f32 * teil) as usize).min(v.len().saturating_sub(1))).copied().unwrap_or(0.)
@@ -60,6 +83,14 @@ fn stelle(v: &mut [f32], teil: f32) -> f32 {
 impl Messung {
     pub fn neu() -> Self {
         Self { befehle: Default::default(), flug: None, schritt: 0, um: 0., werte: vec![], stufen: vec![], zeit: 0., alt: Instant::now(), bilder: vec![], cpu: vec![], gpu: vec![] }
+    }
+    /// Seconds until it is through, on a machine that keeps up.
+    pub fn rest(&self) -> f32 {
+        if self.flug.is_none() {
+            return GANZ - self.zeit;
+        }
+        let (n, s) = (2 * TEILE.len(), self.schritt);
+        (n.saturating_sub(s) as f32 * PROBE + (2 * n + 1 - s.max(n).min(2 * n + 1)) as f32 * (RUHE + ZAEHLT) - self.um).max(0.)
     }
     /// Where the eye is now: near, over the roofs, from afar, once around.
     pub fn blick(&self) -> Blick {
@@ -92,19 +123,20 @@ impl Messung {
         let mittel = self.bilder.iter().sum::<f32>() / self.bilder.len().max(1) as f32;
         let g = DisplayServer::singleton().window_get_size();
         let hz = Some(DisplayServer::singleton().screen_get_refresh_rate()).filter(|h| h.is_finite() && *h > 0.).map_or(String::new(), |h| format!(", Bildschirm {h:.0} Hz"));
+        let zeit = |v: &mut [f32]| (stelle(v, 0.5), stelle(v, 0.95));
+        let (gpu, cpu) = (zeit(&mut self.gpu), zeit(&mut self.cpu));
+        // Not every driver tells how long the chip took.
+        let chip = if gpu.0 > 0. { format!("{} ms, langsam {} ms", komma(gpu.0, 1), komma(gpu.1, 1)) } else { "sagt keine Zeiten".into() };
         self.flug = Some(format!(
-            "{:.0} Bilder je Sekunde\n99 von 100 Bildern unter {:.0} ms\nGrafikchip {:.1} ms, langsam {:.1} ms\nRegeln und Bildvorbereitung {:.1} ms, langsam {:.1} ms\n{} × {} Punkte{}\n{}, {}\nAuenwacht {}",
+            "{:.0} Bilder je Sekunde\n99 von 100 Bildern unter {:.0} ms\nGrafikchip {chip}\nRegeln und Bildvorbereitung {} ms, langsam {} ms\n{} × {} Punkte{hz}\n{}\n{}\nAuenwacht {}",
             1000. / mittel.max(0.01),
             stelle(&mut self.bilder, 0.99),
-            stelle(&mut self.gpu, 0.5),
-            stelle(&mut self.gpu, 0.95),
-            stelle(&mut self.cpu, 0.5),
-            stelle(&mut self.cpu, 0.95),
+            komma(cpu.0, 1),
+            komma(cpu.1, 1),
             g.x,
             g.y,
-            hz,
             rs.get_video_adapter_name(),
-            Os::singleton().get_name(),
+            rechner(),
             env!("CARGO_PKG_VERSION"),
         ));
         // A chip that waits for the screen slows its clock down, and then every number is too high.
@@ -144,16 +176,18 @@ impl Messung {
         RenderingServer::singleton().viewport_set_measure_render_time(sicht.get_viewport_rid(), false);
         let mitte: Vec<f32> = self.werte.iter_mut().map(|w| stelle(w, 0.5)).collect();
         let mut t = self.flug.take()?;
-        t += &format!("\n\nIm Stehen auf höchster Stufe {:.2} ms, davon:", mitte[0]);
+        t += &format!("\n\nIm Stehen auf höchster Stufe {} ms{}", komma(mitte[0], 2), if self.stufen.is_empty() { "" } else { ", davon:" });
         for (name, w) in &mut self.stufen {
-            t += &format!("\n{name} {:.2}", stelle(w, 0.5));
+            t += &format!("\n{name} {}", komma(stelle(w, 0.5), 2));
         }
         t += "\n\nOhne das wäre es anders um:";
         for (i, (name, ..)) in TEILE.iter().enumerate() {
             // Against the mean of before and after: a chip gets warm.
-            t += &format!("\n{name} {:+.2}", mitte[2 * i + 1] - 0.5 * (mitte[2 * i] + mitte[2 * i + 2]));
+            let um = mitte[2 * i + 1] - 0.5 * (mitte[2 * i] + mitte[2 * i + 2]);
+            t += &format!("\n{name} {}{}", if um < 0. { "−" } else { "+" }, komma(um.abs(), 2));
         }
-        if let Some(mut f) = FileAccess::open("user://leistung.txt", file_access::ModeFlags::WRITE) {
+        t += &format!("\n\nLaden, Sekunden seit dem Start:\n{}\n", crate::profil::marken());
+        if let Some(mut f) = FileAccess::open(DATEI, file_access::ModeFlags::WRITE) {
             f.store_string(&t);
         }
         Some(t)
@@ -165,7 +199,8 @@ impl Messung {
         let stufen = landschaft::vorab::STUFEN;
         // Godot notes a time of its own right before every hook: a step begins where the one before it ended, the first with the picture.
         let Some(erste) = zeiten.iter().position(|z| z.0 == stufen[0]) else { return };
-        let Some(anfang) = zeiten[..erste].iter().rposition(|z| z.0.starts_with("> Render Viewport")) else { return };
+        // The long name only exists while Godot keeps its own record, at a player's there is just the other one.
+        let Some(anfang) = zeiten[..erste].iter().rposition(|z| z.0.starts_with("> Render Viewport") || z.0.starts_with("vp_begin")) else { return };
         let mut vorher = zeiten[anfang].1;
         for (name, um) in &zeiten[erste..] {
             if !stufen.contains(&name.as_str()) {

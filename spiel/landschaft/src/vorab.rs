@@ -21,6 +21,7 @@ pub struct Vorab {
     /// Only says how far the picture has come, while it is being measured.
     stufe: &'static str,
     farbe: bool,
+    werk: Option<fugen::Werk>,
     blaetter: Vec<Blatt>,
     base: Base<CompositorEffect>,
 }
@@ -28,7 +29,7 @@ pub struct Vorab {
 #[godot_api]
 impl ICompositorEffect for Vorab {
     fn init(base: Base<CompositorEffect>) -> Self {
-        Self { stufe: "", farbe: false, blaetter: vec![], base }
+        Self { stufe: "", farbe: false, werk: None, blaetter: vec![], base }
     }
     fn render_callback(&mut self, _wann: i32, was: Option<Gd<RenderData>>) {
         if !self.stufe.is_empty() {
@@ -41,7 +42,7 @@ impl ICompositorEffect for Vorab {
         let Some(mut puffer) = was.get_render_scene_buffers().and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
         if !self.farbe {
             schein(&mut puffer);
-            fugen::rechne(&was, &mut puffer);
+            fugen::rechne(&mut self.werk, &was, &mut puffer);
         } else if puffer.get_msaa_3d() == ViewportMsaa::DISABLED {
             return;
         }

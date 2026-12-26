@@ -144,6 +144,8 @@ pub enum Wunsch {
     Burg,
     /// Flies over a known village and counts the pictures.
     Messen,
+    /// Opens the folder with its numbers.
+    Messdatei,
     Ende,
     Bodenschau,
     /// The older news.
@@ -1185,6 +1187,8 @@ pub struct Tafel {
     rolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
     /// The same for the sheet in the middle.
     blattrolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
+    /// The plate with the time a measurement still takes, its words and the seconds on it.
+    messuhr: Option<(Gd<Control>, Gd<Label>, i32)>,
     nachzug: Option<Nachzug>,
     /// Of the side panel and the sheet: what lies open, how far it was read, for how many pictures to go back there.
     lesestand: [(u64, i32, u8); 2],
@@ -1336,6 +1340,7 @@ impl Tafel {
             ruf: None,
             rolle: None,
             blattrolle: None,
+            messuhr: None,
             nachzug: None,
             lesestand: [(0, 0, 0); 2],
             gruppe_offen: false,
@@ -1575,6 +1580,35 @@ impl Tafel {
         leeren(&self.mitte.knoten);
         self.mitte.knoten.add_child(&r);
         self.takt = 9.;
+    }
+    /// While it is being measured nobody should think that the game hangs: how long it still takes.
+    pub fn messzeit(&mut self, rest: Option<f32>) {
+        let Some(s) = rest.map(|r| r.ceil() as i32) else {
+            if let Some((mut k, ..)) = self.messuhr.take() {
+                k.queue_free();
+            }
+            return;
+        };
+        let w = self.werk.clone();
+        let oben = self.oben + LUFT;
+        let (k, l, da) = self.messuhr.get_or_insert_with(|| {
+            let mut mitte = CenterContainer::new_alloc();
+            mitte.set_mouse_filter(MouseFilter::IGNORE);
+            mitte.set_anchors_and_offsets_preset(LayoutPreset::TOP_WIDE);
+            let mut r = w.rahmen("schild", 12.);
+            let l = w.titel("", 24, true);
+            r.add_child(&l);
+            mitte.add_child(&r);
+            self.wurzel.add_child(&mitte);
+            (mitte.upcast(), l, -1)
+        });
+        if k.get_offset(Side::TOP) != oben {
+            k.set_offset(Side::TOP, oben);
+        }
+        if *da != s {
+            *da = s;
+            l.set_text(&format!("Es wird gemessen, noch {}:{:02}", s / 60, s % 60));
+        }
     }
     /// Messages of a loaded village are old news.
     pub fn vergiss(&mut self, welt: &Welt) {
@@ -5174,7 +5208,7 @@ impl Werk {
             let mut z = self.zeile(8);
             let sichert = if s.tempo < 0. { "" } else { " Dein Dorf wird vorher gesichert." };
             let mut b = self.wortknopf("Leistung messen", halb, Wunsch::Messen);
-            b.hinweis(&umbrich(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder.{sichert} Version {}.", env!("CARGO_PKG_VERSION"))));
+            b.hinweis(&umbrich(&format!("Dauert {}. Erst ein Flug über eine große Stadt, dann verschwinden kurz einzelne Teile vom Bild: So zeigt sich, was sie kosten.{sichert} Version {}.", crate::messung::dauert(), env!("CARGO_PKG_VERSION"))));
             z.add_child(&b);
             if crate::zeichenfaden::moeglich() {
                 z.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
@@ -5263,12 +5297,43 @@ impl Werk {
         }
         v
     }
+    /// The first line large, then the flight, and beside each other what the single parts of a picture cost.
     fn messblatt(&self, t: &str) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
-        for (i, z) in t.lines().enumerate() {
-            v.add_child(&self.text(z, if i == 0 { 30 } else { 19 }, false));
+        let mut teile = t.split("\n\n");
+        let mut oben = self.stapel(2);
+        for (i, z) in teile.next().unwrap_or("").lines().enumerate() {
+            oben.add_child(&if i == 0 { self.titel(z, 34, false) } else { self.text(z, 18, false) });
         }
-        v.add_child(&self.satz("Der Text liegt schon in der Zwischenablage.", 17, 420.));
+        v.add_child(&oben);
+        let mut z = self.zeile(34);
+        // How long the loading took only stands in the text to send.
+        for t in teile.take(2) {
+            let mut s = self.stapel(4);
+            let mut g = self.raster(2, 2);
+            g.add_theme_constant_override("h_separation", 22);
+            for (i, t) in t.lines().enumerate() {
+                if i == 0 {
+                    s.add_child(&self.text(t, 17, false));
+                } else if let Some((was, zahl)) = t.rsplit_once(' ') {
+                    let mut l = self.text(was, 15, false);
+                    l.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                    g.add_child(&l);
+                    let mut l = self.text(zahl, 15, false);
+                    l.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+                    g.add_child(&l);
+                }
+            }
+            s.add_child(&g);
+            z.add_child(&s);
+        }
+        v.add_child(&z);
+        let mut z = self.zeile(14);
+        z.add_child(&self.wortknopf("Datei zeigen", 200., Wunsch::Messdatei));
+        let mut l = self.satz("Zum Verschicken. Derselbe Text liegt auch in der Zwischenablage.", 17, 330.);
+        l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&l);
+        v.add_child(&z);
         v
     }
     /// The last page of a village.

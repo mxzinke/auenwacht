@@ -7,13 +7,12 @@ use godot::classes::{
     rendering_device::{DataFormat, SamplerFilter, SamplerRepeatMode, TextureSamples, TextureUsageBits, UniformType}, rendering_server::ViewportMsaa,
 };
 use godot::prelude::*;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 
 const RADIUS: f32 = 1.6;
 const STEIL: f32 = 1.35;
 thread_local!(static AN: Cell<bool> = const { Cell::new(true) });
 thread_local!(static KRAFT: Cell<f32> = const { Cell::new(2.4) });
-thread_local!(static WERK: RefCell<Option<Werk>> = const { RefCell::new(None) });
 
 /// Turns the shade on or off. Where the picture is drawn on a thread of its own no hook of ours may run: there it is Godot's.
 pub fn schalte(luft: &mut Gd<Environment>, an: bool) {
@@ -27,11 +26,20 @@ pub fn kraft(luft: &mut Gd<Environment>, wie: f32) {
     luft.set_ssao_intensity(wie);
 }
 
-struct Werk {
+/// Belongs to the hook that works with it, and goes with it.
+pub struct Werk {
     /// Depth, depth of an unsmoothed picture, gather, soften, mix.
     schritte: Vec<(Rid, Rid)>,
     linse: Rid,
     spiegel: Rid,
+}
+impl Drop for Werk {
+    fn drop(&mut self) {
+        let Some(mut chip) = RenderingServer::singleton().get_rendering_device() else { return };
+        // What was made from a shader goes with it.
+        self.schritte.iter().for_each(|s| chip.free_rid(s.0));
+        [self.linse, self.spiegel].into_iter().for_each(|l| chip.free_rid(l));
+    }
 }
 fn werk(chip: &mut Gd<RenderingDevice>) -> Option<Werk> {
     let datei = try_load::<RdShaderFile>("res://natur/fugen.glsl").ok()?;
@@ -57,64 +65,62 @@ pub const NORMALEN: &str = "normalen";
 pub const SCHATTEN: &str = "schatten";
 
 /// To be called when the depth is there and nothing else is painted yet.
-pub fn rechne(was: &Gd<RenderData>, puffer: &mut Gd<RenderSceneBuffersRd>) {
+pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<RenderSceneBuffersRd>) {
     let Some(mut chip) = RenderingServer::singleton().get_rendering_device() else { return };
     let Some(lage) = was.get_render_scene_data() else { return };
-    WERK.with_borrow_mut(|w| {
-        if w.is_none() {
-            *w = werk(&mut chip);
-        }
-        let Some(w) = w else { return };
-        let gross = puffer.get_internal_size();
-        let klein = (gross + Vector2i::new(3, 3)) / 4;
-        let glatt = puffer.get_msaa_3d() != ViewportMsaa::DISABLED;
-        let wozu = (TextureUsageBits::SAMPLING_BIT | TextureUsageBits::STORAGE_BIT | TextureUsageBits::CAN_COPY_TO_BIT).ord() as u32;
-        let neu = !puffer.has_texture(ORT, SCHATTEN);
-        let mut blatt = |name: &str, art: DataFormat, mass: Vector2i, lagen: u32| puffer.create_texture(ORT, name, art, wozu, TextureSamples::SAMPLES_1, mass, lagen, 1, true, false);
-        let tiefe = blatt(TIEFE, DataFormat::R32_SFLOAT, gross, 1);
-        let normalen = blatt(NORMALEN, DataFormat::R8G8_UNORM, gross, 1);
-        let fern = blatt("fern", DataFormat::R16_SFLOAT, klein, 4);
-        let eins = blatt("eins", DataFormat::R8G8_UNORM, klein, 4);
-        let zwei = blatt("zwei", DataFormat::R8G8_UNORM, klein, 4);
-        let schatten = blatt(SCHATTEN, DataFormat::R8_UNORM, gross, 1);
-        let an = AN.get();
-        if neu || !an {
-            chip.texture_clear(schatten, Color::WHITE, 0, 1, 0, 1);
-        }
-        // It comes with the depth the way the chip keeps it.
-        let p = lage.get_cam_projection();
-        let mut wie = PackedByteArray::new();
-        for z in [gross.x, gross.y, klein.x, klein.y] {
-            wie.extend(z.to_le_bytes());
-        }
-        for z in [1. / p.cols[0].x, 1. / p.cols[1].y.abs(), p.cols[2].z, p.cols[3].z, RADIUS, KRAFT.get(), STEIL, 0.5, 0.06, 0.02] {
-            wie.extend(z.to_le_bytes());
-        }
-        use UniformType as U;
-        let von = puffer.get_depth_texture_ex().msaa(glatt).done();
-        let bild = |wo: i32, was: Rid| teil(U::IMAGE, wo, &[was]);
-        let sicht = |wo: i32, linse: Rid, was: Rid| teil(U::SAMPLER_WITH_TEXTURE, wo, &[linse, was]);
-        let flach = |v: Vector2i| [(v.x + 7) as u32 / 8, (v.y + 7) as u32 / 8];
-        let mut liste = vec![
-            (if glatt { 0 } else { 1 }, array![&sicht(0, w.linse, von), &bild(1, tiefe), &bild(2, normalen), &bild(3, fern)], flach(gross), 1),
-        ];
-        if an {
-            liste.extend([
-                (2, array![&sicht(0, w.spiegel, fern), &sicht(1, w.linse, normalen), &bild(2, eins)], flach(klein), 4),
-                (3, array![&sicht(0, w.spiegel, eins), &bild(1, zwei)], flach(klein), 4),
-                (3, array![&sicht(0, w.spiegel, zwei), &bild(1, eins)], flach(klein), 4),
-                (4, array![&sicht(0, w.linse, eins), &bild(1, schatten)], flach(gross), 1),
-            ]);
-        }
-        let l = chip.compute_list_begin();
-        for (nr, teile, [x, y], z) in liste {
-            let (stoff, weg) = w.schritte[nr];
-            chip.compute_list_bind_compute_pipeline(l, weg);
-            chip.compute_list_bind_uniform_set(l, UniformSetCacheRd::get_cache(stoff, 0, &teile), 0);
-            chip.compute_list_set_push_constant(l, &wie, wie.len() as u32);
-            chip.compute_list_dispatch(l, x, y, z);
-            chip.compute_list_add_barrier(l);
-        }
-        chip.compute_list_end();
-    });
+    if w.is_none() {
+        *w = werk(&mut chip);
+    }
+    let Some(w) = w else { return };
+    let gross = puffer.get_internal_size();
+    let klein = (gross + Vector2i::new(3, 3)) / 4;
+    let glatt = puffer.get_msaa_3d() != ViewportMsaa::DISABLED;
+    let wozu = (TextureUsageBits::SAMPLING_BIT | TextureUsageBits::STORAGE_BIT | TextureUsageBits::CAN_COPY_TO_BIT).ord() as u32;
+    let neu = !puffer.has_texture(ORT, SCHATTEN);
+    let mut blatt = |name: &str, art: DataFormat, mass: Vector2i, lagen: u32| puffer.create_texture(ORT, name, art, wozu, TextureSamples::SAMPLES_1, mass, lagen, 1, true, false);
+    let tiefe = blatt(TIEFE, DataFormat::R32_SFLOAT, gross, 1);
+    let normalen = blatt(NORMALEN, DataFormat::R8G8_UNORM, gross, 1);
+    let fern = blatt("fern", DataFormat::R16_SFLOAT, klein, 4);
+    let eins = blatt("eins", DataFormat::R8G8_UNORM, klein, 4);
+    let zwei = blatt("zwei", DataFormat::R8G8_UNORM, klein, 4);
+    let schatten = blatt(SCHATTEN, DataFormat::R8_UNORM, gross, 1);
+    let an = AN.get();
+    if neu || !an {
+        chip.texture_clear(schatten, Color::WHITE, 0, 1, 0, 1);
+    }
+    // It comes with the depth the way the chip keeps it.
+    let p = lage.get_cam_projection();
+    let mut wie = PackedByteArray::new();
+    for z in [gross.x, gross.y, klein.x, klein.y] {
+        wie.extend(z.to_le_bytes());
+    }
+    for z in [1. / p.cols[0].x, 1. / p.cols[1].y.abs(), p.cols[2].z, p.cols[3].z, RADIUS, KRAFT.get(), STEIL, 0.5, 0.06, 0.02] {
+        wie.extend(z.to_le_bytes());
+    }
+    use UniformType as U;
+    let von = puffer.get_depth_texture_ex().msaa(glatt).done();
+    let bild = |wo: i32, was: Rid| teil(U::IMAGE, wo, &[was]);
+    let sicht = |wo: i32, linse: Rid, was: Rid| teil(U::SAMPLER_WITH_TEXTURE, wo, &[linse, was]);
+    let flach = |v: Vector2i| [(v.x + 7) as u32 / 8, (v.y + 7) as u32 / 8];
+    let mut liste = vec![
+        (if glatt { 0 } else { 1 }, array![&sicht(0, w.linse, von), &bild(1, tiefe), &bild(2, normalen), &bild(3, fern)], flach(gross), 1),
+    ];
+    if an {
+        liste.extend([
+            (2, array![&sicht(0, w.spiegel, fern), &sicht(1, w.linse, normalen), &bild(2, eins)], flach(klein), 4),
+            (3, array![&sicht(0, w.spiegel, eins), &bild(1, zwei)], flach(klein), 4),
+            (3, array![&sicht(0, w.spiegel, zwei), &bild(1, eins)], flach(klein), 4),
+            (4, array![&sicht(0, w.linse, eins), &bild(1, schatten)], flach(gross), 1),
+        ]);
+    }
+    let l = chip.compute_list_begin();
+    for (nr, teile, [x, y], z) in liste {
+        let (stoff, weg) = w.schritte[nr];
+        chip.compute_list_bind_compute_pipeline(l, weg);
+        chip.compute_list_bind_uniform_set(l, UniformSetCacheRd::get_cache(stoff, 0, &teile), 0);
+        chip.compute_list_set_push_constant(l, &wie, wie.len() as u32);
+        chip.compute_list_dispatch(l, x, y, z);
+        chip.compute_list_add_barrier(l);
+    }
+    chip.compute_list_end();
 }
