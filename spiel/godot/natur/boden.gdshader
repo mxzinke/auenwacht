@@ -120,9 +120,10 @@ void fragment(){
         vec3 nadeln=vec3(.146,.098,.052)*(.66+.62*korn.a);
         c=mix(c,mix(moos,nadeln,smoothstep(.36,.66,.6*fleck.r+.4*korn.g)),wald*.86);
     }
-    // Worn grass turns to dusty earth long before it is a path.
+    // Trodden turf is short and a little paler, only where everybody walks the dusty earth comes through.
     vec3 staub=sand*vec3(.40,.39,.38);
-    c=mix(c,staub,smoothstep(.10,.66,g.r+rand*.13-halme.a*.18)*.62);
+    c*=mix(vec3(1.),vec3(1.12,1.05,.90),smoothstep(.15,.60,g.r));
+    c=mix(c,staub,smoothstep(.46,1.02,g.r+rand*.17-halme.a*.18)*.58);
     float fels=weg.a;
     if (fels>.03) {
         vec4 platte=texture(gestein,UV*.071);

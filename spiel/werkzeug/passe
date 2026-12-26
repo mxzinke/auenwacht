@@ -1,0 +1,31 @@
+#!/bin/bash
+# Was jeder Schritt des Grafikchips kostet:  passe SPUR.txt STAND [BREITExHÖHE]
+# In der Spur trennt »fort WORT« die Abschnitte (blendet alles aus, dessen Shader so heißt). Je Abschnitt zählt das schnellste Bild, MIT=1 misst, ohne die Helfer anzuhalten.
+cd "$(dirname "$0")/.."
+export MESA_VK_WSI_DEBUG=sw XDG_DATA_HOME=$HOME/.cache/auenwacht-messen
+[ -f ../.local/gpu/node.so ] && export LD_PRELOAD=$PWD/../.local/gpu/node.so
+T=$(mktemp)
+# Der Chip gehört für die Messung uns allein: alle vier Spielplätze besetzen, bis das letzte Bild da ist.
+H=$(mktemp); trap 'rm -f "$H"' EXIT
+if [ -z "$MIT" ]; then
+  for i in 1 2 3; do werkzeug/dran spiel bash -c "touch $H.$i; while [ -e $H ]; do sleep .5; done; rm -f $H.$i" > /dev/null 2>&1 & done
+  until [ -e $H.1 ] && [ -e $H.2 ] && [ -e $H.3 ]; do sleep 1; done
+fi
+werkzeug/dran spiel timeout "${FRIST:-400}" xvfb-run -a -s "-screen 0 2560x1664x24" "${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}" --path godot --gpu-profile --disable-vsync --resolution "${3:-1440x900}" -- --spur "$(realpath "$1")" --stand "$2" > "$T" 2>&1
+unset LD_PRELOAD; rm -f "$H"
+python3 - "$T" <<'P'
+import re,sys
+teile=[['Anfang',{}]]
+for l in open(sys.argv[1],errors='replace'):
+    if m:=re.match(r'SPUR ((?:fort|zurueck|msaa) .*)',l): teile.append([m[1],{}])
+    elif m:=re.match(r'\s+-(.+): ([\d.]+)ms',l): teile[-1][1].setdefault(m[1],[]).append(float(m[2]))
+    elif 'panick' in l or 'SCRIPT ERROR' in l: print(l[:200])
+kurz={'Render Depth Pre-Pass':'Tiefe','Render Directional/SpotLight Shadows':'Schatten','Process SSAO':'SSAO','Render Opaque Pass':'Dicht','Render 3D Transparent Pass':'Durchs.','Resolve MSAA':'MSAA','Depth of Field':'Schärfe','Glow':'Glühen','Tonemap':'Ton','Render CanvasItems':'Tafel'}
+print('%-26s'%'',*('%8s'%k for k in kurz.values()),'%8s %8s %3s'%('Rest','Summe','n'))
+for name,d in teile:
+    if not d: continue
+    v={k:min(x[2:] or x) for k,x in d.items()}
+    n=max(len(x) for x in d.values())
+    print('%-26s'%name[:26],*('%8.1f'%v.get(k,0) for k in kurz),'%8.1f %8.1f %3d'%(sum(x for k,x in v.items() if k not in kurz),sum(v.values()),n))
+P
+rm -f "$T"

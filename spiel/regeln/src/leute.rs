@@ -126,6 +126,16 @@ pub enum Haltung {
     Brechen,
     /// A young tree is set into its hole and trodden in with the hands.
     Setzen,
+    /// On the farm, with the flail and with the fork.
+    Dreschen,
+    Gabeln,
+    /// Before the house of the craftsmen, the last two sitting on the bench.
+    Weben,
+    Naehen,
+    Schustern,
+    /// The yoke on or off, grease on an axle.
+    Schirren,
+    Schmieren,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -165,6 +175,16 @@ pub enum Korb {
 pub enum Wirkung {
     /// Puts the thalers for a kept word on the lord's table.
     Lohn(u32),
+    /// Takes his pay, if there is any; mortar for the castle.
+    Sold,
+    Unterhalt,
+    /// The pay table is nailed together; the chest comes on it or off again.
+    Zahltisch,
+    Zahltruhe(bool),
+    /// So far is the cradle; 0 takes it up and carries it in.
+    Wiege(f32),
+    /// A step in a feud.
+    Fehde(crate::fehde::Akt),
     /// A pennant stands at the border: which land, which of its three.
     Marke(u8, u8),
     Bahre(u32),
@@ -288,13 +308,18 @@ pub enum Wirkung {
     Eisloch(u32, u8),
     /// This becomes of that thing in the story.
     Requisit(u32, u8, crate::requisit::Akt),
+    /// A grip on this farm, or on this field of it.
+    Hofwerk(u32, crate::tenne::Griff),
+    /// At the loom and on the bench before this house.
+    Stube(u32, crate::stube::Kunst),
+    Gespann(u32, crate::gespann::Schirr),
 }
 impl Wirkung {
     /// For what only shows once the time is up: the workplace that is in use meanwhile.
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) | Schmuck(_) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) | Gespann(_, crate::gespann::Schirr::Zurueck) | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -401,6 +426,9 @@ pub struct Mensch {
     /// Where the ox and the wagon of whoever leads a team are.
     #[serde(default)]
     pub zug: Option<[Ort; 2]>,
+    /// The ox walks on the rope without its wagon.
+    #[serde(default)]
+    pub lose: bool,
     /// Walks in their sleep.
     #[serde(default)]
     pub schlaf: bool,
@@ -428,6 +456,18 @@ pub struct Mensch {
     pub siege: u8,
     #[serde(default)]
     pub gekaempft: bool,
+    /// The last pay day he was at, counted from one, and how often the purse was empty since.
+    #[serde(default)]
+    pub sold: u32,
+    #[serde(default)]
+    pub offen: u8,
+    /// Came into the village, found their feet and was grown up on these days, counted from one; 0 unknown or not here.
+    #[serde(default)]
+    pub da: u32,
+    #[serde(default)]
+    pub laeuft: u32,
+    #[serde(default)]
+    pub gross: u32,
     /// Takes up a pitchfork when the horn blows this night: 0 for no.
     #[serde(default)]
     pub miliz: u32,
@@ -674,7 +714,7 @@ impl Welt {
             }
             Tun::Tu(h, dauer, wirkung) => {
                 if let (Haltung::Kaufen, Wirkung::Nimm(Stelle::Bau(id), w, _)) = (h, wirkung)
-                    && (!self.bau(id).is_some_and(|b| b.fertig() && b.lager[w] > 0) || !self.staende.iter().any(|s| s.da && s.ware == w && abstand(s.platz, m.ort) < 3.))
+                    && (!self.bau(id).is_some_and(|b| b.fertig() && b.lager[w] > 0) || !self.staende.iter().any(|s| s.offen(self.zeit) && s.ware == w && abstand(s.platz, m.ort) < 3.))
                 {
                     self.verwerfen(m);
                     m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
@@ -720,6 +760,13 @@ impl Welt {
                         | Haltung::Kneten
                         | Haltung::Schmieden
                         | Haltung::Brechen
+                        | Haltung::Dreschen
+                        | Haltung::Gabeln
+                        | Haltung::Weben
+                        | Haltung::Naehen
+                        | Haltung::Schustern
+                        | Haltung::Schirren
+                        | Haltung::Schmieren
                         | Haltung::Setzen
                         | Haltung::Einmaischen
                         | Haltung::Gluehen
@@ -1077,6 +1124,7 @@ impl Welt {
     /// Work that grows with every second. True ends it early.
     fn waehrend(&mut self, m: &mut Mensch, w: Wirkung, dt: f32) -> bool {
         match w {
+            Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -1288,6 +1336,9 @@ impl Welt {
             Wirkung::Stellen(id, k) => return self.stell_hin(m, id, k),
             Wirkung::Festlast(l) => m.festlast = Some(l),
             Wirkung::Festweg => m.festlast = None,
+            Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
+            Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
+            Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
@@ -1299,6 +1350,15 @@ impl Welt {
             Wirkung::Requisit(nr, i, akt) => self.requisit_tut(m, nr, i, akt),
             Wirkung::Heile(id) => self.heile(id),
             Wirkung::Lohn(id) => self.lohn(id),
+            Wirkung::Sold => self.auszahlen(m),
+            Wirkung::Unterhalt => self.unterhalten(),
+            Wirkung::Wiege(k) => self.wiege_steht(m, k),
+            Wirkung::Fehde(a) => self.fehde_akt(m, a),
+            Wirkung::Zahltisch => self.kasse.tisch = true,
+            Wirkung::Zahltruhe(da) => {
+                self.kasse.truhe = da;
+                m.festlast = (!da).then_some(crate::festbau::Festlast::Truhe);
+            }
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
                 if let Some(k) = self.leute.iter_mut().find(|k| k.id == id && k.drin.is_none() && k.hand.is_none() && abstand(k.ort, ich) < 1. && matches!(k.plan.front(), Some(Tun::Tu(Haltung::Spielen | Haltung::Stehen | Haltung::Staunen, _, Wirkung::Nichts)))) {
@@ -1609,7 +1669,13 @@ impl Welt {
         let mut p = Plan::new();
         if let Some(b) = stall {
             let [vor, hier, blick] = self.stellplatz(b);
-            p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
+            if !m.lose {
+                p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
+            }
+            if m.fuhre == Fuhre::Ochse {
+                self.ausspannen(m, b, &mut p);
+                return p;
+            }
         }
         p.push_back(Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Karre(Fuhre::Hand)));
         p
@@ -1701,7 +1767,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
-        if m.krank || m.wund > 0 {
+        if m.krank || m.wund > 0 || self.liegt_im_sterben(m) {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
@@ -1715,6 +1781,9 @@ impl Welt {
         if !wache {
             m.posten = None;
         }
+        if wache && self.sold_plan(m, &mut p) {
+            return p;
+        }
         // An order goes before supper.
         if wache && (h < 11. || m.marsch || m.ziel.is_some() || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
             return p;
@@ -1725,12 +1794,14 @@ impl Welt {
         let laune = (m.id % 7) as f32 * 0.09;
         // Spread the same half hour over individual ticks instead of seven groups.
         let aufbruch = (m.id.wrapping_mul(37) % 244) as f32 * crate::SCHRITT * 24. / crate::TAG;
-        let morgens = auf.max(5.6) + aufbruch - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. } + self.weckzeit(m);
+        let werk = m.arbeit.and_then(|a| self.bau(a)).map(|b| b.art);
+        let baeckt = werk == Some(Backstube);
+        let morgens = if baeckt { crate::nachtleben::BACKZEIT } else { auf.max(5.6) - if werk == Some(Fischer) { 1. } else { 0. } } + aufbruch + self.weckzeit(m);
         // Whoever sits at the tavern stays a little longer.
         let zecht = m.wer != Wer::Kind
             && (21. ..crate::not::SPERRSTUNDE).contains(&h)
             && self.bauten.iter().any(|b| b.art == Taverne && b.lager[Bier] > 0 && (m.drin == Some(b.id) || abstand(b.tuer(), m.ort) < 7.));
-        let nacht = h < morgens || h > 21.6 + laune && !zecht;
+        let nacht = h < morgens || h > if baeckt { 20.6 } else { 21.6 } + laune && !zecht;
         if m.wer != Wer::Kind && h >= morgens {
             if m.tagwerk.tag != self.tag() + 1 {
                 m.tagwerk = Tagwerk { tag: self.tag() + 1, ..Default::default() };
@@ -1781,7 +1852,7 @@ impl Welt {
                 return p;
             }
         }
-        if self.am_feuer(m, nacht, &mut p) {
+        if self.spaetschicht(m, &mut p) || self.am_feuer(m, nacht, &mut p) {
             return p;
         }
         if nacht {
@@ -1808,10 +1879,12 @@ impl Welt {
         let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
         // In the afternoon somebody sees to the supper, whatever else there is to do.
         let leer = m.fuhre == Fuhre::Hand && (h >= 14. && self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt));
-        if (frei || not || leer || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
+        // Before dawn the oven comes first, the errands have time until it is light.
+        let ofen = baeckt && h < auf.max(5.6) && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.hindernis(b).is_none());
+        if (frei || not || leer || !self.arbeitszeit()) && !ofen && self.besorgung(m, &mut p) {
             return p;
         }
-        if self.arbeitszeit() || h < 12. && h > morgens && !frei {
+        if self.arbeitszeit() && !(baeckt && self.ausgebacken()) || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
                 if b.betrieb != Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {
                     if b.kalt_bis > 0 {
@@ -1820,6 +1893,11 @@ impl Welt {
                     self.arbeitspause(m, &b, &mut p);
                     return p;
                 }
+            }
+            // Between two harvests there is the yard.
+            let am_feld = m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Acker | Weide));
+            if am_feld && m.fuhre == Fuhre::Hand && self.arbeitszeit() && self.hoftag(m, &mut p) {
+                return p;
             }
             // No load far and wide: a breather first, then home with the cart.
             if m.fuhre != Fuhre::Hand {
@@ -1830,9 +1908,12 @@ impl Welt {
                 }
                 return self.wagen_heim(m);
             }
-            if self.arbeitszeit() && self.helfen(m, &mut p) {
+            if self.arbeitszeit() && (self.wagenpflege(m, false, &mut p) || self.helfen(m, &mut p) || self.wagenpflege(m, true, &mut p)) {
                 return p;
             }
+        }
+        if m.fuhre == Fuhre::Hand && self.arbeitszeit() && (self.hoftag(m, &mut p) || self.stubentag(m, &mut p)) {
+            return p;
         }
         if frei && h < 12. && self.bauschwung() && self.bauhilfe(m, &mut p) {
             return p;
@@ -1881,7 +1962,7 @@ impl Welt {
         }
         let von = b.tuer();
         if !wunsch.is_empty()
-            && self.staende.iter().any(|s| s.da && wunsch.contains(&s.ware) && self.bau(self.marktort()).is_some_and(|b| self.uebrig(b, s.ware) > 0))
+            && self.staende.iter().any(|s| s.offen(self.zeit) && wunsch.contains(&s.ware) && self.bau(self.marktort()).is_some_and(|b| self.uebrig(b, s.ware) > 0))
             && self.marktgang(m, p)
         {
             return true;
@@ -2373,12 +2454,14 @@ impl Welt {
     fn fuhrwerk(&self, m: &Mensch, b: &Bau, p: &mut Plan) -> bool {
         let ochse = b.art == Ochsenstall;
         let soll = if ochse { Fuhre::Ochse } else { Fuhre::Karre };
-        if m.fuhre == soll {
+        if m.fuhre == soll && !m.lose {
             return self.ladung(m, ochse, p);
         }
         // Nobody harnesses an ox to stand about with it.
         let da = self.ladung(m, ochse, &mut Plan::new());
-        if da {
+        if da && ochse {
+            self.anspannen(m, b, p);
+        } else if da {
             let [_, hier, blick] = self.stellplatz(b);
             p.extend([Tun::Geh(hier), Tun::Schau(blick), Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Karre(soll))]);
         }
@@ -2466,7 +2549,7 @@ impl Welt {
         let mut buden: Vec<_> = self
             .staende
             .iter()
-            .filter(|s| s.da && s.wer != Some(m.id))
+            .filter(|s| s.offen(self.zeit) && s.wer != Some(m.id))
             .map(|s| {
                 let da = self.bau(markt).is_some_and(|b| b.art == Marktplatz && self.uebrig(b, s.ware) > 0);
                 (s.platz, s.blick, (da && braucht(s.ware)).then_some(s.ware))
@@ -2953,7 +3036,7 @@ impl Welt {
         let mut stellen: Vec<(u32, Ort, usize)> = vec![];
         let kirche = self.kirche().map(|b| b.id);
         for b in self.bauten.iter().filter(|b| (b.fertig() || b.kirche_baut()) && b.betrieb != Betrieb::Steht) {
-            if self.tag() < b.kalt_bis {
+            if self.tag() < b.kalt_bis || b.art == Wachturm && self.sold_offen() {
                 continue;
             }
             let soll = b.stellen();
@@ -2965,6 +3048,7 @@ impl Welt {
                 stellen.push((b.id, b.ort, ist));
             }
         }
+        let tag = self.tag();
         // One hand for every place first, so that nothing stands still altogether. The church asks who is left.
         stellen.sort_by_key(|s| (Some(s.0) == kirche, s.2));
         for (id, ort, _) in stellen {
@@ -2984,9 +3068,15 @@ impl Welt {
             // Whoever keeps a stall today has his hands full until the evening.
             let am_stand = |m: &Mensch| self.staende.iter().any(|s| s.wer == Some(m.id));
             let kann = |m: &&Mensch| if vom_bau { m.arbeit == kirche && !m.fest && m.tauglich() } else { m.frei() };
-            let wer = self.dorf().filter(kann).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
+            let wer = self.dorf().filter(kann).min_by(|a, b| am_stand(a).cmp(&am_stand(b)).then(b.neuling(tag).cmp(&a.neuling(tag))).then(wohnt(a).total_cmp(&wohnt(b)))).map(|m| m.id);
             if let Some(m) = wer.and_then(|w| self.leute.iter_mut().find(|m| m.id == w)) {
                 m.arbeit = Some(id);
+                // Whoever has just grown up begins as an apprentice.
+                if m.neuling(tag)
+                    && let Some(b) = self.bau_mut(id).filter(|b| b.lehre.is_none() && b.art != Wachturm)
+                {
+                    b.lehre = wer.map(|w| (w, tag));
+                }
             }
         }
         // No thalers, no work; and fewer places in one part than in the other.
@@ -3221,13 +3311,30 @@ mod tests {
         assert_eq!(teig[0], 0.);
         assert!(pausen[1] > 10. && pausen[2] > 5. && pausen[3] == 0. && teig[3] > 0., "{pausen:?} {teig:?}");
     }
+    /// The wheel of a barrow stops before the stones round the floor of a saw.
+    #[test]
+    fn die_karre_haelt_vor_dem_saegesockel() {
+        let mut w = Welt::neu(1);
+        w.land.baeume.clear();
+        let id = w.stelle_hin(Saege, [25., 26.], 0.4);
+        w.schritt();
+        let b = w.bau(id).unwrap().clone();
+        for x in [b.tuer(), b.welt([3.4, 1.]), b.welt([-3.4, -1.])] {
+            let o = w.karrenplatz(x, Some(b.ort));
+            let l = abstand(o, b.ort);
+            let rad = [0, 1].map(|k| o[k] + (b.ort[k] - o[k]) / l * 1.91);
+            let frei = crate::platz::abstand_kasten(rad, &(b.ort, b.dreh, b.mass())).1;
+            assert!(frei > 0.5, "das Rad steht {frei:.2} m vor dem Boden");
+            assert!(crate::platz::abstand_kasten(o, &(b.ort, b.dreh, b.mass())).1 < 2.8, "zu weit weg");
+        }
+    }
     #[test]
     fn am_stand_nur_kaufen_was_da_ist() {
         let mut w = Welt::neu(1);
         let id = w.stelle_hin(Marktplatz, [24., 12.], 0.);
         let mut m = w.leute.remove(0);
         let heim = w.heim(m.haushalt);
-        w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true });
+        w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true, ab: 0. });
         w.leute.clear();
         let mut p = Plan::new();
         assert!(w.marktgang(&m, &mut p));
@@ -3237,6 +3344,12 @@ mod tests {
         w.bau_mut(heim).unwrap().lager[Kohl] = 2;
         w.buch.rein[Brot as usize] += 1;
         w.buch.rein[Kohl as usize] += 2;
+        // Nobody buys at a stall that is still being put up.
+        p.clear();
+        w.staende[0].ab = w.zeit + 5.;
+        w.marktgang(&m, &mut p);
+        assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
+        w.staende[0].ab = 0.;
         p.clear();
         assert!(w.marktgang(&m, &mut p));
         w.merke(&p, 1);

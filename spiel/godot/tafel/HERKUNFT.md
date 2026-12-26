@@ -18,6 +18,7 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | zeiger | Gemalte Handschuhe und Werkzeuge mit zusätzlicher Kontur, dazu ein gezeichnetes Verbotszeichen. Die Größen stehen als _32 und _64 im Namen. |
 | Straßen | bau/kiesweg, bau/pflaster, bau/hauptstrasse, grund/strasse: das Wegbild mit den eigenen Bodenbildern aus natur/ belegt. grund/matsch, knopf/schuh, knopf/karre: per Skript gezeichnet. |
 | Eiszapfen | grund/eiszapfen: per Skript gemalt (werkzeug/eiszapfen.py). |
+| Wappen der Herren | grund/wappen0 bis wappen2: per Skript gemalt (werkzeug/wappen.py). |
 | Anwendungssymbol | bild.png und bild.icns: Wappen mit Burg, Fluss und Fachwerkhaus, Malvorlage ebenfalls aus dem Bildgenerator von OpenAI. |
 | gesicht | 35 gemalte Bildnisse: je acht Männer und Frauen, sechs Kinder, vier Händler, sechs Fremde, Räuber, Dieb und Wache. Kleidung und Kopfbedeckung folgen den Figuren im Dorf. |
 | schrift | [Alegreya](https://github.com/google/fonts/tree/main/ofl/alegreya) von The Alegreya Project Authors und [Source Sans 3](https://github.com/google/fonts/tree/main/ofl/sourcesans3) von Adobe. Vollständige variable TTF aus Google Fonts, SIL OFL 1.1. Die Lizenztexte liegen neben den Schriften. |

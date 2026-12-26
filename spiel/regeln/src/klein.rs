@@ -108,6 +108,8 @@ pub struct Klein {
     /// Spring, summer, autumn, winter.
     pub jahr: [bool; 4],
     pub regen: bool,
+    /// Only a town has such troubles.
+    pub stadt: bool,
     pub nach: Option<Nach>,
     pub antworten: &'static [Antwort],
 }
@@ -145,7 +147,7 @@ const TAGS: (f32, f32) = (7.5, 17.);
 const ABENDS: (f32, f32) = (18.4, 22.6);
 const NACHTS: (f32, f32) = (21.6, 4.4);
 const MORGENS: (f32, f32) = (4.2, 8.5);
-const K: Klein = Klein { zeit: TAGS, wer: Wer::Alle, mit: Mit::Keiner, wo: Wo::Tuer, tun: [Reden, Zeigen], dazu: None, dinge: &[], jahr: IMMER, regen: false, nach: None, antworten: &[] };
+const K: Klein = Klein { zeit: TAGS, wer: Wer::Alle, mit: Mit::Keiner, wo: Wo::Tuer, tun: [Reden, Zeigen], dazu: None, dinge: &[], jahr: IMMER, regen: false, stadt: false, nach: None, antworten: &[] };
 const fn d(was: Zutat, her: Her, platz: Platz, regung: Regung) -> Auftritt {
     Auftritt { was, her, platz, regung, spaeter: false }
 }
@@ -472,5 +474,60 @@ pub const KLEIN: &[Klein] = &[
     Klein { mit: Nachbar, wo: Drueben, tun: [Zeigen, Reden], dinge: &[d(Zutat::Katze, Stall, Vorn(1.3, 2.6), Sitzt), d(Zutat::Napf, Her::Hand, Vorn(1.1, 1.8), Ruht), d(Zutat::Napf, Her::Hand, Vorn(1.1, -1.8), Ruht)], antworten: &[
         a(&[Tu(Rufen, 1.6), Tu(Winken, 2.45), D(0, Ab(Ziel::Burg)), Tu(Staunen, 5.), Aus], &[Tu(Rufen, 1.6), Tu(Winken, 2.45), Tu(Staunen, 5.)], &[FROH]),
         a(&[Tu(Reden, 5.), D(0, Zum(Ziel::Ding(1))), Tu(Verbeugen, 2.4), D(0, Tut(Frisst)), Aus], &[Tu(Reden, 5.), Tu(Verbeugen, 2.4)], &[BEIDE]),
+    ], ..K },
+    // 62 The town has grown round the house.
+    Klein { stadt: true, mit: Nachbar, wo: Brunnen, tun: [Suchen, Staunen], dinge: &[dann(Zutat::Brett, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+        a(&[Geh(Tuer), Tu(Staunen, 2.5), Aus, Tu(Jubeln, 2.4)], &[Tu(Zeigen, 3.26), Tu(Winken, 2.45), Tu(Lachen, 1.84)], &[GUT]),
+        a(&[Hol(Burg, 0), Geh(Tuer), Tu(Ablegen, 1.2), D(0, Leg), Tu(Haemmern, 5.), Aus, Tu(Zeigen, 3.26)], &[Tu(Zeigen, 3.26), Tu(Lachen, 1.84)], &[FROH]),
+    ], ..K },
+    // 63 Who goes first.
+    Klein { stadt: true, mit: Nachbar, wo: Lager, tun: [Zeigen, Stehen], dazu: Some(Zeigen), antworten: &[
+        a(&[Tu(Winken, 2.45), Geh(Brunnen), Tu(Stehen, 2.), Aus, Tu(Staunen, 2.5)], &[Tu(Winken, 2.45), Tu(Stehen, 2.), Tu(Staunen, 2.5)], &[N]),
+        a(&[Tu(Verbeugen, 2.4), Tu(Stehen, 1.), Tu(Verbeugen, 2.4), Tu(Staunen, 2.5)], &[Tu(Verbeugen, 2.4), Tu(Verbeugen, 2.4), Tu(Suchen, 6.), Aus, Tu(Strecken, 3.7)], &[SIE]),
+    ], ..K },
+    // 64 A lane of one's own.
+    Klein { stadt: true, wo: Tuer, tun: [Zeigen, Reden], dinge: &[d(Zutat::Brett, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+        a(&[Tu(Ablegen, 1.2), D(0, Leg), Tu(Haemmern, 6.), Aus, Tu(Jubeln, 2.4)], &[], &[GUT]),
+        a(&[Tu(Ablegen, 1.2), D(0, Leg), Tu(Haemmern, 6.), Tu(Verbeugen, 2.4), Aus, Tu(Lachen, 1.84)], &[], &[FROH]),
+    ], ..K },
+    // 65 The guide.
+    Klein { stadt: true, mit: Nachbar, wo: Burg, tun: [Zeigen, Reden], dazu: Some(Staunen), antworten: &[
+        kostet(1, a(&[Tu(Zeigen, 3.26), Schau(Brunnen), Tu(Zeigen, 3.26), Schau(Burg), Tu(Zeigen, 3.26), Tu(Verbeugen, 2.4), Aus], &[Tu(Staunen, 5.), Schau(Brunnen), Tu(Staunen, 5.), Tu(Lachen, 1.84)], &[BEIDE])),
+        a(&[Tu(Rufen, 1.6), Alle(Staunen, 2.5), Tu(Zeigen, 3.26), Alle(Lachen, 1.84), Tu(Verbeugen, 2.4), Aus], &[Tu(Staunen, 2.5), Tu(Lachen, 1.84)], &[FROH]),
+    ], ..K },
+    // 66 All is asleep.
+    Klein { stadt: true, zeit: (20.5, 24.), mit: Nachbar, wo: Drueben, tun: [Rufen, Winken], antworten: &[
+        a(&[Tu(Verbeugen, 2.4), Tu(Reden, 6.), Aus], &[Tu(Staunen, 5.), Tu(Suchen, 3.)], &[SIE]),
+        a(&[Tu(Rufen, 1.6), Alle(Staunen, 2.5), Tu(Rufen, 1.6), Aus, Tu(Verbeugen, 2.4)], &[Tu(Staunen, 2.5), Tu(Jubeln, 2.4)], &[FROH]),
+    ], ..K },
+    // 67 Crows for pigeons.
+    Klein { stadt: true, wo: Brunnen, tun: [Zeigen, Rufen], dinge: &[d(Zutat::Kraehe, Her::Wald, Vorn(1.4, 0.4), Frisst), d(Zutat::Kraehe, Her::Wald, Vorn(1.9, -0.4), Frisst), d(Zutat::Kraehe, Her::Wald, Vorn(2.3, 0.2), Ruht)], antworten: &[
+        a(&[Tu(Rufen, 1.6), D(0, Tut(Ruft)), Tu(Winken, 2.45), D(1, Tut(Ruft)), D(2, Tut(Ruft)), Tu(Staunen, 2.5), Aus, Tu(Jubeln, 2.4)], &[], &[GUT]),
+        a(&[Tu(Rufen, 1.6), D(0, Akt::Geht), D(1, Akt::Geht), D(2, Akt::Geht), Tu(Staunen, 2.5), Tu(Winken, 2.45), Aus], &[], &[N]),
+    ], ..K },
+    // 68 A queue.
+    Klein { stadt: true, mit: Nachbar, wo: Burg, tun: [Stehen, Reden], dazu: Some(Stehen), dinge: &[dann(Zutat::Laib, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+        gibt(Brot, 1, a(&[Hol(Burg, 0), Geh(Burg), Tu(Verbeugen, 2.4), Aus, Tu(Essen, 6.), D(0, Akt::Fort)], &[Tu(Staunen, 2.5), Tu(Stehen, 8.), Tu(Staunen, 2.5)], &[GUT])),
+        a(&[Tu(Staunen, 2.5), Tu(Verbeugen, 2.4), Aus, Tu(Winken, 2.45)], &[Tu(Staunen, 2.5), Tu(Weinen, 5.)], &[N]),
+    ], ..K },
+    // 69 The monument.
+    Klein { stadt: true, wo: Brunnen, tun: [Zeigen, Stehen], dinge: &[dann(Zutat::Kraehe, Her::Wald, Obenauf, Ruht), dann(Zutat::Brett, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+        a(&[Tu(Zeigen, 3.26), D(0, Kommt), Tu(Stehen, 14.), Aus, Tu(Stehen, 5.), D(0, Akt::Geht), Tu(Strecken, 3.7)], &[], &[FROH]),
+        a(&[Hol(Burg, 1), Geh(Brunnen), Tu(Ablegen, 1.2), D(1, Leg), Tu(Haemmern, 4.), Tu(Verbeugen, 2.4), Aus], &[], &[GUT]),
+    ], ..K },
+    // 70 Number one.
+    Klein { stadt: true, mit: Nachbar, wo: Drueben, tun: [Zeigen, Reden], dinge: &[d(Zutat::Brett, Her::Hand, Platz::Hand, Ruht)], antworten: &[
+        a(&[Tu(Zeigen, 3.26), Tu(Ablegen, 1.2), D(0, Leg), Tu(Haemmern, 5.), Aus, Tu(Lachen, 1.84)], &[Tu(Suchen, 4.5), Tu(Zeigen, 3.26), Tu(Staunen, 5.)], &[SIE]),
+        a(&[Tu(Ablegen, 1.2), D(0, Leg), Tu(Haemmern, 5.), Tu(Verbeugen, 2.4), Aus], &[Tu(Verbeugen, 2.4), Tu(Lachen, 1.84)], &[BEIDE]),
+    ], ..K },
+    // 71 People in towns do not greet.
+    Klein { stadt: true, mit: Nachbar, wo: Tuer, tun: [Reden, Stehen], dazu: Some(Winken), dinge: &[d(Zutat::Hut, Her::Hand, Obenauf, Ruht)], antworten: &[
+        a(&[Tu(Heben, 1.2), D(0, Nimm), Tu(Strecken, 3.7), D(0, Akt::Kopf), Tu(Verbeugen, 2.4), Aus], &[Tu(Staunen, 2.5), Tu(Winken, 2.45), Tu(Lachen, 1.84)], &[BEIDE]),
+        a(&[Tu(Heben, 1.2), D(0, Nimm), Geh(Ihm), Tu(Stehen, 0.8), D(0, Gib), Aus, Tu(Winken, 2.45)], &[Tu(Staunen, 5.), D(0, Akt::Kopf), Tu(Stehen, 3.)], &[SIE]),
+    ], ..K },
+    // 72 The crow misses its monument.
+    Klein { stadt: true, wer: Wieder, wo: Brunnen, tun: [Zeigen, Staunen], dinge: &[d(Zutat::Kraehe, Her::Wald, Vorn(1.3, 0.4), Ruft)], nach: Some(Nach(AB + 69, &[0])), antworten: &[
+        a(&[Tu(Verbeugen, 2.4), D(0, Tut(Frisst)), Tu(Stehen, 10.), Aus, Tu(Lachen, 1.84)], &[], &[FROH]),
+        a(&[Tu(Reden, 5.), D(0, Akt::Geht), Tu(Staunen, 2.5), Aus, Tu(Winken, 2.45)], &[], &[GUT]),
     ], ..K },
 ];

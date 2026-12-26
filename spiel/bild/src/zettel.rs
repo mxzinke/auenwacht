@@ -5,25 +5,34 @@ use godot::prelude::*;
 use std::rc::Rc;
 
 pub type Zettel = Rc<dyn Fn() -> Gd<Control>>;
-/// A button whose hint is a little slip with pictures and numbers instead of a sentence.
+/// A hint that is a little slip with pictures and numbers instead of a sentence; hangs on whatever it speaks of.
 #[derive(GodotClass)]
-#[class(base=Button, init, internal)]
-pub struct Zettelknopf {
-    base: Base<Button>,
-    pub zettel: Option<Zettel>,
+#[class(no_init, base=RefCounted, internal)]
+struct Gemalt {
+    zettel: Zettel,
 }
 const MERK: &str = "hinweis";
+const MERK_GEMALT: &str = "zettel";
 /// What a thing says when the mouse rests on it.
 pub trait Hinweis {
     fn hinweis(&mut self, was: &str);
+    /// The same with pictures. The name tells one slip from the next.
+    fn zettel(&mut self, name: &str, was: Zettel);
 }
 impl<T: Inherits<Control> + Inherits<godot::classes::Object>> Hinweis for Gd<T> {
     fn hinweis(&mut self, was: &str) {
         self.clone().upcast::<godot::classes::Object>().set_meta(MERK, &was.to_variant());
     }
+    fn zettel(&mut self, name: &str, was: Zettel) {
+        self.hinweis(name);
+        self.clone().upcast::<godot::classes::Object>().set_meta(MERK_GEMALT, &Gd::from_object(Gemalt { zettel: was }).to_variant());
+    }
 }
 pub fn lies(k: &Gd<Control>) -> String {
     if k.has_meta(MERK) { k.get_meta(MERK).to_string() } else { String::new() }
+}
+pub fn gemalt(k: &Gd<Control>) -> Option<Zettel> {
+    k.has_meta(MERK_GEMALT).then(|| k.get_meta(MERK_GEMALT).to::<Gd<Gemalt>>().bind().zettel.clone())
 }
 /// The thing under the mouse that has something to say: itself, or what it lies in.
 pub fn unter(k: Gd<Control>) -> Option<(Gd<Control>, String)> {

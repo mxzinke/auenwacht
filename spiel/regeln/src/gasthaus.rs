@@ -243,7 +243,7 @@ impl Welt {
     }
     /// The one place where the house earns.
     fn gastgeld(&mut self, n: i32) {
-        self.taler += n;
+        self.bucht(crate::kasse::Posten::Verkauf, n);
         self.herberge.verdient += n;
     }
     /// Travellers a day, without those who come to us anyway.

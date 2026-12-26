@@ -103,7 +103,9 @@ fn ein_reisender_schlaeft_oben_und_zahlt() {
     assert!(w.zimmer(gast).unwrap().satt, "ohne Abendbrot ins Bett");
     let (vorher, zeche) = (w.taler, w.zeche(w.wer(gast).unwrap()));
     assert!(bis(&mut w, 12., |w| w.herberge.naechte > 0), "geht, ohne zu zahlen");
-    assert_eq!(w.taler, vorher + zeche);
+    assert_eq!(w.herberge.verdient, zeche);
+    // Somebody else may have paid for something in the same night.
+    assert!(w.taler >= vorher + zeche);
     let m = w.wer(gast).unwrap();
     assert!(m.hoch == 0. && m.drin.is_none() && m.buendel, "{:?} {}", m.drin, m.hoch);
     assert!(bis(&mut w, 8., |w| w.wer(gast).is_none()), "geht nicht weiter");

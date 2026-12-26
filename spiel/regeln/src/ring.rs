@@ -334,7 +334,7 @@ impl Welt {
         for s in z.stuecke.iter().filter(|s| s.nein.is_none()) {
             verbaut(&mut w, s.art, s.a, s.b, s.dreh, true);
         }
-        z.zu = !z.stuecke.is_empty() && !self.karte.erreicht(&w, self.bauten[0].tuer(), self.eingang()).1;
+        z.zu = !z.stuecke.is_empty() && self.haelt_dicht(&w).1.is_ok();
         z
     }
     fn zug_roh(&self, grund: &[Grund], punkte: &[Ort], zu: bool, wege: &[Vec<Ort>]) -> Zug {
@@ -765,6 +765,24 @@ impl Welt {
     pub fn ring_fehlt(&self) -> bool {
         !self.ring.zu && self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss).count() < 12
     }
+    /// Where one still slips round or through the wall: between two loose ends, or wherever the way passes it closest.
+    pub fn luecke(&self) -> Option<Ort> {
+        if self.ring.zu || !self.ring.gibt_es {
+            return None;
+        }
+        let w = self.waende_mit(true);
+        let weg = self.karte.schlupf(&w, self.bauten[0].tuer(), self.eingang())?;
+        let nah = |p: Ort| weg.iter().map(|q| abstand(p, *q)).fold(f32::MAX, f32::min);
+        let stuecke: Vec<(u32, Ort, Ort)> = self.bauten.iter().filter(|b| b.art != Eckturm && b.haelt()).filter_map(|b| b.wehr.as_ref().map(|w| (b.id, w.a, w.b))).collect();
+        let lose = |i: u32, p: Ort| stuecke.iter().all(|s| s.0 == i || abstand(s.1, p) > 0.3 && abstand(s.2, p) > 0.3);
+        let enden: Vec<Ort> = stuecke.iter().flat_map(|s| [(s.0, s.1), (s.0, s.2)]).filter(|&(i, p)| lose(i, p)).map(|x| x.1).collect();
+        let paare = enden.iter().enumerate().flat_map(|(k, a)| enden[k + 1..].iter().map(move |b| (abstand(*a, *b), mitte(*a, *b))));
+        let zwischen = paare.filter(|x| x.0 < 60.).map(|(l, m)| (nah(m) + l * 0.2, m)).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 < 18.);
+        zwischen.map(|x| x.1).or_else(|| {
+            let zur = |p: &Ort| stuecke.iter().map(|s| zur_strecke(*p, s.1, s.2).0).fold(f32::MAX, f32::min);
+            weg.iter().min_by(|a, b| zur(a).total_cmp(&zur(b))).copied()
+        })
+    }
     pub(crate) fn setze_wehr(&mut self, art: Art, a: Ort, b: Ort, dreh: f32, stufe: u8, fertig: bool) -> u32 {
         let id = self.setze(art, mitte(a, b), dreh, None, false);
         let x = self.bau_mut(id).unwrap();
@@ -869,8 +887,12 @@ impl Welt {
         let mut w = haeuser.to_vec();
         self.wehr_waende(&mut w);
         let w = self.waende_auf(w, true);
-        let (innen, offen) = self.karte.erreicht(&w, self.bauten[0].tuer(), self.eingang());
-        let mut r = Ring { zu: !offen, innen, gibt_es: true, ..Ring::default() };
+        let (innen, dicht) = self.haelt_dicht(&w);
+        // The village has grown over the end of the road: whoever comes to us comes from farther out now.
+        if let Ok(Some(p)) = dicht {
+            self.einfahrt = Some(p);
+        }
+        let mut r = Ring { zu: dicht.is_ok(), innen, gibt_es: true, ..Ring::default() };
         let stuecke: Vec<(u32, Ort, Ort)> = self.bauten.iter().filter_map(|b| b.wehr.as_ref().filter(|_| b.art != Eckturm).map(|w| (b.id, w.a, w.b))).collect();
         for (i, a, b) in &stuecke {
             let n = stuecke.iter().filter(|(j, c, d)| i != j && [(a, c), (a, d), (b, c), (b, d)].iter().any(|(p, q)| abstand(**p, **q) < 0.2)).map(|x| x.0).collect();
@@ -900,28 +922,31 @@ impl Welt {
             self.melde(Was::Ring(stufe), ort);
         }
     }
+    /// Who is inside these walls, and whether they keep the valley out. If the end of the road lies inside as well, the
+    /// place farther out where strangers come from then: on along the road, a good way past the wall.
+    fn haelt_dicht(&self, w: &[bool]) -> (Vec<bool>, Result<Option<Ort>, ()>) {
+        let burg = self.bauten[0].tuer();
+        let (innen, dabei) = self.karte.erreicht(w, burg, self.eingang());
+        if !dabei {
+            return (innen, Ok(None));
+        }
+        let (b, e) = (self.bauten[0].ort, self.eingang_roh());
+        let l = abstand(b, e).max(1.);
+        let weiter = (0..200).map(|k| k as f32).map(|k| [e[0] + (e[0] - b[0]) / l * k, e[1] + (e[1] - b[1]) / l * k]);
+        let draussen = |p: &Ort| Land::feld(*p).is_some_and(|f| !innen[f] && !w[f] && self.karte.kosten[f] > 0);
+        let vorn: Vec<Ort> = weiter.filter(draussen).collect();
+        let Some(&p) = vorn.get(14).or(vorn.last()) else { return (innen, Err(())) };
+        // Not some corner behind a hedge: the valley itself lies out there, and a gate leads to it.
+        let aussen = self.karte.erreicht(w, p, p).0.iter().filter(|x| **x).count();
+        (innen, if aussen < 4000 { Err(()) } else { Ok(Some(p)) })
+    }
     /// Walls from before the plan kept clear of the end of the road: strangers came out of the grass inside, and the
     /// ring never counted as shut. The wall stays, they come from farther out.
     pub(crate) fn alte_einfahrt(&mut self) {
         if !self.ring.gibt_es || self.ring.zu {
             return;
         }
-        let (innen, dabei) = self.karte.erreicht(&self.waende_mit(true), self.bauten[0].tuer(), self.eingang());
-        if !dabei {
-            return;
-        }
-        // On along the road, a good way past the wall.
-        let (b, e) = (self.bauten[0].ort, self.eingang_roh());
-        let l = abstand(b, e).max(1.);
-        let weiter = (0..200).map(|k| k as f32).map(|k| [e[0] + (e[0] - b[0]) / l * k, e[1] + (e[1] - b[1]) / l * k]);
-        let draussen = |p: &Ort| Land::feld(*p).is_some_and(|f| !innen[f] && self.karte.kosten[f] > 0);
-        let vorn: Vec<Ort> = weiter.filter(draussen).collect();
-        let Some(&p) = vorn.get(14).or(vorn.last()) else { return };
-        // Not some corner behind a hedge: the valley itself lies out there, and a gate leads to it.
-        let aussen = self.karte.erreicht(&self.waende_mit(true), p, p).0;
-        if aussen.iter().filter(|x| **x).count() < 4000 {
-            return;
-        }
+        let Ok(Some(p)) = self.haelt_dicht(&self.waende_mit(true)).1 else { return };
         self.einfahrt = Some(p);
         // Nobody blows a trumpet for a wall that has stood for years.
         self.geschichte.ring = true;
@@ -1119,7 +1144,8 @@ impl Welt {
         }
         let h = self.stunde();
         let alarm = self.alarm();
-        let offen = (5.4..20.8).contains(&h) && !alarm;
+        // With an army on the meadow nobody leaves the door open. Whoever knocks gets in.
+        let offen = (5.4..20.8).contains(&h) && !alarm && !self.banden.iter().any(|b| b.wartet);
         for i in 0..self.bauten.len() {
             let b = &self.bauten[i];
             if b.art != Tor || !b.haelt() {
@@ -1409,15 +1435,30 @@ impl Welt {
             }
             zahl = kern.len();
             // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
-            for _ in 0..7 {
+            let (mut dorn, mut versucht) = (dorn.clone(), 0);
+            for _ in 0..9 {
                 let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, kapelle) else { break };
                 // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
                 let zu = neins.is_empty() && self.zug(&p, true, &[]).zu;
                 wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 400. }, p, kapelle, kern.iter().map(|b| b.id).collect()));
                 let vorher = kern.len();
                 kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > 11.5));
-                if neins.is_empty() || kern.len() == vorher {
+                if neins.is_empty() {
                     break;
+                }
+                if kern.len() == vorher {
+                    // Nobody to leave outside: the line itself keeps away from where it was refused, a few times.
+                    versucht += 1;
+                    if versucht > 4 {
+                        break;
+                    }
+                    for n in &neins {
+                        for (i, j) in (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))).filter(|(i, j)| i * i + j * j < 26) {
+                            if let Some(f) = Land::feld([n[0] + i as f32, n[1] + j as f32]) {
+                                dorn[f] += 900.;
+                            }
+                        }
+                    }
                 }
             }
         }

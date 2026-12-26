@@ -226,6 +226,31 @@ impl Karte {
         let gut = z.is_some_and(|z| da[z]);
         (da, gut)
     }
+    /// The way through, field by field, if there is one: for whoever looks for the hole in a wall.
+    pub(crate) fn schlupf(&self, wand: &[bool], von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+        let geht = |f: usize| !wand[f] && self.grund.get(f).is_some_and(|&g| g != 255) && !self.fels.get(f).is_some_and(|&x| x);
+        let frei: Vec<bool> = (0..N * N).map(geht).collect();
+        let (a, z) = (self.nah_in(&frei, von)?, self.nah_in(&frei, nach)?);
+        let mut her = vec![usize::MAX; N * N];
+        let mut reihe = std::collections::VecDeque::from([a]);
+        her[a] = a;
+        while let Some(f) = reihe.pop_front() {
+            if f == z {
+                break;
+            }
+            for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
+                if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && her[h] == usize::MAX {
+                    her[h] = f;
+                    reihe.push_back(h);
+                }
+            }
+        }
+        let mut weg = vec![z];
+        while her[*weg.last()?] != a {
+            weg.push(*her.get(*weg.last()?).filter(|x| **x != usize::MAX)?);
+        }
+        Some(weg.into_iter().map(Land::ort).collect())
+    }
     /// All fields somebody gets to on this map.
     pub(crate) fn von_hier(&self, von: Ort) -> Vec<bool> {
         let frei: Vec<bool> = self.kosten.iter().map(|&k| k > 0).collect();

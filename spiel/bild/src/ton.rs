@@ -22,6 +22,69 @@ struct Buch {
 struct Stimme {
     knoten: Gd<AudioStreamPlayer3D>,
     rest: f32,
+    /// How much of it reaches the ear. When all voices are taken, the faintest gives way.
+    zu_hoeren: f32,
+}
+/// What stands in the way of a sound: the box of a building in its own measure.
+struct Klotz {
+    nach_innen: Transform3D,
+    halb: Vector2,
+    hoch: f32,
+}
+impl Klotz {
+    /// Metres that the way from one place to the other runs through it. Whoever works inside is not hidden by it.
+    fn dicke(&self, von: Vector3, nach: Vector3) -> f32 {
+        let (a, b) = (self.nach_innen * von, self.nach_innen * nach);
+        if a.x.abs() < self.halb.x + 0.4 && a.z.abs() < self.halb.y + 0.4 {
+            return 0.;
+        }
+        let d = b - a;
+        let (mut ein, mut aus) = (0f32, 1f32);
+        for (o, r, tief, hoch) in [(a.x, d.x, -self.halb.x, self.halb.x), (a.y, d.y, -2., self.hoch), (a.z, d.z, -self.halb.y, self.halb.y)] {
+            if r.abs() < 1e-5 {
+                if o < tief || o > hoch {
+                    return 0.;
+                }
+                continue;
+            }
+            let (t, u) = ((tief - o) / r, (hoch - o) / r);
+            ein = ein.max(t.min(u));
+            aus = aus.min(t.max(u));
+        }
+        (aus - ein).max(0.) * d.length()
+    }
+}
+/// How much the houses swallow on the way, 0 to 1.
+fn gedaempft(kloetze: &[Klotz], von: Vector3, nach: Vector3) -> f32 {
+    1. - (-kloetze.iter().map(|k| k.dicke(von, nach)).sum::<f32>() / 4.).exp()
+}
+/// How much stands around a place: 0 in the meadow, 1 in a yard with walls on all sides.
+fn umbaut(kloetze: &[Klotz], ort: Vector3) -> f32 {
+    let nah: Vec<&Klotz> = kloetze.iter().filter(|k| (k.nach_innen * ort).length() < 11. + k.halb.length()).collect();
+    let trifft = |k: usize| {
+        let a = k as f32 * std::f32::consts::TAU / 16.;
+        nah.iter().any(|h| h.dicke(ort, ort + Vector3::new(a.sin(), 0.05, a.cos()) * 9.) > 0.2)
+    };
+    (0..16).filter(|&k| trifft(k)).count() as f32 / 16.
+}
+/// The ear sits on the way from the place in view up to the eye, the lower the closer one looks.
+/// What is on the screen then lies in front of it, as wide to the ears as to the eyes.
+fn ohr(ziel: Vector3, auge: Vector3) -> Vector3 {
+    let d = auge - ziel;
+    ziel + d.normalized_or_zero() * (2.5 + 0.3 * (d.length() - 14.).max(0.)).min(d.length().max(1.))
+}
+/// Where the sound goes: into the open, into a lane, into a yard, or out over the valley, which answers.
+const RAEUME: [&str; 4] = ["Frei", "Gasse", "Hof", "Tal"];
+fn raum(was: &str, eng: f32, schnee: f32) -> &'static str {
+    if matches!(was, "bell" | "bellSmall" | "horn" | "howl") || was == "thud" && eng < 0.2 {
+        return "Tal";
+    }
+    // Snow swallows every echo.
+    match eng * (1. - 0.6 * schnee) {
+        e if e < 0.22 => "Frei",
+        e if e < 0.5 => "Gasse",
+        _ => "Hof",
+    }
 }
 pub struct Ton {
     buch: Buch,
@@ -43,7 +106,14 @@ pub struct Ton {
     stunde: i32,
     hofklang: f32,
     raeuber: usize,
+    ohr: Gd<AudioListener3D>,
+    kloetze: Vec<Klotz>,
+    /// Seconds until it looks again what has been built.
+    kloetze_alt: f32,
+    schnee: f32,
 }
+/// Beyond this nothing is heard, in metres from the ear.
+const WEITE: f32 = 85.;
 const BETTEN: [&str; 9] = ["wind", "gale", "leaves", "dawn", "birds", "crickets", "rain", "lake", "murmur"];
 fn db(x: f32) -> f32 {
     if x < 0.0005 { -80. } else { 20. * x.log10() }
@@ -57,10 +127,59 @@ fn bus(name: &str) {
         s.set_bus_send(i, "Master");
     }
 }
+fn raeume() {
+    let mut s = AudioServer::singleton();
+    if s.get_bus_effect_count(0) == 0 {
+        // A feast, a storm and the bells together stay below what the speakers take.
+        let mut e = AudioEffectHardLimiter::new_gd();
+        e.set_ceiling_db(-1.);
+        s.add_bus_effect(0, &e);
+    }
+    for n in RAEUME {
+        if s.get_bus_index(n) >= 0 {
+            continue;
+        }
+        bus(n);
+        let i = s.get_bus_index(n);
+        s.set_bus_send(i, "Klang");
+        if n == "Tal" {
+            // The far slope answers, and a little later the one behind it.
+            let mut e = AudioEffectDelay::new_gd();
+            e.set_tap1_active(true);
+            e.set_tap1_delay_ms(340.);
+            e.set_tap1_level_db(-15.);
+            e.set_tap1_pan(-0.4);
+            e.set_tap2_active(true);
+            e.set_tap2_delay_ms(610.);
+            e.set_tap2_level_db(-21.);
+            e.set_tap2_pan(0.5);
+            s.add_bus_effect(i, &e);
+        }
+        let (gross, nass) = match n {
+            "Gasse" => (0.22, 0.13),
+            "Hof" => (0.38, 0.2),
+            "Tal" => (0.75, 0.1),
+            _ => continue,
+        };
+        let mut e = AudioEffectReverb::new_gd();
+        e.set_room_size(gross);
+        e.set_damping(0.62);
+        e.set_wet(nass);
+        e.set_dry(1.);
+        e.set_hpf(0.12);
+        e.set_predelay_msec(if n == "Tal" { 90. } else { 14. });
+        e.set_predelay_feedback(0.);
+        s.add_bus_effect(i, &e);
+    }
+}
 impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         bus("Klang");
         bus("Musik");
+        raeume();
+        let mut ohr = AudioListener3D::new_alloc();
+        eltern.add_child(&ohr);
+        ohr.make_current();
         let buch: Buch = serde_json::from_str(&FileAccess::get_file_as_string("res://klang/sounds.json").to_string()).unwrap_or_default();
         let mut dateien = HashMap::new();
         for s in buch.shots.values() {
@@ -74,11 +193,11 @@ impl Ton {
             .map(|_| {
                 let mut k = AudioStreamPlayer3D::new_alloc();
                 k.set_bus("Klang");
-                k.set_unit_size(9.);
-                k.set_max_distance(85.);
-                k.set_attenuation_filter_cutoff_hz(6500.);
+                k.set_unit_size(8.);
+                k.set_panning_strength(1.7);
+                k.set_max_distance(WEITE);
                 eltern.add_child(&k);
-                Stimme { knoten: k, rest: 0. }
+                Stimme { knoten: k, rest: 0., zu_hoeren: 0. }
             })
             .collect();
         let mut flach = |b: &str| {
@@ -119,6 +238,10 @@ impl Ton {
             stunde: -1,
             hofklang: 1.,
             raeuber: 0,
+            ohr,
+            kloetze: vec![],
+            kloetze_alt: 0.,
+            schnee: 0.,
         }
     }
     fn zufall(&mut self) -> f32 {
@@ -151,14 +274,41 @@ impl Ton {
         self.ton_bei(was, ort, laut, 0.95 + 0.1 * z);
     }
     fn ton_bei(&mut self, was: &str, ort: Vector3, laut: f32, hoehe: f32) {
+        let ohr = self.ohr.get_position();
+        let weg = ort.distance_to(ohr);
+        if weg > WEITE {
+            return;
+        }
+        let zu = gedaempft(&self.kloetze, ort, ohr);
+        let laut = laut * (1. - 0.55 * zu);
+        let zu_hoeren = laut * (8. / weg.max(8.));
         let Some((s, von, dauer)) = self.schnitt(was) else { return };
-        let Some(k) = self.stimmen.iter_mut().find(|k| k.rest <= 0.) else { return };
+        let frei = self.stimmen.iter().position(|k| k.rest <= 0.);
+        let Some(i) = frei.or_else(|| (0..self.stimmen.len()).min_by(|&a, &b| self.stimmen[a].zu_hoeren.total_cmp(&self.stimmen[b].zu_hoeren)).filter(|&i| self.stimmen[i].zu_hoeren < zu_hoeren)) else { return };
+        let raum = raum(was, umbaut(&self.kloetze, ort), self.schnee);
+        let k = &mut self.stimmen[i];
         k.rest = dauer;
+        k.zu_hoeren = zu_hoeren;
         k.knoten.set_position(ort);
+        k.knoten.set_bus(raum);
+        // Air takes the highs with the distance, a house takes most of what is left.
+        k.knoten.set_attenuation_filter_db(-24.);
+        k.knoten.set_attenuation_filter_cutoff_hz(((700. + 17000. / (1. + (weg / 12.).powf(1.4))) * (1. - 0.85 * zu)).max(240.));
         k.knoten.set_stream(&s);
         k.knoten.set_volume_db(db(laut));
         k.knoten.set_pitch_scale(hoehe);
         k.knoten.play_ex().from_position(von).done();
+    }
+    /// Turns the head to where one looks, and knows what has been built.
+    fn hoere(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, kamera: &Kamera, dt: f32) {
+        let b = kamera.ist;
+        let ziel = Vector3::new(b.x, welt.land.y([b.x, b.z]).max(0.), b.z);
+        self.ohr.set_transform(Transform3D::new(kamera.knoten.get_transform().basis, ohr(ziel, kamera.knoten.get_position())));
+        self.kloetze_alt -= dt;
+        if self.kloetze_alt < 0. {
+            self.kloetze_alt = 2.;
+            self.kloetze = haeuser.kloetze(welt).map(|(lage, [x, z], hoch)| Klotz { nach_innen: lage.affine_inverse(), halb: Vector2::new(x / 2., z / 2.), hoch }).collect();
+        }
     }
     /// What a workplace sounds like while somebody is at it.
     fn hoefe(&mut self, welt: &Welt, mitte: regeln::Ort, h: f32, dt: f32) {
@@ -179,6 +329,7 @@ impl Ton {
                 Art::Weide => &[("sheep", 0.3), ("flockBell", 0.25)],
                 Art::Ochsenstall => &[("cow", 0.25)],
                 Art::Gaestehaus if !welt.herberge.zimmer.is_empty() && (17. ..21.5).contains(&h) => &[("mugs", 0.25), ("babble", 0.2)],
+                Art::Bauernhof => &[("pig", 0.22), ("hen", 0.25)],
                 Art::Taverne if (17. ..23.2).contains(&h) => &[("taproom", 0.5), ("mugs", 0.45), ("babble", 0.4)],
                 _ => continue,
             };
@@ -196,12 +347,12 @@ impl Ton {
         }
         let (was, ort, laut) = quellen[(self.zufall() * quellen.len() as f32) as usize % quellen.len()];
         // The animals sleep at night.
-        if (h < 5.5 || h > 21.) && matches!(was, "sheep" | "flockBell" | "cow") {
+        if (h < 5.5 || h > 21.) && matches!(was, "sheep" | "flockBell" | "cow" | "pig" | "hen") {
             return;
         }
         self.bei(was, Vector3::new(ort[0], welt.land.y(ort) + 1.5, ort[1]), laut);
     }
-    pub fn zeige(&mut self, welt: &Welt, wetter: landschaft::Wetter, kamera: &Kamera, schlaege: &[Schlag], tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, wetter: landschaft::Wetter, kamera: &Kamera, schlaege: &[Schlag], tempo: f32, dt: f32) {
         for s in &mut self.stimmen {
             if s.rest > 0. {
                 s.rest -= dt;
@@ -216,8 +367,9 @@ impl Ton {
                 self.knoepfe.stop();
             }
         }
-        let auge = kamera.knoten.get_position();
-        for s in schlaege.iter().filter(|s| s.ort.distance_to(auge) < 75.) {
+        self.schnee = wetter.schnee;
+        self.hoere(welt, haeuser, kamera, dt);
+        for s in schlaege {
             let (was, laut) = match s.was {
                 "axt" => ("chop", 0.9),
                 "spalten" => ("chop", 0.7),
@@ -228,13 +380,19 @@ impl Ton {
                 "fels" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
                 "balg" => ("bellows", 0.45),
                 "zisch" => ("quench", 0.6),
-                "dreschen" => ("swipe", 0.35),
+                "dreschen" | "gabel" => ("swipe", 0.35),
+                "flegel" => ("thud", 0.3),
+                "webt" => ("thud", 0.12),
+                "leisten" => ("hammer", 0.18),
+                "teig" => ("dough", 0.35),
+                "schieber" => ("oven", 0.3),
                 "kelle" => ("splash", 0.18),
                 "spaten" => ("coal", 0.25),
                 "eis" => ("stoneCut", 0.4),
                 "plumps" => ("thud", 0.35),
                 "huhn" => ("hen", 0.35),
                 "hund" => ("dog", 0.6),
+                "gaense" => ("geese", 0.5),
                 "hieb" => ("swipe", 0.5),
                 "stroh" => ("swipe", 0.3),
                 "bogen" => ("arrow", 0.7),
@@ -294,20 +452,22 @@ impl Ton {
                 if hoerbar { k.play() } else { k.stop() }
             }
             if hoerbar {
-                k.set_volume_db(db(*ist * 2.2));
+                k.set_volume_db(db(*ist * 3.4));
             }
         }
         // Single callers out of the wood.
         self.naechster_ruf -= dt * still;
         if self.naechster_ruf < 0. {
-            self.naechster_ruf = 5. + 14. * self.zufall();
+            // In a hard winter the wood howls, and every dog has an answer.
+            let heult = nacht > 0.7 && welt.jahreszeit() == 3 && welt.strenger_winter();
+            self.naechster_ruf = if heult { 9. + 9. * self.zufall() } else { 5. + 14. * self.zufall() };
             let z = self.zufall();
             let (w, r) = (self.zufall() * 6.28, 22. + 20. * self.zufall());
             let ort = Vector3::new(b.x + r * w.sin(), 9., b.z + r * w.cos());
             let ruf = if nacht > 0.7 {
                 if j == 0 && z < 0.4 {
                     "nightingale"
-                } else if j == 3 && z < 0.2 {
+                } else if j == 3 && z < if heult { 0.75 } else { 0.2 } {
                     "howl"
                 } else {
                     "owl"
@@ -323,7 +483,10 @@ impl Ton {
                     _ => "hen",
                 }
             };
-            self.bei(ruf, ort, 0.35);
+            self.bei(ruf, ort, if ruf == "howl" && heult { 0.6 } else { 0.35 });
+            if heult && ruf == "howl" && self.zufall() < 0.5 {
+                self.bei("dog", Vector3::new(b.x - 14. * w.sin(), 1., b.z - 14. * w.cos()), 0.3);
+            }
         }
         // The lake talks in its sleep: now and then while it freezes, a lot when it breaks up.
         self.naechstes_eis -= dt * still;
@@ -405,6 +568,50 @@ impl Ton {
                 self.musik.set_stream(&s);
                 self.musik.play();
                 self.musikpause = s.get_length() as f32 + 70.;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn haus(x: f32, z: f32) -> Klotz {
+        Klotz { nach_innen: Transform3D::new(Basis::IDENTITY, Vector3::new(-x, 0., -z)), halb: Vector2::new(3., 3.), hoch: 6. }
+    }
+    #[test]
+    fn haeuser_daempfen_und_gassen_hallen() {
+        let ohr = Vector3::new(0., 4., 0.);
+        let dorf = [haus(10., 0.)];
+        assert_eq!(gedaempft(&dorf, Vector3::new(0., 1.3, 20.), ohr), 0.);
+        assert!(gedaempft(&dorf, Vector3::new(20., 1.3, 0.), ohr) > 0.6, "hinter dem Haus");
+        assert!(gedaempft(&dorf, Vector3::new(10., 1.3, 0.), ohr) == 0., "wer drin arbeitet, ist zu hören");
+        assert!(gedaempft(&dorf, Vector3::new(20., 1.3, 0.), Vector3::new(0., 40., 0.)) < 0.05, "von oben ist der Weg frei");
+        let gasse: Vec<Klotz> = (-2..=2).flat_map(|k| [haus(-5., k as f32 * 6.), haus(5., k as f32 * 6.)]).collect();
+        let (offen, eng) = (umbaut(&gasse, Vector3::new(60., 1., 0.)), umbaut(&gasse, Vector3::new(0., 1., 0.)));
+        assert!(offen == 0. && eng > 0.6, "{offen} {eng}");
+        assert_eq!((raum("hammer", offen, 0.), raum("hammer", eng, 0.), raum("bell", eng, 0.)), ("Frei", "Hof", "Tal"));
+    }
+    #[test]
+    fn das_ohr_kommt_mit_der_kamera_herunter() {
+        let ziel = Vector3::ZERO;
+        let weit = |m: f32| ohr(ziel, Vector3::new(0., 0.6, 0.8) * m).length();
+        assert!((weit(10.) - 2.5).abs() < 0.01 && weit(45.) > 11. && weit(45.) < 13. && weit(150.) < 44.);
+    }
+    /// Whatever the code asks for by name has to lie in the book of cuts.
+    #[test]
+    fn jeder_klang_ist_da() {
+        let buch: Buch = {
+            // The server that runs the checks has the sources only.
+            let Ok(t) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../godot/klang/sounds.json")) else { return };
+            serde_json::from_str(&t).unwrap()
+        };
+        for quelle in [include_str!("lib.rs"), include_str!("ton.rs")] {
+            for ruf in [".bei(\"", ".klick(\""] {
+                for rest in quelle.split(ruf).skip(1) {
+                    let was = rest.split('"').next().unwrap();
+                    assert!(was.contains(',') || was.is_empty() || buch.shots.contains_key(was), "{was} fehlt");
+                }
             }
         }
     }

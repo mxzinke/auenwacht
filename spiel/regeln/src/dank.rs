@@ -88,7 +88,7 @@ impl Welt {
         let Some(b) = self.bitten.iter_mut().find(|b| b.id == id && b.dank) else { return };
         b.dank = false;
         let (name, n) = (b.name.clone(), b.lohn);
-        self.taler += n;
+        self.bucht(crate::kasse::Posten::Dank, n);
         let ort = self.bauten[0].tuer();
         self.melde(Was::Lohn(name, n), ort);
     }

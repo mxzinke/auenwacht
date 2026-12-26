@@ -109,7 +109,7 @@ impl Welt {
     }
     /// The one place where he is paid.
     fn meistergeld(&mut self, n: i32) {
-        self.taler -= n;
+        self.bucht(crate::kasse::Posten::Bauen, -n);
     }
     pub fn ist_meister(&self, id: u32) -> bool {
         self.baumeister.da.as_ref().is_some_and(|g| g.mensch == id)

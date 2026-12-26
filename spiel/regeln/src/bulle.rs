@@ -1,6 +1,7 @@
 //! The breeding bull. A cattle dealer brings him on a rope, he stands on one pasture, the cows of the farms calve, and
 //! now and then he goes for a walk through the town until somebody with a rope is quicker.
 use crate::leute::{Fuhre, Haltung, Rolle, Tun, Wer, Wirkung};
+use crate::kasse::Posten;
 use crate::welt::Was;
 use crate::wunsch::Rang;
 use crate::{Art::*, Bau, Land, Mensch, Ort, SCHRITT, Welt, abstand};
@@ -169,8 +170,7 @@ impl Welt {
     }
     /// The one place where beasts cost or bring something.
     fn viehgeld(&mut self, n: i32) {
-        self.taler += n;
-        self.vieh.verdient += n.max(0);
+        self.bucht(if n.abs() == PREIS { Posten::Bauen } else { Posten::Verkauf }, n);
     }
     pub fn ist_viehhaendler(&self, id: u32) -> bool {
         self.vieh.haendler == Some(id)
@@ -197,7 +197,7 @@ impl Welt {
         }
         let Some(ort) = self.anbinden(m.ort) else {
             // The pasture is gone. So is he, and the thalers come back.
-            self.taler += PREIS;
+            self.viehgeld(PREIS);
             self.vieh.bulle = self.vieh.bulle.take().filter(|b| b.lage != Lage::Strick(m.id));
             return Some(VecDeque::from(fort));
         };
@@ -325,6 +325,7 @@ impl Welt {
         }
         if n > 0 {
             self.viehgeld(n * KALB);
+            self.vieh.verdient += n * KALB;
             let ort = self.wer(wer).map_or([0.; 2], |m| m.ort);
             self.melde(Was::Vieh(n as u8, 4), ort);
         }

@@ -152,8 +152,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         Eck::Erker => haengeturm(w, V(b / 2. - 0.3, 0., tiefe / 2. - 0.3), 0.8, DECKE + sockel, traufe + 1.8, 2.6, dach::dachton(s, c)),
         Eck::Ohne => {}
     }
-    bau.treppe = Some([x, t / 2., stufen(sockel) as f32, 0.636 + sockel]);
-    treppe(w, x, t, sockel);
+    bau.treppe = Some(treppe(w, x, t, sockel));
     let schlot = achse * (if links { -1.15 } else { 1.15 }) + Y * (traufe + spannweite * k * 0.5 + 0.75) - achse.kreuz(Y) * (first * 0.24);
     dorf::kamin(w, bau, schlot, 0.74);
     let licht = V(x - x.signum() * 0.74, 2.5 + sockel, t / 2. + 0.16);
@@ -232,7 +231,8 @@ fn erdgeschoss(w: &mut Werk, b: f32, t: f32, sockel: f32, tuer: f32, fenster: f3
 fn stufen(sockel: f32) -> i32 {
     if sockel > 0.5 { 7 } else if sockel > 0. { 4 } else { 3 }
 }
-fn treppe(w: &mut Werk, x: f32, t: f32, sockel: f32) {
+/// The steps before a door. Gives back where they are: middle, wall, how many and how high.
+pub fn treppe(w: &mut Werk, x: f32, t: f32, sockel: f32) -> [f32; 4] {
     let n = stufen(sockel);
     // Three more lie in the ground and lead down to it where it falls away before the door.
     for j in -2..=n {
@@ -252,6 +252,7 @@ fn treppe(w: &mut Werk, x: f32, t: f32, sockel: f32) {
             w.brett(0.343, HOLZ, p, p + V(0., -(0.636 + sockel) * 6. / 7., 6. * 0.277), 0.114);
         }
     }
+    [x, t / 2., n as f32, 0.636 + sockel]
 }
 /// A turret that hangs on the corner of the upper floor, on a cup of dressed stone.
 pub fn haengeturm(w: &mut Werk, m: V, r: f32, y: f32, oben: f32, spitz: f32, c: V) {

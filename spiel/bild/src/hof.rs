@@ -1,5 +1,5 @@
 //! Yards, carts and graves: everything that is neither house nor good.
-use crate::formen::{Stoffe, lage, netz, sicht};
+use crate::formen::{Rohflaeche, Stoffe, einsetzen, lage, netz, rohnetz, sicht};
 use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
@@ -10,6 +10,7 @@ use regeln::hof::{Stueck, Zeug};
 use regeln::leute::{Fuhre, Haltung, Rolle, Tun, Wirkung};
 use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
+use std::sync::{Arc, mpsc};
 use zimmerei::{Netz, Spur, Zier, spur, ziere};
 
 const FERN: f32 = 38.;
@@ -29,6 +30,8 @@ struct Hof {
     steht: f32,
     von: usize,
 }
+/// The end of the shaft, seen from the wagon.
+const JOCH: Vector3 = Vector3::new(0., 0.72, 1.36);
 struct Karren {
     knoten: Gd<Node3D>,
     ladung: Gd<MultiMesh>,
@@ -37,6 +40,8 @@ struct Karren {
     /// How far the shafts are lifted.
     hebt: f32,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3, f32)>,
+    /// Lies on the shaft while the ox is in its stable.
+    joch: Gd<MeshInstance3D>,
     geladen: Option<(Ware, u16)>,
     /// Middle and direction of a cart behind an ox.
     ort: Ort,
@@ -61,10 +66,64 @@ fn rutscht(u: f32, winkel: f32) -> Transform3D {
     let dreh = Transform3D::new(Basis::IDENTITY, rad) * Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, winkel * faellt), Vector3::ZERO) * Transform3D::new(Basis::IDENTITY, -rad);
     dreh * Transform3D::new(Basis::IDENTITY, Vector3::new(0., -0.62 * faellt, -1.25 * raus))
 }
+type Arbeit = Box<dyn FnOnce() + Send>;
+/// Two helpers beside the game. A whole village takes in its washing at the same hour, that is no reason for thirty threads.
+struct Faeden(mpsc::Sender<Arbeit>);
+impl Faeden {
+    fn neu() -> Self {
+        let (hin, her) = mpsc::channel::<Arbeit>();
+        let her = Arc::new(std::sync::Mutex::new(her));
+        for _ in 0..2 {
+            let her = her.clone();
+            std::thread::spawn(move || {
+                while let Ok(a) = {
+                    let h = her.lock().unwrap();
+                    h.recv()
+                } {
+                    a();
+                }
+            });
+        }
+        Self(hin)
+    }
+    fn los(&self, a: impl FnOnce() + Send + 'static) {
+        let _ = self.0.send(Box::new(a));
+    }
+}
+thread_local!(static FAEDEN: Faeden = Faeden::neu());
+/// One thing of a yard: its form, where it stands, and when it goes up.
+type Ding = (Arc<zimmerei::Bau>, Transform3D, (f32, f32));
+/// What is drawn in one go, seen from its own middle, and from where on the far picture will do.
+struct Haufen {
+    dinge: Vec<Ding>,
+    wo: Transform3D,
+    grenze: f32,
+}
+/// The same in numbers for Godot, near and far.
+type Gerechnet = Vec<(Transform3D, f32, [Vec<Rohflaeche>; 2])>;
+fn rechne(haufen: Vec<Haufen>) -> Gerechnet {
+    let haufen_in = |h: &Haufen, fern: bool| {
+        let mut n = vec![];
+        h.dinge.iter().for_each(|(b, t, folge)| dazu(&mut n, if fern { &b.fern } else { &b.nah }, *t, *folge));
+        rohnetz(&n)
+    };
+    haufen.iter().map(|h| (h.wo, h.grenze, [haufen_in(h, false), haufen_in(h, true)])).collect()
+}
+/// A yard on the way: worked out beside the game, then handed to Godot piece by piece.
+struct Kommt {
+    her: mpsc::Receiver<Gerechnet>,
+    da: Option<Gerechnet>,
+    netze: Vec<Gd<ArrayMesh>>,
+    stand: u64,
+    spur: u64,
+    null: Transform3D,
+    lichter: Vec<Vector3>,
+}
 pub struct Hoefe {
     wurzel: Gd<Node3D>,
-    bau: HashMap<(Zier, u64), zimmerei::Bau>,
-    spuren: HashMap<(Spur, u64), zimmerei::Bau>,
+    kommt: HashMap<u32, Kommt>,
+    bau: HashMap<(Zier, u64), Arc<zimmerei::Bau>>,
+    spuren: HashMap<(Spur, u64), Arc<zimmerei::Bau>>,
     /// Houses that are looked at next, a few per frame.
     schau: Vec<u32>,
     /// Yards to compare after something was built or paved.
@@ -95,6 +154,8 @@ fn zier(z: Zeug) -> Zier {
         Zeug::Wegweiser => Zier::Wegweiser,
         Zeug::Kapellchen => Zier::Kapellchen,
         Zeug::Strohmann => Zier::Strohmann,
+        Zeug::Tenne => Zier::Tenne,
+        Zeug::Misthaufen => Zier::Misthaufen,
     }
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
@@ -131,6 +192,7 @@ impl Hoefe {
         eltern.add_child(&wurzel);
         Self {
             wurzel,
+            kommt: HashMap::new(),
             bau: HashMap::new(),
             spuren: HashMap::new(),
             schau: vec![],
@@ -143,14 +205,14 @@ impl Hoefe {
             stand: (0, 0, 0),
         }
     }
-    fn stueck(&mut self, z: Zier, saat: u64) -> &zimmerei::Bau {
-        self.bau.entry((z, saat % 3)).or_insert_with(|| ziere(z, saat % 3))
+    fn stueck(&mut self, z: Zier, saat: u64) -> Arc<zimmerei::Bau> {
+        self.bau.entry((z, saat % 3)).or_insert_with(|| Arc::new(ziere(z, saat % 3))).clone()
     }
-    fn paar(&self, k: &mut Gd<Node3D>, nah: &[Netz], fern: &[Netz], stoffe: &Stoffe, grenze: f32) -> Vec<Gd<MeshInstance3D>> {
+    fn paar(k: &mut Gd<Node3D>, netze: [&Gd<ArrayMesh>; 2], grenze: f32) -> Vec<Gd<MeshInstance3D>> {
         let mut v = vec![];
-        for (n, von, bis) in [(nah, 0., grenze), (fern, grenze, 150f32.max(4. * grenze))] {
+        for (n, von, bis) in [(netze[0], 0., grenze), (netze[1], grenze, 150f32.max(4. * grenze))] {
             let mut m = MeshInstance3D::new_alloc();
-            m.set_mesh(&netz(n, stoffe));
+            m.set_mesh(n);
             sicht(&m, von, bis);
             k.add_child(&m);
             v.push(m);
@@ -191,11 +253,12 @@ impl Hoefe {
             }
             let Some(id) = self.schau.pop() else { break };
             let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
-            if self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
+            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
                 self.baue(welt, haeuser, um, Some(id));
                 break;
             }
         }
+        self.nimm(welt, &haeuser.stoffe, false);
         let stoffe = &haeuser.stoffe;
         for (id, h) in &mut self.alle {
             let soll = welt.bau(*id).map_or(0., |b| if b.abriss { h.steht.min(welt.hof_stand(b).0) } else if b.hof_steht == regeln::bauen::ALLES { h.von as f32 } else { welt.hof_stand(b).0 });
@@ -261,35 +324,79 @@ impl Hoefe {
             }
             bleibt
         });
+        self.kommt.retain(|id, _| welt.bau(*id).is_some_and(|b| b.fertig() || b.abriss && b.hof_steht > 0));
+    }
+    /// Hands over what has been worked out, one mesh after the other, and lets the new yard take the place of the old one.
+    fn nimm(&mut self, welt: &Welt, stoffe: &Stoffe, alles: bool) {
+        let mut da = vec![];
+        for (id, k) in &mut self.kommt {
+            if k.da.is_none() {
+                k.da = if alles { k.her.recv().ok() } else { k.her.try_recv().ok() };
+            }
+            let Some(roh) = &k.da else { continue };
+            let _p = landschaft::profil::teil("Hof Netze");
+            while k.netze.len() < 2 * roh.len() && (alles || !landschaft::profil::genug()) {
+                let n = k.netze.len();
+                k.netze.push(einsetzen(&roh[n / 2].2[n % 2], stoffe));
+            }
+            if k.netze.len() == 2 * roh.len() {
+                da.push(*id);
+            }
+            if !alles {
+                break;
+            }
+        }
+        for id in da {
+            let k = self.kommt.remove(&id).unwrap();
+            let Some(b) = welt.bau(id) else { continue };
+            let (soll, von) = welt.hof_stand(b);
+            let von = von.max(1);
+            let mut steht = if alles || soll >= von as f32 { soll } else { 0. };
+            if let Some(h) = self.alle.remove(&id) {
+                h.knoten.clone().queue_free();
+                steht = h.steht.min(von as f32);
+            }
+            let mut knoten = Node3D::new_alloc();
+            knoten.set_transform(k.null);
+            let mut netze = vec![];
+            for (i, (wo, grenze, _)) in k.da.unwrap().into_iter().enumerate() {
+                let mut e = Node3D::new_alloc();
+                e.set_transform(wo);
+                netze.extend(Self::paar(&mut e, [&k.netze[2 * i], &k.netze[2 * i + 1]], grenze));
+                knoten.add_child(&e);
+            }
+            for m in &mut netze {
+                m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
+            }
+            let lampen = k.lichter.into_iter().map(|p| crate::formen::lampe(&mut knoten, p, 7.5, false)).collect();
+            self.wurzel.add_child(&knoten);
+            self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von });
+        }
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
         use std::hash::{Hash, Hasher};
         self.raeume(welt);
         let anfang = self.alle.is_empty();
         let mut gestapelt = std::mem::take(&mut haeuser.gestapelt);
-        let stoffe = &haeuser.stoffe;
         for b in welt.bauten.iter().filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
+            let p = landschaft::profil::teil("Hof Soll");
             let v: Vec<Stueck> = welt.hof_soll(b);
+            drop(p);
             let mut h = std::hash::DefaultHasher::new();
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
             let abdruck = abdruck(&reste, b, um);
-            if self.alle.get(&b.id).is_some_and(|h| h.stand == neu && h.spur == abdruck)
+            let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
+            if schon == Some((neu, abdruck))
                 || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer
             {
                 continue;
             }
-            let (soll, von) = welt.hof_stand(b);
-            let von = von.max(1);
-            let mut steht = if anfang || soll >= von as f32 { soll } else { 0. };
-            if let Some(h) = self.alle.remove(&b.id) {
-                h.knoten.clone().queue_free();
-                steht = h.steht;
-            }
+            let von = welt.hof_stand(b).1.max(1);
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
-            let (mut nah, mut fern, mut lichter, mut eigen) = (vec![], vec![], vec![], vec![]);
+            let (mut dinge, mut lichter, mut eigen) = (vec![], vec![], vec![]);
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
@@ -327,13 +434,20 @@ impl Hoefe {
                 }
                 if b.art == Art::Burg {
                     // What belongs to the castle stands all over the village: each thing is far or near for itself.
-                    let (mut n, mut f) = (vec![], vec![]);
-                    dazu(&mut n, &bau.nah, Transform3D::IDENTITY, folge);
-                    dazu(&mut f, &bau.fern, Transform3D::IDENTITY, folge);
-                    eigen.push((n, f, t, if s.was == Zeug::Kapellchen { 2. * FERN } else { FERN }));
+                    let grenze = if s.was == Zeug::Kapellchen { 2. * FERN } else { FERN };
+                    eigen.push(Haufen { dinge: vec![(bau.clone(), Transform3D::IDENTITY, folge)], wo: t, grenze });
                 } else {
-                    dazu(&mut nah, &bau.nah, t, folge);
-                    dazu(&mut fern, &bau.fern, t, folge);
+                    let mut bau = bau.clone();
+                    if s.was == Zeug::Tenne {
+                        // The boards lie on the slope as it is.
+                        let mitte = (null * t.origin).y;
+                        let form = Arc::make_mut(&mut bau);
+                        for p in form.nah.iter_mut().chain(&mut form.fern).flat_map(|x| &mut x.ort) {
+                            let q = null * (t * Vector3::from_array(*p));
+                            p[1] += welt.land.y([q.x, q.z]) - mitte;
+                        }
+                    }
+                    dinge.push((bau, t, folge));
                 }
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
             }
@@ -341,15 +455,13 @@ impl Hoefe {
                 let bau = self.stueck(Zier::Zaunpfosten, 0);
                 let t = Transform3D { basis: t.basis, origin: p / n };
                 let folge = (wann, wann + 1. / von as f32);
-                dazu(&mut nah, &bau.nah, t, folge);
-                dazu(&mut fern, &bau.fern, t, folge);
+                dinge.push((bau, t, folge));
             }
             for (s, t) in reste {
                 let bau = self.rest(s, b.saat);
                 // The yard hangs on the ground at its middle, the house a little above.
                 let t = zurueck * haeuser.alle[&b.id].lage * t;
-                dazu(&mut nah, &bau.nah, t, (0.5, 0.95));
-                dazu(&mut fern, &bau.fern, t, (0.5, 0.95));
+                dinge.push((bau, t, (0.5, 0.95)));
             }
             if b.art == Art::Fischer {
                 // The boat rocks nowhere, it is tied to the stage.
@@ -363,36 +475,27 @@ impl Hoefe {
                 let (x, z) = plaetze.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
                 let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
                 t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
-                dazu(&mut nah, &bau.nah, t, (0., 0.));
-                dazu(&mut fern, &bau.fern, t, (0., 0.));
+                dinge.push((bau, t, (0., 0.)));
             }
-            let mut k = Node3D::new_alloc();
-            k.set_transform(null);
-            let mut netze = self.paar(&mut k, &nah, &fern, stoffe, FERN);
-            for (nah, fern, t, grenze) in eigen {
-                let mut e = Node3D::new_alloc();
-                e.set_transform(t);
-                netze.extend(self.paar(&mut e, &nah, &fern, stoffe, grenze));
-                k.add_child(&e);
-            }
-            for m in &mut netze {
-                m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
-            }
-            let lampen = lichter.into_iter().map(|p| crate::formen::lampe(&mut k, p, 7.5, false)).collect();
-            self.wurzel.add_child(&k);
-            self.alle.insert(b.id, Hof { knoten: k, stand: neu, spur: abdruck, lampen, netze, licht: -1., steht, von });
+            eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
+            let (hin, her) = mpsc::channel();
+            FAEDEN.with(|f| f.los(move || drop(hin.send(rechne(eigen)))));
+            self.kommt.insert(b.id, Kommt { her, da: None, netze: vec![], stand: neu, spur: abdruck, null, lichter });
+        }
+        if anfang {
+            self.nimm(welt, &haeuser.stoffe, true);
         }
         haeuser.gestapelt = gestapelt;
     }
-    fn rest(&mut self, s: Spur, saat: u64) -> &zimmerei::Bau {
-        self.spuren.entry((s, saat % 3)).or_insert_with(|| spur(s, saat % 3))
+    fn rest(&mut self, s: Spur, saat: u64) -> Arc<zimmerei::Bau> {
+        self.spuren.entry((s, saat % 3)).or_insert_with(|| Arc::new(spur(s, saat % 3))).clone()
     }
     fn karren_bauen(&mut self, art: Zier, id: u32, stoffe: &Stoffe, start: (Ort, f32)) -> Karren {
         let bau = self.stueck(art, id as u64);
         let (nah, fern) = (bau.nah.clone(), bau.fern.clone());
         let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), Vector3::from_array(d.achse).normalized())).collect();
         let mut k = Node3D::new_alloc();
-        self.paar(&mut k, &nah, &fern, stoffe, FERN);
+        Self::paar(&mut k, [&netz(&nah, stoffe), &netz(&fern, stoffe)], FERN);
         let raeder = dreht
             .into_iter()
             .map(|(n, ort, achse)| {
@@ -410,8 +513,16 @@ impl Hoefe {
         mk.set_multimesh(&mm);
         sicht(&mk, 0., 110.);
         k.add_child(&mk);
+        let mut joch = MeshInstance3D::new_alloc();
+        if let Some(mesh) = geraet("joch").filter(|_| art == Zier::Ochsenkarren) {
+            joch.set_mesh(&mesh);
+        }
+        joch.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, std::f32::consts::FRAC_PI_2), JOCH));
+        joch.set_visible(false);
+        sicht(&joch, 0., 110.);
+        k.add_child(&joch);
         self.wurzel.add_child(&k);
-        Karren { knoten: k, ladung: mm, bett: mk, hebt: 0.02, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
+        Karren { joch, knoten: k, ladung: mm, bett: mk, hebt: 0.02, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
@@ -420,7 +531,7 @@ impl Hoefe {
         let weg: Vec<u32> = self
             .karren
             .iter()
-            .filter(|(id, k)| !welt.wer(**id).is_some_and(|m| m.fuhre != Fuhre::Hand && (k.zier == Zier::Handkarren) == (m.fuhre == Fuhre::Karre)))
+            .filter(|(id, k)| !welt.wer(**id).is_some_and(|m| m.fuhre != Fuhre::Hand && !m.lose && (k.zier == Zier::Handkarren) == (m.fuhre == Fuhre::Karre)))
             .map(|(id, _)| *id)
             .collect();
         for id in weg {
@@ -430,6 +541,7 @@ impl Hoefe {
                 Some(b) => {
                     k.ladung.set_instance_count(0);
                     k.geladen = None;
+                    k.joch.set_visible(true);
                     self.geparkt.insert(b.id, k);
                 }
                 None => k.knoten.queue_free(),
@@ -444,16 +556,18 @@ impl Hoefe {
         });
         // After loading, a shed whose carter has the day off shows its cart as well.
         for b in welt.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Art::Karrenschuppen | Art::Ochsenstall)) {
-            if self.geparkt.contains_key(&b.id) || welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre != Fuhre::Hand) {
+            if self.geparkt.contains_key(&b.id) || welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre != Fuhre::Hand && !m.lose) {
                 continue;
             }
             let art = if b.art == Art::Karrenschuppen { Zier::Handkarren } else { Zier::Ochsenkarren };
             let [_, o, z] = welt.stellplatz(b);
-            let w = (z[0] - o[0]).atan2(z[1] - o[1]);
+            let [ochse, wagen] = welt.deichsel(b);
+            let w = if art == Zier::Handkarren { (z[0] - o[0]).atan2(z[1] - o[1]) } else { (ochse[0] - wagen[0]).atan2(ochse[1] - wagen[1]) };
             // The hand cart stands in front of its pusher, the wagon behind the ox.
-            let ort = if art == Zier::Handkarren { [o[0] + 1.19 * w.sin(), o[1] + 1.19 * w.cos()] } else { [o[0] - 3.6 * w.sin(), o[1] - 3.6 * w.cos()] };
+            let ort = if art == Zier::Handkarren { [o[0] + 1.19 * w.sin(), o[1] + 1.19 * w.cos()] } else { wagen };
             let mut k = self.karren_bauen(art, b.id, stoffe, (ort, w));
             k.knoten.set_transform(lage(ort, welt.land.y(ort), if art == Zier::Handkarren { w + std::f32::consts::PI } else { w }));
+            k.joch.set_visible(true);
             self.geparkt.insert(b.id, k);
         }
         // The travelling master leaves his beside the site for as long as he stays, and nobody touches it.
@@ -464,7 +578,7 @@ impl Hoefe {
             laden(&mut k, Some(WERKZEUG));
             self.geparkt.insert(WANDERER, k);
         }
-        for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand) {
+        for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.lose) {
             let art = match (m.fuhre, m.rolle) {
                 (Fuhre::Karre, _) => Zier::Handkarren,
                 (_, Rolle::Haendler(_)) => Zier::Haendlerwagen,
@@ -484,6 +598,9 @@ impl Hoefe {
                 self.karren.insert(m.id, k);
             }
             let k = self.karren.get_mut(&m.id).unwrap();
+            if k.joch.is_visible() {
+                k.joch.set_visible(false);
+            }
             let alt = k.ort;
             // Taking on, the goods come into sight in front of the cart as soon as it is tipped.
             let kippt = leute.kippt(m.id).filter(|_| m.fuhre == Fuhre::Karre && m.haltung != Haltung::Stehen).map(|u| (u, m.traegt.is_none()));

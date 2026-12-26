@@ -70,6 +70,14 @@ pub struct Haushalt {
     /// What the last story left behind: thanks or a grudge.
     #[serde(default)]
     pub dank: f32,
+    /// The baby, and the day the last one was born, counted from one.
+    #[serde(default)]
+    pub kind: Option<crate::leben::Saeugling>,
+    #[serde(default)]
+    pub geburt: u32,
+    /// What they have asked for at the gate, and how often.
+    #[serde(default)]
+    pub gebeten: Vec<(crate::wunsch::Anliegen, u8)>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Grund {
@@ -83,6 +91,7 @@ pub enum Grund {
     Eintoenig,
     Bier,
     KeinBier,
+    KeinSold,
     Tuch,
     KeinTuch,
     Wort,
@@ -214,6 +223,26 @@ pub enum Was {
     Auftrag(crate::herren::Herr, i32),
     /// Nothing above us but the sky and the emperor.
     Frei,
+    /// From now on the guards want so many thalers a week.
+    Soldbeginn(i32),
+    /// He has got no pay, for so many weeks; and he will not come any more.
+    Soldlos(String, u8),
+    Abgedankt(String),
+    /// Nobody has paid the masons, so many times in a row.
+    Broeckelt(u8),
+    /// A cradle, a child, first steps; grown up, with how many others; somebody old lies down.
+    Wiege(String),
+    Geboren(String, String),
+    Laeuft(String),
+    Erwachsen(String, u8),
+    Muede(String),
+    /// The geese leave early, and something has howled in the wood.
+    Gaense,
+    Woelfe,
+    /// A lord has a feud with us, and how it goes.
+    Fehde(crate::herren::Herr, crate::fehde::Kunde),
+    /// The steward has a full page to read, and this is the new year.
+    Jahr(u32),
     /// This part of the church stands; the first stranger has put so many thalers into its box; the town keeps its day.
     Kirche(crate::kirche::Abschnitt),
     Pilger(i32),
@@ -224,6 +253,8 @@ pub enum Tod {
     Hunger,
     Kaelte,
     Kampf,
+    /// In bed, after a long life.
+    Alter,
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Grab {
@@ -307,6 +338,16 @@ pub struct Welt {
     pub baumeister: crate::meister::Baumeister,
     #[serde(default)]
     pub vieh: crate::bulle::Vieh,
+    #[serde(default)]
+    pub leben: crate::leben::Leben,
+    #[serde(default)]
+    pub winter: crate::winter::Winter,
+    #[serde(default)]
+    pub fehden: crate::fehde::Fehden,
+    #[serde(default)]
+    pub jahrbuch: crate::jahr::Jahrbuch,
+    #[serde(default)]
+    pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
@@ -314,6 +355,10 @@ pub struct Welt {
     /// Thalers a visit each dealer is used to turn over with us, the last visit counting half.
     #[serde(default)]
     pub kundschaft: [f32; 4],
+    /// Loads of each good the valleys around have bought of us and not used up yet.
+    #[serde(default)]
+    #[serde(deserialize_with = "crate::reihe")]
+    pub absatz: [f32; WAREN],
     #[serde(default)]
     pub taten: Vec<Tat>,
     /// Dealers of this market day and when each sets out.
@@ -398,6 +443,9 @@ pub struct Welt {
     pub(crate) verschlafen: Vec<(u32, u32)>,
     #[serde(default)]
     pub(crate) nachtposten: Vec<u32>,
+    /// Guards the player has placed during this raid. They stay, whatever happens elsewhere.
+    #[serde(default)]
+    pub(crate) alarmposten: Vec<u32>,
     /// Purses that lie where robbers fell.
     #[serde(default)]
     pub beutel: Vec<crate::truppe::Beutel>,
@@ -718,8 +766,14 @@ impl Welt {
             kerben: [None; WAREN],
             billig: [false; WAREN],
             plaene: Default::default(),
+            leben: Default::default(),
+            winter: Default::default(),
+            fehden: Default::default(),
+            jahrbuch: Default::default(),
+            kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
+            absatz: [0.; WAREN],
             anreise: vec![],
             taten: vec![],
             offen: 1,
@@ -735,6 +789,7 @@ impl Welt {
             schwung: None,
             verschlafen: vec![],
             nachtposten: vec![],
+            alarmposten: vec![],
             beutel: vec![],
             vorsorge: None,
             kampfart: Default::default(),
@@ -962,6 +1017,9 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_einfahrt();
+        // Only now it is known where one can walk.
+        w.alte_tennen();
+        w.posten_pruefen();
         if alt {
             if w.strassen_an_mauern() {
                 w.bruecken_neu();
@@ -1072,10 +1130,12 @@ impl Welt {
         }
         // In which words it is told.
         let nr = match &was {
-            Was::Vorfall(s, _) | Was::Ausgang(s, ..) => self.akte(s.nummer()).map_or(0, |a| a.fassung),
+            Was::Vorfall(s, _) | Was::Ausgang(s, ..) => self.akte(s.nummer()).map_or(0, |a| a.fassung + crate::schritte::MAL * a.mal),
             Was::Szene(..) => self.szene.as_ref().map_or(0, |s| s.fassung),
+            Was::Bitte(_) => self.bitten.last().map_or(0, |b| b.mal),
             _ => 0,
         };
+        self.notiere(&was, nr);
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort, nr });
         if self.meldungen.len() > 60 {
             self.meldungen.pop_front();
@@ -1263,6 +1323,9 @@ impl Welt {
             seit: self.tag(),
             zank: 0.,
             dank: 0.,
+            kind: None,
+            geburt: 0,
+            gebeten: vec![],
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
@@ -1302,6 +1365,7 @@ impl Welt {
         let ort = if self.frei_fuer(0, ort) { ort } else { self.daneben(self.naechste, ort).unwrap_or(ort) };
         let mut m = Mensch { id: self.naechste, name: name.into(), wer, haushalt, rolle, ort, gesicht, leben: 1., ..Mensch::default() };
         m.tagwerk.tag = self.tag() + 1;
+        m.da = self.tag() + 1;
         self.leute.push(m);
         self.naechste
     }
@@ -1472,7 +1536,9 @@ impl Welt {
             self.requisiten_sekunde();
             self.fest_sekunde();
             self.auszug_sekunde();
+            self.maurer_sekunde();
             self.herren_sekunde();
+            self.fehde_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
@@ -1497,7 +1563,12 @@ impl Welt {
                 self.verderben();
                 self.felder_wachsen();
             }
-            5 => self.arbeitspforte(),
+            5 => {
+                self.arbeitspforte();
+                for id in self.bauten.iter().filter(|b| b.art == crate::Art::Bauernhof).map(|b| b.id).collect::<Vec<_>>() {
+                    self.tenne_suchen(id);
+                }
+            }
             11 | 17 => self.arbeitspforte(),
             // Before the ranks are judged.
             16 => {
@@ -1522,6 +1593,11 @@ impl Welt {
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
+        self.kasse_stunde(h);
+        self.leben_stunde(h);
+        self.winter_stunde(h);
+        self.fehde_stunde(h);
+        self.jahr_stunde(h);
         self.kirche_stunde(h);
         self.gasthaus_stunde(h);
         self.meister_stunde(h);
@@ -1608,7 +1684,7 @@ impl Welt {
             let tag = self.tag();
             self.graeber.push(Grab { ort, name: m.name, tag, wer: id, offen: true });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
-                h.trauer = 1.;
+                h.trauer = if woran == Tod::Alter { 0.7 } else { 1. };
             }
             self.bitten_ohne();
         }
