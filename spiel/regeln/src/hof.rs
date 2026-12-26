@@ -81,7 +81,7 @@ impl crate::Art {
     /// Trestle, heap and boards under a roof on posts.
     pub(crate) fn gestelle(self) -> &'static [(Ort, [f32; 2])] {
         match self {
-            Saege => &[([0., -0.48], [2.2, 0.5]), ([0., -1.95], [2.6, 0.5]), ([1.5, 0.75], [0.3, 1.9])],
+            Saege => &[([0., -0.48], [2.2, 0.5]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9])],
             _ => &[],
         }
     }

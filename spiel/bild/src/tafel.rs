@@ -1498,10 +1498,13 @@ impl Tafel {
     fn rolle_anpassen(&mut self) {
         // Neither the side panel nor a sheet grows beyond the picture.
         let bild = self.wurzel.get_size();
-        // An open group of the build bar has a second row: what stands above the bar makes room for it.
-        let reihe = if self.gruppe_offen { 72. } else { 0. };
+        // An open group of the build bar stands on it as a row of cards: what hangs above the bar makes room for them.
+        let gross = |e: &Ecke| e.knoten.get_combined_minimum_size();
+        let reihe = if self.gruppe_offen { (gross(&self.leiste).y - 86.).max(0.) } else { 0. };
         let zug = if reihe > 0. && self.zug.knoten.get_child_count() > 0 { 72. } else { 0. };
-        for (e, y) in [(&mut self.seite, -112. - reihe), (&mut self.widerruf, -112. - reihe - zug)] {
+        // The panel at the side only where the window is so narrow that they would meet.
+        let eng = (bild.x - gross(&self.leiste).x) / 2. < gross(&self.seite).x + 24.;
+        for (e, y) in [(&mut self.seite, -112. - if eng { reihe } else { 0. }), (&mut self.widerruf, -112. - reihe - zug), (&mut self.zug, if reihe > 0. { -112. - reihe } else { -184. })] {
             if e.knoten.get_offset(Side::BOTTOM) != y {
                 e.knoten.set_offset(Side::TOP, y);
                 e.knoten.set_offset(Side::BOTTOM, y);
