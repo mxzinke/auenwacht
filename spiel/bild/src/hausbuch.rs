@@ -148,7 +148,8 @@ impl Werk {
                 let mut b = self.seitenknopf(welt, s, 66., false);
                 b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
                 t.add_child(&b);
-                let mut l = self.satz(s.name(), 15, breit / SCHRIFT.get());
+                // One long word shrinks, it is not torn apart.
+                let mut l = if s.name().contains(' ') { self.satz(s.name(), 15, breit / SCHRIFT.get()) } else { self.passend(self.text(s.name(), 15, false), breit) };
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 l.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
                 if !s.offen(welt) {

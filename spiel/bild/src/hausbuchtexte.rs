@@ -1132,7 +1132,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Maurer", vec![b(Art::Burg), taler(UNTERHALT[0]), Plus, taler(UNTERHALT[1]), wort("je Ausbau"), Zeile, b(Art::Mauer), taler(1), wort(format!("je {} Stück aus Holz, Stein zählt doppelt", UNTERHALT[2])), Zeile, wort("im ersten Jahr die Hälfte")]),
             ],
             "Klick oben auf die Taler, dann siehst du, was am Tag kommt und geht. Reicht das Geld nicht, murrt die Wache, und Ziegel fallen. Bleibt der Sold zweimal aus, geht am Tag darauf eine Wache.".into(),
-            "Ich arbeite umsonst. Es hat nur noch keiner gemerkt, dass man es sieht.",
+            "Ich arbeite umsonst. Man sieht es an der Arbeit.",
         ),
         T::Leben => (
             "Kinder kommen, Alte gehen.",
@@ -1166,7 +1166,7 @@ fn thema(x: Thema) -> Eintrag {
                 ),
             ],
             format!("Du hast {FRIST} Tage Zeit. Dann lagern seine Leute vor dem Dorf und greifen um {STURM} Uhr an. Bis dahin kannst du noch zahlen, aber anderthalbmal so viel. Helfer wollen essen, sonst gehen sie wieder."),
-            "Ich hab den Brief dreimal gelesen. Beim vierten Mal war er immer noch für uns.",
+            "Ich hab den Brief dreimal gelesen. Er wird davon nicht netter.",
         ),
         T::Haendler(g) => {
             let bringt = g.bringt().iter().map(|&(x, n)| if n > 0 { w(x, format!("bis {n}")) } else { w(x, "auf Bestellung") }).collect();
