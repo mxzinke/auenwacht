@@ -183,7 +183,7 @@ fn baue(w: &mut Werk, was: Spur) {
         Zwiebeln => {
             w.block(0.3, Balken, EICHE, V(0., 0.02, 0.06), V(0.04, 0.04, 0.13));
             stab(w, STROH * 0.8, V(0., 0., 0.11), V(0., -0.78, 0.1), 0.018);
-            let n = if w.nah { 9 } else { 5 };
+            let n = if w.nah { 9 } else { 4 };
             for i in 0..12 {
                 let t = i as f32 / 11.;
                 let r = 0.075 - 0.028 * t;

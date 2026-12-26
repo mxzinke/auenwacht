@@ -6,6 +6,19 @@ export PATH=$HOME/.cargo/bin:$PATH
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-ziel/$(basename "$(git rev-parse --show-toplevel)")}
 was=build; [ "$1" = check ] && was=check
 seit=$(date +%s); T=$(mktemp)
+# Steht ein Leihserver da, baut er. HIER=1 baut auf diesem Rechner, ebenso wenn er nicht antwortet.
+if [ -z "$HIER" ] && [ -s "$HOME/.config/auenwacht/fern" ]; then
+  mkdir -p godot/bin; neu=godot/bin/neu.so
+  if [ $was = build ]; then [ -e godot/bin/libauenwacht.so ] && cp godot/bin/libauenwacht.so $neu; export HOL=schnell/libbild.so HIN=$neu; fi
+  KASTEN=1 "$hier/fern" cargo $was --profile schnell -p bild --message-format short > $T 2>&1; gut=$?
+  if [ $gut != 3 ]; then
+    grep -E "error|panicked" $T | head -40; rm -f $T
+    [ $gut = 0 ] || { rm -f $neu; exit $gut; }
+    [ $was = build ] && mv $neu godot/bin/libauenwacht.so
+    echo "$was gut nach $(($(date +%s) - seit)) s (Leihserver)"; exit
+  fi
+  echo "Leihserver antwortet nicht, es wird hier gebaut" >&2; unset HOL HIN
+fi
 "$hier/saat" schnell
 SAG=8 "$hier/dran" bau cargo $was -j"${KERNE:-4}" --profile schnell -p bild --message-format short > $T 2>&1; gut=$?
 grep -E "error|panicked" $T | head -40; rm -f $T

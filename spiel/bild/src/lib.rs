@@ -815,6 +815,10 @@ impl INode3D for Spiel {
             s.frisch(&self.welt, self.uhr);
         }
         self.zeichne(&mut t);
+        // A panel at the left and the open row would lie on top of each other.
+        if self.modus == Modus::Schau && matches!(self.wahl, Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Ader(_) | Wahl::Gebiet(_)) {
+            self.gruppe = None;
+        }
         let stand = tafel::Stand2 {
             wahl: self.wahl,
             modus: self.modus,
