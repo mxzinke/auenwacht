@@ -232,6 +232,7 @@ impl Spiel {
             if titel {
                 (kamera.soll, kamera.ist) = (TITELBLICK, TITELBLICK);
             }
+            kamera.bebt = einstellung("bild", "beben").unwrap_or(1.) > 0.5;
             kamera.stelle(&welt);
             atme();
             let mut ton = lade("Ton", || ton::Ton::neu(&mut b));

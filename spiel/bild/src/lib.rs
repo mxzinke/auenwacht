@@ -127,6 +127,8 @@ struct Spiel {
     gelesen: umzug::Vorgelesen,
     /// Since when one sees the town behind the title.
     titel_seit: f32,
+    /// The gate the ram is working on.
+    gerammt: Option<u32>,
     fundbuero: heil::Fundbuero<Teile>,
     post: Post,
     tempo: f32,
@@ -547,6 +549,7 @@ impl INode3D for Spiel {
             vorgelesen: None,
             gelesen: Default::default(),
             titel_seit: 0.,
+            gerammt: None,
             fundbuero: Default::default(),
             post: Post::default(),
             tempo: 1.,
@@ -947,6 +950,21 @@ impl INode3D for Spiel {
             if let Some((ort, blick)) = rammt.and_then(|r| wehr::trefferstelle(&self.welt, r.0)) {
                 t.leute.schlaege.push(leute::Schlag { was: "torstoss", ort, blick });
             }
+            // The gate that was rammed a moment ago gives way.
+            if let Some((ort, blick)) = self.gerammt.filter(|id| self.welt.bau(*id).is_some_and(|b| !b.haelt())).and_then(|id| wehr::trefferstelle(&self.welt, id)) {
+                t.leute.schlaege.push(leute::Schlag { was: "torbruch", ort, blick });
+            }
+            self.gerammt = self.welt.ramme().filter(|r| r.1 > 0 && self.welt.bau(r.0).is_some_and(|b| b.haelt())).map(|r| r.0);
+            for s in &t.leute.schlaege {
+                let kraft = match s.was {
+                    "torbruch" => 2.,
+                    "torstoss" => 1.,
+                    "baum" => 0.7,
+                    "sturz" => 0.12,
+                    _ => continue,
+                };
+                t.kamera.trifft(s.ort, kraft);
+            }
             t.leute.gaenger(t.kamera.knoten.get_position());
             t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
             t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
@@ -1175,6 +1193,7 @@ impl Spiel {
             ton: t.map_or_else(|| einstellung("ton", "klang").unwrap_or(0.), |t| t.ton.laut),
             musik: t.map_or_else(|| einstellung("ton", "musik").unwrap_or(0.), |t| t.ton.musik_laut),
             blut: t.is_none_or(|t| t.wirkung.blut),
+            beben: t.is_none_or(|t| t.kamera.bebt),
             schein: self.schein,
             vogt: self.vogt,
             zeichenfaden: self.zeichenfaden,
@@ -1852,6 +1871,12 @@ impl Spiel {
                     if let Some(t) = &mut self.teile {
                         t.wirkung.blut = !t.wirkung.blut;
                         merke("bild", "blut", t.wirkung.blut as u8 as f32);
+                    }
+                }
+                Wunsch::Beben => {
+                    if let Some(t) = &mut self.teile {
+                        t.kamera.bebt = !t.kamera.bebt;
+                        merke("bild", "beben", t.kamera.bebt as u8 as f32);
                     }
                 }
                 Wunsch::Schrift(i) => {
