@@ -183,7 +183,7 @@ pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
     }
     if b.art == Art::Tor && w.offen < 0.02 && (auf > 0. || w.schaden > 0.) {
         // It gives way a little more with every blow and shakes in the hinges.
-        let gibt = 0.1 * w.schaden + 0.07 * auf * (auf * 14.).cos();
+        let gibt = 0.1 * w.schaden + 0.085 * auf * (auf * 14.).cos();
         return match k {
             0 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, gibt), ort),
             1 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, -gibt * 0.8), ort),
@@ -438,6 +438,17 @@ fn balken(t: Transform3D) -> Transform3D {
 }
 /// One swing of the ram takes this long.
 pub const TAKT: f32 = 2.;
+/// Seconds since the trunk last met the gate, by the time of the swing.
+pub fn seit_stoss(takt: f32) -> f32 {
+    (takt - 0.62 * TAKT).rem_euclid(TAKT)
+}
+/// Where the head of the ram meets the leaves, and which way it goes.
+pub fn trefferstelle(welt: &Welt, tor: u32) -> Option<(Vector3, f32)> {
+    let b = welt.bau(tor)?;
+    let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };
+    let o = b.welt([0., s * 0.42]);
+    Some((Vector3::new(o[0], fuss(welt, b) + 0.98, o[1]), b.dreh + if s > 0. { PI } else { 0. }))
+}
 /// Slowly back, fast forward: -1 to 1, the blow falls at 0.62 of the time.
 pub fn schwung(seit: f32) -> f32 {
     let t = (seit / TAKT).rem_euclid(1.);

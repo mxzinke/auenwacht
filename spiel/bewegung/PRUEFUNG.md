@@ -134,6 +134,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 |---|---|---|
 | `wache_stehen`, `wache_stehen_tag`, `wachgang`, `wachgang_tag` | Turm, Mauer, Tor | 25.12.2026 |
 | `kampf_stehen`, `schlag`, `schlag_2`, `stoss`, `abwehr`, `abwehr_stoss`, `getroffen`, `getroffen_2` | Überfall | 25.12.2026 |
+| `ausweichen` | Überfall: der Hieb geht vorbei | 26.12.2026 |
 | `sturz`, `sturz_2`, `aufrappeln` | Gefallene, Sturz auf dem Eis | 25.12.2026 |
 | `bogen_stehen`, `schuss` | Turm, Mauer | 25.12.2026 |
 | `rammen`, `rammen_2` | vier Mann am Tor | 25.12.2026 |
