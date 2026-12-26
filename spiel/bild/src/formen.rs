@@ -345,9 +345,16 @@ impl Rohflaeche {
 }
 impl Rohflaeche {
     fn felder(&self) -> VarArray {
+        self.felder_mit(|| ())
+    }
+    /// With a pause after every list: a big one alone takes some milliseconds to copy.
+    fn felder_mit(&self, pause: impl Fn()) -> VarArray {
         let mut felder = VarArray::new();
         felder.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-        let mut setze = |k: ArrayType, v: Variant| felder.set(k.ord() as usize, &v);
+        let mut setze = |k: ArrayType, v: Variant| {
+            felder.set(k.ord() as usize, &v);
+            pause();
+        };
         setze(ArrayType::VERTEX, PackedVector3Array::from(&self.ort[..]).to_variant());
         if !self.normal.is_empty() {
             setze(ArrayType::NORMAL, PackedVector3Array::from(&self.normal[..]).to_variant());
@@ -363,12 +370,16 @@ impl Rohflaeche {
     }
     /// The coarser lists of corners. Godot takes one as soon as its length is less than a point of the screen.
     fn stufen(&self) -> VarDictionary {
+        self.stufen_mit(|| ())
+    }
+    fn stufen_mit(&self, pause: impl Fn()) -> VarDictionary {
         let mut stufen = VarDictionary::new();
         let mut zuvor = self.index.len();
         for (g, weit) in self.grob.iter().zip(STUFEN) {
             if !g.is_empty() && g.len() < zuvor {
                 stufen.set(weit, &PackedInt32Array::from(&g[..]));
                 zuvor = g.len();
+                pause();
             }
         }
         stufen
@@ -417,6 +428,33 @@ impl Einsatz {
     fn neu() -> Self {
         Self { mesh: ArrayMesh::new_gd(), fertig: 0, auftrag: None, eilt: false }
     }
+    /// Only calls into Godot run over there, none of ours.
+    fn packe(&mut self, felder: VarArray, stufen: VarDictionary) {
+        let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), felder.to_variant(), VarArray::new().to_variant(), stufen.to_variant()]);
+        self.auftrag = Some(WorkerThreadPool::singleton().add_task_ex(&packe).high_priority(self.eilt).done());
+    }
+    /// The whole mesh behind the curtain, in short breaths.
+    fn in_atemzuegen(mut self, flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+        use landschaft::atem::{atme, warte};
+        self.eilt = true;
+        for f in flaechen {
+            if f.art == Stoffart::Schein {
+                crate::schein::merke(&mut self.mesh, &f.tangent);
+                continue;
+            }
+            let felder = f.felder_mit(atme);
+            let stufen = f.stufen_mit(atme);
+            self.packe(felder, stufen);
+            let a = self.auftrag.expect("just handed over");
+            warte(|| WorkerThreadPool::singleton().is_task_completed(a));
+            WorkerThreadPool::singleton().wait_for_task_completion(a);
+            self.auftrag = None;
+            atme();
+            f.beziehe(&mut self.mesh, stoffe);
+            atme();
+        }
+        self.mesh.clone()
+    }
     /// Once a picture until the mesh comes, always with the same surfaces.
     fn weiter(&mut self, flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Option<Gd<ArrayMesh>> {
         let mut helfer = WorkerThreadPool::singleton();
@@ -434,9 +472,7 @@ impl Einsatz {
             self.fertig += 1;
         }
         let Some(f) = flaechen.get(self.fertig) else { return Some(self.mesh.clone()) };
-        // Only calls into Godot run over there, none of ours.
-        let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), f.felder().to_variant(), VarArray::new().to_variant(), f.stufen().to_variant()]);
-        self.auftrag = Some(helfer.add_task_ex(&packe).high_priority(self.eilt).done());
+        self.packe(f.felder(), f.stufen());
         None
     }
 }
@@ -469,13 +505,7 @@ impl Einsaetze {
         for f in &alle[self.netze.len()..] {
             // A single big surface would hold up the picture: Godot's threads pack that one.
             if landschaft::atem::arbeitet() && f.iter().any(|r| r.ort.len() > GROSS) {
-                let (mut e, mut da) = (Einsatz::neu(), None);
-                e.eilt = true;
-                landschaft::atem::warte(|| {
-                    da = e.weiter(f, stoffe);
-                    da.is_some()
-                });
-                self.netze.extend(da);
+                self.netze.push(Einsatz::neu().in_atemzuegen(f, stoffe));
                 continue;
             }
             self.netze.push(einsetzen_mit(f, stoffe, landschaft::atem::atme));
