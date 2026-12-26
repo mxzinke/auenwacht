@@ -1107,19 +1107,26 @@ impl Welt {
     /// The nearest places in a growing circle, never two on one spot.
     fn ringsum(&self, art: Art, b: &Bau, anzahl: usize, aus: &mut Vec<(Ort, f32)>) {
         let abst = art.plan().mass[0].max(art.plan().mass[1]) + 1.;
-        for k in 0..700 {
-            // Quarry and mine open downhill, fields lie along the slope.
-            let (o, hang) = self.rundum(art, b.ort, k);
-            if aus.iter().any(|p| abstand(p.0, o) < abst) {
-                continue;
-            }
-            for d in if matches!(art, Steinbruch | Stollen) { [hang, hang + 0.6] } else { [b.dreh, hang] } {
-                if self.pruefe(art, o, d) == Ok(Some(b.id)) {
-                    aus.push((o, d));
-                    break;
+        let vorher = aus.len();
+        // What leans on a neighbour in the end is a place all the same, but only where there is no other.
+        for fremd in [false, true] {
+            for k in 0..700 {
+                // Quarry and mine open downhill, fields lie along the slope.
+                let (o, hang) = self.rundum(art, b.ort, k);
+                if aus.iter().any(|p| abstand(p.0, o) < abst) {
+                    continue;
+                }
+                for d in if matches!(art, Steinbruch | Stollen) { [hang, hang + 0.6] } else { [b.dreh, hang] } {
+                    if self.pruefe(art, o, d).is_ok_and(|x| x == Some(b.id) || fremd && x.is_some()) {
+                        aus.push((o, d));
+                        break;
+                    }
+                }
+                if aus.len() >= anzahl {
+                    return;
                 }
             }
-            if aus.len() >= anzahl {
+            if aus.len() > vorher {
                 return;
             }
         }
