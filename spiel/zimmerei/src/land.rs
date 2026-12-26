@@ -446,8 +446,8 @@ pub fn tenne(w: &mut Werk) {
     let (b, t) = (4.5f32, 3.7f32);
     if !w.nah {
         // Even from afar single boards, and high enough that no hump of the meadow looks through.
-        for i in 0..8 {
-            let (z, d) = ((i as f32 + 0.5) / 8. * t - t / 2., t / 16. - 0.02);
+        for i in 0..7 {
+            let (z, d) = ((i as f32 + 0.5) / 7. * t - t / 2., t / 14. - 0.02);
             let ton = GRAUHOLZ * w.los.zw(0.85, 1.35);
             let stoss = if i % 2 == 0 { [-1.05, 0.95] } else { [-0.3, 1.5] };
             for (l, r) in [(-b / 2., stoss[0]), (stoss[0], stoss[1]), (stoss[1], b / 2.)] {

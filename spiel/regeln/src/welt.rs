@@ -1202,7 +1202,9 @@ impl Welt {
         self.notiere(&was, nr);
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort, nr });
         if self.meldungen.len() > 60 {
-            self.meldungen.pop_front();
+            // Small talk goes first, or by the evening nobody finds the harvest any more. The newest stay as they are.
+            let alt = self.meldungen.iter().take(30).position(|m| matches!(m.was, Was::Vorfall(..) | Was::Ausgang(..) | Was::Szene(..)));
+            self.meldungen.remove(alt.unwrap_or(0));
         }
     }
     // Goods

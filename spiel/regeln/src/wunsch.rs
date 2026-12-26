@@ -107,6 +107,31 @@ pub struct Bitte {
     #[serde(default)]
     pub mal: u8,
 }
+impl Anliegen {
+    /// Days a word has time.
+    pub fn frist(self, zimmermann: bool) -> f64 {
+        match self {
+            // Leave time for the carpenter, but no open-ended promise.
+            Anliegen::Dach if !zimmermann => 4.5,
+            Anliegen::Dach | Anliegen::Wache | Anliegen::Weg => 2.5,
+            // Wine comes on a market day.
+            Anliegen::Fest | Anliegen::Werkzeug => 4.5,
+            _ => 1.2,
+        }
+    }
+}
+/// So much of a kept or broken word is left after an evening, and so much of a no; and below what nobody speaks of it.
+pub(crate) const WORT: (f32, f32) = (0.75, 0.15);
+pub(crate) const ABSAGE: (f32, f32) = (0.6, 0.3);
+/// Days a family remembers a word, or a no.
+pub fn nachtragend(g: crate::welt::Grund) -> u32 {
+    let (bleibt, still) = if g == crate::welt::Grund::Abgewiesen { ABSAGE } else { WORT };
+    let (mut x, mut n) = (1f32, 0);
+    while x > still {
+        (x, n) = (x * bleibt, n + 1);
+    }
+    n
+}
 /// Days a family stays away from the gate once it has had its say, from the market town on.
 const PAUSE: f64 = 7.;
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
@@ -504,14 +529,7 @@ impl Welt {
         let jetzt = self.zeit;
         let zimmermann = self.erlaubt(Wohnhaus);
         if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
-            let frist = match x.was {
-                // Leave time for the carpenter, but no open-ended promise.
-                Anliegen::Dach if !zimmermann => 4.5,
-                Anliegen::Dach | Anliegen::Wache | Anliegen::Weg => 2.5,
-                // Wine comes on a market day.
-                Anliegen::Fest | Anliegen::Werkzeug => 4.5,
-                _ => 1.2,
-            };
+            let frist = x.was.frist(zimmermann);
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
             let haushalt = x.haushalt;
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt && !ja) {
