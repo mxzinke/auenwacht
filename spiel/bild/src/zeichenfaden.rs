@@ -1,7 +1,6 @@
 //! Drawing beside the game instead of in it. Godot decides that before the first line of ours runs, so the choice is written
 //! down for the next start: project.godot names this file as its override. Only on Linux, for nobody has tried it on a Mac.
 use godot::classes::{DirAccess, FileAccess, file_access::ModeFlags};
-use godot::prelude::*;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 const ZETTEL: &str = "user://zeichenfaden.cfg";

@@ -236,6 +236,7 @@ impl Kapitel {
 }
 impl Seite {
     /// The whole book from front to back.
+    #[cfg(any(test, werkzeug))]
     pub fn alle() -> Vec<Seite> {
         let mut v: Vec<Seite> = Kapitel::ALLE.into_iter().flat_map(|k| std::iter::once(Seite::Kapitel(k)).chain(k.inhalt().into_iter().flat_map(|g| g.1))).collect();
         let mut da = std::collections::HashSet::new();

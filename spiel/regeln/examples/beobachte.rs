@@ -37,12 +37,20 @@ fn main() {
             karte(&w, &k.split_whitespace().map(|x| x.parse().unwrap()).collect::<Vec<f32>>());
             continue;
         }
+        let folge = std::env::var("FOLGE").ok().and_then(|f| f.split_once(' ').map(|(a, b)| (a.parse::<u32>().unwrap(), b.parse::<f32>().unwrap())));
         let mut p = pruefer::Pruefer::default();
         p.zeige = std::env::var("ZEIGE").unwrap_or_default();
         p.dreht = std::env::var("DREHT").is_ok();
         while w.stunde() < 23. && w.stunde() >= 5.9 {
             w.schritt();
             p.schritt(&w);
+            // FOLGE="ID HOUR": every tick of one person for eight seconds.
+            if let Some((id, h)) = &folge
+                && (*h..h + 0.267).contains(&w.stunde())
+                && let Some(m) = w.leute.iter().find(|m| m.id == *id)
+            {
+                println!("{:.3}h {:.2?} blick {:.2} v {:.2} stau {} weicht {:.2} {:?} plan {:?} pfad {:.1?}", w.stunde(), m.ort, m.blick, m.tempo, m.stau, m.weicht, m.haltung, m.plan.iter().take(2).collect::<Vec<_>>(), m.pfad);
+            }
         }
         println!("## {} – {} Leute, {} Personensekunden draußen\n{}", datei.rsplit('/').next().unwrap(), w.dorf().count(), p.sekunden, p.bericht());
     }

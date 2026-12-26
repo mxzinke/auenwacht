@@ -925,6 +925,8 @@ impl Weg<'_> {
         let soll = soll.clamp(-1.6, 1.6);
         let eilt = soll * m.weicht >= 0. && soll.abs() > m.weicht.abs();
         m.weicht += ((soll - m.weicht) * if eilt { 0.4 } else { 0.12 }).clamp(-dt * 3., dt * 3.);
+        // Out of somebody's way, but not into a fence or a trestle.
+        let geht = |o: Ort| self.karte.tritt(m.ort, o);
         // In a crowd, look beyond the nearest body for a gap.
         if (6..45).contains(&m.stau) && eng {
             // Whoever has found a way through keeps to it, but not for ever.
@@ -942,7 +944,7 @@ impl Weg<'_> {
                 let (s, c) = (k as f32 * std::f32::consts::TAU / 16.).sin_cos();
                 let (a, b) = (x * c - y * s, y * c + x * s);
                 let schritt = [m.ort[0] + a * weg, m.ort[1] + b * weg];
-                if !self.karte.frei(schritt) && self.karte.frei(m.ort) {
+                if !geht(schritt) && self.karte.frei(m.ort) {
                     continue;
                 }
                 let mut luft = 0.76f32;
@@ -990,7 +992,7 @@ impl Weg<'_> {
             let k = weg * 1.15 / l;
             p = [m.ort[0] + (p[0] - m.ort[0]) * k, m.ort[1] + (p[1] - m.ort[1]) * k];
         }
-        if !self.karte.frei(p) && self.karte.frei(gerade) {
+        if !geht(p) && geht(gerade) {
             p = gerade
         }
         // Shoulder to shoulder is close enough: rather along the other than through.
@@ -1006,7 +1008,7 @@ impl Weg<'_> {
             }
         });
         // Pushed towards a wall or the boards one stands rather than going through.
-        if !self.karte.frei(p) && self.karte.frei(m.ort) && self.karte.frei(gerade) { (m.ort, nah_ist) } else { (p, nah_ist) }
+        if !geht(p) && self.karte.frei(m.ort) && geht(gerade) { (m.ort, nah_ist) } else { (p, nah_ist) }
     }
 }
 

@@ -54,6 +54,7 @@ pub struct Pruefer {
 }
 impl Pruefer {
     /// For what only the picture knows.
+    #[allow(dead_code)]
     pub fn merke(&mut self, art: &'static str, wer: String, wo: String) {
         self.zaehl.entry(art).or_default().entry(wer).or_insert((0, wo)).0 += 1;
     }
@@ -154,7 +155,7 @@ impl Pruefer {
                 merke("steht 8 s nur da", format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })), hier(m));
             }
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau >= 30 {
-                if dreht && *steckt < 12 {
+                if dreht && *steckt < 12 && std::env::var("DREHT").ok().and_then(|n| n.parse::<u32>().ok()).is_none_or(|n| n < 2 || n == m.id) {
                     *steckt += 1;
                     let v = &spuren[&m.id].schritte;
                     println!("== steckt {} {:?} {:?}\n{}", hier(m), m.traegt, m.pfad, v[v.len().saturating_sub(14)..].join("\n"));

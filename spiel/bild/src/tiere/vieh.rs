@@ -181,8 +181,4 @@ impl Tiere {
             crate::leute::seil(&mut halter, &format!("strick_{id}"));
         }
     }
-    /// Where he is and where he looks, for the picture and for the ear.
-    pub fn bulle(&self) -> Option<(Ort, f32)> {
-        self.rinder.get(&BULLE).map(|t| (t.ort, t.blick))
-    }
 }
