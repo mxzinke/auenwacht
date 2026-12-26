@@ -445,7 +445,16 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
 pub fn tenne(w: &mut Werk) {
     let (b, t) = (4.5f32, 3.7f32);
     if !w.nah {
-        w.block(0.4, Brett, GRAUHOLZ * 1.1, Y * -0.03, V(b, 0.12, t));
+        // Even from afar single boards, and high enough that no hump of the meadow looks through.
+        for i in 0..7 {
+            let (z, d) = ((i as f32 + 0.5) / 7. * t - t / 2., t / 14. - 0.02);
+            let ton = GRAUHOLZ * w.los.zw(0.85, 1.35);
+            let stoss = if i % 2 == 0 { [-1.05, 0.95] } else { [-0.3, 1.5] };
+            for (l, r) in [(-b / 2., stoss[0]), (stoss[0], stoss[1]), (stoss[1], b / 2.)] {
+                let ton = ton * w.los.zw(0.92, 1.08);
+                w.block(0.4, Brett, ton, V((l + r) / 2., 0.0, z), V(r - l - 0.03, 0.13, 2. * d));
+            }
+        }
         w.brett(0.9, EICHE, V(-b / 2., 0.52, -t / 2.), V(b / 2., 0.52, -t / 2.), 0.09);
         return;
     }
@@ -456,7 +465,7 @@ pub fn tenne(w: &mut Werk) {
         // Every other row is cut in another place.
         let stoss = if i % 2 == 0 { [-1.05, 0.95] } else { [-0.3, 1.5] };
         for (l, r) in [(-b / 2., stoss[0]), (stoss[0], stoss[1]), (stoss[1], b / 2.)] {
-            let y = w.los.zw(-0.036, -0.03);
+            let y = w.los.zw(-0.018, -0.012);
             let ton = ton * w.los.zw(0.92, 1.08);
             w.block(0.2 + 0.5 * i as f32 / n as f32, Brett, ton, V((l + r) / 2., y, z), V(r - l - 0.012, 0.13, t / n as f32 - 0.014));
         }
@@ -471,7 +480,7 @@ pub fn tenne(w: &mut Werk) {
     }
     // Chaff and stalks that stay in the corners.
     for _ in 0..34 {
-        let p = V(w.los.zw(-0.5, 0.5) * b, 0.036, w.los.zw(-0.5, 0.5) * t);
+        let p = V(w.los.zw(-0.5, 0.5) * b, 0.054, w.los.zw(-0.5, 0.5) * t);
         let l = kreis(w.los.zw(0., TAU)) * w.los.zw(0.06, 0.14);
         let ton = STROH * w.los.zw(0.8, 1.15);
         w.brett(1., ton, p - l, p + l + Y * 0.006, 0.012);

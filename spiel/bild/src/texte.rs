@@ -104,9 +104,9 @@ pub fn vogt(a: Art) -> &'static str {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
         }
         Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
-        Saege => "Bretter bräuchten wir. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
-        Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
-        Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
+        Saege => "Bretter bräuchten wir, also eine Säge. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
+        Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft, ein Uferhaus! Am Wasser gäbe es Fisch.",
+        Fischer => "Am Uferhaus fehlt noch der Fischer. Vom Ufer aus lachen ihn die Fische aus, sagt er.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
         Berghuette => "Am Waldrand steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
@@ -181,44 +181,6 @@ pub fn meister(a: Art) -> &'static str {
         _ => "Ich hätte da eine Idee. Sie ist groß und aus Stein.",
     }
 }
-/// What somebody at the gate wants, in three words behind their name.
-pub fn will(a: Art) -> &'static str {
-    use Art::*;
-    match a {
-        Forsthuette => "in den Wald",
-        Holzfaeller => "Bäume fällen",
-        Saege => "sägen",
-        Uferhaus => "ans Wasser",
-        Fischer => "angeln",
-        Wohnhaus => "ein Haus",
-        Berghuette => "an den Berg",
-        Steinbruch => "Steine klopfen",
-        Lager => "ein Lager",
-        Weg => "trockene Schuhe",
-        Bauernhof => "einen Hof",
-        Acker => "säen",
-        Muehle => "mahlen",
-        Handwerkerhaus => "eine Werkstatt",
-        Backstube => "backen",
-        Schmiede => "schmieden",
-        Foerster => "Bäume pflanzen",
-        Marktplatz => "einen Markt",
-        Karrenschuppen => "einen Karren",
-        Taverne => "ausschenken",
-        Braukeller => "brauen",
-        Vorposten => "nach drüben",
-        Wachturm => "Wache stehen",
-        Mauer => "Pfähle ums Dorf",
-        Tor => "ein Tor",
-        Salzerei => "Fisch einsalzen",
-        Keller => "einen Keller",
-        Weide => "Schafe",
-        Ochsenstall => "einen Ochsen",
-        Gaestekammer => "Betten für Gäste",
-        Stollen => "in den Berg",
-        _ => "etwas bauen",
-    }
-}
 /// What this trade needs before it: the first missing piece of its chain.
 pub fn grundlage(welt: &Welt, a: Art) -> Art {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
@@ -288,6 +250,24 @@ pub fn kein_anbau(a: Art, an: Art) -> String {
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
     let wann = in_tagen(tage);
     format!("{} kommt {wann} und bringt {}, wenn wir bestellen. Angeschrieben wird nicht. Ich hab gefragt.", g.name(), w.name())
+}
+/// What the steward says when something happens for the first time that one should not miss.
+pub fn moment(w: &regeln::welt::Was) -> Option<&'static str> {
+    use regeln::{welt::Was, wunsch::Rang::*};
+    Some(match w {
+        Was::Rang(Hofdorf) => "Herrschaft! Wir sind jetzt ein Hofdorf. Ich hab mir schon ein neues Schild für meine Tür gemalt.",
+        Was::Rang(Dorf) => "Ein richtiges Dorf! Meine Mutter hat immer gesagt, aus mir wird nichts. Aus dem Dorf schon.",
+        Was::Rang(_) => "Schon wieder größer! Bald kenn ich die Leute nicht mehr. Es hat auch Vorteile.",
+        Was::Ernte(..) => "Das Korn ist reif! Unser erstes. Ich hab schon mal reingebissen. Man muss es wohl erst mahlen.",
+        _ => return None,
+    })
+}
+/// Before and after the click that orders.
+pub fn bestellt_wird(w: Ware, n: u16, preis: i32) -> String {
+    format!("{n} {} bestellen, rund {preis} Taler. Bezahlt wird, wenn der Wagen da ist.", w.name())
+}
+pub fn bestellt(w: Ware, n: u16, tage: u32) -> String {
+    format!("{n} {} bestellt, kommt {}", w.name(), in_tagen(tage))
 }
 /// The dealer stands there and has it on the wagon.
 pub fn am_stand(w: Ware, g: regeln::markt::Gast, tag: u32) -> String {
@@ -378,6 +358,17 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
                 "{n}: Ich hab den Träger angefeuert. Er hat gesagt, ich soll lieber anfassen. Frech.",
             ],
         )
+    } else if fehlt.is_some() && welt.gezaehlt(w)[0] < k as u32 {
+        // Some of it is there, but not enough: nobody says the store is full then.
+        reihum(
+            6,
+            tag,
+            &[
+                "{n}: Noch {m}, und es liegen nur {d} da. Ich hab von hinten gezählt, es wurden nicht mehr.",
+                "{n}: {d} da, {m} gebraucht. Den Rest muss erst wer machen.",
+                "{n}: Es fehlen {m}. {d} haben wir. Ich hab den Bauplan umgedreht, da steht dasselbe.",
+            ],
+        )
     } else if fehlt.is_some() && !welt.dorf().any(|m| m.tauglich() && m.arbeit.is_none()) {
         reihum(
             3,
@@ -411,7 +402,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             ],
         )
     };
-    Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)))
+    Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)).replace("{d}", &welt.gezaehlt(w)[0].to_string()))
 }
 /// The next version whenever there is something new to say, so that nothing comes twice before all had their turn.
 fn reihum<'a>(fach: usize, anlass: u64, worte: &[&'a str]) -> &'a str {
@@ -540,6 +531,10 @@ pub fn haendler(g: regeln::markt::Gast, tag: u32) -> &'static str {
         Kornhaendler => ["Schlechte Zeiten. Für mich. Immer.", "Letztes Jahr war das Korn besser. Sag ich jedes Jahr.", "Ich verdien daran nichts. Frag meine drei Häuser."],
     };
     w[(tag / 4) as usize % 3]
+}
+/// At half past four in the morning nobody has knocked off. They sleep.
+pub fn lage_um(l: Lage, stunde: f32) -> &'static str {
+    if l == Lage::Feierabend && !(5. ..21.).contains(&stunde) { "Schläft" } else { lage(l) }
 }
 pub fn lage(l: Lage) -> &'static str {
     match l {
@@ -764,7 +759,7 @@ pub fn woher(w: Ware) -> &'static str {
         Ware::Mehl => "Aus der Mühle. Der Bäcker macht Brot daraus und eine weiße Nase.",
         Ware::Brot => "Aus der Backstube. Macht satt.",
         Ware::Kohl => "Aus den Gärten. Macht satt und einsam.",
-        Ware::Fisch => "Vom Steg. Macht satt, hält aber nicht lange.",
+        Ware::Fisch => "Vom Fischer. Macht satt, hält aber nicht lange.",
         Ware::Salzfisch => "Hält den ganzen Winter. Der Geschmack auch.",
         Ware::Bier => "Aus dem Braukeller. Für die Laune in der Taverne.",
         Ware::Wolle => "Von der Weide. Die Tuchhändlerin zahlt gut dafür. Das Schaf bekommt nichts.",
@@ -842,8 +837,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Wiege(n) => gut("grund", "wiege", format!("Bei {n} wird eine Wiege gebaut")),
         Was::Geboren(k, n) => gut("grund", "wiege", format!("{k} ist da! Familie {n} schläft vorerst nicht")),
         Was::Laeuft(k) => gut("grund", "wiege", format!("{k} läuft. Drei Schritte, dann der Boden")),
-        Was::Erwachsen(n, 0) => gut("knopf", "leute", format!("{n} ist jetzt groß und sucht eine Lehre")),
-        Was::Erwachsen(n, k) => gut("knopf", "leute", format!("{n} und {k} mehr sind jetzt groß und suchen eine Lehre")),
+        Was::Erwachsen(n, 0) => gut("knopf", "leute", format!("{n} ist jetzt groß und hilft ab heute mit")),
+        Was::Erwachsen(n, k) => gut("knopf", "leute", format!("{n} und {k} mehr sind jetzt groß und helfen ab heute mit")),
         Was::Gaense => schlecht("grund", "eiszapfen", "Die Gänse ziehen früh. Und die Zwiebeln haben sieben Häute".into()),
         Was::Woelfe => schlecht("grund", "eiszapfen", "Heute Nacht hat der Wald geheult. Die Spuren gehen einmal ums Haus".into()),
         Was::Muede(n) => gut("grund", "trauer", format!("{n} ist alt und müde und geht noch einmal durchs Dorf")),
@@ -971,9 +966,9 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
         Was::Neu(a) => gut("bau", &hausbild(*a), format!("Neu: {}", a.name())),
-        Was::Vorfall(s, n) => gut("knopf", if matches!(s, Sache::Verlaufen | Sache::Nachtsuche) { "suche" } else { "anliegen" }, anlass(*s, m.nr, n)),
+        Was::Vorfall(s, n) => gut("knopf", crate::tafel::antwort::blase(*s), anlass(*s, m.nr, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),
-        Was::Szene(nr, n) => gut("knopf", "suche", geschichten::szene(*nr, m.nr, n)),
+        Was::Szene(nr, n) => gut("knopf", "plausch", geschichten::szene(*nr, m.nr, n)),
         Was::Geschafft(s, n) => match s {
             Schwung::Holz => gut("ware", "stamm", format!("Vor dem Mittag schon {}", stueck(*n as u32, Ware::Stamm))),
             Schwung::Essen => gut("ware", "fisch", format!("Vor dem Mittag schon {n} Essen")),
@@ -1106,7 +1101,8 @@ fn ausgang(s: Sache, nr: u8, n: &str, k: i32) -> Option<(&'static str, String, S
         (Sache::Nachtwache, 0..=2) => zeile("knopf", "wache", t, false),
         (Sache::Verlaufen | Sache::Wette | Sache::Schlafwandler | Sache::Nachtsuche | Sache::Nachbar, 0) => zeile("grund", "wortbruch", t, true),
         (Sache::Raschelt, ..0) => zeile("grund", "wortbruch", t, true),
-        _ => zeile("grund", "wort", t, false),
+        // It is told, and that was that.
+        _ => zeile("knopf", "plausch", t, false),
     }
 }
 /// Who has the story and who else is in it, as the words want it.

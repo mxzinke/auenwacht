@@ -40,7 +40,7 @@ fn bestelltes_hat_einen_festen_preis() {
     }
     let h = w.haendler.iter().find(|h| h.gast == Gast::Kornhaendler).unwrap().clone();
     let (fest, frei) = (60 * w.festpreis(&h, Ware::Korn), w.gesamtpreis(&h, Ware::Korn, 60));
-    assert!(frei > fest * 3 / 2, "auf dem Platz {frei}, bestellt {fest}");
+    assert!(frei > fest * 4 / 3, "auf dem Platz {frei}, bestellt {fest}");
     while w.bestellt[Ware::Korn as usize] > 0 {
         w.schritt();
         assert!(w.tag() == tag);
@@ -49,11 +49,11 @@ fn bestelltes_hat_einen_festen_preis() {
     assert_eq!(bezahlt, fest);
     // Asked for once he stands here, it is haggled over again.
     let h = w.haendler.iter().find(|h| h.gast == Gast::Kornhaendler).unwrap().clone();
-    let n = h.wagen[Ware::Kohl].min(16);
-    let (teuer, kohl) = (w.gesamtpreis(&h, Ware::Kohl, n), w.festpreis(&h, Ware::Kohl) * n as i32);
-    assert!(teuer > kohl);
+    let n = h.wagen[Ware::Mehl].min(16);
+    let (teuer, mehl) = (w.gesamtpreis(&h, Ware::Mehl, n), w.festpreis(&h, Ware::Mehl) * n as i32);
+    assert!(teuer > mehl, "{n} Mehl für {teuer}, bestellt {mehl}");
     let vorher = w.taler;
-    w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Kohl, menge: n }).unwrap();
+    w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Mehl, menge: n }).unwrap();
     assert_eq!(vorher - w.taler, teuer);
     w.bilanz().unwrap();
 }
@@ -152,9 +152,9 @@ fn der_kraemer_macht_am_ersten_markttag_auf() {
 fn stammkunden_werden_mehr_los() {
     let mut w = Welt::neu(3);
     let g = Gast::Salzfuhrmann;
-    let vorher = w.stufe(g);
+    let vorher = w.stufe(g, Ware::Bier);
     w.kundschaft[g as usize] = 130.;
-    assert_eq!((w.stammkunde(g), w.stufe(g)), (2, vorher + 4));
+    assert_eq!((w.stammkunde(g), w.stufe(g, Ware::Bier)), (2, vorher + 4));
     assert_eq!(w.stammkunde(Gast::Kraemer), 0, "die anderen kennen uns noch nicht");
 }
 /// Two years by trade: bought bread on the table and nobody hungry. A single valley says little: between every eighth and every

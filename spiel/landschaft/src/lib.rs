@@ -61,6 +61,7 @@ pub struct Landschaft {
     beete: beet::Beete,
     flaechen: Vec<Flaeche>,
     stege: Vec<Flaeche>,
+    tennen: Vec<Flaeche>,
     neu: bool,
     belegung: bool,
 }
@@ -82,7 +83,7 @@ impl Landschaft {
         let kraut = lade("Kraut", || kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden));
         let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
         let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
-        Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, korn, beete, flaechen: vec![], stege: vec![], neu: false, belegung: false }
+        Self { luft: luft::Luft::neu(eltern, welt, boden.daecher()), licht, boden, wald, kraut, korn, beete, flaechen: vec![], stege: vec![], tennen: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
         let p = profil::teil("Land ebnen");
@@ -104,7 +105,14 @@ impl Landschaft {
         if !self.stege.iter().copied().eq(stege.clone()) {
             self.stege.clear();
             self.stege.extend(stege);
+            self.kraut.am_steg(&self.stege);
             self.belegung = true;
+        }
+        let tennen = welt.bauten.iter().filter_map(|b| b.tenne.as_ref()?.ort).map(|(ort, dreh)| Flaeche { ort, dreh, mass: [4.6, 3.8], art: Belag::Hof });
+        if !self.tennen.iter().copied().eq(tennen.clone()) {
+            self.tennen.clear();
+            self.tennen.extend(tennen);
+            self.kraut.an_der_tenne(&self.tennen);
         }
         if self.belegung {
             self.boden.flaechen(&self.flaechen, &self.stege);

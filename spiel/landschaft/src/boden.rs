@@ -711,7 +711,7 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     dx.max(dz)
                 };
                 let p = &mut d[(j * B + i) * 4..][..4];
-                let decke = ((0.45 - abstand) * 340.).min(if f.art == Belag::Saum { 132. } else { 255. }) as u8;
+                let decke = if f.art == Belag::Saum { ((0.45 - abstand) * 120.).min(166.) } else { (0.45 - abstand) * 340. } as u8;
                 let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
                 if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| rinne(daten, [q[0] + d[0], q[1] + d[1]])) {
                     continue;

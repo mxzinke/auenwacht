@@ -1,6 +1,6 @@
 //! Looking for room takes up to a fifth of a second. It happens beside the game, on a copy of the
 //! village, and the answer only changes with the houses and the borders.
-use crate::{empfohlen, felder, setze_hin};
+use crate::{empfohlen, felder, passend, setze_hin};
 use regeln::{Art, Ort, Welt};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -15,6 +15,8 @@ pub enum Frage {
     An(Art),
     /// Where it would do well.
     Gut(Art),
+    /// Where any other house stands well, if nothing speaks for one place in particular.
+    Passt(Art),
     /// Any one place for a house that stands alone.
     Haus(Art),
     /// What has to go so that the church fits.
@@ -27,6 +29,7 @@ fn antwort(welt: &Welt, f: Frage) -> Orte {
         Frage::Gut(Art::Acker) => felder(welt),
         Frage::ImWeg => welt.kirche_im_weg().map_or(vec![], |x| x.0.iter().filter_map(|&i| welt.bau(i)).map(|b| (b.ort, 0.)).collect()),
         Frage::Gut(a) => empfohlen(welt, a),
+        Frage::Passt(a) => passend(welt, a),
         Frage::Haus(a) => {
             // Around the castle first, then on the land that came later.
             let kreis = |m: Ort, n: usize| (0..n).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(move |(w, l)| [m[0] + l * w.sin(), m[1] + l * w.cos()]);
@@ -79,6 +82,14 @@ pub(crate) fn stempel(welt: &Welt) -> u64 {
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
         crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);
     })
+}
+/// The lit places for this house: where it does best, else where it stands well. No house comes without them.
+pub fn leuchtet(welt: &Welt, a: Art) -> Option<(Rc<Orte>, u64)> {
+    if a.anbau() && a != Art::Acker {
+        return frisch(welt, Frage::An(a));
+    }
+    let gut = frisch(welt, Frage::Gut(a))?;
+    if gut.0.is_empty() && a != Art::Acker { frisch(welt, Frage::Passt(a)) } else { Some(gut) }
 }
 /// The latest answer, and whether it still holds.
 fn frag(welt: &Welt, f: Frage) -> (Option<Rc<Orte>>, u64, bool) {
@@ -133,4 +144,23 @@ pub fn ruhe() {
             }
         }
     });
+}
+/// Whatever house one takes in hand, some place lights up for it, and it can stand there.
+#[test]
+fn jedes_haus_hat_seine_goldenen_plaetze() {
+    use Art::*;
+    sofort(true);
+    for saat in [1, 2, 3] {
+        let mut w = Welt::neu(saat);
+        w.offen = regeln::wunsch::REIHE.len() - 1;
+        w.rang = regeln::wunsch::Rang::Stadt;
+        w.taler = 9999;
+        for a in [Wohnhaus, Lager, Forsthuette, Uferhaus, Berghuette, Bauernhof, Muehle, Handwerkerhaus, Taverne, Wachturm, Marktplatz, Wohnhaus, Forsthuette, Uferhaus, Lager] {
+            let (l, _) = leuchtet(&w, a).unwrap();
+            assert!(!l.is_empty(), "Saat {saat}: {} hat keinen Platz", a.name());
+            assert!(l.iter().all(|&(o, d)| w.pruefe(a, o, d).is_ok()), "Saat {saat}: {} passt da nicht", a.name());
+            // The second one is asked for as well.
+            w.stelle_hin(a, l[0].0, l[0].1);
+        }
+    }
 }

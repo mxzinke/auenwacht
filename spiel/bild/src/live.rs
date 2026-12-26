@@ -242,6 +242,8 @@ impl Spiel {
                     "familie" => vec![Was::Zuzug("Igel".into(), 4)],
                     "krank" => vec![Was::Krank("Rudolf".into())],
                     "neu" => vec![Was::Neu(Art::Schmiede)],
+                    "rang" => vec![Was::Rang(regeln::wunsch::Rang::Hofdorf)],
+                    "korn" => vec![Was::Ernte(Ware::Korn, 8)],
                     _ => vec![Was::Fertig(Art::Saege), Was::Verkauf(Ware::Bretter, 2, 6), Was::Verkauf(Ware::Bretter, 2, 6), Was::Ernte(Ware::Kohl, 12), Was::Fertig(Art::Wohnhaus), Was::Fertig(Art::Wohnhaus)],
                 };
                 was.into_iter().for_each(|w| self.welt.melde(w, o));
