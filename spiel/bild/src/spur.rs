@@ -1,5 +1,5 @@
 //! Plays back mouse work from a file, for tests: one order a line.
-//!   warte N | klick X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
+//!   warte N | klick X Y | doppel X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
 //!   welt X Z (click on a spot of the valley) | malt X Z X Z … (draws a line over these spots) | haus NAME | knopf TEXT | bild FILE | tempo V | ende
 //! For films: film (gliding, visible mouse) | still | ohne | los (the film begins) | fahrt SECONDS X Z TURN DISTANCE TILT [X Z TURN DISTANCE TILT …] | begleite WORD N (_ for a space) | bis WORD [@ X Z RADIUS] | vor SECONDS WORD [@ X Z RADIUS]
 use crate::kamera::Blick;
@@ -52,6 +52,15 @@ impl Spur {
             "film" => self.film = true,
             "klick" => self.klick(p, MouseButton::LEFT),
             "rechts" => self.klick(p, MouseButton::RIGHT),
+            "doppel" => {
+                self.klick(p, MouseButton::LEFT);
+                self.taste(p, MouseButton::LEFT, true);
+                self.taste(p, MouseButton::LEFT, false);
+                let n = self.ereignisse.len();
+                if let Ok(mut e) = self.ereignisse[n - 2].clone().try_cast::<InputEventMouseButton>() {
+                    e.set_double_click(true);
+                }
+            }
             "zieh" | "dreh" => {
                 let (knopf, maske) = if l[0] == "zieh" { (MouseButton::LEFT, MouseButtonMask::LEFT) } else { (MouseButton::RIGHT, MouseButtonMask::RIGHT) };
                 let q = Vector2::new(z(3), z(4));

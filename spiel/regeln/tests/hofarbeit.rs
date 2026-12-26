@@ -131,7 +131,8 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
     let (mut webt, mut naeht, mut klopft, mut teppich) = (0., 0., 0., false);
     for _ in 0..(0.4 * TAG / SCHRITT) as u32 {
         w.schritt();
-        let da = |h| w.leute.iter().filter(move |m| m.haltung == h);
+        // Elsewhere somebody may well mend a shirt on the bench before the own door.
+        let da = |h| w.leute.iter().filter(move |m| m.haltung == h && (h == Haltung::Weben || abstand(m.ort, HOF) < 12.));
         for m in da(Haltung::Weben) {
             assert!(abstand(m.ort, b.welt(regeln::stube::WEBSTUHL)) < 0.75, "webt ohne Webstuhl");
         }

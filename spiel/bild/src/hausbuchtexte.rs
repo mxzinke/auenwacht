@@ -1132,6 +1132,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
                 reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
+                reihe("Dazwischen", vec![b(Art::Marktplatz), wort("eine eigene Bude, wenn Essen übrig ist")]),
                 reihe("Standgeld", vec![Bild(z("rang", "dorf"), (STANDGELD * Rang::Dorf as i32).to_string(), "Im Dorf"), Bild(z("rang", "marktflecken"), (STANDGELD * Rang::Marktflecken as i32).to_string(), "Im Marktflecken"), Bild(z("rang", "stadt"), (STANDGELD * Rang::Stadt as i32).to_string(), "In der Stadt"), wort("Taler von jedem Händler")]),
                 reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag"), Zeile, b(Art::Gaestehaus), wort("bis zum nächsten Abend")]),
                 reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort("und mit"), b(Art::Marktkreuz), wort("auch im Frühling")]),
@@ -1276,7 +1277,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Schreckt ab", vec![t(T::Wachen), t(T::Ring), b(Art::Bergfried), t(T::Nachbarn)]),
                 reihe("Wie viele", vec![Bild(z("gesicht", "raeuber"), "2 bis 10".into(), "Räuber auf einmal")]),
             ],
-            format!("Sie kommen erst ab dem Dorf und frühestens zum ersten oder zweiten Winter. Nach einem Überfall ist mindestens {ATEMPAUSE} Tage Ruhe, außer du vertreibst Räuber aus ihrem Lager: Dann kommen ihre Freunde. Beute kannst du am nächsten Tag zurückholen. Im Kampf stehen sie einander bei."),
+            format!("Sie kommen erst ab dem Dorf und frühestens zum ersten oder zweiten Winter. Nach einem Überfall ist mindestens {ATEMPAUSE} Tage Ruhe, außer du vertreibst Räuber aus ihrem Lager: Dann kommen ihre Freunde. Beute kannst du am nächsten Tag zurückholen. Wer bei Tag ohne Beute entdeckt wird, kehrt um. Im Kampf stehen sie einander bei."),
             "Ich hab keine Angst vor Räubern. Ich steh nur gern unter dem Tisch.",
         ),
         T::Diebe => (

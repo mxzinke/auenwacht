@@ -262,6 +262,31 @@ pub fn moment(w: &regeln::welt::Was) -> Option<&'static str> {
         _ => return None,
     })
 }
+/// What the robbers have got: only what there is, never nought pieces.
+fn beute(n: impl Into<i64>, taler: impl Into<i64>) -> String {
+    match (n.into(), taler.into()) {
+        (n, ..=0) => format!("{n} Stück"),
+        (0, t) => format!("{t} Taler"),
+        (n, t) => format!("{n} Stück und {t} Taler"),
+    }
+}
+/// Who has seen them go, and what there is to say about it.
+fn umgekehrt(n: u16, warum: regeln::raub::Umkehr, wer: &str, zeit: f64) -> String {
+    use regeln::raub::Umkehr::*;
+    let saetze: &[&str] = match warum {
+        Mauer => &[
+            "Einer hat ans Tor geklopft. Ich hab gesagt, es ist keiner da.",
+            "Sie wollten über die Mauer. Dann hat einer gefragt, wer zuerst geht.",
+            "Einer hat gedrückt, wo ziehen steht. Dann sind sie heim.",
+            "Der Lange hat sich dagegen gelehnt. Die Mauer hat gewonnen.",
+        ],
+        Wache => &["Ich hab nur geniest. Da sind sie gerannt.", "Ich hab den Spieß gehoben. Er war mir bloß im Weg.", "Ich hab Buh gesagt. Mehr war nicht geplant."],
+        Gabeln => &["Mist fahr ich jeden Tag. Der hier ist selber gelaufen.", "Sie haben an der Gabel gerochen. Dann hatten sie es eilig."],
+        Hell => &["Ich hab gewinkt. Da haben sie gemerkt, dass man sie sieht.", "Räuber am hellen Tag! Einer hat sich hinter seinem Hut versteckt.", "Sie haben die Nacht gesucht. Ich hab gesagt, die kommt später."],
+    };
+    let wort = if n == 1 { "Einer kehrt um".into() } else { format!("{n} kehren um") };
+    format!("{wort}. {wer}: „{}“", fassung((zeit / 60.) as u64, saetze))
+}
 /// Before and after the click that orders.
 pub fn bestellt_wird(w: Ware, n: u16, preis: i32) -> String {
     format!("{n} {} bestellen, rund {preis} Taler. Bezahlt wird, wenn der Wagen da ist.", w.name())
@@ -894,7 +919,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber!".into() } else { format!("{n} Räuber!") }),
-        Was::Leiter(n) => schlecht("knopf", "wache", format!("{n} mit einer Leiter!")),
+        Was::Leiter(n) => schlecht("knopf", "wache", format!("{n} davon mit einer Leiter!")),
         Was::Ueberstanden(n, fort) => gut("knopf", "wache", raubbilanz(*n, *fort, false, (0, 0))),
         Was::Bilanz { tot, fort, am_tag, im_wald } => Some(("knopf", "wache".into(), raubbilanz(*tot, *fort, *am_tag, *im_wald), *im_wald != (0, 0))),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
@@ -923,10 +948,10 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
-        Was::Geraubt(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Rauch im Wald: da liegen {n} Stück und {t} Taler von uns") } else { format!("Rauch im Wald: da liegen {n} Stück von uns") }),
+        Was::Geraubt(n, t) => schlecht("knopf", "dieb", format!("Rauch im Wald: da liegen {} von uns", beute(*n, *t))),
         Was::Abgeblasen => schlecht("knopf", "dieb", "Die Verfolger sind umgekehrt. Der Rauch steht noch im Wald".into()),
-        Was::Zurueck(n, t) => gut("bau", "lager", if *t > 0 { format!("Wieder unser: {n} Stück, {t} Taler") } else { format!("Wieder unser: {n} Stück") }),
-        Was::Verloren(n, t) => schlecht("knopf", "dieb", if *t > 0 { format!("Über alle Berge: {n} Stück, {t} Taler") } else { format!("Über alle Berge: {n} Stück") }),
+        Was::Zurueck(n, t) => gut("bau", "lager", format!("Wieder unser: {}", beute(*n, *t))),
+        Was::Verloren(n, t) => schlecht("knopf", "dieb", format!("Über alle Berge: {}", beute(*n, *t))),
         Was::Brand(a) => schlecht("bau", &s(a.name()), format!("{} brennt!", a.name())),
         Was::Heil(a) => gut("bau", &s(a.name()), format!("{} wieder heil", a.name())),
         Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
@@ -997,6 +1022,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Ring(_) => gut("bau", "mauer", "Ein Dach für die Wache!".into()),
         Was::Bruch(Art::Tor) => schlecht("bau", "tor", "Das Tor ist hin!".into()),
         Was::Bruch(_) => schlecht("bau", "mauer", "Ein Loch in der Mauer!".into()),
+        Was::Umgekehrt(n, warum, wer) => gut("knopf", "wache", umgekehrt(*n, *warum, wer, m.zeit)),
         Was::Abgezogen(n) => gut("knopf", "wache", if *n == 1 { "Ein Räuber gibt auf".into() } else { format!("{n} Räuber geben auf") }),
         Was::Kirche(a) => gut("bau", "stadtkirche", kirchenteil(*a).1.into()),
         Was::Pilger(t) => gut("bau", "stadtkirche", format!("Pilger waren da. +{t} Taler im Kasten")),

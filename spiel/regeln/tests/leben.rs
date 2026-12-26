@@ -70,12 +70,13 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
     assert!(v.iter().any(|x| matches!(x.1, Was::Geboren(..))), "{v:?}");
     let name = w.haushalt(h).unwrap().kind.clone().unwrap().name;
     assert_eq!(w.leute.iter().filter(|m| w.traegt_kind(m)).count(), 1, "eine trägt es");
-    assert!(!w.leute.iter().any(|m| m.name == name), "noch läuft es nicht");
+    // Somebody else in the village may have the same name.
+    assert!(!w.leute.iter().any(|m| m.name == name && m.haushalt == h), "noch läuft es nicht");
     let v = bis(&mut w, tag + 16, 20.);
     assert!(!v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
     let v = bis(&mut w, tag + 17, 9.);
     assert!(v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
-    let k = w.leute.iter().find(|m| m.name == name).unwrap();
+    let k = w.leute.iter().find(|m| m.name == name && m.haushalt == h).unwrap();
     assert!(k.wer == Wer::Kind && k.haushalt == h);
     w.bilanz().unwrap();
 }

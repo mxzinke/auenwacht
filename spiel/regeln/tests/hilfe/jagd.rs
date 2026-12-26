@@ -109,6 +109,8 @@ fn anfang(l: &Lauf) -> Welt {
 }
 pub enum Tat {
     Befehl(Befehl),
+    /// A lord sends his letter now and not after half a year in peace.
+    Fehde(herren::Herr, bool),
     Laden,
 }
 /// What this throw means in this village.
@@ -213,6 +215,7 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
         87 => Befehl::Revier(bau(z), ort(z)),
         88 => Befehl::Waffen(bau(z), z.zahl() < 0.5),
         89..=90 => Befehl::Zuerst(bau(z)),
+        91 if w.fehde().is_some() => Befehl::Fehde([fehde::Antwort::Suehne, fehde::Antwort::Hilfe, fehde::Antwort::Standhalten][z.unter(3)]),
         91 => Befehl::Vorsorge([truppe::Vorsorge::Mistgabeln, truppe::Vorsorge::Burg, truppe::Vorsorge::Topfdeckel][z.unter(3)]),
         92 => match z.unter(4) {
             0 => Befehl::Fest,
@@ -220,11 +223,26 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
             2 => Befehl::Schlichten(if z.zahl() < 0.4 { nacht::Urteil::Runde } else { nacht::Urteil::Recht(w.haushalte.get(z.unter(w.haushalte.len().max(1)))?.id) }),
             _ => Befehl::Schuerfen(z.unter(w.adern.len().max(1)) as u32),
         },
-        93 => Befehl::Leihen(w.haendler.first()?.id),
-        94 => {
-            let r = w.leute.iter().find(|m| matches!(m.rolle, leute::Rolle::Raeuber(_)))?.id;
-            if z.zahl() < 0.5 { Befehl::Haltet(r) } else { Befehl::Greif(wachen(z), r) }
+        93 if !w.haendler.is_empty() => Befehl::Leihen(w.haendler[0].id),
+        94 if w.leute.iter().any(|m| matches!(m.rolle, leute::Rolle::Raeuber(_))) => {
+            let (r, bande) = w.leute.iter().find_map(|m| if let leute::Rolle::Raeuber(b) = m.rolle { Some((m.id, b)) } else { None })?;
+            match z.unter(8) {
+                0..=1 => Befehl::Haltet(r),
+                2..=3 => Befehl::Greif(wachen(z), r),
+                4 => Befehl::Kampfart([gefecht::Kampfart::Halten, gefecht::Kampfart::Drauf][z.unter(2)]),
+                5 => Befehl::Schonen,
+                6 => Befehl::Nachsetzen(bande, z.zahl() < 0.5),
+                _ => if z.zahl() < 0.5 { Befehl::Ziehen(bande) } else { Befehl::Stellen(r) },
+            }
         }
+        // Neither dealer nor robber: what comes up less often.
+        93..=94 => match z.unter(8) {
+            0..=3 if w.fehde().is_none() && w.rang >= wunsch::Rang::Stadt => return Some(Tat::Fehde(herren::Herr::ALLE[z.unter(3)], z.zahl() < 0.5)),
+            4 => Befehl::Baumeister,
+            5 => Befehl::Zuchtbulle,
+            6 => Befehl::Hilf(von(z, &|b| b.art == Wohnhaus)?),
+            _ => Befehl::Begraben,
+        },
         95 => match z.unter(6) {
             0 => Befehl::Kirchweih,
             1 => Befehl::Billig(ware(z), z.zahl() < 0.7),
@@ -304,6 +322,12 @@ impl Spiel {
                 }
                 self.waechter.befohlen(&self.w);
             }
+            Some(Tat::Fehde(herr, neid)) => {
+                if self.laut {
+                    println!("{k:>6} {:>2}. Tag {:5.2} h Fehdebrief von {}", self.w.tag() + 1, self.w.stunde(), herr.name());
+                }
+                self.w.fehde_sofort(herr, neid);
+            }
             Some(Tat::Laden) => self.laden(k),
             None => {}
         }
@@ -325,6 +349,11 @@ impl Spiel {
                 let (x, y) = (a.speichern(), b.speichern());
                 if x != y {
                     let was = unterschied(&x, &y);
+                    // ABLAGE: a folder for the two saves, to look into them.
+                    if let Some(o) = std::env::var("ABLAGE").ok().filter(|_| self.laut) {
+                        std::fs::write(format!("{o}/{k}-a.json"), &x).unwrap();
+                        std::fs::write(format!("{o}/{k}-b.json"), &y).unwrap();
+                    }
                     if self.laut {
                         for (m, n) in a.leute.iter().zip(&b.leute).filter(|(m, n)| m.ort != n.ort || m.plan.len() != n.plan.len()).take(4) {
                             for m in [m, n] {
@@ -370,6 +399,12 @@ fn unterschied(a: &str, b: &str) -> String {
             (Array(x), Array(y)) => {
                 let i = x.iter().zip(y).position(|(v, u)| v != u).unwrap_or(x.len().min(y.len()));
                 aus.push(format!("{wo} {} / {} lang, ab {i}: {} / {}", x.len(), y.len(), x.get(i).map_or(String::new(), |v| v.to_string()), y.get(i).map_or(String::new(), |v| v.to_string())));
+            }
+            // The maps are one long word each: where does it begin to differ?
+            (serde_json::Value::String(x), serde_json::Value::String(y)) if x.len() > 200 && x.len() == y.len() => {
+                let v: Vec<usize> = (0..x.len()).filter(|&i| x.as_bytes()[i] != y.as_bytes()[i]).collect();
+                let i = v[0] / 2 * 2;
+                aus.push(format!("{wo} {} of {} differ, from {i}: {} / {}", v.len(), x.len(), &x[i..i + 2], &y[i..i + 2]));
             }
             _ => {
                 let kurz = |v: &serde_json::Value| v.to_string().chars().take(70).collect::<String>();

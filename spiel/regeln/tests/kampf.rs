@@ -95,7 +95,7 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
     let (mut wund, mut heil) = (0, 0);
     for saat in 0..36 {
         let (mut w, turm) = dorf(saat, 4, 21.6);
-        w.ueberfall([24., 20.], 4);
+        w.ueberfall([24., 20.], 5);
         let mut wer = None;
         for _ in 0..2400 {
             w.schritt();
@@ -366,10 +366,11 @@ fn ein_wort_im_kampf() {
     w.bilanz().unwrap();
 }
 /// A third of them down: once they fall back, count heads, shout, and come again.
+/// Over 120 nights it is two in three. In six nights alone it was now and then only one.
 #[test]
 fn sie_kommen_ein_zweites_mal() {
     let mut n = 0;
-    for saat in 0..6 {
+    for saat in 0..24 {
         let (mut w, _) = dorf(saat, 5, 21.6);
         let start = w.versteck();
         w.ueberfall(start, 7);
@@ -385,8 +386,8 @@ fn sie_kommen_ein_zweites_mal() {
         n += (weg && wieder) as u32;
         w.bilanz().unwrap();
     }
-    println!("zweite Welle in {n} von 6 Nächten");
-    assert!(n >= 2, "nur {n}");
+    println!("zweite Welle in {n} von 24 Nächten");
+    assert!(n >= 8, "nur {n} von 24");
 }
 
 /// Sent into the lake, the guards stand on its shore. In the middle of nowhere the order is refused, and an old post in the water moves.
@@ -470,12 +471,18 @@ fn die_bande_steht_einander_bei() {
         }
         let mut droht = 0;
         for _ in 0..300 {
+            let vorher = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_some()).count();
             w.schritt();
             let frei = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_none());
             let kaempft: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_some()).map(|m| m.ort).collect();
             let helfer = frei.filter(|m| m.haltung == Haltung::Schlag && kaempft.iter().any(|&o| abstand(o, m.ort) < 6.)).count();
             droht += (helfer > 0) as u32;
-            zu_viele += (helfer > 2 * kaempft.len()) as u32;
+            // When one of them falls, his helpers still have the arm up in this very step: they were his.
+            let zu_viel = helfer > 2 * kaempft.len().max(vorher);
+            if zu_viel {
+                println!("Saat {saat}, {:.1}: {helfer} helfen bei {} Kämpfen, eben noch {vorher}", w.zeit, kaempft.len());
+            }
+            zu_viele += zu_viel as u32;
         }
         dabei += (droht > 5) as u32;
     }

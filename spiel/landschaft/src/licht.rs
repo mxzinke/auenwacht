@@ -26,6 +26,8 @@ pub struct Licht {
     pub strahl: Vector3,
     pub richtung: Vector3,
     zeit: Option<f64>,
+    /// The weather of this moment stays, whatever the sun does: the clock, its hour and its year.
+    haelt: Option<(f64, f32, f32)>,
     licht: Gd<DirectionalLight3D>,
     /// The bright sky and the ground across from the sun, so that no wall drowns in its own shade.
     gegen: Gd<DirectionalLight3D>,
@@ -38,6 +40,9 @@ pub struct Licht {
     linien: Gd<MeshInstance3D>,
 }
 
+fn stand(welt: &Welt) -> (f64, f32, f32) {
+    (welt.zeit, welt.tag() as f32 * 24. + welt.stunde(), welt.jahresgang())
+}
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
@@ -71,16 +76,16 @@ pub fn angaben() {
     let mut rs = RenderingServer::singleton();
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
-        for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild"] {
+        for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "kantenlicht", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
-                    "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
+                    "gluehen" | "kantenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                     "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                    "vorabtiefe" | "vorabnormalen" | "vorabbild" => (Typ::SAMPLER2D, Variant::nil()),
+                    "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
                     "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                     _ => (Typ::FLOAT, 0f32.to_variant()),
                 };
@@ -107,11 +112,8 @@ impl Licht {
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
         // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
-        luft.set_ssao_enabled(true);
-        luft.set_ssao_radius(1.6);
-        luft.set_ssao_intensity(2.4);
-        luft.set_ssao_power(1.35);
-        luft.set_ssao_direct_light_affect(0.12);
+        crate::fugen::schalte(&mut luft, true);
+        crate::fugen::kraft(&mut luft, 2.4);
         luft.set_glow_enabled(true);
         // Nobody sees the finer enlargement of something that blurred, and it costs a third of the last step.
         rs.environment_glow_set_use_bicubic_upscale(false);
@@ -161,15 +163,16 @@ impl Licht {
         let mut bild = MeshInstance3D::new_alloc();
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
+        bild.set_visible(crate::vorab::nebenher());
         eltern.add_child(&bild);
-        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, haelt: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
     /// Switches a part of the light, to see what it is worth and what it costs.
     pub fn schalte(&mut self, name: &str, an: bool) {
         match name {
-            "x_ssao" => self.luft.set_ssao_enabled(an),
+            "x_ssao" => crate::fugen::schalte(&mut self.luft, an),
             "x_glow" => self.luft.set_glow_enabled(an),
             "x_kuppel" => self.immer = an,
             // As Godot lays it out; seen as soon as the smoothing changes.
@@ -180,7 +183,10 @@ impl Licht {
             "x_schatten" => self.licht.set_shadow(an),
             // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
             "x_gegen" => self.gegen.set_visible(an),
-            "x_kanten" => self.linien.set_visible(an),
+            "x_kanten" => {
+                RenderingServer::singleton().global_shader_parameter_set("kantenlicht", &(an as u8 as f32).to_variant());
+                self.linien.set_visible(an && crate::vorab::nebenher());
+            }
             "x_himmel" => {
                 self.luft.set_ambient_source(if an { env::AmbientSource::SKY } else { env::AmbientSource::COLOR });
                 self.luft.set_reflection_source(if an { env::ReflectionSource::SKY } else { env::ReflectionSource::DISABLED });
@@ -211,6 +217,13 @@ impl Licht {
     pub fn gluehen(&mut self, an: bool) {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
     }
+    pub fn halte(&mut self, welt: Option<&Welt>) {
+        self.haelt = welt.map(stand);
+    }
+    /// The clock the weather goes by.
+    pub fn wetterzeit(&self, welt: &Welt) -> f64 {
+        self.haelt.map_or(welt.zeit, |h| h.0)
+    }
     pub fn zeige(&mut self, welt: &Welt, hoehe: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
         let weit = 78. + ((hoehe - 14.) * probe("sw", 3.4)).clamp(0., 170.);
@@ -228,7 +241,8 @@ impl Licht {
         let h = welt.stunde();
         let winkel = if h < auf || h > ab { PI * (1. + (h - ab).rem_euclid(24.) / (24. + auf - ab)) } else { PI * (h - auf) / (ab - auf) };
         let (hoch, ost) = winkel.sin_cos();
-        let (w, flocken) = wetter(welt.tag() as f32 * 24. + h, welt.jahresgang(), hoch, h < 12.);
+        let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
+        let (w, flocken) = wetter(t, jahr, hoch, h < 12.);
         self.wetter = w;
         self.niederschlag = w.regen + flocken;
         // Use hours for twilight so its duration is independent of the season.
@@ -318,7 +332,7 @@ impl Licht {
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
         luft.set_tonemap_exposure(probe("bel", 1.06).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
-        luft.set_ssao_intensity(probe("ssao", 2.2));
+        crate::fugen::kraft(luft, probe("ssao", 2.2));
         luft.set_glow_intensity(probe("gi", 0.5));
         luft.set_glow_bloom(probe("gl", 0.18));
         if (self.getont - tag).abs() > 0.02 || (self.getont != tag && (tag == 0. || tag == 1.)) {

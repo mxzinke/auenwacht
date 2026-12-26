@@ -26,7 +26,7 @@ Die vierzehn Stücke in [score.py](../spiel/klangwerk/score.py) sind für Auenwa
 
 ### Rufe
 
-Kommandos und Jubel stammen aus dem Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0). Sie gehören zu keiner wirklichen Person. Die Aufnahmen des Vogts aus Version 0.6 sind hier nicht enthalten, weil sie nicht verkauft werden dürfen.
+Kommandos und Jubel stammen aus dem Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0). Sie gehören zu keiner wirklichen Person. Wendelins Stimme am Titel (`godot/klang/vogt_*.mp3`, elf Zeilen aus Version 0.6) kommt dagegen von [ElevenLabs](https://elevenlabs.io), Modell eleven_v4, Stimme „Callum“, aus dem Gratistarif. Der verlangt die Nennung und erlaubt keinen Verkauf: Vorher werden die Zeilen neu aufgenommen. Geholt und vermessen hat sie [vogt.py](../spiel/klangwerk/vogt.py), die übrigen Aufnahmen von damals sind nicht enthalten.
 
 ### Aufnahmen
 

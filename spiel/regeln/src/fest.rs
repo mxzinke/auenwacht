@@ -1,6 +1,6 @@
 //! A feast is an evening on one spot: planned, built up, a toast or a wedding in the middle, then everybody goes home.
 use crate::bauen::Art::*;
-use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
+use crate::leute::{Fuhre, Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::vorfall::Sache;
 use crate::welt::Was;
 use crate::{Ort, TAG, Ware, Welt, abstand};
@@ -372,6 +372,10 @@ impl Welt {
         }
         // Bread for the shelf at home first, that is quickly done.
         if !jung && (self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt)) && self.besorgung(m, p) {
+            return true;
+        }
+        // The beer the lord has given his word for comes before the dance: tomorrow nobody would think of it.
+        if !jung && m.fuhre == Fuhre::Hand && m.traegt.is_none() && self.wort_bier(m) && self.schankplatz(m, p) {
             return true;
         }
         if !jung && self.fest_traegt(p) {

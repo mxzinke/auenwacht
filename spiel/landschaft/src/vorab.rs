@@ -5,6 +5,7 @@ use godot::classes::{
     VisibleOnScreenNotifier3D, compositor_effect::EffectCallbackType, image::Format, rendering_device::{DataFormat, TextureSamples, TextureUsageBits}, rendering_server::ViewportMsaa, viewport::Msaa,
 };
 use godot::prelude::*;
+use crate::fugen;
 use std::cell::RefCell;
 
 /// One picture that is handed on, by the name the shaders know it by.
@@ -36,19 +37,20 @@ impl ICompositorEffect for Vorab {
             }
             return;
         }
-        let Some(mut puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
+        let Some(was) = was else { return };
+        let Some(mut puffer) = was.get_render_scene_buffers().and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
         if !self.farbe {
             schein(&mut puffer);
-        }
-        if puffer.get_msaa_3d() == ViewportMsaa::DISABLED {
+            fugen::rechne(&was, &mut puffer);
+        } else if puffer.get_msaa_3d() == ViewportMsaa::DISABLED {
             return;
         }
         for b in &mut self.blaetter {
             let fertig = match b.name {
                 BILD => puffer.get_color_texture(),
-                TIEFE => puffer.get_depth_texture(),
-                _ if puffer.has_texture("forward_clustered", "normal_roughness") => puffer.get_texture("forward_clustered", "normal_roughness"),
-                _ => continue,
+                TIEFE => puffer.get_texture(fugen::ORT, fugen::TIEFE),
+                NORMALEN => puffer.get_texture(fugen::ORT, fugen::NORMALEN),
+                _ => puffer.get_texture(fugen::ORT, fugen::SCHATTEN),
             };
             if b.bild.as_ref().is_none_or(|b| b.get_texture_rd_rid() != fertig) {
                 b.neu = Some(fertig);
@@ -95,13 +97,17 @@ pub fn stoppe(an: bool) {
 const TIEFE: &str = "vorabtiefe";
 const NORMALEN: &str = "vorabnormalen";
 const BILD: &str = "vorabbild";
+const SCHATTEN: &str = "vorabschatten";
 
 impl Vorab {
     /// Until there is something to hand on everything behind the water is dark and far away.
     fn zeigt(&self) {
         for b in &self.blaetter {
             let bild = b.bild.as_ref().map(|b| b.to_variant()).unwrap_or_else(|| {
-                let leer = Image::create_empty(4, 4, false, Format::RGBA8);
+                let mut leer = Image::create_empty(4, 4, false, Format::RGBA8);
+                if b.name == SCHATTEN {
+                    leer.iter_mut().for_each(|l| l.fill(Color::WHITE));
+                }
                 leer.and_then(|b| ImageTexture::create_from_image(&b)).to_variant()
             });
             RenderingServer::singleton().global_shader_parameter_set(b.name, &bild);
@@ -145,7 +151,7 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
-        .chain([(&[TIEFE, NORMALEN][..], W::PRE_OPAQUE, ""), (&[BILD], W::PRE_TRANSPARENT, "")])
+        .chain([(&[TIEFE, NORMALEN, SCHATTEN][..], W::PRE_OPAQUE, ""), (&[BILD], W::PRE_TRANSPARENT, "")])
         .map(|(namen, wann, stufe)| {
             let mut v = Vorab::new_gd();
             v.set_effect_callback_type(wann);
@@ -188,9 +194,8 @@ fn vergiss() {
     });
 }
 
-/// Smooths the edges. Without it the depth is still being written to while the water is drawn: then the shaders need Godot's copy,
-/// with `kopie` they take it in any case. `normalen`: the contact shade is on, so Godot has settled the normals as well.
-pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, normalen: bool, kopie: bool) {
+/// Smooths the edges. With `kopie` the shaders look at the depth and the picture the way Godot hands them out.
+pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, kopie: bool) {
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
         fenster.signals().size_changed().connect(vergiss);
@@ -202,12 +207,13 @@ pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, normalen: bool, kopie: boo
     // The shaders hold it, and are compiled anew when its text changes.
     let Some(mut teil) = ResourceLoader::singleton().load("res://natur/vorab.gdshaderinc").and_then(|r| r.try_cast::<ShaderInclude>().ok()) else { return };
     let alt = teil.get_code().to_string();
-    let kopf = match (wie == Msaa::DISABLED || kopie || nebenher(), normalen) {
+    // Godot's own depth and picture only where no hook runs, or to compare. An unsmoothed picture is still being painted on.
+    let kopf = match (kopie || nebenher(), wie == Msaa::DISABLED) {
         (true, _) => "",
-        (_, false) => "#define VORAB\n",
-        _ => "#define VORAB\n#define NORMALEN\n",
+        (_, true) => "#define VORAB\n",
+        _ => "#define VORAB\n#define VORABBILD\n",
     };
-    let neu = format!("{kopf}{}", alt.trim_start_matches("#define VORAB\n").trim_start_matches("#define NORMALEN\n"));
+    let neu = format!("{kopf}{}", alt.trim_start_matches("#define VORAB\n").trim_start_matches("#define VORABBILD\n"));
     if neu != alt {
         teil.set_code(&neu);
     }

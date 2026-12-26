@@ -247,7 +247,7 @@ impl Wirkung {
         }
     }
     pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
-        use regeln::leute::{Fuhre, Haltung, Wer};
+        use regeln::leute::{Fuhre, Haltung};
         self.boden(welt, leute, kamera);
         self.boden = [wetter.nass, wetter.schnee];
         self.rest += dt;
@@ -267,15 +267,11 @@ impl Wirkung {
             let (s, c) = leute.blick(m.id).unwrap_or(m.blick).sin_cos();
             let vor = Vector3::new(s, 0., c);
             if winter && lauf % 29 < 3 && !matches!(m.haltung, Haltung::Liegen | Haltung::Tot) {
-                let sitzt = matches!(m.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Angeln);
-                let h = if m.wer == Wer::Kind {
-                    1.06
-                } else if sitzt {
-                    1.17
-                } else {
-                    1.54
-                };
-                self.sende(Staub::Atem, p + Vector3::UP * h + vor * 0.26, vor * (0.6 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
+                // From the mouth, wherever the head is just now, and on the way it is looking.
+                if let Some(k) = leute.kopf(m.id) {
+                    let hin = crate::formen::richtung(k.basis * Vector3::BACK, vor);
+                    self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
+                }
             }
             if trocken && m.tempo > 0.25 && lauf % 2 == 0 && welt.land.trampelpfad(m.ort) {
                 let zug = match m.fuhre {

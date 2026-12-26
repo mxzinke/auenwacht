@@ -15,9 +15,20 @@ struct Schnitt {
     cuts: Vec<[f32; 2]>,
 }
 #[derive(Deserialize, Default)]
-struct Buch {
+pub(crate) struct Buch {
     #[serde(default)]
     shots: HashMap<String, Schnitt>,
+}
+impl Buch {
+    pub(crate) fn lies() -> Self {
+        serde_json::from_str(&FileAccess::get_file_as_string("res://klang/sounds.json").to_string()).unwrap_or_default()
+    }
+    /// One of the recordings of this sound: in which file, from where, how long.
+    pub(crate) fn schnitt(&self, was: &str, zufall: f32) -> Option<(&str, f32, f32)> {
+        let s = self.shots.get(was)?;
+        let [von, dauer] = s.cuts[((zufall * s.cuts.len() as f32) as usize).min(s.cuts.len() - 1)];
+        Some((&s.file, von, dauer))
+    }
 }
 struct Stimme {
     knoten: Gd<AudioStreamPlayer3D>,
@@ -112,6 +123,8 @@ pub struct Ton {
     naechstes_eis: f32,
     /// Seconds until each of the bells strikes again.
     laeuten: [f32; 2],
+    /// Strokes of the alarm bell still to come, and seconds until the next.
+    sturm: (u8, f32),
     stunde: i32,
     hofklang: f32,
     raeuber: usize,
@@ -124,7 +137,7 @@ pub struct Ton {
 /// Beyond this nothing is heard, in metres from the ear.
 const WEITE: f32 = 85.;
 const BETTEN: [&str; 9] = ["wind", "gale", "leaves", "dawn", "birds", "crickets", "rain", "lake", "murmur"];
-fn db(x: f32) -> f32 {
+pub(crate) fn db(x: f32) -> f32 {
     if x < 0.0005 { -80. } else { 20. * x.log10() }
 }
 fn bus(name: &str) {
@@ -181,8 +194,23 @@ fn raeume() {
         s.add_bus_effect(i, &e);
     }
 }
+/// Sounds, music and voices as the player has set them. Who has turned the sounds down before there was a slider for voices meant these too.
+pub fn lautstaerken() -> [f32; 3] {
+    let [klang, musik, stimmen] = ["klang", "musik", "stimmen"].map(|n| crate::einstellung("ton", n));
+    [klang.unwrap_or(0.8), musik.unwrap_or(0.5), stimmen.or(klang).unwrap_or(0.8)]
+}
+/// The desks for sounds and music, as loud as the player has set them. Before there is a village the opening already needs them.
+pub(crate) fn pulte() {
+    let mut s = AudioServer::singleton();
+    for (n, l) in ["Klang", "Musik", "Stimmen"].into_iter().zip(lautstaerken()) {
+        bus(n);
+        let i = s.get_bus_index(n);
+        s.set_bus_volume_db(i, db(l * l));
+    }
+}
 impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let [laut, musik_laut, stimmen_laut] = lautstaerken();
         bus("Klang");
         bus("Musik");
         bus("Stimmen");
@@ -190,7 +218,7 @@ impl Ton {
         let mut ohr = AudioListener3D::new_alloc();
         eltern.add_child(&ohr);
         ohr.make_current();
-        let buch: Buch = serde_json::from_str(&FileAccess::get_file_as_string("res://klang/sounds.json").to_string()).unwrap_or_default();
+        let buch = Buch::lies();
         let mut dateien = HashMap::new();
         for s in buch.shots.values() {
             if !dateien.contains_key(&s.file) {
@@ -242,13 +270,14 @@ impl Ton {
             musik,
             stueck: "",
             musikpause: 6.,
-            laut: 0.8,
-            stimmen_laut: 0.8,
-            musik_laut: 0.5,
+            laut,
+            stimmen_laut,
+            musik_laut,
             los: 7,
             naechster_ruf: 5.,
             naechstes_eis: 9.,
             laeuten: [0.; 2],
+            sturm: (0, 0.),
             stunde: -1,
             hofklang: 1.,
             raeuber: 0,
@@ -271,9 +300,12 @@ impl Ton {
     }
     fn schnitt(&mut self, was: &str) -> Option<(Gd<AudioStream>, f32, f32)> {
         let z = self.zufall();
-        let s = self.buch.shots.get(was)?;
-        let [von, dauer] = s.cuts[((z * s.cuts.len() as f32) as usize).min(s.cuts.len() - 1)];
-        Some((self.dateien.get(&s.file)?.clone(), von, dauer))
+        let (datei, von, dauer) = self.buch.schnitt(was, z)?;
+        Some((self.dateien.get(datei)?.clone(), von, dauer))
+    }
+    /// Robbers: the bell of the castle, seven strokes in a hurry.
+    pub fn sturmglocke(&mut self) {
+        self.sturm = (7, 0.9);
     }
     /// The answer to a click, in the same picture.
     pub fn klick(&mut self, was: &str, laut: f32) {
@@ -559,6 +591,17 @@ impl Ton {
         } else {
             self.laeuten = [0., 0.7];
         }
+        // The bell of the castle, struck in a hurry.
+        if self.sturm.0 > 0 {
+            self.sturm.1 -= dt;
+            if self.sturm.1 < 0. {
+                self.sturm = (self.sturm.0 - 1, if self.sturm.0 % 2 == 0 { 0.34 } else { 0.46 });
+                if let Some(b) = welt.bauten.first() {
+                    let hoehe = if self.sturm.0 % 2 == 0 { 1. } else { 1.12 };
+                    self.ton_bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 1., hoehe);
+                }
+            }
+        }
         // Robbers in the valley: the horn from the tower.
         let r = welt
             .leute
@@ -589,7 +632,8 @@ impl Ton {
                 _ => ["bach", "werktag", "wanderung"][welt.tag() as usize % 3],
             }
         };
-        self.musikpause -= dt;
+        // The piece from the opening plays to its end first.
+        self.musikpause = if crate::auftritt::musiziert() { self.musikpause.max(25.) } else { self.musikpause - dt };
         if soll != self.stueck && (kampf || soll == "fest") || !self.musik.is_playing() && self.musikpause < 0. {
             self.stueck = soll;
             self.musikpause = 0.;
@@ -635,7 +679,7 @@ mod tests {
             let Ok(t) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../godot/klang/sounds.json")) else { return };
             serde_json::from_str(&t).unwrap()
         };
-        for quelle in [include_str!("lib.rs"), include_str!("ton.rs")] {
+        for quelle in [include_str!("lib.rs"), include_str!("ton.rs"), include_str!("auftritt.rs")] {
             for ruf in [".bei(\"", ".klick(\""] {
                 for rest in quelle.split(ruf).skip(1) {
                     let was = rest.split('"').next().unwrap();

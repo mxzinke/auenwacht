@@ -167,7 +167,7 @@ impl Welt {
         self.lohn_am(tag) * (m.offen.min(GEDENKT) as i32 + 1)
     }
     /// Somebody has waited for his thalers in vain: nobody else takes up a spear for that.
-    pub(crate) fn sold_offen(&self) -> bool {
+    pub fn sold_offen(&self) -> bool {
         self.tag() < self.kasse.misstrauen || self.leute.iter().any(|m| m.offen > 0 && self.im_sold(m))
     }
     /// How many days the book goes back, four at most.

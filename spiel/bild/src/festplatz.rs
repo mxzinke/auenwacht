@@ -27,6 +27,7 @@ pub fn lastbild(l: Festlast) -> &'static str {
         Festlast::Stroh => "strohbund",
         Festlast::Korn => "mehl",
         Festlast::Teppich => "teppich",
+        Festlast::Waesche => "korb",
         Festlast::Truhe => "zahltruhe",
         Festlast::Wiege => "wiege",
         // Whose, only the feud knows: see `banner`.
@@ -72,7 +73,7 @@ pub fn in_der_hand(m: &regeln::leute::Mensch) -> bool {
 pub fn trageweise(l: Festlast) -> &'static str {
     match l {
         Festlast::Balken | Festlast::Bretter => "bretter",
-        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh | Festlast::Teppich | Festlast::Truhe | Festlast::Wiege => "arme",
+        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh | Festlast::Teppich | Festlast::Waesche | Festlast::Truhe | Festlast::Wiege => "arme",
         _ => "schulter",
     }
 }

@@ -6,7 +6,6 @@ use godot::classes::light_3d::Param;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, AudioStream, AudioStreamPlayer, DirectionalLight3D, MeshInstance3D, StandardMaterial3D, directional_light_3d::SkyMode};
 use godot::prelude::*;
-use regeln::Welt;
 
 /// Metres that sound goes in a second.
 const SCHALL: f32 = 340.;
@@ -67,15 +66,19 @@ impl Gewitter {
             k
         });
         let klang = [(260., "nah"), (1300., "mittel"), (f32::MAX, "fern")].map(|(bis, n)| (bis, lade::<AudioStream>(&format!("res://klang/donner_{n}.mp3"))));
-        Self { licht, linie, farbe, klang, stimmen, blitz: None, donner: vec![], naechster: 4., los: 77, haelt: 0. }
+        let mut g = Self { licht, linie, farbe, klang, stimmen, blitz: None, donner: vec![], naechster: 4., los: 77, haelt: 0. };
+        // A line from the start, though nobody sees it: so its way of drawing is translated behind the curtain and not at the first flash.
+        let probe = g.zacken(Vector3::ZERO, Vector3::BACK * 300., 300.);
+        g.linie.set_mesh(&probe);
+        g
     }
     fn zufall(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
         (self.los >> 8) as f32 / (1u32 << 24) as f32
     }
     /// Says whether a close clap has just been heard: the dogs answer that.
-    pub fn zeige(&mut self, welt: &Welt, kamera: &mut Kamera, tempo: f32, dt: f32) -> bool {
-        let stark = regeln::wetter::gewitter(welt.zeit);
+    pub fn zeige(&mut self, zeit: f64, kamera: &mut Kamera, tempo: f32, dt: f32) -> bool {
+        let stark = regeln::wetter::gewitter(zeit);
         if stark > 0.3 && tempo > 0. {
             self.naechster -= dt;
             if self.naechster < 0. {

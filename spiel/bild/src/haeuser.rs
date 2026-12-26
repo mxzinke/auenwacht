@@ -1288,31 +1288,35 @@ pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
     geraet("korb");
     GERAETE.with(|g| g.borrow_mut().extend(neu.into_iter().map(|(n, m)| (n.to_string(), m.upcast()))));
 }
-pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
-    GERAETE.with(|g| {
-        let mut g = g.borrow_mut();
-        if g.is_empty() {
-            let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
-            for datei in ["geraete", "waren"] {
-                if let Some(s) = crate::formen::szene(datei) {
-                    let k = s.instantiate_as::<Node>();
-                    landschaft::atem::atme();
-                    for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
-                        let m = m.cast::<MeshInstance3D>();
-                        if let Some(mut x) = m.get_mesh() {
-                            // The glow of the forge keeps its own material.
-                            if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
-                                x.surface_set_material(0, stoff.as_ref());
-                            }
-                            g.insert(m.get_name().to_string(), x);
-                        }
+/// All of them or none: whoever breaks off in between begins anew the next time.
+fn geraete() -> HashMap<String, Gd<Mesh>> {
+    let mut g = HashMap::new();
+    let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
+    for datei in ["geraete", "waren"] {
+        if let Some(s) = crate::formen::szene(datei) {
+            let mut wache = crate::formen::Wache::default();
+            let k = wache.nimm(s.instantiate_as::<Node>());
+            landschaft::atem::atme();
+            for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+                let m = m.cast::<MeshInstance3D>();
+                if let Some(mut x) = m.get_mesh() {
+                    // The glow of the forge keeps its own material.
+                    if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
+                        x.surface_set_material(0, stoff.as_ref());
                     }
-                    k.free();
+                    g.insert(m.get_name().to_string(), x);
                 }
             }
         }
-        g.get(name).or_else(|| g.get("korb")).cloned()
-    })
+    }
+    g
+}
+pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
+    if GERAETE.with_borrow(|g| g.is_empty()) {
+        let neu = geraete();
+        GERAETE.set(neu);
+    }
+    GERAETE.with_borrow(|g| g.get(name).or_else(|| g.get("korb")).cloned())
 }
 /// The trunk among the goods: its middle in the hand, and half its thickness.
 pub const STAMMITTE: Vector3 = Vector3::new(-0.015, -0.118, -0.29);

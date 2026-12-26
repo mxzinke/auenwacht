@@ -46,6 +46,14 @@ pub struct Linse {
     base: Base<CompositorEffect>,
 }
 
+impl Drop for Linse {
+    fn drop(&mut self) {
+        let (Some(w), Some(mut chip)) = (self.werk.take(), RenderingServer::singleton().get_rendering_device()) else { return };
+        // What was made from a shader goes with it.
+        w.schritte.iter().for_each(|s| chip.free_rid(s.0));
+        chip.free_rid(w.linse);
+    }
+}
 #[godot_api]
 impl ICompositorEffect for Linse {
     fn init(base: Base<CompositorEffect>) -> Self {
@@ -92,7 +100,7 @@ impl ICompositorEffect for Linse {
         chip.compute_list_end();
     }
 }
-fn teil(art: UniformType, wo: i32, was: &[Rid]) -> Gd<RdUniform> {
+pub(crate) fn teil(art: UniformType, wo: i32, was: &[Rid]) -> Gd<RdUniform> {
     let mut u = RdUniform::new_gd();
     u.set_uniform_type(art);
     u.set_binding(wo);

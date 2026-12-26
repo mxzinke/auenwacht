@@ -114,6 +114,15 @@ pub struct Bande {
     pub herr: Option<crate::herren::Herr>,
     #[serde(default)]
     pub wartet: bool,
+    /// The horn has blown for them, and it has been told that they went home with nothing.
+    #[serde(default = "ja")]
+    pub verkuendet: bool,
+    #[serde(default)]
+    pub abgezogen: bool,
+}
+/// In villages from before nobody blows the horn a second time.
+fn ja() -> bool {
+    true
 }
 impl Bande {
     /// Whoever means to stay has brought a roof.
@@ -390,6 +399,11 @@ impl Welt {
             self.am_lagerfeuer(m, &b, &mut p);
             return p;
         }
+        // Nobody is gone again before anybody has seen him.
+        if !b.verkuendet && b.stuermt() {
+            p.push_back(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
+            return p;
+        }
         // Before the cocks crow nobody sets out once more.
         let hell = self.stunde() > if b.beute > 0 && abstand(m.ort, b.start) < 12. { 4.6 } else { 5. } && self.stunde() < 20.;
         if b.atem > 0. && !b.flieht && m.traegt.is_none() && !self.drinnen(m.ort) {
@@ -447,7 +461,15 @@ impl Welt {
         }
         match beute {
             Some((n, bau, ort, w)) => {
-                p.push_back(Tun::Geh(ort));
+                // Side by side before the door, not one inside the other.
+                let (quer, w0) = ((m.id % 3) as f32 * 0.75 - 0.75, self.bau(bau).map_or(0., |x| x.dreh));
+                let platz = [ort[0] + quer * w0.cos(), ort[1] - quer * w0.sin()];
+                p.push_back(Tun::Geh(if self.karte.gut(platz) && self.karte.tritt(ort, platz) { platz } else { ort }));
+                // One rummages, the others keep a lookout until it is their turn. All at once they would be gone before anybody comes.
+                if !m.id.is_multiple_of(3) {
+                    p.push_back(Tun::Tu(Haltung::Suchen, (m.id % 3) as f32 * 4., Wirkung::Nichts));
+                }
+                p.push_back(Tun::Schau(self.bau(bau).map_or(ort, |x| x.ort)));
                 p.push_back(Tun::Tu(Haltung::Heben, 3., Wirkung::Nimm(Stelle::Bau(bau), w, n.min(w.last()))));
             }
             // Nothing left worth a sore back.
@@ -1043,7 +1065,9 @@ impl Welt {
                 self.geschichte.wehrlos += 1;
             }
             let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
-            if (!gefallen.is_empty() || b.umgekehrt && b.beute == 0) && !self.alarm() {
+            // Whoever was announced is also seen off, unless somebody has told it already.
+            let leer = b.verkuendet && !b.abgezogen && b.lager.is_none() && b.beute == 0 && b.truhe <= 0;
+            if (!gefallen.is_empty() || leer) && !self.alarm() {
                 if b.herr.is_none() {
                     self.melde(Was::Sieg(b.koepfe), b.start);
                 }
@@ -1063,7 +1087,8 @@ impl Welt {
             }
             if b.lager.is_none() && !b.dieb {
                 self.nach_dem_kampf(gefallen.len(), b.gegenwehr, b.beute);
-                if b.beute == 0 && b.truhe <= 0 {
+                // Who was seen turning round has been told of already; only the dead are news in the morning.
+                if b.beute == 0 && b.truhe <= 0 && !(b.abgezogen && gefallen.is_empty()) {
                     let alt = self.geschichte.nachtwerk.unwrap_or_default();
                     let n = gefallen.len() as u16;
                     self.geschichte.nachtwerk = Some((alt.0 + n, alt.1 + b.koepfe.saturating_sub(n)));
