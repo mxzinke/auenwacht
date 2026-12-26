@@ -100,6 +100,12 @@ struct Zettelchen {
     rest: f32,
     platz: Option<usize>,
 }
+impl Zettelchen {
+    /// Small things wait until the hands are free again.
+    fn wartet(&self) -> bool {
+        self.rang < Rang::Frage
+    }
+}
 pub struct Aushang {
     plaetze: [Ecke; PLAETZE],
     liste: Ecke,
@@ -118,7 +124,7 @@ pub struct Aushang {
 }
 const PLAETZE: usize = 3;
 /// Above the little map, and how high a place is.
-const UNTEN: f32 = 262.;
+const UNTEN: f32 = 272.;
 const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
@@ -157,9 +163,9 @@ impl Aushang {
         }
     }
     /// Behind an open sheet nothing hangs there: it would lie over the buttons. It waits and loses no time.
-    pub fn zeigen(&mut self, an: bool, blatt: bool) {
+    pub fn zeigen(&mut self, an: bool, blatt: bool, baut: bool) {
         for (k, e) in self.plaetze.iter_mut().enumerate() {
-            e.knoten.set_visible(an && self.nachlese.is_none() && !blatt && self.offen.iter().any(|z| z.platz == Some(k)));
+            e.knoten.set_visible(an && self.nachlese.is_none() && !blatt && self.offen.iter().any(|z| z.platz == Some(k) && !(baut && z.wartet())));
         }
         self.liste.knoten.set_visible(an && self.nachlese.is_some());
     }
@@ -180,7 +186,7 @@ impl Aushang {
         self.nachlese.is_some()
     }
     /// Every picture: time runs, but not while the mouse is near or a sheet lies above.
-    pub fn takt(&mut self, dt: f32, maus: Vector2, verdeckt: bool) {
+    pub fn takt(&mut self, dt: f32, maus: Vector2, verdeckt: bool, baut: bool) {
         let nah = self.nah(maus);
         if let Some(t) = &mut self.nachlese {
             *t = if self.liste.knoten.get_global_rect().grow(60.).contains_point(maus) { 0. } else { *t + dt };
@@ -196,7 +202,7 @@ impl Aushang {
         // What has been read goes even while the mouse still lies on it.
         let steht = nah || verdeckt || self.nachlese.is_some();
         let uhr = Time::singleton().get_ticks_msec() as f32 * 0.005;
-        for z in self.offen.iter_mut().filter(|z| !steht || z.rest <= 0.6) {
+        for z in self.offen.iter_mut().filter(|z| !(steht || baut && z.wartet()) || z.rest <= 0.6) {
             if z.frage.is_none() {
                 z.rest -= dt;
             }
@@ -207,7 +213,7 @@ impl Aushang {
         }
     }
     fn nah(&self, maus: Vector2) -> bool {
-        self.offen.iter().filter_map(|z| z.platz).any(|k| self.plaetze[k].knoten.get_global_rect().grow(40.).contains_point(maus))
+        self.offen.iter().filter_map(|z| z.platz).any(|k| self.plaetze[k].knoten.is_visible() && self.plaetze[k].knoten.get_global_rect().grow(40.).contains_point(maus))
     }
     fn fragen(welt: &Welt) -> Vec<(u32, regeln::welt::Meldung)> {
         let letzte = |f: &dyn Fn(&Was) -> bool| welt.meldungen.iter().rev().find(|m| f(&m.was)).cloned();
@@ -254,13 +260,14 @@ impl Aushang {
         v
     }
     /// Takes in what is new, lets go of what is old and gives every slip its place.
-    pub(super) fn richte(&mut self, w: &Werk, welt: &Welt, maus: Vector2, frei: f32) {
+    pub(super) fn richte(&mut self, w: &Werk, welt: &Welt, maus: Vector2, frei: f32, baut: bool) {
         let nah = self.nah(maus);
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
             if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
                 && texte::meldung(m, welt.ortsname()).is_some()
+                && !gelesen(welt, &m.was)
             {
                 self.nimm(m, nah);
             }
@@ -341,7 +348,7 @@ impl Aushang {
             self.naechster += 1;
             z.nr = self.naechster;
         }
-        self.male(w, welt, maus);
+        self.male(w, welt, maus, baut);
         // The list stands still under the mouse: what is new comes in as soon as nobody aims at a line.
         if std::mem::take(&mut self.geblaettert) || self.nachlese.is_none() || !self.liste.knoten.is_visible() || !self.liste.knoten.get_global_rect().contains_point(maus) {
             self.male_liste(w, welt, frei);
@@ -380,7 +387,7 @@ impl Aushang {
         }
         self.offen.push(Zettelchen { rang: r, frage: None, was: vec![(m.clone(), 1)], rest: if matches!(m.was, Was::Zurueck(..)) { 40. } else { r.dauer() }, nr: 0, platz: None });
     }
-    fn male(&mut self, w: &Werk, welt: &Welt, maus: Vector2) {
+    fn male(&mut self, w: &Werk, welt: &Welt, maus: Vector2, baut: bool) {
         for (k, e) in self.plaetze.iter_mut().enumerate() {
             let z = self.offen.iter().find(|z| z.platz == Some(k));
             let (nr, wo) = &mut self.haengt[k];
@@ -395,7 +402,7 @@ impl Aushang {
             let wartende = welt.bitten.iter().filter(|b| b.stand == Stand::Offen).count();
             let st = stempel(|h| {
                 if let Some(z) = z {
-                    (z.rang as u8, z.frage).hash(h);
+                    (z.rang as u8, z.frage, baut).hash(h);
                     z.was.iter().for_each(|(m, n)| (format!("{:?}", m.was), n).hash(h));
                     (z.frage == Some(GATE)).then(|| (wartende, offene(welt).map(|b| (b.id, antwort::fristen(welt, b).0 as i32)).collect::<Vec<_>>())).hash(h);
                 }
@@ -407,7 +414,7 @@ impl Aushang {
                 frisch = true;
                 let mut b: Gd<Control> = match z.rang {
                     Rang::Kram => w.kram(welt, &z.was, k, &geklickt),
-                    _ => w.anschlag(welt, z, wartende, k, &geklickt).upcast(),
+                    _ => w.anschlag(welt, z, wartende, k, &geklickt, baut && z.rang == Rang::Frage).upcast(),
                 };
                 b.set_h_size_flags(SizeFlags::SHRINK_END);
                 Some(b)
@@ -421,14 +428,17 @@ impl Aushang {
     fn male_liste(&mut self, w: &Werk, welt: &Welt, frei: f32) {
         let auf = self.nachlese.is_some();
         // It never grows up into the steward. Longer news take two lines.
-        let passt = ((frei - 86.) / (28. + 17. * SCHRIFT.get())).clamp(3., 8.) as usize;
+        let (zeile_hoch, mehr) = (28. + 17. * SCHRIFT.get(), 25. * SCHRIFT.get());
+        let passt = ((frei - 86.) / zeile_hoch).clamp(3., 8.) as usize;
         const ZEICHEN: usize = 34;
         let leute = self.leute;
         self.liste.setze(stempel(|h| (auf, leute, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
             auf.then_some(())?;
             let mut s = w.stapel(3);
-            let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
-            let mut zeilen = 0;
+            let tag = |m: &regeln::welt::Meldung| (m.zeit / regeln::TAG as f64) as u32;
+            // The whole of it for the slip, the short of it for the line.
+            let mut da: Vec<(&regeln::welt::Meldung, String, String)> = vec![];
+            let mut hoch = 0.;
             // A run of the same from house to house is one line, up to the last quarter of a day.
             let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
             for (i, m) in welt.meldungen.iter().enumerate().rev().filter(|x| von_leuten(&x.1.was) == leute) {
@@ -445,14 +455,32 @@ impl Aushang {
                     bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
                 }
                 if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| viele.unwrap_or(x.2))
-                    && zeilen + kurz(&wort).chars().count().div_ceil(ZEICHEN) <= passt
                     && !da.iter().any(|x| x.1 == wort)
                 {
-                    zeilen += kurz(&wort).chars().count().div_ceil(ZEICHEN);
-                    da.push((m, wort));
+                    let mut zeile = kurz(&wort).to_string();
+                    if let Some(n) = wehrtafel::kampfkosten(welt, m) {
+                        zeile = format!("{}{} {}", zeile, if zeile.ends_with(['.', '!', '?']) { "" } else { "." }, wehrtafel::nachsatz(n));
+                    }
+                    let neuer_tag = da.last().is_none_or(|x| tag(x.0) != tag(m));
+                    // Another line and the name of a day are lower than a new row.
+                    hoch += zeile_hoch + mehr * (zeile.chars().count().div_ceil(ZEICHEN) - 1 + neuer_tag as usize) as f32;
+                    if hoch > passt as f32 * zeile_hoch {
+                        // Older ones do not slip in for a newer one that is too long.
+                        break;
+                    }
+                    da.push((m, wort, zeile));
                 }
             }
-            for (m, wort) in da.iter().rev() {
+            let mut zuletzt = None;
+            for (m, wort, zeile) in da.iter().rev() {
+                // Midnight is a line across the page.
+                if zuletzt.replace(tag(m)).is_none_or(|t| t != tag(m)) {
+                    s.add_child(&w.tagesstrich(match welt.tag().saturating_sub(tag(m)) {
+                        0 => "Heute".into(),
+                        1 => "Gestern".into(),
+                        n => format!("Vor {n} Tagen"),
+                    }));
+                }
                 let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
                 // Many sales in one line show the coin, not the last ware.
                 let (ordner, name) = if wort.starts_with(texte::MARKT) { ("ware", "taler".to_string()) } else { (ordner, name) };
@@ -460,15 +488,15 @@ impl Aushang {
                 let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
                 z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 16, false));
                 z.add_child(&w.bild(bild(ordner, &name), 28., ""));
-                let mut l = w.satz(kurz(&wort), 17, 250.);
+                let mut l = w.satz(zeile, 17, 250.);
                 if schlimm {
                     l.add_theme_color_override("font_color", SCHLECHT);
                 }
                 z.add_child(&l);
                 stumm(&z.clone().upcast());
                 let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
-                if kurz(&wort) != wort {
-                    b.hinweis(&umbrich(&wort));
+                if kurz(wort) != wort {
+                    b.hinweis(&umbrich(wort));
                 }
                 for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
                     let mut f = StyleBoxFlat::new_gd();
@@ -530,7 +558,7 @@ fn von_leuten(w: &Was) -> bool {
 }
 /// In the list the first sentence is enough; the rest stands under the mouse.
 fn kurz(wort: &str) -> &str {
-    wort.find(['.', '!', '?']).filter(|&i| wort[i + 1..].starts_with(' ') && i > 12).map_or(wort, |i| &wort[..=i])
+    wort.match_indices(['.', '!', '?']).map(|x| x.0).find(|&i| i > 12 && wort[i + 1..].starts_with(' ')).map_or(wort, |i| &wort[..=i])
 }
 fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt::Tat> {
     welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.))
@@ -580,12 +608,16 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         _ => da,
     }
 }
+/// What came of a story already stands in the panel of whoever told it.
+fn gelesen(welt: &Welt, w: &Was) -> bool {
+    welt.liest.and_then(|id| welt.wer(id)).is_some_and(|m| geht_um(w, &m.name))
+}
 fn merkt(b: &Gd<Button>, k: usize, geklickt: &Rc<Cell<Option<usize>>>) {
     let g = geklickt.clone();
     b.signals().pressed().connect(move || g.set(Some(k)));
 }
 /// The button is as wide as what stands on it, also once the letters are measured on the screen.
-fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f32) {
+pub(super) fn umschliesse(b: &mut Gd<Button>, r: &Gd<HBoxContainer>, rand: Vector2, hoch: f32) {
     let passe = move |b: &mut Gd<Button>, r: &Gd<HBoxContainer>| {
         let g = r.get_combined_minimum_size() + rand;
         b.set_custom_minimum_size(Vector2::new(g.x, g.y.max(hoch)));
@@ -599,6 +631,22 @@ fn offene(welt: &Welt) -> impl Iterator<Item = &regeln::wunsch::Bitte> {
     welt.bitten.iter().filter(|b| b.stand == Stand::Offen)
 }
 impl Werk {
+    /// The name of a day between two fine lines.
+    fn tagesstrich(&self, wort: String) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(8);
+        let strich = || {
+            let mut l = ColorRect::new_alloc();
+            l.set_color(Color::from_rgba(0.35, 0.2, 0.08, 0.45));
+            l.set_custom_minimum_size(Vector2::new(0., 2.));
+            l.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            l
+        };
+        z.add_child(&strich());
+        z.add_child(&self.titel(&wort, 15, false));
+        z.add_child(&strich());
+        z
+    }
     /// What is asked for, how much, how long and for what: signs and numbers. With several only what they ask for.
     fn bittzeichen(&self, welt: &Welt, r: &mut Gd<HBoxContainer>, allein: bool) {
         for b in offene(welt).take(3) {
@@ -620,7 +668,7 @@ impl Werk {
         }
     }
     /// A question on the blue board, danger on the red one, news on parchment.
-    fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>) -> Gd<Button> {
+    fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>, klein: bool) -> Gd<Button> {
         let m = &z.was.last().unwrap().0;
         let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
         wort = texte::meldung_viele(&z.was.iter().map(|x| &x.0.was).collect::<Vec<_>>()).unwrap_or(wort);
@@ -635,7 +683,7 @@ impl Werk {
             packt_an = format!("{} packt dort an, sobald es steht", wer.name);
         }
         let mut b = Button::new_alloc();
-        self.verdrahte(&mut b, "sprechblase", hin(welt, m));
+        self.verdrahte(&mut b, "sprechblase", Wunsch::Ruf(Box::new(hin(welt, m))));
         merkt(&b, k, geklickt);
         let mut r = self.zeile(8);
         // Whoever asks looks at you.
@@ -652,12 +700,21 @@ impl Werk {
             p.add_child(&g);
         }
         r.add_child(&p);
-        r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        // Whoever is placing something needs the ground behind it: the face and the sign, the words under the mouse.
+        if klein {
+            b.hinweis(&umbrich(&wort));
+        } else {
+            r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        }
+        if let Some(n) = wehrtafel::kampfkosten(welt, m) {
+            self.kostenzeichen(&mut r, n);
+            b.hinweis(&wehrtafel::nachsatz(n));
+        }
         if !packt_an.is_empty() {
             r.add_child(&self.bild(kopf, 38., ""));
             b.hinweis(&umbrich(&packt_an));
         }
-        if z.frage == Some(GATE) {
+        if z.frage == Some(GATE) && !klein {
             self.bittzeichen(welt, &mut r, wartende == 1);
         }
         stumm(&r.clone().upcast());
@@ -722,7 +779,7 @@ impl Werk {
             }
             stumm(&s.clone().upcast());
             let mut b = Button::new_alloc();
-            self.verdrahte(&mut b, "leer", hin(welt, m));
+            self.verdrahte(&mut b, "leer", Wunsch::Ruf(Box::new(hin(welt, m))));
             merkt(&b, k, geklickt);
             b.hinweis(&umbrich(&wort));
             for (art, hell) in [("normal", 0.), ("hover", 0.28), ("pressed", 0.45)] {

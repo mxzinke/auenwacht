@@ -17,6 +17,15 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
         _ => {}
     }
 }
+/// So long an answer stands there, in seconds of the village.
+const ANTWORT: f64 = 25.;
+/// Whether this news tells how the story of somebody by this name ended.
+pub(super) fn geht_um(w: &Was, name: &str) -> bool {
+    matches!(w, Was::Ausgang(_, n, _) if n.split('|').any(|n| n == name))
+}
+pub(super) fn letztes_wort<'a>(welt: &'a Welt, m: &regeln::leute::Mensch) -> Option<&'a regeln::welt::Meldung> {
+    welt.meldungen.iter().rev().take_while(|x| welt.zeit - x.zeit < ANTWORT).find(|x| geht_um(&x.was, &m.name))
+}
 impl Werk {
     /// What was stolen last night and why it was so easy; each reason is the way to its cure.
     pub(super) fn tatort(&self, welt: &Welt, x: &regeln::welt::Tat) -> Gd<PanelContainer> {
@@ -83,7 +92,8 @@ impl Werk {
         z.add_child(&self.text(wort, 18, false));
         // Mood works: whoever is content gets more done.
         let lust = ((welt.arbeitslust(m) - 1.) * 100.).round() as i32;
-        if arbeit.is_some() && m.rolle == Rolle::Dorf && lust != 0 {
+        // On a tower mood makes no difference.
+        if arbeit.is_some_and(|b| b.art != Art::Wachturm) && m.rolle == Rolle::Dorf && lust != 0 {
             let mut l = self.text(&if lust > 0 { format!("+{lust} %") } else { format!("−{} %", -lust) }, 16, false);
             l.add_theme_color_override("font_color", if lust > 0 { GUT } else { SCHLECHT });
             self.sag(
@@ -116,8 +126,7 @@ impl Werk {
         if arbeit.and_then(|b| b.lehre).is_some_and(|l| l.0 == id && welt.tag() < l.1 + 2) {
             z.add_child(&self.bild(bild("grund", "lehrling"), 34., LEHRLING));
         }
-        if let Some(b) = arbeit.filter(|b| b.art == Art::Wachturm) {
-            let _ = b;
+        if arbeit.is_some_and(|b| b.art == Art::Wachturm) {
             let hat = welt.bewaffnet(m);
             let mut p = self.bild(ware(Ware::Waffen), 34., if hat { "Hat einen Spieß und weiß, wo vorne ist" } else { "Hat keinen Spieß. Der Turm zeigt, woher einer kommt." });
             if !hat {
@@ -125,6 +134,15 @@ impl Werk {
                 fehlzeichen(&p.clone().upcast(), 34.);
             }
             z.add_child(&p);
+            let fest = welt.geruestet(m);
+            let mut p = self.bild(bild("knopf", "helm"), 34., if fest { "Trägt Helm und Kettenhemd" } else { "Keine Rüstung. Am Turm bestellst du sie." });
+            if !fest {
+                p.set_self_modulate(Color::from_rgba(1., 1., 1., 0.35));
+            }
+            z.add_child(&p);
+            let wort = "Geübt. Mit jedem Nachmittag am Turm trifft er besser.";
+            z.add_child(&self.bild(bild("knopf", "wache"), 34., wort));
+            z.add_child(&self.zahl(&format!("{}/{}", m.geuebt, regeln::truppe::GEUEBT), 18, false, wort));
         }
         if z.get_child_count() > 0 {
             r.add_child(&z);
@@ -203,7 +221,10 @@ impl Werk {
                 return Some(t);
             }
         }
-        t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
+        match self.nachwort(welt, m) {
+            Some(z) => t.add_child(&z),
+            None => t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.)),
+        }
         if let Some(h) = heim {
             let mut z = self.zeile(8);
             if let Some(b) = h.haus {
@@ -234,6 +255,18 @@ impl Werk {
             t.add_child(&z);
         }
         Some(t)
+    }
+    /// What came of it, right where one has just decided.
+    fn nachwort(&self, welt: &Welt, m: &regeln::leute::Mensch) -> Option<Gd<PanelContainer>> {
+        let (ordner, name, wort, _) = texte::meldung(letztes_wort(welt, m)?, welt.ortsname())?;
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut z = self.zeile(10);
+        z.add_child(&self.bild(bild(ordner, &name), 40., ""));
+        let mut l = self.satz(&wort, 18, 212.);
+        l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&l);
+        r.add_child(&z);
+        Some(r)
     }
     /// What this one has on their mind, and the answers with what they cost.
     pub(super) fn geschichte(&self, welt: &Welt, v: &regeln::vorfall::Vorfall, id: u32) -> Option<Gd<PanelContainer>> {

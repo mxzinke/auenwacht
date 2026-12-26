@@ -134,6 +134,34 @@ fn eine_leere_baustelle_geht_ohne_frage() {
     assert!(w.bau(id).is_none());
 }
 
+/// Pegged out, the pit half dug, two trunks there: given up it is gone with the click, not when somebody finds the time, and the trunks lie beside it.
+#[test]
+fn eine_aufgegebene_baustelle_ist_sofort_weg() {
+    for (fortschritt, sofort) in [(0., true), (0.1, true), (0.3, false)] {
+        let mut w = Welt::neu(1);
+        (w.offen, w.ohne_vorfaelle) = (10, true);
+        let ort =
+            (0..900).map(|i| (14. + (i as f32).sqrt() * 1.5, i as f32 * 2.399)).map(|(r, a)| [r * a.sin(), r * a.cos()]).find(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).unwrap();
+        w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
+        let id = w.bauten.last().unwrap().id;
+        let b = w.bau_mut(id).unwrap();
+        b.fortschritt = fortschritt;
+        b.lager[Ware::Stamm] += 2;
+        w.buch.rein[Ware::Stamm as usize] += 2;
+        let liegt = |w: &Welt| w.dinge.iter().filter(|d| d.ware == Ware::Stamm && abstand(d.ort, ort) < 12.).map(|d| d.menge).sum::<u16>();
+        let vorher = liegt(&w);
+        w.befehl(Befehl::Abriss(id)).unwrap();
+        assert_eq!(w.bau(id).is_none(), sofort, "{fortschritt}");
+        if sofort {
+            assert!(w.widerruf().is_none());
+            assert_eq!(liegt(&w), vorher + 2, "{fortschritt}");
+        }
+        w.bilanz().unwrap();
+        lauf(&mut w, 60.);
+        w.bilanz().unwrap();
+    }
+}
+
 /// The axe called back at the shed of a falling house saves the house with it: no shed stands there leaning on nothing.
 #[test]
 fn der_anbau_ueberlebt_das_haupthaus_nicht() {

@@ -304,11 +304,11 @@ impl Licht {
         let flach = Vector3::new(-richtung.x, 0., -richtung.z).normalized_or_zero();
         let gegenrichtung = (flach + Vector3::UP * 0.42).normalized();
         let gegenton = v(0.55, 0.7, 1.).lerp(v(0.72, 0.50, 0.62), warm * tag);
-        let gegenkraft = (0.5 * tag + 0.2 * mond) * (1. - 0.4 * wolken);
+        let gegenkraft = (0.78 * tag + 0.2 * mond) * (1. - 0.4 * wolken);
         // Keep skylight between the two direct light sources.
         let nacht = v(0.076, 0.101, 0.198) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (1.09 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.235, 0.30, 0.43).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.75 * w.regen + 0.26 * flocken);
+        let mittag = v(0.295, 0.355, 0.475).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.75 * w.regen + 0.26 * flocken);
         let ausklang = stufe(-1.15, -0.21, rand);
         // A low sun takes the blue out of the whole sky.
         let gelb = v(1., 0.95, 0.86).lerp(v(0.95, 0.85, 0.76), morgen);

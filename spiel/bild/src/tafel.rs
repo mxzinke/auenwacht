@@ -21,6 +21,7 @@ use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
+mod aufstieg;
 mod bilder;
 mod burg;
 mod einstellungen;
@@ -35,6 +36,7 @@ mod schweben;
 mod seite;
 mod titel;
 mod werk;
+pub use self::hausbuch::seite_zu;
 pub use self::{bilder::*, karte::*, schweben::*, werk::*};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 
@@ -63,6 +65,12 @@ pub enum Modus {
     Wache,
     /// Only the guards of this tower.
     Posten(u32),
+}
+impl Modus {
+    /// Something is being put on the ground: what lies above it makes room.
+    pub fn baut(self) -> bool {
+        !matches!(self, Modus::Schau | Modus::Wache | Modus::Posten(_) | Modus::Versetzen(_))
+    }
 }
 /// Something large that asks once before it begins.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -104,6 +112,10 @@ impl Blatt {
 }
 #[derive(Clone, Debug)]
 pub enum Wunsch {
+    /// A slip leads somewhere: first remember what one is at.
+    Ruf(Box<Wunsch>),
+    /// Back to it.
+    Rueckweg,
     Tu(Befehl),
     Modus(Modus),
     BauHier(Art, Ort),
@@ -371,6 +383,8 @@ pub struct Stand2 {
     pub saat: u64,
     pub schrift: usize,
     pub grafik: usize,
+    /// What the way back leads to: the tool that was in the hand, or what was chosen.
+    pub rueckweg: Option<(Modus, Wahl)>,
     pub frage: Option<u32>,
     /// What was asked for and waits for a second click.
     pub will: Option<Vorsatz>,
@@ -493,10 +507,17 @@ pub struct Tafel {
     nachzug: Option<Nachzug>,
     /// Of the side panel and the sheet: what lies open, how far it was read, for how many pictures to go back there.
     lesestand: [(u64, i32, u8); 2],
-    /// The build bar shows its second row.
     /// For so many pictures nothing has been under a mouse that rests on the side panel.
     verdutzt: u8,
+    /// The build bar shows its second row.
     gruppe_offen: bool,
+    /// The way back to what one was at.
+    rueck: Ecke,
+    /// A new rank that nobody has seen yet, and the board that shows it.
+    steigt: Option<regeln::wunsch::Rang>,
+    aufstieg: Option<aufstieg::Aufstieg>,
+    /// Something is being placed: small news wait, questions make themselves small.
+    baut: bool,
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
@@ -593,6 +614,7 @@ impl Tafel {
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let fehde = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
+        let rueck = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
         let kampf = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
         let bogenort = ganzflaeche(&mut wurzel);
@@ -647,6 +669,10 @@ impl Tafel {
             nachzug: None,
             lesestand: [(0, 0, 0); 2],
             gruppe_offen: false,
+            rueck,
+            steigt: None,
+            aufstieg: None,
+            baut: false,
             verdutzt: 0,
         };
         tafel.boegen_neu();
@@ -703,9 +729,13 @@ impl Tafel {
         let zug = if reihe > 0. && self.zug.knoten.get_child_count() > 0 { 72. } else { 0. };
         // The panel at the side only where the window is so narrow that they would meet.
         let eng = (bild.x - gross(&self.leiste).x) / 2. < gross(&self.seite).x + 24.;
-        for (e, y) in
-            [(&mut self.seite, -112. - if eng { reihe } else { 0. }), (&mut self.widerruf, -112. - reihe - zug), (&mut self.zug, if reihe > 0. { -112. - reihe } else { -184. })]
-        {
+        let weg = if self.widerruf.knoten.get_child_count() > 0 { 92. } else { 0. };
+        for (e, y) in [
+            (&mut self.seite, -112. - if eng { reihe } else { 0. }),
+            (&mut self.widerruf, -112. - reihe - zug),
+            (&mut self.rueck, -112. - reihe - weg),
+            (&mut self.zug, if reihe > 0. { -112. - reihe } else { -184. }),
+        ] {
             if e.knoten.get_offset(Side::BOTTOM) != y {
                 e.knoten.set_offset(Side::TOP, y);
                 e.knoten.set_offset(Side::BOTTOM, y);
@@ -761,7 +791,14 @@ impl Tafel {
     pub fn zeige(&mut self, welt: &Welt, s: Stand2, gemessen: &str, dt: f32) {
         self.takt -= dt;
         self.gruppe_offen = s.gruppe.is_some();
-        self.aushang.takt(dt, self.maus, s.blatt.is_some());
+        self.aufsteigen(welt, s.blatt.is_some(), dt);
+        // Whoever takes up a tool has heard him: the sign beside him is enough. Asked again he speaks again.
+        if s.modus.baut() && !self.baut {
+            self.vogt_sagt.take_if(|v| matches!(v.0, Spruch::Rat | Spruch::Freude(_)));
+        }
+        self.baut = s.modus.baut();
+        let platz = self.baut || self.aufstieg.is_some();
+        self.aushang.takt(dt, self.maus, s.blatt.is_some(), platz);
         self.ruht = if self.maus.distance_to(self.ruht.0) > 1. { (self.maus, 0.) } else { (self.maus, self.ruht.1 + dt) };
         let liest = self.aushang.liest();
         if let Some(v) = self.vogt_sagt.as_mut().filter(|_| s.blatt.is_none() && !liest) {
@@ -821,7 +858,8 @@ impl Tafel {
         ] {
             e.knoten.set_visible(!titel);
         }
-        self.aushang.zeigen(!titel, s.blatt.is_some());
+        self.rueck.knoten.set_visible(!titel && s.blatt.is_none());
+        self.aushang.zeigen(!titel, s.blatt.is_some(), platz);
         self.schwebe.set_visible(!titel);
         self.schleier.set_visible(s.blatt.is_some() && !titel);
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
@@ -852,11 +890,14 @@ impl Tafel {
                 4 => self.post(welt, s.blatt.is_some()),
                 5 => {
                     self.widerruf(welt);
+                    self.rueckweg(welt, s);
                     self.fehde(welt, s.blatt.is_some());
                 }
                 6 => self.vorrat(welt, s),
                 7 => self.uhr(welt, s),
                 8 => self.rang(welt),
+                // Behind the title nobody sees it.
+                _ if titel => {}
                 _ => self.eckkarte(welt, s),
             }
         }

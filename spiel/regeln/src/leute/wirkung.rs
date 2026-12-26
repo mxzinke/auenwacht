@@ -100,18 +100,8 @@ impl Welt {
                 let faellt = alt > HOFMAUER && b.fortschritt <= HOFMAUER;
                 b.ruhe = 0.;
                 let mauer = stand != b.hofmauer();
-                // Two thirds of the wood can be used again.
                 let ganz: u16 = b.preis().summe();
-                let bleibt = (b.fortschritt * ganz as f32).ceil() as u16;
-                let mut neu = vec![];
-                while b.verbaut.summe() > bleibt {
-                    let (w, _) = b.verbaut.paare().last().unwrap();
-                    b.verbaut[w] -= 1;
-                    if b.verbaut.summe() % 3 != 0 {
-                        b.lager[w] += 1;
-                        neu.push(w);
-                    }
-                }
+                let neu = b.heraus((b.fortschritt * ganz as f32).ceil() as u16);
                 let fertig = b.fortschritt <= 0.;
                 for w in neu {
                     self.buch.rein[w as usize] += 1;

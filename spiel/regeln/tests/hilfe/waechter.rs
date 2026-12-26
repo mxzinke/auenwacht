@@ -78,7 +78,18 @@ fn was(b: &Bau) -> String {
 }
 impl Waechter {
     pub fn neu(w: &Welt) -> Self {
-        Self { griffe: Griffe::neu(w), leute: HashMap::new(), bauten: HashMap::new(), mauern: vec![], verweise: HashMap::new(), ohne: [w.zeit; 2], keine_axt: 0., n: 0 }
+        // What stands in a loaded village has stood for long: nobody gets through it from the first second on.
+        let lange = |b: &Bau| (b.id, Ruhe { da: w.zeit, fertig: if b.fertig() { w.zeit - 1000. } else { f64::MAX }, ..Default::default() });
+        Self {
+            griffe: Griffe::neu(w),
+            leute: HashMap::new(),
+            bauten: w.bauten.iter().map(lange).collect(),
+            mauern: vec![],
+            verweise: HashMap::new(),
+            ohne: [w.zeit; 2],
+            keine_axt: 0.,
+            n: 0,
+        }
     }
     /// An order may lay goods down at once: the count begins anew.
     pub fn befohlen(&mut self, w: &Welt) {

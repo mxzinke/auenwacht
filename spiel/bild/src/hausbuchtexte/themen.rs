@@ -441,7 +441,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Ansehen", vec![Bild(z("grund", "zank"), "−3".into(), "Schlechter geht es nicht"), Pfeil, Bild(z("grund", "wort"), "+5".into(), "Besser geht es nicht")]),
                 reihe("Ab", vec![Bild(z("grund", "wort"), regeln::herren::SCHICKT.to_string(), "Ansehen"), Pfeil, t(T::Zuzug), wort("schickt Familien"), Zeile, Bild(z("grund", "wort"), regeln::herren::SCHUETZT.to_string(), "Ansehen"), Pfeil, t(T::Raeuber), wort("hält Räuber zurück")]),
-                reihe("Freie Stadt", vec![Bild(z("grund", "wort"), regeln::herren::GUNST_FREI.to_string(), "Zusammen bei allen dreien"), wort("bei allen dreien zusammen")]),
+                reihe("Reichsstadt", vec![Bild(z("grund", "wort"), regeln::herren::GUNST_FREI.to_string(), "Zusammen bei allen dreien"), wort("bei allen dreien zusammen")]),
             ],
             "Ab dem Marktflecken schicken sie Boten mit Wünschen: Waren, ein Fest, ein geräumtes Räuberlager. Erfüllst du sie rechtzeitig, gibt es Taler und Ansehen. Wer ein Jahr nichts von dir hört, vergisst dich langsam.".into(),
             "Graf Kuno, Frau Walburga und Abt Ambros. Einer davon ist nett. Es wechselt.",

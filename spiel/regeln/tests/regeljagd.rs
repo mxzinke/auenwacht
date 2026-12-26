@@ -251,31 +251,38 @@ fn im_gedraenge_geht_niemand_durch_die_wand() {
 }
 
 /// The crowd has squeezed one over the corner of a house: along the wall one gets out again, not through the parlour.
+/// How long that takes hangs on who gives way first, so it is counted over many valleys, sides and depths: 18 steps on the average, 40 without the pull into the open.
 #[test]
 fn wer_an_die_hauswand_gedrueckt_wird_kommt_wieder_heraus() {
-    let mut w = Welt::neu(1);
+    let faelle: Vec<(u64, usize, f32)> = (1..=6).flat_map(|s| (0..8).flat_map(move |d| [0.7, 1.1, 1.5].map(|t| (s, d, t)))).collect();
+    let mut tief: Vec<(u32, (u64, usize, f32))> = faelle.iter().map(|&f| (im_haus(f), f)).collect();
+    tief.sort_by_key(|t| std::cmp::Reverse(t.0));
+    let mittel = tief.iter().map(|t| t.0).sum::<u32>() as f32 / tief.len() as f32;
+    assert!(mittel < 26., "{mittel:.1} of 80 steps inside the house, the worst: {:?}", &tief[..6]);
+}
+fn im_haus((saat, seite, hinein): (u64, usize, f32)) -> u32 {
+    let mut w = Welt::neu(saat);
     (w.ohne_vorfaelle, w.offen) = (true, 10);
     let o = platz(&w, Art::Wohnhaus);
-    let haus = w.stelle_hin(Art::Wohnhaus, o, 0.);
+    let haus = w.stelle_hin(Art::Wohnhaus, o, seite as f32 * 0.785);
     lauf(&mut w, 1.);
-    let [breit, _] = w.bau(haus).unwrap().mass();
+    let b = w.bau(haus).unwrap().clone();
     // Along the side of the house, one of them a good step inside, the others beside and before him.
-    let x = o[0] + breit / 2.;
+    let x = b.mass()[0] / 2.;
     let ids: Vec<u32> = w.dorf().filter(|m| m.wer != leute::Wer::Kind).map(|m| m.id).take(4).collect();
+    let ziel = b.welt([x + 1.6, 9.]);
     for (k, &id) in ids.iter().enumerate() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
         (m.drin, m.hoch, m.traegt) = (None, 0., None);
-        m.ort = [[x - 1.1, o[1] - 3.], [x - 0.3, o[1] - 3.2], [x - 0.3, o[1] - 2.2], [x - 0.3, o[1] - 1.2]][k];
-        m.plan = [Tun::Geh([x + 1.6, o[1] + 9.])].into();
-        m.pfad = vec![[x + 1.6, o[1] + 9.]];
-        m.rest = 20.;
+        m.ort = b.welt([[x - hinein, -3.], [x - 0.3, -3.2], [x - 0.3, -2.2], [x - 0.3, -1.2]][k]);
+        (m.plan, m.pfad, m.rest) = ([Tun::Geh(ziel)].into(), vec![ziel], 20.);
     }
-    let mut tief = 0;
-    for _ in 0..80 {
-        w.schritt();
-        tief += w.bau(haus).unwrap().drin(w.wer(ids[0]).unwrap().ort, -0.15) as u32;
-    }
-    assert!(tief < 15, "{tief} of 80 steps inside the house");
+    (0..80)
+        .filter(|_| {
+            w.schritt();
+            w.bau(haus).unwrap().drin(w.wer(ids[0]).unwrap().ort, -0.15)
+        })
+        .count() as u32
 }
 
 #[test]
@@ -435,6 +442,32 @@ fn gespeichert_vor_dem_naechsten_schritt_geht_es_genauso_weiter() {
     w.schritt();
     neu.schritt();
     assert_eq!(w.leute[i].pfad, neu.leute[i].pfad);
+}
+
+/// Two logs at the rim of the valley, and all day long something lies nearer: after some days somebody goes for them all the same.
+#[test]
+fn was_lange_liegt_wird_auch_von_weit_her_geholt() {
+    let mut w = morgens(8. * 24. + 7.);
+    let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().ort;
+    let frei = |w: &Welt, r: f32, k: usize| {
+        let v = k as f32 * 2.399;
+        let o = [lager[0] + r * v.sin(), lager[1] + r * v.cos()];
+        w.karte_frei(o).then_some(o)
+    };
+    for k in 0..150 {
+        if let Some(o) = frei(&w, 8. + (k % 40) as f32 * 0.4, k) {
+            liegt(&mut w, o, Ware::Stein, 1);
+        }
+    }
+    let fern = (0..60).find_map(|k| frei(&w, 75., k)).unwrap();
+    let id = liegt(&mut w, fern, Ware::Brennholz, 2);
+    w.dinge.last_mut().unwrap().seit -= 7. * TAG as f64;
+    while w.dinge.iter().any(|d| d.id == id) && w.stunde() < 19. {
+        w.schritt();
+    }
+    assert!(w.dinge.iter().filter(|d| d.ware == Ware::Stein).count() > 5, "the near ones are all gone, that proves nothing");
+    assert!(!w.dinge.iter().any(|d| d.id == id), "nobody goes that far");
+    w.bilanz().unwrap();
 }
 
 #[test]
@@ -695,4 +728,16 @@ fn ein_abriss_ohne_platz_haelt_keine_baustelle_auf() {
     }
     lauf(&mut w, 100.);
     assert!(w.bau(neu).unwrap().fortschritt > 0.05, "{}", w.bau(neu).unwrap().fortschritt);
+}
+
+/// The first look at the village: one of the family stood in the wall beside the door.
+#[test]
+fn am_ersten_morgen_steht_niemand_in_der_hauswand() {
+    for saat in 0..40 {
+        let w = Welt::neu(saat);
+        for m in w.dorf().filter(|m| m.drin.is_none()) {
+            let haus = w.bauten.iter().find(|b| !b.art.offen() && b.drin(m.ort, 0.));
+            assert!(haus.is_none(), "Saat {saat}: {} in {:?}", m.name, haus.map(|b| b.art));
+        }
+    }
 }

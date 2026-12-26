@@ -79,7 +79,7 @@ impl Spiel {
             wahl: self.wahl,
             modus: self.modus,
             blatt: self.blatt,
-            buch: (self.buch.last().copied().unwrap_or(Seite::Kapitel(Kapitel::Alles)), self.buch.len() > 1),
+            buch: (self.buch.last().copied().unwrap_or(Seite::Kapitel(Kapitel::Bauten)), self.buch.len() > 1),
             tempo: self.tempo,
             bodenschau: self.bodenschau,
             gruppe: self.gruppe,
@@ -104,6 +104,7 @@ impl Spiel {
             sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
             schrift: self.schrift,
             grafik: self.grafik,
+            rueckweg: self.rueckweg.as_ref().map(|r| r.zeichen()),
         }
     }
     /// What cannot wait he says once by himself, not only when asked.
@@ -120,6 +121,10 @@ impl Spiel {
         }
         self.mahnuhr = 1.;
         let r = rat::rat(&self.welt);
+        // Whoever is just placing something hears it afterwards.
+        if self.modus.baut() && r.warum.1 != "raeuber" {
+            return;
+        }
         // For robbers he interrupts himself, for nothing else.
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
@@ -189,6 +194,10 @@ impl Spiel {
                         continue;
                     }
                     t.ton.klick("cheer", 0.5);
+                    if let Was::Rang(r) = m.was {
+                        t.tafel.aufstieg(r);
+                        t.ton.bei("bell", p, 0.8);
+                    }
                     if let Some(s) = texte::moment(&m.was).filter(|_| self.vogt) {
                         t.tafel.vogt_sagt = Some((Spruch::Freude(s), 14.));
                     }
@@ -282,7 +291,7 @@ impl Spiel {
                     }
                 });
                 let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
-                tafel::Hand::Preis(self.preis(a, 1), nein, ernte)
+                tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
             }
             _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
             Modus::Reihe(Art::Weg) => match self.vorschau() {
@@ -307,7 +316,7 @@ impl Spiel {
                         }
                     }
                 }
-                tafel::Hand::Preis(self.preis(a, n), nein, None)
+                tafel::Hand::Preis(a.name(), self.preis(a, n), nein, None)
             }
             Modus::Zug if !self.entwurf.bereit || self.entwurf.greift.is_some() || self.entwurf.zug.as_ref().is_some_and(|z| z.nein.is_some()) => {
                 let s = self.entwurf.stand(&self.welt);

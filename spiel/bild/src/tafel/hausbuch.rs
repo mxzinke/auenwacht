@@ -22,6 +22,24 @@ fn hinweis(s: Seite, welt: &Welt) -> String {
         _ => s.name().into(),
     }
 }
+/// The page about what is chosen.
+pub fn seite_zu(welt: &Welt, wahl: Wahl) -> Option<Seite> {
+    match wahl {
+        Wahl::Bau(id) => welt.bau(id).map(|b| Seite::Bau(b.art)),
+        Wahl::Mensch(id) => welt.wer(id).map(|m| {
+            Seite::Thema(match m.rolle {
+                Rolle::Raeuber(_) if welt.ist_dieb(m) => Thema::Diebe,
+                Rolle::Raeuber(_) => Thema::Raeuber,
+                Rolle::Haendler(_) => Thema::Markttag,
+                _ if welt.ist_wache(m) => Thema::Wachen,
+                _ => Thema::Laune,
+            })
+        }),
+        Wahl::Ader(_) => Some(Seite::Thema(Thema::Adern)),
+        Wahl::Gebiet(_) => Some(Seite::Thema(Thema::Gebiete)),
+        _ => None,
+    }
+}
 impl Werk {
     /// The small book in the head of a panel: straight to the entry about just this.
     pub(super) fn buchknopf(&self, px: f32, s: Seite) -> Gd<Button> {
@@ -29,21 +47,7 @@ impl Werk {
     }
     /// Before the cross of a side panel, for whatever it is about.
     pub(super) fn buch_im_kopf(&self, welt: &Welt, kopf: &Gd<PanelContainer>, wahl: Wahl) {
-        let s = match wahl {
-            Wahl::Bau(id) => welt.bau(id).map(|b| Seite::Bau(b.art)),
-            Wahl::Mensch(id) => welt.wer(id).map(|m| {
-                Seite::Thema(match m.rolle {
-                    Rolle::Raeuber(_) if welt.ist_dieb(m) => Thema::Diebe,
-                    Rolle::Raeuber(_) => Thema::Raeuber,
-                    Rolle::Haendler(_) => Thema::Markttag,
-                    _ if welt.ist_wache(m) => Thema::Wachen,
-                    _ => Thema::Laune,
-                })
-            }),
-            Wahl::Ader(_) => Some(Seite::Thema(Thema::Adern)),
-            Wahl::Gebiet(_) => Some(Seite::Thema(Thema::Gebiete)),
-            _ => None,
-        };
+        let s = seite_zu(welt, wahl);
         let (Some(s), Some(mut z)) = (s, kopf.get_child(0)) else { return };
         let k = self.buchknopf(34., s);
         z.add_child(&k);

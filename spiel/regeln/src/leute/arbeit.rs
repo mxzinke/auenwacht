@@ -3,7 +3,10 @@ use super::{AM_BRUNNEN, ANGELN, BRECHEN, ELEND, FAELLEN, Fuhre, Haltung, Mensch,
 use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
 use crate::eis::ANGLER;
 use crate::welt::Stelle;
-use crate::{Ort, Ware, Ware::*, Welt, abstand};
+use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
+
+/// So many days a thing lies about before it counts as nearer than it is.
+const VERGESSEN: f32 = 4.;
 
 impl Welt {
     /// A day at the own workplace.
@@ -450,7 +453,9 @@ impl Welt {
             }
         }
         for d in self.dinge.iter().filter(|d| d.menge > d.verplant) {
-            let l = abstand(d.ort, m.ort);
+            // After some days it counts as nearer from day to day, else two logs at the rim of the valley lie there for ever. Not where no way leads, nor what no store takes.
+            let alt = if d.seit > 0. && d.ware != Stamm { ((self.zeit - d.seit) as f32 / TAG - VERGESSEN).max(0.) } else { 0. };
+            let l = abstand(d.ort, m.ort) / (1. + if alt > 0. && self.karte.nah(d.ort).is_some() && self.senke(d.ort, d.ware, 1).is_some() { 2. * alt } else { 0. });
             if gut.is_none_or(|g| l < g.0) {
                 gut = Some((l, Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant));
             }
@@ -476,7 +481,7 @@ impl Welt {
             return self.pflastere(m, b, p, was);
         }
         // Dig at the edge; beams are cut on trestles beside it, never under the scaffold behind the house.
-        let graben = b.fortschritt < 0.14 && !b.abriss;
+        let graben = b.fortschritt < crate::bauen::GRUBE && !b.abriss;
         let weg = if graben { 0.55 } else { 1.2 };
         let geruest = !graben && !b.art.offen() && b.art.plan().mass.iter().product::<f32>() >= 60.;
         let [x, z] = b.mass().map(|d| d / 2.);

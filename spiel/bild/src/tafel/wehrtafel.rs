@@ -202,6 +202,73 @@ impl Werk {
         Some(z)
     }
 }
+/// Our guards who can still stand.
+pub(super) fn wachen(welt: &Welt) -> usize {
+    welt.dorf().filter(|m| welt.ist_wache(m) && m.wund == 0 && m.tauglich()).count()
+}
+/// What a fight has cost, counted from the news since it began: wounded, fallen, goods and thalers gone. Nothing for any other news.
+pub(super) fn kampfkosten(welt: &Welt, m: &regeln::welt::Meldung) -> Option<[i32; 4]> {
+    use regeln::fehde::Kunde as K;
+    let raub = matches!(m.was, Was::Sieg(_));
+    if !raub && !matches!(m.was, Was::Bilanz { .. } | Was::Fehde(_, K::Sieg | K::Besiegt)) {
+        return None;
+    }
+    let vorher = || welt.meldungen.iter().rev().filter(|x| x.zeit <= m.zeit).take_while(|x| m.zeit - x.zeit < regeln::TAG as f64);
+    let ab = vorher().find(|x| matches!(x.was, Was::Raeuber(_) | Was::Fehde(_, K::Sturm)))?.zeit;
+    Some(vorher().take_while(|x| x.zeit >= ab).fold([0; 4], |mut n, x| {
+        match &x.was {
+            Was::Verwundet(_) => n[0] += 1,
+            Was::Tot(_, regeln::welt::Tod::Kampf) => n[1] += 1,
+            // The morning says by itself what lies in the wood.
+            Was::Diebstahl(_, k) if raub => n[2] += *k as i32,
+            Was::Truhe(k) if raub => n[3] += k,
+            _ => {}
+        }
+        n
+    }))
+}
+/// The same in words, for the list: a sentence of its own.
+pub(super) fn nachsatz(n: [i32; 4]) -> String {
+    let teile: Vec<String> =
+        [(n[0], "verwundet"), (n[1], "gefallen"), (n[2], "Stück fort"), (n[3], "Taler fort")].into_iter().filter(|x| x.0 > 0).map(|(n, w)| format!("{n} {w}")).collect();
+    if teile.is_empty() { "Alle heil.".into() } else { teile.join(", ") + "." }
+}
+impl Werk {
+    /// Who stands against whom: our guards, what a neighbour has sent, and them. `weg` says when the help is still on the road.
+    pub(super) fn kraefte(
+        &self,
+        z: &mut Gd<HBoxContainer>,
+        g: f32,
+        (wir, freund): (usize, Option<(regeln::herren::Herr, usize)>),
+        weg: Option<&str>,
+        (sie, gesicht, wort): (usize, &str, &str),
+    ) {
+        let schrift = if g > 40. { 26 } else { 20 };
+        z.add_child(&self.bild(bild("gesicht", "wache"), g, "So viele Wachen stehen noch"));
+        z.add_child(&self.zahl(&wir.to_string(), schrift, true, "So viele Wachen stehen noch"));
+        if let Some((h, n)) = freund.filter(|x| x.1 > 0) {
+            let wort = format!("Helfer von {}{}", h.name(), weg.unwrap_or(""));
+            z.add_child(&self.zahl(&format!("+{n}"), schrift, true, &wort));
+            z.add_child(&self.bild(bild("grund", WAPPEN[h as usize]), g * 0.8, &wort));
+            if weg.is_some() {
+                z.add_child(&self.bild(bild("knopf", "schuh"), g * 0.7, &wort));
+            }
+        }
+        z.add_child(&self.text(":", schrift, true));
+        z.add_child(&self.zahl(&sie.to_string(), schrift, true, wort));
+        z.add_child(&self.bild(bild("gesicht", gesicht), g, wort));
+    }
+    /// The same in signs, behind the words of a slip.
+    pub(super) fn kostenzeichen(&self, z: &mut Gd<HBoxContainer>, n: [i32; 4]) {
+        for (n, (ordner, name), immer) in [(n[0], ("grund", "krank"), true), (n[1], ("grund", "trauer"), false), (n[2], ("knopf", "dieb"), false), (n[3], ("ware", "taler"), false)]
+        {
+            if n > 0 || immer {
+                z.add_child(&self.bild(bild(ordner, name), 30., ""));
+                z.add_child(&self.text(&n.to_string(), 19, false));
+            }
+        }
+    }
+}
 /// What the panel of a robber depends on.
 pub(super) fn raeuberstempel(welt: &Welt, m: &Mensch, h: &mut impl Hasher) {
     let Rolle::Raeuber(b) = m.rolle else { return };
@@ -226,22 +293,20 @@ impl Tafel {
             let Rolle::Raeuber(b) = m.rolle else { return false };
             m.tot.is_none() && welt.banden.iter().any(|x| x.id == b && !x.dieb && (x.stuermt() || x.verfolgt || x.lager.is_some() && m.gegner.is_some()))
         };
-        let wir = welt.dorf().filter(|m| welt.ist_wache(m) && m.wund == 0 && m.tauglich()).count();
+        let wir = wachen(welt);
+        let freund = welt.fehde().and_then(|f| f.freund);
+        let dazu = welt.leute.iter().filter(|m| welt.ist_freund(m) && m.wund == 0 && m.tauglich()).count();
         let sie = welt.leute.iter().filter(feind).count();
         let atmen = welt.banden.iter().any(|b| b.atem > 0.);
         let w = self.werk.clone();
-        let st = if an { stempel(|h| (wir, sie, atmen, welt.kampfart as u8, welt.schonen, s.modus == Modus::Wache).hash(h)) | 1 } else { 2 };
+        let st = if an { stempel(|h| (wir, dazu, sie, atmen, welt.kampfart as u8, welt.schonen, s.modus == Modus::Wache).hash(h)) | 1 } else { 2 };
         self.kampf.setze(st, || {
             if !an || sie == 0 {
                 return None;
             }
             let mut r = w.rahmen("leiste", 9.);
             let mut z = w.zeile(7);
-            z.add_child(&w.bild(bild("gesicht", "wache"), 44., "So viele von uns stehen noch"));
-            z.add_child(&w.zahl(&wir.to_string(), 26, true, "So viele von uns stehen noch"));
-            z.add_child(&w.text(":", 24, true));
-            z.add_child(&w.zahl(&sie.to_string(), 26, true, "So viele von denen auch"));
-            z.add_child(&w.bild(bild("gesicht", "raeuber"), 44., "So viele von denen auch"));
+            w.kraefte(&mut z, 44., (wir, freund.map(|h| (h, dazu))), None, (sie, "raeuber", "So viele von denen auch"));
             if atmen {
                 z.add_child(&w.bild(bild("lage", "wartet"), 34., "Sie sammeln sich und machen sich Mut. Gleich kommen sie wieder."));
             }

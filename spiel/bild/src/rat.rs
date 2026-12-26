@@ -341,6 +341,7 @@ mod proben {
             trotz: 0.,
             mal: 0,
             besorgt: false,
+            seit: 0.,
         });
         let r = rat(&w);
         assert_eq!(r.art, Some(Wohnhaus), "{}", r.text);
