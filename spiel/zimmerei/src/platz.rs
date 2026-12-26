@@ -161,6 +161,8 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     } else if w.nah {
         let (grund, c) = match art {
             Muehle | Backstube => (Z * (t * 0.434), KALK),
+            // Salt that fell beside the bowl.
+            Salzerei => (V(-0.35, 0., 1.35), KALK * 0.8),
             Steinbruch => (Z * 1.68, STEIN),
             Schmiede => (Z * 1.49, METALL * 2.52),
             _ => (Z * (t * 0.33), BODEN * 0.86),
@@ -169,7 +171,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             let p = grund + V(w.los.zw(-b * 0.23, b * 0.23), hoch + 0.004 + j as f32 * 0.001, w.los.zw(-0.52, 0.133));
             spur(w, p, X * 0.8, Z * 0.42, farbe * 0.56 + c * 0.44, farbe);
             // Flour and soot lie as dust, thinner and thinner towards the edge.
-            let staub = if matches!(art, Muehle | Backstube | Schmiede) { 26 } else { 0 };
+            let staub = if matches!(art, Muehle | Backstube | Schmiede | Salzerei) { 26 } else { 0 };
             for _ in 0..staub {
                 let (weit, a) = (w.los.zw(0., 1.), kreis(w.los.zw(0., TAU)));
                 let q = p + V(a.0 * 0.95 * weit, 0.005, a.2 * 0.5 * weit);

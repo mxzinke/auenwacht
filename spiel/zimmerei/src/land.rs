@@ -53,10 +53,15 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             }
             w.block(0.409, Balken, HOLZ, V(0., 2.055, -0.651), V(3.21, 0.104, 0.123));
             if w.nah {
+                let mut los = Los(77);
                 for j in -5..=5 {
                     let p = V(j as f32 * 0.234, 1.632, -0.652);
                     w.brett(0.954, HOLZ, p + Y * 0.114, p + Y * 0.439, 0.015);
                     w.brett(0.964, METALL, p + Y * 0.114, p + V(0.05, 0.14, 0.), 0.019);
+                    // Salted ones hang there to dry, head down. One hook is always free.
+                    if j != 2 {
+                        fisch(w, p + V(0.03, 0.13, 0.), los.zw(0.3, 0.4), los.zw(-0.5, 0.5));
+                    }
                 }
             }
             // The salting table with its bowl.
@@ -235,6 +240,36 @@ pub fn fass(w: &mut Werk, p: V, r: f32, h: f32) {
         }
     } else {
         w.kranz(0.668, Brett, HOLZ, p, &[profil[0], profil[2], profil[4], profil[5]], n);
+    }
+}
+/// A fish hanging by its tail, flat as it is, turned by `a`.
+fn fisch(w: &mut Werk, p: V, l: f32, a: f32) {
+    let (u, v) = (kreis(a), kreis(a + 1.5708));
+    const N: usize = 6;
+    // Share of the length, width and thickness against it.
+    let ring: Vec<Vec<V>> = [(0.14, 0.03, 0.02), (0.32, 0.085, 0.045), (0.6, 0.13, 0.07), (0.85, 0.1, 0.06), (1., 0.015, 0.015)]
+        .into_iter()
+        .map(|(t, b, d)| (0..N).map(|i| (i as f32 * 6.2832 / N as f32).sin_cos()).map(|(s, c)| p - Y * (t * l) + u * (c * b * l) + v * (s * d * l)).collect())
+        .collect();
+    let mitte = |t: usize| ring[t].iter().fold(X * 0., |m, &q| m + q) * (1. / N as f32);
+    for t in 0..ring.len() - 1 {
+        for i in 0..N {
+            let j = (i + 1) % N;
+            let q = [ring[t + 1][i], ring[t + 1][j], ring[t][j], ring[t][i]];
+            let n = [(t + 1, i), (t + 1, j), (t, j), (t, i)].map(|(t, i)| (ring[t][i] - mitte(t)).eins());
+            // A dark back, a pale belly.
+            let c = if matches!(i, 0 | 5) { V(0.34, 0.36, 0.36) } else if matches!(i, 2 | 3) { V(1.5, 1.35, 1.1) } else { V(0.8, 0.76, 0.68) };
+            let aussen = (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(n[0]) > 0.;
+            if aussen {
+                w.gebogen(0.966, Putz, c, &q, &n, 0.);
+            } else {
+                w.gebogen(0.966, Putz, c, &[q[3], q[2], q[1], q[0]], &[n[3], n[2], n[1], n[0]], 0.);
+            }
+        }
+    }
+    let (o, s) = (p - Y * (0.15 * l), v * 0.002);
+    for r in [-1., 1.] {
+        w.flaeche(0.966, Putz, V(0.5, 0.48, 0.43), &[o + s * r - u * 0.01, o + s * r + u * (0.1 * l * r), p + s * r + u * (0.13 * l * r) + Y * 0.02, p + s * r - Y * 0.012, p + s * r - u * (0.13 * l * r) + Y * 0.02, o + s * r - u * (0.1 * l * r)]);
     }
 }
 fn trog(w: &mut Werk, p: V) {
