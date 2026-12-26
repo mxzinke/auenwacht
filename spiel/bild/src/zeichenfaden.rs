@@ -4,7 +4,8 @@ use godot::classes::{DirAccess, FileAccess, file_access::ModeFlags};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 const ZETTEL: &str = "user://zeichenfaden.cfg";
-const TEXT: &str = "[rendering]\ndriver/threads/thread_model.linux=2\n";
+/// Godot cannot save its built shaders at the end when it draws beside the game, only on the way: so it does that in small steps.
+const TEXT: &str = "[rendering]\ndriver/threads/thread_model.linux=2\nrendering_device/pipeline_cache/save_chunk_size_mb=0.25\n";
 /// So many pictures without a hitch, and the choice holds for the next start as well.
 const BEWAEHRT: u32 = 600;
 
