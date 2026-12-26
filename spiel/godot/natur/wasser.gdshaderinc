@@ -9,12 +9,13 @@ uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ufer : repeat_disable, filter_linear;
 uniform vec3 strahl;
 // What stands behind and under the surface, and how far away it is.
-uniform sampler2D schirm : hint_screen_texture, repeat_disable, filter_linear;
-uniform sampler2D tiefen : hint_depth_texture, repeat_disable, filter_nearest;
+#define SCHIRM
+#include "res://natur/vorab.gdshaderinc"
 varying vec3 ort;
 #ifdef EIS
 #include "eis.gdshaderinc"
 #endif
+#include "luftlicht.gdshaderinc"
 void vertex(){ort=VERTEX;}
 vec3 dahinter(vec2 uv,mat4 zurueck) {
     vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
@@ -165,8 +166,12 @@ void fragment() {
     vec3 q=VERTEX;
     // Where next to nothing is mirrored nobody needs to search.
     int suche=fresnel*1.25+.20>.05 && weit<140. ? 18 : 0;
+    float steil=dot(lauf,VIEW_MATRIX[1].xyz), hinauf=0.;
     for (int i=0;i<suche;i++) {
         q+=lauf*schritt;
+        // Above the crowns on the highest hill nothing is left to be met.
+        hinauf+=steil*schritt;
+        if (hinauf>38.) break;
         vec4 h=PROJECTION_MATRIX*vec4(q,1.);
         vec2 u=h.xy/h.w*.5+.5;
         if (h.w<=0. || any(lessThan(u,vec2(0.))) || any(greaterThan(u,vec2(1.)))) break;
@@ -243,8 +248,8 @@ void fragment() {
     // The moon and a low sun lay a road of light on it, straight towards whoever looks.
     vec3 hin=reflect(-auge,fein);
     float strasse=max(0.,dot(normalize(hin.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
-    float steil=hin.y-sonnenlicht.y;
-    glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-9.*steil*steil)*smoothstep(.50,.72,.6*f.b+.4*b.b)*1.1;
+    float hoeher=hin.y-sonnenlicht.y;
+    glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-9.*hoeher*hoeher)*smoothstep(.50,.72,.6*f.b+.4*b.b)*1.1;
     vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-regen);
     // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     vec3 licht_grund=grund*klar*durch;
@@ -255,4 +260,5 @@ void fragment() {
     ALBEDO=mix(c,weiss,schaum)*(1.-echt);
     EMISSION=((licht_grund+reflex)*(1.-schaum)+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y))*(1.-echt)+treffer.rgb*vec3(.86,.94,.96)*echt;
     ALPHA=haut;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

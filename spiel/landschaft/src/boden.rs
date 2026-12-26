@@ -250,7 +250,7 @@ impl Boden {
         let (i, j) = (nr % BREITE * KACHEL, nr / BREITE * KACHEL);
         let mut boden = Netz::default();
         let mut wasser = Netz::default();
-        let mut ufer = false;
+        let mut nass = std::collections::HashMap::new();
         let fliesst = hat_bach(land);
         for z in j..=j + KACHEL {
             for x in i..=i + KACHEL {
@@ -260,26 +260,29 @@ impl Boden {
                 let n = Vector3::new(y(u - 1., v) - y(u + 1., v), 2., y(u, v - 1.) - y(u, v + 1.)).normalized();
                 let uv = Vector2::new(u, v);
                 let bach = if fliesst { self.nass(x, z) } else { 0. };
-                let grund = sohle([u, v], h);
-                let a = boden.punkt(Vector3::new(u, grund, v), n, Color::from_rgb(bach, 0., 0.), uv);
-                wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, stroemung(land, [u, v], h), Vector2::new(h, grund));
+                let a = boden.punkt(Vector3::new(u, sohle([u, v], h), v), n, Color::from_rgb(bach, 0., 0.), uv);
                 if x > i && z > j {
                     let oben = a - (KACHEL + 1) as i32;
                     boden.viereck(oben - 1, oben, a, a - 1);
                     // The water plane can only show where a corner meets it.
-                    let k = z * (N + 1) + x;
-                    if [k, k - 1, k - N - 1, k - N - 2].iter().any(|&i| land.hoehe[i] <= 0.) {
-                        wasser.viereck(oben - 1, oben, a, a - 1);
-                        ufer = true;
+                    let ecken = [[x - 1, z - 1], [x, z - 1], [x, z], [x - 1, z]];
+                    if ecken.iter().any(|[x, z]| land.hoehe[z * (N + 1) + x] <= 0.) {
+                        // Only corners it needs: while water is in sight, or its box is, the chip copies the whole picture for it.
+                        let e = ecken.map(|[x, z]| {
+                            let (p, h) = ([x as f32 - 128., z as f32 - 128.], land.hoehe[z * (N + 1) + x]);
+                            *nass.entry([x, z]).or_insert_with(|| wasser.punkt(Vector3::new(p[0], 0., p[1]), Vector3::UP, stroemung(land, p, h), Vector2::new(h, sohle(p, h))))
+                        });
+                        wasser.viereck(e[0], e[1], e[2], e[3]);
                     }
                 }
             }
         }
         let k = &mut self.stuecke[nr];
         k.grund.set_mesh(&boden.fertig(&self.erde));
-        k.fluss.set_visible(ufer);
-        if ufer {
+        k.fluss.set_visible(!nass.is_empty());
+        if !nass.is_empty() {
             k.fluss.set_mesh(&wasser.fertig(if self.gefroren { &self.eis } else { &self.see }));
+            crate::vorab::wasser(&mut k.fluss);
         }
     }
     pub fn ebnen(&mut self, land: &Land) -> Option<Aenderung> {
@@ -668,6 +671,7 @@ fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
             let mut k = MeshInstance3D::new_alloc();
             k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             k.set_mesh(&n.fertig(&stoff));
+            crate::vorab::wasser(&mut k);
             eltern.add_child(&k);
         }
     }

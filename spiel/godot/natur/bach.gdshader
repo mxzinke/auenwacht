@@ -7,10 +7,11 @@ global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
-uniform sampler2D schirm : hint_screen_texture, repeat_disable, filter_linear;
-uniform sampler2D tiefen : hint_depth_texture, repeat_disable, filter_nearest;
+#define SCHIRM
+#include "res://natur/vorab.gdshaderinc"
 varying vec3 ort;
 varying vec2 lauf;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){ort=VERTEX;lauf=COLOR.rg*2.-1.;}
 vec3 dahinter(vec2 uv,mat4 zurueck) {
     vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
@@ -76,4 +77,5 @@ void fragment() {
     EMISSION=(grund*klar*durch+reflex)*(1.-schaum);
     NORMAL=normalize(mat3(VIEW_MATRIX)*n);
     ALPHA=haut;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

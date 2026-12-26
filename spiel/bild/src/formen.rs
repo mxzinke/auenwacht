@@ -150,6 +150,20 @@ fn dachkanten(n: &zimmerei::Netz, schicht: f32, folge: &mut Vec<Vector2>) {
     folge.extend(daten);
 }
 
+/// What of a tile is lost on whoever stands 34 m off: the two short lips at its clipped corners, less than a point high.
+/// A tile is a plate of six corners and three lips behind it. Gives the first corner of each short lip.
+fn ziegelkoerper(n: &zimmerei::Netz) -> std::collections::HashSet<u32> {
+    use zimmerei::Stoff::*;
+    if !matches!(n.stoff, Ziegel | Schindel | Stroh) {
+        return Default::default();
+    }
+    let platten = n.index.as_chunks::<3>().0.iter().filter(|d| d[1] == d[0] + 4 && d[2] == d[0] + 5 && n.normale[d[0] as usize][1] > 0.2);
+    platten.flat_map(|d| [d[0] + 6, d[0] + 14]).collect()
+}
+/// Metres that cover one point of the screen when a coarser shape takes over, on 900 lines 17, 34 and 62 m away:
+/// first without what is never seen from outside, then without the short lips, last without what never covers more than a point.
+const STUFEN: [f32; 3] = [0.012, 0.025, 0.045];
+
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     einsetzen(&rohnetz(netze), stoffe)
 }
@@ -170,10 +184,12 @@ pub struct Rohflaeche {
     folge: Vec<Vector2>,
     farbe: Vec<Color>,
     index: Vec<i32>,
+    /// The same corners with fewer faces for a house further off, see `STUFEN`.
+    grob: [Vec<i32>; 3],
 }
 impl Rohflaeche {
     fn neu(art: Stoffart) -> Self {
-        Self { art, ort: vec![], normal: vec![], tangent: vec![], uv: vec![], folge: vec![], farbe: vec![], index: vec![] }
+        Self { art, ort: vec![], normal: vec![], tangent: vec![], uv: vec![], folge: vec![], farbe: vec![], index: vec![], grob: Default::default() }
     }
 }
 impl Rohflaeche {
@@ -194,6 +210,18 @@ impl Rohflaeche {
         setze(ArrayType::INDEX, PackedInt32Array::from(&self.index[..]).to_variant());
         felder
     }
+    /// The coarser lists of corners. Godot takes one as soon as its length is less than a point of the screen.
+    fn stufen(&self) -> VarDictionary {
+        let mut stufen = VarDictionary::new();
+        let mut zuvor = self.index.len();
+        for (g, weit) in self.grob.iter().zip(STUFEN) {
+            if !g.is_empty() && g.len() < zuvor {
+                stufen.set(weit, &PackedInt32Array::from(&g[..]));
+                zuvor = g.len();
+            }
+        }
+        stufen
+    }
     /// Gives the surface that was added last its material.
     fn beziehe(&self, mesh: &mut Gd<ArrayMesh>, stoffe: &Stoffe) {
         let i = mesh.get_surface_count() - 1;
@@ -209,7 +237,7 @@ impl Rohflaeche {
 pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
     for f in flaechen {
-        mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &f.felder());
+        mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &f.felder()).lods(&f.stufen()).done();
         f.beziehe(&mut mesh, stoffe);
     }
     mesh
@@ -239,7 +267,7 @@ impl Einsatz {
         }
         let Some(f) = flaechen.get(self.fertig) else { return Some(self.mesh.clone()) };
         // Only calls into Godot run over there, none of ours.
-        let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), f.felder().to_variant()]);
+        let packe = self.mesh.callable("add_surface_from_arrays").bind(&[PrimitiveType::TRIANGLES.to_variant(), f.felder().to_variant(), VarArray::new().to_variant(), f.stufen().to_variant()]);
         self.auftrag = Some(helfer.add_task(&packe));
         None
     }
@@ -274,6 +302,15 @@ impl Einsaetze {
     }
 }
 pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
+    rohnetz_mit(netze, None)
+}
+/// For a whole house: from afar it leaves out whatever nobody can see from outside once it is finished.
+/// Until then `lod_bias` has to keep the full shape on the screen.
+pub fn rohnetz_haus(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
+    // A point of five centimetres is coarse, but no face escapes all 45 views.
+    rohnetz_mit(netze, Some(zimmerei::blick::gesehen(netze, 0.05)))
+}
+fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u32>>>) -> Vec<Rohflaeche> {
     let mut aus = vec![];
     let gedeckt = zimmerei::gedeckt(netze);
     // Glass needs its own shader. Everything else shares one texture array.
@@ -298,6 +335,15 @@ pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
             // The shade in the corners shares its channel with what lies under a roof, see haus.gdshader.
             let trocken = &gedeckt[nr];
             f.farbe.extend(n.farbe.iter().zip(trocken).map(|(c, &t)| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., if t { c[3] * 0.45 } else { 0.5 + c[3] * 0.5 })));
+            let klein = ziegelkoerper(n);
+            for (stufe, grob) in f.grob.iter_mut().enumerate() {
+                for (i, d) in n.index.as_chunks::<3>().0.iter().enumerate() {
+                    let gesehen = gesehen.as_ref().map_or(u32::MAX, |g| g[nr][i]);
+                    if gesehen > [0, 0, 3][stufe] && (stufe == 0 || !klein.contains(&d[0])) {
+                        grob.extend([start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]);
+                    }
+                }
+            }
             // Godot sees the front where the corners run clockwise.
             f.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         }
