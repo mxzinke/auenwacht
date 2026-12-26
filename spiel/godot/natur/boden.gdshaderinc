@@ -1,9 +1,5 @@
 // Meadow, ways, paving, beds and shores. boden.gdshader for all weathers, for dry ones boden_trocken.gdshader, by day boden_heiter.gdshader.
-#ifdef MALEN
-render_mode unshaded,fog_disabled,shadows_disabled;
-#else
 render_mode vertex_lighting,ambient_light_disabled,specular_disabled,diffuse_lambert;
-#endif
 // On ground in broad day a fire does not show. So boden_heiter.gdshader can do without all lamps.
 #define TAGBLIND
 #include "res://natur/fuge.gdshaderinc"
@@ -78,11 +74,9 @@ float furche(vec2 ort,vec2 du,vec2 dv){
 #include "res://natur/luftlicht.gdshaderinc"
 #include "res://natur/spiegel.gdshaderinc"
 void fragment(){
-#ifndef MALEN
     AO=FUGE;
     SPECULAR=0.;
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
-#endif
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
     // The mip level at one metre to a picture of 1024 points, further on with the logarithm of the scale.
@@ -366,9 +360,6 @@ void fragment(){
     c *= (.93+.14*fleck.r)*(1.-.22*weg.b*(1.-.55*schnee))*wolke;
     // Contact shade under bushes and stones, not in the furrows.
     c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
-#ifdef MALEN
-    ALBEDO=c/wolke;
-#else
     c=geschaut(c,UV);
     ALBEDO = mond(c);
     if (schnee>.5 && tageslicht>.3) {
@@ -419,5 +410,4 @@ void fragment(){
     // The normal stays that of the mesh: the depth pass, which wants only that, then has nothing to work out here.
     ROUGHNESS = 1.;
     HIMMELSGABE
-#endif
 }

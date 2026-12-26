@@ -6,7 +6,6 @@ use regeln::Welt;
 pub mod atem;
 mod beet;
 mod boden;
-mod bodenbild;
 mod form;
 pub mod fugen;
 mod korn;
@@ -167,10 +166,6 @@ impl Landschaft {
     }
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);
-    }
-    /// To measure: what the ground would cost if it only looked its pattern up.
-    pub fn bodenbild(&mut self, mitte: [f32; 2], weiten: [f32; 3], immer: bool) {
-        self.boden.bodenbild(mitte, weiten, immer);
     }
     /// Tries another value of the light, for tuning it by eye.
     pub fn stelle(&mut self, name: &str, wert: f32) {
