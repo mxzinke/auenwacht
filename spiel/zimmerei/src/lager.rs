@@ -20,53 +20,97 @@ pub fn zelt(w: &mut Werk, art: usize) {
             w.rund(0.39, Tuch, STROH, first + Z * (r * 1.485), first + Z * (r * 1.538), 0.068);
         }
     }
-    // Cloth sags between ridge and stakes. Patches follow the same grid.
+    // Three widths of cloth, sewn together, hang from the ridge and are drawn out by the stakes.
     for r in [-1., 1.] {
-        let bahn = |w: &mut Werk, f, c, a, b, d| if r < 0. { leinen(w, f, c, a, b, d) } else { leinen(w, f, c, d, b, a) };
-        let punkt =
-            |u: f32, v: f32| V(r * (1.17 * u - 0.064 * (u * PI).sin().powi(2) * (v * PI).sin()), h - (h - 0.087) * u - 0.053 * (v * 3. * PI).sin().abs() * u, 2.946 * v - 1.473);
-        let n = if w.nah { 9 } else { 1 };
+        let punkt = |u: f32, v: f32| {
+            let zwischen = (v * 3. * PI).sin().abs();
+            // Pulled at the pegs, slack between them: the folds run fanwise up from every peg.
+            let falte = 0.034 * (v * 21. + u * 1.7 * (v - 0.5)).sin() * u * (1. - 0.45 * zwischen);
+            let sack = 0.125 * (u * PI).sin().max(0.).powf(1.3) * (0.35 + 0.65 * zwischen);
+            V(r * (1.17 * u.powf(1.06) - sack - falte * 0.6).clamp(0., 1.17), h - (h - 0.087) * u - 0.055 * (u * PI).sin() * zwischen - 0.075 * zwischen * u.powi(3) + falte * 0.4, 2.946 * v - 1.473)
+        };
+        let quer = |u: f32, v: f32| {
+            let e = 0.02;
+            let k = (punkt(u, v + e) - punkt(u, v - e)).kreuz(punkt((u + e).min(1.), v) - punkt((u - e).max(0.), v)).eins();
+            if k.0 * r < 0. { k * -1. } else { k }
+        };
+        let [n, m] = if w.nah { [10, 24] } else { [2, 3] };
         for i in 0..n {
-            for j in 0..n {
-                let p = |i: i32, j: i32| punkt(i as f32 / n as f32, j as f32 / n as f32);
-                let (a, b, d, e) = (p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1));
-                let flicken = (i == 3 + art as i32 && (2..4).contains(&j)) || (i == 6 && j == 7) || (r < 0. && i == 2 && j == 5);
-                let farbe = if flicken { c * 0.53 } else { c * (0.952 + 0.048 * (j as f32 * 4.58).sin()) };
-                bahn(w, 0.56, farbe, a, b, d);
-                bahn(w, 0.56, farbe, a, d, e);
-                if w.nah && (i == 8 || j == 0 || j == 8 || flicken) {
-                    let k = if i == 8 {
-                        b
-                    } else if j == 8 {
-                        d
-                    } else {
-                        a
-                    };
-                    let l = if i == 8 {
-                        d
-                    } else if j == 8 {
-                        e
-                    } else {
-                        b
-                    };
-                    w.balken(0.68, Tuch, c * 0.58, k, l, 0.022, 0.022);
+            for j in 0..m {
+                let eck = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)].map(|(i, j)| (i as f32 / n as f32, j as f32 / m as f32));
+                let bahn = (3 * j / m) as usize;
+                // Sun has bleached the ridge, mud has climbed up the hem, no two widths come from the same bale.
+                let ton = |(u, v): (f32, f32)| {
+                    let naht = 1. - 0.30 * (1. - ((v * 3.).fract() - 0.5).abs() * 2.).min(0.12) / 0.12;
+                    let naht = 1.30 - naht * 0.6;
+                    let schlamm = ((u - 0.74) / 0.26 + 0.35 * (v * 17.).sin() * u).clamp(0., 1.);
+                    let hell = [1.04, 0.90, 0.97][(bahn + art) % 3] * (1.12 - 0.22 * u) * naht.min(1.02);
+                    let f = c * hell;
+                    let erde = V(0.30, 0.19, 0.11);
+                    V(f.0 + (erde.0 - f.0) * schlamm * 0.62, f.1 + (erde.1 - f.1) * schlamm * 0.62, f.2 + (erde.2 - f.2) * schlamm * 0.62)
+                };
+                for d in [[0usize, 1, 2], [0, 2, 3]] {
+                    let d = if r < 0. { d } else { [d[0], d[2], d[1]] };
+                    let (o, q) = (d.map(|k| punkt(eck[k].0, eck[k].1)), d.map(|k| quer(eck[k].0, eck[k].1)));
+                    w.gebogen(0.56, Tuch, c, &o, &q, 0.);
+                    w.toene(Tuch, &d.map(|k| ton(eck[k])));
+                    w.gebogen(0.56, Tuch, c * 0.42, &[o[2], o[1], o[0]], &[q[2] * -1., q[1] * -1., q[0] * -1.], 0.);
                 }
             }
         }
+        if w.nah {
+            // Patches of other cloth, sewn on with big stitches, none of them straight.
+            for (k, (u, v, b, dreh)) in [(0.36 + 0.07 * art as f32, 0.30, 0.17, 0.16), (0.63, 0.79, 0.13, -0.24), (0.24, 0.60, 0.11, 0.33)].into_iter().enumerate().skip((r > 0.) as usize * (art % 2)) {
+                let v = if r > 0. { v } else { 1. - v };
+                let (s, co) = f32::sin_cos(dreh);
+                let e = |x: f32, y: f32, hoch: f32| {
+                    let (x, y) = (x * b, y * b * 0.82);
+                    let (uu, vv) = (u + (x * s + y * co) / 2.3, v + (x * co - y * s) / 2.95);
+                    punkt(uu, vv) + quer(uu, vv) * hoch
+                };
+                let f = [V(0.62, 0.20, 0.10), V(0.95, 0.72, 0.42), V(0.24, 0.30, 0.36)][(k + art) % 3];
+                for (x, y) in [(-1., -1.), (0., -1.), (-1., 0.), (0., 0.)] {
+                    let mut p = [e(x, y, 0.012), e(x + 1., y, 0.012), e(x + 1., y + 1., 0.012), e(x, y + 1., 0.012)];
+                    if r < 0. {
+                        p.reverse();
+                    }
+                    let q = quer(u, v);
+                    w.gebogen(0.68, Tuch, f, &p, &[q; 4], 0.);
+                }
+                for i in 0..5 {
+                    let t = i as f32 * 0.44 - 0.88;
+                    for (a, b) in [((t, -1.13), (t, -0.84)), ((t, 0.84), (t, 1.13)), ((-1.13, t), (-0.84, t)), ((0.84, t), (1.13, t))] {
+                        w.brett(0.70, STROH * 0.9, e(a.0, a.1, 0.017), e(b.0, b.1, 0.017), 0.013);
+                    }
+                }
+            }
+            // The two seams, and the rope in the hem.
+            for v in [1. / 3., 2. / 3.] {
+                for i in 0..8 {
+                    let q = |i: i32| punkt(i as f32 / 8., v) + quer(i as f32 / 8., v) * 0.006;
+                    w.brett(0.58, c * 0.5, q(i), q(i + 1), 0.018);
+                }
+            }
+            for j in 0..m {
+                w.brett(0.6, STROH * 0.62, punkt(1., j as f32 / m as f32), punkt(1., (j + 1) as f32 / m as f32), 0.024);
+            }
+        }
+        // The flap is thrown back and tied, the other half hangs a little open.
         let a = punkt(0., 1.);
         let b = punkt(1., 1.);
         let d = V(r * 0.732, 0.063, 1.485);
         let e = V(r * 0.038, h * 0.759, 1.497);
-        bahn(w, 0.62, c * 0.81, a, b, e);
-        bahn(w, 0.62, c * 0.74, b, d, e);
-        bahn(w, 0.62, c * 0.81, a, e, V(0., h * 0.759, 1.497));
+        let mut klappe = |c: V, a: V, b: V, d: V| if r < 0. { leinen(w, 0.62, c, a, b, d) } else { leinen(w, 0.62, c, d, b, a) };
+        klappe(c * 0.81, a, b, e);
+        klappe(c * 0.74, b, d, e);
+        klappe(c * 0.81, a, e, V(0., h * 0.759, 1.497));
         if w.nah {
             w.balken(0.66, Tuch, OXID * 0.84, d, e, 0.041, 0.026);
             for j in 0..4 {
                 let q = punkt(1., j as f32 / 3.);
-                let stake = q + X * (r * 0.073);
-                w.brett(0.32, HOLZ, stake - Y * 0.157, stake + Y * 0.156 + X * (r * 0.026), 0.056);
-                w.brett(0.72, STROH, q, stake + Y * 0.083, 0.029);
+                let pflock = q + X * (r * 0.073);
+                w.brett(0.32, HOLZ, pflock - Y * 0.157, pflock + Y * 0.156 + X * (r * 0.026), 0.056);
+                w.brett(0.72, STROH, q, pflock + Y * 0.083, 0.029);
             }
         }
     }

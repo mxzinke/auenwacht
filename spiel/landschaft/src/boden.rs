@@ -632,7 +632,7 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
                 let abstand = if nr >= liste.len() {
                     dx.max(dz) - 0.25
-                } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
+                } else if matches!(f.art, Belag::Hof | Belag::Gasse | Belag::Saum) {
                     let ecke = f.mass[0].min(f.mass[1]) * 0.37;
                     let (x, z) = (dx + ecke, dz + ecke);
                     let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
@@ -641,7 +641,7 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     dx.max(dz)
                 };
                 let p = &mut d[(j * B + i) * 4..][..4];
-                let decke = ((0.45 - abstand) * 340.) as u8;
+                let decke = ((0.45 - abstand) * 340.).min(if f.art == Belag::Saum { 132. } else { 255. }) as u8;
                 let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
                 if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| rinne(daten, [q[0] + d[0], q[1] + d[1]])) {
                     continue;
@@ -651,13 +651,13 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     Belag::Bruch => (0, 255),
                     Belag::Weide | Belag::Grab => (0, 0),
                     Belag::Markt => (0, 75),
-                    Belag::Hof | Belag::Gasse => (0, 0),
+                    Belag::Hof | Belag::Gasse | Belag::Saum => (0, 0),
                 };
                 let rille = if beet > 0 {
                     // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
                     // them would draw waves across the field. The shader finds the furrow again from the points around.
                     ((a / 0.65).rem_euclid(1.) * 255.) as u8
-                } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
+                } else if matches!(f.art, Belag::Hof | Belag::Gasse | Belag::Saum) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {
                     0

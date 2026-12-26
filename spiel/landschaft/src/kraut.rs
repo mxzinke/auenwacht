@@ -213,8 +213,8 @@ impl Kraut {
                     } else if land.ist_fels(p) {
                         if wurf < 0.022 {
                             (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(1.1, 2.5))
-                        } else if wurf < 0.075 {
-                            (STEIN, z.zwischen(0.14, 0.62))
+                        } else if wurf < if insel > 0.5 { 0.062 } else { 0.03 } {
+                            (STEIN, z.zwischen(0.3, 1.2))
                         } else if wurf < 0.12 {
                             (GRAS, z.zwischen(0.45, 0.85))
                         } else {
@@ -251,9 +251,9 @@ impl Kraut {
                         (if insel > 0.68 { FELS } else { BLOCK }, z.zwischen(0.7, 1.7))
                     } else if land.tal == 2 && y > 4. && wurf < 0.02 && insel > 0.37 {
                         (STEIN, z.zwischen(0.12, 0.72))
-                    } else if wurf < 0.46 * blume {
+                    } else if wurf < 0.62 * blume {
                         (sorte(p), z.zwischen(0.62, 1.12))
-                    } else if wurf < 0.46 * blume + 0.40 * hoch {
+                    } else if wurf < 0.62 * blume + 0.40 * hoch {
                         if insel > 0.78 { (RISPEN, z.zwischen(0.50, 0.85)) } else { (GRAS, z.zwischen(0.60, 1.15)) }
                     } else if wurf > 0.965 - 0.05 * insel {
                         // Daisies and tufts on the green, wherever nobody walks.

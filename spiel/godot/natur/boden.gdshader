@@ -102,6 +102,11 @@ void fragment(){
         vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.52,.022,.020) : vec3(.74,.72,.62);
         gruen=mix(gruen,bluete,punkt*smoothstep(.45,.95,bluehen+rand*.22)*(art<.41 ? .42 : .62));
     }
+    // From above the carpets are clouds of blossom that divide the green.
+    if (bluehen>.02) {
+        float fernblick=smoothstep(30.,75.,-VERTEX.z);
+        gruen=mix(gruen,mix(vec3(.74,.72,.60),vec3(.66,.47,.10),step(.5,texture(feld,UV*.011+.2).g)),fernblick*.24*smoothstep(.35,.85,g.b+rand*.14)*min(1.,bluehen*2.));
+    }
     vec3 c=gruen;
     float trampel=0.;
     float fest=0.;
@@ -112,7 +117,7 @@ void fragment(){
     // Trodden earth, warm and never as pale as flour. Damp hollows are darker, the ridges dry first.
     float korngrat=relief(erde,UV*.21,du*.21,dv*.21,krume.a,.006)*streif;
     float feucht=smoothstep(.34,.66,.55*fleck.b+.45*korn.g);
-    vec3 sand=krume.rgb*mix(vec3(.78,.68,.55),vec3(.55,.45,.35),feucht)*(1.+1.5*korngrat);
+    vec3 sand=krume.rgb*mix(vec3(.80,.72,.60),vec3(.56,.47,.38),feucht)*(1.+1.5*korngrat);
     // Forest floor: moss and needles in soft patches.
     float wald=smoothstep(.24,.66,weg.b+rand*.10);
     if (wald>0.) {
@@ -164,7 +169,7 @@ void fragment(){
     vec4 bau=texture(strassen,ort);
     if (max(band,hof.r)>.008 || max(bau.r,max(bau.g,bau.b))>.35) {
         float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
-        float platz=smoothstep(.24,.72,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
+        float platz=smoothstep(.20,.60,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
         c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
         trampel=smoothstep(.22,.40,saum);
         // Two ruts run where the wheels go, always as far from the edge.

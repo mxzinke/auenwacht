@@ -46,7 +46,7 @@ impl V {
         [self.0, self.1, self.2]
     }
 }
-pub const EICHE: V = V(0.39, 0.178, 0.089);
+pub const EICHE: V = V(0.31, 0.142, 0.073);
 pub const KALK: V = V(2.55, 1.95, 1.15);
 pub const ROT: V = V(0.33, 0.085, 0.040);
 // Tarred shingle in the sun: a warm brown.
@@ -263,7 +263,7 @@ impl Werk {
         self.flaeche(f, s, kopf, &ring.iter().rev().map(|&v| a + v).collect::<Vec<_>>());
     }
 }
-pub const STROH: V = V(1.43, 0.788, 0.24);
+pub const STROH: V = V(1.08, 0.63, 0.22);
 pub const LEINEN: V = V(2.42, 2.1, 1.58);
 pub const GRUEN: V = V(0.159, 0.392, 0.063);
 pub const OXID: V = V(0.842, 0.093, 0.033);

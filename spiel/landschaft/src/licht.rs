@@ -237,7 +237,7 @@ impl Licht {
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(probe("sat", 0.98).lerp(1.1, 1. - tag));
+        luft.set_adjustment_saturation((probe("sat", 0.96) - 0.08 * w.regen).lerp(1.1, 1. - tag));
         luft.set_adjustment_contrast(probe("kon", 1.12).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.

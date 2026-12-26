@@ -1796,6 +1796,10 @@ impl Spiel {
             // The castle stands on its own round court.
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
+            if art == Belag::Hof && b.art != Art::Burg {
+                f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [mass[0] + 2.4, mass[1] + 2.4], art: Belag::Saum });
+                f.push(Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof });
+            }
             // Dug over by hand, see Beete; the ground follows once half of it is done.
             if b.art == Art::Wohnhaus && self.welt.beet(b) > 0.5 {
                 f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet });
