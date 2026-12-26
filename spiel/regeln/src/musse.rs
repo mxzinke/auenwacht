@@ -59,6 +59,8 @@ impl Welt {
         let abends = h >= 17.;
         // What begins at the own door is for whoever is there anyway.
         let daheim = m.drin.is_some() || abstand(self.zuhause(m), m.ort) < 14.;
+        // As long as the hamlet builds for its first bread, nobody begins in working hours what takes long.
+        let eilt = self.rang < crate::wunsch::Rang::Dorf && self.arbeitszeit();
         // How much each of them is in favour at this hour, by age and by weather. Old bones like the sun.
         let mut lust = vec![
             (
@@ -101,6 +103,9 @@ impl Welt {
                 },
             ),
         ];
+        if eilt {
+            lust.retain(|l| matches!(l.0, Bank | Zuschauen | Fegen));
+        }
         // Whatever turns out to be taken or not at hand is struck off.
         while !lust.is_empty() {
             let mut los = self.zufall.zahl() * lust.iter().map(|l| l.1).sum::<f32>();
