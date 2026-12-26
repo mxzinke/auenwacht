@@ -1288,6 +1288,27 @@ mod proben {
         let gut = orte(&w, Frage::Gut(Handwerkerhaus)).unwrap();
         assert!(!gut.is_empty() && gut.iter().all(|&(ort, dreh)| w.traegt_alle(Handwerkerhaus, ort, dreh, &[Backstube])), "dort passt der Ofen wieder nicht: {gut:?}");
     }
+    /// Where the first farm is shown two fields find room, one after the other, in every kind of valley.
+    #[test]
+    fn am_ersten_hof_ist_platz_fuer_zwei_aecker() {
+        use Art::*;
+        for saat in (1..=3).chain(1000..1005) {
+            let w = mit(saat, Bauernhof, &[]);
+            let ab = std::time::Instant::now();
+            let gut = orte(&w, Frage::Gut(Bauernhof)).unwrap();
+            println!("Saat {saat}: {gut:?} in {:?}", ab.elapsed());
+            assert!(!gut.is_empty(), "Saat {saat}: kein Platz für den ersten Hof");
+            for &(ort, dreh) in gut.iter() {
+                let mut w = w.clone();
+                w.offen += 1;
+                w.stelle_hin(Bauernhof, ort, dreh);
+                for n in 1..=2 {
+                    let f = crate::felder(&w).first().copied().unwrap_or_else(|| panic!("Saat {saat}: am Hof bei {ort:?} passt der {n}. Acker nicht"));
+                    w.stelle_hin(Acker, f.0, f.1);
+                }
+            }
+        }
+    }
     /// Two days the same advice, then two days the next best, then the first again.
     #[test]
     fn nach_zwei_tagen_sagt_er_was_anderes() {
