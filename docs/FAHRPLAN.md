@@ -182,6 +182,8 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [ ] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln
 - [ ] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig
 - [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
+- [ ] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar
+- [ ] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene)
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
 

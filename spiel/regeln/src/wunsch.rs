@@ -111,7 +111,7 @@ const ERSTE: usize = 6;
 const ERSTE_STUNDE: f64 = 3600. + BEGINN;
 /// Time to look at one new thing before the next.
 const ATEM: f64 = 80.;
-const ABSTAND: f64 = 0.4 * TAG as f64;
+const ABSTAND: f64 = 0.25 * TAG as f64;
 /// So long a stuck site may hold up the next lesson.
 const GEDULD: f64 = 240.;
 /// So long nothing has happened that a new trade may come early.
@@ -233,7 +233,7 @@ impl Welt {
             return;
         }
         let wartet = self.zeit - self.geschichte.gewerk_seit;
-        // One new thing at a time, and only a handful before the first market. Later half a day lies between two trades,
+        // One new thing at a time, and only a handful before the first market. Later a quarter of a day lies between two trades,
         // but what leans on a new house follows it at once.
         let anbau = REIHE[self.offen + 1].plan().an.contains(&REIHE[self.offen]);
         let atem = if self.offen >= ERSTE && !anbau { ABSTAND } else { ATEM };
