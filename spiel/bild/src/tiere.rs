@@ -1378,7 +1378,7 @@ impl Tiere {
     }
     /// One of a story, `weg` metres further than in the last picture.
     #[allow(clippy::too_many_arguments)]
-    pub fn gast(&mut self, id: u32, was: regeln::requisit::Zutat, lage: Transform3D, clip: &'static str, weg: f32, zeit: f32, gross: f32, feld: &Blickfeld) {
+    pub fn gast(&mut self, id: u32, was: regeln::requisit::Zutat, lage: Transform3D, clip: &'static str, weg: f32, zeit: f32, gross: f32, welt: &Welt, feld: &Blickfeld) {
         use regeln::requisit::Zutat as Z;
         if !self.gaeste.contains_key(&id) {
             let (sorte, hof, nr) = match was {

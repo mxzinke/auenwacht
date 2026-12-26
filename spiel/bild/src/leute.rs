@@ -81,6 +81,8 @@ struct Ablegen {
 /// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
+    /// What it holds was not there before.
+    erscheint: bool,
     krempe: bool,
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
@@ -875,6 +877,7 @@ impl Leute {
             zeigt: false,
             nach: None,
             fahrt: 0.,
+            erscheint: false,
             drin: m.drin,
             gang: None,
         })
@@ -1708,7 +1711,8 @@ impl Leute {
                 let b = Basis::from_axis_angle(Vector3::UP, blick);
                 Transform3D::new(b, ort + b * Vector3::new(0., 0., 0.22))
             });
-            geraetewechsel(f, haelt, holz, c, clip_neu, dt * tempo, &self.ruhe, bock);
+            let uebernommen = lasten.contains_key(&m.id) || laedt.is_some() || handel.contains_key(&m.id);
+            geraetewechsel(f, haelt, holz, c, clip_neu, uebernommen, dt * tempo, &self.ruhe, bock);
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
@@ -2091,7 +2095,7 @@ fn vom_bock<'a>(m: &Mensch, welt: &'a Welt) -> Option<&'a regeln::welt::Ding> {
 const BOCKZEIT: f32 = 0.78;
 
 #[allow(clippy::too_many_arguments)]
-fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, dt: f32, ruhe: &[Ruhe], bock: Option<Transform3D>) {
+fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, uebernommen: bool, dt: f32, ruhe: &[Ruhe], bock: Option<Transform3D>) {
     let wechsel = haelt != f.haelt;
     if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
         return;
@@ -2106,7 +2110,11 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
             {
                 (a.guertel, a.ruhe) = (false, Some(r));
             }
+        } else if haelt.is_empty() && !uebernommen && f.hand.get_bone_name().to_string().ends_with("_ladung") {
+            // Set down it goes over into the store, it does not blink out.
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, false);
         }
+        f.erscheint = !haelt.is_empty() && !uebernommen;
         let nah = |r: &&Ruhe| r.lage.origin.distance_squared_to(geruest.origin);
         f.ruhe = ruhe.iter().filter(|r| r.geraet == haelt && nah(r) < 2.6).min_by(|a, b| nah(a).total_cmp(&nah(b))).cloned();
         f.wechselzeit = 0.;
@@ -2222,7 +2230,8 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
             }
         }
         f.ding.set_transform(ziel);
-        f.ding.set_transparency(f.blende);
+        // It comes out of the store or the bag while the hands close on it.
+        f.ding.set_transparency(if f.erscheint { 1. - ((u - 0.15) / 0.7).clamp(0., 1.) } else { 0. }.max(f.blende));
     }
 }
 pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
