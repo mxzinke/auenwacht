@@ -790,7 +790,9 @@ impl Tiere {
         // Three crows have found out where crumbs fall: they live on the market square.
         if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
             for n in self.herde.iter().filter(|t| t.sorte == Sorte::Kraehe && t.heim == m.id).count() as u32..3 {
-                let o = m.welt([self.z() * 12. - 6., self.z() * 12. - 6.]);
+                // Around the well, not in it.
+                let (w, r) = (self.z() * 6.283, 2.6 + 4. * self.z());
+                let o = m.welt([r * w.sin(), r * w.cos()]);
                 if let Some(t) = self.tier(Sorte::Kraehe, None, m.id, 100 + n, o) {
                     self.herde.push(t);
                 }
