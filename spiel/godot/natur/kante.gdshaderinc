@@ -51,4 +51,4 @@ vec3 kantenton(vec2 uv,vec2 gross,vec3 ort,vec3 norm,vec3 flach,mat4 linse,mat3 
     return vec3(1.)+kantenlicht*(vor*hin*mix(vec3(1.52,1.90,2.51),vec3(1.06,1.,.88),tag)-tief*.45);
 }
 // Last of all, when colour and glow are there.
-#define KANTEN(N,F) if (DABEI) { vec3 k=kantenton(SCREEN_UV,VIEWPORT_SIZE,VERTEX,N,F,PROJECTION_MATRIX,mat3(INV_VIEW_MATRIX),sonnenlicht,tageslicht,schnee); ALBEDO*=k; EMISSION*=k; }
+#define KANTEN(N,F) if (VERTEX.z>-105. && DABEI) { vec3 k=kantenton(SCREEN_UV,VIEWPORT_SIZE,VERTEX,N,F,PROJECTION_MATRIX,mat3(INV_VIEW_MATRIX),sonnenlicht,tageslicht,schnee); ALBEDO*=k; EMISSION*=k; }
