@@ -101,6 +101,9 @@ impl Vorhang {
         self.uhr += dt;
         if self.karte {
             self.da = (self.da + dt * 4.).min(1.);
+        }
+        // Without a map the cart rolls all the same. Standing still it would look as if the game had died.
+        if self.karte || anteil > 0. {
             let ziel = anteil.clamp(0., 1.);
             // Slows down towards what is really done, but even when nothing is it creeps on a little.
             let v = ((ziel - self.weit) * 4.).clamp(if self.wartet.1 > 0 { 2. } else if self.weit < 0.93 { if self.zettel.is_some() { 0.006 } else { 0.035 } } else { 0. }, 2.);

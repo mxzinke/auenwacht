@@ -40,7 +40,7 @@ pub struct Vorgelesen {
     pub stand: Option<(u32, Option<Welt>)>,
     /// Seed, day and houses of the running village on the shelf.
     lief: Option<(u64, u32, usize)>,
-    neu: Option<(u64, Welt)>,
+    pub neu: Option<(u64, Welt)>,
     karte: Vec<u8>,
 }
 fn kern(w: &Welt) -> (u64, u32, usize) {
@@ -520,6 +520,15 @@ impl Spiel {
                 let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
                 Vorgelesen { stand: None, lief: lief(), neu: Some((saat, welt)), karte }
             })),
+            // The big town to measure in lies in the parcel. Only Godot can open that, the rest goes beside the game.
+            Wunsch::Messen => {
+                let text = FileAccess::get_file_as_string(messung::DORF).to_string();
+                Some(std::thread::spawn(move || {
+                    let neu = profil::nebenher("Stand lesen", || Welt::laden(&text).ok()).map(|w| (w.saat, w));
+                    let karte = neu.as_ref().map_or(vec![], |n| profil::nebenher("Karte malen", || tafel::karte_von(&n.1)));
+                    Vorgelesen { stand: None, lief: None, neu, karte }
+                }))
+            }
             _ => None,
         };
     }

@@ -1926,8 +1926,8 @@ impl Spiel {
                         self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
                         continue;
                     }
-                    let text = FileAccess::get_file_as_string(messung::DORF).to_string();
-                    if let Ok(w) = Welt::laden(&text) {
+                    let da = self.gelesen.neu.take().map(|n| n.1);
+                    if let Some(w) = da.or_else(|| Welt::laden(&FileAccess::get_file_as_string(messung::DORF).to_string()).ok()) {
                         self.beginne(w, |s| {
                             s.schaustadt = false;
                             s.messung = Some(messung::Messung::neu());
