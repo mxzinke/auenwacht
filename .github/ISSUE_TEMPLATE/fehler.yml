@@ -18,7 +18,7 @@ body:
     id: where
     attributes:
       label: Ausgabe und Gerät
-      placeholder: 0.6.0, Firefox 140, Windows 11, Intel UHD 620
+      placeholder: 0.0.1-Build.1, MacBook Air M2, macOS 26
     validations:
       required: true
   - type: textarea
