@@ -1384,7 +1384,7 @@ impl Waren {
                     let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
                     let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
                     let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
-                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), true));
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), false));
                     continue;
                 }
                 if d.ware == Ware::Fisch && d.menge == 1 {

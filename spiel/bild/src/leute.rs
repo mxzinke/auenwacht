@@ -1592,7 +1592,11 @@ impl Leute {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
-                    Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => (c.dauer - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer,
+                    Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => {
+                        // From the shoulder it only goes down as far as the trestle.
+                        let ganz = if m.haltung == Haltung::Ablegen && noch(m, Haltung::Saegen) > 0 { BOCKTIEF } else { c.dauer };
+                        (ganz - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer
+                    }
                     _ => 1.,
                 }
             } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
@@ -1673,7 +1677,7 @@ impl Leute {
             }
             if clip_neu {
                 // No clod of earth on the lake.
-                f.ding2.set_visible(c.zusatz.is_some() && m.haltung != Haltung::Eishacken);
+                f.ding2.set_visible(c.zusatz.is_some() && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen));
                 if let Some((h, d)) = &mut f.dritte {
                     d.set_visible(c.dritter.is_some());
                     if let Some(z) = &c.dritter {
@@ -1798,8 +1802,11 @@ impl Leute {
                 let b = Basis::from_axis_angle(Vector3::UP, blick);
                 Transform3D::new(b, ort + b * Vector3::new(0., 0., 0.22))
             });
+            let gestell = am_gestell(m, welt, haeuser);
+            let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
+            let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
             let uebernommen = lasten.contains_key(&m.id) || laedt.is_some() || handel.contains_key(&m.id);
-            geraetewechsel(f, haelt, holz, c, clip_neu, uebernommen, dt * tempo, &self.ruhe, bock);
+            geraetewechsel(f, haelt, holz, c, clip_neu, uebernommen, dt * tempo, &self.ruhe, bock, hin);
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
@@ -2196,9 +2203,23 @@ fn vom_bock<'a>(m: &Mensch, welt: &'a Welt) -> Option<&'a regeln::welt::Ding> {
 }
 /// Here `heben_bretter` has come up to the top of the trestle.
 const BOCKZEIT: f32 = 0.78;
+/// And here `ablegen_schulter` has come down to it.
+const BOCKTIEF: f32 = 0.52;
+/// Where the trunk lies that is sawn next: on the heap, and on the trestle.
+fn am_gestell(m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, Transform3D)> {
+    if noch(m, Haltung::Saegen) == 0 {
+        return None;
+    }
+    let b = welt.bau(m.arbeit?).filter(|b| b.art == Art::Saege)?;
+    let h = haeuser.alle.get(&b.id)?;
+    let platz = |name: &str| h.plan.bau.plaetze.iter().find(|p| p.name == name).map_or(Vector3::ZERO, |p| Vector3::from_array(p.ort));
+    let oben = crate::haeuser::in_reihe(Ware::Stamm, (b.lager[Ware::Stamm] as usize).saturating_sub(1).min(5));
+    let quer = Transform3D::new(Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2), platz("bock"));
+    Some((h.lage * Transform3D::new(Basis::IDENTITY, platz("stamm")) * oben, h.lage * quer * Transform3D::new(Basis::IDENTITY, -crate::haeuser::STAMMITTE)))
+}
 
 #[allow(clippy::too_many_arguments)]
-fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, uebernommen: bool, dt: f32, ruhe: &[Ruhe], bock: Option<Transform3D>) {
+fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool, uebernommen: bool, dt: f32, ruhe: &[Ruhe], bock: Option<Transform3D>, hin: Option<Transform3D>) {
     let wechsel = haelt != f.haelt;
     if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
         return;
@@ -2215,6 +2236,12 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
                 && r.lage.origin.distance_squared_to(geruest.origin) < 6.
             {
                 (a.guertel, a.bleibt, a.ruhe) = (false, None, Some(r));
+            }
+        } else if let Some(lage) = hin.filter(|_| f.haelt == "stamm") {
+            // From the shoulder down onto the trestle, where it stays.
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
+            if let Some(a) = f.ablegen.last_mut() {
+                (a.guertel, a.ruhe) = (false, Some(Ruhe { bau: 0, geraet: "", lage }));
             }
         } else if haelt.is_empty() && !uebernommen && f.hand.get_bone_name().to_string().ends_with("_ladung") {
             // Set down it goes over into the store, it does not blink out.
@@ -2515,6 +2542,7 @@ fn handlast(m: &Mensch) -> Option<Ware> {
         return geht.then_some(Ware::Kohle);
     }
     match griff_als_naechstes(m)? {
+        Haltung::Heben | Haltung::Ablegen if noch(m, Haltung::Saegen) > 0 => (m.haltung == Haltung::Ablegen || m.haltung == Haltung::Heben || geht && noch(m, Haltung::Heben) == 0).then_some(Ware::Stamm),
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
         Haltung::Einmaischen if geht => Some(Ware::Korn),

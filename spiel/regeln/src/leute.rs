@@ -2120,7 +2120,7 @@ impl Welt {
                     if !self.frei_fuer(m.id, o) {
                         return false;
                     }
-                    if b.art != Braukeller {
+                    if !matches!(b.art, Braukeller | Saege) {
                         self.hinein(m, b, p);
                         p.push_back(Tun::Geh(o));
                         p.push_back(Tun::Schau(z));

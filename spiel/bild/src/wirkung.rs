@@ -285,7 +285,7 @@ impl Wirkung {
                 }
             }
         }
-        let fuellt = |id: u32| welt.leute.iter().any(|m| m.arbeit == Some(id) && m.haltung == Haltung::Abfuellen);
+        let tut = |id: u32, was: Haltung| welt.leute.iter().any(|m| m.arbeit == Some(id) && m.haltung == was);
         for b in welt.bauten.iter().filter(|b| b.fertig()) {
             let Some(h) = haeuser.alle.get(&b.id) else { continue };
             if h.lage.origin.distance_squared_to(auge) > 49. * 49. {
@@ -317,7 +317,7 @@ impl Wirkung {
                             let (v, r) = (Vector3::new(0.05, 0.42 + 0.2 * self.z(), 0.), 0.12 + 0.08 * self.z());
                             self.sende(Staub::Atem, ort, v, 1.4, r);
                         }
-                        (regeln::Art::Muehle, "rutsche") if fuellt(b.id) => {
+                        (regeln::Art::Muehle, "rutsche") if tut(b.id, Haltung::Abfuellen) => {
                             let zum = h.lage.basis * Vector3::new(0.32, -0.5, 0.15);
                             for _ in 0..3 {
                                 let w = Vector3::new(self.z() - 0.5, 0., self.z() - 0.5) * 0.12;
@@ -327,7 +327,7 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
-                        (regeln::Art::Saege, "bock") if self.takt % 3 == 0 => {
+                        (regeln::Art::Saege, "bock") if self.takt % 3 == 0 && tut(b.id, Haltung::Saegen) => {
                             for _ in 0..5 {
                                 let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);
                                 self.sende(Staub::Saegemehl, p, v, 0.48, 0.028);

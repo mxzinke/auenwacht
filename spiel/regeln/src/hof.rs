@@ -78,6 +78,13 @@ impl Bau {
     }
 }
 impl crate::Art {
+    /// Trestle, heap and boards under a roof on posts.
+    pub(crate) fn gestelle(self) -> &'static [(Ort, [f32; 2])] {
+        match self {
+            Saege => &[([0., -0.48], [2.2, 0.5]), ([0., -1.95], [2.6, 0.5]), ([1.5, 0.75], [0.3, 1.9])],
+            _ => &[],
+        }
+    }
     /// What stands before the front: tables with their benches, the heap of hay, dressed stones, the first goods of the row.
     /// Middle and size, seen from the side of the goods.
     pub(crate) fn vorbau(self) -> &'static [(f32, f32, [f32; 2])] {
@@ -452,7 +459,9 @@ impl Welt {
     pub fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
         let feld = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Acker | Weide)).flat_map(|b| b.feldzaun());
         let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
-        feld.chain(garten).collect()
+        // What stands in an open workshop is no fence, but nobody walks through it either.
+        let bock = self.bauten.iter().filter(|b| b.fertig()).flat_map(|b| b.art.gestelle().iter().map(|&(o, mass)| (b.welt(o), b.dreh, mass)));
+        feld.chain(garten).chain(bock).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
@@ -464,6 +473,10 @@ impl Welt {
             }
             for &(x, z, mass) in b.fertig().then(|| b.art.vorbau()).unwrap_or_default() {
                 crate::bauen::wand(w, b.welt([x * b.reihe(), z]), b.dreh, mass, 0.36);
+            }
+            for &(o, mass) in b.fertig().then(|| b.art.gestelle()).unwrap_or_default() {
+                // The ways between them are narrower than a field: only what is covered by it is closed.
+                crate::bauen::wand(w, b.welt(o), b.dreh, mass, 0.05);
             }
             for s in self.hof(b) {
                 if s.was == Tenne {
