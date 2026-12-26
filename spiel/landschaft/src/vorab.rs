@@ -1,9 +1,9 @@
 //! Hands the depth and the picture of everything solid to the shaders that look through something. Without this Godot
 //! settles the smoothed edges a second time and copies both, for something that already exists.
-use crate::fugen;
+use crate::{fugen, netz::Netz};
 use godot::classes::{
     CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, ProjectSettings, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude,
-    Texture2Drd, Viewport, VisibleOnScreenNotifier3D,
+    Texture2Drd, Viewport,
     compositor_effect::EffectCallbackType,
     image::Format,
     rendering_device::{DataFormat, TextureSamples, TextureUsageBits},
@@ -26,7 +26,8 @@ struct Blatt {
 pub struct Vorab {
     /// Only says how far the picture has come, while it is being measured.
     stufe: &'static str,
-    farbe: bool,
+    /// Stands between everything solid and the water, and only while water is in sight.
+    wasser: bool,
     werk: Option<fugen::Werk>,
     blaetter: Vec<Blatt>,
     base: Base<CompositorEffect>,
@@ -35,7 +36,7 @@ pub struct Vorab {
 #[godot_api]
 impl ICompositorEffect for Vorab {
     fn init(base: Base<CompositorEffect>) -> Self {
-        Self { stufe: "", farbe: false, werk: None, blaetter: vec![], base }
+        Self { stufe: "", wasser: false, werk: None, blaetter: vec![], base }
     }
     fn render_callback(&mut self, _wann: i32, was: Option<Gd<RenderData>>) {
         if !self.stufe.is_empty() {
@@ -46,15 +47,23 @@ impl ICompositorEffect for Vorab {
         }
         let Some(was) = was else { return };
         let Some(mut puffer) = was.get_render_scene_buffers().and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
-        if !self.farbe {
-            schein(&mut puffer);
-            fugen::rechne(&mut self.werk, &was, &mut puffer);
-        } else if puffer.get_msaa_3d() == ViewportMsaa::DISABLED {
+        let glatt = puffer.get_msaa_3d() != ViewportMsaa::DISABLED;
+        if self.wasser {
+            // Only water asks for the picture. The end of the frame settles it again with the water in it. Our own Godot has done it already.
+            if glatt
+                && !eigenes()
+                && let Some(mut chip) = RenderingServer::singleton().get_rendering_device()
+            {
+                chip.texture_resolve_multisample(puffer.get_color_texture_ex().msaa(true).done(), puffer.get_color_texture());
+            }
             return;
         }
+        schein(&mut puffer);
+        fugen::rechne(&mut self.werk, &was, &mut puffer);
         for b in &mut self.blaetter {
             let fertig = match b.name {
-                BILD => puffer.get_color_texture(),
+                BILD if !glatt => continue,
+                BILD => festes(&mut puffer),
                 TIEFE => puffer.get_texture(fugen::ORT, fugen::TIEFE),
                 NORMALEN => puffer.get_texture(fugen::ORT, fugen::NORMALEN),
                 _ => puffer.get_texture(fugen::ORT, fugen::SCHATTEN),
@@ -63,13 +72,43 @@ impl ICompositorEffect for Vorab {
                 b.neu = Some(fertig);
             }
         }
-        // Only water asks for the picture. The end of the frame settles it again with the water in it.
-        if self.farbe && NASS.load(Relaxed) {
-            if let Some(mut chip) = RenderingServer::singleton().get_rendering_device() {
-                chip.texture_resolve_multisample(puffer.get_color_texture_ex().msaa(true).done(), puffer.get_color_texture());
-            }
-        }
     }
+}
+
+/// Where the picture of everything solid lies when the water is drawn. Our own Godot settles the edges right where the last pass ends,
+/// so the finished picture is being painted on by then, and what is solid needs a place of its own.
+fn festes(puffer: &mut Gd<RenderSceneBuffersRd>) -> Rid {
+    let bild = puffer.get_color_texture();
+    let Some(mut chip) = RenderingServer::singleton().get_rendering_device().filter(|_| eigenes()) else { return bild };
+    let (ort, name) = ("render_buffers", "color_opaque");
+    if puffer.has_texture(ort, name) {
+        return puffer.get_texture(ort, name);
+    }
+    let Some(art) = chip.texture_get_format(bild).map(|f| f.get_format()) else { return bild };
+    let wozu = TextureUsageBits::SAMPLING_BIT | TextureUsageBits::COLOR_ATTACHMENT_BIT | TextureUsageBits::CAN_COPY_TO_BIT;
+    let gross = puffer.get_internal_size();
+    puffer.create_texture(ort, name, art, wozu.ord() as u32, TextureSamples::SAMPLES_1, gross, 1, 1, true, false)
+}
+
+const AUFLOESEN: &str = "rendering/anti_aliasing/quality/msaa_3d_resolve_in_pass";
+const VEREINT: &str = "rendering/renderer/merge_transparent_pass";
+/// Whether this Godot carries the change from spiel/eigenes-godot: it settles the edges at the end of a pass, and draws everything in one
+/// pass as long as no hook stands in between.
+pub fn eigenes() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| ProjectSettings::singleton().has_setting(VEREINT))
+}
+/// Only to compare: takes either half of that change away.
+pub fn durchgaenge(aufloesen: bool, vereint: bool) {
+    if eigenes() {
+        let mut p = ProjectSettings::singleton();
+        p.set_setting(AUFLOESEN, &aufloesen.to_variant());
+        p.set_setting(VEREINT, &vereint.to_variant());
+    }
+}
+/// Whether water is in sight, and how many boxes there are to look for.
+pub fn nass() -> (bool, usize) {
+    (im_blick(), WASSER.with_borrow(|w| w.iter().map(|w| w.1.len()).sum()))
 }
 
 /// Lays out the pictures for the bloom before Godot does, the first one a step smaller. Godot starts with half the picture although
@@ -124,27 +163,34 @@ impl Vorab {
 
 // Only the numbers: what is kept here outlives Godot.
 thread_local!(static HAKEN: RefCell<Vec<InstanceId>> = const { RefCell::new(Vec::new()) });
-thread_local!(static WASSER: RefCell<Vec<InstanceId>> = const { RefCell::new(Vec::new()) });
-/// Whether any water is in sight. The hooks may run on another thread than the valley, and must not ask it anything.
+// Every piece of water with the boxes it fills.
+thread_local!(static WASSER: RefCell<Vec<(InstanceId, Vec<Aabb>)>> = const { RefCell::new(Vec::new()) });
+/// Whether any water is in sight.
 static NASS: AtomicBool = AtomicBool::new(true);
 
 fn alle(mut f: impl FnMut(&mut Vorab)) {
     HAKEN.with_borrow(|h| h.iter().filter_map(|h| Gd::<Vorab>::try_from_instance_id(*h).ok()).for_each(|mut h| f(&mut h.bind_mut())));
 }
 
-/// Watches when this piece of water comes in sight. To be called with every new shape.
-pub fn wasser(stueck: &mut Gd<MeshInstance3D>) {
-    let da = (0..stueck.get_child_count()).find_map(|i| stueck.get_child(i)?.try_cast().ok());
-    let mut n = da.unwrap_or_else(|| {
-        let n = VisibleOnScreenNotifier3D::new_alloc();
-        stueck.add_child(&n);
-        WASSER.with_borrow_mut(|w| {
-            w.retain(|w| w.lookup_validity());
-            w.push(n.instance_id());
-        });
-        n
+/// Watches when this piece of water comes in sight. It winds through a box far bigger than itself, so it is told where in there it is.
+pub fn wasser(stueck: &Gd<MeshInstance3D>, form: &Netz) {
+    WASSER.with_borrow_mut(|w| {
+        w.retain(|w| w.0.lookup_validity() && w.0 != stueck.instance_id());
+        w.push((stueck.instance_id(), form.kaesten(4.)));
     });
-    n.set_aabb(stueck.get_aabb());
+}
+/// Whether the camera has any of it in front of it, in this very picture: Godot's own watcher only knows about the one before.
+fn im_blick() -> bool {
+    WASSER.with_borrow(|alle| {
+        let mut da = alle.iter().filter_map(|(w, k)| Some((Gd::<MeshInstance3D>::try_from_instance_id(*w).ok().filter(|w| w.is_visible_in_tree())?, k))).peekable();
+        let Some(kamera) = da.peek().and_then(|w| w.0.get_viewport()).and_then(|v| v.get_camera_3d()) else { return false };
+        let (rand, sieht) = (kamera.get_frustum().iter_shared().collect::<Vec<_>>(), kamera.get_cull_mask());
+        da.filter(|(w, _)| w.get_layer_mask() & sieht != 0).any(|(w, kaesten)| {
+            let wo = w.get_global_transform();
+            // A little more than it is, so that Godot never draws what is not awaited here.
+            kaesten.iter().map(|k| (wo * *k).grow(0.5).corners()).any(|k| rand.iter().all(|r| k.iter().any(|e| !r.is_point_over(*e))))
+        })
+    })
 }
 
 /// Whether this very game draws on a thread of its own. Then Godot calls the hooks from there: they touch nothing but the chip and what is made for it.
@@ -157,13 +203,13 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
-        .chain([(&[TIEFE, NORMALEN, SCHATTEN][..], W::PRE_OPAQUE, ""), (&[BILD], W::PRE_TRANSPARENT, "")])
+        .chain([(&[TIEFE, NORMALEN, SCHATTEN, BILD][..], W::PRE_OPAQUE, ""), (&[], W::PRE_TRANSPARENT, "")])
         .map(|(namen, wann, stufe)| {
             let mut v = Vorab::new_gd();
             v.set_effect_callback_type(wann);
             v.set_enabled(stufe.is_empty());
             let mut h = v.bind_mut();
-            (h.farbe, h.stufe) = (namen == [BILD], stufe);
+            (h.wasser, h.stufe) = (stufe.is_empty() && namen.is_empty(), stufe);
             h.blaetter = namen.iter().map(|&name| Blatt { name, bild: None, neu: None }).collect();
             h.zeigt();
             drop(h);
@@ -171,11 +217,18 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
         })
         .collect();
     HAKEN.set(neu.iter().map(|v| v.instance_id()).collect());
+    NASS.store(true, Relaxed);
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
         RenderingServer::singleton().signals().frame_pre_draw().connect(|| {
-            let da = |w: &InstanceId| Gd::<VisibleOnScreenNotifier3D>::try_from_instance_id(*w).is_ok_and(|w| w.is_inside_tree() && w.is_on_screen());
-            NASS.store(WASSER.with_borrow(|w| w.iter().any(da)), Relaxed);
+            let nass = im_blick();
+            if NASS.swap(nass, Relaxed) != nass {
+                alle(|v| {
+                    if v.wasser {
+                        v.base_mut().set_enabled(nass);
+                    }
+                });
+            }
         });
         // In the middle of a frame a change would take the picture from those who are about to draw with it.
         RenderingServer::singleton().signals().frame_post_draw().connect(|| {
