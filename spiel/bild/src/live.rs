@@ -249,6 +249,7 @@ impl Spiel {
                     "dieb" => vec![Was::Schleicher],
                     "familie" => vec![Was::Zuzug("Igel".into(), 4)],
                     "krank" => vec![Was::Krank("Rudolf".into())],
+                    "wund" => (0..z.get(2).and_then(|n| n.parse().ok()).unwrap_or(40)).map(|i| Was::Verwundet(format!("Kunigunde{i}"))).collect(),
                     "grab" => vec![Was::Abschied(vec!["Kunigunde".into(); z.get(2).and_then(|n| n.parse().ok()).unwrap_or(40)])],
                     "neu" => vec![Was::Neu(Art::Schmiede)],
                     "rang" => vec![Was::Rang(regeln::wunsch::Rang::ALLE[z.get(2).and_then(|n| n.parse().ok()).unwrap_or(1).min(5)])],
