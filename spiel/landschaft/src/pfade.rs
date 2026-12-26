@@ -139,7 +139,7 @@ pub fn karten(q: &Quelle) -> Karten {
         let frei = 1. - nah[i];
         p[0] = (255. * stufe(0.03, 0.42, matt[i])) as u8;
         p[1] = (255. * nah[i]) as u8;
-        p[2] = (255. * q.wild[i][0] * (0.25 + 0.75 * frei) * (1. - stufe(0.06, 0.3, matt[i]))) as u8;
+        p[2] = (255. * q.wild[i][0] * (0.55 + 0.45 * frei) * (1. - stufe(0.06, 0.3, matt[i]))) as u8;
         p[3] = (255. * q.wild[i][1] * frei * (1. - stufe(0.03, 0.2, matt[i]))) as u8;
     }
     Karten { wege, garten }

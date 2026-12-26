@@ -1654,8 +1654,9 @@ impl Leute {
                         Haltung::Faellen => {
                             let k = f.kerbe.get_or_insert_with(|| kerbe(&mut f.knoten));
                             let tiefe = (m.seit / 24.).clamp(0., 1.);
-                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.3, 0.076 + 0.172 * tiefe));
                             let dick = self.staemme.get(&m.id).map_or(0.3, |s| s.1);
+                            // An old oak wants a wide gap before it falls.
+                            k.set_size(Vector3::new(0.132 + 1.15 * dick * tiefe, (0.7 * dick).max(0.3), 0.076 + 0.57 * dick * tiefe));
                             // Where the edge goes in, square to the bark.
                             let mitte = Vector3::new(0., SCHNEIDE.y, regeln::Baum::hiebweite(dick));
                             let hin = flach_ein(SCHNEIDE - mitte);
