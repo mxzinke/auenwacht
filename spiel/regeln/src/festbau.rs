@@ -336,7 +336,7 @@ impl Welt {
         let will = will.min(if abends { gross } else { (gross / 2).clamp(2, 10) });
         if trupp.len() < will && offen > 0. {
             let aus: Vec<u32> = trupp.iter().copied().chain(f.paar.iter().flat_map(|p| [p.0, p.1])).chain(self.vorfall.iter().flat_map(|v| [Some(v.mensch), v.zweiter]).flatten()).collect();
-            let neu: Vec<u32> = self.helfer(f.ort, &aus).into_iter().filter(|&i| self.wer(i).is_some_and(|m| if abends { m.drin.is_none() && abstand(m.ort, f.ort) < 30. } else { m.drin.is_none() || !self.nacht() })).take(will - trupp.len()).collect();
+            let neu: Vec<u32> = self.helfer(f.ort, &aus).into_iter().filter(|&i| self.wer(i).is_some_and(|m| !self.am_hackklotz(m) && if abends { m.drin.is_none() && abstand(m.ort, f.ort) < 30. } else { m.drin.is_none() || !self.nacht() })).take(will - trupp.len()).collect();
             for id in neu {
                 if self.rufe(id, vec![]) {
                     trupp.push(id);

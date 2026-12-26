@@ -257,9 +257,13 @@ impl Welt {
         }
         // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first.
         let erzaehlt = |m: &Mensch| self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id));
-        for id in self.dorf().filter(|m| m.drin.is_none() && self.gast(m) && !trupp.contains(&m.id) && !erzaehlt(m)).map(|m| m.id).collect::<Vec<_>>() {
+        for id in self.dorf().filter(|m| m.drin.is_none() && self.gast(m) && !trupp.contains(&m.id) && !erzaehlt(m) && !self.am_hackklotz(m)).map(|m| m.id).collect::<Vec<_>>() {
             self.rufe(id, vec![]);
         }
+    }
+    /// While the woodpile is low the axes stay at the block until dusk, whatever is being celebrated.
+    pub(crate) fn am_hackklotz(&self, m: &Mensch) -> bool {
+        self.holz_knapp() && self.arbeitszeit() && m.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == crate::Art::Holzfaeller)
     }
     /// Who comes. The guards stay at their post, the sick in bed, and who mourns does not dance.
     fn gast(&self, m: &Mensch) -> bool {
@@ -399,7 +403,7 @@ impl Welt {
         let jung = m.wer == Wer::Kind;
         // One after the other they get tired, the small ones first.
         let geht = f.bis - ((if jung { 1.3 } else { 0. } + (m.id % 6) as f32 * 0.09) / 24. * TAG) as f64;
-        if self.zeit > geht || self.alarm() || !self.gast(m) || self.bedroht(m.ort, 14.).is_some() {
+        if self.zeit > geht || self.alarm() || !self.gast(m) || self.am_hackklotz(m) || self.bedroht(m.ort, 14.).is_some() {
             return false;
         }
         if let Some((a, b)) = f.paar.filter(|x| x.0 == m.id || x.1 == m.id) {
