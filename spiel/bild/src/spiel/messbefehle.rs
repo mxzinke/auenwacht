@@ -113,14 +113,14 @@ impl Spiel {
             f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
             return true;
         }
-        // messen: the flight that tells how fast this machine draws, as from the menu.
+        // messen [lang]: what tells how fast this machine draws, as from the menu.
         if l[0] == "messen" {
-            self.post.borrow_mut().push(Wunsch::Messen);
+            self.post.borrow_mut().push(Wunsch::Messen(rest == "lang"));
             return true;
         }
-        // flug: the flight of "Leistung messen" over the village that is there, ends the game with its numbers.
+        // flug [lang]: the flight of "Leistung messen" over the village that is there, ends the game with its numbers.
         if l[0] == "flug" {
-            self.messung = Some(messung::Messung::neu());
+            self.messung = Some(if rest == "lang" { messung::Messung::neu(true) } else { messung::Messung::flug() });
             self.teile.iter_mut().for_each(|t| t.kamera.flug = 0.);
             return true;
         }
@@ -372,11 +372,15 @@ impl Spiel {
             let cpu = start.elapsed().as_secs_f64() * 1000.;
             self.knipsen(cpu);
             let sicht = self.base().get_viewport();
-            if let Some(b) = self.messung.as_mut().and_then(|m| m.befehle.pop_front()) {
-                self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+            if let Some(b) = self.messung.as_mut().and_then(|m| m.naechster()) {
+                if b == "leer" {
+                    self.wahl = Wahl::Nichts;
+                } else {
+                    self.befehl(&b.split(' ').map(String::from).collect::<Vec<_>>());
+                }
             }
             if let (Some(m), Some(v)) = (&mut self.messung, sicht) {
-                if let Some(t) = m.bild(cpu as f32, &v) {
+                if let Some(t) = m.bild(&v, &mut self.welt) {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
                     self.messung_aus();
@@ -387,7 +391,7 @@ impl Spiel {
                     self.gemessen = t;
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
                 } else if let Some(t) = &mut self.teile {
-                    t.kamera.soll = m.blick();
+                    t.kamera.soll = m.blick(&self.welt);
                     t.tafel.messzeit(Some(m.rest()));
                 }
             }

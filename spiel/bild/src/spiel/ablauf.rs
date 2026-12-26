@@ -97,11 +97,15 @@ impl Spiel {
         let mut n = 0;
         // Whoever is being read to waits with the end of the story.
         self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
-        while self.rest >= 1. && self.vermesser.is_none() {
+        // The step that ran beside the last picture counts even if that picture was a little shorter than expected.
+        let mut voraus = self.welt.voraus();
+        while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
             if n <= 4 {
-                heil::teil("Regeln", || self.welt.schritt());
+                if !std::mem::take(&mut voraus) {
+                    heil::teil("Regeln", || self.welt.schritt());
+                }
                 heil::teil("Leute Schritt", || {
                     t.leute.schritt(&self.welt, &t.haeuser);
                     t.requisiten.schritt(&self.welt);
@@ -187,7 +191,7 @@ impl Spiel {
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
             t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
             t.fest.zeige(&self.welt);
-            if let Some(ort) = t.winter.zeige(&self.welt, self.rest * SCHRITT, dt * tempo) {
+            if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }
             t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
@@ -256,6 +260,10 @@ impl Spiel {
         // A trace counts the pictures somebody sees.
         if !self.hinter_vorhang() {
             self.spielen(dt);
+        }
+        // Is the next step due with the next picture? Then it runs while this one is drawn.
+        if self.rest + dt * tempo / SCHRITT >= 1. && tempo > 0. && self.vermesser.is_none() && self.bilder.is_none() {
+            self.welt.voran();
         }
         profil::weiter();
     }

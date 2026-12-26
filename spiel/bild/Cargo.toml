@@ -1,6 +1,6 @@
 [package]
 name = "bild"
-version = "0.0.1-Build.1"
+version = "0.0.1-Build.2"
 edition = "2024"
 license = "MIT"
 publish = false

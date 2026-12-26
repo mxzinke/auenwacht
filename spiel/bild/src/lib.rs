@@ -42,6 +42,7 @@ mod leute;
 mod live;
 mod messung;
 mod naht;
+mod nebenan;
 mod platzsuche;
 mod rat;
 mod raubzeug;
@@ -130,7 +131,7 @@ impl Teile {
 #[class(base=Node3D)]
 struct Spiel {
     base: Base<Node3D>,
-    welt: Welt,
+    welt: nebenan::Nebenan,
     teile: Option<Teile>,
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
@@ -314,7 +315,7 @@ impl INode3D for Spiel {
     fn init(base: Base<Node3D>) -> Self {
         Self {
             base,
-            welt: Welt::neu(1),
+            welt: nebenan::Nebenan::neu(Welt::neu(1)),
             teile: None,
             umzug: None,
             vorhang: None,
@@ -443,13 +444,13 @@ impl INode3D for Spiel {
         zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = zahl("--saat") {
-            self.welt = Welt::neu(s as u64);
+            *self.welt = Welt::neu(s as u64);
             // The three valleys to choose from are then the same every time as well.
             self.saat = if (s as u64) < regeln::tal::GRUNDTAELER { s as u64 / 3 * 3 } else { s as u64 / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
-                self.welt = w;
+                *self.welt = w;
             }
         }
         // Behind the title lies a town that has grown for two years.

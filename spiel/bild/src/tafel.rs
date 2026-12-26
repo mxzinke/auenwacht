@@ -162,7 +162,8 @@ pub enum Wunsch {
     /// Back to the castle.
     Burg,
     /// Flies over a known village and counts the pictures.
-    Messen,
+    /// The short one with everything in it, or the long run.
+    Messen(bool),
     /// Opens the folder with its numbers.
     Messdatei,
     Ende,

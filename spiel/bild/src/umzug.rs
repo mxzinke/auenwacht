@@ -479,7 +479,7 @@ impl Spiel {
         }
         if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
-            self.welt = welt;
+            *self.welt = welt;
             self.zieh_ein(teile);
             if let Some(w) = &mut beiwagen {
                 w.fahrten = 0;
@@ -656,7 +656,7 @@ impl Spiel {
                 Vorgelesen { stand: None, lief: lief(), neu: Some((saat, welt)), karte }
             })),
             // The big town to measure in lies in the parcel. Only Godot can open that, the rest goes beside the game.
-            Wunsch::Messen => {
+            Wunsch::Messen(_) => {
                 let text = FileAccess::get_file_as_string(messung::DORF).to_string();
                 Some(std::thread::spawn(move || {
                     let neu = profil::nebenher("Stand lesen", || Welt::laden(&text).ok()).map(|w| (w.saat, w));

@@ -43,7 +43,7 @@ impl Spiel {
                 return;
             }
             alle = vec![w];
-        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen | Wunsch::Grafik(_))).cloned() {
+        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_))).cloned() {
             let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_));
             if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
@@ -54,7 +54,7 @@ impl Spiel {
                 t.tafel.moment(
                     match w {
                         Wunsch::Neu(_) => "Wir packen den Wagen",
-                        Wunsch::Messen => "Messen",
+                        Wunsch::Messen(_) => "Messen",
                         // Every surface is made anew for it, on a small machine that takes a while.
                         Wunsch::Grafik(_) => "Wir mischen neue Farben",
                         _ => "Wir fegen kurz durch",
@@ -78,7 +78,7 @@ impl Spiel {
                     Laden(_)
                         | Neu(_)
                         | Weiter
-                        | Messen
+                        | Messen(_)
                         | Blatt(_)
                         | Buch(_)
                         | BuchZurueck
@@ -441,7 +441,7 @@ impl Spiel {
                         t.natur.gluehen(self.schein);
                     }
                 }
-                Wunsch::Messen => {
+                Wunsch::Messen(lang) => {
                     // The big town takes the place of the running one.
                     if self.spielt() && !self.speichern(0) {
                         self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
@@ -449,9 +449,9 @@ impl Spiel {
                     }
                     let da = self.gelesen.neu.take().map(|n| n.1);
                     if let Some(w) = da.or_else(|| Welt::laden(&FileAccess::get_file_as_string(messung::DORF).to_string()).ok()) {
-                        self.beginne(w, |s| {
+                        self.beginne(w, move |s| {
                             s.schaustadt = false;
-                            s.messung = Some(messung::Messung::neu());
+                            s.messung = Some(messung::Messung::neu(lang));
                             if let Some(t) = &mut s.teile {
                                 t.kamera.flug = 0.;
                                 t.tafel.vogt_sagt = None;

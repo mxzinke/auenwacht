@@ -297,7 +297,7 @@ impl Spiel {
             }
         }
         self.klick("stone");
-        let alt = std::mem::replace(&mut self.welt, welt);
+        let alt = std::mem::replace(&mut *self.welt, welt);
         std::thread::spawn(move || drop(alt));
         (self.modus, self.entwurf) = (Modus::Schau, Default::default());
     }
