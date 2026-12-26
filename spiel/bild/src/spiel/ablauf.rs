@@ -104,13 +104,21 @@ impl Spiel {
             n += 1;
             if n <= 4 {
                 if !std::mem::take(&mut voraus) {
-                    heil::teil("Regeln", || self.welt.schritt());
+                    self.welt.weiter();
                 }
                 heil::teil("Leute Schritt", || {
                     t.leute.schritt(&self.welt, &t.haeuser);
                     t.requisiten.schritt(&self.welt);
                 });
                 self.leute_zeit = self.welt.zeit;
+            }
+        }
+        // Half a step is no village to go on with. It stands still, and the words come again for whoever lets the time run.
+        if self.welt.zerbrochen() {
+            self.rest = 0.;
+            if tempo > 0. && !self.schaustadt && self.uhr - self.bruch_gesagt > 20. {
+                self.bruch_gesagt = self.uhr;
+                t.tafel.rufe("Mir ist der Faden gerissen, die Zeit steht still. Ladet bitte einen Spielstand.", self.maus);
             }
         }
         // The clock was put forward by hand: the figures follow at once.
@@ -395,7 +403,7 @@ impl Spiel {
         if self.vorbei && !titel && self.blatt.is_none() && self.bilder.is_none() {
             self.blatt = Some(Blatt::Ende);
         }
-        if !titel && !self.vorbei && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
+        if !titel && !self.vorbei && self.welt.tag() != self.sicherung && !self.welt.zerbrochen() && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.sichere_nebenbei();
         }

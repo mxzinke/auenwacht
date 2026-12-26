@@ -229,6 +229,8 @@ struct Spiel {
     sicherung: u32,
     /// The last page has been shown.
     vorbei: bool,
+    /// When it was last said that the rules broke off and the village stands still.
+    bruch_gesagt: f32,
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
@@ -381,6 +383,7 @@ impl INode3D for Spiel {
             gemeldet: 0,
             sicherung: 0,
             vorbei: false,
+            bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
             schreibt: None,
