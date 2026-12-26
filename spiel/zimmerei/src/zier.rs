@@ -199,7 +199,7 @@ pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
             let (i, j) = (w.los.zw(1., n as f32 - 1.) as usize, w.los.zw(1., m as f32 - 1.) as usize);
             let p = punkt(i, j);
             let h = w.los.zw(0.08, 0.17);
-            platz::gras(w, p - Y * 0.02, h);
+            platz::rasen(w, p - Y * 0.02, h);
         }
         if alter < 2 {
             // Clods that rolled off the spade.
