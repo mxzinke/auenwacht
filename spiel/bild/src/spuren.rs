@@ -4,6 +4,7 @@ use crate::haeuser::Haus;
 use godot::prelude::*;
 use regeln::bauen::Bau;
 use regeln::leute::Wer;
+use regeln::natur::{Natur, kurve};
 use regeln::{Art, Ware, Welt};
 use std::f32::consts::{FRAC_PI_2, PI};
 use zimmerei::Spur;
@@ -14,16 +15,20 @@ pub struct Umstand {
     pub jahreszeit: u32,
     /// The onions have more skins than usual.
     pub zwiebeln: bool,
+    /// Whether anything flowers in the open.
+    pub blueht: bool,
+    /// Before the lake freezes the boats come ashore.
+    pub zugefroren: bool,
 }
 impl Umstand {
     pub fn neu(welt: &Welt) -> Self {
         let jahreszeit = welt.jahreszeit();
-        Self { jahreszeit, zwiebeln: welt.strenger_winter() }
+        Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.zeit), zugefroren: !Natur::Bootswetter.zeit_im_jahr(welt.zeit) }
     }
 }
 /// How many of the plants in the flower boxes are out, 0 to 1.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
-    let jahr = [0.7, 1., 0.55, 0.][welt.jahreszeit() as usize % 4];
+    let jahr = kurve(&[0., 0.3, 0.7, 0.9, 1., 1., 1., 1., 0.8, 0.6, 0.4, 0.05, 0., 0., 0., 0.], welt.zeit);
     let laune = match b.art {
         Art::Wohnhaus => welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer || h.hunger >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) }),
         _ => 0.8,
@@ -53,7 +58,7 @@ fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3
     }
     let blume = Spur::Stockrosen(um.jahreszeit.min(2) as u8, (los(9) % 3) as u8);
     let mut dinge = vec![Spur::Regentonne((los(8) % 3) as u8)];
-    if heim && !not && um.jahreszeit != 3 {
+    if heim && !not && um.blueht {
         dinge.push(blume);
     }
     let sonst = if heim { [Spur::Zuber, Spur::Koerbe, Spur::Leiter, Spur::Schubkarre, Spur::Kisten] } else { [Spur::Kisten, Spur::Leiter, Spur::Schubkarre, Spur::Koerbe, Spur::Kisten] };
@@ -112,7 +117,7 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
                 match um.jahreszeit {
                     _ if b.hausbank() => {}
                     2 if nr % 2 == 0 => her(Spur::Kuerbisse, innen, t + 0.34, 0.),
-                    3 => {}
+                    _ if !um.blueht => {}
                     z => her(Spur::Kuebel(z as u8), innen, t + 0.32, nr as f32),
                 }
             }
@@ -129,7 +134,7 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
                 if trauer {
                     v.push((Spur::Trauerflor, hoch(2.2)));
                 } else if froh {
-                    let k = [2, 2, 1, 0][um.jahreszeit as usize % 4];
+                    let k = if um.blueht { [2, 2, 1, 0][um.jahreszeit as usize % 4] } else { 0 };
                     if um.jahreszeit >= 2 || nr % 2 == 0 {
                         // Over the door, for the leaf swings in.
                         v.push((Spur::Kranz(k), hoch(2.2)));

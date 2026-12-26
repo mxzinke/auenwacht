@@ -113,7 +113,7 @@ void vertex() {
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
         // Leaves unfold in spring and drop one after the other.
-        offen*=smoothstep(.026,.075,jahr-.012*los);
+        offen*=smoothstep(.040,.105,jahr-.012*los);
 #ifdef SCHATTEN
         offen*=1.-smoothstep(.69,.757,jahresgang+.022*los);
 #else

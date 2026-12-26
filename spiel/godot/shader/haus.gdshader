@@ -170,6 +170,8 @@ void fragment() {
 		float sitz=texture(bild,vec3(ort.xz*.31,2.)).r+(uv.z==7. && COLOR.g>COLOR.r ? .22 : 0.);
 		weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 	}
+	// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
+	if (uv.z==7. && UV.y>=450.) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
 	if (russ.w>.0) {
 		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
 		float kohle=1.-smoothstep(russ.w*.55,russ.w,length(ort-russ.xyz)+(rand-1.)*russ.w*.5);
