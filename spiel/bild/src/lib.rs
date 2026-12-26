@@ -1424,7 +1424,7 @@ impl Spiel {
             if let Some(t) = &mut self.teile {
                 t.tafel.sofort();
             }
-            self.rufe("Dieser Stand ist zerrissen. Der Hund hat ihn. Nimm einen anderen.");
+            self.rufe("Den Spielstand kann ich nicht lesen. Nimm einen anderen.");
         }
         if let Some(w) = gelesen {
             let zettel = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
@@ -1838,7 +1838,7 @@ impl Spiel {
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 7.);
                     if let Some(k) = fremd.filter(|_| !gewarnt) {
                         self.sicher = Some((i, self.uhr));
-                        self.rufe(&format!("Da liegt schon {}, {}, {} Leute. Noch ein Klick, und es ist weg.", k.name, k.datum(), k.leute));
+                        self.rufe(&format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, k.datum(), k.leute));
                         laut = "clunk";
                     } else if self.speichern(i) {
                         self.blatt = None;
@@ -1995,7 +1995,7 @@ impl Spiel {
                         return;
                     }
                     self.sicher = Some((0, self.uhr));
-                    self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll? Noch ein Klick beendet trotzdem.");
+                    self.rufe("Ich konnte das Dorf nicht sichern. Noch ein Klick beendet das Spiel ohne Sicherung.");
                     laut = "clunk";
                 }
                 Wunsch::Gruppe(g) => {
@@ -2593,7 +2593,7 @@ impl Spiel {
         };
         // With robbers in the street nobody walks off to a camp in the hills because of one click.
         if wer.is_empty() && self.welt.alarm() && matches!(rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && x.lager.is_some())) {
-            self.rufe("Erst die hier, dann die da oben.");
+            self.rufe("Erst die Räuber im Dorf!");
             self.klick("clunk");
             return true;
         }
