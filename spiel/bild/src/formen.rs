@@ -106,7 +106,9 @@ impl Mischer {
 impl Drop for Mischer {
     /// Godot wants every errand back.
     fn drop(&mut self) {
-        self.zettel.drain(..).for_each(|z| drop(WorkerThreadPool::singleton().wait_for_task_completion(z.0)));
+        for z in self.zettel.drain(..) {
+            let _ = WorkerThreadPool::singleton().wait_for_task_completion(z.0);
+        }
     }
 }
 /// When the game ends.

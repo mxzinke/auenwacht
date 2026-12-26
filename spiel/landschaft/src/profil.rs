@@ -82,7 +82,7 @@ impl Lauf {
 thread_local!(static LAUF: RefCell<Option<Lauf>> = const { RefCell::new(None) });
 
 /// Measures until it is dropped, if anybody asked.
-pub struct Teil(&'static str, f64, Option<Lade>);
+pub struct Teil(&'static str, f64, #[allow(dead_code, reason = "tells its part when it is dropped")] Option<Lade>);
 pub fn teil(name: &'static str) -> Option<Teil> {
     (misst_laden() || LAUF.with_borrow(|l| l.is_some())).then(|| Teil(name, faden(), misst_laden().then(|| Lade::neu(name, 8.))))
 }

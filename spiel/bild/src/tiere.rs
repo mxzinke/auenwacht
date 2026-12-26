@@ -1,6 +1,6 @@
 //! Beasts. They belong to the picture, not to the rules, but each has its reasons:
 //! hunger, rest, shyness, curiosity, and the evening that calls them home.
-use crate::formen::{lade, sicht};
+use crate::formen::sicht;
 use crate::leute::Schlag;
 use crate::blickfeld::Blickfeld;
 use godot::classes::animation::LoopMode;

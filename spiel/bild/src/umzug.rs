@@ -162,10 +162,9 @@ impl Spiel {
         self.vorhang.as_ref().is_some_and(|v| v.zu())
     }
     fn baustelle(&mut self, welt: Welt, kommt: Option<std::thread::JoinHandle<Result<Welt, String>>>, sanft: bool) -> Umzug {
-        self.fundbuero.heim(&mut self.teile);
         // Half a village goes the same way as a whole one.
         (self.umzug, self.beiwagen) = (None, None);
-        let alt = self.teile.take();
+        let alt = self.fundbuero.abschied(&mut self.teile);
         self.bildzahl = 0;
         #[cfg(werkzeug)]
         haeuser::vergiss();
