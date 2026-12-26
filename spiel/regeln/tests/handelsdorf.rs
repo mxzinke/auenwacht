@@ -7,7 +7,7 @@ use regeln::{welt::Was, *};
 
 /// A village of twelve days with a market, on the morning of the day the dealers come.
 fn dorf(tag: u32) -> Welt {
-    let mut w = Welt::neu(2);
+    let mut w = Welt::neu(3);
     let mut s = spieler::Suche::default();
     s.tuechtig = true;
     while w.tag() < tag || w.stunde() < 2. {

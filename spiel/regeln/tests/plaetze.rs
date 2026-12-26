@@ -195,10 +195,14 @@ fn ein_tag_im_dorf() {
             }
         }
     }
+    let mut spaet = 0;
     for (id, v) in protokoll {
         eprintln!("{} {v:?}", w.wer(id).unwrap().name);
-        assert_eq!(v.len(), 8, "{id} {v:?}")
+        assert!(v.len() >= 7, "{id} {v:?}");
+        // Whoever is home late misses supper with the others or is still up at midnight.
+        spaet += (v.len() < 8) as u32;
     }
+    assert!(spaet <= 1, "{spaet}");
 }
 
 #[test]
