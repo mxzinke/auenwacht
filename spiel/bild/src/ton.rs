@@ -86,6 +86,11 @@ fn ohr(ziel: Vector3, auge: Vector3) -> Vector3 {
 }
 /// Where the sound goes: into the open, into a lane, into a yard, or out over the valley, which answers.
 const RAEUME: [&str; 4] = ["Frei", "Gasse", "Hof", "Tal"];
+/// The same rooms once more for whoever talks, shouts or cheers: they have a loudness of their own.
+const STIMMRAEUME: [&str; 4] = ["Stimme Frei", "Stimme Gasse", "Stimme Hof", "Stimme Tal"];
+fn ist_stimme(was: &str) -> bool {
+    matches!(was, "babble" | "hurray" | "cheer" | "command" | "taproom" | "murmur")
+}
 fn raum(was: &str, eng: f32, schnee: f32) -> &'static str {
     if matches!(was, "bell" | "bellSmall" | "horn" | "howl") || was == "thud" && eng < 0.2 {
         return "Tal";
@@ -103,11 +108,15 @@ pub struct Ton {
     stimmen: Vec<Stimme>,
     knoepfe: Gd<AudioStreamPlayer>,
     knopf_rest: f32,
+    /// A cheer that belongs to no place.
+    rufe: Gd<AudioStreamPlayer>,
+    ruf_rest: f32,
     betten: Vec<(&'static str, Gd<AudioStreamPlayer>, f32)>,
     musik: Gd<AudioStreamPlayer>,
     stueck: &'static str,
     musikpause: f32,
     pub laut: f32,
+    pub stimmen_laut: f32,
     pub musik_laut: f32,
     los: u32,
     naechster_ruf: f32,
@@ -146,13 +155,13 @@ fn raeume() {
         e.set_ceiling_db(-1.);
         s.add_bus_effect(0, &e);
     }
-    for n in RAEUME {
-        if s.get_bus_index(n) >= 0 {
+    for (name, n, ziel) in RAEUME.map(|n| (n, n, "Klang")).into_iter().chain(STIMMRAEUME.into_iter().zip(RAEUME).map(|(s, n)| (s, n, "Stimmen"))) {
+        if s.get_bus_index(name) >= 0 {
             continue;
         }
-        bus(n);
-        let i = s.get_bus_index(n);
-        s.set_bus_send(i, "Klang");
+        bus(name);
+        let i = s.get_bus_index(name);
+        s.set_bus_send(i, ziel);
         if n == "Tal" {
             // The far slope answers, and a little later the one behind it.
             let mut e = AudioEffectDelay::new_gd();
@@ -186,9 +195,9 @@ fn raeume() {
 /// The desks for sounds and music, as loud as the player has set them. Before there is a village the opening already needs them.
 pub(crate) fn pulte() {
     let mut s = AudioServer::singleton();
-    for (n, was, sonst) in [("Klang", "klang", LAUT), ("Musik", "musik", MUSIK_LAUT)] {
+    for (n, was, sonst) in [("Klang", "klang", LAUT), ("Stimmen", "stimmen", LAUT), ("Musik", "musik", MUSIK_LAUT)] {
         bus(n);
-        let l = crate::einstellung("ton", was).unwrap_or(sonst);
+        let l = crate::einstellung("ton", was).or_else(|| crate::einstellung("ton", "klang").filter(|_| was == "stimmen")).unwrap_or(sonst);
         let i = s.get_bus_index(n);
         s.set_bus_volume_db(i, db(l * l));
     }
@@ -199,6 +208,7 @@ impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         bus("Klang");
         bus("Musik");
+        bus("Stimmen");
         raeume();
         let mut ohr = AudioListener3D::new_alloc();
         eltern.add_child(&ohr);
@@ -230,13 +240,14 @@ impl Ton {
             k
         };
         let knoepfe = flach("Klang");
+        let rufe = flach("Stimmen");
         let musik = flach("Musik");
         let betten = BETTEN
             .into_iter()
             .filter_map(|n| {
                 let s = lade::<AudioStreamMp3>(&format!("res://klang/{n}.mp3"))?;
                 s.clone().set_loop(true);
-                let mut k = flach("Klang");
+                let mut k = flach(if ist_stimme(n) { "Stimmen" } else { "Klang" });
                 k.set_stream(&s);
                 k.set_volume_db(-80.);
                 Some((n, k, 0.))
@@ -247,12 +258,15 @@ impl Ton {
             dateien,
             stimmen,
             knoepfe,
+            rufe,
+            ruf_rest: 0.,
             knopf_rest: 0.,
             betten,
             musik,
             stueck: "",
             musikpause: 6.,
             laut: LAUT,
+            stimmen_laut: LAUT,
             musik_laut: MUSIK_LAUT,
             los: 7,
             naechster_ruf: 5.,
@@ -273,7 +287,7 @@ impl Ton {
     }
     pub fn regeln(&self) {
         let mut s = AudioServer::singleton();
-        for (n, l) in [("Klang", self.laut), ("Musik", self.musik_laut)] {
+        for (n, l) in [("Klang", self.laut), ("Stimmen", self.stimmen_laut), ("Musik", self.musik_laut)] {
             let i = s.get_bus_index(n);
             s.set_bus_volume_db(i, db(l * l));
         }
@@ -286,10 +300,11 @@ impl Ton {
     /// The answer to a click, in the same picture.
     pub fn klick(&mut self, was: &str, laut: f32) {
         let Some((s, von, dauer)) = self.schnitt(was) else { return };
-        self.knoepfe.set_stream(&s);
-        self.knoepfe.set_volume_db(db(laut));
-        self.knoepfe.play_ex().from_position(von).done();
-        self.knopf_rest = dauer;
+        let (k, rest) = if ist_stimme(was) { (&mut self.rufe, &mut self.ruf_rest) } else { (&mut self.knoepfe, &mut self.knopf_rest) };
+        k.set_stream(&s);
+        k.set_volume_db(db(laut));
+        k.play_ex().from_position(von).done();
+        *rest = dauer;
     }
     pub fn bei(&mut self, was: &str, ort: Vector3, laut: f32) {
         let z = self.zufall();
@@ -312,7 +327,7 @@ impl Ton {
         k.rest = dauer;
         k.zu_hoeren = zu_hoeren;
         k.knoten.set_position(ort);
-        k.knoten.set_bus(raum);
+        k.knoten.set_bus(if ist_stimme(was) { STIMMRAEUME[RAEUME.iter().position(|r| *r == raum).unwrap_or(0)] } else { raum });
         // Air takes the highs with the distance, a house takes most of what is left.
         k.knoten.set_attenuation_filter_db(-24.);
         k.knoten.set_attenuation_filter_cutoff_hz(((700. + 17000. / (1. + (weg / 12.).powf(1.4))) * (1. - 0.85 * zu)).max(240.));
@@ -383,10 +398,12 @@ impl Ton {
                 }
             }
         }
-        if self.knopf_rest > 0. {
-            self.knopf_rest -= dt;
-            if self.knopf_rest <= 0. {
-                self.knoepfe.stop();
+        for (k, rest) in [(&mut self.knoepfe, &mut self.knopf_rest), (&mut self.rufe, &mut self.ruf_rest)] {
+            if *rest > 0. {
+                *rest -= dt;
+                if *rest <= 0. {
+                    k.stop();
+                }
             }
         }
         self.schnee = wetter.schnee;
@@ -430,6 +447,10 @@ impl Ton {
                 "baum" => ("thud", 1.),
                 "ramme" => ("thud", 1.3),
                 "torstoss" => ("creak", 0.9),
+                "torbruch" => {
+                    self.bei("creak", s.ort, 1.4);
+                    ("thud", 1.6)
+                }
                 "eimer" => ("splash", 0.3),
                 "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),

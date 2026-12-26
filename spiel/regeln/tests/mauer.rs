@@ -663,3 +663,37 @@ fn der_ring_laesst_platz_fuer_den_steinbruch() {
     let z = w.zug_hin(&p, true, 1);
     assert!(z.zu && !w.anbauplaetze(Steinbruch).is_empty(), "der Ring steht im Steinbruch");
 }
+/// Ordered and thought better of: the wall is what it was, no stone is lost. Once the first one is set it goes on.
+#[test]
+fn der_umbau_laesst_sich_abblasen() {
+    let mut w = umringt(2, 0);
+    let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
+    let vorher = (w.wehrstufe(), w.unterhalt());
+    w.wehrziel = 1;
+    assert!(w.ausbau_haltbar());
+    w.befehl(Befehl::AusbauHalt).unwrap();
+    assert!(w.wehrziel == 0 && w.befehl(Befehl::AusbauHalt).is_err());
+    w.wehrziel = 1;
+    w.bau_mut(lager).unwrap().lager[Ware::Stein] += 60;
+    w.buch.rein[Ware::Stein as usize] += 60;
+    while w.bauten.iter().all(|b| b.wehr.as_ref().is_none_or(|x| x.steht.is_none())) {
+        w.schritt();
+    }
+    // The scaffold is up, the first load may be on its way.
+    (0..90).for_each(|_| w.schritt());
+    if w.ausbau_haltbar() {
+        w.befehl(Befehl::AusbauHalt).unwrap();
+        assert!(w.bauten.iter().filter(|b| b.wehr.is_some()).all(|b| b.stufe == 0 && b.fertig() && b.haelt() && b.lager.summe() == 0));
+        assert_eq!((w.wehrstufe(), w.unterhalt()), vorher);
+        w.bilanz().unwrap();
+        w.wehrziel = 1;
+    }
+    let mut noch = 0;
+    while w.ausbau_haltbar() {
+        w.schritt();
+        noch += 1;
+        assert!(noch < 40_000, "niemand setzt einen Stein");
+    }
+    assert!(w.befehl(Befehl::AusbauHalt).is_err());
+    w.bilanz().unwrap();
+}

@@ -163,7 +163,7 @@ def lang():
     s.lay('wind', [(0, 0), (0.6, 0.12), (6, 0.16), (10, 0.06), (24, 0.05)])
     s.lay('dawn', [(0, 0), (4.4, 0), (7.5, 0.26), (12, 0.22), (24, 0.16)], 4)
     s.lay('murmur', [(0, 0), (9, 0), (13, 0.07), (24, 0.09)])
-    s.shot('owl', 0.25, 0.20, 0.55, 0.8, 0.3, 0)
+    s.shot('owl', 0.25, 0.30, 0.55, 0.8, 0.3, 0)
     # A light, a door, a light: the baker is up before everybody.
     s.shot('knock', 1.0, 0.13, -0.25, 0.4, 0.4, 2)
     s.shot('creak', 1.18, 0.09, -0.25, 0.4, 0.4, 3, 1.15)
@@ -190,16 +190,16 @@ def lang():
 
 
 def kurz():
-    """The same valley, already awake: bell, birds, board. The hit lies at 2.4 s."""
+    """The same valley, already awake: bell, birds, board. The hit lies at 1.7 s."""
     s = Scene(14)
     s.lay('dawn', [(0, 0), (0.4, 0.2), (3, 0.26), (14, 0.12)], 9)
     s.lay('wind', [(0, 0), (0.6, 0.12), (14, 0.05)])
     s.lay('murmur', [(0, 0), (3, 0.05), (14, 0.09)])
-    s.shot('bell', 0.35, 0.42, 0.35, 0.8, 0.25, 0, BELL)
-    birds(s, 0.5)
-    s.shot('rooster', 0.9, 0.2, -0.45, 0.6, 0.2, 0)
-    sign(s, 2.4)
-    boards(s, 3.5)
+    s.shot('bell', 0.2, 0.42, 0.35, 0.8, 0.25, 0, BELL)
+    birds(s, 0.35)
+    s.shot('rooster', 0.6, 0.2, -0.45, 0.6, 0.2, 0)
+    sign(s, 1.7)
+    boards(s, 2.35)
     for k in range(4):
         s.shot('hammer', 5.2 + 0.42 * k, 0.09, 0.45, 0.45, 0.35, k)
     s.shot('hen', 7.4, 0.09, 0.2, 0.3, 0.2, 1)

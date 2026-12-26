@@ -28,9 +28,33 @@ uniform float dunkel = 0.0;
 uniform float nebel = 0.0;
 uniform vec3 nebelfarbe = vec3(0.6);
 uniform float strahlen = 0.0;
+/// Where the night watchman stands, how far he has walked, and how bright his lantern is.
+uniform vec3 wer = vec3(0.0);
+uniform float schritte = 0.0;
+uniform float laterne = 0.0;
 
 vec3 hell(vec3 c) {
 	return c * c;
+}
+float strich(vec2 p, vec2 a, vec2 b) {
+	vec2 d = b - a;
+	return distance(p, a + d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+}
+/// Hat, cloak and halberd, in metres from where he stands: how much of him covers the point.
+float waechter(vec2 p, float px) {
+	float gang = sin(schritte * 4.2);
+	p.y -= 0.035 * abs(gang);
+	float d = strich(p, vec2(-0.07, 0.55), vec2(-0.07 + 0.17 * gang, 0.04)) - 0.075;
+	d = min(d, strich(p, vec2(0.07, 0.55), vec2(0.07 - 0.17 * gang, 0.04)) - 0.075);
+	float hoch = clamp((p.y - 0.42) / 1.06, 0.0, 1.0);
+	d = min(d, max(abs(p.x + 0.03 * gang * (1.0 - hoch)) - mix(0.31, 0.17, hoch * hoch), abs(p.y - 0.95) - 0.53));
+	d = min(d, distance(p, vec2(0.0, 1.60)) - 0.13);
+	d = min(d, strich(p, vec2(-0.25, 1.68), vec2(0.25, 1.70)) - 0.035);
+	d = min(d, strich(p, vec2(-0.05, 1.74), vec2(0.05, 1.80)) - 0.11);
+	d = min(d, strich(p, vec2(0.12, 1.32), vec2(0.50, 1.36)) - 0.055);
+	d = min(d, strich(p, vec2(-0.36, 0.05), vec2(-0.40, 2.35)) - 0.022);
+	d = min(d, max(distance(p, vec2(-0.44, 2.12)) - 0.17, p.x + 0.39));
+	return smoothstep(px, -px, d);
 }
 void fragment() {
 	vec2 n = vec2((UV.x - 0.5) * 2.0 * breit, (0.5 - UV.y) * 2.0) * min(1.0, seiten / breit);
@@ -49,9 +73,15 @@ void fragment() {
 	vec3 ort = auge + achsen * vec3(strahl * weit, -weit);
 	vec3 c;
 	float da = 1.0;
+	// The same place, worked out from its height: finer than the depth of the picture.
+	vec3 von = auge + achsen * fahrt, hin = achsen * vec3(strahl, -1.0);
 	if (stunde < 1.0) {
 		vec3 a = hell(texture(nacht, bei).rgb);
-		a = mix(a, vec3(dot(a, vec3(0.25, 0.6, 0.15))) * vec3(0.62, 0.86, 1.5), 0.55 * dunkel) * (1.0 - 0.52 * dunkel);
+		// Clouds go over the moon, their shadows over the roofs.
+		vec2 boden = von.xz + hin.xz * min((von.y - hoch) / max(-hin.y, 0.03), 260.0);
+		float mond = smoothstep(0.38, 0.60, texture(rausch, boden * 0.0052 + vec2(uhr * 0.021, uhr * -0.010)).r);
+		a *= mix(1.0, mix(0.72, 2.0, mond), dunkel);
+		a = mix(a, vec3(dot(a, vec3(0.25, 0.6, 0.15))) * vec3(0.62, 0.86, 1.5), 0.55 * dunkel) * (1.0 - 0.36 * dunkel);
 		c = stunde > 0.0 ? mix(a, hell(texture(blau, bei).rgb), stunde) : a;
 	} else if (stunde < 3.0) {
 		// The sun finds the towers first and comes down over the roofs into the lanes.
@@ -80,10 +110,30 @@ void fragment() {
 		float f = 1.0 + 0.10 * sin(uhr * (5.0 + 6.0 * wann) + wann * 90.0) * sin(uhr * (2.1 + wann) + wann * 41.0);
 		c += l * l * an * f * (1.0 + 0.35 * dunkel);
 	}
+	if (laterne > 0.0) {
+		vec3 v = transpose(achsen) * (wer - auge) - fahrt;
+		// Metres beside him, as he is seen.
+		vec2 l = (n - v.xy / -v.z * brenn) * -v.z / brenn;
+		vec2 traegt = vec2(0.52 + 0.03 * sin(schritte * 2.1), 1.12 + 0.03 * abs(sin(schritte * 4.2)));
+		vec3 flamme = wer + achsen * vec3(traegt.x, 0.0, 0.3) + vec3(0.0, traegt.y, 0.0);
+		float f = laterne * (1.0 + 0.10 * sin(uhr * 9.7) * sin(uhr * 4.3 + 1.0));
+		vec3 hier = von + hin * min((von.y - hoch) / max(-hin.y, 0.03), 260.0);
+		vec3 d = hier - flamme;
+		float w = dot(d, d);
+		if (w < 200.0) {
+			c += hell(texture(gold, bei).rgb) * vec3(1.0, 0.50, 0.17) * f * 5.0 / (1.0 + w * 0.42) * smoothstep(200.0, 20.0, w);
+		}
+		float davor = step(-v.z, weit + 2.5);
+		float px = -v.z / brenn * 2.0 * fwidth(n.y);
+		float er = abs(l.x) < 1.0 && l.y > -0.3 && l.y < 2.8 ? waechter(l, max(px * 0.5, 0.012)) * davor : 0.0;
+		float schein = clamp(1.0 - distance(l, traegt) * 0.95, 0.0, 1.0);
+		c = mix(c, vec3(0.010, 0.013, 0.022) + vec3(0.62, 0.27, 0.075) * schein * schein * f, er);
+		float zur = distance(l * vec2(1.25, 1.0), traegt * vec2(1.25, 1.0));
+		c += vec3(1.0, 0.56, 0.20) * f * davor * (2.6 * smoothstep(0.13, 0.05, zur) + 0.30 * exp(-zur * 2.6) + 0.05 * exp(-zur * 0.7));
+	}
 	if (nebel > 0.0) {
 		vec2 zug = vec2(uhr * 0.016, uhr * 0.007);
 		// Where the look crosses the height of the mist: smoother than the depth of the picture.
-		vec3 von = auge + achsen * fahrt, hin = achsen * vec3(strahl, -1.0);
 		vec2 dort = von.xz + hin.xz * min((von.y - 4.0) / max(-hin.y, 0.03), 260.0);
 		float w = texture(rausch, dort * 0.0085 + zug).r * 0.62 + texture(rausch, dort * 0.027 - zug * 1.7).g * 0.38;
 		// It lies in the hollows and thins out towards the ridges.

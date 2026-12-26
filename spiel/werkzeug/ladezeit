@@ -15,8 +15,9 @@ GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-st
 FREI = HEIM / "godot"
 PROJEKT = FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
 WEGE = {
+    # Der erste Klick überspringt den Auftritt.
     "titel": ["warte 60"],
-    "neu": ["warte 60", "knopf Neues Dorf", "warte 40", "knopf Hier anfangen", "warte 150"],
+    "neu": ["klick 720 860", "warte 60", "knopf Neues Dorf", "warte 40", "knopf Hier anfangen", "warte 150"],
     "klein": ["warte 60", "stand laden 1", "warte 150"],
     "gross": ["warte 60", "stand laden 2", "warte 150"],
 }

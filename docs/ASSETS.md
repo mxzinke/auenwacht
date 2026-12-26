@@ -26,11 +26,11 @@ Die vierzehn Stücke in [score.py](../spiel/klangwerk/score.py) sind für Auenwa
 
 ### Rufe
 
-Kommandos und Jubel stammen aus dem Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0). Sie gehören zu keiner wirklichen Person. Die Aufnahmen des Vogts aus Version 0.6 sind hier nicht enthalten, weil sie nicht verkauft werden dürfen.
+Kommandos und Jubel stammen aus dem Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0). Sie gehören zu keiner wirklichen Person. Wendelins Stimme am Titel (`godot/klang/vogt_*.mp3`, elf Zeilen aus Version 0.6) kommt dagegen von [ElevenLabs](https://elevenlabs.io), Modell eleven_v4, Stimme „Callum“, aus dem Gratistarif. Der verlangt die Nennung und erlaubt keinen Verkauf: Vorher werden die Zeilen neu aufgenommen. Geholt und vermessen hat sie [vogt.py](../spiel/klangwerk/vogt.py), die übrigen Aufnahmen von damals sind nicht enthalten.
 
 ### Aufnahmen
 
-Das Knacken und Knarren des zugefrorenen Sees (`ice.mp3`) rechnet [ice.py](../spiel/klangwerk/ice.py) aus Zahlen, ohne Aufnahme.
+Das Knacken und Knarren des zugefrorenen Sees (`ice.mp3`) rechnet [ice.py](../spiel/klangwerk/ice.py) aus Zahlen, ohne Aufnahme. Ebenso der Donner (`donner_*.mp3`) mit [donner.py](../spiel/klangwerk/donner.py): ein krummer Blitzkanal von einigen Kilometern, von dem jedes Stück so spät ankommt, wie es weit weg ist.
 
 [effects.py](../spiel/klangwerk/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Zum Grillenchor kommen einzelne synthetische Zirplaute hinzu. Den Applaus erzeugt das Skript selbst. Für die Gattersäge treffen Säge und Wasserrad zusammen. Der Webstuhl besteht aus Holzanschlägen und Hobelzügen. Wasser und synthetische Blasen bilden den Braukessel, Fass und Wagen das Rollen. Der Krug klingt mit einer künstlichen Tonresonanz nach. In der Schenke mischt sich das Lachen mit Stimmen vom Markt. Beim Austreiben der Linde raschelt Laub unter der Harfe. Den Zunftbrief besiegeln zwei künstliche Wachstropfen und ein Holzschlag. Bei Hunger bleiben nur vier gedämpfte Stimmen aus der Marktaufnahme über dem Wind. Der Dachbrand kombiniert Schmiede und Lagerfeuer, der Löscheimer Uferwasser und dampfendes Eisen.
 

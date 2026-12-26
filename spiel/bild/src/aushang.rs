@@ -117,10 +117,10 @@ impl Aushang {
             e.knoten.set_offset(Side::BOTTOM, y);
         }
     }
-    /// Beside an open sheet only danger still hangs there; the rest waits and loses no time.
+    /// Behind an open sheet nothing hangs there: it would lie over the buttons. It waits and loses no time.
     pub fn zeigen(&mut self, an: bool, blatt: bool) {
         for (k, e) in self.plaetze.iter_mut().enumerate() {
-            e.knoten.set_visible(an && self.nachlese.is_none() && self.offen.iter().any(|z| z.platz == Some(k) && (!blatt || z.rang >= Rang::Gefahr)));
+            e.knoten.set_visible(an && self.nachlese.is_none() && !blatt && self.offen.iter().any(|z| z.platz == Some(k)));
         }
         self.liste.knoten.set_visible(an && self.nachlese.is_some());
     }
@@ -455,6 +455,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) | Was::Standgeld(_) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
         Was::Kirche(_) | Was::Pilger(_) => welt.kirche().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),
+        Was::Fuhre(..) => welt.nachbarfuhre.da.as_ref().and_then(|f| f.mensch).map_or(da, |m| Wunsch::Wahl(Wahl::Mensch(m))),
         Was::Vieh(..) => welt.vieh.bulle.as_ref().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.weide))),
         Was::Meister(..) => welt.baumeister.da.as_ref().map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Zeche(..) => welt.gasthaus().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),

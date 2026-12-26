@@ -1007,6 +1007,12 @@ impl Haeuser {
                     t.set_instance_shader_parameter("kamin", &kamin.to_variant());
                 }
             }
+            // Whoever counts the logs has a thin thread over the roof, whoever stuffs the oven a fat one.
+            let (dicht, dick) = match welt.stuben() {
+                _ if b.art != Art::Wohnhaus => (1., 1.),
+                s if s < 1. => (0.35, 0.8),
+                s => (1., if s > 1. { 1.4 } else { 1. }),
+            };
             for r in &mut h.rauch {
                 let qualmt = qualmt
                     && kamera.as_ref().is_some_and(|k| {
@@ -1015,6 +1021,10 @@ impl Haeuser {
                     });
                 if r.is_emitting() != qualmt {
                     r.set_emitting(qualmt);
+                }
+                if qualmt && r.get_amount_ratio() != dicht || r.get_scale().x != dick {
+                    r.set_amount_ratio(dicht);
+                    r.set_scale(Vector3::ONE * dick);
                 }
             }
         }

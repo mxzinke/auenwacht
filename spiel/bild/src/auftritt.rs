@@ -10,15 +10,17 @@ use godot::prelude::*;
 use std::cell::{Cell, RefCell};
 
 /// When the board has fallen into its chains, in the long opening and in the short one, and when the menu follows.
-const SCHLAG: [f32; 2] = [9.6, 2.4];
-const BRETTER: [f32; 2] = [11.35, 3.5];
+const SCHLAG: [f32; 2] = [9.6, 1.7];
+const BRETTER: [f32; 2] = [11.35, 2.35];
 /// From here on the morning stands still and the town may take its place.
 const TAG_DA: f32 = 14.2;
 /// How far into the piece of music the board falls.
 const MUSIK_SCHLAG: f32 = 6.;
 /// When Wendelin looks in, and after how long in the menu he does it again.
-const GRUSS: [f32; 2] = [13.3, 5.0];
-const LANGEWEILE: f32 = 75.;
+const GRUSS: [f32; 2] = [13.3, 4.4];
+const LANGEWEILE: f32 = 100.;
+/// Only at every so many starts he has something to say.
+const SELTEN: usize = 4;
 const TAU: f32 = std::f32::consts::TAU;
 
 thread_local! {
@@ -32,6 +34,23 @@ pub fn musiziert() -> bool {
     MUSIK_BIS.get() > 0.
 }
 
+/// The round of the night watchman: up the lane between the houses to the well.
+const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [9.6, 0.6, 12.2], [7.3, 0.4, 7.6], [3.9, -0.2, 0.6], [2.2, -0.5, -4.6]];
+/// Metres a second.
+const GANG: f32 = 1.9;
+/// Where he is after so many metres.
+fn runde(weit: f32) -> Vector3 {
+    let mut rest = weit;
+    for p in RUNDE.windows(2) {
+        let (a, b) = (Vector3::from_array(p[0]), Vector3::from_array(p[1]));
+        let l = a.distance_to(b);
+        if rest < l {
+            return a.lerp(b, rest / l);
+        }
+        rest -= l;
+    }
+    Vector3::from_array(RUNDE[RUNDE.len() - 1])
+}
 /// A value over time: through these points, soft at each of them.
 fn lauf(t: f32, p: &[(f32, f32)]) -> f32 {
     if t <= p[0].0 {
@@ -171,6 +190,10 @@ impl Morgen {
         setze("nebel", lauf(t, &[(0., 0.30), (3., 0.42), (6., 0.95), (8.2, 0.66), (TAG_DA - 0.2, 0.)]).to_variant());
         let nebel = farblauf(t, &[(2.4, [0.012, 0.022, 0.048]), (6.2, [0.13, 0.17, 0.26]), (8.6, [0.60, 0.38, 0.20]), (12., [0.66, 0.52, 0.34])]);
         setze("nebelfarbe", nebel.to_variant());
+        let weg = t * GANG;
+        setze("wer", runde(weg).to_variant());
+        setze("schritte", weg.to_variant());
+        setze("laterne", lauf(t, &[(5.6, 1.), (7.4, 0.)]).to_variant());
         setze("strahlen", lauf(t, &[(6.9, 0.), (8.8, 1.), (TAG_DA - 0.2, 0.)]).to_variant());
         let rauch = farblauf(t, &[(2.4, [0.10, 0.12, 0.17]), (6.4, [0.42, 0.46, 0.56]), (8.8, [1.0, 0.80, 0.58]), (13., [0.93, 0.87, 0.78])]);
         for m in [&mut self.rauch, &mut self.voegel] {
@@ -303,9 +326,11 @@ pub struct Auftritt {
     knoepfe: [(Gd<AudioStreamPlayer>, f32); 3],
     dran: usize,
     vogt: Fenster,
-    /// How many times the game has been started, and when he looks in.
-    starts: usize,
+    /// Which of his lines is next, and when he looks in.
+    dran_ist: usize,
     gruss: f32,
+    /// Whether the player wants to hear him at all.
+    pub redselig: bool,
     leise: f32,
     buch: crate::ton::Buch,
     kurz: usize,
@@ -350,7 +375,7 @@ impl Auftritt {
         let i = kurz as usize;
         let film = Os::singleton().has_feature("movie");
         STAND.set((0., 0., if kurz { -1.2 } else { 0. }));
-        Self { schicht, decke, schild, klang, musik, knoepfe, dran: 0, vogt, starts, gruss: GRUSS[i], leise: 1., buch: crate::ton::Buch::lies(), kurz: i, uhr: 0., tag: 0., schlag: SCHLAG[i], bretter: BRETTER[i], eilt: false, laeuft: true, offen: true, abschied: None, film, los: 11 }
+        Self { schicht, decke, schild, klang, musik, knoepfe, dran: 0, vogt, dran_ist: starts.div_ceil(SELTEN), gruss: if starts % SELTEN == 0 { GRUSS[i] } else { LANGEWEILE }, redselig: true, leise: 1., buch: crate::ton::Buch::lies(), kurz: i, uhr: 0., tag: 0., schlag: SCHLAG[i], bretter: BRETTER[i], eilt: false, laeuft: true, offen: true, abschied: None, film, los: 11 }
     }
     /// As soon as it hangs in the tree.
     pub fn los(&mut self) {
@@ -394,7 +419,8 @@ impl Auftritt {
         self.eilt = true;
         self.schlag = self.uhr + 0.20;
         self.bretter = self.uhr + 0.12;
-        self.gruss = self.uhr + 1.6;
+        // Whoever is in a hurry wants no speeches either.
+        self.gruss = f32::INFINITY;
         let kurz = lade::<AudioStream>("res://klang/auftritt_kurz.mp3");
         if let Some(k) = kurz {
             self.klang.set_stream(&k);
@@ -403,8 +429,14 @@ impl Auftritt {
         self.musik.play_ex().from_position(MUSIK_SCHLAG - 0.22).done();
         self.kurz = 1;
     }
-    /// The lights go out, Wendelin has the last word.
-    pub fn abschied(&mut self) {
+    /// A click anywhere, a key: he may be in the middle of a word.
+    pub fn still(&mut self) {
+        if self.vogt.redet() {
+            self.vogt.still();
+        }
+    }
+    /// The lights go out, Wendelin has the last word. Below it stands that nothing is lost.
+    pub fn abschied(&mut self, gesichert: bool) {
         if self.abschied.is_some() {
             return;
         }
@@ -415,6 +447,16 @@ impl Auftritt {
         self.schicht.add_child(&nacht);
         self.schicht.move_child(&nacht, 0);
         nacht.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
+        if gesichert {
+            let mut l = Label::new_alloc();
+            l.set_text("Dein Dorf ist gesichert");
+            l.add_theme_font_override("font", &crate::tafel::schrift("Alegreya", 500.));
+            l.add_theme_font_size_override("font_size", 20);
+            l.add_theme_color_override("font_color", Color::from_rgb(0.62, 0.50, 0.36));
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            nacht.add_child(&l);
+            l.set_anchors_and_offsets_preset_ex(LayoutPreset::BOTTOM_WIDE).margin(18).done();
+        }
         self.schild.haken.set_visible(false);
         self.vogt.fort();
         self.vogt.gute_nacht();
@@ -425,7 +467,7 @@ impl Auftritt {
     }
     /// One picture of it. True when it is over.
     pub fn geht(&mut self, g: Vector2, dt: f32) -> bool {
-        let dt = dt.min(0.05);
+        let dt = dt.min(0.1);
         let Some((t, nacht)) = &mut self.abschied else { return true };
         *t += dt;
         let u = (*t / 0.45).min(1.);
@@ -465,13 +507,11 @@ impl Auftritt {
         if !titel {
             self.vogt.fort();
         }
-        if titel && !self.laeuft && self.uhr >= self.gruss {
-            self.gruss = f32::MAX;
-            self.vogt.komm(self.starts);
-            self.starts += 1;
-        }
-        if self.gruss == f32::MAX && !self.vogt.da() {
-            self.gruss = self.uhr + LANGEWEILE;
+        if titel && self.redselig && !self.laeuft && self.uhr >= self.gruss {
+            self.vogt.komm(self.dran_ist);
+            self.dran_ist += 1;
+            // Whoever stays that long gets one more visit.
+            self.gruss = if self.gruss < LANGEWEILE { self.uhr + LANGEWEILE } else { f32::INFINITY };
         }
         for (was, laut) in self.vogt.weiter(g, dt) {
             self.klick(was, laut);
@@ -489,10 +529,10 @@ impl Auftritt {
         } else if i == 0 {
             self.uhr
         } else {
-            // A night in two seconds.
-            self.tag.max(if self.uhr < 2.4 { lauf(self.uhr, &[(0., 0.), (0.9, 4.6)]) + lauf(self.uhr, &[(0.35, 0.), (2.4, 5.)]) } else { 9.6 + (self.uhr - 2.4) * 1.55 })
+            // A night in less than two seconds.
+            self.tag.max(if self.uhr < SCHLAG[1] { lauf(self.uhr, &[(0., 0.), (0.7, 4.6)]) + lauf(self.uhr, &[(0.25, 0.), (SCHLAG[1], 5.)]) } else { 9.6 + (self.uhr - SCHLAG[1]) * 2.2 })
         };
-        if self.laeuft && self.uhr > self.bretter + 0.9 && (self.tag >= TAG_DA - 1.2 || self.eilt) {
+        if self.laeuft && self.uhr > self.bretter + 0.75 && (self.tag >= TAG_DA - 1.2 || self.eilt) {
             self.laeuft = false;
             self.decke.set_mouse_filter(MouseFilter::IGNORE);
         }
@@ -518,13 +558,11 @@ impl Auftritt {
         BRETTER_DA.with_borrow_mut(|alle| {
             alle.retain(|b| b.knopf.is_instance_valid());
             let n = alle.len();
-            let vogt = self.vogt.da();
             for (i, b) in alle.iter_mut().enumerate() {
-                // The dusk and the small one in the corner only come out of the dark.
-                if i == 0 || b.ort.x < 0. {
-                    b.knopf.set_modulate(Color::from_rgba(1., 1., 1., (seit / 0.8).clamp(0., 1.) * if i == 0 { 1. } else { 0.75 }));
-                    // The corner belongs to Wendelin while he is there.
-                    b.knopf.set_visible(seit > 0. && (i == 0 || !vogt));
+                // The dusk only comes out of the dark.
+                if i == 0 {
+                    b.knopf.set_modulate(Color::from_rgba(1., 1., 1., (seit / 0.8).clamp(0., 1.)));
+                        b.knopf.set_visible(seit > 0.);
                     continue;
                 }
                 // The lowest one falls first and draws the others after it.

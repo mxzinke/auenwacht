@@ -38,6 +38,10 @@ pub struct Kamera {
     pub fuesse: Option<f32>,
     /// One's own tilt, and the steeper one a jump to somebody has borrowed.
     gekippt: Option<(f32, f32)>,
+    /// Heavy things that happen close by go through the picture once: nod and roll, each with its speed.
+    beben: [[f32; 2]; 2],
+    /// Not everybody bears that.
+    pub bebt: bool,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -48,7 +52,33 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None, beben: [[0.; 2]; 2], bebt: true }
+    }
+    /// Something heavy lands at this place, 1 is a ram against the gate. From afar one only sees it.
+    pub fn trifft(&mut self, ort: Vector3, kraft: f32) {
+        let zu = ort - self.knoten.get_position();
+        let nah = (10. / zu.length().max(6.)).powf(1.4);
+        if !self.bebt || nah < 0.06 {
+            return;
+        }
+        // It rolls away from the side it came from.
+        let quer = zu.dot(self.knoten.get_global_basis().col_a()) / zu.length().max(1.);
+        self.beben[0][1] -= 0.27 * kraft * nah;
+        self.beben[1][1] += 0.16 * kraft * nah * if quer < 0. { -1. } else { 1. };
+    }
+    /// Two springs that ring out within half a second.
+    fn schwinge(&mut self, dt: f32) {
+        let n = (dt.min(0.1) * 240.).ceil().max(1.);
+        for (k, [x, v]) in self.beben.iter_mut().enumerate() {
+            let w = [33., 25.][k];
+            for _ in 0..n as u32 {
+                *v += (-w * w * *x - 0.56 * w * *v) * dt.min(0.1) / n;
+                *x += *v * dt.min(0.1) / n;
+            }
+            if x.abs() < 2e-5 && v.abs() < 1e-3 {
+                (*x, *v) = (0., 0.);
+            }
+        }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -160,6 +190,7 @@ impl Kamera {
         }
     }
     pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32, hindernis: impl Fn(Ort) -> f32) {
+        self.schwinge(dt);
         // The edge of the picture pushes.
         if let Some(m) = maus {
             let g = self.knoten.get_viewport().unwrap().get_visible_rect().size;
@@ -266,6 +297,10 @@ impl Kamera {
         ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2) + self.hebt;
         let ziel = self.ziel(welt);
         self.knoten.look_at_from_position(ort, ziel);
+        if self.beben != [[0.; 2]; 2] {
+            self.knoten.rotate_object_local(Vector3::RIGHT, self.beben[0][0]);
+            self.knoten.rotate_object_local(Vector3::BACK, self.beben[1][0]);
+        }
         // Far things soften, as in a model village.
         let weit = ort.distance_to(ziel);
         let (ab, lang) = (weit * 1.75 + 5., weit * 3.4 + 12.);

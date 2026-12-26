@@ -163,7 +163,7 @@ impl Vorhang {
         self.stoff.set_shader_parameter("tag", &self.tag.to_variant());
         // Cart, lid and splinters fall towards the eye with the table they lie on.
         let g = self.flaeche.get_size();
-        let nah = 1. + 7. * u * u * u;
+        let nah = 1. + 1.5 * u + 7. * u * u * u;
         let da = (1. - u * 2.6).clamp(0., 1.);
         for k in self.flaeche.get_children().iter_shared() {
             if let Ok(mut k) = k.clone().try_cast::<Node2D>() {

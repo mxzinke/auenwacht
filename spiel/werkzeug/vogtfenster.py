@@ -105,10 +105,11 @@ def zettel(name, zeilen, bisse):
         m &= np.hypot(r.X - x, r.Y - y) > q
     schrift = Image.new('L', (r.b, r.h))
     z = ImageDraw.Draw(schrift)
-    ft = ImageFont.truetype(str(GODOT / 'tafel/schrift/Alegreya.ttf'), 27 * S)
+    ft = ImageFont.truetype(str(GODOT / 'tafel/schrift/Alegreya.ttf'), 30 * S)
+    ft.set_variation_by_axes([720])
     for k, t in enumerate(zeilen):
         z.text((26 * S, (22 + 35 * k) * S), t, font=ft, fill=255)
-    tinte = weich(np.asarray(schrift).astype(np.float32) / 255, .35 * S)[..., None] * .82
+    tinte = weich(np.asarray(schrift).astype(np.float32) / 255, .35 * S)[..., None] * .92
     papier = farbe(.80, .66, .42) * (1 + .06 * r.rausch(20, 20, 5) + .03 * r.rausch(2, 2, 6))[..., None]
     papier = papier * (1 - .35 * np.exp(-weg(m) / S / 7)[..., None])
     r.lege(m, papier * (1 - tinte) + farbe(.10, .045, .02) * tinte, 6 * np.sin(r.X * .035 + .4) + 2.5 * np.sin(r.Y * .06 + r.X * .012) + .25 * r.rausch(1.5, 1.5, 9), .04, 2)

@@ -1,15 +1,34 @@
 #!/bin/bash
-# Malt das Bild, das beim Start steht, bis die Stadt hinter dem Titel fertig ist:  titelbild
-# Nach jeder Änderung am Aussehen der Titelstadt neu rufen und godot/bilder/titel.webp mit einchecken, sonst springt das Bild beim Überblenden.
-hier=$(cd "$(dirname "$0")" && pwd); cd "$hier/.." || exit 1
+# Malt den Titelblick zu mehreren Stunden, samt Tiefe und Lampen, und das erste Standbild:  titelbild [ORDNER]
+# Nach jeder Änderung am Aussehen der Titelstadt neu rufen und godot/bilder/{titel*,anfang,auftritt}* mit einchecken, sonst springt das Bild beim Überblenden.
+# Die Aufnahmen bleiben in ORDNER liegen (sonst ein flüchtiger). PY ist ein Python mit numpy, scipy und Pillow.
+hier=$(cd "$(dirname "$0")" && pwd); [ -n "$1" ] && A=$(realpath -m "$1"); cd "$hier/.." || exit 1
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-# Der Blick aus TITELBLICK in bild/src/lib.rs, 0,52 im Bogenmaß sind 29,79 Grad.
-printf '%s\n' "tempo 0" "blick -4 0 29.79 60 0.3" "ohne" "warte ${BILDER:-60}" "bild $T/titel.png" "ende" > "$T/spur"
-[ -e ../.local/gpu/node.so ] && export LD_PRELOAD=$PWD/../.local/gpu/node.so
+PY=${PY:-$HOME/.cache/auenwacht-audio/venv/bin/python}
+[ -n "$A" ] || { A=$(mktemp -d -p "$HOME/.cache"); trap 'rm -rf "$A"' EXIT; }
+mkdir -p "$A"
+# Dieselbe Nacht, aber kein Fenster leuchtet und kein Schein liegt auf dem Boden.
+sed 's/^instance uniform float licht : instance_index(2).*/instance uniform float licht0 : instance_index(2) = 0.0;\n#define licht 0.0/' godot/shader/glas.gdshader > "$A/glas.gdshader"
+sed '/texture(lichtkarte,ort)/d' godot/natur/boden.gdshader > "$A/boden.gdshader"
+# Der Blick aus TITELBLICK in bild/src/lib.rs, 0,52 im Bogenmaß sind 29,79 Grad. Ohne Leute und Rauch, die kommen im Auftritt dazu.
+# Der Morgen ist der Abend rückwärts: So bleibt die Sonne, wo sie im Titelbild steht.
+printf '%s\n' "tempo 0" "blick -4 0 29.79 60 0.3" "ohne" "warte 40" "fort rauch" "fort kleid" "warte 12" "bild $A/tag.png" \
+  "tiefe 1" "warte 6" "bild $A/tiefe.png" "tiefe 0" "uhr heute 22" "warte 20" "bild $A/nacht_an.png" \
+  "shader shader/glas $A/glas.gdshader" "shader natur/boden $A/boden.gdshader" "lampen -1" "fort schein" "fort glut" "warte 20" "bild $A/nacht_aus.png" \
+  "uhr heute 19.45" "warte 20" "bild $A/blau.png" "uhr heute 18.75" "warte 20" "bild $A/gold.png" "ende" > "$A/spur"
+[ -e ../.local/gpu/node.so ] && haken=$PWD/../.local/gpu/node.so
 export MESA_VK_WSI_DEBUG=sw
-"$hier/dran" spiel xvfb-run -a -s "-screen 0 2560x1440x24" "$G" --path godot --audio-driver Dummy --disable-vsync --resolution 2560x1440 -- --stand "$PWD/godot/titel.json" --spur "$T/spur" > "$T/aus" 2>&1
-[ -s "$T/titel.png" ] || { tail -20 "$T/aus"; exit 1; }
-ffmpeg -loglevel error -y -i "$T/titel.png" -c:v libwebp -quality 88 -compression_level 6 godot/bilder/titel.webp && ls -l godot/bilder/titel.webp
-# Dasselbe für die ersten Augenblicke, bevor das Spiel läuft: Godot nimmt dort nur PNG.
-ffmpeg -loglevel error -y -i godot/bilder/titel.webp -vf "scale=1920:1080:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a" -update 1 -frames:v 1 godot/bilder/anfang.png && ls -l godot/bilder/anfang.png
+# So breit wie das breiteste Bild, das jemand haben kann. Alle schmaleren zeigen die Mitte davon.
+LD_PRELOAD=$haken "$hier/dran" spiel xvfb-run -a -s "-screen 0 3440x1440x24" "$G" --path godot --audio-driver Dummy --disable-vsync --resolution 3440x1440 -- --stand "$PWD/godot/titel.json" --spur "$A/spur" > "$A/aus" 2>&1
+for n in tag tiefe nacht_an nacht_aus blau gold; do [ -s "$A/$n.png" ] || { tail -20 "$A/aus"; echo "$n fehlt"; exit 1; }; done
+"$PY" "$hier/auftrittbilder.py" "$A" || exit 1
+"$hier/dran" bau godot/einlesen.sh || exit 1
+# Das erste Bild davon steht schon, bevor das Spiel läuft: Godot nimmt dort nur PNG.
+BILDER=10 GROESSE=2580x1080 "$hier/auftrittfilm" "$A/anfang.mp4" lang 1 > "$A/anfang.aus" 2>&1
+"$PY" - "$A/anfang/01.jpg" <<'P'
+import sys
+from PIL import Image
+b = Image.open(sys.argv[1]).convert('RGB').resize((2064, 864), Image.LANCZOS)
+b.quantize(256, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).save('godot/bilder/anfang.png', optimize=True)
+P
+ls -l godot/bilder/{anfang,titel*,auftritt}*[pn]

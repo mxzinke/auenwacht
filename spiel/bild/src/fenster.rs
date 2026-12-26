@@ -1,5 +1,6 @@
 //! Wendelin's window: it comes down beside the menu in three heaves, he throws the shutters open, says his piece and pulls them shut again.
-//! What he says and when, how wide the mouth opens and which face he makes stands in klang/vogt.json, see klangwerk/vogt.py.
+//! He is a painting and stays one: he breathes, sways and blinks, and only behind closed lids his face changes. That he talks the slip below him tells.
+//! What he says, when, and with which face stands in klang/vogt.json, see klangwerk/vogt.py.
 use crate::auftritt::{kette, malerei, stoff};
 use crate::formen::lade;
 use godot::classes::control::{FocusMode, MouseFilter};
@@ -18,11 +19,12 @@ const GEHT: f32 = 1.5;
 const RAHMEN: Vector2 = Vector2::new(600., 720.);
 /// Shutters open, as wide as everything is.
 const BREIT: f32 = 1060.;
+/// How far the goose reaches up.
+const GANS: f32 = 460.;
 
 #[derive(serde::Deserialize)]
 struct Zeile {
     dauer: f32,
-    mund: Vec<u8>,
     teile: Vec<(f32, String, String)>,
 }
 /// What he says at the first start, and at the ones after it. Up to where, and when the goose looks in with what.
@@ -38,11 +40,11 @@ const fn rede(nr: &'static str) -> Rede {
 const GRUESSE: [Rede; 8] = [
     Rede { gans: Some((3.75, "rede")), ..rede("01") },
     Rede { gans: Some((2.7, "rede")), ..rede("80") },
-    Rede { bis: 1.45, ..rede("32") },
     Rede { gans: Some((3.6, "liste")), ..rede("88") },
     rede("27"),
-    Rede { bis: 1.7, ..rede("33") },
+    Rede { bis: 1.45, ..rede("32") },
     rede("87"),
+    Rede { bis: 1.7, ..rede("33") },
     rede("79"),
 ];
 /// The last word when somebody goes.
@@ -67,7 +69,9 @@ pub struct Fenster {
     gestupst: Rc<Cell<bool>>,
     zeilen: HashMap<String, Zeile>,
     miene: String,
-    wechsel: f32,
+    /// Since when the lids are on their way, and when they are the next time.
+    blinzelt: f32,
+    naechstes: f32,
     /// Since when he is here. And since when he speaks, that counts from the last line.
     seit: Option<f32>,
     wort: f32,
@@ -78,16 +82,17 @@ pub struct Fenster {
     nacht: bool,
     /// Which sounds have been made already.
     gemacht: usize,
-    mund: f32,
     film: bool,
 }
-/// Where the mouth is in each of the pictures, and whether it is open there.
-fn mund(miene: &str) -> Vector3 {
+/// How long the lids take, and when they are closed.
+const LIDSCHLAG: f32 = 0.19;
+const GESCHLOSSEN: f32 = 0.08;
+/// Where his eyes are in each of the pictures. When he is sad he looks down, there is nothing left to close.
+fn augen(miene: &str) -> [[f32; 4]; 2] {
     match miene {
-        "froh" => Vector3::new(0.5625, 0.366, 1.),
-        "ernst" => Vector3::new(0.590, 0.372, 0.),
-        "still" => Vector3::new(0.602, 0.418, 0.),
-        _ => Vector3::new(0.588, 0.366, 0.),
+        "froh" => [[327., 180.5, 27.5, 8.5], [426., 196.5, 18.5, 8.5]],
+        "ernst" => [[325., 191., 24., 10.], [422., 199., 19., 9.5]],
+        _ => [[329., 180.5, 28., 10.5], [426., 197.5, 17., 9.5]],
     }
 }
 fn weich(a: f32, e: f32, t: f32) -> f32 {
@@ -140,8 +145,10 @@ impl Fenster {
             l.add_child(&tafelbild("laden", Vector2::ZERO));
             l
         });
+        // She stands on the floor and not in the window, it goes without her.
         let mut gans = Node2D::new_alloc();
-        haus.add_child(&gans);
+        gans.set_visible(false);
+        schicht.add_child(&gans);
         let mut schnabel = knoten(&mut gans, Vector2::new(124. - 222., 124. - 460.));
         schnabel.add_child(&tafelbild("gans_schnabel", -Vector2::new(124., 124.)));
         let mut papier = knoten(&mut gans, Vector2::new(92. - 222., 132. - 460.));
@@ -162,7 +169,7 @@ impl Fenster {
         tafel.set_visible(false);
         schicht.add_child(&tafel);
         let mut stimme = AudioStreamPlayer::new_alloc();
-        stimme.set_bus("Klang");
+        stimme.set_bus("Stimmen");
         schicht.add_child(&stimme);
         let mut griff = Button::new_alloc();
         griff.set_flat(true);
@@ -191,7 +198,8 @@ impl Fenster {
             gestupst,
             zeilen,
             miene: String::new(),
-            wechsel: 1.,
+            blinzelt: 9.,
+            naechstes: 2.6,
             seit: None,
             wort: 0.,
             rede: GRUESSE[0],
@@ -199,7 +207,6 @@ impl Fenster {
             stupser: 0,
             nacht: false,
             gemacht: 0,
-            mund: 0.,
             film: Os::singleton().has_feature("movie"),
         }
     }
@@ -214,11 +221,11 @@ impl Fenster {
         self.zeilen.get(self.rede.nr).map_or(0., |z| z.dauer.min(self.rede.bis))
     }
     /// The greeting of this start.
-    pub fn komm(&mut self, start: usize) {
+    pub fn komm(&mut self, gruss: usize) {
         if self.zeilen.is_empty() {
             return;
         }
-        self.tritt_auf(GRUESSE[start % GRUESSE.len()], 0.);
+        self.tritt_auf(GRUESSE[gruss % GRUESSE.len()], 0.);
     }
     pub fn gute_nacht(&mut self) {
         self.nacht = true;
@@ -238,9 +245,8 @@ impl Fenster {
         self.geht = None;
         self.gemacht = if self.nacht { 3 } else { 0 };
         self.miene = self.zeilen.get(self.rede.nr).map_or("vogt".into(), |z| z.teile[0].1.clone());
-        self.wechsel = 1.;
-        self.zeig_miene("jetzt", "mund");
-        self.bild.set_shader_parameter("wechsel", &1f32.to_variant());
+        (self.blinzelt, self.naechstes) = (9., 2.4);
+        self.zeig_miene();
         if let Some(t) = self.rede.gans.and_then(|g| malerei(g.1)) {
             self.zettel.set_texture(&t);
         }
@@ -251,16 +257,29 @@ impl Fenster {
             self.stimme.set_stream(&s);
         }
     }
-    fn zeig_miene(&mut self, wohin: &str, m: &str) {
+    fn zeig_miene(&mut self) {
         let name = if self.miene == "vogt" { "vogt".into() } else { format!("vogt_{}", self.miene) };
-        self.bild.set_shader_parameter(wohin, &malerei(&name).to_variant());
-        self.bild.set_shader_parameter(m, &mund(&self.miene).to_variant());
+        self.bild.set_shader_parameter("jetzt", &malerei(&name).to_variant());
+        for (n, a) in ["links", "rechts"].iter().zip(augen(&self.miene)) {
+            self.bild.set_shader_parameter(*n, &Vector4::new(a[0], a[1], a[2], a[3]).to_variant());
+        }
+    }
+    /// Enough: he bites his tongue and pulls the shutters shut.
+    pub fn still(&mut self) {
+        if let (Some(t), None) = (self.seit, self.geht) {
+            self.stimme.stop();
+            self.geht = Some(t);
+            self.gemacht = 9;
+            if t < UNTEN + 0.3 {
+                self.fort();
+            }
+        }
     }
     /// Away with him, the menu goes on to something else.
     pub fn fort(&mut self) {
         self.seit = None;
         self.stimme.stop();
-        for mut n in [self.wurzel.clone().upcast::<CanvasItem>(), self.tafel.clone().upcast(), self.griff.clone().upcast()] {
+        for mut n in [self.wurzel.clone().upcast::<CanvasItem>(), self.gans.clone().upcast(), self.tafel.clone().upcast(), self.griff.clone().upcast()] {
             n.set_visible(false);
         }
     }
@@ -308,7 +327,6 @@ impl Fenster {
             let ab = self.stimme.get_playback_position() + AudioServer::singleton().get_time_since_last_mix() as f32 - s;
             self.wort -= ab * (dt * 4.).min(1.);
         }
-        let redet = s >= 0. && s < dauer;
 
         let k = (g.y * 0.60 / RAHMEN.y).min(g.x * 0.50 / BREIT);
         let ort = Vector2::new(g.x - BREIT * 0.5 * k - g.x * 0.012, g.y - RAHMEN.y * k - 92.);
@@ -353,14 +371,15 @@ impl Fenster {
         // The face.
         let z = self.zeilen.get(self.rede.nr);
         let teil = z.and_then(|z| z.teile.iter().rev().find(|p| p.0 <= s.max(0.) + 0.12).cloned());
-        let voll = if redet { z.map_or(0., |z| z.mund.get((s * 25.) as usize).copied().unwrap_or(0) as f32 / 9.) } else { 0. };
-        self.mund += (voll - self.mund) * (dt * 24.).min(1.);
         if let Some((ab, miene, wort)) = teil {
             if miene != self.miene {
-                self.zeig_miene("vorher", "mund_vorher");
-                self.miene = miene;
-                self.zeig_miene("jetzt", "mund");
-                self.wechsel = 0.;
+                if self.blinzelt > LIDSCHLAG {
+                    self.blinzelt = 0.;
+                } else if self.blinzelt >= GESCHLOSSEN {
+                    // A hard cut, and nobody sees it.
+                    self.miene = miene;
+                    self.zeig_miene();
+                }
             }
             let zeigt = s > -0.05 && s < dauer + 0.9 && self.geht.is_none();
             self.tafel.set_visible(zeigt);
@@ -374,13 +393,17 @@ impl Fenster {
                 self.tafel.set_position(Vector2::new((ort.x - m.x * 0.5).min(g.x - m.x - 16.), ort.y + RAHMEN.y * k + 12. + 10. * (1. - da)).round());
             }
         }
-        self.wechsel = (self.wechsel + dt / 0.22).min(1.);
-        // Every new thought moves the head, every loud word a little.
-        let gedanke = (self.wechsel * std::f32::consts::PI).sin();
-        let sinkt = if self.miene == "still" { 0.03 } else { 0. };
-        let neigung = 0.016 * (t * 0.9).sin() + 0.030 * self.mund * (t * 3.1).sin() + sinkt - 0.02 * gedanke;
-        let rueckt = Vector2::new(0.006 * (t * 0.7).cos(), 0.004 * (t * 1.9).sin() - 0.008 * self.mund + 0.012 * gedanke + 0.5 * (1. - weich(1.08, 1.42, t)));
-        for (n, w) in [("wechsel", self.wechsel), ("offen", self.mund), ("neigung", neigung), ("hell", offen.clamp(0., 1.))] {
+        self.blinzelt += dt;
+        self.naechstes -= dt;
+        if self.naechstes < 0. && self.blinzelt > 0.5 {
+            // Sometimes twice, and never by the clock.
+            self.naechstes = if (t * 7.3).fract() > 0.7 { 0.55 } else { 2.1 + 2.6 * (t * 3.7).fract() };
+            self.blinzelt = 0.;
+        }
+        let zu = if self.miene == "still" { 0. } else { weich(0., GESCHLOSSEN * 0.8, self.blinzelt) * (1. - weich(GESCHLOSSEN * 1.3, LIDSCHLAG, self.blinzelt)) };
+        let neigung = 0.014 * (t * 0.9).sin() + 0.006 * (t * 2.3 + 1.).sin();
+        let rueckt = Vector2::new(0.004 * (t * 0.7).cos(), 0.0035 * (t * 1.7).sin() + 0.5 * (1. - weich(1.08, 1.42, t)));
+        for (n, w) in [("zu", zu), ("neigung", neigung), ("hell", offen.clamp(0., 1.))] {
             self.bild.set_shader_parameter(n, &w.to_variant());
         }
         self.bild.set_shader_parameter("rueckt", &rueckt.to_variant());
@@ -407,7 +430,9 @@ impl Fenster {
             if u > 2.75 {
                 klappt = 0.30 * (0.5 + 0.5 * (u * 13.).sin()) * (1. - weich(4.2, 4.6, u));
             }
-            self.gans.set_position(Vector2::new(420., 860. + 560. * (1. - kommt)));
+            // Her neck ends below the edge of the screen, whatever its shape.
+            self.gans.set_scale(Vector2::splat(k));
+            self.gans.set_position(Vector2::new(ort.x + 420. * k, g.y + 26. + (GANS * k + 40.) * (1. - kommt)));
             self.gans.set_rotation(0.035 * (u * 1.6).sin() - 0.05 * klappt - 0.03);
             self.schnabel.set_rotation(-0.26 * klappt - 0.03);
             self.papier.set_rotation(0.10 + 0.05 * (u * 5.).sin() - 0.12 * klappt);

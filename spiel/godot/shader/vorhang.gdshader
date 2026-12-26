@@ -46,7 +46,7 @@ vec4 wolken(vec2 p, float u) {
 		vec2 q = p / nah;
 		vec2 dreh = mat2(vec2(cos(f), sin(f)), vec2(-sin(f), cos(f))) * q * 2.6 + f * 17.0;
 		float w = wolke(dreh + 0.7 * vec2(wolke(dreh * 1.7 + 4.0), wolke(dreh * 1.7 + 9.0)));
-		float dick = smoothstep(0.36, 0.66, w + 0.10 - 0.05 * f) * smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.55, 1.0, s));
+		float dick = smoothstep(0.40, 0.74, w + 0.10 - 0.05 * f) * smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.55, 1.0, s));
 		float l = 0.80 + 0.30 * smoothstep(0.45, 0.8, w) - 0.18 * smoothstep(0.1, -0.6, -q.y);
 		hell = mix(hell, l, dick);
 		a = a + dick * (1.0 - a);
@@ -56,7 +56,7 @@ vec4 wolken(vec2 p, float u) {
 void fragment() {
 	vec2 p = UV * mass;
 	vec2 aus = (p - mass * 0.5) / mass.y;
-	p = mass * 0.5 + (p - mass * 0.5) / (1.0 + 7.0 * sturz * sturz * sturz);
+	p = mass * 0.5 + (p - mass * 0.5) / (1.0 + 1.5 * sturz + 7.0 * sturz * sturz * sturz);
 	if (sturz > 0.62) {
 		// Nothing but clouds is left of the room.
 		vec4 w = wolken(aus, sturz);

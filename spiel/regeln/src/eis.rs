@@ -270,7 +270,7 @@ impl Welt {
     }
     /// Over to the lake, run up, slide, fall or not, walk back beside the slide, and again.
     pub(crate) fn schlittern(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        if m.rolle != Rolle::Dorf || m.krank || !self.bahn_frei() || self.auf_der_bahn() >= 5 {
+        if m.rolle != Rolle::Dorf || m.krank || !self.bahn_frei() || self.auf_der_bahn() >= if self.rutschtag() { 9 } else { 5 } {
             return false;
         }
         let b = self.bahn.clone().unwrap();
@@ -307,7 +307,8 @@ impl Welt {
     }
     /// Grown-ups stand on the bank, marvel, scold, laugh. One of them has to try it himself.
     pub(crate) fn am_eis(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        if self.auf_der_bahn() == 0 || !self.bahn_frei() || self.zufall.zahl() > 0.4 {
+        let rutscht = self.rutschtag();
+        if self.auf_der_bahn() == 0 && !rutscht || !self.bahn_frei() || self.zufall.zahl() > if rutscht { 0.8 } else { 0.4 } {
             return false;
         }
         let b = self.bahn.clone().unwrap();
@@ -315,7 +316,7 @@ impl Welt {
         if self.leute.iter().filter(|x| x.wer != Wer::Kind && (abstand(x.ort, mitte) < 11. || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, mitte) < 11.)))).count() >= 4 {
             return false;
         }
-        if self.zufall.zahl() < 0.22 {
+        if self.zufall.zahl() < if rutscht { 0.6 } else { 0.22 } {
             return self.schlittern(m, p);
         }
         let l = self.zufall.zwischen(0., LANG);

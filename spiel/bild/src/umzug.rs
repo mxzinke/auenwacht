@@ -246,14 +246,18 @@ impl Spiel {
             if titel {
                 (kamera.soll, kamera.ist) = (TITELBLICK, TITELBLICK);
             }
+            kamera.bebt = einstellung("bild", "beben").unwrap_or(1.) > 0.5;
             kamera.stelle(&welt);
             atme();
             let mut ton = lade("Ton", || ton::Ton::neu(&mut b));
             ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
             ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
+            // Who has turned the sounds down before there was a slider for voices meant these too.
+            ton.stimmen_laut = einstellung("ton", "stimmen").unwrap_or(ton.laut);
             ton.regeln();
             atme();
             let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
+            let gewitter = gewitter::Gewitter::neu(&mut b);
             wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
             natur.gluehen(schein);
             atme();
@@ -305,7 +309,7 @@ impl Spiel {
                 atme();
             }
             let tafel = tisch.take().expect("the sheets lie on the table");
-            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
+            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, gewitter, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
             drop(ganz);
             (welt, t, beiwagen)
         });
