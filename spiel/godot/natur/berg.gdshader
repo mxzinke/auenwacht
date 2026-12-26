@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,specular_disabled,diffuse_lambert;
+#include "res://natur/fuge.gdshaderinc"
 #include "wiese.gdshaderinc"
 #include "gestein.gdshaderinc"
 uniform sampler2D wiese : source_color,repeat_enable,filter_linear_mipmap;
@@ -17,6 +18,7 @@ void vertex(){
     ton=wiesenton(UV,textureLod(garten,UV/256.+.5,0.));
 }
 void fragment(){
+    AO=FUGE;
     SPECULAR=0.;
     vec3 n=normalize(flanke);
     vec4 k=texture(feld,UV*.047);

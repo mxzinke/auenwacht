@@ -8,6 +8,7 @@ mod beet;
 mod boden;
 mod form;
 mod kraut;
+pub mod fugen;
 mod korn;
 pub mod licht;
 pub mod linse;

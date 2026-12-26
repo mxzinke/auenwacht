@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
+#include "res://natur/fuge.gdshaderinc"
 #include "mond.gdshaderinc"
 global uniform float schnee;
 uniform sampler2D wege : repeat_disable,filter_linear;
@@ -24,6 +25,7 @@ void vertex(){
     if(UV.x>-7.) UV.y=dot(VERTEX.xz,normalize(MODEL_MATRIX[0].xz))*.48;
 }
 void fragment(){
+    AO=FUGE;
     SPECULAR=0.;
     // Below -7 lies bare wood: -9 is the heart, -8 the rim, rings between.
     vec3 rinde=UV.x<-7. ? COLOR.rgb*(.84+.16*sin((UV.x+9.)*44.)) : COLOR.rgb*(.54+texture(borke,UV).r*1.5);
