@@ -6,7 +6,7 @@ use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
 pub enum Rang {
     Weiler,
     Hofdorf,
@@ -163,29 +163,33 @@ impl Welt {
         Rang::ALLE.get(self.rang as usize + 1).copied()
     }
     pub fn bedingungen(&self) -> Vec<Bedingung> {
+        self.naechster_rang().map_or(vec![], |r| self.bedingungen_fuer(r, self.geschichte.frei > 0))
+    }
+    /// What it takes to become this. The last rank has two steps: free first, then the church.
+    pub fn bedingungen_fuer(&self, rang: Rang, frei: bool) -> Vec<Bedingung> {
         let b = |was, ist: f32, soll: f32| Bedingung { was, ist, soll };
         let leute = self.einwohner() as f32;
         let ganz = self.haushalte.len().max(1) as f32;
         let teil = |n: usize| n as f32 / ganz;
-        match self.naechster_rang() {
-            Some(Rang::Hofdorf) => vec![
+        match rang {
+            Rang::Hofdorf => vec![
                 b("satt", teil(self.haushalte.iter().filter(|h| h.hunger <= 0.).count()), 1.),
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
-            Some(Rang::Marktflecken) => vec![
+            Rang::Dorf => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
+            Rang::Marktflecken => vec![
                 b("leute", leute, 55.),
                 b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
                 b("strasse", self.hauptstrasse_fest(), 0.8),
             ],
-            Some(Rang::Stadt) => vec![
+            Rang::Stadt => vec![
                 b("leute", leute, 110.),
                 b("froh", self.frohe(), 0.75),
                 b("ring", self.ring.zu as u8 as f32, 1.),
                 b("vorhaben", self.vorhaben_fertig() as f32, 1.),
             ],
-            Some(Rang::Reichsstadt) if self.geschichte.frei == 0 => {
+            Rang::Reichsstadt if !frei => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
                     b("leute", leute, crate::herren::LEUTE_FREI),
@@ -195,8 +199,8 @@ impl Welt {
                     b("ansehen", self.ansehen().max(0) as f32, crate::herren::GUNST_FREI as f32),
                 ]
             }
-            Some(Rang::Reichsstadt) => vec![b("kirche", self.kirche().map_or(0., |b| b.stufe as f32), crate::kirche::TEILE as f32), b("froh", self.frohe(), 0.8)],
-            _ => vec![],
+            Rang::Reichsstadt => vec![b("kirche", self.kirche().map_or(0., |b| b.stufe as f32), crate::kirche::TEILE as f32), b("froh", self.frohe(), 0.8)],
+            Rang::Weiler => vec![],
         }
     }
     /// How many different trades are at work: a village is more than its heads.

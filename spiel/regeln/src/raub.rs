@@ -20,11 +20,13 @@ const SAMMELN: f32 = 24.;
 /// A bucket takes this much off a fire.
 const EIMER: f32 = 0.24;
 /// People with buckets at one fire.
-const LOESCHER: usize = 5;
+pub const LOESCHER: usize = 5;
 /// By day more of them dare to come along.
 const GABELN: usize = 6;
 /// Mended by one board.
-const JE_BRETT: f32 = 0.25;
+pub const JE_BRETT: f32 = 0.25;
+/// More than this never burns: the walls stand.
+pub const VERBRANNT: f32 = 0.9;
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
@@ -600,9 +602,9 @@ impl Welt {
             }
             let dt = 0.5;
             b.brand = (b.brand + dt * if nass > 0.3 { -1. / 90. } else { 1. / 65. }).min(1.);
-            b.schaden = (b.schaden + dt * b.brand / 95.).min(0.9);
+            b.schaden = (b.schaden + dt * b.brand / 95.).min(VERBRANNT);
             // What can burn has burnt; the walls stand.
-            if b.schaden >= 0.9 {
+            if b.schaden >= VERBRANNT {
                 b.brand = 0.;
             }
             let (id, ort, aus) = (b.id, b.ort, b.brand <= 0.);

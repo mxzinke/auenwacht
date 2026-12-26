@@ -1216,6 +1216,9 @@ impl Welt {
         if let Some((_, y)) = self.festleiter(p) {
             return y;
         }
+        if let Some((y, _)) = self.laube(p) {
+            return y;
+        }
         let boden = self.land.y(p);
         let nah = self.bauten.iter().filter(|b| b.art != Eckturm).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b), b, w))).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         let Some(((d, t), b, w)) = nah else { return boden };

@@ -1,6 +1,7 @@
 //! The rules of Auenwacht without any picture. The world moves in steps of a
 //! tenth of a second. Nothing appears or vanishes without somebody's work.
 mod alarm;
+pub mod auskunft;
 pub mod auszug;
 pub mod wrack;
 pub mod abbruch;
@@ -21,6 +22,7 @@ pub mod gespann;
 pub mod stube;
 pub mod tenne;
 mod fuhre;
+pub mod gasthaus;
 pub mod gebiet;
 pub mod gefecht;
 pub mod herren;
@@ -33,6 +35,8 @@ pub mod kirche;
 pub mod land;
 pub mod leute;
 pub mod markt;
+pub mod bulle;
+pub mod meister;
 pub mod nacht;
 pub mod nachtleben;
 pub mod not;

@@ -46,6 +46,10 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
     }
+    // A master for the big site, if his wages are there for three days.
+    if w.meister_angebot().is_some() && w.taler >= rest + meister::HANDGELD + 3 * meister::TAGELOHN {
+        return Some(Befehl::Baumeister);
+    }
     vorhaben(w, 30 + rest).or_else(|| lager(w))
 }
 /// What the next pay day takes, and a little for the one after it.
@@ -84,6 +88,7 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
         },
         V::Bau(art) if !baut => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
         V::Bau(_) => None,
+        V::Zuchtbulle => (w.taler >= bulle::PREIS + rest + 60).then_some(Befehl::Zuchtbulle),
         // Dancing comes after building.
         V::Kirchweih => (w.taler >= w.vorhaben_preis(v) + rest + 60).then_some(Befehl::Kirchweih),
     })

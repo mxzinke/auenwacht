@@ -10,6 +10,8 @@ mod eis;
 mod fehde;
 mod fest;
 mod gedraenge;
+mod baumeister;
+mod gasthaus;
 mod gedaechtnis;
 mod gefahr;
 mod geschichten;
@@ -41,6 +43,7 @@ mod werkplaetze;
 mod winter;
 mod wochenmarkt;
 mod zahltag;
+mod zuchtbulle;
 
 /// A file nobody names here would never be tried.
 #[test]

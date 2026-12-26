@@ -38,7 +38,7 @@ pub const TANNE: V = V(0.16, 0.36, 0.2);
 pub const ROST: V = V(0.72, 0.17, 0.075);
 pub const WACHS: V = V(0.95, 0.46, 0.17);
 pub const HONIG: V = V(2.75, 1.93, 0.96);
-pub const CREME: V = V(2.8, 2.3, 1.55);
+pub const CREME: V = V(2.7, 2.05, 1.2);
 pub const ROSE: V = V(2.62, 1.68, 1.18);
 pub const HIMMEL: V = V(1.62, 1.92, 1.95);
 
@@ -63,10 +63,10 @@ fn plan(art: Art, typ: u8) -> Plan {
     match (art, typ) {
         (Wohnhaus, 0) => Plan { balkon: true, eck: Eck::Turm, zwerch: true, ..p },
         (Wohnhaus, 1) => Plan { quer: true, sockel: 0.648, k: 0.93, dach: (Schindel, GRAUHOLZ), wand: (Putz, HONIG * 1.03), laden: BLAU, gaube: true, ..p },
-        (Wohnhaus, 2) => Plan { zwei: true, k: 1.06, dach: rot(0.74, 0.6), wand: (Putz, CREME), laden: ROST, balkon: true, gaube: true, ..p },
-        (Wohnhaus, 3) => Plan { k: 1.36, dach: rot(1.15, 1.75), wand: (Bruchstein, V(0.62, 0.19, 0.08)), laden: WACHS, gaube: true, ..p },
+        (Wohnhaus, 2) => Plan { zwei: true, k: 1.06, dach: rot(0.9, 0.85), wand: (Putz, CREME), laden: ROST, balkon: true, gaube: true, ..p },
+        (Wohnhaus, 3) => Plan { k: 1.36, dach: rot(1.1, 1.3), wand: (Bruchstein, V(0.62, 0.19, 0.08)), laden: WACHS, gaube: true, ..p },
         (Wohnhaus, 4) => Plan { quer: true, zwei: true, k: 0.86, dach: (Schindel, V(0.1, 0.25, 0.5)), wand: (Putz, ROSE), laden: WACHS, putzgiebel: true, eck: Eck::Turm, gaube: true, ..p },
-        (Wohnhaus, 5) => Plan { k: 1.22, dach: (Schindel, GRAUHOLZ * 0.9), wand: (Putz, ROSE * 1.05), laden: TANNE * 1.3, vordach: true, zwerch: true, ..p },
+        (Wohnhaus, 5) => Plan { k: 1.22, dach: rot(1., 1.), wand: (Putz, ROSE * 1.05), laden: TANNE * 1.3, vordach: true, zwerch: true, ..p },
         (Wohnhaus, 6) => Plan { zwei: true, sockel: 0.3, k: 1.14, dach: rot(1.05, 1.05), wand: (Putz, HONIG), laden: BLAU, eck: Eck::Erker, balkon: true, ..p },
         (Wohnhaus, _) => Plan { quer: true, k: 0.88, dach: rot(0.95, 1.2), wand: (Putz, HIMMEL), laden: ROST, putzgiebel: true, gaube: true, ..p },
         (Uferhaus, _) => Plan { k: 1.08, dach: (Stroh, reet::REET), wand: (Brett, HOLZ * 0.95), laden: BLAU, balkon: true, ..p },
@@ -370,14 +370,14 @@ pub fn gaube(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V) {
     giebel(w, b, k, r, s, c, Giebel { halb: 0.72, hoch: 1.12, aussen: 0.31, laengs: 1.03, fenster: 0.33 });
 }
 /// Half as wide, so high at the sides, so far out of the width of the house and along its ridge.
-struct Giebel {
-    halb: f32,
-    hoch: f32,
-    aussen: f32,
-    laengs: f32,
-    fenster: f32,
+pub struct Giebel {
+    pub halb: f32,
+    pub hoch: f32,
+    pub aussen: f32,
+    pub laengs: f32,
+    pub fenster: f32,
 }
-fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { halb: a, hoch: h, aussen, laengs, fenster }: Giebel) {
+pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { halb: a, hoch: h, aussen, laengs, fenster }: Giebel) {
     let (u, m) = (w.achse, w.ursprung);
     w.achse = u.kreuz(Y) * (-r);
     w.ursprung = m + u * (r * b * aussen) + u.kreuz(Y) * laengs + Y * (TRAUFE + b * (0.5 - aussen) * k + 0.21);

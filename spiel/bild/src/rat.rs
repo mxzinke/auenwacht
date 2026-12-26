@@ -131,7 +131,7 @@ pub fn wofuer(a: Art) -> Zeichen {
         Backstube => warenbild(Ware::Brot),
         Handwerkerhaus | Schmiede => warenbild(Ware::Werkzeug),
         Foerster => ("lage", "keinbaum".into()),
-        Marktplatz | Gaestekammer => ("ware", "taler".into()),
+        Marktplatz | Gaestekammer | Gaestehaus => ("ware", "taler".into()),
         Karrenschuppen | Ochsenstall => ("lage", "wartet".into()),
         Taverne | Braukeller => ("grund", "keinbier".into()),
         Vorposten => ("knopf", "karte".into()),

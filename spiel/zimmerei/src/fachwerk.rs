@@ -149,7 +149,7 @@ impl Wand {
     }
 }
 
-fn holz(w: &mut Werk, f: f32, l: f32, r: f32, b: f32, h: f32, senkrecht: bool) {
+pub fn holz(w: &mut Werk, f: f32, l: f32, r: f32, b: f32, h: f32, senkrecht: bool) {
     let mut p = [V(l, b, 0.), V(r, b, 0.), V(r, h, 0.), V(l, h, 0.)];
     if senkrecht {
         p.rotate_left(1);
@@ -189,7 +189,7 @@ fn kantholz(w: &mut Werk, f: f32, p: [V; 4]) {
     }
 }
 #[allow(clippy::too_many_arguments)]
-fn gefach(w: &mut Werk, f: f32, s: Stoff, c: V, l: f32, r: f32, b: f32, h: f32) {
+pub fn gefach(w: &mut Werk, f: f32, s: Stoff, c: V, l: f32, r: f32, b: f32, h: f32) {
     let c = c * w.los.zw(0.94, 1.04);
     let m = V((l + r) * 0.5, (b + h) * 0.5, 0.065);
     let x = X * ((r - l) * 0.5);

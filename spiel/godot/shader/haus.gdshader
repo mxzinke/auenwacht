@@ -27,6 +27,7 @@ varying float oben;
 // Which way it faces: 1 into the weather, that is north west, 0 in its lee.
 varying float luv;
 varying float sockel;
+varying float hoehe;
 #include "res://natur/gestein.gdshaderinc"
 
 // Gold tower over a silver river, with an embroidered edge.
@@ -72,6 +73,7 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	sockel = smoothstep(-.06,.62,VERTEX.y);
+	hoehe = VERTEX.y;
 	vec3 welt = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	oben = welt.y;
 	luv = clamp(.5 - dot(welt.xz, vec2(.62, .94)), 0., 1.);
@@ -100,6 +102,8 @@ void fragment() {
 		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
+	// Rain splashes earth against the foot of a rendered wall.
+	if (uv.z==2.) farbe*=mix(vec3(.80,.74,.66),vec3(1.),smoothstep(.25,1.15,hoehe+.5*(texture(bild,vec3(ort.xz*.4+ort.y*.21,2.)).r-.5)));
 	if (uv.z==4. || uv.z==5.) {
 		// Sun and moss take the blue ones too, only less, and grey shingles stay grey.
 		vec3 eigen=mix(vec3(1.),brand_eigen,COLOR.b>=COLOR.r ? .3 : uv.z==5. ? .4 : 1.);
@@ -137,6 +141,9 @@ void fragment() {
 		// Around a warm chimney it lies thinner, but no bare circle of clay shines out of the white.
 		weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
+		// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
+		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht;
+		weiss*=1.-.94*(1.-smoothstep(.40,.47,halt));
 		// Under a closed cover there is no rime to work out.
 		if (schnee<.98) {
 			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
@@ -162,7 +169,8 @@ void fragment() {
 		farbe=mix(farbe,vec3(.022,.019,.018)*(.6+.9*rand),kohle*.94);
 		weiss*=1.-kohle;
 	}
-	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
+	// Wet clay goes deeper and redder, never pink.
+	farbe *= mix(vec3(1.0), (uv.z==4. || uv.z==5.) && COLOR.r>COLOR.b ? vec3(.80,.60,.50) : vec3(.72), feucht * (1.0 - weiss));
 	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.80,.80,.82),vec3(.70,.73,.80),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);
 	if (fels) NORMAL=mat3(VIEW_MATRIX)*normalize(mix(rau,glatt,.8*weiss));
 	else {
@@ -176,8 +184,8 @@ void fragment() {
 	ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,.96),dach);
 	float film=feucht*(1.-weiss)*dach*smoothstep(.18,.78,oben);
 	// Rough enough that no single tile flashes like a mirror.
-	ROUGHNESS=mix(ROUGHNESS,.46,film);
-	SPECULAR=mix(.3,.14,dach)+.22*film;
+	ROUGHNESS=mix(ROUGHNESS,.58,film);
+	SPECULAR=mix(.3,.14,dach)+.08*film;
 	// Only the raised lips and ridge tiles catch the cool skylight.
 	if (tageslicht < 1. && uv.z >= 4. && uv.z <= 5. && oben > .19) {
 		float saum = smoothstep(.172,.25,UV2.y-uv.z);
@@ -197,7 +205,7 @@ void fragment() {
 	}
 	if (film>.01) {
 		float glanz=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
-		EMISSION+=vec3(.077,.125,.18)*film*glanz*glanz*(.13+.87*tageslicht);
+		EMISSION+=(farbe*.6+vec3(.022,.028,.034))*film*glanz*glanz*(.13+.87*tageslicht);
 	}
 	AO = schatten * mix(.57,1.,sockel);
 	AO_LIGHT_AFFECT = 0.35;
