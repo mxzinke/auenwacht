@@ -180,7 +180,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
 - [ ] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln
-- [ ] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig
+- [x] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig. Häuserwahl, Markt, Lager, Leute, Person, Burg, Karte und Pausentafel in Bildern bei normaler und großer Schrift geprüft
 - [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
 - [ ] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar
 - [ ] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene)

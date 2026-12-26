@@ -24,7 +24,9 @@ if [ -n "$KASTEN" ]; then
   innen="cd /root/$ziel && export HIER=1 PATH=/root/.cargo/bin:\$PATH HOME=/root CARGO_TARGET_DIR=/root/auenwacht-kasten/$zweig && mkdir -p \$CARGO_TARGET_DIR && { werkzeug/saat schnell; $befehl; }"
   schale "$wo" "mountpoint -q /trixie/root || { mount --bind /root /trixie/root; mount -t proc proc /trixie/proc; mount --bind /dev /trixie/dev; }; chroot /trixie /bin/bash -c $(printf %q "$innen")"
 else
-  schale "$wo" "cd $ziel && export HIER=1 PATH=\$HOME/.cargo/bin:\$PATH CARGO_TARGET_DIR=\$HOME/auenwacht-ziel/$zweig KERNE=\${KERNE:-\$(nproc)} PROBE=2 ZEILEN=${ZEILEN:-3} && $befehl"
+  # VORNE=1 geht vor alle anderen (nur für den Hauptfaden, wenn ein Zusammenführen wartet).
+  vor=; [ -n "$VORNE" ] && vor="mkdir -p /sys/fs/cgroup/vorne; echo 10000 > /sys/fs/cgroup/vorne/cpu.weight; echo \$\$ > /sys/fs/cgroup/vorne/cgroup.procs;"
+  schale "$wo" "$vor cd $ziel && export HIER=1 PATH=\$HOME/.cargo/bin:\$PATH CARGO_TARGET_DIR=\$HOME/auenwacht-ziel/$zweig KERNE=\${KERNE:-\$(nproc)} PROBE=$([ -n "$VORNE" ] && echo 8 || echo 2) ZEILEN=${ZEILEN:-3} && $befehl"
 fi
 gut=$?
 # HOL=datei legt etwas aus dem Zielordner hierher, wenn alles gut ging.

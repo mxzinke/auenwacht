@@ -1,6 +1,6 @@
 //! A destination belongs to the plan. Dropping the plan releases it.
 use crate::leute::{Fuhre, Haltung::*, Mensch, Rolle, Tun, Wirkung};
-use crate::{Ort, Ware, Welt, abstand, welt::Stelle};
+use crate::{Bau, Ort, Ware, Welt, abstand, welt::Stelle};
 use std::collections::VecDeque;
 
 /// Passing the time, which can be done one step further just as well.
@@ -62,6 +62,11 @@ impl Welt {
                 })
                 .find(|&q| self.karte.gut(q) && passt(q) && frei(q) && !self.land.im_geraet(q))
         })
+    }
+    /// Before the house, where one sweeps. The next one of the house takes the spot beside the first.
+    pub(crate) fn fegeplatz(&self, wer: u32, b: &Bau) -> Ort {
+        let platz = |k: f32| b.welt([k * b.reihe(), b.art.plan().mass[1] / 2. + 1.4]);
+        [-1.1, -2.4, -3.7, 1.6, 2.9].into_iter().map(platz).find(|&q| self.karte.gut(q) && self.frei_fuer(wer, q)).or_else(|| self.daneben(wer, platz(-2.4))).unwrap_or(platz(-1.1))
     }
     /// Where the handcart stands in nobody's way during a rest: off every door, with room ahead of it. None if it does already.
     pub(crate) fn abseits(&self, m: &Mensch) -> Option<Ort> {
