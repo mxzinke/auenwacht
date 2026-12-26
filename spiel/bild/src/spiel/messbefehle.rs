@@ -149,7 +149,7 @@ impl Spiel {
             godot_print!("SPUR {} {wort}: {n}", l[0]);
             return true;
         }
-        // fort [WORD]: hides whatever is drawn with a shader of that name or everything, zurueck shows it again. For measuring what it costs.
+        // fort [WORD]: hides the branch of that name, whatever is drawn with a shader of that name or everything, zurueck shows it again. For measuring what it costs.
         if l[0] == "fort" || l[0] == "zurueck" {
             if let Some(s) = &mut self.stufen {
                 s.sag();
@@ -158,6 +158,14 @@ impl Spiel {
             let (mut n, mut reihe) = (0, vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()]);
             while let Some(k) = reihe.pop() {
                 reihe.extend(k.get_children().iter_shared());
+                if !wort.is_empty()
+                    && k.get_name().to_string() == wort
+                    && let Ok(mut ast) = k.clone().try_cast::<Node3D>()
+                {
+                    ast.set_visible(l[0] == "zurueck");
+                    n += 1;
+                    continue;
+                }
                 let Ok(mut g) = k.try_cast::<GeometryInstance3D>() else { continue };
                 let hat = einfarbig::stoffe(&g).iter().any(|m| einfarbig::farbe(m).map(|s| s.get_path().to_string()).unwrap_or_default().contains(&wort));
                 if hat {
