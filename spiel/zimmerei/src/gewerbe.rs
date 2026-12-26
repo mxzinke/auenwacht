@@ -207,68 +207,153 @@ fn brocken(w: &mut Werk, p: V, m: V) {
 /// How far one looks into the mountain, and how wide and high the way is there.
 const TIEF: f32 = 2.7;
 const GANG: [f32; 2] = [1.72, 3.05];
-/// The rock leaves room for the way in, if there is one.
-fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
-    let (n, k) = if w.nah { (13, 7) } else { (7, 3) };
+type Reihen = Vec<Vec<(V, f32)>>;
+/// Two rows for each bed of a crag, its foot and its upper edge, and its top; how dark a corner is goes with it.
+fn lagen(nah: bool, p: V, m: V) -> (Reihen, V) {
+    let (n, k) = if nah { (17, if m.1 > 2. { 4 } else { 3 }) } else { (7, 2) };
     let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
     let phase = [los.zw(0., TAU), los.zw(0., TAU), los.zw(0., TAU)];
-    let punkte: Vec<Vec<V>> = (0..=k)
-        .map(|j| {
-            let u = j as f32 / k as f32;
-            // Beds: steep faces, narrow ledges.
-            let bank = (u * 3.4 + phase[0]).fract();
-            let zug = (1. - u.powi(3) * 0.62) * (1.05 - 0.13 * bank);
-            (0..n)
-                .map(|i| {
-                    let a = TAU * (i as f32 + 0.35 * (j % 2) as f32) / n as f32;
-                    // With few corners the far one would fall short of the bulges.
-                    let ecke = if w.nah { 1. } else { 1.13 } + 0.13 * (3. * a + phase[1]).sin() + 0.08 * (7. * a + phase[2] + u * 2.).sin() + los.zw(-0.045, 0.045);
-                    let y = m.1 * u - if j == 0 { 0.4 } else { 0. } + if j > 0 { m.1 * (0.07 * (2. * a + phase[2]).sin() * u + los.zw(-0.02, 0.02)) } else { 0. };
-                    // Behind it stands the wall of the yard: not through that.
-                    let x = p.0 + m.0 * ecke * zug * a.sin() + 0.10 * m.0 * u * phase[0].sin();
-                    let mut q = V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u);
-                    if hohl && q.1 < GANG[1] + 0.5 {
-                        // Behind its end and beside it too: from there a face would run slantwise through a corner.
-                        if p.0.abs() <= 1. {
-                            q.2 = q.2.min(-TIEF - 0.1);
-                        } else if q.0.abs() < GANG[0] + 0.12 {
-                            q.0 = (GANG[0] + 0.12) * p.0.signum();
-                        }
-                    }
-                    q
-                })
-                .collect()
-        })
-        .collect();
-    let mitte = p + V(0.10 * m.0 * phase[0].sin(), m.1 * 1.04, -0.12 * m.2);
-    // The light runs on over the block and only breaks a little at its edges.
-    let mut felder = vec![];
+    let mut reihen: Reihen = vec![];
     for j in 0..k {
-        for i in 0..n {
-            let l = (i + 1) % n;
-            let (a, b, c, d) = ((j, i), (j, l), (j + 1, l), (j + 1, i));
-            felder.extend(if (i + j) % 2 == 0 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] });
+        // Thick beds and thin ones.
+        let u = [j, j + 1].map(|j| (j as f32 + if j > 0 && j < k { 0.32 * (j as f32 * 2.1 + phase[1]).sin() } else { 0. }) / k as f32);
+        let dick = u[1] - u[0];
+        // Blocks two to four corners wide.
+        let (mut rest, mut vor, mut kipp, mut spalt) = (0, 0., 0., false);
+        let bloecke: Vec<_> = (0..n)
+            .map(|_| {
+                let neu = rest == 0;
+                if neu {
+                    (rest, vor, kipp) = (los.zw(2., 4.99) as i32, los.zw(-0.2, 0.05), if j + 1 < k { los.zw(-0.2, 0.2) * dick } else { 0. });
+                    if !nah {
+                        (vor, kipp) = (0., 0.);
+                    }
+                    spalt = nah && los.zw(0., 1.) < 0.45;
+                }
+                rest -= 1;
+                (vor, kipp, neu && spalt)
+            })
+            .collect();
+        for (r, u) in u.into_iter().enumerate() {
+            let zug = 1. - u.powi(3) * 0.42;
+            let reihe = (0..n)
+                .map(|i| {
+                    let (vor, kipp, spalt) = bloecke[i];
+                    let a = TAU * (i as f32 + 0.35 * (j % 2) as f32 + if nah { los.zw(-0.16, 0.16) } else { 0. }) / n as f32;
+                    let ecke = 1. + 0.12 * (3. * a + phase[1]).sin() + 0.06 * (7. * a + phase[2]).sin() + vor + if nah { los.zw(-0.035, 0.035) } else { 0. } - if spalt { 0.17 } else { 0. };
+                    // A ledge lies on top of each bed: the next one stands back, nothing hangs over like a shingle.
+                    let weit = ecke * zug * if r == 1 { 0.99 } else if j == 0 { 1.04 } else { 0.9 };
+                    let y = if j == 0 && r == 0 { -0.4 } else { m.1 * (u + if r == 1 { kipp + 0.02 * (2. * a + phase[2]).sin() } else { 0. }) };
+                    let x = p.0 + m.0 * weit * a.sin() + 0.10 * m.0 * u * phase[0].sin();
+                    // The beds of the whole hill dip the same way.
+                    let y = y + u * (0.2 * m.0 * weit * a.sin() - 0.1 * m.2 * weit * a.cos());
+                    // Behind it stands the wall of the yard: not through that.
+                    let q = V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * weit * a.cos() - 0.12 * m.2 * u);
+                    let dunkel = if spalt { 0.42 } else if r == 0 && j > 0 { 0.62 } else { 1. };
+                    (q, dunkel)
+                })
+                .collect::<Vec<_>>();
+            reihen.push(reihe);
         }
     }
-    felder.extend((0..n).map(|i| [(k, i), (k, (i + 1) % n), (k + 1, 0)]));
-    let ort = |(j, i): (usize, usize)| punkte.get(j).map_or(mitte, |r| r[i]);
-    let quer = |e: [(usize, usize); 3]| (ort(e[1]) - ort(e[0])).kreuz(ort(e[2]) - ort(e[0]));
-    let mut weich = vec![vec![X * 0.; n]; k + 2];
-    for &e in &felder {
-        e.iter().for_each(|&(j, i)| weich[j][i] = weich[j][i] + quer(e));
+    (reihen, p + V(0.10 * m.0 * phase[0].sin(), m.1 * 1.02, -0.12 * m.2))
+}
+/// The rock leaves room for the way in, if there is one.
+/// Broken, not ground: every bed is a row of blocks, each split off a little further in or out than the next,
+/// with a steep face, a narrow ledge on top and here and there a cleft between two.
+fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
+    let frei = |mut q: V| {
+        if hohl && q.1 < GANG[1] + 0.5 {
+            // Behind its end and beside it too: from there a face would run slantwise through a corner.
+            if p.0.abs() <= 1. {
+                q.2 = q.2.min(-TIEF - 0.1);
+            } else if q.0.abs() < GANG[0] + 0.12 {
+                q.0 = (GANG[0] + 0.12) * p.0.signum();
+            }
+        }
+        q
+    };
+    let (mut reihen, mut mitte) = lagen(w.nah, p, m);
+    if !w.nah {
+        // Few corners miss the bulges: stretched to the reach of the near one.
+        let weite = |r: &Reihen| r.iter().flatten().fold((V(9e9, 9e9, 9e9), V(-9e9, -9e9, -9e9)), |(u, o), (q, _)| (V(u.0.min(q.0), u.1.min(q.1), u.2.min(q.2)), V(o.0.max(q.0), o.1.max(q.1), o.2.max(q.2))));
+        let ((u, o), (nu, no)) = (weite(&reihen), weite(&lagen(true, p, m).0));
+        let zieh = |q: f32, u: f32, o: f32, nu: f32, no: f32| nu + (q - u) / (o - u) * (no - nu);
+        for (q, _) in reihen.iter_mut().flatten() {
+            *q = V(zieh(q.0, u.0, o.0, nu.0, no.0), zieh(q.1, u.1, o.1, nu.1, no.1), zieh(q.2, u.2, o.2, nu.2, no.2));
+        }
     }
-    for e in felder {
-        let flach = quer(e).eins();
-        // Where a block folds over, the face keeps its own light.
-        let normal = e.map(|(j, i)| Some(weich[j][i].eins()).filter(|w| w.punkt(flach) > 0.2).map_or(flach, |w| (w * 0.72 + flach * 0.28).eins()));
-        w.gebogen(0.063, Erde, V(1., 1., 1.), &e.map(ort), &normal, 0.);
-        w.toene(Erde, &e.map(|(j, _)| V(1., 1., 1.) * (0.66 + 0.34 * (j as f32 / k as f32).sqrt())));
+    for (q, _) in reihen.iter_mut().flatten() {
+        *q = frei(*q);
+    }
+    mitte = frei(mitte);
+    let n = reihen[0].len();
+    let oben = reihen.last().unwrap();
+    let erde = V(0.62, 0.44, 0.27);
+    let ton = |(q, dunkel): (V, f32)| {
+        // Soil has washed up against the foot, and dust lies in every cleft.
+        let t = if p.1 < 0.1 { (1. - q.1 / 0.5).clamp(0., 1.) } else { 0. };
+        (V(1., 1., 1.) * (1. - t) + erde * t) * dunkel
+    };
+    let mut lege = |e: [(V, f32); 3]| {
+        let [a, b, c] = e.map(|q| q.0);
+        let quer = (b - a).kreuz(c - a);
+        // A sliver points nowhere in particular.
+        if quer.lang() < 2e-3 {
+            return;
+        }
+        // Flat, so that each edge catches the light like a fresh break.
+        w.gebogen(0.063, Erde, V(1., 1., 1.), &[a, b, c], &[quer.eins(); 3], 0.);
+        w.toene(Erde, &e.map(ton));
         w.bild(Erde, &[[LEBEND, 0.]; 3]);
+    };
+    for (j, r) in reihen.windows(2).enumerate() {
+        for i in 0..n {
+            let l = (i + 1) % n;
+            let (a, b, c, d) = (r[0][i], r[0][l], r[1][l], r[1][i]);
+            for e in if (i + j) % 2 == 0 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] } {
+                lege(e);
+            }
+        }
+    }
+    for i in 0..n {
+        lege([oben[i], oben[(i + 1) % n], (mitte, 1.)]);
+    }
+}
+/// A piece that broke off: six sides, none like the other, and an uneven break on top.
+fn bruchstueck(w: &mut Werk, f: f32, p: V, r: f32, c: V, fels: bool) {
+    let n = 5 + (w.los.zw(0., 1.99) as usize);
+    let (h, dreh) = (r * w.los.zw(0.75, 1.15), w.los.zw(0., TAU));
+    let neigt = V(w.los.zw(-0.3, 0.3), 0., w.los.zw(-0.3, 0.3));
+    let mut ring = |y: f32, von: f32, bis: f32| -> Vec<V> {
+        (0..n)
+            .map(|i| {
+                let d = kreis(dreh + TAU * (i as f32 + w.los.zw(-0.2, 0.2)) / n as f32) * (r * w.los.zw(von, bis));
+                p + d + Y * (y + d.punkt(neigt))
+            })
+            .collect()
+    };
+    let (unten, oben) = (ring(-0.25 * r, 0.85, 1.12), ring(h, 0.5, 0.92));
+    let stoff = if fels { Erde } else { Bruchstein };
+    let mut lege = |q: &[V], hell: f32| {
+        w.flaeche(f, stoff, c * hell, q);
+        if fels {
+            w.bild(Erde, &vec![[LEBEND, 0.]; q.len()]);
+        }
+    };
+    for i in 0..n {
+        let j = (i + 1) % n;
+        lege(&[unten[i], unten[j], oben[j]], 0.86);
+        lege(&[unten[i], oben[j], oben[i]], 1.);
+    }
+    // From the middle outwards: straight across, a hollow edge would leave a sliver.
+    let mitte = oben.iter().fold(V(0., 0., 0.), |a, &q| a + q) * (1. / n as f32) + Y * (0.12 * r);
+    for i in 0..n {
+        lege(&[oben[i], oben[(i + 1) % n], mitte], 1.12);
     }
 }
 /// Marks living rock for the shader.
 const LEBEND: f32 = 1000.;
-const FELS: V = V(0.84, 0.75, 0.66);
 const ERZ: [V; 3] = [V(0.4, 0.34, 0.31), V(0.52, 0.3, 0.2), V(0.28, 0.27, 0.28)];
 fn stollen(w: &mut Werk, bau: &mut Bau) {
     // A crag of many broken blocks leans over the recessed timber portal.
@@ -290,10 +375,10 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
     if w.nah {
         // What broke off lies at the foot.
         for j in 0..34 {
-            let p = V(w.los.zw(2.35, 3.4) * if j % 2 == 0 { 1. } else { -1. }, 0., w.los.zw(0.5, 3.6));
+            let p = V(w.los.zw(2.35, 3.4) * if j % 2 == 0 { 1. } else { -1. }, 0., w.los.zw(0.5, 3.5));
             let r = w.los.zw(0.09, 0.36);
-            let c = FELS * w.los.zw(0.72, 1.1);
-            w.kranz(0.073, Erde, c, p, &[(r, -0.043), (r * 0.85, r * 0.42), (r * 0.4, r * 0.72), (0., r * 0.78)], 6);
+            let c = V(1.02, 0.97, 0.9) * w.los.zw(0.75, 1.05);
+            bruchstueck(w, 0.073, p, r, c, true);
         }
     }
     // The way in: rough rock that loses the daylight within a few steps.
@@ -329,7 +414,7 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
         for j in 0..9 {
             let u = j as f32;
             let r = 0.15 + 0.06 * (u * 2.9).sin();
-            w.kranz(0.165, Bruchstein, ERZ[j % 3] * 0.8, V((u * 5.3).sin() * 1.2, -0.03, -TIEF + 0.2 + 0.25 * (u * 1.7).cos().abs()), &[(r, -0.05), (r * 0.94, r * 0.4), (r * 0.5, r * 0.8), (0., r * 0.9)], 5);
+            bruchstueck(w, 0.165, V((u * 5.3).sin() * 1.2, 0., -TIEF + 0.2 + 0.25 * (u * 1.7).cos().abs()), r, ERZ[j % 3] * 1.6, true);
         }
     }
     if w.nah {
@@ -408,15 +493,15 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
         let hoch = 0.15 * (1. - u.0 * u.0) * (1. - u.2 * u.2);
         let o = p + V(u.0 * (0.5 - r * 0.8), 0.35 + hoch, u.2 * (0.72 - r * 0.8));
         let c = ERZ[j % 3] * w.los.zw(0.8, 1.2);
-        w.kranz(0.982, Bruchstein, c, o, &[(r, -0.05), (r * 0.94, r * 0.35), (r * 0.5, r * 0.72), (0., r * 0.8)], if w.nah { 6 } else { 5 });
+        bruchstueck(w, 0.982, o, r, c * 2.2, true);
     }
     // The heap where the lumps are broken up.
     for j in 0..if w.nah { 34 } else { 7 } {
         let q = ((j as f32 + 0.5) / if w.nah { 34. } else { 7. }).sqrt();
         let d = kreis(j as f32 * 2.4) * q;
         let c = ERZ[j % 3];
-        let r = if w.nah { 0.2 } else { 0.4 };
-        w.kranz(0.074, Bruchstein, c, V(2.12 + d.0 * 0.95, 0.42 * (1. - q * q) - 0.03, 3.4 + d.2 * 0.36), &[(r, -0.06), (r * 0.9, r * 0.4), (r * 0.45, r * 0.75), (0., r * 0.8)], 6);
+        let r = if w.nah { [0.2, 0.15, 0.24][j % 3] } else { 0.3 };
+        bruchstueck(w, 0.074, V(2.12 + d.0 * 0.95, 0.42 * (1. - q * q) - 0.03, 3.4 + d.2 * 0.36), r, c * 2.2, true);
     }
     bau.platz("eisen", p + Y * 0.5, 0.);
     bau.platz("kohle", V(-2.32, 0., 2.122), 0.);
