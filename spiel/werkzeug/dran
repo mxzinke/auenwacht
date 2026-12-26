@@ -19,7 +19,8 @@ sag() { echo "$1" >&"${SAG:-2}"; }
 gesagt=; while :; do
   # Der Reihe nach: nur wer von den Lebenden am längsten wartet, greift zu.
   erster=; for f in "$D"/*."$art".*.wartet; do p=${f%.wartet}; kill -0 "${p##*.}" 2>/dev/null && { erster=$f; break; } || rm -f "$f"; done
-  if [ "$erster" = "$zettel" ]; then
+  # VORNE: der Hauptfaden führt zusammen, alle anderen warten darauf (nur auf dem Leihserver, siehe fern).
+  if [ "$erster" = "$zettel" ] || [ -n "$VORNE" ]; then
     for k in $(seq "$n"); do
       exec 9<>"$D/$art-$k.platz"
       if flock -n 9; then

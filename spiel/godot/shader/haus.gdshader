@@ -85,10 +85,10 @@ void fragment() {
 	vec3 ton = vec3(1.);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
-		float reihe=floor(UV.y), breit=fwidth(UV.x);
+		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
 		float s=UV.x-500.+.5*mod(reihe,2.);
 		vec2 q=vec2(fract(UV.y),fract(s));
-		float fein=1.-smoothstep(.45,1.3,breit);
+		float fein=1.-smoothstep(.45,1.3,max(breit,hoch));
 		vec2 eck=uv.z==4. ? vec2(.236,.275) : uv.z==5. ? vec2(.088,.124) : vec2(.08,.2);
 		float rest=(1.-q.x)/eck.x+min(q.y,1.-q.y)/eck.y;
 		float loch=1.-smoothstep(1.-breit*2.5,1.+breit*2.5,rest);
@@ -99,7 +99,7 @@ void fragment() {
 		if (uv.z==4. && COLOR.b<COLOR.r) brand=los.y<.16 ? vec3(1.12,1.55,1.25) : los.y<.32 ? vec3(.72,.62,.8) : los.y<.42 ? vec3(.86,1.08,1.25) : vec3(1.);
 		else if (uv.z==5. && COLOR.b<COLOR.r) brand=los.y<.2 ? vec3(1.2,1.25,1.3) : los.y<.36 ? vec3(.74,.68,.66) : vec3(1.);
 		else if (uv.z!=8.) brand=los.y<.12 ? vec3(1.7,1.25,.95) : los.y<.3 ? vec3(.8) : vec3(1.);
-		float fuge=mix(.48,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52,1.,smoothstep(.0,.30,q.x));
+		float fuge=mix(.48,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52+.3*min(hoch,1.),1.,smoothstep(-.5*hoch,.30+.5*hoch,q.x));
 		ton=mix(vec3(.98),brand*(.80+.54*los.x)*fuge*(1.-.35*loch*(1.-smoothstep(.4,1.,rest))),fein);
 		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
 	}
