@@ -348,6 +348,7 @@ impl Spiel {
             atme();
             let wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
             let gewitter = lade("Gewitter", || gewitter::Gewitter::neu(&mut b));
+            let lampen = lampen::Lampen::neu();
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -414,6 +415,7 @@ impl Spiel {
                 winter,
                 wirkung,
                 gewitter,
+                lampen,
                 belagerung,
                 truppe,
                 kamera,

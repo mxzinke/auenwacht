@@ -13,6 +13,7 @@ mod dunkel;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod fleck;
 mod folgsam;
 mod formen;
 mod geraetschaft;
@@ -33,6 +34,7 @@ mod jahreslauf;
 mod kamera;
 mod kirche;
 mod klickprobe;
+mod lampen;
 #[cfg(test)]
 mod langzeit;
 #[cfg(test)]
@@ -112,6 +114,7 @@ struct Teile {
     winter: winterzeichen::Winterzeichen,
     wirkung: wirkung::Wirkung,
     gewitter: gewitter::Gewitter,
+    lampen: lampen::Lampen,
     belagerung: wehr::Belagerung,
     truppe: truppe::Truppe,
     kamera: kamera::Kamera,

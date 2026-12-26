@@ -12,8 +12,10 @@ const FLUG: f32 = 1.05;
 const NASS: f32 = 0.4;
 const TROCKNET: (f32, f32) = (25., 70.);
 
+const NASSE_ERDE: Color = Color::from_rgb(0.04, 0.05, 0.06);
+
 struct Fleck {
-    bild: Gd<Decal>,
+    bild: Gd<MeshInstance3D>,
     alter: f32,
     dicht: f32,
 }
@@ -22,8 +24,7 @@ pub struct Guesse {
     netz: Gd<ArrayMesh>,
     fliegt: Vec<(Gd<MeshInstance3D>, f32)>,
     flecken: Vec<Fleck>,
-    bild: Gd<ImageTexture>,
-    glanz: Gd<ImageTexture>,
+    bild: crate::fleck::Sorte,
 }
 fn netz() -> Gd<ArrayMesh> {
     let mut ort = PackedVector3Array::new();
@@ -91,12 +92,8 @@ fn netz() -> Gd<ArrayMesh> {
     mesh
 }
 impl Guesse {
-    pub fn neu(eltern: &mut Gd<Node3D>, bild: Gd<ImageTexture>) -> Self {
-        // Wet earth and wet stone shine.
-        let mut b = Image::create_empty(4, 4, false, image::Format::RGBA8).unwrap();
-        b.fill(Color::from_rgba(1., 0.22, 0., 1.));
-        let glanz = ImageTexture::create_from_image(&b).unwrap();
-        Self { wurzel: eltern.clone(), netz: netz(), fliegt: vec![], flecken: vec![], bild, glanz }
+    pub fn neu(eltern: &mut Gd<Node3D>, bild: &Gd<ImageTexture>) -> Self {
+        Self { wurzel: eltern.clone(), netz: netz(), fliegt: vec![], flecken: vec![], bild: crate::fleck::Sorte::neu(bild) }
     }
     pub fn wirf(&mut self, welt: &Welt, ort: Vector3, blick: f32) {
         let (s, c) = blick.sin_cos();
@@ -130,18 +127,10 @@ impl Guesse {
         self.wurzel.add_child(&k);
         self.fliegt.push((k, 0.));
         for (o, gross, dicht, los) in [(nass, 1.75, 0.42, blick), (da(weit * 0.62, 0.02), 0.8, 0.27, blick + 2.)] {
-            let mut d = Decal::new_alloc();
-            d.set_texture(decal::DecalTexture::ALBEDO, &self.bild);
-            d.set_texture(decal::DecalTexture::ORM, &self.glanz);
-            d.set_size(Vector3::new(gross, 0.7, gross * 0.8));
-            d.set_position(Vector3::new(o[0], welt.land.y(o), o[1]));
-            d.set_rotation(Vector3::new(0., los, 0.));
+            let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, los), Vector3::new(o[0], welt.land.y(o), o[1]));
             // On the ground, not up the legs.
-            d.set_normal_fade(0.4);
-            d.set_enable_distance_fade(true);
-            d.set_distance_fade_begin(45.);
+            let mut d = self.bild.lege(&mut self.wurzel, wo, Vector3::new(gross, 0.7, gross * 0.8), NASSE_ERDE, 0.4, 45.);
             d.set_visible(false);
-            self.wurzel.add_child(&d);
             self.flecken.push(Fleck { bild: d, alter: 0., dicht });
         }
         while self.flecken.len() > 12 {
@@ -162,7 +151,7 @@ impl Guesse {
             let an = ((f.alter - NASS) / 0.35).clamp(0., 1.);
             let ab = ((TROCKNET.1 - f.alter) / (TROCKNET.1 - TROCKNET.0)).clamp(0., 1.);
             f.bild.set_visible(an > 0.);
-            f.bild.set_modulate(Color::from_rgba(0.05, 0.05, 0.035, f.dicht * an * ab));
+            crate::fleck::faerbe(&mut f.bild, Color { a: f.dicht * an * ab, ..NASSE_ERDE });
             if ab <= 0. {
                 f.bild.queue_free();
             }

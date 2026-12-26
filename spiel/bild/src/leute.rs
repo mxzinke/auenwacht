@@ -109,7 +109,7 @@ struct Figur {
     /// The axe or the hammer on the back, between one job and the next.
     am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
     nebenzeit: f32,
-    kerbe: Option<Gd<Decal>>,
+    kerbe: Option<Gd<MeshInstance3D>>,
     tanz: Vector3,
     dreh: f32,
     /// Behind a barrow: how far the figure stands beside where the rules have it, and how much it is turned.

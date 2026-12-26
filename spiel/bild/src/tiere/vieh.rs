@@ -72,6 +72,7 @@ impl Tiere {
             let mut ring = MeshInstance3D::new_alloc();
             ring.set_mesh(&form);
             ring.set_material_override(&gold);
+            crate::lampen::bescheint(&mut ring);
             ring.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, 1.25), NASE));
             sicht(&ring, 0., 60.);
             h.add_child(&ring);

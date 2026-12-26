@@ -2,9 +2,8 @@
 use crate::formen::lade;
 use crate::kamera::Kamera;
 use godot::classes::base_material_3d::{BlendMode, CullMode, Flags, ShadingMode, Transparency};
-use godot::classes::light_3d::Param;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
-use godot::classes::{ArrayMesh, AudioStream, AudioStreamPlayer, DirectionalLight3D, MeshInstance3D, StandardMaterial3D, directional_light_3d::SkyMode};
+use godot::classes::{ArrayMesh, AudioStream, AudioStreamPlayer, MeshInstance3D, StandardMaterial3D};
 use godot::prelude::*;
 
 /// Metres that sound goes in a second.
@@ -21,7 +20,8 @@ struct Blitz {
     schlaege: [f32; 3],
 }
 pub struct Gewitter {
-    licht: Gd<DirectionalLight3D>,
+    /// From where it lights the valley, and how brightly.
+    pub schein: (Vector3, Vector3),
     linie: Gd<MeshInstance3D>,
     farbe: Gd<StandardMaterial3D>,
     klang: [(f32, Option<Gd<AudioStream>>); 3],
@@ -41,13 +41,6 @@ fn schein(schlaege: [f32; 3], seit: f32) -> f32 {
 }
 impl Gewitter {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
-        let mut licht = DirectionalLight3D::new_alloc();
-        licht.set_shadow(false);
-        licht.set_sky_mode(SkyMode::LIGHT_ONLY);
-        licht.set_param(Param::SPECULAR, 0.6);
-        licht.set_color(Color::from_rgb(0.72, 0.82, 1.));
-        licht.set_visible(false);
-        eltern.add_child(&licht);
         let mut farbe = StandardMaterial3D::new_gd();
         farbe.set_shading_mode(ShadingMode::UNSHADED);
         farbe.set_transparency(Transparency::ALPHA);
@@ -66,7 +59,7 @@ impl Gewitter {
             k
         });
         let klang = [(260., "nah"), (1300., "mittel"), (f32::MAX, "fern")].map(|(bis, n)| (bis, lade::<AudioStream>(&format!("res://klang/donner_{n}.mp3"))));
-        let mut g = Self { licht, linie, farbe, klang, stimmen, blitz: None, donner: vec![], naechster: 4., los: 77, haelt: 0. };
+        let mut g = Self { schein: (Vector3::UP, Vector3::ZERO), linie, farbe, klang, stimmen, blitz: None, donner: vec![], naechster: 4., los: 77, haelt: 0. };
         // A line from the start, though nobody sees it: so its way of drawing is translated behind the curtain and not at the first flash.
         let probe = g.zacken(Vector3::ZERO, Vector3::BACK * 300., 300.);
         g.linie.set_mesh(&probe);
@@ -93,11 +86,11 @@ impl Gewitter {
             self.haelt -= dt;
             b.seit = if self.haelt > 0. { 0.014 } else { b.seit + dt };
             let s = schein(b.schlaege, b.seit) * b.kraft;
-            self.licht.set_param(Param::ENERGY, s * 6.5);
+            self.schein.1 = Vector3::new(0.477, 0.638, 1.) * (s * 6.5);
             self.farbe.set_albedo(Color::from_rgb(5. * s, 5.6 * s, 7.5 * s));
             if b.seit > DAUER {
                 self.blitz = None;
-                self.licht.set_visible(false);
+                self.schein.1 = Vector3::ZERO;
                 self.linie.set_visible(false);
             }
         }
@@ -130,12 +123,10 @@ impl Gewitter {
         let seite = (self.zufall() - 0.5) * if self.zufall() < 0.65 { 0.8 } else { 6. };
         let ab = vorn.x.atan2(vorn.z) + if self.haelt > 0. { 0.1 } else { seite };
         let hin = Vector3::new(ab.sin(), 0., ab.cos());
-        self.licht.look_at_from_position(hin * 10. + Vector3::UP * 12., Vector3::ZERO);
+        self.schein = ((hin * 10. + Vector3::UP * 12.).normalized(), Vector3::ZERO);
         let zweiter = 0.09 + 0.07 * self.zufall();
         let dritter = zweiter + 0.12 + 0.1 * self.zufall();
         let kraft = 1. / (1. + (weit / 700.).powi(2)) + 0.12;
-        self.licht.set_param(Param::ENERGY, 0.);
-        self.licht.set_visible(true);
         self.blitz = Some(Blitz { seit: 0., kraft, schlaege: [0., zweiter, dritter] });
         let fuss = Vector3::new(auge.origin.x, 0., auge.origin.z) + hin * weit.clamp(60., BUEHNE);
         let mesh = self.zacken(fuss, auge.origin, weit);
