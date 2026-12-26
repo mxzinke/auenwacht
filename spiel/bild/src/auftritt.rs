@@ -579,14 +579,13 @@ impl Auftritt {
                 if s >= fall && !b.klang {
                     b.klang = true;
                     if !self.laeuft {
-                        klang = Some(("knock", 0.22));
+                        klang = Some(("knopf", 0.22));
                     }
                 }
                 let ueber = b.knopf.clone().try_cast::<BaseButton>().is_ok_and(|k| k.is_hovered());
                 if ueber && !b.beruehrt && nach > 0.25 {
                     let maus = b.knopf.get_local_mouse_position().x / b.knopf.get_size().x.max(1.) - 0.5;
                     b.stoss = (uhr, if maus < 0. { -1. } else { 1. });
-                    klang = Some(("tap", 0.10));
                 }
                 b.beruehrt = ueber;
                 let seit = uhr - b.stoss.0;
