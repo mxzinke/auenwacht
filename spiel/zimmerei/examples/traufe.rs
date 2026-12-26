@@ -7,7 +7,7 @@ fn main() {
         (Lager, 1, [8f32, 10f32]), (Wohnhaus, 2, [7., 9.]), (Forsthuette, 3, [7., 8.]), (Uferhaus, 4, [7., 8.]), (Bauernhof, 5, [9., 13.]), (Berghuette, 6, [7., 8.]),
         (Muehle, 7, [8., 8.]), (Handwerkerhaus, 8, [8., 10.]), (Taverne, 10, [10., 12.]), (Wachturm, 11, [5., 5.]), (Holzfaeller, 12, [4., 4.]), (Saege, 13, [4., 5.]),
         (Foerster, 14, [4., 4.]), (Fischer, 15, [3., 8.]), (Salzerei, 16, [4., 5.]), (Ochsenstall, 19, [5., 7.]), (Steinbruch, 20, [9., 9.]), (Stollen, 21, [7., 8.]), (Backstube, 22, [5., 5.]), (Schmiede, 23, [5., 6.]),
-        (Braukeller, 24, [5., 6.]), (Karrenschuppen, 25, [6., 6.]), (Keller, 26, [5., 5.]), (Gaestekammer, 27, [5., 6.]), (Vorposten, 28, [5., 5.]),
+        (Braukeller, 24, [5., 6.]), (Karrenschuppen, 25, [6., 6.]), (Keller, 26, [5., 5.]), (Gaestekammer, 27, [5., 6.]), (Vorposten, 28, [5., 5.]), (Gaestehaus, 41, [11., 9.]),
     ] {
         for saat in 0..8u64 {
             let b = baue(art, saat * 7919 + nr);

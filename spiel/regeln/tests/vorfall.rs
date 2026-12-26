@@ -122,3 +122,43 @@ fn jede_geschichte_geht_zu_ende() {
         });
     }
 }
+
+/// Through two years the same thing comes back only after eight others had their turn or twelve days, and the supply does not run dry.
+#[test]
+fn dieselbe_geschichte_kommt_erst_nach_acht_anderen_wieder() {
+    let faeden: Vec<_> = (1..=3u64)
+        .map(|saat| {
+            std::thread::spawn(move || {
+                let mut w = Welt::neu(saat);
+                let mut s = spieler::Suche::default();
+                let mut k = 0;
+                while w.zeit < 44. * TAG as f64 {
+                    w.schritt();
+                    k += 1;
+                    if k % 200 == 0 {
+                        spieler::regiere(&mut w, &mut s);
+                    }
+                }
+                let alle: Vec<(u8, u32)> = w.chronik().iter().map(|a| (a.nr, a.tag)).collect();
+                // A herald rides when his lord wants something, not when the village is bored.
+                let herold = Sache::Herold.nummer();
+                for (j, &(nr, tag)) in alle.iter().enumerate().filter(|x| x.1.1 >= 9 && x.1.0 != herold) {
+                    let Some(i) = alle[..j].iter().rposition(|x| x.0 == nr) else { continue };
+                    let mut andere: Vec<u8> = alle[i + 1..j].iter().map(|x| x.0).collect();
+                    andere.sort_unstable();
+                    andere.dedup();
+                    assert!(andere.len() >= 8 || tag >= alle[i].1 + 12, "Saat {saat}: {nr} on day {} and again on day {tag}, after {} others", alle[i].1, andere.len());
+                }
+                // The second year is as full as the first.
+                let jahr = |von: u32| alle.iter().filter(|x| (von..von + 16).contains(&x.1)).map(|x| x.0).collect::<Vec<_>>();
+                let (erstes, zweites) = (jahr(10), jahr(26));
+                let mut arten = zweites.clone();
+                arten.sort_unstable();
+                arten.dedup();
+                println!("Saat {saat}: {} then {} stories, {} kinds in the second year", erstes.len(), zweites.len(), arten.len());
+                assert!(zweites.len() >= 30 && arten.len() >= 24, "Saat {saat}: {} stories of {} kinds in the second year", zweites.len(), arten.len());
+            })
+        })
+        .collect();
+    faeden.into_iter().for_each(|f| f.join().unwrap());
+}

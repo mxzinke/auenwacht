@@ -131,7 +131,7 @@ pub fn wofuer(a: Art) -> Zeichen {
         Backstube => warenbild(Ware::Brot),
         Handwerkerhaus | Schmiede => warenbild(Ware::Werkzeug),
         Foerster => ("lage", "keinbaum".into()),
-        Marktplatz | Gaestekammer => ("ware", "taler".into()),
+        Marktplatz | Gaestekammer | Gaestehaus => ("ware", "taler".into()),
         Karrenschuppen | Ochsenstall => ("lage", "wartet".into()),
         Taverne | Braukeller => ("grund", "keinbier".into()),
         Vorposten => ("knopf", "karte".into()),
@@ -270,7 +270,8 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
         return None;
     }
     // No rock left to lean on: then stone comes on a wagon.
-    if a == Art::Steinbruch && !hat_fels(welt) {
+    // The same for a gallery: advice nobody can follow is no advice.
+    if matches!(a, Art::Steinbruch | Art::Stollen) && !hat_fels(welt) {
         return None;
     }
     Some(Rat { text: texte::kein_anbau(a, an[0]), warum: wofuer(a), ..neubau(an[0], false) })
@@ -595,7 +596,7 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = not_zuerst(welt) {
         return r;
     }
-    let r = gefahr(welt).unwrap_or_else(|| naechster(welt));
+    let r = gefahr(welt).unwrap_or_else(|| abwechselnd(welt));
     // A house for which there is no room on all our land: then land comes first.
     if let Wunsch::Modus(Modus::Bau(a)) = r.tu
         && !a.anbau()
@@ -615,6 +616,43 @@ pub fn rat(welt: &Welt) -> Rat {
     }
     r
 }
+thread_local! {
+    /// What he has been saying, and since which day.
+    static LEIER: std::cell::RefCell<Option<(String, u32)>> = const { std::cell::RefCell::new(None) };
+    /// What he has said for two days, so that the next best gets its turn.
+    static SATT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+/// What an advice is about, whatever words he finds for it that day.
+fn kern(r: &Rat) -> String {
+    format!("{} {} {} {} {:?}", r.warum.0, r.warum.1, r.was.0, r.was.1, r.art)
+}
+fn satt(r: &Rat) -> bool {
+    !r.eilt && SATT.with_borrow(|s| s.as_deref() == Some(kern(r).as_str()))
+}
+/// The same advice two days running, then the next best for two days: nobody listens to a barrel organ.
+/// What cannot wait he repeats as long as it takes.
+fn abwechselnd(welt: &Welt) -> Rat {
+    SATT.set(None);
+    let r = naechster(welt);
+    if r.eilt {
+        return r;
+    }
+    let (k, heute) = (kern(&r), welt.tag() as u32);
+    let seit = LEIER.with_borrow(|l| l.as_ref().filter(|l| l.0 == k && l.1 <= heute).map(|l| l.1));
+    match seit {
+        Some(s) if heute - s < 2 => r,
+        Some(s) if heute - s < 4 => {
+            SATT.set(Some(k));
+            let r = naechster(welt);
+            SATT.set(None);
+            r
+        }
+        _ => {
+            LEIER.set(Some((k, heute)));
+            r
+        }
+    }
+}
 fn naechster(welt: &Welt) -> Rat {
     let ganz = welt.haushalte.len() as u32;
     let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
@@ -622,19 +660,34 @@ fn naechster(welt: &Welt) -> Rat {
     if hungrig > 0 && essen < 2 * ganz {
         if let Some(r) = essen_her(welt) {
             let text = if hungrig == 1 { heute(welt, &["In einem Haus knurrt es, und es ist kein Hund. ", "Eine Familie isst heute Suppe aus heißem Wasser. Ohne was drin. "]) } else { heute(welt, &["In {h} Häusern knurrt es, und wir haben nur zwei Hunde. ", "{h} Familien kauen auf dem Löffel. Es ist nichts drauf. ", "In {h} Häusern sind die Teller sauber. Seit gestern. "]).replace("{h}", &hungrig.to_string()) };
-            return Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: true, ..r };
+            {
+                let r = Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: true, ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     // The last supper but one is the time to speak up, not the first without.
     if hungrig == 0 && essen * 2 < welt.einwohner() as u32 {
         if let Some(r) = essen_her(welt) {
             let text = heute(welt, &["Bald gibt es zum Tischgebet keinen Tisch mehr, nur noch das Gebet. ", "Ich war im Vorratskeller. Die Maus hat mir was angeboten. ", "Ich hab das Essen gezählt. Es ging schnell. "]);
-            return Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: essen * 4 < welt.einwohner() as u32, ..r };
+            {
+                let r = Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: essen * 4 < welt.einwohner() as u32, ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
         if let Some(r) = abhilfe(welt, Ware::Brennholz, 2 * ganz as u16, 0).or_else(|| winterholz(welt)) {
-            return Rat { text: dazu(&heute(welt, &["Es friert, und zwar drinnen. ", "Mir ist heut Nacht der Bart ans Kissen gefroren. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]), &r), warum: ("grund", "kalt".into()), eilt: true, ..r };
+            {
+                let r = Rat { text: dazu(&heute(welt, &["Es friert, und zwar drinnen. ", "Mir ist heut Nacht der Bart ans Kissen gefroren. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]), &r), warum: ("grund", "kalt".into()), eilt: true, ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     // The winter announces itself, unlike the robbers.
@@ -643,7 +696,12 @@ fn naechster(welt: &Welt) -> Rat {
         let hart: &[&str] = &["Mein Knie sagt, das wird ein harter Winter. Das linke. Das rechte lügt. ", "Die Gänse sind schon weg. Die wissen was. ", "Die Zwiebel hat dieses Jahr sieben Häute. Ich hab eine, und die friert. "];
         let text = if welt.strenger_winter() { heute(welt, hart) } else { String::new() };
         let text = if !text.is_empty() { text } else { heute(welt, &["Ich hab die Scheite gezählt und dann die Wintertage. Es gibt mehr Wintertage. ", "Mein Knie sagt Schnee voraus. Der Holzstapel sagt: ohne mich. ", "Das Holz reicht bis Mittwinter. Danach verheizen wir meinen Stuhl. "]) };
-        return Rat { text: dazu(&text, &r), warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
+        {
+            let r = Rat { text: dazu(&text, &r), warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if let Some(r) = fehde(welt).or_else(|| sold(welt)) {
         return r;
@@ -654,29 +712,59 @@ fn naechster(welt: &Welt) -> Rat {
     let leer = welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0);
     if n > 0 && (leer || welt.bauten.iter().any(|b| b.art == Art::Wachturm && !b.fertig())) {
         if let Some(r) = geld(welt).filter(|_| teuer > welt.taler) {
-            return Rat { text: dazu("Die Spieße sind bestellt, bezahlt sind sie nicht.", &r), eilt: leer, ..r };
+            {
+                let r = Rat { text: dazu("Die Spieße sind bestellt, bezahlt sind sie nicht.", &r), eilt: leer, ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
         if let Some(r) = abhilfe(welt, Ware::Waffen, n, 1) {
             let wer = if leer { "Auf dem Turm üben sie mit dem Besen." } else { "Ein Turm ohne Spieße ist nur ein hoher Stuhl." };
-            return Rat { text: dazu(wer, &r), eilt: leer, ..r };
+            {
+                let r = Rat { text: dazu(wer, &r), eilt: leer, ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     let markt = welt.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig());
     if let Some(r) = geld(welt).filter(|_| markt && welt.taler < 30.max(teuer)) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     // For a minute or two the lake is the news of the day.
     let see = |worte: &[&str]| Rat { text: heute(welt, worte), warum: ("zeit", "winter".into()), was: ("lage", "genug".into()), art: None, tu: Wunsch::Rat, eilt: false };
     if (regeln::eis::TRAEGT..regeln::eis::TRAEGT + 0.7).contains(&welt.eis.dick) && welt.eis.tau <= 0. {
-        return see(&["Der See trägt. Ich war drauf. Zurück kam ich auf dem Bauch.", "Der See trägt. Auch mich, beim zweiten Versuch."]);
+        {
+            let r = see(&["Der See trägt. Ich war drauf. Zurück kam ich auf dem Bauch.", "Der See trägt. Auch mich, beim zweiten Versuch."]);
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if (0.12..0.18).contains(&welt.eis.tau) {
-        return see(&["Der See knackt. Alle runter! Mein Hut ist noch draußen.", "Das Eis wird weich. Mein rechter Stiefel weiß es schon."]);
+        {
+            let r = see(&["Der See knackt. Alle runter! Mein Hut ist noch draußen.", "Das Eis wird weich. Mein rechter Stiefel weiß es schon."]);
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     // What was skipped comes before what is new: without an axe the wood runs out first.
     let grund = [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer];
     if let Some(r) = grund.into_iter().find_map(|a| schritt(welt, a)) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     // A site that waits for something nobody brings.
     for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none()) {
@@ -684,21 +772,46 @@ fn naechster(welt: &Welt) -> Rat {
             && welt.baustoff_fehlt(b)
             && let Some(r) = abhilfe(welt, w, b.fehlt(w), 2)
         {
-            return Rat { text: dazu(&format!("{}: {} ist aus.", b.art.name(), w.name()), &r), ..r };
+            {
+                let r = Rat { text: dazu(&format!("{}: {} ist aus.", b.art.name(), w.name()), &r), ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     if let Some(r) = mehr_holz(welt) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if let Some(r) = stau(welt) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
     if let Some(r) = schritt(welt, neu) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if let Some(t) = texte::baustelle(welt, None) {
         let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none());
@@ -707,11 +820,21 @@ fn naechster(welt: &Welt) -> Rat {
             Some(Lage::WartetBau(w)) => warenbild(w),
             _ => ("lage", "bau".into()),
         };
-        return Rat { text: t, warum, was, art: None, tu: b.map_or(Wunsch::Rat, |b| Wunsch::Wahl(Wahl::Bau(b.id))), eilt: false };
+        {
+            let r = Rat { text: t, warum, was, art: None, tu: b.map_or(Wunsch::Rat, |b| Wunsch::Wahl(Wahl::Bau(b.id))), eilt: false };
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if welt.werkzeugnot() > 0 && welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 {
         if let Some(r) = abhilfe(welt, Ware::Werkzeug, welt.werkzeugnot().min(6) as u16, 2) {
-            return Rat { text: dazu("Die Säge hat noch drei Zähne. Ich auch bald.", &r), ..r };
+            {
+                let r = Rat { text: dazu("Die Säge hat noch drei Zähne. Ich auch bald.", &r), ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     if let Some(r) = rotes_buch(welt) {
@@ -719,7 +842,12 @@ fn naechster(welt: &Welt) -> Rat {
     }
     // The mine is empty long before the last bar is used up.
     if let Some(r) = [Ware::Eisen, Ware::Kohle].into_iter().find_map(|w| neue_ader(welt, w)) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     // A bench that has stood for half a day for want of something only a cart brings.
     let sitzt = |b: &regeln::Bau| b.fertig() && b.rezept().is_some() && b.ruhe > 0.5 * regeln::TAG as f32;
@@ -727,17 +855,27 @@ fn naechster(welt: &Welt) -> Rat {
     for (art, w) in welt.bauten.iter().filter(|b| sitzt(b)).filter_map(entbehrt).filter(|x| macher(x.1).is_none() || matches!(x.1, Ware::Eisen | Ware::Kohle)) {
         if let Some(r) = abhilfe(welt, w, 12, 0) {
             let text = texte::haus(&heute(welt, &["{Bei} sitzen sie seit gestern auf den Händen: Uns fehlt {w}.", "{Der} steht, und keiner hat geschrien. Kein bisschen {w} mehr da.", "{Bei} polieren sie schon die Türklinke. Ohne {w} geht da nichts."]), art).replace("{w}", w.name());
-            return Rat { text: dazu(&text, &r), ..r };
+            {
+                let r = Rat { text: dazu(&text, &r), ..r };
+                if !satt(&r) {
+                    return r;
+                }
+            }
         }
     }
     use Art::*;
     let wichtig =
         [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne, Wachturm, Karrenschuppen, Braukeller, Stollen, Salzerei, Keller, Weide, Ochsenstall, Gaestekammer];
     if let Some(r) = wichtig.into_iter().find_map(|a| schritt(welt, a)) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
-        return Rat {
+        let r = Rat {
             text: bittsteller(b),
             warum: crate::tafel::anliegen(b.was),
             was: ("knopf", "wunsch".into()),
@@ -745,15 +883,28 @@ fn naechster(welt: &Welt) -> Rat {
             tu: Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
             eilt: false,
         };
+        if !satt(&r) {
+            return r;
+        }
     }
     if let Some(r) = auftrag(welt) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.erlaubt(Wohnhaus) {
-        return Rat { text: heute(welt, &["In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!", "Ich bin heut Nacht in der Halle über drei Leute gestiegen. Über einen zweimal. Bau ihnen ein Haus!", "Die Familie in der Halle hängt schon Wäsche an die Rüstung. Die brauchen ein Haus."]), ..neubau(Wohnhaus, false) };
+        {
+            let r = Rat { text: heute(welt, &["In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!", "Ich bin heut Nacht in der Halle über drei Leute gestiegen. Über einen zweimal. Bau ihnen ein Haus!", "Die Familie in der Halle hängt schon Wäsche an die Rüstung. Die brauchen ein Haus."]), ..neubau(Wohnhaus, false) };
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     if let Some(b) = welt.bauten.iter().find(|b| matches!(welt.lage(b.id), Lage::KeineHand)) {
-        return Rat {
+        let r = Rat {
             text: texte::haus(&heute(welt, &["{n}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo.", "{Der} sucht jemanden mit zwei Händen. Eine ginge auch.", "{Bei} wohnt nur noch der Staub. Der arbeitet nicht."]), b.art),
             warum: hausbild(b.art),
             was: ("lage", "keinehand".into()),
@@ -761,9 +912,17 @@ fn naechster(welt: &Welt) -> Rat {
             tu: Wunsch::Wahl(Wahl::Bau(b.id)),
             eilt: false,
         };
+        if !satt(&r) {
+            return r;
+        }
     }
     if let Some(r) = kirche(welt) {
-        return r;
+        {
+            let r = r;
+            if !satt(&r) {
+                return r;
+            }
+        }
     }
     let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
     let rang = |r: regeln::wunsch::Rang| ("rang", schluessel(r.name()));
@@ -776,7 +935,7 @@ fn naechster(welt: &Welt) -> Rat {
         let frei = if leer == 1 { "Ein Haus steht leer".to_string() } else { format!("{leer} Häuser stehen leer") };
         let warum = ("rang", schluessel(welt.naechster_rang().unwrap_or(welt.rang).name()));
         let rat = |text: String, was: Zeichen, tu: Wunsch| Rat { text, warum: warum.clone(), was, art: None, tu, eilt: false };
-        return match welt.zuzug_scheut() {
+        let r = match welt.zuzug_scheut() {
             Some(regeln::welt::Grund::Hunger) => {
                 let r = essen_her(welt);
                 let text = format!("{frei}, die Speisekammer leider auch. So was spricht sich herum. ");
@@ -791,6 +950,9 @@ fn naechster(welt: &Welt) -> Rat {
             }
             None => rat(format!("{frei}. Neue Leute sind unterwegs. Sie müssen erst noch ihre Ziege einfangen."), ("lage", "wartet".into()), Wunsch::Wahl(Wahl::Bau(leeres.unwrap_or(0)))),
         };
+        if !satt(&r) {
+            return r;
+        }
     }
     let wann = if welt.naechster_zuzug().0 == 0 { "Heute noch" } else { "Morgen früh" };
     // Free before anything else: that is no rank, only a letter with a seal.
@@ -971,5 +1133,24 @@ mod proben {
             w.befehl(Befehl::Abriss(b)).unwrap();
         }
         panic!("es nimmt kein Ende: {gesagt:?}");
+    }
+    /// Two days the same advice, then two days the next best, then the first again.
+    #[test]
+    fn nach_zwei_tagen_sagt_er_was_anderes() {
+        crate::platzsuche::sofort(true);
+        for saat in 1..=4 {
+            let mut w = Welt::neu(saat);
+            let erst = rat(&w);
+            assert!(!erst.eilt, "Saat {saat}: {}", erst.text);
+            let mut kerne = vec![];
+            for _ in 0..5 {
+                kerne.push(kern(&rat(&w)));
+                w.zeit += regeln::TAG as f64;
+            }
+            println!("Saat {saat}: {kerne:?}");
+            assert_eq!(kerne[0], kerne[1], "Saat {saat}");
+            assert!(kerne[2] != kerne[0] && kerne[3] != kerne[0], "Saat {saat}: {kerne:?}");
+            assert_eq!(kerne[4], kerne[0], "Saat {saat}");
+        }
     }
 }

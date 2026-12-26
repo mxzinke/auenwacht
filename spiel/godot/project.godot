@@ -20,7 +20,6 @@ window/dpi/allow_hidpi=true
 [rendering]
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="forward_plus"
-driver/threads/thread_model.linux=2
 anti_aliasing/quality/msaa_3d=2
 limits/global_shader_variables/buffer_size=262144
 lights_and_shadows/directional_shadow/size=4096

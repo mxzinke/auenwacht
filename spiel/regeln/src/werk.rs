@@ -288,7 +288,8 @@ impl Welt {
         if n > hand {
             // The rest waits at the workplace for the second trip.
             self.lege_hin(m.ort, w, n - hand);
-            self.hole(&mut p, Stelle::Ding(self.dinge.last().unwrap().id), m.ort, w, n - hand);
+            let d = self.dinge.last().unwrap();
+            self.hole(&mut p, Stelle::Ding(d.id), d.ort, w, n - hand);
             ablegen(n - hand, &mut p);
         }
         self.reserviere(m, &mut p);
@@ -398,8 +399,10 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Hacken, 99., Wirkung::Entasten(i as u32, b.hiebe().len() as u8 - 1)));
             return;
         };
-        // The tree itself knows when a place is done.
-        for k in b.abschnitte().enumerate().filter(|x| x.1 > schon + 0.05).map(|x| x.0) {
+        // The tree itself knows when a place is done. The last one stays as long as it lies there: called away with
+        // the very last stroke still to do, nobody would ever finish it, and everybody would come for it first.
+        let letzte = b.hiebe().len() - 1;
+        for k in b.abschnitte().enumerate().filter(|x| x.1 > schon + 0.05 || x.0 == letzte).map(|x| x.0) {
             if k == 0 {
                 p.push_back(Tun::Geh(neben(0.2, 1.05 * seite)));
             }
@@ -482,6 +485,22 @@ mod tests {
             }
         }
         panic!("Baum steht noch");
+    }
+    /// Called away with the very last stroke still to do: the next one gives it, and the village does not stand before that tree for ever.
+    #[test]
+    fn auch_der_letzte_hieb_wird_noch_getan() {
+        let mut w = Welt::neu(1);
+        w.ohne_vorfaelle = true;
+        w.zeit = 8. * 45.;
+        let i = w.naechster_baum([20., 10.], [20., 10.]).unwrap();
+        let b = &mut w.land.baeume[i];
+        (b.gefaellt, b.sturz, b.arbeit) = (Some(100.), 1., 0.04);
+        w.stuempfe.push(i);
+        for _ in 0..3000 {
+            w.schritt();
+        }
+        assert!(!w.land.baeume[i].liegt(), "it still lies there");
+        w.bilanz().unwrap();
     }
     #[test]
     fn kein_stumpf_schlaegt_auf_einer_baustelle_aus() {

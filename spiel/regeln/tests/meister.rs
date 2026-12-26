@@ -41,3 +41,19 @@ fn wer_fragt_bekommt_die_stelle() {
     assert!(am_tor > 3000, "Niemand steht am Tor");
     assert!(fertig >= 9 && bekommen * 10 >= fertig * 9, "nur {bekommen} von {fertig} arbeiten, wo sie wollten");
 }
+/// Whoever asks may die or leave before the house stands: another asks in his place.
+#[test]
+fn geht_wer_fragt_so_fragt_ein_anderer() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let x = w.meister[0].clone();
+    // A guard still has an eye on him.
+    w.leute.iter_mut().find(|m| m.id != x.mensch).unwrap().ziel = Some(x.mensch);
+    w.leute.iter_mut().find(|m| m.id == x.mensch).unwrap().fort = true;
+    for _ in 0..3 {
+        w.schritt();
+    }
+    assert!(w.wer(x.mensch).is_none());
+    assert!(w.meister.iter().any(|m| m.art == x.art) && w.meister.iter().all(|m| w.wer(m.mensch).is_some()), "niemand fragt mehr");
+    assert!(w.leute.iter().all(|m| m.ziel.is_none_or(|z| w.wer(z).is_some())), "er sucht ihn noch");
+}

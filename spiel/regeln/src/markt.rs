@@ -6,7 +6,7 @@ use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Gast {
     Kraemer,
     Salzfuhrmann,
@@ -62,6 +62,9 @@ pub struct Haendler {
     /// He has slept in the guest chamber and trades until noon.
     #[serde(default)]
     pub geschlafen: bool,
+    /// In the guest house: rested, he trades until the evening.
+    #[serde(default)]
+    pub ausgeruht: bool,
     /// Thalers that have gone from hand to hand with him on this visit.
     #[serde(default)]
     pub umsatz: i32,
@@ -108,19 +111,29 @@ fn stand_auf(p: &mut VecDeque<Tun>) {
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
 /// Loads of cabbage the corn dealer lends each family in winter, and at least so many.
-const LEIHE: (u16, u16) = (3, 10);
+pub const LEIHE: (u16, u16) = (3, 10);
 /// Loads ordered for which a dealer comes although it is not his turn.
-const LOHNT_DEN_WEG: u16 = 10;
+pub const LOHNT_DEN_WEG: u16 = 10;
 /// Hour at which dealers look how far they have to go, and metres a second behind the ox, with all the bends.
 const LOS: u64 = 3;
 const OCHSENGANG: f32 = 0.84;
 /// So near to his place everybody has noticed him.
 const IN_SICHT: f32 = 45.;
 /// From this hour the square is cleared.
-const SCHLUSS: f32 = 16.4;
+pub const SCHLUSS: f32 = 16.4;
+/// Loads before a price moves by a thaler, on a market day and at the annual fair, and how many more
+/// for the bell and for each step of a regular customer.
+pub const JE_TALER: [i32; 2] = [4, 8];
+pub const MEHR: i32 = 2;
+/// How many dealers come on an ordinary market day.
+pub fn kommen(rang: crate::wunsch::Rang) -> usize {
+    if rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 }
+}
 /// So many loads of one good the valleys around take before everybody has some at home, and what they have used up by the next market.
-const SATT: f32 = 28.;
-const VERBRAUCHT: f32 = 0.35;
+pub const SATT: f32 = 28.;
+/// So many more where the bell reaches people.
+pub const GELAEUT: f32 = 16.;
+pub const VERBRAUCHT: f32 = 0.35;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
     pub(crate) fn buehnenseite(&self) -> usize {
@@ -156,7 +169,7 @@ impl Welt {
     /// Loads before the price moves by a thaler: whoever trades much with him gets a steady one.
     pub fn stufe(&self, g: Gast) -> i32 {
         // The bell calls people from three valleys: he gets rid of more, so he takes more.
-        (if self.jahrmarkt() { 8 } else { 4 }) + 2 * self.hat(crate::Art::Glockenturm) as i32 + 2 * self.stammkunde(g) as i32
+        JE_TALER[self.jahrmarkt() as usize] + MEHR * self.hat(crate::Art::Glockenturm) as i32 + MEHR * self.stammkunde(g) as i32
     }
     /// How well he knows us, from 0 to 3. Two or three good markets make a regular customer, two without trade unmake him.
     pub fn stammkunde(&self, g: Gast) -> u8 {
@@ -223,7 +236,7 @@ impl Welt {
     }
     /// Thalers less for a load, because we have brought so much of it lately. The bell reaches people who have none yet.
     pub fn uebersaettigt(&self, w: Ware) -> i32 {
-        (self.absatz[w as usize] / (SATT + 16. * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
+        (self.absatz[w as usize] / (SATT + GELAEUT * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
     }
     fn aufschlag(&self, h: &Haendler, w: Ware, kauf: bool) -> i32 {
         self.preisgruende(h, w, kauf).iter().map(|x| x.1).sum()
@@ -290,7 +303,7 @@ impl Welt {
             return vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler];
         }
         let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
-        let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 };
+        let n = kommen(self.rang);
         let mut v: Vec<Gast> = (0..n).map(|k| alle[((tag / 4) as usize + k) % 4]).collect();
         // In winter corn is what he does best business with.
         if tag / crate::JAHRESZEIT % 4 == 3 && !v.contains(&Kornhaendler) {
@@ -434,6 +447,7 @@ impl Welt {
         let Some(markt) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).cloned() else { return false };
         self.staende[i].wer = Some(m.id);
         let Stand { ware, platz, blick, da, .. } = self.staende[i].clone();
+        let platz = self.vor_dem_stand(platz);
         let liegt = markt.lager[ware];
         let quelle = self.quelle(markt.ort, ware, 1, Some(markt.id)).filter(|_| h < SCHLUSS - 1.5 && markt.frei() > 4);
         let kommt = self.kommt(markt.id, ware);
@@ -478,8 +492,13 @@ impl Welt {
         self.packe_ein(m, i, p);
         true
     }
+    /// Something may have gone up over the place behind the counter since: then beside it, or the stall never opens and never closes.
+    fn vor_dem_stand(&self, platz: Ort) -> Ort {
+        if self.karte.frei(platz) { platz } else { self.karte.nah(platz).map_or(platz, crate::Land::ort) }
+    }
     fn packe_ein(&mut self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) {
         let Stand { platz, blick, .. } = self.staende[i];
+        let platz = self.vor_dem_stand(platz);
         if crate::abstand(m.ort, platz) > 0.5 {
             p.push_back(Tun::Geh(platz));
             return;
@@ -592,7 +611,7 @@ impl Welt {
             wagen[Kohl] += self.leihmenge();
         }
         let burg = self.bauten[0].ort;
-        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, umsatz: 0, auftrag, gesehen: false });
+        self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32 + (0.6 * self.kundschaft[gast as usize]) as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false, ausgeruht: false, umsatz: 0, auftrag, gesehen: false });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
@@ -609,7 +628,7 @@ impl Welt {
             return p;
         };
         let bis = if self.haendler[i].geschlafen {
-            12.
+            crate::gasthaus::haendlertag(self.haendler[i].ausgeruht)
         } else if self.jahrmarkt() {
             21.5
         } else {
@@ -623,6 +642,14 @@ impl Welt {
                 self.melde(Was::HaendlerWeg(n), m.ort);
                 // The stall comes down before the ox pulls.
                 p.push_back(Tun::Tu(Haltung::Heben, 8., Wirkung::Nichts));
+                return p;
+            }
+            if !self.haendler[i].geschlafen
+                && let Some(mut p) = self.nachtquartier(m, None)
+            {
+                let x = &mut self.haendler[i];
+                (x.geschlafen, x.ausgeruht) = (true, true);
+                p.extend([Tun::Geh(x.platz), Tun::Schau(x.blick), Tun::Tu(Haltung::Stehen, 1., Wirkung::Karre(crate::leute::Fuhre::Ochse))]);
                 return p;
             }
             // With a bed at the tavern he stays, and so does his wagon.

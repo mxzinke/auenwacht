@@ -13,6 +13,7 @@ pub fn anbringen(w: &mut Werk, art: Art) {
     let (anker, farbe, breit, hoch) = match art {
         Backstube => (V(-2.12,2.5,2.76),ROT,0.82,0.586),
         Schmiede => (V(-2.32,2.937,2.81),BLAU,0.714,0.72),
+        Gaestehaus => (V(1.25,5.12,4.36),BLAU,0.62,0.62),
         Taverne => (V(1.953,3.85,6.17),GRUEN,0.74,0.796),
         Braukeller => (V(-2.275,2.594,2.772),V(0.415,0.094,0.036),0.66,0.683),
         Fischer => {
@@ -133,6 +134,19 @@ fn malen(w:&mut Werk,art:Art,x:f32,y:f32){
             }
             p.flaeche(CREME,&[(-0.129,-0.044),(0.21,-0.044),(0.369,0.033),(0.369,0.157),(-0.437,0.157)]);
             p.flaeche(CREME,&[(-0.248,-0.31),(0.3,-0.31),(0.119,0.05),(-0.06,0.05)]);
+        }
+        // The half moon, and the stars one gets for a good bed.
+        Gaestehaus=>{
+            p.tupfer(GOLD,-0.1,0.,0.58,0.58);
+            p.tupfer(BLAU,0.13,0.1,0.48,0.48);
+            for (x,y,r) in [(0.3,0.36,0.13),(0.46,-0.12,0.1),(0.1,-0.02,0.085)] {
+                for j in 0..5 {
+                    let t=j as f32*TAU/5.;
+                    let u=t+TAU/10.;
+                    let v=t-TAU/10.;
+                    p.flaeche(CREME,&[(x,y),(x+0.42*r*u.sin(),y+0.42*r*u.cos()),(x+r*t.sin(),y+r*t.cos()),(x+0.42*r*v.sin(),y+0.42*r*v.cos())]);
+                }
+            }
         }
         Taverne|Braukeller=>{
             p.strich(CREME,0.104,&[(0.23,0.223),(0.51,0.211),(0.574,0.036),(0.49,-0.21),(0.19,-0.253)]);

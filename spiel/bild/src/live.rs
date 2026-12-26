@@ -288,6 +288,17 @@ impl Spiel {
                 self.schrift = zahl(1) as usize;
                 self.teile.iter_mut().for_each(|t| t.tafel.schrift(zahl(1) as usize));
             }
+            // One page of the house book by its number, or how many there are.
+            "buch" => {
+                let alle = crate::hausbuchtexte::Seite::alle();
+                match alle.get(zahl(1) as usize).filter(|_| z.len() > 1) {
+                    Some(s) => {
+                        (self.blatt, self.buch) = (Some(tafel::Blatt::Hausbuch), vec![*s]);
+                        godot_print!("SPUR Seite {} {}", zahl(1), s.name());
+                    }
+                    None => godot_print!("SPUR {} Seiten", alle.len()),
+                }
+            }
             // Panels and messages out of the picture.
             "leise" => self.teile.iter_mut().for_each(|t| t.tafel.wurzel.set_visible(zahl(1) == 0.)),
             "frisch" => {}

@@ -55,10 +55,15 @@ pub enum Art {
     Marktkreuz,
     /// The work of a year or two: see `kirche`.
     Stadtkirche,
+    Gaestehaus,
 }
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
+/// Loads more in the cellars of the castle for each part that is added.
+pub const BURGKELLER: u16 = 40;
+/// How many workshops lean on one house.
+pub const ANBAUTEN: usize = 3;
 /// So far apart are two stages at least: both boats lie between them. With more, a house on the shore had room for one only.
 pub const STEGE: f32 = 7.;
 /// How the work of a place goes.
@@ -78,6 +83,8 @@ pub enum Weise {
     Fuhre,
     Wache,
     Ausschank,
+    /// Beds for whoever is passing through.
+    Herberge,
 }
 pub struct Plan {
     pub name: &'static str,
@@ -93,7 +100,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 41] = [
+    pub const ALLE: [Art; 42] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -135,6 +142,7 @@ impl Art {
         Glockenturm,
         Marktkreuz,
         Stadtkirche,
+        Gaestehaus,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -179,6 +187,7 @@ impl Art {
             Tor => p("Tor", [4.4, 2.4], &[(Stamm, 2), (Bretter, 2)], 90., 0, W::Keine, &[], 0.),
             Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
             Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 70., 0, W::Keine, &[], 0.),
+            Gaestehaus => p("Gästehaus", [11., 9.], &[(Stein, 10), (Stamm, 8), (Bretter, 16)], 900., 1, W::Herberge, &[], 0.),
             Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 520., 0, W::Keine, &[], 0.),
             Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 900., 0, W::Keine, &[], 0.),
             Marktkreuz => p("Marktkreuz", [3.4, 3.4], &[(Stein, 16), (Eisen, 1), (Tuch, 1)], 480., 0, W::Keine, &[], 0.),
@@ -224,6 +233,7 @@ impl Art {
             Tor => [0., 0., 0.4, 0.],
             Eckturm => [0.8; 4],
             Brunnenhaus => [0.35; 4],
+            Gaestehaus => [0.8, 0.84, 0.89, 1.42],
             Glockenturm => [0.2; 4],
             _ => return None,
         })
@@ -237,6 +247,10 @@ impl Art {
     }
     pub fn burgteil(self) -> bool {
         Self::BURG.contains(&self)
+    }
+    /// Work goes on inside, on the stage or in the pit: whoever is there steps onto closed ground.
+    pub(crate) fn begehbar(self) -> bool {
+        matches!(self, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle)
     }
     /// Built in rows with the mouse held down.
     pub fn reihe(self) -> bool {
@@ -377,6 +391,8 @@ pub struct Bau {
     pub abriss: bool,
     #[serde(default)]
     pub dach: Option<Dach>,
+    #[serde(default)]
+    pub schmuck: Option<crate::meister::Schmuck>,
     /// Seconds since somebody last worked here.
     pub ruhe: f32,
     #[serde(default)]
@@ -475,6 +491,7 @@ impl Bau {
                 _ => [-1.25, m[1] / 2. + 0.9],
             },
             Handwerkerhaus => [1.93, m[1] / 2. + 1.1],
+            Gaestehaus => [crate::gasthaus::KAMMERN[1], m[1] / 2. + 0.9],
             Bauernhof => [2.49, m[1] / 2. + 1.1],
             Berghuette => [1.68, m[1] / 2. + 2.2],
             // The west door, or the one in the boards that close the nave as long as there is no tower.
@@ -644,7 +661,7 @@ impl Bau {
     }
     /// Loads that fit in; a grown castle has deeper cellars.
     pub fn raum(&self) -> u16 {
-        self.art.platz() + 40 * self.stufe as u16
+        self.art.platz() + BURGKELLER * self.stufe as u16
     }
     /// The stubble goes under with the first spade, bed by bed.
     pub(crate) fn umgraben(&mut self) {
@@ -833,6 +850,11 @@ impl Welt {
     pub(crate) fn griff(&self, b: &Bau, w: Ware) -> (Ort, Ort) {
         match self.stapel(b, w) {
             Some((p, v)) => ([p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()], p),
+            // A wall is served from our side of it, unless only the other one can be reached.
+            None if b.wehr.is_some() => {
+                let [innen, aussen] = [b.tuer(), [2. * b.ort[0] - b.tuer()[0], 2. * b.ort[1] - b.tuer()[1]]];
+                (if !self.karte.frei(innen) && self.karte.frei(aussen) { aussen } else { innen }, b.ort)
+            }
             None => b.eingabe(w).filter(|_| b.fertig()).unwrap_or((b.tuer(), b.ort)),
         }
     }
@@ -1004,13 +1026,13 @@ impl Welt {
             return Ok(None);
         }
         let mut nein = Nein::ZuWeit;
-        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()).map(|b| (abstand(b.ort, ort), b.id)).collect();
+        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss).map(|b| (abstand(b.ort, ort), b.id)).collect();
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (d, id) in eltern {
             if d > plan.weit + 3. {
                 break;
             }
-            if self.bauten.iter().filter(|b| b.an == Some(id)).count() < 3 {
+            if self.bauten.iter().filter(|b| b.an == Some(id)).count() < ANBAUTEN {
                 return Ok(Some(id));
             }
             nein = Nein::Voll;
@@ -1178,6 +1200,7 @@ impl Welt {
             eilig: false,
             abriss: false,
             dach: None,
+            schmuck: None,
             ruhe: 999.,
             brand: 0.,
             schaden: 0.,
@@ -1268,6 +1291,7 @@ impl Welt {
     pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
         use crate::land::N;
         let Some(b) = self.bau(id) else { return };
+        let (mitte, m) = (b.ort, b.mass());
         let halb = N as f32 / 2.;
         let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
         let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
@@ -1299,7 +1323,8 @@ impl Welt {
         if ufer {
             self.land.eis_neu();
         }
-        self.gelaende_neu = true;
+        self.karte.umgegraben(&self.land, mitte, m[0].hypot(m[1]) / 2. + 8.);
+        self.hof_geaendert();
     }
     /// The middle of the thickest wood nearby.
     pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {
@@ -1529,10 +1554,12 @@ impl Welt {
     }
 }
 pub type Rezept = (f32, &'static [(Ware, u16)], &'static [(Ware, u16)]);
+/// What the smith makes when the guards need it.
+pub const WAFFENREZEPT: Rezept = (140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]);
 impl Bau {
     pub fn rezept(&self) -> Option<Rezept> {
         if self.art == Schmiede && (self.waffen || self.eilig) {
-            return Some((140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]));
+            return Some(WAFFENREZEPT);
         }
         match self.art.weise() {
             Weise::Werk(d, e, a) => Some((d, e, a)),

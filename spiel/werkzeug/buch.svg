@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+<defs>
+<linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c0392b"/><stop offset=".45" stop-color="#94231c"/><stop offset="1" stop-color="#5a120f"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a0e0c"/><stop offset=".5" stop-color="#b03328"/><stop offset="1" stop-color="#6a1712"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#dca43a"/><stop offset="1" stop-color="#8a5a14"/></linearGradient>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d2"/><stop offset="1" stop-color="#cfae74"/></linearGradient>
+</defs>
+<g transform="rotate(-9 128 128)" stroke-linejoin="round" stroke-linecap="round">
+<path d="M58 206 Q46 206 46 220 Q46 234 60 234 L206 234 L206 206 Z" fill="#6a1712" stroke="#2a1208" stroke-width="8"/>
+<path d="M62 208 L202 208 Q196 218 202 228 L62 228 Q54 218 62 208 Z" fill="url(#p)" stroke="#2a1208" stroke-width="4"/>
+<path d="M66 214 L196 214 M65 221 L195 221" stroke="#a5824c" stroke-width="2"/>
+<path d="M46 220 L46 40 Q46 22 64 22 L196 22 Q208 22 208 34 L208 206 L60 206 Q46 206 46 220 Z" fill="url(#l)" stroke="#2a1208" stroke-width="8"/>
+<path d="M50 206 L50 42 Q50 27 64 26 L72 26 L72 202 L60 202 Q54 202 50 206 Z" fill="url(#r)"/>
+<path d="M50 62 L72 62 M50 104 L72 104 M50 146 L72 146" stroke="url(#g)" stroke-width="6"/>
+<rect x="86" y="38" width="106" height="152" rx="6" fill="none" stroke="url(#g)" stroke-width="5"/>
+<path d="M176 26 L204 26 L204 54 Q186 46 176 26 Z M176 202 L204 202 L204 174 Q186 182 176 202 Z" fill="url(#g)" stroke="#5b390c" stroke-width="3"/>
+<circle cx="139" cy="112" r="34" fill="#f3dfae" stroke="url(#g)" stroke-width="7"/>
+<path d="M139 134 L139 94 M139 104 Q124 102 122 90 Q136 90 139 104 M139 104 Q154 102 156 90 Q142 90 139 104 M139 120 Q124 118 122 106 Q136 106 139 120 M139 120 Q154 118 156 106 Q142 106 139 120" fill="#4d7a2a" stroke="#27430f" stroke-width="3"/>
+<path d="M110 164 L168 164 M118 174 L160 174" stroke="url(#g)" stroke-width="5"/>
+<path d="M80 30 L196 30" stroke="#ff9a80" stroke-opacity=".6" stroke-width="3"/>
+<path d="M150 206 L150 246 L160 238 L170 246 L170 206 Z" fill="#2f5f9e" stroke="#142a48" stroke-width="4"/>
+</g></svg>

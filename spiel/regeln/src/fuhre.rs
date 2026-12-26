@@ -10,7 +10,7 @@ use crate::{
 };
 use std::collections::VecDeque;
 
-const STAPEL: u16 = 7;
+pub const STAPEL: u16 = 7;
 const WEIT: f32 = 42.;
 impl Bau {
     pub(crate) fn stapel_voll(&self) -> bool {
