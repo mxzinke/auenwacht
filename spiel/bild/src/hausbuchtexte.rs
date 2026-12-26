@@ -514,11 +514,11 @@ fn ware(x: Ware) -> Eintrag {
         Ware::Kohl => format!("Wächst in den Gärten der Wohnhäuser, bis {BEET} im Jahr und Haus. Er verdirbt nie und ist damit der einfachste Wintervorrat."),
         Ware::Fisch => "Gibt es das ganze Jahr, im Winter weniger. Was ihr nicht gleich esst, gehört in den Keller oder ins Salz.".into(),
         Ware::Salzfisch => "Verdirbt nie. Auf den Tisch kommt er zuletzt, denn gegessen wird zuerst, was schnell schlecht wird. Räuber mögen ihn auch.".into(),
-        Ware::Bier => "Wird in der Taverne ausgeschenkt, sonst nirgends. Wer dort trinken war, ist ein paar Tage besser gelaunt. Ab dem Dorf fehlt es den Leuten, wenn es keins gibt.".into(),
+        Ware::Bier => "Bier gibt es nur in der Taverne. Es hebt die Laune für ein paar Tage. Ab dem Rang „Dorf“ drückt fehlendes Bier die Stimmung.".into(),
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
         Ware::Eisen => "Aus dem Stollen, wenn darunter eine Eisenader liegt, sonst vom Händler. Der Schmied macht daraus Werkzeug oder Waffen.".into(),
         Ware::Werkzeug => format!("Jeder Arbeitsplatz außer der Schmiede nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.", komma(STUMPF)),
-        Ware::Waffen => "Jede Wache braucht eine, mit dem Schalter am Wachturm eine zweite als Rüstung. Ohne kämpft sie mit bloßen Händen.".into(),
+        Ware::Waffen => "Jede Wache braucht eine Waffe. Am Turm bestellst du eine zweite als Rüstung. Ohne Spieß bleiben die Fäuste.".into(),
         Ware::Salz => "Macht hier niemand. Bestell es, bevor der Fisch verdirbt.".into(),
         Ware::Tuch => format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT),
         Ware::Wein => "Ein Fass reicht für ein Fest mit dem ganzen Dorf. Sobald eins da ist, steht der Knopf dafür unten in der Leiste.".into(),
@@ -539,7 +539,7 @@ fn ware(x: Ware) -> Eintrag {
         Ware::Bier => "Aus demselben Korn wie Brot, nur mit besserer Laune.",
         Ware::Wolle => "Kratzt. Das Schaf sagt nie, ob es das vorher wusste.",
         Ware::Eisen => "Ich hab es gebissen, um zu sehen, ob es echt ist. Es war echt. Der Zahn auch.",
-        Ware::Werkzeug => "Wer einen Hammer hat, dem leiht nie wieder jemand einen zurück.",
+        Ware::Werkzeug => "Wem hab ich den Hammer geliehen? Der Schmied sucht ihn.",
         Ware::Waffen => "Bitte mit dem spitzen Ende zu den anderen. Man muss es dazusagen.",
         Ware::Salz => "Ein Sack Salz, und plötzlich ist jeder in der Familie Koch.",
         Ware::Tuch => "Mein Rock hat schon drei Herren gehabt. Ich glaube, der zweite ist noch drin.",
@@ -698,12 +698,12 @@ fn bau(a: Art) -> Eintrag {
     }
     let viertel = |x: f32| prozent(1. - x);
     let text = match a {
-        Burg => format!("Lager, Rathaus und Notbett in einem: Familien ohne Haus schlafen in der Halle. Ein Klick auf die Burg zeigt Bitten, Vorhaben und den Ausbau. Jede Stufe bringt {BURGKELLER} Plätze mehr. Solange niemand daran gebaut hat, kannst du sie wieder abblasen."),
+        Burg => format!("Familien ohne Haus schlafen in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
         Lager => "Hierhin kommt, was übrig ist, und hier holt jeder, was er braucht. Kurze Wege zählen: Bau das Lager neben die Werkstätten. Ist es übervoll, lockt das Diebe.".into(),
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),
         Uferhaus => format!("Allein tut es nichts. Es muss nah am Wasser stehen und trägt bis zu {ANBAUTEN} Anbauten."),
-        Bauernhof => format!("Allein tut er nichts. Acker und Weide liegen im Umkreis von {:.0} m, zusammen mit dem Stall höchstens {ANBAUTEN}.", Acker.plan().weit),
+        Bauernhof => format!("Acker und Weide dürfen höchstens {:.0} m vom Hof liegen. Mit Stall sind bis zu {ANBAUTEN} Anbauten möglich.", Acker.plan().weit),
         Berghuette => format!("Allein tut sie nichts. Sie muss nah an Fels oder an einer Ader stehen und trägt bis zu {ANBAUTEN} Anbauten."),
         Handwerkerhaus => format!("Allein tut es nichts. Bis zu {ANBAUTEN} Werkstätten lehnen sich daran."),
         Holzfaeller => format!("Fällt Bäume im Umkreis von {REVIER:.0} m und hackt Brennholz, je nachdem, was gerade fehlt. Den Kreis ziehst du mit der Maus in einen anderen Wald. Liegen {STAPEL} Stämme im Hof, wartet er, bis jemand abholt."),
@@ -1069,7 +1069,7 @@ fn thema(x: Thema) -> Eintrag {
                     ),
                 ],
                 format!("Gearbeitet wird, solange es hell ist, im Winter also deutlich kürzer. Fischer stehen eine Stunde früher auf, Bäcker schon um {BACKZEIT:.0} Uhr. An der Sonnenuhr stellst du die Zeit schneller oder hältst sie an."),
-                "Der frühe Vogel fängt den Wurm. Ich mag keinen Wurm.",
+                "Ich weck den Hahn. Der soll mich dann wecken.",
             )
         }
         T::Jahr => (
@@ -1101,7 +1101,7 @@ fn thema(x: Thema) -> Eintrag {
                     reihe("Finden", vec![Bild(z("knopf", "boden"), String::new(), "Bodenschau, neben der Karte"), Pfeil, Bild(z("knopf", "schuerfer"), String::new(), "Schürfer schicken"), Pfeil, b(Art::Stollen)]),
                     reihe("Darin", vec![w(Ware::Eisen, ""), wort("oder"), w(Ware::Kohle, ""), wort(format!("{wenig} bis {viel} Ladungen"))]),
                 ],
-                "Die Bodenschau zeigt, wo eine Ader sein könnte. Das ist nur eine Vermutung und kann falsch sein. Sicher weißt du es, wenn ein Schürfer dort gegraben hat. Ist eine Ader leer, kommt nichts mehr nach.".into(),
+                "Die Bodenschau zeigt mögliche Adern. Schick einen Schürfer hin, um sicherzugehen. Abgebaute Adern füllen sich nie wieder.".into(),
                 "Ich hab auch mal gegraben. Gefunden hab ich einen Maulwurf. Er war nicht erfreut.",
             )
         }
@@ -1157,7 +1157,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("So geht es", vec![Bild(z("knopf", "markt"), String::new(), "Marktknopf unter der Ware"), Pfeil, wort("Zahl einstellen"), Pfeil, wort("darüber wird verkauft")]),
                 reihe("Bleibt immer", vec![Bild(z("knopf", "bauen"), String::new(), "Was Baustellen noch brauchen"), wort("für Baustellen"), Zeile, Bild(z("grund", "hunger"), String::new(), "Essen, solange jemand hungert"), wort("Essen, wenn jemand hungert"), Zeile, Bild(z("grund", "kalt"), String::new(), "Brennholz, solange jemand friert"), wort("Brennholz, wenn jemand friert")]),
             ],
-            "Unter die eingestellte Zahl geht kein Händler. Unter ihrem Wert geht keine Ware weg, außer du erlaubst es am Marktstand. Dann reicht der halbe.".into(),
+            "So viel, wie du einstellst, bleibt fürs Dorf. Am Marktstand kannst du den Verkauf unter Wert erlauben. Dann ist der halbe Wert das Mindeste.".into(),
             "Wir verkaufen nur, was wir nicht brauchen. Ich hab mich versteckt.",
         ),
         T::Bestellen => (
@@ -1167,8 +1167,8 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} bestellten Ladungen"))]),
                 reihe("Fuhre vom Nachbarn", vec![geh(Seite::Rang(Rang::Dorf)), w(Ware::Stein, regeln::nachbarfuhre::LADUNG[0].1), Pfeil, taler(200), wort(format!("nach {} Tagen", regeln::nachbarfuhre::TAGE))]),
             ],
-            format!("Bestell im Vorrat oder im Marktblatt, der Preis steht fest, bezahlt wird am Wagen. Rät der Vogt dazu, schickt erst der Haken die Bestellung ab. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch außer der Reihe. Eilt es, schickt der Nachbar eine ganze Fuhre: gleich bezahlt, bald vor der Burg abgeladen, und jede weitere in derselben Jahreszeit kostet mehr."),
-            "Ich hab mal einen Bären bestellt. Es war ein Tippfehler. Im Kopf.",
+            format!("Bestell im Vorrat oder am Markt. Rät Wendelin zum Kauf, schickst du die Bestellung mit dem Haken ab. Am Wagen zahlst du den festen Stückpreis. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch zwischen Markttagen. Die Fuhre vom Nachbarn bezahlst du sofort. Sie kommt vor die Burg. Jede weitere kostet in derselben Jahreszeit mehr."),
+            "Ich schrieb „Beeren“. Wer hat den Bären angenommen?",
         ),
         T::Winterkohl => (
             "Wenn der Winter zu lang wird.",
@@ -1204,7 +1204,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Wanderer", vec![Bild(z("grund", "koffer"), String::new(), "Will ein Bett"), wort("bleibt und packt mit an, oder nur eine Nacht")]),
                 reihe("Eis", vec![w(Ware::Brennholz, EISFEUER), Pfeil, w(Ware::Fisch, ""), wort("beißt schneller, oder alle rutschen")]),
             ],
-            format!("Jede Antwort gilt {FRAGETAGE} Tage, und man sieht sie: am Rauch, am Ufer, an den Gesichtern. Kräftig einheizen geht nur, wenn das Holz trotzdem bis zum Frühling reicht. Wer nichts sagt, bekommt den Winter wie immer."),
+            format!("Bei Öfen und Eis gilt die Wahl {FRAGETAGE} Tage. Mehr heizen geht nur, wenn das Holz bis zum Frühling reicht. Den Wanderer nimmst du auf oder beherbergst ihn über Nacht. Ohne Antwort bleibt alles beim Alten."),
             "Der Winter fragt mich auch immer was. Meistens, wo meine Handschuhe sind.",
         ),
         T::Streng => (
@@ -1266,7 +1266,7 @@ fn thema(x: Thema) -> Eintrag {
                 "So viele kommen noch, wenn er zu ist.",
                 vec![reihe("Räuber", zeile(0)), reihe("Diebe", zeile(1)), reihe("Kosten", vec![b(Art::Mauer), b(Art::Tor), b(Art::Eckturm)])],
                 "Holz, Stein, Stein mit Wehrgang: Jede Stufe hält mehr ab. Das zählt nur, wenn der Ring ganz geschlossen ist. Eine Lücke, und er hilft gar nicht. Beschädigte Stücke flicken die Leute selbst.".into(),
-                "Die Mauer hält alles draußen. Bis auf die Schwiegermutter.",
+                "Die Mauer ist dicht. Wer hat die Gans reingelassen?",
             )
         }
         T::Raeuber => (
@@ -1285,7 +1285,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Lockt an", vec![Bild(z("grund", "vollesregal"), String::new(), "Volle Regale"), Bild(z("grund", "dunkel"), String::new(), "Dunkle Ecken"), Bild(z("grund", "unbewacht"), String::new(), "Keine Wache in der Nähe")]),
                 reihe("Hilft", vec![b(Art::Wachturm), wort(format!("Laterne: {:.0} m", regeln::nacht::LATERNE)), t(T::Ring), b(Art::Lager)]),
             ],
-            "Er sucht sich die teuerste Ware in einem dunklen, unbewachten Lager oder einer Werkstatt. Wohnhäuser und die Burg lässt er in Ruhe. Siehst du ihn, klick ihn an: rufen oder leise zwei Wachen schicken.".into(),
+            "Der Dieb sucht die teuerste Ware in dunklen, unbewachten Lagern und Werkstätten. Burg und Wohnhäuser meidet er. Klick ihn an. Ein Ruf rettet die Beute. Zwei Wachen können ihn leise fassen.".into(),
             "Mir hat mal einer die Socken geklaut. Er hat sie zurückgebracht.",
         ),
         T::Wachen => (
@@ -1308,7 +1308,7 @@ fn thema(x: Thema) -> Eintrag {
             "Ich hab auch gelöscht. Mit Bier. Es gab Beschwerden.",
         ),
         T::Nachbarn => (
-            "Drei Herren, drei Meinungen.",
+            "Drei Nachbarn, drei Wappen.",
             vec![
                 reihe("Ansehen", vec![Bild(z("grund", "zank"), "−3".into(), "Schlechter geht es nicht"), Pfeil, Bild(z("grund", "wort"), "+5".into(), "Besser geht es nicht")]),
                 reihe("Ab", vec![Bild(z("grund", "wort"), regeln::herren::SCHICKT.to_string(), "Ansehen"), Pfeil, t(T::Zuzug), wort("schickt Familien"), Zeile, Bild(z("grund", "wort"), regeln::herren::SCHUETZT.to_string(), "Ansehen"), Pfeil, t(T::Raeuber), wort("hält Räuber zurück")]),
@@ -1325,7 +1325,7 @@ fn thema(x: Thema) -> Eintrag {
             (
                 "Wofür Taler gut sind.",
                 vec![reihe("Meisterlohn", v), reihe("Auch", vec![t(T::Feste), t(T::Meister), Klebt, taler(meister::HANDGELD), t(T::Bulle), Klebt, taler(bulle::PREIS)])],
-                format!("Ein fremder Meister kommt, wenn du ihn bezahlst, Steine und Bretter gibt das Dorf dazu. Neue Ideen gibt es eine nach der anderen, ab {} Talern in der Truhe zwei zugleich. Du findest sie an der Burg. Jedes fertige hebt für immer die Laune.", regeln::vorhaben::VOLLE_TRUHE),
+                format!("In der Burg wählst du ein großes Vorhaben. Du zahlst den Meister, das Dorf liefert Steine und Bretter. Ab {} Talern in der Truhe stehen zwei Ideen zugleich zur Wahl. Jedes fertige Vorhaben hebt die Laune dauerhaft.", regeln::vorhaben::VOLLE_TRUHE),
                 "Eine Statue von mir war auch im Gespräch. Das Gespräch war kurz.",
             )
         }
@@ -1335,7 +1335,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Anlässe", vec![w(Ware::Wein, 1), wort("ein Fass aufmachen"), Zeile, t(T::Markttag), wort("Jahrmarkt"), Zeile, geh(Seite::Rang(Rang::Dorf)), wort("ein neuer Rang"), Zeile, Bild(z("knopf", "fest"), String::new(), "Kirchweih"), wort("Kirchweih, sobald ein Brunnenhaus begonnen ist")]),
                 reihe("Bringt", vec![Stueck::Wiegt(z("grund", "fest"), "gute Laune", Grund::Fest.wiegt(1.)), wort("drei Tage lang")]),
             ],
-            format!("Gefeiert wird am selben Abend, nach 20 Uhr am nächsten. Eine Kirchweih kostet {KIRCHWEIH} Taler und einen für jeden Kopf im Dorf. Sie geht nicht im Winter und höchstens alle {RUHE} Tage."),
+            format!("Ab 20 Uhr feiern wir erst am nächsten Abend, sonst noch heute. Kirchweih kostet {KIRCHWEIH} Taler und einen je Einwohner. Sie geht nur alle {RUHE} Tage und nie im Winter."),
             "Ich tanze nur, wenn keiner schaut. Deshalb schauen immer alle.",
         ),
         T::Meister => (
@@ -1388,10 +1388,10 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Verschieben", vec![Bild(z("zeiger", "greifen_64"), String::new(), "Links ziehen"), wort("links ziehen, oder an den Bildrand")]),
                 reihe("Drehen", vec![Bild(z("knopf", "rechts"), String::new(), "Rechts ziehen"), wort("rechts ziehen")]),
                 reihe("Näher", vec![Bild(z("knopf", "suche"), String::new(), "Mausrad"), wort("Mausrad")]),
-                reihe("Trackpad", vec![wort("zwei Finger verschieben, spreizen zoomt")]),
+                reihe("Tastfeld", vec![wort("Mit zwei Fingern ziehen oder spreizen")]),
                 reihe("Zurück", vec![Bild(z("bau", "burg"), String::new(), "Zur Burg, neben der Karte"), wort("Knopf „Zur Burg“ neben der Karte")]),
             ],
-            "Gezoomt wird immer auf die Stelle unter dem Mauszeiger. Ein Klick auf die kleine Karte bringt dich sofort dorthin.".into(),
+            "Du holst die Stelle unter dem Mauszeiger näher heran. Klick auf die kleine Karte, um dorthin zu springen.".into(),
             "Von oben sehen wir alle gleich aus. Ich bin der mit der Mütze.",
         ),
         T::Werkzeughand => (
@@ -1413,7 +1413,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Bei den Leuten", zeichenliste(GRUENDE)),
                 reihe("Zeit", zeichenliste(ZEIT)),
             ],
-            "Bleib mit der Maus auf einem Zeichen stehen, dann sagt es, was es gerade meint. Das geht im ganzen Spiel.".into(),
+            "Halte die Maus kurz über ein Zeichen, um seine Bedeutung zu lesen.".into(),
             "Ein Zeichen fehlt: das für „Wendelin hat recht“. Es war nie nötig.",
         ),
     };
