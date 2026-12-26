@@ -1,6 +1,6 @@
 //! cargo run --release --example geld -- [days] [seeds] [first seed]
 //! Where the thalers come from and where they go, season by season, and when each of the big things was on offer,
-//! could be paid, was begun and stood. EINFACH=1 the plain stand-in, FADEN=n threads (6), ABENDE=1 one line a day.
+//! could be paid, was begun and stood. EINFACH=1 the plain stand-in, TAUB=1 who does not save when Wendelin names something, FADEN=n threads (6), ABENDE=1 one line a day.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -36,6 +36,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     s.tuechtig = std::env::var_os("EINFACH").is_none();
+    s.hoert = std::env::var_os("TAUB").is_none();
     let abende = std::env::var_os("ABENDE").is_some();
     let mut l = Lauf { saat, rang: [NIE; 6], posten: vec![], verkauft: vec![], gekauft: vec![], uebrig: vec![], stand: vec![], bauten: Art::VORHABEN.into_iter().chain([Art::Stadtkirche]).map(|a| (a, [NIE; 4])).collect(), bulle: [NIE; 4], kirchweih: vec![], kirche: vec![], grund: [0; 6], fehlt: vec![], ziel: NIE };
     let (mut gelesen, mut stunde, mut kw) = (0, 99, 0);

@@ -66,28 +66,33 @@ fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
     (0..7).for_each(|i| luft.set_glow_level(i as i32, [0.8, 0.4, 0.1].get(usize::wrapping_sub(i, ab)).copied().unwrap_or(0.)));
 }
 
+/// What all shaders share has to be there before the first of them is read.
+pub fn angaben() {
+    let mut rs = RenderingServer::singleton();
+    static EINMAL: std::sync::Once = std::sync::Once::new();
+    EINMAL.call_once(|| {
+        for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "kantenlicht", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
+            if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
+                let (typ, wert) = match name {
+                    "gluehen" | "kantenlicht" => (Typ::FLOAT, 1f32.to_variant()),
+                    "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
+                    "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
+                    "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
+                    "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
+                    "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
+                    "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
+                    "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
+                    _ => (Typ::FLOAT, 0f32.to_variant()),
+                };
+                rs.global_shader_parameter_add(name, typ, &wert);
+            }
+        }
+    });
+}
 impl Licht {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let mut rs = RenderingServer::singleton();
-        static EINMAL: std::sync::Once = std::sync::Once::new();
-        EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "kantenlicht", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
-                if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
-                    let (typ, wert) = match name {
-                        "gluehen" | "kantenlicht" => (Typ::FLOAT, 1f32.to_variant()),
-                        "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
-                        "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
-                        "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
-                        "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
-                        "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                        "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
-                        "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
-                        _ => (Typ::FLOAT, 0f32.to_variant()),
-                    };
-                    rs.global_shader_parameter_add(name, typ, &wert);
-                }
-            }
-        });
+        angaben();
         let mut luft = Environment::new_gd();
         let mut kuppel = godot::classes::Sky::new_gd();
         kuppel.set_radiance_size(godot::classes::sky::RadianceSize::SIZE_32);

@@ -26,6 +26,14 @@ pub struct Winter {
     /// First day under market rights, counted from one.
     #[serde(default)]
     markt: u32,
+    /// How the ovens are fed and until when, see winterfrage.rs.
+    #[serde(default)]
+    pub(crate) stuben: Option<(f32, f64)>,
+    /// Fires beside the stages, and until when.
+    #[serde(default)]
+    pub(crate) feuer: (Vec<Ort>, f64),
+    #[serde(default)]
+    pub(crate) rutsch: f64,
 }
 /// One in every three years, and never two in a row.
 pub fn faellig(saat: u64, jahr: u32) -> bool {

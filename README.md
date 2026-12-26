@@ -32,7 +32,7 @@
 
 | | |
 |---|---|
-| ![Räuber lagern im Wald](docs/bilder/raeuber.jpg) | ![Die Burg](docs/bilder/burg.jpg) |
+| ![Räuber rammen das Tor](docs/bilder/raeuber.jpg) | ![Die Burg](docs/bilder/burg.jpg) |
 
 **Wendelin, der Vogt, hilft.** Er zeigt, was als Nächstes dran ist, und ein Klick auf sein Bild tut es. Wer ihn nicht braucht, stellt ihn auf „nur auf Zuruf“.
 

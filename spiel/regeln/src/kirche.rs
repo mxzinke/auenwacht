@@ -24,7 +24,7 @@ pub enum Abschnitt {
 }
 use Abschnitt as A;
 /// What the lord answers when the master asks. Every answer shows on the building for ever.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Wahl {
     Weiter,
     /// Dressed stone from far away, or what lies about here.

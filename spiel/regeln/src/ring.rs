@@ -1122,6 +1122,33 @@ impl Welt {
         self.wehrziel = self.ausbau().ok_or(Nein::Gesperrt)?.0;
         Ok(())
     }
+    /// The next stage is ordered, and not one stone of it is set yet: then it can still be called off.
+    pub fn ausbau_haltbar(&self) -> bool {
+        let mut neu = self.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe >= self.wehrziel);
+        let alt = self.bauten.iter().any(|b| b.art == Mauer && b.steht_als() < self.wehrziel);
+        alt && neu.all(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_some()) && b.verbaut.summe() == 0 && b.fortschritt <= 0.)
+    }
+    /// The scaffold comes down again, and what was carried there lies beside it for the next one.
+    pub(crate) fn ausbau_halten(&mut self) -> Result<(), Nein> {
+        if !self.ausbau_haltbar() {
+            return Err(Nein::Gesperrt);
+        }
+        self.wehrziel -= 1;
+        let auf: Vec<u32> = self.bauten.iter().filter(|b| b.stufe > self.wehrziel && b.wehr.as_ref().is_some_and(|w| w.steht.is_some())).map(|b| b.id).collect();
+        for id in auf {
+            self.raeume_bau(id, false);
+            let Some(b) = self.bau_mut(id) else { continue };
+            let Some(alt) = b.wehr.as_mut().and_then(|w| w.steht.take()) else { continue };
+            (b.stufe, b.fortschritt) = (alt, 1.);
+            b.verbaut = b.preis();
+            let (tuer, rest) = (b.tuer(), std::mem::take(&mut b.lager));
+            for (w, n) in rest.paare() {
+                self.lege_hin(tuer, w, n);
+            }
+        }
+        self.hof_geaendert();
+        Ok(())
+    }
     /// Robbers are about who did not just come to steal quietly.
     pub fn alarm(&self) -> bool {
         self.banden.iter().any(|b| b.stuermt())

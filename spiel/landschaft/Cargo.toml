@@ -11,3 +11,5 @@ members = ["schau"]
 [dependencies]
 godot = { version = "0.5.6", features = ["experimental-godot-api"] }
 regeln = { path = "../regeln" }
+# A second stack for the thread that draws, so that a village is built in short breaths, see atem.rs.
+corosensei = "0.3.4"
