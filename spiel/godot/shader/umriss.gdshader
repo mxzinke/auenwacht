@@ -9,9 +9,10 @@ uniform sampler2D tiefe : hint_depth_texture, filter_nearest;
 uniform vec3 farbe : source_color = vec3(1., .86, .52);
 uniform float fuellung = 0.;
 uniform float luft = .12;
+uniform float ab = 0.;
 
 void fragment() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefe, SCREEN_UV).r, 1.);
 	ALBEDO = farbe;
-	ALPHA = max(.002, fuellung * smoothstep(luft, luft + .18, -VERTEX.z + p.z / p.w));
+	ALPHA = max(.002, fuellung * smoothstep(ab * .6, ab + .01, -VERTEX.z) * smoothstep(luft, luft + .18, -VERTEX.z + p.z / p.w));
 }

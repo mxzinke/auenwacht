@@ -280,6 +280,7 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
             for x in [&mut maske, &mut linie] {
                 x.set_shader_parameter("farbe", &farbe.to_variant());
                 x.set_shader_parameter("luft", &luft.to_variant());
+                x.set_shader_parameter("ab", &15f32.to_variant());
             }
             maske.set_next_pass(&linie);
             let mut sicht = ShaderMaterial::new_gd();
