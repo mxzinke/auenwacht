@@ -228,7 +228,7 @@ impl Welt {
         p.push_back(tu(Haltung::Stehen, lang));
     }
     /// The foot of the wall on our side, right below.
-    fn innenfuss(&self, ort: Ort) -> Ort {
+    pub(crate) fn innenfuss(&self, ort: Ort) -> Ort {
         if let Some((fuss, _)) = self.festleiter(ort) {
             return fuss;
         }

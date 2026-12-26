@@ -136,6 +136,8 @@ impl Boden {
         let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
         let liegt = ImageTexture::create_from_image(&druck(&[])).unwrap();
         let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "pflasterlage", "feld", "gestein", "wellen", "streu"]);
+        // Last of all that is solid: under houses, walls and people the chip then has nothing left to paint.
+        erde.set_render_priority(1);
         let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());

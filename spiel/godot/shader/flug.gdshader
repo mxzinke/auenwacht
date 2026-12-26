@@ -15,6 +15,7 @@ void process(){
     } else if(art!=7) {
         VELOCITY.xz+=wind*DELTA*.30;
         if(art==4) VELOCITY.y-=.91*DELTA;
+        if(art==9) VELOCITY*=exp(-3.4*DELTA);
     }
     TRANSFORM[3].xyz+=VELOCITY*DELTA;
     if(art==7){
