@@ -52,7 +52,7 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 
 **Straßen:** Ein Klick auf einen Trampelpfad lässt das Stück leuchten und zeigt Meter, Steine und wie viel schneller man darauf vorankommt, zu Fuß und mit Rädern. Kies oder Pflaster ist ein weiterer Klick. Eigene Linien zieht man mit gedrückter Maustaste oder von Klick zu Klick. Wo ein Bach im Weg ist, gehört die Brücke dazu.
 
-**Mauer:** Ecke für Ecke klicken, der letzte Klick auf die erste Ecke schließt den Ring. Danach lassen sich die Ecken noch ziehen. Türme setzen sich an die Ecken, Tore dorthin, wo die Leute gehen. „Ring vorschlagen“ zeichnet eine passende Linie um das ganze Dorf.
+**Mauer:** Ecke für Ecke klicken, der letzte Klick auf die erste Ecke schließt den Ring. Danach lassen sich die Ecken noch ziehen. Türme setzen sich an die Ecken, Tore dorthin, wo die Leute gehen. Nimmt die Linie einem Hof den Platz für seine zwei Äcker, zeigt ein Ackerbild mit roter Zahl am Zeiger, wie viele ihm bleiben. „Ring vorschlagen“ zeichnet eine passende Linie um das ganze Dorf.
 
 Was hier niemand macht, bringt der Händler: am Haus oder im Marktblatt bestellen, bezahlt wird am Markttag.
 

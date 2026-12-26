@@ -341,6 +341,29 @@ impl Welt {
         z.zu = !z.stuecke.is_empty() && self.haelt_dicht(&w).1.is_ok();
         z
     }
+    /// How many fields the farm worst off could still have with this line there, counting those it has. Only if the line costs it one of
+    /// the two it wants; a field may lie on either side of the wall.
+    pub fn felder_nach(&self, z: &Zug) -> Option<usize> {
+        const WILL: usize = 2;
+        let hat = |hof: &Bau| self.bauten.iter().filter(|b| b.art == Acker && b.an == Some(hof.id)).count();
+        let hoefe: Vec<&Bau> = self.bauten.iter().filter(|b| b.art == Bauernhof && !b.abriss && hat(b) < WILL).collect();
+        if hoefe.is_empty() || !z.stuecke.iter().any(|s| s.nein.is_none() && !s.natur) {
+            return None;
+        }
+        let mut w = self.clone();
+        w.offen = w.offen.max(crate::wunsch::REIHE.iter().position(|a| *a == Acker).unwrap());
+        // One still going up counts as well: that is when the ring gets drawn too early.
+        w.bauten.iter_mut().filter(|b| b.art == Bauernhof).for_each(|b| b.fortschritt = 1.);
+        let vorher = w.clone();
+        for (i, s) in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur).enumerate() {
+            w.bauten.push(Bau { id: u32::MAX - i as u32, ort: s.ort, dreh: s.dreh, wehr: Some(Wehr { a: s.a, b: s.b, ..Wehr::neu() }), ..w.leer(s.art) });
+        }
+        hoefe.into_iter().filter_map(|h| {
+            let platz = |w: &Welt| WILL.min(hat(h) + w.feldplaetze(h, WILL - hat(h)));
+            let danach = platz(&w);
+            (danach < WILL && danach < platz(&vorher)).then_some(danach)
+        }).min()
+    }
     fn zug_roh(&self, grund: &[Grund], punkte: &[Ort], zu: bool, wege: &[Vec<Ort>], weicht: bool) -> Zug {
         let mut z = Zug::default();
         let mut punkte = punkte.to_vec();

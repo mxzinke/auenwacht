@@ -701,3 +701,47 @@ fn der_umbau_laesst_sich_abblasen() {
     assert!(w.befehl(Befehl::AusbauHalt).is_err());
     w.bilanz().unwrap();
 }
+
+/// Whoever fences before the farm has its fields may take it the room for them, in one of ninety-six valleys the stand-in did.
+/// What the pointer says then is what is left afterwards.
+#[test]
+fn wer_dem_hof_die_felder_nimmt_erfaehrt_es() {
+    let (mut knapp, mut alle) = (0, 0);
+    for saat in 0..6 {
+        let mut w = Welt::neu(saat);
+        w.wehr_frei = true;
+        w.schritt();
+        w.offen = wunsch::REIHE.iter().position(|a| *a == Art::Acker).unwrap();
+        let orte = |um: Ort, von: f32, n: usize| (0..n).map(move |k| (von + (k as f32).sqrt() * 1.2, k as f32 * 2.399)).map(move |(r, a)| ([um[0] + r * a.sin(), um[1] + r * a.cos()], a));
+        let Some((o, d)) = orte([0., 0.], 16., 900).find(|&(o, d)| w.pruefe(Art::Bauernhof, o, d).is_ok() && w.traegt_alle(Art::Bauernhof, o, d, &[Art::Acker; 2])) else { continue };
+        let hof = w.stelle_hin(Art::Bauernhof, o, d);
+        let platz = |w: &Welt| w.anbauplaetze(Art::Acker).len().min(2);
+        // Houses crowd in until there is hardly room for one field more.
+        for (p, d) in orte(o, 12., 900).step_by(7) {
+            if w.anbauplaetze(Art::Acker).len() > 1 && w.pruefe(Art::Wohnhaus, p, d).is_ok() {
+                w.stelle_hin(Art::Wohnhaus, p, d);
+            }
+        }
+        let vorher = platz(&w);
+        // One line across each of the last places, one beside it, one far away.
+        for (f, _) in w.anbauplaetze(Art::Acker) {
+            for quer in [0., 7., 40.] {
+                let linie = [[f[0] - 9., f[1] + quer], [f[0] + 9., f[1] + quer]];
+                let z = w.zug(&linie, false, &[]);
+                let gesagt = w.felder_nach(&z);
+                // The same while the farm is going up.
+                let mut bau = w.clone();
+                bau.bau_mut(hof).unwrap().fortschritt = 0.4;
+                assert_eq!(bau.felder_nach(&z), gesagt, "Saat {saat}, {quer} m");
+                let mut fertig = w.clone();
+                fertig.zug_hin(&linie, false, 0);
+                let danach = platz(&fertig);
+                assert_eq!(gesagt, (danach < vorher).then_some(danach), "Saat {saat}, {quer} m: {vorher} before, {danach} after");
+                knapp += gesagt.is_some() as u32;
+                alle += 1;
+            }
+        }
+    }
+    println!("{knapp} von {alle} knapp");
+    assert!(knapp >= 3 && knapp < alle, "{knapp} von {alle}");
+}

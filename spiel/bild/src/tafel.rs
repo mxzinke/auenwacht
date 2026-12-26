@@ -833,6 +833,16 @@ impl Werk {
         }
         z.add_child(&self.bild(bild("lage", "wartet"), 28., "So viele Tage, bis alles steht. Es wächst Stück für Stück, wie das Holz kommt."));
         z.add_child(&self.text(&format!("{} {}", s.tage, if s.tage == 1 { "Tag" } else { "Tage" }), 19, hell));
+        // The line takes a farm its fields: so many are left.
+        if let Some(n) = s.felder {
+            let mut p = self.zeile(3);
+            p.set_mouse_filter(MouseFilter::PASS);
+            p.hinweis("So viele Äcker hätte der Hof dann noch. Zwei will er.");
+            p.add_child(&self.bild(baubild(Art::Acker), 34., ""));
+            p.add_child(&self.text(&n.to_string(), 21, hell));
+            knapp(&p);
+            z.add_child(&p);
+        }
     }
     fn regler(&self, wert: f32, was: fn(f32) -> Wunsch) -> Gd<HSlider> {
         let mut s = HSlider::new_alloc();

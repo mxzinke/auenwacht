@@ -1142,6 +1142,12 @@ impl Welt {
             }
         }
     }
+    /// How many fields find room at this farm, done or not, looked for up to `n`.
+    pub(crate) fn feldplaetze(&self, hof: &Bau, n: usize) -> usize {
+        let mut aus = vec![];
+        self.ringsum(Acker, hof, n, &mut aus);
+        aus.len()
+    }
     /// Places around a house where this could lean: the picture lights them up.
     pub fn anbauplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
         let plan = art.plan();
