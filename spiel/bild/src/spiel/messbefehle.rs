@@ -143,6 +143,12 @@ impl Spiel {
             godot_print!("SPUR einfarbig {}: {n}", z(1));
             return true;
         }
+        // leer WORD, voll WORD: like fort and zurueck, but only the surfaces with that shader and not the whole mesh they belong to.
+        if let ("leer" | "voll", Some(wort)) = (l[0].as_str(), l.get(1)) {
+            let n = einfarbig::leere(self.base().get_tree().get_root().unwrap().upcast(), wort, l[0] == "leer");
+            godot_print!("SPUR {} {wort}: {n}", l[0]);
+            return true;
+        }
         // fort [WORD]: hides whatever is drawn with a shader of that name or everything, zurueck shows it again. For measuring what it costs.
         if l[0] == "fort" || l[0] == "zurueck" {
             if let Some(s) = &mut self.stufen {

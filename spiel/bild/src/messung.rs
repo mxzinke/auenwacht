@@ -75,7 +75,7 @@ const TEILE: [(&str, &[&str], &[&str]); 22] = [
     ("Dinge", &["fort ding"], &["zurueck ding"]),
     ("Leute", &["fort kleid"], &["zurueck kleid"]),
     ("Tiere", &["fort fell"], &["zurueck fell"]),
-    ("Fenster", &["fort glas"], &["zurueck glas"]),
+    ("Fenster", &["leer glas"], &["voll glas"]),
     ("Boden", &["fort boden"], &["zurueck boden"]),
     ("Wasser", &["fort wasser"], &["zurueck wasser"]),
     ("Alles in einer Farbe", &["einfarbig 1"], &["einfarbig 0"]),
