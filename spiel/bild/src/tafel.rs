@@ -1224,7 +1224,9 @@ impl Tafel {
         if self.hinweis.1 < 0.25 || self.hinweis.2.is_some() {
             return;
         }
-        let innen = zettel::gemalt(&k).map_or_else(|| self.werk.text(&self.hinweis.0, 18, false).upcast(), |z| z());
+        let gemalt = zettel::gemalt(&k);
+        let gross = gemalt.is_some();
+        let innen = gemalt.map_or_else(|| self.werk.text(&self.hinweis.0, 18, false).upcast(), |z| z());
         let mut r = self.werk.rahmen("sprechblase", 10.);
         r.add_child(&innen);
         stumm(&r.clone().upcast());
@@ -1241,6 +1243,11 @@ impl Tafel {
             Vector2::new(f.position.x - g.x - 6., mitte.y)
         } else if let Some(f) = hier(&self.seite) {
             Vector2::new(f.end().x + 6., mitte.y)
+        } else if gross && z.end().x + g.x + 24. < b.x {
+            // A big slip stands beside its tile: the buttons below belong to it and stay free.
+            Vector2::new(z.end().x + 16., z.position.y - 12.)
+        } else if gross && z.position.x > g.x + 24. {
+            Vector2::new(z.position.x - g.x - 16., z.position.y - 12.)
         } else if z.end().y + g.y + 14. < b.y {
             // On a sheet the number one is changing stands above its buttons.
             Vector2::new(mitte.x, z.end().y + 6.)
