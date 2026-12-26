@@ -185,7 +185,8 @@ void fragment(){
         float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
         float platz=smoothstep(.20,.60,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
         c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
-        trampel=smoothstep(.22,.40,saum);
+        // Through a ford it goes on under water, washed out.
+        trampel=smoothstep(.22,.40,saum)*mix(1.,.42,smoothstep(.06,-.05,hoehe));
         // Two ruts run where the wheels go, always as far from the edge.
         float spur=(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
         vec3 wegfarbe=sand*vec3(.74,.73,.72)*(.86+.22*smoothstep(.3,.9,band)+.24*(fleck.r-.5));
@@ -252,7 +253,7 @@ void fragment(){
         // Wet stones along the edge are darker than the dry ones above them.
         vec3 kiesbett=schotter.rgb*vec3(.62,.62,.58)*(.62+.7*schotter.a);
         float feuchtrand=smoothstep(.40,.62,bett+rand*.10);
-        c=mix(c,kiesbett*(1.-.46*feuchtrand*(1.-ufer)),smoothstep(.24,.50,bett+rand*.14)*(1.-.9*ufer*step(hoehe,.12)));
+        c=mix(c,kiesbett*(1.-.46*feuchtrand*(1.-ufer)),smoothstep(.24,.50,bett+rand*.14)*(1.-.9*ufer*smoothstep(.70,.25,hoehe)));
         fliesst=gegraben ? 0. : smoothstep(.60,.70,bett+rand*.12);
         vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;
         // Blend two short descents so the flow follows bends without stretching.

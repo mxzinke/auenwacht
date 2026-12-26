@@ -20,7 +20,7 @@ struct Eis {
     vec4 wolke;
     vec2 rau;
 };
-Eis eisdecke(vec2 p,float tief,float tiefe,vec3 sonne) {
+Eis eisdecke(vec2 p,float tief,vec4 zug,vec3 sonne) {
     Eis e;
     e.wolke=texture(feld,p*.021);
     e.fein=texture(eisbild,mat2(vec2(.83,.56),vec2(-.56,.83))*p*.137+.3);
@@ -45,6 +45,16 @@ Eis eisdecke(vec2 p,float tief,float tiefe,vec3 sonne) {
         haut=mix(haut,gebrochen,morsch);
         e.rand=mix(e.rand,gebrochen*(1.-smoothstep(fuge+.06,fuge+.26,e.bild.a))*smoothstep(0.,.05,fuge),morsch);
     }
+    // Before that it rots: holes open in the middle of the plates, and around them the ice stands full of water.
+    float faul=0.;
+    if (tau>.2) {
+        float wo=.50*zug.r+.30*zug.a+.20*e.wolke.g+.10*(e.fein.a-.5)+.05*(e.fein.r-.3);
+        float ab=mix(.70,.50,smoothstep(.2,.75,tau));
+        faul=smoothstep(ab-.09,ab,wo);
+        float loch=smoothstep(ab,ab+.018,wo);
+        haut*=1.-loch;
+        e.rand*=1.-loch;
+    }
     e.decke=haut*smoothstep(-.02,.03,tief);
     e.nah=smoothstep(-6.,-.5,roh);
     // Snow lies in drifts along the wind, thick ice carries more of it. On the slide the feet keep it away.
@@ -64,7 +74,7 @@ Eis eisdecke(vec2 p,float tief,float tiefe,vec3 sonne) {
     e.schnee*=1.-spur;
     e.bild.r*=1.-.6*spur;
     e.wolke.rg*=1.-.45*spur;
-    e.nass=smoothstep(.05,.5,tau)*smoothstep(.40,.60,e.wolke.g+.22*(e.fein.a-.5)+.16*tau);
+    e.nass=max(faul,smoothstep(.03,.30,tau)*smoothstep(.40,.60,e.wolke.g+.22*(e.fein.a-.5)+.30*tau));
     e.rau=(e.fein.rg-.3)*.05*(1.-e.nass)*(1.-.8*spur);
     return e;
 }
@@ -91,10 +101,15 @@ vec3 eisfarbe(Eis e,vec2 p,vec3 wasser,vec3 spiegel,float fresnel,float abend) {
     vec3 pulver=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),smoothstep(.2,.95,e.schnee))*(.92+.20*e.wolke.g);
     pulver*=mix(vec3(1.),vec3(.605,.65,.73),tageslicht)*(1.+.24*e.wehe*tageslicht);
     c=mix(c,pulver,e.schnee*.95);
-    // Thaw: grey, wet, darker in the puddles, light along the broken edges.
-    float grau=smoothstep(.04,.45,tau);
-    c=mix(c,mix(vec3(.200,.255,.285),vec3(.330,.385,.415),e.wolke.a+.3*(e.bild.g-.5)),grau*.62*(1.-.4*riss));
-    c=mix(c,mix(vec3(.070,.125,.150),spiegel,.25+.6*fresnel),e.nass*grau*.70);
-    c=mix(c,vec3(.46,.54,.61),e.rand*(.34+.4*grau));
+    // Thaw: the white goes first. What is left is dark and full of water, one looks through it into the depth,
+    // and only the thickest plates keep a grey crust.
+    float grau=smoothstep(.01,.16,tau);
+    float kruste=smoothstep(.52,.74,.6*e.wolke.a+.4*e.bild.g+.25*(e.fein.a-.5))*(1.-smoothstep(.15,.75,tau));
+    vec3 dunkel=mix(wasser*.62+vec3(.010,.020,.026),vec3(.150,.200,.222),.34+.36*e.bild.g);
+    dunkel=mix(dunkel,vec3(.235,.290,.315),kruste*.7);
+    dunkel=mix(dunkel,vec3(.28,.34,.38),riss*.35);
+    c=mix(c,dunkel,grau*.90);
+    c=mix(c,mix(wasser*.70,spiegel,.18+.6*fresnel),e.nass*grau*.75);
+    c=mix(c,vec3(.46,.54,.61),e.rand*(.34+.22*grau));
     return c;
 }
