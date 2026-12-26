@@ -61,6 +61,19 @@ struct Lauf {
     alt: [f64; 2],
     /// When the last piece of Godot's own work began.
     seit: f64,
+    /// What every thread had worked when it began, and when that was.
+    faeden: Faeden,
+    anfang: Option<std::time::Instant>,
+}
+/// Threads by number: their name and the milliseconds they have worked.
+type Faeden = std::collections::BTreeMap<u32, (String, f64)>;
+/// Only Linux tells about the others.
+fn faeden() -> Faeden {
+    let lies = |o: &std::path::Path| {
+        let ns: f64 = std::fs::read_to_string(o.join("schedstat")).ok()?.split(' ').next()?.parse().ok()?;
+        Some((o.file_name()?.to_str()?.parse().ok()?, (std::fs::read_to_string(o.join("comm")).ok()?.trim().to_string(), ns / 1e6)))
+    };
+    std::fs::read_dir("/proc/self/task").into_iter().flatten().flatten().filter_map(|t| lies(&t.path())).collect()
 }
 impl Lauf {
     fn dazu(&mut self, teil: &'static str, ms: f64) {
@@ -209,7 +222,7 @@ pub fn beginne(name: &str, bilder: usize) {
             })
         }));
     }
-    LAUF.set(Some(Lauf { name: name.into(), noch: bilder, ..Default::default() }));
+    LAUF.set(Some(Lauf { name: name.into(), noch: bilder, faeden: faeden(), anfang: Some(std::time::Instant::now()), ..Default::default() }));
 }
 /// At the start of every picture: closes the one before.
 pub fn bild() {
@@ -257,6 +270,19 @@ fn drucke(mut l: Lauf) {
             continue;
         }
         godot_print!("PROFIL {} {t:<26}{:>8.2}{:>8.2}{:>8.2}{:>8.2}{:>10.2}", l.name, v[m / 2], v.iter().sum::<f64>() / m as f64, v[m * 95 / 100], v[m - 1], schlimm[i]);
+    }
+    // Those of one name together, for a picture and as a part of one core. The first thread is the main one.
+    let (mut je, haupt): (std::collections::BTreeMap<String, (usize, f64)>, _) = (Default::default(), std::process::id());
+    for (nr, (name, ms)) in faeden() {
+        let e = je.entry(if nr == haupt { "(Hauptfaden)".into() } else { name }).or_default();
+        *e = (e.0 + 1, e.1 + ms - l.faeden.get(&nr).map_or(0., |v| v.1));
+    }
+    let (n, uhr) = (l.zeilen.len() as f64, l.anfang.map_or(1., |a| a.elapsed().as_secs_f64()));
+    godot_print!("PROFIL {} {:.1} Bilder je Sekunde, {:.0} % eines Kerns", l.name, n / uhr, je.values().map(|f| f.1).sum::<f64>() / uhr / 10.);
+    for (name, (wieviele, ms)) in je {
+        if ms / n > 0.05 {
+            godot_print!("PROFIL {} Faden {name:<18} x{wieviele:<3}{:>12.2} ms{:>6.1} %", l.name, ms / n, ms / uhr / 10.);
+        }
     }
     let rs = RenderingServer::singleton();
     let p = Performance::singleton();

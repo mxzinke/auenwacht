@@ -812,7 +812,8 @@ impl INode3D for Spiel {
         self.still += dt;
         self.kette = self.kette.map(|(w, noch)| (w, noch - dt)).filter(|k| k.1 > 0.);
         let da = self.base().get_window().is_none_or(|w| w.has_focus());
-        let hoechstens = if self.spur.is_some() || self.bilder.is_some() || self.messung.is_some() {
+        let da = self.spur.as_ref().map_or(da, |s| s.rast < 2);
+        let hoechstens = if self.spur.as_ref().is_some_and(|s| s.rast == 0) || self.bilder.is_some() || self.messung.is_some() {
             0
         } else if !da || tempo == 0. && self.still > 1.5 {
             20
@@ -1151,6 +1152,9 @@ impl INode3D for Spiel {
                 let gut = self.speichern(0);
                 godot_print!("Fenster zu, gesichert: {gut}");
             }
+            // On whichever thread draws.
+            let fertig = Callable::from_sync_fn("klick_zu_sehen", move |_| godot_print!("SPUR Klick gezeichnet nach {:.1} ms", k.0.elapsed().as_secs_f32() * 1000.));
+            RenderingServer::singleton().request_frame_drawn_callback(&fertig);
             self.feierabend = true;
         }
     }
@@ -3980,6 +3984,11 @@ impl Spiel {
         // knoten: which kinds of nodes there are, how many are seen, and who among them works in every picture.
         if l[0] == "knoten" {
             let mut arten: std::collections::BTreeMap<String, [usize; 4]> = Default::default();
+        // rast 0|1|2: a trace lets the machine rest as in the game, with 2 as if another window were in front.
+        if l[0] == "rast" {
+            self.spur.iter_mut().for_each(|s| s.rast = z(1) as u8);
+            return;
+        }
             let mut reihe = vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()];
             while let Some(k) = reihe.pop() {
                 reihe.extend(k.get_children_ex().include_internal(true).done().iter_shared());
