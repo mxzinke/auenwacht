@@ -97,9 +97,14 @@ fn bei_leerem_holzstapel_wird_erst_gehackt() {
 /// In the coldest week thirty trunks lay in the store and not a billet, and every other woodcutter went to fell the next tree.
 #[test]
 fn bei_leerem_holzstapel_hacken_beide() {
-    // One trunk more or less is four billets, so eight valleys count together. Over 240 they split 23 a day.
-    let gehackt: i64 = (1..9).map(hacktag).sum();
-    assert!(gehackt >= 8 * 20, "nur {} Bund am Tag gehackt", gehackt as f32 / 8.);
+    // One trunk more or less is four billets, so many valleys count together. Over 240 they split 23 a day.
+    const TAELER: u64 = 48;
+    let gehackt: Vec<i64> = std::thread::scope(|s| {
+        let faeden: Vec<_> = (0..4).map(|f| s.spawn(move || (1..=TAELER).filter(|n| n % 4 == f).map(hacktag).collect::<Vec<_>>())).collect();
+        faeden.into_iter().flat_map(|f| f.join().unwrap()).collect()
+    });
+    let schnitt = gehackt.iter().sum::<i64>() as f32 / TAELER as f32;
+    assert!(schnitt >= 20., "nur {schnitt} Bund am Tag gehackt: {gehackt:?}");
 }
 fn hacktag(saat: u64) -> i64 {
     let mut w = Welt::neu(saat);
