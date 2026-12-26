@@ -1,6 +1,6 @@
 //! Drawing beside the game instead of in it. Godot decides that before the first line of ours runs, so the choice is written
 //! down for the next start: project.godot names this file as its override. Only on Linux, for nobody has tried it on a Mac.
-use godot::classes::{DirAccess, FileAccess, ProjectSettings, file_access::ModeFlags};
+use godot::classes::{DirAccess, FileAccess, file_access::ModeFlags};
 use godot::prelude::*;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
@@ -11,10 +11,6 @@ const BEWAEHRT: u32 = 600;
 
 pub fn moeglich() -> bool {
     cfg!(target_os = "linux")
-}
-/// Whether this very game draws beside itself.
-pub fn laeuft() -> bool {
-    ProjectSettings::singleton().get_setting_with_override("rendering/driver/threads/thread_model").try_to::<i64>() == Ok(2)
 }
 /// From the next start on.
 pub fn setze(an: bool) {
@@ -37,7 +33,7 @@ pub fn anlauf(gewaehlt: bool) {
         return;
     }
     BILD.store(bild + 1, Relaxed);
-    if gewaehlt && (bild == 0 || bild == BEWAEHRT) && laeuft() {
+    if gewaehlt && (bild == 0 || bild == BEWAEHRT) && landschaft::vorab::nebenher() {
         setze(bild == BEWAEHRT);
     }
 }
