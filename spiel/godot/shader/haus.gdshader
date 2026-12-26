@@ -18,6 +18,7 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 global uniform float schnee;
+global uniform float flocken;
 varying vec3 ort;
 global uniform float nass;
 global uniform vec2 wind;
@@ -143,8 +144,8 @@ void fragment() {
 		weiss*=1.-.45*kamin.y*(1.-smoothstep(.42,.78,dist+.5*(drift-.55)));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 		// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
-		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht;
-		weiss*=1.-.94*(1.-smoothstep(.41,.435,halt));
+		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht+.15*flocken;
+		weiss*=1.-.94*(1.-smoothstep(.42,.445,halt));
 		// Under a closed cover there is no rime to work out.
 		if (schnee<.98) {
 			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
@@ -154,7 +155,7 @@ void fragment() {
 			float sitz=.015+.17*luv+mix(.50,.60,fern)*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+mix(.21,.18,fern)*drift;
 			// From far off a mottled roof is noise: there one whole side goes white before the next, the weather side first.
 			float ganz=texture(bild,vec3(ort.xz*.014,2.)).r;
-			sitz=mix(sitz,.30*luv+.50*ganz+.05*drift,smoothstep(40.,95.,-VERTEX.z));
+			sitz=mix(sitz,.30*luv+.50*ganz+.05*drift+.15*flocken,smoothstep(40.,95.,-VERTEX.z));
 			weiss=mix(weiss/schnee*mix(.90,.74,fern)*smoothstep(1.-schnee*1.2-.06,1.-schnee*1.2+.12+.12*fern,sitz),weiss,smoothstep(.72,.98,schnee));
 			// White or clay, seldom anything between: half covered, a red roof goes lilac.
 			weiss=mix(.93*smoothstep(.16,.58,weiss),weiss,smoothstep(.8,.98,schnee));
