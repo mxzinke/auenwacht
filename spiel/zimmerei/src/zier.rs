@@ -221,7 +221,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Wickelkind => [0.46, 0.5],
         Gans => [0.4, 1.4],
         Gansfluegel => [1.1, 0.5],
-        Tannenbaum | Festtanne => [3.7, 3.7],
+        Tannenbaum | Festtanne => [4.4, 4.4],
         Bude => [3.4, 2.6],
         Budenschmuck => [3.2, 2.1],
         Erntekrone => [1.5, 1.5],

@@ -198,6 +198,32 @@ impl Festplatz {
         }
     }
 }
+/// A flame and its glow over every wick, all of them in one draw. `blick` is the step at which the candle is there.
+pub fn kerzen(plaetze: &[zimmerei::Platz]) -> Gd<ArrayMesh> {
+    use godot::classes::mesh::{ArrayType as A, PrimitiveType};
+    let (mut orte, mut ecken, mut folge, mut kanten) = (vec![], vec![], vec![], vec![]);
+    for (i, p) in plaetze.iter().filter(|p| p.name == "kerze").enumerate() {
+        let ab = orte.len() as i32;
+        for e in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]] {
+            orte.push(Vector3::from_array(p.ort));
+            ecken.push(Vector2::new(e[0], e[1]));
+            folge.push(Vector2::new(p.blick, i as f32 * 0.618));
+        }
+        kanten.extend([0, 1, 2, 0, 2, 3].map(|k| ab + k));
+    }
+    let mut daten = VarArray::new();
+    daten.resize(A::MAX.ord() as usize, &Variant::nil());
+    daten.set(A::VERTEX.ord() as usize, &PackedVector3Array::from(orte).to_variant());
+    daten.set(A::TEX_UV.ord() as usize, &PackedVector2Array::from(ecken).to_variant());
+    daten.set(A::TEX_UV2.ord() as usize, &PackedVector2Array::from(folge).to_variant());
+    daten.set(A::INDEX.ord() as usize, &PackedInt32Array::from(kanten).to_variant());
+    let mut m = ArrayMesh::new_gd();
+    m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &daten);
+    let mut stoff = ShaderMaterial::new_gd();
+    stoff.set_shader(&load::<Shader>("res://shader/kerzen.gdshader"));
+    m.surface_set_material(0, &stoff);
+    m
+}
 /// Garland, basket of lights and ladder come from the carpenter, not from the box of tools.
 pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
     use godot::classes::mesh::PrimitiveType;

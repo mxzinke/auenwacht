@@ -40,14 +40,23 @@ impl Netz {
         self.kanten.len() / 3
     }
     /// The boughs alone, on their own scale and stiff: whatever is tied to them must not be left behind by the wind.
-    pub fn zweige(&self, r: f32, hoch: f32) -> Self {
+    pub fn zweige(&self, r: f32, hoch: f32, dreh: f32, hell: f32) -> Self {
         let mut n = Self { kanten: self.kanten.chunks(3).filter(|k| self.uv[k[0] as usize].x > 0.).flatten().copied().collect(), ..Default::default() };
-        n.orte = self.orte.iter().map(|&p| p * Vector3::new(r, hoch, r)).collect();
-        n.normalen = self.normalen.clone();
-        n.farben = self.farben.iter().map(|&c| Color { a: STEIF, ..c }).collect();
+        n.orte = self.orte.iter().map(|&p| (p * Vector3::new(r, hoch, r)).rotated(Vector3::UP, dreh)).collect();
+        n.normalen = self.normalen.iter().map(|&v| v.rotated(Vector3::UP, dreh)).collect();
+        n.farben = self.farben.iter().map(|&c| Color::from_rgba(c.r * hell, c.g * hell, c.b * hell, STEIF)).collect();
         n.uv = self.uv.clone();
         n.ecken = self.ecken.iter().map(|&e| if e.x > 9. { Vector2::new(e.x, e.y * hoch) } else { e * hoch }).collect();
         n
+    }
+    pub fn dazu(&mut self, b: Self) {
+        let ab = self.orte.len() as i32;
+        self.kanten.extend(b.kanten.iter().map(|k| k + ab));
+        self.orte.extend(b.orte);
+        self.normalen.extend(b.normalen);
+        self.farben.extend(b.farben);
+        self.uv.extend(b.uv);
+        self.ecken.extend(b.ecken);
     }
     pub fn leer(&self) -> bool {
         self.kanten.is_empty()

@@ -17,7 +17,12 @@ use std::collections::{BTreeMap, HashMap};
 
 /// The boughs of a spruce cut down to this height, for the feast. The trunk is the carpenter's.
 pub fn festtanne(hoch: f32, breit: f32) -> Gd<ArrayMesh> {
-    baum(4, 0, 0).zweige(breit, hoch / 13.).fertig(&stoff("pflanze", &["blatt", "borke", "feld", "streu", "reisig"]))
+    let wuchs = baum(4, 0, 0);
+    let mut n = wuchs.zweige(breit, hoch / 13., 0., 1.);
+    // Grown in the open it is denser than those in the wood: shorter boughs, darker, between the others.
+    n.dazu(wuchs.zweige(breit * 0.8, hoch / 13. * 0.97, 0.39, 0.8));
+    n.dazu(wuchs.zweige(breit * 0.55, hoch / 13. * 0.95, 0.2, 0.6));
+    n.fertig(&stoff("pflanze", &["blatt", "borke", "feld", "streu", "reisig"]))
 }
 
 pub struct Wald {

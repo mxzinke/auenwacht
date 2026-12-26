@@ -639,7 +639,8 @@ impl Welt {
                     }
                     [0.4, 0.4]
                 }
-                Festding::Tanne if a.fertig() => [2.2, 2.2],
+                // As wide as its lowest boughs.
+                Festding::Tanne if a.fertig() => [3.5, 3.5],
                 Festding::Tanne => {
                     if a.stand < LIEGT - 2. * EPS {
                         v.push((a.welt([0., 3.2]), a.dreh, [1.6, 4.6]));
