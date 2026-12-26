@@ -384,7 +384,8 @@ fn sold(welt: &Welt) -> Option<Rat> {
     if let Some(r) = geld(welt) {
         return Some(Rat { text: dazu(&text, &r), warum, eilt: in_ == 0, ..r });
     }
-    Some(Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Beutel)), eilt: false })
+    // Nothing to sell: he says so in the morning, and then there is other work. To repeat it all day brings no thaler.
+    (welt.stunde() < 10.).then(|| Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Beutel)), eilt: false })
 }
 /// A letter hangs before the castle. He says what he would do, and the choice is somebody else's.
 fn fehde(welt: &Welt) -> Option<Rat> {
@@ -791,7 +792,7 @@ fn naechster(welt: &Welt) -> Rat {
             }
         }
     }
-    if let Some(r) = fehde(welt).or_else(|| sold(welt)) {
+    if let Some(r) = fehde(welt).or_else(|| sold(welt).filter(|r| !satt(r))) {
         return r;
     }
     // Before the first robber comes, not after the eleventh.
@@ -1340,6 +1341,30 @@ mod proben {
         let r = rat(&w);
         println!("{}", r.text);
         assert!(matches!(r.tu, Wunsch::Tu(Befehl::Kerbe(..))) && r.text.contains(&preis.to_string()) && !r.text.contains('{'), "{}", r.text);
+    }
+    /// The pay is short and there is nothing to sell: a word in the morning, no lament until the evening.
+    #[test]
+    fn den_sold_mahnt_er_nur_morgens() {
+        use Art::*;
+        let mut w = mit(1, Fischer, &[Forsthuette, Holzfaeller, Saege, Uferhaus, Fischer, Wachturm]);
+        let turm = w.bauten.iter().find(|b| b.art == Wachturm).unwrap().id;
+        w.leute.iter_mut().filter(|m| m.tauglich()).take(2).for_each(|m| m.arbeit = Some(turm));
+        w.rang = regeln::wunsch::Rang::Marktflecken;
+        w.taler = 0;
+        w.zeit = 17. * regeln::TAG as f64;
+        while w.tag() < 40 && !(w.zahlt_sold() && w.zahltag_in() == 2 && (8. ..9.).contains(&w.stunde())) {
+            w.schritt();
+            w.taler = 0;
+        }
+        // Everything is up for sale already: he can propose nothing more.
+        w.kerben.iter_mut().for_each(|k| *k = Some(10));
+        assert!(w.sold_fehlt() > 0 && geld(&w).is_none());
+        let mahnt = |w: &Welt| sold(w).is_some();
+        assert!(mahnt(&w));
+        // Only the clock moves: whoever really waits until noon has earned something by then.
+        w.zeit += regeln::TAG as f64 / 6.;
+        assert!(w.stunde() > 11. && w.sold_fehlt() > 0);
+        assert!(!mahnt(&w));
     }
     /// Where the master has died today nobody can be sent, and nobody is asked for.
     #[test]
