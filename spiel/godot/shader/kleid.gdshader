@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,specular_disabled;
+#include "res://natur/fuge.gdshaderinc"
 uniform sampler2D tuch : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap,repeat_enable;
 global uniform float tageslicht;
@@ -30,6 +31,7 @@ void vertex() {
 }
 
 void fragment() {
+    AO=FUGE;
     vec2 ort=UV;
     bool haut=UV.y>.75;
     float schwarz=0.;

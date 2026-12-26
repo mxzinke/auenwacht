@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
+stencil_mode write,1;
+#include "res://natur/fuge.gdshaderinc"
 instance uniform float fortschritt = 1.0;
 global uniform float tageslicht;
 instance uniform float licht : instance_index(2) = 0.0;
@@ -12,6 +14,7 @@ void vertex() {
 }
 
 void fragment() {
+    AO=FUGE;
     vec2 gitter = vec2(UV.x*4.+UV.y*2.8,UV.x*4.-UV.y*2.8);
     // Every little pane sits a bit askew in its lead and shows another piece of the sky.
     vec2 zelle = floor(gitter+.5);

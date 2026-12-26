@@ -92,7 +92,7 @@ impl ICompositorEffect for Linse {
         chip.compute_list_end();
     }
 }
-fn teil(art: UniformType, wo: i32, was: &[Rid]) -> Gd<RdUniform> {
+pub(crate) fn teil(art: UniformType, wo: i32, was: &[Rid]) -> Gd<RdUniform> {
     let mut u = RdUniform::new_gd();
     u.set_uniform_type(art);
     u.set_binding(wo);

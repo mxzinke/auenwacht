@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap;
+#include "res://natur/fuge.gdshaderinc"
 #include "korn.gdshaderinc"
 
 // Height on the ear, below zero on everything else.
@@ -59,6 +60,7 @@ void vertex(){
     NORMAL=normalize(mix(vec3(0.,1.,0.),NORMAL,teil==1. ? .8 : .0));
 }
 void fragment(){
+    AO=FUGE;
     SPECULAR=0.;
     ROUGHNESS=1.;
     vec3 c=COLOR.rgb;

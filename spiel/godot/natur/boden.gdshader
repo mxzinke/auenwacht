@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode vertex_lighting,specular_disabled,diffuse_lambert;
+#include "res://natur/fuge.gdshaderinc"
 #include "wiese.gdshaderinc"
 global uniform float regen;
 global uniform vec3 sonnenlicht;
@@ -72,6 +73,7 @@ float furche(vec2 ort,vec2 du,vec2 dv){
 }
 #include "res://natur/luftlicht.gdshaderinc"
 void fragment(){
+    AO=FUGE;
     SPECULAR=0.;
     IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);

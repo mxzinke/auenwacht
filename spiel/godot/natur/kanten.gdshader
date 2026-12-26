@@ -1,20 +1,18 @@
 // Light on the edges that stand out, shade in the joints: what a painter adds last.
 shader_type spatial;
 render_mode unshaded,blend_mul,depth_test_inverted,depth_draw_never,cull_disabled,shadows_disabled,fog_disabled;
+// Only on what has marked itself: houses, things and stone. Leaves, grass and ground have no edges.
+stencil_mode read,compare_equal,1;
 #include "res://natur/vorab.gdshaderinc"
-#ifdef NORMALEN
+#ifdef VORAB
 global uniform sampler2D vorabnormalen : filter_linear,repeat_disable;
-// The sign of the roughness tells Godot what moves.
-vec4 lage(vec2 uv){
-    vec4 n=textureLod(vorabnormalen,uv,0.);
-    return vec4(n.xyz,min(n.a,1.-n.a)*255./127.);
-}
+#define normalen vorabnormalen
 #else
 uniform sampler2D normalen : hint_normal_roughness_texture,filter_linear,repeat_disable;
+#endif
 vec4 lage(vec2 uv){
     return textureLod(normalen,uv,0.);
 }
-#endif
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 global uniform float schnee;
@@ -36,8 +34,6 @@ vec3 normal(vec2 uv){
 }
 void fragment(){
     vec4 hier=lage(SCREEN_UV);
-    // Leaves, grass and ground say with their roughness that they have no edges.
-    if (hier.a<.02 || hier.a>.992) discard;
     float d=weit(SCREEN_UV,INV_PROJECTION_MATRIX);
     float nah=1.-smoothstep(38.,105.,d);
     if (nah<=0.) discard;

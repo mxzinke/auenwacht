@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
+#include "res://natur/fuge.gdshaderinc"
 #include "wiese.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
@@ -47,6 +48,7 @@ void vertex(){
 #include "res://natur/luftlicht.gdshaderinc"
 global uniform vec3 sonnenlicht;
 void fragment(){
+    AO=FUGE;
     SPECULAR=0.;
     IRRADIANCE=himmelslicht(vec3(0.,1.,0.));
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);

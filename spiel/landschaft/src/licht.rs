@@ -71,7 +71,7 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
                         "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
@@ -80,7 +80,7 @@ impl Licht {
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                         "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                        "vorabtiefe" | "vorabnormalen" | "vorabbild" => (Typ::SAMPLER2D, Variant::nil()),
+                        "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
                         "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),
                     };
@@ -102,11 +102,8 @@ impl Licht {
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
         // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
-        luft.set_ssao_enabled(true);
-        luft.set_ssao_radius(1.6);
-        luft.set_ssao_intensity(2.4);
-        luft.set_ssao_power(1.35);
-        luft.set_ssao_direct_light_affect(0.12);
+        crate::fugen::schalte(&mut luft, true);
+        crate::fugen::kraft(&mut luft, 2.4);
         luft.set_glow_enabled(true);
         // Nobody sees the finer enlargement of something that blurred, and it costs a third of the last step.
         rs.environment_glow_set_use_bicubic_upscale(false);
@@ -164,7 +161,7 @@ impl Licht {
     /// Switches a part of the light, to see what it is worth and what it costs.
     pub fn schalte(&mut self, name: &str, an: bool) {
         match name {
-            "x_ssao" => self.luft.set_ssao_enabled(an),
+            "x_ssao" => crate::fugen::schalte(&mut self.luft, an),
             "x_glow" => self.luft.set_glow_enabled(an),
             "x_kuppel" => self.immer = an,
             // As Godot lays it out; seen as soon as the smoothing changes.
@@ -313,7 +310,7 @@ impl Licht {
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
         luft.set_tonemap_exposure(probe("bel", 1.06).lerp(1.05, 1. - tag) + probe("belt", 0.05) * tag);
-        luft.set_ssao_intensity(probe("ssao", 2.2));
+        crate::fugen::kraft(luft, probe("ssao", 2.2));
         luft.set_glow_intensity(probe("gi", 0.5));
         luft.set_glow_bloom(probe("gl", 0.18));
         if (self.getont - tag).abs() > 0.02 || (self.getont != tag && (tag == 0. || tag == 1.)) {
