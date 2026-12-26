@@ -347,7 +347,7 @@ class Pose:
         if name == "graben":
             stich = kurve(u, (0, 0), (0.275, 1), (0.45, 0.87), (0.72, 0.15), (1, 0))
             breit, versatz = 0.17, 0.205
-            y, z, beuge, nick = 0.864 - 0.126 * stich, 0.093 * stich, 0.27 + 0.58 * stich, 0.62 + 0.41 * stich
+            y, z, beuge, nick = 0.864 - 0.126 * stich, 0.093 * stich, 0.27 + 0.36 * stich, 0.62 + 0.15 * stich
             wurf = kurve(u, (0, 0), (0.408, 0), (0.69, 1), (0.812, 0.74), (1, 0))
             x = -0.067 * stich + 0.068 * wurf
             y -= 0.053 * stich * (1 - stich)
@@ -618,8 +618,10 @@ class Pose:
                         0.369 + 0.181 * stich - 0.094 * wurf,
                     ]
                 )
+                # Both fists below the breast, or the handle would go through the face that bends over it.
+                ziel += (r @ Y) * (0.21 - 0.12 * wurf) - 0.08 * Z - 0.08 * stich * X
                 if s > 0:
-                    ziel += (r @ Y) * (0.236 * m)
+                    ziel += (r @ Y) * (0.18 * m)
             if name == "angeln":
                 r = rx(1.16 - 0.91 * zug + 0.03 * sin(4 * a) - 0.05 * reckt)
                 ziel = np.array([-0.07 + 0.7 * x, 1.053 + 0.2 * zug + 0.02 * reckt, 0.36 - 0.03 * zug - 0.05 * reckt - 0.02 * seite])
@@ -836,7 +838,7 @@ class Pose:
             if (self.name in KAMPF or self.name == "bogen_stehen") and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])
             if self.name == "graben":
-                pol = np.array([s * 0.72, -1.0, -0.36])
+                pol = np.array([s * 0.5, -1.4, -0.36])
             if self.name in LANG and s > 0:
                 pol = np.array([1.0, -0.74, -0.31])
             if self.name in LANG and s < 0:

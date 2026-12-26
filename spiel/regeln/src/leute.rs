@@ -1138,9 +1138,15 @@ impl Welt {
                 m.pfad.clear();
                 return false;
             }
+            // Beside the way after making room, with a fence between here and the next corner: a new way from here, at once.
+            if m.stau % 8 == 3 && abstand(m.ort, vorher) < 0.01 && weg.karte.am_zaun(m.ort, z) && !weg.karte.am_zaun(m.ort, m.ort) {
+                m.pfad.clear();
+                m.rest = -1.;
+                return false;
+            }
             // No corner is cut on the steps of the stage.
             let danach = m.pfad.len().checked_sub(2).map(|k| m.pfad[k]);
-            if let Some(n) = danach.filter(|_| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25)) {
+            if let Some(n) = danach.filter(|n| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 && !weg.karte.am_zaun(m.ort, *n) || m.stau > 25)) {
                 // The next corner, or a new way if a house stands between.
                 if m.stau > 25 && !weg.karte.sieht(m.ort, n) {
                     // Not every time: if that is no better one is allowed through after a while, see `aussen`.

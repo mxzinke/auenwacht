@@ -437,7 +437,11 @@ impl Welt {
         }
         match beute {
             Some((n, bau, ort, w)) => {
-                p.push_back(Tun::Geh(ort));
+                // Side by side before the door, not one inside the other.
+                let (quer, w0) = ((m.id % 3) as f32 * 0.75 - 0.75, self.bau(bau).map_or(0., |x| x.dreh));
+                let platz = [ort[0] + quer * w0.cos(), ort[1] - quer * w0.sin()];
+                p.push_back(Tun::Geh(if self.karte.gut(platz) && self.karte.tritt(ort, platz) { platz } else { ort }));
+                p.push_back(Tun::Schau(self.bau(bau).map_or(ort, |x| x.ort)));
                 p.push_back(Tun::Tu(Haltung::Heben, 3., Wirkung::Nimm(Stelle::Bau(bau), w, n.min(w.last()))));
             }
             // Nothing left worth a sore back.

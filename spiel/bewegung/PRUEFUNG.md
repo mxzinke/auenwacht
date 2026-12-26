@@ -13,7 +13,7 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 | hacken | Dorf, gestellt | Bestanden. Scheit wird aufgestellt, springt in zwei Hälften, das nächste folgt. |
 | sägen | Dorf, nachts gestellt | Bestanden. Blatt im Schnitt, linke Hand hält den Stamm, Sägemehl fällt darunter. |
 | hämmern | Dorf | Bestanden. Schläge treffen den Balken auf den Böcken. |
-| graben | Dorf | Bestanden. Erde liegt beim Heben auf dem Blatt. |
+| graben | Dorf | Bestanden. Erde liegt beim Heben auf dem Blatt, beide Fäuste vor der Brust, der Stiel frei vom Gesicht. |
 | schmieden, schöpfen, kneten, Maische rühren | Dorf | Bestanden. |
 | jäten, Kohl ernten | Dorf, gestellt | Bestanden. Kraut löst sich in der Hand. |
 | sicheln | Dorf, nachts gestellt | Bestanden. Garbe bleibt in der linken Hand und wird abgelegt. |
@@ -92,7 +92,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 25.12.2026 |
 | `saegen`, `haemmern` | Säge, Baustelle, Mauer | 25.12.2026 |
 | `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
-| `graben`, `pflastern` | Grube, Wege | 25.12.2026 |
+| `graben`, `pflastern` | Grube, Wege | 26.12.2026 |
 | `schmieden`, `gluehen`, `halten_zange`, `abschrecken` | Schmiede | 25.12.2026 |
 | `ausschlagen`, `abfuellen` | Braukeller | 25.12.2026 |
 | `absacken` | Mühle, unter der Rutsche | 25.12.2026 |

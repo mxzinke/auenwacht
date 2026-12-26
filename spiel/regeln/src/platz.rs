@@ -1006,8 +1006,8 @@ impl Weg<'_> {
                 p = [p[0] - a * rein, p[1] - b * rein];
             }
         });
-        // Pushed towards a wall or the boards one stands rather than going through.
-        if !geht(p) && self.karte.frei(m.ort) && geht(gerade) { (m.ort, nah_ist) } else { (p, nah_ist) }
+        // Pushed towards a wall or the boards one stands rather than going through, and before a fence in any case: the way is looked for again soon.
+        if !geht(p) && self.karte.frei(m.ort) && (geht(gerade) || !self.karte.am_zaun(m.ort, m.ort) && self.karte.am_zaun(m.ort, p) && self.karte.am_zaun(m.ort, gerade)) { (m.ort, nah_ist) } else { (p, nah_ist) }
     }
 }
 
