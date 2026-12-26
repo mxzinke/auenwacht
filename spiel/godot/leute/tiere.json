@@ -821,6 +821,26 @@
         1
       ]
     },
+    "huhn_rennen": {
+      "dauer": 0.32,
+      "schleife": true,
+      "tempo": 1.34375,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "huhn_flattern": {
       "dauer": 1.42,
       "schleife": true,

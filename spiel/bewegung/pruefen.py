@@ -31,7 +31,7 @@ def tierfuss(f, tat, c, t, p):
     if not c["tempo"] or f.art == "kraehe":
         return 0.0
     if f.art == "huhn":
-        beine, versatz, stand = [11, 14], [0, 0.5], 0.55
+        beine, versatz, stand = [11, 14], [0, 0.5], 0.42 if tat == "rennen" else 0.55
     elif tat == "gehen":
         beine, versatz, stand = [26, 31, 17, 21], [0, 0.5, 0.269, 0.769], 0.612
     elif tat == "traben":

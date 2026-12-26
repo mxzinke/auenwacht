@@ -150,5 +150,5 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `ochse_stehen`, `ochse_gehen`, `ochse_grasen` | Gespanne, Händler | 25.12.2026 |
 | `schwein_stehen`, `schwein_gehen`, `schwein_traben`, `schwein_wuehlen`, `schwein_grasen`, `schwein_fressen` | Hof | 25.12.2026 |
 | `reh_aesen`, `reh_aufmerken`, `reh_fliehen`, `reh_gehen`, `reh_stehen` | Waldrand | 25.12.2026 |
-| `huhn_stehen`, `huhn_picken`, `huhn_gehen`, `huhn_flattern` | Hof | 25.12.2026 |
+| `huhn_stehen`, `huhn_picken`, `huhn_gehen`, `huhn_rennen`, `huhn_flattern` | Hof | 25.12.2026 |
 | `kraehe_sitzen`, `kraehe_picken`, `kraehe_auffliegen`, `kraehe_fliegen` | Acker, Dächer | 25.12.2026 |

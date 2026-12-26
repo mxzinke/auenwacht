@@ -20,7 +20,7 @@ ARTEN = {
     "ochse": dict(stehen=5.1, gehen=1.45, grasen=4.85),
     "schwein": dict(stehen=3.41, gehen=0.89, traben=0.47, wuehlen=2.86, grasen=3.3, fressen=3.76),
     "reh": dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82),
-    "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, flattern=1.42),
+    "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, rennen=0.32, flattern=1.42),
     "kraehe": dict(sitzen=3.14, picken=2.21, auffliegen=1.15, fliegen=0.57),
 }
 
@@ -265,7 +265,7 @@ def zeitpunkte(art, name, dauer):
     if name not in GANGARTEN:
         return u * dauer
     if art == "huhn":
-        phasen, stand = [0, 0.5], 0.55
+        phasen, stand = [0, 0.5], 0.42 if name == "rennen" else 0.55
     else:
         phasen, stand = GANGARTEN[name]
     if name in ("rennen", "fliehen", "traben"):

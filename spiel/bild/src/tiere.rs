@@ -9,8 +9,8 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::gespann::Schirr;
-use regeln::leute::{Fuhre, Rolle, Tun, Wer, Wirkung};
-use regeln::{Art, Ort, Welt, abstand};
+use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -35,7 +35,7 @@ impl Sorte {
     }
     /// Metres a second of the two ways to move, as the feet are drawn.
     fn tempo(self) -> (f32, f32) {
-        [(0.49452, 1.7), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)][self as usize]
+        [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)][self as usize]
     }
 }
 /// What sets one apart from its kind: the cock among the hens, the young, the buck.
@@ -279,6 +279,11 @@ fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
     }
 }
 
+/// The nearest person who does something an animal is curious about.
+fn reiz(welt: &Welt, ort: Ort, weit: f32, was: impl Fn(&Mensch) -> bool) -> Option<Ort> {
+    let nah = welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && abstand(m.ort, ort) < weit && was(m));
+    nah.map(|m| m.ort).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
+}
 fn gerade(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> bool {
     let n = (abstand(von, ziel) * 3.).ceil() as usize;
     (1..=n).all(|i| {
@@ -333,6 +338,7 @@ struct Tier {
     hoch: f32,
     blick: f32,
     ziel: Option<Ort>,
+    flattert: bool,
     eilig: bool,
     clip: &'static str,
     /// Seconds until it thinks again.
@@ -590,6 +596,7 @@ impl Tiere {
             hoch: 0.,
             blick: self.z() * 6.3,
             ziel: None,
+            flattert: false,
             eilig: false,
             clip: "",
             noch: self.z() * 2.,
@@ -616,7 +623,7 @@ impl Tiere {
         }
         t.blick += dreh.clamp(-3.2 * dt, 3.2 * dt);
         t.noch = 0.;
-        self.stelle(t, "stehen");
+        self.stelle(t, if matches!(t.sorte, Sorte::Katze | Sorte::Kraehe) { "sitzen" } else { "stehen" });
         true
     }
     /// For recorded games: everybody gets hungry now, and where one of a kind is, best while it eats.
@@ -949,7 +956,9 @@ impl Tiere {
                 t.hunger.weg.clear();
                 t.eilig = true;
                 t.schreck = if t.sorte == Sorte::Huhn { 1.4 } else { 5. };
-                if t.sorte == Sorte::Huhn && self.z() < 0.4 {
+                // From a stroller a hen just runs out of the way. Whoever comes running makes the feathers fly.
+                t.flattert = l.1 > 1.8 || abstand(l.0, t.ort) < 0.5;
+                if t.sorte == Sorte::Huhn && self.z() < if t.flattert { 0.6 } else { 0.15 } {
                     schlaege.push(Schlag { was: "huhn", ort: Vector3::new(t.ort[0], 0.3, t.ort[1]), blick: 0. });
                 }
             }
@@ -983,10 +992,7 @@ impl Tiere {
                 t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
             }
             let futter = t.hunger.platz.is_some();
-            if l < v * dt + if futter { 0.005 } else { 0.08 } {
-                if futter {
-                    t.ort = z;
-                }
+            if l < v * dt + 0.08 {
                 t.flug = 0.;
                 (t.ziel, t.eilig, t.hoch) = (None, false, 0.);
                 t.noch = 0.;
@@ -1031,7 +1037,8 @@ impl Tiere {
             let trab = schnell("traben") * if t.clip == "traben" { 0.5 } else { 0.62 };
             let lauf = if t.sorte == Sorte::Hund || t.sorte == Sorte::Katze { schnell("rennen") * if t.clip == "rennen" { 0.62 } else { 0.72 } } else { f32::MAX };
             let c = match t.sorte {
-                Sorte::Huhn if t.eilig => "flattern",
+                Sorte::Huhn if t.eilig && t.flattert => "flattern",
+                Sorte::Huhn if t.v > schnell("rennen") * if t.clip == "rennen" { 0.45 } else { 0.6 } => "rennen",
                 Sorte::Reh if t.eilig => "fliehen",
                 Sorte::Kraehe if start => "auffliegen",
                 Sorte::Kraehe => "fliegen",
@@ -1078,6 +1085,17 @@ impl Tiere {
                     t.ziel = weg;
                 } else {
                     t.noch = 200.;
+                }
+            }
+            // Where grain falls the hens are not far.
+            Sorte::Huhn if z < 0.5 && let Some(p) = reiz(welt, t.ort, 9., |m| matches!(m.haltung, Haltung::Dreschen | Haltung::Saeen | Haltung::Fegen)) => {
+                if abstand(p, t.ort) > 2.6 {
+                    let w = t.nr as f32 * 2.4 + z;
+                    t.ziel = futterweg(t.ort, [p[0] + 1.7 * w.sin(), p[1] + 1.7 * w.cos()], |p| tritt(welt, t, p)).pop();
+                    t.noch = 0.5;
+                } else {
+                    self.stelle(t, "picken");
+                    t.noch = rast(2., 3.);
                 }
             }
             Sorte::Huhn => {
@@ -1155,6 +1173,17 @@ impl Tiere {
                     }
                 }
             }
+            // Fish going by, or somebody angling: a cat sees to that.
+            Sorte::Katze if !nacht && z < 0.8 && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt.is_some_and(|x| x.0 == Ware::Fisch)) => {
+                let l = abstand(p, t.ort);
+                let hin = (l > 2.).then(|| futterweg(t.ort, [p[0] + (t.ort[0] - p[0]) * 1.3 / l, p[1] + (t.ort[1] - p[1]) * 1.3 / l], |p| tritt(welt, t, p)).pop()).flatten();
+                if hin.is_some() {
+                    (t.ziel, t.noch) = (hin, 0.2);
+                } else if !self.wendet(t, p, dt) {
+                    self.stelle(t, "sitzen");
+                    t.noch = rast(1.5, 3.);
+                }
+            }
             Sorte::Katze => {
                 if z < 0.35 {
                     t.ziel = um(self, 3.5, 11.);
@@ -1205,6 +1234,13 @@ impl Tiere {
                 }
                 self.stelle(t, "stehen");
                 t.noch = rast(6., 9.);
+            }
+            // Not yet close enough to run from, but better to keep an eye on.
+            Sorte::Reh if let Some(l) = leute.iter().map(|l| l.0).filter(|&l| abstand(l, t.ort) < 32.).min_by(|a, b| abstand(*a, t.ort).total_cmp(&abstand(*b, t.ort))) => {
+                if !self.wendet(t, l, dt) {
+                    self.stelle(t, "aufmerken");
+                    t.noch = rast(2., 3.);
+                }
             }
             Sorte::Reh => {
                 if z < 0.3 {
