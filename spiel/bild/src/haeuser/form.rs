@@ -1,0 +1,319 @@
+//! The shape of a house: worked out beside the game, kept once for all houses that look alike.
+use super::*;
+/// The snow along the eaves. Finding the open edges takes long, so it is done beside the game.
+pub(super) enum Saum {
+    Kommt(std::sync::mpsc::Receiver<Option<zimmerei::Netz>>),
+    Da(Option<Gd<ArrayMesh>>),
+}
+/// One after the other, in a thread of its own.
+pub(super) fn saum_nebenher(netze: Vec<zimmerei::Netz>) -> std::sync::mpsc::Receiver<Option<zimmerei::Netz>> {
+    type Auftrag = (Vec<zimmerei::Netz>, std::sync::mpsc::Sender<Option<zimmerei::Netz>>);
+    static WERKSTATT: std::sync::OnceLock<std::sync::mpsc::Sender<Auftrag>> = std::sync::OnceLock::new();
+    let (hin, her) = std::sync::mpsc::channel();
+    let werkstatt = WERKSTATT.get_or_init(|| {
+        let (hin, her) = std::sync::mpsc::channel::<Auftrag>();
+        std::thread::spawn(move || her.iter().for_each(|(n, zurueck)| drop(zurueck.send(zimmerei::schnee::saum(&n)))));
+        hin
+    });
+    let _ = werkstatt.send((netze, hin));
+    her
+}
+pub struct Form {
+    pub(super) scheiben: Vec<crate::formen::Scheibe>,
+    pub bau: zimmerei::Bau,
+    /// For a castle: how high it is over each metre of its ground.
+    pub(super) hoehen: (usize, Vec<f32>),
+    pub traufe: Vec<Vector3>,
+    pub(super) saum: std::cell::RefCell<Saum>,
+    pub(super) nah: Gd<ArrayMesh>,
+    pub(super) fern: Gd<ArrayMesh>,
+    pub(super) schatten: Gd<ArrayMesh>,
+    pub(super) dreht: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
+    pub(super) weg: Option<Gd<ArrayMesh>>,
+    pub(super) geruest: Option<Gd<ArrayMesh>>,
+}
+/// All of a shape that can be worked out without Godot.
+pub(super) struct Rohform {
+    pub(super) scheiben: Vec<crate::formen::Scheibe>,
+    pub(super) traufe: Vec<Vector3>,
+    pub(super) nah: Vec<Rohflaeche>,
+    pub(super) fern: Vec<Rohflaeche>,
+    pub(super) schatten: Vec<Rohflaeche>,
+    pub(super) dreht: Vec<(Vec<Rohflaeche>, Vector3, Vector3)>,
+    pub(super) weg: Option<Vec<Rohflaeche>>,
+    pub(super) geruest: Option<Vec<Rohflaeche>>,
+    pub(super) bau: zimmerei::Bau,
+    pub(super) hoehen: (usize, Vec<f32>),
+}
+impl Rohform {
+    pub(super) fn neu(art: Art, saat: u64) -> Self {
+        let mut weg = None;
+        if art == Art::Stadtkirche {
+            let k = crate::kirche::aus_schluessel(saat);
+            let bau = zimmerei::kirche(k);
+            let hoehen = bau.hoehen();
+            let geruest = zimmerei::kirche_geruest(k).map(|g| rohnetz(&g.nah));
+            return Self { hoehen, geruest, ..Self::gebaut(bau, zimmerei::kirche_notwand(k).map(|n| n.nah), true) };
+        }
+        let bau = match art {
+            // While the masons are at work only what the next stage keeps.
+            Art::Burg if saat >= UMBAU => {
+                let (mut alt, neu) = (zimmerei::burg_stufe((saat - UMBAU) as u8, 0), zimmerei::burg_stufe((saat - UMBAU) as u8 + 1, 0));
+                alt.nah = schnitt(&neu.nah, alt.nah, true);
+                alt.fern = schnitt(&neu.fern, alt.fern, true);
+                let bleibt = |v: &[[f32; 3]], p: &[f32; 3]| v.iter().any(|q| (0..3).all(|k| (p[k] - q[k]).abs() < 0.05));
+                alt.rauch.retain(|p| bleibt(&neu.rauch, p));
+                alt.lichter.retain(|p| bleibt(&neu.lichter, p));
+                alt
+            }
+            Art::Burg => zimmerei::burg_stufe(saat as u8, 0),
+            // What the next stage has and this one has not.
+            _ if art.burgteil() => {
+                let stufe = Art::BURG.iter().position(|a| *a == art).unwrap_or(0) as u8;
+                let (alt, mut neu) = (zimmerei::burg_stufe(stufe, 0), zimmerei::burg_stufe(stufe + 1, 0));
+                weg = Some(schnitt(&neu.nah, alt.nah.clone(), false));
+                (neu.nah, neu.fern) = (schnitt(&alt.nah, neu.nah, false), schnitt(&alt.fern, neu.fern, false));
+                (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
+                neu
+            }
+            _ => {
+                let (art, los) = (zart(art).unwrap(), saat % 8 * 7919 + art as u64);
+                if matches!(art, zimmerei::Art::Acker | zimmerei::Art::Weide) {
+                    return Self::aus(zimmerei::baue_ohne(art, los, (saat >> 8) as u32), weg);
+                }
+                let mut bau = zimmerei::baue(art, los);
+                bau.schmiege(schmal(saat >> 8));
+                bau
+            }
+        };
+        let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
+        Self { hoehen, ..Self::gebaut(bau, weg, true) }
+    }
+    /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
+    pub(super) fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
+        let mut bau = zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne);
+        let null = boden(welt, b.art, b.ort, b.dreh);
+        let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
+        let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
+            vec![
+                ([-3.514, -4.044], [2., 2.75], [[-1.5, -2.2], [1.5, -2.2], [-1.5, 2.2], [1.5, 2.2]].map(|d| y([d[0] - 3.514, d[1] - 4.044])).into_iter().fold(f32::MAX, f32::min)),
+                ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583])),
+            ]
+        } else {
+            vec![([3.347, 2.473], [1.2, 1.2], y([3.347, 2.473]))]
+        };
+        let hub = |x: f32, z: f32| starr.iter().find(|(m, r, _)| (x - m[0]).abs() < r[0] && (z - m[1]).abs() < r[1]).map_or_else(|| y([x, z]), |s| s.2);
+        for n in bau.nah.iter_mut().chain(&mut bau.fern) {
+            for p in &mut n.ort {
+                p[1] += hub(p[0], p[2]);
+            }
+        }
+        for p in &mut bau.plaetze {
+            p.ort[1] += hub(p.ort[0], p.ort[2]);
+        }
+        Self::aus(bau, None)
+    }
+    pub(super) fn aus(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>) -> Self {
+        Self::gebaut(bau, weg, false)
+    }
+    /// `fest`: worked out beside the game, so there is time to find out what nobody sees of it.
+    pub(super) fn gebaut(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>, fest: bool) -> Self {
+        let v = |a: [f32; 3]| Vector3::from_array(a);
+        let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), crate::formen::richtung(v(d.achse), Vector3::UP))).collect();
+        let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
+        // Find the lowest exposed roof lip once per model.
+        let dach = bau
+            .fern
+            .iter()
+            .filter(|n| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh))
+            .flat_map(|n| n.ort.iter().zip(&n.normale))
+            .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
+        let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+        let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
+        Self {
+            scheiben,
+            traufe,
+            nah: if fest { crate::formen::rohnetz_haus(&bau.nah) } else { rohnetz(&bau.nah) },
+            fern: rohnetz(&bau.fern),
+            schatten: rohschatten(&bau.fern),
+            dreht,
+            weg: weg.map(|w| rohnetz(&w)),
+            geruest: None,
+            bau,
+            hoehen: Default::default(),
+        }
+    }
+}
+/// What decides about the shapes of houses besides their kind.
+#[derive(Default)]
+pub(super) struct Plan {
+    pub(super) wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
+    /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
+    pub(super) eng: (u64, HashMap<u32, u64>),
+    /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
+    pub(super) haenge: ((u32, usize), HashMap<u32, u64>),
+}
+impl Plan {
+    pub(super) fn frisch(&mut self, welt: &Welt) {
+        let stempel = crate::wehr::stempel(welt);
+        if self.wehr.0 != stempel {
+            let _p = landschaft::profil::teil("Haus Gestalt");
+            let karte = welt.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| {
+                let g = crate::wehr::gestalt(welt, b, b.stufe);
+                (b.id, (g, crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht))))
+            });
+            self.wehr = (stempel, karte.collect());
+        }
+        // Whoever gets a close neighbour shortens the roof on that side.
+        let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| {
+            (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64
+        });
+        if self.eng.0 != orte {
+            let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
+            self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
+        }
+        let gelaende = (welt.land.gestalt, welt.bauten.len());
+        if self.haenge.0 != gelaende {
+            let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
+            self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
+        }
+    }
+}
+/// The shapes a village needs that are the same everywhere, each once.
+pub(super) fn verschieden(welt: &Welt, plan: &Plan) -> Vec<(Art, u64)> {
+    let umbau = welt.bauten.iter().any(|b| b.art.burgteil());
+    let offen = welt
+        .bauten
+        .iter()
+        .filter(|b| b.kirche.is_none() && b.art != Art::Stadtkirche && zart(b.art).is_some() && !plan.wehr.1.contains_key(&b.id) && !plan.haenge.1.contains_key(&b.id));
+    let mut wer: Vec<_> = offen
+        .map(|b| {
+            let eng = plan.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+            schluessel(b.art, if b.art == Art::Burg { b.stufe as u64 + if umbau { UMBAU } else { eng } } else { b.saat % 8 + eng })
+        })
+        .collect();
+    let mut da = std::collections::HashSet::new();
+    wer.retain(|k| da.insert(*k));
+    wer
+}
+/// The houses of a village, worked out on the other cores while the ground is still being laid.
+pub struct Vorarbeit(pub(super) std::thread::JoinHandle<HashMap<(Art, u64), Rohform>>);
+pub fn vorarbeit(welt: &Welt) -> Vorarbeit {
+    let welt = welt.clone();
+    Vorarbeit(std::thread::spawn(move || {
+        let mut plan = Plan::default();
+        plan.frisch(&welt);
+        landschaft::atem::viele(&verschieden(&welt, &plan), |&k| (k, Rohform::neu(k.0, k.1))).into_iter().collect()
+    }))
+}
+/// Has the usual houses worked out once, for the file that comes with the game: the town behind the title, the first valleys, and every kind in all its seeds.
+pub fn vorrat_anlegen(titel: &str) {
+    let mut wer: Vec<_> = Art::ALLE
+        .into_iter()
+        .filter(|a| zart(*a).is_some() && !matches!(a, Art::Burg | Art::Stadtkirche) && !a.burgteil())
+        .flat_map(|a| (0..8).map(move |s| schluessel(a, s)))
+        .collect();
+    wer.extend(Art::BURG.iter().map(|a| schluessel(*a, 0)));
+    wer.extend((0..=Art::BURG.len() as u64).map(|s| schluessel(Art::Burg, s)));
+    for w in Welt::laden(titel).into_iter().chain((0..3).map(Welt::neu)) {
+        let mut plan = Plan::default();
+        plan.frisch(&w);
+        wer.extend(verschieden(&w, &plan));
+    }
+    let mut da = std::collections::HashSet::new();
+    wer.retain(|k| da.insert(*k));
+    landschaft::atem::viele(&wer, |k| drop(Rohform::neu(k.0, k.1)));
+}
+/// One key for all houses of the same shape.
+pub(super) fn schluessel(art: Art, saat: u64) -> (Art, u64) {
+    (art, if matches!(art, Art::Burg | Art::Stadtkirche) { saat } else { saat % 8 + (saat >> 8 << 8) })
+}
+/// Overhangs of a roof in steps of ten centimetres, one byte for each side, 0 where nothing limits it.
+pub(super) fn packe(u: [f32; 4]) -> u64 {
+    u.iter().enumerate().map(|(k, x)| ((x * 10.).floor() as u64 + 1) << (8 * k)).sum()
+}
+pub(super) fn schmal(p: u64) -> [Option<f32>; 4] {
+    [0, 1, 2, 3].map(|k| (p >> (8 * k)) & 255).map(|x| (x > 0).then(|| (x - 1) as f32 / 10.))
+}
+/// How the ground lies along a fence, 0 if it is level.
+pub(super) fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
+    use std::hash::Hasher;
+    let [x, z] = b.art.plan().mass.map(|m| m / 2.);
+    let null = boden(welt, b.art, b.ort, b.dreh);
+    let punkte = (-4..=4).flat_map(|k| [[-x, z * k as f32 / 4.], [x, z * k as f32 / 4.], [x * k as f32 / 4., -z], [x * k as f32 / 4., z]]);
+    let h: Vec<i32> = punkte.map(|p| ((welt.land.y(b.welt(p)) - null) * 20.).round() as i32).collect();
+    if h.iter().all(|h| h.abs() < 2) {
+        return 0;
+    }
+    let mut s = std::hash::DefaultHasher::new();
+    h.iter().for_each(|h| s.write_i32(*h));
+    s.finish() | 1 << 63
+}
+pub(super) fn zart(a: Art) -> Option<zimmerei::Art> {
+    use zimmerei::Art as Z;
+    Some(match a {
+        Art::Burg => Z::Burg,
+        Art::Lager => Z::Lager,
+        Art::Wohnhaus => Z::Wohnhaus,
+        Art::Forsthuette => Z::Forsthuette,
+        Art::Uferhaus => Z::Uferhaus,
+        Art::Bauernhof => Z::Bauernhof,
+        Art::Berghuette => Z::Berghuette,
+        Art::Muehle => Z::Muehle,
+        Art::Handwerkerhaus => Z::Handwerkerhaus,
+        Art::Marktplatz => Z::Marktplatz,
+        Art::Taverne => Z::Taverne,
+        Art::Wachturm => Z::Wachturm,
+        Art::Holzfaeller => Z::Holzfaeller,
+        Art::Saege => Z::Saege,
+        Art::Foerster => Z::Foerster,
+        Art::Fischer => Z::Fischer,
+        Art::Salzerei => Z::Salzerei,
+        Art::Acker => Z::Acker,
+        Art::Weide => Z::Weide,
+        Art::Ochsenstall => Z::Ochsenstall,
+        Art::Vorposten => Z::Vorposten,
+        Art::Backstube => Z::Backstube,
+        Art::Steinbruch => Z::Steinbruch,
+        Art::Stollen => Z::Stollen,
+        Art::Schmiede => Z::Schmiede,
+        Art::Keller => Z::Keller,
+        Art::Braukeller => Z::Braukeller,
+        Art::Gaestekammer => Z::Gaestekammer,
+        Art::Karrenschuppen => Z::Karrenschuppen,
+        Art::Mauer => Z::Mauer,
+        Art::Tor => Z::Tor,
+        Art::Eckturm => Z::Eckturm,
+        Art::Brunnenhaus => Z::Brunnenhaus,
+        Art::Gaestehaus => Z::Gaestehaus,
+        Art::Glockenturm => Z::Glockenturm,
+        Art::Marktkreuz => Z::Marktkreuz,
+        Art::Stadtkirche | Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
+    })
+}
+/// The ground under a house.
+pub fn boden(welt: &Welt, art: Art, ort: [f32; 2], dreh: f32) -> f32 {
+    welt.land.boden_unter(art, ort, dreh)
+}
+/// Only what is there from the beginning: no snow along eaves that are still to come.
+pub(super) fn steht(mut n: zimmerei::Netz) -> zimmerei::Netz {
+    n.index = n.index.chunks_exact(3).filter(|d| n.folge[d[0] as usize] <= zimmerei::FERTIG).flatten().copied().collect();
+    n
+}
+/// The castle in between two stages.
+pub(super) const UMBAU: u64 = 10;
+/// The triangles of a shape that another one has too, or has not.
+pub(super) fn schnitt(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>, gemeinsam: bool) -> Vec<zimmerei::Netz> {
+    let ecken = |n: &zimmerei::Netz, d: &[u32]| {
+        let mut e: Vec<[i32; 3]> = d.iter().map(|&i| n.ort[i as usize].map(|x| (x * 50.).round() as i32)).collect();
+        e.sort();
+        (n.stoff as u8, e)
+    };
+    let da: std::collections::HashSet<_> = alt.iter().flat_map(|n| n.index.chunks_exact(3).map(move |d| ecken(n, d))).collect();
+    neu.into_iter()
+        .map(|mut n| {
+            n.index = n.index.chunks_exact(3).filter(|d| da.contains(&ecken(&n, d)) == gemeinsam).flatten().copied().collect();
+            n
+        })
+        .collect()
+}
