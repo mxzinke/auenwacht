@@ -1,5 +1,5 @@
 //! Tearing down: think twice, and take it back whole.
-use regeln::{abbruch::BEDENKZEIT, *};
+use regeln::{abbruch::BEDENKZEIT, leute::{Tun, Wirkung}, *};
 
 /// A house with a family and full stores, a bakery with a baker.
 fn dorf() -> (Welt, u32, u32) {
@@ -60,6 +60,32 @@ fn nach_der_bedenkzeit_faellt_es_und_auch_dann_kehren_alle_heim() {
     assert_eq!(w.haushalte[0].haus, Some(haus));
     assert_eq!((w.leute[1].arbeit, w.leute[1].fest), (Some(hof), true));
     w.bilanz().unwrap();
+}
+
+/// Taken back while somebody already lifts the hammer: not another board comes off.
+#[test]
+fn nach_dem_widerruf_faellt_kein_brett_mehr() {
+    for hof in [false, true] {
+        let mut w = Welt::neu(1);
+        w.ohne_vorfaelle = true;
+        w.zeit = 9. * 45.;
+        let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+        w.befehl(Befehl::Abriss(haus)).unwrap();
+        let dran = |w: &Welt| w.leute.iter().any(|m| m.seit > 0. && matches!(m.plan.front(), Some(Tun::Tu(h, _, x)) if *h == m.haltung && match x { Wirkung::Abtragen(_) => !hof, Wirkung::Hof(_, auf) => hof && !auf, _ => false }));
+        while !dran(&w) {
+            w.schritt();
+            assert!(w.zeit < 4. * TAG as f64, "nobody comes");
+        }
+        w.befehl(Befehl::Abriss(haus)).unwrap();
+        let stand = |w: &Welt| w.bau(haus).map(|b| if hof { b.hof_steht as f32 } else { b.fortschritt }).unwrap();
+        let vorher = stand(&w);
+        // Clearing one piece takes two seconds. Later the yard is set up anew, once the house is whole again.
+        for _ in 0..if hof { 25 } else { 600 } {
+            w.schritt();
+            let jetzt = stand(&w);
+            assert!(jetzt >= vorher, "Hof {hof}: {vorher:?} -> {jetzt:?}");
+        }
+    }
 }
 
 #[test]

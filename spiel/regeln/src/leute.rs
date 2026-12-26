@@ -1265,7 +1265,8 @@ impl Welt {
                 fertig
             }
             Wirkung::Abtragen(id) => {
-                let Some(b) = self.bau_mut(id) else { return true };
+                // Taken back while the hammer was in the air: the house stays as it is.
+                let Some(b) = self.bau_mut(id).filter(|b| b.abriss) else { return true };
                 let (stand, alt) = (b.hofmauer(), b.fortschritt);
                 b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
                 let faellt = alt > HOFMAUER && b.fortschritt <= HOFMAUER;
