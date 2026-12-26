@@ -39,6 +39,7 @@ pub mod leute;
 pub mod markt;
 pub mod bulle;
 pub mod meister;
+pub mod nachbarfuhre;
 pub mod nacht;
 pub mod nachtleben;
 pub mod not;

@@ -162,6 +162,42 @@ fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
     };
     (v.laenge > 12. && (reicht || sowieso)).then(|| Rat { text, warum: ("grund", "matsch".into()), was: ("bau", "hauptstrasse".into()), art: None, tu: Wunsch::Hauptstrasse, eilt: false })
 }
+/// What keeps us from the next rank: the first thing on the list, unless one that wants doing lags further behind. People come by themselves, roads do not.
+fn hindernis(welt: &Welt) -> Option<regeln::wunsch::Bedingung> {
+    let mut v: Vec<_> = welt.bedingungen().into_iter().filter(|b| b.ist < b.soll).collect();
+    let teil = |b: &regeln::wunsch::Bedingung| b.ist / b.soll;
+    let erste = v.first().map(teil)?;
+    let i = v.iter().position(|b| matches!(b.was, "strasse" | "ring" | "vorhaben") && teil(b) < erste).unwrap_or(0);
+    Some(v.swap_remove(i))
+}
+/// The road to the next rank wants stone, and there is none: that comes before everything one could buy instead.
+fn haelt_auf(welt: &Welt) -> Option<Rat> {
+    let rang = welt.naechster_rang()?;
+    hindernis(welt).filter(|b| b.was == "strasse")?;
+    let mut r = hauptstrasse(welt, true)?;
+    r.warum = ("rang", schluessel(rang.name()));
+    let v = welt.vorschlag(welt.hauptstrasse(), welt.beste_decke());
+    let fehlt = v.kosten[Ware::Stein].min(12).saturating_sub(welt.bestand(Ware::Stein) as u16);
+    if fehlt == 0 {
+        return Some(r);
+    }
+    let grund = format!("Bis „{}“ fehlt nur die Straße, und der Straße fehlt Stein.", rang.name());
+    let nah = welt.bringt_wann(Ware::Stein).is_some_and(|(t, _)| t <= welt.tag() + regeln::nachbarfuhre::TAGE);
+    let her = abhilfe(welt, Ware::Stein, fehlt, 2);
+    let kauft = her.as_ref().is_some_and(|r| matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))));
+    if her.is_none() || kauft && !nah {
+        if let Some(f) = fuhre(welt, Ware::Stein) {
+            return Some(Rat { text: dazu(&grund, &f), warum: r.warum, ..f });
+        }
+    }
+    her.map(|h| Rat { text: dazu(&grund, &h), warum: r.warum, ..h })
+}
+/// A whole wagon from the neighbours, when the chest can bear it.
+fn fuhre(welt: &Welt, w: Ware) -> Option<Rat> {
+    let preis = welt.fuhrpreis(w).filter(|p| welt.fuhre_geht() && uebrig(welt) >= p + p / 2)?;
+    let text = heute(welt, &["Der Nachbar hat einen ganzen Wagen {w} übrig. Für {n} Taler ist er übermorgen da.", "Für {n} Taler schickt der Nachbar einen Wagen {w}. Er lacht dabei. Lass ihn lachen."]).replace("{w}", w.name()).replace("{n}", &preis.to_string());
+    Some(Rat { text, warum: warenbild(w), was: ("knopf", "karre".into()), art: None, tu: Wunsch::Tu(Befehl::Fuhre(w)), eilt: false })
+}
 /// Takes a house into the hand.
 pub fn baue(a: Art) -> Wunsch {
     Wunsch::Modus(crate::tafel::werkzeug(a))
@@ -836,6 +872,10 @@ fn naechster(welt: &Welt) -> Rat {
     if let Some(r) = [Art::Bauernhof, Art::Acker, Art::Muehle, Art::Backstube].into_iter().find_map(|a| schritt(welt, a)).filter(|r| !satt(r)) {
         return r;
     }
+    // What the rank is waiting for comes before whatever else one could want.
+    if let Some(r) = haelt_auf(welt).filter(|r| !satt(r)) {
+        return r;
+    }
     let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
     if let Some(r) = schritt(welt, neu) {
         {
@@ -968,7 +1008,7 @@ fn naechster(welt: &Welt) -> Rat {
             }
         }
     }
-    let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
+    let fehlt = hindernis(welt);
     let rang = |r: regeln::wunsch::Rang| ("rang", schluessel(r.name()));
     let leute = Wunsch::Blatt(Some(Blatt::Leute));
     // Another empty house brings nobody, as long as something keeps them away.
@@ -1108,11 +1148,12 @@ fn grosses(welt: &Welt) -> Option<Art> {
 fn uebrig(welt: &Welt) -> i32 {
     welt.taler - welt.eiserne_taler()
 }
-/// Thalers in the chest warm nobody: as soon as they are there, he knows what for. One big site at a time.
+/// Thalers in the chest warm nobody: as soon as they are there, he knows what for. One big site at a time, two with a full chest.
 fn vorhaben(welt: &Welt) -> Option<Rat> {
     let Some(a) = grosses(welt) else { return kirchweih(welt) };
-    let baut = welt.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none());
-    (!baut && uebrig(welt) >= a.taler()).then(|| neubau(a, false))
+    let baut = welt.bauten.iter().filter(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none()).count();
+    let platz = 1 + (welt.taler >= regeln::vorhaben::VOLLE_TRUHE) as usize;
+    (baut < platz && uebrig(welt) >= a.taler()).then(|| neubau(a, false))
 }
 /// Nothing left to build with it, and the church has had its share: then they shall dance for it.
 fn kirchweih(welt: &Welt) -> Option<Rat> {
@@ -1251,6 +1292,51 @@ mod proben {
         let r = rat(&w);
         assert_eq!(r.art, Some(Wohnhaus), "{}", r.text);
     }
+    /// A full chest, no stone, and the main street is what the rank waits for: he speaks of the stone, not of a well house.
+    #[test]
+    fn erst_was_den_rang_aufhaelt() {
+        use Art::*;
+        crate::platzsuche::sofort(true);
+        let mut w = Welt::neu(3);
+        w.zeit = 34.4 * regeln::TAG as f64;
+        (w.rang, w.offen, w.taler) = (regeln::wunsch::Rang::Dorf, regeln::wunsch::Rang::Dorf.reicht() - 1, 800);
+        for (k, a) in REIHE.into_iter().filter(|a| !a.reihe() && !a.wehr() && *a != Burg && *a != Steinbruch && *a != Acker).enumerate() {
+            w.stelle_hin(a, [-60. + 15. * (k % 9) as f32, -90. + 15. * (k / 9) as f32], 0.);
+        }
+        for b in &mut w.bauten {
+            for x in [Ware::Kohl, Ware::Brennholz, Ware::Stamm, Ware::Bretter] {
+                b.lager[x] = if b.art == Lager || b.art == Burg { 60 } else { 0 };
+            }
+            b.lager[Ware::Stein] = 0;
+        }
+        let b = hindernis(&w).unwrap();
+        assert_eq!(b.was, "strasse", "{:?}", w.bedingungen().iter().map(|b| (b.was, b.ist, b.soll)).collect::<Vec<_>>());
+        let r = haelt_auf(&w).expect("er weiß nicht, woher der Stein kommt");
+        println!("{} {:?}", r.text, r.was);
+        assert_eq!(r.warum.0, "rang");
+        assert!(r.text.contains("Stein"), "{}", r.text);
+        // With stone in the store he speaks of the road itself.
+        w.bauten[0].lager[Ware::Stein] = 60;
+        assert!(matches!(haelt_auf(&w).unwrap().tu, Wunsch::Hauptstrasse));
+        // Nobody brings any in time, nothing breaks any: then the neighbours send a wagon, if the chest can bear it.
+        w.bauten[0].lager[Ware::Stein] = 0;
+        let r = fuhre(&w, Ware::Stein).unwrap();
+        assert!(matches!(r.tu, Wunsch::Tu(Befehl::Fuhre(Ware::Stein))));
+        w.taler = w.fuhrpreis(Ware::Stein).unwrap();
+        assert!(fuhre(&w, Ware::Stein).is_none(), "nicht mit dem letzten Taler");
+    }
+    /// With a full chest he does not wait for the first of the big things before he speaks of the next.
+    #[test]
+    fn volle_truhe_zweites_vorhaben() {
+        let mut w = mit(3, Art::Fischer, &[Art::Marktplatz]);
+        w.rang = regeln::wunsch::Rang::Dorf;
+        w.taler = 800;
+        let (ort, dreh) = w.vorhabenplaetze(Art::Brunnenhaus)[0];
+        w.befehl(Befehl::Bau { art: Art::Brunnenhaus, ort, dreh }).unwrap();
+        assert_eq!(vorhaben(&w).and_then(|r| r.art), Some(Art::Glockenturm));
+        w.taler = regeln::vorhaben::VOLLE_TRUHE - 1;
+        assert!(vorhaben(&w).is_none());
+    }
     /// Thalers for one of the big things lie in the chest: then he says so, and not a thaler earlier.
     #[test]
     fn fuer_die_taler_weiss_er_was() {
@@ -1262,7 +1348,7 @@ mod proben {
         assert_eq!(vorhaben(&w).and_then(|r| r.art), Some(Art::Brunnenhaus));
         let (ort, dreh) = w.vorhabenplaetze(Art::Brunnenhaus)[0];
         w.befehl(Befehl::Bau { art: Art::Brunnenhaus, ort, dreh }).unwrap();
-        w.taler = 500;
+        w.taler = regeln::vorhaben::VOLLE_TRUHE - 1;
         assert!(vorhaben(&w).is_none(), "eins nach dem anderen");
     }
     /// The first nights: a place can be chosen, or the clock pushed. What cannot wait still comes first, and by day nobody speaks of it.

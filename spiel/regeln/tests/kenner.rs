@@ -25,6 +25,7 @@ fn kenner_bauen_bis_zum_rang_und_nicht_weiter() {
 #[test]
 fn kenner_hoeren_nicht_von_dem_was_steht() {
     let mut w = tal(true);
+    w.offen = REIHE.iter().position(|a| *a == Uferhaus).unwrap();
     assert!(!w.eingefuehrt(Bauernhof) && w.erlaubt(Bauernhof));
     let ort = |w: &Welt| (0..4000).map(|i| [(i % 80) as f32 * 3. - 120., (i / 80) as f32 * 5. - 120.]).find(|&o| w.pruefe(Bauernhof, o, 0.).is_ok()).unwrap();
     let o = ort(&w);

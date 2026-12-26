@@ -192,9 +192,9 @@ impl Welt {
         let art = if art.wehr() { Mauer } else { art };
         art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei || self.vorgebaut(art))
     }
-    /// Built before anybody asked. Houses stand from the first day on.
+    /// Built before anybody asked. Houses and a store stand from the first day on.
     fn vorgebaut(&self, art: Art) -> bool {
-        self.kenner && art != Wohnhaus && self.bauten.iter().any(|b| b.art == art)
+        self.kenner && !matches!(art, Wohnhaus | Lager) && self.bauten.iter().any(|b| b.art == art)
     }
     pub fn naechster_rang(&self) -> Option<Rang> {
         Rang::ALLE.get(self.rang as usize + 1).copied()

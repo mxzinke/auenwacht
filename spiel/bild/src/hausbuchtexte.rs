@@ -1161,8 +1161,9 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("So geht es", vec![Bild(z("knopf", "wunsch"), String::new(), "Bestellen"), Pfeil, t(T::Markttag), Pfeil, taler("")]),
                 reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} bestellten Ladungen"))]),
+                reihe("Fuhre vom Nachbarn", vec![geh(Seite::Rang(Rang::Dorf)), w(Ware::Stein, regeln::nachbarfuhre::LADUNG[0].1), Pfeil, taler(200), wort(format!("nach {} Tagen", regeln::nachbarfuhre::TAGE))]),
             ],
-            format!("Bestell im Vorrat oder im Marktblatt, bezahlt wird, wenn der Wagen da ist. Rät der Vogt dazu, liegt die Bestellung im Marktblatt bereit, und erst der Haken schickt sie ab. Der Preis steht dann schon fest, egal wie viel es ist. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch, wenn er gar nicht dran wäre."),
+            format!("Bestell im Vorrat oder im Marktblatt, der Preis steht fest, bezahlt wird am Wagen. Rät der Vogt dazu, schickt erst der Haken die Bestellung ab. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch außer der Reihe. Eilt es, schickt der Nachbar eine ganze Fuhre: gleich bezahlt, bald vor der Burg abgeladen, und jede weitere in derselben Jahreszeit kostet mehr."),
             "Ich hab mal einen Bären bestellt. Es war ein Tippfehler. Im Kopf.",
         ),
         T::Winterkohl => (
@@ -1310,7 +1311,7 @@ fn thema(x: Thema) -> Eintrag {
             (
                 "Wofür Taler gut sind.",
                 vec![reihe("Meisterlohn", v), reihe("Auch", vec![t(T::Feste), t(T::Meister), Klebt, taler(meister::HANDGELD), t(T::Bulle), Klebt, taler(bulle::PREIS)])],
-                "Ein fremder Meister kommt, wenn du ihn bezahlst, Steine und Bretter gibt das Dorf dazu. Neue Ideen gibt es eine nach der anderen, du findest sie an der Burg. Jedes fertige hebt für immer die Laune.".into(),
+                format!("Ein fremder Meister kommt, wenn du ihn bezahlst, Steine und Bretter gibt das Dorf dazu. Neue Ideen gibt es eine nach der anderen, ab {} Talern in der Truhe zwei zugleich. Du findest sie an der Burg. Jedes fertige hebt für immer die Laune.", regeln::vorhaben::VOLLE_TRUHE),
                 "Eine Statue von mir war auch im Gespräch. Das Gespräch war kurz.",
             )
         }

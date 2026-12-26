@@ -29,6 +29,7 @@ mod leben;
 mod logik;
 mod mauer;
 mod meister;
+mod nachbarfuhre;
 mod nacht;
 mod not;
 mod plaetze;

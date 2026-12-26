@@ -1509,10 +1509,13 @@ impl Spiel {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
                     // At the market the order stands beside the button. Anywhere else it needs a word.
                     let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b { self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag()))) } else { None };
+                    let handel = handel || matches!(b, Befehl::Fuhre(_));
                     if matches!(b, Befehl::Bestelle(..)) {
                         tafel::bogen::schlage_vor(None);
                     }
+                    let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
                     let geht = self.welt.befehl(b);
+                    let bestellt = bestellt.or_else(|| self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag()))));
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
                         t.tafel.rufe(&s, self.maus);
                     }

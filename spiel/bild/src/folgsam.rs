@@ -137,7 +137,8 @@ mod probe {
         let spiel = |kenner: bool| {
             let (mut w, mut gesagt) = (Welt::neu(3), vec![]);
             w.kenner = kenner;
-            folge(&mut w, 5, false, &mut |t| gesagt.push(t));
+            // He never tells the same joke twice, so only what he points at counts, and what came of it.
+            folge(&mut w, 5, false, &mut |t| gesagt.push(t.rsplit_once(" | ").map_or(t.clone(), |x| x.0.into())));
             gesagt
         };
         let (neu, alt) = (spiel(false), spiel(true));

@@ -455,6 +455,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) | Was::Standgeld(_) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
         Was::Kirche(_) | Was::Pilger(_) => welt.kirche().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),
+        Was::Fuhre(..) => welt.nachbarfuhre.da.as_ref().and_then(|f| f.mensch).map_or(da, |m| Wunsch::Wahl(Wahl::Mensch(m))),
         Was::Vieh(..) => welt.vieh.bulle.as_ref().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.weide))),
         Was::Meister(..) => welt.baumeister.da.as_ref().map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Zeche(..) => welt.gasthaus().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),

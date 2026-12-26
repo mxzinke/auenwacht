@@ -194,6 +194,8 @@ pub enum Wirkung {
     Abendbrot,
     /// The travelling master: puts his cart down and so on, see `meister_wirkt`; at work on a roof.
     Meister(u8),
+    /// An armful from the neighbours' wagon.
+    Abladen,
     /// The bull and the rope, see `vieh_wirkt`.
     Vieh(u8),
     Schmuck(u32),
@@ -1640,6 +1642,7 @@ impl Welt {
             Wirkung::Standgeld(id) => self.standgeld_zahlen(id, m.ort),
             Wirkung::Meister(was) => self.meister_wirkt(m, was),
             Wirkung::Vieh(was) => self.vieh_wirkt(m, was),
+            Wirkung::Abladen => self.fuhre_abladen(m),
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),

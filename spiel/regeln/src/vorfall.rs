@@ -1277,6 +1277,9 @@ impl Welt {
         if let Some(p) = self.viehhaendler_plan(m) {
             return p;
         }
+        if let Some(p) = self.fuhrmann_plan(m) {
+            return p;
+        }
         if let Some(p) = self.baumeister_plan(m) {
             return p;
         }
