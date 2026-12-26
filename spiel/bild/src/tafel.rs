@@ -215,6 +215,7 @@ pub fn grund(g: regeln::welt::Grund) -> String {
     match g {
         G::Abgewiesen => "wortbruch".into(),
         G::Schoen => "schoen".into(),
+        G::Allein => "groll".into(),
         _ => schluessel(&format!("{g:?}")),
     }
 }

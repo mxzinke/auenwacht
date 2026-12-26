@@ -121,6 +121,11 @@ impl Werk {
                 l.add_theme_color_override("font_color", SCHLECHT);
                 z.add_child(&l);
             }
+            Some(Haelt::Allein) => {
+                let was = "Seit Tagen kam kein Befehl von der Burg, das spricht sich herum";
+                halt(&mut z, "groll", was);
+                z.add_child(&self.bild(bild("bau", "burg"), 40., was));
+            }
             Some(Haelt::Groll(_)) => {
                 let laune = a.laune;
                 let was = "Die Stimmung im Dorf. Links vom Strich fahren Fremde weiter.";

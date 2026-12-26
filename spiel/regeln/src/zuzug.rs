@@ -15,6 +15,8 @@ pub enum Haelt {
     Hunger(Vec<u32>),
     /// Everybody eats, but the larder is too empty for one more table.
     Vorrat,
+    /// For days no word came from the castle.
+    Allein,
     /// More frowns than smiles; the one who frowns most.
     Groll(u32),
 }
@@ -23,6 +25,7 @@ impl Haelt {
         match self {
             Haelt::Dach(_) => Grund::KeinDach,
             Haelt::Hunger(_) | Haelt::Vorrat => Grund::Hunger,
+            Haelt::Allein => Grund::Allein,
             Haelt::Groll(_) => Grund::Groll,
         }
     }
@@ -56,6 +59,9 @@ impl Welt {
         let familien = self.haushalte.len() as f32;
         if da * familien + 0.5 < (soll * familien).floor() {
             return Some(Haelt::Vorrat);
+        }
+        if self.verlassen() {
+            return Some(Haelt::Allein);
         }
         let truebster = self.haushalte.iter().min_by(|a, b| a.laune.total_cmp(&b.laune))?;
         (self.haushalte.iter().map(|h| h.laune).sum::<f32>() < 0.).then_some(Haelt::Groll(truebster.id))

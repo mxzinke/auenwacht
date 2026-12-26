@@ -381,6 +381,7 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         Art::Berghuette => Art::Steinbruch,
         Art::Uferhaus => Art::Fischer,
         Art::Forsthuette => Art::Saege,
+        Art::Muehle if !da(a) => Art::Backstube,
         // The first farm stands where one likes, a second one is only there for the sheep.
         Art::Bauernhof if da(a) => Art::Weide,
         _ => return vec![],
@@ -402,18 +403,24 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
-    for k in 0..if fels || a == Art::Bauernhof { 9000 } else { 3600 } {
+    let bis = if fels || a == Art::Bauernhof { 9000 } else { 3600 };
+    // Where wood grows right up to the rock a tree has to go: better that than no stone for ever.
+    for k in 0..if fels { 2 * bis } else { bis } {
+        let (k, roden) = (k % bis, k >= bis);
+        if roden && !gut.is_empty() {
+            break;
+        }
         let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
         let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
         let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
-        if gut.iter().any(|g| abstand(g.0, p) < 11.) || nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
+        if gut.iter().any(|g| abstand(g.0, p) < 11.) || !roden && nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
             continue;
         }
         let d = blickrichtung(welt, p);
         if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
-            if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
+            if (matches!(a, Art::Forsthuette | Art::Muehle) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
                 continue;
             }
             gut.push((p, d));
