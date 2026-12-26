@@ -210,7 +210,7 @@ impl Kapitel {
                 ("Handwerk", bau(&[Handwerkerhaus, Backstube, Schmiede, Braukeller])),
                 ("Markt", bau(&[Marktplatz, Taverne, Gaestekammer])),
                 ("Land und Wehr", bau(&[Vorposten, Wachturm, Mauer, Tor, Eckturm, Weg])),
-                ("Große Vorhaben", bau(&[Brunnenhaus, Glockenturm, Marktkreuz, Stadtkirche])),
+                ("Große Vorhaben", bau(&[Brunnenhaus, Glockenturm, Gaestehaus, Marktkreuz, Stadtkirche])),
                 ("Burg", bau(&Art::BURG)),
             ],
             Kapitel::Waren => vec![
@@ -630,12 +630,12 @@ fn bau(a: Art) -> Eintrag {
         Backstube | Braukeller => vec![b(Brunnenhaus), w(Ware::Werkzeug, "")],
         // The smith never waits for a tool: he makes his own as he goes.
         Schmiede => vec![t(T::Laune)],
-        _ if p.haende > 0 && !matches!(a, Wachturm | Taverne) => vec![w(Ware::Werkzeug, ""), t(T::Laune)],
+        _ if p.haende > 0 && !matches!(a, Wachturm | Taverne | Gaestehaus) => vec![w(Ware::Werkzeug, ""), t(T::Laune)],
         Brunnenhaus => vec![b(Backstube), b(Braukeller), t(T::Not)],
         Glockenturm | Marktkreuz => vec![t(T::Preise), t(T::Markttag)],
         Wachturm => vec![w(Ware::Waffen, ""), t(T::Wachen)],
         Taverne => vec![w(Ware::Bier, ""), t(T::Laune)],
-        Marktplatz | Gaestekammer => vec![t(T::Markttag), t(T::Zuzug)],
+        Marktplatz | Gaestekammer | Gaestehaus => vec![t(T::Markttag), t(T::Zuzug)],
         Vorposten => vec![t(T::Gebiete)],
         Mauer | Tor | Eckturm => vec![t(T::Ring), t(T::Raeuber), t(T::Diebe)],
         Bergfried | Palas | Rundtuerme | Stadtburg => vec![t(T::Raeuber), b(Burg)],
@@ -1086,7 +1086,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
                 reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
-                reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag")]),
+                reihe("Länger", vec![b(Art::Gaestekammer), b(Art::Gaestehaus), wort("bis zum nächsten Mittag")]),
                 reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort("und mit"), b(Art::Marktkreuz), wort("auch im Frühling")]),
             ],
             format!("Händler bleiben bis zum Abend, gebracht wird aber nur bis gegen {} Uhr. Auf dem Jahrmarkt nehmen und bringen sie mehr, ehe sich der Preis bewegt.", stunde((SCHLUSS * 2.).round() / 2.)),
