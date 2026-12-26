@@ -220,6 +220,7 @@ impl Hoefe {
             v.push(m);
         }
         crate::formen::eine_mitte(&mut v);
+        crate::schein::dazu(&v[0], 150f32.max(4. * grenze));
         v
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, regen: f32, dt: f32) {
@@ -268,6 +269,7 @@ impl Hoefe {
                 h.steht += (soll - h.steht).clamp(-1.2 * dt, 0.8 * dt);
                 for m in &mut h.netze {
                     m.set_instance_shader_parameter("fortschritt", &(h.steht / h.von as f32).to_variant());
+                    crate::schein::neu(m);
                 }
             }
             if (abend - h.licht).abs() > 0.02 {
@@ -278,6 +280,7 @@ impl Hoefe {
                 }
                 for m in &mut h.netze {
                     m.set_instance_shader_parameter("licht", &abend.to_variant());
+                    crate::schein::neu(m);
                 }
             }
         }

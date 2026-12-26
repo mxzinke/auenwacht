@@ -210,6 +210,7 @@ impl Rohform {
 pub struct Haeuser {
     /// The gate under the ram, and the seconds since the last blow.
     pub rammstoss: Option<(u32, f32)>,
+    pub schein: crate::schein::Schein,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
@@ -467,6 +468,7 @@ impl Haeuser {
         Self { rammstoss: None,
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
+            schein: crate::schein::Schein::neu(&mut wurzel, &stoffe),
             wurzel,
             stoffe,
             formen: HashMap::new(),
@@ -694,6 +696,7 @@ impl Haeuser {
                     teile.push(m);
                 }
                 crate::formen::eine_mitte(&mut teile[..2]);
+                crate::schein::dazu(&teile[0], 0.);
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
@@ -840,6 +843,9 @@ impl Haeuser {
                     // Without its roof one sees the rafters, see `rohnetz_haus`.
                     t.set_lod_bias(if steht < 1. { 1e4 } else { 1. });
                 }
+                if h.licht > 0. {
+                    crate::schein::neu(&h.teile[0]);
+                }
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
@@ -872,6 +878,7 @@ impl Haeuser {
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("licht", &licht.to_variant());
                 }
+                crate::schein::neu(&h.teile[0]);
                 for l in &mut h.lampen {
                     l.set_visible(licht > 0.03);
                     l.set_param(light_3d::Param::ENERGY, 4.25 * licht);
@@ -1187,10 +1194,12 @@ pub fn wolke() -> Gd<ImageTexture> {
     ImageTexture::create_from_image(&b).unwrap()
 }
 
+/// One draw for each good in a square this wide. Smaller ones held one to four things each and cost more than they hid.
+const HAUFENFELD: f32 = 48.;
 /// All loads of one good are drawn in one go.
 pub struct Waren {
-    /// By goods and square of the valley: what is out of sight is not drawn, and what is far off gets by with fewer corners.
-    haufen: HashMap<(usize, i32, i32), Gd<MultiMeshInstance3D>>,
+    /// By goods and square of the valley, with the numbers it was last given: what is out of sight is not drawn, and what is far off gets by with fewer corners.
+    haufen: HashMap<(usize, i32, i32), (Gd<MultiMeshInstance3D>, Vec<f32>)>,
     wurzel: Gd<Node3D>,
     stand: u64,
     /// What lies in which compartment of each store. It stays there until it is gone.
@@ -1470,32 +1479,41 @@ impl Waren {
         let mut felder: HashMap<(usize, i32, i32), Vec<(usize, Transform3D, bool)>> = HashMap::new();
         for (w, o) in orte.iter().enumerate() {
             for (i, (t, offen)) in o.iter().enumerate() {
-                let [x, z] = [t.origin.x, t.origin.z].map(|v| (v / 16.).floor() as i32);
+                let [x, z] = [t.origin.x, t.origin.z].map(|v| (v / HAUFENFELD).floor() as i32);
                 felder.entry((w, x, z)).or_default().push((i, *t, *offen));
             }
         }
         self.haufen.retain(|k, n| {
             let da = felder.contains_key(k);
             if !da {
-                n.queue_free();
+                n.0.queue_free();
             }
             da
         });
         for (k, o) in &felder {
             let w = k.0;
-            let Some(mut mm) = self.haufen.entry(*k).or_insert_with(|| Self::platte(&mut self.wurzel, Ware::ALLE[w])).get_multimesh() else { continue };
-            mm.set_instance_count(o.len() as i32);
-            for (n, (i, t, offen)) in o.iter().enumerate() {
-                let n = n as i32;
-                mm.set_instance_transform(n, *t);
+            let mut zahlen = Vec::with_capacity(o.len() * 20);
+            for (i, t, offen) in o {
                 // No two alike: a little lighter, darker, warmer, by where they lie.
                 let los = |k: f32| ((t.origin.x * 12.9898 + t.origin.z * 78.233 + t.origin.y * 37.7 + k).sin() * 43758.547).rem_euclid(1.);
                 let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
-                mm.set_instance_color(n, Color::from_rgb(hell * (1. + warm), hell, hell * (1. - warm)));
-                // Rain and snow only where the sky is free.
                 let baum = if w == Ware::Stamm as usize { hoelzer.iter().find(|h| h.0 == *i).map_or(0, |h| h.1) } else { 0 };
-                mm.set_instance_custom_data(n, Color::from_rgba(f32::from(*offen), f32::from(!*offen), holzart(baum), 0.));
+                let [a, b, c] = t.basis.rows;
+                zahlen.extend([a.x, a.y, a.z, t.origin.x, b.x, b.y, b.z, t.origin.y, c.x, c.y, c.z, t.origin.z]);
+                zahlen.extend([hell * (1. + warm), hell, hell * (1. - warm), 1.]);
+                // Rain and snow only where the sky is free.
+                zahlen.extend([f32::from(*offen), f32::from(!*offen), holzart(baum), 0.]);
             }
+            let (knoten, alt) = self.haufen.entry(*k).or_insert_with(|| (Self::platte(&mut self.wurzel, Ware::ALLE[w]), vec![]));
+            if *alt == zahlen {
+                continue;
+            }
+            let Some(mut mm) = knoten.get_multimesh() else { continue };
+            if alt.len() != zahlen.len() {
+                mm.set_instance_count(o.len() as i32);
+            }
+            mm.set_buffer(&PackedFloat32Array::from(&zahlen[..]));
+            *alt = zahlen;
         }
     }
 }
