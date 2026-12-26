@@ -227,8 +227,8 @@ impl Spiel {
             // The way it looks when somebody starts it for the first time.
             "titel" => {
                 if let Ok(w) = Welt::laden(&FileAccess::get_file_as_string("res://titel.json").to_string()) {
-                    self.beginne(w, |_| ());
-                    (self.blatt, self.schaustadt) = (Some(tafel::Blatt::Titel), true);
+                    self.beginne(w, ablage::Partie::Schaustadt, |_| ());
+                    self.blatt = Some(tafel::Blatt::Titel);
                 }
             }
             // Everything a game needs to go on where it was, for a new start with a new library.
@@ -397,6 +397,12 @@ impl Spiel {
                 let hoch = p.y - w.land.y([p.x, p.z]).max(0.);
                 if !(-0.25..0.45).contains(&hoch) {
                     s.regeln.merke(if hoch > 0. { "schwebt" } else { "versinkt" }, format!("{:?}", m.haltung), format!("{hoch:+.2} m {} {} {:.1?}", m.id, m.name, m.ort));
+                }
+            }
+            let hunde: Vec<Ort> = t.tiere.lagen().filter(|t| t.4 && t.0 == "hund").map(|t| t.2).collect();
+            for (i, o) in hunde.iter().enumerate() {
+                if let Some(n) = hunde[..i].iter().find(|n| abstand(**n, *o) < 0.4) {
+                    s.regeln.merke("Hund im Hund", "hund".into(), format!("{o:.1?} {n:.1?}"));
                 }
             }
             for (name, heim, o, y, sichtbar) in t.tiere.lagen().filter(|t| t.4) {

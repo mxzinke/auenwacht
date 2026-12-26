@@ -226,7 +226,7 @@ impl Tiere {
             let p = [cx + r * w.sin(), cz + r * w.cos()];
             let eng = t.sorte == Sorte::Schwein && am_kram(welt, p);
             // A ford is a way through the water, no place to scratch about.
-            (!eng && welt.karte_frei(p) && !welt.land.am_bach(p, 0.2)).then_some(p)
+            (!eng && welt.karte_frei(p) && !im_mauerwerk(welt, p, |_| true) && !welt.land.am_bach(p, 0.2)).then_some(p)
         };
         match t.sorte {
             Sorte::Huhn | Sorte::Schwein if nacht => {

@@ -209,3 +209,7 @@ pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
         Moor => "Torf und Fisch genug. Festen Boden muss man suchen, die Stiefel auch.",
     }
 }
+/// "Sommer 2, Jahr 1", as on the sundial.
+pub fn datum(tag: u32, jahr: u32) -> String {
+    format!("{} {}, Jahr {jahr}", JAHRESZEIT[(tag / 4 % 4) as usize], tag % 4 + 1)
+}

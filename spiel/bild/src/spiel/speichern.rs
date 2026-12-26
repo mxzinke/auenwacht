@@ -1,87 +1,102 @@
-//! The saves on the disk: writing, reading, and the short note the list of saves shows.
+//! What the game asks the shelf for, see `ablage`: saving, fetching, and what the player hears when it fails.
+use crate::ablage::{Ablage, Anlass, Fehler, Partie, Tisch, ausgestorben};
 use crate::*;
 
-pub(crate) fn stand_pfad(i: u32) -> String {
-    format!("user://dorf-{i}.json")
-}
-/// Where the running village goes when another one begins.
-pub(crate) const VORIGES: u32 = 4;
-pub(crate) fn gibt_es(i: u32) -> bool {
-    FileAccess::file_exists(&stand_pfad(i))
-}
-pub(crate) fn lies_stand(i: u32) -> Option<Welt> {
-    gibt_es(i).then(|| Welt::laden(&FileAccess::get_file_as_string(&stand_pfad(i)).to_string()).map_err(|e| godot_warn!("{e}")).ok()).flatten()
-}
-fn kurz_pfad(i: u32) -> String {
-    format!("user://dorf-{i}.kurz")
-}
-/// What the list of saves shows, without reading the whole village.
-pub(crate) struct Kurz {
-    pub name: String,
-    pub rang: String,
-    pub leute: usize,
-    pub jahr: u32,
-    pub wann: String,
-    /// Which valley. Two villages may bear the same name.
-    pub saat: Option<u64>,
-    pub tag: Option<u32>,
-    pub kennung: u64,
-}
-impl Kurz {
-    /// "Sommer, Jahr 2", as on the sundial.
-    pub fn datum(&self) -> String {
-        match self.tag {
-            Some(t) => format!("{} {}, Jahr {}", texte::JAHRESZEIT[(t / 4 % 4) as usize], t % 4 + 1, self.jahr),
-            None => format!("Jahr {}", self.jahr),
-        }
-    }
-}
-fn kurzfassung(w: &Welt, blick: &str) -> String {
-    format!("{}\n{}\n{}\n{}\n{blick}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1, w.saat) + &format!("\n{}\n{}", w.tag(), w.kennung)
-}
-pub(crate) fn kurz(i: u32) -> Option<Kurz> {
-    if !gibt_es(i) {
-        return None;
-    }
-    let zeit = FileAccess::get_modified_time(&stand_pfad(i));
-    // A save from before the lists had notes gets its note now.
-    if !FileAccess::file_exists(&kurz_pfad(i)) || FileAccess::get_modified_time(&kurz_pfad(i)) + 5 < zeit {
-        let text = kurzfassung(&lies_stand(i)?, "");
-        FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE)?.store_string(&text);
-    }
-    let text = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
-    let mut z = text.lines();
-    let d = Time::singleton().get_datetime_dict_from_unix_time(zeit as i64 + Time::singleton().get_time_zone_from_system().get("bias").map_or(0, |b| b.to::<i64>()) * 60);
-    let k = |k: &str| d.get(k).map_or(0, |v| v.to::<i64>());
-    Some(Kurz {
-        name: z.next()?.into(),
-        rang: z.next()?.into(),
-        leute: z.next()?.parse().ok()?,
-        jahr: z.next()?.parse().ok()?,
-        wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
-        saat: z.nth(1).and_then(|s| s.parse().ok()),
-        tag: z.next().and_then(|s| s.parse().ok()),
-        kennung: z.next().and_then(|s| s.parse().ok()).unwrap_or(0),
+/// The shelf of this player. A trace that is played back in the finished game gets one of its own: it may change the day, and with that would save over real villages.
+/// The tools bring a folder for the data anyway.
+pub(crate) fn ablage() -> &'static Ablage {
+    static HIER: std::sync::OnceLock<Ablage> = std::sync::OnceLock::new();
+    HIER.get_or_init(|| {
+        let werkzeug = cfg!(werkzeug) || std::env::var_os("AUENWACHT_LADEZEIT").is_some();
+        let wo = if !werkzeug && nachgespielt(std::env::args()) { "user://nachgespielt" } else { "user://" };
+        let ordner = std::path::PathBuf::from(ProjectSettings::singleton().globalize_path(wo).to_string());
+        let _ = std::fs::create_dir_all(&ordner);
+        Ablage::neu(ordner)
     })
 }
-pub(crate) fn staende_stempel() -> u64 {
-    (0..=VORIGES).map(|i| FileAccess::get_modified_time(&stand_pfad(i)) as u64 * (i as u64 + 1)).sum()
+/// Whether this start plays back what somebody else has recorded.
+pub(crate) fn nachgespielt(args: impl IntoIterator<Item = String>) -> bool {
+    args.into_iter().any(|a| matches!(a.as_str(), "--spur" | "--stand"))
+}
+/// "26.12. 14:03", as the clock on the wall had it.
+pub(crate) fn wann(i: u32) -> String {
+    let zeit = ablage().zeit(i).and_then(|z| z.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
+    let d = Time::singleton().get_datetime_dict_from_unix_time(zeit + Time::singleton().get_time_zone_from_system().get("bias").map_or(0, |b| b.to::<i64>()) * 60);
+    let k = |k: &str| d.get(k).map_or(0, |v| v.to::<i64>());
+    format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute"))
+}
+/// Something was asked for, but the village could not be saved before.
+pub(crate) struct Ungesichert {
+    wunsch: Wunsch,
+    pub grund: Fehler,
 }
 impl Spiel {
-    /// A village of one's own is on the table, not the town behind the title.
-    pub(crate) fn spielt(&self) -> bool {
-        !self.schaustadt && !self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn() && self.tempo < 0.) && self.bilder.is_none() && self.messung.is_none()
+    pub(crate) fn tisch(&self) -> Tisch {
+        // Behind the curtain the one before lies on the shelf already, and nobody has touched it since.
+        let unterwegs = matches!(self.gleich, Some((Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_), _)));
+        Tisch { partie: self.partie, leer: ausgestorben(&self.welt), zerbrochen: self.welt.zerbrochen(), unterwegs }
+    }
+    fn blickzettel(&self) -> String {
+        self.teile.as_ref().map_or(self.merkzettel.clone(), |t| t.kamera.merkzettel())
+    }
+    /// Saves, if there is something to save. True: it lies on the shelf now.
+    pub(crate) fn sichere(&mut self, warum: Anlass) -> Result<bool, Fehler> {
+        self.vermessen(true);
+        self.warte_auf_sicherung();
+        let Some(i) = self.tisch().wohin(warum) else { return Ok(false) };
+        let schont = if let Anlass::Laden(j) = warum { Some(j) } else { None };
+        ablage().sichere(i, &self.welt, &self.blickzettel(), schont)?;
+        // Noted once, for the saves are written over.
+        if self.welt.tag() + 1 >= KENNERTAG && einstellung("spiel", "kenner").is_none() {
+            merke("spiel", "kenner", 1.);
+        }
+        Ok(true)
+    }
+    /// Before anything that takes the village off the table. False: it could not be saved, the player stays in it and is asked.
+    pub(crate) fn verlasse(&mut self, warum: Anlass, wunsch: &Wunsch) -> bool {
+        if self.verzichtet {
+            return true;
+        }
+        match self.sichere(warum) {
+            Ok(_) => true,
+            Err(grund) => {
+                self.frage_nach(wunsch, grund);
+                false
+            }
+        }
+    }
+    pub(crate) fn frage_nach(&mut self, wunsch: &Wunsch, grund: Fehler) {
+        if self.blatt == Some(Blatt::Titel) {
+            self.tempo = -1.;
+        }
+        self.ungesichert = Some(Ungesichert { wunsch: wunsch.clone(), grund });
+        (self.blatt, self.blatt_seit, self.verzichtet) = (Some(Blatt::Ungesichert), self.uhr, false);
+        self.klick("fehler");
+        self.auf_dem_tisch(|t| t.sofort());
+    }
+    /// The answer to that question: once more, or without saving. What was asked for then has its turn.
+    pub(crate) fn beantwortet(&mut self, ohne: bool) -> Option<Wunsch> {
+        let u = self.ungesichert.take()?;
+        self.verzichtet = ohne;
+        // The sheet goes. If it fails again it comes back.
+        self.blatt = if self.tempo < 0. { Some(Blatt::Titel) } else { None };
+        self.tempo = self.tempo.abs();
+        self.blatt_seit = -9.;
+        Some(u.wunsch)
+    }
+    /// Closing the window is no reason to lose an evening. True: the game may go.
+    pub(crate) fn fenster_zu(&mut self) -> bool {
+        // Behind a curtain the sheet waits until it lifts.
+        let gut = self.verlasse(Anlass::Beenden, &Wunsch::Ende);
+        godot_print!("Fenster zu, gesichert: {gut}");
+        gut
     }
     /// `danach`: what is left to do once the village stands.
-    pub(crate) fn beginne(&mut self, welt: Welt, danach: impl FnOnce(&mut Self) + 'static) {
+    pub(crate) fn beginne(&mut self, welt: Welt, partie: Partie, danach: impl FnOnce(&mut Self) + 'static) {
         *self.welt = welt;
-        self.geladen = None;
-        self.merkzettel.clear();
-        (self.netz, self.netzbote) = (Default::default(), None);
-        self.schaustadt = false;
+        self.neues_dorf(partie);
         self.blatt = None;
         self.tempo = 1.;
-        (self.vor_der_nacht, self.nachtwort) = (None, None);
         self.ziehe_um(move |s| {
             if let Some(t) = &mut s.teile {
                 t.kamera.fliege_ein();
@@ -92,100 +107,61 @@ impl Spiel {
             danach(s);
         });
     }
+    /// Another village is on the table: nothing that was known about the last one holds.
+    pub(crate) fn neues_dorf(&mut self, partie: Partie) {
+        (self.partie, self.verzichtet, self.ungesichert) = (partie, false, None);
+        self.merkzettel.clear();
+        (self.netz, self.netzbote, self.vermesser) = (Default::default(), None, None);
+        (self.vor_der_nacht, self.nachtwort) = (None, None);
+        (self.plaetze, self.plaetze_fuer) = (vec![], (None, 0));
+        self.handmerk.set(None);
+        tafel::neues_dorf();
+        platzsuche::neues_dorf();
+    }
     /// The save of every new day is written beside the game, so that midnight does not jerk.
     pub(crate) fn sichere_nebenbei(&mut self) {
         self.warte_auf_sicherung();
-        let echt = |p: &str| ProjectSettings::singleton().globalize_path(p).to_string();
-        let (ziel, kurz, welt) = (echt(&stand_pfad(0)), echt(&kurz_pfad(0)), self.welt.clone());
-        let blick = self.teile.as_ref().map_or(String::new(), |t| t.kamera.merkzettel());
-        self.schreibt = Some(std::thread::spawn(move || {
-            let neben = format!("{ziel}.neu");
-            let gut = std::fs::write(&neben, welt.speichern()).and_then(|_| std::fs::rename(&neben, &ziel));
-            if gut.is_ok() {
-                let _ = std::fs::write(kurz, kurzfassung(&welt, &blick));
-            }
-            gut.is_ok()
-        }));
+        let Some(i) = self.tisch().wohin(Anlass::NeuerTag) else { return };
+        let (welt, blick) = (self.welt.clone(), self.blickzettel());
+        self.schreibt = Some(std::thread::spawn(move || ablage().sichere(i, &welt, &blick, None)));
     }
     /// Nobody touches the saves while one is being written.
     pub(crate) fn warte_auf_sicherung(&mut self) {
         if let Some(s) = self.schreibt.take()
-            && !s.join().unwrap_or(false)
+            && let Err(f) = s.join().unwrap_or(Err(Fehler::Anders))
         {
-            self.rufe("Das Dorf ließ sich nicht sichern. Ist die Platte voll?");
+            self.rufe(&format!("Das Dorf ist nicht gesichert. {}", f.wort()));
         }
-    }
-    pub(crate) fn speichern(&mut self, i: u32) -> bool {
-        self.vermessen(true);
-        self.warte_auf_sicherung();
-        // First beside, then in place: a crash never eats the old save.
-        let (ziel, neben) = (stand_pfad(i), format!("{}.neu", stand_pfad(i)));
-        let Some(mut f) = FileAccess::open(&neben, file_access::ModeFlags::WRITE) else { return false };
-        let gut = f.store_string(&self.welt.speichern());
-        f.close();
-        let gut = gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK;
-        // Noted once, for the saves are written over.
-        if gut && self.welt.tag() + 1 >= KENNERTAG && einstellung("spiel", "kenner").is_none() {
-            merke("spiel", "kenner", 1.);
-        }
-        if let Some(mut f) = FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE).filter(|_| gut) {
-            let blick = self.teile.as_ref().map_or(self.merkzettel.clone(), |t| t.kamera.merkzettel());
-            f.store_string(&kurzfassung(&self.welt, &blick));
-        }
-        gut
     }
     pub(crate) fn laden(&mut self, i: u32) {
         self.warte_auf_sicherung();
         let p = profil::lade("Stand lesen");
         let gelesen = self.hole_stand(i);
         drop(p);
-        if gelesen.is_none() {
-            self.doch_nicht();
-            self.rufe("Den Spielstand kann ich nicht lesen. Nimm einen anderen.");
-        }
-        if let Some(w) = gelesen {
-            let zettel = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
-            // Out of the middle of a game: that one goes onto the shelf as it stands now, not as it stood at midnight.
-            // Only looked at and not played on: it still lies where it came from, and the shelf keeps the one before.
-            let nur_geschaut = self.spielt() && self.geladen.is_some_and(|g| self.welt.zeit - g.0 < 60. && self.welt.bauten.len() == g.1);
-            let lief = !nur_geschaut && self.spielt() && !self.vorbei && self.angefangen() && self.speichern(VORIGES);
-            if !lief && !nur_geschaut && i > 0 && self.laufender().is_some_and(|alt| alt.0 != w.saat) {
-                self.beiseite();
+        let w = match gelesen {
+            Ok(w) => w,
+            Err(e) => {
+                godot_warn!("dorf-{i}.json: {e}");
+                self.doch_nicht();
+                return self.rufe("Den Spielstand kann ich nicht lesen. Nimm einen anderen.");
             }
-            let blick = zettel.lines().nth(4).unwrap_or_default().to_string();
-            self.beginne(w, move |s| {
-                s.geladen = (1..VORIGES).contains(&i).then_some((s.welt.zeit, s.welt.bauten.len()));
-                if let (Some(t), Some(zeile)) = (&mut s.teile, zettel.lines().nth(4)) {
-                    t.kamera.erinnere(zeile);
-                    t.kamera.fliege_ein();
-                }
-                // Back from the shelf: it is the running village again.
-                if i != VORIGES {
-                    s.sichere_nebenbei();
-                } else if s.speichern(0) && !lief && lies_stand(VORIGES).is_some_and(|w| w.saat == s.welt.saat) {
-                    DirAccess::remove_absolute(&stand_pfad(VORIGES));
-                }
-            });
-            self.merkzettel = blick;
+        };
+        let blick = ablage().kopf(i).map_or(String::new(), |k| k.blick);
+        // It takes its place at once and not when it stands: until then it would lie nowhere but in memory.
+        if let Err(grund) = ablage().hole_an_den_tisch(i, &w)
+            && !self.verzichtet
+        {
+            self.doch_nicht();
+            return self.frage_nach(&Wunsch::Laden(i), grund);
         }
-    }
-    /// All places with a village in them, the latest first.
-    pub(crate) fn zuletzt_gespielt(&self) -> Vec<u32> {
-        let mut da: Vec<u32> = (0..=VORIGES).filter(|&i| gibt_es(i)).collect();
-        da.sort_by_key(|&i| std::cmp::Reverse(FileAccess::get_modified_time(&stand_pfad(i))));
-        da
-    }
-    fn angefangen(&self) -> bool {
-        self.welt.tag() > 0 || self.welt.bauten.len() > anfangsbauten()
-    }
-    /// The running village steps aside for another one, nothing is lost.
-    pub(crate) fn beiseite(&mut self) {
-        self.warte_auf_sicherung();
-        // One where nobody ever built anything is not worth keeping.
-        if self.laufender().is_some_and(|w| w.1 > 0 || w.2 > anfangsbauten()) {
-            DirAccess::rename_absolute(&stand_pfad(0), &stand_pfad(VORIGES));
-            DirAccess::rename_absolute(&kurz_pfad(0), &kurz_pfad(VORIGES));
-        }
+        let wieder = blick.clone();
+        self.beginne(w, Partie::Eigene, move |s| {
+            if let Some(t) = s.teile.as_mut().filter(|_| !wieder.is_empty()) {
+                t.kamera.erinnere(&wieder);
+                t.kamera.fliege_ein();
+            }
+        });
+        self.merkzettel = blick;
     }
     /// The last picture has been drawn: nothing moves any more, and nothing sounds.
     pub(crate) fn mach_feierabend(&mut self) {
@@ -208,4 +184,11 @@ impl Spiel {
         a.abschied(gesichert);
         true
     }
+}
+
+#[test]
+fn eine_nachgespielte_spur_bekommt_ein_eigenes_brett() {
+    let spielt = |a: &[&str]| nachgespielt(a.iter().map(|a| a.to_string()));
+    assert!(spielt(&["auenwacht", "--", "--stand", "fremd.json", "--spur", "fremd.txt"]) && spielt(&["auenwacht", "--", "--spur", "x"]));
+    assert!(!spielt(&["auenwacht"]) && !spielt(&["auenwacht", "--", "--auftritt-kurz"]));
 }

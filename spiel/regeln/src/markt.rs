@@ -334,11 +334,11 @@ impl Welt {
             v[0] = Kornhaendler;
         }
         // For a proper order he comes out of turn, in place of the one we want least from.
-        let will = |g: Gast| g.bringt().iter().map(|b| self.bestellt[b.0 as usize]).sum::<u16>();
-        let fehlt = |g: &Gast| g.bringt().iter().filter(|b| !v.iter().any(|x| x.bringt().iter().any(|y| y.0 == b.0))).map(|b| self.bestellt[b.0 as usize]).sum::<u16>();
+        let will = |g: Gast| g.bringt().iter().map(|b| self.bestellt[b.0 as usize] as u32).sum::<u32>();
+        let fehlt = |g: &Gast| g.bringt().iter().filter(|b| !v.iter().any(|x| x.bringt().iter().any(|y| y.0 == b.0))).map(|b| self.bestellt[b.0 as usize] as u32).sum::<u32>();
         let sagte_zu = |g: Gast| self.gesucht.is_some_and(|s| s.0 == g && s.2 == tag);
         if tag < self.tag() + 4
-            && let Some(g) = alle.into_iter().filter(|g| !v.contains(g) && fehlt(g) >= LOHNT_DEN_WEG).max_by_key(fehlt)
+            && let Some(g) = alle.into_iter().filter(|g| !v.contains(g) && fehlt(g) >= LOHNT_DEN_WEG as u32).max_by_key(fehlt)
             && let Some(k) = (0..v.len()).filter(|&k| !sagte_zu(v[k])).min_by_key(|&k| (will(v[k]), k))
         {
             v[k] = g;

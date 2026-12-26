@@ -2,6 +2,7 @@
 //! the picture goes on meanwhile, a curtain moves before it, and the menu answers.
 //! Traces and pictures from the command line get it all at once, so that they count the same pictures as ever.
 use super::*;
+use ablage::{LAUFENDES, Partie, VORIGES};
 use landschaft::atem::{Arbeit, atme, bild_malen, warte, weit};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -43,14 +44,9 @@ pub struct Umzug {
 #[derive(Default)]
 pub struct Vorgelesen {
     /// Which place on the shelf, and what lay there.
-    pub stand: Option<(u32, Option<Welt>)>,
-    /// Seed, day and houses of the running village on the shelf.
-    lief: Option<(u64, u32, usize)>,
+    pub stand: Option<(u32, Result<Welt, String>)>,
     pub neu: Option<(u64, Welt)>,
     karte: Vec<u8>,
-}
-fn kern(w: &Welt) -> (u64, u32, usize) {
-    (w.saat, w.tag(), w.bauten.len())
 }
 fn lade<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
     let _p = profil::lade(name);
@@ -173,7 +169,7 @@ impl Spiel {
         self.oeffne();
         let text = FileAccess::get_file_as_bytes("res://titel.json").to_vec();
         let kommt = std::thread::spawn(move || std::str::from_utf8(&text).map_err(|e| e.to_string()).and_then(|t| Welt::laden(t)));
-        self.schaustadt = true;
+        self.partie = Partie::Schaustadt;
         self.umzug = Some(self.baustelle(self.welt.clone(), Some(kommt), true));
     }
     /// The opening, once after the start. Later only the board comes down again.
@@ -241,6 +237,7 @@ impl Spiel {
     }
     /// Nothing came of the wish: back to what was there before.
     pub(crate) fn doch_nicht(&mut self) {
+        self.verzichtet = false;
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
             if let Some(v) = &mut self.vorhang {
@@ -482,6 +479,10 @@ impl Spiel {
         if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
             *self.welt = welt;
+            if danach.is_none() {
+                // The town behind the title has only been read by now.
+                self.neues_dorf(self.partie);
+            }
             self.zieh_ein(teile);
             if let Some(w) = &mut beiwagen {
                 w.fahrten = 0;
@@ -631,31 +632,34 @@ impl Spiel {
             return;
         }
         self.warte_auf_sicherung();
-        let echt = |i: u32| ProjectSettings::singleton().globalize_path(&stand_pfad(i)).to_string();
-        let lies = |p: String| profil::nebenher("Stand lesen", || std::fs::read_to_string(p).ok().and_then(|t| Welt::laden(&t).ok()));
-        let lief = echt(0);
-        let lief = move || lies(lief).map(|w| kern(&w));
         self.vorgelesen = match *w {
             Wunsch::Laden(_) | Wunsch::Weiter => {
-                let da: Vec<_> = match *w {
-                    Wunsch::Laden(i) => vec![(i, echt(i))],
-                    _ => self.zuletzt_gespielt().into_iter().map(|i| (i, echt(i))).collect(),
-                };
+                let da = if let Wunsch::Laden(i) = *w { vec![i] } else { ablage().zuletzt_gespielt() };
                 Some(std::thread::spawn(move || {
-                    let erster = da.first().map(|d| d.0);
-                    let stand = da.into_iter().find_map(|(i, p)| Some((i, lies(p)?)));
-                    let karte = stand.as_ref().map_or(vec![], |s| profil::nebenher("Karte malen", || tafel::karte_von(&s.1)));
-                    let lief = match &stand {
-                        Some((0, w)) => Some(kern(w)),
-                        _ => lief(),
-                    };
-                    Vorgelesen { stand: stand.map(|(i, w)| (i, Some(w))).or(erster.map(|i| (i, None))), lief, neu: None, karte }
+                    let lies = |i| profil::nebenher("Stand lesen", || ablage().lies(i));
+                    // The latest that can be read, else what is wrong with the latest.
+                    let mut stand = None;
+                    for i in da {
+                        let w = lies(i);
+                        let gut = w.is_ok();
+                        if gut || stand.is_none() {
+                            stand = Some((i, w));
+                        }
+                        if gut {
+                            break;
+                        }
+                    }
+                    let karte = stand.as_ref().and_then(|s| s.1.as_ref().ok()).map_or(vec![], |w| profil::nebenher("Karte malen", || tafel::karte_von(w)));
+                    // Who lies there now: asked here, so that nobody has to wait for it later.
+                    let _ = [LAUFENDES, VORIGES].map(|i| ablage().kopf(i));
+                    Vorgelesen { stand, neu: None, karte }
                 }))
             }
             Wunsch::Neu(saat) => Some(std::thread::spawn(move || {
                 let welt = profil::nebenher("Tal würfeln", || Welt::neu(saat));
                 let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
-                Vorgelesen { stand: None, lief: lief(), neu: Some((saat, welt)), karte }
+                ablage().kopf(LAUFENDES);
+                Vorgelesen { stand: None, neu: Some((saat, welt)), karte }
             })),
             // The big town to measure in lies in the parcel. Only Godot can open that, the rest goes beside the game.
             Wunsch::Messen(_) => {
@@ -663,17 +667,17 @@ impl Spiel {
                 Some(std::thread::spawn(move || {
                     let neu = profil::nebenher("Stand lesen", || Welt::laden(&text).ok()).map(|w| (w.saat, w));
                     let karte = neu.as_ref().map_or(vec![], |n| profil::nebenher("Karte malen", || tafel::karte_von(&n.1)));
-                    Vorgelesen { stand: None, lief: None, neu, karte }
+                    Vorgelesen { stand: None, neu, karte }
                 }))
             }
             _ => None,
         };
     }
     /// The village in this place, read already or read now.
-    pub(crate) fn hole_stand(&mut self, i: u32) -> Option<Welt> {
+    pub(crate) fn hole_stand(&mut self, i: u32) -> Result<Welt, String> {
         match self.gelesen.stand.take() {
             Some((k, w)) if k == i => w,
-            _ => lies_stand(i),
+            _ => ablage().lies(i),
         }
     }
     pub(crate) fn hole_neues(&mut self, saat: u64) -> Welt {
@@ -681,10 +685,6 @@ impl Spiel {
             Some((s, w)) if s == saat => w,
             _ => Welt::neu(saat),
         }
-    }
-    /// Seed, day and houses of what lies in the first place.
-    pub(crate) fn laufender(&self) -> Option<(u64, u32, usize)> {
-        self.gelesen.lief.or_else(|| lies_stand(0).map(|w| kern(&w)))
     }
     /// Whether the thread that reads is through; then what it found is at hand, and the map on the table.
     pub(crate) fn ist_vorgelesen(&mut self) -> bool {
@@ -694,7 +694,7 @@ impl Spiel {
         if let Some(v) = self.vorgelesen.take() {
             self.gelesen = v.join().unwrap_or_default();
             let karte = std::mem::take(&mut self.gelesen.karte);
-            if let Some(w) = self.gelesen.stand.as_ref().and_then(|s| s.1.as_ref()).or(self.gelesen.neu.as_ref().map(|n| &n.1)).filter(|_| !karte.is_empty()) {
+            if let Some(w) = self.gelesen.stand.as_ref().and_then(|s| s.1.as_ref().ok()).or(self.gelesen.neu.as_ref().map(|n| &n.1)).filter(|_| !karte.is_empty()) {
                 tafel::halte_bereit(w, &karte);
             }
             if let Some(v) = self.vorhang.as_mut().filter(|_| !karte.is_empty()) {

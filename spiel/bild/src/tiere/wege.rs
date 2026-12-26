@@ -76,8 +76,18 @@ pub(super) fn tritt(welt: &Welt, t: &Tier, nach: Ort) -> bool {
         Sorte::Huhn | Sorte::Katze => 0.15,
         _ => 0.5 * t.groesse,
     };
-    let wand = || welt.bauten.iter().any(|b| b.fertig() && !b.art.offen() && !b.art.reihe() && b.drin(nach, rand) && abstand(b.ort, nach) < abstand(b.ort, t.ort));
-    welt.karte_frei(nach) || !welt.karte_frei(t.ort) && !wand()
+    let naeher = |b: &regeln::Bau| abstand(b.ort, nach) < abstand(b.ort, t.ort);
+    if welt.karte_frei(nach) {
+        return !im_mauerwerk(welt, nach, naeher);
+    }
+    !welt.karte_frei(t.ort) && !waende(welt).any(|b| b.drin(nach, rand) && naeher(b))
+}
+fn waende(welt: &Welt) -> impl Iterator<Item = &regeln::Bau> {
+    welt.bauten.iter().filter(|b| b.fertig() && !b.art.offen() && !b.art.reihe())
+}
+/// The map of ways has fields of a metre: one may be open though a wall runs through its edge.
+pub(super) fn im_mauerwerk(welt: &Welt, p: Ort, gilt: impl Fn(&regeln::Bau) -> bool) -> bool {
+    waende(welt).any(|b| b.drin(p, 0.05) && !b.drin(p, -0.75) && gilt(b))
 }
 /// Along the walls stand barrows, crates and butts: too narrow for a sow.
 pub(super) fn am_kram(welt: &Welt, p: Ort) -> bool {

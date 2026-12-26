@@ -417,7 +417,8 @@ impl Spiel {
             };
         }
         let nah = self.plaetze.iter().min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
-        if let Some(&(p, d)) = nah.filter(|p| abstand(p.0, o) < 7.) {
+        // It was found beside the game: meanwhile something may stand there.
+        if let Some(&(p, d)) = nah.filter(|p| abstand(p.0, o) < 7. && self.welt.pruefe(art, p.0, p.1).is_ok()) {
             return (p, d, true);
         }
         setze_hin(&self.welt, art, o)

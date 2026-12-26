@@ -527,7 +527,9 @@ impl Welt {
         let mut bis = f32::INFINITY;
         for p in plaetze {
             let d = abstand(p.0, um);
-            if d < bis && self.frei_fuer(wer, p.0) {
+            // In an alley between two houses a bench may be walled in by the loom: nobody climbs over it to sit down.
+            let hin = || self.karte.nah(p.0).map(Land::ort).is_some_and(|f| abstand(f, p.0) < 2. && !self.karte.am_zaun(p.0, f));
+            if d < bis && self.frei_fuer(wer, p.0) && hin() {
                 nah = Some(p);
                 bis = d;
             }
