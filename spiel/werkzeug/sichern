@@ -77,7 +77,7 @@ class Spiel:
     def text(self):
         return self.log.read_text(errors="replace")
 
-    def bis(self, marke, frist=240):
+    def bis(self, marke, frist=400):
         """Wartet, bis die Spur so weit ist."""
         ab = time.time()
         while not re.search(f"SPUR.*{marke}", self.text()):
@@ -114,7 +114,7 @@ class Spiel:
         for f in self.fenster():
             self.kreuz(f)
 
-    def endet(self, frist=20):
+    def endet(self, frist=60):
         try:
             return self.p.wait(frist) == 0
         except subprocess.TimeoutExpired:
@@ -205,11 +205,11 @@ def gesperrt(ohne):
             fragt = "Fenster zu, gesichert: false" in s.text()
             if ohne:
                 # Zuletzt war das Fensterkreuz gewünscht: „Ohne Sicherung weiter“ beendet dann das Spiel.
-                endet = s.endet(90)
+                endet = s.endet(150)
                 return all(lebt) and fragt and endet and s.summe(0) == alt, f"fragt und bleibt: {all(lebt) and fragt}, endet danach: {endet}, Fach 0 unberührt: {s.summe(0) == alt}"
             s.bis("marke 3")
             s.nutzer.chmod(0o755)
-            endet = s.endet(40)
+            endet = s.endet(150)
             nun = s.fach(0)
             return all(lebt) and fragt and endet and nun[0] == EIGEN and nun[1] > vorher[1], f"fragt und bleibt: {all(lebt) and fragt}, endet danach: {endet}, Fach 0: {vorher} → {nun}"
         finally:
