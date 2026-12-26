@@ -337,6 +337,7 @@ struct Tier {
     heim: u32,
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
+    gestell: Gd<Skeleton3D>,
     ort: Ort,
     hoch: f32,
     blick: f32,
@@ -378,7 +379,7 @@ impl Tier {
     fn bewege(&mut self, dt: f32, zeigt: bool) {
         self.offen += dt;
         if zeigt && (self.offen != 0. || self.frisch) {
-            self.spieler.advance(self.offen as f64);
+            crate::formen::regen(&mut self.spieler, &mut self.gestell, self.offen);
             (self.offen, self.frisch) = (0., false);
         }
     }
@@ -544,6 +545,7 @@ impl Tiere {
             x.set_instance_shader_parameter("wer", &((los % 97) as f32).to_variant());
         }
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
+        let gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
         // No two of a flock are the same size.
         let g = 0.9 + 0.2 * self.z();
         let groesse = if sorte == Sorte::Ochse { 1. } else { g * wuchs.mass(sorte) };
@@ -557,6 +559,7 @@ impl Tiere {
             heim,
             knoten: k,
             spieler,
+            gestell,
             ort,
             hoch: 0.,
             blick: self.z() * 6.3,

@@ -1,5 +1,5 @@
 //! Houses as they grow, and every good that lies in or before them.
-use crate::formen::{Rohflaeche, Stoffe, einsetzen, lade, lage, netz, rohnetz, rohschatten, sicht};
+use crate::formen::{Einsaetze, Rohflaeche, Stoffe, einsetzen, lade, lage, netz, rohnetz, rohschatten, sicht};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
@@ -207,9 +207,9 @@ pub struct Haeuser {
     /// Shapes on their way from the workshop.
     werkstatt: HashMap<(Art, u64), std::sync::mpsc::Receiver<Rohform>>,
     /// Those that have arrived and are handed to Godot, one mesh in each picture.
-    halb: HashMap<(Art, u64), (Rohform, Vec<Gd<ArrayMesh>>)>,
+    halb: HashMap<(Art, u64), (Rohform, Einsaetze)>,
     /// The piece of a wall that is being handed over, for which site and stage.
-    mauerstueck: Option<((u32, u64), (Rohform, Vec<Gd<ArrayMesh>>))>,
+    mauerstueck: Option<((u32, u64), (Rohform, Einsaetze))>,
     pub alle: HashMap<u32, Haus>,
     /// Homes whose firewood stands in a rack beside the wall.
     pub gestapelt: std::collections::HashSet<u32>,
@@ -454,15 +454,14 @@ impl Haeuser {
             });
             let roh = her.try_recv().ok()?;
             self.werkstatt.remove(&k);
-            self.halb.insert(k, (roh, vec![]));
+            self.halb.insert(k, (roh, Einsaetze::default()));
         }
-        let (roh, netze) = self.halb.get_mut(&k).unwrap();
-        netze.push(einsetzen([&roh.nah, &roh.fern, &roh.schatten][netze.len()], &self.stoffe));
-        if netze.len() < 3 {
+        let (roh, einsatz) = self.halb.get_mut(&k).unwrap();
+        if !einsatz.weiter(&[&roh.nah, &roh.fern, &roh.schatten], &self.stoffe) {
             return None;
         }
-        let (roh, netze) = self.halb.remove(&k).unwrap();
-        let f = self.zusammen(roh, netze);
+        let (roh, einsatz) = self.halb.remove(&k).unwrap();
+        let f = self.zusammen(roh, einsatz.netze);
         self.formen.insert(k, f.clone());
         Some(f)
     }
@@ -548,6 +547,7 @@ impl Haeuser {
         }
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
+        let mut mauert = false;
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
             let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
@@ -556,30 +556,32 @@ impl Haeuser {
             let schraeg = self.haenge.1.get(&b.id).map(|h| h ^ eng);
             let stufe = schraeg.unwrap_or(stufe);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
-            if !passt && !alles && (landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
+            if !passt && !alles && (mauert && gestalt.is_some() || landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
                 continue;
             }
             if !passt {
                 let form = match gestalt {
                     Some((g, _)) => {
-                        let (roh, mut netze) = match self.mauerstueck.take().filter(|m| m.0 == (b.id, stufe)) {
+                        let (roh, mut einsatz) = match self.mauerstueck.take().filter(|m| m.0 == (b.id, stufe)) {
                             Some(m) => m.1,
                             None => {
                                 let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
                                 let _p = landschaft::profil::teil("Haus formen");
-                                (Rohform::aus(g.baue(), pfloecke), vec![])
+                                (Rohform::aus(g.baue(), pfloecke), Einsaetze::default())
                             }
                         };
-                        // Net by net: a single one can take long when the driver has to look for room.
-                        while netze.len() < 3 && (alles || landschaft::profil::faden() - anfang < 2.5) {
-                            let _p = landschaft::profil::teil("Haus Netze");
-                            netze.push(einsetzen([&roh.nah, &roh.fern, &roh.schatten][netze.len()], &self.stoffe));
+                        let _p = landschaft::profil::teil("Haus Netze");
+                        let drei: [&[Rohflaeche]; 3] = [&roh.nah, &roh.fern, &roh.schatten];
+                        if alles {
+                            einsatz.sofort(&drei, &self.stoffe);
                         }
-                        if netze.len() < 3 {
-                            self.mauerstueck = Some(((b.id, stufe), (roh, netze)));
-                            None
+                        if einsatz.weiter(&drei, &self.stoffe) {
+                            Some(self.zusammen(roh, einsatz.netze))
                         } else {
-                            Some(self.zusammen(roh, netze))
+                            // The next stretch waits, or it would push this one out.
+                            mauert = true;
+                            self.mauerstueck = Some(((b.id, stufe), (roh, einsatz)));
+                            None
                         }
                     }
                     None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b, (eng >> 8) as u32))),

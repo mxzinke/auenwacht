@@ -1,5 +1,5 @@
 //! Yards, carts and graves: everything that is neither house nor good.
-use crate::formen::{Rohflaeche, Stoffe, einsetzen, lage, netz, rohnetz, sicht};
+use crate::formen::{Rohflaeche, Stoffe, Einsaetze, lage, netz, rohnetz, sicht};
 use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
@@ -110,7 +110,7 @@ fn rechne(haufen: Vec<Haufen>) -> Gerechnet {
 struct Kommt {
     her: mpsc::Receiver<Gerechnet>,
     da: Option<Gerechnet>,
-    netze: Vec<Gd<ArrayMesh>>,
+    einsatz: Einsaetze,
     stand: u64,
     spur: u64,
     null: Transform3D,
@@ -332,11 +332,11 @@ impl Hoefe {
             }
             let Some(roh) = &k.da else { continue };
             let _p = landschaft::profil::teil("Hof Netze");
-            while k.netze.len() < 2 * roh.len() && (alles || !landschaft::profil::genug()) {
-                let n = k.netze.len();
-                k.netze.push(einsetzen(&roh[n / 2].2[n % 2], stoffe));
-            }
-            if k.netze.len() == 2 * roh.len() {
+            let formen: Vec<&[Rohflaeche]> = roh.iter().flat_map(|r| [&r.2[0][..], &r.2[1][..]]).collect();
+            if alles {
+                k.einsatz.sofort(&formen, stoffe);
+                da.push(*id);
+            } else if !landschaft::profil::genug() && k.einsatz.weiter(&formen, stoffe) {
                 da.push(*id);
             }
             if !alles {
@@ -359,7 +359,7 @@ impl Hoefe {
             for (i, (wo, grenze, _)) in k.da.unwrap().into_iter().enumerate() {
                 let mut e = Node3D::new_alloc();
                 e.set_transform(wo);
-                netze.extend(Self::paar(&mut e, [&k.netze[2 * i], &k.netze[2 * i + 1]], grenze));
+                netze.extend(Self::paar(&mut e, [&k.einsatz.netze[2 * i], &k.einsatz.netze[2 * i + 1]], grenze));
                 knoten.add_child(&e);
             }
             for m in &mut netze {
@@ -477,7 +477,7 @@ impl Hoefe {
             eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
             let (hin, her) = mpsc::channel();
             FAEDEN.with(|f| f.los(move || drop(hin.send(rechne(eigen)))));
-            self.kommt.insert(b.id, Kommt { her, da: None, netze: vec![], stand: neu, spur: abdruck, null, lichter });
+            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter });
         }
         if anfang {
             self.nimm(welt, &haeuser.stoffe, true);

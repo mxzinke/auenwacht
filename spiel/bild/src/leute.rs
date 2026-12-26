@@ -562,7 +562,7 @@ impl INode3D for Gesichter {
             return;
         };
         if let Some(f) = &mut self.figur {
-            f.spieler.advance(dt);
+            crate::formen::regen(&mut f.spieler, &mut f.gestell, dt as f32);
         }
         self.bild += 1;
         if self.bild % 16 == 1 {
@@ -1680,7 +1680,7 @@ impl Leute {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
             if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch) {
-                f.spieler.advance(f.offen as f64);
+                crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }
             if let Some(g) = f.gurtlampe.as_mut().filter(|_| am_gurt && zeigt) {
