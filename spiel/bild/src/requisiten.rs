@@ -306,7 +306,7 @@ impl Requisiten {
         l.steht = Some(ziel);
         if gross(r.was) {
             let clip = haltung(r);
-            tiere.gast(r.id, r.was, ziel, clip, if r.bei == Bei::Boden { schritt } else { 0. }, zeit, r.gross, feld);
+            tiere.gast(r.id, r.was, ziel, clip, if r.bei == Bei::Boden { schritt } else { 0. }, zeit, r.gross, welt, feld);
             return;
         }
         let gerollt = r.regung == Regung::Rollt && r.tempo <= 0.;
@@ -409,7 +409,7 @@ impl Requisiten {
             // It lies on the slope, not in the air.
             let q = 0.3;
             let y = |x: f32, z: f32| welt.land.y([o[0] + x, o[1] + z]);
-            let n = Vector3::new(y(-q, 0.) - y(q, 0.), 2. * q, y(0., -q) - y(0., q)).normalized();
+            let n = crate::formen::richtung(Vector3::new(y(-q, 0.) - y(q, 0.), 2. * q, y(0., -q) - y(0., q)), Vector3::UP);
             if let Some(achse) = Vector3::UP.cross(n).try_normalized() {
                 basis = Basis::from_axis_angle(achse, Vector3::UP.angle_to(n)) * basis;
             }
@@ -677,7 +677,7 @@ impl Ding {
                 let p = Vector3::new(ziel.origin.x, wasser, ziel.origin.z) + seite * (q - 0.5) * 1.2;
                 let steigt = 1. - 2. * q;
                 let mut b = Basis::IDENTITY;
-                b.set_col_a(Vector3::new(seite.x * 0.55, steigt * 0.95, seite.z * 0.55).normalized());
+                b.set_col_a(crate::formen::richtung(Vector3::new(seite.x * 0.55, steigt * 0.95, seite.z * 0.55), Vector3::UP));
                 b.set_col_c(seite.cross(Vector3::UP));
                 b.set_col_b(b.col_c().cross(b.col_a()));
                 self.knoten.set_visible(q < 1.);

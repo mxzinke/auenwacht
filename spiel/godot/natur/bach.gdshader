@@ -7,10 +7,11 @@ global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
-uniform sampler2D schirm : hint_screen_texture, repeat_disable, filter_linear;
-uniform sampler2D tiefen : hint_depth_texture, repeat_disable, filter_nearest;
+#define SCHIRM
+#include "res://natur/vorab.gdshaderinc"
 varying vec3 ort;
 varying vec2 lauf;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){ort=VERTEX;lauf=COLOR.rg*2.-1.;}
 vec3 dahinter(vec2 uv,mat4 zurueck) {
     vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
@@ -43,7 +44,7 @@ void fragment() {
     float fresnel=.05+.72*pow(1.-clamp(dot(n,auge),0.,1.),3.2);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
     // The bed, greener the deeper it lies, with the light the waves gather on it.
-    vec3 klar=exp(-(dick*.7+unter*1.8)*vec3(1.15,.42,.62));
+    vec3 klar=exp(-(dick*1.1+unter*3.2)*vec3(1.30,.44,.62));
     vec3 grund=textureLod(schirm,uv,0.).rgb*vec3(.88,.95,.84);
     // No snow lies under running water.
     grund*=mix(vec3(1.),vec3(.16,.17,.15),schnee);
@@ -53,7 +54,7 @@ void fragment() {
     vec3 himmel=mix(mix(vec3(.40,.55,.60),vec3(1.,.58,.30),abend*.9),mix(vec3(.18,.36,.52),vec3(.55,.40,.42),abend),smoothstep(.05,.8,spiegel.y));
     himmel*=mix(vec3(.50,.54,.54),vec3(1.,.96,.92),abend);
     himmel=mix(vec3(.040,.066,.116),himmel,tageslicht);
-    vec3 c=mix(vec3(.030,.105,.080)*(.8+.5*w.b),himmel,fresnel);
+    vec3 c=mix(vec3(.018,.088,.082)*(.7+.6*w.b),himmel,fresnel);
     float durch=(1.-fresnel);
     // White where it falls, and a broken thread of it where it rubs along the stones.
     float saum=1.-smoothstep(.0,.075,unter);
@@ -76,4 +77,5 @@ void fragment() {
     EMISSION=(grund*klar*durch+reflex)*(1.-schaum);
     NORMAL=normalize(mat3(VIEW_MATRIX)*n);
     ALPHA=haut;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

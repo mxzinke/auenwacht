@@ -43,23 +43,30 @@ pub struct Pruefer {
     t: f32,
     /// Prints the last steps of whoever turned on the spot.
     pub dreht: bool,
+    /// Prints every case of this kind.
+    pub zeige: String,
     gezeigt: u32,
     steckt: u32,
     /// Fences and what stands around the houses, and for how many finished houses.
     zeug: (usize, Vec<hof::Stueck>),
+    zaeune: Vec<(Ort, f32, Ort)>,
     waende: waende::Waende,
 }
 impl Pruefer {
     /// For what only the picture knows.
+    #[allow(dead_code)]
     pub fn merke(&mut self, art: &'static str, wer: String, wo: String) {
         self.zaehl.entry(art).or_default().entry(wer).or_insert((0, wo)).0 += 1;
     }
     /// After every step of the rules.
     pub fn schritt(&mut self, w: &Welt) {
-        let Self { zaehl, spuren, sekunden, getragen, t, dreht, gezeigt, steckt, zeug, waende } = self;
+        let Self { zaehl, spuren, sekunden, getragen, t, dreht, zeige, gezeigt, steckt, zeug, zaeune, waende } = self;
         *t += SCHRITT;
         let (t, dreht) = (*t, *dreht);
         let mut merke = |art: &'static str, wer: String, wo: String| {
+            if !zeige.is_empty() && art.contains(zeige.as_str()) {
+                println!("{art}: {wer}: {wo}");
+            }
             zaehl.entry(art).or_default().entry(wer).or_insert((0, wo)).0 += 1;
         };
         let zehntel = (t * 10.).round() as u32;
@@ -74,6 +81,9 @@ impl Pruefer {
             let weit = abstand(m.ort, s.zuletzt);
             if !s.drinnen && weit > 0.6 {
                 merke("springt (>60 cm in 0,1 s)", was(m), format!("{weit:.2} m {}", hier(m)));
+            }
+            if !s.drinnen && weit > 0.001 && let Some(k) = zaeune.iter().find(|k| weg::kreuzt(s.zuletzt, m.ort, k)) {
+                merke("durch den Zaun", was(m), format!("{:.1?} {} von {:.2?} nach {:.2?} weicht {:.2} Weg {:.1?} Zaun {:.2} {:?}", k.0, hier(m), s.zuletzt, m.ort, m.weicht, &m.pfad[m.pfad.len().saturating_sub(4)..], k.1, k.2));
             }
             (s.zuletzt, s.drinnen) = (m.ort, false);
             // Turning on the spot.
@@ -114,6 +124,7 @@ impl Pruefer {
         let fertig = w.bauten.iter().filter(|b| b.fertig()).count();
         if zeug.0 != fertig + 1 {
             *zeug = (fertig + 1, w.bauten.iter().filter(|b| b.fertig()).flat_map(|b| w.hof(b)).filter(|s| s.was != hof::Zeug::Bank).collect());
+            *zaeune = w.zaeune();
         }
         for d in w.dinge.iter().filter(|d| w.land.y(d.ort) < 0.) {
             merke("Ware im Wasser", format!("{:?}", d.ware), format!("{:.1?}", d.ort));

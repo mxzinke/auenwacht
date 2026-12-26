@@ -478,7 +478,7 @@ impl Aufbauten {
                 sicht(&m, 0., 90.);
                 k.add_child(&m);
                 teile.push(m.clone());
-                (m, v(d.achse).normalized())
+                (m, crate::formen::richtung(v(d.achse), Vector3::UP))
             })
             .collect();
         let mut waren = vec![];

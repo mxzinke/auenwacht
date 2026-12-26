@@ -4,6 +4,7 @@ render_mode cull_back, specular_disabled, diffuse_lambert;
 global uniform float schnee;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying float hoch;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     hoch=UV.x;
     VERTEX.y+=UV.x*schnee-.37*(1.-schnee);
@@ -19,4 +20,5 @@ void fragment(){
     ALPHA=da;
     ALBEDO=mond(schneeton()*(.80+.20*k.g+.10*k.b));
     ROUGHNESS=1.;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

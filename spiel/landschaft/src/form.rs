@@ -24,6 +24,27 @@ pub mod feld {
     pub const SCHILF: usize = 14;
     pub const SEEROSE: usize = 15;
 }
+/// The painted part of every field of `blatt.png`: left, bottom, right, top. A third to a half of a field is air,
+/// and the chip would work on every point of it. After a new picture: alpha above 12, with a margin for its small versions.
+#[rustfmt::skip]
+const BEMALT: [[f32; 4]; 16] = [
+    [-0.46, -0.44, 0.46, 0.38],
+    [-0.42, -0.46, 0.48, 0.39],
+    [-0.40, -0.46, 0.48, 0.43],
+    [-0.42, -0.37, 0.41, 0.41],
+    [-0.41, -0.50, 0.42, 0.47],
+    [-0.41, -0.47, 0.41, 0.49],
+    [-0.36, -0.28, 0.43, 0.34],
+    [-0.50, -0.50, 0.50, 0.30],
+    [-0.35, -0.50, 0.40, 0.22],
+    [-0.46, -0.50, 0.37, 0.31],
+    [-0.45, -0.50, 0.40, 0.23],
+    [-0.44, -0.50, 0.43, 0.21],
+    [-0.44, -0.50, 0.50, 0.19],
+    [-0.50, -0.50, 0.50, 0.44],
+    [-0.34, -0.50, 0.41, 0.32],
+    [-0.43, -0.42, 0.49, 0.39],
+];
 // x and y run from -0.5 to 0.5 with y upwards.
 fn uv(feld: usize, x: f32, y: f32) -> Vector2 {
     Vector2::new(((feld % 4) as f32 + 0.5 + x * 0.99) * 0.25, ((feld / 4) as f32 + 0.5 - y * 0.99) * 0.25)
@@ -32,7 +53,8 @@ fn uv(feld: usize, x: f32, y: f32) -> Vector2 {
 /// A flat card. The normal decides how it is lit, not where it faces.
 pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vector3, normal: Vector3, ton: Color) {
     let mut i = 0;
-    for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+    let [l, u, r, o] = BEMALT[art];
+    for (x, y) in [(l, u), (r, u), (r, o), (l, o)] {
         let f = normal + quer.normalized() * x * 0.5;
         i = n.punkt(mitte + quer * x + hoch * y, f.normalized(), ton, uv(art, x, y));
     }
@@ -43,7 +65,8 @@ pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vect
 pub fn busch(n: &mut Netz, art: usize, mitte: Vector3, normal: Vector3, gross: f32, roll: f32, ton: Color) {
     let (s, c) = roll.sin_cos();
     let mut i = 0;
-    for (x, y) in [(-0.5, 0.5), (0.5, 0.5), (0.5, -0.5), (-0.5, -0.5)] {
+    let [l, u, r, o] = BEMALT[art];
+    for (x, y) in [(l, o), (r, o), (r, u), (l, u)] {
         let ecke = Vector2::new(x * c - y * s, x * s + y * c) * gross;
         i = n.ecke(mitte, normal, ton, uv(art, x, y), ecke);
     }
@@ -224,7 +247,7 @@ fn smooth(a: f32, b: f32, x: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 /// How high the axe cuts. What lies below stays behind when the tree falls.
-pub const SCHNITT: f32 = 0.43;
+pub const SCHNITT: f32 = 0.52;
 /// The foot of a trunk: it widens into five roots, which creep into the grass. One skin, no pieces.
 /// Gives the directions of its upper ring, which has half as many corners, and the height of that ring.
 pub fn wurzelfuss(n: &mut Netz, r: f32, nah: usize, holz: Color, tief: f32, saat: usize, stumpf: bool) -> (Vec<f32>, f32) {
@@ -331,6 +354,21 @@ pub fn wurzelfuss(n: &mut Netz, r: f32, nah: usize, holz: Color, tief: f32, saat
         }
     }
     (ecken.iter().step_by(2).map(|e| e.0).collect(), oben)
+}
+/// Half the thickness of each kind of trunk, and which way it leans off its foot.
+const DICK: [f32; 6] = [0.34, 0.46, 0.19, 0.24, 0.22, 0.17];
+fn neigung(z: &mut Zufall, art: usize) -> Vector3 {
+    radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { DICK[art] * 1.12 }
+}
+fn wuerfel(art: usize, variante: usize) -> Zufall {
+    Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64)
+}
+/// Middle and half the thickness of a trunk at this height.
+pub fn staerke(art: usize, variante: usize, hoch: f32) -> (Vector3, f32) {
+    let r = DICK[art];
+    let oben = SCHNITT + 2.4 * r;
+    let f = neigung(&mut wuerfel(art, variante), art) * ((hoch - oben) / 2.).clamp(0., 1.);
+    (f + Vector3::UP * hoch, r * (1.27 - 0.21 * (hoch / oben).min(1.)))
 }
 /// A whole trunk: its foot, and above it one smooth line through the given points.
 fn stamm(n: &mut Netz, r: f32, zug: &[(Vector3, f32)], nah: usize, holz: Color, tief: f32, saat: usize) {
@@ -470,10 +508,10 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let kahl = stufe == 4;
     let herbst = stufe >= HERBST;
     let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3, 0, 1, 2][stufe];
-    let mut z = Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64);
+    let mut z = wuerfel(art, variante);
     let h = [8.6, 7.9, 9.4, 11.8, 13.0, 4.7][art] * [1., 0.91, 1.08][variante];
     let b = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9][art] * [1., 1.13, 0.94][variante];
-    let r = [0.34, 0.46, 0.19, 0.24, 0.22, 0.17][art];
+    let r = DICK[art];
     let holz = match art {
         2 => Color::from_rgb(1.35, 1.30, 1.18),
         3 => Color::from_rgb(0.41, 0.29, 0.205),
@@ -481,7 +519,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     };
     let y = Vector3::UP;
     let e = [9, 6, 4, 3][nah];
-    let fuss = radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { r * 1.12 };
+    let fuss = neigung(&mut z, art);
     // A broadleaved trunk loses itself in the crown: it bends, thins and ends among the boughs.
     let quer = Vector3::new(fuss.z, 0., -fuss.x);
     let laubstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.50 + quer * 0.55, r * 0.50), (y * h * 0.66 - fuss * 0.7, r * 0.27), (y * h * 0.79 + quer * 0.5, 0.02)];

@@ -48,6 +48,8 @@ pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
 /// Top of the trestle in the saw pit's yard.
 pub const BOCKHOCH: f32 = 0.79;
+/// So long a trunk takes from the shoulder down onto it.
+pub const AUF_DEN_BOCK: f32 = 0.8;
 /// Round the corner of the baker's table, before the loaves on it and where to look there, and from the oven to the baskets.
 pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.945]];
 /// Behind the two anglers, and where the empty baskets are stacked.
@@ -71,6 +73,8 @@ impl Bau {
         let (q, z) = match (self.art, w) {
             (Backstube, Mehl) => ([-2.5, 1.45], [-1.72, 1.45]),
             (Schmiede, Eisen) => ([1.55, 2.5], [1.55, 1.78]),
+            // Between the heap and the trestle, the heap on the right.
+            (Saege, Stamm) => ([0., -1.3], [-2., -1.3]),
             (Braukeller, Korn) => ([0.85, 1.55], [1.57, 1.55]),
             (Muehle, Korn) => ([-1.565, 3.71], [-1.565, 2.981]),
             (Salzerei, Fisch) => ([0.55, 1.25], [1.27, 1.25]),
@@ -195,7 +199,26 @@ impl Bau {
                 ]
             }
             Steinbruch => vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh, fertig)],
-            Saege => vec![Tun::Tu(Haltung::Saegen, dauer * zaeh, fertig)],
+            Saege => {
+                // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front.
+                let (o, z) = self.werk().unwrap();
+                let (heap, sieht) = self.eingabe(Stamm).unwrap();
+                let um = [[-1.38, 0.3], [-1.38, -1.3]];
+                vec![
+                    geh(um[0]),
+                    geh(um[1]),
+                    Tun::Geh(heap),
+                    Tun::Schau(sieht),
+                    tu(Haltung::Heben, 1.4),
+                    geh(um[1]),
+                    geh(um[0]),
+                    Tun::Geh(o),
+                    schau([-2., 0.2]),
+                    tu(Haltung::Ablegen, AUF_DEN_BOCK),
+                    Tun::Schau(z),
+                    Tun::Tu(Haltung::Saegen, (dauer - 11.) * zaeh, fertig),
+                ]
+            }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
         }
     }
@@ -205,7 +228,7 @@ impl Bau {
             (Fischer, Fisch) => ([0.78, 1.62], [0.78, 2.32]),
             (Weide, Wolle) => ([-3.74, -1.06], [-3.74, -1.778]),
             (Acker, Korn) => ([0., 6.35], [0., 7.07]),
-            (Saege, Bretter) => ([1.28, -0.996], [0.58, -0.996]),
+            (Saege, Bretter) => ([1.09, 0.75], [1.09, -1.25]),
             (Holzfaeller, Brennholz) => ([-0.86, -0.51], [-0.86, -1.23]),
             (Schmiede, Werkzeug | Waffen) => ([-1.34, 2.68], [-1.34, 1.942]),
             (Backstube, Brot) => ([1.53, 3.32], [1.53, 2.4]),
@@ -244,7 +267,7 @@ impl Welt {
         };
         if b.art == Saege {
             // The boards lie on the trestle where the trunk was: turn along them and take them on the shoulder.
-            let quer = b.dreh + std::f32::consts::FRAC_PI_2;
+            let quer = b.dreh - std::f32::consts::FRAC_PI_2;
             self.lege_hin(z_bock, w, n);
             let d = self.dinge.last_mut().unwrap();
             (d.dreh, d.hoch) = (quer, BOCKHOCH);
@@ -352,19 +375,20 @@ impl Welt {
         // Cutting it up and the steps along it belong to the same piece of work.
         let dauer = (dauer - b.muehe() - 7.).max(6.);
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
-        let frei = self.umkreis(m.id, o, 0.95);
+        let weit = crate::Baum::hiebweite(b.dicke());
+        let frei = self.umkreis(m.id, o, weit);
         // Walls on all sides, as on a plot between houses: then it comes down piece by piece.
         let eng = !self.faellbar(o);
         for k in 0..32 {
             let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.;
             let (s, c) = w.sin_cos();
             let punkt = |r: f32| [o[0] + r * s, o[1] + r * c];
-            if !frei(punkt(-0.95)) || !eng && !self.fall_frei(o, w) {
+            if !frei(punkt(-weit)) || !eng && !self.fall_frei(o, w) {
                 continue;
             }
             let takt = (dauer / 3.4).floor() * 3.4;
             let schlag = [1.14, 2.96, 4.54].into_iter().map(|t| takt + t).find(|&t| t >= dauer).unwrap();
-            p.push_back(Tun::Geh(punkt(-0.95)));
+            p.push_back(Tun::Geh(punkt(-weit)));
             p.push_back(Tun::Schau(o));
             p.push_back(Tun::Tu(Haltung::Faellen, schlag, Wirkung::Baum(i as u32)));
             // Lets it come to rest first, then walks round the stump and not through it.
@@ -479,7 +503,8 @@ mod tests {
                 assert_eq!(m.haltung, Haltung::Faellen);
                 assert!([1.14, 2.96].iter().any(|t| (0. ..=crate::SCHRITT).contains(&(hieb % 3.4 - t))));
                 assert!(w.fall_frei(o, b.sturz));
-                assert!(abstand(o, [m.ort[0] + 0.95 * b.sturz.sin(), m.ort[1] + 0.95 * b.sturz.cos()]) < 0.01);
+                let weit = crate::Baum::hiebweite(b.dicke());
+                assert!(abstand(o, [m.ort[0] + weit * b.sturz.sin(), m.ort[1] + weit * b.sturz.cos()]) < 0.01);
                 w.bilanz().unwrap();
                 return;
             }

@@ -59,6 +59,10 @@ pub enum Vorsorge {
     Zuerst(u32),
 }
 
+/// Days without an order until people grumble about it, and until the first of them packs. So many stay whatever happens.
+const VERSTIMMT: u32 = 4;
+pub const VERLASSEN: u32 = 8;
+pub const BLEIBEN: usize = 40;
 /// Then the last guests go home.
 pub(crate) const SPERRSTUNDE: f32 = 23.2;
 impl Grund {
@@ -76,6 +80,7 @@ impl Grund {
             Grund::Trauer => (0., -0.5),
             Grund::Abgewiesen => (0., -0.2),
             Grund::Schoen => (0., 0.06),
+            Grund::Allein => (0., -0.05),
             Grund::Satt | Grund::Bier | Grund::Tuch => (0.2, 0.),
             Grund::Warm | Grund::Strasse => (0.1, 0.),
             Grund::Dach | Grund::Sicher => (0.15, 0.),
@@ -177,7 +182,7 @@ impl Welt {
     pub fn hat_rauch(&self, haus: u32) -> bool {
         self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut > 0.)
     }
-    fn nur_kinder(&self, h: u32) -> bool {
+    pub(crate) fn nur_kinder(&self, h: u32) -> bool {
         let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
     }
@@ -417,16 +422,34 @@ impl Welt {
         // A few families pack on the same day, but the last two hold out.
         let packen = self.haushalte.iter().filter(|h| h.gepackt == heute).count();
         let platz = packen < 1 + self.haushalte.len() / 4 && self.haushalte.iter().filter(|h| !h.koffer).count() > 2;
-        if not >= FOLGEN[1] && kann && !koffer && platz {
+        if (not >= FOLGEN[1] || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
             (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
             self.melde(Was::Koffer(name), ort);
-        } else if gut && koffer {
+        } else if gut && koffer && !self.verlassen() {
             self.haushalte[i].koffer = false;
             self.melde(Was::Bleibt(name), ort);
         }
         if let Some((id, woran)) = toter {
             self.sterben(id, woran);
         }
+    }
+    /// Days without a single order from the castle. A village gets along by itself, but a market town came for its lord:
+    /// one word to anybody, even a no at the gate, and he is there again.
+    pub fn allein(&self) -> u32 {
+        let da = self.rang < crate::wunsch::Rang::Marktflecken || self.ohne_vorfaelle || self.geschichte.befohlen == 0;
+        if da { 0 } else { (self.tag() + 1).saturating_sub(self.geschichte.befohlen) }
+    }
+    pub fn verlassen(&self) -> bool {
+        self.allein() >= VERLASSEN
+    }
+    /// Then one family a season looks for a place where somebody answers: whoever is most out of humour, never more than one at a time,
+    /// and never so many that the village dies of it.
+    fn geht_aus_verdruss(&self, id: u32) -> bool {
+        self.verlassen()
+            && self.tag() % crate::JAHRESZEIT == 1
+            && self.einwohner() > BLEIBEN
+            && self.haushalte.iter().all(|h| !h.koffer)
+            && self.haushalte.iter().filter(|h| !self.nur_kinder(h.id)).min_by(|a, b| a.laune.total_cmp(&b.laune)).is_some_and(|h| h.id == id)
     }
     /// So many hearths are cold this morning: said once a day, before anybody is ill.
     pub(crate) fn ofen_kalt(&mut self) {
@@ -443,6 +466,7 @@ impl Welt {
         let leute = self.einwohner();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
+        let allein = self.allein();
         let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32) + self.kirche().map_or(0., |b| b.kirchenglanz()) + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
         // Shoes: only a matter once somebody could do something about it.
         let wege = self.erlaubt(Weg);
@@ -486,6 +510,9 @@ impl Welt {
             }
             if h.abgewiesen > 0.3 {
                 g.push(w(Grund::Abgewiesen, h.abgewiesen));
+            }
+            if allein >= VERSTIMMT {
+                g.push(w(Grund::Allein, (allein / VERSTIMMT).min(6) as f32));
             }
             if h.dank > 0.1 {
                 g.push(w(Grund::Dank, h.dank));
@@ -625,6 +652,11 @@ impl Welt {
             _ => 0,
         }
     }
+    /// The same for this field. One that has never borne anything has a day of grace: its fence was finished in the last afternoon,
+    /// and a year's bread must not hang on an hour. It stands thinner for it.
+    pub fn saat_fuer(&self, b: &Bau) -> u32 {
+        if self.tag() % 16 == 6 && b.garben == 0 { 0 } else { self.saat_in() }
+    }
     /// Days until what is sown now can be cut.
     pub fn ernte_in(&self) -> u32 {
         match self.tag() % 16 {
@@ -738,7 +770,7 @@ impl Welt {
         let j = self.jahreszeit();
         b.reif > 0
             || match b.wuchs {
-                w if w < 0.25 => self.saat_in() == 0,
+                w if w < 0.25 => self.saat_fuer(b) == 0,
                 w => j < 2 && w < 1.,
             }
     }
@@ -909,25 +941,6 @@ impl Welt {
             self.melde(Was::Wegzug(h.name), ort);
         }
     }
-    pub fn leere_haeuser(&self) -> usize {
-        self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count()
-    }
-    /// What strangers have heard about us, and why they stay away.
-    pub fn zuzug_scheut(&self) -> Option<Grund> {
-        let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
-        // Before the cold everybody looks into the larder. In summer they only ask whether we all had supper:
-        // fresh fish does not keep, so nobody has four days of it lying about.
-        let vorrat = SPEISEKAMMER[matches!(self.jahreszeit(), 2 | 3) as usize];
-        if self.haushalte.iter().any(|h| h.haus.is_none() && !self.nur_kinder(h.id)) {
-            Some(Grund::KeinDach)
-        } else if (essen as usize) < self.haushalte.len() * vorrat / 2 || self.haushalte.iter().any(|h| h.hunger > 0.) {
-            Some(Grund::Hunger)
-        } else if self.haushalte.iter().map(|h| h.laune).sum::<f32>() < 0. {
-            Some(Grund::Groll)
-        } else {
-            None
-        }
-    }
     /// When the next family could stand at the edge of the valley: days from now, and the hour.
     pub fn naechster_zuzug(&self) -> (u32, u32) {
         let jetzt = self.stunde();
@@ -984,7 +997,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < FOLGEN[2] || self.nacht() || h.gepackt > self.tag() {
+        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();

@@ -18,6 +18,7 @@ instance uniform float narbe=0.;
 varying float lid;
 varying float mund;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
     float t=TIME+person*7.31;
     float takt=3.1+1.9*fract(person*.618);
@@ -111,4 +112,5 @@ void fragment() {
         NORMAL_MAP=vec3(.5,.5,1.);
         ROUGHNESS=.55;
     }
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }
