@@ -326,9 +326,9 @@ impl Welt {
         let h = &mut self.haushalte[i];
         h.bier = (h.bier - 0.3).max(-1.);
         h.trauer = (h.trauer - 0.25).max(0.);
-        h.versprechen *= 0.75;
-        h.abgewiesen *= 0.6;
-        h.dank *= 0.7;
+        h.versprechen *= crate::wunsch::WORT.0;
+        h.abgewiesen *= crate::wunsch::ABSAGE.0;
+        h.dank *= crate::wirkt::VERBLASST;
     }
     /// The own shelf does not do for tonight: one of the family fetches it from the nearest store and carries it home.
     fn essen_holen(&mut self, h: u32) {
@@ -503,20 +503,20 @@ impl Welt {
             } else if h.tuch <= 0. && leute >= 60 {
                 g.push(w(Grund::KeinTuch, 1.));
             }
-            if h.versprechen > 0.15 {
+            if h.versprechen > crate::wunsch::WORT.1 {
                 g.push(w(Grund::Wort, h.versprechen));
-            } else if h.versprechen < -0.15 {
+            } else if h.versprechen < -crate::wunsch::WORT.1 {
                 g.push(w(Grund::Wortbruch, h.versprechen));
             }
-            if h.abgewiesen > 0.3 {
+            if h.abgewiesen > crate::wunsch::ABSAGE.1 {
                 g.push(w(Grund::Abgewiesen, h.abgewiesen));
             }
             if allein >= VERSTIMMT {
                 g.push(w(Grund::Allein, (allein / VERSTIMMT).min(6) as f32));
             }
-            if h.dank > 0.1 {
+            if h.dank > crate::wirkt::MERKT {
                 g.push(w(Grund::Dank, h.dank));
-            } else if h.dank < -0.1 {
+            } else if h.dank < -crate::wirkt::MERKT {
                 g.push(w(Grund::Groll, h.dank));
             }
             if h.trauer > 0. {

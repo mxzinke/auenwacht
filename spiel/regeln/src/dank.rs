@@ -1,6 +1,6 @@
 //! What a kept word earns and a broken one costs, and what an answer to a story will bring: numbers one can see beforehand.
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
-use crate::vorfall::{EINSATZ, Fremd, Sache, Vorfall};
+use crate::vorfall::{EINSATZ, Sache, Vorfall};
 use crate::welt::Was;
 use crate::wunsch::{Anliegen, Bitte, Stand};
 use crate::{Art::Wohnhaus, TAG, Ware, Ware::*, Welt, abstand};
@@ -26,25 +26,7 @@ impl Anliegen {
 pub enum Zug {
     Taler(i32),
     Ware(Ware, i32),
-    /// Somebody likes us better for it, or worse.
-    Herz(Wen, bool),
 }
-/// Whose heart it is.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Wen {
-    Mensch(u32),
-    /// Whoever comes to help; nobody knows yet who that will be.
-    Helfer,
-    /// The three houses next to it.
-    Nachbarn,
-    /// Who sits around the fire.
-    Gaeste,
-    /// Who works in the same place.
-    Kollegen,
-    Dorf,
-}
-/// Less than this nobody notices.
-const SPUERBAR: f32 = 0.05;
 impl Welt {
     /// How much of what was asked for is there, and how much it has to be.
     pub fn bitte_menge(&self, b: &Bitte) -> (u16, u16) {
@@ -141,51 +123,24 @@ impl Welt {
         self.melde(Was::Lohn(name, n), ort);
     }
     /// What this answer costs and brings as far as anybody can know. The second value says whether it is certain.
+    /// Who is pleased with it and who is not stands in wirkt.rs.
     pub fn zuege(&self, v: &Vorfall, k: u8) -> Vec<(Zug, bool)> {
-        use Zug::{Herz, Taler, Ware as Last};
+        use Zug::{Taler, Ware as Last};
         let sicher = |z: &[Zug]| z.iter().map(|&z| (z, true)).collect::<Vec<_>>();
         let (w, n) = v.ware.unwrap_or((Bier, 3));
-        let er = Wen::Mensch(v.mensch);
-        let sie = v.zweiter.map_or(Wen::Helfer, Wen::Mensch);
         match (v.was, k) {
-            (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) | (Sache::Verlaufen, 2) => sicher(&[Herz(er, true)]),
-            (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 1) => sicher(&[Herz(er, false)]),
-            (Sache::Fremder(f), 0) => {
-                let essen = Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot);
-                let mut z = sicher(&[Last(essen, -1)]);
-                // The barber goes to whoever lies ill.
-                if f == Fremd::Bader && let Some(k) = self.dorf().find(|m| m.krank && m.tot.is_none()) {
-                    z.push((Herz(Wen::Mensch(k.id), true), false));
-                }
-                z
-            }
+            (Sache::Fremder(_), 0) => sicher(&[Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1)]),
             (Sache::Nachbar, 0) => sicher(&[Last(w, -(n as i32)), Taler(crate::vorfall::gegenwert(w, n))]),
-            // They marry either way.
-            (Sache::Hochzeit, 0) => sicher(&[Last(w, -(n as i32)), Herz(er, true), Herz(sie, true)]),
-            (Sache::Hochzeit, _) => sicher(&[Herz(er, true), Herz(sie, true)]),
+            (Sache::Hochzeit, 0) => sicher(&[Last(w, -(n as i32))]),
             (Sache::Herold, 0 | 2) => {
                 let t = self.herren.angebot.as_ref().map_or(0, |a| a.taler);
                 vec![(Taler(if k == 2 { t * 3 / 2 } else { t }), k == 0)]
             }
-            (Sache::Fund, 0) => sicher(&[Taler(v.zahl as i32), Herz(er, false)]),
-            (Sache::Fund, 1) => sicher(&[Taler(v.zahl as i32 / 2), Herz(er, true)]),
-            (Sache::Fund, _) => sicher(&[Herz(er, true)]),
-            (Sache::Wette, 0 | 1) => vec![(Taler(-EINSATZ), true), (Taler(2 * EINSATZ), false), (Herz(if k == 0 { er } else { sie }, true), false)],
-            // The bucket: one is wet, the rest of the village laughs.
-            (Sache::Nickerchen, 2) => sicher(&[Herz(er, false), Herz(Wen::Dorf, true)]),
-            (Sache::Nickerchen, k) => sicher(&[Herz(er, k == 1)]),
-            (Sache::Lagerfeuer, 0) => sicher(&[Last(Brennholz, -2), Herz(Wen::Gaeste, true)]),
-            (Sache::Zecher, 1) => sicher(&[Herz(er, true), Herz(Wen::Nachbarn, false)]),
-            (Sache::Zecher, 2) => sicher(&[Herz(er, false), Herz(Wen::Nachbarn, true)]),
-            (Sache::Raschelt, 0) | (Sache::Fruehauf, 1) => sicher(&[Herz(er, true)]),
-            (Sache::Fruehauf, 2) => {
-                let bau = self.wer(v.mensch).and_then(|m| m.arbeit);
-                let andere = self.dorf().any(|m| m.id != v.mensch && m.arbeit == bau && m.tauglich());
-                sicher(if andere { &[Herz(Wen::Kollegen, false)] } else { &[] })
-            }
-            (Sache::Hahn, 0) => sicher(&[Herz(er, true), Herz(sie, false)]),
-            (Sache::Hahn, 1) => sicher(&[Herz(er, false), Herz(sie, true)]),
-            (Sache::Hahn, _) => sicher(&[Taler(-EINSATZ), Herz(er, true), Herz(sie, true)]),
+            (Sache::Fund, 0) => sicher(&[Taler(v.zahl as i32)]),
+            (Sache::Fund, 1) => sicher(&[Taler(v.zahl as i32 / 2)]),
+            (Sache::Wette, 0 | 1) => vec![(Taler(-EINSATZ), true), (Taler(2 * EINSATZ), false)],
+            (Sache::Lagerfeuer, 0) => sicher(&[Last(Brennholz, -2)]),
+            (Sache::Hahn, 2) => sicher(&[Taler(-EINSATZ)]),
             (Sache::Einkauf, k) => self.zettel().get(k as usize).map_or(vec![], |&(w, n)| sicher(&[Last(w, n as i32), Taler(-(n as i32) * self.bestellpreis(w))])),
             (Sache::Klein(n), k) => {
                 let Some(a) = crate::klein::KLEIN[n as usize].antworten.get(k as usize) else { return vec![] };
@@ -201,28 +156,6 @@ impl Welt {
                 }
                 if let Some((w, n)) = a.aus.iter().find_map(|f| f.ware) {
                     z.push((Last(w, n), a.aus.iter().all(|f| f.ware == Some((w, n)))));
-                }
-                let mut herz = |wen: Wen, wie: &dyn Fn(&crate::klein::Folge) -> f32| {
-                    for gut in [true, false] {
-                        let trifft = |f: &crate::klein::Folge| if gut { wie(f) > SPUERBAR } else { wie(f) < -SPUERBAR };
-                        if a.aus.iter().any(trifft) {
-                            z.push((Herz(wen, gut), a.aus.iter().all(trifft)));
-                        }
-                    }
-                };
-                herz(Wen::Dorf, &|f| f.dorf);
-                // Where the whole village feels alike, one heart says it all.
-                let auch = |f: &crate::klein::Folge, x: f32| if f.dorf.abs() > SPUERBAR && x * f.dorf >= 0. { 0. } else { x + f.dorf };
-                let haus = |id: u32| self.wer(id).map(|m| m.haushalt);
-                if v.zweiter.is_some_and(|x| haus(x) == haus(v.mensch)) {
-                    // Under one roof they share it.
-                    herz(er, &|f| auch(f, f.er + f.sie));
-                } else {
-                    herz(er, &|f| auch(f, f.er));
-                    // Without anybody else in it there is nobody to be glad.
-                    if v.zweiter.is_some() || !a.b.is_empty() {
-                        herz(sie, &|f| auch(f, f.sie));
-                    }
                 }
                 z
             }

@@ -928,7 +928,7 @@ impl Welt {
             .unwrap_or([ort[0] + 1., ort[1]])
     }
     /// A helper has reached the one it is about.
-    pub(crate) fn tat(&mut self, m: Option<&Mensch>, id: u32) {
+    pub(crate) fn tat(&mut self, id: u32, m: Option<&Mensch>) {
         let Some(v) = self.vorfall.clone().filter(|v| v.id == id) else { return };
         match v.was {
             Sache::Verlaufen => self.kind_heim(true),
@@ -953,7 +953,7 @@ impl Welt {
                 let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Requisit(v.id, 0, Akt::Folgt)) };
                 self.rufe(v.mensch, vec![erst]);
             }
-            _ => self.nachtleben_tat(m, &v),
+            _ => self.nachtleben_tat(&v, m),
         }
     }
     fn kind_heim(&mut self, gut: bool) {
