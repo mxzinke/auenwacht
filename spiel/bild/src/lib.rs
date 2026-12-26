@@ -434,6 +434,7 @@ impl INode3D for Spiel {
         profil::lademarke("Spiel bereit");
         let _p = profil::lade("Start");
         heil::melder();
+        zeichenfaden::auf_probe(self.zeichenfaden);
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
         // See godot/vorrat.sh.
