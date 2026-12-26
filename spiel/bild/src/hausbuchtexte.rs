@@ -1082,12 +1082,12 @@ fn thema(x: Thema) -> Eintrag {
             "Land kann man nie genug haben. Man muss es ja nicht fegen.",
         ),
         T::Adern => {
-            let mengen = || regeln::land::TAELER.iter().flat_map(|t| t.adern.iter().map(|a| a.2));
+            let [wenig, viel] = regeln::tal::ADERMENGE;
             (
                 "Eisen und Kohle unter der Erde.",
                 vec![
                     reihe("Finden", vec![Bild(z("knopf", "boden"), String::new(), "Bodenschau, neben der Karte"), Pfeil, Bild(z("knopf", "schuerfer"), String::new(), "Schürfer schicken"), Pfeil, b(Art::Stollen)]),
-                    reihe("Darin", vec![w(Ware::Eisen, ""), wort("oder"), w(Ware::Kohle, ""), wort(format!("{} bis {} Ladungen", mengen().min().unwrap_or(0), mengen().max().unwrap_or(0)))]),
+                    reihe("Darin", vec![w(Ware::Eisen, ""), wort("oder"), w(Ware::Kohle, ""), wort(format!("{wenig} bis {viel} Ladungen"))]),
                 ],
                 "Die Bodenschau zeigt, wo eine Ader sein könnte. Das ist nur eine Vermutung und kann falsch sein. Sicher weißt du es, wenn ein Schürfer dort gegraben hat. Ist eine Ader leer, kommt nichts mehr nach.".into(),
                 "Ich hab auch mal gegraben. Gefunden hab ich einen Maulwurf. Er war nicht erfreut.",

@@ -37,6 +37,8 @@ struct Plan {
 pub const TANNE: V = V(0.16, 0.36, 0.2);
 pub const ROST: V = V(0.72, 0.17, 0.075);
 pub const WACHS: V = V(0.95, 0.46, 0.17);
+/// Boards in the sun: paler and less red than the beams.
+pub const BRETT: V = V(0.88, 0.48, 0.22);
 pub const HONIG: V = V(2.75, 1.93, 0.96);
 pub const CREME: V = V(2.7, 2.05, 1.2);
 pub const ROSE: V = V(2.62, 1.68, 1.18);
@@ -69,9 +71,9 @@ fn plan(art: Art, typ: u8) -> Plan {
         (Wohnhaus, 5) => Plan { k: 1.22, dach: rot(1., 1.), wand: (Putz, ROSE * 1.05), laden: TANNE * 1.3, vordach: true, zwerch: true, ..p },
         (Wohnhaus, 6) => Plan { zwei: true, sockel: 0.3, k: 1.14, dach: rot(1.05, 1.05), wand: (Putz, HONIG), laden: BLAU, eck: Eck::Erker, balkon: true, ..p },
         (Wohnhaus, _) => Plan { quer: true, k: 0.88, dach: rot(0.95, 1.2), wand: (Putz, HIMMEL), laden: ROST, putzgiebel: true, gaube: true, ..p },
-        (Uferhaus, _) => Plan { k: 1.08, dach: (Stroh, reet::REET), wand: (Brett, HOLZ * 0.95), laden: BLAU, balkon: true, ..p },
+        (Uferhaus, _) => Plan { k: 1.08, dach: (Stroh, reet::REET), wand: (Brett, BRETT), laden: BLAU, balkon: true, ..p },
         (Gaestekammer, _) => Plan { k: 1.2, dach: rot(1., 1.1), wand: (Putz, CREME), laden: ROST, gaube: true, vordach: true, ..p },
-        _ => Plan { k: 1.12, dach: (Schindel, GRAUHOLZ * 0.92), wand: (Brett, HOLZ * 0.9), laden: TANNE, vordach: true, zierde: 1, ..p },
+        _ => Plan { k: 1.12, dach: (Schindel, GRAUHOLZ * 0.92), wand: (Brett, BRETT * 0.95), laden: TANNE, vordach: true, zierde: 1, ..p },
     }
 }
 
