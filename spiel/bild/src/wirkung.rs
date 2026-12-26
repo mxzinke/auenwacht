@@ -529,10 +529,15 @@ impl Wirkung {
                     self.wirf("klirr", vor(0.45, 1.6), s.blick + PI / 2.);
                 }
                 // Splinters fly back at those who push, and dust comes out of every joint of the gate.
-                "torstoss" => {
-                    self.wirf("spreissel", s.ort + Vector3::UP * 0.1, s.blick + PI);
-                    for k in 0..6 {
-                        let quer = (k as f32 / 5. - 0.5) * 2.3;
+                "torstoss" | "torbruch" => {
+                    let bricht = s.was == "torbruch";
+                    for k in 0..if bricht { 4 } else { 1 } {
+                        let seite = Vector3::new(s.blick.cos(), 0., -s.blick.sin()) * (0.6 * k as f32 - 0.9);
+                        self.wirf("spreissel", s.ort + Vector3::UP * (0.1 + 0.3 * k as f32) + if bricht { seite } else { Vector3::ZERO }, s.blick + if bricht && k % 2 == 0 { 0. } else { PI });
+                    }
+                    let n = if bricht { 16 } else { 6 };
+                    for k in 0..n {
+                        let quer = (k as f32 / (n - 1) as f32 - 0.5) * 2.3;
                         let p = s.ort + Vector3::new(quer * s.blick.cos(), 0.35 + 1.1 * self.z(), -quer * s.blick.sin());
                         let v = Vector3::new(-s.blick.sin() * 0.7, -0.3, -s.blick.cos() * 0.7);
                         self.sende(Staub::Kampf, p, v, 1.3, 0.5);
