@@ -10,7 +10,7 @@
 
 **Nichts wird gezaubert.** Jeder Stamm wird gefällt, getragen, gesägt und verbaut. Vor dem ersten Brot siehst du Schnitter, Müller und Bäcker bei der Arbeit. Ist das Lager leer, dann weißt du, wer gerade unterwegs ist.
 
-![Träger am Markttag](docs/bilder/arbeit.jpg)
+![Am Bierstand](docs/bilder/arbeit.jpg)
 
 **Die Leute haben ein Leben.** Sie holen Wasser, essen zusammen, spielen, streiten, heiraten und trauern. Klick jemanden an, und du weißt, wer es ist und was ihm fehlt. Freie Stellen besetzt das Dorf selbst. Du bestimmst, wo gebaut wird und was wichtig ist.
 
@@ -18,7 +18,9 @@
 
 ![Markttag am Brunnen](docs/bilder/markt.jpg)
 
-**Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Korn gern wächst und wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer. Wege entstehen, wo man geht, und werden zur Straße, wenn es sich lohnt.
+**Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Korn gern wächst und wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer. Wege entstehen, wo man geht, und werden zur Straße, wenn es sich lohnt. Jedes Tal entsteht neu: mit See, Fluss oder Moor.
+
+![Der erste Tag im Flusstal](docs/bilder/tal.jpg)
 
 **Ein Jahr hat Gewicht.** Der Winter braucht Holz und Vorrat, und der See friert zu. Wer im Herbst nur baut, zählt im Winter Scheite.
 

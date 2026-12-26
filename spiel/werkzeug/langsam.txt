@@ -1,6 +1,6 @@
 # Länger als 7 s (24.12., Last 20, siehe proben zeiten). Der Schnelldurchlauf lässt sie weg, proben voll nicht.
 wochenmarkt::am_markttag_wird_gekauft_geschaut_und_geredet 114 s
-dorf::vom_ersten_stamm_zum_ersten_brot 32 s
+dorf::vom_ersten_stamm_zum_ersten_brot 180 s
 vorfall::jede_geschichte_geht_zu_ende 22 s
 handelsdorf::ein_dorf_lebt_vom_handel 40 s
 mauer::eine_mauer_lohnt_sich 13 s

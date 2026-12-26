@@ -144,11 +144,11 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
         let p = V(0.959 * r, 0.114, -1.95);
         w.brett(0.944, EICHE, p - Z * 0.46, p + Z * 0.46, 0.148);
         // What is sawn lies at the side, clear of the trestle and of the way round it.
-        let p = V(1.5, 0.09, 0.75 + 0.62 * r);
+        let p = V(1.5, 0.09, 1.3 + 0.62 * r);
         w.brett(0.944, EICHE, p - X * 0.2, p + X * 0.2, 0.1);
     }
     bau.platz("stamm", V(0., 0.188, -1.95), 0.);
-    bau.platz("bretter", V(1.5, 0.14, 0.75), FRAC_PI_2);
+    bau.platz("bretter", V(1.5, 0.14, 1.3), FRAC_PI_2);
 }
 
 fn steg(w: &mut Werk, bau: &mut Bau) {
