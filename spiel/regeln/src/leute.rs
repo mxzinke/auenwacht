@@ -3031,7 +3031,8 @@ impl Welt {
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         // Not out onto the lake, whether it is water or ice.
-        let ziel = if self.land.nass(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
+        // And not into a wall, or the round begins on whichever side one comes out.
+        let ziel = if !self.karte.frei(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
         match self.zufall.unter(4) {
@@ -3057,10 +3058,12 @@ impl Welt {
             }
             _ => {
                 let r = self.zufall.zwischen(1.8, 3.4);
+                let mut hier = ziel;
                 for k in 1..4 + self.zufall.unter(4) {
                     let a = w + k as f32 * 1.5;
                     let o = [ziel[0] + r * (a.sin() - w.sin()), ziel[1] + r * (a.cos() - w.cos())];
-                    if self.karte.frei(o) {
+                    if self.karte.frei(o) && self.karte.sieht(hier, o) {
+                        hier = o;
                         p.push_back(Tun::Renn(o));
                     }
                 }
@@ -3366,6 +3369,38 @@ mod tests {
             }
         }
         assert!(faengt > 20, "{faengt}");
+    }
+    /// A round of running beside the town wall stays on one side of it.
+    #[test]
+    fn keine_runde_fuehrt_durch_die_mauer() {
+        let mut w = Welt::neu(1);
+        let m = [21., 21.];
+        for x in [-5., 0., 5.] {
+            w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
+        }
+        w.nach_dem_laden();
+        w.zeit = 10. * 45.;
+        let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
+        w.leute.iter_mut().filter(|x| x.wer == Wer::Kind).for_each(|x| x.drin = Some(0));
+        let anderes = w.leute.iter().rposition(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
+        assert_ne!(i, anderes);
+        (w.leute[anderes].ort, w.leute[anderes].drin) = ([m[0], m[1] + 2.], None);
+        let mut runden = 0;
+        for _ in 0..2000 {
+            let mut ich = w.leute[i].clone();
+            (ich.ort, ich.drin) = ([m[0] + 8., m[1] + 6.], None);
+            let mut p = Plan::default();
+            w.kinderplan(&mut ich, &mut p);
+            let z: Vec<Ort> = p.iter().filter_map(|t| if let Tun::Renn(z) | Tun::Geh(z) = t { Some(*z) } else { None }).collect();
+            if !matches!(p.back(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if *d == 2.6) || abstand(z[0], m) > 6. {
+                continue;
+            }
+            runden += 1;
+            for o in &z {
+                assert!(w.karte.frei(*o) && (o[1] > m[1]) == (z[0][1] > m[1]), "{o:?} in {z:?}");
+            }
+        }
+        assert!(runden > 20, "{runden}");
     }
     #[test]
     fn zu_zweit_ins_grab() {
