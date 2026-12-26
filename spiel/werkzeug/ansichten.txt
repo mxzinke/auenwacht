@@ -11,7 +11,7 @@ markt-nah      | hand   | ohne; warte 12; nah verkaufen 6 20 .25
 arbeit-nah     | hand   | ohne; warte 12; nah schmiede 6 40 .28
 kind-nah       | hand   | ohne; warte 12; nah kind 5 25 .25
 kampf          | hand   | ohne; uhr 1 12 1; warte 5; raub -20 -5 8 3; warte 40; sicht -20 -5 20 14 .95
-bedienung      | hand   | warte 12; sicht 0 0 200 45 .6; klick 1110 790; warte 20
+bedienung      | hand   | warte 12; sicht 0 0 200 45 .6; klick 1158 830; warte 20
 winter         | winter | ohne; uhr 3 12 2; warte 12; sicht 0 0 200 55 .55
 ring           | ring   | ohne; uhr 1 11 1; warte 12; sicht 0 -10 210 90 .6
 burg           | stufe4 | ohne; uhr 1 17 1; warte 12; sicht -8 -62 30 55 .45
