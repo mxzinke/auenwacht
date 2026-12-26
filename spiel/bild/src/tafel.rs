@@ -5112,7 +5112,7 @@ impl Werk {
                 z.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
             }
             v.add_child(&z);
-            v.add_child(&self.schalter("Stöße gehen durchs Bild", breit, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
+            v.add_child(&self.schalter("Kamera bebt mit", breit, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
         }
         v
     }
