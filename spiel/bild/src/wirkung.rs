@@ -264,7 +264,7 @@ impl Wirkung {
                 } else {
                     1.54
                 };
-                self.sende(Staub::Atem, p + Vector3::UP * h + vor * 0.26, vor * 0.6 + Vector3::UP * 0.12, 0.84, 0.24);
+                self.sende(Staub::Atem, p + Vector3::UP * h + vor * 0.26, vor * (0.6 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
             }
             if trocken && m.tempo > 0.25 && lauf % 2 == 0 && welt.land.trampelpfad(m.ort) {
                 let zug = match m.fuhre {

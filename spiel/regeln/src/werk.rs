@@ -228,7 +228,7 @@ impl Bau {
             (Fischer, Fisch) => ([0.78, 1.62], [0.78, 2.32]),
             (Weide, Wolle) => ([-3.74, -1.06], [-3.74, -1.778]),
             (Acker, Korn) => ([0., 6.35], [0., 7.07]),
-            (Saege, Bretter) => ([1.09, 0.75], [1.09, -1.25]),
+            (Saege, Bretter) => ([1.09, 1.3], [1.09, -0.7]),
             (Holzfaeller, Brennholz) => ([-0.86, -0.51], [-0.86, -1.23]),
             (Schmiede, Werkzeug | Waffen) => ([-1.34, 2.68], [-1.34, 1.942]),
             (Backstube, Brot) => ([1.53, 3.32], [1.53, 2.4]),
@@ -244,6 +244,16 @@ impl Bau {
     }
 }
 impl Welt {
+    /// Every door and every place where somebody has to stand for his work.
+    pub(crate) fn arbeitsorte(&self) -> Vec<Ort> {
+        let mut v = vec![];
+        for b in self.bauten.iter().filter(|b| !b.art.wehr()) {
+            v.push(if matches!(b.art, Acker | Weide) { b.ort } else { b.tuer() });
+            v.extend(b.werk().map(|w| w.0));
+            v.extend(Ware::ALLE.iter().flat_map(|&w| [b.eingabe(w), b.ausgabe(w)]).flatten().map(|x| x.0));
+        }
+        v
+    }
     pub(crate) fn ertrag(&mut self, m: &mut Mensch, id: u32, w: Ware, n: u16) {
         let b = self.bau(id).unwrap();
         let (o, z) = b.ausgabe(w).unwrap_or((b.tuer(), b.ort));

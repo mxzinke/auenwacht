@@ -1447,10 +1447,8 @@ impl Leute {
                 haelt = "stamm";
             }
             // For the feast there are poles and garlands, and the tree comes up over the shoulders.
-            if let Some(l) = m.festlast.or(match m.plan.front() {
-                Some(Tun::Tu(_, _, Wirkung::Festlast(l))) if m.haltung == Haltung::Heben => Some(*l),
-                _ => None,
-            }) && m.gegner.is_none()
+            if let Some(l) = m.festlast.or_else(|| crate::festplatz::gehoben(welt, m))
+                && m.gegner.is_none()
             {
                 let tut = match m.haltung {
                     Haltung::Gehen | Haltung::Rennen => "gehen",
@@ -2968,6 +2966,9 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         if m.traegt.is_some() { eigen } else { "" }
     } else if !last.is_empty() && matches!(haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         last
+    } else if matches!(name, "heben" | "ablegen") {
+        // Nothing we know of, so the hands are empty and do not pull firewood out of the air.
+        ""
     } else if wacht == Wacht::Spiess && (eigen == "schwert" || name == "jubeln") {
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
