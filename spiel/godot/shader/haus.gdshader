@@ -126,7 +126,9 @@ void fragment() {
 		vec3 p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
 		glatt=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
 		rau=felsrelief(p,glatt,1.-smoothstep(25.,70.,-VERTEX.z));
-		farbe=steinfarbe(p,rau,.55)*COLOR.rgb*3.;
+		// Where the sun never comes moss climbs the steep faces too.
+		float nord=smoothstep(.15,.9,-glatt.z);
+		farbe=steinfarbe(p,rau+vec3(0.,.5*nord,0.),.55+.4*nord)*COLOR.rgb*3.;
 	}
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	// The lower half of the channel means: under a roof.

@@ -26,6 +26,7 @@ mod gliedmass;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
+mod hausrat;
 mod heil;
 mod hof;
 #[cfg(test)]

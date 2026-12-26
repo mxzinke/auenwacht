@@ -739,12 +739,13 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
     for (nr, f) in liste.iter().chain(stege).enumerate() {
         let (s, c) = f.dreh.sin_cos();
         let [x, z] = f.ort.map(|v| (v + 128.) * R as f32 - 0.5);
-        let r = (f.mass[0].hypot(f.mass[1]) * 0.5 + 1.) * R as f32;
+        let r = (f.mass[0].hypot(f.mass[1]) * 0.5 + 1.5) * R as f32;
         for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
             for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
                 let (u, v) = ((i as f32 - x) / R as f32, (j as f32 - z) / R as f32);
                 let a = u * c - v * s;
                 let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
+                let [q0, q1] = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
                 let abstand = if nr >= liste.len() {
                     dx.max(dz) - 0.25
                 } else if matches!(f.art, Belag::Hof | Belag::Gasse | Belag::Saum) {
@@ -752,6 +753,12 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     let (x, z) = (dx + ecke, dz + ecke);
                     let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
                     x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke + rand * 0.71
+                } else if f.art == Belag::Bruch {
+                    // Rubble is not laid out along a line: it thins out, in tongues, and the turf comes in between.
+                    let ecke = f.mass[0].min(f.mass[1]) * 0.3;
+                    let (x, z) = (dx + ecke, dz + ecke);
+                    let zunge = 1.7 * (regeln::land::rauschen(q0 * 0.62, q1 * 0.62, 23) - 0.5) + 0.9 * (regeln::land::rauschen(q0 * 1.9, q1 * 1.9, 29) - 0.5);
+                    0.45 - (0.45 - (x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke + zunge - 0.25)) * 0.5
                 } else {
                     dx.max(dz)
                 };

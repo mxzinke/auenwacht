@@ -128,7 +128,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             }
             if w.nah {
                 // Straw to lie on, trodden thin where they go in and out.
-                platz::wehe(w, V(0., 0.013, 0.35), 0.98, 2.3, 0.05, STROH * 1.15, BODEN * 1.14);
+                platz::wehe(w, V(0., 0.013, 0.35), 0.98, 2.3, 0.05, STROH * 1.15, &platz::Boden::von(art));
                 let mut los = Los(78);
                 for _ in 0..90 {
                     let (a, r) = (kreis(los.zw(0., 6.283)), los.zw(0.1, 1.08));
@@ -303,7 +303,22 @@ fn krippe(w: &mut Werk, p: V) {
 }
 fn trog(w: &mut Werk, p: V) {
     kasten(w, p);
-    w.block(1., Eisen, V(0.1, 0.21, 0.27), p + Y * 0.531, V(2.251, 0.044, 0.624));
+    // Standing water over dark wood: nearly black at the rim, and only a dull streak of sky lies on it.
+    let (tief, himmel) = (V(0.03, 0.034, 0.03), V(0.12, 0.15, 0.155));
+    let q = |x: f32, z: f32| p + V(1.12 * x, 0.545, 0.3 * z);
+    let ton = |x: f32, z: f32| {
+        let t = (1. - x.abs().powi(4)) * (1. - (z + 0.15).abs().powi(2)).max(0.) * (0.75 + 0.25 * (x * 4. + z * 2.).sin());
+        tief * (1. - t) + himmel * t
+    };
+    let stufen = if w.nah { 6 } else { 2 };
+    for i in 0..stufen {
+        for z in [-1., 0.] {
+            let (a, b) = (i as f32 / stufen as f32 * 2. - 1., (i + 1) as f32 / stufen as f32 * 2. - 1.);
+            let ecken = [(a, z), (a, z + 1.), (b, z + 1.), (b, z)];
+            w.flaeche(1., Eisen, tief, &ecken.map(|(x, z)| q(x, z)));
+            w.toene(Erde, &ecken.map(|(x, z)| ton(x, z)));
+        }
+    }
 }
 fn kasten(w: &mut Werk, p: V) {
     for r in [-1., 1.] {

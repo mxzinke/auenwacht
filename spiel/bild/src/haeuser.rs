@@ -227,6 +227,7 @@ pub struct Haeuser {
     /// Homes whose firewood stands in a rack beside the wall.
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
+    hausrat: crate::hausrat::Hausrat,
     rauchstoff: Gd<ShaderMaterial>,
     saeulenstoff: Gd<ShaderMaterial>,
     dampfstoff: Gd<ShaderMaterial>,
@@ -539,6 +540,7 @@ impl Haeuser {
         Self { rammstoss: None,
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
+            hausrat: Default::default(),
             schein: crate::schein::Schein::neu(&mut wurzel, &stoffe),
             wurzel,
             stoffe,
@@ -1052,6 +1054,7 @@ impl Haeuser {
             self.takt = 0.2;
             let _p = landschaft::profil::teil("Haus Waren");
             self.waren.zeige(welt, &self.alle, &self.gestapelt);
+            self.hausrat.zeige(welt, &self.alle, &mut self.wurzel);
         }
     }
     /// Nothing is being built beside the game any more.
@@ -1496,6 +1499,16 @@ impl Waren {
                         let y = welt.land.y([t.origin.x, t.origin.z]) + ort[1] + q.origin.y;
                         if !innen && ort[1] < 0.5 {
                             t.origin.y = y;
+                            if matches!(w, Ware::Stamm | Ware::Bretter | Ware::Brennholz) {
+                                // Long timber lies along the slope, or its lower end would be in the grass and the upper one in the air.
+                                let fuss = boden * Vector3::new(ort[0], 0., ort[2]);
+                                let laengs = boden.basis * dreh * Vector3::RIGHT;
+                                let auf = |r: f32| welt.land.y([fuss.x + r * laengs.x, fuss.z + r * laengs.z]);
+                                let (a, b) = (auf(-1.1), auf(1.1));
+                                let neigt = Basis::from_axis_angle(Vector3::BACK, ((b - a) / 2.2).atan());
+                                let hoch = auf(0.).max((a + b) / 2.) + ort[1];
+                                t = Transform3D::new(boden.basis * dreh * neigt, Vector3::new(fuss.x, hoch, fuss.z)) * q;
+                            }
                         } else if !b.fertig() || stelle > 0 {
                             t.origin.y = t.origin.y.max(y);
                         }
