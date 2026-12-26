@@ -567,7 +567,7 @@ impl Werk {
             if a.anbau() {
                 // Which house it leans on.
                 let mut z = w.zeile(6);
-                z.add_child(&w.text("an", 17, false));
+                z.add_child(&w.text("neben", 17, false));
                 a.plan().an.iter().for_each(|&x| z.add_child(&w.bild(baubild(x), 38., "")));
                 s.add_child(&z);
             }
@@ -1568,9 +1568,13 @@ impl Tafel {
         self.schleier.set_visible(s.blatt.is_some() && !titel);
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
         let anfang = crate::profil::faden();
-        for nr in 0..10 {
-            // A sheet that is asked for never waits.
-            if (nr > 3 || nr == 3 && s.blatt.is_none()) && nr != self.dran && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
+        // A sheet that is asked for never waits. The others take turns, or the last ones would never come on a slow machine.
+        let fest = if s.blatt.is_some() { 4 } else { 3 };
+        let reihum = 10 - fest;
+        let erster = self.dran.max(fest);
+        for i in 0..10 {
+            let nr = if i < fest { i } else { fest + (erster - fest + i - fest) % reihum };
+            if i > fest && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
                 self.takt = 0.;
                 self.dran = nr;
                 break;

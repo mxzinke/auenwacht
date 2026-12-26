@@ -87,3 +87,30 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
     w.bilanz().unwrap();
     (kaeufe, tage, haushalte, voll, redet, gepackt, eigen)
 }
+
+/// On a day without a market the square is not empty: whoever has time comes by, sits, talks or draws water, and children run there.
+#[test]
+fn ohne_markt_ist_der_platz_nicht_leer() {
+    let (mut proben, mut da, mut kinder, mut still) = (0, 0, 0, 0);
+    for saat in 1..=4 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        let id = w.stelle_hin(Marktplatz, [22., 24.], 0.);
+        let mitte = w.bau(id).unwrap().ort;
+        let mut k = 0;
+        // The first three days have no market.
+        while w.zeit < 3. * TAG as f64 {
+            w.schritt();
+            k += 1;
+            if k % 100 == 0 && w.tag() >= 1 && (8. ..19.).contains(&w.stunde()) {
+                let dort: Vec<_> = w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, mitte) < 9.).collect();
+                proben += 1;
+                da += dort.len();
+                kinder += dort.iter().filter(|m| m.wer == Wer::Kind).count();
+                still += dort.iter().filter(|m| m.tempo == 0.).count();
+            }
+        }
+    }
+    println!("{proben} looks: {da} people, {kinder} of them children, {still} standing or sitting");
+    assert!(da * 2 >= proben && kinder * 10 >= proben && still * 4 >= proben, "{proben} looks at the square: {da} people, {kinder} children, {still} at rest");
+}

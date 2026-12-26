@@ -131,6 +131,7 @@ fn die_hauptstrasse_verbindet() {
     let vorher = w.kaufpreis(&gast, Ware::Salz);
     w.befehl(Befehl::Strasse { zuege, decke: Decke::Kies }).unwrap();
     bis_fertig(&mut w, 9.);
+    (0..5).for_each(|_| w.schritt());
     assert!(w.hauptstrasse_fest() > 0.9, "{}", w.hauptstrasse_fest());
     assert_eq!(w.kaufpreis(&gast, Ware::Salz), vorher - 1, "auf fester Straße kommt der Ochse leichter her");
     assert!(w.preisgruende(&gast, Ware::Salz, true).contains(&(markt::Preisgrund::Weg, -1)));

@@ -9,7 +9,7 @@ pub struct Karte {
     /// Counts up with every change.
     pub(crate) stand: u32,
     pub kosten: Vec<u8>,
-    /// Slope and water never change, so they are looked up once: 255 is closed.
+    /// Slope and water only change where somebody digs, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
     fels: Vec<bool>,
     /// Fields with cabbages on them: nobody lingers there, and it takes some hurry to cross one.
@@ -99,32 +99,42 @@ const SCHRAEG: [u16; 256] = {
     }
     t
 };
+/// Everything open around `a`, a whole horizontal span at a time.
 fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
     let mut da = vec![false; N * N];
     let mut stapel = vec![a];
-    da[a] = true;
     while let Some(f) = stapel.pop() {
-        for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
-            if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && !da[h] {
-                da[h] = true;
-                stapel.push(h);
+        if da[f] {
+            continue;
+        }
+        let j = f / N * N;
+        let l = j + frei[j..f].iter().rposition(|x| !x).map_or(0, |k| k + 1);
+        let r = frei[f + 1..j + N].iter().position(|x| !x).map_or(j + N, |k| f + 1 + k);
+        da[l..r].fill(true);
+        for a in [l.wrapping_sub(N), l + N].into_iter().filter(|&a| a < N * N) {
+            let mut offen = false;
+            for k in a..a + (r - l) {
+                let neu = frei[k] && !da[k];
+                if neu && !offen {
+                    stapel.push(k);
+                }
+                offen = neu;
             }
         }
     }
     da
+}
+/// From field to field over a corner: is the border to the side crossed first?
+fn quer_zuerst(a: Ort, b: Ort) -> bool {
+    let bis = |k: usize| (a[k].max(b[k]).floor() - a[k]) / (b[k] - a[k]);
+    bis(0) < bis(1)
 }
 impl Karte {
     pub fn neu(land: &Land, wand: &[bool], alt: Karte) -> Self {
         let (vorher, spuren) = (alt.kosten, alt.spuren);
         let mut grund = alt.grund;
         if grund.is_empty() {
-            grund = (0..N * N)
-                .map(|f| {
-                    let p = Land::ort(f);
-                    let steil = land.steil(p);
-                    if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
-                })
-                .collect();
+            grund = (0..N * N).map(|f| Self::boden(land, f)).collect();
         }
         let mut kosten: Vec<u8> = (0..N * N).map(|f| (!wand[f] && !land.fels[f] && grund[f] != 255) as u8).collect();
         // Pockets nobody can leave or reach do not count as ground.
@@ -180,6 +190,17 @@ impl Karte {
         karte.spuren_pruefen(&vorher);
         karte
     }
+    fn boden(land: &Land, f: usize) -> u8 {
+        let p = Land::ort(f);
+        let steil = land.steil(p);
+        if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
+    }
+    /// The ground has been dug up around here: slope and water once more, as a loaded save finds them.
+    pub(crate) fn umgegraben(&mut self, land: &Land, mitte: Ort, weit: f32) {
+        for f in (0..self.grund.len()).filter(|&f| abstand(Land::ort(f), mitte) < weit) {
+            self.grund[f] = Self::boden(land, f);
+        }
+    }
     fn richtungen(kosten: &[u8]) -> Vec<u8> {
         let kosten = |k: std::ops::Range<usize>| kosten[k].iter().map(|&k| (k > 0) as u8);
         let fuelle = |z: &mut [u8; N + 2], k: std::ops::Range<usize>| z[1..=N].iter_mut().zip(kosten(k)).for_each(|(z, k)| *z = k);
@@ -219,8 +240,10 @@ impl Karte {
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
-        let geht = |f: usize| !wand[f] && self.grund.get(f).is_some_and(|&g| g != 255) && !self.fels.get(f).is_some_and(|&x| x);
-        let frei: Vec<bool> = (0..N * N).map(geht).collect();
+        if self.grund.len() < N * N || self.fels.len() < N * N {
+            return (vec![false; N * N], false);
+        }
+        let frei: Vec<bool> = wand.iter().zip(&self.grund).zip(&self.fels).map(|((&w, &g), &x)| !w & (g != 255) & !x).collect();
         let (Some(a), z) = (self.nah_in(&frei, von), self.nah_in(&frei, nach)) else { return (vec![false; N * N], false) };
         let da = fluten(&frei, a);
         let gut = z.is_some_and(|z| da[z]);
@@ -378,9 +401,19 @@ impl Karte {
         let l = abstand(a, b);
         let n = (l / 0.4).ceil().max(1.) as usize;
         let mut summe = 0.;
+        let mut alt: Option<(usize, Ort)> = None;
         for i in 0..=n {
             let t = i as f32 / n as f32;
-            let k = self.kosten[Land::feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])?];
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let f = Land::feld(p)?;
+            // Over a corner: the field that is just touched counts too, or one slips through a wall that stands askew.
+            if let Some((g, o)) = alt.filter(|x| x.0 % N != f % N && x.0 / N != f / N)
+                && self.kosten[if quer_zuerst(o, p) { g / N * N + f % N } else { f / N * N + g % N }] == 0
+            {
+                return None;
+            }
+            alt = Some((f, p));
+            let k = self.kosten[f];
             if k == 0 || streng && k > 50 && i > 1 && i + 1 < n {
                 return None;
             }
@@ -561,7 +594,8 @@ impl Karte {
             k = m;
             punkte.push(Land::ort(felder[k].0));
         }
-        if punkte.len() > 1 {
+        // The middle of the last field is left out, unless the straight way to the goal cuts a corner.
+        if punkte.len() > 1 && (!self.frei(punkte[punkte.len() - 2]) || self.linie(punkte[punkte.len() - 2], ende, false).is_some()) {
             punkte.pop();
         }
         punkte.push(ende);
@@ -569,6 +603,24 @@ impl Karte {
     }
 }
 
+/// A wall askew closes fields that touch at their corners only: the straight line slipped through, the search did not, and people went to and fro before it.
+#[test]
+fn durch_die_schraege_mauer_sieht_keiner() {
+    let mut k = crate::Welt::neu(1).karte;
+    let f = Land::feld([20.5, 20.5]).unwrap();
+    for j in 0..12 {
+        for i in 0..12 {
+            k.kosten[f - 6 * N - 6 + j * N + i] = if i + j == 11 { 0 } else { 10 };
+        }
+    }
+    for i in 0..60 {
+        let [x, y] = [14.6 + i as f32 * 0.07, 14.9 + (i % 7) as f32 * 0.3];
+        let (a, b) = ([x, y], [40. - x - 0.03 * (i % 11) as f32, 40.2 - y]);
+        assert!(!k.sieht(a, b) && !k.sieht(b, a), "{a:?} {b:?}");
+        // Beside a single corner there is still a way.
+        assert!(k.sieht([x, y], [x + 2., y + 0.5]));
+    }
+}
 #[test]
 fn dieselbe_spur_hat_verschiedene_endpunkte() {
     let mut w = crate::Welt::neu(1);
@@ -592,4 +644,25 @@ fn dieselbe_spur_hat_verschiedene_endpunkte() {
     w.land.pfad[nah] = 1. - w.land.pfad[nah].round();
     k.auffrischen(&w.land);
     assert!(k.spuren.is_empty());
+}
+
+#[test]
+fn geflutet_wird_wie_feld_fuer_feld() {
+    let mut z = crate::Zufall(5);
+    for dichte in [0.2, 0.35, 0.45] {
+        let mut frei: Vec<bool> = (0..N * N).map(|_| z.zahl() > dichte).collect();
+        let a = z.unter(N * N);
+        frei[a] = true;
+        let (mut da, mut stapel) = (vec![false; N * N], vec![a]);
+        da[a] = true;
+        while let Some(f) = stapel.pop() {
+            for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
+                if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && !da[h] {
+                    da[h] = true;
+                    stapel.push(h);
+                }
+            }
+        }
+        assert!(fluten(&frei, a) == da, "{dichte}");
+    }
 }

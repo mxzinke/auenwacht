@@ -434,6 +434,7 @@ impl Welt {
         let Some(markt) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).cloned() else { return false };
         self.staende[i].wer = Some(m.id);
         let Stand { ware, platz, blick, da, .. } = self.staende[i].clone();
+        let platz = self.vor_dem_stand(platz);
         let liegt = markt.lager[ware];
         let quelle = self.quelle(markt.ort, ware, 1, Some(markt.id)).filter(|_| h < SCHLUSS - 1.5 && markt.frei() > 4);
         let kommt = self.kommt(markt.id, ware);
@@ -478,8 +479,13 @@ impl Welt {
         self.packe_ein(m, i, p);
         true
     }
+    /// Something may have gone up over the place behind the counter since: then beside it, or the stall never opens and never closes.
+    fn vor_dem_stand(&self, platz: Ort) -> Ort {
+        if self.karte.frei(platz) { platz } else { self.karte.nah(platz).map_or(platz, crate::Land::ort) }
+    }
     fn packe_ein(&mut self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) {
         let Stand { platz, blick, .. } = self.staende[i];
+        let platz = self.vor_dem_stand(platz);
         if crate::abstand(m.ort, platz) > 0.5 {
             p.push_back(Tun::Geh(platz));
             return;

@@ -30,6 +30,7 @@ mod nacht;
 mod not;
 mod plaetze;
 mod raub;
+mod regeljagd;
 mod springt;
 mod stille;
 mod strasse;
