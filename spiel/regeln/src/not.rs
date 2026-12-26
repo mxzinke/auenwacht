@@ -390,7 +390,7 @@ impl Welt {
         let leute = self.einwohner();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
-        let schoen = 0.06 * self.vorhaben_fertig() as f32 + self.kirche().map_or(0., |b| b.kirchenglanz());
+        let schoen = 0.06 * self.vorhaben_fertig() as f32 + self.kirche().map_or(0., |b| b.kirchenglanz()) + 0.02 * self.geschmueckt().min(3) as f32;
         // Shoes: only a matter once somebody could do something about it.
         let wege = self.erlaubt(Weg);
         let nass = wege && self.regentag();
@@ -614,8 +614,9 @@ impl Welt {
             }
         }
         if j == 0 && self.tag() % 4 == 0 {
+            let bulle = self.vieh.bulle.as_ref().map(|b| b.weide);
             for b in self.bauten.iter_mut().filter(|b| b.art == Weide) {
-                b.reif = 5;
+                b.reif = if bulle == Some(b.id) { crate::bulle::WOLLE } else { 5 };
             }
         }
     }
@@ -892,7 +893,7 @@ impl Welt {
         }
         let froh = self.frohe();
         // Whoever has a good word from the neighbours comes besides.
-        let n = 1 + self.herren.siedler.min(2) as usize + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1);
+        let n = 1 + self.herren.siedler.min(2) as usize + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| matches!(b.art, Gaestekammer | Gaestehaus) && b.fertig()).count().min(1);
         self.leere_haeuser().min(if klein { n } else { 2 * n })
     }
     /// Newcomers arrive together within two metres of the road. Spread the

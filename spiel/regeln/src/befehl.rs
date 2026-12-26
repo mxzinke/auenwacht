@@ -50,6 +50,10 @@ pub enum Befehl {
     Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
     Kirchweih,
+    /// The travelling master, for the biggest site.
+    Baumeister,
+    /// A breeding bull for the pasture.
+    Zuchtbulle,
     /// The answer to a letter of feud.
     Fehde(crate::fehde::Antwort),
     /// The answer to the master of the church, and his thalers.
@@ -290,6 +294,18 @@ impl Welt {
             Befehl::Kirchweih => {
                 let teuer = self.vorhaben_preis(crate::vorhaben::Vorhaben::Kirchweih) > self.taler;
                 if !self.kirchweih() {
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
+                }
+            }
+            Befehl::Zuchtbulle => {
+                let teuer = self.taler < crate::bulle::PREIS;
+                if !self.bulle_kaufen() {
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
+                }
+            }
+            Befehl::Baumeister => {
+                let teuer = self.taler < crate::meister::HANDGELD;
+                if !self.meister_rufen() {
                     return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
                 }
             }

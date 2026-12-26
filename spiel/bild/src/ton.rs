@@ -328,6 +328,7 @@ impl Ton {
                 Art::Stollen if laeuft => &[("ore", 0.35)],
                 Art::Weide => &[("sheep", 0.3), ("flockBell", 0.25)],
                 Art::Ochsenstall => &[("cow", 0.25)],
+                Art::Gaestehaus if !welt.herberge.zimmer.is_empty() && (17. ..21.5).contains(&h) => &[("mugs", 0.25), ("babble", 0.2)],
                 Art::Bauernhof => &[("pig", 0.22), ("hen", 0.25)],
                 Art::Taverne if (17. ..23.2).contains(&h) => &[("taproom", 0.5), ("mugs", 0.45), ("babble", 0.4)],
                 _ => continue,
@@ -337,6 +338,9 @@ impl Ton {
         }
         for m in welt.leute.iter().filter(|m| m.fuhre == regeln::leute::Fuhre::Ochse && m.tempo > 0. && regeln::abstand(m.ort, mitte) < 30.) {
             quellen.push(("hoof", m.ort, 0.3));
+        }
+        for g in welt.vieh.bulle.iter().map(|b| &b.gang).chain(welt.vieh.kaelber.iter().map(|k| &k.gang)).filter(|g| regeln::abstand(g.ort, mitte) < 42.) {
+            quellen.push((if g.tempo > 0. { "hoof" } else { "cow" }, g.ort, 0.3));
         }
         if quellen.is_empty() {
             return;

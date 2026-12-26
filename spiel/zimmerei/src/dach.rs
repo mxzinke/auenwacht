@@ -8,7 +8,7 @@ pub const ENDE: f32 = 0.91;
 /// The straight strips of one course break at the same places, so nothing pokes through.
 pub const QUER: [f32; 5] = [-1., -0.5, 0., 0.5, 1.];
 /// Top of the battens above the middle of the rafters.
-const LATTE: f32 = 0.178;
+pub(super) const LATTE: f32 = 0.178;
 
 fn quer(nah: bool, gross: bool) -> &'static [f32] {
     match (nah, gross) {
@@ -27,10 +27,11 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
     Dach::neu(b, t, h, k).decke(w, s, c);
 }
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct Dach {
     b: f32,
     t: f32,
-    h: f32,
+    pub(super) h: f32,
     pub k: f32,
     /// How far eaves and verge reach over the walls.
     pub aus: f32,
@@ -97,7 +98,7 @@ impl Dach {
         self.y(0.)
     }
     /// Rounds the sweep into short straight pieces.
-    fn linie(&self) -> [[f32; 3]; 9] {
+    pub(super) fn linie(&self) -> [[f32; 3]; 9] {
         let mut p = [[0.; 3]; 9];
         for i in 0..9 {
             let x = if i == 0 { 0. } else { self.fuss + (self.rand() - self.fuss) * (i - 1) as f32 / 7. };
@@ -115,11 +116,11 @@ impl Dach {
         }
     }
     /// Half the ridge with its overhang.
-    fn tiefe(&self, t: f32) -> f32 {
+    pub(super) fn tiefe(&self, t: f32) -> f32 {
         self.t / 2. + self.ort + self.nase * (1. - t).powi(2)
     }
     /// Side `r`, distance `l` from the ridge, `q` from -1 to 1 along it, `hub` above the rafters.
-    fn punkt(&self, linie: &[[f32; 3]; 9], r: f32, l: f32, q: f32, hub: f32) -> V {
+    pub(super) fn punkt(&self, linie: &[[f32; 3]; 9], r: f32, l: f32, q: f32, hub: f32) -> V {
         let i = (1..8).find(|&i| l <= linie[i][2]).unwrap_or(8);
         let ([x, y, a], [u, v, b]) = (linie[i - 1], linie[i]);
         let g = (l - a) / (b - a);

@@ -1714,7 +1714,9 @@ impl Spiel {
                     t.tafel.vogt_sagt.take_if(|v| v.0.starts_with(&vorn));
                 }
                 Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
-                Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
+                Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
+                Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
+                Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Fehde(_, k) => {
@@ -3467,7 +3469,7 @@ impl Spiel {
                 aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
             }
             // Where nobody stands at a bench there is nothing to wait for.
-            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre )) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
+            let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Herberge)) || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne) { 3. } else { 700. };
             // A grip of the trade itself, not of an errand, and at the mine where one sees it.
             let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
             let arbeitet = |m: &regeln::leute::Mensch| {

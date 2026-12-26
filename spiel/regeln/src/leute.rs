@@ -190,6 +190,14 @@ pub enum Wirkung {
     Bahre(u32),
     Ducken(Haltung, f32),
     Nichts,
+    /// A guest eats what the innkeeper has fetched, and pays in the morning.
+    Abendbrot,
+    /// The travelling master: puts his cart down and so on, see `meister_wirkt`; at work on a roof.
+    Meister(u8),
+    /// The bull and the rope, see `vieh_wirkt`.
+    Vieh(u8),
+    Schmuck(u32),
+    Zeche,
     Mittag,
     Abend,
     Pause,
@@ -311,7 +319,7 @@ impl Wirkung {
     pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
         use Wirkung::*;
         match *self {
-            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) | Gespann(_, crate::gespann::Schirr::Zurueck) => None,
+            Bahre(_) | Ducken(..) | Bauen(_) | Treten(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) | Entasten(..) | Festbau(..) | Festheben(..) | Gespann(_, crate::gespann::Schirr::Zurueck) | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
@@ -605,7 +613,7 @@ impl Welt {
         }
         // Whoever is up there comes down the ladder first.
         if m.hoch > 0. && matches!(m.plan[0], Tun::Geh(_) | Tun::Renn(_)) {
-            match self.hinab(m.ort).filter(|_| m.hoch >= 1.) {
+            match self.laubenweg(m.ort).or_else(|| self.hinab(m.ort).filter(|_| m.hoch >= 1.)) {
                 Some(p) => p.into_iter().rev().for_each(|t| m.plan.push_front(t)),
                 None => self.absprung(m),
             }
@@ -808,6 +816,7 @@ impl Welt {
                 }
             }
             Tun::Gang(z) => {
+                m.drin = None;
                 let eilt = self.alarm();
                 Self::haltung(m, if eilt { Haltung::Rennen } else { Haltung::Gehen });
                 let d = abstand(m.ort, z);
@@ -819,6 +828,10 @@ impl Welt {
                     drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
                     let k = v * dt / d;
                     m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
+                }
+                // Onto the stair of the guest house one simply walks.
+                if let Some((_, hoch)) = self.laube(m.ort) {
+                    m.hoch = hoch;
                 }
             }
             Tun::Eis(z, h) => {
@@ -1139,6 +1152,7 @@ impl Welt {
         match w {
             Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
             Wirkung::Bauen(id) => {
+                let dt = dt * self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
                 if b.fortschritt >= 1. {
                     return true;
@@ -1196,14 +1210,16 @@ impl Welt {
                 }
                 voll
             }
+            Wirkung::Schmuck(id) => self.schmueckt(m, id, dt),
             Wirkung::Treten(id) => self.treten(id, dt),
             Wirkung::Decken(id) => {
+                let schnell = self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
                 let Some(d) = b.dach.clone() else { return true };
                 let deckel = b.deckel().min(d.bis);
                 // First over the roof to the place, then the hammer.
                 if m.seit * crate::bauen::KLETTERT > d.wege[d.stelle(b.fortschritt)] {
-                    b.fortschritt = (b.fortschritt + 2.4 * dt / b.muehe()).min(deckel).max(b.fortschritt);
+                    b.fortschritt = (b.fortschritt + 2.4 * schnell * dt / b.muehe()).min(deckel).max(b.fortschritt);
                 }
                 b.ruhe = 0.;
                 let fertig = b.fortschritt >= deckel - 1e-4 || b.abriss;
@@ -1303,7 +1319,7 @@ impl Welt {
                 self.setzt_sich(m);
             }
             Wirkung::Pause => m.tagwerk.pause = true,
-            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Treten(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) => {}
+            Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nichts | Wirkung::Werkt(_) | Wirkung::Bauen(_) | Wirkung::Treten(_) | Wirkung::Decken(_) | Wirkung::Abtragen(_) | Wirkung::Ramme(_) | Wirkung::Hauen(_) | Wirkung::Schmuck(_) => {}
             Wirkung::Opfer(id) => self.opfer(id, m.id),
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle
@@ -1590,6 +1606,10 @@ impl Welt {
                 m.drin = Some(id);
                 m.buendel = false;
             }
+            Wirkung::Abendbrot => self.abendbrot(m),
+            Wirkung::Zeche => self.bezahlen(m),
+            Wirkung::Meister(was) => self.meister_wirkt(m, was),
+            Wirkung::Vieh(was) => self.vieh_wirkt(m, was),
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),
@@ -1728,7 +1748,7 @@ impl Welt {
     }
     fn plane(&mut self, m: &mut Mensch) -> Plan {
         let mut p = Plan::new();
-        if m.hoch > 0. {
+        if m.hoch > 0. && self.laube(m.ort).is_none() {
             self.oben_plan(m, &mut p);
             return p;
         }
@@ -1782,7 +1802,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.stand_ab(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
+        if self.stand_ab(m, &mut p) || self.fang_plan(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();
@@ -2051,7 +2071,7 @@ impl Welt {
             }
         }
         if !kahl
-            && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank)
+            && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank | Weise::Herberge)
             && let Some(lage) = self.hindernis(b)
         {
             return matches!(lage, Lage::Fehlt(Korn | Mehl)) && self.erntegang(m, b, p);
@@ -2210,6 +2230,7 @@ impl Welt {
                 }
             }
             Weise::Acker | Weise::Weide => return self.feldtag(m, b, p),
+            Weise::Herberge => return self.herbergsarbeit(m, b, p),
             Weise::Ausschank => {
                 if b.lager[Bier] + self.kommt(id, Bier) < 6 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Bier, 1, Some(id)) {
