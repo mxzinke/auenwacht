@@ -128,6 +128,10 @@ impl Welt {
                 _ => None,
             };
             let q = q.unwrap_or_else(|| self.daneben(m.id, o));
+            // Whoever goes in needs no place before the door. Waiting for it, wives stood where they were until their husbands had got home.
+            if q.is_none() && matches!(danach, Some(Tun::Tu(_, _, Wirkung::Rein(_)))) {
+                continue;
+            }
             if fest || q.is_none() {
                 p.truncate(i);
                 if let Some(q) = q.or_else(|| self.daneben(m.id, o)) {
@@ -991,4 +995,17 @@ fn vom_boden_hebt_man_auf_was_vor_den_fuessen_liegt() {
     w.reserviere(&w.leute[v[1]], &mut p);
     let hebt = p.iter().any(|t| matches!(t, Tun::Tu(Heben, ..)));
     assert!(!hebt || matches!(p[0], Tun::Geh(z) if abstand(z, o) < 2.9), "{p:?}");
+}
+/// The husband is on his way home, before the door there is no second place: she waited for it wherever she was, all night.
+#[test]
+fn nach_hause_geht_man_auch_zu_zweit() {
+    let mut w = Welt::neu(1);
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
+    let o = (0..64).flat_map(|x| (0..64).map(move |y| [x as f32 * 4. - 126., y as f32 * 4. - 126.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_none()).unwrap();
+    let heim: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Stehen, 0.4, Wirkung::Rein(1))].into();
+    w.leute[v[0]].plan = heim.clone();
+    let mut p = heim;
+    (w.leute[v[1]].drin, w.leute[v[1]].plan) = (None, VecDeque::new());
+    w.reserviere(&w.leute[v[1]], &mut p);
+    assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(1)))), "{p:?}");
 }
