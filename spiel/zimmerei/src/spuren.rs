@@ -81,7 +81,7 @@ fn eimer(w: &mut Werk, p: V, r: f32, h: f32, inhalt: V) {
 fn stab(w: &mut Werk, c: V, a: V, b: V, r: f32) {
     if w.nah { w.rund(0.8, Balken, c, a, b, r) } else { w.brett(0.8, c, a, b, r * 1.8) }
 }
-fn kuerbis(w: &mut Werk, p: V, r: f32, ton: V) {
+pub fn kuerbis(w: &mut Werk, p: V, r: f32, ton: V) {
     let n = if w.nah { 16 } else { 7 };
     let profil = [(r * 0.45, 0.), (r * 0.9, r * 0.28), (r, r * 0.72), (r * 0.86, r * 1.14), (r * 0.48, r * 1.38), (0., r * 1.29)];
     // Ribs: every other sector is a little narrower and darker.

@@ -1,5 +1,6 @@
 //! Every fourth day somebody comes with a wagon.
 use crate::bauen::{Art::*, Nein};
+use crate::festzeit::{Festzeit, JAHR, festzeit};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Was};
 use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
@@ -363,7 +364,12 @@ impl Welt {
             }
             self.umlenken(vorher);
         }
-        if h == 10 && self.jahrmarkt() && self.haendler.len() > 1 {
+        // Every village has its market before Christmas, once last night's feast is cleared away.
+        let advent = festzeit(self.tag()) == Festzeit::Weihnacht && (8..=11).contains(&h) && self.dorf().count() >= 16;
+        if advent && self.feier.is_none() && !self.alarm() && self.weihnacht < self.tag() / JAHR + 1 {
+            self.weihnacht = self.tag() / JAHR + 1;
+            self.feste_feiern(crate::fest::Anlass::Markt);
+        } else if h == 10 && self.jahrmarkt() && self.haendler.len() > 1 {
             self.feste_feiern(crate::fest::Anlass::Markt);
         }
     }

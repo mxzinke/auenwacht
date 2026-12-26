@@ -1,5 +1,6 @@
 //! A feast is something to look at: who comes, what stands there, and when everybody is home again.
 use regeln::fest::{Anlass, Festding};
+use regeln::festbau::Festlast;
 use regeln::leute::{Tun, Wirkung};
 use regeln::vorfall::Sache;
 use regeln::{welt::Was, *};
@@ -263,4 +264,57 @@ fn der_maibaum_steht_nur_im_mai() {
             assert!(w.feier.as_ref().is_some_and(|f| f.zeit == Some(festzeit::festzeit(tag)) && f.dinge.len() == dinge), "{wo}, Tag {}", tag + 1);
         }
     }
+}
+
+/// The fir comes out of our own wood on somebody's shoulder, the booths have a keeper, and all of it stays for three evenings.
+#[test]
+fn der_weihnachtsmarkt_bleibt_drei_tage() {
+    std::thread::scope(|s| {
+        for (saat, markt) in [(1, true), (2, true), (3, true), (1, false), (2, false), (4, false)] {
+            s.spawn(move || {
+                let wo = format!("{} {saat}", if markt { "Markt" } else { "Wiese" });
+                let mut w = Welt::neu(saat);
+                w.ohne_vorfaelle = true;
+                if markt {
+                    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+                }
+                tag_und(&mut w, 11, 7.);
+                let tannen = |w: &Welt| w.land.baeume.iter().filter(|b| b.form >= 3 && b.reif()).count();
+                let vorher = tannen(&w);
+                let (mut schleift, mut steht, mut abende, mut verkauft, mut am_tag, mut hebt, mut gefaellt) = (0u32, None, 0, [0u32; 3], 0usize, 0, 0);
+                let (mut lief, mut leer) = (false, None);
+                for i in 0..(77. / 24. * TAG / SCHRITT) as usize {
+                    w.schritt();
+                    let (tag, h) = (w.tag() as usize - 11, w.stunde());
+                    schleift += w.leute.iter().any(|m| m.festlast == Some(Festlast::Tanne)) as u32;
+                    hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
+                    gefaellt = gefaellt.max(vorher.saturating_sub(tannen(&w)));
+                    let fertig = |was| w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == was && a.fertig());
+                    if steht.is_none() && fertig(Festding::Tanne) {
+                        steht = Some((tag, h));
+                    }
+                    let jetzt = w.feiert().is_some();
+                    abende += (jetzt && !lief) as u32;
+                    lief = jetzt;
+                    if tag < 3 && w.leute.iter().any(|m| m.haltung == Haltung::Verkaufen && w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Bude && abstand(m.ort, a.innen()) < 0.9)) {
+                        verkauft[tag] += 1;
+                    }
+                    if tag == 1 && (10. ..16.).contains(&h) && i % 50 == 0 {
+                        assert!(fertig(Festding::Tanne) && fertig(Festding::Bude), "{wo}: am zweiten Tag um {h} steht er nicht");
+                        let o = w.feier.as_ref().unwrap().ort;
+                        am_tag = am_tag.max(w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, o) < 9.).count());
+                    }
+                    if tag == 3 && leer.is_none() && w.feier.is_none() {
+                        leer = Some(h);
+                    }
+                }
+                println!("{wo}: Tanne steht {steht:?}, {gefaellt} gefällt, {:.0} s geschleift, {hebt} heben, {abende} Abende, Bude besetzt {:?} s, am zweiten Tag bis zu {am_tag} da, leer {leer:?}", schleift as f32 * SCHRITT, verkauft.map(|n| (n as f32 * SCHRITT) as u32));
+                assert!(steht.is_some_and(|x| x.0 == 0 && x.1 < 18.5), "{wo}: Tanne {steht:?}");
+                assert!(gefaellt >= 1 && schleift > 30 && hebt >= 2, "{wo}: {gefaellt} gefällt, {schleift} geschleift, {hebt} heben");
+                assert!(abende == 3 && verkauft.iter().all(|n| *n > 500) && am_tag >= 3, "{wo}: {abende} Abende, {verkauft:?}, {am_tag} am Tag");
+                assert!(leer.is_some(), "{wo}: am vierten Tag steht noch etwas");
+                w.bilanz().unwrap();
+            });
+        }
+    });
 }

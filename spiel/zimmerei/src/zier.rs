@@ -73,9 +73,26 @@ pub enum Zier {
     /// Flies towards +z; the wing reaches to +x.
     Gans,
     Gansfluegel,
+    /// Fir as it comes from the wood, and as it stands on the square before Christmas.
+    Tannenbaum,
+    Festtanne,
+    Bude,
+    Budenschmuck,
+    Erntekrone,
+    Erntegaben,
+    Kranzpfahl,
+    Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 63] = [
+    pub const ALLE: [Self; 71] = [
+        Tannenbaum,
+        Festtanne,
+        Bude,
+        Budenschmuck,
+        Erntekrone,
+        Erntegaben,
+        Kranzpfahl,
+        Grossfeuer,
         Tenne,
         Misthaufen,
         Herrenbanner,
@@ -204,6 +221,13 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Wickelkind => [0.46, 0.5],
         Gans => [0.4, 1.4],
         Gansfluegel => [1.1, 0.5],
+        Tannenbaum | Festtanne => [3.7, 3.7],
+        Bude => [3.4, 2.6],
+        Budenschmuck => [3.2, 2.1],
+        Erntekrone => [1.5, 1.5],
+        Erntegaben => [1.3, 1.2],
+        Kranzpfahl => [1.3, 0.5],
+        Grossfeuer => [2.3, 2.3],
         Blumenzuber => [0.82, 0.82],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -267,6 +291,14 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Wickelkind => wickelkind(w, saat),
             Gans => gans(w),
             Gansfluegel => gansfluegel(w),
+            Tannenbaum => festzeit::tanne(w, bau, false),
+            Festtanne => festzeit::tanne(w, bau, true),
+            Bude => festzeit::bude(w, bau, saat),
+            Budenschmuck => festzeit::budenschmuck(w, bau),
+            Erntekrone => festzeit::erntekrone(w),
+            Erntegaben => festzeit::erntegaben(w),
+            Kranzpfahl => festzeit::kranzpfahl(w),
+            Grossfeuer => festzeit::grossfeuer(w, bau),
             Blumenzuber => platz::zuber(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };

@@ -32,6 +32,8 @@ pub fn lastbild(l: Festlast) -> &'static str {
         Festlast::Wiege => "wiege",
         // Whose, only the feud knows: see `banner`.
         Festlast::Banner => "herrenbanner0",
+        Festlast::Tanne => "tannenbaum",
+        Festlast::Korb => "korb",
     }
 }
 /// The pole somebody has over the shoulder: with the letter, with the colours, or with the colours once they have been taken down.
@@ -73,7 +75,7 @@ pub fn in_der_hand(m: &regeln::leute::Mensch) -> bool {
 pub fn trageweise(l: Festlast) -> &'static str {
     match l {
         Festlast::Balken | Festlast::Bretter => "bretter",
-        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh | Festlast::Teppich | Festlast::Waesche | Festlast::Truhe | Festlast::Wiege => "arme",
+        Festlast::Tuch | Festlast::Kette | Festlast::Holz | Festlast::Stroh | Festlast::Teppich | Festlast::Waesche | Festlast::Truhe | Festlast::Wiege | Festlast::Korb => "arme",
         _ => "schulter",
     }
 }
@@ -84,6 +86,8 @@ pub fn teil(a: &Aufbau) -> f32 {
         // The ribbons only fall once it stands upright.
         Festding::Maibaum if a.stand < 0.985 => (a.stand / LIEGT).min(1.) * 0.74,
         Festding::Kette => (a.stand * 1.5).min(1.),
+        // The fir itself is whole from the start, only stars and candles are added.
+        Festding::Tanne => 0.36 + 0.64 * (a.stand / LIEGT).min(1.),
         _ => a.stand,
     }
 }
@@ -97,12 +101,18 @@ pub fn ziere(was: Festding) -> Zier {
         Festding::Laterne => Zier::Laterne,
         Festding::Buehne => Zier::Buehne,
         Festding::Kette => Zier::Lichterkette,
+        Festding::Grossfeuer => Zier::Grossfeuer,
+        Festding::Kranzpfahl => Zier::Kranzpfahl,
+        Festding::Krone => Zier::Erntekrone,
+        Festding::Gaben => Zier::Erntegaben,
+        Festding::Tanne => Zier::Festtanne,
+        Festding::Bude => Zier::Bude,
     }
 }
 /// The tree leans, the rope hangs from one post while its other end is still below.
 pub fn stellung(was: Zier, a: &Aufbau, t: Transform3D) -> Transform3D {
     match was {
-        Zier::Maibaum => Transform3D::new(t.basis * Basis::from_axis_angle(Vector3::RIGHT, neigung(a.stand)), t.origin),
+        Zier::Maibaum | Zier::Festtanne => Transform3D::new(t.basis * Basis::from_axis_angle(Vector3::RIGHT, neigung(a.stand)), t.origin),
         Zier::Kettenseil => {
             let s = 3.55 / 7.52 * haengt(a.stand);
             // Sheared, not turned: the lanterns keep hanging straight down.
@@ -129,7 +139,9 @@ impl Festplatz {
         let auf = |o: Ort, h: f32| Vector3::new(o[0], welt.land.y(o) + h, o[1]);
         for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
             let lasten = a.was.lasten();
-            for nr in a.was.verbaut(a.stand)..a.geholt.min(lasten.len() as u8) {
+            // The dressed one takes a moment to be there.
+            let fest = if a.was == Festding::Tanne && a.stand < 0.03 { 0 } else { a.was.verbaut(a.stand) };
+            for nr in fest..a.geholt.min(lasten.len() as u8) {
                 let was = lastbild(lasten[nr as usize]);
                 let o = welt.ablage(a, nr + 1);
                 let (hoch, liegt) = match was {
@@ -137,6 +149,11 @@ impl Festplatz {
                     "tragbrett" | "tragbretter" => (0.12, true),
                     "girlande" => (0.07, false),
                     "brennholz" => (0.13, true),
+                    "tannenbaum" => {
+                        // Exactly where it will be dressed.
+                        soll.insert((k, nr), (was, stellung(Zier::Festtanne, a, lage(a.ort, auf(a.ort, 0.).y, a.dreh))));
+                        continue;
+                    }
                     _ => (0.02, true),
                 };
                 let mut t = lage(o, auf(o, 0.).y + hoch + 0.07 * (nr / 2) as f32, a.dreh + 0.25 * nr as f32);
@@ -183,7 +200,16 @@ impl Festplatz {
 }
 /// Garland, basket of lights and ladder come from the carpenter, not from the box of tools.
 pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
+    use godot::classes::mesh::PrimitiveType;
+    // From the axe to the feast it is one and the same tree.
+    let gruen = landschaft::festtanne(zimmerei::TANNENHOCH, zimmerei::TANNENBREIT);
+    let mut tannenbaum = netz(&zimmerei::ziere(Zier::Tannenbaum, 0).nah, stoffe);
+    tannenbaum.add_surface_from_arrays(PrimitiveType::TRIANGLES, &gruen.surface_get_arrays(0));
+    let zuletzt = tannenbaum.get_surface_count() - 1;
+    tannenbaum.surface_set_material(zuletzt, gruen.surface_get_material(0).as_ref());
     vec![
+        ("tannenbaum", tannenbaum),
+        ("tannengruen", gruen),
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
         ("kettenkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 0).nah, stoffe)),
         ("zahltruhe", netz(&zimmerei::ziere(Zier::Zahltruhe, 1).nah, stoffe)),

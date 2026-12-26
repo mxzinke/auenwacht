@@ -49,10 +49,10 @@ pub fn fahne(w: &mut Werk, c: V) {
     burg::wimpel(w, Y * 3.384, 1.475, c);
 }
 
-const TANNE: V = V(0.1, 0.27, 0.075);
+pub const TANNE: V = V(0.1, 0.27, 0.075);
 
 /// A twig of fir: needles to both sides of a stem, shorter towards the tip.
-fn zweig(w: &mut Werk, f: f32, p: V, u: V, oben: V, l: f32, c: V) {
+pub fn zweig(w: &mut Werk, f: f32, p: V, u: V, oben: V, l: f32, c: V) {
     let quer = u.kreuz(oben).eins();
     let hoch = quer.kreuz(u);
     for j in 0..9 {
@@ -68,7 +68,7 @@ fn zweig(w: &mut Werk, f: f32, p: V, u: V, oben: V, l: f32, c: V) {
     }
 }
 /// A silk ribbon that hangs from `p`. The shader for houses lets it blow: how far down is in its UV.
-fn band(w: &mut Werk, nr: usize, p: V, aussen: V, l: f32, c: V) {
+pub fn band(w: &mut Werk, nr: usize, p: V, aussen: V, l: f32, c: V) {
     let quer = Y.kreuz(aussen);
     let n = 14;
     let dreh = w.los.zw(-0.6, 0.6);

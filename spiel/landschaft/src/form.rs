@@ -552,6 +552,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     }
     if art == 4 {
         // Whorls of drooping boughs. Unequal lengths keep the outline ragged.
+        // The carpenter throws the same dice to hang stars on their tips: zimmerei::festzeit::tannenaeste.
         let ton = Color::from_rgba(0.225, 0.345, 0.125, 0.6);
         let (reihen, um) = [(21, 8), (16, 7), (11, 5), (6, 4)][nah];
         let mut nummer = 0;

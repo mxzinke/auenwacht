@@ -290,7 +290,9 @@ Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalte
 
 **Alltagsbude:** Auch an den drei Tagen dazwischen steht am Brunnen des Marktplatzes von sieben Uhr bis zum Nachmittag eine Bude, ab 100 Leuten sind es zwei, aber nur, wenn von einer Speise mehr da ist, als das Dorf braucht. Hier holt man das Brot für heute und morgen. Geld fließt keines, und die Vorräte für die Woche gibt es weiter nur am Markttag.
 
-Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise halten doppelt so lange, es gibt Gaukler, ein Fest und Laternenlicht bis in die Nacht. Es ist der letzte Einkauf vor dem Winter.
+Am letzten Herbsttag, Ende November, ist **Jahrmarkt**: Alle Händler kommen, und Preise halten doppelt so lange. Es ist der letzte Einkauf vor dem Winter. Am selben Tag beginnt der **Weihnachtsmarkt**. Einer schlägt im Wald eine Tanne und zieht sie her, andere bauen Buden auf und hängen Strohsterne, Äpfel und Kerzen in den Baum. Er bleibt bis zum zweiten Wintertag stehen, tagsüber mit Betrieb an den Buden, abends mit dem ganzen Dorf. Auch Dörfer ohne Marktplatz haben einen, sobald 16 Leute da sind.
+
+**Festschmuck nach dem Kalender** (`regeln/src/festzeit.rs`, gilt für jeden Anlass): Maibaum an Frühlingstag 3 und 4, im Sommer Johannisfeuer mit Blumenkränzen, an Herbsttag 1 bis 3 Erntekrone mit Garben und Kürbissen, vom letzten Herbsttag bis Wintertag 2 der Weihnachtsmarkt, sonst ein schlichtes Fest am Feuer. Was steht, behält seinen Schmuck bis zum Abbau.
 
 - **Salzfuhrmann:** bringt Salz und Eisen, will Bretter und Bier. Misstraut jedem, der lächelt.
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.

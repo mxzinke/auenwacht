@@ -2553,7 +2553,10 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, holz: u8, c: &Clip, clip_neu: bool
     }
     if let ("stamm", Some((mass, mitte, hoch))) = (c.geraet.as_str(), auf_der_schulter(haelt)) {
         // Laid over: what was up points forward. A banner leans back, for everybody to see.
-        let neig = if haelt.starts_with("herrenbanner") || haelt.starts_with("fehdebrief") { -0.5 } else { std::f32::consts::FRAC_PI_2 };
+        let neig = if haelt == "tannenbaum" {
+            // Butt first, and the top sweeps the snow.
+            -1.84
+        } else if haelt.starts_with("herrenbanner") || haelt.starts_with("fehdebrief") { -0.5 } else { std::f32::consts::FRAC_PI_2 };
         let b = Basis::from_axis_angle(Vector3::RIGHT, neig) * mass;
         ziel = ziel * Transform3D::new(b, Vector3::new(0.045, hoch, 0.) - b * Vector3::UP * mitte);
     }
@@ -2603,6 +2606,7 @@ fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
         "korn" => Some((0.98, 0.22, -0.08)),
         "girlande" => Some((1., 0., -0.1)),
         "leiter" => Some((1., 1.75, 0.02)),
+        "tannenbaum" => Some((1., 0.62, 0.02)),
         x if x.starts_with("herrenbanner") => Some((1., 1.05, 0.02)),
         x if x.starts_with("fehdebrief") => Some((1., 0.9, 0.02)),
         _ => None,

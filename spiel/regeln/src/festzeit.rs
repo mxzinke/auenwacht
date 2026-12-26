@@ -30,12 +30,27 @@ pub fn festzeit(tag: u32) -> Festzeit {
 }
 impl Festzeit {
     /// What it is danced around.
-    pub fn mitte(self) -> Option<Festding> {
+    pub fn mitte(self) -> Festding {
         match self {
-            Festzeit::Mai => Some(Festding::Maibaum),
-            Festzeit::Johanni | Festzeit::Schlicht => Some(Festding::Feuer),
-            Festzeit::Ernte | Festzeit::Weihnacht => None,
+            Festzeit::Mai => Festding::Maibaum,
+            Festzeit::Johanni => Festding::Grossfeuer,
+            Festzeit::Ernte => Festding::Krone,
+            Festzeit::Weihnacht => Festding::Tanne,
+            Festzeit::Schlicht => Festding::Feuer,
         }
+    }
+    /// What stands to the left and right of it.
+    pub fn beiwerk(self) -> Option<Festding> {
+        match self {
+            Festzeit::Mai | Festzeit::Weihnacht => None,
+            Festzeit::Johanni => Some(Festding::Kranzpfahl),
+            Festzeit::Ernte => Some(Festding::Gaben),
+            Festzeit::Schlicht => Some(Festding::Laterne),
+        }
+    }
+    /// Where one stands with a mug.
+    pub fn tisch(self) -> Festding {
+        if self == Festzeit::Weihnacht { Festding::Bude } else { Festding::Tisch }
     }
     /// What people call it.
     pub fn name(self) -> &'static str {
@@ -56,6 +71,6 @@ fn jeder_tag_hat_seinen_schmuck() {
         for j in [0, 1, 7] {
             assert_eq!(festzeit(tag as u32 + j * JAHR), soll, "Tag {} im Jahr {j}", tag + 1);
         }
-        assert_eq!(soll.mitte() == Some(Festding::Maibaum), (2..=3).contains(&tag), "ein Maibaum gehört in den Mai, nicht an Tag {}", tag + 1);
+        assert_eq!(soll.mitte() == Festding::Maibaum, (2..=3).contains(&tag), "ein Maibaum gehört in den Mai, nicht an Tag {}", tag + 1);
     }
 }

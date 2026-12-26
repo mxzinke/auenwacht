@@ -326,6 +326,9 @@ pub struct Welt {
     pub haendler: Vec<Haendler>,
     #[serde(default)]
     pub staende: Vec<crate::markt::Stand>,
+    /// The last year that had its market before Christmas, counted from one.
+    #[serde(default)]
+    pub weihnacht: u32,
     pub banden: Vec<Bande>,
     #[serde(default)]
     pub pfeile: Vec<crate::kampf::Pfeil>,
@@ -795,6 +798,7 @@ impl Welt {
             graeber: vec![],
             haendler: vec![],
             staende: vec![],
+            weihnacht: 0,
             schuld: 0,
             schuldware: Ware::Korn,
             geliehen: None,
@@ -987,7 +991,7 @@ impl Welt {
             }
         }
         for t in self.leute.iter_mut().flat_map(|m| m.plan.iter_mut()) {
-            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i) | crate::leute::Wirkung::Entasten(i, _)) = t {
+            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i) | crate::leute::Wirkung::Entasten(i, _) | crate::leute::Wirkung::Festtanne(i)) = t {
                 *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
             }
         }
@@ -1010,7 +1014,7 @@ impl Welt {
     /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     fn lager_lichten(&mut self) {
         let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
-        if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_)))) {
+        if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_) | crate::leute::Wirkung::Festtanne(_)))) {
             // Somebody has a tree in mind, by its number. Next time.
             return;
         }
