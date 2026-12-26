@@ -671,10 +671,6 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
                 m + V(r * a.cos(), r * a.sin(), 0.127)
             };
             w.balken(0.753, Erde, ROT * (1.25 + 0.15 * (i as f32 * 4.).sin()), punkt(i as f32, 0.953), punkt(i as f32 + 1., 0.953), 0.32, 0.393);
-            for j in 0..3 {
-                let p = punkt(i as f32 + 0.271 + j as f32 * 0.217, 1.129);
-                w.brett(0.815, STROH, p, p + Y * 0.029, 0.033);
-            }
         }
         for j in 0..3 {
             let p = V(-1.716 - j as f32 * 0.081, 0.711, 1.141 - j as f32 * 0.097);
