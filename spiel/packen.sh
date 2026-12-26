@@ -2,6 +2,7 @@
 # One order builds the game for Mac (Apple Silicon) and Linux:  packen.sh [linux|mac]
 # The Mac library is made on Linux: zig links against stubs that only name the
 # frameworks of Apple; every symbol is looked up when the game starts.
+# Our own Godot (eigenes-godot/) goes along if its templates lie in ~/.cache/auenwacht-godot/eigene, STANGE=1 takes the one off the shelf anyway.
 # FERN=1: the library for Linux comes from the rented server, see werkzeug/fern. AUS=folder: where the parcels go.
 set -e
 cd "$(dirname "$0")"
@@ -37,6 +38,26 @@ farben() { # preset
   local alt; alt=$(diff <(grep ^shader "$AUENWACHT_FARBEN/stand.txt") <(werkzeug/shaderstand) | sed -n 's/^> shader [0-9a-f]* //p' | tr '\n' ' ')
   if [ -n "$alt" ]; then echo "Fertige Shader für $1 sind älter als: $alt" >&2; fi
 }
+# Which Godot goes into the parcel. The editor finds its templates below the folder for its data, so ours get such a folder of their own.
+vorlage() { # mac|linux
+  local v=4.8.stable eigen=${EIGENE:-$HOME/.cache/auenwacht-godot/eigene} stange=${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates t
+  case $1 in mac) t=godot_macos_release.arm64 ;; *) t=linux_release.x86_64 ;; esac
+  daten=()
+  if [ -n "$STANGE" ] || [ ! -s "$eigen/$t" ]; then echo "Godot für $1: von der Stange"; return; fi
+  eigenes-godot/pruefe.sh "$eigen" "$1" || exit 1
+  rm -rf "$aus/vorlagen"; mkdir -p "$aus/vorlagen/godot/export_templates/$v"
+  cp "$stange/$v/version.txt" "$aus/vorlagen/godot/export_templates/$v/"
+  if [ "$1" = mac ]; then
+    mkdir -p "$aus/vorlagen/macos_template.app/Contents/MacOS"
+    install -m 755 "$eigen/$t" "$aus/vorlagen/macos_template.app/Contents/MacOS/"
+    cp "$stange/$v/macos.zip" "$aus/vorlagen/godot/export_templates/$v/"
+    (cd "$aus/vorlagen" && zip -q "godot/export_templates/$v/macos.zip" "macos_template.app/Contents/MacOS/$t")
+  else
+    install -m 755 "$eigen/$t" "$aus/vorlagen/godot/export_templates/$v/"
+  fi
+  daten=(env "XDG_DATA_HOME=$aus/vorlagen")
+  echo "Godot für $1: unser eigenes, $eigen/$t"
+}
 da() { for f; do [ -s "$f" ] || { echo "Im Paket fehlt $f" >&2; exit 1; }; done; }
 
 if [ "$1" != mac ]; then
@@ -69,8 +90,9 @@ godot/einlesen.sh
 godot/vorrat.sh
 if [ "$1" != linux ]; then
   rm -rf "$aus/mac" "$aus/Auenwacht-$v-Mac.zip"; mkdir -p "$aus/mac"
+  vorlage mac
   farben Mac
-  exportiere Mac "$aus/mac/spiel.zip" "$aus/mac.log" "$G" --headless
+  exportiere Mac "$aus/mac/spiel.zip" "$aus/mac.log" "${daten[@]}" "$G" --headless
   (cd "$aus/mac" && unzip -q spiel.zip && rm spiel.zip)
   "$sign" sign "$aus/mac/Auenwacht.app" > "$aus/sign.log" 2>&1 || { tail "$aus/sign.log" >&2; exit 1; }
   da "$aus/mac/Auenwacht.app/Contents/"{Info.plist,MacOS/Auenwacht,Resources/Auenwacht.pck,Frameworks/libauenwacht.dylib,_CodeSignature/CodeResources}
@@ -79,10 +101,12 @@ if [ "$1" != linux ]; then
 fi
 if [ "$1" != mac ]; then
   rm -rf "$aus/linux" "$aus/Auenwacht-$v-Linux.tar.gz"; mkdir -p "$aus/linux/Auenwacht"
+  vorlage linux
   farben Linux
-  exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" "$G" --headless
+  exportiere Linux "$aus/linux/Auenwacht/Auenwacht" "$aus/linux.log" "${daten[@]}" "$G" --headless
   da "$aus/linux/Auenwacht/"{Auenwacht,Auenwacht.pck,libauenwacht.so}
   tar czf "$aus/halb.tar.gz" -C "$aus/linux" Auenwacht
   mv "$aus/halb.tar.gz" "$aus/Auenwacht-$v-Linux.tar.gz"
 fi
+rm -rf "$aus/vorlagen" "$aus"/farben-*
 ls -lh "$aus"

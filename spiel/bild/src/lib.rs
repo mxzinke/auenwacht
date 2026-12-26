@@ -308,7 +308,6 @@ struct Spiel {
     wischt: Option<(std::time::Instant, bool)>,
     probe: Option<klickprobe::Klickprobe>,
     /// The wood thins out while something is planned: 0 to 1.
-    planung: f32,
     /// How much of it the panels took.
     tafel_ms: f32,
     /// Something slow, for how many pictures more the sign before it is shown.
@@ -442,7 +441,6 @@ impl INode3D for Spiel {
             probe: None,
             rueckweg: None,
             tafel_ms: 0.,
-            planung: 0.,
             gleich: None,
             beiwagen: None,
             links: false,

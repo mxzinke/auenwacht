@@ -21,15 +21,3 @@ textures/vram_compression/import_etc2_astc=true
 limits/cluster_builder/max_clustered_elements=512
 
 [shader_globals]
-blickweite={
-"type": "float",
-"value": 0.0
-}
-planung={
-"type": "float",
-"value": 0.0
-}
-lichtung={
-"type": "float",
-"value": 0.0
-}

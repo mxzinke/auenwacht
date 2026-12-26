@@ -37,7 +37,6 @@ pub struct Kamera {
     vorher: Vector3,
     eilt: Vector3,
     /// How far the wood opens before a spot under trees, 0 to 1.
-    lichtung: f32,
     /// Seconds left of the flight into the valley.
     pub flug: f32,
     /// Recorded close-ups look under the roofs too.
@@ -75,7 +74,6 @@ impl Kamera {
             steigt: 0.,
             vorher: Vector3::ZERO,
             eilt: Vector3::ZERO,
-            lichtung: 0.,
             flug: 0.,
             unterdach: false,
             oben: 0.,
@@ -324,19 +322,6 @@ impl Kamera {
         let u = (self.steigt + w * x) * dt;
         self.steigt = (self.steigt - w * u) * e;
         self.hebt = (fehlt + (x + u) * e).max(0.);
-        // Trees around the spot, and those between it and the eye.
-        let (s, c) = self.ist.dreh.sin_cos();
-        let lang = (self.ist.weit * self.ist.neig.cos() * 0.85).max(0.);
-        let verdeckt = |o: Ort| {
-            let (x, z) = (o[0] - self.ist.x, o[1] - self.ist.z);
-            let vor = (x * s + z * c).clamp(0., lang);
-            // The eye climbs along the line and leaves the crowns below.
-            vor * self.ist.neig.tan() < 9. && (x - s * vor).hypot(z - c * vor) < 6. - 2.5 * vor / lang.max(1.)
-        };
-        let baeume = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && verdeckt(b.ort)).count();
-        let offen = (baeume as f32 / 2.).min(1.) * ((46. - self.ist.weit) / 14.).clamp(0., 1.);
-        self.lichtung += (offen - self.lichtung) * (1. - (-3. * dt).exp());
-        RenderingServer::singleton().global_shader_parameter_set("lichtung", &self.lichtung.to_variant());
         self.stelle(welt);
     }
     fn ort(&self, welt: &Welt) -> Vector3 {
@@ -368,7 +353,6 @@ impl Kamera {
         let hoch = (sinkt - (ort.y + 6.) / ab) / (rand * quer).max(0.01);
         let weite = an.then(|| landschaft::linse::Weite { ab, bis: ab + lang, anteil: (0.5 - 0.5 * hoch).clamp(0., 1.), nah: self.knoten.get_near(), fern: self.knoten.get_far() });
         landschaft::linse::stelle(weite.filter(|_| self.knoten.get_attributes().is_none()));
-        RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }
     /// Where the mouse touches the ground.
     pub fn boden(&self, welt: &Welt, maus: Vector2) -> Option<Vector3> {

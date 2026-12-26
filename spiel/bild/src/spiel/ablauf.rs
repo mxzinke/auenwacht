@@ -338,13 +338,6 @@ impl Spiel {
             |p| t.haeuser.hindernis(&self.welt, p),
         );
         self.unter = t.kamera.boden(&self.welt, self.maus);
-        let plant = !matches!(self.modus, Modus::Schau | Modus::Abriss | Modus::Versetzen(_));
-        let soll = if plant || self.bodenschau { 1. } else { 0. };
-        self.planung += (soll - self.planung) * (1. - (-9. * dt).exp());
-        if (soll - self.planung).abs() < 0.01 {
-            self.planung = soll;
-        }
-        RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
     }
     /// Everything that hits something in these `n` steps of the rules: trees, arrows, the ram.
     fn schlaege(&mut self, t: &mut Teile, n: i32, tempo: f32, dt: f32) {

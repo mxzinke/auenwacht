@@ -328,7 +328,7 @@ impl Boden {
         k.fluss.set_visible(!wasser.leer());
         if !wasser.leer() {
             k.fluss.set_mesh(&wasser.fertig(if self.gefroren { &self.eis } else { &self.see }));
-            crate::vorab::wasser(&mut k.fluss);
+            crate::vorab::wasser(&k.fluss, &wasser);
         }
     }
     pub fn ebnen(&mut self, land: &Land) -> Option<Aenderung> {
@@ -729,7 +729,7 @@ fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
             let mut k = MeshInstance3D::new_alloc();
             k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             k.set_mesh(&n.fertig(&stoff));
-            crate::vorab::wasser(&mut k);
+            crate::vorab::wasser(&k, &n);
             eltern.add_child(&k);
         }
     }
