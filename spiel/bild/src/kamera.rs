@@ -45,11 +45,6 @@ impl Kamera {
         k.set_fov(36.);
         k.set_near(0.3);
         k.set_far(560.);
-        // Far things soften, as in a model village.
-        let mut linse = godot::classes::CameraAttributesPractical::new_gd();
-        linse.set_dof_blur_far_enabled(true);
-        linse.set_dof_blur_amount(0.055);
-        k.set_attributes(&linse);
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
@@ -271,19 +266,24 @@ impl Kamera {
         ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2) + self.hebt;
         let ziel = self.ziel(welt);
         self.knoten.look_at_from_position(ort, ziel);
-        if let Some(mut l) = self.knoten.get_attributes().and_then(|l| l.try_cast::<godot::classes::CameraAttributesPractical>().ok()) {
-            let weit = ort.distance_to(ziel);
-            let (ab, lang) = (weit * 1.75 + 5., weit * 3.4 + 12.);
-            // Looked at from above, even the upper rim of the picture lies too near to soften by half a pixel: then nobody has to work it out.
-            let rand = (self.knoten.get_fov() * 0.5).to_radians().tan();
-            let r = self.knoten.get_global_basis().col_c();
-            let sinkt = r.y - rand * r.x.hypot(r.z);
-            let an = sinkt <= 0. || ort.y / sinkt > ab + 0.14 * lang;
-            if l.is_dof_blur_far_enabled() != an {
-                l.set_dof_blur_far_enabled(an);
+        // Far things soften, as in a model village.
+        let weit = ort.distance_to(ziel);
+        let (ab, lang) = (weit * 1.75 + 5., weit * 3.4 + 12.);
+        // Looked at from above, even the upper rim of the picture lies too near to soften by half a pixel: then nobody has to work it out.
+        let rand = (self.knoten.get_fov() * 0.5).to_radians().tan();
+        let r = self.knoten.get_global_basis().col_c();
+        let (sinkt, quer) = (r.y, r.x.hypot(r.z));
+        let an = sinkt <= rand * quer || ort.y / (sinkt - rand * quer) > ab + 0.14 * lang;
+        // The lowest row in which the ground may lie that far off, even where it falls away.
+        let hoch = (sinkt - (ort.y + 6.) / ab) / (rand * quer).max(0.01);
+        let weite = an.then(|| landschaft::linse::Weite { ab, bis: ab + lang, anteil: (0.5 - 0.5 * hoch).clamp(0., 1.), nah: self.knoten.get_near(), fern: self.knoten.get_far() });
+        if landschaft::vorab::nebenher() {
+            // Ours cannot work there.
+            if landschaft::linse::stelle(weite) {
+                self.knoten.set_attributes(landschaft::linse::godots().as_ref());
             }
-            l.set_dof_blur_far_distance(ab);
-            l.set_dof_blur_far_transition(lang);
+        } else {
+            landschaft::linse::stelle(weite.filter(|_| self.knoten.get_attributes().is_none()));
         }
         RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }

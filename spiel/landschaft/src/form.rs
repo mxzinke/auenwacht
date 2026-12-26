@@ -27,7 +27,7 @@ pub mod feld {
 /// The painted part of every field of `blatt.png`: left, bottom, right, top. A third to a half of a field is air,
 /// and the chip would work on every point of it. After a new picture: alpha above 12, with a margin for its small versions.
 #[rustfmt::skip]
-const BEMALT: [[f32; 4]; 16] = [
+pub const BEMALT: [[f32; 4]; 16] = [
     [-0.46, -0.44, 0.46, 0.38],
     [-0.42, -0.46, 0.48, 0.39],
     [-0.40, -0.46, 0.48, 0.43],

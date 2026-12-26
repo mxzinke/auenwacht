@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 stencil_mode read, compare_not_equal, 7;
-uniform sampler2D tiefe : hint_depth_texture, filter_nearest;
+#include "res://natur/vorab.gdshaderinc"
 uniform vec3 farbe : source_color = vec3(1., .86, .52);
 uniform float breit = 2.2;
 // What stands less than this in front hides nobody.
@@ -21,7 +21,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefe, SCREEN_UV).r, 1.);
+	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefen, SCREEN_UV).r, 1.);
 	float davor = -p.z / p.w;
 	ALBEDO = farbe;
 	ALPHA = smoothstep(luft, luft + .18, weit_weg - davor) * smoothstep(ab * .6, ab + .01, weit_weg) * .95;
