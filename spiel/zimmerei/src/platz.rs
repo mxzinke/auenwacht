@@ -46,6 +46,22 @@ pub fn gras(w: &mut Werk, p: V, h: f32) {
     w.los = danach;
 }
 
+/// A stain that work has left: full in the middle, and in rings it fades into the floor.
+fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, grund: V) {
+    let saum: [f32; 14] = std::array::from_fn(|_| w.los.zw(0.72, 1.05));
+    let ring = |i: usize, r: f32| {
+        let a = kreis(TAU * i as f32 / 14.);
+        p + (x * a.0 + z * a.2) * (saum[i % 14] * r)
+    };
+    for i in 0..14 {
+        w.flaeche(0.934, Erde, c, &[p, ring(i, 0.3), ring(i + 1, 0.3)]);
+        for k in 1..4 {
+            let (u, o) = (0.3 + 0.233 * (k as f32 - 1.), 0.3 + 0.233 * k as f32);
+            let t = k as f32 / 4.;
+            w.flaeche(0.934, Erde, c * (1. - t) + grund * t, &[ring(i, u), ring(i, o), ring(i + 1, o), ring(i + 1, u)]);
+        }
+    }
+}
 pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
     let mut ring = [p; 11];
     for (i, q) in ring.iter_mut().enumerate() {
@@ -150,8 +166,17 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
         };
         for j in 0..4 {
             let p = grund + V(w.los.zw(-b * 0.23, b * 0.23), hoch + 0.004 + j as f32 * 0.001, w.los.zw(-0.52, 0.133));
-            fleck(w, p, X * 0.661, Z * 0.324, farbe * 0.56 + c * 0.44);
-            for _ in 0..11 {
+            spur(w, p, X * 0.8, Z * 0.42, farbe * 0.56 + c * 0.44, farbe);
+            // Flour and soot lie as dust, thinner and thinner towards the edge.
+            let staub = if matches!(art, Muehle | Backstube | Schmiede) { 26 } else { 0 };
+            for _ in 0..staub {
+                let (weit, a) = (w.los.zw(0., 1.), kreis(w.los.zw(0., TAU)));
+                let q = p + V(a.0 * 0.95 * weit, 0.005, a.2 * 0.5 * weit);
+                let gross = w.los.zw(0.012, 0.045) * (1.2 - 0.7 * weit);
+                let ecken: [V; 7] = std::array::from_fn(|k| q + kreis(TAU * k as f32 / 7.) * (gross * w.los.zw(0.7, 1.15)));
+                w.flaeche(0.934, Erde, farbe * (0.25 + 0.45 * weit) + c * (0.75 - 0.45 * weit), &ecken);
+            }
+            for _ in 0..if staub > 0 { 0 } else { 11 } {
                 let q = p + V(w.los.zw(-0.71, 0.71), 0.008, w.los.zw(-0.325, 0.217));
                 let x = kreis(w.los.zw(0., TAU)) * w.los.zw(0.045, 0.143);
                 let d = x.kreuz(Y) * if matches!(art, Saege | Holzfaeller) { 0.24 } else { 0.76 };

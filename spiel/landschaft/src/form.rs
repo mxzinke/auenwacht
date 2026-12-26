@@ -358,7 +358,7 @@ pub fn wurzelfuss(n: &mut Netz, r: f32, nah: usize, holz: Color, tief: f32, saat
 /// Half the thickness of each kind of trunk, and which way it leans off its foot.
 const DICK: [f32; 6] = [0.34, 0.46, 0.19, 0.24, 0.22, 0.17];
 fn neigung(z: &mut Zufall, art: usize) -> Vector3 {
-    radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { DICK[art] * 1.12 }
+    radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { DICK[art] * 0.75 }
 }
 fn wuerfel(art: usize, variante: usize) -> Zufall {
     Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64)
@@ -373,10 +373,11 @@ pub fn staerke(art: usize, variante: usize, hoch: f32) -> (Vector3, f32) {
 /// A whole trunk: its foot, and above it one smooth line through the given points.
 fn stamm(n: &mut Netz, r: f32, zug: &[(Vector3, f32)], nah: usize, holz: Color, tief: f32, saat: usize) {
     let (winkel, oben) = wurzelfuss(n, r, nah, holz, tief, saat, false);
-    let mut p = vec![(Vector3::UP * oben, r * 1.06)];
+    // It leaves the foot upright and only then leans, else it breaks off sideways at breast height.
+    let mut p = vec![(Vector3::new(zug[0].0.x, 2. * oben - zug[0].0.y, zug[0].0.z), r * 1.06), (Vector3::UP * oben, r * 1.06)];
     p.extend(zug);
     let fein = if nah == 0 { 4 } else { 2 };
-    let mut weg: Vec<(Vector3, f32)> = (0..p.len() - 1).flat_map(|i| (0..fein).map(move |k| (i, k as f32 / fein as f32))).map(|(i, t)| bogen(&p, i, t)).collect();
+    let mut weg: Vec<(Vector3, f32)> = (1..p.len() - 1).flat_map(|i| (0..fein).map(move |k| (i, k as f32 / fein as f32))).map(|(i, t)| bogen(&p, i, t)).collect();
     weg.push(p[p.len() - 1]);
     let e = winkel.len();
     for (k, &(o, r)) in weg.iter().enumerate() {

@@ -226,11 +226,15 @@ impl Entwurf {
         for s in self.zug.iter().flat_map(|z| z.stuecke.iter()) {
             let (farbe, hoch) = match (s.nein, s.art) {
                 _ if s.natur => (Color::from_rgba(0.55, 0.85, 1., 0.5), 0.7),
-                (Some(_), _) => (Color::from_rgba(0.9, 0.03, 0.02, 0.95), 3.),
+                (Some(_), _) => (Color::from_rgba(0.9, 0.03, 0.02, 0.95), 5.5),
                 (None, Art::Tor) => (Color::from_rgba(1., 0.4, 0.02, 0.98), 4.2),
                 (None, Art::Eckturm) => (Color::from_rgba(0.3, 0.72, 0.05, 0.95), 4.6),
                 _ => (Color::from_rgba(0.16, 0.62, 0.03, 0.9), 3.),
             };
+            // Often it is a single short piece behind a roof: a wide ring round it shows where it sticks.
+            if s.nein.is_some() && !s.natur {
+                z.ring(welt, s.ort, 3.2 + 0.5 * (uhr * 3.4).sin(), 0.6, Color::from_rgba(1., 0.10, 0.04, 0.95));
+            }
             if s.art == Art::Eckturm {
                 z.trommel(welt, s.ort, 1.6, hoch, farbe);
             } else {
