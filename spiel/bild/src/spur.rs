@@ -76,6 +76,25 @@ impl Spur {
                 }
                 self.taste(q, knopf, false);
             }
+            // wisch X Y DX DY [N]: two fingers, this far in points. spreiz X Y FACTOR [N]: apart or together. In N bits.
+            "wisch" | "spreiz" => {
+                self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
+                let wisch = l[0] == "wisch";
+                let n = z(if wisch { 5 } else { 4 }).max(1.);
+                for _ in 0..n as i32 {
+                    let mut e: Gd<InputEventGesture> = if wisch {
+                        let mut g = InputEventPanGesture::new_gd();
+                        g.set_delta(Vector2::new(-z(3), -z(4)) / n);
+                        g.upcast()
+                    } else {
+                        let mut g = InputEventMagnifyGesture::new_gd();
+                        g.set_factor(z(3).powf(1. / n));
+                        g.upcast()
+                    };
+                    e.set_position(p * self.mass);
+                    self.ereignisse.push_back(e.upcast());
+                }
+            }
             "rad" => {
                 let q = Vector2::new(z(2), z(3));
                 if self.film {

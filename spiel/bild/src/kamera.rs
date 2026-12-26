@@ -6,6 +6,11 @@ use regeln::{Ort, Welt};
 
 /// From here a whole town fits into the picture with its wall.
 pub const WEIT: f32 = 195.;
+/// How quickly the eye reaches the place it is sent to, and how quickly it goes along with a hand. Per second.
+const GELASSEN: f32 = 14.;
+const FEST: f32 = 60.;
+/// Metres on the ground for one of 900 parts of the picture's height, for each metre of distance: what one has taken hold of stays under the hand.
+const GRIFF: f32 = 0.00072;
 #[derive(Clone, Copy)]
 pub struct Blick {
     pub x: f32,
@@ -18,9 +23,14 @@ pub struct Kamera {
     pub knoten: Gd<Camera3D>,
     pub ist: Blick,
     pub soll: Blick,
-    /// Metres the mouse has gone since the button went down.
-    gezogen: f32,
+    /// How far the mouse is from where the button went down. A hand that trembles on a trackpad is not yet pulling.
+    gezogen: Vector2,
     pub zieht: bool,
+    /// Seconds left in which the hand counts as being on the picture, and how closely the eye follows it.
+    gefuehrt: f32,
+    folgt: f32,
+    /// Two fingers bring the picture nearer instead of moving it: for a Magic Mouse, which cannot pinch.
+    pub wischt_nah: bool,
     hebt: f32,
     steigt: f32,
     /// Where the eye was a moment ago and which way it goes, in metres a second.
@@ -52,7 +62,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None, beben: [[0.; 2]; 2], bebt: true }
+        Self { knoten: k, ist: b, soll: b, gezogen: Vector2::ZERO, zieht: false, gefuehrt: 0., folgt: GELASSEN, wischt_nah: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None, beben: [[0.; 2]; 2], bebt: true }
     }
     /// Something heavy lands at this place, 1 is a ram against the gate. From afar one only sees it.
     pub fn trifft(&mut self, ort: Vector3, kraft: f32) {
@@ -142,52 +152,74 @@ impl Kamera {
         self.soll.neig += (ziel - self.soll.neig) * (1. - 0.82f32.powf(f.ln().abs() / 0.13));
     }
     fn schiebe(&mut self, dx: f32, dy: f32) {
-        let k = self.soll.weit * 0.0009;
+        let k = self.soll.weit * GRIFF;
         let (s, c) = self.soll.dreh.sin_cos();
         let dy = dy / self.soll.neig.sin().max(0.45);
         self.soll.x -= (dx * c + dy * s) * k;
         self.soll.z -= (-dx * s + dy * c) * k;
     }
-    /// Returns true if the event was a drag and no click.
+    /// The hand is on the picture: it goes along at once. On its way somewhere else it does not jump the rest.
+    fn fuehre(&mut self) {
+        let (i, s) = (self.ist, self.soll);
+        if self.gefuehrt <= 0. && (i.x - s.x).hypot(i.z - s.z) < 0.02 * s.weit && (i.weit / s.weit - 1.).abs() < 0.02 {
+            self.folgt = FEST;
+        }
+        (self.gefuehrt, self.flug) = (0.12, 0.);
+    }
+    fn drehe(&mut self, w: Vector2) {
+        self.soll.dreh -= w.x * 0.0055;
+        self.soll.neig = (self.soll.neig + w.y * 0.004).clamp(0.2, 1.35);
+    }
     pub fn ereignis(&mut self, e: &Gd<InputEvent>, unter: Option<Vector3>, malt: bool) {
         let fenster = 900. / self.knoten.get_viewport().map_or(900., |v| v.get_visible_rect().size.y);
         if let Ok(m) = e.clone().try_cast::<InputEventMouseMotion>() {
-            let w = m.get_relative() * fenster;
-            if self.zieht {
-                self.flug = 0.;
-            }
+            let mut w = m.get_relative() * fenster;
             let maske = m.get_button_mask();
             let rechts = maske.is_set(MouseButtonMask::RIGHT);
             // The wheel button moves the map even with a house in the hand.
             let links = maske.is_set(MouseButtonMask::LEFT) && !malt || maske.is_set(MouseButtonMask::MIDDLE);
-            if rechts || links {
-                self.gezogen += w.length();
-                self.zieht = self.gezogen > 5.;
+            if (rechts || links) && !self.zieht {
+                self.gezogen += w;
+                self.zieht = self.gezogen.length() > 5.;
+                // The first bit counts as well, or the ground would lag behind the hand by it.
+                w = self.gezogen;
             }
-            if self.zieht && rechts {
-                self.soll.dreh -= w.x * 0.0055;
-                self.soll.neig = (self.soll.neig + w.y * 0.004).clamp(0.2, 1.35);
-            } else if self.zieht && links {
-                self.schiebe(w.x, w.y);
+            if self.zieht && (rechts || links) {
+                self.fuehre();
+                if rechts { self.drehe(w) } else { self.schiebe(w.x, w.y) }
             }
         } else if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
-            let f = b.get_factor().max(0.1);
+            // One notch is 1. A Mac counts them up when the wheel spins fast, and down to a hair for a smooth one.
+            let f = Some(b.get_factor()).filter(|f| *f > 0.).map_or(1., |f| f.clamp(0.02, 3.));
             match b.get_button_index() {
-                MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN if self.flug > 0. => self.flug = 0.,
-                MouseButton::WHEEL_UP if b.is_pressed() => self.zoomen((-0.13 * f).exp(), unter),
-                MouseButton::WHEEL_DOWN if b.is_pressed() => self.zoomen((0.13 * f).exp(), unter),
+                MouseButton::WHEEL_UP if b.is_pressed() => self.rolle(-0.13 * f, unter),
+                MouseButton::WHEEL_DOWN if b.is_pressed() => self.rolle(0.13 * f, unter),
                 MouseButton::LEFT | MouseButton::RIGHT | MouseButton::MIDDLE if b.is_pressed() => {
-                    self.gezogen = 0.;
+                    self.gezogen = Vector2::ZERO;
                     self.zieht = false;
                 }
                 _ => {}
             }
         } else if let Ok(g) = e.clone().try_cast::<InputEventPanGesture>() {
-            let d = g.get_delta();
-            self.schiebe(-d.x * 14., -d.y * 14.);
+            // Two fingers. Godot says it in points of the screen, whatever the window makes of them, and the other way round: what the system calls natural stays natural.
+            let punkt = DisplayServer::singleton().screen_get_scale() / self.knoten.get_window().map_or(1., |f| f.get_content_scale_factor()).max(0.1);
+            let w = -g.get_delta() * punkt * fenster;
+            self.fuehre();
+            if g.is_alt_pressed() {
+                self.drehe(w);
+            } else if self.wischt_nah != g.is_command_or_control_pressed() {
+                self.zoomen((-w.y * 0.005).exp(), unter);
+            } else {
+                self.schiebe(w.x, w.y);
+            }
         } else if let Ok(g) = e.clone().try_cast::<InputEventMagnifyGesture>() {
-            self.zoomen(1. / g.get_factor().max(0.2), unter);
+            self.fuehre();
+            self.zoomen(1. / g.get_factor().clamp(0.2, 5.), unter);
         }
+    }
+    fn rolle(&mut self, wie: f32, unter: Option<Vector3>) {
+        self.flug = 0.;
+        self.zoomen(wie.exp(), unter);
     }
     pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32, hindernis: impl Fn(Ort) -> f32) {
         self.schwinge(dt);
@@ -205,13 +237,15 @@ impl Kamera {
             };
             let (dx, dy) = (rand(m.x, g.x), rand(m.y, g.y));
             if (dx != 0. || dy != 0.) && m.x >= 0. && m.y >= 0. && m.x <= g.x && m.y <= g.y {
-                self.schiebe(dx * 620. * dt, dy * 620. * dt);
+                self.schiebe(dx * 775. * dt, dy * 775. * dt);
             }
         }
         self.soll.x = self.soll.x.clamp(-112., 112.);
         self.soll.z = self.soll.z.clamp(-112., 112.);
         self.flug = (self.flug - dt).max(0.);
-        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { 14. } * dt).exp();
+        self.gefuehrt -= dt;
+        self.folgt += (if self.gefuehrt > 0. { FEST } else { GELASSEN } - self.folgt) * (1. - (-12. * dt).exp());
+        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt } * dt).exp();
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };

@@ -34,9 +34,13 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Mittlere Taste ziehen, wer eine hat | verschieben, auch mit einem Haus in der Hand |
 | Rechts ziehen | drehen und neigen |
 | Rad | auf den Mauszeiger zoomen |
-| Trackpad: zwei Finger | verschieben |
-| Trackpad: spreizen | zoomen |
-| Trackpad: mit zwei Fingern drücken und ziehen | drehen und neigen |
+| Trackpad: zwei Finger wischen | verschieben, der Boden bleibt unter den Fingern; in Listen und Tafeln blättern |
+| Trackpad: spreizen | auf den Mauszeiger zoomen |
+| Trackpad: mit zwei Fingern tippen | wie rechts klicken |
+| Trackpad: mit zwei Fingern drücken und ziehen, oder ⌥ halten und wischen | drehen und neigen |
+| Magic Mouse: wischen | verschieben; mit „Wischen zoomt“ (Einstellungen, Fortgeschritten) oder ⌘ zoomt es |
+
+Ein Wischen gehört dorthin, wo es angefangen hat. Rollt eine Liste noch aus, während die Tafel zugeht, bleibt das Tal stehen, und umgekehrt.
 
 Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchten die drei besten Plätze am Hof, die Kamera fährt hin, und an der Maus steht, wie viel Korn dort im Jahr wächst.
 

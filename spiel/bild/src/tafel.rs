@@ -129,6 +129,7 @@ pub enum Wunsch {
     Fortgeschritten,
     Blut,
     Beben,
+    Wischen,
     Schein,
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
@@ -1029,6 +1030,7 @@ pub struct Stand2 {
     pub musik: f32,
     pub blut: bool,
     pub beben: bool,
+    pub wischt_nah: bool,
     pub schein: bool,
     pub vogt: bool,
     pub zeichenfaden: bool,
@@ -2644,7 +2646,7 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.beben, s.schein, s.vogt, s.zeichenfaden, (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.), s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => ((s.blut, s.wischt_nah), s.beben, s.schein, s.vogt, s.zeichenfaden, (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.), s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, s.kenner, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
@@ -5170,7 +5172,14 @@ impl Werk {
                 z.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
             }
             v.add_child(&z);
-            v.add_child(&self.schalter("Kamera bebt mit", breit, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
+            // Only there do two fingers arrive as two fingers, elsewhere they are a wheel already.
+            let wischt = Os::singleton().has_feature("macos") || DisplayServer::singleton().get_name() == "Wayland" || Os::singleton().has_environment("WISCHT");
+            let mut z = self.zeile(8);
+            z.add_child(&self.schalter("Kamera bebt mit", if wischt { halb } else { breit }, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
+            if wischt {
+                z.add_child(&self.schalter("Wischen zoomt", halb, s.wischt_nah, "Aus: Wischen schiebt das Tal. An: Es holt heran, wie ein Mausrad. Gut für die Magic Mouse", Wunsch::Wischen));
+            }
+            v.add_child(&z);
         }
         v
     }
