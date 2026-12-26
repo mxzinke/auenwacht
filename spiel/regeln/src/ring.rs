@@ -1039,6 +1039,7 @@ impl Welt {
             let mut alt = std::mem::take(&mut self.karte);
             alt.beet = self.beete();
             self.karte = crate::weg::Karte::neu(&self.land, &waende(self), alt);
+            self.karte.sperre();
         }
     }
     pub fn drinnen(&self, p: Ort) -> bool {

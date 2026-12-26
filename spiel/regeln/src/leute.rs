@@ -1128,10 +1128,11 @@ impl Welt {
                 let l = abstand(o, m.ort).max(0.01);
                 [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
             });
-            m.ort = weg.an_den_brettern(m.ort, p);
+            // Whoever finds no other way for all his pushing hops down in the end.
+            m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.
             let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
-            if m.stau > 25 && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {
+            if (26..crate::platz::DURCH).contains(&m.stau) && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {
                 m.pfad.clear();
                 return false;
             }
@@ -1735,6 +1736,8 @@ impl Welt {
     /// Beside the door of the shed, handles outwards: the approach, the spot, the way one looks there.
     pub fn stellplatz(&self, b: &Bau) -> [Ort; 3] {
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
+        // Spare wheels lean at the cart shed, the cart stops short of them.
+        let z = if b.art == Karrenschuppen { z + 0.95 } else { z };
         let platz = |q: f32| [b.welt([q, z + 4.6]), b.welt([q, z + 2.2]), b.welt([q, 0.])];
         [x - 0.7, 0.7 - x].map(platz).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.frei(p[1])).unwrap_or(platz(0.))
     }
