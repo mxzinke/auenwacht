@@ -651,12 +651,21 @@ impl Tiere {
         }
         // Deer in the deep wood and crows where nobody walks.
         for (s, anzahl) in [(Sorte::Reh, 6), (Sorte::Kraehe, 7)] {
-            for n in self.herde.iter().filter(|t| t.sorte == s).count() as u32..anzahl {
+            for n in self.herde.iter().filter(|t| t.sorte == s && t.heim == 0).count() as u32..anzahl {
                 // Deer stand in threes.
                 let trupp = self.herde.iter().filter(|t| t.sorte == s).nth((n / 3 * 3) as usize).filter(|_| s == Sorte::Reh && n % 3 > 0).map(|t| t.ort);
                 let o = (0..40).map(|_| [self.z() * 190. - 95., self.z() * 190. - 95.]).find(|&o| welt.karte_frei(o) && welt.bauten.iter().all(|b| abstand(b.ort, o) > 40.));
                 let o = trupp.map(|o| [o[0] + self.z() * 5. - 2.5, o[1] + self.z() * 5. - 2.5]).or(o);
                 if let Some(t) = o.and_then(|o| self.tier(s, None, 0, n, o)) {
+                    self.herde.push(t);
+                }
+            }
+        }
+        // Three crows have found out where crumbs fall: they live on the market square.
+        if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
+            for n in self.herde.iter().filter(|t| t.sorte == Sorte::Kraehe && t.heim == m.id).count() as u32..3 {
+                let o = m.welt([self.z() * 12. - 6., self.z() * 12. - 6.]);
+                if let Some(t) = self.tier(Sorte::Kraehe, None, m.id, 100 + n, o) {
                     self.herde.push(t);
                 }
             }
@@ -1117,6 +1126,17 @@ impl Tiere {
                 } else {
                     self.stelle(t, if z < 0.72 { "stehen" } else { "aufmerken" });
                     t.noch = rast(3., 6.);
+                }
+            }
+            // On their square they hop from crumb to crumb, as long as nobody comes near. A market day drives them to the roofs of the wood.
+            Sorte::Kraehe if heim.is_some() => {
+                let frei = |p: Ort| leute.iter().all(|l| abstand(l.0, p) > 8.);
+                match um(self, 2.6, 7.5).filter(|p| z < 0.4 && !nacht && frei(*p)) {
+                    Some(p) => (t.ziel, t.eilig) = (Some(p), true),
+                    None => {
+                        self.stelle(t, if z < 0.8 && !nacht { "picken" } else { "sitzen" });
+                        t.noch = rast(3., 6.);
+                    }
                 }
             }
             Sorte::Kraehe => {

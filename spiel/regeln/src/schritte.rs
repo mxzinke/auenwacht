@@ -55,7 +55,9 @@ impl Welt {
         let abgewiesen = self.akte(nr).is_some_and(|a| a.wahl != 0);
         let frei = |f: &u8| match was {
             // The cock is soup, or lives with the steward: that quarrel is over for good.
-            Sache::Hahn | Sache::Klein(_) => self.akte(nr).is_none(),
+            Sache::Hahn => self.akte(nr).is_none(),
+            // After a year it happens to somebody else: by the second autumn all of them were told, and the same twenty big ones went round.
+            Sache::Klein(_) => self.akte(nr).is_none_or(|a| a.tag + WORTE <= tag),
             // Whoever lives here does not knock; whoever was sent away tries once more.
             Sache::Fremder(crate::vorfall::Fremd::Soldat) if *f > 0 && !abgewiesen => false,
             _ => !self.chronik.iter().any(|a| a.nr == nr && a.fassung == *f && a.tag + WORTE > tag),

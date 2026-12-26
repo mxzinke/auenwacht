@@ -2584,8 +2584,9 @@ impl Welt {
         }
         let z = self.zufall.zahl();
         if z < 0.2 && m.wer != Wer::Kind {
-            // Water is always needed.
-            let c = crate::hof::PLATZ;
+            // Water is always needed, and the well on the market square is as good as the old one.
+            let heim = self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer());
+            let c = self.marktleben(heim).filter(|o| abstand(*o, heim) < abstand(crate::hof::PLATZ, heim)).unwrap_or(crate::hof::PLATZ);
             let start = self.zufall.unter(8);
             let mut ring = (0..8).map(|i| {
                 let w = (start + i) as f32 * std::f32::consts::TAU / 8.;
@@ -2620,24 +2621,32 @@ impl Welt {
         }
         // The well is where one meets, then the own door, the store, the castle.
         let ziele = [self.bauten[0].id, self.heim(m.haushalt), self.bauten[1.min(self.bauten.len() - 1)].id];
-        let mitte = match self.zufall.unter(6) {
-            k @ 0..=2 => self.bau(ziele[k]).unwrap().tuer(),
+        // On days without a market its square belongs to whoever has time: the bench, the well, a chat.
+        let markt = self.marktleben(m.ort);
+        let mitte = match (self.zufall.unter(6), markt) {
+            (3 | 4, Some(o)) => o,
+            (k @ 0..=2, _) => self.bau(ziele[k]).unwrap().tuer(),
             _ => crate::hof::PLATZ,
         };
         if m.id % 3 != 0 || abends {
-            let platz = self.sitzplatz(m.id, m.ort, 24.);
+            let platz = if Some(mitte) == markt { self.sitzplatz(m.id, mitte, 11.) } else { None }.or_else(|| self.sitzplatz(m.id, m.ort, 24.));
             if self.setze_hin(platz, 21., p) {
                 return;
             }
         }
         let r = 5.;
         // Not into the well.
-        let innen = if mitte == crate::hof::PLATZ { 2.3 } else { 1. };
+        let innen = if mitte == crate::hof::PLATZ || Some(mitte) == markt { 2.3 } else { 1. };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(innen, r));
         let o = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         p.push_back(Tun::Geh(o));
         let t = self.zufall.zwischen(8., 20.);
         self.umsehen(m, o, mitte, t, p);
+    }
+    /// The middle of the market square, for whoever lives within a short walk, on a day when nobody trades there and by daylight.
+    fn marktleben(&self, von: Ort) -> Option<Ort> {
+        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.staende.iter().any(|s| s.da) && !self.haendler.iter().any(|h| h.da);
+        self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && frei && abstand(b.ort, von) < 70.).map(|b| b.ort)
     }
     pub fn regnet(&self) -> bool {
         crate::wetter::schuettet(self.zeit)
@@ -2807,6 +2816,11 @@ impl Welt {
         // Nothing is as good as market day.
         let mitte = match self.haendler.iter().find(|h| h.da).map(|h| h.blick).or_else(|| self.staende.iter().find(|s| s.da).map(|s| s.blick)) {
             Some(o) if self.zufall.zahl() < 0.6 => o,
+            _ => mitte,
+        };
+        // Without stalls the paving is the best place to run in circles.
+        let mitte = match self.marktleben(heim) {
+            Some(o) if self.zufall.zahl() < 0.4 => o,
             _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
