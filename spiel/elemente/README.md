@@ -58,6 +58,7 @@ werkzeug/element NAME                       vergleich-….jpg zeigt vorher | jet
 ```
 
 - Bilder liegen in `~/.cache/auenwacht-ablage/elemente/NAME/`, einzeln in voller Größe und als Bogen. Den Bogen zuerst ansehen, dann jedes Auffällige einzeln.
+- Steht ein Haus im Weg, weicht die Kamera nach oben aus (bei `rund` oft zwei, drei Seiten). Die fehlende Seite dann mit `am` oder kleinerem WEIT nachholen.
 - Nach `werkzeug/bau` startet das Spiel von selbst neu. Geänderte Shader gelten sofort. Für geänderte Bilder und glb `live bilder`.
 - `FERN=1` davor rechnet auf dem Leihserver, in einer eigenen Kopie je Baum. Zwölf Zustände dauern dort gut zwei Minuten, zwei Bilder samt Start 24 s. Vorher und Jetzt immer auf derselben Maschine machen. Am Schluss `FASSUNG=BAUM werkzeug/fernlive NAME aus`.
 - Ein Bild zeigt keine Bewegung. Dafür `warte 6; foto …` mehrmals hintereinander, oder `beobachte`, `werkstatt`, `zusehen`.
