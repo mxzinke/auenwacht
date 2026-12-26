@@ -36,6 +36,13 @@ pub fn schuettet(zeit: f64) -> bool {
 pub fn faellt(zeit: f64) -> bool {
     front((zeit / TAG as f64 * 24.) as f32) > 0.35
 }
+/// Lightning, 0 to 1: some fronts of the warm months bring it, others are only wet.
+pub fn gewitter(zeit: f64) -> f32 {
+    let tage = zeit / TAG as f64;
+    let jahr = (tage / (JAHRESZEIT as f64 * 4.)).fract() as f32;
+    let h = (tage * 24.) as f32;
+    front(h) * stufe(0.12, 0.2, jahr) * stufe(0.64, 0.56, jahr) * stufe(-0.1, 0.25, (h * 0.0831 + 0.4).sin())
+}
 /// Ice on a quiet bay: centimetres, and how much of it the thaw has eaten, 0 to 1.
 #[derive(Clone, Copy, Default, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Eis {
@@ -71,4 +78,27 @@ pub fn eis(zeit: f64, hart: f32) -> Eis {
     }
     let ganz = (8.5 * frost).sqrt();
     if weg >= ganz { Eis::default() } else { Eis { dick: ganz - weg, tau: weg / ganz } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A handful of storms in a warm year, none in the snow, and never without rain.
+    #[test]
+    fn gewitter_gehoeren_in_den_sommer() {
+        let jahr = (JAHRESZEIT * 4) as usize;
+        for j in 0..6 {
+            let (mut zahl, mut an) = (0, false);
+            for i in 0..jahr * 96 {
+                let zeit = (j * jahr) as f64 * TAG as f64 + i as f64 * TAG as f64 / 96.;
+                let g = gewitter(zeit);
+                assert!(g == 0. || schuettet(zeit) || g < 0.36);
+                let teil = i as f32 / (jahr * 96) as f32;
+                assert!(g == 0. || (0.1..0.65).contains(&teil));
+                zahl += (g > 0.5 && !an) as u32;
+                an = g > 0.5;
+            }
+            assert!((1..=6).contains(&zahl), "Jahr {j}: {zahl}");
+        }
+    }
 }

@@ -141,7 +141,11 @@ fn erst_als_stadt_und_nur_eine() {
     w.rang = Rang::Marktflecken;
     assert!(!w.vorhaben().contains(&Vorhaben::Bau(Art::Stadtkirche)));
     w.rang = Rang::Stadt;
-    assert!(w.vorhaben().contains(&Vorhaben::Bau(Art::Stadtkirche)) && w.vorhaben().len() <= 2);
+    // Two on offer, three with a full chest, and the church is among them either way.
+    for (taler, platz) in [(vorhaben::VOLLE_TRUHE - 1, 2), (3000, 3)] {
+        w.taler = taler;
+        assert!(w.vorhaben().contains(&Vorhaben::Bau(Art::Stadtkirche)) && w.vorhaben().len() <= platz, "{taler}: {:?}", w.vorhaben());
+    }
     let (w, _) = stadt(3000);
     assert!(!w.erlaubt(Art::Stadtkirche), "eine reicht");
     assert_eq!(w.taler, 3000 - Art::Stadtkirche.taler());

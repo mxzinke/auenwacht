@@ -26,6 +26,8 @@ impl Anliegen {
 pub enum Zug {
     Taler(i32),
     Ware(Ware, i32),
+    /// One more at the table, with two hands.
+    Kopf(i32),
 }
 impl Welt {
     /// How much of what was asked for is there, and how much it has to be.
@@ -157,6 +159,7 @@ impl Welt {
                 if let Some((w, n)) = a.aus.iter().find_map(|f| f.ware) {
                     z.push((Last(w, n), a.aus.iter().all(|f| f.ware == Some((w, n)))));
                 }
+                z.extend(crate::klein::KLEIN[n as usize].frage.map_or(vec![], |f| self.fragezuege(f, k)));
                 z
             }
             _ => vec![],

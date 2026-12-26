@@ -6,6 +6,115 @@ use godot::prelude::*;
 pub fn lade<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
     ResourceLoader::singleton().exists(pfad).then(|| try_load::<T>(pfad).ok()).flatten()
 }
+/// The big files with people, beasts, tools and wares. Godot reads them on another core, as soon as the game starts.
+const SZENEN: [&str; 4] = ["leute", "tiere", "geraete", "waren"];
+// The binding leaves these three out, because what comes from another thread is none of its business. Here only whole files come.
+fn lader(was: &str, pfad: &str) -> Variant {
+    ResourceLoader::singleton().call(was, &[pfad.to_variant()])
+}
+/// The pictures of the ground, the houses and the sheets. In this order they are needed.
+const BILDERORDNER: [&str; 11] = ["natur", "stoffe", "tafel/rahmen", "tafel/knopf", "tafel/ware", "tafel/bau", "tafel/grund", "tafel/lage", "tafel/gesicht", "tafel/rang", "tafel/zeit"];
+pub fn bestelle() {
+    let bestelle = |p: &str| lader("load_threaded_request", p);
+    for n in SZENEN {
+        bestelle(&format!("res://leute/{n}.glb"));
+    }
+    for o in BILDERORDNER {
+        for n in ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice().iter().map(|n| n.to_string()).filter(|n| n.ends_with(".png")) {
+            bestelle(&format!("res://{o}/{n}"));
+        }
+    }
+}
+/// What has been ordered, once it has arrived; anything else from the disk.
+pub fn hole<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
+    // 0: nobody has ordered it, 1: on its way.
+    let wie = |p: &str| lader("load_threaded_get_status", p).try_to::<i64>().unwrap_or(0);
+    if wie(pfad) == 0 {
+        return lade(pfad);
+    }
+    landschaft::atem::warte(|| wie(pfad) != 1);
+    lader("load_threaded_get", pfad).try_to::<Gd<Resource>>().ok()?.try_cast().ok()
+}
+/// Whether the figures are read. Godot holds up a picture until it knows how to draw them, so nothing long may stand before them in the queue.
+pub fn figuren_gelesen() -> bool {
+    SZENEN.iter().all(|n| lader("load_threaded_get_status", &format!("res://leute/{n}.glb")).try_to::<i64>().unwrap_or(0) != 1)
+}
+pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
+    hole(&format!("res://leute/{name}.glb"))
+}
+thread_local!(static FARBEN: std::cell::RefCell<Vec<Gd<Shader>>> = const { std::cell::RefCell::new(vec![]) });
+/// Reads all shaders at once. Godot translates them on its other cores, on a new machine for many seconds; whoever needs one before it is ready stands still.
+pub fn farben_bestellen() {
+    if FARBEN.with_borrow(|f| !f.is_empty()) {
+        return;
+    }
+    landschaft::licht::angaben();
+    for o in ["natur", "shader"] {
+        for n in ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice().iter().map(|n| n.to_string()).filter(|n| n.ends_with(".gdshader")) {
+            if let Some(s) = lade::<Shader>(&format!("res://{o}/{n}")) {
+                FARBEN.with_borrow_mut(|f| f.push(s));
+            }
+            landschaft::atem::atme();
+        }
+    }
+}
+/// Asks whether Godot's helpers have nothing left to do. As many small errands as there are helpers: each notes who runs it and then adds up a long text for some milliseconds.
+/// Only if everybody had exactly one of them nobody was still busy with something older.
+pub struct Mischer {
+    /// The errand itself is kept too: Godot only knows its number.
+    zettel: Vec<(i64, Gd<StreamPeerBuffer>, Gd<Expression>)>,
+    /// Letters in that text. On a busy machine it takes longer until everybody is awake.
+    last: usize,
+}
+impl Default for Mischer {
+    fn default() -> Self {
+        Self { zettel: vec![], last: 1 << 19 }
+    }
+}
+impl Mischer {
+    pub fn fertig(&mut self) -> bool {
+        let mut helfer = WorkerThreadPool::singleton();
+        if self.zettel.iter().any(|z| !helfer.is_task_completed(z.0)) {
+            return false;
+        }
+        let n = Os::singleton().get_processor_count().max(1) as usize;
+        let mut wer: Vec<_> = std::mem::take(&mut self.zettel)
+            .into_iter()
+            .map(|(z, mut wer, _)| {
+                helfer.wait_for_task_completion(z);
+                wer.seek(0);
+                wer.get_64()
+            })
+            .collect();
+        wer.sort();
+        wer.dedup();
+        if wer.len() == n {
+            return true;
+        }
+        let last = GString::from(&"x".repeat(self.last));
+        self.zettel = (0..n)
+            .map(|_| {
+                let (mut gang, wer) = (Expression::new_gd(), StreamPeerBuffer::new_gd());
+                gang.parse_ex("[wer.put_64(os.get_thread_caller_id()), last.sha256_text()]").input_names(&PackedStringArray::from(&["wer".into(), "os".into(), "last".into()])).done();
+                (helfer.add_task_ex(&gang.callable("execute").bind(&[varray![&wer, &Os::singleton(), &last].to_variant()])).high_priority(true).done(), wer, gang)
+            })
+            .collect();
+        self.last = (self.last * 3 / 2).min(3 << 20);
+        false
+    }
+}
+impl Drop for Mischer {
+    /// Godot wants every errand back.
+    fn drop(&mut self) {
+        for z in self.zettel.drain(..) {
+            let _ = WorkerThreadPool::singleton().wait_for_task_completion(z.0);
+        }
+    }
+}
+/// When the game ends.
+pub fn vergiss() {
+    FARBEN.take();
+}
 /// Our angles run from +z towards +x, like those of the rules.
 pub fn lage(ort: [f32; 2], y: f32, dreh: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, dreh), Vector3::new(ort[0], y, ort[1]))
@@ -325,12 +434,11 @@ pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
 /// For a whole house: from afar it leaves out whatever nobody can see from outside once it is finished.
 /// Until then `lod_bias` has to keep the full shape on the screen.
 pub fn rohnetz_haus(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
-    // A point of five centimetres is coarse, but no face escapes all 45 views.
-    rohnetz_mit(netze, Some(zimmerei::blick::gesehen(netze, 0.05)))
+    rohnetz_mit(netze, Some(zimmerei::vorrat::gesehen(netze)))
 }
-fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u32>>>) -> Vec<Rohflaeche> {
+fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<Rohflaeche> {
     let mut aus = vec![];
-    let gedeckt = zimmerei::gedeckt(netze);
+    let gedeckt = zimmerei::vorrat::gedeckt(netze);
     // Glass needs its own shader, and living rock is reckoned so dearly that no other wall should carry it along. Everything
     // else shares one texture array.
     for art in [Stoffart::Haus, Stoffart::Fels, Stoffart::Glas] {
@@ -370,8 +478,8 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u32>>>) -> Vec<
             let klein = ziegelkoerper(n);
             for (stufe, grob) in f.grob.iter_mut().enumerate() {
                 for (i, d) in dreiecke.iter().enumerate().filter(|(_, d)| hier(d)) {
-                    let gesehen = gesehen.as_ref().map_or(u32::MAX, |g| g[nr][i]);
-                    if gesehen > [0, 0, 3][stufe] && (stufe == 0 || !klein.contains(&d[0])) {
+                    let gesehen = gesehen.as_ref().map_or(2, |g| g[nr][i]);
+                    if gesehen > [0, 0, 1][stufe] && (stufe == 0 || !klein.contains(&d[0])) {
                         grob.extend([start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]);
                     }
                 }
@@ -417,13 +525,15 @@ pub struct Stoffe {
     glas: Gd<ShaderMaterial>,
     pub schein: Gd<ShaderMaterial>,
 }
-// Putting the layers together takes seconds. The game that stays open does it once.
-#[cfg(werkzeug)]
+// Putting the layers together takes long. They stay for the next village.
 thread_local!(pub static FERTIG: std::cell::RefCell<Option<Stoffe>> = const { std::cell::RefCell::new(None) });
 impl Stoffe {
-    #[cfg(werkzeug)]
     pub fn gemerkt() -> Self {
-        FERTIG.with(|f| f.borrow_mut().get_or_insert_with(Self::neu).clone())
+        FERTIG.with_borrow(Clone::clone).unwrap_or_else(|| {
+            let neu = Self::neu();
+            FERTIG.set(Some(neu.clone()));
+            neu
+        })
     }
     /// The layers of the houses, for others who paint what lies on them.
     pub fn bild(&self) -> Variant {
@@ -437,9 +547,11 @@ impl Stoffe {
                 .iter()
                 .map(|n| {
                     let pfad = format!("res://stoffe/{n}{ende}.png");
-                    load::<Texture2D>(&pfad).get_image().expect(&pfad)
+                    landschaft::atem::atme();
+                    hole::<Texture2D>(&pfad).and_then(|b| b.get_image()).expect(&pfad)
                 })
                 .collect::<Array<_>>();
+            landschaft::atem::atme();
             let mut lagen = Texture2DArray::new_gd();
             assert_eq!(lagen.create_from_images(&bilder), godot::global::Error::OK, "{feld}");
             haus.set_shader_parameter(feld, &lagen.to_variant());

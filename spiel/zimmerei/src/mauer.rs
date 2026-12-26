@@ -310,32 +310,54 @@ fn pfaehle(w: &mut Werk, f: (f32, f32), von: f32, bis: f32, hoch: f32, tief: f32
 /// Thrown-up earth along the outside, with grass that has taken to it.
 /// Towards a brook it runs out, or its cut end would stand in the water.
 fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, bach: Option<Gewoelbe>) {
-    let n = if w.nah { ((bis - von) / 0.42).ceil() as usize } else { 2 };
-    let quer = [(z - 0.1, 0.42), (z + 0.32, 0.36), (z + 0.78, 0.1), (z + 1.02, -0.1f32)];
-    let punkt = |i: usize, j: usize| {
-        let x = von + (bis - von) * i as f32 / n as f32;
+    let (n, m) = if w.nah { (((bis - von) / 0.3).ceil() as usize, 7) } else { (2, 3) };
+    // From the foot of the wall down into the meadow: how far out, how high.
+    let quer = [(z - 0.1, 0.42), (z + 0.32, 0.36), (z + 0.78, 0.1), (z + 1.06, -0.12f32)];
+    let ort = |x: f32, v: f32| {
+        let k = (v * 3.).min(2.999);
+        let (i, t) = (k as usize, k.fract());
+        let (vorn, hoch) = (quer[i].0 + (quer[i + 1].0 - quer[i].0) * t, quer[i].1 + (quer[i + 1].1 - quer[i].1) * t);
         // Quiet at the joints, where the next bank begins.
         let ruhig = ((x - von).min(bis - x) / 0.6).clamp(0., 1.);
-        let a = if n > 2 { ruhig * (0.07 * (x * 3.1 + j as f32).sin() + 0.04 * (x * 7.7).cos()) } else { 0. };
+        let a = if n > 2 { ruhig * (0.07 * (x * 3.1 + 3. * v).sin() + 0.04 * (x * 7.7 + 5. * v).cos() + 0.05 * v * (x * 5.3).sin()) } else { 0. };
         let nah = bach.map_or(9., |g| (g.von - x).max(x - g.bis));
         let t = (nah / 0.95).clamp(0., 1.);
         let voll = t * t * (3. - 2. * t);
-        V(x, (quer[j].1 + a * 0.8 + 0.55) * voll - 0.55, z + (quer[j].0 + a - z) * (0.3 + 0.7 * voll))
+        V(x, (hoch + a * 0.8 + 0.55) * voll - 0.55, z + (vorn + a - z) * (0.3 + 0.7 * voll))
+    };
+    let normale = |x: f32, v: f32| (ort(x, v + 0.03) + ort(x, v - 0.03) * -1.).kreuz(ort(x + 0.05, v) + ort(x - 0.05, v) * -1.).eins();
+    // Bare where the wall stands, further down turf has crept up in tongues.
+    let farbe = |x: f32, v: f32| {
+        let t = 0.5 + 0.28 * (x * 2.3 + v).sin() + 0.22 * (x * 6.1 - 4. * v).cos();
+        let erde = V(0.36, 0.25, 0.14) * (0.86 + 0.26 * t);
+        let gras = V(0.125, 0.235, 0.045) + V(0.1, 0.11, 0.025) * t;
+        let k = ((v - 0.62 + 0.42 * t) * 2.6).clamp(0., 0.94);
+        erde * (1. - k) + gras * k
     };
     for i in 0..n {
-        for j in 0..3 {
-            let t = 0.5 + 0.5 * ((i * 7 + j * 3) as f32 * 1.7).sin();
-            let farbe = [V(0.5, 0.34, 0.2), V(0.42, 0.31, 0.16) * (0.94 + 0.12 * t), V(0.33, 0.31, 0.13) * (0.94 + 0.12 * t)][j];
-            let p = [punkt(i, j), punkt(i, j + 1), punkt(i + 1, j + 1), punkt(i + 1, j)];
-            w.flaeche(0.06, Erde, farbe, &p);
+        for j in 0..m {
+            let x = |i: usize| von + (bis - von) * i as f32 / n as f32;
+            let v = |j: usize| j as f32 / m as f32;
+            let k = [(x(i), v(j)), (x(i), v(j + 1)), (x(i + 1), v(j + 1)), (x(i + 1), v(j))];
+            let q = k.map(|(x, v)| ort(x, v));
+            // Round where it is round, but a fold at the brook stays a fold.
+            let [u, o] = [(1, 2), (2, 3)].map(|(a, b)| (q[a] - q[0]).kreuz(q[b] - q[0]).eins());
+            let weich = k.map(|(x, v)| {
+                let n = normale(x, v.clamp(0.04, 0.96));
+                if n.punkt(u).min(n.punkt(o)) > 0.65 { n } else { (u + o).eins() }
+            });
+            w.gebogen(0.06, Erde, STEIN, &q, &weich, 0.);
+            w.toene(Erde, &k.map(|(x, v)| farbe(x, v)));
+            w.bild(Erde, &q.map(|q| [q.0, -q.2 - q.1 * 0.6]));
         }
     }
     if w.nah {
-        for _ in 0..((bis - von) * 5.0) as usize {
-            let (x, t) = (w.los.zw(von + 0.1, bis - 0.1), w.los.zw(0.25, 0.9));
-            let h = w.los.zw(0.12, 0.27);
-            if bach.is_none_or(|g| !g.bei(x, 0.9)) {
-                platz::gras(w, V(x, 0.4 - 0.44 * t, z + t * 0.95), h);
+        for _ in 0..((bis - von) * 11.) as usize {
+            let (x, t) = (w.los.zw(von + 0.1, bis - 0.1), w.los.zw(0.3, 1.));
+            let h = w.los.zw(0.12, 0.3);
+            // Where the turf is, there the tufts stand.
+            if bach.is_none_or(|g| !g.bei(x, 0.9)) && farbe(x, t).0 < 0.27 {
+                platz::gras(w, ort(x, t) - Y * 0.03, h);
             }
         }
     }

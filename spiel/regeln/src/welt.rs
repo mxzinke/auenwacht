@@ -152,6 +152,8 @@ pub enum Was {
     Meister(u8, u8),
     /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
     Vieh(u8, u8),
+    /// The wagon from the neighbours: on the road, or unloaded.
+    Fuhre(Ware, u16, bool),
     Haendler(String),
     /// Thanks for a kept word, in thalers.
     Lohn(String, i32),
@@ -178,7 +180,10 @@ pub enum Was {
     /// So many of them come over the wall on another side.
     Leiter(u16),
     /// The morning after a night in which nothing was lost: so many robbers fell, so many ran.
+    /// From saves before the reckoning below.
     Ueberstanden(u16, u16),
+    /// How a raid went: so many fell, so many ran, and the loads and thalers that lie at their fire.
+    Bilanz { tot: u16, fort: u16, am_tag: bool, im_wald: (u16, i32) },
     Zurueck(u16, i32),
     Verloren(u16, i32),
     /// This house burns; it is whole again.
@@ -345,6 +350,8 @@ pub struct Welt {
     #[serde(default)]
     pub vieh: crate::bulle::Vieh,
     #[serde(default)]
+    pub nachbarfuhre: crate::nachbarfuhre::Nachbarfuhre,
+    #[serde(default)]
     pub leben: crate::leben::Leben,
     #[serde(default)]
     pub winter: crate::winter::Winter,
@@ -352,6 +359,8 @@ pub struct Welt {
     pub fehden: crate::fehde::Fehden,
     #[serde(default)]
     pub jahrbuch: crate::jahr::Jahrbuch,
+    #[serde(default)]
+    pub pegel: crate::pegel::Pegel,
     #[serde(default)]
     pub kasse: crate::kasse::Kasse,
     /// What the next dealer who has it shall leave here.
@@ -435,6 +444,9 @@ pub struct Welt {
     pub buch: Buch,
     /// The first hours come one thing at a time.
     pub gefuehrt: bool,
+    /// Knows the trade: everything the rank allows may be built, asked for or not.
+    #[serde(default)]
+    pub kenner: bool,
     pub geschichte: Geschichte,
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
@@ -582,9 +594,12 @@ pub struct Geschichte {
     /// The day on which raiders last went home with nothing.
     #[serde(default)]
     pub sieg: u32,
-    /// How the last raid went, until somebody tells it at breakfast: so many fell, so many ran, and nothing is missing.
+    /// How the last raid went, until somebody tells it: so many fell, so many ran.
     #[serde(default)]
     pub nachtwerk: Option<(u16, u16)>,
+    /// It was in broad daylight.
+    #[serde(default)]
+    pub tagwerk: bool,
     /// The night in which the friends of those we have driven out come.
     #[serde(default)]
     pub rache: u32,
@@ -813,6 +828,7 @@ impl Welt {
             winter: Default::default(),
             fehden: Default::default(),
             jahrbuch: Default::default(),
+            pegel: Default::default(),
             kasse: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
@@ -826,6 +842,7 @@ impl Welt {
             rang: Rang::Weiler,
             buch: Buch::default(),
             gefuehrt: true,
+            kenner: false,
             geschichte: Geschichte::default(),
             meister: vec![],
             feuer: None,
@@ -871,6 +888,7 @@ impl Welt {
             herberge: Default::default(),
             baumeister: Default::default(),
             vieh: Default::default(),
+            nachbarfuhre: Default::default(),
             stuempfe: vec![],
             verplant: Default::default(),
         };
@@ -1680,6 +1698,7 @@ impl Welt {
             self.auszug_sekunde();
             self.maurer_sekunde();
             self.herren_sekunde();
+            self.fuhre_sekunde();
             self.fehde_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
@@ -1733,6 +1752,7 @@ impl Welt {
             self.feierabend_miliz();
         }
         self.nacht_stunde(h);
+        self.pegel_stunde();
         self.nachtleben_stunde(h);
         self.herren_stunde(h);
         self.vorhaben_stunde(h);

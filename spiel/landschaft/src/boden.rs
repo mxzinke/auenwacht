@@ -220,7 +220,9 @@ impl Boden {
         }
         s.zeige(welt, true, 0.);
         s.binde(&mut erde);
-        for i in 0..BREITE * BREITE {
+        crate::atem::atme();
+        let kacheln = crate::atem::viele(&(0..BREITE * BREITE).collect::<Vec<_>>(), |i| Self::kachel(&s.daten, land, *i));
+        for (i, netze) in kacheln.into_iter().enumerate() {
             let mut k = || {
                 let mut k = MeshInstance3D::new_alloc();
                 k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
@@ -228,17 +230,18 @@ impl Boden {
                 k
             };
             s.stuecke.push(Stueck { grund: k(), fluss: k() });
-            s.baue(land, i);
+            s.setze(i, netze);
+            crate::atem::atme();
         }
         baeche(eltern, land);
         s.draussen = berge(eltern, land, &s);
         s
     }
     /// How deep the brook is at a corner. Rounded off over the corners around it: water knows no stairs.
-    fn nass(&self, x: usize, z: usize) -> f32 {
+    fn nass(daten: &[u8], x: usize, z: usize) -> f32 {
         let ecke = |x: usize, z: usize| {
             let i = z.min(N - 1) * N + x.min(N - 1);
-            [i, i.saturating_sub(1), i.saturating_sub(N), i.saturating_sub(N + 1)].into_iter().map(|j| self.daten[4 * j + 3]).filter(|w| *w < 190).max().unwrap_or(0) as f32 / 172.
+            [i, i.saturating_sub(1), i.saturating_sub(N), i.saturating_sub(N + 1)].into_iter().map(|j| daten[4 * j + 3]).filter(|w| *w < 190).max().unwrap_or(0) as f32 / 172.
         };
         let mut summe = 0.;
         for (dz, a) in [(0, 1.), (1, 2.), (2, 1.)] {
@@ -249,6 +252,11 @@ impl Boden {
         (summe / 16. * 1.22).min(1.)
     }
     fn baue(&mut self, land: &Land, nr: usize) {
+        let netze = Self::kachel(&self.daten, land, nr);
+        self.setze(nr, netze);
+    }
+    /// Ground and water of one tile in plain numbers.
+    fn kachel(daten: &[u8], land: &Land, nr: usize) -> [Netz; 2] {
         let (i, j) = (nr % BREITE * KACHEL, nr / BREITE * KACHEL);
         let mut boden = Netz::default();
         let mut wasser = Netz::default();
@@ -261,7 +269,7 @@ impl Boden {
                 let y = |u: f32, v: f32| sohle([u, v], land.y([u, v]));
                 let n = Vector3::new(y(u - 1., v) - y(u + 1., v), 2., y(u, v - 1.) - y(u, v + 1.)).normalized();
                 let uv = Vector2::new(u, v);
-                let bach = if fliesst { self.nass(x, z) } else { 0. };
+                let bach = if fliesst { Self::nass(daten, x, z) } else { 0. };
                 let a = boden.punkt(Vector3::new(u, sohle([u, v], h), v), n, Color::from_rgb(bach, 0., 0.), uv);
                 if x > i && z > j {
                     let oben = a - (KACHEL + 1) as i32;
@@ -279,10 +287,13 @@ impl Boden {
                 }
             }
         }
+        [boden, wasser]
+    }
+    fn setze(&mut self, nr: usize, [boden, wasser]: [Netz; 2]) {
         let k = &mut self.stuecke[nr];
         k.grund.set_mesh(&boden.fertig(&self.erde));
-        k.fluss.set_visible(!nass.is_empty());
-        if !nass.is_empty() {
+        k.fluss.set_visible(!wasser.leer());
+        if !wasser.leer() {
             k.fluss.set_mesh(&wasser.fertig(if self.gefroren { &self.eis } else { &self.see }));
             crate::vorab::wasser(&mut k.fluss);
         }
@@ -784,52 +795,56 @@ pub fn wildnis(x: f32, z: f32) -> f32 {
 fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInstance3D>> {
     let stein = (land.talart() == Talart::Steingrund) as u8 as f32;
     let mut fluesse = vec![];
+    let achsen = [Vector3::RIGHT, Vector3::BACK, Vector3::LEFT, Vector3::FORWARD];
+    let stuecke: Vec<_> = achsen.into_iter().flat_map(|a| (-4..4).map(move |k| (a, k))).collect();
     let mut m = stoff("berg", &["gestein", "wiese"]);
     m.set_shader_parameter("fels", &stein.to_variant());
     boden.binde(&mut m);
-    for achse in [Vector3::RIGHT, Vector3::BACK, Vector3::LEFT, Vector3::FORWARD] {
+    let netze = crate::atem::viele(&stuecke, |&(achse, k)| {
         let seite = achse.cross(Vector3::UP);
-        for k in -4..4 {
-            let mut n = Netz::default();
-            let (mut wasser, mut nass, mut tiefen) = (Netz::default(), false, [[0f32; 33]; 2]);
-            for (j, d) in
-                [0., 1., 2., 4., 6., 8., 11., 14., 17., 20., 24., 29., 35., 42., 51., 62., 76., 94., 116., 149., 190., 245., 315.].into_iter().enumerate()
-            {
-                for i in 0..=32 {
-                    let p = (achse + seite * ((k * 32 + i) as f32 / 128.)) * (128. + d);
-                    let h = |u: f32, v: f32| draussen(land, p.x + u, p.z + v);
-                    let normale = Vector3::new(h(-1., 0.) - h(1., 0.), 2., h(0., -1.) - h(0., 1.)).normalized();
-                    let hier = h(0., 0.);
-                    let fluss = if land.wesen.fluss.is_empty() { 99. } else { land.wesen.zum_fluss([p.x, p.z]) };
-                    let wald = wildnis(p.x + land.wesen.ferne, p.z) * (d / 5.).min(1.) * ((fluss - 6.) / 9.).clamp(0., 1.);
-                    if !land.wesen.fluss.is_empty() {
-                        let farbe = stroemung(land, [p.x, p.z], hier);
-                        let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, sohle([p.x, p.z], hier)));
-                        tiefen[j % 2][i as usize] = hier;
-                        let i = i as usize;
-                        if j > 0 && i > 0 && tiefen.iter().any(|t| t[i] <= 0. || t[i - 1] <= 0.) {
-                            wasser.viereck(b - 1, b, b - 33, b - 34);
-                            nass = true;
-                        }
-                    }
-                    let a = n.punkt(Vector3::new(p.x, sohle([p.x, p.z], hier), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
-                    if j > 0 && i > 0 {
-                        n.viereck(a - 1, a, a - 33, a - 34);
+        let mut n = Netz::default();
+        let (mut wasser, mut nass, mut tiefen) = (Netz::default(), false, [[0f32; 33]; 2]);
+        for (j, d) in
+            [0., 1., 2., 4., 6., 8., 11., 14., 17., 20., 24., 29., 35., 42., 51., 62., 76., 94., 116., 149., 190., 245., 315.].into_iter().enumerate()
+        {
+            for i in 0..=32 {
+                let p = (achse + seite * ((k * 32 + i) as f32 / 128.)) * (128. + d);
+                let h = |u: f32, v: f32| draussen(land, p.x + u, p.z + v);
+                let normale = Vector3::new(h(-1., 0.) - h(1., 0.), 2., h(0., -1.) - h(0., 1.)).normalized();
+                let hier = h(0., 0.);
+                let fluss = if land.wesen.fluss.is_empty() { 99. } else { land.wesen.zum_fluss([p.x, p.z]) };
+                let wald = wildnis(p.x + land.wesen.ferne, p.z) * (d / 5.).min(1.) * ((fluss - 6.) / 9.).clamp(0., 1.);
+                if !land.wesen.fluss.is_empty() {
+                    let farbe = stroemung(land, [p.x, p.z], hier);
+                    let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, sohle([p.x, p.z], hier)));
+                    tiefen[j % 2][i as usize] = hier;
+                    let i = i as usize;
+                    if j > 0 && i > 0 && tiefen.iter().any(|t| t[i] <= 0. || t[i - 1] <= 0.) {
+                        wasser.viereck(b - 1, b, b - 33, b - 34);
+                        nass = true;
                     }
                 }
-            }
-            let mut k = MeshInstance3D::new_alloc();
-            k.set_mesh(&n.fertig(&m));
-            k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-            eltern.add_child(&k);
-            if nass {
-                let mut k = MeshInstance3D::new_alloc();
-                k.set_mesh(&wasser.fertig(&boden.see));
-                k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-                eltern.add_child(&k);
-                fluesse.push(k);
+                let a = n.punkt(Vector3::new(p.x, sohle([p.x, p.z], hier), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
+                if j > 0 && i > 0 {
+                    n.viereck(a - 1, a, a - 33, a - 34);
+                }
             }
         }
+        (n, wasser, nass)
+    });
+    for (n, wasser, nass) in netze {
+        let mut k = MeshInstance3D::new_alloc();
+        k.set_mesh(&n.fertig(&m));
+        k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        eltern.add_child(&k);
+        if nass {
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_mesh(&wasser.fertig(&boden.see));
+            k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            eltern.add_child(&k);
+            fluesse.push(k);
+        }
+        crate::atem::atme();
     }
     fluesse
 }

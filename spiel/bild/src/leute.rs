@@ -275,14 +275,21 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
     [None, Some((Color::from_rgb(0.36, 0.68, 1.), 1.5)), Some((Color::from_rgb(1., 0.2, 0.12), 1.5))].map(|f| {
         let mut maske = lade::<ShaderMaterial>("res://shader/umriss.tres")?;
         if let Some((farbe, luft)) = f {
-            maske = maske.duplicate_resource();
-            let mut linie = maske.get_next_pass()?.duplicate_resource().cast::<ShaderMaterial>();
-            for x in [&mut maske, &mut linie] {
+            // The mask and behind it one line per corner.
+            let mut kette = vec![maske.duplicate_resource()];
+            while let Some(n) = kette[kette.len() - 1].get_next_pass() {
+                kette.push(n.duplicate_resource().cast::<ShaderMaterial>());
+            }
+            for x in &mut kette {
                 x.set_shader_parameter("farbe", &farbe.to_variant());
                 x.set_shader_parameter("luft", &luft.to_variant());
                 x.set_shader_parameter("ab", &15f32.to_variant());
             }
-            maske.set_next_pass(&linie);
+            for i in 1..kette.len() {
+                let hinten = kette[i].clone();
+                kette[i - 1].set_next_pass(&hinten);
+            }
+            maske = kette.swap_remove(0);
             let mut sicht = ShaderMaterial::new_gd();
             sicht.set_shader(&lade::<Shader>("res://shader/umriss_sicht.gdshader")?);
             sicht.set_render_priority(19);
@@ -292,9 +299,9 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
         Some(maske)
     })
 }
+thread_local!(static TUCH: std::cell::RefCell<Option<Gd<ArrayMesh>>> = const { std::cell::RefCell::new(None) });
 /// The red cloth of the robbers round the neck.
 fn halstuch(m: &Mensch, gestell: &mut Gd<Skeleton3D>) {
-    thread_local!(static TUCH: std::cell::RefCell<Option<Gd<ArrayMesh>>> = const { std::cell::RefCell::new(None) });
     let brust = format!("{}_chest", sorte(m));
     let (knochen, hals) = (gestell.find_bone(&brust), gestell.find_bone(&format!("{}_head", sorte(m))));
     let mesh = TUCH.with(|t| {
@@ -415,7 +422,7 @@ pub struct Leute {
     vorlagen: HashMap<&'static str, Gd<Node3D>>,
     /// Heads, bodies, hats and capes by name and level of detail.
     schrank: Schrank,
-    naht: Naht,
+    naht: std::rc::Rc<Naht>,
     stoff: Option<Gd<ShaderMaterial>>,
     buch: Buch,
     figuren: HashMap<u32, Figur>,
@@ -530,16 +537,17 @@ fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, l
     Some(a)
 }
 /// One figure each of man, woman and child, with only its own movements.
-fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Naht, Option<Gd<ShaderMaterial>>) {
+fn vorlagen(buch: &Buch) -> Vorlagen {
     let mut aus = HashMap::new();
     let mut schrank = HashMap::new();
     let mut naht = Naht::default();
     let mut stoff = None;
-    let Some(szene) = lade::<PackedScene>("res://leute/leute.glb") else {
-        return (aus, schrank, naht, stoff);
+    let Some(szene) = crate::formen::szene("leute") else {
+        return (aus, schrank, Default::default(), stoff);
     };
     for art in ["mann", "frau", "kind"] {
         let k = szene.instantiate_as::<Node3D>();
+        landschaft::atem::atme();
         for x in ["mann", "frau", "kind"] {
             if x != art {
                 if let Some(n) = k.try_get_node_as::<Node>(x) {
@@ -554,6 +562,7 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Naht, O
             };
             let mut neu = AnimationLibrary::new_gd();
             for n in alt.get_animation_list().iter_shared().filter(|n| n.to_string().starts_with(art)) {
+                landschaft::atem::atme();
                 let Some(mut a) = alt.get_animation(&n).and_then(|a| a.duplicate_resource().try_cast::<Animation>().ok()) else {
                     continue;
                 };
@@ -568,6 +577,7 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Naht, O
                 neu.add_animation(&n, &a);
             }
             for (name, leib, rechts, links) in MIT_WAFFE.into_iter().filter(|_| art != "kind") {
+                landschaft::atem::atme();
                 if let Some(a) = mit_armen(&neu, art, leib, rechts, links) {
                     neu.add_animation(&StringName::from(&format!("{art}_{name}")), &a);
                 }
@@ -597,19 +607,22 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Naht, O
                 schrank.insert(name, (m, h));
             }
             x.free();
+            landschaft::atem::atme();
         }
         // Else a copy would load all three figures again.
         let mut k = k;
         k.set_scene_file_path("");
         aus.insert(art, k);
     }
-    (aus, schrank, naht, stoff)
+    (aus, schrank, std::rc::Rc::new(naht), stoff)
 }
-impl Drop for Leute {
-    fn drop(&mut self) {
-        for (_, k) in self.vorlagen.drain() {
-            k.free();
-        }
+type Vorlagen = (HashMap<&'static str, Gd<Node3D>>, Schrank, std::rc::Rc<Naht>, Option<Gd<ShaderMaterial>>);
+// The three figures and their wardrobe are the same in every village.
+thread_local!(static VORLAGEN: std::cell::RefCell<Option<Vorlagen>> = const { std::cell::RefCell::new(None) });
+pub fn vergiss() {
+    TUCH.take();
+    for (_, k) in VORLAGEN.take().into_iter().flat_map(|v| v.0) {
+        k.free();
     }
 }
 fn sorte(m: &Mensch) -> &'static str {
@@ -798,7 +811,11 @@ impl Leute {
                 buch.clips.insert(format!("{art}_{name}"), c);
             }
         }
-        let (vorlagen, schrank, naht, stoff) = vorlagen(&buch);
+        let (vorlagen, schrank, naht, stoff) = VORLAGEN.with_borrow(Clone::clone).unwrap_or_else(|| {
+            let v = vorlagen(&buch);
+            VORLAGEN.set(Some(v.clone()));
+            v
+        });
         Self { wurzel, vorlagen, schrank, naht, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![], fackeln: Default::default(), feuer: vec![], liegendes: Default::default() }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
@@ -1189,6 +1206,7 @@ impl Leute {
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
+            landschaft::atem::atme();
             let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld));
             let m = ersatz.as_ref().unwrap_or(m);
             let beladen = handlast(m).map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });

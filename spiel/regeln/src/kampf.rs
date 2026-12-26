@@ -1075,6 +1075,7 @@ impl Welt {
                     let alt = self.geschichte.nachtwerk.unwrap_or_default();
                     let n = gefallen.len() as u16;
                     self.geschichte.nachtwerk = Some((alt.0 + n, alt.1 + b.koepfe.saturating_sub(n)));
+                    self.geschichte.tagwerk = (8. ..20.).contains(&self.stunde());
                 }
             }
             if let Some(g) = b.lager {

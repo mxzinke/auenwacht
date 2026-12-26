@@ -23,6 +23,9 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
 | `wappen.py` | Malt die drei Wappen der Herren für die Tafel, dieselben Formen wie `zimmerei/src/wappen.rs` |
+| `freigabe` | Baut die Bibliothek so, wie Spieler sie bekommen, neben das Projekt. `ladezeit` misst mit ihr |
+| `ladezeit [neu\|klein\|gross\|titel]` | Startet wie ein Doppelklick, klickt sich ins Dorf und sagt je Abschnitt Wanduhr, Prozessorzeit und längstes Bild, mit leerem und vollem Shadervorrat |
+| `titelbild` | Malt das Bild, das beim Start steht, bis die Stadt dahinter fertig ist. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 
@@ -42,6 +45,13 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
+
+## Laden
+
+- Alles, was ein Dorf braucht, entsteht in einer Arbeit mit Atempausen (`landschaft/src/atem.rs`, `bild/src/umzug.rs`). Wer dort etwas Langes einbaut, ruft dazwischen `atme()` oder `genug()`, sonst ruckt der Vorhang.
+- Mit `AUENWACHT_LADEZEIT=1` schreibt das Spiel, was wie lange dauert. `LANG 80 ms von a.rs:10 bis b.rs:20` heißt: zwischen diesen zwei Stellen fehlt eine Atempause.
+- Eine Spur mit `eilig` als erster Zeile drückt Knöpfe und lädt Stände schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
+- `godot/vorrat.sh` rechnet einmal aus, was man von den üblichen Häusern sieht (`haeuser.sicht`, 1,5 MB). `packen.sh` ruft es selbst.
 
 ## Was der Grafikchip braucht
 
