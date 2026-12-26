@@ -782,7 +782,7 @@ pub fn erntezeit(w: Ware) -> &'static [(usize, &'static str)] {
     match w {
         Ware::Korn => &[(2, "Ernte einmal im Jahr. Das muss reichen.")],
         Ware::Kohl => &[(2, "dann aber überall")],
-        Ware::Wolle => &[(0, "Schur. Die Schafe frieren trotzdem nicht.")],
+        Ware::Wolle => &[(0, "Schur im Mai. Die Schafe sind dagegen.")],
         _ => &[],
     }
 }
