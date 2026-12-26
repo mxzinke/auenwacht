@@ -156,12 +156,13 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             gras(w, p - d * 0.211, 0.284);
         }
     }
-    if w.nah {
+    if w.nah && matches!(art, Saege | Holzfaeller) {
+        abfall(w, art, hoch, farbe);
+    } else if w.nah {
         let (grund, c) = match art {
             Muehle | Backstube => (Z * (t * 0.434), KALK),
             Steinbruch => (Z * 1.68, STEIN),
             Schmiede => (Z * 1.49, METALL * 2.52),
-            Saege | Holzfaeller => (Z * (t * 0.314), STROH * 1.52),
             _ => (Z * (t * 0.33), BODEN * 0.86),
         };
         for j in 0..4 {
@@ -176,16 +177,88 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
                 let ecken: [V; 7] = std::array::from_fn(|k| q + kreis(TAU * k as f32 / 7.) * (gross * w.los.zw(0.7, 1.15)));
                 w.flaeche(0.934, Erde, farbe * (0.25 + 0.45 * weit) + c * (0.75 - 0.45 * weit), &ecken);
             }
-            for _ in 0..if staub > 0 { 0 } else { 11 } {
+            for _ in 0..if art == Steinbruch { 11 } else { 0 } {
                 let q = p + V(w.los.zw(-0.71, 0.71), 0.008, w.los.zw(-0.325, 0.217));
                 let x = kreis(w.los.zw(0., TAU)) * w.los.zw(0.045, 0.143);
-                let d = x.kreuz(Y) * if matches!(art, Saege | Holzfaeller) { 0.24 } else { 0.76 };
+                let d = x.kreuz(Y) * 0.76;
                 w.flaeche(0.934, Erde, c, &[q - x, q + d + Y * 0.019, q + x]);
                 w.flaeche(0.934, Erde, c * 0.81, &[q - x, q + x, q - d]);
             }
         }
     }
     w.los = saat;
+}
+
+/// Sawdust or chips where they fall: a flat drift with a ragged rim that thins out into the floor.
+/// Every corner has its own tone, so that neither rim nor facets show.
+pub fn wehe(w: &mut Werk, m: V, x: f32, z: f32, h: f32, c: V, grund: V) {
+    const N: usize = 26;
+    let los: [f32; 4] = std::array::from_fn(|_| w.los.zw(0., TAU));
+    let saum = |a: f32| 0.82 + 0.1 * (2. * a + los[0]).sin() + 0.08 * (5. * a + los[1]).sin() + 0.05 * (9. * a + los[2]).sin();
+    // Share of the way out, height, how much of the floor shows through.
+    const RING: [(f32, f32, f32); 5] = [(0.22, 0.94, 0.), (0.45, 0.62, 0.08), (0.68, 0.25, 0.35), (0.86, 0.07, 0.75), (1., 0., 1.)];
+    let punkt = |i: usize, k: usize| {
+        let a = TAU * (i % N) as f32 / N as f32;
+        let (r, y, _) = RING[k];
+        let y = y * (1. + 0.16 * (3. * a + los[3] + 7. * r).sin());
+        m + V(a.sin() * x, 0., a.cos() * z) * (r * saum(a)) + Y * (0.003 + h * y)
+    };
+    let ton = |i: usize, k: usize| {
+        let t = RING[k].2;
+        let bunt = 1. + 0.09 * ((i % N) as f32 * 2.4 + k as f32 * 1.7).sin();
+        c * ((1. - t) * bunt) + grund * t
+    };
+    for i in 0..N {
+        w.flaeche(0.934, Erde, c, &[m + Y * (h + 0.003), punkt(i, 0), punkt(i + 1, 0)]);
+        w.toene(Erde, &[c, ton(i, 0), ton(i + 1, 0)]);
+        for k in 1..RING.len() {
+            w.flaeche(0.934, Erde, c, &[punkt(i, k - 1), punkt(i, k), punkt(i + 1, k), punkt(i + 1, k - 1)]);
+            w.toene(Erde, &[ton(i, k - 1), ton(i, k), ton(i + 1, k), ton(i + 1, k - 1)]);
+        }
+    }
+}
+/// What saw and axe leave on the floor.
+fn abfall(w: &mut Werk, art: Art, hoch: f32, grund: V) {
+    let mehl = V(2.5, 1.62, 0.82);
+    let boden = Y * hoch;
+    if art == Saege {
+        // Below the cut. The way round the trestle stays clear.
+        wehe(w, boden + V(0.05, 0., -0.12), 1.2, 0.95, 0.07, mehl, grund);
+        // Slabs with the bark on, the first cut of every trunk.
+        for (i, (x, z, s)) in [(-1.62, 1.62, 0.03), (-1.38, 1.57, -0.05), (-1.51, 1.6, 0.02)].into_iter().enumerate() {
+            let y = hoch + if i == 2 { 0.1 } else { 0.012 };
+            let l = V(s, 0., 0.62 - 0.05 * i as f32);
+            schwarte(w, V(x, y, z), l, 0.115);
+        }
+    } else {
+        wehe(w, boden + V(0.3, 0., -0.05), 1.0, 0.82, 0.03, mehl * 0.7, grund);
+    }
+    // Chips lie thick near the work and lose themselves towards the yard.
+    let (m, x, z, n) = if art == Saege { (V(0.1, 0., 0.3), 1.25, 1.1, 40) } else { (V(0.3, 0., 0.05), 1.25, 1.05, 62) };
+    for _ in 0..n {
+        let (a, weit) = (kreis(w.los.zw(0., TAU)), w.los.zw(0.12, 1.).powf(0.8));
+        let q = boden + m + V(a.0 * x * weit, 0.03 + 0.012 * (1. - weit), a.2 * z * weit);
+        let gross = if art == Saege { w.los.zw(0.018, 0.045) } else { w.los.zw(0.03, 0.075) };
+        let u = kreis(w.los.zw(0., TAU));
+        let v = u.kreuz(Y) * (gross * w.los.zw(0.3, 0.55));
+        let u = u * gross;
+        let kipp = Y * w.los.zw(0.004, 0.02);
+        let c = if w.los.zw(0., 1.) < 0.22 { V(0.36, 0.2, 0.11) } else { mehl * w.los.zw(0.55, 0.95) };
+        w.flaeche(0.934, Erde, c, &[q - u - v * 0.7 - kipp, q - u * 0.8 + v - kipp * 0.6, q + u + v * 0.6 + kipp, q + u * 0.9 - v + kipp]);
+    }
+}
+/// A slab: flat where the saw went, round and rough on the other side. `l` is half its length.
+fn schwarte(w: &mut Werk, m: V, l: V, r: f32) {
+    let quer = Y.kreuz(l).eins();
+    let bogen: Vec<V> = (0..=5).map(|i| (i as f32 / 5. * PI).sin_cos()).map(|(s, c)| quer * (r * c) + Y * (r * 0.72 * s)).collect();
+    for p in bogen.windows(2) {
+        w.flaeche(0.936, Balken, EICHE * 0.85, &[m - l + p[1], m + l + p[1], m + l + p[0], m - l + p[0]]);
+    }
+    let kopf = |s: f32| bogen.iter().map(|&p| m + l * s + p).collect::<Vec<_>>();
+    w.flaeche(0.936, Balken, HOLZ * 1.2, &kopf(1.));
+    let mut vorn = kopf(-1.);
+    vorn.reverse();
+    w.flaeche(0.936, Balken, HOLZ * 1.2, &vorn);
 }
 
 pub fn weide(w: &mut Werk) {
