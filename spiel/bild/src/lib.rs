@@ -51,6 +51,7 @@ mod tuer;
 mod wehr;
 mod winterzeichen;
 mod wirkung;
+mod gewitter;
 mod zeichen;
 mod zeichenfaden;
 mod zettel;
@@ -103,6 +104,7 @@ struct Teile {
     fest: festplatz::Festplatz,
     winter: winterzeichen::Winterzeichen,
     wirkung: wirkung::Wirkung,
+    gewitter: gewitter::Gewitter,
     belagerung: wehr::Belagerung,
     truppe: truppe::Truppe,
     kamera: kamera::Kamera,
@@ -995,6 +997,12 @@ impl INode3D for Spiel {
             t.leute.gaenger(t.kamera.knoten.get_position());
             t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
             t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
+        });
+        heil::teil("Gewitter", || {
+            if t.gewitter.zeige(&self.welt, &mut t.kamera, tempo, dt) {
+                let b = t.kamera.ist;
+                t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
+            }
         });
         heil::teil("Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
@@ -3867,6 +3875,15 @@ impl Spiel {
             self.welt.eis = self.welt.eis_um(self.welt.zeit);
             if let Some(t) = &mut self.teile {
                 t.leute.neu_ankleiden();
+            }
+            return;
+        }
+        // blitz FAR [SEC]: lightning, so many metres away; it stands still for SEC.
+        if l[0] == "blitz" {
+            let weit = l.get(1).and_then(|w| w.parse().ok()).unwrap_or(120.);
+            if let Some(t) = &mut self.teile {
+                t.gewitter.haelt = z(2);
+                t.gewitter.schlag(&t.kamera, weit);
             }
             return;
         }

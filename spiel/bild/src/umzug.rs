@@ -270,6 +270,7 @@ impl Spiel {
             let ton = lade("Ton", || ton::Ton::neu(&mut b));
             atme();
             let wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
+            let gewitter = lade("Gewitter", || gewitter::Gewitter::neu(&mut b));
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -319,7 +320,7 @@ impl Spiel {
                 atme();
             }
             let tafel = tisch.take().expect("the sheets lie on the table");
-            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
+            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, gewitter, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
             drop(ganz);
             (welt, t, beiwagen)
         });

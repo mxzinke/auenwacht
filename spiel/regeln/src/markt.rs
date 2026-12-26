@@ -143,7 +143,7 @@ pub const GELAEUT: f32 = 16.;
 pub const VERBRAUCHT: f32 = 0.5;
 /// Thalers each dealer pays for his place on the square, for every rank of the village once more: where more people come by it is worth more.
 /// At the annual fair twice as much. Before the gate nobody asks for any.
-pub const STANDGELD: i32 = 2;
+pub const STANDGELD: i32 = 3;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
     pub(crate) fn buehnenseite(&self, strasse: Ort) -> usize {
