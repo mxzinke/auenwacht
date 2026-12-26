@@ -96,6 +96,10 @@ kantenlicht={
 "type": "float",
 "value": 1.0
 }
+wiesenlicht={
+"type": "float",
+"value": 1.0
+}
 regen={
 "type": "float",
 "value": 0.0

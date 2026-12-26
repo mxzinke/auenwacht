@@ -828,3 +828,22 @@ pub fn regen(spieler: &mut Gd<AnimationPlayer>, gestell: &mut Gd<Skeleton3D>, se
     spieler.advance(sekunden as f64);
     gestell.advance(sekunden as f64);
 }
+
+#[cfg(test)]
+mod proben {
+    /// The editor bakes the shaders without the game, and all it knows then of what they share is what the project says.
+    #[test]
+    fn was_alle_shader_teilen_kennt_auch_das_projekt() {
+        let godot = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../godot");
+        let projekt = std::fs::read_to_string(godot.join("project.godot")).unwrap();
+        let mut fehlt = std::collections::BTreeSet::new();
+        for f in ["natur", "shader"].iter().flat_map(|o| std::fs::read_dir(godot.join(o)).unwrap()).map(|f| f.unwrap().path()) {
+            if f.extension().is_some_and(|e| e == "gdshader" || e == "gdshaderinc") {
+                let text = std::fs::read_to_string(&f).unwrap();
+                let namen = text.lines().filter_map(|z| z.trim().strip_prefix("global uniform ")?.split([':', ';', '=']).next()?.split_whitespace().last().map(str::to_string));
+                fehlt.extend(namen.filter(|n| !projekt.contains(&format!("\n{n}={{"))));
+            }
+        }
+        assert!(fehlt.is_empty(), "not in [shader_globals]: {fehlt:?}");
+    }
+}

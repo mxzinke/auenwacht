@@ -1,5 +1,6 @@
 //! One figure each of man, woman and child, their wardrobe, and the movements put together from two.
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
@@ -92,7 +93,8 @@ pub(super) fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rech
     Some(a)
 }
 /// One figure each of man, woman and child, with only its own movements.
-fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>) -> (Vorlagen, Option<Tuch>) {
+/// Told to stop it leaves the rest undone; what is there still has to be freed.
+fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>, ab: &AtomicBool) -> (Vorlagen, Option<Tuch>) {
     let mut aus = HashMap::new();
     let mut schrank = HashMap::new();
     let mut naht = Naht::default();
@@ -101,7 +103,8 @@ fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>) -> (Vorlagen, Option<Tu
         return ((aus, schrank, Default::default(), None), None);
     };
     let mut wache = crate::formen::Wache::default();
-    for art in ["mann", "frau", "kind"] {
+    let weiter = || !ab.load(Relaxed);
+    for art in ["mann", "frau", "kind"].into_iter().take_while(|_| weiter()) {
         let k = wache.nimm(szene.instantiate_as::<Node3D>());
         landschaft::atem::atme();
         for x in ["mann", "frau", "kind"] {
@@ -117,7 +120,7 @@ fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>) -> (Vorlagen, Option<Tu
                 continue;
             };
             let mut neu = AnimationLibrary::new_gd();
-            for n in alt.get_animation_list().iter_shared().filter(|n| n.to_string().starts_with(art)) {
+            for n in alt.get_animation_list().iter_shared().filter(|n| n.to_string().starts_with(art)).take_while(|_| weiter()) {
                 landschaft::atem::atme();
                 let Some(mut a) = alt.get_animation(&n).and_then(|a| a.duplicate_resource().try_cast::<Animation>().ok()) else {
                     continue;
@@ -132,7 +135,7 @@ fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>) -> (Vorlagen, Option<Tu
                 a.set_loop_mode(if kreis { LoopMode::LINEAR } else { LoopMode::NONE });
                 neu.add_animation(&n, &a);
             }
-            for (name, leib, rechts, links) in MIT_WAFFE.into_iter().filter(|_| art != "kind") {
+            for (name, leib, rechts, links) in MIT_WAFFE.into_iter().filter(|_| art != "kind").take_while(|_| weiter()) {
                 landschaft::atem::atme();
                 if let Some(a) = mit_armen(&neu, art, leib, rechts, links) {
                     neu.add_animation(&StringName::from(&format!("{art}_{name}")), &a);
@@ -172,9 +175,9 @@ fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>) -> (Vorlagen, Option<Tu
 /// Its colours and its weave.
 type Tuch = [Option<Gd<Texture2D>>; 2];
 type Alles = (Buch, (Vorlagen, Option<Tuch>));
-fn lies(szene: Option<Gd<PackedScene>>) -> Alles {
+fn lies(szene: Option<Gd<PackedScene>>, ab: &AtomicBool) -> Alles {
     let buch = Leute::buch();
-    let v = vorlagen(&buch, szene);
+    let v = vorlagen(&buch, szene, ab);
     (buch, v)
 }
 thread_local!(static VORGRIFF: std::cell::RefCell<Option<crate::vorgriff::Vorgriff<Alles>>> = const { std::cell::RefCell::new(None) });
@@ -188,15 +191,15 @@ pub fn vorarbeit_los() {
     if GEWOLLT.get() && crate::formen::gelesen("leute") {
         GEWOLLT.set(false);
         let szene = crate::vorgriff::Hinueber(crate::formen::szene("leute"));
-        VORGRIFF.set(Some(crate::vorgriff::Vorgriff::neu(move |_| {
+        VORGRIFF.set(Some(crate::vorgriff::Vorgriff::neu(move |ab| {
             let szene = szene;
-            lies(szene.0)
+            lies(szene.0, ab)
         })));
     }
 }
 pub(super) fn hole() -> (Buch, Vorlagen) {
     GEWOLLT.set(false);
-    let (buch, (mut v, tuch)) = VORGRIFF.take().and_then(|v| v.hole()).unwrap_or_else(|| lies(crate::formen::szene("leute")));
+    let (buch, (mut v, tuch)) = VORGRIFF.take().and_then(|v| v.hole()).unwrap_or_else(|| lies(crate::formen::szene("leute"), &AtomicBool::new(false)));
     v.3 = tuch.map(|[farbe, relief]| {
         let mut s = ShaderMaterial::new_gd();
         s.set_shader(&load::<Shader>("res://shader/kleid.gdshader"));
@@ -213,7 +216,7 @@ thread_local!(pub(super) static VORLAGEN: std::cell::RefCell<Option<Vorlagen>> =
 pub fn vergiss() {
     TUCH.take();
     // Whoever is still at it brings what has to be freed.
-    if let Some((_, (v, _))) = VORGRIFF.take().and_then(|v| v.hole()) {
+    if let Some((_, (v, _))) = VORGRIFF.take().and_then(|v| v.genug().hole()) {
         v.0.into_values().for_each(|k| k.free());
     }
     for (_, k) in VORLAGEN.take().into_iter().flat_map(|v| v.0) {

@@ -24,6 +24,11 @@ impl<T> Vorgriff<T> {
         let hoert = ab.clone();
         Self { faden: Some(std::thread::spawn(move || Hinueber(tu(&hoert)))), ab }
     }
+    /// It may stop where it is and hand over what it has.
+    pub fn genug(self) -> Self {
+        self.ab.store(true, Relaxed);
+        self
+    }
     /// What it has made, as soon as it is there. Nothing: it broke off.
     pub fn hole(mut self) -> Option<T> {
         let f = self.faden.take()?;

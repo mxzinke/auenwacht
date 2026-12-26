@@ -57,7 +57,7 @@ Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kur
 
 - [ ] 60 Bilder je Sekunde in voller Schärfe auf dem MacBook Air, 99 von 100 Bildern unter 20 ms. Stand 26.12., Build.3 auf dem M2: 40 Bilder, 99 von 100 unter 28 ms, der Grafikchip braucht 25 ms (Build.1: 23 Bilder und 43 ms, dort mit einem Viertel mehr Bildpunkten). Schwächste Stelle ist der Winteranfang mit 23 Bildern und 42 ms ([Messung](messungen/2026-12-26-m2-air-build3.txt))
 - [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 %
-- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden. Stand 26.12. auf der P530: einen großen Stand aus dem laufenden Spiel laden 9 bis 12 s
+- [ ] Vom Doppelklick bis zum Dorf höchstens fünf Sekunden. Stand 26.12. auf der P530: täglicher Start bis zum Auftritt 7 bis 13 s, einen großen Stand laden 7 bis 12 s, je nach Last ([Messung](messungen/2026-12-26-ladezeit.md)). Auf dem M2 zuletzt mit Build.1 gemessen
 
 ## Etappe 1: Spielbarer Kern
 
