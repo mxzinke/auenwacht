@@ -1756,8 +1756,16 @@ impl Welt {
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
         // Spare wheels lean at the cart shed, the cart stops short of them.
         let z = if b.art == Karrenschuppen { z + 0.95 } else { z };
-        let platz = |q: f32| [b.welt([q, z + 4.6]), b.welt([q, z + 2.2]), b.welt([q, 0.])];
-        [x - 0.7, 0.7 - x].map(platz).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.frei(p[1])).unwrap_or(platz(0.))
+        let platz = |q: f32, r: f32| [b.welt([q, z + 4.6]), b.welt([q, z + r]), b.welt([q, 0.])];
+        let seiten = [x - 0.7, 0.7 - x];
+        let t = b.tuer();
+        if let Some(p) = seiten.map(|q| platz(q, 2.2)).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.sieht(t, p[1]) && self.karte.sieht(p[1], p[0])) {
+            return p;
+        }
+        // A wall or a neighbour stands close in front: what is left on this side of it, and be it the doorstep.
+        let eng = [2.2, 1.6, 1.1].into_iter().flat_map(|r| [seiten[0], seiten[1], 0.].map(|q| platz(q, r)));
+        let [_, hier, blick] = eng.into_iter().find(|p| self.karte.frei(p[1]) && self.karte.sieht(t, p[1])).unwrap_or([t, t, b.ort]);
+        [hier, hier, blick]
     }
     /// With a cart one comes straight up to a door and stops before the step: the cart fits in between, the ox stands clear of porch and benches.
     fn zufahrt(&self, m: &Mensch, p: &mut Plan) {
@@ -3487,6 +3495,25 @@ mod tests {
             }
         }
         assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
+    }
+    /// The town wall runs close past the shed: whoever fetches the cart must not stand in the wall or beyond it.
+    #[test]
+    fn der_karren_steht_diesseits_der_mauer() {
+        for vor in [2., 2.6, 3.2, 3.8, 4.4, 5., 5.6, 6.2] {
+            let mut w = Welt::neu(1);
+            let id = w.stelle_hin(Karrenschuppen, [16., -15.], 0.);
+            let b = w.bau(id).unwrap().clone();
+            let tief = b.mass()[1] / 2.;
+            for x in [-10., -5., 0., 5., 10.] {
+                w.stelle_hin(crate::Art::Mauer, b.welt([x, tief + vor]), 0.);
+            }
+            w.nach_dem_laden();
+            let b = w.bau(id).unwrap();
+            for platz in &w.stellplatz(b)[..2] {
+                let lang = w.karte.suche(b.tuer(), *platz).map(|p| p.iter().fold((0., b.tuer()), |(l, a), &o| (l + abstand(a, o), o)).0);
+                assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
+            }
+        }
     }
     /// One piece of a wall is still to be built, and more come to help than have room beside it.
     #[test]
