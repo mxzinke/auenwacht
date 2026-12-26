@@ -2405,13 +2405,13 @@ impl Tafel {
             let mut z = w.zeile(5);
             let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
-            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 34., liest, "Was war los?", Wunsch::Nachlese));
-            sp.add_child(&w.knopf(bild("bau", "burg"), 34., false, "Zur Burg", Wunsch::Burg));
-            sp.add_child(&w.knopf(bild("knopf", "karte"), 34., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-            sp.add_child(&w.knopf(bild("knopf", "boden"), 34., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
-            sp.add_child(&w.knopf(bild("knopf", "markt"), 34., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
-            sp.add_child(&w.knopf(bild("knopf", "leute"), 34., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
-            sp.add_child(&w.knopf(bild("knopf", "buch"), 34., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
+            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
+            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
+            sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+            sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            sp.add_child(&w.knopf(bild("knopf", "buch"), 38., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
             z.add_child(&sp);
             let mut r = w.rahmen("leiste", 10.);
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
@@ -4538,7 +4538,7 @@ impl Werk {
             None => {}
         }
         z.add_child(&self.luft());
-        z.add_child(&self.buchknopf(28., crate::hausbuchtexte::Seite::Ware(w)));
+        z.add_child(&self.buchknopf(34., crate::hausbuchtexte::Seite::Ware(w)));
         s.add_child(&z);
         r.add_child(&s);
         r.set_h_size_flags(SizeFlags::EXPAND_FILL);
@@ -5455,7 +5455,7 @@ impl Werk {
             v.add_child(&self.titel(t, 26, false));
             // One label per paragraph block keeps long texts quick.
             for stueck in text.split("\n\n") {
-                v.add_child(&self.satz(stueck.trim(), 15, (BLATTBREITE - ROLLBALKEN - 20.) / SCHRIFT.get()));
+                v.add_child(&self.satz(stueck.trim(), 16, (BLATTBREITE - ROLLBALKEN - 20.) / SCHRIFT.get()));
             }
         }
         rolle.add_child(&v);

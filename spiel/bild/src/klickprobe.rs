@@ -23,6 +23,8 @@ pub struct Klickprobe {
 }
 impl Klickprobe {
     pub fn neu(name: String) -> Self {
+        // A game that waits for orders does not draw by itself.
+        RenderingServer::singleton().set_render_loop_enabled(true);
         Self { name, bilder: vec![], kam: vec![], um: 0., zuletzt: usize::MAX }
     }
     pub fn kommt(&mut self, e: &Gd<InputEvent>) {
@@ -43,6 +45,11 @@ impl Klickprobe {
         b.convert(image::Format::L8);
         let (w, h) = (b.get_width() / 2, b.get_height() / 2);
         b.resize_ex(w, h).interpolation(image::Interpolation::BILINEAR).done();
+        // BILDER=FOLDER keeps them, to see what it is that comes later.
+        let ordner = std::env::var("BILDER").unwrap_or_default();
+        if !ordner.is_empty() {
+            b.save_jpg(&format!("{ordner}/{} {:02}.jpg", self.name, self.bilder.len()));
+        }
         let kam = std::mem::take(&mut self.kam);
         if !kam.is_empty() {
             self.zuletzt = self.bilder.len();
@@ -60,7 +67,7 @@ impl Klickprobe {
             let kam = if w[0].kam.is_empty() { String::new() } else { format!("{} [{:.1} ms] ", w[0].kam.join("+"), w[0].faden) };
             format!("{kam}{:.1}", anders(&w[0].davor, &w[1].davor))
         });
-        format!("MESS {} | {}", self.name, teile.collect::<Vec<_>>().join(" | "))
+        format!("SPUR MESS {} | {}", self.name, teile.collect::<Vec<_>>().join(" | "))
     }
 }
 /// Every word and every button that can be seen, by its size in points of the window. Order: masse [WORDS_BELOW [BUTTONS_BELOW]].
