@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Was das Laden kostet:  ladezeit [neu|klein|gross|titel …] [KERNE=n] [ALLES=ms]
+Startet das Spiel wie ein Doppelklick mit Titelbild, klickt sich ins Dorf und sagt, was wie lange dauert, erst mit leerem, dann mit vollem Shadervorrat.
+  Uhr = Wanduhr, Faden = Prozessorzeit des Hauptfadens, alle = Prozessorzeit aller Fäden, in ms. Auf einem belegten Rechner zählt nur die Prozessorzeit.
+  KERNE=n lässt dem Spiel nur n Kerne, ALLES=20 zeigt dazu alles, was den Hauptfaden 20 ms oder überhaupt eine Sekunde kostet, NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal.
+  Gemessen wird der Bau aus  werkzeug/freigabe,  denn der Werkzeug-Bau rechnet langsamer und merkt sich mehr."""
+import os, re, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SPIEL = Path(__file__).resolve().parent.parent
+CACHE = Path.home() / ".cache"
+STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
+HEIM = CACHE / "auenwacht-werk/ladezeit" / SPIEL.parent.name
+GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
+FREI = HEIM / "godot"
+PROJEKT = FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
+WEGE = {
+    "titel": ["warte 60"],
+    "neu": ["warte 60", "knopf Neues Dorf", "warte 40", "knopf Hier anfangen", "warte 150"],
+    "klein": ["warte 60", "stand laden 1", "warte 150"],
+    "gross": ["warte 60", "stand laden 2", "warte 150"],
+}
+if not os.environ.get("DRAN_LADEZEIT"):
+    os.environ["DRAN_LADEZEIT"] = "1"
+    os.execv(str(SPIEL / "werkzeug/dran"), ["dran", "spiel", sys.executable, *sys.argv])
+
+
+def lauf(weg, daten):
+    nutzer = daten / "Auenwacht"
+    nutzer.mkdir(parents=True, exist_ok=True)
+    for i, n in ((1, "b1-tag6"), (2, "b4-tag60")):
+        shutil.copy(STAENDE / f"{n}.json", nutzer / f"dorf-{i}.json")
+    (nutzer / "dorf-0.json").unlink(missing_ok=True)
+    spur = daten / "spur.txt"
+    spur.write_text("\n".join([*WEGE[weg], "ende"]) + "\n")
+    env = dict(os.environ, MESA_VK_WSI_DEBUG="sw", XDG_DATA_HOME=str(daten), MESA_SHADER_CACHE_DIR=str(daten / "mesa"), AUENWACHT_LADEZEIT="1")
+    haken = SPIEL.parent / ".local/gpu/node.so"
+    if haken.exists():
+        env["LD_PRELOAD"] = str(haken)
+    fest = ["taskset", "-c", f"0-{int(os.environ['KERNE']) - 1}"] if os.environ.get("KERNE") else []
+    p = [*fest, "xvfb-run", "-a", "-s", "-screen 0 2560x1664x24", *(f"{GODOT} --path {PROJEKT}".split()), "--audio-driver", "Dummy",
+         "--disable-vsync", "--resolution", "1440x900", "--", "--titel", "--spur", str(spur)]
+    try:
+        aus = subprocess.run(p, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=int(os.environ.get("FRIST", 280)), cwd=SPIEL).stdout
+    except subprocess.TimeoutExpired as e:
+        aus = (e.stdout or b"").decode(errors="replace") + "\nZU LANGE"
+    (HEIM / f"{weg}-{daten.name}.log").write_text(aus)
+    return aus
+
+
+def zeige(aus):
+    alles = os.environ.get("ALLES")
+    marke, bilder = None, []
+    for z in aus.splitlines():
+        if m := re.match(r"LADE +(\d+) (.+?) +Uhr +(\d+)  Faden +(\d+)  alle +(\d+)", z):
+            name, (um, uhr, faden, alle) = m[2].strip(), (int(m[i]) for i in (1, 3, 4, 5))
+            if re.match(r"Bild \d+$", name):
+                bilder.append((uhr, faden))
+            if re.match(r"Spiel bereit|VORHANG|MENÜ|KLICK|STEHT|FARBEN DA", name):
+                if marke:
+                    lang = lambda i: max((b[i] for b in bilder), default=0)
+                    print(f"{marke[0]:>30} → {name:<30} Uhr {um - marke[1]:>6}  Faden {faden - marke[2]:>6}  alle {alle - marke[3]:>6}   längstes Bild: Uhr {lang(0)}, Faden {lang(1)}")
+                else:
+                    print(f"{'Programmstart':>30} → {name:<30} Uhr {um:>6}  Faden {faden:>6}  alle {alle:>6}")
+                marke, bilder = (name, um, faden, alle), []
+            elif alles and (faden >= float(alles) or uhr >= 1000):
+                print(z)
+        elif re.search(r"panic|SCRIPT ERROR|SHADER ERROR|ZU LANGE", z):
+            print(z[:300])
+
+
+HEIM.mkdir(parents=True, exist_ok=True)
+for weg in [a for a in sys.argv[1:] if a in WEGE] or list(WEGE):
+    for wie in ("leer", "voll"):
+        if os.environ.get("NUR", wie) != wie:
+            continue
+        daten = HEIM / "daten"
+        if wie == "leer" and not os.environ.get("WARM"):
+            shutil.rmtree(daten, ignore_errors=True)
+        daten.mkdir(exist_ok=True)
+        print(f"== {weg}, Shadervorrat {wie}, Last {os.getloadavg()[0]:.0f}", flush=True)
+        zeige(lauf(weg, daten))

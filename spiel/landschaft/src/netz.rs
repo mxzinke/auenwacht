@@ -36,7 +36,10 @@ impl Netz {
     pub fn dreiecke(&self) -> usize {
         self.kanten.len() / 3
     }
-    pub fn fertig(self, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
+    pub fn leer(&self) -> bool {
+        self.kanten.is_empty()
+    }
+    pub fn fertig(&self, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
         let mut daten = VarArray::new();
         daten.resize(A::MAX.ord() as usize, &Variant::nil());
         for (art, werte) in [
