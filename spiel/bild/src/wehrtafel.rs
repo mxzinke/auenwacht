@@ -58,10 +58,10 @@ impl Werk {
         }
         let [wachen, mutige] = welt.verfolger();
         let hell = welt.nachsetzen_moeglich();
-        let spaet = "Erst wenn es hell ist. Bis zum Abend sitzen sie da.";
+        let spaet = "Erst bei Tag. Abends sind sie über alle Berge.";
         let gabeln = welt.dorf().any(|m| m.miliz > 0);
         let mut z = self.zeile(12);
-        let mut wache = self.knopf(bild("knopf", "wache"), 62., false, &if !hell { spaet.to_string() } else if wachen == 0 { "Dafür braucht es Wachen. Die wohnen im Wachturm.".into() } else { format!("Alle {wachen} Wachen holen es zurück") }, Wunsch::Tu(Befehl::Nachsetzen(id, false)));
+        let mut wache = self.knopf(bild("knopf", "wache"), 62., false, &if !hell { spaet.to_string() } else if wachen == 0 { "Dafür braucht es Wachen. Die wohnen im Wachturm.".into() } else { format!("Mit {wachen} Wachen hinterher!") }, Wunsch::Tu(Befehl::Nachsetzen(id, false)));
         let mut volk = self.knopf(bild("knopf", "leute"), 62., false, &if hell { format!("Mit Mistgabeln: {mutige} Leute gehen mit. Morgen schlafen sie aus.") } else { spaet.into() }, Wunsch::Tu(Befehl::Nachsetzen(id, true)));
         if b.verfolgt {
             self.bestellt(if gabeln { &mut volk } else { &mut wache });
@@ -76,7 +76,7 @@ impl Werk {
             z.add_child(&self.wagnis(wache, (wachen > 0).then(|| welt.aussicht(id, false)), hell && wachen > 0));
             z.add_child(&self.wagnis(volk, (mutige > 0).then(|| welt.aussicht(id, true)), hell && mutige > 0));
             z.add_child(&self.luft());
-            z.add_child(&self.wagnis(self.knopf(bild("knopf", "nein"), 62., false, "Ziehen lassen. Es war nur Zeug.", Wunsch::Tu(Befehl::Ziehen(id))), None, true));
+            z.add_child(&self.wagnis(self.knopf(bild("knopf", "nein"), 62., false, "Mit der Beute ziehen lassen", Wunsch::Tu(Befehl::Ziehen(id))), None, true));
         }
         t.add_child(&z);
         Some(t)
@@ -89,7 +89,7 @@ impl Werk {
             return None;
         }
         let mut z = self.zeile(12);
-        z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Haltet ihn! Er lässt alles fallen und rennt. Dann ist er weg.", Wunsch::Tu(Befehl::Haltet(m.id))));
+        z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Ruf laut! Er lässt die Beute fallen und nimmt Reißaus.", Wunsch::Tu(Befehl::Haltet(m.id))));
         let hinter = welt.dorf().filter(|x| x.ziel == Some(m.id)).count();
         let wachen = welt.dorf().any(|x| welt.ist_wache(x));
         let mut k = self.knopf(bild("knopf", "wache"), 62., false, if hinter > 0 { "Sie schleichen sich an" } else if wachen { "Zwei Wachen, ganz leise. Wen sie kriegen, der fegt." } else { "Dafür braucht es Wachen. Die wohnen im Wachturm." }, Wunsch::Tu(Befehl::Stellen(m.id)));
