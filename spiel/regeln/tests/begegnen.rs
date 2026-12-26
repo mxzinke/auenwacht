@@ -20,12 +20,12 @@ fn dorf(tage: f32) -> Welt {
 /// A square in the west. The village may have laid out a field there itself, and then the steps of the stage would end in the cabbages.
 fn markt_hin(w: &mut Welt) -> u32 {
     let passt = |o: Ort| {
-        let platz: Vec<Ort> = (0..400).map(|k| [o[0] + (k % 20) as f32 - 9.5, o[1] + (k / 20) as f32 - 9.5]).collect();
+        let platz: Vec<Ort> = (0..361).map(|k| [o[0] + (k % 19) as f32 - 9., o[1] + (k / 19) as f32 - 9.]).collect();
         let hoch = platz.iter().map(|&p| w.land.y(p));
         platz.iter().all(|&p| !w.land.nass(p) && !w.bauten.iter().any(|b| b.drin(p, 0.5))) && hoch.clone().fold(f32::MIN, f32::max) - hoch.fold(f32::MAX, f32::min) < 2.8
     };
     let o =
-        (0..3600).map(|k| (k as f32 * 2.4, 0.8 * (k as f32).sqrt())).map(|(a, r)| [-34. + r * a.sin(), 26. + r * a.cos()]).find(|&o| passt(o)).expect("kein Platz für den Markt");
+        (0..3600).map(|k| (k as f32 * 2.4, 1.3 * (k as f32).sqrt())).map(|(a, r)| [-34. + r * a.sin(), 26. + r * a.cos()]).find(|&o| passt(o)).expect("kein Platz für den Markt");
     w.stelle_hin(Art::Marktplatz, o, 0.)
 }
 #[test]

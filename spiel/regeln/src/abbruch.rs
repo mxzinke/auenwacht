@@ -78,7 +78,9 @@ impl Welt {
                 stuecke.push(b.id);
             }
             if weg {
-                stuecke.into_iter().for_each(|id| self.raeume_bau(id, false));
+                stuecke.iter().for_each(|&id| self.raeume_bau(id, false));
+                stuecke.retain(|&id| self.bau(id).is_some_and(Bau::unberuehrt));
+                self.bauten_fort(&stuecke);
             }
             return Ok(());
         }
@@ -91,9 +93,9 @@ impl Welt {
                 _ => {}
             }
         }
-        // A yard where nothing is built yet is cleared at once, and what was carried there lies beside it.
-        if b.art.burgteil() && b.unberuehrt() {
-            self.bauten_fort(&[id]);
+        // Where nothing stands yet there is nothing to take down: the site is gone at once, and what was carried there lies beside it.
+        if !b.abriss && (b.unberuehrt() || b.baugrube()) {
+            self.grube_raeumen(id);
             return Ok(());
         }
         let (fertig, weg) = (b.fertig(), b.abriss);
@@ -111,6 +113,13 @@ impl Welt {
             }
         }
         Ok(())
+    }
+    fn grube_raeumen(&mut self, id: u32) {
+        if let Some(b) = self.bau_mut(id) {
+            let heil = b.heraus(0);
+            heil.into_iter().for_each(|w| self.buch.rein[w as usize] += 1);
+        }
+        self.bauten_fort(&[id]);
     }
     fn abbruch_beginnt(&mut self, id: u32) {
         self.herberge_raeumen(id);

@@ -108,6 +108,8 @@ pub struct Bau {
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
+/// Until then they only dig.
+pub(crate) const GRUBE: f32 = 0.14;
 impl Bau {
     /// Whether this good leaves the house as its work.
     pub fn macht(&self, w: Ware) -> bool {
@@ -333,6 +335,23 @@ impl Bau {
     /// Not one stone of it is set.
     pub fn unberuehrt(&self) -> bool {
         self.fortschritt <= 0. && self.verbaut.summe() == 0
+    }
+    /// Pegs, strings and a hole in the ground, but no wall yet.
+    pub fn baugrube(&self) -> bool {
+        self.fortschritt < GRUBE && self.stufe == 0 && self.kirche.is_none() && self.wehr.as_ref().is_none_or(|w| w.steht.is_none())
+    }
+    /// Takes out again what is built in, down to so many pieces, and tells what of it is still whole: two thirds of the wood can be used again.
+    pub(crate) fn heraus(&mut self, bleibt: u16) -> Vec<Ware> {
+        let mut heil = vec![];
+        while self.verbaut.summe() > bleibt {
+            let (w, _) = self.verbaut.paare().last().unwrap();
+            self.verbaut[w] -= 1;
+            if self.verbaut.summe() % 3 != 0 {
+                self.lager[w] += 1;
+                heil.push(w);
+            }
+        }
+        heil
     }
     /// Loads that fit in; a grown castle has deeper cellars.
     pub fn raum(&self) -> u16 {

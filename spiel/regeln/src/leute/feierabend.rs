@@ -82,7 +82,8 @@ impl Welt {
                 .map(|k| (abstand(k.ort, m.ort), k.id, k.ort));
             if let Some((d, id, ort)) = kind.filter(|k| k.0 < 45.).min_by(|a, b| a.0.total_cmp(&b.0)) {
                 let k = ((d - 1.) / d.max(0.1)).max(0.);
-                p.push_back(Tun::Geh([m.ort[0] + (ort[0] - m.ort[0]) * k, m.ort[1] + (ort[1] - m.ort[1]) * k]));
+                let hin = [m.ort[0] + (ort[0] - m.ort[0]) * k, m.ort[1] + (ort[1] - m.ort[1]) * k];
+                p.push_back(Tun::Geh(if self.karte.gut(hin) { hin } else { self.gegenueber(ort, m.ort) }));
                 p.push_back(Tun::Tu(Haltung::Winken, 1.2, Wirkung::AnHand(id)));
                 p.push_back(Tun::Tu(Haltung::Stehen, 1.4, Wirkung::Nichts));
             }

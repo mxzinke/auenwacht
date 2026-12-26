@@ -49,6 +49,7 @@ fn bittet(w: &mut Welt, was: Anliegen) -> (u32, u32) {
         trotz: 0.,
         mal: 0,
         besorgt: false,
+        seit: 0.,
     });
     w.befehl(Befehl::Versprich(77777)).unwrap();
     (m.id, m.haushalt)
@@ -271,4 +272,24 @@ fn wort_dach() {
     }
     assert_eq!(w.bitten[0].stand, Stand::Gehalten);
     assert!(w.haushalt(haushalt).unwrap().haus == Some(leer[0]) && w.haushalt(andere).unwrap().haus != Some(leer[0]));
+}
+/// What one family has just asked for no other comes with, neither the same evening nor the next.
+#[test]
+fn dieselbe_bitte_kommt_nicht_zweimal_hintereinander() {
+    let mut w = dorf();
+    let mut s = spieler::Suche::default();
+    let mut alle: Vec<Bitte> = vec![];
+    while w.tag() < 12 {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            spieler::regiere(&mut w, &mut s);
+        }
+        let neu: Vec<Bitte> = w.bitten.iter().filter(|b| alle.iter().all(|a| a.id != b.id)).cloned().collect();
+        alle.extend(neu);
+    }
+    let sagt: Vec<_> = alle.iter().map(|b| (b.was, b.seit / TAG as f64)).collect();
+    assert!(sagt.len() > 3, "{sagt:?}");
+    for (i, a) in sagt.iter().enumerate() {
+        assert!(sagt[i + 1..].iter().all(|b| b.0 != a.0 || b.1 - a.1 > 1.1), "{a:?} in {sagt:?}");
+    }
 }

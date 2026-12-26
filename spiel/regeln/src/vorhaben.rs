@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub const RUHE: u32 = 2 * JAHRESZEIT;
 /// So many of the great works may begin in a village, the others wait for a market town.
 pub const IM_DORF: usize = 2;
+/// And so many in a hamlet, which has thalers from its second market on.
+pub const IM_HOFDORF: usize = 1;
 /// With so many thalers in the chest two of them may be under way at once.
 pub const VOLLE_TRUHE: i32 = 500;
 /// What a fair costs before anybody has come to it.
@@ -63,15 +65,21 @@ impl Welt {
     pub fn vorhaben_fertig(&self) -> usize {
         Art::VORHABEN.into_iter().filter(|a| self.hat(*a)).count()
     }
-    /// What is on offer, two at once, three with a full chest, and none before the village has got over its first worries.
+    /// What is on offer, two at once, three with a full chest. The well house comes with the first summer, when everybody is fed and has a roof;
+    /// everything else waits until the hamlet is a village.
     pub fn vorhaben(&self) -> Vec<Vorhaben> {
-        if self.rang < Rang::Dorf {
+        if self.rang < Rang::Hofdorf {
             return vec![];
         }
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
         // The cross needs cloth, and only dealers on a real square bring any.
-        let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { IM_DORF } else { Art::VORHABEN.len() };
+        let frei = match self.rang {
+            Rang::Hofdorf => IM_HOFDORF,
+            Rang::Dorf => IM_DORF,
+            _ if !self.hat(Marktplatz) => IM_DORF,
+            _ => Art::VORHABEN.len(),
+        };
         let voll = self.taler >= VOLLE_TRUHE;
         let mut v: Vec<Vorhaben> =
             Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1 + voll as usize).map(|a| Vorhaben::Bau(*a)).collect();

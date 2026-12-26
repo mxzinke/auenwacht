@@ -916,11 +916,11 @@ fn rang(r: Rang, welt: &Welt) -> Eintrag {
             "Vier Häuser und ein Huhn. Das Huhn hat das Sagen.",
         ),
         Rang::Hofdorf => (
-            "Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",
+            "Für die ersten Taler gibt es jetzt das Brunnenhaus. Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",
             "Ab jetzt heißen wir Dorf. Fast. Vorn steht noch Hof.",
         ),
         Rang::Dorf => (
-            "Jetzt kommen Markt, Taverne, Wachturm und das erste große Vorhaben. Es kommen aber auch Räuberbanden.",
+            "Jetzt kommen Markt, Taverne, Wachturm und der Glockenturm. Es kommen aber auch Räuberbanden.",
             "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf.",
         ),
         Rang::Marktflecken => (
@@ -1707,7 +1707,7 @@ mod proben {
     /// The rank in the book is the one at which the game lets us build it.
     #[test]
     fn rang_im_buch_ist_der_rang_im_spiel() {
-        assert!(Art::ALLE.into_iter().filter(|a| a.vorhaben()).all(|a| a.ab() >= Rang::Dorf), "ein Vorhaben ohne Rang");
+        assert!(Art::ALLE.into_iter().filter(|a| a.vorhaben()).all(|a| a.ab() >= Rang::Hofdorf), "ein Vorhaben ohne Rang");
         let mut welt = Welt::neu(1);
         for r in Rang::ALLE {
             (welt.rang, welt.offen) = (r, r.reicht() - 1);

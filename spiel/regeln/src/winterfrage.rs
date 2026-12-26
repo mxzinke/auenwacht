@@ -3,8 +3,9 @@
 use crate::bauen::Art::*;
 use crate::klein::{Frage, KLEIN};
 use crate::leben::BETTEN;
-use crate::leute::{Mensch, Rolle, Wer};
+use crate::leute::{ANGELN, Mensch, Rolle, WINTERGEDULD, Wer};
 use crate::vorfall::{Fremd, Gastbett, Sache, Vorfall};
+use crate::werk::KORBVOLL;
 use crate::{Ort, TAG, Ware, Ware::*, Welt};
 
 /// So many days an answer holds, and until then nobody asks the next one.
@@ -15,9 +16,11 @@ pub const STUBEN: [f32; 2] = [1.5, 0.6];
 pub const EISFEUER: u16 = 4;
 /// How long one waits for a bite with a fire at the bank, against a day in summer.
 pub const LICHT: f32 = 0.55;
-/// Fish that one pair of hands lands more in these days beside a fire: measured, for they also walk, carry and sleep.
-/// Rather too few: nobody is told of fish that then does not come. In seven valleys it was 2 to 6.5.
-const FANG: usize = 2;
+/// Seconds for each fish on top of the waiting: the hook, the basket, the way with it. And the part of the working day left after meals.
+const HANDGRIFFE: f32 = 23.;
+const AM_WASSER: f32 = 0.83;
+/// Nobody is told of fish that then does not come: of what the reckoning says, so much for certain. In nine played valleys it was 0.55 to 0.83.
+const SICHER: f32 = 0.5;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 
@@ -49,23 +52,47 @@ impl Welt {
         let koepfe = |h: u32| self.dorf().filter(|m| m.haushalt == h).count();
         self.haushalte.iter().filter(|h| !h.koffer && h.haus.is_some() && koepfe(h.id) < BETTEN).min_by_key(|h| koepfe(h.id)).map(|h| h.id)
     }
-    /// Whether the winter has this question today: one every other day, each once a winter, and only where there is a choice.
+    /// Whether the winter has this question today: one every other day, each once a winter, the one about the ice every other winter, and only where there is a choice.
     pub(crate) fn frage_moeglich(&self, f: Frage) -> bool {
         let tag = self.tag();
-        let eben =
-            |a: &crate::schritte::Akte| KLEIN.get(a.nr.wrapping_sub(crate::klein::AB) as usize).and_then(|k| k.frage).is_some_and(|g| a.tag + if g == f { 8 } else { TAGE } > tag);
+        let ruht = |g: Frage| match f {
+            _ if g != f => TAGE,
+            Frage::Eis => 20,
+            _ => 8,
+        };
+        let frage = |nr: u8| KLEIN.get(nr.wrapping_sub(crate::klein::AB) as usize).and_then(|k| k.frage);
+        let eben = |a: &crate::schritte::Akte| frage(a.nr).is_some_and(|g| a.tag + ruht(g) > tag);
         if self.chronik().iter().rev().any(eben) {
             return false;
         }
         match f {
             Frage::Holz => self.holz_uebrig(2),
             Frage::Quartier => self.nachtgast.is_none() && self.freies_bett().is_some() && self.essen() >= 2 * self.haushalte.len() as u32,
-            Frage::Eis => self.eisangler() > 0,
+            Frage::Eis => self.feuer_bringt() > 0,
         }
     }
-    /// Hands at stages where the ice carries: at open water they fish as in summer, and a fire draws nothing.
-    fn eisangler(&self) -> usize {
-        self.bauten.iter().filter(|b| b.art == Fischer && b.fertig() && self.eis_haelt(b.eisloch(0), TAG)).map(|b| self.haende(b.id)).sum()
+    /// Fish that comes in more in these days beside a fire. Only where the ice carries: at open water they fish as in summer, and a fire draws nothing.
+    /// And no more than is wanted, for with full stores they lay down the line.
+    fn feuer_bringt(&self) -> i32 {
+        let (auf, ab) = self.sonne();
+        let tags = |h: f32| (auf..ab).contains(&((self.stunde() + h) % 24.));
+        let stunden: Vec<f32> = (0..TAGE * 12).map(|k| 2. * k as f32).filter(|&h| tags(h)).collect();
+        let haelt = |b: &crate::Bau| stunden.iter().filter(|&&h| self.eis_haelt(b.eisloch(0), h * TAG / 24.)).count() as f32 / stunden.len().max(1) as f32;
+        let stege = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig() && self.haende(b.id) > 0 && self.eis_haelt(b.eisloch(0), 0.));
+        let (mut n, mut bedarf) = (0., false);
+        for b in stege {
+            n += self.haende(b.id) as f32 * haelt(b);
+            bedarf |= b.betrieb == crate::bauen::Betrieb::Bedarf;
+        }
+        let n = (n * self.mehr_am_feuer() * SICHER) as i32;
+        if bedarf { n.min(self.ziel(Fisch) as i32 - self.bestand(Fisch) as i32).max(0) } else { n }
+    }
+    /// Fish that one pair of hands lands more in these days beside a fire.
+    fn mehr_am_feuer(&self) -> f32 {
+        let (auf, ab) = self.sonne();
+        let zeit = TAGE as f32 * (ab - auf - 0.55) * TAG / 24. * AM_WASSER;
+        let fang = |geduld: f32| zeit / ((ANGELN[0] + ANGELN[1] / 2.) * geduld / KORBVOLL as f32 + HANDGRIFFE);
+        fang(LICHT) - fang(WINTERGEDULD)
     }
     /// One of them could be asked today.
     pub(crate) fn winter_fragt(&self) -> bool {
@@ -94,7 +121,7 @@ impl Welt {
                 z
             }
             Frage::Eis if k == 0 => {
-                let n = (self.eisangler() * FANG) as i32;
+                let n = self.feuer_bringt();
                 (n > 0).then_some((Last(Fisch, n), false)).into_iter().collect()
             }
             Frage::Eis => vec![],
