@@ -174,6 +174,10 @@ impl Welt {
                                 let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
                                 if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
+                                    // Turned back at a fence, and this is as near as the way leads: over it, or he would come back here for ever.
+                                    if m.rest < 0. && abstand(m.ort, ende) < 1.5 {
+                                        p.drain(1..p.len() - 1);
+                                    }
                                 }
                                 p.pop();
                                 m.pfad = p;
