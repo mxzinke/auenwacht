@@ -108,18 +108,18 @@ void vertex() {
         }
         COLOR.rgb*=mix(vec3(1.),vec3(1.20,1.26,.98),frueh);
         COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
-        float herbst = smoothstep(.485,.62,jahresgang+.05*(t-.5)+.03*los);
+        float herbst = smoothstep(.47,.555,jahresgang+.05*(t-.5)+.03*los);
         vec3 bunt = t<.36 ? vec3(.62,.115,.028) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
         // Leaves unfold in spring and drop one after the other.
         offen*=smoothstep(.026,.075,jahr-.012*los);
 #ifdef SCHATTEN
-        offen*=1.-smoothstep(.665,.755,jahresgang+.022*los);
+        offen*=1.-smoothstep(.69,.757,jahresgang+.022*los);
 #else
         // The tufts grow thin leaf by leaf, and only the last wisps go as a whole.
-        welk=smoothstep(.655,.745,jahresgang+.03*los);
-        offen*=1.-smoothstep(.725,.750,jahresgang+.012*los);
+        welk=smoothstep(.685,.755,jahresgang+.03*los);
+        offen*=1.-smoothstep(.733,.756,jahresgang+.012*los);
 #endif
     }
     if (liegt.y>0.) {

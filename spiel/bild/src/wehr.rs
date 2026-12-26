@@ -1,6 +1,6 @@
 //! Palisades and walls: which shape a piece has among its neighbours, what of it stands,
 //! how its leaves hang, and the ladders, trunks and rubble around it.
-use crate::formen::{Stoffe, lage, netz, sicht};
+use crate::formen::{Stoffe, dazwischen, drehung, lage, netz, sicht};
 use crate::haeuser::Haeuser;
 use godot::classes::*;
 use godot::prelude::*;
@@ -362,8 +362,8 @@ impl Belagerung {
             // Let go it falls, then it rolls to where there is room.
             let weit = ziel.origin.distance_to(ist.origin);
             let tempo = if ist.origin.y - ziel.origin.y > 0.1 { 3.5 } else { 0.8 };
-            let t = ist.interpolate_with(&ziel, if weit > 0.01 { (dt * tempo / weit).min(1.) } else { 1. });
-            Transform3D::new(t.basis.orthonormalized(), t.origin)
+            let t = dazwischen(&ist, &ziel, if weit > 0.01 { (dt * tempo / weit).min(1.) } else { 1. });
+            Transform3D::new(drehung(&t.basis), t.origin)
         };
         let mut rammen: HashMap<u32, (u8, Transform3D)> = HashMap::new();
         let ist = |id: u32| self.rammen.get(&id).map(|r| r.0.get_transform());
@@ -399,7 +399,7 @@ impl Belagerung {
                     }
                     wechsel.1 = (wechsel.1 - dt / 0.5).max(0.);
                     let u = wechsel.1;
-                    let t = if u > 0. { t.interpolate_with(&wechsel.2, u * u * (3. - 2. * u)) } else { t };
+                    let t = if u > 0. { dazwischen(&t, &wechsel.2, u * u * (3. - 2. * u)) } else { t };
                     if m.get_transform() != t {
                         m.set_transform(t);
                     }

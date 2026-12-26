@@ -64,10 +64,11 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabbild"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabbild"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
                         "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
+                        "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                         "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
@@ -251,7 +252,7 @@ impl Licht {
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(probe("sat", 0.98).lerp(1.1, 1. - tag));
+        luft.set_adjustment_saturation((probe("sat", 0.96) - 0.08 * w.regen).lerp(1.1, 1. - tag));
         luft.set_adjustment_contrast(probe("kon", 1.12).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.

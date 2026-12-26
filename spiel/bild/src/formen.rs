@@ -10,6 +10,19 @@ pub fn lade<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
 pub fn lage(ort: [f32; 2], y: f32, dreh: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, dreh), Vector3::new(ort[0], y, ort[1]))
 }
+/// The turn alone. The engine's own orthonormalized() panics as soon as something is drawn smaller than a fiftieth, and the game would stand still.
+pub fn drehung(b: &Basis) -> Basis {
+    let x = b.col_a().try_normalized();
+    let y = x.and_then(|x| (b.col_b() - x * x.dot(b.col_b())).try_normalized());
+    let (Some(x), Some(y)) = (x, y) else { return Basis::IDENTITY };
+    let z = x.cross(y);
+    Basis::from_cols(x, y, if z.dot(b.col_c()) < 0. { -z } else { z })
+}
+/// From one place to another, turning and growing on the way.
+pub fn dazwischen(von: &Transform3D, bis: &Transform3D, t: f32) -> Transform3D {
+    let [a, b] = [von, bis].map(|l| (drehung(&l.basis).get_quaternion(), l.basis.get_scale()));
+    Transform3D::new(Basis::from_quaternion(a.0.slerp(b.0, t)) * Basis::from_scale(a.1.lerp(b.1, t)), von.origin.lerp(bis.origin, t))
+}
 thread_local!(static PFAND: std::cell::Cell<Option<Rid>> = const { std::cell::Cell::new(None) });
 /// Godot asks the driver for memory in blocks of 256 MB, and Linux wipes each one while the game waits, up to 200 ms.
 /// Whichever house comes first into a new block would jerk. So the next block is fetched while the valley loads.

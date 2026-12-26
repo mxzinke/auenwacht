@@ -184,6 +184,7 @@ impl Kraut {
             if g > 0.57 { GELB } else if g < 0.41 { MOHN } else { WEISS }
         };
         let lager: Vec<_> = welt.land.gebiete.iter().filter_map(|g| g.lager).collect();
+        let (bach, geroell) = (crate::boden::hat_bach(land), land.talart() == regeln::tal::Talart::Steingrund);
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
@@ -197,7 +198,7 @@ impl Kraut {
                     // Tussocks stand together, between them the grass is short.
                     let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
                     let pos = ort(land, p);
-                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && (boden.rinne(p) || land.im_bach(p))) {
+                    if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(bach && (boden.rinne(p) || land.im_bach(p))) {
                         orte[HALM].push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
                     }
                 }
@@ -218,7 +219,7 @@ impl Kraut {
                     } else if y < 0.30 {
                         // Belts of reed with open shore between them.
                         let guertel = rauschen(p[0] * 0.09, p[1] * 0.09, 418);
-                        if guertel > 0.47 && wurf < 0.85 {
+                        if guertel > 0.47 && wurf < 0.85 && !land.furt(p) {
                             (SCHILF, z.zwischen(0.70, 1.35))
                         } else if wurf < 0.10 {
                             (STEIN, z.zwischen(0.10, 0.42))
@@ -228,8 +229,8 @@ impl Kraut {
                     } else if land.ist_fels(p) {
                         if wurf < 0.022 {
                             (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(1.1, 2.5))
-                        } else if wurf < 0.075 {
-                            (STEIN, z.zwischen(0.14, 0.62))
+                        } else if wurf < if insel > 0.5 { 0.062 } else { 0.03 } {
+                            (STEIN, z.zwischen(0.3, 1.2))
                         } else if wurf < 0.12 {
                             (GRAS, z.zwischen(0.45, 0.85))
                         } else {
@@ -244,7 +245,7 @@ impl Kraut {
                             continue;
                         }
                     // What has leaves keeps its whole width out of the water.
-                    } else if land.tal == 2 && (boden.rinne(p) || land.am_bach(p, 0.6)) {
+                    } else if bach && (boden.rinne(p) || land.am_bach(p, 0.6)) {
                         if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
                     } else if wald > 0.45 {
                         if wurf < 0.003 && land.steil(p) < 0.19 {
@@ -264,11 +265,11 @@ impl Kraut {
                         (FARN, z.zwischen(0.6, 1.1))
                     } else if wurf < 0.0018 && insel > 0.55 {
                         (if insel > 0.68 { FELS } else { BLOCK }, z.zwischen(0.7, 1.7))
-                    } else if land.tal == 2 && y > 4. && wurf < 0.02 && insel > 0.37 {
+                    } else if geroell && y > 4. && wurf < 0.02 && insel > 0.37 {
                         (STEIN, z.zwischen(0.12, 0.72))
-                    } else if wurf < 0.46 * blume {
+                    } else if wurf < 0.62 * blume {
                         (sorte(p), z.zwischen(0.62, 1.12))
-                    } else if wurf < 0.46 * blume + 0.40 * hoch {
+                    } else if wurf < 0.62 * blume + 0.40 * hoch {
                         if insel > 0.78 { (RISPEN, z.zwischen(0.50, 0.85)) } else { (GRAS, z.zwischen(0.60, 1.15)) }
                     } else if wurf > 0.965 - 0.05 * insel {
                         // Daisies and tufts on the green, wherever nobody walks.

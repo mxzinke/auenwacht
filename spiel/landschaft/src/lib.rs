@@ -24,6 +24,8 @@ pub use wald::holzdicke;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {
     Hof,
+    /// Around a house, where feet and drops from the eaves leave little of the turf.
+    Saum,
     Acker,
     Beet,
     Weide,

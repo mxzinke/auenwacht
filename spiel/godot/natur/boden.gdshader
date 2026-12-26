@@ -20,7 +20,7 @@ uniform sampler2D lichtkarte : repeat_disable, filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 // The brook has a bed and water of its own; otherwise both are painted.
 uniform bool gegraben=false;
-uniform int tal;
+uniform bool baeche=false;
 varying vec2 ader;
 varying float hoehe;
 varying float wolke;
@@ -106,25 +106,31 @@ void fragment(){
         vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.52,.022,.020) : vec3(.74,.72,.62);
         gruen=mix(gruen,bluete,punkt*smoothstep(.45,.95,bluehen+rand*.22)*(art<.41 ? .42 : .62));
     }
+    // From above the carpets are clouds of blossom that divide the green.
+    if (bluehen>.02) {
+        float fernblick=smoothstep(30.,75.,-VERTEX.z);
+        gruen=mix(gruen,mix(vec3(.74,.72,.60),vec3(.66,.47,.10),step(.5,texture(feld,UV*.011+.2).g)),fernblick*.24*smoothstep(.35,.85,g.b+rand*.14)*min(1.,bluehen*2.));
+    }
     vec3 c=gruen;
     float trampel=0.;
     float fest=0.;
     float nassstein=0.;
     float belegt=0.;
-    float ufer=1.-smoothstep(.34,.86,hoehe+rand*.16);
+    // Round a tarn lies no beach, only a narrow hem of black peat.
+    float ufer=1.-smoothstep(.34,.86-.22*talton.a,hoehe+rand*(.16+.2*talton.a));
     float gehalt=max(ader.x,ader.y);
     vec4 bau=texture(strassen,ort);
     // Most of the valley is meadow and wood. Only elsewhere earth and stones come through.
     vec4 schotter=vec4(0.);
     vec3 sand=vec3(0.);
-    if (max(max(weg.r,hof.r),max(weg.a-.02,g.r-.10))>.008 || max(bau.r,max(bau.g,bau.b))>.35 || ufer>0. || gehalt>.01 || (tal==2 && COLOR.r>.01)) {
+    if (max(max(weg.r,hof.r),max(weg.a-.02,g.r-.10))>.008 || max(bau.r,max(bau.g,bau.b))>.35 || ufer>0. || gehalt>.01 || COLOR.r>.01) {
         schotter=textureGrad(kies,UV*.23,du*.23,dv*.23);
         vec4 krume=textureGrad(erde,UV*.21,du*.21,dv*.21);
         // Trodden earth, warm and never as pale as flour. Damp hollows are darker, the ridges dry first.
         vec2 s=sonnenlicht.xz/max(length(sonnenlicht.xz),.001);
         float korngrat=(krume.a-textureGrad(erde,UV*.21+s*.006,du*.21,dv*.21).a)*streif;
         float feucht=smoothstep(.34,.66,.55*fleck.b+.45*korn.g);
-        sand=krume.rgb*mix(vec3(.78,.68,.55),vec3(.55,.45,.35),feucht)*(1.+1.5*korngrat);
+        sand=krume.rgb*mix(vec3(.80,.72,.60),vec3(.56,.47,.38),feucht)*(1.+1.5*korngrat);
     }
     // Forest floor: moss and needles in soft patches.
     float wald=smoothstep(.24,.66,weg.b+rand*.10);
@@ -169,13 +175,14 @@ void fragment(){
     }
     if (ufer>0.) {
         vec3 strand=mix(sand*vec3(.62,.62,.62),schotter.rgb*.95,smoothstep(.48,.66,korn.g+.3*schotter.a-.12)*.7);
+        strand*=mix(vec3(1.),vec3(.40,.36,.34),talton.a);
         c=mix(c,strand,ufer);
         c*=1.-.44*(1.-smoothstep(.05,.30,hoehe+rand*.05));
     }
     float band=weg.r;
     if (max(band,hof.r)>.008 || max(bau.r,max(bau.g,bau.b))>.35) {
         float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
-        float platz=smoothstep(.24,.72,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
+        float platz=smoothstep(.20,.60,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
         c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
         trampel=smoothstep(.22,.40,saum);
         // Two ruts run where the wheels go, always as far from the edge.
@@ -238,7 +245,7 @@ void fragment(){
     }
     float fliesst=0.;
     vec2 kraeuseln=vec2(0.);
-    if (tal==2 && COLOR.r>.01) {
+    if (baeche && COLOR.r>.01) {
         // Feet tread a ford into it, they do not dam it.
         float furt=trampel*(1.-fest);
         float bett=COLOR.r*(1.-max(hof.r*hof.g,mix(trampel,trampel*.10,furt)));

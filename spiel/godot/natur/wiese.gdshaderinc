@@ -4,6 +4,8 @@ global uniform float jahresgang;
 global uniform vec2 wind;
 global uniform float schnee;
 global uniform float nass;
+// What the character of the valley does to the grass; alpha: how much of it is peat and heather.
+global uniform vec4 talton;
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap;
 // Red: worn grass, green: near houses, blue: flowers, alpha: tall grass.
 uniform sampler2D garten : repeat_disable,filter_linear;
@@ -26,6 +28,15 @@ vec3 wiesenton(vec2 p,vec4 g){
     c=mix(c,vec3(.150,.134,.050),smoothstep(.56,.74,d.y)*(.62-.3*g.a)*(1.-.65*g.g));
     c=mix(c,vec3(.098,.128,.036),g.a*.34);
     c=mix(c,vec3(.052,.104,.016),g.g*.42);
+    c*=talton.rgb;
+    if (talton.a>0.) {
+        // Bent grass the colour of straw, dark peat, and heather that flowers in late summer.
+        float frei=talton.a*(1.-.8*g.g);
+        c=mix(c,vec3(.150,.112,.040),smoothstep(.44,.62,b.x)*.60*frei);
+        c=mix(c,vec3(.052,.040,.022),smoothstep(.50,.66,a.g)*.55*frei);
+        float bluete=smoothstep(.30,.42,jahresgang)*(1.-smoothstep(.56,.70,jahresgang));
+        c=mix(c,mix(vec3(.086,.062,.032),vec3(.150,.060,.105),bluete),smoothstep(.52,.66,.5*d.x+.5*b.y)*.75*frei);
+    }
     float frueh=1.-smoothstep(.05,.21,jahresgang);
     float herbst=smoothstep(.47,.70,jahresgang);
     c*=mix(vec3(1.),vec3(.88,1.10,1.02),frueh);
