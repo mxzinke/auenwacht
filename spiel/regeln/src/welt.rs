@@ -1505,6 +1505,8 @@ impl Welt {
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.karte.umzaeunt(&self.zaeune(), &self.arbeitsorte());
+                let steht = |b: &&Bau| matches!(b.art, Art::Mauer | Art::Eckturm) && b.haelt() && b.wehr.as_ref().is_some_and(|w| !w.pforte);
+                self.karte.ummauert(&self.bauten.iter().filter(steht).map(|b| (b.ort, b.dreh, [b.mass()[0] + 0.2, 0.2])).collect::<Vec<_>>());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
                 // What lay on a stage that is gone now lies ashore.
