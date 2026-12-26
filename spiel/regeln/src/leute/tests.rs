@@ -436,3 +436,37 @@ fn am_stand_nur_kaufen_was_da_ist() {
     w.besorgung(&m, &mut p);
     assert!(!p.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Nimm(_,w,_)) if w.essbar())));
 }
+
+/// Building sites and workshops always want something: firewood at the rim of the valley and cabbage on the market lay there for years.
+#[test]
+fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
+    let mut w = Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen, w.taler) = (true, 10, 500);
+    w.zeit = 7.3 * crate::TAG as f64;
+    let burg = w.bauten[0].tuer();
+    for (x, n) in [(crate::Ware::Bretter, 90), (crate::Ware::Stamm, 60)] {
+        w.bauten[0].lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    let kreis = |r0: f32| (0..4000).map(move |k| (r0 + k as f32 * 0.02, k as f32 * 2.4)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
+    for _ in 0..8 {
+        let o = kreis(14.).find(|&o| w.pruefe(Wohnhaus, o, 0.).is_ok()).unwrap();
+        w.befehl(crate::Befehl::Bau { art: Wohnhaus, ort: o, dreh: 0. }).unwrap();
+    }
+    let fern = kreis(75.).find(|&o| w.karte.gut(o) && w.karte.suche(burg, o).is_some()).unwrap();
+    w.lege_hin(fern, crate::Ware::Brennholz, 2);
+    w.buch.rein[crate::Ware::Brennholz as usize] += 2;
+    let id = w.dinge.last().unwrap().id;
+    w.dinge.last_mut().unwrap().seit = w.zeit - 5. * crate::TAG as f64;
+    // The boards lie there and nobody builds yet: whoever is free would go to one of the sites.
+    let mut m = w.dorf().find(|m| m.wer == Wer::Mann && m.id != 0 && m.arbeit.is_none()).unwrap().clone();
+    (m.plan, m.pfad, m.traegt) = (Default::default(), vec![], None);
+    let mut plan = Plan::new();
+    assert!(w.helfen(&mut m, &mut plan));
+    let holt = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(i), ..)) if *i == id);
+    assert!(plan.iter().any(holt), "{plan:?}");
+    // From somewhere no way leads to nobody sets out for it, and work goes on.
+    w.dinge.last_mut().unwrap().ort = [-159., -159.];
+    let mut plan = Plan::new();
+    assert!(w.helfen(&mut m, &mut plan) && !plan.iter().any(holt), "{plan:?}");
+}

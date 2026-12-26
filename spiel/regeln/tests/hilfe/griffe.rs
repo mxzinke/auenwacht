@@ -45,7 +45,8 @@ fn bild(w: &Welt) -> Bild {
 /// Does somebody at `o` reach it, with an arm that much longer?
 fn reicht(w: &Welt, a: &Haufen, o: Ort, arm: f32) -> bool {
     match a.2.map(|id| w.bau(id)) {
-        Some(Some(b)) => b.drin(o, arm),
+        // The roofer takes his boards from the foot of the ladder, and that stands a good way off a high wall.
+        Some(Some(b)) => b.drin(o, arm) || b.dach.as_ref().is_some_and(|d| abstand(d.fuss, o) < arm),
         // Pulled down in this very step.
         Some(None) => abstand(a.0, o) < 9. + arm,
         None => abstand(a.0, o) < arm,

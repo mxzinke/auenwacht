@@ -78,6 +78,8 @@ void vertex() {
 	vec3 welt = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	oben = welt.y;
 	luv = clamp(.5 - dot(welt.xz, vec2(.62, .94)), 0., 1.);
+	// Red clay beside green turf shouts: it gives a little of its colour away and keeps all of its brightness.
+	if (UV2.y>3.5 && UV2.y<4.5 && COLOR.b<COLOR.r) COLOR.rgb=mix(vec3(dot(COLOR.rgb,vec3(.27,.59,.14))),COLOR.rgb,.84);
 	SONNENWAERTS
 }
 void fragment() {

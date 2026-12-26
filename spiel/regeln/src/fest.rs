@@ -91,12 +91,21 @@ pub struct Feier {
     /// It is over, the last ones take down what stands there.
     #[serde(default)]
     pub raeumt: bool,
+    /// What stands there is left from a feast of another season: down with it first, then this one is put up.
+    #[serde(default)]
+    pub altes: bool,
     /// Who puts it up and takes it down.
     #[serde(default)]
     pub trupp: Vec<u32>,
     /// The houses its things come from, and how far one walks from there.
     #[serde(default)]
     pub lager: Vec<(u32, f32)>,
+}
+impl Feier {
+    /// What stands there comes down.
+    pub(crate) fn baut_ab(&self) -> bool {
+        self.raeumt || self.altes
+    }
 }
 /// Work ends early on such a day: everybody comes while there is still light.
 pub const BEGINN: f32 = 17.;
@@ -152,8 +161,10 @@ impl Welt {
         self.naechste += 1;
         let ort = rest.as_ref().map_or_else(|| self.festmitte(), |f| f.ort);
         let bis = self.schluss(ab);
-        // What stands there already is not carried away for one evening.
-        let zeit = rest.as_ref().map_or(Some(festzeit((ab / TAG as f64) as u32)), |f| f.zeit);
+        // What stands there already is not carried away for one evening, unless it belongs to another season.
+        let neu = Some(festzeit((ab / TAG as f64) as u32));
+        let altes = rest.as_ref().is_some_and(|f| f.zeit.is_some() && f.zeit != neu && !f.dinge.is_empty());
+        let zeit = if altes { neu } else { rest.as_ref().map_or(neu, |f| f.zeit) };
         let (dinge, musik) = rest.map_or((vec![], ort), |f| (f.dinge, f.musik));
         self.feier = Some(Feier {
             id: self.naechste,
@@ -171,10 +182,11 @@ impl Welt {
             laeuft: false,
             hoch: None,
             raeumt: false,
+            altes,
             trupp: vec![],
             lager: vec![],
         });
-        if wann <= 0. {
+        if wann <= 0. && !altes {
             self.fest_beginnt();
         }
         heute
@@ -299,6 +311,10 @@ impl Welt {
         let alle: Vec<_> = self.dorf().filter(|m| self.gast(m)).collect();
         (alle.iter().filter(|m| m.drin.is_none() && abstand(m.ort, f.ort) < KREIS + 4.).count(), alle.len())
     }
+    /// A little later, or tomorrow.
+    fn festaufschub(&self) -> f64 {
+        (if self.stunde() > 19.5 { (24. + BEGINN - self.stunde()) / 24. * TAG } else { 20. }) as f64
+    }
     /// Once a second.
     pub(crate) fn fest_sekunde(&mut self) {
         if self.feier.is_none() && self.fest > 0. {
@@ -312,11 +328,25 @@ impl Welt {
         }
         self.festbau_sekunde();
         let Some(f) = self.feier.clone() else { return };
-        if f.raeumt {
-            if f.dinge.iter().all(|a| a.geholt == 0 && a.leiter.is_none()) {
+        if f.baut_ab() {
+            let leer = f.dinge.iter().all(|a| a.geholt == 0 && a.leiter.is_none());
+            if leer && f.raeumt {
                 self.feier = None;
-            } else if self.festwach() && !self.alarm() {
+            } else if !leer && self.festwach() && !self.alarm() {
                 self.trupp_rufen(&f);
+            }
+            let (spaeter, zeit) = (self.festaufschub(), self.zeit);
+            self.naechste += (leer && f.altes) as u32;
+            if let Some(f) = self.feier.as_mut().filter(|f| f.altes) {
+                if leer {
+                    // Whoever still carries the last pole home has nothing to do with the new ones.
+                    f.id = self.naechste;
+                    f.dinge.clear();
+                    f.trupp.clear();
+                    f.altes = false;
+                } else if zeit >= f.ab {
+                    f.ab += spaeter;
+                }
             }
             return;
         }
@@ -334,9 +364,9 @@ impl Welt {
                 return;
             }
             if self.alarm() {
-                // Not with the enemy at the gate: later, or tomorrow.
-                let warte = if self.stunde() > 19.5 { (24. + BEGINN - self.stunde()) / 24. * TAG } else { 20. };
-                self.feier.as_mut().unwrap().ab += warte as f64;
+                // Not with the enemy at the gate.
+                let warte = self.festaufschub();
+                self.feier.as_mut().unwrap().ab += warte;
                 return;
             }
             return self.fest_beginnt();
@@ -534,7 +564,7 @@ impl Welt {
     }
     /// The market before Christmas is open all day: whoever has time buys something hot and looks at the tree.
     pub(crate) fn weihnachtsmarkt(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        let Some(f) = self.feier.as_ref().filter(|f| f.zeit == Some(Festzeit::Weihnacht) && !f.laeuft && !f.raeumt).cloned() else { return false };
+        let Some(f) = self.feier.as_ref().filter(|f| f.zeit == Some(Festzeit::Weihnacht) && !f.laeuft && !f.baut_ab()).cloned() else { return false };
         if !(8.5..22.).contains(&self.stunde()) || self.alarm() || !self.gast(m) || !f.dinge.iter().any(|a| a.was == Festding::Bude && a.fertig()) {
             return false;
         }

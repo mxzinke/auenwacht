@@ -65,15 +65,6 @@ fn dazu(alt: &mut Was, neu: &Was) -> bool {
         (Was::Verkauf(w, n, t), Was::Verkauf(w2, n2, t2)) | (Was::Geliefert(w, n, t), Was::Geliefert(w2, n2, t2)) if w == w2 => (*n, *t) = (*n + n2, *t + t2),
         (Was::Standgeld(n), Was::Standgeld(n2)) => *n += n2,
         (Was::Ernte(w, n), Was::Ernte(w2, n2)) | (Was::Verdorben(w, n), Was::Verdorben(w2, n2)) if w == w2 => *n += n2,
-        // Three with a limp are one slip of paper.
-        (Was::Verwundet(n), Was::Verwundet(m)) => {
-            if !n.contains(m.as_str()) {
-                *n = format!("{}, {m}", n.replace(" und ", ", "));
-                if let Some(k) = n.rfind(", ") {
-                    n.replace_range(k..k + 2, " und ");
-                }
-            }
-        }
         (a, b) => return a == b,
     }
     true
@@ -85,7 +76,7 @@ fn reiht(alt: &Was, neu: &Was) -> bool {
         _ => {
             alt != neu
                 && std::mem::discriminant(alt) == std::mem::discriminant(neu)
-                && matches!(neu, Was::Krank(_) | Was::Koffer(_) | Was::Wegzug(_) | Was::Zuzug(..) | Was::Tot(..))
+                && matches!(neu, Was::Krank(_) | Was::Koffer(_) | Was::Wegzug(_) | Was::Zuzug(..) | Was::Tot(..) | Was::Verwundet(_))
         }
     }
 }
@@ -128,6 +119,8 @@ const UNTEN: f32 = 272.;
 const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
+/// A slip with more letters than this takes a second line.
+const LANG: usize = 60;
 const GATE: u32 = 0;
 /// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer, a thief, a roof in flames.
 const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32::MAX - 4];
@@ -373,9 +366,7 @@ impl Aushang {
             z.rest = r.dauer();
             z.was.push((m.clone(), 1));
             return;
-        } else if let Some(z) =
-            self.offen.iter_mut().find(|z| z.frage.is_none() && (z.was[0].0.was == m.was || matches!((&z.was[0].0.was, &m.was), (Was::Verwundet(_), Was::Verwundet(_)))))
-        {
+        } else if let Some(z) = self.offen.iter_mut().find(|z| z.frage.is_none() && z.was[0].0.was == m.was) {
             dazu(&mut z.was[0].0.was, &m.was);
             z.rest = r.dauer();
             return;
@@ -437,7 +428,7 @@ impl Aushang {
             let mut s = w.stapel(3);
             let tag = |m: &regeln::welt::Meldung| (m.zeit / regeln::TAG as f64) as u32;
             // The whole of it for the slip, the short of it for the line.
-            let mut da: Vec<(&regeln::welt::Meldung, String, String)> = vec![];
+            let mut da: Vec<(&regeln::welt::Meldung, String, String, Option<String>)> = vec![];
             let mut hoch = 0.;
             // A run of the same from house to house is one line, up to the last quarter of a day.
             let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
@@ -450,11 +441,12 @@ impl Aushang {
                 }
                 let art = |x: &&regeln::welt::Meldung| std::mem::discriminant(&x.was) == std::mem::discriminant(&m.was) && m.zeit - x.zeit < regeln::TAG as f64 / 4.;
                 let lauf: Vec<&Was> = welt.meldungen.iter().take(i + 1).filter(art).map(|x| &x.was).collect();
-                let viele = texte::meldung_viele(&lauf);
-                if viele.is_some() {
+                let zusammen = texte::meldung_viele(&lauf);
+                let (viele, was) = (zusammen.is_some(), &m.was);
+                if viele {
                     bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
                 }
-                if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| viele.unwrap_or(x.2))
+                if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| zusammen.unwrap_or(x.2))
                     && !da.iter().any(|x| x.1 == wort)
                 {
                     let mut zeile = kurz(&wort).to_string();
@@ -468,11 +460,12 @@ impl Aushang {
                         // Older ones do not slip in for a newer one that is too long.
                         break;
                     }
-                    da.push((m, wort, zeile));
+                    let ganz = texte::meldung_ganz(if viele { &lauf } else { std::slice::from_ref(&was) });
+                    da.push((m, wort, zeile, ganz));
                 }
             }
             let mut zuletzt = None;
-            for (m, wort, zeile) in da.iter().rev() {
+            for (m, wort, zeile, ganz) in da.iter().rev() {
                 // Midnight is a line across the page.
                 if zuletzt.replace(tag(m)).is_none_or(|t| t != tag(m)) {
                     s.add_child(&w.tagesstrich(match welt.tag().saturating_sub(tag(m)) {
@@ -495,7 +488,9 @@ impl Aushang {
                 z.add_child(&l);
                 stumm(&z.clone().upcast());
                 let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
-                if kurz(wort) != wort {
+                if let Some(ganz) = ganz {
+                    b.hinweis(&umbrich(ganz));
+                } else if kurz(wort) != wort {
                     b.hinweis(&umbrich(wort));
                 }
                 for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
@@ -671,7 +666,8 @@ impl Werk {
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>, klein: bool) -> Gd<Button> {
         let m = &z.was.last().unwrap().0;
         let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
-        wort = texte::meldung_viele(&z.was.iter().map(|x| &x.0.was).collect::<Vec<_>>()).unwrap_or(wort);
+        let alle: Vec<&Was> = z.was.iter().map(|x| &x.0.was).collect();
+        wort = texte::meldung_viele(&alle).unwrap_or(wort);
         if z.frage == Some(GATE) && wartende > 1 {
             wort = format!("{wartende} warten am Burgtor");
         }
@@ -704,7 +700,12 @@ impl Werk {
         if klein {
             b.hinweis(&umbrich(&wort));
         } else {
-            r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+            // A long one goes on below instead of across the whole picture.
+            let zeilen = if wort.chars().count() > LANG { umbrich(&wort) } else { wort };
+            r.add_child(&self.text(&zeilen, if hell { 19 } else { 17 }, hell));
+        }
+        if let Some(ganz) = texte::meldung_ganz(&alle) {
+            b.hinweis(&umbrich(&ganz));
         }
         if let Some(n) = wehrtafel::kampfkosten(welt, m) {
             self.kostenzeichen(&mut r, n);

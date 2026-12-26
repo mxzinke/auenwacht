@@ -16,3 +16,4 @@ geschichten::jede_kleine_geschichte_laesst_sich_ansehen 8 s
 winterfrage:: 40 s
 vorfall::nach_dem_ersten_winter_kommt_der_markt 60 s
 vorfall::dieselbe_geschichte_kommt_erst_nach_acht_anderen_wieder 110 s
+jahreszeiten::ein_dorf_lebt_nach_dem_kalender 157 s

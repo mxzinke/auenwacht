@@ -22,7 +22,7 @@ pub use self::{denkt::*, handel::*, haus::*, kirche::*, meldung::*, vorfall::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 
-/// "Uta, Till und Klaus", and beyond four only how many.
+/// "Uta, Till und Klaus".
 pub fn und(namen: &[&str]) -> String {
     match namen {
         [] => String::new(),
@@ -191,11 +191,15 @@ pub fn jahresspruch(j: &regeln::jahr::Seite) -> (&'static str, &'static str) {
 pub fn komisch(k: &regeln::jahr::Komisch) -> Option<String> {
     meldung(&regeln::welt::Meldung { zeit: 0., was: k.was.clone(), ort: [0.; 2], nr: k.nr }, "").map(|m| if m.2.ends_with(['.', '!', '?']) { m.2 } else { m.2 + "." })
 }
+/// Everybody by name, however many: only for hints, which break their lines.
 pub fn aufzaehlung(n: &[String]) -> String {
+    und(&n.iter().map(String::as_str).collect::<Vec<_>>())
+}
+/// The same for a line that has to stay short: beyond three only the first two by name.
+pub fn namen_kurz(n: &[String]) -> String {
     match n {
-        [] => String::new(),
-        [a] => a.clone(),
-        [v @ .., l] => format!("{} und {l}", v.join(", ")),
+        [a, b, rest @ ..] if rest.len() > 1 => format!("{a}, {b} und {} andere", rest.len()),
+        _ => aufzaehlung(n),
     }
 }
 

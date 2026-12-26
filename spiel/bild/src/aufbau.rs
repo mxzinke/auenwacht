@@ -569,7 +569,7 @@ impl Aufbauten {
         let lampen = (0..n.min(2))
             .map(|i| {
                 let p = v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]);
-                crate::formen::lampe(
+                let mut l = crate::formen::lampe(
                     &mut k,
                     p,
                     if gross {
@@ -582,7 +582,12 @@ impl Aufbauten {
                         7.
                     },
                     brennt,
-                )
+                );
+                if gross {
+                    // It fills the whole square. Falling off like a small one it would bleach whoever feeds it.
+                    l.set_param(light_3d::Param::ATTENUATION, 0.8);
+                }
+                l
             })
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
@@ -717,7 +722,7 @@ impl Aufbauten {
                     l.set_param(
                         light_3d::Param::ENERGY,
                         if s.was == Was::Zier(Zier::Grossfeuer) {
-                            20.
+                            8.5
                         } else if s.brennt {
                             9.5
                         } else {

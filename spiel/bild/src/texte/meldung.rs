@@ -230,7 +230,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
             }
         }
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
-        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} {} heim", if n.contains(" und ") { "hinken" } else { "hinkt" })),
+        Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} hinkt heim")),
         Was::Truhe(n) => schlecht("ware", "taler", format!("An der Truhe! −{n} Taler")),
         Was::Geraubt(n, t) => schlecht("knopf", "dieb", format!("Rauch im Wald: da liegen {} von uns", beute(*n, *t))),
         Was::Abgeblasen => schlecht("knopf", "dieb", "Die Verfolger sind umgekehrt. Der Rauch steht noch im Wald".into()),
@@ -240,14 +240,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Heil(a) => gut("bau", &s(a.name()), format!("{} wieder heil", a.name())),
         Was::Beute(n) => gut("ware", "taler", format!("Im Gras gefunden: +{n} Taler")),
         Was::Feuerschein(n) => schlecht("knopf", "klatsch", format!("{n} hat im Wald Feuer gesehen")),
-        Was::Abschied(namen) => {
-            let alle = match &namen[..] {
-                [a] => a.clone(),
-                [v @ .., z] => format!("{} und {z}", v.join(", ")),
-                [] => String::new(),
-            };
-            schlecht("grund", "trauer", format!("Am Grab: {alle}. Heute Nacht für uns gefallen"))
-        }
+        Was::Abschied(namen) => schlecht("grund", "trauer", format!("Am Grab: {}. Heute Nacht für uns gefallen", namen_kurz(namen))),
         Was::Hehlerware(n) => gut("bau", "lager", format!("Im Räubernest liegt, was uns fehlte: {n} {}", if *n == 1 { "Last" } else { "Lasten" })),
         Was::Meister(i, was) => {
             let n = regeln::meister::MEISTER[*i as usize % 3].0;
@@ -335,6 +328,32 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
 }
+/// So many names a slip takes.
+const ZETTEL: usize = 40;
+/// Who a line is about that says the same of several, each once.
+fn betroffene<'a>(was: &[&'a Was]) -> Vec<&'a str> {
+    let mut namen: Vec<&str> = vec![];
+    for w in was {
+        let n = match w {
+            Was::Krank(n) | Was::Gesund(n) | Was::Koffer(n) | Was::Bleibt(n) | Was::Wegzug(n) | Was::Zuzug(n, _) | Was::Tot(n, _) | Was::Verwundet(n) => std::slice::from_ref(n),
+            Was::Abschied(n) => n,
+            _ => &[],
+        };
+        namen.extend(n.iter().map(String::as_str));
+    }
+    let mut da = std::collections::HashSet::new();
+    namen.retain(|n| da.insert(*n));
+    namen
+}
+/// The names where the line had no room for them; they stand under the mouse, as many as fit on a slip.
+pub fn meldung_ganz(was: &[&Was]) -> Option<String> {
+    let namen = betroffene(was);
+    match namen.len() {
+        0..=3 => None,
+        n if n > ZETTEL + 1 => Some(format!("{} und {} andere", namen[..ZETTEL].join(", "), n - ZETTEL)),
+        _ => Some(und(&namen)),
+    }
+}
 /// The same from several houses stands on one slip.
 pub fn meldung_viele(was: &[&Was]) -> Option<String> {
     // A market morning is one line, not one for every board that changed hands.
@@ -342,14 +361,11 @@ pub fn meldung_viele(was: &[&Was]) -> Option<String> {
     if taler.len() >= 2 && taler.len() == was.len() {
         return Some(format!("{MARKT}{} Taler", taler.iter().sum::<i32>()));
     }
-    let mut namen: Vec<&str> = vec![];
-    for w in was {
-        if let Was::Krank(n) | Was::Gesund(n) | Was::Koffer(n) | Was::Bleibt(n) | Was::Wegzug(n) | Was::Zuzug(n, _) | Was::Tot(n, _) = w
-            && !namen.contains(&n.as_str())
-        {
-            namen.push(n);
-        }
+    // Those at the grave are one piece of news as it is.
+    if matches!(was, [_]) {
+        return None;
     }
+    let namen = betroffene(was);
     let n = namen.len();
     if n < 2 {
         return None;
@@ -360,6 +376,7 @@ pub fn meldung_viele(was: &[&Was]) -> Option<String> {
     Some(match was[0] {
         Was::Krank(_) => format!("{} sind krank", wer("Leute")),
         Was::Gesund(_) => format!("{} sind wieder gesund", wer("Leute")),
+        Was::Verwundet(_) => format!("{} hinken heim", wer("Leute")),
         Was::Koffer(_) => format!("{} packen", wer("Familien")),
         Was::Bleibt(_) => format!("{} packen wieder aus", wer("Familien")),
         Was::Wegzug(_) => format!("{} sind fort", wer("Familien")),
@@ -376,4 +393,42 @@ pub fn meldung_viele(was: &[&Was]) -> Option<String> {
         ),
         _ => return None,
     })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn grab(n: usize) -> Was {
+        Was::Abschied((0..n).map(|i| format!("Kunigunde{i}")).collect())
+    }
+    fn zeile(was: Was) -> String {
+        meldung(&regeln::welt::Meldung { zeit: 0., was, ort: [0.; 2], nr: 0 }, "Auenwacht").unwrap().2
+    }
+    /// After a big battle the line once ran across the whole screen.
+    #[test]
+    fn viele_gefallene_bleiben_eine_kurze_zeile() {
+        assert_eq!(zeile(grab(2)), "Am Grab: Kunigunde0 und Kunigunde1. Heute Nacht für uns gefallen");
+        assert!(meldung_ganz(&[&grab(3)]).is_none());
+        assert_eq!(zeile(grab(60)), "Am Grab: Kunigunde0, Kunigunde1 und 58 andere. Heute Nacht für uns gefallen");
+        let ganz = meldung_ganz(&[&grab(40)]).unwrap();
+        assert!((0..40).all(|i| ganz.contains(&format!("Kunigunde{i}"))));
+        assert!(meldung_ganz(&[&grab(60)]).unwrap().ends_with("Kunigunde39 und 20 andere"));
+    }
+    /// Whatever befalls many at once: a number in the line, the names under the mouse.
+    #[test]
+    fn viele_auf_einmal_bleiben_eine_kurze_zeile() {
+        let art: [fn(String) -> Was; 9] =
+            [Was::Krank, Was::Gesund, Was::Koffer, Was::Bleibt, Was::Wegzug, Was::Verwundet, |n| Was::Zuzug(n, 3), |n| Was::Tot(n, Tod::Kampf), |n| Was::Tot(n, Tod::Hunger)];
+        for a in art {
+            let viele: Vec<Was> = (0..60).map(|i| a(format!("Kunigunde{i}"))).collect();
+            let viele: Vec<&Was> = viele.iter().collect();
+            for n in [2, 3, 4, 60] {
+                let zeile = meldung_viele(&viele[..n]).unwrap();
+                assert!(zeile.chars().count() < 60, "{zeile}");
+                assert_eq!(meldung_ganz(&viele[..n]).is_some(), n > 3, "{zeile}");
+            }
+        }
+        assert_eq!(zeile(Was::Verwundet("Uta".into())), "Uta hinkt heim");
+        let zwei = [Was::Verwundet("Uta".into()), Was::Verwundet("Till".into()), Was::Verwundet("Uta".into())];
+        assert_eq!(meldung_viele(&zwei.iter().collect::<Vec<_>>()).unwrap(), "Uta und Till hinken heim");
+    }
 }

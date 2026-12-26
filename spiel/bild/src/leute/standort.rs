@@ -4,14 +4,18 @@ use super::*;
 /// Seconds a body takes to follow, and to turn.
 pub(super) const TRAEGE: f32 = 0.11;
 pub(super) const WENDIG: f32 = 0.085;
+/// The furthest anybody gets in one step of the rules, in metres: a sprint and a bit.
+pub(super) const SATZ: f32 = 0.45;
 impl Figur {
     /// From where the rules have somebody to where they are seen.
     pub(super) fn folge_nach(&mut self, p: &mut Vector3, blick: &mut f32, traege: f32, sofort: bool, dt: f32) {
         let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         match &mut self.nach {
-            Some((o, b)) if !sofort && !self.frisch && o.distance_squared_to(*p) < 1.4 => {
+            Some((o, b)) if !sofort && !self.frisch && o.distance_squared_to(*p) < 4. => {
                 let alt = *o;
-                *o += (*p - *o) * (1. - (-dt / traege).exp());
+                let hin = (*p - *o) * (1. - (-dt / traege).exp());
+                // Far behind, as after the door, one runs after it: no leap.
+                *o += if traege >= TRAEGE { hin.limit_length(Some(5. * dt)) } else { hin };
                 if traege >= TRAEGE {
                     // Up a kerb in a stride, not in a jerk.
                     o.y = o.y.clamp(alt.y - 2.2 * dt, alt.y + 2.2 * dt);
