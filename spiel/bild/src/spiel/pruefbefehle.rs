@@ -114,11 +114,11 @@ impl Spiel {
         }
         // stand sichern|laden|neu N: saves, loads or begins a village, as the menu does.
         if l[0] == "stand" {
-            let i = z(2);
+            let i = l.get(2).and_then(|i| saatzahl(i)).unwrap_or(0);
             let w = match l.get(1).map(String::as_str) {
                 Some("sichern") => Wunsch::Speichern(i as u32),
                 Some("laden") => Wunsch::Laden(i as u32),
-                Some("neu") => Wunsch::Neu(i as u64),
+                Some("neu") => Wunsch::Neu(i),
                 _ => return godot_print!("SPUR kennt nicht: {}", l.join(" ")),
             };
             self.post.borrow_mut().push(w);

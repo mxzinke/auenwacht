@@ -9,6 +9,7 @@ impl Spiel {
         #[cfg(werkzeug)]
         self.live_weiter();
         profil::bild();
+        einstellungen_sichern(false);
         profil::ladebild(|| self.laderuhe());
         let ganz = profil::teil("Eigenes");
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);

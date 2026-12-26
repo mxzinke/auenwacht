@@ -426,6 +426,10 @@ fn schreibe_mit(ziel: &Path, inhalt: &[u8], schritt: impl Fn(&mut dyn FnMut() ->
     }
     gut
 }
+/// For everything else that must not be torn, like the settings.
+pub fn schreibe(ziel: &Path, inhalt: &[u8]) -> io::Result<()> {
+    schreibe_mit(ziel, inhalt, |tu| tu())
+}
 
 #[cfg(test)]
 mod proben;

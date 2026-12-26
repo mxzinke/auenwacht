@@ -113,6 +113,10 @@ impl Spiel {
         self.merkzettel.clear();
         (self.netz, self.netzbote, self.vermesser) = (Default::default(), None, None);
         (self.vor_der_nacht, self.nachtwort) = (None, None);
+        (self.plaetze, self.plaetze_fuer) = (vec![], (None, 0));
+        self.handmerk.set(None);
+        tafel::neues_dorf();
+        platzsuche::neues_dorf();
     }
     /// The save of every new day is written beside the game, so that midnight does not jerk.
     pub(crate) fn sichere_nebenbei(&mut self) {

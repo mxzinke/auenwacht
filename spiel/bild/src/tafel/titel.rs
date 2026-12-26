@@ -54,9 +54,9 @@ impl Werk {
                 // Half a file is still a file: better a torn page than a village that is suddenly gone.
                 let mut z = self.zeile(12);
                 z.add_child(&self.bild(bild("grund", "trauer"), 54., ""));
-                z.add_child(&self.titel("Diese Seite ist zerrissen", 23, true));
+                z.add_child(&self.titel("Diese Seite ist zerrissen", 23, false));
                 z.add_child(&self.luft());
-                z.add_child(&self.text(&platz, 16, true));
+                z.add_child(&self.text(&platz, 16, false));
                 v.add_child(&z);
                 continue;
             };

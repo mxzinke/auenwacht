@@ -43,6 +43,7 @@ mod leerlauf;
 mod leute;
 #[cfg(werkzeug)]
 mod live;
+mod merkblatt;
 mod messung;
 mod naht;
 mod nebenan;
@@ -472,10 +473,10 @@ impl INode3D for Spiel {
         let ordner = ProjectSettings::singleton().globalize_path("user://sicht").to_string();
         zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
-        if let Some(s) = zahl("--saat") {
-            *self.welt = Welt::neu(s as u64);
+        if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
+            *self.welt = Welt::neu(s);
             // The three valleys to choose from are then the same every time as well.
-            self.saat = if (s as u64) < regeln::tal::GRUNDTAELER { s as u64 / 3 * 3 } else { s as u64 / ARTEN * ARTEN };
+            self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
@@ -587,6 +588,7 @@ impl INode3D for Spiel {
         self.mach_feierabend();
         zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
+        einstellungen_sichern(true);
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
         (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
@@ -620,6 +622,18 @@ impl Spiel {
 }
 /// Who has brought a village to its eighth day may build ahead in the next one.
 const KENNERTAG: u32 = 8;
+
+/// The number of a valley, to the last digit: it goes into the thousands of millions, and the next one is another valley.
+fn saatzahl(s: &str) -> Option<u64> {
+    s.parse().ok()
+}
+#[test]
+fn eine_grosse_saat_bleibt_dieselbe() {
+    use regeln::tal::Talart;
+    let saat = saatzahl("1800000003").unwrap();
+    assert_eq!((saat, Talart::aus_saat(saat)), (1_800_000_003, Talart::Flusstal));
+    assert_ne!(Talart::aus_saat(1_800_000_003_f32 as u64), Talart::Flusstal, "so las es sich vorher");
+}
 
 /// How far it is into the evening, 1 at night.
 fn abend(welt: &Welt) -> f32 {
