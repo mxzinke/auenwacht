@@ -9,7 +9,7 @@ mod boden;
 mod form;
 mod kraut;
 mod korn;
-mod licht;
+pub mod licht;
 mod luft;
 mod netz;
 mod obst;

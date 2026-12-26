@@ -235,6 +235,7 @@ struct Spiel {
     tafel_ms: f32,
     /// Something slow, for how many pictures more the sign before it is shown.
     gleich: Option<(Wunsch, u8)>,
+    beiwagen: Option<umzug::Beiwagen>,
     /// The left button went down over the world, not over a panel.
     links: bool,
     rechts: bool,
@@ -552,6 +553,7 @@ impl INode3D for Spiel {
             tafel_ms: 0.,
             planung: 0.,
             gleich: None,
+            beiwagen: None,
             links: false,
             rechts: false,
             auftrag: None,
@@ -564,10 +566,17 @@ impl INode3D for Spiel {
         profil::lademarke("Spiel bereit");
         let _p = profil::lade("Start");
         heil::melder();
-        let ordner = ProjectSettings::singleton().globalize_path("user://sicht").to_string();
-        zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
+        // See godot/vorrat.sh.
+        if let Some(o) = nach("--vorrat") {
+            zimmerei::vorrat::oeffne(&[], Some(o.clone().into()));
+            haeuser::vorrat_anlegen(&FileAccess::get_file_as_string("res://titel.json").to_string());
+            let gut = std::fs::write(format!("{o}/haeuser.sicht"), zimmerei::vorrat::packe(o.as_ref()));
+            return self.base().get_tree().quit_ex().exit_code(gut.is_err() as i32).done();
+        }
+        let ordner = ProjectSettings::singleton().globalize_path("user://sicht").to_string();
+        zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = zahl("--saat") {
             self.welt = Welt::neu(s as u64);
@@ -999,8 +1008,9 @@ impl INode3D for Spiel {
         self.warte_auf_sicherung();
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
-        (self.umzug, self.vorhang, self.teile) = (None, None, None);
+        (self.umzug, self.beiwagen, self.vorhang, self.teile) = (None, None, None, None);
         formen::speicher_lassen();
+        formen::vergiss();
         haeuser::vergiss();
         leute::vergiss();
         tiere::vergiss();
@@ -1090,6 +1100,8 @@ impl Spiel {
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         let Some(mut v) = self.base().get_viewport() else { return };
         landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
+        // From here Godot takes what it prepares ahead of time.
+        ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
             luft.set_ssao_enabled(g == 2);

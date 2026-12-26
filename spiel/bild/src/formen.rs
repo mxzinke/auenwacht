@@ -35,22 +35,83 @@ pub fn hole<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
     landschaft::atem::warte(|| wie(pfad) != 1);
     lader("load_threaded_get", pfad).try_to::<Gd<Resource>>().ok()?.try_cast().ok()
 }
+/// Whether the figures are read. Godot holds up a picture until it knows how to draw them, so nothing long may stand before them in the queue.
+pub fn figuren_gelesen() -> bool {
+    SZENEN.iter().all(|n| lader("load_threaded_get_status", &format!("res://leute/{n}.glb")).try_to::<i64>().unwrap_or(0) != 1)
+}
 pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
     hole(&format!("res://leute/{name}.glb"))
 }
-/// Godot translates the shaders of everything new on its other cores, and the first picture that shows it would stand still until they are through.
-/// Something without haste gets its turn only when nothing of that is waiting any more; then once more for what was still in work.
-pub fn farben_mischen() {
-    let mut helfer = WorkerThreadPool::singleton();
-    let nichts = RenderingServer::singleton().callable("get_video_adapter_name");
-    let kerne = std::thread::available_parallelism().map_or(4, |n| n.get());
-    for _ in 0..2 {
-        let zettel: Vec<_> = (0..kerne).map(|_| helfer.add_task(&nichts)).collect();
-        for z in zettel {
-            landschaft::atem::warte(|| helfer.is_task_completed(z));
-            helfer.wait_for_task_completion(z);
+thread_local!(static FARBEN: std::cell::RefCell<Vec<Gd<Shader>>> = const { std::cell::RefCell::new(vec![]) });
+/// Reads all shaders at once. Godot translates them on its other cores, on a new machine for many seconds; whoever needs one before it is ready stands still.
+pub fn farben_bestellen() {
+    if FARBEN.with_borrow(|f| !f.is_empty()) {
+        return;
+    }
+    landschaft::licht::angaben();
+    for o in ["natur", "shader"] {
+        for n in ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice().iter().map(|n| n.to_string()).filter(|n| n.ends_with(".gdshader")) {
+            if let Some(s) = lade::<Shader>(&format!("res://{o}/{n}")) {
+                FARBEN.with_borrow_mut(|f| f.push(s));
+            }
+            landschaft::atem::atme();
         }
     }
+}
+/// Asks whether Godot's helpers have nothing left to do. As many small errands as there are helpers: each notes who runs it and then adds up a long text for some milliseconds.
+/// Only if everybody had exactly one of them nobody was still busy with something older.
+pub struct Mischer {
+    /// The errand itself is kept too: Godot only knows its number.
+    zettel: Vec<(i64, Gd<StreamPeerBuffer>, Gd<Expression>)>,
+    /// Letters in that text. On a busy machine it takes longer until everybody is awake.
+    last: usize,
+}
+impl Default for Mischer {
+    fn default() -> Self {
+        Self { zettel: vec![], last: 1 << 19 }
+    }
+}
+impl Mischer {
+    pub fn fertig(&mut self) -> bool {
+        let mut helfer = WorkerThreadPool::singleton();
+        if self.zettel.iter().any(|z| !helfer.is_task_completed(z.0)) {
+            return false;
+        }
+        let n = Os::singleton().get_processor_count().max(1) as usize;
+        let mut wer: Vec<_> = std::mem::take(&mut self.zettel)
+            .into_iter()
+            .map(|(z, mut wer, _)| {
+                helfer.wait_for_task_completion(z);
+                wer.seek(0);
+                wer.get_64()
+            })
+            .collect();
+        wer.sort();
+        wer.dedup();
+        if wer.len() == n {
+            return true;
+        }
+        let last = GString::from(&"x".repeat(self.last));
+        self.zettel = (0..n)
+            .map(|_| {
+                let (mut gang, wer) = (Expression::new_gd(), StreamPeerBuffer::new_gd());
+                gang.parse_ex("[wer.put_64(os.get_thread_caller_id()), last.sha256_text()]").input_names(&PackedStringArray::from(&["wer".into(), "os".into(), "last".into()])).done();
+                (helfer.add_task_ex(&gang.callable("execute").bind(&[varray![&wer, &Os::singleton(), &last].to_variant()])).high_priority(true).done(), wer, gang)
+            })
+            .collect();
+        self.last = (self.last * 3 / 2).min(3 << 20);
+        false
+    }
+}
+impl Drop for Mischer {
+    /// Godot wants every errand back.
+    fn drop(&mut self) {
+        self.zettel.drain(..).for_each(|z| drop(WorkerThreadPool::singleton().wait_for_task_completion(z.0)));
+    }
+}
+/// When the game ends.
+pub fn vergiss() {
+    FARBEN.take();
 }
 /// Our angles run from +z towards +x, like those of the rules.
 pub fn lage(ort: [f32; 2], y: f32, dreh: f32) -> Transform3D {

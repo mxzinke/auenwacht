@@ -2,17 +2,18 @@
 //! the picture goes on meanwhile, a curtain moves before it, and the menu answers.
 //! Traces and pictures from the command line get it all at once, so that they count the same pictures as ever.
 use super::*;
-use landschaft::atem::{Arbeit, atme, warte, weit};
+use landschaft::atem::{Arbeit, atme, bild_malen, warte, weit};
 use std::cell::RefCell;
 use std::rc::Rc;
 use vorhang::Vorhang;
 
 /// What a picture may spend on the village behind the curtain, in milliseconds.
 const HAPPEN: f64 = 26.;
+type Fertig = (Welt, Teile, Option<Beiwagen>);
 type Danach = Box<dyn FnOnce(&mut Spiel)>;
 
 pub struct Umzug {
-    arbeit: Arbeit<(Welt, Teile)>,
+    arbeit: Arbeit<Fertig>,
     /// The sheets come first: over the picture of the town the menu is already there.
     tafel: Rc<RefCell<Option<Tafel>>>,
     danach: Option<Danach>,
@@ -47,12 +48,78 @@ fn raeume(k: Gd<Node>, tief: usize) {
     k.free();
 }
 
+/// Godot works out ahead of time how to draw something new, but only once a picture of its world has been asked for, and only for what a picture has needed before:
+/// contact shade, shadows, smoothed edges. All that would come at once in the first picture of the village, for many seconds on a new machine.
+/// So a tiny picture runs along while it is being built. Its eye sees none of the things, and each of them is worked out beside the game as soon as it stands.
+/// It draws only when Godot has nothing left to do from before: its own work for a picture stands in the same queue, and the picture would wait behind all of it.
+pub struct Beiwagen {
+    fenster: Gd<SubViewport>,
+    auge: Gd<Camera3D>,
+    mischer: formen::Mischer,
+    bilder: u32,
+    fahrten: u8,
+}
+impl Beiwagen {
+    fn neu(b: &mut Gd<Node3D>) -> Self {
+        let wie = b.get_viewport().map_or(Msaa::DISABLED, |v| v.get_msaa_3d());
+        let mut klein = SubViewport::new_alloc();
+        klein.set_size(Vector2i::new(32, 32));
+        klein.set_msaa_3d(wie);
+        klein.set_update_mode(sub_viewport::UpdateMode::ALWAYS);
+        let mut auge = Camera3D::new_alloc();
+        auge.set_cull_mask(0);
+        let mut luft = Environment::new_gd();
+        luft.set_ssao_enabled(wie == Msaa::MSAA_4X);
+        luft.set_glow_enabled(true);
+        auge.set_environment(&luft);
+        auge.set_compositor(&Compositor::new_gd());
+        klein.add_child(&auge);
+        b.add_child(&klein);
+        Self { fenster: klein, auge, mischer: Default::default(), bilder: 0, fahrten: 0 }
+    }
+    /// From now on under the sky of the village.
+    fn himmel(&mut self) {
+        self.auge.set_environment(Gd::null_arg());
+    }
+    fn einmal(&mut self) {
+        self.fenster.set_update_mode(sub_viewport::UpdateMode::ONCE);
+        self.mischer = Default::default();
+        self.fahrten += 1;
+    }
+    /// Shows it all that has been built so far.
+    fn fahre(&mut self) {
+        let _p = profil::lade("Farben abwarten");
+        warte(|| self.mischer.fertig());
+        self.einmal();
+        bild_malen();
+    }
+    /// The same when the village lives already, but behind the curtain: a picture or two for everybody to come out, then one more trip. True once all of it can be drawn.
+    fn nachzug(&mut self) -> bool {
+        self.bilder += 1;
+        if self.bilder < 3 || !self.mischer.fertig() {
+            return false;
+        }
+        if self.fahrten == 0 {
+            self.einmal();
+            return false;
+        }
+        true
+    }
+}
+impl Drop for Beiwagen {
+    fn drop(&mut self) {
+        if self.fenster.is_instance_valid() {
+            self.fenster.queue_free();
+        }
+    }
+}
+
 impl Spiel {
     /// Builds the whole picture anew, for a new or loaded village, at once.
     pub(crate) fn buehne(&mut self) {
-        let (mut arbeit, _) = self.baustelle(self.welt.clone(), None, false);
+        let mut u = self.baustelle(self.welt.clone(), None, false);
         let fertig = loop {
-            if let Some(f) = arbeit.weiter(1e9) {
+            if let Some(f) = u.arbeit.weiter(1e9) {
                 break f;
             }
         };
@@ -65,8 +132,8 @@ impl Spiel {
             return danach(self);
         }
         self.vorhang_zu();
-        let (arbeit, tafel) = self.baustelle(self.welt.clone(), None, true);
-        self.umzug = Some(Umzug { arbeit, tafel, danach: Some(Box::new(danach)) });
+        let u = self.baustelle(self.welt.clone(), None, true);
+        self.umzug = Some(Umzug { danach: Some(Box::new(danach)), ..u });
     }
     /// The town behind the title, right after the start: its picture first.
     pub(crate) fn titelstadt(&mut self) {
@@ -74,8 +141,7 @@ impl Spiel {
         let text = FileAccess::get_file_as_bytes("res://titel.json").to_vec();
         let kommt = std::thread::spawn(move || std::str::from_utf8(&text).map_err(|e| e.to_string()).and_then(|t| Welt::laden(t)));
         self.schaustadt = true;
-        let (arbeit, tafel) = self.baustelle(self.welt.clone(), Some(kommt), true);
-        self.umzug = Some(Umzug { arbeit, tafel, danach: None });
+        self.umzug = Some(self.baustelle(self.welt.clone(), Some(kommt), true));
     }
     fn haenge(&mut self, v: Vorhang) {
         self.base_mut().add_child(&v.schicht());
@@ -90,10 +156,10 @@ impl Spiel {
     pub(crate) fn hinter_vorhang(&self) -> bool {
         self.vorhang.as_ref().is_some_and(|v| v.zu())
     }
-    fn baustelle(&mut self, welt: Welt, kommt: Option<std::thread::JoinHandle<Result<Welt, String>>>, sanft: bool) -> (Arbeit<(Welt, Teile)>, Rc<RefCell<Option<Tafel>>>) {
+    fn baustelle(&mut self, welt: Welt, kommt: Option<std::thread::JoinHandle<Result<Welt, String>>>, sanft: bool) -> Umzug {
         self.fundbuero.heim(&mut self.teile);
         // Half a village goes the same way as a whole one.
-        self.umzug = None;
+        (self.umzug, self.beiwagen) = (None, None);
         let alt = self.teile.take();
         self.bildzahl = 0;
         #[cfg(werkzeug)]
@@ -118,6 +184,11 @@ impl Spiel {
                 drop(alt);
                 kinder.into_iter().for_each(|k| raeume(k, 3));
             });
+            let mut beiwagen = sanft.then(|| Beiwagen::neu(&mut b));
+            if kommt.is_some() {
+                lade("Erstes Bild", || (0..2).for_each(|_| bild_malen()));
+            }
+            beiwagen.iter_mut().for_each(|w| w.fenster.set_update_mode(sub_viewport::UpdateMode::DISABLED));
             tafel::schriftgroesse(schrift);
             let mut tafel = lade("Tafel", || Tafel::neu(&mut b, post));
             let welt = match kommt {
@@ -125,6 +196,8 @@ impl Spiel {
                     // The menu does not need the town.
                     tisch.replace(Some(tafel));
                     profil::lademarke("MENÜ");
+                    bild_malen();
+                    lade("Farben bestellen", formen::farben_bestellen);
                     warte(|| k.is_finished());
                     let w = k.join().unwrap_or_else(|_| Err("abgebrochen".into())).unwrap_or_else(|e| {
                         godot_warn!("{e}");
@@ -157,6 +230,11 @@ impl Spiel {
             let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
             wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
             natur.gluehen(schein);
+            if let Some(w) = &mut beiwagen {
+                warte(formen::figuren_gelesen);
+                w.himmel();
+                w.fahre();
+            }
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -202,16 +280,15 @@ impl Spiel {
                 lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, 0., 0.001));
                 atme();
                 lade("Speicher holen", formen::speicher_holen);
-                lade("Farben mischen", formen::farben_mischen);
                 weit(1.);
                 atme();
             }
             let tafel = tisch.take().expect("the sheets lie on the table");
             let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
             drop(ganz);
-            (welt, t)
+            (welt, t, beiwagen)
         });
-        (arbeit, tafeln)
+        Umzug { arbeit, tafel: tafeln, danach: None }
     }
     fn zieh_ein(&mut self, teile: Teile) {
         self.teile = Some(teile);
@@ -247,11 +324,14 @@ impl Spiel {
         if let (Some(v), Some(u)) = (&mut self.vorhang, &self.umzug) {
             v.weiter(u.arbeit.anteil(), dt);
         }
-        if let Some((welt, teile)) = fertig {
+        if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
             self.welt = welt;
             self.zieh_ein(teile);
-            self.dreidimensional();
+            if let Some(w) = &mut beiwagen {
+                w.fahrten = 0;
+            }
+            self.beiwagen = beiwagen;
             self.titel_seit = self.uhr;
             profil::lademarke("STEHT");
             if let Some(d) = danach {
@@ -294,6 +374,17 @@ impl Spiel {
         }
     }
     fn vorhang_auf(&mut self, dt: f32) {
+        if let Some(w) = &mut self.beiwagen {
+            if w.nachzug() {
+                self.beiwagen = None;
+                self.dreidimensional();
+                profil::lademarke("FARBEN DA");
+            }
+            if let Some(v) = &mut self.vorhang {
+                v.weiter(1., dt);
+            }
+            return;
+        }
         let Some(mut v) = self.vorhang.take() else { return };
         let (zu, ruht) = (v.zu(), self.laderuhe());
         if v.hebe(ruht, dt) {

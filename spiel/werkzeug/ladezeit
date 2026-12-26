@@ -78,5 +78,5 @@ for weg in [a for a in sys.argv[1:] if a in WEGE] or list(WEGE):
         if wie == "leer" and not os.environ.get("WARM"):
             shutil.rmtree(daten, ignore_errors=True)
         daten.mkdir(exist_ok=True)
-        print(f"== {weg}, Shadervorrat {wie}, Last {os.getloadavg()[0]:.0f}")
+        print(f"== {weg}, Shadervorrat {wie}, Last {os.getloadavg()[0]:.0f}", flush=True)
         zeige(lauf(weg, daten))

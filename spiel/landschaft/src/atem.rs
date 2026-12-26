@@ -28,19 +28,30 @@ thread_local! {
 fn pause(z: Zug) {
     // The work runs, so its yielder lies on the stack beneath us.
     unsafe { (*z.gib).suspend(()) };
+    crate::profil::atempause();
 }
 /// Whether what runs just now is such work.
 pub fn arbeitet() -> bool {
     ZUG.get().is_some()
 }
 /// A good place to stop, if this picture has had its share.
+#[track_caller]
 pub fn atme() {
+    crate::profil::atemzug(std::panic::Location::caller());
     if let Some(z) = ZUG.get().filter(|z| z.genug()) {
         pause(z);
     }
 }
+/// Lets one picture be drawn, whatever time is left.
+pub fn bild_malen() {
+    if let Some(z) = ZUG.get() {
+        pause(z);
+    }
+}
 /// Until something beside the game is done.
+#[track_caller]
 pub fn warte(mut fertig: impl FnMut() -> bool) {
+    crate::profil::atemzug(std::panic::Location::caller());
     while !fertig() {
         match ZUG.get() {
             Some(z) if z.seit.elapsed().as_secs_f64() * 1e3 >= z.ms => pause(z),

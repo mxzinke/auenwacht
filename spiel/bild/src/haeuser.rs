@@ -290,6 +290,24 @@ pub fn vorarbeit(welt: &Welt) -> Vorarbeit {
         landschaft::atem::viele(&verschieden(&welt, &plan), |&k| (k, Rohform::neu(k.0, k.1))).into_iter().collect()
     }))
 }
+/// Has the usual houses worked out once, for the file that comes with the game: the town behind the title, the first valleys, and every kind in all its seeds.
+pub fn vorrat_anlegen(titel: &str) {
+    let mut wer: Vec<_> = Art::ALLE
+        .into_iter()
+        .filter(|a| zart(*a).is_some() && !matches!(a, Art::Burg | Art::Stadtkirche) && !a.burgteil())
+        .flat_map(|a| (0..8).map(move |s| schluessel(a, s)))
+        .collect();
+    wer.extend(Art::BURG.iter().map(|a| schluessel(*a, 0)));
+    wer.extend((0..=Art::BURG.len() as u64).map(|s| schluessel(Art::Burg, s)));
+    for w in Welt::laden(titel).into_iter().chain((0..3).map(Welt::neu)) {
+        let mut plan = Plan::default();
+        plan.frisch(&w);
+        wer.extend(verschieden(&w, &plan));
+    }
+    let mut da = std::collections::HashSet::new();
+    wer.retain(|k| da.insert(*k));
+    landschaft::atem::viele(&wer, |k| drop(Rohform::neu(k.0, k.1)));
+}
 /// One key for all houses of the same shape.
 fn schluessel(art: Art, saat: u64) -> (Art, u64) {
     (art, if matches!(art, Art::Burg | Art::Stadtkirche) { saat } else { saat % 8 + (saat >> 8 << 8) })

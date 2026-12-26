@@ -4,3 +4,4 @@ godot/bin/
 *.import
 !godot/**/*.import
 aus/
+godot/*.sicht

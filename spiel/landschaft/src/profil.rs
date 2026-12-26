@@ -35,6 +35,7 @@ thread_local! {
 const GENUG: f64 = 7.;
 /// Has this picture worked enough? Whatever could as well come in the next one asks here first. It never waits for long,
 /// but when the wait is over only the first that asks may go on, or everything that has piled up would come in one picture.
+#[track_caller]
 pub fn genug() -> bool {
     // While a village is being built everything has its turn, only not all in one picture.
     if crate::atem::arbeitet() {
@@ -121,6 +122,23 @@ impl Drop for Lade {
         }
     }
 }
+type Stelle = &'static std::panic::Location<'static>;
+thread_local!(static VOR: std::cell::Cell<Option<(f64, Stelle)>> = const { std::cell::Cell::new(None) });
+/// The pictures in between do not count.
+pub(crate) fn atempause() {
+    VOR.set(VOR.get().map(|v| (faden(), v.1)));
+}
+/// Tells where work goes on for long without a place to stop.
+pub(crate) fn atemzug(hier: Stelle) {
+    if !crate::atem::arbeitet() || !misst_laden() {
+        return;
+    }
+    let jetzt = faden();
+    if let Some((seit, da)) = VOR.replace(Some((jetzt, hier))).filter(|v| jetzt - v.0 > 25.) {
+        let kurz = |s: Stelle| format!("{}:{}", s.file().rsplit('/').next().unwrap_or(""), s.line());
+        godot_print!("LANG {:>5.0} ms von {} bis {}", jetzt - seit, kurz(da), kurz(hier));
+    }
+}
 /// What the threads beside the game have to tell, until the one that may write comes by.
 static NEBENHER: std::sync::Mutex<Vec<(&'static str, f64, f64)>> = std::sync::Mutex::new(Vec::new());
 /// A long piece of work on a thread of its own.
@@ -157,6 +175,12 @@ pub fn ladebild(ruht: impl FnOnce() -> bool) {
             sage(&format!("Bild {nr}"), ms, alt);
         }
     }
+    static IM_BILD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let gewartet = Performance::singleton().get_monitor(performance::Monitor::PIPELINE_COMPILATIONS_DRAW) as u32;
+    let da = IM_BILD.swap(gewartet, std::sync::atomic::Ordering::Relaxed);
+    if gewartet > da {
+        godot_print!("FARBEN Bild {nr} hat auf {} gewartet", gewartet - da);
+    }
     let ruht = ruht();
     if ruht != war {
         sage(&format!("Bild {nr} {}", if ruht { "RUHT" } else { "RUHT NICHT" }), 0., jetzt);
@@ -168,6 +192,10 @@ pub fn lademarke(was: &str) {
     if misst_laden() {
         // From here to the next mark is the difference between the two.
         sage(was, 0., [0.; 2]);
+        // Ways to draw that Godot has worked out so far: ahead of time beside the game, and those a picture had to wait for.
+        use godot::classes::performance::Monitor as M;
+        let n = |m| Performance::singleton().get_monitor(m) as u32;
+        godot_print!("FARBEN voraus {} + {}, im Bild {}, nachgebessert {}", n(M::PIPELINE_COMPILATIONS_MESH), n(M::PIPELINE_COMPILATIONS_SURFACE), n(M::PIPELINE_COMPILATIONS_DRAW), n(M::PIPELINE_COMPILATIONS_SPECIALIZATION));
     }
 }
 pub fn beginne(name: &str, bilder: usize) {
