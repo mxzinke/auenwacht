@@ -143,6 +143,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
 - [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
+- [x] Vorhaben kommen in Reichweite, ohne dass jemand im Geld schwimmt (26.12., je 48 Täler, 60 Tage, Stand daa7608b, `examples/geld.rs`). Vorsichtig gespielt steht das erste im Mittel an Tag 15, das zweite an Tag 29, das dritte an Tag 39 (45 von 48 Tälern), Kasse am Ende 244 Taler. Vorher stand das erste nur in 12 von 48 Tälern, ein zweites nie. Einfach gespielt: Tag 28 und 39. Noch zu lang: zehn Tage vom zweiten zum dritten
 - [x] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus (Proben `gasthaus::`, `baumeister::`, `zuchtbulle::`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)
