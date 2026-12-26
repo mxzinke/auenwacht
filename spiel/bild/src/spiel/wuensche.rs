@@ -556,7 +556,7 @@ impl Spiel {
                     if !self.verlasse(Anlass::Beenden, &w) {
                         continue;
                     }
-                    let gesichert = self.partie == Partie::Eigene && !self.verzichtet && !ablage::ausgestorben(&self.welt);
+                    let gesichert = !self.verzichtet && self.tisch().wohin(Anlass::Beenden).is_some();
                     self.partie = Partie::Abgelegt;
                     if self.gute_nacht(gesichert) {
                         return;

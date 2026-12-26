@@ -31,10 +31,10 @@ pub(crate) struct Ungesichert {
     pub grund: Fehler,
 }
 impl Spiel {
-    fn tisch(&self) -> Tisch {
+    pub(crate) fn tisch(&self) -> Tisch {
         // Behind the curtain the one before lies on the shelf already, and nobody has touched it since.
         let unterwegs = matches!(self.gleich, Some((Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_), _)));
-        Tisch { partie: self.partie, leer: ausgestorben(&self.welt), zerbrochen: false, unterwegs }
+        Tisch { partie: self.partie, leer: ausgestorben(&self.welt), zerbrochen: self.welt.zerbrochen(), unterwegs }
     }
     fn blickzettel(&self) -> String {
         self.teile.as_ref().map_or(self.merkzettel.clone(), |t| t.kamera.merkzettel())

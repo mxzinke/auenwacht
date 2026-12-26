@@ -105,13 +105,21 @@ impl Spiel {
             n += 1;
             if n <= 4 {
                 if !std::mem::take(&mut voraus) {
-                    heil::teil("Regeln", || self.welt.schritt());
+                    self.welt.weiter();
                 }
                 heil::teil("Leute Schritt", || {
                     t.leute.schritt(&self.welt, &t.haeuser);
                     t.requisiten.schritt(&self.welt);
                 });
                 self.leute_zeit = self.welt.zeit;
+            }
+        }
+        // Half a step is no village to go on with. It stands still, and the words come again for whoever lets the time run.
+        if self.welt.zerbrochen() {
+            self.rest = 0.;
+            if tempo > 0. && self.partie != ablage::Partie::Schaustadt && self.uhr - self.bruch_gesagt > 20. {
+                self.bruch_gesagt = self.uhr;
+                t.tafel.rufe("Mir ist der Faden gerissen, die Zeit steht still. Ladet bitte einen Spielstand.", self.maus);
             }
         }
         // The clock was put forward by hand: the figures follow at once.
