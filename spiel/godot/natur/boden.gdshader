@@ -107,8 +107,8 @@ void fragment(){
         vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.50,.030,.022) : vec3(.70,.69,.56);
         float dicht=smoothstep(.45,.95,bluehen+rand*.22);
         float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r*(1.-.75*fern);
-        float buschig=textureGrad(streu,quer*.62,du*.033,dv*.033).r*smoothstep(.36,.62,.6*gross.g/HALME.g+.4*fleck.g);
-        gruen=mix(gruen,bluete,dicht*max(punkt*(art<.41 ? .42 : .62),fern*smoothstep(.10,.45,buschig)*.62));
+        float buschig=textureGrad(streu,quer*1.15,du*.061,dv*.061).r*smoothstep(.36,.62,.6*gross.g/HALME.g+.4*fleck.g);
+        gruen=mix(gruen,bluete,dicht*max(punkt*(art<.41 ? .42 : .62),fern*smoothstep(.08,.62,buschig)*.58));
     }
     vec3 c=gruen;
     float trampel=0.;
