@@ -2197,8 +2197,11 @@ impl Welt {
                     }
                     continue;
                 }
-                if let Some((w, n)) = b.lager.paare().map(|(w, _)| (w, self.uebrig(b, w))).find(|x| x.1 > 0) {
-                    return self.schaffe(m, Stelle::Bau(b.id), b.tuer(), w, n, None, p);
+                // No store has room for it: the other sites go on all the same.
+                if let Some((w, n)) = b.lager.paare().map(|(w, _)| (w, self.uebrig(b, w))).find(|x| x.1 > 0)
+                    && self.schaffe(m, Stelle::Bau(b.id), b.tuer(), w, n, None, p)
+                {
+                    return true;
                 }
                 continue;
             }

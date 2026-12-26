@@ -656,3 +656,33 @@ fn der_schmied_schmiedet_auch_nach_jahren() {
     lauf(&mut w, 0.5 * TAG as f64);
     assert!(w.buch.rein[Ware::Werkzeug as usize] > vorher, "{:?}", w.wer(wer).unwrap().plan);
 }
+
+/// The stores are full and stones lie where a house was pulled down: nobody could clear them away, and so nobody built anything else either.
+#[test]
+fn ein_abriss_ohne_platz_haelt_keine_baustelle_auf() {
+    let mut w = morgens(8.);
+    w.ohne_vorfaelle = true;
+    let alt = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.);
+    let ort = platz(&w, Art::Wohnhaus);
+    w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
+    let neu = w.bauten.last().unwrap().id;
+    let posten: Vec<_> = w.bau(neu).unwrap().posten().to_vec();
+    for b in w.bauten.iter_mut() {
+        if b.id == alt {
+            (b.abriss, b.fortschritt, b.hof_steht) = (true, 0., 0);
+            b.lager[Ware::Stein] += 60;
+            w.buch.rein[Ware::Stein as usize] += 60;
+        } else if b.id == neu {
+            for &(g, n) in &posten {
+                w.buch.rein[g as usize] += n as i64 - b.lager[g] as i64;
+                b.lager[g] = n;
+            }
+        } else if b.art.lager() {
+            let n = b.frei();
+            b.lager[Ware::Korn] += n;
+            w.buch.rein[Ware::Korn as usize] += n as i64;
+        }
+    }
+    lauf(&mut w, 100.);
+    assert!(w.bau(neu).unwrap().fortschritt > 0.05, "{}", w.bau(neu).unwrap().fortschritt);
+}
