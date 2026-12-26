@@ -17,7 +17,8 @@ void vertex() {
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.);
 	weit_weg = -v.z;
 	POSITION = PROJECTION_MATRIX * v;
-	POSITION.xy += ecke * breit * 1.5 / VIEWPORT_SIZE * POSITION.w;
+	// As wide on a sharp screen as on a small one.
+	POSITION.xy += ecke * breit / 600. * vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.) * POSITION.w;
 }
 
 void fragment() {
