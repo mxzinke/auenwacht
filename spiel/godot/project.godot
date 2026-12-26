@@ -92,3 +92,7 @@ sonnenlicht={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
 }
+talton={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}

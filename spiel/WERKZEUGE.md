@@ -6,6 +6,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 |---|---|
 | `live an [STAND]` | Öffnet ein Spiel ohne Bildschirm, das offen bleibt, je Zweig eines |
 | `live 'stand ring; sicht 0 -10 210 90 .6; foto a.png'` | Führt Spurbefehle sofort aus, Bild und Antworten kommen gleich |
+| `live 'tal 5003; ohne; sicht 0 0 25 195 1.05; foto a.png'` | Frisches Tal zu einer Saat. Unter 1000 die drei alten Täler (Saat % 3), darüber gewürfelt: Saat % 5 = Auental, Weiherfeld, Steingrund, Flusstal, Moor. Nennt Gebiete, Einfahrt, Furten, Felsen |
 | `live DATEI.txt [STAND]` | Spielt eine vorhandene Spur im offenen Spiel |
 | `live bau` | Baut Rust, startet neu und macht bei gleichem Stand und gleicher Kamera weiter |
 | `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |
@@ -14,6 +15,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `bau`, `bau check` | Baut oder prüft das Spiel |
 | `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
 | `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
+| `fern cargo run --release -p regeln --example taeler -- mass 5000 40` | Würfelt je Art 40 Täler und zählt Baugrund, Äcker, Stege, Holz, Erz und Fehlwürfe. `bild AUS.ppm SAAT…` malt Karten nebeneinander, `hash 0 30` prüft, dass die alten Täler gleich bleiben |
 | `jahreslauf TAGE ARTEN [STAND]` | Mehrere Spieler führen einen Stand auf dem Leihserver Jahre weiter: `nichts` rührt keinen Finger, `vogt` tut, was Wendelin rät, `fleiss` baut und handelt. `NAME=x` trennt Läufe. Tagebücher in `~/.cache/auenwacht-ablage/jahre/NAME/`, Zeile `D` je Tag mit Kasse je Posten |
 | `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: erstes Bild 1 bis 2 Minuten, danach rund 10 s je Bild. Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/` |
 | `fern werkzeug/kirchenlauf TAGE SAAT …` | Mehrere Täler über Jahre bis zur fertigen Kirche: Dauer je Teil, Wartezeit auf Taler, Müßiggang. `ZEILE=1` davor (`fern env ZEILE=1 …`) schreibt eine Zeile je Tag |

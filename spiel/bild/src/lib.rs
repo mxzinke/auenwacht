@@ -60,6 +60,7 @@ use platzsuche::Frage;
 use landschaft::profil;
 use regeln::bauen::REVIER;
 use regeln::leute::Rolle;
+use regeln::tal::ARTEN;
 use regeln::welt::Was;
 use regeln::wunsch::Stand as Bittstand;
 use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
@@ -459,7 +460,7 @@ impl INode3D for Spiel {
             messung: None,
             gemessen: String::new(),
             zaehlt: None,
-            saat: Time::singleton().get_unix_time_from_system() as u64 / 3 * 3,
+            saat: Time::singleton().get_unix_time_from_system() as u64 / ARTEN * ARTEN,
             still: 0.,
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
@@ -533,7 +534,7 @@ impl INode3D for Spiel {
         if let Some(s) = zahl("--saat") {
             self.welt = Welt::neu(s as u64);
             // The three valleys to choose from are then the same every time as well.
-            self.saat = s as u64 / 3 * 3;
+            self.saat = if (s as u64) < regeln::tal::GRUNDTAELER { s as u64 / 3 * 3 } else { s as u64 / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
@@ -1208,13 +1209,13 @@ impl Spiel {
         }
     }
     fn angefangen(&self) -> bool {
-        self.welt.tag() > 0 || self.welt.bauten.len() > Welt::neu(self.welt.saat).bauten.len()
+        self.welt.tag() > 0 || self.welt.bauten.len() > anfangsbauten()
     }
     /// The running village steps aside for another one, nothing is lost.
     fn beiseite(&mut self) {
         self.warte_auf_sicherung();
         // One where nobody ever built anything is not worth keeping.
-        if lies_stand(0).is_some_and(|w| w.tag() > 0 || w.bauten.len() > Welt::neu(w.saat).bauten.len()) {
+        if lies_stand(0).is_some_and(|w| w.tag() > 0 || w.bauten.len() > anfangsbauten()) {
             DirAccess::rename_absolute(&stand_pfad(0), &stand_pfad(VORIGES));
             DirAccess::rename_absolute(&kurz_pfad(0), &kurz_pfad(VORIGES));
         }
@@ -1538,8 +1539,8 @@ impl Spiel {
                     self.beginne(welt);
                 }
                 Wunsch::Wuerfeln => {
-                    // Seven steps on, still divisible by three: the valleys keep their order.
-                    self.saat = (self.saat + 21) % 3_000_000_000;
+                    // Seven steps on, still divisible: the gentle valley stays the first.
+                    self.saat = (self.saat + 7 * ARTEN) % 3_000_000_000;
                     laut = "leaf";
                 }
                 Wunsch::Ton(v) | Wunsch::Musik(v) => {
@@ -1810,6 +1811,10 @@ impl Spiel {
             // The castle stands on its own round court.
             let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
+            if art == Belag::Hof && b.art != Art::Burg {
+                f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [mass[0] + 2.4, mass[1] + 2.4], art: Belag::Saum });
+                f.push(Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof });
+            }
             // Dug over by hand, see Beete; the ground follows once half of it is done.
             if b.art == Art::Wohnhaus && self.welt.beet(b) > 0.5 {
                 f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet });
@@ -3259,6 +3264,12 @@ impl Spiel {
             godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
             return;
         }
+        // wo: where the camera is and what time it is there.
+        if let ("wo", Some(t)) = (l[0].as_str(), &self.teile) {
+            let b = t.kamera.ist;
+            godot_print!("SPUR wo blick {} {} {} {} {}, Zeit {} um {:.3}", b.x, b.z, b.dreh.to_degrees(), b.weit, b.neig, self.welt.zeit, self.welt.stunde());
+            return;
+        }
         // los: the film begins here, whatever came before is cut off.
         if l[0] == "los" {
             godot_print!("SPUR los {:.3}", self.uhr);
@@ -4041,4 +4052,10 @@ fn t_kamera_ohne(teile: &mut Option<Teile>) {
         let m = t.kamera.knoten.get_cull_mask();
         t.kamera.knoten.set_cull_mask(m & !(1 << 19));
     }
+}
+
+/// So many buildings every village starts with.
+fn anfangsbauten() -> usize {
+    static ZAHL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *ZAHL.get_or_init(|| Welt::neu(1).bauten.len())
 }

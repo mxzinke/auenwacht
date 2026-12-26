@@ -97,8 +97,8 @@ void fragment() {
 		if (uv.z==4. && COLOR.b<COLOR.r) brand=los.y<.16 ? vec3(1.12,1.55,1.25) : los.y<.32 ? vec3(.72,.62,.8) : los.y<.42 ? vec3(.86,1.08,1.25) : vec3(1.);
 		else if (uv.z==5. && COLOR.b<COLOR.r) brand=los.y<.2 ? vec3(1.2,1.25,1.3) : los.y<.36 ? vec3(.74,.68,.66) : vec3(1.);
 		else if (uv.z!=8.) brand=los.y<.12 ? vec3(1.7,1.25,.95) : los.y<.3 ? vec3(.8) : vec3(1.);
-		float fuge=mix(.60,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52,1.,smoothstep(.0,.30,q.x));
-		ton=mix(vec3(.98),brand*(.86+.44*los.x)*fuge*(1.-.35*loch*(1.-smoothstep(.4,1.,rest))),fein);
+		float fuge=mix(.48,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52,1.,smoothstep(.0,.30,q.x));
+		ton=mix(vec3(.98),brand*(.80+.54*los.x)*fuge*(1.-.35*loch*(1.-smoothstep(.4,1.,rest))),fein);
 		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
@@ -143,7 +143,7 @@ void fragment() {
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 		// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
 		float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht;
-		weiss*=1.-.94*(1.-smoothstep(.40,.47,halt));
+		weiss*=1.-.94*(1.-smoothstep(.41,.435,halt));
 		// Under a closed cover there is no rime to work out.
 		if (schnee<.98) {
 			// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
@@ -171,7 +171,7 @@ void fragment() {
 	}
 	// Wet clay goes deeper and redder, never pink.
 	farbe *= mix(vec3(1.0), (uv.z==4. || uv.z==5.) && COLOR.r>COLOR.b ? vec3(.80,.60,.50) : vec3(.72), feucht * (1.0 - weiss));
-	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.80,.80,.82),vec3(.70,.73,.80),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);
+	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.76,.77,.81),vec3(.64,.68,.76),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);
 	if (fels) NORMAL=mat3(VIEW_MATRIX)*normalize(mix(rau,glatt,.8*weiss));
 	else {
 		NORMAL_MAP = texture(bild_n, uv).rgb;

@@ -185,6 +185,19 @@ impl Spiel {
                 }
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
+            // A fresh valley by its number: tal 5003
+            "tal" => {
+                if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
+                    self.welt = Welt::neu(saat);
+                    self.saat = saat / ARTEN * ARTEN;
+                    self.buehne();
+                    (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
+                    godot_print!("SPUR {:?} {}", self.welt.land.talart(), self.welt.land.gebiete.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(", "));
+                    let w = &self.welt.land.wesen;
+                    let mitte = |f: &[f32; 5]| [(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.];
+                    godot_print!("SPUR Einfahrt {:.0?}, Furten {:.0?}, Felsen {:.0?}", w.einfahrt, w.furten.iter().map(mitte).collect::<Vec<_>>(), w.klippen);
+                }
+            }
             "neu" => {
                 let blick = self.teile.as_ref().map(|t| t.kamera.soll);
                 formen::FERTIG.with(|f| f.borrow_mut().take());

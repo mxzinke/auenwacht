@@ -250,7 +250,7 @@ impl Karte {
     fn boden(land: &Land, f: usize) -> u8 {
         let p = Land::ort(f);
         let steil = land.steil(p);
-        if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
+        if land.nass(p) && !land.furt(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
     }
     /// The ground has been dug up around here: slope and water once more, as a loaded save finds them.
     pub(crate) fn umgegraben(&mut self, land: &Land, mitte: Ort, weit: f32) {

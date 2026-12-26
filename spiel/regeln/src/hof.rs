@@ -294,7 +294,7 @@ impl Welt {
                     let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];
                     v.push(Stueck { was: Bank, ort: o, dreh: w + std::f32::consts::PI });
                 }
-                let o = [-34., 74.];
+                let o = crate::markt::STRASSE;
                 v.push(Stueck { was: Wegweiser, ort: [o[0] + 2.4, o[1] - 1.], dreh: 0.5 });
             }
             _ => {}
@@ -369,6 +369,14 @@ impl Welt {
     /// The same, whether the house is finished or about to go.
     pub fn hof_soll(&self, b: &Bau) -> Vec<Stueck> {
         let mut v = Self::hof_roh(b);
+        if let Some(o) = self.land.wesen.einfahrt {
+            // The signpost stands where the road really comes in, beside it and facing it.
+            for s in v.iter_mut().filter(|s| s.was == Wegweiser) {
+                let l = o[0].hypot(o[1]);
+                let quer = [o[1] / l, -o[0] / l];
+                (s.ort, s.dreh) = ([o[0] + 2.6 * quer[0], o[1] + 2.6 * quer[1]], o[0].atan2(o[1]) + 0.9);
+            }
+        }
         // Only what is near can be in the way.
         let mut rand = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
         for s in &v {

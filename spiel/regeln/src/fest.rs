@@ -144,7 +144,7 @@ impl Welt {
     /// Where everybody meets: in front of the stage, or wherever there is most room near the well.
     fn festmitte(&self) -> Ort {
         if let Some(b) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()) {
-            return b.neben_buehne(0., 3.3);
+            return b.neben_buehne(self.land.strasse(), 0., 3.3);
         }
         let c = crate::hof::PLATZ;
         let nah = self.land.baeume.iter().filter(|b| abstand(b.ort, c) < 46.).map(|b| b.ort).collect::<Vec<_>>();

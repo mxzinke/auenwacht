@@ -145,7 +145,8 @@ fn stufen(d: f32) -> (usize, f32) {
 /// Beyond the map the wood goes on over the hills, thinner where the rock shows.
 fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -> Vec<(usize, Gd<MultiMesh>)> {
     const KACHEL: f32 = 32.;
-    let nadel = [0., -0.16, 0.3][land.tal as usize % 3];
+    let (nadel, ferne) = (land.wesen.nadel, land.wesen.ferne);
+    let moor = land.talart() == regeln::tal::Talart::Moor;
     let mut z = Zufall(0x7a11e5);
     let mut gruppen: BTreeMap<(i32, i32, usize), Vec<Transform3D>> = BTreeMap::new();
     let schritt = 4.6;
@@ -154,7 +155,7 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
         for i in 0..zahl {
             let [x, v] = [i, j].map(|k| -236. + k as f32 * schritt + z.zwischen(-1.7, 1.7));
             let d = x.abs().max(v.abs()) - 126.;
-            if d < 0. || z.zahl() > wildnis(x, v) * 1.15 {
+            if d < 0. || z.zahl() > wildnis(x + ferne, v) * 1.15 {
                 continue;
             }
             let h = |a: f32, b: f32| draussen(land, x + a, v + b);
@@ -162,8 +163,8 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
             if (h(1.5, 0.) - h(-1.5, 0.)).hypot(h(0., 1.5) - h(0., -1.5)) / 3. > 0.86 || hoehe < 0.8 || hoehe > 56. {
                 continue;
             }
-            let dunkel = rauschen(x / 34., v / 34., 9) + hoehe * 0.016 + nadel;
-            let art = if dunkel > 0.55 { 3 + usize::from(z.zahl() < 0.72) } else { [0, 0, 1, 2][z.unter(4)] };
+            let dunkel = rauschen((x + ferne) / 34., v / 34., 9) + hoehe * 0.016 + nadel;
+            let art = if dunkel > 0.55 { 3 + usize::from(z.zahl() < 0.72) } else { [0, if moor { 2 } else { 0 }, 1, 2][z.unter(4)] };
             let kachel = (((x + 512.) / KACHEL) as i32, ((v + 512.) / KACHEL) as i32);
             let form = art * 3 + (kachel.0 + kachel.1) as usize % 3;
             let k = z.zwischen(0.72, 1.12);
@@ -249,8 +250,8 @@ impl Wald {
         for (i, b) in alle.iter().enumerate() {
             let [x, z] = b.ort.map(|v| (v / 24.).floor() as i32);
             let form = self.formen.get(&schluessel(b)).filter(|f| f.0 == b.form).map(|f| f.1).unwrap_or_else(|| {
-                // Birch groves along the low shore of the Auental.
-                let birke = land.tal == 0 && b.form < 2 && b.ort[0] > 18. && land.y(b.ort) < 1.76 && i % 4 != 0;
+                // Birch groves along the low shore.
+                let birke = (land.wesen.einfahrt.is_some() || land.tal == 0 && b.ort[0] > 18.) && b.form < 2 && land.y(b.ort) < 1.6 && i % 4 != 0;
                 let art = if birke { 2 } else { b.form as usize };
                 // Two of the three variants to a tile: half the draw calls, and turned as they are nobody sees it.
                 art * 3 + ((x + 2 * z).rem_euclid(3) as usize + if i < land.baeume.len() { i % 2 } else { 0 }) % 3

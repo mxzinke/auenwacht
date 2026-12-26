@@ -1,7 +1,7 @@
 //! The cast of the stories: small beasts and things in hands, on heads and on the ground, and the notes of whoever sings.
 //! Where everything is the rules know (regeln/src/requisit.rs). Here it only looks like it.
 use crate::blickfeld::Blickfeld;
-use crate::formen::sicht;
+use crate::formen::{drehung, sicht};
 use crate::haeuser::{Haeuser, geraet};
 use crate::leute::{Leute, Schlag};
 use crate::tiere::Tiere;
@@ -298,7 +298,7 @@ impl Requisiten {
             let q = l.misch * l.misch * (3. - 2. * l.misch);
             // A leap over half the village is none.
             if l.aus.origin.distance_to(ziel.origin) < 3. {
-                ziel = Transform3D::new(Basis::from_quaternion(l.aus.basis.orthonormalized().get_quaternion().slerp(ziel.basis.orthonormalized().get_quaternion(), q)), l.aus.origin.lerp(ziel.origin, q));
+                ziel = Transform3D::new(Basis::from_quaternion(drehung(&l.aus.basis).get_quaternion().slerp(drehung(&ziel.basis).get_quaternion(), q)), l.aus.origin.lerp(ziel.origin, q));
             }
         }
         let schritt = von.map_or(0., |v| Vector2::new(v.origin.x - ziel.origin.x, v.origin.z - ziel.origin.z).length());
@@ -352,7 +352,7 @@ impl Requisiten {
         let auf = Basis::from_axis_angle(Vector3::UP, blick);
         if art != Trage::Hand {
             if ["_gehen_arme", "_halten", "_gehen_bretter", "_halten_bretter", "_heben", "_ablegen"].iter().any(|x| clip.ends_with(x)) {
-                return leute.knochen(id, "ladung").map(|k| Transform3D::new(k.basis.orthonormalized(), k.origin) * als_last(r.was));
+                return leute.knochen(id, "ladung").map(|k| Transform3D::new(drehung(&k.basis), k.origin) * als_last(r.was));
             }
             // Any other gesture: it goes along between the two hands.
             let [a, b] = ["hand_l", "hand_r"].map(|n| leute.knochen(id, n));

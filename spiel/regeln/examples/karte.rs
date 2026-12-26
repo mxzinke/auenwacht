@@ -3,7 +3,7 @@ use regeln::*;
 fn main() {
     let saat = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
     let w = Welt::neu(saat);
-    let mut zahl = [0; 6];
+    let mut zahl = [0; 8];
     for b in &w.land.baeume {
         zahl[w.land.gebiet(b.ort)] += 1;
     }
@@ -21,7 +21,7 @@ fn main() {
             } else if baum {
                 'T'
             } else {
-                [' ', '.', ':', '-', ',', '\''][w.land.gebiet(p)]
+                [' ', '.', ':', '-', ',', '\'', ';', '"'][w.land.gebiet(p)]
             });
         }
         println!("{s}");

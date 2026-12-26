@@ -423,6 +423,7 @@ impl Ton {
         let wasser = (0..16).filter(|k| welt.land.nass([b.x + 18. * (*k as f32 * 0.39).sin(), b.z + 18. * (*k as f32 * 0.39).cos()])).count() as f32 / 16.;
         // A brook is heard before it is seen, but only close by.
         let bach = welt.land.laeufe.iter().flatten().map(|q| regeln::abstand([q[0], q[1]], [b.x, b.z])).fold(99., f32::min);
+        let bach = bach.min(welt.land.wesen.zum_fluss([b.x, b.z]).max(0.));
         let bach = (1. - bach / 20.).max(0.) * (1. - hoch) * (1. - wetter.schnee);
         let markt = welt.haendler.iter().any(|h| h.da) && regeln::abstand(welt.bau(welt.marktort()).map_or([0.; 2], |b| b.ort), [b.x, b.z]) < 40.;
         let leben = [1., 0.8, 0.35, 0.06][j] * (1. - 0.7 * hoch);

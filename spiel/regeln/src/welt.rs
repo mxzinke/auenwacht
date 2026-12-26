@@ -731,7 +731,28 @@ pub const FAMILIEN: [&str; 44] = [
 const BEDACHT: u32 = 12;
 impl Welt {
     pub fn neu(saat: u64) -> Self {
-        let land = Land::neu(saat);
+        Self::gewuerfelt(saat).0
+    }
+    /// The village, and what was wrong with the valleys that were thrown before this one.
+    pub fn gewuerfelt(saat: u64) -> (Self, Vec<&'static str>) {
+        use crate::tal::{GRUNDTAELER, Riss};
+        let mut warum = vec![];
+        if saat >= GRUNDTAELER {
+            // Thrown again until people can live there. The seed decides every throw, so it always ends with the same valley.
+            for k in 0..400 {
+                let w = Self::mit(Riss::wuerfeln(saat, k), saat);
+                match w.unbewohnbar() {
+                    None => return (w, warum),
+                    Some(m) => warum.push(m),
+                }
+            }
+        }
+        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum)
+    }
+    /// A village at the start of its days, in the valley that was planned.
+    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+        let adern = riss.adern.clone();
+        let land = Land::aus(riss, saat);
         let mut w = Welt {
             saat,
             name: String::new(),
@@ -844,10 +865,14 @@ impl Welt {
             stuempfe: vec![],
             verplant: Default::default(),
         };
-        w.adern_verteilen();
+        w.adern_verteilen(&adern);
         w.setze(Burg, BURG, 0.12, None, true);
-        let lager = w.setze(Lager, [15., -17.], -1.2, None, true);
-        for (ort, dreh) in [([-15., -13.], 1.0), ([-16., 3.], 1.75), ([-3., 13.], 2.95), ([13., 3.], -1.8)] {
+        // The same few houses around the well, in half of the valleys the other way round.
+        let seite = |[x, z]: Ort, dreh: f32| if w.land.wesen.spiegel { ([2. * crate::hof::PLATZ[0] - x, z], -dreh) } else { ([x, z], dreh) };
+        let haeuser = [([-15., -13.], 1.0), ([-16., 3.], 1.75), ([-3., 13.], 2.95), ([13., 3.], -1.8)].map(|(o, d)| seite(o, d));
+        let (ort, dreh) = seite([15., -17.], -1.2);
+        let lager = w.setze(Lager, ort, dreh, None, true);
+        for (ort, dreh) in haeuser {
             w.setze(Wohnhaus, ort, dreh, None, true);
         }
         w.roden_ringsum();
@@ -1016,6 +1041,9 @@ impl Welt {
     }
     pub fn laden(text: &str) -> Result<Self, String> {
         let mut w: Welt = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        if w.land.wesen.leer() {
+            w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);
+        }
         let felder = crate::land::N * crate::land::N;
         if w.land.hoehe.len() != (crate::land::N + 1).pow(2) || w.land.fels.len() != felder || w.land.pfad.len() != felder || w.bauten.is_empty() {
             return Err("Spielstand unvollständig".into());
