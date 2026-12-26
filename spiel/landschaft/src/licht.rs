@@ -470,15 +470,6 @@ fn gib(m: &Flaechenlicht) {
         rs.global_shader_parameter_set(name, &Projection { cols: halb(m) }.to_variant());
     }
 }
-/// For pictures of single things, away from any valley: `woher` the only light comes and what reaches them from all sides.
-pub fn atelier(woher: Vector3, rings: Vector3) {
-    let mut m = Flaechenlicht::default();
-    m.iter_mut().zip([rings.x, rings.y, rings.z]).for_each(|(m, l)| m[3] = Vector4::new(0., 0., 0., l));
-    gib(&m);
-    let mut rs = RenderingServer::singleton();
-    rs.global_shader_parameter_set("sonnenlicht", &woher.to_variant());
-    rs.global_shader_parameter_set("tageslicht", &1f32.to_variant());
-}
 
 /// Deep, slightly warm shadows by day; the night keeps its open blue ones.
 fn tonung(g: &mut Gd<godot::classes::Gradient>, tag: f32) {
