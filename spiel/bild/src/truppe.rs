@@ -167,7 +167,7 @@ impl Truppe {
             b.glanz.set_visible(auf > 0. && weit < 120.);
             // Before the blades of grass, not between them.
             let muenzen = b.knoten.get_basis() * Vector3::new(0., 0.16, 0.36);
-            b.glanz.set_global_position(ort + muenzen + (auge - ort).normalized() * 0.9f32.min(weit * 0.3));
+            b.glanz.set_global_position(ort + muenzen + crate::formen::richtung(auge - ort, Vector3::UP) * 0.9f32.min(weit * 0.3));
             b.glanz.set_pixel_size(0.0006 * (2. + weit).min(60.) * (0.35 + 0.65 * auf));
             b.glanz.set_rotation(Vector3::new(0., 0., zeit));
             b.glanz.set_modulate(Color::from_rgba(1., 0.86, 0.42, auf * (1. - 0.35 * nacht)));

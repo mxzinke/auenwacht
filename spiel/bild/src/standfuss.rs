@@ -67,7 +67,7 @@ impl ISkeletonModifier3D for Standfuss {
         // Where the clip will have this foot so much later, seen from where it has it now: a foot is set down for the
         // middle of its stand, not for the beginning. In a gait the body has walked half of the arc by then.
         let spaeter = |clip: Vector3, sek: f32, geht: bool| {
-            let vor = welt.basis.col_c().normalized();
+            let vor = crate::formen::richtung(welt.basis.col_c(), Vector3::BACK);
             let r = clip - welt.origin;
             let r = Vector3::new(r.x, 0., r.z);
             let r = if geht { r - vor * (r.dot(vor) * 0.5) } else { r };
@@ -103,7 +103,7 @@ impl ISkeletonModifier3D for Standfuss {
                 Fuss::Steht(o) => {
                     let d = flach(o - clip);
                     if d.length() > weit {
-                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * weit);
+                        self.fuss[k] = Fuss::Steht(clip + crate::formen::richtung(d, Vector3::ZERO) * weit);
                     }
                     d.limit_length(Some(weit))
                 }
@@ -148,9 +148,9 @@ fn beuge(g: &mut Gd<Skeleton3D>, [ober, unter, fuss, _]: [i32; 4], d: Vector3) {
     let v = (ziel - h) / l;
     let x = ((l1 * l1 - l2 * l2 + l * l) / (2. * l)).clamp(-l1, l1);
     let knie = (k - h) - v * (k - h).dot(v);
-    let knie = if knie.length() > 1e-4 { knie.normalized() } else { return };
+    let knie = if knie.length() > 1e-4 { crate::formen::richtung(knie, Vector3::BACK) } else { return };
     let k2 = h + v * x + knie * (l1 * l1 - x * x).max(0.).sqrt();
-    let dreh = |a: Vector3, b: Vector3| Basis::from_quaternion(Quaternion::from_rotation_arc(a.normalized(), b.normalized()));
+    let dreh = |a: Vector3, b: Vector3| Basis::from_quaternion(Quaternion::from_rotation_arc(crate::formen::richtung(a, Vector3::UP), crate::formen::richtung(b, Vector3::UP)));
     o.basis = dreh(k - h, k2 - h) * o.basis;
     u.basis = dreh(a - k, ziel - k2) * u.basis;
     u.origin = k2;

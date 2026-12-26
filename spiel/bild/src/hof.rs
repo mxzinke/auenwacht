@@ -77,10 +77,11 @@ impl Faeden {
             let her = her.clone();
             std::thread::spawn(move || {
                 while let Ok(a) = {
-                    let h = her.lock().unwrap();
+                    let h = her.lock().unwrap_or_else(|e| e.into_inner());
                     h.recv()
                 } {
-                    a();
+                    // One yard that cannot be worked out is no reason to lose the helper.
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(a));
                 }
             });
         }
@@ -169,7 +170,7 @@ fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32
         let h = &mut haufen[i];
         let v = h.ort.len() as u32;
         h.ort.extend(n.ort.iter().map(|p| (t * Vector3::new(p[0], p[1], p[2])).to_array()));
-        h.normale.extend(n.normale.iter().map(|p| (t.basis * Vector3::new(p[0], p[1], p[2])).normalized().to_array()));
+        h.normale.extend(n.normale.iter().map(|p| crate::formen::richtung(t.basis * Vector3::new(p[0], p[1], p[2]), Vector3::UP).to_array()));
         h.uv.extend(&n.uv);
         h.farbe.extend(&n.farbe);
         h.folge.extend(n.folge.iter().map(|f| folge.0 + (folge.1 - folge.0) * f));
@@ -377,7 +378,6 @@ impl Hoefe {
         use std::hash::{Hash, Hasher};
         self.raeume(welt);
         let anfang = self.alle.is_empty();
-        let mut gestapelt = std::mem::take(&mut haeuser.gestapelt);
         for b in welt.bauten.iter().filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
             let p = landschaft::profil::teil("Hof Soll");
             let v: Vec<Stueck> = welt.hof_soll(b);
@@ -412,7 +412,7 @@ impl Hoefe {
                 // The rack at a home shows what is in stock, the line is bare at night.
                 let ersatz = match s.was {
                     Zeug::Holzstoss if b.art == Art::Wohnhaus => {
-                        gestapelt.insert(b.id);
+                        haeuser.gestapelt.insert(b.id);
                         Some(Spur::Holz(scheite(b)))
                     }
                     Zeug::Waescheleine if !um.waesche => Some(Spur::Leine),
@@ -485,7 +485,6 @@ impl Hoefe {
         if anfang {
             self.nimm(welt, &haeuser.stoffe, true);
         }
-        haeuser.gestapelt = gestapelt;
     }
     fn rest(&mut self, s: Spur, saat: u64) -> Arc<zimmerei::Bau> {
         self.spuren.entry((s, saat % 3)).or_insert_with(|| Arc::new(spur(s, saat % 3))).clone()
@@ -493,7 +492,7 @@ impl Hoefe {
     fn karren_bauen(&mut self, art: Zier, id: u32, stoffe: &Stoffe, start: (Ort, f32)) -> Karren {
         let bau = self.stueck(art, id as u64);
         let (nah, fern) = (bau.nah.clone(), bau.fern.clone());
-        let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), Vector3::from_array(d.achse).normalized())).collect();
+        let dreht: Vec<_> = bau.dreht.iter().map(|d| (d.netz.clone(), Vector3::from_array(d.ort), crate::formen::richtung(Vector3::from_array(d.achse), Vector3::UP))).collect();
         let mut k = Node3D::new_alloc();
         Self::paar(&mut k, [&netz(&nah, stoffe), &netz(&fern, stoffe)], FERN);
         let raeder = dreht

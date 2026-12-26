@@ -338,7 +338,7 @@ impl Bruch {
             let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
             zeig(m, s.is_some());
             let Some(s) = s else { continue };
-            let v = Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]).normalized();
+            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
             let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             if self.1 {
                 m.set_position(fuss + v * 0.5);

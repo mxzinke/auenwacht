@@ -1,7 +1,7 @@
 //! Hands the depth and the picture of everything solid to the shaders that look through something. Without this Godot
 //! settles the smoothed edges a second time and copies both, for something that already exists.
 use godot::classes::{
-    CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude, Texture2Drd, Viewport,
+    CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, ProjectSettings, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude, Texture2Drd, Viewport,
     VisibleOnScreenNotifier3D, compositor_effect::EffectCallbackType, image::Format, rendering_server::ViewportMsaa, viewport::Msaa,
 };
 use godot::prelude::*;
@@ -74,7 +74,16 @@ pub fn wasser(stueck: &mut Gd<MeshInstance3D>) {
     n.set_aabb(stueck.get_aabb());
 }
 
+/// Whether this very game draws on a thread of its own. Then Godot would call the hooks from there, where nothing of ours may be touched.
+pub fn nebenher() -> bool {
+    static WIE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WIE.get_or_init(|| ProjectSettings::singleton().get_setting_with_override("rendering/driver/threads/thread_model").try_to::<i64>().is_ok_and(|w| w == 2))
+}
+
 pub fn haken() -> Array<Gd<CompositorEffect>> {
+    if nebenher() {
+        return Array::new();
+    }
     let neu = [(false, EffectCallbackType::PRE_OPAQUE), (true, EffectCallbackType::PRE_TRANSPARENT)].map(|(farbe, wann)| {
         let mut v = Vorab::new_gd();
         v.set_effect_callback_type(wann);
@@ -126,7 +135,7 @@ pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, kopie: bool) {
     let Some(mut teil) = ResourceLoader::singleton().load("res://natur/vorab.gdshaderinc").and_then(|r| r.try_cast::<ShaderInclude>().ok()) else { return };
     let alt = teil.get_code().to_string();
     let neu = alt.trim_start_matches("#define VORAB\n");
-    let neu = if wie == Msaa::DISABLED || kopie { neu.to_string() } else { format!("#define VORAB\n{neu}") };
+    let neu = if wie == Msaa::DISABLED || kopie || nebenher() { neu.to_string() } else { format!("#define VORAB\n{neu}") };
     if neu != alt {
         teil.set_code(&neu);
     }

@@ -118,6 +118,7 @@ pub enum Wunsch {
     Grafik(usize),
     /// Wendelin speaks up by himself, or only when asked.
     Vogt,
+    Zeichenfaden,
     /// He reads out the year on the first morning of spring, or keeps it to himself.
     Jahresblatt,
     /// Leads to where most of this good lies, the next click to the next place.
@@ -940,6 +941,7 @@ pub struct Stand2 {
     pub blut: bool,
     pub schein: bool,
     pub vogt: bool,
+    pub zeichenfaden: bool,
     pub jahr: bool,
     pub vollbild: bool,
     pub regen: bool,
@@ -2470,7 +2472,7 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.zeichenfaden, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
@@ -4892,6 +4894,9 @@ impl Werk {
         g.add_child(&self.schalter("Lichtschein", halb, s.schein, "Feuer und Laternen leuchten weicher", Wunsch::Schein));
         g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
         g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
+        if crate::zeichenfaden::moeglich() {
+            g.add_child(&self.schalter("Zeichnet nebenher", halb, s.zeichenfaden, "Entlastet den Rechner, ab dem nächsten Start. Noch in der Erprobung", Wunsch::Zeichenfaden));
+        }
         v.add_child(&g);
         let drittel = (breit - 16.) / 3.;
         let mut z = self.zeile(8);
@@ -5279,7 +5284,7 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
     });
     let haeuser = |w: &Welt| w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>();
     // A new sheet is painted beside the game, the old one hangs until it is dry.
-    let mut maler = MALER.lock().unwrap();
+    let mut maler = MALER.lock().unwrap_or_else(|e| e.into_inner());
     let neu = maler.0.take().filter(|x| x.0 == welt.saat);
     KARTE_HIER.with_borrow_mut(|k| {
         if let Some((saat, st, d)) = neu {
@@ -5295,7 +5300,7 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
             let (saat, land, haeuser, zeit) = (welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
             std::thread::spawn(move || {
                 let d = im_jahr(male_karte(&land, &haeuser), zeit);
-                *MALER.lock().unwrap() = (Some((saat, st, d)), false);
+                *MALER.lock().unwrap_or_else(|e| e.into_inner()) = (Some((saat, st, d)), false);
                 KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
         }
@@ -5349,7 +5354,7 @@ struct FernesTal {
 }
 /// Has the three valleys painted; how many of them are ready.
 pub fn taeler_malen(saat: u64) -> usize {
-    let mut f = FERNE.lock().unwrap();
+    let mut f = FERNE.lock().unwrap_or_else(|e| e.into_inner());
     let drei = regeln::tal::Talart::angebot(saat);
     for s in drei {
         if !f.iter().any(|x| x.0 == s) {
@@ -5358,7 +5363,7 @@ pub fn taeler_malen(saat: u64) -> usize {
                 let w = Welt::neu(s);
                 let karte = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
                 let d = FernesTal { karte, name: w.land.gebiete[0].name.clone(), gaben: w.gaben() };
-                if let Some(x) = FERNE.lock().unwrap().iter_mut().find(|x| x.0 == s) {
+                if let Some(x) = FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().find(|x| x.0 == s) {
                     x.1 = Some(d);
                 }
             });
@@ -5370,7 +5375,7 @@ pub fn taeler_malen(saat: u64) -> usize {
     f.iter().filter(|x| drei.contains(&x.0) && x.1.is_some()).count()
 }
 fn fernes_tal(saat: u64) -> Option<FernesTal> {
-    FERNE.lock().unwrap().iter().find(|x| x.0 == saat).and_then(|x| x.1.clone())
+    FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == saat).and_then(|x| x.1.clone())
 }
 fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     let n = regeln::land::N;

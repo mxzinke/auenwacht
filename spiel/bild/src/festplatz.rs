@@ -119,11 +119,11 @@ impl Festplatz {
             if let Some(nr) = a.leiter {
                 let [fuss, _, dort] = a.leiterplatz(nr);
                 // One stands before the rungs, not in them.
-                let vor = Vector3::new(dort[0] - fuss[0], 0., dort[1] - fuss[1]).normalized();
+                let vor = crate::formen::richtung(Vector3::new(dort[0] - fuss[0], 0., dort[1] - fuss[1]), Vector3::BACK);
                 let u = auf(fuss, 0.) + vor * 0.32;
                 let o = auf(dort, 0.) - vor * 0.1 + Vector3::UP * 3.55;
-                let hoch = (o - u).normalized();
-                let quer = Vector3::UP.cross(hoch).normalized();
+                let hoch = crate::formen::richtung(o - u, Vector3::UP);
+                let quer = crate::formen::richtung(Vector3::UP.cross(hoch), Vector3::RIGHT);
                 soll.insert((k, 100), ("leiter", Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u)));
             }
         }
