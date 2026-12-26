@@ -12,7 +12,7 @@ use vorhang::Vorhang;
 const HAPPEN: f64 = 26.;
 const HAPPEN_AUFTRITT: f64 = 11.;
 /// In the dark nothing moves that could stutter.
-const HAPPEN_DUNKEL: f64 = 100.;
+const HAPPEN_DUNKEL: f64 = 200.;
 /// So many pictures of the finished town are drawn in the dark, and so many seconds it waits for stragglers.
 const WARM: u32 = 5;
 const NACHZUEGLER: f32 = 4.;
@@ -165,8 +165,10 @@ impl Spiel {
     }
     /// The town behind the title, right after the start: its picture first.
     pub(crate) fn titelstadt(&mut self) {
-        self.haenge(Vorhang::titel());
-        self.oeffne();
+        let verdeckt = self.auftritt.is_none() && !Os::singleton().has_feature("movie");
+        let bild = lade("Titelbild", || Vorhang::titel(verdeckt));
+        self.haenge(bild);
+        lade("Auftritt aufhängen", || self.oeffne());
         let text = FileAccess::get_file_as_bytes("res://titel.json").to_vec();
         let kommt = std::thread::spawn(move || std::str::from_utf8(&text).map_err(|e| e.to_string()).and_then(|t| Welt::laden(t)));
         self.partie = Partie::Schaustadt;
@@ -207,11 +209,18 @@ impl Spiel {
         d.weiter(g, anteil, dt);
         if self.umzug.is_none() && self.beiwagen.is_none() {
             d.gewartet += dt;
+            if let Some(v) = &mut self.vorhang {
+                lade("Titelbild", || v.male());
+            }
             if self.laderuhe() || d.gewartet > NACHZUEGLER {
                 d.bilder += 1;
             }
             if d.bilder == WARM {
                 self.vorhang.iter_mut().for_each(|v| v.schau(true));
+                // The rehearsal needs no town: until the morning has come the painting covers it anyway.
+                if let Some(mut v) = self.base().get_viewport() {
+                    v.set_disable_3d(true);
+                }
             }
             if d.bilder > WARM
                 && let Some(a) = &mut self.auftritt
@@ -223,10 +232,6 @@ impl Spiel {
                     a.ueberspringe();
                 }
                 d.hebe();
-                // The painting covers the town until the morning has come.
-                if let Some(mut v) = self.base().get_viewport() {
-                    v.set_disable_3d(true);
-                }
             }
         }
         self.dunkel = Some(d);
@@ -286,9 +291,10 @@ impl Spiel {
             v.set_disable_3d(true);
         }
         let tafeln = Rc::new(RefCell::new(None));
-        let (post, schrift, titel, tisch) = (self.post.clone(), self.schrift, self.blatt == Some(Blatt::Titel), tafeln.clone());
+        let (post, schrift, titel, tisch, kalt) = (self.post.clone(), self.schrift, self.blatt == Some(Blatt::Titel), tafeln.clone(), self.kalt);
         let arbeit = Arbeit::neu(move || {
             let ganz = profil::lade("Bühne");
+            let schaustadt = kommt.is_some();
             // At once, not at the end of the frame: two villages at a time are more than the card has room for, and the second one lost its well.
             lade("Altes abbauen", || {
                 drop(alt);
@@ -296,7 +302,7 @@ impl Spiel {
                 kinder.into_iter().filter(|k| k.0.is_instance_valid()).for_each(|k| raeume(k, 3));
             });
             let mut beiwagen = sanft.then(|| Beiwagen::neu(&mut b));
-            if kommt.is_some() {
+            if schaustadt {
                 lade("Erstes Bild", || (0..2).for_each(|_| bild_malen()));
             }
             beiwagen.iter_mut().for_each(|w| w.fenster.set_update_mode(sub_viewport::UpdateMode::DISABLED));
@@ -325,10 +331,16 @@ impl Spiel {
             let mut natur = lade("Landschaft", || {
                 Landschaft::neu(&mut b, &welt, || {
                     let Some(w) = &mut beiwagen else { return };
-                    // Every new thing waits for its own shader, and that one for all that stand before it: so first the sky, then all shaders, and only then the village.
                     w.himmel();
+                    if !kalt {
+                        // Everything has been translated on an earlier day and is only read again: nobody has to stand back.
+                        w.einmal();
+                        bild_malen();
+                        return lade("Farben bestellen", || formen::farben_bestellen(schaustadt));
+                    }
+                    // Every new thing waits for its own shader, and that one for all that stand before it: so first the sky, then all shaders, and only then the village.
                     w.fahre();
-                    lade("Farben bestellen", formen::farben_bestellen);
+                    lade("Farben bestellen", || formen::farben_bestellen(schaustadt));
                     warte(formen::figuren_gelesen);
                     w.ruhe();
                 })
@@ -563,6 +575,7 @@ impl Spiel {
                 self.beiwagen = None;
                 self.dreidimensional();
                 profil::lademarke("FARBEN DA");
+                formen::farben_uebrig(&self.base().clone().upcast());
                 if std::mem::take(&mut self.kalt) {
                     formen::farben_gemischt();
                 }
@@ -576,7 +589,7 @@ impl Spiel {
             }
             return;
         }
-        let Some(mut v) = self.vorhang.take() else { return };
+        let Some(mut v) = self.vorhang.take() else { return formen::farbe_nachholen() };
         let h = self.welt.stunde();
         v.tag = ((h - 5.) / 2.).min((21. - h) / 2.).clamp(0., 1.);
         let (zu, ruht) = (v.zu(), self.laderuhe());

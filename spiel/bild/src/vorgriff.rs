@@ -1,0 +1,66 @@
+//! Work beside the game that already touches Godot: shapes are packed and figures are put together there before the village asks for them.
+//! Godot allows that for whatever does not hang in the tree yet. When the game ends nobody may still be at it.
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+/// Carries things of Godot from one thread to another. Whoever sends them keeps nothing of them.
+pub struct Hinueber<T>(pub T);
+// Godot counts who holds a resource across threads, and a node belongs to nobody until it hangs in the tree.
+unsafe impl<T> Send for Hinueber<T> {}
+
+type Rest = Box<dyn FnOnce() + Send>;
+static REST: Mutex<Vec<Rest>> = Mutex::new(vec![]);
+
+pub struct Vorgriff<T: 'static> {
+    faden: Option<JoinHandle<Hinueber<T>>>,
+    /// Nobody waits for it any more.
+    ab: Arc<AtomicBool>,
+}
+impl<T> Vorgriff<T> {
+    /// `tu` asks now and then whether it can stop.
+    pub fn neu(tu: impl FnOnce(&AtomicBool) -> T + Send + 'static) -> Self {
+        let ab = Arc::new(AtomicBool::new(false));
+        let hoert = ab.clone();
+        Self { faden: Some(std::thread::spawn(move || Hinueber(tu(&hoert)))), ab }
+    }
+    /// What it has made, as soon as it is there. Nothing: it broke off.
+    pub fn hole(mut self) -> Option<T> {
+        let f = self.faden.take()?;
+        landschaft::atem::warte(|| f.is_finished());
+        f.join().ok().map(|t| t.0)
+    }
+}
+impl<T> Drop for Vorgriff<T> {
+    fn drop(&mut self) {
+        self.ab.store(true, Relaxed);
+        let Some(f) = self.faden.take() else { return };
+        if let Ok(mut r) = REST.lock() {
+            r.push(Box::new(move || drop(f.join())));
+        }
+    }
+}
+/// When the game ends: waits for whoever was given up halfway.
+pub fn ruhe() {
+    let rest = REST.lock().map(|mut r| std::mem::take(&mut *r)).unwrap_or_default();
+    rest.into_iter().for_each(|r| r());
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    #[test]
+    fn wer_aufgegeben_wird_hoert_auf() {
+        assert_eq!(Vorgriff::neu(|_| 7).hole(), Some(7));
+        assert_eq!(Vorgriff::<i32>::neu(|_| panic!("broken off on purpose")).hole(), None);
+        let (hin, her) = std::sync::mpsc::channel();
+        drop(Vorgriff::neu(move |ab| {
+            while !ab.load(Relaxed) {
+                std::thread::yield_now();
+            }
+            let _ = hin.send(());
+        }));
+        ruhe();
+        assert!(her.try_recv().is_ok(), "after that nobody is at work");
+    }
+}

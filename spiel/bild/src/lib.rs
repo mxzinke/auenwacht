@@ -67,6 +67,7 @@ mod ton;
 mod truppe;
 mod tuer;
 mod umzug;
+mod vorgriff;
 mod vorhang;
 mod wehr;
 mod wendelin;
@@ -469,12 +470,14 @@ impl INode3D for Spiel {
             let gut = std::fs::write(format!("{o}/haeuser.sicht"), zimmerei::vorrat::packe(o.as_ref()));
             return self.base().get_tree().quit_ex().exit_code(gut.is_err() as i32).done();
         }
+        let _p2 = profil::lade("Ablage und Sicht");
         // Whatever a crash left half done is finished before anybody looks at the shelf.
         if let Err(f) = ablage().raeume_auf() {
             godot_warn!("Ablage: {}", f.wort());
         }
         let ordner = ProjectSettings::singleton().globalize_path("user://sicht").to_string();
         zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
+        drop(_p2);
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
             *self.welt = Welt::neu(s);
@@ -488,7 +491,16 @@ impl INode3D for Spiel {
         }
         // Behind the title lies a town that has grown for two years.
         self.sanft = nach("--saat").or(nach("--stand")).or(nach("--spur")).or(nach("--bild")).is_none() || args.iter().any(|a| a == "--titel");
-        formen::bestelle();
+        {
+            let _p = profil::lade("Bestellen");
+            formen::bestelle();
+            if self.sanft {
+                leute::vorarbeit();
+                if !Os::singleton().has_feature("movie") {
+                    vorhang::bestelle();
+                }
+            }
+        }
         if let Some(t) = zahl("--tag") {
             self.welt.zeit = t as f64 * regeln::TAG as f64 + self.welt.zeit % regeln::TAG as f64;
         }
@@ -498,6 +510,7 @@ impl INode3D for Spiel {
                 self.welt.schritt();
             }
         }
+        let _p2 = profil::lade("Fenster stellen");
         // Signs and letters keep their size on every screen.
         if let Some(mut f) = self.base().get_window() {
             if nach("--bild").is_none() && nach("--spur").is_none() {
@@ -507,6 +520,7 @@ impl INode3D for Spiel {
                 self.stelle_fenster(einstellung("bild", "fenster").unwrap_or(alt) as usize);
             }
         }
+        drop(_p2);
         if self.sanft {
             self.kalt = formen::neue_farben();
             self.titelstadt();
@@ -595,6 +609,7 @@ impl INode3D for Spiel {
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
         (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
+        vorgriff::ruhe();
         formen::speicher_lassen();
         formen::vergiss();
         haeuser::vergiss();

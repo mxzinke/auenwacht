@@ -92,13 +92,13 @@ pub(super) fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rech
     Some(a)
 }
 /// One figure each of man, woman and child, with only its own movements.
-pub(super) fn vorlagen(buch: &Buch) -> Vorlagen {
+fn vorlagen(buch: &Buch) -> (Vorlagen, Option<Tuch>) {
     let mut aus = HashMap::new();
     let mut schrank = HashMap::new();
     let mut naht = Naht::default();
     let mut stoff = None;
     let Some(szene) = crate::formen::szene("leute") else {
-        return (aus, schrank, Default::default(), stoff);
+        return ((aus, schrank, Default::default(), None), None);
     };
     let mut wache = crate::formen::Wache::default();
     for art in ["mann", "frau", "kind"] {
@@ -149,11 +149,7 @@ pub(super) fn vorlagen(buch: &Buch) -> Vorlagen {
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let x = x.cast::<MeshInstance3D>();
             if let Some(m) = x.get_active_material(0).and_then(|m| m.try_cast::<BaseMaterial3D>().ok()).filter(|_| stoff.is_none()) {
-                let mut s = ShaderMaterial::new_gd();
-                s.set_shader(&load::<Shader>("res://shader/kleid.gdshader"));
-                s.set_shader_parameter("tuch", &m.get_texture(base_material_3d::TextureParam::ALBEDO).to_variant());
-                s.set_shader_parameter("relief", &m.get_texture(base_material_3d::TextureParam::NORMAL).to_variant());
-                stoff = Some(s);
+                stoff = Some([base_material_3d::TextureParam::ALBEDO, base_material_3d::TextureParam::NORMAL].map(|t| m.get_texture(t)));
             }
             if let (Some(m), Some(h)) = (x.get_mesh(), x.get_skin()) {
                 let name = x.get_name().to_string();
@@ -171,13 +167,42 @@ pub(super) fn vorlagen(buch: &Buch) -> Vorlagen {
         aus.insert(art, k);
     }
     wache.abloesen();
-    (aus, schrank, std::rc::Rc::new(naht), stoff)
+    ((aus, schrank, std::rc::Rc::new(naht), None), stoff)
+}
+/// Its colours and its weave.
+type Tuch = [Option<Gd<Texture2D>>; 2];
+type Alles = (Buch, (Vorlagen, Option<Tuch>));
+fn lies() -> Alles {
+    let buch = Leute::buch();
+    let v = vorlagen(&buch);
+    (buch, v)
+}
+thread_local!(static VORGRIFF: std::cell::RefCell<Option<crate::vorgriff::Vorgriff<Alles>>> = const { std::cell::RefCell::new(None) });
+/// Puts them together beside the game, as soon as their file is read. For whoever builds a village a little later.
+pub fn vorarbeit() {
+    VORGRIFF.set(Some(crate::vorgriff::Vorgriff::neu(|_| lies())));
+}
+pub(super) fn hole() -> (Buch, Vorlagen) {
+    let (buch, (mut v, tuch)) = VORGRIFF.take().and_then(|v| v.hole()).unwrap_or_else(lies);
+    v.3 = tuch.map(|[farbe, relief]| {
+        let mut s = ShaderMaterial::new_gd();
+        s.set_shader(&load::<Shader>("res://shader/kleid.gdshader"));
+        s.set_shader_parameter("tuch", &farbe.to_variant());
+        s.set_shader_parameter("relief", &relief.to_variant());
+        s
+    });
+    VORLAGEN.set(Some(v.clone()));
+    (buch, v)
 }
 type Vorlagen = (HashMap<&'static str, Gd<Node3D>>, Schrank, std::rc::Rc<Naht>, Option<Gd<ShaderMaterial>>);
 // The three figures and their wardrobe are the same in every village.
 thread_local!(pub(super) static VORLAGEN: std::cell::RefCell<Option<Vorlagen>> = const { std::cell::RefCell::new(None) });
 pub fn vergiss() {
     TUCH.take();
+    // Whoever is still at it brings what has to be freed.
+    if let Some((_, (v, _))) = VORGRIFF.take().and_then(|v| v.hole()) {
+        v.0.into_values().for_each(|k| k.free());
+    }
     for (_, k) in VORLAGEN.take().into_iter().flat_map(|v| v.0) {
         k.free();
     }

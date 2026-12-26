@@ -1,5 +1,6 @@
 //! Houses as they grow, and every good that lies in or before them.
-use crate::formen::{Einsaetze, Rohflaeche, Stoffe, einsetzen, lade, lage, netz, rohnetz, rohschatten, sicht};
+use crate::formen::{Einsaetze, Rohflaeche, Stoffe, beziehen, einsetzen, lade, lage, netz, packen, rohnetz, rohschatten, sicht};
+use crate::vorgriff::Hinueber;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
@@ -99,6 +100,7 @@ pub struct Haeuser {
     halb: HashMap<(Art, u64), (Rohform, Einsaetze)>,
     /// Worked out all at once while a village loads.
     vorrat: HashMap<(Art, u64), Rohform>,
+    eigene: form::Eigene,
     /// The piece of a wall that is being handed over, for which site and stage.
     mauerstueck: Option<((u32, u64), (Rohform, Einsaetze))>,
     pub alle: HashMap<u32, Haus>,
@@ -268,6 +270,7 @@ impl Haeuser {
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
             vorrat: HashMap::new(),
+            eigene: HashMap::new(),
             halb: HashMap::new(),
             mauerstueck: None,
             alle: HashMap::new(),
@@ -337,8 +340,12 @@ impl Haeuser {
         let Saum::Da(m) = &*s else { return None };
         Some(m.clone())
     }
-    fn fertige(&self, r: Rohform) -> std::rc::Rc<Form> {
+    fn fertige(&self, mut r: Rohform) -> std::rc::Rc<Form> {
         let _p = landschaft::profil::teil("Haus Netze");
+        if let Some(Hinueber(mut netze)) = r.gepackt.take() {
+            netze.iter_mut().zip([&r.nah, &r.fern, &r.schatten]).for_each(|(m, f)| beziehen(m, f, &self.stoffe));
+            return self.zusammen(r, netze.to_vec());
+        }
         let netze = [&r.nah, &r.fern, &r.schatten].map(|f| {
             landschaft::atem::atme();
             einsetzen(f, &self.stoffe)
@@ -374,8 +381,7 @@ impl Haeuser {
     }
     /// What `vorarbeit` has done meanwhile.
     pub fn bringe(&mut self, v: Vorarbeit) {
-        landschaft::atem::warte(|| v.0.is_finished());
-        self.vorrat = v.0.join().unwrap_or_default();
+        (self.vorrat, self.eigene) = v.0.hole().unwrap_or_default();
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
@@ -409,14 +415,15 @@ impl Haeuser {
                 continue;
             }
             if !passt {
+                let da = if alles { self.eigene.remove(&(b.id, stufe)) } else { None };
                 let form = match gestalt {
-                    Some((g, _)) => {
+                    _ if da.is_some() => da.map(|r| self.fertige(r)),
+                    Some(_) => {
                         let (roh, mut einsatz) = match self.mauerstueck.take().filter(|m| m.0 == (b.id, stufe)) {
                             Some(m) => m.1,
                             None => {
-                                let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
                                 let _p = landschaft::profil::teil("Haus formen");
-                                (Rohform::aus(g.baue(), pfloecke), Einsaetze::default())
+                                (self.plan.forme(welt, b), Einsaetze::default())
                             }
                         };
                         let _p = landschaft::profil::teil("Haus Netze");
@@ -433,7 +440,7 @@ impl Haeuser {
                             None
                         }
                     }
-                    None if schraeg.is_some() => Some(self.fertige(Rohform::am_hang(welt, b, (eng >> 8) as u32))),
+                    None if schraeg.is_some() => Some(self.fertige(self.plan.forme(welt, b))),
                     None => self.form(b.art, if matches!(b.art, Art::Burg | Art::Stadtkirche) { stufe } else { b.saat % 8 + eng }, alles),
                 };
                 let Some(f) = form else { continue };

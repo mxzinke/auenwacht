@@ -13,9 +13,13 @@ const SZENEN: [&str; 4] = ["leute", "tiere", "geraete", "waren"];
 fn lader(was: &str, pfad: &str) -> Variant {
     ResourceLoader::singleton().call(was, &[pfad.to_variant()])
 }
+/// One more file, for whoever fetches it for certain.
+pub fn bestelle_still(pfad: &str) {
+    lader("load_threaded_request", pfad);
+}
 /// One more file, for whoever needs it soon.
 pub fn bestelle_eins(pfad: &str) {
-    lader("load_threaded_request", pfad);
+    bestelle_still(pfad);
     BESTELLT.with_borrow_mut(|b| b.push(pfad.to_string()));
 }
 thread_local!(static BESTELLT: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) });
@@ -59,19 +63,70 @@ pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
     hole(&format!("res://leute/{name}.glb"))
 }
 thread_local!(static FARBEN: std::cell::RefCell<Vec<Gd<Shader>>> = const { std::cell::RefCell::new(vec![]) });
-/// Reads all shaders at once. Godot translates them on its other cores, on a new machine for many seconds; whoever needs one before it is ready stands still.
-pub fn farben_bestellen() {
-    if FARBEN.with_borrow(|f| !f.is_empty()) {
-        return;
+/// What nobody needs before the first village: the town behind the title is painted without them.
+const SPAETER: [&str; 3] = ["shader/vorhang", "shader/vorschau", "natur/boden_gemalt"];
+thread_local!(static FEHLT: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) });
+fn farbe_holen(pfad: &str) {
+    if let Some(s) = lade::<Shader>(pfad) {
+        FARBEN.with_borrow_mut(|f| f.push(s));
     }
-    landschaft::licht::angaben();
-    for o in ["natur", "shader"] {
-        for n in ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice().iter().map(|n| n.to_string()).filter(|n| n.ends_with(".gdshader")) {
-            if let Some(s) = lade::<Shader>(&format!("res://{o}/{n}")) {
-                FARBEN.with_borrow_mut(|f| f.push(s));
-            }
-            landschaft::atem::atme();
+}
+/// Reads the shaders at once, for the title only those it needs. Godot translates them on its other cores, on a new machine for many seconds; whoever needs one before it is ready stands still.
+pub fn farben_bestellen(titel: bool) {
+    let offen = FEHLT.take().unwrap_or_else(|| {
+        landschaft::licht::angaben();
+        let hier = |o: &str| ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice().iter().map(|n| format!("res://{o}/{n}")).collect::<Vec<_>>();
+        ["natur", "shader"].iter().flat_map(|o| hier(o)).filter(|n| n.ends_with(".gdshader")).collect()
+    });
+    let (spaeter, jetzt): (Vec<_>, _) = offen.into_iter().partition(|p| titel && SPAETER.iter().any(|s| *p == format!("res://{s}.gdshader")));
+    FEHLT.set(Some(spaeter));
+    for p in jetzt {
+        farbe_holen(&p);
+        landschaft::atem::atme();
+    }
+}
+/// One of those that are still missing, for a picture in which nothing else is going on.
+pub fn farbe_nachholen() {
+    if let Some(p) = FEHLT.with_borrow_mut(|f| f.as_mut()?.pop()) {
+        farbe_holen(&p);
+    }
+}
+/// Every pair of shader and mesh format in the tree: for each of them Godot works out three or four ways to draw.
+fn malweisen(k: &Gd<Node>, da: &mut std::collections::BTreeMap<(String, u64), (u32, String)>) {
+    let name = |m: &Gd<Material>| {
+        let s = m.clone().try_cast::<ShaderMaterial>().ok().and_then(|m| m.get_shader()).map(|s| s.get_path().get_file().to_string());
+        s.unwrap_or_else(|| format!("{} {}", m.get_class(), m.get_rid().to_u64() & 0xffff))
+    };
+    let (netz, decke, einzeln) = if let Ok(m) = k.clone().try_cast::<MeshInstance3D>() {
+        (m.get_mesh(), m.get_material_override(), Some(m))
+    } else if let Ok(m) = k.clone().try_cast::<MultiMeshInstance3D>() {
+        (m.get_multimesh().and_then(|x| x.get_mesh()), m.get_material_override(), None)
+    } else if let Ok(m) = k.clone().try_cast::<GpuParticles3D>() {
+        (m.get_draw_pass_mesh(0), m.get_material_override(), None)
+    } else {
+        (None, None, None)
+    };
+    if let Some(n) = netz {
+        for i in 0..n.get_surface_count() {
+            let eigen = einzeln.as_ref().and_then(|m| m.get_surface_override_material(i));
+            let Some(m) = decke.clone().or(eigen).or_else(|| n.surface_get_material(i)) else { continue };
+            let wie = n.clone().try_cast::<ArrayMesh>().map_or(1 << 60, |a| a.surface_get_format(i).ord());
+            let e = da.entry((name(&m), wie)).or_insert_with(|| (0, k.get_path().to_string()));
+            e.0 += 1;
         }
+    }
+    k.get_children().iter_shared().for_each(|x| malweisen(&x, da));
+}
+/// For werkzeug/ladezeit: what has been translated although nothing of the village is painted with it.
+pub fn farben_uebrig(wurzel: &Gd<Node>) {
+    if landschaft::profil::misst_laden() {
+        let mut da = Default::default();
+        malweisen(wurzel, &mut da);
+        for ((name, wie), (mal, wo)) in da {
+            godot_print!("MALWEISE {name:<28} {wie:>12x} in {mal:>4}  {wo}");
+        }
+        let frei: Vec<_> = FARBEN.with_borrow(|f| f.iter().filter(|s| s.get_reference_count() < 2).map(|s| s.get_path().get_file().to_string()).collect());
+        godot_print!("FARBEN ungebraucht {}: {}", frei.len(), frei.join(" "));
     }
 }
 /// Which chip, which driver and which game: for each combination everything is translated once.
@@ -165,6 +220,7 @@ impl Drop for Wache {
 /// When the game ends.
 pub fn vergiss() {
     FARBEN.take();
+    FEHLT.take();
 }
 /// Our angles run from +z towards +x, like those of the rules.
 pub fn lage(ort: [f32; 2], y: f32, dreh: f32) -> Transform3D {
@@ -398,9 +454,8 @@ impl Rohflaeche {
         }
         stufen
     }
-    /// Gives the surface that was added last its material.
-    fn beziehe(&self, mesh: &mut Gd<ArrayMesh>, stoffe: &Stoffe) {
-        let i = mesh.get_surface_count() - 1;
+    /// Gives this surface its material, the `i`th of the mesh.
+    fn beziehe(&self, mesh: &mut Gd<ArrayMesh>, i: i32, stoffe: &Stoffe) {
         mesh.surface_set_material(
             i,
             match self.art {
@@ -411,6 +466,23 @@ impl Rohflaeche {
                 Stoffart::Schatten => &stoffe.schatten,
             },
         );
+    }
+}
+/// Packs the numbers for Godot on a thread beside the game, still without materials: those come with `beziehen`.
+pub fn packen(flaechen: &[Rohflaeche]) -> Gd<ArrayMesh> {
+    let mut mesh = ArrayMesh::new_gd();
+    for f in flaechen {
+        if f.art == Stoffart::Schein {
+            crate::schein::merke(&mut mesh, &f.tangent);
+        } else {
+            mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &f.felder()).lods(&f.stufen()).done();
+        }
+    }
+    mesh
+}
+pub fn beziehen(mesh: &mut Gd<ArrayMesh>, flaechen: &[Rohflaeche], stoffe: &Stoffe) {
+    for (i, f) in flaechen.iter().filter(|f| f.art != Stoffart::Schein).enumerate() {
+        f.beziehe(mesh, i as i32, stoffe);
     }
 }
 /// Hands the numbers to Godot, only in the main thread.
@@ -426,7 +498,8 @@ fn einsetzen_mit(flaechen: &[Rohflaeche], stoffe: &Stoffe, pause: impl Fn()) -> 
             continue;
         }
         mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &f.felder()).lods(&f.stufen()).done();
-        f.beziehe(&mut mesh, stoffe);
+        let i = mesh.get_surface_count() - 1;
+        f.beziehe(&mut mesh, i, stoffe);
     }
     mesh
 }
@@ -468,7 +541,8 @@ impl Einsatz {
             WorkerThreadPool::singleton().wait_for_task_completion(a);
             self.auftrag = None;
             atme();
-            f.beziehe(&mut self.mesh, stoffe);
+            let i = self.mesh.get_surface_count() - 1;
+            f.beziehe(&mut self.mesh, i, stoffe);
             atme();
         }
         self.mesh.clone()
@@ -482,7 +556,8 @@ impl Einsatz {
             }
             helfer.wait_for_task_completion(a);
             self.auftrag = None;
-            flaechen[self.fertig].beziehe(&mut self.mesh, stoffe);
+            let i = self.mesh.get_surface_count() - 1;
+            flaechen[self.fertig].beziehe(&mut self.mesh, i, stoffe);
             self.fertig += 1;
         }
         if let Some(f) = flaechen.get(self.fertig).filter(|f| f.art == Stoffart::Schein) {
