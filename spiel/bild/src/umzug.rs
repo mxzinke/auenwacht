@@ -91,7 +91,7 @@ impl Beiwagen {
         let mut auge = Camera3D::new_alloc();
         auge.set_cull_mask(0);
         let mut luft = Environment::new_gd();
-        luft.set_ssao_enabled(wie == Msaa::MSAA_4X);
+        luft.set_ssao_enabled(wie == Msaa::MSAA_4X && landschaft::vorab::nebenher());
         luft.set_glow_enabled(true);
         auge.set_environment(&luft);
         auge.set_compositor(&Compositor::new_gd());

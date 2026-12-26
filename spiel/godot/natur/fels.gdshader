@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
+#include "res://natur/kante.gdshaderinc"
+global uniform vec3 sonnenlicht;
 #include "wiese.gdshaderinc"
 #include "gestein.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
@@ -51,6 +53,8 @@ void fragment(){
     float weiss=schnee*felsschnee(ort,glatt,n);
     NORMAL=mat3(VIEW_MATRIX)*normalize(mix(n,glatt,.8*weiss));
     ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),weiss));
+    AO=FUGE;
     ROUGHNESS=.97;
     IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    KANTEN(NORMAL,mat3(VIEW_MATRIX)*glatt)
 }

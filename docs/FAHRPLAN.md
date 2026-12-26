@@ -95,11 +95,11 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 - [x] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf (Probe `ein_tag_im_dorf`; in der dritten Abnahme eine Person von 6:00 bis 22:10 begleitet)
 - [x] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen. Belegt am 26.12. in Bildreihen: Schläge, Kerbe, Fall, Stamm auf der Schulter, Hacken, Bündel ins Regal und zur Haustür; Angel, Korb am Steg, Lagerbrett, Korb durch den Regen bis ins Haus
 - [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
-- [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
-- [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge
-- [ ] Übergänge zwischen Bewegungen springen nicht
+- [x] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft (26.12.: jede Bewegung einzeln geprüft, siehe `spiel/bewegung/PRUEFUNG.md`; Abstand nach Stammdicke, Kerbe unter der Schneide)
+- [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge. Stand 26.12. (`werkzeug/glieder`, zwei Stände): über 2 cm rutschen bei Leuten 0,07 und 0,30 % der Auftritte, bei Tieren 0,61 und 0,84 %, einzelne Ausreißer bis 59 cm. Speer und Gabel liegen 3 bis 5 cm neben der Hand, der Kornsack 8 cm. Karren fahren über die Stämme vor der Holzfällerhütte, sie fehlen in `Art::vorbau()`
+- [ ] Übergänge zwischen Bewegungen springen nicht. Stand 26.12.: Sprünge über 25° bei Leuten 0,09 und 0,23 %, bei Tieren 0,79 und 1,31 %; am deutlichsten der Hund vom Stehen ins Sitzen
 - [x] Alle Bewegungen sind selbst gemacht oder aus freien Quellen, die offen im Repo liegen dürfen
-- [ ] Tiere haben Gründe: Hunger, Ruhe, Scheu, Neugier. Das Huhn weicht aus, der Hund läuft mit
+- [x] Tiere haben Gründe: Hunger, Ruhe, Scheu, Neugier. Das Huhn weicht aus, der Hund läuft mit (26.12.: Hühner kommen zum Dreschen, die Katze geht dem Fisch nach, das Reh sichert)
 - [ ] Zehn Minuten Zusehen aus 6 bis 10 m Abstand, ohne dass etwas unsinnig wirkt
 - [ ] Der Auftraggeber sagt: So soll das ganze Spiel aussehen
 
@@ -143,6 +143,7 @@ Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen
 - [x] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben (25.12.: In 28 von 30 Fällen steht jemand aus der Familie am Stand, die die Ware macht; Probe `wochenmarkt`)
 - [x] Der Markttag zahlt sich aus: Marken und Bestellung mit Summe am Vorabend, nichts geht ungefragt unter Wert (Proben `zahltag::`)
 - [x] Geld hat auch nach Tag 40 ein Ziel: Brunnenhaus, Glockenturm, Marktkreuz, Kirchweih (Proben `vorhaben::`)
+- [x] Vorhaben kommen in Reichweite, ohne dass jemand im Geld schwimmt (26.12., je 48 Täler, 60 Tage, Stand daa7608b, `examples/geld.rs`). Vorsichtig gespielt steht das erste im Mittel an Tag 15, das zweite an Tag 29, das dritte an Tag 39 (45 von 48 Tälern), Kasse am Ende 244 Taler. Vorher stand das erste nur in 12 von 48 Tälern, ein zweites nie. Einfach gespielt: Tag 28 und 39. Noch zu lang: zehn Tage vom zweiten zum dritten
 - [x] Weitere Vorhaben: Baumeister auf Zeit, Zuchtbulle, Gästehaus (Proben `gasthaus::`, `baumeister::`, `zuchtbulle::`)
 - [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [x] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor (Abnahme B: Salzfuhrmann, Tuchhändlerin, Kornhändler)

@@ -16,6 +16,10 @@ const WEIT: [f32; 3] = [0.30, 0.38, 0.36];
 const DAUER: [f32; 3] = [0.25, 0.17, 0.19];
 /// A foot turned further than this against the body is set down anew.
 const VERDREHT: f32 = 0.42;
+/// So high at least goes a foot that is on its way, higher by a part of what it has to make up for, and not above this.
+const LUFT: [f32; 3] = [0.03, 0.2, 0.055];
+/// From what speed on it counts as that: barely, and in full.
+const UNTERWEGS: [f32; 2] = [0.35, 1.3];
 /// The hips never sink further than this.
 const SENKE: f32 = 0.10;
 
@@ -49,6 +53,9 @@ struct Glied {
     lang: f32,
     /// How much higher the ground is here than under the body, smoothed.
     hang: f32,
+    /// Where the toes were put last, without lifting them, and how far they are lifted because they move.
+    zuletzt: Option<Vector3>,
+    luft: f32,
 }
 #[derive(GodotClass)]
 #[class(base=SkeletonModifier3D, init, internal)]
@@ -75,6 +82,8 @@ pub struct Standfuss {
     pub zehen: Vec<Vector3>,
     /// The ground under each foot, against that under the body.
     pub hang: Vec<f32>,
+    /// What of it is under each foot in this picture. For the ruler.
+    pub grund: Vec<f32>,
 }
 fn bogen(a: f32) -> f32 {
     (a + PI).rem_euclid(TAU) - PI
@@ -113,11 +122,14 @@ impl Standfuss {
                     vorn: f.basis.inverse() * Vector3::BACK,
                     lang: (u.origin - o.origin).length() + (f.origin - u.origin).length(),
                     hang: 0.,
+                    zuletzt: None,
+                    luft: 0.,
                 });
             }
         }
         self.zehen = vec![Vector3::ZERO; self.glieder.len()];
         self.hang = vec![0.; self.glieder.len()];
+        self.grund = vec![0.; self.glieder.len()];
     }
     /// On a slope and at the kerb every foot has a height of its own. Not for those who stand on something else.
     pub fn auf(&mut self, boden: impl Fn([f32; 2]) -> f32, o: Vector3) {
@@ -136,7 +148,7 @@ impl Standfuss {
         self.blick = None;
         self.senke = 0.;
         for g in &mut self.glieder {
-            (g.fuss, g.rest, g.gier) = (Fuss::Frei, Vector3::ZERO, 0.);
+            (g.fuss, g.rest, g.gier, g.zuletzt, g.luft) = (Fuss::Frei, Vector3::ZERO, 0., None, 0.);
         }
     }
 }
@@ -168,6 +180,8 @@ impl ISkeletonModifier3D for Standfuss {
         // Ankle, and its turn, for each leg.
         let mut ziele: Vec<(Vector3, f32)> = Vec::with_capacity(n);
         let mut senke = 0f32;
+        // In a gait one foot at least is down, or nearly: whoever was on his knees before has his soles too deep in mind.
+        let tiefster = self.glieder.iter().map(|l| g.get_bone_global_pose(l.knochen[3]).origin.y * gross).fold(f32::MAX, f32::min);
         for k in 0..n {
             let partner = matches!(self.glieder[k ^ 1].fuss, Fuss::Setzt(..));
             let setzen = self.glieder.iter().filter(|g| matches!(g.fuss, Fuss::Setzt(..))).count();
@@ -188,9 +202,10 @@ impl ISkeletonModifier3D for Standfuss {
                 l.ruht = if (r - l.war).length() < 0.07 * mass * dt { l.ruht + dt } else { 0. };
                 l.war = r;
                 if an {
-                    l.tief = if !geht && l.ruht > 0.12 && hoch < 0.28 * mass { hoch } else { hoch.clamp(-0.05, l.tief + 0.012 * dt) };
+                    l.tief = if !geht && l.ruht > 0.12 && hoch < 0.28 * mass { hoch } else { hoch.clamp(-0.05, (l.tief + 0.012 * dt).max((l.tief + if geht { 0.08 } else { 0. } * dt).min(tiefster)).max(-0.05)) };
                 }
-                l.hang += (hang - l.hang) * (1. - (-16. * dt).exp());
+                // A foot on its way up the slope would otherwise run into it.
+                l.hang += (hang - l.hang) * (1. - (if matches!(l.fuss, Fuss::Frei) { -40. } else { -16. } * dt).exp());
             }
             let unten = an && hoch < l.tief + mass * if geht { 0.014 } else { 0.03 };
             if geht && unten {
@@ -238,7 +253,17 @@ impl ISkeletonModifier3D for Standfuss {
             }
             // The foot turns about its toes, the ankle follows.
             let ab = (welt.basis * (pf.origin - pz.origin)).rotated(Vector3::UP, l.gier);
-            let zehe = clip + l.rest + Vector3::UP * (heben + if an { l.hang } else { 0. });
+            let ort = clip + l.rest;
+            if dt > 0. {
+                // Toes swing close over the ground. When the body turns or the way goes uphill they would scrape along it.
+                let v = l.zuletzt.map_or(0., |z| flach(ort - z).length()) / dt / zeit;
+                let s = ((v - UNTERWEGS[0]) / (UNTERWEGS[1] - UNTERWEGS[0])).clamp(0., 1.);
+                let fehlt = if an { ((LUFT[0] * mass + LUFT[1] * l.rest.length()).min(LUFT[2] * mass) - (hoch - l.tief).max(0.) - heben).max(0.) } else { 0. };
+                l.luft += (fehlt * s * s * (3. - 2. * s) - l.luft) * (1. - (-30. * dt).exp());
+                l.zuletzt = Some(ort);
+            }
+            self.grund[k] = if an { l.hang } else { 0. };
+            let zehe = ort + Vector3::UP * (heben + l.luft + if an { l.hang } else { 0. });
             ziele.push((zehe + ab, l.gier));
             if an && !matches!(l.fuss, Fuss::Frei) {
                 let h = welt * g.get_bone_global_pose(l.knochen[0]).origin;

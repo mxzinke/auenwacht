@@ -171,13 +171,19 @@ fn wort_tuch() {
         leg_hin(w, l, Ware::Tuch, 2);
     });
 }
+/// On an evening like any other, and on one when the whole village dances until late: the promised beer comes first.
 #[test]
 fn wort_bier() {
-    wort_halten(Anliegen::Bier, 1.3, |w, h, _| {
-        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().bier = -1.;
-        let t = w.stelle_hin(Art::Taverne, [-34., 30.], 0.);
-        leg_hin(w, t, Ware::Bier, 8);
-    });
+    for fest in [false, true] {
+        wort_halten(Anliegen::Bier, 1.3, |w, h, _| {
+            w.haushalte.iter_mut().find(|x| x.id == h).unwrap().bier = -1.;
+            let t = w.stelle_hin(Art::Taverne, [-34., 30.], 0.);
+            leg_hin(w, t, Ware::Bier, 8);
+            if fest {
+                w.feste(regeln::fest::Anlass::Wein);
+            }
+        });
+    }
 }
 #[test]
 fn wort_werkzeug() {

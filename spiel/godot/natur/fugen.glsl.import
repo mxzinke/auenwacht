@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bekcfdgigxbbo"
+path="res://.godot/imported/fugen.glsl-1eec9173784f63ef612bb1c730641e7c.res"
+
+[deps]
+
+source_file="res://natur/fugen.glsl"
+dest_files=["res://.godot/imported/fugen.glsl-1eec9173784f63ef612bb1c730641e7c.res"]
+
+[params]
+

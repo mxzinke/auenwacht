@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://natur/fuge.gdshaderinc"
 global uniform float schnee;
 global uniform float tageslicht;
 
@@ -26,6 +27,7 @@ void vertex() {
     }
 }
 void fragment() {
+    AO=FUGE;
     if(!FRONT_FACING) NORMAL=-NORMAL;
     float eis=1.-smoothstep(.48,.57,COLOR.r);
     ALBEDO=COLOR.rgb*(.82+.18*schnee)*mix(.88,.64,tageslicht);

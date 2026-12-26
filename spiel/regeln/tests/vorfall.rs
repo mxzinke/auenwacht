@@ -168,7 +168,7 @@ fn dieselbe_geschichte_kommt_erst_nach_acht_anderen_wieder() {
     assert!(gezaehlt >= 2, "only {gezaehlt} of 4 became a market town before the second year");
 }
 
-/// After the first winter most valleys have a market town. Of 96 seeds 62 had one by day 17 and 83 by day 26.
+/// After the first winter most valleys have a market town. Of 96 seeds 61 to 62 had one by day 17 and 83 to 87 by day 26, whichever way people walk.
 #[test]
 fn nach_dem_ersten_winter_kommt_der_markt() {
     let faeden: Vec<_> = (1..=12u64)

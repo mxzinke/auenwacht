@@ -73,6 +73,14 @@ vorabbild={
 "type": "sampler2D",
 "value": ""
 }
+vorabschatten={
+"type": "sampler2D",
+"value": ""
+}
+kantenlicht={
+"type": "float",
+"value": 1.0
+}
 regen={
 "type": "float",
 "value": 0.0
